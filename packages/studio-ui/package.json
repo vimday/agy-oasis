@@ -17,10 +17,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@agy-oasis/i18n": "workspace:*",
-    "@agy-oasis/protocol": "workspace:*",
-    "@agy-oasis/sensory-engine": "workspace:*",
-    "@agy-oasis/theme-engine": "workspace:*",
+    "@agy-oasis/i18n": "*",
+    "@agy-oasis/protocol": "*",
+    "@agy-oasis/sensory-engine": "*",
+    "@agy-oasis/theme-engine": "*",
     "preact": "^10.26.4"
   }
 }

@@ -218,7 +218,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
           </div>
         </div>
 
-        <div class="oasis-row" style={{ gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: '8px' }}>
           {BUILTIN_COMPANION_IDS.map((id) => {
             const meta = BUILTIN_COMPANION_META[id];
             const active = sensory?.activeEntityPackId === `builtin:${id}`;
@@ -228,7 +228,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
                 type="button"
                 class="oasis-preset-card"
                 data-active={String(active)}
-                style={{ width: '92px', alignItems: 'center', textAlign: 'center' }}
+                style={{ alignItems: 'center', textAlign: 'center' }}
                 onClick={() => void handleSensory({ entityMode: 'companion', activeEntityPackId: `builtin:${id}` })}
               >
                 <span class="oasis-sprite-stage">
@@ -247,32 +247,32 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
         </div>
 
         <div class="oasis-item box">
-          <div class="oasis-row" style={{ gap: '12px' }}>
-            <label class="oasis-row" style={{ cursor: 'pointer', fontSize: '11.5px' }}>
+          <div class="oasis-row" style={{ gap: '14px' }}>
+            <label class="oasis-switch">
               <input
                 type="checkbox"
                 checked={borderBeam}
                 onChange={(e) => void handleSensory({ borderBeam: (e.target as HTMLInputElement).checked })}
-                style={{ accentColor: 'var(--oasis-accent)' }}
               />
+              <span class="oasis-switch-track" aria-hidden="true" />
               <span>{t('oasis.stage.borderBeam', 'Border Beam')}</span>
             </label>
-            <label class="oasis-row" style={{ cursor: 'pointer', fontSize: '11.5px' }}>
+            <label class="oasis-switch">
               <input
                 type="checkbox"
                 checked={perimeterRing}
                 onChange={(e) => void handleSensory({ perimeterRing: (e.target as HTMLInputElement).checked })}
-                style={{ accentColor: 'var(--oasis-accent)' }}
               />
+              <span class="oasis-switch-track" aria-hidden="true" />
               <span>Perimeter Ring</span>
             </label>
-            <label class="oasis-row" style={{ cursor: 'pointer', fontSize: '11.5px' }}>
+            <label class="oasis-switch">
               <input
                 type="checkbox"
                 checked={desktopRelay}
                 onChange={(e) => void handleSensory({ desktopRelay: (e.target as HTMLInputElement).checked })}
-                style={{ accentColor: 'var(--oasis-accent)' }}
               />
+              <span class="oasis-switch-track" aria-hidden="true" />
               <span>Desktop Relay</span>
             </label>
           </div>

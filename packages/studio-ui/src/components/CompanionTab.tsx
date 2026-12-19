@@ -8,7 +8,7 @@ import type { TranslatorFn } from '../App.js';
 import { studioApi } from '../api-client.js';
 import type { StudioHostActions } from '../transport.js';
 import type { OrbState, ScenePreset, StudioSnapshot } from '../types.js';
-import { DualQuotaRing } from './DualQuotaRing.js';
+import { DualQuotaRing, quotaToneColor } from './DualQuotaRing.js';
 import { FocusRecapCard } from './FocusRecapCard.js';
 import { IconMute, IconVolume } from './Icons.js';
 import { ParticleOrb } from './ParticleOrb.js';
@@ -140,15 +140,22 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
           </div>
 
           <div class="oasis-row" style={{ alignItems: 'center', gap: '12px' }}>
-            <ParticleOrb
-              state={displayedOrb}
-              size={88}
-              isDark={isDark}
-              accentRgb={accentRgb}
-              forceAnimate={previewOrb !== null && previewOrb !== 'idle'}
-            />
+            <div class="oasis-orb-stage">
+              <ParticleOrb
+                state={displayedOrb}
+                size={88}
+                isDark={isDark}
+                accentRgb={accentRgb}
+                forceAnimate={previewOrb !== null && previewOrb !== 'idle'}
+              />
+            </div>
             <div class="oasis-col" style={{ flex: 1, minWidth: '140px', gap: '7px' }}>
-              <div class="oasis-seg" role="group" aria-label={t('oasis.scene', 'Scene')}>
+              <div
+                class="oasis-seg"
+                role="group"
+                aria-label={t('oasis.scene', 'Scene')}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', width: '100%' }}
+              >
                 {SCENES.map((s) => (
                   <button key={s} type="button" data-active={String(snapshot.scene === s)} onClick={() => void handleScene(s)}>
                     {t(`oasis.scene.${s}`, s)}
@@ -213,21 +220,30 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
             />
             <div class="oasis-col" style={{ flex: 1, minWidth: '130px' }}>
               <div class="oasis-between">
-                <span class="oasis-muted">{t('oasis.telemetry.quota5h', '5h Window')}</span>
+                <span class="oasis-muted oasis-row" style={{ gap: '5px' }}>
+                  <span class="oasis-legend-dot" style={{ background: quotaToneColor(snapshot.quota.fiveHourRemaining, 'var(--oasis-accent)') }} />
+                  {t('oasis.telemetry.quota5h', '5h Window')}
+                </span>
                 <span class="oasis-mono">
                   {snapshot.quota.fiveHourRemaining === null ? '—' : `${Math.round(snapshot.quota.fiveHourRemaining * 100)}%`}
                   {reset5h && <span class="oasis-muted"> · {fmtResetsIn(reset5h)}</span>}
                 </span>
               </div>
               <div class="oasis-between">
-                <span class="oasis-muted">{t('oasis.telemetry.quota7d', '7d Window')}</span>
+                <span class="oasis-muted oasis-row" style={{ gap: '5px' }}>
+                  <span class="oasis-legend-dot" style={{ background: quotaToneColor(snapshot.quota.sevenDayRemaining, 'var(--oasis-ok)') }} />
+                  {t('oasis.telemetry.quota7d', '7d Window')}
+                </span>
                 <span class="oasis-mono">
                   {snapshot.quota.sevenDayRemaining === null ? '—' : `${Math.round(snapshot.quota.sevenDayRemaining * 100)}%`}
                   {reset7d && <span class="oasis-muted"> · {fmtResetsIn(reset7d)}</span>}
                 </span>
               </div>
               <div class="oasis-between">
-                <span class="oasis-muted">{t('oasis.telemetry.paceMarker', '7d Pace')}</span>
+                <span class="oasis-muted oasis-row" style={{ gap: '5px' }}>
+                  <span class="oasis-legend-dot" style={{ background: 'var(--oasis-warn)' }} />
+                  {t('oasis.telemetry.paceMarker', '7d Pace')}
+                </span>
                 <span class="oasis-mono" style={{ color: 'var(--oasis-warn)' }}>
                   {snapshot.quota.sevenDayPaceExpected === null ? '—' : `${Math.round(snapshot.quota.sevenDayPaceExpected * 100)}%`}
                 </span>
@@ -266,9 +282,11 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
                 <span class="oasis-pill ok">{t('oasis.companion.stageLabel', 'Stage')} {snapshot.chronometer.terrariumStage}/5</span>
               </div>
               <span class="oasis-muted oasis-mono">
-                {formatDurationMinutes(snapshot.chronometer.todayMinutes)} / {formatDurationMinutes(snapshot.chronometer.dailyGoalMinutes)} ({goalPct}%)
+                <strong style={{ color: 'var(--oasis-fg)', fontWeight: 620 }}>{formatDurationMinutes(snapshot.chronometer.todayMinutes)}</strong>
+                {' / '}
+                {formatDurationMinutes(snapshot.chronometer.dailyGoalMinutes)} ({goalPct}%)
               </span>
-              <div class="oasis-bar">
+              <div class="oasis-bar" style={{ height: '5px' }}>
                 <span style={{ width: `${goalPct}%`, background: 'var(--oasis-ok)' }} />
               </div>
               <span class="oasis-muted">{snapshot.chronometer.completedTasks} {t('oasis.companion.turnsToday', 'turns today')}</span>

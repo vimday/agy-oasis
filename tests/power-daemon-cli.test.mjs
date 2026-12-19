@@ -23,6 +23,20 @@ const hostBridge = await loadWorkspaceModule('host-bridge');
 const studioUi = await loadWorkspaceModule('studio-ui');
 const cliMod = await loadWorkspaceModule('cli', 'entry');
 
+const IS_WIN = process.platform === 'win32';
+
+function trySymlinkSync(target, linkPath) {
+  try {
+    fs.symlinkSync(target, linkPath);
+    return true;
+  } catch (err) {
+    if (IS_WIN && err && (err.code === 'EPERM' || err.code === 'EACCES')) {
+      return false;
+    }
+    throw err;
+  }
+}
+
 /**
  * Minimal pure-Node ZIP builder for independent synthetic XLSX & ZIP-bomb tests.
  */
@@ -219,14 +233,16 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         fs.writeFileSync(outsideCsv, 'secret,value\ntoken,123\n');
 
         const linkInside = path.join(wsRoot, 'escape.csv');
-        fs.symlinkSync(outsideCsv, linkInside);
+        const createdLink = trySymlinkSync(outsideCsv, linkInside);
 
         assert.throws(
           () => preview.previewSpreadsheetFile(outsideCsv, { allowedWorkspaceRoots: [wsRoot] }),
         );
-        assert.throws(
-          () => preview.previewSpreadsheetFile(linkInside, { allowedWorkspaceRoots: [wsRoot] }),
-        );
+        if (createdLink) {
+          assert.throws(
+            () => preview.previewSpreadsheetFile(linkInside, { allowedWorkspaceRoots: [wsRoot] }),
+          );
+        }
 
         // Legitimate file inside workspace succeeds
         const validCsv = path.join(wsRoot, 'ok.csv');
@@ -476,8 +492,9 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const target = path.join(dir, 'real.json');
         fs.writeFileSync(target, JSON.stringify({ schemaVersion: 1, id: 'mod1', command: 'echo' }));
         const link = path.join(dir, 'subagent-adapter.json');
-        fs.symlinkSync(target, link);
-        assert.throws(() => externalAgents.loadCompanionAdapterManifest(link));
+        if (trySymlinkSync(target, link)) {
+          assert.throws(() => externalAgents.loadCompanionAdapterManifest(link));
+        }
       } finally {
         rmTempDir(dir);
       }
@@ -688,8 +705,10 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         assert.ok(running.info.port > 0);
         const serverInfoPath = path.join(env.PLUGIN_DATA, 'server_info.json');
         assert.ok(fs.existsSync(serverInfoPath));
-        const mode = fs.statSync(serverInfoPath).mode & 0o777;
-        assert.equal(mode, 0o600, `Expected server_info.json mode 0600, got ${mode.toString(8)}`);
+        if (!IS_WIN) {
+          const mode = fs.statSync(serverInfoPath).mode & 0o777;
+          assert.equal(mode, 0o600, `Expected server_info.json mode 0600, got ${mode.toString(8)}`);
+        }
 
         const baseUrl = `http://127.0.0.1:${running.info.port}`;
 
@@ -1860,7 +1879,12 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const binDir = path.join(tmp, 'bin');
         fs.mkdirSync(binDir, { recursive: true });
         const symlinkBin = path.join(binDir, 'agy-oasis');
-        fs.symlinkSync(cliBin, symlinkBin);
+        const createdCliSymlink = trySymlinkSync(cliBin, symlinkBin);
+        const directTarget = createdCliSymlink ? symlinkBin : cliBin;
+        const spawnDirectCli = (args, extraEnv) =>
+          IS_WIN
+            ? spawnSync(process.execPath, [directTarget, ...args], { encoding: 'utf8', env: extraEnv })
+            : spawnSync(directTarget, args, { encoding: 'utf8', env: extraEnv });
 
         // Seed synthetic App + CLI conversation DBs so CLI usage --json reports non-zero real aggregated data!
         const appConvDir = path.join(tmp, 'app-home', 'conversations');
@@ -1888,12 +1912,12 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
           AGY_CLI_HOME: path.join(tmp, 'cli-home'),
           AGY_OASIS_SKIP_QUOTA_EXEC: '1',
         };
-        const sSymStatus = spawnSync(symlinkBin, ['status', '--json'], { encoding: 'utf8', env: symEnv });
+        const sSymStatus = spawnDirectCli(['status', '--json'], symEnv);
         assert.equal(sSymStatus.status, 0, `symlinked agy-oasis status failed: ${sSymStatus.stderr}`);
         assert.ok(sSymStatus.stdout.trim().length > 0, 'Symlinked CLI must NOT silently exit with empty stdout');
         assert.equal(JSON.parse(sSymStatus.stdout).scene, 'studio');
 
-        const sSymUsage = spawnSync(symlinkBin, ['usage', '--json'], { encoding: 'utf8', env: symEnv });
+        const sSymUsage = spawnDirectCli(['usage', '--json'], symEnv);
         assert.equal(sSymUsage.status, 0, `symlinked agy-oasis usage failed: ${sSymUsage.stderr}`);
         const usageJson = JSON.parse(sSymUsage.stdout);
         assert.ok(usageJson.requests >= 2, `Expected >=2 aggregated App+CLI requests, got ${usageJson.requests}`);
@@ -1902,7 +1926,9 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         assert.ok((usageJson.bySource?.app ?? 0) >= 1 && (usageJson.bySource?.cli ?? 0) >= 1);
 
         // Verify isCliDirectEntry recognizes symlink without .mjs suffix
-        assert.equal(cliMod.isCliDirectEntry(symlinkBin), true);
+        if (createdCliSymlink) {
+          assert.equal(cliMod.isCliDirectEntry(symlinkBin), true);
+        }
 
         // Verify `uninstall --purge` forwards --purge to scripts/uninstall.sh in an isolated temp dir
         if (process.platform !== 'win32') {

@@ -86,8 +86,8 @@ export function ScenePopoverTelemetry({
         <div class="oasis-tel-block">
           <div class="oasis-tel-head">
             <span class="oasis-tel-title">{t('oasis.popover.contextWindow')}</span>
-            <span class="oasis-tel-meta">
-              <strong>{t('oasis.popover.usedPct', { pct: pctUsed })}</strong>
+            <span class="oasis-tel-meta oasis-num">
+              <strong class="oasis-num">{t('oasis.popover.usedPct', { pct: pctUsed })}</strong>
               {' · '}
               {t('oasis.popover.tokensOf', { used: formatCompactTokens(totalTok), max: formatCompactTokens(maxTok) })}
             </span>
@@ -99,15 +99,15 @@ export function ScenePopoverTelemetry({
           <div class="oasis-ctx-legend">
             <div class="oasis-ctx-leg-row">
               <span class="oasis-ctx-leg-lbl"><span class="oasis-ctx-dot oasis-dot-a" />{t('oasis.popover.instructionsTools')}</span>
-              <span>{formatCompactTokens(instrTok)}</span>
+              <span class="oasis-num">{formatCompactTokens(instrTok)}</span>
             </div>
             <div class="oasis-ctx-leg-row">
               <span class="oasis-ctx-leg-lbl"><span class="oasis-ctx-dot oasis-dot-b" />{t('oasis.popover.conversation')}</span>
-              <span>{formatCompactTokens(convTok)}</span>
+              <span class="oasis-num">{formatCompactTokens(convTok)}</span>
             </div>
             <div class="oasis-ctx-leg-row">
               <span class="oasis-ctx-leg-lbl"><span class="oasis-ctx-dot oasis-dot-c" />{t('oasis.popover.free')}</span>
-              <span>{formatCompactTokens(freeTok)}</span>
+              <span class="oasis-num">{formatCompactTokens(freeTok)}</span>
             </div>
           </div>
         </div>
@@ -145,10 +145,10 @@ export function ScenePopoverTelemetry({
                       <div key={b.id} class="oasis-qrow">
                         <div class="oasis-qrow-left">
                           <span class="oasis-qrow-name">{bucketDisplayLabel(b, t)}</span>
-                          {cd && <span class="oasis-qrow-sub">{t('oasis.popover.resetsIn', { time: cd })}</span>}
+                          {cd && <span class="oasis-qrow-sub oasis-num">{t('oasis.popover.resetsIn', { time: cd })}</span>}
                         </div>
-                        <span class="oasis-qrow-right">
-                          <span>{t('oasis.popover.leftPct', { pct: leftPct })}</span>
+                        <span class="oasis-qrow-right oasis-num">
+                          <span class="oasis-num">{t('oasis.popover.leftPct', { pct: leftPct })}</span>
                           <QuotaMiniRing pct={leftPct} />
                         </span>
                       </div>

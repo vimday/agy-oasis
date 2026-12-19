@@ -2358,8 +2358,11 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         const joined = allText.join(' ');
         assert.ok(joined.includes('Context Window') && joined.includes('36% used'), 'Must render Context Window telemetry');
         assert.ok(joined.includes('Gemini Models') && joined.includes('78% left'), 'Must render Quota group buckets');
-        assert.ok(joined.includes('Full Oasis') && joined.includes('Sidecar') && joined.includes('Export MD') && joined.includes('Close'), 'Must render compact single-row 4-button footer');
-        assert.ok(stageUi.POPOVER_CSS.includes('.oasis-foot{') && stageUi.POPOVER_CSS.includes('flex-wrap:nowrap'), 'Popover footer must stay on one horizontal row without wrapping [Close]');
+        assert.ok(joined.includes('Full Oasis') && joined.includes('Sidecar') && joined.includes('Export MD') && joined.includes('×'), 'Must render compact single-row 4-button footer with quiet × close button');
+        assert.ok(stageUi.POPOVER_CSS.includes('.oasis-foot{') && stageUi.POPOVER_CSS.includes('flex-wrap:nowrap'), 'Popover footer must stay on one horizontal row without wrapping');
+        assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && stageUi.POPOVER_CSS.includes('transform:scale(.97)'), 'Popover CSS includes 140ms micro-entrance and tactile press scale');
+        assert.ok(stageUi.HUD_CSS.includes('140ms cubic-bezier(.2,.8,.2,1)') && stageUi.HUD_CSS.includes('transform:scale(.96)'), 'Footer HUD CSS includes Linear easing and tactile press scale');
+        assert.ok(stageUi.CTX_POP_CSS.includes('@keyframes oasisPopIn') && stageUi.CTX_POP_CSS.includes('transition:width 320ms'), 'Context breakdown popover includes 140ms entrance and smooth bar fill transition');
         assert.ok(!joined.includes('Reset to Native'), 'Must NOT render redundant Reset to Native button pair');
         ctrl.toggle(null);
         assert.equal(ctrl.isOpen(), false, 'Closing popover stops 1s ticker cleanly');

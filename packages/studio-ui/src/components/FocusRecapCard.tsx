@@ -139,8 +139,7 @@ export function FocusRecapCard({ snapshot, t, compact = false }: FocusRecapCardP
           )}
           <button
             type="button"
-            class={`oasis-btn sm ${copied ? '' : 'primary'}`}
-            data-active={copied ? 'true' : undefined}
+            class={`oasis-btn sm ${copied ? 'ok' : 'primary'}`}
             onClick={() => void handleCopy()}
           >
             {copied ? `✓ ${t('oasis.global.recapCopied', 'Copied')}` : t('oasis.global.copyRecap', 'Copy Markdown')}
@@ -150,9 +149,13 @@ export function FocusRecapCard({ snapshot, t, compact = false }: FocusRecapCardP
       {expanded ? (
         <pre class="oasis-recap-pre">{compact ? previewLines : markdown.trim()}</pre>
       ) : (
-        <span class="oasis-muted oasis-mono oasis-truncate">
-          {formatDurationMinutes(snapshot.chronometer.todayMinutes)} / {formatDurationMinutes(snapshot.chronometer.dailyGoalMinutes)} · {snapshot.chronometer.streakDays}d · {snapshot.requests.length} {t('oasis.dashboard.reqsUnit', 'reqs')}
-        </span>
+        <div class="oasis-row" style={{ gap: '6px' }}>
+          <span class="oasis-pill">
+            {formatDurationMinutes(snapshot.chronometer.todayMinutes)} / {formatDurationMinutes(snapshot.chronometer.dailyGoalMinutes)}
+          </span>
+          <span class="oasis-pill accent">{snapshot.chronometer.streakDays}{t('oasis.companion.streakSuffix', 'd streak')}</span>
+          <span class="oasis-pill">{snapshot.requests.length} {t('oasis.dashboard.reqsUnit', 'reqs')}</span>
+        </div>
       )}
     </section>
   );

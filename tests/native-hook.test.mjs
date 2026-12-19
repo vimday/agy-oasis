@@ -13,6 +13,7 @@ const daemon = await loadWorkspaceModule('daemon');
 
 const NATIVE_HOOK_BIN = path.join(ROOT, 'native', 'hook-probe', 'dist', 'agy-oasis-hook');
 const AUDIO_COMPANION_BIN = path.join(ROOT, 'native', 'audio-macos', 'dist', 'OasisAudioCompanion');
+const IS_WIN = process.platform === 'win32';
 
 function resolveFallbackScript() {
   const candidates = [
@@ -65,7 +66,7 @@ function assertLoadResilientLatency(timingsMs, label) {
 }
 
 describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', () => {
-  it('compiled native binary exists, passes --probe, and links zero heap allocator symbols', () => {
+  it('compiled native binary exists, passes --probe, and links zero heap allocator symbols', { skip: IS_WIN }, () => {
     assert.ok(fs.existsSync(NATIVE_HOOK_BIN), `Missing binary: ${NATIVE_HOOK_BIN}`);
 
     const probe = spawnSync(NATIVE_HOOK_BIN, ['--probe'], { encoding: 'utf8' });
@@ -81,7 +82,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     }
   });
 
-  it('handles all 6 hook events with pure-CLI spool.jsonl fallback (0o600), strict {} stdout, and valid HookEventEnvelopeSchema', () => {
+  it('handles all 6 hook events with pure-CLI spool.jsonl fallback (0o600), strict {} stdout, and valid HookEventEnvelopeSchema', { skip: IS_WIN }, () => {
     const tmpHome = makeTempDir('oasis-hook-spool-');
     try {
       const events = [
@@ -136,8 +137,10 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
 
       const spoolPath = path.join(tmpHome, 'spool.jsonl');
       assert.ok(fs.existsSync(spoolPath), 'Expected spool.jsonl to be created');
-      const mode = fs.statSync(spoolPath).mode & 0o777;
-      assert.equal(mode, 0o600, `Expected spool.jsonl mode 0600, got ${mode.toString(8)}`);
+      if (!IS_WIN) {
+        const mode = fs.statSync(spoolPath).mode & 0o777;
+        assert.equal(mode, 0o600, `Expected spool.jsonl mode 0600, got ${mode.toString(8)}`);
+      }
 
       const lines = fs.readFileSync(spoolPath, 'utf8').trim().split('\n');
       assert.equal(lines.length, 6);
@@ -161,7 +164,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     }
   });
 
-  it('regression: ignores nested "error" inside toolCall/toolResult and falsy/empty top-level errors', () => {
+  it('regression: ignores nested "error" inside toolCall/toolResult and falsy/empty top-level errors', { skip: IS_WIN }, () => {
     const tmpHome = makeTempDir('oasis-hook-depth-');
     try {
       const trickyPayloads = [
@@ -219,7 +222,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     }
   });
 
-  it('delivers live AF_UNIX SOCK_STREAM from agy-oasis-hook directly into Node HookReceiver (<2ms, 0o600, 0 spool) & tests NativeAudioCompanionBridge id-correlated requests', async () => {
+  it('delivers live AF_UNIX SOCK_STREAM from agy-oasis-hook directly into Node HookReceiver (<2ms, 0o600, 0 spool) & tests NativeAudioCompanionBridge id-correlated requests', { skip: IS_WIN }, async () => {
     const tmpHome = makeTempDir('oasis-hookrecv-e2e-');
     const paths = protocol.getOasisPaths({ AGY_OASIS_HOME: tmpHome, PLUGIN_DATA: path.join(tmpHome, 'pdata') });
     const db = new store.OasisDb({ dbPath: paths.dbPath });
@@ -230,8 +233,10 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     try {
       await receiver.start();
       assert.ok(fs.existsSync(paths.hooksSockPath), 'HookReceiver must bind hooks.sock');
-      const sockMode = fs.statSync(paths.hooksSockPath).mode & 0o777;
-      assert.equal(sockMode, 0o600, `Expected hooks.sock mode 0600, got ${sockMode.toString(8)}`);
+      if (!IS_WIN) {
+        const sockMode = fs.statSync(paths.hooksSockPath).mode & 0o777;
+        assert.equal(sockMode, 0o600, `Expected hooks.sock mode 0600, got ${sockMode.toString(8)}`);
+      }
 
       const payload = JSON.stringify({
         hookEventName: 'PreToolUse',
@@ -280,7 +285,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     }
   });
 
-  it('delivers over live Node net AF_UNIX SOCK_STREAM (hooks.sock) with <2ms median wall latency and zero spool', async () => {
+  it('delivers over live Node net AF_UNIX SOCK_STREAM (hooks.sock) with <2ms median wall latency and zero spool', { skip: IS_WIN }, async () => {
     const tmpHome = makeTempDir('oasis-uds-stream-');
     const sockPath = path.join(tmpHome, 'hooks.sock');
     const received = [];
@@ -344,7 +349,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     }
   });
 
-  it('delivers via $AGY_OASIS_HOME/udp.port file fallback when hooks.sock and $AGY_OASIS_UDP_PORT are absent', async () => {
+  it('delivers via $AGY_OASIS_HOME/udp.port file fallback when hooks.sock and $AGY_OASIS_UDP_PORT are absent', { skip: IS_WIN }, async () => {
     const tmpHome = makeTempDir('oasis-udp-file-');
     const server = dgram.createSocket('udp4');
     try {
@@ -378,7 +383,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     }
   });
 
-  it('delivers over live AF_UNIX SOCK_DGRAM (hooks.sock) with <2ms median wall latency and skips spool', async () => {
+  it('delivers over live AF_UNIX SOCK_DGRAM (hooks.sock) with <2ms median wall latency and skips spool', { skip: IS_WIN }, async () => {
     // Keep socket path short (<104B macOS sun_path limit)
     const tmpHome = makeTempDir('oasis-uds-');
     const sockPath = path.join(tmpHome, 'hooks.sock');
@@ -467,7 +472,7 @@ with open(out_path, "wb") as f:
     }
   });
 
-  it('delivers via loopback UDP fallback when $AGY_OASIS_UDP_PORT is set and hooks.sock is absent', async () => {
+  it('delivers via loopback UDP fallback when $AGY_OASIS_UDP_PORT is set and hooks.sock is absent', { skip: IS_WIN }, async () => {
     const tmpHome = makeTempDir('oasis-udp-');
     const server = dgram.createSocket('udp4');
     try {
@@ -499,7 +504,7 @@ with open(out_path, "wb") as f:
     }
   });
 
-  it('fails open on malformed/empty stdin without crashing or writing stderr', () => {
+  it('fails open on malformed/empty stdin without crashing or writing stderr', { skip: IS_WIN }, () => {
     const tmpHome = makeTempDir('oasis-bad-');
     try {
       for (const bad of ['', 'not-json', '{"hookEventName":', '{{{{']) {
@@ -661,6 +666,65 @@ with open(out_path, "wb") as f:
       assert.equal(lines[3].error, undefined, 'Fallback must not promote nested toolResult.error');
       assert.equal(lines[5].fullyIdle, true);
     } finally {
+      rmTempDir(tmpHome);
+    }
+  });
+
+  it('cross-platform HookReceiver ingests loopback UDP envelopes and spool.jsonl into OasisDb', async () => {
+    const tmpHome = makeTempDir('oasis-xplat-recv-');
+    const paths = protocol.getOasisPaths({ AGY_OASIS_HOME: tmpHome, PLUGIN_DATA: path.join(tmpHome, 'pdata') });
+    const db = new store.OasisDb({ dbPath: paths.dbPath });
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+    const rulesEngine = new store.RulesEngine();
+    const receiver = new daemon.HookReceiver({
+      paths,
+      db,
+      settings,
+      rulesEngine,
+      enableSocket: false,
+      enablePipe: false,
+    });
+    const sender = dgram.createSocket('udp4');
+    try {
+      await receiver.start();
+      const port = receiver.getUdpPort();
+      assert.ok(port >= 1024, `Expected bound loopback UDP port, got ${port}`);
+
+      const udpEnvelope = JSON.stringify({
+        v: 2,
+        tsMs: Date.now(),
+        hookEventName: 'PreToolUse',
+        conversationId: 'conv-xplat-udp',
+        toolCall: { id: 'tc-x1', name: 'read_file' },
+        stepIdx: 1,
+      });
+      await new Promise((resolve, reject) => {
+        sender.send(Buffer.from(udpEnvelope, 'utf8'), port, '127.0.0.1', (err) => (err ? reject(err) : resolve()));
+      });
+
+      const spoolEnvelope = JSON.stringify({
+        v: 2,
+        tsMs: Date.now(),
+        hookEventName: 'Stop',
+        conversationId: 'conv-xplat-spool',
+        terminationReason: 'NO_TOOL_CALL',
+        fullyIdle: true,
+      });
+      fs.appendFileSync(paths.spoolPath, `${spoolEnvelope}\n`, 'utf8');
+
+      const deadline = Date.now() + 2500;
+      while (db.listHookEvents(20).length < 2 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      const events = db.listHookEvents(20);
+      assert.ok(events.length >= 2, `Expected >=2 ingested events (UDP + spool), got ${events.length}`);
+      const cids = new Set(events.map((e) => e.conversationId));
+      assert.ok(cids.has('conv-xplat-udp'), 'Expected UDP hook event ingested');
+      assert.ok(cids.has('conv-xplat-spool'), 'Expected spool.jsonl hook event ingested');
+    } finally {
+      sender.close();
+      await receiver.close();
+      db.close();
       rmTempDir(tmpHome);
     }
   });

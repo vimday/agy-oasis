@@ -79,23 +79,36 @@ export function PowerSettingsTab({ snapshot, onLocalPatch, initialSection = 'acc
     <div class="oasis-col" style={{ gap: '10px' }}>
       {!fixedSection && (
         <div class="oasis-between">
-          <input
-            class="oasis-input"
-            style={{ maxWidth: '240px' }}
-            placeholder={t('oasis.settings.searchPlaceholder', 'Search settings…')}
-            value={query}
-            onInput={(e) => { setQuery((e.target as HTMLInputElement).value); clearStatus(); }}
-          />
-          <div class="oasis-row" style={{ gap: '4px' }}>
+          <div class="oasis-search-wrap">
+            <input
+              class="oasis-input"
+              placeholder={t('oasis.settings.searchPlaceholder', 'Search settings…')}
+              value={query}
+              onInput={(e) => { setQuery((e.target as HTMLInputElement).value); clearStatus(); }}
+            />
+            {query && (
+              <button
+                type="button"
+                class="oasis-search-clear"
+                aria-label="Clear search"
+                onClick={() => { setQuery(''); clearStatus(); }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <div class="oasis-seg" role="tablist" aria-label={t('oasis.tab.settings', 'More')} style={{ flexWrap: 'wrap' }}>
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
                 type="button"
-                class={`oasis-btn sm ${!q && section === s.id ? 'primary' : ''}`}
+                role="tab"
+                aria-selected={!q && section === s.id}
+                data-active={String(!q && section === s.id)}
                 onClick={() => { setQuery(''); setSection(s.id); clearStatus(); }}
               >
                 {iconFor(s.id)}
-                {t(s.key, s.fallback)}
+                <span>{t(s.key, s.fallback)}</span>
               </button>
             ))}
           </div>

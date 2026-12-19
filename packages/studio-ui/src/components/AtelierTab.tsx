@@ -127,13 +127,13 @@ export function AtelierTab({ snapshot, onLocalPatch, tokens, t }: AtelierTabProp
 
         <div class="oasis-item box">
           <div class="oasis-between">
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', cursor: 'pointer', fontWeight: 560, fontSize: '11.5px' }}>
+            <label class="oasis-switch" style={{ fontWeight: 560 }}>
               <input
                 type="checkbox"
                 checked={isHostThemeActive}
                 onChange={(e) => void toggleApplyToHost((e.target as HTMLInputElement).checked)}
-                style={{ accentColor: 'var(--oasis-accent)', cursor: 'pointer' }}
               />
+              <span class="oasis-switch-track" aria-hidden="true" />
               <span>{t('oasis.theme.applyToHost', 'Apply Oasis theme to Antigravity host')}</span>
             </label>
             {slidersModified && (
@@ -147,18 +147,42 @@ export function AtelierTab({ snapshot, onLocalPatch, tokens, t }: AtelierTabProp
 
         <div
           style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
-            padding: '8px 10px', borderRadius: 'var(--oasis-r-md)',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
+            padding: '9px 11px', borderRadius: 'var(--oasis-r-md)',
             background: tokens.surfaces.s1, color: tokens.inks.foreground,
             border: `1px solid ${tokens.borders.b2}`,
           }}
         >
-          <span style={{ fontSize: '11.5px', fontWeight: 560 }}>
-            {t('oasis.theme.previewTitle', 'Oasis Surface Preview')} ({snapshot.theme.preset} · {tokens.mode})
-          </span>
+          <div class="oasis-row" style={{ gap: '7px' }}>
+            <span
+              style={{
+                padding: '2px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 620,
+                background: tokens.accent.primary, color: tokens.accent.primaryForeground,
+              }}
+            >
+              {snapshot.theme.preset}
+            </span>
+            <span style={{ fontSize: '11.5px', fontWeight: 560 }}>
+              {t('oasis.theme.previewTitle', 'Oasis Surface Preview')} · {tokens.mode}
+            </span>
+          </div>
           <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-            {[tokens.surfaces.s0, tokens.surfaces.s2, tokens.surfaces.s3, tokens.accent.primary].map((hex, i) => (
-              <span key={i} style={{ width: '16px', height: '16px', borderRadius: '4px', background: hex, border: '1px solid rgba(128,128,128,0.28)' }} />
+            {([
+              ['s0', tokens.surfaces.s0],
+              ['s1', tokens.surfaces.s1],
+              ['s2', tokens.surfaces.s2],
+              ['s3', tokens.surfaces.s3],
+            ] as const).map(([label, hex]) => (
+              <span
+                key={label}
+                title={`${label}: ${hex}`}
+                style={{
+                  padding: '2px 5px', borderRadius: '4px', background: hex, color: tokens.inks.foreground,
+                  fontSize: '9.5px', fontFamily: 'var(--oasis-mono)', border: '1px solid rgba(128,128,128,0.28)',
+                }}
+              >
+                {label}
+              </span>
             ))}
           </div>
         </div>
@@ -208,7 +232,7 @@ export function AtelierTab({ snapshot, onLocalPatch, tokens, t }: AtelierTabProp
         <div class="oasis-grid-2x2">
           <label class="oasis-slider">
             <span class="oasis-muted">{t('oasis.atelier.hue', 'Accent Hue')}</span>
-            <input type="range" min="0" max="360" value={snapshot.theme.hue} onInput={(e) => patchThemeDebounced({ hue: Number((e.target as HTMLInputElement).value) })} />
+            <input type="range" class="oasis-hue-range" min="0" max="360" value={snapshot.theme.hue} onInput={(e) => patchThemeDebounced({ hue: Number((e.target as HTMLInputElement).value) })} />
             <span class="oasis-mono">{Math.round(snapshot.theme.hue)}°</span>
           </label>
           <label class="oasis-slider">

@@ -11,6 +11,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_OPTIONS: --disable-warning=ExperimentalWarning
+
 jobs:
   verify:
     name: Verify (${{ matrix.os }}, Node 22)

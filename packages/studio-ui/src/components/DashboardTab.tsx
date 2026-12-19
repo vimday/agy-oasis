@@ -8,6 +8,7 @@ import {
 import type { TranslatorFn } from '../App.js';
 import { CURRENCIES, studioApi } from '../api-client.js';
 import type { StudioSnapshot } from '../types.js';
+import { AreaSparkline } from './AreaSparkline.js';
 import { FocusRecapCard } from './FocusRecapCard.js';
 
 interface DashboardTabProps {
@@ -22,73 +23,6 @@ const ANOMALY_HINTS: Record<string, string> = {
   compaction: 'Context window compaction occurred on this turn.',
   '429-retry': 'Rate limit (HTTP 429) or retry loop detected.',
 };
-
-function AreaSparkline({
-  id,
-  values,
-  color,
-  unit,
-  maxHint,
-  emptyLabel,
-  latestLabel,
-}: {
-  id: string;
-  values: number[];
-  color: string;
-  unit: string;
-  maxHint?: number;
-  emptyLabel: string;
-  latestLabel: string;
-}) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  if (values.length < 2) {
-    return <div class="oasis-muted" style={{ padding: '16px 0', textAlign: 'center' }}>{emptyLabel}</div>;
-  }
-  const w = 280;
-  const h = 70;
-  const pad = 6;
-  const max = Math.max(maxHint ?? 0, ...values, 1);
-  const pts = values.map((v, i) => ({
-    x: pad + (i / (values.length - 1)) * (w - pad * 2),
-    y: h - pad - (v / max) * (h - pad * 2),
-    v,
-  }));
-  const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const areaD = `${lineD} L${pts[pts.length - 1]!.x.toFixed(1)},${h - pad} L${pts[0]!.x.toFixed(1)},${h - pad} Z`;
-  const active = hoverIdx !== null ? pts[hoverIdx] : pts[pts.length - 1];
-
-  return (
-    <div class="oasis-col" style={{ gap: '4px' }}>
-      <div class="oasis-between oasis-mono" style={{ fontSize: '11px', color: 'var(--oasis-fg2)' }}>
-        <span>{hoverIdx !== null ? `#${hoverIdx + 1}` : latestLabel}</span>
-        <strong style={{ color }}>{active ? `${active.v.toFixed(1)}${unit}` : '—'}</strong>
-      </div>
-      <svg
-        width="100%"
-        height={h}
-        viewBox={`0 0 ${w} ${h}`}
-        preserveAspectRatio="none"
-        onPointerMove={(e) => {
-          const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-          setHoverIdx(Math.round(ratio * (pts.length - 1)));
-        }}
-        onPointerLeave={() => setHoverIdx(null)}
-        style={{ cursor: 'crosshair', display: 'block' }}
-      >
-        <defs>
-          <linearGradient id={`grad-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color={color} stop-opacity="0.28" />
-            <stop offset="100%" stop-color={color} stop-opacity="0.01" />
-          </linearGradient>
-        </defs>
-        <path d={areaD} fill={`url(#grad-${id})`} />
-        <path d={lineD} fill="none" stroke={color} stroke-width="1.8" stroke-linejoin="round" />
-        {active && <circle cx={active.x} cy={active.y} r="3" fill={color} stroke="var(--oasis-s1)" stroke-width="1.4" />}
-      </svg>
-    </div>
-  );
-}
 
 export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
   const [sourceFilter, setSourceFilter] = useState<'all' | 'app' | 'cli' | 'acp'>('all');
@@ -166,7 +100,7 @@ export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
         </div>
       </div>
 
-      <div class="oasis-grid-2x2">
+      <div class="oasis-kpi-grid">
         <div class="oasis-card">
           <span class="oasis-kv-label">{t('oasis.dashboard.totalTokens', 'Total Tokens')}</span>
           <span class="oasis-kv-val">{formatCompactTokens(totals.tokens)}</span>
@@ -276,6 +210,7 @@ export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
                 >
                   <div class="oasis-between">
                     <div class="oasis-row" style={{ gap: '5px' }}>
+                      <span class="oasis-chevron" data-open={String(expanded)} aria-hidden="true">›</span>
                       <span class="oasis-pill">{r.source.toUpperCase()}</span>
                       <strong class="oasis-mono oasis-truncate" style={{ fontSize: '11.5px' }}>{r.model}</strong>
                       {r.anomalies.map((tag) => (
@@ -288,11 +223,11 @@ export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
                       {r.tps.toFixed(1)} {t('oasis.time.speedUnit', 't/s')} · {formatLatencyMs(r.ttftMs > 0 ? r.ttftMs : null)} · {formatCurrency(r.costUsd, snapshot.currency, snapshot.fxRates)}
                     </span>
                   </div>
-                  <div class="oasis-muted oasis-mono" style={{ fontSize: '10.5px' }}>
+                  <div class="oasis-muted oasis-mono" style={{ fontSize: '10.5px', paddingLeft: '12px' }}>
                     in {r.inputTokens.toLocaleString()} · cache {r.cacheReadTokens.toLocaleString()} ({hitPct}%) · out {r.outputTokens.toLocaleString()} · {new Date(r.ts).toLocaleTimeString()}
                   </div>
                   {expanded && (
-                    <div style={{ paddingTop: '5px', borderTop: '1px solid var(--oasis-b1)', fontSize: '10.5px' }} class="oasis-col">
+                    <div class="oasis-item-detail oasis-col">
                       <div class="oasis-between oasis-mono oasis-muted">
                         <span>ID: {r.id.slice(0, 24)}</span>
                         <span>{new Date(r.ts).toLocaleString()}</span>

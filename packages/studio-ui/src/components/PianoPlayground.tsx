@@ -207,7 +207,13 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
               ♪ {progress.step} / {progress.total}
             </span>
           )}
-          <span class="oasis-pill oasis-truncate" style={{ maxWidth: '240px', display: 'inline-block' }} title={lastNote || hintText}>{lastNote || hintText}</span>
+          <span
+            class="oasis-pill oasis-truncate"
+            style={{ minWidth: '92px', maxWidth: '240px', justifyContent: 'center', display: 'inline-flex' }}
+            title={lastNote || hintText}
+          >
+            {lastNote || hintText}
+          </span>
         </div>
       </div>
 
@@ -290,7 +296,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
         </label>
       </div>
 
-      <div ref={wrapRef} style={{ width: '100%', minHeight: `${PIANO_CANVAS_HEIGHT}px`, borderRadius: 'var(--oasis-r-md)', overflow: 'hidden', border: '1px solid var(--oasis-b1)', background: 'var(--oasis-s0)', cursor: 'pointer', touchAction: 'none' }}>
+      <div ref={wrapRef} class="oasis-piano-stage" style={{ minHeight: `${PIANO_CANVAS_HEIGHT}px` }}>
         <canvas ref={canvasRef} style={{ display: 'block' }} />
       </div>
 
@@ -308,6 +314,9 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
                   border: `1px solid ${pressed ? 'var(--oasis-accent)' : isDark ? 'rgba(15,23,42,0.45)' : 'rgba(20,24,22,0.18)'}`,
                   background: pressed ? 'var(--oasis-accent)' : isDark ? '#eef1f7' : '#ffffff',
                   color: pressed ? 'var(--oasis-accent-fg)' : '#1b1f27',
+                  boxShadow: pressed ? 'inset 0 2px 3px rgba(0,0,0,0.22)' : '0 2px 0 rgba(0,0,0,0.14)',
+                  transform: pressed ? 'translateY(1px)' : 'none',
+                  transition: 'transform 70ms ease, box-shadow 70ms ease, background-color 90ms ease',
                   padding: '0 0 2px', cursor: 'pointer', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
                 }}
                 onClick={() => strikePulse({ kind: 'key', midi: k.midi, xRatio: k.xRatio, isBlack: false, intensity: 0.92 }, k.note)}

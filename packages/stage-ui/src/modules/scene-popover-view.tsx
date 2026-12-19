@@ -293,8 +293,14 @@ export function ScenePopoverView({
         >
           {t('oasis.session.exportMd').replace(/\bMarkdown\b/i, 'MD')}
         </button>
-        <button type="button" class="oasis-btn" title={t('oasis.action.close')} onClick={onClose}>
-          {t('oasis.action.close')}
+        <button
+          type="button"
+          class="oasis-btn oasis-btn-close"
+          aria-label={t('oasis.action.close')}
+          title={t('oasis.action.close')}
+          onClick={onClose}
+        >
+          ×
         </button>
       </div>
     </div>
