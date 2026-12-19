@@ -173,8 +173,10 @@ describe('Suite 3: @agy-oasis/store & @agy-oasis/telemetry', () => {
       const db = new store.OasisDb({ dbPath });
       try {
         assert.ok(db.getMigrationVersion() >= 1);
-        const mode = fs.statSync(dbPath).mode & 0o777;
-        assert.equal(mode, 0o600, `Expected oasis.db mode 0600, got ${mode.toString(8)}`);
+        if (process.platform !== 'win32') {
+          const mode = fs.statSync(dbPath).mode & 0o777;
+          assert.equal(mode, 0o600, `Expected oasis.db mode 0600, got ${mode.toString(8)}`);
+        }
 
         db.setSetting('scene', 'studio');
         assert.equal(db.getSetting('scene'), 'studio');

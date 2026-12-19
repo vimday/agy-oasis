@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { loadWorkspaceModule } from './_helpers.mjs';
 
@@ -421,6 +422,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
 
   describe('Shared Paths & Product-Split $PLUGIN_DATA Resolution', () => {
     it('separates shared ~/.gemini/oasis from product-local $PLUGIN_DATA', () => {
+      const fakeHome = path.resolve('/fake/home');
       const appPaths = protocol.getOasisPaths(
         { HOME: '/fake/home' },
         'app',
@@ -430,19 +432,19 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
         'cli',
       );
 
-      assert.equal(appPaths.oasisHome, '/fake/home/.gemini/oasis');
-      assert.equal(cliPaths.oasisHome, '/fake/home/.gemini/oasis');
+      assert.equal(appPaths.oasisHome, path.join(fakeHome, '.gemini', 'oasis'));
+      assert.equal(cliPaths.oasisHome, path.join(fakeHome, '.gemini', 'oasis'));
       assert.equal(appPaths.dbPath, cliPaths.dbPath);
       assert.equal(
         appPaths.serverInfoPath,
-        '/fake/home/.gemini/antigravity/plugin_data/agy-oasis/server_info.json',
+        path.join(fakeHome, '.gemini', 'antigravity', 'plugin_data', 'agy-oasis', 'server_info.json'),
       );
       assert.equal(
         cliPaths.serverInfoPath,
-        '/fake/home/.gemini/antigravity-cli/plugin_data/agy-oasis/server_info.json',
+        path.join(fakeHome, '.gemini', 'antigravity-cli', 'plugin_data', 'agy-oasis', 'server_info.json'),
       );
       // Never points at ~/.gemini/config/config.json
-      assert.notEqual(appPaths.configPath, '/fake/home/.gemini/config/config.json');
+      assert.notEqual(appPaths.configPath, path.join(fakeHome, '.gemini', 'config', 'config.json'));
     });
 
     it('respects AGY_OASIS_HOME and PLUGIN_DATA overrides', () => {
@@ -451,8 +453,8 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
         AGY_OASIS_HOME: '/custom/oasis',
         PLUGIN_DATA: '/custom/pdata',
       });
-      assert.equal(p.oasisHome, '/custom/oasis');
-      assert.equal(p.serverInfoPath, '/custom/pdata/server_info.json');
+      assert.equal(p.oasisHome, path.resolve('/custom/oasis'));
+      assert.equal(p.serverInfoPath, path.join(path.resolve('/custom/pdata'), 'server_info.json'));
     });
   });
 
