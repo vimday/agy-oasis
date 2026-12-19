@@ -19,6 +19,7 @@
     "sourceMap": true,
     "paths": {
       "@agy-oasis/protocol": ["./packages/protocol/src/index.ts"],
+      "@agy-oasis/protocol/browser": ["./packages/protocol/src/browser.ts"],
       "@agy-oasis/protocol/*": ["./packages/protocol/src/*"],
       "@agy-oasis/store": ["./packages/store/src/index.ts"],
       "@agy-oasis/store/*": ["./packages/store/src/*"],

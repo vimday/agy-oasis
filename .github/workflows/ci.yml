@@ -46,11 +46,11 @@ jobs:
         shell: bash
         run: bash native/audio-macos/build.sh
 
-      - name: Typecheck all workspaces
-        run: npm run typecheck
-
       - name: Build strict bundles
         run: npm run build
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
 
       - name: Check LOC & bundle hygiene
         run: npm run check:hygiene
