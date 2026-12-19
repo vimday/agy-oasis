@@ -1,0 +1,230 @@
+import { OASIS_PROTOCOL_VERSION, type RulesPack } from '@agy-oasis/protocol';
+import {
+  compileFromThemeConfig,
+  deleteCustomCssTheme,
+  listCustomCssThemes,
+  listThemePresets,
+  upsertThemeCss,
+} from '@agy-oasis/theme-engine/node.js';
+import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import { listStudioRules, saveStudioRules } from './rules-helper.js';
+import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
+
+export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: DaemonRpcDeps): void {
+  // 3. Theme (5 RPCs)
+  registerTypedRpc(registry, 'theme.getCompiledCss', ({ params, systemMode, applyToHost }) => {
+    const cfg = deps.settings.getConfig().theme;
+    if (applyToHost === false) return { css: '', hash: 'native' };
+    const merged = params ? { ...cfg, params: { ...cfg.params, ...params } } : cfg;
+    const compiled = compileFromThemeConfig(merged, { systemMode });
+    return { css: compiled.css, hash: compiled.hash };
+  });
+
+  registerTypedRpc(registry, 'theme.listPresets', () => ({
+    presets: listThemePresets().map((p) => ({ ...p }) as Record<string, unknown>),
+  }));
+
+  registerTypedRpc(registry, 'theme.listCustomCss', () => ({
+    themes: listCustomCssThemes(deps.paths.themePacksDir).map((t) => ({
+      id: t.id,
+      name: t.name,
+      mtimeMs: t.mtimeMs,
+      bytes: t.bytes,
+    })),
+  }));
+
+  registerTypedRpc(registry, 'theme.saveCustomCss', ({ id, css }) => {
+    const res = upsertThemeCss(deps.paths.themePacksDir, id, css);
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return { ok: res.ok };
+  });
+
+  registerTypedRpc(registry, 'theme.deleteCustomCss', ({ id }) => {
+    const res = deleteCustomCssTheme(deps.paths.themePacksDir, id);
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return { ok: res.ok };
+  });
+
+  // 4. Sensory + Stage Emit (7 RPCs)
+  registerTypedRpc(registry, 'sensory.getState', () => {
+    const cfg = deps.settings.getConfig().sensory;
+    return {
+      muted: cfg.muted,
+      mood: deps.getCurrentMood(),
+      nativeAudioAvailable: deps.audioBridge.isAvailable() && deps.audioBridge.isSoundBankAvailable(),
+      screenMirrored: deps.audioBridge.isScreenMirrored(),
+    };
+  });
+
+  registerTypedRpc(registry, 'sensory.playNote', ({ midi, velocity, durationMs }) => {
+    const cfg = deps.settings.getConfig().sensory;
+    if (cfg.muted) return { ok: true };
+    const ok = deps.audioBridge.send({
+      cmd: 'pianoNotes',
+      notes: [[midi, Math.max(1, Math.min(127, Math.round(velocity * 127))), 0, durationMs]],
+      volume: cfg.volume,
+    });
+    return { ok };
+  });
+
+  registerTypedRpc(registry, 'sensory.pianoNotes', ({ notes, volume }) => {
+    const cfg = deps.settings.getConfig().sensory;
+    if (cfg.muted) return { ok: true };
+    const ok = deps.audioBridge.send({
+      cmd: 'pianoNotes',
+      notes: notes as Array<[number, number, number, number]>,
+      volume: volume ?? cfg.volume,
+    });
+    return { ok };
+  });
+
+  registerTypedRpc(registry, 'sensory.triggerChime', ({ slot }) => {
+    const cfg = deps.settings.getConfig().sensory;
+    if (cfg.muted) return { ok: true };
+    const notes: Array<[number, number, number, number]> =
+      slot === 'error'
+        ? [[57, 74, 0, 320], [54, 68, 80, 420]]
+        : [[62, 72, 0, 360], [69, 68, 70, 460]];
+    const ok = deps.audioBridge.send({ cmd: 'pianoNotes', notes, volume: cfg.volume });
+    return { ok };
+  });
+
+  registerTypedRpc(registry, 'sensory.setMood', ({ mood }) => {
+    deps.setCurrentMood(mood);
+    deps.onDispatchMood(mood);
+    return { ok: true };
+  });
+
+  registerTypedRpc(registry, 'sensory.setMuted', ({ muted }) => {
+    deps.settings.updateConfig({ sensory: { muted } });
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return { ok: true };
+  });
+
+  registerTypedRpc(registry, 'stage.emit', async ({ event, payload }, ctx) => {
+    if (event === 'openStudio') {
+      const route = typeof payload?.route === 'string' ? payload.route : '/oasis';
+      const section = typeof payload?.section === 'string' && payload.section.trim() ? payload.section.trim() : undefined;
+      const res = await deps.onStudioOpen?.(ctx.targetId, route, section);
+      deps.onStateChanged();
+      return res ?? { ok: true, opened: false, targetId: null, reason: 'no_handler' };
+    }
+    if (event === 'activeCascade') {
+      const rawCid = payload?.cid ?? payload?.conversationId;
+      const cid = typeof rawCid === 'string' && rawCid.trim() ? rawCid.trim() : null;
+      deps.setHubActiveCascade?.(ctx.targetId, cid);
+      deps.onBroadcastStage();
+    } else if (event === 'typing' && payload) {
+      const keys = Number(payload.keystrokes ?? 1) || 1;
+      const chars = Number(payload.typedChars ?? keys) || keys;
+      deps.focusChronometer.recordTypingBatch(keys, chars);
+    } else if (event === 'mood' && typeof payload?.mood === 'string') {
+      deps.setCurrentMood(payload.mood);
+    }
+    deps.onStateChanged();
+    return { ok: true };
+  });
+
+  // 5. Packs (6 RPCs)
+  registerTypedRpc(registry, 'packs.list', ({ kind }) => ({
+    packs: deps.packs.listSummaries(kind),
+  }));
+
+  registerTypedRpc(registry, 'packs.reload', () => {
+    const list = deps.packs.reloadIfChanged();
+    deps.rulesEngine.setPacks(deps.packs.getValidPacks<RulesPack>('rules'));
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return { count: list.length };
+  });
+
+  registerTypedRpc(registry, 'packs.create', ({ pack }) => {
+    const saved = deps.packs.savePack(pack);
+    if (saved.pack.kind === 'rules') {
+      deps.rulesEngine.setPacks(deps.packs.getValidPacks<RulesPack>('rules'));
+    }
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return (
+      deps.packs.listSummaries(saved.pack.kind).find((p) => p.id === saved.pack.meta.id) ?? {
+        id: saved.pack.meta.id,
+        kind: saved.pack.kind,
+        name: saved.pack.meta.name,
+        version: saved.pack.meta.version,
+        sourcePath: saved.manifestPath,
+        mtimeMs: Date.now(),
+        valid: true,
+      }
+    );
+  });
+
+  registerTypedRpc(registry, 'packs.toggle', ({ id, enabled }) => {
+    deps.packs.togglePack(id, enabled);
+    deps.rulesEngine.setPacks(
+      deps.packs.getValidPacks<RulesPack>('rules').filter((p) => deps.packs.isPackEnabled(p.meta.id)),
+    );
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return { ok: true, id, enabled };
+  });
+
+  registerTypedRpc(registry, 'packs.delete', ({ kind, id }) => {
+    const ok = deps.packs.deletePack(kind, id);
+    if (kind === 'rules') {
+      deps.rulesEngine.setPacks(deps.packs.getValidPacks<RulesPack>('rules'));
+    }
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return { ok };
+  });
+
+  registerTypedRpc(registry, 'packs.importPrismpet', ({ sourceDir, packId }) => {
+    const imported = deps.packs.importPrismPetSprites({ sourceDir, packId });
+    deps.onStateChanged();
+    deps.onBroadcastStage();
+    return {
+      id: imported.pack.meta.id,
+      kind: 'entity',
+      name: imported.pack.meta.name,
+      version: imported.pack.meta.version,
+      sourcePath: imported.manifestPath,
+      mtimeMs: Date.now(),
+      valid: true,
+    };
+  });
+
+  // 5b. Studio Snapshot, Rules & System Parity (5 V7.0 RPCs)
+  registerTypedRpc(registry, 'studio.getSnapshot', () => deps.buildSnapshot?.() ?? {});
+  registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.rulesEngine) }));
+  registerTypedRpc(registry, 'rules.save', ({ rules }) => {
+    const res = saveStudioRules(deps.packs, deps.rulesEngine, rules);
+    deps.onStateChanged();
+    return res;
+  });
+  registerTypedRpc(registry, 'system.relaunch', ({ withProxy }) => {
+    const cfg = deps.settings.getConfig();
+    const useProxy = withProxy !== false && cfg.proxy.mode !== 'direct' && cfg.proxy.mode !== 'system' && Boolean(cfg.proxy.host && cfg.proxy.port);
+    const proxyUrl = useProxy ? `${cfg.proxy.mode}://${cfg.proxy.host}:${cfg.proxy.port}` : undefined;
+    const res = scheduleRelaunch({
+      dataDir: deps.paths.pluginDataDir,
+      proxyUrl,
+      proxyBypassList: cfg.proxy.bypassList,
+      disableHttp2: cfg.proxy.disableHttp2,
+    });
+    return {
+      ok: res.scheduled,
+      message: res.scheduled ? `Relaunch scheduled (${res.reason})` : undefined,
+      error: res.scheduled ? undefined : res.reason,
+    };
+  });
+  registerTypedRpc(registry, 'system.getVersionInfo', () => ({
+    ok: true,
+    currentVersion: OASIS_PROTOCOL_VERSION,
+    protocolVersion: OASIS_PROTOCOL_VERSION,
+    nodeVersion: process.versions.node,
+    uptimeSec: Math.max(0, Math.round((Date.now() - (deps.startedAtMs ?? Date.now())) / 1000)),
+  }));
+}

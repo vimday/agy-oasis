@@ -1,0 +1,192 @@
+interface IconProps {
+  size?: number;
+  class?: string;
+}
+
+const baseProps = (size: number, cls?: string) => ({
+  width: size,
+  height: size,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  'stroke-width': '1.45',
+  'stroke-linecap': 'round' as const,
+  'stroke-linejoin': 'round' as const,
+  'aria-hidden': 'true' as const,
+  class: cls,
+});
+
+export function OasisMark({ size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="8.2" stroke="var(--oasis-accent)" stroke-width="1.4" stroke-opacity="0.35" />
+      <circle cx="10" cy="10" r="4.6" stroke="var(--oasis-accent)" stroke-width="1.6" />
+      <circle cx="10" cy="10" r="1.7" fill="var(--oasis-accent)" />
+      <path d="M10 1.8V4.2M10 15.8V18.2M1.8 10H4.2M15.8 10H18.2" stroke="var(--oasis-accent)" stroke-width="1.2" stroke-linecap="round" opacity="0.55" />
+    </svg>
+  );
+}
+
+export function IconOrbit({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <circle cx="8" cy="8" r="2.6" />
+      <ellipse cx="8" cy="8" rx="6.3" ry="3" transform="rotate(-26 8 8)" />
+    </svg>
+  );
+}
+
+export function IconChart({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M2.2 12.8H13.8" />
+      <path d="M3.2 10.2L6.2 6.6L9.1 8.6L12.8 3.8" />
+      <circle cx="12.8" cy="3.8" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconPalette({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <circle cx="8" cy="8" r="6" />
+      <circle cx="6.1" cy="6.2" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9.9" cy="6.2" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="6.2" cy="9.8" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M10.2 9.2A1.4 1.4 0 1 1 11.6 10.6" />
+    </svg>
+  );
+}
+
+export function IconSliders({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M2.5 4.2H13.5M2.5 8H13.5M2.5 11.8H13.5" />
+      <circle cx="5.5" cy="4.2" r="1.4" fill="var(--oasis-s2)" />
+      <circle cx="10.5" cy="8" r="1.4" fill="var(--oasis-s2)" />
+      <circle cx="6.8" cy="11.8" r="1.4" fill="var(--oasis-s2)" />
+    </svg>
+  );
+}
+
+export function IconVolume({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M2.5 6.2H5.2L8.4 3.5V12.5L5.2 9.8H2.5Z" />
+      <path d="M10.8 5.6A3.4 3.4 0 0 1 10.8 10.4" />
+      <path d="M12.7 3.8A5.8 5.8 0 0 1 12.7 12.2" />
+    </svg>
+  );
+}
+
+export function IconMute({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M2.5 6.2H5.2L8.4 3.5V12.5L5.2 9.8H2.5Z" />
+      <path d="M10.8 6L14 9.8M14 6L10.8 9.8" />
+    </svg>
+  );
+}
+
+export function IconCompact({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M3 3.2L6.5 6.7M6.5 6.7H3.8M6.5 6.7V4" />
+      <path d="M13 12.8L9.5 9.3M9.5 9.3H12.2M9.5 9.3V12" />
+      <path d="M3 12.8L6.5 9.3M13 3.2L9.5 6.7" />
+    </svg>
+  );
+}
+
+export function IconSpark({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M8 2.2L9.4 6.6L13.8 8L9.4 9.4L8 13.8L6.6 9.4L2.2 8L6.6 6.6Z" />
+    </svg>
+  );
+}
+
+export function IconKey({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <circle cx="5.4" cy="8" r="2.7" />
+      <path d="M8.1 8H13.8M11.6 8V10.1M13.4 8V9.6" />
+    </svg>
+  );
+}
+
+export function IconGlobe({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M2.5 8H13.5M8 2.2C9.8 4 9.8 12 8 13.8M8 2.2C6.2 4 6.2 12 8 13.8" />
+    </svg>
+  );
+}
+
+export function IconSync({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M13 6.2A5.3 5.3 0 0 0 3.7 4.8M3 9.8A5.3 5.3 0 0 0 12.3 11.2" />
+      <path d="M13.2 3.4V6.4H10.2M2.8 12.6V9.6H5.8" />
+    </svg>
+  );
+}
+
+export function IconCpu({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <rect x="4.6" y="4.6" width="6.8" height="6.8" rx="1.2" />
+      <path d="M6.4 2.2V4.6M9.6 2.2V4.6M6.4 11.4V13.8M9.6 11.4V13.8M2.2 6.4H4.6M2.2 9.6H4.6M11.4 6.4H13.8M11.4 9.6H13.8" />
+    </svg>
+  );
+}
+
+export function IconFile({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M4 2.4H9.4L12.4 5.4V13.6H4Z" />
+      <path d="M9.4 2.4V5.4H12.4M6 8.5H10.4M6 11H9" />
+    </svg>
+  );
+}
+
+export function IconHeart({ size = 14, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M2.2 8.2H4.8L6.5 4.4L9 11.4L10.8 7.5H13.8" />
+    </svg>
+  );
+}
+
+export function IconDownload({ size = 13, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M8 2.5V10.2M5.2 7.6L8 10.4L10.8 7.6M2.8 13H13.2" />
+    </svg>
+  );
+}
+
+export function IconUpload({ size = 13, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M8 10.5V2.8M5.2 5.4L8 2.6L10.8 5.4M2.8 13H13.2" />
+    </svg>
+  );
+}
+
+export function IconTrash({ size = 13, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M3.2 4.5H12.8M6 4.5V3H10V4.5M4.5 4.5L5.1 13H10.9L11.5 4.5" />
+    </svg>
+  );
+}
+
+export function IconPlay({ size = 13, class: cls }: IconProps) {
+  return (
+    <svg {...baseProps(size, cls)}>
+      <path d="M4.5 3.2L12.5 8L4.5 12.8Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

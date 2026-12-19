@@ -1,0 +1,327 @@
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ConversationMetrics, OasisPathEnv } from '@agy-oasis/protocol';
+import type { OasisDb, StoredRequestEvent } from '@agy-oasis/store';
+import {
+  discoverAllUsageSources,
+  extractRequestEvents,
+  type DiscoveredUsageSource,
+  type DiscoverSourcesOptions,
+} from './acp-sources.js';
+import {
+  applyConversationSummaryOverlay,
+  buildConversationSummary,
+  isEmptyPhantomSummary,
+  probeTranscriptMeta,
+  summaryToConversationMetrics,
+  type AggregatedConversationSummary,
+} from './aggregator-helpers.js';
+import {
+  isSummarySubagent,
+  readConversationSummaries,
+  type ConversationSummaryRow,
+} from './conversation-summaries.js';
+import {
+  fileStamp,
+  readConversationDatabaseFile,
+  walFileStamp,
+  type DecodedConversationDb,
+  type StageBudget,
+} from './ro-sqlite.js';
+import { isValidConversationId } from './transcript.js';
+
+export type { AggregatedConversationSummary };
+
+const DEFAULT_MAX_SCAN_STAGE_BYTES = 128 * 1024 * 1024;
+
+export interface AggregatorScanStats {
+  sourcesScanned: number;
+  databasesInspected: number;
+  databasesReparsed: number;
+  eventsPersisted: number;
+  sources: DiscoveredUsageSource[];
+  scannedAtMs: number;
+}
+
+export interface TelemetryAggregatorOptions extends DiscoverSourcesOptions {
+  db?: OasisDb | null;
+  maxScanStageBytes?: number;
+  maxConversationsPerSource?: number;
+  env?: OasisPathEnv & NodeJS.ProcessEnv;
+}
+
+function effectiveDbMtimeMs(dbPath: string, baseMtimeMs: number): number {
+  try {
+    const walSt = statSync(`${dbPath}-wal`);
+    if (walSt.size > 0 && walSt.mtimeMs > baseMtimeMs) return walSt.mtimeMs;
+  } catch { /* no active WAL */ }
+  return baseMtimeMs;
+}
+
+/**
+ * Unified zero-write multi-source telemetry aggregator scanning:
+ * - Antigravity Desktop App (`~/.gemini/antigravity/`)
+ * - `agy` CLI (`~/.gemini/antigravity-cli/`)
+ * - External ACP sources (T3 Code, Orca, custom `extraAcpDirs`)
+ *
+ * Deduplicated by `realpath` + `dev:ino`, using WAL-aware `mtime:size|walStamp` watermarks
+ * and persisting extracted request events + conversation summaries incrementally in `oasis.db`.
+ */
+export class TelemetryAggregator {
+  private readonly db: OasisDb | null;
+  private readonly options: TelemetryAggregatorOptions;
+  private readonly memoryWatermarks = new Map<string, string>();
+  private readonly memoryEvents = new Map<string, StoredRequestEvent[]>();
+  private readonly conversationIndex = new Map<string, AggregatedConversationSummary>();
+  private summaryRows = new Map<string, ConversationSummaryRow>();
+  private lastSources: DiscoveredUsageSource[] = [];
+
+  constructor(options: TelemetryAggregatorOptions = {}) {
+    this.db = options.db ?? null;
+    this.options = options;
+    this.hydrateFromWatermarks();
+  }
+
+  private hydrateFromWatermarks(): void {
+    if (!this.db) return;
+    for (const wm of this.db.listScanWatermarks()) {
+      this.memoryWatermarks.set(wm.sourceKey, wm.stamp);
+      const summary = wm.extra?.summary as AggregatedConversationSummary | undefined;
+      if (summary && typeof summary.conversationId === 'string' && summary.context) {
+        const key = `${summary.source}:${summary.conversationId}`;
+        this.conversationIndex.set(key, summary);
+      }
+    }
+  }
+
+  discoverSources(): DiscoveredUsageSource[] {
+    this.lastSources = discoverAllUsageSources(this.options);
+    return this.lastSources;
+  }
+
+  private getWatermark(key: string): string | null {
+    if (this.db) return this.db.getScanWatermark(key)?.stamp ?? null;
+    return this.memoryWatermarks.get(key) ?? null;
+  }
+
+  private setWatermark(key: string, stamp: string, nowMs: number, extra?: Record<string, unknown>): void {
+    this.memoryWatermarks.set(key, stamp);
+    if (this.db) this.db.setScanWatermark({ sourceKey: key, stamp, lastScannedAtMs: nowMs, extra });
+  }
+
+  /**
+   * Incrementally scans all discovered sources. Unchanged conversation DBs (`mtime:size|walStamp`)
+   * are skipped with zero SQLite opens (`0` I/O overhead on steady state) while keeping hydrated
+   * conversation summaries intact across restarts.
+   */
+  scanIncremental(options: { force?: boolean; accountEmail?: string; nowMs?: number } = {}): AggregatorScanStats {
+    const nowMs = options.nowMs ?? Date.now();
+    const sources = this.discoverSources();
+    this.summaryRows = readConversationSummaries(sources.map((s) => s.dataDir));
+    const stageBudget: StageBudget = {
+      remainingBytes: this.options.maxScanStageBytes ?? DEFAULT_MAX_SCAN_STAGE_BYTES,
+    };
+    const maxPerSource = this.options.maxConversationsPerSource ?? 500;
+
+    let databasesInspected = 0;
+    let databasesReparsed = 0;
+    let eventsPersisted = 0;
+
+    for (const src of sources) {
+      const convDir = join(src.dataDir, 'conversations');
+      let entries;
+      try { entries = readdirSync(convDir, { withFileTypes: true }); } catch { continue; }
+
+      const dbFiles: { cid: string; dbPath: string; mtimeMs: number }[] = [];
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.db')) continue;
+        const cid = entry.name.slice(0, -3);
+        if (!isValidConversationId(cid)) continue;
+        const dbPath = join(convDir, entry.name);
+        try {
+          const st = statSync(dbPath);
+          dbFiles.push({ cid, dbPath, mtimeMs: effectiveDbMtimeMs(dbPath, st.mtimeMs) });
+        } catch { /* vanishing file */ }
+      }
+
+      dbFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      for (const item of dbFiles.slice(0, maxPerSource)) {
+        databasesInspected++;
+        const walStamp = walFileStamp(`${item.dbPath}-wal`);
+        const mainStamp = walStamp === null ? '' : fileStamp(item.dbPath);
+        const currentStamp = walStamp === null ? null : `${mainStamp}|${walStamp}`;
+        const wmKey = `${src.canonPath}::${item.cid}`;
+        const prevStamp = this.getWatermark(wmKey);
+
+        if (!options.force && currentStamp !== null && prevStamp === currentStamp) {
+          const idxKey = `${src.source}:${item.cid}`;
+          const existing = this.conversationIndex.get(idxKey);
+          const sumRow = this.summaryRows.get(item.cid);
+          if (existing && sumRow) {
+            const overlaid = applyConversationSummaryOverlay(existing, sumRow);
+            if (overlaid.changed) {
+              this.conversationIndex.set(idxKey, overlaid.summary);
+              this.setWatermark(wmKey, currentStamp, nowMs, {
+                source: src.source,
+                conversationId: item.cid,
+                workspacePath: overlaid.summary.workspacePath,
+                summary: overlaid.summary,
+              });
+            }
+          }
+          continue;
+        }
+
+        const decoded: DecodedConversationDb | null = readConversationDatabaseFile(item.dbPath, {
+          force: options.force,
+          walStamp,
+          stageBudget,
+        });
+        if (!decoded) continue;
+
+        databasesReparsed++;
+        const events = extractRequestEvents(decoded, item.cid, {
+          source: src.source,
+          sourceId: src.id,
+          sourceLabel: src.label,
+          accountEmail: options.accountEmail ?? '',
+          fallbackTimestampMs: Math.floor(item.mtimeMs),
+        });
+
+        if (this.db && events.length > 0) {
+          eventsPersisted += this.db.upsertRequestEvents(events);
+        } else {
+          this.memoryEvents.set(wmKey, events);
+          eventsPersisted += events.length;
+        }
+
+        const summary = buildConversationSummary({
+          cid: item.cid,
+          source: src.source,
+          sourceLabel: src.label,
+          dataDir: src.dataDir,
+          dbPath: item.dbPath,
+          mtimeMs: item.mtimeMs,
+          decoded,
+          events,
+          summaryRow: this.summaryRows.get(item.cid) ?? null,
+        });
+        this.conversationIndex.set(`${src.source}:${item.cid}`, summary);
+
+        const effectiveStamp = decoded.snapshotStamp ?? currentStamp;
+        if (effectiveStamp) {
+          this.setWatermark(wmKey, effectiveStamp, nowMs, {
+            source: src.source,
+            conversationId: item.cid,
+            workspacePath: summary.workspacePath,
+            summary,
+          });
+        }
+      }
+    }
+
+    for (const [idxKey, existing] of this.conversationIndex) {
+      const sumRow = this.summaryRows.get(existing.conversationId);
+      if (!sumRow) continue;
+      const overlaid = applyConversationSummaryOverlay(existing, sumRow);
+      if (overlaid.changed) this.conversationIndex.set(idxKey, overlaid.summary);
+    }
+
+    return {
+      sourcesScanned: sources.length,
+      databasesInspected,
+      databasesReparsed,
+      eventsPersisted,
+      sources,
+      scannedAtMs: nowMs,
+    };
+  }
+
+  getRequestEvents(filter: {
+    startMs?: number;
+    endMs?: number;
+    source?: string;
+    conversationId?: string;
+    accountEmail?: string;
+    limit?: number;
+  } = {}): StoredRequestEvent[] {
+    if (this.db) return this.db.queryRequestEvents(filter);
+    const all: StoredRequestEvent[] = [];
+    for (const list of this.memoryEvents.values()) all.push(...list);
+    return all
+      .filter((e) => {
+        if (filter.startMs != null && e.timestampMs < filter.startMs) return false;
+        if (filter.endMs != null && e.timestampMs > filter.endMs) return false;
+        if (filter.source && filter.source !== 'all' && e.source !== filter.source) return false;
+        if (filter.conversationId && e.conversationId !== filter.conversationId) return false;
+        if (filter.accountEmail && (e.accountEmail ?? '').toLowerCase() !== filter.accountEmail.toLowerCase()) return false;
+        return true;
+      })
+      .sort((a, b) => a.timestampMs - b.timestampMs)
+      .slice(0, filter.limit ?? all.length);
+  }
+
+  listConversations(options: { includeSubagents?: boolean } = {}): AggregatedConversationSummary[] {
+    const includeSubagents = options.includeSubagents !== false;
+    return [...this.conversationIndex.values()]
+      .filter((c) => includeSubagents || !c.isSubagent)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  }
+
+  /**
+   * Authoritative subagent classifier checking indexed summaries, `conversation_summaries.db`,
+   * and the 384B transcript header (`SYSTEM` / `SYSTEM_SDK` / `SUBAGENT`).
+   */
+  isSubagent(conversationId: string): boolean {
+    const cid = String(conversationId || '').trim();
+    if (!cid) return false;
+
+    const dirs = new Set<string>();
+    for (const entry of this.conversationIndex.values()) {
+      if (entry.conversationId === cid) {
+        if (entry.isSubagent) return true;
+        if (entry.dataDir) dirs.add(entry.dataDir);
+      }
+    }
+
+    const sources = this.lastSources.length > 0 ? this.lastSources : this.discoverSources();
+    for (const s of sources) dirs.add(s.dataDir);
+
+    if (this.summaryRows.size === 0 && dirs.size > 0) {
+      this.summaryRows = readConversationSummaries([...dirs]);
+    }
+    if (isSummarySubagent(this.summaryRows.get(cid))) return true;
+
+    for (const dir of dirs) {
+      if (probeTranscriptMeta(dir, cid).isSubagent) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Projects aggregated conversations into canonical `@agy-oasis/protocol` `ConversationMetrics[]`,
+   * filtering out empty/phantom rows and placing primary human conversations first (so subagents
+   * never hijack main `ctx%`) while counting active subagents into `subagentCount`.
+   */
+  toConversationMetricsList(options: {
+    includeSubagents?: boolean;
+    activeWindowMs?: number;
+    nowMs?: number;
+  } = {}): ConversationMetrics[] {
+    const nowMs = options.nowMs ?? Date.now();
+    const activeWindowMs = options.activeWindowMs ?? 5 * 60_000;
+    const all = this.listConversations({ includeSubagents: true }).filter((c) => !isEmptyPhantomSummary(c));
+    const activeSubagents = all.filter((c) => c.isSubagent && nowMs - c.mtimeMs <= activeWindowMs).length;
+    const primary = all.filter((c) => !c.isSubagent);
+    const secondary = options.includeSubagents ? all.filter((c) => c.isSubagent) : [];
+    const ordered = [...primary, ...secondary];
+
+    return ordered.map((c, idx) =>
+      summaryToConversationMetrics(c, {
+        nowMs,
+        activeWindowMs,
+        subagentCount: idx === 0 && !c.isSubagent ? activeSubagents : 0,
+      }),
+    );
+  }
+}

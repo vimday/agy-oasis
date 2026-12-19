@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "composite": true
+  },
+  "references": [
+    { "path": "../protocol" },
+    { "path": "../store" },
+    { "path": "../telemetry" },
+    { "path": "../theme-engine" },
+    { "path": "../power-services" },
+    { "path": "../host-bridge" },
+    { "path": "../studio-ui" }
+  ],
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
+}

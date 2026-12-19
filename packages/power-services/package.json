@@ -1,0 +1,52 @@
+{
+  "name": "@agy-oasis/power-services",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./accounts": {
+      "types": "./dist/accounts/index.d.ts",
+      "import": "./dist/accounts/index.js"
+    },
+    "./proxy": {
+      "types": "./dist/proxy/index.d.ts",
+      "import": "./dist/proxy/index.js"
+    },
+    "./remote-sync": {
+      "types": "./dist/remote-sync/index.d.ts",
+      "import": "./dist/remote-sync/index.js"
+    },
+    "./ai-assist": {
+      "types": "./dist/ai-assist/index.d.ts",
+      "import": "./dist/ai-assist/index.js"
+    },
+    "./external-agents": {
+      "types": "./dist/external-agents/index.d.ts",
+      "import": "./dist/external-agents/index.js"
+    },
+    "./preview": {
+      "types": "./dist/preview/index.d.ts",
+      "import": "./dist/preview/index.js"
+    },
+    "./session-ops": {
+      "types": "./dist/session-ops/index.d.ts",
+      "import": "./dist/session-ops/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@agy-oasis/protocol": "*",
+    "@agy-oasis/store": "*",
+    "zod": "^3.24.2"
+  }
+}

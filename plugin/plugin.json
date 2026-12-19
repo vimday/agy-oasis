@@ -1,0 +1,12 @@
+{
+  "name": "agy-oasis",
+  "displayName": "Oasis",
+  "version": "1.0.0",
+  "description": "Oasis System for Antigravity — zero-idle App+CLI telemetry, 7 OKLCH themes, 10-piece Masterpiece Melody piano & Spacewalk/Cyberpunk stage, Global /oasis Command Center, and power tools.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Show my Oasis daily focus recap, active sessions, and 5h/7d quota headroom",
+    "Switch Oasis to Stage mode with the Spacewalk theme and Debussy Clair de Lune melody",
+    "Branch the current session from a previous turn"
+  ]
+}

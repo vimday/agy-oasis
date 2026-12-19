@@ -1,0 +1,203 @@
+import { formatCompactTokens, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
+import type { ClampedPopoverRect } from '../floating-layer.js';
+import type { StageRuntimeContext } from '../types.js';
+
+export function formatTokenCount(tokens: number): string {
+  return formatCompactTokens(tokens);
+}
+
+export interface QuotaCountdownUnits {
+  d: string;
+  h: string;
+  m: string;
+  resetting?: string;
+}
+
+export function resolveCountdownUnits(t: StageRuntimeContext['t']): QuotaCountdownUnits | undefined {
+  const q5 = t('oasis.hud.q5Short');
+  if (q5 === '5时') return { d: '天', h: '时', m: '分', resetting: '重置中' };
+  if (q5 === '5時') return { d: '天', h: '時', m: '分', resetting: '重置中' };
+  if (q5 === '5時間') return { d: '日', h: '時間', m: '分', resetting: '更新中' };
+  if (q5 === '5시간') return { d: '일', h: '시간', m: '분', resetting: '초기화 중' };
+  return undefined;
+}
+
+export function formatQuotaCountdown(isoStr: string | null | undefined, units?: QuotaCountdownUnits): string {
+  if (!isoStr) return '';
+  const targetMs = Date.parse(isoStr);
+  if (Number.isNaN(targetMs)) return '';
+  const diffSec = Math.floor((targetMs - Date.now()) / 1000);
+  const dU = units?.d ?? 'd';
+  const hU = units?.h ?? 'h';
+  const mU = units?.m ?? 'm';
+  if (diffSec <= 0) return units?.resetting ?? 'resetting';
+  const days = Math.floor(diffSec / 86400);
+  const hrs = Math.floor((diffSec % 86400) / 3600);
+  const mins = Math.max(1, Math.floor((diffSec % 3600) / 60));
+  if (days > 0) return hrs > 0 ? `${days}${dU}${hrs}${hU}` : `${days}${dU}`;
+  if (hrs > 0) return mins > 0 ? `${hrs}${hU}${mins}${mU}` : `${hrs}${hU}`;
+  return `${mins}${mU}`;
+}
+
+/**
+ * Computes the clockwise SVG angle (in radians, 0 at 3 o'clock, -PI/2 at 12 o'clock)
+ * matching the `rotate(-90deg)` remaining-quota progress arc.
+ */
+export function computePaceMarkerAngleRad(paceExpectedFraction: number): number {
+  const clamped = Math.max(0, Math.min(1, paceExpectedFraction));
+  return clamped * 2 * Math.PI - Math.PI / 2;
+}
+
+export function Sparkline({ values, label }: { values: readonly number[]; label: string }) {
+  if (!values.length) return null;
+  const max = Math.max(1, ...values);
+  const pts = values
+    .map((v, idx) => {
+      const x = values.length === 1 ? 100 : (idx / (values.length - 1)) * 100;
+      const y = 24 - (Math.max(0, v) / max) * 20;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  return (
+    <div>
+      <div class="oasis-meta">
+        <span>{label}</span>
+        <span>{values[values.length - 1]?.toFixed(1)}</span>
+      </div>
+      <svg class="oasis-spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points={pts} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+/** Concentric 5h (outer) / 7d (inner) Dual-Ring Quota indicator with 7-day uniform pace marker tick. */
+export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
+  const f5 = quota.primary5h ? Math.max(0, Math.min(100, Math.round(quota.primary5h.remainingFraction * 100))) : null;
+  const f7 = quota.primary7d ? Math.max(0, Math.min(100, Math.round(quota.primary7d.remainingFraction * 100))) : null;
+  const d5 = f5 === null ? 100 : f5 <= 0 ? 100 : 100 - Math.min(100, Math.max(4, f5));
+  const d7 = f7 === null ? 100 : f7 <= 0 ? 100 : 100 - Math.min(100, Math.max(4, f7));
+  const paceFrac = quota.primary7d?.paceExpectedFraction ?? null;
+  const paceAngle = paceFrac !== null ? computePaceMarkerAngleRad(paceFrac) : null;
+
+  return (
+    <svg class="oasis-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle class="oasis-ring-trk" cx="8" cy="8" r="6.2" />
+      {f5 !== null && (
+        <circle
+          class="oasis-ring-prg"
+          cx="8"
+          cy="8"
+          r="6.2"
+          pathLength={100}
+          stroke-dasharray="100"
+          stroke-dashoffset={String(d5)}
+        />
+      )}
+      {f7 !== null && (
+        <>
+          <circle class="oasis-ring-trk" cx="8" cy="8" r="3.6" />
+          <circle
+            class="oasis-ring-inner"
+            cx="8"
+            cy="8"
+            r="3.6"
+            pathLength={100}
+            stroke-dasharray="100"
+            stroke-dashoffset={String(d7)}
+          />
+        </>
+      )}
+      {paceAngle !== null && (
+        <line
+          class="oasis-pace-tick"
+          x1={(8 + Math.cos(paceAngle) * 2.2).toFixed(2)}
+          y1={(8 + Math.sin(paceAngle) * 2.2).toFixed(2)}
+          x2={(8 + Math.cos(paceAngle) * 5.0).toFixed(2)}
+          y2={(8 + Math.sin(paceAngle) * 5.0).toFixed(2)}
+        />
+      )}
+    </svg>
+  );
+}
+
+export function ContextBreakdownPopover({
+  ctxData,
+  tps,
+  cacheRate,
+  speedHistory,
+  cacheHistory,
+  pos,
+  t,
+  onCompact,
+}: {
+  ctxData: ContextBreakdown | null;
+  tps: number;
+  cacheRate: number;
+  speedHistory: readonly number[];
+  cacheHistory: readonly number[];
+  pos: ClampedPopoverRect;
+  t: StageRuntimeContext['t'];
+  onCompact: () => void;
+}) {
+  const style = {
+    left: `${pos.left}px`,
+    ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : { top: `${pos.top ?? 12}px` }),
+    maxHeight: `${pos.maxHeight}px`,
+  };
+
+  if (!ctxData || ctxData.totalTokens <= 0) {
+    return (
+      <div class="oasis-ctx-pop" style={style} role="dialog" aria-label={t('oasis.telemetry.context')}>
+        <div class="oasis-ctx-row">
+          <strong>{t('oasis.telemetry.context')} · 0%</strong>
+        </div>
+        <div class="oasis-meta">
+          <span>{t('oasis.hud.ctxEmpty')}</span>
+        </div>
+      </div>
+    );
+  }
+
+  const total = Math.max(1, ctxData.totalTokens);
+  const rows: readonly [string, number][] = [
+    [t('oasis.ctx.system'), ctxData.systemTokens + ctxData.rulesTokens],
+    [t('oasis.ctx.skills'), ctxData.skillsTokens],
+    [t('oasis.ctx.history'), ctxData.historyTokens],
+    [t('oasis.ctx.tools'), ctxData.toolsTokens],
+    [t('oasis.ctx.attachments'), ctxData.attachmentsTokens],
+  ];
+
+  return (
+    <div class="oasis-ctx-pop" style={style} role="dialog" aria-label={t('oasis.telemetry.context')}>
+      <div class="oasis-ctx-row">
+        <strong>{t('oasis.telemetry.context')} {Math.round(ctxData.usagePct)}%</strong>
+        <span>{t('oasis.hud.ctxUsed')}: {formatTokenCount(ctxData.totalTokens)} / {formatTokenCount(ctxData.maxTokens)}</span>
+      </div>
+      <div class="oasis-meta">
+        <span>{t('oasis.hud.ctxAvailable')}: {formatTokenCount(Math.max(0, ctxData.maxTokens - ctxData.totalTokens))}</span>
+      </div>
+      {rows.map(([name, val]) => (
+        <div key={name} class="oasis-ctx-row">
+          <span style={{ width: '92px', opacity: 0.8 }}>{name}</span>
+          <div class="oasis-bar-bg">
+            <div class="oasis-bar-fill" style={{ width: `${Math.min(100, Math.round((val / total) * 100))}%` }} />
+          </div>
+          <span style={{ width: '48px', textAlign: 'right' }}>{formatTokenCount(val)}</span>
+        </div>
+      ))}
+      <div class="oasis-meta">
+        <span>{t('oasis.telemetry.cacheHit')}: {Math.round(cacheRate * 100)}%</span>
+        <span>{tps.toFixed(1)} {t('oasis.time.speedUnit')} · ×{ctxData.compactionCount}</span>
+      </div>
+      {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} />}
+      {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} />}
+      <div class="oasis-ctx-row">
+        <span style={{ opacity: 0.72 }}>{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
+        <button type="button" class="oasis-compact-chip" onClick={onCompact} title={t('oasis.hud.compactTooltip')}>
+          {t('oasis.telemetry.compactNow')}
+        </button>
+      </div>
+    </div>
+  );
+}

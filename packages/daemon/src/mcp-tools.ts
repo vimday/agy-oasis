@@ -1,0 +1,294 @@
+import {
+  AnyPackSchema,
+  OASIS_PROTOCOL_VERSION,
+  RulesPackSchema,
+  ScenePresetSchema,
+  type AnyPack,
+  type FocusJournalStats,
+  type QuotaSnapshot,
+  type RulesPack,
+} from '@agy-oasis/protocol';
+import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
+import { buildMcpFocusRecapResult, formatLocalDateKey } from './mcp-focus-recap.js';
+import {
+  OASIS_MCP_TOOLS,
+  type ExternalAgentAdapter,
+  type McpToolCallResult,
+  type McpToolDefinition,
+} from './mcp-tool-defs.js';
+
+export { OASIS_MCP_TOOLS, type ExternalAgentAdapter, type McpToolCallResult, type McpToolDefinition };
+
+export interface OasisToolExecutorDeps {
+  db: OasisDb;
+  settings: SettingsStore;
+  packs: PackManager;
+  rulesEngine: RulesEngine;
+  getLiveSessionCount?: () => number;
+  getOwnerMode?: () => 'sidecar' | 'cli';
+  getQuotaSnapshot?: () => QuotaSnapshot | null;
+  getFocusStats?: () => FocusJournalStats;
+  onConfigChanged?: () => void;
+  externalAdapter?: ExternalAgentAdapter;
+}
+
+function okResult(text: string, structuredContent: Record<string, unknown>): McpToolCallResult {
+  return { content: [{ type: 'text', text }], structuredContent };
+}
+
+function errResult(message: string): McpToolCallResult {
+  return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+/**
+ * Shared tool executor backing both Sidecar `/mcp` and pure-CLI headless MCP stdio mode.
+ */
+export class OasisToolExecutor {
+  private readonly deps: OasisToolExecutorDeps;
+
+  constructor(deps: OasisToolExecutorDeps) {
+    this.deps = deps;
+  }
+
+  async callTool(name: string, rawArgs: unknown): Promise<McpToolCallResult> {
+    const args =
+      rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
+        ? (rawArgs as Record<string, unknown>)
+        : {};
+
+    try {
+      switch (name) {
+        case 'oasis_status':
+          return this.handleStatus();
+        case 'oasis_set_scene':
+          return this.handleSetScene(args);
+        case 'oasis_create_pack':
+          return this.handleCreatePack(args);
+        case 'oasis_update_rules':
+          return this.handleUpdateRules(args);
+        case 'oasis_focus_recap':
+          return this.handleFocusRecap(args);
+        case 'oasis_import_prismpet':
+          return this.handleImportPrismPet(args);
+        case 'external_list_workers':
+          return await this.handleExternalList(args);
+        case 'external_ask':
+          return await this.handleExternalAsk(args);
+        case 'external_worker_run':
+          return await this.handleExternalWorkerRun(args);
+        case 'external_wait_workers':
+          return await this.handleExternalWait(args);
+        default:
+          return errResult(`Unknown Oasis tool: ${name}`);
+      }
+    } catch (err) {
+      return errResult(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private todayDateKey(): string {
+    return formatLocalDateKey();
+  }
+
+  private handleStatus(): McpToolCallResult {
+    const cfg = this.deps.settings.getConfig();
+    const packs = this.deps.packs.listSummaries();
+    const today = this.deps.db.listFocusDaily(this.todayDateKey())[0];
+    const recentHooks = this.deps.db.listHookEvents(20);
+    const activeSessions =
+      this.deps.getLiveSessionCount?.() ?? new Set(recentHooks.map((h) => h.conversationId)).size;
+    const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
+    const owner = this.deps.getOwnerMode?.() ?? 'cli';
+
+    const payload = {
+      title: 'Oasis System',
+      version: OASIS_PROTOCOL_VERSION,
+      owner,
+      scene: cfg.scene,
+      muted: cfg.sensory.muted,
+      themePreset: cfg.theme.preset,
+      themeEnabled: cfg.theme.enabled,
+      applyToHost: cfg.theme.applyToHost,
+      locale: cfg.locale.locale,
+      translateHostUi: cfg.locale.translateHostUi,
+      pianoMode: cfg.sensory.pianoMode,
+      pianoTypingMode: cfg.sensory.pianoTypingMode,
+      pianoMelodyTrack: cfg.sensory.pianoMelodyTrack,
+      pianoMelodyLoop: cfg.sensory.pianoMelodyLoop,
+      activeSessions,
+      packCount: packs.length,
+      focusMinutes,
+      recentHookCount: recentHooks.length,
+      summary: `Scene: ${cfg.scene} (${owner}) · ${activeSessions} session(s) · ${packs.length} pack(s) · ${focusMinutes}m focus today.`,
+    };
+    return okResult(payload.summary, payload);
+  }
+
+  private handleSetScene(args: Record<string, unknown>): McpToolCallResult {
+    const parsedScene = ScenePresetSchema.safeParse(args.scene);
+    if (!parsedScene.success) {
+      return errResult('Invalid scene preset; expected zen, studio, or stage.');
+    }
+    let cfg = this.deps.settings.applyScenePreset(parsedScene.data);
+    if (typeof args.muted === 'boolean') {
+      cfg = this.deps.settings.updateConfig({ sensory: { muted: args.muted } });
+    }
+    this.deps.onConfigChanged?.();
+    const packs = this.deps.packs.listSummaries();
+    const today = this.deps.db.listFocusDaily(this.todayDateKey())[0];
+    const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
+    const payload = {
+      title: 'Oasis Scene Updated',
+      scene: cfg.scene,
+      muted: cfg.sensory.muted,
+      packCount: packs.length,
+      focusMinutes,
+      activeSessions: this.deps.getLiveSessionCount?.() ?? 0,
+      summary: `Switched Oasis scene to "${cfg.scene}" (muted: ${cfg.sensory.muted}).`,
+    };
+    return okResult(payload.summary, payload);
+  }
+
+  private handleCreatePack(args: Record<string, unknown>): McpToolCallResult {
+    const parsed = AnyPackSchema.safeParse(args.pack);
+    if (!parsed.success) {
+      return errResult(`Invalid pack schema: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
+    }
+    const saved = this.deps.packs.savePack(parsed.data as AnyPack);
+    if (saved.pack.kind === 'rules') {
+      this.deps.rulesEngine.setPacks(this.deps.packs.getValidPacks<RulesPack>('rules'));
+    }
+    this.deps.onConfigChanged?.();
+    return okResult(`Saved ${saved.pack.kind} pack "${saved.pack.meta.id}" at ${saved.manifestPath}`, {
+      ok: true,
+      id: saved.pack.meta.id,
+      kind: saved.pack.kind,
+      manifestPath: saved.manifestPath,
+    });
+  }
+
+  private handleUpdateRules(args: Record<string, unknown>): McpToolCallResult {
+    const packId = typeof args.packId === 'string' && args.packId.trim() ? args.packId.trim() : 'user-rules';
+    const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : 'User Reactive Rules';
+    const rulesPack = RulesPackSchema.parse({
+      schemaVersion: 1,
+      kind: 'rules',
+      meta: { id: packId, name, version: '1.0.0' },
+      rules: Array.isArray(args.rules) ? args.rules : [],
+    });
+    const saved = this.deps.packs.savePack(rulesPack);
+    this.deps.rulesEngine.setPacks(this.deps.packs.getValidPacks<RulesPack>('rules'));
+    this.deps.onConfigChanged?.();
+    return okResult(`Updated ${rulesPack.rules.length} reactive rule(s) in pack "${packId}".`, {
+      ok: true,
+      packId,
+      ruleCount: rulesPack.rules.length,
+      manifestPath: saved.manifestPath,
+    });
+  }
+
+  private handleFocusRecap(args: Record<string, unknown>): McpToolCallResult {
+    return buildMcpFocusRecapResult({
+      args,
+      db: this.deps.db,
+      packs: this.deps.packs,
+      cfg: this.deps.settings.getConfig(),
+      getLiveSessionCount: this.deps.getLiveSessionCount,
+      getQuotaSnapshot: this.deps.getQuotaSnapshot,
+      getFocusStats: this.deps.getFocusStats,
+    });
+  }
+
+  private handleImportPrismPet(args: Record<string, unknown>): McpToolCallResult {
+    const sourceDir = typeof args.sourceDir === 'string' ? args.sourceDir.trim() : '';
+    if (!sourceDir) return errResult('sourceDir is required');
+    const result = this.deps.packs.importPrismPetSprites({
+      sourceDir,
+      species: typeof args.species === 'string' ? args.species : undefined,
+      packId: typeof args.packId === 'string' ? args.packId : undefined,
+      displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
+      tier:
+        args.tier === 'pixel16' || args.tier === 'pixel32' || args.tier === 'hd'
+          ? args.tier
+          : undefined,
+    });
+    this.deps.onConfigChanged?.();
+    return okResult(
+      `Imported PrismPet pack "${result.pack.meta.id}" with states: ${result.importedStates.join(', ')}`,
+      {
+        ok: true,
+        packId: result.pack.meta.id,
+        importedStates: result.importedStates,
+        manifestPath: result.manifestPath,
+      },
+    );
+  }
+
+  private async handleExternalList(args: Record<string, unknown>): Promise<McpToolCallResult> {
+    if (this.deps.externalAdapter) {
+      const data = await this.deps.externalAdapter.listWorkers(args);
+      return okResult(JSON.stringify(data), data);
+    }
+    const cfg = this.deps.settings.getConfig().externalAgents;
+    const convId = typeof args.conversationId === 'string' ? args.conversationId : undefined;
+    const workers = this.deps.db.listExternalWorkers(convId);
+    const data = {
+      enabled: cfg.enabled,
+      backends: {
+        codex: cfg.codexEnabled,
+        claude: cfg.claudeEnabled,
+        customApi: cfg.customApiEnabled,
+        companion: cfg.companionAdaptersEnabled,
+      },
+      activeWorkers: workers.filter((w) => w.status === 'running'),
+      recentWorkers: workers.slice(0, 20),
+    };
+    return okResult(
+      `External subagents ${cfg.enabled ? 'enabled' : 'disabled'}: ${data.activeWorkers.length} active, ${workers.length} total.`,
+      data,
+    );
+  }
+
+  private async handleExternalAsk(args: Record<string, unknown>): Promise<McpToolCallResult> {
+    const cfg = this.deps.settings.getConfig().externalAgents;
+    if (!cfg.enabled) {
+      return okResult('External subagents are disabled in Oasis settings.', { ok: false, disabled: true });
+    }
+    if (this.deps.externalAdapter) {
+      const data = await this.deps.externalAdapter.ask(args);
+      return okResult(String(data.text ?? JSON.stringify(data)), data);
+    }
+    return okResult('External agent runner not configured in headless fallback mode.', {
+      ok: false,
+      code: 'NO_EXTERNAL_BACKEND',
+      target: args.target ?? 'default',
+    });
+  }
+
+  private async handleExternalWorkerRun(args: Record<string, unknown>): Promise<McpToolCallResult> {
+    const cfg = this.deps.settings.getConfig().externalAgents;
+    if (!cfg.enabled) {
+      return okResult('External subagents are disabled in Oasis settings.', { ok: false, disabled: true });
+    }
+    if (this.deps.externalAdapter) {
+      const data = await this.deps.externalAdapter.runWorker(args);
+      return okResult(JSON.stringify(data), data);
+    }
+    const message = 'External agent worker runner is unavailable in headless mode without a configured external adapter.';
+    return okResult(message, { ok: false, code: 'NO_EXTERNAL_BACKEND', message });
+  }
+
+  private async handleExternalWait(args: Record<string, unknown>): Promise<McpToolCallResult> {
+    if (this.deps.externalAdapter) {
+      const data = await this.deps.externalAdapter.waitWorkers(args);
+      return okResult(JSON.stringify(data), data);
+    }
+    const members = Array.isArray(args.members) ? args.members.map(String) : [];
+    const all = this.deps.db.listExternalWorkers();
+    const matched = members.length ? all.filter((w) => members.includes(w.workerId)) : all.slice(0, 10);
+    return okResult(`Checked ${matched.length} external worker(s).`, {
+      ok: true,
+      workers: matched,
+    });
+  }
+}

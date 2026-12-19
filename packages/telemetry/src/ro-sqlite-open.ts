@@ -1,0 +1,224 @@
+import {
+  closeSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { openSqliteDatabase, type SqliteDatabase } from '@agy-oasis/store';
+
+export const MAX_STAGE_ATTEMPTS = 3;
+export const DEFAULT_MAX_STAGE_SNAPSHOT_BYTES = 64 * 1024 * 1024;
+const ROLLBACK_JOURNAL_HEADER_BYTES = 28;
+const STAGE_COPY_CHUNK_BYTES = 64 * 1024;
+
+export interface StageBudget {
+  remainingBytes: number;
+}
+
+export interface OpenedRoHandle {
+  db: SqliteDatabase;
+  cleanup: (() => void) | null;
+  verifyConsistent: (() => boolean) | null;
+  snapshotStamp: string | null;
+}
+
+export function fileStamp(filePath: string): string {
+  try {
+    const st = statSync(filePath);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return '';
+  }
+}
+
+export function walFileStamp(walPath: string): string | null {
+  try {
+    const st = statSync(walPath);
+    return st.size > 0 ? `${st.mtimeMs}:${st.size}` : '';
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? '';
+    return code === 'ENOENT' || code === 'ENOTDIR' ? '' : null;
+  }
+}
+
+interface SourceFileState {
+  sig: string;
+  mtimeMs: number;
+  size: number;
+}
+
+function sourceFileState(filePath: string): SourceFileState | 'missing' | null {
+  try {
+    const s = statSync(filePath);
+    if (!s.isFile()) return null;
+    return { sig: `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`, mtimeMs: s.mtimeMs, size: s.size };
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? '';
+    return code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : null;
+  }
+}
+
+function rollbackJournalState(journalPath: string): { active: boolean; sig: string | null } {
+  let st;
+  try {
+    st = lstatSync(journalPath);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? '';
+    return code === 'ENOENT' || code === 'ENOTDIR' ? { active: false, sig: 'missing' } : { active: true, sig: null };
+  }
+  if (!st.isFile()) return { active: true, sig: null };
+  const sig = `${st.dev}:${st.ino}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
+  if (st.size === 0) return { active: false, sig };
+  if (st.size < ROLLBACK_JOURNAL_HEADER_BYTES) return { active: true, sig };
+  const buf = Buffer.alloc(ROLLBACK_JOURNAL_HEADER_BYTES);
+  let fd: number | undefined;
+  try {
+    fd = openSync(journalPath, 'r');
+    if (readSync(fd, buf, 0, ROLLBACK_JOURNAL_HEADER_BYTES, 0) < ROLLBACK_JOURNAL_HEADER_BYTES) {
+      return { active: true, sig };
+    }
+  } catch {
+    return { active: true, sig: null };
+  } finally {
+    if (fd !== undefined) { try { closeSync(fd); } catch { /* ignore */ } }
+  }
+  return { active: buf.some((b) => b !== 0), sig };
+}
+
+function copyFileBounded(src: string, dest: string, maxBytes: number): number {
+  if (!Number.isFinite(maxBytes) || maxBytes < 0) {
+    throw Object.assign(new Error('Stage snapshot byte budget exceeded'), { code: 'STAGE_BUDGET_EXCEEDED' });
+  }
+  let inFd: number | undefined;
+  let outFd: number | undefined;
+  let copied = 0;
+  const buf = Buffer.allocUnsafe(Math.min(STAGE_COPY_CHUNK_BYTES, Math.max(1024, Math.floor(maxBytes) + 1)));
+  try {
+    inFd = openSync(src, 'r');
+    outFd = openSync(dest, 'w', 0o600);
+    while (true) {
+      const toRead = Math.min(buf.length, Math.max(1, maxBytes - copied + 1));
+      const n = readSync(inFd, buf, 0, toRead, null);
+      if (n <= 0) break;
+      copied += n;
+      if (copied > maxBytes) {
+        throw Object.assign(new Error('Stage snapshot byte budget exceeded'), { code: 'STAGE_BUDGET_EXCEEDED' });
+      }
+      let offset = 0;
+      while (offset < n) offset += writeSync(outFd, buf, offset, n - offset);
+    }
+    return copied;
+  } finally {
+    if (inFd !== undefined) { try { closeSync(inFd); } catch { /* ignore */ } }
+    if (outFd !== undefined) { try { closeSync(outFd); } catch { /* ignore */ } }
+  }
+}
+
+/**
+ * Strictly zero-write Antigravity conversation DB opener:
+ * - No WAL -> `?mode=ro&immutable=1` with pre/post source signature check.
+ * - WAL > 0 -> 3-attempt bounded <=64 MiB atomic `.db` + `-wal` temp snapshot copy.
+ */
+export function openStrictZeroWriteDb(
+  dbPath: string,
+  walStamp: string | null,
+  maxStageBytes: number,
+  stageBudget: StageBudget | null,
+): OpenedRoHandle {
+  const walPath = `${dbPath}-wal`;
+  const journalPath = `${dbPath}-journal`;
+  const journalInitial = rollbackJournalState(journalPath);
+  if (journalInitial.active) throw new Error('Active SQLite rollback journal');
+
+  if (walStamp === '') {
+    const dbBefore = sourceFileState(dbPath);
+    const walBefore = sourceFileState(walPath);
+    if (!dbBefore || dbBefore === 'missing') throw new Error('Unstable SQLite source before immutable open');
+    if (walBefore === 'missing' || (walBefore && walBefore.size === 0)) {
+      const journalCheck = rollbackJournalState(journalPath);
+      if (journalCheck.active || journalCheck.sig !== journalInitial.sig) {
+        throw new Error('Unstable SQLite rollback journal before immutable open');
+      }
+      const snapshotStamp = `${dbBefore.mtimeMs}:${dbBefore.size}|`;
+      const uri = `${pathToFileURL(dbPath).href}?mode=ro&immutable=1`;
+      return {
+        db: openSqliteDatabase(uri, { readOnly: true }),
+        cleanup: null,
+        snapshotStamp,
+        verifyConsistent: () => {
+          const jAfter = rollbackJournalState(journalPath);
+          if (jAfter.active || jAfter.sig !== journalInitial.sig) return false;
+          const wAfter = sourceFileState(walPath);
+          if (!wAfter || (wAfter !== 'missing' && wAfter.size > 0)) return false;
+          const dAfter = sourceFileState(dbPath);
+          return Boolean(dAfter && dAfter !== 'missing' && dAfter.sig === dbBefore.sig);
+        },
+      };
+    }
+  }
+
+  const perDbCap = Number.isFinite(maxStageBytes) && maxStageBytes >= 0 ? maxStageBytes : DEFAULT_MAX_STAGE_SNAPSHOT_BYTES;
+  const stageDir = mkdtempSync(join(tmpdir(), 'oasis-ro-db-'));
+  const stagedPath = join(stageDir, 'db.sqlite');
+  const stagedWalPath = `${stagedPath}-wal`;
+  try {
+    for (let attempt = 0; attempt < MAX_STAGE_ATTEMPTS; attempt++) {
+      const jBefore = rollbackJournalState(journalPath);
+      if (jBefore.active) continue;
+      const dBefore = sourceFileState(dbPath);
+      const wBefore = sourceFileState(walPath);
+      if (!dBefore || dBefore === 'missing' || !wBefore) throw new Error('Unstable SQLite source before staging');
+      const walSize = wBefore === 'missing' ? 0 : wBefore.size;
+      const sharedCap = stageBudget && Number.isFinite(stageBudget.remainingBytes) ? stageBudget.remainingBytes : Infinity;
+      const effectiveCap = Math.min(perDbCap, sharedCap);
+      if (dBefore.size + walSize > effectiveCap) {
+        throw Object.assign(new Error('Stage snapshot byte budget exceeded'), { code: 'STAGE_BUDGET_EXCEEDED' });
+      }
+      let attemptBytes = 0;
+      try {
+        attemptBytes += copyFileBounded(dbPath, stagedPath, effectiveCap);
+        if (wBefore !== 'missing') attemptBytes += copyFileBounded(walPath, stagedWalPath, effectiveCap - attemptBytes);
+        else rmSync(stagedWalPath, { force: true });
+      } catch (err) {
+        rmSync(stagedPath, { force: true });
+        rmSync(stagedWalPath, { force: true });
+        if (stageBudget && Number.isFinite(stageBudget.remainingBytes)) {
+          stageBudget.remainingBytes = Math.max(0, stageBudget.remainingBytes - attemptBytes);
+        }
+        if ((err as NodeJS.ErrnoException | null)?.code === 'ENOENT') continue;
+        throw err;
+      }
+      if (stageBudget && Number.isFinite(stageBudget.remainingBytes)) {
+        stageBudget.remainingBytes = Math.max(0, stageBudget.remainingBytes - attemptBytes);
+      }
+      const jAfter = rollbackJournalState(journalPath);
+      const dAfter = sourceFileState(dbPath);
+      const wAfter = sourceFileState(walPath);
+      const walMatches = wBefore === 'missing'
+        ? wAfter === 'missing'
+        : Boolean(wAfter && wAfter !== 'missing' && wBefore.sig === wAfter.sig);
+      if (!jAfter.active && jAfter.sig === jBefore.sig && dAfter && dAfter !== 'missing' && dBefore.sig === dAfter.sig && walMatches) {
+        const walPart = wBefore !== 'missing' && wBefore.size > 0 ? `${wBefore.mtimeMs}:${wBefore.size}` : '';
+        return {
+          db: openSqliteDatabase(stagedPath),
+          cleanup: () => { try { rmSync(stageDir, { recursive: true, force: true }); } catch { /* ignore */ } },
+          verifyConsistent: null,
+          snapshotStamp: `${dBefore.mtimeMs}:${dBefore.size}|${walPart}`,
+        };
+      }
+      rmSync(stagedPath, { force: true });
+      rmSync(stagedWalPath, { force: true });
+    }
+    throw new Error('SQLite source changed during staging');
+  } catch (err) {
+    try { rmSync(stageDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    throw err;
+  }
+}

@@ -1,0 +1,348 @@
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import type { Duplex } from 'node:stream';
+import tls from 'node:tls';
+import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
+import {
+  buildHttpConnectRequest,
+  buildSocks5AuthPacket,
+  buildSocks5ConnectPacket,
+  buildSocks5Greeting,
+  parseHttpConnectResponse,
+  parseProxyEndpoint,
+  parseSocks5Reply,
+  SOCKS5_VERSION,
+} from './protocol-codecs.js';
+import { DEFAULT_PROXY_BYPASS, maskProxyUrl, normalizeProxyBypass, normalizeProxyUrl, shouldBypassProxy } from './proxy-url.js';
+
+export * from './protocol-codecs.js';
+
+export interface ProxyFetchOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | Uint8Array | null;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  proxyUrl?: string;
+  bypass?: string;
+}
+
+export interface ProxyFetchResponse {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  headers: Headers;
+  body: ReadableStream<Uint8Array> | null;
+  text(): Promise<string>;
+  json<T = unknown>(): Promise<T>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+function readSocketUntil<T>(socket: net.Socket, parser: (buf: Buffer) => T | null, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let acc: Buffer = Buffer.alloc(0);
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      socket.off('error', onError);
+      socket.off('close', onClose);
+      socket.off('data', onData);
+    };
+    const onAbort = () => { cleanup(); socket.destroy(); reject(createAbortError(signal.reason)); };
+    const onError = (err: Error) => { cleanup(); reject(err); };
+    const onClose = () => { cleanup(); reject(createCodedError('PROXY_EOF', 'Proxy closed connection during handshake')); };
+    const onData = (chunk: Buffer) => {
+      acc = acc.length ? Buffer.concat([acc, chunk]) : Buffer.from(chunk);
+      if (acc.length > 65536) {
+        cleanup();
+        socket.destroy();
+        reject(createCodedError('PROXY_HEADER_TOO_LARGE', 'Proxy handshake exceeded 64 KiB'));
+        return;
+      }
+      try {
+        const parsed = parser(acc);
+        if (parsed !== null) {
+          cleanup();
+          resolve(parsed);
+        }
+      } catch (err) {
+        cleanup();
+        socket.destroy();
+        reject(err);
+      }
+    };
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    socket.on('error', onError);
+    socket.on('close', onClose);
+    socket.on('data', onData);
+  });
+}
+
+export async function openProxiedSocket(
+  proxyUrl: string,
+  targetHost: string,
+  targetPort: number,
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<net.Socket> {
+  const endpoint = parseProxyEndpoint(proxyUrl);
+  const scoped = createScopedSignal(options.signal, options.timeoutMs ?? 15_000, 'Proxy tunnel timed out');
+  try {
+    const rawSocket = await new Promise<net.Socket>((resolve, reject) => {
+      const sock = endpoint.protocol === 'https:'
+        ? tls.connect({
+            host: endpoint.host,
+            port: endpoint.port,
+            ...(net.isIP(endpoint.host) === 0 ? { servername: endpoint.host } : {}),
+          })
+        : net.connect({ host: endpoint.host, port: endpoint.port });
+      const onAbort = () => { sock.destroy(); reject(createAbortError(scoped.signal.reason)); };
+      if (scoped.signal.aborted) return onAbort();
+      scoped.signal.addEventListener('abort', onAbort, { once: true });
+      sock.once('error', (err) => { scoped.signal.removeEventListener('abort', onAbort); reject(err); });
+      sock.once(endpoint.protocol === 'https:' ? 'secureConnect' : 'connect', () => {
+        scoped.signal.removeEventListener('abort', onAbort);
+        sock.setNoDelay(true);
+        resolve(sock);
+      });
+    });
+
+    if (endpoint.protocol === 'socks5:' || endpoint.protocol === 'socks5h:') {
+      const hasAuth = Boolean(endpoint.username || endpoint.password);
+      rawSocket.write(buildSocks5Greeting(hasAuth));
+      const methodSel = await readSocketUntil(rawSocket, (b) => (b.length >= 2 ? { ver: b[0]!, method: b[1]! } : null), scoped.signal);
+      if (methodSel.ver !== SOCKS5_VERSION || methodSel.method === 0xff) {
+        rawSocket.destroy();
+        throw createCodedError('SOCKS5_NO_METHOD', 'SOCKS5 proxy rejected auth methods');
+      }
+      if (methodSel.method === 0x02) {
+        rawSocket.write(buildSocks5AuthPacket(endpoint.username, endpoint.password));
+        const authReply = await readSocketUntil(rawSocket, (b) => (b.length >= 2 ? { status: b[1]! } : null), scoped.signal);
+        if (authReply.status !== 0x00) {
+          rawSocket.destroy();
+          throw createCodedError('SOCKS5_AUTH_FAILED', 'SOCKS5 authentication failed');
+        }
+      }
+      rawSocket.write(buildSocks5ConnectPacket(targetHost, targetPort));
+      const reply = await readSocketUntil(rawSocket, parseSocks5Reply, scoped.signal);
+      if (reply.version !== SOCKS5_VERSION || reply.rep !== 0x00) {
+        rawSocket.destroy();
+        throw createCodedError('SOCKS5_CONNECT_FAILED', `SOCKS5 CONNECT failed (0x${reply.rep.toString(16)})`);
+      }
+      return rawSocket;
+    }
+
+    rawSocket.write(buildHttpConnectRequest(targetHost, targetPort, endpoint.username, endpoint.password));
+    const resp = await readSocketUntil(rawSocket, parseHttpConnectResponse, scoped.signal);
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      rawSocket.destroy();
+      throw createCodedError('PROXY_CONNECT_FAILED', `HTTP CONNECT rejected (${resp.statusCode})`, { status: resp.statusCode });
+    }
+    return rawSocket;
+  } finally {
+    scoped.cleanup();
+  }
+}
+
+function wrapIncomingMessage(res: http.IncomingMessage): ProxyFetchResponse {
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(res.headers)) {
+    if (Array.isArray(v)) headers.set(k, v.join(', '));
+    else if (v !== undefined) headers.set(k, v);
+  }
+  const chunks: Promise<Buffer> = new Promise((resolve, reject) => {
+    const list: Buffer[] = [];
+    res.on('data', (c: Buffer) => list.push(c));
+    res.once('end', () => resolve(Buffer.concat(list)));
+    res.once('error', reject);
+  });
+  const status = res.statusCode ?? 0;
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: res.statusMessage ?? '',
+    headers,
+    body: null,
+    async text() {
+      return (await chunks).toString('utf8');
+    },
+    async json<T = unknown>() {
+      return JSON.parse((await chunks).toString('utf8')) as T;
+    },
+    async arrayBuffer() {
+      const b = await chunks;
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    },
+  };
+}
+
+export interface ProxyFetcherDefaults {
+  proxyUrl?: string;
+  bypass?: string;
+  getProxyUrl?: () => string | undefined;
+  getBypass?: () => string | undefined;
+  maxSockets?: number;
+}
+
+export interface DynamicProxyFetcher {
+  (url: string, opts?: ProxyFetchOptions): Promise<ProxyFetchResponse>;
+  getProxyUrl(): string;
+  setProxyUrl(url?: string): string;
+  getBypass(): string;
+  setBypass(bypass?: string): string;
+  destroy(): void;
+}
+
+export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): DynamicProxyFetcher {
+  const agents = new Map<string, https.Agent>();
+  let overrideProxyUrl: string | undefined = defaults.proxyUrl !== undefined ? (normalizeProxyUrl(defaults.proxyUrl) || '') : undefined;
+  let overrideBypass: string | undefined = defaults.bypass !== undefined ? (normalizeProxyBypass(defaults.bypass) || DEFAULT_PROXY_BYPASS) : undefined;
+
+  function resolveActiveProxy(): string {
+    const raw = overrideProxyUrl !== undefined ? overrideProxyUrl : (defaults.getProxyUrl?.() ?? '');
+    return normalizeProxyUrl(raw) || '';
+  }
+
+  function resolveActiveBypass(): string {
+    const raw = overrideBypass !== undefined ? overrideBypass : (defaults.getBypass?.() ?? DEFAULT_PROXY_BYPASS);
+    return normalizeProxyBypass(raw) || DEFAULT_PROXY_BYPASS;
+  }
+
+  function getAgent(proxyUrl: string): https.Agent {
+    const existing = agents.get(proxyUrl);
+    if (existing) return existing;
+
+    class ProxiedHttpsAgent extends https.Agent {
+      override createConnection(
+        options: https.RequestOptions,
+        callback?: (err: Error | null, stream: Duplex) => void,
+      ): Duplex | null {
+        const host = String(options.host || options.hostname || '');
+        const port = Number(options.port || 443);
+        openProxiedSocket(proxyUrl, host, port)
+          .then((tunnel) => {
+            const tlsSock = tls.connect({
+              socket: tunnel,
+              ...(net.isIP(host.replace(/^\[|\]$/g, '')) === 0 ? { servername: host } : {}),
+            });
+            callback?.(null, tlsSock);
+          })
+          .catch((err: unknown) => callback?.(err instanceof Error ? err : new Error(String(err)), undefined as unknown as Duplex));
+        return null;
+      }
+    }
+
+    const agent = new ProxiedHttpsAgent({ keepAlive: true, maxSockets: defaults.maxSockets ?? 16 });
+    agents.set(proxyUrl, agent);
+    return agent;
+  }
+
+  async function proxyFetch(url: string, opts: ProxyFetchOptions = {}): Promise<ProxyFetchResponse> {
+    const target = new URL(url);
+    const activeProxy = opts.proxyUrl !== undefined ? (normalizeProxyUrl(opts.proxyUrl) || '') : resolveActiveProxy();
+    const bypass = opts.bypass !== undefined ? (normalizeProxyBypass(opts.bypass) || DEFAULT_PROXY_BYPASS) : resolveActiveBypass();
+    const scoped = createScopedSignal(opts.signal, opts.timeoutMs ?? 30_000, 'HTTP request timed out');
+    try {
+      if (!activeProxy || shouldBypassProxy(target.hostname, bypass)) {
+        return await fetch(url, {
+          method: opts.method ?? 'GET',
+          headers: opts.headers,
+          body: opts.body ? (typeof opts.body === 'string' ? opts.body : Buffer.from(opts.body)) : undefined,
+          signal: scoped.signal,
+        });
+      }
+      if (target.protocol === 'https:') {
+        const agent = getAgent(activeProxy);
+        return await new Promise<ProxyFetchResponse>((resolve, reject) => {
+          const req = https.request(
+            {
+              protocol: target.protocol,
+              hostname: target.hostname,
+              port: target.port ? Number(target.port) : 443,
+              path: `${target.pathname}${target.search}`,
+              method: opts.method ?? 'GET',
+              headers: opts.headers,
+              agent,
+              signal: scoped.signal,
+            },
+            (res) => resolve(wrapIncomingMessage(res)),
+          );
+          req.once('error', reject);
+          if (opts.body) req.write(opts.body);
+          req.end();
+        });
+      }
+      const socket = await openProxiedSocket(activeProxy, target.hostname, target.port ? Number(target.port) : 80, {
+        timeoutMs: opts.timeoutMs,
+        signal: scoped.signal,
+      });
+      return await new Promise<ProxyFetchResponse>((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: target.hostname,
+            port: target.port ? Number(target.port) : 80,
+            path: `${target.pathname}${target.search}`,
+            method: opts.method ?? 'GET',
+            headers: opts.headers,
+            createConnection: () => socket,
+            signal: scoped.signal,
+          },
+          (res) => resolve(wrapIncomingMessage(res)),
+        );
+        req.once('error', reject);
+        if (opts.body) req.write(opts.body);
+        req.end();
+      });
+    } finally {
+      scoped.cleanup();
+    }
+  }
+
+  function destroy(): void {
+    for (const agent of agents.values()) agent.destroy();
+    agents.clear();
+  }
+
+  return Object.assign(proxyFetch, {
+    getProxyUrl(): string {
+      return resolveActiveProxy();
+    },
+    setProxyUrl(url?: string): string {
+      const normalized = url ? (normalizeProxyUrl(url) || '') : '';
+      const prev = resolveActiveProxy();
+      overrideProxyUrl = normalized;
+      if (prev && prev !== normalized) {
+        agents.get(prev)?.destroy();
+        agents.delete(prev);
+      }
+      return normalized;
+    },
+    getBypass(): string {
+      return resolveActiveBypass();
+    },
+    setBypass(bypass?: string): string {
+      const normalized = bypass ? (normalizeProxyBypass(bypass) || DEFAULT_PROXY_BYPASS) : DEFAULT_PROXY_BYPASS;
+      overrideBypass = normalized;
+      return normalized;
+    },
+    destroy,
+  });
+}
+
+export async function probeProxyConnectivity(
+  proxyUrl: string,
+  options: { verifyUrl?: string; timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<{ ok: boolean; latencyMs: number; status?: number; displayUrl: string; error?: string }> {
+  const verifyUrl = options.verifyUrl ?? 'https://daily-cloudcode-pa.googleapis.com/';
+  const displayUrl = maskProxyUrl(proxyUrl);
+  const start = performance.now();
+  const fetcher = createProxyFetcher({ proxyUrl });
+  try {
+    const res = await fetcher(verifyUrl, { method: 'HEAD', timeoutMs: options.timeoutMs ?? 6000, signal: options.signal });
+    return { ok: res.status > 0 && res.status < 500, latencyMs: Math.round(performance.now() - start), status: res.status, displayUrl };
+  } catch (err) {
+    return { ok: false, latencyMs: Math.round(performance.now() - start), displayUrl, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    fetcher.destroy();
+  }
+}

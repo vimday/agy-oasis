@@ -1,0 +1,279 @@
+import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { atomicWriteFileSync, createCodedError, hashSecretShort, zeroBuffer } from '../shared/security.js';
+import type { CredentialMeta } from './types.js';
+
+export const ACTIVE_SERVICE = 'gemini';
+export const ACTIVE_USERNAME = 'antigravity';
+export const VAULT_SERVICE = 'agy-oasis-account';
+export const SSH_VAULT_SERVICE = 'agy-oasis-ssh-account';
+export const SECRET_SERVICE = 'agy-oasis-secret';
+export const MAX_SSH_ENVELOPE_BYTES = 256 * 1024;
+
+const CRED_EMAIL_RE = /^[^\s@"\\]+@[^\s@"\\]+\.[^\s@"\\]+$/;
+const GO_KEYRING_B64_PREFIX = 'go-keyring-base64:';
+const BASE64_BODY_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const MAX_UNWRAP_DEPTH = 2;
+
+export function normalizeEmail(raw: unknown): string {
+  const val = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return CRED_EMAIL_RE.test(val) ? val : '';
+}
+
+export function extractJwtEmail(jwt: unknown): string {
+  if (typeof jwt !== 'string') return '';
+  const parts = jwt.split('.');
+  if (parts.length < 2) return '';
+  try {
+    const payload = Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    const obj = JSON.parse(payload) as Record<string, unknown>;
+    return normalizeEmail(obj.email);
+  } catch {
+    return '';
+  }
+}
+
+function decodeStrictBase64(encoded: string): Buffer | null {
+  const compact = encoded.replace(/\s+/g, '');
+  if (!compact || !BASE64_BODY_RE.test(compact)) return null;
+  const decoded = Buffer.from(compact, 'base64');
+  return decoded.length ? decoded : null;
+}
+
+export function extractCredentialMeta(raw: Buffer | string | null | undefined, depth = 0, outerEmail = ''): CredentialMeta {
+  if (!raw || depth > MAX_UNWRAP_DEPTH) {
+    return { exists: false, hash: '', email: '', refreshHash: '' };
+  }
+  const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw, 'utf8');
+  const hash = createHash('sha256').update(buf).digest('hex');
+  try {
+    const trimmed = buf.toString('utf8').trim();
+    if (trimmed.startsWith(GO_KEYRING_B64_PREFIX)) {
+      if (depth >= MAX_UNWRAP_DEPTH) return { exists: true, hash, email: '', refreshHash: '' };
+      const decoded = decodeStrictBase64(trimmed.slice(GO_KEYRING_B64_PREFIX.length));
+      if (!decoded) return { exists: true, hash, email: '', refreshHash: '' };
+      try {
+        const inner = extractCredentialMeta(decoded, depth + 1, outerEmail);
+        return { ...inner, exists: true, hash };
+      } finally {
+        zeroBuffer(decoded);
+      }
+    }
+    if (!trimmed.startsWith('{')) return { exists: true, hash, email: '', refreshHash: '' };
+    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+    const tokenObj = parsed.token && typeof parsed.token === 'object' ? (parsed.token as Record<string, unknown>) : null;
+    const direct = normalizeEmail(parsed.id_token_email);
+    const jwtEmail = extractJwtEmail(parsed.id_token);
+    const tokenJwtEmail = extractJwtEmail(tokenObj?.id_token);
+    let emailConflict = [jwtEmail, tokenJwtEmail].some(
+      (claim) => Boolean(claim) && ((Boolean(direct) && claim !== direct) || (Boolean(outerEmail) && claim !== outerEmail)),
+    );
+    let email = direct;
+    let emailSource: 'direct' | 'unverified-jwt' | undefined = direct ? 'direct' : undefined;
+    if (!email) {
+      const candidate = parsed.id_token == null ? tokenJwtEmail : jwtEmail;
+      if (candidate) {
+        email = candidate;
+        emailSource = 'unverified-jwt';
+      }
+    }
+    let refreshHash = hashSecretShort(
+      String(tokenObj?.refresh_token ?? parsed.refresh_token ?? ''),
+    );
+    if (typeof parsed.token === 'string' && parsed.token && depth < MAX_UNWRAP_DEPTH) {
+      const innerBuf = decodeStrictBase64(parsed.token);
+      if (innerBuf) {
+        try {
+          const nested = extractCredentialMeta(innerBuf, depth + 1, outerEmail || direct);
+          emailConflict = emailConflict || nested.emailConflict === true;
+          if (!email && nested.email) {
+            email = nested.email;
+            emailSource = nested.emailSource;
+          }
+          if (!refreshHash && nested.refreshHash) refreshHash = nested.refreshHash;
+        } finally {
+          zeroBuffer(innerBuf);
+        }
+      }
+    }
+    return {
+      exists: true,
+      hash,
+      email: emailConflict ? '' : email,
+      ...(emailSource && !emailConflict ? { emailSource } : {}),
+      ...(emailConflict ? { emailConflict: true } : {}),
+      refreshHash,
+    };
+  } catch {
+    return { exists: true, hash, email: '', refreshHash: '' };
+  }
+}
+
+export function splitPosixTarget(target: string): { service: string; account: string } {
+  const idx = target.indexOf(':');
+  if (idx <= 0 || idx === target.length - 1) {
+    throw createCodedError('INVALID_TARGET', 'Vault target must be formatted as service:account');
+  }
+  const service = target.slice(0, idx);
+  const account = target.slice(idx + 1);
+  if (/[\x00-\x1f\x7f]/.test(service) || /[\x00-\x1f\x7f]/.test(account)) {
+    throw createCodedError('INVALID_TARGET', 'Vault target contains control characters');
+  }
+  return { service, account };
+}
+
+export function buildMacKeychainWriteScript(service: string, account: string, dataBase64: string): string {
+  return [
+    "ObjC.import('Foundation');",
+    "ObjC.import('Security');",
+    "ObjC.import('stdlib');",
+    'try {',
+    "  if (typeof ObjC.bindFunction === 'function') {",
+    "    ObjC.bindFunction('SecItemUpdate', ['int', ['id', 'id']]);",
+    "    ObjC.bindFunction('SecItemAdd', ['int', ['id', 'void*']]);",
+    '  }',
+    "  const isRef = v => Boolean(v) && String(v) === '[object Ref]';",
+    "  const toObj = v => (isRef(v) && typeof ObjC.castRefToObject === 'function' ? ObjC.castRefToObject(v) : v);",
+    `  const service = $(${JSON.stringify(service)});`,
+    `  const account = $(${JSON.stringify(account)});`,
+    `  const data = $.NSData.alloc.initWithBase64EncodedStringOptions($(${JSON.stringify(dataBase64)}), 0);`,
+    '  if (!data || data.isNil()) { $.exit(1); }',
+    "  const kClass = toObj($.kSecClass) || $('class');",
+    "  const kGenp = toObj($.kSecClassGenericPassword) || $('genp');",
+    "  const kSvc = toObj($.kSecAttrService) || $('svce');",
+    "  const kAcct = toObj($.kSecAttrAccount) || $('acct');",
+    "  const kVal = toObj($.kSecValueData) || $('v_Data');",
+    '  const query = $.NSMutableDictionary.alloc.init;',
+    '  query.setObjectForKey(kGenp, kClass);',
+    '  query.setObjectForKey(service, kSvc);',
+    '  query.setObjectForKey(account, kAcct);',
+    '  const attrs = $.NSMutableDictionary.alloc.init;',
+    '  attrs.setObjectForKey(data, kVal);',
+    '  let status = $.SecItemUpdate(query, attrs);',
+    '  if (status === -25300) {',
+    '    const addQuery = query.mutableCopy;',
+    '    addQuery.setObjectForKey(data, kVal);',
+    '    status = $.SecItemAdd(addQuery, null);',
+    '    if (status === -25299) { status = $.SecItemUpdate(query, attrs); }',
+    '  }',
+    '  if (status !== 0) { $.exit(1); }',
+    '} catch { $.exit(1); }',
+  ].join('\n') + '\n';
+}
+
+export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete', target: string, secretBase64 = ''): string {
+  const safeTarget = target.replace(/'/g, "''");
+  const safeB64 = secretBase64.replace(/'/g, "''");
+  return [
+    '$ErrorActionPreference = "Stop"',
+    'Add-Type -AssemblyName System.Security',
+    `$target = '${safeTarget}'`,
+    '$dir = Join-Path $env:LOCALAPPDATA "agy-oasis\\vault"',
+    '$sha = [System.Security.Cryptography.SHA256]::Create()',
+    '$name = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($target))).Replace("-","").ToLowerInvariant() + ".dpapi"',
+    '$file = Join-Path $dir $name',
+    action === 'read'
+      ? 'if (-not (Test-Path $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($raw))'
+      : action === 'write'
+        ? `New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String('${safeB64}'); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [IO.File]::WriteAllBytes($file, $enc)`
+        : 'if (Test-Path $file) { Remove-Item -Force $file }',
+  ].join('\n');
+}
+
+export interface SpawnShellResult {
+  status: number | null;
+  stdout: Buffer;
+  stderr: string;
+  error?: Error;
+}
+
+export function runVaultCommand(
+  command: string,
+  args: string[],
+  options: { input?: string | Buffer; timeout?: number; env?: NodeJS.ProcessEnv } = {},
+): Promise<SpawnShellResult> {
+  return new Promise((resolvePromise) => {
+    const child = spawn(command, args, {
+      env: options.env ?? process.env,
+      windowsHide: true,
+      stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    });
+    const outChunks: Buffer[] = [];
+    let outLen = 0;
+    let stderr = '';
+    const maxBytes = 1024 * 1024;
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+    }, options.timeout ?? 8000);
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (outLen + chunk.length > maxBytes) {
+        try {
+          child.kill();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      outChunks.push(chunk);
+      outLen += chunk.length;
+    });
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (chunk: string) => {
+      if (stderr.length < 16384) stderr += chunk;
+    });
+    child.once('error', (error) => {
+      clearTimeout(timer);
+      resolvePromise({ status: null, stdout: Buffer.alloc(0), stderr, error });
+    });
+    child.once('close', (status) => {
+      clearTimeout(timer);
+      resolvePromise({ status, stdout: Buffer.concat(outChunks), stderr });
+    });
+    if (child.stdin && options.input !== undefined) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(options.input);
+    }
+  });
+}
+
+export function hasBinarySync(command: string, args: string[] = ['--version'], opts: SpawnSyncOptions = {}): boolean {
+  try {
+    const res = spawnSync(command, args, { stdio: 'ignore', timeout: 2500, windowsHide: true, ...opts });
+    return !res.error;
+  } catch {
+    return false;
+  }
+}
+
+export function readSshEnvelopeFile(envelopeDir: string, target: string): Buffer | null {
+  const file = join(envelopeDir, `${createHash('sha256').update(target).digest('hex')}.env`);
+  if (!existsSync(file)) return null;
+  const raw = readFileSync(file);
+  if (raw.byteLength > MAX_SSH_ENVELOPE_BYTES) {
+    throw createCodedError('ENVELOPE_TOO_LARGE', 'SSH credential envelope exceeds 256 KiB cap');
+  }
+  return raw;
+}
+
+export function writeSshEnvelopeFile(envelopeDir: string, target: string, payload: Buffer): void {
+  if (payload.byteLength > MAX_SSH_ENVELOPE_BYTES) {
+    throw createCodedError('ENVELOPE_TOO_LARGE', 'SSH credential envelope exceeds 256 KiB cap');
+  }
+  mkdirSync(envelopeDir, { recursive: true, mode: 0o700 });
+  const file = join(envelopeDir, `${createHash('sha256').update(target).digest('hex')}.env`);
+  atomicWriteFileSync(file, payload, { mode: 0o600, dirMode: 0o700 });
+}
+
+export function removeSshEnvelopeFile(envelopeDir: string, target: string): boolean {
+  const file = join(envelopeDir, `${createHash('sha256').update(target).digest('hex')}.env`);
+  if (!existsSync(file)) return false;
+  rmSync(file, { force: true });
+  return true;
+}

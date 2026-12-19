@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+packages/*/dist/
+native/*/dist/
+*.tsbuildinfo
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Logs & temp
+*.log
+npm-debug.log*
+.tmp/
+coverage/
+
+# Local secrets / env
+.env
+.env.*

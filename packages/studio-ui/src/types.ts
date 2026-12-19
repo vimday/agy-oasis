@@ -1,0 +1,296 @@
+export type ScenePreset = 'zen' | 'studio' | 'stage';
+export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
+export type StudioTabId = 'companion' | 'dashboard' | 'atelier' | 'stage' | 'power';
+export type AcousticVoice = 'off' | 'felt' | 'kalimba' | 'grand' | 'tactile' | 'rain';
+export type HarmonicScaleId = 'Dmaj9' | 'F#m9' | 'Cmaj9' | 'Am9' | 'pentatonic' | 'chromatic';
+export type PianoMode = 'off' | 'piano' | 'spectrum' | 'pulse' | 'spacewalk' | 'cyberpunk';
+export type PianoTypingMode = 'keymap' | 'melody';
+export type PianoMelodyLoopMode = 'repeat' | 'queue';
+export type PianoMelodyTrack =
+  | 'nocturne'
+  | 'antigravity'
+  | 'clair-de-lune'
+  | 'gymnopedie'
+  | 'canon'
+  | 'fur-elise'
+  | 'moonlight'
+  | 'minuet'
+  | 'prelude-c'
+  | 'gnossienne';
+export type EntityMode = 'off' | 'instrument' | 'companion' | 'hybrid';
+export type OrigamiForm = 'cat' | 'crane' | 'fox';
+export type InstrumentArchetype = 'orbital-core' | 'kanso-origami' | 'dot-matrix' | 'progress-orb';
+export type StudioSectionId = 'live' | 'stats' | 'atelier' | 'stage' | 'more' | 'health';
+export type PowerSectionId = 'accounts' | 'proxy' | 'sync' | 'ai' | 'preview' | 'health';
+
+export interface SubagentNode {
+  id: string;
+  label: string;
+  kind: 'internal' | 'codex' | 'claude' | 'api' | 'companion';
+  status: 'running' | 'waiting' | 'done' | 'error';
+  stepCount: number;
+  model?: string;
+}
+
+export interface StudioSessionItem {
+  conversationId: string;
+  title: string;
+  source: 'app' | 'cli' | 'acp';
+  model: string;
+  orbState: OrbState;
+  stepCount: number;
+  ctxPercent: number;
+  tokensTotal: number;
+  costUsd: number;
+  updatedAt: number;
+  subagents: SubagentNode[];
+}
+
+export interface QuotaBucketItem {
+  id: string;
+  group?: string;
+  window: '5h' | '7d' | 'team' | string;
+  remainingFraction: number;
+  resetTime?: string;
+}
+
+export interface QuotaSnapshot {
+  accountLabel: string;
+  planKind: 'consumer' | 'team' | 'payg' | 'unknown';
+  fiveHourRemaining: number | null;
+  sevenDayRemaining: number | null;
+  sevenDayPaceExpected: number | null;
+  buckets: QuotaBucketItem[];
+  updatedAt: number;
+}
+
+export interface RequestLogItem {
+  id: string;
+  ts: number;
+  source: 'app' | 'cli' | 'acp';
+  model: string;
+  inputTokens: number;
+  cacheReadTokens: number;
+  outputTokens: number;
+  tps: number;
+  ttftMs: number;
+  costUsd: number;
+  anomalies: Array<'cache-drop' | 'model-switch' | 'compaction' | '429-retry'>;
+}
+
+export interface HeatmapDay {
+  date: string;
+  turns: number;
+  focusMinutes: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface FocusChronometer {
+  todayMinutes: number;
+  dailyGoalMinutes: number;
+  streakDays: number;
+  terrariumStage: number;
+  terrariumLabel: string;
+  completedTasks: number;
+}
+
+export interface ThemeParams {
+  applyToHost?: boolean;
+  enabled?: boolean;
+  mode?: 'auto' | 'light' | 'dark';
+  preset: 'mist' | 'alabaster' | 'moss' | 'obsidian' | 'vesper' | 'spacewalk' | 'cyberpunk';
+  hue: number;
+  chroma: number;
+  lightness: number;
+  contrast: number;
+  surfaceHue?: number;
+  surfaceChroma?: number;
+  warmth?: number;
+  radiusScale?: number;
+  customCssTheme: string;
+  customCssThemes: string[];
+}
+
+export interface SensoryState {
+  volume: number;
+  scale: HarmonicScaleId;
+  pianoMode: PianoMode;
+  pianoTypingMode?: PianoTypingMode;
+  pianoMelodyTrack?: PianoMelodyTrack;
+  pianoMelodyLoop?: PianoMelodyLoopMode;
+  entityMode: EntityMode;
+  instrumentArchetype?: InstrumentArchetype;
+  origamiForm: OrigamiForm;
+  activeEntityPackId: string | null;
+  borderBeam?: boolean;
+  perimeterRing?: boolean;
+  desktopRelay: boolean;
+  nativeAudioAvailable: boolean;
+  screenMirrored: boolean;
+}
+
+export interface PackSummary {
+  id: string;
+  kind: 'entity' | 'sound' | 'theme' | 'scene' | 'rules';
+  name: string;
+  version: string;
+  enabled: boolean;
+  description?: string;
+  previewAssetUrl?: string;
+}
+
+export interface RuleEntry {
+  id: string;
+  event: 'SessionStart' | 'PreInvocation' | 'PreToolUse' | 'PostToolUse' | 'PostInvocation' | 'Stop';
+  matchTool?: string;
+  action: 'chime' | 'notify' | 'scene' | 'compact-hint' | 'log';
+  value: string;
+  enabled: boolean;
+}
+
+export interface AccountItem {
+  id: string;
+  label: string;
+  email?: string;
+  scope: 'local' | 'ssh';
+  active: boolean;
+  quotaRemaining?: number;
+}
+
+export interface AccountsAutoSwitchState {
+  enabled: boolean;
+  thresholdPct: number;
+  cooldownMinutes: number;
+}
+
+export interface ProxyConfigState {
+  enabled: boolean;
+  mode?: 'direct' | 'system' | 'http' | 'https' | 'socks5' | 'socks5h';
+  host?: string;
+  port?: number;
+  url: string;
+  bypassList: string;
+  disableHttp2?: boolean;
+  chromiumArgsEnabled?: boolean;
+  runtimeStatus: 'active' | 'pending-relaunch' | 'direct' | 'not-applied' | 'disabled' | 'unreachable';
+}
+
+export interface SyncConfigState {
+  sshHosts: string[];
+  wslBridgeActive: boolean;
+  webdavEnabled: boolean;
+  webdavUrl: string;
+  webdavUsername?: string;
+  hasWebdavPassword?: boolean;
+  usageSyncEnabled: boolean;
+  usageSyncTarget?: string;
+  lastSyncAt?: number;
+}
+
+export interface AiProviderState {
+  id: string;
+  name: string;
+  protocol: 'openai' | 'openai-responses' | 'anthropic' | 'gemini';
+  baseUrl: string;
+  defaultModel: string;
+  hasApiKey?: boolean;
+  enabled: boolean;
+}
+
+export interface ExternalWorkerState {
+  id?: string;
+  target: string;
+  kind: 'codex' | 'claude' | 'api' | 'companion';
+  available: boolean;
+  activeCount: number;
+  status?: string;
+  summary?: string;
+  error?: string;
+}
+
+export interface DiagnosticHealth {
+  version: string;
+  daemonPid: number;
+  uptimeSec: number;
+  cdpConnected: boolean;
+  cdpHubs: number;
+  scopeMode: 'callframe' | 'scopes' | 'degraded-sidecar-only';
+  nativeHookAvailable: boolean;
+  dbSizeKb: number;
+  spoolPending: number;
+  updateAvailable?: string;
+}
+
+export interface HostAppearanceState {
+  isDark: boolean;
+  vars: Record<string, string>;
+  lang?: string;
+}
+
+export interface StudioSnapshot {
+  scene: ScenePreset;
+  muted: boolean;
+  voice: AcousticVoice;
+  currency: string;
+  fxRates: Record<string, number>;
+  language: string;
+  translateHostUi?: boolean;
+  hudShowExportMd?: boolean;
+  hudShowCompactButton?: boolean;
+  activeOrbState: OrbState;
+  sensory?: SensoryState;
+  prismpetDefaultDir?: string | null;
+  sessions: StudioSessionItem[];
+  quota: QuotaSnapshot;
+  requests: RequestLogItem[];
+  heatmap: HeatmapDay[];
+  chronometer: FocusChronometer;
+  theme: ThemeParams;
+  hostAppearance?: HostAppearanceState | null;
+  packs: PackSummary[];
+  rules: RuleEntry[];
+  accounts: AccountItem[];
+  accountsAutoSwitch?: AccountsAutoSwitchState;
+  proxy: ProxyConfigState;
+  sync: SyncConfigState;
+  ai?: {
+    defaultProviderId: string | null;
+    thinkingTranslatorMode: 'free' | 'llm';
+  };
+  aiProviders: AiProviderState[];
+  externalWorkers: ExternalWorkerState[];
+  translators: {
+    thinkingEnabled: boolean;
+    titleEnabled: boolean;
+    intentPredictEnabled: boolean;
+    promptEnhanceEnabled: boolean;
+  };
+  preview: {
+    officeEnabled: boolean;
+    localHtmlEnabled: boolean;
+    recentFiles: string[];
+  };
+  health: DiagnosticHealth;
+}
+
+export interface SidecarGlobal {
+  conversationId?: string | null;
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+  getWorkspaceUris?: () => Promise<string[]>;
+  onWorkspaceChange?: (cb: (uris: string[]) => void) => () => void;
+  agent?: {
+    sendMessage?: (message: string, conversationId?: string) => Promise<unknown>;
+  };
+  ui?: {
+    setTabTitle?: (title: string | null) => void;
+    openExternal?: (url: string) => void;
+  };
+}
+
+declare global {
+  interface Window {
+    sidecar?: SidecarGlobal;
+    __ANTIGRAVITY_SIDECAR_CONFIG__?: { token?: string; baseUrl?: string };
+    __ANTIGRAVITY_SIDECAR_SEARCH__?: string;
+  }
+}

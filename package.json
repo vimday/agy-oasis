@@ -1,0 +1,53 @@
+{
+  "name": "agy-oasis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Oasis System for Antigravity — unified App+CLI telemetry, parametric OKLCH theming, 10-piece Masterpiece Melody & living sensory stage, and power services.",
+  "author": "agy-oasis Contributors",
+  "license": "MIT",
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "agy",
+    "oasis",
+    "telemetry",
+    "oklch",
+    "mcp",
+    "mcp-apps",
+    "sidecar",
+    "piano",
+    "productivity"
+  ],
+  "homepage": "https://github.com/vimday/agy-oasis#readme",
+  "bugs": {
+    "url": "https://github.com/vimday/agy-oasis/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vimday/agy-oasis.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs --strict",
+    "build:native": "node scripts/build.mjs --native-only",
+    "build:protocol": "node node_modules/typescript/bin/tsc -p packages/protocol/tsconfig.json",
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+    "test": "node --test tests",
+    "check:hygiene": "node scripts/check-hygiene.mjs",
+    "validate:plugin": "agy plugin validate ./plugin --strict --json",
+    "validate:dist": "agy plugin validate ./dist/plugin --strict --json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "esbuild": "^0.25.0",
+    "preact": "^10.26.4",
+    "typescript": "^5.8.2",
+    "zod": "^3.24.2"
+  }
+}

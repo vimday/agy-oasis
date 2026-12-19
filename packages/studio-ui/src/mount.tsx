@@ -1,0 +1,75 @@
+import { Component, render, type ComponentChildren } from 'preact';
+import { OasisStudioApp } from './App.js';
+
+interface BoundaryState {
+  error: Error | null;
+  copied: boolean;
+}
+
+class StudioErrorBoundary extends Component<{ children: ComponentChildren }, BoundaryState> {
+  override state: BoundaryState = { error: null, copied: false };
+
+  static override getDerivedStateFromError(error: Error): Partial<BoundaryState> {
+    return { error };
+  }
+
+  override render() {
+    if (!this.state.error) return this.props.children;
+    const msg = this.state.error.stack || this.state.error.message || String(this.state.error);
+    return (
+      <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+        <strong>Oasis Studio encountered a render error</strong>
+        <pre
+          style={{
+            margin: 0,
+            padding: '8px',
+            borderRadius: '6px',
+            border: '1px solid var(--border, rgba(128,128,128,0.28))',
+            overflow: 'auto',
+            maxHeight: '180px',
+            fontSize: '11px',
+          }}
+        >
+          {msg}
+        </pre>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            type="button"
+            class="oasis-btn sm primary"
+            onClick={() => this.setState({ error: null, copied: false })}
+          >
+            Reset UI
+          </button>
+          <button
+            type="button"
+            class="oasis-btn sm"
+            onClick={() => {
+              void navigator.clipboard?.writeText(msg).then(() => this.setState({ copied: true })).catch(() => {});
+            }}
+          >
+            {this.state.copied ? 'Copied' : 'Copy Error'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
+
+export function mountStudioUi(container?: HTMLElement | null): void {
+  const target = container ?? document.getElementById('root') ?? document.body;
+  if (!document.documentElement.getAttribute('data-oasis-scheme')) {
+    const prefersDark = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-oasis-scheme', prefersDark ? 'dark' : 'light');
+  }
+  // Clear static boot skeleton nodes so Preact renders cleanly into an empty root.
+  if (target && target !== document.body && !(target as unknown as { __k?: unknown }).__k) {
+    target.textContent = '';
+  }
+  render(
+    <StudioErrorBoundary>
+      <OasisStudioApp />
+    </StudioErrorBoundary>,
+    target,
+  );
+  (window as unknown as Record<string, unknown>).__OASIS_STUDIO_MOUNTED__ = true;
+}

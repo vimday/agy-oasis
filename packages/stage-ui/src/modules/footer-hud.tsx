@@ -1,0 +1,297 @@
+import { render } from 'preact';
+import type { ShadowMountHandle } from '../anchor-registry.js';
+import { clampPopoverPosition } from '../floating-layer.js';
+import { findHostOverviewProvider } from '../host-fiber.js';
+import { applyShadowScheme } from '../shadow-theme.js';
+import type { StageHostModule, StageRuntimeContext } from '../types.js';
+import { CTX_POP_CSS, HUD_CSS } from './footer-hud-styles.js';
+import {
+  ContextBreakdownPopover,
+  DualQuotaRing,
+  computePaceMarkerAngleRad,
+  formatQuotaCountdown,
+  formatTokenCount,
+  resolveCountdownUnits,
+} from './footer-hud-views.js';
+
+export { computePaceMarkerAngleRad, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits } from './footer-hud-views.js';
+
+export function createFooterHudModule(): StageHostModule {
+  let mountHandle: ShadowMountHandle | null = null;
+  let popMount: ShadowMountHandle | null = null;
+  let unregFloating: (() => void) | null = null;
+  let ctxBtnEl: HTMLButtonElement | null = null;
+  let quotaBtnEl: HTMLButtonElement | null = null;
+  let lastCtx: StageRuntimeContext | null = null;
+  let breakdownOpen = false;
+  let minuteTimer: ReturnType<typeof setTimeout> | null = null;
+  let focusBound = false;
+
+  const stopMinuteTicker = () => {
+    if (minuteTimer !== null) { clearTimeout(minuteTimer); minuteTimer = null; }
+  };
+
+  const syncMinuteTicker = (ctx: StageRuntimeContext) => {
+    const q = ctx.getState().quota;
+    const hasReset = Boolean(q?.primary5h?.resetTime || q?.primary7d?.resetTime);
+    const visible = !ctx.doc.hidden && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus() !== false);
+    if (!hasReset || !visible || !mountHandle?.host.isConnected) { stopMinuteTicker(); return; }
+    if (minuteTimer !== null) return;
+    minuteTimer = setTimeout(() => { minuteTimer = null; if (lastCtx) paint(lastCtx); }, 60_000);
+  };
+
+  const onFocusVis = () => {
+    if (!lastCtx) return;
+    if (lastCtx.doc.hidden) stopMinuteTicker();
+    else paint(lastCtx);
+  };
+
+  const bindFocus = (ctx: StageRuntimeContext) => {
+    if (focusBound) return;
+    focusBound = true;
+    ctx.win.addEventListener('focus', onFocusVis);
+    ctx.win.addEventListener('blur', stopMinuteTicker);
+    ctx.doc.addEventListener('visibilitychange', onFocusVis);
+  };
+
+  const unbindFocus = (ctx: StageRuntimeContext | null) => {
+    stopMinuteTicker();
+    if (!focusBound || !ctx) return;
+    focusBound = false;
+    ctx.win.removeEventListener('focus', onFocusVis);
+    ctx.win.removeEventListener('blur', stopMinuteTicker);
+    ctx.doc.removeEventListener('visibilitychange', onFocusVis);
+  };
+
+  const closeBreakdownPortal = () => {
+    breakdownOpen = false;
+    if (popMount) {
+      render(null, popMount.container);
+      popMount.dispose();
+      popMount = null;
+    }
+    if (lastCtx) paint(lastCtx);
+  };
+
+  const paintBreakdownPortal = (ctx: StageRuntimeContext) => {
+    if (!breakdownOpen || !ctx.doc.body) {
+      if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
+      return;
+    }
+    if (!popMount || !popMount.host.isConnected) {
+      popMount = ctx.anchors.mountShadowHost('context-breakdown-popover', ctx.doc.body, { css: CTX_POP_CSS });
+    }
+    applyShadowScheme(popMount.host, ctx.isDark());
+    const s = ctx.getState();
+    const conv = s.activeConversation;
+    const anchorRect = (ctxBtnEl ?? mountHandle?.host)?.getBoundingClientRect() ?? null;
+    const pos = clampPopoverPosition({ anchorRect, width: 296, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
+
+    render(
+      <ContextBreakdownPopover
+        ctxData={conv?.context ?? null}
+        tps={conv?.avgDecodeTps ?? 0}
+        cacheRate={conv?.cacheHitRate ?? 0}
+        speedHistory={s.speedHistory ?? []}
+        cacheHistory={s.cacheHistory ?? []}
+        pos={pos}
+        t={ctx.t}
+        onCompact={() => {
+          ctx.floating.close('contextBreakdown');
+          ctx.triggerCompact();
+        }}
+      />,
+      popMount.container,
+    );
+  };
+
+  const paint = (ctx: StageRuntimeContext) => {
+    if (!mountHandle) return;
+    applyShadowScheme(mountHandle.host, ctx.isDark());
+    const s = ctx.getState();
+    const conv = s.activeConversation;
+    const pct = Math.round(conv?.context.usagePct ?? 0);
+    const q = s.quota ?? null;
+    const f5 = q?.primary5h ? Math.round(q.primary5h.remainingFraction * 100) : null;
+    const f7 = q?.primary7d ? Math.round(q.primary7d.remainingFraction * 100) : null;
+    const cdUnits = resolveCountdownUnits(ctx.t);
+    const cd5 = formatQuotaCountdown(q?.primary5h?.resetTime, cdUnits);
+    const cd7 = formatQuotaCountdown(q?.primary7d?.resetTime, cdUnits);
+    const ctxWarn = pct >= 80;
+    const quotaWarn = f5 !== null && f5 <= 15;
+    const activeSubs = (s.overview?.subagents ?? []).filter((sa) => sa.status === 'running' || sa.status === 'waiting');
+    const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
+    const toolbarW = mountHandle.host.parentElement?.getBoundingClientRect().width || 640;
+    const narrowTier = toolbarW < 520 ? '3' : toolbarW < 640 ? '2' : toolbarW < 760 ? '1' : '0';
+
+    render(
+      <div class="oasis-hud-group" data-narrow={narrowTier}>
+        {activeSubs.length > 0 && (
+          <button
+            type="button"
+            class="oasis-sub-pill"
+            title={activeSubs.map((sa) => `${sa.name} (${sa.status})`).join(', ')}
+            onClick={(e) => {
+              e.stopPropagation();
+              const ov = findHostOverviewProvider(ctx.doc);
+              if (ov?.togglePanel) ov.togglePanel();
+              else if (ov?.setOverlayOpen) ov.setOverlayOpen(true);
+            }}
+          >
+            <span class="oasis-sub-dot" data-wait={anySubWaiting ? '1' : '0'} aria-hidden="true" />
+            <span>{activeSubs.length === 1 ? activeSubs[0].name : String(activeSubs.length)}</span>
+          </button>
+        )}
+
+        {s.config.telemetry.hudShowCtx && (
+          <button
+            type="button"
+            class="oasis-pill-btn"
+            ref={(el) => { ctxBtnEl = el; }}
+            data-warn={ctxWarn ? '1' : '0'}
+            data-open={breakdownOpen ? '1' : '0'}
+            onMouseEnter={() => ctx.setRingSpotlight(true)}
+            onMouseLeave={() => ctx.setRingSpotlight(false)}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (breakdownOpen) {
+                ctx.floating.close('contextBreakdown');
+              } else {
+                breakdownOpen = true;
+                ctx.floating.open('contextBreakdown');
+                paint(ctx);
+              }
+            }}
+            title={ctx.t('oasis.telemetry.context')}
+          >
+            <span class="oasis-ctx-bar" aria-hidden="true">
+              <span class="oasis-ctx-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+            </span>
+            <span class="oasis-pct">{ctx.t('oasis.hud.ctxShort')} {pct}%</span>
+          </button>
+        )}
+
+        {ctxWarn && s.config.telemetry.hudShowCompactButton && (
+          <button
+            type="button"
+            class="oasis-compact-chip"
+            title={ctx.t('oasis.hud.compactTooltip')}
+            onClick={(e) => { e.stopPropagation(); ctx.triggerCompact(); }}
+          >
+            /compact
+          </button>
+        )}
+
+        <button
+          type="button"
+          class="oasis-pill-btn"
+          ref={(el) => { quotaBtnEl = el; }}
+          data-warn={quotaWarn ? '1' : '0'}
+          data-open={ctx.isPopoverOpen() ? '1' : '0'}
+          onClick={(e) => {
+            e.stopPropagation();
+            ctx.togglePopover(quotaBtnEl ?? mountHandle?.host ?? null);
+          }}
+          title={`${ctx.t('oasis.stage.quickControls')} (${ctx.t('oasis.stage.shortcutsHint')})`}
+        >
+          {s.config.telemetry.hudShowQuota && q && (f5 !== null || f7 !== null) ? (
+            <>
+              <DualQuotaRing quota={q} />
+              {f5 !== null && (
+                <span class={`oasis-qseg${f5 <= 20 ? ' oasis-qlow' : ''}`}>
+                  <span>{ctx.t('oasis.hud.q5Short')} {f5}%</span>
+                  {cd5 && <span class="oasis-cd">{cd5}</span>}
+                </span>
+              )}
+              {f5 !== null && f7 !== null && <span class="oasis-qsep oasis-q7d" aria-hidden="true">·</span>}
+              {f7 !== null && (
+                <span class={`oasis-qseg oasis-q7d${f7 <= 20 ? ' oasis-qlow' : ''}`}>
+                  <span>{ctx.t('oasis.hud.q7Short')} {f7}%</span>
+                  {cd7 && <span class="oasis-cd">{cd7}</span>}
+                </span>
+              )}
+            </>
+          ) : (
+            <span>{ctx.t(`oasis.scene.${s.config.scene}`)}</span>
+          )}
+          {s.config.telemetry.hudShowSpeed && conv && conv.avgDecodeTps > 0 && (
+            <span class="oasis-spd"><span class="oasis-qsep" aria-hidden="true">·</span>{conv.avgDecodeTps.toFixed(0)} {ctx.t('oasis.time.speedUnit')}</span>
+          )}
+        </button>
+
+        {Boolean(s.config.telemetry.hudShowExportMd) && (
+          <button
+            type="button"
+            class="oasis-icon-btn"
+            data-oasis-export="1"
+            title={ctx.t('oasis.session.exportMdTitle')}
+            aria-label={ctx.t('oasis.session.exportMd')}
+            onClick={(e) => {
+              e.stopPropagation();
+              void ctx.exportActiveMarkdown();
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2.5v7.5M5 7.5 8 10.5l3-3M3 12.5h10" />
+            </svg>
+          </button>
+        )}
+      </div>,
+      mountHandle.container,
+    );
+    paintBreakdownPortal(ctx);
+    syncMinuteTicker(ctx);
+  };
+
+  const ensureMounted = (ctx: StageRuntimeContext) => {
+    const toolbar = ctx.anchors.findComposerBottomToolbar();
+    if (!toolbar) {
+      if (mountHandle) {
+        ctx.floating.close('contextBreakdown');
+        render(null, mountHandle.container);
+        mountHandle.dispose();
+        mountHandle = null;
+      }
+      return;
+    }
+    if (!unregFloating) {
+      unregFloating = ctx.floating.register({
+        id: 'contextBreakdown',
+        getHost: () => popMount?.host ?? null,
+        getAnchor: () => ctxBtnEl ?? mountHandle?.host ?? null,
+        onClose: closeBreakdownPortal,
+      });
+    }
+    if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar) {
+      mountHandle?.dispose();
+      let rightAnchor = toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null;
+      while (rightAnchor?.parentElement && rightAnchor.parentElement !== toolbar) rightAnchor = rightAnchor.parentElement;
+      mountHandle = ctx.anchors.mountShadowHost('footer-hud', toolbar, {
+        css: HUD_CSS,
+        insertBefore: rightAnchor ?? toolbar.lastElementChild,
+      });
+    }
+    bindFocus(ctx);
+    paint(ctx);
+  };
+
+  return {
+    id: 'footerHud',
+    shouldEnable: (s) => s.config.telemetry.enabled && (s.config.telemetry.hudShowCtx || s.config.telemetry.hudShowQuota),
+    mount(ctx) { lastCtx = ctx; ensureMounted(ctx); },
+    update(ctx) { lastCtx = ctx; ensureMounted(ctx); },
+    onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx); },
+    dispose() {
+      unbindFocus(lastCtx);
+      lastCtx?.setRingSpotlight(false);
+      unregFloating?.();
+      unregFloating = null;
+      breakdownOpen = false;
+      if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
+      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
+      ctxBtnEl = null;
+      quotaBtnEl = null;
+      lastCtx = null;
+    },
+  };
+}

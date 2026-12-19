@@ -1,0 +1,178 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import { createCodedError, resolveEffectiveHome } from '../shared/security.js';
+
+const UNSAFE_SSH_HOST_RE = /[\x00-\x20\x7f`'"\\;$|&<>]/;
+
+export interface SshConnectionSpec {
+  host: string;
+  configFile: string;
+}
+
+export function validateSshDestination(host: string): string {
+  const trimmed = host.trim();
+  if (!trimmed || trimmed.length > 255 || trimmed.startsWith('-') || UNSAFE_SSH_HOST_RE.test(trimmed)) {
+    throw createCodedError('INVALID_SSH_HOST', 'Invalid SSH destination host');
+  }
+  return trimmed;
+}
+
+export function parseSshWindowTitle(title = ''): string {
+  const clean = title.replace(/^\(\d+\)\s+/, '').trim();
+  const match = clean.match(/\((?:SSH|ssh):\s*([^)]+)\)\s*$/) || clean.match(/\[(?:SSH|ssh):\s*([^\]]+)\]\s*$/);
+  if (!match) return '';
+  try {
+    return validateSshDestination(match[1]!);
+  } catch {
+    return '';
+  }
+}
+
+function isValidConfigFile(filePath: unknown): string {
+  if (typeof filePath !== 'string') return '';
+  const trimmed = filePath.trim();
+  if (!trimmed || trimmed.startsWith('-') || /[\x00-\x1f\x7f]/.test(trimmed) || !isAbsolute(trimmed)) return '';
+  return existsSync(trimmed) ? trimmed : '';
+}
+
+export function resolveSshWindowConfig(
+  hostInput: string | { host: string; configFile?: string },
+  options: { userDataDir?: string; liveWindow?: boolean } = {},
+): SshConnectionSpec {
+  const validHost = validateSshDestination(typeof hostInput === 'string' ? hostInput : hostInput.host);
+  const toSpec = (file: unknown): SshConnectionSpec => {
+    if (file == null || file === '') return { host: validHost, configFile: '' };
+    const configFile = isValidConfigFile(file);
+    if (!configFile) throw createCodedError('INVALID_SSH_CONFIG', 'SSH config file is invalid or missing');
+    return { host: validHost, configFile };
+  };
+  if (typeof hostInput === 'object') return toSpec(hostInput.configFile);
+
+  const configs = new Set<string>();
+  const collect = (entries: unknown): void => {
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      if (entry && typeof entry === 'object' && (entry as Record<string, unknown>).host === validHost) {
+        configs.add(String((entry as Record<string, unknown>).configFile ?? ''));
+      }
+    }
+  };
+  const userDataDir = options.userDataDir || '';
+  if (userDataDir) {
+    try {
+      const winState = JSON.parse(readFileSync(join(userDataDir, 'ssh_windows.json'), 'utf8')) as { windows?: unknown };
+      collect(winState.windows);
+    } catch {
+      // Optional file
+    }
+    if (options.liveWindow && configs.size === 0) {
+      throw createCodedError('SSH_WINDOW_UNRESOLVED', 'Unable to resolve active SSH window config');
+    }
+    try {
+      const storage = JSON.parse(readFileSync(join(userDataDir, 'app_storage.json'), 'utf8')) as Record<string, unknown>;
+      const rawRecent = storage['ssh.recentConnections'];
+      const recent = typeof rawRecent === 'string' ? JSON.parse(rawRecent) : rawRecent;
+      collect(recent);
+    } catch {
+      // Optional file
+    }
+  }
+  if (configs.size > 1) {
+    throw createCodedError('AMBIGUOUS_SSH_HOST', 'Multiple SSH configs share this host alias');
+  }
+  return toSpec([...configs][0]);
+}
+
+export function discoverKnownSshHosts(options: { userDataDir?: string; home?: string; env?: NodeJS.ProcessEnv; maxHosts?: number } = {}): string[] {
+  const maxHosts = options.maxHosts ?? 12;
+  const home = options.home ?? resolveEffectiveHome(options.env ?? process.env);
+  const seen = new Set<string>();
+  const hosts: string[] = [];
+  const add = (raw: unknown): void => {
+    if (hosts.length >= maxHosts || typeof raw !== 'string') return;
+    const trimmed = raw.trim();
+    if (!trimmed || /[*?!]/.test(trimmed)) return;
+    try {
+      const valid = validateSshDestination(trimmed);
+      if (!seen.has(valid)) {
+        seen.add(valid);
+        hosts.push(valid);
+      }
+    } catch {
+      // Ignore invalid host tokens
+    }
+  };
+
+  if (options.userDataDir) {
+    try {
+      const winState = JSON.parse(readFileSync(join(options.userDataDir, 'ssh_windows.json'), 'utf8')) as { windows?: Array<{ host?: string }> };
+      for (const entry of winState.windows ?? []) add(entry?.host);
+    } catch {
+      // Optional
+    }
+    try {
+      const storage = JSON.parse(readFileSync(join(options.userDataDir, 'app_storage.json'), 'utf8')) as Record<string, unknown>;
+      const rawRecent = storage['ssh.recentConnections'];
+      const recent = typeof rawRecent === 'string' ? JSON.parse(rawRecent) : rawRecent;
+      if (Array.isArray(recent)) {
+        for (const entry of recent) add((entry as { host?: string })?.host);
+      }
+    } catch {
+      // Optional
+    }
+  }
+
+  try {
+    const sshCfgPath = join(home, '.ssh', 'config');
+    const st = statSync(sshCfgPath);
+    if (st.isFile() && st.size > 0 && st.size <= 256 * 1024) {
+      for (const line of readFileSync(sshCfgPath, 'utf8').split(/\r?\n/)) {
+        const stripped = line.replace(/#.*$/, '');
+        const match = stripped.match(/^\s*Host\s+(.+)$/i);
+        if (!match) continue;
+        for (const token of match[1]!.trim().split(/\s+/)) add(token);
+      }
+    }
+  } catch {
+    // Optional ~/.ssh/config
+  }
+  return hosts;
+}
+
+export function buildSshSpawnArgs(spec: SshConnectionSpec): string[] {
+  const host = validateSshDestination(spec.host);
+  return [
+    '-T',
+    '-o', 'Compression=yes',
+    '-o', 'BatchMode=yes',
+    '-o', 'ConnectTimeout=8',
+    '-o', 'ServerAliveInterval=15',
+    '-o', 'ServerAliveCountMax=3',
+    '-o', 'ForwardAgent=no',
+    '-o', 'ForwardX11=no',
+    '-o', 'ForwardX11Trusted=no',
+    '-o', 'RemoteCommand=none',
+    '-o', 'ControlMaster=no',
+    '-o', 'ControlPath=none',
+    '-o', 'LogLevel=ERROR',
+    ...(spec.configFile ? ['-F', spec.configFile] : []),
+    '--',
+    host,
+    'sh',
+    '-s',
+  ];
+}
+
+export function buildRemoteBootstrapShell(bundleBase64Gzip: string): string {
+  // Decodes the esbuild-bundled remote worker into a 0600 temp file and executes it with node.
+  return [
+    'set -eu',
+    'NODE_BIN=$(command -v node || command -v agy-node || true)',
+    'if [ -z "$NODE_BIN" ]; then echo "__AGY_OASIS__:{\\"type\\":\\"error\\",\\"error\\":\\"node_not_found\\"}"; exit 1; fi',
+    'TMP_WORKER=$(mktemp "${TMPDIR:-/tmp}/agy-oasis-worker.XXXXXX.mjs")',
+    'chmod 600 "$TMP_WORKER"',
+    'trap \'rm -f "$TMP_WORKER"\' EXIT INT TERM',
+    `printf '%s' '${bundleBase64Gzip}' | "$NODE_BIN" -e 'const fs=require("node:fs"),z=require("node:zlib");const raw=fs.readFileSync(0,"utf8");fs.writeFileSync(process.argv[1],z.gunzipSync(Buffer.from(raw,"base64")),{mode:0o600});' "$TMP_WORKER"`,
+    'exec "$NODE_BIN" "$TMP_WORKER"',
+  ].join('\n') + '\n';
+}

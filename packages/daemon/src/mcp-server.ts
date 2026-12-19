@@ -1,0 +1,306 @@
+import { createInterface } from 'node:readline';
+import {
+  getOasisPaths,
+  OASIS_PROTOCOL_VERSION,
+  type OasisPathEnv,
+  type RulesPack,
+} from '@agy-oasis/protocol';
+import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
+import { createPowerServices, type PowerServices } from '@agy-oasis/power-services';
+import { FocusChronometer } from '@agy-oasis/telemetry';
+import { HookReceiver } from './hook-receiver.js';
+import {
+  OASIS_CARD_MIME_TYPE,
+  OASIS_CARD_RESOURCE_URI,
+  renderOasisMcpAppHtml,
+} from './mcp-app-card.js';
+import {
+  OASIS_MCP_TOOLS,
+  OasisToolExecutor,
+  type ExternalAgentAdapter,
+  type McpToolCallResult,
+} from './mcp-tools.js';
+import { createExternalAgentAdapter } from './power-adapter.js';
+import { readLiveServerInfo } from './server-info.js';
+
+export interface JsonRpcRequest {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method: string;
+  params?: Record<string, unknown>;
+}
+
+export interface JsonRpcResponse {
+  jsonrpc: '2.0';
+  id: string | number | null;
+  result?: unknown;
+  error?: { code: number; message: string };
+}
+
+export interface ThinMcpBridgeOptions {
+  env?: OasisPathEnv & NodeJS.ProcessEnv;
+  externalAdapter?: ExternalAgentAdapter;
+  fetchImpl?: typeof fetch;
+  relayTimeoutMs?: number;
+}
+
+const DEFAULT_RELAY_TIMEOUT_MS = 600_000;
+const CARD_RESOURCE_META = {
+  ui: { prefersBorder: false },
+  'com.google.antigravity/ui': { scrollable: false },
+};
+
+/**
+ * Thin Stdio MCP Bridge for `agy-oasis` (zero double-spawning!).
+ * Checks `server_info.json` PID liveness via `process.kill(pid, 0)`:
+ * - Relays `tools/call` over authenticated `127.0.0.1` HTTP to the live Sidecar when running;
+ * - Executes directly in-process against shared `oasis.db` + `spool.jsonl` + real `PowerServices` in pure `agy` CLI mode.
+ */
+export class ThinMcpBridge {
+  private readonly env: OasisPathEnv & NodeJS.ProcessEnv;
+  private readonly fetchImpl: typeof fetch;
+  private readonly externalAdapter?: ExternalAgentAdapter;
+  private readonly relayTimeoutMs: number;
+  private localDb: OasisDb | null = null;
+  private localPower: PowerServices | null = null;
+  private localExecutor: OasisToolExecutor | null = null;
+  private localHookReceiver: HookReceiver | null = null;
+
+  constructor(opts: ThinMcpBridgeOptions = {}) {
+    this.env = opts.env ?? process.env;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.externalAdapter = opts.externalAdapter;
+    this.relayTimeoutMs = opts.relayTimeoutMs ?? DEFAULT_RELAY_TIMEOUT_MS;
+  }
+
+  private ensureHeadlessExecutor(): OasisToolExecutor {
+    if (this.localExecutor) {
+      this.localHookReceiver?.drainSpool();
+      return this.localExecutor;
+    }
+    const paths = getOasisPaths(this.env, 'cli');
+    const db = new OasisDb({ dbPath: paths.dbPath });
+    const settings = new SettingsStore({ db, configPath: paths.configPath });
+    const packs = new PackManager({ packsDir: paths.packsDir });
+    const rulesEngine = new RulesEngine();
+    rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules'));
+
+    const power = createPowerServices({
+      db,
+      paths,
+      env: this.env,
+      startWakeupReconciler: false,
+      discoverCompanionMods: true,
+    });
+    power.externalAgents.orchestrator.syncApiProviders(settings.getConfig().ai.providers);
+
+    const receiver = new HookReceiver({
+      paths,
+      db,
+      settings,
+      rulesEngine,
+      enableSocket: false,
+    });
+    receiver.drainSpool();
+
+    const chronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
+    this.localDb = db;
+    this.localPower = power;
+    this.localHookReceiver = receiver;
+    this.localExecutor = new OasisToolExecutor({
+      db,
+      settings,
+      packs,
+      rulesEngine,
+      getOwnerMode: () => 'cli',
+      getLiveSessionCount: () => receiver.getLiveSessions().length,
+      getFocusStats: () => chronometer.getJournalStats(),
+      externalAdapter: this.externalAdapter ?? createExternalAgentAdapter(power, db, settings),
+    });
+    return this.localExecutor;
+  }
+
+  private computeTimeoutMs(name: string, args: unknown): number {
+    const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
+    if (typeof a.waitMs === 'number' && a.waitMs > 0) {
+      return Math.min(this.relayTimeoutMs, Math.max(15_000, a.waitMs + 15_000));
+    }
+    if (name === 'external_wait_workers' || name === 'external_ask' || name === 'external_worker_run') {
+      return this.relayTimeoutMs;
+    }
+    return Math.min(this.relayTimeoutMs, 30_000);
+  }
+
+  async callTool(name: string, args: unknown): Promise<{ result: McpToolCallResult; relayed: boolean }> {
+    const live = readLiveServerInfo(this.env);
+    if (live) {
+      try {
+        const res = await this.fetchImpl(`http://${live.host}:${live.port}/mcp`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Sidecar-Token': live.token,
+          },
+          body: JSON.stringify({ name, arguments: args ?? {} }),
+          signal: AbortSignal.timeout(this.computeTimeoutMs(name, args)),
+        });
+        if (res.ok) {
+          const body = (await res.json()) as McpToolCallResult;
+          return { result: body, relayed: true };
+        }
+      } catch {
+        // Live daemon vanished mid-call; fall through to in-process headless execution
+      }
+    }
+    const executor = this.ensureHeadlessExecutor();
+    const result = await executor.callTool(name, args);
+    return { result, relayed: false };
+  }
+
+  async handleMessage(msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {
+    const id = msg.id ?? null;
+    if (msg.method === 'notifications/initialized' || msg.method === 'notifications/cancelled') {
+      return null;
+    }
+
+    try {
+      switch (msg.method) {
+        case 'initialize':
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              protocolVersion: '2025-03-26',
+              capabilities: { tools: {}, resources: {} },
+              serverInfo: { name: 'agy-oasis', version: OASIS_PROTOCOL_VERSION },
+            },
+          };
+
+        case 'ping':
+          return { jsonrpc: '2.0', id, result: {} };
+
+        case 'tools/list':
+          return { jsonrpc: '2.0', id, result: { tools: OASIS_MCP_TOOLS } };
+
+        case 'tools/call': {
+          const name = typeof msg.params?.name === 'string' ? msg.params.name : '';
+          const toolArgs = msg.params?.arguments ?? {};
+          const { result } = await this.callTool(name, toolArgs);
+          return { jsonrpc: '2.0', id, result };
+        }
+
+        case 'resources/list':
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              resources: [
+                {
+                  uri: OASIS_CARD_RESOURCE_URI,
+                  name: 'Oasis Atelier Card',
+                  description: 'Interactive Oasis status, scene switcher, and focus recap inline card.',
+                  mimeType: OASIS_CARD_MIME_TYPE,
+                  _meta: CARD_RESOURCE_META,
+                },
+              ],
+            },
+          };
+
+        case 'resources/read': {
+          const uri = typeof msg.params?.uri === 'string' ? msg.params.uri : '';
+          if (uri !== OASIS_CARD_RESOURCE_URI) {
+            return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } };
+          }
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              contents: [
+                {
+                  uri: OASIS_CARD_RESOURCE_URI,
+                  mimeType: OASIS_CARD_MIME_TYPE,
+                  text: renderOasisMcpAppHtml(),
+                  _meta: CARD_RESOURCE_META,
+                },
+              ],
+            },
+          };
+        }
+
+        default:
+          return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${msg.method}` } };
+      }
+    } catch (err) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32603, message: err instanceof Error ? err.message : String(err) },
+      };
+    }
+  }
+
+  close(): void {
+    try {
+      void this.localPower?.dispose().catch(() => {});
+    } catch {}
+    try {
+      this.localDb?.checkpoint();
+      this.localDb?.close();
+    } catch {}
+    this.localPower = null;
+    this.localDb = null;
+    this.localExecutor = null;
+    this.localHookReceiver = null;
+  }
+}
+
+export function runStdioMcpServer(opts: ThinMcpBridgeOptions = {}): ThinMcpBridge {
+  const bridge = new ThinMcpBridge(opts);
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  let inFlight = 0;
+  let stdinClosed = false;
+  let exited = false;
+
+  const cleanup = () => {
+    if (exited) return;
+    exited = true;
+    bridge.close();
+    process.exit(0);
+  };
+
+  const maybeFinish = () => {
+    if (stdinClosed && inFlight === 0) cleanup();
+  };
+
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let parsed: JsonRpcRequest;
+    try {
+      parsed = JSON.parse(trimmed) as JsonRpcRequest;
+    } catch {
+      process.stdout.write(
+        JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }) + '\n',
+      );
+      return;
+    }
+    inFlight += 1;
+    void bridge
+      .handleMessage(parsed)
+      .then((resp) => {
+        if (resp) process.stdout.write(JSON.stringify(resp) + '\n');
+      })
+      .finally(() => {
+        inFlight -= 1;
+        maybeFinish();
+      });
+  });
+
+  rl.once('close', () => {
+    stdinClosed = true;
+    maybeFinish();
+  });
+  process.once('SIGINT', cleanup);
+  process.once('SIGTERM', cleanup);
+  return bridge;
+}

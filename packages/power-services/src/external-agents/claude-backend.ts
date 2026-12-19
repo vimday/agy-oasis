@@ -1,0 +1,211 @@
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
+import {
+  buildSanitizedWorkerEnv,
+  clampWorkerPermission,
+  isValidWorkerModel,
+  isValidWorkerSessionId,
+  type WorkerBackend,
+  type WorkerPermission,
+  type WorkerProbeResult,
+  type WorkerRunRequest,
+  type WorkerRunResult,
+} from './types.js';
+
+const execFileAsync = promisify(execFile);
+export const CLAUDE_MIN_PERMISSION_PROMPTS_VERSION = '2.1.50';
+
+const PERMISSION_ARGS: Record<WorkerPermission, string[]> = {
+  'read-only': ['--permission-mode', 'plan'],
+  'workspace-write': ['--permission-mode', 'acceptEdits'],
+  'workspace-exec': ['--permission-mode', 'acceptEdits', '--permission-prompts', 'none'],
+  'full-access': ['--dangerously-skip-permissions'],
+};
+
+export interface ClaudeBackendOptions {
+  binPath?: string;
+  cliVersion?: string;
+  defaultModel?: string;
+  env?: NodeJS.ProcessEnv;
+  spawnFn?: typeof spawn;
+  execFileFn?: (file: string, args: string[], opts: { timeout: number; encoding: BufferEncoding; env: NodeJS.ProcessEnv }) => Promise<{ stdout: string }>;
+}
+
+export function parseClaudeSemver(raw: string): [number, number, number] | null {
+  const m = raw.match(/(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+export function supportsClaudePermissionPromptsNone(version: string): boolean {
+  const parsed = parseClaudeSemver(version);
+  const min = parseClaudeSemver(CLAUDE_MIN_PERMISSION_PROMPTS_VERSION)!;
+  if (!parsed) return false;
+  for (let i = 0; i < 3; i++) {
+    if (parsed[i]! !== min[i]!) return parsed[i]! > min[i]!;
+  }
+  return true;
+}
+
+export function buildClaudeExecArgs(request: WorkerRunRequest, cliVersion = ''): string[] {
+  const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+  if (permission === 'workspace-exec' && cliVersion && !supportsClaudePermissionPromptsNone(cliVersion)) {
+    throw createCodedError(
+      'CLAUDE_VERSION_UNSUPPORTED',
+      `Claude CLI ${cliVersion} does not support --permission-prompts none (requires >= ${CLAUDE_MIN_PERMISSION_PROMPTS_VERSION})`,
+    );
+  }
+  const model = request.model?.trim() ?? '';
+  if (model && model !== 'default' && !isValidWorkerModel(model)) {
+    throw createCodedError('INVALID_MODEL', `Invalid Claude model: ${model}`);
+  }
+  const sessionId = request.sessionId?.trim() ?? '';
+  if (sessionId && !isValidWorkerSessionId(sessionId)) {
+    throw createCodedError('INVALID_SESSION_ID', 'Invalid Claude session ID');
+  }
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', ...PERMISSION_ARGS[permission]];
+  if (model && model !== 'default') args.push('--model', model);
+  if (request.reasoningEffort?.trim()) args.push('--effort', request.reasoningEffort.trim());
+  if (sessionId) args.push('--resume', sessionId);
+  if (request.ephemeral) args.push('--no-session-persistence');
+  return args;
+}
+
+export class ClaudeCliBackend implements WorkerBackend {
+  readonly id = 'claude';
+  readonly kind = 'claude' as const;
+  readonly displayName = 'Claude Code CLI';
+  private readonly binPath: string;
+  private cliVersion: string;
+  private readonly defaultModel: string;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly spawnFn: typeof spawn;
+  private readonly execFn: NonNullable<ClaudeBackendOptions['execFileFn']>;
+
+  constructor(options: ClaudeBackendOptions = {}) {
+    this.binPath = options.binPath ?? 'claude';
+    this.cliVersion = options.cliVersion ?? '';
+    this.defaultModel = options.defaultModel ?? '';
+    this.env = options.env ?? process.env;
+    this.spawnFn = options.spawnFn ?? spawn;
+    this.execFn = options.execFileFn ?? (execFileAsync as unknown as NonNullable<ClaudeBackendOptions['execFileFn']>);
+  }
+
+  async probe(): Promise<WorkerProbeResult> {
+    try {
+      const res = await this.execFn(this.binPath, ['--version'], {
+        timeout: 4000,
+        encoding: 'utf8',
+        env: buildSanitizedWorkerEnv(this.env),
+      });
+      const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
+      if (version) this.cliVersion = version;
+      return { available: Boolean(version), version, defaultModel: this.defaultModel, models: this.defaultModel ? [this.defaultModel] : [] };
+    } catch (err) {
+      return { available: false, version: '', defaultModel: this.defaultModel, models: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  async run(request: WorkerRunRequest): Promise<WorkerRunResult> {
+    if (!request.prompt.trim()) throw createCodedError('PROMPT_REQUIRED', 'Worker prompt is required');
+    const startedAt = Date.now();
+    if (request.permission === 'workspace-exec' && !this.cliVersion) {
+      await this.probe();
+    }
+    const args = buildClaudeExecArgs(request, this.cliVersion);
+    const scoped = createScopedSignal(request.signal, request.timeoutMs ?? 600_000, 'Claude worker timed out');
+
+    try {
+      return await new Promise<WorkerRunResult>((resolve, reject) => {
+        if (scoped.signal.aborted) return reject(createAbortError(scoped.signal.reason));
+        const child = this.spawnFn(this.binPath, args, {
+          cwd: request.cwd,
+          env: buildSanitizedWorkerEnv(this.env),
+          windowsHide: true,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        if (typeof child.pid === 'number' && child.pid > 0) request.onSpawn?.(child.pid);
+        let buf = '';
+        let stderr = '';
+        let sessionId = request.sessionId;
+        let finalResult = '';
+        const deltas: string[] = [];
+        let usage: WorkerRunResult['usage'];
+
+        const onAbort = () => {
+          try {
+            child.kill();
+          } catch {
+            // ignore
+          }
+          reject(createAbortError(scoped.signal.reason));
+        };
+        scoped.signal.addEventListener('abort', onAbort, { once: true });
+
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => {
+          buf += chunk;
+          let idx = buf.indexOf('\n');
+          while (idx >= 0) {
+            const line = buf.slice(0, idx).trim();
+            buf = buf.slice(idx + 1);
+            if (line.startsWith('{')) {
+              try {
+                const ev = JSON.parse(line) as Record<string, unknown>;
+                if (typeof ev.session_id === 'string') sessionId = ev.session_id;
+                if (ev.type === 'result' && typeof ev.result === 'string') {
+                  finalResult = ev.result;
+                  const u = ev.usage as Record<string, number> | undefined;
+                  if (u) {
+                    usage = {
+                      inputTokens: u.input_tokens ?? 0,
+                      outputTokens: u.output_tokens ?? 0,
+                      cacheReadTokens: u.cache_read_input_tokens ?? 0,
+                    };
+                  }
+                } else if (ev.type === 'stream_event') {
+                  const inner = ev.event as Record<string, unknown> | undefined;
+                  const delta = inner?.delta as Record<string, unknown> | undefined;
+                  if (delta?.type === 'text_delta' && typeof delta.text === 'string') {
+                    deltas.push(delta.text);
+                    request.onProgress?.({ phase: 'answering', delta: delta.text, tsMs: Date.now() });
+                  }
+                }
+              } catch {
+                // ignore malformed lines
+              }
+            }
+            idx = buf.indexOf('\n');
+          }
+        });
+        child.stderr?.setEncoding('utf8');
+        child.stderr?.on('data', (chunk: string) => {
+          if (stderr.length < 8192) stderr += chunk;
+        });
+        child.once('error', (err) => {
+          scoped.signal.removeEventListener('abort', onAbort);
+          reject(err);
+        });
+        child.once('close', (code) => {
+          scoped.signal.removeEventListener('abort', onAbort);
+          resolve({
+            ok: code === 0,
+            backendId: this.id,
+            kind: this.kind,
+            text: (finalResult || deltas.join('')).trim(),
+            sessionId,
+            model: request.model || this.defaultModel || undefined,
+            usage,
+            durationMs: Date.now() - startedAt,
+            ...(code !== 0 ? { error: stderr.trim() || `Claude exited with code ${code}` } : {}),
+          });
+        });
+
+        request.onProgress?.({ phase: 'starting', tsMs: Date.now() });
+        child.stdin?.end(request.prompt, 'utf8');
+      });
+    } finally {
+      scoped.cleanup();
+    }
+  }
+}

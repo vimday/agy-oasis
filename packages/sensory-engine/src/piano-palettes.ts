@@ -1,0 +1,180 @@
+import type { PianoChassisTokens } from '@agy-oasis/theme-engine';
+import type { PianoPalette } from './types.js';
+
+export const NUM_WHITE_KEYS = 35; // 5 full octaves C2..B6
+export const NUM_SPECTRUM_BARS = 60;
+export const NUM_PULSE_SAMPLES = 64;
+export const SETTLE_IDLE_MS = 600;
+
+export const GRAND_WHITE_MIDI: readonly number[] = Object.freeze([
+  36, 38, 40, 41, 43, 45, 47,
+  48, 50, 52, 53, 55, 57, 59,
+  60, 62, 64, 65, 67, 69, 71,
+  72, 74, 76, 77, 79, 81, 83,
+  84, 86, 88, 89, 91, 93, 95,
+]);
+
+export const PC_TO_WHITE_OFFSET: readonly number[] = Object.freeze([0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]);
+export const PC_IS_BLACK: readonly number[] = Object.freeze([0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0]);
+export const PENTATONIC_PHRASE: readonly number[] = Object.freeze([0, 2, 4, 5, 7, 5, 4, 2, -2, 0, 2, 4]);
+export const ARPEGGIO_SCALE_OFFSETS: readonly number[] = Object.freeze([0, 1, 2, 4, 5]);
+
+/**
+ * Refined architectural frosted keybed palettes:
+ * - Light themes (`mist`, `alabaster`): frosted warm-stone tray, hairline translucent seams, satin ivory keys, soft matte graphite sharps, muted dusty-rose felt.
+ * - Dark themes (`obsidian`, `moss`, `vesper`): smoked anodized tray, low-glare warm alabaster-slate ivory keys, velvety ebony sharps.
+ */
+export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
+  mist: {
+    chassis: 'rgba(232,227,218,0.86)', cheekTop: 'rgba(220,214,204,0.92)', cheekBot: 'rgba(196,190,179,0.92)',
+    rail: 'rgba(42,34,24,0.10)', pinDot: 'rgba(182,150,92,0.72)',
+    felt: 'rgba(148,72,68,0.28)', stringLine: '62,56,48',
+    restTop: '#FCFBF8', restMid: '#F8F5EF', restBot: '#F3EFE7', restLip: '#DDD7CC',
+    pressTop: '#E2DDD4', pressMid: '#D4CEC3', pressBot: '#C9C2B6', pressLip: '#B5AEA1',
+    sideShadow: '42,34,24',
+    blackRestTop: '#3C3936', blackRestMid: '#312E2B', blackRestBot: '#262422', blackCrown: '#46423E',
+    blackPressTop: '#56524D', blackPressMid: '#484440', blackPressBot: '#35322F', blackPressCrown: '#635F5A',
+    hammerShank: 'rgba(128,108,86,0.68)', hammerRim: 'rgba(48,42,36,0.42)', hammerFelt: '#F8F5EE', hammerCore: '#9A4A48',
+    noteInk: '62,56,48',
+  },
+  alabaster: {
+    chassis: 'rgba(236,229,217,0.88)', cheekTop: 'rgba(222,212,196,0.94)', cheekBot: 'rgba(198,187,170,0.94)',
+    rail: 'rgba(54,42,28,0.11)', pinDot: 'rgba(186,148,84,0.76)',
+    felt: 'rgba(148,72,68,0.30)', stringLine: '84,66,46',
+    restTop: '#FDFBF7', restMid: '#F9F4EA', restBot: '#F2EBD9', restLip: '#D9CEBC',
+    pressTop: '#E3DACB', pressMid: '#D4C9B8', pressBot: '#C7BBA9', pressLip: '#B2A592',
+    sideShadow: '52,40,26',
+    blackRestTop: '#3F3A35', blackRestMid: '#332E29', blackRestBot: '#27231F', blackCrown: '#4A443E',
+    blackPressTop: '#595149', blackPressMid: '#4A433C', blackPressBot: '#36312C', blackPressCrown: '#685F56',
+    hammerShank: 'rgba(132,102,72,0.70)', hammerRim: 'rgba(54,42,28,0.44)', hammerFelt: '#FAF6EE', hammerCore: '#9A4844',
+    noteInk: '84,66,46',
+  },
+  moss: {
+    chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',
+    rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(198,188,136,0.70)',
+    felt: 'rgba(146,56,62,0.42)', stringLine: '198,220,206',
+    restTop: '#D2DBD5', restMid: '#DCE5DF', restBot: '#E3ECE6', restLip: '#99A89F',
+    pressTop: '#8C9B92', pressMid: '#9EADA4', pressBot: '#AEBDB4', pressLip: '#6E7D74',
+    sideShadow: '0,0,0',
+    blackRestTop: '#161E1A', blackRestMid: '#1D2722', blackRestBot: '#101613', blackCrown: '#26332D',
+    blackPressTop: '#384A41', blackPressMid: '#496054', blackPressBot: '#24312B', blackPressCrown: '#587466',
+    hammerShank: 'rgba(162,148,120,0.74)', hammerRim: 'rgba(12,18,15,0.72)', hammerFelt: '#E2ECE5', hammerCore: '#9A3C42',
+    noteInk: '198,220,206',
+  },
+  obsidian: {
+    chassis: 'rgba(22,22,25,0.86)', cheekTop: 'rgba(34,34,39,0.92)', cheekBot: 'rgba(16,16,19,0.94)',
+    rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(208,186,138,0.70)',
+    felt: 'rgba(148,54,60,0.42)', stringLine: '214,208,198',
+    restTop: '#D6D2CA', restMid: '#DFDBD3', restBot: '#E5E1D9', restLip: '#9F9B93',
+    pressTop: '#8F8B84', pressMid: '#A29E97', pressBot: '#B2AEA6', pressLip: '#736F69',
+    sideShadow: '0,0,0',
+    blackRestTop: '#19191D', blackRestMid: '#222228', blackRestBot: '#151518', blackCrown: '#2B2B33',
+    blackPressTop: '#3E404A', blackPressMid: '#525562', blackPressBot: '#282930', blackPressCrown: '#636675',
+    hammerShank: 'rgba(170,146,116,0.74)', hammerRim: 'rgba(14,14,16,0.72)', hammerFelt: '#E6E2D8', hammerCore: '#9C3B42',
+    noteInk: '214,208,198',
+  },
+  vesper: {
+    chassis: 'rgba(18,22,32,0.86)', cheekTop: 'rgba(28,35,50,0.92)', cheekBot: 'rgba(13,16,24,0.94)',
+    rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(212,192,144,0.72)',
+    felt: 'rgba(148,58,70,0.42)', stringLine: '196,210,235',
+    restTop: '#D2D7E0', restMid: '#DCE1EB', restBot: '#E3E8F1', restLip: '#98A1B2',
+    pressTop: '#8A93A5', pressMid: '#9CA6BA', pressBot: '#ADB7CB', pressLip: '#6E7789',
+    sideShadow: '0,0,0',
+    blackRestTop: '#161A26', blackRestMid: '#202638', blackRestBot: '#12151F', blackCrown: '#2B3349',
+    blackPressTop: '#3C4763', blackPressMid: '#515F83', blackPressBot: '#272E42', blackPressCrown: '#62739E',
+    hammerShank: 'rgba(164,146,124,0.74)', hammerRim: 'rgba(12,16,24,0.74)', hammerFelt: '#E4E9F2', hammerCore: '#9E3E4E',
+    noteInk: '196,210,235',
+  },
+  spacewalk: {
+    chassis: 'rgba(10,16,30,0.88)', cheekTop: 'rgba(16,28,48,0.94)', cheekBot: 'rgba(6,11,22,0.95)',
+    rail: 'rgba(0,186,201,0.22)', pinDot: 'rgba(0,186,201,0.88)',
+    felt: 'rgba(0,186,201,0.38)', stringLine: '164,232,244',
+    restTop: '#D4E2EE', restMid: '#DFECF6', restBot: '#E8F2FA', restLip: '#8CA8BE',
+    pressTop: '#7EA5BE', pressMid: '#92B7CE', pressBot: '#A4C6DC', pressLip: '#5B8098',
+    sideShadow: '0,10,22',
+    blackRestTop: '#101B2E', blackRestMid: '#182742', blackRestBot: '#0B1322', blackCrown: '#22385C',
+    blackPressTop: '#244A66', blackPressMid: '#306488', blackPressBot: '#142C42', blackPressCrown: '#3C88AE',
+    hammerShank: 'rgba(116,198,214,0.76)', hammerRim: 'rgba(8,16,30,0.76)', hammerFelt: '#E4F4FA', hammerCore: '#00BAC9',
+    noteInk: '164,232,244',
+  },
+  cyberpunk: {
+    chassis: 'rgba(16,8,26,0.90)', cheekTop: 'rgba(28,12,44,0.94)', cheekBot: 'rgba(10,5,18,0.96)',
+    rail: 'rgba(0,240,255,0.22)', pinDot: 'rgba(255,42,133,0.90)',
+    felt: 'rgba(255,42,133,0.44)', stringLine: '0,240,255',
+    restTop: '#DCE6F2', restMid: '#E6EFFA', restBot: '#EEF5FC', restLip: '#909CB8',
+    pressTop: '#8C88BA', pressMid: '#A29CD0', pressBot: '#B4AFDF', pressLip: '#6A6596',
+    sideShadow: '12,0,22',
+    blackRestTop: '#190E2B', blackRestMid: '#24143E', blackRestBot: '#120820', blackCrown: '#381C5C',
+    blackPressTop: '#6B1C54', blackPressMid: '#8C246C', blackPressBot: '#3C0E34', blackPressCrown: '#FF2A85',
+    hammerShank: 'rgba(0,240,255,0.76)', hammerRim: 'rgba(16,8,26,0.78)', hammerFelt: '#EEF4FC', hammerCore: '#FF2A85',
+    noteInk: '0,240,255',
+  },
+});
+
+export function resolvePianoPalette(themeSlug: string, isDark: boolean): PianoPalette {
+  const hit = PIANO_PALETTES[themeSlug];
+  if (hit) {
+    const slugIsLight = themeSlug === 'mist' || themeSlug === 'alabaster';
+    if (slugIsLight === !isDark) return hit;
+  }
+  return isDark ? PIANO_PALETTES.obsidian : PIANO_PALETTES.mist;
+}
+
+export function pianoPaletteFromThemeTokens(tokens: PianoChassisTokens, isDark: boolean): PianoPalette {
+  const base = isDark ? PIANO_PALETTES.obsidian : PIANO_PALETTES.mist;
+  return {
+    ...base,
+    felt: tokens.feltCrimson || base.felt,
+    pinDot: tokens.brassPin || base.pinDot,
+    restTop: tokens.whiteKeyTop || base.restTop,
+    restMid: tokens.whiteKeyFace || base.restMid,
+    restLip: tokens.whiteKeyEdge || base.restLip,
+    blackRestTop: tokens.blackKeyTop || base.blackRestTop,
+    blackRestMid: tokens.blackKeySide || base.blackRestMid,
+  };
+}
+
+export function hasBlackAfter(wIdx: number): boolean {
+  if (wIdx < 0 || wIdx >= NUM_WHITE_KEYS - 1) return false;
+  const mod = wIdx % 7;
+  return mod !== 2 && mod !== 6;
+}
+
+export function nearestBlackKey(targetWhiteIdx: number): number {
+  if (hasBlackAfter(targetWhiteIdx)) return targetWhiteIdx;
+  if (hasBlackAfter(targetWhiteIdx - 1)) return targetWhiteIdx - 1;
+  if (hasBlackAfter(targetWhiteIdx + 1)) return targetWhiteIdx + 1;
+  return -1;
+}
+
+export function midiToPianoKey(midi: number): { wIdx: number; isBlack: boolean; xRatio: number } {
+  const clamped = Math.max(36, Math.min(95, Math.round(midi)));
+  const rel = clamped - 36;
+  const oct = Math.floor(rel / 12);
+  const pc = rel % 12;
+  const wIdx = Math.max(0, Math.min(NUM_WHITE_KEYS - 1, oct * 7 + PC_TO_WHITE_OFFSET[pc]));
+  const isBlack = Boolean(PC_IS_BLACK[pc]) && hasBlackAfter(wIdx);
+  const xRatio = isBlack ? (wIdx + 1) / NUM_WHITE_KEYS : (wIdx + 0.5) / NUM_WHITE_KEYS;
+  return { wIdx, isBlack, xRatio };
+}
+
+export function buildHarmonicArpeggioSteps(playheadRatio: number): number[] {
+  const targetIdx = Math.max(8, Math.min(NUM_WHITE_KEYS - 1, Math.floor(playheadRatio * NUM_WHITE_KEYS)));
+  const steps: number[] = [];
+  for (let oct = 0; oct < 5; oct++) {
+    for (let s = 0; s < ARPEGGIO_SCALE_OFFSETS.length; s++) {
+      const k = 1 + oct * 7 + ARPEGGIO_SCALE_OFFSETS[s];
+      if (k >= 1 && k <= targetIdx) steps.push(k);
+    }
+  }
+  if (steps.length === 0 || steps[steps.length - 1] !== targetIdx) steps.push(targetIdx);
+  if (steps.length > 12) {
+    const sampled: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const idx = Math.min(steps.length - 1, Math.round((i / 11) * (steps.length - 1)));
+      if (sampled.length === 0 || sampled[sampled.length - 1] !== steps[idx]) sampled.push(steps[idx]);
+    }
+    return sampled;
+  }
+  return steps;
+}

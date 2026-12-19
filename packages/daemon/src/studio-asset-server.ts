@@ -1,0 +1,77 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ServerResponse } from 'node:http';
+
+const fileMtimeCache = new Map<string, { mtimeMs: number; content: string }>();
+const studioHtmlCache = new Map<string, { key: string; html: string }>();
+
+export function readMtimeCachedFile(
+  candidates: Array<string | undefined>,
+): { path: string; mtimeMs: number; content: string } {
+  for (const p of candidates) {
+    if (!p || !existsSync(p)) continue;
+    try {
+      const mtimeMs = statSync(p).mtimeMs;
+      const prev = fileMtimeCache.get(p);
+      if (prev && prev.mtimeMs === mtimeMs) return { path: p, mtimeMs, content: prev.content };
+      const content = readFileSync(p, 'utf8');
+      fileMtimeCache.set(p, { mtimeMs, content });
+      return { path: p, mtimeMs, content };
+    } catch {}
+  }
+  return { path: '', mtimeMs: 0, content: '' };
+}
+
+export function servePublicStudioAsset(
+  method: string | undefined,
+  pathname: string,
+  res: ServerResponse,
+  opts: {
+    baseDir: string;
+    studioBundlePath?: string;
+    preloadJs: string;
+    language: string;
+    renderShellHtml: (cfg: { language: string; scriptSrc?: string; inlineScript?: string }) => string;
+  },
+): boolean {
+  if (method !== 'GET') return false;
+  if (pathname === '/preload.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(opts.preloadJs);
+    return true;
+  }
+  const bundleCandidates = [
+    opts.studioBundlePath,
+    join(opts.baseDir, '../../dist/studio-ui.js'),
+    join(opts.baseDir, '../dist/studio-ui.js'),
+    join(opts.baseDir, '../../../dist/plugin/dist/studio-ui.js'),
+  ];
+  if (pathname === '/studio-ui.js') {
+    const bundle =
+      readMtimeCachedFile(bundleCandidates).content || 'console.info("Oasis Studio bundle not built yet.");';
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(bundle);
+    return true;
+  }
+  if (pathname === '/' || pathname === '/index.html') {
+    const resolved = readMtimeCachedFile(bundleCandidates);
+    const cacheKey = `${resolved.path}:${resolved.mtimeMs}:${opts.language}`;
+    const cached = studioHtmlCache.get(opts.language);
+    let html: string;
+    if (cached && cached.key === cacheKey) {
+      html = cached.html;
+    } else {
+      html = opts.renderShellHtml({
+        language: opts.language,
+        ...(resolved.content ? { inlineScript: resolved.content } : { scriptSrc: '/studio-ui.js' }),
+      });
+      studioHtmlCache.set(opts.language, { key: cacheKey, html });
+    }
+    // Intentionally omit blocking CSP header so Antigravity SafeContentFrame inline sandbox bridge
+    // and inlined OasisStudio IIFE execute cleanly on plugin:// and blob: origins without 401 CORS.
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(html);
+    return true;
+  }
+  return false;
+}

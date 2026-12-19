@@ -1,0 +1,316 @@
+import { randomBytes } from 'node:crypto';
+import { basename, extname } from 'node:path';
+import {
+  llmConfigFromProtocolProfile,
+  toProtocolExternalWorkerInfo,
+  type SpreadsheetPageResult,
+} from '@agy-oasis/power-services';
+import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
+
+function normalizeOfficePage(handleId: string, filePath: string, page: SpreadsheetPageResult): Record<string, unknown> {
+  const sheetNames = page.sheets.map((s) => s.name);
+  return {
+    handleId,
+    fileName: basename(filePath),
+    kind: 'spreadsheet',
+    format: page.format,
+    sheets: sheetNames,
+    activeSheet: page.activeSheetName || sheetNames[page.activeSheetIndex] || '',
+    columns: page.columns,
+    rows: page.rows.map((r) => r.map((c) => String(c ?? ''))),
+    totalRows: page.matchedRows ?? page.totalRows,
+    offset: page.rowOffset,
+    limit: page.rowLimit,
+  };
+}
+
+export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps: DaemonRpcDeps): void {
+  const resolveDefaultLlm = () => {
+    const aiCfg = deps.settings.getConfig().ai;
+    const profile =
+      aiCfg.providers.find((p) => p.id === aiCfg.defaultProviderId) ?? aiCfg.providers[0];
+    return profile ? llmConfigFromProtocolProfile(profile) : undefined;
+  };
+
+  // 9. AI Assist (7 RPCs)
+  registerTypedRpc(registry, 'ai.listProviders', () => ({
+    providers: deps.settings.getConfig().ai.providers,
+  }));
+
+  registerTypedRpc(registry, 'ai.saveProvider', async ({ apiKey, ...profile }) => {
+    const cfg = deps.settings.getConfig().ai;
+    let hasApiKey = profile.hasApiKey;
+    if (apiKey && apiKey.trim()) {
+      const res = await deps.power.vault.write(`agy-oasis-ai:${profile.id}`, apiKey.trim());
+      hasApiKey = res.ok;
+    }
+    const nextProfile = { ...profile, hasApiKey };
+    const others = cfg.providers.filter((p) => p.id !== profile.id);
+    const providers = [...others, nextProfile];
+    deps.settings.updateConfig({
+      ai: { providers, defaultProviderId: cfg.defaultProviderId ?? nextProfile.id },
+    });
+    deps.power.externalAgents.orchestrator.syncApiProviders(providers);
+    deps.onStateChanged();
+    return nextProfile;
+  });
+
+  registerTypedRpc(registry, 'ai.deleteProvider', async ({ id }) => {
+    const cfg = deps.settings.getConfig().ai;
+    const providers = cfg.providers.filter((p) => p.id !== id);
+    await deps.power.vault.remove(`agy-oasis-ai:${id}`).catch(() => {});
+    deps.settings.updateConfig({
+      ai: {
+        providers,
+        defaultProviderId: cfg.defaultProviderId === id ? (providers[0]?.id ?? null) : cfg.defaultProviderId,
+      },
+    });
+    deps.power.externalAgents.orchestrator.syncApiProviders(providers);
+    deps.onStateChanged();
+    return { ok: true };
+  });
+
+  registerTypedRpc(registry, 'ai.translateThinking', async ({ text, targetLocale }) => {
+    const llm = resolveDefaultLlm();
+    const res = await deps.power.aiAssist.translateThinking({
+      text,
+      targetLang: targetLocale,
+      engine: llm && deps.settings.getConfig().ai.thinkingTranslatorMode === 'llm' ? 'ai' : 'free',
+      provider: llm,
+    });
+    return { translated: res.text, cached: res.cached };
+  });
+
+  registerTypedRpc(registry, 'ai.translateTitle', async ({ title, targetLocale }) => {
+    const llm = resolveDefaultLlm();
+    const res = await deps.power.aiAssist.translateTitle({
+      title,
+      targetLang: targetLocale,
+      engine: llm ? 'ai' : 'free',
+      provider: llm,
+    });
+    return { translated: res.text, cached: res.cached };
+  });
+
+  registerTypedRpc(registry, 'ai.predictIntent', async ({ draft }) => {
+    const provider = resolveDefaultLlm();
+    if (!provider) return { suggestion: '', confidence: 0 };
+    const res = await deps.power.aiAssist.predictIntent({
+      turns: [{ role: 'user', content: draft }],
+      provider,
+    });
+    return { suggestion: res.suggestion, confidence: res.suggestion ? 0.72 : 0 };
+  });
+
+  registerTypedRpc(registry, 'ai.enhancePrompt', async ({ prompt, workspacePath }) => {
+    const provider = resolveDefaultLlm();
+    if (!provider) return { enhanced: prompt };
+    const res = await deps.power.aiAssist.enhancePrompt({
+      draft: prompt,
+      workspacePath: workspacePath || deps.getWorkspaceRoots()[0],
+      provider,
+    });
+    return { enhanced: res.enhanced || prompt };
+  });
+
+  // 10. External Agents (5 RPCs)
+  registerTypedRpc(registry, 'external.listWorkers', () => ({
+    workers: deps.power.externalAgents.orchestrator.listWorkers().map(toProtocolExternalWorkerInfo),
+  }));
+
+  registerTypedRpc(registry, 'external.ask', async ({ backend, prompt, cwd, model }) => {
+    const res = await deps.power.externalAgents.orchestrator.ask({
+      backend,
+      prompt,
+      cwd: cwd || deps.getWorkspaceRoots()[0] || process.cwd(),
+      model,
+    });
+    return { output: res.text || res.error || '', durationMs: res.durationMs };
+  });
+
+  registerTypedRpc(registry, 'external.workerRun', ({ backend, prompt, cwd, ownerConversationId }) => {
+    deps.power.externalAgents.orchestrator.syncApiProviders(deps.settings.getConfig().ai.providers);
+    const rec = deps.power.externalAgents.orchestrator.runWorker({
+      backend,
+      prompt,
+      cwd: cwd || deps.getWorkspaceRoots()[0] || process.cwd(),
+      ownerConversationId,
+    });
+    deps.onStateChanged();
+    return toProtocolExternalWorkerInfo(rec);
+  });
+
+  registerTypedRpc(registry, 'external.waitWorkers', async ({ workerIds, timeoutMs }) => {
+    const res = await deps.power.externalAgents.orchestrator.waitWorkers({
+      workerIds,
+      until: 'all',
+      waitMs: timeoutMs ?? 60_000,
+    });
+    return { workers: res.workers.map(toProtocolExternalWorkerInfo) };
+  });
+
+  registerTypedRpc(registry, 'external.cancelWorker', ({ workerId }) => {
+    const ok = deps.power.externalAgents.orchestrator.cancelWorker(workerId);
+    deps.onStateChanged();
+    return { ok };
+  });
+
+  // 11. Preview (5 RPCs)
+  registerTypedRpc(registry, 'preview.officeList', () => {
+    try {
+      const files = deps.power.preview.listWorkspaceOfficeFiles(deps.getWorkspaceRoots());
+      return { ok: true, files: files.map((f) => f.path) };
+    } catch (err) {
+      return { ok: false, files: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  registerTypedRpc(registry, 'preview.officeOpen', ({ filePath, workspaceRoot }) => {
+    const roots = [workspaceRoot, ...deps.getWorkspaceRoots()].filter(Boolean);
+    const ext = extname(filePath).toLowerCase();
+    const handleId = `off_${randomBytes(6).toString('hex')}`;
+    if (ext === '.docx') {
+      const doc = deps.power.preview.readValidatedDocxFile(filePath, { allowedWorkspaceRoots: roots });
+      deps.officeHandles.set(handleId, { handleId, filePath: doc.filePath, workspaceRoot, createdAtMs: Date.now() });
+      return {
+        handleId,
+        fileName: basename(doc.filePath),
+        kind: 'docx',
+        filePath: doc.filePath,
+        sizeBytes: doc.sizeBytes,
+        paragraphs: doc.textPreview.split('\n\n').filter(Boolean),
+      };
+    }
+    const page = deps.power.preview.previewSpreadsheetFile(filePath, { allowedWorkspaceRoots: roots, rowOffset: 0, rowLimit: 200 });
+    deps.officeHandles.set(handleId, {
+      handleId,
+      filePath,
+      workspaceRoot,
+      createdAtMs: Date.now(),
+      sheetNames: page.sheets.map((s) => s.name),
+    });
+    return normalizeOfficePage(handleId, filePath, page);
+  });
+
+  registerTypedRpc(registry, 'preview.officePage', ({ handleId, sheet, offset, limit, query }) => {
+    const handle = deps.officeHandles.get(handleId);
+    if (!handle) throw new Error(`Unknown office preview handle: ${handleId}`);
+    const roots = [handle.workspaceRoot, ...deps.getWorkspaceRoots()].filter(Boolean);
+    let sheetIndex = 0;
+    if (sheet) {
+      const byName = handle.sheetNames?.indexOf(sheet) ?? -1;
+      if (byName >= 0) sheetIndex = byName;
+      else if (/^\d+$/.test(sheet)) sheetIndex = Number(sheet);
+    }
+    const page = deps.power.preview.previewSpreadsheetFile(handle.filePath, {
+      allowedWorkspaceRoots: roots,
+      sheetIndex,
+      rowOffset: offset,
+      rowLimit: limit,
+      query,
+    });
+    handle.sheetNames = page.sheets.map((s) => s.name);
+    return normalizeOfficePage(handleId, handle.filePath, page);
+  });
+
+  registerTypedRpc(registry, 'preview.localHtmlRegister', ({ filePath }) => {
+    const reg = deps.htmlJail.register(filePath);
+    const info = deps.getServerInfo();
+    const origin = info ? `http://${info.host}:${info.port}` : 'http://127.0.0.1:0';
+    return { url: `${origin}${reg.urlPath}`, token: reg.token, expiresAt: Date.now() + 30 * 60 * 1000 };
+  });
+
+  registerTypedRpc(registry, 'preview.localHtmlRevoke', ({ token }) => ({
+    ok: deps.htmlJail.revoke(token),
+  }));
+
+  // 12. Session Ops (5 RPCs)
+  registerTypedRpc(registry, 'session.fork', async ({ conversationId, turnNumber, stepIndex }, ctx) => {
+    const tm = deps.getTargetManager();
+    if (!tm) return { ok: false, error: 'CDP target unavailable' };
+    const expr = deps.power.sessionOps.buildHostForkExpression({
+      conversationId,
+      ...(stepIndex !== undefined ? { forkAtStepIndex: stepIndex } : {}),
+      ...(turnNumber !== undefined ? { turnNumber } : {}),
+    });
+    const res = (await tm.evaluateTarget(ctx.targetId, expr, { awaitPromise: true, timeoutMs: 15_000 })) as
+      | { ok?: boolean; newConversationId?: string; promotedViaSideQuestion?: boolean; fallbackReason?: string }
+      | null;
+    if (!res) return { ok: false, error: 'No attached Antigravity hub window' };
+    return {
+      ok: Boolean(res.ok),
+      newConversationId: res.newConversationId,
+      promotedViaSideQuestion: res.promotedViaSideQuestion,
+      fallbackReason: res.fallbackReason,
+      error: res.ok ? undefined : res.fallbackReason,
+    };
+  });
+
+  registerTypedRpc(registry, 'session.editResend', async ({ conversationId, turnNumber, stepIndex, rollbackStepIndex, text }, ctx) => {
+    const tm = deps.getTargetManager();
+    if (!tm) return { ok: false, error: 'CDP target unavailable' };
+    const expr = deps.power.sessionOps.buildHostEditResendExpression({
+      conversationId,
+      ...(rollbackStepIndex !== undefined ? { rollbackStepIndex } : stepIndex !== undefined ? { rollbackStepIndex: stepIndex - 1 } : {}),
+      ...(stepIndex !== undefined ? { stepIndex } : {}),
+      ...(turnNumber !== undefined ? { turnNumber } : {}),
+      editedPrompt: text,
+    });
+    const res = (await tm.evaluateTarget(ctx.targetId, expr, { awaitPromise: true, timeoutMs: 15_000 })) as
+      | { ok?: boolean; fallbackReason?: string }
+      | null;
+    if (!res) return { ok: false, error: 'No attached Antigravity hub window' };
+    return {
+      ok: Boolean(res.ok),
+      fallbackReason: res.fallbackReason,
+      error: res.ok ? undefined : res.fallbackReason,
+    };
+  });
+
+  registerTypedRpc(registry, 'session.exportMarkdown', ({ conversationId, includeToolOutputs, includeThinking, title }) => {
+    try {
+      const exported = deps.power.sessionOps.exportConversationMarkdown(conversationId, {
+        appDataDir: deps.paths.appDataDir,
+        includeTools: includeToolOutputs,
+        includeToolOutputs,
+        includeThinking,
+        title,
+      });
+      return {
+        ok: true,
+        filename: exported.filename,
+        markdown: exported.markdown,
+        turnCount: exported.turnCount,
+        bytes: exported.bytes,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        filename: '',
+        markdown: '',
+        turnCount: 0,
+        bytes: 0,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+
+  registerTypedRpc(registry, 'session.searchHistory', ({ query, limit }) => {
+    const hits = deps.power.sessionOps.searchConversationHistory({
+      query,
+      appDataDirs: [deps.paths.appDataDir, deps.paths.cliDataDir],
+      limit,
+    });
+    return { hits: hits as unknown as Record<string, unknown>[] };
+  });
+
+  registerTypedRpc(registry, 'session.compact', async (_params, ctx) => {
+    const tm = deps.getTargetManager();
+    if (!tm) return { ok: false };
+    const res = await tm.evaluateTarget(
+      ctx.targetId,
+      `(() => { try { const st = globalThis.__OasisStage; if (typeof st?.triggerCompact === 'function') { st.triggerCompact(); return true; } if (typeof st?.runtime?.triggerCompact === 'function') { st.runtime.triggerCompact(); return true; } } catch {} return false; })()`,
+    );
+    return { ok: Boolean(res) };
+  });
+}

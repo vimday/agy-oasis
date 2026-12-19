@@ -1,0 +1,45 @@
+{
+  "name": "@agy-oasis/i18n",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    },
+    "./dom-translator": {
+      "types": "./dist/dom-translator.d.ts",
+      "import": "./dist/dom-translator.js",
+      "default": "./dist/dom-translator.js"
+    },
+    "./custom-i18n": {
+      "types": "./dist/custom-i18n.d.ts",
+      "import": "./dist/custom-i18n.js",
+      "default": "./dist/custom-i18n.js"
+    },
+    "./zh-tw": {
+      "types": "./dist/zh-tw.d.ts",
+      "import": "./dist/zh-tw.js",
+      "default": "./dist/zh-tw.js"
+    },
+    "./plurals": {
+      "types": "./dist/plurals.d.ts",
+      "import": "./dist/plurals.js",
+      "default": "./dist/plurals.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

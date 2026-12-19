@@ -1,0 +1,16 @@
+export { cmdDoctor, cmdInstallScript, cmdValidate } from './doctor.js';
+export {
+  cmdJournal,
+  cmdRecap,
+  cmdStatus,
+  cmdTui,
+  cmdUsage,
+  type CliIo,
+} from './commands-telemetry.js';
+export {
+  cmdLocale,
+  cmdPacks,
+  cmdPiano,
+  cmdScene,
+  cmdTheme,
+} from './commands-control.js';

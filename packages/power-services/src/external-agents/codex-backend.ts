@@ -1,0 +1,197 @@
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
+import {
+  buildSanitizedWorkerEnv,
+  clampWorkerPermission,
+  isValidWorkerModel,
+  isValidWorkerSessionId,
+  type WorkerBackend,
+  type WorkerPermission,
+  type WorkerProbeResult,
+  type WorkerRunRequest,
+  type WorkerRunResult,
+} from './types.js';
+
+const execFileAsync = promisify(execFile);
+
+export interface CodexBackendOptions {
+  binPath?: string;
+  defaultModel?: string;
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  spawnFn?: typeof spawn;
+  execFileFn?: (file: string, args: string[], opts: { timeout: number; encoding: BufferEncoding; env: NodeJS.ProcessEnv }) => Promise<{ stdout: string }>;
+}
+
+function mapPermissionToSandbox(permission: WorkerPermission): string {
+  if (permission === 'full-access') return 'danger-full-access';
+  if (permission === 'workspace-write' || permission === 'workspace-exec') return 'workspace-write';
+  return 'read-only';
+}
+
+export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.Platform = process.platform): string[] {
+  const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
+  const sandbox = mapPermissionToSandbox(permission);
+  const winArgs = platform === 'win32' ? ['-c', 'windows.sandbox="unelevated"'] : [];
+  const ephemeralArgs = request.ephemeral ? ['--ephemeral'] : [];
+  const model = request.model?.trim() ?? '';
+  if (model && !isValidWorkerModel(model)) throw createCodedError('INVALID_MODEL', `Invalid Codex model: ${model}`);
+  const sessionId = request.sessionId?.trim() ?? '';
+  if (sessionId && !isValidWorkerSessionId(sessionId)) throw createCodedError('INVALID_SESSION_ID', 'Invalid Codex session ID');
+  const effort = request.reasoningEffort?.trim() ?? '';
+
+  if (sessionId) {
+    return [
+      'exec', 'resume', '--json', '--skip-git-repo-check',
+      ...ephemeralArgs,
+      '-c', `sandbox_mode="${sandbox}"`,
+      ...winArgs,
+      ...(model ? ['-m', model] : []),
+      ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
+      sessionId,
+      '-',
+    ];
+  }
+  return [
+    'exec', '--json', '--skip-git-repo-check',
+    ...ephemeralArgs,
+    '-C', request.cwd,
+    '-s', sandbox,
+    ...winArgs,
+    ...(model ? ['-m', model] : []),
+    ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
+    '-',
+  ];
+}
+
+export class CodexCliBackend implements WorkerBackend {
+  readonly id = 'codex';
+  readonly kind = 'codex' as const;
+  readonly displayName = 'Codex CLI';
+  private readonly binPath: string;
+  private readonly defaultModel: string;
+  private readonly platform: NodeJS.Platform;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly spawnFn: typeof spawn;
+  private readonly execFn: NonNullable<CodexBackendOptions['execFileFn']>;
+
+  constructor(options: CodexBackendOptions = {}) {
+    this.binPath = options.binPath ?? 'codex';
+    this.defaultModel = options.defaultModel ?? '';
+    this.platform = options.platform ?? process.platform;
+    this.env = options.env ?? process.env;
+    this.spawnFn = options.spawnFn ?? spawn;
+    this.execFn = options.execFileFn ?? (execFileAsync as unknown as NonNullable<CodexBackendOptions['execFileFn']>);
+  }
+
+  async probe(): Promise<WorkerProbeResult> {
+    try {
+      const res = await this.execFn(this.binPath, ['--version'], {
+        timeout: 4000,
+        encoding: 'utf8',
+        env: buildSanitizedWorkerEnv(this.env),
+      });
+      const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
+      return { available: Boolean(version), version, defaultModel: this.defaultModel, models: this.defaultModel ? [this.defaultModel] : [] };
+    } catch (err) {
+      return { available: false, version: '', defaultModel: this.defaultModel, models: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  async run(request: WorkerRunRequest): Promise<WorkerRunResult> {
+    if (!request.prompt.trim()) throw createCodedError('PROMPT_REQUIRED', 'Worker prompt is required');
+    const startedAt = Date.now();
+    const args = buildCodexExecArgs(request, this.platform);
+    const scoped = createScopedSignal(request.signal, request.timeoutMs ?? 600_000, 'Codex worker timed out');
+
+    try {
+      return await new Promise<WorkerRunResult>((resolve, reject) => {
+        if (scoped.signal.aborted) return reject(createAbortError(scoped.signal.reason));
+        const child = this.spawnFn(this.binPath, args, {
+          cwd: request.cwd,
+          env: buildSanitizedWorkerEnv(this.env),
+          windowsHide: true,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        if (typeof child.pid === 'number' && child.pid > 0) request.onSpawn?.(child.pid);
+        let buf = '';
+        let stderr = '';
+        let sessionId = request.sessionId;
+        const textParts: string[] = [];
+        let usage: WorkerRunResult['usage'];
+
+        const onAbort = () => {
+          try {
+            child.kill();
+          } catch {
+            // ignore
+          }
+          reject(createAbortError(scoped.signal.reason));
+        };
+        scoped.signal.addEventListener('abort', onAbort, { once: true });
+
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => {
+          buf += chunk;
+          let idx = buf.indexOf('\n');
+          while (idx >= 0) {
+            const line = buf.slice(0, idx).trim();
+            buf = buf.slice(idx + 1);
+            if (line.startsWith('{')) {
+              try {
+                const ev = JSON.parse(line) as Record<string, unknown>;
+                if (typeof ev.thread_id === 'string') sessionId = ev.thread_id;
+                const item = ev.item as Record<string, unknown> | undefined;
+                if (ev.type === 'item.completed' && item?.type === 'agent_message' && typeof item.text === 'string') {
+                  textParts.push(item.text);
+                  request.onProgress?.({ phase: 'answering', delta: item.text, tsMs: Date.now() });
+                } else if (ev.type === 'item.started' && typeof item?.type === 'string') {
+                  request.onProgress?.({ phase: 'tool', toolName: item.type, tsMs: Date.now() });
+                } else if (ev.type === 'turn.completed' && ev.usage && typeof ev.usage === 'object') {
+                  const u = ev.usage as Record<string, number>;
+                  usage = {
+                    inputTokens: u.input_tokens ?? 0,
+                    outputTokens: u.output_tokens ?? 0,
+                    cacheReadTokens: u.cached_input_tokens ?? 0,
+                  };
+                }
+              } catch {
+                // ignore malformed json line
+              }
+            }
+            idx = buf.indexOf('\n');
+          }
+        });
+        child.stderr?.setEncoding('utf8');
+        child.stderr?.on('data', (chunk: string) => {
+          if (stderr.length < 8192) stderr += chunk;
+        });
+        child.once('error', (err) => {
+          scoped.signal.removeEventListener('abort', onAbort);
+          reject(err);
+        });
+        child.once('close', (code) => {
+          scoped.signal.removeEventListener('abort', onAbort);
+          const text = textParts.join('\n').trim();
+          resolve({
+            ok: code === 0,
+            backendId: this.id,
+            kind: this.kind,
+            text,
+            sessionId,
+            model: request.model || this.defaultModel || undefined,
+            usage,
+            durationMs: Date.now() - startedAt,
+            ...(code !== 0 ? { error: stderr.trim() || `Codex exited with code ${code}` } : {}),
+          });
+        });
+
+        request.onProgress?.({ phase: 'starting', tsMs: Date.now() });
+        child.stdin?.end(request.prompt, 'utf8');
+      });
+    } finally {
+      scoped.cleanup();
+    }
+  }
+}

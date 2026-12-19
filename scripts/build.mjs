@@ -1,0 +1,329 @@
+#!/usr/bin/env node
+/**
+ * Unified esbuild + native probe + plugin staging pipeline for `agy-oasis`.
+ * Zero-external-dep bundles for Node >=22.13 / `agy-node` + browser UIs -> `dist/plugin/`.
+ */
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGES_DIR = path.join(ROOT, 'packages');
+const PLUGIN_SRC_DIR = path.join(ROOT, 'plugin');
+const DIST_PLUGIN_DIR = path.join(ROOT, 'dist', 'plugin');
+const DIST_CLI_DIR = path.join(ROOT, 'dist', 'cli');
+
+const args = new Set(process.argv.slice(2));
+const STRICT = args.has('--strict');
+const WITH_NATIVE = args.has('--with-native');
+const NATIVE_ONLY = args.has('--native-only');
+const WATCH = args.has('--watch');
+const ANALYZE = args.has('--analyze');
+
+const ensureDir = (d) => fs.mkdirSync(d, { recursive: true });
+const firstExisting = (rels) => rels.map((r) => path.join(ROOT, r)).find((p) => fs.existsSync(p)) ?? null;
+const hasCmd = (cmd) => process.platform !== 'win32' && spawnSync('which', [cmd], { stdio: 'ignore' }).status === 0;
+
+function chmodExecSafe(filePath) {
+  if (process.platform === 'win32') return;
+  try { fs.chmodSync(filePath, 0o755); } catch {}
+}
+
+function copyDirRecursive(src, dest) {
+  if (!fs.existsSync(src)) return;
+  ensureDir(dest);
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDirRecursive(s, d);
+    else if (entry.isFile()) fs.copyFileSync(s, d);
+  }
+}
+
+function buildNativeTargets() {
+  const result = { hookProbe: 'skipped', audioMacos: 'skipped' };
+  if (process.platform === 'win32') return result;
+  const hookScript = path.join(ROOT, 'native', 'hook-probe', 'build.sh');
+  if (fs.existsSync(hookScript) && (hasCmd('cc') || hasCmd('clang') || hasCmd('gcc'))) {
+    execFileSync('bash', [hookScript], { cwd: ROOT, stdio: 'inherit' });
+    result.hookProbe = 'built';
+  }
+  const audioScript = path.join(ROOT, 'native', 'audio-macos', 'build.sh');
+  if (process.platform === 'darwin' && fs.existsSync(audioScript) && hasCmd('swiftc')) {
+    execFileSync('bash', [audioScript], { cwd: ROOT, stdio: 'inherit' });
+    result.audioMacos = 'built';
+  }
+  return result;
+}
+
+/** Resolves `@agy-oasis/<pkg>` to TS/TSX source; prefers `src/browser.ts` on browser builds. */
+function createWorkspaceAliasPlugin(platform) {
+  const pkgMap = new Map();
+  const names = platform === 'browser'
+    ? ['browser.ts', 'browser.tsx', 'index.ts', 'index.tsx', 'index.mjs', 'index.js']
+    : ['index.ts', 'index.tsx', 'index.mjs', 'index.js'];
+  if (fs.existsSync(PACKAGES_DIR)) {
+    for (const e of fs.readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      const srcDir = path.join(PACKAGES_DIR, e.name, 'src');
+      const entry = names.map((n) => path.join(srcDir, n)).find((p) => fs.existsSync(p));
+      if (entry) pkgMap.set(`@agy-oasis/${e.name}`, { entry, srcDir });
+    }
+  }
+  return {
+    name: `agy-oasis-workspace-alias-${platform}`,
+    setup(build) {
+      build.onResolve({ filter: /^@agy-oasis\/[^/]+$/ }, (a) => {
+        const m = pkgMap.get(a.path);
+        return m ? { path: m.entry } : undefined;
+      });
+      build.onResolve({ filter: /^@agy-oasis\/[^/]+\/.+$/ }, (a) => {
+        const parts = a.path.split('/');
+        const m = pkgMap.get(`${parts[0]}/${parts[1]}`);
+        if (!m) return undefined;
+        const base = path.join(m.srcDir, parts.slice(2).join('/').replace(/\.js$/, ''));
+        for (const ext of ['', '.ts', '.tsx', '.mjs', '.js']) {
+          const p = `${base}${ext}`;
+          if (fs.existsSync(p) && fs.statSync(p).isFile()) return { path: p };
+        }
+        return undefined;
+      });
+    },
+  };
+}
+
+const NODE_COMMON = {
+  bundle: true, platform: 'node', target: 'node22', format: 'esm',
+  sourcemap: false, minify: false, minifySyntax: true, keepNames: true,
+  metafile: true, external: ['node:*'], logLevel: 'warning',
+};
+const BROWSER_COMMON = {
+  bundle: true, platform: 'browser', target: ['chrome126', 'es2023'],
+  jsx: 'automatic', jsxImportSource: 'preact', sourcemap: false, minify: true,
+  metafile: true, logLevel: 'warning',
+};
+
+const BUILD_TARGETS = [
+  {
+    name: 'sidecar-daemon',
+    candidates: ['packages/daemon/src/sidecar-entry.ts', 'packages/daemon/src/sidecar-server.ts', 'packages/daemon/src/index.ts'],
+    outfile: path.join(DIST_PLUGIN_DIR, 'sidecars', 'oasis', 'main.mjs'),
+    config: NODE_COMMON,
+  },
+  {
+    name: 'mcp-bridge',
+    candidates: ['packages/daemon/src/mcp-entry.ts', 'packages/daemon/src/mcp-server.ts'],
+    outfile: path.join(DIST_PLUGIN_DIR, 'dist', 'mcp-server.mjs'),
+    config: NODE_COMMON,
+  },
+  {
+    name: 'stage-ui',
+    candidates: ['packages/stage-ui/src/entry.ts', 'packages/stage-ui/src/entry.tsx', 'packages/stage-ui/src/index.tsx', 'packages/stage-ui/src/index.ts'],
+    outfile: path.join(DIST_PLUGIN_DIR, 'dist', 'stage-ui.js'),
+    config: { ...BROWSER_COMMON, format: 'iife', globalName: 'AgyOasisStage' },
+  },
+  {
+    name: 'studio-ui',
+    candidates: ['packages/studio-ui/src/entry.tsx', 'packages/studio-ui/src/main.tsx', 'packages/studio-ui/src/index.tsx', 'packages/studio-ui/src/index.ts'],
+    outfile: path.join(DIST_PLUGIN_DIR, 'dist', 'studio-ui.js'),
+    config: { ...BROWSER_COMMON, format: 'iife', globalName: 'OasisStudio' },
+  },
+  {
+    name: 'cli',
+    candidates: ['packages/cli/src/entry.ts', 'packages/cli/src/cli.ts', 'packages/cli/src/index.ts'],
+    outfile: path.join(DIST_CLI_DIR, 'agy-oasis.mjs'),
+    extraCopies: [path.join(DIST_PLUGIN_DIR, 'dist', 'agy-oasis.mjs')],
+    executable: true,
+    config: { ...NODE_COMMON, banner: { js: '#!/usr/bin/env node' } },
+  },
+  {
+    name: 'ssh-remote-worker',
+    candidates: [
+      'packages/power-services/src/remote-sync/ssh-worker-entry.ts',
+      'packages/power-services/src/remote-sync/ssh-remote-worker.ts',
+      'packages/power-services/src/remote-sync/ssh-worker.ts',
+    ],
+    outfile: path.join(DIST_PLUGIN_DIR, 'dist', 'ssh-remote-worker.mjs'),
+    config: NODE_COMMON,
+  },
+];
+
+function buildProtocolDeclarations() {
+  const tsconfig = path.join(PACKAGES_DIR, 'protocol', 'tsconfig.json');
+  if (!fs.existsSync(tsconfig)) return;
+  const tscJs = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+  if (!fs.existsSync(tscJs)) {
+    throw new Error(`TypeScript compiler missing at ${tscJs} — run "npm install" first.`);
+  }
+  execFileSync(process.execPath, [tscJs, '-p', tsconfig], { cwd: ROOT, stdio: 'inherit' });
+}
+
+async function stageHookFallback(nodeAlias) {
+  const dest = path.join(DIST_PLUGIN_DIR, 'hooks', 'hook-fallback.mjs');
+  ensureDir(path.dirname(dest));
+  const rawMjs = firstExisting(['packages/cli/src/hook-fallback.mjs']);
+  if (rawMjs) {
+    fs.copyFileSync(rawMjs, dest);
+    chmodExecSafe(dest);
+    return { status: 'copied', from: path.relative(ROOT, rawMjs) };
+  }
+  const tsEntry = firstExisting(['packages/cli/src/hook-fallback.ts']);
+  if (tsEntry) {
+    await esbuild.build({ ...NODE_COMMON, entryPoints: [tsEntry], outfile: dest, plugins: [nodeAlias] });
+    chmodExecSafe(dest);
+    return { status: 'bundled', from: path.relative(ROOT, tsEntry) };
+  }
+  return { status: 'missing', from: null };
+}
+
+function stageNativeBinaries() {
+  const copied = [];
+  const binDir = path.join(DIST_PLUGIN_DIR, 'bin');
+  const artifacts = [
+    ['native/hook-probe/dist/agy-oasis-hook', 'agy-oasis-hook'],
+    ['native/hook-probe/dist/agy-oasis-hook.exe', 'agy-oasis-hook.exe'],
+    ['native/audio-macos/dist/OasisAudioCompanion', 'OasisAudioCompanion'],
+  ];
+  for (const [relSrc, name] of artifacts) {
+    const src = path.join(ROOT, relSrc);
+    if (!fs.existsSync(src)) continue;
+    ensureDir(binDir);
+    const dest = path.join(binDir, name);
+    fs.copyFileSync(src, dest);
+    chmodExecSafe(dest);
+    copied.push(name);
+  }
+  return copied;
+}
+
+function assertBrowserPurity(filePath, targetName) {
+  const text = fs.readFileSync(filePath, 'utf8');
+  if (/\bfrom\s*["']node:|\brequire\s*\(\s*["']node:/.test(text)) {
+    throw new Error(`Browser bundle ${targetName} leaked a node:* import`);
+  }
+}
+
+async function buildTarget(target, nodeAlias, browserAlias) {
+  const entry = firstExisting(target.candidates);
+  if (!entry) return { status: 'missing', name: target.name };
+  ensureDir(path.dirname(target.outfile));
+  const alias = target.config.platform === 'browser' ? browserAlias : nodeAlias;
+  const result = await esbuild.build({
+    ...target.config,
+    entryPoints: [entry],
+    outfile: target.outfile,
+    plugins: [alias],
+  });
+  if (target.config.platform === 'browser') assertBrowserPurity(target.outfile, target.name);
+  if (target.executable) chmodExecSafe(target.outfile);
+  for (const extra of target.extraCopies ?? []) {
+    ensureDir(path.dirname(extra));
+    fs.copyFileSync(target.outfile, extra);
+    if (target.executable) chmodExecSafe(extra);
+  }
+  const bytes = fs.statSync(target.outfile).size;
+  const kb = Number((bytes / 1024).toFixed(1));
+  return {
+    status: 'built',
+    info: { name: target.name, out: path.relative(ROOT, target.outfile), bytes, kb },
+    metafile: result.metafile,
+  };
+}
+
+async function runBuild({ isWatch = false } = {}) {
+  const startedAt = Date.now();
+  if (NATIVE_ONLY) {
+    const native = buildNativeTargets();
+    console.log(JSON.stringify({ ok: true, elapsedMs: Date.now() - startedAt, native }, null, 2));
+    return;
+  }
+
+  const native = WITH_NATIVE ? buildNativeTargets() : undefined;
+  if (!WATCH && !isWatch) {
+    fs.rmSync(DIST_PLUGIN_DIR, { recursive: true, force: true });
+  }
+  ensureDir(DIST_PLUGIN_DIR);
+  ensureDir(DIST_CLI_DIR);
+
+  buildProtocolDeclarations();
+  copyDirRecursive(PLUGIN_SRC_DIR, DIST_PLUGIN_DIR);
+
+  const nodeAlias = createWorkspaceAliasPlugin('node');
+  const browserAlias = createWorkspaceAliasPlugin('browser');
+
+  const results = await Promise.all(
+    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias)),
+  );
+  const built = [];
+  const missing = [];
+  const metafiles = [];
+  for (const res of results) {
+    if (res.status === 'missing') {
+      missing.push(res.name);
+    } else {
+      built.push(res.info);
+      if (res.metafile) metafiles.push({ name: res.info.name, metafile: res.metafile });
+    }
+  }
+
+  const hookFallback = await stageHookFallback(nodeAlias);
+  const nativeBins = stageNativeBinaries();
+
+  console.log(JSON.stringify({
+    ok: !(STRICT && missing.length > 0),
+    elapsedMs: Date.now() - startedAt,
+    ...(native ? { native } : {}),
+    built,
+    missing,
+    hookFallback,
+    nativeBins,
+    pluginDist: path.relative(ROOT, DIST_PLUGIN_DIR),
+  }, null, 2));
+
+  if (ANALYZE) {
+    for (const item of metafiles) {
+      const report = await esbuild.analyzeMetafile(item.metafile, { verbose: false });
+      console.error(`\n=== Bundle Analysis: ${item.name} ===${report}`);
+    }
+  }
+
+  if (STRICT && missing.length > 0) {
+    console.error(`Missing required build targets: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+}
+
+function startWatchLoop() {
+  let timer = null;
+  let running = false;
+  let dirty = false;
+  const trigger = () => {
+    if (running) { dirty = true; return; }
+    running = true;
+    runBuild({ isWatch: true })
+      .catch((err) => console.error('[watch] build failed:', err))
+      .finally(() => { running = false; if (dirty) { dirty = false; trigger(); } });
+  };
+  for (const dir of [PACKAGES_DIR, PLUGIN_SRC_DIR]) {
+    if (!fs.existsSync(dir)) continue;
+    fs.watch(dir, { recursive: true }, (_e, file) => {
+      if (
+        !file ||
+        file.endsWith('.tsbuildinfo') ||
+        file.includes(`${path.sep}dist${path.sep}`) ||
+        file.startsWith('dist/') ||
+        file.startsWith('dist\\')
+      ) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(trigger, 150);
+    });
+  }
+  console.log('[watch] Watching packages/ and plugin/ for changes...');
+}
+
+runBuild()
+  .then(() => { if (WATCH) startWatchLoop(); })
+  .catch((err) => { console.error(err); process.exit(1); });

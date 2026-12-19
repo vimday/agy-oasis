@@ -1,0 +1,50 @@
+{
+  "name": "@agy-oasis/theme-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    },
+    "./oklch": {
+      "types": "./dist/oklch.d.ts",
+      "import": "./dist/oklch.js",
+      "default": "./dist/oklch.js"
+    },
+    "./presets": {
+      "types": "./dist/presets.d.ts",
+      "import": "./dist/presets.js",
+      "default": "./dist/presets.js"
+    },
+    "./css-compiler": {
+      "types": "./dist/css-compiler.d.ts",
+      "import": "./dist/css-compiler.js",
+      "default": "./dist/css-compiler.js"
+    },
+    "./polarity": {
+      "types": "./dist/polarity.d.ts",
+      "import": "./dist/polarity.js",
+      "default": "./dist/polarity.js"
+    },
+    "./custom-css-store": {
+      "types": "./dist/custom-css-store.d.ts",
+      "import": "./dist/custom-css-store.js",
+      "default": "./dist/custom-css-store.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

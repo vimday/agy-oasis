@@ -1,0 +1,79 @@
+import { RpcSchemaMap, type OasisPaths, type RpcMethodName, type RpcParams, type ServerInfo } from '@agy-oasis/protocol';
+import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
+import type {
+  FocusChronometer,
+  OfficialQuotaService,
+  SafetyMonitor,
+  TelemetryAggregator,
+} from '@agy-oasis/telemetry';
+import type { PowerServices } from '@agy-oasis/power-services';
+import type { RpcContext, RpcRegistry, TargetManager } from '@agy-oasis/host-bridge';
+import type { NativeAudioCompanionBridge } from '../audio-bridge.js';
+import type { DiagnosticsRing } from '../diagnostics-ring.js';
+import type { HookReceiver } from '../hook-receiver.js';
+import type { LocalHtmlPreviewJail } from '../local-html-jail.js';
+
+export interface HostAppearanceReport {
+  isDark: boolean;
+  vars: Record<string, string>;
+  lang?: string;
+}
+
+export interface OfficePreviewHandle {
+  handleId: string;
+  filePath: string;
+  workspaceRoot: string;
+  createdAtMs: number;
+  sheetNames?: string[];
+}
+
+export interface DaemonRpcDeps {
+  paths: OasisPaths;
+  db: OasisDb;
+  settings: SettingsStore;
+  packs: PackManager;
+  rulesEngine: RulesEngine;
+  power: PowerServices;
+  aggregator: TelemetryAggregator;
+  quotaService: OfficialQuotaService;
+  safetyMonitor: SafetyMonitor;
+  focusChronometer: FocusChronometer;
+  audioBridge: NativeAudioCompanionBridge;
+  hookReceiver: HookReceiver;
+  htmlJail: LocalHtmlPreviewJail;
+  diagnostics?: DiagnosticsRing;
+  getDiagnosticsGauges?: () => Record<string, number>;
+  officeHandles: Map<string, OfficePreviewHandle>;
+  startedAtMs?: number;
+  buildSnapshot?: () => Record<string, unknown>;
+  onProxyUpdated?: () => void;
+  setHasWebdavPassword?: (has: boolean) => void;
+  getTargetManager: () => TargetManager | null;
+  getServerInfo: () => ServerInfo | null;
+  getWorkspaceRoots: () => string[];
+  getCurrentMood: () => string;
+  setCurrentMood: (mood: string) => void;
+  onStateChanged: () => void;
+  onBroadcastStage: () => void;
+  onDispatchMood: (mood: string, caption?: string) => void;
+  setHubActiveCascade?: (targetId: string, cascadeId: string | null) => void;
+  setHostAppearance?: (appearance: HostAppearanceReport) => void;
+  onStudioOpen?: (
+    targetId?: string,
+    route?: string,
+    section?: string,
+  ) =>
+    | Promise<{ ok: boolean; opened: boolean; targetId: string | null; reason?: string }>
+    | { ok: boolean; opened: boolean; targetId: string | null; reason?: string };
+}
+
+export function registerTypedRpc<M extends RpcMethodName>(
+  registry: RpcRegistry,
+  method: M,
+  handler: (params: RpcParams<M>, ctx: RpcContext) => Promise<unknown> | unknown,
+): void {
+  registry.register(method, {
+    input: RpcSchemaMap[method].params,
+    handler: handler as (params: unknown, ctx: RpcContext) => Promise<unknown> | unknown,
+  });
+}

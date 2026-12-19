@@ -1,0 +1,63 @@
+export {
+  CDP_REPLY_CHUNK_CHARS,
+  RpcRegistry,
+  sendHostReply,
+  splitSurrogateSafeChunks,
+  type CdpEvalSender,
+  type RpcCallMetric,
+  type RpcContext,
+  type RpcErrorResponse,
+  type RpcHandlerSpec,
+  type RpcRegistryOptions,
+  type RpcResponse,
+  type RpcSuccessResponse,
+  type SendHostReplyOptions,
+  type SendHostReplyResult,
+} from './rpc-registry.js';
+
+export {
+  probeClosureScope,
+  sanitizeDeclaredNames,
+  teardownScopeBridge,
+  type CdpEvent,
+  type HookInstallResult,
+  type ScopeBridgeClient,
+  type ScopeBridgeResult,
+  type ScopeFingerprint,
+  type ScopeProbeOptions,
+} from './scope-bridge.js';
+
+export {
+  CdpSession,
+  TargetManager,
+  antigravityUserDataDir,
+  classifyTarget,
+  readActiveDebugPort,
+  resolveDevToolsPortFile,
+  type AttachedTarget,
+  type DevToolsTarget,
+  type TargetManagerOptions,
+  type UserDataDirOptions,
+  type WslRelayAdapter,
+  type WslRelayEndpoint,
+} from './cdp-bridge.js';
+
+export {
+  ColdStartCircuitBreaker,
+  DEBUG_FLAG,
+  atomicStageAndUpdate,
+  buildRelaunchArgs,
+  injectDebugArg,
+  isRemoteSshEnvironment,
+  manualLaunchCommand,
+  patchDesktopEntry,
+  removeDebugArg,
+  scheduleRelaunch,
+  unpatchDesktopEntry,
+  verifySha256,
+  type AtomicUpdateOptions,
+  type AtomicUpdateResult,
+  type RelaunchArgsOptions,
+  type ScheduleRelaunchOptions,
+  type StagedFileEntry,
+} from './launcher-updater.js';

@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+/**
+ * Zero-dependency cross-shell (<15ms) fallback hook entrypoint for agy-oasis.
+ * Covers all 6 Antigravity lifecycle hooks:
+ *   SessionStart, PreInvocation, PreToolUse, PostToolUse, PostInvocation, Stop
+ * Always writes strict protojson `{}\n` to stdout and exits 0 (fail-open).
+ */
+import { closeSync, constants, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { createSocket } from 'node:dgram';
+import { request as httpRequest } from 'node:http';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const HOOK_VERSION = '1.0.0';
+const MAX_STDIN_BYTES = 512 * 1024;
+const VALID_EVENTS = new Set([
+  'SessionStart',
+  'PreInvocation',
+  'PreToolUse',
+  'PostToolUse',
+  'PostInvocation',
+  'Stop',
+]);
+
+if (process.argv.includes('--probe')) {
+  process.stdout.write(JSON.stringify({ ok: true, version: HOOK_VERSION, runtime: 'node-fallback' }) + '\n');
+  process.exit(0);
+}
+
+function oasisHome() {
+  const custom = (process.env.AGY_OASIS_HOME || '').trim();
+  return custom || join(homedir(), '.gemini', 'oasis');
+}
+
+function readTopLevelError(raw) {
+  if (raw === null || raw === undefined || raw === false) return undefined;
+  if (raw === true) return 'error';
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? trimmed.slice(0, 512) : undefined;
+  }
+  if (typeof raw === 'object' && typeof raw.message === 'string' && raw.message.trim()) {
+    return raw.message.trim().slice(0, 512);
+  }
+  return undefined;
+}
+
+function extractEnvelope(rawText, argEvent) {
+  let parsed = null;
+  try {
+    const val = JSON.parse(rawText || '');
+    if (val && typeof val === 'object' && !Array.isArray(val)) parsed = val;
+  } catch {
+    return null;
+  }
+  if (!parsed) return null;
+
+  const rawEvent =
+    (typeof parsed.hookEventName === 'string' && parsed.hookEventName) ||
+    (typeof parsed.hook_event_name === 'string' && parsed.hook_event_name) ||
+    argEvent ||
+    '';
+  if (!VALID_EVENTS.has(rawEvent)) return null;
+  const hookEventName = rawEvent;
+
+  // Depth-safe extraction: read top-level fields + toolCall.name/id only (never scan nested tool payloads).
+  const toolCall =
+    parsed.toolCall && typeof parsed.toolCall === 'object' && !Array.isArray(parsed.toolCall)
+      ? parsed.toolCall
+      : parsed.tool_call && typeof parsed.tool_call === 'object' && !Array.isArray(parsed.tool_call)
+        ? parsed.tool_call
+        : null;
+
+  const toolName =
+    (typeof toolCall?.name === 'string' && toolCall.name) ||
+    (typeof parsed.toolName === 'string' && parsed.toolName) ||
+    undefined;
+  const toolCallId =
+    (typeof toolCall?.id === 'string' && toolCall.id) ||
+    (typeof parsed.toolCallId === 'string' && parsed.toolCallId) ||
+    undefined;
+
+  const env = {
+    v: 2,
+    tsMs: Date.now(),
+    hookEventName,
+    source: process.env.AGY_CLI_SESSION === '1' ? 'cli' : 'app',
+  };
+
+  const strField = (outKey, ...inKeys) => {
+    for (const k of inKeys) {
+      if (typeof parsed[k] === 'string' && parsed[k]) {
+        env[outKey] = parsed[k];
+        return;
+      }
+    }
+  };
+  const numField = (outKey, ...inKeys) => {
+    for (const k of inKeys) {
+      if (typeof parsed[k] === 'number' && Number.isFinite(parsed[k])) {
+        env[outKey] = parsed[k];
+        return;
+      }
+    }
+  };
+  const boolField = (outKey, ...inKeys) => {
+    for (const k of inKeys) {
+      if (typeof parsed[k] === 'boolean') {
+        env[outKey] = parsed[k];
+        return;
+      }
+    }
+  };
+
+  strField('conversationId', 'conversationId', 'conversation_id');
+  strField('transcriptPath', 'transcriptPath', 'transcript_path');
+  strField('artifactDirectoryPath', 'artifactDirectoryPath', 'artifact_directory_path');
+  strField('modelName', 'modelName', 'model_name');
+  strField('cwd', 'cwd');
+  strField('terminationReason', 'terminationReason', 'termination_reason');
+  if (toolName) {
+    env.toolName = toolName;
+    env.toolCall = { name: toolName, ...(toolCallId ? { id: toolCallId } : {}) };
+  }
+  if (toolCallId) env.toolId = toolCallId;
+  numField('stepIdx', 'stepIdx', 'step_idx', 'stepIndex', 'initialNumSteps');
+  numField('invocationNum', 'invocationNum', 'invocation_num');
+  boolField('fullyIdle', 'fullyIdle', 'fully_idle');
+  boolField('continuationActive', 'continuationActive', 'continuation_active');
+
+  const topErr = readTopLevelError(parsed.error);
+  if (topErr !== undefined) env.error = topErr;
+
+  return env;
+}
+
+function appendToSpool(homeDir, line) {
+  try {
+    mkdirSync(homeDir, { recursive: true, mode: 0o700 });
+    const spoolPath = join(homeDir, 'spool.jsonl');
+    const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW || 0);
+    const fd = openSync(spoolPath, flags, 0o600);
+    try {
+      writeSync(fd, line + '\n', null, 'utf8');
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // Fail-open strictly
+  }
+}
+
+function readLiveServerInfo(homeDir) {
+  const candidates = [
+    process.env.PLUGIN_DATA && join(process.env.PLUGIN_DATA, 'server_info.json'),
+    join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-oasis', 'server_info.json'),
+    join(homedir(), '.gemini', 'antigravity-cli', 'plugin_data', 'agy-oasis', 'server_info.json'),
+    join(homeDir, 'server_info.json'),
+  ].filter(Boolean);
+
+  for (const filePath of candidates) {
+    try {
+      const info = JSON.parse(readFileSync(filePath, 'utf8'));
+      if (!info || typeof info !== 'object') continue;
+      if (typeof info.pid === 'number' && info.pid > 0) {
+        try {
+          process.kill(info.pid, 0);
+        } catch (err) {
+          if (err && err.code === 'ESRCH') continue;
+        }
+      }
+      if (typeof info.udpPort === 'number' && info.udpPort > 0 && info.udpPort < 65536) {
+        return info;
+      }
+      if (typeof info.port === 'number' && info.port > 0 && info.port < 65536 && typeof info.token === 'string') {
+        return info;
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
+function sendUdp(port, payloadBuf) {
+  return new Promise((resolve) => {
+    try {
+      const sock = createSocket('udp4');
+      sock.once('error', () => {
+        try { sock.close(); } catch {}
+        resolve(false);
+      });
+      sock.send(payloadBuf, port, '127.0.0.1', (err) => {
+        try { sock.close(); } catch {}
+        resolve(!err);
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function sendHttpIngest(port, token, bodyStr) {
+  return new Promise((resolve) => {
+    try {
+      const req = httpRequest(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: '/ingest',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(bodyStr, 'utf8'),
+            'X-Sidecar-Token': token,
+          },
+          timeout: 220,
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode >= 200 && res.statusCode < 300);
+        },
+      );
+      req.once('timeout', () => {
+        req.destroy();
+        resolve(false);
+      });
+      req.once('error', () => resolve(false));
+      req.end(bodyStr);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function deliver(envelope) {
+  const homeDir = oasisHome();
+  const line = JSON.stringify(envelope);
+  const envUdpPort = Number(process.env.AGY_OASIS_UDP_PORT || 0);
+
+  if (Number.isInteger(envUdpPort) && envUdpPort > 0 && envUdpPort < 65536) {
+    const ok = await sendUdp(envUdpPort, Buffer.from(line, 'utf8'));
+    if (ok) return;
+  }
+
+  const info = readLiveServerInfo(homeDir);
+  if (info) {
+    if (typeof info.udpPort === 'number' && info.udpPort > 0) {
+      const ok = await sendUdp(info.udpPort, Buffer.from(line, 'utf8'));
+      if (ok) return;
+    }
+    if (typeof info.port === 'number' && typeof info.token === 'string') {
+      const ok = await sendHttpIngest(info.port, info.token, line);
+      if (ok) return;
+    }
+  }
+
+  appendToSpool(homeDir, line);
+}
+
+const chunks = [];
+let totalBytes = 0;
+process.stdin.on('data', (chunk) => {
+  if (totalBytes >= MAX_STDIN_BYTES) return;
+  const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+  const remain = MAX_STDIN_BYTES - totalBytes;
+  chunks.push(buf.length > remain ? buf.subarray(0, remain) : buf);
+  totalBytes += Math.min(buf.length, remain);
+});
+
+process.stdin.on('end', () => {
+  const rawText = Buffer.concat(chunks).toString('utf8');
+  const eventArg = process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : '';
+  const envelope = extractEnvelope(rawText, eventArg);
+  if (!envelope) {
+    process.stdout.write('{}\n');
+    process.exit(0);
+    return;
+  }
+  void deliver(envelope).finally(() => {
+    process.stdout.write('{}\n');
+    process.exit(0);
+  });
+});
+
+process.stdin.on('error', () => {
+  process.stdout.write('{}\n');
+  process.exit(0);
+});

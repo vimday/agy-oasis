@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "[audio-macos] Skipping macOS Swift companion build on non-Darwin host ($(uname -s))."
+  exit 0
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
+DIST_DIR="${SCRIPT_DIR}/dist"
+BIN="${DIST_DIR}/OasisAudioCompanion"
+
+mkdir -p "${DIST_DIR}"
+
+ARCH="$(uname -m)"
+echo "[audio-macos] Compiling OasisAudioCompanion.swift with swiftc (target ${ARCH}-apple-macos13.0)..."
+swiftc \
+  -O \
+  -target "${ARCH}-apple-macos13.0" \
+  -warnings-as-errors \
+  -framework AppKit \
+  -framework AVFoundation \
+  -framework AudioToolbox \
+  -framework CoreGraphics \
+  -framework Foundation \
+  "${SRC}" \
+  -o "${BIN}"
+
+strip -x "${BIN}" 2>/dev/null || true
+chmod 0755 "${BIN}"
+echo "[audio-macos] Built macOS audio/relay companion: ${BIN}"
+
+echo "[audio-macos] Running --probe, stdin JSON protocol, and UDS smoke tests..."
+
+PROBE_OUT="$("${BIN}" --probe)"
+echo "[audio-macos] --probe -> ${PROBE_OUT}"
+
+python3 - "${BIN}" <<'PY'
+import json
+import os
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+bin_path = sys.argv[1]
+
+# 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
+probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
+assert probe["ok"] is True
+assert probe["version"] == "1.0.0"
+assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
+assert isinstance(probe["mirrored"], bool)
+assert isinstance(probe["activeDisplayCount"], int) and probe["activeDisplayCount"] >= 1
+
+# 2. Verify stdin line-delimited JSON protocol (ping, screenMirrorStatus, relay hide, stopAudio, invalid JSON, quit)
+with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
+    sock_path = os.path.join(tmp, "audio.sock")
+    proc = subprocess.Popen(
+        [bin_path, "--socket", sock_path],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    def send_cmd(obj):
+        proc.stdin.write((json.dumps(obj) + "\n").encode("utf-8"))
+        proc.stdin.flush()
+        line = proc.stdout.readline().decode("utf-8")
+        assert line, "companion exited unexpectedly"
+        return json.loads(line)
+
+    r1 = send_cmd({"id": 1, "cmd": "ping"})
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "1.0.0"}, r1
+
+    r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
+    assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"
+    assert isinstance(r_probe["soundBankAvailable"], bool) and isinstance(r_probe["mirrored"], bool)
+
+    r2 = send_cmd({"id": "mirror-2", "cmd": "screenMirrorStatus"})
+    assert r2["ok"] is True and r2["cmd"] == "screenMirrorStatus" and r2["id"] == "mirror-2"
+    assert isinstance(r2["mirrored"], bool) and isinstance(r2["autoZenRecommended"], bool)
+
+    r_piano = send_cmd({"id": "piano-3", "cmd": "pianoNotes", "notes": [[60, 1, 0, 60]], "volume": 0.0})
+    assert r_piano["ok"] is True and r_piano["cmd"] == "pianoNotes" and r_piano["id"] == "piano-3" and r_piano["scheduled"] == 1
+
+    # Rapid consecutive multi-note chords (verifies chord damping path without error)
+    r_chord1 = send_cmd({"id": "chord-1", "cmd": "pianoNotes", "notes": [[60, 40, 0, 80], [64, 36, 0, 80], [67, 34, 0, 80]], "volume": 0.0})
+    r_chord2 = send_cmd({"id": "chord-2", "cmd": "pianoNotes", "notes": [[62, 42, 0, 80], [65, 38, 0, 80], [69, 36, 0, 80]], "volume": 0.0})
+    assert r_chord1["ok"] is True and r_chord1["scheduled"] == 3
+    assert r_chord2["ok"] is True and r_chord2["scheduled"] == 3
+
+    r3 = send_cmd({"id": "relay-4", "cmd": "relay", "visible": False, "mood": "idle", "label": "Oasis", "ctxPct": 24})
+    assert r3["ok"] is True and r3["cmd"] == "relay" and r3["id"] == "relay-4" and r3["visible"] is False
+
+    r_notify = send_cmd({"id": "notify-5", "cmd": "notify", "title": "Oasis", "body": "Smoke check", "sound": "none"})
+    assert r_notify["ok"] is True and r_notify["cmd"] == "notify" and r_notify["id"] == "notify-5"
+
+    r4 = send_cmd({"id": 6, "cmd": "stopAudio"})
+    assert r4["ok"] is True and r4["cmd"] == "stopAudio" and r4["id"] == 6
+
+    r_missing = send_cmd({"id": "err-7"})
+    assert r_missing["ok"] is False and r_missing["id"] == "err-7"
+
+    # Malformed line must fail gracefully without crashing
+    proc.stdin.write(b"{not-valid-json\n")
+    proc.stdin.flush()
+    r_bad = json.loads(proc.stdout.readline().decode("utf-8"))
+    assert r_bad["ok"] is False
+
+    # 3. Verify UDS SOCK_STREAM listener + 0600 permissions + zero BrokenPipeError after delayed send
+    for _ in range(20):
+        if os.path.exists(sock_path):
+            break
+        time.sleep(0.05)
+    assert os.path.exists(sock_path), "UDS socket not created"
+    mode = stat.S_IMODE(os.stat(sock_path).st_mode)
+    assert mode == 0o600, f"expected 0600 on audio UDS, got {oct(mode)}"
+
+    for trial in range(5):
+        cli = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        cli.settimeout(2.0)
+        cli.connect(sock_path)
+        # Deliberately pause before writing to prove accepted fd cleared inherited O_NONBLOCK
+        time.sleep(0.03)
+        cli.sendall(f'{{"id":"uds-{trial}","cmd":"screenMirrorStatus"}}\n'.encode("utf-8"))
+        uds_resp = json.loads(cli.recv(4096).decode("utf-8"))
+        assert uds_resp["ok"] is True and uds_resp["id"] == f"uds-{trial}" and uds_resp["cmd"] == "screenMirrorStatus"
+        # Oversized line (>65536B) must be discarded cleanly until newline, followed by valid command
+        if trial == 0:
+            cli.sendall((b"x" * 70000) + b'\n{"id":"uds-after-oversize","cmd":"ping"}\n')
+            after_resp = json.loads(cli.recv(4096).decode("utf-8"))
+            assert after_resp["ok"] is True and after_resp["id"] == "uds-after-oversize" and after_resp["cmd"] == "ping"
+        cli.close()
+
+    # 4. Graceful exit on stdin EOF
+    proc.stdin.close()
+    rc = proc.wait(timeout=3.0)
+    stderr_out = proc.stderr.read().decode("utf-8")
+    assert rc == 0, f"expected exit 0 on stdin EOF, got {rc}, stderr={stderr_out}"
+    assert stderr_out == "", f"unexpected stderr: {stderr_out}"
+
+print(f"[audio-macos] PASS: --probe (soundBankAvailable={probe['soundBankAvailable']}), stdin JSON, UDS (0600, 0 BrokenPipeError), oversized discard, and clean EOF shutdown!")
+PY

@@ -1,0 +1,199 @@
+import type { OasisDb, StoredQuotaSample } from '@agy-oasis/store';
+import { appendBurnCurvePoint, sanitizeCurvePoints, type BurnCurvePoint } from './burn-curve.js';
+
+export * from './burn-curve.js';
+
+const DAY_MS = 86_400_000;
+const SEVEN_DAYS_MS = 7 * DAY_MS;
+const EARLY_MS = 6 * 3_600_000;
+const EPS = 1e-9;
+
+export interface WeeklyPaceInput {
+  bucketId?: string;
+  id?: string;
+  window?: string;
+  isWeekly?: boolean;
+  remainingFraction?: number | null;
+  effectiveFraction?: number | null;
+  fraction?: number | null;
+  resetTimeMs?: number | null;
+  cycleStartMs?: number | null;
+  description?: string;
+}
+
+export interface WeeklyPaceSummary {
+  cycleStartMs: number;
+  resetTimeMs: number;
+  cycleDurationMs: number;
+  elapsedMs: number;
+  remainingMs: number;
+  elapsedDays: number;
+  totalDays: number;
+  remainingDays: number;
+  dayIndex: number;
+  totalCycleDays: number;
+  remainingFraction: number;
+  usedFraction: number;
+  expectedRemainingFraction: number;
+  deltaFraction: number;
+  status: 'untouched' | 'early' | 'fast' | 'steady' | 'surplus';
+  dailyBudgetFraction: number;
+  isFinalDay: boolean;
+  projectedDaysLeft: number | null;
+  willLastUntilReset: boolean;
+}
+
+/**
+ * Computes the 7-day uniform pace marker, burn rate projection, and daily budget
+ * for any weekly quota bucket.
+ */
+export function weeklyPaceSummary(bucket: WeeklyPaceInput | null | undefined, now = Date.now()): WeeklyPaceSummary | null {
+  if (!bucket || typeof bucket !== 'object' || !Number.isFinite(now)) return null;
+  const isWeekly =
+    bucket.isWeekly === true ||
+    (bucket.isWeekly !== false &&
+      (bucket.window === 'weekly' || /weekly|7d/i.test(String(bucket.bucketId || bucket.id || ''))));
+  if (!isWeekly) return null;
+
+  const rawFraction =
+    typeof bucket.remainingFraction === 'number'
+      ? bucket.remainingFraction
+      : typeof bucket.effectiveFraction === 'number'
+        ? bucket.effectiveFraction
+        : bucket.fraction;
+  if (typeof rawFraction !== 'number' || !Number.isFinite(rawFraction) || rawFraction < 0 || rawFraction > 1) {
+    return null;
+  }
+
+  const rawResetMs = typeof bucket.resetTimeMs === 'number' && Number.isFinite(bucket.resetTimeMs) ? bucket.resetTimeMs : null;
+  const resetTimeMs = rawFraction >= 1 && bucket.description === '' ? null : rawResetMs;
+  if (resetTimeMs == null || resetTimeMs <= now) return null;
+
+  const cycleStartMs =
+    typeof bucket.cycleStartMs === 'number' &&
+    Number.isFinite(bucket.cycleStartMs) &&
+    bucket.cycleStartMs > 0 &&
+    bucket.cycleStartMs < resetTimeMs
+      ? bucket.cycleStartMs
+      : resetTimeMs - SEVEN_DAYS_MS;
+
+  const cycleDurationMs = Math.max(DAY_MS, resetTimeMs - cycleStartMs);
+  const elapsedMs = Math.max(0, Math.min(cycleDurationMs, now - cycleStartMs));
+  const remainingMs = Math.max(0, resetTimeMs - now);
+  const elapsedDays = elapsedMs / DAY_MS;
+  const totalDays = cycleDurationMs / DAY_MS;
+  const remainingDays = remainingMs / DAY_MS;
+  const totalCycleDays = Math.max(1, Math.round(totalDays));
+  const dayIndex = Math.min(totalCycleDays, Math.max(1, Math.floor(elapsedDays) + 1));
+  const expectedRemainingFraction = Math.max(0, Math.min(1, remainingMs / cycleDurationMs));
+  const remainingFraction = rawFraction;
+  const usedFraction = Math.max(0, Math.min(1, 1 - remainingFraction));
+  const deltaFraction = remainingFraction - expectedRemainingFraction;
+
+  let status: WeeklyPaceSummary['status'] = 'steady';
+  if (remainingFraction >= 0.999) status = 'untouched';
+  else if (elapsedMs < EARLY_MS) status = 'early';
+  else if (deltaFraction <= -0.1 + EPS) status = 'fast';
+  else if (deltaFraction >= 0.05 - EPS) status = 'surplus';
+
+  const isFinalDay = remainingDays > 0 && remainingDays < 1;
+  const dailyBudgetFraction =
+    remainingDays >= 1 ? remainingFraction / remainingDays : remainingDays > 0 ? remainingFraction : 0;
+
+  let projectedDaysLeft: number | null = null;
+  if (elapsedMs >= EARLY_MS && usedFraction >= 0.02 - EPS && elapsedDays > 0) {
+    const usedRatePerDay = usedFraction / elapsedDays;
+    if (usedRatePerDay > 0) projectedDaysLeft = Math.min(99, remainingFraction / usedRatePerDay);
+  }
+  const willLastUntilReset = projectedDaysLeft != null && projectedDaysLeft >= remainingDays - EPS;
+
+  return {
+    cycleStartMs, resetTimeMs, cycleDurationMs, elapsedMs, remainingMs, elapsedDays, totalDays,
+    remainingDays, dayIndex, totalCycleDays, remainingFraction, usedFraction,
+    expectedRemainingFraction, deltaFraction, status, dailyBudgetFraction,
+    isFinalDay, projectedDaysLeft, willLastUntilReset,
+  };
+}
+
+/** Tracks quota burn curves & account switching timelines backed by `oasis.db`. */
+export class QuotaBurnTracker {
+  private readonly db: OasisDb | null;
+  private readonly memorySamples = new Map<string, StoredQuotaSample>();
+
+  constructor(db?: OasisDb | null) {
+    this.db = db ?? null;
+  }
+
+  recordAccountSwitch(email: string, nowMs = Date.now()): void {
+    const clean = email.trim().toLowerCase();
+    if (clean && this.db) this.db.appendAccountTimeline(clean, nowMs);
+  }
+
+  observeBucket(params: {
+    accountEmail?: string;
+    bucketId: string;
+    window?: '5h' | 'weekly';
+    remainingFraction: number;
+    resetTimeMs?: number | null;
+    nowMs?: number;
+  }): BurnCurvePoint[] {
+    const nowMs = params.nowMs ?? Date.now();
+    const email = (params.accountEmail ?? '').trim().toLowerCase();
+    const win = params.window ?? (/weekly|7d/i.test(params.bucketId) ? 'weekly' : '5h');
+    const resetMs =
+      params.resetTimeMs != null && Number.isFinite(params.resetTimeMs)
+        ? Math.floor(params.resetTimeMs)
+        : Math.floor(nowMs + (win === 'weekly' ? SEVEN_DAYS_MS : 5 * 3_600_000));
+    const sampleId = email ? `${email}::${params.bucketId}` : params.bucketId;
+    const key = `${sampleId}#${resetMs}`;
+
+    let existingPoints: BurnCurvePoint[] = [];
+    if (this.db) {
+      const existing = this.db
+        .listQuotaSamples(nowMs - SEVEN_DAYS_MS)
+        .find((s) => s.id === sampleId && s.resetTimeMs === resetMs);
+      if (existing && Array.isArray(existing.data.curve)) existingPoints = existing.data.curve as BurnCurvePoint[];
+    } else {
+      const mem = this.memorySamples.get(key);
+      if (mem && Array.isArray(mem.data.curve)) existingPoints = mem.data.curve as BurnCurvePoint[];
+    }
+
+    const nextCurve = appendBurnCurvePoint(existingPoints, nowMs, params.remainingFraction);
+    const sample: StoredQuotaSample = {
+      id: sampleId, resetTimeMs: resetMs, accountEmail: email, bucketId: params.bucketId,
+      window: win, active: true, lastAtMs: nowMs, data: { curve: nextCurve, latestFraction: params.remainingFraction },
+    };
+
+    if (this.db) {
+      this.db.upsertQuotaSample(sample);
+      this.db.pruneQuotaSamplesBefore(nowMs - SEVEN_DAYS_MS);
+    } else {
+      this.memorySamples.set(key, sample);
+    }
+    return nextCurve;
+  }
+
+  getBurnHistory(
+    accountEmail = '',
+    nowMs = Date.now(),
+  ): Record<string, { bucketId: string; window: '5h' | 'weekly'; resetTimeMs: number; points: BurnCurvePoint[] }> {
+    const email = accountEmail.trim().toLowerCase();
+    const all = this.db
+      ? this.db.listQuotaSamples(nowMs - SEVEN_DAYS_MS)
+      : [...this.memorySamples.values()].filter((s) => s.resetTimeMs >= nowMs - SEVEN_DAYS_MS);
+
+    const out: Record<string, { bucketId: string; window: '5h' | 'weekly'; resetTimeMs: number; points: BurnCurvePoint[] }> = {};
+    for (const s of all) {
+      if (email && s.accountEmail && s.accountEmail !== email) continue;
+      if (!out[s.bucketId] || s.lastAtMs >= out[s.bucketId].resetTimeMs) {
+        out[s.bucketId] = {
+          bucketId: s.bucketId,
+          window: s.window,
+          resetTimeMs: s.resetTimeMs,
+          points: sanitizeCurvePoints(Array.isArray(s.data.curve) ? (s.data.curve as BurnCurvePoint[]) : []),
+        };
+      }
+    }
+    return out;
+  }
+}

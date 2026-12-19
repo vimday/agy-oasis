@@ -1,0 +1,106 @@
+import { isOasisInternalNode, isVisibleHostElement } from './anchor-registry.js';
+
+export const COMPOSER_OBSTRUCTION_SELECTOR = [
+  '[data-testid="slash-command-menu"]',
+  '[data-testid="fastpick"]',
+  '[data-lexical-typeahead-menu]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[data-radix-popper-content-wrapper]',
+  '[data-testid="model-selector-menu"]',
+  '[data-testid="permissions-menu"]',
+  '.agy-overlay',
+  '.agy-fastpick',
+  '[data-testid="command-palette"]',
+].join(', ');
+
+function hasVisibleSurface(el: Element, win: Window): boolean {
+  if (typeof win.getComputedStyle !== 'function') return true;
+  const cs = win.getComputedStyle(el);
+  const bg = (cs.backgroundColor || '').trim().toLowerCase();
+  if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'rgba(0,0,0,0)') return true;
+  if ((parseFloat(cs.borderTopWidth) || 0) >= 0.5 || (parseFloat(cs.borderBottomWidth) || 0) >= 0.5) return true;
+  if (cs.boxShadow && cs.boxShadow !== 'none') return true;
+  return false;
+}
+
+/**
+ * Fast (<0.2ms) semantic + geometric probe checking whether Antigravity has rendered
+ * a slash/mention/autocomplete popover or floating bar immediately above or overlapping
+ * the composer card's top rim, so the Composer Stage can auto-yield without layout shift.
+ */
+export function detectComposerTopObstruction(
+  card: HTMLElement | null | undefined,
+  doc: Document,
+  win: Window,
+): boolean {
+  if (!card || !doc) return false;
+  const cr = card.getBoundingClientRect();
+  if (cr.width <= 0 || cr.height <= 0) return false;
+
+  // 1. Semantic menu / autocomplete / popper probe
+  const menus = doc.querySelectorAll(COMPOSER_OBSTRUCTION_SELECTOR);
+  for (let i = 0; i < menus.length; i++) {
+    const el = menus[i];
+    if (el === card || !isVisibleHostElement(el, win)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 40 || r.height <= 16) continue;
+    const overlapX = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
+    if (overlapX > 24 && r.bottom >= cr.top - 120 && r.top <= cr.bottom) {
+      return true;
+    }
+  }
+
+  // 2. Geometric sibling probe inside composer column (floating agent/context/review bars)
+  let prev = card.previousElementSibling;
+  for (let steps = 0; prev && steps < 4; prev = prev.previousElementSibling, steps++) {
+    if (!isVisibleHostElement(prev, win)) continue;
+    const r = prev.getBoundingClientRect();
+    if (r.height < 24 || r.bottom < cr.top - 16 || r.bottom > cr.top + 8) continue;
+    const overlapX = Math.min(r.right, cr.right) - Math.max(r.left, cr.left);
+    if (overlapX >= cr.width * 0.35 && hasVisibleSurface(prev, win)) {
+      return true;
+    }
+  }
+
+  // 3. Geometric hit-test along the 16px band directly above the composer card
+  const probeY = Math.round(cr.top - 16);
+  if (probeY >= 0 && typeof doc.elementsFromPoint === 'function') {
+    for (const frac of [0.2, 0.5, 0.8]) {
+      const probeX = Math.round(cr.left + cr.width * frac);
+      let hits: Element[] = [];
+      try {
+        hits = doc.elementsFromPoint(probeX, probeY);
+      } catch {
+        hits = [];
+      }
+      for (const hit of hits) {
+        if (
+          !hit ||
+          hit === card ||
+          hit === doc.body ||
+          hit === doc.documentElement ||
+          isOasisInternalNode(hit) ||
+          hit.contains(card) ||
+          !isVisibleHostElement(hit, win)
+        ) {
+          continue;
+        }
+        const r = hit.getBoundingClientRect();
+        if (
+          r.width >= 40 &&
+          r.width <= cr.width * 1.15 &&
+          r.height >= 20 &&
+          r.height <= 320 &&
+          r.bottom >= cr.top - 64 &&
+          r.top <= cr.top + 4 &&
+          hasVisibleSurface(hit, win)
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}

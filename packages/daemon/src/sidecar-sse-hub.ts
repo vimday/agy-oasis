@@ -1,0 +1,146 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { DiagnosticLevel } from '@agy-oasis/protocol';
+import type { StudioSnapshot } from '@agy-oasis/studio-ui';
+
+const MAX_SSE_CLIENTS = 32;
+const MAX_BACKPRESSURE_BYTES = 262_144;
+const HEARTBEAT_MS = 20_000;
+const DIFF_COALESCE_MS = 120;
+
+export type SseDiagnosticFn = (level: DiagnosticLevel, code: string, message: string, meta?: Record<string, unknown>) => void;
+
+/**
+ * Hardened SSE fanout hub for Studio UI live diffs:
+ * - Caps concurrent connections at 32 (evicting oldest stale stream if exceeded)
+ * - 20s `: keepalive\n\n` `.unref()` heartbeat
+ * - Backpressure guard (`writableLength > 256 KiB` drops lagging client cleanly)
+ * - Lazy coalesced diff scheduler (zero `buildSnapshot()` work when 0 clients connected)
+ */
+export class SidecarSseHub {
+  private readonly clients = new Set<ServerResponse>();
+  private readonly buildSnapshot: () => StudioSnapshot;
+  private readonly onDiagnostic?: SseDiagnosticFn;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private diffTimer: ReturnType<typeof setTimeout> | null = null;
+  private closed = false;
+
+  constructor(buildSnapshot: () => StudioSnapshot, onDiagnostic?: SseDiagnosticFn) {
+    this.buildSnapshot = buildSnapshot;
+    this.onDiagnostic = onDiagnostic;
+  }
+
+  get size(): number {
+    return this.clients.size;
+  }
+
+  attach(req: IncomingMessage, res: ServerResponse): void {
+    if (this.closed) {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end('{"ok":false,"error":"shutting down"}');
+      return;
+    }
+
+    if (this.clients.size >= MAX_SSE_CLIENTS) {
+      const oldest = this.clients.values().next().value;
+      if (oldest) {
+        this.onDiagnostic?.('warn', 'SSE_CLIENT_EVICTED', `Evicted oldest SSE client at cap ${MAX_SSE_CLIENTS}`);
+        this.dropClient(oldest);
+      }
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    });
+
+    const cleanup = () => {
+      this.clients.delete(res);
+      if (this.clients.size === 0) this.stopHeartbeat();
+    };
+    req.once('close', cleanup);
+    res.once('close', cleanup);
+    res.once('error', cleanup);
+
+    this.clients.add(res);
+    this.ensureHeartbeat();
+    this.writeSafe(res, `data: ${JSON.stringify({ type: 'init', payload: this.buildSnapshot() })}\n\n`);
+  }
+
+  broadcastDiff(patch: Partial<StudioSnapshot>): void {
+    if (this.closed || this.clients.size === 0) return;
+    const frame = `data: ${JSON.stringify({ type: 'diff', payload: patch })}\n\n`;
+    for (const client of [...this.clients]) {
+      this.writeSafe(client, frame);
+    }
+  }
+
+  scheduleDiff(): void {
+    if (this.closed || this.clients.size === 0 || this.diffTimer !== null) return;
+    this.diffTimer = setTimeout(() => {
+      this.diffTimer = null;
+      if (!this.closed && this.clients.size > 0) {
+        this.broadcastDiff(this.buildSnapshot());
+      }
+    }, DIFF_COALESCE_MS);
+    this.diffTimer.unref?.();
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.diffTimer !== null) {
+      clearTimeout(this.diffTimer);
+      this.diffTimer = null;
+    }
+    this.stopHeartbeat();
+    for (const client of [...this.clients]) {
+      this.dropClient(client);
+    }
+    this.clients.clear();
+  }
+
+  private writeSafe(client: ServerResponse, chunk: string): void {
+    if (client.writableEnded || client.destroyed || client.writableLength > MAX_BACKPRESSURE_BYTES) {
+      if (client.writableLength > MAX_BACKPRESSURE_BYTES) {
+        this.onDiagnostic?.('warn', 'SSE_BACKPRESSURE_DROP', 'Dropped lagging SSE client exceeding 256 KiB buffer');
+      }
+      this.dropClient(client);
+      return;
+    }
+    try {
+      client.write(chunk);
+    } catch {
+      this.dropClient(client);
+    }
+  }
+
+  private dropClient(client: ServerResponse): void {
+    this.clients.delete(client);
+    try {
+      if (!client.writableEnded && !client.destroyed) client.end();
+      else if (!client.destroyed) client.destroy();
+    } catch {}
+    if (this.clients.size === 0) this.stopHeartbeat();
+  }
+
+  private ensureHeartbeat(): void {
+    if (this.heartbeatTimer !== null || this.closed) return;
+    this.heartbeatTimer = setInterval(() => {
+      if (this.closed || this.clients.size === 0) {
+        this.stopHeartbeat();
+        return;
+      }
+      for (const client of [...this.clients]) {
+        this.writeSafe(client, ': keepalive\n\n');
+      }
+    }, HEARTBEAT_MS);
+    this.heartbeatTimer.unref?.();
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+}
