@@ -27,7 +27,11 @@
 #  ifndef _DARWIN_C_SOURCE
 #    define _DARWIN_C_SOURCE 1
 #  endif
-#elif !defined(_WIN32)
+#elif defined(_WIN32)
+#  ifndef _CRT_SECURE_NO_WARNINGS
+#    define _CRT_SECURE_NO_WARNINGS 1
+#  endif
+#else
 #  ifndef _POSIX_C_SOURCE
 #    define _POSIX_C_SOURCE 200809L
 #  endif

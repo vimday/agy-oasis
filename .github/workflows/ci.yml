@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '22.13.x'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -55,7 +55,7 @@ jobs:
           if (-not $cc) { Write-Host 'No clang/gcc on runner; skipping Windows C hook build.'; exit 0 }
           New-Item -ItemType Directory -Force -Path native\hook-probe\dist | Out-Null
           $exe = Join-Path (Get-Location) 'native\hook-probe\dist\agy-oasis-hook.exe'
-          & $cc -std=c11 -O2 -Wall -Wextra -Werror native/hook-probe/agy-oasis-hook.c -o $exe
+          & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS native/hook-probe/agy-oasis-hook.c -o $exe
           if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
           $probe = & $exe --probe
           if ($probe -notmatch '"ok":true') { throw "Unexpected --probe output: $probe" }
