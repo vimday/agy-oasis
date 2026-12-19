@@ -14,8 +14,8 @@ export const WORKSPACE_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:block;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
 .oasis-git-row{display:flex;align-items:center;gap:6px;margin-top:5px}
-.oasis-git-bar{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:500;background:var(--oasis-glass-card);color:var(--oasis-fg);border:1px solid var(--oasis-border-soft);cursor:pointer;user-select:none;transition:background .14s,border-color .14s}
-.oasis-git-bar:hover,.oasis-git-bar[data-open="1"]{background:var(--oasis-ctrl-hover);border-color:var(--oasis-border)}
+.oasis-git-bar{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:var(--oasis-glass-card);color:var(--oasis-fg);border:1px solid var(--oasis-border-soft);cursor:pointer;user-select:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.06);transition:background .14s,border-color .14s,box-shadow .14s}
+.oasis-git-bar:hover,.oasis-git-bar[data-open="1"]{background:var(--oasis-ctrl-hover);border-color:var(--oasis-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 12px -8px rgba(0,0,0,.4)}
 .oasis-git-dirty{color:var(--oasis-warn-fg);font-weight:700}
 .oasis-ghost{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding:3px 8px;border-radius:7px;font-size:11px;color:var(--oasis-muted);background:var(--oasis-ctrl-bg);border:1px dashed var(--oasis-border)}
 .oasis-ghost-hint{font-size:10px;opacity:.85;white-space:nowrap;display:inline-flex;gap:4px}
@@ -26,10 +26,11 @@ ${SHADOW_POLARITY_CSS}
 export const GIT_MENU_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
-.oasis-git-menu{position:fixed;z-index:${FLOATING_Z_INDEX.gitBranchMenu};width:240px;overflow-y:auto;padding:6px;border-radius:11px;background:var(--oasis-glass-bg);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);display:flex;flex-direction:column;gap:2px;box-sizing:border-box;font-size:11.5px}
-.oasis-git-head{padding:3px 8px 5px;font-size:10.5px;color:var(--oasis-muted);border-bottom:1px solid var(--oasis-border-soft);margin-bottom:2px}
-.oasis-git-item{border:0;border-radius:6px;padding:5px 8px;text-align:left;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.oasis-git-item:hover,.oasis-git-item[data-active="1"]{background:var(--oasis-ctrl-hover)}
+.oasis-git-menu{position:fixed;z-index:${FLOATING_Z_INDEX.gitBranchMenu};width:240px;overflow-y:auto;padding:6px;border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--oasis-fg) 4%,var(--oasis-glass-bg)),var(--oasis-glass-bg) 42%);backdrop-filter:blur(20px) saturate(1.45);-webkit-backdrop-filter:blur(20px) saturate(1.45);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow),0 18px 48px -22px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px;box-sizing:border-box;font-size:11.5px}
+.oasis-git-head{padding:4px 8px 6px;font-size:10.5px;color:var(--oasis-muted);border-bottom:1px solid var(--oasis-border-soft);margin-bottom:2px;letter-spacing:.02em}
+.oasis-git-item{border:1px solid transparent;border-radius:7px;padding:5px 8px;text-align:left;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background .12s,border-color .12s}
+.oasis-git-item:hover{background:var(--oasis-ctrl-hover)}
+.oasis-git-item[data-active="1"]{background:color-mix(in srgb,var(--primary,var(--oasis-accent)) 14%,transparent);border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 30%,transparent);color:var(--primary,var(--oasis-accent));box-shadow:inset 2px 0 0 var(--primary,var(--oasis-accent))}
 .oasis-git-item:disabled{opacity:.55;cursor:default}
 `;
 
@@ -60,7 +61,7 @@ export function GitMenuPortalView({
       role="menu"
       aria-label={t('oasis.workspace.switchBranch')}
     >
-      <div class="oasis-git-head">{loading ? 'Loading branches…' : t('oasis.workspace.switchBranch')}</div>
+      <div class="oasis-git-head">{loading ? t('oasis.workspace.loadingBranches') : t('oasis.workspace.switchBranch')}</div>
       {branches.map((br) => (
         <button
           key={br}
@@ -119,6 +120,6 @@ export function handleWorkspaceDropOrPaste(e: DragEvent | ClipboardEvent, ctx: S
   if (editor) {
     focusLexicalEditor(editor, ctx.win, ctx.doc);
     dispatchLexicalText(editor, oversizedRefs.map((ref) => `@${ref.path}`).join(' ') + ' ', ctx.doc);
-    ctx.toast(`Attached ${oversizedRefs.length} large @file ref(s)`, 'success');
+    ctx.toast(ctx.t('oasis.toast.attachedFiles', { n: oversizedRefs.length }), 'success');
   }
 }

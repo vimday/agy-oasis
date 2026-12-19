@@ -56,13 +56,16 @@ export function classifyTarget(target: DevToolsTarget): { kind: 'hub' | 'swarm';
   let parsed: URL;
   try { parsed = new URL(target.url); } catch { return null; }
   const title = (target.title || '').toLowerCase();
-  if (title.includes('swarm') || parsed.pathname.includes('/swarm')) return { kind: 'swarm', origin: parsed.origin };
   const isLoopback = (parsed.protocol === 'http:' || parsed.protocol === 'https:') && LOOPBACK_HOSTS.has(parsed.hostname);
+  const isTrustedOrigin = isLoopback || parsed.protocol === 'vscode-file:' || parsed.protocol === 'app:';
+  if ((title.includes('swarm') || parsed.pathname.includes('/swarm')) && isTrustedOrigin) {
+    return { kind: 'swarm', origin: parsed.origin };
+  }
   const isHubPath =
     title.includes('antigravity') || parsed.pathname === '/' || parsed.pathname.startsWith('/c/') ||
     parsed.pathname.includes('/conversation') || parsed.pathname === '/customizations' ||
     parsed.pathname === '/automations' || parsed.pathname === '/oasis';
-  if ((isLoopback || parsed.protocol === 'vscode-file:' || parsed.protocol === 'app:') && isHubPath) {
+  if (isTrustedOrigin && isHubPath) {
     return { kind: 'hub', origin: parsed.origin };
   }
   return null;

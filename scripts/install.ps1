@@ -141,10 +141,49 @@ if (Test-Path $NativeHook) {
   if ($LASTEXITCODE -eq 0 -and $probeOut -match '"ok":true') {
     Write-Host '[agy-oasis] Native C hook probe passed; upgrading hooks.json...'
     $hooksPath = Join-Path $StageDir 'hooks.json'
-    & $NodeBin -e "const fs=require('node:fs');const p=process.argv[1];const cfg=JSON.parse(fs.readFileSync(p,'utf8'));const up=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(up);return;}if(typeof o.command==='string'&&o.command.includes('hook-fallback.mjs')){o.command=o.command.replace(/node\s+[^\s]*hook-fallback\.mjs/,'./bin/agy-oasis-hook.exe');}Object.values(o).forEach(up);};up(cfg);fs.writeFileSync(p,JSON.stringify(cfg,null,2)+'\n','utf8');" $hooksPath
+    $upgradeHooksJs = @'
+const fs = require('node:fs');
+const p = process.argv[2];
+const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
+const up = (o) => {
+  if (!o || typeof o !== 'object') return;
+  if (Array.isArray(o)) { o.forEach(up); return; }
+  if (typeof o.command === 'string' && o.command.includes('hook-fallback.mjs')) {
+    o.command = o.command.replace(/node\s+[^\s]*hook-fallback\.mjs/, './bin/agy-oasis-hook.exe');
+  }
+  Object.values(o).forEach(up);
+};
+up(cfg);
+fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+'@
+    $upgradeHooksJs | & $NodeBin - $hooksPath
     if ($LASTEXITCODE -ne 0) { throw "[agy-oasis] Failed to upgrade hooks.json (exit code $LASTEXITCODE)." }
   }
 }
+
+# Rewrite manifest runtimes from bare `node` to the detected >=22.13 runtime so
+# Antigravity can launch the sidecar/MCP server even when agy-node is not on PATH.
+$mcpCfgPath = Join-Path $StageDir 'mcp_config.json'
+$sidecarCfgPath = Join-Path $StageDir 'sidecars\oasis\sidecar.json'
+$rewriteRuntimeJs = @'
+const fs = require('node:fs');
+const bin = process.argv[2];
+for (const p of process.argv.slice(3)) {
+  if (!fs.existsSync(p)) continue;
+  const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
+  let changed = false;
+  const fix = (o) => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { o.forEach(fix); return; }
+    if (o.command === 'node') { o.command = bin; changed = true; }
+    Object.values(o).forEach(fix);
+  };
+  fix(cfg);
+  if (changed) fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+}
+'@
+$rewriteRuntimeJs | & $NodeBin - $NodeBin $mcpCfgPath $sidecarCfgPath
+if ($LASTEXITCODE -ne 0) { throw "[agy-oasis] Failed to rewrite sidecar/MCP runtimes (exit code $LASTEXITCODE)." }
 
 Stop-RunningDaemon
 
@@ -188,7 +227,8 @@ try {
   Write-Host "[agy-oasis] Shared state directory: $OasisHome"
 } catch {
   Write-Warning '[agy-oasis] Install swap failed; rolling back...'
-  if ($BackupDir -and (Test-Path $BackupDir) -and -not (Test-Path $PluginDest)) {
+  if (Test-Path $PluginDest) { Remove-Item -Recurse -Force $PluginDest -ErrorAction SilentlyContinue }
+  if ($BackupDir -and (Test-Path $BackupDir)) {
     Move-Item -Force $BackupDir $PluginDest
   }
   if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }

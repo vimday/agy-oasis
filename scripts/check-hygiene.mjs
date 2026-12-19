@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Workspace hygiene & bundle budget gate for `agy-oasis`:
- *   1. Every .ts/.tsx source file under `packages/<pkg>/src/**` <= 350 lines.
+ *   1. Every .ts/.tsx/.mjs source file under `packages/<pkg>/src/**` <= 350 lines.
  *   2. Browser bundles (`stage-ui.js`, `studio-ui.js`) exist, have 0 `node:*` imports,
- *      and stay under size budgets (<= 950 KB / <= 800 KB).
- *   3. `plugin/rules/AGENTS.md` stays strictly < 2048 bytes.
+ *      and stay under size budgets (<= 1280 KB / <= 960 KB). Both bundles inline all
+ *      13 fully-translated locale catalogs, so budgets leave modest headroom above that.
+ *   3. `plugin/rules/AGENTS.md` stays <= 2048 bytes.
  */
 
 import fs from 'node:fs';
@@ -15,8 +16,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_TS_LOC = 350;
 const MAX_AGENTS_BYTES = 2048;
 const BROWSER_BUDGETS = [
-  { rel: 'dist/plugin/dist/stage-ui.js', maxKb: 950 },
-  { rel: 'dist/plugin/dist/studio-ui.js', maxKb: 800 },
+  { rel: 'dist/plugin/dist/stage-ui.js', maxKb: 1280 },
+  { rel: 'dist/plugin/dist/studio-ui.js', maxKb: 960 },
 ];
 
 const violations = [];
@@ -27,7 +28,7 @@ function walkTsFiles(dir, out = []) {
     if (entry.name === 'node_modules' || entry.name === 'dist') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walkTsFiles(full, out);
-    else if (entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))) {
+    else if (entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx') || entry.name.endsWith('.mjs'))) {
       out.push(full);
     }
   }
@@ -66,7 +67,7 @@ for (const { rel, maxKb } of BROWSER_BUDGETS) {
   const bytes = Buffer.byteLength(content, 'utf8');
   const kb = Number((bytes / 1024).toFixed(1));
   bundleSummary.push({ file: rel, bytes, kb, maxKb });
-  if (/\bfrom\s*["']node:|\brequire\s*\(\s*["']node:/.test(content)) {
+  if (/\b(?:from|import|require)\s*\(?\s*["']node:/.test(content)) {
     violations.push(`Browser bundle ${rel} contains forbidden node:* import`);
   }
   if (bytes > maxKb * 1024) {
@@ -81,8 +82,8 @@ if (!fs.existsSync(agentsPath)) {
   violations.push('Missing plugin/rules/AGENTS.md');
 } else {
   agentsBytes = fs.statSync(agentsPath).size;
-  if (agentsBytes >= MAX_AGENTS_BYTES) {
-    violations.push(`plugin/rules/AGENTS.md is ${agentsBytes} bytes (must be < ${MAX_AGENTS_BYTES})`);
+  if (agentsBytes > MAX_AGENTS_BYTES) {
+    violations.push(`plugin/rules/AGENTS.md is ${agentsBytes} bytes (must be <= ${MAX_AGENTS_BYTES})`);
   }
 }
 

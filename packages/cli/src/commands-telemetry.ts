@@ -217,7 +217,9 @@ export async function cmdRecap(flags: Set<string>, io: CliIo): Promise<number> {
     const today = localDateKey();
     const journal = ctx.chronometer.getJournalStats(today);
     const quotaSnap = await resolveQuotaSnapshot(ctx.quotaService, env);
-    const reqs = ctx.db.queryRequestEvents({ startMs: Date.now() - 86_400_000 });
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const reqs = ctx.db.queryRequestEvents({ startMs: startOfDay.getTime() });
     const usage = buildUsageSummary(reqs, { window: 'today', currency: cfg.telemetry.currency });
     const totalTok = usage.totalInputTokens + usage.totalCacheReadTokens + usage.totalOutputTokens;
     const goalPct = Math.min(100, Math.round((journal.activeMinutes / Math.max(1, cfg.telemetry.dailyGoalMinutes)) * 100));
@@ -249,13 +251,20 @@ export async function cmdRecap(flags: Set<string>, io: CliIo): Promise<number> {
         title: s.title, source: s.source.toUpperCase(), model: s.model, ctxPct: s.context.usagePct,
       })),
     });
+    const costRounded = Number(usage.totalCostUsd.toFixed(4));
     const payload = {
       date: today, scene: cfg.scene, focusMinutes: Math.round(journal.activeMinutes),
       dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes, goalPct,
       streakDays: journal.streakDays, terrariumTier: journal.terrariumTier,
-      turnsCompleted: journal.turnsCompleted, requests24h: usage.totalRequests,
-      tokens24h: totalTok, cacheHitPct: Number((usage.cacheHitRate * 100).toFixed(1)),
-      costUsd24h: Number(usage.totalCostUsd.toFixed(4)),
+      turnsCompleted: journal.turnsCompleted,
+      requestsToday: usage.totalRequests,
+      tokensToday: totalTok,
+      cacheHitPct: Number((usage.cacheHitRate * 100).toFixed(1)),
+      costUsdToday: costRounded,
+      // Backward-compatible aliases for existing CLI JSON consumers
+      requests24h: usage.totalRequests,
+      tokens24h: totalTok,
+      costUsd24h: costRounded,
       markdown,
     };
     if (flags.has('--json')) {

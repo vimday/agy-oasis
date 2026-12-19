@@ -35,9 +35,9 @@ export function AtelierCustomCssCard({ theme, onPatchThemeDebounced, onStatus, t
       await studioApi.saveCustomCss(targetId, customCss);
       setSelectedCssId(targetId);
       setNewCssId('');
-      onStatus(`Saved custom CSS "${targetId}"`);
+      onStatus(t('oasis.atelier.cssSaved', 'Saved custom CSS "{id}"', { id: targetId }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'CSS save failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.atelier.cssSaveFailed', 'CSS save failed'));
     }
   };
 
@@ -46,9 +46,9 @@ export function AtelierCustomCssCard({ theme, onPatchThemeDebounced, onStatus, t
       const res = await studioApi.resetCustomCss(selectedCssId);
       if (typeof res.css === 'string') setCustomCss(res.css);
       else await loadCss(selectedCssId);
-      onStatus(`Reset CSS "${selectedCssId}"`);
+      onStatus(t('oasis.atelier.cssReset', 'Reset CSS "{id}"', { id: selectedCssId }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Reset failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.atelier.resetFailed', 'Reset failed'));
     }
   };
 
@@ -59,9 +59,9 @@ export function AtelierCustomCssCard({ theme, onPatchThemeDebounced, onStatus, t
     try {
       await studioApi.deleteCustomCss(selectedCssId);
       setSelectedCssId('default');
-      onStatus(`Deleted "${selectedCssId}"`);
+      onStatus(t('oasis.atelier.deletedItem', 'Deleted "{id}"', { id: selectedCssId }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Delete failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.deleteFailed', 'Delete failed'));
     }
   };
 
@@ -72,7 +72,7 @@ export function AtelierCustomCssCard({ theme, onPatchThemeDebounced, onStatus, t
         <div class="oasis-row">
           <select
             class="oasis-select"
-            aria-label="Custom CSS theme"
+            aria-label={t('oasis.atelier.customCssAria', 'Custom CSS theme')}
             style={{ width: '128px' }}
             value={selectedCssId}
             onChange={(e) => {
@@ -86,7 +86,7 @@ export function AtelierCustomCssCard({ theme, onPatchThemeDebounced, onStatus, t
           <input
             class="oasis-input"
             style={{ width: '120px' }}
-            placeholder="New id…"
+            placeholder={t('oasis.atelier.newIdPlaceholder', 'New id…')}
             value={newCssId}
             onInput={(e) => setNewCssId((e.target as HTMLInputElement).value)}
           />

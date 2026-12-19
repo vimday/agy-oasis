@@ -24,10 +24,10 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#1d1c1a) 13%,transparent);
   --oasis-accent:var(--primary,#2d7a5f);
   --oasis-accent-fg:var(--primary-foreground,#ffffff);
-  --oasis-warn-fg:#b45309;
-  --oasis-err-fg:#b91c1c;
+  --oasis-warn-fg:var(--warning,#b45309);
+  --oasis-err-fg:var(--error,#b91c1c);
   --oasis-ring-7d:#2563eb;
-  --oasis-unread-bg:#b45309;
+  --oasis-unread-bg:var(--warning,#b45309);
 }
 :host([data-oasis-scheme="dark"]){
   color-scheme:dark;
@@ -45,10 +45,10 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#ffffff) 13%,transparent);
   --oasis-accent:var(--primary,#52b788);
   --oasis-accent-fg:var(--primary-foreground,#0c1210);
-  --oasis-warn-fg:#fbbf24;
-  --oasis-err-fg:#fca5a5;
+  --oasis-warn-fg:var(--warning,#fbbf24);
+  --oasis-err-fg:var(--error,#fca5a5);
   --oasis-ring-7d:#60a5fa;
-  --oasis-unread-bg:#d97706;
+  --oasis-unread-bg:var(--warning,#d97706);
 }
 `;
 

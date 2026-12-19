@@ -83,6 +83,7 @@ export const LIVING_STAGE_CSS = `
 @keyframes oasisHighFive{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-13px) rotate(-10deg)}65%{transform:translateY(-8px) rotate(6deg)}}
 .oasis-anim-hop{animation:oasisHop .58s cubic-bezier(.22,1,.36,1)}
 .oasis-anim-highfive{animation:oasisHighFive .68s cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){.oasis-ls-actor,.oasis-ls-sprite,.oasis-ls-bubble{transition:none!important}.oasis-anim-hop,.oasis-anim-highfive{animation:none!important}}
 `;
 
 export function resolveStageSquad(s: LivingStageState): string[] {
@@ -309,6 +310,8 @@ export function createActorElement(
   const actor = doc.createElement('div');
   actor.className = 'oasis-ls-actor';
   actor.setAttribute('data-idx', String(idx));
+  actor.setAttribute('role', 'button');
+  actor.setAttribute('tabindex', '0');
   const facing = doc.createElement('div');
   facing.className = 'oasis-ls-facing';
   const hop = doc.createElement('div');
@@ -322,6 +325,12 @@ export function createActorElement(
   actor.appendChild(facing);
   actor.addEventListener('click', (e) => { e.stopPropagation(); handlers.onClick(); });
   actor.addEventListener('dblclick', (e) => { e.stopPropagation(); handlers.onDblClick(); });
+  actor.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    handlers.onClick();
+  });
   actor.addEventListener('pointerdown', (e) => handlers.onPointerDown(e, actor));
   return actor;
 }

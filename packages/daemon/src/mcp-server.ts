@@ -81,9 +81,9 @@ export class ThinMcpBridge {
     const paths = getOasisPaths(this.env, 'cli');
     const db = new OasisDb({ dbPath: paths.dbPath });
     const settings = new SettingsStore({ db, configPath: paths.configPath });
-    const packs = new PackManager({ packsDir: paths.packsDir });
+    const packs = new PackManager({ packsDir: paths.packsDir, db, settingsStore: settings });
     const rulesEngine = new RulesEngine();
-    rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules'));
+    rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules').filter((p) => packs.isPackEnabled(p.meta.id)));
 
     const power = createPowerServices({
       db,

@@ -8,6 +8,7 @@ import {
   type CommandPaletteItem,
 } from './command-palette-actions.js';
 import { COMMAND_PALETTE_CSS, CommandPaletteView } from './command-palette-view.js';
+import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
 
 export interface CommandPaletteController {
   toggle: (initialQuery?: string) => void;
@@ -30,6 +31,7 @@ export function createCommandPaletteModule(
   let inputEl: HTMLInputElement | null = null;
   let focusRaf: number | null = null;
   let lastCtx: StageRuntimeContext | null = null;
+  let prevFocus: HTMLElement | null = null;
 
   const cancelFocusRaf = () => {
     if (focusRaf !== null && typeof cancelAnimationFrame === 'function') {
@@ -50,6 +52,9 @@ export function createCommandPaletteModule(
       mountHandle.dispose();
       mountHandle = null;
     }
+    const restore = prevFocus;
+    prevFocus = null;
+    restoreFocus(restore);
     if (lastCtx) lastCtx.syncPartial({});
   };
 
@@ -100,6 +105,7 @@ export function createCommandPaletteModule(
     selectedIdx = 0;
     if (!open) {
       open = true;
+      prevFocus = captureActiveFocus(lastCtx.doc);
       mountHandle = lastCtx.anchors.mountShadowHost('command-palette', lastCtx.doc.body, {
         css: COMMAND_PALETTE_CSS,
       });

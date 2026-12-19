@@ -215,7 +215,8 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     io.stdout(
       flags.has('--json')
         ? JSON.stringify({ ok: true, preset: next.theme.preset, applyToHost: next.theme.applyToHost }) + '\n'
-        : `Oasis theme preset set to ${next.theme.preset} (applyToHost=${next.theme.applyToHost})\n`,
+        : `Oasis theme preset set to ${next.theme.preset} (applyToHost=${next.theme.applyToHost})` +
+          (next.theme.applyToHost ? '\n' : ' — run "agy-oasis theme host-on" to apply it to Antigravity\n'),
     );
     return 0;
   } finally {

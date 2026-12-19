@@ -1,3 +1,4 @@
+import { TR_REFINEMENT_OASIS } from './tr-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { TR_HOST } from './host/tr.js';
 
@@ -106,7 +107,7 @@ export const TR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': 'Anomaliler',
   'oasis.stage.quickControls': 'Oasis Hızlı Kontroller',
   'oasis.stage.title': 'Oasis Sahnesi',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Sessiz Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Ses Açık',
   'oasis.stage.muted': 'Sessiz',
   'oasis.stage.visualizer': 'Görselleştirici',
@@ -310,6 +311,18 @@ export const TR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': 'Varsayılan Sağlayıcı',
   'oasis.power.revokePreview': 'Önizlemeyi İptal Et',
   'oasis.power.versionDiag': 'Sürüm ve Tanılama',
-  'oasis.tab.stage': 'Sahne'
+  'oasis.tab.stage': 'Sahne',
+  'oasis.pill.autoZen': 'Otomatik Zen',
+  'oasis.pill.workspaces': '{n} çalışma alanı',
+  'oasis.toast.openedFullOasis': 'Tam Oasis açıldı',
+  'oasis.toast.openFromSidebar': 'Oasis\'i sol kenar çubuğundan açın',
+  'oasis.toast.editedResent': 'Mesaj düzenlendi ve yeniden gönderildi',
+  'oasis.toast.editResendFailed': 'Mesaj düzenlenemedi ve yeniden gönderilemedi',
+  'oasis.toast.forkedConversation': 'Sohbet çatallandı',
+  'oasis.toast.promptEnhanced': 'İstem iyileştirildi',
+  'oasis.toast.attachedFiles': '{n} büyük @file referansı eklendi',
+  'oasis.stage.builtinCompanion': 'Yerleşik Yol Arkadaşı',
+  'oasis.stage.perimeterRing': 'Çevre Halkası',
+  'oasis.stage.desktopRelay': 'Masaüstü Aktarımı',
+  ...TR_REFINEMENT_OASIS,
 });
-

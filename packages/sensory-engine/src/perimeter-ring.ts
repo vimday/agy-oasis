@@ -153,6 +153,7 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-spotbadge{position:absolute;right:14px;bottom:40px;padding:3px 9.5px;border-radius:999px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--oasis-glass-bg,var(--popover,#222));color:var(--oasis-fg,var(--foreground,#fff));border:1px solid var(--oasis-comet,#2D7A5F);box-shadow:0 4px 14px -3px rgba(0,0,0,.28);opacity:0;transform:translateY(3px);transition:opacity .18s ease,transform .18s ease}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-spotbadge{opacity:1;transform:translateY(0)}
 .oasis-pr-wrap[data-resizing="1"] .oasis-pr-prog,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-core{transition:none!important}
+@media (prefers-reduced-motion:reduce){.oasis-pr-track,.oasis-pr-tick80,.oasis-pr-prog,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core,.oasis-pr-spotbadge{transition:none!important}}
 `;
 
 export interface PerimeterRingRenderState {

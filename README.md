@@ -1,5 +1,7 @@
 # Oasis (`agy-oasis`)
 
+<p align="center"><img src="./plugin/assets/logo.svg" width="92" height="92" alt="Oasis logo" /></p>
+
 **[English](./README.md)** · **[简体中文](./README.zh-CN.md)** · **[Changelog](./CHANGELOG.md)**
 
 > **Oasis System for Antigravity** — A native, zero-idle plugin suite for **Antigravity Desktop App** and **`agy` CLI** uniting zero-write multi-source telemetry, non-invasive OKLCH theming, a 10-piece Masterpiece Melody grand piano & living stage, a Global `/oasis` Command Center, and full engineering power tools.
@@ -73,7 +75,7 @@ Play effortlessly as you type in **Masterpiece Melody** mode (`melody`, default 
 
 - **5 Sandboxed Hot-Reloaded Open Pack Formats** under `~/.gemini/oasis/packs/`: `entity` (custom companions extending the 5 built-in procedural companions `Nyx`, `Moss`, `Kanso`, `Lantern`, `Bonsai`), `sound`, `theme`, `scene`, and `rules` (declarative 6-hook event-to-action DSL with cooldowns & quiet hours).
 - **13-Language Modular i18n**: `en`, `zh-CN`, `zh-TW`, `fr`, `ja`, `ko`, `de`, `es`, `ru`, `vi`, `pt-BR`, `tr`, `th` with reversible `TreeWalker` translation (`en` / `translateHostUi: false` keeps `0` observers attached).
-- **Engineering Power Suite**: Multi-account OS Credential Vault (macOS Keychain, Windows CredMan/DPAPI, Linux Secret Service, SSH remote) with quota-aware auto-switch, Non-TUN HTTP `CONNECT` + `SOCKS5`/`SOCKS5h` proxy, SSH remote worker & WSL2 CDP relay, 2-phase WebDAV config sync, 4-protocol AI Assistant (`openai`, `openai-responses`, `anthropic`, `gemini`), External Subagent Orchestrator (`Codex`, `Claude Code`, Custom API, Companion Mods + `agentapi` wakeup), offline Office (`.xlsx`/`.csv`/`.docx`) & jailed HTML preview, and native Session Fork / Edit & Resend / Markdown Export.
+- **Engineering Power Suite**: Multi-account OS Credential Vault (macOS Keychain, Windows CredMan/DPAPI, Linux Secret Service, SSH remote) with quota-aware auto-switch, Non-TUN HTTP `CONNECT` + `socks5`/`socks5h` proxy, SSH remote worker & WSL2 CDP relay, 2-phase WebDAV config sync, 4-protocol AI Assistant (`openai`, `openai-responses`, `anthropic`, `gemini`), External Subagent Orchestrator (`Codex`, `Claude Code`, Custom API, Companion Mods + `agentapi` wakeup), offline Office (`.xlsx`/`.csv`/`.docx`) & jailed HTML preview, and native Session Fork / Edit & Resend / Markdown Export.
 
 ---
 
@@ -123,12 +125,12 @@ After installing, run `agy-oasis <command>` (installed to `~/.local/bin/agy-oasi
 | `agy-oasis tui [--once]` | Live ANSI terminal dashboard (orb state, active sessions, context, quota) |
 | `agy-oasis scene [zen\|studio\|stage]` | Show or switch progressive scene preset |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | Show or set effective UI language across 13 locales |
-| `agy-oasis piano [melody\|keymap\|<track>\|repeat\|queue\|spacewalk\|cyberpunk\|mute\|unmute]` | Configure piano typing mode, 10 masterpiece tracks, playback loop/queue, stage visualizer, or audio mute |
+| `agy-oasis piano [melody\|keymap\|<track>\|repeat\|queue\|piano\|spectrum\|pulse\|spacewalk\|cyberpunk\|off\|mute\|unmute]` | Configure piano typing mode, 10 masterpiece tracks, playback loop/queue, stage visualizer, or audio mute |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List/select any of the 7 OKLCH presets or toggle host theme injection |
 | `agy-oasis recap [--json]` | Output today's paste-ready Markdown Daily Focus Recap (or structured JSON) |
 | `agy-oasis usage [--days N] [--json]` | Multi-source App + CLI + ACP token, cache-hit, and 16-currency cost summary |
 | `agy-oasis journal [--days N] [--json]` | Focus Chronometer history & daily Terrarium milestones |
-| `agy-oasis packs` | List and validate installed Oasis Open Packs under `~/.gemini/oasis/packs/` |
+| `agy-oasis packs [import-prismpet <dir>]` | List and validate installed Oasis Open Packs under `~/.gemini/oasis/packs/`, or import PrismPet sprites |
 | `agy-oasis install` | Run the platform installer |
 | `agy-oasis uninstall [--purge]` | Uninstall plugin (add `--purge` to also delete `~/.gemini/oasis/`) |
 | `agy-oasis doctor [--json]` | Verify Node runtime, `oasis.db`, `hooks.sock` / `spool.jsonl`, CDP, and native probes |

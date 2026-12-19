@@ -214,7 +214,8 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   });
 
   registerTypedRpc(registry, 'preview.localHtmlRegister', ({ filePath }) => {
-    const reg = deps.htmlJail.register(filePath);
+    // Strictly validate against server-known workspace roots (never trust caller-supplied workspaceRoot).
+    const reg = deps.htmlJail.register(filePath, { allowedRoots: deps.getWorkspaceRoots() });
     const info = deps.getServerInfo();
     const origin = info ? `http://${info.host}:${info.port}` : 'http://127.0.0.1:0';
     return { url: `${origin}${reg.urlPath}`, token: reg.token, expiresAt: Date.now() + 30 * 60 * 1000 };

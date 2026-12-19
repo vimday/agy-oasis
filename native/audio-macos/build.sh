@@ -14,27 +14,49 @@ BIN="${DIST_DIR}/OasisAudioCompanion"
 mkdir -p "${DIST_DIR}"
 
 ARCH="$(uname -m)"
-echo "[audio-macos] Compiling OasisAudioCompanion.swift with swiftc (target ${ARCH}-apple-macos13.0)..."
-swiftc \
-  -O \
-  -target "${ARCH}-apple-macos13.0" \
-  -warnings-as-errors \
-  -framework AppKit \
-  -framework AVFoundation \
-  -framework AudioToolbox \
-  -framework CoreGraphics \
-  -framework Foundation \
-  "${SRC}" \
-  -o "${BIN}"
+build_one() {
+  local target_arch="$1"
+  local out="$2"
+  swiftc \
+    -O \
+    -target "${target_arch}-apple-macos13.0" \
+    -warnings-as-errors \
+    -framework AppKit \
+    -framework AVFoundation \
+    -framework AudioToolbox \
+    -framework CoreGraphics \
+    -framework Foundation \
+    "${SRC}" \
+    -o "${out}"
+}
+if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then
+  TMP_ARM="${DIST_DIR}/.audio-arm64"
+  TMP_X86="${DIST_DIR}/.audio-x86_64"
+  echo "[audio-macos] Compiling universal OasisAudioCompanion.swift (arm64 + x86_64)..."
+  if build_one arm64 "${TMP_ARM}" 2>/dev/null && build_one x86_64 "${TMP_X86}" 2>/dev/null; then
+    lipo -create "${TMP_ARM}" "${TMP_X86}" -output "${BIN}"
+    rm -f "${TMP_ARM}" "${TMP_X86}"
+  else
+    rm -f "${TMP_ARM}" "${TMP_X86}"
+    echo "[audio-macos] Universal build unavailable; compiling host arch ${ARCH}..."
+    build_one "${ARCH}" "${BIN}"
+  fi
+else
+  echo "[audio-macos] Compiling OasisAudioCompanion.swift with swiftc (target ${ARCH}-apple-macos13.0)..."
+  build_one "${ARCH}" "${BIN}"
+fi
 
 strip -x "${BIN}" 2>/dev/null || true
 chmod 0755 "${BIN}"
 echo "[audio-macos] Built macOS audio/relay companion: ${BIN}"
 
-echo "[audio-macos] Running --probe, stdin JSON protocol, and UDS smoke tests..."
-
 PROBE_OUT="$("${BIN}" --probe)"
 echo "[audio-macos] --probe -> ${PROBE_OUT}"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "[audio-macos] python3 not found; skipping smoke tests."
+  exit 0
+fi
+echo "[audio-macos] Running --probe, stdin JSON protocol, and UDS smoke tests..."
 
 python3 - "${BIN}" <<'PY'
 import json

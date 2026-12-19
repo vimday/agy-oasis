@@ -209,7 +209,7 @@ export class ProgressOrbEngine {
 
   private resizeCanvas(): void {
     if (!this.canvas) return;
-    const dpr = Math.min(3, Math.max(2, typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2));
+    const dpr = Math.min(2, Math.max(1, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
     const px = Math.round(this.size * dpr);
     if (this.canvas.width !== px || this.canvas.height !== px) {
       this.canvas.width = px;
@@ -232,7 +232,7 @@ export class ProgressOrbEngine {
 
   private drawNow(): void {
     if (!this.canvas || !this.ctx) return;
-    const dpr = Math.min(3, Math.max(2, typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2));
+    const dpr = Math.min(2, Math.max(1, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
     this.ctx.save();
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawMorphOrb(this.ctx, this.size, this.particles, this.channels, this.t, this.isDark, this.tiltX, this.tiltY, this.accentRgb);

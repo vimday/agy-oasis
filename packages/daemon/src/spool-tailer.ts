@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   closeSync,
   existsSync,
   openSync,
@@ -9,55 +10,100 @@ import {
   watch,
   type FSWatcher,
 } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const MAX_READ_BYTES = 4 * 1024 * 1024;
+const DEFAULT_BASE_BACKOFF_MS = 1000;
+const DEFAULT_MAX_BACKOFF_MS = 30_000;
+const DEFAULT_MAX_CONSECUTIVE_FAILURES = 5;
+
+export interface SpoolTailerOptions {
+  baseBackoffMs?: number;
+  maxBackoffMs?: number;
+  maxConsecutiveFailures?: number;
+  now?: () => number;
+}
 
 /**
  * Atomic, zero-duplicate, zero-freeze drainer for `~/.gemini/oasis/spool.jsonl`.
  * Atomically renames `spool.jsonl` to a unique `.draining.<pid>.<ts>` file before reading
  * (concurrent C hook `O_APPEND | O_CREAT` writers seamlessly create a fresh `spool.jsonl`
  * with zero lost events), delivers all lines in a single batch callback, then unlinks the file.
+ * On consecutive batch failures, applies exponential backoff (1s -> 30s), bounds re-queued
+ * payloads to `MAX_READ_BYTES`, and quarantines poison batches to `spool.dead.jsonl` after 5 failures.
  */
 export class SpoolTailer {
   private readonly spoolPath: string;
+  private readonly deadLetterPath: string;
   private readonly onBatch: (lines: string[]) => number;
+  private readonly baseBackoffMs: number;
+  private readonly maxBackoffMs: number;
+  private readonly maxConsecutiveFailures: number;
+  private readonly now: () => number;
   private watcher: FSWatcher | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private draining = false;
   private pendingLines = 0;
   private seq = 0;
+  private consecutiveFailures = 0;
+  private nextAllowedDrainAtMs = 0;
 
-  constructor(spoolPath: string, onBatch: (lines: string[]) => number) {
+  constructor(spoolPath: string, onBatch: (lines: string[]) => number, opts: SpoolTailerOptions = {}) {
     this.spoolPath = spoolPath;
+    this.deadLetterPath = join(dirname(spoolPath), 'spool.dead.jsonl');
     this.onBatch = onBatch;
+    this.baseBackoffMs = opts.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
+    this.maxBackoffMs = opts.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
+    this.maxConsecutiveFailures = opts.maxConsecutiveFailures ?? DEFAULT_MAX_CONSECUTIVE_FAILURES;
+    this.now = opts.now ?? (() => Date.now());
   }
 
   getPendingCount(): number {
     return this.pendingLines;
   }
 
+  getBackoffState(): { consecutiveFailures: number; nextAllowedDrainAtMs: number; deadLetterPath: string } {
+    return {
+      consecutiveFailures: this.consecutiveFailures,
+      nextAllowedDrainAtMs: this.nextAllowedDrainAtMs,
+      deadLetterPath: this.deadLetterPath,
+    };
+  }
+
   start(): void {
-    this.drain();
+    this.safeDrain();
     const spoolDir = dirname(this.spoolPath);
     try {
       this.watcher = watch(spoolDir, { persistent: false }, (_eventType, filename) => {
-        if (!filename || filename === 'spool.jsonl') this.drain();
+        if (!filename || filename === 'spool.jsonl') this.safeDrain();
       });
     } catch {
       // Fallback to low-frequency stat polling
     }
-    this.pollTimer = setInterval(() => this.drain(), 1500);
+    this.pollTimer = setInterval(() => this.safeDrain(), 1500);
     this.pollTimer.unref?.();
   }
 
+  /** Drains without ever letting fs/watch errors become uncaught exceptions. */
+  private safeDrain(): void {
+    try {
+      this.drain();
+    } catch {
+      this.draining = false;
+    }
+  }
+
   drain(): number {
-    if (this.draining || !existsSync(this.spoolPath)) {
+    if (this.draining) return 0;
+    if (this.consecutiveFailures > 0 && this.now() < this.nextAllowedDrainAtMs) {
+      return 0;
+    }
+    if (!existsSync(this.spoolPath)) {
       this.pendingLines = 0;
       return 0;
     }
 
-    const drainingPath = `${this.spoolPath}.draining.${process.pid}.${Date.now()}.${this.seq++}`;
+    const drainingPath = `${this.spoolPath}.draining.${process.pid}.${this.now()}.${this.seq++}`;
     try {
       renameSync(this.spoolPath, drainingPath);
     } catch {
@@ -88,7 +134,8 @@ export class SpoolTailer {
       }
       if (bytesRead <= 0) return 0;
 
-      let text = buffer.subarray(0, bytesRead).toString('utf8');
+      const boundedSlice = buffer.subarray(0, bytesRead);
+      let text = boundedSlice.toString('utf8');
       if (truncated) {
         const firstNl = text.indexOf('\n');
         text = firstNl >= 0 ? text.slice(firstNl + 1) : '';
@@ -100,7 +147,32 @@ export class SpoolTailer {
       if (lines.length === 0) return 0;
 
       this.pendingLines = lines.length;
-      return this.onBatch(lines);
+      try {
+        const count = this.onBatch(lines);
+        this.consecutiveFailures = 0;
+        this.nextAllowedDrainAtMs = 0;
+        return count;
+      } catch {
+        this.consecutiveFailures += 1;
+        // Re-queue strictly bounded slice (<= MAX_READ_BYTES), or quarantine after N failures.
+        const payload = boundedSlice[boundedSlice.length - 1] === 0x0a
+          ? boundedSlice
+          : Buffer.concat([boundedSlice, Buffer.from('\n')]);
+        if (this.consecutiveFailures >= this.maxConsecutiveFailures) {
+          try {
+            appendFileSync(this.deadLetterPath, payload, { mode: 0o600 });
+          } catch {}
+          this.consecutiveFailures = 0;
+          this.nextAllowedDrainAtMs = 0;
+        } else {
+          try {
+            appendFileSync(this.spoolPath, payload, { mode: 0o600 });
+          } catch {}
+          const delayMs = Math.min(this.maxBackoffMs, this.baseBackoffMs * 2 ** (this.consecutiveFailures - 1));
+          this.nextAllowedDrainAtMs = this.now() + delayMs;
+        }
+        return 0;
+      }
     } finally {
       try {
         unlinkSync(drainingPath);

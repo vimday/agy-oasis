@@ -301,7 +301,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
       </div>
 
       {narrow && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(14, minmax(0, 1fr))', gap: '2px', padding: '2px', borderRadius: 'var(--oasis-r-sm)', background: 'var(--oasis-s0)' }} aria-label="Compact 2-octave playable keys">
+        <div role="group" aria-label={t('oasis.piano.compactKeysAria', 'Compact 2-octave playable keys')} style={{ display: 'grid', gridTemplateColumns: 'repeat(14, minmax(0, 1fr))', gap: '2px', padding: '2px', borderRadius: 'var(--oasis-r-sm)', background: 'var(--oasis-s0)' }}>
           {COMPACT_KEYS.map((k) => {
             const pressed = activeMidi === k.midi;
             return (
@@ -311,10 +311,10 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
                 title={k.note}
                 style={{
                   height: '34px', borderRadius: '0 0 4px 4px', fontSize: '8.5px', fontWeight: pressed ? 700 : 500,
-                  border: `1px solid ${pressed ? 'var(--oasis-accent)' : isDark ? 'rgba(15,23,42,0.45)' : 'rgba(20,24,22,0.18)'}`,
-                  background: pressed ? 'var(--oasis-accent)' : isDark ? '#eef1f7' : '#ffffff',
-                  color: pressed ? 'var(--oasis-accent-fg)' : '#1b1f27',
-                  boxShadow: pressed ? 'inset 0 2px 3px rgba(0,0,0,0.22)' : '0 2px 0 rgba(0,0,0,0.14)',
+                  border: `1px solid ${pressed ? tokens.piano.activeGlow : isDark ? 'rgba(15,23,42,0.45)' : 'rgba(20,24,22,0.18)'}`,
+                  background: pressed ? tokens.accent.primary : tokens.piano.whiteKeyTop,
+                  color: pressed ? tokens.accent.primaryForeground : '#1b1f27',
+                  boxShadow: pressed ? 'inset 0 2px 3px rgba(0,0,0,0.22)' : `0 2px 0 ${tokens.piano.whiteKeyEdge}`,
                   transform: pressed ? 'translateY(1px)' : 'none',
                   transition: 'transform 70ms ease, box-shadow 70ms ease, background-color 90ms ease',
                   padding: '0 0 2px', cursor: 'pointer', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',

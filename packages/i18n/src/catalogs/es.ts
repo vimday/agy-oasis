@@ -1,3 +1,4 @@
+import { ES_REFINEMENT_OASIS } from './es-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { ES_HOST } from './host/es.js';
 
@@ -106,7 +107,7 @@ export const ES_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': 'Anomalías',
   'oasis.stage.quickControls': 'Controles rápidos Oasis',
   'oasis.stage.title': 'Escenario Oasis',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Silencio Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Sonido activo',
   'oasis.stage.muted': 'Silenciado',
   'oasis.stage.visualizer': 'Visualizador',
@@ -310,6 +311,18 @@ export const ES_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': 'Proveedor predeterminado',
   'oasis.power.revokePreview': 'Revocar vista previa',
   'oasis.power.versionDiag': 'Versión y diagnóstico',
-  'oasis.tab.stage': 'Escenario'
+  'oasis.tab.stage': 'Escenario',
+  'oasis.pill.autoZen': 'Auto-Zen',
+  'oasis.pill.workspaces': '{n} espacios de trabajo',
+  'oasis.toast.openedFullOasis': 'Oasis completo abierto',
+  'oasis.toast.openFromSidebar': 'Abre Oasis desde la barra lateral izquierda',
+  'oasis.toast.editedResent': 'Mensaje editado y reenviado',
+  'oasis.toast.editResendFailed': 'Error al editar y reenviar el mensaje',
+  'oasis.toast.forkedConversation': 'Conversación bifurcada',
+  'oasis.toast.promptEnhanced': 'Prompt mejorado',
+  'oasis.toast.attachedFiles': 'Se adjuntaron {n} referencia(s) grande(s) @file',
+  'oasis.stage.builtinCompanion': 'Compañero integrado',
+  'oasis.stage.perimeterRing': 'Anillo perimetral',
+  'oasis.stage.desktopRelay': 'Relay de escritorio',
+  ...ES_REFINEMENT_OASIS,
 });
-

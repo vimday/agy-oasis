@@ -19,6 +19,7 @@ export function createComposerWorkspaceModule(
   let loadingBranches = false;
   let switchingBranch = '';
   let ghostText = '';
+  let ghostConvId = '';
   let predictTimer: ReturnType<typeof setTimeout> | null = null;
   let listenersBound = false;
 
@@ -60,7 +61,7 @@ export function createComposerWorkspaceModule(
         onSwitchBranch={(branch) => {
           if (branch === git.branch) { ctx.floating.close('gitBranchMenu'); return; }
           const ws = git.repoRoot || ctx.getState().activeConversation?.workspacePath || '';
-          if (!ws || !ctx.bridge.rpc) { ctx.toast('Workspace path unavailable', 'error'); return; }
+          if (!ws || !ctx.bridge.rpc) { ctx.toast(ctx.t('oasis.toast.workspacePathUnavailable'), 'error'); return; }
           switchingBranch = branch;
           paintMenuPortal(ctx);
           void ctx.bridge.rpc<{ ok?: boolean; error?: string; git?: GitWorkspaceState }>('git.switchBranch', { workspacePath: ws, branch })
@@ -68,16 +69,16 @@ export function createComposerWorkspaceModule(
               switchingBranch = '';
               if (res?.ok !== false) {
                 if (res?.git) ctx.syncPartial({ git: res.git });
-                ctx.toast(`Switched to ${branch}`, 'success');
+                ctx.toast(ctx.t('oasis.toast.switchedToBranch', { branch }), 'success');
                 ctx.floating.close('gitBranchMenu');
               } else {
-                ctx.toast(res?.error || `Failed to switch to ${branch}`, 'error');
+                ctx.toast(res?.error || ctx.t('oasis.toast.failedToSwitchBranch', { branch }), 'error');
                 if (lastCtx) paintMenuPortal(lastCtx);
               }
             })
             .catch((err) => {
               switchingBranch = '';
-              ctx.toast(err instanceof Error ? err.message : 'Branch switch failed', 'error');
+              ctx.toast(err instanceof Error ? err.message : ctx.t('oasis.toast.branchSwitchFailed'), 'error');
               if (lastCtx) paintMenuPortal(lastCtx);
             });
         }}
@@ -112,6 +113,7 @@ export function createComposerWorkspaceModule(
 
   const paint = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
+    if (ghostText && ghostConvId !== (s.activeConversation?.conversationId ?? '')) { ghostText = ''; ghostConvId = ''; }
     const candidate = ctx.anchors.findOuterComposerCard();
     const card = candidate && !candidate.isContentEditable && candidate.getAttribute('role') !== 'textbox' ? candidate : null;
     const branch = (s.git?.branch || '').trim();
@@ -187,6 +189,7 @@ export function createComposerWorkspaceModule(
       dispatchLexicalText(editor, ghostText, ctx.doc);
     }
     ghostText = '';
+    ghostConvId = '';
     paint(ctx);
   };
 
@@ -194,22 +197,22 @@ export function createComposerWorkspaceModule(
     const ctx = lastCtx;
     if (!ctx) return;
     const editor = ctx.anchors.findComposerEditor();
-    if (!editor) { ctx.toast('Composer input not found', 'warning'); return; }
+    if (!editor) { ctx.toast(ctx.t('oasis.toast.composerInputNotFound'), 'warning'); return; }
     const draft = (editor.textContent || '').trim();
-    if (!draft) { ctx.toast('Type a prompt before enhancing', 'info'); return; }
+    if (!draft) { ctx.toast(ctx.t('oasis.toast.typePromptBeforeEnhance'), 'info'); return; }
     try {
       const ws = ctx.getState().git?.repoRoot || ctx.getState().activeConversation?.workspacePath;
       const res = await ctx.bridge.rpc?.<{ enhanced?: string; error?: string }>('ai.enhancePrompt', { prompt: draft, workspacePath: ws });
       const enhanced = (res?.enhanced || '').trim();
       if (!enhanced || enhanced === draft) {
-        ctx.toast(res?.error || 'Prompt unchanged (configure AI provider in Oasis)', 'warning');
+        ctx.toast(res?.error || ctx.t('oasis.toast.promptUnchanged'), 'warning');
         return;
       }
       replaceComposerDraft(editor, enhanced, ctx.doc, ctx.win);
-      ctx.dispatchHookMood('happy', 'Prompt enhanced');
-      ctx.toast('Prompt enhanced', 'success');
+      ctx.dispatchHookMood('happy', ctx.t('oasis.toast.promptEnhanced'));
+      ctx.toast(ctx.t('oasis.toast.promptEnhanced'), 'success');
     } catch (err) {
-      ctx.toast(err instanceof Error ? err.message : 'Prompt enhance failed', 'error');
+      ctx.toast(err instanceof Error ? err.message : ctx.t('oasis.toast.promptEnhanceFailed'), 'error');
     }
   };
 
@@ -237,7 +240,7 @@ export function createComposerWorkspaceModule(
       if (draft.length < 12 || !cid) return;
       try {
         const res = await cur.bridge.rpc?.<{ suggestion?: string; confidence?: number }>('ai.predictIntent', { conversationId: cid, draft });
-        if (res?.suggestion && (res.confidence ?? 0) >= 0.45) { ghostText = res.suggestion; paint(cur); }
+        if (res?.suggestion && (res.confidence ?? 0) >= 0.45) { ghostText = res.suggestion; ghostConvId = cid; paint(cur); }
       } catch {}
     }, 650);
   };

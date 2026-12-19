@@ -1,3 +1,4 @@
+import { DE_REFINEMENT_OASIS } from './de-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { DE_HOST } from './host/de.js';
 
@@ -106,7 +107,7 @@ export const DE_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': 'Anomalien',
   'oasis.stage.quickControls': 'Oasis-Schnellsteuerung',
   'oasis.stage.title': 'Oasis Bühne',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Stumm Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Ton an',
   'oasis.stage.muted': 'Stumm',
   'oasis.stage.visualizer': 'Visualisierung',
@@ -310,6 +311,18 @@ export const DE_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': 'Standardanbieter',
   'oasis.power.revokePreview': 'Vorschau widerrufen',
   'oasis.power.versionDiag': 'Version & Diagnose',
-  'oasis.tab.stage': 'Bühne'
+  'oasis.tab.stage': 'Bühne',
+  'oasis.pill.autoZen': 'Auto-Zen',
+  'oasis.pill.workspaces': '{n} Arbeitsbereiche',
+  'oasis.toast.openedFullOasis': 'Vollständiges Oasis geöffnet',
+  'oasis.toast.openFromSidebar': 'Oasis über die linke Seitenleiste öffnen',
+  'oasis.toast.editedResent': 'Nachricht bearbeitet und erneut gesendet',
+  'oasis.toast.editResendFailed': 'Bearbeiten und erneut Senden fehlgeschlagen',
+  'oasis.toast.forkedConversation': 'Unterhaltung geforkt',
+  'oasis.toast.promptEnhanced': 'Prompt verbessert',
+  'oasis.toast.attachedFiles': '{n} große @file-Referenz(en) angehängt',
+  'oasis.stage.builtinCompanion': 'Eingebaute Begleitung',
+  'oasis.stage.perimeterRing': 'Umfangsring',
+  'oasis.stage.desktopRelay': 'Desktop-Relay',
+  ...DE_REFINEMENT_OASIS,
 });
-

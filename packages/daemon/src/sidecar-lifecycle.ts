@@ -191,10 +191,19 @@ export async function broadcastSwarmTheme(
   await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss), 'swarm');
 }
 
+const stageSyncState = new WeakMap<TargetManager, { busy: boolean; dirty: boolean }>();
 export async function dispatchStageSyncToHubs(
-  targetManager: TargetManager,
-  deps: StagePayloadDeps,
-  hubActiveCascades: ReadonlyMap<string, string | null>,
+  targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
+): Promise<void> {
+  const state = stageSyncState.get(targetManager) ?? { busy: false, dirty: false };
+  stageSyncState.set(targetManager, state);
+  if (state.busy) { state.dirty = true; return; }
+  state.busy = true;
+  try { do { state.dirty = false; await dispatchStageSyncOnce(targetManager, deps, hubActiveCascades); } while (state.dirty); }
+  finally { state.busy = false; }
+}
+async function dispatchStageSyncOnce(
+  targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
 ): Promise<void> {
   void broadcastSwarmTheme(targetManager, deps.settings, deps.paths).catch(() => {});
   const hubIds = targetManager.getAttachedHubIds();

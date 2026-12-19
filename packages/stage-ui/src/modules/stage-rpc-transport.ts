@@ -189,9 +189,9 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
 
     updateTheme: (patch) => mutate('settings.patch', buildThemeConfigPatch(patch)),
     async getCustomCss(id?: string) {
-      const res = await rpc<{ themes?: Array<{ id: string; name: string }> }>('theme.listCustomCss', {});
       const themeId = id || ctx.getState().config.theme.customCssThemeId || 'default';
-      return { ok: true, themeId, css: ctx.getState().customCss || '', themes: (res?.themes ?? []).map((t) => ({ id: t.id, name: t.name })) };
+      const res = await rpc<{ themes?: Array<{ id: string; name: string }>; css?: string }>('theme.listCustomCss', { id: themeId });
+      return { ok: true, themeId, css: res?.css ?? ctx.getState().customCss ?? '', themes: (res?.themes ?? []).map((t) => ({ id: t.id, name: t.name })) };
     },
     saveCustomCss: (themeId, css) => mutate('theme.saveCustomCss', { id: themeId, css }),
     resetCustomCss: async (themeId) => { await mutate('theme.saveCustomCss', { id: themeId, css: '' }); return { ok: true, css: '' }; },

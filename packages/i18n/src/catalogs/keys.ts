@@ -1,3 +1,5 @@
+import { EN_REFINEMENT_MESSAGES } from './keys-refinement.js';
+
 export { EN_HOST_MESSAGES } from './host-keys.js';
 export type { HostMessageKey } from './host-keys.js';
 
@@ -107,7 +109,7 @@ export const EN_OASIS_MESSAGES = Object.freeze({
   'oasis.dashboard.anomalies': 'Anomalies',
   'oasis.stage.quickControls': 'Quick Controls',
   'oasis.stage.title': 'Oasis Stage',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Mute Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Sound On',
   'oasis.stage.muted': 'Muted',
   'oasis.stage.visualizer': 'Visualizer',
@@ -311,7 +313,20 @@ export const EN_OASIS_MESSAGES = Object.freeze({
   'oasis.power.defaultProvider': 'Default Provider',
   'oasis.power.revokePreview': 'Revoke Preview',
   'oasis.power.versionDiag': 'Version & Diagnostics',
-  'oasis.tab.stage': 'Stage'
+  'oasis.tab.stage': 'Stage',
+  'oasis.pill.autoZen': 'Auto-Zen',
+  'oasis.pill.workspaces': '{n} workspaces',
+  'oasis.toast.openedFullOasis': 'Opened Full Oasis',
+  'oasis.toast.openFromSidebar': 'Open Oasis from the left sidebar',
+  'oasis.toast.editedResent': 'Edited & resent message',
+  'oasis.toast.editResendFailed': 'Failed to edit & resend message',
+  'oasis.toast.forkedConversation': 'Forked conversation',
+  'oasis.toast.promptEnhanced': 'Prompt enhanced',
+  'oasis.toast.attachedFiles': 'Attached {n} large @file ref(s)',
+  'oasis.stage.builtinCompanion': 'Built-in Companion',
+  'oasis.stage.perimeterRing': 'Perimeter Ring',
+  'oasis.stage.desktopRelay': 'Desktop Relay',
+  ...EN_REFINEMENT_MESSAGES,
 } as const);
 
 export type OasisMessageKey = keyof typeof EN_OASIS_MESSAGES;

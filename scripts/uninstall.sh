@@ -51,9 +51,9 @@ stop_running_daemon() {
 
 stop_running_daemon
 
-if [[ -L "${BIN_DIR}/agy-oasis" ]]; then
+if [[ -e "${BIN_DIR}/agy-oasis" || -L "${BIN_DIR}/agy-oasis" ]]; then
   rm -f "${BIN_DIR}/agy-oasis"
-  echo "[agy-oasis] Removed CLI symlink: ${BIN_DIR}/agy-oasis"
+  echo "[agy-oasis] Removed CLI entry: ${BIN_DIR}/agy-oasis"
 fi
 
 if [[ -d "${PLUGIN_DEST}" ]]; then

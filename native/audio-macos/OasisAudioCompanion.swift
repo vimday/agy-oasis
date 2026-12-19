@@ -34,10 +34,12 @@ final class NativePianoSampler: @unchecked Sendable {
     private var needsEngineRestart = false
     private var activeNotes: Set<UInt8> = []
     private var noteGeneration: [UInt8: UInt64] = [:]
-    private var pendingStrikeItems: [DispatchWorkItem] = []
+    private var pendingStrikeItems: [UUID: DispatchWorkItem] = [:]
     private var idleSleepItem: DispatchWorkItem?
     private var lastDirectStrikeAt: CFAbsoluteTime = 0
     private var lastChordStrikeAt: CFAbsoluteTime = 0
+    private let soundBankProbeLock = NSLock()
+    private var soundBankProbeResult: Bool?
 
     private init() {}
 
@@ -46,7 +48,15 @@ final class NativePianoSampler: @unchecked Sendable {
     }
 
     func canLoadSystemGrandPianoSoundBank() -> Bool {
-        loadBank(into: AVAudioUnitSampler())
+        // Thread-safe cached existence probe: avoids constructing AVAudioUnitSampler off the audio queue.
+        soundBankProbeLock.lock()
+        if let cached = soundBankProbeResult { soundBankProbeLock.unlock(); return cached }
+        soundBankProbeLock.unlock()
+        let available = Self.resolveSystemSoundBankURL() != nil
+        soundBankProbeLock.lock()
+        soundBankProbeResult = available
+        soundBankProbeLock.unlock()
+        return available
     }
 
     func playNotes(_ notes: [[Int]], volume: Float? = nil) {
@@ -109,7 +119,7 @@ final class NativePianoSampler: @unchecked Sendable {
             lastChordStrikeAt = now
             if dt > 0 && dt < 0.060 { rapidScale = 0.85 }
         }
-        pendingStrikeItems.removeAll { $0.isCancelled }
+        pendingStrikeItems = pendingStrikeItems.filter { !$0.value.isCancelled }
         var maxEndMs = 0
 
         for entry in notes.prefix(16) where entry.count >= 2 {
@@ -122,15 +132,14 @@ final class NativePianoSampler: @unchecked Sendable {
             if delayMs == 0 {
                 strikeNoteLocked(sampler: smp, midi: midi, velocity: vel, durationMs: durMs)
             } else {
-                var itemRef: DispatchWorkItem?
+                let strikeId = UUID()
                 let work = DispatchWorkItem { [weak self] in
                     guard let self else { return }
-                    if let ref = itemRef { self.pendingStrikeItems.removeAll { $0 === ref } }
+                    self.pendingStrikeItems.removeValue(forKey: strikeId)
                     guard let live = self.ensureEngineRunningLocked() else { return }
                     self.strikeNoteLocked(sampler: live, midi: midi, velocity: vel, durationMs: durMs)
                 }
-                itemRef = work
-                pendingStrikeItems.append(work)
+                pendingStrikeItems[strikeId] = work
                 audioQueue.asyncAfter(deadline: .now() + .milliseconds(delayMs), execute: work)
             }
         }
@@ -167,7 +176,7 @@ final class NativePianoSampler: @unchecked Sendable {
 
     private func stopImmediateLocked() {
         idleSleepItem?.cancel(); idleSleepItem = nil
-        pendingStrikeItems.forEach { $0.cancel() }
+        pendingStrikeItems.values.forEach { $0.cancel() }
         pendingStrikeItems.removeAll()
         if let smp = sampler {
             for note in activeNotes {
@@ -236,7 +245,9 @@ private func dispatchNativeNotification(title: String, body: String, sound: Stri
         proc.standardOutput = FileHandle.nullDevice
         proc.standardError = FileHandle.nullDevice
         try? proc.run()
-        proc.waitUntilExit()
+        let deadline = Date().addingTimeInterval(2.0)
+        while proc.isRunning && Date() < deadline { usleep(20_000) }
+        if proc.isRunning { proc.terminate() }
     }
 }
 

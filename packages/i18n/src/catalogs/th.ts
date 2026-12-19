@@ -1,3 +1,4 @@
+import { TH_REFINEMENT_OASIS } from './th-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { TH_HOST } from './host/th.js';
 
@@ -106,7 +107,7 @@ export const TH_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': 'ความผิดปกติ',
   'oasis.stage.quickControls': 'ควบคุมด่วน Oasis',
   'oasis.stage.title': 'เวที Oasis',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · ปิดเสียง Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'เปิดเสียง',
   'oasis.stage.muted': 'ปิดเสียง',
   'oasis.stage.visualizer': 'ตัวแสดงภาพเสียง',
@@ -310,6 +311,18 @@ export const TH_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': 'ผู้ให้บริการเริ่มต้น',
   'oasis.power.revokePreview': 'เพิกถอนตัวอย่าง',
   'oasis.power.versionDiag': 'เวอร์ชันและการวินิจฉัย',
-  'oasis.tab.stage': 'เวที'
+  'oasis.tab.stage': 'เวที',
+  'oasis.pill.autoZen': 'อัตโนมัติ Zen',
+  'oasis.pill.workspaces': '{n} พื้นที่ทำงาน',
+  'oasis.toast.openedFullOasis': 'เปิด Oasis แบบเต็มแล้ว',
+  'oasis.toast.openFromSidebar': 'เปิด Oasis จากแถบด้านซ้าย',
+  'oasis.toast.editedResent': 'แก้ไขและส่งข้อความอีกครั้งแล้ว',
+  'oasis.toast.editResendFailed': 'แก้ไขและส่งข้อความอีกครั้งไม่สำเร็จ',
+  'oasis.toast.forkedConversation': 'แยกบทสนทนาแล้ว',
+  'oasis.toast.promptEnhanced': 'ปรับปรุงพรอมต์แล้ว',
+  'oasis.toast.attachedFiles': 'แนบการอ้างอิง @file ขนาดใหญ่ {n} รายการ',
+  'oasis.stage.builtinCompanion': 'คู่หูในตัว',
+  'oasis.stage.perimeterRing': 'วงแหวนรอบนอก',
+  'oasis.stage.desktopRelay': 'รีเลย์เดสก์ท็อป',
+  ...TH_REFINEMENT_OASIS,
 });
-

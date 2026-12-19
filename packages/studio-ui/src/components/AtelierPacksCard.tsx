@@ -23,9 +23,9 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onSensoryChange, onSt
       const res = await studioApi.callRpc<{ count: number }>('packs.reload', {});
       const fresh = await studioApi.getSnapshot().catch(() => null);
       if (fresh) onLocalPatch({ packs: fresh.packs });
-      onStatus(`Reloaded ${res.data?.count ?? fresh?.packs.length ?? snapshot.packs.length} pack(s)`);
+      onStatus(t('oasis.atelier.packsReloaded', 'Reloaded {n} pack(s)', { n: res.data?.count ?? fresh?.packs.length ?? snapshot.packs.length }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Pack reload failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.atelier.packReloadFailed', 'Pack reload failed'));
     } finally {
       setReloading(false);
     }
@@ -36,19 +36,19 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onSensoryChange, onSt
     try {
       await studioApi.togglePack(id, enabled);
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Pack toggle failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.atelier.packToggleFailed', 'Pack toggle failed'));
     }
   };
 
   const handleEntityPackAction = async (pack: PackSummary, isActive: boolean) => {
     if (isActive) {
       onSensoryChange({ entityMode: 'companion', activeEntityPackId: 'builtin:nyx' });
-      onStatus('Switched companion back to Nyx');
+      onStatus(t('oasis.atelier.companionSwitchedNyx', 'Switched companion back to Nyx'));
       return;
     }
     if (!pack.enabled) await togglePack(pack.id, true);
     onSensoryChange({ entityMode: 'companion', activeEntityPackId: pack.id });
-    onStatus(`Activated companion pack "${pack.name}"`);
+    onStatus(t('oasis.atelier.companionActivated', 'Activated companion pack "{name}"', { name: pack.name }));
   };
 
   return (
@@ -67,7 +67,7 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onSensoryChange, onSt
       {snapshot.packs.length === 0 ? (
         <div class="oasis-item box">
           <span class="oasis-muted">
-            Drop custom entity, sound, theme, or rules packs into <code class="oasis-mono">~/.gemini/oasis/packs</code> and click Reload.
+            {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.', { path: '~/.gemini/oasis/packs' })}
           </span>
         </div>
       ) : (

@@ -144,13 +144,15 @@ export function draw3DPiano(
   h: number,
   pal: PianoPalette,
   padX = PAD_X,
+  isDark?: boolean,
 ): void {
   const insetX = Math.max(12, Math.round(padX));
   const usableW = Math.max(120, w - insetX * 2);
   const keyW = usableW / NUM_WHITE_KEYS;
   const restBottomY = h - BASELINE_BOTTOM_PAD;
   const topY = restBottomY - KEY_HEIGHT;
-  const isLightTray = pal.chassis.startsWith('rgba(232') || pal.restTop.startsWith('#FC') || pal.restTop.startsWith('#FD') || pal.restTop.startsWith('#F8');
+  const isLightTray = typeof isDark === 'boolean' ? !isDark
+    : pal.chassis.startsWith('rgba(232') || pal.restTop.startsWith('#FC') || pal.restTop.startsWith('#FD') || pal.restTop.startsWith('#F8');
   const shadowRgb = rgbTriplet(pal.sideShadow, '18,16,24');
   const stringRgb = rgbTriplet(pal.stringLine, '156,144,124');
   const noteRgb = rgbTriplet(pal.noteInk, '140,148,176');

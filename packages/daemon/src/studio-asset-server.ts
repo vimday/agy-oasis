@@ -35,8 +35,9 @@ export function servePublicStudioAsset(
   },
 ): boolean {
   if (method !== 'GET') return false;
+  const assetHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   if (pathname === '/preload.js') {
-    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8' });
     res.end(opts.preloadJs);
     return true;
   }
@@ -49,7 +50,7 @@ export function servePublicStudioAsset(
   if (pathname === '/studio-ui.js') {
     const bundle =
       readMtimeCachedFile(bundleCandidates).content || 'console.info("Oasis Studio bundle not built yet.");';
-    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8' });
     res.end(bundle);
     return true;
   }
@@ -69,7 +70,7 @@ export function servePublicStudioAsset(
     }
     // Intentionally omit blocking CSP header so Antigravity SafeContentFrame inline sandbox bridge
     // and inlined OasisStudio IIFE execute cleanly on plugin:// and blob: origins without 401 CORS.
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'text/html; charset=utf-8' });
     res.end(html);
     return true;
   }

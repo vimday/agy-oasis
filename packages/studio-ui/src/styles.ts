@@ -1,11 +1,11 @@
 import { STUDIO_FULL_LAYOUT_STYLES } from './styles-full.js';
+import { STUDIO_REFINEMENT_STYLES } from './styles-refinement.js';
 
 const STUDIO_BASE_STYLES = `
 :root,
 :root[data-oasis-scheme="light"],
 [data-oasis-scheme="light"] {
   color-scheme: light;
-  --oasis-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --oasis-s0: var(--background, #f8f8f6);
   --oasis-s1: var(--card, #ffffff);
   --oasis-s3: var(--popover, #ffffff);
@@ -19,20 +19,13 @@ const STUDIO_BASE_STYLES = `
   --oasis-accent: var(--primary, #2e7d6f);
   --oasis-accent-fg: var(--primary-foreground, #ffffff);
   --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
-  --oasis-ok: #2f9e66;
-  --oasis-warn: #c9851f;
-  --oasis-err: #d14343;
-  --oasis-card-shadow: 0 1px 2px rgba(15, 23, 20, 0.045), 0 0 0 0.5px rgba(15, 23, 20, 0.03);
+  --oasis-ok: var(--success, #1b7a4e);
+  --oasis-warn: var(--warning, #8a5a12);
+  --oasis-err: var(--error, #b42318);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, 0 1px 2px rgba(15, 23, 20, 0.045), 0 0 0 0.5px rgba(15, 23, 20, 0.03));
   --oasis-seg-thumb-bg: #ffffff;
   --oasis-seg-thumb-shadow: 0 1px 2px rgba(15, 23, 20, 0.1), 0 0 0 0.5px rgba(15, 23, 20, 0.06);
   --oasis-input-shadow: inset 0 1px 2px rgba(15, 23, 20, 0.05);
-  --oasis-r-sm: 6px;
-  --oasis-r-md: 8px;
-  --oasis-r-lg: 10px;
-  --oasis-r-xl: 14px;
-  --oasis-focus-ring: 0 0 0 2px color-mix(in srgb, var(--oasis-accent) 44%, transparent);
-  --oasis-font: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
-  --oasis-mono: var(--font-mono, "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace);
 }
 
 :root[data-oasis-scheme="dark"],
@@ -51,10 +44,10 @@ const STUDIO_BASE_STYLES = `
   --oasis-accent: var(--primary, #7aa2f7);
   --oasis-accent-fg: var(--primary-foreground, #111317);
   --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 16%, transparent);
-  --oasis-ok: #4ec98c;
-  --oasis-warn: #e0a742;
-  --oasis-err: #e56464;
-  --oasis-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --oasis-ok: var(--success, #4ec98c);
+  --oasis-warn: var(--warning, #e0a742);
+  --oasis-err: var(--error, #e56464);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.28));
   --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 12%, var(--oasis-s1));
   --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.36);
   --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
@@ -76,14 +69,26 @@ const STUDIO_BASE_STYLES = `
     --oasis-accent: var(--primary, #7aa2f7);
     --oasis-accent-fg: var(--primary-foreground, #111317);
     --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 16%, transparent);
-    --oasis-ok: #4ec98c;
-    --oasis-warn: #e0a742;
-    --oasis-err: #e56464;
-    --oasis-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.28);
+    --oasis-ok: var(--success, #4ec98c);
+    --oasis-warn: var(--warning, #e0a742);
+    --oasis-err: var(--error, #e56464);
+    --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.28));
     --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 12%, var(--oasis-s1));
     --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.36);
     --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
   }
+}
+
+/* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */
+:root, :host, .oasis-shell {
+  --oasis-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --oasis-r-sm: var(--oasis-theme-r-sm, 6px);
+  --oasis-r-md: var(--oasis-theme-r-md, 8px);
+  --oasis-r-lg: var(--oasis-theme-r-lg, 10px);
+  --oasis-r-xl: var(--oasis-theme-r-xl, 14px);
+  --oasis-focus-ring: 0 0 0 2px color-mix(in srgb, var(--oasis-accent) 44%, transparent);
+  --oasis-font: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
+  --oasis-mono: var(--font-mono, "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -314,6 +319,7 @@ html, body {
 
 .oasis-btn:focus-visible, .oasis-tab:focus-visible, .oasis-seg button:focus-visible,
 .oasis-preset-card:focus-visible, .oasis-item.interactive:focus-visible,
+.oasis-rail-item:focus-visible, .oasis-search-clear:focus-visible, .oasis-switch input:focus-visible + .oasis-switch-track,
 .oasis-input:focus-visible, .oasis-select:focus-visible, .oasis-textarea:focus-visible {
   outline: none; box-shadow: var(--oasis-focus-ring); border-color: var(--oasis-accent);
 }
@@ -338,5 +344,5 @@ html, body {
 }
 `;
 
-export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_FULL_LAYOUT_STYLES;
+export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_REFINEMENT_STYLES;
 export const STUDIO_CSS = STUDIO_STYLES;

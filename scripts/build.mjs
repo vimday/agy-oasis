@@ -179,6 +179,21 @@ async function stageHookFallback(nodeAlias) {
   return { status: 'missing', from: null };
 }
 
+function stageInstallScripts() {
+  const dest = path.join(DIST_PLUGIN_DIR, 'scripts');
+  ensureDir(dest);
+  const copied = [];
+  for (const name of ['install.sh', 'uninstall.sh', 'install.ps1', 'uninstall.ps1']) {
+    const src = path.join(ROOT, 'scripts', name);
+    if (!fs.existsSync(src)) continue;
+    const out = path.join(dest, name);
+    fs.copyFileSync(src, out);
+    if (name.endsWith('.sh')) chmodExecSafe(out);
+    copied.push(name);
+  }
+  return copied;
+}
+
 function stageNativeBinaries() {
   const copied = [];
   const binDir = path.join(DIST_PLUGIN_DIR, 'bin');
@@ -270,15 +285,22 @@ async function runBuild({ isWatch = false } = {}) {
   }
 
   const hookFallback = await stageHookFallback(nodeAlias);
+  const installScripts = stageInstallScripts();
   const nativeBins = stageNativeBinaries();
+  const strictFailures = [];
+  if (STRICT) {
+    if (missing.length > 0) strictFailures.push(`missing targets: ${missing.join(', ')}`);
+    if (hookFallback.status === 'missing') strictFailures.push('hooks/hook-fallback.mjs missing');
+  }
 
   console.log(JSON.stringify({
-    ok: !(STRICT && missing.length > 0),
+    ok: strictFailures.length === 0,
     elapsedMs: Date.now() - startedAt,
     ...(native ? { native } : {}),
     built,
     missing,
     hookFallback,
+    installScripts,
     nativeBins,
     pluginDist: path.relative(ROOT, DIST_PLUGIN_DIR),
   }, null, 2));
@@ -290,8 +312,8 @@ async function runBuild({ isWatch = false } = {}) {
     }
   }
 
-  if (STRICT && missing.length > 0) {
-    console.error(`Missing required build targets: ${missing.join(', ')}`);
+  if (strictFailures.length > 0) {
+    console.error(`Strict build failed: ${strictFailures.join('; ')}`);
     process.exit(1);
   }
 }

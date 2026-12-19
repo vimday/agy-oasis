@@ -260,15 +260,15 @@ export class PianoVisualizerEngine {
 
     if (this.config.mode === 'piano') {
       const pal = this.config.paletteOverride ?? resolvePianoPalette(this.config.themeSlug, this.config.isDark);
-      draw3DPiano(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, pal, this.padX);
+      draw3DPiano(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, pal, this.padX, this.config.isDark);
     } else if (this.config.mode === 'spectrum') {
       drawRippleSpectrum(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, rgb, this.config.isDark, this.padX);
     } else if (this.config.mode === 'pulse') {
       drawHorizonPulse(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, rgb, this.config.isDark, this.padX);
     } else if (this.config.mode === 'spacewalk') {
-      drawSpacewalkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark);
+      drawSpacewalkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
     } else if (this.config.mode === 'cyberpunk') {
-      drawCyberpunkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark);
+      drawCyberpunkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
     }
 
     ctx.restore();

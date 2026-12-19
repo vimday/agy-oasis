@@ -41,7 +41,7 @@ export function AtelierTab({ snapshot, onLocalPatch, tokens, t }: AtelierTabProp
     onLocalPatch({ theme: { ...snapshot.theme, ...patch } });
     // Preserve user agency: selecting a preset never silently flips `applyToHost` to true.
     try { await studioApi.updateTheme({ ...patch, mode: seed.mode }); }
-    catch (err) { setStatus(err instanceof Error ? err.message : 'Theme update failed'); }
+    catch (err) { setStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed', 'Theme update failed')); }
   };
 
   const toggleApplyToHost = async (nextApply: boolean) => {
@@ -56,7 +56,7 @@ export function AtelierTab({ snapshot, onLocalPatch, tokens, t }: AtelierTabProp
       setStatus(nextApply ? t('oasis.theme.hostActive', 'Host Theme Active') : t('oasis.theme.followNative', 'Follow Antigravity (Native)'));
     } catch (err) {
       onLocalPatch({ theme: prev });
-      setStatus(err instanceof Error ? err.message : 'Theme toggle failed');
+      setStatus(err instanceof Error ? err.message : t('oasis.atelier.themeToggleFailed', 'Theme toggle failed'));
     }
   };
 

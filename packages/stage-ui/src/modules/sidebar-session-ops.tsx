@@ -171,7 +171,17 @@ export function createSidebarSessionOpsModule(): StageHostModule {
 
     for (let i = 0; i < targets.length; i++) {
       const { stepEl, bubbleEl, actionsHost, outsideFallback } = targets[i];
-      if (actionsHost.querySelector(`[${TURN_BAR_ATTR}="1"]`)) continue;
+      const existingBar = actionsHost.querySelector(`[${TURN_BAR_ATTR}="1"]`) as HTMLElement | null;
+      if (existingBar) {
+        // Refresh localized titles when the user switches language.
+        const editBtn = existingBar.querySelector('button[data-oasis-op="edit"]') as HTMLButtonElement | null;
+        const forkBtn = existingBar.querySelector('button[data-oasis-op="fork"]') as HTMLButtonElement | null;
+        const editTitle = ctx.t('oasis.session.editResendTitle');
+        const forkTitle = ctx.t('oasis.session.forkTitle');
+        if (editBtn) { editBtn.title = editTitle; editBtn.setAttribute('aria-label', editTitle); }
+        if (forkBtn) { forkBtn.title = forkTitle; forkBtn.setAttribute('aria-label', forkTitle); }
+        continue;
+      }
       const turnNumber = i + 1;
 
       const bar = ctx.doc.createElement('span');
@@ -185,6 +195,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
       const mkIconBtn = (kind: 'edit' | 'fork', title: string, onClick: (btn: HTMLButtonElement) => void) => {
         const b = ctx.doc.createElement('button');
         b.type = 'button';
+        b.setAttribute('data-oasis-op', kind);
         b.title = title;
         b.setAttribute('aria-label', title);
         b.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,inherit);cursor:pointer;outline:none;transition:background .12s,color .12s;';
@@ -243,8 +254,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
             busyForkTurns.delete(turnKey);
             btn.disabled = false;
             btn.replaceChildren(buildActionIconSvg(liveCtx.doc, 'fork'));
-            if (res.ok) liveCtx.toast('Forked conversation', 'success');
-            else liveCtx.toast(res.error || 'Fork failed', 'error');
+            if (res.ok) liveCtx.toast(liveCtx.t('oasis.toast.forkedConversation'), 'success');
+            else liveCtx.toast(res.error || liveCtx.t('oasis.toast.forkFailed'), 'error');
           });
         }),
       );

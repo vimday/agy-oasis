@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
+import type { OasisMessageKey } from '@agy-oasis/i18n';
 import {
   formatCompactTokens,
   formatCurrency,
@@ -17,11 +18,11 @@ interface DashboardTabProps {
   t: TranslatorFn;
 }
 
-const ANOMALY_HINTS: Record<string, string> = {
-  'cache-drop': 'Prompt cache hit rate fell sharply versus the prior turn.',
-  'model-switch': 'Model changed mid-conversation, invalidating warm prefix cache.',
-  compaction: 'Context window compaction occurred on this turn.',
-  '429-retry': 'Rate limit (HTTP 429) or retry loop detected.',
+const ANOMALY_HINTS: Record<string, { key: OasisMessageKey; fallback: string }> = {
+  'cache-drop': { key: 'oasis.dashboard.anomalyCacheDrop', fallback: 'Prompt cache hit rate fell sharply versus the prior turn.' },
+  'model-switch': { key: 'oasis.dashboard.anomalyModelSwitch', fallback: 'Model changed mid-conversation, invalidating warm prefix cache.' },
+  compaction: { key: 'oasis.dashboard.anomalyCompaction', fallback: 'Context window compaction occurred on this turn.' },
+  '429-retry': { key: 'oasis.dashboard.anomalyRateLimit', fallback: 'Rate limit (HTTP 429) or retry loop detected.' },
 };
 
 export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
@@ -79,7 +80,7 @@ export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
   return (
     <div class="oasis-col" style={{ gap: '10px' }}>
       <div class="oasis-between">
-        <div class="oasis-seg" role="group" aria-label="Source filter">
+        <div class="oasis-seg" role="group" aria-label={t('oasis.dashboard.sourceFilterAria', 'Source filter')}>
           {(['all', 'app', 'cli', 'acp'] as const).map((src) => (
             <button key={src} type="button" data-active={String(sourceFilter === src)} onClick={() => setSourceFilter(src)}>
               {src.toUpperCase()}
@@ -224,22 +225,22 @@ export function DashboardTab({ snapshot, onLocalPatch, t }: DashboardTabProps) {
                     </span>
                   </div>
                   <div class="oasis-muted oasis-mono" style={{ fontSize: '10.5px', paddingLeft: '12px' }}>
-                    in {r.inputTokens.toLocaleString()} · cache {r.cacheReadTokens.toLocaleString()} ({hitPct}%) · out {r.outputTokens.toLocaleString()} · {new Date(r.ts).toLocaleTimeString()}
+                    {t('oasis.dashboard.tokenIn', 'in')} {r.inputTokens.toLocaleString()} · {t('oasis.dashboard.tokenCache', 'cache')} {r.cacheReadTokens.toLocaleString()} ({hitPct}%) · {t('oasis.dashboard.tokenOut', 'out')} {r.outputTokens.toLocaleString()} · {new Date(r.ts).toLocaleTimeString()}
                   </div>
                   {expanded && (
                     <div class="oasis-item-detail oasis-col">
                       <div class="oasis-between oasis-mono oasis-muted">
-                        <span>ID: {r.id.slice(0, 24)}</span>
+                        <span>{t('oasis.dashboard.idPrefix', 'ID')}: {r.id.slice(0, 24)}</span>
                         <span>{new Date(r.ts).toLocaleString()}</span>
                       </div>
                       <div class="oasis-between oasis-mono">
-                        <span>Cache: {hitPct}% ({r.cacheReadTokens.toLocaleString()}/{totalIn.toLocaleString()})</span>
-                        <span>TTFT: {formatLatencyMs(r.ttftMs > 0 ? r.ttftMs : null)} · {r.tps.toFixed(1)} {t('oasis.time.speedUnit', 't/s')}</span>
+                        <span>{t('oasis.dashboard.cachePrefix', 'Cache')}: {hitPct}% ({r.cacheReadTokens.toLocaleString()}/{totalIn.toLocaleString()})</span>
+                        <span>{t('oasis.dashboard.ttftPrefix', 'TTFT')}: {formatLatencyMs(r.ttftMs > 0 ? r.ttftMs : null)} · {r.tps.toFixed(1)} {t('oasis.time.speedUnit', 't/s')}</span>
                       </div>
                       {r.anomalies.length > 0 && (
                         <div class="oasis-col" style={{ gap: '2px' }}>
                           {r.anomalies.map((tag) => (
-                            <span key={tag} class="oasis-muted">• <strong>{tag}</strong>: {ANOMALY_HINTS[tag] ?? 'Detected anomaly.'}</span>
+                            <span key={tag} class="oasis-muted">• <strong>{tag}</strong>: {ANOMALY_HINTS[tag] ? t(ANOMALY_HINTS[tag].key, ANOMALY_HINTS[tag].fallback) : t('oasis.dashboard.anomalyDetected', 'Detected anomaly.')}</span>
                           ))}
                         </div>
                       )}

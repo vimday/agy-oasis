@@ -299,7 +299,7 @@ export const PowerRpcSchemaMap = {
   'runtime.getStatus': {
     params: EmptyParamsSchema,
     result: z.object({
-      server: ServerInfoSchema.nullable(),
+      server: ServerInfoSchema.omit({ token: true }).nullable(),
       cdpConnected: z.boolean(),
       hookProbeMode: z.enum(['native-c', 'js-fallback']),
     }),

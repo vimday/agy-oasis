@@ -36,13 +36,25 @@ export interface AtomicUpdateResult {
   error?: string;
 }
 
+const WINDOWS_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i;
+
 function assertSafeRelativePath(relPath: string): string {
-  if (!relPath || relPath.includes('\0') || isAbsolute(relPath)) {
+  if (!relPath || /[\0-\x1f\x7f]/.test(relPath) || isAbsolute(relPath) || /^[a-zA-Z]:/.test(relPath)) {
     throw new Error(`Unsafe archive path: ${relPath}`);
   }
   const normalized = relPath.replaceAll('\\', '/');
   const parts = normalized.split('/');
-  if (parts.some((p) => !p || p === '.' || p === '..')) {
+  if (
+    parts.some(
+      (p) =>
+        !p ||
+        p === '.' ||
+        p === '..' ||
+        p.includes(':') ||
+        /[ .]$/.test(p) ||
+        WINDOWS_DEVICE_NAME_RE.test(p),
+    )
+  ) {
     throw new Error(`Path traversal rejected: ${relPath}`);
   }
   return normalized;

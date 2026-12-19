@@ -1,5 +1,7 @@
 # Oasis (`agy-oasis`)
 
+<p align="center"><img src="./plugin/assets/logo.svg" width="92" height="92" alt="Oasis 标志" /></p>
+
 **[English](./README.md)** · **[简体中文](./README.zh-CN.md)** · **[更新日志](./CHANGELOG.md)**
 
 > **Oasis System for Antigravity** — 面向 **Antigravity Desktop App** 与 **`agy` CLI** 的原生零空转一体化插件系统：融合严格只读的双端遥测、无侵入原生亮暗主题与 7 套 OKLCH 预设、支持中文输入法的 10 首逐键名曲钢琴与互动舞台、全局 `/oasis` 指挥中心与全套工程效率工具。
@@ -73,7 +75,7 @@
 
 - **5 类沙箱热重载 Open Pack**（`~/.gemini/oasis/packs/`）：`entity`（扩展 `Nyx`、`Moss`、`Kanso`、`Lantern`、`Bonsai` 5 位原创程序化伙伴的自定义角色包）、`sound`、`theme`、`scene`、`rules`（面向 6 大 Hook 的声明式自动化规则引擎，支持冷却与夜间静默）。
 - **13 语言模块化国际化**：`en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th`，支持可逆 `TreeWalker` 翻译（关闭或英文状态下 `0` 监听器开销）。
-- **Power Systems**：统一多账号与 OS 密钥链（macOS Keychain / Windows CredMan / Linux Secret Service / SSH 远端）、非 TUN HTTP `CONNECT` + `SOCKS5/5h` 代理、SSH 远端遥测 Worker 与 WSL2 CDP 中继、WebDAV 两阶段校验同步、4 协议 AI 助手、外部 Subagent 编排器（Codex / Claude Code / Custom API / Companion Mod + `agentapi` 唤醒）、离线 Office（`.xlsx`/`.csv`/`.docx`）与沙箱 HTML 预览、原生会话分支 / 编辑重发 / Markdown 导出。
+- **Power Systems**：统一多账号与 OS 密钥链（macOS Keychain / Windows CredMan / Linux Secret Service / SSH 远端）、非 TUN HTTP `CONNECT` + `socks5/socks5h` 代理、SSH 远端遥测 Worker 与 WSL2 CDP 中继、WebDAV 两阶段校验同步、4 协议 AI 助手、外部 Subagent 编排器（Codex / Claude Code / Custom API / Companion Mod + `agentapi` 唤醒）、离线 Office（`.xlsx`/`.csv`/`.docx`）与沙箱 HTML 预览、原生会话分支 / 编辑重发 / Markdown 导出。
 
 ---
 

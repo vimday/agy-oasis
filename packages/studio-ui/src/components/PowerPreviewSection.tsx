@@ -31,7 +31,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
       if (res.ok && Array.isArray(res.files)) setFiles(res.files);
       else if (res.error) onStatus(res.error);
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Failed to list office files');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.officeListFailed', 'Failed to list office files'));
     }
   };
 
@@ -55,7 +55,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
         setSheetRows([]);
         setTotalRows(0);
         const res = await studioApi.previewDocx(filePath);
-        setDocxText(res.textPreview || '(Empty document)');
+        setDocxText(res.textPreview || t('oasis.power.emptyDocument', '(Empty document)'));
       } else {
         const res = await studioApi.previewSpreadsheet(filePath, { query, sheetIndex: nextSheet, rowOffset: 0, rowLimit: nextLimit });
         setSheets(res.sheets ?? []);
@@ -64,7 +64,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
         setTotalRows(res.matchedRows ?? res.totalRows ?? (res.rows?.length ?? 0));
       }
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Preview failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.previewFailed', 'Preview failed'));
     }
   };
 
@@ -79,19 +79,19 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
   };
 
   const launchHtml = async () => {
-    if (!htmlPath.trim()) { onStatus('Enter an absolute path to a local .html or .htm file.'); return; }
+    if (!htmlPath.trim()) { onStatus(t('oasis.power.localHtmlPathRequired', 'Enter an absolute path to a local .html or .htm file.')); return; }
     try {
       const res = await studioApi.registerLocalHtml(htmlPath.trim());
       const resolvedUrl = res.url || res.urlPath || '';
       if (resolvedUrl) {
         setJailUrl(resolvedUrl);
         setJailToken(res.token ?? '');
-        onStatus(`Jailed preview ready at ${resolvedUrl}`);
+        onStatus(t('oasis.power.jailedPreviewReady', 'Jailed preview ready at {url}', { url: resolvedUrl }));
       } else {
-        onStatus(res.error ?? 'Unable to register local HTML');
+        onStatus(res.error ?? t('oasis.power.localHtmlRegisterFailed', 'Unable to register local HTML'));
       }
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Unable to register local HTML');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.localHtmlRegisterFailed', 'Unable to register local HTML'));
     }
   };
 
@@ -101,9 +101,9 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
       await studioApi.revokeHtmlPreview(jailToken);
       setJailUrl('');
       setJailToken('');
-      onStatus('Local HTML preview link revoked');
+      onStatus(t('oasis.power.localHtmlRevoked', 'Local HTML preview link revoked'));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Failed to revoke link');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.revokeFailed', 'Failed to revoke link'));
     }
   };
 
@@ -178,7 +178,9 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
           )}
           {sheetCols.length === 0 || sheetRows.length === 0 ? (
             <div class="oasis-muted" style={{ padding: '6px 0' }}>
-              {filterText ? `No rows matched "${filterText}".` : 'No rows to display.'}
+              {filterText
+                ? t('oasis.power.noRowsMatched', 'No rows matched "{filter}".', { filter: filterText })
+                : t('oasis.power.noRows', 'No rows to display.')}
             </div>
           ) : (
             <>
@@ -196,13 +198,13 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
               </table>
               {hasMoreRows && (
                 <div class="oasis-between" style={{ paddingTop: '6px' }}>
-                  <span class="oasis-muted oasis-mono">Showing {sheetRows.length} of {totalRows} rows</span>
+                  <span class="oasis-muted oasis-mono">{t('oasis.power.showingRows', 'Showing {shown} of {total} rows', { shown: sheetRows.length, total: totalRows })}</span>
                   <button
                     type="button"
                     class="oasis-btn sm"
                     onClick={() => void openFile(selectedFile, filterText, sheetIndex, rowLimit + 60)}
                   >
-                    Show more rows
+                    {t('oasis.power.showMoreRows', 'Show more rows')}
                   </button>
                 </div>
               )}
@@ -218,7 +220,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
       )}
 
       <div class="oasis-item box">
-        <strong style={{ fontSize: '11.5px' }}>Sandboxed Local HTML Preview (127.0.0.1 Token Jail)</strong>
+        <strong style={{ fontSize: '11.5px' }}>{t('oasis.power.localHtmlTitle', 'Sandboxed Local HTML Preview (127.0.0.1 Token Jail)')}</strong>
         <div class="oasis-row">
           <input
             class="oasis-input"
@@ -227,13 +229,13 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
             value={htmlPath}
             onInput={(e) => setHtmlPath((e.target as HTMLInputElement).value)}
           />
-          <button type="button" class="oasis-btn sm" onClick={() => void launchHtml()}>Create Jailed Link</button>
+          <button type="button" class="oasis-btn sm" onClick={() => void launchHtml()}>{t('oasis.power.createJailedLink', 'Create Jailed Link')}</button>
         </div>
         {jailUrl && (
           <div class="oasis-between oasis-mono" style={{ fontSize: '11px' }}>
             <span class="oasis-truncate">{jailUrl}</span>
             <div class="oasis-row" style={{ gap: '4px' }}>
-              <a class="oasis-btn sm primary" href={jailUrl} target="_blank" rel="noreferrer">Open Preview</a>
+              <a class="oasis-btn sm primary" href={jailUrl} target="_blank" rel="noreferrer">{t('oasis.power.openPreview', 'Open Preview')}</a>
               {jailToken && (
                 <button type="button" class="oasis-btn sm danger" onClick={() => void revokeHtml()}>
                   {t('oasis.power.revokePreview', 'Revoke')}

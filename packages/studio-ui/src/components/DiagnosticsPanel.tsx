@@ -43,21 +43,26 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
   const [category, setCategory] = useState<'all' | DiagnosticCategory>('all');
   const [snap, setSnap] = useState<DiagnosticsSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadSeqRef = useRef(0);
 
   const load = async (cat: 'all' | DiagnosticCategory) => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
+    setErrorMsg('');
     try {
       const res = await studioApi.getDiagnostics({
         limit: 50,
         ...(cat !== 'all' ? { category: cat } : {}),
       });
-      setSnap(res);
-    } catch {
-      // Keep last known snapshot on transient error
+      if (seq === loadSeqRef.current) setSnap(res);
+    } catch (err) {
+      // Keep last known snapshot on transient error, but surface why it is stale.
+      if (seq === loadSeqRef.current) setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   };
 
@@ -95,7 +100,7 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         <div class="oasis-row" style={{ gap: '4px' }}>
           <select
             class="oasis-select"
-            aria-label="Diagnostic category"
+            aria-label={t('oasis.diagnostics.categoryAria', 'Diagnostic category')}
             style={{ width: '94px', padding: '3px 6px', fontSize: '11px' }}
             value={category}
             onChange={(e) => setCategory((e.target as HTMLSelectElement).value as 'all' | DiagnosticCategory)}
@@ -127,6 +132,11 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         </div>
       )}
 
+      {errorMsg && (
+        <div class="oasis-toast-bar" role="alert">
+          <span class="oasis-truncate" title={errorMsg}>{errorMsg}</span>
+        </div>
+      )}
       {events.length === 0 ? (
         <div class="oasis-muted">{t('oasis.diagnostics.empty', 'No diagnostic events recorded.')}</div>
       ) : (

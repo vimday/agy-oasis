@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,8 +94,11 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       ['--probe'],
     );
 
-    const verbose = flags.has('--verbose') || flags.has('-V');
+    const verbose = flags.has('--verbose') || flags.has('-V') || flags.has('-v');
     const diagnostics = verbose || flags.has('--json') ? await fetchLiveDiagnostics(live) : null;
+    const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
+    let spoolBytes = 0;
+    try { spoolBytes = existsSync(paths.spoolPath) ? statSync(paths.spoolPath).size : 0; } catch {}
 
     const report = {
       ok: nodeOk && dbOk,
@@ -108,6 +111,8 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       pluginInstalled,
       daemonAlive: Boolean(live),
       daemonPort: live?.port ?? null,
+      hooksSockReady,
+      spoolBytes,
       cdpDebugPort: cdpPort,
       nativeHookAvailable: nativeHook.ok,
       nativeHookPath: nativeHook.path,
@@ -127,6 +132,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       io.stdout(`  SQLite Schema  : v${report.dbMigrationVersion} (${dbOk ? 'OK' : 'ERROR'})\n`);
       io.stdout(`  Plugin Install : ${pluginInstalled ? `installed [${installedPluginDir}]` : 'not installed (run agy-oasis install)'}\n`);
       io.stdout(`  Sidecar Daemon : ${live ? `LIVE on 127.0.0.1:${live.port} (pid ${live.pid})` : 'offline (CLI headless ready)'}\n`);
+      io.stdout(`  Hooks IPC      : ${hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent'} · spool.jsonl ${spoolBytes} B\n`);
       io.stdout(`  CDP Debug Port : ${cdpPort ? `127.0.0.1:${cdpPort}` : 'unavailable (Sidecar-only mode)'}\n`);
       io.stdout(`  Native C Hook  : ${nativeHook.ok ? `ready (<0.3ms) [${nativeHook.path}]` : 'JS fallback active'}\n`);
       io.stdout(`  Audio Helper   : ${audioComp.ok ? `CoreAudio ready [${audioComp.path}]` : 'WebAudio fallback'}\n`);
@@ -192,6 +198,7 @@ export function cmdInstallScript(mode: 'install' | 'uninstall', args: string[], 
   const here = dirname(fileURLToPath(import.meta.url));
   const ext = process.platform === 'win32' ? 'ps1' : 'sh';
   const candidates = [
+    join(here, `../scripts/${mode}.${ext}`),
     join(here, `../../scripts/${mode}.${ext}`),
     join(here, `../../../scripts/${mode}.${ext}`),
     join(process.cwd(), `scripts/${mode}.${ext}`),

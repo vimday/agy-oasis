@@ -337,7 +337,9 @@ export class StageRuntime {
   private readonly onWindowResize = (): void => { this.scheduleResizeNotify(); };
   private readonly onNavigationChange = (): void => { if (this.disposed) return; this.floating.closeAll(false); this.runRemountPass(); };
   private readonly onGlobalKeydown = (e: KeyboardEvent): void => {
-    if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey || e.isComposing) return;
+    if (e.isComposing) return;
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') { if (this.nativePageController?.isOpen()) { e.preventDefault(); this.commandPaletteController?.toggle(); } return; }
+    if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyO') { e.preventDefault(); this.popoverController?.toggle(null); }
     else if (e.code === 'KeyK') { e.preventDefault(); this.commandPaletteController?.toggle(); }
     else if (e.code === 'KeyM') { e.preventDefault(); this.toggleMute(); }

@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.13.x'
           cache: 'npm'
 
       - name: Install dependencies
@@ -40,6 +40,39 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: bash native/hook-probe/build.sh
+
+      - name: Build & smoke native C hook probe (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $candidates = @()
+          $clang = Get-Command clang -ErrorAction SilentlyContinue
+          if ($clang) { $candidates += $clang.Source }
+          $candidates += 'C:\Program Files\LLVM\bin\clang.exe'
+          $gcc = Get-Command gcc -ErrorAction SilentlyContinue
+          if ($gcc) { $candidates += $gcc.Source }
+          $cc = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $cc) { Write-Host 'No clang/gcc on runner; skipping Windows C hook build.'; exit 0 }
+          New-Item -ItemType Directory -Force -Path native\hook-probe\dist | Out-Null
+          $exe = Join-Path (Get-Location) 'native\hook-probe\dist\agy-oasis-hook.exe'
+          & $cc -std=c11 -O2 -Wall -Wextra -Werror native/hook-probe/agy-oasis-hook.c -o $exe
+          if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
+          $probe = & $exe --probe
+          if ($probe -notmatch '"ok":true') { throw "Unexpected --probe output: $probe" }
+          $tmp = Join-Path $env:RUNNER_TEMP 'oasis-hook-smoke'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $env:AGY_OASIS_HOME = $tmp
+          Remove-Item Env:AGY_OASIS_UDP_PORT -ErrorAction SilentlyContinue
+          '{"hookEventName":"PostToolUse","conversationId":"win-smoke","error":"boost \ud83d\ude00","toolCall":{"name":"run_command","id":"tc-1"}}' |
+            & $exe | Out-Null
+          $spool = Join-Path $tmp 'spool.jsonl'
+          if (-not (Test-Path $spool)) { throw 'Expected spool.jsonl on Windows pipe fallback' }
+          $ev = Get-Content -Encoding utf8 $spool | Select-Object -Last 1 | ConvertFrom-Json
+          $expectedError = "boost $([char]::ConvertFromUtf32(0x1F600))"
+          if ($ev.conversationId -ne 'win-smoke' -or $ev.error -ne $expectedError -or $ev.toolCall.name -ne 'run_command') {
+            throw "Bad spooled envelope: $($ev | ConvertTo-Json -Compress)"
+          }
+          Write-Host 'PASS: Windows native C hook probe + surrogate-pair spool smoke'
 
       - name: Build macOS AudioCompanion
         if: runner.os == 'macOS'

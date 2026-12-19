@@ -19,7 +19,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
   const [event, setEvent] = useState<RuleEntry['event']>('Stop');
   const [matchTool, setMatchTool] = useState('');
   const [action, setAction] = useState<RuleEntry['action']>('chime');
-  const [value, setValue] = useState('Completion chime');
+  const [value, setValue] = useState(() => t('oasis.atelier.defaultRuleValue', 'Completion chime'));
   const [sceneJson, setSceneJson] = useState('');
   const [showImport, setShowImport] = useState(false);
   const [status, setStatus] = useState('');
@@ -28,9 +28,9 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
     onLocalPatch({ rules: next });
     try {
       await studioApi.saveRules(next);
-      setStatus(`Saved ${next.length} rule(s)`);
+      setStatus(t('oasis.atelier.rulesSaved', 'Saved {n} rule(s)', { n: next.length }));
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Rule save failed');
+      setStatus(err instanceof Error ? err.message : t('oasis.atelier.ruleSaveFailed', 'Rule save failed'));
     }
   };
 
@@ -56,7 +56,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
   };
 
   const exportScene = async () => {
-    setStatus('Exporting settings JSON…');
+    setStatus(t('oasis.atelier.exportingSettings', 'Exporting settings JSON…'));
     try {
       const res = await studioApi.callRpc<{ json: string }>('settings.export', {});
       const json = res.data?.json ?? JSON.stringify({ scene: snapshot.scene, theme: snapshot.theme, rules: snapshot.rules }, null, 2);
@@ -67,9 +67,9 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       a.download = `oasis-settings-${snapshot.scene}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus('Exported settings JSON');
+      setStatus(t('oasis.atelier.exportedSettings', 'Exported settings JSON'));
     } catch {
-      setStatus('Export failed');
+      setStatus(t('oasis.atelier.exportFailed', 'Export failed'));
     }
   };
 
@@ -77,13 +77,15 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
     if (!sceneJson.trim()) return;
     try {
       const res = await studioApi.callRpc('settings.import', { json: sceneJson });
-      setStatus(res.ok ? 'Imported settings configuration' : res.error?.message ?? 'Invalid settings JSON');
+      setStatus(res.ok
+        ? t('oasis.atelier.importedSettings', 'Imported settings configuration')
+        : res.error?.message ?? t('oasis.atelier.invalidSettingsJson', 'Invalid settings JSON'));
       if (res.ok) {
         setShowImport(false);
         setSceneJson('');
       }
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Import failed');
+      setStatus(err instanceof Error ? err.message : t('oasis.atelier.importFailed', 'Import failed'));
     }
   };
 
@@ -94,11 +96,11 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
         <div class="oasis-row">
           <button type="button" class="oasis-btn sm" onClick={() => void exportScene()}>
             <IconDownload size={12} />
-            {t('oasis.atelier.exportScene', 'Export Scene JSON')}
+            {t('oasis.action.export', 'Export')} JSON
           </button>
           <button type="button" class="oasis-btn sm" onClick={() => setShowImport((v) => !v)}>
             <IconUpload size={12} />
-            {t('oasis.atelier.importScene', 'Import Scene')}
+            {t('oasis.action.import', 'Import')} JSON
           </button>
         </div>
       </div>
@@ -107,13 +109,13 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
         <div class="oasis-item">
           <textarea
             class="oasis-textarea"
-            placeholder='Paste exported Oasis scene JSON here...'
+            placeholder={t('oasis.atelier.sceneJsonPlaceholder', 'Paste exported Oasis settings JSON here...')}
             value={sceneJson}
             onInput={(e) => setSceneJson((e.target as HTMLTextAreaElement).value)}
           />
           <div class="oasis-row">
             <button type="button" class="oasis-btn sm primary" onClick={() => void importScene()}>
-              {t('oasis.action.apply', 'Apply Scene JSON')}
+              {t('oasis.action.apply', 'Apply')}
             </button>
             <button type="button" class="oasis-btn sm" onClick={() => setShowImport(false)}>
               {t('oasis.action.cancel', 'Cancel')}
@@ -123,23 +125,23 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       )}
 
       <div class="oasis-grid-2x2">
-        <select class="oasis-select" aria-label="Hook event" value={event} onChange={(e) => setEvent((e.target as HTMLSelectElement).value as RuleEntry['event'])}>
+        <select class="oasis-select" aria-label={t('oasis.atelier.hookEventAria', 'Hook event')} value={event} onChange={(e) => setEvent((e.target as HTMLSelectElement).value as RuleEntry['event'])}>
           {HOOK_EVENTS.map((ev) => <option key={ev} value={ev}>{ev}</option>)}
         </select>
         <input
           class="oasis-input"
-          placeholder="Tool regex (e.g. run_command)"
+          placeholder={t('oasis.atelier.toolRegexPlaceholder', 'Tool regex (e.g. run_command)')}
           value={matchTool}
           onInput={(e) => setMatchTool((e.target as HTMLInputElement).value)}
         />
-        <select class="oasis-select" aria-label="Rule action" value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
+        <select class="oasis-select" aria-label={t('oasis.atelier.ruleActionAria', 'Rule action')} value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
           {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
         <div class="oasis-row" style={{ flexWrap: 'nowrap' }}>
           <input
             class="oasis-input"
             style={{ flex: 1, minWidth: 0 }}
-            placeholder="Label / notification / scene..."
+            placeholder={t('oasis.atelier.ruleValuePlaceholder', 'Label / notification / scene...')}
             value={value}
             onInput={(e) => setValue((e.target as HTMLInputElement).value)}
           />
@@ -150,7 +152,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       </div>
 
       {snapshot.rules.length === 0 ? (
-        <div class="oasis-muted">No reactive rules configured yet.</div>
+        <div class="oasis-muted">{t('oasis.atelier.noRules', 'No reactive rules configured yet.')}</div>
       ) : (
         <div class="oasis-col" style={{ gap: '6px' }}>
           {snapshot.rules.map((r) => (
@@ -165,7 +167,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
                   <button type="button" class="oasis-btn sm" onClick={() => toggleRule(r.id)}>
                     {r.enabled ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
                   </button>
-                  <button type="button" class="oasis-btn sm danger" aria-label="Delete rule" onClick={() => deleteRule(r.id)}>
+                  <button type="button" class="oasis-btn sm danger" aria-label={t('oasis.atelier.deleteRuleAria', 'Delete rule')} onClick={() => deleteRule(r.id)}>
                     <IconTrash size={12} />
                   </button>
                 </div>

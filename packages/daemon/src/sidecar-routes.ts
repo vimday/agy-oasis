@@ -32,6 +32,7 @@ export interface SidecarRouteContext {
   diagnostics?: DiagnosticsRing;
   getDiagnosticsGauges?: () => Record<string, number>;
   getServerInfo?: () => ServerInfo | null;
+  getWorkspaceRoots?: () => string[];
   startedAtMs?: number;
   onProxyUpdated?: () => void;
   attachSseClient: (req: IncomingMessage, res: ServerResponse) => void;
@@ -44,7 +45,12 @@ export interface SidecarRouteContext {
 }
 
 export function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
   res.end(JSON.stringify(payload));
 }
 
@@ -126,7 +132,8 @@ export async function handleAuthenticatedRoute(
   if (req.method === 'POST' && url.pathname === '/api/preview/html') {
     const body = await readJsonBody(req);
     try {
-      const reg = ctx.htmlJail.register(String(body.filePath ?? ''));
+      const allowedRoots = ctx.getWorkspaceRoots?.() ?? [];
+      const reg = ctx.htmlJail.register(String(body.filePath ?? ''), { allowedRoots });
       const info = ctx.getServerInfo?.();
       const origin = info ? `http://${info.host}:${info.port}` : `http://127.0.0.1:${url.port || 0}`;
       return sendJson(res, 200, { ok: true, ...reg, url: `${origin}${reg.urlPath}` });

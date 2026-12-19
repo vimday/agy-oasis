@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { closeSync, constants, createReadStream, fstatSync, lstatSync, openSync, realpathSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { homedir } from 'node:os';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
@@ -30,8 +31,19 @@ interface JailEntry {
 const isValidSegment = (s: string): boolean =>
   Boolean(s) && s !== '.' && s !== '..' && !/[\0/\\]/.test(s);
 
+const normPath = (p: string): string => (process.platform === 'win32' ? p.toLowerCase() : p);
+
+const resolveCanonicalHome = (): string => {
+  const raw = homedir();
+  try {
+    return realpathSync.native(raw);
+  } catch {
+    return raw;
+  }
+};
+
 const isInsideRoot = (root: string, target: string): boolean => {
-  const rel = relative(root, target);
+  const rel = relative(normPath(root), normPath(target));
   return Boolean(rel) && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 };
 
@@ -57,17 +69,30 @@ export class LocalHtmlPreviewJail {
     }
   }
 
-  register(rawPath: string): { token: string; entryFile: string; urlPath: string } {
+  register(rawPath: string, opts: { allowedRoots?: readonly string[] } = {}): { token: string; entryFile: string; urlPath: string } {
     if (!rawPath || rawPath.includes('\0')) throw new Error('Choose a local HTML file');
     const filePath = /^file:\/\//i.test(rawPath) ? fileURLToPath(rawPath) : rawPath;
     if (!isAbsolute(filePath) || !/\.html?$/i.test(extname(filePath))) {
       throw new Error('Choose an absolute path to a local .html or .htm file');
     }
     const rootDir = realpathSync.native(dirname(filePath));
+    const homeDir = resolveCanonicalHome();
+    const rootNorm = normPath(rootDir);
+    const homeNorm = normPath(homeDir);
+    if (rootNorm === homeNorm || dirname(rootNorm) === rootNorm || homeNorm.startsWith(rootNorm + sep)) {
+      throw new Error('Move the HTML file into a project subfolder — previewing directly from home or filesystem root is blocked');
+    }
     const realFile = realpathSync.native(filePath);
+    const allowedRoots = (opts.allowedRoots ?? []).filter(Boolean);
+    if (allowedRoots.length > 0) {
+      const insideAllowed = allowedRoots.some((root) => {
+        try { return isInsideRoot(realpathSync.native(root), realFile); } catch { return false; }
+      });
+      if (!insideAllowed) throw new Error('HTML preview target must be inside the active workspace');
+    }
     const entryFile = basename(realFile);
     const st = lstatSync(realFile);
-    if (!st.isFile() || st.size > this.maxBytes || relative(rootDir, dirname(realFile))) {
+    if (!st.isFile() || st.size > this.maxBytes || relative(rootNorm, normPath(dirname(realFile)))) {
       throw new Error('HTML preview target must be a regular file within size limit');
     }
     const token = randomBytes(16).toString('hex');

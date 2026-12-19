@@ -34,17 +34,17 @@ const ENTITY_MODES: Array<{ id: EntityMode; key: OasisMessageKey; fallback: stri
   { id: 'hybrid', key: 'oasis.stage.hybrid', fallback: 'Hybrid' },
 ];
 
-const ARCHETYPES: Array<{ id: InstrumentArchetype; label: string }> = [
-  { id: 'orbital-core', label: 'Orbital Core' },
-  { id: 'kanso-origami', label: 'Kanso Origami' },
-  { id: 'dot-matrix', label: 'Dot Matrix' },
-  { id: 'progress-orb', label: 'Progress Orb' },
+const ARCHETYPES: Array<{ id: InstrumentArchetype; key: OasisMessageKey; fallback: string }> = [
+  { id: 'orbital-core', key: 'oasis.stage.orbitalCore', fallback: 'Orbital Core' },
+  { id: 'kanso-origami', key: 'oasis.stage.kansoOrigami', fallback: 'Kanso Origami' },
+  { id: 'dot-matrix', key: 'oasis.stage.dotMatrix', fallback: 'Dot Matrix' },
+  { id: 'progress-orb', key: 'oasis.stage.progressOrb', fallback: 'Progress Orb' },
 ];
 
-const ORIGAMI_FORMS: Array<{ id: OrigamiForm; label: string }> = [
-  { id: 'cat', label: 'Cat' },
-  { id: 'crane', label: 'Crane' },
-  { id: 'fox', label: 'Fox' },
+const ORIGAMI_FORMS: Array<{ id: OrigamiForm; key: OasisMessageKey; fallback: string }> = [
+  { id: 'cat', key: 'oasis.origami.cat', fallback: 'Cat' },
+  { id: 'crane', key: 'oasis.origami.crane', fallback: 'Crane' },
+  { id: 'fox', key: 'oasis.origami.fox', fallback: 'Fox' },
 ];
 
 export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostActions, t }: StageControlsTabProps) {
@@ -61,7 +61,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
   const handleVoice = async (voice: AcousticVoice) => {
     onLocalPatch({ voice });
     try { await studioApi.setVoice(voice); }
-    catch (err) { setStatus(err instanceof Error ? err.message : 'Voice update failed'); }
+    catch (err) { setStatus(err instanceof Error ? err.message : t('oasis.stage.voiceUpdateFailed', 'Voice update failed')); }
   };
 
   const handleSensory = async (patch: StudioSensoryPatch) => {
@@ -90,7 +90,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
       await studioApi.setSensory(patch);
     } catch (err) {
       if (prevSensory) onLocalPatch({ sensory: prevSensory });
-      setStatus(err instanceof Error ? err.message : 'Stage update failed');
+      setStatus(err instanceof Error ? err.message : t('oasis.stage.stageUpdateFailed', 'Stage update failed'));
     }
   };
 
@@ -106,9 +106,10 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
       surfaceChroma: seed.surfaceChroma,
       warmth: seed.warmth,
     };
-    onLocalPatch({ theme: { ...snapshot.theme, ...themePatch } });
+    onLocalPatch({ theme: { ...snapshot.theme, ...themePatch, applyToHost: true } });
     try {
-      await studioApi.updateTheme({ ...themePatch, mode: seed.mode });
+      // Quick "Vibe" actions are explicit apply intents (matches Command Palette & Scene Popover).
+      await studioApi.updateTheme({ ...themePatch, mode: seed.mode, applyToHost: true, enabled: true });
       await handleSensory(
         vibe === 'spacewalk'
           ? { pianoMode: 'spacewalk', pianoMelodyTrack: 'antigravity' }
@@ -116,7 +117,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
       );
       setStatus(vibe === 'spacewalk' ? t('oasis.stage.vibeSpacewalk', 'Spacewalk Vibe') : t('oasis.stage.vibeCyberpunk', 'Cyberpunk Vibe'));
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Vibe update failed');
+      setStatus(err instanceof Error ? err.message : t('oasis.stage.vibeUpdateFailed', 'Vibe update failed'));
     }
   };
 
@@ -180,7 +181,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
             <div class="oasis-seg" role="group" aria-label={t('oasis.stage.archetype', 'Instrument Archetype')} style={{ flexWrap: 'wrap' }}>
               {ARCHETYPES.map((a) => (
                 <button key={a.id} type="button" data-active={String(archetype === a.id)} onClick={() => void handleSensory({ instrumentArchetype: a.id })}>
-                  {a.label}
+                  {t(a.key, a.fallback)}
                 </button>
               ))}
             </div>
@@ -193,7 +194,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
             <div class="oasis-seg" role="group" aria-label={t('oasis.atelier.origamiForm', 'Origami Form')}>
               {ORIGAMI_FORMS.map((f) => (
                 <button key={f.id} type="button" data-active={String(origamiForm === f.id)} onClick={() => void handleSensory({ origamiForm: f.id })}>
-                  {f.label}
+                  {t(f.key, f.fallback)}
                 </button>
               ))}
             </div>
@@ -210,7 +211,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
                 void handleSensory({ activeEntityPackId: v || null });
               }}
             >
-              <option value="">Built-in Companion</option>
+              <option value="">{t('oasis.stage.builtinCompanion', 'Built-in Companion')}</option>
               {entityPacks.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} (v{p.version})</option>
               ))}
@@ -264,7 +265,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
                 onChange={(e) => void handleSensory({ perimeterRing: (e.target as HTMLInputElement).checked })}
               />
               <span class="oasis-switch-track" aria-hidden="true" />
-              <span>Perimeter Ring</span>
+              <span>{t('oasis.stage.perimeterRing', 'Perimeter Ring')}</span>
             </label>
             <label class="oasis-switch">
               <input
@@ -273,7 +274,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, hostA
                 onChange={(e) => void handleSensory({ desktopRelay: (e.target as HTMLInputElement).checked })}
               />
               <span class="oasis-switch-track" aria-hidden="true" />
-              <span>Desktop Relay</span>
+              <span>{t('oasis.stage.desktopRelay', 'Desktop Relay')}</span>
             </label>
           </div>
         </div>

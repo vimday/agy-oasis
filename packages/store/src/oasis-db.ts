@@ -34,7 +34,9 @@ import type {
 
 export function resolveOasisHome(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.AGY_OASIS_HOME?.trim();
-  return override ? resolve(override) : join(homedir(), '.gemini', 'oasis');
+  if (override) return resolve(override);
+  const userHome = env.HOME?.trim() || env.USERPROFILE?.trim() || homedir();
+  return join(userHome, '.gemini', 'oasis');
 }
 
 export function resolveOasisDbPath(env: NodeJS.ProcessEnv = process.env): string {

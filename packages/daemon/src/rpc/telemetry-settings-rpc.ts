@@ -309,14 +309,15 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   }));
   registerTypedRpc(registry, 'runtime.getStatus', () => {
     const baseDir = dirname(fileURLToPath(import.meta.url));
-    const hookBin = process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook';
-    const hasNative = existsSync(join(baseDir, '../../../bin', hookBin));
-    const cdp = deps.getTargetManager()?.getHealth();
-    return {
-      server: deps.getServerInfo(),
-      cdpConnected: Boolean(cdp?.connectedHubs),
-      hookProbeMode: hasNative ? 'native-c' : 'js-fallback',
+    const hasNative = existsSync(join(baseDir, '../../../bin', process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook'));
+    const info = deps.getServerInfo();
+    const server = info && {
+      host: info.host, port: info.port, pid: info.pid, owner: info.owner, version: info.version, startedAt: info.startedAt,
+      ...(info.udsPath ? { udsPath: info.udsPath } : {}), ...(info.udpPort ? { udpPort: info.udpPort } : {}),
+      ...(info.namedPipePath ? { namedPipePath: info.namedPipePath } : {}), ...(info.webUiUrl ? { webUiUrl: info.webUiUrl } : {}),
     };
+    const cdp = deps.getTargetManager()?.getHealth();
+    return { server: server || null, cdpConnected: Boolean(cdp?.connectedHubs), hookProbeMode: hasNative ? 'native-c' : 'js-fallback' };
   });
   registerTypedRpc(registry, 'runtime.getDoctor', () => ({
     checks: [

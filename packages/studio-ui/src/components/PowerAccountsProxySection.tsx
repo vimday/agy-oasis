@@ -46,27 +46,27 @@ export function PowerAccountsProxySection({
   }, [snapshot.accountsAutoSwitch?.enabled, snapshot.accountsAutoSwitch?.thresholdPct]);
 
   const captureAccount = async () => {
-    onStatus('Capturing active OS credential…');
+    onStatus(t('oasis.power.capturingCredential', 'Capturing active OS credential…'));
     try {
       const res = await studioApi.captureAccount(captureLabel.trim() || undefined, captureEmail.trim() || undefined);
       setCaptureLabel('');
       setCaptureEmail('');
-      onStatus(res.ok ? 'Captured active account into vault' : res.error ?? 'Capture failed');
+      onStatus(res.ok ? t('oasis.power.capturedAccount', 'Captured active account into vault') : res.error ?? t('oasis.power.captureFailed', 'Capture failed'));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Capture failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.captureFailed', 'Capture failed'));
     }
   };
 
   const switchAccount = async (id: string, label: string) => {
     try {
       const res = await studioApi.switchAccount(id);
-      if (!res.ok) { onStatus(res.error ?? 'Switch failed'); return; }
+      if (!res.ok) { onStatus(res.error ?? t('oasis.power.switchFailed', 'Switch failed')); return; }
       const msg = res.deferred
         ? t('oasis.power.switchQueued', 'Switch queued; relaunch required')
-        : (res.message ?? `Switched to ${label}`);
+        : (res.message ?? t('oasis.power.switchedTo', 'Switched to {label}', { label }));
       onStatus(`${label}: ${msg}`);
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Switch failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.switchFailed', 'Switch failed'));
     }
   };
 
@@ -75,9 +75,9 @@ export function PowerAccountsProxySection({
     setConfirmDeleteAcctId(null);
     try {
       await studioApi.deleteAccount(id);
-      onStatus(`Removed ${label}`);
+      onStatus(t('oasis.power.removedAccount', 'Removed {label}', { label }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Delete failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.deleteFailed', 'Delete failed'));
     }
   };
 
@@ -95,15 +95,17 @@ export function PowerAccountsProxySection({
           cooldownMinutes: snapshot.accountsAutoSwitch?.cooldownMinutes ?? 2,
         },
       });
-      onStatus(`Auto-Switch ${nextEnabled ? 'On' : 'Off'} (${clamped}% 5h)`);
+      onStatus(t('oasis.power.autoSwitchSummary', 'Auto-Switch {state} ({pct}% 5h)', {
+        state: nextEnabled ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off'), pct: clamped,
+      }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Account config update failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.accountConfigFailed', 'Account config update failed'));
     }
   };
 
   const saveProxy = async (enabled: boolean, nextDisableHttp2 = disableHttp2) => {
     const trimmed = proxyUrl.trim();
-    if (enabled && !trimmed) { onStatus('Enter a proxy URL (e.g. http://127.0.0.1:7890) before saving.'); return; }
+    if (enabled && !trimmed) { onStatus(t('oasis.power.proxyUrlRequired', 'Enter a proxy URL (e.g. http://127.0.0.1:7890) before saving.')); return; }
     try {
       await studioApi.saveProxy({ enabled, url: trimmed, bypassList, disableHttp2: nextDisableHttp2 });
       proxyDirtyRef.current = false;
@@ -117,14 +119,14 @@ export function PowerAccountsProxySection({
           runtimeStatus: enabled ? 'pending-relaunch' : 'direct',
         },
       });
-      onStatus(enabled ? t('oasis.power.pendingRelaunch', 'Pending Relaunch') : 'Proxy disabled');
+      onStatus(enabled ? t('oasis.power.pendingRelaunch', 'Pending Relaunch') : t('oasis.power.proxyDisabled', 'Proxy disabled'));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Proxy save failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.proxySaveFailed', 'Proxy save failed'));
     }
   };
 
   const detectProxy = async () => {
-    onStatus('Detecting system proxy…');
+    onStatus(t('oasis.power.detectingSystemProxy', 'Detecting system proxy…'));
     try {
       const res = await studioApi.detectSystemProxy();
       const d = res.data?.detected;
@@ -132,24 +134,26 @@ export function PowerAccountsProxySection({
         const nextUrl = `${d.mode}://${d.host}:${d.port}`;
         proxyDirtyRef.current = true;
         setProxyUrl(nextUrl);
-        onStatus(`Detected ${nextUrl} (${res.data?.source ?? 'system'})`);
+        onStatus(t('oasis.power.detectedProxy', 'Detected {url} ({source})', { url: nextUrl, source: res.data?.source ?? 'system' }));
       } else {
-        onStatus('No active system proxy detected');
+        onStatus(t('oasis.power.noSystemProxy', 'No active system proxy detected'));
       }
     } catch {
-      onStatus('System proxy detection failed');
+      onStatus(t('oasis.power.detectProxyFailed', 'System proxy detection failed'));
     }
   };
 
   const probeProxy = async () => {
     const trimmed = proxyUrl.trim();
-    if (!trimmed) { onStatus('Enter a proxy URL before probing.'); return; }
-    onStatus('Probing proxy connectivity…');
+    if (!trimmed) { onStatus(t('oasis.power.proxyUrlRequiredProbe', 'Enter a proxy URL before probing.')); return; }
+    onStatus(t('oasis.power.probingProxy', 'Probing proxy connectivity…'));
     try {
       const res = await studioApi.probeProxy(trimmed);
-      onStatus(res.ok ? `Proxy reachable (${res.latencyMs ?? 0}ms)` : `Probe failed: ${res.error ?? 'unreachable'}`);
+      onStatus(res.ok
+        ? t('oasis.power.proxyReachable', 'Proxy reachable ({ms}ms)', { ms: res.latencyMs ?? 0 })
+        : t('oasis.power.probeFailed', 'Probe failed: {error}', { error: res.error ?? t('oasis.power.unreachable', 'unreachable') }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Probe error');
+      onStatus(err instanceof Error ? err.message : t('oasis.power.probeError', 'Probe error'));
     }
   };
 
@@ -194,7 +198,7 @@ export function PowerAccountsProxySection({
             </button>
           </div>
           {snapshot.accounts.length === 0 ? (
-            <div class="oasis-muted">No accounts stored yet. Capture the active OS keychain slot above.</div>
+            <div class="oasis-muted">{t('oasis.power.noAccounts', 'No accounts stored yet. Capture the active OS keychain slot above.')}</div>
           ) : (
             <div class="oasis-col" style={{ gap: '2px' }}>
               {snapshot.accounts.map((a) => (
@@ -227,7 +231,7 @@ export function PowerAccountsProxySection({
                 <input
                   type="number"
                   class="oasis-input"
-                  aria-label="Auto-switch quota threshold percent"
+                  aria-label={t('oasis.power.autoSwitchThresholdAria', 'Auto-switch quota threshold percent')}
                   style={{ width: '58px' }}
                   min="1"
                   max="50"
@@ -256,7 +260,7 @@ export function PowerAccountsProxySection({
           </div>
           <div class="oasis-grid-2x2">
             <input class="oasis-input" placeholder="http://127.0.0.1:7890" value={proxyUrl} onInput={(e) => { proxyDirtyRef.current = true; setProxyUrl((e.target as HTMLInputElement).value); }} />
-            <input class="oasis-input" placeholder="Bypass (localhost,127.0.0.1)" value={bypassList} onInput={(e) => { proxyDirtyRef.current = true; setBypassList((e.target as HTMLInputElement).value); }} />
+            <input class="oasis-input" placeholder={t('oasis.power.bypassPlaceholder', 'Bypass (localhost,127.0.0.1)')} value={bypassList} onInput={(e) => { proxyDirtyRef.current = true; setBypassList((e.target as HTMLInputElement).value); }} />
           </div>
           <div class="oasis-row">
             <button type="button" class="oasis-btn sm primary" onClick={() => void saveProxy(true)}>{t('oasis.action.save', 'Save')}</button>
@@ -273,12 +277,16 @@ export function PowerAccountsProxySection({
                 else proxyDirtyRef.current = true;
               }}
             >
-              HTTP/2: {disableHttp2 ? t('oasis.state.off', 'Off') : 'Auto'}
+              HTTP/2: {disableHttp2 ? t('oasis.state.off', 'Off') : t('oasis.power.auto', 'Auto')}
             </button>
             <button
               type="button"
               class="oasis-btn sm"
-              onClick={() => void studioApi.relaunch().then((r) => onStatus(r.scheduled ? 'Relaunch scheduled' : r.reason ?? 'Blocked')).catch((err) => onStatus(err instanceof Error ? err.message : 'Relaunch failed'))}
+              onClick={() => {
+                void studioApi.relaunch()
+                  .then((r) => onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')))
+                  .catch((err) => onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed')));
+              }}
             >
               {relaunchLabel}
             </button>

@@ -21,7 +21,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-ov-meta{min-width:0;flex:1}
 .oasis-ov-focus{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oasis-ov-mode{font-size:10.5px;color:var(--muted-foreground,var(--oasis-muted));text-transform:capitalize}
-.oasis-unread{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:var(--oasis-unread-bg);color:#fff}
+.oasis-unread{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:var(--oasis-unread-bg);color:var(--oasis-accent-fg,#fff)}
 .oasis-steps{display:flex;flex-direction:column;gap:4px}
 .oasis-step{display:flex;align-items:center;gap:6px;font-size:11.5px;opacity:.9}
 .oasis-step[data-st="done"]{opacity:.58;text-decoration:line-through}
@@ -38,9 +38,9 @@ ${SHADOW_POLARITY_CSS}
 .oasis-subs{display:flex;flex-direction:column;gap:4px}
 .oasis-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:7px;background:var(--secondary,var(--oasis-ctrl-bg));font-size:11px}
 .oasis-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
-.oasis-dot[data-st="running"]{background:#10b981}
+.oasis-dot[data-st="running"]{background:var(--success,#10b981)}
 .oasis-dot[data-st="waiting"]{background:var(--oasis-warn-fg)}
-.oasis-dot[data-st="done"],.oasis-dot[data-st="completed"]{background:#6b7280}
+.oasis-dot[data-st="done"],.oasis-dot[data-st="completed"]{background:var(--oasis-muted,#6b7280)}
 .oasis-dot[data-st="error"],.oasis-dot[data-st="failed"]{background:var(--oasis-err-fg)}
 `;
 
@@ -69,7 +69,7 @@ function localizeStatus(status: string, t: StageRuntimeContext['t']): string {
   return status;
 }
 
-function QuotaBar({ label, frac, resetTime, paceFrac, units }: { label: string; frac: number; resetTime?: string | null; paceFrac?: number | null; units?: QuotaCountdownUnits }) {
+function QuotaBar({ label, frac, resetTime, paceFrac, units, paceLabel }: { label: string; frac: number; resetTime?: string | null; paceFrac?: number | null; units?: QuotaCountdownUnits; paceLabel?: string }) {
   const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
   const cd = formatQuotaCountdown(resetTime, units);
   return (
@@ -81,7 +81,7 @@ function QuotaBar({ label, frac, resetTime, paceFrac, units }: { label: string; 
       <div class="oasis-qtrack">
         <div class="oasis-qfill" data-low={pct <= 20 ? '1' : '0'} style={{ width: `${pct}%` }} />
         {typeof paceFrac === 'number' && Number.isFinite(paceFrac) && (
-          <span class="oasis-qpace" style={{ left: `${Math.max(2, Math.min(98, paceFrac * 100)).toFixed(1)}%` }} title={`Pace ${Math.round(paceFrac * 100)}%`} />
+          <span class="oasis-qpace" style={{ left: `${Math.max(2, Math.min(98, paceFrac * 100)).toFixed(1)}%` }} title={`${paceLabel ?? 'Pace'} ${Math.round(paceFrac * 100)}%`} />
         )}
       </div>
     </div>
@@ -176,7 +176,7 @@ function OverviewPanelView({
                   frac={quota.primary7d.remainingFraction}
                   resetTime={quota.primary7d.resetTime}
                   paceFrac={quota.primary7d.paceExpectedFraction}
-                  units={resolveCountdownUnits(t)}
+                  units={resolveCountdownUnits(t)} paceLabel={t('oasis.telemetry.paceMarker')}
                 />
               )}
             </div>

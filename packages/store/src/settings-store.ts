@@ -18,6 +18,7 @@ export type OasisConfigSection = Exclude<keyof OasisConfig, 'version' | 'scene'>
 
 const SETTINGS_DB_KEY = 'oasis_config_v1';
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const PUBLIC_SAFE_KEYS = new Set(['hasApiKey']);
 const SECRET_KEY_RE = /(?:api[_-]?key|secret|password|passwd|token|credential|private[_-]?key|refresh[_-]?token|cookie)/i;
 
 function sanitizePlainValue(value: unknown, stripSecrets: boolean, depth = 0): unknown {
@@ -29,7 +30,7 @@ function sanitizePlainValue(value: unknown, stripSecrets: boolean, depth = 0): u
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     if (FORBIDDEN_KEYS.has(k)) continue;
-    if (stripSecrets && SECRET_KEY_RE.test(k)) continue;
+    if (stripSecrets && SECRET_KEY_RE.test(k) && !PUBLIC_SAFE_KEYS.has(k)) continue;
     out[k] = sanitizePlainValue(v, stripSecrets, depth + 1);
   }
   return out;

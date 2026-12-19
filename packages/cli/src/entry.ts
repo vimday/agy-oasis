@@ -28,12 +28,13 @@ Commands:
   tui [--once]                             Interactive ANSI dashboard (orb/ctx/quota)
   scene [zen|studio|stage]                 Show or switch progressive scene preset
   locale [auto|en|zh-CN|...]               Show or set effective UI language
-  piano [melody|keymap|repeat|queue|<viz>|<track>|mute|unmute] Configure piano/visualizer
+  piano [melody|keymap|repeat|queue|piano|spectrum|pulse|spacewalk|cyberpunk|off|<track>|mute|unmute]
+                                           Configure piano/visualizer
   theme [list|<preset>|host-on|host-off]   Inspect/select theme preset (7 OKLCH) or opt-in
-  recap [--json]                           Daily focus & 24h telemetry recap (Markdown)
+  recap [--json]                           Daily focus & today's telemetry recap (Markdown)
   usage [--days N] [--json]                Multi-source App+CLI token & cost summary
   journal [--days N] [--json]              Daily Focus Chronometer & Terrarium journal
-  packs [import-prismpet <dir>]            List/validate Oasis packs or import PrismPet
+  packs                                    List/validate Oasis Open Packs
   install                                  Install agy-oasis plugin to ~/.gemini/config/plugins/
   uninstall [--purge]                      Uninstall agy-oasis plugin cleanly
   doctor [--verbose] [--json]              Run runtime, DB, CDP, hook, and live diagnostics
@@ -55,6 +56,8 @@ export async function runCli(
     const token = argv[i]!;
     if (token === '--days' && i + 1 < argv.length) {
       positional.push(token, argv[++i]!);
+    } else if (token.startsWith('--days=')) {
+      positional.push('--days', token.slice('--days='.length));
     } else if (token.startsWith('-')) {
       flags.add(token);
     } else {
@@ -63,12 +66,15 @@ export async function runCli(
   }
 
   const [cmd = 'help', ...rest] = positional;
+  if (flags.has('--version') || flags.has('-v') || cmd === 'version') {
+    if (cmd === 'help' || cmd === 'version') {
+      io.stdout(`${OASIS_PROTOCOL_VERSION}\n`);
+      return 0;
+    }
+    if (cmd === 'doctor') flags.add('--verbose');
+  }
   if (flags.has('--help') || flags.has('-h') || cmd === 'help') {
     io.stdout(HELP_TEXT);
-    return 0;
-  }
-  if (flags.has('--version') || flags.has('-v')) {
-    io.stdout(`${OASIS_PROTOCOL_VERSION}\n`);
     return 0;
   }
 

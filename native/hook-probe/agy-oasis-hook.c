@@ -286,6 +286,25 @@ static bool decode_json_string(const char *val, char *out, size_t out_sz) {
                         } else if (cp >= 0x80 && cp <= 0x7FF && i + 2 < out_sz) {
                             out[i++] = (char)(0xC0 | (cp >> 6));
                             out[i++] = (char)(0x80 | (cp & 0x3F));
+                        } else if (cp >= 0xD800 && cp <= 0xDBFF && p[0] == '\\' && p[1] == 'u') {
+                            /* UTF-16 surrogate pair -> single 4-byte UTF-8 scalar (e.g. emoji). */
+                            int l0 = p[2] ? hex_val(p[2]) : -1;
+                            int l1 = (l0 >= 0 && p[3]) ? hex_val(p[3]) : -1;
+                            int l2 = (l1 >= 0 && p[4]) ? hex_val(p[4]) : -1;
+                            int l3 = (l2 >= 0 && p[5]) ? hex_val(p[5]) : -1;
+                            if (l3 >= 0) {
+                                uint32_t lo = (uint32_t)((l0 << 12) | (l1 << 8) | (l2 << 4) | l3);
+                                if (lo >= 0xDC00 && lo <= 0xDFFF) {
+                                    p += 6;
+                                    if (i + 4 < out_sz) {
+                                        uint32_t full = 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
+                                        out[i++] = (char)(0xF0 | (full >> 18));
+                                        out[i++] = (char)(0x80 | ((full >> 12) & 0x3F));
+                                        out[i++] = (char)(0x80 | ((full >> 6) & 0x3F));
+                                        out[i++] = (char)(0x80 | (full & 0x3F));
+                                    }
+                                }
+                            }
                         } else if (cp >= 0x800 && !(cp >= 0xD800 && cp <= 0xDFFF) && i + 3 < out_sz) {
                             out[i++] = (char)(0xE0 | (cp >> 12));
                             out[i++] = (char)(0x80 | ((cp >> 6) & 0x3F));
@@ -873,7 +892,9 @@ static bool init_unix_sockaddr(const char *oasis_home, struct sockaddr_un *addr)
     if ((size_t)n < sizeof(addr->sun_path)) {
         memcpy(addr->sun_path, sock_path, (size_t)n + 1);
     } else {
-        /* Fallback for deeply nested paths exceeding sockaddr_un.sun_path (104B on macOS). */
+        /* Fallback for deeply nested paths exceeding sockaddr_un.sun_path (104B on macOS).
+         * Only absolute AGY_OASIS_HOME paths qualify, so the chdir is safe: every other
+         * filesystem lookup in this short-lived process (udp.port, spool.jsonl) is absolute. */
         if (oasis_home[0] != '/' || chdir(oasis_home) != 0) {
             return false;
         }

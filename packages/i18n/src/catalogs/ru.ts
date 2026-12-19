@@ -1,3 +1,4 @@
+import { RU_REFINEMENT_OASIS } from './ru-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { RU_HOST } from './host/ru.js';
 
@@ -106,7 +107,7 @@ export const RU_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': 'Аномалии',
   'oasis.stage.quickControls': 'Быстрое управление Oasis',
   'oasis.stage.title': 'Сцена Oasis',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Тишина Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Звук вкл.',
   'oasis.stage.muted': 'Без звука',
   'oasis.stage.visualizer': 'Визуализатор',
@@ -310,6 +311,18 @@ export const RU_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': 'Провайдер по умолчанию',
   'oasis.power.revokePreview': 'Отозвать предпросмотр',
   'oasis.power.versionDiag': 'Версия и диагностика',
-  'oasis.tab.stage': 'Сцена'
+  'oasis.tab.stage': 'Сцена',
+  'oasis.pill.autoZen': 'Авто-Zen',
+  'oasis.pill.workspaces': 'Рабочих областей: {n}',
+  'oasis.toast.openedFullOasis': 'Полный Oasis открыт',
+  'oasis.toast.openFromSidebar': 'Откройте Oasis на левой боковой панели',
+  'oasis.toast.editedResent': 'Сообщение изменено и отправлено повторно',
+  'oasis.toast.editResendFailed': 'Не удалось изменить и отправить сообщение',
+  'oasis.toast.forkedConversation': 'Диалог разветвлён',
+  'oasis.toast.promptEnhanced': 'Промпт улучшен',
+  'oasis.toast.attachedFiles': 'Прикреплено крупных ссылок @file: {n}',
+  'oasis.stage.builtinCompanion': 'Встроенный компаньон',
+  'oasis.stage.perimeterRing': 'Периметральное кольцо',
+  'oasis.stage.desktopRelay': 'Настольный ретранслятор',
+  ...RU_REFINEMENT_OASIS,
 });
-

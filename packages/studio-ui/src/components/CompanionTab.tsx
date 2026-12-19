@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import type { OasisMessageKey } from '@agy-oasis/i18n';
 import {
   formatDurationMinutes,
   formatRelativeAge,
@@ -26,6 +27,12 @@ interface CompanionTabProps {
 
 const SCENES: ScenePreset[] = ['zen', 'studio', 'stage'];
 const ORB_PREVIEW_MODES: OrbState[] = ['idle', 'solving', 'searching', 'working', 'composing', 'connecting', 'waiting'];
+const ORB_PREVIEW_LABELS: Partial<Record<OrbState, OasisMessageKey>> = {
+  solving: 'oasis.companion.orbSolving',
+  searching: 'oasis.companion.orbSearching',
+  composing: 'oasis.companion.orbComposing',
+  connecting: 'oasis.companion.orbConnecting',
+};
 
 function compactGroupPrefix(group?: string): string {
   if (!group) return '';
@@ -41,10 +48,14 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const id = setInterval(() => {
-      if (typeof document === 'undefined' || !document.hidden) setNowMs(Date.now());
-    }, 15_000);
-    return () => clearInterval(id);
+    if (typeof document === 'undefined') return;
+    let id: ReturnType<typeof setInterval> | null = null;
+    const start = () => { if (id === null) id = setInterval(() => setNowMs(Date.now()), 15_000); };
+    const stop = () => { if (id !== null) { clearInterval(id); id = null; } };
+    const onVis = () => { if (document.hidden) stop(); else { setNowMs(Date.now()); start(); } };
+    start();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { stop(); document.removeEventListener('visibilitychange', onVis); };
   }, []);
 
   const displayedOrb = previewOrb ?? snapshot.activeOrbState;
@@ -58,7 +69,7 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
   };
   const rawPlan =
     !snapshot.quota.accountLabel || snapshot.quota.accountLabel.toLowerCase() === 'unknown'
-      ? snapshot.quota.planKind === 'team' ? 'Team Plan' : 'Active Plan'
+      ? snapshot.quota.planKind === 'team' ? t('oasis.companion.teamPlan', 'Team Plan') : t('oasis.companion.activePlan', 'Active Plan')
       : snapshot.quota.accountLabel;
   const planBadge = /gemini/i.test(rawPlan) ? t('oasis.quota.geminiPlan', 'Gemini Models Plan') : rawPlan;
   const terrariumTitle =
@@ -129,9 +140,9 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
               <button
                 type="button"
                 class="oasis-btn sm ghost"
-                aria-label="Preview orb states"
+                aria-label={t('oasis.companion.previewOrbStates', 'Preview orb states')}
                 aria-expanded={showOrbMenu}
-                title="Preview orb states"
+                title={t('oasis.companion.previewOrbStates', 'Preview orb states')}
                 onClick={() => setShowOrbMenu((v) => !v)}
               >
                 ⋯
@@ -180,7 +191,7 @@ export function CompanionTab({ snapshot, onLocalPatch, isDark, accentRgb, hostAc
                   class={`oasis-btn sm ${previewOrb === m ? 'primary' : ''}`}
                   onClick={() => setPreviewOrb((cur) => (cur === m ? null : m))}
                 >
-                  {m}
+                  {ORB_PREVIEW_LABELS[m] ? t(ORB_PREVIEW_LABELS[m]!, m) : localizeStatus(m)}
                 </button>
               ))}
             </div>

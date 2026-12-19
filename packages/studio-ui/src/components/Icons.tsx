@@ -17,12 +17,15 @@ const baseProps = (size: number, cls?: string) => ({
 });
 
 export function OasisMark({ size = 18 }: IconProps) {
+  // Mirrors plugin/assets/logo.svg: a calm orbital arc around a bright core with a horizon ripple.
   return (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <circle cx="10" cy="10" r="8.2" stroke="var(--oasis-accent)" stroke-width="1.4" stroke-opacity="0.35" />
-      <circle cx="10" cy="10" r="4.6" stroke="var(--oasis-accent)" stroke-width="1.6" />
-      <circle cx="10" cy="10" r="1.7" fill="var(--oasis-accent)" />
-      <path d="M10 1.8V4.2M10 15.8V18.2M1.8 10H4.2M15.8 10H18.2" stroke="var(--oasis-accent)" stroke-width="1.2" stroke-linecap="round" opacity="0.55" />
+    <svg width={size} height={size} viewBox="0 0 128 128" fill="none" aria-hidden="true">
+      <rect x="14" y="14" width="100" height="100" rx="26" fill="var(--oasis-accent, #4FD1B8)" fill-opacity="0.1" stroke="var(--oasis-accent, #4FD1B8)" stroke-opacity="0.28" stroke-width="5" />
+      <circle cx="64" cy="64" r="34" stroke="currentColor" stroke-opacity="0.18" stroke-width="6" />
+      <path d="M64 30 A34 34 0 1 1 34.56 81" stroke="var(--oasis-accent, #4FD1B8)" stroke-width="7" stroke-linecap="round" />
+      <circle cx="64" cy="64" r="16" stroke="currentColor" stroke-opacity="0.55" stroke-width="4" />
+      <circle cx="64" cy="64" r="6.5" fill="currentColor" />
+      <path d="M40 88 C50 82, 78 82, 88 88" stroke="var(--oasis-accent, #4FD1B8)" stroke-width="4" stroke-linecap="round" stroke-opacity="0.8" />
     </svg>
   );
 }

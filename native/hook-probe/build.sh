@@ -30,7 +30,7 @@ chmod 0755 "${BIN}"
 
 # Verify zero heap allocation symbols linked
 if command -v nm >/dev/null 2>&1; then
-  if nm -u "${BIN}" 2>/dev/null | grep -qE '(^|[[:space:]_])(malloc|calloc|realloc|free)$'; then
+  if nm -u "${BIN}" 2>/dev/null | grep -qE '(^|[[:space:]_])(malloc|calloc|realloc|free)(@|$)'; then
     echo "[hook-probe] FAIL: heap allocation symbol detected in ${BIN}" >&2
     exit 1
   fi
@@ -45,6 +45,10 @@ if [[ "${PROBE_OUT}" != '{"ok":true,"version":"1.0.0"}' ]]; then
   exit 1
 fi
 echo "[hook-probe] PASS: --probe -> ${PROBE_OUT}"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "[hook-probe] python3 not found; skipping socket/spool/latency smoke tests."
+  exit 0
+fi
 
 python3 - "${BIN}" <<'PY'
 import json

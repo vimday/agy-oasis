@@ -1,3 +1,4 @@
+import { JA_REFINEMENT_OASIS } from './ja-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { JA_HOST } from './host/ja.js';
 
@@ -106,7 +107,7 @@ export const JA_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': '異常検知',
   'oasis.stage.quickControls': 'Oasis クイック操作',
   'oasis.stage.title': 'Oasis ステージ',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · ミュート Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'サウンドオン',
   'oasis.stage.muted': 'ミュート中',
   'oasis.stage.visualizer': 'ビジュアライザー',
@@ -310,6 +311,18 @@ export const JA_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': '既定のプロバイダー',
   'oasis.power.revokePreview': 'プレビューを無効化',
   'oasis.power.versionDiag': 'バージョンと診断',
-  'oasis.tab.stage': 'ステージ'
+  'oasis.tab.stage': 'ステージ',
+  'oasis.pill.autoZen': '自動 Zen',
+  'oasis.pill.workspaces': '{n} ワークスペース',
+  'oasis.toast.openedFullOasis': 'フル Oasis を開きました',
+  'oasis.toast.openFromSidebar': '左サイドバーから Oasis を開く',
+  'oasis.toast.editedResent': 'メッセージを編集して再送信しました',
+  'oasis.toast.editResendFailed': 'メッセージの編集・再送信に失敗しました',
+  'oasis.toast.forkedConversation': '会話をフォークしました',
+  'oasis.toast.promptEnhanced': 'プロンプトを改善しました',
+  'oasis.toast.attachedFiles': '大きい @file 参照を {n} 件添付しました',
+  'oasis.stage.builtinCompanion': '内蔵コンパニオン',
+  'oasis.stage.perimeterRing': 'ペリメーターリング',
+  'oasis.stage.desktopRelay': 'デスクトップリレー',
+  ...JA_REFINEMENT_OASIS,
 });
-

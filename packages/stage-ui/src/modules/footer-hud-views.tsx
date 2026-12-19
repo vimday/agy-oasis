@@ -13,13 +13,13 @@ export interface QuotaCountdownUnits {
   resetting?: string;
 }
 
-export function resolveCountdownUnits(t: StageRuntimeContext['t']): QuotaCountdownUnits | undefined {
-  const q5 = t('oasis.hud.q5Short');
-  if (q5 === '5时') return { d: '天', h: '时', m: '分', resetting: '重置中' };
-  if (q5 === '5時') return { d: '天', h: '時', m: '分', resetting: '重置中' };
-  if (q5 === '5時間') return { d: '日', h: '時間', m: '分', resetting: '更新中' };
-  if (q5 === '5시간') return { d: '일', h: '시간', m: '분', resetting: '초기화 중' };
-  return undefined;
+export function resolveCountdownUnits(t: StageRuntimeContext['t']): QuotaCountdownUnits {
+  return {
+    d: t('oasis.time.daysShort'),
+    h: t('oasis.time.hoursShort'),
+    m: t('oasis.time.countdownMinutes'),
+    resetting: t('oasis.time.resetting'),
+  };
 }
 
 export function formatQuotaCountdown(isoStr: string | null | undefined, units?: QuotaCountdownUnits): string {

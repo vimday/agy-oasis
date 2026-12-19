@@ -1,3 +1,4 @@
+import { PT_BR_REFINEMENT_OASIS } from './pt-BR-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { PT_BR_HOST } from './host/pt-BR.js';
 
@@ -106,7 +107,7 @@ export const PT_BR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.dashboard.anomalies': 'Anomalias',
   'oasis.stage.quickControls': 'Controles rápidos Oasis',
   'oasis.stage.title': 'Palco Oasis',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Mudo Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Som ligado',
   'oasis.stage.muted': 'Silenciado',
   'oasis.stage.visualizer': 'Visualizador',
@@ -310,6 +311,18 @@ export const PT_BR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.power.defaultProvider': 'Provedor padrão',
   'oasis.power.revokePreview': 'Revogar visualização',
   'oasis.power.versionDiag': 'Versão e diagnóstico',
-  'oasis.tab.stage': 'Palco'
+  'oasis.tab.stage': 'Palco',
+  'oasis.pill.autoZen': 'Auto-Zen',
+  'oasis.pill.workspaces': '{n} espaços de trabalho',
+  'oasis.toast.openedFullOasis': 'Oasis completo aberto',
+  'oasis.toast.openFromSidebar': 'Abra o Oasis pela barra lateral esquerda',
+  'oasis.toast.editedResent': 'Mensagem editada e reenviada',
+  'oasis.toast.editResendFailed': 'Falha ao editar e reenviar a mensagem',
+  'oasis.toast.forkedConversation': 'Conversa bifurcada',
+  'oasis.toast.promptEnhanced': 'Prompt aprimorado',
+  'oasis.toast.attachedFiles': '{n} referência(s) @file grande(s) anexada(s)',
+  'oasis.stage.builtinCompanion': 'Companheiro integrado',
+  'oasis.stage.perimeterRing': 'Anel perimetral',
+  'oasis.stage.desktopRelay': 'Relay de desktop',
+  ...PT_BR_REFINEMENT_OASIS,
 });
-

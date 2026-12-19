@@ -1,3 +1,4 @@
+import { ZH_CN_REFINEMENT_OASIS } from './zh-CN-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { ZH_CN_HOST } from './host/zh-CN.js';
 
@@ -106,7 +107,7 @@ export const ZH_CN_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.dashboard.anomalies': '异常标记',
   'oasis.stage.quickControls': '快捷控制',
   'oasis.stage.title': '绿洲舞台',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · 静音 Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': '音效开启',
   'oasis.stage.muted': '已静音',
   'oasis.stage.visualizer': '可视化器',
@@ -310,6 +311,18 @@ export const ZH_CN_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.power.defaultProvider': '默认服务商',
   'oasis.power.revokePreview': '撤销预览',
   'oasis.power.versionDiag': '版本与诊断',
-  'oasis.tab.stage': '舞台'
+  'oasis.tab.stage': '舞台',
+  'oasis.pill.autoZen': '自动静谧',
+  'oasis.pill.workspaces': '{n} 个工作区',
+  'oasis.toast.openedFullOasis': '已打开完整绿洲',
+  'oasis.toast.openFromSidebar': '请从左侧边栏打开绿洲',
+  'oasis.toast.editedResent': '已编辑并重新发送',
+  'oasis.toast.editResendFailed': '编辑重发失败',
+  'oasis.toast.forkedConversation': '已分叉会话',
+  'oasis.toast.promptEnhanced': '提示词已润色',
+  'oasis.toast.attachedFiles': '已附加 {n} 个大文件引用',
+  'oasis.stage.builtinCompanion': '内置伴侣',
+  'oasis.stage.perimeterRing': '周边光环',
+  'oasis.stage.desktopRelay': '桌面中继',
+  ...ZH_CN_REFINEMENT_OASIS,
 });
-

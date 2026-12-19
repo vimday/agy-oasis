@@ -35,11 +35,13 @@ export class LivingStageEngine {
   private blinking = false;
   private socialTimer: ReturnType<typeof setTimeout> | null = null;
   private blinkTimer: ReturnType<typeof setTimeout> | null = null;
+  private blinkRestoreTimer: ReturnType<typeof setTimeout> | null = null;
   private bubbleTimer: ReturnType<typeof setTimeout> | null = null;
   private pawTimer: ReturnType<typeof setInterval> | null = null;
   private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
   private dragCleanup: (() => void) | null = null;
   private suppressNextClick = false;
+  private suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
   private tempOverrides: Record<number, { xPct: number; flip: boolean }> = {};
   private poses: CompanionPose[] = [];
   private sceneSeq = 0;
@@ -60,7 +62,6 @@ export class LivingStageEngine {
     this.element.append(this.actorsPool, this.bubbleEl);
     this.doc.addEventListener('visibilitychange', this.onVisibilityChange);
   }
-
   resize(width: number, height: number): void {
     this.stageWidth = Math.max(240, width);
     this.stageHeight = Math.max(64, height);
@@ -81,7 +82,6 @@ export class LivingStageEngine {
     this.layoutActors(next);
     this.syncBackgroundTimers(next);
   }
-
   setTypingGaze(xRatio: number): void {
     if (!this.state || this.fsm.priority > 0) return;
     this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
@@ -239,7 +239,8 @@ export class LivingStageEngine {
       onDrop: (finalX) => {
         this.dragCleanup = null;
         this.suppressNextClick = true;
-        setTimeout(() => { this.suppressNextClick = false; }, 140);
+        if (this.suppressClickTimer !== null) clearTimeout(this.suppressClickTimer);
+        this.suppressClickTimer = setTimeout(() => { this.suppressClickTimer = null; this.suppressNextClick = false; }, 140);
         if (!this.state) return;
         const sp = resolveStageSquad(this.state)[idx];
         if (sp) this.customXPct[sp] = finalX;
@@ -303,8 +304,9 @@ export class LivingStageEngine {
         this.blinkTimer = null;
         if (!this.state || this.doc.hidden) return;
         this.blinking = true; this.renderActorAt(0, this.state, 'idle');
-        setTimeout(() => {
-          this.blinking = false;
+        if (this.blinkRestoreTimer !== null) clearTimeout(this.blinkRestoreTimer);
+        this.blinkRestoreTimer = setTimeout(() => {
+          this.blinkRestoreTimer = null; this.blinking = false;
           if (this.state && !this.disposed) { this.renderActorAt(0, this.state, 'idle'); this.syncBackgroundTimers(this.state); }
         }, 140);
       }, 4800);
@@ -338,9 +340,9 @@ export class LivingStageEngine {
   };
 
   private clearTimers(): void {
-    for (const id of [this.socialTimer, this.blinkTimer, this.bubbleTimer, this.typingResetTimer]) if (id !== null) clearTimeout(id);
+    for (const id of [this.socialTimer, this.blinkTimer, this.blinkRestoreTimer, this.bubbleTimer, this.typingResetTimer, this.suppressClickTimer]) if (id !== null) clearTimeout(id);
     if (this.pawTimer !== null) clearInterval(this.pawTimer);
-    this.socialTimer = this.blinkTimer = this.bubbleTimer = this.typingResetTimer = null;
+    this.socialTimer = this.blinkTimer = this.blinkRestoreTimer = this.bubbleTimer = this.typingResetTimer = this.suppressClickTimer = null;
     this.pawTimer = null;
   }
 }

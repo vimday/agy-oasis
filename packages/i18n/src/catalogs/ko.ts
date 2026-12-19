@@ -1,3 +1,4 @@
+import { KO_REFINEMENT_OASIS } from './ko-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { KO_HOST } from './host/ko.js';
 
@@ -106,7 +107,7 @@ export const KO_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': '이상 징후',
   'oasis.stage.quickControls': 'Oasis 빠른 제어',
   'oasis.stage.title': 'Oasis 스테이지',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · 음소거 Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': '소리 켜짐',
   'oasis.stage.muted': '음소거됨',
   'oasis.stage.visualizer': '시각화',
@@ -310,6 +311,18 @@ export const KO_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': '기본 공급자',
   'oasis.power.revokePreview': '미리보기 취소',
   'oasis.power.versionDiag': '버전 및 진단',
-  'oasis.tab.stage': '스테이지'
+  'oasis.tab.stage': '스테이지',
+  'oasis.pill.autoZen': '자동 Zen',
+  'oasis.pill.workspaces': '작업 공간 {n}개',
+  'oasis.toast.openedFullOasis': '전체 Oasis 열림',
+  'oasis.toast.openFromSidebar': '왼쪽 사이드바에서 Oasis 열기',
+  'oasis.toast.editedResent': '메시지를 편집해 다시 보냈습니다',
+  'oasis.toast.editResendFailed': '메시지 편집 및 재전송 실패',
+  'oasis.toast.forkedConversation': '대화 분기됨',
+  'oasis.toast.promptEnhanced': '프롬프트가 개선되었습니다',
+  'oasis.toast.attachedFiles': '큰 @file 참조 {n}개 첨부됨',
+  'oasis.stage.builtinCompanion': '내장 컴패니언',
+  'oasis.stage.perimeterRing': '주변 링',
+  'oasis.stage.desktopRelay': '데스크톱 릴레이',
+  ...KO_REFINEMENT_OASIS,
 });
-

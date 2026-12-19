@@ -20,7 +20,7 @@ export function SessionRowList({ sessions, currency, fxRates, localizeStatus, ho
   if (sessions.length === 0) {
     return (
       <div class="oasis-muted" style={{ padding: '4px 0' }}>
-        {t('oasis.status.standingBy', 'Standing by — hooks and telemetry stream live as soon as a session starts.')}
+        {t('oasis.stage.orbIdleHint', 'Standing by · Ready for next turn')}
       </div>
     );
   }
@@ -68,7 +68,7 @@ export function SessionRowList({ sessions, currency, fxRates, localizeStatus, ho
                   type="button"
                   class="oasis-btn sm ghost"
                   style={{ padding: '1px 5px', fontSize: '10px', flexShrink: 0 }}
-                  title="Open conversation"
+                  title={t('oasis.session.openConversation', 'Open conversation')}
                   onClick={(e) => { e.stopPropagation(); void hostActions.openConversation?.(s.conversationId); }}
                 >
                   ↗
@@ -97,7 +97,7 @@ export function SessionRowList({ sessions, currency, fxRates, localizeStatus, ho
             {expanded && (
               <div style={{ paddingTop: '5px', borderTop: '1px solid var(--oasis-b1)', fontSize: '10.5px' }}>
                 <div class="oasis-between oasis-muted oasis-mono">
-                  <span class="oasis-truncate">ID: {s.conversationId}</span>
+                  <span class="oasis-truncate">{t('oasis.dashboard.idPrefix', 'ID')}: {s.conversationId}</span>
                   <span>{new Date(s.updatedAt).toLocaleTimeString()}</span>
                 </div>
               </div>

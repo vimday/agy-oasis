@@ -90,7 +90,7 @@ export function PowerSettingsTab({ snapshot, onLocalPatch, initialSection = 'acc
               <button
                 type="button"
                 class="oasis-search-clear"
-                aria-label="Clear search"
+                aria-label={t('oasis.action.clearSearch', 'Clear search')}
                 onClick={() => { setQuery(''); clearStatus(); }}
               >
                 ×
@@ -144,7 +144,7 @@ export function PowerSettingsTab({ snapshot, onLocalPatch, initialSection = 'acc
       {status && (
         <div class="oasis-toast-bar oasis-mono" role="status">
           <span class="oasis-truncate">{status}</span>
-          <button type="button" class="oasis-btn sm ghost" aria-label="Dismiss" onClick={clearStatus}>×</button>
+          <button type="button" class="oasis-btn sm ghost" aria-label={t('oasis.action.close', 'Close')} onClick={clearStatus}>×</button>
         </div>
       )}
     </div>

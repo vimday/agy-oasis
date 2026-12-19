@@ -1,3 +1,4 @@
+import { VI_REFINEMENT_OASIS } from './vi-refinement.js';
 import type { OasisMessageKey } from './keys.js';
 export { VI_HOST } from './host/vi.js';
 
@@ -106,7 +107,7 @@ export const VI_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.dashboard.anomalies': 'Bất thường',
   'oasis.stage.quickControls': 'Điều khiển nhanh Oasis',
   'oasis.stage.title': 'Sân khấu Oasis',
-  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Tắt tiếng Alt+Shift+M',
+  'oasis.stage.shortcutsHint': 'Alt+Shift+O · Alt+Shift+K · Alt+Shift+M · Alt+Shift+E',
   'oasis.stage.soundOn': 'Đang bật tiếng',
   'oasis.stage.muted': 'Đã tắt tiếng',
   'oasis.stage.visualizer': 'Bộ trực quan',
@@ -310,6 +311,18 @@ export const VI_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.power.defaultProvider': 'Nhà cung cấp mặc định',
   'oasis.power.revokePreview': 'Thu hồi xem trước',
   'oasis.power.versionDiag': 'Phiên bản & Chẩn đoán',
-  'oasis.tab.stage': 'Sân khấu'
+  'oasis.tab.stage': 'Sân khấu',
+  'oasis.pill.autoZen': 'Tự động Zen',
+  'oasis.pill.workspaces': '{n} không gian làm việc',
+  'oasis.toast.openedFullOasis': 'Đã mở Oasis đầy đủ',
+  'oasis.toast.openFromSidebar': 'Mở Oasis từ thanh bên trái',
+  'oasis.toast.editedResent': 'Đã chỉnh sửa và gửi lại tin nhắn',
+  'oasis.toast.editResendFailed': 'Chỉnh sửa và gửi lại thất bại',
+  'oasis.toast.forkedConversation': 'Đã tách cuộc hội thoại',
+  'oasis.toast.promptEnhanced': 'Đã tinh chỉnh prompt',
+  'oasis.toast.attachedFiles': 'Đã đính kèm {n} tham chiếu @file lớn',
+  'oasis.stage.builtinCompanion': 'Bạn đồng hành tích hợp',
+  'oasis.stage.perimeterRing': 'Vòng chu vi',
+  'oasis.stage.desktopRelay': 'Chuyển tiếp máy tính',
+  ...VI_REFINEMENT_OASIS,
 });
-

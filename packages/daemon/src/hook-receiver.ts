@@ -47,6 +47,7 @@ export interface HookReceiverOptions {
 }
 
 const MAX_LINE_BYTES = 64 * 1024;
+const MAX_TRACKED_SESSIONS = 128;
 
 function orbModeForHook(envelope: HookEventEnvelope): ProgressOrbMode {
   if (normalizeHookError(envelope.error)) return 'error';
@@ -107,9 +108,8 @@ export class HookReceiver {
 
   async start(): Promise<void> {
     mkdirSync(this.opts.paths.oasisHome, { recursive: true, mode: 0o700 });
-    if (this.opts.enableSocket !== false && this.opts.enablePipe !== false) {
-      await this.startStreamListener();
-    }
+    const streamAllowed = process.platform === 'win32' ? this.opts.enablePipe !== false : this.opts.enableSocket !== false;
+    if (streamAllowed) await this.startStreamListener();
     await this.startUdpListener();
     this.tailer.start();
   }
@@ -274,6 +274,10 @@ export class HookReceiver {
       updatedAt: env.tsMs,
     };
     this.sessions.set(convId, session);
+    if (this.sessions.size > MAX_TRACKED_SESSIONS) {
+      const oldest = [...this.sessions.values()].sort((a, b) => a.updatedAt - b.updatedAt)[0];
+      if (oldest && oldest.conversationId !== convId) this.sessions.delete(oldest.conversationId);
+    }
     this.ingestedCount += 1;
 
     if (options.silent) {

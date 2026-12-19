@@ -112,11 +112,12 @@ export const CoreRpcSchemaMap = {
     result: z.object({ presets: z.array(GenericRecordSchema) }),
   },
   'theme.listCustomCss': {
-    params: EmptyParamsSchema,
+    params: z.object({ id: PackIdSchema.optional() }).default({}),
     result: z.object({
       themes: z.array(
         z.object({ id: z.string(), name: z.string(), mtimeMs: z.number(), bytes: z.number() }),
       ),
+      css: z.string().optional(),
     }),
   },
   'theme.saveCustomCss': {

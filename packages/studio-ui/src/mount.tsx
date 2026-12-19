@@ -1,4 +1,5 @@
 import { Component, render, type ComponentChildren } from 'preact';
+import { createOasisI18n, resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { OasisStudioApp } from './App.js';
 
 interface BoundaryState {
@@ -16,9 +17,11 @@ class StudioErrorBoundary extends Component<{ children: ComponentChildren }, Bou
   override render() {
     if (!this.state.error) return this.props.children;
     const msg = this.state.error.stack || this.state.error.message || String(this.state.error);
+    const docLang = typeof document !== 'undefined' ? document.documentElement?.lang || null : null;
+    const i18n = createOasisI18n(resolveEffectiveLocale('auto', docLang));
     return (
       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
-        <strong>Oasis Studio encountered a render error</strong>
+        <strong>{i18n.tOasis('oasis.error.renderTitle')}</strong>
         <pre
           style={{
             margin: 0,
@@ -38,7 +41,7 @@ class StudioErrorBoundary extends Component<{ children: ComponentChildren }, Bou
             class="oasis-btn sm primary"
             onClick={() => this.setState({ error: null, copied: false })}
           >
-            Reset UI
+            {i18n.tOasis('oasis.error.resetUi')}
           </button>
           <button
             type="button"
@@ -47,7 +50,7 @@ class StudioErrorBoundary extends Component<{ children: ComponentChildren }, Bou
               void navigator.clipboard?.writeText(msg).then(() => this.setState({ copied: true })).catch(() => {});
             }}
           >
-            {this.state.copied ? 'Copied' : 'Copy Error'}
+            {this.state.copied ? i18n.tOasis('oasis.error.copied') : i18n.tOasis('oasis.error.copyError')}
           </button>
         </div>
       </div>

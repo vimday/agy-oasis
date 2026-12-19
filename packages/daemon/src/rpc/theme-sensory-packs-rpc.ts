@@ -4,6 +4,7 @@ import {
   deleteCustomCssTheme,
   listCustomCssThemes,
   listThemePresets,
+  loadThemeCss,
   upsertThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
@@ -24,13 +25,14 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     presets: listThemePresets().map((p) => ({ ...p }) as Record<string, unknown>),
   }));
 
-  registerTypedRpc(registry, 'theme.listCustomCss', () => ({
+  registerTypedRpc(registry, 'theme.listCustomCss', ({ id } = {}) => ({
     themes: listCustomCssThemes(deps.paths.themePacksDir).map((t) => ({
       id: t.id,
       name: t.name,
       mtimeMs: t.mtimeMs,
       bytes: t.bytes,
     })),
+    ...(id ? { css: loadThemeCss(deps.paths.themePacksDir, id).css } : {}),
   }));
 
   registerTypedRpc(registry, 'theme.saveCustomCss', ({ id, css }) => {

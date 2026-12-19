@@ -240,7 +240,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   const isAuthorized = (req: IncomingMessage, url: URL): boolean => {
     const raw = req.headers['x-sidecar-token'];
-    return verifySidecarToken(((Array.isArray(raw) ? raw[0] : raw) ?? url.searchParams.get('token') ?? '').trim(), token);
+    const header = ((Array.isArray(raw) ? raw[0] : raw) ?? '').trim();
+    // Query-string tokens are accepted only for read-only GET/HEAD requests (EventSource / <img> assets).
+    const query = req.method === 'GET' || req.method === 'HEAD' ? (url.searchParams.get('token') ?? '').trim() : '';
+    return verifySidecarToken(header || query, token);
   };
 
   const close = async (): Promise<void> => {
@@ -283,14 +286,15 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     try {
       await handleAuthenticatedRoute(req, res, url, {
         env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver,
-        toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, startedAtMs,
+        toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
         attachSseClient: (r, w) => sseHub.attach(r, w),
         buildSnapshot, broadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
         setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
         close, proxyProbe,
       });
     } catch (err) {
-      const status = typeof (err as { status?: unknown })?.status === 'number' ? (err as { status: number }).status : 500;
+      const rawStatus = (err as { status?: unknown })?.status;
+      const status = typeof rawStatus === 'number' ? rawStatus : (err as { name?: string })?.name === 'ZodError' ? 400 : 500;
       sendJson(res, status, { ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   });

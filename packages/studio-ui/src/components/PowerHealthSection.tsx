@@ -33,7 +33,7 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
       onStatus(`${targetI18n.tOasis('oasis.settings.language')}: ${label}`);
     } catch (err) {
       onLocalPatch({ language: prevLang, translateHostUi: prevTranslate });
-      onStatus(err instanceof Error ? err.message : 'Language update failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.health.languageUpdateFailed', 'Language update failed'));
     }
   };
 
@@ -43,7 +43,17 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     try { await studioApi.setHudShowExportMd(show); }
     catch (err) {
       onLocalPatch({ hudShowExportMd: prev });
-      onStatus(err instanceof Error ? err.message : 'Setting update failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
+    }
+  };
+
+  const handleHudCompact = async (show: boolean) => {
+    const prev = snapshot.hudShowCompactButton ?? false;
+    onLocalPatch({ hudShowCompactButton: show });
+    try { await studioApi.setHudShowCompactButton(show); }
+    catch (err) {
+      onLocalPatch({ hudShowCompactButton: prev });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
     }
   };
 
@@ -58,7 +68,7 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
       ].filter(Boolean);
       onStatus(parts.join(' · '));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Version check failed');
+      onStatus(err instanceof Error ? err.message : t('oasis.health.versionCheckFailed', 'Version check failed'));
     }
   };
 
@@ -92,13 +102,17 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
             <input type="checkbox" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} style={{ accentColor: 'var(--oasis-accent)' }} />
             <span>{t('oasis.hud.exportToggle', 'Show Export Button in Footer')}</span>
           </label>
+          <label class="oasis-row" style={{ cursor: 'pointer', fontSize: '11.5px' }}>
+            <input type="checkbox" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} style={{ accentColor: 'var(--oasis-accent)' }} />
+            <span>{t('oasis.hud.compactToggle', 'Show /compact Button in Footer')}</span>
+          </label>
         </div>
       </div>
 
       <div class="oasis-grid-3x2 oasis-mono" style={{ fontSize: '11px' }}>
         <div class="oasis-item box"><span class="oasis-muted">{diag.daemonPid}</span><strong>{snapshot.health.daemonPid}</strong></div>
         <div class="oasis-item box"><span class="oasis-muted">{diag.uptime}</span><strong>{formatUptimeSeconds(snapshot.health.uptimeSec)}</strong></div>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.cdpHubs}</span><strong>{snapshot.health.cdpHubs} ({snapshot.health.cdpConnected ? 'ok' : 'idle'})</strong></div>
+        <div class="oasis-item box"><span class="oasis-muted">{diag.cdpHubs}</span><strong>{snapshot.health.cdpHubs} ({snapshot.health.cdpConnected ? t('oasis.status.live', 'Live') : t('oasis.status.idle', 'idle')})</strong></div>
         <div class="oasis-item box"><span class="oasis-muted">{diag.scopeMode}</span><strong>{snapshot.health.scopeMode}</strong></div>
         <div class="oasis-item box"><span class="oasis-muted">{diag.nativeHook}</span><strong>{snapshot.health.nativeHookAvailable ? diag.cBinary : diag.jsFallback}</strong></div>
         <div class="oasis-item box"><span class="oasis-muted">{diag.sqliteSpool}</span><strong>{snapshot.health.dbSizeKb} KB / {snapshot.health.spoolPending}</strong></div>
@@ -111,7 +125,11 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
         <button
           type="button"
           class="oasis-btn sm"
-          onClick={() => void studioApi.relaunch().then((r) => onStatus(r.scheduled ? 'Relaunch scheduled' : r.reason ?? 'Circuit breaker')).catch((err) => onStatus(err instanceof Error ? err.message : 'Relaunch failed'))}
+          onClick={() => {
+            void studioApi.relaunch()
+              .then((r) => onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')))
+              .catch((err) => onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed')));
+          }}
         >
           {diag.relaunchCdp}
         </button>

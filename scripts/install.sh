@@ -152,6 +152,26 @@ if [[ -x "${NATIVE_HOOK}" ]]; then
   fi
 fi
 
+# Rewrite manifest runtimes from bare `node` to the detected >=22.13 runtime so
+# Antigravity can launch the sidecar/MCP server even when agy-node is not on PATH.
+"${NODE_BIN}" -e '
+  const fs = require("node:fs");
+  const bin = process.argv[1];
+  for (const p of process.argv.slice(2)) {
+    if (!fs.existsSync(p)) continue;
+    const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+    let changed = false;
+    const fix = (o) => {
+      if (!o || typeof o !== "object") return;
+      if (Array.isArray(o)) { o.forEach(fix); return; }
+      if (o.command === "node") { o.command = bin; changed = true; }
+      Object.values(o).forEach(fix);
+    };
+    fix(cfg);
+    if (changed) fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + "\n", "utf8");
+  }
+' "${NODE_BIN}" "${STAGE_DIR}/mcp_config.json" "${STAGE_DIR}/sidecars/oasis/sidecar.json"
+
 stop_running_daemon
 
 BACKUP_DIR=""

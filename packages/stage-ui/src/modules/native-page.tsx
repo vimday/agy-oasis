@@ -191,7 +191,9 @@ export function createNativePageModule(
     const st = ctx.getState();
     let cfgJson = '';
     try { cfgJson = JSON.stringify(st.config); } catch {}
-    return `${cfgJson}|${st.quota?.fetchedAt ?? 0}`;
+    const live = `${st.telemetry?.tsMs ?? 0}|${st.activeConversation?.conversationId ?? ''}|${st.activeConversation?.turnCount ?? 0}` +
+      `|${st.overview?.conversationId ?? ''}|${st.overview?.orbMode ?? ''}|${st.focus?.activeMinutes ?? 0}|${st.externalWorkers?.length ?? 0}`;
+    return `${cfgJson}|${st.quota?.fetchedAt ?? 0}|${live}`;
   };
 
   const getEffectiveSnapshot = (ctx: StageRuntimeContext, isDark: boolean): StudioSnapshot => {

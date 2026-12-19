@@ -242,7 +242,7 @@ export class TargetManager {
           const name = evt.params?.name;
           const payloadStr = evt.params?.payload;
           const contextId = typeof evt.params?.executionContextId === 'number' ? evt.params.executionContextId : undefined;
-          if (name === this.bindingName && typeof payloadStr === 'string') {
+          if (kind === 'hub' && name === this.bindingName && typeof payloadStr === 'string') {
             void this.handleBindingCall(activeSession, target.id, origin, contextId, payloadStr);
           }
           return;
@@ -263,7 +263,11 @@ export class TargetManager {
         rawUnsub();
       };
 
-      await Promise.all([activeSession.send('Runtime.enable'), activeSession.send('Page.enable'), activeSession.send('Runtime.addBinding', { name: this.bindingName })]);
+      // Only the trusted Antigravity hub receives the RPC binding; swarm renderers are theme-only.
+      await Promise.all([
+        activeSession.send('Runtime.enable'), activeSession.send('Page.enable'),
+        ...(kind === 'hub' ? [activeSession.send('Runtime.addBinding', { name: this.bindingName })] : []),
+      ]);
       let scopeStatus: ScopeBridgeResult | null = null;
       if (kind === 'hub' && this.opts.enableScopeBridge !== false) scopeStatus = await probeClosureScope(activeSession, { origin });
       const source = kind === 'hub' ? this.opts.buildHubInjectionSource({ origin, target }) : this.opts.buildSwarmInjectionSource?.({ origin, target }) ?? '';
@@ -279,6 +283,7 @@ export class TargetManager {
           this.emitDiag('error', 'CDP_INJECT_EXCEPTION', desc, { targetId: target.id, kind });
         }
       }
+      if (this.stopped) { unsubscribe?.(); activeSession.close(); return; }
       const entry: AttachedTarget = { target, kind, origin, session: activeSession, scriptId, scopeStatus, unsubscribe };
       this.attached.set(target.id, entry);
       this.opts.onStatus?.(`Attached ${kind} target ${target.id}`);
@@ -322,8 +327,7 @@ export class TargetManager {
       const disposeExpr = `(() => { try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
       tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, 1200).catch(() => {}));
       tasks.push(teardownScopeBridge(entry.session));
-      await Promise.allSettled(tasks);
-      entry.session.close();
+      try { await Promise.allSettled(tasks); } finally { entry.session.close(); }
     });
 
     await Promise.race([
