@@ -38,7 +38,7 @@
     "build:native": "node scripts/build.mjs --native-only",
     "build:protocol": "node node_modules/typescript/bin/tsc -p packages/protocol/tsconfig.json",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-    "test": "node --test tests",
+    "test": "node scripts/run-tests.mjs",
     "check:hygiene": "node scripts/check-hygiene.mjs",
     "validate:plugin": "agy plugin validate ./plugin --strict --json",
     "validate:dist": "agy plugin validate ./dist/plugin --strict --json"
