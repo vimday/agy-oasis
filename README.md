@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **`zen`** *(default)* | Quiet focus desk | Native host polarity + subtle context horizon arc + calm instrument core | Muted (`0` audio noise) | Context `ctx%` pill, `5h/7d` dual-ring quota + 7-day pace marker, `/compact` |
 | **`studio`** | Precision workbench | 3D Particle Progress Orb, 60-bar Ripple Spectrum, CSS Sidebar Running Beam, daily Terrarium | Felt Piano / Kalimba / Tactile / Soft Rain + Masterpiece Melody | Live decode TPS & cache-hit sparklines + Composer Git Branch/Worktree bar |
-| **`stage`** | Full expressive stage | 35-Key Sculpted 3D Grand Piano, Spacewalk Starfield or Cyberpunk Neon Grid, WebGL1 SDF Border Beam, Living Companions & PrismPet squad | Full WebAudio + optional macOS CoreAudio `gs_instruments.dls` Grand Piano | Complete Global `/oasis` Command Center + Right Overview Panel |
+| **`stage`** | Full expressive stage | 35-Key Sculpted 3D Grand Piano, Spacewalk Starfield or Cyberpunk Neon Grid, WebGL1 SDF Border Beam, Living Companions (`Nyx`, `Moss`, `Kanso`, `Lantern`, `Bonsai`) & custom Open Packs | Full WebAudio + optional macOS CoreAudio `gs_instruments.dls` Grand Piano | Complete Global `/oasis` Command Center + Right Overview Panel |
 
 ### 2. 7 Curated OKLCH Themes & 6 Stage Visualizers
 
@@ -71,7 +71,7 @@ Play effortlessly as you type in **Masterpiece Melody** mode (`melody`, default 
 
 ### 6. Open Pack Ecosystem & Power Systems
 
-- **5 Sandboxed Hot-Reloaded Pack Formats** under `~/.gemini/oasis/packs/`: `entity` (with 1-click **PrismPet 20-species + 12-props batch importer**), `sound`, `theme`, `scene`, and `rules` (declarative 6-hook event-to-action DSL with cooldowns & quiet hours).
+- **5 Sandboxed Hot-Reloaded Open Pack Formats** under `~/.gemini/oasis/packs/`: `entity` (custom companions extending the 5 built-in procedural companions `Nyx`, `Moss`, `Kanso`, `Lantern`, `Bonsai`), `sound`, `theme`, `scene`, and `rules` (declarative 6-hook event-to-action DSL with cooldowns & quiet hours).
 - **13-Language Modular i18n**: `en`, `zh-CN`, `zh-TW`, `fr`, `ja`, `ko`, `de`, `es`, `ru`, `vi`, `pt-BR`, `tr`, `th` with reversible `TreeWalker` translation (`en` / `translateHostUi: false` keeps `0` observers attached).
 - **Engineering Power Suite**: Multi-account OS Credential Vault (macOS Keychain, Windows CredMan/DPAPI, Linux Secret Service, SSH remote) with quota-aware auto-switch, Non-TUN HTTP `CONNECT` + `SOCKS5`/`SOCKS5h` proxy, SSH remote worker & WSL2 CDP relay, 2-phase WebDAV config sync, 4-protocol AI Assistant (`openai`, `openai-responses`, `anthropic`, `gemini`), External Subagent Orchestrator (`Codex`, `Claude Code`, Custom API, Companion Mods + `agentapi` wakeup), offline Office (`.xlsx`/`.csv`/`.docx`) & jailed HTML preview, and native Session Fork / Edit & Resend / Markdown Export.
 
@@ -128,7 +128,7 @@ After installing, run `agy-oasis <command>` (installed to `~/.local/bin/agy-oasi
 | `agy-oasis recap [--json]` | Output today's paste-ready Markdown Daily Focus Recap (or structured JSON) |
 | `agy-oasis usage [--days N] [--json]` | Multi-source App + CLI + ACP token, cache-hit, and 16-currency cost summary |
 | `agy-oasis journal [--days N] [--json]` | Focus Chronometer history & daily Terrarium milestones |
-| `agy-oasis packs [import-prismpet <dir>]` | List/validate Oasis packs or batch-import PrismPet sprites & props |
+| `agy-oasis packs` | List and validate installed Oasis Open Packs under `~/.gemini/oasis/packs/` |
 | `agy-oasis install` | Run the platform installer |
 | `agy-oasis uninstall [--purge]` | Uninstall plugin (add `--purge` to also delete `~/.gemini/oasis/`) |
 | `agy-oasis doctor [--json]` | Verify Node runtime, `oasis.db`, `hooks.sock` / `spool.jsonl`, CDP, and native probes |

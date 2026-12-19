@@ -94,23 +94,6 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
     _meta: CARD_META,
   },
   {
-    name: 'oasis_import_prismpet',
-    title: 'Import PrismPet Sprite Pack',
-    description: 'Import PrismPet PNG sprites (single species or full assets/sprites batch) into a sandboxed Oasis EntityPack.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        sourceDir: { type: 'string' },
-        species: { type: 'string' },
-        packId: { type: 'string' },
-        displayName: { type: 'string' },
-        tier: { type: 'string', enum: ['pixel16', 'pixel32', 'hd'] },
-      },
-      required: ['sourceDir'],
-      additionalProperties: false,
-    },
-  },
-  {
     name: 'external_list_workers',
     title: 'List External Subagent Workers',
     description: 'Inspect configured external subagent backends (Codex, Claude Code, Custom API, Companion) and active/recent worker sessions.',

@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { OASIS_PROTOCOL_VERSION, type EntityPack, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
-import { detectDefaultPrismPetAssetsDir, readFileNoFollow, type OasisDb, type PackManager, type RulesEngine, type SettingsStore } from '@agy-oasis/store';
+import { readFileNoFollow, type OasisDb, type PackManager, type RulesEngine, type SettingsStore } from '@agy-oasis/store';
 import { classifyRequestAnomalies, estimateCost, type FocusChronometer, type TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { PowerServices } from '@agy-oasis/power-services';
 import type { TargetManager } from '@agy-oasis/host-bridge';
@@ -146,7 +146,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       nativeAudioAvailable: Boolean(deps.audioBridge?.isAvailable() && deps.audioBridge?.isSoundBankAvailable()),
       screenMirrored: Boolean(deps.audioBridge?.isScreenMirrored()),
     },
-    prismpetDefaultDir: detectDefaultPrismPetAssetsDir(),
+    prismpetDefaultDir: null,
     sessions,
     quota: {
       accountLabel:

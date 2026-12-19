@@ -1,11 +1,11 @@
 ---
 name: oasis-atelier
-description: Design and apply Oasis OKLCH themes (including Spacewalk & Cyberpunk), Zen/Studio/Stage scenes, 6 stage visualizers, 10-piece Masterpiece Melody & Concert Queue settings, reactive hook rules, entity/sound packs, PrismPet batch imports, and Daily Focus Recaps using the oasis MCP server.
+description: Design and apply Oasis OKLCH themes (including Spacewalk & Cyberpunk), Zen/Studio/Stage scenes, 6 stage visualizers, 10-piece Masterpiece Melody & Concert Queue settings, reactive hook rules, Open Packs (entity/sound/theme/scene/rules), and Daily Focus Recaps using the oasis MCP server.
 ---
 
 # Oasis Atelier
 
-Use this skill when the user asks to customize Antigravity with Oasis (`agy-oasis`), create or switch OKLCH themes, choose stage visualizers or Masterpiece Melody pieces, configure reactive hook rules, batch-import PrismPet sprites, or generate a Daily Focus Recap.
+Use this skill when the user asks to customize Antigravity with Oasis (`agy-oasis`), create or switch OKLCH themes, choose stage visualizers or Masterpiece Melody pieces, configure reactive hook rules, install Open Packs, or generate a Daily Focus Recap.
 
 ## Built-In Defaults & Catalogs
 
@@ -21,7 +21,6 @@ Use this skill when the user asks to customize Antigravity with Oasis (`agy-oasi
 - `oasis_set_scene`: Switch between `zen`, `studio`, and `stage`.
 - `oasis_create_pack`: Validate and install a sandboxed Open Pack (`theme`, `scene`, `rules`, `sound`, or `entity`) into `~/.gemini/oasis/packs/` with hot reload.
 - `oasis_update_rules`: Add, toggle, or replace declarative hook-to-action rules (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`) with cooldowns and quiet hours.
-- `oasis_import_prismpet`: Batch-import PrismPet sprite species and props into validated Oasis `EntityPack` assets.
 - `oasis_focus_recap`: Generate a Daily Focus Recap with focus chronometer, Terrarium milestone, token/cache efficiency, and `5h`/`7d` quota burn (renders inline via `ui://oasis/card.html` when supported).
 
 ## Workflow

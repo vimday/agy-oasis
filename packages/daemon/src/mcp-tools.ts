@@ -68,8 +68,6 @@ export class OasisToolExecutor {
           return this.handleUpdateRules(args);
         case 'oasis_focus_recap':
           return this.handleFocusRecap(args);
-        case 'oasis_import_prismpet':
-          return this.handleImportPrismPet(args);
         case 'external_list_workers':
           return await this.handleExternalList(args);
         case 'external_ask':
@@ -197,31 +195,6 @@ export class OasisToolExecutor {
       getQuotaSnapshot: this.deps.getQuotaSnapshot,
       getFocusStats: this.deps.getFocusStats,
     });
-  }
-
-  private handleImportPrismPet(args: Record<string, unknown>): McpToolCallResult {
-    const sourceDir = typeof args.sourceDir === 'string' ? args.sourceDir.trim() : '';
-    if (!sourceDir) return errResult('sourceDir is required');
-    const result = this.deps.packs.importPrismPetSprites({
-      sourceDir,
-      species: typeof args.species === 'string' ? args.species : undefined,
-      packId: typeof args.packId === 'string' ? args.packId : undefined,
-      displayName: typeof args.displayName === 'string' ? args.displayName : undefined,
-      tier:
-        args.tier === 'pixel16' || args.tier === 'pixel32' || args.tier === 'hd'
-          ? args.tier
-          : undefined,
-    });
-    this.deps.onConfigChanged?.();
-    return okResult(
-      `Imported PrismPet pack "${result.pack.meta.id}" with states: ${result.importedStates.join(', ')}`,
-      {
-        ok: true,
-        packId: result.pack.meta.id,
-        importedStates: result.importedStates,
-        manifestPath: result.manifestPath,
-      },
-    );
   }
 
   private async handleExternalList(args: Record<string, unknown>): Promise<McpToolCallResult> {

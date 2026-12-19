@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **`zen`** *(默认)* | 极简专注桌面 | 继承原生深浅极性 + 细微上下文弧 + 静谧仪器核心 | 静音（零声学打扰） | 上下文 `ctx%` 胶囊、`5h/7d` 双环配额与 7 日均匀消耗刻度、一键 `/compact` |
 | **`studio`** | 精密工作台 | 3D 粒子进度球、60 柱波纹频谱、纯 CSS 侧边栏扫光、每日生态盆景 | 毛毡钢琴 / 卡林巴 / 机械清脆 / 细雨 + 逐键名曲演奏 | 实时解码 TPS / 缓存命中曲线 + Composer Git 分支/Worktree 栏 |
-| **`stage`** | 全表现力互动舞台 | 35 键雕刻 3D 大钢琴、太空漫步星轨或赛博朋克霓虹网格、WebGL1 SDF 边框流光、灵动伙伴与 PrismPet 小队 | 完整 WebAudio + 可选 macOS 原生 `gs_instruments.dls` 三角钢琴 | 完整全局 `/oasis` 指挥中心与右侧概览面板 |
+| **`stage`** | 全表现力互动舞台 | 35 键雕刻 3D 大钢琴、太空漫步星轨或赛博朋克霓虹网格、WebGL1 SDF 边框流光、5 位内置灵动伙伴（`Nyx`/`Moss`/`Kanso`/`Lantern`/`Bonsai`）与自定义 Open Packs | 完整 WebAudio + 可选 macOS 原生 `gs_instruments.dls` 三角钢琴 | 完整全局 `/oasis` 指挥中心与右侧概览面板 |
 
 ### 2. 7 套 OKLCH 主题与 6 种舞台可视化器
 
@@ -71,7 +71,7 @@
 
 ### 6. 5 大开放扩展包与全套工程能力
 
-- **5 类沙箱热重载 Pack**（`~/.gemini/oasis/packs/`）：`entity`（内置 **PrismPet 20 物种 + 12 道具一键批量导入器**）、`sound`、`theme`、`scene`、`rules`（面向 6 大 Hook 的声明式自动化规则引擎，支持冷却与夜间静默）。
+- **5 类沙箱热重载 Open Pack**（`~/.gemini/oasis/packs/`）：`entity`（扩展 `Nyx`、`Moss`、`Kanso`、`Lantern`、`Bonsai` 5 位原创程序化伙伴的自定义角色包）、`sound`、`theme`、`scene`、`rules`（面向 6 大 Hook 的声明式自动化规则引擎，支持冷却与夜间静默）。
 - **13 语言模块化国际化**：`en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th`，支持可逆 `TreeWalker` 翻译（关闭或英文状态下 `0` 监听器开销）。
 - **Power Systems**：统一多账号与 OS 密钥链（macOS Keychain / Windows CredMan / Linux Secret Service / SSH 远端）、非 TUN HTTP `CONNECT` + `SOCKS5/5h` 代理、SSH 远端遥测 Worker 与 WSL2 CDP 中继、WebDAV 两阶段校验同步、4 协议 AI 助手、外部 Subagent 编排器（Codex / Claude Code / Custom API / Companion Mod + `agentapi` 唤醒）、离线 Office（`.xlsx`/`.csv`/`.docx`）与沙箱 HTML 预览、原生会话分支 / 编辑重发 / Markdown 导出。
 
@@ -128,7 +128,7 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `agy-oasis recap [--json]` | 输出今日可直接粘贴的 Markdown 每日专注总结（或 JSON） |
 | `agy-oasis usage [--days N] [--json]` | 查看跨 App + CLI + ACP 用量、缓存命中率与 16 币种成本参考 |
 | `agy-oasis journal [--days N] [--json]` | 查看专注计时器记录与每日生态盆景里程碑 |
-| `agy-oasis packs [import-prismpet <dir>]` | 列出/校验开放扩展包，或一键批量导入 PrismPet 精灵与道具 |
+| `agy-oasis packs` | 列出与校验 `~/.gemini/oasis/packs/` 下的 Oasis 开放扩展包 |
 | `agy-oasis install` | 调用跨平台安装脚本 |
 | `agy-oasis uninstall [--purge]` | 卸载插件（加 `--purge` 一并清除 `~/.gemini/oasis/`） |
 | `agy-oasis doctor [--json]` | 检查 Node 运行时、`oasis.db`、`hooks.sock` / `spool.jsonl`、CDP 与原生探针 |

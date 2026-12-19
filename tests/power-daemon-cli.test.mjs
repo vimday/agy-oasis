@@ -1602,7 +1602,8 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         assert.equal(init.result.serverInfo.name, 'agy-oasis');
 
         const tools = await bridge.handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-        assert.ok(tools.result.tools.length >= 10);
+        assert.ok(tools.result.tools.length >= 9);
+        assert.equal(tools.result.tools.some((t) => t.name === 'oasis_import_prismpet'), false);
         // Verify _meta["com.google.antigravity/ui"] + _meta.ui on MCP App tools
         for (const appToolName of ['oasis_status', 'oasis_set_scene', 'oasis_focus_recap']) {
           const def = tools.result.tools.find((t) => t.name === appToolName);
