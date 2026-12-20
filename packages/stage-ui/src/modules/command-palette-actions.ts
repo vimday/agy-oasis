@@ -50,6 +50,7 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
 }
 
 const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
+  { id: 'cyberrun', key: 'oasis.stage.cyberrun', kw: 'cyberrun runner wireframe cyberpunk game 霓虹 线框 跑酷 小游戏' },
   { id: 'piano', key: 'oasis.stage.grandPiano35', kw: 'piano keys grand 钢琴' },
   { id: 'spacewalk', key: 'oasis.stage.spacewalk', kw: 'spacewalk starfield aurora 太空漫步 星空' },
   { id: 'cyberpunk', key: 'oasis.stage.cyberpunk', kw: 'cyberpunk neon synthwave 赛博朋克 霓虹' },
@@ -160,6 +161,13 @@ export function buildCommandPaletteItems(
   }
 
   items.push(
+    {
+      id: 'vibe:cyberrun', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeCyberrun'),
+      subtitle: `${t('oasis.stage.cyberrun')} · ${t('oasis.piano.track.nocturne')}`,
+      keywords: 'cyberrun vibe runner wireframe cyberpunk game 霓虹 线框 跑酷 小游戏',
+      active: s.config.sensory.pianoMode === 'cyberrun' && s.config.sensory.pianoTypingMode === 'melody',
+      run: () => ctx.patchConfig({ sensory: { pianoMode: 'cyberrun', pianoTypingMode: 'melody' } }),
+    },
     {
       id: 'vibe:spacewalk', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeSpacewalk'),
       subtitle: `${t('oasis.stage.spacewalk')} · ${t('oasis.piano.track.antigravity')}`,

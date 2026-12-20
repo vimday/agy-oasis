@@ -3,6 +3,7 @@ export * from './motion-clock.js';
 export * from './piano-keymap.js';
 export * from './piano-melody.js';
 export * from './piano-physics.js';
+export * from './cyberrun-renderer.js';
 export * from './stage-vibes-renderer.js';
 export * from './piano-engine.js';
 export * from './audio-engine.js';

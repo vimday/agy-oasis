@@ -28,7 +28,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
     hudShowCompactButton: false,
     activeOrbState: 'idle',
     sensory: {
-      volume: 0.45, scale: 'Dmaj9', pianoMode: 'pulse', pianoTypingMode: 'melody',
+      volume: 0.45, scale: 'Dmaj9', pianoMode: 'cyberrun', pianoTypingMode: 'melody',
       pianoMelodyTrack: 'nocturne', pianoMelodyLoop: 'repeat',
       entityMode: 'instrument', instrumentArchetype: 'progress-orb', origamiForm: 'cat',
       activeEntityPackId: null, borderBeam: false, perimeterRing: true,

@@ -998,6 +998,14 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         assert.equal(snapV5.sensory.pianoMelodyLoop, 'queue');
         assert.equal(snapV5.theme.preset, 'cyberpunk');
         assert.equal(snapV5.theme.applyToHost, false, 'Selecting cyberpunk preset must keep applyToHost opt-in');
+        const crSensory = await fetch(`${baseUrl}/api/sensory`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ pianoMode: 'cyberrun' }),
+        });
+        assert.equal(crSensory.status, 200);
+        const snapCr = await (await fetch(`${baseUrl}/api/snapshot`, { headers: authHeaders })).json();
+        assert.equal(snapCr.sensory.pianoMode, 'cyberrun');
 
         // 10. V6.0: hudShowCompactButton default false + toggle, GET /api/diagnostics & telemetry.getDiagnostics RPC
         assert.equal(snapV5.hudShowCompactButton, false);
@@ -1833,6 +1841,9 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const sPianoCyber = spawnSync(process.execPath, [cliBin, 'piano', 'cyberpunk', '--json'], { encoding: 'utf8', env });
         assert.equal(sPianoCyber.status, 0);
         assert.equal(JSON.parse(sPianoCyber.stdout).pianoMode, 'cyberpunk');
+        const sPianoRun = spawnSync(process.execPath, [cliBin, 'piano', 'cyberrun', '--json'], { encoding: 'utf8', env });
+        assert.equal(sPianoRun.status, 0, `piano cyberrun failed: ${sPianoRun.stderr}`);
+        assert.equal(JSON.parse(sPianoRun.stdout).pianoMode, 'cyberrun');
         const sPianoBach = spawnSync(process.execPath, [cliBin, 'piano', 'prelude-c', '--json'], { encoding: 'utf8', env });
         assert.equal(sPianoBach.status, 0);
         assert.equal(JSON.parse(sPianoBach.stdout).pianoMelodyTrack, 'prelude-c');

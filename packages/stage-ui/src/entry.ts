@@ -51,7 +51,7 @@ export function createMinimalDefaultConfig(): OasisConfig {
     },
     sensory: {
       entityMode: 'instrument', instrumentArchetype: 'progress-orb', origamiForm: 'cat', activeEntityPackId: null,
-      spriteTier: 'pixel32', pianoMode: 'pulse', pianoTypingMode: 'melody', pianoMelodyTrack: 'nocturne',
+      spriteTier: 'pixel32', pianoMode: 'cyberrun', pianoTypingMode: 'melody', pianoMelodyTrack: 'nocturne',
       pianoMelodyLoop: 'repeat', acousticEngine: 'felt', harmonicScale: 'Dmaj9',
       volume: 0.45, muted: true, fpsCap: 0, nativeAudioBridge: false, desktopRelay: false,
       autoMuteOnMirror: true, socialTheater: false, terrariumProps: false, crowns: false,

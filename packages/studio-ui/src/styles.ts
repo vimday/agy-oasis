@@ -38,27 +38,27 @@ const STUDIO_BASE_STYLES = `
 :root[data-oasis-scheme="dark"],
 [data-oasis-scheme="dark"] {
   color-scheme: dark;
-  --oasis-s0: var(--background, #101918);
-  --oasis-s1: var(--card, #16211f);
-  --oasis-s3: var(--popover, #1d2a28);
-  --oasis-b1: var(--border, rgba(255, 255, 255, 0.08));
-  --oasis-b2: color-mix(in srgb, var(--foreground, #edf5f2) 17%, transparent);
-  --oasis-fg: var(--foreground, #edf5f2);
-  --oasis-fg2: color-mix(in srgb, var(--foreground, #edf5f2) 78%, transparent);
-  --oasis-fg3: var(--muted-foreground, #a7b9b4);
-  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 8%, var(--oasis-s1));
-  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 14%, var(--oasis-s1));
+  --oasis-s0: var(--background, #0c0e12);
+  --oasis-s1: var(--card, #13161b);
+  --oasis-s3: var(--popover, #1a1e25);
+  --oasis-b1: var(--border, rgba(255, 255, 255, 0.07));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #f1f4f8) 13%, transparent);
+  --oasis-fg: var(--foreground, #f1f4f8);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #f1f4f8) 78%, transparent);
+  --oasis-fg3: var(--muted-foreground, #909aa7);
+  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
+  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 11%, var(--oasis-s1));
   --oasis-accent: var(--primary, #79dfbe);
-  --oasis-accent-fg: var(--primary-foreground, #111317);
-  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 16%, transparent);
+  --oasis-accent-fg: var(--primary-foreground, #0c1210);
+  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 14%, transparent);
   --oasis-ok: var(--success, #4ec98c);
   --oasis-week: var(--oasis-theme-week, #9cadf1);
   --oasis-warn: var(--warning, #e0a742);
   --oasis-err: var(--error, #e56464);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 2px 6px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.24));
-  --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 12%, var(--oasis-s1));
-  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.36);
-  --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24));
+  --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
+  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.36);
+  --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
 }
 
 /* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */

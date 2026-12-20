@@ -2,6 +2,7 @@ import { IconMute, IconPane, IconVolume, OasisMark, ScenePicker, modeAdjusted } 
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext, StageState } from '../types.js';
 import { isStageVisualSuppressed } from './composer-stage.js';
+import { ScenePopoverQuick } from './scene-popover-quick.js';
 import { ScenePopoverTelemetry } from './scene-popover-telemetry.js';
 export { POPOVER_CSS } from './scene-popover-styles.js';
 
@@ -42,11 +43,11 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
       maxHeight: `${Math.min(pos.maxHeight, 556)}px`,
     }} role="dialog" aria-label={t('oasis.stage.quickControls')} tabIndex={-1}>
       <header class="oasis-pop-head">
-        <OasisMark size={22} /><strong>Oasis</strong>
+        <OasisMark size={20} /><strong>Oasis</strong>
         <button type="button" class="oasis-btn oasis-pop-sound" aria-label={soundAction} disabled={suppressed}
           title={`${soundAction} · ${muteShortcut}`} aria-keyshortcuts="Alt+Shift+M"
           onClick={() => { if (!isStageVisualSuppressed(ctx.getState())) ctx.toggleMute(); }}>
-          {muted ? <IconMute size={15} /> : <IconVolume size={15} />}
+          {muted ? <IconMute size={14} /> : <IconVolume size={14} />}
           <span>{suppressed ? soundAction : sound}</span>
         </button>
         <button type="button" class="oasis-btn oasis-close" aria-label={t('oasis.action.close')}
@@ -55,6 +56,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
 
       <ScenePicker scene={scene} t={t} actual={adjusted ? sound : undefined} suppressed={suppressed}
         onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
+      <ScenePopoverQuick state={state} ctx={ctx} adjusted={adjusted} />
       {telemetry.enabled
         ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
         : <div class="oasis-tel-meta">{t('oasis.studio.telemetryOff')}</div>}
@@ -69,7 +71,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
         <button type="button" class="oasis-btn oasis-foot-side"
           aria-label={t('oasis.popover.openSidecar')} title={t('oasis.popover.openSidecar')}
           onClick={() => { onClose(); void ctx.openSidecarPane(); }}>
-          <IconPane size={16} /><span class="oasis-sr-only">{t('oasis.popover.openSidecar')}</span>
+          <IconPane size={14} /><span class="oasis-sr-only">{t('oasis.popover.openSidecar')}</span>
         </button>
       </footer>
     </div>

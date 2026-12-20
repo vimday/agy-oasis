@@ -2,6 +2,7 @@ import {
   NUM_PULSE_SAMPLES, NUM_SPECTRUM_BARS, NUM_WHITE_KEYS, PENTATONIC_PHRASE, SETTLE_IDLE_MS,
   buildHarmonicArpeggioSteps, hasBlackAfter, midiToPianoKey, nearestBlackKey,
 } from './piano-palettes.js';
+import { CyberRunPhysics } from './cyberrun-renderer.js';
 import { StageVibesPhysics } from './stage-vibes-renderer.js';
 import type { VisualizerMode, VisualizerPulseEvent } from './types.js';
 
@@ -45,6 +46,7 @@ export class PianoPhysicsEngine {
 
   readonly motes: FloatingMote[] = [];
   readonly vibes = new StageVibesPhysics();
+  readonly cyberrun = new CyberRunPhysics();
   private readonly pendingRolls: PendingRollNote[] = [];
   arpeggio: ArpeggioState | null = null;
   lastPulseAt = 0;
@@ -131,6 +133,7 @@ export class PianoPhysicsEngine {
     if (mode === 'off' || evt.kind === 'previewChord') return;
     this.lastPulseAt = nowMs;
     const intensity = Math.max(0.32, Math.min(1.0, Number(evt.intensity) || 0.96));
+    if (mode === 'cyberrun') { this.cyberrun.onPulse(evt, playheadRatio, intensity, nowMs); return; }
 
     if (evt.kind === 'send' || (evt.kind === 'key' && evt.special === 'enter')) {
       if (isVibeMode(mode)) this.vibes.excite(playheadRatio, intensity, 'enter');
@@ -224,9 +227,11 @@ export class PianoPhysicsEngine {
     else if (mode === 'pulse') maxActivity = Math.max(maxActivity, this.stepPulse(dtScale));
     else if (mode === 'piano') maxActivity = Math.max(maxActivity, this.stepPiano(dtScale));
     else if (isVibeMode(mode)) maxActivity = Math.max(maxActivity, this.vibes.step(dtMs));
+    else if (mode === 'cyberrun') maxActivity = Math.max(maxActivity, this.cyberrun.step(dtMs));
 
     const idleElapsed = nowMs - this.lastPulseAt;
-    if (!this.arpeggio && this.pendingRolls.length === 0 && (idleElapsed >= SETTLE_IDLE_MS || (idleElapsed > 120 && maxActivity < 0.012))) {
+    const keepAlive = mode === 'cyberrun' && this.cyberrun.aiWorking;
+    if (!keepAlive && !this.arpeggio && this.pendingRolls.length === 0 && (idleElapsed >= SETTLE_IDLE_MS || (idleElapsed > 120 && maxActivity < 0.012))) {
       this.reset();
       return { maxActivity: 0, settled: true };
     }
@@ -234,7 +239,7 @@ export class PianoPhysicsEngine {
   }
 
   reset(): void {
-    this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0; this.vibes.reset();
+    this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0; this.vibes.reset(); this.cyberrun.reset();
     this.barLevels.fill(0); this.barTargets.fill(0); this.peakCaps.fill(0); this.peakHoldTicks.fill(0);
     this.pulseSamples.fill(0); this.pulseTargets.fill(0);
     this.whitePress.fill(0); this.whiteHold.fill(0); this.blackPress.fill(0); this.blackHold.fill(0);

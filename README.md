@@ -9,10 +9,10 @@ Oasis brings Antigravity Desktop and `agy` CLI sessions into one workspace. See 
 | Mode | When to use it | Preset behavior |
 | :--- | :--- | :--- |
 | **Zen** | Read code or write without distractions | Context and quota stay visible. Sound, progress animations and the companion are off. |
-| **Studio** · default | Follow an agent while it works | Progress and generation speed are visible. Sound stays off. |
+| **Studio** · default | Follow an agent while it works | **Vector Runner (`cyberrun`)**, progress orb, perimeter ring and generation speed stay live at `0%` idle CPU. Sound stays off. |
 | **Stage** | Play music as you type | Piano keys, a companion and border effects appear. **Felt piano sound turns on.** |
 
-Press `Alt+Shift+O` to open **Quick Controls**, then click a mode. Your sessions, usage history and color theme stay the same.
+Press `Alt+Shift+O` to open zero-scroll Bento **Quick Controls** — switch modes, tweak everyday settings in the inline 2×2 grid, or check quotas without leaving your chat. Your sessions, usage history and color theme stay the same.
 
 ## Try offline
 
@@ -47,7 +47,7 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 ## Oasis workspace
 
-Select **Oasis** in the Antigravity sidebar to open `/oasis`. Click the footer quota indicator or press `Alt+Shift+O` to open **Quick Controls**. One panel shows the three modes, sound control and available 5-hour and 7-day quotas. **Open Oasis** takes you to Overview. The other shortcuts open Usage, Appearance, Modes or the side panel.
+Select **Oasis** in the Antigravity sidebar to open `/oasis`. Click the footer quota indicator or press `Alt+Shift+O` to open zero-scroll Bento **Quick Controls**: a 3-column panoramic **Zen / Studio / Stage** mode switcher, sound toggle, inline 2×2 mode-contextual quick settings (Visualizer, Host Theme, Perimeter Ring, Mirror Auto-Zen, Focus Timer, Living Stage/Companion, Sound, Play Style, and Track — 1 click away without opening Sidecar or Dashboard), compact 5-hour and 7-day quota KPIs, and a single-row navigation footer (**Open Oasis**, Usage, Appearance, Modes, and the side panel).
 
 Click a mode to apply it. With the keyboard, use arrow keys to move focus, then `Enter` to switch. Moving focus alone keeps the current mode and sound settings.
 
@@ -91,13 +91,13 @@ In **Appearance**, choose **Compare** to pin your current colors, then select or
 
 ## Modes and sound
 
-Open **Modes** to change sound, visual effects and companions. **Studio** starts muted with the progress orb, a horizon pulse, a perimeter ring and a speed indicator. The initial track is Chopin’s Nocturne Op. 9 No. 2.
+Open **Modes** to change sound, visual effects and companions. **Studio** starts muted with **Vector Runner** (`cyberrun`), the progress orb, a perimeter ring and a speed indicator. The initial track is Chopin’s Nocturne Op. 9 No. 2.
 
 Zen puts focus time first in Overview and stops the quota ring particles. Zen and Studio keep the piano preview collapsed by default. Stage opens it first. Press `/`, search for `piano` and press Enter to expand the preview without changing mode or sound.
 
 When a preset shows **Customized**, select **Restore mode defaults** to reapply it. Switching modes or restoring defaults keeps your volume and track. Both actions apply the preset’s sound setting, so switching to **Stage** or restoring it enables sound. Use `Alt+Shift+M` to mute without switching modes. If auto-mute is enabled, sound stays off while Oasis detects screen mirroring.
 
-The visualizer options are a 35-key piano (`piano`), starfield (`spacewalk`), neon grid (`cyberpunk`), spectrum (`spectrum`), horizon line (`pulse`) and `off`. Choose felt piano, kalimba, tactile sounds, rain or the optional macOS grand piano.
+The 7 zero-idle visualizer options are **Vector Runner** (`cyberrun`, default in Studio — an interactive line-art cyberpunk mini-game driven by typing, AI progress and tool hooks, and direct click-to-jump/dash with strict `0%` idle CPU), 35-key piano (`piano`), starfield (`spacewalk`), neon grid (`cyberpunk`), 60-bar spectrum (`spectrum`), horizon pulse (`pulse`) and `off`. Choose felt piano, kalimba, tactile sounds, rain or the optional macOS grand piano.
 
 In a narrow pane, the piano becomes a two-row, two-octave keyboard. Drag across keys to play a run. Use `←` / `→` to move by one note and `↑` / `↓` to change octaves.
 

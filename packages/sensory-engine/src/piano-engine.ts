@@ -11,8 +11,11 @@ import {
   hexToRgb,
   hitTestPianoKey,
 } from './piano-renderer.js';
+import { type CyberRunAction, drawCyberRunStage } from './cyberrun-renderer.js';
 import { drawCyberpunkStage, drawSpacewalkStage } from './stage-vibes-renderer.js';
-import type { PianoPalette, VisualizerMode, VisualizerPulseEvent } from './types.js';
+import type { PianoRenderConfig, VisualizerPulseEvent } from './types.js';
+
+export type { PianoRenderConfig } from './types.js';
 
 export {
   PAD_X,
@@ -25,18 +28,9 @@ export {
   type PianoKeyHit,
 } from './piano-renderer.js';
 
-export interface PianoRenderConfig {
-  mode: VisualizerMode;
-  themeSlug: string;
-  isDark: boolean;
-  accentHex: string;
-  contextPct: number;
-  muted?: boolean;
-  paletteOverride?: PianoPalette;
-}
-
 export interface PianoPointerOptions {
   onKeyStrike?: (hit: PianoKeyHit, pulse: VisualizerPulseEvent) => void;
+  onRunnerAction?: (action: CyberRunAction, xRatio: number) => void;
   onDragEnd?: () => void;
 }
 
@@ -91,6 +85,7 @@ export class PianoVisualizerEngine {
     this.animating = false;
     this.lastPhysicsAt = 0;
     this.lastStaticSig = '';
+    this.physics.cyberrun.setAiWorking(false);
     this.physics.reset();
     this.clearCanvas();
     this.canvas = null;
@@ -135,7 +130,22 @@ export class PianoVisualizerEngine {
     };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || this.config.mode !== 'piano' || this.config.muted) return;
+      if (e.button !== 0 || this.config.muted) return;
+      if (this.config.mode === 'cyberrun') {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const usableW = Math.max(1, rect.width - this.padX * 2);
+        const xRatio = Math.max(0, Math.min(1, (e.clientX - rect.left - this.padX) / usableW));
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        this.physics.lastPulseAt = nowMs;
+        const action = this.physics.cyberrun.triggerPointer(xRatio, nowMs);
+        this.wakeAndDraw(nowMs);
+        opts.onRunnerAction?.(action, xRatio);
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (this.config.mode !== 'piano') return;
       lastKeySig = '';
       if (!strikeFromEvent(e, 0.96)) return;
       activePointerId = e.pointerId;
@@ -183,14 +193,29 @@ export class PianoVisualizerEngine {
   }
 
   updateConfig(next: Partial<PianoRenderConfig>): void {
+    const prevWorking = Boolean(this.config.aiWorking);
     this.config = { ...this.config, ...next };
     if (this.config.mode === 'off' || this.config.muted) {
+      this.physics.cyberrun.setAiWorking(false);
       this.animating = false;
       this.lastPhysicsAt = 0;
       this.clock.sleep(this.subId);
       this.physics.reset();
       this.clearCanvas();
       return;
+    }
+    if (this.config.mode === 'cyberrun') {
+      const active = Boolean(this.config.aiWorking);
+      this.physics.cyberrun.setAiWorking(active, this.config.orbMode);
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (active && !this.animating) {
+        this.physics.lastPulseAt = nowMs;
+        this.wakeAndDraw(nowMs);
+        return;
+      }
+      if (!active && prevWorking) this.physics.lastPulseAt = nowMs;
+    } else if (prevWorking) {
+      this.physics.cyberrun.setAiWorking(false);
     }
     if (!this.animating) this.drawIfDirty(false);
   }
@@ -222,6 +247,17 @@ export class PianoVisualizerEngine {
     if (this.config.mode === 'off' || this.config.muted || evt.kind === 'previewChord') return;
     const pct = Math.max(4, Math.min(96, Number(this.config.contextPct) || 10));
     this.physics.applyPulse(evt, this.config.mode, nowMs, pct / 100);
+    this.wakeAndDraw(nowMs);
+  }
+
+  triggerHookEvent(mood: string, caption?: string, nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()): void {
+    if (this.config.mode !== 'cyberrun' || this.config.muted) return;
+    this.physics.lastPulseAt = nowMs;
+    this.physics.cyberrun.triggerHookEvent(mood, caption, nowMs);
+    this.wakeAndDraw(nowMs);
+  }
+
+  private wakeAndDraw(nowMs: number): void {
     this.drawFrame();
     if (!this.animating) {
       this.animating = true;
@@ -269,6 +305,8 @@ export class PianoVisualizerEngine {
       drawSpacewalkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
     } else if (this.config.mode === 'cyberpunk') {
       drawCyberpunkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
+    } else if (this.config.mode === 'cyberrun') {
+      drawCyberRunStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.cyberrun, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
     }
 
     ctx.restore();
@@ -300,6 +338,6 @@ export class PianoVisualizerEngine {
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
     const warn = this.config.contextPct >= 80 ? '1' : '0';
     const palKey = this.config.paletteOverride?.chassis ?? this.config.themeSlug;
-    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${warn}`;
+    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${warn}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}`;
   }
 }

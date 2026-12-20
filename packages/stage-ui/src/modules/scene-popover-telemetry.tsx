@@ -47,10 +47,13 @@ export function ScenePopoverTelemetry({
     ? new Date(quota.fetchedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     : '';
 
+  const singleGroupPlan = groups.length === 1 && groups[0].label ? groups[0].label : '';
+
   return (
     <section class="oasis-pop-tel" aria-busy={refreshing}>
       <div class="oasis-tel-head">
         <strong>{t('oasis.studio.quota')}</strong>
+        {singleGroupPlan && <span class="oasis-tel-plan">{singleGroupPlan}</span>}
         <span class="oasis-tel-meta" role="status">
           {updated ? t('oasis.popover.updatedAgo', { age: updated }) : refreshing ? t('oasis.status.connecting') : t('oasis.studio.quotaEmpty')}
         </span>
@@ -59,30 +62,30 @@ export function ScenePopoverTelemetry({
           title={t('oasis.popover.refreshQuota')} aria-label={t('oasis.popover.refreshQuota')}
           onClick={onRefreshQuota}
         >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" />
           </svg>
         </button>
       </div>
       {groups.map((grp) => (
         <div key={grp.id} class="oasis-qgrp">
-          {grp.label && <div class="oasis-qgrp-label">{grp.label}</div>}
+          {groups.length > 1 && grp.label && <div class="oasis-qgrp-label">{grp.label}</div>}
           {grp.buckets.map((b) => {
             const leftPct = Math.max(0, Math.min(100, Math.round(b.remainingFraction * 100)));
             const cd = formatResetCountdown(b.resetTime, nowMs, units);
             return (
               <div key={b.id} class="oasis-qrow">
-                <div class="oasis-qname">
-                  {bucketDisplayLabel(b, t)}
-                  {cd && <div class="oasis-tel-meta">{t('oasis.popover.resetsIn', { time: cd })}</div>}
+                <div class="oasis-qrow-top">
+                  <span class="oasis-qname">{bucketDisplayLabel(b, t)}</span>
+                  <span class="oasis-remaining" data-low={leftPct <= 20 ? '1' : '0'}>
+                    {t('oasis.popover.leftPct', { pct: leftPct })}
+                  </span>
                 </div>
-                <span class="oasis-remaining" data-low={leftPct <= 20 ? '1' : '0'}>
-                  {t('oasis.popover.leftPct', { pct: leftPct })}
-                </span>
                 <div class="oasis-qtrack" aria-hidden="true" data-low={leftPct <= 20 ? '1' : '0'}
                   data-week={b.window === '7d' || b.window === 'weekly' ? '1' : undefined}>
                   <span style={{ width: `${leftPct}%` }} />
                 </div>
+                {cd && <div class="oasis-qreset">{t('oasis.popover.resetsIn', { time: cd })}</div>}
               </div>
             );
           })}

@@ -92,7 +92,9 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = convertRec
     'oasis.studio.attentionEmpty': '目前沒有待處理的工作階段。',
     'oasis.palette.recent': '最近瀏覽',
     'oasis.theme.obsidian': '曜石暗夜',
-    'oasis.theme.vesper': '暮藍夜曲'
+    'oasis.theme.vesper': '暮藍夜曲',
+    'oasis.quick.title': '快速設定',
+    'oasis.quick.autoZen': '鏡像自動靜音'
   }
 );
 

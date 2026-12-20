@@ -4,7 +4,7 @@ import { loadWorkspaceModule } from './_helpers.mjs';
 
 const { createDefaultSnapshot } = await loadWorkspaceModule('studio-ui', 'api-client');
 const { stageSnapshotPatch, stageCompanions, toggleStageSound } = await loadWorkspaceModule('studio-ui', 'components/StageControlsTab');
-const { COMPACT_KEYS, pianoKeyPulse, noteName } = await loadWorkspaceModule('studio-ui', 'components/piano-playground-meta');
+const { COMPACT_KEYS, PIANO_MODES, pianoKeyPulse, noteName } = await loadWorkspaceModule('studio-ui', 'components/piano-playground-meta');
 const { createStageRpcTransport } = await loadWorkspaceModule('stage-ui', 'modules/stage-rpc-transport');
 const { OasisAudioEngine } = await loadWorkspaceModule('sensory-engine');
 const { createDefaultOasisConfig } = await loadWorkspaceModule('protocol', 'browser');
@@ -12,6 +12,8 @@ const { createDefaultOasisConfig } = await loadWorkspaceModule('protocol', 'brow
 describe('Studio stage', () => {
   it('applies the same three scene presets as the host and leaves themes and user choices untouched', () => {
     let view = createDefaultSnapshot();
+    assert.equal(view.sensory.pianoMode, 'cyberrun');
+    assert.equal(PIANO_MODES[0]?.id, 'cyberrun');
     view.sensory.pianoMelodyTrack = 'minuet';
     view.sensory.activeEntityPackId = 'builtin:lantern';
     view.sensory.volume = 0.3;

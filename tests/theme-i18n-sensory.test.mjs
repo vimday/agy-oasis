@@ -500,6 +500,9 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       assert.equal(i18n.createOasisI18n('zh-TW').tOasis('oasis.piano.track.furElise'), '貝多芬 · 致愛麗絲');
       assert.equal(i18n.createOasisI18n('en').tOasis('oasis.piano.track.antigravity'), 'Antigravity — Zero-G Drift');
       // V5.0 visualizers, themes, concert queue, global command center & palette keys
+      assert.equal(tZh.tOasis('oasis.stage.cyberrun'), '霓虹线框跑酷');
+      assert.equal(i18n.createOasisI18n('en').tOasis('oasis.stage.cyberrun'), 'Vector Runner');
+      assert.equal(i18n.createOasisI18n('en').tOasis('oasis.stage.vibeCyberrun'), 'Vector Runner · Cyber Overdrive');
       assert.equal(tZh.tOasis('oasis.stage.spacewalk'), '太空漫步星轨');
       assert.equal(tZh.tOasis('oasis.stage.cyberpunk'), '赛博朋克霓虹网格');
       assert.equal(tZh.tOasis('oasis.piano.track.preludeC'), '巴赫 · C大调前奏曲');
@@ -1856,6 +1859,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       assert.ok(sensory.PIANO_PALETTES.spacewalk && sensory.PIANO_PALETTES.cyberpunk);
       assert.equal(sensory.resolvePerimeterStops('spacewalk', true, 40).c1, '#00BAC9');
       assert.equal(sensory.resolvePerimeterStops('cyberpunk', true, 40).c1, '#FF2A85');
+      assert.equal(sensory.resolveStageTopFootY({ visualizerMode: 'cyberrun', muted: false }), -28);
       assert.equal(sensory.resolveStageTopFootY({ visualizerMode: 'spacewalk', muted: false }), -28);
       assert.equal(sensory.resolveStageTopFootY({ visualizerMode: 'cyberpunk', muted: false }), -28);
 
@@ -1884,6 +1888,85 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(phys.vibes.bursts.length, 0);
         assert.equal(phys.vibes.energy, 0);
       }
+
+      // Vector Runner (`cyberrun`): borderless draw (dark & light), click jump/dash, hook relay gates, AI autopilot & <=700ms settle-to-0-fps
+      let crRoundRects = 0;
+      let crClips = 0;
+      let crTexts = [];
+      const crCtx = {
+        setTransform() {}, clearRect() {}, scale() {}, save() {}, restore() {},
+        beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {},
+        roundRect() { crRoundRects += 1; }, clip() { crClips += 1; },
+        fill() {}, stroke() {}, fillRect() {},
+        fillText(txt) { crTexts.push(String(txt)); },
+        createLinearGradient: () => ({
+          addColorStop(_o, col) {
+            if (/rgba\(\s*rgba?\(/i.test(String(col))) throw new SyntaxError(`Nested rgba: ${col}`);
+          },
+        }),
+      };
+      const crListeners = new Map();
+      const crCanvas = {
+        width: 420, height: 30, style: {}, parentElement: null,
+        getContext: () => crCtx,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 420, height: 30 }),
+        addEventListener: (ev, fn) => crListeners.set(ev, fn),
+        removeEventListener: (ev) => crListeners.delete(ev),
+      };
+      const crClock = new sensory.OasisMotionClock({ fpsCap: 30 });
+      const crEngine = new sensory.PianoVisualizerEngine(crClock, 'test-cyberrun');
+      const runnerActions = [];
+      crEngine.attach(crCanvas, null, {
+        onRunnerAction: (action, xRatio) => runnerActions.push({ action, xRatio }),
+      });
+      crEngine.updateConfig({ mode: 'cyberrun', isDark: true, accentHex: '#38f2e6', muted: false });
+      assert.equal(crClock.isRunning(), false, 'Idle cyberrun must stay at 0 fps before interaction');
+
+      // Direct pointer click: left/mid triggers jump, right triggers dash
+      const onDown = crListeners.get('pointerdown');
+      assert.ok(onDown, 'bindInteractivePointer must register pointerdown');
+      onDown({ button: 0, clientX: 140, clientY: 16, preventDefault() {}, stopPropagation() {} });
+      assert.equal(runnerActions[0]?.action, 'jump');
+      assert.ok(crEngine.physics.cyberrun.jumpVy > 0);
+      crEngine.physics.step(28, 'cyberrun', crEngine.physics.lastPulseAt + 28);
+      assert.ok(crEngine.physics.cyberrun.jumpY > 0, 'Click jump must lift runner into parabolic arc');
+
+      onDown({ button: 0, clientX: 360, clientY: 16, preventDefault() {}, stopPropagation() {} });
+      assert.equal(runnerActions[1]?.action, 'dash');
+      assert.ok(crEngine.physics.cyberrun.dash > 0.8);
+
+      // AI hook relay gate & error hazard spike
+      crEngine.triggerHookEvent('reading', 'read_file', 2000);
+      assert.ok(crEngine.physics.cyberrun.obstacles.some((o) => o.kind === 'gate' && o.tag === 'READ'));
+      crEngine.triggerHookEvent('error', 'cmd failed', 2020);
+      assert.ok(crEngine.physics.cyberrun.obstacles.some((o) => o.kind === 'hazard' && o.tag === 'ERR'));
+
+      // Pure Canvas 2D draw in both dark & light polarities (zero roundRect/clip, renders micro-HUD)
+      sensory.drawCyberRunStage(crCtx, 420, 30, 18, crEngine.physics.cyberrun, true, '#38f2e6');
+      sensory.drawCyberRunStage(crCtx, 420, 30, 18, crEngine.physics.cyberrun, false, '#1d4ed8');
+      assert.equal(crRoundRects, 0, 'Borderless cyberrun must NOT call roundRect');
+      assert.equal(crClips, 0, 'Borderless cyberrun must NOT call clip');
+      assert.ok(crTexts.some((t) => /\d{4}m/.test(t)), 'Expected tabular meters micro-HUD');
+
+      // AI working keeps cruising, then settles strictly <= 700ms once idle
+      crEngine.updateConfig({ aiWorking: true, orbMode: 'working' });
+      assert.equal(crEngine.physics.cyberrun.aiWorking, true);
+      const midAi = crEngine.physics.step(28, 'cyberrun', crEngine.physics.lastPulseAt + 800);
+      assert.equal(midAi.settled, false, 'Active AI auto-pilot must stay smoothly running');
+      crEngine.updateConfig({ aiWorking: false, orbMode: 'idle' });
+      const tIdle0 = crEngine.physics.lastPulseAt;
+      let crSettledAt = -1;
+      for (let t = tIdle0 + 28; t <= tIdle0 + 900; t += 28) {
+        const res = crEngine.physics.step(28, 'cyberrun', t);
+        if (res.settled) { crSettledAt = t; break; }
+      }
+      assert.ok(crSettledAt > tIdle0 && crSettledAt - tIdle0 <= 700, `cyberrun must settle <=700ms (got ${crSettledAt - tIdle0}ms)`);
+      assert.equal(crEngine.physics.cyberrun.speed, 0);
+      assert.equal(crEngine.physics.cyberrun.sparks.length, 0);
+      assert.equal(crEngine.physics.cyberrun.jumpY, 0);
+      assert.ok(crEngine.physics.cyberrun.meters > 0, 'Distance meters should persist across idle rests');
+      crEngine.detach();
+      crClock.dispose();
     });
 
     it('V5.0 FloatingLayerManager commandPalette zero-idle-listener lifecycle, fuzzy scoring, Global /oasis keyword search & Daily Focus Recap', () => {
@@ -1934,6 +2017,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       const items = stageUi.buildCommandPaletteItems(fakeCtx);
       assert.ok(items.some((i) => i.id === 'track:prelude-c'), 'Command palette includes Bach Prelude in C');
       assert.ok(items.some((i) => i.id === 'track:gnossienne'), 'Command palette includes Satie Gnossienne');
+      assert.ok(items.some((i) => i.id === 'vis:cyberrun') && items.some((i) => i.id === 'vibe:cyberrun'));
       assert.ok(items.some((i) => i.id === 'theme:spacewalk') && items.some((i) => i.id === 'theme:cyberpunk'));
       assert.ok(items.some((i) => i.id === 'conv:conv-real-1'), 'Command palette includes real conversation title');
       assert.ok(!items.some((i) => i.id.includes('bc5f6fba')), 'Command palette must filter raw UUID-only conversation titles');
@@ -1942,6 +2026,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
 
       // 3. Global /oasis keyword search (English & Chinese)
       const enT = (k) => i18n.EN_OASIS_MESSAGES[k] || k;
+      assert.ok(stageUi.searchNativePageKeywords('cyberrun', enT).some((h) => h.section === 'stage'));
       assert.ok(stageUi.searchNativePageKeywords('gnossienne', enT).some((h) => h.section === 'stage'));
       assert.ok(stageUi.searchNativePageKeywords('赛博朋克', enT).some((h) => h.section === 'atelier' || h.section === 'stage'));
       assert.ok(stageUi.searchNativePageKeywords('heatmap', enT).some((h) => h.section === 'stats'));
@@ -2374,8 +2459,8 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.ok(!joined.includes('Context Window') && !joined.includes('36% used'), 'Context details belong only in the context HUD');
         assert.ok(joined.includes('Gemini Models') && joined.includes('78% left'), 'Must render Quota group buckets');
         assert.ok(joined.includes('Open Oasis') && joined.includes('Stage') && joined.includes('Sidecar') && joined.includes('×'), 'Provide direct Stage & Sidecar launch buttons and a close control');
-        assert.ok(!joined.includes('Export MD') && !joined.includes('Visualizer'), 'No export button or settings form inside quick popover');
-        assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && stageUi.POPOVER_CSS.includes('transform:scale(.97)'), 'Popover CSS includes a short micro-entrance and tactile press scale');
+        assert.ok(!joined.includes('Export MD'), 'No export button inside quick popover');
+        assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && /transform:scale\(\.9[678]\)/.test(stageUi.POPOVER_CSS), 'Popover CSS includes a short micro-entrance and tactile press scale');
         assert.ok(stageUi.HUD_CSS.includes('140ms cubic-bezier(.2,.8,.2,1)') && stageUi.HUD_CSS.includes('transform:scale(.96)'), 'Footer HUD CSS includes Linear easing and tactile press scale');
         assert.ok(stageUi.CTX_POP_CSS.includes('@keyframes oasisPopIn') && stageUi.CTX_POP_CSS.includes('transition:width 320ms'), 'Context breakdown popover includes 140ms entrance and smooth bar fill transition');
         assert.ok(!joined.includes('Reset to Native'), 'Must NOT render redundant Reset to Native button pair');

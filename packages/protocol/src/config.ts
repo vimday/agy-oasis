@@ -64,7 +64,7 @@ export const SensoryConfigSchema = z.object({
   origamiForm: OrigamiFormSchema.default('cat'),
   activeEntityPackId: z.string().max(80).nullable().default(null),
   spriteTier: SpriteTierSchema.default('pixel32'),
-  pianoMode: PianoModeSchema.default('pulse'),
+  pianoMode: PianoModeSchema.default('cyberrun'),
   pianoTypingMode: PianoTypingModeSchema.default('melody'),
   pianoMelodyTrack: PianoMelodyTrackSchema.default('nocturne'),
   pianoMelodyLoop: PianoMelodyLoopModeSchema.default('repeat'),
@@ -259,7 +259,7 @@ export const SCENE_PRESET_PATCHES: Record<ScenePreset, OasisConfigPatch> = {
     sensory: {
       entityMode: 'instrument',
       instrumentArchetype: 'progress-orb',
-      pianoMode: 'pulse',
+      pianoMode: 'cyberrun',
       acousticEngine: 'felt',
       muted: true,
       socialTheater: false,

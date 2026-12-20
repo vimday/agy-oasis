@@ -27,34 +27,34 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;
 }
 .oasis-switch-track {
-  position: relative; width: 32px; height: 18px; border-radius: 999px; flex-shrink: 0;
+  position: relative; width: 28px; height: 16px; border-radius: 999px; flex-shrink: 0;
   background: var(--oasis-s4); border: 1px solid var(--oasis-b2);
   box-shadow: var(--oasis-input-shadow);
   transition: background-color 150ms var(--oasis-ease), border-color 150ms var(--oasis-ease);
 }
 .oasis-switch-track::after {
-  content: ""; position: absolute; top: 1px; left: 1px; width: 14px; height: 14px;
+  content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px;
   border-radius: 50%; background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   transition: transform 150ms var(--oasis-ease);
 }
 .oasis-switch input:checked + .oasis-switch-track {
   background: var(--oasis-accent); border-color: transparent;
 }
-.oasis-switch input:checked + .oasis-switch-track::after { transform: translateX(14px); }
+.oasis-switch input:checked + .oasis-switch-track::after { transform: translateX(12px); }
 .oasis-switch input:focus-visible + .oasis-switch-track { box-shadow: var(--oasis-focus-ring); }
 
 .oasis-slider input[type="range"] {
-  -webkit-appearance: none; appearance: none; height: 5px; border-radius: 999px;
+  -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px;
   background: var(--oasis-s4); outline: none;
 }
 .oasis-slider input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border-radius: 50%;
   background: var(--oasis-s1); border: 2px solid var(--oasis-accent);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24); cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); cursor: pointer;
   transition: transform 110ms var(--oasis-ease);
 }
-.oasis-slider input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+.oasis-slider input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.14); }
 .oasis-slider input[type="range"].oasis-hue-range {
   height: 7px;
   background: linear-gradient(90deg, #e05252 0%, #d49635 17%, #4db86b 33%, #2fa6a6 50%, #4b7be5 67%, #9c5ce6 83%, #e05252 100%);
@@ -104,15 +104,15 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   --oasis-accent: #096953; --oasis-accent-fg: #fff;
   --oasis-fg: #192027; --oasis-fg2: #404951; --oasis-fg3: #59636d;
   --oasis-s0: #f6f7f8; --oasis-s1: #fff; --oasis-s3: #fff;
-  --oasis-b1: #20293219; --oasis-b2: #20293230;
-  --oasis-card-shadow: 0 1px 2px #20293205;
+  --oasis-b1: rgba(24, 32, 42, 0.085); --oasis-b2: rgba(24, 32, 42, 0.16);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(15, 23, 28, 0.04));
 }
 .oasis-shell[data-native="true"][data-oasis-scheme="dark"] {
-  --oasis-accent: #7edbc1; --oasis-accent-fg: #0c2620;
-  --oasis-fg: #f1f4f6; --oasis-fg2: #c7cdd3; --oasis-fg3: #a5afb9;
-  --oasis-s0: #121418; --oasis-s1: #1a1d21; --oasis-s3: #22262c;
-  --oasis-b1: #e7edf11a; --oasis-b2: #e7edf130;
-  --oasis-card-shadow: 0 1px 3px #0002;
+  --oasis-accent: #7edbc1; --oasis-accent-fg: #0b221c;
+  --oasis-fg: #f1f4f8; --oasis-fg2: #c4cbd4; --oasis-fg3: #909aa7;
+  --oasis-s0: #0c0e12; --oasis-s1: #13161b; --oasis-s2: #1a1e25; --oasis-s3: #1a1e25; --oasis-s4: #222730;
+  --oasis-b1: rgba(255, 255, 255, 0.07); --oasis-b2: rgba(255, 255, 255, 0.13);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.36));
 }
 .oasis-shell[data-layout="full"] { height: 100%; }
 .oasis-shell *, .oasis-shell *::before, .oasis-shell *::after {
@@ -129,10 +129,10 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 
 .oasis-header {
   display: flex; align-items: center; gap: 10px;
-  grid-area: 1 / 2; z-index: 2; padding: 0 clamp(20px, 2.6cqi, 32px); min-height: 68px;
+  grid-area: 1 / 2; z-index: 2; padding: 0 clamp(20px, 2.6cqi, 32px); min-height: 56px;
   border-bottom: 1px solid var(--oasis-b1);
 }
-.oasis-header h1 { font-size: 20px; line-height: 1.2; font-weight: 640; letter-spacing: -.025em; margin: 0; }
+.oasis-header h1 { font-size: 17.5px; line-height: 1.2; font-weight: 640; letter-spacing: -.025em; margin: 0; }
 .oasis-connection { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--oasis-fg3); }
 .oasis-connection .oasis-led { color: var(--oasis-warn); flex-shrink: 0; }
 .oasis-connection[data-online="true"] .oasis-led { color: var(--oasis-ok); }
@@ -143,12 +143,12 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 }
 .oasis-icon-btn:hover { color: var(--oasis-fg); background: var(--oasis-s2); }
 .oasis-icon-btn:disabled { opacity: .6; cursor: progress; }
-.oasis-brand { display: flex; align-items: center; font-size: 20px; font-weight: 640; letter-spacing: -.04em; gap: 7px; }
+.oasis-brand { display: flex; align-items: center; font-size: 18px; font-weight: 640; letter-spacing: -.04em; gap: 7px; }
 .oasis-header .oasis-brand { display: none; }
 
 .oasis-topbar-search { position: relative; margin-left: auto; width: min(42%, 282px); display: flex; align-items: center; }
 .oasis-topbar-search > svg { position: absolute; left: 10px; pointer-events: none; color: var(--oasis-fg3); }
-.oasis-topbar-search .oasis-input { text-overflow: ellipsis; padding-inline: 32px 30px; border-radius: var(--oasis-r-lg); min-height: 34px; background: var(--oasis-s1); box-shadow: none; }
+.oasis-topbar-search .oasis-input { text-overflow: ellipsis; padding-inline: 32px 30px; border-radius: var(--oasis-r-lg); min-height: 31px; background: var(--oasis-s1); box-shadow: none; }
 .oasis-topbar-search kbd {
   position: absolute; right: 9px; pointer-events: none; color: var(--oasis-fg3);
   border: 1px solid var(--oasis-b2); border-radius: 4px; text-align: center;
@@ -176,9 +176,9 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 
 .oasis-rail {
   grid-area: 1 / 1 / -1 / 2; width: clamp(174px, 18cqi, 222px); padding: 0 13px 20px;
-  background: color-mix(in srgb, var(--oasis-s1) 72%, var(--oasis-s0)); border-right: 1px solid var(--oasis-b1); overflow-y: auto;
+  background: color-mix(in srgb, var(--oasis-s1) 76%, var(--oasis-s0)); border-right: 1px solid var(--oasis-b1); overflow-y: auto;
 }
-.oasis-rail .oasis-brand { height: 68px; margin: 0 8px 4px; }
+.oasis-rail .oasis-brand { height: 56px; margin: 0 8px 4px; }
 .oasis-nav, .oasis-settings-list { display: flex; flex-direction: column; gap: 3px; }
 .oasis-nav-label {
   margin: 0 12px 5px; font-size: 10.5px; font-weight: 600; color: var(--oasis-fg3);

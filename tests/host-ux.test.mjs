@@ -502,4 +502,77 @@ describe('Quick Controls', () => {
     assert.equal(rows[0].props['data-low'], '1');
     assert.match(rows[0].props.children, /0%/);
   });
+
+  it('renders 2x2 mode-contextual quick settings tiles per mode, validates patches, supports 1-click reset, and enforces zero-scroll 3-column layout CSS', () => {
+    const expectedByScene = {
+      zen: ['hostTheme', 'perimeterRing', 'autoZen', 'focusTimer'],
+      studio: ['visualizer', 'hostTheme', 'perimeterRing', 'livingStage'],
+      stage: ['visualizer', 'voice', 'playStyle', 'track'],
+    };
+
+    for (const [scene, expectedIds] of Object.entries(expectedByScene)) {
+      const { state, ctx, calls, render } = panel(scene);
+      const nodes = render();
+      assert.equal(nodes.filter((n) => ['tab', 'switch'].includes(n.props.role) || n.type === 'select').length, 0);
+      const tiles = nodes.filter((n) => n.props.class === 'oasis-qtile');
+      assert.deepEqual(tiles.map((n) => n.props['data-quick']), expectedIds);
+      assert.equal(nodes.some((n) => n.props['data-quick-reset']), false, 'unadjusted mode hides reset pill');
+
+      for (const tile of tiles) {
+        tile.props.onClick();
+      }
+      assert.equal(calls.length, 4, `${scene} dispatches 4 patches`);
+      for (const patch of calls) {
+        const parsed = protocol.OasisConfigPatchSchema.safeParse(patch);
+        assert.equal(parsed.success, true, `${scene} patch must satisfy OasisConfigPatchSchema: ${JSON.stringify(patch)}`);
+      }
+
+      if (scene === 'zen') {
+        assert.deepEqual(calls, [
+          { theme: { applyToHost: true, enabled: true } },
+          { theme: { perimeterRingEnabled: true } },
+          { sensory: { autoMuteOnMirror: false } },
+          { telemetry: { focusChronometer: false } },
+        ]);
+      } else if (scene === 'studio') {
+        assert.deepEqual(calls, [
+          { sensory: { pianoMode: 'pulse' } },
+          { theme: { applyToHost: true, enabled: true } },
+          { theme: { perimeterRingEnabled: false } },
+          { sensory: { entityMode: 'companion' } },
+        ]);
+      } else {
+        assert.equal(calls[0].sensory.pianoMode, 'cyberrun');
+        assert.deepEqual(calls[1], { sensory: { acousticEngine: 'kalimba' } });
+        assert.deepEqual(calls[2], { sensory: { pianoTypingMode: 'keymap' } });
+        assert.deepEqual(calls[3], { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'antigravity' } });
+      }
+
+      state.config.theme.perimeterRingEnabled = !state.config.theme.perimeterRingEnabled;
+      const adjustedNodes = render();
+      const resetBtn = adjustedNodes.find((n) => n.props['data-quick-reset'] === scene);
+      assert.ok(resetBtn, `${scene} renders 1-click reset pill when adjusted`);
+      calls.length = 0;
+      resetBtn.props.onClick();
+      assert.deepEqual(calls, [scene]);
+    }
+
+    // Single-group quota inlines plan badge into header; multi-group keeps per-group labels
+    const oneGrp = panel('studio');
+    oneGrp.state.quota = {
+      source: 'agy-cli', fetchedAt: 9000, accountPlan: 'Pro',
+      groups: [{ id: 'g1', label: 'Pro', buckets: [{ id: 'b1', window: '5h', remainingFraction: 0.7 }] }],
+    };
+    const oneNodes = oneGrp.render();
+    assert.equal(oneNodes.filter((n) => n.props.class === 'oasis-tel-plan').length, 1);
+    assert.equal(oneNodes.filter((n) => n.props.class === 'oasis-qgrp-label').length, 0);
+
+    oneGrp.state.quota.groups.push({ id: 'g2', label: 'Team', buckets: [{ id: 'b2', window: '7d', remainingFraction: 0.5 }] });
+    const twoNodes = oneGrp.render();
+    assert.equal(twoNodes.filter((n) => n.props.class === 'oasis-tel-plan').length, 0);
+    assert.equal(twoNodes.filter((n) => n.props.class === 'oasis-qgrp-label').length, 2);
+
+    assert.ok(host.POPOVER_CSS.includes('width:min(380px,100vw - 24px)'));
+    assert.ok(host.POPOVER_CSS.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
+  });
 });

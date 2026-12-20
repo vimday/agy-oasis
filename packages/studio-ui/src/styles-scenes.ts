@@ -23,13 +23,16 @@ export const SCENE_PICKER_STYLES = `
 .oasis-mode-label > span { color: var(--mode-ink, var(--oasis-fg2)); }
 .oasis-mode-detail { color: var(--oasis-fg2); text-wrap: pretty; }
 .oasis-mode-check { display: grid; place-items: center; border-radius: 50%; position: absolute; right: 11px; top: 11px; }
-.oasis-scene-picker button[data-scene]:enabled:hover { border-color: var(--oasis-accent); }
+.oasis-scene-picker button[data-scene]:enabled:hover {
+  border-color: color-mix(in srgb, var(--oasis-accent) 55%, var(--oasis-b1));
+}
 .oasis-scene-picker button[data-scene][aria-pressed="true"] {
-  border-color: var(--oasis-accent); background: color-mix(in srgb, var(--oasis-accent) 6%, var(--oasis-s1));
-  box-shadow: 0 0 0 1px var(--oasis-accent);
+  border-color: var(--oasis-accent);
+  background: color-mix(in srgb, var(--oasis-accent) 8%, var(--oasis-s1));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-accent) 18%, transparent), 0 4px 14px -6px color-mix(in srgb, var(--oasis-accent) 34%, transparent);
 }
 .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check {
-  width: 21px; height: 21px; background: var(--oasis-accent); color: var(--oasis-accent-fg); box-shadow: 0 0 0 1.5px #fffe;
+  width: 20px; height: 20px; background: var(--oasis-accent); color: var(--oasis-accent-fg); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 .oasis-scene-picker [aria-pressed="true"] .oasis-mode-label strong { color: var(--oasis-accent); }
 @container modes (max-width: 570px) {

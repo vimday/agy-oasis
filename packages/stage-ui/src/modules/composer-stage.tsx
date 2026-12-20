@@ -19,6 +19,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-piano-wrap{position:absolute;left:0;top:0;width:100%;height:0;overflow:visible;z-index:2;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
 .oasis-piano-canvas{position:absolute;left:0;bottom:0;display:block;pointer-events:none}
 .oasis-piano-canvas[data-interactive="1"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(${PIANO_KEYBED_TOP}px var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
+.oasis-piano-canvas[data-interactive="runner"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(0 var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
 .oasis-piano-canvas[data-borderless="1"]{background:transparent;border:0;box-shadow:none;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 18%,#000 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 18%,#000 100%);mask-composite:intersect}
 .oasis-living-wrap{position:absolute;left:0;top:0;width:100%;height:0;z-index:4;overflow:visible;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
 .oasis-stage-shell[data-yielded="1"] .oasis-piano-wrap,.oasis-stage-shell[data-yielded="1"] .oasis-living-wrap{opacity:0!important;transform:translateY(6px);pointer-events:none!important}
@@ -140,9 +141,11 @@ export function createComposerStageModule(
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
     const pianoInteractive = !visSuppressed && s.config.sensory.pianoMode === 'piano';
+    const runnerInteractive = !visSuppressed && s.config.sensory.pianoMode === 'cyberrun';
     const borderless = !visSuppressed && s.config.sensory.pianoMode !== 'off' && s.config.sensory.pianoMode !== 'piano';
+    const orbMode = s.overview?.orbMode ?? s.activeConversation?.orbMode ?? (isWorking ? 'working' : 'idle');
     const effectiveThemeSlug = s.config.theme.applyToHost ? s.config.theme.preset : (isDark ? 'obsidian' : 'alabaster');
-    pianoCanvas?.setAttribute('data-interactive', pianoInteractive ? '1' : '0');
+    pianoCanvas?.setAttribute('data-interactive', pianoInteractive ? '1' : runnerInteractive ? 'runner' : '0');
     pianoCanvas?.setAttribute('data-borderless', borderless ? '1' : '0');
 
     audioEngine?.updateConfig({
@@ -161,6 +164,8 @@ export function createComposerStageModule(
       paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark) : undefined,
       contextPct: pct,
       muted: visSuppressed,
+      aiWorking: isWorking,
+      orbMode,
     });
 
     beamEngine?.update({
@@ -192,7 +197,7 @@ export function createComposerStageModule(
       visualizerMode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
       contextPct: pct,
       status: s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle',
-      orbMode: s.overview?.orbMode ?? s.activeConversation?.orbMode ?? (isWorking ? 'working' : 'idle'),
+      orbMode,
       muted: visSuppressed,
       isDark,
       accentHex,
@@ -245,6 +250,17 @@ export function createComposerStageModule(
         audioEngine?.triggerPulse(pulse, st.config.sensory.pianoMode, (st.activeConversation?.context.usagePct ?? 10) / 100);
         if (typeof pulse.xRatio === 'number') livingStage?.setTypingGaze(pulse.xRatio);
       },
+      onRunnerAction: (action, xRatio) => {
+        if (!lastCtx) return;
+        const st = lastCtx.getState();
+        audioEngine?.unlock();
+        audioEngine?.triggerPulse(
+          { kind: 'key', xRatio, midi: action === 'dash' ? 76 : 69, intensity: action === 'dash' ? 0.56 : 0.44 },
+          st.config.sensory.pianoMode,
+          (st.activeConversation?.context.usagePct ?? 10) / 100,
+        );
+        livingStage?.setTypingGaze(xRatio);
+      },
     });
     beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam');
     beamEngine.attach(beamCanvas, card);
@@ -285,7 +301,7 @@ export function createComposerStageModule(
       pianoEngine?.pulse(evt);
     },
     onTypingColumn(xRatio) { livingStage?.setTypingGaze(xRatio); },
-    onHookMood(mood, caption) { livingStage?.triggerHookMood(mood, caption); },
+    onHookMood(mood, caption) { livingStage?.triggerHookMood(mood, caption); pianoEngine?.triggerHookEvent(mood, caption); },
     onRingSpotlight(active) { ringCtrl?.setSpotlight(active); },
     dispose() { registerPreviewer?.(null); teardownStageDom(); lastCtx = null; },
   };

@@ -136,7 +136,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(cfg.theme.perimeterRingEnabled, true);
       assert.equal(cfg.sensory.entityMode, 'instrument');
       assert.equal(cfg.sensory.instrumentArchetype, 'progress-orb');
-      assert.equal(cfg.sensory.pianoMode, 'pulse');
+      assert.equal(cfg.sensory.pianoMode, 'cyberrun');
       assert.equal(cfg.sensory.acousticEngine, 'felt');
       assert.equal(cfg.sensory.volume, 0.45);
       assert.equal(cfg.sensory.pianoTypingMode, 'melody');
@@ -175,7 +175,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(studio.theme.perimeterRingEnabled, true);
       assert.equal(studio.theme.borderBeamEnabled, false);
       assert.equal(studio.theme.sidebarBeamStyle, 'sweep');
-      assert.equal(studio.sensory.pianoMode, 'pulse');
+      assert.equal(studio.sensory.pianoMode, 'cyberrun');
       assert.equal(studio.sensory.entityMode, 'instrument');
       assert.equal(studio.sensory.instrumentArchetype, 'progress-orb');
       assert.equal(studio.sensory.acousticEngine, 'felt');
@@ -209,7 +209,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(zen.telemetry.dailyGoalMinutes, 180);
     });
 
-    it('validates all 13 locales, 14 theme presets, 6 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
+    it('validates all 13 locales, 14 theme presets, 7 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
       assert.equal(protocol.LocaleCodeSchema.options.length, 13);
       assert.equal(protocol.ThemePresetIdSchema.options.length, 14);
       assert.deepEqual(protocol.ThemePresetIdSchema.options, [
@@ -217,7 +217,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
         'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox',
       ]);
       assert.deepEqual(protocol.PianoModeSchema.options, [
-        'off', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
+        'off', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
       ]);
       assert.equal(protocol.CurrencyCodeSchema.options.length, 16);
       assert.deepEqual(protocol.OrigamiFormSchema.options, ['cat', 'crane', 'fox']);
@@ -302,6 +302,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(patch.sensory?.pianoMelodyTrack, 'gnossienne');
       assert.equal(patch.sensory?.pianoMelodyLoop, 'queue');
       assert.equal(patch.enabledPackIds?.['prismpet-pack'], true);
+      assert.equal(protocol.OasisConfigPatchSchema.parse({ sensory: { pianoMode: 'cyberrun' } }).sensory?.pianoMode, 'cyberrun');
     });
   });
 

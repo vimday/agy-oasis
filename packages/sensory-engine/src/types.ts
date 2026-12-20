@@ -129,3 +129,15 @@ export interface SubagentOrbiter {
   status: 'running' | 'waiting' | 'done' | 'error';
   species?: string;
 }
+
+export interface PianoRenderConfig {
+  mode: VisualizerMode;
+  themeSlug: string;
+  isDark: boolean;
+  accentHex: string;
+  contextPct: number;
+  muted?: boolean;
+  paletteOverride?: PianoPalette;
+  aiWorking?: boolean;
+  orbMode?: string;
+}

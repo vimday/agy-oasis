@@ -115,8 +115,8 @@ export function createScenePopoverModule(
     lastAnchor = anchorEl ?? null;
     pos = clampPopoverPosition({
       anchorRect: anchorEl ? anchorEl.getBoundingClientRect() : null,
-      width: 362,
-      estimatedHeight: 456,
+      width: 380,
+      estimatedHeight: 424,
       align: 'right',
       preferAbove: true,
       win: lastCtx.win,

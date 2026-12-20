@@ -157,6 +157,14 @@ export function PianoPlayground({
         audio.unlock();
         audio.triggerPulse(pianoKeyPulse(hit.midi, pulse.intensity), 'piano');
       },
+      onRunnerAction: (action, xRatio) => {
+        stopPreview();
+        audio.unlock();
+        audio.triggerPulse(
+          { kind: 'key', xRatio, midi: action === 'dash' ? 76 : 69, intensity: action === 'dash' ? 0.56 : 0.44 },
+          'cyberrun',
+        );
+      },
     });
     const onResize = () => {
       if (!wrap.clientWidth) return;
@@ -289,7 +297,7 @@ export function PianoPlayground({
         </div>
 
         <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)}>
-          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block' }} />
+          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: pianoMode === 'cyberrun' || keyboard ? 'pointer' : undefined }} />
           {compact && <CompactKeyboard label={t('oasis.piano.compactKeysAria')} active={activeMidi}
             play={(midi) => { stopPreview(); strike(pianoKeyPulse(midi)); }} />}
         </div>

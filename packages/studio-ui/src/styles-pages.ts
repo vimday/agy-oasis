@@ -6,9 +6,9 @@ export const STUDIO_PAGE_STYLES = `
   min-height: clamp(180px, 21cqi, 228px); background: var(--lake); color: var(--ink);
   padding: clamp(18px, 2.4cqi, 30px); container: focus / inline-size;
 }
-[data-native="true"][data-oasis-scheme="dark"] .oasis-focus { --lake: #142d30; }
+[data-native="true"][data-oasis-scheme="dark"] .oasis-focus { --lake: #102428; }
 [data-native="true"][data-mode="stage"] .oasis-focus { --lake: #ffe9d4; --ink: #4e2c43; --meter: #a24542; }
-[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus { --lake: #392739; --ink: #fff3e7; --meter: #ffc396; }
+[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus { --lake: #2a1d2c; --ink: #fff3e7; --meter: #ffc396; }
 [data-native="false"] .oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
   --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s0));
@@ -95,11 +95,11 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-session { padding-block: 2px; border-top: 1px solid var(--oasis-b1); }
 .oasis-session-summary {
   width: 100%; display: grid; align-items: center; grid-template-columns: 46px minmax(0,1fr) minmax(64px, auto) 16% auto 12px;
-  gap: 14px; font: inherit; border: none; color: inherit; background: none;
-  padding: 11px 4px; border-radius: var(--oasis-r-sm); cursor: pointer; text-align: left;
-  transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
+  gap: 14px; font: inherit; border: 1px solid transparent; color: inherit; background: none;
+  padding: 11px 6px; border-radius: var(--oasis-r-sm); cursor: pointer; text-align: left;
+  transition: background-color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
 }
-.oasis-session-summary:hover { background: var(--oasis-s2); }
+.oasis-session-summary:hover { background: var(--oasis-s2); border-color: var(--oasis-b1); }
 .oasis-session-title { display: flex; flex-direction: column; gap: 2px; }
 .oasis-session-title strong { font-weight: 570; }
 .oasis-source {

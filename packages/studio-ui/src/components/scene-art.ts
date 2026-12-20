@@ -37,10 +37,10 @@ function zen() {
 }
 
 function studio() {
-  // The same three concentric tracks as the progress instrument, unfolded into a perspective view.
+  // Concentric orbital progress tracks paired with a crisp geometric neon-vector horizon & runner chevron.
   return `<defs>
     ${field('sky','101936 203d73 639bbd',.22,1)}${field('orb','fffcda bdf7ed 73cce7 315ead 202b62',.38,.98)}
-    ${field('trail','529ce0 72ebeb fff9d3',1,.12)}${glow('4cceff')}
+    ${field('trail','529ce0 72ebeb fff9d3',1,.12)}${field('vec','38f2e6 7fe7ff a78bfa',1,0)}${glow('4cceff')}
   </defs>
   <path fill="url(#sky)" d="M0 0h320v150H0z"/>
   <circle fill="url(#g)" cx="160" cy="80" r="117" opacity=".63"/>
@@ -48,6 +48,15 @@ function studio() {
   <g fill="none" stroke="#ccdfff" stroke-width=".6" opacity=".23">
     ${repeat(10, i => `<path d="M0 ${86 + i * i}Q153 ${60 + i * 6} 320 ${84 + i * i}"/>`)}
     ${repeat(18, i => `<path d="M${17 + i * 17} 73l${(i - 8.5) * 39} 87"/>`)}
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 104h320" stroke="url(#vec)" stroke-width="1.25" opacity=".82"/>
+    <path d="M0 111h320" stroke="#38f2e6" stroke-width=".55" opacity=".28"/>
+    <path d="M36 104h28m-20-3.5h15m-24 7h19" stroke="#38f2e6" stroke-width="1.05" opacity=".48"/>
+    <path d="M70 104l14-7.5 4.5 7.5-13 3.5z" fill="#0d2240" fill-opacity=".68" stroke="#38f2e6" stroke-width="1.45"/>
+    <path d="M81 100l11-2-7 5" stroke="#fffade" stroke-width="1.2"/>
+    <path d="M222 104l7-11 7 11m32 0l5-8 5 8" stroke="#a78bfa" stroke-width="1.2" opacity=".84"/>
+    <path d="M248 92v12m2-12h7" stroke="#38f2e6" stroke-width="1.1" opacity=".7"/>
   </g>
   <g transform="translate(161 74) rotate(-19)" fill="none">
     ${repeat(5, i => `<ellipse rx="${57 + 32 * i}" ry="${19 + 14 * i}" stroke="#b3f5ff" stroke-opacity=".${5 - i}" stroke-width=".8"/>`)}
