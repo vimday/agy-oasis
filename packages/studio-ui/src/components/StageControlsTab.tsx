@@ -1,33 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import type { OasisMessageKey } from '@agy-oasis/i18n';
-import { SCENE_PRESET_PATCHES } from '@agy-oasis/protocol/browser';
 import {
   BUILTIN_COMPANION_IDS,
   BUILTIN_COMPANION_META,
   renderBuiltinCompanionDataUri,
 } from '@agy-oasis/sensory-engine';
-import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
+import { generateThemeTokens } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
-import { useStudioApi } from '../studio-context.js';
-import type { StudioHostActions, StudioSensoryPatch } from '../transport.js';
+import { toggleStageSound, type useStageWrites } from './useStageWrites.js';
+import { resolvePreviewSeed } from '../host-theme-detect.js';
 import type {
-  AcousticVoice,
   EntityMode,
   InstrumentArchetype,
   OrigamiForm,
-  ScenePreset,
   StudioSnapshot,
 } from '../types.js';
 import { IconMute, IconVolume } from './Icons.js';
-import { ScenePicker } from './ScenePicker.js';
+import { ScenePicker, modeAdjusted } from './ScenePicker.js';
 import { PianoPlayground } from './PianoPlayground.js';
 
 interface StageControlsTabProps {
-  snapshot: StudioSnapshot;
-  onLocalPatch: (patch: Partial<StudioSnapshot>) => void;
+  writes: ReturnType<typeof useStageWrites>;
   isDark: boolean;
-  tokens: GeneratedThemeTokens;
-  hostActions?: StudioHostActions;
   t: TranslatorFn;
 }
 
@@ -51,42 +45,7 @@ const ORIGAMI_FORMS: Array<{ id: OrigamiForm; key: OasisMessageKey }> = [
   { id: 'fox', key: 'oasis.origami.fox' },
 ];
 
-type StageSettings = StudioSensoryPatch & { voice?: AcousticVoice; muted?: boolean };
-
-// Optimistic toggles can leave Studio displaying an enabled sound after a rejected write.
-// Publish only acknowledged fields, preserving live device and track state.
-export function stageSnapshotPatch(snapshot: StudioSnapshot, action: StageSettings | ScenePreset): Partial<StudioSnapshot> {
-  const next: Partial<StudioSnapshot> = {};
-  if (typeof action === 'string') {
-    const { sensory, theme } = SCENE_PRESET_PATCHES[action];
-    next.scene = action;
-    if (sensory?.acousticEngine) next.voice = sensory.acousticEngine === 'native-grand' ? 'grand' : sensory.acousticEngine;
-    if (sensory?.muted !== undefined) next.muted = sensory.muted;
-    if (snapshot.sensory) {
-      next.sensory = {
-        ...snapshot.sensory,
-        entityMode: sensory?.entityMode ?? snapshot.sensory.entityMode,
-        instrumentArchetype: sensory?.instrumentArchetype ?? snapshot.sensory.instrumentArchetype,
-        pianoMode: sensory?.pianoMode ?? snapshot.sensory.pianoMode,
-        borderBeam: theme?.borderBeamEnabled ?? snapshot.sensory.borderBeam,
-        perimeterRing: theme?.perimeterRingEnabled ?? snapshot.sensory.perimeterRing,
-      };
-    }
-    return next;
-  }
-  const { voice, muted, harmonicScale, nativeAudioBridge: _bridge, ...fields } = action;
-  if (voice !== undefined) next.voice = voice;
-  if (muted !== undefined) next.muted = muted;
-  if (snapshot.sensory && (harmonicScale || Object.keys(fields).length)) {
-    next.sensory = { ...snapshot.sensory, ...fields, ...(harmonicScale ? { scale: harmonicScale } : {}) };
-  }
-  return next;
-}
-
-export function toggleStageSound({ muted, voice }: Pick<StudioSnapshot, 'muted' | 'voice'>): StageSettings {
-  // Zen and Studio can both ship with the acoustic engine off. Unmuting alone is then silent.
-  return voice === 'off' ? { muted: false, voice: 'felt' } : { muted: !muted };
-}
+export { stageSnapshotPatch, toggleStageSound } from './useStageWrites.js';
 
 export function stageCompanions(packs: StudioSnapshot['packs']) {
   return packs.filter((pack) => pack.kind === 'entity' && pack.enabled);
@@ -98,36 +57,11 @@ const EFFECTS = [
   ['desktopRelay', 'oasis.stage.desktopRelay'],
 ] as const;
 
-export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: StageControlsTabProps) {
-  const api = useStudioApi();
-  const [error, setError] = useState('');
-  const pending = useRef(Promise.resolve());
-  const mounted = useRef(true);
-  const latest = useRef(snapshot);
-  latest.current = snapshot;
-  useEffect(() => () => { mounted.current = false; }, []);
-
-  const save = (intent: StageSettings | ScenePreset | ((current: StudioSnapshot) => StageSettings)) => {
-    setError('');
-    // Both transports update a shared config. Preserve click order across slow writes.
-    pending.current = pending.current.then(async () => {
-      const action = typeof intent === 'function' ? intent(latest.current) : intent;
-      if (typeof action === 'string' && action === latest.current.scene) return;
-      const result = typeof action === 'string' ? await api.setScene(action) : await api.updateSettings({ ...action });
-      if (!mounted.current) return;
-      if (result && typeof result === 'object' && 'ok' in result && result.ok === false) {
-        throw new Error(t('oasis.stage.stageUpdateFailed'));
-      }
-      const patch = stageSnapshotPatch(latest.current, action);
-      latest.current = { ...latest.current, ...patch };
-      onLocalPatch(patch);
-      setError('');
-    }).catch((err) => {
-      if (mounted.current) setError(err instanceof Error ? err.message : t('oasis.stage.stageUpdateFailed'));
-    });
-    return pending.current;
-  };
-
+export function StageControlsTab({ writes, isDark, t }: StageControlsTabProps) {
+  const { snapshot, pianoSnapshot, save, busy, error, setError, resetMode } = writes;
+  // A telemetry snapshot creates a new object, often with identical colors.
+  const seed = resolvePreviewSeed(snapshot.theme, isDark);
+  const tokens = useMemo(() => generateThemeTokens(seed), Object.values(seed));
   const sensory = snapshot.sensory;
   const entityMode = sensory?.entityMode ?? 'off';
   const archetype = sensory?.instrumentArchetype ?? 'orbital-core';
@@ -136,15 +70,34 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
   const builtins = useMemo(() => showCompanions ? BUILTIN_COMPANION_IDS.map((id) => ({
     id: `builtin:${id}`, name: BUILTIN_COMPANION_META[id].name, sprite: renderBuiltinCompanionDataUri(id, 'idle'),
   })) : [], [showCompanions]);
-  const custom = stageCompanions(snapshot.packs);
+  const custom = showCompanions ? stageCompanions(snapshot.packs) : [];
   const current = sensory?.activeEntityPackId;
   const currentPack = custom.find((pack) => pack.id === current);
   const builtinId = currentPack ? null : builtins.find((entry) => entry.id === current)?.id ?? 'builtin:nyx';
   const suppressed = Boolean(sensory?.screenMirrored);
+  const adjusted = modeAdjusted(snapshot);
   const muted = suppressed || snapshot.muted || snapshot.voice === 'off';
 
+  const pianoFirst = snapshot.scene === 'stage';
+  const piano = (
+    <PianoPlayground key={snapshot.scene}
+      defaultExpanded={pianoFirst || sensory?.pianoMode === 'piano' || (!muted && sensory?.volume !== 0)}
+      snapshot={pianoSnapshot}
+      isDark={isDark}
+      tokens={tokens}
+      onVoiceChange={(voice) => save((latest) => ({
+        voice,
+        ...(latest.voice === 'off' && !latest.muted && { muted: true }),
+        ...(voice === 'grand' && { nativeAudioBridge: true }),
+      }))}
+      onSensoryChange={save}
+      onError={setError}
+      t={t}
+    />
+  );
+
   return (
-    <div class="oasis-col oasis-stage-controls">
+    <div class="oasis-col oasis-stage-controls" aria-busy={busy} data-pending={String(busy)}>
       {error && (
         <div class="oasis-toast oasis-stage-error oasis-between" role="alert">
           <span>{error}</span>
@@ -152,29 +105,26 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
         </div>
       )}
 
+      <ScenePicker scene={snapshot.scene} onChange={(id) => void save(id)} t={t} suppressed={suppressed}
+        actual={adjusted ? t(muted ? 'oasis.stage.muted' : 'oasis.stage.soundOn') : undefined} />
       <div class="oasis-between oasis-stage-scene">
-        <strong>{t('oasis.scene')}</strong>
-        <ScenePicker scene={snapshot.scene} onChange={(id) => void save(id)} t={t} />
-        <button type="button" class="oasis-btn" disabled={suppressed} onClick={() => save(toggleStageSound)}>
+        <h3>{t('oasis.mode.details')}</h3>
+        <span class="oasis-mode-state" role="status">{busy ? t('oasis.mode.saving') : ''}</span>
+        {adjusted && <button type="button" class="oasis-btn ghost sm" data-reset-mode={snapshot.scene}
+          title={t(`oasis.mode.${snapshot.scene}Hint`)} disabled={busy || suppressed}
+          onClick={() => void resetMode()}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 7a5.5 5.5 0 1 1 .8 4M2 3v4h4"/></svg>
+          {t('oasis.mode.reset')}
+          {snapshot.scene === 'stage' && muted && !suppressed && ' · ' + t('oasis.stage.soundOn')}
+        </button>}
+        <button type="button" class="oasis-btn" disabled={suppressed} onClick={() => void save(toggleStageSound)}>
           {muted ? <IconMute /> : <IconVolume />}
           {t(suppressed ? 'oasis.pill.autoZen' : muted ? 'oasis.audio.unmute' : 'oasis.audio.mute')}
         </button>
       </div>
 
-      <PianoPlayground
-        snapshot={snapshot}
-        isDark={isDark}
-        tokens={tokens}
-        onVoiceChange={(voice) => save((latest) => ({
-          voice,
-          ...(latest.voice === 'off' && !latest.muted && { muted: true }),
-          ...(voice === 'grand' && { nativeAudioBridge: true }),
-        }))}
-        onSensoryChange={save}
-        onError={setError}
-        t={t}
-      />
-
+      {pianoFirst && piano}
       <section class="oasis-card">
         <div class="oasis-card-head">
           <h3>{t('oasis.stage.livingStage')}</h3>
@@ -247,6 +197,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
           </div>
         </details>
       </section>
+      {!pianoFirst && piano}
     </div>
   );
 }

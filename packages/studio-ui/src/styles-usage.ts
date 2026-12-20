@@ -28,14 +28,14 @@ export const USAGE_STYLES = `
   --heat: 0%; position: relative; height: clamp(24px, 8cqi, 32px);
   border: 0; border-radius: 5px; padding: 0 0 2px; cursor: pointer;
   font: inherit; font-size: 11px; font-weight: 540; color: var(--oasis-fg);
-  background: color-mix(in srgb, var(--oasis-accent) var(--heat), var(--oasis-s2));
+  background: color-mix(in srgb, var(--oasis-accent) calc(var(--heat) * .6), var(--oasis-s1));
   transition: box-shadow 140ms var(--oasis-ease);
 }
 .oasis-heat-cell[data-level="0"] { color: var(--oasis-fg3); background: var(--oasis-s1); }
 .oasis-heat-cell[data-level="1"] { --heat: 16%; }
 .oasis-heat-cell[data-level="2"] { --heat: 34%; }
 .oasis-heat-cell[data-level="3"] { --heat: 58%; }
-.oasis-heat-cell[data-level="4"] { --heat: 84%; color: var(--oasis-accent-fg); font-weight: 600; }
+.oasis-heat-cell[data-level="4"] { --heat: 84%; background: var(--oasis-accent); color: var(--oasis-accent-fg); font-weight: 600; }
 .oasis-heat-cell::after {
   content: ""; position: absolute; height: 2px; bottom: 3px; left: 50%; transform: translateX(-50%);
   width: calc(var(--heat) * 0.68); background: var(--oasis-accent); border-radius: 2px;

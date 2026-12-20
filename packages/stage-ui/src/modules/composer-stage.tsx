@@ -6,6 +6,7 @@ import {
 } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
+import { awaitingSound } from '../state-helpers.js';
 import type { StageHostModule, StageRuntimeContext, StageState } from '../types.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
 
@@ -130,7 +131,7 @@ export function createComposerStageModule(
   const syncEngines = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
     const visSuppressed = isStageVisualSuppressed(s);
-    const audioMuted = s.config.sensory.muted || visSuppressed;
+    const audioMuted = s.config.sensory.muted || visSuppressed || awaitingSound(ctx);
     const isDark = ctx.isDark();
     applyShadowScheme(mountHandle?.host, isDark);
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;

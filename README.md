@@ -1,12 +1,18 @@
 # Oasis for Antigravity
 
-[简体中文](./README.zh-CN.md) · [Try offline](#try-offline) · [Install](#installation) · [Studio](#studio) · [CLI](#agy-oasis-cli-reference) · [Privacy](#data-and-privacy) · [Changelog](./CHANGELOG.md)
+[简体中文](./README.zh-CN.md) · [Try offline](#try-offline) · [Install](#installation) · [Workspace](#oasis-workspace) · [Modes](#modes-and-sound) · [CLI](#agy-oasis-cli-reference) · [Privacy](#data-and-privacy) · [Changelog](./CHANGELOG.md)
 
-Oasis brings Antigravity Desktop and `agy` CLI sessions into one workspace. Find conversations that need a reply, check your remaining quota and review today’s estimated costs by model—starting in a zero-intrusion **Quiet Luxury `studio`** default (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`, `muted: true`, `0%` idle CPU) with a borderless Horizon Pulse, architectural Perimeter Ring, Progress Orb, and 1-click Felt Piano Nocturne ready whenever you want sound.
+Oasis brings Antigravity Desktop and `agy` CLI sessions into one workspace. See which conversations need a reply, check when your quota resets and review usage by model.
 
-![Oasis Sunset focus card showing sample focus time, turn count and date](./docs/assets/oasis-dusk-en.png)
+![Illustrations of the Zen, Studio and Stage modes in Oasis](./docs/assets/oasis-modes.png)
 
-*Sunset focus card · Sample data · [Make your own](#save-a-focus-card)*
+| Mode | When to use it | Preset behavior |
+| :--- | :--- | :--- |
+| **Zen** | Read code or write without distractions | Context and quota stay visible. Sound, progress animations and the companion are off. |
+| **Studio** · default | Follow an agent while it works | Progress and generation speed are visible. Sound stays off. |
+| **Stage** | Play music as you type | Piano keys, a companion and border effects appear. **Felt piano sound turns on.** |
+
+Press `Alt+Shift+O` to open **Quick Controls**, then click a mode. Your sessions, usage history and color theme stay the same.
 
 ## Try offline
 
@@ -18,9 +24,9 @@ cd agy-oasis
 npm install
 ```
 
-Run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. The page runs offline with sample data, needs no plugin installation, and auto-detects your browser language (defaulting to English outside Chinese locales). Try **Usage → Focus card** or open **Quick Controls** in the toolbar; reload to reset demo settings.
+Run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. The offline demo uses sample data and needs no plugin installation. Open **Quick Controls** in the toolbar, switch to Zen, then try the other two modes. Reload to reset demo settings.
 
-Choose from 13 Studio languages, switch between light and dark, try the empty or telemetry-off views, and check the layout at full width, 800 px, 360 px or 280 px.
+The preview starts in Chinese for Chinese browser locales and English otherwise. Choose from 13 interface languages, switch between light and dark, try empty or telemetry-off views, and check the layout at full width, 800 px, 360 px or 280 px.
 
 ## Installation
 
@@ -39,13 +45,15 @@ With `agy` on your path, verify the installed plugin from your shell.
 agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 ```
 
-## Studio
+## Oasis workspace
 
-Select **Oasis** in the Antigravity sidebar to open `/oasis`. Click the footer quota indicator or press `Alt+Shift+O` for the 4-tab **Quick Controls** popover (**Usage** | **Zen** | **Studio** | **Stage**). Inspect `5h`/`7d` quota KPIs, toggle sound in one click, tune scenes, themes, visualizers or melodies inline, move between tabs with `←` / `→`, and click **Open Studio** to jump straight to the matching editor.
+Select **Oasis** in the Antigravity sidebar to open `/oasis`. Click the footer quota indicator or press `Alt+Shift+O` to open **Quick Controls**. One panel shows the three modes, sound control and available 5-hour and 7-day quotas. **Open Oasis** takes you to Overview. The other shortcuts open Usage, Appearance, Modes or the side panel.
+
+Click a mode to apply it. With the keyboard, use arrow keys to move focus, then `Enter` to switch. Moving focus alone keeps the current mode and sound settings.
 
 | Group | Where to go |
 | :--- | :--- |
-| **Workspace** | **Overview** shows quota, focus, sessions and subagents. **Usage** covers requests and daily totals. Edit themes in **Appearance** and instruments, sound, effects and companions in **Stage**. |
+| **Workspace** | **Overview** shows quota, focus, sessions and subagents. **Usage** covers requests and daily totals. Edit themes in **Appearance** and sound, effects and companions in **Modes**. |
 | **Tools** | Preview files, manage packs and edit automation rules. |
 | **Connections** | Manage accounts, proxy, sync and AI agents. WebDAV and usage sync save separately. An empty password field keeps the stored password. |
 | **Settings** | Set language, currency and footer controls under **General**, or open **Diagnostics**. |
@@ -60,6 +68,8 @@ The 5-hour and 7-day quotas show local reset times when available. The 7-day pac
 
 ### Save a focus card
 
+![Oasis Sunset focus card showing sample focus time, turn count and date](./docs/assets/oasis-dusk-en.png)
+
 In **Usage**, click a date on the 35-day heatmap or use the arrow keys. Choose **Focus card**, pick **Dawn**, **Sunset** or **Night**, then **Save PNG**. Oasis creates a 1600 × 840 image locally from that day’s date, focus time and turn count. It leaves out conversation titles, prompts, model names and costs.
 
 Choosing a date changes the card. Today’s totals and Markdown recap still cover the local day since midnight, independent of request filters. Overlapping typing, hook and request activity counts once. Delayed requests count toward the day they occurred. Get the recap with `agy-oasis recap` or the MCP tool `oasis_focus_recap`.
@@ -70,24 +80,24 @@ Expand a session in **Overview** and choose **View requests** when available. Us
 
 ### Compare themes
 
-Press `/` outside a text field in Studio. Search by feature, session title, model, session ID or theme name. Use `↑` / `↓` to choose a result, `Enter` to open it and `Esc` to clear the search. Search for `attention`, `focus card` or `compare` to open the filter, the card editor or theme comparison directly. Opening a theme such as `latte` shows a preview.
+Press `/` outside a text field in Oasis. Search by feature, session title, model, session ID or theme name. Use `↑` / `↓` to choose a result, `Enter` to open it and `Esc` to clear the search. Search for `attention`, `focus card` or `compare` to open the filter, the card editor or theme comparison directly. Opening a theme such as `latte` shows a preview.
 
-In **Appearance**, choose **Compare** to pin your current colors, then select or adjust another palette. **Apply** saves it and **Cancel** discards it. Outside comparison mode, choosing a swatch saves it directly. The host theme switch controls whether Antigravity adopts it. CSS drafts stay separate for each file until you close Studio.
+In **Appearance**, choose **Compare** to pin your current colors, then select or adjust another palette. **Apply** saves it and **Cancel** discards it. Outside comparison mode, choosing a swatch saves it directly. The host theme switch controls whether Antigravity adopts it. CSS drafts stay separate for each file until you close Oasis.
 
 ### Shortcuts
 
-- `Alt+Shift+K` (`⌥⇧K` on macOS) opens the command palette for sessions, `/compact` and Markdown export. **Recently visited** remembers the last three Studio pages opened from this palette. It keeps only page IDs in memory.
+- `Alt+Shift+K` (`⌥⇧K` on macOS) opens the command palette for sessions, `/compact` and Markdown export. **Recently visited** remembers the last three Oasis pages opened from this palette. It keeps only page IDs in memory.
 - `Alt+Shift+M` toggles sound. `Alt+Shift+E` opens prompt enhancement.
 
-## Scenes and sound
+## Modes and sound
 
-| Scene | Starting settings |
-| :--- | :--- |
-| `studio` *(default — Quiet Luxury)* | Zero-intrusion elegance out of the box (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`, `0%` idle CPU): Progress Orb, borderless Horizon Pulse (`pulse`), architectural Perimeter Ring, subtle sidebar sweep, live speed indicator, and Felt Piano Nocturne pre-staged (`muted: true`, 1-click ready). |
-| `zen` | Minimal quiet mode: muted, with context and quota indicators only. |
-| `stage` | Full sensory stage: living companion, 35-key sculpted grand piano, Felt Piano sound enabled, and reactive border effects. |
+Open **Modes** to change sound, visual effects and companions. **Studio** starts muted with the progress orb, a horizon pulse, a perimeter ring and a speed indicator. The initial track is Chopin’s Nocturne Op. 9 No. 2.
 
-Studio is available in every scene. The **Stage** page offers a 35-key piano (`piano`), starfield (`spacewalk`), neon grid (`cyberpunk`), spectrum (`spectrum`), horizon line (`pulse`) or `off`. Choose felt piano, kalimba, tactile sounds, rain or the optional macOS grand piano.
+Zen puts focus time first in Overview and stops the quota ring particles. Zen and Studio keep the piano preview collapsed by default. Stage opens it first. Press `/`, search for `piano` and press Enter to expand the preview without changing mode or sound.
+
+When a preset shows **Customized**, select **Restore mode defaults** to reapply it. Switching modes or restoring defaults keeps your volume and track. Both actions apply the preset’s sound setting, so switching to **Stage** or restoring it enables sound. Use `Alt+Shift+M` to mute without switching modes. If auto-mute is enabled, sound stays off while Oasis detects screen mirroring.
+
+The visualizer options are a 35-key piano (`piano`), starfield (`spacewalk`), neon grid (`cyberpunk`), spectrum (`spectrum`), horizon line (`pulse`) and `off`. Choose felt piano, kalimba, tactile sounds, rain or the optional macOS grand piano.
 
 In a narrow pane, the piano becomes a two-row, two-octave keyboard. Drag across keys to play a run. Use `←` / `→` to move by one note and `↑` / `↓` to change octaves.
 
@@ -117,13 +127,15 @@ In `melody` mode, typing advances a piece one note or chord at a time, including
 
 ## `agy-oasis` CLI Reference
 
-Run `agy-oasis --help` to browse commands by task (pass global `--no-color` or set `NO_COLOR=1` to disable ANSI styling). For options, use `agy-oasis <command> --help` or `agy-oasis help <command>`. Try `agy-oasis piano --help` to see the available tracks and visualizers.
+Run `agy-oasis --help` to browse commands by task. Use `--no-color` or set `NO_COLOR=1` to disable ANSI styling. For options, use `agy-oasis <command> --help` or `agy-oasis help <command>`.
+
+In an interactive terminal, `agy-oasis scene` shows the current mode, sound status and the three presets. Run `agy-oasis scene zen` to focus or `agy-oasis scene studio` to show progress again. Piping `agy-oasis scene` returns only the mode ID. The interactive TUI indicates when a mode, sound or refresh action is pending.
 
 | Command | Description |
 | :--- | :--- |
 | `agy-oasis status [--json]` | Print a one-line shell summary. JSON includes both quota windows. |
 | `agy-oasis tui [--once] [--no-color]` | Watch context, quota and activity with live terminal resize redraw. Press `1` / `2` / `3` for Zen / Studio / Stage, `m` for sound, `r` to force-refresh, and `q` to quit. Use `--once` for a snapshot. Pipes receive a single plain-text frame. |
-| `agy-oasis scene [zen\|studio\|stage]` | View or switch scenes. |
+| `agy-oasis scene [zen\|studio\|stage]` | Show the mode or apply a preset. Applying `stage` turns on sound. |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | View or set the interface language. |
 | `agy-oasis piano [option] [--json]` | Choose a track, typing mode, loop or visualizer. Use `mute` or `unmute` for sound. |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List 14 presets by light or dark mode. The active preset has a check mark. True-color terminals also show swatches when space allows. Use `host-on` or `host-off` to control the host theme. |

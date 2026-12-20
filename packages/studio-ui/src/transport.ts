@@ -96,6 +96,8 @@ export interface SpreadsheetPreviewResult {
 }
 
 export interface StudioTransport {
+  /** A shared host queue projects pending stage edits and rollback into external snapshots. */
+  readonly hostManagedStageWrites?: boolean;
   getSnapshot(): Promise<StudioSnapshot>;
   setScene(scene: ScenePreset): Promise<unknown>;
   setMuted(muted: boolean): Promise<unknown>;
@@ -175,6 +177,8 @@ export interface StudioTransport {
 export function createStudioApiProxy(getTransport: () => StudioTransport): StudioTransport {
   return new Proxy({} as StudioTransport, {
     get(_target, prop) {
+      if (prop === 'then' || typeof prop === 'symbol') return undefined;
+      if (prop === 'hostManagedStageWrites') return getTransport().hostManagedStageWrites;
       return (...args: unknown[]) => {
         const transport = getTransport();
         const fn = transport[prop as keyof StudioTransport] as (...a: unknown[]) => unknown;

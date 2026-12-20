@@ -1,7 +1,7 @@
 import type { RefObject } from 'preact';
 import { getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { StudioSessionItem } from '../types.js';
+import type { ScenePreset, StudioSessionItem } from '../types.js';
 import type { TranslatorFn } from '../App.js';
 import { findPages, matchFeature, type SearchFeature, GROUP_LABELS, isSetting, STUDIO_DESTINATIONS, type StudioPage } from '../navigation.js';
 import {
@@ -130,16 +130,19 @@ const sections = (['tools', 'connections', 'settings'] as const).map((group) => 
   group, items: STUDIO_DESTINATIONS.filter((p) => p.group === group),
 }));
 
-export function StudioNavigation({ page, navigate, t }: Props) {
+export function StudioNavigation({ page, navigate, t, mode }: Props & { mode: ScenePreset }) {
   const lastSetting = useRef<StudioPage>('general');
   if (isSetting(page)) lastSetting.current = page;
   const item = ({ id, labelKey }: typeof STUDIO_DESTINATIONS[number]) => {
     const Icon = icons[id];
+    const modeName = id === 'stage' ? t(`oasis.scene.${mode}`) : null;
+    const title = modeName ? [t(labelKey), modeName, t(`oasis.mode.${mode}`)].join(' · ') : t(labelKey);
     return (
       <button type="button" key={id} data-page={id} class="oasis-rail-item"
         aria-current={page === id ? 'page' : undefined}
-        title={t(labelKey)} onClick={() => navigate(id)}>
+        title={title} aria-label={title} onClick={() => navigate(id)}>
         <Icon size={17} /><span>{t(labelKey)}</span>
+        {modeName && <small class="oasis-nav-mode">{modeName}</small>}
       </button>
     );
   };

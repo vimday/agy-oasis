@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   MELODY_TRACK_IDS,
   MELODY_TRACKS,
@@ -14,18 +14,20 @@ import {
 } from '@agy-oasis/sensory-engine';
 import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
-import { useStudioApi } from '../studio-context.js';
+import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import type {
   AcousticVoice, HarmonicScaleId, PianoMelodyLoopMode, PianoMelodyTrack, PianoMode, PianoTypingMode, StudioSnapshot,
 } from '../types.js';
 import { CompactKeyboard } from './CompactKeyboard.js';
+import { PianoOptions } from './PianoOptions.js';
 import { IconPlay } from './Icons.js';
 import {
-  MELODY_TRACK_KEYS, PIANO_MODES, PIANO_SCALES, PIANO_VOICES,
+  MELODY_TRACK_KEYS, PIANO_SCALES,
   buildPlaygroundPianoPalette, noteName, pianoKeyPulse,
 } from './piano-playground-meta.js';
 
-interface PianoPlaygroundProps {
+export interface PianoPlaygroundProps {
+  defaultExpanded: boolean;
   snapshot: StudioSnapshot;
   isDark: boolean;
   tokens: GeneratedThemeTokens;
@@ -38,7 +40,9 @@ interface PianoPlaygroundProps {
   t: TranslatorFn;
 }
 
-export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSensoryChange, onError, t }: PianoPlaygroundProps) {
+export function PianoPlayground({
+  snapshot, defaultExpanded, isDark, tokens, onVoiceChange, onSensoryChange, onError, t,
+}: PianoPlaygroundProps) {
   const studioApi = useStudioApi();
   const sensory = snapshot.sensory;
   const scale = sensory?.scale ?? 'Dmaj9';
@@ -52,13 +56,16 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
   const keyboard = pianoMode === 'piano' || pianoMode === 'off';
   const [draftVolume, setDraftVolume] = useState<number | null>(null);
   const volume = draftVolume ?? sensory?.volume ?? 0.45;
-  const silent = suppressed || snapshot.muted || snapshot.voice === 'off' || volume === 0;
+  const silent = suppressed || sensory?.soundPending || snapshot.muted || snapshot.voice === 'off' || volume === 0;
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useSearchTarget('oasis.atelier.pianoPlayground', () => {
+    setExpanded(true);
+    toggle.current?.focus?.({ preventScroll: true });
+    toggle.current?.scrollIntoView?.({ block: 'start' });
+  });
   const volumeRevision = useRef(0);
-  const commitVolume = async (next: number) => {
-    const revision = ++volumeRevision.current;
-    try { await onSensoryChange({ volume: next }); }
-    finally { if (revision === volumeRevision.current) setDraftVolume(null); }
-  };
+  const volumeInput = useRef<HTMLInputElement>(null);
   const [sequence] = useState(() => new MelodySequencer(melodyTrack, melodyLoop));
   const [progress, setProgress] = useState(() => sequence.getProgress());
   const [previewStep, setPreviewStep] = useState<number | null>(null);
@@ -74,12 +81,34 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
   const onSensoryChangeRef = useRef(onSensoryChange);
   onSensoryChangeRef.current = onSensoryChange;
 
+  // preact/compat maps JSX onChange to input. Use the native change event so
+  // dragging previews every position but commits only the final value.
+  useLayoutEffect(() => {
+    const input = volumeInput.current;
+    if (!input) return;
+    const commit = async () => {
+      const revision = ++volumeRevision.current;
+      try { await onSensoryChangeRef.current({ volume: input.valueAsNumber }); }
+      finally { if (revision === volumeRevision.current) setDraftVolume(null); }
+    };
+    input.addEventListener('change', commit);
+    return () => input.removeEventListener('change', commit);
+  }, []);
+
   const nativeRelay: NativeAudioRelay = ({ notes, volume }) => {
     const message = t('oasis.stage.voiceUpdateFailed');
     void studioApi.callRpc<{ ok: boolean }>('sensory.pianoNotes', { notes, volume })
       .then((r) => { if (!r.ok || r.data?.ok === false) onError?.(r.error?.message ?? message); })
       .catch((err) => onError?.(err instanceof Error ? err.message : message));
   };
+
+  const audioConfig = {
+    timbre: snapshot.voice === 'grand' ? 'native-grand' as const : snapshot.voice,
+    scale, volume, muted: silent, nativeRelay: nativeAvail ? nativeRelay : null,
+  };
+  useLayoutEffect(() => {
+    audioRef.current?.updateConfig(audioConfig);
+  }, [snapshot.voice, scale, volume, silent, nativeAvail, snapshot.language, studioApi]);
 
   const stopPreview = () => {
     if (!sequence.isPreviewing()) return;
@@ -88,7 +117,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
     audioRef.current?.sleepImmediate();
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     stopPreview();
     sequence.setTrack(melodyTrack);
     sequence.setLoopMode(melodyLoop);
@@ -115,10 +144,10 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
-    if (!canvas || !wrap) return;
+    if (!expanded || !canvas || !wrap) return;
     const clock = new OasisMotionClock({ fpsCap: 0 });
     const piano = new PianoVisualizerEngine(clock, 'studio-piano-playground');
-    const audio = new OasisAudioEngine();
+    const audio = new OasisAudioEngine(audioConfig);
     pianoRef.current = piano;
     audioRef.current = audio;
     piano.attach(canvas, wrap, {
@@ -148,14 +177,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
       pianoRef.current = null;
       audioRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    audioRef.current?.updateConfig({
-      timbre: snapshot.voice === 'grand' ? 'native-grand' : snapshot.voice,
-      scale, volume, muted: silent, nativeRelay: nativeAvail ? nativeRelay : null,
-    });
-  }, [snapshot.voice, scale, volume, silent, nativeAvail, snapshot.language]);
+  }, [expanded]);
 
   useEffect(() => {
     pianoRef.current?.updateConfig({
@@ -163,7 +185,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
       accentHex: tokens.accent.primary, paletteOverride: buildPlaygroundPianoPalette(tokens, isDark),
       contextPct, muted: false,
     });
-  }, [pianoMode, compact, snapshot.theme.preset, isDark, tokens.accent.primary, tokens.piano, contextPct]);
+  }, [expanded, pianoMode, compact, snapshot.theme.preset, isDark, tokens.accent.primary, tokens.piano, contextPct]);
 
   const strike = (pulse: VisualizerPulseEvent) => {
     if (typeof pulse.midi === 'number') highlight(pulse.midi);
@@ -223,101 +245,78 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
   return (
     <section class="oasis-card oasis-playground">
       <div class="oasis-card-head">
-        <h3>{t('oasis.atelier.pianoPlayground')}</h3>
-        <div class="oasis-seg" role="group" aria-label={t('oasis.piano.typingMode')}>
+        <h3>
+          <button class="oasis-piano-toggle" type="button" ref={toggle} aria-expanded={expanded}
+            onClick={() => { stopPreview(); setActiveMidi(null); setExpanded(!expanded); }}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {t('oasis.atelier.pianoPlayground')}
+          </button>
+        </h3>
+        {expanded && <div class="oasis-seg" role="group" aria-label={t('oasis.piano.typingMode')}>
           {(['melody', 'keymap'] as const).map((mode) => (
             <button key={mode} type="button" data-active={String(typingMode === mode)} aria-pressed={typingMode === mode}
               onClick={() => onSensoryChange({ pianoTypingMode: mode })}>
               {t(mode === 'melody' ? 'oasis.piano.modeMelody' : 'oasis.piano.modeKeymap')}
             </button>
           ))}
+        </div>}
+      </div>
+
+      {expanded && <>
+        <div class="oasis-stage-transport">
+          <label class="oasis-stage-track">
+            <span class="oasis-field-label">{t(isMelody ? 'oasis.piano.melodyTrack' : 'oasis.atelier.harmonicScale')}</span>
+            <strong aria-hidden="true">{title} <span>⌄</span></strong>
+            {isMelody ? (
+              <select value={melodyTrack} onChange={(e) => {
+                stopPreview();
+                onSensoryChange({ pianoMelodyTrack: e.currentTarget.value as PianoMelodyTrack });
+              }}>
+                {MELODY_TRACK_IDS.map((id) => <option key={id} value={id}>{t(MELODY_TRACK_KEYS[id].key)}</option>)}
+              </select>
+            ) : (
+              <select value={scale} onChange={(e) => onSensoryChange({ harmonicScale: e.currentTarget.value as HarmonicScaleId })}>
+                {PIANO_SCALES.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
+              </select>
+            )}
+          </label>
+          <button type="button" class="oasis-btn primary oasis-stage-listen" disabled={suppressed} onClick={togglePreview}>
+            {previewStep === null ? <IconPlay /> : <svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" /></svg>}
+            {playLabel}
+          </button>
         </div>
-      </div>
 
-      <div class="oasis-stage-transport">
-        <label class="oasis-stage-track">
-          <span class="oasis-field-label">{t(isMelody ? 'oasis.piano.melodyTrack' : 'oasis.atelier.harmonicScale')}</span>
-          <strong aria-hidden="true">{title} <span>⌄</span></strong>
-          {isMelody ? (
-            <select value={melodyTrack} onChange={(e) => {
-              stopPreview();
-              onSensoryChange({ pianoMelodyTrack: e.currentTarget.value as PianoMelodyTrack });
-            }}>
-              {MELODY_TRACK_IDS.map((id) => <option key={id} value={id}>{t(MELODY_TRACK_KEYS[id].key)}</option>)}
-            </select>
-          ) : (
-            <select value={scale} onChange={(e) => onSensoryChange({ harmonicScale: e.currentTarget.value as HarmonicScaleId })}>
-              {PIANO_SCALES.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
-            </select>
-          )}
-        </label>
-        <button type="button" class="oasis-btn primary oasis-stage-listen" disabled={suppressed} onClick={togglePreview}>
-          {previewStep === null ? <IconPlay /> : <svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" /></svg>}
-          {playLabel}
-        </button>
-      </div>
-
-      <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)}>
-        <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block' }} />
-        {compact && <CompactKeyboard label={t('oasis.piano.compactKeysAria')} active={activeMidi}
-          play={(midi) => { stopPreview(); strike(pianoKeyPulse(midi)); }} />}
-      </div>
-
-      <div class="oasis-stage-performance">
-        <input class="oasis-input" aria-label={hint} placeholder={hint} autoComplete="off" spellcheck={false}
-          onKeyDown={handleKeyDown} onCompositionEnd={handleCompositionEnd} />
-        <div class="oasis-col oasis-stage-meter oasis-mono" data-playing={String(previewStep !== null)}>
-          <span>{activeMidi !== null ? noteName(activeMidi) : '♪'}{isMelody && ` · ${step} / ${total}`}</span>
-          {isMelody && <div class="oasis-bar"><span style={{ width: `${100 * step / total}%` }} /></div>}
+        <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)}>
+          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block' }} />
+          {compact && <CompactKeyboard label={t('oasis.piano.compactKeysAria')} active={activeMidi}
+            play={(midi) => { stopPreview(); strike(pianoKeyPulse(midi)); }} />}
         </div>
-      </div>
 
-      {silent && <div class="oasis-muted">{t('oasis.atelier.mutedHint')}</div>}
+        <div class="oasis-stage-performance">
+          <input class="oasis-input" aria-label={hint} placeholder={hint} autoComplete="off" spellcheck={false}
+            onKeyDown={handleKeyDown} onCompositionEnd={handleCompositionEnd} />
+          <div class="oasis-col oasis-stage-meter oasis-mono" data-playing={String(previewStep !== null)}>
+            <span>{activeMidi !== null ? noteName(activeMidi) : '♪'}{isMelody && ` · ${step} / ${total}`}</span>
+            {isMelody && <div class="oasis-bar"><span style={{ width: `${100 * step / total}%` }} /></div>}
+          </div>
+        </div>
+
+        {silent && <div class="oasis-muted">{t('oasis.atelier.mutedHint')}</div>}
+      </>}
       <div class="oasis-stage-strip">
         <label class="oasis-stage-level">
           <span class="oasis-field-label">{t('oasis.atelier.volume')}</span>
           <span class="oasis-stage-range oasis-slider">
-            <input type="range" min="0" max="1" step="0.05" value={volume}
+            <input ref={volumeInput} type="range" min="0" max="1" step="0.05" value={volume}
               aria-valuetext={`${Math.round(volume * 100)}%`}
-              onInput={(e) => { volumeRevision.current++; setDraftVolume(e.currentTarget.valueAsNumber); }}
-              onChange={(e) => void commitVolume(e.currentTarget.valueAsNumber)} />
+              onInput={(e) => { volumeRevision.current++; setDraftVolume(e.currentTarget.valueAsNumber); }} />
             <span class="oasis-mono">{Math.round(volume * 100)}%</span>
           </span>
         </label>
       </div>
-      <details class="oasis-stage-options">
-        <summary>
-          {t('oasis.stage.acoustics')} · {t('oasis.stage.visualizer')}
-          {isMelody && ' · ' + t('oasis.piano.loopMode')}
-        </summary>
-        <div class="oasis-stage-strip">
-          <label>
-            <span class="oasis-field-label">{t('oasis.stage.visualizer')}</span>
-            <select class="oasis-select" value={pianoMode} onChange={(e) => onSensoryChange({ pianoMode: e.currentTarget.value as PianoMode })}>
-              {PIANO_MODES.map((item) => <option key={item.id} value={item.id}>{t(item.key)}</option>)}
-            </select>
-          </label>
-          <label>
-            <span class="oasis-field-label">{t('oasis.stage.acoustics')}</span>
-            <select class="oasis-select" value={snapshot.voice} onChange={(e) => onVoiceChange(e.currentTarget.value as AcousticVoice)}>
-              {PIANO_VOICES.map((item) => (
-                <option key={item.id} value={item.id} disabled={item.id === 'grand' && !nativeAvail}>
-                  {t(item.key)}
-                  {item.id === 'grand' && !nativeAvail && snapshot.voice === 'grand' && ` → ${t('oasis.audio.feltPiano')}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          {isMelody && <label>
-            <span class="oasis-field-label">{t('oasis.piano.loopMode')}</span>
-            <select class="oasis-select" value={melodyLoop}
-              onChange={(e) => onSensoryChange({ pianoMelodyLoop: e.currentTarget.value as PianoMelodyLoopMode })}>
-              <option value="repeat">{t('oasis.piano.loopRepeat')}</option>
-              <option value="queue">{t('oasis.piano.loopQueue')}</option>
-            </select>
-          </label>}
-        </div>
-      </details>
+      <PianoOptions snapshot={snapshot} onVoiceChange={onVoiceChange} onSensoryChange={onSensoryChange} t={t} />
     </section>
   );
 }

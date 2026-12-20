@@ -147,7 +147,7 @@ function Preview() {
   const title = label('离线预览', 'Interactive Preview');
   useLayoutEffect(() => {
     document.documentElement.lang = locale;
-    document.title = 'Oasis Studio · ' + title;
+    document.title = 'Oasis · ' + title;
   }, [locale]);
   const snapshot = useMemo(() => ({
     ...model, hostAppearance: { ...previewHost(model.theme, mode), lang: hostLang },

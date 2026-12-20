@@ -7,6 +7,8 @@ export const STUDIO_PAGE_STYLES = `
   padding: clamp(18px, 2.4cqi, 30px); container: focus / inline-size;
 }
 [data-native="true"][data-oasis-scheme="dark"] .oasis-focus { --lake: #142d30; }
+[data-native="true"][data-mode="stage"] .oasis-focus { --lake: #ffe9d4; --ink: #4e2c43; --meter: #a24542; }
+[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus { --lake: #392739; --ink: #fff3e7; --meter: #ffc396; }
 [data-native="false"] .oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
   --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s0));
@@ -119,17 +121,19 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-error { color: var(--oasis-err); }
 
 .oasis-kpi-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0,1fr)); }
-.oasis-kpi-grid .oasis-card { position: relative; overflow: hidden; gap: 6px; }
-.oasis-kpi-grid .oasis-card::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(100% 95% at 100% 0, var(--oasis-accent-soft), transparent 88%); opacity: .36;
-}
+.oasis-kpi-grid .oasis-card { overflow: hidden; gap: 6px; }
 .oasis-kpi-grid .oasis-kv-val { font-size: clamp(18px, 3.4cqi, 26px); letter-spacing: -.03em; }
 .oasis-preferences .oasis-switch { flex-direction: row-reverse; justify-content: space-between; font-size: 13px; padding: 6px 0; }
 .oasis-preferences .oasis-between { padding-block: 4px; }
 .oasis-preferences .oasis-muted { font-size: 13px; color: inherit; }
 .oasis-preferences > label { border-top: 1px solid var(--oasis-b1); padding-top: 14px; }
 
+@container content (min-width: 730px) {
+  .oasis-overview[data-focus-first="true"] { grid-template-columns: minmax(0,1.12fr) minmax(0,.94fr); }
+  .oasis-card.oasis-sessions { padding: 10px 0; background: transparent; border: 0; box-shadow: none; }
+  .oasis-sessions .oasis-card-head h3 { font-size: 16px; letter-spacing: -.02em; }
+  .oasis-session-summary { padding: 14px 8px; }
+}
 @container content (min-width: 920px) {
   .oasis-session-ctx { flex-direction: row; align-items: center; gap: 10px; }
   .oasis-session-ctx > span:last-child { flex-shrink: 0; }

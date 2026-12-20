@@ -1,5 +1,6 @@
 import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui';
 import { detectNativeHostLang } from '../shadow-theme.js';
+import { awaitingSound } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
 
 export function canDismissNativePage(event: KeyboardEvent): boolean {
@@ -8,27 +9,38 @@ export function canDismissNativePage(event: KeyboardEvent): boolean {
   return !origin?.isContentEditable && !origin?.closest?.('input,textarea,select,[role="combobox"],[role="dialog"]');
 }
 
-export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot {
-  const base = createDefaultSnapshot();
+// Stage settings are already available synchronously. The RPC supplies device
+// capabilities, not another copy of the previous scene while a write is in flight.
+function hostScene(ctx: StageRuntimeContext, base?: StudioSnapshot['sensory']): Required<Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory'>> {
   const { config: cfg, isScreenMirrored } = ctx.getState();
   const { sensory } = cfg;
-  const p = cfg.theme.params;
   return {
-    ...base,
     scene: cfg.scene,
-    telemetryEnabled: cfg.telemetry.enabled,
-    focusEnabled: cfg.telemetry.enabled && cfg.telemetry.focusChronometer,
     muted: sensory.muted,
     voice: sensory.acousticEngine === 'native-grand' ? 'grand' : sensory.acousticEngine,
     sensory: {
+      ...base, nativeAudioAvailable: base?.nativeAudioAvailable ?? false,
       volume: sensory.volume, scale: sensory.harmonicScale, pianoMode: sensory.pianoMode,
       pianoTypingMode: sensory.pianoTypingMode, pianoMelodyLoop: sensory.pianoMelodyLoop,
       pianoMelodyTrack: sensory.pianoMelodyTrack, entityMode: sensory.entityMode,
       instrumentArchetype: sensory.instrumentArchetype, origamiForm: sensory.origamiForm,
       activeEntityPackId: sensory.activeEntityPackId, desktopRelay: sensory.desktopRelay,
       borderBeam: cfg.theme.borderBeamEnabled, perimeterRing: cfg.theme.perimeterRingEnabled,
-      screenMirrored: Boolean(sensory.autoMuteOnMirror && isScreenMirrored), nativeAudioAvailable: false,
+      soundPending: awaitingSound(ctx),
+      screenMirrored: Boolean(sensory.autoMuteOnMirror && (isScreenMirrored ?? base?.screenMirrored)),
     },
+  };
+}
+
+export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot {
+  const base = createDefaultSnapshot();
+  const { config: cfg } = ctx.getState();
+  const p = cfg.theme.params;
+  return {
+    ...base,
+    ...hostScene(ctx, base.sensory),
+    telemetryEnabled: cfg.telemetry.enabled,
+    focusEnabled: cfg.telemetry.enabled && cfg.telemetry.focusChronometer,
     currency: cfg.telemetry.currency,
     language: cfg.locale.locale,
     translateHostUi: cfg.locale.translateHostUi,
@@ -49,13 +61,14 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
 export function resolveNativeSnapshot(
   ctx: StageRuntimeContext, base: StudioSnapshot, isDark: boolean, previous: StudioSnapshot | null,
 ): StudioSnapshot {
-  const { config: { telemetry, sensory }, isScreenMirrored } = ctx.getState();
+  const { telemetry } = ctx.getState().config;
   const telemetryEnabled = telemetry.enabled && base.telemetryEnabled !== false;
   const focusEnabled = telemetryEnabled && telemetry.focusChronometer && base.focusEnabled !== false;
-  const screenMirrored = Boolean(sensory.autoMuteOnMirror && (isScreenMirrored ?? base.sensory?.screenMirrored));
+  const live = hostScene(ctx, base.sensory);
   if (previous && previous.hostAppearance?.isDark === isDark &&
       previous.telemetryEnabled === telemetryEnabled && previous.focusEnabled === focusEnabled &&
-      Boolean(previous.sensory?.screenMirrored) === screenMirrored) return previous;
+      previous.scene === live.scene && previous.voice === live.voice && previous.muted === live.muted &&
+      Object.entries(live.sensory).every(([k, value]) => previous.sensory?.[k as keyof typeof live.sensory] === value)) return previous;
   const blank = !focusEnabled ? createDefaultSnapshot() : null;
   return {
     ...base, telemetryEnabled, focusEnabled,
@@ -63,7 +76,7 @@ export function resolveNativeSnapshot(
       sessions: [], requests: [], quota: blank.quota, todayUsage: undefined, activeOrbState: blank.activeOrbState,
     }),
     ...(blank && { chronometer: blank.chronometer, heatmap: [] }),
-    sensory: base.sensory && { ...base.sensory, screenMirrored },
+    ...live,
     hostAppearance: { ...base.hostAppearance, isDark, vars: base.hostAppearance?.vars ?? {} },
   };
 }

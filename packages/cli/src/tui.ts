@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
-import { formatDurationMinutes, type ScenePreset } from '@agy-oasis/protocol';
+import { formatDurationMinutes, ScenePresetSchema, type ScenePreset } from '@agy-oasis/protocol';
+import { sceneGuide } from './scene-guide.js';
 
 export interface TuiState {
   scene: ScenePreset;
@@ -60,6 +61,7 @@ export interface TuiOptions {
   rows?: number;
   color?: boolean;
   interactive?: boolean;
+  pending?: string;
 }
 
 export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = {}): string {
@@ -69,6 +71,20 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   const color = (s: string, style: string) => options.color === false ? s : `\x1b[${style}m${s}\x1b[0m`;
   const pct = (n: number | null) => n === null || !Number.isFinite(n) ? null : Math.min(100, Math.max(0, Math.round(n)));
   const scene = state.scene.toUpperCase();
+  const { role } = sceneGuide[state.scene];
+  const label = scene + ' · ' + (width < 30 && state.scene === 'studio' ? 'Track' : role);
+  const keys = [
+    '1 Zen 2 Studio 3 Stage (sound on)  m Sound r Sync q Quit',
+    '1 Zen  2 Studio  3 Stage (sound on)  m  r  q Quit',
+    '1 Zen 2 Studio 3 Stage (sound on) m r q',
+    '1 Zen 2 Studio 3 Stage +sound m r q',
+    '1–3 Modes  3 Sound on  m  q Quit',
+    '1 Zen 2 Track 3 +sound m q',
+    '1 2 3 +sound m q Quit',
+    '1 2 3+sound m q',
+    'q Quit',
+  ].find((s) => s.length <= width) ?? 'q';
+  const footer = options.pending ? cell(options.pending, width).trimEnd() : keys;
   const daemon = state.daemonAlive ? 'LIVE' : 'CLI';
   const sound = state.muted ? 'Muted' : 'Sound on';
   const minutes = formatDurationMinutes(state.focusMinutes);
@@ -83,7 +99,8 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   const focus = state.focusEnabled === false ? 'Off' : `${minutes} / ${goal}`;
   if (width < 26 || rows < 10) {
     const room = rows - Number(interactive);
-    const header = width >= 26 ? `OASIS  ${scene}  ${daemon}  ${sound}` : `${scene}  ${daemon}`;
+    const header = [`${label}  ${daemon}  ${sound}`, `${label}  ${sound}`, `${scene}  ${sound}`, scene]
+      .find((line) => line.length <= width) ?? scene;
     const quotas = `5h ${percent(values[1])}  7d ${percent(values[2])}`;
     const context = `Ctx ${percent(values[0])}`;
     const lines = enabled ? [
@@ -92,10 +109,11 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
       ...(width < quotas.length ? [`5h ${percent(values[1])}`, `7d ${percent(values[2])}`] : [quotas]),
       `Focus ${focus.replaceAll(' ', '')}`,
       ...(width < 22 ? [mode] : []),
-      ...(width < 26 ? [sound] : []),
-    ] : [header, 'Telemetry off', ...(width < 26 ? [sound] : [])];
+    ] : [header, 'Telemetry off'];
+    if (!header.includes(sound)) lines.push(sound);
+    if (!header.includes(daemon)) lines.push(daemon);
     const shown = lines.slice(0, room);
-    if (interactive) shown.push(width < 22 ? 'q Quit  m Sound' : 'q Quit  m Sound  1–3');
+    if (interactive) shown.push(footer);
     return shown.map((s) => cell(s, width).trimEnd()).join('\n');
   }
 
@@ -115,12 +133,19 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
     const bar = color('━'.repeat(used), warning ? '33' : accent) + color('─'.repeat(barWidth - used), '2');
     return row(label.padEnd(13) + bar + '  ' + color(value, warning ? '1;33' : '1'));
   };
-  const sessions = `${state.activeSessions} active${narrow ? '' : state.activeSessions === 1 ? ' session' : ' sessions'}`;
+  const sessions = `${state.activeSessions} active ${state.activeSessions === 1 ? 'session' : 'sessions'}`;
   const soundText = width < 32 && !state.muted ? 'Sound' : sound;
+  const status = `${glyph} ${mode}`;
+  const heading = [
+    enabled && `OASIS  ${status}  ·  ${sessions}`,
+    enabled && `OASIS  ${status}  ·  ${state.activeSessions} active`,
+    enabled && `${status}  ·  ${state.activeSessions} active`,
+    `OASIS  ${status}`,
+  ].find((line) => line && line.length < inner - daemon.length) || status;
   const lines = [
     border('╭', '╮'),
-    row(color(cell(`OASIS ${glyph} ${mode}`, inner - daemon.length), '1;36') + color(daemon, state.daemonAlive ? '32' : '2')),
-    pair(enabled ? `${scene}  ${sessions}` : scene, soundText, '2'),
+    row(color(cell(heading, inner - daemon.length), '1;36') + color(daemon, state.daemonAlive ? '32' : '2')),
+    pair(label, soundText, state.muted ? '2' : '1;33'),
     border('├', '┤'),
   ];
   if (!enabled) {
@@ -156,14 +181,7 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
     }
   }
   lines.push(border('╰', '╯'));
-  if (interactive) {
-    const keys = width >= 52
-      ? '1 Zen  2 Studio  3 Stage  m Sound  r Refresh  q Quit'
-      : width >= 30
-        ? '1–3 Scene  m Sound  r  q Quit'
-        : '1–3 Scene  m Sound  q Quit';
-    lines.push(color(keys, '2'));
-  }
+  if (interactive) lines.push(color(footer, options.pending ? '1;36' : '2'));
   return lines.join('\n');
 }
 
@@ -184,8 +202,8 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
   const input = ctrl.stdin ?? process.stdin;
   const env = ctrl.env ?? process.env;
   const interactive = !ctrl.once && Boolean(out.isTTY && input.isTTY) && env.TERM !== 'dumb';
-  const render = (state: TuiState, tick: number) => renderTuiFrame(state, tick, {
-    columns: out.columns, rows: interactive ? out.rows : undefined, interactive,
+  const render = (state: TuiState, tick: number, pending?: string) => renderTuiFrame(state, tick, {
+    columns: out.columns, rows: interactive ? out.rows : undefined, interactive, pending,
     color: Boolean(out.isTTY && (input.isTTY || ctrl.once) && env.TERM !== 'dumb' && !env.NO_COLOR && ctrl.color !== false),
   });
   if (!interactive) {
@@ -196,8 +214,14 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
   let tick = 0;
   let running = true;
   let previous = '';
-  let pending = Promise.resolve();
-  let queued = 0;
+  let latest: TuiState | undefined;
+  let notice: string | undefined;
+  let revision = 0;
+  let writing = 0;
+  let writes = Promise.resolve();
+  let reads = Promise.resolve();
+  let reading = false;
+  let deferred: number | undefined;
   const wasRaw = input.isRaw;
   const wasFlowing = input.readableFlowing;
   await new Promise<void>((resolve, reject) => {
@@ -215,38 +239,77 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
       if (wasFlowing !== true) input.pause();
       out.write('\x1b[?25h\x1b[?1049l');
       // The caller may close the database as soon as runLiveTui returns.
-      pending.then(resolve, reject);
+      void Promise.allSettled([writes, reads]).then((results) => {
+        const error = results.find((r) => r.status === 'rejected');
+        if (error) reject(error.reason);
+        else resolve();
+      });
     };
 
-    const draw = (action?: () => Promise<void> | void) => {
-      if (!running || (queued && !action)) return;
-      queued++;
-      pending = pending.then(async () => {
-        if (!running) return;
-        if (action) await action();
+    const paint = () => {
+      if (!running) return;
+      const frame = latest ? render(latest, tick, notice)
+        : cell(notice ?? 'Loading…', Math.min(out.columns || 58, 58)).trimEnd();
+      if (frame !== previous) out.write('\x1b[H\x1b[2K' + frame.replaceAll('\n', '\r\n\x1b[2K') + '\x1b[J');
+      previous = frame;
+    };
+
+    // A slow quota request must not hold up the keyboard. Keep at most one pending
+    // read behind the current one, and only paint the latest requested revision.
+    const draw = (version: number) => {
+      if (!running) return;
+      if (reading) { deferred = version; return; }
+      reading = true;
+      reads = Promise.resolve().then(async () => {
         if (!running) return;
         const state = await ctrl.loadState();
         if (!running) return;
-        const frame = render(state, tick++);
-        if (frame !== previous) out.write('\x1b[H\x1b[2K' + frame.replaceAll('\n', '\r\n\x1b[2K') + '\x1b[J');
-        previous = frame;
-      }).finally(() => { queued--; });
-      void pending.catch(finish);
+        if (version === revision) {
+          latest = state;
+          notice = undefined;
+          tick++;
+          paint();
+        }
+        reading = false;
+        if (deferred !== undefined) {
+          const next = deferred;
+          deferred = undefined;
+          draw(next);
+        }
+      });
+      void reads.catch(finish);
     };
 
-    const onResize = () => { previous = ''; draw(); };
+    const change = (label: string, action: () => Promise<void> | void) => {
+      const version = ++revision;
+      notice = label;
+      paint();
+      writing++;
+      writes = writes.then(async () => {
+        if (!running) return;
+        await action();
+        writing--;
+        draw(version);
+      });
+      void writes.catch(finish);
+    };
+    const onResize = () => { previous = ''; paint(); };
     const onData = (chunk: string | Buffer) => {
       const key = chunk.toString();
       if (key === 'q' || key === '\u0003') finish();
-      else if (key === 'r') draw(() => { previous = ''; });
-      else if (key === 'm') draw(() => ctrl.onToggleMute());
+      else if (key === 'r' && !writing) {
+        notice = 'Refreshing…';
+        paint();
+        if (!reading) draw(revision);
+      } else if (key === 'm') change('Updating sound…', () => ctrl.onToggleMute());
       else if (key === '1' || key === '2' || key === '3') {
-        const scene = (['zen', 'studio', 'stage'] as const)[Number(key) - 1];
-        draw(() => ctrl.onScene(scene));
+        const scene = ScenePresetSchema.options[Number(key) - 1];
+        const warning = scene === 'stage' && latest?.scene !== 'stage' ? ' · sound on' : '';
+        change(`${sceneGuide[scene].name}${warning}…`, () => ctrl.onScene(scene));
       }
     };
     input.setRawMode(true);
-    const timer = setInterval(draw, 1000);
+    const timer = setInterval(() => { if (!writing && !reading) draw(revision); }, 1000);
     out.on?.('resize', onResize);
     input.on('data', onData);
     input.once('end', finish);
@@ -255,6 +318,7 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
     process.once('SIGTERM', finish);
     input.resume();
     out.write('\x1b[?1049h\x1b[?25l');
-    draw();
+    paint();
+    draw(revision);
   });
 }

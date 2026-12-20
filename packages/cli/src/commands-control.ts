@@ -10,15 +10,24 @@ import {
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
 import { PRESET_SEEDS, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { isSilent, notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
+import { sceneGuide, sceneHelp } from './scene-guide.js';
+import { fitHelp } from './usage.js';
 
 export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const target = args[0];
+  const width = io.terminal?.columns || Number(env.COLUMNS) || 80;
   const ctx = openSettingsContext(env);
   try {
     if (!target) {
-      const current = ctx.settings.getConfig().scene;
-      io.stdout(flags.has('--json') ? JSON.stringify({ scene: current }) + '\n' : `${current}\n`);
+      const { scene, sensory } = ctx.settings.getConfig();
+      if (flags.has('--json')) io.stdout(JSON.stringify({ scene }) + '\n');
+      else if (!io.terminal?.isTTY) io.stdout(scene + '\n');
+      else {
+        const { name, role } = sceneGuide[scene];
+        const current = `${name} · ${role} · ${isSilent(sensory) ? 'Muted' : 'Sound on'}`;
+        io.stdout(fitHelp([current, '', 'Preset defaults', sceneHelp()].join('\n'), width) + '\n');
+      }
       return 0;
     }
     const parsed = ScenePresetSchema.safeParse(target);
@@ -28,10 +37,11 @@ export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): P
     }
     const next = ctx.settings.applyScenePreset(parsed.data);
     await notifySettingsChange(io, '/api/scene', { scene: parsed.data });
+    const { name, role, defaults } = sceneGuide[next.scene];
     io.stdout(
       flags.has('--json')
         ? JSON.stringify({ ok: true, scene: next.scene, muted: next.sensory.muted, soundEnabled: !isSilent(next.sensory) }) + '\n'
-        : `Oasis scene set to ${next.scene}\n`,
+        : fitHelp(`Oasis scene set to ${name} · ${role} · ${defaults}`, width) + '\n',
     );
     return 0;
   } finally {

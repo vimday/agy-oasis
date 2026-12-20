@@ -2306,12 +2306,13 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         removeEventListener() {},
       };
       globalThis.document = pDoc;
+      let popover;
       try {
         const popContainer = new PopEl('div');
         popContainer.querySelector = () => null;
         const popHost = new PopEl('div');
         let ctrl = null;
-        const mod = stageUi.createScenePopoverModule((c) => { ctrl = c; });
+        const mod = popover = stageUi.createScenePopoverModule((c) => { ctrl = c; });
         const cfg = protocol.createDefaultOasisConfig('stage');
         const futureIso = new Date(Date.now() + 5 * 3600_000).toISOString();
         const st = {
@@ -2372,17 +2373,19 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         const joined = allText.join(' ');
         assert.ok(!joined.includes('Context Window') && !joined.includes('36% used'), 'Context details belong only in the context HUD');
         assert.ok(joined.includes('Gemini Models') && joined.includes('78% left'), 'Must render Quota group buckets');
-        assert.ok(joined.includes('Open Studio') && joined.includes('Stage') && joined.includes('Sidecar') && joined.includes('×'), 'Provide direct Stage & Sidecar launch buttons and a close control');
+        assert.ok(joined.includes('Open Oasis') && joined.includes('Stage') && joined.includes('Sidecar') && joined.includes('×'), 'Provide direct Stage & Sidecar launch buttons and a close control');
         assert.ok(!joined.includes('Export MD') && !joined.includes('Visualizer'), 'No export button or settings form inside quick popover');
-        assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && stageUi.POPOVER_CSS.includes('transform:scale(.97)'), 'Popover CSS includes 140ms micro-entrance and tactile press scale');
+        assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && stageUi.POPOVER_CSS.includes('transform:scale(.97)'), 'Popover CSS includes a short micro-entrance and tactile press scale');
         assert.ok(stageUi.HUD_CSS.includes('140ms cubic-bezier(.2,.8,.2,1)') && stageUi.HUD_CSS.includes('transform:scale(.96)'), 'Footer HUD CSS includes Linear easing and tactile press scale');
         assert.ok(stageUi.CTX_POP_CSS.includes('@keyframes oasisPopIn') && stageUi.CTX_POP_CSS.includes('transition:width 320ms'), 'Context breakdown popover includes 140ms entrance and smooth bar fill transition');
         assert.ok(!joined.includes('Reset to Native'), 'Must NOT render redundant Reset to Native button pair');
         ctrl.toggle(null);
         assert.equal(ctrl.isOpen(), false, 'Closing popover stops the countdown cleanly');
         mod.dispose();
+        popover = undefined;
         assert.equal(ctrl, null);
       } finally {
+        popover?.dispose();
         if (origDoc === undefined) delete globalThis.document;
         else globalThis.document = origDoc;
       }

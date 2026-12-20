@@ -4,7 +4,7 @@ import { subscribeStudioStream } from './api-client.js';
 import type { StudioTransport } from './transport.js';
 import {
   detectHostDarkMode,
-  isSafeHostCssVar,
+  syncHostVariables,
   syncDocumentScheme,
 } from './host-theme-detect.js';
 import { STUDIO_STYLES } from './styles.js';
@@ -32,12 +32,12 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
   );
   const reportedDarkRef = useRef<boolean | null>(null);
   const appliedHostVarsRef = useRef<Set<string>>(new Set());
-  const selfMutatingRef = useRef(false);
+  const selfMutatingRef = useRef(0);
 
   const withSelfMutation = (fn: () => void) => {
-    selfMutatingRef.current = true;
+    selfMutatingRef.current += 1;
     try { fn(); }
-    finally { queueMicrotask(() => { selfMutatingRef.current = false; }); }
+    finally { queueMicrotask(() => { selfMutatingRef.current = Math.max(0, selfMutatingRef.current - 1); }); }
   };
 
   useEffect(() => {
@@ -55,19 +55,10 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     const nextDark = Boolean(hostAppearance.isDark);
     reportedDarkRef.current = nextDark;
     if (typeof document !== 'undefined') {
-      const nextKeys = new Set<string>();
       withSelfMutation(() => {
-        if (hostAppearance.vars && typeof hostAppearance.vars === 'object') {
-          for (const [k, v] of Object.entries(hostAppearance.vars)) {
-            if (!isSafeHostCssVar(k, v)) continue;
-            document.documentElement.style.setProperty(k, v.trim());
-            nextKeys.add(k);
-          }
-        }
-        for (const prevKey of appliedHostVarsRef.current) {
-          if (!nextKeys.has(prevKey)) document.documentElement.style.removeProperty(prevKey);
-        }
-        appliedHostVarsRef.current = nextKeys;
+        appliedHostVarsRef.current = syncHostVariables(
+          document.documentElement.style, appliedHostVarsRef.current, hostAppearance.vars,
+        );
         syncDocumentScheme(nextDark);
       });
     }
@@ -99,17 +90,8 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
       if (data?.type !== 'theme-change') return;
       const vars = data.payload?.cssVariables;
       if (vars && typeof vars === 'object') {
-        const nextKeys = new Set<string>();
         withSelfMutation(() => {
-          for (const [k, v] of Object.entries(vars)) {
-            if (!isSafeHostCssVar(k, v)) continue;
-            document.documentElement.style.setProperty(k, v.trim());
-            nextKeys.add(k);
-          }
-          for (const prevKey of appliedHostVarsRef.current) {
-            if (!nextKeys.has(prevKey)) document.documentElement.style.removeProperty(prevKey);
-          }
-          appliedHostVarsRef.current = nextKeys;
+          appliedHostVarsRef.current = syncHostVariables(document.documentElement.style, appliedHostVarsRef.current, vars);
         });
         const bg = vars['--background'];
         const dark = typeof bg === 'string' ? parseColorIsDark(bg) : null;
@@ -137,7 +119,7 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
 
     const htmlMo = typeof MutationObserver !== 'undefined'
       ? new MutationObserver(() => {
-          if (selfMutatingRef.current) return;
+          if (selfMutatingRef.current > 0) return;
           applyDark(detectHostDarkMode(reportedDarkRef.current));
         })
       : null;

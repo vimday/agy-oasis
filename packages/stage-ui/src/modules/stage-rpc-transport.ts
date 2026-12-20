@@ -1,4 +1,4 @@
-import type { DiagnosticCategory, DiagnosticsSnapshot } from '@agy-oasis/protocol';
+import type { DiagnosticCategory, DiagnosticsSnapshot, OasisConfigPatch } from '@agy-oasis/protocol';
 import type {
   RuleEntry,
   SpreadsheetPreviewOpts,
@@ -9,6 +9,7 @@ import type {
   StudioVersionInfo,
   ThemeParams,
 } from '@agy-oasis/studio-ui';
+import { SCENE_DEFAULTS, writeStageSettings } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
 
 export interface StageRpcTransportOptions {
@@ -158,10 +159,15 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     opts?.onMutated?.();
     return res;
   };
+  const stage = (patch: OasisConfigPatch, method = 'settings.patch', params: Record<string, unknown> = patch) => {
+    if (!ctx.syncPartial) return mutate(method, params);
+    return writeStageSettings(ctx, patch, () => mutate(method, params));
+  };
   const workspaceRoot = (): string =>
     ctx.getState().git?.repoRoot || ctx.getState().activeConversation?.workspacePath || '/';
 
   return {
+    hostManagedStageWrites: typeof ctx.syncPartial === 'function',
     async getSnapshot(): Promise<StudioSnapshot> {
       const snap = await rpc<StudioSnapshot>('studio.getSnapshot', {});
       lastPrismpetDir = snap?.prismpetDefaultDir ?? lastPrismpetDir;
@@ -174,9 +180,9 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
         },
       };
     },
-    setScene: (scene) => mutate('settings.setScene', { scene }),
-    setMuted: (muted) => mutate('sensory.setMuted', { muted }),
-    setVoice: (voice) => mutate('settings.patch', { sensory: { acousticEngine: voice === 'grand' ? 'native-grand' : voice } }),
+    setScene: (scene) => stage(SCENE_DEFAULTS[scene], 'settings.setScene', { scene }),
+    setMuted: (muted) => stage({ sensory: { muted } }, 'sensory.setMuted', { muted }),
+    setVoice: (voice) => stage({ sensory: { acousticEngine: voice === 'grand' ? 'native-grand' : voice } }),
     setCurrency: (currency) => mutate('settings.patch', { telemetry: { currency } }),
     setLanguage: (language, translateHostUi) =>
       mutate('settings.patch', { locale: { locale: language, ...(translateHostUi !== undefined ? { translateHostUi } : {}) } }),
@@ -184,8 +190,12 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     setHudShowCompactButton: (hudShowCompactButton) => mutate('settings.patch', { telemetry: { hudShowCompactButton } }),
     getDiagnostics: (dOpts?: { limit?: number; category?: DiagnosticCategory }) =>
       rpc<DiagnosticsSnapshot>('telemetry.getDiagnostics', dOpts ? { ...dOpts } : {}),
-    setSensory: (patch) => mutate('settings.patch', buildSensoryConfigPatch(patch)),
-    updateSettings: (patch) => mutate('settings.patch', buildSettingsConfigPatch(patch)),
+    setSensory: (patch) => stage(buildSensoryConfigPatch(patch)),
+    updateSettings: (patch) => {
+      const settings = buildSettingsConfigPatch(patch);
+      return !patch.configPatch && Object.keys(settings).every((k) => k === 'sensory' || k === 'theme')
+        ? stage(settings) : mutate('settings.patch', settings);
+    },
     pushWorkspaces: async () => ({ ok: true }),
 
     updateTheme: (patch) => mutate('settings.patch', buildThemeConfigPatch(patch)),

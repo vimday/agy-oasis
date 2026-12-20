@@ -1,3 +1,4 @@
+import { sceneHelp } from './scene-guide.js';
 import { generateCompletion, type CompletionShell } from './completion.js';
 import {
   DataSourceKindSchema, LocaleCodeSchema, OASIS_PROTOCOL_VERSION, PianoMelodyLoopModeSchema, PianoMelodyTrackSchema,
@@ -25,7 +26,11 @@ const commands: Record<string, Command> = {
   status: { group: 'Monitor', description: 'Print a one-line status for your shell', flags: json },
   tui: {
     group: 'Monitor', description: 'Watch context, quota and recent activity', flags: ['--once', '--no-color'],
-    details: 'Press 1, 2 or 3 to switch scenes, m to toggle sound, r to refresh and q to quit.\nUse --once to print a single snapshot. Pipes always receive plain text.',
+    details: [
+      sceneHelp(true), '',
+      'Press m to toggle sound, r to refresh and q to quit.',
+      'Use --once to print a single snapshot. Pipes always receive plain text.',
+    ].join('\n'),
   },
   usage: {
     group: 'Monitor', description: 'Review usage and compare costs by model or source',
@@ -49,8 +54,10 @@ const commands: Record<string, Command> = {
   },
   recap: { group: 'Monitor', description: 'Print today’s focus recap as Markdown', flags: json },
   scene: {
-    group: 'Customize', description: 'Choose a scene', argument: 'preset', flags: json,
+    group: 'Customize', description: 'Focus, track work or play. Stage turns on sound.', argument: 'preset', flags: json,
     choices: ScenePresetSchema.options,
+    details: [sceneHelp(), '', 'Run scene alone to show the current mode.',
+      'Applying a preset again restores its defaults.'].join('\n'),
   },
   piano: {
     group: 'Customize', description: 'Set sound, typing mode or visualizer', argument: 'option', flags: json,
@@ -107,7 +114,7 @@ export function getCommand(name: string): Command | undefined {
 }
 
 // Keep command labels aligned while wrapping descriptions in a narrow pane.
-function fitHelp(text: string, columns: number) {
+export function fitHelp(text: string, columns: number) {
   const width = Math.max(16, Math.min(80, Math.floor(columns || 80)));
   return text.split('\n').map((line) => {
     if (line.length <= width) return line;

@@ -135,6 +135,7 @@ export interface SensoryState {
   perimeterRing?: boolean;
   desktopRelay: boolean;
   nativeAudioAvailable: boolean;
+  soundPending?: boolean;
   screenMirrored: boolean;
 }
 

@@ -1,22 +1,56 @@
+// The popover, sidecar and full page use the same selector and keyboard model.
 export const SCENE_PICKER_STYLES = `
-.oasis-scene-picker { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; min-width: 0; }
+.oasis-scene-picker {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px,1.6cqi,18px);
+  min-width: 0; overflow-wrap: anywhere; container: modes / inline-size;
+}
 .oasis-scene-picker button[data-scene] {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 3px; cursor: pointer; border-radius: 10px; padding: 6px 3px 8px;
-  font: 530 12px/1.2 var(--oasis-font,system-ui); color: var(--oasis-fg2);
-  border: 1px solid var(--oasis-b1); background: var(--oasis-s1);
-  transition: border-color .14s, background .14s;
+  min-width: 0; appearance: none; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0,1fr);
+  position: relative; cursor: pointer; border-radius: 14px; padding: 0; overflow: hidden; text-align: start;
+  border: 1px solid var(--oasis-b1); background: var(--oasis-s1); color: var(--oasis-fg);
+  font: 450 12px/1.45 var(--oasis-font,system-ui); transition: border-color 90ms, background-color 90ms;
 }
-.oasis-scene-picker svg { max-width: 100%; height: 29px; color: var(--oasis-fg3); }
-.oasis-scene-picker button[data-scene]:enabled:hover { background: var(--oasis-s2); border-color: var(--oasis-b2); }
+.oasis-mode-art { width: 100%; height: auto; display: block; aspect-ratio: 32 / 15; object-fit: cover; }
+.oasis-mode-copy { padding: clamp(12px,1.8cqi,20px); display: grid; gap: 6px; align-content: start; }
+.oasis-mode-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 9px; font-weight: 510; }
+.oasis-mode-label strong { font: 640 clamp(17px,2.65cqi,24px)/1.15 var(--oasis-font,system-ui); letter-spacing: -.035em; }
+[data-native="true"] [data-scene="zen"] { --mode-ink: #087158; }
+[data-native="true"] [data-scene="studio"] { --mode-ink: #285ca1; }
+[data-native="true"] [data-scene="stage"] { --mode-ink: #a34327; }
+[data-native="true"][data-oasis-scheme="dark"] [data-scene="zen"] { --mode-ink: #76d6bb; }
+[data-native="true"][data-oasis-scheme="dark"] [data-scene="studio"] { --mode-ink: #9fc6fb; }
+[data-native="true"][data-oasis-scheme="dark"] [data-scene="stage"] { --mode-ink: #ffb588; }
+.oasis-mode-label > span { color: var(--mode-ink, var(--oasis-fg2)); }
+.oasis-mode-detail { color: var(--oasis-fg2); text-wrap: pretty; }
+.oasis-mode-check { display: grid; place-items: center; border-radius: 50%; position: absolute; right: 11px; top: 11px; }
+.oasis-scene-picker button[data-scene]:enabled:hover { border-color: var(--oasis-accent); }
 .oasis-scene-picker button[data-scene][aria-pressed="true"] {
-  color: var(--oasis-fg); font-weight: 650; border-color: var(--oasis-accent);
-  background: linear-gradient(160deg, var(--oasis-accent-soft), transparent),var(--oasis-s1);
+  border-color: var(--oasis-accent); background: color-mix(in srgb, var(--oasis-accent) 6%, var(--oasis-s1));
+  box-shadow: 0 0 0 1px var(--oasis-accent);
 }
-.oasis-scene-picker button[aria-pressed="true"] svg { color: var(--oasis-accent); }
-.oasis-scene-picker button[aria-pressed="true"]::after {
-  content: ""; position: absolute; right: 7px; top: 7px; width: 5px; height: 5px;
-  border-radius: 50%; background: var(--oasis-accent);
+.oasis-scene-picker [aria-pressed="true"] .oasis-mode-check {
+  width: 21px; height: 21px; background: var(--oasis-accent); color: var(--oasis-accent-fg); box-shadow: 0 0 0 1.5px #fffe;
+}
+.oasis-scene-picker [aria-pressed="true"] .oasis-mode-label strong { color: var(--oasis-accent); }
+@container modes (max-width: 570px) {
+  .oasis-scene-picker button[data-scene] {
+    grid-column: 1 / -1; grid-template-columns: clamp(58px,24cqi,122px) minmax(0,1fr) 17px; grid-template-rows: auto;
+    align-items: center; padding: 7px 10px 7px 7px; gap: clamp(7px,3cqi,14px); border-radius: 11px;
+  }
+  .oasis-mode-art { border-radius: 6px; height: clamp(48px,14cqi,64px); aspect-ratio: auto; }
+  .oasis-mode-label { font-size: 11px; gap: 2px 7px; justify-content: flex-start; }
+  .oasis-mode-label strong { font-size: 15px; letter-spacing: -.025em; }
+  .oasis-mode-copy { padding: 0; gap: 4px; }
+  .oasis-mode-detail { font-size: 11.5px; line-height: 1.4; }
+  .oasis-mode-check { position: static; }
+  .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check { width: 17px; height: 17px; box-shadow: none; }
+}
+@container modes (max-width: 260px) {
+  .oasis-scene-picker button[data-scene] { grid-template-columns: 48px minmax(0,1fr); }
+  .oasis-mode-copy { gap: 3px; }
+  .oasis-mode-art { height: 46px; }
+  .oasis-mode-check { position: absolute; left: 42px; top: 6px; right: auto; }
+  .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check { box-shadow: 0 0 0 1px var(--oasis-s1); }
 }
 @media (forced-colors:active) { .oasis-scene-picker button[aria-pressed="true"] { outline: 2px solid Highlight; } }
 `;

@@ -30,7 +30,7 @@ import {
   startDaemonBackgroundLoops,
 } from './sidecar-lifecycle.js';
 import { SidecarSseHub } from './sidecar-sse-hub.js';
-import { buildStudioSnapshot } from './snapshot-builder.js';
+import { buildStudioModePatch, buildStudioSnapshot } from './snapshot-builder.js';
 import { buildHookMoodExpression } from './stage-injector.js';
 
 export { verifySidecarToken };
@@ -109,10 +109,6 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     binaryPath: companionBin, enabled: settings.getConfig().sensory.nativeAudioBridge,
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
-  settings.onChange(({ sensory, telemetry }) => {
-    focusChronometer.setDailyGoalMinutes(telemetry.dailyGoalMinutes);
-    if (audioBridge.isEnabled() !== sensory.nativeAudioBridge) audioBridge.setEnabled(sensory.nativeAudioBridge);
-  });
   const htmlJail = new LocalHtmlPreviewJail();
   const officeHandles = new Map<string, OfficePreviewHandle>();
   const hubActiveCascades = new Map<string, string | null>();
@@ -154,16 +150,32 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   const flushStageSync = (): void => {
     if (closing || !targetManager) return;
-    void dispatchStageSyncToHubs(targetManager, { paths, db, settings, packs, aggregator, quotaService, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots }, hubActiveCascades);
+    void dispatchStageSyncToHubs(targetManager, {
+      paths, db, settings, packs, aggregator, quotaService, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots,
+    }, hubActiveCascades).catch((err) => {
+      if (!closing) diagnostics.record('warn', 'daemon', 'STAGE_SYNC_ERROR', err instanceof Error ? err.message : String(err));
+    });
   };
 
-  const scheduleBroadcastStage = (immediate = false): void => {
+  const scheduleBroadcastStage = (priority: 'background' | 'settings' | 'attach' = 'background'): void => {
     if (closing || !targetManager) return;
-    if (immediate) { if (stageTimer !== null) { clearTimeout(stageTimer); stageTimer = null; } flushStageSync(); return; }
-    if (stageTimer !== null) return;
-    stageTimer = setTimeout(() => { stageTimer = null; flushStageSync(); }, 150);
+    if (stageTimer !== null) {
+      if (priority === 'background') return;
+      clearTimeout(stageTimer);
+      stageTimer = null;
+    }
+    if (priority === 'attach') { flushStageSync(); return; }
+    stageTimer = setTimeout(() => { stageTimer = null; flushStageSync(); }, priority === 'settings' ? 0 : 150);
     stageTimer.unref?.();
   };
+
+  settings.onChange((cfg) => {
+    if (closing) return;
+    focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes);
+    if (audioBridge.isEnabled() !== cfg.sensory.nativeAudioBridge) audioBridge.setEnabled(cfg.sensory.nativeAudioBridge);
+    if (sseHub.size) broadcastDiff(buildStudioModePatch(cfg, audioBridge));
+    scheduleBroadcastStage('settings');
+  });
 
   const dispatchMood = (mood: string, caption?: string): void => {
     currentMood = mood;
@@ -276,7 +288,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   // 4. Attach CDP Hub + Swarm targets with immediate full-state sync on Hub attach
   if (opts.enableCdp) {
-    targetManager = createCdpTargetManager({ baseDir, paths, rpcRegistry, power, settings, diagnostics, onHubAttached: () => scheduleBroadcastStage(true), onTargetDetached: (id) => { hubActiveCascades.delete(id); } });
+    targetManager = createCdpTargetManager({ baseDir, paths, rpcRegistry, power, settings, diagnostics, onHubAttached: () => scheduleBroadcastStage('attach'), onTargetDetached: (id) => { hubActiveCascades.delete(id); } });
   }
   if (opts.enableTelemetryScan) {
     initScanTimer = setTimeout(() => {

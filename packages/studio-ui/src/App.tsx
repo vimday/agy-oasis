@@ -9,9 +9,9 @@ import { CompanionTab } from './components/CompanionTab.js';
 import { DashboardTab } from './components/DashboardTab.js';
 import { IconClose, IconExpand, IconPane, OasisMark } from './components/Icons.js';
 import { PowerSettingsTab } from './components/PowerSettingsTab.js';
+import { useStageWrites } from './components/useStageWrites.js';
 import { StageControlsTab } from './components/StageControlsTab.js';
 import { PageSearch, StudioNavigation } from './components/StudioNavigation.js';
-import { resolvePreviewTokens } from './host-theme-detect.js';
 import { isSetting, resolvePage, STUDIO_DESTINATIONS, type SearchFeature, type StudioPage } from './navigation.js';
 import type { StudioHostActions, StudioTransport } from './transport.js';
 import type { StudioSectionId, StudioSnapshot } from './types.js';
@@ -42,7 +42,9 @@ export function OasisApp({
   const studioApi = transport ?? getStudioTransport();
 
   const [page, setPage] = useState(() => resolvePage(initialSection));
-  const [snapshot, setSnapshot] = useState<StudioSnapshot>(() => externalSnapshot ?? createDefaultSnapshot());
+  const [source, setSource] = useState(externalSnapshot);
+  const [local, setSnapshot] = useState<StudioSnapshot>(() => externalSnapshot ?? createDefaultSnapshot());
+  const snapshot = source !== externalSnapshot && externalSnapshot ? externalSnapshot : local;
   const [preset, setPreset] = useState<{ id: ThemePresetId } | null>(null);
   const [target, setTarget] = useState<SearchFeature | null>(null);
   useLayoutEffect(() => { if (target) setTarget(null); }, [target]);
@@ -81,12 +83,15 @@ export function OasisApp({
     if (navigationKey !== undefined || initialSection !== undefined) navigate(resolvePage(initialSection), true);
   }, [initialSection, navigationKey]);
 
-  // Apply the host snapshot before interaction. A deferred initial effect can undo the first edit.
-  useLayoutEffect(() => {
-    if (!externalSnapshot) return;
-    setSnapshot(externalSnapshot);
-    setOnline(true);
-  }, [externalSnapshot]);
+  // A fresh host snapshot replaces local edits. Reconcile before Preact visits
+  // the children so a telemetry tick never paints the old list and then the new one.
+  if (source !== externalSnapshot) {
+    setSource(externalSnapshot);
+    if (externalSnapshot) {
+      setSnapshot(externalSnapshot);
+      setOnline(true);
+    }
+  }
 
   useEffect(() => {
     if (!full || externalSnapshot) return;
@@ -111,6 +116,7 @@ export function OasisApp({
     return res;
   };
   const applyLocalPatch = (patch: Partial<StudioSnapshot>) => setSnapshot((prev) => ({ ...prev, ...patch }));
+  const stageWrites = useStageWrites(studioApi, snapshot, applyLocalPatch, t);
   const hostDark = useSidecarHostSync({
     enabled: !full && externalSnapshot === undefined,
     transport: studioApi,
@@ -134,7 +140,6 @@ export function OasisApp({
       flashNotice(t('oasis.toast.openFromSidebar'));
     }
   };
-  const previewTokens = useMemo(() => resolvePreviewTokens(snapshot.theme, hostDark), [snapshot.theme, hostDark]);
   const accentRgb = useMemo((): readonly [number, number, number] => {
     const rgb = oklchToRgb({ l: hostDark ? 0.72 : 0.52, c: snapshot.theme.chroma, h: snapshot.theme.hue });
     return [rgb.r, rgb.g, rgb.b];
@@ -179,8 +184,9 @@ export function OasisApp({
           if ((e.target as Element).closest?.('input,textarea,select,[contenteditable],[role="textbox"]')) return;
           e.preventDefault();
           search.current?.focus();
-        }} data-layout={layoutMode} data-native={String(!snapshot.theme.applyToHost)} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
-          <StudioNavigation page={page} navigate={navigate} t={t} />
+        }} data-layout={layoutMode} data-mode={stageWrites.snapshot.scene}
+          data-native={String(!snapshot.theme.applyToHost)} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
+          <StudioNavigation mode={stageWrites.snapshot.scene} page={page} navigate={navigate} t={t} />
           <header class="oasis-header">
             <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
             <h1 class="oasis-truncate">{title}</h1>
@@ -204,10 +210,10 @@ export function OasisApp({
             <SearchTarget.Provider value={target}>
               <div class="oasis-page" key={page}>
                 {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
-                {!paused && page === 'live' && <CompanionTab {...props} view={sessions} setView={rememberSessions} inspect={inspect} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
+                {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
                 {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} />}
                 {page === 'atelier' && <AtelierTab {...props} isDark={hostDark} revealPreset={preset} onRevealed={() => setPreset(null)} />}
-                {page === 'stage' && <StageControlsTab {...props} isDark={hostDark} tokens={previewTokens} hostActions={hostActions} />}
+                {page === 'stage' && <StageControlsTab t={t} writes={stageWrites} isDark={hostDark} />}
                 {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
               </div>
             </SearchTarget.Provider>

@@ -1,4 +1,5 @@
-export { ScenePicker } from './components/ScenePicker.js';
+export { sceneArt } from './components/scene-art.js';
+export { ScenePicker, modeAdjusted } from './components/ScenePicker.js';
 export { SCENE_PICKER_STYLES } from './styles-scenes.js';
 export { OasisMark, IconChart, IconPalette, IconSpark, IconPane, IconVolume, IconMute } from './components/Icons.js';
 export { STUDIO_DESTINATIONS, normalizeStudioSection } from './navigation.js';
@@ -70,19 +71,19 @@ interface BootCopy {
 }
 
 const BOOT_COPY: Record<string, BootCopy> = {
-  en: { connecting: 'Connecting to sidecar…', retry: 'Retry', failed: 'Oasis Studio did not finish booting' },
-  'zh-CN': { connecting: '正在连接 Sidecar…', retry: '重试', failed: 'Oasis Studio 未能完成启动' },
-  'zh-TW': { connecting: '正在連線 Sidecar…', retry: '重試', failed: 'Oasis Studio 未能完成啟動' },
-  ja: { connecting: 'サイドカーに接続中…', retry: '再試行', failed: 'Oasis Studio の起動が完了しませんでした' },
-  ko: { connecting: '사이드카에 연결 중…', retry: '다시 시도', failed: 'Oasis Studio가 시작을 완료하지 못했습니다' },
-  fr: { connecting: 'Connexion au sidecar…', retry: 'Réessayer', failed: 'Oasis Studio n’a pas terminé son démarrage' },
-  de: { connecting: 'Verbindung zum Sidecar…', retry: 'Wiederholen', failed: 'Oasis Studio konnte nicht gestartet werden' },
-  es: { connecting: 'Conectando con el sidecar…', retry: 'Reintentar', failed: 'Oasis Studio no terminó de iniciarse' },
-  ru: { connecting: 'Подключение к sidecar…', retry: 'Повторить', failed: 'Oasis Studio не завершил запуск' },
-  vi: { connecting: 'Đang kết nối sidecar…', retry: 'Thử lại', failed: 'Oasis Studio chưa khởi động xong' },
-  'pt-BR': { connecting: 'Conectando ao sidecar…', retry: 'Tentar novamente', failed: 'Oasis Studio não concluiu a inicialização' },
-  tr: { connecting: 'Sidecar’a bağlanılıyor…', retry: 'Tekrar Dene', failed: 'Oasis Studio başlatılamadı' },
-  th: { connecting: 'กำลังเชื่อมต่อ sidecar…', retry: 'ลองใหม่', failed: 'Oasis Studio เริ่มทำงานไม่สำเร็จ' },
+  en: { connecting: 'Connecting to sidecar…', retry: 'Retry', failed: 'Oasis did not finish booting' },
+  'zh-CN': { connecting: '正在连接 Sidecar…', retry: '重试', failed: 'Oasis 未能完成启动' },
+  'zh-TW': { connecting: '正在連線 Sidecar…', retry: '重試', failed: 'Oasis 未能完成啟動' },
+  ja: { connecting: 'サイドカーに接続中…', retry: '再試行', failed: 'Oasis の起動が完了しませんでした' },
+  ko: { connecting: '사이드카에 연결 중…', retry: '다시 시도', failed: 'Oasis가 시작을 완료하지 못했습니다' },
+  fr: { connecting: 'Connexion au sidecar…', retry: 'Réessayer', failed: 'Oasis n’a pas terminé son démarrage' },
+  de: { connecting: 'Verbindung zum Sidecar…', retry: 'Wiederholen', failed: 'Oasis konnte nicht gestartet werden' },
+  es: { connecting: 'Conectando con el sidecar…', retry: 'Reintentar', failed: 'Oasis no terminó de iniciarse' },
+  ru: { connecting: 'Подключение к sidecar…', retry: 'Повторить', failed: 'Oasis не завершил запуск' },
+  vi: { connecting: 'Đang kết nối sidecar…', retry: 'Thử lại', failed: 'Oasis chưa khởi động xong' },
+  'pt-BR': { connecting: 'Conectando ao sidecar…', retry: 'Tentar novamente', failed: 'Oasis não concluiu a inicialização' },
+  tr: { connecting: 'Sidecar’a bağlanılıyor…', retry: 'Tekrar Dene', failed: 'Oasis başlatılamadı' },
+  th: { connecting: 'กำลังเชื่อมต่อ sidecar…', retry: 'ลองใหม่', failed: 'Oasis เริ่มทำงานไม่สำเร็จ' },
 };
 
 function resolveBootCopy(language?: string): BootCopy {

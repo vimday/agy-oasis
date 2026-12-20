@@ -1,18 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import type { OasisConfig, OasisPaths } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import { type PowerServices } from '@agy-oasis/power-services';
 import { TargetManager, type RpcRegistry } from '@agy-oasis/host-bridge';
 import {
-  computeSparklineSeries,
-  readConversationOverview,
-  readGitWorkspaceState,
-  type FocusChronometer,
-  type OfficialQuotaService,
-  type SafetyMonitor,
-  type TelemetryAggregator,
+  computeSparklineSeries, readConversationOverview, readGitWorkspaceState,
+  type FocusChronometer, type OfficialQuotaService, type SafetyMonitor, type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
+import { beginStageGitBatch } from './stage-git.js';
 import { buildConversations } from './rpc/session-metrics.js';
 import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
@@ -21,10 +17,7 @@ import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { HookReceiver } from './hook-receiver.js';
 import { createWslRelayAdapter } from './power-adapter.js';
 import {
-  buildStageInjectionSource,
-  buildStageSyncExpression,
-  buildSwarmInjectionSource,
-  type StageSyncPayload,
+  buildStageInjectionSource, buildStageSyncExpression, buildSwarmInjectionSource, type StageSyncPayload,
 } from './stage-injector.js';
 import { readMtimeCachedFile } from './studio-asset-server.js';
 
@@ -88,14 +81,23 @@ export async function collectStageSyncPayload(
   activeCascadeId?: string | null,
 ): Promise<StageSyncPayload> {
   const cfg = deps.settings.getConfig();
+  const project = (config: OasisConfig) => projectStage(deps, config, buildConversations(deps, config.telemetry), activeCascadeId);
+  const frame = project(cfg);
+  const git = frame.wsRoot ? await readGitWorkspaceState(frame.wsRoot).catch(() => null) : null;
+  const latest = frame.wsRoot ? deps.settings.getConfig() : cfg;
+  const current = isDeepStrictEqual(cfg, latest) ? frame : project(latest);
+  return { ...current.payload, git: frame.wsRoot === current.wsRoot ? git : null };
+}
+
+function projectStage(
+  deps: StagePayloadDeps, cfg: OasisConfig, convs: ReturnType<typeof buildConversations>, activeCascadeId?: string | null,
+) {
   const enabled = cfg.telemetry.enabled;
-  const convs = buildConversations(deps, cfg.telemetry);
   const activeConv = activeCascadeId === null ? null : activeCascadeId
     ? convs.find((c) => c.conversationId === activeCascadeId) ?? null
     : convs.find((c) => c.isActive) ?? convs[0] ?? null;
   const activeId = enabled ? activeCascadeId === null ? null : activeCascadeId || activeConv?.conversationId || null : null;
   const wsRoot = enabled && (activeConv?.workspacePath || deps.getWorkspaceRoots()[0]);
-  const git = wsRoot ? await readGitWorkspaceState(wsRoot).catch(() => null) : null;
   const customCss = resolveActiveCustomCss(cfg.theme, deps.paths);
   const entitySpriteUris = collectEntitySpriteMap(deps.packs, cfg.sensory.activeEntityPackId);
 
@@ -145,11 +147,10 @@ export async function collectStageSyncPayload(
       }), { limit: 24 })
     : { speedHistory: [], cacheHistory: [] };
 
-  return {
+  const payload: StageSyncPayload = {
     config: cfg,
     activeConversation: activeConv,
     quota: enabled ? deps.quotaService.getLatest() : null,
-    git,
     overview,
     focus: enabled && cfg.telemetry.focusChronometer ? deps.focusChronometer.getJournalStats() : null,
     speedHistory,
@@ -160,6 +161,7 @@ export async function collectStageSyncPayload(
     customCss,
     isScreenMirrored: deps.audioBridge.isScreenMirrored(),
   };
+  return { payload, wsRoot };
 }
 
 function resolveActiveCustomCss(theme: OasisConfig['theme'], paths: OasisPaths): string {
@@ -180,41 +182,47 @@ export async function broadcastSwarmTheme(
   await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss), 'swarm');
 }
 
-const stageSyncState = new WeakMap<TargetManager, { busy: boolean; dirty: boolean }>();
+type SyncJob = () => Promise<void>;
+const stageSyncState = new WeakMap<TargetManager, { next?: SyncJob }>();
 export async function dispatchStageSyncToHubs(
   targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
 ): Promise<void> {
-  const state = stageSyncState.get(targetManager) ?? { busy: false, dirty: false };
+  const job = () => dispatchStageSyncOnce(targetManager, deps, hubActiveCascades);
+  const pending = stageSyncState.get(targetManager);
+  if (pending) { pending.next = job; return; }
+  const state: { next?: SyncJob } = { next: job };
   stageSyncState.set(targetManager, state);
-  if (state.busy) { state.dirty = true; return; }
-  state.busy = true;
-  try { do { state.dirty = false; await dispatchStageSyncOnce(targetManager, deps, hubActiveCascades); } while (state.dirty); }
-  finally { state.busy = false; }
+  try {
+    while (state.next) {
+      const run = state.next;
+      state.next = undefined;
+      await run();
+    }
+  } finally { stageSyncState.delete(targetManager); }
 }
 async function dispatchStageSyncOnce(
   targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
 ): Promise<void> {
   void broadcastSwarmTheme(targetManager, deps.settings, deps.paths).catch(() => {});
   const hubIds = targetManager.getAttachedHubIds();
+  const git = beginStageGitBatch(targetManager, deps.settings, hubActiveCascades);
   if (!hubIds.length) return;
-  if (hubActiveCascades.size === 0) {
-    const payload = await collectStageSyncPayload(deps);
-    await targetManager.broadcastEvaluate(buildStageSyncExpression(payload), 'hub');
-    return;
-  }
+  const cfg = deps.settings.getConfig();
+  const convs = buildConversations(deps, cfg.telemetry);
   const byCascade = new Map<string | null | undefined, string[]>();
   for (const id of hubIds) {
-    const cid = hubActiveCascades.has(id) ? hubActiveCascades.get(id) : undefined;
+    const cid = hubActiveCascades.get(id);
     const list = byCascade.get(cid) ?? [];
     list.push(id);
     byCascade.set(cid, list);
   }
-  await Promise.allSettled(
-    [...byCascade.entries()].map(async ([cid, ids]) => {
-      const expr = buildStageSyncExpression(await collectStageSyncPayload(deps, cid));
-      await Promise.allSettled(ids.map((id) => targetManager.evaluateTarget(id, expr)));
-    }),
-  );
+  await Promise.allSettled([...byCascade.entries()].map(async ([cid, ids]) => {
+    const { payload, wsRoot } = projectStage(deps, cfg, convs, cid);
+    payload.git = wsRoot ? git(wsRoot, ids, cid) : null;
+    const expr = buildStageSyncExpression(payload);
+    if (!hubActiveCascades.size) return targetManager.broadcastEvaluate(expr, 'hub');
+    await Promise.allSettled(ids.map((id) => targetManager.evaluateTarget(id, expr)));
+  }));
 }
 
 export interface BackgroundLoopDeps {

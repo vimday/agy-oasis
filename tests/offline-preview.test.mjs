@@ -11,14 +11,14 @@ const html = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--st
 
 function demo(t, language) {
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /<title>Oasis Studio · Interactive Preview<\/title>/);
+  assert.match(html, /<title>Oasis · Interactive Preview<\/title>/);
   assert.match(html, /connect-src 'none'/);
   assert.doesNotMatch(html, /<script[^>]+src=/);
   const events = new Map();
   const root = new TestElement('div');
   class Element extends TestElement {
     attachShadow() { return this.shadowRoot = new Element('shadow'); }
-    querySelector() { return this.by('aria-selected', 'true') ?? this.by('data-active', 'true'); }
+    querySelector() { return this.by('aria-pressed', 'true'); }
     focus() { document.activeElement = this; }
     getBoundingClientRect() { return { left: 120, right: 240, top: 8, bottom: 40, width: 120, height: 32 }; }
   }
@@ -55,7 +55,7 @@ function demo(t, language) {
   return { root, document, timers, show, events, choose, trigger, popup };
 }
 
-test('the offline bundle shares state across the 4-tab quick panel, Studio and the simulated host', async (t) => {
+test('the offline bundle shares state across the quick panel, Oasis and the simulated host', async (t) => {
   const { root, document, timers, show, events, choose, trigger, popup } = demo(t);
   assert.equal(document.documentElement.lang, 'en');
   assert.match(document.title, /Interactive Preview/);
@@ -73,17 +73,17 @@ test('the offline bundle shares state across the 4-tab quick panel, Studio and t
   assert.equal(root.by('class', 'oasis-print-art').firstChild.getAttribute('viewBox'), '0 0 600 315');
   await root.by('data-page', 'live').fire('click');
   await show();
-  assert.equal(popup().all((el) => el.getAttribute('role') === 'tab').length, 4);
-  assert.equal(popup().by('id', 'oasis-tab-usage').getAttribute('aria-selected'), 'true');
+  assert.equal(document.activeElement, popup().by('data-scene', 'studio'));
+  assert.equal(popup().all((el) => el.getAttribute('data-scene')).length, 3);
+  assert.equal(popup().by('data-scene', 'studio').getAttribute('aria-pressed'), 'true');
   await popup().by('class', 'oasis-btn oasis-refresh').fire('click');
-  await popup().by('id', 'oasis-tab-stage').fire('click');
-  await popup().by('data-apply-scene', 'stage').fire('click');
+  await popup().by('data-scene', 'stage').fire('click');
   await popup().by('class', 'oasis-btn oasis-pop-sound').fire('click');
   await popup().by('data-open-page', 'stage').fire('click');
   assert.equal(root.by('data-scene', 'stage').getAttribute('aria-pressed'), 'true');
   await root.by('data-scene', 'studio').fire('click');
   await show();
-  assert.equal(popup().by('id', 'oasis-tab-studio').getAttribute('aria-current'), 'true');
+  assert.equal(popup().by('data-scene', 'studio').getAttribute('aria-pressed'), 'true');
   events.get('keydown')({ key: 'Escape', preventDefault() {} });
   await new Promise(setImmediate);
   assert.equal(popup(), undefined);
@@ -97,7 +97,6 @@ test('the offline bundle shares state across the 4-tab quick panel, Studio and t
   await choose('Data', 'empty');
   await choose('Preview language', 'zh-CN');
   await show();
-  await popup().by('id', 'oasis-tab-studio').fire('click');
   await popup().by('data-open-page', 'atelier').fire('click');
   const apply = root.by('data-section', 'atelier').by('type', 'checkbox');
   await root.by('data-preset', 'latte').fire('click');

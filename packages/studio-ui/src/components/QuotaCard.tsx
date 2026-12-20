@@ -149,6 +149,7 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
       </div>
       <div class="oasis-instrument">
         <DualQuotaRing fiveHour={five.value} sevenDay={week.value} paceExpected={pace?.expected ?? null}
+          quiet={snapshot.scene === 'zen' || snapshot.sensory?.screenMirrored}
           state={snapshot.activeOrbState} isDark={isDark} accentRgb={accentRgb} />
         <div class="oasis-quota-values">
           {five.value === null && week.value === null && !extra.length

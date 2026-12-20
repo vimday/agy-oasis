@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { OASIS_PROTOCOL_VERSION, type EntityPack, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
+import { OASIS_PROTOCOL_VERSION, type EntityPack, type OasisConfig, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
 import { readFileNoFollow, type OasisDb, type PackManager, type RulesEngine, type SettingsStore } from '@agy-oasis/store';
 import {
   buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange, estimateCost, modelIdentity,
@@ -69,6 +69,34 @@ export function mapVoice(engine: string): AcousticVoice {
   return 'felt';
 }
 
+// Send a committed mode and its sound/effect settings together without reading usage tables.
+export function buildStudioModePatch(
+  cfg: OasisConfig, audioBridge?: NativeAudioCompanionBridge,
+): Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory'> {
+  return {
+    scene: cfg.scene,
+    muted: cfg.sensory.muted,
+    voice: mapVoice(cfg.sensory.acousticEngine),
+    sensory: {
+      volume: cfg.sensory.volume,
+      scale: cfg.sensory.harmonicScale,
+      pianoMode: cfg.sensory.pianoMode,
+      pianoTypingMode: cfg.sensory.pianoTypingMode,
+      pianoMelodyTrack: cfg.sensory.pianoMelodyTrack,
+      pianoMelodyLoop: cfg.sensory.pianoMelodyLoop,
+      entityMode: cfg.sensory.entityMode,
+      instrumentArchetype: cfg.sensory.instrumentArchetype,
+      origamiForm: cfg.sensory.origamiForm ?? 'cat',
+      activeEntityPackId: cfg.sensory.activeEntityPackId,
+      borderBeam: cfg.theme.borderBeamEnabled,
+      perimeterRing: cfg.theme.perimeterRingEnabled,
+      desktopRelay: cfg.sensory.desktopRelay,
+      nativeAudioAvailable: Boolean(audioBridge?.isAvailable() && audioBridge?.isSoundBankAvailable()),
+      screenMirrored: Boolean(cfg.sensory.autoMuteOnMirror && audioBridge?.isScreenMirrored()),
+    },
+  };
+}
+
 function mapAnomalyTag(tag: string): 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' | null {
   if (tag === 'cache_drop') return 'cache-drop';
   if (tag === 'model_switch') return 'model-switch';
@@ -122,9 +150,8 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const proxyConfigured = cfg.proxy.mode !== 'direct' && cfg.proxy.mode !== 'system' && Boolean(cfg.proxy.host && cfg.proxy.port);
 
   return {
-    scene: cfg.scene, telemetryEnabled, focusEnabled,
-    muted: cfg.sensory.muted,
-    voice: mapVoice(cfg.sensory.acousticEngine),
+    ...buildStudioModePatch(cfg, deps.audioBridge),
+    telemetryEnabled, focusEnabled,
     currency: cfg.telemetry.currency,
     fxRates: new ExchangeRateCache({ db: deps.db }).getRates(),
     language: cfg.locale.locale,
@@ -132,23 +159,6 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     hudShowExportMd: Boolean(cfg.telemetry.hudShowExportMd),
     hudShowCompactButton: Boolean(cfg.telemetry.hudShowCompactButton),
     activeOrbState: mapOrbState(primaryMode),
-    sensory: {
-      volume: cfg.sensory.volume,
-      scale: cfg.sensory.harmonicScale,
-      pianoMode: cfg.sensory.pianoMode,
-      pianoTypingMode: cfg.sensory.pianoTypingMode,
-      pianoMelodyTrack: cfg.sensory.pianoMelodyTrack,
-      pianoMelodyLoop: cfg.sensory.pianoMelodyLoop,
-      entityMode: cfg.sensory.entityMode,
-      instrumentArchetype: cfg.sensory.instrumentArchetype,
-      origamiForm: cfg.sensory.origamiForm ?? 'cat',
-      activeEntityPackId: cfg.sensory.activeEntityPackId,
-      borderBeam: cfg.theme.borderBeamEnabled,
-      perimeterRing: cfg.theme.perimeterRingEnabled,
-      desktopRelay: cfg.sensory.desktopRelay,
-      nativeAudioAvailable: Boolean(deps.audioBridge?.isAvailable() && deps.audioBridge?.isSoundBankAvailable()),
-      screenMirrored: Boolean(cfg.sensory.autoMuteOnMirror && deps.audioBridge?.isScreenMirrored()),
-    },
     prismpetDefaultDir: null,
     sessions,
     quota: {

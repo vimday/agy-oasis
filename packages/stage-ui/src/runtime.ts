@@ -11,7 +11,7 @@ import type { NativePageController } from './modules/native-page.js';
 import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
 import { copyToClipboard, resolveActiveConversationId, triggerExportMarkdown } from './native-session-ops.js';
 import { observeHostPolarity, readNativeHostAppearance, resolveStageIsDark } from './shadow-theme.js';
-import { applyStageSettings, normalizeI18nOverlay, resolveStageEffectiveLocale, syncHostThemeAndLocale, type HostThemeLocaleHandles } from './state-helpers.js';
+import { applyStageSettings, cancelStageWrites, receiveHostConfig, normalizeI18nOverlay, resolveStageEffectiveLocale, syncHostThemeAndLocale, type HostThemeLocaleHandles } from './state-helpers.js';
 import { OasisToastController, type OasisToastAction, type OasisToastTone } from './toast.js';
 import type { StageBridge, StageHostModule, StageRuntimeContext, StageState } from './types.js';
 
@@ -194,7 +194,8 @@ export class StageRuntime {
 
   sync(nextState: Partial<StageState>): void {
     if (this.disposed) return;
-    const merged: StageState = { ...this.state, ...nextState, config: nextState.config ?? this.state.config };
+    const config = nextState.config ? receiveHostConfig(this.runtimeCtx, nextState.config) : this.state.config;
+    const merged: StageState = { ...this.state, ...nextState, config };
     if (nextState.entitySpriteUris !== undefined && nextState.entityPack === undefined) {
       merged.entityPack = nextState.entitySpriteUris
         ? importPrismPetEntityPack(nextState.entitySpriteUris, merged.config.sensory.spriteTier)
@@ -209,7 +210,7 @@ export class StageRuntime {
     syncHostThemeAndLocale(this.doc, merged, this.parsedOverlay, this.hostHandles, this.win, this.i18n);
     const resolvedDark = resolveStageIsDark(this.state, this.doc, this.win);
     this.lastResolvedDark = resolvedDark;
-    this.lastEffectiveLang = resolveStageEffectiveLocale(merged.config.locale.locale, this.doc, this.win, Boolean(this.hostHandles.domTranslator));
+    this.lastEffectiveLang = this.i18n.locale;
     this.toastCtrl.setDark(resolvedDark);
     this.reportNativeAppearance();
     this.emitCascadeIfChanged();
@@ -243,6 +244,7 @@ export class StageRuntime {
 
   teardownAll(): void {
     this.disposed = true;
+    cancelStageWrites(this.runtimeCtx);
     this.doc.removeEventListener('keydown', this.onGlobalKeydown, true);
     this.win.removeEventListener('resize', this.onWindowResize);
     this.win.removeEventListener('popstate', this.onNavigationChange);

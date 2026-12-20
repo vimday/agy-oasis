@@ -51,93 +51,57 @@ function textOf(node) {
 }
 
 describe('Oasis host interactions', () => {
-  it('renders 4-tab Quick Controls with brand mark, zero raw i18n keys, 14 themes, Zod-valid patches, 2-col quota KPIs and dynamic Open Studio links', () => {
+  it('shows modes, quota and direct page links in one panel, with no second set of preference editors', () => {
     const { state, ctx, calls } = fixture('stage', 'zh-CN');
     state.quota = {
       source: 'agy-cli', fetchedAt: Date.now(), accountPlan: 'Pro',
-      groups: [{
-        id: 'primary', label: 'Pro',
-        buckets: [
-          { id: 'b5h', window: '5h', remainingFraction: 0.72, resetTime: new Date(Date.now() + 3600_000).toISOString() },
-          { id: 'bwk', window: 'weekly', remainingFraction: 0.18, resetTime: new Date(Date.now() + 86400_000).toISOString() },
-        ],
-      }],
+      groups: [{ id: 'primary', label: 'Pro', buckets: [
+        { id: 'b5h', window: '5h', remainingFraction: 0.72, resetTime: new Date(Date.now() + 3600_000).toISOString() },
+        { id: 'bwk', window: 'weekly', remainingFraction: 0.18, resetTime: new Date(Date.now() + 86400_000).toISOString() },
+      ] }],
     };
-    const renderTab = (activeTab) => {
-      const vnode = host.ScenePopoverView({
-        state, ctx, pos: { left: 12, bottom: 12, maxHeight: 420 }, nowMs: Date.now(),
-        refreshing: false, activeTab, onSelectTab: (tab) => calls.push(`tab:${tab}`),
-        onRefreshQuota: () => calls.push('refresh'), onClose: () => calls.push('close'),
-      });
-      return { nodes: elements(vnode), text: textOf(vnode) };
-    };
-
-    const expectedDest = { usage: 'stats', zen: 'live', studio: 'atelier', stage: 'stage' };
-    for (const [tab, dest] of Object.entries(expectedDest)) {
-      const { nodes, text } = renderTab(tab);
-      assert.doesNotMatch(text, /oasis\.[a-z]/i, `raw i18n key leaked on tab ${tab}: ${text}`);
-      const tabs = nodes.filter((n) => n.props.role === 'tab');
-      assert.deepEqual(tabs.map((n) => n.props.id), ['oasis-tab-usage', 'oasis-tab-zen', 'oasis-tab-studio', 'oasis-tab-stage']);
-      assert.equal(tabs.find((n) => n.props.id === 'oasis-tab-stage').props['aria-current'], 'true');
-      const foot = nodes.find((n) => n.props.class === 'oasis-foot');
-      assert.equal(foot.props['data-open-page'], dest);
-      foot.props.onClick();
-      assert.deepEqual(calls.slice(-2), ['close', dest]);
+    const draw = () => host.ScenePopoverView({
+      state, ctx, pos: { left: 12, bottom: 12, maxHeight: 420 }, nowMs: Date.now(),
+      refreshing: false, onRefreshQuota: () => calls.push('refresh'), onClose: () => calls.push('close'),
+    });
+    const nodes = elements(draw());
+    const modes = nodes.filter((n) => n.props['data-scene']);
+    assert.doesNotMatch(textOf(draw()), /oasis\.[a-z]/i);
+    assert.ok(nodes.some((n) => n.type === 'strong' && n.props.children === 'Oasis'));
+    assert.equal(nodes.filter((n) => ['tab','switch'].includes(n.props.role) || n.type === 'select').length, 0);
+    assert.deepEqual(modes.map((n) => n.props['data-scene']), ['zen','studio','stage']);
+    assert.deepEqual(modes.map((n) => n.props['aria-pressed']), [false, false, true]);
+    for (const mode of modes) {
+      const id = mode.props['data-scene'];
+      assert.ok(textOf(mode).includes(ctx.t('oasis.mode.' + id + 'Hint')));
+      assert.match(elements(mode).find((n) => n.type === 'img').props.src, /^data:image\/svg\+xml/);
+      mode.props.onClick();
     }
-
-    // Header brand + sound + sidecar + Usage 2-col KPI quota & weekly styling
-    const usage = renderTab('usage').nodes;
-    assert.ok(usage.some((n) => n.type === 'strong' && n.props.children === ctx.t('oasis.brand')));
-    assert.equal(usage.filter((n) => n.props.class === 'oasis-qrow').length, 2);
-    assert.equal(usage.filter((n) => n.props.class === 'oasis-qtrack' && n.props['data-week'] === '1').length, 1);
-    assert.equal(usage.filter((n) => n.props.class === 'oasis-remaining' && n.props['data-low'] === '1').length, 1);
-    assert.ok(host.POPOVER_CSS.includes('.oasis-pop .oasis-btn'));
-    usage.find((n) => n.props['aria-keyshortcuts'] === 'Alt+Shift+M').props.onClick();
-    usage.find((n) => n.props['aria-label'] === ctx.t('oasis.popover.refreshQuota')).props.onClick();
-    usage.find((n) => n.props.class === 'oasis-foot oasis-foot-side').props.onClick();
+    assert.deepEqual(calls, ['zen','studio'], 'current mode is idempotent, all other modes switch directly');
+    assert.equal(nodes.filter((n) => n.props.class === 'oasis-qrow').length, 2);
+    assert.equal(nodes.filter((n) => n.props.class === 'oasis-qtrack' && n.props['data-week'] === '1').length, 1);
+    assert.equal(nodes.filter((n) => n.props.class === 'oasis-remaining' && n.props['data-low'] === '1').length, 1);
+    nodes.find((n) => n.props['aria-keyshortcuts'] === 'Alt+Shift+M').props.onClick();
+    nodes.find((n) => n.props['aria-label'] === ctx.t('oasis.popover.refreshQuota')).props.onClick();
+    nodes.find((n) => n.props['aria-label'] === ctx.t('oasis.popover.openSidecar')).props.onClick();
     assert.deepEqual(calls.slice(-4), ['mute', 'refresh', 'close', 'sidecar']);
-
-    // Zen tab: apply banner + border beam / perimeter ring switches
-    const patches = [];
-    ctx.patchConfig = (p) => patches.push(p);
-    const zen = renderTab('zen').nodes;
-    zen.find((n) => n.props['data-apply-scene'] === 'zen').props.onClick();
-    assert.equal(calls.at(-1), 'zen');
-    for (const sw of zen.filter((n) => n.props.role === 'switch')) sw.props.onClick();
-
-    // Studio tab: 14 themes in Light (4) / Dark (10) optgroups + acoustics (tactile) + visualizer
-    const studioNodes = renderTab('studio').nodes;
-    const selects = studioNodes.filter((n) => n.type === 'select');
-    const themeSelect = selects[0];
-    const groups = elements(themeSelect.props.children).filter((n) => n.type === 'optgroup');
-    assert.equal(groups.length, 2);
-    assert.equal(elements(groups[0].props.children).filter((n) => n.type === 'option').length, 4);
-    assert.equal(elements(groups[1].props.children).filter((n) => n.type === 'option').length, 10);
-    themeSelect.props.onChange({ target: { value: 'latte' } });
-    themeSelect.props.onChange({ target: { value: 'native' } });
-    selects[1].props.onChange({ target: { value: 'tactile' } });
-    selects[2].props.onChange({ target: { value: 'spacewalk' } });
-
-    // Stage tab: living stage, keymap/melody mode, 10-track selector + companion
-    const stageNodes = renderTab('stage').nodes;
-    const stageSelects = stageNodes.filter((n) => n.type === 'select');
-    stageSelects[0].props.onChange({ target: { value: 'hybrid' } });
-    const keymapBtn = stageNodes.find((n) => n.type === 'button' && n.props.children === ctx.t('oasis.piano.modeKeymap'));
-    keymapBtn.props.onClick();
-    const trackOptions = elements(stageSelects[1].props.children).filter((n) => n.type === 'option');
-    assert.equal(trackOptions.length, 10);
-    stageSelects[1].props.onChange({ currentTarget: { value: 'prelude-c' } });
-    stageSelects[2].props.onChange({ currentTarget: { value: 'builtin:nyx' } });
-
-    assert.ok(patches.length >= 9);
-    for (const p of patches) {
-      assert.equal(protocol.OasisConfigPatchSchema.safeParse(p).success, true, JSON.stringify(p));
+    const links = nodes.filter((n) => n.props['data-open-page']);
+    assert.deepEqual(links.map((n) => n.props['data-open-page']), ['live','stats','atelier','stage']);
+    for (const link of links) {
+      link.props.onClick();
+      assert.deepEqual(calls.slice(-2), ['close', link.props['data-open-page']]);
     }
-    assert.ok(patches.some((p) => p.sensory?.pianoTypingMode === 'keymap'));
-    assert.ok(patches.some((p) => p.sensory?.acousticEngine === 'tactile'));
-
     state.config.telemetry.enabled = false;
-    assert.equal(renderTab('usage').nodes.some(({ props }) => props['aria-label'] === ctx.t('oasis.popover.refreshQuota')), false);
+    state.config.sensory.muted = true;
+    assert.equal(elements(draw()).some(({ props }) => props['aria-label'] === ctx.t('oasis.popover.refreshQuota')), false);
+    assert.ok(textOf(draw()).includes(ctx.t('oasis.mode.custom')));
+    assert.ok(!textOf(draw()).includes(ctx.t('oasis.mode.stageHint')));
+    state.config.sensory.autoMuteOnMirror = true;
+    state.isScreenMirrored = true;
+    assert.ok(elements(draw()).find((n) => n.props['aria-keyshortcuts'] === 'Alt+Shift+M').props.disabled);
+    const n = calls.length;
+    nodes.find((n) => n.props['aria-keyshortcuts'] === 'Alt+Shift+M').props.onClick();
+    assert.equal(calls.length, n, 'mirror suppression also protects a stale button');
   });
 
   it('routes every Studio destination exactly once in the keyboard palette and preserves old aliases', () => {
@@ -271,6 +235,7 @@ describe('Oasis host interactions', () => {
     state.config.sensory.autoMuteOnMirror = true;
     mount();
     await new Promise(setImmediate);
+    await root.by('class', 'oasis-piano-toggle').fire('click');
     const play = root.by('class', 'oasis-btn primary oasis-stage-listen');
     assert.notEqual(play.getAttribute('disabled'), null);
     state.isScreenMirrored = false;
@@ -350,35 +315,31 @@ describe('Oasis host interactions', () => {
 });
 
 describe('Quick Controls', () => {
-  function panel(scene = 'stage', activeTab = 'usage') {
-    const fixtureState = fixture(scene);
-    const { state, ctx, calls } = fixtureState;
-    const render = (tab = activeTab) => elements(host.ScenePopoverView({
-      state, ctx, pos: { left: 12, bottom: 12, maxHeight: 320 }, nowMs: 10000, refreshing: false,
-      activeTab: tab, onSelectTab: (next) => calls.push(next), onRefreshQuota() {}, onClose() {},
+  function panel(scene = 'stage') {
+    const data = fixture(scene);
+    const render = () => elements(host.ScenePopoverView({
+      state: data.state, ctx: data.ctx, pos: { left: 12, bottom: 12, maxHeight: 320 }, nowMs: 10000, refreshing: false,
+      onRefreshQuota() {}, onClose() {},
     }));
-    const control = (key, tab = activeTab) => render(tab).find((node) => node.props['aria-label'] === ctx.t(key));
-    return { ...fixtureState, render, control };
+    return { ...data, render };
   }
 
-  it('supports roving tabindex keyboard navigation across the 4 tabs, including wraparound and IME guards', () => {
-    const { render, calls } = panel('studio', 'usage');
-    const tabs = render().filter((n) => n.props.role === 'tab');
-    assert.deepEqual(tabs.map((b) => b.props.id), ['oasis-tab-usage', 'oasis-tab-zen', 'oasis-tab-studio', 'oasis-tab-stage']);
-    assert.deepEqual(tabs.map((b) => b.props['aria-selected']), [true, false, false, false]);
-    assert.deepEqual(tabs.map((b) => b.props.tabIndex), [0, -1, -1, -1]);
-    assert.equal(tabs[2].props['aria-current'], 'true');
+  it('keyboard exploration never applies a preset or starts sound', () => {
+    const { render, calls } = panel('studio');
+    const buttons = render().filter((n) => n.props['data-scene']);
     const focus = [];
-    const currentTarget = { parentElement: { querySelectorAll: () => tabs.map((_, i) => ({ focus: () => focus.push(i) })) } };
-    const press = (key, flags) => tabs[0].props.onKeyDown({ key, currentTarget, stopPropagation() {}, preventDefault() {}, ...flags });
+    const currentTarget = { parentElement: { querySelectorAll: () => buttons.map((_, i) => ({ focus: () => focus.push(i) })) } };
+    const press = (key, flags) => buttons[0].props.onKeyDown({ key, currentTarget, stopPropagation() {}, preventDefault() {}, ...flags });
     press('ArrowRight', { isComposing: true });
     press('ArrowLeft', { altKey: true });
-    press('ArrowLeft'); press('ArrowRight'); press('Home'); press('End');
-    assert.deepEqual(focus, [3, 1, 0, 3]);
-    assert.deepEqual(calls, ['stage', 'zen', 'usage', 'stage']);
+    press('ArrowLeft'); press('ArrowRight'); press('Home'); press('End'); press('ArrowDown'); press('ArrowUp');
+    assert.deepEqual(focus, [2, 1, 0, 2, 1, 2]);
+    assert.deepEqual(calls, []);
+    buttons[2].props.onClick();
+    assert.deepEqual(calls, ['stage']);
   });
 
-  it('matches Command Palette audio icon to mute/unmute state, uses adaptive landscape CSS vars, high-contrast heatmap, accent scene dot, and localized boot HTML', async (t) => {
+  it('matches Command Palette audio icon to mute/unmute state, uses adaptive landscape CSS vars, high-contrast heatmap, mode selection contrast, and localized boot HTML', async (t) => {
     const { state, ctx } = fixture('studio', 'en');
     const audioPaths = () => {
       const items = host.buildCommandPaletteItems(ctx);
@@ -415,7 +376,7 @@ describe('Quick Controls', () => {
     const cardStops = mountRoot.by('class', 'oasis-print-art').all((n) => n.tagName === 'stop').map((n) => n.getAttribute('stop-color'));
     assert.ok(cardStops.length > 0 && cardStops.every((c) => !String(c).includes('var(--')), 'FocusPostcard uses standalone hex colors');
 
-    // Heatmap contrast stops & accent scene dot
+    // Heatmap contrast stops & mode selection contrast
     assert.ok(studio.STUDIO_CSS.includes('--heat: 16%') && studio.STUDIO_CSS.includes('--heat: 34%') && studio.STUDIO_CSS.includes('--heat: 58%') && studio.STUDIO_CSS.includes('--heat: 84%'));
     assert.ok(studio.SCENE_PICKER_STYLES.includes('background: var(--oasis-accent)'));
     assert.ok(!studio.SCENE_PICKER_STYLES.includes('#10b981'));
@@ -480,7 +441,7 @@ describe('Quick Controls', () => {
     state.quota = { source: 'agy-cli', fetchedAt: Date.now(), groups: [] };
     const container = new TestElement('div');
     let focus;
-    container.querySelector = () => ({ focus: () => { focus = 'usage'; } });
+    container.querySelector = () => ({ focus: () => { focus = 'mode'; } });
     const pending = [];
     let ctrl, close;
     const mod = host.createScenePopoverModule((c) => { ctrl = c; });
@@ -497,7 +458,7 @@ describe('Quick Controls', () => {
     mod.mount(ctx);
     t.after(() => { mod.dispose(); restore(); });
     ctrl.toggle();
-    assert.equal(focus, 'usage');
+    assert.equal(focus, 'mode');
     ctx.doc.hidden = true;
     await ctx.doc.fire('visibilitychange');
     t.mock.timers.tick(120_000);

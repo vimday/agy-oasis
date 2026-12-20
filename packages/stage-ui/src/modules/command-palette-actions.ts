@@ -4,7 +4,7 @@ import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
 import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui';
 import { isStageVisualSuppressed } from './composer-stage.js';
 import { navigateToConversation } from '../host-fiber.js';
-import { buildPresetThemePatch } from '../state-helpers.js';
+import { awaitingSound, buildPresetThemePatch } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
 import { copyDailyFocusRecap, isRealSessionTitle } from './stage-recap-helpers.js';
 
@@ -149,9 +149,12 @@ export function buildCommandPaletteItems(
   }
 
   for (const sc of SCENES) {
+    const current = s.config.scene === sc;
+    const status = suppressed ? 'oasis.pill.autoZen' : silent ? 'oasis.stage.muted' : 'oasis.stage.soundOn';
     items.push({
       id: `scene:${sc}`, group: t('oasis.scene'), label: t(`oasis.scene.${sc}`),
-      keywords: `scene preset ${sc} 场景`, active: s.config.scene === sc,
+      subtitle: current ? t(`oasis.mode.${sc}`) + ' · ' + t(status) : t(`oasis.mode.${sc}Hint`),
+      keywords: `scene mode preset ${sc} ${t(`oasis.mode.${sc}`)} 场景 ${sc === 'zen' ? '静谧' : sc === 'studio' ? '工作台' : '舞台'}`, active: current,
       run: () => { if (ctx.getState().config.scene !== sc) ctx.setScene(sc); },
     });
   }
@@ -174,7 +177,7 @@ export function buildCommandPaletteItems(
     });
   }
 
-  const canPreview = (state: typeof s) => !isStageVisualSuppressed(state) && !state.config.sensory.muted &&
+  const canPreview = (state: typeof s) => !awaitingSound(ctx) && !isStageVisualSuppressed(state) && !state.config.sensory.muted &&
     state.config.sensory.acousticEngine !== 'off' && state.config.sensory.volume > 0;
   for (const id of MELODY_TRACK_IDS) {
     const def = MELODY_TRACKS[id];

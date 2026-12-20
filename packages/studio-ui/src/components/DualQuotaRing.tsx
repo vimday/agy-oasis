@@ -8,12 +8,13 @@ export function quotaToneColor(fraction: number | null, normalColor: string): st
   return normalColor;
 }
 
-export function DualQuotaRing({ fiveHour, sevenDay, paceExpected, state, isDark, accentRgb }: {
+export function DualQuotaRing({ fiveHour, sevenDay, paceExpected, state, isDark, quiet, accentRgb }: {
   fiveHour: number | null;
   sevenDay: number | null;
   paceExpected: number | null;
   state: OrbState;
   isDark: boolean;
+  quiet?: boolean;
   accentRgb: readonly [number, number, number];
 }) {
   const inner = 29;
@@ -33,14 +34,18 @@ export function DualQuotaRing({ fiveHour, sevenDay, paceExpected, state, isDark,
             {value !== null && <circle cx="50" cy="50" r={radius} pathLength={100}
               stroke={value ? quotaToneColor(value, color) : 'none'} stroke-linecap="round"
               stroke-dasharray="100" stroke-dashoffset={100 * (1 - value)}
-              style={{ transition: 'stroke-dashoffset 420ms var(--oasis-ease), stroke 220ms var(--oasis-ease)' }}
+              style={quiet ? undefined : { transition: 'stroke-dashoffset 420ms var(--oasis-ease), stroke 220ms var(--oasis-ease)' }}
             />}
           </g>
         ))}
         {angle !== null && <circle cx={50 + Math.cos(angle) * inner} cy={50 + Math.sin(angle) * inner}
           r="3.4" fill="var(--oasis-s1)" stroke="var(--oasis-fg2)" stroke-width="1.75" />}
+        {quiet && <g stroke="var(--oasis-accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M51 39a11 11 0 1 0 10 13A9 9 0 0 1 51 39Z" />
+          <path d="M58 39v7m-3.5-3.5h7M62 48h1" />
+        </g>}
       </svg>
-      <ParticleOrb state={state} size={48} isDark={isDark} accentRgb={accentRgb} />
+      {!quiet && <ParticleOrb state={state} size={48} isDark={isDark} accentRgb={accentRgb} />}
     </div>
   );
 }

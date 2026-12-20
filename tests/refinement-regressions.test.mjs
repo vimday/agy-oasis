@@ -323,7 +323,7 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
     assert.ok(studioUi.STUDIO_CSS.includes('--oasis-theme-r-md'));
     assert.ok(studioUi.STUDIO_CSS.includes('--oasis-ok: var(--success'));
     assert.ok(studioUi.STUDIO_CSS.includes('.oasis-rail-item:focus-visible'));
-    assert.ok(stageUi.POPOVER_CSS.includes('.oasis-scene-dot') && stageUi.POPOVER_CSS.includes('var(--oasis-accent)'));
+    assert.ok(stageUi.POPOVER_CSS.includes('.oasis-mode-check') && stageUi.POPOVER_CSS.includes('var(--oasis-accent)'));
     assert.ok(stageUi.POPOVER_CSS.includes('prefers-reduced-motion'));
     assert.ok(stageUi.HUD_CSS.includes('prefers-reduced-motion'));
     assert.ok(stageUi.NATIVE_PAGE_CSS.includes('var(--oasis-theme-card-shadow'));
@@ -415,8 +415,7 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
 
     assert.ok(studioUi.STUDIO_CSS.includes('.oasis-topbar-search'), 'Studio topbar search polish missing');
     assert.equal(studioUi.STUDIO_CSS.includes('.oasis-pill { backdrop-filter:'), false, 'Pill backdrop-filter bloat must be removed');
-    assert.ok(studioUi.STUDIO_CSS.includes('oasisPaneIn'), 'Studio pane entrance motion missing');
-    assert.ok(studioUi.STUDIO_CSS.includes('.oasis-kpi-grid .oasis-card::after'), 'Studio KPI ambient glow missing');
+    assert.doesNotMatch(studioUi.STUDIO_CSS, /\.oasis-page\s*\{[^}]*animation:/, 'Navigation should paint full-strength content immediately');
     assert.ok(stageUi.COMMAND_PALETTE_CSS.includes('oasisCpIn'), 'Command palette entrance motion missing');
     assert.ok(stageUi.COMMAND_PALETTE_CSS.includes('.oasis-cp-glyph'), 'Command palette search glyph missing');
     assert.ok(stageUi.HUD_CSS.includes('drop-shadow'), 'HUD ring glow missing');

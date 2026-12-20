@@ -2,14 +2,25 @@
 export const STAGE_STYLES = `
 .oasis-stage-controls { container: oasis-stage / inline-size; gap: 14px; }
 .oasis-stage-controls .oasis-seg button { flex: 1; min-height: 30px; white-space: normal; }
-.oasis-stage-scene { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 16px; }
+.oasis-stage-scene { gap: 6px 10px; margin-block: 9px -3px; }
+.oasis-stage-scene h3 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.025em; }
+.oasis-mode-state { margin-inline-end: auto; color: var(--oasis-fg3); font-size: 11px; }
+.oasis-stage-scene .oasis-btn { max-width: 100%; white-space: normal; }
+.oasis-stage-scene [data-reset-mode] { font-size: 11px; }
 .oasis-stage-controls .oasis-stage-error {
   position: sticky; top: 6px; z-index: 2;
   background: var(--oasis-s1); color: var(--oasis-err);
   border-color: color-mix(in srgb, var(--oasis-err) 40%, transparent);
 }
+.oasis-piano-toggle {
+  font: inherit; letter-spacing: inherit; display: flex; gap: 6px; align-items: center;
+  border: 0; background: transparent; color: inherit; padding: 4px 0; cursor: pointer; scroll-margin-block: 18px;
+}
+.oasis-piano-toggle svg { color: var(--oasis-fg3); }
+.oasis-piano-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.oasis-piano-toggle:hover { color: var(--oasis-accent); }
 .oasis-card.oasis-playground {
-  background: linear-gradient(150deg, var(--oasis-accent-soft), transparent 43%), var(--oasis-s1);
+  background: var(--oasis-s1);
 }
 .oasis-stage-transport, .oasis-stage-performance {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px;
@@ -69,8 +80,7 @@ export const STAGE_STYLES = `
 }
 .oasis-stage-companions img { display: block; image-rendering: pixelated; }
 @container oasis-stage (max-width: 540px) {
-  .oasis-stage-scene { grid-template-columns: 1fr auto; gap: 8px; }
-  .oasis-stage-scene > :nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
+  .oasis-stage-scene [data-reset-mode] { order: 2; }
   .oasis-stage-switches { display: grid; grid-template-columns: 1fr; }
   .oasis-stage-controls .oasis-stage-switches label { flex-direction: row-reverse; justify-content: space-between; min-height: 28px; }
   .oasis-stage-companions { grid-template-columns: repeat(3, minmax(0, 1fr)); }

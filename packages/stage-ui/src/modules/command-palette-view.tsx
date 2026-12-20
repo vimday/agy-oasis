@@ -1,4 +1,4 @@
-import { IconMute, IconPane, IconSpark, IconVolume, STUDIO_PAGE_ICONS } from '@agy-oasis/studio-ui';
+import { IconMute, IconPane, IconSpark, IconVolume, sceneArt, STUDIO_PAGE_ICONS } from '@agy-oasis/studio-ui';
 import { getPresetMeta } from '@agy-oasis/theme-engine';
 import { FLOATING_Z_INDEX } from '../floating-layer.js';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
@@ -11,9 +11,9 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(
 export const COMMAND_PALETTE_CSS = `
 :host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
 ${SHADOW_POLARITY_CSS}
-@keyframes oasisCpIn{from{opacity:0;transform:translateY(-6px) scale(.985)}to{opacity:1;transform:none}}
-.oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:rgba(10,11,16,.38);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
-.oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:16px;background:var(--oasis-glass-bg);backdrop-filter:blur(22px) saturate(1.4);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow),0 28px 80px -30px rgba(0,0,0,.55);overflow:hidden;animation:oasisCpIn 160ms cubic-bezier(.2,.8,.2,1)}
+@keyframes oasisCpIn{from{opacity:.86;transform:translateY(-2px)}to{opacity:1;transform:none}}
+.oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:rgba(10,11,16,.48);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
+.oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:16px;background:var(--oasis-opaque-surface);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);overflow:hidden;animation:oasisCpIn 90ms cubic-bezier(.2,.8,.2,1)}
 .oasis-cp-input-row,.oasis-cp-foot{display:flex;align-items:center;gap:10px;padding:14px 16px}
 .oasis-cp-input-row{border-bottom:1px solid var(--oasis-border-soft)}
 .oasis-cp-glyph{width:17px;height:17px;color:var(--oasis-accent)}
@@ -34,6 +34,12 @@ button.oasis-cp-kbd:hover{background:var(--oasis-ctrl-hover)}
 .oasis-cp-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:520}
 .oasis-cp-sub{font-size:11.5px;color:var(--oasis-muted)}
 .oasis-cp-item :is(.oasis-cp-sub,.oasis-cp-kbd){max-width:38%;overflow-wrap:anywhere;text-align:end}
+.oasis-cp-item[data-mode-row]{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 12px}
+.oasis-cp-item[data-mode-row] .oasis-cp-icon{grid-area:1 / 1 / 3 / 2}
+.oasis-cp-icon img{border-radius:6px;object-fit:cover}
+.oasis-cp-item[data-mode-row] .oasis-cp-label{grid-area:1 / 2;font-weight:620}
+.oasis-cp-item[data-mode-row] .oasis-cp-sub{grid-area:2 / 2;text-align:start;max-width:none}
+.oasis-cp-item[data-mode-row] .oasis-cp-check{grid-area:1 / 3 / 3 / 4}
 .oasis-cp-empty{padding:26px 14px;text-align:center;color:var(--oasis-muted);font-size:13px}
 .oasis-cp-foot{justify-content:space-between;padding-block:9px;border-top:1px solid var(--oasis-border-soft);font-size:11px;color:var(--oasis-muted);font-variant-numeric:tabular-nums}
 @media(max-width:430px){.oasis-cp-item{gap:6px;padding-inline:6px}.oasis-cp-item .oasis-cp-kbd{display:none}.oasis-cp-label{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.oasis-cp-foot{font-size:10.5px}.oasis-cp-input-row{padding:10px}}
@@ -50,11 +56,13 @@ const paths: Record<string, string> = {
   melody: 'M2 8a5 5 0 0 1 5-5h6l-2-2M14 8a5 5 0 0 1-5 5H3l2 2M11 5l2-2M5 11l-2 2',
   piano: 'M1.5 3.5h13v9h-13zM5.5 4v8M10.5 4v8',
   vis: 'M2 7v2m3-5v8m3-10v12m3-9v6m3-4v2',
-  scene: 'M2 11a6 6 0 0 1 12 0M1 11h14M5 14h6',
 };
 
 function PaletteIcon({ id, unmuteAction }: { id: string; unmuteAction: boolean }) {
   const [kind, name] = id.split(':');
+  if (kind === 'scene' && (name === 'zen' || name === 'studio' || name === 'stage')) {
+    return <img width="44" height="30" src={sceneArt(name)} alt="" draggable={false} />;
+  }
   if (kind === 'theme' && name !== 'native') {
     const preview = getPresetMeta(name).preview;
     return <span class="oasis-cp-chip" style={{ background: preview.s1, color: preview.primary }} />;
@@ -101,7 +109,7 @@ export function CommandPaletteView({
     e.preventDefault();
     e.stopPropagation();
     if (e.key === 'Escape') onClose();
-    if (e.key === 'Enter' && current && !e.repeat && !e.shiftKey) onRun(current);
+    if (e.key === 'Enter' && current && !current.disabled && !e.repeat && !e.shiftKey) onRun(current);
     if (items.length && e.key === 'ArrowDown') onSelectIdx(current ? (selectedIdx + 1) % items.length : 0, true);
     if (items.length && e.key === 'ArrowUp') onSelectIdx((current && selectedIdx > 0 ? selectedIdx : items.length) - 1, true);
   };
@@ -143,10 +151,10 @@ export function CommandPaletteView({
                 const idx = start + offset;
                 return (
                   <button key={item.id} id={`oasis-cp-opt-${idx}`} type="button" role="option" tabIndex={-1}
-                    class="oasis-cp-item" aria-selected={idx === selectedIdx} aria-current={item.active || undefined}
+                    class="oasis-cp-item" data-mode-row={item.id.startsWith('scene:') || undefined} aria-selected={idx === selectedIdx} aria-current={item.active || undefined}
                     title={item.label} aria-disabled={item.disabled || undefined}
                     onMouseMove={(e) => { if (idx !== selectedIdx && (e.movementX || e.movementY)) onSelectIdx(idx); }}
-                    onClick={() => onRun(item)}>
+                    onClick={() => { if (!item.disabled) onRun(item); }}>
                     <span class="oasis-cp-icon" aria-hidden="true"><PaletteIcon id={item.id} unmuteAction={unmuteAction} /></span>
                     <span class="oasis-cp-label">{item.label}</span>
                     {item.active && <span class="oasis-cp-check" aria-hidden="true">✓</span>}

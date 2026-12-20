@@ -49,13 +49,13 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   useLayoutEffect(() => { queue.latest = snapshot.theme; }, [queue, snapshot.theme]);
   const active = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
   const theme = useMemo(() => comparison ? { ...active, ...comparison.candidate } : active, [active, comparison]);
-  const seed = useMemo(() => resolvePreviewSeed(theme, isDark), [theme, isDark]);
-  const tokens = useMemo(() => generateThemeTokens(seed), [seed]);
+  const seed = resolvePreviewSeed(theme, isDark);
+  const tokens = useMemo(() => generateThemeTokens(seed), Object.values(seed));
   const previewId = hoveredPreset ?? theme.preset;
   const previewTokens = useMemo(
     () => previewId === theme.preset ? tokens : previewId === comparison?.baseline.preset ? comparison.tokens :
       generateThemeTokens(resolvePreviewSeed({ ...theme, ...presetPatch(previewId) }, isDark)),
-    [previewId, theme, tokens, isDark, comparison],
+    [previewId, theme.preset, theme.radiusScale, theme.circadianWarmth, tokens, isDark, comparison],
   );
   const allPresets = useMemo(() => getPresetMeta(), []);
   const lightCount = useMemo(() => allPresets.filter((p) => p.mode === 'light').length, [allPresets]);

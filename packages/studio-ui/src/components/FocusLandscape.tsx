@@ -65,10 +65,10 @@ const stars = [[275, 51], [313, 28], [329, 76], [347, 44], [367, 16], [410, 29],
 const tree = 'M0 0 -3 18 -1 17 -6 29 -3 28 -9 44 -5 42 -12 56 -7 54 -15 73 -8 70 -18 89 -2 85 -2 100 2 100 2 87 17 91 8 70 14 73 7 54 11 56 5 41 9 44 3 27 6 29 1 17 3 18Z';
 
 // The island grows one stand of trees per focus tier. No animation loop or image requests.
-export const FocusLandscape = memo(function FocusLandscape({ stage, dark }: { stage: number; dark: boolean }) {
+export const FocusLandscape = memo(function FocusLandscape({ stage, tone }: { stage: number; tone: LandscapeTone }) {
   return (
     <svg class="oasis-landscape" viewBox="0 0 520 224" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <LakeArt stage={stage} tone={dark ? 'night' : 'dawn'} adaptiveColors />
+      <LakeArt stage={stage} tone={tone} adaptiveColors />
     </svg>
   );
 });

@@ -5,7 +5,7 @@ import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
 import { quotaForPopover } from './scene-popover-telemetry.js';
-import { POPOVER_CSS, ScenePopoverView, type PopoverTabId } from './scene-popover-view.js';
+import { POPOVER_CSS, ScenePopoverView } from './scene-popover-view.js';
 
 export function createScenePopoverModule(
   registerCtrl: (ctrl: { toggle: (anchor?: HTMLElement | null) => void; isOpen: () => boolean } | null) => void,
@@ -16,7 +16,6 @@ export function createScenePopoverModule(
   let refreshing = false;
   let generation = 0;
   let lastRefresh = -Infinity;
-  let activeTab: PopoverTabId = 'usage';
   let prevFocus: HTMLElement | null = null;
   let ageTicker: ReturnType<typeof setInterval> | null = null;
   let lastCtx: StageRuntimeContext | null = null;
@@ -31,7 +30,7 @@ export function createScenePopoverModule(
   };
 
   const triggerQuotaRefresh = async (ctx: StageRuntimeContext, forceRefresh: boolean) => {
-    if (!open || activeTab !== 'usage' || refreshing || !ctx.getState().config.telemetry.enabled) return;
+    if (!open || refreshing || !ctx.getState().config.telemetry.enabled) return;
     const ticket = generation;
     lastRefresh = Date.now();
     refreshing = true;
@@ -43,19 +42,18 @@ export function createScenePopoverModule(
     } catch { failed = true; }
     if (generation !== ticket || !lastCtx) return;
     refreshing = false;
-    if (activeTab !== 'usage') return;
     if (failed && forceRefresh) lastCtx.toast(lastCtx.t('oasis.studio.unavailable'), 'warning');
     paint(lastCtx);
   };
 
   const syncTicker = () => {
-    if (!open || !lastCtx || activeTab !== 'usage' || lastCtx.doc.hidden || !lastCtx.getState().config.telemetry.enabled) {
+    if (!open || !lastCtx || lastCtx.doc.hidden || !lastCtx.getState().config.telemetry.enabled) {
       stopTicker();
       return;
     }
     if (ageTicker !== null) return;
-    const tick = () => {
-      if (!open || !lastCtx || activeTab !== 'usage') { stopTicker(); return; }
+    const tick = (draw = true) => {
+      if (!open || !lastCtx) { stopTicker(); return; }
       const state = lastCtx.getState();
       if (!state.config.telemetry.enabled) { stopTicker(); return; }
       const quota = quotaForPopover(state);
@@ -63,10 +61,10 @@ export function createScenePopoverModule(
       const expired = [quota?.primary5h, quota?.primary7d].some((b) => b?.resetTime && Date.parse(b.resetTime) <= now);
       if ((!quota || expired || now - quota.fetchedAt >= 60_000) && now - lastRefresh >= 60_000 && !refreshing) {
         void triggerQuotaRefresh(lastCtx, false);
-      } else paint(lastCtx);
+      } else if (draw) paint(lastCtx);
     };
     ageTicker = setInterval(tick, 60_000);
-    tick();
+    tick(false);
   };
 
   const closeDom = () => {
@@ -97,13 +95,6 @@ export function createScenePopoverModule(
         pos={pos}
         nowMs={Date.now()}
         refreshing={refreshing}
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          if (activeTab === tab) return;
-          activeTab = tab;
-          paint(ctx);
-          syncTicker();
-        }}
         onRefreshQuota={() => triggerQuotaRefresh(ctx, true)}
         onClose={() => ctx.floating.close('scenePopover')}
       />,
@@ -119,14 +110,13 @@ export function createScenePopoverModule(
     }
     if (lastCtx.floating.hasOpenModal()) return;
     prevFocus = captureActiveFocus(lastCtx.doc);
-    activeTab = 'usage';
     open = true;
     lastCtx.doc.addEventListener?.('visibilitychange', syncTicker);
     lastAnchor = anchorEl ?? null;
     pos = clampPopoverPosition({
       anchorRect: anchorEl ? anchorEl.getBoundingClientRect() : null,
-      width: 338,
-      estimatedHeight: 348,
+      width: 362,
+      estimatedHeight: 456,
       align: 'right',
       preferAbove: true,
       win: lastCtx.win,
@@ -136,7 +126,7 @@ export function createScenePopoverModule(
     paint(lastCtx);
     lastCtx.syncPartial({});
 
-    mountHandle.container.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    mountHandle.container.querySelector<HTMLElement>('[data-scene][aria-pressed="true"]')?.focus({ preventScroll: true });
     syncTicker();
   };
 

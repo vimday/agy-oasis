@@ -59,13 +59,16 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
     ['attention', 'oasis.studio.attention'],
   ] as const;
 
+  const focusFirst = snapshot.scene === 'zen' && snapshot.focusEnabled !== false;
+  const quota = <QuotaCard snapshot={snapshot} t={t} isDark={isDark} accentRgb={accentRgb}
+    onLocalPatch={onLocalPatch} onStatus={onStatus} />;
   return (
     <>
-      <div class="oasis-overview">
-        <QuotaCard snapshot={snapshot} t={t} isDark={isDark} accentRgb={accentRgb}
-          onLocalPatch={onLocalPatch} onStatus={onStatus} />
+      <div class="oasis-overview" data-focus-first={String(focusFirst)}>
+        {!focusFirst && quota}
         <section class="oasis-card oasis-focus" title={snapshot.focusEnabled !== false && focus.terrariumLabel ? `${t('oasis.telemetry.terrarium')} · ${focus.terrariumStage}/5` : undefined}>
-          <FocusLandscape stage={snapshot.focusEnabled === false ? 0 : focus.terrariumStage} dark={isDark} />
+          <FocusLandscape stage={snapshot.focusEnabled === false ? 0 : focus.terrariumStage}
+            tone={snapshot.scene === 'stage' && !snapshot.theme.applyToHost ? 'dusk' : isDark ? 'night' : 'dawn'} />
           <div class="oasis-focus-copy">
             <h3>{t('oasis.studio.focus')}</h3>
             {snapshot.focusEnabled === false ? <span>{t('oasis.studio.focusOff')}</span> : <>
@@ -86,6 +89,7 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
             </>}
           </div>
         </section>
+        {focusFirst && quota}
       </div>
       <section class="oasis-card oasis-sessions">
         <div class="oasis-card-head">

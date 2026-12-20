@@ -15,7 +15,7 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Oasis Studio · Interactive Preview</title>
+<title>Oasis · Interactive Preview</title>
 <style>
 body { margin:0; background:#0c1314; }
 body:has(.preview-controls[data-mode="light"]) { background:#e5ece9; }

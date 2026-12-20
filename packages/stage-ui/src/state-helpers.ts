@@ -89,18 +89,130 @@ export function applyConfigPatch(prev: OasisConfig, patch: OasisConfigPatch): Oa
   };
 }
 
+interface PendingWrite {
+  patch: OasisConfigPatch;
+  enablesSound: boolean;
+}
+
+interface SettingsWrites {
+  confirmed: OasisConfig;
+  visible: OasisConfig;
+  pending: PendingWrite[];
+  tail?: Promise<unknown>;
+}
+
+// Quick Controls and a mounted native page can both write to the same host.
+// Publish each intent now, persist in order, and remove only the failing intent.
+const writes = new WeakMap<StageRuntimeContext, SettingsWrites>();
+
+export function cancelStageWrites(ctx: StageRuntimeContext): void {
+  writes.delete(ctx);
+}
+
+const silent = ({ sensory }: OasisConfig) => sensory.muted || sensory.acousticEngine === 'off' || sensory.volume === 0;
+
+function project(prev: OasisConfig, edit: PendingWrite): OasisConfig {
+  const next = applyConfigPatch(prev, edit.patch);
+  // An echo can arrive before the response. Only acknowledgement releases this gate.
+  if (!silent(next) && (silent(prev) || prev.sensory.acousticEngine !== next.sensory.acousticEngine)) {
+    edit.enablesSound = true;
+  }
+  return next;
+}
+
+function replay(queue: SettingsWrites) {
+  queue.visible = queue.pending.reduce(project, queue.confirmed);
+  return queue.visible;
+}
+
+// A broadcast may contain an optimistic value before its write settles. Retain
+// the rollback value for that field but accept independent changes immediately.
+function withoutEcho<T extends object>(incoming: T, confirmed: T, fields?: object): T {
+  if (!fields) return incoming;
+  const next = { ...incoming };
+  for (const [field, value] of Object.entries(fields)) {
+    const key = field as keyof T;
+    if (incoming[key] === value) next[key] = confirmed[key];
+  }
+  return next;
+}
+
+export function receiveHostConfig(ctx: StageRuntimeContext, config: OasisConfig): OasisConfig {
+  const queue = writes.get(ctx);
+  if (!queue || config === queue.visible) return config;
+  const { confirmed } = queue;
+  const next = { ...config };
+  for (const { patch } of queue.pending) {
+    // A different preset is a real host edit, even where its individual flags coincide.
+    if (patch.scene && config.scene !== patch.scene) continue;
+    if (patch.scene) next.scene = confirmed.scene;
+    next.sensory = withoutEcho(next.sensory, confirmed.sensory, patch.sensory);
+    next.theme = withoutEcho(next.theme, confirmed.theme, patch.theme);
+    next.telemetry = withoutEcho(next.telemetry, confirmed.telemetry, patch.telemetry);
+  }
+  queue.confirmed = next;
+  return replay(queue);
+}
+
+// The switch moves immediately. The composer waits for acknowledgement before
+// starting a newly selected engine or turning sound on.
+export function awaitingSound(ctx: StageRuntimeContext): boolean {
+  const queue = writes.get(ctx);
+  return Boolean(queue && !silent(queue.visible) && queue.pending.some((item) => item.enablesSound));
+}
+
+export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigPatch, send: () => Promise<unknown>) {
+  const current = ctx.getState().config;
+  const queue: SettingsWrites = writes.get(ctx) ?? { confirmed: current, visible: current, pending: [] };
+  if (queue.tail && patch.scene && queue.pending.at(-1)?.patch === patch) return queue.tail;
+  writes.set(ctx, queue);
+  const edit = { patch, enablesSound: false };
+  queue.pending.push(edit);
+  queue.visible = project(current, edit);
+  ctx.syncPartial({ config: queue.visible });
+
+  const commit = async () => {
+    if (writes.get(ctx) !== queue) throw new Error(ctx.t('oasis.health.settingUpdateFailed'));
+    let saved = false;
+    try {
+      const reply = await send();
+      if (reply && typeof reply === 'object' && 'ok' in reply && reply.ok === false) {
+        throw new Error(ctx.t('oasis.health.settingUpdateFailed'));
+      }
+      saved = true;
+      return reply;
+    } finally {
+      const blocked = awaitingSound(ctx);
+      if (saved) queue.confirmed = applyConfigPatch(queue.confirmed, patch);
+      queue.pending.shift();
+      const active = writes.get(ctx) === queue;
+      if (active && !queue.pending.length) writes.delete(ctx);
+      if (active && ctx.getState().config === queue.visible) {
+        if (!saved) ctx.syncPartial({ config: replay(queue) });
+        else if (blocked && !awaitingSound(ctx)) ctx.syncPartial({});
+      }
+    }
+  };
+  queue.tail = queue.tail ? queue.tail.then(commit, commit) : commit();
+  return queue.tail;
+}
+
 export async function applyStageSettings(ctx: StageRuntimeContext, change: ScenePreset | OasisConfigPatch): Promise<void> {
-  const previous = ctx.getState().config;
   const patch = typeof change === 'string' ? SCENE_DEFAULTS[change] : change;
-  const next = applyConfigPatch(previous, patch);
-  ctx.syncPartial({ config: next });
-  if (!ctx.bridge.rpc) return;
+  if (!ctx.bridge.rpc) {
+    ctx.syncPartial({ config: applyConfigPatch(ctx.getState().config, patch) });
+    return;
+  }
+  const prior = writes.get(ctx);
+  if (typeof change === 'string' && prior?.pending.at(-1)?.patch === patch) {
+    await prior.tail?.catch(() => {});
+    return;
+  }
   try {
-    if (typeof change === 'string') await ctx.bridge.rpc('settings.setScene', { scene: change });
-    else await ctx.bridge.rpc('settings.patch', patch);
+    await writeStageSettings(ctx, patch, () => typeof change === 'string'
+      ? ctx.bridge.rpc!('settings.setScene', { scene: change })
+      : ctx.bridge.rpc!('settings.patch', patch));
   } catch {
-    // A delayed failure must not discard a newer edit or a host broadcast.
-    if (ctx.getState().config === next) ctx.syncPartial({ config: previous });
     ctx.toast(ctx.t('oasis.health.settingUpdateFailed'), 'error');
   }
 }
@@ -109,6 +221,10 @@ export interface HostThemeLocaleHandles {
   themeHandle: AppliedThemeHandle | null;
   lastThemeHash: string;
   domTranslator: DomTranslator | null;
+  themeKey?: string;
+  customCss?: string | null;
+  compiled?: StageState['compiledTheme'];
+  overlay?: CustomI18nOverlay | null;
 }
 
 export function resolveStageEffectiveLocale(
@@ -117,6 +233,7 @@ export function resolveStageEffectiveLocale(
   _win?: Window | null,
   translateHostActive = false,
 ): LocaleId {
+  if (configured && configured !== 'auto') return resolveEffectiveLocale(configured);
   return resolveEffectiveLocale(configured, detectNativeHostLang(doc, { ignoreDomText: translateHostActive }));
 }
 
@@ -128,32 +245,34 @@ export function syncHostThemeAndLocale(
   win?: Window,
   i18n?: OasisI18n | null,
 ): void {
-  const applyHostTheme = Boolean(s.config.theme.applyToHost);
-  if (applyHostTheme) {
-    const systemMode = detectNativeHostIsDark(doc, win) ? 'dark' : 'light';
-    const compiled = compileFromThemeConfig(s.config.theme, {
-      systemMode,
-      customCss: s.customCss ?? undefined,
-    });
-    s.compiledTheme = { tokens: compiled.tokens, hash: compiled.hash };
-    if (compiled.hash !== handles.lastThemeHash || !handles.themeHandle) {
-      handles.lastThemeHash = compiled.hash;
-      const mountOpts = {
-        themeId: s.config.theme.preset,
-        scheme: compiled.tokens.mode,
-        compactLayout: s.config.theme.params.compactLayout,
-      };
-      if (handles.themeHandle) handles.themeHandle.update(compiled.css, mountOpts);
-      else handles.themeHandle = applyThemeToDocument(doc, compiled.css, mountOpts);
+  const { theme } = s.config;
+  if (theme.applyToHost) {
+    const systemMode = theme.params.mode === 'auto' ? (detectNativeHostIsDark(doc, win) ? 'dark' : 'light') : theme.params.mode;
+    // Only the preset, color parameters, host polarity and optional minute-based
+    // warmth enter compilation. Beam, ring and telemetry changes share the result.
+    const minute = theme.params.circadianWarmth ? Math.floor(Date.now() / 60_000) : 0;
+    const key = JSON.stringify([theme.preset, theme.params, systemMode, minute]);
+    if (handles.themeHandle && handles.compiled && handles.themeKey === key && handles.customCss === s.customCss) {
+      s.compiledTheme = handles.compiled;
+    } else {
+      const compiled = compileFromThemeConfig(theme, { systemMode, customCss: s.customCss ?? undefined });
+      if (compiled.hash !== handles.lastThemeHash || !handles.themeHandle) {
+        const opts = { themeId: theme.preset, scheme: compiled.tokens.mode, compactLayout: theme.params.compactLayout };
+        if (handles.themeHandle) handles.themeHandle.update(compiled.css, opts);
+        else handles.themeHandle = applyThemeToDocument(doc, compiled.css, opts);
+        handles.lastThemeHash = compiled.hash;
+      }
+      handles.themeKey = key;
+      handles.customCss = s.customCss;
+      s.compiledTheme = handles.compiled = { tokens: compiled.tokens, hash: compiled.hash };
     }
   } else {
     s.compiledTheme = null;
-    if (handles.themeHandle) {
-      handles.themeHandle.dispose();
-      handles.themeHandle = null;
-    }
-    handles.lastThemeHash = '';
-    clearThemeFromDocument(doc);
+    if (handles.themeHandle) handles.themeHandle.dispose();
+    else if (handles.themeKey !== '') clearThemeFromDocument(doc);
+    handles.themeHandle = null;
+    handles.lastThemeHash = handles.themeKey = '';
+    handles.customCss = handles.compiled = null;
   }
 
   const effectiveLocale = resolveStageEffectiveLocale(s.config.locale.locale, doc, win, Boolean(handles.domTranslator));
@@ -169,10 +288,14 @@ export function syncHostThemeAndLocale(
         customOverlay: parsedOverlay,
       });
     } else {
-      handles.domTranslator.apply(effectiveLocale);
+      // DomTranslator already observes incremental DOM changes. apply() performs a full scan.
+      if (handles.domTranslator.locale !== effectiveLocale) handles.domTranslator.apply(effectiveLocale);
+      if ((handles.overlay ?? null) !== parsedOverlay) handles.domTranslator.setCustomOverlay(parsedOverlay);
     }
+    handles.overlay = parsedOverlay;
   } else if (handles.domTranslator) {
     handles.domTranslator.dispose();
     handles.domTranslator = null;
+    handles.overlay = null;
   }
 }

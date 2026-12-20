@@ -26,6 +26,24 @@ export function isSafeHostCssVar(key: string, val: unknown): val is string {
   );
 }
 
+// Both the preload and the sidecar stream can send a full palette on every
+// refresh. Read the inline declarations only. No style/layout flush is needed.
+export function syncHostVariables(
+  style: CSSStyleDeclaration, previous: ReadonlySet<string>, vars: Record<string, string> | undefined,
+): Set<string> {
+  const next = new Set<string>();
+  for (const [key, raw] of Object.entries(vars ?? {})) {
+    if (!isSafeHostCssVar(key, raw)) continue;
+    const value = raw.trim();
+    if (style.getPropertyValue(key).trim() !== value) style.setProperty(key, value);
+    next.add(key);
+  }
+  for (const key of previous) {
+    if (!next.has(key)) style.removeProperty(key);
+  }
+  return next;
+}
+
 /**
  * Non-self-poisoning host dark mode detector for the Studio Sidecar iframe.
  * NEVER reads Oasis's own `#f8f8f6` body fallback; prioritizes host-injected `--background`,
@@ -91,7 +109,8 @@ export function resolvePreviewTokens(theme: ThemeParams, isDark: boolean): Gener
 }
 
 export function syncDocumentScheme(isDark: boolean): void {
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-oasis-scheme', isDark ? 'dark' : 'light');
-  }
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const scheme = isDark ? 'dark' : 'light';
+  if (root.getAttribute('data-oasis-scheme') !== scheme) root.setAttribute('data-oasis-scheme', scheme);
 }
