@@ -1,6 +1,6 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
-import { pianoPaletteFromThemeTokens, type PianoPalette } from '@agy-oasis/sensory-engine';
+import { midiToPianoKey, pianoPaletteFromThemeTokens, type PianoPalette, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
 import type { AcousticVoice, HarmonicScaleId, PianoMelodyTrack, PianoMode } from '../types.js';
 
 export const PIANO_VOICES: ReadonlyArray<{ id: AcousticVoice; key: OasisMessageKey; fallback: string }> = [
@@ -38,15 +38,25 @@ export const MELODY_TRACK_KEYS: Readonly<Record<PianoMelodyTrack, { key: OasisMe
   gnossienne: { key: 'oasis.piano.track.gnossienne', fallback: 'Satie — Gnossienne No. 1' },
 };
 
-export const COMPACT_KEYS: ReadonlyArray<{ note: string; midi: number; xRatio: number }> = [
-  { note: 'C4', midi: 60, xRatio: 0.41 }, { note: 'D4', midi: 62, xRatio: 0.44 },
-  { note: 'E4', midi: 64, xRatio: 0.47 }, { note: 'F4', midi: 65, xRatio: 0.50 },
-  { note: 'G4', midi: 67, xRatio: 0.53 }, { note: 'A4', midi: 69, xRatio: 0.56 },
-  { note: 'B4', midi: 71, xRatio: 0.59 }, { note: 'C5', midi: 72, xRatio: 0.61 },
-  { note: 'D5', midi: 74, xRatio: 0.64 }, { note: 'E5', midi: 76, xRatio: 0.67 },
-  { note: 'F5', midi: 77, xRatio: 0.70 }, { note: 'G5', midi: 79, xRatio: 0.73 },
-  { note: 'A5', midi: 81, xRatio: 0.76 }, { note: 'B5', midi: 83, xRatio: 0.79 },
-];
+const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+export function noteName(midi: number): string {
+  return NOTES[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+export const COMPACT_KEYS = Array.from({ length: 14 }, (_, i) => {
+  const midi = 60 + 12 * Math.floor(i / 7) + [0, 2, 4, 5, 7, 9, 11][i % 7];
+  return { midi, note: noteName(midi) };
+});
+
+// A piano key always plays its printed note. Only the typing map uses the chosen scale.
+export function pianoKeyPulse(midi: number, intensity = 0.92): VisualizerPulseEvent {
+  const { xRatio, isBlack } = midiToPianoKey(midi);
+  return {
+    kind: 'key', midi, xRatio, isBlack, intensity, bypassQuantize: true,
+    notes: [{ midi, durationMs: 480, vel: intensity * 0.8 }],
+  };
+}
 
 export function buildPlaygroundPianoPalette(tokens: GeneratedThemeTokens, isDark: boolean): PianoPalette {
   const base = pianoPaletteFromThemeTokens(tokens.piano, isDark);

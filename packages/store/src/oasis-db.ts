@@ -2,6 +2,7 @@ import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { ensureSecureDir, SECURE_DIR_MODE, SECURE_FILE_MODE } from './atomic-fs.js';
+import { queryUsageGroups, type StoredUsageGroup } from './oasis-db-usage.js';
 import { OASIS_DB_MIGRATIONS } from './oasis-db-schema.js';
 import {
   mapAccountMetaRow,
@@ -103,6 +104,8 @@ export class OasisDb {
     for (const mig of OASIS_DB_MIGRATIONS) {
       if (applied.has(mig.version)) continue;
       this.transaction(() => {
+        // A second process may have initialized this database while BEGIN was waiting.
+        if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get(mig.version)) return;
         this.db.exec(mig.sql);
         insertMig.run(mig.version, mig.name, Date.now());
       });
@@ -142,9 +145,13 @@ export class OasisDb {
     this.db.close();
   }
 
-  getSetting<T = unknown>(key: string): T | null {
+  getSettingJson(key: string): string | null {
     const row = this.db.prepare('SELECT value_json FROM settings WHERE key = ?').get(key);
-    return row ? safeJsonParse<T | null>(row.value_json, null) : null;
+    return row ? String(row.value_json) : null;
+  }
+
+  getSetting<T = unknown>(key: string): T | null {
+    return safeJsonParse<T | null>(this.getSettingJson(key), null);
   }
 
   setSetting(key: string, value: unknown, nowMs = Date.now()): void {
@@ -213,6 +220,10 @@ export class OasisDb {
     return this.db.prepare(`SELECT * FROM request_events ${where} ORDER BY timestamp_ms ${dir}${lim}`).all(...params).map(mapRequestEventRow);
   }
 
+  queryUsageGroups(startMs: number, endMs: number): StoredUsageGroup[] {
+    return queryUsageGroups(this.db, startMs, endMs);
+  }
+
   upsertQuotaSample(s: StoredQuotaSample): void {
     this.db.prepare(`INSERT INTO quota_samples (id,reset_time_ms,account_email,bucket_id,window,active,last_at_ms,data_json) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id,reset_time_ms) DO UPDATE SET active=excluded.active,last_at_ms=excluded.last_at_ms,data_json=excluded.data_json`)
       .run(s.id, Math.floor(s.resetTimeMs), s.accountEmail, s.bucketId, s.window, s.active ? 1 : 0, Math.floor(s.lastAtMs), JSON.stringify(s.data));
@@ -246,6 +257,11 @@ export class OasisDb {
   upsertFocusDaily(r: StoredFocusDaily): void {
     this.db.prepare(`INSERT INTO focus_daily (date_key,keystrokes,typed_chars,input_tokens,cache_tokens,output_tokens,active_seconds,turns,hourly_json,updated_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(date_key) DO UPDATE SET keystrokes=excluded.keystrokes,typed_chars=excluded.typed_chars,input_tokens=excluded.input_tokens,cache_tokens=excluded.cache_tokens,output_tokens=excluded.output_tokens,active_seconds=excluded.active_seconds,turns=excluded.turns,hourly_json=excluded.hourly_json,updated_at_ms=excluded.updated_at_ms`)
       .run(r.dateKey, r.keystrokes | 0, r.typedChars | 0, r.inputTokens | 0, r.cacheTokens | 0, r.outputTokens | 0, r.activeSeconds | 0, r.turns | 0, JSON.stringify(r.hourly), Math.floor(r.updatedAtMs));
+  }
+
+  getFocusDaily(dateKey: string): StoredFocusDaily | null {
+    const row = this.db.prepare('SELECT * FROM focus_daily WHERE date_key = ?').get(dateKey);
+    return row ? mapFocusDailyRow(row) : null;
   }
 
   listFocusDaily(sinceDateKey?: string): StoredFocusDaily[] {

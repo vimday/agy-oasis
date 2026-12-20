@@ -1,3 +1,5 @@
+import type { UsageSummary } from '@agy-oasis/protocol/browser';
+
 export type ScenePreset = 'zen' | 'studio' | 'stage';
 export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
 export type StudioTabId = 'companion' | 'dashboard' | 'atelier' | 'stage' | 'power';
@@ -20,8 +22,8 @@ export type PianoMelodyTrack =
 export type EntityMode = 'off' | 'instrument' | 'companion' | 'hybrid';
 export type OrigamiForm = 'cat' | 'crane' | 'fox';
 export type InstrumentArchetype = 'orbital-core' | 'kanso-origami' | 'dot-matrix' | 'progress-orb';
-export type StudioSectionId = 'live' | 'stats' | 'atelier' | 'stage' | 'more' | 'health';
-export type PowerSectionId = 'accounts' | 'proxy' | 'sync' | 'ai' | 'preview' | 'health';
+export type StudioSectionId = 'live' | 'stats' | 'atelier' | 'stage' | 'more' | PowerSectionId;
+export type PowerSectionId = 'general' | 'packs' | 'rules' | 'accounts' | 'proxy' | 'sync' | 'ai' | 'preview' | 'health';
 
 export interface SubagentNode {
   id: string;
@@ -102,6 +104,8 @@ export interface ThemeParams {
   hue: number;
   chroma: number;
   lightness: number;
+  stepDeltaL?: number;
+  circadianWarmth?: boolean;
   contrast: number;
   surfaceHue?: number;
   surfaceChroma?: number;
@@ -243,6 +247,9 @@ export interface StudioSnapshot {
   sessions: StudioSessionItem[];
   quota: QuotaSnapshot;
   requests: RequestLogItem[];
+  /** Local calendar day, independent of the bounded request explorer. */
+  todayUsage?: Pick<UsageSummary, 'totalRequests' | 'totalInputTokens' | 'totalCacheReadTokens' |
+    'totalOutputTokens' | 'totalCostUsd' | 'byModel'>;
   heatmap: HeatmapDay[];
   chronometer: FocusChronometer;
   theme: ThemeParams;

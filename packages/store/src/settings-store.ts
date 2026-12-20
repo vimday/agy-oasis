@@ -11,8 +11,11 @@ import {
   type OasisPathEnv,
   type ScenePreset,
 } from '@agy-oasis/protocol';
+import { migrateRawConfig } from './settings-migration.js';
 import { writeSecureJson } from './atomic-fs.js';
 import type { OasisDb } from './oasis-db.js';
+
+export { migrateRawConfig, type MigratedConfigResult } from './settings-migration.js';
 
 export type OasisConfigSection = Exclude<keyof OasisConfig, 'version' | 'scene'>;
 
@@ -61,92 +64,6 @@ function mergeSection<T extends Record<string, unknown>>(
   return out as T;
 }
 
-export interface MigratedConfigResult {
-  value: unknown;
-  migrated: boolean;
-}
-
-/**
- * Idempotently migrates legacy v1 / pre-V3.1 Oasis configs to v2:
- * - Stops legacy host theme hijacking (`applyToHost: false`, `enabled: false`, `mist+light -> auto`).
- * - Ensures `locale.translateHostUi` defaults to `false` and `telemetry.hudShowExportMd` defaults
- *   to `false` while preserving explicit user `locale` (or `'auto'`) and all other settings.
- */
-export function migrateRawConfig(raw: unknown): MigratedConfigResult {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { value: raw, migrated: false };
-  }
-  const obj = raw as Record<string, unknown>;
-  const asObj = (v: unknown): Record<string, unknown> | undefined =>
-    v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
-
-  const rawTheme = asObj(obj.theme);
-  const rawLocale = asObj(obj.locale);
-  const rawTelemetry = asObj(obj.telemetry);
-  const rawSensory = asObj(obj.sensory);
-  const hasFlatLocale = typeof obj.locale === 'string';
-  const hasFlatTranslate = typeof obj.translateHostUi === 'boolean';
-
-  const needsV2Theme = obj.version !== 2 || !rawTheme || rawTheme.applyToHost === undefined;
-  const needsLocaleDefaults =
-    hasFlatLocale || hasFlatTranslate || !rawLocale || rawLocale.translateHostUi === undefined;
-  const needsTelemetryDefaults = !rawTelemetry || rawTelemetry.hudShowExportMd === undefined;
-  const needsSensoryDefaults =
-    !rawSensory ||
-    rawSensory.pianoTypingMode === undefined ||
-    rawSensory.pianoMelodyTrack === undefined ||
-    rawSensory.pianoMelodyLoop === undefined;
-
-  if (!needsV2Theme && !needsLocaleDefaults && !needsTelemetryDefaults && !needsSensoryDefaults) {
-    return { value: raw, migrated: false };
-  }
-
-  let nextTheme: Record<string, unknown> | undefined = rawTheme;
-  if (needsV2Theme) {
-    nextTheme = { ...(rawTheme ?? {}), applyToHost: false, enabled: false };
-    const rawParams = asObj(nextTheme.params);
-    if (rawParams) {
-      const nextParams = { ...rawParams };
-      if (nextTheme.preset === 'mist' && nextParams.mode === 'light') {
-        nextParams.mode = 'auto';
-      }
-      nextTheme.params = nextParams;
-    }
-  }
-
-  const nextLocale: Record<string, unknown> = { ...(rawLocale ?? {}) };
-  if (hasFlatLocale && nextLocale.locale === undefined) nextLocale.locale = obj.locale;
-  if (nextLocale.locale === undefined) nextLocale.locale = 'auto';
-  if (nextLocale.translateHostUi === undefined) {
-    nextLocale.translateHostUi = hasFlatTranslate ? obj.translateHostUi : false;
-  }
-
-  const nextTelemetry: Record<string, unknown> = {
-    ...(rawTelemetry ?? {}),
-    hudShowExportMd:
-      typeof rawTelemetry?.hudShowExportMd === 'boolean' ? rawTelemetry.hudShowExportMd : false,
-  };
-
-  const nextSensory: Record<string, unknown> = {
-    ...(rawSensory ?? {}),
-    pianoTypingMode: rawSensory?.pianoTypingMode ?? 'melody',
-    pianoMelodyTrack: rawSensory?.pianoMelodyTrack ?? 'nocturne',
-    pianoMelodyLoop: rawSensory?.pianoMelodyLoop ?? 'repeat',
-  };
-
-  const out: Record<string, unknown> = {
-    ...obj,
-    version: 2,
-    theme: nextTheme,
-    locale: nextLocale,
-    telemetry: nextTelemetry,
-    sensory: nextSensory,
-  };
-  if (hasFlatTranslate) delete out.translateHostUi;
-
-  return { value: out, migrated: true };
-}
-
 export interface SettingsStoreOptions {
   db?: OasisDb | null;
   configPath?: string;
@@ -159,6 +76,7 @@ export class SettingsStore {
   readonly configPath: string;
   private readonly mirrorToFile: boolean;
   private cached: OasisConfig | null = null;
+  private cachedSource: string | null = null;
   private readonly listeners = new Set<(config: OasisConfig) => void>();
 
   constructor(options: SettingsStoreOptions = {}) {
@@ -177,63 +95,76 @@ export class SettingsStore {
   private emit(config: OasisConfig): void {
     for (const listener of this.listeners) {
       try {
-        listener(config);
+        listener(structuredClone(config));
       } catch {
         // Isolate subscriber errors.
       }
     }
   }
 
-  private loadRaw(): unknown {
-    if (this.db) {
-      const fromDb = this.db.getSetting<unknown>(SETTINGS_DB_KEY);
-      if (fromDb && typeof fromDb === 'object') return fromDb;
+  private readConfig(source: string | null): { config: OasisConfig; migrated: boolean } {
+    let raw: unknown;
+    if (source) {
+      try { raw = JSON.parse(source); } catch { /* Fall back to the file mirror. */ }
     }
-    if (this.configPath && existsSync(this.configPath)) {
-      try {
-        return JSON.parse(readFileSync(this.configPath, 'utf8'));
-      } catch {
-        // Corrupt file falls back to safe defaults.
-      }
+    if (!raw && this.configPath && existsSync(this.configPath)) {
+      try { raw = JSON.parse(readFileSync(this.configPath, 'utf8')); } catch { /* Fall back to defaults. */ }
     }
-    return null;
+    const { value, migrated } = migrateRawConfig(sanitizePlainValue(raw, true));
+    const parsed = OasisConfigSchema.safeParse(value);
+    return parsed.success
+      ? { config: parsed.data, migrated }
+      : { config: createDefaultOasisConfig('zen'), migrated: false };
   }
 
-  private persist(config: OasisConfig, notify = true): void {
+  /** Read and merge under the same SQLite writer lock, even for stale CLI/App instances. */
+  private commit(change: (current: OasisConfig) => OasisConfig, notify = true): OasisConfig {
+    const write = () => {
+      const current = !this.db && !this.mirrorToFile && this.cached
+        ? structuredClone(this.cached)
+        : this.readConfig(this.db?.getSettingJson(SETTINGS_DB_KEY) ?? null).config;
+      const next = change(current);
+      this.db?.setSetting(SETTINGS_DB_KEY, next);
+      if (this.mirrorToFile && this.configPath) {
+        try {
+          writeSecureJson(this.configPath, next, true);
+        } catch (error) {
+          // SQLite is authoritative. In file-only mode a failed write must reach the caller.
+          if (!this.db) throw error;
+        }
+      }
+      return next;
+    };
+    const config = this.db ? this.db.transaction(write) : write();
     this.cached = config;
-    if (this.db) {
-      this.db.setSetting(SETTINGS_DB_KEY, config);
-    }
-    if (this.mirrorToFile && this.configPath) {
-      try {
-        writeSecureJson(this.configPath, config, true);
-      } catch {
-        // Non-fatal if running in read-only test dir when DB is in-memory.
-      }
-    }
+    this.cachedSource = this.db ? JSON.stringify(config) : null;
     if (notify) this.emit(config);
-  }
-
-  getConfig(forceReload = false): OasisConfig {
-    if (this.cached && !forceReload) return structuredClone(this.cached);
-    const raw = this.loadRaw();
-    const cleaned = raw ? sanitizePlainValue(raw, true) : undefined;
-    const { value: candidate, migrated } = migrateRawConfig(cleaned);
-    const parsed = OasisConfigSchema.safeParse(candidate);
-    const config = parsed.success ? parsed.data : createDefaultOasisConfig('zen');
-    if (migrated && parsed.success) {
-      this.persist(config, false);
-    } else {
-      this.cached = config;
-    }
     return structuredClone(config);
   }
 
-  updateConfig(rawPatch: OasisConfigPatch): OasisConfig {
-    const cleaned = sanitizePlainValue(rawPatch, true);
-    const patch = OasisConfigPatchSchema.parse(cleaned);
-    const current = this.getConfig();
+  getConfig(forceReload = false): OasisConfig {
+    // Compare the actual row, not millisecond timestamps that can collide between writers.
+    const source = this.db?.getSettingJson(SETTINGS_DB_KEY) ?? null;
+    if (this.cached && !forceReload && this.cachedSource === source) return structuredClone(this.cached);
+    const { config, migrated } = this.readConfig(source);
+    if (migrated) return this.commit((current) => current, false);
+    this.cached = config;
+    this.cachedSource = source;
+    return structuredClone(config);
+  }
 
+  reloadConfig(): OasisConfig {
+    const current = this.getConfig(true);
+    this.emit(current);
+    return current;
+  }
+
+  updateConfig(rawPatch: OasisConfigPatch): OasisConfig {
+    const patch = OasisConfigPatchSchema.parse(sanitizePlainValue(rawPatch, true));
+    return this.commit((current) => this.mergeConfig(current, patch));
+  }
+
+  private mergeConfig(current: OasisConfig, patch: OasisConfigPatch): OasisConfig {
     const rawThemePatch = patch.theme
       ? ({ ...patch.theme } as Partial<OasisConfig['theme']> & { resetToNative?: boolean })
       : undefined;
@@ -258,7 +189,7 @@ export class SettingsStore {
       nextTheme.applyToHost = false;
     }
 
-    let next: OasisConfig = {
+    const next: OasisConfig = {
       ...current,
       ...(patch.scene ? { scene: patch.scene } : {}),
       locale: mergeSection(current.locale, patch.locale),
@@ -275,33 +206,24 @@ export class SettingsStore {
       enabledPackIds: mergeSection(current.enabledPackIds, patch.enabledPackIds),
     };
 
-    next = OasisConfigSchema.parse(next);
-    this.persist(next);
-    return structuredClone(next);
+    return OasisConfigSchema.parse(next);
   }
 
   applyScenePreset(scene: ScenePreset): OasisConfig {
     const validScene = ScenePresetSchema.parse(scene);
-    const next = applyScenePreset(this.getConfig(), validScene);
-    this.persist(next);
-    return structuredClone(next);
+    return this.commit((current) => applyScenePreset(current, validScene));
   }
 
   resetSection(section: OasisConfigSection): OasisConfig {
-    const current = this.getConfig();
-    const defaults = createDefaultOasisConfig(current.scene);
-    const next: OasisConfig = OasisConfigSchema.parse({
-      ...current,
-      [section]: defaults[section],
+    return this.commit((current) => {
+      const defaults = createDefaultOasisConfig(current.scene);
+      return OasisConfigSchema.parse({ ...current, [section]: defaults[section] });
     });
-    this.persist(next);
-    return structuredClone(next);
   }
 
   resetAll(scene: ScenePreset = 'zen'): OasisConfig {
     const next = createDefaultOasisConfig(ScenePresetSchema.parse(scene));
-    this.persist(next);
-    return structuredClone(next);
+    return this.commit(() => next);
   }
 
   exportConfig(options: { stripSecrets?: boolean } = {}): {
@@ -332,7 +254,6 @@ export class SettingsStore {
     const sanitized = sanitizePlainValue(envelope, true);
     const { value: candidate } = migrateRawConfig(sanitized);
     const parsed = OasisConfigSchema.parse(candidate);
-    this.persist(parsed);
-    return structuredClone(parsed);
+    return this.commit(() => parsed);
   }
 }

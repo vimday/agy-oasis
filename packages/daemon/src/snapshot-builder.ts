@@ -2,13 +2,17 @@ import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { OASIS_PROTOCOL_VERSION, type EntityPack, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
 import { readFileNoFollow, type OasisDb, type PackManager, type RulesEngine, type SettingsStore } from '@agy-oasis/store';
-import { classifyRequestAnomalies, estimateCost, type FocusChronometer, type TelemetryAggregator } from '@agy-oasis/telemetry';
+import {
+  buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange, estimateCost,
+  ExchangeRateCache, summarizeUsageGroups, type FocusChronometer, type TelemetryAggregator,
+} from '@agy-oasis/telemetry';
 import type { PowerServices } from '@agy-oasis/power-services';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import { listCustomCssThemes } from '@agy-oasis/theme-engine/node.js';
 import type { AcousticVoice, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { HookReceiver } from './hook-receiver.js';
+import { listStudioRules } from './rpc/rules-helper.js';
 import { buildStudioSessions, mapOrbState } from './snapshot-sessions.js';
 
 export interface SnapshotBuilderDeps {
@@ -32,11 +36,6 @@ export interface SnapshotBuilderDeps {
   startedAtMs: number;
   baseDir: string;
 }
-
-const DEFAULT_FX_RATES: Record<string, number> = {
-  USD: 1, CNY: 7.24, EUR: 0.92, GBP: 0.79, JPY: 154, KRW: 1380, TWD: 32.3, HKD: 7.81,
-  SGD: 1.34, AUD: 1.53, CAD: 1.39, CHF: 0.88, INR: 84.1, BRL: 5.78, RUB: 96.5, VND: 25300,
-};
 
 const TERRARIUM_LABELS = ['Sprouting Moss', 'Fern Alcove', 'Lantern Terrarium', 'Glass Conservatory', 'Radiant Oasis'];
 const PREVIEW_MIME: Record<string, string> = { '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
@@ -83,8 +82,8 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const liveSessions = deps.hookReceiver.getLiveSessions();
 
   const focusRows = deps.db.listFocusDaily();
-  const journal = deps.focusChronometer?.getJournalStats();
   const now = new Date();
+  const journal = deps.focusChronometer?.getJournalStats(undefined, now, focusRows);
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todayRow = focusRows.find((r) => r.dateKey === todayKey);
   const todayMinutes = journal ? Math.round(journal.activeMinutes) : Math.round((todayRow?.activeSeconds ?? 0) / 60);
@@ -93,7 +92,9 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     ? (tierIndexMap[journal.terrariumTier] ?? 1)
     : Math.min(5, Math.max(1, Math.floor(todayMinutes / 30) + 1));
 
-  const rawReqs = deps.db.queryRequestEvents({ limit: 150 });
+  const { start, end } = dateRange('today', +now);
+  const todayUsage = summarizeUsageGroups(deps.db.queryUsageGroups(start, end));
+  const rawReqs = deps.db.queryRequestEvents({ limit: 150, order: 'desc', endMs: end });
   const anomalyMap = classifyRequestAnomalies(rawReqs);
   const cdpHealth = deps.getTargetManager()?.getHealth();
   const quotaSnap = deps.getQuotaSnapshot?.() ?? null;
@@ -123,7 +124,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     muted: cfg.sensory.muted,
     voice: mapVoice(cfg.sensory.acousticEngine),
     currency: cfg.telemetry.currency,
-    fxRates: DEFAULT_FX_RATES,
+    fxRates: new ExchangeRateCache({ db: deps.db }).getRates(),
     language: cfg.locale.locale,
     translateHostUi: cfg.locale.translateHostUi,
     hudShowExportMd: Boolean(cfg.telemetry.hudShowExportMd),
@@ -152,23 +153,24 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       accountLabel:
         cfg.accounts.activeAccountId ||
         (quotaSnap?.accountPlan && quotaSnap.accountPlan !== 'unknown' ? quotaSnap.accountPlan : null) ||
-        (quotaSnap?.isInformational ? 'Team Plan' : quotaSnap?.groups[0]?.label ? `${quotaSnap.groups[0].label} Plan` : 'Active Plan'),
+        (quotaSnap?.isInformational ? 'Team Plan' : quotaSnap?.groups[0]?.label ? `${quotaSnap.groups[0].label} Plan` : 'unknown'),
       planKind: quotaSnap?.isInformational ? 'team' : 'consumer',
-      fiveHourRemaining: quotaSnap?.primary5h?.remainingFraction ?? (quotaSnap?.isInformational ? null : 1.0),
-      sevenDayRemaining: quotaSnap?.primary7d?.remainingFraction ?? (quotaSnap?.isInformational ? null : 1.0),
+      fiveHourRemaining: quotaSnap?.primary5h?.remainingFraction ?? null,
+      sevenDayRemaining: quotaSnap?.primary7d?.remainingFraction ?? null,
       sevenDayPaceExpected: quotaSnap?.primary7d?.paceExpectedFraction ?? null,
       buckets:
         quotaSnap?.groups.flatMap((g) =>
           g.buckets.map((b) => ({
             id: b.id,
             group: g.label,
-            window: b.window,
+            window: b.window === 'weekly' ? '7d' : b.window,
             remainingFraction: b.remainingFraction,
             resetTime: b.resetTime ?? undefined,
           })),
         ) ?? [],
-      updatedAt: quotaSnap?.fetchedAt ?? Date.now(),
+      updatedAt: quotaSnap?.source === 'unavailable' ? 0 : quotaSnap?.fetchedAt ?? 0,
     },
+    todayUsage,
     requests: rawReqs.map((r) => ({
       id: r.id,
       ts: r.timestampMs,
@@ -180,20 +182,15 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       tps: r.tps ?? 0,
       ttftMs: r.ttftMs ?? 0,
       costUsd: r.costUsd ?? estimateCost(r) ?? 0,
-      anomalies: (anomalyMap.get(r.id) ?? [])
+      anomalies: [...new Set((anomalyMap.get(r.id) ?? [])
         .map(mapAnomalyTag)
-        .filter((t): t is 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' => t !== null),
+        .filter((t): t is 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' => t !== null))],
     })),
-    heatmap: focusRows.slice(-35).map((r) => ({
-      date: r.dateKey,
-      turns: r.turns,
-      focusMinutes: Math.round(r.activeSeconds / 60),
-      level: Math.min(4, Math.ceil(r.turns / 10)) as 0 | 1 | 2 | 3 | 4,
-    })),
+    heatmap: buildFocusHeatmap(focusRows, now),
     chronometer: {
       todayMinutes,
       dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes,
-      streakDays: journal?.streakDays ?? Math.max(1, focusRows.length),
+      streakDays: journal?.streakDays ?? computeFocusStreakDays(new Map(focusRows.map((r) => [r.dateKey, r])), now),
       terrariumStage,
       terrariumLabel: TERRARIUM_LABELS[terrariumStage - 1] ?? 'Oasis',
       completedTasks: journal?.turnsCompleted ?? todayRow?.turns ?? 0,
@@ -203,6 +200,8 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       enabled: cfg.theme.enabled,
       mode: cfg.theme.params.mode,
       preset: cfg.theme.preset,
+      stepDeltaL: cfg.theme.params.stepDeltaL,
+      circadianWarmth: cfg.theme.params.circadianWarmth,
       hue: cfg.theme.params.accentHue,
       chroma: cfg.theme.params.accentChroma,
       lightness: cfg.theme.params.baseL,
@@ -238,20 +237,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
         ...(previewAssetUrl ? { previewAssetUrl } : {}),
       };
     }),
-    rules: deps.rulesEngine.getPacks().flatMap((pack) =>
-      pack.rules.map((r) => {
-        const firstType = r.then[0]?.type;
-        const action = firstType === 'notify' ? 'notify' : firstType === 'switchScene' ? 'scene' : 'chime';
-        return {
-          id: r.id,
-          event: r.when.event === '*' ? 'Stop' : r.when.event,
-          matchTool: r.when.toolNamePattern,
-          action,
-          value: r.name,
-          enabled: r.enabled,
-        };
-      }),
-    ),
+    rules: listStudioRules(deps.packs),
     accounts: deps.db.listAccountsMeta().map((a) => ({
       id: a.id,
       label: a.alias || a.email || a.id,

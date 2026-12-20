@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { OasisPaths } from '@agy-oasis/protocol';
+import type { OasisConfig, OasisPaths } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import { type PowerServices } from '@agy-oasis/power-services';
 import { TargetManager, type RpcRegistry } from '@agy-oasis/host-bridge';
@@ -103,8 +103,7 @@ export async function collectStageSyncPayload(
 
   const wsRoot = activeConv?.workspacePath || deps.getWorkspaceRoots()[0];
   const git = wsRoot ? await readGitWorkspaceState(wsRoot).catch(() => null) : null;
-  const cssId = cfg.theme.customCssThemeId ?? cfg.theme.params.customCssThemeId ?? 'default';
-  const customCss = cssId && cssId !== 'default' ? loadThemeCss(deps.paths.themePacksDir, cssId).css : '';
+  const customCss = resolveActiveCustomCss(cfg.theme, deps.paths);
   const entitySpriteUris = collectEntitySpriteMap(deps.packs, cfg.sensory.activeEntityPackId);
 
   const sidebarStates: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number }> = {};
@@ -174,10 +173,11 @@ export async function collectStageSyncPayload(
   };
 }
 
-function resolveActiveCustomCss(settings: SettingsStore, paths: OasisPaths): string {
-  const cfg = settings.getConfig();
-  const cssId = cfg.theme.customCssThemeId ?? cfg.theme.params.customCssThemeId ?? 'default';
-  return cssId && cssId !== 'default' ? loadThemeCss(paths.themePacksDir, cssId).css : '';
+function resolveActiveCustomCss(theme: OasisConfig['theme'], paths: OasisPaths): string {
+  const id = theme.customCssThemeId ?? theme.params.customCssThemeId;
+  if (!theme.applyToHost || !id) return '';
+  const loaded = loadThemeCss(paths.themePacksDir, id);
+  return loaded.fallback ? '' : loaded.css;
 }
 
 export async function broadcastSwarmTheme(
@@ -187,7 +187,7 @@ export async function broadcastSwarmTheme(
 ): Promise<void> {
   if (targetManager.getHealth().connectedSwarms <= 0) return;
   const cfg = settings.getConfig();
-  const customCss = cfg.theme.applyToHost ? resolveActiveCustomCss(settings, paths) : '';
+  const customCss = resolveActiveCustomCss(cfg.theme, paths);
   await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss), 'swarm');
 }
 
@@ -261,11 +261,13 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   const timer = setInterval(() => {
     try {
       deps.aggregator.scanIncremental();
-      deps.focusChronometer.seedFromRequestEvents(deps.aggregator.getRequestEvents());
+      deps.focusChronometer.seedFromDatabase();
     } catch {}
+    const previousQuotaTime = deps.quotaService.getLatest()?.fetchedAt;
     void deps.quotaService
       .refreshIfNeeded()
       .then((snap) => {
+        if (snap?.fetchedAt !== previousQuotaTime) deps.onTick();
         const acctCfg = deps.settings.getConfig().accounts;
         const frac = snap?.primary5h?.remainingFraction;
         if (
@@ -331,7 +333,7 @@ export function createCdpTargetManager(opts: {
       buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, { config: opts.settings.getConfig() }),
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();
-      const css = cfg.theme.applyToHost ? resolveActiveCustomCss(opts.settings, opts.paths) : '';
+      const css = resolveActiveCustomCss(cfg.theme, opts.paths);
       return buildSwarmInjectionSource(cfg, css);
     },
     onDiagnostic: opts.diagnostics

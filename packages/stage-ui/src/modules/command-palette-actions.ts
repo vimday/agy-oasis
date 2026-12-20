@@ -1,9 +1,9 @@
-import type { PianoMode, ScenePreset, ThemePresetId } from '@agy-oasis/protocol';
+import type { ConversationMetrics, PianoMode, ScenePreset, ThemePresetId } from '@agy-oasis/protocol';
 import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
+import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui';
 import { navigateToConversation } from '../host-fiber.js';
 import { buildPresetThemePatch } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
-import type { NativeSectionId } from './native-page-search.js';
 import { copyDailyFocusRecap, isRealSessionTitle } from './stage-recap-helpers.js';
 
 export interface CommandPaletteItem {
@@ -28,6 +28,7 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
   if (idx >= 0) return 120 - Math.min(40, idx);
   const hIdx = hay.indexOf(q);
   if (hIdx >= 0) return 85 - Math.min(30, hIdx * 0.25);
+  if (q.includes(' ') && q.split(/\s+/).every((word) => hay.includes(word))) return 50;
 
   let qi = 0;
   let score = 0;
@@ -39,7 +40,7 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
       qi += 1;
     }
   }
-  return qi === q.length ? score : -1;
+  return qi === q.length ? Math.min(49, score) : -1;
 }
 
 const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
@@ -53,24 +54,63 @@ const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
 
 const THEMES: readonly ThemePresetId[] = ['mist', 'alabaster', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk'];
 const SCENES: readonly ScenePreset[] = ['zen', 'studio', 'stage'];
-const TABS: ReadonlyArray<{ id: NativeSectionId; key: string; kw: string }> = [
-  { id: 'overview', key: 'oasis.brand', kw: 'overview home global 总览' },
-  { id: 'dashboard', key: 'oasis.tab.dashboard', kw: 'dashboard usage tokens 统计' },
-  { id: 'atelier', key: 'oasis.tab.atelier', kw: 'atelier theme css 主题' },
-  { id: 'sensory', key: 'oasis.stage.livingStage', kw: 'sensory piano companion 舞台' },
-  { id: 'power', key: 'oasis.tab.powerSettings', kw: 'power settings accounts language 设置' },
-  { id: 'health', key: 'oasis.power.systemHealth', kw: 'health diagnostics fps 健康' },
-];
 
-export function buildCommandPaletteItems(ctx: StageRuntimeContext): CommandPaletteItem[] {
+export function buildCommandPaletteItems(
+  ctx: StageRuntimeContext, sessions?: readonly ConversationMetrics[],
+): CommandPaletteItem[] {
   const s = ctx.getState();
   const t = ctx.t;
   const items: CommandPaletteItem[] = [];
 
+  items.push(
+    {
+      id: 'action:controls', group: t('oasis.brand'), label: t('oasis.stage.quickControls'),
+      badge: 'Alt+Shift+O', keywords: 'quick scene controls quota 额度 快捷 场景',
+      run: () => ctx.togglePopover(),
+    },
+    {
+      id: 'audio:mute', group: t('oasis.stage.acoustics'),
+      label: t(s.config.sensory.muted || s.config.sensory.acousticEngine === 'off' ? 'oasis.audio.unmute' : 'oasis.audio.mute'),
+      badge: 'Alt+Shift+M', keywords: 'mute unmute sound audio volume 静音 声音',
+      run: () => ctx.toggleMute(),
+    },
+    {
+      id: 'action:sidecar', group: t('oasis.brand'), label: t('oasis.popover.openSidecar'),
+      keywords: 'open sidecar panel 侧边 侧栏',
+      run: () => { void ctx.openSidecarPane(); },
+    },
+  );
+  if (s.config.telemetry.enabled) {
+    items.push({
+      id: 'action:recap', group: t('oasis.brand'), label: t('oasis.global.copyRecap'),
+      keywords: 'copy daily focus recap markdown summary 日报 总结',
+      run: () => { void copyDailyFocusRecap(ctx.getState(), null, ctx); },
+    });
+  }
+  items.push(
+    {
+      id: 'action:compact', group: t('oasis.brand'), label: t('oasis.telemetry.compactNow'),
+      badge: '/compact', keywords: 'compact conversation context 压缩 上下文', run: () => ctx.triggerCompact(),
+    },
+    {
+      id: 'action:exportMd', group: t('oasis.brand'), label: t('oasis.session.exportMd'),
+      badge: '.md', keywords: 'export markdown chat conversation 导出', run: () => { void ctx.exportActiveMarkdown(); },
+    },
+  );
+
+  for (const { id, labelKey, keywords, terms } of STUDIO_DESTINATIONS) {
+    items.push({
+      id: `tab:${id}`, group: t('oasis.nav.studio'), label: t(labelKey),
+      keywords: `oasis tab page ${id} ${keywords} ${terms.map((key) => t(key)).join(' ')}`,
+      run: () => ctx.openNativePage(id),
+    });
+  }
+
   for (const sc of SCENES) {
     items.push({
       id: `scene:${sc}`, group: t('oasis.scene'), label: t(`oasis.scene.${sc}`),
-      keywords: `scene preset ${sc} 场景`, active: s.config.scene === sc, run: () => ctx.setScene(sc),
+      keywords: `scene preset ${sc} 场景`, active: s.config.scene === sc,
+      run: () => { if (s.config.scene !== sc) ctx.setScene(sc); },
     });
   }
 
@@ -79,14 +119,8 @@ export function buildCommandPaletteItems(ctx: StageRuntimeContext): CommandPalet
       id: 'vibe:spacewalk', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeSpacewalk'),
       subtitle: `${t('oasis.stage.spacewalk')} · ${t('oasis.piano.track.antigravity')}`,
       keywords: 'spacewalk vibe orbital starfield antigravity 太空漫步 星空',
-      active: s.config.sensory.pianoMode === 'spacewalk',
+      active: s.config.sensory.pianoMode === 'spacewalk' && s.config.sensory.pianoMelodyTrack === 'antigravity' && s.config.sensory.pianoTypingMode === 'melody',
       run: () => ctx.patchConfig({ sensory: { pianoMode: 'spacewalk', pianoMelodyTrack: 'antigravity', pianoTypingMode: 'melody' } }),
-    },
-    {
-      id: 'vibe:cyberpunk', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeCyberpunk'),
-      subtitle: t('oasis.stage.cyberpunk'), keywords: 'cyberpunk vibe neon synthwave grid 赛博朋克 霓虹',
-      active: s.config.sensory.pianoMode === 'cyberpunk',
-      run: () => ctx.patchConfig({ sensory: { pianoMode: 'cyberpunk' } }),
     },
   );
 
@@ -123,12 +157,6 @@ export function buildCommandPaletteItems(ctx: StageRuntimeContext): CommandPalet
       run: () => ctx.patchConfig({ sensory: { pianoMelodyLoop: nextLoop } }),
     },
     {
-      id: 'audio:mute', group: t('oasis.stage.acoustics'),
-      label: s.config.sensory.muted ? t('oasis.stage.soundOn') : t('oasis.stage.muted'),
-      badge: 'Alt+Shift+M', keywords: 'mute unmute sound audio volume 静音 声音',
-      run: () => ctx.toggleMute(),
-    },
-    {
       id: 'piano:typingMode', group: t('oasis.stage.acoustics'),
       label: `${t('oasis.piano.typingMode')}: ${t(nextTyping === 'melody' ? 'oasis.piano.modeMelody' : 'oasis.piano.modeKeymap')}`,
       keywords: 'typing mode melody keymap 打字 键位 旋律',
@@ -144,42 +172,24 @@ export function buildCommandPaletteItems(ctx: StageRuntimeContext): CommandPalet
   for (const th of THEMES) {
     items.push({
       id: `theme:${th}`, group: t('oasis.theme'), label: `${t('oasis.theme')}: ${t(`oasis.theme.${th}`)}`,
+      subtitle: t('oasis.theme.applyToHost'),
       keywords: `theme preset oklch ${th} 主题 配色`,
       active: Boolean(s.config.theme.applyToHost && s.config.theme.preset === th),
       run: () => { const patch = buildPresetThemePatch(th); ctx.patchConfig({ ...patch, theme: { ...patch.theme, applyToHost: true } }); },
     });
   }
 
-  for (const tb of TABS) {
-    items.push({
-      id: `tab:${tb.id}`, group: t('oasis.nav.studio'), label: `${t('oasis.brand')} · ${t(tb.key)}`,
-      keywords: `oasis tab page ${tb.id} ${tb.kw}`, run: () => ctx.openNativePage(tb.id),
-    });
-  }
-
-  items.push(
-    {
-      id: 'action:recap', group: t('oasis.global.subtitle'), label: t('oasis.global.copyRecap'),
-      keywords: 'copy daily focus recap markdown summary 日报 总结',
-      run: () => { void copyDailyFocusRecap(ctx.getState(), null, ctx); },
-    },
-    {
-      id: 'action:compact', group: t('oasis.global.subtitle'), label: t('oasis.telemetry.compactNow'),
-      badge: '/compact', keywords: 'compact conversation context 压缩 上下文', run: () => ctx.triggerCompact(),
-    },
-    {
-      id: 'action:exportMd', group: t('oasis.global.subtitle'), label: t('oasis.session.exportMd'),
-      badge: '.md', keywords: 'export markdown chat conversation 导出', run: () => { void ctx.exportActiveMarkdown(); },
-    },
-  );
-
-  const convs = (s.telemetry?.conversations ?? []).filter((c) => isRealSessionTitle(c.title)).slice(0, 8);
+  if (!s.config.telemetry.enabled) return items;
+  const seen = new Set<string>();
+  const convs = sessions ?? s.telemetry?.conversations ?? (s.activeConversation ? [s.activeConversation] : []);
   for (const c of convs) {
+    if (c.source !== 'app' || !c.conversationId || seen.has(c.conversationId) || !isRealSessionTitle(c.title)) continue;
+    seen.add(c.conversationId);
     items.push({
       id: `conv:${c.conversationId}`, group: t('oasis.overview.recentSessions'), label: c.title.trim(),
-      subtitle: `${c.source.toUpperCase()} · ${Math.round(c.context?.usagePct ?? 0)}%`,
+      subtitle: c.context?.totalTokens > 0 ? `App · ${Math.round(c.context.usagePct)}%` : 'App',
       keywords: `session chat conversation ${c.source} ${c.model} 会话`,
-      run: () => { ctx.closeNativePage(); navigateToConversation(c.conversationId, ctx.doc, ctx.win); },
+      run: () => { ctx.closeNativePage(false); navigateToConversation(c.conversationId, ctx.doc, ctx.win); },
     });
   }
 

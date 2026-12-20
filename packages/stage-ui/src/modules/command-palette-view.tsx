@@ -2,7 +2,6 @@ import { FLOATING_Z_INDEX } from '../floating-layer.js';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 import type { StageRuntimeContext } from '../types.js';
 import type { CommandPaletteItem } from './command-palette-actions.js';
-import { trapModalFocus } from './modal-a11y.js';
 
 export const COMMAND_PALETTE_CSS = `
 :host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
@@ -16,19 +15,21 @@ ${SHADOW_POLARITY_CSS}
 .oasis-cp-input{flex:1;min-width:0;border:0;background:transparent;color:var(--oasis-fg);font:inherit;font-size:13.5px;outline:none;letter-spacing:-.005em}
 .oasis-cp-input::placeholder{color:var(--oasis-muted)}
 .oasis-cp-kbd{display:inline-flex;align-items:center;padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border-soft);border-bottom-color:var(--oasis-border);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font-size:10.5px;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.oasis-cp-list{flex:1;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--oasis-fg) 16%,transparent) transparent}
+.oasis-cp-list{flex:1;overscroll-behavior:contain;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--oasis-fg) 16%,transparent) transparent}
 .oasis-cp-list::-webkit-scrollbar{width:7px}
 .oasis-cp-list::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--oasis-fg) 16%,transparent);border-radius:999px;border:2px solid transparent;background-clip:content-box}
-.oasis-cp-item{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;padding:8px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--oasis-fg);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background 100ms ease,border-color 100ms ease,color 100ms ease}
-.oasis-cp-item[data-selected="1"],.oasis-cp-item:focus-visible{background:linear-gradient(90deg,color-mix(in srgb,var(--primary,var(--oasis-accent)) 18%,transparent),color-mix(in srgb,var(--primary,var(--oasis-accent)) 9%,transparent));color:var(--primary,var(--oasis-accent));border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 32%,transparent);box-shadow:inset 2px 0 0 var(--primary,var(--oasis-accent));outline:none}
+.oasis-cp-item{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;padding:8px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--oasis-fg);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background 100ms ease,border-color 100ms ease,color 100ms ease}
+.oasis-cp-item[data-selected="1"],.oasis-cp-item:focus-visible{background:color-mix(in srgb,var(--oasis-accent) 12%,transparent);color:var(--oasis-fg);box-shadow:inset 2px 0 0 var(--oasis-accent);outline:none}
 .oasis-cp-item-main{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .oasis-cp-item-lbl{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-cp-item-sub{font-size:11px;color:var(--oasis-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.oasis-cp-meta{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
-.oasis-cp-grp{font-size:10.5px;color:var(--oasis-muted);padding:1px 7px;border-radius:999px;background:var(--oasis-ctrl-bg);border:1px solid var(--oasis-border-soft)}
+.oasis-cp-meta{display:inline-flex;max-width:54%;align-items:center;gap:5px;flex-shrink:0}
+.oasis-cp-grp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--oasis-muted);padding:1px 7px;border-radius:999px;background:var(--oasis-ctrl-bg);border:1px solid var(--oasis-border-soft)}
 .oasis-cp-dot{width:6px;height:6px;border-radius:50%;background:var(--primary,var(--oasis-accent));box-shadow:0 0 8px color-mix(in srgb,var(--primary,var(--oasis-accent)) 70%,transparent)}
 .oasis-cp-empty{padding:26px 14px;text-align:center;color:var(--oasis-muted);font-size:12px}
 .oasis-cp-foot{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-top:1px solid var(--oasis-border-soft);font-size:10.5px;color:var(--oasis-muted);background:color-mix(in srgb,var(--oasis-fg) 1.5%,transparent)}
+@media (max-width:430px){.oasis-cp-kbd+.oasis-cp-grp,.oasis-cp-foot span+span{display:none}}
+@media (forced-colors:active){.oasis-cp-item[data-selected="1"]{outline:1px solid Highlight}}
 @media (prefers-reduced-motion:reduce){.oasis-cp-backdrop,.oasis-cp-dialog,.oasis-cp-dialog *{transition:none!important;animation:none!important}}
 `;
 
@@ -49,7 +50,7 @@ export function CommandPaletteView({
   ctx: StageRuntimeContext;
   inputRef: (el: HTMLInputElement | null) => void;
   onQuery: (next: string) => void;
-  onSelectIdx: (idx: number) => void;
+  onSelectIdx: (idx: number, reveal?: boolean) => void;
   onRun: (item: CommandPaletteItem) => void;
   onClose: () => void;
 }) {
@@ -58,22 +59,23 @@ export function CommandPaletteView({
   const activeId = clamped >= 0 ? `oasis-cp-opt-${clamped}` : undefined;
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       onClose();
     } else if (e.key === 'ArrowDown' && items.length > 0) {
       e.preventDefault();
-      onSelectIdx((clamped + 1) % items.length);
+      onSelectIdx((clamped + 1) % items.length, true);
     } else if (e.key === 'ArrowUp' && items.length > 0) {
       e.preventDefault();
-      onSelectIdx((clamped - 1 + items.length) % items.length);
+      onSelectIdx((clamped - 1 + items.length) % items.length, true);
     } else if (e.key === 'Enter' && clamped >= 0 && items[clamped]) {
       e.preventDefault();
       onRun(items[clamped]);
     } else if (e.key === 'Tab') {
-      const root = e.currentTarget instanceof HTMLElement ? (e.currentTarget.querySelector('.oasis-cp-dialog') as HTMLElement | null) : null;
-      trapModalFocus(e, root, ctx.doc);
+      // The combobox owns the focus and points to the selected option.
+      e.preventDefault();
     }
   };
 
@@ -93,6 +95,10 @@ export function CommandPaletteView({
             role="combobox"
             aria-expanded="true"
             aria-controls="oasis-cp-listbox"
+            aria-label={t('oasis.palette.placeholder')}
+            aria-autocomplete="list"
+            autoComplete="off"
+            spellcheck={false}
             aria-activedescendant={activeId}
             placeholder={t('oasis.palette.placeholder')}
             value={query}
@@ -101,7 +107,7 @@ export function CommandPaletteView({
           <span class="oasis-cp-kbd">Esc</span>
         </div>
 
-        <div id="oasis-cp-listbox" class="oasis-cp-list" role="listbox">
+        <div id="oasis-cp-listbox" class="oasis-cp-list" role="listbox" aria-label={t('oasis.brand')}>
           {items.length === 0 ? (
             <div class="oasis-cp-empty">{t('oasis.palette.empty')}</div>
           ) : (
@@ -111,10 +117,12 @@ export function CommandPaletteView({
                 id={`oasis-cp-opt-${idx}`}
                 type="button"
                 role="option"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
                 aria-selected={idx === clamped ? 'true' : 'false'}
                 class="oasis-cp-item"
                 data-selected={idx === clamped ? '1' : '0'}
-                onMouseEnter={() => { if (idx !== clamped) onSelectIdx(idx); }}
+                onMouseMove={() => { if (idx !== clamped) onSelectIdx(idx); }}
                 onClick={() => onRun(item)}
               >
                 <span class="oasis-cp-item-main">

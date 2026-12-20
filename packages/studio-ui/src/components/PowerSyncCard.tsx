@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
-import { studioApi } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconSync } from './Icons.js';
 
@@ -17,6 +17,7 @@ interface RestorePreviewState {
 }
 
 export function PowerSyncCard({ snapshot, onStatus, t }: PowerSyncCardProps) {
+  const studioApi = useStudioApi();
   const [webdavUrl, setWebdavUrl] = useState(snapshot.sync.webdavUrl);
   const [webdavUser, setWebdavUser] = useState(snapshot.sync.webdavUsername ?? '');
   const [webdavPass, setWebdavPass] = useState('');

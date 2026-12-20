@@ -1,13 +1,12 @@
 import { OASIS_PROTOCOL_VERSION, type RulesPack } from '@agy-oasis/protocol';
 import {
   compileFromThemeConfig,
-  deleteCustomCssTheme,
   listCustomCssThemes,
   listThemePresets,
   loadThemeCss,
-  upsertThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import { deleteStudioCss, saveStudioCss } from './custom-css.js';
 import { listStudioRules, saveStudioRules } from './rules-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
@@ -25,25 +24,24 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     presets: listThemePresets().map((p) => ({ ...p }) as Record<string, unknown>),
   }));
 
-  registerTypedRpc(registry, 'theme.listCustomCss', ({ id } = {}) => ({
-    themes: listCustomCssThemes(deps.paths.themePacksDir).map((t) => ({
-      id: t.id,
-      name: t.name,
-      mtimeMs: t.mtimeMs,
-      bytes: t.bytes,
-    })),
-    ...(id ? { css: loadThemeCss(deps.paths.themePacksDir, id).css } : {}),
-  }));
+  registerTypedRpc(registry, 'theme.listCustomCss', ({ id } = {}) => {
+    const loaded = id ? loadThemeCss(deps.paths.themePacksDir, id) : null;
+    const themes = loaded?.themes ?? listCustomCssThemes(deps.paths.themePacksDir);
+    return {
+      themes: themes.map(({ id, name, mtimeMs, bytes }) => ({ id, name, mtimeMs, bytes })),
+      ...(loaded ? { css: loaded.css, builtin: loaded.builtin && !loaded.fallback, builtinCss: loaded.builtinCss } : {}),
+    };
+  });
 
-  registerTypedRpc(registry, 'theme.saveCustomCss', ({ id, css }) => {
-    const res = upsertThemeCss(deps.paths.themePacksDir, id, css);
+  registerTypedRpc(registry, 'theme.saveCustomCss', (params) => {
+    const res = saveStudioCss(deps, params);
     deps.onStateChanged();
     deps.onBroadcastStage();
-    return { ok: res.ok };
+    return { ok: res.ok, css: res.css };
   });
 
   registerTypedRpc(registry, 'theme.deleteCustomCss', ({ id }) => {
-    const res = deleteCustomCssTheme(deps.paths.themePacksDir, id);
+    const res = deleteStudioCss(deps, id);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return { ok: res.ok };
@@ -200,7 +198,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   // 5b. Studio Snapshot, Rules & System Parity (5 V7.0 RPCs)
   registerTypedRpc(registry, 'studio.getSnapshot', () => deps.buildSnapshot?.() ?? {});
-  registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.rulesEngine) }));
+  registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.packs) }));
   registerTypedRpc(registry, 'rules.save', ({ rules }) => {
     const res = saveStudioRules(deps.packs, deps.rulesEngine, rules);
     deps.onStateChanged();

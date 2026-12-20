@@ -18,28 +18,7 @@ import {
   cmdValidate,
   type CliIo,
 } from './commands.js';
-
-const HELP_TEXT = `agy-oasis v${OASIS_PROTOCOL_VERSION} — Oasis System for Antigravity
-
-Usage: agy-oasis <command> [options]
-
-Commands:
-  status [--json]                          Compact statusline for tmux/zsh/Ghostty
-  tui [--once]                             Interactive ANSI dashboard (orb/ctx/quota)
-  scene [zen|studio|stage]                 Show or switch progressive scene preset
-  locale [auto|en|zh-CN|...]               Show or set effective UI language
-  piano [melody|keymap|repeat|queue|piano|spectrum|pulse|spacewalk|cyberpunk|off|<track>|mute|unmute]
-                                           Configure piano/visualizer
-  theme [list|<preset>|host-on|host-off]   Inspect/select theme preset (7 OKLCH) or opt-in
-  recap [--json]                           Daily focus & today's telemetry recap (Markdown)
-  usage [--days N] [--json]                Multi-source App+CLI token & cost summary
-  journal [--days N] [--json]              Daily Focus Chronometer & Terrarium journal
-  packs                                    List/validate Oasis Open Packs
-  install                                  Install agy-oasis plugin to ~/.gemini/config/plugins/
-  uninstall [--purge]                      Uninstall agy-oasis plugin cleanly
-  doctor [--verbose] [--json]              Run runtime, DB, CDP, hook, and live diagnostics
-  validate [dir] [--json]                  Validate plugin manifest & strict schema
-`;
+import { commandHelp, getCommand, overviewHelp } from './usage.js';
 
 export async function runCli(
   argv: string[],
@@ -47,17 +26,17 @@ export async function runCli(
     stdout: (s) => process.stdout.write(s),
     stderr: (s) => process.stderr.write(s),
     env: process.env,
+    terminal: process.stdout,
   },
 ): Promise<number> {
   const flags = new Set<string>();
   const positional: string[] = [];
-
-  for (let i = 0; i < argv.length; i += 1) {
+  const days: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
-    if (token === '--days' && i + 1 < argv.length) {
-      positional.push(token, argv[++i]!);
-    } else if (token.startsWith('--days=')) {
-      positional.push('--days', token.slice('--days='.length));
+    if (token === '--days' || token.startsWith('--days=')) {
+      flags.add('--days');
+      days.push(token === '--days' ? argv[++i] ?? '' : token.slice('--days='.length));
     } else if (token.startsWith('-')) {
       flags.add(token);
     } else {
@@ -65,17 +44,46 @@ export async function runCli(
     }
   }
 
-  const [cmd = 'help', ...rest] = positional;
-  if (flags.has('--version') || flags.has('-v') || cmd === 'version') {
-    if (cmd === 'help' || cmd === 'version') {
-      io.stdout(`${OASIS_PROTOCOL_VERSION}\n`);
-      return 0;
-    }
-    if (cmd === 'doctor') flags.add('--verbose');
-  }
-  if (flags.has('--help') || flags.has('-h') || cmd === 'help') {
-    io.stdout(HELP_TEXT);
+  if (flags.has('--version') || (flags.has('-v') && positional[0] !== 'doctor') || positional[0] === 'version') {
+    io.stdout(`${OASIS_PROTOCOL_VERSION}\n`);
     return 0;
+  }
+  const help = flags.has('--help') || flags.has('-h') || positional[0] === 'help';
+  if (positional[0] === 'help') positional.shift();
+  const [cmd, ...rest] = positional;
+  if (!cmd && (help || argv.length === 0)) {
+    io.stdout(overviewHelp());
+    return 0;
+  }
+  const command = getCommand(cmd);
+  if (!command) {
+    const problem = cmd ? `Unknown command: ${cmd}` : `Expected a command before ${argv[0]}`;
+    io.stderr(`${problem}\nRun agy-oasis --help to see available commands.\n`);
+    return 1;
+  }
+  if (help) {
+    io.stdout(commandHelp(cmd, command));
+    return 0;
+  }
+  const invalid = (message: string): number => {
+    io.stderr(`${message}\nRun agy-oasis ${cmd} --help for options.\n`);
+    return 1;
+  };
+  for (const flag of flags) {
+    if (cmd === 'doctor' && (flag === '-v' || flag === '-V')) continue;
+    if (!command.flags.includes(flag)) return invalid(`Unknown option for ${cmd}: ${flag}`);
+  }
+  const maxArgs = cmd === 'packs' ? 2 : command.argument ? 1 : 0;
+  if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
+  if (command.choices && rest.length && !command.choices.includes(rest[0])) {
+    return invalid(`Invalid ${cmd} option: ${rest[0]}`);
+  }
+  if (days.length) {
+    const n = Number(days[0]);
+    if (days.length !== 1 || !/^\d+$/.test(days[0]) || n < 1 || !Number.isSafeInteger(n * 86_400_000)) {
+      return invalid('Pass --days once with a positive whole number, for example --days 7.');
+    }
+    rest.push('--days', days[0]);
   }
 
   switch (cmd) {
@@ -113,8 +121,7 @@ export async function runCli(
     case 'validate':
       return cmdValidate(rest, flags, io);
     default:
-      io.stderr(`Unknown command: ${cmd}\n\n${HELP_TEXT}`);
-      return 1;
+      return invalid(`Unknown command: ${cmd}`);
   }
 }
 

@@ -11,7 +11,7 @@ import {
   type TurnRecord,
 } from '@agy-oasis/protocol';
 import {
-  buildUsageSummary,
+  buildFocusHeatmap, buildUsageSummary, dateRange, ExchangeRateCache,
   classifyRequestAnomalies,
   isSummarySubagent,
   listWorkspaceBranches,
@@ -31,7 +31,7 @@ const ALLOWED_APPEARANCE_VARS = new Set([
 const UNSAFE_CSS_VALUE_RE = /[;{}<>]|url\s*\(|expression\s*\(/i;
 
 const EMPTY_QUOTA = (): QuotaSnapshot => ({
-  fetchedAt: Date.now(),
+  fetchedAt: 0,
   source: 'unavailable',
   accountPlan: 'unknown',
   isInformational: false,
@@ -129,13 +129,10 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     const active = (conversationId ? convs.find((c) => c.conversationId === conversationId) : convs[0]) ?? null;
     const cfg = deps.settings.getConfig();
     const usageReqs = deps.db.queryRequestEvents({ startMs: Date.now() - 7 * 86_400_000 });
-    const usage = buildUsageSummary(usageReqs, { window: '7d', currency: cfg.telemetry.currency });
-    const heatmap = deps.db.listFocusDaily().slice(-35).map((r) => ({
-      date: r.dateKey,
-      turns: r.turns,
-      focusMinutes: Math.round(r.activeSeconds / 60),
-      level: Math.min(4, Math.ceil(r.turns / 10)),
-    }));
+    const usage = buildUsageSummary(usageReqs, {
+      window: '7d', currency: cfg.telemetry.currency, fxRate: new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency),
+    });
+    const heatmap = buildFocusHeatmap(deps.db.listFocusDaily());
     const safety = await deps.safetyMonitor.readStats().catch(() => ({
       totalSafetyBlocks: 0,
       rateLimit429Count: 0,
@@ -158,9 +155,10 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
 
   registerTypedRpc(registry, 'telemetry.getUsageSummary', ({ window }) => {
     const cfg = deps.settings.getConfig();
-    const days = window === 'today' || window === '24h' ? 1 : window === '30d' ? 30 : window === 'all' ? 365 : 7;
-    const reqs = deps.db.queryRequestEvents({ startMs: Date.now() - days * 86_400_000 });
-    return buildUsageSummary(reqs, { window, currency: cfg.telemetry.currency });
+    const { start, end } = dateRange(window);
+    const reqs = deps.db.queryRequestEvents({ startMs: start, endMs: end });
+    const fxRate = new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency);
+    return buildUsageSummary(reqs, { window, currency: cfg.telemetry.currency, fxRate, nowMs: end });
   });
 
   registerTypedRpc(registry, 'telemetry.getQuota', async ({ forceRefresh }) => {
@@ -241,14 +239,12 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
       unified.composer = { ...patch.composer, intentPredictor: patch.ai.intentPredictorEnabled };
     }
     const next = deps.settings.updateConfig(unified);
-    deps.audioBridge.setEnabled(next.sensory.nativeAudioBridge);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;
   });
   registerTypedRpc(registry, 'settings.setScene', ({ scene }) => {
     const next = deps.settings.applyScenePreset(scene);
-    deps.audioBridge.setEnabled(next.sensory.nativeAudioBridge);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;

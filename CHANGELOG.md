@@ -2,6 +2,15 @@
 
 All notable changes to **`agy-oasis`** (*Oasis System for Antigravity*) are documented in this file.
 
+## Unreleased
+
+- Studio uses the same destinations in the full window, sidebar and command palette. Older links still open the corresponding page.
+- Overview covers sessions, quota and focus. Usage owns the daily recap and shows the latest 150 requests in pages of 20. Daily totals include the full local day.
+- Appearance previews all seven presets using the host's color calculations. Stage owns sound, piano and companions. General settings and diagnostics have separate pages.
+- The CLI adds command-specific help, a responsive terminal view and plain-text output for pipes. App and CLI share incremental session and focus updates.
+- Missing quota stays unknown. Updating a rule preserves advanced actions and imported packs. Studio instances keep their own host connections.
+- Run `npm run preview:studio` to generate an offline demo with sample data.
+
 ## [1.0.0] — 2026-12-19 (Gold Master)
 
 ### Architecture & Native Runtime

@@ -16,7 +16,7 @@ import {
   detectNativeHostIsDark,
 } from '@agy-oasis/theme-engine';
 import { detectNativeHostLang } from './shadow-theme.js';
-import type { StageState } from './types.js';
+import type { StageRuntimeContext, StageState } from './types.js';
 
 export const SCENE_DEFAULTS: Record<ScenePreset, OasisConfigPatch> = SCENE_PRESET_PATCHES;
 
@@ -87,6 +87,22 @@ export function applyConfigPatch(prev: OasisConfig, patch: OasisConfigPatch): Oa
     packs: patch.packs ? { ...prev.packs, ...patch.packs } : prev.packs,
     enabledPackIds: patch.enabledPackIds ? { ...prev.enabledPackIds, ...patch.enabledPackIds } : prev.enabledPackIds,
   };
+}
+
+export async function applyStageSettings(ctx: StageRuntimeContext, change: ScenePreset | OasisConfigPatch): Promise<void> {
+  const previous = ctx.getState().config;
+  const patch = typeof change === 'string' ? SCENE_DEFAULTS[change] : change;
+  const next = applyConfigPatch(previous, patch);
+  ctx.syncPartial({ config: next });
+  if (!ctx.bridge.rpc) return;
+  try {
+    if (typeof change === 'string') await ctx.bridge.rpc('settings.setScene', { scene: change });
+    else await ctx.bridge.rpc('settings.patch', patch);
+  } catch {
+    // A delayed failure must not discard a newer edit or a host broadcast.
+    if (ctx.getState().config === next) ctx.syncPartial({ config: previous });
+    ctx.toast(ctx.t('oasis.health.settingUpdateFailed'), 'error');
+  }
 }
 
 export interface HostThemeLocaleHandles {

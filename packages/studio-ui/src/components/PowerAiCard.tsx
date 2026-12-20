@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
-import { studioApi } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconPlay, IconTrash } from './Icons.js';
 
@@ -12,6 +12,7 @@ interface PowerAiCardProps {
 }
 
 export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCardProps) {
+  const studioApi = useStudioApi();
   const [provName, setProvName] = useState('');
   const [provProto, setProvProto] = useState<'openai' | 'openai-responses' | 'anthropic' | 'gemini'>('openai');
   const [provUrl, setProvUrl] = useState('https://api.openai.com/v1');

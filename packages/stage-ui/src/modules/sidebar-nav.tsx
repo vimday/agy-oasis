@@ -15,31 +15,23 @@ ${SHADOW_POLARITY_CSS}
 .oasis-nav-orb[data-st="working"]{background:var(--success,#10b981);box-shadow:0 0 8px color-mix(in srgb,var(--success,#10b981) 65%,transparent)}
 .oasis-nav-orb[data-st="waiting"]{background:var(--warning,#f59e0b);box-shadow:0 0 8px color-mix(in srgb,var(--warning,#f59e0b) 65%,transparent)}
 .oasis-nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.oasis-nav-badge{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;padding:1px 5px;border-radius:999px;background:var(--oasis-ctrl-bg);color:var(--oasis-muted)}
+@media (prefers-reduced-motion:reduce){.oasis-nav-item,.oasis-nav-orb{transition:none}}
 `;
 
-const TITLEBAR_PILL_CSS = `
+const TITLEBAR_CSS = `
 ${SHADOW_POLARITY_CSS}
-:host{display:inline-flex;align-items:center;margin-right:4px;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
-.oasis-tb-group{display:inline-flex;align-items:center;gap:3px}
-.oasis-tb-pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:11px;font-weight:550;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
-.oasis-tb-pill:hover{background:var(--oasis-ctrl-hover);border-color:var(--oasis-border)}
-.oasis-tb-pill[data-open="1"]{background:color-mix(in srgb,var(--primary,var(--oasis-accent)) 16%,transparent);color:var(--primary,var(--oasis-accent));border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 34%,transparent)}
-.oasis-tb-pill:focus-visible,.oasis-tb-kbd:focus-visible{outline:2px solid color-mix(in srgb,var(--primary,var(--oasis-accent)) 64%,transparent);outline-offset:1px}
-.oasis-tb-kbd{display:inline-flex;align-items:center;justify-content:center;height:24px;padding:0 6px;border-radius:999px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font:inherit;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background 120ms ease,color 120ms ease,border-color 120ms ease}
-.oasis-tb-kbd:hover{background:var(--oasis-ctrl-hover);color:var(--oasis-fg);border-color:var(--oasis-border)}
-.oasis-tb-kbd[data-open="1"]{background:color-mix(in srgb,var(--primary,var(--oasis-accent)) 16%,transparent);color:var(--primary,var(--oasis-accent));border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 34%,transparent)}
-.oasis-tb-dot{width:6px;height:6px;border-radius:50%;background:var(--oasis-accent);flex-shrink:0}
-.oasis-tb-dot[data-st="working"]{background:var(--success,#10b981)}
-.oasis-tb-dot[data-st="waiting"]{background:var(--warning,#f59e0b)}
+:host{display:inline-flex;align-items:center;margin-right:4px}
+.oasis-tb-kbd{display:flex;align-items:center;justify-content:center;height:26px;width:26px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--oasis-muted);cursor:pointer}
+.oasis-tb-kbd:hover{background:var(--oasis-ctrl-hover);color:var(--oasis-fg)}
+.oasis-tb-kbd[aria-expanded="true"]{background:var(--oasis-ctrl-bg);color:var(--oasis-accent)}
+.oasis-tb-kbd:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 `;
 
 function resolveAmbientStatus(s: StageState): 'idle' | 'working' | 'waiting' {
-  if (s.activeConversation?.isWaitingUser || s.overview?.orbMode === 'breathing') return 'waiting';
-  if (s.activeConversation?.isActive || (s.overview?.orbMode && s.overview.orbMode !== 'idle' && s.overview.orbMode !== 'done')) {
-    return 'working';
-  }
-  return 'idle';
+  const mode = s.overview?.orbMode ?? s.activeConversation?.orbMode;
+  if (s.activeConversation?.isWaitingUser || mode === 'breathing') return 'waiting';
+  if (mode === 'done' || mode === 'error' || mode === 'idle') return 'idle';
+  return mode || s.activeConversation?.isActive ? 'working' : 'idle';
 }
 
 function findSidebarNavInsertion(doc: Document): { parent: Element; insertBefore: Node | null } | null {
@@ -64,7 +56,7 @@ function findSidebarNavInsertion(doc: Document): { parent: Element; insertBefore
 
 export function createSidebarNavModule(): StageHostModule {
   let navMount: ShadowMountHandle | null = null;
-  let pillMount: ShadowMountHandle | null = null;
+  let commandMount: ShadowMountHandle | null = null;
 
   const paint = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
@@ -88,7 +80,8 @@ export function createSidebarNavModule(): StageHostModule {
           type="button"
           class="oasis-nav-item"
           data-active={active ? '1' : '0'}
-          title={ctx.t('oasis.tagline')}
+          aria-current={active ? 'page' : undefined}
+          title={`${ctx.t('oasis.brand')} · ${ctx.t(`oasis.scene.${s.config.scene}`)} · ${ctx.t(`oasis.status.${status}`)}`}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -98,7 +91,6 @@ export function createSidebarNavModule(): StageHostModule {
         >
           <span class="oasis-nav-orb" data-st={status} aria-hidden="true" />
           <span class="oasis-nav-label">{ctx.t('oasis.brand')}</span>
-          <span class="oasis-nav-badge">{ctx.t(`oasis.scene.${s.config.scene}`)}</span>
         </button>,
         navMount.container,
       );
@@ -108,50 +100,40 @@ export function createSidebarNavModule(): StageHostModule {
       navMount = null;
     }
 
-    // 2. Compact Titlebar Quick Pill right next to [data-testid="toggle-overview-panel"]
+    // 2. A single command launcher next to [data-testid="toggle-overview-panel"]
     const toggleBtn = ctx.doc.querySelector('[data-testid="toggle-overview-panel"]') as HTMLElement | null;
     const tbParent = toggleBtn?.parentElement ?? null;
     if (tbParent && toggleBtn) {
-      if (!pillMount || !pillMount.host.isConnected || pillMount.host.parentElement !== tbParent) {
-        pillMount?.dispose();
-        pillMount = ctx.anchors.mountShadowHost('titlebar-quick-pill', tbParent, {
-          css: TITLEBAR_PILL_CSS,
+      if (!commandMount || !commandMount.host.isConnected || commandMount.host.parentElement !== tbParent) {
+        commandMount?.dispose();
+        commandMount = ctx.anchors.mountShadowHost('titlebar-quick-pill', tbParent, {
+          css: TITLEBAR_CSS,
           insertBefore: toggleBtn,
         });
       }
-      applyShadowScheme(pillMount.host, isDark);
+      applyShadowScheme(commandMount.host, isDark);
       render(
-        <div class="oasis-tb-group">
-          <button
-            type="button"
-            class="oasis-tb-pill"
-            data-open={ctx.isPopoverOpen() || active ? '1' : '0'}
-            title={`${ctx.t('oasis.stage.quickControls')} · Shift+Click: ${ctx.t('oasis.brand')}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (e.shiftKey) ctx.openNativePage('overview');
-              else ctx.togglePopover(pillMount?.host ?? null);
-            }}
-          >
-            <span class="oasis-tb-dot" data-st={status} aria-hidden="true" />
-            <span>{ctx.t(`oasis.scene.${s.config.scene}`)}</span>
-          </button>
-          <button
-            type="button"
-            class="oasis-tb-kbd"
-            data-open={ctx.isCommandPaletteOpen() ? '1' : '0'}
-            title={`${ctx.t('oasis.palette.placeholder')} (Alt+Shift+K)`}
-            onClick={(e) => { e.stopPropagation(); ctx.toggleCommandPalette(); }}
-          >
-            ⌘K
-          </button>
-        </div>,
-        pillMount.container,
+        <button
+          type="button"
+          class="oasis-tb-kbd"
+          aria-expanded={ctx.isCommandPaletteOpen()}
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Alt+Shift+K"
+          aria-label={`${ctx.t('oasis.brand')} · ${ctx.t('oasis.palette.placeholder')}`}
+          title={`${ctx.t('oasis.brand')} · ${ctx.t('oasis.palette.placeholder')} (Alt+Shift+K)`}
+          onClick={(e) => { e.stopPropagation(); ctx.toggleCommandPalette(); }}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+            <path d="m5 6 2 2-2 2m4 0h2" />
+          </svg>
+        </button>,
+        commandMount.container,
       );
-    } else if (pillMount) {
-      render(null, pillMount.container);
-      pillMount.dispose();
-      pillMount = null;
+    } else if (commandMount) {
+      render(null, commandMount.container);
+      commandMount.dispose();
+      commandMount = null;
     }
   };
 
@@ -167,10 +149,10 @@ export function createSidebarNavModule(): StageHostModule {
         navMount.dispose();
         navMount = null;
       }
-      if (pillMount) {
-        render(null, pillMount.container);
-        pillMount.dispose();
-        pillMount = null;
+      if (commandMount) {
+        render(null, commandMount.container);
+        commandMount.dispose();
+        commandMount = null;
       }
     },
   };

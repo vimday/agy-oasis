@@ -1,7 +1,7 @@
 import {
   OasisApp,
   STUDIO_CSS,
-  createDefaultSnapshot,
+  normalizeStudioSection,
   type StudioHostActions,
   type StudioSectionId,
   type StudioSnapshot,
@@ -12,6 +12,8 @@ import type { ShadowMountHandle } from '../anchor-registry.js';
 import { findHostRouter, navigateToConversation } from '../host-fiber.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
+import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
+import { buildFallbackSnapshot, canDismissNativePage } from './native-page-state.js';
 import { createStageRpcTransport } from './stage-rpc-transport.js';
 
 /** Unified Full Oasis (`/oasis`) stylesheet sharing `${STUDIO_CSS}` 1:1 with the Right Sidecar. */
@@ -19,6 +21,7 @@ export const NATIVE_PAGE_CSS = `
 :host{all:initial;position:fixed;top:var(--oasis-page-top,0px);right:var(--oasis-page-right,0px);bottom:0;left:var(--oasis-page-left,240px);z-index:2147482600;display:flex;width:auto;height:auto;container-type:inline-size;font:12.5px/1.45 var(--oasis-font,ui-sans-serif,system-ui,-apple-system,sans-serif);-webkit-font-smoothing:antialiased;color:var(--oasis-fg);background:var(--oasis-s0)}
 ${SHADOW_POLARITY_CSS}
 ${STUDIO_CSS}
+.oasis-shadow-root:focus{outline:none}
 .oasis-shadow-root{flex:1 1 auto;width:100%;height:100%;min-width:0;display:flex}
 .oasis-shadow-root>*{flex:1 1 auto;width:100%;height:100%;min-width:0}
 .oasis-shadow-root .oasis-shell[data-layout="full"]{min-height:0;height:100%;width:100%}
@@ -26,22 +29,11 @@ ${STUDIO_CSS}
 
 export interface NativePageController {
   open: (section?: string) => void;
-  close: () => void;
+  close: (syncUrl?: boolean) => void;
   isOpen: () => boolean;
 }
 
-const SECTION_MAP: Record<string, StudioSectionId> = {
-  overview: 'live', live: 'live', companion: 'live',
-  dashboard: 'stats', stats: 'stats',
-  atelier: 'atelier',
-  sensory: 'stage', stage: 'stage',
-  power: 'more', more: 'more', settings: 'more',
-  health: 'health',
-};
-
-export function normalizeFullOasisSection(raw?: string): StudioSectionId {
-  return (raw && SECTION_MAP[raw]) || 'live';
-}
+export const normalizeFullOasisSection = normalizeStudioSection;
 
 export function computeNativePageInsets(
   doc: Document, win: Window, sidebarEl: HTMLElement | null,
@@ -86,35 +78,15 @@ export function computeNativePageTopPx(doc: Document, win: Window, fallbackTop =
   return fallbackTop >= 32 ? Math.max(40, Math.min(64, Math.round(fallbackTop))) : 0;
 }
 
-function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot {
-  const base = createDefaultSnapshot();
-  const cfg = ctx.getState().config;
-  const p = cfg.theme.params;
-  return {
-    ...base,
-    scene: cfg.scene,
-    muted: cfg.sensory.muted,
-    currency: cfg.telemetry.currency,
-    language: cfg.locale.locale,
-    translateHostUi: cfg.locale.translateHostUi,
-    hudShowExportMd: cfg.telemetry.hudShowExportMd,
-    hudShowCompactButton: cfg.telemetry.hudShowCompactButton,
-    theme: {
-      ...base.theme,
-      applyToHost: cfg.theme.applyToHost, enabled: cfg.theme.enabled, mode: p.mode, preset: cfg.theme.preset,
-      hue: p.accentHue, chroma: p.accentChroma, lightness: p.baseL, contrast: p.contrast,
-      surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma, warmth: p.warmth, radiusScale: p.radiusScale,
-    },
-    hostAppearance: { isDark: ctx.isDark(), vars: {} },
-  };
-}
-
 export function createNativePageModule(
   registerCtrl: (ctrl: NativePageController | null) => void,
 ): StageHostModule {
   let mountHandle: ShadowMountHandle | null = null;
   let transport: StudioTransport | null = null;
   let open = false;
+  let connected = false;
+  let navigationKey = 0;
+  let prevFocus: HTMLElement | null = null;
   let section: StudioSectionId = 'live';
   let liveSnapshot: StudioSnapshot | null = null;
   let fallbackSnapshot: StudioSnapshot | null = null;
@@ -125,7 +97,9 @@ export function createNativePageModule(
   let lastUpdateSig = '';
   let lastFreshJson = '';
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-  let refreshSeq = 0;
+  let refreshing = false;
+  let refreshQueued = false;
+  let retryDelay = 1000;
   let lastCtx: StageRuntimeContext | null = null;
   let keyListener: ((e: KeyboardEvent) => void) | null = null;
   let resizeListener: (() => void) | null = null;
@@ -179,7 +153,7 @@ export function createNativePageModule(
   };
 
   const hostActions: StudioHostActions = {
-    openConversation: (id) => { closePage(true); if (lastCtx) navigateToConversation(id, lastCtx.doc, lastCtx.win); },
+    openConversation: (id) => { closePage(false); if (lastCtx) navigateToConversation(id, lastCtx.doc, lastCtx.win); },
     exportConversationMd: (id) => { void lastCtx?.exportConversationMarkdown(id); },
     openCommandPalette: () => { lastCtx?.toggleCommandPalette(); },
     previewMelodyTrack: (track) => { lastCtx?.previewMelodyTrack(track); },
@@ -222,52 +196,76 @@ export function createNativePageModule(
     syncHostInsets(ctx);
     const effectiveSnapshot = getEffectiveSnapshot(ctx, isDark);
     render(
-      <OasisApp layoutMode="full" initialSection={section} transport={transport} externalSnapshot={effectiveSnapshot} hostActions={hostActions} />,
+      <OasisApp
+        layoutMode="full" initialSection={section} navigationKey={navigationKey} connected={connected}
+        transport={transport} externalSnapshot={effectiveSnapshot} hostActions={hostActions}
+      />,
       mountHandle.container,
     );
   };
 
-  const refreshSnapshot = async () => {
-    if (!open || !transport) return;
-    const seq = ++refreshSeq;
-    try {
-      const fresh = await transport.getSnapshot();
-      if (!open || seq !== refreshSeq || !fresh) return;
-      let freshJson = '';
-      try { freshJson = JSON.stringify(fresh); } catch {}
-      if (freshJson && freshJson === lastFreshJson) return;
-      lastFreshJson = freshJson;
-      liveSnapshot = fresh;
-      if (lastCtx) paint(lastCtx);
-    } catch {}
+  // Coalesce telemetry bursts without resetting a pending timer or starving slow RPCs.
+  const scheduleRefresh = (delay = 250) => {
+    if (!open) return;
+    if (refreshing) { refreshQueued = true; return; }
+    if (refreshTimer !== null) return;
+    refreshTimer = setTimeout(() => { refreshTimer = null; void refreshSnapshot(); }, delay);
   };
 
-  const scheduleRefresh = () => {
-    if (!open) return;
-    if (refreshTimer !== null) clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => { refreshTimer = null; if (open) void refreshSnapshot(); }, 250);
+  const refreshSnapshot = async () => {
+    const current = transport;
+    if (!open || !current) return;
+    if (refreshing) { refreshQueued = true; return; }
+    refreshing = true;
+    let repaint = false;
+    try {
+      const fresh = await current.getSnapshot();
+      if (current !== transport) return;
+      if (!fresh?.theme || !Array.isArray(fresh.sessions)) throw new Error('Invalid studio snapshot');
+      const freshJson = JSON.stringify(fresh);
+      repaint = !connected || freshJson !== lastFreshJson;
+      connected = true;
+      retryDelay = 1000;
+      if (repaint) { lastFreshJson = freshJson; liveSnapshot = fresh; }
+    } catch {
+      if (current !== transport) return;
+      repaint = connected;
+      connected = false;
+    } finally {
+      if (current === transport) {
+        refreshing = false;
+        if (refreshQueued || !connected) scheduleRefresh(connected ? 250 : retryDelay);
+        if (!connected) retryDelay = Math.min(30_000, retryDelay * 2);
+        refreshQueued = false;
+      }
+    }
+    if (repaint && lastCtx) paint(lastCtx);
   };
 
   const openPage = (sec?: string, syncUrl = true) => {
     if (!lastCtx || !lastCtx.doc.body) return;
-    if (sec) section = normalizeFullOasisSection(sec);
+    section = normalizeFullOasisSection(sec);
+    navigationKey += 1;
     lastCtx.floating.closeAll(false);
+    if (!open) prevFocus = captureActiveFocus(lastCtx.doc);
     open = true;
-    transport = createStageRpcTransport(lastCtx, { onMutated: () => scheduleRefresh() });
+    transport ??= createStageRpcTransport(lastCtx, { onMutated: () => scheduleRefresh() });
     if (!mountHandle || !mountHandle.host.isConnected) {
       mountHandle = lastCtx.anchors.mountShadowHost('native-page', lastCtx.doc.body, { css: NATIVE_PAGE_CSS });
     }
     if (!keyListener) {
-      keyListener = (e: KeyboardEvent) => { if (e.key === 'Escape' && open && !lastCtx?.floating.hasAnyOpen()) { e.preventDefault(); closePage(true); } };
-      lastCtx.doc.addEventListener('keydown', keyListener, true);
+      keyListener = (e) => {
+        if (!open || lastCtx?.floating.hasAnyOpen() || !canDismissNativePage(e)) return;
+        e.preventDefault();
+        closePage(true);
+      };
+      lastCtx.doc.addEventListener('keydown', keyListener);
     }
     if (!resizeListener) {
       resizeListener = () => { if (open && lastCtx) syncHostInsets(lastCtx); };
       lastCtx.win.addEventListener('resize', resizeListener);
     }
     bindLayoutObserver(lastCtx);
-    const preTop = computeNativePageTopPx(lastCtx.doc, lastCtx.win, lastKnownTopPx);
-    if (preTop > 0) lastKnownTopPx = preTop;
     if (syncUrl && routeRegistered && lastCtx.win.location?.pathname !== '/oasis') {
       try { void findHostRouter(lastCtx.doc)?.navigate({ to: '/oasis' }); } catch {}
     }
@@ -276,19 +274,28 @@ export function createNativePageModule(
     memoBaseSnapshot = null;
     memoEffectiveSnapshot = null;
     paint(lastCtx);
+    mountHandle.container.tabIndex = -1;
+    mountHandle.container.focus?.({ preventScroll: true });
+    if (refreshTimer !== null) { clearTimeout(refreshTimer); refreshTimer = null; }
     void refreshSnapshot();
   };
 
   const closePage = (syncUrl = true) => {
     if (!open) return;
     open = false;
-    refreshSeq += 1;
+    refreshing = false;
+    refreshQueued = false;
+    retryDelay = 1000;
+    connected = false;
+    liveSnapshot = null;
     if (refreshTimer !== null) { clearTimeout(refreshTimer); refreshTimer = null; }
     layoutRO?.disconnect();
     layoutRO = null;
-    if (keyListener && lastCtx) { lastCtx.doc.removeEventListener('keydown', keyListener, true); keyListener = null; }
+    if (keyListener && lastCtx) { lastCtx.doc.removeEventListener('keydown', keyListener); keyListener = null; }
     if (resizeListener && lastCtx) { lastCtx.win.removeEventListener('resize', resizeListener); resizeListener = null; }
     if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
+    if (syncUrl) restoreFocus(prevFocus);
+    prevFocus = null;
     transport = null;
     fallbackSnapshot = null;
     memoBaseSnapshot = null;
@@ -310,7 +317,7 @@ export function createNativePageModule(
     shouldEnable: () => true,
     mount(ctx) {
       lastCtx = ctx;
-      registerCtrl({ open: (sec) => openPage(sec, true), close: () => closePage(true), isOpen: () => open });
+      registerCtrl({ open: (sec) => openPage(sec, true), close: closePage, isOpen: () => open });
       tryRegisterRouterRoute(ctx);
       if (ctx.win.location?.pathname === '/oasis') openPage('live', false);
     },
@@ -333,7 +340,6 @@ export function createNativePageModule(
     },
     dispose() {
       closePage(false);
-      liveSnapshot = null;
       registerCtrl(null);
       lastCtx = null;
     },

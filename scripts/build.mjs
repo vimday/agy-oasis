@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Unified esbuild + native probe + plugin staging pipeline for `agy-oasis`.
- * Zero-external-dep bundles for Node >=22.13 / `agy-node` + browser UIs -> `dist/plugin/`.
+ * Zero-external-dep bundles for Node >=22.14.0 / `agy-node` + browser UIs -> `dist/plugin/`.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -9,6 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 14)) {
+  throw new Error(`Oasis requires Node.js >=22.14.0 or a compatible agy-node. Found ${process.version}.`);
+}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');

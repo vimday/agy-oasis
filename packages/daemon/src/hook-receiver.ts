@@ -294,6 +294,10 @@ export class HookReceiver {
 
   private dispatchCompanionActions(actions: TriggeredRuleAction[], session: LiveSessionTrack): void {
     const bridge = this.opts.audioBridge;
+    const scene = actions.findLast((item) => item.action.type === 'switchScene')?.action;
+    if (scene?.type === 'switchScene' && scene.scene !== this.opts.settings.getConfig().scene) {
+      this.opts.settings.applyScenePreset(scene.scene);
+    }
     if (!bridge || !bridge.isAvailable()) return;
     const cfg = this.opts.settings.getConfig();
 

@@ -100,7 +100,7 @@ export function parseAgyUsageJson(rawInput: string | Record<string, unknown>, no
     if (buckets.length > 0) {
       groups.push({ id: gid, label, buckets });
       const isGemini = /gemini/i.test(label) || /gemini/i.test(gid);
-      if (isGemini || !primary5h) {
+      if (isGemini || !primary5h || !primary7d) {
         for (const b of buckets) {
           const is5h = /5h|five/i.test(`${b.id} ${b.window}`);
           const isWeekly = /weekly|7d/i.test(`${b.id} ${b.window}`);
@@ -119,7 +119,9 @@ export function parseAgyUsageJson(rawInput: string | Record<string, unknown>, no
       const cols = line.split('\t');
       if (cols.length < 3 || !/gemini/i.test(cols[0])) continue;
       const label = cols[1].trim();
-      const pct = Number(cols[2].replace(/%/g, '').trim());
+      const rawPct = cols[2].replace(/%/g, '').trim();
+      if (!rawPct) continue;
+      const pct = Number(rawPct);
       if (!Number.isFinite(pct)) continue;
       const remaining = Math.max(0, Math.min(1, pct / 100));
       const isWeekly = /weekly|7d/i.test(label);
@@ -269,7 +271,8 @@ export class OfficialQuotaService {
   private hydrateFromDb(): void {
     if (!this.db) return;
     const snapshots = this.db.listQuotaSnapshots();
-    const match = snapshots.find((s) => s.accountEmail === this.accountEmail) ?? snapshots[0];
+    const match = snapshots.find((s) => s.accountEmail === this.accountEmail)
+      ?? (this.accountEmail === '__official__' ? snapshots[0] : undefined);
     if (match?.official && typeof match.official === 'object') {
       const candidate = match.official as unknown as QuotaSnapshot;
       if (typeof candidate.fetchedAt === 'number' && !hasExpiredResetWindow(candidate)) {
@@ -280,7 +283,7 @@ export class OfficialQuotaService {
   }
 
   getLatest(): QuotaSnapshot | null {
-    return this.latest ? structuredClone(this.latest) : null;
+    return this.latest && !hasExpiredResetWindow(this.latest) ? structuredClone(this.latest) : null;
   }
 
   shouldRefreshOnFocus(nowMs = Date.now()): boolean {
@@ -330,12 +333,12 @@ export class OfficialQuotaService {
       } catch {
         this.lastFailureAt = Date.now();
         return this.getLatest();
-      } finally {
-        if (this.inFlight === job) this.inFlight = null;
       }
     };
 
-    const job = run();
+    const job = run().finally(() => {
+      if (this.inFlight === job) this.inFlight = null;
+    });
     this.inFlight = job;
     return job;
   }

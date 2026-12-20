@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
-import { studioApi } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconTrash } from './Icons.js';
 
@@ -10,14 +10,13 @@ interface PowerAccountsProxySectionProps {
   onStatus: (msg: string) => void;
   showAccounts: boolean;
   showProxy: boolean;
-  relaunchLabel: string;
-  resetSignal: string;
   t: TranslatorFn;
 }
 
 export function PowerAccountsProxySection({
-  snapshot, onLocalPatch, onStatus, showAccounts, showProxy, relaunchLabel, resetSignal, t,
+  snapshot, onLocalPatch, onStatus, showAccounts, showProxy, t,
 }: PowerAccountsProxySectionProps) {
+  const studioApi = useStudioApi();
   const [captureLabel, setCaptureLabel] = useState('');
   const [captureEmail, setCaptureEmail] = useState('');
   const [proxyUrl, setProxyUrl] = useState(snapshot.proxy.url);
@@ -30,7 +29,6 @@ export function PowerAccountsProxySection({
   const proxyDirtyRef = useRef(false);
   const acctDirtyRef = useRef(false);
 
-  useEffect(() => { setConfirmDeleteAcctId(null); }, [resetSignal]);
 
   useEffect(() => {
     if (proxyDirtyRef.current) return;
@@ -278,17 +276,6 @@ export function PowerAccountsProxySection({
               }}
             >
               HTTP/2: {disableHttp2 ? t('oasis.state.off', 'Off') : t('oasis.power.auto', 'Auto')}
-            </button>
-            <button
-              type="button"
-              class="oasis-btn sm"
-              onClick={() => {
-                void studioApi.relaunch()
-                  .then((r) => onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')))
-                  .catch((err) => onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed')));
-              }}
-            >
-              {relaunchLabel}
             </button>
           </div>
         </section>

@@ -7,7 +7,7 @@
 > **Oasis System for Antigravity** — 面向 **Antigravity Desktop App** 与 **`agy` CLI** 的原生零空转一体化插件系统：融合严格只读的双端遥测、无侵入原生亮暗主题与 7 套 OKLCH 预设、支持中文输入法的 10 首逐键名曲钢琴与互动舞台、全局 `/oasis` 指挥中心与全套工程效率工具。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](./LICENSE)
-[![Node >= 22.13](https://img.shields.io/badge/Node-%3E%3D22.13-339933.svg)](https://nodejs.org/)
+[![Node >= 22.14.0](https://img.shields.io/badge/Node-%3E%3D22.14.0-339933.svg)](https://nodejs.org/)
 [![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Native%20Plugin-4FD1B8.svg)](./plugin/plugin.json)
 
 ---
@@ -57,12 +57,25 @@
 | `prelude-c` | 巴赫 · C大调前奏曲 |
 | `gnossienne` | 萨蒂 · 格诺辛第一号 |
 
-### 4. 全局 `/oasis` 指挥中心、快捷命令面板与每日专注总结
+### 4. Oasis 工作室与快捷键
 
-- **全局 `/oasis` 指挥中心**：原生侧边栏入口与全屏路由，统一汇聚桌面端 + `agy` CLI + 外部 ACP 会话、实时活跃子代理、活动热力图、可搜索请求浏览器、OKLCH 主题工坊、钢琴试弹工坊与全套工程能力。
-- **快捷命令面板（`Alt+Shift+K`）**：纯键盘秒切场景、主题、可视化器、曲目、语言、执行 `/compact`、导出 Markdown 或复制每日总结。
-- **每日专注总结（Daily Focus Recap）**：在 `/oasis`、Companion、MCP `oasis_focus_recap` 或 `agy-oasis recap` 一键生成可直接粘贴分享的 Markdown 专注日报。
-- **快捷键**：`Alt+Shift+K` 快捷命令面板 · `Alt+Shift+O` 快捷浮层 · `Alt+Shift+M` 静音切换 · `Alt+Shift+E` 提示词增强。
+在 Antigravity 左侧边栏点击「绿洲」打开 `/oasis`。完整面板和侧边面板共用四个主页面和一组设置。窗口较窄时，点「设置」后用下拉菜单切换分类。
+
+| 页面 | 可以做什么 |
+| :--- | :--- |
+| **概览** | 查看 App、CLI 和 ACP 会话、子代理、上下文用量、剩余额度和今日专注时长。 |
+| **用量** | 按来源、模型或异常标记筛选最近 150 条请求，查看近 35 天的活跃热力图，复制 Markdown 格式的每日总结。 |
+| **外观** | 预览主题、调整配色、编辑自定义 CSS。开启「将主题应用到 Antigravity」后，应用界面也会换色。 |
+| **舞台** | 选择场景、试奏钢琴、调整音效与动效、选择伙伴。 |
+| **设置** | 在「通用」里调整语言、币种和底部工具栏。其他分类可管理账号、代理、同步、AI 助手、文件预览、扩展包、自动化和诊断。 |
+
+**每日总结**汇总本地时间零点以来记录的全部请求，不受筛选条件和 150 条展示上限影响。也可运行 `agy-oasis recap` 或调用 MCP 工具 `oasis_focus_recap` 获取。
+
+- 在工作室顶部搜索 `WebDAV`、`CSS` 或「日报」等关键词，用 `↑` / `↓` 选择页面，按 `Enter` 打开，按 `Esc` 清空搜索。
+- 在 Antigravity 按 `Alt+Shift+K` 打开命令面板，可跳转页面、切换 App 会话、执行 `/compact` 或导出 Markdown。
+- 点击底部额度指示器或按 `Alt+Shift+O` 打开快捷浮层，可切换场景、开关声音、刷新额度或前往「舞台」。按 `Alt+Shift+M` 切换静音，按 `Alt+Shift+E` 润色提示词。
+
+想先**离线体验**工作室，可以在仓库目录依次执行 `npm install` 和 `npm run preview:studio`，用浏览器打开 `dist/studio-preview.html`。预览使用模拟数据，无需安装插件。
 
 ### 5. Antigravity App + `agy` CLI 双端无缝融合
 
@@ -81,7 +94,7 @@
 
 ## 安装与构建
 
-前置要求：**Node.js >= 22.13**（安装脚本同时会自动探测 Antigravity 内置的 `agy-node`）。
+Oasis 需要 **Node.js >= 22.14.0**。安装脚本也会检测 Antigravity 内置的 `agy-node`。
 
 > **重要提示**：请始终通过 `scripts/install.sh` 或 `scripts/install.ps1` 从构建产物 **`dist/plugin/`** 安装（切勿直接复制未构建的 `plugin/` 源码目录）。
 
@@ -117,23 +130,23 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 ## `agy-oasis` CLI 命令参考
 
-安装后即可直接运行 `agy-oasis <command>`（包装脚本自动绑定检测到的 Node 22.13+ 或 `agy-node`）：
+安装后运行 `agy-oasis --help` 查看命令分组。使用 `agy-oasis <command> --help` 或 `agy-oasis help <command>` 查看具体选项，例如 `agy-oasis piano --help`。
 
 | 命令 | 说明 |
 | :--- | :--- |
-| `agy-oasis status [--json]` | 输出简洁状态栏信息，适用于 `tmux` / `zsh` / Ghostty |
-| `agy-oasis tui [--once]` | 启动实时 ANSI 终端仪表盘（状态球、活跃会话、上下文与配额） |
+| `agy-oasis status [--json]` | 输出一行终端状态，JSON 包含 5 小时和 7 天的剩余额度。 |
+| `agy-oasis tui [--once] [--no-color]` | 查看上下文、额度和近期活动。按 `1` / `2` / `3` 切换静谧、工作台或舞台，`m` 切换静音，`q` 退出。`--once` 输出一次快照，管道默认只输出一帧纯文本。 |
 | `agy-oasis scene [zen\|studio\|stage]` | 查看或切换三档渐进场景预设 |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | 查看或设置 13 语言界面偏好 |
-| `agy-oasis piano [melody\|keymap\|<track>\|repeat\|queue\|spacewalk\|cyberpunk\|mute\|unmute]` | 配置演奏模式、10 首名曲、单曲循环/连播、舞台可视化器或静音 |
+| `agy-oasis piano [option] [--json]` | 选曲、切换打字演奏模式、循环方式或动效。使用 `mute` 或 `unmute` 控制声音。 |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | 查看/切换 7 套 OKLCH 主题或开关宿主主题注入 |
 | `agy-oasis recap [--json]` | 输出今日可直接粘贴的 Markdown 每日专注总结（或 JSON） |
-| `agy-oasis usage [--days N] [--json]` | 查看跨 App + CLI + ACP 用量、缓存命中率与 16 币种成本参考 |
-| `agy-oasis journal [--days N] [--json]` | 查看专注计时器记录与每日生态盆景里程碑 |
-| `agy-oasis packs` | 列出与校验 `~/.gemini/oasis/packs/` 下的 Oasis 开放扩展包 |
+| `agy-oasis usage [--days N] [--json]` | 汇总过去 N × 24 小时的 Token 用量、缓存命中率和估算费用，默认 7 天。 |
+| `agy-oasis journal [--days N] [--json]` | 查看含今天在内的 N 个本地自然日的专注与活动记录，默认 7 天。 |
+| `agy-oasis packs [--json]` | 列出并校验已安装的扩展包。使用 `agy-oasis packs import-prismpet [dir]` 导入精灵图。 |
 | `agy-oasis install` | 调用跨平台安装脚本 |
 | `agy-oasis uninstall [--purge]` | 卸载插件（加 `--purge` 一并清除 `~/.gemini/oasis/`） |
-| `agy-oasis doctor [--json]` | 检查 Node 运行时、`oasis.db`、`hooks.sock` / `spool.jsonl`、CDP 与原生探针 |
+| `agy-oasis doctor [--verbose] [--json]` | 检查 Node、数据库、Hook 和侧边服务。加 `-v` 查看实时诊断。 |
 | `agy-oasis validate [dir] [--json]` | 校验插件清单与构建产物完整性 |
 
 ---

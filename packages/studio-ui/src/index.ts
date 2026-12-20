@@ -1,3 +1,4 @@
+export { STUDIO_DESTINATIONS, normalizeStudioSection } from './navigation.js';
 export { OasisApp, OasisStudioApp, type OasisAppProps, type TranslatorFn } from './App.js';
 export { mountStudioUi } from './mount.js';
 export { STUDIO_CSS, STUDIO_STYLES } from './styles.js';

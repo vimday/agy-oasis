@@ -1,21 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  InstrumentArchetypeSchema,
   LocalePreferenceSchema,
-  PianoMelodyLoopModeSchema,
-  PianoMelodyTrackSchema,
-  PianoModeSchema,
-  PianoTypingModeSchema,
   ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
-import {
-  deleteCustomCssTheme,
-  listCustomCssThemes,
-  loadThemeCss,
-  resetBuiltinThemeCss,
-  upsertThemeCss,
-} from '@agy-oasis/theme-engine/node.js';
+import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
+import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
 import { saveStudioRules } from './rpc/rules-helper.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
@@ -25,12 +15,21 @@ export async function handleConfigAndThemeRoutes(
   url: URL,
   ctx: SidecarRouteContext,
 ): Promise<boolean> {
+  if (req.method === 'POST' && url.pathname === '/api/settings/reload') {
+    // CLI has already committed its change. Never replay a stale preset over newer edits.
+    ctx.settings.reloadConfig();
+    ctx.scheduleBroadcastDiff();
+    ctx.broadcastStage();
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/scene') {
     const body = await readJsonBody(req);
     const parsed = ScenePresetSchema.safeParse(body.scene);
     if (!parsed.success) { sendJson(res, 400, { ok: false, error: 'invalid scene' }); return true; }
     ctx.settings.applyScenePreset(parsed.data);
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, scene: parsed.data });
     return true;
@@ -43,7 +42,7 @@ export async function handleConfigAndThemeRoutes(
     const updated = ctx.settings.updateConfig({
       locale: { ...(parsedLang?.success ? { locale: parsedLang.data } : {}), ...(typeof body.translateHostUi === 'boolean' ? { translateHostUi: body.translateHostUi } : {}) },
     });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, locale: updated.locale });
     return true;
@@ -57,26 +56,9 @@ export async function handleConfigAndThemeRoutes(
     if (typeof body.voice === 'string') sensory.acousticEngine = body.voice === 'grand' ? 'native-grand' : body.voice;
     if (typeof body.volume === 'number') sensory.volume = Math.max(0, Math.min(1, body.volume));
     if (typeof body.harmonicScale === 'string') sensory.harmonicScale = body.harmonicScale;
-    if (typeof body.pianoMode === 'string') {
-      const parsedMode = PianoModeSchema.safeParse(body.pianoMode);
-      if (parsedMode.success) sensory.pianoMode = parsedMode.data;
-    }
-    if (typeof body.pianoTypingMode === 'string') {
-      const parsedTyping = PianoTypingModeSchema.safeParse(body.pianoTypingMode);
-      if (parsedTyping.success) sensory.pianoTypingMode = parsedTyping.data;
-    }
-    if (typeof body.pianoMelodyTrack === 'string') {
-      const parsedTrack = PianoMelodyTrackSchema.safeParse(body.pianoMelodyTrack);
-      if (parsedTrack.success) sensory.pianoMelodyTrack = parsedTrack.data;
-    }
-    if (typeof body.pianoMelodyLoop === 'string') {
-      const parsedLoop = PianoMelodyLoopModeSchema.safeParse(body.pianoMelodyLoop);
-      if (parsedLoop.success) sensory.pianoMelodyLoop = parsedLoop.data;
-    }
-    if (typeof body.entityMode === 'string') sensory.entityMode = body.entityMode;
-    if (typeof body.instrumentArchetype === 'string') {
-      const parsedArch = InstrumentArchetypeSchema.safeParse(body.instrumentArchetype);
-      if (parsedArch.success) sensory.instrumentArchetype = parsedArch.data;
+    // Keep enum validation atomic. A single invalid field fails the whole edit.
+    for (const field of ['pianoMode', 'pianoTypingMode', 'pianoMelodyTrack', 'pianoMelodyLoop', 'entityMode', 'instrumentArchetype']) {
+      if (body[field] !== undefined) sensory[field] = body[field];
     }
     if (typeof body.origamiForm === 'string') sensory.origamiForm = body.origamiForm;
     if (typeof body.activeEntityPackId === 'string' || body.activeEntityPackId === null) {
@@ -144,8 +126,7 @@ export async function handleConfigAndThemeRoutes(
     }
 
     const updated = ctx.settings.updateConfig(patch);
-    ctx.audioBridge.setEnabled(updated.sensory.nativeAudioBridge);
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, config: updated });
     return true;
@@ -153,7 +134,7 @@ export async function handleConfigAndThemeRoutes(
 
   if (req.method === 'POST' && url.pathname === '/api/theme') {
     const body = await readJsonBody(req);
-    const parsedPreset = typeof body.preset === 'string' ? ThemePresetIdSchema.safeParse(body.preset) : null;
+    const preset = body.preset === undefined ? undefined : ThemePresetIdSchema.parse(body.preset);
     const updated = body.resetToNative === true
       ? ctx.settings.updateConfig({ theme: { resetToNative: true } })
       : (() => {
@@ -162,6 +143,7 @@ export async function handleConfigAndThemeRoutes(
           if (typeof body.surfaceHue === 'number') p.surfaceHue = body.surfaceHue;
           if (typeof body.chroma === 'number') p.accentChroma = body.chroma;
           if (typeof body.lightness === 'number') p.baseL = body.lightness;
+          if (typeof body.stepDeltaL === 'number') p.stepDeltaL = body.stepDeltaL;
           if (typeof body.contrast === 'number') p.contrast = body.contrast;
           if (typeof body.surfaceChroma === 'number') p.surfaceChroma = body.surfaceChroma;
           if (typeof body.warmth === 'number') p.warmth = body.warmth;
@@ -173,13 +155,13 @@ export async function handleConfigAndThemeRoutes(
               ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
               ...(typeof body.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: body.borderBeamEnabled } : {}),
               ...(typeof body.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: body.perimeterRingEnabled } : {}),
-              ...(parsedPreset?.success ? { preset: parsedPreset.data } : {}),
+              ...(preset ? { preset } : {}),
               ...(typeof body.customCssTheme === 'string' ? { customCssThemeId: body.customCssTheme } : {}),
               ...(Object.keys(p).length ? { params: p } : {}),
             },
           });
         })();
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, theme: updated.theme });
     return true;
@@ -187,10 +169,10 @@ export async function handleConfigAndThemeRoutes(
 
   if (url.pathname === '/api/theme/css') {
     if (req.method === 'GET') {
-      const themeId = url.searchParams.get('id') || ctx.settings.getConfig().theme.customCssThemeId || 'default';
+      const theme = ctx.settings.getConfig().theme;
+      const themeId = url.searchParams.get('id') || theme.customCssThemeId || theme.params.customCssThemeId || 'default';
       const loaded = loadThemeCss(ctx.paths.themePacksDir, themeId);
-      const themes = listCustomCssThemes(ctx.paths.themePacksDir);
-      sendJson(res, 200, { ok: true, themeId: loaded.themeId, css: loaded.css, themes });
+      sendJson(res, 200, { ok: true, themeId: loaded.themeId, css: loaded.css, themes: loaded.themes });
       return true;
     }
     if (req.method === 'POST') {
@@ -198,19 +180,16 @@ export async function handleConfigAndThemeRoutes(
       const themeId = typeof body.themeId === 'string' && body.themeId.trim() ? body.themeId.trim() : 'custom';
       const css = typeof body.css === 'string' ? body.css : '';
       const name = typeof body.name === 'string' ? body.name : undefined;
-      const saved = body.reset
-        ? resetBuiltinThemeCss(ctx.paths.themePacksDir, themeId)
-        : upsertThemeCss(ctx.paths.themePacksDir, themeId, css, name);
-      if (saved.ok) ctx.settings.updateConfig({ theme: { customCssThemeId: themeId } });
-      ctx.broadcastDiff(ctx.buildSnapshot());
+      const saved = saveStudioCss(ctx, { id: themeId, css, name, reset: body.reset === true });
+      ctx.scheduleBroadcastDiff();
       ctx.broadcastStage();
       sendJson(res, saved.ok ? 200 : 400, saved);
       return true;
     }
     if (req.method === 'DELETE') {
       const themeId = url.searchParams.get('id') || '';
-      const removed = deleteCustomCssTheme(ctx.paths.themePacksDir, themeId);
-      ctx.broadcastDiff(ctx.buildSnapshot());
+      const removed = deleteStudioCss(ctx, themeId);
+      ctx.scheduleBroadcastDiff();
       ctx.broadcastStage();
       sendJson(res, removed.ok ? 200 : 400, removed);
       return true;
@@ -220,7 +199,7 @@ export async function handleConfigAndThemeRoutes(
   if (req.method === 'POST' && url.pathname === '/api/rules') {
     const body = await readJsonBody(req);
     const resObj = saveStudioRules(ctx.packs, ctx.rulesEngine, body.rules);
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, 200, resObj);
     return true;
   }

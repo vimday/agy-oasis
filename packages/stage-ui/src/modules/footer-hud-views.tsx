@@ -1,4 +1,4 @@
-import { formatCompactTokens, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
+import { formatCompactTokens, formatResetCountdown, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext } from '../types.js';
 
@@ -22,21 +22,11 @@ export function resolveCountdownUnits(t: StageRuntimeContext['t']): QuotaCountdo
   };
 }
 
-export function formatQuotaCountdown(isoStr: string | null | undefined, units?: QuotaCountdownUnits): string {
-  if (!isoStr) return '';
-  const targetMs = Date.parse(isoStr);
-  if (Number.isNaN(targetMs)) return '';
-  const diffSec = Math.floor((targetMs - Date.now()) / 1000);
-  const dU = units?.d ?? 'd';
-  const hU = units?.h ?? 'h';
-  const mU = units?.m ?? 'm';
-  if (diffSec <= 0) return units?.resetting ?? 'resetting';
-  const days = Math.floor(diffSec / 86400);
-  const hrs = Math.floor((diffSec % 86400) / 3600);
-  const mins = Math.max(1, Math.floor((diffSec % 3600) / 60));
-  if (days > 0) return hrs > 0 ? `${days}${dU}${hrs}${hU}` : `${days}${dU}`;
-  if (hrs > 0) return mins > 0 ? `${hrs}${hU}${mins}${mU}` : `${hrs}${hU}`;
-  return `${mins}${mU}`;
+export function formatQuotaCountdown(
+  isoStr: string | null | undefined, units?: QuotaCountdownUnits, nowMs = Date.now(),
+): string {
+  if (!isoStr || !Number.isFinite(Date.parse(isoStr))) return '';
+  return formatResetCountdown(isoStr, nowMs, units)?.replace(' ', '') ?? units?.resetting ?? 'resetting';
 }
 
 /**
@@ -138,7 +128,7 @@ export function ContextBreakdownPopover({
   cacheHistory: readonly number[];
   pos: ClampedPopoverRect;
   t: StageRuntimeContext['t'];
-  onCompact: () => void;
+  onCompact?: () => void;
 }) {
   const style = {
     left: `${pos.left}px`,
@@ -148,9 +138,9 @@ export function ContextBreakdownPopover({
 
   if (!ctxData || ctxData.totalTokens <= 0) {
     return (
-      <div class="oasis-ctx-pop" style={style} role="dialog" aria-label={t('oasis.telemetry.context')}>
+      <div class="oasis-ctx-pop" style={style} role="dialog" tabIndex={-1} aria-label={t('oasis.telemetry.context')}>
         <div class="oasis-ctx-row">
-          <strong>{t('oasis.telemetry.context')} · 0%</strong>
+          <strong>{t('oasis.telemetry.context')}</strong>
         </div>
         <div class="oasis-meta">
           <span>{t('oasis.hud.ctxEmpty')}</span>
@@ -169,7 +159,7 @@ export function ContextBreakdownPopover({
   ];
 
   return (
-    <div class="oasis-ctx-pop" style={style} role="dialog" aria-label={t('oasis.telemetry.context')}>
+    <div class="oasis-ctx-pop" style={style} role="dialog" tabIndex={-1} aria-label={t('oasis.telemetry.context')}>
       <div class="oasis-ctx-row">
         <strong>{t('oasis.telemetry.context')} {Math.round(ctxData.usagePct)}%</strong>
         <span>{t('oasis.hud.ctxUsed')}: {formatTokenCount(ctxData.totalTokens)} / {formatTokenCount(ctxData.maxTokens)}</span>
@@ -194,9 +184,11 @@ export function ContextBreakdownPopover({
       {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} />}
       <div class="oasis-ctx-row">
         <span style={{ opacity: 0.72 }}>{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
-        <button type="button" class="oasis-compact-chip" onClick={onCompact} title={t('oasis.hud.compactTooltip')}>
-          {t('oasis.telemetry.compactNow')}
-        </button>
+        {onCompact && (
+          <button type="button" class="oasis-compact-chip" onClick={onCompact} title={t('oasis.hud.compactTooltip')}>
+            {t('oasis.telemetry.compactNow')}
+          </button>
+        )}
       </div>
     </div>
   );

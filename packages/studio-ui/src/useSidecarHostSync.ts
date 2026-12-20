@@ -1,10 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { parseColorIsDark } from '@agy-oasis/theme-engine';
-import {
-  fetchStudioSnapshot,
-  studioApi,
-  subscribeStudioStream,
-} from './api-client.js';
+import { subscribeStudioStream } from './api-client.js';
+import type { StudioTransport } from './transport.js';
 import {
   detectHostDarkMode,
   isSafeHostCssVar,
@@ -15,9 +12,9 @@ import type { StudioSnapshot } from './types.js';
 
 interface UseSidecarHostSyncOptions {
   enabled: boolean;
+  transport: StudioTransport;
   effectiveLang: string;
   hostAppearance: StudioSnapshot['hostAppearance'];
-  onSnapshot: (snap: StudioSnapshot) => void;
   onPatch: (patch: Partial<StudioSnapshot>) => void;
   onConnected: (live: boolean) => void;
   onWorkspaces: (uris: string[]) => void;
@@ -29,7 +26,7 @@ interface UseSidecarHostSyncOptions {
  * Automatically inert when `OasisApp` runs embedded in `layoutMode="full"`.
  */
 export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
-  const { enabled, effectiveLang, hostAppearance, onSnapshot, onPatch, onConnected, onWorkspaces } = opts;
+  const { enabled, transport, effectiveLang, hostAppearance, onPatch, onConnected, onWorkspaces } = opts;
   const [hostDark, setHostDark] = useState<boolean>(() =>
     typeof hostAppearance?.isDark === 'boolean' ? hostAppearance.isDark : detectHostDarkMode(),
   );
@@ -147,10 +144,7 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     htmlMo?.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-color-scheme'] });
 
     let alive = true;
-    void fetchStudioSnapshot()
-      .then((fresh) => { if (alive) { onSnapshot(fresh); onConnected(true); } })
-      .catch(() => { if (alive) onConnected(false); });
-
+    // Both SSE init and the first polling tick supply a complete snapshot.
     const unsubStream = subscribeStudioStream(
       (patch) => { if (alive) onPatch(patch); },
       (isLive) => { if (alive) onConnected(isLive); },
@@ -159,7 +153,7 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     const syncWorkspaces = (uris: string[]) => {
       if (!alive) return;
       onWorkspaces(uris);
-      if (uris.length) void studioApi.pushWorkspaces(uris).catch(() => {});
+      if (uris.length) void transport.pushWorkspaces(uris).catch(() => {});
     };
     if (typeof window.sidecar?.getWorkspaceUris === 'function') {
       void window.sidecar.getWorkspaceUris().then(syncWorkspaces).catch(() => {});
@@ -178,7 +172,7 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
       unsubStream();
       unsubWorkspace();
     };
-  }, [enabled]);
+  }, [enabled, transport]);
 
   return hostDark;
 }

@@ -1,5 +1,5 @@
 import {
-  OASIS_PROTOCOL_VERSION,
+  CURRENCY_META, CurrencyCodeSchema, OASIS_PROTOCOL_VERSION,
   type DiagnosticCategory,
   type DiagnosticsSnapshot,
 } from '@agy-oasis/protocol/browser';
@@ -13,43 +13,37 @@ import {
 } from './transport.js';
 import type { RuleEntry, ScenePreset, StudioSnapshot, ThemeParams } from './types.js';
 
-export const CURRENCIES = [
-  'USD', 'CNY', 'EUR', 'GBP', 'JPY', 'KRW', 'TWD', 'HKD',
-  'SGD', 'AUD', 'CAD', 'CHF', 'INR', 'BRL', 'RUB', 'VND',
-] as const;
+export const CURRENCIES = CurrencyCodeSchema.options;
 
 export function createDefaultSnapshot(): StudioSnapshot {
   return {
     scene: 'zen',
-    muted: false,
-    voice: 'felt',
+    muted: true,
+    voice: 'off',
     currency: 'USD',
-    fxRates: {
-      USD: 1, CNY: 7.24, EUR: 0.92, GBP: 0.79, JPY: 154, KRW: 1380, TWD: 32.3, HKD: 7.81,
-      SGD: 1.34, AUD: 1.53, CAD: 1.39, CHF: 0.88, INR: 84.1, BRL: 5.78, RUB: 96.5, VND: 25300,
-    },
+    fxRates: Object.fromEntries(CURRENCIES.map((code) => [code, CURRENCY_META[code].fallback])),
     language: 'auto',
     translateHostUi: false,
     hudShowExportMd: false,
     hudShowCompactButton: false,
     activeOrbState: 'idle',
     sensory: {
-      volume: 0.55, scale: 'Dmaj9', pianoMode: 'piano', pianoTypingMode: 'melody',
+      volume: 0.55, scale: 'Dmaj9', pianoMode: 'off', pianoTypingMode: 'melody',
       pianoMelodyTrack: 'nocturne', pianoMelodyLoop: 'repeat',
-      entityMode: 'instrument', instrumentArchetype: 'orbital-core', origamiForm: 'cat',
-      activeEntityPackId: null, borderBeam: true, perimeterRing: true,
+      entityMode: 'off', instrumentArchetype: 'orbital-core', origamiForm: 'cat',
+      activeEntityPackId: null, borderBeam: false, perimeterRing: false,
       desktopRelay: false, nativeAudioAvailable: false, screenMirrored: false,
     },
     prismpetDefaultDir: null,
     sessions: [],
     quota: {
-      accountLabel: 'Active Plan', planKind: 'consumer', fiveHourRemaining: 0.86,
-      sevenDayRemaining: 0.72, sevenDayPaceExpected: 0.65, buckets: [], updatedAt: Date.now(),
+      accountLabel: 'unknown', planKind: 'unknown', fiveHourRemaining: null,
+      sevenDayRemaining: null, sevenDayPaceExpected: null, buckets: [], updatedAt: 0,
     },
     requests: [],
     heatmap: [],
     chronometer: {
-      todayMinutes: 0, dailyGoalMinutes: 120, streakDays: 1,
+      todayMinutes: 0, dailyGoalMinutes: 120, streakDays: 0,
       terrariumStage: 1, terrariumLabel: 'Sprouting Moss', completedTasks: 0,
     },
     theme: {
@@ -264,13 +258,17 @@ export function subscribeStudioStream(
   let sseUpgradeTimer: ReturnType<typeof setTimeout> | null = null;
   let retryDelayMs = 1000;
   let disposed = false;
+  let epoch = 0;
+  let startup: ReturnType<typeof setTimeout> | undefined;
 
   const isStubbedOrigin = () => typeof EventSource === 'undefined' || window.location?.protocol === 'blob:';
   const stopPolling = () => {
+    epoch++;
     if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
     if (sseUpgradeTimer !== null) { clearTimeout(sseUpgradeTimer); sseUpgradeTimer = null; }
   };
   const closeSse = () => {
+    clearTimeout(startup);
     if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
     if (es) { es.close(); es = null; }
   };
@@ -278,11 +276,15 @@ export function subscribeStudioStream(
   const startPolling = (allowSseRecovery = true) => {
     if (disposed || pollTimer !== null) return;
     closeSse();
+    const generation = ++epoch;
+    let pending = false;
     const tick = () => {
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || pending) return;
+      pending = true;
       void fetchStudioSnapshot()
-        .then((snap) => { if (!disposed) { onStatus?.(true); onPatch(snap); } })
-        .catch(() => { if (!disposed) onStatus?.(false); });
+        .then((snap) => { if (!disposed && generation === epoch) { onStatus?.(true); onPatch(snap); } })
+        .catch(() => { if (!disposed && generation === epoch) onStatus?.(false); })
+        .finally(() => { pending = false; });
     };
     tick();
     pollTimer = setInterval(tick, 3000);
@@ -301,14 +303,18 @@ export function subscribeStudioStream(
     closeSse();
     try { es = new EventSource(buildAuthedUrl('/api/events')); } catch { startPolling(true); return; }
     if (es.readyState === 2) { startPolling(false); return; }
-    es.onopen = () => { retryDelayMs = 1000; stopPolling(); onStatus?.(true); };
+    // Some embedded hosts expose an EventSource stub that never emits an init frame.
+    const stream = es;
+    startup = setTimeout(() => { if (es === stream) startPolling(true); }, 3500);
     es.onmessage = (evt) => {
+      if (es !== stream || disposed) return;
       try {
         const msg = JSON.parse(evt.data) as { payload?: Partial<StudioSnapshot> };
-        if (msg.payload) { onStatus?.(true); onPatch(msg.payload); }
+        if (msg.payload) { clearTimeout(startup); retryDelayMs = 1000; onStatus?.(true); onPatch(msg.payload); }
       } catch {}
     };
     es.onerror = () => {
+      if (es !== stream) return;
       closeSse();
       if (disposed || document.hidden) return;
       if (retryDelayMs >= 4000) { startPolling(true); return; }

@@ -25,7 +25,7 @@ find_node() {
   for bin in "${candidates[@]}"; do
     if [[ -x "${bin}" ]]; then
       local ver
-      ver="$("${bin}" -p "const [a,b]=process.versions.node.split('.').map(Number); (a>22||(a===22&&b>=13))?'ok':'old'" 2>/dev/null || echo "old")"
+      ver="$("${bin}" -p "const [a,b]=process.versions.node.split('.').map(Number); (a>22||(a===22&&b>=14))?'ok':'old'" 2>/dev/null || echo "old")"
       if [[ "${ver}" == "ok" ]]; then
         echo "${bin}"
         return 0
@@ -37,7 +37,7 @@ find_node() {
 
 NODE_BIN="$(find_node || true)"
 if [[ -z "${NODE_BIN}" ]]; then
-  echo "[agy-oasis] Error: Node.js >= 22.13 (or Antigravity agy-node) is required." >&2
+  echo "[agy-oasis] Error: Node.js >= 22.14.0 (or Antigravity agy-node) is required." >&2
   exit 1
 fi
 echo "[agy-oasis] Using Node runtime: ${NODE_BIN} ($("${NODE_BIN}" -v))"
@@ -152,7 +152,7 @@ if [[ -x "${NATIVE_HOOK}" ]]; then
   fi
 fi
 
-# Rewrite manifest runtimes from bare `node` to the detected >=22.13 runtime so
+# Rewrite manifest runtimes from bare `node` to the detected >=22.14.0 runtime so
 # Antigravity can launch the sidecar/MCP server even when agy-node is not on PATH.
 "${NODE_BIN}" -e '
   const fs = require("node:fs");

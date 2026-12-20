@@ -5,7 +5,7 @@ import {
   type QuotaSnapshot,
 } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager } from '@agy-oasis/store';
-import { buildUsageSummary } from '@agy-oasis/telemetry';
+import { buildUsageSummary, ExchangeRateCache, FocusChronometer, OfficialQuotaService } from '@agy-oasis/telemetry';
 import type { McpToolCallResult } from './mcp-tool-defs.js';
 
 export function formatLocalDateKey(date = new Date()): string {
@@ -16,25 +16,11 @@ function resolveQuotaHeadroom(
   db: OasisDb,
   getQuotaSnapshot?: () => QuotaSnapshot | null,
 ): { quota5hRemainingPct: number | null; quota7dRemainingPct: number | null; quotaSummary: string | null } {
-  const live = getQuotaSnapshot?.();
-  if (live) {
-    return {
-      quota5hRemainingPct: live.primary5h ? Math.round(live.primary5h.remainingFraction * 100) : null,
-      quota7dRemainingPct: live.primary7d ? Math.round(live.primary7d.remainingFraction * 100) : null,
-      quotaSummary: live.summaryText ?? null,
-    };
-  }
-  const stored = db.listQuotaSnapshots()[0];
-  if (!stored) return { quota5hRemainingPct: null, quota7dRemainingPct: null, quotaSummary: null };
-  const buckets = Array.isArray(stored.buckets)
-    ? (stored.buckets as Array<{ window?: string; remainingFraction?: number }>)
-    : [];
-  const b5 = buckets.find((b) => b.window === '5h' && typeof b.remainingFraction === 'number');
-  const b7 = buckets.find((b) => (b.window === '7d' || b.window === 'weekly') && typeof b.remainingFraction === 'number');
+  const quota = getQuotaSnapshot ? getQuotaSnapshot() : new OfficialQuotaService({ db, binaryPath: null }).getLatest();
   return {
-    quota5hRemainingPct: b5 && typeof b5.remainingFraction === 'number' ? Math.round(b5.remainingFraction * 100) : null,
-    quota7dRemainingPct: b7 && typeof b7.remainingFraction === 'number' ? Math.round(b7.remainingFraction * 100) : null,
-    quotaSummary: null,
+    quota5hRemainingPct: quota?.primary5h ? Math.round(quota.primary5h.remainingFraction * 100) : null,
+    quota7dRemainingPct: quota?.primary7d ? Math.round(quota.primary7d.remainingFraction * 100) : null,
+    quotaSummary: quota?.summaryText ?? null,
   };
 }
 
@@ -48,33 +34,32 @@ export function buildMcpFocusRecapResult(opts: {
   getFocusStats?: () => FocusJournalStats;
 }): McpToolCallResult {
   const { args, db, packs, cfg } = opts;
-  const days = typeof args.days === 'number' && args.days > 0 ? Math.min(90, Math.floor(args.days)) : 7;
+  const days = typeof args.days === 'number' && args.days >= 1 ? Math.min(90, Math.floor(args.days)) : 1;
   const startDay = new Date();
   startDay.setHours(0, 0, 0, 0);
   startDay.setDate(startDay.getDate() - (days - 1));
   const since = formatLocalDateKey(startDay);
-  const rows = db.listFocusDaily(since);
-  const requests = db.queryRequestEvents({ startMs: startDay.getTime() });
-  const usageWindow = days === 1 ? 'today' : days === 7 ? '7d' : days === 30 ? '30d' : 'all';
-  const usage = buildUsageSummary(requests, { window: usageWindow, currency: cfg.telemetry.currency });
+  const todayKey = formatLocalDateKey();
+  const rows = db.listFocusDaily(since).filter((r) => r.dateKey <= todayKey);
+  const requests = db.queryRequestEvents({ startMs: startDay.getTime(), endMs: Date.now() });
+  const fxRate = new ExchangeRateCache({ db }).getRate(cfg.telemetry.currency);
+  const usage = buildUsageSummary(requests, { window: 'all', currency: cfg.telemetry.currency, fxRate });
   const totalSeconds = rows.reduce((s, r) => s + r.activeSeconds, 0);
   const totalTurns = rows.reduce((s, r) => s + r.turns, 0);
   const totalTokens = usage.totalInputTokens + usage.totalOutputTokens + usage.totalCacheReadTokens;
-  const todayKey = formatLocalDateKey();
-  const today = rows.find((r) => r.dateKey === todayKey);
-  const focusStats = opts.getFocusStats?.();
-  const focusMinutes = focusStats ? Math.round(focusStats.activeMinutes) : Math.round((today?.activeSeconds ?? 0) / 60);
-  const terrariumStage = Math.min(5, Math.max(1, Math.floor(focusMinutes / 30) + 1));
+  const focusStats = opts.getFocusStats?.() ?? new FocusChronometer({ db }).getJournalStats();
+  const focusMinutes = Math.round(focusStats.activeMinutes);
+  const terrariumStage = { seed: 1, sprout: 2, grove: 3, canopy: 4, sanctuary: 5 }[focusStats.terrariumTier];
   const quota = resolveQuotaHeadroom(db, opts.getQuotaSnapshot);
 
   const markdown = formatDailyFocusRecapMarkdown({
-    date: todayKey,
+    date: days === 1 ? todayKey : `${since} – ${todayKey}`,
     scene: cfg.scene,
-    focusMinutes,
-    goalMinutes: cfg.telemetry.dailyGoalMinutes,
-    streakDays: focusStats?.streakDays ?? Math.max(1, rows.length),
-    terrariumTier: focusStats?.terrariumTier,
-    turnsCompleted: focusStats?.turnsCompleted ?? today?.turns ?? totalTurns,
+    focusMinutes: days === 1 ? focusMinutes : Math.round(totalSeconds / 60),
+    goalMinutes: cfg.telemetry.dailyGoalMinutes * days,
+    streakDays: focusStats.streakDays,
+    terrariumTier: days === 1 ? focusStats.terrariumTier : undefined,
+    turnsCompleted: days === 1 ? focusStats.turnsCompleted : totalTurns,
     totalRequests: usage.totalRequests,
     totalTokens,
     inputTokens: usage.totalInputTokens,

@@ -5,7 +5,8 @@
   },
   "include": [
     "packages/*/src/**/*.ts",
-    "packages/*/src/**/*.tsx"
+    "packages/*/src/**/*.tsx",
+    "scripts/preview/**/*.tsx"
   ],
   "exclude": [
     "node_modules",

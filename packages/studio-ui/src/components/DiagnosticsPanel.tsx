@@ -1,3 +1,4 @@
+import { copyStudioText } from '../clipboard.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   formatLatencyMs,
@@ -6,7 +7,7 @@ import {
   type DiagnosticsSnapshot,
 } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
-import { studioApi } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
 
 interface DiagnosticsPanelProps {
   t: TranslatorFn;
@@ -16,35 +17,13 @@ const CATEGORIES: ReadonlyArray<'all' | DiagnosticCategory> = [
   'all', 'cdp', 'rpc', 'hook', 'audio', 'sse', 'daemon',
 ];
 
-async function copyDiagnosticsJson(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {}
-  try {
-    const el = document.createElement('textarea');
-    el.value = text;
-    el.setAttribute('readonly', 'true');
-    el.style.position = 'fixed';
-    el.style.opacity = '0';
-    document.body.appendChild(el);
-    el.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(el);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
+  const studioApi = useStudioApi();
   const [category, setCategory] = useState<'all' | DiagnosticCategory>('all');
   const [snap, setSnap] = useState<DiagnosticsSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadSeqRef = useRef(0);
 
@@ -76,11 +55,11 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
 
   const handleCopy = async () => {
     if (!snap) return;
-    const ok = await copyDiagnosticsJson(JSON.stringify(snap, null, 2));
-    if (!ok) return;
-    setCopied(true);
+    const ok = await copyStudioText(JSON.stringify(snap, null, 2));
+    if (!ok) { setCopied(false); return; }
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => { copyTimerRef.current = null; setCopied(false); }, 2000);
+    setCopied(true);
+    copyTimerRef.current = setTimeout(() => { copyTimerRef.current = null; setCopied(null); }, 2000);
   };
 
   const events = snap ? [...snap.events].reverse() : [];
@@ -107,7 +86,7 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
           >
             {CATEGORIES.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
           </select>
-          <button type="button" class="oasis-btn sm" disabled={loading} onClick={() => void load(category)}>
+          <button type="button" class="oasis-btn sm" aria-label={t('oasis.action.refresh')} disabled={loading} onClick={() => void load(category)}>
             ↻
           </button>
           <button
@@ -122,6 +101,10 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         </div>
       </div>
 
+      {copied === false && snap && <>
+        <span role="status">{t('oasis.studio.copyFailed')}</span>
+        <pre class="oasis-recap-pre" tabIndex={0}>{JSON.stringify(snap, null, 2)}</pre>
+      </>}
       {gaugeEntries.length > 0 && (
         <div class="oasis-row" style={{ gap: '4px' }}>
           {gaugeEntries.map(([k, v]) => (

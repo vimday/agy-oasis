@@ -78,8 +78,7 @@ export function ParticleOrb({
         display: 'block',
         width: `${size}px`,
         height: `${size}px`,
-        cursor: 'grab',
-        touchAction: 'none',
+        cursor: 'default',
       }}
     />
   );

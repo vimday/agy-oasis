@@ -1,0 +1,59 @@
+import { MELODY_TRACK_KEYS } from './components/piano-playground-meta.js';
+import type { OasisMessageKey } from '@agy-oasis/i18n';
+import type { PowerSectionId, StudioSectionId } from './types.js';
+
+export type StudioPage = Exclude<StudioSectionId, 'more'>;
+interface Destination {
+  id: StudioPage;
+  labelKey: OasisMessageKey;
+  keywords: string;
+  terms: OasisMessageKey[];
+}
+
+// The host palette, full window and sidecar share these destinations and aliases.
+export const STUDIO_DESTINATIONS: readonly Destination[] = [
+  { id: 'live', labelKey: 'oasis.studio.overview', keywords: 'live overview companion orb quota pace sessions focus 概览 额度 会话 专注',
+    terms: ['oasis.studio.quota', 'oasis.studio.sessions', 'oasis.studio.focus', 'oasis.telemetry.terrarium'] },
+  { id: 'stats', labelKey: 'oasis.studio.usage', keywords: 'stats dashboard usage cost request tps token cache heatmap anomalies recap markdown 统计 费用 消耗 日报 总结',
+    terms: ['oasis.dashboard.requests', 'oasis.telemetry.cost', 'oasis.dashboard.heatmap', 'oasis.global.recapTitle', 'oasis.dashboard.anomalies', 'oasis.telemetry.cacheHit'] },
+  { id: 'atelier', labelKey: 'oasis.studio.appearance', keywords: 'atelier theme spacewalk cyberpunk 太空漫步 赛博朋克 oklch color preset contrast css 外观 主题 配色',
+    terms: ['oasis.theme', 'oasis.theme.customCss', 'oasis.atelier.hue', 'oasis.theme.contrast'] },
+  { id: 'stage', labelKey: 'oasis.tab.stage', keywords: Object.keys(MELODY_TRACK_KEYS).join(' ') + ' spacewalk cyberpunk 太空漫步 赛博朋克 stage sensory piano sound mute melody voice scene zen studio visualizer origami companion 钢琴 静音 音量 场景 伙伴 音效',
+    terms: ['oasis.scene', 'oasis.atelier.pianoPlayground', 'oasis.atelier.volume', 'oasis.stage.companion', 'oasis.stage.visualizer', 'oasis.stage.borderBeam', ...Object.values(MELODY_TRACK_KEYS).map(({ key }) => key)] },
+  { id: 'general', labelKey: 'oasis.studio.general', keywords: 'general more settings language i18n locale translate hud footer currency json import export 设置 语言 翻译 币种 导出 导入',
+    terms: ['oasis.tab.settings', 'oasis.settings.language', 'oasis.i18n.translateHost', 'oasis.dashboard.currency', 'oasis.hud.compactToggle', 'oasis.action.import'] },
+  { id: 'accounts', labelKey: 'oasis.tab.accounts', keywords: 'accounts vault credential switch multi 账号 账户', terms: ['oasis.power.accounts', 'oasis.power.autoSwitchBelow'] },
+  { id: 'proxy', labelKey: 'oasis.studio.proxy', keywords: 'proxy http socks bypass probe 代理', terms: ['oasis.power.proxy', 'oasis.power.proxyProbe'] },
+  { id: 'sync', labelKey: 'oasis.studio.sync', keywords: 'sync ssh wsl webdav usage remote restore 同步 远程', terms: ['oasis.power.remoteSync', 'oasis.power.pullRestore'] },
+  { id: 'ai', labelKey: 'oasis.studio.ai', keywords: 'ai provider codex claude gemini external subagent llm 助手 智能体 服务商', terms: ['oasis.power.aiAssist', 'oasis.power.externalAgents'] },
+  { id: 'preview', labelKey: 'oasis.studio.preview', keywords: 'office xlsx csv docx html preview 预览 文件', terms: ['oasis.power.officePreview'] },
+  { id: 'packs', labelKey: 'oasis.studio.packs', keywords: 'packs extensions entity 扩展包', terms: [] },
+  { id: 'rules', labelKey: 'oasis.studio.rules', keywords: 'automation rules hooks 规则 自动化', terms: ['oasis.atelier.rulesTitle'] },
+  { id: 'health', labelKey: 'oasis.studio.health', keywords: 'health diagnostics system cdp sqlite logs relaunch 系统 健康 诊断 日志 重启', terms: ['oasis.power.systemHealth', 'oasis.power.versionDiag'] },
+];
+
+const aliases: ReadonlyMap<string, StudioSectionId> = new Map([
+  ['overview', 'live'], ['companion', 'live'], ['usage', 'stats'], ['dashboard', 'stats'],
+  ['appearance', 'atelier'], ['sensory', 'stage'], ['power', 'more'], ['settings', 'more'], ['more', 'more'],
+]);
+
+export function normalizeStudioSection(raw = ''): StudioSectionId {
+  return aliases.get(raw) ?? STUDIO_DESTINATIONS.find((page) => page.id === raw)?.id ?? 'live';
+}
+
+export function resolvePage(raw?: string): StudioPage {
+  const section = normalizeStudioSection(raw);
+  return section === 'more' ? 'general' : section;
+}
+
+export function isSetting(id: StudioPage): id is PowerSectionId {
+  return id !== 'live' && id !== 'stats' && id !== 'atelier' && id !== 'stage';
+}
+
+export function findPages(query: string, translate: (key: OasisMessageKey) => string) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  return STUDIO_DESTINATIONS.filter(({ id, labelKey, keywords, terms }) => {
+    const text = [id, translate(labelKey), keywords, ...terms.map((key) => translate(key))].join(' ').toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}

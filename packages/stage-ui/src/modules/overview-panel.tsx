@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import type { OverviewTaskState, QuotaSnapshot } from '@agy-oasis/protocol';
+import { formatCompactTokens, type OverviewTaskState, type QuotaSnapshot } from '@agy-oasis/protocol';
 import { ProgressOrbEngine } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { findHostOverviewProvider, resolveOverviewContentHost } from '../host-fiber.js';
@@ -13,11 +13,11 @@ ${SHADOW_POLARITY_CSS}
 .oasis-ov{display:flex;flex-direction:column;color:var(--foreground,var(--oasis-fg));font-size:12px}
 .oasis-ov-sec{border-bottom:1px solid var(--border,var(--oasis-border-soft));padding:10px 12px}
 .oasis-ov-sec:last-child{border-bottom:0}
-.oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0;border:0;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:10.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0;border:0;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .oasis-ov-tog:hover{color:var(--foreground,var(--oasis-fg))}
 .oasis-ov-body{margin-top:8px;display:flex;flex-direction:column;gap:8px}
 .oasis-ov-head{display:flex;align-items:center;gap:10px}
-.oasis-orb-wrap{width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.oasis-orb-wrap{width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:default}
 .oasis-ov-meta{min-width:0;flex:1}
 .oasis-ov-focus{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oasis-ov-mode{font-size:10.5px;color:var(--muted-foreground,var(--oasis-muted));text-transform:capitalize}
@@ -61,8 +61,9 @@ function statusMark(status: OverviewTaskState['steps'][number]['status']): strin
 }
 
 function localizeStatus(status: string, t: StageRuntimeContext['t']): string {
-  if (status === 'running' || status === 'working') return t('oasis.status.working');
-  if (status === 'waiting') return t('oasis.status.waiting');
+  if (['running', 'working', 'composing', 'solving', 'searching'].includes(status)) return t('oasis.status.working');
+  if (status === 'connecting') return t('oasis.status.connecting');
+  if (status === 'waiting' || status === 'breathing') return t('oasis.status.waiting');
   if (status === 'idle') return t('oasis.status.idle');
   if (status === 'done' || status === 'completed') return t('Done');
   if (status === 'error' || status === 'failed') return t('Failed');
@@ -112,13 +113,16 @@ function OverviewPanelView({
   onLeave: () => void;
 }) {
   const toolEntries = Object.entries(overview.toolCounts).slice(0, 8);
+  const status = localizeStatus(overview.orbMode, t);
   const hasQuota = showQuota && Boolean(quota?.primary5h || quota?.primary7d);
-  const agentCount = overview.subagents.length + workers.length;
+  const seen = new Set(overview.subagents.map((agent) => agent.id));
+  const extraWorkers = workers.filter((worker) => !seen.has(worker.id));
+  const agentCount = overview.subagents.length + extraWorkers.length;
 
   return (
     <section class="oasis-ov" aria-label={t('oasis.overview.title')}>
       <div class="oasis-ov-sec">
-        <button type="button" class="oasis-ov-tog" onClick={() => onToggleSection('mission')}>
+        <button type="button" class="oasis-ov-tog" aria-expanded={!collapsed.mission} onClick={() => onToggleSection('mission')}>
           <span>{t('oasis.overview.title')}</span>
           <span>{collapsed.mission ? '▸' : '▾'}</span>
         </button>
@@ -131,12 +135,12 @@ function OverviewPanelView({
                 onPointerMove={(e) => onTilt(e as unknown as PointerEvent)}
                 onPointerLeave={onLeave}
                 role="img"
-                aria-label={`${t('oasis.stage.progressOrb')}: ${overview.orbMode}`}
+                aria-label={`${t('oasis.stage.progressOrb')} · ${status}`}
               />
               <div class="oasis-ov-meta">
                 <div class="oasis-ov-focus">{overview.focusText || t('oasis.status.standingBy')}</div>
                 <div class="oasis-ov-mode">
-                  {overview.orbMode}
+                  {status}
                   {overview.retryCount > 0 ? ` · ${overview.retryCount} ${t('oasis.overview.retries')}` : ''}
                 </div>
               </div>
@@ -163,7 +167,7 @@ function OverviewPanelView({
 
       {hasQuota && quota && (
         <div class="oasis-ov-sec">
-          <button type="button" class="oasis-ov-tog" onClick={() => onToggleSection('quota')}>
+          <button type="button" class="oasis-ov-tog" aria-expanded={!collapsed.quota} onClick={() => onToggleSection('quota')}>
             <span>{t('oasis.telemetry.quota5h')} / {t('oasis.telemetry.quota7d')}</span>
             <span>{collapsed.quota ? '▸' : '▾'}</span>
           </button>
@@ -186,7 +190,7 @@ function OverviewPanelView({
 
       {agentCount > 0 && (
         <div class="oasis-ov-sec">
-          <button type="button" class="oasis-ov-tog" onClick={() => onToggleSection('agents')}>
+          <button type="button" class="oasis-ov-tog" aria-expanded={!collapsed.agents} onClick={() => onToggleSection('agents')}>
             <span>{t('oasis.power.externalAgents')} ({agentCount})</span>
             <span>{collapsed.agents ? '▸' : '▾'}</span>
           </button>
@@ -196,10 +200,10 @@ function OverviewPanelView({
                 {overview.subagents.map((sa) => (
                   <div key={sa.id} class="oasis-sub">
                     <span><span class="oasis-dot" data-st={sa.status} /><strong>{sa.name}</strong>{sa.model ? ` · ${sa.model}` : ''}</span>
-                    <span>{sa.tokens > 0 ? `${Math.round(sa.tokens / 1000)}K` : localizeStatus(sa.status, t)}</span>
+                    <span>{sa.tokens > 0 ? formatCompactTokens(sa.tokens) : localizeStatus(sa.status, t)}</span>
                   </div>
                 ))}
-                {workers.map((w) => (
+                {extraWorkers.map((w) => (
                   <div key={w.id} class="oasis-sub">
                     <span><span class="oasis-dot" data-st={w.status} /><strong>{w.label || w.backend}</strong></span>
                     <span>{localizeStatus(w.status, t)}</span>
@@ -220,7 +224,7 @@ export function createOverviewPanelModule(): StageHostModule {
   let orbEngine: ProgressOrbEngine | null = null;
   let orbCanvas: HTMLCanvasElement | null = null;
   let orbWrapEl: HTMLDivElement | null = null;
-  const collapsed: Record<'mission' | 'quota' | 'agents', boolean> = { mission: false, quota: false, agents: false };
+  const collapsed = { mission: false, quota: true, agents: false };
 
   const attachOrbCanvas = (wrap: HTMLDivElement | null, ctx: StageRuntimeContext) => {
     orbWrapEl = wrap;
@@ -249,7 +253,6 @@ export function createOverviewPanelModule(): StageHostModule {
     const { contentHost, customizeTrigger } = resolveOverviewContentHost(panel, ctx.win);
     const isDark = ctx.isDark();
 
-    // 1. Mount Pin Overview button right next to [data-testid="overview-panel-customize-trigger"]
     if (customizeTrigger?.parentElement) {
       if (!pinMount || !pinMount.host.isConnected || pinMount.host.parentElement !== customizeTrigger.parentElement) {
         pinMount?.dispose();
@@ -265,7 +268,7 @@ export function createOverviewPanelModule(): StageHostModule {
         <button
           type="button"
           class="oasis-pin"
-          data-pinned={pinned ? '1' : '0'}
+          data-pinned={pinned ? '1' : '0'} aria-pressed={pinned}
           title={pinned ? ctx.t('oasis.overview.unpin') : ctx.t('oasis.overview.pinOpen')}
           aria-label={pinned ? ctx.t('oasis.overview.unpin') : ctx.t('oasis.overview.pinOpen')}
           onClick={(e) => {
@@ -284,7 +287,6 @@ export function createOverviewPanelModule(): StageHostModule {
       );
     }
 
-    // 2. Mount 3-section Overview inside scrollable contentHost (NEVER above customize toolbar!)
     const insertTarget =
       contentHost === panel && customizeTrigger?.parentElement
         ? customizeTrigger.parentElement.nextSibling
@@ -313,7 +315,7 @@ export function createOverviewPanelModule(): StageHostModule {
     render(
       <OverviewPanelView
         overview={overview}
-        quota={s.quota ?? null}
+        quota={s.quota ?? s.telemetry?.quota ?? null}
         showQuota={s.config.composer.showOverviewQuota !== false}
         workers={s.externalWorkers ?? []}
         collapsed={collapsed}
@@ -330,20 +332,19 @@ export function createOverviewPanelModule(): StageHostModule {
       />,
       mountHandle.container,
     );
-    orbEngine?.setMode(overview.orbMode, { isDark, accentRgb: orbCore ? hexToRgb255(orbCore) : undefined });
+    if (collapsed.mission) orbEngine?.detach();
+    else orbEngine?.setMode(overview.orbMode, { isDark, accentRgb: orbCore ? hexToRgb255(orbCore) : undefined });
   };
 
   return {
     id: 'overviewPanel',
     shouldEnable: (s) => s.config.telemetry.enabled && s.config.telemetry.overviewEnhancement,
-    mount: paint,
+    mount(ctx) { collapsed.quota = ctx.getState().config.telemetry.hudShowQuota; paint(ctx); },
     update: paint,
     onRemountCheck: paint,
     dispose() {
       unmountHandles();
-      orbEngine = null;
-      orbCanvas = null;
-      orbWrapEl = null;
+      orbEngine = orbCanvas = orbWrapEl = null;
     },
   };
 }

@@ -1928,10 +1928,10 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
 
       // 3. Global /oasis keyword search (English & Chinese)
       const enT = (k) => i18n.EN_OASIS_MESSAGES[k] || k;
-      assert.ok(stageUi.searchNativePageKeywords('gnossienne', enT).some((h) => h.section === 'sensory'));
-      assert.ok(stageUi.searchNativePageKeywords('赛博朋克', enT).some((h) => h.section === 'atelier' || h.section === 'sensory'));
-      assert.ok(stageUi.searchNativePageKeywords('heatmap', enT).some((h) => h.section === 'overview'));
-      assert.ok(stageUi.searchNativePageKeywords('代理', enT).some((h) => h.section === 'power'));
+      assert.ok(stageUi.searchNativePageKeywords('gnossienne', enT).some((h) => h.section === 'stage'));
+      assert.ok(stageUi.searchNativePageKeywords('赛博朋克', enT).some((h) => h.section === 'atelier' || h.section === 'stage'));
+      assert.ok(stageUi.searchNativePageKeywords('heatmap', enT).some((h) => h.section === 'stats'));
+      assert.ok(stageUi.searchNativePageKeywords('代理', enT).some((h) => h.section === 'proxy'));
 
       // 4. Daily Focus Recap Markdown builder + real-title UUID filter
       assert.equal(stageUi.isRealSessionTitle('bc5f6fba-1111-2222-3333-444455556666'), false);
@@ -1952,16 +1952,15 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
     });
 
     it('V6.0 NATIVE_PAGE_CSS full-bleed .oasis-shadow-root, SHADOW_POLARITY_CSS native chaining & :host{all:initial} order, FooterHud zero mute icon / hudShowCompactButton:false, zero-width sash guard & cached StageRuntime context', async () => {
-      // 1. NATIVE_PAGE_CSS full-bleed flex root + fluid 1520px container + 12-col bento
+      // 1. NATIVE_PAGE_CSS full-bleed flex root + responsive rail + compact navigation
       assert.ok(
         stageUi.NATIVE_PAGE_CSS.includes('.oasis-shadow-root{flex:1 1 auto;width:100%;height:100%;min-width:0;display:flex}'),
         'NATIVE_PAGE_CSS must size .oasis-shadow-root to fill :host flex box (no right-side empty void)',
       );
-      assert.match(stageUi.NATIVE_PAGE_CSS, /max-width:\s*(?:min\(\s*)?1520px/);
-      assert.match(
-        stageUi.NATIVE_PAGE_CSS,
-        /\.oasis-bento-12\s*\{[^}]*display:\s*grid;\s*grid-template-columns:\s*repeat\(12,\s*minmax\(0,\s*1fr\)\)/,
-      );
+      assert.match(stageUi.NATIVE_PAGE_CSS, /container:\s*studio\s*\/\s*inline-size/);
+      assert.match(stageUi.NATIVE_PAGE_CSS, /@container studio \(max-width:\s*749px\)/);
+      assert.match(stageUi.NATIVE_PAGE_CSS, /@container studio \(max-width:\s*749px\)[\s\S]*?\.oasis-settings-tab\s*\{\s*display:\s*flex/);
+      assert.match(stageUi.NATIVE_PAGE_CSS, /\.oasis-nav\s*\{[^}]*grid-template-columns:\s*repeat\(5,/);
       assert.ok(stageUi.NATIVE_PAGE_CSS.includes('.oasis-shell[data-layout="full"]'), 'NATIVE_PAGE_CSS shares STUDIO_CSS full layout');
       assert.ok(stageUi.NATIVE_PAGE_CSS.includes('.oasis-rail'), 'NATIVE_PAGE_CSS shares STUDIO_CSS left rail');
 
@@ -2144,7 +2143,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       rt.teardownAll();
     });
 
-    it('V7.0 borderless Spacewalk/Cyberpunk (zero clip/roundRect), Sidecar Launcher DOM paths & unified telemetry ScenePopover (zero idle timers)', async () => {
+    it('V7.0 borderless Spacewalk/Cyberpunk (zero clip/roundRect), Sidecar Launcher DOM paths & compact ScenePopover (zero idle timers)', async () => {
       // 1. Borderless Spacewalk & Cyberpunk: ZERO roundRect() and ZERO clip() calls
       let roundRectCalls = 0;
       let clipCalls = 0;
@@ -2245,7 +2244,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         { ok: false, method: 'unavailable' },
       );
 
-      // 3. ScenePopoverView: Context Window 3-segment telemetry, Usage groups + refresh, unified single Theme <select>, 4-btn footer, 0 idle timers
+      // 3. ScenePopoverView: quota refresh, scene presets, sound and a single link to Stage.
       const origDoc = globalThis.document;
       class PopEl {
         constructor(tag, isText = false, txt = '') {
@@ -2295,6 +2294,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       globalThis.document = pDoc;
       try {
         const popContainer = new PopEl('div');
+        popContainer.querySelector = () => null;
         const popHost = new PopEl('div');
         let ctrl = null;
         const mod = stageUi.createScenePopoverModule((c) => { ctrl = c; });
@@ -2329,7 +2329,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
           doc: pDoc,
           win: { innerWidth: 1280, innerHeight: 800 },
           anchors: { mountShadowHost: () => ({ id: 'scene-popover', host: popHost, container: popContainer, dispose() {} }) },
-          floating: { register: (entry) => { closeCallback = entry.onClose; return () => { closeCallback = null; }; }, open() {}, close() { closeCallback?.(); } },
+          floating: { register: (entry) => { closeCallback = entry.onClose; return () => { closeCallback = null; }; }, open() {}, hasOpenModal: () => false, close() { closeCallback?.(); } },
           getState: () => st,
           t: tFn,
           isDark: () => true,
@@ -2356,16 +2356,16 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         };
         walk(popContainer);
         const joined = allText.join(' ');
-        assert.ok(joined.includes('Context Window') && joined.includes('36% used'), 'Must render Context Window telemetry');
+        assert.ok(!joined.includes('Context Window') && !joined.includes('36% used'), 'Context details belong only in the context HUD');
         assert.ok(joined.includes('Gemini Models') && joined.includes('78% left'), 'Must render Quota group buckets');
-        assert.ok(joined.includes('Full Oasis') && joined.includes('Sidecar') && joined.includes('Export MD') && joined.includes('×'), 'Must render compact single-row 4-button footer with quiet × close button');
-        assert.ok(stageUi.POPOVER_CSS.includes('.oasis-foot{') && stageUi.POPOVER_CSS.includes('flex-wrap:nowrap'), 'Popover footer must stay on one horizontal row without wrapping');
+        assert.ok(joined.includes('Open Studio') && joined.includes('Stage') && joined.includes('Sidecar') && joined.includes('×'), 'Provide direct Stage & Sidecar launch buttons and a close control');
+        assert.ok(!joined.includes('Export MD') && !joined.includes('Visualizer'), 'No export button or settings form inside quick popover');
         assert.ok(stageUi.POPOVER_CSS.includes('@keyframes oasisPopIn') && stageUi.POPOVER_CSS.includes('transform:scale(.97)'), 'Popover CSS includes 140ms micro-entrance and tactile press scale');
         assert.ok(stageUi.HUD_CSS.includes('140ms cubic-bezier(.2,.8,.2,1)') && stageUi.HUD_CSS.includes('transform:scale(.96)'), 'Footer HUD CSS includes Linear easing and tactile press scale');
         assert.ok(stageUi.CTX_POP_CSS.includes('@keyframes oasisPopIn') && stageUi.CTX_POP_CSS.includes('transition:width 320ms'), 'Context breakdown popover includes 140ms entrance and smooth bar fill transition');
         assert.ok(!joined.includes('Reset to Native'), 'Must NOT render redundant Reset to Native button pair');
         ctrl.toggle(null);
-        assert.equal(ctrl.isOpen(), false, 'Closing popover stops 1s ticker cleanly');
+        assert.equal(ctrl.isOpen(), false, 'Closing popover stops the countdown cleanly');
         mod.dispose();
         assert.equal(ctrl, null);
       } finally {
@@ -2409,7 +2409,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       const mockRpc = async (method, params) => {
         calls.push({ method, params });
         if (method === 'studio.getSnapshot') return { ...baseSnap, prismpetDefaultDir: '/tmp/prismpet' };
-        if (method === 'theme.listCustomCss') return { themes: [{ id: 'default', name: 'Default' }] };
+        if (method === 'theme.listCustomCss') return { builtin: false, themes: [{ id: 'default', name: 'Default' }] };
         if (method === 'packs.importPrismpet') return { id: 'prismpet-imported' };
         if (method === 'rules.list') return { rules: [{ id: 'r1', event: 'Stop', action: 'chime', value: 'ok', enabled: true }] };
         if (method === 'proxy.detectSystem') return { detected: { mode: 'http', host: '127.0.0.1', port: 7890 }, source: 'env' };
@@ -2532,6 +2532,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
           this.data = txt;
           this.nodeValue = txt;
           this.isConnected = true;
+          this.onclick = null;
         }
         get firstChild() { return this.childNodes[0] ?? null; }
         get nextSibling() { const s = this.parentNode?.childNodes; return s ? (s[s.indexOf(this) + 1] ?? null) : null; }
@@ -2552,8 +2553,9 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         setAttribute(k, v) { this.attributes.set(k, String(v)); if (k === 'class') this.className = String(v); }
         getAttribute(k) { return this.attributes.get(k) ?? null; }
         removeAttribute(k) { this.attributes.delete(k); }
-        addEventListener() {}
-        removeEventListener() {}
+        addEventListener(type, fn) { if (type === 'click') this.onclick = fn; }
+        removeEventListener(type) { if (type === 'click') this.onclick = null; }
+        click() { this.onclick({ type: 'click' }); }
         querySelector() { return null; }
       }
       let docListeners = 0;
@@ -2618,6 +2620,22 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(shell.getAttribute('data-oasis-scheme'), 'dark');
         const rail = findEl(npContainer, (n) => n.nodeType === 1 && String(n.className).includes('oasis-rail'));
         assert.ok(rail, 'Full Oasis renders shared OasisApp left .oasis-rail');
+
+        const section = () => findEl(npContainer, (n) => n.tagName === 'main').getAttribute('data-section');
+        const connection = () => findEl(npContainer, (n) => n.getAttribute('data-online') !== null);
+        assert.equal(section(), 'general', 'legacy power link resolves to general settings');
+        assert.equal(connection().getAttribute('data-online'), 'false', 'the startup snapshot is not a live connection');
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(connection().getAttribute('data-online'), 'true');
+        findEl(rail, (n) => n.getAttribute('data-page') === 'proxy').click();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(section(), 'proxy');
+        npCtrl.open('power');
+        // Preact runs effects on the next paint, with a timer fallback in the test DOM.
+        for (let i = 0; i < 50 && section() !== 'general'; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        assert.equal(section(), 'general', 'a second identical deep link must override in-app navigation');
 
         // Verify onRemountCheck & unchanged update() do NOT storm re-renders or re-fetch snapshots
         const callsBeforeRemount = calls.length;

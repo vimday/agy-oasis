@@ -53,7 +53,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
   const packs = new PackManager({ packsDir: paths.packsDir });
   try {
     const [major, minor] = process.versions.node.split('.').map(Number);
-    const nodeOk = major > 22 || (major === 22 && minor >= 13);
+    const nodeOk = major > 22 || (major === 22 && minor >= 14);
     const live = readLiveServerInfo(env);
     const portFile = resolveDevToolsPortFile({ env });
     const cdpPort = readActiveDebugPort(portFile);
@@ -127,14 +127,14 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       io.stdout(JSON.stringify(report, null, 2) + '\n');
     } else {
       io.stdout(`Oasis Doctor v${report.version}\n`);
-      io.stdout(`  Node.js        : v${report.nodeVersion} (${nodeOk ? 'OK' : 'UPGRADE >=22.13'})\n`);
+      io.stdout(`  Node.js        : v${report.nodeVersion} (${nodeOk ? 'OK' : 'UPGRADE >=22.14'})\n`);
       io.stdout(`  Oasis Home     : ${report.oasisHome}\n`);
       io.stdout(`  SQLite Schema  : v${report.dbMigrationVersion} (${dbOk ? 'OK' : 'ERROR'})\n`);
       io.stdout(`  Plugin Install : ${pluginInstalled ? `installed [${installedPluginDir}]` : 'not installed (run agy-oasis install)'}\n`);
       io.stdout(`  Sidecar Daemon : ${live ? `LIVE on 127.0.0.1:${live.port} (pid ${live.pid})` : 'offline (CLI headless ready)'}\n`);
       io.stdout(`  Hooks IPC      : ${hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent'} · spool.jsonl ${spoolBytes} B\n`);
       io.stdout(`  CDP Debug Port : ${cdpPort ? `127.0.0.1:${cdpPort}` : 'unavailable (Sidecar-only mode)'}\n`);
-      io.stdout(`  Native C Hook  : ${nativeHook.ok ? `ready (<0.3ms) [${nativeHook.path}]` : 'JS fallback active'}\n`);
+      io.stdout(`  Native C Hook  : ${nativeHook.ok ? `ready [${nativeHook.path}]` : 'JS fallback active'}\n`);
       io.stdout(`  Audio Helper   : ${audioComp.ok ? `CoreAudio ready [${audioComp.path}]` : 'WebAudio fallback'}\n`);
       if (pathHint) io.stdout(`  PATH Hint      : ${pathHint}\n`);
       if (verbose) {

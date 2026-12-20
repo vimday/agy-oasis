@@ -1,275 +1,154 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { OasisMessageKey } from '@agy-oasis/i18n';
-import {
-  PRESET_SEEDS,
-  getPresetMeta,
-  type GeneratedThemeTokens,
-  type ThemePresetId,
-} from '@agy-oasis/theme-engine';
+import { generateThemeTokens, PRESET_SEEDS, getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
-import { studioApi } from '../api-client.js';
-import type { StudioSensoryPatch } from '../transport.js';
+import { useStudioApi } from '../studio-context.js';
+import { resolvePreviewSeed } from '../host-theme-detect.js';
+import type { StudioTransport } from '../transport.js';
 import type { StudioSnapshot, ThemeParams } from '../types.js';
 import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
-import { AtelierPacksCard } from './AtelierPacksCard.js';
-import { AtelierRulesCard } from './AtelierRulesCard.js';
+import { OasisMark } from './Icons.js';
 
-interface AtelierTabProps {
+interface Props {
   snapshot: StudioSnapshot;
   onLocalPatch: (patch: Partial<StudioSnapshot>) => void;
+  onStatus: (message: string) => void;
   isDark: boolean;
-  tokens: GeneratedThemeTokens;
   t: TranslatorFn;
 }
 
-export function AtelierTab({ snapshot, onLocalPatch, tokens, t }: AtelierTabProps) {
-  const [status, setStatus] = useState('');
-  const sliderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingThemeRef = useRef<Partial<ThemeParams>>({});
-  const presetMetas = getPresetMeta();
-
-  useEffect(() => () => {
-    if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
-  }, []);
-
-  const applyPreset = async (presetId: ThemePresetId) => {
-    const seed = PRESET_SEEDS[presetId];
-    const patch = {
-      preset: presetId, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL,
-      contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
-    };
-    onLocalPatch({ theme: { ...snapshot.theme, ...patch } });
-    // Preserve user agency: selecting a preset never silently flips `applyToHost` to true.
-    try { await studioApi.updateTheme({ ...patch, mode: seed.mode }); }
-    catch (err) { setStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed', 'Theme update failed')); }
+type ThemePatch = Parameters<StudioTransport['updateTheme']>[0];
+export function presetPatch(preset: ThemePresetId): Partial<ThemeParams> {
+  const seed = PRESET_SEEDS[preset];
+  return {
+    preset, mode: seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
+    contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
   };
+}
 
-  const toggleApplyToHost = async (nextApply: boolean) => {
-    const prev = snapshot.theme;
-    onLocalPatch({
-      theme: nextApply
-        ? { ...prev, applyToHost: true, enabled: true }
-        : { ...prev, applyToHost: false, enabled: false, mode: 'auto' },
+export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Props) {
+  const api = useStudioApi();
+  const [draft, setDraft] = useState<Partial<ThemeParams>>({});
+  const [cssOpen, setCssOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pending = useRef<ThemePatch>({});
+  const latest = useRef(snapshot.theme);
+  latest.current = snapshot.theme;
+  const writes = useRef(Promise.resolve());
+  const revision = useRef(0);
+  const theme = { ...snapshot.theme, ...draft };
+  const seed = resolvePreviewSeed(theme, isDark);
+  const tokens = generateThemeTokens(seed);
+  const dark = seed.mode === 'dark';
+  const sliders = [
+    ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
+    ['chroma', 'oasis.atelier.chroma', 0.04, 0.24, 0.005, 3, ''],
+    ['lightness', 'oasis.atelier.lightness', dark ? 0.13 : 0.88, dark ? 0.27 : 0.975, 0.001, 3, ''],
+    ['contrast', 'oasis.theme.contrast', 0.8, 1.4, 0.01, 2, '×'],
+  ] as const;
+  const values = { ...theme, lightness: seed.baseL };
+  const defaults = presetPatch(theme.preset);
+  const modified = sliders.some(([field]) => theme[field] !== defaults[field]);
+  const ratio = tokens.contrastReport.foregroundOnS1;
+  const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
+
+  // A preset supersedes unsent slider values. Flushing on unmount preserves the final drag.
+  const flush = () => {
+    clearTimeout(timer.current);
+    const patch = pending.current;
+    if (!Object.keys(patch).length) return;
+    pending.current = {};
+    const seq = revision.current;
+    writes.current = writes.current.then(async () => {
+      const result = await api.updateTheme(patch);
+      if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
+        throw new Error(t('oasis.atelier.themeUpdateFailed'));
+      }
+      const applied = patch.resetToNative
+        ? { applyToHost: false, enabled: false, mode: 'auto' as const, customCssTheme: 'default' }
+        : patch;
+      latest.current = { ...latest.current, ...applied };
+      onLocalPatch({ theme: latest.current });
+    }).catch((err) => {
+      onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed'));
+    }).finally(() => {
+      if (seq === revision.current) setDraft({});
     });
-    try {
-      await studioApi.updateTheme(nextApply ? { applyToHost: true, enabled: true } : { resetToNative: true });
-      setStatus(nextApply ? t('oasis.theme.hostActive', 'Host Theme Active') : t('oasis.theme.followNative', 'Follow Antigravity (Native)'));
-    } catch (err) {
-      onLocalPatch({ theme: prev });
-      setStatus(err instanceof Error ? err.message : t('oasis.atelier.themeToggleFailed', 'Theme toggle failed'));
-    }
   };
-
-  const activeSeed = PRESET_SEEDS[snapshot.theme.preset as ThemePresetId] ?? PRESET_SEEDS.mist;
-  const slidersModified =
-    Math.abs(snapshot.theme.hue - activeSeed.accentHue) > 0.5 ||
-    Math.abs(snapshot.theme.chroma - activeSeed.accentChroma) > 0.002 ||
-    Math.abs(snapshot.theme.lightness - activeSeed.baseL) > 0.005 ||
-    Math.abs(snapshot.theme.contrast - activeSeed.contrast) > 0.02;
-
-  const patchThemeDebounced = (patch: Partial<ThemeParams>) => {
-    onLocalPatch({ theme: { ...snapshot.theme, ...patch } });
-    pendingThemeRef.current = { ...pendingThemeRef.current, ...patch };
-    if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
-    sliderTimerRef.current = setTimeout(() => {
-      const toSend = pendingThemeRef.current;
-      pendingThemeRef.current = {};
-      sliderTimerRef.current = null;
-      void studioApi.updateTheme(toSend).catch(() => {});
-    }, 120);
+  useEffect(() => () => flush(), []);
+  const change = (patch: ThemePatch, wait = false) => {
+    if (patch.resetToNative) flush();
+    revision.current++;
+    pending.current = { ...pending.current, ...patch };
+    setDraft((prev) => ({ ...prev, ...patch }));
+    clearTimeout(timer.current);
+    if (wait) timer.current = setTimeout(flush, 150);
+    else flush();
   };
-
-  const handleSensory = async (patch: StudioSensoryPatch) => {
-    if (snapshot.sensory) {
-      onLocalPatch({
-        sensory: {
-          ...snapshot.sensory,
-          ...(patch.pianoMode !== undefined ? { pianoMode: patch.pianoMode } : {}),
-          ...(patch.pianoMelodyTrack !== undefined ? { pianoMelodyTrack: patch.pianoMelodyTrack } : {}),
-          ...(patch.entityMode !== undefined ? { entityMode: patch.entityMode } : {}),
-          ...(patch.origamiForm !== undefined ? { origamiForm: patch.origamiForm } : {}),
-          ...(patch.activeEntityPackId !== undefined ? { activeEntityPackId: patch.activeEntityPackId } : {}),
-        },
-      });
-    }
-    try { await studioApi.setSensory(patch); } catch {}
-  };
-
-  const applyVibe = async (vibe: 'spacewalk' | 'cyberpunk') => {
-    await applyPreset(vibe);
-    const sensoryPatch = vibe === 'spacewalk'
-      ? { pianoMode: 'spacewalk' as const, pianoMelodyTrack: 'antigravity' as const }
-      : { pianoMode: 'cyberpunk' as const };
-    await handleSensory(sensoryPatch);
-    setStatus(vibe === 'spacewalk' ? t('oasis.stage.vibeSpacewalk', 'Spacewalk Vibe') : t('oasis.stage.vibeCyberpunk', 'Cyberpunk Vibe'));
-  };
-
-  const fgRatio = tokens.contrastReport.foregroundOnS1;
-  const wcagGrade = fgRatio >= 7 ? 'AAA' : fgRatio >= 4.5 ? 'AA' : 'LOW';
-  const isHostThemeActive = Boolean(snapshot.theme.applyToHost);
 
   return (
-    <div class="oasis-col" style={{ gap: '10px' }}>
+    <>
       <section class="oasis-card">
         <div class="oasis-card-head">
-          <h3>{t('oasis.atelier.themeTitle', 'OKLCH 5-Tier Theme Atelier')}</h3>
-          <div class="oasis-row">
-            <span class={`oasis-pill ${isHostThemeActive ? 'accent' : 'ok'}`}>
-              {isHostThemeActive
-                ? t('oasis.theme.hostActive', 'Host Theme Active')
-                : t('oasis.theme.followNative', 'Follow Antigravity (Native)')}
-            </span>
-            <span class={`oasis-pill ${wcagGrade === 'LOW' ? 'warn' : 'ok'}`}>
-              WCAG {wcagGrade} ({fgRatio.toFixed(1)}:1)
+          <h3>{t('oasis.theme')}</h3>
+          <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
+            <input type="checkbox" checked={Boolean(theme.applyToHost)}
+              onChange={(e) => change(e.currentTarget.checked ? { applyToHost: true, enabled: true } : { resetToNative: true })} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.theme.applyToHost')}</span>
+          </label>
+        </div>
+        <div class="oasis-sample" aria-label={t('oasis.theme.previewTitle')}
+          style={{ '--oasis-accent': tokens.accent.primary, background: tokens.surfaces.s0, color: tokens.inks.foreground, borderColor: tokens.borders.b2 }}>
+          <div style={{ background: tokens.surfaces.s1, borderColor: tokens.borders.b2 }}>
+            <OasisMark size={26} />
+            <strong>{t(`oasis.theme.${theme.preset}`)}</strong>
+            <span class="oasis-sample-contrast" style={{ color: tokens.inks.mutedForeground }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
+          </div>
+          <div style={{ background: tokens.surfaces.s2, borderColor: tokens.borders.b2 }}>
+            <span class="oasis-mono">agy-oasis theme {theme.preset}</span>
+            <span class="oasis-sample-accent" style={{ background: tokens.accent.primary, color: tokens.accent.primaryForeground }}>
+              {tokens.accent.primary}
             </span>
           </div>
         </div>
-
-        <div class="oasis-item box">
-          <div class="oasis-between">
-            <label class="oasis-switch" style={{ fontWeight: 560 }}>
-              <input
-                type="checkbox"
-                checked={isHostThemeActive}
-                onChange={(e) => void toggleApplyToHost((e.target as HTMLInputElement).checked)}
-              />
-              <span class="oasis-switch-track" aria-hidden="true" />
-              <span>{t('oasis.theme.applyToHost', 'Apply Oasis theme to Antigravity host')}</span>
-            </label>
-            {slidersModified && (
-              <button type="button" class="oasis-btn sm" onClick={() => void applyPreset(snapshot.theme.preset as ThemePresetId)}>
-                {t('oasis.action.reset', 'Reset Sliders')}
-              </button>
-            )}
-          </div>
-          <span class="oasis-muted">{t('oasis.theme.applyToHostHint', 'Off by default so Antigravity Appearance Dark/Light works natively.')}</span>
-        </div>
-
-        <div
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
-            padding: '9px 11px', borderRadius: 'var(--oasis-r-md)',
-            background: tokens.surfaces.s1, color: tokens.inks.foreground,
-            border: `1px solid ${tokens.borders.b2}`,
-          }}
-        >
-          <div class="oasis-row" style={{ gap: '7px' }}>
-            <span
-              style={{
-                padding: '2px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 620,
-                background: tokens.accent.primary, color: tokens.accent.primaryForeground,
-              }}
-            >
-              {snapshot.theme.preset}
-            </span>
-            <span style={{ fontSize: '11.5px', fontWeight: 560 }}>
-              {t('oasis.theme.previewTitle', 'Oasis Surface Preview')} · {tokens.mode}
-            </span>
-          </div>
-          <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-            {([
-              ['s0', tokens.surfaces.s0],
-              ['s1', tokens.surfaces.s1],
-              ['s2', tokens.surfaces.s2],
-              ['s3', tokens.surfaces.s3],
-            ] as const).map(([label, hex]) => (
-              <span
-                key={label}
-                title={`${label}: ${hex}`}
-                style={{
-                  padding: '2px 5px', borderRadius: '4px', background: hex, color: tokens.inks.foreground,
-                  fontSize: '9.5px', fontFamily: 'var(--oasis-mono)', border: '1px solid rgba(128,128,128,0.28)',
-                }}
-              >
-                {label}
+        <div class="oasis-preset-grid" role="group" aria-label={t('oasis.theme')}>
+          {getPresetMeta().map(({ id, preview }) => (
+            <button type="button" key={id} class="oasis-preset-card" aria-pressed={theme.preset === id}
+              data-active={String(theme.preset === id)} onClick={() => change(presetPatch(id))}>
+              <span class="oasis-swatch-strip" style={{ background: preview.s0, color: preview.foreground }}>
+                <span style={{ background: preview.s2 }} />
+                <span style={{ background: preview.s4 }} />
+                <span style={{ background: preview.primary }} />
               </span>
-            ))}
-          </div>
-        </div>
-
-        <div class="oasis-row">
-          <button
-            type="button"
-            class="oasis-btn sm"
-            data-active={String(snapshot.sensory?.pianoMode === 'spacewalk')}
-            onClick={() => void applyVibe('spacewalk')}
-          >
-            ✦ {t('oasis.stage.vibeSpacewalk', 'Spacewalk Vibe')}
-          </button>
-          <button
-            type="button"
-            class="oasis-btn sm"
-            data-active={String(snapshot.sensory?.pianoMode === 'cyberpunk')}
-            onClick={() => void applyVibe('cyberpunk')}
-          >
-            ⚡ {t('oasis.stage.vibeCyberpunk', 'Cyberpunk Vibe')}
-          </button>
-        </div>
-
-        <div class="oasis-preset-grid">
-          {presetMetas.map((meta) => (
-            <button
-              key={meta.id}
-              type="button"
-              class="oasis-preset-card"
-              data-active={String(snapshot.theme.preset === meta.id)}
-              onClick={() => void applyPreset(meta.id)}
-            >
-              <div class="oasis-swatch-strip">
-                <span style={{ background: meta.preview.s0 }} />
-                <span style={{ background: meta.preview.s1 }} />
-                <span style={{ background: meta.preview.s3 }} />
-                <span style={{ background: meta.preview.primary }} />
-              </div>
-              <div class="oasis-between">
-                <strong style={{ fontSize: '11.5px' }}>{t(`oasis.theme.${meta.id}` as OasisMessageKey, meta.name)}</strong>
-                <span class="oasis-muted oasis-mono" style={{ fontSize: '9.5px' }}>{meta.mode}</span>
-              </div>
+              <span>{t(`oasis.theme.${id}`)}</span>
             </button>
           ))}
         </div>
-
-        <div class="oasis-grid-2x2">
-          <label class="oasis-slider">
-            <span class="oasis-muted">{t('oasis.atelier.hue', 'Accent Hue')}</span>
-            <input type="range" class="oasis-hue-range" min="0" max="360" value={snapshot.theme.hue} onInput={(e) => patchThemeDebounced({ hue: Number((e.target as HTMLInputElement).value) })} />
-            <span class="oasis-mono">{Math.round(snapshot.theme.hue)}°</span>
-          </label>
-          <label class="oasis-slider">
-            <span class="oasis-muted">{t('oasis.atelier.chroma', 'Chroma')}</span>
-            <input type="range" min="0" max="0.24" step="0.005" value={snapshot.theme.chroma} onInput={(e) => patchThemeDebounced({ chroma: Number((e.target as HTMLInputElement).value) })} />
-            <span class="oasis-mono">{snapshot.theme.chroma.toFixed(3)}</span>
-          </label>
-          <label class="oasis-slider">
-            <span class="oasis-muted">{t('oasis.atelier.lightness', 'Surface L')}</span>
-            <input type="range" min="0.12" max="0.98" step="0.01" value={snapshot.theme.lightness} onInput={(e) => patchThemeDebounced({ lightness: Number((e.target as HTMLInputElement).value) })} />
-            <span class="oasis-mono">{snapshot.theme.lightness.toFixed(2)}</span>
-          </label>
-          <label class="oasis-slider">
-            <span class="oasis-muted">{t('oasis.theme.contrast', 'Contrast')}</span>
-            <input type="range" min="0.8" max="1.4" step="0.05" value={snapshot.theme.contrast} onInput={(e) => patchThemeDebounced({ contrast: Number((e.target as HTMLInputElement).value) })} />
-            <span class="oasis-mono">{snapshot.theme.contrast.toFixed(2)}×</span>
-          </label>
-        </div>
-
-        <AtelierCustomCssCard
-          theme={snapshot.theme}
-          onPatchThemeDebounced={patchThemeDebounced}
-          onStatus={setStatus}
-          t={t}
-        />
       </section>
-
-      <AtelierPacksCard
-        snapshot={snapshot}
-        onLocalPatch={onLocalPatch}
-        onSensoryChange={(p) => void handleSensory(p)}
-        onStatus={setStatus}
-        t={t}
-      />
-
-      <AtelierRulesCard snapshot={snapshot} onLocalPatch={onLocalPatch} t={t} />
-      {status && <div class="oasis-toast oasis-mono">{status}</div>}
-    </div>
+      <section class="oasis-card">
+        <div class="oasis-card-head">
+          <h3>{t('oasis.studio.customize')} · OKLCH</h3>
+          <button class="oasis-btn sm ghost" disabled={!modified} type="button" onClick={() => change(defaults)}>
+            {t('oasis.theme.resetPreset')}
+          </button>
+        </div>
+        <div class="oasis-grid-2x2 oasis-theme-sliders">
+          {sliders.map(([field, label, min, max, step, digits, suffix]) => (
+            <label class="oasis-slider" key={field}>
+              <span>{t(label)}</span>
+              <input type="range" class={field === 'hue' ? 'oasis-hue-range' : undefined}
+                min={min} max={max} step={step} value={values[field]} onBlur={flush}
+                onInput={(e) => change({ [field]: Number(e.currentTarget.value) }, true)} />
+              <span class="oasis-mono">{values[field].toFixed(digits)}{suffix}</span>
+            </label>
+          ))}
+        </div>
+      </section>
+      <details class="oasis-card oasis-custom-css" onToggle={(e) => { if (e.currentTarget.open) setCssOpen(true); }}>
+        <summary>{t('oasis.theme.customCss')}</summary>
+        {cssOpen && <AtelierCustomCssCard theme={theme} onSelectTheme={(id) => change({ customCssTheme: id })}
+          onStatus={onStatus} t={t} />}
+      </details>
+    </>
   );
 }

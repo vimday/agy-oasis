@@ -11,7 +11,7 @@ import type { NativePageController } from './modules/native-page.js';
 import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
 import { copyToClipboard, resolveActiveConversationId, triggerExportMarkdown } from './native-session-ops.js';
 import { observeHostPolarity, readNativeHostAppearance, resolveStageIsDark } from './shadow-theme.js';
-import { SCENE_DEFAULTS, applyConfigPatch, normalizeI18nOverlay, resolveStageEffectiveLocale, syncHostThemeAndLocale, type HostThemeLocaleHandles } from './state-helpers.js';
+import { applyStageSettings, normalizeI18nOverlay, resolveStageEffectiveLocale, syncHostThemeAndLocale, type HostThemeLocaleHandles } from './state-helpers.js';
 import { OasisToastController, type OasisToastAction, type OasisToastTone } from './toast.js';
 import type { StageBridge, StageHostModule, StageRuntimeContext, StageState } from './types.js';
 
@@ -83,9 +83,9 @@ export class StageRuntime {
   registerPromptEnhanceHandler(handler: (() => Promise<void>) | null): void { this.promptEnhanceHandler = handler; }
   registerMelodyPreviewer(ctrl: { preview: (trackId?: PianoMelodyTrack) => void; stop: () => void; isPreviewing: () => boolean; getProgress: () => MelodyProgress } | null): void { this.melodyPreviewer = ctrl; }
 
-  showToast(message: string, tone: OasisToastTone = 'info', durationMs = 3200, action?: OasisToastAction): void { this.toastCtrl.setDark(resolveStageIsDark(this.state, this.doc, this.win)); this.toastCtrl.show(message, tone, durationMs, action); }
+  showToast(message: string, tone: OasisToastTone = 'info', durationMs = 3200, action?: OasisToastAction): void { if (this.disposed) return; this.toastCtrl.setDark(resolveStageIsDark(this.state, this.doc, this.win)); this.toastCtrl.show(message, tone, durationMs, action); }
   openNativePage(section?: string): void { if (this.nativePageController) this.nativePageController.open(section); else this.bridge.openStudio?.(); }
-  closeNativePage(): void { this.nativePageController?.close(); }
+  closeNativePage(syncUrl = true): void { this.nativePageController?.close(syncUrl); }
 
   triggerCompact(): void {
     const editor = this.anchors.findComposerEditor();
@@ -133,8 +133,8 @@ export class StageRuntime {
   async openSidecarPane(): Promise<boolean> {
     const res = await openAntigravitySidecarPane(this.doc);
     if (res.ok) return true;
-    this.openNativePage('overview');
-    this.showToast(this.i18n.t('oasis.popover.openSidecar'), 'info');
+    if (!this.nativePageController?.isOpen()) this.openNativePage('overview');
+    this.showToast(`${this.i18n.t('oasis.nav.sidekickDock')} · ${this.i18n.t('oasis.studio.unavailable')}`, 'warning');
     return false;
   }
 
@@ -154,7 +154,7 @@ export class StageRuntime {
       togglePopover: (anchor) => this.popoverController?.toggle(anchor),
       isPopoverOpen: () => Boolean(this.popoverController?.isOpen()),
       openNativePage: (section) => this.openNativePage(section),
-      closeNativePage: () => this.closeNativePage(),
+      closeNativePage: (syncUrl) => this.closeNativePage(syncUrl),
       isNativePageOpen: () => Boolean(this.nativePageController?.isOpen()),
       triggerCompact: () => this.triggerCompact(),
       exportActiveMarkdown: () => this.exportActiveMarkdown(),
@@ -225,12 +225,11 @@ export class StageRuntime {
     this.syncSharedObservers();
   }
 
-  patchConfig(patch: OasisConfigPatch): void { this.sync({ config: applyConfigPatch(this.state.config, patch) }); void this.bridge.rpc?.('settings.patch', patch).catch(() => {}); }
-  setScene(scene: ScenePreset): void { this.sync({ config: applyConfigPatch(this.state.config, SCENE_DEFAULTS[scene]) }); void this.bridge.rpc?.('settings.setScene', { scene }).catch(() => {}); }
+  patchConfig(patch: OasisConfigPatch): void { void applyStageSettings(this.runtimeCtx, patch); }
+  setScene(scene: ScenePreset): void { void applyStageSettings(this.runtimeCtx, scene); }
   toggleMute(): void {
-    const nextMuted = !this.state.config.sensory.muted;
-    this.sync({ config: applyConfigPatch(this.state.config, { sensory: { muted: nextMuted } }) });
-    void this.bridge.rpc?.('sensory.setMuted', { muted: nextMuted }).catch(() => {});
+    const { acousticEngine, muted } = this.state.config.sensory;
+    this.patchConfig({ sensory: acousticEngine === 'off' ? { acousticEngine: 'felt', muted: false } : { muted: !muted } });
   }
   dispatchPulse(evt: VisualizerPulseEvent): void { for (const m of this.modules) if (this.mounted.has(m.id)) m.onPulse?.(evt, this.runtimeCtx); }
   dispatchHookMood(mood: 'working' | 'reading' | 'happy' | 'awaiting' | 'error' | 'idle', caption?: string): void { for (const m of this.modules) if (this.mounted.has(m.id)) m.onHookMood?.(mood, caption, this.runtimeCtx); }
@@ -337,7 +336,7 @@ export class StageRuntime {
   private readonly onWindowResize = (): void => { this.scheduleResizeNotify(); };
   private readonly onNavigationChange = (): void => { if (this.disposed) return; this.floating.closeAll(false); this.runRemountPass(); };
   private readonly onGlobalKeydown = (e: KeyboardEvent): void => {
-    if (e.isComposing) return;
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') { if (this.nativePageController?.isOpen()) { e.preventDefault(); this.commandPaletteController?.toggle(); } return; }
     if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyO') { e.preventDefault(); this.popoverController?.toggle(null); }

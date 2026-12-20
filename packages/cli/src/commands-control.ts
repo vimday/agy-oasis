@@ -7,14 +7,14 @@ import {
   ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
-import { detectDefaultPrismPetAssetsDir } from '@agy-oasis/store';
+import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
 import { PRESET_SEEDS, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
-import { openCliContext, postLiveSidecar, type CliIo } from './commands-telemetry.js';
+import { isSilent, notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 
 export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const target = args[0];
-  const ctx = openCliContext(env);
+  const ctx = openSettingsContext(env);
   try {
     if (!target) {
       const current = ctx.settings.getConfig().scene;
@@ -27,10 +27,10 @@ export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): P
       return 1;
     }
     const next = ctx.settings.applyScenePreset(parsed.data);
-    await postLiveSidecar(env, '/api/scene', { scene: parsed.data });
+    await notifySettingsChange(io, '/api/scene', { scene: parsed.data });
     io.stdout(
       flags.has('--json')
-        ? JSON.stringify({ ok: true, scene: next.scene, muted: next.sensory.muted }) + '\n'
+        ? JSON.stringify({ ok: true, scene: next.scene, muted: next.sensory.muted, soundEnabled: !isSilent(next.sensory) }) + '\n'
         : `Oasis scene set to ${next.scene}\n`,
     );
     return 0;
@@ -42,7 +42,7 @@ export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): P
 export async function cmdLocale(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const target = args[0];
-  const ctx = openCliContext(env);
+  const ctx = openSettingsContext(env);
   try {
     if (!target) {
       const loc = ctx.settings.getConfig().locale;
@@ -59,7 +59,7 @@ export async function cmdLocale(args: string[], flags: Set<string>, io: CliIo): 
       return 1;
     }
     const next = ctx.settings.updateConfig({ locale: { locale: parsed.data } });
-    await postLiveSidecar(env, '/api/language', { language: parsed.data });
+    await notifySettingsChange(io, '/api/language', { language: parsed.data });
     io.stdout(
       flags.has('--json')
         ? JSON.stringify({ ok: true, locale: next.locale.locale }) + '\n'
@@ -74,7 +74,7 @@ export async function cmdLocale(args: string[], flags: Set<string>, io: CliIo): 
 export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const target = args[0];
-  const ctx = openCliContext(env);
+  const ctx = openSettingsContext(env);
   try {
     if (!target) {
       const s = ctx.settings.getConfig().sensory;
@@ -85,25 +85,25 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
         pianoMelodyLoop: s.pianoMelodyLoop,
         acousticEngine: s.acousticEngine,
         muted: s.muted,
+        soundEnabled: !isSilent(s),
       };
       io.stdout(
         flags.has('--json')
           ? JSON.stringify(out, null, 2) + '\n'
-          : `mode=${out.pianoMode} typing=${out.pianoTypingMode} track=${out.pianoMelodyTrack} loop=${out.pianoMelodyLoop} voice=${out.acousticEngine} muted=${out.muted}\n`,
+          : `mode=${out.pianoMode} typing=${out.pianoTypingMode} track=${out.pianoMelodyTrack} loop=${out.pianoMelodyLoop} voice=${out.acousticEngine} sound=${out.soundEnabled ? 'on' : 'off'}\n`,
       );
       return 0;
     }
     if (target === 'mute' || target === 'unmute') {
       const muted = target === 'mute';
-      const next = ctx.settings.updateConfig({ sensory: { muted } });
-      await postLiveSidecar(env, '/api/settings', { muted });
-      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, muted: next.sensory.muted }) + '\n' : `Oasis audio ${muted ? 'muted' : 'unmuted'}\n`);
+      const next = await setMuted(ctx.settings, io, muted);
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, muted: next.muted, acousticEngine: next.acousticEngine }) + '\n' : `Oasis audio ${muted ? 'muted' : 'unmuted'}\n`);
       return 0;
     }
     const loopParsed = PianoMelodyLoopModeSchema.safeParse(target);
     if (loopParsed.success) {
       const next = ctx.settings.updateConfig({ sensory: { pianoMelodyLoop: loopParsed.data } });
-      await postLiveSidecar(env, '/api/settings', { pianoMelodyLoop: loopParsed.data });
+      await notifySettingsChange(io, '/api/settings', { pianoMelodyLoop: loopParsed.data });
       io.stdout(
         flags.has('--json')
           ? JSON.stringify({ ok: true, pianoMelodyLoop: next.sensory.pianoMelodyLoop }) + '\n'
@@ -114,7 +114,7 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
     const visualizerParsed = PianoModeSchema.safeParse(target);
     if (visualizerParsed.success) {
       const next = ctx.settings.updateConfig({ sensory: { pianoMode: visualizerParsed.data } });
-      await postLiveSidecar(env, '/api/settings', { pianoMode: visualizerParsed.data });
+      await notifySettingsChange(io, '/api/settings', { pianoMode: visualizerParsed.data });
       io.stdout(
         flags.has('--json')
           ? JSON.stringify({ ok: true, pianoMode: next.sensory.pianoMode }) + '\n'
@@ -125,7 +125,7 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
     const modeParsed = PianoTypingModeSchema.safeParse(target);
     if (modeParsed.success) {
       const next = ctx.settings.updateConfig({ sensory: { pianoTypingMode: modeParsed.data } });
-      await postLiveSidecar(env, '/api/settings', { pianoTypingMode: modeParsed.data });
+      await notifySettingsChange(io, '/api/settings', { pianoTypingMode: modeParsed.data });
       io.stdout(
         flags.has('--json')
           ? JSON.stringify({ ok: true, pianoTypingMode: next.sensory.pianoTypingMode }) + '\n'
@@ -138,11 +138,12 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
       const next = ctx.settings.updateConfig({
         sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: trackParsed.data },
       });
-      await postLiveSidecar(env, '/api/settings', { pianoTypingMode: 'melody', pianoMelodyTrack: trackParsed.data });
+      await notifySettingsChange(io, '/api/settings', { pianoTypingMode: 'melody', pianoMelodyTrack: trackParsed.data });
       io.stdout(
         flags.has('--json')
           ? JSON.stringify({ ok: true, pianoTypingMode: 'melody', pianoMelodyTrack: next.sensory.pianoMelodyTrack }) + '\n'
-          : `Oasis melody track set to ${next.sensory.pianoMelodyTrack}\n`,
+          : `Oasis melody track set to ${next.sensory.pianoMelodyTrack}` +
+            (isSilent(next.sensory) ? ' · run "agy-oasis piano unmute" for sound\n' : '\n'),
       );
       return 0;
     }
@@ -158,7 +159,7 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
 export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const target = args[0];
-  const ctx = openCliContext(env);
+  const ctx = openSettingsContext(env);
   try {
     if (!target) {
       const th = ctx.settings.getConfig().theme;
@@ -184,7 +185,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       const next = applyToHost
         ? ctx.settings.updateConfig({ theme: { applyToHost: true, enabled: true } })
         : ctx.settings.updateConfig({ theme: { resetToNative: true } });
-      await postLiveSidecar(env, '/api/theme', applyToHost ? { applyToHost: true, enabled: true } : { resetToNative: true });
+      await notifySettingsChange(io, '/api/theme', applyToHost ? { applyToHost: true, enabled: true } : { resetToNative: true });
       io.stdout(
         flags.has('--json')
           ? JSON.stringify({ ok: true, applyToHost: next.theme.applyToHost, preset: next.theme.preset }) + '\n'
@@ -203,13 +204,13 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       theme: {
         preset: presetId,
         params: {
-          mode: seed.mode, baseL: seed.baseL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
+          mode: seed.mode, baseL: seed.baseL, stepDeltaL: seed.stepDeltaL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
           surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
         },
       },
     });
-    await postLiveSidecar(env, '/api/theme', {
-      preset: presetId, mode: seed.mode, lightness: seed.baseL, hue: seed.accentHue, chroma: seed.accentChroma,
+    await notifySettingsChange(io, '/api/theme', {
+      preset: presetId, mode: seed.mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
       surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
     });
     io.stdout(
@@ -226,15 +227,16 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
 
 export async function cmdPacks(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
-  const ctx = openCliContext(env);
+  const ctx = openSettingsContext(env);
   try {
+    const packs = new PackManager({ packsDir: ctx.paths.packsDir, db: ctx.db, settingsStore: ctx.settings });
     if (args[0] === 'import-prismpet') {
       const sourceDir = args[1] || detectDefaultPrismPetAssetsDir() || '';
       if (!sourceDir) {
         io.stderr('No PrismPet assets directory found. Pass a path: agy-oasis packs import-prismpet <dir>\n');
         return 1;
       }
-      const imported = ctx.packs.importPrismPetSprites({ sourceDir });
+      const imported = packs.importPrismPetSprites({ sourceDir });
       if (flags.has('--json')) {
         io.stdout(JSON.stringify(imported, null, 2) + '\n');
       } else {
@@ -247,11 +249,11 @@ export async function cmdPacks(args: string[], flags: Set<string>, io: CliIo): P
       }
       return 0;
     }
-    const list = ctx.packs.listSummaries();
+    const list = packs.listSummaries();
     if (flags.has('--json')) {
-      io.stdout(JSON.stringify({ packsDir: ctx.packs.packsDir, count: list.length, packs: list }, null, 2) + '\n');
+      io.stdout(JSON.stringify({ packsDir: packs.packsDir, count: list.length, packs: list }, null, 2) + '\n');
     } else if (list.length === 0) {
-      io.stdout(`No packs installed yet in ${ctx.packs.packsDir}\n`);
+      io.stdout(`No packs installed yet in ${packs.packsDir}\n`);
     } else {
       for (const p of list) {
         io.stdout(`${p.valid ? '✓' : '✗'} [${p.kind}] ${p.id} v${p.version} — ${p.name}\n`);

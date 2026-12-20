@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationMetrics, OasisPathEnv } from '@agy-oasis/protocol';
-import type { OasisDb, StoredRequestEvent } from '@agy-oasis/store';
+import type { OasisDb, StoredRequestEvent, StoredScanWatermark } from '@agy-oasis/store';
 import {
   discoverAllUsageSources,
   extractRequestEvents,
@@ -79,18 +79,14 @@ export class TelemetryAggregator {
   constructor(options: TelemetryAggregatorOptions = {}) {
     this.db = options.db ?? null;
     this.options = options;
-    this.hydrateFromWatermarks();
+    for (const wm of this.db?.listScanWatermarks() ?? []) this.restoreSummary(wm);
   }
 
-  private hydrateFromWatermarks(): void {
-    if (!this.db) return;
-    for (const wm of this.db.listScanWatermarks()) {
-      this.memoryWatermarks.set(wm.sourceKey, wm.stamp);
-      const summary = wm.extra?.summary as AggregatedConversationSummary | undefined;
-      if (summary && typeof summary.conversationId === 'string' && summary.context) {
-        const key = `${summary.source}:${summary.conversationId}`;
-        this.conversationIndex.set(key, summary);
-      }
+  private restoreSummary(wm: StoredScanWatermark): void {
+    this.memoryWatermarks.set(wm.sourceKey, wm.stamp);
+    const summary = wm.extra?.summary as AggregatedConversationSummary | undefined;
+    if (summary && typeof summary.conversationId === 'string' && summary.context) {
+      this.conversationIndex.set(`${summary.source}:${summary.conversationId}`, summary);
     }
   }
 
@@ -100,8 +96,12 @@ export class TelemetryAggregator {
   }
 
   private getWatermark(key: string): string | null {
-    if (this.db) return this.db.getScanWatermark(key)?.stamp ?? null;
-    return this.memoryWatermarks.get(key) ?? null;
+    const cached = this.memoryWatermarks.get(key);
+    if (!this.db) return cached ?? null;
+    // Another process may have scanned a new or changed conversation first.
+    const wm = this.db.getScanWatermark(key);
+    if (wm && cached !== wm.stamp) this.restoreSummary(wm);
+    return wm?.stamp ?? null;
   }
 
   private setWatermark(key: string, stamp: string, nowMs: number, extra?: Record<string, unknown>): void {

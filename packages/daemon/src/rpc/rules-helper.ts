@@ -1,47 +1,44 @@
-import { RulesPackSchema, type RulesPack } from '@agy-oasis/protocol';
+import { HookEventNameSchema, RulesPackSchema, ScenePresetSchema, type RuleBinding, type RulesPack } from '@agy-oasis/protocol';
 import type { PackManager, RulesEngine } from '@agy-oasis/store';
+import type { RuleEntry } from '@agy-oasis/studio-ui';
 
-export interface StudioRuleView {
-  id: string;
-  event: string;
-  matchTool?: string;
-  action: 'chime' | 'notify' | 'scene';
-  value: string;
-  enabled: boolean;
+const STUDIO_RULES_ID = 'studio-rules';
+
+function invalidRule(message: string): never {
+  throw Object.assign(new Error(message), { status: 400 });
 }
 
 function buildRuleAction(r: Record<string, unknown>) {
   const act = String(r.action ?? 'chime');
   const val = String(r.value ?? '');
   if (act === 'notify') return { type: 'notify' as const, title: 'Oasis', body: val || 'Event triggered' };
-  if (act === 'scene') {
-    const scene = val === 'zen' || val === 'stage' ? val : 'studio';
-    return { type: 'switchScene' as const, scene };
-  }
+  if (act === 'scene') return { type: 'switchScene' as const, scene: ScenePresetSchema.parse(val) };
   if (act === 'pianoArpeggio') {
     const notes = Array.isArray(r.notes)
       ? r.notes.map(Number).filter((n) => Number.isInteger(n) && n >= 21 && n <= 108)
       : [60, 64, 67, 72];
     return { type: 'pianoArpeggio' as const, notes: notes.length ? notes : [60, 64, 67, 72] };
   }
+  if (act !== 'chime') return invalidRule('Unsupported rule action');
   return { type: 'chime' as const, slot: val.slice(0, 32) || 'complete', gain: 0.5 };
 }
 
-export function listStudioRules(rulesEngine: RulesEngine): StudioRuleView[] {
-  return rulesEngine.getPacks().flatMap((pack) =>
-    pack.rules.map((r) => {
-      const firstType = r.then[0]?.type;
-      const action = firstType === 'notify' ? 'notify' : firstType === 'switchScene' ? 'scene' : 'chime';
-      return {
-        id: r.id,
-        event: r.when.event === '*' ? 'Stop' : r.when.event,
-        matchTool: r.when.toolNamePattern,
-        action,
-        value: r.name,
-        enabled: r.enabled,
-      };
-    }),
-  );
+/** Studio cannot represent wildcard triggers, extra conditions or compound actions. */
+function toStudioRule(rule: RuleBinding): RuleEntry | null {
+  const { id, enabled, when, then } = rule;
+  const action = then[0];
+  if (when.event === '*' || then.length !== 1 || !action) return null;
+  if (Object.keys(when).some((key) => key !== 'event' && key !== 'toolNamePattern')) return null;
+  const base = { id, enabled, event: when.event, ...(when.toolNamePattern ? { matchTool: when.toolNamePattern } : {}) };
+  if (action.type === 'switchScene') return { ...base, action: 'scene', value: action.scene };
+  if (action.type === 'notify') return { ...base, action: 'notify', value: action.body };
+  if (action.type === 'chime') return { ...base, action: 'chime', value: rule.name };
+  return null;
+}
+
+export function listStudioRules(packs: PackManager): RuleEntry[] {
+  const current = packs.getPack<RulesPack>('rules', STUDIO_RULES_ID)?.pack;
+  return current?.rules.map(toStudioRule).filter((rule): rule is RuleEntry => rule !== null) ?? [];
 }
 
 export function saveStudioRules(
@@ -49,29 +46,49 @@ export function saveStudioRules(
   rulesEngine: RulesEngine,
   rawRules: unknown,
 ): { ok: true; count: number } {
-  const rulesPack = RulesPackSchema.parse({
+  if (!Array.isArray(rawRules)) return invalidRule('Expected a list of rules');
+  const current = packs.getPack<RulesPack>('rules', STUDIO_RULES_ID)?.pack;
+  const previous = new Map(current?.rules.map((rule) => [rule.id, rule]));
+  const protectedRules = current?.rules.filter((rule) => !toStudioRule(rule)) ?? [];
+  const ids = new Set(protectedRules.map((rule) => rule.id));
+  const edits = rawRules.map((item, idx) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return invalidRule('Invalid rule');
+    const r = item as Record<string, unknown>;
+    const id = String(r.id ?? `rule-${idx}`);
+    if (ids.has(id)) return invalidRule('Duplicate or reserved rule ID');
+    ids.add(id);
+    const old = previous.get(id);
+    const view = old && toStudioRule(old);
+    const enabled = r.enabled !== false;
+    const event = HookEventNameSchema.parse(r.event ?? 'Stop');
+    const matchTool = typeof r.matchTool === 'string' ? r.matchTool.trim() || undefined : undefined;
+    if (old && view && view.action === r.action && view.value === r.value &&
+        view.event === event && view.matchTool === matchTool) {
+      // A toggle must retain the original action payload, cooldown, gain and notification title.
+      return { ...old, enabled };
+    }
+    return {
+      id, enabled,
+      name: String(r.value || `Rule ${idx + 1}`).slice(0, 80),
+      when: { event, ...(matchTool ? { toolNamePattern: matchTool } : {}) },
+      then: [buildRuleAction(r)],
+    };
+  });
+
+  // Keep the relative order of advanced actions and edited rules.
+  const replacements = new Map(edits.map((edit) => [edit.id, edit]));
+  const retained = (current?.rules ?? []).flatMap((rule) => {
+    if (!toStudioRule(rule)) return [rule];
+    const edit = replacements.get(rule.id);
+    return edit ? [edit] : [];
+  });
+  const pack = RulesPackSchema.parse({
     schemaVersion: 1,
     kind: 'rules',
-    meta: { id: 'studio-rules', name: 'Studio Rules', version: '1.0.0' },
-    rules: Array.isArray(rawRules)
-      ? rawRules.map((item, idx) => {
-          const r = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-          return {
-            id: String(r.id ?? `rule-${idx}`),
-            name: String(r.value ?? `Rule ${idx + 1}`),
-            enabled: r.enabled !== false,
-            when: {
-              event: typeof r.event === 'string' ? r.event : 'Stop',
-              ...(typeof r.matchTool === 'string' && r.matchTool.trim()
-                ? { toolNamePattern: r.matchTool.trim() }
-                : {}),
-            },
-            then: [buildRuleAction(r)],
-          };
-        })
-      : [],
+    meta: current?.meta ?? { id: STUDIO_RULES_ID, name: 'Studio Rules', version: '1.0.0' },
+    rules: [...retained, ...edits.filter((edit) => !previous.has(edit.id))],
   });
-  packs.savePack(rulesPack);
+  packs.savePack(pack);
   rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules'));
-  return { ok: true, count: rulesPack.rules.length };
+  return { ok: true, count: edits.length };
 }

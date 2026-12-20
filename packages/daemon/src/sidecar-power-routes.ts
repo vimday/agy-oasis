@@ -1,3 +1,4 @@
+import type { RulesPack } from '@agy-oasis/protocol';
 import { extname } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileNoFollow, detectDefaultPrismPetAssetsDir } from '@agy-oasis/store';
@@ -78,7 +79,8 @@ export async function handlePowerRoutes(
       return true;
     }
     const toggled = ctx.packs.togglePack(id, enabled);
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.rulesEngine.setPacks(ctx.packs.getValidPacks<RulesPack>('rules'));
+    ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, toggled);
     return true;
@@ -93,7 +95,7 @@ export async function handlePowerRoutes(
       return true;
     }
     const result = ctx.packs.importPrismPetSprites({ sourceDir });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, {
       ok: true,
@@ -111,7 +113,7 @@ export async function handlePowerRoutes(
     const rawMode = String(body.target ?? body.mode ?? 'webdav');
     const target = rawMode === 'usage' || rawMode === 'ssh' ? rawMode : 'webdav';
     const reply = await ctx.rpcRegistry.dispatch('sync.run', { target }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? reply.data : reply);
     return true;
   }
@@ -120,7 +122,7 @@ export async function handlePowerRoutes(
     const body = await readJsonBody(req);
     const password = typeof body.password === 'string' ? body.password : '';
     const reply = await ctx.rpcRegistry.dispatch('sync.webdavSetPassword', { password }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? reply.data : reply);
     return true;
   }
@@ -135,7 +137,7 @@ export async function handlePowerRoutes(
     const body = await readJsonBody(req);
     const token = typeof body.token === 'string' ? body.token : '';
     const reply = await ctx.rpcRegistry.dispatch('sync.webdavApply', { token }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? reply.data : reply);
     return true;
   }
@@ -144,14 +146,14 @@ export async function handlePowerRoutes(
     const body = await readJsonBody(req);
     const source = typeof body.source === 'string' && body.source.trim() ? body.source.trim() : undefined;
     const reply = await ctx.rpcRegistry.dispatch('sync.usageImport', { source }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? reply.data : reply);
     return true;
   }
 
   if (req.method === 'POST' && url.pathname === '/api/quota/refresh') {
     const reply = await ctx.rpcRegistry.dispatch('telemetry.getQuota', { forceRefresh: true }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? { ok: true, quota: reply.data } : reply);
     return true;
   }
@@ -190,7 +192,7 @@ export async function handlePowerRoutes(
     });
     if (captured.ok && captured.account) {
       ctx.settings.updateConfig({ accounts: { activeAccountId: captured.account.id } });
-      ctx.broadcastDiff(ctx.buildSnapshot());
+      ctx.scheduleBroadcastDiff();
     }
     sendJson(res, captured.ok ? 200 : 400, captured);
     return true;
@@ -210,7 +212,7 @@ export async function handlePowerRoutes(
       sendJson(res, 400, { ok: false, error: data?.error ?? (!reply.ok ? reply.error : 'Account not found') });
       return true;
     }
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, 200, { ok: true, activeAccountId: id, ...data });
     return true;
   }
@@ -218,7 +220,7 @@ export async function handlePowerRoutes(
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/accounts/')) {
     const id = decodeURIComponent(url.pathname.slice('/api/accounts/'.length));
     const reply = await ctx.rpcRegistry.dispatch('accounts.remove', { accountId: id }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply);
     return true;
   }
@@ -234,7 +236,7 @@ export async function handlePowerRoutes(
       patch.cooldownSec = Math.max(30, Math.min(3600, Math.round(body.cooldownSec)));
     }
     const updated = ctx.settings.updateConfig({ accounts: patch });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, 200, { ok: true, accounts: updated.accounts });
     return true;
   }
@@ -248,7 +250,7 @@ export async function handlePowerRoutes(
   if (req.method === 'POST' && url.pathname === '/api/ai/providers') {
     const body = await readJsonBody(req);
     const reply = await ctx.rpcRegistry.dispatch('ai.saveProvider', body, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? { ok: true, provider: reply.data } : reply);
     return true;
   }
@@ -256,7 +258,7 @@ export async function handlePowerRoutes(
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/ai/providers/')) {
     const id = decodeURIComponent(url.pathname.slice('/api/ai/providers/'.length));
     const reply = await ctx.rpcRegistry.dispatch('ai.deleteProvider', { id }, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply);
     return true;
   }
@@ -285,7 +287,7 @@ export async function handlePowerRoutes(
   if (req.method === 'POST' && url.pathname === '/api/external/cancel') {
     const body = await readJsonBody(req);
     const reply = await ctx.rpcRegistry.dispatch('external.cancelWorker', body, { targetId: 'studio-http', origin: '' });
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply);
     return true;
   }

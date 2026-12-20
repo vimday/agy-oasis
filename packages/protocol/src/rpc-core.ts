@@ -118,11 +118,13 @@ export const CoreRpcSchemaMap = {
         z.object({ id: z.string(), name: z.string(), mtimeMs: z.number(), bytes: z.number() }),
       ),
       css: z.string().optional(),
+      builtin: z.boolean().optional(),
+      builtinCss: z.string().optional(),
     }),
   },
   'theme.saveCustomCss': {
-    params: z.object({ id: PackIdSchema, css: CustomCssContentSchema }),
-    result: OkResultSchema,
+    params: z.object({ id: PackIdSchema, css: CustomCssContentSchema, reset: z.boolean().optional() }),
+    result: OkResultSchema.extend({ css: z.string().optional() }),
   },
   'theme.deleteCustomCss': { params: z.object({ id: PackIdSchema }), result: OkResultSchema },
 

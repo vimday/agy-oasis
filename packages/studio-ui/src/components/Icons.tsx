@@ -193,3 +193,31 @@ export function IconPlay({ size = 13, class: cls }: IconProps) {
     </svg>
   );
 }
+
+export function IconPack({ size = 16 }: IconProps) {
+  return <svg {...baseProps(size)}>
+    <path d="M8 1.4 14 4.6v6.8L8 14.6l-6-3.2V4.6L8 1.4Zm-6 3.2L8 8l6-3.4M8 8v6.6M5 3l6 3.3" />
+  </svg>;
+}
+
+export function IconRules({ size = 16 }: IconProps) {
+  return <svg {...baseProps(size)}>
+    <rect x="1.8" y="1.8" width="4.5" height="4.5" rx="1.2" />
+    <rect x="9.7" y="9.7" width="4.5" height="4.5" rx="1.2" />
+    <path d="M4 6.4V10a2 2 0 0 0 2 2h3.7M10 4h3m-1.5-1.5v3" />
+  </svg>;
+}
+
+export function IconPane({ size = 16 }: IconProps) {
+  return <svg {...baseProps(size)}>
+    <rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M9.6 2.5v11" />
+  </svg>;
+}
+
+export function IconExpand({ size = 16 }: IconProps) {
+  return <svg {...baseProps(size)}><path d="M9 2.5h4.5V7m0-4.5L9 7M7 13.5H2.5V9m0 4.5L7 9" /></svg>;
+}
+
+export function IconClose({ size = 16 }: IconProps) {
+  return <svg {...baseProps(size)}><path d="m3.5 3.5 9 9m0-9-9 9" /></svg>;
+}

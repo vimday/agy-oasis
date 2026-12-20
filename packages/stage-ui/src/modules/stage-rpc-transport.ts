@@ -113,6 +113,7 @@ function buildThemeConfigPatch(
   if (typeof patch.surfaceHue === 'number') params.surfaceHue = patch.surfaceHue;
   if (typeof patch.chroma === 'number') params.accentChroma = patch.chroma;
   if (typeof patch.lightness === 'number') params.baseL = patch.lightness;
+  if (typeof patch.stepDeltaL === 'number') params.stepDeltaL = patch.stepDeltaL;
   if (typeof patch.contrast === 'number') params.contrast = patch.contrast;
   if (typeof patch.surfaceChroma === 'number') params.surfaceChroma = patch.surfaceChroma;
   if (typeof patch.warmth === 'number') params.warmth = patch.warmth;
@@ -194,7 +195,15 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       return { ok: true, themeId, css: res?.css ?? ctx.getState().customCss ?? '', themes: (res?.themes ?? []).map((t) => ({ id: t.id, name: t.name })) };
     },
     saveCustomCss: (themeId, css) => mutate('theme.saveCustomCss', { id: themeId, css }),
-    resetCustomCss: async (themeId) => { await mutate('theme.saveCustomCss', { id: themeId, css: '' }); return { ok: true, css: '' }; },
+    async resetCustomCss(themeId) {
+      const read = () => rpc<{ css?: string; builtin?: boolean }>('theme.listCustomCss', { id: themeId });
+      // Older daemons silently ignore reset and would write the empty CSS verbatim.
+      if (typeof (await read()).builtin !== 'boolean') throw new Error(ctx.t('oasis.atelier.resetFailed'));
+      const result = await mutate<{ ok: boolean; css?: string }>('theme.saveCustomCss', { id: themeId, css: '', reset: true });
+      if (!result.ok) throw new Error(ctx.t('oasis.atelier.resetFailed'));
+      const css = result.css ?? (await read()).css;
+      return { ok: true, css };
+    },
     deleteCustomCss: (themeId) => mutate('theme.deleteCustomCss', { id: themeId }),
 
     togglePack: (id, enabled) => mutate('packs.toggle', { id, enabled }),

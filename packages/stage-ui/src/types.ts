@@ -94,7 +94,7 @@ export interface StageRuntimeContext {
   togglePopover: (anchorEl?: HTMLElement | null) => void;
   isPopoverOpen: () => boolean;
   openNativePage: (section?: string) => void;
-  closeNativePage: () => void;
+  closeNativePage: (syncUrl?: boolean) => void;
   isNativePageOpen: () => boolean;
   triggerCompact: () => void;
   exportActiveMarkdown: () => Promise<void>;

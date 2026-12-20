@@ -37,7 +37,7 @@ export interface SidecarRouteContext {
   onProxyUpdated?: () => void;
   attachSseClient: (req: IncomingMessage, res: ServerResponse) => void;
   buildSnapshot: () => StudioSnapshot;
-  broadcastDiff: (patch: Partial<StudioSnapshot>) => void;
+  scheduleBroadcastDiff: () => void;
   broadcastStage: () => void;
   setClientWorkspaces: (uris: string[]) => void;
   close: () => Promise<void>;
@@ -183,7 +183,7 @@ export async function handleAuthenticatedRoute(
     });
     syncPowerProxy({ power: ctx.power, settings: ctx.settings });
     ctx.onProxyUpdated?.();
-    ctx.broadcastDiff(ctx.buildSnapshot());
+    ctx.scheduleBroadcastDiff();
     return sendJson(res, 200, { ok: true, proxy: updated.proxy });
   }
 

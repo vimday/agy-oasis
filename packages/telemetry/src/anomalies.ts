@@ -144,7 +144,9 @@ export function annotateModelRoutingSwitches(
   }
   for (const list of buckets.values()) {
     if (list.length < 2) continue;
-    list.sort((a, b) => a.timestampMs - b.timestampMs || (a.stepIndex ?? 0) - (b.stepIndex ?? 0));
+    list.sort((a, b) =>
+      a.timestampMs - b.timestampMs || (a.stepIndex ?? 0) - (b.stepIndex ?? 0) || a.id.localeCompare(b.id),
+    );
     for (let i = 1; i < list.length; i++) {
       const prev = list[i - 1];
       const cur = list[i];

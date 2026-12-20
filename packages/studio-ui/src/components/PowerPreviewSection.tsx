@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
-import { studioApi } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 
 interface PowerPreviewSectionProps {
@@ -10,6 +10,7 @@ interface PowerPreviewSectionProps {
 }
 
 export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSectionProps) {
+  const studioApi = useStudioApi();
   const [files, setFiles] = useState<Array<{ path: string; name: string; kind: string; sizeBytes: number }>>([]);
   const [selectedFile, setSelectedFile] = useState<string>('');
   const [sheets, setSheets] = useState<Array<{ name: string; totalRows: number }>>([]);

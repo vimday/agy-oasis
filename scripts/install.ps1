@@ -25,7 +25,7 @@ function Find-OasisNode {
 
   foreach ($bin in $candidates) {
     if ($bin -and (Test-Path $bin)) {
-      $check = & $bin -p "const [a,b]=process.versions.node.split('.').map(Number);(a>22||(a===22&&b>=13))?'ok':'old'" 2>$null
+      $check = & $bin -p "const [a,b]=process.versions.node.split('.').map(Number);(a>22||(a===22&&b>=14))?'ok':'old'" 2>$null
       if ($LASTEXITCODE -eq 0 -and $check -eq 'ok') { return $bin }
     }
   }
@@ -95,7 +95,7 @@ function Stop-RunningDaemon {
 
 $NodeBin = Find-OasisNode
 if (-not $NodeBin) {
-  Write-Error '[agy-oasis] Node.js >= 22.13 or Antigravity agy-node is required.'
+  Write-Error '[agy-oasis] Node.js >= 22.14.0 or Antigravity agy-node is required.'
   exit 1
 }
 Write-Host "[agy-oasis] Using Node runtime: $NodeBin"
@@ -161,7 +161,7 @@ fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
   }
 }
 
-# Rewrite manifest runtimes from bare `node` to the detected >=22.13 runtime so
+# Rewrite manifest runtimes from bare `node` to the detected >=22.14.0 runtime so
 # Antigravity can launch the sidecar/MCP server even when agy-node is not on PATH.
 $mcpCfgPath = Join-Path $StageDir 'mcp_config.json'
 $sidecarCfgPath = Join-Path $StageDir 'sidecars\oasis\sidecar.json'

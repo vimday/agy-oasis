@@ -3,6 +3,7 @@ import type { ShadowMountHandle } from '../anchor-registry.js';
 import { clampPopoverPosition, type ClampedPopoverRect } from '../floating-layer.js';
 import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
+import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
 import { POPOVER_CSS, ScenePopoverView } from './scene-popover-view.js';
 
 export function createScenePopoverModule(
@@ -12,7 +13,7 @@ export function createScenePopoverModule(
   let unregFloating: (() => void) | null = null;
   let open = false;
   let refreshing = false;
-  let nowMs = Date.now();
+  let prevFocus: HTMLElement | null = null;
   let ageTicker: ReturnType<typeof setInterval> | null = null;
   let lastCtx: StageRuntimeContext | null = null;
   let lastAnchor: HTMLElement | null = null;
@@ -26,19 +27,19 @@ export function createScenePopoverModule(
   };
 
   const triggerQuotaRefresh = (ctx: StageRuntimeContext, forceRefresh: boolean) => {
-    if (refreshing) return;
+    if (refreshing || !ctx.getState().config.telemetry.enabled) return;
     refreshing = true;
     if (open) paint(ctx);
-    void ctx.refreshQuota(forceRefresh).finally(() => {
+    void ctx.refreshQuota(forceRefresh).catch(() => null).then((quota) => {
       refreshing = false;
-      nowMs = Date.now();
-      if (open && lastCtx) paint(lastCtx);
+      if (!open || !lastCtx) return;
+      if ((!quota || quota.source === 'unavailable') && forceRefresh) lastCtx.toast(lastCtx.t('oasis.studio.unavailable'), 'warning');
+      paint(lastCtx);
     });
   };
 
   const closeDom = () => {
     stopTicker();
-    refreshing = false;
     if (!open) return;
     open = false;
     lastAnchor = null;
@@ -47,6 +48,8 @@ export function createScenePopoverModule(
       mountHandle.dispose();
       mountHandle = null;
     }
+    restoreFocus(prevFocus);
+    prevFocus = null;
     if (lastCtx) lastCtx.syncPartial({});
   };
 
@@ -58,7 +61,7 @@ export function createScenePopoverModule(
         state={ctx.getState()}
         ctx={ctx}
         pos={pos}
-        nowMs={nowMs}
+        nowMs={Date.now()}
         refreshing={refreshing}
         onRefreshQuota={() => triggerQuotaRefresh(ctx, true)}
         onClose={() => ctx.floating.close('scenePopover')}
@@ -73,13 +76,14 @@ export function createScenePopoverModule(
       lastCtx.floating.close('scenePopover');
       return;
     }
+    if (lastCtx.floating.hasOpenModal()) return;
+    prevFocus = captureActiveFocus(lastCtx.doc);
     open = true;
-    nowMs = Date.now();
     lastAnchor = anchorEl ?? null;
     pos = clampPopoverPosition({
       anchorRect: anchorEl ? anchorEl.getBoundingClientRect() : null,
-      width: 336,
-      estimatedHeight: 540,
+      width: 320,
+      estimatedHeight: 310,
       align: 'right',
       preferAbove: true,
       win: lastCtx.win,
@@ -89,18 +93,15 @@ export function createScenePopoverModule(
     paint(lastCtx);
     lastCtx.syncPartial({});
 
-    // Strict open-only 1s ticker for live "Updated X ago" & reset countdown (0 idle timers!)
-    stopTicker();
+    mountHandle.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+    const { telemetry, quota: direct, config } = lastCtx.getState();
+    if (!config.telemetry.enabled) return;
+    const quota = direct ?? telemetry?.quota;
+    if (!quota || Date.now() - quota.fetchedAt >= 60_000) triggerQuotaRefresh(lastCtx, false);
     ageTicker = setInterval(() => {
       if (!open || !lastCtx) { stopTicker(); return; }
-      nowMs = Date.now();
       paint(lastCtx);
-    }, 1000);
-
-    const quota = lastCtx.getState().quota ?? lastCtx.getState().telemetry?.quota;
-    if (!quota || Date.now() - quota.fetchedAt >= 60_000) {
-      triggerQuotaRefresh(lastCtx, false);
-    }
+    }, 60_000);
   };
 
   return {

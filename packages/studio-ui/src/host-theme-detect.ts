@@ -2,9 +2,10 @@ import {
   generateThemeTokens,
   getThemePreset,
   parseColorIsDark,
+  seedFromOklchParams,
   type GeneratedThemeTokens,
-  type ThemePresetId,
 } from '@agy-oasis/theme-engine';
+import { OklchThemeParamsSchema } from '@agy-oasis/protocol/browser';
 import type { ThemeParams } from './types.js';
 
 const DARK_CLASSES = ['dark', 'dark-theme', 'theme-dark', 'vscode-dark', 'vscode-high-contrast'];
@@ -64,20 +65,29 @@ export function detectHostDarkMode(reportedDark?: boolean | null): boolean {
   }
 }
 
-export function resolvePreviewTokens(theme: ThemeParams, isDark: boolean): GeneratedThemeTokens {
-  const preset = getThemePreset((theme.preset as ThemePresetId) ?? 'mist');
-  return generateThemeTokens({
-    ...preset.seed,
-    mode: theme.lightness < 0.5 ? 'dark' : theme.lightness > 0.65 ? 'light' : isDark ? 'dark' : preset.mode,
+const defaultParams = OklchThemeParamsSchema.parse({});
+
+// Use the same polarity, luminance adaptation and circadian curve as the host compiler.
+export function resolvePreviewSeed(theme: ThemeParams, isDark: boolean) {
+  const seed = getThemePreset(theme.preset ?? 'mist').seed;
+  return seedFromOklchParams({
+    ...defaultParams, ...seed,
+    mode: theme.mode ?? seed.mode,
     baseL: theme.lightness,
+    stepDeltaL: theme.stepDeltaL ?? seed.stepDeltaL,
     accentHue: theme.hue,
     accentChroma: theme.chroma,
     contrast: theme.contrast,
-    ...(theme.surfaceHue !== undefined ? { surfaceHue: theme.surfaceHue } : {}),
-    ...(theme.surfaceChroma !== undefined ? { surfaceChroma: theme.surfaceChroma } : {}),
-    ...(theme.warmth !== undefined ? { warmth: theme.warmth } : {}),
-    ...(theme.radiusScale !== undefined ? { radiusScale: theme.radiusScale } : {}),
-  });
+    surfaceHue: theme.surfaceHue ?? seed.surfaceHue,
+    surfaceChroma: theme.surfaceChroma ?? seed.surfaceChroma,
+    warmth: theme.warmth ?? seed.warmth,
+    radiusScale: theme.radiusScale ?? seed.radiusScale,
+    circadianWarmth: Boolean(theme.circadianWarmth),
+  }, { presetId: theme.preset, systemMode: isDark ? 'dark' : 'light' });
+}
+
+export function resolvePreviewTokens(theme: ThemeParams, isDark: boolean): GeneratedThemeTokens {
+  return generateThemeTokens(resolvePreviewSeed(theme, isDark));
 }
 
 export function syncDocumentScheme(isDark: boolean): void {

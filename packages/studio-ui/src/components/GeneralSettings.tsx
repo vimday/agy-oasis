@@ -1,0 +1,183 @@
+import { useState } from 'preact/hooks';
+import { createOasisI18n, LANGUAGE_LABELS, resolveEffectiveLocale, SUPPORTED_LOCALES } from '@agy-oasis/i18n';
+import type { TranslatorFn } from '../App.js';
+import { CURRENCIES } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
+import type { StudioSnapshot } from '../types.js';
+import { IconDownload, IconUpload } from './Icons.js';
+
+interface Props {
+  snapshot: StudioSnapshot;
+  onLocalPatch: (patch: Partial<StudioSnapshot>) => void;
+  onStatus: (msg: string) => void;
+  t: TranslatorFn;
+}
+
+export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) {
+  const studioApi = useStudioApi();
+  const [sceneJson, setSceneJson] = useState('');
+  const [showImport, setShowImport] = useState(false);
+  const hostLang = snapshot.hostAppearance?.lang ?? null;
+  const resolvedHostLang = resolveEffectiveLocale('auto', hostLang);
+  const handleLanguage = async (lang: string, translateHost?: boolean) => {
+    const prevLang = snapshot.language;
+    const prevTranslate = snapshot.translateHostUi ?? false;
+    const nextTranslate = translateHost ?? prevTranslate;
+    onLocalPatch({ language: lang, translateHostUi: nextTranslate });
+    const eff = resolveEffectiveLocale(lang, hostLang);
+    const targetI18n = createOasisI18n(eff);
+    try {
+      await studioApi.setLanguage(lang, nextTranslate);
+      const label = lang === 'auto'
+        ? `${targetI18n.tOasis('oasis.i18n.followApp')} (${LANGUAGE_LABELS[resolvedHostLang] ?? resolvedHostLang})`
+        : (LANGUAGE_LABELS[lang as keyof typeof LANGUAGE_LABELS] ?? lang);
+      onStatus(`${targetI18n.tOasis('oasis.settings.language')}: ${label}`);
+    } catch (err) {
+      onLocalPatch({ language: prevLang, translateHostUi: prevTranslate });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.languageUpdateFailed', 'Language update failed'));
+    }
+  };
+
+  const handleHudExportMd = async (show: boolean) => {
+    const prev = snapshot.hudShowExportMd ?? false;
+    onLocalPatch({ hudShowExportMd: show });
+    try { await studioApi.setHudShowExportMd(show); }
+    catch (err) {
+      onLocalPatch({ hudShowExportMd: prev });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
+    }
+  };
+
+  const handleHudCompact = async (show: boolean) => {
+    const prev = snapshot.hudShowCompactButton ?? false;
+    onLocalPatch({ hudShowCompactButton: show });
+    try { await studioApi.setHudShowCompactButton(show); }
+    catch (err) {
+      onLocalPatch({ hudShowCompactButton: prev });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
+    }
+  };
+
+  const exportScene = async () => {
+    onStatus(t('oasis.atelier.exportingSettings', 'Exporting settings JSON…'));
+    try {
+      const res = await studioApi.callRpc<{ json: string }>('settings.export', {});
+      if (!res.ok || !res.data?.json) throw new Error();
+      const json = res.data.json;
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `oasis-settings-${snapshot.scene}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      onStatus(t('oasis.atelier.exportedSettings', 'Exported settings JSON'));
+    } catch {
+      onStatus(t('oasis.atelier.exportFailed', 'Export failed'));
+    }
+  };
+
+  const importScene = async () => {
+    if (!sceneJson.trim()) return;
+    try {
+      const res = await studioApi.callRpc('settings.import', { json: sceneJson });
+      onStatus(res.ok
+        ? t('oasis.atelier.importedSettings', 'Imported settings configuration')
+        : res.error?.message ?? t('oasis.atelier.invalidSettingsJson', 'Invalid settings JSON'));
+      if (res.ok) {
+        setShowImport(false);
+        setSceneJson('');
+      }
+    } catch (err) {
+      onStatus(err instanceof Error ? err.message : t('oasis.atelier.importFailed', 'Import failed'));
+    }
+  };
+
+  const setCurrency = async (currency: string) => {
+    try {
+      await studioApi.setCurrency(currency);
+      onLocalPatch({ currency });
+    } catch (err) {
+      onLocalPatch({ currency: snapshot.currency });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed'));
+    }
+  };
+
+  return (
+    <>
+      <section class="oasis-card oasis-preferences">
+        <div class="oasis-col" style={{ gap: '8px' }}>
+          <div class="oasis-between">
+            <span class="oasis-muted">{t('oasis.settings.language', 'Language')}</span>
+            <select
+              class="oasis-select"
+              aria-label={t('oasis.settings.language', 'Language')}
+              style={{ width: '210px' }}
+              value={snapshot.language || 'auto'}
+              onChange={(e) => void handleLanguage((e.target as HTMLSelectElement).value)}
+            >
+              <option value="auto">{t('oasis.i18n.followApp', 'Follow App Language')} ({LANGUAGE_LABELS[resolvedHostLang] ?? resolvedHostLang})</option>
+              {SUPPORTED_LOCALES.map((loc) => <option key={loc} value={loc}>{LANGUAGE_LABELS[loc] ?? loc} ({loc})</option>)}
+            </select>
+          </div>
+          <label class="oasis-switch">
+            <input type="checkbox" checked={Boolean(snapshot.translateHostUi)} onChange={(e) => void handleLanguage(snapshot.language || 'auto', (e.target as HTMLInputElement).checked)} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.i18n.translateHost', 'Translate Host App UI')}</span>
+          </label>
+          <label class="oasis-switch">
+            <input type="checkbox" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.hud.exportToggle', 'Show Export Button in Footer')}</span>
+          </label>
+          <label class="oasis-switch">
+            <input type="checkbox" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.hud.compactToggle', 'Show /compact Button in Footer')}</span>
+          </label>
+        </div>
+        <label class="oasis-between">
+          <span>{t('oasis.dashboard.currency')}</span>
+          <select class="oasis-select" style={{ width: '110px' }} value={snapshot.currency}
+            onChange={(e) => void setCurrency(e.currentTarget.value)}>
+            {CURRENCIES.map((id) => <option value={id} key={id}>{id}</option>)}
+          </select>
+        </label>
+      </section>
+      <section class="oasis-card">
+        <div class="oasis-card-head">
+          <h3>{t('oasis.tab.settings')} · JSON</h3>
+          <div class="oasis-row">
+            <button type="button" class="oasis-btn sm" onClick={() => void exportScene()}>
+              <IconDownload size={12} />
+              {t('oasis.action.export', 'Export')} JSON
+            </button>
+            <button type="button" class="oasis-btn sm" onClick={() => setShowImport((v) => !v)}>
+              <IconUpload size={12} />
+              {t('oasis.action.import', 'Import')} JSON
+            </button>
+          </div>
+        </div>
+
+        {showImport && (
+          <div class="oasis-item">
+            <textarea aria-label={t('oasis.atelier.sceneJsonPlaceholder')}
+              class="oasis-textarea"
+              placeholder={t('oasis.atelier.sceneJsonPlaceholder', 'Paste exported Oasis settings JSON here...')}
+              value={sceneJson}
+              onInput={(e) => setSceneJson((e.target as HTMLTextAreaElement).value)}
+            />
+            <div class="oasis-row">
+              <button type="button" class="oasis-btn sm primary" onClick={() => void importScene()}>
+                {t('oasis.action.apply', 'Apply')}
+              </button>
+              <button type="button" class="oasis-btn sm" onClick={() => setShowImport(false)}>
+                {t('oasis.action.cancel', 'Cancel')}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

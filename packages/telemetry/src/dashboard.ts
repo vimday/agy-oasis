@@ -6,10 +6,10 @@ import type {
   UsageSummary,
   UsageWindow,
 } from '@agy-oasis/protocol';
-import type { StoredRequestEvent } from '@agy-oasis/store';
+import type { StoredRequestEvent, StoredUsageGroup } from '@agy-oasis/store';
 import { isBufferedTailFlush } from './acp-sources.js';
 import { classifyRequestAnomalies, isAuxiliaryRequest, modelIdentity } from './anomalies.js';
-import { DEFAULT_MODEL_RATES, estimateCost, type ModelRate } from './pricing.js';
+import { CURRENCY_META, DEFAULT_MODEL_RATES, estimateCost, type ModelRate } from './pricing.js';
 
 export * from './anomalies.js';
 
@@ -156,6 +156,51 @@ export function summarizeTtftValues(genuine: readonly number[], buffered: readon
   };
 }
 
+function addModelUsage(
+  models: Map<string, UsageBreakdownItem>,
+  row: StoredRequestEvent | StoredUsageGroup,
+  costUsd: number,
+): void {
+  const key = modelIdentity(row.model).id || 'unknown';
+  let item = models.get(key);
+  if (!item) {
+    item = { key, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0 };
+    models.set(key, item);
+  }
+  item.requests += 'requests' in row ? row.requests : 1;
+  item.inputTokens += row.inputTokens;
+  item.outputTokens += row.outputTokens;
+  item.cacheReadTokens += row.cacheReadTokens;
+  item.costUsd += costUsd;
+}
+
+function rankModels(models: Map<string, UsageBreakdownItem>): UsageBreakdownItem[] {
+  const tokens = (m: UsageBreakdownItem) => m.inputTokens + m.cacheReadTokens + m.outputTokens;
+  return [...models.values()].sort((a, b) => tokens(b) - tokens(a) || a.key.localeCompare(b.key));
+}
+
+export function summarizeUsageGroups(rows: readonly StoredUsageGroup[]) {
+  const models = new Map<string, UsageBreakdownItem>();
+  let totalRequests = 0;
+  let totalInputTokens = 0;
+  let totalCacheReadTokens = 0;
+  let totalOutputTokens = 0;
+  let totalCostUsd = 0;
+  for (const row of rows) {
+    const costUsd = row.costUsd ?? estimateCost(row) ?? 0;
+    addModelUsage(models, row, costUsd);
+    totalRequests += row.requests;
+    totalInputTokens += row.inputTokens;
+    totalCacheReadTokens += row.cacheReadTokens;
+    totalOutputTokens += row.outputTokens;
+    totalCostUsd += costUsd;
+  }
+  return {
+    totalRequests, totalInputTokens, totalCacheReadTokens, totalOutputTokens,
+    totalCostUsd: Number(totalCostUsd.toFixed(6)), byModel: rankModels(models),
+  };
+}
+
 /**
  * Produces the canonical protocol `UsageSummary` across App + CLI + ACP sources,
  * including per-source/per-model breakdown, daily series, TTFT, decode TPS, FX cost, and anomaly counts.
@@ -175,7 +220,7 @@ export function buildUsageSummary(
 ): UsageSummary {
   const window = options.window ?? '7d';
   const currency: CurrencyCode = options.currency ?? 'USD';
-  const fxRate = options.fxRate && options.fxRate > 0 ? options.fxRate : 1;
+  const fxRate = options.fxRate && options.fxRate > 0 ? options.fxRate : CURRENCY_META[currency]?.fallback ?? 1;
   const rates = options.rates ?? DEFAULT_MODEL_RATES;
   const nowMs = options.nowMs ?? Date.now();
   const range = dateRange(window, nowMs, { weeklyResetTimeMs: options.weeklyResetTimeMs });
@@ -209,10 +254,7 @@ export function buildUsageSummary(
     if (!sItem) { sItem = { key: srcKey, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0 }; bySourceMap.set(srcKey, sItem); }
     sItem.requests++; sItem.inputTokens += r.inputTokens; sItem.outputTokens += r.outputTokens; sItem.cacheReadTokens += r.cacheReadTokens; sItem.costUsd += costUsd;
 
-    const mKey = modelIdentity(r.model).id || 'unknown';
-    let mItem = byModelMap.get(mKey);
-    if (!mItem) { mItem = { key: mKey, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0 }; byModelMap.set(mKey, mItem); }
-    mItem.requests++; mItem.inputTokens += r.inputTokens; mItem.outputTokens += r.outputTokens; mItem.cacheReadTokens += r.cacheReadTokens; mItem.costUsd += costUsd;
+    addModelUsage(byModelMap, r, costUsd);
 
     const d = new Date(r.timestampMs);
     const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -242,7 +284,7 @@ export function buildUsageSummary(
     totalCostUsd: Number(totalCostUsd.toFixed(6)),
     totalCostLocal: Number((totalCostUsd * fxRate).toFixed(6)),
     bySource: [...bySourceMap.values()].sort((a, b) => b.requests - a.requests),
-    byModel: [...byModelMap.values()].sort((a, b) => (b.inputTokens + b.cacheReadTokens + b.outputTokens) - (a.inputTokens + a.cacheReadTokens + a.outputTokens)),
+    byModel: rankModels(byModelMap),
     dailySeries: [...dailyMap.values()].sort((a, b) => a.bucketKey.localeCompare(b.bucketKey)),
     anomalyCounts: anomalyCounts as Record<AnomalyTag, number>,
   };

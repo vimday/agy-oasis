@@ -44,16 +44,17 @@ export function clampPopoverPosition(opts: {
 }): ClampedPopoverRect {
   const margin = 12;
   const gap = opts.gap ?? 8;
-  const vw = Math.max(320, opts.win.innerWidth || 1280);
-  const vh = Math.max(240, opts.win.innerHeight || 800);
-  const maxHeight = Math.max(160, vh - margin * 2);
+  const vw = opts.win.innerWidth || 1280;
+  const vh = opts.win.innerHeight || 800;
+  const maxHeight = Math.max(1, vh - margin * 2);
   const estH = Math.min(maxHeight, opts.estimatedHeight ?? 320);
 
   if (!opts.anchorRect) {
+    const bottom = Math.min(68, Math.max(margin, vh - margin - estH));
     return {
       left: Math.max(margin, Math.round(vw - opts.width - 20)),
-      bottom: 68,
-      maxHeight,
+      bottom,
+      maxHeight: Math.max(1, vh - bottom - margin),
       placement: 'above',
     };
   }
@@ -68,12 +69,12 @@ export function clampPopoverPosition(opts: {
   const placeAbove = preferAbove ? spaceAbove >= Math.min(estH, 180) || spaceAbove >= spaceBelow : spaceBelow < Math.min(estH, 180) && spaceAbove > spaceBelow;
 
   if (placeAbove) {
-    const availH = Math.max(160, Math.min(maxHeight, Math.round(spaceAbove)));
+    const availH = Math.max(1, Math.min(maxHeight, Math.round(spaceAbove)));
     const bottom = Math.max(margin, Math.round(vh - ar.top + gap));
     return { left, bottom, maxHeight: availH, placement: 'above' };
   }
-  const availH = Math.max(160, Math.min(maxHeight, Math.round(spaceBelow)));
-  const top = Math.max(margin, Math.min(vh - margin - 120, Math.round(ar.bottom + gap)));
+  const availH = Math.max(1, Math.min(maxHeight, Math.round(spaceBelow)));
+  const top = Math.max(margin, Math.min(vh - margin - availH, Math.round(ar.bottom + gap)));
   return { left, top, maxHeight: availH, placement: 'below' };
 }
 
@@ -202,7 +203,7 @@ export class FloatingLayerManager {
   };
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || this.openOrder.length === 0) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229 || this.openOrder.length === 0) return;
     const topId = this.openOrder[this.openOrder.length - 1];
     e.preventDefault();
     e.stopPropagation();

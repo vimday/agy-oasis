@@ -1,3 +1,4 @@
+import type { ConversationMetrics, TelemetrySnapshot } from '@agy-oasis/protocol';
 import { render } from 'preact';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { applyShadowScheme } from '../shadow-theme.js';
@@ -27,7 +28,9 @@ export function createCommandPaletteModule(
   let unregFloating: (() => void) | null = null;
   let open = false;
   let query = '';
-  let selectedIdx = 0;
+  let selectedId: string | undefined;
+  let sessions: readonly ConversationMetrics[] | undefined;
+  let fetched = false;
   let inputEl: HTMLInputElement | null = null;
   let focusRaf: number | null = null;
   let lastCtx: StageRuntimeContext | null = null;
@@ -44,8 +47,10 @@ export function createCommandPaletteModule(
     if (!open) return;
     open = false;
     query = '';
-    selectedIdx = 0;
+    selectedId = undefined;
     inputEl = null;
+    sessions = undefined;
+    fetched = false;
     cancelFocusRaf();
     if (mountHandle) {
       render(null, mountHandle.container);
@@ -59,9 +64,9 @@ export function createCommandPaletteModule(
   };
 
   const filterItems = (ctx: StageRuntimeContext, q: string): CommandPaletteItem[] => {
-    const all = buildCommandPaletteItems(ctx);
+    const all = buildCommandPaletteItems(ctx, sessions);
     const trimmed = q.trim();
-    if (!trimmed) return all.slice(0, 18);
+    if (!trimmed) return all.filter((item) => !item.id.startsWith('conv:'));
     return all
       .map((item) => ({ item, score: scorePaletteQuery(trimmed, item) }))
       .filter((r) => r.score > 0)
@@ -70,11 +75,26 @@ export function createCommandPaletteModule(
       .map((r) => r.item);
   };
 
-  const paint = (ctx: StageRuntimeContext) => {
+  const loadSessions = (ctx: StageRuntimeContext) => {
+    const state = ctx.getState();
+    // The regular host payload intentionally omits history. Request it on the first search only.
+    if (fetched || !ctx.bridge.rpc || !state.config.telemetry.enabled || state.telemetry?.conversations) return;
+    fetched = true;
+    const owner = mountHandle;
+    void ctx.bridge.rpc<TelemetrySnapshot>('telemetry.getSnapshot', {}).then((result) => {
+      if (!open || !owner || owner !== mountHandle || !result?.conversations) return;
+      sessions = result.conversations;
+      if (query.trim()) paint(ctx, Boolean(selectedId));
+    }).catch(() => { /* Local commands remain available without a bridge. */ });
+  };
+
+  const paint = (ctx: StageRuntimeContext, reveal = false, current?: CommandPaletteItem[]) => {
     if (!open || !mountHandle) return;
     applyShadowScheme(mountHandle.host, ctx.isDark());
-    const items = filterItems(ctx, query);
-    if (selectedIdx >= items.length) selectedIdx = Math.max(0, items.length - 1);
+    if (query.trim()) loadSessions(ctx);
+    const items = current ?? filterItems(ctx, query);
+    // Preserve explicit selection if recent sessions arrive after keyboard navigation.
+    const selectedIdx = selectedId ? Math.max(0, items.findIndex((item) => item.id === selectedId)) : 0;
 
     render(
       <CommandPaletteView
@@ -83,8 +103,8 @@ export function createCommandPaletteModule(
         selectedIdx={selectedIdx}
         ctx={ctx}
         inputRef={(el) => { inputEl = el; }}
-        onQuery={(next) => { query = next; selectedIdx = 0; paint(ctx); }}
-        onSelectIdx={(idx) => { selectedIdx = idx; paint(ctx); }}
+        onQuery={(next) => { query = next; selectedId = undefined; paint(ctx, true); }}
+        onSelectIdx={(idx, scroll) => { selectedId = items[idx]?.id; paint(ctx, scroll, items); }}
         onRun={(item) => {
           ctx.floating.close('commandPalette');
           item.run();
@@ -93,6 +113,9 @@ export function createCommandPaletteModule(
       />,
       mountHandle.container,
     );
+    if (reveal) {
+      mountHandle.container.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    }
   };
 
   const toggle = (initialQuery?: string) => {
@@ -102,8 +125,10 @@ export function createCommandPaletteModule(
       return;
     }
     query = initialQuery ?? '';
-    selectedIdx = 0;
+    selectedId = undefined;
     if (!open) {
+      if (lastCtx.floating.hasOpenModal()) return;
+      lastCtx.floating.closeAll(false);
       open = true;
       prevFocus = captureActiveFocus(lastCtx.doc);
       mountHandle = lastCtx.anchors.mountShadowHost('command-palette', lastCtx.doc.body, {

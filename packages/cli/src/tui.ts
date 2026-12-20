@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import { formatDurationMinutes, type ScenePreset } from '@agy-oasis/protocol';
 
 export interface TuiState {
@@ -5,7 +6,7 @@ export interface TuiState {
   muted: boolean;
   daemonAlive: boolean;
   orbState: string;
-  ctxPct: number;
+  ctxPct: number | null;
   quota5hPct: number | null;
   quota7dPct: number | null;
   activeSessions: number;
@@ -25,68 +26,119 @@ const ORB_FRAMES: Record<string, string[]> = {
   waiting: ['◎', '○'],
 };
 
-const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g;
-const INNER_WIDTH = 56;
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+const wideCell = /[\p{Emoji_Presentation}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\ufe0f\uff01-\uff60\uffe0-\uffe6]/u;
 
 export function stripAnsi(text: string): string {
-  return text.replace(ANSI_ESCAPE_RE, '');
+  return stripVTControlCharacters(text);
 }
 
-function boxRow(content: string, borderColor: string, reset: string): string {
-  const vis = stripAnsi(content).length;
-  const pad = Math.max(0, INNER_WIDTH - vis);
-  return `${borderColor}│${reset}${content}${' '.repeat(pad)}${borderColor}│${reset}`;
-}
-
-function renderBar(pct: number, width = 18): string {
-  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-  const filled = Math.round((clamped / 100) * width);
-  return `${'█'.repeat(filled)}${'░'.repeat(Math.max(0, width - filled))} ${String(clamped).padStart(3)}%`;
-}
-
-export function renderTuiFrame(state: TuiState, tick = 0): string {
-  const frames = ORB_FRAMES[state.orbState] ?? ORB_FRAMES.idle;
-  const glyph = frames[tick % frames.length] ?? '◌';
-  const dim = '\x1b[2m';
-  const bold = '\x1b[1m';
-  const teal = '\x1b[36m';
-  const green = '\x1b[32m';
-  const yellow = '\x1b[33m';
-  const reset = '\x1b[0m';
-
-  const statusColor = state.daemonAlive ? green : yellow;
-  const q5 = state.quota5hPct === null ? 'Team/N/A' : renderBar(state.quota5hPct, 14);
-  const q7 = state.quota7dPct === null ? 'Team/N/A' : renderBar(state.quota7dPct, 14);
-  const focusPct = Math.round((state.focusMinutes / Math.max(1, state.dailyGoalMinutes)) * 100);
-  const hLine = '─'.repeat(INNER_WIDTH);
-
-  const lines = [
-    `${teal}╭${hLine}╮${reset}`,
-    boxRow(` ${bold}OASIS${reset} ${teal}${glyph}${reset}  Scene: ${bold}${state.scene.toUpperCase()}${reset}  Audio: ${state.muted ? 'MUTED' : 'ON'}  Daemon: ${statusColor}${state.daemonAlive ? 'LIVE' : 'CLI'}${reset}`, teal, reset),
-    `${teal}├${hLine}┤${reset}`,
-    boxRow(` State   : ${bold}${state.orbState.padEnd(14)}${reset} Active Sessions: ${state.activeSessions}`, teal, reset),
-    boxRow(` Context : ${renderBar(state.ctxPct, 22)}`, teal, reset),
-    boxRow(` 5h Quota: ${q5}`, teal, reset),
-    boxRow(` 7d Quota: ${q7}`, teal, reset),
-    boxRow(` Focus   : ${formatDurationMinutes(state.focusMinutes)} / ${formatDurationMinutes(state.dailyGoalMinutes)} (${focusPct}%) · Stage ${state.terrariumStage}`, teal, reset),
-    `${teal}├${hLine}┤${reset}`,
-    boxRow(` ${dim}Recent Activity${reset}`, teal, reset),
-  ];
-
-  const recent = state.recentEvents.slice(0, 4);
-  if (recent.length === 0) {
-    lines.push(boxRow(` ${dim}  No recent hook events recorded yet.${reset}`, teal, reset));
-  } else {
-    for (const ev of recent) {
-      const label = `${ev.event}${ev.tool ? ` (${ev.tool})` : ''}`.slice(0, 40).padEnd(40);
-      const d = new Date(ev.ts);
-      const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
-      lines.push(boxRow(`   ${label} ${dim}${time}${reset}`, teal, reset));
+// One terminal row per hook, even when a tool name contains escapes, line breaks or emoji.
+function cell(text: string, width: number): string {
+  if (width <= 0) return '';
+  const clean = stripAnsi(text).replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, ' ');
+  if (/^[\x20-\x7e]*$/.test(clean)) {
+    return clean.length > width ? clean.slice(0, width - 1) + '…' : clean.padEnd(width);
+  }
+  let result = '';
+  let used = 0;
+  for (const { segment, index } of graphemes.segment(clean)) {
+    const size = wideCell.test(segment) ? 2 : /^\p{M}+$/u.test(segment) ? 0 : 1;
+    if (used + size > width || (used + size === width && index + segment.length < clean.length)) {
+      return result + '…' + ' '.repeat(Math.max(0, width - used - 1));
     }
+    used += size;
+    result += segment;
+  }
+  return result + ' '.repeat(width - used);
+}
+
+export interface TuiOptions {
+  columns?: number;
+  rows?: number;
+  color?: boolean;
+  interactive?: boolean;
+}
+
+export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = {}): string {
+  const width = Math.min(58, Math.max(1, Math.floor(options.columns || 58)));
+  const rows = Math.max(1, Math.floor(options.rows || 24));
+  const interactive = options.interactive ?? true;
+  const color = (s: string, style: string) => options.color === false ? s : `\x1b[${style}m${s}\x1b[0m`;
+  const pct = (n: number | null) => n === null || !Number.isFinite(n) ? null : Math.min(100, Math.max(0, Math.round(n)));
+  const scene = state.scene.toUpperCase();
+  const daemon = state.daemonAlive ? 'LIVE' : 'CLI';
+  const sound = state.muted ? 'Muted' : 'Sound on';
+  const minutes = formatDurationMinutes(state.focusMinutes);
+  const goal = formatDurationMinutes(state.dailyGoalMinutes);
+  const mode = Object.hasOwn(ORB_FRAMES, state.orbState) ? state.orbState : 'idle';
+  const frames = ORB_FRAMES[mode];
+  const glyph = frames[tick % frames.length] ?? '◌';
+  const values = [pct(state.ctxPct), pct(state.quota5hPct), pct(state.quota7dPct)];
+  const percent = (v: number | null) => v === null ? '—' : `${v}%`;
+
+  if (width < 26 || rows < 10) {
+    const lines = [
+      `OASIS  ${scene}  ${daemon}`,
+      `Ctx ${percent(values[0])}`,
+      `5h left ${percent(values[1])}`,
+      `7d left ${percent(values[2])}`,
+      `Focus ${minutes}/${goal}`,
+      `${mode} · ${sound}`,
+    ].slice(0, rows - Number(interactive));
+    if (interactive) lines.push(width < 22 ? 'q Quit  m Sound' : 'q Quit  m Sound  1–3');
+    return lines.map((s) => cell(s, width).trimEnd()).join('\n');
   }
 
-  lines.push(`${teal}╰${hLine}╯${reset}`);
-  lines.push(`${dim}Keys: [1] Zen  [2] Studio  [3] Stage  [m] Mute  [q] Quit${reset}`);
+  const inner = width - 4;
+  const narrow = width < 42;
+  const border = (left: string, right: string) => color(left + '─'.repeat(width - 2) + right, '2');
+  const rail = color('│', '2');
+  const row = (body: string) => `${rail} ${body} ${rail}`;
+  const pair = (left: string, right: string, style = '1') =>
+    row(cell(left, inner - right.length - 1) + ' ' + color(right, style));
+  const metric = (label: string, n: number | null) => {
+    const barWidth = inner - 19;
+    const value = percent(n).padStart(4);
+    if (n === null) return pair(label, 'No data', '2');
+    if (barWidth < 5) return pair(label, value);
+    const used = Math.round(n * barWidth / 100);
+    const bar = color('━'.repeat(used), '36') + color('─'.repeat(barWidth - used), '2');
+    return row(label.padEnd(13) + bar + '  ' + color(value, '1'));
+  };
+  const sessions = `${state.activeSessions} active${narrow ? '' : state.activeSessions === 1 ? ' session' : ' sessions'}`;
+  const soundText = width < 32 ? (state.muted ? 'Muted' : 'On') : sound;
+  const focus = `${minutes} / ${goal}`;
+  const lines = [
+    border('╭', '╮'),
+    row(color(cell(`OASIS ${glyph} ${mode}`, inner - daemon.length), '1;36') + color(daemon, state.daemonAlive ? '32' : '2')),
+    pair(`${scene}  ${sessions}`, soundText, '2'),
+    border('├', '┤'),
+    metric('Context used', values[0]),
+    metric('5h left', values[1]),
+    metric('7d left', values[2]),
+    pair(narrow ? 'Focus' : width < 50 ? 'Focus today' : `Focus  ·  Terrarium ${state.terrariumStage}/5`, focus),
+  ];
+  const available = rows - lines.length - 1 - Number(interactive);
+  if (available >= 3) {
+    lines.push(border('├', '┤'), row(color(cell('Recent activity', inner), '2')));
+    if (!state.recentEvents.length) {
+      const prompt = !narrow && !state.activeSessions && state.ctxPct === null;
+      lines.push(row(cell(prompt ? 'Start a chat in Antigravity or agy.' : 'No hook events yet', inner)));
+    }
+    for (const ev of state.recentEvents.slice(0, Math.min(4, available - 2))) {
+      const date = new Date(ev.ts);
+      const time = Number.isFinite(date.getTime()) ? date.toTimeString().slice(0, 8) : '--:--:--';
+      const stamp = narrow ? time.slice(0, 5) : time;
+      const label = ev.tool ? `${ev.event} · ${ev.tool}` : ev.event;
+      lines.push(row(color(stamp, '2') + '  ' + cell(label, inner - stamp.length - 2)));
+    }
+  }
+  lines.push(border('╰', '╯'));
+  if (interactive) {
+    const keys = width >= 48 ? '1 Zen  2 Studio  3 Stage    m Sound    q Quit' : '1–3 Scene  m Sound  q Quit';
+    lines.push(color(keys, '2'));
+  }
   return lines.join('\n');
 }
 
@@ -95,66 +147,82 @@ export interface LiveTuiController {
   onScene: (scene: ScenePreset) => Promise<void> | void;
   onToggleMute: () => Promise<void> | void;
   once?: boolean;
-  stdout?: Pick<NodeJS.WriteStream, 'write' | 'isTTY'>;
+  color?: boolean;
+  stdout?: Pick<NodeJS.WriteStream, 'write' | 'isTTY'> & Partial<Pick<NodeJS.WriteStream, 'columns' | 'rows'>>;
   stdin?: NodeJS.ReadStream;
 }
 
 export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
   const out = ctrl.stdout ?? process.stdout;
-  if (ctrl.once || !out.isTTY) {
-    const state = await ctrl.loadState();
-    out.write(renderTuiFrame(state, 0) + '\n');
+  const input = ctrl.stdin ?? process.stdin;
+  const interactive = !ctrl.once && Boolean(out.isTTY && input.isTTY) && process.env.TERM !== 'dumb';
+  const render = (state: TuiState, tick: number) => renderTuiFrame(state, tick, {
+    columns: out.columns, rows: interactive ? out.rows : undefined, interactive,
+    color: Boolean(out.isTTY && process.env.TERM !== 'dumb' && !process.env.NO_COLOR && ctrl.color !== false),
+  });
+  if (!interactive) {
+    out.write(render(await ctrl.loadState(), 0) + '\n');
     return;
   }
 
   let tick = 0;
   let running = true;
-  const draw = async () => {
-    if (!running) return;
-    const state = await ctrl.loadState();
-    out.write('\x1b[2J\x1b[H' + renderTuiFrame(state, tick++) + '\n');
-  };
-
-  await draw();
-  const timer = setInterval(() => void draw(), 1000);
-  const input = ctrl.stdin ?? process.stdin;
-
-  await new Promise<void>((resolve) => {
-    const onData = (key: string) => {
-      if (key === 'q' || key === '\u0003') {
-        finish();
-      } else if (key === '1') {
-        void Promise.resolve(ctrl.onScene('zen')).then(draw).catch(() => {});
-      } else if (key === '2') {
-        void Promise.resolve(ctrl.onScene('studio')).then(draw).catch(() => {});
-      } else if (key === '3') {
-        void Promise.resolve(ctrl.onScene('stage')).then(draw).catch(() => {});
-      } else if (key === 'm') {
-        void Promise.resolve(ctrl.onToggleMute()).then(draw).catch(() => {});
-      }
-    };
-
+  let previous = '';
+  let pending = Promise.resolve();
+  let queued = 0;
+  const wasRaw = input.isRaw;
+  const wasFlowing = input.readableFlowing;
+  await new Promise<void>((resolve, reject) => {
     const finish = () => {
       if (!running) return;
       running = false;
       clearInterval(timer);
       input.off('data', onData);
+      input.off('end', finish);
+      input.off('close', finish);
       process.off('SIGINT', finish);
       process.off('SIGTERM', finish);
-      if (input.isTTY) {
-        try { input.setRawMode(false); } catch {}
-      }
-      input.pause();
-      resolve();
+      try { input.setRawMode(Boolean(wasRaw)); } catch {}
+      if (wasFlowing !== true) input.pause();
+      out.write('\x1b[?25h\x1b[?1049l');
+      // The caller may close the database as soon as runLiveTui returns.
+      pending.then(resolve, reject);
     };
 
-    if (input.isTTY) {
-      try { input.setRawMode(true); } catch {}
-    }
-    input.resume();
-    input.setEncoding('utf8');
+    const draw = (action?: () => Promise<void> | void) => {
+      if (!running || (queued && !action)) return;
+      queued++;
+      pending = pending.then(async () => {
+        if (!running) return;
+        if (action) await action();
+        if (!running) return;
+        const state = await ctrl.loadState();
+        if (!running) return;
+        const frame = render(state, tick++);
+        if (frame !== previous) out.write('\x1b[H\x1b[2K' + frame.replaceAll('\n', '\r\n\x1b[2K') + '\x1b[J');
+        previous = frame;
+      }).finally(() => { queued--; });
+      void pending.catch(finish);
+    };
+
+    const onData = (chunk: string | Buffer) => {
+      const key = chunk.toString();
+      if (key === 'q' || key === '\u0003') finish();
+      else if (key === 'm') draw(() => ctrl.onToggleMute());
+      else if (key === '1' || key === '2' || key === '3') {
+        const scene = (['zen', 'studio', 'stage'] as const)[Number(key) - 1];
+        draw(() => ctrl.onScene(scene));
+      }
+    };
+    input.setRawMode(true);
+    const timer = setInterval(draw, 1000);
     input.on('data', onData);
+    input.once('end', finish);
+    input.once('close', finish);
     process.once('SIGINT', finish);
     process.once('SIGTERM', finish);
+    input.resume();
+    out.write('\x1b[?1049h\x1b[?25l');
+    draw();
   });
 }

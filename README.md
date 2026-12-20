@@ -7,7 +7,7 @@
 > **Oasis System for Antigravity** — A native, zero-idle plugin suite for **Antigravity Desktop App** and **`agy` CLI** uniting zero-write multi-source telemetry, non-invasive OKLCH theming, a 10-piece Masterpiece Melody grand piano & living stage, a Global `/oasis` Command Center, and full engineering power tools.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](./LICENSE)
-[![Node >= 22.13](https://img.shields.io/badge/Node-%3E%3D22.13-339933.svg)](https://nodejs.org/)
+[![Node >= 22.14.0](https://img.shields.io/badge/Node-%3E%3D22.14.0-339933.svg)](https://nodejs.org/)
 [![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Native%20Plugin-4FD1B8.svg)](./plugin/plugin.json)
 
 ---
@@ -57,12 +57,25 @@ Play effortlessly as you type in **Masterpiece Melody** mode (`melody`, default 
 | `prelude-c` | Bach — Prelude in C Major |
 | `gnossienne` | Satie — Gnossienne No. 1 |
 
-### 4. Global `/oasis` Command Center, Command Palette & Daily Focus Recap
+### 4. Oasis Studio and shortcuts
 
-- **Global `/oasis` Command Center**: Native sidebar entry & route aggregating live App + `agy` CLI + external ACP sessions, active subagents, activity heatmap, searchable Request Explorer, OKLCH Atelier, Acoustic Playground, and Power Systems.
-- **Quick Command Palette (`Alt+Shift+K`)**: Instant keyboard launcher for switching scenes, themes, visualizers, melody tracks, locale, `/compact`, Markdown export, and Daily Focus Recap.
-- **Daily Focus Recap**: One-click **Copy Daily Recap** (in `/oasis`, Companion, MCP `oasis_focus_recap`, or `agy-oasis recap`) emitting clean paste-ready Markdown with focus minutes, streak, tokens, cost reference, and `5h/7d` quota headroom.
-- **Keyboard Shortcuts**: `Alt+Shift+K` Quick Command Palette · `Alt+Shift+O` Oasis Popover · `Alt+Shift+M` Mute / Unmute · `Alt+Shift+E` Prompt Enhancer.
+Select **Oasis** in the Antigravity sidebar to open `/oasis`. The full page and the sidecar share four main views and a settings menu. In a narrow pane, open **Settings** and use the dropdown to switch categories.
+
+| View | What to do there |
+| :--- | :--- |
+| **Overview** | Check App, CLI and ACP sessions, subagents, context usage, remaining quota and today's focus time. |
+| **Usage** | Filter the latest 150 requests by source, model or anomaly. Review the 35-day activity heatmap and copy the daily recap as Markdown. |
+| **Appearance** | Preview themes, adjust colors and edit custom CSS. Use the theme switch to apply your colors to Antigravity. |
+| **Stage** | Choose a scene, play the piano, adjust sound and visuals, and select a companion. |
+| **Settings** | Set language, currency and footer controls under **General**. Manage accounts, proxy, sync, AI agents, file previews, packs, automation and diagnostics. |
+
+The **daily recap** covers all recorded requests since local midnight, regardless of the request filters or the 150-row limit. You can also get it with `agy-oasis recap` or the MCP tool `oasis_focus_recap`.
+
+- In Studio, search for a feature such as `WebDAV` or `CSS`. Use `↑` / `↓` to choose a page, `Enter` to open it and `Esc` to clear the search.
+- In Antigravity, press `Alt+Shift+K` for the command palette. It can open a page, switch to an App conversation, run `/compact` or export Markdown.
+- Click the footer quota indicator or press `Alt+Shift+O` to switch scenes, toggle sound, refresh quota or jump to **Stage**. Use `Alt+Shift+M` to mute or unmute and `Alt+Shift+E` to enhance a prompt.
+
+**Try Studio offline.** After `npm install`, run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. The preview uses sample data and requires no plugin installation.
 
 ### 5. Unified App + `agy` CLI Dual Runtime
 
@@ -81,7 +94,7 @@ Play effortlessly as you type in **Masterpiece Melody** mode (`melody`, default 
 
 ## Installation
 
-Prerequisites: **Node.js >= 22.13** (the installers also auto-detect Antigravity's bundled `agy-node`).
+Oasis requires **Node.js >= 22.14.0**. The installers also check Antigravity’s bundled `agy-node`.
 
 > **Important**: Always install from the built **`dist/plugin/`** bundle via `scripts/install.sh` or `scripts/install.ps1` (do not copy the unbuilt `plugin/` source directory directly).
 
@@ -117,23 +130,23 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 ## `agy-oasis` CLI Reference
 
-After installing, run `agy-oasis <command>` (installed to `~/.local/bin/agy-oasis`, automatically bound to your detected Node 22.13+ or `agy-node` runtime):
+Run `agy-oasis --help` to browse commands by task. For options, use `agy-oasis <command> --help` or `agy-oasis help <command>`. Try `agy-oasis piano --help` to see the available tracks and visualizers.
 
 | Command | Description |
 | :--- | :--- |
-| `agy-oasis status [--json]` | Compact statusline for `tmux` / `zsh` / Ghostty (`scene`, `ctx%`, `5h/7d` quota) |
-| `agy-oasis tui [--once]` | Live ANSI terminal dashboard (orb state, active sessions, context, quota) |
+| `agy-oasis status [--json]` | Print a one-line shell summary. JSON includes both quota windows. |
+| `agy-oasis tui [--once] [--no-color]` | Watch context, quota and activity. Press `1` / `2` / `3` for Zen / Studio / Stage, `m` for sound and `q` to quit. Use `--once` for a snapshot. Pipes receive a single plain-text frame. |
 | `agy-oasis scene [zen\|studio\|stage]` | Show or switch progressive scene preset |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | Show or set effective UI language across 13 locales |
-| `agy-oasis piano [melody\|keymap\|<track>\|repeat\|queue\|piano\|spectrum\|pulse\|spacewalk\|cyberpunk\|off\|mute\|unmute]` | Configure piano typing mode, 10 masterpiece tracks, playback loop/queue, stage visualizer, or audio mute |
+| `agy-oasis piano [option] [--json]` | Choose a track, typing mode, loop or visualizer. Use `mute` or `unmute` for sound. |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List/select any of the 7 OKLCH presets or toggle host theme injection |
 | `agy-oasis recap [--json]` | Output today's paste-ready Markdown Daily Focus Recap (or structured JSON) |
-| `agy-oasis usage [--days N] [--json]` | Multi-source App + CLI + ACP token, cache-hit, and 16-currency cost summary |
-| `agy-oasis journal [--days N] [--json]` | Focus Chronometer history & daily Terrarium milestones |
-| `agy-oasis packs [import-prismpet <dir>]` | List and validate installed Oasis Open Packs under `~/.gemini/oasis/packs/`, or import PrismPet sprites |
+| `agy-oasis usage [--days N] [--json]` | Summarize tokens, cache hits and estimated cost over the last N × 24 hours (default 7 days). |
+| `agy-oasis journal [--days N] [--json]` | Show focus time and activity for N local calendar days including today (default 7). |
+| `agy-oasis packs [--json]` | List and validate installed packs. Use `agy-oasis packs import-prismpet [dir]` to import sprites. |
 | `agy-oasis install` | Run the platform installer |
 | `agy-oasis uninstall [--purge]` | Uninstall plugin (add `--purge` to also delete `~/.gemini/oasis/`) |
-| `agy-oasis doctor [--json]` | Verify Node runtime, `oasis.db`, `hooks.sock` / `spool.jsonl`, CDP, and native probes |
+| `agy-oasis doctor [--verbose] [--json]` | Check Node, the database, hooks and sidecar. Use `-v` for live diagnostics. |
 | `agy-oasis validate [dir] [--json]` | Run strict plugin manifest & bundle validation |
 
 ---

@@ -4,7 +4,7 @@ import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, posix, resolve, win32 } from 'node:path';
 import type { DataSourceKind, OasisPathEnv } from '@agy-oasis/protocol';
-import { getAntigravityAppDir, getAntigravityCliDir } from '@agy-oasis/protocol';
+import { getAntigravityAppDir, getAntigravityCliDir, resolveUserHome } from '@agy-oasis/protocol';
 
 export * from './request-events.js';
 
@@ -164,7 +164,7 @@ export function scanRunningAcpDirs(platform: NodeJS.Platform = process.platform,
 export function discoverAllUsageSources(options: DiscoverSourcesOptions = {}): DiscoveredUsageSource[] {
   const env = (options.env ?? process.env) as OasisPathEnv & NodeJS.ProcessEnv;
   const platform = options.platform ?? process.platform;
-  const home = options.home ?? homedir();
+  const home = options.home ?? resolveUserHome(env);
   const appDir = resolve(options.appDataDir ?? getAntigravityAppDir(env));
   const cliDir = resolve(options.cliDataDir ?? getAntigravityCliDir(env));
 

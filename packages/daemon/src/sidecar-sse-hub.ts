@@ -40,6 +40,8 @@ export class SidecarSseHub {
       return;
     }
 
+    // Build before sending headers so the route can still return a normal error.
+    const initialFrame = `data: ${JSON.stringify({ type: 'init', payload: this.buildSnapshot() })}\n\n`;
     if (this.clients.size >= MAX_SSE_CLIENTS) {
       const oldest = this.clients.values().next().value;
       if (oldest) {
@@ -58,13 +60,14 @@ export class SidecarSseHub {
       this.clients.delete(res);
       if (this.clients.size === 0) this.stopHeartbeat();
     };
-    req.once('close', cleanup);
+    // Completing the GET request does not end its streaming response.
+    req.once('aborted', cleanup);
     res.once('close', cleanup);
     res.once('error', cleanup);
 
     this.clients.add(res);
     this.ensureHeartbeat();
-    this.writeSafe(res, `data: ${JSON.stringify({ type: 'init', payload: this.buildSnapshot() })}\n\n`);
+    this.writeSafe(res, initialFrame);
   }
 
   broadcastDiff(patch: Partial<StudioSnapshot>): void {
@@ -80,7 +83,11 @@ export class SidecarSseHub {
     this.diffTimer = setTimeout(() => {
       this.diffTimer = null;
       if (!this.closed && this.clients.size > 0) {
-        this.broadcastDiff(this.buildSnapshot());
+        try {
+          this.broadcastDiff(this.buildSnapshot());
+        } catch (error) {
+          this.onDiagnostic?.('warn', 'SSE_SNAPSHOT_ERROR', error instanceof Error ? error.message : String(error));
+        }
       }
     }, DIFF_COALESCE_MS);
     this.diffTimer.unref?.();

@@ -119,6 +119,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     binaryPath: companionBin, enabled: settings.getConfig().sensory.nativeAudioBridge,
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
+  settings.onChange(({ sensory, telemetry }) => {
+    focusChronometer.setDailyGoalMinutes(telemetry.dailyGoalMinutes);
+    if (audioBridge.isEnabled() !== sensory.nativeAudioBridge) audioBridge.setEnabled(sensory.nativeAudioBridge);
+  });
   const htmlJail = new LocalHtmlPreviewJail();
   const officeHandles = new Map<string, OfficePreviewHandle>();
   const hubActiveCascades = new Map<string, string | null>();
@@ -288,7 +292,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
         env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver,
         toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
         attachSseClient: (r, w) => sseHub.attach(r, w),
-        buildSnapshot, broadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
+        buildSnapshot, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
         setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
         close, proxyProbe,
       });
@@ -327,7 +331,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     initScanTimer = setTimeout(() => {
       initScanTimer = null;
       if (closing) return;
-      try { aggregator.scanIncremental(); focusChronometer.seedFromRequestEvents(aggregator.getRequestEvents()); } catch {}
+      try { aggregator.scanIncremental(); focusChronometer.seedFromDatabase(); } catch {}
       void quotaService.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
