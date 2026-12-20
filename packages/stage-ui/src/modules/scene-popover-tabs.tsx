@@ -15,8 +15,44 @@ import {
 } from '@agy-oasis/sensory-engine';
 import type { StageRuntimeContext, StageState } from '../types.js';
 
-const THEME_PRESETS: readonly ThemePresetId[] = [
-  'mist', 'alabaster', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
+const THEME_PRESETS: ReadonlyArray<{ value: ThemePresetId; key: OasisMessageKey }> = [
+  { value: 'mist', key: 'oasis.theme.mist' },
+  { value: 'alabaster', key: 'oasis.theme.alabaster' },
+  { value: 'moss', key: 'oasis.theme.moss' },
+  { value: 'obsidian', key: 'oasis.theme.obsidian' },
+  { value: 'vesper', key: 'oasis.theme.vesper' },
+  { value: 'spacewalk', key: 'oasis.theme.spacewalk' },
+  { value: 'cyberpunk', key: 'oasis.theme.cyberpunk' },
+];
+
+const ACOUSTIC_OPTIONS: ReadonlyArray<{ value: AcousticEngine; key: OasisMessageKey }> = [
+  { value: 'off', key: 'oasis.stage.silent' },
+  { value: 'felt', key: 'oasis.audio.feltPiano' },
+  { value: 'kalimba', key: 'oasis.audio.kalimba' },
+  { value: 'tactile', key: 'oasis.audio.tactile' },
+  { value: 'rain', key: 'oasis.audio.softRain' },
+  { value: 'native-grand', key: 'oasis.stage.piano' },
+];
+
+const VISUALIZER_OPTIONS: ReadonlyArray<{ value: PianoMode; key: OasisMessageKey }> = [
+  { value: 'off', key: 'oasis.stage.visualizerOff' },
+  { value: 'pulse', key: 'oasis.stage.horizonPulse' },
+  { value: 'spectrum', key: 'oasis.stage.spectrum' },
+  { value: 'piano', key: 'oasis.stage.grandPiano35' },
+  { value: 'spacewalk', key: 'oasis.stage.spacewalk' },
+  { value: 'cyberpunk', key: 'oasis.stage.cyberpunk' },
+];
+
+const ENTITY_OPTIONS: ReadonlyArray<{ value: EntityMode; key: OasisMessageKey }> = [
+  { value: 'off', key: 'oasis.stage.visualizerOff' },
+  { value: 'instrument', key: 'oasis.stage.instrument' },
+  { value: 'companion', key: 'oasis.stage.companion' },
+  { value: 'hybrid', key: 'oasis.stage.hybrid' },
+];
+
+const TYPING_MODES: ReadonlyArray<{ value: PianoTypingMode; key: OasisMessageKey }> = [
+  { value: 'keymap', key: 'oasis.piano.modeKeymap' },
+  { value: 'melody', key: 'oasis.piano.modeMelody' },
 ];
 
 function SceneBanner({
@@ -102,7 +138,7 @@ export function StudioTabPanel({ state, ctx }: { state: StageState; ctx: StageRu
         >
           <option value="native">{t('oasis.theme.nativeBadge')}</option>
           {THEME_PRESETS.map((p) => (
-            <option key={p} value={p}>{t(`oasis.theme.${p}`)}</option>
+            <option key={p.value} value={p.value}>{t(p.key)}</option>
           ))}
         </select>
       </div>
@@ -114,15 +150,12 @@ export function StudioTabPanel({ state, ctx }: { state: StageState; ctx: StageRu
           value={config.sensory.acousticEngine}
           onChange={(e) => {
             const v = (e.target as HTMLSelectElement).value as AcousticEngine;
-            ctx.patchConfig({ sensory: { acousticEngine: v, muted: v === 'off' ? true : false } });
+            ctx.patchConfig({ sensory: { acousticEngine: v, muted: v === 'off' } });
           }}
         >
-          <option value="off">{t('oasis.stage.silent')}</option>
-          <option value="felt">{t('oasis.voice.felt')}</option>
-          <option value="kalimba">{t('oasis.voice.kalimba')}</option>
-          <option value="click">{t('oasis.voice.click')}</option>
-          <option value="rain">{t('oasis.voice.rain')}</option>
-          <option value="native-grand">{t('oasis.voice.grand')}</option>
+          {ACOUSTIC_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{t(opt.key)}</option>
+          ))}
         </select>
       </div>
       <div class="oasis-ctrl-row">
@@ -133,12 +166,9 @@ export function StudioTabPanel({ state, ctx }: { state: StageState; ctx: StageRu
           value={config.sensory.pianoMode}
           onChange={(e) => ctx.patchConfig({ sensory: { pianoMode: (e.target as HTMLSelectElement).value as PianoMode } })}
         >
-          <option value="off">{t('oasis.stage.visualizerOff')}</option>
-          <option value="pulse">{t('oasis.stage.horizonPulse')}</option>
-          <option value="spectrum">{t('oasis.stage.spectrum')}</option>
-          <option value="piano">{t('oasis.stage.grandPiano35')}</option>
-          <option value="spacewalk">{t('oasis.stage.spacewalk')}</option>
-          <option value="cyberpunk">{t('oasis.stage.cyberpunk')}</option>
+          {VISUALIZER_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{t(opt.key)}</option>
+          ))}
         </select>
       </div>
     </div>
@@ -164,21 +194,20 @@ export function StageTabPanel({ state, ctx }: { state: StageState; ctx: StageRun
           value={s.entityMode}
           onChange={(e) => ctx.patchConfig({ sensory: { entityMode: (e.target as HTMLSelectElement).value as EntityMode } })}
         >
-          <option value="off">{t('oasis.stage.visualizerOff')}</option>
-          <option value="instrument">{t('oasis.stage.instrument')}</option>
-          <option value="companion">{t('oasis.stage.companion')}</option>
-          <option value="hybrid">{t('oasis.stage.hybrid')}</option>
+          {ENTITY_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{t(opt.key)}</option>
+          ))}
         </select>
       </div>
       <div class="oasis-ctrl-row">
         <span class="oasis-ctrl-lbl">{t('oasis.piano.typingMode')}</span>
         <div class="oasis-mini-seg" role="group" aria-label={t('oasis.piano.typingMode')}>
-          {(['key-mapped', 'melody'] as readonly PianoTypingMode[]).map((m) => (
+          {TYPING_MODES.map((m) => (
             <button
-              key={m} type="button" aria-pressed={s.pianoTypingMode === m}
-              onClick={() => ctx.patchConfig({ sensory: { pianoTypingMode: m } })}
+              key={m.value} type="button" aria-pressed={s.pianoTypingMode === m.value}
+              onClick={() => ctx.patchConfig({ sensory: { pianoTypingMode: m.value } })}
             >
-              {t(m === 'melody' ? 'oasis.piano.modeMelody' : 'oasis.piano.modeKeyMapped')}
+              {t(m.key)}
             </button>
           ))}
         </div>

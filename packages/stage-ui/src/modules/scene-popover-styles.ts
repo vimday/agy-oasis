@@ -37,8 +37,8 @@ ${SHADOW_POLARITY_CSS}
 .oasis-sel:focus-visible{border-color:var(--oasis-accent)}
 .oasis-pop .oasis-toggle{padding:4px 10px;border-radius:7px;font-size:11.5px;font-weight:550;background:var(--oasis-ctrl-bg);color:var(--oasis-muted);border:1px solid var(--oasis-border)}
 .oasis-pop .oasis-toggle[data-on="1"]{background:color-mix(in srgb,var(--oasis-accent) 16%,transparent);color:color-mix(in srgb,var(--oasis-accent) 76%,var(--oasis-fg));border-color:color-mix(in srgb,var(--oasis-accent) 34%,transparent)}
-.oasis-mini-seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:var(--oasis-ctrl-bg)}
-.oasis-mini-seg button{padding:3px 7px;border-radius:5px;font-size:11px;color:var(--oasis-muted)}
+.oasis-mini-seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:var(--oasis-ctrl-bg);max-width:206px}
+.oasis-mini-seg button{padding:3px 6px;border-radius:5px;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--oasis-muted)}
 .oasis-mini-seg button[aria-pressed="true"]{background:var(--oasis-glass-raised);color:var(--oasis-fg);font-weight:600}
 .oasis-pop-tel{display:grid;gap:6px;font-variant-numeric:tabular-nums}
 .oasis-tel-meta,.oasis-qgrp-label{font-size:11px;color:var(--oasis-muted)}

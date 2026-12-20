@@ -26,6 +26,7 @@ function fixture(scene = 'zen') {
     toast: (_, tone) => calls.push(tone),
     openNativePage: (section) => calls.push(section),
     setScene: (id) => calls.push(id),
+    patchConfig: (patch) => calls.push(patch),
     toggleMute: () => calls.push('mute'),
   };
   return { state, ctx, calls };
@@ -73,10 +74,21 @@ describe('Oasis host interactions', () => {
         assert.equal(calls.at(-1), 'zen');
       }
       if (tabId === 'studio') {
-        assert.ok(tabNodes.some((n) => n.type === 'select' && n.props['aria-label'] === ctx.t('oasis.popover.themeLabel')));
+        const selects = tabNodes.filter((n) => n.type === 'select');
+        assert.equal(selects.length, 3);
+        const acousticSel = selects.find((n) => n.props['aria-label'] === ctx.t('oasis.stage.acoustics'));
+        const acousticVals = elements(acousticSel.props.children).filter((n) => n.type === 'option').map((n) => n.props.value);
+        assert.ok(acousticVals.includes('tactile') && !acousticVals.includes('click'), 'Acoustics enum must use canonical tactile');
       }
       if (tabId === 'stage') {
         assert.ok(tabNodes.some((n) => n.type === 'select' && n.props['aria-label'] === ctx.t('oasis.stage.livingStage')));
+        const typingGroup = tabNodes.find((n) => n.props?.['aria-label'] === ctx.t('oasis.piano.typingMode'));
+        const typingBtns = elements(typingGroup.props.children).filter((n) => n.type === 'button');
+        const typingLabels = typingBtns.map((b) => String(b.props.children));
+        assert.ok(typingLabels.every((lbl) => !lbl.startsWith('oasis.')), `Raw i18n key leaked in typing mode: ${typingLabels.join(', ')}`);
+        typingBtns[0].props.onClick();
+        assert.deepEqual(calls.at(-1), { sensory: { pianoTypingMode: 'keymap' } });
+        assert.equal(protocol.OasisConfigPatchSchema.safeParse(calls.at(-1)).success, true);
       }
     }
     activeTab = 'usage';
