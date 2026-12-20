@@ -1,8 +1,8 @@
 import { computeFocusStreakDays, formatDateKey } from './focus-calendar.js';
 import type { FocusJournalStats, TelemetryConfig, TerrariumTier } from '@agy-oasis/protocol';
-import type { OasisDb, StoredFocusDaily, StoredRequestEvent } from '@agy-oasis/store';
+import { creditActivity, focusHour } from './focus-activity.js';
+import type { FocusRequest, OasisDb, StoredFocusDaily, StoredRequestEvent } from '@agy-oasis/store';
 
-const HEARTBEAT_WINDOW_SEC = 300; // 5-minute active coding focus window
 const SEED_CURSOR_KEY = 'focus_seed_cursor_v1';
 const SEED_OVERLAP_MS = 60_000;
 type SeedCursor = { lastTsMs: number; ids: string[]; times?: number[] };
@@ -35,10 +35,6 @@ export interface TerrariumProgressionResult {
 
 function emptyBucket(): FocusBucket {
   return { keystrokes: 0, typedChars: 0, inputTokens: 0, cacheTokens: 0, outputTokens: 0, activeSeconds: 0, turns: 0 };
-}
-
-function formatHourKey(date: Date): string {
-  return `${formatDateKey(date)}-${String(date.getHours()).padStart(2, '0')}`;
 }
 
 /**
@@ -113,7 +109,7 @@ export class FocusChronometer {
   }
 
   private readDay(dateKey: string, nowMs: number): StoredFocusDaily {
-    return this.db?.getFocusDaily(dateKey) ?? this.memoryDays.get(dateKey)
+    return this.db?.getFocusDaily(dateKey, true) ?? this.memoryDays.get(dateKey)
       ?? { dateKey, ...emptyBucket(), hourly: {}, updatedAtMs: nowMs };
   }
 
@@ -130,13 +126,36 @@ export class FocusChronometer {
     return this.db?.getSetting<SeedCursor>(SEED_CURSOR_KEY) ?? this.memoryCursor;
   }
 
-  /** Preserve the late-arrival window without reading the entire request history on each tick. */
+  /** The pending index includes late imports even when their event times predate the cursor. */
   seedFromDatabase(sources?: Pick<TelemetryConfig, 'includeCli' | 'includeAcp'>): number {
-    if (!this.db) return 0;
-    const startMs = Math.max(0, this.getCursor().lastTsMs - SEED_OVERLAP_MS);
-    return this.seedFromRequestEvents(this.db.queryRequestEvents({
-      startMs, endMs: Date.now(), includeCli: sources?.includeCli, includeAcp: sources?.includeAcp,
-    }));
+    const db = this.db, nowMs = Date.now();
+    if (!db || !db.pendingFocusRequests(nowMs, sources, 1).length) return 0;
+    let total = 0;
+    // Re-read under the write lock in case another client seeded the same batch.
+    for (;;) {
+      const batch = db.transaction(() => {
+        const events = db.pendingFocusRequests(nowMs, sources);
+        if (!events.length) return null;
+        db.markFocusSeeded(events.map((e) => e.id));
+        return this.seedBatch(events, nowMs, true);
+      });
+      if (!batch) return total;
+      total += this.noteSessions(batch);
+    }
+  }
+
+  private updateDays(nowMs: number, apply: (get: (key: string) => StoredFocusDaily) => void): void {
+    const touched = new Map<string, StoredFocusDaily>();
+    apply((key) => {
+      let day = touched.get(key);
+      if (!day) {
+        day = this.readDay(key, nowMs);
+        day.updatedAtMs = nowMs;
+        touched.set(key, day);
+      }
+      return day;
+    });
+    for (const day of touched.values()) this.writeDay(day);
   }
 
   /**
@@ -146,57 +165,55 @@ export class FocusChronometer {
    */
   seedFromRequestEvents(events: readonly StoredRequestEvent[], options: { nowMs?: number } = {}): number {
     if (!events.length) return 0;
-    return this.transaction(() => this.seedBatch(events, options.nowMs ?? Date.now()));
+    return this.noteSessions(this.transaction(() => this.seedBatch(events, options.nowMs ?? Date.now())));
   }
 
-  private seedBatch(events: readonly StoredRequestEvent[], nowMs: number): number {
+  // Publish in-memory session activity only after the journal commit succeeds.
+  private noteSessions(events: readonly FocusRequest[]): number {
+    for (const e of events) {
+      if (e.conversationId) this.sessionsToday.add(`${formatDateKey(new Date(e.timestampMs))}:${e.conversationId}`);
+    }
+    return events.length;
+  }
+
+  private seedBatch(events: readonly FocusRequest[], nowMs: number, pending = false): FocusRequest[] {
     const cursor = this.getCursor();
     const seenIds = new Map(cursor.ids.map((id, i) => [id, cursor.times?.[i] ?? cursor.lastTsMs]));
     const fresh = events.filter((e) => {
-      if (!Number.isFinite(e.timestampMs) || e.timestampMs <= 0 || e.timestampMs < cursor.lastTsMs - SEED_OVERLAP_MS || seenIds.has(e.id)) return false;
+      if (!Number.isFinite(e.timestampMs) || e.timestampMs <= 0 || (!pending && e.timestampMs < cursor.lastTsMs - SEED_OVERLAP_MS) || seenIds.has(e.id)) return false;
       seenIds.set(e.id, e.timestampMs);
       return true;
     }).sort((a, b) => a.timestampMs - b.timestampMs);
-    if (!fresh.length) return 0;
+    if (!fresh.length) return fresh;
 
-    const touchedDays = new Map<string, StoredFocusDaily>();
-    let prevTs: number | null = cursor.lastTsMs > 0 ? cursor.lastTsMs : null;
+    if (!pending && this.db) this.db.markFocusSeeded(fresh.map((e) => e.id));
+    let prevTs: number | null = null;
     let maxTs = cursor.lastTsMs;
-
-    for (const e of fresh) {
-      const ts = Math.floor(e.timestampMs);
-      const d = new Date(ts);
-      const dk = formatDateKey(d);
-      const hk = formatHourKey(d);
-      const day = touchedDays.get(dk) ?? this.readDay(dk, nowMs);
-      const hour = (day.hourly[hk] ??= emptyBucket());
-
-      let deltaSec = 25;
-      if (prevTs != null) {
-        const gapSec = (ts - prevTs) / 1000;
-        deltaSec = gapSec <= 0 ? 0 : gapSec <= HEARTBEAT_WINDOW_SEC ? Math.round(gapSec) : 25;
+    this.updateDays(nowMs, (get) => {
+      for (const e of fresh) {
+        const ts = Math.floor(e.timestampMs);
+        const d = new Date(ts);
+        const dk = formatDateKey(d);
+        const day = get(dk);
+        // Respect the old cursor for the last minute of legacy journals without stored intervals,
+        // without clobbering prevTs or dropping active intervals for backfilled events (ts < maxTs).
+        const isLegacyOverlap =
+          prevTs === null &&
+          ts >= maxTs - SEED_OVERLAP_MS &&
+          day.activeSeconds > 0 &&
+          !Object.values(day.hourly).some((h) => Boolean(h?.activeSpans?.length));
+        if (maxTs > 0 && (ts >= maxTs || isLegacyOverlap)) prevTs = maxTs;
+        creditActivity(get, ts, prevTs, 25);
+        prevTs = ts;
+        maxTs = Math.max(ts, maxTs);
+        for (const bucket of [day, focusHour(day, d)]) {
+          bucket.inputTokens += Math.max(0, e.inputTokens | 0);
+          bucket.cacheTokens += Math.max(0, e.cacheReadTokens | 0);
+          bucket.outputTokens += Math.max(0, e.outputTokens | 0);
+          bucket.turns += 1;
+        }
       }
-      prevTs = Math.max(ts, prevTs ?? 0);
-      if (ts > maxTs) maxTs = ts;
-
-      day.inputTokens += Math.max(0, e.inputTokens | 0);
-      day.cacheTokens += Math.max(0, e.cacheReadTokens | 0);
-      day.outputTokens += Math.max(0, e.outputTokens | 0);
-      day.turns += 1;
-      day.activeSeconds += deltaSec;
-      day.updatedAtMs = nowMs;
-
-      hour.inputTokens += Math.max(0, e.inputTokens | 0);
-      hour.cacheTokens += Math.max(0, e.cacheReadTokens | 0);
-      hour.outputTokens += Math.max(0, e.outputTokens | 0);
-      hour.turns += 1;
-      hour.activeSeconds += deltaSec;
-
-      if (e.conversationId) this.sessionsToday.add(`${dk}:${e.conversationId}`);
-      touchedDays.set(dk, day);
-    }
-
-    for (const day of touchedDays.values()) this.writeDay(day);
+    });
     // Keep exactly the overlap, including bursts larger than the old 4,000-ID cap.
     const next = { lastTsMs: maxTs, ids: [] as string[], times: [] as number[] };
     for (const [id, ts] of seenIds) {
@@ -206,23 +223,17 @@ export class FocusChronometer {
     }
     if (this.db) this.db.setSetting(SEED_CURSOR_KEY, next, nowMs);
     else this.memoryCursor = next;
-    return fresh.length;
+    return fresh;
   }
 
   private recordActivity(nowMs: number, update: (bucket: FocusBucket) => void): void {
     const date = new Date(nowMs);
-    const gap = this.lastActivityMs === null ? null : (nowMs - this.lastActivityMs) / 1000;
-    const activeAdd = gap === null ? 12 : gap <= 0 ? 0 : gap <= HEARTBEAT_WINDOW_SEC ? Math.round(gap) : 10;
-    this.transaction(() => {
-      const day = this.readDay(formatDateKey(date), nowMs);
-      const hour = (day.hourly[formatHourKey(date)] ??= emptyBucket());
-      for (const bucket of [day, hour]) {
-        bucket.activeSeconds += activeAdd;
-        update(bucket);
-      }
-      day.updatedAtMs = nowMs;
-      this.writeDay(day);
-    });
+    this.transaction(() => this.updateDays(nowMs, (get) => {
+      creditActivity(get, nowMs, this.lastActivityMs, this.lastActivityMs === null ? 12 : 10);
+      const day = get(formatDateKey(date));
+      update(day);
+      update(focusHour(day, date));
+    }));
     this.lastActivityMs = Math.max(nowMs, this.lastActivityMs ?? 0);
   }
 

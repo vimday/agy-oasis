@@ -158,3 +158,104 @@ test('Appearance filters 14 presets by All/Light/Dark and hover/focus previews w
   await solarized.fire('focusout');
   assert.deepEqual(writes, []);
 });
+
+test('filter keys move focus and switching pages does not discard the current filter', async (t) => {
+  const writes = [];
+  const { root } = mount(t, { updateTheme: async (patch) => writes.push(patch) });
+  const tabs = () => root.all((el) => el.getAttribute('role') === 'tab');
+  const cards = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card');
+  let focused;
+  tabs().forEach((tab, index) => { tab.focus = () => { focused = index; }; });
+  await tabs()[0].fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(focused, 2);
+  assert.equal(cards().length, 10);
+  assert.equal(root.by('role', 'tabpanel').getAttribute('aria-labelledby'), tabs()[2].getAttribute('id'));
+  await cards()[0].fire('mouseenter');
+  await tabs()[2].fire('keydown', { key: 'Home' });
+  assert.equal(focused, 0);
+  assert.equal(cards().length, 14);
+  assert.match(root.by('class', 'oasis-workbench').textContent, /agy-oasis theme mist/);
+  await tabs()[0].fire('keydown', { key: 'ArrowRight' });
+  await root.by('data-page', 'general').fire('click');
+  await root.by('data-page', 'atelier').fire('click');
+  assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
+  assert.equal(cards().length, 4);
+  assert.deepEqual(writes, []);
+});
+
+test('hovering the current preset preserves tuned colors and disabling host styling keeps CSS and mode', async (t) => {
+  const writes = [];
+  const { root, button, field } = mount(t, { updateTheme: async (patch) => writes.push(patch) });
+  const hue = root.by('class', 'oasis-hue-range');
+  hue.value = '297';
+  await hue.fire('input');
+  await hue.fire('focusout');
+  const sample = () => root.by('class', 'oasis-preview-composer').textContent;
+  const tuned = sample();
+  await button(label('oasis.theme.mist')).fire('mouseenter');
+  assert.equal(sample(), tuned);
+  await button(label('oasis.theme.vesper')).fire('mouseenter');
+  assert.notEqual(sample(), tuned);
+  await button(label('oasis.theme.vesper')).fire('mouseleave');
+  const host = field('oasis.theme.applyToHost');
+  for (const enabled of [true, false]) {
+    host.checked = enabled;
+    await host.fire('change');
+    assert.deepEqual(writes.at(-1), { enabled, applyToHost: enabled });
+    assert.equal(sample(), tuned);
+  }
+});
+
+test('optimistic preset survives a round trip, failed writes never become undo targets, failed undo can retry', async (t) => {
+  const calls = [];
+  let reject, failUndo = true;
+  const { root, button } = mount(t, { updateTheme: (patch) => {
+    calls.push(patch);
+    if (patch.preset === 'vesper') return new Promise((_, fail) => { reject = fail; });
+    return { ok: !failUndo || patch.preset !== 'mist' };
+  } });
+  const active = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card' &&
+    el.getAttribute('aria-pressed') === 'true')[0].textContent;
+  await button(label('oasis.theme.vesper')).fire('click');
+  await root.by('data-page', 'general').fire('click');
+  await root.by('data-page', 'atelier').fire('click');
+  assert.equal(active(), label('oasis.theme.vesper'));
+  await button(label('oasis.theme.moss')).fire('click');
+  assert.equal(calls.length, 1);
+  reject(new Error('offline'));
+  await wait(0);
+  assert.equal(active(), label('oasis.theme.moss'));
+  const undo = () => button(label('oasis.studio.undo'));
+  assert.ok(undo().textContent.includes(label('oasis.theme.mist')));
+  await undo().fire('click');
+  assert.equal(active(), label('oasis.theme.moss'));
+  failUndo = false;
+  await undo().fire('click');
+  assert.equal(active(), label('oasis.theme.mist'));
+  assert.equal(undo(), undefined);
+});
+
+test('reopening CSS waits for the pending save and reads the committed file', async (t) => {
+  let data = '/* load */', commit;
+  const reads = [];
+  const { root, open, field } = mount(t, {
+    getCustomCss: async (id) => {
+      reads.push(data);
+      return { ...await getCustomCss(id), css: data };
+    },
+    saveCustomCss: (_, css) => new Promise((resolve) => { commit = () => { data = css; resolve({ ok: true, css }); }; }),
+  });
+  await open();
+  const input = field('oasis.theme.customCss');
+  input.value = '/* saved text */';
+  await input.fire('input');
+  await input.fire('keydown', { key: 's', metaKey: true });
+  await root.by('data-page', 'general').fire('click');
+  await root.by('data-page', 'atelier').fire('click');
+  await wait(120);
+  assert.deepEqual(reads, ['/* load */']);
+  commit();
+  await waitForEditor(root);
+  assert.equal(field('oasis.theme.customCss').value, data);
+  assert.deepEqual(reads, ['/* load */', data]);
+});

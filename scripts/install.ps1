@@ -48,14 +48,14 @@ function Build-NativeHookIfAvailable {
     Write-Host '[agy-oasis] Building native C hook probe...'
     if ($clCmd) {
       $objPath = Join-Path $hookDist 'agy-oasis-hook.obj'
-      & $clCmd.Source /nologo /std:c11 /O2 /W4 "/Fe:$hookOut" "/Fo:$objPath" $hookSrc | Out-Null
+      & $clCmd.Source /nologo /std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS "/Fe:$hookOut" "/Fo:$objPath" $hookSrc | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "cl exited with code $LASTEXITCODE" }
       if (Test-Path $objPath) { Remove-Item -Force $objPath -ErrorAction SilentlyContinue }
     } elseif ($clangCmd) {
-      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror $hookSrc -o $hookOut | Out-Null
+      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS $hookSrc -o $hookOut | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "clang exited with code $LASTEXITCODE" }
     } elseif ($gccCmd) {
-      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror $hookSrc -o $hookOut | Out-Null
+      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS $hookSrc -o $hookOut | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "gcc exited with code $LASTEXITCODE" }
     }
   } catch {
@@ -162,12 +162,14 @@ fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 }
 
 # Rewrite manifest runtimes from bare `node` to the detected >=22.14.0 runtime so
-# Antigravity can launch the sidecar/MCP server even when agy-node is not on PATH.
+# Antigravity can launch the sidecar, MCP server, and JS hook fallback even when node is not on PATH.
 $mcpCfgPath = Join-Path $StageDir 'mcp_config.json'
 $sidecarCfgPath = Join-Path $StageDir 'sidecars\oasis\sidecar.json'
+$hooksCfgPath = Join-Path $StageDir 'hooks.json'
 $rewriteRuntimeJs = @'
 const fs = require('node:fs');
 const bin = process.argv[2];
+const shellBin = /\s/.test(bin) ? '"' + bin + '"' : bin;
 for (const p of process.argv.slice(3)) {
   if (!fs.existsSync(p)) continue;
   const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -175,15 +177,21 @@ for (const p of process.argv.slice(3)) {
   const fix = (o) => {
     if (!o || typeof o !== 'object') return;
     if (Array.isArray(o)) { o.forEach(fix); return; }
-    if (o.command === 'node') { o.command = bin; changed = true; }
+    if (o.command === 'node') {
+      o.command = bin;
+      changed = true;
+    } else if (typeof o.command === 'string' && /^node\s+/.test(o.command)) {
+      o.command = o.command.replace(/^node(?=\s)/, () => shellBin);
+      changed = true;
+    }
     Object.values(o).forEach(fix);
   };
   fix(cfg);
   if (changed) fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 }
 '@
-$rewriteRuntimeJs | & $NodeBin - $NodeBin $mcpCfgPath $sidecarCfgPath
-if ($LASTEXITCODE -ne 0) { throw "[agy-oasis] Failed to rewrite sidecar/MCP runtimes (exit code $LASTEXITCODE)." }
+$rewriteRuntimeJs | & $NodeBin - $NodeBin $mcpCfgPath $sidecarCfgPath $hooksCfgPath
+if ($LASTEXITCODE -ne 0) { throw "[agy-oasis] Failed to rewrite sidecar/MCP/hook runtimes (exit code $LASTEXITCODE)." }
 
 Stop-RunningDaemon
 

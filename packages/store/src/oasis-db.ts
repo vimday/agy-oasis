@@ -2,7 +2,7 @@ import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { ensureSecureDir, SECURE_DIR_MODE, SECURE_FILE_MODE } from './atomic-fs.js';
-import { countRequestEvents, queryRequestEvents, queryUsageGroups, upsertRequestEvents, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
+import { countRequestEvents, pendingFocusRequests, queryRequestEvents, queryUsageGroups, upsertRequestEvents, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
 import { OASIS_DB_MIGRATIONS } from './oasis-db-schema.js';
 import {
   mapAccountMetaRow,
@@ -22,6 +22,7 @@ import type {
   StoredAccountMeta,
   StoredAccountTimelineEntry,
   StoredExternalWorker,
+  FocusRequest,
   StoredFocusDaily,
   StoredHookEvent,
   StoredQuotaSample,
@@ -210,21 +211,33 @@ export class OasisDb {
     return this.db.prepare('SELECT email, since_ms FROM account_timeline ORDER BY since_ms ASC').all().map(mapTimelineRow);
   }
 
-  upsertFocusDaily(r: StoredFocusDaily): void {
-    this.db.prepare(`INSERT INTO focus_daily (date_key,keystrokes,typed_chars,input_tokens,cache_tokens,output_tokens,active_seconds,turns,hourly_json,updated_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(date_key) DO UPDATE SET keystrokes=excluded.keystrokes,typed_chars=excluded.typed_chars,input_tokens=excluded.input_tokens,cache_tokens=excluded.cache_tokens,output_tokens=excluded.output_tokens,active_seconds=excluded.active_seconds,turns=excluded.turns,hourly_json=excluded.hourly_json,updated_at_ms=excluded.updated_at_ms`)
-      .run(r.dateKey, r.keystrokes | 0, r.typedChars | 0, r.inputTokens | 0, r.cacheTokens | 0, r.outputTokens | 0, r.activeSeconds | 0, r.turns | 0, JSON.stringify(r.hourly), Math.floor(r.updatedAtMs));
+  pendingFocusRequests(nowMs: number, sources?: Pick<RequestFilter, 'includeCli' | 'includeAcp'>, limit?: number): FocusRequest[] {
+    return pendingFocusRequests(this.db, nowMs, sources, limit);
   }
 
-  getFocusDaily(dateKey: string): StoredFocusDaily | null {
+  markFocusSeeded(ids: readonly string[]): void {
+    this.db.prepare(`UPDATE request_events SET focus_seeded = 1
+      WHERE id IN (SELECT value FROM json_each(?)) AND focus_seeded = 0`).run(JSON.stringify(ids));
+  }
+
+  upsertFocusDaily(r: StoredFocusDaily): void {
+    const safeInt = (n: number | undefined) => (Number.isFinite(n) ? Math.trunc(n!) : 0);
+    this.db.prepare(`INSERT INTO focus_daily (date_key,keystrokes,typed_chars,input_tokens,cache_tokens,output_tokens,active_seconds,turns,hourly_json,updated_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(date_key) DO UPDATE SET keystrokes=excluded.keystrokes,typed_chars=excluded.typed_chars,input_tokens=excluded.input_tokens,cache_tokens=excluded.cache_tokens,output_tokens=excluded.output_tokens,active_seconds=excluded.active_seconds,turns=excluded.turns,hourly_json=excluded.hourly_json,updated_at_ms=excluded.updated_at_ms`)
+      .run(r.dateKey, safeInt(r.keystrokes), safeInt(r.typedChars),
+        safeInt(r.inputTokens), safeInt(r.cacheTokens), safeInt(r.outputTokens),
+        safeInt(r.activeSeconds), safeInt(r.turns), JSON.stringify(r.hourly ?? {}), safeInt(r.updatedAtMs));
+  }
+
+  getFocusDaily(dateKey: string, forUpdate = false): StoredFocusDaily | null {
     const row = this.db.prepare('SELECT * FROM focus_daily WHERE date_key = ?').get(dateKey);
-    return row ? mapFocusDailyRow(row) : null;
+    return row ? mapFocusDailyRow(row, forUpdate) : null;
   }
 
   listFocusDaily(sinceDateKey?: string): StoredFocusDaily[] {
     const rows = sinceDateKey
       ? this.db.prepare('SELECT * FROM focus_daily WHERE date_key >= ? ORDER BY date_key ASC').all(sinceDateKey)
       : this.db.prepare('SELECT * FROM focus_daily ORDER BY date_key ASC').all();
-    return rows.map(mapFocusDailyRow);
+    return rows.map((row) => mapFocusDailyRow(row));
   }
 
   getTranslation(cacheKey: string, nowMs = Date.now()): StoredTranslationEntry | null {

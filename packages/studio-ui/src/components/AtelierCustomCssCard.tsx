@@ -45,17 +45,17 @@ function Editor({ theme, id, onSelectTheme, onPersist, onStatus, t }: Props & { 
   useEffect(() => {
     let alive = true;
     setError('');
-    void api.getCustomCss(id).then((res) => {
-      if (!res.ok || res.themeId !== id) throw new Error(t('oasis.studio.unavailable'));
-      if (alive) {
-        setSaved(res.css);
-        setListed(res.themes.map((item) => item.id));
-      }
+    // Reopening the editor during a save must read the committed version.
+    void queue.writes.then(() => alive ? api.getCustomCss(id) : null).then((res) => {
+      if (!alive) return;
+      if (!res?.ok || res.themeId !== id) throw new Error(t('oasis.studio.unavailable'));
+      setSaved(res.css);
+      setListed(res.themes.map((item) => item.id));
     }).catch((err) => {
       if (alive) setError(err instanceof Error ? err.message : t('oasis.studio.unavailable'));
     });
     return () => { alive = false; };
-  }, [id, reload, api]);
+  }, [id, reload, api, queue]);
 
   const edit = (value: string, name: string) => {
     setConfirm(false);
@@ -81,8 +81,9 @@ function Editor({ theme, id, onSelectTheme, onPersist, onStatus, t }: Props & { 
           action === 'reset' ? 'oasis.atelier.resetFailed' : 'oasis.atelier.cssSaveFailed'));
       }
       // Both HTTP and native RPC already apply saved CSS and clear deleted selections.
-      const active = action === 'delete' && theme.customCssTheme !== id ? theme.customCssTheme : destination;
-      const ids = new Set([...theme.customCssThemes, ...listed, destination]);
+      const current = queue.latest ?? theme;
+      const active = action === 'delete' && current.customCssTheme !== id ? current.customCssTheme : destination;
+      const ids = new Set([...current.customCssThemes, ...listed, destination]);
       if (action === 'delete') ids.delete(id);
       onPersist({ customCssTheme: active, customCssThemes: [...ids] });
       if (destination === id) {

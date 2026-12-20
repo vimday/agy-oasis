@@ -3,6 +3,22 @@ import {
 } from '@agy-oasis/protocol';
 import { cell } from './tui.js';
 
+// Preserve amounts and counts as units when folding text for a split terminal.
+export function foldMetrics(parts: string[], columns: number, separator = ' · '): string {
+  const width = Math.max(1, Math.floor(columns || 80));
+  const rows: string[] = [];
+  for (const text of parts.filter(Boolean)) {
+    const last = rows.at(-1);
+    if (last && last.length + separator.length + text.length <= width) rows[rows.length - 1] += separator + text;
+    else rows.push(text);
+  }
+  return rows.join('\n');
+}
+
+export function wrapMessage(text: string, width: number): string {
+  return foldMetrics(text.split(' '), width, ' ') + '\n';
+}
+
 function tokens(item: UsageBreakdownItem) {
   return item.inputTokens + item.cacheReadTokens + item.outputTokens;
 }
@@ -37,7 +53,7 @@ export function renderUsageBreakdown(
   if (label < 22) {
     const lines = rows.flatMap((row) => [
       cell(row.name, width).trimEnd(),
-      cell(`${row.cost} · ${row.tokens} tok · ${row.requests} req`, width).trimEnd(),
+      foldMetrics([row.cost, row.tokens + ' tok', row.requests + ' req'], width),
     ]);
     return [cell(title, width).trimEnd(), ...lines].join('\n') + '\n';
   }

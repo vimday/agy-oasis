@@ -33,11 +33,12 @@ export function buildStageRecapMarkdown(state: StageState, live?: RecapLiveSourc
   const focus = state.focus ?? (live?.snapshot?.focus as FocusJournalStats | undefined) ?? state.telemetry?.focus ?? null;
   const quota = state.quota ?? (live?.snapshot?.quota as QuotaSnapshot | undefined) ?? state.telemetry?.quota ?? null;
   const rawConvs = (live?.snapshot?.conversations as ConversationMetrics[] | undefined) ?? state.telemetry?.conversations ?? [];
-  const activeSessions = rawConvs.filter((c) => isRealSessionTitle(c.title)).slice(0, 6).map((c) => ({
-    title: c.title.trim(), source: c.source, model: c.model, ctxPct: c.context?.usagePct,
+  const activeSessions = rawConvs.filter((c) => c.isActive !== false && isRealSessionTitle(c.title)).slice(0, 6).map((c) => ({
+    title: c.title.trim(), source: c.source, model: c.model, ctxPct: c.context?.totalTokens ? c.context.usagePct : undefined,
   }));
   const topModels = (usage?.byModel ?? []).slice(0, 5).map((m) => ({
     model: m.key, requests: m.requests, tokens: (m.inputTokens ?? 0) + (m.outputTokens ?? 0) + (m.cacheReadTokens ?? 0), costUsd: m.costUsd,
+    unpricedRequests: m.unpricedRequests,
   }));
   return formatDailyFocusRecapMarkdown({
     date: focus?.date || today,
@@ -52,6 +53,7 @@ export function buildStageRecapMarkdown(state: StageState, live?: RecapLiveSourc
     outputTokens: usage?.totalOutputTokens ?? 0,
     cacheReadTokens: usage?.totalCacheReadTokens ?? 0,
     cacheHitRate: usage?.cacheHitRate ?? 0,
+    unpricedRequests: usage?.unpricedRequests,
     costUsd: usage?.totalCostUsd ?? 0,
     costLocal: usage?.totalCostLocal,
     currency: usage?.currency ?? state.config.telemetry.currency,
@@ -66,9 +68,15 @@ export function buildStageRecapMarkdown(state: StageState, live?: RecapLiveSourc
 export async function copyDailyFocusRecap(
   state: StageState, live: RecapLiveSource | null | undefined, ctx: StageRuntimeContext,
 ): Promise<boolean> {
+  const enabled = () => {
+    const prefs = ctx.getState().config.telemetry;
+    return prefs.enabled && prefs.focusChronometer;
+  };
+  if (!enabled()) return false;
   const cached = live?.usage ?? state.telemetry?.usage;
   const usage = cached?.window === 'today' ? cached :
     await ctx.bridge.rpc?.<UsageSummary>('telemetry.getUsageSummary', { window: 'today' }).catch(() => null);
+  if (!enabled()) return false;
   if (usage?.window !== 'today') {
     ctx.toast(ctx.t('oasis.studio.unavailable'), 'warning');
     return false;

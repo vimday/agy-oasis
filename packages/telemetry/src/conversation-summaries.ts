@@ -43,6 +43,7 @@ export interface ConversationSummaryRow {
 }
 
 export interface ReadChildSubagentsOptions {
+  liveChildren?: ReadonlyMap<string, { updatedAt: number; status: OverviewSubagent['status'] }>;
   nowMs?: number;
   staleRunningMs?: number;
 }
@@ -213,22 +214,26 @@ function resolveChildStatus(
   parent: ConversationSummaryRow | undefined,
   nowMs: number,
   staleRunningMs: number,
+  liveChildren: ReadChildSubagentsOptions['liveChildren'],
 ): OverviewSubagent['status'] {
   if (child.killed || parent?.killed) return 'done';
+  const hook = liveChildren?.get(child.conversationId);
+  if (hook && hook.updatedAt >= child.lastModifiedTimeMs) return hook.status;
   const up = child.status.toUpperCase();
   if (!up || up === 'CASCADE_RUN_STATUS_IDLE' || up === 'IDLE' || up === 'DONE' || up === 'COMPLETED') {
     return 'done';
   }
   if (up.includes('ERROR') || up.includes('FAILED')) return 'error';
 
-  const parentIdle = parent !== undefined && !parent.notFullyIdle;
+  const activeParent = parent?.notFullyIdle && parent.lastModifiedTimeMs > 0 &&
+    nowMs - parent.lastModifiedTimeMs <= staleRunningMs;
   const isStale = child.lastModifiedTimeMs === 0 || nowMs - child.lastModifiedTimeMs > staleRunningMs;
 
   if (up.includes('WAITING_FOR_USER') || up.includes('WAITING')) {
-    return parentIdle && isStale ? 'done' : 'waiting';
+    return !activeParent && isStale ? 'done' : 'waiting';
   }
   if (up.includes('RUNNING') || up.includes('IN_PROGRESS')) {
-    return parentIdle && isStale ? 'done' : 'running';
+    return !activeParent && isStale ? 'done' : 'running';
   }
   return 'done';
 }
@@ -242,7 +247,7 @@ const STATUS_RANK: Record<OverviewSubagent['status'], number> = {
 
 /**
  * Returns authoritative child subagents for `parentConversationId` directly from
- * `conversation_summaries.db` (strictly read-only, with 30m staleness guard when parent is idle).
+ * `conversation_summaries.db` (strictly read-only, with 30m staleness guard unless the parent is still active).
  */
 export function readChildSubagentsForParent(
   dataDirs: readonly string[],
@@ -269,7 +274,7 @@ export function groupChildSubagents(
     const parentId = row.parentConversationId;
     if (!parentId || row.conversationId === parentId || (visibleParents && !visibleParents.has(parentId))) continue;
     const matches = byParent.get(parentId) ?? [];
-    matches.push({ row, status: resolveChildStatus(row, summaries.get(parentId), nowMs, staleRunningMs) });
+    matches.push({ row, status: resolveChildStatus(row, summaries.get(parentId), nowMs, staleRunningMs, options.liveChildren) });
     byParent.set(parentId, matches);
   }
   const groups = new Map<string, OverviewSubagent[]>();

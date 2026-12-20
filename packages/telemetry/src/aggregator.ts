@@ -100,6 +100,11 @@ export class TelemetryAggregator {
     return this.lastSources;
   }
 
+  /** Reuse validated ACP paths without starting source discovery on every UI refresh. */
+  getAcpDataDirs(): string[] {
+    return this.lastSources.filter((s) => s.source !== 'app' && s.source !== 'cli').map((s) => s.dataDir);
+  }
+
   private getWatermark(key: string): string | null {
     const cached = this.memoryWatermarks.get(key);
     if (!this.db) return cached ?? null;

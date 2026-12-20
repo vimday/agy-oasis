@@ -1,18 +1,21 @@
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 
+// The stage entry normally gets its browser-only protocol alias from the plugin build.
+const browserProtocol = './packages/protocol/src/browser.ts';
 const { outputFiles } = await build({
   entryPoints: ['scripts/preview/StudioPreview.tsx'],
   tsconfig: 'tsconfig.base.json',
-  bundle: true, write: false, minify: true, format: 'iife', platform: 'browser', target: 'es2022',
+  alias: { '@agy-oasis/protocol/browser': browserProtocol, '@agy-oasis/protocol': browserProtocol },
+  bundle: true, write: false, minify: true, format: 'iife', charset: 'utf8', platform: 'browser', target: 'es2022',
 });
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
 const html = `<!doctype html>
-<html lang="zh-CN"><head>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Oasis Studio · 离线预览</title>
+<title>Oasis Studio · Interactive Preview</title>
 <style>
 body { margin:0; background:#0c1314; }
 body:has(.preview-controls[data-mode="light"]) { background:#e5ece9; }
@@ -24,9 +27,17 @@ body:has(.preview-controls[data-mode="light"]) { background:#e5ece9; }
 #preview .preview-controls strong { margin-right:6px; letter-spacing:.02em; }
 #preview .preview-controls[data-mode="light"] { background:#f9fbfa; color:#185447; border-color:#0001; }
 #preview .preview-controls[data-mode="light"] select { color-scheme:light; background:#fff; color:#24463f; border-color:#d8e4df; }
+#preview .preview-quick { display:inline-flex; align-items:center; gap:6px; min-height:30px; border:1px solid currentColor;
+  padding:5px 10px; font:inherit; font-weight:550; background:none; color:inherit; cursor:pointer; border-radius:7px; }
+#preview .preview-quick:hover,#preview .preview-quick[aria-expanded="true"] { background:color-mix(in srgb, currentColor 12%, transparent); }
+#preview .preview-quick-host { position:absolute; width:0; height:0; }
 #preview .preview-frame { flex:1; min-height:0; max-width:100%; box-shadow:0 0 0 1px #ffffff18; }
 #preview .oasis-shell { height:100%; }
 </style></head><body><div id="preview"></div><script>${code}</script></body></html>`;
-await mkdir('dist', { recursive: true });
-await writeFile('dist/studio-preview.html', html);
-console.log('Wrote dist/studio-preview.html (offline sample data)');
+if (process.argv.includes('--stdout')) {
+  process.stdout.write(html);
+} else {
+  await mkdir('dist', { recursive: true });
+  await writeFile('dist/studio-preview.html', html);
+  console.log('Wrote dist/studio-preview.html (offline sample data)');
+}

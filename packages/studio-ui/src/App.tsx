@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createOasisI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n';
-import { oklchToRgb } from '@agy-oasis/theme-engine';
+import { oklchToRgb, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { createDefaultSnapshot, getStudioTransport } from './api-client.js';
 import { defaultRequests, defaultSessions, type RequestView, type SessionView } from './components/view-state.js';
 import { AppearanceSession } from './components/AppearanceSession.js';
@@ -12,10 +12,10 @@ import { PowerSettingsTab } from './components/PowerSettingsTab.js';
 import { StageControlsTab } from './components/StageControlsTab.js';
 import { PageSearch, StudioNavigation } from './components/StudioNavigation.js';
 import { resolvePreviewTokens } from './host-theme-detect.js';
-import { isSetting, resolvePage, STUDIO_DESTINATIONS, type StudioPage } from './navigation.js';
+import { isSetting, resolvePage, STUDIO_DESTINATIONS, type SearchFeature, type StudioPage } from './navigation.js';
 import type { StudioHostActions, StudioTransport } from './transport.js';
 import type { StudioSectionId, StudioSnapshot } from './types.js';
-import { StudioTransportContext } from './studio-context.js';
+import { SearchTarget, StudioTransportContext } from './studio-context.js';
 import { useSidecarHostSync } from './useSidecarHostSync.js';
 
 export type TranslatorFn = (key: OasisMessageKey, fallback?: string, params?: Record<string, string | number>) => string;
@@ -43,6 +43,10 @@ export function OasisApp({
 
   const [page, setPage] = useState(() => resolvePage(initialSection));
   const [snapshot, setSnapshot] = useState<StudioSnapshot>(() => externalSnapshot ?? createDefaultSnapshot());
+  const [preset, setPreset] = useState<{ id: ThemePresetId } | null>(null);
+  const [target, setTarget] = useState<SearchFeature | null>(null);
+  useLayoutEffect(() => { if (target) setTarget(null); }, [target]);
+  const search = useRef<HTMLInputElement>(null);
   const [sessions, setSessions] = useState(defaultSessions);
   const [requests, setRequests] = useState(defaultRequests);
   const rememberSessions = (patch: Partial<SessionView>) => setSessions((view) => ({ ...view, ...patch }));
@@ -69,7 +73,7 @@ export function OasisApp({
   };
   useLayoutEffect(() => {
     current.current = page;
-    if (main.current && !(page === 'live' && sessions.reveal)) {
+    if (main.current && !target && !(page === 'live' && sessions.reveal)) {
       main.current.scrollTop = positions.current.get(page) ?? 0;
     }
   }, [page]);
@@ -136,13 +140,23 @@ export function OasisApp({
     return [rgb.r, rgb.g, rgb.b];
   }, [hostDark, snapshot.theme.chroma, snapshot.theme.hue]);
 
+  const revealPreset = (id: ThemePresetId) => {
+    setPreset({ id });
+    navigate('atelier');
+  };
   const reveal = (id: string) => {
-    rememberSessions({ active: false, expandedId: id, reveal: true });
+    rememberSessions({ filter: 'all', expandedId: id, reveal: true });
     navigate('live', true);
   };
   const inspect = (id: string) => {
     rememberRequests({ ...defaultRequests, session: id });
     navigate('stats', true);
+  };
+  const jump = (feature: SearchFeature) => {
+    if (feature.page === 'live') rememberSessions({ filter: 'attention', reveal: false });
+    if (feature.page === 'stats' && requests.session) rememberRequests({ session: null, page: 0, expandedId: null });
+    setTarget(feature);
+    navigate(feature.page, true);
   };
   const paused = snapshot.telemetryEnabled === false;
   useLayoutEffect(() => {
@@ -160,7 +174,12 @@ export function OasisApp({
   return (
     <StudioTransportContext.Provider value={studioApi}>
       <AppearanceSession>
-        <div class="oasis-shell" data-layout={layoutMode} data-native={String(!snapshot.theme.applyToHost)} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
+        <div class="oasis-shell" onKeyDown={(e) => {
+          if (e.key !== '/' || e.isComposing || e.keyCode === 229 || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+          if ((e.target as Element).closest?.('input,textarea,select,[contenteditable],[role="textbox"]')) return;
+          e.preventDefault();
+          search.current?.focus();
+        }} data-layout={layoutMode} data-native={String(!snapshot.theme.applyToHost)} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
           <StudioNavigation page={page} navigate={navigate} t={t} />
           <header class="oasis-header">
             <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
@@ -170,7 +189,8 @@ export function OasisApp({
               <span class="oasis-led" /><span>{status}</span>
             </span>
             {snapshot.sensory?.screenMirrored && <span class="oasis-pill warn">{t('oasis.pill.autoZen')}</span>}
-            <PageSearch t={t} page={page} navigate={navigate} sessions={paused ? [] : snapshot.sessions} reveal={reveal} />
+            <PageSearch t={t} input={search} jump={jump} paused={paused}
+              hasCalendar={!paused && snapshot.focusEnabled !== false && snapshot.heatmap.length > 0} revealPreset={revealPreset} page={page} navigate={navigate} sessions={paused ? [] : snapshot.sessions} reveal={reveal} />
             {!full && <button class="oasis-icon-btn" type="button" title={t('oasis.nav.commandCenter')}
               aria-label={t('oasis.nav.commandCenter')} onClick={() => void handleOpenFullOasis()}><IconExpand /></button>}
             {full && hostActions?.openSidecarPane && <button class="oasis-icon-btn" type="button"
@@ -181,14 +201,16 @@ export function OasisApp({
               onClick={() => hostActions.closeFullOasis?.()}><IconClose /></button>}
           </header>
           <main class="oasis-main" ref={main} tabIndex={-1} aria-label={title} data-section={page}>
-            <div class="oasis-page" key={page}>
-              {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
-              {!paused && page === 'live' && <CompanionTab {...props} view={sessions} setView={rememberSessions} inspect={inspect} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
-              {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} />}
-              {page === 'atelier' && <AtelierTab {...props} isDark={hostDark} />}
-              {page === 'stage' && <StageControlsTab {...props} isDark={hostDark} tokens={previewTokens} hostActions={hostActions} />}
-              {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
-            </div>
+            <SearchTarget.Provider value={target}>
+              <div class="oasis-page" key={page}>
+                {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
+                {!paused && page === 'live' && <CompanionTab {...props} view={sessions} setView={rememberSessions} inspect={inspect} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
+                {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} />}
+                {page === 'atelier' && <AtelierTab {...props} isDark={hostDark} revealPreset={preset} onRevealed={() => setPreset(null)} />}
+                {page === 'stage' && <StageControlsTab {...props} isDark={hostDark} tokens={previewTokens} hostActions={hostActions} />}
+                {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
+              </div>
+            </SearchTarget.Provider>
           </main>
           {notice && <div class="oasis-toast-bar" role="status">
             <span>{notice}</span>

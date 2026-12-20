@@ -448,3 +448,125 @@ test('includeCli: false over-fetches hooks and excludes transcriptPath-inferred 
     db.close();
   }
 });
+
+test('narrow reports retain amounts, groups, totals and use one summary for one filtered source', async (t) => {
+  const { env, paths, run } = fixture(t);
+  const db = new store.OasisDb({ dbPath: paths.dbPath });
+  try {
+    db.upsertRequestEvents([{
+      id: 'narrow', source: 'cli', model: 'Gemini Neon', timestampMs: Date.now(), conversationId: 'narrow',
+      inputTokens: 10, outputTokens: 15, cacheReadTokens: 10, costUsd: 1234.25,
+    }]);
+  } finally { db.close(); }
+  env.COLUMNS = '24';
+  for (const args of [['--help'], ['usage', '--help'], ['journal', '--days', '1'], ['usage', '--today', '--by', 'model']]) {
+    const { out } = await run(...args);
+    assert.ok(out.split('\n').every((line) => line.length <= 24), out);
+    assert.doesNotMatch(out, /\x1b/);
+  }
+  const model = (await run('usage', '--today', '--by', 'model')).out;
+  assert.match(model, /gemini-neon/);
+  assert.match(model, /35 tok/);
+  assert.doesNotMatch(model, /…/);
+  const filtered = (await run('usage', '--today', '--by', 'source', '--source', 'cli')).out;
+  assert.equal(filtered.match(/\bcli\b/g)?.length, 1);
+  assert.equal(filtered.match(/1 req/g)?.length, 1);
+});
+
+test('disabled telemetry never prints cached measurements, even after resizing', async (t) => {
+  const terminal = fakeTerminal(t);
+  const stdout = Object.assign(new EventEmitter(), terminal.stdout);
+  const hidden = { ...state, telemetryEnabled: false, quota5hPct: 39, ctxPct: 73, activeSessions: 8 };
+  const done = cli.runLiveTui({ ...terminal, stdout, loadState: () => hidden, onScene() {}, onToggleMute() {} });
+  try {
+    await nextTick();
+    for (const columns of [58, 38, 23]) {
+      stdout.columns = columns;
+      stdout.emit('resize');
+      await nextTick();
+      const frame = terminal.writes.at(-1);
+      assert.match(frame, /Telemetry/);
+      assert.doesNotMatch(frame, /%|5h left|Focus|8 active|Tool|composing/);
+    }
+  } finally {
+    terminal.stdin.emit('data', 'q');
+    await done;
+  }
+  assert.equal(stdout.listenerCount('resize'), 0);
+});
+
+test('dumb terminals and redirected stdin see one plain snapshot without raw controls', async (t) => {
+  for (const [term, isTTY] of [['dumb', true], ['xterm', false]]) {
+    const terminal = fakeTerminal(t);
+    terminal.stdin.isTTY = isTTY;
+    await cli.runLiveTui({ ...terminal, env: { TERM: term }, loadState: () => state, onScene() {}, onToggleMute() {} });
+    assert.equal(terminal.writes.length, 1);
+    assert.doesNotMatch(terminal.writes[0], /\x1b|Quit|Refresh/);
+    assert.equal(terminal.stdin.isRaw, false);
+  }
+});
+
+test('theme list shows one selected preset and uses real swatches only on truecolor terminals', async (t) => {
+  const { env, run, json } = fixture(t);
+  env.COLORTERM = 'truecolor';
+  await json('theme', 'latte');
+  const plain = (await run('theme', 'list')).out;
+  assert.match(plain, /Light · 4/);
+  assert.match(plain, /Dark · 10/);
+  assert.match(plain, /✓ latte/);
+  assert.doesNotMatch(plain, /\x1b/);
+  const terminal = { isTTY: true, columns: 24 };
+  for (const args of [[], ['--no-color']]) {
+    let out = '';
+    const code = await cli.runCli(['theme', 'list', ...args], { env, terminal, stdout(s) { out += s; }, stderr() {} });
+    assert.equal(code, 0);
+    assert.equal(out.match(/\x1b\[48;2;/g)?.length ?? 0, args.length ? 0 : 14 * 4);
+    assert.equal(out.match(/✓/g)?.length, 1);
+    assert.ok(out.replace(/\x1b\[[\d;]+m/g, '').split('\n').every((line) => line.length <= 24));
+  }
+  assert.equal((await json('theme')).preset, 'latte');
+});
+
+test('theme list safely clamps edge COLUMNS values and completion guards bare "=" when opt is empty', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { env, run } = fixture(t);
+  env.COLORTERM = 'truecolor';
+  for (const [cols, expectSwatches] of [['5', false], ['-10', false], ['0', true], ['abc', true], ['Infinity', true]]) {
+    let out = '';
+    const code = await cli.runCli(['theme', 'list'], {
+      env: { ...env, COLUMNS: cols },
+      terminal: { isTTY: true },
+      stdout(s) { out += s; },
+      stderr() {},
+    });
+    assert.equal(code, 0, `COLUMNS=${cols}`);
+    const hasSwatches = /\x1b\[48;2;/.test(out);
+    assert.equal(hasSwatches, expectSwatches, `COLUMNS=${cols} swatches`);
+  }
+
+  const bashScript = (await run('completion', 'bash')).out;
+  const zshScript = (await run('completion', 'zsh')).out;
+  assert.match(bashScript, /if \[ -n "\$opt" \] && \[ "\$cur" = "=" \]; then cur=""; fi/);
+  assert.match(zshScript, /if \[ -n "\$opt" \] && \[ "\$cur" = "=" \]; then cur=""; fi/);
+
+  if (!spawnSync('bash', ['--norc', '-c', 'exit 0']).error) {
+    const completeBash = (argsText) => {
+      const shim = `
+        candidates() {
+          COMP_WORDS=(agy-oasis "$@")
+          COMP_CWORD=$#
+          _agy_oasis_completions
+          printf '%s' "\${COMPREPLY[*]}"
+        }
+      `;
+      const res = spawnSync('bash', ['--norc'], {
+        input: [shim, bashScript, 'candidates ' + argsText].join('\n'),
+        encoding: 'utf8',
+      });
+      assert.equal(res.status, 0, res.stderr);
+      return res.stdout.trim();
+    };
+    assert.equal(completeBash('theme ='), '');
+    assert.equal(completeBash('usage --source ='), 'app cli t3 orca acp ssh');
+  }
+});

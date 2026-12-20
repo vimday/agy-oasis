@@ -1,36 +1,37 @@
 import { formatDailyFocusRecapMarkdown, type UsageBreakdownItem } from '@agy-oasis/protocol/browser';
 import type { StudioSnapshot } from '../types.js';
-
-function dateKey(date: Date): string {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-}
+import { localDateKey, requestCost } from './usage-data.js';
 
 // Older sidecars only expose recent requests. Never include a previous day in a daily recap.
 export function localDayUsage(snapshot: StudioSnapshot, date: string): NonNullable<StudioSnapshot['todayUsage']> {
   const models = new Map<string, UsageBreakdownItem>();
-  const rows = snapshot.requests.filter((r) => dateKey(new Date(r.ts)) === date);
-  let totalInputTokens = 0, totalCacheReadTokens = 0, totalOutputTokens = 0, totalCostUsd = 0;
+  const rows = snapshot.requests.filter((r) => localDateKey(new Date(r.ts)) === date);
+  let unpricedRequests = 0, totalInputTokens = 0, totalCacheReadTokens = 0, totalOutputTokens = 0, totalCostUsd = 0;
   for (const r of rows) {
-    const m = models.get(r.model) ?? { key: r.model, requests: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, costUsd: 0 };
+    const key = r.modelId ?? r.model;
+    const m = models.get(key) ?? { key, requests: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, costUsd: 0 };
     m.requests++;
     m.inputTokens += r.inputTokens;
     m.cacheReadTokens += r.cacheReadTokens;
     m.outputTokens += r.outputTokens;
-    if (r.costKnown === false) m.unpricedRequests = (m.unpricedRequests ?? 0) + 1;
-    else { m.costUsd += r.costUsd; totalCostUsd += r.costUsd; }
-    models.set(r.model, m);
+    const price = requestCost(r);
+    if (price === null) {
+      m.unpricedRequests = (m.unpricedRequests ?? 0) + 1;
+      unpricedRequests++;
+    } else { m.costUsd += price; totalCostUsd += price; }
+    models.set(key, m);
     totalInputTokens += r.inputTokens;
     totalCacheReadTokens += r.cacheReadTokens;
     totalOutputTokens += r.outputTokens;
   }
   return {
     totalInputTokens, totalCacheReadTokens, totalOutputTokens, totalCostUsd,
-    totalRequests: rows.length, unpricedRequests: rows.filter((r) => r.costKnown === false).length, byModel: [...models.values()],
+    totalRequests: rows.length, unpricedRequests, byModel: [...models.values()],
   };
 }
 
 export function studioRecap(snapshot: StudioSnapshot, now = new Date()): string {
-  const date = dateKey(now);
+  const date = localDateKey(now);
   const usage = snapshot.todayUsage ?? localDayUsage(snapshot, date);
   const totalIn = usage.totalInputTokens + usage.totalCacheReadTokens;
   const { chronometer: focus, quota, currency } = snapshot;

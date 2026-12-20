@@ -211,7 +211,7 @@ describe('Suite 3: @agy-oasis/store & @agy-oasis/telemetry', () => {
 
         // SettingsStore preset switching + secret-stripped export
         const settings = new store.SettingsStore({ db, configPath: path.join(tmp, 'config.json') });
-        assert.equal(settings.getConfig().scene, 'zen');
+        assert.equal(settings.getConfig().scene, 'studio');
         settings.applyScenePreset('stage');
         assert.equal(settings.getConfig().scene, 'stage');
         assert.equal(settings.getConfig().sensory.pianoMode, 'piano');

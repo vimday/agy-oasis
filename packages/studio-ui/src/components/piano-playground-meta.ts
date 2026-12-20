@@ -1,42 +1,33 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
-import { midiToPianoKey, pianoPaletteFromThemeTokens, type PianoPalette, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
+import { MELODY_TRACK_IDS, MELODY_TRACKS, midiToPianoKey, pianoPaletteFromThemeTokens, type PianoPalette, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
 import type { AcousticVoice, HarmonicScaleId, PianoMelodyTrack, PianoMode } from '../types.js';
 
-export const PIANO_VOICES: ReadonlyArray<{ id: AcousticVoice; key: OasisMessageKey; fallback: string }> = [
-  { id: 'off', key: 'oasis.stage.silent', fallback: 'Silent' },
-  { id: 'felt', key: 'oasis.audio.feltPiano', fallback: 'Felt' },
-  { id: 'kalimba', key: 'oasis.audio.kalimba', fallback: 'Kalimba' },
-  { id: 'tactile', key: 'oasis.audio.tactile', fallback: 'Tactile' },
-  { id: 'rain', key: 'oasis.audio.softRain', fallback: 'Rain' },
-  { id: 'grand', key: 'oasis.audio.coreAudio', fallback: 'Grand' },
+export const PIANO_VOICES: ReadonlyArray<{ id: AcousticVoice; key: OasisMessageKey }> = [
+  { id: 'off', key: 'oasis.stage.silent' },
+  { id: 'felt', key: 'oasis.audio.feltPiano' },
+  { id: 'kalimba', key: 'oasis.audio.kalimba' },
+  { id: 'tactile', key: 'oasis.audio.tactile' },
+  { id: 'rain', key: 'oasis.audio.softRain' },
+  { id: 'grand', key: 'oasis.audio.coreAudio' },
 ];
 
 export const PIANO_SCALES: readonly HarmonicScaleId[] = [
   'Dmaj9', 'F#m9', 'Cmaj9', 'Am9', 'pentatonic', 'chromatic',
 ];
 
-export const PIANO_MODES: ReadonlyArray<{ id: PianoMode; key: OasisMessageKey; fallback: string }> = [
-  { id: 'piano', key: 'oasis.stage.piano', fallback: 'Piano' },
-  { id: 'spacewalk', key: 'oasis.stage.spacewalk', fallback: 'Spacewalk' },
-  { id: 'cyberpunk', key: 'oasis.stage.cyberpunk', fallback: 'Cyberpunk' },
-  { id: 'spectrum', key: 'oasis.stage.spectrum', fallback: 'Spectrum' },
-  { id: 'pulse', key: 'oasis.stage.horizonPulse', fallback: 'Pulse' },
-  { id: 'off', key: 'oasis.state.off', fallback: 'Off' },
+export const PIANO_MODES: ReadonlyArray<{ id: PianoMode; key: OasisMessageKey }> = [
+  { id: 'piano', key: 'oasis.stage.piano' },
+  { id: 'spacewalk', key: 'oasis.stage.spacewalk' },
+  { id: 'cyberpunk', key: 'oasis.stage.cyberpunk' },
+  { id: 'spectrum', key: 'oasis.stage.spectrum' },
+  { id: 'pulse', key: 'oasis.stage.horizonPulse' },
+  { id: 'off', key: 'oasis.state.off' },
 ];
 
-export const MELODY_TRACK_KEYS: Readonly<Record<PianoMelodyTrack, { key: OasisMessageKey; fallback: string }>> = {
-  nocturne: { key: 'oasis.piano.track.nocturne', fallback: 'Chopin — Nocturne Op. 9 No. 2' },
-  antigravity: { key: 'oasis.piano.track.antigravity', fallback: 'Antigravity — Zero-G Drift' },
-  'clair-de-lune': { key: 'oasis.piano.track.clairDeLune', fallback: 'Debussy — Clair de Lune' },
-  gymnopedie: { key: 'oasis.piano.track.gymnopedie', fallback: 'Satie — Gymnopédie No. 1' },
-  canon: { key: 'oasis.piano.track.canon', fallback: 'Pachelbel — Canon in D' },
-  'fur-elise': { key: 'oasis.piano.track.furElise', fallback: 'Beethoven — Für Elise' },
-  moonlight: { key: 'oasis.piano.track.moonlight', fallback: 'Beethoven — Moonlight Sonata' },
-  minuet: { key: 'oasis.piano.track.minuet', fallback: 'Bach — Minuet in G' },
-  'prelude-c': { key: 'oasis.piano.track.preludeC', fallback: 'Bach — Prelude in C Major' },
-  gnossienne: { key: 'oasis.piano.track.gnossienne', fallback: 'Satie — Gnossienne No. 1' },
-};
+export const MELODY_TRACK_KEYS = Object.fromEntries(
+  MELODY_TRACK_IDS.map((id) => [id, { key: MELODY_TRACKS[id].i18nKey }]),
+) as Record<PianoMelodyTrack, { key: OasisMessageKey }>;
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 

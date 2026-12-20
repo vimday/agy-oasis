@@ -73,23 +73,30 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   const sound = state.muted ? 'Muted' : 'Sound on';
   const minutes = formatDurationMinutes(state.focusMinutes);
   const goal = formatDurationMinutes(state.dailyGoalMinutes);
-  const mode = Object.hasOwn(ORB_FRAMES, state.orbState) ? state.orbState : 'idle';
+  const enabled = state.telemetryEnabled !== false;
+  const mode = enabled && Object.hasOwn(ORB_FRAMES, state.orbState) ? state.orbState : 'idle';
   const frames = ORB_FRAMES[mode];
   const glyph = frames[tick % frames.length] ?? '◌';
   const values = [pct(state.ctxPct), pct(state.quota5hPct), pct(state.quota7dPct)];
   const percent = (v: number | null) => v === null ? '—' : `${v}%`;
 
+  const focus = state.focusEnabled === false ? 'Off' : `${minutes} / ${goal}`;
   if (width < 26 || rows < 10) {
-    const lines = [
-      `OASIS  ${scene}  ${daemon}`,
-      state.telemetryEnabled === false ? 'Telemetry off' : `Ctx ${percent(values[0])}`,
-      `5h left ${percent(values[1])}`,
-      `7d left ${percent(values[2])}`,
-      state.focusEnabled === false ? 'Focus off' : `Focus ${minutes}/${goal}`,
-      `${mode} · ${sound}`,
-    ].slice(0, rows - Number(interactive));
-    if (interactive) lines.push(width < 22 ? 'q Quit  m Sound' : 'q Quit  m Sound  1–3');
-    return lines.map((s) => cell(s, width).trimEnd()).join('\n');
+    const room = rows - Number(interactive);
+    const header = width >= 26 ? `OASIS  ${scene}  ${daemon}  ${sound}` : `${scene}  ${daemon}`;
+    const quotas = `5h ${percent(values[1])}  7d ${percent(values[2])}`;
+    const context = `Ctx ${percent(values[0])}`;
+    const lines = enabled ? [
+      header,
+      width >= 22 ? `${context}  ${mode}` : context,
+      ...(width < quotas.length ? [`5h ${percent(values[1])}`, `7d ${percent(values[2])}`] : [quotas]),
+      `Focus ${focus.replaceAll(' ', '')}`,
+      ...(width < 22 ? [mode] : []),
+      ...(width < 26 ? [sound] : []),
+    ] : [header, 'Telemetry off', ...(width < 26 ? [sound] : [])];
+    const shown = lines.slice(0, room);
+    if (interactive) shown.push(width < 22 ? 'q Quit  m Sound' : 'q Quit  m Sound  1–3');
+    return shown.map((s) => cell(s, width).trimEnd()).join('\n');
   }
 
   const inner = width - 4;
@@ -99,28 +106,40 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   const row = (body: string) => `${rail} ${body} ${rail}`;
   const pair = (left: string, right: string, style = '1') =>
     row(cell(left, inner - right.length - 1) + ' ' + color(right, style));
-  const metric = (label: string, n: number | null) => {
+  const metric = (label: string, n: number | null, accent: string, warning: boolean) => {
     const barWidth = inner - 19;
     const value = percent(n).padStart(4);
     if (n === null) return pair(label, 'No data', '2');
-    if (barWidth < 5) return pair(label, value);
+    if (barWidth < 5) return pair(label, value, warning ? '1;33' : '1');
     const used = Math.round(n * barWidth / 100);
-    const bar = color('━'.repeat(used), '36') + color('─'.repeat(barWidth - used), '2');
-    return row(label.padEnd(13) + bar + '  ' + color(value, '1'));
+    const bar = color('━'.repeat(used), warning ? '33' : accent) + color('─'.repeat(barWidth - used), '2');
+    return row(label.padEnd(13) + bar + '  ' + color(value, warning ? '1;33' : '1'));
   };
   const sessions = `${state.activeSessions} active${narrow ? '' : state.activeSessions === 1 ? ' session' : ' sessions'}`;
-  const soundText = width < 32 ? (state.muted ? 'Muted' : 'On') : sound;
-  const focus = state.focusEnabled === false ? 'Off' : `${minutes} / ${goal}`;
+  const soundText = width < 32 && !state.muted ? 'Sound' : sound;
   const lines = [
     border('╭', '╮'),
     row(color(cell(`OASIS ${glyph} ${mode}`, inner - daemon.length), '1;36') + color(daemon, state.daemonAlive ? '32' : '2')),
-    pair(`${scene}  ${sessions}`, soundText, '2'),
+    pair(enabled ? `${scene}  ${sessions}` : scene, soundText, '2'),
     border('├', '┤'),
-    state.telemetryEnabled === false ? pair('Telemetry', 'Off', '2') : metric('Context used', values[0]),
-    metric('5h left', values[1]),
-    metric('7d left', values[2]),
-    pair(narrow || state.focusEnabled === false ? 'Focus' : width < 50 ? 'Focus today' : `Focus  ·  Terrarium ${state.terrariumStage}/5`, focus),
   ];
+  if (!enabled) {
+    lines.push(pair('Telemetry', 'Off', '2'));
+  } else {
+    if (values.every((v) => v === null)) {
+      lines.push(pair('Context & quota', '—', '2'));
+    } else {
+      lines.push(
+        metric('Context used', values[0], '36', (values[0] ?? 0) >= 80),
+        metric('5h left', values[1], '32', (values[1] ?? 100) <= 20),
+        metric('7d left', values[2], '34', (values[2] ?? 100) <= 20),
+      );
+    }
+    const focusText = focus.length > inner - 6 ? focus.replaceAll(' ', '') : focus;
+    const label = narrow || state.focusEnabled === false ? 'Focus' :
+      width < 50 ? 'Focus today' : `Focus  ·  Terrarium ${state.terrariumStage}/5`;
+    lines.push(pair(label, focusText));
+  }
   const available = rows - lines.length - 1 - Number(interactive);
   if (available >= 3 && state.telemetryEnabled !== false) {
     lines.push(border('├', '┤'), row(color(cell('Recent activity', inner), '2')));
@@ -157,15 +176,17 @@ export interface LiveTuiController {
   stdout?: Pick<NodeJS.WriteStream, 'write' | 'isTTY'>
     & Partial<Pick<NodeJS.WriteStream, 'columns' | 'rows' | 'on' | 'off'>>;
   stdin?: NodeJS.ReadStream;
+  env?: NodeJS.ProcessEnv;
 }
 
 export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
   const out = ctrl.stdout ?? process.stdout;
   const input = ctrl.stdin ?? process.stdin;
-  const interactive = !ctrl.once && Boolean(out.isTTY && input.isTTY) && process.env.TERM !== 'dumb';
+  const env = ctrl.env ?? process.env;
+  const interactive = !ctrl.once && Boolean(out.isTTY && input.isTTY) && env.TERM !== 'dumb';
   const render = (state: TuiState, tick: number) => renderTuiFrame(state, tick, {
     columns: out.columns, rows: interactive ? out.rows : undefined, interactive,
-    color: Boolean(out.isTTY && process.env.TERM !== 'dumb' && !process.env.NO_COLOR && ctrl.color !== false),
+    color: Boolean(out.isTTY && (input.isTTY || ctrl.once) && env.TERM !== 'dumb' && !env.NO_COLOR && ctrl.color !== false),
   });
   if (!interactive) {
     out.write(render(await ctrl.loadState(), 0) + '\n');
@@ -213,7 +234,7 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
       void pending.catch(finish);
     };
 
-    const onResize = () => draw();
+    const onResize = () => { previous = ''; draw(); };
     const onData = (chunk: string | Buffer) => {
       const key = chunk.toString();
       if (key === 'q' || key === '\u0003') finish();

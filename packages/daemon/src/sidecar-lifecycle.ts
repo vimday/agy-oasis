@@ -14,7 +14,7 @@ import {
   type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
 import { buildConversations } from './rpc/session-metrics.js';
-import { isSessionActive } from './session-state.js';
+import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
@@ -122,7 +122,8 @@ export async function collectStageSyncPayload(
       isWaitingUser: activeConv?.orbMode === 'breathing',
       hasError: Boolean(activeConv?.lastError),
       liveToolName: activeConv?.lastToolName ?? null,
-      dataDirs: cfg.telemetry.includeCli ? [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean) : [deps.paths.appDataDir],
+      liveChildren: liveChildStates(deps.hookReceiver.getLiveSessions(cfg.telemetry)),
+      dataDirs: sessionDataDirs(deps.paths, deps.aggregator, cfg.telemetry),
     });
     const seenIds = new Set(baseOverview.subagents.map((s) => s.id));
     const workerSubs = rawWorkers
@@ -130,7 +131,7 @@ export async function collectStageSyncPayload(
       .map((w) => ({
         id: w.workerId,
         name: w.label || w.backend,
-        status: (w.status === 'running' ? 'running' : w.status === 'failed' ? 'error' : 'done') as 'running' | 'waiting' | 'done' | 'error',
+        status: workerStatus(w.status),
         tokens: 0,
       }));
     overview = { ...baseOverview, subagents: [...baseOverview.subagents, ...workerSubs] };

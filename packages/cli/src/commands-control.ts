@@ -8,7 +8,7 @@ import {
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
-import { PRESET_SEEDS, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { PRESET_SEEDS, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { isSilent, notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 
 export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
@@ -156,6 +156,15 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
   }
 }
 
+function paletteStrip(id: ThemePresetId): string {
+  const p = getPresetMeta(id).preview;
+  const strip = [p.s0, p.s4, p.primary, p.foreground].map((hex) => {
+    const rgb = Number.parseInt(hex.slice(1), 16);
+    return `\x1b[48;2;${rgb >> 16};${(rgb >> 8) & 255};${rgb & 255}m  `;
+  });
+  return strip.join('') + '\x1b[0m  ';
+}
+
 export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const target = args[0];
@@ -176,7 +185,24 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       if (flags.has('--json')) {
         io.stdout(JSON.stringify({ presets }, null, 2) + '\n');
       } else {
-        for (const p of presets) io.stdout(`${p.id.padEnd(10)} (${p.mode}) — ${p.name}\n`);
+        const rawWidth = io.terminal?.columns || Number(env.COLUMNS) || 80;
+        const width = Math.max(20, Number.isFinite(rawWidth) ? rawWidth : 80);
+        const color = io.terminal?.isTTY && !flags.has('--no-color') && !env.NO_COLOR && env.TERM !== 'dumb'
+          && /^(truecolor|24bit)$/i.test(env.COLORTERM ?? '') && width >= 22;
+        const selected = ctx.settings.getConfig().theme.preset;
+        const lines: string[] = [];
+        for (const mode of ['light', 'dark']) {
+          const group = presets.filter((p) => p.mode === mode);
+          if (!group.length) continue;
+          if (lines.length) lines.push('');
+          lines.push((mode === 'light' ? 'Light' : 'Dark') + ' · ' + group.length);
+          for (const p of group) {
+            const prefix = p.id === selected ? '✓ ' : '  ';
+            const name = p.name.toLowerCase() !== p.id && width >= (color ? 40 : 30) ? '  ' + p.name : '';
+            lines.push(prefix + (color ? paletteStrip(p.id) : '') + (name ? p.id.padEnd(10) + name : p.id));
+          }
+        }
+        io.stdout(lines.join('\n') + '\n');
       }
       return 0;
     }

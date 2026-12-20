@@ -1,24 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { generateThemeTokens, PRESET_SEEDS, getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
-import { useStudioApi } from '../studio-context.js';
+import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import { resolvePreviewSeed } from '../host-theme-detect.js';
 import type { StudioTransport } from '../transport.js';
 import type { StudioSnapshot, ThemeParams } from '../types.js';
 import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
-import { ThemePreview } from './ThemePreview.js';
-import { useAppearanceSession } from './AppearanceSession.js';
+import { ThemePreview, ThemeSwatch } from './ThemePreview.js';
+import { paletteOf, useAppearanceSession, type Palette } from './AppearanceSession.js';
 
 interface Props {
   snapshot: StudioSnapshot;
   onLocalPatch: (patch: Partial<StudioSnapshot>) => void;
   onStatus: (message: string) => void;
   isDark: boolean;
+  revealPreset?: { id: ThemePresetId } | null;
+  onRevealed?: () => void;
   t: TranslatorFn;
 }
 
 type ThemePatch = Parameters<StudioTransport['updateTheme']>[0];
-export function presetPatch(preset: ThemePresetId): Partial<ThemeParams> {
+export function presetPatch(preset: ThemePresetId): Palette {
   const seed = PRESET_SEEDS[preset];
   return {
     preset, mode: seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
@@ -26,33 +28,63 @@ export function presetPatch(preset: ThemePresetId): Partial<ThemeParams> {
   };
 }
 
-export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Props) {
+export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPreset, onRevealed, t }: Props) {
   const api = useStudioApi();
-  const [draft, setDraft] = useState<Partial<ThemeParams>>({});
-  const [filter, setFilter] = useState<'all' | 'light' | 'dark'>('all');
+  const groupId = useId();
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const cards = useRef<Partial<Record<ThemePresetId, HTMLButtonElement | null>>>({});
   const [hoveredPreset, setHoveredPreset] = useState<ThemePresetId | null>(null);
-  const { editor, setEditor, queue, undo, setUndo } = useAppearanceSession();
+  const { editor, setEditor, queue, undo, setUndo, draft, setDraft, filter, setFilter, comparison, setComparison } = useAppearanceSession();
+  const compareButton = useRef<HTMLButtonElement>(null);
+  const comparing = Boolean(comparison);
+  const busy = Object.keys(draft).length > 0;
+  const lastComparing = useRef(comparing);
+  useLayoutEffect(() => {
+    if (busy) return;
+    if (lastComparing.current !== comparing) compareButton.current?.focus?.({ preventScroll: true });
+    lastComparing.current = comparing;
+  }, [comparing, busy]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = useRef<ThemePatch>({});
-  queue.latest = snapshot.theme;
-  const revision = useRef(0);
-  const theme = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
+  useLayoutEffect(() => { queue.latest = snapshot.theme; }, [queue, snapshot.theme]);
+  const active = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
+  const theme = useMemo(() => comparison ? { ...active, ...comparison.candidate } : active, [active, comparison]);
   const seed = useMemo(() => resolvePreviewSeed(theme, isDark), [theme, isDark]);
   const tokens = useMemo(() => generateThemeTokens(seed), [seed]);
-  const previewTheme = useMemo(
-    () => (hoveredPreset ? { ...theme, ...presetPatch(hoveredPreset) } : theme),
-    [theme, hoveredPreset],
-  );
-  const previewSeed = useMemo(() => resolvePreviewSeed(previewTheme, isDark), [previewTheme, isDark]);
-  const previewTokens = useMemo(() => generateThemeTokens(previewSeed), [previewSeed]);
   const previewId = hoveredPreset ?? theme.preset;
+  const previewTokens = useMemo(
+    () => previewId === theme.preset ? tokens : previewId === comparison?.baseline.preset ? comparison.tokens :
+      generateThemeTokens(resolvePreviewSeed({ ...theme, ...presetPatch(previewId) }, isDark)),
+    [previewId, theme, tokens, isDark, comparison],
+  );
   const allPresets = useMemo(() => getPresetMeta(), []);
   const lightCount = useMemo(() => allPresets.filter((p) => p.mode === 'light').length, [allPresets]);
-  const darkCount = allPresets.length - lightCount;
+  const filters = [
+    ['all', 'oasis.theme.filterAll', allPresets.length],
+    ['light', 'oasis.theme.filterLight', lightCount],
+    ['dark', 'oasis.theme.filterDark', allPresets.length - lightCount],
+  ] as const;
+  const selectFilter = (next: typeof filter) => {
+    setHoveredPreset(null);
+    setFilter(next);
+  };
   const visiblePresets = useMemo(
     () => (filter === 'all' ? allPresets : allPresets.filter((p) => p.mode === filter)),
     [allPresets, filter],
   );
+  useLayoutEffect(() => {
+    if (!revealPreset) return;
+    const { id } = revealPreset;
+    const target = cards.current[id];
+    if (!target && filter !== 'all') { setFilter('all'); return; }
+    if (target) {
+      setHoveredPreset(id);
+      target.focus?.({ preventScroll: true });
+      // The parent restores the page's scroll position during its layout effect.
+      queueMicrotask(() => target.scrollIntoView?.({ block: 'center' }));
+    }
+    onRevealed?.();
+  }, [revealPreset, filter, onRevealed]);
   const dark = seed.mode === 'dark';
   const sliders = [
     ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
@@ -69,143 +101,192 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Prop
     onLocalPatch({ theme: next });
   };
 
-  // A preset supersedes unsent slider values. Flushing on unmount preserves the final drag.
-  const flush = () => {
+  // Undo follows successful writes, including unsent slider values superseded by a preset.
+  const flush = (action?: 'choose' | 'undo', tuning?: ThemePatch) => {
     clearTimeout(timer.current);
     const patch = pending.current;
     if (!Object.keys(patch).length) return;
     pending.current = {};
-    const seq = revision.current;
+    const seq = queue.revision;
     queue.writes = queue.writes.then(async () => {
+      const before = { ...(queue.latest ?? snapshot.theme), ...tuning };
       const result = await api.updateTheme(patch);
       if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
         throw new Error(t('oasis.atelier.themeUpdateFailed'));
       }
-      const applied = patch.resetToNative
-        ? { applyToHost: false, enabled: false, mode: 'auto' as const, customCssTheme: 'default' }
-        : patch;
-      publish(applied);
+      publish(patch);
+      if (action === 'choose') {
+        setUndo(paletteOf(before));
+        if (comparison) setComparison(null);
+      }
+      if (action === 'undo') setUndo(null);
     }).catch((err) => {
       onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed'));
     }).finally(() => {
-      if (seq === revision.current) setDraft({});
+      if (seq === queue.revision) setDraft({});
     });
   };
   useEffect(() => () => flush(), []);
-  const change = (patch: ThemePatch, wait = false) => {
-    if (patch.resetToNative) flush();
-    revision.current++;
-    pending.current = { ...pending.current, ...patch };
-    setDraft((prev) => patch.resetToNative
-      ? { ...prev, applyToHost: false, enabled: false, mode: 'auto', customCssTheme: 'default' }
-      : { ...prev, ...patch });
+  const change = (patch: ThemePatch, action?: 'tune' | 'choose' | 'undo') => {
+    const tuning = pending.current;
+    queue.revision++;
+    pending.current = { ...tuning, ...patch };
+    setDraft((prev) => ({ ...prev, ...patch }));
     clearTimeout(timer.current);
-    if (wait) timer.current = setTimeout(flush, 150);
-    else flush();
+    if (action === 'tune') timer.current = setTimeout(flush, 150);
+    else flush(action, tuning);
   };
-
-  const choosePreset = (preset: ThemePresetId) => {
-    const { preset: previous, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, stepDeltaL } = theme;
-    setUndo({ preset: previous, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, stepDeltaL });
-    change(presetPatch(preset));
+  const applying = comparing && busy;
+  const updateColors = (patch: Partial<Palette>, action: 'tune' | 'choose') => {
+    if (!comparison) return change(patch, action);
+    if (!applying) setComparison({ ...comparison, candidate: { ...comparison.candidate, ...patch } });
   };
+  const canApply = comparison && !busy && (Object.keys(comparison.candidate) as (keyof Palette)[])
+    .some((key) => comparison.candidate[key] !== active[key]);
+  const beginComparison = () => {
+    if (busy || comparison) return;
+    const baseline = paletteOf(active);
+    setHoveredPreset(null);
+    setComparison({ baseline, tokens, candidate: baseline });
+  };
+  useSearchTarget('oasis.theme.compare', () => {
+    beginComparison();
+    compareButton.current?.focus?.({ preventScroll: true });
+    compareButton.current?.scrollIntoView?.({ block: 'nearest' });
+  });
+  const cancelComparison = () => {
+    setHoveredPreset(null);
+    setComparison(null);
+  };
+  const preview = { tokens: previewTokens, command: previewId, name: t(`oasis.theme.${previewId}`) };
 
   return (
     <>
-      <section class="oasis-card">
+      <section class="oasis-card oasis-appearance" data-comparing={String(comparing)} onKeyDown={(e) => {
+        if (e.key === 'Escape' && comparison && !busy && !e.isComposing && !e.defaultPrevented) {
+          e.preventDefault();
+          cancelComparison();
+        }
+      }}>
         <div class="oasis-card-head">
-          <h3>{t('oasis.theme')}</h3>
-          <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
-            <input type="checkbox" checked={Boolean(theme.applyToHost)}
-              onChange={(e) => change(e.currentTarget.checked ? { applyToHost: true, enabled: true } : { resetToNative: true })} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.theme.applyToHost')}</span>
-          </label>
-        </div>
-        <ThemePreview tokens={previewTokens} command={previewId} name={t(`oasis.theme.${previewId}`)} title={t('oasis.theme.previewTitle')} />
-        <div class="oasis-preset-toolbar">
-          <div class="oasis-seg" role="tablist" aria-label={t('oasis.theme')}>
-            {([
-              ['all', 'oasis.theme.filterAll', allPresets.length],
-              ['light', 'oasis.theme.filterLight', lightCount],
-              ['dark', 'oasis.theme.filterDark', darkCount],
-            ] as const).map(([key, labelKey, count]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={filter === key}
-                data-active={String(filter === key)}
-                onClick={() => setFilter(key)}
-              >
-                <span>{t(labelKey)}</span>
-                <span class="oasis-seg-count">{count}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div class="oasis-preset-grid oasis-color-choices" role="group" aria-label={t('oasis.theme')}>
-          {visiblePresets.map(({ id, mode, preview }) => (
-            <button type="button" key={id} class="oasis-preset-card" aria-pressed={theme.preset === id}
-              data-active={String(theme.preset === id)} data-mode={mode}
-              onMouseEnter={() => setHoveredPreset(id)}
-              onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-              onFocus={() => setHoveredPreset(id)}
-              onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-              onClick={() => { if (theme.preset !== id) choosePreset(id); }}>
-              <svg class="oasis-palette-chip" viewBox="0 0 120 56" preserveAspectRatio="xMidYMid slice"
-                style={{ background: preview.s0 }} aria-hidden="true">
-                <rect x="0" y="0" width="32" height="56" fill={preview.s0} />
-                <rect x="32" y="0" width="88" height="56" fill={preview.s1} />
-                <line x1="32" y1="0" x2="32" y2="56" stroke={preview.s4} stroke-opacity=".55" stroke-width="1" />
-                <rect x="6" y="9" width="18" height="4" rx="2" fill={preview.primary} opacity=".9" />
-                <rect x="6" y="18" width="20" height="3" rx="1.5" fill={preview.s4} opacity=".7" />
-                <rect x="6" y="25" width="15" height="3" rx="1.5" fill={preview.s4} opacity=".45" />
-                <rect x="40" y="9" width="70" height="17" rx="4" fill={preview.s2} stroke={preview.s4} stroke-opacity=".45" stroke-width=".8" />
-                <rect x="46" y="15" width="34" height="3.5" rx="1.75" fill={preview.foreground} opacity=".78" />
-                <rect x="86" y="13.5" width="18" height="7" rx="3.5" fill={preview.primary} />
-                <rect x="40" y="32" width="70" height="16" rx="4" fill={preview.s3} stroke={preview.s4} stroke-opacity=".4" stroke-width=".8" />
-                <rect x="46" y="38.5" width="24" height="3" rx="1.5" fill={preview.foreground} opacity=".42" />
-                <circle cx="101" cy="40" r="4" fill={preview.primary} />
-              </svg>
-              <span class="oasis-preset-label">
-                <span class="oasis-truncate">{t(`oasis.theme.${id}`)}</span>
-                <span class="oasis-preset-meta">
-                  <span class="oasis-preset-mode" aria-hidden="true">{mode === 'light' ? 'L' : 'D'}</span>
-                  <i class="oasis-preset-dot" style={{ background: preview.primary }} aria-hidden="true" />
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-      <section class="oasis-card">
-        <div class="oasis-card-head">
-          <h3>{t('oasis.studio.customize')} · OKLCH</h3>
           <div class="oasis-row">
-            {undo && <button class="oasis-btn sm" type="button" onClick={() => { change(undo); setUndo(null); }}>
+            <h3 aria-busy={busy}>{t('oasis.theme')} · {t(`oasis.theme.${active.preset}`)}</h3>
+            {undo && !comparison && <button class="oasis-btn sm" type="button" onClick={() => {
+              selectFilter('all');
+              change(undo, 'undo');
+            }}>
               {t('oasis.studio.undo')} · {t(`oasis.theme.${undo.preset}`)}
             </button>}
-            <button class="oasis-btn sm ghost" disabled={!modified} type="button" onClick={() => choosePreset(theme.preset)}>
-              {t('oasis.theme.resetPreset')}
-            </button>
           </div>
+          <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
+            <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
+              onChange={(e) => {
+                const enabled = e.currentTarget.checked;
+                change({ applyToHost: enabled, enabled });
+              }} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
+          </label>
         </div>
-        <div class="oasis-grid-2x2 oasis-theme-sliders" style={{
-          '--oasis-slider-accent': tokens.accent.primary,
-          '--oasis-slider-s0': tokens.surfaces.s0,
-          '--oasis-slider-s4': tokens.surfaces.s4,
-        }}>
-          {sliders.map(([field, label, min, max, step, digits, suffix]) => (
-            <label class="oasis-slider" key={field}>
-              <span>{t(label)}</span>
-              <input type="range"
-                class={field === 'hue' ? 'oasis-hue-range' : field === 'chroma' ? 'oasis-chroma-range' : field === 'lightness' ? 'oasis-lightness-range' : undefined}
-                min={min} max={max} step={step} value={values[field]} onBlur={flush}
-                onInput={(e) => change({ [field]: Number(e.currentTarget.value) }, true)} />
-              <span class="oasis-mono">{values[field].toFixed(digits)}{suffix}</span>
-            </label>
-          ))}
+        <div class="oasis-theme-grid">
+          <div class="oasis-theme-choices">
+            {comparison ? (
+              <div class="oasis-comparison" role="group" aria-label={t('oasis.theme.compare')} aria-busy={busy}>
+                <ThemePreview compact title={t('oasis.theme.baseline')} tokens={comparison.tokens}
+                  command={comparison.baseline.preset} name={t(`oasis.theme.${comparison.baseline.preset}`)} />
+                <ThemePreview compact {...preview} title={t('oasis.recap.preview')} />
+                <div class="oasis-compare-actions">
+                  <button type="button" ref={compareButton} class="oasis-btn sm ghost" disabled={busy} onClick={cancelComparison}>
+                    {t('oasis.action.cancel')}
+                  </button>
+                  <button type="button" class="oasis-btn sm primary" disabled={!canApply}
+                    onClick={() => { if (canApply) change(comparison.candidate, 'choose'); }}>
+                    {t('oasis.action.apply')} <span class="oasis-truncate">{t(`oasis.theme.${theme.preset}`)}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ThemePreview {...preview} title={t('oasis.theme.previewTitle')} controls={
+                <button type="button" ref={compareButton} class="oasis-compare-start" disabled={busy}
+                  title={t('oasis.theme.compareHint')} aria-description={t('oasis.theme.compareHint')}
+                  onClick={beginComparison}>
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+                    <rect x="1.5" y="3" width="13" height="10" rx="2" />
+                    <path d="M8 1v14" stroke-linecap="round" />
+                    <path d="M3 4.5H6.5V11.5H3Z" fill="currentColor" stroke="none" opacity=".3" />
+                  </svg>
+                  {t('oasis.theme.compare')}
+                </button>
+              } />
+            )}
+            <div class="oasis-theme-browser">
+              <div class="oasis-seg" role="tablist" aria-label={t('oasis.theme')}>
+                {filters.map(([key, labelKey, count], index) => (
+                  <button key={key} type="button" role="tab" id={groupId + key} aria-controls={groupId}
+                    ref={(el) => { tabs.current[index] = el; }}
+                    aria-selected={filter === key} data-active={String(filter === key)} tabIndex={filter === key ? 0 : -1}
+                    onClick={() => selectFilter(key)}
+                    onKeyDown={(e) => {
+                      const n = filters.length;
+                      const moves: Record<string, number> = { ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n, Home: 0, End: n - 1 };
+                      if (!Object.hasOwn(moves, e.key)) return;
+                      e.preventDefault();
+                      const next = moves[e.key];
+                      selectFilter(filters[next][0]);
+                      tabs.current[next]?.focus?.();
+                    }}>
+                    <span>{t(labelKey)}</span>
+                    <span class="oasis-seg-count">{count}</span>
+                  </button>
+                ))}
+              </div>
+              <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
+                {visiblePresets.map(({ id, mode, preview }) => {
+                  const name = t(`oasis.theme.${id}`);
+                  const selected = theme.preset === id;
+                  return <button type="button" key={id} class="oasis-preset-card" aria-pressed={selected} disabled={applying}
+                    title={name + ' · ' + t(mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
+                    data-active={String(selected)} data-mode={mode} data-preset={id}
+                    ref={(el) => { cards.current[id] = el; }}
+                    onMouseEnter={() => setHoveredPreset(id)}
+                    onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                    onFocus={() => setHoveredPreset(id)}
+                    onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                    onClick={() => {
+                      setHoveredPreset(null);
+                      if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
+                    }}>
+                    <ThemeSwatch colors={preview} dark={mode === 'dark'} selected={selected} />
+                    <span class="oasis-preset-label">{name}</span>
+                  </button>;
+                })}
+              </div>
+            </div>
+          </div>
+          <div class="oasis-tuning">
+            <div class="oasis-card-head">
+              <h3>{t('oasis.studio.customize')} · OKLCH</h3>
+              <button class="oasis-btn sm ghost" disabled={!modified || applying} type="button" onClick={() => updateColors(presetPatch(theme.preset), 'choose')}>
+                {t('oasis.theme.resetPreset')}
+              </button>
+            </div>
+            <div class="oasis-grid-2x2 oasis-theme-sliders" style={{
+              '--oasis-slider-accent': tokens.accent.primary,
+              '--oasis-slider-s0': tokens.surfaces.s0,
+              '--oasis-slider-s4': tokens.surfaces.s4,
+            }}>
+              {sliders.map(([field, label, min, max, step, digits, suffix]) => (
+                <label class="oasis-slider" key={field}>
+                  <span>{t(label)}</span>
+                  <input type="range"
+                    class={field === 'hue' ? 'oasis-hue-range' : field === 'chroma' ? 'oasis-chroma-range' : field === 'lightness' ? 'oasis-lightness-range' : undefined}
+                    min={min} max={max} step={step} value={values[field]} disabled={applying} onBlur={() => flush()}
+                    onInput={(e) => updateColors({ [field]: Number(e.currentTarget.value) }, 'tune')} />
+                  <span class="oasis-mono">{values[field].toFixed(digits)}{suffix}</span>
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
       <details class="oasis-card oasis-custom-css" open={editor.open} onToggle={(e) => {
@@ -216,7 +297,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Prop
           {t('oasis.theme.customCss')}
           {editor.drafts.size > 0 && <span class="oasis-pill warn">{t('oasis.studio.unsaved')} · {editor.drafts.size}</span>}
         </summary>
-        {editor.open && <AtelierCustomCssCard theme={theme} onSelectTheme={(id) => change({ customCssTheme: id })}
+        {editor.open && <AtelierCustomCssCard theme={active} onSelectTheme={(id) => change({ customCssTheme: id })}
           onPersist={publish} onStatus={onStatus} t={t} />}
       </details>
     </>

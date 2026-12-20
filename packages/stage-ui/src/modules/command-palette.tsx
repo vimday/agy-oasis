@@ -5,11 +5,18 @@ import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import {
   buildCommandPaletteItems,
-  scorePaletteQuery,
+  paletteResults,
   type CommandPaletteItem,
 } from './command-palette-actions.js';
 import { COMMAND_PALETTE_CSS, CommandPaletteView } from './command-palette-view.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
+
+// A toggle can keep its ID while the operation it offers has changed.
+function sameAction(a: CommandPaletteItem, b: CommandPaletteItem) {
+  return a.id === b.id && a.label === b.label && a.badge === b.badge && a.active === b.active &&
+    a.targetConversation === b.targetConversation && a.disabled === b.disabled &&
+    (a.id.startsWith('conv:') || a.subtitle === b.subtitle);
+}
 
 export interface CommandPaletteController {
   toggle: (initialQuery?: string) => void;
@@ -28,9 +35,11 @@ export function createCommandPaletteModule(
   let unregFloating: (() => void) | null = null;
   let open = false;
   let query = '';
-  let selectedId: string | undefined;
+  // Undefined starts a new query. Null leaves Enter inactive until selection resumes.
+  let selected: CommandPaletteItem | null | undefined;
+  let recent: string[] = [];
   let sessions: readonly ConversationMetrics[] | undefined;
-  let fetched = false;
+  let request: object | undefined;
   let inputEl: HTMLInputElement | null = null;
   let focusRaf: number | null = null;
   let lastCtx: StageRuntimeContext | null = null;
@@ -47,10 +56,10 @@ export function createCommandPaletteModule(
     if (!open) return;
     open = false;
     query = '';
-    selectedId = undefined;
+    selected = undefined;
     inputEl = null;
     sessions = undefined;
-    fetched = false;
+    request = undefined;
     cancelFocusRaf();
     if (mountHandle) {
       render(null, mountHandle.container);
@@ -63,32 +72,25 @@ export function createCommandPaletteModule(
     if (lastCtx) lastCtx.syncPartial({});
   };
 
-  const filterItems = (ctx: StageRuntimeContext, q: string): CommandPaletteItem[] => {
-    const all = buildCommandPaletteItems(ctx, sessions);
-    const trimmed = q.trim();
-    if (!trimmed) {
-      const base = all.filter((item) => !item.id.startsWith('conv:'));
-      const recent = all.filter((item) => item.id.startsWith('conv:')).slice(0, 4);
-      return [...base, ...recent];
-    }
-    return all
-      .map((item) => ({ item, score: scorePaletteQuery(trimmed, item) }))
-      .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 18)
-      .map((r) => r.item);
-  };
+  const filterItems = (ctx: StageRuntimeContext) => paletteResults(
+    buildCommandPaletteItems(ctx, ctx.getState().telemetry?.conversations ?? sessions),
+    query, recent, ctx.t('oasis.palette.recent'),
+  );
 
   const loadSessions = (ctx: StageRuntimeContext) => {
     const state = ctx.getState();
-    // The regular host payload intentionally omits history. Request it asynchronously on open.
-    if (fetched || !ctx.bridge.rpc || !state.config.telemetry.enabled || state.telemetry?.conversations) return;
-    fetched = true;
-    const owner = mountHandle;
+    if (!state.config.telemetry.enabled || state.telemetry?.conversations) {
+      sessions = undefined;
+      request = undefined;
+      return;
+    }
+    if (request || !ctx.bridge.rpc) return;
+    const token = {};
+    request = token;
     void ctx.bridge.rpc<TelemetrySnapshot>('telemetry.getSnapshot', {}).then((result) => {
-      if (!open || !owner || owner !== mountHandle || !result?.conversations) return;
+      if (token !== request || !lastCtx?.getState().config.telemetry.enabled || !result?.conversations) return;
       sessions = result.conversations;
-      paint(ctx, Boolean(selectedId));
+      paint(lastCtx, Boolean(selected));
     }).catch(() => { /* Local commands remain available without a bridge. */ });
   };
 
@@ -96,9 +98,11 @@ export function createCommandPaletteModule(
     if (!open || !mountHandle) return;
     applyShadowScheme(mountHandle.host, ctx.isDark());
     loadSessions(ctx);
-    const items = current ?? filterItems(ctx, query);
-    // Preserve explicit selection if recent sessions arrive after keyboard navigation.
-    const selectedIdx = selectedId ? Math.max(0, items.findIndex((item) => item.id === selectedId)) : 0;
+    const owner = mountHandle;
+    const items = current ?? filterItems(ctx);
+    const previous = selected;
+    const selectedIdx = previous === undefined ? 0 : items.findIndex((item) => previous && sameAction(item, previous));
+    selected = items[selectedIdx] ?? null;
 
     render(
       <CommandPaletteView
@@ -107,11 +111,18 @@ export function createCommandPaletteModule(
         selectedIdx={selectedIdx}
         ctx={ctx}
         inputRef={(el) => { inputEl = el; }}
-        onQuery={(next) => { query = next; selectedId = undefined; paint(ctx, true); }}
-        onSelectIdx={(idx, scroll) => { selectedId = items[idx]?.id; paint(ctx, scroll, items); }}
+        onQuery={(next) => { cancelFocusRaf(); query = next; selected = undefined; paint(ctx, true); }}
+        onSelectIdx={(idx, scroll) => { selected = items[idx]; paint(ctx, scroll, items); }}
         onRun={(item) => {
-          ctx.floating.close('commandPalette');
-          item.run();
+          if (owner !== mountHandle || !lastCtx) return;
+          const fresh = filterItems(lastCtx).find((other) => sameAction(item, other));
+          if (!fresh) { selected = null; paint(lastCtx); return; }
+          if (fresh.disabled) return;
+          if (fresh.id.startsWith('tab:')) {
+            recent = [fresh.id, ...recent.filter((id) => id !== fresh.id)].slice(0, 3);
+          }
+          lastCtx.floating.close('commandPalette');
+          fresh.run();
         }}
         onClose={() => ctx.floating.close('commandPalette')}
       />,
@@ -128,8 +139,6 @@ export function createCommandPaletteModule(
       lastCtx.floating.close('commandPalette');
       return;
     }
-    query = initialQuery ?? '';
-    selectedId = undefined;
     if (!open) {
       if (lastCtx.floating.hasOpenModal()) return;
       lastCtx.floating.closeAll(false);
@@ -140,7 +149,9 @@ export function createCommandPaletteModule(
       });
       lastCtx.floating.open('commandPalette');
     }
-    paint(lastCtx);
+    query = initialQuery ?? '';
+    selected = undefined;
+    paint(lastCtx, true);
     lastCtx.syncPartial({});
     cancelFocusRaf();
     if (typeof requestAnimationFrame === 'function') {
@@ -175,6 +186,7 @@ export function createCommandPaletteModule(
       unregFloating?.();
       unregFloating = null;
       closeDom();
+      recent = [];
       registerCtrl(null);
       lastCtx = null;
     },

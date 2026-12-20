@@ -185,4 +185,20 @@ export const OASIS_DB_MIGRATIONS: readonly OasisMigration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    name: 'focus_request_progress',
+    sql: `
+      ALTER TABLE request_events ADD COLUMN focus_seeded INTEGER NOT NULL DEFAULT 0;
+      -- Older clients remembered all IDs in the final minute and an implicit prefix before it.
+      WITH cursor AS (
+        SELECT value_json AS data FROM settings WHERE key = 'focus_seed_cursor_v1' AND json_valid(value_json)
+      )
+      UPDATE request_events SET focus_seeded = 1
+      WHERE timestamp_ms < (SELECT json_extract(data, '$.lastTsMs') - 60000 FROM cursor)
+         OR id IN (SELECT item.value FROM cursor, json_each(cursor.data, '$.ids') item);
+      CREATE INDEX IF NOT EXISTS idx_request_events_pending_focus
+        ON request_events (timestamp_ms, source) WHERE focus_seeded = 0;
+    `,
+  },
 ];

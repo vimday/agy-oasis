@@ -1,7 +1,7 @@
 import type { RequestLogItem } from '../types.js';
 
 export interface SessionView {
-  active: boolean;
+  filter: 'all' | 'active' | 'attention';
   expandedId: string | null;
   reveal: boolean;
 }
@@ -19,7 +19,7 @@ export interface RequestView {
   page: number;
 }
 
-export const defaultSessions: SessionView = { active: false, expandedId: null, reveal: false };
+export const defaultSessions: SessionView = { filter: 'all', expandedId: null, reveal: false };
 export const defaultRequests: RequestView = {
   source: 'all', session: null, model: '', exact: false, anomalies: false, sortBy: 'newest', expandedId: null, page: 0,
 };

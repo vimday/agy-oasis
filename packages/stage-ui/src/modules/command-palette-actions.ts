@@ -1,7 +1,8 @@
-import type { ConversationMetrics, PianoMode, ScenePreset, ThemePresetId } from '@agy-oasis/protocol';
-import { THEME_PRESET_IDS } from '@agy-oasis/theme-engine';
+import type { ConversationMetrics, PianoMode, ScenePreset } from '@agy-oasis/protocol';
+import { THEME_PRESETS } from '@agy-oasis/theme-engine';
 import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
 import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui';
+import { isStageVisualSuppressed } from './composer-stage.js';
 import { navigateToConversation } from '../host-fiber.js';
 import { buildPresetThemePatch } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
@@ -15,15 +16,18 @@ export interface CommandPaletteItem {
   readonly keywords: string;
   readonly badge?: string;
   readonly active?: boolean;
+  readonly disabled?: boolean;
+  readonly targetConversation?: string;
   readonly run: () => void;
 }
 
 export function scorePaletteQuery(query: string, item: CommandPaletteItem): number {
-  const q = query.trim().toLowerCase();
+  const q = query.trim().normalize('NFKC').toLowerCase();
   if (!q) return 10;
-  const lbl = item.label.toLowerCase();
+  const lbl = item.label.normalize('NFKC').toLowerCase();
   const hay = `${lbl} ${item.group.toLowerCase()} ${(item.subtitle || '').toLowerCase()} ${item.keywords.toLowerCase()}`;
   if (lbl === q) return 200;
+  if (!item.id.startsWith('conv:') && item.id.split(':')[1]?.toLowerCase() === q) return 180;
   if (lbl.startsWith(q)) return 160;
   const idx = lbl.indexOf(q);
   if (idx >= 0) return 120 - Math.min(40, idx);
@@ -31,11 +35,12 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
   if (hIdx >= 0) return 85 - Math.min(30, hIdx * 0.25);
   if (q.includes(' ') && q.split(/\s+/).every((word) => hay.includes(word))) return 50;
 
+  // Match abbreviations against the visible label, never across unrelated aliases.
   let qi = 0;
   let score = 0;
   let prev = -1;
-  for (let i = 0; i < hay.length && qi < q.length; i++) {
-    if (hay[i] === q[qi]) {
+  for (let i = 0; i < lbl.length && qi < q.length; i++) {
+    if (lbl[i] === q[qi]) {
       score += prev === i - 1 ? 4 : 2;
       prev = i;
       qi += 1;
@@ -53,7 +58,39 @@ const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
   { id: 'off', key: 'oasis.stage.visualizerOff', kw: 'off hide disable 关闭' },
 ];
 
-const THEMES: readonly ThemePresetId[] = THEME_PRESET_IDS;
+/** Group by the best hit in each category. Keep each command in a single section. */
+export function paletteResults(
+  all: readonly CommandPaletteItem[], query: string, recent: readonly string[], recentLabel: string,
+): CommandPaletteItem[] {
+  const q = query.trim();
+  const byId = new Map(all.map((item) => [item.id, item]));
+  const groups = new Map<string, CommandPaletteItem[]>();
+  const add = (item: CommandPaletteItem) => {
+    const group = groups.get(item.group);
+    if (group) group.push(item);
+    else groups.set(item.group, [item]);
+  };
+  if (!q) {
+    for (const id of recent) {
+      const item = byId.get(id);
+      if (!item || !id.startsWith('tab:')) continue;
+      add({ ...item, group: recentLabel });
+      byId.delete(id);
+    }
+  }
+  const rest = [...byId.values()];
+  let sessions = 0;
+  const hits = q ? rest
+    .map((item) => ({ item, score: scorePaletteQuery(q, item) }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 18)
+    .map((r) => r.item)
+    : rest.filter((item) => !item.id.startsWith('conv:') || ++sessions <= 4);
+  hits.forEach(add);
+  return [...groups.values()].flat();
+}
+
 const SCENES: readonly ScenePreset[] = ['zen', 'studio', 'stage'];
 
 export function buildCommandPaletteItems(
@@ -62,6 +99,8 @@ export function buildCommandPaletteItems(
   const s = ctx.getState();
   const t = ctx.t;
   const items: CommandPaletteItem[] = [];
+  const suppressed = isStageVisualSuppressed(s);
+  const silent = s.config.sensory.muted || s.config.sensory.acousticEngine === 'off';
 
   items.push(
     {
@@ -70,10 +109,10 @@ export function buildCommandPaletteItems(
       run: () => ctx.togglePopover(),
     },
     {
-      id: 'audio:mute', group: t('oasis.stage.acoustics'),
-      label: t(s.config.sensory.muted || s.config.sensory.acousticEngine === 'off' ? 'oasis.audio.unmute' : 'oasis.audio.mute'),
-      badge: 'Alt+Shift+M', keywords: 'mute unmute sound audio volume 静音 声音',
-      run: () => ctx.toggleMute(),
+      id: 'audio:mute', group: t('oasis.brand'), disabled: suppressed,
+      label: t(suppressed ? 'oasis.pill.autoZen' : silent ? 'oasis.audio.unmute' : 'oasis.audio.mute'),
+      badge: suppressed ? undefined : 'Alt+Shift+M', keywords: 'mute unmute sound audio volume 静音 声音',
+      run: () => { if (!isStageVisualSuppressed(ctx.getState())) ctx.toggleMute(); },
     },
     {
       id: 'action:sidecar', group: t('oasis.brand'), label: t('oasis.popover.openSidecar'),
@@ -81,7 +120,7 @@ export function buildCommandPaletteItems(
       run: () => { void ctx.openSidecarPane(); },
     },
   );
-  if (s.config.telemetry.enabled) {
+  if (s.config.telemetry.enabled && s.config.telemetry.focusChronometer) {
     items.push({
       id: 'action:recap', group: t('oasis.brand'), label: t('oasis.global.copyRecap'),
       keywords: 'copy daily focus recap markdown summary 日报 总结',
@@ -91,10 +130,12 @@ export function buildCommandPaletteItems(
   items.push(
     {
       id: 'action:compact', group: t('oasis.brand'), label: t('oasis.telemetry.compactNow'),
+      targetConversation: s.activeConversation?.conversationId,
       badge: '/compact', keywords: 'compact conversation context 压缩 上下文', run: () => ctx.triggerCompact(),
     },
     {
       id: 'action:exportMd', group: t('oasis.brand'), label: t('oasis.session.exportMd'),
+      targetConversation: s.activeConversation?.conversationId,
       badge: '.md', keywords: 'export markdown chat conversation 导出', run: () => { void ctx.exportActiveMarkdown(); },
     },
   );
@@ -111,7 +152,7 @@ export function buildCommandPaletteItems(
     items.push({
       id: `scene:${sc}`, group: t('oasis.scene'), label: t(`oasis.scene.${sc}`),
       keywords: `scene preset ${sc} 场景`, active: s.config.scene === sc,
-      run: () => { if (s.config.scene !== sc) ctx.setScene(sc); },
+      run: () => { if (ctx.getState().config.scene !== sc) ctx.setScene(sc); },
     });
   }
 
@@ -133,16 +174,18 @@ export function buildCommandPaletteItems(
     });
   }
 
+  const canPreview = (state: typeof s) => !isStageVisualSuppressed(state) && !state.config.sensory.muted &&
+    state.config.sensory.acousticEngine !== 'off' && state.config.sensory.volume > 0;
   for (const id of MELODY_TRACK_IDS) {
     const def = MELODY_TRACKS[id];
     items.push({
       id: `track:${id}`, group: t('oasis.piano.melodyTrack'), label: t(def.i18nKey),
-      subtitle: `▶ ${t('oasis.piano.preview')}`, keywords: `melody music piano song track ${id} 旋律 曲目 钢琴`,
+      subtitle: canPreview(s) ? `▶ ${t('oasis.piano.preview')}` : t('oasis.stage.muted'), keywords: `melody music piano song track ${id} 旋律 曲目 钢琴`,
       active: s.config.sensory.pianoMelodyTrack === id,
       run: () => {
-        const engine = s.config.sensory.acousticEngine === 'off' ? 'felt' : s.config.sensory.acousticEngine;
-        ctx.patchConfig({ sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: id, acousticEngine: engine, muted: false } });
-        ctx.previewMelodyTrack(id);
+        if (ctx.isMelodyPreviewing?.()) ctx.stopMelodyPreview();
+        ctx.patchConfig({ sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: id } });
+        if (canPreview(ctx.getState())) ctx.previewMelodyTrack(id);
       },
     });
   }
@@ -170,11 +213,11 @@ export function buildCommandPaletteItems(
     },
   );
 
-  for (const th of THEMES) {
+  for (const { id: th, name, zhName } of THEME_PRESETS) {
     items.push({
-      id: `theme:${th}`, group: t('oasis.theme'), label: `${t('oasis.theme')}: ${t(`oasis.theme.${th}`)}`,
+      id: `theme:${th}`, group: t('oasis.theme'), label: t(`oasis.theme.${th}`),
       subtitle: t('oasis.theme.applyToHost'),
-      keywords: `theme preset oklch ${th} 主题 配色`,
+      keywords: `theme preset oklch ${th} ${name} ${zhName} 主题 配色`,
       active: Boolean(s.config.theme.applyToHost && s.config.theme.preset === th),
       run: () => { const patch = buildPresetThemePatch(th); ctx.patchConfig({ ...patch, theme: { ...patch.theme, applyToHost: true } }); },
     });

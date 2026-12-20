@@ -26,13 +26,13 @@ export * from './config-enums.js';
 
 export const OklchThemeParamsSchema = z.object({
   mode: z.enum(['auto', 'light', 'dark']).default('auto'),
-  surfaceHue: z.number().min(0).max(360).default(210),
-  surfaceChroma: z.number().min(0).max(0.08).default(0.008),
-  baseL: z.number().min(0.08).max(0.99).default(0.965),
-  stepDeltaL: z.number().min(0.005).max(0.08).default(0.018),
-  accentHue: z.number().min(0).max(360).default(165),
-  accentChroma: z.number().min(0).max(0.32).default(0.11),
-  warmth: z.number().min(-1).max(1).default(0.15),
+  surfaceHue: z.number().min(0).max(360).default(86),
+  surfaceChroma: z.number().min(0).max(0.08).default(0.011),
+  baseL: z.number().min(0.08).max(0.99).default(0.958),
+  stepDeltaL: z.number().min(0.005).max(0.08).default(0.026),
+  accentHue: z.number().min(0).max(360).default(186),
+  accentChroma: z.number().min(0).max(0.32).default(0.095),
+  warmth: z.number().min(-1).max(1).default(0.14),
   contrast: z.number().min(0.8).max(1.5).default(1.0),
   radiusScale: z.number().min(0.5).max(1.8).default(1.0),
   fontWeightScale: z.number().min(0.85).max(1.25).default(1.0),
@@ -52,23 +52,23 @@ export const ThemeConfigSchema = z.object({
   borderBeamEnabled: z.boolean().default(false),
   borderBeamPalette: BorderBeamPaletteSchema.default('oasis'),
   borderBeamSpeed: z.number().min(0.2).max(3.0).default(1.0),
-  sidebarBeamStyle: SidebarBeamStyleSchema.default('off'),
-  perimeterRingEnabled: z.boolean().default(false),
+  sidebarBeamStyle: SidebarBeamStyleSchema.default('sweep'),
+  perimeterRingEnabled: z.boolean().default(true),
   customCssThemeId: z.string().max(80).nullable().default(null),
 });
 export type ThemeConfig = z.infer<typeof ThemeConfigSchema>;
 
 export const SensoryConfigSchema = z.object({
-  entityMode: EntityModeSchema.default('off'),
-  instrumentArchetype: InstrumentArchetypeSchema.default('orbital-core'),
+  entityMode: EntityModeSchema.default('instrument'),
+  instrumentArchetype: InstrumentArchetypeSchema.default('progress-orb'),
   origamiForm: OrigamiFormSchema.default('cat'),
   activeEntityPackId: z.string().max(80).nullable().default(null),
   spriteTier: SpriteTierSchema.default('pixel32'),
-  pianoMode: PianoModeSchema.default('off'),
+  pianoMode: PianoModeSchema.default('pulse'),
   pianoTypingMode: PianoTypingModeSchema.default('melody'),
   pianoMelodyTrack: PianoMelodyTrackSchema.default('nocturne'),
   pianoMelodyLoop: PianoMelodyLoopModeSchema.default('repeat'),
-  acousticEngine: AcousticEngineSchema.default('off'),
+  acousticEngine: AcousticEngineSchema.default('felt'),
   harmonicScale: HarmonicScaleSchema.default('Dmaj9'),
   volume: z.number().min(0).max(1).default(0.45),
   muted: z.boolean().default(true),
@@ -95,7 +95,7 @@ export const TelemetryConfigSchema = z.object({
   dailyGoalMinutes: z.number().int().min(15).max(720).default(120),
   hudShowCtx: z.boolean().default(true),
   hudShowQuota: z.boolean().default(true),
-  hudShowSpeed: z.boolean().default(false),
+  hudShowSpeed: z.boolean().default(true),
   hudShowGitBar: z.boolean().default(false),
   hudShowCompactButton: z.boolean().default(false),
   hudShowExportMd: z.boolean().default(false),
@@ -200,7 +200,7 @@ export type PacksConfig = z.infer<typeof PacksConfigSchema>;
 
 export const OasisConfigSchema = z.object({
   version: z.literal(2).default(2),
-  scene: ScenePresetSchema.default('zen'),
+  scene: ScenePresetSchema.default('studio'),
   locale: LocaleConfigSchema.default({}),
   theme: ThemeConfigSchema.default({}),
   sensory: SensoryConfigSchema.default({}),
@@ -260,13 +260,13 @@ export const SCENE_PRESET_PATCHES: Record<ScenePreset, OasisConfigPatch> = {
       entityMode: 'instrument',
       instrumentArchetype: 'progress-orb',
       pianoMode: 'pulse',
-      acousticEngine: 'off',
-      muted: false,
+      acousticEngine: 'felt',
+      muted: true,
       socialTheater: false,
       terrariumProps: false,
       crowns: false,
     },
-    telemetry: { hudShowSpeed: true, hudShowGitBar: true },
+    telemetry: { hudShowSpeed: true, hudShowGitBar: false },
   },
   stage: {
     scene: 'stage',
@@ -285,7 +285,7 @@ export const SCENE_PRESET_PATCHES: Record<ScenePreset, OasisConfigPatch> = {
   },
 };
 
-export function createDefaultOasisConfig(scene: ScenePreset = 'zen'): OasisConfig {
+export function createDefaultOasisConfig(scene: ScenePreset = 'studio'): OasisConfig {
   const base = OasisConfigSchema.parse({});
   return applyScenePreset(base, scene);
 }

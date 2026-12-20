@@ -5,7 +5,6 @@ import { createServer as createNetServer, type Server as NetServer, type Socket 
 import { join } from 'node:path';
 import {
   HookEventEnvelopeSchema,
-  inferHookSourceProduct,
   normalizeHookError,
   type HookEventEnvelope,
   type OasisPaths,
@@ -15,7 +14,7 @@ import {
 import type { OasisDb, RulesEngine, SettingsStore, TriggeredRuleAction } from '@agy-oasis/store';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { dispatchCompanionActions, moodForOrbMode } from './hook-companion-dispatch.js';
-import { isSessionActive, orbModeForHook } from './session-state.js';
+import { hookSessionSource, isSessionActive, orbModeForHook, SESSION_ACTIVE_WINDOW_MS, sessionVisible } from './session-state.js';
 import { SpoolTailer } from './spool-tailer.js';
 
 export { moodForOrbMode };
@@ -83,11 +82,11 @@ export class HookReceiver {
   getSocketPath(): string | null { return this.boundSocketPath; }
   getSpoolPendingCount(): number { return this.tailer.getPendingCount(); }
   getStats() { return { ingested: this.ingestedCount, dropped: this.droppedCount, activeSockets: this.activeSockets.size, liveSessions: this.sessions.size }; }
-  getLiveSessions({ enabled, includeCli } = this.opts.settings.getConfig().telemetry): LiveSessionTrack[] {
-    if (!enabled) return [];
-    const cutoff = Date.now() - 5 * 60_000;
+  getLiveSessions(cfg = this.opts.settings.getConfig().telemetry): LiveSessionTrack[] {
+    if (!cfg.enabled) return [];
+    const cutoff = Date.now() - SESSION_ACTIVE_WINDOW_MS;
     return [...this.sessions.values()]
-      .filter((s) => includeCli || s.source !== 'cli')
+      .filter((s) => sessionVisible(s.source, cfg))
       .map((s) => s.updatedAt < cutoff && isSessionActive(s.orbMode) ? { ...s, orbMode: 'idle' as const } : s)
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -224,7 +223,7 @@ export class HookReceiver {
         const rec = this.ingestRawLine(line, true, telemetry);
         if (rec) {
           ingested += 1;
-          if (telemetry.enabled && (telemetry.includeCli || rec.session.source !== 'cli') && rec.envelope.tsMs === rec.session.updatedAt) {
+          if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && rec.envelope.tsMs === rec.session.updatedAt) {
             lastEvent = rec;
           }
         }
@@ -241,15 +240,14 @@ export class HookReceiver {
     const parsed = HookEventEnvelopeSchema.safeParse(raw);
     if (!parsed.success) return null;
     const env = parsed.data;
-    const product = inferHookSourceProduct(env);
-    const source: 'app' | 'cli' | 'acp' = product === 'cli' ? 'cli' : 'app';
+    const source = hookSessionSource(env);
     const convId = env.conversationId || `session-${source}`;
     const toolName = env.toolCall?.name ?? env.toolName ?? null;
     const toolCallId = env.toolCall?.id ?? env.toolId ?? '';
     const errText = normalizeHookError(env.error) ?? '';
 
     const cfg = options.telemetry ?? this.opts.settings.getConfig().telemetry;
-    const track = cfg.enabled && (source !== 'cli' || cfg.includeCli);
+    const track = cfg.enabled && sessionVisible(source, cfg);
     if (track) this.opts.db.insertHookEvent({
       eventName: env.hookEventName, conversationId: convId, transcriptPath: env.transcriptPath ?? '',
       modelName: env.modelName ?? '', cwd: env.cwd ?? '', toolName: toolName ?? '', toolCallId,

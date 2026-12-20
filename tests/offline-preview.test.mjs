@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { Script } from 'node:vm';
+import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
+import { TestElement } from './_studio-dom.mjs';
+
+const html = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--stdout'], {
+  cwd: ROOT, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024,
+});
+
+function demo(t, language) {
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<title>Oasis Studio · Interactive Preview<\/title>/);
+  assert.match(html, /connect-src 'none'/);
+  assert.doesNotMatch(html, /<script[^>]+src=/);
+  const events = new Map();
+  const root = new TestElement('div');
+  class Element extends TestElement {
+    attachShadow() { return this.shadowRoot = new Element('shadow'); }
+    querySelector() { return this.by('aria-selected', 'true') ?? this.by('data-active', 'true'); }
+    focus() { document.activeElement = this; }
+    getBoundingClientRect() { return { left: 120, right: 240, top: 8, bottom: 40, width: 120, height: 32 }; }
+  }
+  const document = {
+    documentElement: new Element('html'), body: new Element('body'),
+    getElementById: (key) => key === 'preview' ? root : null,
+    createElement: (tag) => new Element(tag),
+    createElementNS: (_, tag) => new Element(tag),
+    createTextNode: (text) => new Element('#text', String(text)),
+    addEventListener: (type, fn) => events.set(type, fn),
+    removeEventListener: (type, fn) => { if (events.get(type) === fn) events.delete(type); },
+  };
+  const timers = new Set();
+  const timeouts = new Set();
+  t.after(() => { timers.forEach(clearInterval); timeouts.forEach(clearTimeout); });
+  const bundle = new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  bundle.runInNewContext({
+    document, window: { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} },
+    navigator: language ? { language } : undefined,
+    queueMicrotask, clearTimeout, TextEncoder, TextDecoder, URL, structuredClone,
+    setTimeout(fn, delay) { const id = setTimeout(fn, delay); timeouts.add(id); return id; },
+    setInterval(fn, delay) { const id = setInterval(fn, delay); timers.add(id); return id; },
+    clearInterval(id) { timers.delete(id); clearInterval(id); },
+    fetch() { assert.fail('The demo must not need a connection'); },
+  });
+  const choose = async (label, value) => {
+    const input = root.by('aria-label', label);
+    input.value = value;
+    await input.fire('change');
+  };
+  const trigger = () => root.by('class', 'preview-quick');
+  const popup = () => root.by('class', 'preview-quick-host')?.shadowRoot;
+  const show = async () => { await trigger().fire('click'); assert.ok(popup().by('role', 'dialog')); };
+  return { root, document, timers, show, events, choose, trigger, popup };
+}
+
+test('the offline bundle shares state across the 4-tab quick panel, Studio and the simulated host', async (t) => {
+  const { root, document, timers, show, events, choose, trigger, popup } = demo(t);
+  assert.equal(document.documentElement.lang, 'en');
+  assert.match(document.title, /Interactive Preview/);
+  for (const width of ['280px', '360px', '800px', '100%']) {
+    await choose('Width', width);
+    assert.equal(root.by('class', 'preview-frame').style.width, width);
+    assert.ok(root.by('data-layout', ['280px', '360px'].includes(width) ? 'sidecar' : 'full'));
+  }
+  await root.by('data-filter', 'attention').fire('click');
+  assert.equal(root.all((node) => node.getAttribute('class') === 'oasis-session-summary').length, 1);
+  await root.by('data-page', 'stats').fire('click');
+  assert.equal(root.by('class', 'oasis-heatmap').childNodes.length, 35);
+  await root.by('class', 'oasis-postcard').firstChild.fire('click');
+  await root.by('data-tone', 'night').fire('click');
+  assert.equal(root.by('class', 'oasis-print-art').firstChild.getAttribute('viewBox'), '0 0 600 315');
+  await root.by('data-page', 'live').fire('click');
+  await show();
+  assert.equal(popup().all((el) => el.getAttribute('role') === 'tab').length, 4);
+  assert.equal(popup().by('id', 'oasis-tab-usage').getAttribute('aria-selected'), 'true');
+  await popup().by('class', 'oasis-btn oasis-refresh').fire('click');
+  await popup().by('id', 'oasis-tab-stage').fire('click');
+  await popup().by('data-apply-scene', 'stage').fire('click');
+  await popup().by('class', 'oasis-btn oasis-pop-sound').fire('click');
+  await popup().by('data-open-page', 'stage').fire('click');
+  assert.equal(root.by('data-scene', 'stage').getAttribute('aria-pressed'), 'true');
+  await root.by('data-scene', 'studio').fire('click');
+  await show();
+  assert.equal(popup().by('id', 'oasis-tab-studio').getAttribute('aria-current'), 'true');
+  events.get('keydown')({ key: 'Escape', preventDefault() {} });
+  await new Promise(setImmediate);
+  assert.equal(popup(), undefined);
+  assert.equal(document.activeElement, trigger());
+  await choose('Data', 'paused');
+  await show();
+  assert.equal(popup().by('class', 'oasis-btn oasis-refresh'), undefined);
+  events.get('pointerdown')({ composedPath: () => [root] });
+  await new Promise(setImmediate);
+  assert.equal(popup(), undefined);
+  await choose('Data', 'empty');
+  await choose('Preview language', 'zh-CN');
+  await show();
+  await popup().by('id', 'oasis-tab-studio').fire('click');
+  await popup().by('data-open-page', 'atelier').fire('click');
+  const apply = root.by('data-section', 'atelier').by('type', 'checkbox');
+  await root.by('data-preset', 'latte').fire('click');
+  assert.ok(root.by('data-oasis-scheme', 'dark'));
+  apply.checked = true;
+  await apply.fire('change');
+  assert.ok(root.by('data-oasis-scheme', 'light'));
+  apply.checked = false;
+  await apply.fire('change');
+  assert.ok(root.by('data-oasis-scheme', 'dark'));
+  assert.equal(timers.size, 0);
+  assert.equal(root.by('class', 'oasis-shell').getAttribute('lang'), 'zh-CN');
+  await choose('界面语言', 'auto');
+  assert.equal(root.by('class', 'oasis-shell').getAttribute('lang'), 'en');
+});
+
+test('all offline preview locales stay in sync with settings and quick controls across sample, width and mode changes', async (t) => {
+  const { SUPPORTED_LOCALES, LANGUAGE_LABELS, createOasisI18n } = await loadWorkspaceModule('i18n');
+  const { root, document, choose, trigger } = demo(t, 'pt-PT');
+  const toolbar = root.by('class', 'preview-controls');
+  const language = toolbar.by('aria-label', 'Preview language');
+  assert.equal(language.value, 'en');
+  assert.equal(language.firstChild.value, 'auto');
+  assert.deepEqual(language.childNodes.slice(1).map((option) => [option.value, option.textContent]),
+    SUPPORTED_LOCALES.map((id) => [id, LANGUAGE_LABELS[id]]));
+  await root.by('data-page', 'general').fire('click');
+  const preferences = () => root.by('data-section', 'general').by('class', 'oasis-card oasis-preferences');
+  const settings = () => preferences().by('class', 'oasis-select');
+  const verify = (id, locale = id) => {
+    assert.equal(language.value, id);
+    assert.equal(settings().value, id);
+    assert.equal(document.documentElement.lang, locale);
+    assert.equal(root.by('class', 'oasis-shell').getAttribute('lang'), locale);
+    const i18n = createOasisI18n(locale);
+    assert.equal(settings().getAttribute('aria-label'), i18n.t('oasis.settings.language'));
+    assert.equal(trigger().textContent, locale === 'zh-CN' ? '快捷面板' : i18n.t('oasis.stage.quickControls'));
+  };
+  for (const id of SUPPORTED_LOCALES) {
+    language.value = id;
+    await language.fire('change');
+    verify(id);
+  }
+  settings().value = 'ja';
+  await settings().fire('change');
+  verify('ja');
+  assert.match(document.title, /Interactive Preview/);
+  await choose('Width', '280px');
+  await choose('Theme', 'light');
+  await choose('Data', 'paused');
+  verify('ja');
+  settings().value = 'auto';
+  await settings().fire('change');
+  verify('auto', 'pt-BR');
+  await choose('Data', 'sample');
+  await choose('Width', '100%');
+  verify('auto', 'pt-BR');
+});
+
+test('browser locale auto-detects Simplified/Traditional Chinese and defaults non-Chinese languages to English', async (t) => {
+  const cn = demo(t, 'zh-CN');
+  assert.equal(cn.root.by('class', 'oasis-shell').getAttribute('lang'), 'zh-CN');
+  const tw = demo(t, 'zh-TW');
+  assert.equal(tw.root.by('class', 'oasis-shell').getAttribute('lang'), 'zh-TW');
+  const hk = demo(t, 'zh-HK');
+  assert.equal(hk.root.by('class', 'oasis-shell').getAttribute('lang'), 'zh-TW');
+  const it = demo(t, 'it-IT');
+  assert.equal(it.root.by('class', 'oasis-shell').getAttribute('lang'), 'en');
+  await it.choose('Preview language', 'auto');
+  assert.equal(it.root.by('class', 'oasis-shell').getAttribute('lang'), 'en');
+});

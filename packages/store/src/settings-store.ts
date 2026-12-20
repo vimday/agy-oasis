@@ -114,7 +114,7 @@ export class SettingsStore {
     const parsed = OasisConfigSchema.safeParse(value);
     return parsed.success
       ? { config: parsed.data, migrated }
-      : { config: createDefaultOasisConfig('zen'), migrated: false };
+      : { config: createDefaultOasisConfig(), migrated: false };
   }
 
   /** Read and merge under the same SQLite writer lock, even for stale CLI/App instances. */
@@ -221,7 +221,7 @@ export class SettingsStore {
     });
   }
 
-  resetAll(scene: ScenePreset = 'zen'): OasisConfig {
+  resetAll(scene: ScenePreset = 'studio'): OasisConfig {
     const next = createDefaultOasisConfig(ScenePresetSchema.parse(scene));
     return this.commit(() => next);
   }

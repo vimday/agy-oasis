@@ -1,48 +1,99 @@
-# Oasis (`agy-oasis`)
+# 绿洲 · Oasis for Antigravity
 
-<p align="center"><img src="./plugin/assets/logo.svg" width="92" height="92" alt="Oasis 标志" /></p>
+[English](./README.md) · [离线试用](#离线试用) · [安装](#安装与构建) · [工作室](#工作室) · [命令行](#agy-oasis-cli-命令参考) · [隐私](#数据与隐私) · [更新日志](./CHANGELOG.md)
 
-**[English](./README.md)** · **[简体中文](./README.zh-CN.md)** · **[更新日志](./CHANGELOG.md)**
+Oasis 把 Antigravity 桌面端和 `agy` CLI 的会话放到同一个工作区。你可以找到正在等你回复的会话，查看还剩多少额度，按模型查看今天的估算费用；开箱即采用零侵入的 **静谧奢华 `studio`（工作台）** 默认体验（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`、`muted: true`、`0%` 空闲 CPU），自带无边框地平线脉冲、建筑感外框光环、进度球与一键可启的毛毡钢琴《夜曲》。
 
-> **Oasis System for Antigravity** — 面向 **Antigravity Desktop App** 与 **`agy` CLI** 的原生零空转一体化插件系统：融合严格只读的双端遥测、无侵入原生亮暗主题与 14 套 OKLCH 预设、支持中文输入法的 10 首逐键名曲钢琴与互动舞台、全局 `/oasis` 指挥中心与全套工程效率工具。
+![Oasis 夕照专注卡，用示例数据展示专注时长、对话轮次与日期](./docs/assets/oasis-dusk-zh-CN.png)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](./LICENSE)
-[![Node >= 22.14.0](https://img.shields.io/badge/Node-%3E%3D22.14.0-339933.svg)](https://nodejs.org/)
-[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Native%20Plugin-4FD1B8.svg)](./plugin/plugin.json)
+*「夕照」专注卡 · 示例数据 · [制作自己的专注卡](#保存专注卡)*
 
----
+## 离线试用
 
-## 设计哲学与零空转架构
+准备 Node.js 22.14.0 或更高版本和 npm，首次使用时下载源码并安装依赖。
 
-**Refined Living Desk Instrument（静谧桌面精密仪器）** — 默认克制不打扰，按需展开精密遥测、逐键钢琴演奏与工程套件：
+```bash
+git clone https://github.com/vimday/agy-oasis.git
+cd agy-oasis
+npm install
+```
 
-- **默认无侵入原生体验**：出厂默认 `applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`，自动跟随 Antigravity 当前渲染的深浅色极性与界面语言，不强行覆盖宿主样式与文案。
-- **严格零空转预算（Zero-Idle）**：所有 Canvas / WebGL1 / SVG 动效在静止、失焦或隐藏后自动停帧至 **`0 fps`**；侧边栏光束采用纯 CSS GPU 合成（`0` JS `rAF` 循环）；WebAudio 静音 `3.0s` 自动 `suspend()`，可选 macOS CoreAudio 原生大钢琴采样器静音 `3.2s` 自动 `pause()`（空闲 `0.0%` CPU）。
-- **100% 官方原生插件面**：基于 Antigravity 6 大生命周期 Hooks、Sidecar Aux 面板与 Thin Stdio MCP Bridge（含 `ui://oasis/card.html` 内联 MCP App 卡片），绝不修改 `app.asar` 或读写 `~/.gemini/config/config.json`。
+运行 `npm run preview:studio`，用浏览器打开 `dist/studio-preview.html`。页面使用示例数据，可离线运行，无需安装插件，并自动识别浏览器语言（中文环境默认简体/繁体中文，非中文环境默认英文）。试试在「用量」里打开「专注卡」或点击顶部「快捷面板」，刷新页面即可重置演示设置。
 
----
+顶部工具栏可切换 13 种界面语言、深浅色、模拟数据、空状态和关闭遥测的场景，也可试用全宽、800 px、360 px 和 280 px 四种布局。
 
-## 核心特性
+## 安装与构建
 
-### 1. 三档渐进场景预设（`Zen` / `Studio` / `Stage`）
+完成[源码和依赖准备](#离线试用)后，在仓库目录运行对应的安装脚本。预览步骤可以跳过。脚本会构建 `dist/plugin/` 并将其安装到 `~/.gemini/config/plugins/agy-oasis/`。
 
-| 预设 | 定位 | 舞台与视觉 | 声学与交互 | 遥测与工作流 |
-| :--- | :--- | :--- | :--- | :--- |
-| **`zen`** *(默认)* | 极简专注桌面 | 继承原生深浅极性 + 细微上下文弧 + 静谧仪器核心 | 静音（零声学打扰） | 上下文 `ctx%` 胶囊、`5h/7d` 双环配额与 7 日均匀消耗刻度、一键 `/compact` |
-| **`studio`** | 精密工作台 | 3D 粒子进度球、60 柱波纹频谱、纯 CSS 侧边栏扫光、每日生态盆景 | 毛毡钢琴 / 卡林巴 / 机械清脆 / 细雨 + 逐键名曲演奏 | 实时解码 TPS / 缓存命中曲线 + Composer Git 分支/Worktree 栏 |
-| **`stage`** | 全表现力互动舞台 | 35 键雕刻 3D 大钢琴、太空漫步星轨或赛博朋克霓虹网格、WebGL1 SDF 边框流光、5 位内置灵动伙伴（`Nyx`/`Moss`/`Kanso`/`Lantern`/`Bonsai`）与自定义 Open Packs | 完整 WebAudio + 可选 macOS 原生 `gs_instruments.dls` 三角钢琴 | 完整全局 `/oasis` 指挥中心与右侧概览面板 |
+| 平台 | 命令 |
+| :--- | :--- |
+| macOS、Linux、WSL2 | `./scripts/install.sh` |
+| Windows PowerShell 5.1+ | `.\scripts\install.ps1` |
 
-### 2. 14 套 OKLCH 主题与 6 种舞台可视化器
+安装脚本会检测 Node.js `>= 22.14.0`（或 Antigravity 内置的 `agy-node`），自动将 `mcp_config.json`、`sidecar.json` 与 `hooks.json` JS 回退绑定到检测到的运行时，在 `~/.local/bin` 创建 `agy-oasis` 启动脚本；原生 C Hook 通过检测后会自动启用，若终端存在 `agy` 还会执行严格插件校验。macOS 还可构建 CoreAudio 音频组件。
 
-- **14 套经 WCAG AAA 校验的参数化 OKLCH 主题**（同时绑定 Host/shadcn、Tailwind v4、Onyx/SDK、VSCode/Monaco 全部 4 套 Token 体系，并强制保留 `:not([data-has-browser-hole="true"])` 透明护栏）：
-  - **4 套浅色**：`mist`（宣纸晨雾）、`alabaster`（暖白陶瓷）、`latte`（拿铁柔光 · Catppuccin Latte）、`solarized`（暖沙日光 · Solarized Light）
-  - **10 套深色**：`moss`（松针暗绿）、`obsidian`（曜石暗夜）、`vesper`（暮蓝夜曲）、`spacewalk`（太空漫步 · 轨道靛夜）、`cyberpunk`（赛博朋克 · 霓虹黑紫）、`dracula`（吸血鬼暗紫）、`tokyonight`（东京暗夜）、`nord`（北欧极光）、`catppuccin`（猫布奇诺）、`gruvbox`（复古暖棕）
-  - 内置磁盘持久化自定义 CSS 主题管理器（单主题 `<= 256 KiB`，最多 `50` 个，支持热重载）。
-- **6 种舞台可视化器**：**35 键雕刻大钢琴**（`piano`）、**太空漫步星轨**（`spacewalk`）、**赛博朋克霓虹网格**（`cyberpunk`）、**60 柱波纹频谱**（`spectrum`）、**2px 地平线脉冲**（`pulse`）、**关闭**（`off`）。
+如果终端能找到 `agy`，可运行下列命令校验安装结果。
 
-### 3. 10 首逐键名曲演奏模式与名曲连播（Concert Queue）
+```bash
+agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
+```
 
-在默认的 **逐键名曲模式（`melody`）** 下，任意敲击键盘即可依次推进真实钢琴乐句与和弦，完整支持 **中文 / CJK 输入法（IME）打字触发且绝不误触发发送**；也可切换至 **按键映射（`keymap`）** 自由弹奏。支持 **单曲循环（`repeat`）**、**名曲连播（`queue`）** 与 1 小节即时试听：
+## 工作室
+
+点击 Antigravity 侧边栏的「绿洲」打开 `/oasis`。点底部额度指示器或按 `Alt+Shift+O` 打开四标签 **快捷面板（Quick Controls）**（`用量 | 静谧 | 工作台 | 舞台`），查看 `5h`/`7d` 额度卡片、一键开关声音、就地调整场景/主题/动效或曲目；用 `←` / `→` 切换标签，点「打开工作室」直达对应页面。
+
+| 分组 | 功能 |
+| :--- | :--- |
+| **工作区** | 在「概览」查额度、专注、会话和子代理，在「用量」看请求和每日汇总。「外观」管理主题，「舞台」管理乐器、声音、动效和伙伴。 |
+| **工具** | 预览文件、管理扩展包、编辑自动化规则。 |
+| **连接** | 管理账号、代理、同步和 AI 助手。WebDAV 与用量同步分别保存，密码留空会保留原密码。 |
+| **设置** | 在「通用」里调整语言、币种和底部工具栏，也可打开「诊断」查看运行状态。 |
+
+在窄侧栏里，点「设置」可从下拉菜单进入工具、连接和设置。下次点「设置」时，会回到上次打开的分类。
+
+### 查看会话和额度
+
+会话等待回复、子代理等待操作或报错时，「概览」会显示「待处理」按钮。点一下即可筛选这些会话。
+
+5 小时和 7 天额度的重置时间按本地时区显示。7 天额度还会对比匀速消耗下的预期余额。例如，预期剩余 57%，实际剩余 48%，就比匀速少剩 9 个百分点。
+
+### 保存专注卡
+
+在「用量」的 35 天热力图上点击日期，或用方向键选择。打开「专注卡」，选「晨雾」「夕照」或「星空」，再点「保存 PNG」。图片在本机生成，尺寸为 1600 × 840，只使用所选日期、当天的专注时长和对话轮次，不含会话标题、提示词、模型名称或费用。
+
+切换日期会更新专注卡。今日用量和 Markdown 每日总结仍统计本地零点以来的记录，不受请求列表筛选影响。打字、Hook 和请求活动重叠的时间只计一次，延迟入账的请求归入实际发生的日期。也可运行 `agy-oasis recap` 或调用 MCP 工具 `oasis_focus_recap` 获取总结。
+
+### 追踪会话的近期请求
+
+在「概览」展开有近期记录的会话，点「查看请求」。「用量」支持在最近 150 条请求中按模型、来源或异常筛选，再按时间、费用、Token 数、首字延迟或速度排序。缓存与速度曲线始终按时间展示最近匹配的 32 条请求。聚焦曲线后，用方向键选点，按 `Enter` 定位请求。点「导出」可按当前排序下载全部匹配记录，包含所有分页，格式可选 CSV 或 JSON。点「清除筛选」可回到热力图。
+
+### 对比主题
+
+在工作室的输入框外按 `/`，输入功能关键词、会话标题、模型、会话 ID 或主题名搜索。用 `↑` / `↓` 选择结果，按 `Enter` 打开，按 `Esc` 清空。搜「待处理」「专注卡」或「主题对比」可以直达对应功能。搜 `latte` 等主题名会打开预览。
+
+在「外观」里点「对比」固定当前配色，再选择或微调另一套配色。点「应用」保存，点「取消」放弃。未开启对比时，点选色卡会直接保存。开启「将主题应用到 Antigravity」后，宿主界面也会换色。每个 CSS 文件都有独立草稿，保留到工作室窗口关闭。
+
+### 快捷键
+
+- `Alt+Shift+K`（macOS 上为 `⌥⇧K`）打开命令面板，可回到会话、执行 `/compact` 或导出 Markdown。「最近访问」仅在内存里保留从面板打开的最近三个工作室页面，不记录搜索词或会话标题。
+- `Alt+Shift+M` 切换静音，`Alt+Shift+E` 润色提示词。
+
+## 场景与声音
+
+| 场景 | 启用后的设置 |
+| :--- | :--- |
+| `studio`（默认 · 静谧奢华） | 零侵入开箱体验（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`、`0%` 空闲 CPU）：进度球、无边框地平线脉冲（`pulse`）、建筑感外框光环、侧栏柔扫、实时生成速度指示，并预置毛毡钢琴《夜曲》（`muted: true`，一键发声）。 |
+| `zen` | 极简静谧模式：静音，仅显示上下文和额度指示。 |
+| `stage` | 完整感官舞台：启用伙伴、35 键钢琴、毛毡钢琴音色和边框动效。 |
+
+所有场景都能打开工作室。「舞台」提供 35 键钢琴（`piano`）、星轨（`spacewalk`）、霓虹网格（`cyberpunk`）、频谱（`spectrum`）、地平线脉冲（`pulse`）和关闭（`off`）选项。声音可选毛毡钢琴、卡林巴、机械敲击、细雨，也可在 macOS 上选用原生三角钢琴。
+
+在窄侧栏里，钢琴显示为两排琴键，共两个八度。按住并滑过琴键可以连奏。用 `←` / `→` 逐个音移动焦点，用 `↑` / `↓` 切换八度。
+
+### 钢琴曲目
+
+在 `melody` 模式下，打字会依次奏出音符或和弦，支持中日韩输入法。切换到 `keymap` 可用 QWERTY 键盘自由弹奏。每首可试听一小节，支持单曲循环（`repeat`）或十首连播（`queue`）。
 
 | 曲目 ID | 曲目名称 |
 | :--- | :--- |
@@ -57,78 +108,12 @@
 | `prelude-c` | 巴赫 · C大调前奏曲 |
 | `gnossienne` | 萨蒂 · 格诺辛第一号 |
 
-### 4. Oasis 工作室与快捷键
+## 主题预设
 
-在 Antigravity 左侧边栏点击「绿洲」打开 `/oasis`。完整窗口和侧栏共用四个主页面和一组设置。窗口较窄时，点「设置」后用下拉菜单切换分类。
-
-| 页面 | 可以做什么 |
-| :--- | :--- |
-| **概览** | 查看剩余额度、上下文用量、子代理和 App、CLI、ACP 的活跃会话。专注风景卡片随当前 OKLCH 主题的明暗极性与强调色自适应融合，专注等级越高，岛上的松树越多。 |
-| **用量** | 查看各模型今天的 Token 占比，支持按模型、来源或异常标记筛选近期请求，按 **最新 / 费用 / Token / 首字延迟（TTFT）/ 速率（TPS）** 排序，并将筛选结果导出为 **CSV** 或 **JSON**。联动缓存与解码速率曲线带 50%/100% 虚线参考与十字定位线；聚焦曲线后按 `Enter` 查看详情。 |
-| **外观** | 浏览 **14 套精选 OKLCH 主题**（4 套浅色含拿铁柔光 `latte`、暖沙日光 `solarized`；10 套深色含 Dracula、Tokyo Night、Nord、Catppuccin 与 Gruvbox），支持「全部 / 浅色 / 深色」筛选胶囊、悬停/聚焦零写入实时预览、微缩工作台色卡、动态渐变滑块与撤销。开启「将主题应用到 Antigravity」后，宿主界面也会换色。在同一窗口内切换页面或 CSS 文件时，各文件的草稿分别保留。关闭窗口前记得保存。 |
-| **舞台** | 选择场景、试奏钢琴、调整音效与动效、选择伙伴。 |
-| **设置** | 在「通用」里调整语言、币种和底部工具栏。其他分类可管理账号、代理、同步、AI 助手、文件预览、扩展包、自动化和诊断。WebDAV 与用量同步分别保存，密码留空会保留原密码。 |
-
-**追踪会话。** 在顶部搜索会话标题、模型或会话 ID。在「概览」展开有近期记录的会话，点「查看请求」，可按来源、模型或异常标记筛选最近 150 条请求。点「返回会话」回到原处。
-
-**查看每日记录。** 在 35 天热力图上点选日期，查看当天的专注时长和对话轮次。今日用量和 Markdown 每日总结覆盖本地时间零点以来记录的全部请求，不受筛选影响。也可运行 `agy-oasis recap` 或调用 MCP 工具 `oasis_focus_recap` 获取总结。
-
-- 搜索框也支持 `WebDAV`、`CSS` 或「日报」等功能关键词。用 `↑` / `↓` 选择结果，按 `Enter` 打开，按 `Esc` 清空。
-- 点击底部额度指示器或按 `Alt+Shift+O` 打开「用量、静谧、工作台、舞台」四个快捷标签。用 `←` / `→` 浏览不会切换场景。点击「使用」应用场景，或从底部链接进入对应的工作室页面。
-- 打开命令面板（macOS 为 `⌥⇧K`，其他平台为 `Alt+Shift+K`），空输入即可快速直达最近会话，也可切换 App 会话、执行 `/compact` 或导出 Markdown。按 `Alt+Shift+M` 切换静音，按 `Alt+Shift+E` 润色提示词。
-
-**离线体验。** 在仓库目录依次执行 `npm install` 和 `npm run preview:studio`，用浏览器打开 `dist/studio-preview.html`。可对比全宽、360 px 和 280 px 侧栏下的深浅色效果。预览使用模拟数据，无需安装插件。
-
-### 5. Antigravity App + `agy` CLI 双端无缝融合
-
-| 运行环境 | 数据采集（严格只读） | Hook 传输路径 | MCP 执行模式 | 共享状态目录 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Antigravity Desktop App** | `~/.gemini/antigravity/`（SQLite/WAL + Protobuf + `conversation_summaries.db`） | 原生 `<1ms` C Hook（`AF_UNIX SOCK_STREAM` `hooks.sock` / Named Pipe，兼容 `EPROTOTYPE` dgram 与 `udp.port`）-> Sidecar | Thin MCP 自动透传至存活 Sidecar | `~/.gemini/oasis/`（`$AGY_OASIS_HOME`） |
-| **`agy` CLI（桌面未启动）** | `~/.gemini/antigravity-cli/` + ACP（`T3`/`Orca`/自定义） | 无锁 `O_APPEND` -> `spool.jsonl`（`0600`） | Thin MCP 无头直读 `oasis.db` 并自动排空 `spool.jsonl` | `~/.gemini/oasis/oasis.db`（WAL） |
-
-### 6. 5 大开放扩展包与全套工程能力
-
-- **5 类沙箱热重载 Open Pack**（`~/.gemini/oasis/packs/`）：`entity`（扩展 `Nyx`、`Moss`、`Kanso`、`Lantern`、`Bonsai` 5 位原创程序化伙伴的自定义角色包）、`sound`、`theme`、`scene`、`rules`（面向 6 大 Hook 的声明式自动化规则引擎，支持冷却与夜间静默）。
-- **13 语言模块化国际化**：`en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th`，支持可逆 `TreeWalker` 翻译（关闭或英文状态下 `0` 监听器开销）。
-- **Power Systems**：统一多账号与 OS 密钥链（macOS Keychain / Windows CredMan / Linux Secret Service / SSH 远端）、非 TUN HTTP `CONNECT` + `socks5/socks5h` 代理、SSH 远端遥测 Worker 与 WSL2 CDP 中继、WebDAV 两阶段校验同步、4 协议 AI 助手、外部 Subagent 编排器（Codex / Claude Code / Custom API / Companion Mod + `agentapi` 唤醒）、离线 Office（`.xlsx`/`.csv`/`.docx`）与沙箱 HTML 预览、原生会话分支 / 编辑重发 / Markdown 导出。
-
----
-
-## 安装与构建
-
-Oasis 需要 **Node.js >= 22.14.0**。安装脚本也会检测 Antigravity 内置的 `agy-node`。
-
-> **重要提示**：请始终通过 `scripts/install.sh` 或 `scripts/install.ps1` 从构建产物 **`dist/plugin/`** 安装（切勿直接复制未构建的 `plugin/` 源码目录）。
-
-### macOS / Linux / WSL2
-
-```bash
-git clone https://github.com/vimday/agy-oasis.git
-cd agy-oasis
-npm install
-# 自动编译原生 C Hook（macOS 同时编译 CoreAudio 伴侣）、执行 --strict 严格构建、
-# 在 plugins/ 目录外安全暂存并原子切换，自动升级 hooks.json，生成 ~/.local/bin/agy-oasis 包装脚本：
-./scripts/install.sh
-```
-
-### Windows（PowerShell 5.1+）
-
-```powershell
-git clone https://github.com/vimday/agy-oasis.git
-cd agy-oasis
-npm install
-# 自动编译原生 C Hook（若存在 cl/clang/gcc）、执行 --strict 严格构建、
-# 安装至 $HOME\.gemini\config\plugins\agy-oasis 并生成 UTF-8（无 BOM）agy-oasis.cmd：
-.\scripts\install.ps1
-```
-
-安装完成后运行严格校验：
-
-```bash
-agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
-```
-
----
+- **14 套 OKLCH 主题**在 Host/shadcn、Tailwind v4、Onyx/SDK 和 VSCode/Monaco 中共用五级背景色。测试逐套检查预设配色，正文和侧栏文字的对比度至少为 7:1，辅助文字和主按钮文字至少为 4.5:1。
+  - **4 套浅色** · `mist`（宣纸晨雾）、`alabaster`（暖白陶瓷）、`latte`（拿铁柔光 · Catppuccin Latte）、`solarized`（暖沙日光 · Solarized Light）
+  - **10 套深色** · `moss`（松针暗绿）、`obsidian`（曜石暗夜）、`vesper`（暮蓝夜曲）、`spacewalk`（太空漫步 · 轨道靛夜）、`cyberpunk`（赛博朋克 · 霓虹黑紫）、`dracula`（吸血鬼暗紫）、`tokyonight`（东京暗夜）、`nord`（北欧极光）、`catppuccin`（猫布奇诺）、`gruvbox`（复古暖棕）
+  - 最多可在本地保存 50 个自定义 CSS 主题，每个不超过 256 KiB，支持热重载。
 
 ## `agy-oasis` CLI 命令参考
 
@@ -138,32 +123,49 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | :--- | :--- |
 | `agy-oasis status [--json]` | 输出一行终端状态，JSON 包含 5 小时和 7 天的剩余额度。 |
 | `agy-oasis tui [--once] [--no-color]` | 查看上下文、额度和近期活动，支持终端窗口缩放自适应重绘。按 `1` / `2` / `3` 切换静谧、工作台或舞台，`m` 切换静音，`r` 立即刷新，`q` 退出。`--once` 输出一次快照，管道默认只输出一帧纯文本。 |
-| `agy-oasis scene [zen\|studio\|stage]` | 查看或切换三档渐进场景预设 |
-| `agy-oasis locale [auto\|en\|zh-CN\|...]` | 查看或设置 13 语言界面偏好 |
+| `agy-oasis scene [zen\|studio\|stage]` | 查看或切换场景。 |
+| `agy-oasis locale [auto\|en\|zh-CN\|...]` | 查看或设置界面语言。 |
 | `agy-oasis piano [option] [--json]` | 选曲、切换打字演奏模式、循环方式或动效。使用 `mute` 或 `unmute` 控制声音。 |
-| `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | 查看/切换 14 套 OKLCH 主题或开关宿主主题注入 |
-| `agy-oasis recap [--json]` | 输出今日可直接粘贴的 Markdown 每日专注总结（或 JSON） |
-| `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--json]` | 汇总 Token 用量、缓存命中率和估算费用。`--today` 从本地零点开始统计，`--days N` 覆盖过去 N × 24 小时，默认 7 天。 |
+| `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | 按明暗分组列出 14 套主题，当前预设带勾选标记。支持真彩色且宽度足够的终端还会显示色条。用 `host-on` 或 `host-off` 控制是否应用到宿主。 |
+| `agy-oasis recap [--json]` | 以 Markdown 或 JSON 输出今日专注总结。 |
+| `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | 汇总 Token 用量、缓存命中率和估算费用。加 `--compare` [对比两个时段](#用量对比)。 |
 | `agy-oasis journal [--days N] [--json]` | 查看含今天在内的 N 个本地自然日的专注与活动记录，默认 7 天。 |
 | `agy-oasis packs [--json]` | 列出并校验已安装的扩展包。使用 `agy-oasis packs import-prismpet [dir]` 导入精灵图。 |
-| `agy-oasis completion <zsh\|bash\|fish>` | 生成 zsh / bash / fish 命令行自动补全脚本 |
-| `agy-oasis install` | 调用跨平台安装脚本 |
-| `agy-oasis uninstall [--purge]` | 卸载插件（加 `--purge` 一并清除 `~/.gemini/oasis/`） |
+| `agy-oasis completion <zsh\|bash\|fish>` | 生成对应 Shell 的补全脚本，支持命令、选项以及 `--source`、`--by`、`--days` 的参数值。 |
+| `agy-oasis install` | 在仓库根目录运行安装脚本。 |
+| `agy-oasis uninstall [--purge]` | 在仓库根目录卸载插件。加 `--purge` 一并清除 `~/.gemini/oasis/`。 |
 | `agy-oasis doctor [--verbose] [--json]` | 检查 Node、数据库、Hook 和侧边服务。加 `-v` 查看实时诊断。 |
-| `agy-oasis validate [dir] [--json]` | 校验插件清单与构建产物完整性 |
+| `agy-oasis validate [dir] [--json]` | 校验插件清单与构建产物完整性。 |
+
+## 用量对比
+
+| 命令 | 统计时段 | 对比时段 |
+| :--- | :--- | :--- |
+| `agy-oasis usage --today --compare` | 本地今日零点至今 | 昨日零点至昨日同一时刻 |
+| `agy-oasis usage --days 7 --compare` | 最近 7 × 24 小时 | 再往前的 7 × 24 小时 |
+
+`usage` 默认统计最近 7 × 24 小时，`--today` 和 `--days N` 二选一。对比项包括请求数、Token 数、估算费用和缓存命中率。任一时段有未定价的请求时，费用变化显示为「—」。
 
 想看今天 CLI 的费用主要花在哪些模型上，运行 `agy-oasis usage --today --source cli --by model`。要按来源导出近 30 天用量，运行 `agy-oasis usage --days 30 --by source --json`。分组按估算费用从高到低排列，费用相同时按 Token 数排序。`--source` 可选 `app`、`cli`、`t3`、`orca`、`acp` 或 `ssh`。
 
----
+## 数据与隐私
 
-## 安全与隐私护栏
+- **遥测和专注计时**默认开启。Oasis 以只读方式打开 Antigravity 会话库，有活跃 WAL 文件时使用临时快照，默认上限为 64 MiB。Oasis 自身的数据写入 `~/.gemini/oasis/`，可用 `AGY_OASIS_HOME` 更改路径。
+- **专注卡**只展示日期、专注时长和对话轮次。CSV 和 JSON 请求导出可能包含会话 ID、请求 ID、模型名称、时间戳和估算费用，分享前请先检查。
+- **WebDAV 配置同步和用量同步**默认关闭。启用后，数据可能复制到指定的文件夹或服务器。调用 AI 服务或远程代理时，文本可能发送给已配置的服务提供方。
+- Oasis 默认跟随**宿主语言与深浅色模式**。宿主主题和翻译需主动开启（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`）。安装使用插件目录，保留原有的 `app.asar`。
 
-1. **只读宿主数据**：Antigravity 会话库严格只读打开（无 WAL 时 `?mode=ro&immutable=1`；有 WAL 时在临时目录执行 `<= 64 MiB` 原子只读快照）。
-2. **零宿主篡改**：绝不修改 `app.asar`，绝不读写 `~/.gemini/config/config.json`，绝不调用受限 Language Server 写入 RPC。
-3. **本机最小权限**：Sidecar 仅绑定 `127.0.0.1`，敏感接口通过 `crypto.timingSafeEqual` 校验 `X-Sidecar-Token`；`server_info.json`、`hooks.sock`、`udp.port`、`spool.jsonl`、`oasis.db` 均采用 `0600` 权限（目录 `0700`）。
-4. **严格输入与路径沙箱**：全量 Zod 校验、`realpath` 禁闭 + `O_NOFOLLOW` 防 TOCTOU、零 `eval` / `new Function` / 非受信任 `innerHTML`；凭据仅存 OS 密钥链。
+## 运行机制与扩展
 
----
+桌面端与 CLI 共享 `oasis.db`。本地 Sidecar 监听 `127.0.0.1`，接收六个生命周期 Hook 的事件。stdio MCP 桥接支持内联 `ui://oasis/card.html` 卡片。
+
+- **桌面端**读取 `~/.gemini/antigravity/` 下的 SQLite、Protobuf 和 `conversation_summaries.db`。原生 Hook 使用 `hooks.sock` 或 Windows 命名管道传输，也支持数据报与本机 UDP 回退。
+- **命令行**读取 `~/.gemini/antigravity-cli/` 和 T3、Orca 等 ACP 来源。桌面端关闭时，Hook 追加写入 `spool.jsonl`，MCP 进程可直接读取并处理。
+- **音频**在静音 3 秒后挂起 Web Audio。选用 macOS CoreAudio 时，音频引擎在静音 3.2 秒后暂停。
+- **扩展包**位于 `~/.gemini/oasis/packs/`，支持 `entity`、`sound`、`theme`、`scene` 和 `rules` 热重载。规则可设冷却时间和静默时段。内置伙伴包括 Nyx、Moss、Kanso、Lantern 和 Bonsai。
+- **工具**支持本地预览 `.xlsx`、`.csv`、`.docx` 与沙箱内的 HTML，以及会话分支、编辑重发和 Markdown 导出。
+- **连接**支持账号切换和系统凭据存储、HTTP `CONNECT`、`socks5` 和 `socks5h` 代理、SSH 远程任务、WSL2 CDP 中继、AI 服务（`openai`、`openai-responses`、`anthropic`、`gemini`）、Codex 和 Claude Code。
+- **界面语言**包括 `en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr` 和 `th`。
 
 ## 卸载与开发
 
@@ -172,10 +174,15 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 ./scripts/uninstall.sh --purge  # 彻底清除插件与本地数据
 ```
 
+```powershell
+.\scripts\uninstall.ps1         # 默认保留用户数据
+.\scripts\uninstall.ps1 -Purge  # 一并清除本地数据
+```
+
 ```bash
 npm run typecheck               # 全仓 TypeScript strict 类型检查
 npm run build:native            # 编译原生 C Hook 与 macOS CoreAudio 伴侣
-npm run build                   # 严格零外部依赖 esbuild 构建 -> dist/plugin/
+npm run build                   # 以严格模式构建 dist/plugin/
 npm run check:hygiene           # 检查代码行数上限、产物体积预算与 AGENTS.md 大小
 npm test                        # 运行全部自动化测试套件
 npm run validate:dist           # agy plugin validate ./dist/plugin --strict --json

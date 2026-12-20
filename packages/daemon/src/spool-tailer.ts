@@ -10,7 +10,7 @@ import {
   watch,
   type FSWatcher,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const MAX_READ_BYTES = 4 * 1024 * 1024;
 const DEFAULT_BASE_BACKOFF_MS = 1000;
@@ -71,11 +71,21 @@ export class SpoolTailer {
   }
 
   start(): void {
+    if (this.pollTimer) return;
     this.safeDrain();
     const spoolDir = dirname(this.spoolPath);
     try {
-      this.watcher = watch(spoolDir, { persistent: false }, (_eventType, filename) => {
-        if (!filename || filename === 'spool.jsonl') this.safeDrain();
+      const name = basename(this.spoolPath);
+      const watcher = watch(spoolDir, { persistent: false }, (_eventType, filename) => {
+        if (!filename || filename === name) this.safeDrain();
+      });
+      this.watcher = watcher;
+      // On macOS the descriptor limit can be reported after watch() returns.
+      // Keep the existing poller alive, even if this event follows a restart.
+      watcher.on('error', () => {
+        if (this.watcher !== watcher) return;
+        this.watcher = null;
+        try { watcher.close(); } catch {}
       });
     } catch {
       // Fallback to low-frequency stat polling

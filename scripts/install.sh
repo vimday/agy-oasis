@@ -4,7 +4,7 @@ set -euo pipefail
 # agy-oasis installer (macOS / Linux / WSL2)
 # Builds fresh bundles + native binaries, stops any running sidecar cleanly,
 # installs into ~/.gemini/config/plugins/agy-oasis/, upgrades hooks.json when
-# native C hook probe passes, and symlinks ~/.local/bin/agy-oasis.
+# native C hook probe passes, and writes executable CLI wrapper ~/.local/bin/agy-oasis.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -153,10 +153,11 @@ if [[ -x "${NATIVE_HOOK}" ]]; then
 fi
 
 # Rewrite manifest runtimes from bare `node` to the detected >=22.14.0 runtime so
-# Antigravity can launch the sidecar/MCP server even when agy-node is not on PATH.
+# Antigravity can launch the sidecar, MCP server, and JS hook fallback even when node is not on PATH.
 "${NODE_BIN}" -e '
   const fs = require("node:fs");
   const bin = process.argv[1];
+  const shellBin = /[^\w./:@+-]/.test(bin) ? "\x27" + bin.replace(/\x27/g, "\x27\\\x27\x27") + "\x27" : bin;
   for (const p of process.argv.slice(2)) {
     if (!fs.existsSync(p)) continue;
     const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
@@ -164,13 +165,19 @@ fi
     const fix = (o) => {
       if (!o || typeof o !== "object") return;
       if (Array.isArray(o)) { o.forEach(fix); return; }
-      if (o.command === "node") { o.command = bin; changed = true; }
+      if (o.command === "node") {
+        o.command = bin;
+        changed = true;
+      } else if (typeof o.command === "string" && /^node\s+/.test(o.command)) {
+        o.command = o.command.replace(/^node(?=\s)/, () => shellBin);
+        changed = true;
+      }
       Object.values(o).forEach(fix);
     };
     fix(cfg);
     if (changed) fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + "\n", "utf8");
   }
-' "${NODE_BIN}" "${STAGE_DIR}/mcp_config.json" "${STAGE_DIR}/sidecars/oasis/sidecar.json"
+' "${NODE_BIN}" "${STAGE_DIR}/mcp_config.json" "${STAGE_DIR}/sidecars/oasis/sidecar.json" "${STAGE_DIR}/hooks.json"
 
 stop_running_daemon
 
@@ -183,6 +190,14 @@ if [[ -d "${PLUGIN_DEST}" ]]; then
 fi
 
 if mv "${STAGE_DIR}" "${PLUGIN_DEST}"; then
+  if command -v agy >/dev/null 2>&1; then
+    if ! agy plugin validate "${PLUGIN_DEST}" --strict --json >/dev/null 2>&1; then
+      echo "[agy-oasis] Error: Plugin strict validation failed for ${PLUGIN_DEST}; rolling back..." >&2
+      rm -rf "${PLUGIN_DEST}"
+      [[ -n "${BACKUP_DIR}" && -d "${BACKUP_DIR}" ]] && mv "${BACKUP_DIR}" "${PLUGIN_DEST}"
+      exit 1
+    fi
+  fi
   [[ -n "${BACKUP_DIR}" ]] && rm -rf "${BACKUP_DIR}"
   rmdir "${OASIS_HOME}/staging" 2>/dev/null || true
   if [[ -f "${PLUGIN_DEST}/sidecars/oasis/sidecar.json" ]]; then

@@ -1,3 +1,6 @@
+export { ScenePicker } from './components/ScenePicker.js';
+export { SCENE_PICKER_STYLES } from './styles-scenes.js';
+export { OasisMark, IconChart, IconPalette, IconSpark, IconPane, IconVolume, IconMute } from './components/Icons.js';
 export { STUDIO_DESTINATIONS, normalizeStudioSection } from './navigation.js';
 export { OasisApp, OasisStudioApp, type OasisAppProps, type TranslatorFn } from './App.js';
 export { mountStudioUi } from './mount.js';
@@ -60,16 +63,63 @@ export type {
   ThemeParams,
 } from './types.js';
 
-const BOOT_WATCHDOG_SCRIPT = `(function(){
+interface BootCopy {
+  connecting: string;
+  retry: string;
+  failed: string;
+}
+
+const BOOT_COPY: Record<string, BootCopy> = {
+  en: { connecting: 'Connecting to sidecar…', retry: 'Retry', failed: 'Oasis Studio did not finish booting' },
+  'zh-CN': { connecting: '正在连接 Sidecar…', retry: '重试', failed: 'Oasis Studio 未能完成启动' },
+  'zh-TW': { connecting: '正在連線 Sidecar…', retry: '重試', failed: 'Oasis Studio 未能完成啟動' },
+  ja: { connecting: 'サイドカーに接続中…', retry: '再試行', failed: 'Oasis Studio の起動が完了しませんでした' },
+  ko: { connecting: '사이드카에 연결 중…', retry: '다시 시도', failed: 'Oasis Studio가 시작을 완료하지 못했습니다' },
+  fr: { connecting: 'Connexion au sidecar…', retry: 'Réessayer', failed: 'Oasis Studio n’a pas terminé son démarrage' },
+  de: { connecting: 'Verbindung zum Sidecar…', retry: 'Wiederholen', failed: 'Oasis Studio konnte nicht gestartet werden' },
+  es: { connecting: 'Conectando con el sidecar…', retry: 'Reintentar', failed: 'Oasis Studio no terminó de iniciarse' },
+  ru: { connecting: 'Подключение к sidecar…', retry: 'Повторить', failed: 'Oasis Studio не завершил запуск' },
+  vi: { connecting: 'Đang kết nối sidecar…', retry: 'Thử lại', failed: 'Oasis Studio chưa khởi động xong' },
+  'pt-BR': { connecting: 'Conectando ao sidecar…', retry: 'Tentar novamente', failed: 'Oasis Studio não concluiu a inicialização' },
+  tr: { connecting: 'Sidecar’a bağlanılıyor…', retry: 'Tekrar Dene', failed: 'Oasis Studio başlatılamadı' },
+  th: { connecting: 'กำลังเชื่อมต่อ sidecar…', retry: 'ลองใหม่', failed: 'Oasis Studio เริ่มทำงานไม่สำเร็จ' },
+};
+
+function resolveBootCopy(language?: string): BootCopy {
+  const raw = (language ?? '').trim();
+  if (BOOT_COPY[raw]) return BOOT_COPY[raw];
+  const low = raw.toLowerCase();
+  if (low.startsWith('zh')) return /tw|hk|mo|hant/.test(low) ? BOOT_COPY['zh-TW'] : BOOT_COPY['zh-CN'];
+  if (low.startsWith('pt')) return BOOT_COPY['pt-BR'];
+  return BOOT_COPY[low.split(/[-_]/)[0]] ?? BOOT_COPY.en;
+}
+
+function buildBootWatchdogScript(copy: BootCopy, allowNavigatorFallback: boolean): string {
+  return `(function(){
+  var copy = ${JSON.stringify(copy)};
+  if (${allowNavigatorFallback ? 'true' : 'false'}) {
+    var raw = String((document.documentElement && document.documentElement.lang) || '');
+    if (!raw || raw.toLowerCase() === 'en') raw = String((navigator && navigator.language) || 'en');
+    var low = raw.toLowerCase();
+    if (low.indexOf('zh') === 0) {
+      copy = /tw|hk|mo|hant/.test(low) ? ${JSON.stringify(BOOT_COPY['zh-TW'])} : ${JSON.stringify(BOOT_COPY['zh-CN'])};
+    } else if (low.indexOf('ja') === 0) copy = ${JSON.stringify(BOOT_COPY.ja)};
+    else if (low.indexOf('ko') === 0) copy = ${JSON.stringify(BOOT_COPY.ko)};
+    var msg0 = document.getElementById('oasis-boot-msg');
+    if (msg0 && !window.__OASIS_STUDIO_MOUNTED__) msg0.textContent = copy.connecting;
+    var btn0 = document.getElementById('oasis-boot-retry');
+    if (btn0) btn0.textContent = copy.retry;
+  }
   setTimeout(function(){
     if (window.__OASIS_STUDIO_MOUNTED__) return;
     var el = document.getElementById('oasis-boot-msg');
     if (!el) return;
-    el.textContent = 'Oasis Studio did not finish booting (protocol: ' + location.protocol + ').';
+    el.textContent = copy.failed + ' (' + location.protocol + ').';
     var btn = document.getElementById('oasis-boot-retry');
-    if (btn) { btn.style.display = 'inline-block'; btn.onclick = function(){ location.reload(); }; }
+    if (btn) { btn.textContent = copy.retry; btn.style.display = 'inline-block'; btn.onclick = function(){ location.reload(); }; }
   }, 4000);
 })();`;
+}
 
 /**
  * Generates the single-document Sidecar HTML shell:
@@ -83,6 +133,8 @@ export function renderStudioShellHtml(options: {
   inlineScript?: string;
 } = {}): string {
   const lang = /^[a-z]{2}(?:-[A-Z]{2})?$/.test(options.language ?? '') ? options.language! : 'en';
+  const copy = resolveBootCopy(lang);
+  const watchdogScript = buildBootWatchdogScript(copy, lang === 'en');
   const scriptTag = options.inlineScript
     ? `<script>${options.inlineScript.replace(/<\/script/gi, '<\\/script')}</script>`
     : `<script src="${options.scriptSrc ?? '/studio-ui.js'}"></script>`;
@@ -110,12 +162,13 @@ export function renderStudioShellHtml(options: {
       <div style="font-weight:600;letter-spacing:-.01em">Oasis</div>
       <div class="oasis-boot-bar"></div>
       <div class="oasis-boot-bar" style="max-width:140px;opacity:.6"></div>
-      <div id="oasis-boot-msg" style="font-size:11.5px;opacity:.65">Connecting to sidecar…</div>
-      <button id="oasis-boot-retry" class="oasis-boot-btn" type="button">Retry</button>
+      <div id="oasis-boot-msg" style="font-size:11.5px;opacity:.65">${copy.connecting}</div>
+      <button id="oasis-boot-retry" class="oasis-boot-btn" type="button">${copy.retry}</button>
     </div>
   </div>
   ${scriptTag}
-  <script>${BOOT_WATCHDOG_SCRIPT}</script>
+  <script>${watchdogScript}</script>
 </body>
 </html>`;
 }
+export { icons as STUDIO_PAGE_ICONS } from './components/StudioNavigation.js';

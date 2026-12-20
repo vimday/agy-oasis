@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
@@ -68,8 +69,8 @@ test('App and CLI merge against committed settings, including presets and sectio
   const { connect, paths } = fixture(t);
   const app = connect();
   const cli = connect();
-  assert.equal(app.settings.getConfig().scene, 'zen');
-  assert.equal(cli.settings.getConfig().scene, 'zen');
+  assert.equal(app.settings.getConfig().scene, 'studio');
+  assert.equal(cli.settings.getConfig().scene, 'studio');
   app.settings.updateConfig({ telemetry: { currency: 'CNY' }, theme: { params: { accentHue: 98 } } });
   cli.settings.applyScenePreset('stage');
   app.settings.updateConfig({ sensory: { pianoMelodyTrack: 'canon' } });
@@ -171,7 +172,7 @@ test('reload notifies Studio from SQLite without replaying stale commands, inval
     hub.attach(incoming, stream);
     incoming.emit('close');
     assert.equal(hub.size, 1, 'the completed GET leaves the SSE response open');
-    assert.equal(frames[0].payload.scene, 'zen');
+    assert.equal(frames[0].payload.scene, 'studio');
     cli.settings.applyScenePreset('stage');
     cli.settings.updateConfig({ sensory: { muted: true }, telemetry: { dailyGoalMinutes: 95 } });
     assert.equal((await post('/api/settings/reload', {})).status, 200);
@@ -251,7 +252,7 @@ test('Studio edits only its own simple rules and preserves advanced bindings and
   rulesEngine.setPacks(packs.getValidPacks('rules'));
   const hook = { v: 2, tsMs: Date.now(), hookEventName: 'PostToolUse', conversationId: 'scene-test' };
   hookReceiver.ingestObject({ ...hook, toolName: 'read_file' });
-  assert.equal(settings.getConfig().scene, 'zen');
+  assert.equal(settings.getConfig().scene, 'studio');
   hookReceiver.ingestObject({ ...hook, toolName: 'RUN_command' });
   assert.equal(settings.getConfig().scene, 'stage');
 });
@@ -633,4 +634,144 @@ test('session summaries distinguish unknown cost, partial totals and explicit ze
   const mixed = row([unknown, free, request('paid', ts, { costUsd: 0.21 })]);
   assert.equal(mixed.costStatus, 'partial');
   assert.equal(mixed.costUsd, 0.21);
+});
+
+test('a backfill and independently enabled sources enter shared focus once, even after the overlap window', (t) => {
+  const { connect } = fixture(t);
+  const app = connect(), cli = connect();
+  const one = new telemetry.FocusChronometer({ db: app.db });
+  const two = new telemetry.FocusChronometer({ db: cli.db });
+  const noon = +new Date(2026, 2, 4, 12);
+  const date = localKey(new Date(noon));
+  const backup = request('late', noon - 3_600_000);
+  app.db.upsertRequestEvents([request('new', noon), request('cli', noon - 1_800_000, { source: 'cli' }),
+    request('acp', noon - 900_000, { source: 'orca' })]);
+  assert.equal(one.seedFromDatabase({ includeCli: false, includeAcp: false }), 1);
+  cli.db.upsertRequestEvents([backup]);
+  assert.equal(two.seedFromDatabase({ includeCli: false, includeAcp: false }), 1);
+  assert.equal(one.seedFromDatabase({ includeCli: true, includeAcp: false }), 1);
+  cli.db.upsertRequestEvents([backup]);
+  assert.equal(two.seedFromDatabase(), 1);
+  assert.equal(one.seedFromDatabase(), 0);
+  assert.equal(app.db.getFocusDaily(date).turns, 4);
+  assert.equal(app.db.getFocusDaily(date).inputTokens, 120);
+});
+
+test('focus counts overlapping typing, hook and request time once across midnight and instances', (t) => {
+  const { connect } = fixture(t);
+  const app = connect(), cli = connect();
+  const a = new telemetry.FocusChronometer({ db: app.db });
+  const b = new telemetry.FocusChronometer({ db: cli.db });
+  const start = +new Date(2026, 2, 8, 23, 59, 30);
+  const end = start + 90_000;
+  const first = localKey(new Date(start)), last = localKey(new Date(end));
+  a.recordTypingBatch(4, 7, start);
+  a.recordHookActivity({ nowMs: end });
+  cli.db.upsertRequestEvents([request('a', start), request('b', end)]);
+  assert.equal(b.seedFromDatabase(), 2);
+  const yesterday = app.db.getFocusDaily(first), today = app.db.getFocusDaily(last);
+  assert.equal(yesterday.activeSeconds, 55);
+  assert.equal(today.activeSeconds, 60);
+  assert.equal(yesterday.hourly[first + '-23'].activeSeconds, 55);
+  assert.equal(today.hourly[last + '-00'].activeSeconds, 60);
+  assert.equal(yesterday.keystrokes, 4);
+  assert.equal(today.turns, 1);
+  assert.equal(a.getJournalStats(last).activeMinutes, 1);
+});
+
+test('focus migration keeps prior totals and still accepts unseen IDs in the legacy overlap', (t) => {
+  const { paths, connect } = fixture(t);
+  const ts = +new Date(2026, 2, 4, 12);
+  const date = localKey(new Date(ts));
+  fs.mkdirSync(path.dirname(paths.dbPath), { recursive: true });
+  const legacy = store.openSqliteDatabase(paths.dbPath);
+  try {
+    legacy.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at_ms INTEGER)');
+    for (const migration of store.OASIS_DB_MIGRATIONS.filter((m) => m.version <= 2)) {
+      legacy.exec(migration.sql);
+      legacy.prepare('INSERT INTO schema_migrations VALUES (?,?,?)').run(migration.version, migration.name, ts);
+    }
+    legacy.prepare('INSERT INTO settings VALUES (?,?,?)').run('focus_seed_cursor_v1',
+      JSON.stringify({ lastTsMs: ts, ids: ['b'], times: [ts] }), ts);
+    legacy.prepare('INSERT INTO focus_daily (date_key, turns, active_seconds, updated_at_ms) VALUES (?,?,?,?)')
+      .run(date, 2, 145, ts);
+    for (const [id, time] of [['a', ts - 120000], ['b', ts], ['c', ts - 500]]) {
+      legacy.prepare('INSERT INTO request_events (id,conversation_id,timestamp_ms) VALUES (?,?,?)').run(id, 'test', time);
+    }
+  } finally { legacy.close(); }
+  const { db } = connect();
+  const clock = new telemetry.FocusChronometer({ db });
+  assert.equal(clock.seedFromDatabase(), 1);
+  assert.equal(clock.seedFromDatabase(), 0);
+  assert.equal(db.getFocusDaily(date).turns, 3);
+  assert.equal(db.getFocusDaily(date).activeSeconds, 145);
+});
+
+test('focus progress and time roll back together, and a burst drains once without publishing activity intervals', (t) => {
+  const { connect } = fixture(t);
+  const { db } = connect();
+  const ts = +new Date(2026, 2, 4, 12);
+  const clock = new telemetry.FocusChronometer({ db });
+  db.upsertRequestEvents(Array.from({ length: 2250 }, (_, i) => request('burst-' + i, ts + 10 * i)));
+  const persist = db.upsertFocusDaily.bind(db);
+  db.upsertFocusDaily = () => { throw new Error('interrupted update'); };
+  assert.throws(() => clock.seedFromDatabase(), /interrupted update/);
+  db.upsertFocusDaily = persist;
+  assert.equal(db.listFocusDaily().length, 0);
+  assert.equal(clock.getJournalStats(localKey(new Date(ts))).sessionsCount, 0);
+  assert.equal(clock.seedFromDatabase(), 2250);
+  assert.equal(clock.seedFromDatabase(), 0);
+  const [day] = db.listFocusDaily();
+  assert.equal(day.turns, 2250);
+  assert.equal(day.activeSeconds, 47);
+  assert.doesNotMatch(JSON.stringify(day), /activeSpans/);
+});
+
+test('a failed directory watcher keeps one spool poller alive and cannot close a replacement', (t) => {
+  const dir = makeTempDir('oasis-tailer-');
+  const file = path.join(dir, 'events.jsonl');
+  const watchers = [], received = [];
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const watch = t.mock.method(fs, 'watch', () => {
+    const watcher = Object.assign(new EventEmitter(), { close: t.mock.fn() });
+    watchers.push(watcher);
+    return watcher;
+  });
+  const tailer = new daemon.SpoolTailer(file, (lines) => received.push(...lines));
+  t.after(() => {
+    tailer.close();
+    watch.mock.restore();
+    syncBuiltinESMExports();
+    rmTempDir(dir);
+  });
+  syncBuiltinESMExports();
+  tailer.start();
+  tailer.start();
+  assert.equal(watchers.length, 1);
+  watchers[0].emit('error', Object.assign(new Error('watch limit'), { code: 'EMFILE' }));
+  assert.equal(watchers[0].close.mock.callCount(), 1);
+  fs.writeFileSync(file, 'once\n');
+  t.mock.timers.tick(1500);
+  assert.deepEqual(received, ['once']);
+  tailer.close();
+  tailer.start();
+  watchers[0].emit('error', new Error('late error'));
+  assert.equal(watchers[1].close.mock.callCount(), 0);
+  tailer.close();
+  fs.writeFileSync(file, 'pending\n');
+  t.mock.timers.tick(3000);
+  assert.deepEqual(received, ['once']);
+});
+
+test('large daily cache totals retain their value across SQLite batches', (t) => {
+  const { connect } = fixture(t);
+  const { db } = connect();
+  const now = new Date(2026, 3, 1, 12);
+  const clock = new telemetry.FocusChronometer({ db });
+  for (let batch = 0; batch < 3; batch++) {
+    db.upsertRequestEvents(Array.from({ length: 750 }, (_, i) =>
+      request('large-' + batch + '-' + i, +now + 1000 * (batch * 750 + i), { cacheReadTokens: 1_000_000 })));
+    assert.equal(clock.seedFromDatabase(), 750);
+  }
+  assert.equal(db.getFocusDaily(localKey(now)).cacheTokens, 2_250_000_000);
 });

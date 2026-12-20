@@ -228,6 +228,7 @@ export class StageRuntime {
   patchConfig(patch: OasisConfigPatch): void { void applyStageSettings(this.runtimeCtx, patch); }
   setScene(scene: ScenePreset): void { void applyStageSettings(this.runtimeCtx, scene); }
   toggleMute(): void {
+    if (this.state.config.sensory.autoMuteOnMirror && this.state.isScreenMirrored) return;
     const { acousticEngine, muted } = this.state.config.sensory;
     this.patchConfig({ sensory: acousticEngine === 'off' ? { acousticEngine: 'felt', muted: false } : { muted: !muted } });
   }

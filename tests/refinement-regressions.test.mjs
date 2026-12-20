@@ -323,7 +323,8 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
     assert.ok(studioUi.STUDIO_CSS.includes('--oasis-theme-r-md'));
     assert.ok(studioUi.STUDIO_CSS.includes('--oasis-ok: var(--success'));
     assert.ok(studioUi.STUDIO_CSS.includes('.oasis-rail-item:focus-visible'));
-    assert.ok(stageUi.POPOVER_CSS.includes('var(--success,#10b981)'));
+    assert.ok(stageUi.POPOVER_CSS.includes('.oasis-scene-dot') && stageUi.POPOVER_CSS.includes('var(--oasis-accent)'));
+    assert.ok(stageUi.POPOVER_CSS.includes('prefers-reduced-motion'));
     assert.ok(stageUi.HUD_CSS.includes('prefers-reduced-motion'));
     assert.ok(stageUi.NATIVE_PAGE_CSS.includes('var(--oasis-theme-card-shadow'));
 

@@ -108,26 +108,63 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
   });
 
   describe('OasisConfig & Scene Presets', () => {
-    it('constructs default Zen config with quiet zero-clutter defaults', () => {
+    it('constructs Quiet Luxury Studio default matching OasisConfigSchema.parse({}) and preserves Zen preset', () => {
       const cfg = protocol.createDefaultOasisConfig();
+      const parsed = protocol.OasisConfigSchema.parse({});
+      assert.deepEqual(cfg, parsed);
       assert.equal(cfg.version, 2);
-      assert.equal(cfg.scene, 'zen');
+      assert.equal(cfg.scene, 'studio');
+      // Non-invasive invariants
       assert.equal(cfg.theme.applyToHost, false);
       assert.equal(cfg.theme.enabled, false);
-      assert.equal(cfg.theme.borderBeamEnabled, false);
-      assert.equal(cfg.theme.sidebarBeamStyle, 'off');
-      assert.equal(cfg.theme.perimeterRingEnabled, false);
-      assert.equal(cfg.sensory.entityMode, 'off');
-      assert.equal(cfg.sensory.pianoMode, 'off');
-      assert.equal(cfg.sensory.acousticEngine, 'off');
+      assert.equal(cfg.theme.params.mode, 'auto');
+      assert.equal(cfg.locale.locale, 'auto');
+      assert.equal(cfg.locale.translateHostUi, false);
+      assert.equal(cfg.sensory.fpsCap, 0);
       assert.equal(cfg.sensory.muted, true);
+      // Mist-aligned OKLCH defaults
+      assert.equal(cfg.theme.params.surfaceHue, 86);
+      assert.equal(cfg.theme.params.surfaceChroma, 0.011);
+      assert.equal(cfg.theme.params.baseL, 0.958);
+      assert.equal(cfg.theme.params.stepDeltaL, 0.026);
+      assert.equal(cfg.theme.params.accentHue, 186);
+      assert.equal(cfg.theme.params.accentChroma, 0.095);
+      assert.equal(cfg.theme.params.warmth, 0.14);
+      // Curated Studio defaults
+      assert.equal(cfg.theme.borderBeamEnabled, false);
+      assert.equal(cfg.theme.sidebarBeamStyle, 'sweep');
+      assert.equal(cfg.theme.perimeterRingEnabled, true);
+      assert.equal(cfg.sensory.entityMode, 'instrument');
+      assert.equal(cfg.sensory.instrumentArchetype, 'progress-orb');
+      assert.equal(cfg.sensory.pianoMode, 'pulse');
+      assert.equal(cfg.sensory.acousticEngine, 'felt');
+      assert.equal(cfg.sensory.volume, 0.45);
+      assert.equal(cfg.sensory.pianoTypingMode, 'melody');
+      assert.equal(cfg.sensory.pianoMelodyTrack, 'nocturne');
       assert.equal(cfg.sensory.socialTheater, false);
       assert.equal(cfg.sensory.terrariumProps, false);
       assert.equal(cfg.sensory.crowns, false);
+      assert.equal(cfg.telemetry.hudShowCtx, true);
+      assert.equal(cfg.telemetry.hudShowQuota, true);
+      assert.equal(cfg.telemetry.hudShowSpeed, true);
       assert.equal(cfg.telemetry.hudShowGitBar, false);
+
+      // Explicit Zen preset remains quiet zero-clutter
+      const zen = protocol.createDefaultOasisConfig('zen');
+      assert.equal(zen.scene, 'zen');
+      assert.equal(zen.theme.applyToHost, false);
+      assert.equal(zen.theme.borderBeamEnabled, false);
+      assert.equal(zen.theme.sidebarBeamStyle, 'off');
+      assert.equal(zen.theme.perimeterRingEnabled, false);
+      assert.equal(zen.sensory.entityMode, 'off');
+      assert.equal(zen.sensory.pianoMode, 'off');
+      assert.equal(zen.sensory.acousticEngine, 'off');
+      assert.equal(zen.sensory.muted, true);
+      assert.equal(zen.telemetry.hudShowSpeed, false);
+      assert.equal(zen.telemetry.hudShowGitBar, false);
     });
 
-    it('applies Studio and Stage presets cleanly without losing unrelated settings', () => {
+    it('applies Studio, Stage, and Zen presets cleanly without losing unrelated settings', () => {
       const base = protocol.OasisConfigSchema.parse({
         telemetry: { currency: 'JPY', dailyGoalMinutes: 180 },
       });
@@ -140,12 +177,15 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(studio.theme.sidebarBeamStyle, 'sweep');
       assert.equal(studio.sensory.pianoMode, 'pulse');
       assert.equal(studio.sensory.entityMode, 'instrument');
-      assert.equal(studio.sensory.acousticEngine, 'off');
+      assert.equal(studio.sensory.instrumentArchetype, 'progress-orb');
+      assert.equal(studio.sensory.acousticEngine, 'felt');
+      assert.equal(studio.sensory.muted, true);
       assert.equal(studio.sensory.terrariumProps, false);
       assert.equal(studio.sensory.crowns, false);
       assert.equal(studio.sensory.socialTheater, false);
       assert.equal(studio.telemetry.currency, 'JPY');
-      assert.equal(studio.telemetry.hudShowGitBar, true);
+      assert.equal(studio.telemetry.hudShowSpeed, true);
+      assert.equal(studio.telemetry.hudShowGitBar, false);
 
       const stage = protocol.applyScenePreset(studio, 'stage');
       assert.equal(stage.scene, 'stage');
@@ -153,6 +193,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(stage.sensory.pianoMode, 'piano');
       assert.equal(stage.sensory.entityMode, 'companion');
       assert.equal(stage.sensory.acousticEngine, 'felt');
+      assert.equal(stage.sensory.muted, false);
       assert.equal(stage.theme.borderBeamEnabled, true);
       assert.equal(stage.theme.sidebarBeamStyle, 'pulse-outside');
       assert.equal(stage.theme.perimeterRingEnabled, true);
@@ -160,6 +201,12 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(stage.sensory.terrariumProps, true);
       assert.equal(stage.sensory.crowns, false);
       assert.equal(stage.telemetry.dailyGoalMinutes, 180);
+
+      const zen = protocol.applyScenePreset(stage, 'zen');
+      assert.equal(zen.scene, 'zen');
+      assert.equal(zen.sensory.acousticEngine, 'off');
+      assert.equal(zen.sensory.muted, true);
+      assert.equal(zen.telemetry.dailyGoalMinutes, 180);
     });
 
     it('validates all 13 locales, 14 theme presets, 6 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {

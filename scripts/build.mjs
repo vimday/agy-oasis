@@ -106,6 +106,8 @@ const NODE_COMMON = {
   metafile: true, external: ['node:*'], logLevel: 'warning',
 };
 const BROWSER_COMMON = {
+  // Localized Studio assets are served as UTF-8. Avoid doubling the size of CJK text.
+  charset: 'utf8',
   bundle: true, platform: 'browser', target: ['chrome126', 'es2023'],
   jsx: 'automatic', jsxImportSource: 'preact', sourcemap: false, minify: true,
   metafile: true, logLevel: 'warning',

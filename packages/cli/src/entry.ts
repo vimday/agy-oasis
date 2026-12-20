@@ -53,11 +53,12 @@ export async function runCli(
     io.stdout(`${OASIS_PROTOCOL_VERSION}\n`);
     return 0;
   }
+  const columns = io.terminal?.columns || Number(io.env?.COLUMNS) || 80;
   const help = flags.has('--help') || flags.has('-h') || positional[0] === 'help';
   if (positional[0] === 'help') positional.shift();
   const [cmd, ...rest] = positional;
   if (!cmd && (help || argv.length === 0)) {
-    io.stdout(overviewHelp());
+    io.stdout(overviewHelp(columns));
     return 0;
   }
   const command = getCommand(cmd);
@@ -67,7 +68,7 @@ export async function runCli(
     return 1;
   }
   if (help) {
-    io.stdout(commandHelp(cmd, command));
+    io.stdout(commandHelp(cmd, command, columns));
     return 0;
   }
   const invalid = (message: string): number => {

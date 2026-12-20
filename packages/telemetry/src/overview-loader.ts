@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { OverviewSubagent, OverviewTaskState } from '@agy-oasis/protocol';
 import type { OasisDb, StoredRequestEvent } from '@agy-oasis/store';
 import { isAuxiliaryRequest } from './anomalies.js';
-import { readChildSubagentsForParent } from './conversation-summaries.js';
+import { readChildSubagentsForParent, type ReadChildSubagentsOptions } from './conversation-summaries.js';
 import { synthesizeOverviewTaskState, type LiveExecutionState } from './progress.js';
 import { readConversationDatabase, type DecodedConversationDb } from './ro-sqlite.js';
 import {
@@ -24,6 +24,7 @@ export interface ConversationOverviewLiveOptions {
   hasError?: boolean;
   liveToolName?: string | null;
   subagents?: OverviewSubagent[];
+  liveChildren?: ReadChildSubagentsOptions['liveChildren'];
   dataDirs?: readonly string[];
   unreadCount?: number;
   maxTranscriptBytes?: number;
@@ -227,7 +228,9 @@ export function readConversationOverview(
   const maxBytes = liveOpts.maxTranscriptBytes ?? DEFAULT_MAX_TRANSCRIPT_BYTES;
   const { steps, database } = loadOverviewDiskData(appDataDir, conversationId, maxBytes, Boolean(liveOpts.force));
   const isRunning = liveOpts.isRunning ?? (liveOpts.execution?.status === 2 || liveOpts.execution?.status === 4);
-  const dbChildren = readChildSubagentsForParent(resolveSummaryDataDirs(appDataDir, liveOpts.dataDirs), conversationId);
+  const dbChildren = readChildSubagentsForParent(resolveSummaryDataDirs(appDataDir, liveOpts.dataDirs), conversationId, {
+    liveChildren: liveOpts.liveChildren,
+  });
   let subagents: OverviewSubagent[];
   if (dbChildren.length > 0) {
     const seen = new Set(dbChildren.map((s) => s.id));

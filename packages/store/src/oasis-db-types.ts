@@ -61,6 +61,9 @@ export interface StoredAccountTimelineEntry {
   sinceMs: number;
 }
 
+export type FocusRequest = Pick<StoredRequestEvent,
+  'id' | 'conversationId' | 'timestampMs' | 'inputTokens' | 'cacheReadTokens' | 'outputTokens'>;
+
 export interface StoredFocusDaily {
   dateKey: string;
   keystrokes: number;
@@ -77,6 +80,7 @@ export interface StoredFocusDaily {
     cacheTokens: number;
     outputTokens: number;
     activeSeconds: number;
+    activeSpans?: [number, number][];
     turns: number;
   }>;
   updatedAtMs: number;

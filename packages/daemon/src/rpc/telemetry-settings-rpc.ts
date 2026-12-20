@@ -16,12 +16,13 @@ import {
   estimateCost,
   listWorkspaceBranches,
   readConversationOverview,
+  readConversationSummaries,
   readGitWorkspaceState,
   switchWorkspaceBranch,
 } from '@agy-oasis/telemetry';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
 import { formatLocalDateKey } from '../mcp-focus-recap.js';
-import { isSessionActive } from '../session-state.js';
+import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
 import { buildConversations, countActiveSubagents } from './session-metrics.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
@@ -138,13 +139,18 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   registerTypedRpc(registry, 'telemetry.getOverview', ({ conversationId }): OverviewTaskState => {
     const cfg = deps.settings.getConfig().telemetry;
     if (!cfg.enabled) return OverviewTaskStateSchema.parse({ conversationId });
-    const live = deps.hookReceiver.getLiveSessions(cfg).find((s) => s.conversationId === conversationId);
+    const sessions = deps.hookReceiver.getLiveSessions(cfg);
+    const live = sessions.find((s) => s.conversationId === conversationId);
+    const dataDirs = sessionDataDirs(deps.paths, deps.aggregator, cfg);
+    const summary = readConversationSummaries(dataDirs).get(conversationId);
+    const { orbMode, isActive, isWaitingUser } = sessionState(live, undefined, summary, Date.now());
     const baseOverview = readConversationOverview(deps.paths.appDataDir, conversationId, {
-      isRunning: Boolean(live && isSessionActive(live.orbMode) && live.orbMode !== 'breathing'),
-      isWaitingUser: live?.orbMode === 'breathing',
-      hasError: Boolean(live?.lastError),
+      isRunning: isActive && !isWaitingUser,
+      isWaitingUser,
+      liveChildren: liveChildStates(sessions),
+      hasError: Boolean(live?.lastError) || orbMode === 'error',
       liveToolName: live?.lastToolName ?? null,
-      dataDirs: cfg.includeCli ? [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean) : [deps.paths.appDataDir],
+      dataDirs,
     });
     const seen = new Set(baseOverview.subagents.map((s) => s.id));
     const workerSubs = deps.db
@@ -153,7 +159,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
       .map((w) => ({
         id: w.workerId,
         name: w.label || w.backend,
-        status: (w.status === 'running' ? 'running' : w.status === 'failed' ? 'error' : 'done') as 'running' | 'waiting' | 'done' | 'error',
+        status: workerStatus(w.status),
         tokens: 0,
       }));
     return workerSubs.length ? { ...baseOverview, subagents: [...baseOverview.subagents, ...workerSubs] } : baseOverview;

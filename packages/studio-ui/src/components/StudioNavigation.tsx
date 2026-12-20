@@ -1,13 +1,15 @@
-import { useId, useRef, useState } from 'preact/hooks';
+import type { RefObject } from 'preact';
+import { getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { StudioSessionItem } from '../types.js';
 import type { TranslatorFn } from '../App.js';
-import { findPages, isSetting, STUDIO_DESTINATIONS, type StudioPage } from '../navigation.js';
+import { findPages, matchFeature, type SearchFeature, GROUP_LABELS, isSetting, STUDIO_DESTINATIONS, type StudioPage } from '../navigation.js';
 import {
   IconChart, IconCpu, IconFile, IconGlobe, IconHeart, IconKey, IconOrbit, IconPalette,
   IconSliders, IconSpark, IconSync, OasisMark, IconPack, IconRules,
 } from './Icons.js';
 
-const icons = {
+export const icons = {
   live: IconOrbit, stats: IconChart, atelier: IconPalette, stage: IconSpark,
   general: IconSliders, accounts: IconKey, proxy: IconGlobe, sync: IconSync, ai: IconCpu,
   preview: IconFile, health: IconHeart, packs: IconPack, rules: IconRules,
@@ -21,28 +23,53 @@ interface Props {
 
 interface SearchProps extends Props {
   sessions: StudioSessionItem[];
+  input: RefObject<HTMLInputElement>;
+  jump: (feature: SearchFeature) => void;
+  paused: boolean;
+  hasCalendar: boolean;
+  revealPreset: (id: ThemePresetId) => void;
   reveal: (id: string) => void;
 }
 
-export function PageSearch({ t, navigate, sessions, reveal }: SearchProps) {
+export function PageSearch({ t, navigate, jump, paused, hasCalendar, sessions, reveal, input, revealPreset }: SearchProps) {
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
+  const [selection, setSelection] = useState<string | null>(null);
   const listId = useId();
   const open = Boolean(query.trim());
   const words = query.toLowerCase().trim().split(/\s+/);
+  const feature = open ? matchFeature(query, t) : undefined;
   const pages = open ? findPages(query, t) : [];
   const results = open ? sessions.filter((s) => {
     const text = [s.title, s.model, s.source, s.conversationId].join(' ').toLowerCase();
     return words.every((word) => text.includes(word));
   }).slice(0, 6) : [];
+  const themes = open ? getPresetMeta().filter(({ id, name, zhName }) => {
+    const text = [id, name, zhName, t(`oasis.theme.${id}`)].join(' ').toLowerCase();
+    return words.every((word) => text.includes(word));
+  }).slice(0, 5) : [];
   const matches = [
-    ...pages.map(({ id, labelKey }) => ({ id, Icon: icons[id], label: t(labelKey), hint: '', go: () => navigate(id) })),
-    ...results.map((s, index) => ({ id: 'session-' + index, Icon: IconOrbit, label: s.title || s.conversationId,
+    ...pages.map(({ id, labelKey, group }) => {
+      const action = feature?.page === id && !(id === 'live' && paused || id === 'stats' && !hasCalendar) ? feature : null;
+      return { id, preview: undefined, Icon: icons[id], label: t(action?.key ?? labelKey),
+        hint: t(action ? labelKey : GROUP_LABELS[group]), go: () => action ? jump(action) : navigate(id) };
+    }),
+    ...themes.map(({ id, preview }) => ({ id: 'theme-' + id, Icon: IconPalette, label: t(`oasis.theme.${id}`),
+      hint: t('oasis.studio.appearance') + ' · ' + id, preview, go: () => revealPreset(id) })),
+    ...results.map((s, index) => ({ id: 'session-' + index, identity: 'session:' + s.conversationId, preview: undefined, Icon: IconOrbit, label: s.title || s.conversationId,
       hint: s.source.toUpperCase() + ' · ' + s.model, go: () => reveal(s.conversationId) })),
   ];
-  const current = matches[index];
-  const reset = () => { setQuery(''); setIndex(0); };
+  const queryKey = query.trim().toLowerCase();
+  const rank = (item: typeof matches[number]) => item.id === 'theme-' + queryKey || item.label.toLowerCase() === queryKey ? 0 :
+    item.label.toLowerCase().startsWith(queryKey) ? 1 : 2;
+  matches.sort((a, b) => rank(a) - rank(b));
+  // Keep keyboard selection on its original session across live reordering.
+  const identity = (item: typeof matches[number]) => 'identity' in item ? item.identity : item.id;
+  const cursor = selection === null ? 0 : matches.findIndex((item) => identity(item) === selection);
+  const current = matches[cursor];
+  useLayoutEffect(() => {
+    if (current && selection === null) setSelection(identity(current));
+  }, [current, selection]);
+  const reset = () => { setQuery(''); setSelection(null); };
   const select = (item: typeof matches[number]) => {
     reset();
     item.go();
@@ -53,11 +80,11 @@ export function PageSearch({ t, navigate, sessions, reveal }: SearchProps) {
         <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.4" />
         <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
       </svg>
-      <input ref={input} class="oasis-input" role="combobox" aria-autocomplete="list" autoComplete="off"
+      <input ref={input} class="oasis-input" role="combobox" aria-keyshortcuts="/" aria-autocomplete="list" autoComplete="off"
         aria-label={t('oasis.studio.searchAll')} placeholder={t('oasis.studio.searchAll')} value={query}
         aria-controls={open ? listId : undefined} aria-expanded={open}
         aria-activedescendant={current ? `${listId}-${current.id}` : undefined}
-        onInput={(e) => { setQuery(e.currentTarget.value); setIndex(0); }}
+        onInput={(e) => { setQuery(e.currentTarget.value); setSelection(null); }}
         onBlur={reset}
         onKeyDown={(e) => {
           if (e.isComposing || e.keyCode === 229) return;
@@ -67,12 +94,14 @@ export function PageSearch({ t, navigate, sessions, reveal }: SearchProps) {
             e.preventDefault(); select(current);
           } else if (matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
             e.preventDefault();
-            const next = (index + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
-            setIndex(next);
+            const next = e.key === 'ArrowDown' ? (cursor + 1) % matches.length :
+              (Math.max(0, cursor) + matches.length - 1) % matches.length;
+            setSelection(identity(matches[next]));
             input.current?.parentElement?.querySelectorAll('[role="option"]')[next]?.scrollIntoView({ block: 'nearest' });
           }
         }}
       />
+      {!query && <kbd aria-hidden="true">/</kbd>}
       {query && <button type="button" class="oasis-search-clear" tabIndex={-1}
         aria-label={t('oasis.action.clearSearch')} onMouseDown={(e) => e.preventDefault()}
         onClick={() => { reset(); input.current?.focus(); }}>×</button>}
@@ -82,9 +111,11 @@ export function PageSearch({ t, navigate, sessions, reveal }: SearchProps) {
           {matches.map((item, i) => {
             const { id, Icon, label, hint } = item;
             return (
-              <div id={`${listId}-${id}`} key={id} role="option" aria-selected={index === i}
+              <div id={`${listId}-${id}`} key={id} role="option" aria-selected={cursor === i}
                 onMouseDown={(e) => e.preventDefault()} onClick={() => select(item)}>
-                <Icon /><div class="oasis-match-label"><span>{label}</span>{hint && <small>{hint}</small>}</div>
+                {item.preview
+                  ? <span class="oasis-search-chip" style={{ background: item.preview.s1, color: item.preview.primary }} />
+                  : <Icon />}<div class="oasis-match-label"><span>{label}</span>{hint && <small>{hint}</small>}</div>
               </div>
             );
           })}
@@ -95,9 +126,13 @@ export function PageSearch({ t, navigate, sessions, reveal }: SearchProps) {
 }
 
 const primary = STUDIO_DESTINATIONS.filter(({ id }) => !isSetting(id));
-const settings = STUDIO_DESTINATIONS.filter(({ id }) => isSetting(id));
+const sections = (['tools', 'connections', 'settings'] as const).map((group) => ({
+  group, items: STUDIO_DESTINATIONS.filter((p) => p.group === group),
+}));
 
 export function StudioNavigation({ page, navigate, t }: Props) {
+  const lastSetting = useRef<StudioPage>('general');
+  if (isSetting(page)) lastSetting.current = page;
   const item = ({ id, labelKey }: typeof STUDIO_DESTINATIONS[number]) => {
     const Icon = icons[id];
     return (
@@ -112,22 +147,29 @@ export function StudioNavigation({ page, navigate, t }: Props) {
   return (
     <nav class="oasis-rail" aria-label={t('oasis.nav.studio')}>
       <div class="oasis-brand"><OasisMark size={29} />Oasis</div>
+      <div class="oasis-nav-label">{t(GROUP_LABELS.work)}</div>
       <div class="oasis-nav">
         {primary.map(item)}
         <button class="oasis-rail-item oasis-settings-tab" type="button" data-page="more"
           title={t('oasis.tab.settings')} aria-current={isSetting(page) ? 'page' : undefined}
-          onClick={() => { if (!isSetting(page)) navigate('general'); }}>
+          onClick={() => { if (!isSetting(page)) navigate(lastSetting.current); }}>
           <IconSliders size={16} /><span>{t('oasis.tab.settings')}</span>
         </button>
       </div>
-      <div class="oasis-settings-list">
-        <div class="oasis-field-label">{t('oasis.tab.settings')}</div>
-        {settings.map(item)}
-      </div>
+      {sections.map(({ group, items }) => (
+        <div key={group} class="oasis-settings-list" role="group" aria-label={t(GROUP_LABELS[group])}>
+          <div class="oasis-nav-label">{t(GROUP_LABELS[group])}</div>
+          {items.map(item)}
+        </div>
+      ))}
       {isSetting(page) && (
         <select class="oasis-select oasis-settings-picker" value={page} aria-label={t('oasis.tab.settings')}
           onChange={(e) => navigate(e.currentTarget.value as StudioPage)}>
-          {settings.map(({ id, labelKey }) => <option value={id} key={id}>{t(labelKey)}</option>)}
+          {sections.map(({ group, items }) => (
+            <optgroup key={group} label={t(GROUP_LABELS[group])}>
+              {items.map(({ id, labelKey }) => <option value={id} key={id}>{t(labelKey)}</option>)}
+            </optgroup>
+          ))}
         </select>
       )}
     </nav>

@@ -204,11 +204,13 @@ test('a scene already in use cannot reset custom sound or piano settings on a re
   t.after(restore);
   const group = root.by('aria-label', tEn('oasis.scene'));
   const buttons = group.all((el) => el.tagName === 'button');
-  await buttons[0].fire('click');
-  await buttons[1].fire('click');
+  // Default snapshot starts in 'studio' (buttons[1]); clicking it is a no-op, transitioning to 'zen' (buttons[0]) fires once.
   assert.equal(buttons[1].getAttribute('aria-pressed'), 'true');
   await buttons[1].fire('click');
-  assert.deepEqual(changes, ['studio']);
+  await buttons[0].fire('click');
+  assert.equal(buttons[0].getAttribute('aria-pressed'), 'true');
+  await buttons[0].fire('click');
+  assert.deepEqual(changes, ['zen']);
 });
 
 test('a silent EventSource falls back to one poll at a time and ignores late snapshots on disposal', async (t) => {
@@ -407,7 +409,7 @@ test('Usage Explorer sorts requests, exports filtered CSV/JSON, and renders spar
   assert.match(rowModels()[0], /Beta-Mid-HugeTokens/);
   sort.value = 'tps';
   await sort.fire('change');
-  assert.match(rowModels()[0], /Beta-Mid-HugeTokens/);
+  assert.match(rowModels()[0], /Alpha-Old-Expensive/);
   const dashedGuides = root.all((el) => el.tagName === 'line' && el.getAttribute('stroke-dasharray') === '2 3');
   assert.equal(dashedGuides.length, 4);
   const slider = root.all((el) => el.getAttribute('role') === 'slider')[0];
@@ -429,4 +431,58 @@ test('Usage Explorer sorts requests, exports filtered CSV/JSON, and renders spar
   assert.equal(blobs.length, 2);
   assert.match(await blobs[0].text(), /^id,timestamp,source,model,modelId,/);
   assert.equal(JSON.parse(await blobs[1].text()).length, 3);
+});
+
+test('Studio groups each destination once and remembers the last sidecar settings page', async (t) => {
+  const restore = installDocument();
+  const root = mount(t, 'live');
+  t.after(restore);
+  assert.equal(root.all((n) => n.getAttribute('class') === 'oasis-nav-label').length, 4);
+  for (const { id } of STUDIO_DESTINATIONS) {
+    assert.equal(root.all((n) => n.getAttribute('data-page') === id).length, 1, id);
+  }
+  await root.by('data-page', 'proxy').fire('click');
+  assert.equal(root.all((n) => n.tagName === 'optgroup').length, 3);
+  await root.by('data-page', 'live').fire('click');
+  await root.by('data-page', 'more').fire('click');
+  assert.ok(root.by('data-section', 'proxy'));
+  assert.ok(findPages('导出 csv', tEn).some((p) => p.id === 'stats'));
+});
+
+test('search previews all 14 presets in place, writes only on confirmation and respects editable targets', async (t) => {
+  const restore = installDocument();
+  const writes = [];
+  const root = mount(t, 'live', { updateTheme: async (patch) => writes.push(patch) });
+  t.after(restore);
+  const shell = root.by('class', 'oasis-shell');
+  const search = root.by('role', 'combobox');
+  let focused = 0;
+  search.focus = () => focused++;
+  await shell.fire('keydown', { key: '/', target: { closest: () => search } });
+  await shell.fire('keydown', { key: '/', isComposing: true });
+  await shell.fire('keydown', { key: '/', ctrlKey: true });
+  assert.equal(focused, 0);
+  await shell.fire('keydown', { key: '/' });
+  assert.equal(focused, 1);
+  async function preview(value, id) {
+    search.value = value;
+    await search.fire('input');
+    const current = root.by('id', search.getAttribute('aria-activedescendant'));
+    assert.ok(current?.by('class', 'oasis-search-chip'), value);
+    await search.fire('keydown', { key: 'Enter' });
+    assert.ok(root.by('data-section', 'atelier'));
+    assert.ok(root.by('class', 'oasis-preview-thread').textContent.includes('agy-oasis theme ' + id), id);
+    assert.equal(root.by('data-preset', createDefaultSnapshot().theme.preset).getAttribute('aria-pressed'), 'true');
+    assert.equal(writes.length, 0);
+  }
+  await preview('Tokyo Night', 'tokyonight');
+  const ids = root.all((e) => e.getAttribute('data-preset')).map((el) => el.getAttribute('data-preset'));
+  assert.equal(ids.length, 14);
+  for (const id of ids) await preview(id, id);
+  const dark = root.all((el) => el.getAttribute('role') === 'tab').find((el) => /dark/i.test(el.textContent));
+  await dark.fire('click');
+  assert.equal(root.by('data-preset', 'latte'), undefined);
+  await preview('拿铁柔光', 'latte');
+  await root.by('data-preset', 'latte').fire('click');
+  assert.deepEqual(writes.map((patch) => patch.preset), ['latte']);
 });

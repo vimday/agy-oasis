@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'preact/hooks';
-import { formatDurationMinutes, formatResetCountdown } from '@agy-oasis/protocol/browser';
+import { formatDurationMinutes } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
-import { useStudioApi } from '../studio-context.js';
 import type { StudioHostActions } from '../transport.js';
 import type { StudioSnapshot } from '../types.js';
-import { DualQuotaRing, quotaToneColor } from './DualQuotaRing.js';
-import { IconSync } from './Icons.js';
+import { useRef } from 'preact/hooks';
+import { useSearchTarget } from '../studio-context.js';
+import { QuotaCard } from './QuotaCard.js';
 import { SessionRowList } from './SessionRowList.js';
 import { FocusLandscape } from './FocusLandscape.js';
 import type { SessionView } from './view-state.js';
@@ -23,61 +22,11 @@ interface CompanionTabProps {
   t: TranslatorFn;
 }
 
-function pct(value: number | null) {
-  return value === null ? '—' : `${Math.round(value * 100)}%`;
-}
-
 export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentRgb, hostActions, view, setView, inspect, t }: CompanionTabProps) {
-  const studioApi = useStudioApi();
-  const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now);
-  const { quota, chronometer: focus, sessions } = snapshot;
-  const nextReset = Math.min(...quota.buckets.map((b) => Date.parse(b.resetTime ?? '')).filter((ms) => ms > now));
-
-  useEffect(() => {
-    if (!Number.isFinite(nextReset) || typeof document === 'undefined') return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const sync = () => {
-      clearTimeout(timer);
-      if (document.hidden) return;
-      const time = Date.now();
-      setNow(time);
-      if (time < nextReset) timer = setTimeout(sync, Math.min(30_000, nextReset - time));
-    };
-    sync();
-    document.addEventListener('visibilitychange', sync);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', sync); };
-  }, [nextReset]);
-
-  const refresh = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await studioApi.refreshQuota();
-      const fresh = await studioApi.getSnapshot();
-      onLocalPatch({ quota: fresh.quota });
-      setNow(Date.now());
-      if (!fresh.quota.updatedAt) onStatus(t('oasis.studio.quotaEmpty'));
-    } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.studio.unavailable'));
-    } finally { setBusy(false); }
-  };
+  const { chronometer: focus, sessions } = snapshot;
   const units = {
     d: t('oasis.time.daysShort'), h: t('oasis.time.hoursShort'), m: t('oasis.time.countdownMinutes'),
   };
-  const current = (b: typeof quota.buckets[number]) => Number.isFinite(b.remainingFraction) &&
-    !(b.resetTime && Date.parse(b.resetTime) <= now);
-  const rows = [
-    { id: '5h', value: quota.fiveHourRemaining, label: t('oasis.telemetry.quota5h'), tone: 'var(--oasis-accent)' },
-    { id: '7d', value: quota.sevenDayRemaining, label: t('oasis.telemetry.quota7d'), tone: 'var(--oasis-week)' },
-  ].map((r) => {
-    const matching = quota.buckets.filter((b) => b.window === r.id && b.remainingFraction === r.value);
-    const bucket = matching.find(current);
-    return { ...r, bucket, value: (matching.length && !bucket) || !Number.isFinite(r.value) ? null : r.value };
-  });
-  const [five, week] = rows.map((r) => r.value);
-  const pace = week === null ? null : quota.sevenDayPaceExpected;
-  const extra = quota.buckets.filter((b) => current(b) && !rows.some((r) => r.bucket === b));
   const status = (st: string) => {
     switch (st) {
       case 'idle': return t('oasis.status.idle');
@@ -92,54 +41,29 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
     }
   };
   const goal = Math.min(100, Math.round((focus.todayMinutes / Math.max(1, focus.dailyGoalMinutes)) * 100));
-  const active = sessions.filter((s) => s.orbState !== 'idle').length;
-  const displaySessions = view.active ? sessions.filter((s) => s.orbState !== 'idle') : sessions;
-  const noQuota = five === null && week === null && !extra.length;
+  const attention = sessions.filter((s) => s.orbState === 'waiting' ||
+    s.subagents.some((a) => a.status === 'waiting' || a.status === 'error'));
+  const attentionButton = useRef<HTMLButtonElement>(null);
+  useSearchTarget('oasis.studio.attention', () => {
+    attentionButton.current?.focus?.({ preventScroll: true });
+    attentionButton.current?.scrollIntoView?.({ block: 'nearest' });
+  });
+  const groups = {
+    all: sessions,
+    active: sessions.filter((s) => s.orbState !== 'idle' || s.subagents.some((a) => a.status === 'running')),
+    attention,
+  };
+  const filters = [
+    ['all', 'oasis.studio.all'],
+    ['active', 'oasis.status.active'],
+    ['attention', 'oasis.studio.attention'],
+  ] as const;
 
   return (
     <>
       <div class="oasis-overview">
-        <section class="oasis-card oasis-quota">
-          <div class="oasis-card-head">
-            <h3>{t('oasis.studio.quota')}</h3>
-            <div class="oasis-row">
-              {quota.accountLabel && quota.accountLabel.toLowerCase() !== 'unknown' &&
-                <span class="oasis-muted oasis-truncate" title={quota.accountLabel}>{quota.accountLabel}</span>}
-              <button type="button" class="oasis-icon-btn" disabled={busy} onClick={() => void refresh()}
-                aria-label={t('oasis.action.refresh')} title={quota.updatedAt
-                  ? t('oasis.popover.updatedAgo', undefined, { age: new Date(quota.updatedAt).toLocaleString() })
-                  : t('oasis.action.refresh')}>
-                <IconSync class={busy ? 'oasis-spin' : undefined} />
-              </button>
-            </div>
-          </div>
-          <div class="oasis-instrument">
-            <DualQuotaRing fiveHour={five} sevenDay={week} paceExpected={pace}
-              state={snapshot.activeOrbState} isDark={isDark} accentRgb={accentRgb} />
-            <div class="oasis-quota-values">
-              {noQuota ? <span class="oasis-muted">{t('oasis.studio.quotaEmpty')}</span> : rows.map((r) => {
-                const countdown = formatResetCountdown(r.bucket?.resetTime, now, units);
-                return (
-                  <div key={r.id} class="oasis-quota-row">
-                    <span class="oasis-legend-dot" style={{ background: quotaToneColor(r.value, r.tone) }} />
-                    <span>{r.label}</span>
-                    <strong>{pct(r.value)}</strong>
-                    {countdown && <small>{t('oasis.popover.resetsIn', undefined, { time: countdown })}</small>}
-                  </div>
-                );
-              })}
-              {pace !== null && <div class="oasis-quota-row oasis-muted">
-                <span class="oasis-legend-dot" style={{ background: 'var(--oasis-warn)' }} />
-                <span>{t('oasis.telemetry.paceMarker')}</span><span>{pct(pace)}</span>
-              </div>}
-            </div>
-          </div>
-          {extra.length > 0 && <div class="oasis-row">{extra.map((b) => (
-            <span key={b.id} class="oasis-pill" title={formatResetCountdown(b.resetTime, now, units) ?? ''}>
-              {b.group} {b.window} · {pct(b.remainingFraction)}
-            </span>
-          ))}</div>}
-        </section>
+        <QuotaCard snapshot={snapshot} t={t} isDark={isDark} accentRgb={accentRgb}
+          onLocalPatch={onLocalPatch} onStatus={onStatus} />
         <section class="oasis-card oasis-focus" title={snapshot.focusEnabled !== false && focus.terrariumLabel ? `${t('oasis.telemetry.terrarium')} · ${focus.terrariumStage}/5` : undefined}>
           <FocusLandscape stage={snapshot.focusEnabled === false ? 0 : focus.terrariumStage} dark={isDark} />
           <div class="oasis-focus-copy">
@@ -166,14 +90,20 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
       <section class="oasis-card oasis-sessions">
         <div class="oasis-card-head">
           <h3>{t('oasis.studio.sessions')}</h3>
-          {(sessions.length > 0 || view.active) && <div class="oasis-seg" role="group" aria-label={t('oasis.studio.sessions')}>
-            <button type="button" aria-pressed={!view.active} data-active={String(!view.active)}
-              onClick={() => setView({ active: false })}>{t('oasis.studio.all')} {sessions.length}</button>
-            <button type="button" aria-pressed={view.active} data-active={String(view.active)}
-              onClick={() => setView({ active: true })}>{t('oasis.status.active')} {active}</button>
-          </div>}
+          {(sessions.length > 0 || view.filter !== 'all') &&
+            <div class="oasis-seg oasis-session-filters" role="group" aria-label={t('oasis.studio.sessions')}>
+              {filters.map(([id, key]) => {
+                const selected = view.filter === id;
+                if (id === 'attention' && !selected && !attention.length) return null;
+                return <button key={id} type="button" ref={id === 'attention' ? attentionButton : undefined}
+                  aria-pressed={selected} data-filter={id} data-active={String(selected)}
+                  onClick={() => setView({ filter: id, reveal: false })}>
+                  {t(key)} <span>{groups[id].length}</span>
+                </button>;
+              })}
+            </div>}
         </div>
-        <SessionRowList sessions={displaySessions} view={view} setView={setView}
+        <SessionRowList sessions={groups[view.filter]} view={view} setView={setView}
           requests={snapshot.requests} inspect={inspect} currency={snapshot.currency} fxRates={snapshot.fxRates}
           localizeStatus={status} hostActions={hostActions} t={t} />
       </section>

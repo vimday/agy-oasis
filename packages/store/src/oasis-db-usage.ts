@@ -1,5 +1,5 @@
 import { mapRequestEventRow } from './oasis-db-rows.js';
-import type { StoredRequestEvent } from './oasis-db-types.js';
+import type { FocusRequest, StoredRequestEvent } from './oasis-db-types.js';
 import type { SqliteDatabase } from './sqlite-loader.js';
 
 export interface RequestFilter {
@@ -44,6 +44,22 @@ export function queryRequestEvents(db: SqliteDatabase, filter: RequestFilter) {
   }
   return db.prepare(`SELECT * FROM request_events ${where} ORDER BY timestamp_ms ${dir}, rowid ${dir}${pagination}`)
     .all(...params).map(mapRequestEventRow);
+}
+
+/** Keep filtered scans on pending rows. Otherwise SQLite can choose the entire source history. */
+export function pendingFocusRequests(db: SqliteDatabase, nowMs: number,
+  sources: Pick<RequestFilter, 'includeCli' | 'includeAcp'> = {}, limit = 1024,
+): FocusRequest[] {
+  const { where, params } = requestConditions({ startMs: 1, endMs: nowMs,
+    includeCli: sources.includeCli, includeAcp: sources.includeAcp });
+  return db.prepare(`
+    SELECT id, conversation_id, timestamp_ms, input_tokens, cache_read_tokens, output_tokens
+    FROM request_events INDEXED BY idx_request_events_pending_focus
+    ${where} AND focus_seeded = 0 AND id IS NOT NULL ORDER BY timestamp_ms LIMIT ?
+  `).all(...params, limit).map((r) => ({
+    id: String(r.id), conversationId: String(r.conversation_id), timestampMs: Number(r.timestamp_ms),
+    inputTokens: Number(r.input_tokens), cacheReadTokens: Number(r.cache_read_tokens), outputTokens: Number(r.output_tokens),
+  }));
 }
 
 export interface StoredUsageGroup {

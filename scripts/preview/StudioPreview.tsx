@@ -1,7 +1,10 @@
+import { resolvePreviewTokens } from '../../packages/studio-ui/src/host-theme-detect.js';
+import { QuickControlsPreview } from './QuickControlsPreview.js';
 import { localDayUsage } from '../../packages/studio-ui/src/components/recap.js';
 import { stageSnapshotPatch } from '../../packages/studio-ui/src/components/StageControlsTab.js';
 import { render } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { LANGUAGE_LABELS, matchLocale, resolveEffectiveLocale, SUPPORTED_LOCALES, toZhTw } from '@agy-oasis/i18n';
 import {
   OasisApp, STUDIO_CSS, createDefaultSnapshot,
   type StudioSnapshot, type StudioTransport,
@@ -20,7 +23,7 @@ function sample(state: string): StudioSnapshot {
     sevenDayRemaining: 0.48, sevenDayPaceExpected: 0.57, updatedAt: now - 50000,
     buckets: [
       { id: 'a', window: '5h', remainingFraction: 0.72, resetTime: new Date(now + 8500000).toISOString() },
-      { id: 'b', window: '7d', remainingFraction: 0.48, resetTime: new Date(now + 295000000).toISOString() },
+      { id: 'b', window: '7d', remainingFraction: 0.48, resetTime: new Date(now + 344736000).toISOString() },
     ],
   };
   s.activeOrbState = 'solving';
@@ -59,7 +62,7 @@ function sample(state: string): StudioSnapshot {
 }
 
 // Only local UI interactions are supported. Never fall through to the HTTP client.
-function demoTransport(snapshot: StudioSnapshot): StudioTransport {
+function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTransport {
   const ok = async () => ({ ok: true });
   const styles = new Map([['default', '']]);
   const saveStyle = (id: string, css: string) => {
@@ -72,7 +75,11 @@ function demoTransport(snapshot: StudioSnapshot): StudioTransport {
     refreshQuota: ok,
     setScene: async (id) => Object.assign(snapshot, stageSnapshotPatch(snapshot, id)),
     updateSettings: async (patch) => Object.assign(snapshot, stageSnapshotPatch(snapshot, patch)),
-    setLanguage: async (_, translate) => { snapshot.translateHostUi = translate; },
+    setLanguage: async (language, translate) => {
+      snapshot.language = language;
+      if (translate !== undefined) snapshot.translateHostUi = translate;
+      publish();
+    },
     setCurrency: async (currency) => { snapshot.currency = currency; },
     saveRules: async (rules) => { snapshot.rules = rules; },
     setHudShowExportMd: async (show) => { snapshot.hudShowExportMd = show; },
@@ -81,6 +88,7 @@ function demoTransport(snapshot: StudioSnapshot): StudioTransport {
       snapshot.theme = patch.resetToNative
         ? { ...snapshot.theme, applyToHost: false, enabled: false, mode: 'auto' }
         : { ...snapshot.theme, ...patch };
+      publish();
     },
     getCustomCss: async (id = 'default') => ({ ok: true, themeId: id, css: styles.get(id) ?? '',
       themes: [...styles.keys()].map((id) => ({ id, name: id })) }),
@@ -102,36 +110,84 @@ function demoTransport(snapshot: StudioSnapshot): StudioTransport {
   }) as StudioTransport;
 }
 
+// A host in miniature. Keep all generated colors inside the demo surface.
+function previewHost(theme: StudioSnapshot['theme'], mode: string): NonNullable<StudioSnapshot['hostAppearance']> {
+  if (!theme.applyToHost) return { isDark: mode === 'dark', vars: {} };
+  const { surfaces: s, accent, inks, status, borders, mode: scheme } = resolvePreviewTokens(theme, mode === 'dark');
+  return { isDark: scheme === 'dark', vars: {
+    '--background': s.s1, '--card': s.s3, '--popover': s.s4, '--border': borders.b1,
+    '--foreground': inks.foreground, '--muted-foreground': inks.mutedForeground,
+    '--primary': accent.primary, '--primary-foreground': accent.primaryForeground,
+    '--success': status.success, '--error': status.error, '--warning': status.warning,
+  } };
+}
+
+function detectInitialLocale(): string {
+  const tag = globalThis.navigator?.language ?? '';
+  return /^zh/i.test(tag) ? (/tw|hk|mo/i.test(tag) ? 'zh-TW' : 'zh-CN') : 'en';
+}
+
+function previewLocale() {
+  const tag = globalThis.navigator?.language;
+  const base = tag?.toLowerCase().split(/[-_]/)[0];
+  return SUPPORTED_LOCALES.some((id) => id.split('-')[0] === base) ? matchLocale(tag) : 'en';
+}
+
 function Preview() {
   const [width, setWidth] = useState('100%');
   const [mode, setMode] = useState('dark');
-  const [data, setData] = useState('sample');
-  const [language, setLanguage] = useState('zh-CN');
-  const model = useMemo(() => sample(data), [data]);
+  const [{ data, model }, setData] = useState(() => ({
+    data: 'sample', model: { ...sample('sample'), language: detectInitialLocale() },
+  }));
+  const [revision, setRevision] = useState(0);
+  const [navigation, setNavigation] = useState({ page: 'live', key: 0 });
+  const hostLang = previewLocale();
+  const locale = resolveEffectiveLocale(model.language, hostLang);
+  const label = (zh: string, en: string) => locale === 'zh-CN' ? zh : locale === 'zh-TW' ? toZhTw(zh) : en;
+  const title = label('离线预览', 'Interactive Preview');
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = 'Oasis Studio · ' + title;
+  }, [locale]);
   const snapshot = useMemo(() => ({
-    ...model, language, hostAppearance: { isDark: mode === 'dark', vars: {} },
-  }), [mode, model, language]);
-  const transport = useMemo(() => demoTransport(model), [model]);
+    ...model, hostAppearance: { ...previewHost(model.theme, mode), lang: hostLang },
+  }), [mode, model, revision, hostLang]);
+  const publish = () => setRevision((n) => n + 1);
+  const transport = useMemo(() => demoTransport(model, publish), [model]);
+  const switchData = (next: string) => setData({
+    data: next, model: { ...sample(next), language: model.language, translateHostUi: model.translateHostUi },
+  });
   return (
     <>
       <style>{STUDIO_CSS}</style>
       <div class="preview-controls" data-mode={mode}>
-        <strong>Oasis · 离线预览</strong>
-        <select aria-label="宽度" value={width} onChange={(e) => setWidth(e.currentTarget.value)}>
-          <option value="100%">全宽</option><option value="800px">窗口 800 px</option><option value="360px">侧栏 360 px</option><option value="280px">侧栏 280 px</option>
+        <strong>Oasis · {title}</strong>
+        <select aria-label={label('宽度', 'Width')} value={width} onChange={(e) => setWidth(e.currentTarget.value)}>
+          <option value="100%">{label('全宽', 'Full width')}</option>
+          <option value="800px">{label('窗口', 'Window')} 800 px</option>
+          <option value="360px">{label('侧栏', 'Sidebar')} 360 px</option>
+          <option value="280px">{label('侧栏', 'Sidebar')} 280 px</option>
         </select>
-        <select aria-label="配色" value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
-          <option value="dark">深色</option><option value="light">浅色</option>
+        <select aria-label={label('配色', 'Theme')} value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
+          <option value="dark">{label('深色', 'Dark')}</option><option value="light">{label('浅色', 'Light')}</option>
         </select>
-        <select aria-label="界面语言" value={language} onChange={(e) => setLanguage(e.currentTarget.value)}>
-          <option value="zh-CN">简体中文</option><option value="en">English</option>
+        <select aria-label={label('界面语言', 'Preview language')} value={model.language}
+          onChange={(e) => void transport.setLanguage(e.currentTarget.value)}>
+          <option value="auto">{label('跟随系统', 'System')} ({LANGUAGE_LABELS[hostLang]})</option>
+          {SUPPORTED_LOCALES.map((id) => <option key={id} value={id} lang={id}>{LANGUAGE_LABELS[id]}</option>)}
         </select>
-        <select aria-label="模拟数据" value={data} onChange={(e) => setData(e.currentTarget.value)}>
-          <option value="sample">模拟数据</option><option value="empty">空状态</option><option value="paused">遥测已关闭</option>
+        <select aria-label={label('模拟数据', 'Data')} value={data} onChange={(e) => switchData(e.currentTarget.value)}>
+          <option value="sample">{label('模拟数据', 'Sample data')}</option>
+          <option value="empty">{label('空状态', 'Empty')}</option>
+          <option value="paused">{label('遥测已关闭', 'Telemetry off')}</option>
         </select>
+        <QuickControlsPreview key={data} model={model} mode={snapshot.hostAppearance.isDark ? 'dark' : 'light'} language={locale}
+          publish={publish} sidecar={() => setWidth('360px')}
+          navigate={(page) => setNavigation((prev) => ({ page, key: prev.key + 1 }))} />
       </div>
-      <div class="preview-frame" style={{ width }}>
+      <div class="preview-frame" style={{ width, ...snapshot.hostAppearance.vars }}>
         <OasisApp layoutMode={width === '100%' || width === '800px' ? 'full' : 'sidecar'} externalSnapshot={snapshot}
+          initialSection={navigation.page} navigationKey={navigation.key}
           transport={transport} hostActions={{ openFullOasis: () => setWidth('100%'), openSidecarPane: () => setWidth('360px') }} />
       </div>
     </>

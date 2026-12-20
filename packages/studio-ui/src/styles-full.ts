@@ -148,9 +148,20 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 
 .oasis-topbar-search { position: relative; margin-left: auto; width: min(42%, 282px); display: flex; align-items: center; }
 .oasis-topbar-search > svg { position: absolute; left: 10px; pointer-events: none; color: var(--oasis-fg3); }
-.oasis-topbar-search .oasis-input { padding-inline: 32px 25px; border-radius: var(--oasis-r-lg); min-height: 34px; background: var(--oasis-s1); box-shadow: none; }
+.oasis-topbar-search .oasis-input { text-overflow: ellipsis; padding-inline: 32px 30px; border-radius: var(--oasis-r-lg); min-height: 34px; background: var(--oasis-s1); box-shadow: none; }
+.oasis-topbar-search kbd {
+  position: absolute; right: 9px; pointer-events: none; color: var(--oasis-fg3);
+  border: 1px solid var(--oasis-b2); border-radius: 4px; text-align: center;
+  width: 17px; font: 11px/16px var(--oasis-mono);
+}
+.oasis-topbar-search:focus-within kbd { display: none; }
+.oasis-search-chip {
+  display: grid; place-items: center; width: 17px; height: 17px; flex: none;
+  border-radius: 5px; box-shadow: inset 0 0 0 1px var(--oasis-b2);
+}
+.oasis-search-chip::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .oasis-matches {
-  position: absolute; top: calc(100% + 6px); right: 0; width: max(100%, min(200px, 70cqi));
+  position: absolute; top: calc(100% + 6px); right: 0; width: max(100%, min(315px, 68cqi));
   padding: 5px; max-height: min(350px, 60vh); overflow: auto;
   background: var(--oasis-s3); border: 1px solid var(--oasis-b2); border-radius: var(--oasis-r-lg);
   box-shadow: 0 10px 36px rgba(0,0,0,.18);
@@ -167,10 +178,15 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   grid-area: 1 / 1 / -1 / 2; width: clamp(174px, 18cqi, 222px); padding: 0 13px 20px;
   background: var(--oasis-s1); border-right: 1px solid var(--oasis-b1); overflow-y: auto;
 }
-.oasis-rail .oasis-brand { height: 68px; margin: 0 8px 9px; }
+.oasis-rail .oasis-brand { height: 68px; margin: 0 8px 4px; }
 .oasis-nav, .oasis-settings-list { display: flex; flex-direction: column; gap: 3px; }
-.oasis-settings-list { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--oasis-b1); }
-.oasis-settings-list .oasis-field-label { padding-left: 12px; }
+.oasis-nav-label {
+  margin: 0 12px 5px; font-size: 10.5px; font-weight: 600; color: var(--oasis-fg3);
+  letter-spacing: .075em; text-transform: uppercase;
+}
+.oasis-settings-list { margin-top: clamp(12px, 2vh, 22px); gap: 1px; }
+.oasis-settings-list .oasis-rail-item { padding-block: 7px; font-size: 13px; }
+.oasis-rail-item span { text-wrap: pretty; }
 .oasis-rail-item {
   display: flex; align-items: center; gap: 11px; padding: 9px 12px;
   font: 500 13.5px/1.35 var(--oasis-font); text-align: left;
@@ -204,7 +220,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
     grid-area: 2 / 1 / 3 / -1; width: auto; padding: 0 10px;
     background: var(--oasis-s0); overflow-y: visible; border: none; border-bottom: 1px solid var(--oasis-b1);
   }
-  .oasis-rail .oasis-brand, .oasis-settings-list, .oasis-header h1 { display: none; }
+  .oasis-rail .oasis-brand, .oasis-nav-label, .oasis-settings-list, .oasis-header h1 { display: none; }
   .oasis-header { grid-area: 1 / 1 / 2 / -1; min-height: 50px; padding: 8px 10px; gap: 6px; border: none; }
   .oasis-header .oasis-brand { display: flex; font-size: 15px; gap: 4px; }
   .oasis-main { grid-area: 3 / 1 / 4 / -1; }
@@ -218,6 +234,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 }
 @container studio (max-width: 480px) {
   .oasis-connection[data-online="true"] > span:last-child { display: none; }
+  .oasis-topbar-search kbd { display: none; }
   .oasis-header .oasis-pill { order: 1; font-size: 10px; }
   .oasis-header { gap: 3px; flex-wrap: wrap; }
   .oasis-topbar-search .oasis-input { font-size: 12px; min-height: 32px; }

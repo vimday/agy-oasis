@@ -2,7 +2,7 @@
   "name": "agy-oasis",
   "displayName": "Oasis",
   "version": "1.0.0",
-  "description": "Oasis System for Antigravity — zero-idle App+CLI telemetry, 7 OKLCH themes, 10-piece Masterpiece Melody piano & Spacewalk/Cyberpunk stage, Global /oasis Command Center, and power tools.",
+  "description": "See which Antigravity and agy sessions need a reply, track 5h and 7d quotas, compare 14 themes and save daily focus cards.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Show my Oasis daily focus recap, active sessions, and 5h/7d quota headroom",

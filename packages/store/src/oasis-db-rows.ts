@@ -89,7 +89,17 @@ export function mapTimelineRow(r: Record<string, unknown>): StoredAccountTimelin
   return { email: String(r.email), sinceMs: Number(r.since_ms) };
 }
 
-export function mapFocusDailyRow(r: Record<string, unknown>): StoredFocusDaily {
+export function mapFocusDailyRow(r: Record<string, unknown>, forUpdate = false): StoredFocusDaily {
+  const rawHourly = safeJsonParse<unknown>(r.hourly_json, {});
+  const hourly: StoredFocusDaily['hourly'] = rawHourly && typeof rawHourly === 'object' && !Array.isArray(rawHourly)
+    ? (rawHourly as StoredFocusDaily['hourly'])
+    : {};
+  // Only the clock's read-modify-write path needs interval boundaries.
+  if (!forUpdate) {
+    for (const hour of Object.values(hourly)) {
+      if (hour && typeof hour === 'object' && !Array.isArray(hour)) delete hour.activeSpans;
+    }
+  }
   return {
     dateKey: String(r.date_key),
     keystrokes: Number(r.keystrokes),
@@ -99,7 +109,7 @@ export function mapFocusDailyRow(r: Record<string, unknown>): StoredFocusDaily {
     outputTokens: Number(r.output_tokens),
     activeSeconds: Number(r.active_seconds),
     turns: Number(r.turns),
-    hourly: safeJsonParse<StoredFocusDaily['hourly']>(r.hourly_json, {}),
+    hourly,
     updatedAtMs: Number(r.updated_at_ms),
   };
 }

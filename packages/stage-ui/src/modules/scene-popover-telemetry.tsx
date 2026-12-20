@@ -80,7 +80,7 @@ export function ScenePopoverTelemetry({
                   {t('oasis.popover.leftPct', { pct: leftPct })}
                 </span>
                 <div class="oasis-qtrack" aria-hidden="true" data-low={leftPct <= 20 ? '1' : '0'}
-                  data-week={b.window === '7d' ? '1' : undefined}>
+                  data-week={b.window === '7d' || b.window === 'weekly' ? '1' : undefined}>
                   <span style={{ width: `${leftPct}%` }} />
                 </div>
               </div>

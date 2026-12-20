@@ -1,3 +1,5 @@
+import { QUOTA_STYLES } from './styles-quota.js';
+import { SCENE_PICKER_STYLES } from './styles-scenes.js';
 import { APPEARANCE_STYLES } from './styles-appearance.js';
 import { SETTINGS_STYLES } from './styles-settings.js';
 import { USAGE_STYLES } from './styles-usage.js';
@@ -234,20 +236,6 @@ html, body {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 68%, transparent 100%);
 }
 
-.oasis-heatmap { display: grid; grid-template-columns: repeat(35, minmax(0, 1fr)); gap: 4px; }
-.oasis-heat-cell {
-  width: 100%; max-width: 100%; aspect-ratio: 1; border-radius: 4px; background: var(--oasis-b1);
-  transition: transform 120ms var(--oasis-ease), filter 120ms var(--oasis-ease);
-}
-.oasis-heat-cell:hover { transform: scale(1.14); filter: brightness(1.08); }
-[data-oasis-scheme="dark"] .oasis-heat-cell[data-level="0"] { background: var(--oasis-s2); }
-.oasis-heat-cell[data-level="1"] { background: color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-s2)); }
-.oasis-heat-cell[data-level="2"] { background: color-mix(in srgb, var(--oasis-accent) 50%, var(--oasis-s2)); }
-.oasis-heat-cell[data-level="3"] { background: color-mix(in srgb, var(--oasis-accent) 76%, var(--oasis-s2)); }
-.oasis-heat-cell[data-level="4"] { background: var(--oasis-accent); }
-.oasis-heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; color: var(--oasis-fg3); }
-.oasis-heat-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-
 .oasis-table { width: 100%; border-collapse: collapse; font-size: 11px; }
 .oasis-table th { text-align: left; font-weight: 600; color: var(--oasis-fg3); padding: 5px 6px; border-bottom: 1px solid var(--oasis-b2); font-size: 10px; text-transform: uppercase; }
 .oasis-table td { padding: 5px 6px; border-bottom: 1px solid var(--oasis-b1); font-family: var(--oasis-mono); font-variant-numeric: tabular-nums; }
@@ -282,6 +270,6 @@ html, body {
 }
 `;
 
-export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + STAGE_STYLES
-  + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES;
+export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + QUOTA_STYLES + STAGE_STYLES
+  + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES + SCENE_PICKER_STYLES;
 export const STUDIO_CSS = STUDIO_STYLES;

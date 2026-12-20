@@ -1,38 +1,37 @@
 import type { ConversationMetrics } from '@agy-oasis/protocol';
-import { groupChildSubagents, readConversationSummaries } from '@agy-oasis/telemetry';
-import { isSessionActive } from '../session-state.js';
+import { groupChildSubagents, isSummarySubagent, readConversationSummaries } from '@agy-oasis/telemetry';
+import { isSessionActive, liveChildStates, sessionDataDirs, sessionState, sessionVisible } from '../session-state.js';
 import type { DaemonRpcDeps } from './types.js';
 
-type SessionDeps = Pick<DaemonRpcDeps, 'hookReceiver' | 'aggregator' | 'settings'>;
+type SessionDeps = Pick<DaemonRpcDeps, 'hookReceiver' | 'aggregator' | 'settings' | 'paths'>;
 
 export function buildConversations(deps: SessionDeps, cfg = deps.settings.getConfig().telemetry): ConversationMetrics[] {
   if (!cfg.enabled) return [];
-  const visible = (source: string) => source === 'app' || (source === 'cli' ? cfg.includeCli : cfg.includeAcp);
-  const liveMap = new Map(deps.hookReceiver.getLiveSessions(cfg).filter((s) => visible(s.source)).map((s) => [s.conversationId, s]));
-  const base = deps.aggregator.toConversationMetricsList().filter((c) => visible(c.source));
+  const liveMap = new Map(deps.hookReceiver.getLiveSessions(cfg).filter((s) => sessionVisible(s.source, cfg)).map((s) => [s.conversationId, s]));
+  const base = deps.aggregator.toConversationMetricsList().filter((c) => sessionVisible(c.source, cfg));
+  if (!base.length && !liveMap.size) return [];
+  const summaries = readConversationSummaries(sessionDataDirs(deps.paths, deps.aggregator, cfg));
+  const now = Date.now();
   const seen = new Set<string>();
   const out: ConversationMetrics[] = base.filter((c) => {
-    if (seen.has(c.conversationId)) return false;
+    if (seen.has(c.conversationId) || isSummarySubagent(summaries.get(c.conversationId))) return false;
     seen.add(c.conversationId);
     return true;
   }).map((c) => {
     const live = liveMap.get(c.conversationId);
-    if (!live) return c;
     return {
       ...c,
-      model: live.model && live.model !== 'antigravity' ? live.model : c.model,
-      updatedAt: Math.max(c.updatedAt, live.updatedAt),
-      isActive: isSessionActive(live.orbMode),
-      isWaitingUser: live.orbMode === 'breathing',
-      orbMode: live.orbMode,
-      lastToolName: live.lastToolName ?? c.lastToolName,
-      lastError: live.lastError ?? c.lastError,
+      ...sessionState(live, c, summaries.get(c.conversationId), now),
+      model: live?.model && live.model !== 'antigravity' ? live.model : c.model,
+      lastToolName: live?.lastToolName ?? c.lastToolName,
+      lastError: live?.lastError ?? c.lastError,
     };
   });
 
   for (const live of liveMap.values()) {
     if (seen.has(live.conversationId)) continue;
-    if (deps.aggregator.isSubagent(live.conversationId)) continue;
+    const summary = summaries.get(live.conversationId);
+    if (isSummarySubagent(summary) || deps.aggregator.isSubagent(live.conversationId)) continue;
     out.push({
       conversationId: live.conversationId,
       title: live.conversationId.slice(0, 28),
@@ -40,10 +39,7 @@ export function buildConversations(deps: SessionDeps, cfg = deps.settings.getCon
       workspacePath: '',
       model: live.model,
       createdAt: live.updatedAt,
-      updatedAt: live.updatedAt,
-      isActive: isSessionActive(live.orbMode),
-      isWaitingUser: live.orbMode === 'breathing',
-      orbMode: live.orbMode,
+      ...sessionState(live, undefined, summary, now),
       turnCount: live.stepCount,
       subagentCount: 0,
       unreadCount: 0,
@@ -62,20 +58,23 @@ export function buildConversations(deps: SessionDeps, cfg = deps.settings.getCon
 }
 
 export function countActiveSubagents(deps: DaemonRpcDeps, includeCli: boolean): number {
+  const telemetry = deps.settings.getConfig().telemetry;
+  if (!telemetry.enabled) return 0;
   const activeIds = new Set<string>();
   for (const w of deps.db.listExternalWorkers()) {
     if (w.status === 'running') activeIds.add(w.workerId);
   }
-  const dataDirs = includeCli ? [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean) : [deps.paths.appDataDir];
+  const cfg = { ...telemetry, includeCli };
+  const dataDirs = sessionDataDirs(deps.paths, deps.aggregator, cfg);
   const summaries = readConversationSummaries(dataDirs);
-  for (const children of groupChildSubagents(summaries).values()) {
+  const visibleLive = deps.hookReceiver.getLiveSessions(cfg).filter((s) => sessionVisible(s.source, cfg));
+  for (const children of groupChildSubagents(summaries, { liveChildren: liveChildStates(visibleLive) }).values()) {
     for (const child of children) {
       if (child.status === 'running' || child.status === 'waiting') activeIds.add(child.id);
     }
   }
-  for (const live of deps.hookReceiver.getLiveSessions()) {
+  for (const live of visibleLive) {
     if (
-      (includeCli || live.source !== 'cli') &&
       isSessionActive(live.orbMode) &&
       !summaries.has(live.conversationId) &&
       deps.aggregator.isSubagent(live.conversationId)

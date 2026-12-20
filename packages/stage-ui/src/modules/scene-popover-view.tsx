@@ -1,4 +1,6 @@
+import { useState } from 'preact/hooks';
 import type { OasisMessageKey } from '@agy-oasis/i18n';
+import { IconMute, IconPane, IconVolume, OasisMark } from '@agy-oasis/studio-ui';
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext, StageState } from '../types.js';
 import { isStageVisualSuppressed } from './composer-stage.js';
@@ -20,18 +22,23 @@ const TABS: ReadonlyArray<{
   { id: 'stage', labelKey: 'oasis.scene.stage', destSection: 'stage', destLabelKey: 'oasis.tab.stage' },
 ];
 
-export function ScenePopoverView({
-  state, ctx, pos, nowMs, refreshing, activeTab, onSelectTab, onRefreshQuota, onClose,
-}: {
+export interface ScenePopoverViewProps {
   state: StageState;
   ctx: StageRuntimeContext;
   pos: ClampedPopoverRect;
   nowMs: number;
   refreshing: boolean;
-  activeTab: PopoverTabId;
-  onSelectTab: (tab: PopoverTabId) => void;
+  activeTab?: PopoverTabId;
+  onSelectTab?: (tab: PopoverTabId) => void;
   onRefreshQuota: () => void;
   onClose: () => void;
+}
+
+function ScenePopoverContent({
+  state, ctx, pos, nowMs, refreshing, activeTab, onSelectTab, onRefreshQuota, onClose,
+}: Omit<ScenePopoverViewProps, 'activeTab' | 'onSelectTab'> & {
+  activeTab: PopoverTabId;
+  onSelectTab: (tab: PopoverTabId) => void;
 }) {
   const { config } = state;
   const t = ctx.t;
@@ -69,22 +76,22 @@ export function ScenePopoverView({
       aria-label={t('oasis.stage.quickControls')}
       tabIndex={-1}
     >
-      <div class="oasis-pop-head">
-        <strong>{t('oasis.stage.quickControls')}</strong>
+      <header class="oasis-pop-head">
+        <OasisMark size={22} />
+        <strong>{t('oasis.brand')}</strong>
         <button
-          type="button" class="oasis-btn" aria-label={soundAction} disabled={suppressed}
+          type="button" class="oasis-btn oasis-pop-sound" aria-label={soundAction} disabled={suppressed}
           title={`${soundAction} · Alt+Shift+M`} aria-keyshortcuts="Alt+Shift+M"
           onClick={() => ctx.toggleMute()}
         >
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d={muted
-              ? 'M8.5 3.5 5 6.5H2.5v3H5l3.5 3zM11.5 6l3 4M14.5 6l-3 4'
-              : 'M8.5 3.5 5 6.5H2.5v3H5l3.5 3zM11.2 5.6a3.4 3.4 0 0 1 0 4.8M13.2 3.8a5.8 5.8 0 0 1 0 8.4'} />
-          </svg>
+          {muted ? <IconMute size={15} /> : <IconVolume size={15} />}
           <span>{suppressed ? soundAction : t(muted ? 'oasis.stage.muted' : 'oasis.stage.soundOn')}</span>
         </button>
-        <button type="button" class="oasis-btn oasis-close" aria-label={t('oasis.action.close')} title={t('oasis.action.close')} onClick={onClose}>×</button>
-      </div>
+        <button
+          type="button" class="oasis-btn oasis-close" aria-label={t('oasis.action.close')}
+          title={t('oasis.action.close')} onClick={onClose}
+        >×</button>
+      </header>
 
       <div class="oasis-seg" role="tablist" aria-label={t('oasis.stage.quickControls')}>
         {TABS.map((tab, index) => {
@@ -106,21 +113,23 @@ export function ScenePopoverView({
         })}
       </div>
 
-      <div key={current.id} class="oasis-pane" role="tabpanel" tabIndex={0}
-        id="oasis-active-panel" aria-labelledby={`oasis-tab-${current.id}`}>
+      <div
+        key={current.id} class="oasis-pane" role="tabpanel" tabIndex={0}
+        id="oasis-active-panel" aria-labelledby={`oasis-tab-${current.id}`}
+      >
         {current.id === 'usage' && (
           config.telemetry.enabled
             ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
-            : <div class="oasis-tel-meta">{t('oasis.studio.usage')} · {t('oasis.state.off')}</div>
+            : <div class="oasis-tel-meta">{t('oasis.studio.telemetryOff')}</div>
         )}
         {current.id === 'zen' && <ZenTabPanel state={state} ctx={ctx} />}
         {current.id === 'studio' && <StudioTabPanel state={state} ctx={ctx} />}
         {current.id === 'stage' && <StageTabPanel state={state} ctx={ctx} />}
       </div>
 
-      <div class="oasis-foot-row">
+      <footer class="oasis-foot-row">
         <button
-          type="button" class="oasis-foot"
+          type="button" class="oasis-foot" data-open-page={current.destSection}
           onClick={() => { onClose(); ctx.openNativePage(current.destSection); }}
         >
           <span>{t('oasis.stage.openStudio')} · {t(current.destLabelKey)}</span>
@@ -130,16 +139,27 @@ export function ScenePopoverView({
         </button>
         <button
           type="button" class="oasis-foot oasis-foot-side"
-          title={t('oasis.popover.openSidecar')}
+          aria-label={t('oasis.popover.openSidecar')} title={t('oasis.popover.openSidecar')}
           onClick={() => { onClose(); void ctx.openSidecarPane(); }}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-            <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
-            <path d="M10 3v10" />
-          </svg>
+          <IconPane size={16} />
           <span class="oasis-sr-only">{t('oasis.popover.openSidecar')}</span>
         </button>
-      </div>
+      </footer>
     </div>
   );
+}
+
+function StatefulScenePopoverView(props: ScenePopoverViewProps) {
+  const [tab, setTab] = useState<PopoverTabId>('usage');
+  return ScenePopoverContent({
+    ...props,
+    activeTab: tab,
+    onSelectTab: (next) => { setTab(next); props.onSelectTab?.(next); },
+  });
+}
+
+export function ScenePopoverView(props: ScenePopoverViewProps) {
+  if (props.activeTab === undefined) return <StatefulScenePopoverView {...props} />;
+  return ScenePopoverContent({ ...props, activeTab: props.activeTab, onSelectTab: props.onSelectTab ?? (() => {}) });
 }

@@ -6,7 +6,8 @@ import {
   localDateKey, notifySettingsChange, openCliContext, readMonitor, resolveQuotaSnapshot, setMuted,
   syncTelemetryAndFocus, visibleSource, type CliIo,
 } from './cli-context.js';
-import { rankUsage, renderUsageBreakdown } from './usage-report.js';
+import { foldMetrics, rankUsage, renderUsageBreakdown, wrapMessage } from './usage-report.js';
+import { compareUsage, previousPeriod, renderUsageComparison } from './usage-comparison.js';
 import { runLiveTui } from './tui.js';
 
 export type { CliIo } from './cli-context.js';
@@ -55,6 +56,7 @@ export async function cmdStatus(flags: Set<string>, io: CliIo): Promise<number> 
 
 export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
+  const width = io.terminal?.columns || Number(env.COLUMNS) || 80;
   const option = (key: string) => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
   const today = flags.has('--today');
   const days = today ? 1 : parseDaysOption(option('--days'));
@@ -69,16 +71,23 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
     const endMs = Date.now();
     const startMs = today ? dateRange('today', endMs).start : endMs - days * 86_400_000;
     const { enabled, includeCli, includeAcp } = cfg.telemetry;
-    const reqs = enabled ? ctx.db.queryRequestEvents({ startMs, endMs, source, includeCli, includeAcp }) : [];
+    const visible = enabled && (!source || visibleSource(source, cfg.telemetry));
     const fxRates = new ExchangeRateCache({ db: ctx.db }).getRates();
     const currency = cfg.telemetry.currency;
-    const usage = buildUsageSummary(reqs, { window: 'all', nowMs: endMs, currency, fxRate: fxRates[currency] });
+    const summarize = (period: { startMs: number; endMs: number }) => {
+      const rows = visible ? ctx.db.queryRequestEvents({ ...period, source, includeCli, includeAcp }) : [];
+      return buildUsageSummary(rows, { window: 'all', nowMs: period.endMs, currency, fxRate: fxRates[currency] });
+    };
+    const usage = summarize({ startMs, endMs });
+    const prior = flags.has('--compare') && visible ? previousPeriod({ startMs, endMs }, today) : null;
+    const comparison = prior ? compareUsage(usage, summarize(prior), prior, by) : null;
     const bySource: Record<string, number> = {};
     for (const s of usage.bySource) bySource[s.key] = s.requests;
 
     const breakdown = by ? rankUsage(by === 'model' ? usage.byModel : usage.bySource) : undefined;
     const summary = {
       startMs, endMs, source, by, breakdown, byModel: usage.byModel, telemetryEnabled: enabled,
+      ...(flags.has('--compare') && { comparison }),
       days, requests: usage.totalRequests, conversations: usage.totalConversations,
       inputTokens: usage.totalInputTokens, cacheReadTokens: usage.totalCacheReadTokens,
       outputTokens: usage.totalOutputTokens, unpricedRequests: usage.unpricedRequests,
@@ -95,28 +104,33 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
     if (flags.has('--json')) {
       io.stdout(JSON.stringify(summary, null, 2) + '\n');
     } else {
-      if (!enabled || (source && !visibleSource(source, cfg.telemetry))) {
-        io.stdout(!enabled ? 'Telemetry is turned off.\n' : `Telemetry for ${source} is turned off.\n`);
+      if (!visible) {
+        io.stdout(wrapMessage(!enabled ? 'Telemetry is turned off.' : `Telemetry for ${source} is turned off.`, width));
         return 0;
       }
-      if (!summary.requests) {
+      if (!summary.requests && !comparison?.previous.requests) {
         const label = source ? ` from ${source}` : '';
-        io.stdout(`No requests${label} recorded ${today ? period : 'in the ' + period}. Start a chat or run "agy-oasis doctor".\n`);
+        io.stdout(wrapMessage(`No requests${label} recorded ${today ? period : 'in the ' + period}. Start a chat or run "agy-oasis doctor".`, width));
         return 0;
       }
       const totalTok = summary.inputTokens + summary.cacheReadTokens + summary.outputTokens;
-      const tpsPart = summary.avgDecodeTps > 0 ? ` · ${summary.avgDecodeTps} t/s` : '';
-      const qPart = summary.quota?.fiveHourPct != null ? ` · 5h:${summary.quota.fiveHourPct}%` : '';
       const amount = formatCurrency(usage.totalCostUsd, currency, fxRates);
-      const costText = formatUsageCost(amount, summary.requests, summary.unpricedRequests)
-        + (summary.unpricedRequests ? ` · ${summary.unpricedRequests} unpriced` : '');
-      const label = [today ? 'today' : `${days}d`, source].filter(Boolean).join(' · ');
+      const heading = foldMetrics(['Oasis Usage', today ? 'today' : `${days}d`, source ?? ''], width);
       const cache = usage.totalInputTokens + usage.totalCacheReadTokens ? summary.cacheHitPct + '%' : '—';
-      io.stdout(
-        `Oasis Usage (${label}): ${summary.requests} reqs · ${formatCompactTokens(totalTok)} tok · cache ${cache}${tpsPart} · ${costText}${qPart}\n`,
-      );
-      if (by && breakdown) {
-        const width = io.terminal?.columns || Number(env.COLUMNS) || 80;
+      const metrics = foldMetrics([
+        ...(comparison ? [] : [
+          formatUsageCost(amount, summary.requests, summary.unpricedRequests),
+          summary.requests + (summary.requests === 1 ? ' req' : ' reqs'),
+          formatCompactTokens(totalTok) + ' tok', 'cache ' + cache,
+        ]),
+        summary.unpricedRequests ? `${summary.unpricedRequests} unpriced` : '',
+        summary.avgDecodeTps > 0 ? `${summary.avgDecodeTps} t/s` : '',
+        summary.quota?.fiveHourPct != null ? `5h left ${summary.quota.fiveHourPct}%` : '',
+      ], width);
+      io.stdout(heading + '\n');
+      if (comparison) io.stdout(renderUsageComparison(usage, comparison, today, days, fxRates, width));
+      if (metrics) io.stdout(metrics + '\n');
+      if (by && breakdown?.length && !(source && by === 'source')) {
         io.stdout('\n' + renderUsageBreakdown(by, breakdown, currency, fxRates, width));
       }
     }
@@ -128,6 +142,7 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
 
 export async function cmdJournal(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
+  const width = io.terminal?.columns || Number(env.COLUMNS) || 80;
   const daysIdx = args.indexOf('--days');
   const days = parseDaysOption(daysIdx >= 0 ? args[daysIdx + 1] : undefined);
   const ctx = openCliContext(env);
@@ -155,13 +170,19 @@ export async function cmdJournal(args: string[], flags: Set<string>, io: CliIo):
     if (flags.has('--json')) {
       io.stdout(JSON.stringify(payload, null, 2) + '\n');
     } else if (!focusEnabled) {
-      io.stdout('Focus tracking is turned off.\n');
+      io.stdout(wrapMessage('Focus tracking is turned off.', width));
     } else if (!rows.length) {
-      io.stdout(`No focus sessions recorded in the last ${days}d. Start a chat in Antigravity or agy.\n`);
+      io.stdout(wrapMessage(`No focus sessions recorded in the last ${days}d. Start a chat in Antigravity or agy.`, width));
     } else {
-      io.stdout(
-        `Oasis Focus Journal (${days}d): ${formatDurationMinutes(totalMin)} across ${rows.length} active ${rows.length === 1 ? 'day' : 'days'}, ${totalTurns} turns · today ${formatDurationMinutes(payload.todayMinutes)} · ${stats.streakDays}d streak · ${stats.terrariumTier}\n`,
-      );
+      const heading = foldMetrics(['Oasis Focus Journal', days === 1 ? 'today' : days + 'd'], width);
+      const metrics = foldMetrics([
+        formatDurationMinutes(totalMin),
+        days > 1 ? rows.length + (rows.length === 1 ? ' active day' : ' active days') : '',
+        totalTurns + (totalTurns === 1 ? ' turn' : ' turns'),
+        days > 1 ? 'today ' + formatDurationMinutes(payload.todayMinutes) : '',
+        stats.streakDays + 'd streak', stats.terrariumTier,
+      ], width);
+      io.stdout(heading + '\n' + metrics + '\n');
     }
     return 0;
   } finally {
@@ -256,7 +277,7 @@ export async function cmdTui(flags: Set<string>, io: CliIo): Promise<number> {
   try {
     await runLiveTui({
       once: flags.has('--once'),
-      color: !flags.has('--no-color') && !env.NO_COLOR && env.TERM !== 'dumb',
+      env, color: !flags.has('--no-color'),
       stdout: io.terminal ?? {
         write: (text: string) => { io.stdout(text); return true; },
         isTTY: false, columns: Number(env.COLUMNS) || undefined,

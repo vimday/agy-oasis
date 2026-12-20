@@ -49,7 +49,7 @@ export function createScenePopoverModule(
   };
 
   const syncTicker = () => {
-    if (!open || !lastCtx || activeTab !== 'usage' || !lastCtx.getState().config.telemetry.enabled) {
+    if (!open || !lastCtx || activeTab !== 'usage' || lastCtx.doc.hidden || !lastCtx.getState().config.telemetry.enabled) {
       stopTicker();
       return;
     }
@@ -73,6 +73,7 @@ export function createScenePopoverModule(
     stopTicker();
     if (!open) return;
     open = false;
+    lastCtx?.doc.removeEventListener?.('visibilitychange', syncTicker);
     generation++;
     refreshing = false;
     lastAnchor = null;
@@ -120,11 +121,12 @@ export function createScenePopoverModule(
     prevFocus = captureActiveFocus(lastCtx.doc);
     activeTab = 'usage';
     open = true;
+    lastCtx.doc.addEventListener?.('visibilitychange', syncTicker);
     lastAnchor = anchorEl ?? null;
     pos = clampPopoverPosition({
       anchorRect: anchorEl ? anchorEl.getBoundingClientRect() : null,
-      width: 320,
-      estimatedHeight: 310,
+      width: 338,
+      estimatedHeight: 348,
       align: 'right',
       preferAbove: true,
       win: lastCtx.win,

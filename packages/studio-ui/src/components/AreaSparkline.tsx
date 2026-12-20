@@ -1,6 +1,7 @@
 import { useId, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import type { RequestLogItem } from '../types.js';
+import { measurement } from './usage-data.js';
 
 type Value = number | null;
 const W = 300, H = 72, pad = 5;
@@ -79,7 +80,7 @@ export function RequestTrends({ rows, inspect, t }: {
     const total = r.cacheReadTokens + r.inputTokens;
     return total ? 100 * r.cacheReadTokens / total : null;
   });
-  const speed = series.map((r) => r.tps > 0 ? r.tps : null);
+  const speed = series.map((r) => measurement(r.tps));
   const empty = t('oasis.dashboard.awaiting');
   const time = new Date(row.ts).toLocaleTimeString();
   const order = (event: PointerEvent | MouseEvent) => {
@@ -91,7 +92,10 @@ export function RequestTrends({ rows, inspect, t }: {
   return (
     <section class="oasis-card oasis-trends">
       <div class="oasis-between">
-        <span class="oasis-muted">{found < 0 && t('oasis.dashboard.latest') + ' · '}{time} · {row.source.toUpperCase()}</span>
+        <span class="oasis-muted" title={row.model + ' · ' + row.id}>
+          {found < 0 ? t('oasis.usage.chartWindow', undefined, { n: series.length }) : (index + 1) + ' / ' + series.length}
+          {' · '}{time} · {row.source.toUpperCase()}
+        </span>
         <button class="oasis-btn ghost sm" type="button" onClick={() => inspect(row.id)}>{t('oasis.studio.inspect')} ↘</button>
       </div>
       <div class="oasis-plot-grid">
@@ -102,12 +106,12 @@ export function RequestTrends({ rows, inspect, t }: {
           const unit = isCache ? '%' : ' ' + t('oasis.time.speedUnit');
           return <div key={key} role="slider" tabIndex={0} aria-label={title}
             aria-valuemin={1} aria-valuemax={series.length} aria-valuenow={index + 1}
-            aria-valuetext={time + ' · ' + (values[index] == null ? '—' : values[index].toFixed(1) + unit)}
+            aria-valuetext={row.model + ' · ' + time + ' · ' + (values[index] == null ? '—' : values[index].toFixed(1) + unit)}
             onPointerEnter={() => setScrubbing(true)}
             onPointerLeave={() => setScrubbing(false)}
             onFocus={() => setScrubbing(true)}
             onBlur={() => setScrubbing(false)}
-            onPointerMove={(e) => { if (e.pointerType !== 'touch') select(order(e).id); }}
+            onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') select(order(e).id); }}
             onClick={(e) => select(order(e).id)}
             onKeyDown={(e) => {
               const next: Record<string, number> = { ArrowLeft: index - 1, ArrowDown: index - 1,

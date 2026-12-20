@@ -17,9 +17,9 @@ export const CURRENCIES = CurrencyCodeSchema.options;
 
 export function createDefaultSnapshot(): StudioSnapshot {
   return {
-    scene: 'zen',
+    scene: 'studio',
     muted: true,
-    voice: 'off',
+    voice: 'felt',
     currency: 'USD',
     fxRates: Object.fromEntries(CURRENCIES.map((code) => [code, CURRENCY_META[code].fallback])),
     language: 'auto',
@@ -28,10 +28,10 @@ export function createDefaultSnapshot(): StudioSnapshot {
     hudShowCompactButton: false,
     activeOrbState: 'idle',
     sensory: {
-      volume: 0.55, scale: 'Dmaj9', pianoMode: 'off', pianoTypingMode: 'melody',
+      volume: 0.45, scale: 'Dmaj9', pianoMode: 'pulse', pianoTypingMode: 'melody',
       pianoMelodyTrack: 'nocturne', pianoMelodyLoop: 'repeat',
-      entityMode: 'off', instrumentArchetype: 'orbital-core', origamiForm: 'cat',
-      activeEntityPackId: null, borderBeam: false, perimeterRing: false,
+      entityMode: 'instrument', instrumentArchetype: 'progress-orb', origamiForm: 'cat',
+      activeEntityPackId: null, borderBeam: false, perimeterRing: true,
       desktopRelay: false, nativeAudioAvailable: false, screenMirrored: false,
     },
     prismpetDefaultDir: null,

@@ -1,12 +1,18 @@
-# Oasis (`agy-oasis`)
+# Oasis for Antigravity
 
-**Oasis System for Antigravity** — Native zero-idle plugin for Antigravity Desktop App and `agy` CLI featuring non-invasive Dark/Light polarity & auto host language defaults (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`), 7 WCAG AAA OKLCH themes (including **Spacewalk** and **Cyberpunk**), 6 stage visualizers (**35-Key Grand Piano**, **Spacewalk Starfield**, **Cyberpunk Neon Grid**, **60-Bar Spectrum**, **2px Horizon Pulse**, **Off**), a **10-piece Masterpiece Melody** typing engine with Concert Queue & full CJK IME support, a **Global `/oasis` Command Center**, Quick Command Palette (`Alt+Shift+K`), Daily Focus Recap, and full engineering power services.
+Homepage & source: [https://github.com/vimday/agy-oasis](https://github.com/vimday/agy-oasis)
 
-## Included Components
+Oasis brings Antigravity Desktop and `agy` CLI sessions together in a zero-intrusion **Quiet Luxury `studio`** default (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`, `muted: true`, `0%` idle CPU) with Horizon Pulse, Perimeter Ring, Progress Orb, and 1-click Felt Piano Nocturne ready. Open the Oasis side panel or press `Alt+Shift+K` to find a page. Use `Alt+Shift+O` for the 4-tab **Quick Controls** (`Usage | Zen | Studio | Stage`) and `Alt+Shift+M` to toggle sound.
 
-- **6 Lifecycle Hooks (`hooks.json`)**: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop` — fail-open with sub-millisecond native C probe (`AF_UNIX SOCK_STREAM` / Named Pipe / UDP / `0600` `spool.jsonl`) and zero-dep JS fallback.
-- **Sidecar Aux Pane (`sidecars/oasis/sidecar.json`)**: Live Companion, multi-source App + CLI + ACP Dashboard, OKLCH & Acoustic Atelier, Daily Focus Recap, and 6-tab Power Settings.
-- **Thin Stdio MCP Server (`mcp_config.json` -> `oasis`)**: `oasis_*` Atelier tools + `ui://oasis/card.html` inline MCP App cards + `external_*` Subagent tools, with seamless headless `agy` CLI fallback.
-- **Skills**: `/oasis-atelier` (themes, visualizers, melodies, Open Packs, rules, Daily Focus Recap) and `/branch-session` (native turn branching).
+## Start in Studio
 
-> Install from the built `dist/plugin/` directory using `./scripts/install.sh` (macOS/Linux/WSL2) or `.\scripts\install.ps1` (Windows). User state and packs live in `~/.gemini/oasis/` (`$AGY_OASIS_HOME`); never touches `~/.gemini/config/config.json` or `app.asar`.
+- **Overview** shows quota resets in local time and compares weekly headroom to an even pace. Use the attention filter to find waiting sessions or a subagent that needs help.
+- **Usage** shows model totals and recent requests. Select a day in the calendar to save a 1600 × 840 PNG with only the date, focus time and turns. Markdown recaps and request exports include additional details.
+- **Appearance** lets you compare 14 curated OKLCH themes before applying one. Host recoloring and host UI translation are opt-in.
+- **Stage** controls scenes, the piano, visualizers and melodies. The `/oasis-atelier` skill also handles packs, rules and recaps.
+
+## Installation and data
+
+For full documentation, offline preview, and build instructions, visit [https://github.com/vimday/agy-oasis](https://github.com/vimday/agy-oasis). The installer stages the built `dist/plugin/` directory and preserves local state and packs under `~/.gemini/oasis/` unless `AGY_OASIS_HOME` is set.
+
+The package includes six lifecycle hooks, an auxiliary pane, a local sidecar and a stdio MCP server exposing 9 tools (`oasis_*` and `external_*`). The `/branch-session` skill starts a branch from an earlier turn.

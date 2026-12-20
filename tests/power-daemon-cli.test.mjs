@@ -1784,14 +1784,14 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const s1 = spawnSync(process.execPath, [cliBin, 'status', '--json'], { encoding: 'utf8', env });
         assert.equal(s1.status, 0, `status failed: ${s1.stderr}`);
         const st1 = JSON.parse(s1.stdout);
-        assert.equal(st1.scene, 'zen');
+        assert.equal(st1.scene, 'studio');
 
-        const s2 = spawnSync(process.execPath, [cliBin, 'scene', 'studio'], { encoding: 'utf8', env });
-        assert.equal(s2.status, 0, `scene studio failed: ${s2.stderr}`);
+        const s2 = spawnSync(process.execPath, [cliBin, 'scene', 'zen'], { encoding: 'utf8', env });
+        assert.equal(s2.status, 0, `scene zen failed: ${s2.stderr}`);
 
         const s3 = spawnSync(process.execPath, [cliBin, 'status', '--json'], { encoding: 'utf8', env });
         assert.equal(s3.status, 0);
-        assert.equal(JSON.parse(s3.stdout).scene, 'studio');
+        assert.equal(JSON.parse(s3.stdout).scene, 'zen');
 
         const s4 = spawnSync(process.execPath, [cliBin, 'doctor', '--json'], { encoding: 'utf8', env });
         assert.equal(s4.status, 0, `doctor failed: ${s4.stderr}`);
@@ -1863,7 +1863,7 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const sRecap = spawnSync(process.execPath, [cliBin, 'recap', '--json'], { encoding: 'utf8', env });
         assert.equal(sRecap.status, 0, `recap failed: ${sRecap.stderr}`);
         const recapJson = JSON.parse(sRecap.stdout);
-        assert.equal(recapJson.scene, 'studio');
+        assert.equal(recapJson.scene, 'zen');
         assert.equal(typeof recapJson.focusMinutes, 'number');
         assert.ok(typeof recapJson.markdown === 'string' && recapJson.markdown.includes('# Oasis Daily Focus Recap'));
         const sRecapMd = spawnSync(process.execPath, [cliBin, 'recap'], { encoding: 'utf8', env });
@@ -1916,7 +1916,7 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const sSymStatus = spawnDirectCli(['status', '--json'], symEnv);
         assert.equal(sSymStatus.status, 0, `symlinked agy-oasis status failed: ${sSymStatus.stderr}`);
         assert.ok(sSymStatus.stdout.trim().length > 0, 'Symlinked CLI must NOT silently exit with empty stdout');
-        assert.equal(JSON.parse(sSymStatus.stdout).scene, 'studio');
+        assert.equal(JSON.parse(sSymStatus.stdout).scene, 'zen');
 
         const sSymUsage = spawnDirectCli(['usage', '--json'], symEnv);
         assert.equal(sSymUsage.status, 0, `symlinked agy-oasis usage failed: ${sSymUsage.stderr}`);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { OasisMessageKey } from '@agy-oasis/i18n';
-import { SCENE_PRESET_PATCHES, ScenePresetSchema } from '@agy-oasis/protocol/browser';
+import { SCENE_PRESET_PATCHES } from '@agy-oasis/protocol/browser';
 import {
   BUILTIN_COMPANION_IDS,
   BUILTIN_COMPANION_META,
@@ -19,6 +19,7 @@ import type {
   StudioSnapshot,
 } from '../types.js';
 import { IconMute, IconVolume } from './Icons.js';
+import { ScenePicker } from './ScenePicker.js';
 import { PianoPlayground } from './PianoPlayground.js';
 
 interface StageControlsTabProps {
@@ -30,24 +31,24 @@ interface StageControlsTabProps {
   t: TranslatorFn;
 }
 
-const ENTITY_MODES: Array<{ id: EntityMode; key: OasisMessageKey; fallback: string }> = [
-  { id: 'off', key: 'oasis.state.off', fallback: 'Off' },
-  { id: 'instrument', key: 'oasis.stage.instrument', fallback: 'Instrument' },
-  { id: 'companion', key: 'oasis.stage.companion', fallback: 'Companion' },
-  { id: 'hybrid', key: 'oasis.stage.hybrid', fallback: 'Hybrid' },
+const ENTITY_MODES: Array<{ id: EntityMode; key: OasisMessageKey }> = [
+  { id: 'off', key: 'oasis.state.off' },
+  { id: 'instrument', key: 'oasis.stage.instrument' },
+  { id: 'companion', key: 'oasis.stage.companion' },
+  { id: 'hybrid', key: 'oasis.stage.hybrid' },
 ];
 
-const ARCHETYPES: Array<{ id: InstrumentArchetype; key: OasisMessageKey; fallback: string }> = [
-  { id: 'orbital-core', key: 'oasis.stage.orbitalCore', fallback: 'Orbital Core' },
-  { id: 'kanso-origami', key: 'oasis.stage.kansoOrigami', fallback: 'Kanso Origami' },
-  { id: 'dot-matrix', key: 'oasis.stage.dotMatrix', fallback: 'Dot Matrix' },
-  { id: 'progress-orb', key: 'oasis.stage.progressOrb', fallback: 'Progress Orb' },
+const ARCHETYPES: Array<{ id: InstrumentArchetype; key: OasisMessageKey }> = [
+  { id: 'orbital-core', key: 'oasis.stage.orbitalCore' },
+  { id: 'kanso-origami', key: 'oasis.stage.kansoOrigami' },
+  { id: 'dot-matrix', key: 'oasis.stage.dotMatrix' },
+  { id: 'progress-orb', key: 'oasis.stage.progressOrb' },
 ];
 
-const ORIGAMI_FORMS: Array<{ id: OrigamiForm; key: OasisMessageKey; fallback: string }> = [
-  { id: 'cat', key: 'oasis.origami.cat', fallback: 'Cat' },
-  { id: 'crane', key: 'oasis.origami.crane', fallback: 'Crane' },
-  { id: 'fox', key: 'oasis.origami.fox', fallback: 'Fox' },
+const ORIGAMI_FORMS: Array<{ id: OrigamiForm; key: OasisMessageKey }> = [
+  { id: 'cat', key: 'oasis.origami.cat' },
+  { id: 'crane', key: 'oasis.origami.crane' },
+  { id: 'fox', key: 'oasis.origami.fox' },
 ];
 
 type StageSettings = StudioSensoryPatch & { voice?: AcousticVoice; muted?: boolean };
@@ -106,10 +107,11 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
   latest.current = snapshot;
   useEffect(() => () => { mounted.current = false; }, []);
 
-  const save = (action: StageSettings | ScenePreset) => {
+  const save = (intent: StageSettings | ScenePreset | ((current: StudioSnapshot) => StageSettings)) => {
     setError('');
     // Both transports update a shared config. Preserve click order across slow writes.
     pending.current = pending.current.then(async () => {
+      const action = typeof intent === 'function' ? intent(latest.current) : intent;
       if (typeof action === 'string' && action === latest.current.scene) return;
       const result = typeof action === 'string' ? await api.setScene(action) : await api.updateSettings({ ...action });
       if (!mounted.current) return;
@@ -152,15 +154,8 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
 
       <div class="oasis-between oasis-stage-scene">
         <strong>{t('oasis.scene')}</strong>
-        <div class="oasis-seg" role="group" aria-label={t('oasis.scene')}>
-          {ScenePresetSchema.options.map((id) => (
-            <button type="button" key={id} data-active={String(snapshot.scene === id)}
-              aria-pressed={snapshot.scene === id} onClick={() => save(id)}>
-              {t(`oasis.scene.${id}`)}
-            </button>
-          ))}
-        </div>
-        <button type="button" class="oasis-btn" disabled={suppressed} onClick={() => save(toggleStageSound(snapshot))}>
+        <ScenePicker scene={snapshot.scene} onChange={(id) => void save(id)} t={t} />
+        <button type="button" class="oasis-btn" disabled={suppressed} onClick={() => save(toggleStageSound)}>
           {muted ? <IconMute /> : <IconVolume />}
           {t(suppressed ? 'oasis.pill.autoZen' : muted ? 'oasis.audio.unmute' : 'oasis.audio.mute')}
         </button>
@@ -170,11 +165,11 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
         snapshot={snapshot}
         isDark={isDark}
         tokens={tokens}
-        onVoiceChange={(voice) => save({
+        onVoiceChange={(voice) => save((latest) => ({
           voice,
-          ...(snapshot.voice === 'off' && !snapshot.muted && { muted: true }),
+          ...(latest.voice === 'off' && !latest.muted && { muted: true }),
           ...(voice === 'grand' && { nativeAudioBridge: true }),
-        })}
+        }))}
         onSensoryChange={save}
         onError={setError}
         t={t}
@@ -183,11 +178,11 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
       <section class="oasis-card">
         <div class="oasis-card-head">
           <h3>{t('oasis.stage.livingStage')}</h3>
-          <div class="oasis-seg" role="group" aria-label={t('oasis.atelier.entityMode')} style={{ flexWrap: 'nowrap', maxWidth: '100%', overflowX: 'auto' }}>
+          <div class="oasis-seg oasis-entities" role="group" aria-label={t('oasis.atelier.entityMode')}>
             {ENTITY_MODES.map((mode) => (
               <button key={mode.id} type="button" aria-pressed={entityMode === mode.id}
-                data-active={String(entityMode === mode.id)} style={{ padding: '4px 7px', whiteSpace: 'nowrap' }} onClick={() => save({ entityMode: mode.id })}>
-                {t(mode.key, mode.fallback)}
+                data-active={String(entityMode === mode.id)} onClick={() => save({ entityMode: mode.id })}>
+                {t(mode.key)}
               </button>
             ))}
           </div>
@@ -199,7 +194,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
               <span class="oasis-field-label">{t('oasis.stage.archetype')}</span>
               <select class="oasis-select" value={archetype}
                 onChange={(e) => save({ instrumentArchetype: e.currentTarget.value as InstrumentArchetype })}>
-                {ARCHETYPES.map((item) => <option key={item.id} value={item.id}>{t(item.key, item.fallback)}</option>)}
+                {ARCHETYPES.map((item) => <option key={item.id} value={item.id}>{t(item.key)}</option>)}
               </select>
             </label>
             {archetype === 'kanso-origami' && (
@@ -207,7 +202,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
                 <span class="oasis-field-label">{t('oasis.atelier.origamiForm')}</span>
                 <select class="oasis-select" value={sensory?.origamiForm ?? 'cat'}
                   onChange={(e) => save({ origamiForm: e.currentTarget.value as OrigamiForm })}>
-                  {ORIGAMI_FORMS.map((item) => <option key={item.id} value={item.id}>{t(item.key, item.fallback)}</option>)}
+                  {ORIGAMI_FORMS.map((item) => <option key={item.id} value={item.id}>{t(item.key)}</option>)}
                 </select>
               </label>
             )}
@@ -238,16 +233,19 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
           </>
         )}
 
-        <div class="oasis-row oasis-stage-switches">
-          {EFFECTS.map(([field, label]) => (
-            <label key={field} class="oasis-switch">
-              <input type="checkbox" checked={Boolean(sensory?.[field])}
-                onChange={(e) => save({ [field]: e.currentTarget.checked })} />
-              <span class="oasis-switch-track" aria-hidden="true" />
-              <span>{t(label)}</span>
-            </label>
-          ))}
-        </div>
+        <details class="oasis-stage-options">
+          <summary>{t('oasis.stage.effects')}</summary>
+          <div class="oasis-row oasis-stage-switches">
+            {EFFECTS.map(([field, label]) => (
+              <label key={field} class="oasis-switch">
+                <input type="checkbox" checked={Boolean(sensory?.[field])}
+                  onChange={(e) => save({ [field]: e.currentTarget.checked })} />
+                <span class="oasis-switch-track" aria-hidden="true" />
+                <span>{t(label)}</span>
+              </label>
+            ))}
+          </div>
+        </details>
       </section>
     </div>
   );

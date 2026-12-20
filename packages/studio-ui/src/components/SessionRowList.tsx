@@ -6,6 +6,18 @@ import type { StudioHostActions } from '../transport.js';
 import type { StudioSessionItem, RequestLogItem } from '../types.js';
 import { IconChart, IconDownload, IconExpand } from './Icons.js';
 
+function SourceMark({ source }: Pick<StudioSessionItem, 'source'>) {
+  return <span class="oasis-source" data-source={source}>
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {source === 'app' ? <path d="M2 2.5h12v9H2zM5 14h6m-3-2.5V14" /> :
+        source === 'cli' ? <path d="m2 4 4 4-4 4m6 0h6" /> :
+        <path d="M6 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 6v4m2 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8-8a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-2 2c0 5-8 0-8 4" />}
+    </svg>
+    {source.toUpperCase()}
+  </span>;
+}
+
 interface SessionRowListProps {
   sessions: StudioSessionItem[];
   requests: RequestLogItem[];
@@ -25,11 +37,26 @@ export function SessionRowList({ sessions, requests, view, setView, inspect, cur
   useLayoutEffect(() => {
     if (!view.reveal || !selected.current) return;
     selected.current.focus?.({ preventScroll: true });
-    selected.current.scrollIntoView?.({ block: 'nearest' });
+    (selected.current.parentElement ?? selected.current).scrollIntoView?.({ block: 'nearest' });
     setView({ reveal: false });
   }, [view.reveal, expandedId]);
   const recent = new Set(requests.map((r) => r.conversationId));
-  if (sessions.length === 0) return <div class="oasis-empty">{t(view.active ? 'oasis.studio.sessionEmpty' : 'oasis.studio.noSessions')}</div>;
+  if (!sessions.length) {
+    if (view.filter !== 'all') return <div class="oasis-empty" role="status">
+      {t(view.filter === 'attention' ? 'oasis.studio.attentionEmpty' : 'oasis.studio.sessionEmpty')}
+    </div>;
+    return <div class="oasis-empty oasis-session-start">
+      <svg width="108" height="54" viewBox="0 0 108 54" fill="none" stroke="currentColor"
+        stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 45H20m74 0h10M10 40h8m72-4h8" opacity=".35" />
+        <rect x="23" y="5" width="52" height="36" rx="6" opacity=".68" />
+        <path d="M23 15h52m-45-5h1m4 0h1m4 0h1M30 34l10-8 6 5 8-11 11 10" opacity=".6" />
+        <rect x="53" y="22" width="34" height="26" rx="5" fill="var(--oasis-s1)" />
+        <path d="m61 31 5 4-5 4m9 0h8m7-30v7m-3.5-3.5h7" />
+      </svg>
+      <span>{t('oasis.studio.noSessions')}</span>
+    </div>;
+  }
 
   return (
     <div>
@@ -43,17 +70,24 @@ export function SessionRowList({ sessions, requests, view, setView, inspect, cur
         const running = s.subagents.filter((agent) => agent.status !== 'done');
         const done = s.subagents.filter((agent) => agent.status === 'done');
         const renderSub = (sub: StudioSessionItem['subagents'][number]) => (
-          <div key={sub.id} class="oasis-between oasis-muted">
+          <div key={sub.id} class="oasis-between oasis-muted" data-state={sub.status}>
             <span class="oasis-truncate">{sub.label} · {sub.kind}</span>
-            <span class={sub.status === 'error' ? 'oasis-error' : ''}>{localizeStatus(sub.status)}</span>
+            <span>{localizeStatus(sub.status)}</span>
           </div>
         );
 
         return (
           <div class="oasis-session" key={id}>
             <button class="oasis-session-summary" ref={expanded ? selected : undefined} type="button" aria-expanded={expanded}
+              onKeyDown={(e) => {
+                if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                const row = e.currentTarget.parentElement;
+                const target = e.key === 'ArrowDown' ? row?.nextElementSibling : e.key === 'ArrowUp' ? row?.previousElementSibling : null;
+                const button = target?.querySelector<HTMLButtonElement>('.oasis-session-summary');
+                if (button) { e.preventDefault(); button.focus(); }
+              }}
               onClick={() => setView({ expandedId: expanded ? null : id, reveal: false })}>
-              <span class="oasis-source" data-source={s.source}>{s.source.toUpperCase()}</span>
+              <SourceMark source={s.source} />
               <span class="oasis-session-title">
                 <strong class="oasis-truncate" title={s.title}>{s.title || id}</strong>
                 <span class="oasis-muted oasis-truncate">{s.model} · {s.stepCount === 1 && t('oasis.time.turnsUnit') === 'turns' ? '1 turn' : `${s.stepCount} ${t('oasis.time.turnsUnit')}`}</span>
