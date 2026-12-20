@@ -1,10 +1,12 @@
 import {
   AnyPackSchema,
+  inferHookSourceProduct,
   OASIS_PROTOCOL_VERSION,
   RulesPackSchema,
   ScenePresetSchema,
   type AnyPack,
   type FocusJournalStats,
+  type HookSourceProduct,
   type QuotaSnapshot,
   type RulesPack,
 } from '@agy-oasis/protocol';
@@ -93,7 +95,15 @@ export class OasisToolExecutor {
     const packs = this.deps.packs.listSummaries();
     const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;
     const today = focusEnabled ? this.deps.db.getFocusDaily(this.todayDateKey()) : null;
-    const recentHooks = cfg.telemetry.enabled ? this.deps.db.listHookEvents(20) : [];
+    const recentHooks = cfg.telemetry.enabled
+      ? this.deps.db.listHookEvents(cfg.telemetry.includeCli ? 20 : 60)
+          .filter((h) => cfg.telemetry.includeCli || inferHookSourceProduct({
+            source: typeof h.raw?.source === 'string' ? (h.raw.source as HookSourceProduct) : undefined,
+            transcriptPath: h.transcriptPath || (typeof h.raw?.transcriptPath === 'string' ? h.raw.transcriptPath : undefined),
+            artifactDirectoryPath: typeof h.raw?.artifactDirectoryPath === 'string' ? h.raw.artifactDirectoryPath : undefined,
+          }) !== 'cli')
+          .slice(0, 20)
+      : [];
     const activeSessions = cfg.telemetry.enabled ? this.deps.getLiveSessionCount?.() ?? 0 : 0;
     const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
     const owner = this.deps.getOwnerMode?.() ?? 'cli';

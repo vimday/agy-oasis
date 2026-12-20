@@ -6,11 +6,13 @@ export const USAGE_STYLES = `
 .oasis-activity { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .oasis-models > .oasis-between { font-size: 15px; align-items: baseline; }
 .oasis-models > .oasis-between strong { font-size: clamp(25px, 4cqi, 36px); line-height: 1.15; font-weight: 570; letter-spacing: -.04em; }
+.oasis-models strong, .oasis-plot strong { font-variant-numeric: tabular-nums; }
 .oasis-models small { color: var(--oasis-fg3); font-size: 12px; letter-spacing: 0; font-weight: 480; }
 .oasis-model-list { display: grid; gap: 2px; max-height: 215px; overflow-y: auto; padding-block: 3px; }
 .oasis-model, .oasis-request-row {
   display: grid; width: 100%; align-items: center; font: inherit; font-variant-numeric: tabular-nums;
   border: 0; border-radius: var(--oasis-r-sm); cursor: pointer; background: transparent; color: inherit; text-align: left;
+  transition: background-color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease);
 }
 .oasis-model { grid-template-columns: 36% minmax(0, 1fr) 54px 36px; gap: 8px; padding: 8px 5px; font-size: 12px; }
 .oasis-model .oasis-bar { height: 6px; }
@@ -20,14 +22,18 @@ export const USAGE_STYLES = `
 .oasis-model[aria-pressed="true"], .oasis-request-row[aria-expanded="true"] { background: var(--oasis-accent-soft); }
 .oasis-model:focus-visible { outline-offset: -2px; }
 .oasis-activity .oasis-heatmap { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-.oasis-activity .oasis-heat-cell { border: none; padding: 0; cursor: pointer; height: 16px; aspect-ratio: auto; }
-.oasis-activity .oasis-heat-cell:hover { transform: none; outline: 1px solid var(--oasis-fg2); }
-.oasis-heat-cell[aria-pressed="true"] { outline: 1.5px solid var(--oasis-fg); outline-offset: 1px; }
+.oasis-activity .oasis-heat-cell {
+  border: none; padding: 0; cursor: pointer; height: 16px; aspect-ratio: auto;
+  transition: background-color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), filter 140ms var(--oasis-ease);
+}
+.oasis-activity .oasis-heat-cell:hover { transform: none; filter: brightness(1.12); }
+.oasis-heat-cell[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--oasis-s1), 0 0 0 3px var(--oasis-accent); }
 .oasis-explorer { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; scroll-margin-top: 16px; }
 .oasis-explorer h3 { font-size: 15px; font-weight: 590; margin: 0; }
 .oasis-query, .oasis-scope { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .oasis-scope { color: var(--oasis-fg2); }
 .oasis-query .oasis-input { flex: 1 1 126px; }
+.oasis-query .oasis-sort-select { width: auto; flex: 0 0 auto; }
 .oasis-plot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .oasis-plot-grid [role="slider"] { cursor: crosshair; border-radius: var(--oasis-r-sm); }
 .oasis-plot { display: flex; flex-direction: column; gap: 9px; }
@@ -45,7 +51,7 @@ export const USAGE_STYLES = `
 .oasis-request-row small { display: block; color: var(--oasis-fg3); font-size: 11.5px; margin-top: 2px; }
 .oasis-request-row > span:nth-child(4), .oasis-request-row > span:nth-child(5) { text-align: right; }
 .oasis-request-tags { display: flex; gap: 4px; justify-content: end; flex-wrap: wrap; }
-.oasis-request-tags .oasis-pill { white-space: normal; overflow-wrap: anywhere; }
+.oasis-request-tags .oasis-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oasis-requests .oasis-item-detail, .oasis-session .oasis-item-detail { overflow-wrap: anywhere; }
 .oasis-requests .oasis-item-detail { margin: 4px 0 8px; font-size: 12px; }
 @container content (max-width: 660px) {

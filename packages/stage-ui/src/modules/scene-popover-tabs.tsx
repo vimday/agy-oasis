@@ -20,6 +20,8 @@ import type { StageRuntimeContext, StageState } from '../types.js';
 const THEME_PRESETS: ReadonlyArray<{ value: ThemePresetId; key: OasisMessageKey; group: 'light' | 'dark' }> = [
   { value: 'mist', key: 'oasis.theme.mist', group: 'light' },
   { value: 'alabaster', key: 'oasis.theme.alabaster', group: 'light' },
+  { value: 'latte', key: 'oasis.theme.latte', group: 'light' },
+  { value: 'solarized', key: 'oasis.theme.solarized', group: 'light' },
   { value: 'moss', key: 'oasis.theme.moss', group: 'dark' },
   { value: 'obsidian', key: 'oasis.theme.obsidian', group: 'dark' },
   { value: 'vesper', key: 'oasis.theme.vesper', group: 'dark' },

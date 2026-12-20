@@ -4,14 +4,13 @@ All notable changes to **`agy-oasis`** (*Oasis System for Antigravity*) are docu
 
 ## Unreleased
 
-- Overview pairs quota rings with a focus landscape that follows the host's light or dark theme. Search finds pages and sessions in both Studio layouts. Existing deep links still work.
-- Trace a session into the latest 150 requests, filter by model and inspect a point on the linked cache and speed charts. Daily totals and the Markdown recap cover all requests since local midnight. Missing price and quota data stay visible as unknown.
-- Quick Controls has four tabs. Browsing Usage, Zen, Studio and Stage leaves the current scene in place. Each tab links to the relevant Studio page.
-- Appearance uses the host's color calculations across 12 curated OKLCH presets (adding Dracula, Tokyo Night, Nord, Catppuccin, and Gruvbox), upgraded mini-workbench swatch cards, live-gradient OKLCH sliders, undo, and per-file CSS drafts. Stage groups piano, sound and companion controls.
-- WebDAV and usage sync save separately. Clearing a stored password requires confirmation. File previews support later pages and retain all columns.
-- The CLI adds command-specific help, a responsive terminal view and plain-text output for pipes. Use `agy-oasis usage --today --source cli --by model` to rank today's CLI usage by estimated cost.
-- App and CLI share incremental session and focus updates. Editing a rule preserves advanced actions and imported packs. Studio windows keep separate host connections.
-- Run `npm run preview:studio` to generate `dist/studio-preview.html` with offline sample data.
+- **14 Curated OKLCH Themes & Appearance Studio**: Expanded to **14 WCAG AAA-verified presets** — 4 Light (`mist`, `alabaster`, plus new **`latte`** Catppuccin Latte & **`solarized`** Solarized Light) and 10 Dark (`moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`). Added **All / Light / Dark** filter pills with counts, light/dark swatch badges, zero-write hover/focus live preview, mini-workbench swatch cards, live-gradient OKLCH sliders, undo, and per-file CSS drafts.
+- **Overview, Stage & Command Palette Polish**: `FocusLandscape` now harmonizes directly with the active OKLCH theme's polarity and accent palette alongside refined `DualQuotaRing` and footer HUD surfaces. Command Palette displays platform-aware shortcuts (`⌥⇧K` on macOS / `Alt+Shift+K` elsewhere) and surfaces the top-4 recent sessions immediately when opened with an empty query. Search works across both Studio layouts and preserves existing deep links.
+- **Usage Explorer Analytics & Export**: Added recent-request sorting (**Newest**, **Cost**, **Tokens**, **TTFT**, **TPS**), filtered **CSV** and **JSON** downloads, localized token units and anomaly pills across all 13 locales, and linked cache/speed sparklines with 50%/100% dashed reference guides, a 1px scrub crosshair, and dual-ring active points. Trace a session into the latest 150 requests while keeping daily totals and Markdown recaps covering all requests since local midnight.
+- **CLI & TUI Ergonomics**: Added `agy-oasis completion <zsh|bash|fish>` tab-completion generation, global `--no-color` (and `NO_COLOR` support), TUI live terminal resize redraw plus `r` force-refresh, command-specific help, plain-text pipe output, and `agy-oasis usage --today --source cli --by model` cost-ranked breakdowns.
+- **Quick Controls, Sync & Files**: Quick Controls exposes four tabs (**Usage**, **Zen**, **Studio**, **Stage**) so browsing leaves the active scene untouched until confirmed. WebDAV and usage sync save independently, clearing stored passwords requires confirmation, and offline file previews support pagination while retaining all columns.
+- **Core Engineering Hardening**: Modularized `sidecar-server.ts`, `oasis-db.ts`, and `hook-receiver.ts` (`<= 310` LOC each); hardened CLI source filtering (`inferHookSourceProduct` with over-fetch), `parseDaysOption` validation/clamping, `HookReceiver` bind diagnostics and safe `close()`, `TRUNCATE` SQLite WAL checkpoints on graceful shutdown, and structured `TELEMETRY_SCAN_ERROR` telemetry diagnostics.
+- **Offline Studio Preview**: Run `npm run preview:studio` to generate `dist/studio-preview.html` with offline sample data.
 
 ## [1.0.0] — 2026-12-19 (Gold Master)
 

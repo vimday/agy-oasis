@@ -2,7 +2,7 @@ import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { ensureSecureDir, SECURE_DIR_MODE, SECURE_FILE_MODE } from './atomic-fs.js';
-import { countRequestEvents, queryRequestEvents, queryUsageGroups, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
+import { countRequestEvents, queryRequestEvents, queryUsageGroups, upsertRequestEvents, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
 import { OASIS_DB_MIGRATIONS } from './oasis-db-schema.js';
 import {
   mapAccountMetaRow,
@@ -133,9 +133,10 @@ export class OasisDb {
     }
   }
 
-  checkpoint(): void {
+  checkpoint(mode: 'PASSIVE' | 'TRUNCATE' = 'PASSIVE'): void {
     if (this.closed || this.dbPath === ':memory:') return;
-    try { this.db.exec('PRAGMA wal_checkpoint(PASSIVE);'); } catch { /* ignore */ }
+    const pragmaMode = mode === 'TRUNCATE' ? 'TRUNCATE' : 'PASSIVE';
+    try { this.db.exec(`PRAGMA wal_checkpoint(${pragmaMode});`); } catch { /* ignore */ }
   }
 
   close(): void {
@@ -164,45 +165,7 @@ export class OasisDb {
   }
 
   upsertRequestEvents(events: readonly StoredRequestEvent[]): number {
-    if (!events.length) return 0;
-    const stmt = this.db.prepare(`
-      INSERT INTO request_events (
-        id, conversation_id, source, source_id, source_label, account_email,
-        project_name, project_path, model, response_model, response_model_full,
-        model_enum, api_provider, service_tier, role, kind, step_index, timestamp_ms,
-        input_tokens, cache_read_tokens, output_tokens, thinking_tokens, response_tokens,
-        ttft_ms, streaming_ms, duration_ms, tps_duration_ms, tps, whole_tps, tps_mode,
-        cost_usd, status, error, retries, retry_errors_json, extra_json
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET
-        source=excluded.source,
-        account_email=CASE WHEN excluded.account_email!='' THEN excluded.account_email ELSE request_events.account_email END,
-        project_name=CASE WHEN excluded.project_name!='' THEN excluded.project_name ELSE request_events.project_name END,
-        project_path=CASE WHEN excluded.project_path!='' THEN excluded.project_path ELSE request_events.project_path END,
-        model=CASE WHEN excluded.model!='' THEN excluded.model ELSE request_events.model END,
-        response_model=excluded.response_model, response_model_full=excluded.response_model_full,
-        input_tokens=excluded.input_tokens, cache_read_tokens=excluded.cache_read_tokens,
-        output_tokens=excluded.output_tokens, thinking_tokens=excluded.thinking_tokens, response_tokens=excluded.response_tokens,
-        ttft_ms=excluded.ttft_ms, streaming_ms=excluded.streaming_ms, duration_ms=excluded.duration_ms,
-        tps_duration_ms=excluded.tps_duration_ms, tps=excluded.tps, whole_tps=excluded.whole_tps, tps_mode=excluded.tps_mode,
-        cost_usd=excluded.cost_usd, status=excluded.status, error=excluded.error, retries=excluded.retries,
-        retry_errors_json=excluded.retry_errors_json, extra_json=excluded.extra_json
-    `);
-    let count = 0;
-    this.transaction(() => {
-      for (const e of events) {
-        stmt.run(
-          e.id, e.conversationId, e.source || 'app', e.sourceId ?? '', e.sourceLabel ?? '', e.accountEmail ?? '',
-          e.projectName ?? '', e.projectPath ?? '', e.model ?? '', e.responseModel ?? '', e.responseModelFull ?? '',
-          e.modelEnum ?? null, e.apiProvider ?? null, e.serviceTier ?? '', e.role ?? '', e.kind ?? '', e.stepIndex ?? null, Math.floor(e.timestampMs),
-          e.inputTokens | 0, e.cacheReadTokens | 0, e.outputTokens | 0, e.thinkingTokens | 0, e.responseTokens | 0,
-          e.ttftMs ?? null, e.streamingMs ?? null, e.durationMs ?? null, e.tpsDurationMs ?? null, e.tps ?? null, e.wholeTps ?? null, e.tpsMode ?? null,
-          e.costUsd ?? null, e.status || 'recorded', e.error ?? '', e.retries ?? 0, JSON.stringify(e.retryErrors ?? []), JSON.stringify(e.extra ?? {}),
-        );
-        count++;
-      }
-    });
-    return count;
+    return upsertRequestEvents(this.db, (fn) => this.transaction(fn), events);
   }
 
   queryRequestEvents(filter: RequestFilter = {}): StoredRequestEvent[] {

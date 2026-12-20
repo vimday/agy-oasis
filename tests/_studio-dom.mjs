@@ -37,6 +37,7 @@ export class TestElement {
     this.style = { setProperty() {}, removeProperty() {} };
     this.listeners = new Map();
     this.onkeydown = this.onclick = this.oninput = this.onchange = this.onblur = null;
+    this.onfocus = this.onmouseenter = this.onmouseleave = this.onpointerenter = this.onpointerleave = null;
   }
   get firstChild() { return this.childNodes[0] ?? null; }
   get nextSibling() {
@@ -58,6 +59,8 @@ export class TestElement {
     node.parentNode = null;
     return node;
   }
+  remove() { this.parentNode?.removeChild(this); }
+  click() {}
   setAttribute(key, value) { this.attributes.set(key, String(value)); }
   getAttribute(key) { return this.attributes.get(key) ?? null; }
   removeAttribute(key) { this.attributes.delete(key); }
@@ -80,6 +83,7 @@ export class TestElement {
 export function installDocument() {
   const original = globalThis.document;
   globalThis.document = {
+    body: new TestElement('body'),
     createElement: (tag) => new TestElement(tag),
     createElementNS: (_, tag) => new TestElement(tag),
     createTextNode: (text) => new TestElement('#text', String(text)),

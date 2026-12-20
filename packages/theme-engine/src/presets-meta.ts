@@ -3,6 +3,8 @@ import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
   'mist',
   'alabaster',
+  'latte',
+  'solarized',
   'moss',
   'obsidian',
   'vesper',
@@ -54,6 +56,48 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
       accentChroma: 0.125,
       warmth: 0.28,
       contrast: 1.0,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'latte',
+    name: 'Catppuccin Latte',
+    zhName: '拿铁柔光',
+    description: 'Soft Catppuccin Latte parchment surfaces with refined mauve-violet accents.',
+    mode: 'light',
+    beamPaletteId: 'catppuccin-latte',
+    seed: Object.freeze({
+      mode: 'light',
+      surfaceHue: 258,
+      surfaceChroma: 0.012,
+      baseL: 0.946,
+      stepDeltaL: 0.026,
+      accentHue: 294,
+      accentChroma: 0.145,
+      warmth: -0.04,
+      contrast: 1.04,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'solarized',
+    name: 'Solarized Light',
+    zhName: '暖沙日光',
+    description: 'Iconic warm cream-sand Solarized surfaces with clear cerulean blue accents.',
+    mode: 'light',
+    beamPaletteId: 'solarized-day',
+    seed: Object.freeze({
+      mode: 'light',
+      surfaceHue: 88,
+      surfaceChroma: 0.024,
+      baseL: 0.952,
+      stepDeltaL: 0.025,
+      accentHue: 218,
+      accentChroma: 0.125,
+      warmth: 0.32,
+      contrast: 1.04,
       radiusScale: 1.0,
       fontWeightScale: 1.0
     })

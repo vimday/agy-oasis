@@ -728,4 +728,49 @@ with open(out_path, "wb") as f:
       rmTempDir(tmpHome);
     }
   });
+
+  it('HookReceiver emits bind-failure diagnostics and closes cleanly without ERR_SERVER_NOT_RUNNING', async () => {
+    const tmpHome = makeTempDir('oasis-bind-fail-');
+    const paths = protocol.getOasisPaths({ AGY_OASIS_HOME: tmpHome, PLUGIN_DATA: path.join(tmpHome, 'pdata') });
+    const db = new store.OasisDb({ dbPath: paths.dbPath });
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+    const rulesEngine = new store.RulesEngine();
+    const blocker = dgram.createSocket('udp4');
+    const diagnostics = [];
+    try {
+      await new Promise((resolve) => blocker.bind(0, '127.0.0.1', resolve));
+      const occupiedPort = blocker.address().port;
+      const badPaths = IS_WIN
+        ? paths
+        : { ...paths, hooksSockPath: path.join(tmpHome, 'nonexistent-dir', 'hooks.sock') };
+      const receiver = new daemon.HookReceiver({
+        paths: badPaths,
+        db,
+        settings,
+        rulesEngine,
+        udpPort: occupiedPort,
+        enableSocket: !IS_WIN,
+        enablePipe: false,
+        onDiagnostic: (level, code, message) => diagnostics.push({ level, code, message }),
+      });
+      await receiver.start();
+      assert.equal(receiver.getUdpPort(), 0);
+      assert.ok(
+        diagnostics.some((d) => d.level === 'warn' && d.code === 'HOOK_UDP_BIND_FAILED'),
+        `Expected HOOK_UDP_BIND_FAILED diagnostic, got ${JSON.stringify(diagnostics)}`,
+      );
+      if (!IS_WIN) {
+        assert.equal(receiver.getSocketPath(), null);
+        assert.ok(
+          diagnostics.some((d) => d.level === 'warn' && d.code === 'HOOK_STREAM_BIND_FAILED'),
+          `Expected HOOK_STREAM_BIND_FAILED diagnostic, got ${JSON.stringify(diagnostics)}`,
+        );
+      }
+      await assert.doesNotReject(() => receiver.close());
+    } finally {
+      blocker.close();
+      db.close();
+      rmTempDir(tmpHome);
+    }
+  });
 });

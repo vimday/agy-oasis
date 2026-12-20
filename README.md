@@ -32,11 +32,11 @@
 | **`studio`** | Precision workbench | 3D Particle Progress Orb, 60-bar Ripple Spectrum, CSS Sidebar Running Beam, daily Terrarium | Felt Piano / Kalimba / Tactile / Soft Rain + Masterpiece Melody | Live decode TPS & cache-hit sparklines + Composer Git Branch/Worktree bar |
 | **`stage`** | Full expressive stage | 35-Key Sculpted 3D Grand Piano, Spacewalk Starfield or Cyberpunk Neon Grid, WebGL1 SDF Border Beam, Living Companions (`Nyx`, `Moss`, `Kanso`, `Lantern`, `Bonsai`) & custom Open Packs | Full WebAudio + optional macOS CoreAudio `gs_instruments.dls` Grand Piano | Complete Global `/oasis` Command Center + Right Overview Panel |
 
-### 2. 7 Curated OKLCH Themes & 6 Stage Visualizers
+### 2. 14 Curated OKLCH Themes & 6 Stage Visualizers
 
-- **7 WCAG AAA-Verified OKLCH Themes** (5-tier elevation scales binding Host/shadcn, Tailwind v4, Onyx/SDK, and VSCode/Monaco token families while strictly preserving `:not([data-has-browser-hole="true"])`):
-  - Light: `mist` (Warm Paper Mist), `alabaster` (Warm Ceramic)
-  - Dark: `moss` (Pine Dark), `obsidian` (Deep Night), `vesper` (Indigo Nocturne), **`spacewalk`** (Orbital Midnight-Indigo), **`cyberpunk`** (Neon-Noir Obsidian-Violet)
+- **14 WCAG AAA-Verified OKLCH Themes** (5-tier elevation scales binding Host/shadcn, Tailwind v4, Onyx/SDK, and VSCode/Monaco token families while strictly preserving `:not([data-has-browser-hole="true"])`):
+  - **4 Light**: `mist` (Warm Paper Mist), `alabaster` (Warm Ceramic), `latte` (Catppuccin Latte), `solarized` (Solarized Light)
+  - **10 Dark**: `moss` (Pine Dark), `obsidian` (Deep Night), `vesper` (Indigo Nocturne), `spacewalk` (Orbital Midnight-Indigo), `cyberpunk` (Neon-Noir Obsidian-Violet), `dracula` (Dracula), `tokyonight` (Tokyo Night), `nord` (Nord), `catppuccin` (Catppuccin Mocha), `gruvbox` (Gruvbox Dark)
   - Plus a disk-backed Custom CSS Theme Manager (`<= 256 KiB` per theme, up to `50` user themes, hot-reloaded).
 - **6 Stage Visualizers**: **35-Key Grand Piano** (`piano`), **Spacewalk Starfield** (`spacewalk`), **Cyberpunk Neon Grid** (`cyberpunk`), **60-Bar Spectrum** (`spectrum`), **2px Horizon Pulse** (`pulse`), and **Off** (`off`).
 
@@ -63,9 +63,9 @@ Select **Oasis** in the Antigravity sidebar to open `/oasis`. The full window an
 
 | View | What you can do |
 | :--- | :--- |
-| **Overview** | Check quota, context, subagents and active App, CLI and ACP sessions. The focus card switches between morning mist and a moonlit lake with the host theme. Pines grow on the island as your focus level rises. |
-| **Usage** | Compare today's token share by model. Select a model to filter recent requests. Move along either chart to compare cache hits and decode speed for the same request. With a chart focused, press `Enter` to inspect the selected request. |
-| **Appearance** | Preview 12 curated OKLCH presets (including Dracula, Tokyo Night, Nord, Catppuccin & Gruvbox) with mini-workbench swatches, live-gradient sliders, and undo. Turn on the host theme switch to apply them in Antigravity. Each CSS file keeps its draft while you switch pages in the same window. Save before closing. |
+| **Overview** | Check quota, context, subagents and active App, CLI and ACP sessions. The focus landscape adapts to the active OKLCH theme's polarity and accent colors, growing pines on the island as your focus level rises. |
+| **Usage** | Compare today's token share by model, filter recent requests by model/source/anomaly, sort by **Newest**, **Cost**, **Tokens**, **TTFT**, or **TPS**, and export the filtered view as **CSV** or **JSON**. Linked cache and decode-speed sparklines feature dashed 50%/100% guides and a scrub crosshair; with a chart focused, press `Enter` to inspect the selected request. |
+| **Appearance** | Filter **14 curated OKLCH presets** (4 Light including Catppuccin Latte & Solarized Light; 10 Dark including Dracula, Tokyo Night, Nord, Catppuccin Mocha & Gruvbox) with **All / Light / Dark** pills, zero-write hover/focus live preview, mini-workbench swatches, live-gradient sliders, and undo. Turn on the host theme switch to apply them in Antigravity. Each CSS file keeps its draft while you switch pages in the same window. Save before closing. |
 | **Stage** | Choose a scene, play the piano, adjust sound and visuals, and select a companion. |
 | **Settings** | Set language, currency and footer controls under **General**. Manage accounts, proxy, sync, AI agents, files, packs, automation and diagnostics. WebDAV and usage sync save independently. Leaving the password blank keeps the stored password. |
 
@@ -75,7 +75,7 @@ Select **Oasis** in the Antigravity sidebar to open `/oasis`. The full window an
 
 - Search also finds features such as `WebDAV` and `CSS`. Use `↑` / `↓` to choose a result, `Enter` to open it and `Esc` to clear the search.
 - Click the footer quota indicator or press `Alt+Shift+O` for **Usage**, **Zen**, **Studio** and **Stage**. Use `←` / `→` to browse without switching scenes. Select **Use** to apply a scene, or follow the link at the bottom to its Studio page.
-- Use the command palette (`Alt+Shift+K`) to switch App conversations, run `/compact` or export Markdown. Press `Alt+Shift+M` to toggle sound and `Alt+Shift+E` to enhance a prompt.
+- Use the command palette (`⌥⇧K` on macOS / `Alt+Shift+K` elsewhere) to jump straight into recent sessions on open, switch App conversations, run `/compact` or export Markdown. Press `Alt+Shift+M` to toggle sound and `Alt+Shift+E` to enhance a prompt.
 
 **Try Studio offline.** After `npm install`, run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. Compare light and dark modes at full width or in a 360 px or 280 px sidebar. The demo uses sample data and requires no plugin installation.
 
@@ -132,20 +132,21 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 ## `agy-oasis` CLI Reference
 
-Run `agy-oasis --help` to browse commands by task. For options, use `agy-oasis <command> --help` or `agy-oasis help <command>`. Try `agy-oasis piano --help` to see the available tracks and visualizers.
+Run `agy-oasis --help` to browse commands by task (pass global `--no-color` or set `NO_COLOR=1` to disable ANSI styling). For options, use `agy-oasis <command> --help` or `agy-oasis help <command>`. Try `agy-oasis piano --help` to see the available tracks and visualizers.
 
 | Command | Description |
 | :--- | :--- |
 | `agy-oasis status [--json]` | Print a one-line shell summary. JSON includes both quota windows. |
-| `agy-oasis tui [--once] [--no-color]` | Watch context, quota and activity. Press `1` / `2` / `3` for Zen / Studio / Stage, `m` for sound and `q` to quit. Use `--once` for a snapshot. Pipes receive a single plain-text frame. |
+| `agy-oasis tui [--once] [--no-color]` | Watch context, quota and activity with live terminal resize redraw. Press `1` / `2` / `3` for Zen / Studio / Stage, `m` for sound, `r` to force-refresh, and `q` to quit. Use `--once` for a snapshot. Pipes receive a single plain-text frame. |
 | `agy-oasis scene [zen\|studio\|stage]` | Show or switch progressive scene preset |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | Show or set effective UI language across 13 locales |
 | `agy-oasis piano [option] [--json]` | Choose a track, typing mode, loop or visualizer. Use `mute` or `unmute` for sound. |
-| `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List/select any of the 7 OKLCH presets or toggle host theme injection |
+| `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List/select any of the 14 OKLCH presets or toggle host theme injection |
 | `agy-oasis recap [--json]` | Output today's paste-ready Markdown Daily Focus Recap (or structured JSON) |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--json]` | Report tokens, cache hits and estimated cost. Use `--today` for the local day or `--days N` for a rolling window of N × 24 hours (default 7 days). |
 | `agy-oasis journal [--days N] [--json]` | Show focus time and activity for N local calendar days including today (default 7). |
 | `agy-oasis packs [--json]` | List and validate installed packs. Use `agy-oasis packs import-prismpet [dir]` to import sprites. |
+| `agy-oasis completion <zsh\|bash\|fish>` | Print shell tab-completion script for zsh, bash, or fish |
 | `agy-oasis install` | Run the platform installer |
 | `agy-oasis uninstall [--purge]` | Uninstall plugin (add `--purge` to also delete `~/.gemini/oasis/`) |
 | `agy-oasis doctor [--verbose] [--json]` | Check Node, the database, hooks and sidecar. Use `-v` for live diagnostics. |
@@ -187,8 +188,10 @@ To see which models accounted for today's CLI spend, run `agy-oasis usage --toda
 npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Strict zero-dep esbuild pipeline -> dist/plugin/
-npm test                   # Run full test suite (node --test tests/*.test.mjs)
+npm run check:hygiene      # Verify LOC caps, bundle budgets & AGENTS.md size
+npm test                   # Run full test suite (node --test tests)
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
+npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```
 
 ## License

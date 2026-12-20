@@ -3,6 +3,9 @@ import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 import type { StageRuntimeContext } from '../types.js';
 import type { CommandPaletteItem } from './command-palette-actions.js';
 
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+const PALETTE_SHORTCUT_LABEL = IS_MAC ? '⌥⇧K' : 'Alt+Shift+K';
+
 export const COMMAND_PALETTE_CSS = `
 :host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
 ${SHADOW_POLARITY_CSS}
@@ -141,7 +144,7 @@ export function CommandPaletteView({
 
         <div class="oasis-cp-foot">
           <span>{t('oasis.palette.hint')}</span>
-          <span>Alt+Shift+K</span>
+          <span>{PALETTE_SHORTCUT_LABEL}</span>
         </div>
       </div>
     </div>

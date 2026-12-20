@@ -30,7 +30,7 @@ export function TodayUsage({ snapshot, model, onModel, t }: {
           <span class="oasis-muted">{usage.totalRequests.toLocaleString()} {t('oasis.dashboard.reqsUnit')}</span>
         </div>
         <div class="oasis-between">
-          <strong>{formatCompactTokens(total)} <small>tokens</small></strong>
+          <strong>{formatCompactTokens(total)} <small>{t('oasis.usage.tokensUnit', 'tokens')}</small></strong>
           <span title={t('oasis.telemetry.cost')}>{missing >= usage.totalRequests ? '—' :
             (missing ? '≥ ' : '') + formatCurrency(usage.totalCostUsd, snapshot.currency, snapshot.fxRates)}</span>
         </div>

@@ -39,7 +39,7 @@ test('help is scoped to the command and invalid invocations leave the store unto
   const overview = (await run('--help')).out;
   assert.deepEqual([...overview.matchAll(/^  (\w+)/gm)].map((m) => m[1]), [
     'status', 'tui', 'usage', 'journal', 'recap', 'scene', 'piano',
-    'theme', 'locale', 'packs', 'doctor', 'validate', 'install', 'uninstall',
+    'theme', 'locale', 'packs', 'doctor', 'validate', 'install', 'uninstall', 'completion',
   ]);
   assert.ok(overview.split('\n').every((line) => line.length <= 80));
   const help = (await run('piano', '--help')).out;
@@ -384,4 +384,67 @@ test('usage and recap distinguish zero charges from unpriced requests and partia
   const onlyUnknown = (await run('usage', '--source=cli', '--today', '--by=model')).out;
   assert.match(onlyUnknown, /1 unpriced/);
   assert.doesNotMatch(onlyUnknown, /\$0/);
+});
+
+test('--days edge values clamp safely in cmdUsage and cmdJournal', async (t) => {
+  const { env } = fixture(t);
+  const runCmd = async (fn, val) => {
+    let out = '';
+    const code = await fn(['--days', val], new Set(['--json']), { env, stdout: (s) => { out += s; }, stderr() {} });
+    assert.equal(code, 0);
+    return JSON.parse(out);
+  };
+  for (const [raw, expected] of [['0', 7], ['-5', 7], ['abc', 7], ['Infinity', 7], ['999999', 3650]]) {
+    assert.equal((await runCmd(cli.cmdUsage, raw)).days, expected, `usage --days ${raw}`);
+    assert.equal((await runCmd(cli.cmdJournal, raw)).days, expected, `journal --days ${raw}`);
+  }
+});
+
+test('completion outputs zsh/bash/fish scripts and --no-color is accepted', async (t) => {
+  const { run } = fixture(t);
+  const zsh = await run('completion', 'zsh');
+  assert.equal(zsh.code, 0, zsh.err);
+  assert.match(zsh.out, /#compdef agy-oasis/);
+  assert.match(zsh.out, /'status:/);
+  assert.match(zsh.out, /completion\) compadd -- zsh bash fish/);
+  const bash = await run('completion', 'bash');
+  assert.equal(bash.code, 0, bash.err);
+  assert.match(bash.out, /complete -F _agy_oasis_completions agy-oasis/);
+  const fish = await run('completion', 'fish');
+  assert.equal(fish.code, 0, fish.err);
+  assert.match(fish.out, /complete -c agy-oasis/);
+  assert.equal((await run('completion')).code, 1);
+  assert.equal((await run('status', '--no-color')).code, 0);
+});
+
+test('includeCli: false over-fetches hooks and excludes transcriptPath-inferred CLI hooks', async (t) => {
+  const { paths, json } = fixture(t);
+  const db = new store.OasisDb({ dbPath: paths.dbPath });
+  try {
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+    settings.updateConfig({ telemetry: { includeCli: false } });
+    const now = Date.now();
+    // Insert an older app hook followed by 10 newer CLI hooks identifiable only via transcriptPath
+    db.insertHookEvent({
+      eventName: 'PreToolUse', conversationId: 'app-conv', toolName: 'app-tool',
+      transcriptPath: '/Users/u/.gemini/antigravity/brain/app-conv/transcript.jsonl',
+      tsMs: now - 20_000, raw: {},
+    });
+    for (let i = 0; i < 10; i++) {
+      db.insertHookEvent({
+        eventName: 'PreToolUse', conversationId: `cli-conv-${i}`, toolName: `cli-tool-${i}`,
+        transcriptPath: `/Users/u/.gemini/antigravity-cli/brain/cli-conv-${i}/transcript.jsonl`,
+        tsMs: now - 10_000 + i * 100, raw: {},
+      });
+    }
+    const status = await json('status');
+    assert.equal(status.state, 'PreToolUse');
+    assert.equal(status.activeSessions, 1);
+    const packs = new store.PackManager({ packsDir: paths.packsDir, db, settingsStore: settings });
+    const executor = new daemon.OasisToolExecutor({ db, settings, packs, rulesEngine: new store.RulesEngine() });
+    const mcpRes = await executor.callTool('oasis_status', {});
+    assert.equal(mcpRes.structuredContent.recentHookCount, 1);
+  } finally {
+    db.close();
+  }
 });

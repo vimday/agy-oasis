@@ -252,7 +252,9 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       try {
         deps.aggregator.scanIncremental({ sources: telemetry });
         if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
-      } catch {}
+      } catch (err) {
+        deps.diagnostics?.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
+      }
     }
     const refreshQuota = telemetry.enabled || accounts.autoSwitchEnabled;
     const previousQuotaTime = refreshQuota ? deps.quotaService.getLatest()?.fetchedAt : undefined;

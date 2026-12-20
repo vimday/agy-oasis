@@ -45,20 +45,23 @@ export function DualQuotaRing({
       <circle
         cx="50" cy="50" r={rOuter} fill="none" stroke={f5 ? color5 : 'none'} stroke-width="5.5" stroke-linecap="round"
         stroke-dasharray={`${cOuter}`} stroke-dashoffset={`${cOuter * (1 - f5)}`} transform="rotate(-90 50 50)"
-        style={{ transition: 'stroke-dashoffset 280ms var(--oasis-ease), stroke 220ms ease' }}
+        style={{
+          transition: 'stroke-dashoffset 420ms var(--oasis-ease), stroke 220ms var(--oasis-ease)',
+          filter: isDark && f5 ? `drop-shadow(0 0 3px color-mix(in srgb, ${color5} 45%, transparent))` : undefined,
+        }}
       />
 
       <circle cx="50" cy="50" r={rInner} fill="none" stroke="var(--oasis-b1)" stroke-width="4.8" />
       <circle
         cx="50" cy="50" r={rInner} fill="none" stroke={f7 ? color7 : 'none'} stroke-width="4.8" stroke-linecap="round"
         stroke-dasharray={`${cInner}`} stroke-dashoffset={`${cInner * (1 - f7)}`} transform="rotate(-90 50 50)"
-        style={{ transition: 'stroke-dashoffset 280ms var(--oasis-ease), stroke 220ms ease' }}
+        style={{ transition: 'stroke-dashoffset 420ms var(--oasis-ease), stroke 220ms var(--oasis-ease)' }}
       />
 
       {paceAngle !== null && (
         <g>
           <circle cx={px} cy={py} r="5.4" fill="var(--oasis-warn)" opacity="0.22" />
-          <circle cx={px} cy={py} r="3" fill="var(--oasis-warn)" stroke="var(--oasis-s1)" stroke-width="1.4">
+          <circle cx={px} cy={py} r="3" fill="var(--oasis-warn)" stroke="var(--oasis-s1)" stroke-width="1.6">
             <title>{`7-day pace target: ${Math.round((paceExpected ?? 0) * 100)}%`}</title>
           </circle>
         </g>

@@ -11,6 +11,15 @@ import { runLiveTui } from './tui.js';
 
 export type { CliIo } from './cli-context.js';
 
+export function parseDaysOption(raw: string | undefined, fallback = 7, max = 3650): number {
+  if (raw == null || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  const truncated = Math.trunc(n);
+  if (truncated < 1) return fallback;
+  return Math.min(max, truncated);
+}
+
 export async function cmdStatus(flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const ctx = openCliContext(env);
@@ -48,7 +57,7 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
   const env = io.env ?? process.env;
   const option = (key: string) => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
   const today = flags.has('--today');
-  const days = today ? 1 : Number(option('--days') ?? 7);
+  const days = today ? 1 : parseDaysOption(option('--days'));
   const source = option('--source');
   const by = option('--by');
   const period = today ? 'today' : `last ${days}d`;
@@ -120,7 +129,7 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
 export async function cmdJournal(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const daysIdx = args.indexOf('--days');
-  const days = daysIdx >= 0 ? Math.max(1, Number(args[daysIdx + 1]) || 7) : 7;
+  const days = parseDaysOption(daysIdx >= 0 ? args[daysIdx + 1] : undefined);
   const ctx = openCliContext(env);
   try {
     syncTelemetryAndFocus(ctx);

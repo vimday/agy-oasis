@@ -26,6 +26,8 @@ export type LocalePreference = z.infer<typeof LocalePreferenceSchema>;
 export const ThemePresetIdSchema = z.enum([
   'mist',
   'alabaster',
+  'latte',
+  'solarized',
   'moss',
   'obsidian',
   'vesper',

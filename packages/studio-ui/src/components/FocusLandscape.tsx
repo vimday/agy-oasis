@@ -2,14 +2,38 @@ import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 
 const night = {
-  sky: ['#102838', '#175057', '#4f9484', '#f1d4a1'], water: ['#69a991', '#154952', '#102b38'],
-  haze: '#84e4b8', glow: '#fff5cf', sun: '#fff9dc', snow: '#9acebe',
-  far: '#548a87', mid: '#31626b', ridge: '#1d4754', bank: '#12373e', island: '#08272f', crown: '#0c242a',
+  sky: [
+    'var(--focus-sky-0, #102838)',
+    'var(--focus-sky-1, #175057)',
+    'var(--focus-sky-2, #4f9484)',
+    'var(--focus-sky-3, #f1d4a1)',
+  ],
+  water: [
+    'var(--focus-water-0, #69a991)',
+    'var(--focus-water-1, #154952)',
+    'var(--focus-water-2, #102b38)',
+  ],
+  haze: 'var(--focus-haze, #84e4b8)', glow: 'var(--focus-glow, #fff5cf)', sun: 'var(--focus-sun, #fff9dc)', snow: 'var(--focus-snow, #9acebe)',
+  far: 'var(--focus-far, #548a87)', mid: 'var(--focus-mid, #31626b)', ridge: 'var(--focus-ridge, #1d4754)',
+  bank: 'var(--focus-bank, #12373e)', island: 'var(--focus-island, #08272f)', crown: 'var(--focus-crown, #0c242a)',
+  aurora: 'var(--focus-aurora, #75f4d4)',
 };
 const day = {
-  sky: ['#9ad7d0', '#bee7d6', '#f1edc7', '#ffe0ac'], water: ['#d2e8cd', '#8fc6b8', '#4b9693'],
-  haze: '#ffedbf', glow: '#fff9dc', sun: '#fffde4', snow: '#f3f5e1',
-  far: '#a3c8be', mid: '#75afa8', ridge: '#4f9390', bank: '#357675', island: '#1e5558', crown: '#133f42',
+  sky: [
+    'var(--focus-sky-0, #9ad7d0)',
+    'var(--focus-sky-1, #bee7d6)',
+    'var(--focus-sky-2, #f1edc7)',
+    'var(--focus-sky-3, #ffe0ac)',
+  ],
+  water: [
+    'var(--focus-water-0, #d2e8cd)',
+    'var(--focus-water-1, #8fc6b8)',
+    'var(--focus-water-2, #4b9693)',
+  ],
+  haze: 'var(--focus-haze, #ffedbf)', glow: 'var(--focus-glow, #fff9dc)', sun: 'var(--focus-sun, #fffde4)', snow: 'var(--focus-snow, #f3f5e1)',
+  far: 'var(--focus-far, #a3c8be)', mid: 'var(--focus-mid, #75afa8)', ridge: 'var(--focus-ridge, #4f9390)',
+  bank: 'var(--focus-bank, #357675)', island: 'var(--focus-island, #1e5558)', crown: 'var(--focus-crown, #133f42)',
+  aurora: 'var(--focus-aurora, #75f4d4)',
 };
 
 const pines = [[437, 163, 18], [456, 161, 36], [471, 158, 55], [493, 157, 74], [510, 159, 58]];
@@ -32,9 +56,9 @@ export const FocusLandscape = memo(function FocusLandscape({ stage, dark }: { st
           {c.water.map((color, i) => <stop key={color} offset={[0, .52, 1][i]} stop-color={color} />)}
         </linearGradient>
         {dark && <linearGradient id={id + '-aurora'} x1=".4" y1="0" x2=".6" y2="1">
-          <stop stop-color="#75f4d4" stop-opacity="0" />
-          <stop offset=".71" stop-color="#75f4d4" stop-opacity=".17" />
-          <stop offset="1" stop-color="#a5edd4" stop-opacity="0" />
+          <stop stop-color={c.aurora} stop-opacity="0" />
+          <stop offset=".71" stop-color={c.aurora} stop-opacity=".17" />
+          <stop offset="1" stop-color={c.haze} stop-opacity="0" />
         </linearGradient>}
         <radialGradient id={id + '-halo'}>
           <stop stop-color={c.glow} stop-opacity=".88" />

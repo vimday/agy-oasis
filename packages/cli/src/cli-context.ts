@@ -1,5 +1,6 @@
 import {
-  getOasisPaths, HookEventNameSchema, OASIS_HOOK_SCHEMA_VERSION, type OasisPathEnv, type QuotaSnapshot, type RulesPack,
+  getOasisPaths, HookEventNameSchema, inferHookSourceProduct, OASIS_HOOK_SCHEMA_VERSION,
+  type HookSourceProduct, type OasisPathEnv, type QuotaSnapshot, type RulesPack,
   type SensoryConfig, type ServerInfo, type TelemetryConfig,
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
@@ -205,9 +206,14 @@ export async function readMonitor(ctx: CliContext, env: Env, interactive = false
   const journal = focusEnabled && !focus
     ? ctx.chronometer.getJournalStats(today, now, interactive ? ctx.db.listFocusDaily(today) : undefined)
     : undefined;
-  const hooks = telemetryEnabled ? ctx.db.listHookEvents(snapshot ? 6 : 64)
-    .filter((h) => h.tsMs <= +now && (cfg.telemetry.includeCli || h.raw?.source !== 'cli'))
-    .sort((a, b) => b.tsMs - a.tsMs || (b.id ?? 0) - (a.id ?? 0)) : [];
+  const hooks = telemetryEnabled ? ctx.db.listHookEvents(snapshot ? 32 : 128)
+    .filter((h) => h.tsMs <= +now && (cfg.telemetry.includeCli || inferHookSourceProduct({
+      source: typeof h.raw?.source === 'string' ? (h.raw.source as HookSourceProduct) : undefined,
+      transcriptPath: h.transcriptPath || (typeof h.raw?.transcriptPath === 'string' ? h.raw.transcriptPath : undefined),
+      artifactDirectoryPath: typeof h.raw?.artifactDirectoryPath === 'string' ? h.raw.artifactDirectoryPath : undefined,
+    }) !== 'cli'))
+    .sort((a, b) => b.tsMs - a.tsMs || (b.id ?? 0) - (a.id ?? 0))
+    .slice(0, snapshot ? 6 : 64) : [];
   const sessions: MonitorSession[] = !telemetryEnabled ? [] : snapshot
     ? snapshot.sessions.filter((s) => visibleSource(s.source, cfg.telemetry)).map((s) => ({
       ...s, ctxPercent: s.contextKnown === false ? null : s.ctxPercent,

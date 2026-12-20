@@ -138,7 +138,11 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   }
   lines.push(border('╰', '╯'));
   if (interactive) {
-    const keys = width >= 48 ? '1 Zen  2 Studio  3 Stage    m Sound    q Quit' : '1–3 Scene  m Sound  q Quit';
+    const keys = width >= 52
+      ? '1 Zen  2 Studio  3 Stage  m Sound  r Refresh  q Quit'
+      : width >= 30
+        ? '1–3 Scene  m Sound  r  q Quit'
+        : '1–3 Scene  m Sound  q Quit';
     lines.push(color(keys, '2'));
   }
   return lines.join('\n');
@@ -150,7 +154,8 @@ export interface LiveTuiController {
   onToggleMute: () => Promise<void> | void;
   once?: boolean;
   color?: boolean;
-  stdout?: Pick<NodeJS.WriteStream, 'write' | 'isTTY'> & Partial<Pick<NodeJS.WriteStream, 'columns' | 'rows'>>;
+  stdout?: Pick<NodeJS.WriteStream, 'write' | 'isTTY'>
+    & Partial<Pick<NodeJS.WriteStream, 'columns' | 'rows' | 'on' | 'off'>>;
   stdin?: NodeJS.ReadStream;
 }
 
@@ -179,6 +184,7 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
       if (!running) return;
       running = false;
       clearInterval(timer);
+      out.off?.('resize', onResize);
       input.off('data', onData);
       input.off('end', finish);
       input.off('close', finish);
@@ -207,9 +213,11 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
       void pending.catch(finish);
     };
 
+    const onResize = () => draw();
     const onData = (chunk: string | Buffer) => {
       const key = chunk.toString();
       if (key === 'q' || key === '\u0003') finish();
+      else if (key === 'r') draw(() => { previous = ''; });
       else if (key === 'm') draw(() => ctrl.onToggleMute());
       else if (key === '1' || key === '2' || key === '3') {
         const scene = (['zen', 'studio', 'stage'] as const)[Number(key) - 1];
@@ -218,6 +226,7 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
     };
     input.setRawMode(true);
     const timer = setInterval(draw, 1000);
+    out.on?.('resize', onResize);
     input.on('data', onData);
     input.once('end', finish);
     input.once('close', finish);

@@ -23,7 +23,7 @@ const commands: Record<string, Command> = {
   status: { group: 'Monitor', description: 'Print a one-line status for your shell', flags: json },
   tui: {
     group: 'Monitor', description: 'Watch context, quota and recent activity', flags: ['--once', '--no-color'],
-    details: 'Press 1, 2 or 3 to switch scenes, m to toggle sound and q to quit.\nUse --once to print a single snapshot. Pipes always receive plain text.',
+    details: 'Press 1, 2 or 3 to switch scenes, m to toggle sound, r to refresh and q to quit.\nUse --once to print a single snapshot. Pipes always receive plain text.',
   },
   usage: {
     group: 'Monitor', description: 'Review usage and compare costs by model or source',
@@ -84,6 +84,11 @@ const commands: Record<string, Command> = {
     group: 'Maintain', description: 'Remove the plugin, keeping your data by default', flags: ['--purge'],
     details: 'Passing --purge also deletes local Oasis data and packs.',
   },
+  completion: {
+    group: 'Maintain', description: 'Output shell completion script (zsh, bash, fish)',
+    argument: 'shell', flags: [], choices: ['zsh', 'bash', 'fish'],
+    details: 'Load completions in your shell, e.g. source <(agy-oasis completion zsh).',
+  },
 };
 
 export function getCommand(name: string): Command | undefined {
@@ -110,4 +115,78 @@ export function overviewHelp(): string {
   }
   lines.push('', 'Run agy-oasis <command> --help for options or --version for the version.');
   return lines.join('\n') + '\n';
+}
+
+export type CompletionShell = 'zsh' | 'bash' | 'fish';
+
+export function renderCompletionScript(shell: CompletionShell): string {
+  const entries = Object.entries(commands);
+  const cmdNames = entries.map(([name]) => name);
+  const esc = (s: string) => s.replace(/'/g, "'\\''");
+
+  if (shell === 'zsh') {
+    const cmdList = entries.map(([name, c]) => `    '${name}:${esc(c.description)}'`).join('\n');
+    const cases = entries.map(([name, c]) => {
+      const opts = [...c.flags, '--no-color', '--help'];
+      const vals = c.choices ? [...c.choices, ...opts] : opts;
+      return `      ${name}) compadd -- ${vals.join(' ')} ;;`;
+    }).join('\n');
+    return [
+      '#compdef agy-oasis',
+      '_agy_oasis() {',
+      '  local -a commands',
+      '  commands=(',
+      cmdList,
+      '  )',
+      '  if (( CURRENT == 2 )); then',
+      "    _describe -t commands 'agy-oasis command' commands",
+      '    return',
+      '  fi',
+      '  case "${words[2]}" in',
+      cases,
+      '  esac',
+      '}',
+      'compdef _agy_oasis agy-oasis',
+      '',
+    ].join('\n');
+  }
+
+  if (shell === 'bash') {
+    const cases = entries.map(([name, c]) => {
+      const vals = [...(c.choices ?? []), ...c.flags, '--no-color', '--help'];
+      return `    ${name}) COMPREPLY=( $(compgen -W "${vals.join(' ')}" -- "$cur") ) ;;`;
+    }).join('\n');
+    return [
+      '_agy_oasis_completions() {',
+      '  local cur="${COMP_WORDS[COMP_CWORD]}"',
+      '  if [[ $COMP_CWORD -eq 1 ]]; then',
+      `    COMPREPLY=( $(compgen -W "${cmdNames.join(' ')} --help --version --no-color" -- "$cur") )`,
+      '    return',
+      '  fi',
+      '  case "${COMP_WORDS[1]}" in',
+      cases,
+      '  esac',
+      '}',
+      'complete -F _agy_oasis_completions agy-oasis',
+      '',
+    ].join('\n');
+  }
+
+  const fishLines = [
+    'complete -c agy-oasis -f',
+    ...entries.map(([name, c]) => `complete -c agy-oasis -n '__fish_use_subcommand' -a '${name}' -d '${esc(c.description)}'`),
+    ...entries.flatMap(([name, c]) => {
+      const lines: string[] = [];
+      if (c.choices?.length) {
+        lines.push(`complete -c agy-oasis -n '__fish_seen_subcommand_from ${name}' -a '${c.choices.join(' ')}'`);
+      }
+      for (const flag of [...c.flags, '--no-color', '--help']) {
+        const longFlag = flag.replace(/^--/, '');
+        lines.push(`complete -c agy-oasis -n '__fish_seen_subcommand_from ${name}' -l '${longFlag}'`);
+      }
+      return lines;
+    }),
+    '',
+  ];
+  return fishLines.join('\n');
 }

@@ -21,7 +21,7 @@ export const ARPEGGIO_SCALE_OFFSETS: readonly number[] = Object.freeze([0, 1, 2,
 
 /**
  * Refined architectural frosted keybed palettes:
- * - Light themes (`mist`, `alabaster`): frosted warm-stone tray, hairline translucent seams, satin ivory keys, soft matte graphite sharps, muted dusty-rose felt.
+ * - Light themes (`mist`, `alabaster`, `latte`, `solarized`): frosted warm-stone tray, hairline translucent seams, satin ivory keys, soft matte graphite sharps, muted dusty-rose felt.
  * - Dark themes (`obsidian`, `moss`, `vesper`): smoked anodized tray, low-glare warm alabaster-slate ivory keys, velvety ebony sharps.
  */
 export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
@@ -48,6 +48,30 @@ export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.fre
     blackPressTop: '#595149', blackPressMid: '#4A433C', blackPressBot: '#36312C', blackPressCrown: '#685F56',
     hammerShank: 'rgba(132,102,72,0.70)', hammerRim: 'rgba(54,42,28,0.44)', hammerFelt: '#FAF6EE', hammerCore: '#9A4844',
     noteInk: '84,66,46',
+  },
+  latte: {
+    chassis: 'rgba(230,233,239,0.88)', cheekTop: 'rgba(220,224,232,0.94)', cheekBot: 'rgba(196,201,214,0.94)',
+    rail: 'rgba(76,79,105,0.11)', pinDot: 'rgba(136,57,239,0.72)',
+    felt: 'rgba(136,57,239,0.28)', stringLine: '76,79,105',
+    restTop: '#FAFBFD', restMid: '#F3F5FA', restBot: '#EAEFF6', restLip: '#CCD2E0',
+    pressTop: '#DCE1EC', pressMid: '#CDD4E3', pressBot: '#C0C8DA', pressLip: '#A8B1C7',
+    sideShadow: '56,58,82',
+    blackRestTop: '#3E4158', blackRestMid: '#313448', blackRestBot: '#252738', blackCrown: '#4B4F6B',
+    blackPressTop: '#5B4E7A', blackPressMid: '#4C4068', blackPressBot: '#362D4D', blackPressCrown: '#8839EF',
+    hammerShank: 'rgba(124,112,152,0.70)', hammerRim: 'rgba(56,58,82,0.44)', hammerFelt: '#F6F7FB', hammerCore: '#8839EF',
+    noteInk: '76,79,105',
+  },
+  solarized: {
+    chassis: 'rgba(238,232,213,0.90)', cheekTop: 'rgba(228,221,199,0.95)', cheekBot: 'rgba(206,198,174,0.95)',
+    rail: 'rgba(101,123,131,0.13)', pinDot: 'rgba(38,139,210,0.76)',
+    felt: 'rgba(38,139,210,0.28)', stringLine: '88,110,117',
+    restTop: '#FEF9EC', restMid: '#FDF6E3', restBot: '#F5EDD6', restLip: '#D8CEB2',
+    pressTop: '#E6DEC4', pressMid: '#D8CFB2', pressBot: '#CBC1A2', pressLip: '#B5AA89',
+    sideShadow: '72,66,46',
+    blackRestTop: '#2E434A', blackRestMid: '#21353B', blackRestBot: '#16272C', blackCrown: '#3A535C',
+    blackPressTop: '#265B7A', blackPressMid: '#1E4C68', blackPressBot: '#14354A', blackPressCrown: '#268BD2',
+    hammerShank: 'rgba(147,161,161,0.74)', hammerRim: 'rgba(7,54,66,0.46)', hammerFelt: '#FDF6E3', hammerCore: '#268BD2',
+    noteInk: '88,110,117',
   },
   moss: {
     chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',
@@ -171,7 +195,7 @@ export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.fre
   },
 });
 
-const LIGHT_PIANO_THEMES = new Set(['mist', 'alabaster']);
+const LIGHT_PIANO_THEMES = new Set(['mist', 'alabaster', 'latte', 'solarized']);
 
 export function resolvePianoPalette(themeSlug: string, isDark: boolean): PianoPalette {
   const hit = PIANO_PALETTES[themeSlug];

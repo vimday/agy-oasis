@@ -1,0 +1,77 @@
+import { timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n';
+import type { SettingsStore } from '@agy-oasis/store';
+import { renderStudioShellHtml } from '@agy-oasis/studio-ui';
+import type { LocalHtmlPreviewJail } from './local-html-jail.js';
+import type { HostAppearanceReport } from './rpc/index.js';
+import { servePublicStudioAsset } from './sidecar-lifecycle.js';
+import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
+
+export function verifySidecarToken(provided: string, expected: string): boolean {
+  if (!expected || !provided) return false;
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function isAuthorized(req: IncomingMessage, url: URL, token: string): boolean {
+  const raw = req.headers['x-sidecar-token'];
+  const header = ((Array.isArray(raw) ? raw[0] : raw) ?? '').trim();
+  // Query-string tokens are accepted only for read-only GET/HEAD requests (EventSource / <img> assets).
+  const query = req.method === 'GET' || req.method === 'HEAD' ? (url.searchParams.get('token') ?? '').trim() : '';
+  return verifySidecarToken(header || query, token);
+}
+
+export interface SidecarHttpDeps {
+  token: string;
+  desiredPort: number;
+  baseDir: string;
+  studioBundlePath?: string;
+  preloadJs: string;
+  settings: SettingsStore;
+  htmlJail: LocalHtmlPreviewJail;
+  getHostAppearance: () => HostAppearanceReport | null;
+  officeHandler: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean> | boolean;
+  routeContext: SidecarRouteContext;
+}
+
+export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
+  const server = createServer(async (req, res) => {
+    if (deps.htmlJail.handleRequest(req, res, () => true)) return;
+    const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
+    const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+
+    if (
+      servePublicStudioAsset(req.method, url.pathname, res, {
+        baseDir: deps.baseDir,
+        studioBundlePath: deps.studioBundlePath,
+        preloadJs: deps.preloadJs,
+        language: resolveEffectiveLocale(deps.settings.getConfig().locale.locale, deps.getHostAppearance()?.lang ?? 'en'),
+        renderShellHtml: renderStudioShellHtml,
+      })
+    ) return;
+
+    if (!isAuthorized(req, url, deps.token)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    if (url.pathname.startsWith('/office/')) {
+      if (await deps.officeHandler(req, res, url)) return;
+      return sendJson(res, 404, { ok: false, error: 'not found' });
+    }
+
+    try {
+      await handleAuthenticatedRoute(req, res, url, deps.routeContext);
+    } catch (err) {
+      const rawStatus = (err as { status?: unknown })?.status;
+      const status = typeof rawStatus === 'number' ? rawStatus : (err as { name?: string })?.name === 'ZodError' ? 400 : 500;
+      sendJson(res, status, { ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+  return server;
+}
+
+export function listenLoopbackServer(server: Server, desiredPort: number): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(desiredPort, '127.0.0.1', () => resolve((server.address() as { port: number }).port));
+  });
+}

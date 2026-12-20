@@ -18,7 +18,7 @@ import {
   cmdValidate,
   type CliIo,
 } from './commands.js';
-import { commandHelp, getCommand, overviewHelp } from './usage.js';
+import { commandHelp, getCommand, overviewHelp, renderCompletionScript } from './usage.js';
 
 export async function runCli(
   argv: string[],
@@ -75,6 +75,7 @@ export async function runCli(
     return 1;
   };
   for (const flag of flags) {
+    if (flag === '--no-color') continue;
     if (cmd === 'doctor' && (flag === '-v' || flag === '-V')) continue;
     if (!command.flags.includes(flag)) return invalid(`Unknown option for ${cmd}: ${flag}`);
   }
@@ -99,40 +100,52 @@ export async function runCli(
     rest.push(key, value);
   }
 
+  const runIo: CliIo = flags.has('--no-color')
+    ? { ...io, env: { ...(io.env ?? process.env), NO_COLOR: '1' } }
+    : io;
+
   switch (cmd) {
     case 'status':
-      return cmdStatus(flags, io);
+      return cmdStatus(flags, runIo);
     case 'tui':
-      return cmdTui(flags, io);
+      return cmdTui(flags, runIo);
     case 'scene':
-      return cmdScene(rest, flags, io);
+      return cmdScene(rest, flags, runIo);
     case 'locale':
-      return cmdLocale(rest, flags, io);
+      return cmdLocale(rest, flags, runIo);
     case 'piano':
-      return cmdPiano(rest, flags, io);
+      return cmdPiano(rest, flags, runIo);
     case 'theme':
-      return cmdTheme(rest, flags, io);
+      return cmdTheme(rest, flags, runIo);
     case 'recap':
-      return cmdRecap(flags, io);
+      return cmdRecap(flags, runIo);
     case 'usage':
-      return cmdUsage(rest, flags, io);
+      return cmdUsage(rest, flags, runIo);
     case 'journal':
-      return cmdJournal(rest, flags, io);
+      return cmdJournal(rest, flags, runIo);
     case 'packs':
-      return cmdPacks(rest, flags, io);
+      return cmdPacks(rest, flags, runIo);
     case 'install':
-      return cmdInstallScript('install', rest, io);
+      return cmdInstallScript('install', rest, runIo);
     case 'uninstall': {
       const forwardArgs = [...rest];
       if (flags.has('--purge')) {
         forwardArgs.push(process.platform === 'win32' ? '-Purge' : '--purge');
       }
-      return cmdInstallScript('uninstall', forwardArgs, io);
+      return cmdInstallScript('uninstall', forwardArgs, runIo);
     }
     case 'doctor':
-      return cmdDoctor(flags, io);
+      return cmdDoctor(flags, runIo);
     case 'validate':
-      return cmdValidate(rest, flags, io);
+      return cmdValidate(rest, flags, runIo);
+    case 'completion': {
+      const shell = rest[0];
+      if (shell !== 'zsh' && shell !== 'bash' && shell !== 'fish') {
+        return invalid('Choose a shell: zsh, bash, or fish.');
+      }
+      runIo.stdout(renderCompletionScript(shell));
+      return 0;
+    }
     default:
       return invalid(`Unknown command: ${cmd}`);
   }

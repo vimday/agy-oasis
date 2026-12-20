@@ -14,8 +14,11 @@ import {
 } from '@agy-oasis/protocol';
 import type { OasisDb, RulesEngine, SettingsStore, TriggeredRuleAction } from '@agy-oasis/store';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
+import { dispatchCompanionActions, moodForOrbMode } from './hook-companion-dispatch.js';
 import { isSessionActive, orbModeForHook } from './session-state.js';
 import { SpoolTailer } from './spool-tailer.js';
+
+export { moodForOrbMode };
 
 export interface LiveSessionTrack {
   conversationId: string;
@@ -50,13 +53,6 @@ export interface HookReceiverOptions {
 
 const MAX_LINE_BYTES = 64 * 1024;
 const MAX_TRACKED_SESSIONS = 128;
-
-export function moodForOrbMode(mode: ProgressOrbMode): 'idle' | 'working' | 'awaiting' | 'happy' | 'error' | 'sleep' {
-  if (mode === 'error') return 'error';
-  if (mode === 'breathing') return 'awaiting';
-  if (mode === 'done') return 'happy';
-  return mode === 'idle' ? 'idle' : 'working';
-}
 
 /**
  * Ingests Hook v2 envelopes from:
@@ -142,33 +138,48 @@ export class HookReceiver {
       conn.on('error', () => {});
     });
 
-    await new Promise<void>((resolve) => {
-      server.once('listening', () => {
-        this.boundSocketPath = endpoint;
-        if (process.platform !== 'win32') { try { chmodSync(endpoint, 0o600); } catch {} }
-        resolve();
-      });
-      server.once('error', () => resolve());
-      server.listen(endpoint);
+    await this.bindHandle(server, () => server.listen(endpoint), 'HOOK_STREAM_BIND_FAILED', `hook stream ${endpoint}`, () => {
+      this.streamServer = server;
+      this.boundSocketPath = endpoint;
+      if (process.platform !== 'win32') { try { chmodSync(endpoint, 0o600); } catch {} }
     });
-    this.streamServer = server;
   }
 
   private async startUdpListener(): Promise<void> {
     const sock = createSocket('udp4');
     sock.on('message', (msg) => this.ingestRawLine(msg.toString('utf8')));
-    sock.on('error', () => {});
     const desiredPort = this.opts.udpPort ?? (Number(process.env.AGY_OASIS_UDP_PORT || 0) || 0);
-    await new Promise<void>((resolve) => {
-      sock.once('listening', () => {
-        this.boundUdpPort = sock.address().port;
-        this.writeUdpPortFile(this.boundUdpPort);
-        resolve();
-      });
-      sock.once('error', () => resolve());
-      sock.bind(desiredPort, '127.0.0.1');
+    await this.bindHandle(sock, () => sock.bind(desiredPort, '127.0.0.1'), 'HOOK_UDP_BIND_FAILED', `hook UDP 127.0.0.1:${desiredPort}`, () => {
+      this.udpSocket = sock;
+      this.boundUdpPort = sock.address().port;
+      this.writeUdpPortFile(this.boundUdpPort);
     });
-    this.udpSocket = sock;
+  }
+
+  private async bindHandle(
+    handle: NetServer | UdpSocket,
+    bind: () => void,
+    code: string,
+    label: string,
+    onListening: () => void,
+  ): Promise<void> {
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      const onError = (err: Error) => {
+        this.opts.onDiagnostic?.('warn', code, `Failed to bind ${label}: ${err.message}`);
+        try { handle.close(); } catch {}
+        done();
+      };
+      handle.once('listening', () => {
+        handle.off('error', onError);
+        handle.on('error', () => {});
+        onListening();
+        done();
+      });
+      handle.once('error', onError);
+      try { bind(); } catch (err) { onError(err instanceof Error ? err : new Error(String(err))); }
+    });
   }
 
   private writeUdpPortFile(port: number): void {
@@ -240,27 +251,17 @@ export class HookReceiver {
     const cfg = options.telemetry ?? this.opts.settings.getConfig().telemetry;
     const track = cfg.enabled && (source !== 'cli' || cfg.includeCli);
     if (track) this.opts.db.insertHookEvent({
-      eventName: env.hookEventName,
-      conversationId: convId,
-      transcriptPath: env.transcriptPath ?? '',
-      modelName: env.modelName ?? '',
-      cwd: env.cwd ?? '',
-      toolName: toolName ?? '',
-      toolCallId,
-      stepIdx: env.stepIdx ?? null,
-      invocationNum: env.invocationNum ?? null,
-      errorText: errText,
-      terminationReason: env.terminationReason ?? '',
-      fullyIdle: env.fullyIdle ?? null,
-      continuationActive: env.continuationActive ?? null,
-      tsMs: env.tsMs,
-      raw: env as unknown as Record<string, unknown>,
+      eventName: env.hookEventName, conversationId: convId, transcriptPath: env.transcriptPath ?? '',
+      modelName: env.modelName ?? '', cwd: env.cwd ?? '', toolName: toolName ?? '', toolCallId,
+      stepIdx: env.stepIdx ?? null, invocationNum: env.invocationNum ?? null, errorText: errText,
+      terminationReason: env.terminationReason ?? '', fullyIdle: env.fullyIdle ?? null,
+      continuationActive: env.continuationActive ?? null, tsMs: env.tsMs, raw: env as unknown as Record<string, unknown>,
     });
 
     const prev = this.sessions.get(convId);
-    this.ingestedCount++;
     // Delayed spool deliveries belong in history but must not reopen a stopped session or replay actions.
     if (prev && env.tsMs < prev.updatedAt) return { envelope: env, session: prev, actions: [] };
+    if (track) this.ingestedCount++;
     const session: LiveSessionTrack = {
       conversationId: convId,
       source,
@@ -282,59 +283,28 @@ export class HookReceiver {
     }
 
     const actions = this.opts.rulesEngine.evaluate({ event: env, nowMs: env.tsMs });
-    this.dispatchCompanionActions(actions, session);
+    dispatchCompanionActions(this.opts, actions, session);
 
     const record: HookIngestEvent = { envelope: env, session, actions };
     this.opts.onEvent?.(record);
     return record;
   }
 
-  private dispatchCompanionActions(actions: TriggeredRuleAction[], session: LiveSessionTrack): void {
-    const bridge = this.opts.audioBridge;
-    const scene = actions.findLast((item) => item.action.type === 'switchScene')?.action;
-    if (scene?.type === 'switchScene' && scene.scene !== this.opts.settings.getConfig().scene) {
-      this.opts.settings.applyScenePreset(scene.scene);
-    }
-    if (!bridge || !bridge.isAvailable()) return;
-    const cfg = this.opts.settings.getConfig();
-
-    if (cfg.sensory.desktopRelay) {
-      bridge.send(
-        {
-          cmd: 'relay',
-          visible: session.orbMode !== 'idle',
-          mood: moodForOrbMode(session.orbMode),
-          label: session.lastToolName ?? session.model,
-        },
-        { allowWhenAudioDisabled: true },
-      );
-    }
-
-    const canPlayAudio = !cfg.sensory.muted && cfg.sensory.nativeAudioBridge;
-    for (const item of actions) {
-      const a = item.action;
-      if (a.type === 'notify') {
-        bridge.send({ cmd: 'notify', title: a.title, body: a.body }, { allowWhenAudioDisabled: true });
-      } else if (canPlayAudio && a.type === 'pianoArpeggio') {
-        const notes: Array<[number, number, number, number]> = a.notes.map((midi, i) => [midi, Math.round(78 * cfg.sensory.volume), i * 55, 360]);
-        bridge.send({ cmd: 'pianoNotes', notes, volume: cfg.sensory.volume });
-      } else if (canPlayAudio && a.type === 'chime') {
-        bridge.send({
-          cmd: 'pianoNotes',
-          notes: [[62, Math.round(72 * cfg.sensory.volume), 0, 420], [69, Math.round(68 * cfg.sensory.volume), 75, 520]],
-          volume: cfg.sensory.volume,
-        });
-      }
-    }
-  }
-
   async close(): Promise<void> {
     this.tailer.close();
-    if (this.udpSocket) { await new Promise<void>((r) => this.udpSocket!.close(() => r())); this.udpSocket = null; }
+    if (this.udpSocket) {
+      const sock = this.udpSocket;
+      this.udpSocket = null;
+      await new Promise<void>((r) => { try { sock.close(() => r()); } catch { r(); } });
+    }
     if (this.udpPortFilePath) { try { unlinkSync(this.udpPortFilePath); } catch {} this.udpPortFilePath = null; }
     for (const sock of this.activeSockets) { try { sock.destroy(); } catch {} }
     this.activeSockets.clear();
-    if (this.streamServer) { await new Promise<void>((r) => this.streamServer!.close(() => r())); this.streamServer = null; }
+    if (this.streamServer) {
+      const srv = this.streamServer;
+      this.streamServer = null;
+      await new Promise<void>((r) => { try { srv.close(() => r()); } catch { r(); } });
+    }
     if (this.boundSocketPath && process.platform !== 'win32') { try { unlinkSync(this.boundSocketPath); } catch {} this.boundSocketPath = null; }
   }
 }

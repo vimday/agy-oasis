@@ -3,6 +3,9 @@ import type { ShadowMountHandle } from '../anchor-registry.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext, StageState } from '../types.js';
 
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+const PALETTE_SHORTCUT_LABEL = IS_MAC ? '⌥⇧K' : 'Alt+Shift+K';
+
 const SIDEBAR_NAV_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:block;width:100%;font-family:inherit}
@@ -120,7 +123,7 @@ export function createSidebarNavModule(): StageHostModule {
           aria-haspopup="dialog"
           aria-keyshortcuts="Alt+Shift+K"
           aria-label={`${ctx.t('oasis.brand')} · ${ctx.t('oasis.palette.placeholder')}`}
-          title={`${ctx.t('oasis.brand')} · ${ctx.t('oasis.palette.placeholder')} (Alt+Shift+K)`}
+          title={`${ctx.t('oasis.brand')} · ${ctx.t('oasis.palette.placeholder')} (${PALETTE_SHORTCUT_LABEL})`}
           onClick={(e) => { e.stopPropagation(); ctx.toggleCommandPalette(); }}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

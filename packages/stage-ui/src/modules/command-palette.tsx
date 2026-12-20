@@ -66,7 +66,11 @@ export function createCommandPaletteModule(
   const filterItems = (ctx: StageRuntimeContext, q: string): CommandPaletteItem[] => {
     const all = buildCommandPaletteItems(ctx, sessions);
     const trimmed = q.trim();
-    if (!trimmed) return all.filter((item) => !item.id.startsWith('conv:'));
+    if (!trimmed) {
+      const base = all.filter((item) => !item.id.startsWith('conv:'));
+      const recent = all.filter((item) => item.id.startsWith('conv:')).slice(0, 4);
+      return [...base, ...recent];
+    }
     return all
       .map((item) => ({ item, score: scorePaletteQuery(trimmed, item) }))
       .filter((r) => r.score > 0)
@@ -77,21 +81,21 @@ export function createCommandPaletteModule(
 
   const loadSessions = (ctx: StageRuntimeContext) => {
     const state = ctx.getState();
-    // The regular host payload intentionally omits history. Request it on the first search only.
+    // The regular host payload intentionally omits history. Request it asynchronously on open.
     if (fetched || !ctx.bridge.rpc || !state.config.telemetry.enabled || state.telemetry?.conversations) return;
     fetched = true;
     const owner = mountHandle;
     void ctx.bridge.rpc<TelemetrySnapshot>('telemetry.getSnapshot', {}).then((result) => {
       if (!open || !owner || owner !== mountHandle || !result?.conversations) return;
       sessions = result.conversations;
-      if (query.trim()) paint(ctx, Boolean(selectedId));
+      paint(ctx, Boolean(selectedId));
     }).catch(() => { /* Local commands remain available without a bridge. */ });
   };
 
   const paint = (ctx: StageRuntimeContext, reveal = false, current?: CommandPaletteItem[]) => {
     if (!open || !mountHandle) return;
     applyShadowScheme(mountHandle.host, ctx.isDark());
-    if (query.trim()) loadSessions(ctx);
+    loadSessions(ctx);
     const items = current ?? filterItems(ctx, query);
     // Preserve explicit selection if recent sessions arrive after keyboard navigation.
     const selectedIdx = selectedId ? Math.max(0, items.findIndex((item) => item.id === selectedId)) : 0;

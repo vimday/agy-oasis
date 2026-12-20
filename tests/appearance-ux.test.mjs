@@ -131,3 +131,30 @@ test('built-in reset requires a second explicit action, and can be cancelled', a
   assert.deepEqual(calls, ['default']);
   assert.equal(field('oasis.theme.customCss').value, '');
 });
+
+test('Appearance filters 14 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
+  const writes = [];
+  const { root } = mount(t, { updateTheme: async (patch) => writes.push(patch) });
+  const cards = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card');
+  const tabs = root.all((el) => el.getAttribute('role') === 'tab');
+  assert.equal(cards().length, 14);
+  assert.equal(tabs.length, 3);
+  assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.latte'))));
+  assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.solarized'))));
+  await tabs[1].fire('click');
+  assert.equal(cards().length, 4);
+  assert.ok(cards().every((el) => el.getAttribute('data-mode') === 'light'));
+  await tabs[2].fire('click');
+  assert.equal(cards().length, 10);
+  assert.ok(cards().every((el) => el.getAttribute('data-mode') === 'dark'));
+  await tabs[0].fire('click');
+  assert.equal(cards().length, 14);
+  const solarized = cards().find((el) => el.textContent.includes(label('oasis.theme.solarized')));
+  await solarized.fire('mouseenter');
+  assert.ok(root.textContent.includes('solarized'));
+  await solarized.fire('mouseleave');
+  await solarized.fire('focusin');
+  assert.ok(root.textContent.includes('solarized'));
+  await solarized.fire('focusout');
+  assert.deepEqual(writes, []);
+});

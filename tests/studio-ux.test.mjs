@@ -167,7 +167,7 @@ test('all Studio destinations can be opened in sequence with no real host', asyn
   }
 });
 
-test('all twelve Studio previews match native RPC theme compilation in light and dark hosts', async () => {
+test('all fourteen Studio previews match native RPC theme compilation in light and dark hosts', async () => {
   const [{ createStageRpcTransport }, { resolvePreviewTokens }, engine, protocol] = await Promise.all([
     loadWorkspaceModule('stage-ui', 'modules/stage-rpc-transport'),
     loadWorkspaceModule('studio-ui', 'host-theme-detect'),
@@ -176,7 +176,7 @@ test('all twelve Studio previews match native RPC theme compilation in light and
   ]);
   const transport = createStageRpcTransport({ bridge: { rpc: async (_, patch) => patch.theme } });
   const initial = protocol.createDefaultOasisConfig('zen').theme;
-  assert.equal(engine.THEME_PRESET_IDS.length, 12);
+  assert.equal(engine.THEME_PRESET_IDS.length, 14);
   for (const preset of engine.THEME_PRESET_IDS) {
     for (const systemMode of ['light', 'dark']) {
       for (const auto of [false, true]) {
@@ -382,4 +382,51 @@ test('heatmap arrows move by a day or a week and End returns to today', async (t
   assert.equal(days[5].getAttribute('aria-pressed'), 'true');
   await days[5].fire('keydown', { key: 'End' });
   assert.equal(days[13].getAttribute('aria-pressed'), 'true');
+});
+
+test('Usage Explorer sorts requests, exports filtered CSV/JSON, and renders sparkline guides & crosshair', async (t) => {
+  const restore = installDocument();
+  const requests = [
+    { ...request('Alpha-Old-Expensive', 3), id: 'r1', ts: 1_700_000_001_000, costUsd: 0.9, inputTokens: 100, cacheReadTokens: 100, outputTokens: 50, ttftMs: 400, tps: 80 },
+    { ...request('Beta-Mid-HugeTokens', 2), id: 'r2', ts: 1_700_000_002_000, costUsd: 0.1, inputTokens: 5000, cacheReadTokens: 5000, outputTokens: 200, ttftMs: 1200, tps: 20 },
+    { ...request('Gamma-New-Cheap', 1), id: 'r3', ts: 1_700_000_003_000, costUsd: 0.05, inputTokens: 200, cacheReadTokens: 0, outputTokens: 40, ttftMs: 150, tps: 50 },
+  ];
+  const root = mount(t, 'stats', {}, { requests });
+  t.after(restore);
+  const rowModels = () => root.all((el) => el.getAttribute('class') === 'oasis-request-row').map((el) => el.textContent);
+  const sort = root.by('class', 'oasis-select oasis-sort-select');
+  assert.match(rowModels()[0], /Gamma-New-Cheap/);
+  sort.value = 'cost';
+  await sort.fire('change');
+  assert.match(rowModels()[0], /Alpha-Old-Expensive/);
+  sort.value = 'tokens';
+  await sort.fire('change');
+  assert.match(rowModels()[0], /Beta-Mid-HugeTokens/);
+  sort.value = 'ttft';
+  await sort.fire('change');
+  assert.match(rowModels()[0], /Beta-Mid-HugeTokens/);
+  sort.value = 'tps';
+  await sort.fire('change');
+  assert.match(rowModels()[0], /Beta-Mid-HugeTokens/);
+  const dashedGuides = root.all((el) => el.tagName === 'line' && el.getAttribute('stroke-dasharray') === '2 3');
+  assert.equal(dashedGuides.length, 4);
+  const slider = root.all((el) => el.getAttribute('role') === 'slider')[0];
+  await slider.fire('focusin');
+  const crosshairs = root.all((el) => el.tagName === 'line' && el.getAttribute('stroke') === 'var(--oasis-b2)');
+  assert.equal(crosshairs.length, 2);
+  const blobs = [];
+  const origCreate = URL.createObjectURL;
+  const origRevoke = URL.revokeObjectURL;
+  const origSetTimeout = globalThis.setTimeout;
+  URL.createObjectURL = (blob) => { blobs.push(blob); return 'blob:test'; };
+  URL.revokeObjectURL = () => {};
+  globalThis.setTimeout = (fn) => { fn(); return 0; };
+  t.after(() => { URL.createObjectURL = origCreate; URL.revokeObjectURL = origRevoke; globalThis.setTimeout = origSetTimeout; });
+  const csvBtn = root.all((el) => el.tagName === 'button' && el.textContent === tEn('oasis.usage.exportCsv', 'CSV'))[0];
+  const jsonBtn = root.all((el) => el.tagName === 'button' && el.textContent === tEn('oasis.usage.exportJson', 'JSON'))[0];
+  await csvBtn.fire('click');
+  await jsonBtn.fire('click');
+  assert.equal(blobs.length, 2);
+  assert.match(await blobs[0].text(), /^id,timestamp,source,model,modelId,/);
+  assert.equal(JSON.parse(await blobs[1].text()).length, 3);
 });

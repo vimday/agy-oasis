@@ -20,8 +20,8 @@ export function sparkSegments(values: Value[], ceiling: number) {
   return { points, runs };
 }
 
-function AreaSparkline({ values, ceiling, title, unit, color, index, empty }: {
-  values: Value[]; ceiling: number; title: string; unit: string; color: string; index: number; empty: string;
+function AreaSparkline({ values, ceiling, title, unit, color, index, empty, showCrosshair }: {
+  values: Value[]; ceiling: number; title: string; unit: string; color: string; index: number; empty: string; showCrosshair: boolean;
 }) {
   const id = useId();
   const { points, runs } = sparkSegments(values, ceiling);
@@ -41,9 +41,11 @@ function AreaSparkline({ values, ceiling, title, unit, color, index, empty }: {
               <stop offset="1" stop-color={color} stop-opacity=".01" />
             </linearGradient>
           </defs>
-          {[5, H / 2, H - 5].map((y) => <path key={y} d={`M5 ${y}h290`} stroke="var(--oasis-b1)" stroke-dasharray="3 4" />)}
+          {[pad, H / 2].map((y) => (
+            <line key={y} x1={pad} x2={W - pad} y1={y} y2={y} stroke="var(--oasis-b1)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke" />
+          ))}
           {runs.map((run) => {
-            const first = run[0], last = run.at(-1)!;
+            const first = run[0];
             if (run.length === 1) return <circle key={first.x} cx={first.x} cy={first.y} r="2.3" fill={color} />;
             const line = 'M' + run.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join('L');
             return <g key={first.x}>
@@ -51,8 +53,13 @@ function AreaSparkline({ values, ceiling, title, unit, color, index, empty }: {
               <path d={line} fill="none" stroke={color} stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
             </g>;
           })}
-          <path d={`M${cursor.x} 3V69`} stroke={color} stroke-opacity=".55" stroke-dasharray="2 2" />
-          {cursor.y !== null && <circle cx={cursor.x} cy={cursor.y} r="3.6" stroke="var(--oasis-s1)" stroke-width="1.5" fill={color} />}
+          {showCrosshair && (
+            <line x1={cursor.x} x2={cursor.x} y1={3} y2={H - 3} stroke="var(--oasis-b2)" stroke-width="1" vector-effect="non-scaling-stroke" />
+          )}
+          {cursor.y !== null && <>
+            <circle cx={cursor.x} cy={cursor.y} r="6" fill={color} fill-opacity="0.2" />
+            <circle cx={cursor.x} cy={cursor.y} r="3" fill={color} stroke="var(--oasis-s1)" stroke-width="1.5" />
+          </>}
         </svg>}
     </div>
   );
@@ -62,6 +69,7 @@ export function RequestTrends({ rows, inspect, t }: {
   rows: RequestLogItem[]; inspect: (id: string) => void; t: TranslatorFn;
 }) {
   const [selected, select] = useState<string | null>(null);
+  const [scrubbing, setScrubbing] = useState(false);
   const series = rows.slice(0, 32).reverse();
   if (!series.length) return null;
   const found = series.findIndex((r) => r.id === selected);
@@ -95,6 +103,10 @@ export function RequestTrends({ rows, inspect, t }: {
           return <div key={key} role="slider" tabIndex={0} aria-label={title}
             aria-valuemin={1} aria-valuemax={series.length} aria-valuenow={index + 1}
             aria-valuetext={time + ' · ' + (values[index] == null ? '—' : values[index].toFixed(1) + unit)}
+            onPointerEnter={() => setScrubbing(true)}
+            onPointerLeave={() => setScrubbing(false)}
+            onFocus={() => setScrubbing(true)}
+            onBlur={() => setScrubbing(false)}
             onPointerMove={(e) => { if (e.pointerType !== 'touch') select(order(e).id); }}
             onClick={(e) => select(order(e).id)}
             onKeyDown={(e) => {
@@ -108,6 +120,7 @@ export function RequestTrends({ rows, inspect, t }: {
               }
             }}>
             <AreaSparkline values={values} index={index} title={title} unit={unit} empty={empty}
+              showCrosshair={scrubbing || found >= 0}
               ceiling={isCache ? 100 : Math.max(1, ...speed.map((n) => n ?? 0))}
               color={isCache ? 'var(--oasis-accent)' : 'var(--oasis-week)'} />
           </div>;

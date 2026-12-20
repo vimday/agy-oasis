@@ -6,10 +6,10 @@ import {
   formatLatencyMs,
 } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
-import type { StudioSnapshot } from '../types.js';
+import type { RequestLogItem, StudioSnapshot } from '../types.js';
 import { RequestTrends } from './AreaSparkline.js';
 import { TodayUsage } from './TodayUsage.js';
-import { defaultRequests, type RequestView } from './view-state.js';
+import { defaultRequests, type RequestSortKey, type RequestView } from './view-state.js';
 
 interface DashboardTabProps {
   snapshot: StudioSnapshot;
@@ -26,8 +26,93 @@ const ANOMALY_HINTS: Record<string, { key: OasisMessageKey; fallback: string }> 
   '429-retry': { key: 'oasis.dashboard.anomalyRateLimit', fallback: 'Rate limit (HTTP 429) or retry loop detected.' },
 };
 
+function anomalyHint(tag: string, t: TranslatorFn): string {
+  const hint = ANOMALY_HINTS[tag];
+  return hint ? t(hint.key, hint.fallback) : t('oasis.dashboard.anomalyDetected', 'Detected anomaly.');
+}
+
+function anomalyPillLabel(tag: string, t: TranslatorFn): string {
+  if (tag === 'cache-drop') return t('oasis.dashboard.cacheDrop', 'cache-drop');
+  const text = anomalyHint(tag, t).trim();
+  return text.split(/[,;，；。.]/)[0]?.trim() || text;
+}
+
+function sortMetric(a: number | null, b: number | null, dir: 1 | -1): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return (a - b) * dir;
+}
+
+function compareRequests(a: RequestLogItem, b: RequestLogItem, sortBy: RequestSortKey): number {
+  switch (sortBy) {
+    case 'cost':
+      return sortMetric(
+        a.costKnown === false || !Number.isFinite(a.costUsd) ? null : a.costUsd,
+        b.costKnown === false || !Number.isFinite(b.costUsd) ? null : b.costUsd,
+        -1,
+      ) || b.ts - a.ts;
+    case 'tokens':
+      return ((b.inputTokens + b.cacheReadTokens + b.outputTokens) - (a.inputTokens + a.cacheReadTokens + a.outputTokens)) || b.ts - a.ts;
+    case 'ttft':
+      return sortMetric(a.ttftMs > 0 ? a.ttftMs : null, b.ttftMs > 0 ? b.ttftMs : null, -1) || b.ts - a.ts;
+    case 'tps':
+      return sortMetric(a.tps > 0 ? a.tps : null, b.tps > 0 ? b.tps : null, 1) || b.ts - a.ts;
+    default:
+      return b.ts - a.ts;
+  }
+}
+
+function csvCell(value: unknown): string {
+  const text = value == null ? '' : String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function downloadRequests(rows: RequestLogItem[], format: 'csv' | 'json') {
+  if (typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+  let content: string;
+  let mime: string;
+  if (format === 'json') {
+    content = JSON.stringify(rows, null, 2);
+    mime = 'application/json;charset=utf-8';
+  } else {
+    const header = ['id', 'timestamp', 'source', 'model', 'modelId', 'conversationId', 'inputTokens', 'cacheReadTokens', 'outputTokens', 'totalTokens', 'ttftMs', 'tps', 'costUsd', 'costKnown', 'anomalies'];
+    const lines = [
+      header.join(','),
+      ...rows.map((r) => [
+        r.id,
+        new Date(r.ts).toISOString(),
+        r.source,
+        r.model,
+        r.modelId ?? '',
+        r.conversationId ?? '',
+        r.inputTokens,
+        r.cacheReadTokens,
+        r.outputTokens,
+        r.inputTokens + r.cacheReadTokens + r.outputTokens,
+        r.ttftMs > 0 ? r.ttftMs : '',
+        r.tps > 0 ? r.tps : '',
+        r.costKnown === false ? '' : r.costUsd,
+        r.costKnown === false ? 'false' : 'true',
+        r.anomalies.join(';'),
+      ].map(csvCell).join(',')),
+    ];
+    content = lines.join('\r\n');
+    mime = 'text/csv;charset=utf-8';
+  }
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `oasis-usage-${new Date().toISOString().slice(0, 10)}.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTabProps) {
-  const { source, model, exact, anomalies, session, page, expandedId } = view;
+  const { source, model, exact, anomalies, sortBy, session, page, expandedId } = view;
   const explorer = useRef<HTMLElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
   const jump = useRef(false);
@@ -40,8 +125,8 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
       if (anomalies && !r.anomalies.length) return false;
       if (exact) return (r.modelId ?? r.model) === model;
       return !q || [r.model, r.modelId ?? '', r.source, r.id, ...r.anomalies].some((text) => text.toLowerCase().includes(q));
-    }).sort((a, b) => b.ts - a.ts);
-  }, [snapshot.requests, session, source, model, exact, anomalies]);
+    }).sort((a, b) => compareRequests(a, b, sortBy));
+  }, [snapshot.requests, session, source, model, exact, anomalies, sortBy]);
 
   const totals = useMemo(() => {
     let tokens = 0;
@@ -96,7 +181,7 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
           <h3>{snapshot.requests.length
             ? t('oasis.studio.recent', undefined, { n: count })
             : t('oasis.dashboard.awaiting')}</h3>
-          {(session || source !== 'all' || model || anomalies) &&
+          {(session || source !== 'all' || model || anomalies || sortBy !== 'newest') &&
             <button class="oasis-btn ghost sm" type="button" onClick={() => setView(defaultRequests)}>{t('oasis.studio.clearFilters')}</button>}
         </div>
         {session && <div class="oasis-scope">
@@ -116,6 +201,14 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
             onInput={(e) => filter({ model: e.currentTarget.value, exact: false })} />
           <button type="button" aria-pressed={anomalies} class={`oasis-btn ${anomalies ? 'primary' : ''}`}
             onClick={() => filter({ anomalies: !anomalies })}>{t('oasis.dashboard.anomalies')}</button>
+          <select class="oasis-select oasis-sort-select" value={sortBy} aria-label={t('oasis.usage.sortNewest', 'Newest')}
+            onChange={(e) => filter({ sortBy: e.currentTarget.value as RequestSortKey })}>
+            <option value="newest">{t('oasis.usage.sortNewest', 'Newest')}</option>
+            <option value="cost">{t('oasis.usage.sortCost', 'Cost ↓')}</option>
+            <option value="tokens">{t('oasis.usage.sortTokens', 'Tokens ↓')}</option>
+            <option value="ttft">{t('oasis.usage.sortTtft', 'TTFT ↓')}</option>
+            <option value="tps">{t('oasis.usage.sortTps', 'TPS ↑')}</option>
+          </select>
         </div>
       </section>
 
@@ -148,11 +241,21 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
       <section class="oasis-card oasis-requests">
         <div class="oasis-card-head">
           <h3>{t('oasis.dashboard.requests')}</h3>
-          {pages > 1 && <div class="oasis-row">
-            <button class="oasis-btn sm" disabled={!visiblePage} onClick={() => setView({ page: visiblePage - 1, expandedId: null })}>{t('oasis.action.prev')}</button>
-            <span class="oasis-muted" aria-live="polite">{visiblePage + 1} / {pages}</span>
-            <button class="oasis-btn sm" disabled={visiblePage >= pages - 1} onClick={() => setView({ page: visiblePage + 1, expandedId: null })}>{t('oasis.action.next')}</button>
-          </div>}
+          <div class="oasis-row">
+            {count > 0 && <>
+              <button type="button" class="oasis-btn ghost sm" onClick={() => downloadRequests(filteredRequests, 'csv')}>
+                {t('oasis.usage.exportCsv', 'CSV')}
+              </button>
+              <button type="button" class="oasis-btn ghost sm" onClick={() => downloadRequests(filteredRequests, 'json')}>
+                {t('oasis.usage.exportJson', 'JSON')}
+              </button>
+            </>}
+            {pages > 1 && <>
+              <button class="oasis-btn sm" disabled={!visiblePage} onClick={() => setView({ page: visiblePage - 1, expandedId: null })}>{t('oasis.action.prev')}</button>
+              <span class="oasis-muted" aria-live="polite">{visiblePage + 1} / {pages}</span>
+              <button class="oasis-btn sm" disabled={visiblePage >= pages - 1} onClick={() => setView({ page: visiblePage + 1, expandedId: null })}>{t('oasis.action.next')}</button>
+            </>}
+          </div>
         </div>
         {!count && <div class="oasis-muted">{t('oasis.dashboard.noMatches')}</div>}
         <div>
@@ -166,10 +269,10 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
                   onClick={() => setView({ page: visiblePage, expandedId: expanded ? null : r.id })}>
                   <span class="oasis-pill">{r.source.toUpperCase()}</span>
                   <span><strong class="oasis-truncate" title={r.model}>{r.model}</strong>
-                    <small>{new Date(r.ts).toLocaleTimeString()} · {formatCompactTokens(totalIn + r.outputTokens)} tokens</small></span>
+                    <small>{new Date(r.ts).toLocaleTimeString()} · {formatCompactTokens(totalIn + r.outputTokens)} {t('oasis.usage.tokensUnit', 'tokens')}</small></span>
                   <span class="oasis-request-tags">{r.anomalies.map((tag) =>
-                    <span key={tag} class={`oasis-pill ${tag === '429-retry' ? 'err' : 'warn'}`}>
-                      {tag === 'cache-drop' ? t('oasis.dashboard.cacheDrop') : tag}
+                    <span key={tag} class={`oasis-pill ${tag === '429-retry' ? 'err' : 'warn'}`} title={anomalyHint(tag, t)}>
+                      {anomalyPillLabel(tag, t)}
                     </span>)}</span>
                   <span>{r.tps > 0 ? r.tps.toFixed(1) : '—'} {t('oasis.time.speedUnit')}<small>{t('oasis.dashboard.cachePrefix')} {hit}</small></span>
                   <span>{r.costKnown === false ? '—' : formatCurrency(r.costUsd, snapshot.currency, snapshot.fxRates)}</span>
@@ -184,8 +287,10 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
                     <span>{t('oasis.dashboard.tokenIn')} {r.inputTokens.toLocaleString()} · {t('oasis.dashboard.tokenCache')} {r.cacheReadTokens.toLocaleString()} · {t('oasis.dashboard.tokenOut')} {r.outputTokens.toLocaleString()}</span>
                     <span>{t('oasis.dashboard.ttftPrefix')} {formatLatencyMs(r.ttftMs > 0 ? r.ttftMs : null)}</span>
                   </div>
-                  {r.anomalies.map((tag) => <span key={tag} class="oasis-muted"><strong>{tag}</strong> · {ANOMALY_HINTS[tag]
-                    ? t(ANOMALY_HINTS[tag].key, ANOMALY_HINTS[tag].fallback) : t('oasis.dashboard.anomalyDetected')}</span>)}
+                  {r.anomalies.map((tag) => <span key={tag} class="oasis-muted">
+                    {tag === 'cache-drop' && <><strong>{t('oasis.dashboard.cacheDrop', 'cache-drop')}</strong> · </>}
+                    {anomalyHint(tag, t)}
+                  </span>)}
                 </div>}
               </div>
             );

@@ -41,7 +41,6 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = convertRec
     'oasis.studio.sessionUsage': '查看請求',
     'oasis.studio.unpriced': '有 {n} 筆請求尚無價格',
     'oasis.studio.clearFilters': '清除篩選條件',
-    'oasis.studio.sessionFilter': '依工作階段篩選',
     'oasis.studio.searchAll': '搜尋功能或工作階段',
     'oasis.studio.sessionEmpty': '找不到符合的工作階段',
     'oasis.studio.sessionBack': '返回工作階段',
@@ -49,8 +48,6 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = convertRec
     'oasis.studio.recentOnly': '僅顯示最近的請求',
     'oasis.studio.dayTotal': '今日用量',
     'oasis.studio.models': '今日模型分布',
-    'oasis.studio.requestsOff': '尚無請求記錄',
-    'oasis.studio.modelFilter': '依模型篩選',
     'oasis.theme.obsidian': '曜石暗夜',
     'oasis.theme.vesper': '暮藍夜曲'
   }

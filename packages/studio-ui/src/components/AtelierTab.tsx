@@ -29,6 +29,8 @@ export function presetPatch(preset: ThemePresetId): Partial<ThemeParams> {
 export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Props) {
   const api = useStudioApi();
   const [draft, setDraft] = useState<Partial<ThemeParams>>({});
+  const [filter, setFilter] = useState<'all' | 'light' | 'dark'>('all');
+  const [hoveredPreset, setHoveredPreset] = useState<ThemePresetId | null>(null);
   const { editor, setEditor, queue, undo, setUndo } = useAppearanceSession();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = useRef<ThemePatch>({});
@@ -37,6 +39,20 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Prop
   const theme = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
   const seed = useMemo(() => resolvePreviewSeed(theme, isDark), [theme, isDark]);
   const tokens = useMemo(() => generateThemeTokens(seed), [seed]);
+  const previewTheme = useMemo(
+    () => (hoveredPreset ? { ...theme, ...presetPatch(hoveredPreset) } : theme),
+    [theme, hoveredPreset],
+  );
+  const previewSeed = useMemo(() => resolvePreviewSeed(previewTheme, isDark), [previewTheme, isDark]);
+  const previewTokens = useMemo(() => generateThemeTokens(previewSeed), [previewSeed]);
+  const previewId = hoveredPreset ?? theme.preset;
+  const allPresets = useMemo(() => getPresetMeta(), []);
+  const lightCount = useMemo(() => allPresets.filter((p) => p.mode === 'light').length, [allPresets]);
+  const darkCount = allPresets.length - lightCount;
+  const visiblePresets = useMemo(
+    () => (filter === 'all' ? allPresets : allPresets.filter((p) => p.mode === filter)),
+    [allPresets, filter],
+  );
   const dark = seed.mode === 'dark';
   const sliders = [
     ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
@@ -106,11 +122,37 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Prop
             <span>{t('oasis.theme.applyToHost')}</span>
           </label>
         </div>
-        <ThemePreview tokens={tokens} command={theme.preset} name={t(`oasis.theme.${theme.preset}`)} title={t('oasis.theme.previewTitle')} />
+        <ThemePreview tokens={previewTokens} command={previewId} name={t(`oasis.theme.${previewId}`)} title={t('oasis.theme.previewTitle')} />
+        <div class="oasis-preset-toolbar">
+          <div class="oasis-seg" role="tablist" aria-label={t('oasis.theme')}>
+            {([
+              ['all', 'oasis.theme.filterAll', allPresets.length],
+              ['light', 'oasis.theme.filterLight', lightCount],
+              ['dark', 'oasis.theme.filterDark', darkCount],
+            ] as const).map(([key, labelKey, count]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={filter === key}
+                data-active={String(filter === key)}
+                onClick={() => setFilter(key)}
+              >
+                <span>{t(labelKey)}</span>
+                <span class="oasis-seg-count">{count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div class="oasis-preset-grid oasis-color-choices" role="group" aria-label={t('oasis.theme')}>
-          {getPresetMeta().map(({ id, mode, preview }) => (
+          {visiblePresets.map(({ id, mode, preview }) => (
             <button type="button" key={id} class="oasis-preset-card" aria-pressed={theme.preset === id}
-              data-active={String(theme.preset === id)} data-mode={mode} onClick={() => { if (theme.preset !== id) choosePreset(id); }}>
+              data-active={String(theme.preset === id)} data-mode={mode}
+              onMouseEnter={() => setHoveredPreset(id)}
+              onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+              onFocus={() => setHoveredPreset(id)}
+              onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+              onClick={() => { if (theme.preset !== id) choosePreset(id); }}>
               <svg class="oasis-palette-chip" viewBox="0 0 120 56" preserveAspectRatio="xMidYMid slice"
                 style={{ background: preview.s0 }} aria-hidden="true">
                 <rect x="0" y="0" width="32" height="56" fill={preview.s0} />
@@ -127,8 +169,11 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, t }: Prop
                 <circle cx="101" cy="40" r="4" fill={preview.primary} />
               </svg>
               <span class="oasis-preset-label">
-                <span>{t(`oasis.theme.${id}`)}</span>
-                <i class="oasis-preset-dot" style={{ background: preview.primary }} aria-hidden="true" />
+                <span class="oasis-truncate">{t(`oasis.theme.${id}`)}</span>
+                <span class="oasis-preset-meta">
+                  <span class="oasis-preset-mode" aria-hidden="true">{mode === 'light' ? 'L' : 'D'}</span>
+                  <i class="oasis-preset-dot" style={{ background: preview.primary }} aria-hidden="true" />
+                </span>
               </span>
             </button>
           ))}
