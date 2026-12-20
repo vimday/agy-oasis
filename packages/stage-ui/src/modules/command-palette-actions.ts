@@ -1,4 +1,5 @@
 import type { ConversationMetrics, PianoMode, ScenePreset, ThemePresetId } from '@agy-oasis/protocol';
+import { THEME_PRESET_IDS } from '@agy-oasis/theme-engine';
 import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
 import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui';
 import { navigateToConversation } from '../host-fiber.js';
@@ -52,7 +53,7 @@ const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
   { id: 'off', key: 'oasis.stage.visualizerOff', kw: 'off hide disable 关闭' },
 ];
 
-const THEMES: readonly ThemePresetId[] = ['mist', 'alabaster', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk'];
+const THEMES: readonly ThemePresetId[] = THEME_PRESET_IDS;
 const SCENES: readonly ScenePreset[] = ['zen', 'studio', 'stage'];
 
 export function buildCommandPaletteItems(

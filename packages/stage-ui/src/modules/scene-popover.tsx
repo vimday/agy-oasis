@@ -4,6 +4,7 @@ import { clampPopoverPosition, type ClampedPopoverRect } from '../floating-layer
 import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
+import { quotaForPopover } from './scene-popover-telemetry.js';
 import { POPOVER_CSS, ScenePopoverView, type PopoverTabId } from './scene-popover-view.js';
 
 export function createScenePopoverModule(
@@ -13,6 +14,8 @@ export function createScenePopoverModule(
   let unregFloating: (() => void) | null = null;
   let open = false;
   let refreshing = false;
+  let generation = 0;
+  let lastRefresh = -Infinity;
   let activeTab: PopoverTabId = 'usage';
   let prevFocus: HTMLElement | null = null;
   let ageTicker: ReturnType<typeof setInterval> | null = null;
@@ -27,22 +30,51 @@ export function createScenePopoverModule(
     }
   };
 
-  const triggerQuotaRefresh = (ctx: StageRuntimeContext, forceRefresh: boolean) => {
-    if (refreshing || !ctx.getState().config.telemetry.enabled) return;
+  const triggerQuotaRefresh = async (ctx: StageRuntimeContext, forceRefresh: boolean) => {
+    if (!open || activeTab !== 'usage' || refreshing || !ctx.getState().config.telemetry.enabled) return;
+    const ticket = generation;
+    lastRefresh = Date.now();
     refreshing = true;
-    if (open) paint(ctx);
-    void ctx.refreshQuota(forceRefresh).catch(() => null).then((quota) => {
-      refreshing = false;
-      if (!open || !lastCtx) return;
-      if ((!quota || quota.source === 'unavailable') && forceRefresh) lastCtx.toast(lastCtx.t('oasis.studio.unavailable'), 'warning');
-      paint(lastCtx);
-    });
+    paint(ctx);
+    let failed = false;
+    try {
+      const quota = await ctx.refreshQuota(forceRefresh);
+      failed = !quota || quota.source === 'unavailable';
+    } catch { failed = true; }
+    if (generation !== ticket || !lastCtx) return;
+    refreshing = false;
+    if (activeTab !== 'usage') return;
+    if (failed && forceRefresh) lastCtx.toast(lastCtx.t('oasis.studio.unavailable'), 'warning');
+    paint(lastCtx);
+  };
+
+  const syncTicker = () => {
+    if (!open || !lastCtx || activeTab !== 'usage' || !lastCtx.getState().config.telemetry.enabled) {
+      stopTicker();
+      return;
+    }
+    if (ageTicker !== null) return;
+    const tick = () => {
+      if (!open || !lastCtx || activeTab !== 'usage') { stopTicker(); return; }
+      const state = lastCtx.getState();
+      if (!state.config.telemetry.enabled) { stopTicker(); return; }
+      const quota = quotaForPopover(state);
+      const now = Date.now();
+      const expired = [quota?.primary5h, quota?.primary7d].some((b) => b?.resetTime && Date.parse(b.resetTime) <= now);
+      if ((!quota || expired || now - quota.fetchedAt >= 60_000) && now - lastRefresh >= 60_000 && !refreshing) {
+        void triggerQuotaRefresh(lastCtx, false);
+      } else paint(lastCtx);
+    };
+    ageTicker = setInterval(tick, 60_000);
+    tick();
   };
 
   const closeDom = () => {
     stopTicker();
     if (!open) return;
     open = false;
+    generation++;
+    refreshing = false;
     lastAnchor = null;
     if (mountHandle) {
       render(null, mountHandle.container);
@@ -65,7 +97,12 @@ export function createScenePopoverModule(
         nowMs={Date.now()}
         refreshing={refreshing}
         activeTab={activeTab}
-        onSelectTab={(tab) => { activeTab = tab; paint(ctx); }}
+        onSelectTab={(tab) => {
+          if (activeTab === tab) return;
+          activeTab = tab;
+          paint(ctx);
+          syncTicker();
+        }}
         onRefreshQuota={() => triggerQuotaRefresh(ctx, true)}
         onClose={() => ctx.floating.close('scenePopover')}
       />,
@@ -97,15 +134,8 @@ export function createScenePopoverModule(
     paint(lastCtx);
     lastCtx.syncPartial({});
 
-    mountHandle.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
-    const { telemetry, quota: direct, config } = lastCtx.getState();
-    if (!config.telemetry.enabled) return;
-    const quota = direct ?? telemetry?.quota;
-    if (!quota || Date.now() - quota.fetchedAt >= 60_000) triggerQuotaRefresh(lastCtx, false);
-    ageTicker = setInterval(() => {
-      if (!open || !lastCtx) { stopTicker(); return; }
-      paint(lastCtx);
-    }, 60_000);
+    mountHandle.container.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    syncTicker();
   };
 
   return {
@@ -121,7 +151,7 @@ export function createScenePopoverModule(
       });
       registerCtrl({ toggle, isOpen: () => open });
     },
-    update(ctx) { lastCtx = ctx; if (open) paint(ctx); },
+    update(ctx) { lastCtx = ctx; if (open) { paint(ctx); syncTicker(); } },
     dispose() {
       stopTicker();
       unregFloating?.();

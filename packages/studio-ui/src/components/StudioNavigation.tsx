@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'preact/hooks';
+import type { StudioSessionItem } from '../types.js';
 import type { TranslatorFn } from '../App.js';
 import { findPages, isSetting, STUDIO_DESTINATIONS, type StudioPage } from '../navigation.js';
 import {
@@ -18,18 +19,33 @@ interface Props {
   navigate: (id: StudioPage) => void;
 }
 
-export function PageSearch({ t, navigate }: Props) {
+interface SearchProps extends Props {
+  sessions: StudioSessionItem[];
+  reveal: (id: string) => void;
+}
+
+export function PageSearch({ t, navigate, sessions, reveal }: SearchProps) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const open = Boolean(query.trim());
-  const matches = open ? findPages(query, t) : [];
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const pages = open ? findPages(query, t) : [];
+  const results = open ? sessions.filter((s) => {
+    const text = [s.title, s.model, s.source, s.conversationId].join(' ').toLowerCase();
+    return words.every((word) => text.includes(word));
+  }).slice(0, 6) : [];
+  const matches = [
+    ...pages.map(({ id, labelKey }) => ({ id, Icon: icons[id], label: t(labelKey), hint: '', go: () => navigate(id) })),
+    ...results.map((s, index) => ({ id: 'session-' + index, Icon: IconOrbit, label: s.title || s.conversationId,
+      hint: s.source.toUpperCase() + ' · ' + s.model, go: () => reveal(s.conversationId) })),
+  ];
   const current = matches[index];
   const reset = () => { setQuery(''); setIndex(0); };
-  const select = (id: StudioPage) => {
+  const select = (item: typeof matches[number]) => {
     reset();
-    navigate(id);
+    item.go();
   };
   return (
     <div class="oasis-topbar-search">
@@ -38,7 +54,7 @@ export function PageSearch({ t, navigate }: Props) {
         <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
       </svg>
       <input ref={input} class="oasis-input" role="combobox" aria-autocomplete="list" autoComplete="off"
-        aria-label={t('oasis.studio.search')} placeholder={t('oasis.studio.search')} value={query}
+        aria-label={t('oasis.studio.searchAll')} placeholder={t('oasis.studio.searchAll')} value={query}
         aria-controls={open ? listId : undefined} aria-expanded={open}
         aria-activedescendant={current ? `${listId}-${current.id}` : undefined}
         onInput={(e) => { setQuery(e.currentTarget.value); setIndex(0); }}
@@ -48,7 +64,7 @@ export function PageSearch({ t, navigate }: Props) {
           if (e.key === 'Escape' && query) {
             e.stopPropagation(); e.preventDefault(); reset();
           } else if (e.key === 'Enter' && current) {
-            e.preventDefault(); select(current.id);
+            e.preventDefault(); select(current);
           } else if (matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
             e.preventDefault();
             const next = (index + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
@@ -61,14 +77,14 @@ export function PageSearch({ t, navigate }: Props) {
         aria-label={t('oasis.action.clearSearch')} onMouseDown={(e) => e.preventDefault()}
         onClick={() => { reset(); input.current?.focus(); }}>×</button>}
       {open && (
-        <div id={listId} class="oasis-matches" role="listbox" aria-label={t('oasis.studio.search')}>
+        <div id={listId} class="oasis-matches" role="listbox" aria-label={t('oasis.studio.searchAll')}>
           {!matches.length && <div role="status" class="oasis-muted">{t('oasis.studio.noResults')}</div>}
-          {matches.map(({ id, labelKey }, i) => {
-            const Icon = icons[id];
+          {matches.map((item, i) => {
+            const { id, Icon, label, hint } = item;
             return (
               <div id={`${listId}-${id}`} key={id} role="option" aria-selected={index === i}
-                onMouseDown={(e) => e.preventDefault()} onClick={() => select(id)}>
-                <Icon />{t(labelKey)}
+                onMouseDown={(e) => e.preventDefault()} onClick={() => select(item)}>
+                <Icon /><div class="oasis-match-label"><span>{label}</span>{hint && <small>{hint}</small>}</div>
               </div>
             );
           })}
@@ -88,7 +104,7 @@ export function StudioNavigation({ page, navigate, t }: Props) {
       <button type="button" key={id} data-page={id} class="oasis-rail-item"
         aria-current={page === id ? 'page' : undefined}
         title={t(labelKey)} onClick={() => navigate(id)}>
-        <Icon size={16} /><span>{t(labelKey)}</span>
+        <Icon size={17} /><span>{t(labelKey)}</span>
       </button>
     );
   };

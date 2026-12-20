@@ -13,20 +13,26 @@ import {
   BUILTIN_COMPANION_META,
   MELODY_TRACKS,
 } from '@agy-oasis/sensory-engine';
+import { buildPresetThemePatch } from '../state-helpers.js';
+import { isStageVisualSuppressed } from './composer-stage.js';
 import type { StageRuntimeContext, StageState } from '../types.js';
 
-const THEME_PRESETS: ReadonlyArray<{ value: ThemePresetId; key: OasisMessageKey }> = [
-  { value: 'mist', key: 'oasis.theme.mist' },
-  { value: 'alabaster', key: 'oasis.theme.alabaster' },
-  { value: 'moss', key: 'oasis.theme.moss' },
-  { value: 'obsidian', key: 'oasis.theme.obsidian' },
-  { value: 'vesper', key: 'oasis.theme.vesper' },
-  { value: 'spacewalk', key: 'oasis.theme.spacewalk' },
-  { value: 'cyberpunk', key: 'oasis.theme.cyberpunk' },
+const THEME_PRESETS: ReadonlyArray<{ value: ThemePresetId; key: OasisMessageKey; group: 'light' | 'dark' }> = [
+  { value: 'mist', key: 'oasis.theme.mist', group: 'light' },
+  { value: 'alabaster', key: 'oasis.theme.alabaster', group: 'light' },
+  { value: 'moss', key: 'oasis.theme.moss', group: 'dark' },
+  { value: 'obsidian', key: 'oasis.theme.obsidian', group: 'dark' },
+  { value: 'vesper', key: 'oasis.theme.vesper', group: 'dark' },
+  { value: 'spacewalk', key: 'oasis.theme.spacewalk', group: 'dark' },
+  { value: 'cyberpunk', key: 'oasis.theme.cyberpunk', group: 'dark' },
+  { value: 'dracula', key: 'oasis.theme.dracula', group: 'dark' },
+  { value: 'tokyonight', key: 'oasis.theme.tokyonight', group: 'dark' },
+  { value: 'nord', key: 'oasis.theme.nord', group: 'dark' },
+  { value: 'catppuccin', key: 'oasis.theme.catppuccin', group: 'dark' },
+  { value: 'gruvbox', key: 'oasis.theme.gruvbox', group: 'dark' },
 ];
 
 const ACOUSTIC_OPTIONS: ReadonlyArray<{ value: AcousticEngine; key: OasisMessageKey }> = [
-  { value: 'off', key: 'oasis.stage.silent' },
   { value: 'felt', key: 'oasis.audio.feltPiano' },
   { value: 'kalimba', key: 'oasis.audio.kalimba' },
   { value: 'tactile', key: 'oasis.audio.tactile' },
@@ -55,23 +61,19 @@ const TYPING_MODES: ReadonlyArray<{ value: PianoTypingMode; key: OasisMessageKey
   { value: 'melody', key: 'oasis.piano.modeMelody' },
 ];
 
-function SceneBanner({
-  scene, label, active, ctx,
-}: {
-  scene: ScenePreset;
-  label: string;
-  active: boolean;
-  ctx: StageRuntimeContext;
-}) {
+function SceneBanner({ scene, ctx }: { scene: ScenePreset; ctx: StageRuntimeContext }) {
   const t = ctx.t;
+  const current = ctx.getState().config.scene;
   return (
     <div class="oasis-scene-bar">
-      <span class="oasis-scene-name">{label}</span>
-      {active ? (
-        <span class="oasis-active-pill">● {t('oasis.status.active')}</span>
-      ) : (
-        <button type="button" class="oasis-apply-btn" onClick={() => ctx.setScene(scene)}>
-          {t('oasis.atelier.use')} · {label}
+      <span class="oasis-scene-name" role="status">
+        {t('oasis.scene')} · <strong>{t(`oasis.scene.${current}`)}</strong>
+      </span>
+      {scene !== current && (
+        <button type="button" class="oasis-apply-btn" onClick={() => {
+          if (ctx.getState().config.scene !== scene) ctx.setScene(scene);
+        }}>
+          {t('oasis.atelier.use')} · {t(`oasis.scene.${scene}`)}
         </button>
       )}
     </div>
@@ -81,23 +83,17 @@ function SceneBanner({
 export function ZenTabPanel({ state, ctx }: { state: StageState; ctx: StageRuntimeContext }) {
   const { config } = state;
   const t = ctx.t;
-  const muted = config.sensory.muted || config.sensory.acousticEngine === 'off';
   const beamOn = Boolean(config.theme.borderBeamEnabled);
   const ringOn = Boolean(config.theme.perimeterRingEnabled);
 
   return (
     <div class="oasis-panel">
-      <SceneBanner scene="zen" label={t('oasis.scene.zen')} active={config.scene === 'zen'} ctx={ctx} />
-      <div class="oasis-ctrl-row">
-        <span class="oasis-ctrl-lbl">{t('oasis.stage.acoustics')}</span>
-        <button type="button" class="oasis-toggle" data-on={muted ? '0' : '1'} onClick={() => ctx.toggleMute()}>
-          {t(muted ? 'oasis.stage.muted' : 'oasis.stage.soundOn')}
-        </button>
-      </div>
+      <SceneBanner scene="zen" ctx={ctx} />
       <div class="oasis-ctrl-row">
         <span class="oasis-ctrl-lbl">{t('oasis.stage.borderBeam')}</span>
         <button
-          type="button" class="oasis-toggle" data-on={beamOn ? '1' : '0'}
+          type="button" class="oasis-toggle" role="switch" aria-checked={beamOn}
+          aria-label={t('oasis.stage.borderBeam')} data-on={beamOn ? '1' : '0'}
           onClick={() => ctx.patchConfig({ theme: { borderBeamEnabled: !beamOn } })}
         >
           {t(beamOn ? 'oasis.state.on' : 'oasis.state.off')}
@@ -106,7 +102,8 @@ export function ZenTabPanel({ state, ctx }: { state: StageState; ctx: StageRunti
       <div class="oasis-ctrl-row">
         <span class="oasis-ctrl-lbl">{t('oasis.stage.perimeterRing')}</span>
         <button
-          type="button" class="oasis-toggle" data-on={ringOn ? '1' : '0'}
+          type="button" class="oasis-toggle" role="switch" aria-checked={ringOn}
+          aria-label={t('oasis.stage.perimeterRing')} data-on={ringOn ? '1' : '0'}
           onClick={() => ctx.patchConfig({ theme: { perimeterRingEnabled: !ringOn } })}
         >
           {t(ringOn ? 'oasis.state.on' : 'oasis.state.off')}
@@ -123,23 +120,35 @@ export function StudioTabPanel({ state, ctx }: { state: StageState; ctx: StageRu
 
   return (
     <div class="oasis-panel">
-      <SceneBanner scene="studio" label={t('oasis.scene.studio')} active={config.scene === 'studio'} ctx={ctx} />
+      <SceneBanner scene="studio" ctx={ctx} />
       <div class="oasis-ctrl-row">
         <span class="oasis-ctrl-lbl">{t('oasis.popover.themeLabel')}</span>
         <select
           class="oasis-sel"
-          aria-label={t('oasis.popover.themeLabel')}
+          aria-label={t('oasis.theme.applyToHost')} title={t('oasis.theme.applyToHost')}
           value={themeVal}
           onChange={(e) => {
             const v = (e.target as HTMLSelectElement).value;
             if (v === 'native') ctx.patchConfig({ theme: { resetToNative: true } });
-            else ctx.patchConfig({ theme: { preset: v as ThemePresetId, applyToHost: true, enabled: true } });
+            else {
+              const preset = THEME_PRESETS.find((p) => p.value === v);
+              if (!preset) return;
+              const patch = buildPresetThemePatch(preset.value);
+              ctx.patchConfig({ theme: { ...patch.theme, applyToHost: true, enabled: true } });
+            }
           }}
         >
           <option value="native">{t('oasis.theme.nativeBadge')}</option>
-          {THEME_PRESETS.map((p) => (
-            <option key={p.value} value={p.value}>{t(p.key)}</option>
-          ))}
+          <optgroup label="Light">
+            {THEME_PRESETS.filter((p) => p.group === 'light').map((p) => (
+              <option key={p.value} value={p.value}>{t(p.key)}</option>
+            ))}
+          </optgroup>
+          <optgroup label="Dark">
+            {THEME_PRESETS.filter((p) => p.group === 'dark').map((p) => (
+              <option key={p.value} value={p.value}>{t(p.key)}</option>
+            ))}
+          </optgroup>
         </select>
       </div>
       <div class="oasis-ctrl-row">
@@ -150,9 +159,15 @@ export function StudioTabPanel({ state, ctx }: { state: StageState; ctx: StageRu
           value={config.sensory.acousticEngine}
           onChange={(e) => {
             const v = (e.target as HTMLSelectElement).value as AcousticEngine;
-            ctx.patchConfig({ sensory: { acousticEngine: v, muted: v === 'off' } });
+            // Only the header controls mute. Picking a timbre must not re-enable audio.
+            ctx.patchConfig({ sensory: {
+              acousticEngine: v,
+              ...(config.sensory.acousticEngine === 'off' && !config.sensory.muted && { muted: true }),
+              ...(v === 'native-grand' && { nativeAudioBridge: true }),
+            } });
           }}
         >
+          {config.sensory.acousticEngine === 'off' && <option value="off" disabled>{t('oasis.stage.silent')}</option>}
           {ACOUSTIC_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{t(opt.key)}</option>
           ))}
@@ -181,11 +196,17 @@ export function StageTabPanel({ state, ctx }: { state: StageState; ctx: StageRun
   const t = ctx.t;
   const isMelody = s.pianoTypingMode === 'melody';
   const showComp = s.entityMode === 'companion' || s.entityMode === 'hybrid';
-  const activeComp = s.activeEntityPackId?.startsWith('builtin:') ? s.activeEntityPackId.slice(8) : 'nyx';
+  const activeComp = s.activeEntityPackId || 'builtin:nyx';
+  const customComp = !BUILTIN_COMPANION_IDS.some((id) => activeComp === `builtin:${id}`);
+  const playing = Boolean(ctx.isMelodyPreviewing?.());
+  const suppressed = isStageVisualSuppressed(state);
+  const silent = s.muted || s.acousticEngine === 'off' || s.volume === 0;
+  const previewLabel = t(playing ? 'oasis.piano.stopPreview' : suppressed ? 'oasis.pill.autoZen' :
+    silent ? 'oasis.stage.muted' : 'oasis.piano.preview');
 
   return (
     <div class="oasis-panel">
-      <SceneBanner scene="stage" label={t('oasis.scene.stage')} active={config.scene === 'stage'} ctx={ctx} />
+      <SceneBanner scene="stage" ctx={ctx} />
       <div class="oasis-ctrl-row">
         <span class="oasis-ctrl-lbl">{t('oasis.stage.livingStage')}</span>
         <select
@@ -205,7 +226,11 @@ export function StageTabPanel({ state, ctx }: { state: StageState; ctx: StageRun
           {TYPING_MODES.map((m) => (
             <button
               key={m.value} type="button" aria-pressed={s.pianoTypingMode === m.value}
-              onClick={() => ctx.patchConfig({ sensory: { pianoTypingMode: m.value } })}
+              onClick={() => {
+                if (s.pianoTypingMode === m.value) return;
+                if (playing) ctx.stopMelodyPreview();
+                ctx.patchConfig({ sensory: { pianoTypingMode: m.value } });
+              }}
             >
               {t(m.key)}
             </button>
@@ -218,31 +243,40 @@ export function StageTabPanel({ state, ctx }: { state: StageState; ctx: StageRun
             class="oasis-sel oasis-sel-grow"
             aria-label={t('oasis.piano.melodyTrack')}
             value={s.pianoMelodyTrack}
-            onChange={(e) => ctx.patchConfig({ sensory: { pianoMelodyTrack: (e.target as HTMLSelectElement).value as PianoMelodyTrack } })}
+            onChange={(e) => {
+              if (playing) ctx.stopMelodyPreview();
+              ctx.patchConfig({ sensory: { pianoMelodyTrack: e.currentTarget.value as PianoMelodyTrack } });
+            }}
           >
             {Object.values(MELODY_TRACKS).map((tr) => (
               <option key={tr.id} value={tr.id}>{t(tr.i18nKey as OasisMessageKey)}</option>
             ))}
           </select>
           <button
-            type="button" class="oasis-toggle" data-on={ctx.isMelodyPreviewing?.() ? '1' : '0'}
-            onClick={() => ctx.previewMelodyTrack?.(s.pianoMelodyTrack)}
+            type="button" class="oasis-toggle" data-on={playing ? '1' : '0'}
+            aria-label={previewLabel} title={previewLabel} disabled={!playing && (silent || suppressed)}
+            onClick={() => playing ? ctx.stopMelodyPreview() : ctx.previewMelodyTrack(s.pianoMelodyTrack)}
           >
-            {ctx.isMelodyPreviewing?.() ? '■' : '▶'}
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+              <path d={playing ? 'M2 2h10v10H2z' : 'M3 1l10 6-10 6z'} />
+            </svg>
           </button>
         </div>
       )}
       {showComp && (
         <div class="oasis-ctrl-row">
-          <span class="oasis-ctrl-lbl">{t('oasis.tab.companion')}</span>
+          <span class="oasis-ctrl-lbl">{t('oasis.stage.companion')}</span>
           <select
             class="oasis-sel"
-            aria-label={t('oasis.tab.companion')}
+            aria-label={t('oasis.stage.companion')}
             value={activeComp}
-            onChange={(e) => ctx.patchConfig({ sensory: { activeEntityPackId: `builtin:${(e.target as HTMLSelectElement).value}` } })}
+            onChange={(e) => ctx.patchConfig({ sensory: { activeEntityPackId: e.currentTarget.value } })}
           >
+            {customComp && <option value={activeComp} disabled>
+              {state.entityPack?.id === activeComp ? state.entityPack.name : activeComp}
+            </option>}
             {BUILTIN_COMPANION_IDS.map((id) => (
-              <option key={id} value={id}>{BUILTIN_COMPANION_META[id].name}</option>
+              <option key={id} value={`builtin:${id}`}>{BUILTIN_COMPANION_META[id].name}</option>
             ))}
           </select>
         </div>

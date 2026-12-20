@@ -15,6 +15,7 @@ import { FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggrega
 import { renderStudioShellHtml, type StudioSnapshot } from '@agy-oasis/studio-ui';
 import { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { buildDaemonDiagnosticsGauges, DiagnosticsRing } from './diagnostics-ring.js';
+import { isSessionActive } from './session-state.js';
 import { HookReceiver, moodForOrbMode } from './hook-receiver.js';
 import { LocalHtmlPreviewJail } from './local-html-jail.js';
 import { OasisToolExecutor, type ExternalAgentAdapter } from './mcp-tools.js';
@@ -106,7 +107,6 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const startupProxyKey = proxyConfigFingerprint(settings.getConfig().proxy);
   let hasWebdavPassword = false;
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; }).catch(() => {});
-
   const quotaService = new OfficialQuotaService({ db });
   const aggregator = new TelemetryAggregator({ db, env });
   const safetyMonitor = new SafetyMonitor({ env });
@@ -189,13 +189,13 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     paths, db, settings, rulesEngine, audioBridge,
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'hook', code, msg),
     onEvent: (rec) => {
-      focusChronometer.recordHookActivity({ conversationId: rec.session.conversationId, toolExecuted: rec.envelope.hookEventName === 'PostToolUse', nowMs: rec.envelope.tsMs });
+      if (settings.getConfig().telemetry.focusChronometer) focusChronometer.recordHookActivity({ conversationId: rec.session.conversationId, toolExecuted: rec.envelope.hookEventName === 'PostToolUse', nowMs: rec.envelope.tsMs });
       dispatchMood(moodForOrbMode(rec.session.orbMode), rec.session.lastToolName ?? undefined);
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
     },
     onBatchDrained: (_count, last) => {
-      if (last) dispatchMood(moodForOrbMode(last.session.orbMode), last.session.lastToolName ?? undefined);
+      if (last && settings.getConfig().telemetry.enabled) dispatchMood(moodForOrbMode(last.session.orbMode), last.session.lastToolName ?? undefined);
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
     },
@@ -227,7 +227,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const toolExecutor = new OasisToolExecutor({
     db, settings, packs, rulesEngine,
     getOwnerMode: () => 'sidecar',
-    getLiveSessionCount: () => hookReceiver.getLiveSessions().filter((s) => !aggregator.isSubagent(s.conversationId)).length,
+    getLiveSessionCount: () => hookReceiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode) && !aggregator.isSubagent(s.conversationId)).length,
     getQuotaSnapshot: () => quotaService.getLatest(),
     getFocusStats: () => focusChronometer.getJournalStats(),
     onConfigChanged: () => { scheduleBroadcastDiff(); scheduleBroadcastStage(); },
@@ -330,8 +330,9 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   if (opts.enableTelemetryScan) {
     initScanTimer = setTimeout(() => {
       initScanTimer = null;
-      if (closing) return;
-      try { aggregator.scanIncremental(); focusChronometer.seedFromDatabase(); } catch {}
+      const telemetry = settings.getConfig().telemetry;
+      if (closing || !telemetry.enabled) return;
+      try { aggregator.scanIncremental({ sources: telemetry }); if (telemetry.focusChronometer) focusChronometer.seedFromDatabase(telemetry); } catch {}
       void quotaService.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
       scheduleBroadcastDiff();
       scheduleBroadcastStage();

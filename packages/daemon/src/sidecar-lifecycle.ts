@@ -13,6 +13,8 @@ import {
   type SafetyMonitor,
   type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
+import { buildConversations } from './rpc/session-metrics.js';
+import { isSessionActive } from './session-state.js';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
@@ -86,22 +88,13 @@ export async function collectStageSyncPayload(
   activeCascadeId?: string | null,
 ): Promise<StageSyncPayload> {
   const cfg = deps.settings.getConfig();
-  const convs = deps.aggregator.toConversationMetricsList();
-  const liveSessions = deps.hookReceiver.getLiveSessions();
-
-  const nonSubLive = liveSessions.filter((s) => !deps.aggregator.isSubagent(s.conversationId));
-  const activeConv =
-    activeCascadeId === null
-      ? null
-      : activeCascadeId
-        ? convs.find((c) => c.conversationId === activeCascadeId) ?? null
-        : convs[0] ?? null;
-  const activeId =
-    activeCascadeId === null
-      ? null
-      : activeCascadeId || activeConv?.conversationId || nonSubLive[0]?.conversationId || null;
-
-  const wsRoot = activeConv?.workspacePath || deps.getWorkspaceRoots()[0];
+  const enabled = cfg.telemetry.enabled;
+  const convs = buildConversations(deps, cfg.telemetry);
+  const activeConv = activeCascadeId === null ? null : activeCascadeId
+    ? convs.find((c) => c.conversationId === activeCascadeId) ?? null
+    : convs.find((c) => c.isActive) ?? convs[0] ?? null;
+  const activeId = enabled ? activeCascadeId === null ? null : activeCascadeId || activeConv?.conversationId || null : null;
+  const wsRoot = enabled && (activeConv?.workspacePath || deps.getWorkspaceRoots()[0]);
   const git = wsRoot ? await readGitWorkspaceState(wsRoot).catch(() => null) : null;
   const customCss = resolveActiveCustomCss(cfg.theme, deps.paths);
   const entitySpriteUris = collectEntitySpriteMap(deps.packs, cfg.sensory.activeEntityPackId);
@@ -113,14 +106,7 @@ export async function collectStageSyncPayload(
       createdAt: c.createdAt || c.updatedAt,
     };
   }
-  for (const s of nonSubLive) {
-    sidebarStates[s.conversationId] = {
-      state: s.orbMode === 'breathing' ? 'waiting' : s.orbMode === 'idle' ? 'idle' : 'running',
-      createdAt: sidebarStates[s.conversationId]?.createdAt ?? s.updatedAt,
-    };
-  }
-
-  const rawWorkers = deps.db.listExternalWorkers(activeId ?? undefined);
+  const rawWorkers = activeId ? deps.db.listExternalWorkers(activeId) : [];
   const externalWorkers = rawWorkers.map((w) => ({
     id: w.workerId,
     backend: w.backend,
@@ -131,13 +117,12 @@ export async function collectStageSyncPayload(
 
   let overview: unknown = null;
   if (activeId) {
-    const live = liveSessions.find((s) => s.conversationId === activeId);
     const baseOverview = readConversationOverview(deps.paths.appDataDir, activeId, {
-      isRunning: Boolean(live && live.orbMode !== 'idle' && live.orbMode !== 'breathing'),
-      isWaitingUser: live?.orbMode === 'breathing',
-      hasError: Boolean(live?.lastError),
-      liveToolName: live?.lastToolName ?? activeConv?.lastToolName ?? null,
-      dataDirs: [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean),
+      isRunning: Boolean(activeConv && isSessionActive(activeConv.orbMode) && activeConv.orbMode !== 'breathing'),
+      isWaitingUser: activeConv?.orbMode === 'breathing',
+      hasError: Boolean(activeConv?.lastError),
+      liveToolName: activeConv?.lastToolName ?? null,
+      dataDirs: cfg.telemetry.includeCli ? [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean) : [deps.paths.appDataDir],
     });
     const seenIds = new Set(baseOverview.subagents.map((s) => s.id));
     const workerSubs = rawWorkers
@@ -151,18 +136,21 @@ export async function collectStageSyncPayload(
     overview = { ...baseOverview, subagents: [...baseOverview.subagents, ...workerSubs] };
   }
 
-  const { speedHistory, cacheHistory } = computeSparklineSeries(deps.db, {
-    conversationId: activeId ?? undefined,
-    limit: 24,
-  });
+  // A new session has no history yet. Never fill its charts with another conversation's data.
+  const { speedHistory, cacheHistory } = activeId
+    ? computeSparklineSeries(deps.db.queryRequestEvents({
+        conversationId: activeId, limit: 96, order: 'desc', endMs: Date.now(),
+        includeCli: cfg.telemetry.includeCli, includeAcp: cfg.telemetry.includeAcp,
+      }), { limit: 24 })
+    : { speedHistory: [], cacheHistory: [] };
 
   return {
     config: cfg,
     activeConversation: activeConv,
-    quota: deps.quotaService.getLatest(),
+    quota: enabled ? deps.quotaService.getLatest() : null,
     git,
     overview,
-    focus: deps.focusChronometer.getJournalStats(),
+    focus: enabled && cfg.telemetry.focusChronometer ? deps.focusChronometer.getJournalStats() : null,
     speedHistory,
     cacheHistory,
     sidebarStates,
@@ -259,12 +247,16 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       });
   }
   const timer = setInterval(() => {
-    try {
-      deps.aggregator.scanIncremental();
-      deps.focusChronometer.seedFromDatabase();
-    } catch {}
-    const previousQuotaTime = deps.quotaService.getLatest()?.fetchedAt;
-    void deps.quotaService
+    const { telemetry, accounts } = deps.settings.getConfig();
+    if (telemetry.enabled) {
+      try {
+        deps.aggregator.scanIncremental({ sources: telemetry });
+        if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
+      } catch {}
+    }
+    const refreshQuota = telemetry.enabled || accounts.autoSwitchEnabled;
+    const previousQuotaTime = refreshQuota ? deps.quotaService.getLatest()?.fetchedAt : undefined;
+    if (refreshQuota) void deps.quotaService
       .refreshIfNeeded()
       .then((snap) => {
         if (snap?.fetchedAt !== previousQuotaTime) deps.onTick();
@@ -291,7 +283,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         }
       })
       .catch(() => {});
-    void deps.safetyMonitor.readStats().catch(() => {});
+    if (telemetry.enabled && telemetry.trackSafetyLogs) void deps.safetyMonitor.readStats().catch(() => {});
     if (deps.audioBridge.isAvailable() && deps.settings.getConfig().sensory.autoMuteOnMirror) {
       void deps.audioBridge
         .queryScreenMirrorStatus()

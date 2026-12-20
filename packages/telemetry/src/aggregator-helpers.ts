@@ -30,6 +30,7 @@ export interface AggregatedConversationSummary {
   cacheReadTokens: number;
   outputTokens: number;
   costUsd: number;
+  unpricedRequests?: number;
   cacheHitRate: number;
   avgDecodeTps: number;
   avgTtftMs: number;
@@ -102,7 +103,7 @@ export function buildConversationSummary(params: {
   let inTok = 0;
   let cacheTok = 0;
   let outTok = 0;
-  let costUsd = 0;
+  let costUsd = 0, unpricedRequests = 0;
   let createdAtMs = mtimeMs;
   let lastError: string | null = null;
   const genuineTtft: number[] = [];
@@ -112,7 +113,9 @@ export function buildConversationSummary(params: {
     inTok += e.inputTokens;
     cacheTok += e.cacheReadTokens;
     outTok += e.outputTokens;
-    costUsd += e.costUsd ?? estimateCost(e) ?? 0;
+    const cost = e.costUsd ?? estimateCost(e);
+    if (cost === null) unpricedRequests++;
+    else costUsd += cost;
     if (Number.isFinite(e.timestampMs) && e.timestampMs > 0 && e.timestampMs < createdAtMs) createdAtMs = e.timestampMs;
     if (e.error) lastError = e.error;
     if (e.ttftMs != null && Number.isFinite(e.ttftMs) && e.ttftMs > 0) {
@@ -143,7 +146,7 @@ export function buildConversationSummary(params: {
     inputTokens: inTok,
     cacheReadTokens: cacheTok,
     outputTokens: outTok,
-    costUsd: Number(costUsd.toFixed(6)),
+    costUsd: Number(costUsd.toFixed(6)), unpricedRequests,
     cacheHitRate: totalIn > 0 ? Number((cacheTok / totalIn).toFixed(4)) : 0,
     avgDecodeTps: speed.avgTps ?? 0,
     avgTtftMs: ttft.avgTtftMs ?? 0,
@@ -211,7 +214,7 @@ export function summaryToConversationMetrics(
     cacheHitRate: s.cacheHitRate,
     avgDecodeTps: s.avgDecodeTps,
     avgTtftMs: s.avgTtftMs,
-    estimatedCostUsd: s.costUsd,
+    estimatedCostUsd: s.costUsd, unpricedRequests: s.unpricedRequests,
     lastToolName: null,
     lastError: s.lastError,
   };

@@ -42,17 +42,19 @@ export function dateRange(
   if (preset === 'yesterday') {
     const until = +start;
     start.setDate(start.getDate() - 1);
-    return { start: +start, end: until };
+    return { start: +start, end: until - 1 };
   }
   if (preset === 'week') { start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); return { start: +start, end: now }; }
   if (preset === 'month') { start.setDate(1); return { start: +start, end: now }; }
   if (preset === '30d') { start.setDate(start.getDate() - 29); return { start: +start, end: now }; }
   if (preset === 'custom' && custom.start && custom.end) {
     const a = Date.parse(`${custom.start}T00:00:00`);
-    const b = new Date(`${custom.end}T00:00:00`);
-    b.setDate(b.getDate() + 1);
-    if (Number.isFinite(a) && Number.isFinite(+b)) {
-      return a < +b ? { start: a, end: +b } : { start: +new Date(`${custom.end}T00:00:00`), end: a + DAY_MS };
+    const b = Date.parse(`${custom.end}T00:00:00`);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      // Request queries use inclusive endpoints. Local days can span 23 or 25 hours.
+      const next = new Date(Math.max(a, b));
+      next.setDate(next.getDate() + 1);
+      return { start: Math.min(a, b), end: +next - 1 };
     }
   }
   if (preset === 'all') return { start: Number.isFinite(custom.oldestTimestamp) ? (custom.oldestTimestamp as number) : 0, end: now };
@@ -159,7 +161,7 @@ export function summarizeTtftValues(genuine: readonly number[], buffered: readon
 function addModelUsage(
   models: Map<string, UsageBreakdownItem>,
   row: StoredRequestEvent | StoredUsageGroup,
-  costUsd: number,
+  costUsd: number | null,
 ): void {
   const key = modelIdentity(row.model).id || 'unknown';
   let item = models.get(key);
@@ -167,11 +169,13 @@ function addModelUsage(
     item = { key, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0 };
     models.set(key, item);
   }
-  item.requests += 'requests' in row ? row.requests : 1;
+  const count = 'requests' in row ? row.requests : 1;
+  item.requests += count;
+  if (costUsd === null) item.unpricedRequests = (item.unpricedRequests ?? 0) + count;
   item.inputTokens += row.inputTokens;
   item.outputTokens += row.outputTokens;
   item.cacheReadTokens += row.cacheReadTokens;
-  item.costUsd += costUsd;
+  item.costUsd += costUsd ?? 0;
 }
 
 function rankModels(models: Map<string, UsageBreakdownItem>): UsageBreakdownItem[] {
@@ -186,17 +190,19 @@ export function summarizeUsageGroups(rows: readonly StoredUsageGroup[]) {
   let totalCacheReadTokens = 0;
   let totalOutputTokens = 0;
   let totalCostUsd = 0;
+  let unpricedRequests = 0;
   for (const row of rows) {
-    const costUsd = row.costUsd ?? estimateCost(row) ?? 0;
-    addModelUsage(models, row, costUsd);
+    const known = row.costUsd ?? estimateCost(row);
+    if (known === null) unpricedRequests += row.requests;
+    addModelUsage(models, row, known);
     totalRequests += row.requests;
     totalInputTokens += row.inputTokens;
     totalCacheReadTokens += row.cacheReadTokens;
     totalOutputTokens += row.outputTokens;
-    totalCostUsd += costUsd;
+    totalCostUsd += known ?? 0;
   }
   return {
-    totalRequests, totalInputTokens, totalCacheReadTokens, totalOutputTokens,
+    totalRequests, totalInputTokens, totalCacheReadTokens, totalOutputTokens, unpricedRequests,
     totalCostUsd: Number(totalCostUsd.toFixed(6)), byModel: rankModels(models),
   };
 }
@@ -238,12 +244,14 @@ export function buildUsageSummary(
   let totalOutputTokens = 0;
   let totalCacheReadTokens = 0;
   let totalCostUsd = 0;
+  let unpricedRequests = 0;
   const genuineTtfts: number[] = [];
   const bufferedTtfts: number[] = [];
 
   for (const r of selected) {
     if (r.conversationId) convIds.add(r.conversationId);
-    const costUsd = r.costUsd ?? estimateCost(r, rates, { pricingMode: options.pricingMode }) ?? 0;
+    const known = r.costUsd ?? estimateCost(r, rates, { pricingMode: options.pricingMode });
+    const costUsd = known ?? 0;
     totalInputTokens += r.inputTokens;
     totalOutputTokens += r.outputTokens;
     totalCacheReadTokens += r.cacheReadTokens;
@@ -254,7 +262,7 @@ export function buildUsageSummary(
     if (!sItem) { sItem = { key: srcKey, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0 }; bySourceMap.set(srcKey, sItem); }
     sItem.requests++; sItem.inputTokens += r.inputTokens; sItem.outputTokens += r.outputTokens; sItem.cacheReadTokens += r.cacheReadTokens; sItem.costUsd += costUsd;
 
-    addModelUsage(byModelMap, r, costUsd);
+    addModelUsage(byModelMap, r, known);
 
     const d = new Date(r.timestampMs);
     const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -262,6 +270,11 @@ export function buildUsageSummary(
     if (!dPt) { dPt = { bucketKey: dayKey, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0 }; dailyMap.set(dayKey, dPt); }
     dPt.requests++; dPt.inputTokens += r.inputTokens; dPt.outputTokens += r.outputTokens; dPt.cacheReadTokens += r.cacheReadTokens; dPt.costUsd += costUsd;
 
+    if (known === null) {
+      unpricedRequests++;
+      sItem.unpricedRequests = (sItem.unpricedRequests ?? 0) + 1;
+      dPt.unpricedRequests = (dPt.unpricedRequests ?? 0) + 1;
+    }
     if (!isAuxiliaryRequest(r) && r.ttftMs != null && Number.isFinite(r.ttftMs) && r.ttftMs > 0) {
       if (isBufferedTailFlush(r.outputTokens, r.streamingMs, requestDuration(r))) bufferedTtfts.push(r.ttftMs);
       else genuineTtfts.push(r.ttftMs);
@@ -275,7 +288,7 @@ export function buildUsageSummary(
 
   return {
     window, currency, fxRate,
-    totalRequests: selected.length,
+    totalRequests: selected.length, unpricedRequests,
     totalConversations: convIds.size,
     totalInputTokens, totalOutputTokens, totalCacheReadTokens, totalCacheWriteTokens: 0,
     cacheHitRate: totalIn > 0 ? Number((totalCacheReadTokens / totalIn).toFixed(4)) : 0,

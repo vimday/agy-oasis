@@ -1,3 +1,4 @@
+export { orbModeForHook, isSessionActive } from './session-state.js';
 export {
   NativeAudioCompanionBridge,
   type AudioCompanionProbeResult,

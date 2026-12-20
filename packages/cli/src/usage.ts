@@ -1,5 +1,5 @@
 import {
-  LocaleCodeSchema, OASIS_PROTOCOL_VERSION, PianoMelodyLoopModeSchema, PianoMelodyTrackSchema,
+  DataSourceKindSchema, LocaleCodeSchema, OASIS_PROTOCOL_VERSION, PianoMelodyLoopModeSchema, PianoMelodyTrackSchema,
   PianoModeSchema, PianoTypingModeSchema, ScenePresetSchema, ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 
@@ -10,6 +10,7 @@ interface Command {
   argument?: string;
   choices?: readonly string[];
   details?: string;
+  synopsis?: string;
 }
 
 const json = ['--json'];
@@ -25,8 +26,17 @@ const commands: Record<string, Command> = {
     details: 'Press 1, 2 or 3 to switch scenes, m to toggle sound and q to quit.\nUse --once to print a single snapshot. Pipes always receive plain text.',
   },
   usage: {
-    group: 'Monitor', description: 'Review tokens, cache hits and estimated cost', flags: days,
-    details: 'Show the last N × 24 hours. Defaults to 7 days.',
+    group: 'Monitor', description: 'Review usage and compare costs by model or source',
+    flags: [...days, '--today', '--source', '--by'],
+    synopsis: '[--today | --days N] [--source ID] [--by model|source] [--json]',
+    details: [
+      'Default window is the last 7 × 24 hours. --today starts at local midnight.',
+      `--source filters one recorded source (${DataSourceKindSchema.options.join(', ')}).`,
+      '--by ranks groups by estimated cost, then by token count.',
+      '',
+      'agy-oasis usage --today --by model',
+      'agy-oasis usage --days 30 --source cli --by model --json',
+    ].join('\n'),
   },
   journal: {
     group: 'Monitor', description: 'Check focus time, turns and streaks', flags: days,
@@ -83,7 +93,7 @@ export function getCommand(name: string): Command | undefined {
 export function commandHelp(name: string, command: Command): string {
   const options = command.flags.map((f) => f === '--days' ? '[--days N]' : `[${f}]`);
   const arg = command.argument ? ` [${command.argument}]` : '';
-  const usage = [`agy-oasis ${name}${arg}`, ...options].join(' ');
+  const usage = [`agy-oasis ${name}${arg}`, command.synopsis ?? options.join(' ')].filter(Boolean).join(' ');
   const details = command.details ?? command.choices?.join(', ');
   return [usage, command.description, details].filter(Boolean).join('\n\n') + '\n';
 }

@@ -8,6 +8,7 @@ import {
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import { createPowerServices, type PowerServices } from '@agy-oasis/power-services';
 import { FocusChronometer } from '@agy-oasis/telemetry';
+import { isSessionActive } from './session-state.js';
 import { HookReceiver } from './hook-receiver.js';
 import {
   OASIS_CARD_MIME_TYPE,
@@ -113,7 +114,7 @@ export class ThinMcpBridge {
       packs,
       rulesEngine,
       getOwnerMode: () => 'cli',
-      getLiveSessionCount: () => receiver.getLiveSessions().length,
+      getLiveSessionCount: () => receiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode)).length,
       getFocusStats: () => chronometer.getJournalStats(),
       externalAdapter: this.externalAdapter ?? createExternalAgentAdapter(power, db, settings),
     });

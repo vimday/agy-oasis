@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { createOasisI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n';
 import { oklchToRgb } from '@agy-oasis/theme-engine';
 import { createDefaultSnapshot, getStudioTransport } from './api-client.js';
+import { defaultRequests, defaultSessions, type RequestView, type SessionView } from './components/view-state.js';
+import { AppearanceSession } from './components/AppearanceSession.js';
 import { AtelierTab } from './components/AtelierTab.js';
 import { CompanionTab } from './components/CompanionTab.js';
 import { DashboardTab } from './components/DashboardTab.js';
@@ -41,6 +43,11 @@ export function OasisApp({
 
   const [page, setPage] = useState(() => resolvePage(initialSection));
   const [snapshot, setSnapshot] = useState<StudioSnapshot>(() => externalSnapshot ?? createDefaultSnapshot());
+  const [sessions, setSessions] = useState(defaultSessions);
+  const [requests, setRequests] = useState(defaultRequests);
+  const rememberSessions = (patch: Partial<SessionView>) => setSessions((view) => ({ ...view, ...patch }));
+  const rememberRequests = (patch: Partial<RequestView>) => setRequests((view) => ({ ...view, ...patch }));
+  const positions = useRef(new Map<StudioPage, number>());
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [online, setOnline] = useState<boolean | null>(externalSnapshot ? true : null);
   const [notice, setNotice] = useState('');
@@ -49,9 +56,25 @@ export function OasisApp({
   const full = layoutMode === 'full';
   const connected = hostConnected ?? online;
 
+  const current = useRef(page);
+  const navigate = (id: StudioPage, top = false) => {
+    const pane = main.current;
+    if (pane) {
+      positions.current.set(current.current, pane.scrollTop);
+      pane.focus?.({ preventScroll: true });
+    }
+    if (top) positions.current.delete(id);
+    if (current.current === id && pane) pane.scrollTop = 0;
+    setPage(id);
+  };
   useLayoutEffect(() => {
-    setPage(resolvePage(initialSection));
-    if (main.current) main.current.scrollTop = 0;
+    current.current = page;
+    if (main.current && !(page === 'live' && sessions.reveal)) {
+      main.current.scrollTop = positions.current.get(page) ?? 0;
+    }
+  }, [page]);
+  useLayoutEffect(() => {
+    if (navigationKey !== undefined || initialSection !== undefined) navigate(resolvePage(initialSection), true);
   }, [initialSection, navigationKey]);
 
   // Apply the host snapshot before interaction. A deferred initial effect can undo the first edit.
@@ -88,7 +111,7 @@ export function OasisApp({
     enabled: !full && externalSnapshot === undefined,
     transport: studioApi,
     effectiveLang,
-    hostAppearance: snapshot.hostAppearance,
+    hostAppearance: externalSnapshot?.hostAppearance ?? snapshot.hostAppearance,
     onPatch: applyLocalPatch,
     onConnected: setOnline,
     onWorkspaces: setWorkspaces,
@@ -113,11 +136,22 @@ export function OasisApp({
     return [rgb.r, rgb.g, rgb.b];
   }, [hostDark, snapshot.theme.chroma, snapshot.theme.hue]);
 
-  const navigate = (id: StudioPage) => {
-    setPage(id);
-    main.current?.focus?.({ preventScroll: true });
-    if (main.current) main.current.scrollTop = 0;
+  const reveal = (id: string) => {
+    rememberSessions({ active: false, expandedId: id, reveal: true });
+    navigate('live', true);
   };
+  const inspect = (id: string) => {
+    rememberRequests({ ...defaultRequests, session: id });
+    navigate('stats', true);
+  };
+  const paused = snapshot.telemetryEnabled === false;
+  useLayoutEffect(() => {
+    if (!paused) return;
+    setSessions(defaultSessions);
+    setRequests(defaultRequests);
+    positions.current.delete('live');
+    positions.current.delete('stats');
+  }, [paused]);
   const title = t(STUDIO_DESTINATIONS.find((p) => p.id === page)!.labelKey);
   const props = { t, snapshot, onLocalPatch: applyLocalPatch, onStatus: flashNotice };
   const status = connected ? t('oasis.status.live') :
@@ -125,40 +159,43 @@ export function OasisApp({
 
   return (
     <StudioTransportContext.Provider value={studioApi}>
-      <div class="oasis-shell" data-layout={layoutMode} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
-        <StudioNavigation page={page} navigate={navigate} t={t} />
-        <header class="oasis-header">
-          <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
-          <h1 class="oasis-truncate">{title}</h1>
-          <span class="oasis-connection" role="status" aria-label={status} data-online={String(Boolean(connected))}
-            title={workspaces.length ? [status, t('oasis.pill.workspaces', undefined, { n: workspaces.length }), ...workspaces].join('\n') : status}>
-            <span class="oasis-led" /><span>{status}</span>
-          </span>
-          {snapshot.sensory?.screenMirrored && <span class="oasis-pill warn">{t('oasis.pill.autoZen')}</span>}
-          <PageSearch t={t} page={page} navigate={navigate} />
-          {!full && <button class="oasis-icon-btn" type="button" title={t('oasis.nav.commandCenter')}
-            aria-label={t('oasis.nav.commandCenter')} onClick={() => void handleOpenFullOasis()}><IconExpand /></button>}
-          {full && hostActions?.openSidecarPane && <button class="oasis-icon-btn" type="button"
-            title={t('oasis.popover.openSidecar')} aria-label={t('oasis.popover.openSidecar')}
-            onClick={() => void hostActions.openSidecarPane?.()}><IconPane /></button>}
-          {full && hostActions?.closeFullOasis && <button class="oasis-icon-btn" type="button"
-            title={t('oasis.action.close')} aria-label={t('oasis.action.close')}
-            onClick={() => hostActions.closeFullOasis?.()}><IconClose /></button>}
-        </header>
-        <main class="oasis-main" ref={main} tabIndex={-1} aria-label={title} data-section={page}>
-          <div class="oasis-page" key={page}>
-            {page === 'live' && <CompanionTab {...props} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
-            {page === 'stats' && <DashboardTab snapshot={snapshot} t={t} />}
-            {page === 'atelier' && <AtelierTab {...props} isDark={hostDark} />}
-            {page === 'stage' && <StageControlsTab {...props} isDark={hostDark} tokens={previewTokens} hostActions={hostActions} />}
-            {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
-          </div>
-        </main>
-        {notice && <div class="oasis-toast-bar" role="status">
-          <span>{notice}</span>
-          <button type="button" class="oasis-icon-btn" aria-label={t('oasis.action.close')} onClick={() => setNotice('')}><IconClose /></button>
-        </div>}
-      </div>
+      <AppearanceSession>
+        <div class="oasis-shell" data-layout={layoutMode} data-native={String(!snapshot.theme.applyToHost)} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
+          <StudioNavigation page={page} navigate={navigate} t={t} />
+          <header class="oasis-header">
+            <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
+            <h1 class="oasis-truncate">{title}</h1>
+            <span class="oasis-connection" role="status" aria-label={status} data-online={String(Boolean(connected))}
+              title={workspaces.length ? [status, t('oasis.pill.workspaces', undefined, { n: workspaces.length }), ...workspaces].join('\n') : status}>
+              <span class="oasis-led" /><span>{status}</span>
+            </span>
+            {snapshot.sensory?.screenMirrored && <span class="oasis-pill warn">{t('oasis.pill.autoZen')}</span>}
+            <PageSearch t={t} page={page} navigate={navigate} sessions={paused ? [] : snapshot.sessions} reveal={reveal} />
+            {!full && <button class="oasis-icon-btn" type="button" title={t('oasis.nav.commandCenter')}
+              aria-label={t('oasis.nav.commandCenter')} onClick={() => void handleOpenFullOasis()}><IconExpand /></button>}
+            {full && hostActions?.openSidecarPane && <button class="oasis-icon-btn" type="button"
+              title={t('oasis.popover.openSidecar')} aria-label={t('oasis.popover.openSidecar')}
+              onClick={() => void hostActions.openSidecarPane?.()}><IconPane /></button>}
+            {full && hostActions?.closeFullOasis && <button class="oasis-icon-btn" type="button"
+              title={t('oasis.action.close')} aria-label={t('oasis.action.close')}
+              onClick={() => hostActions.closeFullOasis?.()}><IconClose /></button>}
+          </header>
+          <main class="oasis-main" ref={main} tabIndex={-1} aria-label={title} data-section={page}>
+            <div class="oasis-page" key={page}>
+              {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
+              {!paused && page === 'live' && <CompanionTab {...props} view={sessions} setView={rememberSessions} inspect={inspect} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
+              {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} />}
+              {page === 'atelier' && <AtelierTab {...props} isDark={hostDark} />}
+              {page === 'stage' && <StageControlsTab {...props} isDark={hostDark} tokens={previewTokens} hostActions={hostActions} />}
+              {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
+            </div>
+          </main>
+          {notice && <div class="oasis-toast-bar" role="status">
+            <span>{notice}</span>
+            <button type="button" class="oasis-icon-btn" aria-label={t('oasis.action.close')} onClick={() => setNotice('')}><IconClose /></button>
+          </div>}
+        </div>
+      </AppearanceSession>
     </StudioTransportContext.Provider>
   );
 }

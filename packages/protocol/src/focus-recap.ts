@@ -1,6 +1,7 @@
 import {
   formatCompactTokens,
   formatCurrency,
+  formatUsageCost,
   formatDurationMinutes,
   formatPercent,
 } from './formatters.js';
@@ -9,6 +10,7 @@ export interface DailyFocusRecapModelItem {
   model: string;
   requests?: number;
   tokens?: number;
+  unpricedRequests?: number;
   costUsd?: number;
 }
 
@@ -33,6 +35,7 @@ export interface DailyFocusRecapInput {
   outputTokens?: number;
   cacheReadTokens?: number;
   cacheHitRate?: number;
+  unpricedRequests?: number;
   costUsd?: number;
   costLocal?: number;
   currency?: string;
@@ -53,7 +56,8 @@ function formatCostRef(input: DailyFocusRecapInput): string {
   if (currency !== 'USD' && typeof input.costLocal === 'number' && Number.isFinite(input.costLocal)) {
     return `${currency} ${input.costLocal.toFixed(2)}`;
   }
-  const usd = typeof input.costUsd === 'number' && Number.isFinite(input.costUsd) ? input.costUsd : 0;
+  const usd = input.costUsd;
+  if (typeof usd !== 'number' || !Number.isFinite(usd)) return '—';
   return `${formatCurrency(usd, 'USD')} USD`;
 }
 
@@ -78,12 +82,15 @@ export function formatDailyFocusRecapMarkdown(input: DailyFocusRecapInput): stri
     `- **Focus**: ${formatDurationMinutes(focusMin)} / ${formatDurationMinutes(goalMin)} goal (${focusGoalPct}) · ${streak}d streak${input.terrariumTier ? ` · ${input.terrariumTier}` : ''}${typeof input.turnsCompleted === 'number' ? ` · ${input.turnsCompleted} turns` : ''}`,
   ];
 
+  const price = formatUsageCost(formatCostRef(input), requests, input.unpricedRequests);
+  const pricePart = price === '—' ? 'price unavailable' : price + ' ref';
+  const missingPart = input.unpricedRequests ? ' · ' + input.unpricedRequests + ' unpriced' : '';
   const cachePart =
     typeof input.cacheHitRate === 'number' && Number.isFinite(input.cacheHitRate)
       ? ` · ${formatPercent(input.cacheHitRate, { isRatio: input.cacheHitRate <= 1 })} cache hit`
       : '';
   lines.push(
-    `- **Usage**: ${formatCompactTokens(totalTokens)} tokens · ${requests} requests · ${formatCostRef(input)} ref${cachePart}`,
+    `- **Usage**: ${formatCompactTokens(totalTokens)} tokens · ${requests} requests · ${pricePart}${missingPart}${cachePart}`,
   );
 
   const q5 = typeof input.quota5hRemainingPct === 'number' ? `${Math.round(input.quota5hRemainingPct)}%` : null;
@@ -101,7 +108,9 @@ export function formatDailyFocusRecapMarkdown(input: DailyFocusRecapInput): stri
       const meta: string[] = [];
       if (typeof item.requests === 'number') meta.push(`${item.requests} reqs`);
       if (typeof item.tokens === 'number') meta.push(`${formatCompactTokens(item.tokens)} tok`);
-      if (typeof item.costUsd === 'number') meta.push(`$${item.costUsd.toFixed(2)}`);
+      if (typeof item.costUsd === 'number') {
+        meta.push(formatUsageCost(formatCurrency(item.costUsd), item.requests ?? 0, item.unpricedRequests));
+      }
       lines.push(`- ${item.model}${meta.length ? ` (${meta.join(' · ')})` : ''}`);
     }
   }

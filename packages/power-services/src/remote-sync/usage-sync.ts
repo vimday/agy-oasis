@@ -40,6 +40,7 @@ export interface RedactedUsageRecord {
   cacheReadTokens: number;
   outputTokens: number;
   costUsd: number;
+  costKnown?: boolean;
   status: 'success' | 'error' | 'recorded';
   accountHash?: string;
 }
@@ -148,6 +149,7 @@ export function redactUsageRecord(
     cacheReadTokens: Math.floor(nonNeg(raw.cacheReadTokens)),
     outputTokens: Math.floor(nonNeg(raw.outputTokens)),
     costUsd: Number(nonNeg(raw.costUsd).toFixed(6)),
+    costKnown: raw.costKnown !== false && typeof raw.costUsd === 'number' && Number.isFinite(raw.costUsd) && raw.costUsd >= 0,
     status,
     ...(accountHash ? { accountHash } : {}),
   };

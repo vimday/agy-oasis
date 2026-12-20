@@ -7,6 +7,21 @@ const MAX_BACKPRESSURE_BYTES = 262_144;
 const HEARTBEAT_MS = 20_000;
 const DIFF_COALESCE_MS = 120;
 
+// Serialize each field once per broadcast. Reconnecting clients need their own baseline.
+function snapshotFields(snapshot: Partial<StudioSnapshot>) {
+  const fields = new Map<string, string>();
+  for (const [key, value] of Object.entries(snapshot)) {
+    const json = JSON.stringify(value);
+    if (json !== undefined) fields.set(key, json);
+  }
+  return fields;
+}
+
+function frame(type: 'init' | 'diff', fields: Map<string, string>): string {
+  const body = [...fields].map(([key, json]) => `${JSON.stringify(key)}:${json}`).join(',');
+  return `data: {"type":"${type}","payload":{${body}}}\n\n`;
+}
+
 export type SseDiagnosticFn = (level: DiagnosticLevel, code: string, message: string, meta?: Record<string, unknown>) => void;
 
 /**
@@ -18,6 +33,7 @@ export type SseDiagnosticFn = (level: DiagnosticLevel, code: string, message: st
  */
 export class SidecarSseHub {
   private readonly clients = new Set<ServerResponse>();
+  private readonly sent = new WeakMap<ServerResponse, Map<string, string>>();
   private readonly buildSnapshot: () => StudioSnapshot;
   private readonly onDiagnostic?: SseDiagnosticFn;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -41,7 +57,7 @@ export class SidecarSseHub {
     }
 
     // Build before sending headers so the route can still return a normal error.
-    const initialFrame = `data: ${JSON.stringify({ type: 'init', payload: this.buildSnapshot() })}\n\n`;
+    const initial = snapshotFields(this.buildSnapshot());
     if (this.clients.size >= MAX_SSE_CLIENTS) {
       const oldest = this.clients.values().next().value;
       if (oldest) {
@@ -67,14 +83,34 @@ export class SidecarSseHub {
 
     this.clients.add(res);
     this.ensureHeartbeat();
-    this.writeSafe(res, initialFrame);
+    this.sent.set(res, initial);
+    this.writeSafe(res, frame('init', initial));
   }
 
   broadcastDiff(patch: Partial<StudioSnapshot>): void {
     if (this.closed || this.clients.size === 0) return;
-    const frame = `data: ${JSON.stringify({ type: 'diff', payload: patch })}\n\n`;
+    const fields = snapshotFields(patch);
     for (const client of [...this.clients]) {
-      this.writeSafe(client, frame);
+      const sent = this.sent.get(client)!;
+      const changed = new Map<string, string>();
+      for (const [key, json] of fields) {
+        if (sent.get(key) !== json) changed.set(key, json);
+      }
+      if (changed.size === 0) continue;
+      if (changed.has('scene')) {
+        for (const key of ['muted', 'voice']) {
+          const json = fields.get(key);
+          if (json !== undefined) changed.set(key, json);
+        }
+      }
+      // Coalesce uptime-only ticks without delaying a real health change.
+      if (changed.size === 1 && changed.has('health') && sent.has('health') && patch.health) {
+        const last = JSON.parse(sent.get('health')!) as StudioSnapshot['health'];
+        const elapsed = patch.health.uptimeSec - last.uptimeSec;
+        if (elapsed >= 0 && elapsed < 60 && JSON.stringify({ ...last, uptimeSec: patch.health.uptimeSec }) === fields.get('health')) continue;
+      }
+      this.writeSafe(client, frame('diff', changed));
+      for (const [key, json] of changed) sent.set(key, json);
     }
   }
 

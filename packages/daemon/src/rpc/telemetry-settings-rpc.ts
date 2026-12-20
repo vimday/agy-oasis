@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   OASIS_PROTOCOL_VERSION,
-  type ConversationMetrics,
+  FocusJournalStatsSchema, OverviewTaskStateSchema,
   type DataSourceKind,
   type OverviewTaskState,
   type QuotaSnapshot,
@@ -13,15 +13,16 @@ import {
 import {
   buildFocusHeatmap, buildUsageSummary, dateRange, ExchangeRateCache,
   classifyRequestAnomalies,
-  isSummarySubagent,
+  estimateCost,
   listWorkspaceBranches,
-  readChildSubagentsForParent,
   readConversationOverview,
-  readConversationSummaries,
   readGitWorkspaceState,
   switchWorkspaceBranch,
 } from '@agy-oasis/telemetry';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import { formatLocalDateKey } from '../mcp-focus-recap.js';
+import { isSessionActive } from '../session-state.js';
+import { buildConversations, countActiveSubagents } from './session-metrics.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
 const ALLOWED_APPEARANCE_VARS = new Set([
@@ -41,127 +42,50 @@ const EMPTY_QUOTA = (): QuotaSnapshot => ({
   primary7d: null,
 });
 
-export function buildConversations(deps: DaemonRpcDeps): ConversationMetrics[] {
-  const liveMap = new Map(deps.hookReceiver.getLiveSessions().map((s) => [s.conversationId, s]));
-  const base = deps.aggregator.toConversationMetricsList();
-  const seen = new Set<string>();
-  const out: ConversationMetrics[] = base.map((c) => {
-    seen.add(c.conversationId);
-    const live = liveMap.get(c.conversationId);
-    if (!live) return c;
-    return {
-      ...c,
-      model: live.model || c.model,
-      updatedAt: Math.max(c.updatedAt, live.updatedAt),
-      isActive: live.orbMode !== 'idle',
-      isWaitingUser: live.orbMode === 'breathing',
-      orbMode: live.orbMode,
-      lastToolName: live.lastToolName ?? c.lastToolName,
-      lastError: live.lastError ?? c.lastError,
-    };
-  });
-
-  for (const live of liveMap.values()) {
-    if (seen.has(live.conversationId)) continue;
-    if (deps.aggregator.isSubagent(live.conversationId)) continue;
-    out.push({
-      conversationId: live.conversationId,
-      title: live.conversationId.slice(0, 28),
-      source: live.source,
-      workspacePath: '',
-      model: live.model,
-      createdAt: live.updatedAt,
-      updatedAt: live.updatedAt,
-      isActive: live.orbMode !== 'idle',
-      isWaitingUser: live.orbMode === 'breathing',
-      orbMode: live.orbMode,
-      turnCount: live.stepCount,
-      subagentCount: 0,
-      unreadCount: 0,
-      context: {
-        systemTokens: 0, rulesTokens: 0, skillsTokens: 0, historyTokens: 0,
-        toolsTokens: 0, attachmentsTokens: 0, totalTokens: 0, maxTokens: 1_000_000,
-        usagePct: 0, compactionCount: 0, lastCompactionAt: null, reconciled: false,
-      },
-      totalInputTokens: 0, totalOutputTokens: 0, totalCacheReadTokens: 0,
-      cacheHitRate: 0, avgDecodeTps: 0, avgTtftMs: 0, estimatedCostUsd: 0,
-      lastToolName: live.lastToolName, lastError: live.lastError,
-    });
-  }
-
-  return out.sort((a, b) => b.updatedAt - a.updatedAt);
-}
-
-function countActiveSubagents(deps: DaemonRpcDeps): number {
-  const activeIds = new Set<string>();
-  for (const w of deps.db.listExternalWorkers()) {
-    if (w.status === 'running') activeIds.add(w.workerId);
-  }
-  const dataDirs = [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean);
-  const summaries = readConversationSummaries(dataDirs);
-  const parentIds = new Set<string>();
-  for (const row of summaries.values()) {
-    if (isSummarySubagent(row) && row.parentConversationId) parentIds.add(row.parentConversationId);
-  }
-  for (const pid of parentIds) {
-    for (const child of readChildSubagentsForParent(dataDirs, pid)) {
-      if (child.status === 'running' || child.status === 'waiting') activeIds.add(child.id);
-    }
-  }
-  for (const live of deps.hookReceiver.getLiveSessions()) {
-    if (
-      deps.aggregator.isSubagent(live.conversationId) &&
-      live.orbMode !== 'idle' &&
-      live.orbMode !== 'done' &&
-      live.orbMode !== 'error' &&
-      !summaries.has(live.conversationId)
-    ) {
-      activeIds.add(live.conversationId);
-    }
-  }
-  return activeIds.size;
-}
+export { buildConversations };
 
 export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, deps: DaemonRpcDeps): void {
+  const emptySafety = { totalSafetyBlocks: 0, rateLimit429Count: 0, last429At: null, lastSafetyBlockAt: null, recentEvents: [] };
+  const emptyFocus = (goalMinutes: number, date?: string) =>
+    FocusJournalStatsSchema.parse({ goalMinutes, date: date ?? formatLocalDateKey() });
   // 1. Telemetry (7 RPCs)
   registerTypedRpc(registry, 'telemetry.getSnapshot', async ({ conversationId }): Promise<TelemetrySnapshot> => {
-    const convs = buildConversations(deps);
-    const active = (conversationId ? convs.find((c) => c.conversationId === conversationId) : convs[0]) ?? null;
     const cfg = deps.settings.getConfig();
-    const usageReqs = deps.db.queryRequestEvents({ startMs: Date.now() - 7 * 86_400_000 });
+    const { enabled, focusChronometer, includeCli, includeAcp, trackSafetyLogs } = cfg.telemetry;
+    const convs = enabled ? buildConversations(deps, cfg.telemetry) : [];
+    const active = (conversationId ? convs.find((c) => c.conversationId === conversationId) : convs.find((c) => c.isActive) ?? convs[0]) ?? null;
+    const now = new Date();
+    const usageReqs = enabled ? deps.db.queryRequestEvents({ startMs: +now - 7 * 86_400_000, endMs: +now, includeCli, includeAcp }) : [];
     const usage = buildUsageSummary(usageReqs, {
-      window: '7d', currency: cfg.telemetry.currency, fxRate: new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency),
+      window: '7d', nowMs: +now, currency: cfg.telemetry.currency, fxRate: new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency),
     });
-    const heatmap = buildFocusHeatmap(deps.db.listFocusDaily());
-    const safety = await deps.safetyMonitor.readStats().catch(() => ({
-      totalSafetyBlocks: 0,
-      rateLimit429Count: 0,
-      last429At: null,
-      lastSafetyBlockAt: null,
-      recentEvents: [],
-    }));
+    const rows = enabled && focusChronometer ? deps.db.listFocusDaily() : [];
+    const heatmap = rows.length ? buildFocusHeatmap(rows, now) : [];
+    const safety = enabled && trackSafetyLogs ? await deps.safetyMonitor.readStats().catch(() => emptySafety) : emptySafety;
     return {
       tsMs: Date.now(),
       activeConversationId: active?.conversationId ?? null,
       conversations: convs.slice(0, 40),
-      quota: deps.quotaService.getLatest() ?? EMPTY_QUOTA(),
+      quota: (enabled && deps.quotaService.getLatest()) || EMPTY_QUOTA(),
       safety,
-      focus: deps.focusChronometer.getJournalStats(),
+      focus: enabled && focusChronometer ? deps.focusChronometer.getJournalStats(undefined, now, rows) : emptyFocus(cfg.telemetry.dailyGoalMinutes),
       usage,
       heatmap,
-      activeSubagentCount: countActiveSubagents(deps),
+      activeSubagentCount: enabled ? countActiveSubagents(deps, includeCli) : 0,
     };
   });
 
   registerTypedRpc(registry, 'telemetry.getUsageSummary', ({ window }) => {
     const cfg = deps.settings.getConfig();
     const { start, end } = dateRange(window);
-    const reqs = deps.db.queryRequestEvents({ startMs: start, endMs: end });
+    const { enabled, includeCli, includeAcp } = cfg.telemetry;
+    const reqs = enabled ? deps.db.queryRequestEvents({ startMs: start, endMs: end, includeCli, includeAcp }) : [];
     const fxRate = new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency);
     return buildUsageSummary(reqs, { window, currency: cfg.telemetry.currency, fxRate, nowMs: end });
   });
 
   registerTypedRpc(registry, 'telemetry.getQuota', async ({ forceRefresh }) => {
+    if (!deps.settings.getConfig().telemetry.enabled) return EMPTY_QUOTA();
     const snap = await deps.quotaService.refreshIfNeeded({ force: Boolean(forceRefresh) });
     if (forceRefresh) {
       deps.onStateChanged();
@@ -171,43 +95,56 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   });
 
   registerTypedRpc(registry, 'telemetry.getRequests', ({ conversationId, limit, offset }) => {
-    const all = deps.db.queryRequestEvents({ conversationId });
-    const slice = all.slice(offset, offset + limit);
+    const { enabled, includeCli, includeAcp } = deps.settings.getConfig().telemetry;
+    if (!enabled) return { items: [], total: 0 };
+    const filter = { conversationId, endMs: Date.now(), includeCli, includeAcp };
+    const slice = deps.db.queryRequestEvents({ ...filter, limit, offset });
     const anomalyMap = classifyRequestAnomalies(slice);
-    const items: TurnRecord[] = slice.map((r, i) => ({
-      id: r.id,
-      conversationId: r.conversationId,
-      stepIdx: r.stepIndex ?? offset + i,
-      source: (r.source === 'cli' || r.source === 't3' || r.source === 'orca' || r.source === 'acp' || r.source === 'ssh' ? r.source : 'app') as DataSourceKind,
-      model: r.model || 'unknown',
-      startedAt: r.timestampMs,
-      completedAt: r.durationMs ? r.timestampMs + r.durationMs : null,
-      ttftMs: r.ttftMs ?? null,
-      durationMs: r.durationMs ?? 0,
-      inputTokens: r.inputTokens,
-      outputTokens: r.outputTokens,
-      cacheReadTokens: r.cacheReadTokens,
-      cacheWriteTokens: 0,
-      reasoningTokens: r.thinkingTokens,
-      decodeTps: r.tps ?? 0,
-      costUsd: r.costUsd ?? 0,
-      anomalies: anomalyMap.get(r.id) ?? [],
-      toolNames: [],
-      isSubagent: r.role === 'subagent',
-    }));
-    return { items, total: all.length };
+    const items: TurnRecord[] = slice.map((r, i) => {
+      const cost = r.costUsd ?? estimateCost(r);
+      return {
+        id: r.id,
+        conversationId: r.conversationId,
+        stepIdx: r.stepIndex ?? offset + i,
+        source: (r.source === 'cli' || r.source === 't3' || r.source === 'orca' || r.source === 'acp' || r.source === 'ssh' ? r.source : 'app') as DataSourceKind,
+        model: r.model || 'unknown',
+        startedAt: r.timestampMs,
+        completedAt: r.durationMs ? r.timestampMs + r.durationMs : null,
+        ttftMs: r.ttftMs ?? null,
+        durationMs: r.durationMs ?? 0,
+        inputTokens: r.inputTokens,
+        outputTokens: r.outputTokens,
+        cacheReadTokens: r.cacheReadTokens,
+        cacheWriteTokens: 0,
+        reasoningTokens: r.thinkingTokens,
+        decodeTps: r.tps ?? 0,
+        costUsd: cost ?? 0, costKnown: cost !== null,
+        anomalies: anomalyMap.get(r.id) ?? [],
+        toolNames: [],
+        isSubagent: r.role === 'subagent',
+      };
+    });
+    return { items, total: deps.db.countRequestEvents(filter) };
   });
 
-  registerTypedRpc(registry, 'telemetry.getSafety', () => deps.safetyMonitor.readStats());
-  registerTypedRpc(registry, 'telemetry.getFocusJournal', ({ date }) => deps.focusChronometer.getJournalStats(date));
+  registerTypedRpc(registry, 'telemetry.getSafety', () => {
+    const { enabled, trackSafetyLogs } = deps.settings.getConfig().telemetry;
+    return enabled && trackSafetyLogs ? deps.safetyMonitor.readStats() : emptySafety;
+  });
+  registerTypedRpc(registry, 'telemetry.getFocusJournal', ({ date }) => {
+    const cfg = deps.settings.getConfig().telemetry;
+    return cfg.enabled && cfg.focusChronometer ? deps.focusChronometer.getJournalStats(date) : emptyFocus(cfg.dailyGoalMinutes, date);
+  });
   registerTypedRpc(registry, 'telemetry.getOverview', ({ conversationId }): OverviewTaskState => {
-    const live = deps.hookReceiver.getLiveSessions().find((s) => s.conversationId === conversationId);
+    const cfg = deps.settings.getConfig().telemetry;
+    if (!cfg.enabled) return OverviewTaskStateSchema.parse({ conversationId });
+    const live = deps.hookReceiver.getLiveSessions(cfg).find((s) => s.conversationId === conversationId);
     const baseOverview = readConversationOverview(deps.paths.appDataDir, conversationId, {
-      isRunning: Boolean(live && live.orbMode !== 'idle' && live.orbMode !== 'breathing'),
+      isRunning: Boolean(live && isSessionActive(live.orbMode) && live.orbMode !== 'breathing'),
       isWaitingUser: live?.orbMode === 'breathing',
       hasError: Boolean(live?.lastError),
       liveToolName: live?.lastToolName ?? null,
-      dataDirs: [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean),
+      dataDirs: cfg.includeCli ? [deps.paths.appDataDir, deps.paths.cliDataDir].filter(Boolean) : [deps.paths.appDataDir],
     });
     const seen = new Set(baseOverview.subagents.map((s) => s.id));
     const workerSubs = deps.db

@@ -118,6 +118,8 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
       deps.setHubActiveCascade?.(ctx.targetId, cid);
       deps.onBroadcastStage();
     } else if (event === 'typing' && payload) {
+      const { enabled, focusChronometer } = deps.settings.getConfig().telemetry;
+      if (!enabled || !focusChronometer) return { ok: true };
       const keys = Number(payload.keystrokes ?? 1) || 1;
       const chars = Number(payload.typedChars ?? keys) || keys;
       deps.focusChronometer.recordTypingBatch(keys, chars);

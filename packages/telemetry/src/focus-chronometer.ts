@@ -1,5 +1,5 @@
 import { computeFocusStreakDays, formatDateKey } from './focus-calendar.js';
-import type { FocusJournalStats, TerrariumTier } from '@agy-oasis/protocol';
+import type { FocusJournalStats, TelemetryConfig, TerrariumTier } from '@agy-oasis/protocol';
 import type { OasisDb, StoredFocusDaily, StoredRequestEvent } from '@agy-oasis/store';
 
 const HEARTBEAT_WINDOW_SEC = 300; // 5-minute active coding focus window
@@ -131,10 +131,12 @@ export class FocusChronometer {
   }
 
   /** Preserve the late-arrival window without reading the entire request history on each tick. */
-  seedFromDatabase(): number {
+  seedFromDatabase(sources?: Pick<TelemetryConfig, 'includeCli' | 'includeAcp'>): number {
     if (!this.db) return 0;
     const startMs = Math.max(0, this.getCursor().lastTsMs - SEED_OVERLAP_MS);
-    return this.seedFromRequestEvents(this.db.queryRequestEvents({ startMs, endMs: Date.now() }));
+    return this.seedFromRequestEvents(this.db.queryRequestEvents({
+      startMs, endMs: Date.now(), includeCli: sources?.includeCli, includeAcp: sources?.includeAcp,
+    }));
   }
 
   /**

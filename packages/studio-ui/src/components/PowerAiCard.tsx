@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
+import { usePendingAction, checkResult } from './settings-actions.js';
 import { IconPlay, IconTrash } from './Icons.js';
 
 interface PowerAiCardProps {
@@ -13,6 +14,9 @@ interface PowerAiCardProps {
 
 export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCardProps) {
   const studioApi = useStudioApi();
+  const task = usePendingAction();
+  const provider = usePendingAction();
+  const options = usePendingAction();
   const [provName, setProvName] = useState('');
   const [provProto, setProvProto] = useState<'openai' | 'openai-responses' | 'anthropic' | 'gemini'>('openai');
   const [provUrl, setProvUrl] = useState('https://api.openai.com/v1');
@@ -38,7 +42,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
     const id = slug || `prov-${Date.now().toString(36)}`;
     const hasKey = Boolean(provKey.trim());
     try {
-      await studioApi.saveAiProvider({
+      const result = await studioApi.saveAiProvider({
         id,
         name,
         protocol: provProto,
@@ -46,6 +50,12 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         model,
         ...(hasKey ? { apiKey: provKey.trim() } : {}),
       });
+      checkResult(result, t('oasis.power.providerSaveFailed'));
+      // HTTP wraps the profile. Native RPC returns it directly.
+      const profile = result && typeof result === 'object' && 'provider' in result ? result.provider : result;
+      if (hasKey && profile && typeof profile === 'object' && 'hasApiKey' in profile && !profile.hasApiKey) {
+        throw new Error(t('oasis.power.providerSaveFailed'));
+      }
       setProvName('');
       setProvKey('');
       onStatus(hasKey
@@ -60,7 +70,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
     if (confirmDeleteProvId !== id) { setConfirmDeleteProvId(id); return; }
     setConfirmDeleteProvId(null);
     try {
-      await studioApi.deleteAiProvider(id);
+      checkResult(await studioApi.deleteAiProvider(id), t('oasis.power.deleteFailed'));
       onStatus(t('oasis.power.providerDeleted', 'Deleted {name}', { name }));
     } catch (err) {
       onStatus(err instanceof Error ? err.message : t('oasis.power.deleteFailed', 'Delete failed'));
@@ -72,7 +82,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
     const next = { ...prev, [key]: !prev[key] };
     onLocalPatch({ translators: next });
     try {
-      await studioApi.updateTranslators(next);
+      checkResult(await studioApi.updateTranslators(next), t('oasis.power.translatorUpdateFailed'));
     } catch (err) {
       onLocalPatch({ translators: prev });
       onStatus(err instanceof Error ? err.message : t('oasis.power.translatorUpdateFailed', 'Translator update failed'));
@@ -84,7 +94,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
     const next = { ...prev, ...patch };
     onLocalPatch({ ai: next });
     try {
-      await studioApi.updateSettings({ ai: patch });
+      checkResult(await studioApi.updateSettings({ ai: patch }), t('oasis.power.aiRoutingFailed'));
     } catch (err) {
       onLocalPatch({ ai: prev });
       onStatus(err instanceof Error ? err.message : t('oasis.power.aiRoutingFailed', 'AI routing update failed'));
@@ -96,7 +106,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
     onStatus(t('oasis.power.spawningWorker', 'Spawning {backend} worker…', { backend: workerBackend }));
     try {
       const res = await studioApi.runExternalWorker(workerBackend, workerPrompt.trim());
-      setWorkerPrompt('');
+      if (res.ok) setWorkerPrompt('');
       onStatus(res.ok
         ? t('oasis.power.workerStarted', 'Worker {id} started', { id: res.worker?.id ?? '' })
         : t('oasis.power.workerStartFailed', 'Failed to start worker'));
@@ -120,7 +130,8 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
             key={key}
             type="button"
             class={`oasis-btn sm ${snapshot.translators[key] ? 'primary' : ''}`}
-            onClick={() => void toggleTranslator(key)}
+            aria-pressed={snapshot.translators[key]} disabled={options.busy}
+            onClick={() => void options.run(() => toggleTranslator(key))}
           >
             {label}: {snapshot.translators[key] ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
           </button>
@@ -131,10 +142,12 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         <div class="oasis-between oasis-item box">
           <span class="oasis-muted">{t('oasis.power.thinkingMode', 'Thinking Mode')}</span>
           <div class="oasis-seg" role="group" aria-label={t('oasis.power.thinkingMode', 'Thinking Mode')}>
-            <button type="button" data-active={String(aiCfg.thinkingTranslatorMode !== 'llm')} onClick={() => void updateAiRouting({ thinkingTranslatorMode: 'free' })}>
+            <button type="button" data-active={String(aiCfg.thinkingTranslatorMode !== 'llm')} disabled={options.busy} aria-pressed={aiCfg.thinkingTranslatorMode === 'free'}
+              onClick={() => void options.run(() => updateAiRouting({ thinkingTranslatorMode: 'free' }))}>
               {t('oasis.power.thinkingModeFree', 'Free')}
             </button>
-            <button type="button" data-active={String(aiCfg.thinkingTranslatorMode === 'llm')} onClick={() => void updateAiRouting({ thinkingTranslatorMode: 'llm' })}>
+            <button type="button" data-active={String(aiCfg.thinkingTranslatorMode === 'llm')} disabled={options.busy} aria-pressed={aiCfg.thinkingTranslatorMode === 'llm'}
+              onClick={() => void options.run(() => updateAiRouting({ thinkingTranslatorMode: 'llm' }))}>
               {t('oasis.power.thinkingModeLlm', 'BYOK LLM')}
             </button>
           </div>
@@ -146,7 +159,11 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
             aria-label={t('oasis.power.defaultProvider', 'Default Provider')}
             style={{ maxWidth: '170px' }}
             value={aiCfg.defaultProviderId ?? ''}
-            onChange={(e) => void updateAiRouting({ defaultProviderId: (e.target as HTMLSelectElement).value || null })}
+            disabled={options.busy}
+            onChange={(e) => {
+              const defaultProviderId = e.currentTarget.value || null;
+              void options.run(() => updateAiRouting({ defaultProviderId }));
+            }}
           >
             <option value="">{t('oasis.power.auto', 'Auto')}</option>
             {snapshot.aiProviders.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -156,19 +173,19 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
 
       <div class="oasis-item box">
         <strong style={{ fontSize: '11.5px' }}>{t('oasis.power.addProvider', 'Add AI Provider (OS Vault)')}</strong>
-        <div class="oasis-grid-2x2">
-          <input class="oasis-input" placeholder={t('oasis.power.namePlaceholder', 'Name (e.g. DeepSeek)')} value={provName} onInput={(e) => setProvName((e.target as HTMLInputElement).value)} />
+        <fieldset class="oasis-settings-group oasis-grid-2x2" disabled={provider.busy} aria-busy={provider.busy}>
+          <input class="oasis-input" aria-label={t('oasis.power.namePlaceholder')} placeholder={t('oasis.power.namePlaceholder', 'Name (e.g. DeepSeek)')} value={provName} onInput={(e) => setProvName((e.target as HTMLInputElement).value)} />
           <select class="oasis-select" aria-label={t('oasis.power.aiProtocolAria', 'AI protocol')} value={provProto} onChange={(e) => setProvProto((e.target as HTMLSelectElement).value as typeof provProto)}>
             <option value="openai">OpenAI Chat</option>
             <option value="openai-responses">OpenAI Responses</option>
             <option value="anthropic">Anthropic</option>
             <option value="gemini">Gemini</option>
           </select>
-          <input class="oasis-input" placeholder={t('oasis.power.baseUrlPlaceholder', 'Base URL')} value={provUrl} onInput={(e) => setProvUrl((e.target as HTMLInputElement).value)} />
-          <input class="oasis-input" placeholder={t('oasis.power.modelIdPlaceholder', 'Model ID')} value={provModel} onInput={(e) => setProvModel((e.target as HTMLInputElement).value)} />
-          <input class="oasis-input" type="password" placeholder={t('oasis.power.apiKeyPlaceholder', 'API Key (optional)')} value={provKey} onInput={(e) => setProvKey((e.target as HTMLInputElement).value)} />
-          <button type="button" class="oasis-btn primary" onClick={() => void saveProvider()}>{t('oasis.power.saveProvider', 'Save Provider')}</button>
-        </div>
+          <input class="oasis-input" aria-label={t('oasis.power.baseUrlPlaceholder')} placeholder={t('oasis.power.baseUrlPlaceholder', 'Base URL')} value={provUrl} onInput={(e) => setProvUrl((e.target as HTMLInputElement).value)} />
+          <input class="oasis-input" aria-label={t('oasis.power.modelIdPlaceholder')} placeholder={t('oasis.power.modelIdPlaceholder', 'Model ID')} value={provModel} onInput={(e) => setProvModel((e.target as HTMLInputElement).value)} />
+          <input class="oasis-input" type="password" aria-label={t('oasis.power.apiKeyPlaceholder')} placeholder={t('oasis.power.apiKeyPlaceholder', 'API Key (optional)')} value={provKey} onInput={(e) => setProvKey((e.target as HTMLInputElement).value)} />
+          <button type="button" class="oasis-btn primary" onClick={() => void provider.run(saveProvider)}>{t('oasis.power.saveProvider', 'Save Provider')}</button>
+        </fieldset>
         {snapshot.aiProviders.length > 0 && (
           <div class="oasis-col" style={{ marginTop: '6px' }}>
             {snapshot.aiProviders.map((p) => (
@@ -176,7 +193,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
                 <span class="oasis-truncate">
                   {p.name} ({p.protocol} · {p.defaultModel}){p.hasApiKey ? ` · ${t('oasis.power.vaultSuffix', 'vault')}` : ''}
                 </span>
-                <button type="button" class="oasis-btn sm danger" aria-label={t('oasis.power.deleteProviderAria', 'Delete provider {name}', { name: p.name })} onClick={() => void handleDeleteProvider(p.id, p.name)}>
+                <button type="button" class="oasis-btn sm danger" aria-label={t('oasis.power.deleteProviderAria', 'Delete provider {name}', { name: p.name })} disabled={provider.busy} onClick={() => void provider.run(() => handleDeleteProvider(p.id, p.name))}>
                   {confirmDeleteProvId === p.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : <IconTrash size={11} />}
                 </button>
               </div>
@@ -188,13 +205,13 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
       <div class="oasis-item box">
         <strong style={{ fontSize: '11.5px' }}>{t('oasis.power.externalAgents', 'External Subagent Runner')}</strong>
         <div class="oasis-row">
-          <select class="oasis-select" aria-label={t('oasis.power.workerBackendAria', 'Worker backend')} style={{ width: '124px' }} value={workerBackend} onChange={(e) => setWorkerBackend((e.target as HTMLSelectElement).value)}>
+          <select class="oasis-select" disabled={task.busy} aria-label={t('oasis.power.workerBackendAria', 'Worker backend')} style={{ width: '124px' }} value={workerBackend} onChange={(e) => setWorkerBackend((e.target as HTMLSelectElement).value)}>
             <option value="codex">Codex CLI</option>
             <option value="claude">Claude CLI</option>
             {snapshot.aiProviders.map((p) => <option key={p.id} value={`api:${p.id}`}>API: {p.name}</option>)}
           </select>
-          <input class="oasis-input" style={{ flex: 1, minWidth: '150px' }} placeholder={t('oasis.power.delegatePromptPlaceholder', 'Delegate task prompt…')} value={workerPrompt} onInput={(e) => setWorkerPrompt((e.target as HTMLInputElement).value)} />
-          <button type="button" class="oasis-btn sm primary" onClick={() => void runWorker()}>
+          <input class="oasis-input" disabled={task.busy} aria-label={t('oasis.power.delegatePromptPlaceholder')} style={{ flex: '1 1 150px' }} placeholder={t('oasis.power.delegatePromptPlaceholder', 'Delegate task prompt…')} value={workerPrompt} onInput={(e) => setWorkerPrompt((e.target as HTMLInputElement).value)} />
+          <button type="button" class="oasis-btn sm primary" disabled={task.busy || !workerPrompt.trim()} aria-busy={task.busy} onClick={() => void task.run(runWorker)}>
             <IconPlay size={11} />
             {t('oasis.power.run', 'Run')}
           </button>

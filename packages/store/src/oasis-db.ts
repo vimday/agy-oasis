@@ -2,7 +2,7 @@ import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { ensureSecureDir, SECURE_DIR_MODE, SECURE_FILE_MODE } from './atomic-fs.js';
-import { queryUsageGroups, type StoredUsageGroup } from './oasis-db-usage.js';
+import { countRequestEvents, queryRequestEvents, queryUsageGroups, type RequestFilter, type StoredUsageGroup } from './oasis-db-usage.js';
 import { OASIS_DB_MIGRATIONS } from './oasis-db-schema.js';
 import {
   mapAccountMetaRow,
@@ -11,7 +11,6 @@ import {
   mapHookEventRow,
   mapQuotaSampleRow,
   mapQuotaSnapshotRow,
-  mapRequestEventRow,
   mapScanWatermarkRow,
   mapTimelineRow,
   mapTitleRow,
@@ -206,22 +205,16 @@ export class OasisDb {
     return count;
   }
 
-  queryRequestEvents(filter: { startMs?: number; endMs?: number; source?: string; conversationId?: string; accountEmail?: string; limit?: number; order?: 'asc' | 'desc' } = {}): StoredRequestEvent[] {
-    const clauses: string[] = [];
-    const params: unknown[] = [];
-    if (filter.startMs != null) { clauses.push('timestamp_ms >= ?'); params.push(filter.startMs); }
-    if (filter.endMs != null) { clauses.push('timestamp_ms <= ?'); params.push(filter.endMs); }
-    if (filter.source && filter.source !== 'all') { clauses.push('source = ?'); params.push(filter.source); }
-    if (filter.conversationId) { clauses.push('conversation_id = ?'); params.push(filter.conversationId); }
-    if (filter.accountEmail) { clauses.push('LOWER(account_email) = LOWER(?)'); params.push(filter.accountEmail); }
-    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-    const dir = filter.order === 'desc' ? 'DESC' : 'ASC';
-    const lim = filter.limit != null && filter.limit > 0 ? ` LIMIT ${Math.floor(filter.limit)}` : '';
-    return this.db.prepare(`SELECT * FROM request_events ${where} ORDER BY timestamp_ms ${dir}${lim}`).all(...params).map(mapRequestEventRow);
+  queryRequestEvents(filter: RequestFilter = {}): StoredRequestEvent[] {
+    return queryRequestEvents(this.db, filter);
   }
 
-  queryUsageGroups(startMs: number, endMs: number): StoredUsageGroup[] {
-    return queryUsageGroups(this.db, startMs, endMs);
+  countRequestEvents(filter: RequestFilter = {}): number {
+    return countRequestEvents(this.db, filter);
+  }
+
+  queryUsageGroups(startMs: number, endMs: number, sources?: Pick<RequestFilter, 'includeCli' | 'includeAcp'>): StoredUsageGroup[] {
+    return queryUsageGroups(this.db, startMs, endMs, sources);
   }
 
   upsertQuotaSample(s: StoredQuotaSample): void {

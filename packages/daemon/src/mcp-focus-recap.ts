@@ -1,5 +1,6 @@
 import {
   formatDailyFocusRecapMarkdown,
+  formatUsageCost,
   type FocusJournalStats,
   type OasisConfig,
   type QuotaSnapshot,
@@ -34,6 +35,13 @@ export function buildMcpFocusRecapResult(opts: {
   getFocusStats?: () => FocusJournalStats;
 }): McpToolCallResult {
   const { args, db, packs, cfg } = opts;
+  if (!cfg.telemetry.enabled || !cfg.telemetry.focusChronometer) {
+    const summary = cfg.telemetry.enabled ? 'Focus tracking is off.' : 'Telemetry is off.';
+    return {
+      content: [{ type: 'text', text: summary }],
+      structuredContent: { title: 'Oasis Focus Recap', telemetryEnabled: cfg.telemetry.enabled, focusEnabled: false, summary },
+    };
+  }
   const days = typeof args.days === 'number' && args.days >= 1 ? Math.min(90, Math.floor(args.days)) : 1;
   const startDay = new Date();
   startDay.setHours(0, 0, 0, 0);
@@ -41,7 +49,9 @@ export function buildMcpFocusRecapResult(opts: {
   const since = formatLocalDateKey(startDay);
   const todayKey = formatLocalDateKey();
   const rows = db.listFocusDaily(since).filter((r) => r.dateKey <= todayKey);
-  const requests = db.queryRequestEvents({ startMs: startDay.getTime(), endMs: Date.now() });
+  const requests = db.queryRequestEvents({
+    startMs: startDay.getTime(), endMs: Date.now(), includeCli: cfg.telemetry.includeCli, includeAcp: cfg.telemetry.includeAcp,
+  });
   const fxRate = new ExchangeRateCache({ db }).getRate(cfg.telemetry.currency);
   const usage = buildUsageSummary(requests, { window: 'all', currency: cfg.telemetry.currency, fxRate });
   const totalSeconds = rows.reduce((s, r) => s + r.activeSeconds, 0);
@@ -60,12 +70,12 @@ export function buildMcpFocusRecapResult(opts: {
     streakDays: focusStats.streakDays,
     terrariumTier: days === 1 ? focusStats.terrariumTier : undefined,
     turnsCompleted: days === 1 ? focusStats.turnsCompleted : totalTurns,
-    totalRequests: usage.totalRequests,
+    totalRequests: usage.totalRequests, unpricedRequests: usage.unpricedRequests,
     totalTokens,
     inputTokens: usage.totalInputTokens,
     outputTokens: usage.totalOutputTokens,
     cacheReadTokens: usage.totalCacheReadTokens,
-    cacheHitRate: usage.cacheHitRate,
+    cacheHitRate: usage.totalInputTokens + usage.totalCacheReadTokens ? usage.cacheHitRate : undefined,
     costUsd: usage.totalCostUsd,
     costLocal: usage.totalCostLocal,
     currency: cfg.telemetry.currency,
@@ -76,10 +86,11 @@ export function buildMcpFocusRecapResult(opts: {
       model: m.key,
       requests: m.requests,
       tokens: m.inputTokens + m.cacheReadTokens + m.outputTokens,
-      costUsd: m.costUsd,
+      costUsd: m.costUsd, unpricedRequests: m.unpricedRequests,
     })),
   });
 
+  const cost = formatUsageCost('$' + usage.totalCostUsd.toFixed(3), usage.totalRequests, usage.unpricedRequests);
   const payload = {
     title: 'Oasis Focus Recap',
     scene: cfg.scene,
@@ -88,7 +99,7 @@ export function buildMcpFocusRecapResult(opts: {
     focusMinutes,
     totalMinutes: Math.round(totalSeconds / 60),
     totalTurns,
-    totalRequests: usage.totalRequests,
+    totalRequests: usage.totalRequests, unpricedRequests: usage.unpricedRequests,
     totalInputTokens: usage.totalInputTokens,
     totalOutputTokens: usage.totalOutputTokens,
     totalCacheReadTokens: usage.totalCacheReadTokens,
@@ -102,7 +113,7 @@ export function buildMcpFocusRecapResult(opts: {
     packCount: packs.listSummaries().length,
     activeSessions: opts.getLiveSessionCount?.() ?? 0,
     markdown,
-    summary: `Last ${days}d: ${Math.round(totalSeconds / 60)}m focus (${focusMinutes}m today, Terrarium Stage ${terrariumStage}), ${usage.totalRequests} requests, ${totalTokens.toLocaleString()} tokens (${(usage.cacheHitRate * 100).toFixed(1)}% cache), $${usage.totalCostUsd.toFixed(3)}.`,
+    summary: `Last ${days}d: ${Math.round(totalSeconds / 60)}m focus (${focusMinutes}m today, Terrarium Stage ${terrariumStage}), ${usage.totalRequests} requests, ${totalTokens.toLocaleString()} tokens (${(usage.cacheHitRate * 100).toFixed(1)}% cache), ${cost}.`,
   };
   return { content: [{ type: 'text', text: markdown }], structuredContent: payload };
 }

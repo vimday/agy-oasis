@@ -1,3 +1,4 @@
+import { estimateCost } from '@agy-oasis/telemetry';
 import {
   CurrencyCodeSchema,
   LocalePreferenceSchema,
@@ -163,6 +164,26 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   // 8. Sync (10 RPCs)
+  function exportUsage(dest: string) {
+    const { enabled, includeCli, includeAcp } = deps.settings.getConfig().telemetry;
+    if (!enabled) return null;
+    const events = deps.db.queryRequestEvents({ limit: 500, order: 'desc', endMs: Date.now(), includeCli, includeAcp });
+    const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
+    return deps.power.remoteSync.exportUsageToSharedFolder({
+      syncDir: dest,
+      identity,
+      records: events.map((e) => {
+        const cost = e.costUsd ?? estimateCost(e);
+        return {
+          id: e.id, timestampMs: e.timestampMs,
+          source: e.source === 'cli' ? 'cli' : e.source === 'app' ? 'app' : 'acp',
+          model: e.model, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
+          cacheReadTokens: e.cacheReadTokens, costUsd: cost ?? 0, costKnown: cost !== null,
+        };
+      }),
+    });
+  }
+
   registerTypedRpc(registry, 'sync.run', async ({ target }) => {
     const cfg = deps.settings.getConfig().sync;
     if (target === 'webdav') {
@@ -180,18 +201,8 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     }
     if (target === 'usage') {
       if (!cfg.usageSyncTarget) return { ok: false, target, summary: 'Usage sync target folder is not set.' };
-      const events = deps.db.queryRequestEvents({ limit: 500 });
-      const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
-      const res = deps.power.remoteSync.exportUsageToSharedFolder({
-        syncDir: cfg.usageSyncTarget,
-        identity,
-        records: events.map((e) => ({
-          id: e.id, timestampMs: e.timestampMs,
-          source: e.source === 'cli' ? 'cli' : e.source === 'app' ? 'app' : 'acp',
-          model: e.model, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
-          cacheReadTokens: e.cacheReadTokens, costUsd: e.costUsd ?? 0,
-        })),
-      });
+      const res = exportUsage(cfg.usageSyncTarget);
+      if (!res) return { ok: false, target, summary: 'Telemetry is off.' };
       return { ok: true, target, summary: `Exported ${res.exportedCount} usage event(s)`, details: res as unknown as Record<string, unknown> };
     }
     const hosts = deps.power.remoteSync.discoverKnownSshHosts();
@@ -249,20 +260,7 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'sync.usageExport', ({ target }) => {
     const dest = target || deps.settings.getConfig().sync.usageSyncTarget;
-    if (!dest) return { ok: false };
-    const events = deps.db.queryRequestEvents({ limit: 500 });
-    const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
-    deps.power.remoteSync.exportUsageToSharedFolder({
-      syncDir: dest,
-      identity,
-      records: events.map((e) => ({
-        id: e.id, timestampMs: e.timestampMs,
-        source: e.source === 'cli' ? 'cli' : e.source === 'app' ? 'app' : 'acp',
-        model: e.model, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
-        cacheReadTokens: e.cacheReadTokens, costUsd: e.costUsd ?? 0,
-      })),
-    });
-    return { ok: true };
+    return { ok: Boolean(dest && exportUsage(dest)) };
   });
 
   registerTypedRpc(registry, 'sync.usageImport', ({ source }) => {

@@ -251,31 +251,38 @@ export function readChildSubagentsForParent(
 ): OverviewSubagent[] {
   const parentId = String(parentConversationId || '').trim();
   if (!parentId) return [];
-  const summaries = readConversationSummaries(dataDirs);
-  const parent = summaries.get(parentId);
+  return groupChildSubagents(readConversationSummaries(dataDirs), options, new Set([parentId])).get(parentId) ?? [];
+}
+
+/** One pass for the entire visible page, including parents without any child rows. */
+export function groupChildSubagents(
+  summaries: ReadonlyMap<string, ConversationSummaryRow>,
+  options: ReadChildSubagentsOptions = {},
+  visibleParents?: ReadonlySet<string>,
+): Map<string, OverviewSubagent[]> {
   const nowMs = options.nowMs ?? Date.now();
   const staleRunningMs = options.staleRunningMs ?? DEFAULT_STALE_RUNNING_MS;
 
-  const matched: { row: ConversationSummaryRow; status: OverviewSubagent['status'] }[] = [];
+  type Match = { row: ConversationSummaryRow; status: OverviewSubagent['status'] };
+  const byParent = new Map<string, Match[]>();
   for (const row of summaries.values()) {
-    if (row.parentConversationId !== parentId || row.conversationId === parentId) continue;
-    matched.push({
-      row,
-      status: resolveChildStatus(row, parent, nowMs, staleRunningMs),
-    });
+    const parentId = row.parentConversationId;
+    if (!parentId || row.conversationId === parentId || (visibleParents && !visibleParents.has(parentId))) continue;
+    const matches = byParent.get(parentId) ?? [];
+    matches.push({ row, status: resolveChildStatus(row, summaries.get(parentId), nowMs, staleRunningMs) });
+    byParent.set(parentId, matches);
   }
-
-  matched.sort(
-    (a, b) =>
+  const groups = new Map<string, OverviewSubagent[]>();
+  for (const [parentId, matched] of byParent) {
+    matched.sort((a, b) =>
       STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
       b.row.lastModifiedTimeMs - a.row.lastModifiedTimeMs ||
-      a.row.conversationId.localeCompare(b.row.conversationId),
-  );
-
-  return matched.map(({ row, status }) => ({
-    id: row.conversationId,
-    name: row.agentName || row.title || row.conversationId.slice(0, 12),
-    status,
-    tokens: 0,
-  }));
+      a.row.conversationId.localeCompare(b.row.conversationId));
+    groups.set(parentId, matched.map(({ row, status }) => ({
+      id: row.conversationId,
+      name: row.agentName || row.title || row.conversationId.slice(0, 12),
+      status, tokens: 0,
+    })));
+  }
+  return groups;
 }

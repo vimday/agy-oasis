@@ -48,6 +48,12 @@ export function isValidFxRate(val: unknown, currency = 'CNY'): val is number {
   );
 }
 
+// A partial price is a lower bound. A measured zero remains a real price.
+export function formatUsageCost(amount: string, requests: number, unpricedRequests = 0): string {
+  if (unpricedRequests <= 0) return amount;
+  return unpricedRequests >= requests ? '—' : '≥ ' + amount;
+}
+
 export function formatCurrency(
   usdValue: number | null | undefined,
   currency: CurrencyCode | string = 'USD',

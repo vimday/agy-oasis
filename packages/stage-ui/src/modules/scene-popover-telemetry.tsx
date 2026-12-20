@@ -2,6 +2,16 @@ import { formatResetCountdown, type QuotaBucket, type QuotaGroup } from '@agy-oa
 import type { StageRuntimeContext, StageState } from '../types.js';
 import { resolveCountdownUnits } from './footer-hud-views.js';
 
+export function quotaForPopover(state: StageState) {
+  const direct = state.quota;
+  const telemetry = state.telemetry?.quota;
+  return direct && (!telemetry || direct.fetchedAt >= telemetry.fetchedAt) ? direct : telemetry;
+}
+
+function isCurrent(bucket: QuotaBucket, now: number) {
+  return Number.isFinite(bucket.remainingFraction) && !(bucket.resetTime && Date.parse(bucket.resetTime) <= now);
+}
+
 function bucketDisplayLabel(b: QuotaBucket, t: StageRuntimeContext['t']): string {
   const low = `${b.window || ''} ${b.label || ''} ${b.id || ''}`.toLowerCase();
   if (low.includes('7d') || low.includes('week')) return t('oasis.popover.weeklyLimit');
@@ -19,17 +29,21 @@ export function ScenePopoverTelemetry({
   onRefreshQuota: () => void;
 }) {
   const t = ctx.t;
-  const quota = state.quota ?? state.telemetry?.quota;
+  const latest = quotaForPopover(state);
+  const quota = latest?.source === 'unavailable' ? null : latest;
   const units = resolveCountdownUnits(t);
   const primary = [quota?.primary5h, quota?.primary7d].filter((b): b is QuotaBucket => Boolean(b));
-  const groups: readonly QuotaGroup[] = quota?.groups?.length
-    ? quota.groups
-    : primary.length ? [{
-      id: 'primary',
-      label: quota?.accountPlan && quota.accountPlan !== 'unknown' ? quota.accountPlan : '',
-      buckets: primary,
-    }] : [];
-  const updated = groups.length && quota?.fetchedAt && Number.isFinite(quota.fetchedAt)
+  const groups: QuotaGroup[] = (quota?.groups ?? [])
+    .map((g) => ({ ...g, buckets: g.buckets.filter((b) => isCurrent(b, nowMs)) }))
+    .filter((g) => g.buckets.length > 0);
+  const missing = primary.filter((b) => isCurrent(b, nowMs) &&
+    !groups.some((g) => g.buckets.some((entry) => entry.id === b.id)));
+  if (missing.length) groups.unshift({
+    id: 'primary',
+    label: quota?.accountPlan && quota.accountPlan !== 'unknown' ? quota.accountPlan : '',
+    buckets: missing,
+  });
+  const updated = (groups.length || quota?.isInformational) && quota?.fetchedAt && Number.isFinite(quota.fetchedAt)
     ? new Date(quota.fetchedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     : '';
 
@@ -37,7 +51,7 @@ export function ScenePopoverTelemetry({
     <section class="oasis-pop-tel" aria-busy={refreshing}>
       <div class="oasis-tel-head">
         <strong>{t('oasis.studio.quota')}</strong>
-        <span class="oasis-tel-meta">
+        <span class="oasis-tel-meta" role="status">
           {updated ? t('oasis.popover.updatedAgo', { age: updated }) : refreshing ? t('oasis.status.connecting') : t('oasis.studio.quotaEmpty')}
         </span>
         <button
@@ -65,12 +79,16 @@ export function ScenePopoverTelemetry({
                 <span class="oasis-remaining" data-low={leftPct <= 20 ? '1' : '0'}>
                   {t('oasis.popover.leftPct', { pct: leftPct })}
                 </span>
+                <div class="oasis-qtrack" aria-hidden="true" data-low={leftPct <= 20 ? '1' : '0'}
+                  data-week={b.window === '7d' ? '1' : undefined}>
+                  <span style={{ width: `${leftPct}%` }} />
+                </div>
               </div>
             );
           })}
         </div>
       ))}
-      {groups.length === 0 && quota?.summaryText && <div class="oasis-tel-meta">{quota.summaryText}</div>}
+      {groups.length === 0 && quota?.isInformational && quota.summaryText && <div class="oasis-tel-meta">{quota.summaryText}</div>}
     </section>
   );
 }

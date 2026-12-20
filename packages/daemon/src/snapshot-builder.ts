@@ -3,7 +3,7 @@ import { extname, join } from 'node:path';
 import { OASIS_PROTOCOL_VERSION, type EntityPack, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
 import { readFileNoFollow, type OasisDb, type PackManager, type RulesEngine, type SettingsStore } from '@agy-oasis/store';
 import {
-  buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange, estimateCost,
+  buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange, estimateCost, modelIdentity,
   ExchangeRateCache, summarizeUsageGroups, type FocusChronometer, type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
 import type { PowerServices } from '@agy-oasis/power-services';
@@ -79,11 +79,13 @@ function mapAnomalyTag(tag: string): 'cache-drop' | 'model-switch' | 'compaction
 
 export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const cfg = deps.settings.getConfig();
-  const liveSessions = deps.hookReceiver.getLiveSessions();
+  const { enabled: telemetryEnabled, includeCli, includeAcp } = cfg.telemetry;
+  const focusEnabled = telemetryEnabled && cfg.telemetry.focusChronometer;
+  const liveSessions = telemetryEnabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
 
-  const focusRows = deps.db.listFocusDaily();
+  const focusRows = focusEnabled ? deps.db.listFocusDaily() : [];
   const now = new Date();
-  const journal = deps.focusChronometer?.getJournalStats(undefined, now, focusRows);
+  const journal = focusEnabled ? deps.focusChronometer?.getJournalStats(undefined, now, focusRows) : undefined;
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todayRow = focusRows.find((r) => r.dateKey === todayKey);
   const todayMinutes = journal ? Math.round(journal.activeMinutes) : Math.round((todayRow?.activeSeconds ?? 0) / 60);
@@ -93,13 +95,13 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     : Math.min(5, Math.max(1, Math.floor(todayMinutes / 30) + 1));
 
   const { start, end } = dateRange('today', +now);
-  const todayUsage = summarizeUsageGroups(deps.db.queryUsageGroups(start, end));
-  const rawReqs = deps.db.queryRequestEvents({ limit: 150, order: 'desc', endMs: end });
+  const todayUsage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(start, end, cfg.telemetry) : []);
+  const rawReqs = telemetryEnabled ? deps.db.queryRequestEvents({ limit: 150, order: 'desc', endMs: end, includeCli, includeAcp }) : [];
   const anomalyMap = classifyRequestAnomalies(rawReqs);
   const cdpHealth = deps.getTargetManager()?.getHealth();
-  const quotaSnap = deps.getQuotaSnapshot?.() ?? null;
-  const metricsList = deps.aggregator?.toConversationMetricsList() ?? [];
-  const allWorkers = deps.db.listExternalWorkers();
+  const quotaSnap = telemetryEnabled ? deps.getQuotaSnapshot?.() ?? null : null;
+  const metricsList = telemetryEnabled ? deps.aggregator?.toConversationMetricsList() ?? [] : [];
+  const allWorkers = telemetryEnabled ? deps.db.listExternalWorkers() : [];
 
   let dbSizeKb = 0;
   try { dbSizeKb = Math.round(statSync(deps.paths.dbPath).size / 1024); } catch {}
@@ -114,13 +116,13 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     liveSessions,
     metricsList,
     allWorkers,
-    aggregator: deps.aggregator,
+    aggregator: deps.aggregator, includeCli, includeAcp,
   });
 
   const proxyConfigured = cfg.proxy.mode !== 'direct' && cfg.proxy.mode !== 'system' && Boolean(cfg.proxy.host && cfg.proxy.port);
 
   return {
-    scene: cfg.scene,
+    scene: cfg.scene, telemetryEnabled, focusEnabled,
     muted: cfg.sensory.muted,
     voice: mapVoice(cfg.sensory.acousticEngine),
     currency: cfg.telemetry.currency,
@@ -145,16 +147,16 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       perimeterRing: cfg.theme.perimeterRingEnabled,
       desktopRelay: cfg.sensory.desktopRelay,
       nativeAudioAvailable: Boolean(deps.audioBridge?.isAvailable() && deps.audioBridge?.isSoundBankAvailable()),
-      screenMirrored: Boolean(deps.audioBridge?.isScreenMirrored()),
+      screenMirrored: Boolean(cfg.sensory.autoMuteOnMirror && deps.audioBridge?.isScreenMirrored()),
     },
     prismpetDefaultDir: null,
     sessions,
     quota: {
       accountLabel:
-        cfg.accounts.activeAccountId ||
+        (telemetryEnabled && cfg.accounts.activeAccountId) ||
         (quotaSnap?.accountPlan && quotaSnap.accountPlan !== 'unknown' ? quotaSnap.accountPlan : null) ||
         (quotaSnap?.isInformational ? 'Team Plan' : quotaSnap?.groups[0]?.label ? `${quotaSnap.groups[0].label} Plan` : 'unknown'),
-      planKind: quotaSnap?.isInformational ? 'team' : 'consumer',
+      planKind: !quotaSnap || quotaSnap.source === 'unavailable' ? 'unknown' : quotaSnap.isInformational ? 'team' : 'consumer',
       fiveHourRemaining: quotaSnap?.primary5h?.remainingFraction ?? null,
       sevenDayRemaining: quotaSnap?.primary7d?.remainingFraction ?? null,
       sevenDayPaceExpected: quotaSnap?.primary7d?.paceExpectedFraction ?? null,
@@ -171,22 +173,21 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       updatedAt: quotaSnap?.source === 'unavailable' ? 0 : quotaSnap?.fetchedAt ?? 0,
     },
     todayUsage,
-    requests: rawReqs.map((r) => ({
-      id: r.id,
-      ts: r.timestampMs,
-      source: r.source === 'cli' ? 'cli' : r.source === 'app' ? 'app' : 'acp',
-      model: r.model || 'unknown',
-      inputTokens: r.inputTokens,
-      cacheReadTokens: r.cacheReadTokens,
-      outputTokens: r.outputTokens,
-      tps: r.tps ?? 0,
-      ttftMs: r.ttftMs ?? 0,
-      costUsd: r.costUsd ?? estimateCost(r) ?? 0,
-      anomalies: [...new Set((anomalyMap.get(r.id) ?? [])
-        .map(mapAnomalyTag)
-        .filter((t): t is 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' => t !== null))],
-    })),
-    heatmap: buildFocusHeatmap(focusRows, now),
+    requests: rawReqs.map((r) => {
+      const cost = r.costUsd ?? estimateCost(r);
+      return {
+        id: r.id, conversationId: r.conversationId, ts: r.timestampMs,
+        source: r.source === 'cli' ? 'cli' : r.source === 'app' ? 'app' : 'acp',
+        model: r.model || 'unknown', modelId: modelIdentity(r.model).id || 'unknown',
+        inputTokens: r.inputTokens, cacheReadTokens: r.cacheReadTokens, outputTokens: r.outputTokens,
+        tps: r.tps ?? 0, ttftMs: r.ttftMs ?? 0,
+        costUsd: cost ?? 0, costKnown: cost !== null,
+        anomalies: [...new Set((anomalyMap.get(r.id) ?? [])
+          .map(mapAnomalyTag)
+          .filter((t): t is 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' => t !== null))],
+      };
+    }),
+    heatmap: focusRows.length ? buildFocusHeatmap(focusRows, now) : [],
     chronometer: {
       todayMinutes,
       dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes,

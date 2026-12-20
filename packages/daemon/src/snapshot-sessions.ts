@@ -1,6 +1,6 @@
-import type { ConversationMetrics, OasisPaths, ProgressOrbMode } from '@agy-oasis/protocol';
+import type { ConversationMetrics, OasisPaths, OverviewSubagent, ProgressOrbMode } from '@agy-oasis/protocol';
 import type { StoredExternalWorker } from '@agy-oasis/store';
-import { readChildSubagentsForParent, type TelemetryAggregator } from '@agy-oasis/telemetry';
+import { groupChildSubagents, readConversationSummaries, type TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { OrbState, StudioSnapshot, SubagentNode } from '@agy-oasis/studio-ui';
 import type { LiveSessionTrack } from './hook-receiver.js';
 
@@ -12,12 +12,12 @@ export function mapOrbState(mode: ProgressOrbMode): OrbState {
 
 function mergeSessionSubagents(
   conversationId: string,
-  dataDirs: readonly string[],
+  children: readonly OverviewSubagent[],
   allWorkers: readonly StoredExternalWorker[],
 ): SubagentNode[] {
   const nodes: SubagentNode[] = [];
   const seen = new Set<string>();
-  for (const child of readChildSubagentsForParent(dataDirs, conversationId)) {
+  for (const child of children) {
     if (seen.has(child.id)) continue;
     seen.add(child.id);
     nodes.push({
@@ -49,53 +49,45 @@ export function buildStudioSessions(opts: {
   metricsList: readonly ConversationMetrics[];
   allWorkers: readonly StoredExternalWorker[];
   aggregator?: TelemetryAggregator;
+  includeCli?: boolean;
+  includeAcp?: boolean;
 }): { primaryMode: ProgressOrbMode; sessions: StudioSnapshot['sessions'] } {
   const { paths, liveSessions, metricsList, allWorkers, aggregator } = opts;
-  const dataDirs = [paths.appDataDir, paths.cliDataDir].filter(Boolean);
-  const metricById = new Map(metricsList.map((m) => [m.conversationId, m]));
-  const primaryLive = liveSessions.filter((s) => !aggregator?.isSubagent(s.conversationId));
-  const primaryMode = primaryLive[0]?.orbMode ?? 'idle';
-
-  const sessionIds = new Set<string>();
-  const sessions: StudioSnapshot['sessions'] = [];
-
-  for (const s of primaryLive) {
-    sessionIds.add(s.conversationId);
-    const m = metricById.get(s.conversationId);
-    sessions.push({
-      conversationId: s.conversationId,
-      title: m?.title || s.conversationId.slice(0, 32),
-      source: s.source,
-      model: s.model || m?.model || 'antigravity',
-      orbState: mapOrbState(s.orbMode),
-      stepCount: Math.max(s.stepCount, m?.turnCount ?? 0),
+  const dataDirs = opts.includeCli === false ? [paths.appDataDir] : [paths.appDataDir, paths.cliDataDir].filter(Boolean);
+  const visible = (source: string) => source === 'app' || (source === 'cli' ? opts.includeCli !== false : opts.includeAcp !== false);
+  const indexed = new Map<string, ConversationMetrics>();
+  for (const row of metricsList) {
+    if (!visible(row.source)) continue;
+    const previous = indexed.get(row.conversationId);
+    if (!previous || row.updatedAt > previous.updatedAt) indexed.set(row.conversationId, row);
+  }
+  const live = new Map(liveSessions.filter((s) => visible(s.source) && (indexed.has(s.conversationId) || !aggregator?.isSubagent(s.conversationId)))
+    .map((s) => [s.conversationId, s]));
+  const ids = new Set([...live.keys(), ...indexed.keys()]);
+  const updated = (id: string) => Math.max(live.get(id)?.updatedAt ?? 0, indexed.get(id)?.updatedAt ?? 0);
+  const recent = [...ids].sort((a, b) => updated(b) - updated(a)).slice(0, 20);
+  if (!recent.length) return { primaryMode: 'idle', sessions: [] };
+  const children = groupChildSubagents(readConversationSummaries(dataDirs), {}, new Set(recent));
+  const sessions = recent.map((conversationId): StudioSnapshot['sessions'][number] => {
+    const s = live.get(conversationId);
+    const m = indexed.get(conversationId);
+    const source = m?.source ?? s?.source;
+    return {
+      conversationId,
+      title: m?.title || conversationId.slice(0, 32),
+      source: source === 'app' || source === 'cli' ? source : 'acp',
+      model: s?.model && s.model !== 'antigravity' ? s.model : m?.model || 'antigravity',
+      orbState: mapOrbState(s?.orbMode ?? m?.orbMode ?? 'idle'),
+      stepCount: Math.max(s?.stepCount ?? 0, m?.turnCount ?? 0),
       ctxPercent: m?.context.usagePct ?? 0,
+      contextKnown: Boolean(m && m.context.totalTokens > 0),
       tokensTotal: m ? m.totalInputTokens + m.totalCacheReadTokens + m.totalOutputTokens : 0,
       costUsd: m?.estimatedCostUsd ?? 0,
-      updatedAt: Math.max(s.updatedAt, m?.updatedAt ?? 0),
-      subagents: mergeSessionSubagents(s.conversationId, dataDirs, allWorkers),
-    });
-  }
-
-  for (const m of metricsList.slice(0, 18)) {
-    if (sessionIds.has(m.conversationId)) continue;
-    sessions.push({
-      conversationId: m.conversationId,
-      title: m.title,
-      source: m.source === 'cli' ? 'cli' : m.source === 'app' ? 'app' : 'acp',
-      model: m.model || 'antigravity',
-      orbState: mapOrbState(m.orbMode),
-      stepCount: m.turnCount,
-      ctxPercent: m.context.usagePct,
-      tokensTotal: m.totalInputTokens + m.totalCacheReadTokens + m.totalOutputTokens,
-      costUsd: m.estimatedCostUsd,
-      updatedAt: m.updatedAt,
-      subagents: mergeSessionSubagents(m.conversationId, dataDirs, allWorkers),
-    });
-  }
-
-  return {
-    primaryMode,
-    sessions: sessions.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20),
-  };
+      costStatus: !m || (m.unpricedRequests ?? 0) >= m.turnCount ? 'unknown' : m.unpricedRequests ? 'partial' : 'known',
+      updatedAt: updated(conversationId),
+      subagents: mergeSessionSubagents(conversationId, children.get(conversationId) ?? [], allWorkers),
+    };
+  });
+  const primary = sessions.find((s) => s.orbState !== 'idle');
+  return { primaryMode: primary?.orbState === 'waiting' ? 'breathing' : primary?.orbState ?? 'idle', sessions };
 }

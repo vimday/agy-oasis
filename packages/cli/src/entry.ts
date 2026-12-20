@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol';
+import { DataSourceKindSchema, OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol';
 import {
   cmdDoctor,
   cmdInstallScript,
@@ -31,12 +31,17 @@ export async function runCli(
 ): Promise<number> {
   const flags = new Set<string>();
   const positional: string[] = [];
-  const days: string[] = [];
+  const values = new Map<string, string>();
+  let duplicate: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
-    if (token === '--days' || token.startsWith('--days=')) {
-      flags.add('--days');
-      days.push(token === '--days' ? argv[++i] ?? '' : token.slice('--days='.length));
+    const option = token.split('=', 1)[0];
+    if (option === '--days' || option === '--source' || option === '--by') {
+      if (values.has(option)) duplicate = option;
+      flags.add(option);
+      const value = token !== option ? token.slice(option.length + 1)
+        : argv[i + 1]?.startsWith('-') ? '' : argv[++i] ?? '';
+      values.set(option, value);
     } else if (token.startsWith('-')) {
       flags.add(token);
     } else {
@@ -78,12 +83,20 @@ export async function runCli(
   if (command.choices && rest.length && !command.choices.includes(rest[0])) {
     return invalid(`Invalid ${cmd} option: ${rest[0]}`);
   }
-  if (days.length) {
-    const n = Number(days[0]);
-    if (days.length !== 1 || !/^\d+$/.test(days[0]) || n < 1 || !Number.isSafeInteger(n * 86_400_000)) {
-      return invalid('Pass --days once with a positive whole number, for example --days 7.');
+  if (duplicate) return invalid(`Pass ${duplicate} only once.`);
+  if (flags.has('--today') && flags.has('--days')) return invalid('Choose --today or --days N.');
+  for (const [key, value] of values) {
+    if (key === '--days') {
+      const n = Number(value);
+      if (!/^\d+$/.test(value) || n < 1 || !Number.isSafeInteger(n * 86_400_000) || n > 100_000_000) {
+        return invalid('Pass a positive whole number, for example --days 7.');
+      }
     }
-    rest.push('--days', days[0]);
+    if (key === '--source' && !DataSourceKindSchema.safeParse(value).success) {
+      return invalid(`Choose a source from ${DataSourceKindSchema.options.join(', ')}.`);
+    }
+    if (key === '--by' && value !== 'model' && value !== 'source') return invalid('Choose --by model or --by source.');
+    rest.push(key, value);
   }
 
   switch (cmd) {

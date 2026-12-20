@@ -59,23 +59,25 @@ Play effortlessly as you type in **Masterpiece Melody** mode (`melody`, default 
 
 ### 4. Oasis Studio and shortcuts
 
-Select **Oasis** in the Antigravity sidebar to open `/oasis`. The full page and the sidecar share four main views and a settings menu. In a narrow pane, open **Settings** and use the dropdown to switch categories.
+Select **Oasis** in the Antigravity sidebar to open `/oasis`. The full window and the sidecar share four views and a settings menu. In a narrow pane, use the dropdown under **Settings** to switch categories.
 
-| View | What to do there |
+| View | What you can do |
 | :--- | :--- |
-| **Overview** | Check App, CLI and ACP sessions, subagents, context usage, remaining quota and today's focus time. |
-| **Usage** | Filter the latest 150 requests by source, model or anomaly. Review the 35-day activity heatmap and copy the daily recap as Markdown. |
-| **Appearance** | Preview themes, adjust colors and edit custom CSS. Use the theme switch to apply your colors to Antigravity. |
+| **Overview** | Check quota, context, subagents and active App, CLI and ACP sessions. The focus card switches between morning mist and a moonlit lake with the host theme. Pines grow on the island as your focus level rises. |
+| **Usage** | Compare today's token share by model. Select a model to filter recent requests. Move along either chart to compare cache hits and decode speed for the same request. With a chart focused, press `Enter` to inspect the selected request. |
+| **Appearance** | Preview 12 curated OKLCH presets (including Dracula, Tokyo Night, Nord, Catppuccin & Gruvbox) with mini-workbench swatches, live-gradient sliders, and undo. Turn on the host theme switch to apply them in Antigravity. Each CSS file keeps its draft while you switch pages in the same window. Save before closing. |
 | **Stage** | Choose a scene, play the piano, adjust sound and visuals, and select a companion. |
-| **Settings** | Set language, currency and footer controls under **General**. Manage accounts, proxy, sync, AI agents, file previews, packs, automation and diagnostics. |
+| **Settings** | Set language, currency and footer controls under **General**. Manage accounts, proxy, sync, AI agents, files, packs, automation and diagnostics. WebDAV and usage sync save independently. Leaving the password blank keeps the stored password. |
 
-The **daily recap** covers all recorded requests since local midnight, regardless of the request filters or the 150-row limit. You can also get it with `agy-oasis recap` or the MCP tool `oasis_focus_recap`.
+**Trace a session.** Search by title, model or session ID. Expand a session in **Overview** and select **View requests** when available. Filter the latest 150 requests by source, model or anomaly. Select **Back to session** to return.
 
-- In Studio, search for a feature such as `WebDAV` or `CSS`. Use `↑` / `↓` to choose a page, `Enter` to open it and `Esc` to clear the search.
-- In Antigravity, press `Alt+Shift+K` for the command palette. It can open a page, switch to an App conversation, run `/compact` or export Markdown.
-- Click the footer quota indicator or press `Alt+Shift+O` to switch scenes, toggle sound, refresh quota or jump to **Stage**. Use `Alt+Shift+M` to mute or unmute and `Alt+Shift+E` to enhance a prompt.
+**Review the day.** Select a date on the 35-day heatmap to see focus time and turns. Today's totals and the Markdown recap cover all requests recorded since local midnight, regardless of filters. Get the recap with `agy-oasis recap` or the MCP tool `oasis_focus_recap`.
 
-**Try Studio offline.** After `npm install`, run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. The preview uses sample data and requires no plugin installation.
+- Search also finds features such as `WebDAV` and `CSS`. Use `↑` / `↓` to choose a result, `Enter` to open it and `Esc` to clear the search.
+- Click the footer quota indicator or press `Alt+Shift+O` for **Usage**, **Zen**, **Studio** and **Stage**. Use `←` / `→` to browse without switching scenes. Select **Use** to apply a scene, or follow the link at the bottom to its Studio page.
+- Use the command palette (`Alt+Shift+K`) to switch App conversations, run `/compact` or export Markdown. Press `Alt+Shift+M` to toggle sound and `Alt+Shift+E` to enhance a prompt.
+
+**Try Studio offline.** After `npm install`, run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. Compare light and dark modes at full width or in a 360 px or 280 px sidebar. The demo uses sample data and requires no plugin installation.
 
 ### 5. Unified App + `agy` CLI Dual Runtime
 
@@ -141,13 +143,15 @@ Run `agy-oasis --help` to browse commands by task. For options, use `agy-oasis <
 | `agy-oasis piano [option] [--json]` | Choose a track, typing mode, loop or visualizer. Use `mute` or `unmute` for sound. |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List/select any of the 7 OKLCH presets or toggle host theme injection |
 | `agy-oasis recap [--json]` | Output today's paste-ready Markdown Daily Focus Recap (or structured JSON) |
-| `agy-oasis usage [--days N] [--json]` | Summarize tokens, cache hits and estimated cost over the last N × 24 hours (default 7 days). |
+| `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--json]` | Report tokens, cache hits and estimated cost. Use `--today` for the local day or `--days N` for a rolling window of N × 24 hours (default 7 days). |
 | `agy-oasis journal [--days N] [--json]` | Show focus time and activity for N local calendar days including today (default 7). |
 | `agy-oasis packs [--json]` | List and validate installed packs. Use `agy-oasis packs import-prismpet [dir]` to import sprites. |
 | `agy-oasis install` | Run the platform installer |
 | `agy-oasis uninstall [--purge]` | Uninstall plugin (add `--purge` to also delete `~/.gemini/oasis/`) |
 | `agy-oasis doctor [--verbose] [--json]` | Check Node, the database, hooks and sidecar. Use `-v` for live diagnostics. |
 | `agy-oasis validate [dir] [--json]` | Run strict plugin manifest & bundle validation |
+
+To see which models accounted for today's CLI spend, run `agy-oasis usage --today --source cli --by model`. For a 30-day breakdown by source, run `agy-oasis usage --days 30 --by source --json`. Groups are ranked by estimated cost, then token count. The `--source` filter accepts `app`, `cli`, `t3`, `orca`, `acp` or `ssh`.
 
 ---
 

@@ -7,7 +7,8 @@ import type { StudioSnapshot } from '../types.js';
 import { DualQuotaRing, quotaToneColor } from './DualQuotaRing.js';
 import { IconSync } from './Icons.js';
 import { SessionRowList } from './SessionRowList.js';
-import { TerrariumVessel } from './TerrariumVessel.js';
+import { FocusLandscape } from './FocusLandscape.js';
+import type { SessionView } from './view-state.js';
 
 interface CompanionTabProps {
   snapshot: StudioSnapshot;
@@ -16,6 +17,9 @@ interface CompanionTabProps {
   isDark: boolean;
   accentRgb: readonly [number, number, number];
   hostActions?: StudioHostActions;
+  view: SessionView;
+  setView: (patch: Partial<SessionView>) => void;
+  inspect: (id: string) => void;
   t: TranslatorFn;
 }
 
@@ -23,27 +27,27 @@ function pct(value: number | null) {
   return value === null ? '—' : `${Math.round(value * 100)}%`;
 }
 
-export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentRgb, hostActions, t }: CompanionTabProps) {
+export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentRgb, hostActions, view, setView, inspect, t }: CompanionTabProps) {
   const studioApi = useStudioApi();
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const { quota, chronometer: focus, sessions } = snapshot;
-  const { fiveHourRemaining: five, sevenDayRemaining: week, sevenDayPaceExpected: pace } = quota;
-  const hasCountdown = quota.buckets.some((b) => b.resetTime && Date.parse(b.resetTime) > now);
+  const nextReset = Math.min(...quota.buckets.map((b) => Date.parse(b.resetTime ?? '')).filter((ms) => ms > now));
 
   useEffect(() => {
-    if (!hasCountdown || typeof document === 'undefined') return;
-    let timer: ReturnType<typeof setInterval> | undefined;
+    if (!Number.isFinite(nextReset) || typeof document === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
-      clearInterval(timer);
+      clearTimeout(timer);
       if (document.hidden) return;
-      setNow(Date.now());
-      timer = setInterval(() => setNow(Date.now()), 30_000);
+      const time = Date.now();
+      setNow(time);
+      if (time < nextReset) timer = setTimeout(sync, Math.min(30_000, nextReset - time));
     };
     sync();
     document.addEventListener('visibilitychange', sync);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
-  }, [hasCountdown]);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', sync); };
+  }, [nextReset]);
 
   const refresh = async () => {
     if (busy) return;
@@ -61,11 +65,19 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
   const units = {
     d: t('oasis.time.daysShort'), h: t('oasis.time.hoursShort'), m: t('oasis.time.countdownMinutes'),
   };
+  const current = (b: typeof quota.buckets[number]) => Number.isFinite(b.remainingFraction) &&
+    !(b.resetTime && Date.parse(b.resetTime) <= now);
   const rows = [
-    { id: '5h', value: five, label: t('oasis.telemetry.quota5h'), tone: 'var(--oasis-accent)' },
-    { id: '7d', value: week, label: t('oasis.telemetry.quota7d'), tone: 'var(--oasis-week)' },
-  ].map((r) => ({ ...r, bucket: quota.buckets.find((b) => b.window === r.id && b.remainingFraction === r.value) }));
-  const extra = quota.buckets.filter((b) => !rows.some((r) => r.bucket === b));
+    { id: '5h', value: quota.fiveHourRemaining, label: t('oasis.telemetry.quota5h'), tone: 'var(--oasis-accent)' },
+    { id: '7d', value: quota.sevenDayRemaining, label: t('oasis.telemetry.quota7d'), tone: 'var(--oasis-week)' },
+  ].map((r) => {
+    const matching = quota.buckets.filter((b) => b.window === r.id && b.remainingFraction === r.value);
+    const bucket = matching.find(current);
+    return { ...r, bucket, value: (matching.length && !bucket) || !Number.isFinite(r.value) ? null : r.value };
+  });
+  const [five, week] = rows.map((r) => r.value);
+  const pace = week === null ? null : quota.sevenDayPaceExpected;
+  const extra = quota.buckets.filter((b) => current(b) && !rows.some((r) => r.bucket === b));
   const status = (st: string) => {
     switch (st) {
       case 'idle': return t('oasis.status.idle');
@@ -81,6 +93,7 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
   };
   const goal = Math.min(100, Math.round((focus.todayMinutes / Math.max(1, focus.dailyGoalMinutes)) * 100));
   const active = sessions.filter((s) => s.orbState !== 'idle').length;
+  const displaySessions = view.active ? sessions.filter((s) => s.orbState !== 'idle') : sessions;
   const noQuota = five === null && week === null && !extra.length;
 
   return (
@@ -127,36 +140,41 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
             </span>
           ))}</div>}
         </section>
-        <section class="oasis-card oasis-focus">
-          <div class="oasis-card-head">
+        <section class="oasis-card oasis-focus" title={snapshot.focusEnabled !== false && focus.terrariumLabel ? `${t('oasis.telemetry.terrarium')} · ${focus.terrariumStage}/5` : undefined}>
+          <FocusLandscape stage={snapshot.focusEnabled === false ? 0 : focus.terrariumStage} dark={isDark} />
+          <div class="oasis-focus-copy">
             <h3>{t('oasis.studio.focus')}</h3>
-            {focus.streakDays > 0 && <span class="oasis-muted">{t('oasis.studio.streak', undefined, { n: focus.streakDays })}</span>}
-          </div>
-          <div class="oasis-instrument">
-            <div class="oasis-col">
-              <div class="oasis-row">
+            {snapshot.focusEnabled === false ? <span>{t('oasis.studio.focusOff')}</span> : <>
+              <div class="oasis-focus-time">
                 <strong>{formatDurationMinutes(focus.todayMinutes, units)}</strong>
-                <span class="oasis-muted">/ {formatDurationMinutes(focus.dailyGoalMinutes, units)}</span>
+                <span>/ {formatDurationMinutes(focus.dailyGoalMinutes, units)}</span>
               </div>
-              <div class="oasis-bar" role="progressbar" aria-label={t('oasis.studio.focus')} aria-valuenow={goal}>
-                <span style={{ width: `${goal}%` }} />
+              <div class="oasis-focus-goal">
+                <div class="oasis-bar" role="progressbar" aria-label={t('oasis.studio.focus')} aria-valuenow={goal}>
+                  <span style={{ width: `${goal}%` }} />
+                </div>
+                <span>{goal}%</span>
               </div>
-              <div class="oasis-between oasis-muted">
-                <span>{focus.completedTasks} {t('oasis.time.turnsUnit')}</span><span>{goal}%</span>
+              <div class="oasis-focus-detail">
+                <span>{focus.completedTasks} {t('oasis.time.turnsUnit')}</span>
+                {focus.streakDays > 0 && <span>{t('oasis.studio.streak', undefined, { n: focus.streakDays })}</span>}
               </div>
-            </div>
-            <div title={`${t('oasis.telemetry.terrarium')} · ${focus.terrariumStage}/5`}>
-              <TerrariumVessel stage={focus.terrariumStage} size={86} />
-            </div>
+            </>}
           </div>
         </section>
       </div>
       <section class="oasis-card oasis-sessions">
         <div class="oasis-card-head">
-          <h3>{t('oasis.studio.sessions')} <span class="oasis-muted">{sessions.length}</span></h3>
-          {!!sessions.length && <span class="oasis-muted">{active} {t('oasis.status.active')}</span>}
+          <h3>{t('oasis.studio.sessions')}</h3>
+          {(sessions.length > 0 || view.active) && <div class="oasis-seg" role="group" aria-label={t('oasis.studio.sessions')}>
+            <button type="button" aria-pressed={!view.active} data-active={String(!view.active)}
+              onClick={() => setView({ active: false })}>{t('oasis.studio.all')} {sessions.length}</button>
+            <button type="button" aria-pressed={view.active} data-active={String(view.active)}
+              onClick={() => setView({ active: true })}>{t('oasis.status.active')} {active}</button>
+          </div>}
         </div>
-        <SessionRowList sessions={sessions} currency={snapshot.currency} fxRates={snapshot.fxRates}
+        <SessionRowList sessions={displaySessions} view={view} setView={setView}
+          requests={snapshot.requests} inspect={inspect} currency={snapshot.currency} fxRates={snapshot.fxRates}
           localizeStatus={status} hostActions={hostActions} t={t} />
       </section>
     </>

@@ -51,10 +51,10 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
   }, [enabled, hostDark]);
 
   useEffect(() => {
-    if (!hostAppearance) return;
+    if (!enabled || !hostAppearance) return;
     const nextDark = Boolean(hostAppearance.isDark);
     reportedDarkRef.current = nextDark;
-    if (enabled && typeof document !== 'undefined') {
+    if (typeof document !== 'undefined') {
       const nextKeys = new Set<string>();
       withSelfMutation(() => {
         if (hostAppearance.vars && typeof hostAppearance.vars === 'object') {
@@ -174,5 +174,6 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     };
   }, [enabled, transport]);
 
-  return hostDark;
+  // Embedded surfaces already have the host's palette in the render snapshot.
+  return !enabled && typeof hostAppearance?.isDark === 'boolean' ? hostAppearance.isDark : hostDark;
 }

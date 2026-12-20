@@ -6,7 +6,7 @@ function dateKey(date: Date): string {
 }
 
 // Older sidecars only expose recent requests. Never include a previous day in a daily recap.
-function localDayUsage(snapshot: StudioSnapshot, date: string): NonNullable<StudioSnapshot['todayUsage']> {
+export function localDayUsage(snapshot: StudioSnapshot, date: string): NonNullable<StudioSnapshot['todayUsage']> {
   const models = new Map<string, UsageBreakdownItem>();
   const rows = snapshot.requests.filter((r) => dateKey(new Date(r.ts)) === date);
   let totalInputTokens = 0, totalCacheReadTokens = 0, totalOutputTokens = 0, totalCostUsd = 0;
@@ -16,16 +16,16 @@ function localDayUsage(snapshot: StudioSnapshot, date: string): NonNullable<Stud
     m.inputTokens += r.inputTokens;
     m.cacheReadTokens += r.cacheReadTokens;
     m.outputTokens += r.outputTokens;
-    m.costUsd += r.costUsd;
+    if (r.costKnown === false) m.unpricedRequests = (m.unpricedRequests ?? 0) + 1;
+    else { m.costUsd += r.costUsd; totalCostUsd += r.costUsd; }
     models.set(r.model, m);
     totalInputTokens += r.inputTokens;
     totalCacheReadTokens += r.cacheReadTokens;
     totalOutputTokens += r.outputTokens;
-    totalCostUsd += r.costUsd;
   }
   return {
     totalInputTokens, totalCacheReadTokens, totalOutputTokens, totalCostUsd,
-    totalRequests: rows.length, byModel: [...models.values()],
+    totalRequests: rows.length, unpricedRequests: rows.filter((r) => r.costKnown === false).length, byModel: [...models.values()],
   };
 }
 
@@ -39,7 +39,7 @@ export function studioRecap(snapshot: StudioSnapshot, now = new Date()): string 
     date, scene: snapshot.scene,
     focusMinutes: focus.todayMinutes, goalMinutes: focus.dailyGoalMinutes,
     streakDays: focus.streakDays, terrariumTier: focus.terrariumLabel, turnsCompleted: focus.completedTasks,
-    totalRequests: usage.totalRequests,
+    totalRequests: usage.totalRequests, unpricedRequests: usage.unpricedRequests,
     inputTokens: usage.totalInputTokens, cacheReadTokens: usage.totalCacheReadTokens, outputTokens: usage.totalOutputTokens,
     cacheHitRate: totalIn ? usage.totalCacheReadTokens / totalIn : undefined,
     costUsd: usage.totalCostUsd, costLocal: fx ? usage.totalCostUsd * fx : undefined, currency,
@@ -47,9 +47,10 @@ export function studioRecap(snapshot: StudioSnapshot, now = new Date()): string 
     quota7dRemainingPct: quota.sevenDayRemaining === null ? null : quota.sevenDayRemaining * 100,
     topModels: usage.byModel.map((m) => ({
       model: m.key, requests: m.requests, tokens: m.inputTokens + m.cacheReadTokens + m.outputTokens, costUsd: m.costUsd,
+      unpricedRequests: m.unpricedRequests,
     })).sort((a, b) => b.tokens - a.tokens).slice(0, 5),
     activeSessions: snapshot.sessions.filter((s) => s.orbState !== 'idle').slice(0, 6).map((s) => ({
-      title: s.title, source: s.source.toUpperCase(), model: s.model, ctxPct: s.ctxPercent,
+      title: s.title, source: s.source.toUpperCase(), model: s.model, ctxPct: s.contextKnown === false ? undefined : s.ctxPercent,
     })),
   });
 }

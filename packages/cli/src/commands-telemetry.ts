@@ -1,11 +1,12 @@
 import {
-  formatCompactTokens, formatCurrency, formatDailyFocusRecapMarkdown, formatDurationMinutes, OASIS_PROTOCOL_VERSION,
+  formatCompactTokens, formatCurrency, formatUsageCost, formatDailyFocusRecapMarkdown, formatDurationMinutes, OASIS_PROTOCOL_VERSION,
 } from '@agy-oasis/protocol';
-import { buildUsageSummary, ExchangeRateCache } from '@agy-oasis/telemetry';
+import { buildUsageSummary, dateRange, ExchangeRateCache, summarizeUsageGroups } from '@agy-oasis/telemetry';
 import {
   localDateKey, notifySettingsChange, openCliContext, readMonitor, resolveQuotaSnapshot, setMuted,
-  syncTelemetryAndFocus, type CliIo,
+  syncTelemetryAndFocus, visibleSource, type CliIo,
 } from './cli-context.js';
+import { rankUsage, renderUsageBreakdown } from './usage-report.js';
 import { runLiveTui } from './tui.js';
 
 export type { CliIo } from './cli-context.js';
@@ -18,7 +19,9 @@ export async function cmdStatus(flags: Set<string>, io: CliIo): Promise<number> 
     const payload = {
       version: OASIS_PROTOCOL_VERSION, scene: state.scene, muted, soundEnabled: !state.muted,
       daemonAlive: state.daemonAlive, daemonPort, state: state.recentEvents[0]?.event ?? 'idle',
-      ctxPct: Math.round(state.ctxPct ?? 0),
+      ctxPct: state.ctxPct == null ? null : Math.round(state.ctxPct),
+      orbState: state.orbState, activeSessions: state.activeSessions,
+      telemetryEnabled: state.telemetryEnabled, focusEnabled: state.focusEnabled,
       quota5hPct: state.quota5hPct, quota7dPct: state.quota7dPct,
       focusMinutes: state.focusMinutes, terrariumTier, streakDays, packs: ctx.packs.listSummaries().length,
     };
@@ -28,9 +31,12 @@ export async function cmdStatus(flags: Set<string>, io: CliIo): Promise<number> 
     } else {
       const icon = state.daemonAlive ? '●' : '○';
       const muteStr = state.muted ? ' muted' : '';
-      const qStr = payload.quota5hPct !== null ? ` 5h:${payload.quota5hPct}%` : '';
-      const cStr = payload.ctxPct > 0 ? ` ctx:${payload.ctxPct}%` : '';
-      io.stdout(`${icon} oasis:${state.scene}${muteStr}${qStr}${cStr} ${state.orbState} ${formatDurationMinutes(state.focusMinutes)}\n`);
+      const qStr = (payload.quota5hPct !== null ? ` 5h:${payload.quota5hPct}%` : '') +
+        (payload.quota7dPct !== null ? ` 7d:${payload.quota7dPct}%` : '');
+      const cStr = payload.ctxPct !== null ? ` ctx:${payload.ctxPct}%` : '';
+      const activity = state.telemetryEnabled === false ? 'telemetry off' :
+        [state.orbState, state.focusEnabled ? formatDurationMinutes(state.focusMinutes) : 'focus off'].join(' ');
+      io.stdout(`${icon} oasis:${state.scene}${muteStr}${qStr}${cStr} ${activity}\n`);
     }
     return 0;
   } finally {
@@ -40,24 +46,33 @@ export async function cmdStatus(flags: Set<string>, io: CliIo): Promise<number> 
 
 export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
-  const daysIdx = args.indexOf('--days');
-  const days = daysIdx >= 0 ? Math.max(1, Number(args[daysIdx + 1]) || 7) : 7;
+  const option = (key: string) => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
+  const today = flags.has('--today');
+  const days = today ? 1 : Number(option('--days') ?? 7);
+  const source = option('--source');
+  const by = option('--by');
+  const period = today ? 'today' : `last ${days}d`;
   const ctx = openCliContext(env);
   try {
     syncTelemetryAndFocus(ctx);
     const cfg = ctx.settings.getConfig();
-    const quotaSnap = await resolveQuotaSnapshot(ctx.quotaService, env);
-    const reqs = ctx.db.queryRequestEvents({ startMs: Date.now() - days * 86_400_000 });
+    const quotaSnap = cfg.telemetry.enabled ? await resolveQuotaSnapshot(ctx.quotaService, env) : null;
+    const endMs = Date.now();
+    const startMs = today ? dateRange('today', endMs).start : endMs - days * 86_400_000;
+    const { enabled, includeCli, includeAcp } = cfg.telemetry;
+    const reqs = enabled ? ctx.db.queryRequestEvents({ startMs, endMs, source, includeCli, includeAcp }) : [];
     const fxRates = new ExchangeRateCache({ db: ctx.db }).getRates();
     const currency = cfg.telemetry.currency;
-    const usage = buildUsageSummary(reqs, { window: 'all', currency, fxRate: fxRates[currency] });
+    const usage = buildUsageSummary(reqs, { window: 'all', nowMs: endMs, currency, fxRate: fxRates[currency] });
     const bySource: Record<string, number> = {};
     for (const s of usage.bySource) bySource[s.key] = s.requests;
 
+    const breakdown = by ? rankUsage(by === 'model' ? usage.byModel : usage.bySource) : undefined;
     const summary = {
+      startMs, endMs, source, by, breakdown, byModel: usage.byModel, telemetryEnabled: enabled,
       days, requests: usage.totalRequests, conversations: usage.totalConversations,
       inputTokens: usage.totalInputTokens, cacheReadTokens: usage.totalCacheReadTokens,
-      outputTokens: usage.totalOutputTokens,
+      outputTokens: usage.totalOutputTokens, unpricedRequests: usage.unpricedRequests,
       cacheHitPct: Number((usage.cacheHitRate * 100).toFixed(1)),
       avgDecodeTps: usage.avgDecodeTps, avgTtftMs: usage.avgTtftMs,
       costUsd: Number(usage.totalCostUsd.toFixed(4)), currency, costLocal: usage.totalCostLocal,
@@ -71,17 +86,30 @@ export async function cmdUsage(args: string[], flags: Set<string>, io: CliIo): P
     if (flags.has('--json')) {
       io.stdout(JSON.stringify(summary, null, 2) + '\n');
     } else {
+      if (!enabled || (source && !visibleSource(source, cfg.telemetry))) {
+        io.stdout(!enabled ? 'Telemetry is turned off.\n' : `Telemetry for ${source} is turned off.\n`);
+        return 0;
+      }
       if (!summary.requests) {
-        io.stdout(`No requests recorded in the last ${days}d. Start a chat or run "agy-oasis doctor".\n`);
+        const label = source ? ` from ${source}` : '';
+        io.stdout(`No requests${label} recorded ${today ? period : 'in the ' + period}. Start a chat or run "agy-oasis doctor".\n`);
         return 0;
       }
       const totalTok = summary.inputTokens + summary.cacheReadTokens + summary.outputTokens;
       const tpsPart = summary.avgDecodeTps > 0 ? ` · ${summary.avgDecodeTps} t/s` : '';
       const qPart = summary.quota?.fiveHourPct != null ? ` · 5h:${summary.quota.fiveHourPct}%` : '';
-      const costText = formatCurrency(usage.totalCostUsd, currency, fxRates);
+      const amount = formatCurrency(usage.totalCostUsd, currency, fxRates);
+      const costText = formatUsageCost(amount, summary.requests, summary.unpricedRequests)
+        + (summary.unpricedRequests ? ` · ${summary.unpricedRequests} unpriced` : '');
+      const label = [today ? 'today' : `${days}d`, source].filter(Boolean).join(' · ');
+      const cache = usage.totalInputTokens + usage.totalCacheReadTokens ? summary.cacheHitPct + '%' : '—';
       io.stdout(
-        `Oasis Usage (${days}d): ${summary.requests} reqs · ${formatCompactTokens(totalTok)} tok · cache ${summary.cacheHitPct}%${tpsPart} · ${costText}${qPart}\n`,
+        `Oasis Usage (${label}): ${summary.requests} reqs · ${formatCompactTokens(totalTok)} tok · cache ${cache}${tpsPart} · ${costText}${qPart}\n`,
       );
+      if (by && breakdown) {
+        const width = io.terminal?.columns || Number(env.COLUMNS) || 80;
+        io.stdout('\n' + renderUsageBreakdown(by, breakdown, currency, fxRates, width));
+      }
     }
     return 0;
   } finally {
@@ -96,22 +124,29 @@ export async function cmdJournal(args: string[], flags: Set<string>, io: CliIo):
   const ctx = openCliContext(env);
   try {
     syncTelemetryAndFocus(ctx);
-    const start = new Date();
-    const today = localDateKey(start);
+    const now = new Date();
+    const today = localDateKey(now);
+    const start = new Date(now);
     start.setDate(start.getDate() - (days - 1));
-    const rows = ctx.db.listFocusDaily(localDateKey(start)).filter((row) =>
-      row.dateKey <= today && (row.activeSeconds > 0 || row.turns > 0 || row.keystrokes > 0 || row.typedChars > 0),
+    const since = localDateKey(start);
+    const { telemetry } = ctx.settings.getConfig();
+    const focusEnabled = telemetry.enabled && telemetry.focusChronometer;
+    const allRows = focusEnabled ? ctx.db.listFocusDaily() : [];
+    const rows = allRows.filter((row) =>
+      row.dateKey >= since && row.dateKey <= today && (row.activeSeconds > 0 || row.turns > 0 || row.keystrokes > 0 || row.typedChars > 0),
     );
-    const stats = ctx.chronometer.getJournalStats(today);
+    const stats = ctx.chronometer.getJournalStats(today, now, allRows);
     const totalMin = Math.round(rows.reduce((s, r) => s + r.activeSeconds, 0) / 60);
     const totalTurns = rows.reduce((s, r) => s + r.turns, 0);
     const payload = {
-      days, activeDays: rows.length, todayMinutes: Math.round(stats.activeMinutes),
+      days, focusEnabled, activeDays: rows.length, todayMinutes: Math.round(stats.activeMinutes),
       streakDays: stats.streakDays, terrariumTier: stats.terrariumTier,
       totalMinutes: totalMin, totalTurns, entries: rows,
     };
     if (flags.has('--json')) {
       io.stdout(JSON.stringify(payload, null, 2) + '\n');
+    } else if (!focusEnabled) {
+      io.stdout('Focus tracking is turned off.\n');
     } else if (!rows.length) {
       io.stdout(`No focus sessions recorded in the last ${days}d. Start a chat in Antigravity or agy.\n`);
     } else {
@@ -131,18 +166,25 @@ export async function cmdRecap(flags: Set<string>, io: CliIo): Promise<number> {
   try {
     syncTelemetryAndFocus(ctx);
     const cfg = ctx.settings.getConfig();
-    const today = localDateKey();
-    const journal = ctx.chronometer.getJournalStats(today);
-    const quotaSnap = await resolveQuotaSnapshot(ctx.quotaService, env);
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const reqs = ctx.db.queryRequestEvents({ startMs: startOfDay.getTime() });
+    const quotaSnap = cfg.telemetry.enabled ? await resolveQuotaSnapshot(ctx.quotaService, env) : null;
+    const now = new Date();
+    const today = localDateKey(now);
+    const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;
+    const journal = ctx.chronometer.getJournalStats(today, now, focusEnabled ? undefined : []);
+    const { start, end } = dateRange('today', +now);
     const currency = cfg.telemetry.currency;
     const fxRate = new ExchangeRateCache({ db: ctx.db }).getRate(currency);
-    const usage = buildUsageSummary(reqs, { window: 'today', currency, fxRate });
+    const daily = summarizeUsageGroups(cfg.telemetry.enabled ? ctx.db.queryUsageGroups(start, end, cfg.telemetry) : []);
+    const totalIn = daily.totalInputTokens + daily.totalCacheReadTokens;
+    const usage = {
+      ...daily,
+      cacheHitRate: totalIn ? daily.totalCacheReadTokens / totalIn : 0,
+      totalCostLocal: Number((daily.totalCostUsd * fxRate).toFixed(6)),
+    };
     const totalTok = usage.totalInputTokens + usage.totalCacheReadTokens + usage.totalOutputTokens;
     const goalPct = Math.min(100, Math.round((journal.activeMinutes / Math.max(1, cfg.telemetry.dailyGoalMinutes)) * 100));
-    const sessions = ctx.aggregator.toConversationMetricsList().filter((s) => s.isActive).slice(0, 6);
+    const sessions = cfg.telemetry.enabled ? ctx.aggregator.toConversationMetricsList()
+      .filter((s) => s.isActive && visibleSource(s.source, cfg.telemetry)).slice(0, 6) : [];
     const markdown = formatDailyFocusRecapMarkdown({
       date: today,
       scene: cfg.scene,
@@ -151,12 +193,12 @@ export async function cmdRecap(flags: Set<string>, io: CliIo): Promise<number> {
       streakDays: journal.streakDays,
       terrariumTier: journal.terrariumTier,
       turnsCompleted: journal.turnsCompleted,
-      totalRequests: usage.totalRequests,
+      totalRequests: usage.totalRequests, unpricedRequests: usage.unpricedRequests,
       totalTokens: totalTok,
       inputTokens: usage.totalInputTokens,
       outputTokens: usage.totalOutputTokens,
       cacheReadTokens: usage.totalCacheReadTokens,
-      cacheHitRate: usage.cacheHitRate,
+      cacheHitRate: totalIn ? usage.cacheHitRate : undefined,
       costUsd: usage.totalCostUsd,
       costLocal: usage.totalCostLocal,
       currency: cfg.telemetry.currency,
@@ -165,18 +207,20 @@ export async function cmdRecap(flags: Set<string>, io: CliIo): Promise<number> {
       quotaSummary: quotaSnap?.summaryText ?? null,
       topModels: usage.byModel.slice(0, 5).map((m) => ({
         model: m.key, requests: m.requests, tokens: m.inputTokens + m.cacheReadTokens + m.outputTokens, costUsd: m.costUsd,
+        unpricedRequests: m.unpricedRequests,
       })),
       activeSessions: sessions.map((s) => ({
-        title: s.title, source: s.source.toUpperCase(), model: s.model, ctxPct: s.context.usagePct,
+        title: s.title, source: s.source.toUpperCase(), model: s.model, ctxPct: s.context.totalTokens ? s.context.usagePct : undefined,
       })),
     });
     const costRounded = Number(usage.totalCostUsd.toFixed(4));
     const payload = {
+      telemetryEnabled: cfg.telemetry.enabled, focusEnabled,
       date: today, scene: cfg.scene, focusMinutes: Math.round(journal.activeMinutes),
       dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes, goalPct,
       streakDays: journal.streakDays, terrariumTier: journal.terrariumTier,
       turnsCompleted: journal.turnsCompleted,
-      requestsToday: usage.totalRequests,
+      requestsToday: usage.totalRequests, unpricedRequests: usage.unpricedRequests,
       tokensToday: totalTok,
       cacheHitPct: Number((usage.cacheHitRate * 100).toFixed(1)),
       costUsdToday: costRounded, currency, costLocalToday: usage.totalCostLocal,
@@ -189,7 +233,7 @@ export async function cmdRecap(flags: Set<string>, io: CliIo): Promise<number> {
     if (flags.has('--json')) {
       io.stdout(JSON.stringify(payload, null, 2) + '\n');
     } else {
-      io.stdout(markdown);
+      io.stdout(cfg.telemetry.enabled ? markdown : 'Telemetry is turned off.\n');
     }
     return 0;
   } finally {
@@ -208,8 +252,9 @@ export async function cmdTui(flags: Set<string>, io: CliIo): Promise<number> {
         write: (text: string) => { io.stdout(text); return true; },
         isTTY: false, columns: Number(env.COLUMNS) || undefined,
       },
-      loadState: async () => (await readMonitor(ctx, env)).state,
+      loadState: async () => (await readMonitor(ctx, env, true)).state,
       onScene: async (scene) => {
+        if (ctx.settings.getConfig().scene === scene) return;
         ctx.settings.applyScenePreset(scene);
         await notifySettingsChange({ env }, '/api/scene', { scene });
       },

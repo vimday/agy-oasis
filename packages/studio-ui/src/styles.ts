@@ -1,3 +1,6 @@
+import { APPEARANCE_STYLES } from './styles-appearance.js';
+import { SETTINGS_STYLES } from './styles-settings.js';
+import { USAGE_STYLES } from './styles-usage.js';
 import { STUDIO_FULL_LAYOUT_STYLES } from './styles-full.js';
 import { STUDIO_PAGE_STYLES } from './styles-pages.js';
 import { STAGE_STYLES } from './styles-stage.js';
@@ -7,7 +10,7 @@ const STUDIO_BASE_STYLES = `
 :root[data-oasis-scheme="light"],
 [data-oasis-scheme="light"] {
   color-scheme: light;
-  --oasis-s0: var(--background, #f8f8f6);
+  --oasis-s0: var(--background, #f4f7f5);
   --oasis-s1: var(--card, #ffffff);
   --oasis-s3: var(--popover, #ffffff);
   --oasis-b1: var(--border, rgba(20, 24, 22, 0.09));
@@ -17,11 +20,11 @@ const STUDIO_BASE_STYLES = `
   --oasis-fg3: var(--muted-foreground, #626d69);
   --oasis-s2: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
   --oasis-s4: color-mix(in srgb, var(--oasis-fg) 11%, var(--oasis-s1));
-  --oasis-accent: var(--primary, #146f61);
+  --oasis-accent: var(--primary, #0c705c);
   --oasis-accent-fg: var(--primary-foreground, #ffffff);
   --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
   --oasis-ok: var(--success, #1b7a4e);
-  --oasis-week: #6879c9;
+  --oasis-week: #6479c5;
   --oasis-warn: var(--warning, #8a5a12);
   --oasis-err: var(--error, #b42318);
   --oasis-card-shadow: var(--oasis-theme-card-shadow, 0 1px 2px rgba(15, 23, 20, 0.045), 0 0 0 0.5px rgba(15, 23, 20, 0.03));
@@ -33,21 +36,21 @@ const STUDIO_BASE_STYLES = `
 :root[data-oasis-scheme="dark"],
 [data-oasis-scheme="dark"] {
   color-scheme: dark;
-  --oasis-s0: var(--background, #141717);
-  --oasis-s1: var(--card, #1c2020);
-  --oasis-s3: var(--popover, #252a2a);
+  --oasis-s0: var(--background, #101918);
+  --oasis-s1: var(--card, #16211f);
+  --oasis-s3: var(--popover, #1d2a28);
   --oasis-b1: var(--border, rgba(255, 255, 255, 0.08));
-  --oasis-b2: color-mix(in srgb, var(--foreground, #eceef2) 17%, transparent);
-  --oasis-fg: var(--foreground, #eceef2);
-  --oasis-fg2: color-mix(in srgb, var(--foreground, #eceef2) 78%, transparent);
-  --oasis-fg3: var(--muted-foreground, #a2acae);
+  --oasis-b2: color-mix(in srgb, var(--foreground, #edf5f2) 17%, transparent);
+  --oasis-fg: var(--foreground, #edf5f2);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #edf5f2) 78%, transparent);
+  --oasis-fg3: var(--muted-foreground, #a7b9b4);
   --oasis-s2: color-mix(in srgb, var(--oasis-fg) 8%, var(--oasis-s1));
   --oasis-s4: color-mix(in srgb, var(--oasis-fg) 14%, var(--oasis-s1));
-  --oasis-accent: var(--primary, #67d2bd);
+  --oasis-accent: var(--primary, #79dfbe);
   --oasis-accent-fg: var(--primary-foreground, #111317);
   --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 16%, transparent);
   --oasis-ok: var(--success, #4ec98c);
-  --oasis-week: #a8aff4;
+  --oasis-week: #9cadf1;
   --oasis-warn: var(--warning, #e0a742);
   --oasis-err: var(--error, #e56464);
   --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.28));
@@ -59,7 +62,7 @@ const STUDIO_BASE_STYLES = `
 /* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */
 :root, :host, .oasis-shell {
   --oasis-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --oasis-r-sm: var(--oasis-theme-r-sm, 6px);
+  --oasis-r-sm: var(--oasis-theme-r-sm, 7px);
   --oasis-r-md: var(--oasis-theme-r-md, 8px);
   --oasis-r-lg: var(--oasis-theme-r-lg, 10px);
   --oasis-r-xl: var(--oasis-theme-r-xl, 14px);
@@ -279,5 +282,6 @@ html, body {
 }
 `;
 
-export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + STAGE_STYLES;
+export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + STAGE_STYLES
+  + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES;
 export const STUDIO_CSS = STUDIO_STYLES;

@@ -1,4 +1,4 @@
-import type { UsageSummary } from '@agy-oasis/protocol/browser';
+import type { ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
 
 export type ScenePreset = 'zen' | 'studio' | 'stage';
 export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
@@ -42,8 +42,10 @@ export interface StudioSessionItem {
   orbState: OrbState;
   stepCount: number;
   ctxPercent: number;
+  contextKnown?: boolean;
   tokensTotal: number;
   costUsd: number;
+  costStatus?: 'known' | 'partial' | 'unknown';
   updatedAt: number;
   subagents: SubagentNode[];
 }
@@ -67,6 +69,9 @@ export interface QuotaSnapshot {
 }
 
 export interface RequestLogItem {
+  modelId?: string;
+  conversationId?: string;
+  costKnown?: boolean;
   id: string;
   ts: number;
   source: 'app' | 'cli' | 'acp';
@@ -100,7 +105,7 @@ export interface ThemeParams {
   applyToHost?: boolean;
   enabled?: boolean;
   mode?: 'auto' | 'light' | 'dark';
-  preset: 'mist' | 'alabaster' | 'moss' | 'obsidian' | 'vesper' | 'spacewalk' | 'cyberpunk';
+  preset: ThemePresetId;
   hue: number;
   chroma: number;
   lightness: number;
@@ -232,6 +237,8 @@ export interface HostAppearanceState {
 }
 
 export interface StudioSnapshot {
+  telemetryEnabled?: boolean;
+  focusEnabled?: boolean;
   scene: ScenePreset;
   muted: boolean;
   voice: AcousticVoice;
@@ -249,7 +256,7 @@ export interface StudioSnapshot {
   requests: RequestLogItem[];
   /** Local calendar day, independent of the bounded request explorer. */
   todayUsage?: Pick<UsageSummary, 'totalRequests' | 'totalInputTokens' | 'totalCacheReadTokens' |
-    'totalOutputTokens' | 'totalCostUsd' | 'byModel'>;
+    'totalOutputTokens' | 'totalCostUsd' | 'byModel'> & { unpricedRequests?: number };
   heatmap: HeatmapDay[];
   chronometer: FocusChronometer;
   theme: ThemeParams;

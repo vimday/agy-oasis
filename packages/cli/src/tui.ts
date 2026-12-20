@@ -3,6 +3,8 @@ import { formatDurationMinutes, type ScenePreset } from '@agy-oasis/protocol';
 
 export interface TuiState {
   scene: ScenePreset;
+  telemetryEnabled?: boolean;
+  focusEnabled?: boolean;
   muted: boolean;
   daemonAlive: boolean;
   orbState: string;
@@ -34,7 +36,7 @@ export function stripAnsi(text: string): string {
 }
 
 // One terminal row per hook, even when a tool name contains escapes, line breaks or emoji.
-function cell(text: string, width: number): string {
+export function cell(text: string, width: number): string {
   if (width <= 0) return '';
   const clean = stripAnsi(text).replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, ' ');
   if (/^[\x20-\x7e]*$/.test(clean)) {
@@ -80,10 +82,10 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   if (width < 26 || rows < 10) {
     const lines = [
       `OASIS  ${scene}  ${daemon}`,
-      `Ctx ${percent(values[0])}`,
+      state.telemetryEnabled === false ? 'Telemetry off' : `Ctx ${percent(values[0])}`,
       `5h left ${percent(values[1])}`,
       `7d left ${percent(values[2])}`,
-      `Focus ${minutes}/${goal}`,
+      state.focusEnabled === false ? 'Focus off' : `Focus ${minutes}/${goal}`,
       `${mode} · ${sound}`,
     ].slice(0, rows - Number(interactive));
     if (interactive) lines.push(width < 22 ? 'q Quit  m Sound' : 'q Quit  m Sound  1–3');
@@ -108,19 +110,19 @@ export function renderTuiFrame(state: TuiState, tick = 0, options: TuiOptions = 
   };
   const sessions = `${state.activeSessions} active${narrow ? '' : state.activeSessions === 1 ? ' session' : ' sessions'}`;
   const soundText = width < 32 ? (state.muted ? 'Muted' : 'On') : sound;
-  const focus = `${minutes} / ${goal}`;
+  const focus = state.focusEnabled === false ? 'Off' : `${minutes} / ${goal}`;
   const lines = [
     border('╭', '╮'),
     row(color(cell(`OASIS ${glyph} ${mode}`, inner - daemon.length), '1;36') + color(daemon, state.daemonAlive ? '32' : '2')),
     pair(`${scene}  ${sessions}`, soundText, '2'),
     border('├', '┤'),
-    metric('Context used', values[0]),
+    state.telemetryEnabled === false ? pair('Telemetry', 'Off', '2') : metric('Context used', values[0]),
     metric('5h left', values[1]),
     metric('7d left', values[2]),
-    pair(narrow ? 'Focus' : width < 50 ? 'Focus today' : `Focus  ·  Terrarium ${state.terrariumStage}/5`, focus),
+    pair(narrow || state.focusEnabled === false ? 'Focus' : width < 50 ? 'Focus today' : `Focus  ·  Terrarium ${state.terrariumStage}/5`, focus),
   ];
   const available = rows - lines.length - 1 - Number(interactive);
-  if (available >= 3) {
+  if (available >= 3 && state.telemetryEnabled !== false) {
     lines.push(border('├', '┤'), row(color(cell('Recent activity', inner), '2')));
     if (!state.recentEvents.length) {
       const prompt = !narrow && !state.activeSessions && state.ctxPct === null;

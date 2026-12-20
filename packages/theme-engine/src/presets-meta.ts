@@ -7,7 +7,12 @@ export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
   'obsidian',
   'vesper',
   'spacewalk',
-  'cyberpunk'
+  'cyberpunk',
+  'dracula',
+  'tokyonight',
+  'nord',
+  'catppuccin',
+  'gruvbox'
 ]);
 
 export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
@@ -154,6 +159,111 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
       accentChroma: 0.19,
       warmth: -0.15,
       contrast: 1.1,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'dracula',
+    name: 'Dracula',
+    zhName: '吸血鬼暗紫',
+    description: 'Iconic midnight plum-slate surfaces with luminous vampire violet accents.',
+    mode: 'dark',
+    beamPaletteId: 'dracula-violet',
+    seed: Object.freeze({
+      mode: 'dark',
+      surfaceHue: 274,
+      surfaceChroma: 0.022,
+      baseL: 0.175,
+      stepDeltaL: 0.032,
+      accentHue: 300,
+      accentChroma: 0.165,
+      warmth: -0.05,
+      contrast: 1.05,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'tokyonight',
+    name: 'Tokyo Night',
+    zhName: '东京暗夜',
+    description: 'Deep rain-washed indigo storm surfaces with crisp electric cobalt accents.',
+    mode: 'dark',
+    beamPaletteId: 'tokyo-cobalt',
+    seed: Object.freeze({
+      mode: 'dark',
+      surfaceHue: 266,
+      surfaceChroma: 0.024,
+      baseL: 0.165,
+      stepDeltaL: 0.032,
+      accentHue: 256,
+      accentChroma: 0.155,
+      warmth: -0.16,
+      contrast: 1.04,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'nord',
+    name: 'Nord',
+    zhName: '北欧极光',
+    description: 'Arctic polar-night slate surfaces with calm glacial frost-blue highlights.',
+    mode: 'dark',
+    beamPaletteId: 'nord-frost',
+    seed: Object.freeze({
+      mode: 'dark',
+      surfaceHue: 244,
+      surfaceChroma: 0.019,
+      baseL: 0.212,
+      stepDeltaL: 0.03,
+      accentHue: 210,
+      accentChroma: 0.105,
+      warmth: -0.18,
+      contrast: 1.02,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'catppuccin',
+    name: 'Catppuccin',
+    zhName: '猫布奇诺',
+    description: 'Velvety Mocha cocoa-lavender surfaces with soft pastel mauve accents.',
+    mode: 'dark',
+    beamPaletteId: 'catppuccin-mauve',
+    seed: Object.freeze({
+      mode: 'dark',
+      surfaceHue: 278,
+      surfaceChroma: 0.02,
+      baseL: 0.178,
+      stepDeltaL: 0.031,
+      accentHue: 312,
+      accentChroma: 0.135,
+      warmth: 0.06,
+      contrast: 1.02,
+      radiusScale: 1.0,
+      fontWeightScale: 1.0
+    })
+  }),
+  Object.freeze({
+    id: 'gruvbox',
+    name: 'Gruvbox',
+    zhName: '复古暖棕',
+    description: 'Warm retro espresso charcoal surfaces with golden ochre-amber accents.',
+    mode: 'dark',
+    beamPaletteId: 'gruvbox-amber',
+    seed: Object.freeze({
+      mode: 'dark',
+      surfaceHue: 66,
+      surfaceChroma: 0.014,
+      baseL: 0.195,
+      stepDeltaL: 0.032,
+      accentHue: 78,
+      accentChroma: 0.14,
+      warmth: 0.34,
+      contrast: 1.04,
       radiusScale: 1.0,
       fontWeightScale: 1.0
     })

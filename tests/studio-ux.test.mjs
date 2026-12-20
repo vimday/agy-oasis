@@ -167,7 +167,7 @@ test('all Studio destinations can be opened in sequence with no real host', asyn
   }
 });
 
-test('all seven Studio previews match native RPC theme compilation in light and dark hosts', async () => {
+test('all twelve Studio previews match native RPC theme compilation in light and dark hosts', async () => {
   const [{ createStageRpcTransport }, { resolvePreviewTokens }, engine, protocol] = await Promise.all([
     loadWorkspaceModule('stage-ui', 'modules/stage-rpc-transport'),
     loadWorkspaceModule('studio-ui', 'host-theme-detect'),
@@ -176,7 +176,7 @@ test('all seven Studio previews match native RPC theme compilation in light and 
   ]);
   const transport = createStageRpcTransport({ bridge: { rpc: async (_, patch) => patch.theme } });
   const initial = protocol.createDefaultOasisConfig('zen').theme;
-  assert.equal(engine.THEME_PRESET_IDS.length, 7);
+  assert.equal(engine.THEME_PRESET_IDS.length, 12);
   for (const preset of engine.THEME_PRESET_IDS) {
     for (const systemMode of ['light', 'dark']) {
       for (const auto of [false, true]) {
@@ -248,4 +248,138 @@ test('a silent EventSource falls back to one poll at a time and ignores late sna
   t.mock.timers.tick(60000);
   assert.equal(reads, 1);
   assert.deepEqual(responses, []);
+});
+
+function sceneSession(id, title, state = 'working') {
+  return { conversationId: id, title, source: 'app', model: 'Neon', stepCount: 2, orbState: state, ctxPercent: 0,
+    contextKnown: false, tokensTotal: 3200, costUsd: 0.13, updatedAt: Date.now(), subagents: [] };
+}
+
+test('search reveals a session, links to matching requests and preserves scope across pages', async (t) => {
+  const restore = installDocument();
+  const root = mount(t, 'general', {}, {
+    sessions: [sceneSession('first', '渲染地图', 'idle'), sceneSession('second', '修改渲染器')],
+    requests: [{ ...request('Only-first', 1), conversationId: 'first' }, { ...request('Only-second', 2), conversationId: 'second' }],
+  });
+  t.after(restore);
+  const search = root.by('role', 'combobox');
+  search.value = '渲染地图';
+  await search.fire('input');
+  await search.fire('keydown', { key: 'Enter', isComposing: true });
+  assert.ok(root.by('data-section', 'general'));
+  await search.fire('keydown', { key: 'Enter' });
+  assert.equal(root.by('class', 'oasis-session-summary').getAttribute('aria-expanded'), 'true');
+  assert.match(root.by('class', 'oasis-session-ctx').textContent, /—/);
+  const action = (key) => root.all((el) => el.tagName === 'button' && el.textContent.includes(tEn('oasis.studio.' + key)))[0];
+  await action('sessionUsage').fire('click');
+  assert.match(root.by('data-section', 'stats').textContent, /Only-first/);
+  assert.doesNotMatch(root.textContent, /Only-second/);
+  await action('sessionBack').fire('click');
+  assert.ok(root.by('data-section', 'live'));
+  await root.by('data-page', 'stats').fire('click');
+  assert.doesNotMatch(root.textContent, /Only-second/);
+  await action('clearFilters').fire('click');
+  assert.match(root.textContent, /Only-second/);
+});
+
+test('keyboard selection synchronizes both metrics and opens the selected request on its own page', async (t) => {
+  const restore = installDocument();
+  const requests = Array.from({ length: 35 }, (_, i) => request('Fast-' + (100 + i), i));
+  requests[3].tps = 0;
+  const root = mount(t, 'stats', {}, { requests });
+  t.after(restore);
+  const sliders = root.all((el) => el.getAttribute('role') === 'slider');
+  assert.equal(sliders.length, 2);
+  await sliders[0].fire('keydown', { key: 'Home' });
+  assert.equal(sliders[1].getAttribute('aria-valuenow'), '1');
+  assert.match(sliders[1].getAttribute('aria-valuetext'), /—/);
+  await sliders[0].fire('keydown', { key: 'Enter' });
+  assert.match(root.by('class', 'oasis-item-detail oasis-col').textContent, /Fast-103/);
+  assert.doesNotMatch(root.textContent, /Fast-134/);
+  await root.by('data-page', 'live').fire('click');
+  await root.by('data-page', 'stats').fire('click');
+  assert.match(root.by('class', 'oasis-item-detail oasis-col').textContent, /Fast-103/);
+});
+
+test('model bars use canonical names, mark unknown charges and can restore the entire sample', async (t) => {
+  const restore = installDocument();
+  const root = mount(t, 'stats', {}, {
+    requests: [{ ...request('Gemini Neon (High)', 3), modelId: 'gemini-neon', costKnown: false }, request('gemini-neon-plus', 2)],
+    todayUsage: { totalRequests: 2, totalInputTokens: 200, totalCacheReadTokens: 600, totalOutputTokens: 40,
+      unpricedRequests: 1, totalCostUsd: 0.2, byModel: ['gemini-neon', 'gemini-neon-plus'].map((key, i) =>
+        ({ key, requests: 1, inputTokens: 100, cacheReadTokens: 300, outputTokens: 20, costUsd: i * 0.2 })) },
+  });
+  t.after(restore);
+  const model = root.by('data-model', 'gemini-neon');
+  assert.match(root.by('class', 'oasis-card oasis-models').textContent, /≥/);
+  await model.fire('click');
+  assert.equal(model.getAttribute('aria-pressed'), 'true');
+  assert.doesNotMatch(root.by('class', 'oasis-card oasis-requests').textContent, /gemini-neon-plus/);
+  assert.match(root.by('class', 'oasis-request-row').textContent, /Gemini Neon \(High\).*—/);
+  await model.fire('click');
+  assert.match(root.by('class', 'oasis-card oasis-requests').textContent, /gemini-neon-plus/);
+});
+
+test('paused telemetry excludes stale requests and session results from the UI', async (t) => {
+  const restore = installDocument();
+  const root = mount(t, 'live', {}, { telemetryEnabled: false, sessions: [sceneSession('private', 'Secret-session')],
+    requests: [request('Secret-model', 3)] });
+  t.after(restore);
+  const search = root.by('role', 'combobox');
+  search.value = 'Secret';
+  await search.fire('input');
+  assert.doesNotMatch(root.textContent, /Secret-session/);
+  await root.by('data-page', 'stats').fire('click');
+  assert.ok(root.textContent.includes(tEn('oasis.studio.telemetryOff')));
+  assert.doesNotMatch(root.textContent, /Secret-model/);
+});
+
+test('an expired weekly quota, its pace and expired extra buckets never replace live quota', (t) => {
+  const restore = installDocument();
+  const resetTime = new Date(Date.now() - 500).toISOString();
+  const root = mount(t, 'live', {}, { quota: { ...createDefaultSnapshot().quota, fiveHourRemaining: .73, sevenDayRemaining: .42,
+    sevenDayPaceExpected: .65, buckets: [{ id: 'expired', window: '7d', remainingFraction: .42, resetTime },
+      { id: 'extra', window: 'other', remainingFraction: .16, resetTime }] } });
+  t.after(restore);
+  const card = root.by('class', 'oasis-card oasis-quota');
+  assert.match(card.textContent, /73%/);
+  assert.doesNotMatch(card.textContent, /42%|65%|16%/);
+});
+
+test('missing measurements break lines without reordering later samples', async () => {
+  const { sparkSegments } = await loadWorkspaceModule('studio-ui', 'components/AreaSparkline');
+  const { runs, points } = sparkSegments([100, null, 50, 0], 100);
+  assert.equal(runs.length, 2);
+  assert.equal(runs[1][0].x, points[2].x);
+  assert.equal(points[1].y, null);
+  assert.ok(points[3].y > points[2].y);
+});
+
+test('embedded Studio updates the lake and palette in the same render as the parent theme', async (t) => {
+  const restore = installDocument();
+  const root = new TestElement('div');
+  const show = (isDark) => render(h(OasisApp, { layoutMode: 'full', externalSnapshot: {
+    ...createDefaultSnapshot(), language: 'en', hostAppearance: { isDark },
+  } }), root);
+  t.after(() => { render(null, root); restore(); });
+  show(true);
+  assert.ok(root.by('data-oasis-scheme', 'dark'));
+  assert.ok(root.by('class', 'oasis-landscape').all((el) => el.tagName === 'circle').length > 2);
+  show(false);
+  assert.ok(root.by('data-oasis-scheme', 'light'));
+  assert.equal(root.by('class', 'oasis-landscape').all((el) => el.tagName === 'circle').length, 2);
+});
+
+test('heatmap arrows move by a day or a week and End returns to today', async (t) => {
+  const restore = installDocument();
+  const heatmap = Array.from({ length: 14 }, (_, i) => ({ date: 'date-' + i, turns: i, focusMinutes: i * 5, level: 1 }));
+  const root = mount(t, 'stats', {}, { heatmap });
+  t.after(restore);
+  const days = root.all((el) => el.getAttribute('class') === 'oasis-heat-cell');
+  await days[13].fire('keydown', { key: 'ArrowUp' });
+  assert.equal(days[6].getAttribute('aria-pressed'), 'true');
+  await days[6].fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(days[5].getAttribute('aria-pressed'), 'true');
+  await days[5].fire('keydown', { key: 'End' });
+  assert.equal(days[13].getAttribute('aria-pressed'), 'true');
 });

@@ -67,6 +67,7 @@ export const TurnRecordSchema = z.object({
   reasoningTokens: z.number().int().nonnegative().default(0),
   decodeTps: z.number().nonnegative().default(0),
   costUsd: z.number().nonnegative().default(0),
+  costKnown: z.boolean().optional(),
   anomalies: z.array(AnomalyTagSchema).default([]),
   toolNames: z.array(z.string()).default([]),
   isSubagent: z.boolean().default(false),
@@ -95,6 +96,7 @@ export const ConversationMetricsSchema = z.object({
   avgDecodeTps: z.number().nonnegative().default(0),
   avgTtftMs: z.number().nonnegative().default(0),
   estimatedCostUsd: z.number().nonnegative().default(0),
+  unpricedRequests: z.number().int().nonnegative().optional(),
   lastToolName: z.string().nullable().default(null),
   lastError: z.string().nullable().default(null),
 });
@@ -144,6 +146,7 @@ export const UsageWindowSchema = z.enum([
 export type UsageWindow = z.infer<typeof UsageWindowSchema>;
 
 export const UsageSeriesPointSchema = z.object({
+  unpricedRequests: z.number().int().nonnegative().optional(),
   bucketKey: z.string().min(1),
   requests: z.number().int().nonnegative().default(0),
   inputTokens: z.number().int().nonnegative().default(0),
@@ -154,6 +157,7 @@ export const UsageSeriesPointSchema = z.object({
 export type UsageSeriesPoint = z.infer<typeof UsageSeriesPointSchema>;
 
 export const UsageBreakdownItemSchema = z.object({
+  unpricedRequests: z.number().int().nonnegative().optional(),
   key: z.string().min(1),
   requests: z.number().int().nonnegative().default(0),
   inputTokens: z.number().int().nonnegative().default(0),
@@ -164,6 +168,7 @@ export const UsageBreakdownItemSchema = z.object({
 export type UsageBreakdownItem = z.infer<typeof UsageBreakdownItemSchema>;
 
 export const UsageSummarySchema = z.object({
+  unpricedRequests: z.number().int().nonnegative().optional(),
   window: UsageWindowSchema,
   currency: CurrencyCodeSchema.default('USD'),
   fxRate: z.number().positive().default(1),

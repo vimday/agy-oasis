@@ -59,23 +59,25 @@
 
 ### 4. Oasis 工作室与快捷键
 
-在 Antigravity 左侧边栏点击「绿洲」打开 `/oasis`。完整面板和侧边面板共用四个主页面和一组设置。窗口较窄时，点「设置」后用下拉菜单切换分类。
+在 Antigravity 左侧边栏点击「绿洲」打开 `/oasis`。完整窗口和侧栏共用四个主页面和一组设置。窗口较窄时，点「设置」后用下拉菜单切换分类。
 
 | 页面 | 可以做什么 |
 | :--- | :--- |
-| **概览** | 查看 App、CLI 和 ACP 会话、子代理、上下文用量、剩余额度和今日专注时长。 |
-| **用量** | 按来源、模型或异常标记筛选最近 150 条请求，查看近 35 天的活跃热力图，复制 Markdown 格式的每日总结。 |
-| **外观** | 预览主题、调整配色、编辑自定义 CSS。开启「将主题应用到 Antigravity」后，应用界面也会换色。 |
+| **概览** | 查看剩余额度、上下文用量、子代理和 App、CLI、ACP 的活跃会话。专注卡片随宿主深浅色切换晨雾与夜湖，专注等级越高，岛上的松树越多。 |
+| **用量** | 查看各模型今天的 Token 占比，点击模型筛选近期请求。沿曲线移动光标，能同时看到同一条请求的缓存命中率和解码速度。聚焦曲线后按 `Enter` 查看详情。 |
+| **外观** | 预览 12 套精选 OKLCH 主题（含吸血鬼暗紫 Dracula、东京暗夜 Tokyo Night、北欧极光 Nord、猫布奇诺 Catppuccin、复古暖棕 Gruvbox），支持微缩工作台色卡、动态渐变滑块与撤销。开启「将主题应用到 Antigravity」后，宿主界面也会换色。在同一窗口内切换页面或 CSS 文件时，各文件的草稿分别保留。关闭窗口前记得保存。 |
 | **舞台** | 选择场景、试奏钢琴、调整音效与动效、选择伙伴。 |
-| **设置** | 在「通用」里调整语言、币种和底部工具栏。其他分类可管理账号、代理、同步、AI 助手、文件预览、扩展包、自动化和诊断。 |
+| **设置** | 在「通用」里调整语言、币种和底部工具栏。其他分类可管理账号、代理、同步、AI 助手、文件预览、扩展包、自动化和诊断。WebDAV 与用量同步分别保存，密码留空会保留原密码。 |
 
-**每日总结**汇总本地时间零点以来记录的全部请求，不受筛选条件和 150 条展示上限影响。也可运行 `agy-oasis recap` 或调用 MCP 工具 `oasis_focus_recap` 获取。
+**追踪会话。** 在顶部搜索会话标题、模型或会话 ID。在「概览」展开有近期记录的会话，点「查看请求」，可按来源、模型或异常标记筛选最近 150 条请求。点「返回会话」回到原处。
 
-- 在工作室顶部搜索 `WebDAV`、`CSS` 或「日报」等关键词，用 `↑` / `↓` 选择页面，按 `Enter` 打开，按 `Esc` 清空搜索。
-- 在 Antigravity 按 `Alt+Shift+K` 打开命令面板，可跳转页面、切换 App 会话、执行 `/compact` 或导出 Markdown。
-- 点击底部额度指示器或按 `Alt+Shift+O` 打开快捷浮层，可切换场景、开关声音、刷新额度或前往「舞台」。按 `Alt+Shift+M` 切换静音，按 `Alt+Shift+E` 润色提示词。
+**查看每日记录。** 在 35 天热力图上点选日期，查看当天的专注时长和对话轮次。今日用量和 Markdown 每日总结覆盖本地时间零点以来记录的全部请求，不受筛选影响。也可运行 `agy-oasis recap` 或调用 MCP 工具 `oasis_focus_recap` 获取总结。
 
-想先**离线体验**工作室，可以在仓库目录依次执行 `npm install` 和 `npm run preview:studio`，用浏览器打开 `dist/studio-preview.html`。预览使用模拟数据，无需安装插件。
+- 搜索框也支持 `WebDAV`、`CSS` 或「日报」等功能关键词。用 `↑` / `↓` 选择结果，按 `Enter` 打开，按 `Esc` 清空。
+- 点击底部额度指示器或按 `Alt+Shift+O` 打开「用量、静谧、工作台、舞台」四个快捷标签。用 `←` / `→` 浏览不会切换场景。点击「使用」应用场景，或从底部链接进入对应的工作室页面。
+- 按 `Alt+Shift+K` 打开命令面板，可切换 App 会话、执行 `/compact` 或导出 Markdown。按 `Alt+Shift+M` 切换静音，按 `Alt+Shift+E` 润色提示词。
+
+**离线体验。** 在仓库目录依次执行 `npm install` 和 `npm run preview:studio`，用浏览器打开 `dist/studio-preview.html`。可对比全宽、360 px 和 280 px 侧栏下的深浅色效果。预览使用模拟数据，无需安装插件。
 
 ### 5. Antigravity App + `agy` CLI 双端无缝融合
 
@@ -141,13 +143,15 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `agy-oasis piano [option] [--json]` | 选曲、切换打字演奏模式、循环方式或动效。使用 `mute` 或 `unmute` 控制声音。 |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | 查看/切换 7 套 OKLCH 主题或开关宿主主题注入 |
 | `agy-oasis recap [--json]` | 输出今日可直接粘贴的 Markdown 每日专注总结（或 JSON） |
-| `agy-oasis usage [--days N] [--json]` | 汇总过去 N × 24 小时的 Token 用量、缓存命中率和估算费用，默认 7 天。 |
+| `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--json]` | 汇总 Token 用量、缓存命中率和估算费用。`--today` 从本地零点开始统计，`--days N` 覆盖过去 N × 24 小时，默认 7 天。 |
 | `agy-oasis journal [--days N] [--json]` | 查看含今天在内的 N 个本地自然日的专注与活动记录，默认 7 天。 |
 | `agy-oasis packs [--json]` | 列出并校验已安装的扩展包。使用 `agy-oasis packs import-prismpet [dir]` 导入精灵图。 |
 | `agy-oasis install` | 调用跨平台安装脚本 |
 | `agy-oasis uninstall [--purge]` | 卸载插件（加 `--purge` 一并清除 `~/.gemini/oasis/`） |
 | `agy-oasis doctor [--verbose] [--json]` | 检查 Node、数据库、Hook 和侧边服务。加 `-v` 查看实时诊断。 |
 | `agy-oasis validate [dir] [--json]` | 校验插件清单与构建产物完整性 |
+
+想看今天 CLI 的费用主要花在哪些模型上，运行 `agy-oasis usage --today --source cli --by model`。要按来源导出近 30 天用量，运行 `agy-oasis usage --days 30 --by source --json`。分组按估算费用从高到低排列，费用相同时按 Token 数排序。`--source` 可选 `app`、`cli`、`t3`、`orca`、`acp` 或 `ssh`。
 
 ---
 

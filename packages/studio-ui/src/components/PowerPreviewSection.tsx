@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
+import type { SpreadsheetPreviewResult, StudioTransport } from '../transport.js';
 import type { StudioSnapshot } from '../types.js';
+import { checkResult, usePendingAction } from './settings-actions.js';
 
 interface PowerPreviewSectionProps {
   snapshot: StudioSnapshot;
@@ -9,243 +11,217 @@ interface PowerPreviewSectionProps {
   t: TranslatorFn;
 }
 
+const PAGE_SIZE = 60;
+type OfficeFile = Awaited<ReturnType<StudioTransport['listOfficeFiles']>>['files'][number];
+
 export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSectionProps) {
-  const studioApi = useStudioApi();
-  const [files, setFiles] = useState<Array<{ path: string; name: string; kind: string; sizeBytes: number }>>([]);
-  const [selectedFile, setSelectedFile] = useState<string>('');
-  const [sheets, setSheets] = useState<Array<{ name: string; totalRows: number }>>([]);
-  const [sheetIndex, setSheetIndex] = useState(0);
-  const [rowLimit, setRowLimit] = useState(60);
-  const [totalRows, setTotalRows] = useState(0);
-  const [sheetCols, setSheetCols] = useState<string[]>([]);
-  const [sheetRows, setSheetRows] = useState<unknown[][]>([]);
-  const [docxText, setDocxText] = useState<string>('');
-  const [filterText, setFilterText] = useState('');
+  const api = useStudioApi();
+  const [files, setFiles] = useState<OfficeFile[] | null>(null);
+  const [selected, setSelected] = useState('');
+  const [page, setPage] = useState<SpreadsheetPreviewResult | null>(null);
+  const [sheet, setSheet] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState('');
+  const [text, setText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [htmlPath, setHtmlPath] = useState('');
-  const [jailUrl, setJailUrl] = useState('');
-  const [jailToken, setJailToken] = useState('');
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [link, setLink] = useState<{ url: string; token: string } | null>(null);
+  const fileList = usePendingAction();
+  const html = usePendingAction();
+  const revision = useRef(0);
+  const mounted = useRef(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fallback = t('oasis.power.previewFailed');
 
-  const loadFiles = async () => {
+  const loadFiles = () => fileList.run(async () => {
     try {
-      const res = await studioApi.listOfficeFiles();
-      if (res.ok && Array.isArray(res.files)) setFiles(res.files);
-      else if (res.error) onStatus(res.error);
+      const res = await api.listOfficeFiles();
+      if (!mounted.current) return;
+      checkResult(res, t('oasis.power.officeListFailed'));
+      setFiles(res.files);
+      if (selected && !res.files.some((file) => file.path === selected)) open('');
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.power.officeListFailed', 'Failed to list office files'));
+      if (mounted.current) onStatus(err instanceof Error ? err.message : t('oasis.power.officeListFailed'));
     }
-  };
+  });
 
-  useEffect(() => {
-    void loadFiles();
-    return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    };
+  useLayoutEffect(() => () => {
+    mounted.current = false;
+    revision.current++;
+    clearTimeout(timer.current);
   }, []);
+  useEffect(() => { void loadFiles(); }, []);
 
-  const openFile = async (filePath: string, query = '', nextSheet = 0, nextLimit = 60) => {
-    setSelectedFile(filePath);
-    if (!query && nextSheet === 0 && nextLimit === 60) setFilterText('');
-    setSheetIndex(nextSheet);
-    setRowLimit(nextLimit);
-    setDocxText('');
-    try {
-      if (filePath.toLowerCase().endsWith('.docx')) {
-        setSheets([]);
-        setSheetCols([]);
-        setSheetRows([]);
-        setTotalRows(0);
-        const res = await studioApi.previewDocx(filePath);
-        setDocxText(res.textPreview || t('oasis.power.emptyDocument', '(Empty document)'));
-      } else {
-        const res = await studioApi.previewSpreadsheet(filePath, { query, sheetIndex: nextSheet, rowOffset: 0, rowLimit: nextLimit });
-        setSheets(res.sheets ?? []);
-        setSheetCols(res.columns ?? []);
-        setSheetRows(res.rows ?? []);
-        setTotalRows(res.matchedRows ?? res.totalRows ?? (res.rows?.length ?? 0));
+  // A new selection also invalidates a pending filter, including its in-flight response.
+  const open = (path: string, filter = '', index = 0, start = 0, debounce = false) => {
+    clearTimeout(timer.current);
+    const id = ++revision.current;
+    setSelected(path);
+    setQuery(filter);
+    setOffset(start);
+    setSheet(index);
+    setLoading(Boolean(path));
+    setError('');
+    setText('');
+    if (path !== selected) setPage(null);
+    if (!path) return;
+    const read = async () => {
+      try {
+        if (path.toLowerCase().endsWith('.docx')) {
+          const result = await api.previewDocx(path);
+          if (id !== revision.current) return;
+          checkResult(result, fallback);
+          setText(result.textPreview || t('oasis.power.emptyDocument'));
+        } else {
+          const result = await api.previewSpreadsheet(path, {
+            query: filter, sheetIndex: index, rowOffset: start, rowLimit: PAGE_SIZE,
+          });
+          if (id !== revision.current) return;
+          checkResult(result, fallback);
+          setPage(result);
+        }
+      } catch (err) {
+        if (id === revision.current) setError(err instanceof Error ? err.message : fallback);
+      } finally {
+        if (id === revision.current) setLoading(false);
       }
-    } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.power.previewFailed', 'Preview failed'));
-    }
+    };
+    if (debounce) timer.current = setTimeout(read, 200);
+    else void read();
   };
 
-  const handleFilterInput = (nextQuery: string) => {
-    setFilterText(nextQuery);
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    if (!selectedFile) return;
-    searchTimerRef.current = setTimeout(() => {
-      searchTimerRef.current = null;
-      void openFile(selectedFile, nextQuery, sheetIndex, 60);
-    }, 200);
-  };
-
-  const launchHtml = async () => {
-    if (!htmlPath.trim()) { onStatus(t('oasis.power.localHtmlPathRequired', 'Enter an absolute path to a local .html or .htm file.')); return; }
+  const launchHtml = () => html.run(async () => {
+    if (!htmlPath.trim()) return;
     try {
-      const res = await studioApi.registerLocalHtml(htmlPath.trim());
-      const resolvedUrl = res.url || res.urlPath || '';
-      if (resolvedUrl) {
-        setJailUrl(resolvedUrl);
-        setJailToken(res.token ?? '');
-        onStatus(t('oasis.power.jailedPreviewReady', 'Jailed preview ready at {url}', { url: resolvedUrl }));
-      } else {
-        onStatus(res.error ?? t('oasis.power.localHtmlRegisterFailed', 'Unable to register local HTML'));
+      const res = await api.registerLocalHtml(htmlPath.trim());
+      const url = res.url || res.urlPath;
+      if (!res.ok || !url) throw new Error(res.error || t('oasis.power.localHtmlRegisterFailed'));
+      if (!mounted.current) {
+        if (res.token) await api.revokeHtmlPreview(res.token);
+        return;
       }
+      setLink({ url, token: res.token ?? '' });
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.power.localHtmlRegisterFailed', 'Unable to register local HTML'));
+      if (mounted.current) onStatus(err instanceof Error ? err.message : t('oasis.power.localHtmlRegisterFailed'));
     }
-  };
+  });
 
-  const revokeHtml = async () => {
-    if (!jailToken) return;
+  const revokeHtml = () => html.run(async () => {
+    if (!link?.token) return;
     try {
-      await studioApi.revokeHtmlPreview(jailToken);
-      setJailUrl('');
-      setJailToken('');
-      onStatus(t('oasis.power.localHtmlRevoked', 'Local HTML preview link revoked'));
+      checkResult(await api.revokeHtmlPreview(link.token), t('oasis.power.revokeFailed'));
+      setLink(null);
+      onStatus(t('oasis.power.localHtmlRevoked'));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.power.revokeFailed', 'Failed to revoke link'));
+      onStatus(err instanceof Error ? err.message : t('oasis.power.revokeFailed'));
     }
-  };
+  });
 
-  const displayFiles =
-    files.length > 0
-      ? files
-      : snapshot.preview.recentFiles.map((p) => ({
-          path: p,
-          name: p.split(/[\\/]/).pop() || p,
-          kind: p.toLowerCase().endsWith('.docx') ? 'docx' : 'spreadsheet',
-          sizeBytes: 0,
-        }));
-  const isSpreadsheet = Boolean(selectedFile) && !selectedFile.toLowerCase().endsWith('.docx');
-  const hasMoreRows = totalRows > sheetRows.length;
+  const choices = files ?? snapshot.preview.recentFiles.map((path) => ({
+    path, name: path.split(/[\\/]/).pop() || path,
+  }));
+  const labels = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const file of choices) {
+    if (labels.has(file.name)) duplicates.add(file.name);
+    labels.add(file.name);
+  }
+  const spreadsheet = selected && !selected.toLowerCase().endsWith('.docx');
+  // Native officeOpen can return a larger first chunk than the requested page.
+  const rows = page?.rows?.slice(0, PAGE_SIZE) ?? [];
+  const sheets = page?.sheets ?? [];
+  const total = page?.matchedRows ?? page?.totalRows ?? rows.length;
+  const range = t('oasis.preview.rowsRange', undefined, { start: offset + 1, end: offset + rows.length, total });
 
   return (
-    <section class="oasis-card">
-      <div class="oasis-card-head">
-        <h3>{t('oasis.power.officePreview', 'Offline Office & Local HTML Preview')}</h3>
-        <button type="button" class="oasis-btn sm" onClick={() => void loadFiles()}>
-          {t('oasis.action.refresh', 'Refresh')}
-        </button>
-      </div>
-
-      {displayFiles.length === 0 ? (
-        <div class="oasis-muted">{t('oasis.power.noFiles', 'No office files found in workspace.')}</div>
-      ) : (
-        <div class="oasis-col" style={{ gap: '5px' }}>
-          {!selectedFile && <span class="oasis-muted">{t('oasis.power.selectFile', 'Select a file to preview')}</span>}
-          <div class="oasis-row" style={{ gap: '5px' }}>
-            {displayFiles.slice(0, 10).map((f) => (
-              <button
-                key={f.path}
-                type="button"
-                class={`oasis-btn sm ${selectedFile === f.path ? 'primary' : ''}`}
-                onClick={() => void openFile(f.path)}
-              >
-                {f.name}
-              </button>
-            ))}
-          </div>
+    <>
+      <section class="oasis-card">
+        <h3>{t('oasis.power.officePreview')}</h3>
+        <div class="oasis-row">
+          <select class="oasis-select oasis-file-picker" value={selected} title={selected}
+            aria-label={t('oasis.power.selectFile')} disabled={!choices.length || fileList.busy}
+            onChange={(e) => open(e.currentTarget.value)}>
+            <option value="">{!choices.length && files ? t('oasis.power.noFiles') : t('oasis.power.selectFile')}</option>
+            {choices.map((f) => <option key={f.path} value={f.path}>{duplicates.has(f.name) ? f.path : f.name}</option>)}
+          </select>
+          <button type="button" class="oasis-btn sm" disabled={fileList.busy} onClick={() => void loadFiles()}>
+            {t('oasis.action.refresh')}
+          </button>
         </div>
-      )}
-
-      {isSpreadsheet && (
-        <div class="oasis-item box" style={{ overflowX: 'auto' }}>
-          <div class="oasis-between">
-            <span class="oasis-mono oasis-muted oasis-truncate">
-              {selectedFile.split(/[\\/]/).pop()} · {sheetRows.length}{totalRows > sheetRows.length ? ` / ${totalRows}` : ''} {t('oasis.power.rows', 'rows')}
-            </span>
-            <input
-              class="oasis-input"
-              style={{ width: '160px', padding: '4px 7px' }}
-              placeholder={t('oasis.preview.filterRows', 'Filter rows…')}
-              value={filterText}
-              onInput={(e) => handleFilterInput((e.target as HTMLInputElement).value)}
-            />
-          </div>
+        {spreadsheet && <div class="oasis-between">
           {sheets.length > 1 && (
-            <div class="oasis-row" style={{ gap: '4px', marginTop: '4px' }}>
+            <div class="oasis-row">
               {sheets.map((s, idx) => (
-                <button
-                  key={`${s.name}-${idx}`}
-                  type="button"
-                  class={`oasis-btn sm ${idx === sheetIndex ? 'primary' : ''}`}
-                  onClick={() => void openFile(selectedFile, filterText, idx, 60)}
-                >
-                  {s.name} ({s.totalRows})
-                </button>
+                <button key={idx} type="button" aria-pressed={idx === sheet}
+                  class={`oasis-btn sm ${idx === sheet ? 'primary' : ''}`}
+                  onClick={() => open(selected, query, idx)}>{s.name}</button>
               ))}
             </div>
           )}
-          {sheetCols.length === 0 || sheetRows.length === 0 ? (
-            <div class="oasis-muted" style={{ padding: '6px 0' }}>
-              {filterText
-                ? t('oasis.power.noRowsMatched', 'No rows matched "{filter}".', { filter: filterText })
-                : t('oasis.power.noRows', 'No rows to display.')}
-            </div>
-          ) : (
-            <>
-              <table class="oasis-table">
-                <thead>
-                  <tr>{sheetCols.slice(0, 10).map((c, i) => <th key={i}>{c}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {sheetRows.map((row, rIdx) => (
-                    <tr key={rIdx}>
-                      {row.slice(0, 10).map((cell, cIdx) => <td key={cIdx}>{String(cell ?? '')}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {hasMoreRows && (
-                <div class="oasis-between" style={{ paddingTop: '6px' }}>
-                  <span class="oasis-muted oasis-mono">{t('oasis.power.showingRows', 'Showing {shown} of {total} rows', { shown: sheetRows.length, total: totalRows })}</span>
-                  <button
-                    type="button"
-                    class="oasis-btn sm"
-                    onClick={() => void openFile(selectedFile, filterText, sheetIndex, rowLimit + 60)}
-                  >
-                    {t('oasis.power.showMoreRows', 'Show more rows')}
-                  </button>
+          <input class="oasis-input" style={{ flex: '1 1 148px' }} type="search"
+            aria-label={t('oasis.preview.filterRows')} placeholder={t('oasis.preview.filterRows')} value={query}
+            onInput={(e) => open(selected, e.currentTarget.value, sheet, 0, true)} />
+        </div>}
+        {loading ? <span class="oasis-muted" role="status" aria-busy="true">{t('oasis.status.waiting')}…</span>
+          : error ? <div class="oasis-between">
+            <span class="oasis-error" role="alert">{error}</span>
+            <button type="button" class="oasis-btn sm" onClick={() => open(selected, query, sheet, offset)}>
+              {t('oasis.action.refresh')}
+            </button>
+          </div> : text ? <pre class="oasis-recap-pre">{text}</pre>
+            : spreadsheet && page && (
+              <>
+                {rows.length ? (
+                  <div class="oasis-sheet" key={revision.current} role="region" aria-label={range} tabIndex={0}>
+                    <table class="oasis-table">
+                      <thead><tr>
+                        <th class="oasis-row-number" scope="col">#</th>
+                        {page.columns?.map((c, i) => <th key={i} scope="col">{c}</th>)}
+                      </tr></thead>
+                      <tbody>
+                        {rows.map((row, i) => (
+                          <tr key={i}>
+                            <th class="oasis-row-number" scope="row">{offset + i + 1}</th>
+                            {row.map((cell, j) => <td key={j}>{String(cell ?? '')}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <div class="oasis-muted">{query ? t('oasis.power.noRowsMatched', undefined, { filter: query }) : t('oasis.power.noRows')}</div>}
+                <div class="oasis-between">
+                  {rows.length > 0 && <span class="oasis-muted" aria-live="polite">{range}</span>}
+                  {(offset > 0 || total > PAGE_SIZE) && (
+                    <div class="oasis-row">
+                      <button type="button" class="oasis-btn sm" disabled={offset === 0}
+                        onClick={() => open(selected, query, sheet, Math.max(0, offset - PAGE_SIZE))}>{t('oasis.action.prev')}</button>
+                      <button type="button" class="oasis-btn sm" disabled={!rows.length || offset + rows.length >= total}
+                        onClick={() => open(selected, query, sheet, offset + PAGE_SIZE)}>{t('oasis.action.next')}</button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-
-      {docxText && (
-        <pre class="oasis-item box oasis-mono" style={{ maxHeight: '220px', overflowY: 'auto', whiteSpace: 'pre-wrap', fontSize: '11px', margin: 0 }}>
-          {docxText}
-        </pre>
-      )}
-
-      <div class="oasis-item box">
-        <strong style={{ fontSize: '11.5px' }}>{t('oasis.power.localHtmlTitle', 'Sandboxed Local HTML Preview (127.0.0.1 Token Jail)')}</strong>
+              </>
+            )}
+      </section>
+      {snapshot.preview.localHtmlEnabled && <section class="oasis-card">
+        <h3>{t('oasis.power.localHtmlTitle')}</h3>
         <div class="oasis-row">
-          <input
-            class="oasis-input"
-            style={{ flex: 1, minWidth: '160px' }}
-            placeholder="/absolute/path/to/report.html"
-            value={htmlPath}
-            onInput={(e) => setHtmlPath((e.target as HTMLInputElement).value)}
-          />
-          <button type="button" class="oasis-btn sm" onClick={() => void launchHtml()}>{t('oasis.power.createJailedLink', 'Create Jailed Link')}</button>
+          <input class="oasis-input" style={{ flex: '1 1 180px' }} readOnly={Boolean(link)} disabled={html.busy}
+            aria-label={t('oasis.power.localHtmlTitle')} placeholder="/absolute/path/to/report.html"
+            value={htmlPath} onInput={(e) => setHtmlPath(e.currentTarget.value)} />
+          {!link ? (
+            <button type="button" class="oasis-btn sm" disabled={html.busy || !htmlPath.trim()}
+              onClick={() => void launchHtml()}>{t('oasis.power.createJailedLink')}</button>
+          ) : <>
+            <a class="oasis-btn sm primary" href={link.url} target="_blank" rel="noreferrer">{t('oasis.power.openPreview')}</a>
+            <button type="button" class="oasis-btn sm danger" disabled={html.busy}
+              onClick={() => link.token ? void revokeHtml() : setLink(null)}>
+              {t(link.token ? 'oasis.power.revokePreview' : 'oasis.action.close')}
+            </button>
+          </>}
         </div>
-        {jailUrl && (
-          <div class="oasis-between oasis-mono" style={{ fontSize: '11px' }}>
-            <span class="oasis-truncate">{jailUrl}</span>
-            <div class="oasis-row" style={{ gap: '4px' }}>
-              <a class="oasis-btn sm primary" href={jailUrl} target="_blank" rel="noreferrer">{t('oasis.power.openPreview', 'Open Preview')}</a>
-              {jailToken && (
-                <button type="button" class="oasis-btn sm danger" onClick={() => void revokeHtml()}>
-                  {t('oasis.power.revokePreview', 'Revoke')}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
+      </section>}
+    </>
   );
 }

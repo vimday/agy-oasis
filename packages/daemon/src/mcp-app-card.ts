@@ -142,7 +142,7 @@ export function renderOasisMcpAppHtml(): string {
       const items = [
         { label: 'Scene', val: scene },
         { label: 'Sessions', val: String(d.activeSessions ?? 0) },
-        { label: 'Focus Today', val: (d.focusMinutes ?? 0) + 'm' },
+        { label: 'Focus Today', val: d.focusEnabled === false ? 'Off' : (d.focusMinutes ?? 0) + 'm' },
         { label: 'Packs', val: String(d.packCount ?? 0) }
       ];
       for (const item of items) {

@@ -108,7 +108,10 @@ test('a connected sidecar reloads the committed setting once, without replaying 
     await daemon.handleAuthenticatedRoute({ method }, response, url, {
       settings, scheduleBroadcastDiff() {}, broadcastStage() {},
       buildSnapshot: () => ({
-        sessions: [], quota: { fiveHourRemaining: null, sevenDayRemaining: 0 },
+        sessions: [
+          { conversationId: 'current', source: 'app', orbState: 'solving', updatedAt: Date.now(), ctxPercent: 0, contextKnown: false },
+          { conversationId: 'past', source: 'cli', orbState: 'idle', updatedAt: Date.now() - 99999, ctxPercent: 82 },
+        ], quota: { fiveHourRemaining: null, sevenDayRemaining: 0 },
         chronometer: { todayMinutes: 16, dailyGoalMinutes: 90, terrariumStage: 2 },
       }),
     });
@@ -121,6 +124,9 @@ test('a connected sidecar reloads the committed setting once, without replaying 
     const status = await json('status');
     assert.equal(status.daemonPort, sidecar.port);
     assert.equal(status.focusMinutes, 16);
+    assert.equal(status.ctxPct, null);
+    assert.equal(status.activeSessions, 1);
+    assert.equal(status.terrariumTier, 'sprout');
     assert.equal(status.quota5hPct, null);
     assert.equal(status.quota7dPct, 0);
   } finally {
@@ -258,4 +264,124 @@ test('live TUI reports action failures and cleans up input without leaking a tim
   await assert.rejects(done, /storage offline/);
   assert.equal(terminal.stdin.isRaw, false);
   assert.equal(terminal.stdin.listenerCount('data'), 0);
+});
+
+test('usage ranks costs by model or source with calendar and rolling windows', async (t) => {
+  const { env, paths, run, json } = fixture(t);
+  const db = new store.OasisDb({ dbPath: paths.dbPath });
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  try {
+    db.upsertRequestEvents([
+      ['a', 'cli', 'Gemini Neon (High)', 1, +day],
+      ['b', 'cli', 'Gemini Neon (Low)', 2, +day],
+      ['c', 'cli', 'Model B', 8, +day],
+      ['d', 'orca', 'Model B', 15, +day],
+      ['e', 'app', 'Yesterday', 45, +day - 1],
+      ['f', 'cli', 'Future', 40, +day + 2 * 86400000],
+    ].map(([id, source, model, costUsd, timestampMs]) => ({
+      id, source, model, costUsd, timestampMs, conversationId: id, inputTokens: 10, outputTokens: 20, cacheReadTokens: 10,
+    })));
+  } finally { db.close(); }
+  const models = await json('usage', '--source=cli', '--today', '--by', 'model');
+  assert.equal(models.requests, 3);
+  assert.equal(models.costUsd, 11);
+  assert.equal(models.startMs, +day);
+  assert.equal(models.cacheHitPct, 50);
+  assert.deepEqual(models.bySource, { cli: 3 });
+  assert.deepEqual(models.breakdown.map((r) => [r.key, r.requests, r.costUsd]), [['model-b', 1, 8], ['gemini-neon', 2, 3]]);
+  const bySource = await json('usage', '--by=source', '--today');
+  assert.deepEqual(bySource.breakdown.map((r) => r.key), ['orca', 'cli']);
+  assert.equal(bySource.costUsd, 26);
+  assert.equal((await json('recap')).costUsdToday, bySource.costUsd);
+  assert.equal((await json('usage', '--days', '2')).costUsd, 71);
+  const wide = (await run('usage', '--by=model', '--today')).out;
+  assert.match(wide, /Model +Reqs +Tokens +Est. cost/);
+  assert.match(wide, /model-b +2 +80 +\$23.00/);
+  assert.doesNotMatch(wide, /yesterday|future/);
+  env.COLUMNS = '29';
+  const narrow = (await run('usage', '--by', 'source', '--today')).out;
+  assert.ok(narrow.split('\n\n')[1].split('\n').every((line) => line.length <= 29));
+  assert.match((await run('usage', '--source', 'ssh')).out, /No requests from ssh/);
+  const settingsDb = new store.OasisDb({ dbPath: paths.dbPath });
+  try {
+    const settings = new store.SettingsStore({ db: settingsDb, configPath: paths.configPath });
+    settings.updateConfig({ telemetry: { includeAcp: false } });
+    assert.equal((await json('usage', '--today')).costUsd, 11);
+    assert.equal((await json('recap')).costUsdToday, 11);
+    settings.updateConfig({ telemetry: { includeCli: false } });
+    assert.equal((await json('usage', '--source', 'cli')).requests, 0);
+    assert.equal((await json('recap')).requestsToday, 0);
+    settings.updateConfig({ telemetry: { enabled: false } });
+    assert.equal((await json('usage')).requests, 0);
+    assert.equal((await json('journal')).entries.length, 0);
+    assert.equal((await json('recap')).focusMinutes, 0);
+  } finally { settingsDb.close(); }
+});
+
+test('bad usage options fail before opening the database', async (t) => {
+  const { paths, run } = fixture(t);
+  for (const args of [
+    ['--today', '--days=2'], ['--source', 'bad'], ['--by'], ['--by=cost'], ['--source', '--json'],
+    ['--source', 'cli', '--source=app'], ['--by', 'source', '--by=model'],
+  ]) assert.equal((await run('usage', ...args)).code, 1, args.join(' '));
+  assert.match((await run('usage', '--help')).out, /--today.*--source.*--by/);
+  assert.equal(fs.existsSync(paths.oasisHome), false);
+});
+
+test('status and terminal distinguish idle, waiting, continuing and hidden telemetry', async (t) => {
+  const { paths, json, run } = fixture(t);
+  const db = new store.OasisDb({ dbPath: paths.dbPath });
+  try {
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+    const event = { tsMs: Date.now() - 500, conversationId: 'agent', eventName: 'Stop', toolName: 'my-tool' };
+    for (const [details, active, mode] of [
+      [{}, 0, 'idle'], [{ fullyIdle: false }, 1, 'waiting'], [{ continuationActive: true }, 1, 'working'],
+      [{ terminationReason: 'USER_CANCELED', fullyIdle: false }, 0, 'idle'],
+    ]) {
+      db.insertHookEvent({ ...event, ...details });
+      const status = await json('status');
+      assert.equal(status.orbState, mode);
+      assert.equal(status.activeSessions, active);
+      assert.equal(status.ctxPct, null);
+    }
+    settings.updateConfig({ telemetry: { focusChronometer: false } });
+    assert.equal((await json('status')).focusEnabled, false);
+    settings.updateConfig({ telemetry: { enabled: false } });
+    const status = await json('status');
+    assert.equal(status.telemetryEnabled, false);
+    assert.equal(status.state, 'idle');
+    const out = (await run('tui', '--once')).out;
+    assert.match(out, /Telemetry +Off/);
+    assert.doesNotMatch(out, /my-tool|Recent activity|Start a chat/);
+  } finally { db.close(); }
+});
+
+test('usage and recap distinguish zero charges from unpriced requests and partial totals', async (t) => {
+  const { paths, run, json } = fixture(t);
+  const db = new store.OasisDb({ dbPath: paths.dbPath });
+  const timestampMs = Date.now();
+  try {
+    db.upsertRequestEvents([
+      ['free', 'app', 'Explicit Zero', 0], ['unknown', 'cli', 'Unknown Model', null],
+      ['paid', 'app', 'Partial Price', 3], ['missing', 'app', 'Partial Price', null],
+      ['missing2', 'app', 'Partial Price', null],
+    ].map(([id, source, model, costUsd]) => ({
+      id, source, model, costUsd, timestampMs, conversationId: id, inputTokens: 10, outputTokens: 20, cacheReadTokens: 10,
+    })));
+  } finally { db.close(); }
+  const usage = await json('usage', '--today', '--by=model');
+  assert.equal(usage.unpricedRequests, 3);
+  assert.equal(usage.costUsd, 3);
+  assert.equal(usage.breakdown.find((r) => r.key === 'partial-price').unpricedRequests, 2);
+  assert.equal(usage.bySourceDetailed.find((r) => r.key === 'app').unpricedRequests, 2);
+  const recap = await json('recap');
+  assert.equal(recap.unpricedRequests, 3);
+  assert.match(recap.markdown, /≥ \$3\.00 USD ref · 3 unpriced/);
+  assert.match(recap.markdown, /explicit-zero.*\$0\.00/);
+  assert.match(recap.markdown, /unknown-model.*—/);
+  assert.match(recap.markdown, /partial-price.*≥ \$3\.00/);
+  const onlyUnknown = (await run('usage', '--source=cli', '--today', '--by=model')).out;
+  assert.match(onlyUnknown, /1 unpriced/);
+  assert.doesNotMatch(onlyUnknown, /\$0/);
 });

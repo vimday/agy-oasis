@@ -46,7 +46,8 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
   const melodyTrack = sensory?.pianoMelodyTrack ?? 'nocturne';
   const melodyLoop = sensory?.pianoMelodyLoop ?? 'repeat';
   const nativeAvail = Boolean(sensory?.nativeAudioAvailable);
-  const silent = snapshot.muted || snapshot.voice === 'off';
+  const suppressed = Boolean(sensory?.screenMirrored);
+  const silent = suppressed || snapshot.muted || snapshot.voice === 'off';
   const contextPct = snapshot.sessions[0]?.ctxPercent ?? 0;
   const keyboard = pianoMode === 'piano' || pianoMode === 'off';
   const [draftVolume, setDraftVolume] = useState<number | null>(null);
@@ -91,7 +92,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
     sequence.setTrack(melodyTrack);
     sequence.setLoopMode(melodyLoop);
     setProgress(sequence.getProgress());
-  }, [melodyTrack, melodyLoop, typingMode, snapshot.scene, silent]);
+  }, [melodyTrack, melodyLoop, typingMode, snapshot.scene, silent, suppressed]);
 
   useEffect(() => {
     sequence.setOnTrackAdvance((nextTrack) => onSensoryChangeRef.current({ pianoMelodyTrack: nextTrack }));
@@ -171,6 +172,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
   };
 
   const togglePreview = () => {
+    if (suppressed) return;
     if (sequence.isPreviewing()) { stopPreview(); return; }
     if (typingMode === 'keymap') {
       const notes = [60, 64, 67, 74].map((midi, i) => ({ midi: quantizeMidiToScale(midi, scale), delayMs: i * 42 }));
@@ -255,7 +257,7 @@ export function PianoPlayground({ snapshot, isDark, tokens, onVoiceChange, onSen
             </select>
           </label>
         )}
-        <button type="button" class="oasis-btn primary oasis-stage-listen" onClick={togglePreview}>
+        <button type="button" class="oasis-btn primary oasis-stage-listen" disabled={suppressed} onClick={togglePreview}>
           {previewStep === null ? <IconPlay /> : <svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" /></svg>}
           {t(!isMelody ? 'oasis.piano.chord' : previewStep === null ? 'oasis.piano.preview' : 'oasis.piano.stopPreview')}
         </button>

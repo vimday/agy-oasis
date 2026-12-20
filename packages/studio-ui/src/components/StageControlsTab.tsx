@@ -138,7 +138,8 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
   const current = sensory?.activeEntityPackId;
   const currentPack = custom.find((pack) => pack.id === current);
   const builtinId = currentPack ? null : builtins.find((entry) => entry.id === current)?.id ?? 'builtin:nyx';
-  const muted = snapshot.muted || snapshot.voice === 'off';
+  const suppressed = Boolean(sensory?.screenMirrored);
+  const muted = suppressed || snapshot.muted || snapshot.voice === 'off';
 
   return (
     <div class="oasis-col oasis-stage-controls">
@@ -159,9 +160,9 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
             </button>
           ))}
         </div>
-        <button type="button" class="oasis-btn" onClick={() => save(toggleStageSound(snapshot))}>
+        <button type="button" class="oasis-btn" disabled={suppressed} onClick={() => save(toggleStageSound(snapshot))}>
           {muted ? <IconMute /> : <IconVolume />}
-          {muted ? t('oasis.audio.unmute') : t('oasis.audio.mute')}
+          {t(suppressed ? 'oasis.pill.autoZen' : muted ? 'oasis.audio.unmute' : 'oasis.audio.mute')}
         </button>
       </div>
 
@@ -169,7 +170,11 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
         snapshot={snapshot}
         isDark={isDark}
         tokens={tokens}
-        onVoiceChange={(voice) => save(voice === 'grand' ? { voice, nativeAudioBridge: true } : { voice })}
+        onVoiceChange={(voice) => save({
+          voice,
+          ...(snapshot.voice === 'off' && !snapshot.muted && { muted: true }),
+          ...(voice === 'grand' && { nativeAudioBridge: true }),
+        })}
         onSensoryChange={save}
         onError={setError}
         t={t}
@@ -178,7 +183,7 @@ export function StageControlsTab({ snapshot, onLocalPatch, isDark, tokens, t }: 
       <section class="oasis-card">
         <div class="oasis-card-head">
           <h3>{t('oasis.stage.livingStage')}</h3>
-          <div class="oasis-seg" role="group" aria-label={t('oasis.atelier.entityMode')} style={{ flexWrap: 'nowrap', maxWidth: '100%' }}>
+          <div class="oasis-seg" role="group" aria-label={t('oasis.atelier.entityMode')} style={{ flexWrap: 'nowrap', maxWidth: '100%', overflowX: 'auto' }}>
             {ENTITY_MODES.map((mode) => (
               <button key={mode.id} type="button" aria-pressed={entityMode === mode.id}
                 data-active={String(entityMode === mode.id)} style={{ padding: '4px 7px', whiteSpace: 'nowrap' }} onClick={() => save({ entityMode: mode.id })}>

@@ -1,12 +1,12 @@
 import {
-  getOasisPaths, type OasisPathEnv, type QuotaSnapshot, type RulesPack,
-  type SensoryConfig, type ServerInfo,
+  getOasisPaths, HookEventNameSchema, OASIS_HOOK_SCHEMA_VERSION, type OasisPathEnv, type QuotaSnapshot, type RulesPack,
+  type SensoryConfig, type ServerInfo, type TelemetryConfig,
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import {
   FocusChronometer, hasExpiredResetWindow, OfficialQuotaService, TelemetryAggregator,
 } from '@agy-oasis/telemetry';
-import { HookReceiver, readLiveServerInfo, type buildStudioSnapshot } from '@agy-oasis/daemon';
+import { HookReceiver, isSessionActive, orbModeForHook, readLiveServerInfo, type buildStudioSnapshot } from '@agy-oasis/daemon';
 import type { TuiState } from './tui.js';
 
 type Env = OasisPathEnv & NodeJS.ProcessEnv;
@@ -19,7 +19,7 @@ export interface CliIo {
   terminal?: NodeJS.WriteStream;
 }
 
-const TERRARIUM_STAGE = { seed: 1, sprout: 2, grove: 3, canopy: 4, sanctuary: 5 };
+const TERRARIUM_TIERS = ['seed', 'sprout', 'grove', 'canopy', 'sanctuary'] as const;
 
 export function localDateKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -40,11 +40,19 @@ export function openCliContext(env: Env) {
     const rulesEngine = new RulesEngine();
     rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules'));
     const receiver = new HookReceiver({ paths, db, settings, rulesEngine, enableSocket: false });
-    if (!readLiveServerInfo(env)) receiver.drainSpool();
-    const aggregator = new TelemetryAggregator({ db, env });
+    const { telemetry } = settings.getConfig();
+    if (telemetry.enabled && !readLiveServerInfo(env)) receiver.drainSpool();
+    let aggregator: TelemetryAggregator | undefined;
     const quotaService = new OfficialQuotaService({ db, timeoutMs: 1500 });
     const chronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
-    return { db, settings, packs, receiver, aggregator, quotaService, chronometer, lastScanMs: 0 };
+    return {
+      db, settings, packs, receiver, quotaService, chronometer, lastScanMs: 0,
+      // A connected monitor already has a snapshot. Avoid hydrating all local scan watermarks.
+      get aggregator() {
+        const { includeCli, includeAcp, extraAcpDirs } = settings.getConfig().telemetry;
+        return aggregator ??= new TelemetryAggregator({ db, env, includeCli, includeAcp, extraAcpDirs });
+      },
+    };
   } catch (error) {
     db.close();
     throw error;
@@ -54,9 +62,11 @@ export function openCliContext(env: Env) {
 type CliContext = ReturnType<typeof openCliContext>;
 
 export function syncTelemetryAndFocus(ctx: CliContext): void {
+  const { telemetry } = ctx.settings.getConfig();
+  if (!telemetry.enabled) return;
   try {
-    ctx.aggregator.scanIncremental();
-    ctx.chronometer.seedFromDatabase();
+    ctx.aggregator.scanIncremental({ sources: telemetry });
+    if (telemetry.focusChronometer) ctx.chronometer.seedFromDatabase(telemetry);
   } catch {
     // A busy host database should not prevent displaying existing local data.
   }
@@ -133,44 +143,93 @@ function percentage(fraction: number | null | undefined) {
   return fraction != null && Number.isFinite(fraction) ? Math.round(fraction * 100) : null;
 }
 
-export async function readMonitor(ctx: CliContext, env: Env) {
+export function visibleSource(source: string, cfg: TelemetryConfig): boolean {
+  return cfg.enabled && (source === 'app' || (source === 'cli' ? cfg.includeCli : cfg.includeAcp));
+}
+
+interface MonitorSession {
+  conversationId: string;
+  ctxPercent: number | null;
+  orbState: string;
+  updatedAt: number;
+}
+
+function currentActivity(
+  sessions: MonitorSession[], hooks: ReturnType<OasisDb['listHookEvents']>, nowMs: number,
+) {
+  const recent = nowMs - 5 * 60_000;
+  const ordered = new Map(sessions.map((s) => [s.conversationId, s]));
+  // Newest per conversation wins. Equal timestamps use insertion order.
+  for (const hook of hooks) {
+    const id = hook.conversationId;
+    if (!id || hook.tsMs < recent || hook.tsMs > nowMs) continue;
+    const prev = ordered.get(id);
+    if (prev && prev.updatedAt >= hook.tsMs) continue;
+    const event = HookEventNameSchema.safeParse(hook.eventName);
+    if (!event.success) continue;
+    const mode = orbModeForHook({
+      v: OASIS_HOOK_SCHEMA_VERSION, hookEventName: event.data, tsMs: hook.tsMs,
+      toolName: hook.toolName, error: hook.errorText, terminationReason: hook.terminationReason,
+      continuationActive: hook.continuationActive ?? undefined, fullyIdle: hook.fullyIdle ?? undefined,
+    });
+    ordered.set(id, {
+      conversationId: id, updatedAt: hook.tsMs, ctxPercent: prev?.ctxPercent ?? null,
+      orbState: !isSessionActive(mode) ? 'idle' : mode === 'breathing' ? 'waiting' : mode,
+    });
+  }
+  const active = [...ordered.values()].filter((s) =>
+    s.orbState !== 'idle' && s.updatedAt >= recent && s.updatedAt <= nowMs,
+  ).sort((a, b) => b.updatedAt - a.updatedAt);
+  const current = active[0] ?? sessions[0];
+  return {
+    activeSessions: active.length, orbState: active[0]?.orbState ?? 'idle',
+    ctxPct: current?.ctxPercent ?? null,
+  };
+}
+
+export async function readMonitor(ctx: CliContext, env: Env, interactive = false) {
   const live = readLiveServerInfo(env);
   const snapshot = await fetchSnapshot(live);
-  if (!snapshot) {
+  const cfg = ctx.settings.getConfig();
+  const telemetryEnabled = cfg.telemetry.enabled && snapshot?.telemetryEnabled !== false;
+  const focusEnabled = telemetryEnabled && cfg.telemetry.focusChronometer && snapshot?.focusEnabled !== false;
+  if (!snapshot && telemetryEnabled) {
     const drained = ctx.receiver.drainSpool();
     if (drained || Date.now() - ctx.lastScanMs >= 15_000) syncTelemetryAndFocus(ctx);
   }
-  const cfg = ctx.settings.getConfig();
-  const journal = ctx.chronometer.getJournalStats(localDateKey());
-  const hooks = ctx.db.listHookEvents(6);
-  const quota = snapshot ? null : await resolveQuotaSnapshot(ctx.quotaService, env);
-  const sessions = snapshot?.sessions ?? ctx.aggregator.toConversationMetricsList().map((s) => ({
-    ctxPercent: s.context.usagePct, orbState: s.orbMode, conversationId: s.conversationId, updatedAt: s.updatedAt,
-  }));
-  const recent = Date.now() - 5 * 60_000;
-  const activeSessions = sessions.filter((s) => s.orbState !== 'idle' && s.updatedAt >= recent);
-  const active = new Set(activeSessions.map((s) => s.conversationId));
-  if (!snapshot) {
-    for (const hook of [...hooks].reverse()) {
-      if (!hook.conversationId || hook.tsMs < recent) continue;
-      if (hook.eventName === 'Stop') active.delete(hook.conversationId);
-      else active.add(hook.conversationId);
-    }
-  }
+  const quota = snapshot || !telemetryEnabled ? null : await resolveQuotaSnapshot(ctx.quotaService, env);
+  const now = new Date();
+  const today = localDateKey(now);
+  const focus = focusEnabled ? snapshot?.chronometer : null;
+  // The live TUI only displays today's progress. Streak history is needed for status only.
+  const journal = focusEnabled && !focus
+    ? ctx.chronometer.getJournalStats(today, now, interactive ? ctx.db.listFocusDaily(today) : undefined)
+    : undefined;
+  const hooks = telemetryEnabled ? ctx.db.listHookEvents(snapshot ? 6 : 64)
+    .filter((h) => h.tsMs <= +now && (cfg.telemetry.includeCli || h.raw?.source !== 'cli'))
+    .sort((a, b) => b.tsMs - a.tsMs || (b.id ?? 0) - (a.id ?? 0)) : [];
+  const sessions: MonitorSession[] = !telemetryEnabled ? [] : snapshot
+    ? snapshot.sessions.filter((s) => visibleSource(s.source, cfg.telemetry)).map((s) => ({
+      ...s, ctxPercent: s.contextKnown === false ? null : s.ctxPercent,
+    }))
+    : ctx.aggregator.toConversationMetricsList().filter((s) => visibleSource(s.source, cfg.telemetry)).map((s) => ({
+      ctxPercent: s.context.totalTokens ? s.context.usagePct : null, conversationId: s.conversationId,
+      orbState: isSessionActive(s.orbMode) ? s.orbMode : 'idle', updatedAt: s.updatedAt,
+    }));
+  const terrariumTier = TERRARIUM_TIERS[(focus?.terrariumStage ?? 0) - 1] ?? journal?.terrariumTier ?? 'seed';
   const state: TuiState = {
     scene: cfg.scene, muted: isSilent(cfg.sensory), daemonAlive: Boolean(snapshot),
-    orbState: active.size ? (snapshot ? activeSessions[0].orbState : 'working') : 'idle',
-    ctxPct: activeSessions[0]?.ctxPercent ?? sessions[0]?.ctxPercent ?? null,
-    quota5hPct: percentage(snapshot ? snapshot.quota.fiveHourRemaining : quota?.primary5h?.remainingFraction),
-    quota7dPct: percentage(snapshot ? snapshot.quota.sevenDayRemaining : quota?.primary7d?.remainingFraction),
-    activeSessions: active.size,
-    focusMinutes: snapshot?.chronometer.todayMinutes ?? Math.round(journal.activeMinutes),
-    dailyGoalMinutes: snapshot?.chronometer.dailyGoalMinutes ?? cfg.telemetry.dailyGoalMinutes,
-    terrariumStage: snapshot?.chronometer.terrariumStage ?? TERRARIUM_STAGE[journal.terrariumTier],
-    recentEvents: hooks.map((h) => ({ event: h.eventName, tool: h.toolName || undefined, ts: h.tsMs })),
+    telemetryEnabled, focusEnabled,
+    ...currentActivity(sessions, snapshot ? [] : hooks, +now),
+    quota5hPct: telemetryEnabled ? percentage(snapshot ? snapshot.quota.fiveHourRemaining : quota?.primary5h?.remainingFraction) : null,
+    quota7dPct: telemetryEnabled ? percentage(snapshot ? snapshot.quota.sevenDayRemaining : quota?.primary7d?.remainingFraction) : null,
+    focusMinutes: focus?.todayMinutes ?? Math.round(journal?.activeMinutes ?? 0),
+    dailyGoalMinutes: focus?.dailyGoalMinutes ?? cfg.telemetry.dailyGoalMinutes,
+    terrariumStage: TERRARIUM_TIERS.indexOf(terrariumTier) + 1,
+    recentEvents: hooks.slice(0, 6).map((h) => ({ event: h.eventName, tool: h.toolName || undefined, ts: h.tsMs })),
   };
   return {
     state, muted: cfg.sensory.muted, daemonPort: snapshot ? live?.port ?? null : null,
-    streakDays: snapshot?.chronometer.streakDays ?? journal.streakDays, terrariumTier: journal.terrariumTier,
+    streakDays: focus?.streakDays ?? journal?.streakDays ?? 0, terrariumTier,
   };
 }

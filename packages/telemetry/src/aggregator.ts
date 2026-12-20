@@ -43,6 +43,8 @@ export interface AggregatorScanStats {
   scannedAtMs: number;
 }
 
+type SourcePreferences = Pick<DiscoverSourcesOptions, 'includeCli' | 'includeAcp' | 'extraAcpDirs'>;
+
 export interface TelemetryAggregatorOptions extends DiscoverSourcesOptions {
   db?: OasisDb | null;
   maxScanStageBytes?: number;
@@ -90,8 +92,11 @@ export class TelemetryAggregator {
     }
   }
 
-  discoverSources(): DiscoveredUsageSource[] {
-    this.lastSources = discoverAllUsageSources(this.options);
+  discoverSources(sources?: SourcePreferences): DiscoveredUsageSource[] {
+    const { includeCli, includeAcp, extraAcpDirs } = sources ?? this.options;
+    this.lastSources = discoverAllUsageSources({
+      ...this.options, includeCli, includeAcp, extraAcpDirs: includeAcp === false ? [] : extraAcpDirs,
+    });
     return this.lastSources;
   }
 
@@ -114,9 +119,9 @@ export class TelemetryAggregator {
    * are skipped with zero SQLite opens (`0` I/O overhead on steady state) while keeping hydrated
    * conversation summaries intact across restarts.
    */
-  scanIncremental(options: { force?: boolean; accountEmail?: string; nowMs?: number } = {}): AggregatorScanStats {
+  scanIncremental(options: { force?: boolean; accountEmail?: string; nowMs?: number; sources?: SourcePreferences } = {}): AggregatorScanStats {
     const nowMs = options.nowMs ?? Date.now();
-    const sources = this.discoverSources();
+    const sources = this.discoverSources(options.sources);
     this.summaryRows = readConversationSummaries(sources.map((s) => s.dataDir));
     const stageBudget: StageBudget = {
       remainingBytes: this.options.maxScanStageBytes ?? DEFAULT_MAX_SCAN_STAGE_BYTES,

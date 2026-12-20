@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
+import { usePendingAction, checkResult } from './settings-actions.js';
 import { IconTrash } from './Icons.js';
 
 interface PowerAccountsProxySectionProps {
@@ -17,36 +18,23 @@ export function PowerAccountsProxySection({
   snapshot, onLocalPatch, onStatus, showAccounts, showProxy, t,
 }: PowerAccountsProxySectionProps) {
   const studioApi = useStudioApi();
+  const capture = usePendingAction();
+  const proxyAction = usePendingAction();
+  const accountConfig = usePendingAction();
   const [captureLabel, setCaptureLabel] = useState('');
   const [captureEmail, setCaptureEmail] = useState('');
-  const [proxyUrl, setProxyUrl] = useState(snapshot.proxy.url);
-  const [bypassList, setBypassList] = useState(snapshot.proxy.bypassList);
-  const [disableHttp2, setDisableHttp2] = useState(Boolean(snapshot.proxy.disableHttp2));
-  const [autoSwitch, setAutoSwitch] = useState(Boolean(snapshot.accountsAutoSwitch?.enabled));
-  const [thresholdPct, setThresholdPct] = useState(snapshot.accountsAutoSwitch?.thresholdPct ?? 10);
+  const [proxyDraft, setProxyDraft] = useState<Partial<Pick<StudioSnapshot['proxy'], 'url' | 'disableHttp2' | 'bypassList'>>>({});
+  const { url: proxyUrl, bypassList, disableHttp2 = false } = { ...snapshot.proxy, ...proxyDraft };
+  const [threshold, setThreshold] = useState<string | null>(null);
+  const autoSwitch = Boolean(snapshot.accountsAutoSwitch?.enabled);
+  const thresholdPct = threshold ?? String(snapshot.accountsAutoSwitch?.thresholdPct ?? 10);
   const [confirmDeleteAcctId, setConfirmDeleteAcctId] = useState<string | null>(null);
-
-  const proxyDirtyRef = useRef(false);
-  const acctDirtyRef = useRef(false);
-
-
-  useEffect(() => {
-    if (proxyDirtyRef.current) return;
-    setProxyUrl(snapshot.proxy.url);
-    setBypassList(snapshot.proxy.bypassList);
-    setDisableHttp2(Boolean(snapshot.proxy.disableHttp2));
-  }, [snapshot.proxy.url, snapshot.proxy.bypassList, snapshot.proxy.disableHttp2]);
-
-  useEffect(() => {
-    if (acctDirtyRef.current) return;
-    setAutoSwitch(Boolean(snapshot.accountsAutoSwitch?.enabled));
-    setThresholdPct(snapshot.accountsAutoSwitch?.thresholdPct ?? 10);
-  }, [snapshot.accountsAutoSwitch?.enabled, snapshot.accountsAutoSwitch?.thresholdPct]);
 
   const captureAccount = async () => {
     onStatus(t('oasis.power.capturingCredential', 'Capturing active OS credential…'));
     try {
       const res = await studioApi.captureAccount(captureLabel.trim() || undefined, captureEmail.trim() || undefined);
+      checkResult(res, t('oasis.power.captureFailed'));
       setCaptureLabel('');
       setCaptureEmail('');
       onStatus(res.ok ? t('oasis.power.capturedAccount', 'Captured active account into vault') : res.error ?? t('oasis.power.captureFailed', 'Capture failed'));
@@ -72,20 +60,20 @@ export function PowerAccountsProxySection({
     if (confirmDeleteAcctId !== id) { setConfirmDeleteAcctId(id); return; }
     setConfirmDeleteAcctId(null);
     try {
-      await studioApi.deleteAccount(id);
+      checkResult(await studioApi.deleteAccount(id), t('oasis.power.deleteFailed'));
       onStatus(t('oasis.power.removedAccount', 'Removed {label}', { label }));
     } catch (err) {
       onStatus(err instanceof Error ? err.message : t('oasis.power.deleteFailed', 'Delete failed'));
     }
   };
 
-  const commitAccountConfig = async (nextEnabled: boolean, rawPct: number) => {
-    const clamped = Math.max(1, Math.min(50, Math.round(rawPct || 10)));
-    acctDirtyRef.current = false;
-    setAutoSwitch(nextEnabled);
-    setThresholdPct(clamped);
+  const commitAccountConfig = async (nextEnabled: boolean) => {
+    const clamped = Math.max(1, Math.min(50, Math.round(Number(thresholdPct) || 10)));
     try {
-      await studioApi.updateAccountConfig({ autoSwitchEnabled: nextEnabled, autoSwitchThresholdPct: clamped });
+      checkResult(await studioApi.updateAccountConfig({
+        autoSwitchEnabled: nextEnabled, autoSwitchThresholdPct: clamped,
+      }), t('oasis.power.accountConfigFailed'));
+      setThreshold(null);
       onLocalPatch({
         accountsAutoSwitch: {
           enabled: nextEnabled,
@@ -101,19 +89,20 @@ export function PowerAccountsProxySection({
     }
   };
 
-  const saveProxy = async (enabled: boolean, nextDisableHttp2 = disableHttp2) => {
+  const saveProxy = async (enabled: boolean) => {
     const trimmed = proxyUrl.trim();
     if (enabled && !trimmed) { onStatus(t('oasis.power.proxyUrlRequired', 'Enter a proxy URL (e.g. http://127.0.0.1:7890) before saving.')); return; }
     try {
-      await studioApi.saveProxy({ enabled, url: trimmed, bypassList, disableHttp2: nextDisableHttp2 });
-      proxyDirtyRef.current = false;
+      checkResult(await studioApi.saveProxy({ enabled, url: trimmed, bypassList, disableHttp2 }),
+        t('oasis.power.proxySaveFailed'));
+      setProxyDraft({});
       onLocalPatch({
         proxy: {
           ...snapshot.proxy,
           enabled,
           url: enabled ? trimmed : '',
           bypassList,
-          disableHttp2: nextDisableHttp2,
+          disableHttp2,
           runtimeStatus: enabled ? 'pending-relaunch' : 'direct',
         },
       });
@@ -130,8 +119,7 @@ export function PowerAccountsProxySection({
       const d = res.data?.detected;
       if (d) {
         const nextUrl = `${d.mode}://${d.host}:${d.port}`;
-        proxyDirtyRef.current = true;
-        setProxyUrl(nextUrl);
+        setProxyDraft((current) => ({ ...current, url: nextUrl }));
         onStatus(t('oasis.power.detectedProxy', 'Detected {url} ({source})', { url: nextUrl, source: res.data?.source ?? 'system' }));
       } else {
         onStatus(t('oasis.power.noSystemProxy', 'No active system proxy detected'));
@@ -180,6 +168,7 @@ export function PowerAccountsProxySection({
             <input
               class="oasis-input"
               style={{ flex: 1, minWidth: '130px' }}
+              disabled={capture.busy} aria-label={t('oasis.power.aliasPlaceholder')}
               placeholder={t('oasis.power.aliasPlaceholder', 'Alias (e.g. Work / Personal)')}
               value={captureLabel}
               onInput={(e) => setCaptureLabel((e.target as HTMLInputElement).value)}
@@ -187,11 +176,12 @@ export function PowerAccountsProxySection({
             <input
               class="oasis-input"
               style={{ flex: 1, minWidth: '140px' }}
+              disabled={capture.busy} aria-label={t('oasis.power.emailOptional')}
               placeholder={t('oasis.power.emailOptional', 'Email (optional)')}
               value={captureEmail}
               onInput={(e) => setCaptureEmail((e.target as HTMLInputElement).value)}
             />
-            <button type="button" class="oasis-btn sm primary" onClick={() => void captureAccount()}>
+            <button type="button" class="oasis-btn sm primary" disabled={capture.busy} onClick={() => void capture.run(captureAccount)}>
               {t('oasis.power.captureAccount', 'Capture Current Account')}
             </button>
           </div>
@@ -234,16 +224,24 @@ export function PowerAccountsProxySection({
                   min="1"
                   max="50"
                   value={thresholdPct}
-                  onInput={(e) => { acctDirtyRef.current = true; setThresholdPct(Number((e.target as HTMLInputElement).value) || 10); }}
-                  onBlur={() => void commitAccountConfig(autoSwitch, thresholdPct)}
+                  disabled={accountConfig.busy}
+                  onInput={(e) => setThreshold(e.currentTarget.value)}
                 />
                 <button
                   type="button"
                   class={`oasis-btn sm ${autoSwitch ? 'primary' : ''}`}
-                  onClick={() => void commitAccountConfig(!autoSwitch, thresholdPct)}
+                  disabled={accountConfig.busy}
+                  aria-pressed={autoSwitch}
+                  onClick={() => void accountConfig.run(() => commitAccountConfig(!autoSwitch))}
                 >
                   {autoSwitch ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
                 </button>
+                {threshold !== null && <>
+                  <button type="button" class="oasis-btn sm primary" disabled={accountConfig.busy || !threshold}
+                    onClick={() => void accountConfig.run(() => commitAccountConfig(autoSwitch))}>{t('oasis.action.save')}</button>
+                  <button type="button" class="oasis-btn sm ghost" disabled={accountConfig.busy}
+                    onClick={() => setThreshold(null)}>{t('oasis.action.cancel')}</button>
+                </>}
               </div>
             </div>
           </div>
@@ -256,28 +254,39 @@ export function PowerAccountsProxySection({
             <h3>{t('oasis.power.proxy', 'Non-TUN Proxy')}</h3>
             <span class={`oasis-pill ${proxyPillTone}`}>{proxyStatusLabel}</span>
           </div>
-          <div class="oasis-grid-2x2">
-            <input class="oasis-input" placeholder="http://127.0.0.1:7890" value={proxyUrl} onInput={(e) => { proxyDirtyRef.current = true; setProxyUrl((e.target as HTMLInputElement).value); }} />
-            <input class="oasis-input" placeholder={t('oasis.power.bypassPlaceholder', 'Bypass (localhost,127.0.0.1)')} value={bypassList} onInput={(e) => { proxyDirtyRef.current = true; setBypassList((e.target as HTMLInputElement).value); }} />
-          </div>
-          <div class="oasis-row">
-            <button type="button" class="oasis-btn sm primary" onClick={() => void saveProxy(true)}>{t('oasis.action.save', 'Save')}</button>
-            <button type="button" class="oasis-btn sm" onClick={() => void saveProxy(false)}>{t('oasis.power.disable', 'Disable')}</button>
-            <button type="button" class="oasis-btn sm" onClick={() => void detectProxy()}>{t('oasis.power.autoDetect', 'Auto-Detect')}</button>
-            <button type="button" class="oasis-btn sm" onClick={() => void probeProxy()}>{t('oasis.power.proxyProbe', 'Probe')}</button>
-            <button
-              type="button"
-              class={`oasis-btn sm ${disableHttp2 ? 'primary' : ''}`}
-              onClick={() => {
-                const next = !disableHttp2;
-                setDisableHttp2(next);
-                if (snapshot.proxy.enabled && proxyUrl.trim()) void saveProxy(true, next);
-                else proxyDirtyRef.current = true;
-              }}
-            >
-              HTTP/2: {disableHttp2 ? t('oasis.state.off', 'Off') : t('oasis.power.auto', 'Auto')}
-            </button>
-          </div>
+          <fieldset class="oasis-settings-group" disabled={proxyAction.busy} aria-busy={proxyAction.busy}>
+            <div class="oasis-grid-2x2">
+              <label class="oasis-settings-field">{t('oasis.studio.proxy')} URL
+                <input class="oasis-input" placeholder="http://127.0.0.1:7890" value={proxyUrl}
+                  onInput={(e) => setProxyDraft({ ...proxyDraft, url: e.currentTarget.value })} />
+              </label>
+              <label class="oasis-settings-field">{t('oasis.power.bypassPlaceholder')}
+                <input class="oasis-input" value={bypassList}
+                  onInput={(e) => setProxyDraft({ ...proxyDraft, bypassList: e.currentTarget.value })} />
+              </label>
+            </div>
+            <div class="oasis-between">
+              <div class="oasis-row">
+                <button type="button" class="oasis-btn sm" onClick={() => void proxyAction.run(detectProxy)}>{t('oasis.power.autoDetect')}</button>
+                <button type="button" class="oasis-btn sm" disabled={!proxyUrl.trim()}
+                  onClick={() => void proxyAction.run(probeProxy)}>{t('oasis.power.proxyProbe')}</button>
+              </div>
+              <label class="oasis-switch">
+                <input type="checkbox" checked={!disableHttp2}
+                  onChange={(e) => setProxyDraft({ ...proxyDraft, disableHttp2: !e.currentTarget.checked })} />
+                <span class="oasis-switch-track" aria-hidden="true" />
+                <span>HTTP/2 · {t(disableHttp2 ? 'oasis.state.off' : 'oasis.power.auto')}</span>
+              </label>
+            </div>
+            <div class="oasis-row">
+              <button type="button" class="oasis-btn primary" disabled={!proxyUrl.trim()}
+                onClick={() => void proxyAction.run(() => saveProxy(true))}>{t('oasis.action.save')}</button>
+              {Object.keys(proxyDraft).length > 0 ?
+                <button type="button" class="oasis-btn ghost" onClick={() => setProxyDraft({})}>{t('oasis.action.cancel')}</button> :
+                snapshot.proxy.enabled && <button type="button" class="oasis-btn"
+                  onClick={() => void proxyAction.run(() => saveProxy(false))}>{t('oasis.power.disable')}</button>}
+            </div>
+          </fieldset>
         </section>
       )}
     </>

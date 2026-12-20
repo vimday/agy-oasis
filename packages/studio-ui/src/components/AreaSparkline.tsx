@@ -1,125 +1,118 @@
-import { useState } from 'preact/hooks';
+import { useId, useState } from 'preact/hooks';
+import type { TranslatorFn } from '../App.js';
+import type { RequestLogItem } from '../types.js';
 
-interface AreaSparklineProps {
-  id: string;
-  values: number[];
-  color: string;
-  unit: string;
-  maxHint?: number;
-  emptyLabel: string;
-  latestLabel: string;
+type Value = number | null;
+const W = 300, H = 72, pad = 5;
+
+// Both metrics share a request axis. Missing measurements break a line instead of moving later values left.
+export function sparkSegments(values: Value[], ceiling: number) {
+  const points = values.map((value, i) => ({
+    x: values.length === 1 ? W / 2 : pad + i / (values.length - 1) * (W - 2 * pad),
+    y: value === null ? null : H - pad - (value / ceiling) * (H - 2 * pad),
+  }));
+  const runs: { x: number; y: number }[][] = [];
+  points.forEach(({ x, y }, i) => {
+    if (y === null) return;
+    if (i === 0 || points[i - 1]?.y === null) runs.push([]);
+    runs.at(-1)!.push({ x, y });
+  });
+  return { points, runs };
 }
 
-export function AreaSparkline({
-  id,
-  values,
-  color,
-  unit,
-  maxHint,
-  emptyLabel,
-  latestLabel,
-}: AreaSparklineProps) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  if (values.length < 2) {
-    return <div class="oasis-muted" style={{ padding: '16px 0', textAlign: 'center' }}>{emptyLabel}</div>;
-  }
-
-  const w = 280;
-  const h = 74;
-  const padX = 4;
-  const padY = 6;
-  const max = Math.max(maxHint ?? 0, ...values, 1);
-  const pts = values.map((v, i) => ({
-    x: padX + (i / (values.length - 1)) * (w - padX * 2),
-    y: h - padY - (v / max) * (h - padY * 2),
-    v,
-  }));
-  const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const areaD = `${lineD} L${pts[pts.length - 1]!.x.toFixed(1)},${h - padY} L${pts[0]!.x.toFixed(1)},${h - padY} Z`;
-  const active = hoverIdx !== null ? pts[hoverIdx] : pts[pts.length - 1];
-  const dotLeftPct = active ? (active.x / w) * 100 : 100;
-  const dotTopPct = active ? (active.y / h) * 100 : 50;
-
+function AreaSparkline({ values, ceiling, title, unit, color, index, empty }: {
+  values: Value[]; ceiling: number; title: string; unit: string; color: string; index: number; empty: string;
+}) {
+  const id = useId();
+  const { points, runs } = sparkSegments(values, ceiling);
+  const cursor = points[index];
+  const value = values[index];
   return (
-    <div class="oasis-col" style={{ gap: '4px' }}>
-      <div class="oasis-between oasis-mono" style={{ fontSize: '11px', color: 'var(--oasis-fg2)' }}>
-        <span>{hoverIdx !== null ? `#${hoverIdx + 1}` : latestLabel}</span>
-        <strong style={{ color }}>{active ? `${active.v.toFixed(1)}${unit}` : '—'}</strong>
+    <div class="oasis-plot" style={{ '--series': color }}>
+      <div class="oasis-between">
+        <span>{title}</span>
+        <strong>{value == null ? '—' : value.toFixed(1) + unit}</strong>
       </div>
-      <div
-        style={{ position: 'relative', width: '100%', height: `${h}px`, cursor: 'crosshair' }}
-        onPointerMove={(e) => {
-          const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-          setHoverIdx(Math.round(ratio * (pts.length - 1)));
-        }}
-        onPointerLeave={() => setHoverIdx(null)}
-      >
-        <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block' }}>
+      {!runs.length ? <div class="oasis-no-metric">{empty}</div> :
+        <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id={`grad-${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color={color} stop-opacity="0.26" />
-              <stop offset="100%" stop-color={color} stop-opacity="0.01" />
+            <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+              <stop stop-color={color} stop-opacity=".2" />
+              <stop offset="1" stop-color={color} stop-opacity=".01" />
             </linearGradient>
           </defs>
-          {[0.25, 0.5, 0.75].map((g) => {
-            const gy = (padY + g * (h - padY * 2)).toFixed(1);
-            return (
-              <line
-                key={g}
-                x1={padX}
-                y1={gy}
-                x2={w - padX}
-                y2={gy}
-                stroke="var(--oasis-b1)"
-                stroke-width="1"
-                stroke-dasharray="3 3"
-                vector-effect="non-scaling-stroke"
-              />
-            );
+          {[5, H / 2, H - 5].map((y) => <path key={y} d={`M5 ${y}h290`} stroke="var(--oasis-b1)" stroke-dasharray="3 4" />)}
+          {runs.map((run) => {
+            const first = run[0], last = run.at(-1)!;
+            if (run.length === 1) return <circle key={first.x} cx={first.x} cy={first.y} r="2.3" fill={color} />;
+            const line = 'M' + run.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join('L');
+            return <g key={first.x}>
+              <path d={`${line} V${H - pad} H${first.x} Z`} fill={`url(#${id})`} />
+              <path d={line} fill="none" stroke={color} stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+            </g>;
           })}
-          <path d={areaD} fill={`url(#grad-${id})`} />
-          <path
-            d={lineD}
-            fill="none"
-            stroke={color}
-            stroke-width="1.8"
-            stroke-linejoin="round"
-            vector-effect="non-scaling-stroke"
-          />
-          {hoverIdx !== null && active && (
-            <line
-              x1={active.x}
-              y1={padY}
-              x2={active.x}
-              y2={h - padY}
-              stroke={color}
-              stroke-width="1"
-              stroke-dasharray="2 2"
-              opacity="0.55"
-              vector-effect="non-scaling-stroke"
-            />
-          )}
-        </svg>
-        {active && (
-          <span
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: `${dotLeftPct}%`,
-              top: `${dotTopPct}%`,
-              width: '7px',
-              height: '7px',
-              borderRadius: '50%',
-              background: color,
-              border: '1.5px solid var(--oasis-s1)',
-              boxShadow: `0 0 0 2px color-mix(in srgb, ${color} 22%, transparent)`,
-              transform: 'translate(-50%, -50%)',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-      </div>
+          <path d={`M${cursor.x} 3V69`} stroke={color} stroke-opacity=".55" stroke-dasharray="2 2" />
+          {cursor.y !== null && <circle cx={cursor.x} cy={cursor.y} r="3.6" stroke="var(--oasis-s1)" stroke-width="1.5" fill={color} />}
+        </svg>}
     </div>
+  );
+}
+
+export function RequestTrends({ rows, inspect, t }: {
+  rows: RequestLogItem[]; inspect: (id: string) => void; t: TranslatorFn;
+}) {
+  const [selected, select] = useState<string | null>(null);
+  const series = rows.slice(0, 32).reverse();
+  if (!series.length) return null;
+  const found = series.findIndex((r) => r.id === selected);
+  const index = found < 0 ? series.length - 1 : found;
+  const row = series[index];
+  const cache = series.map((r) => {
+    const total = r.cacheReadTokens + r.inputTokens;
+    return total ? 100 * r.cacheReadTokens / total : null;
+  });
+  const speed = series.map((r) => r.tps > 0 ? r.tps : null);
+  const empty = t('oasis.dashboard.awaiting');
+  const time = new Date(row.ts).toLocaleTimeString();
+  const order = (event: PointerEvent | MouseEvent) => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = (event.clientX - rect.left) / Math.max(1, rect.width);
+    const fraction = Math.max(0, Math.min(1, (x * W - pad) / (W - 2 * pad)));
+    return series[Math.round(fraction * (series.length - 1))];
+  };
+  return (
+    <section class="oasis-card oasis-trends">
+      <div class="oasis-between">
+        <span class="oasis-muted">{found < 0 && t('oasis.dashboard.latest') + ' · '}{time} · {row.source.toUpperCase()}</span>
+        <button class="oasis-btn ghost sm" type="button" onClick={() => inspect(row.id)}>{t('oasis.studio.inspect')} ↘</button>
+      </div>
+      <div class="oasis-plot-grid">
+        {(['cache', 'speed'] as const).map((key) => {
+          const isCache = key === 'cache';
+          const title = t(isCache ? 'oasis.dashboard.cacheCurve' : 'oasis.dashboard.speedCurve');
+          const values = isCache ? cache : speed;
+          const unit = isCache ? '%' : ' ' + t('oasis.time.speedUnit');
+          return <div key={key} role="slider" tabIndex={0} aria-label={title}
+            aria-valuemin={1} aria-valuemax={series.length} aria-valuenow={index + 1}
+            aria-valuetext={time + ' · ' + (values[index] == null ? '—' : values[index].toFixed(1) + unit)}
+            onPointerMove={(e) => { if (e.pointerType !== 'touch') select(order(e).id); }}
+            onClick={(e) => select(order(e).id)}
+            onKeyDown={(e) => {
+              const next: Record<string, number> = { ArrowLeft: index - 1, ArrowDown: index - 1,
+                ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: series.length - 1 };
+              if (e.key === 'Enter') { e.preventDefault(); inspect(row.id); }
+              else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); select(null); }
+              else if (Object.hasOwn(next, e.key)) {
+                e.preventDefault();
+                select(series[Math.min(series.length - 1, Math.max(0, next[e.key]))].id);
+              }
+            }}>
+            <AreaSparkline values={values} index={index} title={title} unit={unit} empty={empty}
+              ceiling={isCache ? 100 : Math.max(1, ...speed.map((n) => n ?? 0))}
+              color={isCache ? 'var(--oasis-accent)' : 'var(--oasis-week)'} />
+          </div>;
+        })}
+      </div>
+    </section>
   );
 }

@@ -10,9 +10,11 @@ import {
   type HookEventEnvelope,
   type OasisPaths,
   type ProgressOrbMode,
+  type TelemetryConfig,
 } from '@agy-oasis/protocol';
 import type { OasisDb, RulesEngine, SettingsStore, TriggeredRuleAction } from '@agy-oasis/store';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
+import { isSessionActive, orbModeForHook } from './session-state.js';
 import { SpoolTailer } from './spool-tailer.js';
 
 export interface LiveSessionTrack {
@@ -48,23 +50,6 @@ export interface HookReceiverOptions {
 
 const MAX_LINE_BYTES = 64 * 1024;
 const MAX_TRACKED_SESSIONS = 128;
-
-function orbModeForHook(envelope: HookEventEnvelope): ProgressOrbMode {
-  if (normalizeHookError(envelope.error)) return 'error';
-  switch (envelope.hookEventName) {
-    case 'SessionStart': return 'connecting';
-    case 'PreInvocation': return 'solving';
-    case 'PreToolUse': {
-      const tool = (envelope.toolCall?.name ?? envelope.toolName ?? '').toLowerCase();
-      if (tool.includes('search') || tool.includes('read') || tool.includes('grep')) return 'searching';
-      if (tool.includes('write') || tool.includes('edit')) return 'composing';
-      return 'working';
-    }
-    case 'PostToolUse': return 'working';
-    case 'PostInvocation': return 'composing';
-    case 'Stop': return envelope.fullyIdle ? 'idle' : 'breathing';
-  }
-}
 
 export function moodForOrbMode(mode: ProgressOrbMode): 'idle' | 'working' | 'awaiting' | 'happy' | 'error' | 'sleep' {
   if (mode === 'error') return 'error';
@@ -102,8 +87,13 @@ export class HookReceiver {
   getSocketPath(): string | null { return this.boundSocketPath; }
   getSpoolPendingCount(): number { return this.tailer.getPendingCount(); }
   getStats() { return { ingested: this.ingestedCount, dropped: this.droppedCount, activeSockets: this.activeSockets.size, liveSessions: this.sessions.size }; }
-  getLiveSessions(): LiveSessionTrack[] {
-    return [...this.sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+  getLiveSessions({ enabled, includeCli } = this.opts.settings.getConfig().telemetry): LiveSessionTrack[] {
+    if (!enabled) return [];
+    const cutoff = Date.now() - 5 * 60_000;
+    return [...this.sessions.values()]
+      .filter((s) => includeCli || s.source !== 'cli')
+      .map((s) => s.updatedAt < cutoff && isSessionActive(s.orbMode) ? { ...s, orbMode: 'idle' as const } : s)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   async start(): Promise<void> {
@@ -199,11 +189,11 @@ export class HookReceiver {
     return this.tailer.drain();
   }
 
-  ingestRawLine(line: string, silent = false): HookIngestEvent | null {
+  ingestRawLine(line: string, silent = false, telemetry?: TelemetryConfig): HookIngestEvent | null {
     const trimmed = line.trim();
     if (!trimmed) return null;
     try {
-      return this.ingestObject(JSON.parse(trimmed) as unknown, { silent });
+      return this.ingestObject(JSON.parse(trimmed) as unknown, { silent, telemetry });
     } catch {
       return null;
     }
@@ -215,25 +205,28 @@ export class HookReceiver {
    */
   ingestBatchLines(lines: readonly string[]): number {
     if (lines.length === 0) return 0;
+    const telemetry = this.opts.settings.getConfig().telemetry;
     let ingested = 0;
     let lastEvent: HookIngestEvent | null = null;
     this.opts.db.transaction(() => {
       for (const line of lines) {
-        const rec = this.ingestRawLine(line, true);
+        const rec = this.ingestRawLine(line, true, telemetry);
         if (rec) {
           ingested += 1;
-          lastEvent = rec;
+          if (telemetry.enabled && (telemetry.includeCli || rec.session.source !== 'cli') && rec.envelope.tsMs === rec.session.updatedAt) {
+            lastEvent = rec;
+          }
         }
       }
     });
-    if (ingested > 0) {
+    if (lastEvent) {
       if (this.opts.onBatchDrained) this.opts.onBatchDrained(ingested, lastEvent);
-      else if (lastEvent) this.opts.onEvent?.(lastEvent);
+      else this.opts.onEvent?.(lastEvent);
     }
     return ingested;
   }
 
-  ingestObject(raw: unknown, options: { silent?: boolean } = {}): HookIngestEvent | null {
+  ingestObject(raw: unknown, options: { silent?: boolean; telemetry?: TelemetryConfig } = {}): HookIngestEvent | null {
     const parsed = HookEventEnvelopeSchema.safeParse(raw);
     if (!parsed.success) return null;
     const env = parsed.data;
@@ -244,7 +237,9 @@ export class HookReceiver {
     const toolCallId = env.toolCall?.id ?? env.toolId ?? '';
     const errText = normalizeHookError(env.error) ?? '';
 
-    this.opts.db.insertHookEvent({
+    const cfg = options.telemetry ?? this.opts.settings.getConfig().telemetry;
+    const track = cfg.enabled && (source !== 'cli' || cfg.includeCli);
+    if (track) this.opts.db.insertHookEvent({
       eventName: env.hookEventName,
       conversationId: convId,
       transcriptPath: env.transcriptPath ?? '',
@@ -263,6 +258,9 @@ export class HookReceiver {
     });
 
     const prev = this.sessions.get(convId);
+    this.ingestedCount++;
+    // Delayed spool deliveries belong in history but must not reopen a stopped session or replay actions.
+    if (prev && env.tsMs < prev.updatedAt) return { envelope: env, session: prev, actions: [] };
     const session: LiveSessionTrack = {
       conversationId: convId,
       source,
@@ -273,14 +271,13 @@ export class HookReceiver {
       lastError: errText || (env.hookEventName === 'PreInvocation' ? null : prev?.lastError ?? null),
       updatedAt: env.tsMs,
     };
-    this.sessions.set(convId, session);
+    if (track) this.sessions.set(convId, session);
     if (this.sessions.size > MAX_TRACKED_SESSIONS) {
       const oldest = [...this.sessions.values()].sort((a, b) => a.updatedAt - b.updatedAt)[0];
-      if (oldest && oldest.conversationId !== convId) this.sessions.delete(oldest.conversationId);
+      if (oldest) this.sessions.delete(oldest.conversationId);
     }
-    this.ingestedCount += 1;
 
-    if (options.silent) {
+    if (options.silent || !track) {
       return { envelope: env, session, actions: [] };
     }
 

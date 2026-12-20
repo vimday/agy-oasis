@@ -16,6 +16,8 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
   return {
     ...base,
     scene: cfg.scene,
+    telemetryEnabled: cfg.telemetry.enabled,
+    focusEnabled: cfg.telemetry.enabled && cfg.telemetry.focusChronometer,
     muted: sensory.muted,
     voice: sensory.acousticEngine === 'native-grand' ? 'grand' : sensory.acousticEngine,
     sensory: {
@@ -25,7 +27,7 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
       instrumentArchetype: sensory.instrumentArchetype, origamiForm: sensory.origamiForm,
       activeEntityPackId: sensory.activeEntityPackId, desktopRelay: sensory.desktopRelay,
       borderBeam: cfg.theme.borderBeamEnabled, perimeterRing: cfg.theme.perimeterRingEnabled,
-      screenMirrored: Boolean(isScreenMirrored), nativeAudioAvailable: false,
+      screenMirrored: Boolean(sensory.autoMuteOnMirror && isScreenMirrored), nativeAudioAvailable: false,
     },
     currency: cfg.telemetry.currency,
     language: cfg.locale.locale,
@@ -40,5 +42,28 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
       surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma, warmth: p.warmth, radiusScale: p.radiusScale,
     },
     hostAppearance: { isDark: ctx.isDark(), vars: {}, lang: detectNativeHostLang(ctx.doc) },
+  };
+}
+
+// A host privacy or mirroring change takes effect before the next successful RPC.
+export function resolveNativeSnapshot(
+  ctx: StageRuntimeContext, base: StudioSnapshot, isDark: boolean, previous: StudioSnapshot | null,
+): StudioSnapshot {
+  const { config: { telemetry, sensory }, isScreenMirrored } = ctx.getState();
+  const telemetryEnabled = telemetry.enabled && base.telemetryEnabled !== false;
+  const focusEnabled = telemetryEnabled && telemetry.focusChronometer && base.focusEnabled !== false;
+  const screenMirrored = Boolean(sensory.autoMuteOnMirror && (isScreenMirrored ?? base.sensory?.screenMirrored));
+  if (previous && previous.hostAppearance?.isDark === isDark &&
+      previous.telemetryEnabled === telemetryEnabled && previous.focusEnabled === focusEnabled &&
+      Boolean(previous.sensory?.screenMirrored) === screenMirrored) return previous;
+  const blank = !focusEnabled ? createDefaultSnapshot() : null;
+  return {
+    ...base, telemetryEnabled, focusEnabled,
+    ...(!telemetryEnabled && blank && {
+      sessions: [], requests: [], quota: blank.quota, todayUsage: undefined, activeOrbState: blank.activeOrbState,
+    }),
+    ...(blank && { chronometer: blank.chronometer, heatmap: [] }),
+    sensory: base.sensory && { ...base.sensory, screenMirrored },
+    hostAppearance: { ...base.hostAppearance, isDark, vars: base.hostAppearance?.vars ?? {} },
   };
 }

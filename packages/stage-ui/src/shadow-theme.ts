@@ -1,5 +1,5 @@
 import { matchLocale, type LocaleId } from '@agy-oasis/i18n';
-import { detectNativeHostIsDark } from '@agy-oasis/theme-engine';
+import { detectNativeHostIsDark, PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import type { StageState } from './types.js';
 
 /**
@@ -22,11 +22,11 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-shadow:var(--oasis-shadow-float,0 16px 40px -12px rgba(24,20,16,.20));
   --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#1d1c1a) 7%,transparent);
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#1d1c1a) 13%,transparent);
-  --oasis-accent:var(--primary,#2d7a5f);
+  --oasis-accent:var(--primary,#0b715c);
   --oasis-accent-fg:var(--primary-foreground,#ffffff);
   --oasis-warn-fg:var(--warning,#b45309);
   --oasis-err-fg:var(--error,#b91c1c);
-  --oasis-ring-7d:#2563eb;
+  --oasis-ring-7d:#6479c5;
   --oasis-unread-bg:var(--warning,#b45309);
 }
 :host([data-oasis-scheme="dark"]){
@@ -43,11 +43,11 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-shadow:var(--oasis-shadow-float,0 18px 44px -12px rgba(0,0,0,.52));
   --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#ffffff) 7%,transparent);
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#ffffff) 13%,transparent);
-  --oasis-accent:var(--primary,#52b788);
+  --oasis-accent:var(--primary,#79dfbe);
   --oasis-accent-fg:var(--primary-foreground,#0c1210);
   --oasis-warn-fg:var(--warning,#fbbf24);
   --oasis-err-fg:var(--error,#fca5a5);
-  --oasis-ring-7d:#60a5fa;
+  --oasis-ring-7d:#9cadf1;
   --oasis-unread-bg:var(--warning,#d97706);
 }
 `;
@@ -63,8 +63,7 @@ export function resolveStageIsDark(state: StageState, doc?: Document | null, win
   if (state.config.theme.applyToHost) {
     if (state.config.theme.params.mode === 'dark') return true;
     if (state.config.theme.params.mode === 'light') return false;
-    if (state.config.theme.preset === 'mist' || state.config.theme.preset === 'alabaster') return false;
-    return true;
+    return PRESET_SEEDS[state.config.theme.preset]?.mode !== 'light';
   }
   return false;
 }

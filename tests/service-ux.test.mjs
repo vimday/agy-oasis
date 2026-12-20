@@ -389,3 +389,248 @@ test('an open sidecar picks up sessions that the CLI indexed first without repar
     assert.equal(index.listConversations()[0]?.title, title);
   }
 });
+
+test('a late spool event cannot reopen a stopped session and the orb follows the active session', (t) => {
+  const { hookReceiver, buildSnapshot } = studioFixture(t);
+  const now = Date.now();
+  const send = (conversationId, hookEventName, delta, data = {}) =>
+    hookReceiver.ingestObject({ v: 2, conversationId, hookEventName, tsMs: now + delta, ...data });
+  send('old', 'PreInvocation', -305000);
+  send('running', 'PreInvocation', -30, { source: 'cli' });
+  send('done', 'Stop', -10);
+  send('done', 'PreToolUse', -20);
+  send('error', 'Stop', -5, { terminationReason: 'ERROR' });
+  const snap = buildSnapshot();
+  const byId = new Map(snap.sessions.map((s) => [s.conversationId, s]));
+  assert.equal(byId.get('done').orbState, 'idle');
+  assert.equal(byId.get('error').orbState, 'idle');
+  assert.equal(byId.get('old').orbState, 'idle');
+  assert.equal(byId.get('running').orbState, 'solving');
+  assert.equal(byId.get('running').contextKnown, false);
+  assert.equal(snap.activeOrbState, 'solving');
+  send('running', 'Stop', -4, { fullyIdle: false });
+  assert.equal(buildSnapshot().activeOrbState, 'waiting');
+  send('running', 'Stop', -3, { continuationActive: true });
+  assert.equal(buildSnapshot().activeOrbState, 'working');
+  send('running', 'Stop', -2, { fullyIdle: true });
+  assert.equal(buildSnapshot().activeOrbState, 'idle');
+});
+
+test('privacy settings withdraw activity and prevent new hook persistence without deleting history', (t) => {
+  const { db, settings, hookReceiver, buildSnapshot } = studioFixture(t);
+  const now = Date.now();
+  db.upsertRequestEvents([request('app', now), request('cli', now, { source: 'cli' }), request('t3', now, { source: 't3' })]);
+  const event = { v: 2, conversationId: 'private', hookEventName: 'PreInvocation', tsMs: now };
+  hookReceiver.ingestObject(event);
+  settings.updateConfig({ telemetry: { includeCli: false, includeAcp: false } });
+  assert.deepEqual(buildSnapshot().requests.map((r) => r.id), ['app']);
+  assert.equal(buildSnapshot().todayUsage.totalRequests, 1);
+  settings.updateConfig({ telemetry: { enabled: false } });
+  hookReceiver.ingestObject({ ...event, conversationId: 'private-new' });
+  assert.equal(db.listHookEvents(5).length, 1);
+  for (const method of ['queryRequestEvents', 'queryUsageGroups', 'listFocusDaily']) {
+    db[method] = () => assert.fail('unexpected ' + method);
+  }
+  const snap = buildSnapshot();
+  assert.equal(snap.telemetryEnabled, false);
+  assert.equal(snap.focusEnabled, false);
+  assert.deepEqual(snap.sessions, []);
+  assert.deepEqual(snap.requests, []);
+  assert.deepEqual(snap.heatmap, []);
+  assert.equal(snap.todayUsage.totalRequests, 0);
+  assert.equal(snap.quota.planKind, 'unknown');
+});
+
+test('session links and unpriced requests distinguish a genuine zero from missing pricing', (t) => {
+  const { db, buildSnapshot } = studioFixture(t);
+  const now = Date.now();
+  const model = 'unpriced-model-xyz';
+  db.upsertRequestEvents([
+    request('missing', now, { conversationId: 'alpha', model }),
+    request('free', now, { conversationId: 'beta', model, costUsd: 0 }),
+    request('paid', now, { conversationId: 'beta', model, costUsd: 0.2 }),
+  ]);
+  const snap = buildSnapshot();
+  assert.equal(snap.todayUsage.unpricedRequests, 1);
+  assert.equal(snap.todayUsage.totalCostUsd, 0.2);
+  assert.equal(snap.requests.find((r) => r.id === 'missing').costKnown, false);
+  assert.equal(snap.requests.find((r) => r.id === 'free').costKnown, true);
+  assert.equal(snap.requests.find((r) => r.id === 'paid').conversationId, 'beta');
+  assert.equal(db.countRequestEvents({ conversationId: 'beta' }), 2);
+  assert.equal(db.queryRequestEvents({ conversationId: 'beta', limit: 1, offset: 1 })[0].id, 'paid');
+});
+
+test('SSE maintains separate baselines for late clients, clears old data and coalesces idle ticks', async (t) => {
+  const { SidecarSseHub } = await loadWorkspaceModule('daemon', 'sidecar-sse-hub');
+  const snapshot = { sessions: [], requests: [], health: { uptimeSec: 0, cdpConnected: true } };
+  const hub = new SidecarSseHub(() => snapshot);
+  t.after(() => hub.close());
+  const connect = () => {
+    const frames = [];
+    const stream = new EventEmitter();
+    stream.writeHead = () => {};
+    stream.write = (chunk) => frames.push(JSON.parse(chunk.slice(6)));
+    stream.end = () => stream.emit('close');
+    hub.attach(new EventEmitter(), stream);
+    return frames;
+  };
+  const first = connect();
+  snapshot.sessions.push({ conversationId: 'active' });
+  const second = connect();
+  hub.broadcastDiff(snapshot);
+  hub.broadcastDiff(snapshot);
+  assert.equal(first.length, 2);
+  assert.deepEqual(first.at(-1).payload, { sessions: snapshot.sessions });
+  assert.equal(second.length, 1);
+  snapshot.sessions.length = 0;
+  hub.broadcastDiff(snapshot);
+  snapshot.health.uptimeSec = 15;
+  hub.broadcastDiff(snapshot);
+  assert.deepEqual(first.at(-1).payload, { sessions: [] });
+  assert.deepEqual(second.at(-1).payload, { sessions: [] });
+  snapshot.health.cdpConnected = false;
+  hub.broadcastDiff(snapshot);
+  assert.deepEqual(first.at(-1).payload, { health: snapshot.health });
+  snapshot.health.uptimeSec = 75;
+  hub.broadcastDiff(snapshot);
+  assert.equal(second.at(-1).payload.health.uptimeSec, 75);
+});
+
+test('focus off keeps usage visible without reading a journal or sending a recap', async (t) => {
+  const { buildMcpFocusRecapResult } = await loadWorkspaceModule('daemon', 'mcp-focus-recap');
+  const { registerTelemetrySettingsGitRuntimeRpcs } = await loadWorkspaceModule('daemon', 'rpc/telemetry-settings-rpc');
+  const app = studioFixture(t);
+  app.db.upsertRequestEvents([request('visible', Date.now())]);
+  app.settings.updateConfig({ telemetry: { focusChronometer: false, trackSafetyLogs: false } });
+  for (const method of ['listFocusDaily', 'getFocusDaily']) app.db[method] = () => assert.fail('unexpected ' + method);
+  const snap = app.buildSnapshot();
+  assert.equal(snap.telemetryEnabled, true);
+  assert.equal(snap.focusEnabled, false);
+  assert.equal(snap.chronometer.todayMinutes, 0);
+  assert.deepEqual(snap.heatmap, []);
+  assert.equal(snap.todayUsage.totalRequests, 1);
+  const recap = buildMcpFocusRecapResult({ ...app, args: {}, cfg: app.settings.getConfig() });
+  assert.equal(recap.structuredContent.focusEnabled, false);
+  assert.equal(recap.structuredContent.focusMinutes, undefined);
+  const methods = {};
+  const registry = { register: (key, { handler }) => { methods[key] = handler; } };
+  const { registerThemeSensoryPacksRpcs } = await loadWorkspaceModule('daemon', 'rpc/theme-sensory-packs-rpc');
+  registerThemeSensoryPacksRpcs(registry, app);
+  await methods['stage.emit']({ event: 'typing', payload: { keystrokes: 42 } }, {});
+  registerTelemetrySettingsGitRuntimeRpcs(registry, {
+    ...app, aggregator: { toConversationMetricsList: () => [], isSubagent: () => false }, quotaService: { getLatest: () => null },
+  });
+  const rpc = await methods['telemetry.getSnapshot']({});
+  assert.equal(rpc.focus.activeMinutes, 0);
+  assert.deepEqual(rpc.heatmap, []);
+  assert.equal(rpc.usage.totalRequests, 1);
+  app.settings.updateConfig({ telemetry: { enabled: false } });
+  const hidden = await methods['telemetry.getSnapshot']({});
+  assert.equal(hidden.usage.totalRequests, 0);
+  assert.deepEqual(await methods['telemetry.getRequests']({ limit: 1, offset: 0 }), { items: [], total: 0 });
+});
+
+test('focus seeding and both shared-folder exports respect disabled sources and telemetry', async (t) => {
+  const { registerAccountsProxySyncRpcs } = await loadWorkspaceModule('daemon', 'rpc/accounts-proxy-sync-rpc');
+  const app = studioFixture(t);
+  const cfg = app.settings.updateConfig({
+    telemetry: { includeCli: false, includeAcp: false },
+    sync: { usageSyncTarget: app.paths.oasisHome },
+  });
+  const now = Date.now();
+  app.db.upsertRequestEvents(['app', 'cli', 'acp', 't3', 'orca'].map((source) => request(source, now, { source })));
+  const focus = new telemetry.FocusChronometer({ db: app.db });
+  assert.equal(focus.seedFromDatabase(cfg.telemetry), 1);
+  const exports = [];
+  const methods = {};
+  const remoteSync = {
+    ensureDeviceIdentity: () => ({}),
+    exportUsageToSharedFolder({ records }) {
+      exports.push(records.map((r) => r.id));
+      return { exportedCount: records.length };
+    },
+  };
+  registerAccountsProxySyncRpcs({ register: (key, { handler }) => { methods[key] = handler; } }, { ...app, power: { remoteSync } });
+  assert.equal((await methods['sync.run']({ target: 'usage' })).ok, true);
+  assert.equal(methods['sync.usageExport']({}).ok, true);
+  app.settings.updateConfig({ telemetry: { enabled: false } });
+  assert.equal((await methods['sync.run']({ target: 'usage' })).ok, false);
+  assert.equal(methods['sync.usageExport']({}).ok, false);
+  assert.deepEqual(exports, [['app'], ['app']]);
+});
+
+test('local calendar ranges do not count midnight twice, including reversed dates and DST', (t) => {
+  const { db } = studioFixture(t);
+  const midnight = +new Date(2026, 2, 9);
+  db.upsertRequestEvents([request('prior', midnight - 1), request('next', midnight)]);
+  const { start, end } = telemetry.dateRange('yesterday', midnight);
+  assert.equal(start, +new Date(2026, 2, 8));
+  assert.equal(end, midnight - 1);
+  assert.deepEqual(db.queryRequestEvents({ startMs: start, endMs: end }).map((r) => r.id), ['prior']);
+  const dates = { start: '2026-03-08', end: '2026-03-07' };
+  assert.deepEqual(telemetry.dateRange('custom', midnight, dates), { start: +new Date(2026, 2, 7), end });
+  assert.deepEqual(telemetry.dateRange('custom', midnight, { start: dates.end, end: dates.start }), { start: +new Date(2026, 2, 7), end });
+});
+
+test('normalized model keys match between recent requests and daily model groups', (t) => {
+  const { db, buildSnapshot } = studioFixture(t);
+  const now = Date.now();
+  db.upsertRequestEvents(['High', 'Low'].map((level) =>
+    request(level, now, { model: 'Gemini Neon (' + level + ')', costUsd: 0.25 })));
+  const snap = buildSnapshot();
+  assert.equal(snap.todayUsage.byModel.length, 1);
+  assert.equal(snap.todayUsage.byModel[0].key, 'gemini-neon');
+  assert.deepEqual(snap.requests.map((r) => r.modelId), ['gemini-neon', 'gemini-neon']);
+  assert.match(snap.requests[0].model, /^Gemini Neon \(/);
+});
+
+test('unpriced requests survive RPC serialization, shared folder round trips and the MCP recap', async (t) => {
+  const { registerAccountsProxySyncRpcs } = await loadWorkspaceModule('daemon', 'rpc/accounts-proxy-sync-rpc');
+  const { registerTelemetrySettingsGitRuntimeRpcs } = await loadWorkspaceModule('daemon', 'rpc/telemetry-settings-rpc');
+  const { buildMcpFocusRecapResult } = await loadWorkspaceModule('daemon', 'mcp-focus-recap');
+  const sync = await loadWorkspaceModule('power-services', 'remote-sync/usage-sync');
+  const app = studioFixture(t);
+  const syncDir = path.join(app.paths.oasisHome, 'records');
+  const cfg = app.settings.updateConfig({ sync: { usageSyncTarget: syncDir } });
+  const now = Date.now();
+  app.db.upsertRequestEvents([request('unknown', now, { model: 'custom-unknown' }),
+    request('free', now, { model: 'custom-unknown', costUsd: 0 })]);
+  const methods = {};
+  const registry = { register: (key, { handler }) => { methods[key] = handler; } };
+  const remoteSync = { ...sync, ensureDeviceIdentity: () => ({ deviceId: 'test-device', deviceName: 'Test' }) };
+  registerAccountsProxySyncRpcs(registry, { ...app, power: { remoteSync } });
+  registerTelemetrySettingsGitRuntimeRpcs(registry, app);
+  const check = (rows) => {
+    assert.equal(rows.find((r) => r.id === 'free').costKnown, true);
+    assert.equal(rows.find((r) => r.id === 'unknown').costKnown, false);
+  };
+  const rpc = await methods['telemetry.getRequests']({ limit: 10, offset: 0 });
+  check(rpc.items.map((row) => protocol.TurnRecordSchema.parse(row)));
+  assert.ok(methods['sync.usageExport']({}).ok);
+  check(sync.importUsageFromSharedFolder({ syncDir }).records);
+  const recap = buildMcpFocusRecapResult({ ...app, cfg, args: {} }).structuredContent;
+  assert.equal(recap.unpricedRequests, 1);
+  assert.match(recap.markdown, /1 unpriced/);
+});
+
+test('session summaries distinguish unknown cost, partial totals and explicit zero pricing', async (t) => {
+  const { paths } = fixture(t);
+  const { buildConversationSummary, summaryToConversationMetrics } = await loadWorkspaceModule('telemetry', 'aggregator-helpers');
+  const { buildStudioSessions } = await loadWorkspaceModule('daemon', 'snapshot-sessions');
+  const ts = Date.now();
+  const row = (events) => {
+    const summary = buildConversationSummary({
+      cid: 'test', source: 'app', sourceLabel: 'App', dataDir: paths.appDataDir, dbPath: '', mtimeMs: ts,
+      decoded: { generations: [], checkpointSteps: [] }, events,
+    });
+    const metrics = protocol.ConversationMetricsSchema.parse(summaryToConversationMetrics(summary));
+    return buildStudioSessions({ paths, liveSessions: [], metricsList: [metrics], allWorkers: [] }).sessions[0];
+  };
+  const unknown = request('n/a', ts, { model: 'custom-unknown', costUsd: null });
+  const free = request('free', ts, { model: 'custom-unknown', costUsd: 0 });
+  assert.equal(row([unknown]).costStatus, 'unknown');
+  assert.equal(row([free]).costStatus, 'known');
+  const mixed = row([unknown, free, request('paid', ts, { costUsd: 0.21 })]);
+  assert.equal(mixed.costStatus, 'partial');
+  assert.equal(mixed.costUsd, 0.21);
+});

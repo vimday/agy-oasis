@@ -31,6 +31,11 @@ export const ThemePresetIdSchema = z.enum([
   'vesper',
   'spacewalk',
   'cyberpunk',
+  'dracula',
+  'tokyonight',
+  'nord',
+  'catppuccin',
+  'gruvbox',
 ]);
 export type ThemePresetId = z.infer<typeof ThemePresetIdSchema>;
 

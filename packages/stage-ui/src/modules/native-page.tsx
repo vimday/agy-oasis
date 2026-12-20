@@ -13,7 +13,7 @@ import { findHostRouter, navigateToConversation } from '../host-fiber.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
-import { buildFallbackSnapshot, canDismissNativePage } from './native-page-state.js';
+import { buildFallbackSnapshot, canDismissNativePage, resolveNativeSnapshot } from './native-page-state.js';
 import { createStageRpcTransport } from './stage-rpc-transport.js';
 
 /** Unified Full Oasis (`/oasis`) stylesheet sharing `${STUDIO_CSS}` 1:1 with the Right Sidecar. */
@@ -91,9 +91,7 @@ export function createNativePageModule(
   let liveSnapshot: StudioSnapshot | null = null;
   let fallbackSnapshot: StudioSnapshot | null = null;
   let memoBaseSnapshot: StudioSnapshot | null = null;
-  let memoDark: boolean | null = null;
   let memoEffectiveSnapshot: StudioSnapshot | null = null;
-  let lastPaintedDark: boolean | null = null;
   let lastUpdateSig = '';
   let lastFreshJson = '';
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -167,30 +165,20 @@ export function createNativePageModule(
     try { cfgJson = JSON.stringify(st.config); } catch {}
     const live = `${st.telemetry?.tsMs ?? 0}|${st.activeConversation?.conversationId ?? ''}|${st.activeConversation?.turnCount ?? 0}` +
       `|${st.overview?.conversationId ?? ''}|${st.overview?.orbMode ?? ''}|${st.focus?.activeMinutes ?? 0}|${st.externalWorkers?.length ?? 0}`;
-    return `${cfgJson}|${st.quota?.fetchedAt ?? 0}|${live}`;
+    return `${cfgJson}|${st.quota?.fetchedAt ?? 0}|${live}|${Boolean(st.isScreenMirrored)}`;
   };
 
   const getEffectiveSnapshot = (ctx: StageRuntimeContext, isDark: boolean): StudioSnapshot => {
     const base = liveSnapshot ?? fallbackSnapshot ?? (fallbackSnapshot = buildFallbackSnapshot(ctx));
-    if (memoEffectiveSnapshot && memoBaseSnapshot === base && memoDark === isDark) {
-      return memoEffectiveSnapshot;
-    }
+    const previous = memoBaseSnapshot === base ? memoEffectiveSnapshot : null;
     memoBaseSnapshot = base;
-    memoDark = isDark;
-    memoEffectiveSnapshot = {
-      ...base,
-      hostAppearance: {
-        isDark, vars: base.hostAppearance?.vars ?? {},
-        ...(base.hostAppearance?.lang ? { lang: base.hostAppearance.lang } : {}),
-      },
-    };
+    memoEffectiveSnapshot = resolveNativeSnapshot(ctx, base, isDark, previous);
     return memoEffectiveSnapshot;
   };
 
   const paint = (ctx: StageRuntimeContext) => {
     if (!open || !mountHandle || !transport) return;
     const isDark = ctx.isDark();
-    lastPaintedDark = isDark;
     applyShadowScheme(mountHandle.host, isDark);
     mountHandle.container.setAttribute('data-oasis-scheme', isDark ? 'dark' : 'light');
     syncHostInsets(ctx);
@@ -300,8 +288,6 @@ export function createNativePageModule(
     fallbackSnapshot = null;
     memoBaseSnapshot = null;
     memoEffectiveSnapshot = null;
-    memoDark = null;
-    lastPaintedDark = null;
     lastUpdateSig = '';
     lastFreshJson = '';
     if (syncUrl && lastCtx?.win.location?.pathname === '/oasis') {
@@ -325,7 +311,9 @@ export function createNativePageModule(
       lastCtx = ctx;
       tryRegisterRouterRoute(ctx);
       if (!open) return;
-      if (ctx.isDark() !== lastPaintedDark) paint(ctx);
+      const previous = memoEffectiveSnapshot;
+      const dark = ctx.isDark();
+      if (getEffectiveSnapshot(ctx, dark) !== previous) paint(ctx);
       const sig = computeUpdateSig(ctx);
       if (sig !== lastUpdateSig) {
         lastUpdateSig = sig;

@@ -91,10 +91,10 @@ export class OasisToolExecutor {
   private handleStatus(): McpToolCallResult {
     const cfg = this.deps.settings.getConfig();
     const packs = this.deps.packs.listSummaries();
-    const today = this.deps.db.listFocusDaily(this.todayDateKey())[0];
-    const recentHooks = this.deps.db.listHookEvents(20);
-    const activeSessions =
-      this.deps.getLiveSessionCount?.() ?? new Set(recentHooks.map((h) => h.conversationId)).size;
+    const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;
+    const today = focusEnabled ? this.deps.db.getFocusDaily(this.todayDateKey()) : null;
+    const recentHooks = cfg.telemetry.enabled ? this.deps.db.listHookEvents(20) : [];
+    const activeSessions = cfg.telemetry.enabled ? this.deps.getLiveSessionCount?.() ?? 0 : 0;
     const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
     const owner = this.deps.getOwnerMode?.() ?? 'cli';
 
@@ -115,9 +115,9 @@ export class OasisToolExecutor {
       pianoMelodyLoop: cfg.sensory.pianoMelodyLoop,
       activeSessions,
       packCount: packs.length,
-      focusMinutes,
+      focusEnabled, focusMinutes,
       recentHookCount: recentHooks.length,
-      summary: `Scene: ${cfg.scene} (${owner}) · ${activeSessions} session(s) · ${packs.length} pack(s) · ${focusMinutes}m focus today.`,
+      summary: `Scene: ${cfg.scene} (${owner}) · ${activeSessions} session(s) · ${packs.length} pack(s)${focusEnabled ? ` · ${focusMinutes}m focus today` : ''}.`,
     };
     return okResult(payload.summary, payload);
   }
@@ -133,15 +133,16 @@ export class OasisToolExecutor {
     }
     this.deps.onConfigChanged?.();
     const packs = this.deps.packs.listSummaries();
-    const today = this.deps.db.listFocusDaily(this.todayDateKey())[0];
+    const focusEnabled = cfg.telemetry.enabled && cfg.telemetry.focusChronometer;
+    const today = focusEnabled ? this.deps.db.getFocusDaily(this.todayDateKey()) : null;
     const focusMinutes = Math.round((today?.activeSeconds ?? 0) / 60);
     const payload = {
       title: 'Oasis Scene Updated',
       scene: cfg.scene,
       muted: cfg.sensory.muted,
       packCount: packs.length,
-      focusMinutes,
-      activeSessions: this.deps.getLiveSessionCount?.() ?? 0,
+      focusEnabled, focusMinutes,
+      activeSessions: cfg.telemetry.enabled ? this.deps.getLiveSessionCount?.() ?? 0 : 0,
       summary: `Switched Oasis scene to "${cfg.scene}" (muted: ${cfg.sensory.muted}).`,
     };
     return okResult(payload.summary, payload);
