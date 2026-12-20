@@ -4,7 +4,7 @@ import { clampPopoverPosition, type ClampedPopoverRect } from '../floating-layer
 import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
-import { POPOVER_CSS, ScenePopoverView } from './scene-popover-view.js';
+import { POPOVER_CSS, ScenePopoverView, type PopoverTabId } from './scene-popover-view.js';
 
 export function createScenePopoverModule(
   registerCtrl: (ctrl: { toggle: (anchor?: HTMLElement | null) => void; isOpen: () => boolean } | null) => void,
@@ -13,6 +13,7 @@ export function createScenePopoverModule(
   let unregFloating: (() => void) | null = null;
   let open = false;
   let refreshing = false;
+  let activeTab: PopoverTabId = 'usage';
   let prevFocus: HTMLElement | null = null;
   let ageTicker: ReturnType<typeof setInterval> | null = null;
   let lastCtx: StageRuntimeContext | null = null;
@@ -63,6 +64,8 @@ export function createScenePopoverModule(
         pos={pos}
         nowMs={Date.now()}
         refreshing={refreshing}
+        activeTab={activeTab}
+        onSelectTab={(tab) => { activeTab = tab; paint(ctx); }}
         onRefreshQuota={() => triggerQuotaRefresh(ctx, true)}
         onClose={() => ctx.floating.close('scenePopover')}
       />,
@@ -78,6 +81,7 @@ export function createScenePopoverModule(
     }
     if (lastCtx.floating.hasOpenModal()) return;
     prevFocus = captureActiveFocus(lastCtx.doc);
+    activeTab = 'usage';
     open = true;
     lastAnchor = anchorEl ?? null;
     pos = clampPopoverPosition({

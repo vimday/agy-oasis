@@ -39,25 +39,47 @@ function elements(node) {
 }
 
 describe('Oasis host interactions', () => {
-  it('shows only scene presets, sound, quota refresh and a direct Studio destination in quick controls', () => {
+  it('renders 4 purpose-built quick-control tabs (usage, zen, studio, stage) with tab-specific panels and dynamic Open Studio destinations', () => {
     const { state, ctx, calls } = fixture('stage');
+    let activeTab = 'usage';
     const render = () => elements(host.ScenePopoverView({
       state, ctx, pos: { left: 12, bottom: 12, maxHeight: 320 }, nowMs: Date.now(),
-      refreshing: false, onRefreshQuota: () => calls.push('refresh'), onClose: () => calls.push('close'),
+      refreshing: false, activeTab, onSelectTab: (tab) => { activeTab = tab; },
+      onRefreshQuota: () => calls.push('refresh'), onClose: () => calls.push('close'),
     }));
-    const nodes = render();
-    const buttons = nodes.filter((node) => node.type === 'button');
-    const scenes = buttons.filter(({ props }) => props['aria-pressed'] !== undefined);
-    assert.equal(scenes.length, 3);
-    assert.equal(scenes.filter(({ props }) => props['aria-pressed']).length, 1);
-    assert.equal(nodes.some((node) => ['input', 'select', 'textarea'].includes(node.type)), false);
-    scenes.find(({ props }) => props['aria-pressed']).props.onClick();
-    assert.deepEqual(calls, [], 'selecting the same scene must preserve customizations');
-    scenes[0].props.onClick();
-    buttons.find(({ props }) => props['aria-keyshortcuts'] === 'Alt+Shift+M').props.onClick();
-    buttons.find(({ props }) => props['aria-label'] === ctx.t('oasis.popover.refreshQuota')).props.onClick();
-    buttons.find(({ props }) => props.class === 'oasis-foot').props.onClick();
-    assert.deepEqual(calls, ['zen', 'mute', 'refresh', 'close', 'stage']);
+    const usageNodes = render();
+    const usageButtons = usageNodes.filter((node) => node.type === 'button');
+    const tabs = usageButtons.filter(({ props }) => props.role === 'tab');
+    assert.equal(tabs.length, 4);
+    assert.equal(tabs.filter(({ props }) => props['aria-selected']).length, 1);
+    usageButtons.find(({ props }) => props['aria-keyshortcuts'] === 'Alt+Shift+M').props.onClick();
+    usageButtons.find(({ props }) => props['aria-label'] === ctx.t('oasis.popover.refreshQuota')).props.onClick();
+    usageButtons.find(({ props }) => props.class === 'oasis-foot').props.onClick();
+    assert.deepEqual(calls, ['mute', 'refresh', 'close', 'stats']);
+
+    // Switching tabs updates panel content and Open Studio destination without mutating scene
+    calls.length = 0;
+    const expectedDest = { usage: 'stats', zen: 'live', studio: 'atelier', stage: 'stage' };
+    for (const tabId of ['zen', 'studio', 'stage']) {
+      activeTab = tabId;
+      const tabNodes = render();
+      const tabBtns = tabNodes.filter((node) => node.type === 'button');
+      tabBtns.find(({ props }) => props.class === 'oasis-foot').props.onClick();
+      assert.deepEqual(calls.slice(-2), ['close', expectedDest[tabId]]);
+      if (tabId === 'zen') {
+        const applyBtn = tabBtns.find(({ props }) => props.class === 'oasis-apply-btn');
+        assert.ok(applyBtn, 'Inactive scene tab exposes explicit Apply button');
+        applyBtn.props.onClick();
+        assert.equal(calls.at(-1), 'zen');
+      }
+      if (tabId === 'studio') {
+        assert.ok(tabNodes.some((n) => n.type === 'select' && n.props['aria-label'] === ctx.t('oasis.popover.themeLabel')));
+      }
+      if (tabId === 'stage') {
+        assert.ok(tabNodes.some((n) => n.type === 'select' && n.props['aria-label'] === ctx.t('oasis.stage.livingStage')));
+      }
+    }
+    activeTab = 'usage';
     state.config.telemetry.enabled = false;
     assert.equal(render().some(({ props }) => props['aria-label'] === ctx.t('oasis.popover.refreshQuota')), false);
   });

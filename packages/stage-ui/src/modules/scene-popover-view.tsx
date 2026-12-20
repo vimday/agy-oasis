@@ -1,19 +1,34 @@
-import type { ScenePreset } from '@agy-oasis/protocol';
+import type { OasisMessageKey } from '@agy-oasis/i18n';
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext, StageState } from '../types.js';
+import { StageTabPanel, StudioTabPanel, ZenTabPanel } from './scene-popover-tabs.js';
 import { ScenePopoverTelemetry } from './scene-popover-telemetry.js';
 export { POPOVER_CSS } from './scene-popover-styles.js';
 
-const SCENES: readonly ScenePreset[] = ['zen', 'studio', 'stage'];
+export type PopoverTabId = 'usage' | 'zen' | 'studio' | 'stage';
+
+const TABS: ReadonlyArray<{
+  id: PopoverTabId;
+  labelKey: OasisMessageKey;
+  destSection: 'stats' | 'live' | 'atelier' | 'stage';
+  destLabelKey: OasisMessageKey;
+}> = [
+  { id: 'usage', labelKey: 'oasis.studio.usage', destSection: 'stats', destLabelKey: 'oasis.studio.usage' },
+  { id: 'zen', labelKey: 'oasis.scene.zen', destSection: 'live', destLabelKey: 'oasis.studio.overview' },
+  { id: 'studio', labelKey: 'oasis.scene.studio', destSection: 'atelier', destLabelKey: 'oasis.studio.appearance' },
+  { id: 'stage', labelKey: 'oasis.scene.stage', destSection: 'stage', destLabelKey: 'oasis.tab.stage' },
+];
 
 export function ScenePopoverView({
-  state, ctx, pos, nowMs, refreshing, onRefreshQuota, onClose,
+  state, ctx, pos, nowMs, refreshing, activeTab, onSelectTab, onRefreshQuota, onClose,
 }: {
   state: StageState;
   ctx: StageRuntimeContext;
   pos: ClampedPopoverRect;
   nowMs: number;
   refreshing: boolean;
+  activeTab: PopoverTabId;
+  onSelectTab: (tab: PopoverTabId) => void;
   onRefreshQuota: () => void;
   onClose: () => void;
 }) {
@@ -21,6 +36,7 @@ export function ScenePopoverView({
   const t = ctx.t;
   const muted = config.sensory.muted || config.sensory.acousticEngine === 'off';
   const soundAction = t(muted ? 'oasis.audio.unmute' : 'oasis.audio.mute');
+  const current = TABS.find((item) => item.id === activeTab) ?? TABS[0];
 
   return (
     <div
@@ -51,27 +67,38 @@ export function ScenePopoverView({
         <button type="button" class="oasis-btn oasis-close" aria-label={t('oasis.action.close')} title={t('oasis.action.close')} onClick={onClose}>×</button>
       </div>
 
-      <div class="oasis-seg" role="group" aria-label={t('oasis.scene')}>
-        {SCENES.map((scene) => (
-          <button
-            key={scene} type="button" aria-pressed={config.scene === scene}
-            onClick={() => { if (config.scene !== scene) ctx.setScene(scene); }}
-          >
-            {t(`oasis.scene.${scene}`)}
-          </button>
-        ))}
+      <div class="oasis-seg" role="tablist" aria-label={t('oasis.stage.quickControls')}>
+        {TABS.map((tab) => {
+          const isSceneActive = tab.id !== 'usage' && config.scene === tab.id;
+          return (
+            <button
+              key={tab.id} type="button" role="tab"
+              aria-selected={activeTab === tab.id}
+              aria-pressed={activeTab === tab.id}
+              onClick={() => onSelectTab(tab.id)}
+            >
+              {isSceneActive && <span class="oasis-scene-dot" aria-hidden="true" />}
+              {t(tab.labelKey)}
+            </button>
+          );
+        })}
       </div>
 
-      {config.telemetry.enabled && (
-        <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
+      {activeTab === 'usage' && (
+        config.telemetry.enabled
+          ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
+          : <div class="oasis-tel-meta">{t('oasis.studio.quotaEmpty')}</div>
       )}
+      {activeTab === 'zen' && <ZenTabPanel state={state} ctx={ctx} />}
+      {activeTab === 'studio' && <StudioTabPanel state={state} ctx={ctx} />}
+      {activeTab === 'stage' && <StageTabPanel state={state} ctx={ctx} />}
 
       <div class="oasis-foot-row">
         <button
           type="button" class="oasis-foot"
-          onClick={() => { onClose(); ctx.openNativePage('stage'); }}
+          onClick={() => { onClose(); ctx.openNativePage(current.destSection); }}
         >
-          <span>{t('oasis.stage.openStudio')} · {t('oasis.tab.stage')}</span>
+          <span>{t('oasis.stage.openStudio')} · {t(current.destLabelKey)}</span>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 8h10M9 4l4 4-4 4" />
           </svg>
