@@ -277,5 +277,6 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.power.password': 'Пароль',
   'oasis.power.proxyRelaunch': 'Перезапустить с прокси',
   'oasis.power.proxyCopyCmd': 'Копировать команду',
+  'oasis.theme.rosepine': 'Розовая сосна',
   'oasis.power.proxyCmdCopied': 'Команда скопирована',
 });

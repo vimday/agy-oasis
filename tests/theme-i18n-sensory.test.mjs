@@ -145,9 +145,9 @@ function createMockDom() {
 describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-engine & PrismPet Importer', () => {
   describe('OKLCH 5-Tier Elevation & WCAG Contrast Verification', () => {
     it('generates deterministic 5-tier elevation scales with WCAG AAA/AA contrast across all 14 curated presets', () => {
-      assert.equal(themeEngine.THEME_PRESETS.length, 14);
+      assert.equal(themeEngine.THEME_PRESETS.length, 15);
       const ids = themeEngine.THEME_PRESETS.map((p) => p.id);
-      assert.deepEqual(ids, ['mist', 'alabaster', 'latte', 'solarized', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox']);
+      assert.deepEqual(ids, ['mist', 'alabaster', 'latte', 'solarized', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine']);
       assert.deepEqual(themeEngine.THEME_PRESET_IDS, ids);
 
       for (const preset of themeEngine.THEME_PRESETS) {
@@ -394,9 +394,9 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(store.load('custom').css.trim(), ':root { --oasis-custom: 2; }');
         assert.throws(() => store.upsert('con', '/* reserved */'));
 
-        // Authentic 14 preset metadata check
+        // Authentic 15 preset metadata check
         const metas = themeEngine.getPresetMeta();
-        assert.equal(metas.length, 14);
+        assert.equal(metas.length, 15);
         assert.equal(themeEngine.getPresetMeta('moss').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('vesper').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('spacewalk').mode, 'dark');
@@ -406,6 +406,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(themeEngine.getPresetMeta('nord').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('catppuccin').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('gruvbox').mode, 'dark');
+        assert.equal(themeEngine.getPresetMeta('rosepine').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('mist').mode, 'light');
         assert.equal(themeEngine.getPresetMeta('latte').mode, 'light');
         assert.equal(themeEngine.getPresetMeta('solarized').mode, 'light');
@@ -420,6 +421,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.ok(themeEngine.getPresetMeta('nord').contrastReport.foregroundOnS1 >= 7.0);
         assert.ok(themeEngine.getPresetMeta('catppuccin').contrastReport.foregroundOnS1 >= 7.0);
         assert.ok(themeEngine.getPresetMeta('gruvbox').contrastReport.foregroundOnS1 >= 7.0);
+        assert.ok(themeEngine.getPresetMeta('rosepine').contrastReport.foregroundOnS1 >= 7.0);
 
         // Reject symlink replacement on an existing user theme (never leaks outside secret!)
         const secretPath = path.join(dir, '..', 'outside-secret.txt');
@@ -2757,6 +2759,48 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         if (origDoc === undefined) delete globalThis.document;
         else globalThis.document = origDoc;
       }
+    });
+
+    it('renders expressive 9x5 DotMatrixScreen across all 6 channels, typing/AI states, and click cycling', () => {
+      const { doc, MockElement } = createMockDom();
+      doc.createElementNS = (_ns, tag) => new MockElement(tag);
+      const ctrl = new sensory.DotMatrixController();
+      assert.equal(ctrl.channel, 'auto');
+      const labels = [];
+      for (let i = 0; i < sensory.DOT_MATRIX_CHANNELS.length; i++) {
+        labels.push(ctrl.cycleChannel());
+      }
+      assert.equal(ctrl.channel, 'auto');
+      assert.equal(new Set(labels).size, 6);
+
+      const snapshots = new Set();
+      for (const ch of sensory.DOT_MATRIX_CHANNELS) {
+        for (const status of ['idle', 'working', 'reading', 'waiting', 'complete', 'error']) {
+          const svg = sensory.buildInstrumentSvg(doc, {
+            archetype: 'dot-matrix', origamiForm: 'cat', sizePx: 38, contextPct: 85,
+            status, gazeX: 0.4, blinking: false, accentHex: '#79DFBE', isDark: true,
+            matrixChannel: ch, matrixFrame: 3, typing: status === 'idle',
+          });
+          assert.equal(svg.getAttribute('viewBox'), '0 0 58 36');
+          assert.ok(svg.childNodes.length > 45);
+          snapshots.add(`${ch}:${status}:${svg.childNodes.length}`);
+        }
+      }
+      assert.ok(snapshots.size >= 12);
+      // Verify high-context warning stays on bezel corner LED while Matrix channel keeps emerald phosphor
+      const matSvg = sensory.buildInstrumentSvg(doc, {
+        archetype: 'dot-matrix', origamiForm: 'cat', sizePx: 38, contextPct: 88,
+        status: 'idle', gazeX: 0, blinking: false, accentHex: '#79DFBE', isDark: true,
+        matrixChannel: 'matrix', matrixFrame: 2, typing: false,
+      });
+      assert.equal(matSvg.childNodes[3]?.getAttribute('fill'), '#F59E0B');
+      assert.ok(matSvg.childNodes.some((c) => c.getAttribute('fill') === '#4ADE80'));
+      ctrl.onType();
+      assert.equal(ctrl.typing, true);
+      ctrl.onTypeEnd();
+      assert.equal(ctrl.typing, false);
+      ctrl.burst(2, 1000, () => {});
+      ctrl.stop();
     });
   });
 });

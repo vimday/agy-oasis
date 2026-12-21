@@ -277,5 +277,6 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.power.password': 'パスワード',
   'oasis.power.proxyRelaunch': 'プロキシ付きで再起動',
   'oasis.power.proxyCopyCmd': '起動コマンドをコピー',
+  'oasis.theme.rosepine': 'ローズパイン',
   'oasis.power.proxyCmdCopied': '起動コマンドをコピーしました',
 });

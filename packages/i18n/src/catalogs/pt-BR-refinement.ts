@@ -276,5 +276,6 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.power.password': 'Senha',
   'oasis.power.proxyRelaunch': 'Reiniciar com proxy',
   'oasis.power.proxyCopyCmd': 'Copiar comando',
+  'oasis.theme.rosepine': 'Rosé Pine',
   'oasis.power.proxyCmdCopied': 'Comando copiado',
 });

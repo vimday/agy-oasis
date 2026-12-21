@@ -193,6 +193,18 @@ export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.fre
     hammerShank: 'rgba(250,189,47,0.72)', hammerRim: 'rgba(28,24,20,0.78)', hammerFelt: '#F4EEDC', hammerCore: '#FE8019',
     noteInk: '250,189,47',
   },
+  rosepine: {
+    chassis: 'rgba(30,27,44,0.90)', cheekTop: 'rgba(42,38,62,0.94)', cheekBot: 'rgba(21,19,32,0.96)',
+    rail: 'rgba(235,188,186,0.22)', pinDot: 'rgba(246,193,119,0.88)',
+    felt: 'rgba(235,111,146,0.42)', stringLine: '235,188,186',
+    restTop: '#E4DCD8', restMid: '#EDE6E2', restBot: '#F4EEEC', restLip: '#A89A98',
+    pressTop: '#B29AA0', pressMid: '#C4ADB2', pressBot: '#D3BEC3', pressLip: '#8A737A',
+    sideShadow: '16,12,24',
+    blackRestTop: '#211E30', blackRestMid: '#2E2A42', blackRestBot: '#171523', blackCrown: '#423C5C',
+    blackPressTop: '#6E3B50', blackPressMid: '#8C4D66', blackPressBot: '#462434', blackPressCrown: '#EBBCBA',
+    hammerShank: 'rgba(246,193,119,0.74)', hammerRim: 'rgba(24,21,36,0.78)', hammerFelt: '#F5EFEA', hammerCore: '#EB6F92',
+    noteInk: '235,188,186',
+  },
 });
 
 const LIGHT_PIANO_THEMES = new Set(['mist', 'alabaster', 'latte', 'solarized']);

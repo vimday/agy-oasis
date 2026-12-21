@@ -277,5 +277,6 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.power.password': '密码',
   'oasis.power.proxyRelaunch': '带代理重启宿主',
   'oasis.power.proxyCopyCmd': '复制启动命令',
+  'oasis.theme.rosepine': '暮樱松夜',
   'oasis.power.proxyCmdCopied': '已复制启动命令',
 });

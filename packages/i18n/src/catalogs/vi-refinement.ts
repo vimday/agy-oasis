@@ -276,5 +276,6 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.power.password': 'Mật khẩu',
   'oasis.power.proxyRelaunch': 'Khởi động lại với Proxy',
   'oasis.power.proxyCopyCmd': 'Sao chép lệnh chạy',
+  'oasis.theme.rosepine': 'Rosé Pine',
   'oasis.power.proxyCmdCopied': 'Đã sao chép lệnh chạy',
 });

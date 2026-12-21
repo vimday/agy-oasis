@@ -209,12 +209,12 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(zen.telemetry.dailyGoalMinutes, 180);
     });
 
-    it('validates all 13 locales, 14 theme presets, 7 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
+    it('validates all 13 locales, 15 theme presets, 10 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
       assert.equal(protocol.LocaleCodeSchema.options.length, 13);
-      assert.equal(protocol.ThemePresetIdSchema.options.length, 14);
+      assert.equal(protocol.ThemePresetIdSchema.options.length, 15);
       assert.deepEqual(protocol.ThemePresetIdSchema.options, [
         'mist', 'alabaster', 'latte', 'solarized', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
-        'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox',
+        'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine',
       ]);
       assert.deepEqual(protocol.PianoModeSchema.options, [
         'off', 'melodyhop', 'band', 'duel', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',

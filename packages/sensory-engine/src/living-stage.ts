@@ -1,3 +1,4 @@
+import { DotMatrixController } from './dot-matrix-screen.js';
 import {
   LIVING_STAGE_CSS,
   type LivingStageCallbacks,
@@ -27,25 +28,20 @@ export class LivingStageEngine {
   private readonly miniOrb: MiniOrbMount | null;
   private readonly customXPct: Record<string, number> = {};
   private readonly actorEls: HTMLDivElement[] = [];
-
+  private readonly matrix = new DotMatrixController();
   private state: LivingStageState | null = null;
-  private stageWidth = 600;
-  private stageHeight = 96;
-  private gazeX = 0;
-  private blinking = false;
+  private stageWidth = 600; private stageHeight = 96; private gazeX = 0; private blinking = false;
   private socialTimer: ReturnType<typeof setTimeout> | null = null;
   private blinkTimer: ReturnType<typeof setTimeout> | null = null;
   private blinkRestoreTimer: ReturnType<typeof setTimeout> | null = null;
   private bubbleTimer: ReturnType<typeof setTimeout> | null = null;
   private pawTimer: ReturnType<typeof setInterval> | null = null;
   private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
-  private dragCleanup: (() => void) | null = null;
-  private suppressNextClick = false;
   private suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
+  private dragCleanup: (() => void) | null = null;
+  private suppressNextClick = false; private sceneSeq = 0; private disposed = false;
   private tempOverrides: Record<number, { xPct: number; flip: boolean }> = {};
   private poses: CompanionPose[] = [];
-  private sceneSeq = 0;
-  private disposed = false;
 
   constructor(doc: Document = document, callbacks: LivingStageCallbacks = {}, clock?: OasisMotionClock) {
     this.doc = doc;
@@ -85,22 +81,26 @@ export class LivingStageEngine {
   setTypingGaze(xRatio: number): void {
     if (!this.state || this.fsm.priority > 0) return;
     this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
+    this.matrix.onType();
     this.poses[0] = 'working';
     this.renderActorAt(0, this.state, 'working');
     if (this.typingResetTimer !== null) clearTimeout(this.typingResetTimer);
     this.typingResetTimer = setTimeout(() => {
       this.typingResetTimer = null;
+      this.matrix.onTypeEnd();
       if (!this.state || this.disposed || this.fsm.priority > 0) return;
-      const basePose: CompanionPose =
-        this.state.status === 'working' ? 'working' : this.state.status === 'reading' ? 'reading' : 'idle';
-      this.poses[0] = basePose;
-      this.renderActorAt(0, this.state, basePose);
+      this.poses[0] = this.state.status === 'working' ? 'working' : this.state.status === 'reading' ? 'reading' : 'idle';
+      this.renderActorAt(0, this.state, this.poses[0]);
     }, 900);
   }
 
   triggerHookMood(mood: 'working' | 'reading' | 'happy' | 'awaiting' | 'error' | 'idle', caption?: string): void {
     const s = this.state;
     if (!s || this.disposed) return;
+    this.matrix.step(1);
+    if ((mood === 'happy' || mood === 'error') && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix') {
+      this.matrix.burst(6, 280, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
+    }
     const pose: CompanionPose = mood === 'working' ? 'working' : mood === 'reading' ? 'reading' : 'idle';
     this.fsm.enter(1, `hook:${mood}`, () => {
       this.poses[0] = pose;
@@ -164,13 +164,8 @@ export class LivingStageEngine {
     while (this.actorEls.length > squad.length) this.actorEls.pop()?.remove();
     while (this.actorEls.length < squad.length) {
       const idx = this.actorEls.length;
-      const actor = createActorElement(this.doc, idx, {
-        onClick: () => this.handleActorClick(idx),
-        onDblClick: () => this.runSquadHuddle(idx),
-        onPointerDown: (e, el) => this.startPointerDrag(idx, el, e),
-      });
-      this.actorsPool.appendChild(actor);
-      this.actorEls.push(actor);
+      const actor = createActorElement(this.doc, idx, { onClick: () => this.handleActorClick(idx), onDblClick: () => this.runSquadHuddle(idx), onPointerDown: (e, el) => this.startPointerDrag(idx, el, e) });
+      this.actorsPool.appendChild(actor); this.actorEls.push(actor);
     }
     while (this.poses.length < squad.length) this.poses.push('idle');
     this.poses.length = squad.length;
@@ -182,7 +177,7 @@ export class LivingStageEngine {
     const squad = resolveStageSquad(s);
     const id = squad[idx];
     if (actor && id) {
-      renderActorContents(this.doc, actor, idx, id, squad.length, this.stageWidth, s, pose, this.gazeX, this.blinking, idx === 0 ? this.miniOrb : null);
+      renderActorContents(this.doc, actor, idx, id, squad.length, this.stageWidth, s, pose, this.gazeX, this.blinking, idx === 0 ? this.miniOrb : null, idx === 0 ? this.matrix.snapshot() : null);
     }
   }
 
@@ -201,16 +196,10 @@ export class LivingStageEngine {
     }
     const topFootY = resolveStageTopFootY(s);
     for (let i = 0; i < squad.length; i++) {
-      const el = this.actorEls[i];
-      const slot = slots[i];
+      const el = this.actorEls[i], slot = slots[i];
       if (!el || !slot) continue;
-      const ov = this.tempOverrides[i];
-      const edge = ov ? 'top' : slot.edge;
-      const xPct = relaxedX[i] ?? ov?.xPct ?? slot.xPct;
-      const flip = ov ? ov.flip : slot.flip;
-      el.setAttribute('data-edge', edge);
-      el.setAttribute('data-xpct', xPct.toFixed(2));
-      el.setAttribute('data-flip', flip ? '1' : '0');
+      const ov = this.tempOverrides[i], edge = ov ? 'top' : slot.edge, xPct = relaxedX[i] ?? ov?.xPct ?? slot.xPct, flip = ov ? ov.flip : slot.flip;
+      el.setAttribute('data-edge', edge); el.setAttribute('data-xpct', xPct.toFixed(2)); el.setAttribute('data-flip', flip ? '1' : '0');
       el.style.left = edge === 'left' ? '-24px' : edge === 'right' ? 'calc(100% + 24px)' : `${xPct.toFixed(2)}%`;
       el.style.top = edge === 'top' ? `${topFootY}px` : `${slot.yPct}%`;
       if (i === 0) el.querySelector('.oasis-ls-prop')?.setAttribute('data-inward', (xPct > 52) !== flip ? '1' : '0');
@@ -225,6 +214,12 @@ export class LivingStageEngine {
     const xPct = Number.parseFloat(this.actorEls[idx]?.getAttribute('data-xpct') || '50') || 50;
     this.fsm.enter(3, `user:click:${idx}`, () => {
       this.playActorAnim(idx, 'oasis-anim-hop');
+      if (idx === 0 && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix') {
+        const label = this.matrix.cycleChannel();
+        this.renderActorAt(0, s, this.poses[0] ?? 'idle');
+        this.matrix.burst(7, 260, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
+        this.showBubble(label, 1500, 0);
+      }
       this.callbacks.onPulse?.({ kind: 'petStep', xRatio: xPct / 100, intensity: 0.88 });
       this.callbacks.onEntityClick?.(idx, id);
     }, 750);
@@ -269,9 +264,10 @@ export class LivingStageEngine {
 
   private showBubble(text: string, durationMs: number, actorIdx = 0): void {
     if (this.bubbleTimer !== null) clearTimeout(this.bubbleTimer);
+    const idx = Math.max(0, actorIdx);
     if (this.state) {
-      const xPct = Number.parseFloat(this.actorEls[actorIdx]?.getAttribute('data-xpct') || '50') || 50;
-      const actorPx = computeAdaptiveActorSize(this.state.petScale, this.stageWidth, resolveStageSquad(this.state).length, this.state.formation, actorIdx === 0);
+      const xPct = Number.parseFloat(this.actorEls[idx]?.getAttribute('data-xpct') || '50') || 50;
+      const actorPx = computeAdaptiveActorSize(this.state.petScale, this.stageWidth, resolveStageSquad(this.state).length, this.state.formation, idx === 0);
       this.bubbleEl.style.left = `${Math.max(12, Math.min(88, xPct)).toFixed(1)}%`;
       this.bubbleEl.style.top = `${Math.round(resolveStageTopFootY(this.state) - actorPx - 16)}px`;
     }
@@ -298,7 +294,10 @@ export class LivingStageEngine {
       }, 520);
     } else if (!wantPawSync && this.pawTimer !== null) { clearInterval(this.pawTimer); this.pawTimer = null; }
 
-    const wantBlink = visible && s.entityMode !== 'off' && s.instrumentArchetype === 'kanso-origami';
+    const wantMatrixAnim = visible && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting');
+    this.matrix.syncActive(wantMatrixAnim, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
+
+    const wantBlink = visible && s.entityMode !== 'off' && (s.instrumentArchetype === 'kanso-origami' || (s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'));
     if (wantBlink && this.blinkTimer === null) {
       this.blinkTimer = setTimeout(() => {
         this.blinkTimer = null;
@@ -342,6 +341,7 @@ export class LivingStageEngine {
   private clearTimers(): void {
     for (const id of [this.socialTimer, this.blinkTimer, this.blinkRestoreTimer, this.bubbleTimer, this.typingResetTimer, this.suppressClickTimer]) if (id !== null) clearTimeout(id);
     if (this.pawTimer !== null) clearInterval(this.pawTimer);
+    this.matrix.stop();
     this.socialTimer = this.blinkTimer = this.blinkRestoreTimer = this.bubbleTimer = this.typingResetTimer = this.suppressClickTimer = null;
     this.pawTimer = null;
   }

@@ -14,5 +14,6 @@ export * from './progress-orb.js';
 export * from './beams.js';
 export * from './builtin-companions.js';
 export * from './living-stage-physics.js';
+export * from './dot-matrix-screen.js';
 export * from './living-stage-archetypes.js';
 export * from './living-stage.js';

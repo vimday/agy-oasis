@@ -38,6 +38,7 @@ export const ThemePresetIdSchema = z.enum([
   'nord',
   'catppuccin',
   'gruvbox',
+  'rosepine',
 ]);
 export type ThemePresetId = z.infer<typeof ThemePresetIdSchema>;
 

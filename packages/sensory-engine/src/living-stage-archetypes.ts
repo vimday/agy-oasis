@@ -1,3 +1,4 @@
+import { buildDotMatrixScreenSvg, type DotMatrixChannel } from './dot-matrix-screen.js';
 import type {
   InstrumentArchetype,
   MilestoneAccessoryId,
@@ -28,17 +29,20 @@ export interface InstrumentVisualState {
   blinking: boolean;
   accentHex: string;
   isDark: boolean;
+  matrixFrame?: number;
+  matrixChannel?: DotMatrixChannel;
+  typing?: boolean;
 }
 
 /**
  * Procedural Zero-Asset Instrument Archetype SVG builders (strict `createElementNS`, pure DOM nodes).
  * - `orbital-glass`: Concentric frosted glass dial with live `ctx%` arc & status halo.
  * - `kanso-origami`: Refined Japanese folded-paper geometric vector (`cat` | `crane` | `fox`) with blink & gaze.
- * - `dot-matrix`: Architectural 7x5 Braun/TE monochrome dot-matrix status instrument.
+ * - `dot-matrix`: Architectural 9x5 Braun/TE multi-scene micro LED status screen.
  */
 export function buildInstrumentSvg(doc: Document, state: InstrumentVisualState): SVGSVGElement {
   if (state.archetype === 'kanso-origami') return buildKansoOrigamiSvg(doc, state);
-  if (state.archetype === 'dot-matrix') return buildDotMatrixSvg(doc, state);
+  if (state.archetype === 'dot-matrix') return buildDotMatrixScreenSvg(doc, state);
   return buildOrbitalGlassSvg(doc, state);
 }
 
@@ -122,81 +126,6 @@ function buildKansoOrigamiSvg(doc: Document, s: InstrumentVisualState): SVGSVGEl
   svg.appendChild(el(doc, 'ellipse', { cx: (18.5 + gx).toFixed(2), cy: 26.5, rx: 1.4, ry: eyeRy, fill: line }));
   svg.appendChild(el(doc, 'ellipse', { cx: (29.5 + gx).toFixed(2), cy: 26.5, rx: 1.4, ry: eyeRy, fill: line }));
   svg.appendChild(el(doc, 'polygon', { points: '22.5,31 25.5,31 24,33.2', fill: s.accentHex }));
-  return svg;
-}
-
-const DOT_MATRIX_PATTERNS: Readonly<Record<InstrumentVisualState['status'], readonly string[]>> = Object.freeze({
-  idle: [
-    '..111..',
-    '.1...1.',
-    '.1.1.1.',
-    '.1...1.',
-    '..111..',
-  ],
-  working: [
-    '.1.1.1.',
-    '1.1.1.1',
-    '.11111.',
-    '1.1.1.1',
-    '.1.1.1.',
-  ],
-  reading: [
-    '11111..',
-    '111....',
-    '111111.',
-    '1111...',
-    '11111..',
-  ],
-  waiting: [
-    '..111..',
-    '.1...1.',
-    '...11..',
-    '.......',
-    '...1...',
-  ],
-  complete: [
-    '......1',
-    '.....1.',
-    '1...1..',
-    '.1.1...',
-    '..1....',
-  ],
-  error: [
-    '1.....1',
-    '.1...1.',
-    '..1.1..',
-    '.1...1.',
-    '1.....1',
-  ],
-});
-
-function buildDotMatrixSvg(doc: Document, s: InstrumentVisualState): SVGSVGElement {
-  const svg = el(doc, 'svg', {
-    viewBox: '0 0 48 36',
-    width: Math.round(s.sizePx * 1.1),
-    height: Math.round(s.sizePx * 0.82),
-    'aria-hidden': 'true',
-  });
-  const bg = s.isDark ? '#141416' : '#F3F1EB';
-  const border = s.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(20,20,20,0.14)';
-  const offDot = s.isDark ? 'rgba(255,255,255,0.11)' : 'rgba(20,20,20,0.10)';
-  const onDot = s.contextPct >= 80 ? '#D97706' : s.accentHex;
-
-  svg.appendChild(el(doc, 'rect', { x: 1, y: 1, width: 46, height: 34, rx: 6, fill: bg, stroke: border, 'stroke-width': 1 }));
-  const pat = DOT_MATRIX_PATTERNS[s.status] ?? DOT_MATRIX_PATTERNS.idle;
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 7; col++) {
-      const lit = pat[row]?.[col] === '1';
-      svg.appendChild(
-        el(doc, 'circle', {
-          cx: 7.5 + col * 5.5,
-          cy: 7 + row * 5.2,
-          r: lit ? 1.65 : 1.15,
-          fill: lit ? onDot : offDot,
-        }),
-      );
-    }
-  }
   return svg;
 }
 

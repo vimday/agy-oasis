@@ -277,5 +277,6 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.power.password': '비밀번호',
   'oasis.power.proxyRelaunch': '프록시로 재시작',
   'oasis.power.proxyCopyCmd': '실행 명령 복사',
+  'oasis.theme.rosepine': '로제 파인',
   'oasis.power.proxyCmdCopied': '실행 명령이 복사됨',
 });

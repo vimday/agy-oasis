@@ -276,5 +276,6 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.power.password': 'Parola',
   'oasis.power.proxyRelaunch': 'Proxy ile Yeniden Başlat',
   'oasis.power.proxyCopyCmd': 'Komutu Kopyala',
+  'oasis.theme.rosepine': 'Rosé Pine',
   'oasis.power.proxyCmdCopied': 'Başlatma komutu kopyalandı',
 });

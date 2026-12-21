@@ -529,7 +529,7 @@ test('theme list shows one selected preset and uses real swatches only on trueco
   await json('theme', 'latte');
   const plain = (await run('theme', 'list')).out;
   assert.match(plain, /Light · 4/);
-  assert.match(plain, /Dark · 10/);
+  assert.match(plain, /Dark · 11/);
   assert.match(plain, /✓ latte/);
   assert.doesNotMatch(plain, /\x1b/);
   const terminal = { isTTY: true, columns: 24 };
@@ -537,7 +537,7 @@ test('theme list shows one selected preset and uses real swatches only on trueco
     let out = '';
     const code = await cli.runCli(['theme', 'list', ...args], { env, terminal, stdout(s) { out += s; }, stderr() {} });
     assert.equal(code, 0);
-    assert.equal(out.match(/\x1b\[48;2;/g)?.length ?? 0, args.length ? 0 : 14 * 4);
+    assert.equal(out.match(/\x1b\[48;2;/g)?.length ?? 0, args.length ? 0 : 15 * 4);
     assert.equal(out.match(/✓/g)?.length, 1);
     assert.ok(out.replace(/\x1b\[[\d;]+m/g, '').split('\n').every((line) => line.length <= 24));
   }

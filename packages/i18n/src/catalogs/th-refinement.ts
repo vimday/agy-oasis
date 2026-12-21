@@ -277,5 +277,6 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.power.password': 'รหัสผ่าน',
   'oasis.power.proxyRelaunch': 'เริ่มใหม่พร้อมพร็อกซี',
   'oasis.power.proxyCopyCmd': 'คัดลอกคำสั่งเริ่มระบบ',
+  'oasis.theme.rosepine': 'โรเซ่ไพน์',
   'oasis.power.proxyCmdCopied': 'คัดลอกคำสั่งแล้ว',
 });

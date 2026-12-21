@@ -1,4 +1,5 @@
 import { BUILTIN_COMPANION_IDS, buildBuiltinCompanionSvg } from './builtin-companions.js';
+import type { DotMatrixChannel } from './dot-matrix-screen.js';
 import { buildCrownSvgElement, buildInstrumentSvg, buildMilestonePropSvg } from './living-stage-archetypes.js';
 import { computeAdaptiveActorSize, resolveCrownPose, resolveMilestoneTier } from './living-stage-physics.js';
 import type { ProgressOrbEngine } from './progress-orb.js';
@@ -144,6 +145,7 @@ export function renderActorContents(
   gazeX: number,
   blinking: boolean,
   miniOrb?: MiniOrbMount | null,
+  matrix?: { frame: number; channel: DotMatrixChannel; typing: boolean } | null,
 ): void {
   const px = computeAdaptiveActorSize(s.petScale, stageWidth, totalSquad, s.formation, idx === 0);
   const visualHost = actor.querySelector('.oasis-ls-visual') as HTMLDivElement | null;
@@ -163,7 +165,8 @@ export function renderActorContents(
 
   const milestone: MilestoneAccessoryId =
     idx === 0 && !s.muted && stageWidth >= 480 ? resolveMilestoneTier(s.dailyPrompts, Boolean(s.isLateNight)) : 'none';
-  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${s.accentHex}|${s.status}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}`;
+  const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
+  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${s.accentHex}|${s.status}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
 
   if (useMiniOrb && miniOrb) {
     if (miniOrb.canvas.parentElement !== visualHost) {
@@ -200,6 +203,7 @@ export function renderActorContents(
           archetype, origamiForm: s.origamiForm ?? 'cat', sizePx: px,
           contextPct: s.contextPct, status: s.status, gazeX, blinking,
           accentHex: s.accentHex, isDark: s.isDark,
+          matrixFrame: matrix?.frame, matrixChannel: matrix?.channel, typing: matrix?.typing,
         }),
       );
     }

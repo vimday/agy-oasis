@@ -130,14 +130,14 @@ In `melody` mode, typing advances a piece one note or chord at a time, including
 
 ## Theme presets
 
-**Appearance** includes 14 OKLCH presets. Use the same IDs with `agy-oasis theme`.
+**Appearance** includes 15 OKLCH presets. Use the same IDs with `agy-oasis theme`.
 
 - **Light** · `mist`, `alabaster`, `latte`, `solarized`
-- **Dark** · `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`
+- **Dark** · `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`
 
 ### Use these colors in the agy terminal
 
-1. Run `agy-oasis theme cli-sync` to export the 14 presets and **Oasis Current** to `~/.gemini/antigravity-cli/themes/` by default. Installation alone leaves these files untouched.
+1. Run `agy-oasis theme cli-sync` to export the 15 presets and **Oasis Current** to `~/.gemini/antigravity-cli/themes/` by default. Installation alone leaves these files untouched.
 2. In `agy`, run `/theme`. Choose **Oasis Current** to follow palette changes or choose a fixed preset. Exporting themes leaves your active terminal selection alone.
 3. To pause updates and keep the files, run `agy-oasis theme cli-stop`. Run `agy-oasis theme cli-sync` again to resume. Oasis skips conflicting files you’ve edited and reports them during export.
 

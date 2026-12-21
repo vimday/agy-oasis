@@ -273,5 +273,6 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.power.password': 'Password',
   'oasis.power.proxyRelaunch': 'Relaunch with Proxy',
   'oasis.power.proxyCopyCmd': 'Copy Launch Command',
+  'oasis.theme.rosepine': 'Rosé Pine',
   'oasis.power.proxyCmdCopied': 'Launch command copied',
 } as const);

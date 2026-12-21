@@ -36,7 +36,7 @@ Oasis follows the host language and color scheme initially. Host recoloring and 
 Use `agy-oasis theme <preset>` to choose an OKLCH palette without changing the host switch.
 
 - Light presets are `mist`, `alabaster`, `latte` and `solarized`.
-- Dark presets are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin` and `gruvbox`.
+- Dark presets are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox` and `rosepine`.
 
 The switch in **Appearance** controls host colors. The equivalent CLI commands are `agy-oasis theme host-on` and `agy-oasis theme host-off`.
 
