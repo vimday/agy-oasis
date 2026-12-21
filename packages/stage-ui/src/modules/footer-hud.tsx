@@ -5,6 +5,7 @@ import { findHostOverviewProvider } from '../host-fiber.js';
 import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { CTX_POP_CSS, HUD_CSS } from './footer-hud-styles.js';
+import { createFooterMarketController, FooterMarketPill } from './footer-market.js';
 import {
   CacheZapIcon,
   ContextBreakdownPopover,
@@ -26,6 +27,7 @@ export function createFooterHudModule(): StageHostModule {
   let breakdownOpen = false;
   let minuteTimer: ReturnType<typeof setTimeout> | null = null;
   let focusBound = false;
+  const marketCtrl = createFooterMarketController();
 
   const stopMinuteTicker = () => {
     if (minuteTimer !== null) { clearTimeout(minuteTimer); minuteTimer = null; }
@@ -50,28 +52,18 @@ export function createFooterHudModule(): StageHostModule {
   const bindFocus = (ctx: StageRuntimeContext) => {
     if (focusBound) return;
     focusBound = true;
-    ctx.win.addEventListener('focus', onFocusVis);
-    ctx.win.addEventListener('blur', stopMinuteTicker);
-    ctx.doc.addEventListener('visibilitychange', onFocusVis);
+    ctx.win.addEventListener('focus', onFocusVis); ctx.win.addEventListener('blur', stopMinuteTicker); ctx.doc.addEventListener('visibilitychange', onFocusVis);
   };
-
   const unbindFocus = (ctx: StageRuntimeContext | null) => {
     stopMinuteTicker();
     if (!focusBound || !ctx) return;
     focusBound = false;
-    ctx.win.removeEventListener('focus', onFocusVis);
-    ctx.win.removeEventListener('blur', stopMinuteTicker);
-    ctx.doc.removeEventListener('visibilitychange', onFocusVis);
+    ctx.win.removeEventListener('focus', onFocusVis); ctx.win.removeEventListener('blur', stopMinuteTicker); ctx.doc.removeEventListener('visibilitychange', onFocusVis);
   };
-
   const closeBreakdownPortal = () => {
     breakdownOpen = false;
     if (popMount && lastCtx?.doc.activeElement === popMount.host) ctxBtnEl?.focus({ preventScroll: true });
-    if (popMount) {
-      render(null, popMount.container);
-      popMount.dispose();
-      popMount = null;
-    }
+    if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
     if (lastCtx) paint(lastCtx);
   };
 
@@ -140,6 +132,8 @@ export function createFooterHudModule(): StageHostModule {
     const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
     const toolbarW = mountHandle.host.parentElement?.getBoundingClientRect().width || 640;
     const narrowTier = toolbarW < 520 ? '3' : toolbarW < 640 ? '2' : toolbarW < 760 ? '1' : '0';
+    const leadQuote = s.config.telemetry.marketTickerEnabled !== false && s.config.telemetry.hudShowMarketTicker !== false
+      ? (s.market?.items?.[0] ?? null) : null;
 
     render(
       <div class="oasis-hud-group" data-narrow={narrowTier}>
@@ -265,6 +259,15 @@ export function createFooterHudModule(): StageHostModule {
           </button>
         )}
         {speed && <span class="oasis-spd" title={speedTitle}>{speed}</span>}
+        {leadQuote && (
+          <FooterMarketPill
+            quote={leadQuote}
+            locale={ctx.getLocale?.()}
+            open={marketCtrl.isOpen()}
+            btnRef={(el) => marketCtrl.setAnchor(el)}
+            onClick={(e) => { e.stopPropagation(); marketCtrl.toggle(ctx, () => paint(ctx)); }}
+          />
+        )}
 
         {Boolean(s.config.telemetry.hudShowExportMd) && (
           <button
@@ -287,7 +290,9 @@ export function createFooterHudModule(): StageHostModule {
       mountHandle.container,
     );
     if (breakdownOpen && !s.config.telemetry.hudShowCtx) ctx.floating.close('contextBreakdown');
+    if (marketCtrl.isOpen() && !leadQuote) marketCtrl.close(ctx);
     paintBreakdownPortal(ctx);
+    marketCtrl.paintPortal(ctx, mountHandle?.host ?? null);
     syncMinuteTicker(ctx);
   };
 
@@ -295,22 +300,18 @@ export function createFooterHudModule(): StageHostModule {
     const toolbar = ctx.anchors.findComposerBottomToolbar();
     if (!toolbar) {
       if (mountHandle) {
-        ctx.floating.close('contextBreakdown');
-        render(null, mountHandle.container);
-        mountHandle.dispose();
-        mountHandle = null;
+        ctx.floating.close('contextBreakdown'); marketCtrl.close(ctx);
+        render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null;
       }
-      unbindFocus(ctx);
-      return;
+      unbindFocus(ctx); return;
     }
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
-        id: 'contextBreakdown',
-        getHost: () => popMount?.host ?? null,
-        getAnchor: () => ctxBtnEl ?? mountHandle?.host ?? null,
-        onClose: closeBreakdownPortal,
+        id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
+        getAnchor: () => ctxBtnEl ?? mountHandle?.host ?? null, onClose: closeBreakdownPortal,
       });
     }
+    marketCtrl.ensureRegistered(ctx, () => mountHandle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
     if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar) {
       mountHandle?.dispose();
       let rightAnchor = toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null;
@@ -326,24 +327,20 @@ export function createFooterHudModule(): StageHostModule {
 
   return {
     id: 'footerHud',
-    shouldEnable: ({ config: { telemetry: hud } }) => hud.enabled && (
-      hud.hudShowCtx || hud.hudShowCache !== false || hud.hudShowQuota || hud.hudShowSpeed || hud.hudShowExportMd || hud.hudShowCompactButton
+    shouldEnable: ({ config: { telemetry: hud }, market }) => hud.enabled && (
+      hud.hudShowCtx || hud.hudShowCache !== false || hud.hudShowQuota || hud.hudShowSpeed || hud.hudShowExportMd || hud.hudShowCompactButton ||
+      (hud.marketTickerEnabled !== false && hud.hudShowMarketTicker !== false && Boolean(market?.items?.length))
     ),
     mount(ctx) { lastCtx = ctx; ensureMounted(ctx); },
     update(ctx) { lastCtx = ctx; ensureMounted(ctx); },
     onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx); },
     onCardResize(_card, ctx) { paint(ctx); },
     dispose() {
-      lastCtx?.setRingSpotlight(false);
-      unregFloating?.();
-      unregFloating = null;
-      unbindFocus(lastCtx);
-      breakdownOpen = false;
+      lastCtx?.setRingSpotlight(false); unregFloating?.(); unregFloating = null;
+      marketCtrl.dispose(); unbindFocus(lastCtx); breakdownOpen = false;
       if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
-      ctxBtnEl = null;
-      quotaBtnEl = null;
-      lastCtx = null;
+      ctxBtnEl = null; quotaBtnEl = null; lastCtx = null;
     },
   };
 }

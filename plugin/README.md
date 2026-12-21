@@ -18,7 +18,7 @@ The first piece is Debussy’s *Clair de Lune*. Use `Alt+Shift+M` to toggle soun
 
 - **Overview** groups active sessions and shows quota resets in local time when available. Choose **Needs attention** to find waiting sessions and subagents that need help.
 - **Usage** shows recent requests and model totals. Select a date and save a **Focus card** with just the date, focus time and turn count. Request exports contain more detail, so review them before sharing.
-- **Appearance** lets you compare 15 palettes. Turn on the host theme switch here to apply your colors to Antigravity. Host theming and translation are off by default.
+- **Appearance** lets you compare 16 palettes. Turn on the host theme switch here to apply your colors to Antigravity. Host theming and translation are off by default.
 - **Modes** holds the full controls for sound, effects and companions.
 
 ## Use the terminal

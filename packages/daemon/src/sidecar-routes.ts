@@ -8,6 +8,7 @@ import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
+import type { MarketBridge } from './market-bridge.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
 import {
@@ -35,6 +36,7 @@ export interface SidecarRouteContext {
   rpcRegistry: RpcRegistry;
   audioBridge: NativeAudioCompanionBridge;
   hookReceiver: HookReceiver;
+  marketBridge?: MarketBridge;
   toolExecutor: OasisToolExecutor;
   htmlJail: LocalHtmlPreviewJail;
   diagnostics?: DiagnosticsRing;

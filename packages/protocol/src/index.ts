@@ -2,6 +2,7 @@ export * from './paths.js';
 export * from './hooks.js';
 export * from './config.js';
 export * from './telemetry.js';
+export * from './market.js';
 export * from './formatters.js';
 export * from './diagnostics.js';
 export * from './focus-recap.js';

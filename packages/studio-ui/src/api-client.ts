@@ -27,6 +27,10 @@ export function createDefaultSnapshot(): StudioSnapshot {
     hudShowCache: true,
     hudShowExportMd: false,
     hudShowCompactButton: false,
+    marketTickerEnabled: true,
+    hudShowMarketTicker: true,
+    marketTickerSymbols: ['SSE', 'BTC'],
+    market: { updatedAt: 0, items: [] },
     activeOrbState: 'idle',
     sensory: {
       volume: 0.45, scale: 'Dmaj9', pianoMode: 'band', pianoTypingMode: 'melody',

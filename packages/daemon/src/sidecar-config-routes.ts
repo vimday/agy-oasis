@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   LocalePreferenceSchema,
+  normalizeMarketSymbols,
   ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
@@ -75,17 +76,25 @@ export async function handleConfigAndThemeRoutes(
         ...(typeof body.perimeterRing === 'boolean' ? { perimeterRingEnabled: body.perimeterRing } : {}),
       };
     }
+    const hasMarketChange =
+      typeof body.marketTickerEnabled === 'boolean' ||
+      typeof body.hudShowMarketTicker === 'boolean' ||
+      Array.isArray(body.marketTickerSymbols);
     if (
       typeof body.currency === 'string' ||
       typeof body.hudShowCache === 'boolean' ||
       typeof body.hudShowExportMd === 'boolean' ||
-      typeof body.hudShowCompactButton === 'boolean'
+      typeof body.hudShowCompactButton === 'boolean' ||
+      hasMarketChange
     ) {
       patch.telemetry = {
         ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
         ...(typeof body.hudShowCache === 'boolean' ? { hudShowCache: body.hudShowCache } : {}),
         ...(typeof body.hudShowExportMd === 'boolean' ? { hudShowExportMd: body.hudShowExportMd } : {}),
         ...(typeof body.hudShowCompactButton === 'boolean' ? { hudShowCompactButton: body.hudShowCompactButton } : {}),
+        ...(typeof body.marketTickerEnabled === 'boolean' ? { marketTickerEnabled: body.marketTickerEnabled } : {}),
+        ...(typeof body.hudShowMarketTicker === 'boolean' ? { hudShowMarketTicker: body.hudShowMarketTicker } : {}),
+        ...(Array.isArray(body.marketTickerSymbols) ? { marketTickerSymbols: normalizeMarketSymbols(body.marketTickerSymbols.map(String)) } : {}),
       };
     }
     if (typeof body.language === 'string' || typeof body.translateHostUi === 'boolean') {

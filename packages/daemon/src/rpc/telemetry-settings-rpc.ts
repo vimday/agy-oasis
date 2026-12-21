@@ -97,6 +97,17 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     return snap ?? EMPTY_QUOTA();
   });
 
+  registerTypedRpc(registry, 'telemetry.getMarket', async ({ forceRefresh }) => {
+    const t = deps.settings.getConfig().telemetry;
+    if (!t.enabled || !t.marketTickerEnabled || !deps.marketBridge) return { updatedAt: 0, items: [] };
+    const snap = forceRefresh ? await deps.marketBridge.refreshIfNeeded(true) : deps.marketBridge.getLatest();
+    if (forceRefresh) {
+      deps.onStateChanged();
+      deps.onBroadcastStage();
+    }
+    return snap;
+  });
+
   registerTypedRpc(registry, 'telemetry.getRequests', ({ conversationId, limit, offset }) => {
     const { enabled, includeCli, includeAcp } = deps.settings.getConfig().telemetry;
     if (!enabled) return { items: [], total: 0 };

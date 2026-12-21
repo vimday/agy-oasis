@@ -68,6 +68,16 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     }
   };
 
+  const handleMarketToggle = async (field: 'marketTickerEnabled' | 'hudShowMarketTicker', enabled: boolean) => {
+    const prev = snapshot[field] ?? true;
+    onLocalPatch({ [field]: enabled });
+    try { await studioApi.updateSettings({ [field]: enabled }); }
+    catch (err) {
+      onLocalPatch({ [field]: prev });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
+    }
+  };
+
   const exportScene = async () => {
     onStatus(t('oasis.atelier.exportingSettings', 'Exporting settings JSON…'));
     try {
@@ -149,6 +159,16 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
             <input type="checkbox" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
             <span class="oasis-switch-track" aria-hidden="true" />
             <span>{t('oasis.hud.compactToggle', 'Show /compact Button in Footer')}</span>
+          </label>
+          <label class="oasis-switch">
+            <input type="checkbox" checked={snapshot.marketTickerEnabled !== false} onChange={(e) => void handleMarketToggle('marketTickerEnabled', (e.target as HTMLInputElement).checked)} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.market.toggle', 'Live Market Ticker (SSE / BTC)')}</span>
+          </label>
+          <label class="oasis-switch">
+            <input type="checkbox" checked={snapshot.hudShowMarketTicker !== false} disabled={snapshot.marketTickerEnabled === false} onChange={(e) => void handleMarketToggle('hudShowMarketTicker', (e.target as HTMLInputElement).checked)} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.market.footerToggle', 'Show Market Ticker in Footer')}</span>
           </label>
         </div>
         <label class="oasis-between">

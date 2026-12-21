@@ -211,9 +211,9 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
 
     it('validates all 13 locales, 15 theme presets, 10 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
       assert.equal(protocol.LocaleCodeSchema.options.length, 13);
-      assert.equal(protocol.ThemePresetIdSchema.options.length, 15);
+      assert.equal(protocol.ThemePresetIdSchema.options.length, 16);
       assert.deepEqual(protocol.ThemePresetIdSchema.options, [
-        'mist', 'alabaster', 'latte', 'solarized', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
+        'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
         'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine',
       ]);
       assert.deepEqual(protocol.PianoModeSchema.options, [

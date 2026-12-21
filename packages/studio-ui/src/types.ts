@@ -1,4 +1,4 @@
-import type { ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
+import type { MarketSnapshot, ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
 
 export type ScenePreset = 'zen' | 'studio' | 'stage';
 export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
@@ -277,6 +277,10 @@ export interface StudioSnapshot {
   hudShowCache?: boolean;
   hudShowExportMd?: boolean;
   hudShowCompactButton?: boolean;
+  marketTickerEnabled?: boolean;
+  hudShowMarketTicker?: boolean;
+  marketTickerSymbols?: string[];
+  market?: MarketSnapshot;
   activeOrbState: OrbState;
   sensory?: SensoryState;
   prismpetDefaultDir?: string | null;

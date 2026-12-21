@@ -5,6 +5,7 @@ export interface StageSyncPayload {
   config: OasisConfig;
   activeConversation?: unknown;
   quota?: unknown;
+  market?: unknown;
   git?: unknown;
   overview?: unknown;
   focus?: unknown;

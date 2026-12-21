@@ -162,4 +162,26 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-custom-css summary { font-weight: 560; }
 .oasis-custom-css[open] summary { margin-bottom: 12px; }
 .oasis-custom-css textarea { min-height: 180px; }
+.oasis-market { gap: 10px; }
+.oasis-market-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }
+.oasis-market-tile {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--oasis-r-sm);
+  border: 1px solid var(--oasis-b1); background: var(--oasis-s2); color: inherit; font: inherit;
+  cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
+  transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
+}
+.oasis-market-tile:hover { border-color: var(--oasis-b2); background: var(--oasis-s3); }
+.oasis-market-tile[data-pin="1"] { border-color: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-b1)); }
+.oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; gap: 6px; }
+.oasis-market-name { font-size: 12px; font-weight: 600; }
+.oasis-market-code { font-size: 10px; color: var(--oasis-fg3); font-family: var(--oasis-mono); }
+.oasis-market-pin { width: 5px; height: 5px; border-radius: 50%; background: var(--oasis-accent); margin-left: auto; align-self: center; }
+.oasis-market-price { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+.oasis-market-chg { margin-left: auto; font-size: 11px; font-weight: 600; padding: 1.5px 6px; border-radius: 5px; }
+.oasis-market-chg[data-dir="up"] { color: var(--oasis-ok); background: color-mix(in srgb, var(--oasis-ok) 14%, transparent); }
+.oasis-market-chg[data-dir="dn"] { color: var(--oasis-err); background: color-mix(in srgb, var(--oasis-err) 14%, transparent); }
+.oasis-market-chg[data-dir="flat"] { color: var(--oasis-fg3); background: var(--oasis-s1); }
+.oasis-market-edit { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--oasis-b1); }
+.oasis-market-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.oasis-market-chips .oasis-btn[data-active="true"] { background: var(--oasis-accent); color: var(--oasis-accent-fg); border-color: transparent; }
 `;

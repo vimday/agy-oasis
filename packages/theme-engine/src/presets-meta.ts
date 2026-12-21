@@ -1,7 +1,7 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'mist', 'alabaster', 'latte', 'solarized',
+  'mist', 'alabaster', 'latte', 'solarized', 'sakura',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine',
 ]);
@@ -32,6 +32,8 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 258, surfaceChroma: 0.012, baseL: 0.946, stepDeltaL: 0.026, accentHue: 294, accentChroma: 0.145, warmth: -0.04, contrast: 1.04 }),
   makePreset('solarized', 'Solarized Light', '暖沙日光', 'Iconic warm cream-sand Solarized surfaces with clear cerulean blue accents.', 'light', 'solarized-day',
     { surfaceHue: 88, surfaceChroma: 0.024, baseL: 0.952, stepDeltaL: 0.025, accentHue: 218, accentChroma: 0.125, warmth: 0.32, contrast: 1.04 }),
+  makePreset('sakura', 'Sakura', '初樱和纸', 'Delicate Kyoto cherry-blossom washi paper with crisp sakura-crimson ink accents.', 'light', 'sakura-petal',
+    { surfaceHue: 14, surfaceChroma: 0.015, baseL: 0.964, stepDeltaL: 0.025, accentHue: 352, accentChroma: 0.142, warmth: 0.12, contrast: 1.04 }),
   makePreset('moss', 'Moss', '松针暗绿', 'Deep pine-needle botanical dark surfaces with serene jade highlights.', 'dark', 'forest-jade',
     { surfaceHue: 158, surfaceChroma: 0.018, baseL: 0.196, stepDeltaL: 0.032, accentHue: 154, accentChroma: 0.125, warmth: 0.0, contrast: 1.0 }),
   makePreset('obsidian', 'Obsidian', '曜石暗夜', 'Warm volcanic stone charcoal with restrained iris illumination.', 'dark', 'obsidian-iris',

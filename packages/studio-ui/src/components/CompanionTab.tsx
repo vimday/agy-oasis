@@ -5,6 +5,7 @@ import type { StudioSnapshot } from '../types.js';
 import { useRef } from 'preact/hooks';
 import { useSearchTarget } from '../studio-context.js';
 import { QuotaCard } from './QuotaCard.js';
+import { MarketPulseCard } from './MarketPulseCard.js';
 import { SessionRowList } from './SessionRowList.js';
 import { FocusLandscape } from './FocusLandscape.js';
 import { requiresAttention, type SessionView } from './view-state.js';
@@ -90,6 +91,7 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
         </section>
         {focusFirst && quota}
       </div>
+      <MarketPulseCard snapshot={snapshot} onLocalPatch={onLocalPatch} onStatus={onStatus} t={t} />
       <section class="oasis-card oasis-sessions">
         <div class="oasis-card-head">
           <h3>{t('oasis.studio.sessions')}</h3>

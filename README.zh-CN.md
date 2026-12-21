@@ -130,14 +130,14 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 ## 主题预设
 
-「外观」提供 15 套 OKLCH 主题。用 `agy-oasis theme` 命令也可按以下 ID 选色。
+「外观」提供 16 套 OKLCH 主题。用 `agy-oasis theme` 命令也可按以下 ID 选色。
 
-- **浅色** · `mist`、`alabaster`、`latte`、`solarized`
+- **浅色** · `mist`、`alabaster`、`latte`、`solarized`、`sakura`
 - **深色** · `moss`、`obsidian`、`vesper`、`spacewalk`、`cyberpunk`、`dracula`、`tokyonight`、`nord`、`catppuccin`、`gruvbox`、`rosepine`
 
 ### 在 agy 终端中使用主题
 
-1. 首次运行 `agy-oasis theme cli-sync`，将 15 套预设和 **Oasis Current** 导出到默认目录 `~/.gemini/antigravity-cli/themes/`。安装插件时不会自动导出。
+1. 首次运行 `agy-oasis theme cli-sync`，将 16 套预设和 **Oasis Current** 导出到默认目录 `~/.gemini/antigravity-cli/themes/`。安装插件时不会自动导出。
 2. 在 `agy` 里运行 `/theme`，选择 **Oasis Current** 跟随 Oasis 的配色变化，也可以选一套固定主题。导出本身不会切换终端正在使用的主题。
 3. 运行 `agy-oasis theme cli-stop` 暂停更新并保留文件，再次运行 `agy-oasis theme cli-sync` 恢复。导出时如遇手动编辑过的同名文件，Oasis 会跳过并提示冲突。
 

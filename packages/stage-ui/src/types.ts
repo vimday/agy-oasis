@@ -3,6 +3,7 @@ import type {
   ConversationMetrics,
   FocusJournalStats,
   GitWorkspaceState,
+  MarketSnapshot,
   OasisConfig,
   OasisConfigPatch,
   OverviewTaskState,
@@ -44,6 +45,7 @@ export interface StageState {
   activeConversation?: ConversationMetrics | null;
   overview?: OverviewTaskState | null;
   quota?: QuotaSnapshot | null;
+  market?: MarketSnapshot | null;
   focus?: FocusJournalStats | null;
   git?: GitWorkspaceState | null;
   entityPack?: EntityPackDescriptor | null;

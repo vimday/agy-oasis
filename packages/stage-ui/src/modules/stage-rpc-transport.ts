@@ -79,12 +79,19 @@ function buildSettingsConfigPatch(body: Record<string, unknown>): Record<string,
   if (typeof body.muted === 'boolean') sensory.muted = body.muted;
   if (typeof body.voice === 'string') sensory.acousticEngine = body.voice === 'grand' ? 'native-grand' : body.voice;
   if (Object.keys(sensory).length) out.sensory = sensory;
-  if (typeof body.currency === 'string' || typeof body.hudShowCache === 'boolean' || typeof body.hudShowExportMd === 'boolean' || typeof body.hudShowCompactButton === 'boolean') {
+  if (
+    typeof body.currency === 'string' || typeof body.hudShowCache === 'boolean' || typeof body.hudShowExportMd === 'boolean' ||
+    typeof body.hudShowCompactButton === 'boolean' || typeof body.marketTickerEnabled === 'boolean' ||
+    typeof body.hudShowMarketTicker === 'boolean' || Array.isArray(body.marketTickerSymbols)
+  ) {
     out.telemetry = {
       ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
       ...(typeof body.hudShowCache === 'boolean' ? { hudShowCache: body.hudShowCache } : {}),
       ...(typeof body.hudShowExportMd === 'boolean' ? { hudShowExportMd: body.hudShowExportMd } : {}),
       ...(typeof body.hudShowCompactButton === 'boolean' ? { hudShowCompactButton: body.hudShowCompactButton } : {}),
+      ...(typeof body.marketTickerEnabled === 'boolean' ? { marketTickerEnabled: body.marketTickerEnabled } : {}),
+      ...(typeof body.hudShowMarketTicker === 'boolean' ? { hudShowMarketTicker: body.hudShowMarketTicker } : {}),
+      ...(Array.isArray(body.marketTickerSymbols) ? { marketTickerSymbols: body.marketTickerSymbols.map(String) } : {}),
     };
   }
   if (typeof body.language === 'string' || typeof body.translateHostUi === 'boolean') {
@@ -321,19 +328,12 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       const r = await rpc<{ paragraphs?: string[]; sizeBytes?: number }>('preview.officeOpen', { filePath, workspaceRoot: workspaceRoot() });
       return { ok: true, textPreview: Array.isArray(r.paragraphs) ? r.paragraphs.join('\n\n') : '', sizeBytes: Number(r.sizeBytes ?? 0) };
     },
-    async registerLocalHtml(filePath: string) {
-      const r = await rpc<{ url?: string; token?: string }>('preview.localHtmlRegister', { filePath, workspaceRoot: workspaceRoot() });
-      return { ok: Boolean(r?.url), url: r?.url, token: r?.token };
-    },
+    async registerLocalHtml(filePath: string) { const r = await rpc<{ url?: string; token?: string }>('preview.localHtmlRegister', { filePath, workspaceRoot: workspaceRoot() }); return { ok: Boolean(r?.url), url: r?.url, token: r?.token }; },
     revokeHtmlPreview: (token) => rpc<{ ok: boolean }>('preview.localHtmlRevoke', { token }),
-
     refreshQuota: async () => ({ ok: true, quota: await mutate('telemetry.getQuota', { forceRefresh: true }) }),
     getVersionInfo: () => rpc<StudioVersionInfo>('system.getVersionInfo', {}),
     checkUpdate: () => rpc<StudioVersionInfo>('system.getVersionInfo', {}),
-    async relaunch() {
-      const r = await rpc<{ ok?: boolean; message?: string; error?: string }>('system.relaunch', {});
-      return { ok: Boolean(r?.ok), scheduled: Boolean(r?.ok), reason: r?.error ?? r?.message };
-    },
+    async relaunch() { const r = await rpc<{ ok?: boolean; message?: string; error?: string }>('system.relaunch', {}); return { ok: Boolean(r?.ok), scheduled: Boolean(r?.ok), reason: r?.error ?? r?.message }; },
     async callRpc<T = unknown>(method: string, params: Record<string, unknown> = {}) {
       try { return { ok: true, data: await rpc<T>(method, params) }; }
       catch (err) { return { ok: false, error: { message: err instanceof Error ? err.message : String(err) } }; }

@@ -16,6 +16,7 @@ import {
   PackIdSchema,
   PackKindSchema,
 } from './packs.js';
+import { MarketSnapshotSchema } from './market.js';
 import {
   FocusJournalStatsSchema,
   OverviewTaskStateSchema,
@@ -52,6 +53,10 @@ export const CoreRpcSchemaMap = {
   'telemetry.getQuota': {
     params: z.object({ forceRefresh: z.boolean().optional() }).default({}),
     result: QuotaSnapshotSchema,
+  },
+  'telemetry.getMarket': {
+    params: z.object({ forceRefresh: z.boolean().optional() }).default({}),
+    result: MarketSnapshotSchema,
   },
   'telemetry.getRequests': {
     params: z

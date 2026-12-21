@@ -17,6 +17,7 @@ import { buildDaemonDiagnosticsGauges, DiagnosticsRing } from './diagnostics-rin
 import { isSessionActive } from './session-state.js';
 import { HookReceiver, moodForOrbMode } from './hook-receiver.js';
 import { LocalHtmlPreviewJail } from './local-html-jail.js';
+import { createMarketBridge } from './market-bridge.js';
 import { OasisToolExecutor, type ExternalAgentAdapter } from './mcp-tools.js';
 import {
   createExternalAgentAdapter, createOfficeHttpHandler, filterSafeWorkspaceRoots, proxyConfigFingerprint, uriToFsPath,
@@ -103,6 +104,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; }).catch(() => {});
   void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); }).catch(() => {});
   const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
+  const marketBridge = createMarketBridge({ db, settings, power });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);
   const companionBin = [join(baseDir, '../../bin/OasisAudioCompanion'), join(baseDir, '../../../native/audio-macos/dist/OasisAudioCompanion')].find((p) => existsSync(p));
@@ -131,7 +133,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     buildStudioSnapshot({
       paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
-      getHostAppearance: () => hostAppearance, getWorkspaceRoots,
+      getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
       getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy) !== startupProxyKey,
       getHasWebdavPassword: () => hasWebdavPassword,
       getHasProxyPassword: () => hasProxyPassword,
@@ -157,7 +159,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const flushStageSync = (): void => {
     if (closing || !targetManager || !checkStillOwner()) return;
     void dispatchStageSyncToHubs(targetManager, {
-      paths, db, settings, packs, aggregator, quotaService, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots,
+      paths, db, settings, packs, aggregator, quotaService, marketBridge, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots,
     }, hubActiveCascades).catch((err) => {
       if (!closing) diagnostics.record('warn', 'daemon', 'STAGE_SYNC_ERROR', err instanceof Error ? err.message : String(err));
     });
@@ -211,7 +213,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
 
   const rpcRegistry = createFullRpcRegistry({
-    paths, db, settings, packs, rulesEngine, power, aggregator, quotaService, safetyMonitor,
+    paths, db, settings, packs, rulesEngine, power, aggregator, quotaService, marketBridge, safetyMonitor,
     focusChronometer, audioBridge, hookReceiver, htmlJail, diagnostics, getDiagnosticsGauges, officeHandles,
     startedAtMs, buildSnapshot: () => buildSnapshot() as unknown as Record<string, unknown>,
     setHasWebdavPassword: (h) => { hasWebdavPassword = h; },
@@ -271,7 +273,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     token, desiredPort, baseDir, studioBundlePath: opts.studioBundlePath, preloadJs,
     settings, htmlJail, getHostAppearance: () => hostAppearance, officeHandler,
     routeContext: {
-      env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver,
+      env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver, marketBridge,
       toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
@@ -326,6 +328,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
         diagnostics.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
       }
       void quotaService.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
+      if (telemetry.marketTickerEnabled) void marketBridge.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
     }, 250);
@@ -333,7 +336,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   }
   if (opts.enableBackgroundTimers) {
     bgTimer = startDaemonBackgroundLoops({
-      settings, power, aggregator, focusChronometer, quotaService, safetyMonitor, audioBridge, diagnostics,
+      settings, power, aggregator, focusChronometer, quotaService, marketBridge, safetyMonitor, audioBridge, diagnostics,
       isClosing: () => closing,
       onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },

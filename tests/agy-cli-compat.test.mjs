@@ -129,8 +129,8 @@ describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
       assert.equal(sync1.code, 0, sync1.stderr);
       const r1 = JSON.parse(sync1.stdout);
       assert.equal(r1.ok, true);
-      assert.equal(r1.totalFiles, 16);
-      assert.equal(r1.written.length, 16);
+      assert.equal(r1.totalFiles, 17);
+      assert.equal(r1.written.length, 17);
       assert.equal(r1.currentName, 'Oasis Current');
       assert.equal(fs.readFileSync(userThemePath, 'utf8'), '{"name":"My Personal"}\n', 'Must never modify user theme files');
 
@@ -139,7 +139,7 @@ describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
       assert.equal(sync2.code, 0, sync2.stderr);
       const r2 = JSON.parse(sync2.stdout);
       assert.equal(r2.written.length, 0);
-      assert.equal(r2.unchanged, 16);
+      assert.equal(r2.unchanged, 17);
 
       // 4. Selecting a preset updates oasis-current.json while preserving App's applyToHost=false
       const beforeCurrent = fs.readFileSync(path.join(themesDir, 'oasis-current.json'), 'utf8');

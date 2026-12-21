@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { OASIS_PROTOCOL_VERSION, type EntityPack, type OasisConfig, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
+import { OASIS_PROTOCOL_VERSION, type EntityPack, type MarketSnapshot, type OasisConfig, type OasisPaths, type QuotaSnapshot } from '@agy-oasis/protocol';
 import { readFileNoFollow, type OasisDb, type PackManager, type RulesEngine, type SettingsStore } from '@agy-oasis/store';
 import {
   buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange, estimateCost, modelIdentity,
@@ -29,6 +29,7 @@ export interface SnapshotBuilderDeps {
   env?: NodeJS.ProcessEnv;
   getTargetManager: () => TargetManager | null;
   getQuotaSnapshot?: () => QuotaSnapshot | null;
+  getMarketSnapshot?: () => MarketSnapshot | null;
   getHostAppearance?: () => HostAppearanceState | null;
   getWorkspaceRoots?: () => string[];
   getProxyPendingRelaunch?: () => boolean;
@@ -178,6 +179,10 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     hudShowCache: cfg.telemetry.hudShowCache !== false,
     hudShowExportMd: Boolean(cfg.telemetry.hudShowExportMd),
     hudShowCompactButton: Boolean(cfg.telemetry.hudShowCompactButton),
+    marketTickerEnabled: cfg.telemetry.marketTickerEnabled !== false,
+    hudShowMarketTicker: cfg.telemetry.hudShowMarketTicker !== false,
+    marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],
+    market: telemetryEnabled && cfg.telemetry.marketTickerEnabled ? deps.getMarketSnapshot?.() ?? { updatedAt: 0, items: [] } : { updatedAt: 0, items: [] },
     activeOrbState: mapOrbState(primaryMode),
     prismpetDefaultDir: null,
     sessions,

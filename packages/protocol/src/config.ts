@@ -105,6 +105,9 @@ export const TelemetryConfigSchema = z.object({
   hudShowGitBar: z.boolean().default(false),
   hudShowCompactButton: z.boolean().default(false),
   hudShowExportMd: z.boolean().default(false),
+  marketTickerEnabled: z.boolean().default(true),
+  hudShowMarketTicker: z.boolean().default(true),
+  marketTickerSymbols: z.array(z.string().min(1).max(18)).max(12).default(['SSE', 'BTC']),
   sidebarShowCreationDate: z.boolean().default(false),
   overviewEnhancement: z.boolean().default(true),
 });

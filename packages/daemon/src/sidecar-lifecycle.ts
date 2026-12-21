@@ -15,6 +15,7 @@ import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { HookReceiver } from './hook-receiver.js';
+import type { MarketBridge } from './market-bridge.js';
 import { createWslRelayAdapter } from './power-adapter.js';
 import {
   buildStageInjectionSource, buildStageSyncExpression, buildSwarmInjectionSource, type StageSyncPayload,
@@ -70,6 +71,7 @@ export interface StagePayloadDeps {
   packs: PackManager;
   aggregator: TelemetryAggregator;
   quotaService: OfficialQuotaService;
+  marketBridge?: MarketBridge;
   focusChronometer: FocusChronometer;
   hookReceiver: HookReceiver;
   audioBridge: NativeAudioCompanionBridge;
@@ -151,6 +153,7 @@ function projectStage(
     config: cfg,
     activeConversation: activeConv,
     quota: enabled ? deps.quotaService.getLatest() : null,
+    market: enabled && cfg.telemetry.marketTickerEnabled ? deps.marketBridge?.getLatest() ?? null : null,
     overview,
     focus: enabled && cfg.telemetry.focusChronometer ? deps.focusChronometer.getJournalStats() : null,
     speedHistory,
@@ -226,17 +229,10 @@ async function dispatchStageSyncOnce(
 }
 
 export interface BackgroundLoopDeps {
-  settings: SettingsStore;
-  power?: PowerServices;
-  aggregator: TelemetryAggregator;
-  focusChronometer: FocusChronometer;
-  quotaService: OfficialQuotaService;
-  safetyMonitor: SafetyMonitor;
-  audioBridge: NativeAudioCompanionBridge;
-  diagnostics?: DiagnosticsRing;
-  onTick: () => void;
-  onStageOnly: () => void;
-  isClosing?: () => boolean;
+  settings: SettingsStore; power?: PowerServices; aggregator: TelemetryAggregator;
+  focusChronometer: FocusChronometer; quotaService: OfficialQuotaService; marketBridge?: MarketBridge;
+  safetyMonitor: SafetyMonitor; audioBridge: NativeAudioCompanionBridge; diagnostics?: DiagnosticsRing;
+  onTick: () => void; onStageOnly: () => void; isClosing?: () => boolean;
 }
 
 export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType<typeof setInterval> {
@@ -295,6 +291,10 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       })
       .catch(() => {});
     if (telemetry.enabled && telemetry.trackSafetyLogs) void deps.safetyMonitor.readStats().catch(() => {});
+    if (telemetry.enabled && telemetry.marketTickerEnabled && deps.marketBridge) {
+      const prevMarketAt = deps.marketBridge.getLatest().updatedAt;
+      void deps.marketBridge.refreshIfNeeded().then((m) => { if (!deps.isClosing?.() && m.updatedAt !== prevMarketAt) deps.onTick(); }).catch(() => {});
+    }
     if (deps.audioBridge.isAvailable() && deps.settings.getConfig().sensory.autoMuteOnMirror) {
       void deps.audioBridge
         .queryScreenMirrorStatus()
@@ -316,14 +316,8 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
 }
 
 export function createCdpTargetManager(opts: {
-  baseDir: string;
-  paths: OasisPaths;
-  rpcRegistry: RpcRegistry;
-  power: PowerServices;
-  settings: SettingsStore;
-  diagnostics?: DiagnosticsRing;
-  onHubAttached?: () => void;
-  onTargetDetached?: (targetId: string) => void;
+  baseDir: string; paths: OasisPaths; rpcRegistry: RpcRegistry; power: PowerServices; settings: SettingsStore;
+  diagnostics?: DiagnosticsRing; onHubAttached?: () => void; onTargetDetached?: (targetId: string) => void;
 }): TargetManager {
   const stageCandidates = [
     join(opts.baseDir, '../../dist/stage-ui.js'),

@@ -28,6 +28,7 @@ export const ThemePresetIdSchema = z.enum([
   'alabaster',
   'latte',
   'solarized',
+  'sakura',
   'moss',
   'obsidian',
   'vesper',

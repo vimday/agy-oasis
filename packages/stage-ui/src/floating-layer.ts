@@ -1,6 +1,7 @@
 export type FloatingLayerId =
   | 'gitBranchMenu'
   | 'contextBreakdown'
+  | 'marketTicker'
   | 'scenePopover'
   | 'officePreviewModal'
   | 'editResendModal'
@@ -9,6 +10,7 @@ export type FloatingLayerId =
 export const FLOATING_Z_INDEX = Object.freeze({
   gitBranchMenu: 2147482800,
   contextBreakdown: 2147482900,
+  marketTicker: 2147482950,
   scenePopover: 2147483000,
   officePreviewModal: 2147483100,
   editResendModal: 2147483150,

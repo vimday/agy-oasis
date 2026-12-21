@@ -27,6 +27,13 @@ ${SHADOW_POLARITY_CSS}
 .oasis-cache-chip[data-tier="mid"]{color:var(--oasis-accent)}
 .oasis-cache-chip[data-tier="low"]{color:var(--oasis-warn-fg)}
 .oasis-cache-chip[data-tier="cold"]{color:var(--danger,#ef4444)}
+.oasis-mkt-pill{gap:4px;padding:0 6.5px}
+.oasis-mkt-lbl{opacity:.76;font-size:10.5px}
+.oasis-mkt-val{color:var(--oasis-fg);font-weight:580}
+.oasis-mkt-delta{font-size:10.5px;font-weight:600}
+.oasis-mkt-up{color:var(--success,#10b981)}
+.oasis-mkt-dn{color:var(--danger,#ef4444)}
+.oasis-mkt-flat{color:var(--oasis-muted)}
 .oasis-qseg{display:inline-flex;align-items:baseline;gap:3.5px}
 .oasis-qwin{opacity:.72;font-size:10.5px}
 .oasis-qsep{opacity:.42;margin:0 2px}
@@ -38,7 +45,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-compact-chip{padding:1.5px 6px;border-radius:5px;font-size:10px;font-weight:650;background:color-mix(in srgb,var(--oasis-warn-fg) 16%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 38%,transparent);cursor:pointer;flex-shrink:0;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-compact-chip:hover{background:color-mix(in srgb,var(--oasis-warn-fg) 28%,transparent)}
 .oasis-hud-group[data-narrow="1"] .oasis-cd,.oasis-hud-group[data-narrow="2"] .oasis-cd,.oasis-hud-group[data-narrow="3"] .oasis-cd{display:none}
-.oasis-hud-group[data-narrow="2"] .oasis-spd,.oasis-hud-group[data-narrow="3"] .oasis-spd,.oasis-hud-group[data-narrow="2"] .oasis-cache-chip,.oasis-hud-group[data-narrow="3"] .oasis-cache-chip{display:none}
+.oasis-hud-group[data-narrow="2"] .oasis-spd,.oasis-hud-group[data-narrow="3"] .oasis-spd,.oasis-hud-group[data-narrow="2"] .oasis-cache-chip,.oasis-hud-group[data-narrow="3"] .oasis-cache-chip,.oasis-hud-group[data-narrow="2"] .oasis-mkt-pill,.oasis-hud-group[data-narrow="3"] .oasis-mkt-pill{display:none}
 .oasis-hud-group[data-narrow="3"] .oasis-q7d,.oasis-hud-group[data-narrow="3"] .oasis-sub-pill{display:none}
 @media (prefers-reduced-motion:reduce){.oasis-hud-group *{transition:none!important}}
 `;

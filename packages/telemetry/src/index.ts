@@ -7,3 +7,4 @@ export * from './aggregator.js';
 export * from './context-quota.js';
 export * from './pricing-dashboard.js';
 export * from './progress-safety-git.js';
+export * from './market-ticker.js';

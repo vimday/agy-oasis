@@ -12,6 +12,7 @@ import type { NativeAudioCompanionBridge } from '../audio-bridge.js';
 import type { DiagnosticsRing } from '../diagnostics-ring.js';
 import type { HookReceiver } from '../hook-receiver.js';
 import type { LocalHtmlPreviewJail } from '../local-html-jail.js';
+import type { MarketBridge } from '../market-bridge.js';
 
 export interface HostAppearanceReport {
   isDark: boolean;
@@ -36,6 +37,7 @@ export interface DaemonRpcDeps {
   power: PowerServices;
   aggregator: TelemetryAggregator;
   quotaService: OfficialQuotaService;
+  marketBridge?: MarketBridge;
   safetyMonitor: SafetyMonitor;
   focusChronometer: FocusChronometer;
   audioBridge: NativeAudioCompanionBridge;

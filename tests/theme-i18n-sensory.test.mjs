@@ -145,9 +145,9 @@ function createMockDom() {
 describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-engine & PrismPet Importer', () => {
   describe('OKLCH 5-Tier Elevation & WCAG Contrast Verification', () => {
     it('generates deterministic 5-tier elevation scales with WCAG AAA/AA contrast across all 14 curated presets', () => {
-      assert.equal(themeEngine.THEME_PRESETS.length, 15);
+      assert.equal(themeEngine.THEME_PRESETS.length, 16);
       const ids = themeEngine.THEME_PRESETS.map((p) => p.id);
-      assert.deepEqual(ids, ['mist', 'alabaster', 'latte', 'solarized', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine']);
+      assert.deepEqual(ids, ['mist', 'alabaster', 'latte', 'solarized', 'sakura', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine']);
       assert.deepEqual(themeEngine.THEME_PRESET_IDS, ids);
 
       for (const preset of themeEngine.THEME_PRESETS) {
@@ -394,9 +394,9 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(store.load('custom').css.trim(), ':root { --oasis-custom: 2; }');
         assert.throws(() => store.upsert('con', '/* reserved */'));
 
-        // Authentic 15 preset metadata check
+        // Authentic 16 preset metadata check
         const metas = themeEngine.getPresetMeta();
-        assert.equal(metas.length, 15);
+        assert.equal(metas.length, 16);
         assert.equal(themeEngine.getPresetMeta('moss').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('vesper').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('spacewalk').mode, 'dark');
@@ -407,6 +407,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(themeEngine.getPresetMeta('catppuccin').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('gruvbox').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('rosepine').mode, 'dark');
+        assert.equal(themeEngine.getPresetMeta('sakura').mode, 'light');
         assert.equal(themeEngine.getPresetMeta('mist').mode, 'light');
         assert.equal(themeEngine.getPresetMeta('latte').mode, 'light');
         assert.equal(themeEngine.getPresetMeta('solarized').mode, 'light');
@@ -422,6 +423,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.ok(themeEngine.getPresetMeta('catppuccin').contrastReport.foregroundOnS1 >= 7.0);
         assert.ok(themeEngine.getPresetMeta('gruvbox').contrastReport.foregroundOnS1 >= 7.0);
         assert.ok(themeEngine.getPresetMeta('rosepine').contrastReport.foregroundOnS1 >= 7.0);
+        assert.ok(themeEngine.getPresetMeta('sakura').contrastReport.foregroundOnS1 >= 7.0);
 
         // Reject symlink replacement on an existing user theme (never leaks outside secret!)
         const secretPath = path.join(dir, '..', 'outside-secret.txt');
