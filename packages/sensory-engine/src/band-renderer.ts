@@ -9,38 +9,25 @@ const MATRIX_CHARS = '01ｱｲｳｴｵｶｷｸ{}[]<>=/;λ';
 function drawMatrixRain(
   ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, cyan: string, mint: string, core: string,
 ): void {
-  const uw = Math.max(40, w - padX * 2), stepY = 7.4, tick = Math.floor(s.phase * 2.8);
-  const boost = 0.44 + s.energy * 0.52 + s.encoreFlash * 0.22;
-  const pol = isDark ? 1 : 0.86;
+  const uw = Math.max(40, w - padX * 2), stepY = 6.4, tick = Math.floor(s.phase * 3.0);
+  const boost = 0.36 + s.energy * 0.46 + s.encoreFlash * 0.16;
+  const pol = isDark ? 1 : 0.84;
+  const tailCol = isDark ? '74,222,128' : mint;
   ctx.save();
-  ctx.font = '700 8.5px ui-monospace,SFMono-Regular,Menlo,monospace';
+  ctx.font = '400 7.2px ui-monospace,SFMono-Regular,Menlo,monospace';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let i = 0; i < s.rain.length; i++) {
     const d = s.rain[i]!;
     const cx = padX + d.x * uw, headY = d.y * (h - 2);
-    const tailY = Math.max(2, headY - (d.len - 1) * stepY);
-    const visHeadY = Math.min(h - 5, headY);
-    if (visHeadY > tailY + 3) {
-      const lg = ctx.createLinearGradient(cx, tailY, cx, visHeadY);
-      lg.addColorStop(0, rgba(mint, 0));
-      lg.addColorStop(0.75, rgba(mint, Math.min(0.32, 0.22 * d.bright * boost * pol)));
-      lg.addColorStop(1, rgba(cyan, Math.min(0.46, 0.34 * d.bright * boost * pol)));
-      ctx.strokeStyle = lg; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, tailY); ctx.lineTo(cx, visHeadY); ctx.stroke();
-    }
     for (let k = 0; k < d.len; k++) {
       const cy = headY - k * stepY;
       if (cy < 2 || cy > h - 5) continue;
-      const base = k === 0 ? 1.0 : k === 1 ? 0.78 : Math.pow(1 - k / d.len, 0.85) * 0.64;
-      const alpha = base * d.bright * boost * pol;
-      if (alpha < 0.04) continue;
+      const falloff = k === 0 ? 1.0 : k === 1 ? 0.72 : Math.pow(1 - k / d.len, 1.15) * 0.54;
+      const alpha = falloff * d.bright * boost * pol;
+      if (alpha < 0.035) continue;
       const chIdx = (d.seed + k * 7 + (k === 0 ? tick * 2 : tick)) % MATRIX_CHARS.length;
-      if (k === 0 && isDark) {
-        ctx.fillStyle = rgba(cyan, Math.min(0.28, alpha * 0.34));
-        ctx.beginPath(); ctx.arc(cx, cy, 4.4, 0, Math.PI * 2); ctx.fill();
-      }
-      const col = k === 0 ? core : k === 1 ? cyan : mint;
-      ctx.fillStyle = rgba(col, Math.min(k === 0 ? 0.96 : 0.78, alpha));
+      const col = k === 0 ? core : k === 1 ? cyan : tailCol;
+      ctx.fillStyle = rgba(col, Math.min(k === 0 ? 0.88 : 0.64, alpha));
       ctx.fillText(MATRIX_CHARS[chIdx]!, cx, cy);
     }
   }

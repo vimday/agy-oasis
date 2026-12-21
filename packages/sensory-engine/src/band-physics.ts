@@ -23,7 +23,7 @@ export class BandPhysics implements BandState {
   readonly members: BandMember[] = ROLES.map(([role, x, facing]) => ({
     role, x, dx: 0, targetDx: 0, facing, pose: 'play', poseMs: 0, bob: 0, play: 0, jump: 0, vy: 0, spot: role === 'keys' ? 0.28 : 0.1, waveDelayMs: 0,
   }));
-  readonly rain: MatrixDrop[] = createBandRain(28);
+  readonly rain: MatrixDrop[] = createBandRain(22);
   readonly eq = new Float32Array(16);
   packet: BandPacket | null = null;
   interaction: BandInteraction = { kind: 'none', a: 0, b: 1, ageMs: 0, maxMs: 0, tag: '' };
