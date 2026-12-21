@@ -40,11 +40,11 @@ export interface BandState {
   readonly waves: readonly BandWaveFx[];
 }
 
-export function createBandRain(cols = 16): MatrixDrop[] {
+export function createBandRain(cols = 28): MatrixDrop[] {
   const out: MatrixDrop[] = [];
   for (let i = 0; i < cols; i++) {
     const h = (i * 37 + 11) % 29;
-    out.push({ x: 0.04 + (i / (cols - 1)) * 0.92, y: (h * 0.043) % 1.15, speed: 0.34 + (h % 6) * 0.065, len: 4 + (h % 3), seed: i * 19 + 5, bright: 0.3 + (h % 4) * 0.12 });
+    out.push({ x: 0.03 + (i / (cols - 1)) * 0.94, y: (h * 0.043) % 1.15, speed: 0.36 + (h % 6) * 0.075, len: 5 + (h % 4), seed: i * 19 + 5, bright: 0.56 + (h % 4) * 0.14 });
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { posix, win32 } from 'node:path';
 import type { QuotaBucket, QuotaGroup, QuotaSnapshot } from '@agy-oasis/protocol';
 import { weeklyPaceSummary } from './quota-burn.js';
 
@@ -228,6 +228,8 @@ export function resolveAgyBinaryCandidates(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): string[] {
+  const joinFor = platform === 'win32' ? win32.join : posix.join;
+  const pathSep = platform === 'win32' ? ';' : ':';
   const home = env.HOME || env.USERPROFILE || homedir();
   const seen = new Set<string>();
   const out: string[] = [];
@@ -237,28 +239,28 @@ export function resolveAgyBinaryCandidates(
 
   const names = platform === 'win32' ? ['agy.exe', 'agy.cmd', 'agy.bat'] : ['agy'];
   const pathVal = env.PATH || env.Path || '';
-  for (const dir of pathVal.split(platform === 'win32' ? ';' : delimiter)) {
+  for (const dir of pathVal.split(pathSep)) {
     const trimmed = dir.trim();
     if (!trimmed) continue;
-    for (const name of names) push(join(trimmed, name));
+    for (const name of names) push(joinFor(trimmed, name));
   }
 
   if (platform === 'win32') {
-    const localAppData = env.LOCALAPPDATA || join(home, 'AppData', 'Local');
+    const localAppData = env.LOCALAPPDATA || joinFor(home, 'AppData', 'Local');
     for (const name of names) {
-      push(join(home, '.local', 'bin', name));
-      push(join(localAppData, 'Programs', 'Antigravity', 'resources', 'bin', name));
-      push(join(localAppData, 'Programs', 'Antigravity', 'resources', 'app', 'bin', name));
-      push(join(localAppData, 'Programs', 'Antigravity', 'bin', name));
+      push(joinFor(home, '.local', 'bin', name));
+      push(joinFor(localAppData, 'Programs', 'Antigravity', 'resources', 'bin', name));
+      push(joinFor(localAppData, 'Programs', 'Antigravity', 'resources', 'app', 'bin', name));
+      push(joinFor(localAppData, 'Programs', 'Antigravity', 'bin', name));
     }
   } else {
-    push(join(home, '.local', 'bin', 'agy'));
+    push(joinFor(home, '.local', 'bin', 'agy'));
     push('/opt/homebrew/bin/agy');
     push('/usr/local/bin/agy');
     push('/Applications/Antigravity.app/Contents/Resources/bin/agy');
     push('/Applications/Antigravity.app/Contents/Resources/app/bin/agy');
-    push(join(home, 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'bin', 'agy'));
-    push(join(home, 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'app', 'bin', 'agy'));
+    push(joinFor(home, 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'bin', 'agy'));
+    push(joinFor(home, 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'app', 'bin', 'agy'));
   }
   return out;
 }
