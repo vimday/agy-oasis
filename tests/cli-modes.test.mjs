@@ -37,18 +37,18 @@ test('scene and tui guides explain each preset before selection and distinguish 
   for (const name of ['tui', 'scene']) {
     const help = await run(80, name, '--help');
     assert.match(help, /zen +Focus.*muted/i);
-    assert.match(help, /studio +Track work.*progress.*speed/i);
+    assert.match(help, /studio +Track work.*Band.*progress.*speed.*muted/i);
     assert.match(help, /stage +Play.*piano.*companion.*sound on/i);
     for (const columns of [16, 24, 38]) await run(columns, name, '--help');
   }
-  assert.match(await run(80, 'scene'), /Studio.*Track work.*Sound on/);
+  assert.match(await run(80, 'scene'), /Studio.*Track work.*Muted/);
   assert.match(await run(80, 'scene', 'stage'), /Stage.*Play.*sound on/i);
   await run(null, 'piano', 'mute');
   assert.match(await run(80, 'scene'), /Stage.*Play.*Muted/);
   assert.equal(await run(null, 'scene'), 'stage\n');
   assert.deepEqual(JSON.parse(await run(null, 'scene', '--json')), { scene: 'stage' });
   assert.deepEqual(JSON.parse(await run(null, 'scene', 'studio', '--json')), {
-    ok: true, scene: 'studio', muted: false, soundEnabled: true,
+    ok: true, scene: 'studio', muted: true, soundEnabled: false,
   });
   for (const columns of [16, 24, 38]) {
     await run(columns, 'scene', 'stage');

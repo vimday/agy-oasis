@@ -19,7 +19,7 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = convertRec
     'oasis.mode.studio': '追蹤進度',
     'oasis.mode.stage': '打字演奏',
     'oasis.mode.zenHint': '靜音，隱藏進度動畫與夥伴。',
-    'oasis.mode.studioHint': '開啟柔和琴聲與音符漫步，顯示工作進度和生成速度。',
+    'oasis.mode.studioHint': '靜音，顯示工作進度和生成速度。',
     'oasis.mode.stageHint': '開啟打字琴聲、琴鍵和夥伴。',
     'oasis.mode.details': '音效與動畫',
     'oasis.mode.custom': '已微調',

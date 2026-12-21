@@ -12,6 +12,7 @@ OS="$(uname -s)"
 CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror"
 
 if [[ "${OS}" == "Darwin" ]]; then
+  CFLAGS="${CFLAGS} -mmacosx-version-min=13.0"
   if clang ${CFLAGS} -arch arm64 -arch x86_64 "${SRC}" -o "${BIN}" 2>/dev/null; then
     echo "[hook-probe] Built universal macOS binary (arm64 + x86_64): ${BIN}"
   else
@@ -19,6 +20,7 @@ if [[ "${OS}" == "Darwin" ]]; then
     echo "[hook-probe] Built host macOS binary ($(uname -m)): ${BIN}"
   fi
   strip -x "${BIN}" 2>/dev/null || true
+  codesign --force --sign - "${BIN}"
 else
   CC_BIN="${CC:-cc}"
   "${CC_BIN}" ${CFLAGS} "${SRC}" -o "${BIN}"

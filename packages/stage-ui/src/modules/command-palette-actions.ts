@@ -1,4 +1,4 @@
-import type { ConversationMetrics, PianoMode, ScenePreset } from '@agy-oasis/protocol';
+import { isAudioSuppressed, type ConversationMetrics, type PianoMode, type ScenePreset } from '@agy-oasis/protocol';
 import { THEME_PRESETS } from '@agy-oasis/theme-engine';
 import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
 import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui';
@@ -168,15 +168,15 @@ export function buildCommandPaletteItems(
       id: 'vibe:melodyhop', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeMelodyhop'),
       subtitle: `${t('oasis.stage.melodyhop')} · ${t('oasis.piano.track.nocturne')}`,
       keywords: 'melodyhop vibe music notes chime calm game 音符 漫步 音乐 旋律',
-      active: s.config.sensory.pianoMode === 'melodyhop' && s.config.sensory.pianoTypingMode === 'melody',
-      run: () => ctx.patchConfig({ sensory: { pianoMode: 'melodyhop', pianoTypingMode: 'melody', muted: false } }),
+      active: s.config.sensory.pianoMode === 'melodyhop' && s.config.sensory.pianoMelodyTrack === 'nocturne' && s.config.sensory.pianoTypingMode === 'melody',
+      run: () => ctx.patchConfig({ sensory: { pianoMode: 'melodyhop', pianoMelodyTrack: 'nocturne', pianoTypingMode: 'melody' } }),
     },
     {
       id: 'vibe:cyberrun', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeCyberrun'),
       subtitle: `${t('oasis.stage.cyberrun')} · ${t('oasis.piano.track.nocturne')}`,
       keywords: 'cyberrun vibe runner wireframe cyberpunk game 霓虹 线框 跑酷 小游戏',
-      active: s.config.sensory.pianoMode === 'cyberrun' && s.config.sensory.pianoTypingMode === 'melody',
-      run: () => ctx.patchConfig({ sensory: { pianoMode: 'cyberrun', pianoTypingMode: 'melody' } }),
+      active: s.config.sensory.pianoMode === 'cyberrun' && s.config.sensory.pianoMelodyTrack === 'nocturne' && s.config.sensory.pianoTypingMode === 'melody',
+      run: () => ctx.patchConfig({ sensory: { pianoMode: 'cyberrun', pianoMelodyTrack: 'nocturne', pianoTypingMode: 'melody' } }),
     },
     {
       id: 'vibe:spacewalk', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeSpacewalk'),
@@ -195,8 +195,7 @@ export function buildCommandPaletteItems(
     });
   }
 
-  const canPreview = (state: typeof s) => !awaitingSound(ctx) && !isStageVisualSuppressed(state) && !state.config.sensory.muted &&
-    state.config.sensory.acousticEngine !== 'off' && state.config.sensory.volume > 0;
+  const canPreview = (state: typeof s) => !awaitingSound(ctx) && !isAudioSuppressed(state.config.sensory, state.isScreenMirrored);
   for (const id of MELODY_TRACK_IDS) {
     const def = MELODY_TRACKS[id];
     items.push({

@@ -50,70 +50,66 @@ export function writeServerInfo(paths: OasisPaths, rawInfo: ServerInfo): ServerI
   return info;
 }
 
-export function removeServerInfo(paths: OasisPaths, expectedPid = process.pid): void {
-  const candidates = [paths.serverInfoPath, join(paths.oasisHome, 'server_info.json')];
-  for (const filePath of candidates) {
-    try {
-      if (!existsSync(filePath)) continue;
-      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { pid?: number };
-      if (parsed?.pid === expectedPid) {
-        unlinkSync(filePath);
-      }
-    } catch {}
+function ownerPaths(paths: OasisPaths): string[] {
+  return Array.from(new Set([paths.serverInfoPath, join(paths.oasisHome, 'server_info.json')]));
+}
+
+function readSidecar(filePath: string): ServerInfo | null {
+  try {
+    const parsed = ServerInfoSchema.safeParse(JSON.parse(readFileSync(filePath, 'utf8')));
+    if (parsed.success && parsed.data.owner === 'sidecar' && parsed.data.host === '127.0.0.1') return parsed.data;
+  } catch {}
+  return null;
+}
+
+export function removeServerInfo(
+  paths: OasisPaths, expectedPid = process.pid, expected?: Pick<ServerInfo, 'port' | 'startedAt'>,
+): void {
+  for (const filePath of ownerPaths(paths)) {
+    const info = readSidecar(filePath);
+    if (!info || info.pid !== expectedPid) continue;
+    if (expected && (info.port !== expected.port || info.startedAt !== expected.startedAt)) continue;
+    try { unlinkSync(filePath); } catch {}
   }
 }
 
-/**
- * Fencing check: returns `false` if a newer living Sidecar PID has claimed `server_info.json`.
- * Prevents stale orphaned daemons from pushing outdated config/visualizers over CDP.
- */
+/** An older daemon steps down when a different living Sidecar claims its paths. */
 export function isCurrentServerOwner(paths: OasisPaths, expectedPid = process.pid): boolean {
-  const candidates = [paths.serverInfoPath, join(paths.oasisHome, 'server_info.json')];
-  for (const filePath of candidates) {
-    try {
-      if (!existsSync(filePath)) continue;
-      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { pid?: number };
-      if (typeof parsed?.pid === 'number' && parsed.pid !== expectedPid && isPidAlive(parsed.pid)) {
-        return false;
-      }
-    } catch {}
-  }
-  return true;
+  return !ownerPaths(paths).some((filePath) => {
+    const info = readSidecar(filePath);
+    return info && info.pid !== expectedPid && isPidAlive(info.pid);
+  });
 }
 
 /**
- * Gracefully retires any prior live Sidecar owning `paths` before taking over as the single owner.
+ * Request graceful shutdown from a previous Sidecar. A stale record may
+ * reference a reused PID, so never send termination signals to that PID.
  */
 export async function evictPreviousSidecar(paths: OasisPaths, selfPid = process.pid): Promise<void> {
-  const candidates = Array.from(new Set([paths.serverInfoPath, join(paths.oasisHome, 'server_info.json')]));
-  const targets = new Map<number, { port?: number; token?: string }>();
-  for (const filePath of candidates) {
-    try {
-      if (!existsSync(filePath)) continue;
-      const parsed = ServerInfoSchema.safeParse(JSON.parse(readFileSync(filePath, 'utf8')));
-      if (!parsed.success) continue;
-      const { pid, port, token } = parsed.data;
-      if (pid !== selfPid && isPidAlive(pid)) targets.set(pid, { port, token });
-    } catch {}
-  }
-  for (const [pid, meta] of targets) {
-    if (meta.port && meta.token) {
-      await new Promise<void>((done) => {
-        const req = http.request(
-          { hostname: '127.0.0.1', port: meta.port, path: '/api/shutdown', method: 'POST', headers: { 'X-Sidecar-Token': meta.token }, timeout: 350 },
-          (res) => { res.resume(); res.on('end', done); },
-        );
-        req.on('timeout', () => { req.destroy(); done(); });
-        req.on('error', () => done());
-        req.end();
-      });
-    }
+  const previous = ownerPaths(paths).map((path) => ({ path, info: readSidecar(path) }));
+  const seen = new Set<number>();
+  for (const { path, info } of previous) {
+    if (!info || info.pid === selfPid || seen.has(info.pid) || !isPidAlive(info.pid)) continue;
+    const current = readSidecar(path);
+    if (current?.pid !== info.pid || current.startedAt !== info.startedAt || current.port !== info.port) continue;
+    seen.add(info.pid);
+    const acknowledged = await new Promise<boolean>((done) => {
+      const req = http.request(
+        { hostname: '127.0.0.1', port: info.port, path: '/api/shutdown', method: 'POST', headers: { 'X-Sidecar-Token': info.token }, timeout: 350 },
+        (res) => {
+          res.once('error', () => done(false));
+          res.once('end', () => done(res.statusCode === 200));
+          res.resume();
+        },
+      );
+      req.once('timeout', () => { req.destroy(); done(false); });
+      req.once('error', () => done(false));
+      req.end();
+    });
+    if (!acknowledged) continue;
     const deadline = Date.now() + 450;
-    while (Date.now() < deadline && isPidAlive(pid)) {
+    while (Date.now() < deadline && readSidecar(path)?.pid === info.pid && isPidAlive(info.pid)) {
       await new Promise((r) => setTimeout(r, 45));
-    }
-    if (isPidAlive(pid)) {
-      try { process.kill(pid, 'SIGTERM'); } catch {}
     }
   }
 }

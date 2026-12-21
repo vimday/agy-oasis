@@ -13,7 +13,7 @@ export const KO_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': '진행 확인',
   'oasis.mode.stage': '연주하기',
   'oasis.mode.zenHint': '소리를 끄고 진행 애니메이션과 동반자를 숨깁니다.',
-  'oasis.mode.studioHint': '부드러운 펠트 피아노 멜로디 홉으로 작업 진행 상황과 생성 속도를 표시합니다.',
+  'oasis.mode.studioHint': '소리 없이 작업 진행 상황과 생성 속도를 확인합니다.',
   'oasis.mode.stageHint': '입력할 때 피아노 소리, 건반, 동반자를 켭니다.',
   'oasis.mode.details': '소리와 시각 효과',
   'oasis.mode.custom': '사용자 설정',

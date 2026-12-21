@@ -67,7 +67,7 @@ test('duplicate scene requests share one bridge write and a failed preset cannot
   calls[0].reject(new Error('offline'));
   await Promise.all([first, repeat]);
   assert.equal(config().scene, 'studio');
-  assert.equal(config().sensory.muted, false);
+  assert.equal(config().sensory.muted, true);
   assert.equal(config().sensory.volume, 0.3);
   assert.equal(calls.length, 2);
   calls[1].resolve({ ok: true });

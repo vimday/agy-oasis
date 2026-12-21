@@ -13,7 +13,7 @@ export const JA_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': '進捗を追う',
   'oasis.mode.stage': '演奏する',
   'oasis.mode.zenHint': '消音し、進捗アニメーションとパートナーを隠します。',
-  'oasis.mode.studioHint': '柔らかなフェルトピアノとメロディホップで進捗と生成速度を表示します。',
+  'oasis.mode.studioHint': '消音でタスクの進捗と生成速度を表示します。',
   'oasis.mode.stageHint': '入力時のピアノ音、鍵盤、パートナーをオンにします。',
   'oasis.mode.details': 'サウンドと視覚効果',
   'oasis.mode.custom': '調整済み',

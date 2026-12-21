@@ -6,7 +6,7 @@ import {
   type LocaleId,
   type OasisI18n,
 } from '@agy-oasis/i18n';
-import { SCENE_PRESET_PATCHES, type OasisConfig, type OasisConfigPatch, type ScenePreset, type ThemePresetId } from '@agy-oasis/protocol';
+import { isAudioSuppressed, SCENE_PRESET_PATCHES, type OasisConfig, type OasisConfigPatch, type ScenePreset, type ThemePresetId } from '@agy-oasis/protocol';
 import {
   PRESET_SEEDS,
   type AppliedThemeHandle,
@@ -109,12 +109,10 @@ export function cancelStageWrites(ctx: StageRuntimeContext): void {
   writes.delete(ctx);
 }
 
-const silent = ({ sensory }: OasisConfig) => sensory.muted || sensory.acousticEngine === 'off' || sensory.volume === 0;
-
 function project(prev: OasisConfig, edit: PendingWrite): OasisConfig {
   const next = applyConfigPatch(prev, edit.patch);
   // An echo can arrive before the response. Only acknowledgement releases this gate.
-  if (!silent(next) && (silent(prev) || prev.sensory.acousticEngine !== next.sensory.acousticEngine)) {
+  if (!isAudioSuppressed(next.sensory) && (isAudioSuppressed(prev.sensory) || prev.sensory.acousticEngine !== next.sensory.acousticEngine)) {
     edit.enablesSound = true;
   }
   return next;
@@ -158,7 +156,7 @@ export function receiveHostConfig(ctx: StageRuntimeContext, config: OasisConfig)
 // starting a newly selected engine or turning sound on.
 export function awaitingSound(ctx: StageRuntimeContext): boolean {
   const queue = writes.get(ctx);
-  return Boolean(queue && !silent(queue.visible) && queue.pending.some((item) => item.enablesSound));
+  return Boolean(queue && !isAudioSuppressed(queue.visible.sensory) && queue.pending.some((item) => item.enablesSound));
 }
 
 export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigPatch, send: () => Promise<unknown>) {

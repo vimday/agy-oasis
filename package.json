@@ -36,6 +36,7 @@
   "scripts": {
     "build": "node scripts/build.mjs --strict",
     "build:native": "node scripts/build.mjs --native-only",
+    "package:macos": "node scripts/package-macos.mjs",
     "build:protocol": "node node_modules/typescript/bin/tsc -p packages/protocol/tsconfig.json",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "preview:studio": "node scripts/preview-studio.mjs",

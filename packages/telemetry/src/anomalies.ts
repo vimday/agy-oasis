@@ -1,5 +1,6 @@
 import type { AnomalyTag } from '@agy-oasis/protocol';
 import type { StoredRequestEvent } from '@agy-oasis/store';
+import { normalizeModelName } from './protobuf.js';
 
 export interface ModelIdentity {
   id: string;
@@ -9,7 +10,7 @@ export interface ModelIdentity {
 const modelIdentityCache = new Map<string, ModelIdentity>();
 
 export function modelIdentity(label = ''): ModelIdentity {
-  const raw = String(label || '').trim();
+  const raw = normalizeModelName(label);
   const hit = modelIdentityCache.get(raw);
   if (hit) return { ...hit };
 
@@ -152,7 +153,7 @@ export function annotateModelRoutingSwitches(
       const cur = list[i];
       const prevResp = prev.responseModel!.trim();
       const curResp = cur.responseModel!.trim();
-      if (prevResp !== curResp) {
+      if (prevResp !== curResp && normalizeModelName(prevResp) !== normalizeModelName(curResp)) {
         const nearAccountSwitch =
           Boolean(prev.accountEmail && cur.accountEmail && prev.accountEmail !== cur.accountEmail) ||
           accountSwitchTimesMs.some((ts) => ts >= prev.timestampMs - toleranceMs && ts <= cur.timestampMs + toleranceMs);

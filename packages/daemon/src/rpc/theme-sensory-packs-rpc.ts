@@ -1,4 +1,4 @@
-import { OASIS_PROTOCOL_VERSION, type RulesPack } from '@agy-oasis/protocol';
+import { isAudioSuppressed, OASIS_PROTOCOL_VERSION, type RulesPack } from '@agy-oasis/protocol';
 import {
   compileFromThemeConfig,
   listCustomCssThemes,
@@ -61,7 +61,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'sensory.playNote', ({ midi, velocity, durationMs }) => {
     const cfg = deps.settings.getConfig().sensory;
-    if (cfg.muted) return { ok: true };
+    if (isAudioSuppressed(cfg, deps.audioBridge.isScreenMirrored())) return { ok: true };
     const ok = deps.audioBridge.send({
       cmd: 'pianoNotes',
       notes: [[midi, Math.max(1, Math.min(127, Math.round(velocity * 127))), 0, durationMs]],
@@ -72,7 +72,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'sensory.pianoNotes', ({ notes, volume }) => {
     const cfg = deps.settings.getConfig().sensory;
-    if (cfg.muted) return { ok: true };
+    if (volume === 0 || isAudioSuppressed(cfg, deps.audioBridge.isScreenMirrored())) return { ok: true };
     const ok = deps.audioBridge.send({
       cmd: 'pianoNotes',
       notes: notes as Array<[number, number, number, number]>,
@@ -83,7 +83,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'sensory.triggerChime', ({ slot }) => {
     const cfg = deps.settings.getConfig().sensory;
-    if (cfg.muted) return { ok: true };
+    if (isAudioSuppressed(cfg, deps.audioBridge.isScreenMirrored())) return { ok: true };
     const notes: Array<[number, number, number, number]> =
       slot === 'error'
         ? [[57, 74, 0, 320], [54, 68, 80, 420]]

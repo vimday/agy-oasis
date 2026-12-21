@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface, type Interface } from 'node:readline';
+import { isAudioSuppressed, type SensoryConfig } from '@agy-oasis/protocol';
 
 export type CompanionCommand =
   | { cmd: 'pianoNotes'; notes: Array<[number, number, number, number]>; volume?: number }
@@ -57,6 +58,8 @@ export class NativeAudioCompanionBridge {
   private enabled: boolean;
   private soundBankReady = false;
   private screenMirrored = false;
+  private playback?: SensoryConfig;
+  private muted = false;
   private readonly onDiagnostic?: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
 
   constructor(options: {
@@ -75,6 +78,20 @@ export class NativeAudioCompanionBridge {
     if (!this.enabled) {
       this.close();
     }
+  }
+
+  syncPlayback(config: SensoryConfig): void {
+    const enabled = config.nativeAudioBridge && process.platform === 'darwin';
+    if (enabled !== this.enabled) this.setEnabled(enabled);
+    this.playback = config;
+    this.updateMuteState();
+  }
+
+  private updateMuteState(mirrored = this.screenMirrored): void {
+    this.screenMirrored = mirrored;
+    const mute = this.playback && isAudioSuppressed(this.playback, mirrored);
+    if (mute && !this.muted) this.send({ cmd: 'stopAudio' });
+    this.muted = Boolean(mute);
   }
 
   isEnabled(): boolean {
@@ -163,7 +180,8 @@ export class NativeAudioCompanionBridge {
 
   send(command: CompanionCommand, options: { allowWhenAudioDisabled?: boolean } = {}): boolean {
     const allow = options.allowWhenAudioDisabled ?? command.cmd === 'notify';
-    const proc = this.ensureRunning(allow);
+    // Only an existing helper can have queued or sustained notes to stop.
+    const proc = command.cmd === 'stopAudio' ? this.child : this.ensureRunning(allow);
     if (!proc || !proc.stdin.writable) return false;
     try {
       proc.stdin.write(JSON.stringify(command) + '\n');
@@ -214,7 +232,7 @@ export class NativeAudioCompanionBridge {
     const res = await this.request({ cmd: 'probe' }, timeoutMs, { allowWhenAudioDisabled: true });
     if (!res || res.ok !== true) return { ok: false };
     this.soundBankReady = Boolean(res.soundBankAvailable);
-    this.screenMirrored = Boolean(res.mirrored || res.autoZenRecommended);
+    this.updateMuteState(Boolean(res.mirrored || res.autoZenRecommended));
     return {
       ok: true,
       version: typeof res.version === 'string' ? res.version : undefined,
@@ -232,7 +250,7 @@ export class NativeAudioCompanionBridge {
     if (!res || res.ok !== true) return null;
     const mirrored = Boolean(res.mirrored);
     const autoZenRecommended = Boolean(res.autoZenRecommended);
-    this.screenMirrored = mirrored || autoZenRecommended;
+    this.updateMuteState(mirrored || autoZenRecommended);
     return {
       ok: true,
       mirrored,

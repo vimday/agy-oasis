@@ -59,7 +59,7 @@ function buildMacosOpenEnvFlags(spec: ReturnType<typeof proxySpecFromSettings>, 
     `HTTP_PROXY=${spec.url}`, `HTTPS_PROXY=${spec.url}`, `ALL_PROXY=${spec.url}`, `GRPC_PROXY=${spec.url}`,
     `http_proxy=${spec.url}`, `https_proxy=${spec.url}`, `all_proxy=${spec.url}`, `grpc_proxy=${spec.url}`,
     `NO_PROXY=${spec.bypass}`, `no_proxy=${spec.bypass}`, 'NODE_USE_ENV_PROXY=1',
-    `AGY_OASIS_PROXY_SPEC=${spec.url}|${spec.bypass}|${spec.forceHttp1 ? 'h1' : 'auto'}`,
+    `AGY_OASIS_PROXY_SPEC=${spec.specKey}`,
     ...(spec.forceHttp1 ? ['GODEBUG=http2client=0'] : []),
   ];
   return pairs.flatMap((pair) => ['--env', pair]);
@@ -104,11 +104,12 @@ export function formatProxyLaunchCommand(opts: ProxyRelaunchArgsOptions & {
   const args = buildProxyRelaunchArgs(opts);
   const displayUrl = maskProxyUrl(spec.url);
   if (platform === 'win32') {
-    const exe = opts.appPath ?? '%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe';
+    const exe = opts.appPath ?? '$env:LOCALAPPDATA\\Programs\\Antigravity\\Antigravity.exe';
     const envPrefix = spec.enabled
       ? `$env:HTTPS_PROXY=${JSON.stringify(displayUrl)}; $env:HTTP_PROXY=${JSON.stringify(displayUrl)}; $env:NO_PROXY=${JSON.stringify(spec.bypass)}; `
       : '';
-    return `${envPrefix}& "${exe}" ${args.join(' ')}`;
+    const psArgs = args.map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "''")}'`)).join(' ');
+    return `${envPrefix}& "${exe}" ${psArgs}`;
   }
   const quotedArgs = args.map(shellQuotePosix).join(' ');
   if (platform === 'darwin') {

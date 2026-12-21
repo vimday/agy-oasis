@@ -7,7 +7,7 @@ import { useSearchTarget } from '../studio-context.js';
 import { QuotaCard } from './QuotaCard.js';
 import { SessionRowList } from './SessionRowList.js';
 import { FocusLandscape } from './FocusLandscape.js';
-import type { SessionView } from './view-state.js';
+import { requiresAttention, type SessionView } from './view-state.js';
 
 interface CompanionTabProps {
   snapshot: StudioSnapshot;
@@ -41,8 +41,7 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
     }
   };
   const goal = Math.min(100, Math.round((focus.todayMinutes / Math.max(1, focus.dailyGoalMinutes)) * 100));
-  const attention = sessions.filter((s) => s.orbState === 'waiting' ||
-    s.subagents.some((a) => a.status === 'waiting' || a.status === 'error'));
+  const attention = sessions.filter(requiresAttention);
   const attentionButton = useRef<HTMLButtonElement>(null);
   useSearchTarget('oasis.studio.attention', () => {
     attentionButton.current?.focus?.({ preventScroll: true });

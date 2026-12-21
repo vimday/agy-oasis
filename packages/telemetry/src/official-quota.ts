@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { accessSync, constants as fsConstants } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
-import type { QuotaBucket, QuotaGroup, QuotaSnapshot } from '@agy-oasis/protocol';
+import { delimiter, join } from 'node:path';
+import { QuotaSnapshotSchema, type QuotaBucket, type QuotaGroup, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { OasisDb } from '@agy-oasis/store';
 import {
   fetchLanguageServerQuota,
@@ -16,29 +16,17 @@ const DEFAULT_COOLDOWN_MS = 60_000;
 const DEFAULT_FAILURE_BACKOFF_MS = 12_000;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-function clampFraction(v: unknown): number | null {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-  return Math.max(0, Math.min(1, v));
-}
-
-function normalizeResetTime(raw: unknown, remainingFraction: number): string | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  // Full 100% buckets omit reset_time or carry empty strings; preserve ISO if explicitly present and valid.
-  if (remainingFraction >= 1 && !Number.isFinite(Date.parse(trimmed))) return null;
-  return trimmed;
-}
-
 function parseBucketObject(raw: Record<string, unknown>, nowMs: number): QuotaBucket | null {
   const id = String(raw.id ?? raw.bucketId ?? '').trim();
   if (!id) return null;
   const windowStr = String(raw.window ?? (/weekly|7d/i.test(id) ? 'weekly' : /5h|five/i.test(id) ? '5h' : '')).trim();
-  const remaining = clampFraction(raw.remaining_fraction ?? raw.remainingFraction);
-  if (remaining == null) return null;
+  const remaining = raw.remaining_fraction ?? raw.remainingFraction;
+  if (typeof remaining !== 'number' || !Number.isFinite(remaining) || remaining < 0 || remaining > 1) return null;
   const used = Number((1 - remaining).toFixed(4));
-  const resetTime = normalizeResetTime(raw.reset_time ?? raw.resetTime, remaining);
-  const resetMs = resetTime ? Date.parse(resetTime) : NaN;
+  const rawReset = raw.reset_time ?? raw.resetTime;
+  const reset = typeof rawReset === 'string' ? rawReset.trim() : '';
+  const resetMs = Date.parse(reset);
+  const resetTime = Number.isFinite(resetMs) ? reset : null;
   const pace =
     /weekly|7d/i.test(`${id} ${windowStr}`) && Number.isFinite(resetMs)
       ? weeklyPaceSummary({ bucketId: id, window: 'weekly', remainingFraction: remaining, resetTimeMs: resetMs }, nowMs)
@@ -119,30 +107,24 @@ export function parseAgyUsageJson(rawInput: string | Record<string, unknown>, no
 
   // Fallback TSV response path when groups are absent
   const responseText = typeof root.response === 'string' ? root.response.trim() : '';
+  let hasQuotaRows = false;
   if (groups.length === 0 && responseText) {
     const tsvBuckets: QuotaBucket[] = [];
     for (const line of responseText.split(/\r?\n/)) {
       const cols = line.split('\t');
-      if (cols.length < 3 || !/gemini/i.test(cols[0])) continue;
+      if (cols.length < 2 || !/gemini/i.test(cols[0])) continue;
       const label = cols[1].trim();
-      const rawPct = cols[2].replace(/%/g, '').trim();
-      if (!rawPct) continue;
-      const pct = Number(rawPct);
-      if (!Number.isFinite(pct)) continue;
-      const remaining = Math.max(0, Math.min(1, pct / 100));
       const isWeekly = /weekly|7d/i.test(label);
       const is5h = /five hour|5h|5\s*hour/i.test(label);
       if (!isWeekly && !is5h) continue;
-      const resetTime = cols.length >= 4 && cols[3].trim() ? cols[3].trim() : null;
-      const bucket: QuotaBucket = {
+      hasQuotaRows = true;
+      const match = /^(\d+(?:\.\d+)?)\s*%?$/.exec(cols[2]?.trim() ?? '');
+      if (!match) continue;
+      const bucket = parseBucketObject({
         id: isWeekly ? 'gemini-weekly' : 'gemini-5h',
-        label,
-        window: isWeekly ? 'weekly' : '5h',
-        remainingFraction: Number(remaining.toFixed(4)),
-        usedFraction: Number((1 - remaining).toFixed(4)),
-        resetTime,
-        paceExpectedFraction: null,
-      };
+        label, remainingFraction: Number(match[1]) / 100, resetTime: cols[3],
+      }, nowMs);
+      if (!bucket) continue;
       tsvBuckets.push(bucket);
       if (is5h) primary5h = bucket;
       if (isWeekly) primary7d = bucket;
@@ -154,7 +136,7 @@ export function parseAgyUsageJson(rawInput: string | Record<string, unknown>, no
 
   // Workspace Team / PAYG informational summary handling (zero buckets is valid, not an error!)
   const summaryCandidate = String(
-    cmdData?.summary ?? cmdData?.message ?? cmdData?.billing_summary ?? (groups.length === 0 ? responseText : ''),
+    cmdData?.summary ?? cmdData?.message ?? cmdData?.billing_summary ?? (groups.length === 0 && !hasQuotaRows ? responseText : ''),
   ).trim();
   const isWorkspaceOrPayg =
     groups.length === 0 &&
@@ -181,24 +163,35 @@ export function parseAgyUsageJson(rawInput: string | Record<string, unknown>, no
   };
 }
 
+function hasQuotaData(snapshot: QuotaSnapshot): boolean {
+  return snapshot.isInformational || !!snapshot.primary5h || !!snapshot.primary7d || snapshot.groups.some((g) => g.buckets.length > 0);
+}
+
+function bucketExpired(bucket: QuotaBucket | null, nowMs: number): boolean {
+  return Boolean(bucket?.resetTime && Date.parse(bucket.resetTime) <= nowMs);
+}
+
 export function hasExpiredResetWindow(snapshot: QuotaSnapshot | null | undefined, nowMs = Date.now()): boolean {
-  if (!snapshot) return true;
-  for (const bucket of [snapshot.primary5h, snapshot.primary7d]) {
-    if (!bucket?.resetTime) continue;
-    const ms = Date.parse(bucket.resetTime);
-    if (Number.isFinite(ms) && ms <= nowMs) return true;
-  }
-  return false;
+  return !snapshot || bucketExpired(snapshot.primary5h, nowMs) || bucketExpired(snapshot.primary7d, nowMs);
 }
 
 export type AgyUsageRunner = (binaryPath: string, timeoutMs: number) => Promise<string | null>;
 
 function defaultRunAgyUsage(binaryPath: string, timeoutMs: number): Promise<string | null> {
   return new Promise((resolvePromise) => {
-    const extraPath = `${join(homedir(), '.local', 'bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin`;
+    const isWin = process.platform === 'win32';
+    const currentPath = isWin ? (process.env.Path ?? process.env.PATH ?? '') : (process.env.PATH ?? '');
+    const extraPath = isWin
+      ? join(homedir(), '.local', 'bin')
+      : [join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter);
+    const mergedPath = currentPath ? `${extraPath}${delimiter}${currentPath}` : extraPath;
+    const env = isWin ? { ...process.env, Path: mergedPath, PATH: mergedPath } : { ...process.env, PATH: mergedPath };
+    const isWinScript = isWin && /\.(cmd|bat)$/i.test(binaryPath);
+    const cmd = isWinScript ? (process.env.ComSpec || 'cmd.exe') : binaryPath;
+    const args = isWinScript ? ['/d', '/s', '/c', binaryPath, 'usage', '--json'] : ['usage', '--json'];
     execFile(
-      binaryPath, ['usage', '--json'],
-      { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env: { ...process.env, PATH: `${extraPath}:${process.env.PATH ?? ''}` } },
+      cmd, args,
+      { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env },
       (error, stdout) => resolvePromise(error || !stdout ? null : String(stdout)),
     );
   });
@@ -265,17 +258,25 @@ export class OfficialQuotaService {
     const snapshots = this.db.listQuotaSnapshots();
     const match = snapshots.find((s) => s.accountEmail === this.accountEmail)
       ?? (this.accountEmail === '__official__' ? snapshots[0] : undefined);
-    if (match?.official && typeof match.official === 'object') {
-      const candidate = match.official as unknown as QuotaSnapshot;
-      if (typeof candidate.fetchedAt === 'number' && !hasExpiredResetWindow(candidate)) {
-        this.latest = candidate;
-        this.lastSuccessAt = candidate.fetchedAt;
-      }
+    const parsed = QuotaSnapshotSchema.safeParse(match?.official);
+    if (parsed.success && hasQuotaData(parsed.data)) {
+      this.latest = parsed.data;
+      this.lastSuccessAt = parsed.data.fetchedAt;
     }
   }
 
   getLatest(): QuotaSnapshot | null {
-    return this.latest && !hasExpiredResetWindow(this.latest) ? structuredClone(this.latest) : null;
+    if (!this.latest) return null;
+    // Retain the original reset times for refresh scheduling, even after hiding expired buckets.
+    const snapshot = structuredClone(this.latest);
+    const now = Date.now();
+    if (bucketExpired(snapshot.primary5h, now)) snapshot.primary5h = null;
+    if (bucketExpired(snapshot.primary7d, now)) snapshot.primary7d = null;
+    for (const group of snapshot.groups) {
+      group.buckets = group.buckets.filter((bucket) => !bucketExpired(bucket, now));
+    }
+    snapshot.groups = snapshot.groups.filter((group) => group.buckets.length);
+    return hasQuotaData(snapshot) ? snapshot : null;
   }
 
   shouldRefreshOnFocus(nowMs = Date.now()): boolean {

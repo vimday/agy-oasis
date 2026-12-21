@@ -1,9 +1,11 @@
 import { build } from 'esbuild';
+import { browserCatalogs } from './browser-catalogs.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 // The stage entry normally gets its browser-only protocol alias from the plugin build.
 const browserProtocol = './packages/protocol/src/browser.ts';
 const { outputFiles } = await build({
+  plugins: [await browserCatalogs()],
   entryPoints: ['scripts/preview/StudioPreview.tsx'],
   tsconfig: 'tsconfig.base.json',
   alias: { '@agy-oasis/protocol/browser': browserProtocol, '@agy-oasis/protocol': browserProtocol },

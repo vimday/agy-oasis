@@ -9,7 +9,9 @@ export function quotaForPopover(state: StageState) {
 }
 
 function isCurrent(bucket: QuotaBucket, now: number) {
-  return Number.isFinite(bucket.remainingFraction) && !(bucket.resetTime && Date.parse(bucket.resetTime) <= now);
+  const { remainingFraction, resetTime } = bucket;
+  return Number.isFinite(remainingFraction) && remainingFraction >= 0 && remainingFraction <= 1 &&
+    (!resetTime || Date.parse(resetTime) > now);
 }
 
 function bucketDisplayLabel(b: QuotaBucket, t: StageRuntimeContext['t']): string {

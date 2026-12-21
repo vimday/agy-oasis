@@ -1,4 +1,4 @@
-import type { ProgressOrbMode } from '@agy-oasis/protocol';
+import { isAudioSuppressed, type ProgressOrbMode } from '@agy-oasis/protocol';
 import type { SettingsStore, TriggeredRuleAction } from '@agy-oasis/store';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 
@@ -40,7 +40,7 @@ export function dispatchCompanionActions(
     );
   }
 
-  const canPlayAudio = !cfg.sensory.muted && cfg.sensory.nativeAudioBridge;
+  const canPlayAudio = cfg.sensory.nativeAudioBridge && !isAudioSuppressed(cfg.sensory, bridge.isScreenMirrored());
   for (const item of actions) {
     const a = item.action;
     if (a.type === 'notify') {

@@ -1,0 +1,229 @@
+// Both installers and both uninstallers use the same ownership and rollback rules.
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import { request } from 'node:http';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const win = process.platform === 'win32';
+const env = process.env;
+// Keep stable symlinks such as Homebrew's bin/node across patch upgrades.
+const runtime = isAbsolute(process.argv0) ? process.argv0 : process.execPath;
+const home = resolve(env.HOME || env.USERPROFILE || homedir());
+const plugin = resolve(env.AGY_OASIS_PLUGIN_DIR || join(home, '.gemini/config/plugins/agy-oasis'));
+const customHome = env.AGY_OASIS_HOME?.trim() ? env.AGY_OASIS_HOME : undefined;
+const state = resolve(customHome || join(home, '.gemini/oasis'));
+const bin = resolve(env.AGY_OASIS_BIN_DIR || join(home, '.local/bin'));
+const wrapper = join(bin, win ? 'agy-oasis.cmd' : 'agy-oasis');
+const cli = join(plugin, 'dist/agy-oasis.mjs');
+const source = resolve(import.meta.dirname, '../dist/plugin');
+const readJson = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
+const log = (s) => console.log('[agy-oasis] ' + s);
+
+function contains(root, path) {
+  const rel = relative(root, path);
+  return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep);
+}
+
+function checkDestinations() {
+  if (contains(plugin, state) || contains(plugin, bin) || contains(plugin, home) ||
+      contains(state, home) || contains(state, bin) || contains(state, plugin) ||
+      contains(state, source) || contains(state, join(home, '.gemini/config'))) {
+    throw new Error('Plugin, CLI and data locations must be separate from one another and the user home.');
+  }
+  const existing = fs.lstatSync(plugin, { throwIfNoEntry: false });
+  if (existing && (!existing.isDirectory() || (fs.readdirSync(plugin).length &&
+      readJson(join(plugin, 'plugin.json')).name !== 'agy-oasis'))) {
+    throw new Error('Refusing to replace a different plugin at ' + plugin);
+  }
+}
+
+function checkWrapper() {
+  const entry = fs.lstatSync(wrapper, { throwIfNoEntry: false });
+  if (!entry) return;
+  // Earlier releases installed a symlink, then a two-line shell launcher.
+  if (entry.isSymbolicLink() && basename(fs.readlinkSync(wrapper)) === 'agy-oasis.mjs') return;
+  if (entry.isFile() && entry.size < 16384) {
+    const text = fs.readFileSync(wrapper, 'utf8');
+    if (/^(?:#!\/usr\/bin\/env sh|@echo off)\r?\n/.test(text) &&
+        /[\\/]dist[\\/]agy-oasis\.mjs["'] (?:"\$@"|%\*)\r?\n?$/.test(text)) return;
+  }
+  throw new Error('CLI path already in use. Move it or set AGY_OASIS_BIN_DIR first: ' + wrapper);
+}
+
+// Never signal a PID from a potentially stale server_info.json. Wait for the
+// existing sidecar to checkpoint its database and retire its own info file.
+async function stopSidecar() {
+  // Match readLiveServerInfo: an isolated Oasis home must not stop the default app.
+  const dirs = new Set([state]);
+  if (env.PLUGIN_DATA?.trim()) dirs.add(resolve(env.PLUGIN_DATA));
+  else if (!customHome) dirs.add(resolve(env.AGY_APP_HOME || join(home, '.gemini/antigravity'), 'plugin_data/agy-oasis'));
+  for (const dir of dirs) {
+    const path = join(dir, 'server_info.json');
+    try {
+      const { port, token, owner } = readJson(path);
+      if ((owner && owner !== 'sidecar') || !Number.isInteger(port) || port < 1 || port > 65535 || !token) continue;
+      const accepted = await new Promise((done) => {
+        const req = request({
+          hostname: '127.0.0.1', port, method: 'POST', path: '/api/shutdown', agent: false,
+          headers: { 'X-Sidecar-Token': token }, signal: AbortSignal.timeout(1500),
+        }, (response) => { response.resume(); done(response.statusCode === 200); });
+        req.on('error', () => done(false));
+        req.end();
+      });
+      if (!accepted) continue;
+      for (let i = 0; i < 12 && fs.existsSync(path) && readJson(path).token === token; i++) await delay(100);
+    } catch { /* Missing, stale or already closed. */ }
+  }
+}
+
+function quote(path) {
+  if (win) return '"' + path + '"';
+  return "'" + path.replaceAll("'", "'\\''") + "'";
+}
+
+function launcher() {
+  const command = quote(runtime) + ' ' + quote(cli);
+  return win
+    ? '@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul 2>&1\r\n' + command.replaceAll('%', '%%') + ' %*\r\n'
+    : '#!/usr/bin/env sh\nexec ' + command + ' "$@"\n';
+}
+
+function prepare(stage) {
+  fs.cpSync(source, stage, { recursive: true });
+  if (readJson(join(stage, 'plugin.json')).name !== 'agy-oasis') throw new Error('Unexpected plugin manifest.');
+  for (const name of ['dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/stage-ui.js', 'dist/studio-ui.js',
+    'sidecars/oasis/main.mjs', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs']) {
+    const file = fs.statSync(join(stage, name));
+    if (!file.isFile() || !file.size) throw new Error('Incomplete plugin build: ' + name);
+  }
+  const hook = './bin/agy-oasis-hook' + (win ? '.exe' : '');
+  let native = false;
+  if (fs.existsSync(join(stage, hook))) {
+    try {
+      if (!win) fs.chmodSync(join(stage, hook), 0o755);
+      native = JSON.parse(execFileSync(join(stage, hook), ['--probe'], {
+        timeout: 3000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+      })).ok === true;
+    } catch { /* Use the bundled fallback on incompatible systems. */ }
+  }
+  if (!win) {
+    for (const name of ['bin/OasisAudioCompanion', 'dist/agy-oasis.mjs', 'hooks/hook-fallback.mjs']) {
+      if (fs.existsSync(join(stage, name))) fs.chmodSync(join(stage, name), 0o755);
+    }
+  }
+  for (const manifest of ['hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json']) {
+    const path = join(stage, manifest);
+    const config = JSON.stringify(readJson(path), (key, value) => {
+      if (key !== 'command' || typeof value !== 'string') return value;
+      if (value === 'node') return runtime;
+      if (native && value === 'node ./hooks/hook-fallback.mjs') return hook;
+      return value.replace(/^node(?=\s)/, () => /[^\w./:@+\\-]/.test(runtime) ? quote(runtime) : runtime);
+    }, 2);
+    fs.writeFileSync(path, config + '\n');
+  }
+}
+
+function validate(stage, agy) {
+  if (!agy) return;
+  const options = { timeout: 30000, stdio: ['ignore', 'ignore', 'inherit'] };
+  if (win && !/\.exe$/i.test(agy)) {
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      '& $env:OASIS_VALIDATOR plugin validate $env:OASIS_STAGE --strict --json; exit $LASTEXITCODE'],
+      { ...options, env: { ...env, OASIS_VALIDATOR: agy, OASIS_STAGE: stage } });
+  } else {
+    execFileSync(agy, ['plugin', 'validate', stage, '--strict', '--json'], options);
+  }
+}
+
+function cleanup(dir) {
+  try { fs.rmSync(dir, { recursive: true, force: true }); }
+  catch { console.warn('[agy-oasis] Could not clean temporary directory ' + dir); }
+}
+
+// Antigravity needs a removal event before indexing the replacement. If
+// interrupted during the wait, restore the prior install in the catch block.
+async function waitForWatcher(ms) {
+  const cancel = new AbortController();
+  const stop = () => cancel.abort();
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const signal of signals) process.once(signal, stop);
+  try { await delay(ms, null, { signal: cancel.signal }); }
+  finally { for (const signal of signals) process.off(signal, stop); }
+}
+
+async function install(agy) {
+  const pause = win ? Number(env.AGY_OASIS_SWAP_SLEEP_MS || 1500) : Number(env.AGY_OASIS_SWAP_SLEEP || 1.5) * 1000;
+  if (!Number.isFinite(pause) || pause < 0) throw new Error('Invalid swap delay.');
+  checkWrapper();
+  const staging = join(state, 'staging');
+  for (const dir of [staging, join(state, 'packs'), dirname(plugin), bin]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // Keep both renames on the plugin volume and outside the watched plugins directory.
+  const pluginsDir = fs.realpathSync(dirname(plugin));
+  const volume = fs.statSync(pluginsDir).dev;
+  const localStage = fs.statSync(staging).dev === volume;
+  const parent = localStage ? staging : dirname(pluginsDir);
+  if (!localStage && fs.statSync(parent).dev !== volume) {
+    throw new Error('Set AGY_OASIS_HOME to a directory on the plugin volume outside ' + pluginsDir);
+  }
+  const root = fs.mkdtempSync(join(parent, localStage ? 'install-' : '.agy-oasis-install-'));
+  const stage = join(root, 'agy-oasis');
+  const backup = join(root, 'previous');
+  let temporary;
+  let committed = false;
+  try {
+    prepare(stage);
+    // Publish the wrapper by rename on its own filesystem. No earlier step
+    // truncates the working launcher or requires a successful theme export.
+    temporary = fs.mkdtempSync(join(bin, '.agy-oasis-'));
+    const shim = join(temporary, basename(wrapper));
+    fs.writeFileSync(shim, launcher(), { mode: 0o755 });
+    validate(stage, agy);
+    await stopSidecar();
+    const upgrade = fs.existsSync(plugin);
+    if (upgrade) fs.renameSync(plugin, backup);
+    let published = false;
+    try {
+      if (upgrade && pause) await waitForWatcher(pause);
+      fs.renameSync(stage, plugin);
+      published = true;
+      fs.renameSync(shim, wrapper);
+      committed = true;
+    } catch (error) {
+      if (published) fs.renameSync(plugin, stage);
+      if (upgrade) fs.renameSync(backup, plugin);
+      throw error;
+    }
+  } finally {
+    if (temporary) cleanup(temporary);
+    if (!committed && fs.existsSync(backup)) console.warn('[agy-oasis] Original plugin preserved at ' + backup);
+    else cleanup(root);
+    try { fs.rmdirSync(staging); } catch { /* Other transactions may still be present. */ }
+  }
+  log('Installed ' + plugin);
+  log('CLI launcher: ' + wrapper);
+  if (!(env.PATH || '').split(win ? ';' : ':').includes(bin)) log('Add ' + bin + ' to PATH to use the CLI.');
+  log('Shared data: ' + state);
+  log('Optional agy CLI themes: agy-oasis theme cli-sync');
+}
+
+async function uninstall(purge) {
+  checkWrapper();
+  await stopSidecar();
+  fs.rmSync(wrapper, { force: true });
+  fs.rmSync(plugin, { recursive: true, force: true });
+  if (purge) fs.rmSync(state, { recursive: true, force: true });
+  log('Uninstalled Oasis. ' + (purge ? 'Purged ' : 'Preserved ') + state);
+}
+
+try {
+  checkDestinations();
+  const [command, arg] = process.argv.slice(2);
+  if (command === 'install') await install(arg);
+  else if (command === 'uninstall') await uninstall(arg === '--purge');
+  else throw new Error('Expected install or uninstall.');
+} catch (error) {
+  console.error('[agy-oasis] ' + error.message);
+  process.exitCode = 1;
+}

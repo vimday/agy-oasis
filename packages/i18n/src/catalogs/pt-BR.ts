@@ -13,7 +13,7 @@ export const PT_BR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.mode.studio': 'Progresso',
   'oasis.mode.stage': 'Tocar',
   'oasis.mode.zenHint': 'Sem som, animações de progresso ou companheiro.',
-  'oasis.mode.studioHint': 'Piano suave Melody Hop com progresso e velocidade de geração.',
+  'oasis.mode.studioHint': 'Acompanhe o progresso e a velocidade de geração sem som.',
   'oasis.mode.stageHint': 'Ativa o piano ao digitar, as teclas e o companheiro.',
   'oasis.mode.details': 'Som e efeitos',
   'oasis.mode.custom': 'Personalizado',

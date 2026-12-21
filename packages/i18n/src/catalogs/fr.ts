@@ -13,7 +13,7 @@ export const FR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': 'Suivi',
   'oasis.mode.stage': 'Musique',
   'oasis.mode.zenHint': 'Son coupé, animations de progression et compagnon masqués.',
-  'oasis.mode.studioHint': 'Piano feutré Melody Hop avec progression et débit de génération.',
+  'oasis.mode.studioHint': 'Suivez la progression et la vitesse de génération en silence.',
   'oasis.mode.stageHint': 'Piano à la frappe, touches et compagnon activés.',
   'oasis.mode.details': 'Son et effets',
   'oasis.mode.custom': 'Personnalisé',

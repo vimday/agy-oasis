@@ -4,48 +4,30 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # agy-oasis Windows uninstaller
-$PluginDest = if ($env:AGY_OASIS_PLUGIN_DIR) { $env:AGY_OASIS_PLUGIN_DIR } else { Join-Path $HOME '.gemini\config\plugins\agy-oasis' }
-$OasisHome = if ($env:AGY_OASIS_HOME) { $env:AGY_OASIS_HOME } else { Join-Path $HOME '.gemini\oasis' }
-$BinDir = if ($env:AGY_OASIS_BIN_DIR) { $env:AGY_OASIS_BIN_DIR } else { Join-Path $HOME '.local\bin' }
-
-$infoPaths = @(
-  (Join-Path $OasisHome 'server_info.json'),
-  (Join-Path $HOME '.gemini\antigravity\plugin_data\agy-oasis\server_info.json')
-)
-foreach ($infoPath in $infoPaths) {
-  if (Test-Path $infoPath) {
-    try {
-      $info = Get-Content -Raw $infoPath | ConvertFrom-Json
-      if ($info.port -and $info.token) {
-        try {
-          Invoke-WebRequest -UseBasicParsing -Method Post -Uri "http://127.0.0.1:$($info.port)/api/shutdown" -Headers @{ 'X-Sidecar-Token' = $info.token } -TimeoutSec 2 | Out-Null
-        } catch {}
-      }
-      if ($info.pid) {
-        Stop-Process -Id ([int]$info.pid) -ErrorAction SilentlyContinue
-      }
-    } catch {}
+function Find-OasisNode {
+  $candidates = @()
+  $cmd = Get-Command node -ErrorAction SilentlyContinue
+  if ($cmd) { $candidates += $cmd.Source }
+  if ($env:LOCALAPPDATA) {
+    $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\Antigravity\resources\app\bin\agy-node.exe')
   }
-}
+  $candidates += (Join-Path $HOME '.gemini\antigravity\bin\agy-node.exe')
 
-$CmdShim = Join-Path $BinDir 'agy-oasis.cmd'
-if (Test-Path $CmdShim) {
-  Remove-Item -Force $CmdShim
-  Write-Host "[agy-oasis] Removed CLI shim: $CmdShim"
-}
-
-if (Test-Path $PluginDest) {
-  Remove-Item -Recurse -Force $PluginDest
-  Write-Host "[agy-oasis] Removed plugin directory: $PluginDest"
-} else {
-  Write-Host "[agy-oasis] Plugin directory not present: $PluginDest"
-}
-
-if ($Purge) {
-  if (Test-Path $OasisHome) {
-    Remove-Item -Recurse -Force $OasisHome
-    Write-Host "[agy-oasis] Purged data directory: $OasisHome"
+  foreach ($bin in $candidates) {
+    if ($bin -and (Test-Path $bin)) {
+      $check = & $bin -p "const [a,b]=process.versions.node.split('.').map(Number);(a>22||(a===22&&b>=14))?'ok':'old'" 2>$null
+      if ($LASTEXITCODE -eq 0 -and $check -eq 'ok') { return $bin }
+    }
   }
-} else {
-  Write-Host "[agy-oasis] Preserved user data & packs in $OasisHome (use -Purge to remove)."
+  return $null
 }
+
+$NodeBin = Find-OasisNode
+if (-not $NodeBin) {
+  Write-Error '[agy-oasis] Node.js >= 22.14.0 or Antigravity agy-node is required.'
+  exit 1
+}
+$ArgsList = @('uninstall')
+if ($Purge) { $ArgsList += '--purge' }
+& $NodeBin (Join-Path $PSScriptRoot 'plugin-transaction.mjs') @ArgsList
+exit $LASTEXITCODE

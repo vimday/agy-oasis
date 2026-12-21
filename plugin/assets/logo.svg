@@ -1,18 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="lake" x1="0" y1="0" x2=".7" y2="1">
-      <stop stop-color="#1D5354"/>
-      <stop offset="1" stop-color="#0B202D"/>
+    <linearGradient id="sky" x2=".85" y2="1">
+      <stop stop-color="#172945"/>
+      <stop offset=".54" stop-color="#101b33"/>
+      <stop offset="1" stop-color="#16132b"/>
     </linearGradient>
-    <linearGradient id="horizon" x1="0" y1="0" x2=".4" y2="1">
-      <stop stop-color="#B8F1D2"/>
-      <stop offset="1" stop-color="#4FD1B8"/>
+    <linearGradient id="orbit" x1=".12" y1=".82" x2=".88" y2=".18">
+      <stop stop-color="#40e2ee"/>
+      <stop offset=".55" stop-color="#6dafff"/>
+      <stop offset="1" stop-color="#b39aff"/>
     </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#5adeff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#5adeff" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="32" fill="url(#lake)"/>
-  <rect x="5" y="5" width="118" height="118" rx="31" stroke="#95F3CF" stroke-opacity=".22" stroke-width="2"/>
-  <g transform="translate(29 28) scale(3)" stroke="url(#horizon)" stroke-linecap="round" stroke-width="2.4">
-    <path d="M0 12A12 12 0 1 1 12 24M1 20H9M-1 16H16"/>
-    <circle cx="12" cy="10" r="3.5" fill="#FFDE9D" stroke="none"/>
+  <rect x=".75" y=".75" width="126.5" height="126.5" rx="30" fill="url(#sky)" stroke="#344262" stroke-width="1.5"/>
+  <g transform="translate(4 4) scale(5)" stroke-linecap="round">
+    <path d="M19.8 10.2a8 8 0 1 1-4.8-5.6" stroke="url(#orbit)" stroke-width="1.95"/>
+    <path d="M4.2 15.6C7 16.5 11.4 15.3 15.2 13c2.5-1.5 4.2-3.2 4.9-4.5" stroke="url(#orbit)" stroke-width="1.85"/>
+    <circle cx="18.4" cy="5.6" r="4.5" fill="url(#halo)"/>
+    <circle cx="18.4" cy="5.6" r="1.5" fill="#86f4ff"/>
   </g>
 </svg>

@@ -104,11 +104,12 @@ export function proxySpecFromSettings(settings: ProxySettingsInput = {}): ProxyS
   const bypass = normalizeProxyBypass(settings.proxyBypass ?? DEFAULT_PROXY_BYPASS) || DEFAULT_PROXY_BYPASS;
   const forceHttp1 = Boolean(settings.proxyForceHttp1);
   const enabled = Boolean(settings.proxyEnabled && url);
-  const specKey = enabled ? `${url}|${bypass}|${forceHttp1 ? 'h1' : 'auto'}` : '';
+  const displayUrl = maskProxyUrl(url);
+  const specKey = enabled ? `${displayUrl}|${bypass}|${forceHttp1 ? 'h1' : 'auto'}` : '';
   return {
     enabled,
     url,
-    displayUrl: maskProxyUrl(url),
+    displayUrl,
     bypass,
     forceHttp1,
     specKey,

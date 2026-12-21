@@ -2,44 +2,52 @@
 
 [简体中文](./README.zh-CN.md) · [Try offline](#try-offline) · [Install](#installation) · [Workspace](#oasis-workspace) · [Modes](#modes-and-sound) · [CLI](#agy-oasis-cli-reference) · [Privacy](#data-and-privacy) · [Changelog](./CHANGELOG.md)
 
-Oasis brings Antigravity Desktop and `agy` CLI sessions into one workspace. See which conversations need a reply, check when your quota resets and review usage by model.
+Oasis brings your Antigravity Desktop and `agy` conversations together. Find sessions waiting for a reply, check when quota resets and see which models account for your usage.
 
 ![Illustrations of the Zen, Studio and Stage modes in Oasis](./docs/assets/oasis-modes.png)
 
-| Mode | When to use it | Preset behavior |
+| Mode | When to use it | What changes |
 | :--- | :--- | :--- |
-| **Zen** | Read code or write without distractions | Context and quota stay visible. Sound, progress animations and the companion are off. |
-| **Studio** · default | Follow an agent while it works | **Vector Runner (`cyberrun`)**, progress orb, perimeter ring and generation speed stay live at `0%` idle CPU. Sound stays off. |
-| **Stage** | Play music as you type | Piano keys, a companion and border effects appear. **Felt piano sound turns on.** |
+| **Zen** | Read or write in peace | Keep context and quota visible. Hide progress effects and companions. Sound stays off. |
+| **Studio** · default | Follow an agent at work | Watch Vibe Band, a progress orb, generation speed and cache activity. Sound stays off. |
+| **Stage** | Play as you type | Bring up the keyboard and companion. **Felt piano sound turns on.** |
 
-Press `Alt+Shift+O` to open zero-scroll Bento **Quick Controls** — switch modes, tweak everyday settings in the inline 2×2 grid, or check quotas without leaving your chat. Your sessions, usage history and color theme stay the same.
+Press `Alt+Shift+O` to switch modes without leaving your conversation. Your sessions, usage history and color palette stay in place.
 
 ## Try offline
 
-With Node.js 22.14.0 or later and npm, run these commands once to get the source and dependencies.
+Get the source and install dependencies with Node.js 22.14.0 or later and npm.
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
 cd agy-oasis
-npm install
+npm ci
 ```
 
-Run `npm run preview:studio` and open `dist/studio-preview.html` in a browser. The offline demo uses sample data and needs no plugin installation. Open **Quick Controls** in the toolbar, switch to Zen, then try the other two modes. Reload to reset demo settings.
+For a browser demo, run `npm run preview:studio` and open `dist/studio-preview.html`. This page runs offline with sample data. No plugin installation is needed.
 
-The preview starts in Chinese for Chinese browser locales and English otherwise. Choose from 13 interface languages, switch between light and dark, try empty or telemetry-off views, and check the layout at full width, 800 px, 360 px or 280 px.
+Try **Quick Controls** in the toolbar, switch to Zen and compare the layout at 360 px and full width. Use the toolbar to change languages, switch between light and dark themes or see how the workspace looks without data or telemetry. Reload to reset the demo.
 
 ## Installation
 
-After [installing dependencies](#try-offline), run the installer for your system from the repository root. The preview is optional. Both scripts build `dist/plugin/` and install it in `~/.gemini/config/plugins/agy-oasis/`.
+**macOS release candidate.** On macOS 13 or later, extract the ZIP and run `./install.sh` in the extracted folder. You need Node.js 22.14.0 or later or a compatible `agy-node`. Run `./uninstall.sh` to remove the plugin. The native tools use ad hoc signatures. Apple has not notarized this local build.
+
+From the [prepared checkout](#try-offline), run the installer for your system. You can skip the browser demo.
 
 | Platform | Command |
 | :--- | :--- |
 | macOS, Linux, WSL2 | `./scripts/install.sh` |
 | Windows PowerShell 5.1+ | `.\scripts\install.ps1` |
 
-The installer checks Node.js `>= 22.14.0` (or Antigravity’s `agy-node`), rewrites manifest runtimes across `mcp_config.json`, `sidecar.json` and the `hooks.json` JavaScript fallback, creates an `agy-oasis` launcher in `~/.local/bin`, enables the native C hook if its probe passes, and runs strict validation when `agy` is available. macOS can also build the optional CoreAudio companion.
+The installer builds `dist/plugin/`, checks a staged copy and installs it in `~/.gemini/config/plugins/agy-oasis/`. It runs strict validation if `agy` is on your `PATH`. Add `~/.local/bin` to your `PATH` if needed, then run `agy-oasis doctor` to check the installation.
 
-With `agy` on your path, verify the installed plugin from your shell.
+**First launch.** Open Antigravity and select Oasis in the sidebar. If Antigravity was already running, save your work and reopen it. If desktop shortcuts or the quota indicator are missing, open **Diagnostics** in the Oasis side panel and check the CDP connection. Save your work before choosing **Relaunch with CDP** or **Relaunch with Proxy**.
+
+Oasis leaves automatic relaunch off by default. Set `AGY_OASIS_AUTO_RELAUNCH=1` in the host environment to allow a relaunch during startup when needed. `AGY_OASIS_NO_AUTO_RELAUNCH=1` takes precedence and blocks automatic relaunch.
+
+**Upgrade.** Update the checkout, run `npm ci` and repeat the same installer. Your settings, history and packs stay in `~/.gemini/oasis/` by default. If you want the new preset settings, open **Modes** and use **Restore mode defaults** when available.
+
+You can also verify the installed bundle directly with `agy`.
 
 ```bash
 agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
@@ -47,9 +55,13 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 ## Oasis workspace
 
-Select **Oasis** in the Antigravity sidebar to open `/oasis`. Click the footer quota indicator or press `Alt+Shift+O` to open zero-scroll Bento **Quick Controls**: a 3-column panoramic **Zen / Studio / Stage** mode switcher, sound toggle, inline 2×2 mode-contextual quick settings (Visualizer, Host Theme, Perimeter Ring, Mirror Auto-Zen, Focus Timer, Living Stage/Companion, Sound, Play Style, and Track — 1 click away without opening Sidecar or Dashboard), compact 5-hour and 7-day quota KPIs, and a single-row navigation footer (**Open Oasis**, Usage, Appearance, Modes, and the side panel).
+**Oasis** in the sidebar opens `/oasis`. Click the footer quota indicator or press `Alt+Shift+O` for **Quick Controls**. Switch modes, toggle sound, check 5-hour and 7-day quotas or jump to a workspace page. Use the arrow keys to focus a mode and `Enter` to apply it.
 
-Click a mode to apply it. With the keyboard, use arrow keys to move focus, then `Enter` to switch. Moving focus alone keeps the current mode and sound settings.
+The controls below the mode picker follow your task.
+
+- **Zen** lets you toggle automatic muting during screen mirroring and, when telemetry is enabled, the focus timer.
+- **Studio** lets you choose a visualizer from a list.
+- **Stage** lets you pick a piece or select **Key-Mapped** to play freely.
 
 | Group | Where to go |
 | :--- | :--- |
@@ -64,7 +76,7 @@ In the narrow sidecar, open **Settings** for a grouped list of tools, connection
 
 In **Overview**, choose **Needs attention** to find waiting sessions and sessions with a waiting or failed subagent. The filter appears when there’s a match.
 
-The 5-hour and 7-day quotas show local reset times when available. The 7-day pace indicator compares the actual balance with what would remain under even use. For example, 48% remaining against an expected 57% puts you 9 percentage points below pace.
+Quota windows and local reset times appear when available. The weekly pace indicator compares the remaining 7-day quota with the balance you would have if you used the same amount each day.
 
 ### Save a focus card
 
@@ -82,7 +94,7 @@ Expand a session in **Overview** and choose **View requests** when available. Us
 
 Press `/` outside a text field in Oasis. Search by feature, session title, model, session ID or theme name. Use `↑` / `↓` to choose a result, `Enter` to open it and `Esc` to clear the search. Search for `attention`, `focus card` or `compare` to open the filter, the card editor or theme comparison directly. Opening a theme such as `latte` shows a preview.
 
-In **Appearance**, choose **Compare** to pin your current colors, then select or adjust another palette. **Apply** saves it and **Cancel** discards it. Outside comparison mode, choosing a swatch saves it directly. The host theme switch controls whether Antigravity adopts it. CSS drafts stay separate for each file until you close Oasis.
+In **Appearance**, choose **Compare** to pin your current colors and try another palette. **Apply** saves the change and **Cancel** discards it. Outside comparison mode, selecting a swatch saves it immediately. The **Apply Oasis theme to Antigravity host** switch controls whether Antigravity adopts the colors. It starts off. Each CSS file keeps its own draft until you close Oasis.
 
 ### Shortcuts
 
@@ -91,13 +103,11 @@ In **Appearance**, choose **Compare** to pin your current colors, then select or
 
 ## Modes and sound
 
-Open **Modes** to change sound, visual effects and companions. **Studio** starts muted with **Vector Runner** (`cyberrun`), the progress orb, a perimeter ring and a speed indicator. The initial track is Chopin’s Nocturne Op. 9 No. 2.
+Open **Modes** to adjust sound, effects and companions. Zen puts focus time first in Overview. Studio starts muted with **Vibe Band** (`band`), the progress orb and perimeter ring. Stage opens the piano preview first. To try the keyboard in another mode, press `/`, search for `piano` and press `Enter`.
 
-Zen puts focus time first in Overview and stops the quota ring particles. Zen and Studio keep the piano preview collapsed by default. Stage opens it first. Press `/`, search for `piano` and press Enter to expand the preview without changing mode or sound.
+When a mode shows **Customized**, choose **Restore mode defaults** on this page to reapply its preset. Switching modes or restoring defaults keeps your track and volume. It reapplies the preset’s sound setting, so **Stage turns sound on**. Use `Alt+Shift+M` to mute. With **Mirror Auto-Zen** enabled, sound stays off while Oasis detects screen mirroring.
 
-When a preset shows **Customized**, select **Restore mode defaults** to reapply it. Switching modes or restoring defaults keeps your volume and track. Both actions apply the preset’s sound setting, so switching to **Stage** or restoring it enables sound. Use `Alt+Shift+M` to mute without switching modes. If auto-mute is enabled, sound stays off while Oasis detects screen mirroring.
-
-The 7 zero-idle visualizer options are **Vector Runner** (`cyberrun`, default in Studio — an interactive line-art cyberpunk mini-game driven by typing, AI progress and tool hooks, and direct click-to-jump/dash with strict `0%` idle CPU), 35-key piano (`piano`), starfield (`spacewalk`), neon grid (`cyberpunk`), 60-bar spectrum (`spectrum`), horizon pulse (`pulse`) and `off`. Choose felt piano, kalimba, tactile sounds, rain or the optional macOS grand piano.
+The visualizer options are `band`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Sound choices include felt piano, kalimba, tactile sounds, rain and the optional macOS grand piano.
 
 In a narrow pane, the piano becomes a two-row, two-octave keyboard. Drag across keys to play a run. Use `←` / `→` to move by one note and `↑` / `↓` to change octaves.
 
@@ -107,9 +117,9 @@ In `melody` mode, typing advances a piece one note or chord at a time, including
 
 | Track ID | Piece |
 | :--- | :--- |
-| `nocturne` *(default)* | Chopin — Nocturne Op. 9 No. 2 |
+| `nocturne` | Chopin — Nocturne Op. 9 No. 2 |
 | `antigravity` | Antigravity — Zero-G Drift |
-| `clair-de-lune` | Debussy — Clair de Lune |
+| `clair-de-lune` *(default)* | Debussy — Clair de Lune |
 | `gymnopedie` | Satie — Gymnopédie No. 1 |
 | `canon` | Pachelbel — Canon in D |
 | `fur-elise` | Beethoven — Für Elise |
@@ -120,10 +130,16 @@ In `melody` mode, typing advances a piece one note or chord at a time, including
 
 ## Theme presets
 
-- **14 OKLCH themes** share five surface levels across Host/shadcn, Tailwind v4, Onyx/SDK and VSCode/Monaco. Tests check a minimum contrast ratio of 7:1 for body and sidebar text and 4.5:1 for muted text and primary button labels in each preset.
-  - **4 light presets** · `mist` (Warm Paper Mist), `alabaster` (Warm Ceramic), `latte` (Catppuccin Latte), `solarized` (Solarized Light)
-  - **10 dark presets** · `moss` (Pine Dark), `obsidian` (Deep Night), `vesper` (Indigo Nocturne), `spacewalk` (Orbital Midnight-Indigo), `cyberpunk` (Neon-Noir Obsidian-Violet), `dracula` (Dracula), `tokyonight` (Tokyo Night), `nord` (Nord), `catppuccin` (Catppuccin Mocha), `gruvbox` (Gruvbox Dark)
-  - Save up to 50 custom CSS themes, each up to 256 KiB, with hot reload.
+**Appearance** includes 14 OKLCH presets. Use the same IDs with `agy-oasis theme`.
+
+- **Light** · `mist`, `alabaster`, `latte`, `solarized`
+- **Dark** · `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`
+
+### Use these colors in the agy terminal
+
+1. Run `agy-oasis theme cli-sync` to export the 14 presets and **Oasis Current** to `~/.gemini/antigravity-cli/themes/` by default. Installation alone leaves these files untouched.
+2. In `agy`, run `/theme`. Choose **Oasis Current** to follow palette changes or choose a fixed preset. Exporting themes leaves your active terminal selection alone.
+3. To pause updates and keep the files, run `agy-oasis theme cli-stop`. Run `agy-oasis theme cli-sync` again to resume. Oasis skips conflicting files you’ve edited and reports them during export.
 
 ## `agy-oasis` CLI Reference
 
@@ -135,17 +151,18 @@ In an interactive terminal, `agy-oasis scene` shows the current mode, sound stat
 | :--- | :--- |
 | `agy-oasis status [--json]` | Print a one-line shell summary. JSON includes both quota windows. |
 | `agy-oasis tui [--once] [--no-color]` | Watch context, quota and activity with live terminal resize redraw. Press `1` / `2` / `3` for Zen / Studio / Stage, `m` for sound, `r` to force-refresh, and `q` to quit. Use `--once` for a snapshot. Pipes receive a single plain-text frame. |
-| `agy-oasis scene [zen\|studio\|stage]` | Show the mode or apply a preset. Applying `stage` turns on sound. |
+| `agy-oasis scene [zen\|studio\|stage] [--json]` | Show the mode or apply a preset. Reapplying restores defaults. Applying `stage` turns on sound. |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | View or set the interface language. |
-| `agy-oasis piano [option] [--json]` | Choose a track, typing mode, loop or visualizer. Use `mute` or `unmute` for sound. |
-| `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List 14 presets by light or dark mode. The active preset has a check mark. True-color terminals also show swatches when space allows. Use `host-on` or `host-off` to control the host theme. |
+| `agy-oasis piano [option] [--json]` | Choose a track, typing mode, loop or visualizer. Picking a track switches typing to `melody`. Use `mute` or `unmute` for sound. |
+| `agy-oasis theme [list\|<preset>\|host-on\|host-off]` | List or choose a palette. Selecting a preset preserves the host switch. Use `host-on` to apply the palette to Antigravity or `host-off` to restore native styling. |
+| `agy-oasis theme cli-sync` / `agy-oasis theme cli-stop` | [Enable or pause terminal theme updates](#use-these-colors-in-the-agy-terminal). |
 | `agy-oasis recap [--json]` | Print today’s focus recap in Markdown or JSON. |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | Review tokens, cache hits and estimated cost. [Compare periods](#usage-comparisons) with `--compare`. |
 | `agy-oasis journal [--days N] [--json]` | Show focus time and activity for N local calendar days including today (default 7). |
 | `agy-oasis packs [--json]` | List and validate installed packs. Use `agy-oasis packs import-prismpet [dir]` to import sprites. |
 | `agy-oasis completion <zsh\|bash\|fish>` | Print a completion script for the selected shell. It suggests commands, flags and values for `--source`, `--by` and `--days`. |
 | `agy-oasis install` | Run the platform installer from the repository root. |
-| `agy-oasis uninstall [--purge]` | Uninstall from the repository root. Add `--purge` to delete `~/.gemini/oasis/` too. |
+| `agy-oasis uninstall [--purge]` | Remove the plugin and launcher. `--purge` also deletes the configured Oasis data directory. |
 | `agy-oasis doctor [--verbose] [--json]` | Check Node, the database, hooks and sidecar. Use `-v` for live diagnostics. |
 | `agy-oasis validate [dir] [--json]` | Validate the plugin manifest and bundle. |
 
@@ -162,7 +179,7 @@ For today’s CLI spending by model, run `agy-oasis usage --today --source cli -
 
 ## Data and privacy
 
-- **Telemetry and focus tracking** are on by default. Oasis reads Antigravity conversation databases in read-only mode, using temporary snapshots for active WAL files (default limit 64 MiB). It writes its own data to `~/.gemini/oasis/`, configurable with `AGY_OASIS_HOME`.
+- **Telemetry and focus tracking** are on by default. Oasis reads Antigravity conversation databases without modifying them. It uses temporary snapshots when a WAL file is active or SQLite lacks immutable URI support (default limit 64 MiB per database). It writes its own data to `~/.gemini/oasis/`, configurable with `AGY_OASIS_HOME`.
 - The **focus card** shows the date, focus time and turn count. CSV and JSON request exports can include conversation IDs, request IDs, model names, timestamps and estimated costs. Review the file before sharing.
 - **WebDAV settings sync and usage sync** are off by default. Enabling sync can copy data to a chosen folder or server. AI services and remote agents can send text to their configured providers.
 - Oasis follows the **host’s language and light or dark mode**. Host theming and translation are opt-in (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`). Installation uses the plugin directory and leaves `app.asar` intact.
@@ -173,7 +190,7 @@ The app and CLI share `oasis.db`. Six lifecycle hooks feed a local sidecar, whic
 
 - **Desktop** reads SQLite, Protobuf and `conversation_summaries.db` in `~/.gemini/antigravity/`. Native hook transport uses `hooks.sock` or a Windows named pipe, with datagram and loopback UDP fallbacks.
 - **CLI** reads `~/.gemini/antigravity-cli/` and supported ACP sources such as T3 and Orca. With Desktop closed, hooks append to `spool.jsonl` and the MCP process can drain it directly.
-- **Web Audio** suspends after three seconds of silence. The optional macOS CoreAudio engine pauses after 3.2 seconds.
+- **Web Audio** suspends after three idle seconds. The optional macOS CoreAudio engine pauses after 3.2 seconds. Muting or setting volume to zero cancels pending native notes. Silent typing still advances the track and visualizer without starting CoreAudio.
 - **Packs** in `~/.gemini/oasis/packs/` support hot reload for `entity`, `sound`, `theme`, `scene` and `rules`. Rules support cooldowns and quiet hours. Built-in companions include Nyx, Moss, Kanso, Lantern and Bonsai.
 - **Tools** include local `.xlsx`, `.csv`, `.docx` and sandboxed HTML previews, session forking, edit and resend, and Markdown export.
 - **Connections** include account switching and OS credential storage, HTTP `CONNECT`, `socks5` and `socks5h` proxies, SSH workers, a WSL2 CDP relay, AI providers (`openai`, `openai-responses`, `anthropic`, `gemini`), Codex and Claude Code.
@@ -181,20 +198,14 @@ The app and CLI share `oasis.db`. Six lifecycle hooks feed a local sidecar, whic
 
 ## Uninstallation
 
-```bash
-# macOS / Linux / WSL2 (preserves ~/.gemini/oasis data & packs)
-./scripts/uninstall.sh
-# Also purge ~/.gemini/oasis
-./scripts/uninstall.sh --purge
-```
+Run `agy-oasis uninstall` or use your platform’s script from the checkout.
 
-```powershell
-# Windows PowerShell
-.\scripts\uninstall.ps1
-.\scripts\uninstall.ps1 -Purge
-```
+| Platform | Command |
+| :--- | :--- |
+| macOS, Linux, WSL2 | `./scripts/uninstall.sh` |
+| Windows PowerShell | `.\scripts\uninstall.ps1` |
 
----
+Uninstalling preserves local data and packs by default. **To delete them too**, add `--purge` to the CLI or shell command, or `-Purge` to the PowerShell script. The CLI theme files you exported live separately.
 
 ## Development & Verification
 
@@ -206,6 +217,7 @@ npm run check:hygiene      # Verify LOC caps, bundle budgets & AGENTS.md size
 npm test                   # Run the test suite
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
+npm run package:macos      # macOS only, package the strict build as a local candidate ZIP and SHA-256 file
 ```
 
 ## License

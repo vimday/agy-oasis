@@ -265,14 +265,14 @@ export class MelodyHopPhysics implements MelodyHopState {
   }
 
   private recordMusicalNote(midi: number, pitchY: number): boolean {
-    this.notesPlayed = Math.min(9999, this.notesPlayed + 1);
+    this.notesPlayed++;
     this.streak = Math.min(99, this.streak + 1);
     if (this.constellation.length >= MAX_CONSTELLATION) this.constellation.shift();
     this.constellation.push({ x: Math.min(0.86, this.hopperX + 0.05), y: pitchY, alpha: 0.92, midi });
     const nextProgress = this.notesPlayed % PHRASE_LENGTH;
     this.phraseProgress = nextProgress;
     if (nextProgress !== 0) return false;
-    this.phrasesCompleted = Math.min(999, this.phrasesCompleted + 1);
+    this.phrasesCompleted++;
     this.harmonyTier = this.phrasesCompleted >= 6 ? 3 : this.phrasesCompleted >= 3 ? 2 : 1;
     this.phraseFlash = 1.0; this.smile = 1.0;
     this.emitRipple(this.hopperX, Math.max(8, pitchY), 16.5, 'warm');

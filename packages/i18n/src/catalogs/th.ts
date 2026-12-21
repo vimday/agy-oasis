@@ -13,7 +13,7 @@ export const TH_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': 'ติดตามงาน',
   'oasis.mode.stage': 'เล่นเปียโน',
   'oasis.mode.zenHint': 'ปิดเสียงและซ่อนภาพเคลื่อนไหวแสดงความคืบหน้ากับเพื่อนคู่ใจ',
-  'oasis.mode.studioHint': 'เปียโนนุ่มนวล Melody Hop พร้อมแสดงความคืบหน้าและความเร็วในการสร้างข้อความ',
+  'oasis.mode.studioHint': 'ปิดเสียงและแสดงความคืบหน้ากับความเร็วในการสร้างข้อความ',
   'oasis.mode.stageHint': 'เปิดเสียงเปียโนขณะพิมพ์ แป้นเปียโน และเพื่อนคู่ใจ',
   'oasis.mode.details': 'เสียงและเอฟเฟกต์',
   'oasis.mode.custom': 'ปรับแต่งแล้ว',

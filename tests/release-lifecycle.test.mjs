@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import http from 'node:http';
+import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { setImmediate as tick } from 'node:timers/promises';
+import { test } from 'node:test';
+import { loadWorkspaceModule, makeTempDir, rmTempDir } from './_helpers.mjs';
+
+const bootstrap = await loadWorkspaceModule('daemon', 'host-bootstrap');
+const owner = await loadWorkspaceModule('daemon', 'server-info');
+const lifecycle = await loadWorkspaceModule('daemon', 'sidecar-lifecycle');
+const { getOasisPaths } = await loadWorkspaceModule('protocol');
+
+test('desktop startup requires explicit permission to restart the host, and the existing opt-out wins', () => {
+  assert.equal(bootstrap.hostAutoRelaunchEnabled({}), false);
+  assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_NO_AUTO_RELAUNCH: '0' }), false);
+  assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_AUTO_RELAUNCH: '1' }), true);
+  assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_AUTO_RELAUNCH: '1', AGY_OASIS_NO_AUTO_RELAUNCH: '1' }), false);
+});
+
+function ownerFixture(t, kind) {
+  const dir = makeTempDir('oasis-test-owner-');
+  t.after(() => rmTempDir(dir));
+  const paths = getOasisPaths({ HOME: dir, AGY_OASIS_HOME: join(dir, 'local'), PLUGIN_DATA: join(dir, 'plugin') }, 'app');
+  const pid = 8675309;
+  const calls = [], signals = [];
+  t.mock.method(process, 'kill', (id, signal) => {
+    assert.equal(id, pid);
+    if (signal !== 0) signals.push(signal);
+    return true;
+  });
+  t.mock.method(http, 'request', (opts) => {
+    calls.push(opts.path);
+    const req = new EventEmitter();
+    req.end = () => req.emit('error', new Error('unavailable'));
+    return req;
+  });
+  owner.writeServerInfo(paths, {
+    port: 51321, owner: kind, pid, version: '1.0.0', token: 'fixture-local-test',
+    startedAt: '2026-11-08T00:00:00.000Z',
+  });
+  return { paths, calls, signals };
+}
+
+test('sidecar takeover leaves CLI-owned sessions alone', async (t) => {
+  const { paths, calls, signals } = ownerFixture(t, 'cli');
+  await owner.evictPreviousSidecar(paths);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(signals, []);
+  assert.equal(owner.isCurrentServerOwner(paths), true);
+});
+
+test('a failed graceful shutdown never sends termination signals to a recorded PID', async (t) => {
+  const { paths, calls, signals } = ownerFixture(t, 'sidecar');
+  await owner.evictPreviousSidecar(paths);
+  assert.deepEqual(calls, ['/api/shutdown']);
+  assert.deepEqual(signals, []);
+});
+
+function background(t) {
+  const probe = Promise.withResolvers();
+  let closing = false;
+  const updates = [];
+  const settings = {
+    getConfig: () => ({ sensory: { nativeAudioBridge: false } }),
+    updateConfig: (patch) => updates.push(patch),
+  };
+  const timer = lifecycle.startDaemonBackgroundLoops({
+    settings,
+    isClosing: () => closing,
+    audioBridge: {
+      isAvailable: () => true, isScreenMirrored: () => false, probe: () => probe.promise,
+      setEnabled: () => updates.push('enabled'),
+    },
+    onTick: () => updates.push('refresh'),
+  });
+  t.after(() => clearInterval(timer));
+  return { updates, probe, stop() { closing = true; clearInterval(timer); } };
+}
+
+test('sound-bank detection refreshes capabilities without enabling audio or writing user settings', async (t) => {
+  const { updates, probe } = background(t);
+  probe.resolve({ ok: true, soundBankAvailable: true });
+  await tick();
+  assert.deepEqual(updates, ['refresh']);
+});
+
+test('late audio probes do not restart work or write after shutdown', async (t) => {
+  const { updates, stop, probe } = background(t);
+  stop();
+  probe.resolve({ ok: true, soundBankAvailable: true });
+  await tick();
+  assert.deepEqual(updates, []);
+});
+
+async function isolatedDaemon(t, overrides = {}) {
+  const { startSidecarDaemon } = await loadWorkspaceModule('daemon', 'sidecar-server');
+  const dir = makeTempDir('oasis-test-closing-');
+  const preloadDir = join(dir, 'lib', 'node_modules', 'sidecar_sdk');
+  mkdirSync(preloadDir, { recursive: true });
+  writeFileSync(join(preloadDir, 'preload.js'), '/* local fixture */');
+  const env = {
+    HOME: dir, USERPROFILE: dir, AGY_OASIS_HOME: join(dir, 'local'), PLUGIN_DATA: join(dir, 'plugin'),
+    AGY_APP_HOME: join(dir, 'app'), AGY_CLI_HOME: join(dir, 'cli'), ANTIGRAVITY_APP_DATA_DIR: dir,
+    AGY_OASIS_VAULT: 'memory', AGY_OASIS_SKIP_QUOTA_EXEC: '1',
+  };
+  t.after(() => rmTempDir(dir));
+  // Stub the HTTP listener before startup. No live host, external commands or sockets.
+  t.mock.method(http.Server.prototype, 'listen', function (_port, _host, done) {
+    this.address = () => ({ port: 51721 });
+    queueMicrotask(done);
+    return this;
+  });
+  const app = await startSidecarDaemon({
+    env, enableCdp: false, enableUdp: false, enableTelemetryScan: false, enableBackgroundTimers: false, ...overrides,
+  });
+  return { app, paths: getOasisPaths(env, 'app') };
+}
+
+test('concurrent daemon close calls wait for one teardown and never remove a newer registration', async (t) => {
+  const { app, paths } = await isolatedDaemon(t);
+  const gate = Promise.withResolvers();
+  const originalClose = app.hookReceiver.close.bind(app.hookReceiver);
+  const hookClose = t.mock.method(app.hookReceiver, 'close', async () => {
+    await gate.promise;
+    await originalClose();
+  });
+  const first = app.close();
+  let secondDone = false;
+  const second = app.close().then(() => { secondDone = true; });
+  await tick();
+  const returnedTooEarly = secondDone;
+  const replacement = owner.writeServerInfo(paths, { ...app.info, port: app.info.port + 1 });
+  gate.resolve();
+  await Promise.all([first, second]);
+  assert.equal(returnedTooEarly, false);
+  assert.equal(hookClose.mock.callCount(), 1);
+  assert.ok(existsSync(paths.serverInfoPath));
+  assert.deepEqual(JSON.parse(readFileSync(paths.serverInfoPath, 'utf8')), replacement);
+});
+
+test('a stopping receiver leaves a successor’s UDP port file intact', async (t) => {
+  const { app, paths } = await isolatedDaemon(t);
+  const file = join(paths.oasisHome, 'udp.port');
+  const receiver = app.hookReceiver;
+  receiver.writeUdpPortFile(53010);
+  receiver.boundUdpPort = 53010;
+  writeFileSync(file, '53011\n');
+  await app.close();
+  assert.equal(readFileSync(file, 'utf8').trim(), '53011');
+  assert.equal(existsSync(paths.serverInfoPath), false);
+});
+
+test('a failed registration closes the HTTP listener instead of leaking a partially started Sidecar', async (t) => {
+  const close = t.mock.method(http.Server.prototype, 'close');
+  await assert.rejects(isolatedDaemon(t, { token: 'too-short' }), (err) => err.name === 'ZodError');
+  assert.equal(close.mock.callCount(), 1);
+});
+
+test('normal shutdown gives active requests time to finish and closes the database', async (t) => {
+  const { app } = await isolatedDaemon(t);
+  const drained = Promise.withResolvers();
+  const closeAll = t.mock.method(app.server, 'closeAllConnections');
+  t.mock.method(app.server, 'close', (done) => { void drained.promise.then(done); });
+  const closed = app.close();
+  await tick();
+  assert.equal(closeAll.mock.callCount(), 0);
+  assert.doesNotThrow(() => app.db.getSettingJson('test'));
+  drained.resolve();
+  await closed;
+  assert.equal(closeAll.mock.callCount(), 0);
+  assert.throws(() => app.db.getSettingJson('test'));
+});

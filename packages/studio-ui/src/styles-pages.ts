@@ -60,8 +60,8 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-focus-time { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; max-width: 64%; }
 .oasis-focus-time strong { font-size: clamp(26px, 8.7cqi, 46px); font-weight: 560; letter-spacing: -.055em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .oasis-focus-time span { font-size: clamp(13px, 3.3cqi, 17px); opacity: .78; }
-.oasis-focus-goal { display: flex; align-items: center; gap: 10px; width: min(53%, 215px); font-size: 12px; }
-.oasis-focus .oasis-bar { height: 6px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.oasis-focus-goal { display: flex; align-items: center; gap: 10px; width: min(53%, 215px); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.oasis-focus .oasis-bar { flex: 1; min-width: 0; height: 6px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .oasis-focus .oasis-bar > span { background: var(--meter); }
 .oasis-focus-detail { display: flex; flex-wrap: wrap; max-width: 60%; gap: 4px; font-size: 12px; }
 .oasis-focus-detail span + span::before { content: '·'; margin-inline-end: 4px; }

@@ -71,7 +71,7 @@ export const SensoryConfigSchema = z.object({
   acousticEngine: AcousticEngineSchema.default('felt'),
   harmonicScale: HarmonicScaleSchema.default('Dmaj9'),
   volume: z.number().min(0).max(1).default(0.45),
-  muted: z.boolean().default(false),
+  muted: z.boolean().default(true),
   fpsCap: z.number().int().min(0).max(60).default(0),
   nativeAudioBridge: z.boolean().default(false),
   desktopRelay: z.boolean().default(false),
@@ -82,6 +82,11 @@ export const SensoryConfigSchema = z.object({
   activeSoundPackId: z.string().max(80).nullable().default(null),
 });
 export type SensoryConfig = z.infer<typeof SensoryConfigSchema>;
+
+export function isAudioSuppressed(sensory: SensoryConfig, mirrored = false): boolean {
+  return sensory.muted || sensory.acousticEngine === 'off' || sensory.volume === 0 ||
+    (sensory.autoMuteOnMirror && mirrored);
+}
 
 export const TelemetryConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -262,7 +267,7 @@ export const SCENE_PRESET_PATCHES: Record<ScenePreset, OasisConfigPatch> = {
       instrumentArchetype: 'progress-orb',
       pianoMode: 'band',
       acousticEngine: 'felt',
-      muted: false,
+      muted: true,
       socialTheater: false,
       terrariumProps: false,
       crowns: false,

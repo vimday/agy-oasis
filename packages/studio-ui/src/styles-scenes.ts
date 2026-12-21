@@ -8,13 +8,13 @@ export const SCENE_PICKER_STYLES = `
   min-width: 0; appearance: none; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0,1fr);
   position: relative; cursor: pointer; border-radius: 14px; padding: 0; overflow: hidden; text-align: start;
   border: 1px solid var(--oasis-b1); background: var(--oasis-s1); color: var(--oasis-fg);
-  font: 450 12px/1.45 var(--oasis-font,system-ui); transition: border-color 140ms, background-color 140ms, transform 180ms cubic-bezier(.22,1,.36,1), box-shadow 180ms ease;
+  font: 450 12px/1.45 var(--oasis-font,system-ui); transition: border-color 100ms, background-color 100ms;
 }
-.oasis-mode-art { width: 100%; height: auto; display: block; aspect-ratio: 32 / 15; object-fit: cover; transition: transform 320ms cubic-bezier(.22,1,.36,1); }
-.oasis-scene-picker button[data-scene]:enabled:hover .oasis-mode-art { transform: scale(1.028); }
+.oasis-mode-art { width: 100%; height: auto; display: block; aspect-ratio: 32 / 15; object-fit: cover; transition: transform 160ms ease-out; }
+.oasis-scene-picker button[data-scene]:enabled:hover .oasis-mode-art { transform: scale(1.018); }
 .oasis-mode-copy { padding: clamp(12px,1.8cqi,20px); display: grid; gap: 6px; align-content: start; }
 .oasis-mode-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 9px; font-weight: 510; }
-.oasis-mode-label strong { font: 640 clamp(17px,2.65cqi,24px)/1.15 var(--oasis-font,system-ui); letter-spacing: -.035em; }
+.oasis-mode-label strong { display:inline-flex; gap:6px; align-items:center; font: 640 clamp(17px,2.65cqi,24px)/1.15 var(--oasis-font,system-ui); letter-spacing: -.035em; }
 [data-native="true"] [data-scene="zen"] { --mode-ink: #087158; }
 [data-native="true"] [data-scene="studio"] { --mode-ink: #285ca1; }
 [data-native="true"] [data-scene="stage"] { --mode-ink: #a34327; }
@@ -55,6 +55,9 @@ export const SCENE_PICKER_STYLES = `
   .oasis-mode-art { height: 46px; }
   .oasis-mode-check { position: absolute; left: 42px; top: 6px; right: auto; }
   .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check { box-shadow: 0 0 0 1px var(--oasis-s1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .oasis-scene-picker button[data-scene]:enabled:hover .oasis-mode-art { transform:none; }
 }
 @media (forced-colors:active) { .oasis-scene-picker button[aria-pressed="true"] { outline: 2px solid Highlight; } }
 `;

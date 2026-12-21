@@ -1,32 +1,33 @@
 # Changelog
 
-All notable changes to **`agy-oasis`** (*Oasis System for Antigravity*) are documented in this file.
+## 1.0.0 · Release candidate
 
-## [1.0.0] — 2026-12-20
+Oasis brings Antigravity desktop and agy CLI sessions into one workspace. It requires Node.js 22.14.0 or later, including a compatible bundled agy-node.
 
-Gold Master release of Oasis for Antigravity (Node.js `>= 22.14.0`).
+### Everyday use
 
-### Workspace Modes & Out-of-the-Box Experience
-- **Oasis Workspace & 3 Working Modes**: **Oasis** is the unified workspace, while **Zen** (quiet focus, muted, focus-first overview with still moon), **Studio** (default task-tracking mode with **Vector Runner** `cyberrun`, progress orb, perimeter ring & speed), and **Stage** (piano-first typing performance with sound enabled) define three distinct working states with bespoke vector artwork. Switching or restoring a mode keeps your chosen volume and track while applying the mode's sound & visual preset.
-- **Quiet Luxury `studio` Default**: Ships with `scene: 'studio'` out of the box—non-invasive and `0%` idle CPU (`fpsCap: 0`, `applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`), muted by default (`muted: true`) with Felt Piano Nocturne (`felt` / `melody` / `nocturne`) ready for 1-click sound, interactive line-art **Vector Runner** (`cyberrun`), architectural Perimeter Ring (`perimeterRingEnabled: true`), Progress Orb (`progress-orb`), subtle sidebar sweep, and live context/quota/speed footer indicators.
-- **14 Curated WCAG AAA OKLCH Themes**: Unified 5-surface palette across Host/shadcn, Tailwind v4, Onyx/SDK, and VSCode/Monaco (`>= 7:1` body/sidebar contrast, `>= 4.5:1` muted/primary button contrast):
-  - **4 Light**: `mist` (Warm Paper Mist), `alabaster` (Warm Ceramic), `latte` (Catppuccin Latte), `solarized` (Solarized Light).
-  - **10 Dark**: `moss` (Pine Dark), `obsidian` (Deep Night), `vesper` (Indigo Nocturne), `spacewalk` (Orbital Midnight-Indigo), `cyberpunk` (Neon-Noir Obsidian-Violet), `dracula` (Dracula), `tokyonight` (Tokyo Night), `nord` (Nord), `catppuccin` (Catppuccin Mocha), `gruvbox` (Gruvbox Dark).
-- **Theme Compare & Sandboxed Custom CSS**: Pin the current palette in **Appearance** while testing another preset or live OKLCH adjustments, saving only on **Apply**; filter by All/Light/Dark, undo changes, and manage up to 50 hot-reloading custom CSS themes (`<= 256 KiB` each) with per-file drafts and mandatory `[data-has-browser-hole="true"]` transparency protection.
-- **7 Zero-Idle Visualizers & 10-Piece Masterpiece Melody**: Flagship **Vector Runner** (`cyberrun`, default in Studio — interactive line-art cyberpunk mini-game visualizer driven by typing, AI progress/tool hooks, and direct click-to-jump/dash with strict `0%` idle CPU), 35-key sculpted grand piano (`piano`, collapsed by default in Zen/Studio and open first in Stage, with narrow-pane two-octave slide + keyboard navigation), Spacewalk Starfield (`spacewalk`), Cyberpunk Neon Grid (`cyberpunk`), 60-bar Ripple Spectrum (`spectrum`), Horizon Pulse (`pulse`), and `off`. Key-independent note-by-note typing performance with full CJK IME support (`melody`) or chromatic QWERTY (`keymap`), 1-bar preview, `repeat` and `queue` Concert Queue modes across 10 classical and original pieces (`nocturne`, `antigravity`, `clair-de-lune`, `gymnopedie`, `canon`, `fur-elise`, `moonlight`, `minuet`, `prelude-c`, `gnossienne`), plus 5 built-in `pixel32` companions (`Nyx`, `Moss`, `Kanso`, `Lantern`, `Bonsai`) and 5 Zod-validated hot-reloading Open Pack formats (`entity`, `sound`, `theme`, `scene`, `rules`).
+- **Zen** keeps context and quota visible while silencing sound and hiding progress effects and companions.
+- **Studio** opens muted with Vibe Band, the progress orb, generation speed and cache information. New profiles start with *Clair de Lune* selected. An existing sound preference is preserved.
+- **Stage** turns on the felt piano and shows keys and a companion. Switching scenes preserves the selected track and volume. Screen mirroring can suppress sound and visuals.
+- **Quick Controls** puts the focus timer and automatic quiet mode in Zen, the visualizer picker in Studio, and tracks and free play in Stage. Open Modes for full controls or to restore the current preset.
+- **Overview** shows sessions that need attention. A small indicator on other pages counts sessions waiting for input or reporting a subagent error. It clears when telemetry is paused or the workspace disconnects.
+- **Appearance** previews palette edits in the theme cards and saves slider changes on release. A failed save restores the last confirmed state.
 
-### Quick Controls, Workspace & Performance
-- **Zero-Scroll Bento Quick Controls (`Alt+Shift+O`)**: Brings a 3-column panoramic **Zen / Studio / Stage** mode switcher (arrow keys move focus, `Enter` confirms), 1-click mute/sound toggle, inline 2×2 mode-contextual quick settings (Visualizer, Host Theme, Perimeter Ring, Mirror Auto-Zen, Focus Timer, Living Stage/Companion, Sound, Play Style, and Track — 1 click away without opening Sidecar or Dashboard, plus 1-click Reset when customized), compact quota KPIs with visibility-paused age ticks, and a single-row navigation footer to **Oasis**, **Usage**, **Appearance**, **Modes**, and the side panel.
-- **Instant Optimistic Mode Sync & Low-Overhead Rendering**: Quick Controls and the embedded Modes page share a single ordered write queue with rollback on failure, sound confirmation gating, save-on-release volume slider, non-blocking Git/event sync, and memoized snapshot/palette rendering.
-- **Focus Postcard PNG Export**: Pick any day on the 35-day **Usage** heatmap to render and save a local `1600 × 840` PNG in **Dawn**, **Sunset**, or **Night** containing only the date, focus duration, and turn count (omitting titles, prompts, models, and costs).
-- **Command Center (`/oasis`) & Quick Command Palette (`Alt+Shift+K` / `⌥⇧K`)**: Grouped Workspace, Tools, Connections, and Settings navigation with narrow Sidecar Aux dock parity, `/` global search (with `attention`, `focus card`, `compare`, and `piano` shortcuts), **Needs attention** filtering for waiting sessions and waiting/failed subagents, local-time quota resets + 7-day pace gap indicators, latest-32 cache/speed sparklines with keyboard inspection, sorted multi-page CSV/JSON request exports, local-day Markdown recaps, and 13 modular UI languages.
-- **Interactive Offline Preview (`npm run preview:studio`)**: Builds a self-contained zero-network `dist/studio-preview.html` with auto-detected browser language (defaulting to English in non-Chinese browsers), 13-language switching, Quick Controls preview, light/dark toggle, sample/empty/paused states, and responsive layout widths.
+### Upgrading
 
-### CLI & Shell Experience
-- **Period Usage Comparisons (`--compare`)**: `agy-oasis usage --today --compare` compares local midnight-to-now against yesterday through the same local time; `--days N --compare` compares adjacent `N × 24h` windows, cleanly omitting cost deltas when unpriced requests exist.
-- **Shell Completions & Terminal Polish**: `agy-oasis completion <zsh|bash|fish>` suggests commands, flags, and values for `--source`, `--by`, and `--days`. `agy-oasis theme list` highlights the active preset with true-color swatches; `agy-oasis tui` supports live terminal resize redraw, `r` force-refresh, `--no-color`, and `NO_COLOR`.
+- Installation checks the staged plugin before replacing it. A failed switch restores the prior plugin and CLI launcher. Uninstall keeps settings and packs by default.
+- CLI palette export is opt-in. Run `agy-oasis theme cli-sync` to enable it or `agy-oasis theme cli-stop` to pause it. Existing custom files are preserved.
+- Antigravity relaunch requires a user action by default. Set `AGY_OASIS_AUTO_RELAUNCH=1` to opt in. `AGY_OASIS_NO_AUTO_RELAUNCH=1` takes precedence.
 
-### Architecture, Native Runtime & Reliability
-- **Zero-Write Dual App + CLI Telemetry & SQLite v3 Focus Dedup**: Read-only SQLite/WAL + Protobuf conversation decoder, `conversation_summaries.db` authoritative title & subagent hierarchy resolver, and monotonic-stack `transcript.jsonl` branch resolver feeding a single WAL-mode `oasis.db` (`PRAGMA busy_timeout = 5000` + `SQLITE_BUSY` retry). Focus chronometer merges overlapping typing, hook, and request intervals, splits cleanly at local midnight, credits delayed imports once with atomic journal + marker commits, handles 64-bit daily token totals safely, and guards against malformed rows or `NaN` values.
-- **Sub-Millisecond Zero-Heap Native C11 Hook Probe (`agy-oasis-hook`) & macOS CoreAudio Companion (`OasisAudioCompanion`)**: Single-pass depth-safe JSON extractor across all 6 lifecycle hooks (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`) over `AF_UNIX` (`hooks.sock` with datagram/UDP fallback), Windows Named Pipe, and `O_APPEND | O_NOFOLLOW` `spool.jsonl` (`0600`). Optional macOS Swift CoreAudio Acoustic Grand Piano (`3.2s` auto-pause to `0.0%` idle CPU), screen-mirror Auto-Zen detection, and floating micro-pill `NSPanel`.
-- **Hardened Cross-Platform Installers & 9 MCP Tools**: Requires Node.js `>= 22.14.0` (or Antigravity's bundled `agy-node`), rewrites bare `node` runtimes in `mcp_config.json`, `sidecars/oasis/sidecar.json`, and `hooks.json` JS fallback, validates installed plugins with `agy plugin validate --strict --json`, checkpoints SQLite via `POST /api/shutdown` before atomic staging outside `~/.gemini/config/plugins/`, and exposes 9 stdio MCP tools (`oasis_status`, `oasis_set_scene`, `oasis_create_pack`, `oasis_update_rules`, `oasis_focus_recap`, `external_list_workers`, `external_ask`, `external_worker_run`, `external_wait_workers`) alongside the full engineering suite (OS Credential Vault, HTTP `CONNECT`/`socks5`/`socks5h` proxy, SSH workers & WSL2 CDP relay, independent WebDAV & usage sync, 4-protocol AI Assistant, external subagent orchestrator, offline `.xlsx`/`.csv`/`.docx`/HTML previews, and native Session Fork / Edit & Resend / Markdown Export).
+### Reliability and packaging
+
+- Prevent a macOS sampler crash at zero volume. Muting cancels queued notes while typing continues to advance the visualizer and track.
+- Target macOS 13 for both native tools. Check their signatures and reported versions before packaging.
+- Read conversation databases on Node.js 22.14 using bounded temporary snapshots when SQLite lacks immutable file URI support. This keeps session totals and waiting states available without writing to the source directory.
+- Keep installs and removals under a custom Oasis home from stopping the default desktop instance. Stage upgrades on the plugin volume when personal data lives on another drive.
+- Coalesce visual updates during bursts of typing while retaining each beat. Avoid repainting the idle band and preserve long counters on narrow layouts.
+- Validate quota fractions and expire 5-hour and weekly windows independently. Correct large token totals, per-session speed and first-token timing.
+- Share message keys in the two browser bundles. The test suite compares the compiled strings against all 13 source locales.
+- Build a macOS candidate with `npm run package:macos` after the native and strict builds. Packaging checks versions, architecture, file contents and executable permissions, then writes a ZIP and SHA-256 checksum under `dist/`.
+
+See the [English guide](README.md) or [简体中文指南](README.zh-CN.md) for setup, keyboard shortcuts and privacy settings.

@@ -93,7 +93,7 @@ export class OasisAudioEngine {
 
     const isNativeGrand = timbre === 'grand' || timbre === 'native-grand';
     if (isNativeGrand && this.config.nativeRelay) {
-      this.emitNativeRelay(evt, visMode, playheadRatio, intensity, nowMs, scale);
+      if (this.config.volume > 0) this.emitNativeRelay(evt, visMode, playheadRatio, intensity, nowMs, scale);
       return;
     }
 

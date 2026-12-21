@@ -107,9 +107,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);
   const companionBin = [join(baseDir, '../../bin/OasisAudioCompanion'), join(baseDir, '../../../native/audio-macos/dist/OasisAudioCompanion')].find((p) => existsSync(p));
   const audioBridge = new NativeAudioCompanionBridge({
-    binaryPath: companionBin, enabled: settings.getConfig().sensory.nativeAudioBridge,
+    binaryPath: companionBin,
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
+  audioBridge.syncPlayback(settings.getConfig().sensory);
   const htmlJail = new LocalHtmlPreviewJail(), officeHandles = new Map<string, OfficePreviewHandle>(), hubActiveCascades = new Map<string, string | null>();
   let hostAppearance: HostAppearanceReport | null = null, hostAppearanceKey = '', currentMood = 'idle', closing = false;
   let clientWorkspaceRoots: string[] = [], recentOfficeFiles: string[] = [];
@@ -177,7 +178,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   settings.onChange((cfg) => {
     if (closing) return;
     focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes);
-    if (audioBridge.isEnabled() !== cfg.sensory.nativeAudioBridge) audioBridge.setEnabled(cfg.sensory.nativeAudioBridge);
+    audioBridge.syncPlayback(cfg.sensory);
     if (sseHub.size) broadcastDiff({ ...buildStudioModePatch(cfg, audioBridge), ...buildStudioThemePatch(cfg, paths) });
     scheduleBroadcastStage('settings');
   });
@@ -242,23 +243,29 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
   const proxyProbe = opts.proxyProbe ?? (async (url: string) => power.proxy.probeProxyConnectivity(url));
 
-  const close = async (): Promise<void> => {
-    if (closing) return;
+  // Signals, HTTP shutdown and a successor can all request the same close.
+  let closeTask: Promise<void> | undefined;
+  const close = (): Promise<void> => closeTask ??= teardown();
+  async function teardown(): Promise<void> {
     closing = true;
     for (const t of [stageTimer, initScanTimer, bootstrapTimer]) if (t) clearTimeout(t);
     stageTimer = initScanTimer = bootstrapTimer = null;
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
     if (walTimer) { clearInterval(walTimer); walTimer = null; }
     sseHub.close();
-    if (targetManager) { await targetManager.teardownAll(); targetManager = null; }
+    const stopped = new Promise<void>((resolve) => {
+      const timeout = setTimeout(() => server.closeAllConnections?.(), 350);
+      timeout.unref();
+      server.close(() => { clearTimeout(timeout); resolve(); });
+    });
     await hookReceiver.close();
+    if (targetManager) { await targetManager.teardownAll().catch(() => {}); targetManager = null; }
+    await stopped;
     audioBridge.close();
     await power.dispose().catch(() => {});
-    removeServerInfo(paths, process.pid);
-    db.checkpoint('TRUNCATE'); db.close();
-    server.closeIdleConnections?.(); server.closeAllConnections?.();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  };
+    if (serverInfo) removeServerInfo(paths, process.pid, serverInfo);
+    try { db.checkpoint('TRUNCATE'); } finally { db.close(); }
+  }
 
   const server = createSidecarHttpServer({
     token, desiredPort, baseDir, studioBundlePath: opts.studioBundlePath, preloadJs,
@@ -274,23 +281,24 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     },
   });
 
-  // 1. Bind loopback HTTP server immediately
-  const boundPort = await listenLoopbackServer(server, desiredPort);
+  // Only publish the registration once the HTTP server and hook receiver are ready.
+  try {
+    const boundPort = await listenLoopbackServer(server, desiredPort);
+    if (opts.enableUdp !== false) await hookReceiver.start();
+    else hookReceiver.drainSpool();
+    serverInfo = writeServerInfo(paths, {
+      host: '127.0.0.1', port: boundPort, pid: process.pid, token, owner: 'sidecar',
+      version: OASIS_PROTOCOL_VERSION, startedAt: new Date(startedAtMs).toISOString(),
+      ...(hookReceiver.getSocketPath() && process.platform !== 'win32' ? { udsPath: hookReceiver.getSocketPath()! } : {}),
+      ...(hookReceiver.getUdpPort() ? { udpPort: hookReceiver.getUdpPort() } : {}),
+      webUiUrl: `http://127.0.0.1:${boundPort}/`,
+    });
+  } catch (err) {
+    await close();
+    throw err;
+  }
 
-  // 2. Start hooks.sock + udp.port + atomic batch spool drain (<10ms even on 244KB spool)
-  if (opts.enableUdp !== false) await hookReceiver.start();
-  else hookReceiver.drainSpool();
-
-  // 3. Publish 0600 server_info.json IMMEDIATELY so doctor/CLI/MCP see live sidecar (<50ms)
-  serverInfo = writeServerInfo(paths, {
-    host: '127.0.0.1', port: boundPort, pid: process.pid, token, owner: 'sidecar',
-    version: OASIS_PROTOCOL_VERSION, startedAt: new Date(startedAtMs).toISOString(),
-    ...(hookReceiver.getSocketPath() && process.platform !== 'win32' ? { udsPath: hookReceiver.getSocketPath()! } : {}),
-    ...(hookReceiver.getUdpPort() ? { udpPort: hookReceiver.getUdpPort() } : {}),
-    webUiUrl: `http://127.0.0.1:${boundPort}/`,
-  });
-
-  // 4. Attach CDP Hub + Swarm targets with immediate full-state sync on Hub attach
+  // Attach CDP Hub + Swarm targets with immediate full-state sync on Hub attach
   if (opts.enableCdp) {
     targetManager = createCdpTargetManager({
       baseDir, paths, rpcRegistry, power, settings, diagnostics,
@@ -324,11 +332,16 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     initScanTimer.unref?.();
   }
   if (opts.enableBackgroundTimers) {
-    bgTimer = startDaemonBackgroundLoops({ settings, power, aggregator, focusChronometer, quotaService, safetyMonitor, audioBridge, diagnostics, onTick: () => { if (!checkStillOwner()) return; scheduleBroadcastDiff(); scheduleBroadcastStage(); }, onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); } });
+    bgTimer = startDaemonBackgroundLoops({
+      settings, power, aggregator, focusChronometer, quotaService, safetyMonitor, audioBridge, diagnostics,
+      isClosing: () => closing,
+      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
+      onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
+    });
     walTimer = setInterval(() => { if (!closing) { try { db.checkpoint('PASSIVE'); } catch {} } }, 10 * 60_000);
     walTimer.unref?.();
   }
-  diagnostics.record('info', 'daemon', 'DAEMON_READY', `Sidecar listening on 127.0.0.1:${boundPort}`);
+  diagnostics.record('info', 'daemon', 'DAEMON_READY', `Sidecar listening on 127.0.0.1:${serverInfo.port}`);
 
   return { server, info: serverInfo, db, settings, packs, rulesEngine, rpcRegistry, hookReceiver, toolExecutor, audioBridge, diagnostics, buildSnapshot, broadcastDiff, close };
 }

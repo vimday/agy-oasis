@@ -7,7 +7,7 @@ import type {
   UsageWindow,
 } from '@agy-oasis/protocol';
 import type { StoredRequestEvent, StoredUsageGroup } from '@agy-oasis/store';
-import { isBufferedTailFlush } from './acp-sources.js';
+import { isBufferedTailFlush, requestDuration } from './request-events.js';
 import { classifyRequestAnomalies, isAuxiliaryRequest, modelIdentity } from './anomalies.js';
 import { CURRENCY_META, DEFAULT_MODEL_RATES, estimateCost, type ModelRate } from './pricing.js';
 
@@ -61,10 +61,22 @@ export function dateRange(
   return { start: +start, end: now };
 }
 
-function requestDuration(r: StoredRequestEvent): number | null {
-  if (r.durationMs != null && r.durationMs > 0) return r.durationMs;
-  if (r.ttftMs != null && r.streamingMs != null) return r.ttftMs + r.streamingMs;
-  return null;
+// The session header and the dashboard use the same samples. A mean needs no percentile sort.
+export function averageRequestTtft(rows: readonly StoredRequestEvent[]): number {
+  let sum = 0, count = 0, bufferedSum = 0, bufferedCount = 0;
+  for (const row of rows) {
+    const ttft = row.ttftMs;
+    if (ttft == null || !Number.isFinite(ttft) || ttft <= 0 || isAuxiliaryRequest(row)) continue;
+    if (isBufferedTailFlush(row.outputTokens, row.streamingMs, requestDuration(row), ttft)) {
+      bufferedSum += ttft;
+      bufferedCount++;
+    } else {
+      sum += ttft;
+      count++;
+    }
+  }
+  if (count) return Math.round(sum / count);
+  return bufferedCount ? Math.round(bufferedSum / bufferedCount) : 0;
 }
 
 export interface SpeedSummary {
@@ -79,7 +91,7 @@ export function summarizeRequestSpeed(rows: readonly StoredRequestEvent[]): Spee
   const whole: { output: number; duration: number; streamingMs: number; tps: number; wholeTps: number | null }[] = [];
 
   for (const r of rows) {
-    if (!r || isAuxiliaryRequest(r) || !(r.outputTokens > 0)) continue;
+    if (!r || isAuxiliaryRequest(r) || !Number.isFinite(r.outputTokens) || !(r.outputTokens > 0)) continue;
     const fullDur = requestDuration(r);
     const streamMode = r.tpsMode === 'stream' || (r.tpsMode == null && (r.streamingMs ?? 0) > 0 && r.tpsDurationMs === r.streamingMs);
     const bufferedTail = streamMode && isBufferedTailFlush(r.outputTokens, r.streamingMs, fullDur, r.ttftMs);
@@ -91,7 +103,7 @@ export function summarizeRequestSpeed(rows: readonly StoredRequestEvent[]): Spee
         : isStream && r.streamingMs && r.streamingMs > 0
           ? r.streamingMs
           : fullDur;
-    if (!duration || !(duration > 0)) continue;
+    if (!duration || !Number.isFinite(duration) || duration <= 0) continue;
     const tps = (r.outputTokens * 1000) / duration;
     const wholeTps = fullDur && fullDur > 0 ? (r.outputTokens * 1000) / fullDur : null;
     (isStream ? stream : whole).push({ output: r.outputTokens, duration, streamingMs: r.streamingMs ?? 0, tps, wholeTps });
@@ -100,15 +112,7 @@ export function summarizeRequestSpeed(rows: readonly StoredRequestEvent[]): Spee
   const sustained = stream.filter((s) => s.streamingMs >= 3000 && s.output >= 100);
   const reliableStream = stream.filter((s) => s.streamingMs >= 1000 && s.output >= 30);
   const reliableWhole = whole.filter((s) => s.duration >= 1000 && s.output >= 30);
-  const pool = sustained.length
-    ? sustained
-    : reliableStream.length
-      ? reliableStream
-      : stream.length
-        ? stream
-        : reliableWhole.length
-          ? reliableWhole
-          : whole;
+  const pool = [sustained, reliableStream, reliableWhole, stream].find((samples) => samples.length) ?? whole;
   let accepted = pool;
   if (pool.length >= 5) {
     const sorted = pool.map((s) => s.tps).sort((a, b) => a - b);
@@ -260,8 +264,6 @@ export function buildUsageSummary(
   let totalCacheReadTokens = 0;
   let totalCostUsd = 0;
   let unpricedRequests = 0;
-  const genuineTtfts: number[] = [];
-  const bufferedTtfts: number[] = [];
 
   for (const r of selected) {
     if (r.conversationId) convIds.add(r.conversationId);
@@ -290,15 +292,10 @@ export function buildUsageSummary(
       sItem.unpricedRequests = (sItem.unpricedRequests ?? 0) + 1;
       dPt.unpricedRequests = (dPt.unpricedRequests ?? 0) + 1;
     }
-    if (!isAuxiliaryRequest(r) && r.ttftMs != null && Number.isFinite(r.ttftMs) && r.ttftMs > 0) {
-      if (isBufferedTailFlush(r.outputTokens, r.streamingMs, requestDuration(r), r.ttftMs)) bufferedTtfts.push(r.ttftMs);
-      else genuineTtfts.push(r.ttftMs);
-    }
     for (const tag of anomaliesById.get(r.id) ?? []) anomalyCounts[tag] = (anomalyCounts[tag] ?? 0) + 1;
   }
 
   const speed = summarizeRequestSpeed(selected);
-  const ttft = summarizeTtftValues(genuineTtfts, bufferedTtfts);
   const totalIn = totalInputTokens + totalCacheReadTokens;
 
   return {
@@ -308,7 +305,7 @@ export function buildUsageSummary(
     totalInputTokens, totalOutputTokens, totalCacheReadTokens, totalCacheWriteTokens: 0,
     cacheHitRate: totalIn > 0 ? Number((totalCacheReadTokens / totalIn).toFixed(4)) : 0,
     avgDecodeTps: speed.avgTps ?? 0,
-    avgTtftMs: ttft.avgTtftMs ?? 0,
+    avgTtftMs: averageRequestTtft(selected),
     totalCostUsd: Number(totalCostUsd.toFixed(6)),
     totalCostLocal: Number((totalCostUsd * fxRate).toFixed(6)),
     bySource: [...bySourceMap.values()].sort((a, b) => b.requests - a.requests),

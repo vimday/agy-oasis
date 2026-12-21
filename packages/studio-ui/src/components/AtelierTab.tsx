@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { generateThemeTokens, PRESET_SEEDS, getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
@@ -45,14 +45,13 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     if (lastComparing.current !== comparing) compareButton.current?.focus?.({ preventScroll: true });
     lastComparing.current = comparing;
   }, [comparing, busy]);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ranges = useRef<(HTMLInputElement | null)[]>([]);
   const pending = useRef<ThemePatch>({});
-  useLayoutEffect(() => { queue.latest = snapshot.theme; }, [queue, snapshot.theme]);
   const active = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
   useLayoutEffect(() => {
-    onLiveTheme?.(Object.keys(draft).length > 0 ? active : null);
-  }, [active, draft, onLiveTheme]);
-  useEffect(() => () => onLiveTheme?.(null), [onLiveTheme]);
+    onLiveTheme?.(busy ? active : null);
+  }, [active, busy, onLiveTheme]);
+  useLayoutEffect(() => () => onLiveTheme?.(null), [onLiveTheme]);
   const theme = useMemo(() => comparison ? { ...active, ...comparison.candidate } : active, [active, comparison]);
   const seed = resolvePreviewSeed(theme, isDark);
   const tokens = useMemo(() => generateThemeTokens(seed), Object.values(seed));
@@ -93,7 +92,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const dark = seed.mode === 'dark';
   const sliders = [
     ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
-    ['chroma', 'oasis.atelier.chroma', 0.04, 0.24, 0.005, 3, ''],
+    ['chroma', 'oasis.atelier.chroma', 0.04, 0.24, 0.001, 3, ''],
     ['lightness', 'oasis.atelier.lightness', dark ? 0.13 : 0.88, dark ? 0.27 : 0.975, 0.001, 3, ''],
     ['contrast', 'oasis.theme.contrast', 0.8, 1.4, 0.01, 2, '×'],
   ] as const;
@@ -101,45 +100,55 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const defaults = presetPatch(theme.preset);
   const modified = sliders.some(([field]) => theme[field] !== defaults[field]);
   const publish = (patch: Partial<ThemeParams>) => {
-    const next = { ...(queue.latest ?? snapshot.theme), ...patch };
+    if (queue.disposed) return;
+    const next = { ...queue.latest, ...patch };
     queue.latest = next;
     onLocalPatch({ theme: next });
   };
 
   // Undo follows successful writes, including unsent slider values superseded by a preset.
-  const flush = (action?: 'choose' | 'undo', tuning?: ThemePatch) => {
-    clearTimeout(timer.current);
+  const flush = (action?: 'tune' | 'choose' | 'undo', tuning?: ThemePatch) => {
     const patch = pending.current;
     if (!Object.keys(patch).length) return;
     pending.current = {};
-    const seq = queue.revision;
     queue.writes = queue.writes.then(async () => {
-      const before = { ...(queue.latest ?? snapshot.theme), ...tuning };
+      const before = { ...queue.latest, ...tuning };
       const result = await api.updateTheme(patch);
       if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
         throw new Error(t('oasis.atelier.themeUpdateFailed'));
       }
       publish(patch);
-      if (action === 'choose') {
+      if (action === 'choose' || action === 'tune') {
         setUndo(paletteOf(before));
         if (comparison) setComparison(null);
       }
       if (action === 'undo') setUndo(null);
     }).catch((err) => {
-      onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed'));
+      if (!queue.disposed) onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed'));
     }).finally(() => {
-      if (seq === queue.revision) setDraft({});
+      // Drop the completed edit, including on rejection, then replay later intent in order.
+      queue.drafts.delete(patch);
+      setDraft(Object.assign({}, ...queue.drafts));
     });
   };
-  useEffect(() => () => flush(), []);
+  // Preact compat maps JSX onChange to input. Commit only on a native change,
+  // blur or navigation. Holding a slider still is not a save.
+  useLayoutEffect(() => {
+    const controls = ranges.current.slice();
+    const commit = () => flush('tune');
+    controls.forEach((el) => el?.addEventListener('change', commit));
+    return () => {
+      controls.forEach((el) => el?.removeEventListener('change', commit));
+      commit();
+    };
+  }, []);
   const change = (patch: ThemePatch, action?: 'tune' | 'choose' | 'undo') => {
     const tuning = pending.current;
-    queue.revision++;
+    queue.drafts.delete(tuning);
     pending.current = { ...tuning, ...patch };
+    queue.drafts.add(pending.current);
     setDraft((prev) => ({ ...prev, ...patch }));
-    clearTimeout(timer.current);
-    if (action === 'tune') timer.current = setTimeout(flush, 150);
-    else flush(action, tuning);
+    if (action !== 'tune') flush(action, tuning);
   };
   const applying = comparing && busy;
   const updateColors = (patch: Partial<Palette>, action: 'tune' | 'choose') => {
@@ -168,7 +177,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   return (
     <>
       <section class="oasis-card oasis-appearance" data-comparing={String(comparing)} onKeyDown={(e) => {
-        if (e.key === 'Escape' && comparison && !busy && !e.isComposing && !e.defaultPrevented) {
+        if (e.key === 'Escape' && comparison && !busy && !e.isComposing && e.keyCode !== 229 && !e.defaultPrevented) {
           e.preventDefault();
           cancelComparison();
         }
@@ -183,22 +192,15 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
               {t('oasis.studio.undo')} · {t(`oasis.theme.${undo.preset}`)}
             </button>}
           </div>
-          <div class="oasis-row">
-            {!active.applyToHost && !comparing && (
-              <button class="oasis-btn sm primary" type="button" disabled={busy} onClick={() => change({ applyToHost: true, enabled: true })}>
-                {t('oasis.theme.applyEverywhere')}
-              </button>
-            )}
-            <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
-              <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
-                onChange={(e) => {
-                  const enabled = e.currentTarget.checked;
-                  change({ applyToHost: enabled, enabled });
-                }} />
-              <span class="oasis-switch-track" aria-hidden="true" />
-              <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
-            </label>
-          </div>
+          <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
+            <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
+              onChange={(e) => {
+                const enabled = e.currentTarget.checked;
+                change({ applyToHost: enabled, enabled });
+              }} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
+          </label>
         </div>
         <div class="oasis-theme-grid">
           <div class="oasis-theme-choices">
@@ -239,6 +241,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                     aria-selected={filter === key} data-active={String(filter === key)} tabIndex={filter === key ? 0 : -1}
                     onClick={() => selectFilter(key)}
                     onKeyDown={(e) => {
+                      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.keyCode === 229) return;
                       const n = filters.length;
                       const moves: Record<string, number> = { ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n, Home: 0, End: n - 1 };
                       if (!Object.hasOwn(moves, e.key)) return;
@@ -268,7 +271,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                       setHoveredPreset(null);
                       if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
                     }}>
-                    <ThemeSwatch colors={preview} dark={mode === 'dark'} selected={selected} />
+                    <ThemeSwatch colors={preview} dark={mode === 'dark'} selected={selected ? tokens : undefined} />
                     <span class="oasis-preset-label">{name}</span>
                   </button>;
                 })}
@@ -287,12 +290,13 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
               '--oasis-slider-s0': tokens.surfaces.s0,
               '--oasis-slider-s4': tokens.surfaces.s4,
             }}>
-              {sliders.map(([field, label, min, max, step, digits, suffix]) => (
+              {sliders.map(([field, label, min, max, step, digits, suffix], index) => (
                 <label class="oasis-slider" key={field}>
                   <span>{t(label)}</span>
-                  <input type="range"
+                  <input type="range" ref={(el) => { ranges.current[index] = el; }}
+                    aria-valuetext={values[field].toFixed(digits) + suffix}
                     class={field === 'hue' ? 'oasis-hue-range' : field === 'chroma' ? 'oasis-chroma-range' : field === 'lightness' ? 'oasis-lightness-range' : undefined}
-                    min={min} max={max} step={step} value={values[field]} disabled={applying} onBlur={() => flush()}
+                    min={min} max={max} step={step} value={values[field]} disabled={applying} onBlur={() => flush('tune')}
                     onInput={(e) => updateColors({ [field]: Number(e.currentTarget.value) }, 'tune')} />
                   <span class="oasis-mono">{values[field].toFixed(digits)}{suffix}</span>
                 </label>

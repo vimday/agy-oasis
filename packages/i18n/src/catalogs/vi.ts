@@ -13,7 +13,7 @@ export const VI_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': 'Theo dõi',
   'oasis.mode.stage': 'Chơi đàn',
   'oasis.mode.zenHint': 'Tắt âm thanh, ẩn hiệu ứng tiến độ và bạn đồng hành.',
-  'oasis.mode.studioHint': 'Đàn piano êm dịu Melody Hop cùng tiến độ và tốc độ tạo nội dung.',
+  'oasis.mode.studioHint': 'Tắt âm thanh, hiển thị tiến độ và tốc độ tạo nội dung.',
   'oasis.mode.stageHint': 'Bật tiếng đàn khi gõ, phím đàn và bạn đồng hành.',
   'oasis.mode.details': 'Âm thanh và hiệu ứng',
   'oasis.mode.custom': 'Đã tùy chỉnh',

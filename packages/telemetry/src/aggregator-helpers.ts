@@ -7,8 +7,7 @@ import {
   type ConversationSummaryRow,
 } from './conversation-summaries.js';
 import { contextGenerations, contextSnapshot, modelContexts, priorContextCapacity, toProtocolContextBreakdown } from './context.js';
-import { summarizeRequestSpeed, summarizeTtftValues } from './dashboard.js';
-import { isBufferedTailFlush } from './request-events.js';
+import { averageRequestTtft, summarizeRequestSpeed } from './dashboard.js';
 import { estimateCost } from './pricing.js';
 import type { DecodedConversationDb } from './ro-sqlite.js';
 import { classifyPrimaryTranscriptHeader } from './transcript.js';
@@ -106,8 +105,6 @@ export function buildConversationSummary(params: {
   let costUsd = 0, unpricedRequests = 0;
   let createdAtMs = mtimeMs;
   let lastError: string | null = null;
-  const genuineTtft: number[] = [];
-  const bufferedTtft: number[] = [];
 
   for (const e of events) {
     inTok += e.inputTokens;
@@ -118,14 +115,9 @@ export function buildConversationSummary(params: {
     else costUsd += cost;
     if (Number.isFinite(e.timestampMs) && e.timestampMs > 0 && e.timestampMs < createdAtMs) createdAtMs = e.timestampMs;
     if (e.error) lastError = e.error;
-    if (e.ttftMs != null && Number.isFinite(e.ttftMs) && e.ttftMs > 0) {
-      if (isBufferedTailFlush(e.outputTokens, e.streamingMs, e.durationMs)) bufferedTtft.push(e.ttftMs);
-      else genuineTtft.push(e.ttftMs);
-    }
   }
 
   const speed = summarizeRequestSpeed(events);
-  const ttft = summarizeTtftValues(genuineTtft, bufferedTtft);
   const totalIn = inTok + cacheTok;
   const trMeta = probeTranscriptMeta(dataDir, cid);
   const wsName = decoded.workspace?.name ?? '';
@@ -149,7 +141,7 @@ export function buildConversationSummary(params: {
     costUsd: Number(costUsd.toFixed(6)), unpricedRequests,
     cacheHitRate: totalIn > 0 ? Number((cacheTok / totalIn).toFixed(4)) : 0,
     avgDecodeTps: speed.avgTps ?? 0,
-    avgTtftMs: ttft.avgTtftMs ?? 0,
+    avgTtftMs: averageRequestTtft(events),
     ctxPercent: context.usagePct,
     usedTokens: context.totalTokens,
     maxTokens: context.maxTokens,

@@ -121,7 +121,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(cfg.locale.locale, 'auto');
       assert.equal(cfg.locale.translateHostUi, false);
       assert.equal(cfg.sensory.fpsCap, 0);
-      assert.equal(cfg.sensory.muted, false);
+      assert.equal(cfg.sensory.muted, true);
       // Mist-aligned OKLCH defaults
       assert.equal(cfg.theme.params.surfaceHue, 86);
       assert.equal(cfg.theme.params.surfaceChroma, 0.011);
@@ -179,7 +179,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(studio.sensory.entityMode, 'instrument');
       assert.equal(studio.sensory.instrumentArchetype, 'progress-orb');
       assert.equal(studio.sensory.acousticEngine, 'felt');
-      assert.equal(studio.sensory.muted, false);
+      assert.equal(studio.sensory.muted, true);
       assert.equal(studio.sensory.terrariumProps, false);
       assert.equal(studio.sensory.crowns, false);
       assert.equal(studio.sensory.socialTheater, false);

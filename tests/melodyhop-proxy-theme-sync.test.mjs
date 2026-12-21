@@ -20,15 +20,15 @@ const [protocol, sensory, power, hostBridge, themeEngine, i18n, stageUi, nativeP
 ]);
 const { render, h, OasisApp, createDefaultSnapshot, resolveStudioThemeState } = await loadStudio();
 
-describe('1. Melody Hop default musical game visualizer', () => {
-  it('sets Melody Hop + audible Felt Piano Nocturne as the default Studio configuration', () => {
+describe('1. Studio defaults and musical visualizers', () => {
+  it('starts Studio with silent Band and Clair de Lune selected', () => {
     const cfg = protocol.createDefaultOasisConfig();
     assert.equal(cfg.scene, 'studio');
     assert.equal(cfg.sensory.pianoMode, 'band');
     assert.equal(cfg.sensory.pianoTypingMode, 'melody');
     assert.equal(cfg.sensory.pianoMelodyTrack, 'clair-de-lune');
     assert.equal(cfg.sensory.acousticEngine, 'felt');
-    assert.equal(cfg.sensory.muted, false);
+    assert.equal(cfg.sensory.muted, true);
     assert.equal(cfg.sensory.autoMuteOnMirror, true);
     assert.equal(sensory.resolveStageTopFootY({ visualizerMode: 'melodyhop', muted: false }), -38);
     assert.equal(i18n.createOasisI18n('en').tOasis('oasis.stage.melodyhop'), 'Melody Hop');

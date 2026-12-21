@@ -56,7 +56,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
 
       <ScenePicker scene={scene} t={t} actual={adjusted ? sound : undefined} suppressed={suppressed}
         onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
-      <ScenePopoverQuick state={state} ctx={ctx} adjusted={adjusted} />
+      <ScenePopoverQuick state={state} ctx={ctx} />
       {telemetry.enabled
         ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
         : <div class="oasis-tel-meta">{t('oasis.studio.telemetryOff')}</div>}
@@ -67,7 +67,9 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
         </button>
         <button type="button" class="oasis-btn" data-open-page="stats" onClick={() => open('stats')}>{t('oasis.studio.usage')}</button>
         <button type="button" class="oasis-btn" data-open-page="atelier" onClick={() => open('atelier')}>{t('oasis.studio.appearance')}</button>
-        <button type="button" class="oasis-btn" data-open-page="stage" onClick={() => open('stage')}>{t('oasis.tab.stage')}</button>
+        <button type="button" class="oasis-btn" data-open-page="stage" onClick={() => open('stage')}>
+          {t('oasis.tab.stage')}{adjusted && <span class="oasis-custom-mark">{t('oasis.mode.custom')}</span>}
+        </button>
         <button type="button" class="oasis-btn oasis-foot-side"
           aria-label={t('oasis.popover.openSidecar')} title={t('oasis.popover.openSidecar')}
           onClick={() => { onClose(); void ctx.openSidecarPane(); }}>

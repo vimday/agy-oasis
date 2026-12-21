@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import {
+  isAudioSuppressed,
   LocalePreferenceSchema,
   PianoMelodyLoopModeSchema,
   PianoMelodyTrackSchema,
@@ -11,8 +10,8 @@ import {
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
 import { PRESET_SEEDS, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
-import { syncAgyCliThemes } from '@agy-oasis/theme-engine/node.js';
-import { isSilent, notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
+import { exportCliThemes, refreshCliTheme } from './theme-sync.js';
+import { notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 import { sceneGuide, sceneHelp } from './scene-guide.js';
 import { fitHelp } from './usage.js';
 
@@ -28,7 +27,7 @@ export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): P
       else if (!io.terminal?.isTTY) io.stdout(scene + '\n');
       else {
         const { name, role } = sceneGuide[scene];
-        const current = `${name} · ${role} · ${isSilent(sensory) ? 'Muted' : 'Sound on'}`;
+        const current = `${name} · ${role} · ${isAudioSuppressed(sensory) ? 'Muted' : 'Sound on'}`;
         io.stdout(fitHelp([current, '', 'Preset defaults', sceneHelp()].join('\n'), width) + '\n');
       }
       return 0;
@@ -43,7 +42,7 @@ export async function cmdScene(args: string[], flags: Set<string>, io: CliIo): P
     const { name, role, defaults } = sceneGuide[next.scene];
     io.stdout(
       flags.has('--json')
-        ? JSON.stringify({ ok: true, scene: next.scene, muted: next.sensory.muted, soundEnabled: !isSilent(next.sensory) }) + '\n'
+        ? JSON.stringify({ ok: true, scene: next.scene, muted: next.sensory.muted, soundEnabled: !isAudioSuppressed(next.sensory) }) + '\n'
         : fitHelp(`Oasis scene set to ${name} · ${role} · ${defaults}`, width) + '\n',
     );
     return 0;
@@ -98,8 +97,16 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
         pianoMelodyLoop: s.pianoMelodyLoop,
         acousticEngine: s.acousticEngine,
         muted: s.muted,
-        soundEnabled: !isSilent(s),
+        soundEnabled: !isAudioSuppressed(s),
       };
+      if (io.terminal?.isTTY && !flags.has('--json')) {
+        const lines = [
+          `Visualizer   ${s.pianoMode}`, `Sound        ${out.soundEnabled ? 'On' : 'Muted'} · ${s.acousticEngine}`,
+          `Typing       ${s.pianoTypingMode}`, `Track        ${s.pianoMelodyTrack} · ${s.pianoMelodyLoop}`,
+        ];
+        io.stdout(fitHelp(lines.join('\n'), io.terminal.columns) + '\n');
+        return 0;
+      }
       io.stdout(
         flags.has('--json')
           ? JSON.stringify(out, null, 2) + '\n'
@@ -156,7 +163,8 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
         flags.has('--json')
           ? JSON.stringify({ ok: true, pianoTypingMode: 'melody', pianoMelodyTrack: next.sensory.pianoMelodyTrack }) + '\n'
           : `Oasis melody track set to ${next.sensory.pianoMelodyTrack}` +
-            (isSilent(next.sensory) ? ' · run "agy-oasis piano unmute" for sound\n' : '\n'),
+            (next.sensory.volume === 0 ? ' · volume is 0% in Modes\n'
+              : isAudioSuppressed(next.sensory) ? ' · run "agy-oasis piano unmute" for sound\n' : '\n'),
       );
       return 0;
     }
@@ -186,6 +194,11 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     if (!target) {
       const th = ctx.settings.getConfig().theme;
       const out = { preset: th.preset, applyToHost: th.applyToHost, enabled: th.enabled, mode: th.params.mode };
+      if (io.terminal?.isTTY && !flags.has('--json')) {
+        const host = th.applyToHost ? 'Oasis' : 'Native';
+        io.stdout(fitHelp(`Preset    ${th.preset} · ${th.params.mode}\nHost      ${host}`, io.terminal.columns) + '\n');
+        return 0;
+      }
       io.stdout(
         flags.has('--json')
           ? JSON.stringify(out, null, 2) + '\n'
@@ -219,24 +232,15 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       }
       return 0;
     }
-    if (target === 'cli-sync') {
-      const synced = syncAgyCliThemes({
-        cliDataDir: ctx.paths.cliDataDir,
-        currentTheme: ctx.settings.getConfig().theme,
-        includePresets: true,
-      });
-      io.stdout(
-        flags.has('--json')
-          ? JSON.stringify({ ok: true, ...synced }) + '\n'
-          : `Synced ${synced.totalFiles} Oasis themes to ${synced.dir} (${synced.written.length} updated) — run /theme in agy CLI to select one\n`,
-      );
-      return 0;
+    if (target === 'cli-sync' || target === 'cli-stop') {
+      return exportCliThemes(io, ctx.paths.cliDataDir, ctx.settings.getConfig().theme, target, flags.has('--json'));
     }
     if (target === 'host-on' || target === 'host-off') {
       const applyToHost = target === 'host-on';
       const next = applyToHost
         ? ctx.settings.updateConfig({ theme: { applyToHost: true, enabled: true } })
         : ctx.settings.updateConfig({ theme: { resetToNative: true } });
+      refreshCliTheme(io, ctx.paths.cliDataDir, next.theme);
       await notifySettingsChange(io, '/api/theme', applyToHost ? { applyToHost: true, enabled: true } : { resetToNative: true });
       io.stdout(
         flags.has('--json')
@@ -247,7 +251,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     }
     const presetParsed = ThemePresetIdSchema.safeParse(target);
     if (!presetParsed.success) {
-      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | ${ThemePresetIdSchema.options.join(' | ')}\n`);
+      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | ${ThemePresetIdSchema.options.join(' | ')}\n`);
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;
@@ -261,22 +265,21 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
         },
       },
     });
-    try {
-      if (existsSync(ctx.paths.cliDataDir)) {
-        const hasPresets = existsSync(join(ctx.paths.cliDataDir, 'themes', `oasis-${presetId}.json`));
-        syncAgyCliThemes({ cliDataDir: ctx.paths.cliDataDir, currentTheme: next.theme, includePresets: !hasPresets });
-      }
-    } catch { /* non-fatal CLI theme sync */ }
+    refreshCliTheme(io, ctx.paths.cliDataDir, next.theme);
     await notifySettingsChange(io, '/api/theme', {
       preset: presetId, mode: seed.mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
       surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
     });
-    io.stdout(
-      flags.has('--json')
-        ? JSON.stringify({ ok: true, preset: next.theme.preset, applyToHost: next.theme.applyToHost }) + '\n'
-        : `Oasis theme preset set to ${next.theme.preset} (applyToHost=${next.theme.applyToHost})` +
-          (next.theme.applyToHost ? '\n' : ' — run "agy-oasis theme host-on" to apply it to Antigravity\n'),
-    );
+    const { preset, applyToHost } = next.theme;
+    if (flags.has('--json')) io.stdout(JSON.stringify({ ok: true, preset, applyToHost }) + '\n');
+    else if (io.terminal?.isTTY) {
+      const message = applyToHost ? `Preset ${preset} · Applied to host` :
+        `Preset ${preset} · Native host styling\nTo apply it to Antigravity, run agy-oasis theme host-on.`;
+      io.stdout(fitHelp(message, io.terminal.columns) + '\n');
+    } else {
+      io.stdout(`Oasis theme preset set to ${preset} (applyToHost=${applyToHost})` +
+        (applyToHost ? '\n' : ' — run "agy-oasis theme host-on" to apply it to Antigravity\n'));
+    }
     return 0;
   } finally {
     ctx.db.close();

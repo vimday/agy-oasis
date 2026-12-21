@@ -1,7 +1,7 @@
 import {
   getOasisPaths, HookEventNameSchema, inferHookSourceProduct, OASIS_HOOK_SCHEMA_VERSION,
   type HookSourceProduct, type OasisPathEnv, type QuotaSnapshot, type RulesPack,
-  type SensoryConfig, type ServerInfo, type TelemetryConfig,
+  isAudioSuppressed, type ServerInfo, type TelemetryConfig,
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import {
@@ -102,13 +102,9 @@ export async function notifySettingsChange(
   io.stderr?.('Saved locally. The sidecar did not confirm the change. Run "agy-oasis doctor".\n');
 }
 
-export function isSilent(sensory: SensoryConfig): boolean {
-  return sensory.muted || sensory.acousticEngine === 'off';
-}
-
 export async function setMuted(settings: SettingsStore, io: Partial<CliIo>, muted?: boolean) {
   const current = settings.getConfig().sensory;
-  const nextMuted = muted ?? !isSilent(current);
+  const nextMuted = muted ?? (!current.muted && current.acousticEngine !== 'off');
   const enableVoice = !nextMuted && current.acousticEngine === 'off';
   const next = settings.updateConfig({
     sensory: { muted: nextMuted, ...(enableVoice ? { acousticEngine: 'felt' } : {}) },
@@ -224,7 +220,7 @@ export async function readMonitor(ctx: CliContext, env: Env, interactive = false
     }));
   const terrariumTier = TERRARIUM_TIERS[(focus?.terrariumStage ?? 0) - 1] ?? journal?.terrariumTier ?? 'seed';
   const state: TuiState = {
-    scene: cfg.scene, muted: isSilent(cfg.sensory), daemonAlive: Boolean(snapshot),
+    scene: cfg.scene, muted: isAudioSuppressed(cfg.sensory, snapshot?.sensory?.screenMirrored), daemonAlive: Boolean(snapshot),
     telemetryEnabled, focusEnabled,
     ...currentActivity(sessions, snapshot ? [] : hooks, +now),
     quota5hPct: telemetryEnabled ? percentage(snapshot ? snapshot.quota.fiveHourRemaining : quota?.primary5h?.remainingFraction) : null,

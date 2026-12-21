@@ -22,6 +22,7 @@ import {
 } from '@agy-oasis/telemetry';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
 import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword } from './proxy-helper.js';
+import { refreshExportedTheme } from '../cli-theme.js';
 import { formatLocalDateKey } from '../mcp-focus-recap.js';
 import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
 import { buildConversations, countActiveSubagents } from './session-metrics.js';
@@ -183,6 +184,9 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
       unified.composer = { ...patch.composer, intentPredictor: patch.ai.intentPredictorEnabled };
     }
     const next = deps.settings.updateConfig(unified);
+    if (patch.theme?.preset || patch.theme?.params || patch.theme?.resetToNative) {
+      refreshExportedTheme(deps.paths.cliDataDir, next.theme);
+    }
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;
@@ -195,6 +199,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   });
   registerTypedRpc(registry, 'settings.reset', ({ section }) => {
     const next = section ? deps.settings.resetSection(section as never) : deps.settings.resetAll();
+    if (!section || section === 'theme') refreshExportedTheme(deps.paths.cliDataDir, next.theme);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;
@@ -202,6 +207,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   registerTypedRpc(registry, 'settings.export', () => ({ json: JSON.stringify(deps.settings.exportConfig(), null, 2) }));
   registerTypedRpc(registry, 'settings.import', ({ json }) => {
     const next = deps.settings.importConfig(JSON.parse(json));
+    refreshExportedTheme(deps.paths.cliDataDir, next.theme);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;

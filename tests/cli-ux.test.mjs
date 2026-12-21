@@ -65,7 +65,10 @@ test('scene and piano commands preserve pending events, honor silence and restor
   fs.mkdirSync(paths.oasisHome, { recursive: true });
   const event = JSON.stringify({ v: 2, hookEventName: 'SessionStart', tsMs: Date.now(), conversationId: 'c1' }) + '\n';
   fs.writeFileSync(paths.spoolPath, event);
-  assert.equal((await json('piano')).soundEnabled, true);
+  const initial = await json('piano');
+  assert.equal(initial.soundEnabled, false);
+  assert.equal(initial.pianoMode, 'band');
+  assert.equal(initial.pianoMelodyTrack, 'clair-de-lune');
   await json('piano', 'mute');
   assert.match((await run('piano', 'canon')).out, /piano unmute/);
   assert.equal((await json('piano')).muted, true);
@@ -84,6 +87,19 @@ test('scene and piano commands preserve pending events, honor silence and restor
   assert.equal(fs.readFileSync(paths.spoolPath, 'utf8'), event);
   assert.equal((await json('status')).state, 'SessionStart');
   assert.equal(fs.existsSync(paths.spoolPath), false);
+});
+
+test('CLI reports silent playback at zero volume without changing the mute switch', async (t) => {
+  const { paths, run, json } = fixture(t);
+  const db = new store.OasisDb({ dbPath: paths.dbPath });
+  try {
+    new store.SettingsStore({ db, configPath: paths.configPath }).updateConfig({ sensory: { volume: 0 } });
+  } finally { db.close(); }
+  for (const result of [await json('scene', 'stage'), await json('piano'), await json('status')]) {
+    assert.equal(result.muted, false);
+    assert.equal(result.soundEnabled, false);
+  }
+  assert.match((await run('piano', 'canon')).out, /volume is 0%/);
 });
 
 test('a connected sidecar reloads the committed setting once, without replaying the scene patch', async (t) => {

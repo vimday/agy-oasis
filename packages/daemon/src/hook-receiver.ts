@@ -1,5 +1,5 @@
 import { createSocket, type Socket as UdpSocket } from 'node:dgram';
-import { chmodSync, existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createServer as createNetServer, type Server as NetServer, type Socket as NetSocket } from 'node:net';
 import { join } from 'node:path';
@@ -295,7 +295,15 @@ export class HookReceiver {
       this.udpSocket = null;
       await new Promise<void>((r) => { try { sock.close(() => r()); } catch { r(); } });
     }
-    if (this.udpPortFilePath) { try { unlinkSync(this.udpPortFilePath); } catch {} this.udpPortFilePath = null; }
+    if (this.udpPortFilePath) {
+      // A replacement daemon may already have published its own endpoint.
+      const path = this.udpPortFilePath;
+      this.udpPortFilePath = null;
+      try {
+        if (readFileSync(path, 'utf8').trim() === String(this.boundUdpPort)) unlinkSync(path);
+      } catch {}
+      this.boundUdpPort = 0;
+    }
     for (const sock of this.activeSockets) { try { sock.destroy(); } catch {} }
     this.activeSockets.clear();
     if (this.streamServer) {
@@ -303,6 +311,7 @@ export class HookReceiver {
       this.streamServer = null;
       await new Promise<void>((r) => { try { srv.close(() => r()); } catch { r(); } });
     }
-    if (this.boundSocketPath && process.platform !== 'win32') { try { unlinkSync(this.boundSocketPath); } catch {} this.boundSocketPath = null; }
+    // Node removes the Unix socket on server.close(). A second unlink can hit its replacement.
+    this.boundSocketPath = null;
   }
 }

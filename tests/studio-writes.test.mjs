@@ -183,7 +183,7 @@ test('an explicit reset restores this mode without changing track or volume', as
   assert.deepEqual(requests.map((r) => r.payload), ['studio']);
   await finish(0);
   assert.equal(root.by('data-reset-mode', 'studio'), undefined);
-  assert.ok(sound('mute'));
+  assert.ok(sound('unmute'));
   assert.equal(root.by('type', 'range').value, .75);
   assert.equal(root.by('class', 'oasis-stage-track').all((node) => node.tagName === 'select')[0].value, 'minuet');
 });
@@ -209,7 +209,7 @@ test('the editor and overview follow each mode without mounting unused effects',
   const particles = () => root.by('class', 'oasis-gauge').all((el) => el.tagName === 'canvas').length;
   assert.equal(mode(), 'Studio');
   assert.ok(editors()[0].by('class', 'oasis-seg oasis-entities'));
-  assert.equal(piano()?.getAttribute('data-keyboard'), 'false', 'Studio starts with Melody Hop playground expanded (non-keyboard)');
+  assert.equal(piano(), undefined, 'silent Studio does not mount a second visualizer');
   assert.ok(root.by('type', 'range'), 'volume remains adjustable');
   const art = ['zen', 'studio', 'stage'].map((id) => scene(id).by('class', 'oasis-mode-art').getAttribute('src'));
   assert.equal(new Set(art).size, 3);

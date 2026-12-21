@@ -13,7 +13,7 @@ export const ZH_CN_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.mode.studio': '跟进任务',
   'oasis.mode.stage': '打字演奏',
   'oasis.mode.zenHint': '静音，隐藏进度动效与伙伴。',
-  'oasis.mode.studioHint': '开启柔和琴声与音符漫步，显示任务进度和生成速度。',
+  'oasis.mode.studioHint': '静音，显示任务进度和生成速度。',
   'oasis.mode.stageHint': '开启打字琴声、琴键和伙伴。',
   'oasis.mode.details': '声音与动效',
   'oasis.mode.custom': '已微调',

@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { browserCatalogs } from './browser-catalogs.mjs';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 14)) {
@@ -41,6 +42,7 @@ function copyDirRecursive(src, dest) {
   if (!fs.existsSync(src)) return;
   ensureDir(dest);
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (entry.name === '.DS_Store' || entry.name === 'Thumbs.db' || entry.name.startsWith('._')) continue;
     const s = path.join(src, entry.name);
     const d = path.join(dest, entry.name);
     if (entry.isDirectory()) copyDirRecursive(s, d);
@@ -100,39 +102,6 @@ function createWorkspaceAliasPlugin(platform) {
   };
 }
 
-/** Minifies static CSS/SVG whitespace inside browser bundle modules without touching source files. */
-function createCssLiteralMinifyPlugin() {
-  return {
-    name: 'agy-oasis-css-literal-minify',
-    setup(build) {
-      build.onLoad({ filter: /packages\/(?:studio-ui|stage-ui)\/src\/(?:styles[^/]*|modules\/[^/]*-styles)\.ts$/ }, (args) => {
-        const raw = fs.readFileSync(args.path, 'utf8');
-        const contents = raw.replace(/`([^`$\\]*(?:\\.[^`$\\]*)*)`/g, (_m, css) =>
-          '`' + css
-            .replace(/\/\*[\s\S]*?\*\//g, '')
-            .replace(/\s*\n\s*/g, ' ')
-            .replace(/\s{2,}/g, ' ')
-            .replace(/\s*([{};,>])\s*/g, '$1')
-            .replace(/:\s+/g, ':')
-            .replace(/;}/g, '}')
-            .trim() + '`',
-        );
-        return { contents, loader: 'ts' };
-      });
-      build.onLoad({ filter: /packages\/studio-ui\/src\/components\/scene-art\.ts$/ }, (args) => {
-        const raw = fs.readFileSync(args.path, 'utf8');
-        const contents = raw.replace(/>\s*\n\s*</g, '><').replace(/>\s*\n\s*\$/g, '>$').replace(/}\s*\n\s*</g, '}<');
-        return { contents, loader: 'ts' };
-      });
-      build.onLoad({ filter: /packages\/theme-engine\/src\/css-compiler\.ts$/ }, (args) => {
-        const raw = fs.readFileSync(args.path, 'utf8');
-        const contents = raw.replace(/^\s{2,}(?=[.#a-z:@-])/gm, '');
-        return { contents, loader: 'ts' };
-      });
-    },
-  };
-}
-
 const NODE_COMMON = {
   bundle: true, platform: 'node', target: 'node22', format: 'esm',
   sourcemap: false, minify: false, minifySyntax: true, keepNames: true,
@@ -144,7 +113,6 @@ const BROWSER_COMMON = {
   bundle: true, platform: 'browser', target: ['chrome126', 'es2023'],
   jsx: 'automatic', jsxImportSource: 'preact', sourcemap: false, minify: true,
   metafile: true, logLevel: 'warning',
-  plugins: [createCssLiteralMinifyPlugin()],
 };
 
 const BUILD_TARGETS = [
@@ -220,11 +188,12 @@ async function stageHookFallback(nodeAlias) {
   return { status: 'missing', from: null };
 }
 
+const installFiles = ['install.sh', 'uninstall.sh', 'install.ps1', 'uninstall.ps1', 'plugin-transaction.mjs'];
 function stageInstallScripts() {
   const dest = path.join(DIST_PLUGIN_DIR, 'scripts');
   ensureDir(dest);
   const copied = [];
-  for (const name of ['install.sh', 'uninstall.sh', 'install.ps1', 'uninstall.ps1']) {
+  for (const name of installFiles) {
     const src = path.join(ROOT, 'scripts', name);
     if (!fs.existsSync(src)) continue;
     const out = path.join(dest, name);
@@ -262,16 +231,16 @@ function assertBrowserPurity(filePath, targetName) {
   }
 }
 
-async function buildTarget(target, nodeAlias, browserAlias) {
+async function buildTarget(target, nodeAlias, browserAlias, translations) {
   const entry = firstExisting(target.candidates);
   if (!entry) return { status: 'missing', name: target.name };
   ensureDir(path.dirname(target.outfile));
-  const alias = target.config.platform === 'browser' ? browserAlias : nodeAlias;
+  const plugins = target.config.platform === 'browser' ? [browserAlias, translations] : [nodeAlias];
   const result = await esbuild.build({
     ...target.config,
     entryPoints: [entry],
     outfile: target.outfile,
-    plugins: [alias, ...(target.config.plugins ?? [])],
+    plugins,
   });
   if (target.config.platform === 'browser') assertBrowserPurity(target.outfile, target.name);
   if (target.executable) chmodExecSafe(target.outfile);
@@ -309,9 +278,10 @@ async function runBuild({ isWatch = false } = {}) {
 
   const nodeAlias = createWorkspaceAliasPlugin('node');
   const browserAlias = createWorkspaceAliasPlugin('browser');
+  const translations = await browserCatalogs();
 
   const results = await Promise.all(
-    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias)),
+    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias, translations)),
   );
   const built = [];
   const missing = [];
@@ -330,6 +300,7 @@ async function runBuild({ isWatch = false } = {}) {
   const nativeBins = stageNativeBinaries();
   const strictFailures = [];
   if (STRICT) {
+    for (const file of installFiles) if (!installScripts.includes(file)) strictFailures.push('Missing scripts/' + file);
     if (missing.length > 0) strictFailures.push(`missing targets: ${missing.join(', ')}`);
     if (hookFallback.status === 'missing') strictFailures.push('hooks/hook-fallback.mjs missing');
   }

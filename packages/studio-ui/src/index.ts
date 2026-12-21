@@ -1,3 +1,4 @@
+export { PIANO_MODES } from './components/piano-playground-meta.js';
 export { sceneArt } from './components/scene-art.js';
 export { ScenePicker, modeAdjusted } from './components/ScenePicker.js';
 export { SCENE_PICKER_STYLES } from './styles-scenes.js';

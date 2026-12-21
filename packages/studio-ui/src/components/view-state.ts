@@ -1,4 +1,9 @@
-import type { RequestLogItem } from '../types.js';
+import type { RequestLogItem, StudioSessionItem } from '../types.js';
+
+export function requiresAttention(session: StudioSessionItem): boolean {
+  return session.orbState === 'waiting' ||
+    session.subagents.some((agent) => agent.status === 'waiting' || agent.status === 'error');
+}
 
 export interface SessionView {
   filter: 'all' | 'active' | 'attention';

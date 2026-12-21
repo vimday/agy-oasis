@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { ROOT } from './_helpers.mjs';
+import { ROOT, makeTempDir, rmTempDir } from './_helpers.mjs';
 
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.c', '.h', '.swift', '.sh', '.ps1']);
 const IGNORED_DIRS = new Set(['node_modules', 'dist', '.git', 'tests']);
@@ -32,9 +32,19 @@ function stripCommentsAndStringsForSecurityCheck(src) {
 }
 
 describe('Suite 6: Full Build, Typecheck, Plugin Validation & Static Security Audit', () => {
-  it('runs npm run build cleanly (strict targets when all packages exist)', () => {
-    const out = execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build.mjs'), '--strict'], {
-      cwd: ROOT,
+  it('runs npm run build cleanly (strict targets when all packages exist)', (t) => {
+    // A strict build clears dist/plugin while other test files are reading it.
+    const work = makeTempDir('oasis-strict-build-');
+    t.after(() => rmTempDir(work));
+    for (const name of ['package.json', 'tsconfig.json', 'tsconfig.base.json', 'packages', 'native', 'plugin', 'scripts']) {
+      fs.cpSync(path.join(ROOT, name), path.join(work, name), {
+        recursive: true,
+        filter: (file) => name !== 'packages' || (!IGNORED_DIRS.has(path.basename(file)) && !file.endsWith('.tsbuildinfo')),
+      });
+    }
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(work, 'node_modules'), 'junction');
+    const out = execFileSync(process.execPath, [path.join(work, 'scripts', 'build.mjs'), '--strict'], {
+      cwd: work,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -47,12 +57,12 @@ describe('Suite 6: Full Build, Typecheck, Plugin Validation & Static Security Au
       0,
       `Missing required build targets: ${summary.missing.join(', ')}`,
     );
-    assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'plugin', 'plugin.json')));
-    assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'plugin', 'sidecars', 'oasis', 'main.mjs')));
-    assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'plugin', 'dist', 'mcp-server.mjs')));
-    assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'plugin', 'dist', 'stage-ui.js')));
-    assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'plugin', 'dist', 'studio-ui.js')));
-    assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'cli', 'agy-oasis.mjs')));
+    assert.ok(fs.existsSync(path.join(work, 'dist', 'plugin', 'plugin.json')));
+    assert.ok(fs.existsSync(path.join(work, 'dist', 'plugin', 'sidecars', 'oasis', 'main.mjs')));
+    assert.ok(fs.existsSync(path.join(work, 'dist', 'plugin', 'dist', 'mcp-server.mjs')));
+    assert.ok(fs.existsSync(path.join(work, 'dist', 'plugin', 'dist', 'stage-ui.js')));
+    assert.ok(fs.existsSync(path.join(work, 'dist', 'plugin', 'dist', 'studio-ui.js')));
+    assert.ok(fs.existsSync(path.join(work, 'dist', 'cli', 'agy-oasis.mjs')));
   });
 
   it('passes tsc --noEmit across all workspaces with zero errors', () => {

@@ -121,11 +121,24 @@ function copyFileBounded(src: string, dest: string, maxBytes: number): number {
   }
 }
 
-/**
- * Strictly zero-write Antigravity conversation DB opener:
- * - No WAL -> `?mode=ro&immutable=1` with pre/post source signature check.
- * - WAL > 0 -> 3-attempt bounded <=64 MiB atomic `.db` + `-wal` temp snapshot copy.
- */
+let uriSupport: boolean | undefined;
+function supportsImmutableUri(): boolean {
+  if (uriSupport !== undefined) return uriSupport;
+  // Some node:sqlite builds (including Node 22.14) treat file: URIs as
+  // literal paths. Plain readOnly opens can recreate -wal and -shm files.
+  const db = openSqliteDatabase(':memory:');
+  try {
+    uriSupport = db.prepare("SELECT sqlite_compileoption_used('USE_URI') AS enabled").get()?.enabled === 1;
+  } catch {
+    uriSupport = false;
+  } finally {
+    db.close();
+  }
+  return uriSupport;
+}
+
+// Read clean databases in place only with immutable URI support. Otherwise
+// use the same bounded, consistency-checked snapshot as a live WAL source.
 export function openStrictZeroWriteDb(
   dbPath: string,
   walStamp: string | null,
@@ -137,7 +150,7 @@ export function openStrictZeroWriteDb(
   const journalInitial = rollbackJournalState(journalPath);
   if (journalInitial.active) throw new Error('Active SQLite rollback journal');
 
-  if (walStamp === '') {
+  if (walStamp === '' && supportsImmutableUri()) {
     const dbBefore = sourceFileState(dbPath);
     const walBefore = sourceFileState(walPath);
     if (!dbBefore || dbBefore === 'missing') throw new Error('Unstable SQLite source before immutable open');

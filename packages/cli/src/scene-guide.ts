@@ -1,9 +1,13 @@
-import { ScenePresetSchema, type ScenePreset } from '@agy-oasis/protocol';
+import { SCENE_PRESET_PATCHES, ScenePresetSchema, type ScenePreset } from '@agy-oasis/protocol';
+
+function sound(id: ScenePreset) {
+  return SCENE_PRESET_PATCHES[id].sensory?.muted ? 'muted' : 'sound on';
+}
 
 export const sceneGuide = {
-  zen:    { name: 'Zen',    role: 'Focus',      defaults: 'No progress effects, muted' },
-  studio: { name: 'Studio', role: 'Track work', defaults: 'Melody Hop, progress and speed, sound on' },
-  stage:  { name: 'Stage',  role: 'Play',       defaults: 'Piano keys and companion, sound on' },
+  zen:    { name: 'Zen',    role: 'Focus',      defaults: 'No progress effects, ' + sound('zen') },
+  studio: { name: 'Studio', role: 'Track work', defaults: 'Band, progress and speed, ' + sound('studio') },
+  stage:  { name: 'Stage',  role: 'Play',       defaults: 'Piano keys and companion, ' + sound('stage') },
 } satisfies Record<ScenePreset, { name: string; role: string; defaults: string }>;
 
 export function sceneHelp(hotkeys = false) {

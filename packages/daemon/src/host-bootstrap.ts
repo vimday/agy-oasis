@@ -14,6 +14,11 @@ import { buildAuthenticatedProxyUrl, getCachedProxyPassword, isProxyConfigured, 
 const COLD_START_MAX_HOST_AGE_SEC = 45;
 const BOOTSTRAP_GRACE_MS = 3200;
 
+// A freshly started editor can already contain restored or unsaved work.
+export function hostAutoRelaunchEnabled(env: NodeJS.ProcessEnv): boolean {
+  return env.AGY_OASIS_AUTO_RELAUNCH === '1' && env.AGY_OASIS_NO_AUTO_RELAUNCH !== '1';
+}
+
 export function parsePosixEtimeSec(raw: string): number | null {
   const s = raw.trim();
   if (!s) return null;
@@ -63,11 +68,8 @@ export function markHostBootstrapReady(opts: {
 }
 
 /**
- * Native cold-start auto-bootstrap:
- * When Antigravity is freshly launched from Dock/Spotlight without `--remote-debugging-port=0`
- * or without the user's enabled Non-TUN Proxy env/args, gracefully promotes the host ONCE
- * (strictly gated by `ageSec <= 45s` + ColdStartCircuitBreaker) so Oasis feels 100% native.
- * Never interrupts a mid-session Antigravity window (`ageSec > 45s`).
+ * Explicitly requested cold-start bootstrap. The desktop entry point checks
+ * opt-in before scheduling this work. A veto or an older host skips relaunch.
  */
 export function scheduleHostColdStartBootstrap(opts: {
   paths: OasisPaths;
@@ -109,6 +111,7 @@ export function scheduleHostColdStartBootstrap(opts: {
       }
 
       const pw = proxyConfigured ? (getCachedProxyPassword(opts.power) || await loadVaultProxyPassword(opts.power)) : '';
+      if (opts.isClosing()) return;
       const proxyUrl = proxyConfigured ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
       const res = (opts.relaunchFn ?? scheduleRelaunch)({
         dataDir: opts.paths.pluginDataDir,
@@ -127,7 +130,9 @@ export function scheduleHostColdStartBootstrap(opts: {
           ? `Promoted cold-start host (${hostInfo.ageSec}s) with CDP${proxyUrl ? ' + proxy' : ''}`
           : `Auto-bootstrap skipped: ${res.reason}`,
       );
-    })();
+    })().catch(() => {
+      if (!opts.isClosing()) opts.diagnostics.record('warn', 'daemon', 'HOST_BOOTSTRAP_FAILED', 'Automatic relaunch unavailable');
+    });
   }, opts.delayMs ?? BOOTSTRAP_GRACE_MS);
   timer.unref?.();
   return timer;

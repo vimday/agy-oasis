@@ -66,7 +66,10 @@ test('the offline bundle shares state across the quick panel, Oasis and the simu
   }
   await root.by('data-filter', 'attention').fire('click');
   assert.equal(root.all((node) => node.getAttribute('class') === 'oasis-session-summary').length, 1);
+  assert.ok(!root.by('class', 'oasis-nav-pending'));
   await root.by('data-page', 'stats').fire('click');
+  assert.equal(root.by('class', 'oasis-nav-pending').textContent, '1');
+  assert.match(root.by('data-page', 'live').getAttribute('aria-label'), /1$/);
   assert.equal(root.by('class', 'oasis-heatmap').childNodes.length, 35);
   await root.by('class', 'oasis-postcard').firstChild.fire('click');
   await root.by('data-tone', 'night').fire('click');
@@ -76,25 +79,24 @@ test('the offline bundle shares state across the quick panel, Oasis and the simu
   assert.equal(document.activeElement, popup().by('data-scene', 'studio'));
   assert.equal(popup().all((el) => el.getAttribute('data-scene')).length, 3);
   assert.equal(popup().by('data-scene', 'studio').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(
-    popup().all((el) => el.getAttribute('data-quick')).map((el) => el.getAttribute('data-quick')),
-    ['visualizer', 'hostTheme', 'perimeterRing', 'livingStage'],
-  );
-  assert.equal(popup().by('data-quick', 'perimeterRing').getAttribute('data-active'), '1');
-  await popup().by('data-quick', 'perimeterRing').fire('click');
-  assert.equal(popup().by('data-quick', 'perimeterRing').getAttribute('data-active'), '0');
-  assert.ok(popup().by('data-quick-reset', 'studio'));
-  await popup().by('data-quick-reset', 'studio').fire('click');
-  assert.equal(popup().by('data-quick', 'perimeterRing').getAttribute('data-active'), '1');
-  assert.equal(popup().by('data-quick-reset', 'studio'), undefined);
+  const effect = popup().by('data-quick', 'visualizer');
+  assert.equal(effect.value, 'band');
+  effect.value = 'duel';
+  await effect.fire('change');
+  assert.equal(popup().by('data-quick', 'visualizer').value, 'duel');
+  assert.ok(popup().by('class', 'oasis-custom-mark'));
+  await popup().by('data-open-page', 'stage').fire('click');
+  await root.by('data-reset-mode', 'studio').fire('click');
+  await show();
+  assert.equal(popup().by('data-quick', 'visualizer').value, 'band');
+  assert.equal(popup().by('class', 'oasis-custom-mark'), undefined);
   await popup().by('class', 'oasis-btn oasis-refresh').fire('click');
   await popup().by('data-scene', 'stage').fire('click');
-  assert.deepEqual(
-    popup().all((el) => el.getAttribute('data-quick')).map((el) => el.getAttribute('data-quick')),
-    ['visualizer', 'voice', 'playStyle', 'track'],
-  );
-  await popup().by('data-quick', 'playStyle').fire('click');
-  assert.equal(popup().by('data-quick', 'playStyle').getAttribute('data-active'), '0');
+  const track = popup().by('data-quick', 'track');
+  assert.equal(track.value, 'clair-de-lune');
+  track.value = 'keymap';
+  await track.fire('change');
+  assert.equal(popup().by('data-quick', 'track').value, 'keymap');
   await popup().by('class', 'oasis-btn oasis-pop-sound').fire('click');
   await popup().by('data-open-page', 'stage').fire('click');
   assert.equal(root.by('data-scene', 'stage').getAttribute('aria-pressed'), 'true');

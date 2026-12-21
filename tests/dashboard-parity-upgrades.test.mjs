@@ -237,15 +237,13 @@ describe('Dashboard Parity Upgrades & Hardening Audit Fixes', () => {
     }
   });
 
-  it('mcp-app-card handles host ping and defaults to studio; install.ps1 validates before deleting backup', () => {
+  it('mcp-app-card handles host ping and defaults to studio; Windows installation uses the shared plugin transaction', () => {
     const html = daemon.renderOasisMcpAppHtml();
     assert.ok(html.includes("msg.method === 'ping'"), 'MCP App card must respond to JSON-RPC ping');
     assert.ok(html.includes('id="scene-badge">studio<'), 'MCP App card default scene badge should be studio');
 
     const ps1 = fs.readFileSync(path.join(ROOT, 'scripts', 'install.ps1'), 'utf8');
-    const validateIdx = ps1.indexOf('plugin validate');
-    const removeBackupIdx = ps1.indexOf('Remove-Item -Recurse -Force $BackupDir');
-    assert.ok(validateIdx > 0 && removeBackupIdx > validateIdx, 'install.ps1 must validate before deleting $BackupDir');
+    assert.match(ps1, /plugin-transaction\.mjs'\) install \$Validator/);
 
     const sidecarCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'sidecars', 'oasis', 'sidecar.json'), 'utf8'));
     assert.ok(sidecarCfg.args.includes('--max-old-space-size=256'), 'sidecar.json should enforce V8 heap ceiling');

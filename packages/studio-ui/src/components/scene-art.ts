@@ -37,44 +37,19 @@ function zen() {
 }
 
 function studio() {
-  // Enchanted twilight dreamscape hills, constellation melody ribbon, meadow blossoms & expressive Luma sprite.
+  // The observatory keeps watch as tasks run in the background.
   return `<defs>
-    ${field('sky','0f1734 1f396d 5a8eb6',.2,1)}${field('orb','fffcda bdf7ed 73cce7 315ead 202b62',.38,.98)}
-    ${field('trail','529ce0 72ebeb fff9d3',1,.12)}${field('vec','79dfbe 7fe7ff fdd888 f8b4c8',1,0)}
-    ${field('hill1','2d4c84 182b52',0,1)}${field('hill2','1d3d60 0e1e38',0,1)}${glow('4cceff')}
+    ${field('sky','0b1130 203f77 468ec0 9adcd9',.2,1)}${field('orb','fffcda bdf7ed 73cce7 315ead 202b62',.38,.98)}
+    ${field('trail','529ce0 72ebeb fff9d3',1,.12)}
+    ${glow('4cceff')}
   </defs>
   <path fill="url(#sky)" d="M0 0h320v150H0z"/>
-  <circle fill="url(#g)" cx="160" cy="76" r="118" opacity=".62"/>
+  <circle fill="url(#g)" cx="181" cy="56" r="116" opacity=".62"/>
   <g fill="#d8edff">${stars}</g>
-  <path fill="url(#hill1)" opacity=".55" d="M0 118Q64 96 132 114T262 104L320 116V150H0Z"/>
-  <path fill="url(#hill2)" opacity=".72" d="M0 128Q84 110 162 124T320 118V150H0Z"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M0 124Q78 112 160 123T320 120" stroke="url(#vec)" stroke-width="1.5" opacity=".88"/>
-    <path d="M0 132Q82 138 160 130T320 133" stroke="#79dfbe" stroke-width=".7" opacity=".36"/>
-    <path d="M36 121Q64 102 88 109T138 103" stroke="#fdd888" stroke-width="1.2" opacity=".68"/>
-    <path d="M46 118Q66 106 84 108" stroke="url(#vec)" stroke-width="2.6" opacity=".76"/>
-    <ellipse cx="86" cy="107" rx="6.2" ry="5" fill="#fffef7" stroke="#79dfbe" stroke-width="1.4"/>
-    <path d="M87.4 106.4a1.6 1.6 0 0 1 2.4 0" stroke="#182236" stroke-width="1.2"/>
-    <circle cx="90.2" cy="108.4" r="1.2" fill="#f8b4c8" opacity=".7" stroke="none"/>
-    <path d="M90 105v-10q5.5 1.2 4 5.4" stroke="#fdd888" stroke-width="1.4"/>
-    <ellipse cx="86" cy="96.5" rx="4.8" ry="1.5" stroke="#fdd888" stroke-width=".9" opacity=".75"/>
-    <g opacity=".92">
-      <path d="M222 102v22M248 94v28M274 105v19" stroke="#79dfbe" stroke-width=".7" opacity=".4"/>
-      <circle cx="222" cy="102" r="3.6" fill="#fff9da" stroke="#79dfbe" stroke-width="1.15"/>
-      <path d="M248 89l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="#fff9da" stroke="#fdd888" stroke-width=".9"/>
-      <ellipse cx="274" cy="103" rx="3.4" ry="4.2" fill="#fdd888" stroke="#79dfbe" stroke-width=".95"/>
-      <path d="M270 98.5h8M274 107.2v3.5" stroke="#f8b4c8" stroke-width="1"/>
-      <circle cx="222" cy="102" r="8.5" stroke="#79dfbe" stroke-width=".7" opacity=".36"/>
-    </g>
-    <g stroke="none">
-      <circle cx="56" cy="123" r="2.2" fill="#f8b4c8" opacity=".88"/><circle cx="138" cy="125" r="2" fill="#fdd888" opacity=".9"/>
-      <circle cx="192" cy="124" r="2.2" fill="#79dfbe" opacity=".85"/>
-    </g>
-  </g>
-  <g transform="translate(161 66) rotate(-19)" fill="none">
-    ${repeat(5, i => `<ellipse rx="${52 + 30 * i}" ry="${17 + 13 * i}" stroke="#b3f5ff" stroke-opacity=".${5 - i}" stroke-width=".8"/>`)}
+  <g transform="translate(181 56) rotate(-19)" fill="none">
+    ${repeat(4, i => `<ellipse rx="${52 + 30 * i}" ry="${17 + 13 * i}" stroke="#b3f5ff" stroke-opacity=".${5 - i}" stroke-width=".8"/>`)}
     <path d="M-112 0A112 43 0 0 1 92 -24" stroke="#98dade" opacity=".73" stroke-dasharray="1 6" stroke-width="2"/>
-    <circle r="36" fill="url(#orb)" stroke="#dffcf9" stroke-opacity=".75"/>
+    <circle r="33" fill="url(#orb)" stroke="#dffcf9" stroke-opacity=".75"/>
     <path d="M-52 0a52 17 0 1 0 104 0" stroke="#abfbff" stroke-width="1.6"/>
     <path d="M-82 0a82 30 0 0 0 128 24" stroke="url(#trail)" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M-112 0a112 43 0 0 0 214 17" stroke="url(#trail)" stroke-width="1.35"/>
@@ -83,7 +58,20 @@ function studio() {
     <circle cx="-64" cy="-18.5" r="6.2" fill="#80e0ef" stroke="#e9ffff"/>
     <circle cx="-111" cy="5.5" r="3.6" fill="#c0f4ff"/>
   </g>
-  <path d="M74 39l1 5 5 1-5 1-1 5-1-5-5-1 5-1zm179 35 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fffade"/>`;
+  <path fill="#fffbd8" d="M69 23l1.2 5.8 5.8 1.2-5.8 1.2L69 37l-1.2-5.8L62 30l5.8-1.2ZM259 67l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+  <path fill="#497eb1" d="M0 78l39 12 23-12 76 34 26-11 17 6 55-17 12 4 39-18 33 10v64H0Z"/>
+  <path fill="#2b5689" d="M0 61l78 39 33-6 64 29 44-12 49-22 11 4 41-28v85H0Z"/>
+  <path fill="#193860" d="M0 83q52 29 102 29t97 22l70-29 51-15v60H0Z"/>
+  <g fill="#0c1d39">
+    <path d="M0 116q18 3 40-4l63-2q40 19 62 21l49 12 106-36v43H0Z"/>
+    <path d="M46 114V99H68V89h32v26ZM69 87a15 15 0 0 1 30 0Z"/>
+    <path d="M86 83l21-16" stroke="#0c1d39" stroke-width="6"/>
+    <path d="M104 66l6 8m-19-1 3 5 3 8" stroke="#93cfe6" stroke-width="1.5"/>
+    <path stroke="#6189ba" d="M67 88h34m-56 11h22"/>
+    <path fill="#ffdda0" d="M51 103h3v4h-3zm6 0h3v4h-3zm6 0h3v4h-3zm9-11h3v3h-3zm5 0h3v3h-3zm5 0h3v3h-3zm7 11h5v9h-5z"/>
+    ${repeat(11, i => `<path transform="translate(${320 - i * 9} ${114 + i * 3}) scale(${round(1.45 - i * .09 + i % 3 * .14)})" d="M0-28 4-13 2-14 6-5 3-6 7 3H-7L-3-6-6-5-2-14-4-13Z"/>`)}
+  </g>
+  <path fill="#081328" d="M0 99q35 16 60 19l94 32H0Zm320 17-72 17-53 17h125Z"/>`;
 }
 
 function stage() {

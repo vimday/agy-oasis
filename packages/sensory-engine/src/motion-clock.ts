@@ -63,6 +63,10 @@ export class OasisMotionClock {
     this.setFpsCap(options?.fpsCap ?? DEFAULT_FPS_CAP);
   }
 
+  get hidden(): boolean {
+    return Boolean(this.doc?.hidden);
+  }
+
   get active(): boolean {
     return this.fpsCap > 0;
   }
@@ -77,10 +81,8 @@ export class OasisMotionClock {
     this.fpsCap = clamped;
     this.frameIntervalMs = clamped > 0 ? 1000 / clamped : 0;
     this.nextFrameAt = null;
-    if (this.hasRunnableWork()) {
-      this.cancelScheduled();
-      this.scheduleNext();
-    }
+    this.cancelScheduled();
+    this.scheduleNext();
   }
 
   isRunning(): boolean {
@@ -95,7 +97,7 @@ export class OasisMotionClock {
       fpsCap: this.fpsCap,
       activeSubscribers,
       oneShotCount: this.oneShots.size,
-      hidden: Boolean(this.doc?.hidden),
+      hidden: this.hidden,
       focused: this.isFocused(),
     };
   }
@@ -116,7 +118,7 @@ export class OasisMotionClock {
     this.subscribers.set(id, entry);
     if (entry.target) this.observeTarget(entry.target, id);
     this.ensureListeners();
-    return () => this.unsubscribe(id);
+    return () => { if (this.subscribers.get(id) === entry) this.unsubscribe(id); };
   }
 
   unsubscribe(id: string): void {
@@ -197,7 +199,10 @@ export class OasisMotionClock {
 
   private cancelScheduled(): void {
     if (this.wakeTimer !== null) { clearTimeout(this.wakeTimer); this.wakeTimer = null; }
-    if (this.rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.rafId);
+    if (this.rafId !== null) {
+      if (this.win?.cancelAnimationFrame) this.win.cancelAnimationFrame(this.rafId);
+      else if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.rafId);
+    }
     this.rafId = null;
     this.nextFrameAt = null;
   }
@@ -208,7 +213,8 @@ export class OasisMotionClock {
   }
 
   private scheduleNext(): void {
-    if (this.rafId !== null || this.wakeTimer !== null || !this.hasRunnableWork()) return;
+    if (this.rafId !== null || this.wakeTimer !== null) return;
+    if (!this.hasRunnableWork()) { this.nextFrameAt = null; return; }
     const raf = this.win?.requestAnimationFrame ?? (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
     if (!raf) return;
 
@@ -222,7 +228,7 @@ export class OasisMotionClock {
       }, Math.ceil(remaining - FRAME_REQUEST_LEAD_MS));
       return;
     }
-    this.rafId = raf(this.onFrame);
+    this.rafId = raf.call(this.win, this.onFrame);
   }
 
   private readonly onFrame = (nowMs: number): void => {
@@ -259,8 +265,7 @@ export class OasisMotionClock {
       if (keepGoing === false) { entry.active = false; entry.lastTickMs = 0; }
     }
 
-    if (this.hasRunnableWork()) this.scheduleNext();
-    else this.nextFrameAt = null;
+    this.scheduleNext();
   };
 
   private readonly onGlobalWake = (): void => {

@@ -3,22 +3,33 @@ import type { ComponentChildren } from 'preact';
 import type { GeneratedThemeTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
 
-export const ThemeSwatch = memo(function ThemeSwatch({ colors: c, dark, selected }: {
-  colors: ThemePresetPreviewSwatches; dark: boolean; selected: boolean;
+// All presets use the same silhouette so changes in contrast stay visible.
+export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected }: {
+  colors: ThemePresetPreviewSwatches; dark: boolean; selected?: GeneratedThemeTokens;
 }) {
+  const c = selected?.surfaces ?? colors;
+  const primary = selected?.accent.primary ?? colors.primary;
+  const ink = selected?.inks.foreground ?? colors.foreground;
+  const night = selected ? selected.mode === 'dark' : dark;
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
       style={{ background: c.s0 }}>
-      <circle cx="82" cy="18" r="15" fill={c.primary} opacity=".1" />
-      <circle cx="82" cy="18" r="8" fill={c.primary} />
-      {dark && <path d="M55 10h2m-19 6h1m63-4h1M68 6h1" stroke={c.foreground} stroke-linecap="round" opacity=".72" />}
+      <circle cx="82" cy="19" r="19" fill={primary} opacity=".08" />
+      <circle cx="82" cy="19" r="13" stroke={primary} stroke-width=".6" fill="none" opacity=".38" />
+      <circle cx="82" cy="19" r="8" fill={primary} />
+      {night && <g>
+        <circle cx="86" cy="16" r="7" fill={c.s0} />
+        <path d="M55 10h1m-19 6h1m63-4h1M68 6h1M30 7h.5m80 12h.5" stroke={ink} stroke-linecap="round" opacity=".72" />
+      </g>}
       <path d="M0 32 33 16 56 28 69 24 92 34 120 17V50H0Z" fill={c.s4} />
-      <path d="M0 19 24 25 35 21 64 34 88 36 120 23V50H0Z" fill={c.s2} />
-      <path d="M0 30Q36 32 55 38H92L120 29V50H0Z" fill={c.primary} opacity=".45" />
-      <path d="M0 40H120V50H0Z" fill={c.s1} />
-      <path d="M69 40h26m-20 3h12m-9 3h9" stroke={c.primary} stroke-linecap="round" />
+      <path d="M0 19 24 26 35 21 64 34 88 36 120 23V50H0Z" fill={c.s2} />
+      <path d="M0 26Q23 25 63 37L90 36 120 25V50H0Z" fill={primary} opacity=".44" />
+      <path d="M0 35H120V50H0Z" fill={c.s1} />
+      <path d="M64 36h32m-26 3h19m-13 3h11m-10 3h6m-24-3h5m24 4h4" stroke={primary} stroke-width=".9" stroke-linecap="round" />
+      <path d="M0 32 22 38 32 39 16 40 43 50H0ZM120 32 99 39 111 39 95 50H120Z" fill={ink} opacity=".38" />
+      <path d="M48 38h9l-2 2h-5zm4-8v7h-4zm1 1v6h3z" fill={ink} />
       {selected && <g>
-        <circle cx="14" cy="15" r="9" fill={c.foreground} />
+        <circle cx="14" cy="15" r="9" fill={ink} />
         <path d="m10 15 3 3 5-6" stroke={c.s1} stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       </g>}
     </svg>

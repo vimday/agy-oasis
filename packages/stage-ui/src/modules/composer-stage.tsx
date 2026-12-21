@@ -1,4 +1,4 @@
-import { formatCompactTokens } from '@agy-oasis/protocol';
+import { formatCompactTokens, isAudioSuppressed } from '@agy-oasis/protocol';
 import {
   LIVING_STAGE_CSS, LivingStageEngine, OasisAudioEngine, PAD_X, PERIMETER_RING_CSS, PIANO_CANVAS_HEIGHT,
   PIANO_KEYBED_TOP, PerimeterRingController, PianoVisualizerEngine, WebGLBorderBeamEngine,
@@ -33,13 +33,11 @@ export const isStageVisualSuppressed = (s: StageState): boolean => Boolean(s.con
 
 function needsAnyStageVisual(s: StageState): boolean {
   const visSuppressed = isStageVisualSuppressed(s);
-  const audioMuted = s.config.sensory.muted || visSuppressed;
   return (
     s.config.theme.borderBeamEnabled ||
     s.config.theme.perimeterRingEnabled ||
     s.config.sensory.entityMode !== 'off' ||
-    (!visSuppressed && s.config.sensory.pianoMode !== 'off') ||
-    (!audioMuted && s.config.sensory.acousticEngine !== 'off')
+    (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || !isAudioSuppressed(s.config.sensory)))
   );
 }
 
@@ -132,7 +130,7 @@ export function createComposerStageModule(
   const syncEngines = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
     const visSuppressed = isStageVisualSuppressed(s);
-    const audioMuted = s.config.sensory.muted || visSuppressed || awaitingSound(ctx);
+    const audioMuted = isAudioSuppressed(s.config.sensory, s.isScreenMirrored) || awaitingSound(ctx);
     const isDark = ctx.isDark();
     applyShadowScheme(mountHandle?.host, isDark);
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;

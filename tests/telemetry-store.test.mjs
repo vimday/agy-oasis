@@ -412,6 +412,25 @@ describe('Suite 3: @agy-oasis/store & @agy-oasis/telemetry', () => {
   });
 
   describe('Zero-Write RO SQLite/WAL Snapshot & Synthetic Protobuf Decoding', () => {
+    it('reads a checkpointed WAL database without recreating its sidecars, including on Node 22.14', () => {
+      const tmp = makeTempDir('oasis-ro-checkpointed-');
+      try {
+        const file = path.join(tmp, '会话 #1.db');
+        const writer = populateSyntheticConversationDb(file, { walMode: true, requestId: 'closed-wal' });
+        writer.close();
+        const before = fs.readFileSync(file);
+        const timestamp = fs.statSync(file).mtimeMs;
+        assert.deepEqual(fs.readdirSync(tmp), [path.basename(file)]);
+        const decoded = telemetry.readConversationDatabaseFile(file);
+        assert.equal(decoded?.generations[0]?.requestId, 'closed-wal');
+        assert.deepEqual(fs.readdirSync(tmp), [path.basename(file)]);
+        assert.equal(fs.statSync(file).mtimeMs, timestamp);
+        assert.deepEqual(fs.readFileSync(file), before);
+      } finally {
+        rmTempDir(tmp);
+      }
+    });
+
     it('reads clean conversation DB strictly read-only without creating -wal/-shm or altering mtime', () => {
       const tmp = makeTempDir('oasis-ro-clean-');
       try {

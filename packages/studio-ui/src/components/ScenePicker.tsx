@@ -1,6 +1,7 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import { SCENE_PRESET_PATCHES, ScenePresetSchema, type ScenePreset } from '@agy-oasis/protocol/browser';
 import type { AcousticVoice, StudioSnapshot } from '../types.js';
+import { IconVolume } from './Icons.js';
 import { sceneArt } from './scene-art.js';
 
 const scenes = ScenePresetSchema.options;
@@ -55,7 +56,9 @@ export function ScenePicker({ scene, t, onChange, actual, suppressed }: Props) {
             onKeyDown={(e) => move(e, i)} onClick={() => { if (!selected) onChange(id); }}>
             <img class="oasis-mode-art" src={sceneArt(id)} width="320" height="150" alt="" draggable={false} />
             <span class="oasis-mode-copy">
-              <span class="oasis-mode-label"><strong>{t(`oasis.scene.${id}`)}</strong><span>{t(`oasis.mode.${id}`)}</span></span>
+              <span class="oasis-mode-label"><strong>{t(`oasis.scene.${id}`)}
+                {!selected && id === 'stage' && <IconVolume size={13} />}
+              </strong><span>{t(`oasis.mode.${id}`)}</span></span>
               <span class="oasis-mode-detail">{detail}</span>
             </span>
             <span class="oasis-mode-check" aria-hidden="true">

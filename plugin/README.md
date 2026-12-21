@@ -1,26 +1,36 @@
 # Oasis for Antigravity
 
-Oasis brings Antigravity Desktop and `agy` CLI sessions into one workspace. Select **Oasis** in the sidebar or press `Alt+Shift+K` to find a page.
+Open **Oasis** in the Antigravity sidebar to see which Desktop and `agy` conversations need a reply, check quota resets and inspect model usage.
 
 ## Choose a mode
 
-- **Zen** hides progress animations and companions, and mutes sound while you read or write.
-- **Studio** is the default. Enjoy slow, playful musical typing with **Melody Hop** (`melodyhop`) + warm Felt Piano Nocturne chimes, progress orb, and generation speed at strict `0%` idle CPU (auto-mutes during screen mirroring; press `Alt+Shift+M` to mute anytime).
-- **Stage** displays keys and a companion, and turns on felt piano sounds as you type.
+Press `Alt+Shift+O` to open **Quick Controls**. Click a mode or use the arrow keys and `Enter`. The panel also shows sound, available quota and shortcuts to workspace pages.
 
-Press `Alt+Shift+O` for zero-scroll Bento **Quick Controls**: a 3-column panoramic **Zen / Studio / Stage** mode switcher, sound toggle, inline 2×2 mode-contextual quick settings (Visualizer, Host Theme, Perimeter Ring, Mirror Auto-Zen, Focus Timer, Companion, Sound, Play Style, and Track — 1 click away without opening Sidecar or Dashboard), compact quota KPIs, and a single-row navigation footer. Click a mode to apply it, or use arrow keys and `Enter` to switch. Press `Alt+Shift+M` to toggle sound without changing the mode.
+| Mode | Preset | Quick adjustment |
+| :--- | :--- | :--- |
+| **Zen** | Hide progress effects and companions. Mute sound. | Toggle automatic muting during screen mirroring or, with telemetry enabled, focus tracking. |
+| **Studio** · default | Follow progress, speed and cache activity with Vibe Band (`band`). Sound starts muted. | Choose a visualizer. |
+| **Stage** | Show the keys and companion. **Felt piano sound turns on.** | Pick a piece or choose **Key-Mapped** to play freely. |
 
-## Explore Oasis
+The first piece is Debussy’s *Clair de Lune*. Use `Alt+Shift+M` to toggle sound. In **Modes**, choose **Restore mode defaults** to reset a customized mode. Switching modes or restoring defaults keeps your piece and volume and applies the preset’s sound setting.
 
-- **Overview** shows quota resets in local time and compares weekly headroom to an even pace. Use the attention filter to find waiting sessions or a subagent that needs help.
-- **Usage** shows model totals and recent requests. Select a day in the calendar to save a 1600 × 840 PNG with only the date, focus time and turns. Markdown recaps and request exports include additional details.
-- **Appearance** lets you compare 14 curated OKLCH themes and apply them in lockstep across Antigravity's main page, Oasis Dashboard (`/oasis`), and Sidecar. Host recoloring and host UI translation are opt-in.
-- **Modes** controls sound, companions and all 10 zero-idle visualizers (`melodyhop`, `band`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse`, `off`). Choose **Restore mode defaults** to reset a customized preset. Switching modes and restoring defaults keep your track and volume.
+## Explore the workspace
 
-In a terminal, run `agy-oasis scene` for the current mode and `agy-oasis tui` for interactive controls. The TUI shows pending changes. Use `1`, `2` and `3` for Zen, Studio and Stage respectively. The `/oasis-atelier` skill also handles packs, rules and recaps.
+- **Overview** groups active sessions and shows quota resets in local time when available. Choose **Needs attention** to find waiting sessions and subagents that need help.
+- **Usage** shows recent requests and model totals. Select a date and save a **Focus card** with just the date, focus time and turn count. Request exports contain more detail, so review them before sharing.
+- **Appearance** lets you compare 14 palettes. Turn on the host theme switch here to apply your colors to Antigravity. Host theming and translation are off by default.
+- **Modes** holds the full controls for sound, effects and companions.
 
-## Installation and data
+## Use the terminal
 
-For full documentation, offline preview, and build instructions, visit [https://github.com/vimday/agy-oasis](https://github.com/vimday/agy-oasis). The installer stages the built `dist/plugin/` directory and preserves local state and packs under `~/.gemini/oasis/` unless `AGY_OASIS_HOME` is set.
+Run `agy-oasis scene` to see your current mode or `agy-oasis tui` to monitor activity. Press `1`, `2` or `3` for Zen, Studio or Stage. Press `m` for sound and `q` to quit.
 
-The package includes six lifecycle hooks, an auxiliary pane, a local sidecar and a stdio MCP server exposing 9 tools (`oasis_*` and `external_*`). The `/branch-session` skill starts a branch from an earlier turn.
+To export terminal palettes, run `agy-oasis theme cli-sync` once. Then run `/theme` in `agy` and choose **Oasis Current** to follow changes or a fixed preset. Run `agy-oasis theme cli-stop` to pause updates and keep the files.
+
+## Install or upgrade
+
+Follow the [source and installation instructions](https://github.com/vimday/agy-oasis#installation) or [中文说明](https://github.com/vimday/agy-oasis/blob/main/README.zh-CN.md). To upgrade, update your checkout, run `npm ci` and repeat the installer. Settings, history and packs are kept in `~/.gemini/oasis/` by default. Set `AGY_OASIS_HOME` to use another data directory.
+
+Oasis does not restart Antigravity automatically by default. If desktop controls are missing, save your work and check the relaunch options in **Diagnostics**. Run `agy-oasis doctor` to check your installation.
+
+Local telemetry and focus tracking start enabled. WebDAV and usage sync start disabled. The `/oasis-atelier` skill handles packs, rules and focus recaps. Use `/branch-session` to branch from an earlier turn.

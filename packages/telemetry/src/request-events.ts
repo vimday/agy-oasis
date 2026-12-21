@@ -33,6 +33,13 @@ export function isBufferedTailFlush(
   return false;
 }
 
+export function requestDuration(r: Pick<StoredRequestEvent, 'durationMs' | 'ttftMs' | 'streamingMs'>): number | null {
+  if (r.durationMs != null && Number.isFinite(r.durationMs) && r.durationMs > 0) return r.durationMs;
+  if (r.ttftMs == null || r.streamingMs == null || r.ttftMs < 0 || r.streamingMs < 0) return null;
+  const duration = r.ttftMs + r.streamingMs;
+  return Number.isFinite(duration) && duration > 0 ? duration : null;
+}
+
 export function resolveRequestSpeed(params: {
   outputTokens?: number;
   ttftMs?: number | null;
@@ -47,14 +54,9 @@ export function resolveRequestSpeed(params: {
   isStreamed: boolean;
 } {
   const outTok = Number.isFinite(params.outputTokens) ? (params.outputTokens as number) : 0;
-  const resolvedDurationMs =
-    params.durationMs != null
-      ? params.durationMs
-      : params.ttftMs != null && params.streamingMs != null
-        ? params.ttftMs + params.streamingMs
-        : null;
+  const resolvedDurationMs = requestDuration(params);
   const bufferedTail = isBufferedTailFlush(outTok, params.streamingMs, resolvedDurationMs, params.ttftMs);
-  const isStreamed = Boolean(params.streamingMs != null && params.streamingMs >= 500 && outTok >= 20 && !bufferedTail);
+  const isStreamed = Boolean(params.streamingMs != null && Number.isFinite(params.streamingMs) && params.streamingMs >= 500 && outTok >= 20 && !bufferedTail);
   const tpsDurationMs = isStreamed ? (params.streamingMs ?? null) : resolvedDurationMs;
   const tps = outTok > 0 && tpsDurationMs != null && tpsDurationMs > 0 ? Number(((outTok * 1000) / tpsDurationMs).toFixed(1)) : null;
   const wholeTps =

@@ -62,7 +62,7 @@ export class BandPhysics implements BandState {
 
     const chord = Boolean(evt.notes && evt.notes.length > 1);
     const midi = evt.notes?.[evt.notes.length - 1]?.midi ?? evt.midi ?? (62 + (q % 16));
-    if (++this.beats > 9999) this.beats = 9999;
+    this.beats++;
     if (this.beats % 24 === 0) return this.encore(0.92, midi);
     const idx = chord || midi >= 74 ? 1 : midi <= 58 ? 2 : q % 4 === 3 ? 3 : 0;
     const isCode = idx === 0 || q % 4 === 0;
@@ -98,7 +98,7 @@ export class BandPhysics implements BandState {
       if (Math.abs((this.members[i]!.x + this.members[i]!.dx) - xr) < Math.abs((this.members[idx]!.x + this.members[idx]!.dx) - xr)) idx = i;
     }
     const role = this.members[idx]!.role, [midi, bonusMidi] = SOLO_MIDI[idx]!;
-    if (++this.beats > 9999) this.beats = 9999;
+    this.beats++;
     this.hit(idx, midi, 0.9, idx === 0 ? '</>' : idx === 2 ? '0x' : '♫', idx === 3);
     if (this.beats > 14 && this.beats % 3 === 0) this.startSwap(idx, (idx + 1 + (this.seq % 2)) % 4);
     else if (idx === 1 || idx === 2) this.startDuet();
@@ -184,7 +184,7 @@ export class BandPhysics implements BandState {
       }
       const tgtSpot = this.encoreFlash > 0.2 ? 0.52 : i === this.soloIdx ? 0.2 + this.energy * 0.42 : 0.08 + this.energy * 0.08;
       m.spot += (tgtSpot - m.spot) * Math.min(1, 0.26 * ds);
-      maxA = Math.max(maxA, m.bob * 0.48, m.play * 0.5, m.jump > 0 ? 0.45 : 0);
+      maxA = Math.max(maxA, m.bob * 0.48, m.play * 0.5, m.jump > 0 ? 0.45 : 0, Math.abs(m.dx) > 0.002 ? Math.min(0.4, Math.abs(m.dx) * 8) : 0);
     }
 
     for (let i = 0; i < this.eq.length; i++) if ((this.eq[i]! *= Math.pow(0.72, ds)) < 0.014) this.eq[i] = 0; else maxA = Math.max(maxA, this.eq[i]! * 0.4);

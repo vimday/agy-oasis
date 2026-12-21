@@ -130,18 +130,23 @@ const sections = (['tools', 'connections', 'settings'] as const).map((group) => 
   group, items: STUDIO_DESTINATIONS.filter((p) => p.group === group),
 }));
 
-export function StudioNavigation({ page, navigate, t, mode }: Props & { mode: ScenePreset }) {
+export function StudioNavigation({ page, navigate, t, mode, attention }: Props & { mode: ScenePreset; attention: number }) {
   const lastSetting = useRef<StudioPage>('general');
   if (isSetting(page)) lastSetting.current = page;
   const item = ({ id, labelKey }: typeof STUDIO_DESTINATIONS[number]) => {
     const Icon = icons[id];
     const modeName = id === 'stage' ? t(`oasis.scene.${mode}`) : null;
-    const title = modeName ? [t(labelKey), modeName, t(`oasis.mode.${mode}`)].join(' · ') : t(labelKey);
+    const pending = id === 'live' && attention > 0;
+    const labels = [t(labelKey)];
+    if (modeName) labels.push(modeName, t(`oasis.mode.${mode}`));
+    if (pending) labels.push(`${t('oasis.studio.attention')} ${attention}`);
+    const title = labels.join(' · ');
     return (
       <button type="button" key={id} data-page={id} class="oasis-rail-item"
         aria-current={page === id ? 'page' : undefined}
         title={title} aria-label={title} onClick={() => navigate(id)}>
         <Icon size={17} /><span>{t(labelKey)}</span>
+        {pending && <small class="oasis-nav-pending" aria-hidden="true">{attention > 99 ? '99+' : attention}</small>}
         {modeName && <small class="oasis-nav-mode">{modeName}</small>}
       </button>
     );

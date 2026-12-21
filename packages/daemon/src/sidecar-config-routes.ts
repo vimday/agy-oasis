@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   LocalePreferenceSchema,
@@ -6,7 +5,8 @@ import {
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 import { PRESET_SEEDS } from '@agy-oasis/theme-engine';
-import { loadThemeCss, syncAgyCliThemes } from '@agy-oasis/theme-engine/node.js';
+import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
+import { refreshExportedTheme } from './cli-theme.js';
 import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
 import { saveStudioRules } from './rpc/rules-helper.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
@@ -130,6 +130,7 @@ export async function handleConfigAndThemeRoutes(
     }
 
     const updated = ctx.settings.updateConfig(patch);
+    if (body.configPatch && patch.theme) refreshExportedTheme(ctx.paths.cliDataDir, updated.theme);
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, config: updated });
@@ -169,11 +170,7 @@ export async function handleConfigAndThemeRoutes(
             },
           });
         })();
-    try {
-      if (existsSync(ctx.paths.cliDataDir)) {
-        syncAgyCliThemes({ cliDataDir: ctx.paths.cliDataDir, currentTheme: updated.theme, includePresets: false });
-      }
-    } catch { /* non-fatal CLI theme sync */ }
+    refreshExportedTheme(ctx.paths.cliDataDir, updated.theme);
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, theme: updated.theme });

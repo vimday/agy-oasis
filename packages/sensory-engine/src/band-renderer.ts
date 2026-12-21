@@ -138,8 +138,8 @@ function drawMusician(
   ctx.restore();
 }
 
-function drawInteractionsAndBubbles(
-  ctx: CanvasRenderingContext2D, padX: number, uw: number, floorY: number, s: BandState, isDark: boolean, cyan: string, gold: string, core: string,
+function drawInteractions(
+  ctx: CanvasRenderingContext2D, padX: number, uw: number, floorY: number, s: BandState, cyan: string, gold: string, core: string,
 ): void {
   // 1. Parabolic code packet toss (`pass`)
   if (s.packet) {
@@ -173,37 +173,50 @@ function drawInteractionsAndBubbles(
       ctx.beginPath(); ctx.moveTo(mx - r, hy); ctx.lineTo(mx + r, hy); ctx.moveTo(mx, hy - r); ctx.lineTo(mx, hy + r); ctx.stroke();
     }
   }
+}
 
-  // 3. Borderless immersive floating banter captions (no dialog box, 0 roundRect, 0 clip)
-  if (s.bubbles.length > 0 && uw >= 180) {
-    ctx.save();
-    ctx.font = '600 8.5px -apple-system,BlinkMacSystemFont,ui-sans-serif,system-ui,sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const placed: Array<{ x0: number; x1: number }> = [];
-    const maxRight = padX + uw - 92;
+// Reserve the reply before it fades in. Keep the conversation in reading order even
+// while musicians swap positions, dropping the status line first on narrow panels.
+function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, dark: boolean): void {
+  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length)) return;
+  const role = s.interaction.tag && s.interaction.kind !== 'none' ? s.interaction.tag : s.members[s.soloIdx]?.role.toUpperCase();
+  const status = [s.aiTag || 'OASIS', s.energy > 0.06 ? role : '', s.lastNoteLabel].filter(Boolean).join(' · ');
+  const measure = (line: string) => ctx.measureText?.(line)?.width ?? line.length * 6.5;
+  const gap = 9;
+  const ink = dark ? '213,235,245' : '24,55,80';
+  const highlight = dark ? '254,219,145' : '145,77,10';
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
+  let showStatus = s.beats > 0 || Boolean(s.aiTag);
+  if (s.bubbles.length) {
+    const statusWidth = measure(status);
+    ctx.font = '550 10px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';
+    const widths = s.bubbles.map((b) => measure(b.text));
+    const total = widths.reduce((sum, w) => sum + w, 0) + (widths.length > 1 ? gap : 0);
+    showStatus = showStatus && total + statusWidth + gap <= width;
+    const free = width - (showStatus ? statusWidth + gap : 0);
+    const anchor = s.bubbles.reduce((sum, b) => sum + s.members[b.memberIdx]!.x, 0) / Math.max(1, widths.length);
+    let left = pad + Math.max(0, Math.min(free - total, anchor * width - total / 2));
+    ctx.textAlign = 'left';
     for (let i = 0; i < s.bubbles.length; i++) {
       const b = s.bubbles[i]!;
       if (b.delayMs > 0) continue;
-      const m = s.members[b.memberIdx]!;
-      const p = b.ageMs / Math.max(1, b.maxMs);
-      const alpha = p < 0.12 ? p / 0.12 : p > 0.78 ? (1 - p) / 0.22 : 1;
-      if (alpha <= 0.04) continue;
-      const rawW = typeof ctx.measureText === 'function' ? ctx.measureText(b.text).width : b.text.length * 6.5;
-      const bw = Math.min(138, Math.max(30, rawW + 6));
-      const anchorX = padX + (m.x + m.dx) * uw;
-      let cx = Math.max(padX + bw * 0.5 + 2, Math.min(maxRight - bw * 0.5, anchorX));
-      for (const prev of placed) {
-        if (cx - bw * 0.5 < prev.x1 + 6 && cx + bw * 0.5 > prev.x0 - 6) cx = Math.min(maxRight - bw * 0.5, prev.x1 + 7 + bw * 0.5);
-      }
-      placed.push({ x0: cx - bw * 0.5, x1: cx + bw * 0.5 });
-      const ty = 10.5 - p * 3.8;
-      ctx.fillStyle = isDark ? `rgba(8,13,22,${(0.62 * alpha).toFixed(3)})` : `rgba(255,255,255,${(0.72 * alpha).toFixed(3)})`;
-      ctx.fillText(b.text, cx + 0.6, ty + 0.7);
-      ctx.fillStyle = b.gold ? rgba(gold, 0.9 * alpha) : isDark ? `rgba(216,244,255,${(0.88 * alpha).toFixed(3)})` : `rgba(15,23,42,${(0.84 * alpha).toFixed(3)})`;
-      ctx.fillText(b.text, cx, ty);
+      if (total > free && s.bubbles[i + 1]?.delayMs === 0) continue;
+      const p = b.ageMs / b.maxMs;
+      const alpha = Math.min(1, p / 0.12, (1 - p) / 0.22);
+      ctx.fillStyle = rgba(b.gold ? highlight : ink, alpha);
+      ctx.fillText(b.text, left, 9, free);
+      left += widths[i]! + gap;
     }
-    ctx.restore();
   }
+  if (showStatus) {
+    ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = rgba(s.encoreFlash > 0.25 ? highlight : ink, 0.76 + s.energy * 0.16);
+    ctx.fillText(status, pad + width, 9);
+  }
+  ctx.restore();
 }
 
 export function drawBandStage(
@@ -242,7 +255,7 @@ export function drawBandStage(
   }
 
   for (const m of s.members) drawMusician(ctx, padX + (m.x + m.dx) * uw, floorY, m, s, isDark, cyan, azure, mint, gold, core);
-  drawInteractionsAndBubbles(ctx, padX, uw, floorY, s, isDark, cyan, gold, core);
+  drawInteractions(ctx, padX, uw, floorY, s, cyan, gold, core);
 
   for (const wv of s.waves) {
     const fade = Math.max(0, 1 - wv.age);
@@ -259,16 +272,7 @@ export function drawBandStage(
   }
   ctx.restore();
 
-  if (uw >= 180 && (s.beats > 0 || s.aiTag)) {
-    const role = s.interaction.kind !== 'none' && s.interaction.tag ? s.interaction.tag : (s.members[s.soloIdx]?.role.toUpperCase() ?? 'OASIS');
-    const parts = [s.aiTag || 'OASIS', s.energy > 0.06 ? role : '', s.lastNoteLabel].filter(Boolean);
-    ctx.save();
-    ctx.font = '600 8.5px ui-monospace,SFMono-Regular,Menlo,monospace';
-    ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-    ctx.fillStyle = rgba(s.encoreFlash > 0.25 ? gold : cyan, (isDark ? 0.68 : 0.64) + s.energy * 0.2);
-    ctx.fillText(`▸ ${parts.join(' · ')}`, padX + uw - 2, 4.5);
-    ctx.restore();
-  }
+  drawCaptions(ctx, padX, uw, s, isDark);
 }
 
 export { BAND_HEIGHT };

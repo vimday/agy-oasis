@@ -75,8 +75,14 @@ const commands: Record<string, Command> = {
   },
   theme: {
     group: 'Customize', description: 'List presets, change host theme, or sync agy CLI themes', argument: 'option', flags: json,
-    choices: ['list', 'host-on', 'host-off', 'cli-sync', ...ThemePresetIdSchema.options],
-    details: 'Run theme list to see presets. Selecting one preserves your host setting.\nUse host-on to apply it to Antigravity, host-off to restore native styling, or cli-sync to export all 14 themes to agy CLI.',
+    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', ...ThemePresetIdSchema.options],
+    details: [
+      'Run theme list to see presets. Selecting one preserves your host setting.',
+      'host-on applies the theme to Antigravity. host-off restores native styling.',
+      'cli-sync exports all 14 presets and keeps Oasis Current in sync.',
+      'In agy, run /theme and choose Oasis Current or a fixed preset.',
+      'cli-stop pauses updates and leaves your theme files in place.',
+    ].join('\n'),
   },
   locale: {
     group: 'Customize', description: 'Choose the interface language', argument: 'language', flags: json,
@@ -129,6 +135,8 @@ export function fitHelp(text: string, columns: number) {
         rows.push(current.trimEnd());
         current = indent;
       }
+      // Preserve long preset and track IDs as one token in a split terminal.
+      if (!current.trim() && current.length + word.length > width) current = '';
       current += current && !current.endsWith(' ') ? ' ' + word : word;
     }
     rows.push(current);

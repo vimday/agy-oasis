@@ -236,6 +236,7 @@ export interface BackgroundLoopDeps {
   diagnostics?: DiagnosticsRing;
   onTick: () => void;
   onStageOnly: () => void;
+  isClosing?: () => boolean;
 }
 
 export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType<typeof setInterval> {
@@ -245,11 +246,10 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
     void deps.audioBridge
       .probe()
       .then((p) => {
-        if (p.ok && p.soundBankAvailable && !deps.settings.getConfig().sensory.nativeAudioBridge) {
-          deps.settings.updateConfig({ sensory: { nativeAudioBridge: true } });
-          deps.audioBridge.setEnabled(true);
-        }
+        if (deps.isClosing?.() || !p.ok) return;
+        // The voice picker opts into native audio. Probing only updates availability.
         lastMirrored = deps.audioBridge.isScreenMirrored();
+        deps.onTick();
       })
       .catch((err) => {
         deps.diagnostics?.record('warn', 'audio', 'AUDIO_PROBE_ERROR', err instanceof Error ? err.message : String(err));
@@ -267,9 +267,9 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
     }
     const refreshQuota = telemetry.enabled || accounts.autoSwitchEnabled;
     const previousQuotaTime = refreshQuota ? deps.quotaService.getLatest()?.fetchedAt : undefined;
-    if (refreshQuota) void deps.quotaService
-      .refreshIfNeeded()
+    if (refreshQuota) void deps.quotaService.refreshIfNeeded()
       .then((snap) => {
+        if (deps.isClosing?.()) return;
         if (snap?.fetchedAt !== previousQuotaTime) deps.onTick();
         const acctCfg = deps.settings.getConfig().accounts;
         const frac = snap?.primary5h?.remainingFraction;
@@ -300,7 +300,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         .queryScreenMirrorStatus()
         .then(() => {
           const mirrored = deps.audioBridge.isScreenMirrored();
-          if (mirrored !== lastMirrored) {
+          if (mirrored !== lastMirrored && !deps.isClosing?.()) {
             lastMirrored = mirrored;
             deps.onStageOnly();
           }

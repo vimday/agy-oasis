@@ -518,6 +518,28 @@ with open(out_path, "wb") as f:
     }
   });
 
+  it('acknowledges silent chords without starting CoreAudio and stays responsive after stop', { skip: process.platform !== 'darwin' }, () => {
+    const chord = [[60, 70, 0, 500], [64, 60, 55, 500], [67, 50, 110, 500]];
+    const commands = [
+      { cmd: 'pianoNotes', notes: chord, volume: 0 },
+      { cmd: 'pianoNotes', notes: chord, volume: -1 },
+      { cmd: 'pianoNotes', notes: Array(20).fill(chord[0]) },
+      { cmd: 'probe' },
+      { cmd: 'stopAudio' },
+      { cmd: 'ping' },
+    ];
+    const result = spawnSync(AUDIO_COMPANION_BIN, [], {
+      input: commands.map((command, id) => JSON.stringify({ ...command, id }) + '\n').join(''),
+      encoding: 'utf8', timeout: 5000,
+    });
+    assert.equal(result.status, 0, result.stderr || result.signal);
+    const replies = result.stdout.trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(replies.map(({ id, cmd, ok }) => ({ id, cmd, ok })),
+      commands.map(({ cmd }, id) => ({ id, cmd, ok: true })));
+    assert.deepEqual(replies.slice(0, 3).map(r => r.scheduled), [3, 3, 16]);
+    assert.equal(replies[3].audioEngineInitialized, false);
+  });
+
   it('OasisAudioCompanion macOS binary passes --probe and stdin JSON protocol', async () => {
     if (process.platform !== 'darwin') return;
     assert.ok(fs.existsSync(AUDIO_COMPANION_BIN), `Missing audio companion: ${AUDIO_COMPANION_BIN}`);

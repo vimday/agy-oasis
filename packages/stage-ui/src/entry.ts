@@ -1,4 +1,4 @@
-import type { OasisConfig, ScenePreset } from '@agy-oasis/protocol';
+import { createDefaultOasisConfig, type OasisConfig, type ScenePreset } from '@agy-oasis/protocol';
 import type { VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
 import { createCommandPaletteModule } from './modules/command-palette.js';
 import { createComposerStageModule } from './modules/composer-stage.js';
@@ -28,69 +28,10 @@ export interface OasisStagePublicHandle {
 }
 
 export function createMinimalDefaultConfig(): OasisConfig {
-  return {
-    version: 2,
-    scene: 'studio',
-    locale: { locale: 'auto', translateHostUi: false, customI18nEnabled: true },
-    theme: {
-      enabled: false,
-      applyToHost: false,
-      preset: 'mist',
-      params: {
-        mode: 'auto', surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026,
-        accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0, radiusScale: 1.0,
-        fontWeightScale: 1.0, circadianWarmth: false, compactLayout: false, userBubbleTint: true,
-        fontFamily: '', customCssThemeId: null,
-      },
-      borderBeamEnabled: false,
-      borderBeamPalette: 'oasis',
-      borderBeamSpeed: 1.0,
-      sidebarBeamStyle: 'sweep',
-      perimeterRingEnabled: true,
-      customCssThemeId: null,
-    },
-    sensory: {
-      entityMode: 'instrument', instrumentArchetype: 'progress-orb', origamiForm: 'cat', activeEntityPackId: null,
-      spriteTier: 'pixel32', pianoMode: 'band', pianoTypingMode: 'melody', pianoMelodyTrack: 'clair-de-lune',
-      pianoMelodyLoop: 'repeat', acousticEngine: 'felt', harmonicScale: 'Dmaj9',
-      volume: 0.45, muted: false, fpsCap: 0, nativeAudioBridge: false, desktopRelay: false,
-      autoMuteOnMirror: true, socialTheater: false, terrariumProps: false, crowns: false,
-      activeSoundPackId: null,
-    },
-    telemetry: {
-      enabled: true, currency: 'USD', includeCli: true, includeAcp: true, extraAcpDirs: [],
-      quotaRefreshIntervalSec: 120, trackSafetyLogs: true, focusChronometer: true,
-      dailyGoalMinutes: 120, hudShowCtx: true, hudShowCache: true, hudShowQuota: true, hudShowSpeed: true,
-      hudShowGitBar: false, hudShowCompactButton: false, hudShowExportMd: false, sidebarShowCreationDate: false,
-      overviewEnhancement: true,
-    },
-    composer: {
-      largeFileDropEnabled: true, maxDropBytes: 20 * 1024 * 1024, sidebarFolderDrop: true,
-      autoAllowGuard: false, intentPredictor: false, promptEnhancerHotkey: 'Alt+Shift+E',
-      sessionForkButtons: true, officePreviewModal: true,
-      showSidebarNavEntry: true, pinOverviewPanel: false, showOverviewQuota: true,
-    },
-    accounts: { autoSwitchEnabled: false, autoSwitchThresholdPct: 10, cooldownSec: 120, activeAccountId: null },
-    proxy: {
-      mode: 'system', host: '', port: 0, username: '', bypassList: 'localhost,127.0.0.1,::1',
-      disableHttp2: false, chromiumArgsEnabled: false,
-    },
-    sync: {
-      webdavEnabled: false, webdavUrl: '', webdavUsername: '', webdavRemotePath: '/agy-oasis/sync.json.gz',
-      usageSyncEnabled: false, usageSyncMode: 'folder', usageSyncTarget: '', sshHosts: [],
-    },
-    ai: {
-      providers: [], defaultProviderId: null, thinkingTranslatorEnabled: false,
-      thinkingTranslatorMode: 'free-gtx', titleTranslatorEnabled: false, intentPredictorEnabled: false,
-      promptEnhancerEnabled: false, targetLocale: 'en',
-    },
-    externalAgents: {
-      enabled: true, codexEnabled: true, claudeEnabled: true, customApiEnabled: false,
-      companionAdaptersEnabled: true, wakeupEnabled: true, maxConcurrentWorkers: 4,
-    },
-    packs: { activeScenePackId: null, enabledRulePackIds: [], hotReload: true },
-    enabledPackIds: {},
-  };
+  const config = createDefaultOasisConfig();
+  // A standalone overlay has no host permissions to manage.
+  config.composer.autoAllowGuard = false;
+  return config;
 }
 
 /**

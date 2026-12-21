@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { OverviewSubagent, OverviewTaskState } from '@agy-oasis/protocol';
 import type { OasisDb, StoredRequestEvent } from '@agy-oasis/store';
 import { isAuxiliaryRequest } from './anomalies.js';
+import { isBufferedTailFlush, requestDuration } from './request-events.js';
 import { readChildSubagentsForParent, type ReadChildSubagentsOptions } from './conversation-summaries.js';
 import { synthesizeOverviewTaskState, type LiveExecutionState } from './progress.js';
 import { readConversationDatabase, type DecodedConversationDb } from './ro-sqlite.js';
@@ -268,14 +269,14 @@ export interface SparklineSeries {
 }
 
 function extractEventTps(e: StoredRequestEvent): number | null {
-  if (isAuxiliaryRequest(e) || !(e.outputTokens > 0)) return null;
+  if (!Number.isFinite(e.outputTokens) || e.outputTokens <= 0) return null;
+  const dur = requestDuration(e);
+  // Old rows can contain burst TPS computed before buffered replies were identified.
+  if (dur && isBufferedTailFlush(e.outputTokens, e.streamingMs, dur, e.ttftMs)) {
+    return Number(((e.outputTokens * 1000) / dur).toFixed(1));
+  }
   if (typeof e.tps === 'number' && Number.isFinite(e.tps) && e.tps > 0) return Number(e.tps.toFixed(1));
   if (typeof e.wholeTps === 'number' && Number.isFinite(e.wholeTps) && e.wholeTps > 0) return Number(e.wholeTps.toFixed(1));
-  const dur = e.durationMs && e.durationMs > 0
-    ? e.durationMs
-    : e.ttftMs != null && e.streamingMs != null && e.ttftMs + e.streamingMs > 0
-      ? e.ttftMs + e.streamingMs
-      : null;
   if (dur && dur > 0) return Number(((e.outputTokens * 1000) / dur).toFixed(1));
   return null;
 }

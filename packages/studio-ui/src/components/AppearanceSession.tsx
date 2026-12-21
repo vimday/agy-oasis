@@ -1,6 +1,7 @@
 import { createContext, type ComponentChildren } from 'preact';
-import { useContext, useMemo, useState } from 'preact/hooks';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
+import { useStudioApi } from '../studio-context.js';
 import type { ThemeParams } from '../types.js';
 
 interface CssDraft { css: string; newId: string }
@@ -23,21 +24,35 @@ interface Comparison {
   candidate: Palette;
 }
 
-function useSessionState() {
+function useSessionState(theme: ThemeParams) {
   const [editor, setEditor] = useState<Editor>({ open: false, busy: false, drafts: new Map() });
   const [undo, setUndo] = useState<Palette | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [draft, setDraft] = useState<Partial<ThemeParams>>({});
   const [filter, setFilter] = useState<'all' | 'light' | 'dark'>('all');
-  const queue = useMemo(() => ({ revision: 0, writes: Promise.resolve(), latest: undefined as ThemeParams | undefined }), []);
+  const queue = useMemo(() => ({
+    drafts: new Set<Partial<ThemeParams>>(), writes: Promise.resolve(), latest: theme, disposed: false,
+  }), []);
+  // A palette save may finish on a different page. Preserve concurrent host and CSS changes.
+  useLayoutEffect(() => { queue.latest = theme; }, [queue, theme]);
+  useLayoutEffect(() => () => { queue.disposed = true; }, [queue]);
   return { editor, setEditor, undo, setUndo, queue, draft, setDraft, filter, setFilter, comparison, setComparison };
 }
 
 const Session = createContext<ReturnType<typeof useSessionState> | null>(null);
 
-// No CSS or edit history leaves the current window until the user explicitly saves.
-export function AppearanceSession({ children }: { children: ComponentChildren }) {
-  return <Session.Provider value={useSessionState()}>{children}</Session.Provider>;
+interface Props { theme: ThemeParams; children: ComponentChildren }
+
+function HostSession({ children, theme }: Props) {
+  return <Session.Provider value={useSessionState(theme)}>{children}</Session.Provider>;
+}
+
+// Drafts, undo and outstanding writes belong to one host, even if the window is reused.
+export function AppearanceSession(props: Props) {
+  const api = useStudioApi();
+  const sequence = useRef(0);
+  const key = useMemo(() => ++sequence.current, [api]);
+  return <HostSession key={key} {...props} />;
 }
 
 export function useAppearanceSession() {

@@ -1,3 +1,4 @@
+import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   MELODY_TRACK_IDS,
@@ -45,6 +46,7 @@ export function PianoPlayground({
 }: PianoPlaygroundProps) {
   const studioApi = useStudioApi();
   const sensory = snapshot.sensory;
+  const locale = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang);
   const scale = sensory?.scale ?? 'Dmaj9';
   const pianoMode = sensory?.pianoMode ?? 'off';
   const typingMode = sensory?.pianoTypingMode ?? 'melody';
@@ -198,9 +200,9 @@ export function PianoPlayground({
     pianoRef.current?.updateConfig({
       mode: compact ? 'off' : keyboard ? 'piano' : pianoMode, themeSlug: snapshot.theme.preset, isDark,
       accentHex: tokens.accent.primary, paletteOverride: buildPlaygroundPianoPalette(tokens, isDark),
-      contextPct, muted: false,
+      contextPct, locale, muted: suppressed,
     });
-  }, [expanded, pianoMode, compact, snapshot.theme.preset, isDark, tokens.accent.primary, tokens.piano, contextPct]);
+  }, [expanded, pianoMode, compact, snapshot.theme.preset, isDark, tokens.accent.primary, tokens.piano, contextPct, locale, suppressed]);
 
   const strike = (pulse: VisualizerPulseEvent) => {
     if (typeof pulse.midi === 'number') highlight(pulse.midi);

@@ -26,6 +26,7 @@ final class NativePianoSampler: @unchecked Sendable {
         "/Library/Audio/Sounds/Banks/gs_instruments.dls",
     ]
     private let audioQueue = DispatchQueue(label: "io.agy.oasis.piano-audio", qos: .userInteractive)
+    private var outputVolume: Float = 0.92
     private var engine: AVAudioEngine?
     private var sampler: AVAudioUnitSampler?
     private var reverb: AVAudioUnitReverb?
@@ -64,6 +65,8 @@ final class NativePianoSampler: @unchecked Sendable {
         audioQueue.async { [weak self] in self?.playNotesLocked(notes, volume: volume) }
     }
 
+    var audioEngineInitialized: Bool { audioQueue.sync { engine != nil } }
+
     func stopImmediate() { audioQueue.sync { stopImmediateLocked() } }
 
     private func loadBank(into smp: AVAudioUnitSampler) -> Bool {
@@ -75,8 +78,15 @@ final class NativePianoSampler: @unchecked Sendable {
         )) != nil
     }
 
-    private func ensureEngineRunningLocked(volume: Float? = nil) -> AVAudioUnitSampler? {
+    private func ensureEngineRunningLocked() -> AVAudioUnitSampler? {
         if engine == nil {
+            // AVAudioUnitSampler.init raises an Objective-C exception if the
+            // system sampler is unavailable, even when the DLS file exists.
+            var component = AudioComponentDescription(
+                componentType: kAudioUnitType_MusicDevice, componentSubType: kAudioUnitSubType_Sampler,
+                componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0
+            )
+            guard canLoadSystemGrandPianoSoundBank(), AudioComponentFindNext(nil, &component) != nil else { return nil }
             let eng = AVAudioEngine()
             let smp = AVAudioUnitSampler()
             let rev = AVAudioUnitReverb()
@@ -86,7 +96,6 @@ final class NativePianoSampler: @unchecked Sendable {
             eng.attach(rev)
             eng.connect(smp, to: rev, format: nil)
             eng.connect(rev, to: eng.mainMixerNode, format: nil)
-            eng.mainMixerNode.outputVolume = 0.92
             guard loadBank(into: smp) else { return nil }
             configObserver = NotificationCenter.default.addObserver(
                 forName: .AVAudioEngineConfigurationChange, object: eng, queue: nil
@@ -96,7 +105,7 @@ final class NativePianoSampler: @unchecked Sendable {
             engine = eng; sampler = smp; reverb = rev; isSoundBankLoaded = true
         }
         guard let eng = engine, let smp = sampler, isSoundBankLoaded else { return nil }
-        if let volume { eng.mainMixerNode.outputVolume = max(0, min(1, volume)) }
+        eng.mainMixerNode.outputVolume = outputVolume
         if needsEngineRestart || !eng.isRunning {
             let configChanged = needsEngineRestart
             needsEngineRestart = false
@@ -107,7 +116,14 @@ final class NativePianoSampler: @unchecked Sendable {
     }
 
     private func playNotesLocked(_ notes: [[Int]], volume: Float?) {
-        guard let smp = ensureEngineRunningLocked(volume: volume) else { return }
+        // Keep the last explicit volume for commands that omit it. A silent
+        // chord cancels pending strikes without opening an audio device.
+        if let volume { outputVolume = max(0, min(1, volume)) }
+        guard outputVolume > 0 else {
+            if engine != nil { stopImmediateLocked() }
+            return
+        }
+        guard let smp = ensureEngineRunningLocked() else { return }
         let now = CFAbsoluteTimeGetCurrent()
         var rapidScale = 1.0
         if notes.count == 1 {
@@ -124,7 +140,7 @@ final class NativePianoSampler: @unchecked Sendable {
 
         for entry in notes.prefix(16) where entry.count >= 2 {
             let midi = UInt8(max(21, min(108, entry[0])))
-            let vel = UInt8(max(1, min(127, Int((Double(entry[1]) * rapidScale).rounded()))))
+            let vel = UInt8(max(1, min(127, (Double(entry[1]) * rapidScale).rounded())))
             let delayMs = entry.count >= 3 ? max(0, min(2000, entry[2])) : 0
             let durMs = entry.count >= 4 ? max(60, min(4000, entry[3])) : 760
             maxEndMs = max(maxEndMs, delayMs + durMs)
@@ -519,17 +535,21 @@ private func handleCommandLine(_ line: Data, udsServer: UnixCommandServer?) -> [
     case "probe":
         reply["version"] = companionVersion
         reply["soundBankAvailable"] = NativePianoSampler.shared.canLoadSystemGrandPianoSoundBank()
+        reply["audioEngineInitialized"] = NativePianoSampler.shared.audioEngineInitialized
         reply.merge(queryScreenMirrorDict()) { _, new in new }
     case "pianoNotes":
         var parsed: [[Int]] = []
         if let rows = obj["notes"] as? [[Any]] {
             for row in rows {
-                let ints = row.compactMap { ($0 as? Int) ?? ($0 as? Double).map { Int($0.rounded()) } }
-                if ints.count >= 2 { parsed.append(ints) }
+                let fields = row.prefix(4)
+                let ints = fields.compactMap { ($0 as? Double).flatMap { Int(exactly: $0.rounded()) } }
+                if ints.count >= 2 && ints.count == fields.count { parsed.append(ints) }
+                if parsed.count == 16 { break }
             }
         }
         NativePianoSampler.shared.playNotes(parsed, volume: (obj["volume"] as? Double).map { Float($0) })
-        reply["scheduled"] = min(16, parsed.count)
+        // The wire protocol counts accepted notes, including silent chords.
+        reply["scheduled"] = parsed.count
     case "stopAudio":
         NativePianoSampler.shared.stopImmediate()
     case "notify":

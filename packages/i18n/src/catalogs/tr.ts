@@ -13,7 +13,7 @@ export const TR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': 'Takip et',
   'oasis.mode.stage': 'Çal',
   'oasis.mode.zenHint': 'Sesi kapatır, ilerleme animasyonlarını ve yardımcıyı gizler.',
-  'oasis.mode.studioHint': 'Yumuşak keçe piyano Melody Hop ile ilerleme ve üretim hızını gösterir.',
+  'oasis.mode.studioHint': 'İlerlemeyi ve üretim hızını sessizce takip edin.',
   'oasis.mode.stageHint': 'Yazarken piyano sesini, tuşları ve yardımcıyı açar.',
   'oasis.mode.details': 'Ses ve efektler',
   'oasis.mode.custom': 'Özelleştirildi',

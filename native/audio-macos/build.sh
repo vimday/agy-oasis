@@ -47,6 +47,7 @@ else
 fi
 
 strip -x "${BIN}" 2>/dev/null || true
+codesign --force --sign - "${BIN}"
 chmod 0755 "${BIN}"
 echo "[audio-macos] Built macOS audio/relay companion: ${BIN}"
 
@@ -109,11 +110,12 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
     r_piano = send_cmd({"id": "piano-3", "cmd": "pianoNotes", "notes": [[60, 1, 0, 60]], "volume": 0.0})
     assert r_piano["ok"] is True and r_piano["cmd"] == "pianoNotes" and r_piano["id"] == "piano-3" and r_piano["scheduled"] == 1
 
-    # Rapid consecutive multi-note chords (verifies chord damping path without error)
+    # Silent chords keep their acknowledgement counts without opening CoreAudio.
     r_chord1 = send_cmd({"id": "chord-1", "cmd": "pianoNotes", "notes": [[60, 40, 0, 80], [64, 36, 0, 80], [67, 34, 0, 80]], "volume": 0.0})
     r_chord2 = send_cmd({"id": "chord-2", "cmd": "pianoNotes", "notes": [[62, 42, 0, 80], [65, 38, 0, 80], [69, 36, 0, 80]], "volume": 0.0})
     assert r_chord1["ok"] is True and r_chord1["scheduled"] == 3
     assert r_chord2["ok"] is True and r_chord2["scheduled"] == 3
+    assert send_cmd({"id": "silent", "cmd": "probe"})["audioEngineInitialized"] is False
 
     r3 = send_cmd({"id": "relay-4", "cmd": "relay", "visible": False, "mood": "idle", "label": "Oasis", "ctxPct": 24})
     assert r3["ok"] is True and r3["cmd"] == "relay" and r3["id"] == "relay-4" and r3["visible"] is False

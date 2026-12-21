@@ -53,33 +53,15 @@ function previewState(
 }
 
 function applyPreviewPatch(model: StudioSnapshot, patch: OasisConfigPatch, setAutoZen: (v: boolean) => void): void {
-  if (patch.theme) {
-    if (patch.theme.resetToNative) {
-      model.theme = { ...model.theme, applyToHost: false, enabled: false, mode: 'auto' };
-    } else if (patch.theme.applyToHost !== undefined) {
-      model.theme = { ...model.theme, applyToHost: patch.theme.applyToHost, enabled: patch.theme.enabled ?? patch.theme.applyToHost };
-    }
-    if (model.sensory) {
-      if (patch.theme.perimeterRingEnabled !== undefined) model.sensory = { ...model.sensory, perimeterRing: patch.theme.perimeterRingEnabled };
-      if (patch.theme.borderBeamEnabled !== undefined) model.sensory = { ...model.sensory, borderBeam: patch.theme.borderBeamEnabled };
-    }
-  }
-  if (patch.sensory) {
-    if (patch.sensory.muted !== undefined) model.muted = patch.sensory.muted;
-    if (patch.sensory.acousticEngine !== undefined) {
-      model.voice = patch.sensory.acousticEngine === 'native-grand' ? 'grand' : patch.sensory.acousticEngine;
-    }
-    if (patch.sensory.autoMuteOnMirror !== undefined) setAutoZen(patch.sensory.autoMuteOnMirror);
-    if (model.sensory) {
-      model.sensory = {
-        ...model.sensory,
-        ...(patch.sensory.pianoMode !== undefined ? { pianoMode: patch.sensory.pianoMode } : {}),
-        ...(patch.sensory.entityMode !== undefined ? { entityMode: patch.sensory.entityMode } : {}),
-        ...(patch.sensory.pianoTypingMode !== undefined ? { pianoTypingMode: patch.sensory.pianoTypingMode } : {}),
-        ...(patch.sensory.pianoMelodyTrack !== undefined ? { pianoMelodyTrack: patch.sensory.pianoMelodyTrack } : {}),
-        ...(patch.sensory.volume !== undefined ? { volume: patch.sensory.volume } : {}),
-      };
-    }
+  const { pianoMode, pianoMelodyTrack, pianoTypingMode, autoMuteOnMirror } = patch.sensory ?? {};
+  if (autoMuteOnMirror !== undefined) setAutoZen(autoMuteOnMirror);
+  if (model.sensory && (pianoMode || pianoMelodyTrack || pianoTypingMode)) {
+    model.sensory = {
+      ...model.sensory,
+      pianoMode: pianoMode ?? model.sensory.pianoMode,
+      pianoMelodyTrack: pianoMelodyTrack ?? model.sensory.pianoMelodyTrack,
+      pianoTypingMode: pianoTypingMode ?? model.sensory.pianoTypingMode,
+    };
   }
   if (patch.telemetry?.focusChronometer !== undefined) model.focusEnabled = patch.telemetry.focusChronometer;
 }

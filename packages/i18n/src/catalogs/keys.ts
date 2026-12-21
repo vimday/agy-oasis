@@ -15,7 +15,7 @@ export const EN_OASIS_MESSAGES = Object.freeze({
   'oasis.mode.studio': 'Track work',
   'oasis.mode.stage': 'Play',
   'oasis.mode.zenHint': 'Muted, no progress effects or companions.',
-  'oasis.mode.studioHint': 'Gentle felt piano Melody Hop with progress and generation speed.',
+  'oasis.mode.studioHint': 'Muted, with progress and generation speed.',
   'oasis.mode.stageHint': 'Type with piano notes, keys and a companion.',
   'oasis.mode.details': 'Sound & effects',
   'oasis.mode.custom': 'Customized',

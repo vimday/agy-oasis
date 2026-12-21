@@ -1,5 +1,5 @@
 import {
-  CURRENCY_META, CurrencyCodeSchema, OASIS_PROTOCOL_VERSION,
+  CURRENCY_META, CurrencyCodeSchema, OASIS_PROTOCOL_VERSION, SCENE_PRESET_PATCHES,
   type DiagnosticCategory,
   type DiagnosticsSnapshot,
 } from '@agy-oasis/protocol/browser';
@@ -18,7 +18,7 @@ export const CURRENCIES = CurrencyCodeSchema.options;
 export function createDefaultSnapshot(): StudioSnapshot {
   return {
     scene: 'studio',
-    muted: false,
+    muted: SCENE_PRESET_PATCHES.studio.sensory?.muted ?? true,
     voice: 'felt',
     currency: 'USD',
     fxRates: Object.fromEntries(CURRENCIES.map((code) => [code, CURRENCY_META[code].fallback])),

@@ -13,7 +13,7 @@ export const RU_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': 'Ход работы',
   'oasis.mode.stage': 'Игра',
   'oasis.mode.zenHint': 'Выключает звук и скрывает анимацию прогресса и спутника.',
-  'oasis.mode.studioHint': 'Мягкое фортепиано Melody Hop, ход работы и скорость генерации.',
+  'oasis.mode.studioHint': 'Ход работы и скорость генерации без звука.',
   'oasis.mode.stageHint': 'Включает звук пианино при наборе, клавиши и спутника.',
   'oasis.mode.details': 'Звук и эффекты',
   'oasis.mode.custom': 'Настроено',

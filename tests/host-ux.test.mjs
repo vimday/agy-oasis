@@ -68,7 +68,8 @@ describe('Oasis host interactions', () => {
     const modes = nodes.filter((n) => n.props['data-scene']);
     assert.doesNotMatch(textOf(draw()), /oasis\.[a-z]/i);
     assert.ok(nodes.some((n) => n.type === 'strong' && n.props.children === 'Oasis'));
-    assert.equal(nodes.filter((n) => ['tab','switch'].includes(n.props.role) || n.type === 'select').length, 0);
+    assert.equal(nodes.filter((n) => ['tab','switch'].includes(n.props.role)).length, 0);
+    assert.deepEqual(nodes.filter(n => n.type === 'select').map(n => n.props['data-quick']), ['track']);
     assert.deepEqual(modes.map((n) => n.props['data-scene']), ['zen','studio','stage']);
     assert.deepEqual(modes.map((n) => n.props['aria-pressed']), [false, false, true]);
     for (const mode of modes) {
@@ -259,12 +260,12 @@ describe('Oasis host interactions', () => {
         const ctx = runtime.getContext();
         ctx.toggleMute();
         const { sensory } = ctx.getState().config;
-        assert.equal(sensory.muted, scene !== 'zen');
+        assert.equal(sensory.muted, scene === 'stage');
         assert.equal(sensory.acousticEngine, 'felt');
         assert.equal(sensory.volume, 0);
         assert.equal(sensory.pianoMode, config.sensory.pianoMode);
         ctx.toggleMute();
-        assert.equal(ctx.getState().config.sensory.muted, scene === 'zen');
+        assert.equal(ctx.getState().config.sensory.muted, scene !== 'stage');
       } finally { runtime.teardownAll(); }
     }
   });
@@ -416,7 +417,7 @@ describe('Quick Controls', () => {
       const patch = { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'prelude-c' } };
       assert.ok(protocol.OasisConfigPatchSchema.safeParse(patch).success);
       track.run();
-      assert.deepEqual(calls, scene === 'zen' ? ['stop', patch] : ['stop', patch, 'play']);
+      assert.deepEqual(calls, scene === 'stage' ? ['stop', patch, 'play'] : ['stop', patch]);
       calls.length = 0;
       state.config.sensory.autoMuteOnMirror = true;
       state.isScreenMirrored = true;
@@ -500,6 +501,9 @@ describe('Quick Controls', () => {
     state.telemetry = { quota: { fetchedAt: 8000, groups: [{ id: 'g', buckets: [
       { ...bucket, id: 'b', resetTime: new Date(10000).toISOString() },
       { ...bucket, id: 'c', remainingFraction: 0 },
+      { ...bucket, id: 'd', remainingFraction: -0.5 },
+      { ...bucket, id: 'e', remainingFraction: 1.5 },
+      { ...bucket, id: 'f', resetTime: 'invalid-time' },
     ] }] } };
     const rows = render().filter((n) => n.props.class === 'oasis-remaining');
     assert.equal(rows.length, 1);
@@ -507,58 +511,41 @@ describe('Quick Controls', () => {
     assert.match(rows[0].props.children, /0%/);
   });
 
-  it('renders 2x2 mode-contextual quick settings tiles per mode, validates patches, supports 1-click reset, and enforces zero-scroll 3-column layout CSS', () => {
-    const expectedByScene = {
-      zen: ['hostTheme', 'perimeterRing', 'autoZen', 'focusTimer'],
-      studio: ['visualizer', 'hostTheme', 'perimeterRing', 'livingStage'],
-      stage: ['visualizer', 'voice', 'playStyle', 'track'],
-    };
-
-    for (const [scene, expectedIds] of Object.entries(expectedByScene)) {
-      const { state, ctx, calls, render } = panel(scene);
-      const nodes = render();
-      assert.equal(nodes.filter((n) => ['tab', 'switch'].includes(n.props.role) || n.type === 'select').length, 0);
-      const tiles = nodes.filter((n) => n.props.class === 'oasis-qtile');
-      assert.deepEqual(tiles.map((n) => n.props['data-quick']), expectedIds);
-      assert.equal(nodes.some((n) => n.props['data-quick-reset']), false, 'unadjusted mode hides reset pill');
-
-      for (const tile of tiles) {
-        tile.props.onClick();
-      }
-      assert.equal(calls.length, 4, `${scene} dispatches 4 patches`);
-      for (const patch of calls) {
-        const parsed = protocol.OasisConfigPatchSchema.safeParse(patch);
-        assert.equal(parsed.success, true, `${scene} patch must satisfy OasisConfigPatchSchema: ${JSON.stringify(patch)}`);
-      }
-
+  it('selects an exact effect or song without cycling, changing sound, or resetting unrelated preferences', () => {
+    for (const scene of ['zen', 'studio', 'stage']) {
+      const { state, calls, render } = panel(scene);
+      const fields = render().filter(n => n.props['data-quick']);
+      assert.equal(render().some(n => n.props['data-quick-reset']), false);
+      const choose = (value) => fields[0].props.onChange({ currentTarget: { value } });
       if (scene === 'zen') {
-        assert.deepEqual(calls, [
-          { theme: { applyToHost: true, enabled: true } },
-          { theme: { perimeterRingEnabled: true } },
-          { sensory: { autoMuteOnMirror: false } },
-          { telemetry: { focusChronometer: false } },
-        ]);
+        assert.deepEqual(fields.map(n => n.props['data-quick']), ['focusTimer', 'autoZen']);
+        fields.forEach(field => field.props.onClick());
+        assert.deepEqual(calls, [{ telemetry: { focusChronometer: false } }, { sensory: { autoMuteOnMirror: false } }]);
+        state.config.telemetry.enabled = false;
+        state.isScreenMirrored = true;
+        assert.equal(render().find(n => n.props['data-quick'] === 'focusTimer'), undefined);
+        fields[1].props.onClick();
+        assert.equal(calls.length, 2);
       } else if (scene === 'studio') {
-        assert.deepEqual(calls, [
-          { sensory: { pianoMode: 'melodyhop' } },
-          { theme: { applyToHost: true, enabled: true } },
-          { theme: { perimeterRingEnabled: false } },
-          { sensory: { entityMode: 'companion' } },
-        ]);
+        assert.deepEqual(fields.map(n => n.props['data-quick']), ['visualizer']);
+        assert.deepEqual(new Set(elements(fields[0]).filter(n => n.type === 'option').map(n => n.props.value)),
+          new Set(protocol.PianoModeSchema.options));
+        choose('band');
+        choose('invalid');
+        choose('duel');
+        assert.deepEqual(calls, [{ sensory: { pianoMode: 'duel' } }]);
       } else {
-        assert.equal(calls[0].sensory.pianoMode, 'band');
-        assert.deepEqual(calls[1], { sensory: { acousticEngine: 'kalimba' } });
-        assert.deepEqual(calls[2], { sensory: { pianoTypingMode: 'keymap' } });
-        assert.deepEqual(calls[3], { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'gymnopedie' } });
+        assert.deepEqual(fields.map(n => n.props['data-quick']), ['track']);
+        choose('invalid');
+        choose('clair-de-lune');
+        choose('keymap');
+        choose('nocturne');
+        assert.deepEqual(calls, [
+          { sensory: { pianoTypingMode: 'keymap' } },
+          { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'nocturne' } },
+        ]);
       }
-
-      state.config.theme.perimeterRingEnabled = !state.config.theme.perimeterRingEnabled;
-      const adjustedNodes = render();
-      const resetBtn = adjustedNodes.find((n) => n.props['data-quick-reset'] === scene);
-      assert.ok(resetBtn, `${scene} renders 1-click reset pill when adjusted`);
-      calls.length = 0;
-      resetBtn.props.onClick();
-      assert.deepEqual(calls, [scene]);
+      for (const patch of calls) assert.ok(protocol.OasisConfigPatchSchema.safeParse(patch).success);
     }
 
     // Single-group quota inlines plan badge into header; multi-group keeps per-group labels

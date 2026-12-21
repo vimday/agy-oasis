@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { createStudioI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n/studio';
 import { oklchToRgb, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { createDefaultSnapshot, getStudioTransport } from './api-client.js';
-import { defaultRequests, defaultSessions, type RequestView, type SessionView } from './components/view-state.js';
+import { defaultRequests, defaultSessions, requiresAttention, type RequestView, type SessionView } from './components/view-state.js';
 import { AppearanceSession } from './components/AppearanceSession.js';
 import { AtelierTab } from './components/AtelierTab.js';
 import { CompanionTab } from './components/CompanionTab.js';
@@ -197,7 +197,7 @@ export function OasisApp({
 
   return (
     <StudioTransportContext.Provider value={studioApi}>
-      <AppearanceSession>
+      <AppearanceSession theme={snapshot.theme}>
         <div class="oasis-shell" onKeyDown={(e) => {
           if (e.key !== '/' || e.isComposing || e.keyCode === 229 || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
           if ((e.target as Element).closest?.('input,textarea,select,[contenteditable],[role="textbox"]')) return;
@@ -208,7 +208,8 @@ export function OasisApp({
           data-oasis-theme={resolvedTheme.applyToHost ? resolvedTheme.preset : undefined}
           data-oasis-scheme={effectiveDark ? 'dark' : 'light'}
           style={resolvedTheme.applyToHost ? resolvedTheme.vars : undefined} lang={effectiveLang}>
-          <StudioNavigation mode={stageWrites.snapshot.scene} page={page} navigate={navigate} t={t} />
+          <StudioNavigation mode={stageWrites.snapshot.scene} page={page} navigate={navigate} t={t}
+            attention={page === 'live' || paused || !connected ? 0 : snapshot.sessions.filter(requiresAttention).length} />
           <header class="oasis-header">
             <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
             <h1 class="oasis-truncate">{title}</h1>
