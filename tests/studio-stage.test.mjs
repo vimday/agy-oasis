@@ -12,8 +12,8 @@ const { createDefaultOasisConfig } = await loadWorkspaceModule('protocol', 'brow
 describe('Studio stage', () => {
   it('applies the same three scene presets as the host and leaves themes and user choices untouched', () => {
     let view = createDefaultSnapshot();
-    assert.equal(view.sensory.pianoMode, 'cyberrun');
-    assert.equal(PIANO_MODES[0]?.id, 'cyberrun');
+    assert.equal(view.sensory.pianoMode, 'band');
+    assert.equal(PIANO_MODES[0]?.id, 'band');
     view.sensory.pianoMelodyTrack = 'minuet';
     view.sensory.activeEntityPackId = 'builtin:lantern';
     view.sensory.volume = 0.3;

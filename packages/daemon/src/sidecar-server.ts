@@ -23,14 +23,16 @@ import {
 } from './power-adapter.js';
 import { createFullRpcRegistry, type HostAppearanceReport, type OfficePreviewHandle } from './rpc/index.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
-import { removeServerInfo, writeServerInfo } from './server-info.js';
+import { loadVaultProxyPassword, syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
+import { evictPreviousSidecar, isCurrentServerOwner, removeServerInfo, writeServerInfo } from './server-info.js';
 import { createSidecarHttpServer, listenLoopbackServer, verifySidecarToken } from './sidecar-http.js';
 import {
   createCdpTargetManager, dispatchStageSyncToHubs, openNativeOasisPage, readOptionalFile,
   startDaemonBackgroundLoops,
 } from './sidecar-lifecycle.js';
 import { SidecarSseHub } from './sidecar-sse-hub.js';
-import { buildStudioModePatch, buildStudioSnapshot } from './snapshot-builder.js';
+import { markHostBootstrapReady, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
+import { buildStudioModePatch, buildStudioSnapshot, buildStudioThemePatch } from './snapshot-builder.js';
 import { buildHookMoodExpression } from './stage-injector.js';
 
 export { verifySidecarToken };
@@ -43,6 +45,9 @@ export interface SidecarServerOptions {
   enableUdp?: boolean;
   enableTelemetryScan?: boolean;
   enableBackgroundTimers?: boolean;
+  enableAutoBootstrap?: boolean;
+  enforceSingleton?: boolean;
+  onSuperseded?: () => void;
   studioBundlePath?: string;
   workspaceRoots?: string[];
   officeRequestHandler?: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean> | boolean;
@@ -74,15 +79,14 @@ export interface RunningSidecarDaemon {
 export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promise<RunningSidecarDaemon> {
   const env = opts.env ?? process.env;
   const paths = getOasisPaths(env, 'app');
+  if (opts.enforceSingleton) await evictPreviousSidecar(paths, process.pid);
   const token = (opts.token ?? env.ANTIGRAVITY_SIDECAR_UI_TOKEN ?? '').trim() || randomBytes(24).toString('hex');
   const desiredPort = opts.port !== undefined ? opts.port : Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT || 0) || 0;
-
   const db = new OasisDb({ dbPath: paths.dbPath });
   const settings = new SettingsStore({ db, configPath: paths.configPath });
   const packs = new PackManager({ packsDir: paths.packsDir, db, settingsStore: settings });
   const rulesEngine = new RulesEngine();
   rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules').filter((p) => packs.isPackEnabled(p.meta.id)));
-
   const baseDir = dirname(fileURLToPath(import.meta.url));
   const sshWorkerCode = readOptionalFile([
     join(baseDir, '../../dist/ssh-remote-worker.mjs'), join(baseDir, '../dist/ssh-remote-worker.mjs'),
@@ -95,35 +99,23 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   power.externalAgents.orchestrator.syncApiProviders(settings.getConfig().ai.providers);
   syncPowerProxy({ power, settings });
   const startupProxyKey = proxyConfigFingerprint(settings.getConfig().proxy);
-  let hasWebdavPassword = false;
+  let hasWebdavPassword = false, hasProxyPassword = false;
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; }).catch(() => {});
-  const quotaService = new OfficialQuotaService({ db });
-  const aggregator = new TelemetryAggregator({ db, env });
-  const safetyMonitor = new SafetyMonitor({ env });
+  void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); }).catch(() => {});
+  const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
-
-  const startedAtMs = Date.now();
-  const diagnostics = new DiagnosticsRing(50, startedAtMs);
+  const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);
   const companionBin = [join(baseDir, '../../bin/OasisAudioCompanion'), join(baseDir, '../../../native/audio-macos/dist/OasisAudioCompanion')].find((p) => existsSync(p));
   const audioBridge = new NativeAudioCompanionBridge({
     binaryPath: companionBin, enabled: settings.getConfig().sensory.nativeAudioBridge,
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
-  const htmlJail = new LocalHtmlPreviewJail();
-  const officeHandles = new Map<string, OfficePreviewHandle>();
-  const hubActiveCascades = new Map<string, string | null>();
-  let hostAppearance: HostAppearanceReport | null = null;
-  let hostAppearanceKey = '';
-  let clientWorkspaceRoots: string[] = [];
-  let recentOfficeFiles: string[] = [];
-  let currentMood = 'idle';
-  let serverInfo: ServerInfo | null = null;
-  let targetManager: TargetManager | null = null;
-  let stageTimer: ReturnType<typeof setTimeout> | null = null;
-  let initScanTimer: ReturnType<typeof setTimeout> | null = null;
-  let bgTimer: ReturnType<typeof setInterval> | null = null;
-  let walTimer: ReturnType<typeof setInterval> | null = null;
-  let closing = false;
+  const htmlJail = new LocalHtmlPreviewJail(), officeHandles = new Map<string, OfficePreviewHandle>(), hubActiveCascades = new Map<string, string | null>();
+  let hostAppearance: HostAppearanceReport | null = null, hostAppearanceKey = '', currentMood = 'idle', closing = false;
+  let clientWorkspaceRoots: string[] = [], recentOfficeFiles: string[] = [];
+  let serverInfo: ServerInfo | null = null, targetManager: TargetManager | null = null;
+  let stageTimer: ReturnType<typeof setTimeout> | null = null, initScanTimer: ReturnType<typeof setTimeout> | null = null, bootstrapTimer: ReturnType<typeof setTimeout> | null = null;
+  let bgTimer: ReturnType<typeof setInterval> | null = null, walTimer: ReturnType<typeof setInterval> | null = null;
 
   const preloadJs = readOptionalFile([
     env.ANTIGRAVITY_APP_DATA_DIR && join(env.ANTIGRAVITY_APP_DATA_DIR, 'lib', 'node_modules', 'sidecar_sdk', 'preload.js'),
@@ -136,11 +128,12 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   const buildSnapshot = (): StudioSnapshot =>
     buildStudioSnapshot({
-      paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, power, audioBridge,
+      paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
       getHostAppearance: () => hostAppearance, getWorkspaceRoots,
       getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy) !== startupProxyKey,
       getHasWebdavPassword: () => hasWebdavPassword,
+      getHasProxyPassword: () => hasProxyPassword,
       recentOfficeFiles, startedAtMs, baseDir,
     });
 
@@ -148,8 +141,20 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const broadcastDiff = (patch: Partial<StudioSnapshot>): void => sseHub.broadcastDiff(patch);
   const scheduleBroadcastDiff = (): void => { if (!closing) sseHub.scheduleDiff(); };
 
+  let supersededHandled = false;
+  const checkStillOwner = (): boolean => {
+    if (closing || !opts.enforceSingleton || !serverInfo) return !closing;
+    if (isCurrentServerOwner(paths, process.pid)) return true;
+    if (!supersededHandled) {
+      supersededHandled = true;
+      diagnostics.record('warn', 'daemon', 'DAEMON_SUPERSEDED', 'Newer Oasis Sidecar detected; detaching CDP and stepping down');
+      void close().finally(() => opts.onSuperseded?.());
+    }
+    return false;
+  };
+
   const flushStageSync = (): void => {
-    if (closing || !targetManager) return;
+    if (closing || !targetManager || !checkStillOwner()) return;
     void dispatchStageSyncToHubs(targetManager, {
       paths, db, settings, packs, aggregator, quotaService, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots,
     }, hubActiveCascades).catch((err) => {
@@ -173,7 +178,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     if (closing) return;
     focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes);
     if (audioBridge.isEnabled() !== cfg.sensory.nativeAudioBridge) audioBridge.setEnabled(cfg.sensory.nativeAudioBridge);
-    if (sseHub.size) broadcastDiff(buildStudioModePatch(cfg, audioBridge));
+    if (sseHub.size) broadcastDiff({ ...buildStudioModePatch(cfg, audioBridge), ...buildStudioThemePatch(cfg, paths) });
     scheduleBroadcastStage('settings');
   });
 
@@ -209,6 +214,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     focusChronometer, audioBridge, hookReceiver, htmlJail, diagnostics, getDiagnosticsGauges, officeHandles,
     startedAtMs, buildSnapshot: () => buildSnapshot() as unknown as Record<string, unknown>,
     setHasWebdavPassword: (h) => { hasWebdavPassword = h; },
+    setHasProxyPassword: (h) => { hasProxyPassword = h; },
     getTargetManager: () => targetManager, getServerInfo: () => serverInfo, getWorkspaceRoots,
     getCurrentMood: () => currentMood, setCurrentMood: (m) => { currentMood = m; },
     onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood,
@@ -234,16 +240,13 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const officeHandler = opts.officeRequestHandler ?? createOfficeHttpHandler(power, getWorkspaceRoots, (files) => {
     recentOfficeFiles = [...new Set([...files, ...recentOfficeFiles])].slice(0, 12);
   });
-  const proxyProbe = opts.proxyProbe ?? (async (url: string) => {
-    const { ok, latencyMs, error } = await power.proxy.probeProxyConnectivity(url);
-    return { ok, latencyMs, error };
-  });
+  const proxyProbe = opts.proxyProbe ?? (async (url: string) => power.proxy.probeProxyConnectivity(url));
 
   const close = async (): Promise<void> => {
     if (closing) return;
     closing = true;
-    for (const t of [stageTimer, initScanTimer]) if (t) clearTimeout(t);
-    stageTimer = initScanTimer = null;
+    for (const t of [stageTimer, initScanTimer, bootstrapTimer]) if (t) clearTimeout(t);
+    stageTimer = initScanTimer = bootstrapTimer = null;
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
     if (walTimer) { clearInterval(walTimer); walTimer = null; }
     sseHub.close();
@@ -263,6 +266,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     routeContext: {
       env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver,
       toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
+      setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
       buildSnapshot, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
@@ -288,7 +292,19 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   // 4. Attach CDP Hub + Swarm targets with immediate full-state sync on Hub attach
   if (opts.enableCdp) {
-    targetManager = createCdpTargetManager({ baseDir, paths, rpcRegistry, power, settings, diagnostics, onHubAttached: () => scheduleBroadcastStage('attach'), onTargetDetached: (id) => { hubActiveCascades.delete(id); } });
+    targetManager = createCdpTargetManager({
+      baseDir, paths, rpcRegistry, power, settings, diagnostics,
+      onHubAttached: () => {
+        markHostBootstrapReady({ paths, settings, env, cdpReady: true });
+        scheduleBroadcastStage('attach');
+      },
+      onTargetDetached: (id) => { hubActiveCascades.delete(id); },
+    });
+    if (opts.enableAutoBootstrap) {
+      bootstrapTimer = scheduleHostColdStartBootstrap({
+        paths, settings, power, env, getTargetManager: () => targetManager, diagnostics, isClosing: () => closing,
+      });
+    }
   }
   if (opts.enableTelemetryScan) {
     initScanTimer = setTimeout(() => {
@@ -308,7 +324,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     initScanTimer.unref?.();
   }
   if (opts.enableBackgroundTimers) {
-    bgTimer = startDaemonBackgroundLoops({ settings, power, aggregator, focusChronometer, quotaService, safetyMonitor, audioBridge, diagnostics, onTick: () => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }, onStageOnly: () => scheduleBroadcastStage() });
+    bgTimer = startDaemonBackgroundLoops({ settings, power, aggregator, focusChronometer, quotaService, safetyMonitor, audioBridge, diagnostics, onTick: () => { if (!checkStillOwner()) return; scheduleBroadcastDiff(); scheduleBroadcastStage(); }, onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); } });
     walTimer = setInterval(() => { if (!closing) { try { db.checkpoint('PASSIVE'); } catch {} } }, 10 * 60_000);
     walTimer.unref?.();
   }

@@ -48,7 +48,7 @@ export function PianoPlayground({
   const scale = sensory?.scale ?? 'Dmaj9';
   const pianoMode = sensory?.pianoMode ?? 'off';
   const typingMode = sensory?.pianoTypingMode ?? 'melody';
-  const melodyTrack = sensory?.pianoMelodyTrack ?? 'nocturne';
+  const melodyTrack = sensory?.pianoMelodyTrack ?? 'clair-de-lune';
   const melodyLoop = sensory?.pianoMelodyLoop ?? 'repeat';
   const nativeAvail = Boolean(sensory?.nativeAudioAvailable);
   const suppressed = Boolean(sensory?.screenMirrored);
@@ -157,12 +157,19 @@ export function PianoPlayground({
         audio.unlock();
         audio.triggerPulse(pianoKeyPulse(hit.midi, pulse.intensity), 'piano');
       },
-      onRunnerAction: (action, xRatio) => {
+      onRunnerAction: (action, xRatio, midi, bonusMidi) => {
         stopPreview();
         audio.unlock();
+        const noteMidi = typeof midi === 'number' ? midi : action === 'dash' ? 76 : 69;
+        highlight(noteMidi);
+        const hopNotes = typeof bonusMidi === 'number'
+          ? [{ midi: noteMidi, durationMs: 680, vel: 0.72 }, { midi: bonusMidi, durationMs: 740, vel: 0.62 }]
+          : [{ midi: noteMidi, durationMs: action === 'glide' ? 460 : 620, vel: action === 'glide' ? 0.56 : 0.7 }];
         audio.triggerPulse(
-          { kind: 'key', xRatio, midi: action === 'dash' ? 76 : 69, intensity: action === 'dash' ? 0.56 : 0.44 },
-          'cyberrun',
+          typeof midi === 'number'
+            ? { kind: 'key', xRatio, midi: noteMidi, intensity: action === 'catch' || action === 'clash' || action === 'solo' || action === 'encore' ? 0.84 : action === 'chime' || action === 'strike' ? 0.72 : action === 'glide' ? 0.52 : 0.62, bypassQuantize: true, notes: hopNotes }
+            : { kind: 'key', xRatio, midi: noteMidi, intensity: action === 'dash' ? 0.56 : 0.44 },
+          typeof midi === 'number' ? 'melodyhop' : 'cyberrun',
         );
       },
     });
@@ -296,8 +303,8 @@ export function PianoPlayground({
           </button>
         </div>
 
-        <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)}>
-          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: pianoMode === 'cyberrun' || keyboard ? 'pointer' : undefined }} />
+        <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)} data-visualizer={pianoMode}>
+          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: pianoMode === 'melodyhop' || pianoMode === 'band' || pianoMode === 'duel' || pianoMode === 'cyberrun' || keyboard ? 'pointer' : undefined }} />
           {compact && <CompactKeyboard label={t('oasis.piano.compactKeysAria')} active={activeMidi}
             play={(midi) => { stopPreview(); strike(pianoKeyPulse(midi)); }} />}
         </div>

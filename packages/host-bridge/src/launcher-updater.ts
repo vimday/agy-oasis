@@ -32,12 +32,95 @@ export function removeDebugArg(args = ''): string {
   return args.replace(STRIP_DEBUG_RE, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
+function normalizeChromiumProxyServer(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    const scheme = u.protocol === 'socks5h:' ? 'socks5:' : u.protocol;
+    const host = u.hostname.includes(':') && !u.hostname.startsWith('[') ? `[${u.hostname}]` : u.hostname;
+    const port = u.port ? `:${u.port}` : '';
+    return `${scheme}//${host}${port}`;
+  } catch {
+    return trimmed.replace(/^socks5h:\/\//i, 'socks5://');
+  }
+}
+
+function normalizeChromiumBypass(raw = ''): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of ['localhost', '127.0.0.1', '::1', ...raw.split(/[,;\s]+/)]) {
+    const clean = part.trim();
+    if (!clean) continue;
+    const mapped = clean === '::1' || clean === '[::1]' ? '[::1]' : clean;
+    const key = mapped.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); out.push(mapped); }
+  }
+  return out.join(';');
+}
+
+const PROXY_ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'AGY_OASIS_PROXY_SPEC', 'NODE_USE_ENV_PROXY', 'GODEBUG'] as const;
+const SIDECAR_INTERNAL_ENV_KEYS = ['PLUGIN_DATA', 'PLUGIN_ROOT', 'ANTIGRAVITY_SOURCE_METADATA', 'ANTIGRAVITY_APP_DATA_DIR', 'ANTIGRAVITY_EXECUTABLE_DATA_DIR', 'AGY_OASIS_VERSION', 'ANTIGRAVITY_SIDECAR_UI_TOKEN', 'ANTIGRAVITY_SIDECAR_WEB_PORT', 'NODE_USE_ENV_PROXY'] as const;
+
+function buildRelaunchProcessEnv(opts: ScheduleRelaunchOptions): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...(opts.env ?? process.env) };
+  for (const k of SIDECAR_INTERNAL_ENV_KEYS) delete env[k];
+  const rawUrl = opts.proxyUrl?.trim() ?? '';
+  if (!rawUrl) {
+    if (opts.clearProxyEnv) for (const k of PROXY_ENV_KEYS) delete env[k];
+    return env;
+  }
+  const bypass = opts.proxyBypassList?.trim() || 'localhost,127.0.0.1,::1';
+  for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy'] as const) env[k] = rawUrl;
+  env.NO_PROXY = bypass; env.no_proxy = bypass;
+  env.NODE_USE_ENV_PROXY = '1';
+  env.AGY_OASIS_PROXY_SPEC = `${rawUrl}|${bypass}|${opts.disableHttp2 ? 'h1' : 'auto'}`;
+  if (opts.disableHttp2) {
+    const tokens = String(env.GODEBUG || '').split(',').map((t) => t.trim()).filter(Boolean);
+    if (!tokens.includes('http2client=0')) tokens.push('http2client=0');
+    env.GODEBUG = tokens.join(',');
+  }
+  return env;
+}
+
+function buildMacosOpenEnvArgs(opts: ScheduleRelaunchOptions): string[] {
+  const clearSidecar = SIDECAR_INTERNAL_ENV_KEYS.filter((k) => k !== 'NODE_USE_ENV_PROXY').flatMap((k) => ['--env', k]);
+  const rawUrl = opts.proxyUrl?.trim() ?? '';
+  if (!rawUrl) {
+    return [...clearSidecar, ...(opts.clearProxyEnv ? PROXY_ENV_KEYS.flatMap((k) => ['--env', k]) : ['--env', 'NODE_USE_ENV_PROXY'])];
+  }
+  const bypass = opts.proxyBypassList?.trim() || 'localhost,127.0.0.1,::1';
+  const pairs: string[] = [
+    `HTTP_PROXY=${rawUrl}`, `HTTPS_PROXY=${rawUrl}`, `ALL_PROXY=${rawUrl}`, `GRPC_PROXY=${rawUrl}`,
+    `http_proxy=${rawUrl}`, `https_proxy=${rawUrl}`, `all_proxy=${rawUrl}`, `grpc_proxy=${rawUrl}`,
+    `NO_PROXY=${bypass}`, `no_proxy=${bypass}`, 'NODE_USE_ENV_PROXY=1',
+    `AGY_OASIS_PROXY_SPEC=${rawUrl}|${bypass}|${opts.disableHttp2 ? 'h1' : 'auto'}`,
+  ];
+  if (opts.disableHttp2) pairs.push('GODEBUG=http2client=0');
+  return [...clearSidecar, ...pairs.flatMap((pair) => ['--env', pair])];
+}
+
+// Note: BSD pgrep/pkill on macOS explicitly skips ancestor processes of the caller
+// (and Sidecar is a grandchild of Antigravity), so use `ps` + `kill -TERM` + `kill -0`.
+const MACOS_RESTART_SH = [
+  'sleep 0.25',
+  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/MacOS\\/Antigravity$/ {print $1}\')',
+  'if [ -n "$PIDS" ]; then',
+  '  /usr/bin/osascript -e \'tell application id "com.google.antigravity" to quit\' >/dev/null 2>&1 || true;',
+  '  kill -TERM $PIDS >/dev/null 2>&1 || true;',
+  '  i=0; while [ "$i" -lt 45 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done;',
+  '  for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done;',
+  '  sleep 0.5;',
+  'fi',
+  'exec /usr/bin/open "$@"',
+].join('\n');
+
 export function buildRelaunchArgs(opts: RelaunchArgsOptions = {}): string[] {
   const out: string[] = [DEBUG_FLAG];
   if (opts.proxyUrl?.trim()) {
-    out.push(`--proxy-server=${opts.proxyUrl.trim()}`);
+    out.push(`--proxy-server=${normalizeChromiumProxyServer(opts.proxyUrl)}`, '--disable-quic');
     if (opts.proxyBypassList?.trim()) {
-      out.push(`--proxy-bypass-list=${opts.proxyBypassList.trim()}`);
+      out.push(`--proxy-bypass-list=${normalizeChromiumBypass(opts.proxyBypassList)}`);
     }
   }
   if (opts.disableHttp2) {
@@ -187,6 +270,10 @@ export interface ScheduleRelaunchOptions extends RelaunchArgsOptions {
   dataDir: string;
   platform?: NodeJS.Platform;
   appPath?: string;
+  env?: NodeJS.ProcessEnv;
+  restartExisting?: boolean;
+  clearProxyEnv?: boolean;
+  bypassBreaker?: boolean;
   dryRun?: boolean;
 }
 
@@ -204,23 +291,31 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): {
     disableHttp2: opts.disableHttp2,
   });
   const breaker = new ColdStartCircuitBreaker(opts.dataDir);
-  const check = breaker.canAttempt();
-  if (!check.allowed) return { scheduled: false, reason: check.reason ?? 'blocked', command };
+  if (!opts.bypassBreaker) {
+    const check = breaker.canAttempt();
+    if (!check.allowed) return { scheduled: false, reason: check.reason ?? 'blocked', command };
+  }
   if (opts.dryRun) return { scheduled: true, reason: 'dry-run', command };
 
   const args = buildRelaunchArgs(opts);
-  breaker.recordAttempt();
+  const childEnv = buildRelaunchProcessEnv(opts);
+  if (!opts.bypassBreaker) breaker.recordAttempt();
 
   if (platform === 'darwin') {
     const app = opts.appPath ?? '/Applications/Antigravity.app';
-    spawn('/usr/bin/open', ['-na', app, '--args', ...args], { detached: true, stdio: 'ignore' }).unref();
+    const openArgs = [...buildMacosOpenEnvArgs(opts), '-n', '-a', app, '--args', ...args];
+    if (opts.restartExisting) {
+      spawn('/bin/sh', ['-c', MACOS_RESTART_SH, '--', ...openArgs], { detached: true, stdio: 'ignore', env: childEnv }).unref();
+      return { scheduled: true, reason: 'restarted-macos', command };
+    }
+    spawn('/usr/bin/open', openArgs, { detached: true, stdio: 'ignore', env: childEnv }).unref();
     return { scheduled: true, reason: 'launched-macos', command };
   }
   if (platform === 'win32') {
     const exe = opts.appPath ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
-    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: childEnv }).unref();
     return { scheduled: true, reason: 'launched-win32', command };
   }
-  spawn(opts.appPath ?? 'antigravity', args, { detached: true, stdio: 'ignore' }).unref();
+  spawn(opts.appPath ?? 'antigravity', args, { detached: true, stdio: 'ignore', env: childEnv }).unref();
   return { scheduled: true, reason: 'launched-linux', command };
 }

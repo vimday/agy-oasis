@@ -8,15 +8,29 @@ export function isBufferedTailFlush(
   outputTokens: number,
   streamingMs: number | null | undefined,
   durationMs: number | null | undefined,
+  ttftMs?: number | null,
 ): boolean {
-  return Boolean(
+  if (streamingMs == null || !(streamingMs > 0)) return false;
+  if (
     durationMs != null &&
-      durationMs > 0 &&
-      streamingMs != null &&
-      streamingMs < 1500 &&
-      streamingMs / durationMs < 0.06 &&
-      outputTokens >= 500,
-  );
+    durationMs > 0 &&
+    streamingMs < 1500 &&
+    streamingMs / durationMs < 0.06 &&
+    outputTokens >= 500
+  ) {
+    return true;
+  }
+  // Single-chunk buffered reply flush after a long wait (e.g. >=2s TTFT, <300ms burst, >=30 tokens).
+  if (
+    streamingMs < 300 &&
+    outputTokens >= 30 &&
+    ttftMs != null &&
+    ttftMs >= 2000 &&
+    ttftMs / streamingMs >= 15
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function resolveRequestSpeed(params: {
@@ -39,7 +53,7 @@ export function resolveRequestSpeed(params: {
       : params.ttftMs != null && params.streamingMs != null
         ? params.ttftMs + params.streamingMs
         : null;
-  const bufferedTail = isBufferedTailFlush(outTok, params.streamingMs, resolvedDurationMs);
+  const bufferedTail = isBufferedTailFlush(outTok, params.streamingMs, resolvedDurationMs, params.ttftMs);
   const isStreamed = Boolean(params.streamingMs != null && params.streamingMs >= 500 && outTok >= 20 && !bufferedTail);
   const tpsDurationMs = isStreamed ? (params.streamingMs ?? null) : resolvedDurationMs;
   const tps = outTok > 0 && tpsDurationMs != null && tpsDurationMs > 0 ? Number(((outTok * 1000) / tpsDurationMs).toFixed(1)) : null;

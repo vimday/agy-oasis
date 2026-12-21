@@ -181,6 +181,12 @@ export function createNativePageModule(
     const isDark = ctx.isDark();
     applyShadowScheme(mountHandle.host, isDark);
     mountHandle.container.setAttribute('data-oasis-scheme', isDark ? 'dark' : 'light');
+    const st = ctx.getState();
+    if (st.config.theme.applyToHost && st.compiledTheme?.tokens?.surfaces?.s1) {
+      mountHandle.host.style.setProperty('--oasis-s0', st.compiledTheme.tokens.surfaces.s1);
+    } else {
+      mountHandle.host.style.removeProperty('--oasis-s0');
+    }
     syncHostInsets(ctx);
     const effectiveSnapshot = getEffectiveSnapshot(ctx, isDark);
     render(

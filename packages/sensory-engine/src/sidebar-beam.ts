@@ -1,7 +1,8 @@
 import type { BeamPaletteKey, QuotaTone, SidebarBeamStyle } from './types.js';
 
 export const SIDEBAR_BEAM_PALETTES: Readonly<Record<BeamPaletteKey, readonly string[]>> = Object.freeze({
-  oasis: ['#3DB894', '#52CCBD', '#709EEB', '#3DB894'],
+  // Ready Player One OASIS signature: 2-tone Hologram Cyan <-> Astral Violet (restrained cosmic duality)
+  oasis: ['#22D3EE', '#38BDF8', '#A78BFA', '#818CF8', '#22D3EE'],
   gemini: ['#4285F4', '#9B72CB', '#EB4335', '#FA8C33', '#FABC05', '#34A853'],
   aurora: ['#29E09E', '#26BDFA', '#7561FA', '#DB70FA'],
   amber: ['#D97706', '#F59E0B', '#FCD34D', '#F59E0B'],
@@ -44,8 +45,9 @@ function formatStopVars(colors: readonly string[]): string {
 }
 
 /**
- * Generates pure-CSS GPU-composited Sidebar Running Beam stylesheet (`0` JS rAF loops).
- * Supports `sweep`, `pulse-inner`, `pulse-outside`, 6 palettes, and amber `waiting` override.
+ * Generates pure-CSS GPU-composited OASIS Orbital Running Beam stylesheet (`0` JS rAF loops).
+ * Ready Player One VR visor aesthetic: calm single-arc planetary orbit border, subtle holographic
+ * visor scanline sheen, restrained breathing telemetry rail, and soft horizon glow.
  */
 export function buildSidebarBeamStylesheet(): string {
   const paletteRules = (Object.entries(SIDEBAR_BEAM_PALETTES) as Array<[BeamPaletteKey, readonly string[]]>)
@@ -61,40 +63,51 @@ export function buildSidebarBeamStylesheet(): string {
   return `
 ${paletteRules}
 ${quotaRules}
-@keyframes oasis-sb-sweep{0%{transform:translate3d(-56%,0,0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate3d(104%,0,0);opacity:0}}
+@keyframes oasis-sb-rot{0%{transform:translate3d(-50%,-50%,0) rotate(0deg)}100%{transform:translate3d(-50%,-50%,0) rotate(360deg)}}
+@keyframes oasis-sb-sweep{0%{transform:translate3d(-58%,0,0);opacity:0}14%{opacity:1}86%{opacity:1}100%{transform:translate3d(106%,0,0);opacity:0}}
+@keyframes oasis-sb-sheen{0%{transform:translate3d(-170%,0,0) skewX(-20deg);opacity:0}16%{opacity:1}54%{opacity:.85}100%{transform:translate3d(340%,0,0) skewX(-20deg);opacity:0}}
+@keyframes oasis-sb-rail{0%,100%{transform:scaleY(.62);opacity:.48}50%{transform:scaleY(1.02);opacity:.92}}
+@keyframes oasis-sb-breath{0%,100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--oasis-sb-stop-1) 18%,transparent),0 0 12px -6px color-mix(in srgb,var(--oasis-sb-stop-2) 26%,transparent)}50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--oasis-sb-stop-2) 32%,transparent),0 0 18px -6px color-mix(in srgb,var(--oasis-sb-stop-1) 42%,transparent)}}
 @keyframes oasis-sb-hue{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
 @keyframes oasis-sb-p1{0%{transform:translate3d(-36%,-44%,0) scale(.78,.86);opacity:.08}24%{transform:translate3d(-8%,-46%,0) scale(1.2,1.1);opacity:.94}52%{transform:translate3d(26%,-40%,0) scale(.96,.94);opacity:.44}74%{transform:translate3d(12%,42%,0) scale(.76,.85);opacity:.06}100%{transform:translate3d(-36%,-44%,0) scale(.78,.86);opacity:.08}}
 @keyframes oasis-sb-p2{0%{transform:translate3d(38%,44%,0) scale(.76,.86);opacity:.07}28%{transform:translate3d(12%,46%,0) scale(1.22,1.12);opacity:.96}58%{transform:translate3d(-28%,42%,0) scale(1.02,.96);opacity:.48}80%{transform:translate3d(-12%,-42%,0) scale(.75,.85);opacity:.06}100%{transform:translate3d(38%,44%,0) scale(.76,.86);opacity:.07}}
 @keyframes oasis-sb-p3{0%{transform:translate3d(44%,-26%,0) scale(.78,.88);opacity:.06}22%{transform:translate3d(32%,-44%,0) scale(1.16,1.08);opacity:.92}46%{transform:translate3d(42%,32%,0) scale(.88,.94);opacity:.22}68%{transform:translate3d(-34%,44%,0) scale(1.18,1.1);opacity:.88}88%{transform:translate3d(-44%,-22%,0) scale(.8,.86);opacity:.12}100%{transform:translate3d(44%,-26%,0) scale(.78,.88);opacity:.06}}
-[data-oasis-sb-running="true"]{position:relative;isolation:isolate;border-radius:8px}
-html[data-oasis-sb-palette] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"],[data-oasis-sb-state="waiting"]{--oasis-sb-stop-0:#D97706;--oasis-sb-stop-1:#F59E0B;--oasis-sb-stop-2:#FCD34D;--oasis-sb-stop-3:#FCD34D;--oasis-sb-stop-4:#F59E0B;--oasis-sb-stop-5:#D97706}
+[data-oasis-sb-running="true"]{position:relative;isolation:isolate;border-radius:10px;animation:oasis-sb-breath calc(4s / var(--oasis-sb-beam-speed,1)) ease-in-out infinite}
+html[data-oasis-sb-palette] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"],[data-oasis-sb-state="waiting"]{--oasis-sb-stop-0:#D97706;--oasis-sb-stop-1:#F59E0B;--oasis-sb-stop-2:#FDE68A;--oasis-sb-stop-3:#F59E0B;--oasis-sb-stop-4:#D97706;--oasis-sb-stop-5:#D97706}
 .oasis-sb-beam-layer{position:absolute;inset:0;border-radius:inherit;pointer-events:none;overflow:hidden;z-index:20}
+.oasis-sb-orbit{position:absolute;inset:0;border-radius:inherit;padding:1.25px;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;opacity:.76}
+.dark .oasis-sb-orbit{opacity:.9}
+.oasis-sb-orbit-ring{position:absolute;left:50%;top:50%;width:max(340px,160%);aspect-ratio:1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0%,color-mix(in srgb,var(--oasis-sb-stop-0) 48%,transparent) 8%,var(--oasis-sb-stop-1) 17%,color-mix(in srgb,var(--oasis-sb-stop-0) 48%,#fff) 22%,var(--oasis-sb-stop-2) 30%,transparent 42%,transparent 58%,color-mix(in srgb,var(--oasis-sb-stop-2) 52%,transparent) 68%,var(--oasis-sb-stop-3) 76%,color-mix(in srgb,var(--oasis-sb-stop-0) 65%,transparent) 84%,transparent 94%);animation:oasis-sb-rot calc(3.2s / var(--oasis-sb-beam-speed,1)) linear infinite;will-change:transform}
+.oasis-sb-sheen-wrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.oasis-sb-sheen{position:absolute;top:-20%;bottom:-20%;left:0;width:36%;pointer-events:none;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--oasis-sb-stop-1) 12%,transparent) 32%,color-mix(in srgb,#fff 18%,var(--oasis-sb-stop-2)) 50%,color-mix(in srgb,var(--oasis-sb-stop-1) 12%,transparent) 68%,transparent 100%);opacity:.12;filter:blur(3px);animation:oasis-sb-sheen calc(4.2s / var(--oasis-sb-beam-speed,1)) cubic-bezier(.4,0,.2,1) infinite;will-change:transform,opacity}
+.dark .oasis-sb-sheen{opacity:.18;mix-blend-mode:screen}
+.oasis-sb-rail{position:absolute;left:1px;top:24%;bottom:24%;width:2px;border-radius:99px;pointer-events:none;background:linear-gradient(180deg,var(--oasis-sb-stop-0),var(--oasis-sb-stop-2));box-shadow:0 0 6px color-mix(in srgb,var(--oasis-sb-stop-2) 58%,transparent);transform-origin:center;animation:oasis-sb-rail calc(2.4s / var(--oasis-sb-beam-speed,1)) ease-in-out infinite;will-change:transform,opacity}
 .oasis-sb-beam-glow{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .oasis-sb-beam-border{position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;overflow:hidden;background:transparent;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .oasis-sb-fade{position:absolute;inset:0;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.42) 5%,#000 13%,#000 87%,rgba(0,0,0,.42) 95%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.42) 5%,#000 13%,#000 87%,rgba(0,0,0,.42) 95%,transparent 100%)}
-.oasis-sb-slide{position:absolute;inset:0;pointer-events:none;transform:translate3d(22%,0,0);opacity:.88;will-change:transform,opacity;animation:oasis-sb-sweep calc(2.8s / var(--oasis-sb-beam-speed,1)) linear infinite}
-.oasis-sb-plume,.oasis-sb-edge{position:absolute;left:0;background:linear-gradient(90deg,transparent 0%,var(--oasis-sb-stop-0) 12%,var(--oasis-sb-stop-1) 28%,var(--oasis-sb-stop-2) 44%,var(--oasis-sb-stop-3) 60%,var(--oasis-sb-stop-4) 76%,var(--oasis-sb-stop-5) 88%,transparent 100%)}
-.oasis-sb-plume{bottom:-9px;width:52%;min-width:96px;max-width:152px;height:18px;filter:blur(9px);opacity:.32}
-.oasis-sb-edge{bottom:-1.5px;width:56%;min-width:104px;max-width:160px;height:4px;filter:blur(.45px);opacity:.92}
-.dark .oasis-sb-plume{opacity:.48}
-.dark .oasis-sb-edge{opacity:.98}
+.oasis-sb-slide{position:absolute;inset:0;pointer-events:none;transform:translate3d(22%,0,0);opacity:.82;will-change:transform,opacity;animation:oasis-sb-sweep calc(3s / var(--oasis-sb-beam-speed,1)) linear infinite}
+.oasis-sb-plume,.oasis-sb-edge{position:absolute;left:0;background:linear-gradient(90deg,transparent 0%,var(--oasis-sb-stop-0) 14%,var(--oasis-sb-stop-1) 34%,var(--oasis-sb-stop-2) 50%,var(--oasis-sb-stop-3) 66%,var(--oasis-sb-stop-4) 86%,transparent 100%)}
+.oasis-sb-plume{bottom:-9px;width:52%;min-width:96px;max-width:152px;height:16px;filter:blur(9px);opacity:.22}
+.oasis-sb-edge{bottom:-1px;width:54%;min-width:100px;max-width:160px;height:3px;filter:blur(.4px);opacity:.78}
+.dark .oasis-sb-plume{opacity:.34}
+.dark .oasis-sb-edge{opacity:.88}
 .oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3{display:none}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-slide{transform:none;opacity:1;animation:oasis-sb-hue calc(10s / var(--oasis-sb-beam-speed,1)) linear infinite;will-change:filter}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide{animation:none;filter:none}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-beam-border .oasis-sb-fade,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-border .oasis-sb-fade{-webkit-mask-image:none;mask-image:none}
-html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-edge,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-edge{inset:0;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:saturate(1.35) brightness(.95);opacity:.96}
+html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-edge,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-edge{inset:0;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:saturate(1.25) brightness(.95);opacity:.9}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p1,html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p2,html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p3,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p1,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p2,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p3{display:block;position:absolute;inset:0;pointer-events:none;background:var(--oasis-spot-bg);will-change:transform,opacity}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p1,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p1{--oasis-spot-bg:radial-gradient(ellipse 32% 64% at 50% 50%,var(--oasis-sb-stop-0) 0%,color-mix(in srgb,var(--oasis-sb-stop-1) 46%,transparent) 42%,transparent 74%);animation:oasis-sb-p1 calc(4.1s / var(--oasis-sb-beam-speed,1)) ease-in-out infinite}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p2,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p2{--oasis-spot-bg:radial-gradient(ellipse 34% 64% at 50% 50%,var(--oasis-sb-stop-2) 0%,color-mix(in srgb,var(--oasis-sb-stop-3) 46%,transparent) 42%,transparent 74%);animation:oasis-sb-p2 calc(5.7s / var(--oasis-sb-beam-speed,1)) ease-in-out calc(-1.9s / var(--oasis-sb-beam-speed,1)) infinite}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p3,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p3{--oasis-spot-bg:radial-gradient(ellipse 30% 66% at 50% 50%,var(--oasis-sb-stop-4) 0%,color-mix(in srgb,var(--oasis-sb-stop-5) 46%,transparent) 42%,transparent 74%);animation:oasis-sb-p3 calc(7.3s / var(--oasis-sb-beam-speed,1)) ease-in-out calc(-3.8s / var(--oasis-sb-beam-speed,1)) infinite}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-beam-glow .oasis-sb-fade{-webkit-mask-image:linear-gradient(to bottom,#fff 0%,transparent 10px,transparent calc(100% - 10px),#fff 100%),linear-gradient(to right,#fff 0%,transparent 16px,transparent calc(100% - 16px),#fff 100%);mask-image:linear-gradient(to bottom,#fff 0%,transparent 10px,transparent calc(100% - 10px),#fff 100%),linear-gradient(to right,#fff 0%,transparent 16px,transparent calc(100% - 16px),#fff 100%)}
-html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-plume{inset:0;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:blur(7px) saturate(1.3);opacity:.32}
+html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-plume{inset:0;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:blur(7px) saturate(1.2);opacity:.28}
 html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"]{overflow:visible!important}
 html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-layer{overflow:visible;z-index:auto}
-html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-border{z-index:20}
-html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-glow{inset:-4px -3px;padding:4px 3px;border-radius:11px / 12px;overflow:visible;z-index:-1;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
-html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-plume{inset:4px 3px;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:blur(5px) saturate(1.25);opacity:.48}
-@media (prefers-reduced-motion:reduce){.oasis-sb-slide,.oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3{animation:none!important}}
+html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-border,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-orbit{z-index:20}
+html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-glow{inset:-4px -3px;padding:4px 3px;border-radius:12px;overflow:visible;z-index:-1;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-plume{inset:4px 3px;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:blur(5px) saturate(1.18);opacity:.42}
+@media (prefers-reduced-motion:reduce){[data-oasis-sb-running="true"],.oasis-sb-orbit-ring,.oasis-sb-sheen,.oasis-sb-rail,.oasis-sb-slide,.oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3{animation:none!important}}
 `;
 }
 
@@ -115,14 +128,16 @@ export class SidebarBeamController {
   }
 
   mount(config: SidebarBeamConfig): void {
+    const css = buildSidebarBeamStylesheet();
     if (!this.styleEl) {
       const existing = this.doc.getElementById(STYLE_ELEMENT_ID) as HTMLStyleElement | null;
       if (existing) {
+        existing.textContent = css;
         this.styleEl = existing;
       } else {
         const st = this.doc.createElement('style');
         st.id = STYLE_ELEMENT_ID;
-        st.textContent = buildSidebarBeamStylesheet();
+        st.textContent = css;
         (this.doc.head || this.doc.documentElement).appendChild(st);
         this.styleEl = st;
       }
@@ -148,7 +163,9 @@ export class SidebarBeamController {
     }
     row.setAttribute('data-oasis-sb-running', 'true');
     row.setAttribute('data-oasis-sb-state', state);
-    if (!row.querySelector('.oasis-sb-beam-layer')) {
+    const existing = row.querySelector('.oasis-sb-beam-layer');
+    if (!existing || !existing.querySelector('.oasis-sb-orbit-ring')) {
+      existing?.remove();
       row.appendChild(this.createBeamLayer());
     }
     this.decoratedRows.add(row);
@@ -181,6 +198,24 @@ export class SidebarBeamController {
     layer.className = 'oasis-sb-beam-layer';
     layer.setAttribute('aria-hidden', 'true');
     layer.setAttribute('data-oasis-root', 'sidebar-beam-layer');
+
+    const sheenWrap = this.doc.createElement('div');
+    sheenWrap.className = 'oasis-sb-sheen-wrap';
+    const sheen = this.doc.createElement('div');
+    sheen.className = 'oasis-sb-sheen';
+    sheenWrap.appendChild(sheen);
+    layer.appendChild(sheenWrap);
+
+    const rail = this.doc.createElement('div');
+    rail.className = 'oasis-sb-rail';
+    layer.appendChild(rail);
+
+    const orbit = this.doc.createElement('div');
+    orbit.className = 'oasis-sb-orbit';
+    const ring = this.doc.createElement('div');
+    ring.className = 'oasis-sb-orbit-ring';
+    orbit.appendChild(ring);
+    layer.appendChild(orbit);
 
     for (const [wrapCls, innerCls] of [
       ['oasis-sb-beam-glow', 'oasis-sb-plume'],

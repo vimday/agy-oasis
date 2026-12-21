@@ -153,8 +153,11 @@ describe('Oasis host interactions', () => {
   it('respects each HUD toggle, exact quota reset boundaries and short viewports', () => {
     const { state } = fixture();
     const hud = host.createFooterHudModule();
-    Object.assign(state.config.telemetry, { hudShowCtx: false, hudShowQuota: false, hudShowSpeed: false });
+    Object.assign(state.config.telemetry, { hudShowCtx: false, hudShowCache: false, hudShowQuota: false, hudShowSpeed: false });
     assert.equal(hud.shouldEnable(state), false);
+    state.config.telemetry.hudShowCache = true;
+    assert.equal(hud.shouldEnable(state), true);
+    state.config.telemetry.hudShowCache = false;
     state.config.telemetry.hudShowExportMd = true;
     assert.equal(hud.shouldEnable(state), true);
     state.config.telemetry.enabled = false;
@@ -256,12 +259,12 @@ describe('Oasis host interactions', () => {
         const ctx = runtime.getContext();
         ctx.toggleMute();
         const { sensory } = ctx.getState().config;
-        assert.equal(sensory.muted, scene === 'stage');
+        assert.equal(sensory.muted, scene !== 'zen');
         assert.equal(sensory.acousticEngine, 'felt');
         assert.equal(sensory.volume, 0);
         assert.equal(sensory.pianoMode, config.sensory.pianoMode);
         ctx.toggleMute();
-        assert.equal(ctx.getState().config.sensory.muted, scene !== 'stage');
+        assert.equal(ctx.getState().config.sensory.muted, scene === 'zen');
       } finally { runtime.teardownAll(); }
     }
   });
@@ -341,6 +344,7 @@ describe('Quick Controls', () => {
 
   it('matches Command Palette audio icon to mute/unmute state, uses adaptive landscape CSS vars, high-contrast heatmap, mode selection contrast, and localized boot HTML', async (t) => {
     const { state, ctx } = fixture('studio', 'en');
+    state.config.sensory.muted = true;
     const audioPaths = () => {
       const items = host.buildCommandPaletteItems(ctx);
       const view = palette.CommandPaletteView({
@@ -412,7 +416,7 @@ describe('Quick Controls', () => {
       const patch = { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'prelude-c' } };
       assert.ok(protocol.OasisConfigPatchSchema.safeParse(patch).success);
       track.run();
-      assert.deepEqual(calls, scene === 'stage' ? ['stop', patch, 'play'] : ['stop', patch]);
+      assert.deepEqual(calls, scene === 'zen' ? ['stop', patch] : ['stop', patch, 'play']);
       calls.length = 0;
       state.config.sensory.autoMuteOnMirror = true;
       state.isScreenMirrored = true;
@@ -536,16 +540,16 @@ describe('Quick Controls', () => {
         ]);
       } else if (scene === 'studio') {
         assert.deepEqual(calls, [
-          { sensory: { pianoMode: 'pulse' } },
+          { sensory: { pianoMode: 'melodyhop' } },
           { theme: { applyToHost: true, enabled: true } },
           { theme: { perimeterRingEnabled: false } },
           { sensory: { entityMode: 'companion' } },
         ]);
       } else {
-        assert.equal(calls[0].sensory.pianoMode, 'cyberrun');
+        assert.equal(calls[0].sensory.pianoMode, 'band');
         assert.deepEqual(calls[1], { sensory: { acousticEngine: 'kalimba' } });
         assert.deepEqual(calls[2], { sensory: { pianoTypingMode: 'keymap' } });
-        assert.deepEqual(calls[3], { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'antigravity' } });
+        assert.deepEqual(calls[3], { sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: 'gymnopedie' } });
       }
 
       state.config.theme.perimeterRingEnabled = !state.config.theme.perimeterRingEnabled;

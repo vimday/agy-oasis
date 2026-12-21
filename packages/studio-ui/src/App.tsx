@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { createOasisI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n';
+import { createStudioI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n/studio';
 import { oklchToRgb, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { createDefaultSnapshot, getStudioTransport } from './api-client.js';
 import { defaultRequests, defaultSessions, type RequestView, type SessionView } from './components/view-state.js';
@@ -7,6 +7,7 @@ import { AppearanceSession } from './components/AppearanceSession.js';
 import { AtelierTab } from './components/AtelierTab.js';
 import { CompanionTab } from './components/CompanionTab.js';
 import { DashboardTab } from './components/DashboardTab.js';
+import { getPowerDiagLabels } from './components/power-labels.js';
 import { IconClose, IconExpand, IconPane, OasisMark } from './components/Icons.js';
 import { PowerSettingsTab } from './components/PowerSettingsTab.js';
 import { useStageWrites } from './components/useStageWrites.js';
@@ -14,8 +15,9 @@ import { StageControlsTab } from './components/StageControlsTab.js';
 import { PageSearch, StudioNavigation } from './components/StudioNavigation.js';
 import { isSetting, resolvePage, STUDIO_DESTINATIONS, type SearchFeature, type StudioPage } from './navigation.js';
 import type { StudioHostActions, StudioTransport } from './transport.js';
-import type { StudioSectionId, StudioSnapshot } from './types.js';
+import type { StudioSectionId, StudioSnapshot, ThemeParams } from './types.js';
 import { SearchTarget, StudioTransportContext } from './studio-context.js';
+import { resolveStudioThemeState } from './studio-theme.js';
 import { useSidecarHostSync } from './useSidecarHostSync.js';
 
 export type TranslatorFn = (key: OasisMessageKey, fallback?: string, params?: Record<string, string | number>) => string;
@@ -46,6 +48,7 @@ export function OasisApp({
   const [local, setSnapshot] = useState<StudioSnapshot>(() => externalSnapshot ?? createDefaultSnapshot());
   const snapshot = source !== externalSnapshot && externalSnapshot ? externalSnapshot : local;
   const [preset, setPreset] = useState<{ id: ThemePresetId } | null>(null);
+  const [liveThemeDraft, setLiveThemeDraft] = useState<ThemeParams | null>(null);
   const [target, setTarget] = useState<SearchFeature | null>(null);
   useLayoutEffect(() => { if (target) setTarget(null); }, [target]);
   const search = useRef<HTMLInputElement>(null);
@@ -107,7 +110,7 @@ export function OasisApp({
   }, []);
 
   const effectiveLang = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null);
-  const i18n = useMemo(() => createOasisI18n(effectiveLang), [effectiveLang]);
+  const i18n = useMemo(() => createStudioI18n(effectiveLang), [effectiveLang]);
   const t: TranslatorFn = (key, fallback, params) => {
     const res = i18n.tOasis(key, params);
     if (res === key && fallback) {
@@ -117,15 +120,31 @@ export function OasisApp({
   };
   const applyLocalPatch = (patch: Partial<StudioSnapshot>) => setSnapshot((prev) => ({ ...prev, ...patch }));
   const stageWrites = useStageWrites(studioApi, snapshot, applyLocalPatch, t);
-  const hostDark = useSidecarHostSync({
+  const activeTheme = liveThemeDraft ?? snapshot.theme;
+  const sidecarThemeProbeRef = useRef(false);
+  const initialNativeDark = typeof (externalSnapshot?.hostAppearance ?? snapshot.hostAppearance)?.isDark === 'boolean'
+    ? Boolean((externalSnapshot?.hostAppearance ?? snapshot.hostAppearance)?.isDark)
+    : sidecarThemeProbeRef.current;
+  const studioTheme = useMemo(
+    () => resolveStudioThemeState(activeTheme, initialNativeDark),
+    [activeTheme, initialNativeDark],
+  );
+  const nativeDark = useSidecarHostSync({
     enabled: !full && externalSnapshot === undefined,
     transport: studioApi,
     effectiveLang,
     hostAppearance: externalSnapshot?.hostAppearance ?? snapshot.hostAppearance,
+    studioTheme,
     onPatch: applyLocalPatch,
     onConnected: setOnline,
     onWorkspaces: setWorkspaces,
   });
+  sidecarThemeProbeRef.current = nativeDark;
+  const resolvedTheme = useMemo(
+    () => (nativeDark === initialNativeDark ? studioTheme : resolveStudioThemeState(activeTheme, nativeDark)),
+    [nativeDark, initialNativeDark, studioTheme, activeTheme],
+  );
+  const effectiveDark = resolvedTheme.isDark;
   const flashNotice = (msg: string) => {
     setNotice(msg);
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -141,9 +160,9 @@ export function OasisApp({
     }
   };
   const accentRgb = useMemo((): readonly [number, number, number] => {
-    const rgb = oklchToRgb({ l: hostDark ? 0.72 : 0.52, c: snapshot.theme.chroma, h: snapshot.theme.hue });
+    const rgb = oklchToRgb({ l: effectiveDark ? 0.72 : 0.52, c: activeTheme.chroma, h: activeTheme.hue });
     return [rgb.r, rgb.g, rgb.b];
-  }, [hostDark, snapshot.theme.chroma, snapshot.theme.hue]);
+  }, [effectiveDark, activeTheme.chroma, activeTheme.hue]);
 
   const revealPreset = (id: ThemePresetId) => {
     setPreset({ id });
@@ -185,7 +204,10 @@ export function OasisApp({
           e.preventDefault();
           search.current?.focus();
         }} data-layout={layoutMode} data-mode={stageWrites.snapshot.scene}
-          data-native={String(!snapshot.theme.applyToHost)} data-oasis-scheme={hostDark ? 'dark' : 'light'} lang={effectiveLang}>
+          data-native={String(!resolvedTheme.applyToHost)}
+          data-oasis-theme={resolvedTheme.applyToHost ? resolvedTheme.preset : undefined}
+          data-oasis-scheme={effectiveDark ? 'dark' : 'light'}
+          style={resolvedTheme.applyToHost ? resolvedTheme.vars : undefined} lang={effectiveLang}>
           <StudioNavigation mode={stageWrites.snapshot.scene} page={page} navigate={navigate} t={t} />
           <header class="oasis-header">
             <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
@@ -209,11 +231,23 @@ export function OasisApp({
           <main class="oasis-main" ref={main} tabIndex={-1} aria-label={title} data-section={page}>
             <SearchTarget.Provider value={target}>
               <div class="oasis-page" key={page}>
+                {connected && snapshot.health.daemonPid > 0 && (!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false)) && (
+                  <div class="oasis-toast-bar" role="status">
+                    <span>
+                      {snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false
+                        ? `${t('oasis.power.proxy', 'Non-TUN Proxy')} · ${t('oasis.power.pendingRelaunch', 'Pending Relaunch')}`
+                        : `CDP · ${t('oasis.power.pendingRelaunch', 'Pending Relaunch')}`}
+                    </span>
+                    <button type="button" class="oasis-btn sm primary" onClick={() => void studioApi.relaunch().then((r) => flashNotice(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked'))).catch((e) => flashNotice(e instanceof Error ? e.message : t('oasis.power.relaunchFailed', 'Relaunch failed')))}>
+                      {snapshot.proxy.enabled ? t('oasis.power.proxyRelaunch', 'Relaunch with Proxy') : getPowerDiagLabels(effectiveLang).relaunchCdp}
+                    </button>
+                  </div>
+                )}
                 {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
-                {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={hostDark} accentRgb={accentRgb} hostActions={hostActions} />}
+                {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={effectiveDark} accentRgb={accentRgb} hostActions={hostActions} />}
                 {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} />}
-                {page === 'atelier' && <AtelierTab {...props} isDark={hostDark} revealPreset={preset} onRevealed={() => setPreset(null)} />}
-                {page === 'stage' && <StageControlsTab t={t} writes={stageWrites} isDark={hostDark} />}
+                {page === 'atelier' && <AtelierTab {...props} isDark={effectiveDark} revealPreset={preset} onRevealed={() => setPreset(null)} onLiveTheme={setLiveThemeDraft} />}
+                {page === 'stage' && <StageControlsTab t={t} writes={stageWrites} isDark={effectiveDark} />}
                 {isSetting(page) && <PowerSettingsTab {...props} section={page} />}
               </div>
             </SearchTarget.Provider>

@@ -4,6 +4,9 @@ const daemon = await startSidecarDaemon({
   enableCdp: process.env.AGY_OASIS_DISABLE_CDP !== '1',
   enableTelemetryScan: process.env.AGY_OASIS_DISABLE_TELEMETRY !== '1',
   enableBackgroundTimers: process.env.AGY_OASIS_DISABLE_TIMERS !== '1',
+  enableAutoBootstrap: process.env.AGY_OASIS_NO_AUTO_RELAUNCH !== '1',
+  enforceSingleton: true,
+  onSuperseded: () => process.exit(0),
 });
 
 let shuttingDown = false;

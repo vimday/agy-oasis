@@ -18,6 +18,7 @@ find_node() {
     candidates+=("$(command -v node)")
   fi
   candidates+=(
+    "/Applications/Antigravity.app/Contents/Resources/bin/agy-node"
     "/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node"
     "${HOME}/.gemini/antigravity/bin/agy-node"
     "/usr/local/bin/agy-node"
@@ -111,6 +112,34 @@ stop_running_daemon() {
       ' "${info}" 2>/dev/null || true
     fi
   done
+  # Also retire any orphaned Oasis Sidecar daemons (e.g. previous instances whose parent exited)
+  # by matching children running our plugin's OasisAudioCompanion and stopping their parent sidecars.
+  "${NODE_BIN}" -e '
+    const { execFileSync } = require("node:child_process");
+    const dest = process.argv[1];
+    try {
+      const out = execFileSync("/bin/ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8" });
+      const rows = out.split(/\r?\n/).map((l) => {
+        const m = /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(l);
+        return m ? { pid: Number(m[1]), ppid: Number(m[2]), cmd: m[3] } : null;
+      }).filter(Boolean);
+      const byPid = new Map(rows.map((r) => [r.pid, r]));
+      const sidecarPids = new Set();
+      for (const r of rows) {
+        if (r.cmd.includes(dest + "/bin/OasisAudioCompanion")) {
+          const parent = byPid.get(r.ppid);
+          if (parent && /\bnode\b/.test(parent.cmd) && /\bmain\.mjs\b/.test(parent.cmd)) sidecarPids.add(parent.pid);
+        } else if (r.cmd.includes(dest + "/sidecars/oasis/main.mjs")) {
+          sidecarPids.add(r.pid);
+        }
+      }
+      for (const pid of sidecarPids) {
+        if (pid !== process.pid && pid !== process.ppid) {
+          try { process.kill(pid, "SIGTERM"); } catch {}
+        }
+      }
+    } catch {}
+  ' "${PLUGIN_DEST}" 2>/dev/null || true
 }
 
 mkdir -p "${OASIS_HOME}" "${OASIS_HOME}/packs" "${OASIS_HOME}/staging" "$(dirname "${PLUGIN_DEST}")" "${BIN_DIR}"
@@ -208,6 +237,10 @@ if mv "${STAGE_DIR}" "${PLUGIN_DEST}"; then
     printf '#!/usr/bin/env sh\nexec "%s" "%s" "$@"\n' "${NODE_BIN}" "${PLUGIN_DEST}/dist/agy-oasis.mjs" > "${BIN_DIR}/agy-oasis"
     chmod 0755 "${BIN_DIR}/agy-oasis"
     echo "[agy-oasis] Installed CLI wrapper: ${BIN_DIR}/agy-oasis -> ${NODE_BIN} ${PLUGIN_DEST}/dist/agy-oasis.mjs"
+    if command -v agy >/dev/null 2>&1 || [[ -d "${AGY_CLI_HOME:-${HOME}/.gemini/antigravity-cli}" ]]; then
+      "${NODE_BIN}" "${PLUGIN_DEST}/dist/agy-oasis.mjs" theme cli-sync >/dev/null 2>&1 && \
+        echo "[agy-oasis] Synced 14 OKLCH themes + Oasis Current to agy CLI (/theme)" || true
+    fi
     case ":${PATH:-}:" in
       *":${BIN_DIR}:"*) ;;
       *)

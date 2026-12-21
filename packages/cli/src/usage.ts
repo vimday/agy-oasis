@@ -74,9 +74,9 @@ const commands: Record<string, Command> = {
     ].join('\n'),
   },
   theme: {
-    group: 'Customize', description: 'List presets or change the host theme', argument: 'option', flags: json,
-    choices: ['list', 'host-on', 'host-off', ...ThemePresetIdSchema.options],
-    details: 'Run theme list to see presets. Selecting one preserves your host setting.\nUse host-on to apply it to Antigravity or host-off to restore native styling.',
+    group: 'Customize', description: 'List presets, change host theme, or sync agy CLI themes', argument: 'option', flags: json,
+    choices: ['list', 'host-on', 'host-off', 'cli-sync', ...ThemePresetIdSchema.options],
+    details: 'Run theme list to see presets. Selecting one preserves your host setting.\nUse host-on to apply it to Antigravity, host-off to restore native styling, or cli-sync to export all 14 themes to agy CLI.',
   },
   locale: {
     group: 'Customize', description: 'Choose the interface language', argument: 'language', flags: json,

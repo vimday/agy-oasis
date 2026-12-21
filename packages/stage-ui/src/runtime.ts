@@ -32,21 +32,14 @@ export class StageRuntime {
   readonly floating: FloatingLayerManager;
   readonly bridge: StageBridge;
 
-  private readonly toastCtrl: OasisToastController;
-  private readonly modules: StageHostModule[] = [];
-  private readonly mounted = new Set<string>();
-  private readonly moduleErrors: Record<string, string> = {};
+  private readonly toastCtrl: OasisToastController; private readonly modules: StageHostModule[] = [];
+  private readonly mounted = new Set<string>(); private readonly moduleErrors: Record<string, string> = {};
   private readonly hostHandles: HostThemeLocaleHandles = { themeHandle: null, lastThemeHash: '', domTranslator: null };
-  private readonly runtimeCtx: StageRuntimeContext;
-  private state: StageState;
-  private sharedMO: MutationObserver | null = null;
-  private moTimer: ReturnType<typeof setTimeout> | null = null;
-  private cardRO: ResizeObserver | null = null;
-  private observedCard: HTMLElement | null = null;
-  private observedParent: HTMLElement | null = null;
-  private resizeRaf: number | null = null;
-  private readonly i18n: OasisI18n;
-  private parsedOverlay: CustomI18nOverlay | null = null;
+  private readonly runtimeCtx: StageRuntimeContext; private state: StageState;
+  private sharedMO: MutationObserver | null = null; private moTimer: ReturnType<typeof setTimeout> | null = null;
+  private cardRO: ResizeObserver | null = null; private observedCard: HTMLElement | null = null;
+  private observedParent: HTMLElement | null = null; private resizeRaf: number | null = null;
+  private readonly i18n: OasisI18n; private parsedOverlay: CustomI18nOverlay | null = null;
   private lastCascadeId = '';
   private popoverController: { toggle: (anchor?: HTMLElement | null) => void; isOpen: () => boolean } | null = null;
   private commandPaletteController: { toggle: (initialQuery?: string) => void; isOpen: () => boolean } | null = null;
@@ -54,11 +47,9 @@ export class StageRuntime {
   private promptEnhanceHandler: (() => Promise<void>) | null = null;
   private melodyPreviewer: { preview: (trackId?: PianoMelodyTrack) => void; stop: () => void; isPreviewing: () => boolean; getProgress: () => MelodyProgress } | null = null;
   private unsubPolarity: (() => void) | null = null;
-  private lastResolvedDark: boolean | null = null;
-  private lastEffectiveLang: LocaleId | '' = '';
-  private lastAppearanceSig = '';
-  private exportBusy = false;
-  private disposed = false;
+  private lastResolvedDark: boolean | null = null; private lastEffectiveLang: LocaleId | '' = '';
+  private lastAppearanceSig = ''; private cachedNativeVars: Record<string, string> = {};
+  private exportBusy = false; private disposed = false;
 
   constructor(initialState: StageState, bridge: StageBridge = {}, doc: Document = document, win: Window = window) {
     this.doc = doc; this.win = win; this.bridge = bridge; this.state = initialState;
@@ -145,6 +136,7 @@ export class StageRuntime {
       doc: this.doc, win: this.win, clock: this.clock, anchors: this.anchors, floating: this.floating, bridge: this.bridge,
       getState: () => this.state,
       t: (keyOrText, params) => this.i18n.t(keyOrText, params),
+      getLocale: () => this.i18n.locale,
       isDark: () => resolveStageIsDark(this.state, this.doc, this.win),
       toast: (msg, tone, dur, act) => this.showToast(msg, tone, dur, act),
       syncPartial: (patch) => this.sync(patch),
@@ -296,11 +288,14 @@ export class StageRuntime {
 
   private reportNativeAppearance(): void {
     if (!this.bridge.rpc) return;
-    const ap = readNativeHostAppearance(this.doc, this.win, Boolean(this.state.config.theme.applyToHost), Boolean(this.hostHandles.domTranslator));
-    const sig = JSON.stringify(ap);
+    const applyToHost = Boolean(this.state.config.theme.applyToHost);
+    const ap = readNativeHostAppearance(this.doc, this.win, applyToHost, Boolean(this.hostHandles.domTranslator));
+    if (!applyToHost && Object.keys(ap.vars).length > 0) this.cachedNativeVars = ap.vars;
+    const payload = applyToHost && !Object.keys(ap.vars).length ? { ...ap, vars: this.cachedNativeVars } : ap;
+    const sig = JSON.stringify(payload);
     if (sig === this.lastAppearanceSig) return;
     this.lastAppearanceSig = sig;
-    void this.bridge.rpc('host.reportAppearance', ap).catch(() => {});
+    void this.bridge.rpc('host.reportAppearance', payload).catch(() => {});
   }
 
   private readonly onPolarityChange = (): void => {
@@ -340,7 +335,10 @@ export class StageRuntime {
   private readonly onNavigationChange = (): void => { if (this.disposed) return; this.floating.closeAll(false); this.runRemountPass(); };
   private readonly onGlobalKeydown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') { if (this.nativePageController?.isOpen()) { e.preventDefault(); this.commandPaletteController?.toggle(); } return; }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') {
+      if (this.nativePageController?.isOpen()) { e.preventDefault(); this.commandPaletteController?.toggle(); }
+      return;
+    }
     if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyO') { e.preventDefault(); this.popoverController?.toggle(null); }
     else if (e.code === 'KeyK') { e.preventDefault(); this.commandPaletteController?.toggle(); }

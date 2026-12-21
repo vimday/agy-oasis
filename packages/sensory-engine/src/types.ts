@@ -140,4 +140,5 @@ export interface PianoRenderConfig {
   paletteOverride?: PianoPalette;
   aiWorking?: boolean;
   orbMode?: string;
+  locale?: string;
 }

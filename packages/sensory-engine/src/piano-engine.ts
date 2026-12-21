@@ -2,35 +2,25 @@ import type { OasisMotionClock } from './motion-clock.js';
 import { resolvePianoPalette } from './piano-palettes.js';
 import { PianoPhysicsEngine } from './piano-physics.js';
 import {
-  PAD_X,
-  PIANO_CANVAS_HEIGHT,
-  type PianoKeyHit,
-  draw3DPiano,
-  drawHorizonPulse,
-  drawRippleSpectrum,
-  hexToRgb,
-  hitTestPianoKey,
+  PAD_X, PIANO_CANVAS_HEIGHT, type PianoKeyHit,
+  draw3DPiano, drawHorizonPulse, drawRippleSpectrum, hexToRgb, hitTestPianoKey,
 } from './piano-renderer.js';
+import { BAND_HEIGHT, type BandAction, drawBandStage } from './band-renderer.js';
 import { type CyberRunAction, drawCyberRunStage } from './cyberrun-renderer.js';
+import { DUEL_HEIGHT, type DuelAction, drawDuelStage } from './duel-renderer.js';
+import { MELODYHOP_HEIGHT, type MelodyHopAction, drawMelodyHopStage } from './melodyhop-renderer.js';
 import { drawCyberpunkStage, drawSpacewalkStage } from './stage-vibes-renderer.js';
 import type { PianoRenderConfig, VisualizerPulseEvent } from './types.js';
 
 export type { PianoRenderConfig } from './types.js';
-
 export {
-  PAD_X,
-  PIANO_CANVAS_HEIGHT,
-  PIANO_KEYBED_HEIGHT,
-  PIANO_KEYBED_TOP,
-  draw3DPiano,
-  hitTestPianoKey,
-  rgbTriplet,
-  type PianoKeyHit,
+  PAD_X, PIANO_CANVAS_HEIGHT, PIANO_KEYBED_HEIGHT, PIANO_KEYBED_TOP,
+  draw3DPiano, hitTestPianoKey, rgbTriplet, type PianoKeyHit,
 } from './piano-renderer.js';
 
 export interface PianoPointerOptions {
   onKeyStrike?: (hit: PianoKeyHit, pulse: VisualizerPulseEvent) => void;
-  onRunnerAction?: (action: CyberRunAction, xRatio: number) => void;
+  onRunnerAction?: (action: CyberRunAction | MelodyHopAction | BandAction | DuelAction, xRatio: number, midi?: number, bonusMidi?: number) => void;
   onDragEnd?: () => void;
 }
 
@@ -85,7 +75,7 @@ export class PianoVisualizerEngine {
     this.animating = false;
     this.lastPhysicsAt = 0;
     this.lastStaticSig = '';
-    this.physics.cyberrun.setAiWorking(false);
+    this.physics.cyberrun.setAiWorking(false); this.physics.melodyhop.setAiWorking(false); this.physics.band.setAiWorking(false); this.physics.duel.setAiWorking(false);
     this.physics.reset();
     this.clearCanvas();
     this.canvas = null;
@@ -106,6 +96,8 @@ export class PianoVisualizerEngine {
     if (!canvas) return () => {};
 
     let activePointerId: number | null = null;
+    let activeGlidePointerId: number | null = null;
+    let lastGlideSlot = -1;
     let lastKeySig = '';
 
     const strikeFromEvent = (e: PointerEvent, intensity: number): boolean => {
@@ -129,20 +121,35 @@ export class PianoVisualizerEngine {
       return true;
     };
 
+    const toXRatio = (e: PointerEvent): number | null => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      return Math.max(0.03, Math.min(0.97, (e.clientX - rect.left - this.padX) / Math.max(1, rect.width - this.padX * 2)));
+    };
+
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0 || this.config.muted) return;
-      if (this.config.mode === 'cyberrun') {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const usableW = Math.max(1, rect.width - this.padX * 2);
-        const xRatio = Math.max(0, Math.min(1, (e.clientX - rect.left - this.padX) / usableW));
+      if (this.config.mode === 'cyberrun' || this.config.mode === 'melodyhop' || this.config.mode === 'band' || this.config.mode === 'duel') {
+        const xRatio = toXRatio(e);
+        if (xRatio === null) return;
         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
         this.physics.lastPulseAt = nowMs;
-        const action = this.physics.cyberrun.triggerPointer(xRatio, nowMs);
-        this.wakeAndDraw(nowMs);
-        opts.onRunnerAction?.(action, xRatio);
-        e.preventDefault();
-        e.stopPropagation();
+        if (this.config.mode === 'melodyhop') {
+          const hit = this.physics.melodyhop.triggerPointer(xRatio, nowMs, false);
+          this.wakeAndDraw(nowMs);
+          opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
+          activeGlidePointerId = e.pointerId; lastGlideSlot = Math.min(8, Math.floor(xRatio * 9));
+          try { canvas.setPointerCapture?.(e.pointerId); } catch {}
+        } else if (this.config.mode === 'band' || this.config.mode === 'duel') {
+          const hit = this.config.mode === 'band' ? this.physics.band.triggerPointer(xRatio, nowMs) : this.physics.duel.triggerPointer(xRatio, nowMs);
+          this.wakeAndDraw(nowMs);
+          opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
+        } else {
+          const action = this.physics.cyberrun.triggerPointer(xRatio, nowMs);
+          this.wakeAndDraw(nowMs);
+          opts.onRunnerAction?.(action, xRatio);
+        }
+        e.preventDefault(); e.stopPropagation();
         return;
       }
       if (this.config.mode !== 'piano') return;
@@ -150,33 +157,40 @@ export class PianoVisualizerEngine {
       if (!strikeFromEvent(e, 0.96)) return;
       activePointerId = e.pointerId;
       try { canvas.setPointerCapture?.(e.pointerId); } catch {}
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
     };
 
     const onMove = (e: PointerEvent) => {
-      if (activePointerId === null || e.pointerId !== activePointerId) return;
-      strikeFromEvent(e, 0.84);
+      if (activeGlidePointerId !== null && e.pointerId === activeGlidePointerId && this.config.mode === 'melodyhop' && !this.config.muted) {
+        const xRatio = toXRatio(e);
+        if (xRatio === null) return;
+        const slot = Math.min(8, Math.floor(xRatio * 9));
+        if (slot === lastGlideSlot) return;
+        lastGlideSlot = slot;
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        this.physics.lastPulseAt = nowMs;
+        const hit = this.physics.melodyhop.triggerPointer(xRatio, nowMs, true);
+        this.wakeAndDraw(nowMs);
+        opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
+        return;
+      }
+      if (activePointerId !== null && e.pointerId === activePointerId) strikeFromEvent(e, 0.84);
     };
 
     const onEnd = (e: PointerEvent) => {
-      if (activePointerId === null || e.pointerId !== activePointerId) return;
-      activePointerId = null;
-      lastKeySig = '';
+      if (activeGlidePointerId !== null && e.pointerId === activeGlidePointerId) {
+        activeGlidePointerId = null; lastGlideSlot = -1;
+      } else if (activePointerId !== null && e.pointerId === activePointerId) {
+        activePointerId = null; lastKeySig = '';
+      } else return;
       try { canvas.releasePointerCapture?.(e.pointerId); } catch {}
       opts.onDragEnd?.();
     };
 
-    canvas.addEventListener('pointerdown', onDown);
-    canvas.addEventListener('pointermove', onMove);
-    canvas.addEventListener('pointerup', onEnd);
-    canvas.addEventListener('pointercancel', onEnd);
-
+    const events = [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onEnd], ['pointercancel', onEnd]] as const;
+    for (const [ev, fn] of events) canvas.addEventListener(ev, fn);
     const unbind = () => {
-      canvas.removeEventListener('pointerdown', onDown);
-      canvas.removeEventListener('pointermove', onMove);
-      canvas.removeEventListener('pointerup', onEnd);
-      canvas.removeEventListener('pointercancel', onEnd);
+      for (const [ev, fn] of events) canvas.removeEventListener(ev, fn);
       if (this.unbindPointer === unbind) this.unbindPointer = null;
     };
     this.unbindPointer = unbind;
@@ -185,37 +199,36 @@ export class PianoVisualizerEngine {
 
   clearCanvas(): void {
     if (!this.canvas || !this.ctx) return;
-    this.ctx.save();
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.ctx.restore();
-    this.lastStaticSig = '';
+    this.ctx.restore(); this.lastStaticSig = '';
+  }
+
+  private activeCanvasHeight(): number {
+    return this.config.mode === 'melodyhop' ? MELODYHOP_HEIGHT : this.config.mode === 'band' ? BAND_HEIGHT : this.config.mode === 'duel' ? DUEL_HEIGHT : PIANO_CANVAS_HEIGHT;
   }
 
   updateConfig(next: Partial<PianoRenderConfig>): void {
-    const prevWorking = Boolean(this.config.aiWorking);
-    this.config = { ...this.config, ...next };
+    const prevWorking = Boolean(this.config.aiWorking), prevHeight = this.activeCanvasHeight();
+    this.config = { ...this.config, ...next }; if (next.locale !== undefined) this.physics.band.setLocale(next.locale);
+    if (this.activeCanvasHeight() !== prevHeight && this.canvas) this.syncSize(this.widthCss, this.padX);
     if (this.config.mode === 'off' || this.config.muted) {
-      this.physics.cyberrun.setAiWorking(false);
-      this.animating = false;
-      this.lastPhysicsAt = 0;
-      this.clock.sleep(this.subId);
-      this.physics.reset();
-      this.clearCanvas();
+      this.physics.cyberrun.setAiWorking(false); this.physics.melodyhop.setAiWorking(false); this.physics.band.setAiWorking(false); this.physics.duel.setAiWorking(false);
+      this.animating = false; this.lastPhysicsAt = 0; this.clock.sleep(this.subId); this.physics.reset(); this.clearCanvas();
       return;
     }
-    if (this.config.mode === 'cyberrun') {
+    const m = this.config.mode;
+    if (m === 'cyberrun' || m === 'melodyhop' || m === 'band' || m === 'duel') {
       const active = Boolean(this.config.aiWorking);
-      this.physics.cyberrun.setAiWorking(active, this.config.orbMode);
+      this.physics.cyberrun.setAiWorking(m === 'cyberrun' && active, this.config.orbMode);
+      this.physics.melodyhop.setAiWorking(m === 'melodyhop' && active, this.config.orbMode);
+      this.physics.band.setAiWorking(m === 'band' && active, this.config.orbMode);
+      this.physics.duel.setAiWorking(m === 'duel' && active, this.config.orbMode);
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (active && !this.animating) {
-        this.physics.lastPulseAt = nowMs;
-        this.wakeAndDraw(nowMs);
-        return;
-      }
+      if (active && !this.animating) { this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return; }
       if (!active && prevWorking) this.physics.lastPulseAt = nowMs;
     } else if (prevWorking) {
-      this.physics.cyberrun.setAiWorking(false);
+      this.physics.cyberrun.setAiWorking(false); this.physics.melodyhop.setAiWorking(false); this.physics.band.setAiWorking(false); this.physics.duel.setAiWorking(false);
     }
     if (!this.animating) this.drawIfDirty(false);
   }
@@ -226,19 +239,14 @@ export class PianoVisualizerEngine {
     this.widthCss = w;
     if (typeof padX === 'number' && Number.isFinite(padX)) {
       const nextPad = Math.max(12, Math.round(padX));
-      if (nextPad !== this.padX) {
-        this.padX = nextPad;
-        this.lastStaticSig = '';
-      }
+      if (nextPad !== this.padX) { this.padX = nextPad; this.lastStaticSig = ''; }
     }
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
-    const targetW = Math.round(w * dpr);
-    const targetH = Math.round(PIANO_CANVAS_HEIGHT * dpr);
+    const canvasH = this.activeCanvasHeight();
+    const targetW = Math.round(w * dpr), targetH = Math.round(canvasH * dpr);
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
-      this.canvas.width = targetW;
-      this.canvas.height = targetH;
-      this.canvas.style.width = `${w}px`;
-      this.canvas.style.height = `${PIANO_CANVAS_HEIGHT}px`;
+      this.canvas.width = targetW; this.canvas.height = targetH;
+      this.canvas.style.width = `${w}px`; this.canvas.style.height = `${canvasH}px`;
       this.lastStaticSig = '';
     }
   }
@@ -251,9 +259,13 @@ export class PianoVisualizerEngine {
   }
 
   triggerHookEvent(mood: string, caption?: string, nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()): void {
-    if (this.config.mode !== 'cyberrun' || this.config.muted) return;
+    const m = this.config.mode;
+    if ((m !== 'cyberrun' && m !== 'melodyhop' && m !== 'band' && m !== 'duel') || this.config.muted) return;
     this.physics.lastPulseAt = nowMs;
-    this.physics.cyberrun.triggerHookEvent(mood, caption, nowMs);
+    if (m === 'melodyhop') this.physics.melodyhop.triggerHookEvent(mood, caption, nowMs);
+    else if (m === 'band') this.physics.band.triggerHookEvent(mood, caption, nowMs);
+    else if (m === 'duel') this.physics.duel.triggerHookEvent(mood, caption, nowMs);
+    else this.physics.cyberrun.triggerHookEvent(mood, caption, nowMs);
     this.wakeAndDraw(nowMs);
   }
 
@@ -284,30 +296,26 @@ export class PianoVisualizerEngine {
       return;
     }
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+    const canvasH = this.activeCanvasHeight();
     const w = this.canvas.width / dpr;
     const ctx = this.ctx;
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, w, PIANO_CANVAS_HEIGHT);
+    ctx.clearRect(0, 0, w, canvasH);
 
-    const warn = this.config.contextPct >= 80;
-    const rgb: [number, number, number] = warn ? [217, 119, 6] : hexToRgb(this.config.accentHex);
-
-    if (this.config.mode === 'piano') {
-      const pal = this.config.paletteOverride ?? resolvePianoPalette(this.config.themeSlug, this.config.isDark);
-      draw3DPiano(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, pal, this.padX, this.config.isDark);
-    } else if (this.config.mode === 'spectrum') {
-      drawRippleSpectrum(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, rgb, this.config.isDark, this.padX);
-    } else if (this.config.mode === 'pulse') {
-      drawHorizonPulse(ctx, this.physics, w, PIANO_CANVAS_HEIGHT, rgb, this.config.isDark, this.padX);
-    } else if (this.config.mode === 'spacewalk') {
-      drawSpacewalkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
-    } else if (this.config.mode === 'cyberpunk') {
-      drawCyberpunkStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.vibes, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
-    } else if (this.config.mode === 'cyberrun') {
-      drawCyberRunStage(ctx, w, PIANO_CANVAS_HEIGHT, this.padX, this.physics.cyberrun, this.config.isDark, warn ? '#D97706' : this.config.accentHex);
-    }
+    const rgb: [number, number, number] = hexToRgb(this.config.accentHex);
+    const accent = this.config.accentHex;
+    const mode = this.config.mode;
+    if (mode === 'piano') draw3DPiano(ctx, this.physics, w, canvasH, this.config.paletteOverride ?? resolvePianoPalette(this.config.themeSlug, this.config.isDark), this.padX, this.config.isDark);
+    else if (mode === 'spectrum') drawRippleSpectrum(ctx, this.physics, w, canvasH, rgb, this.config.isDark, this.padX);
+    else if (mode === 'pulse') drawHorizonPulse(ctx, this.physics, w, canvasH, rgb, this.config.isDark, this.padX);
+    else if (mode === 'spacewalk') drawSpacewalkStage(ctx, w, canvasH, this.padX, this.physics.vibes, this.config.isDark, accent);
+    else if (mode === 'cyberpunk') drawCyberpunkStage(ctx, w, canvasH, this.padX, this.physics.vibes, this.config.isDark, accent);
+    else if (mode === 'melodyhop') drawMelodyHopStage(ctx, w, canvasH, this.padX, this.physics.melodyhop, this.config.isDark, accent);
+    else if (mode === 'band') drawBandStage(ctx, w, canvasH, this.padX, this.physics.band, this.config.isDark, accent);
+    else if (mode === 'duel') drawDuelStage(ctx, w, canvasH, this.padX, this.physics.duel, this.config.isDark, accent);
+    else if (mode === 'cyberrun') drawCyberRunStage(ctx, w, canvasH, this.padX, this.physics.cyberrun, this.config.isDark, accent);
 
     ctx.restore();
     this.lastStaticSig = this.computeStaticSig();
@@ -336,8 +344,7 @@ export class PianoVisualizerEngine {
 
   private computeStaticSig(): string {
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
-    const warn = this.config.contextPct >= 80 ? '1' : '0';
     const palKey = this.config.paletteOverride?.chassis ?? this.config.themeSlug;
-    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${warn}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}`;
+    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}`;
   }
 }

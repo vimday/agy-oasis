@@ -14,6 +14,7 @@ import {
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager } from '@agy-oasis/store';
 import { readActiveDebugPort, resolveDevToolsPortFile } from '@agy-oasis/host-bridge';
+import { OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
 import { readLiveServerInfo } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
@@ -96,6 +97,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
 
     const verbose = flags.has('--verbose') || flags.has('-V') || flags.has('-v');
     const diagnostics = verbose || flags.has('--json') ? await fetchLiveDiagnostics(live) : null;
+    const agyCliPath = resolveAgyBinaryPath(undefined, env);
+    const lsEndpoint = resolveLanguageServerEndpoint(env);
+    const cachedQuota = new OfficialQuotaService({ db, env, binaryPath: null, lsQuotaFetcher: null }).getLatest();
     const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
     let spoolBytes = 0;
     try { spoolBytes = existsSync(paths.spoolPath) ? statSync(paths.spoolPath).size : 0; } catch {}
@@ -114,6 +118,12 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       hooksSockReady,
       spoolBytes,
       cdpDebugPort: cdpPort,
+      agyCliAvailable: Boolean(agyCliPath),
+      agyCliPath,
+      lsQuotaAvailable: Boolean(lsEndpoint),
+      quotaSource: cachedQuota?.source ?? 'unavailable',
+      quota5hPct: cachedQuota?.primary5h ? Math.round(cachedQuota.primary5h.remainingFraction * 100) : null,
+      quota7dPct: cachedQuota?.primary7d ? Math.round(cachedQuota.primary7d.remainingFraction * 100) : null,
       nativeHookAvailable: nativeHook.ok,
       nativeHookPath: nativeHook.path,
       audioCompanionAvailable: audioComp.ok,
@@ -134,6 +144,8 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       io.stdout(`  Sidecar Daemon : ${live ? `LIVE on 127.0.0.1:${live.port} (pid ${live.pid})` : 'offline (CLI headless ready)'}\n`);
       io.stdout(`  Hooks IPC      : ${hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent'} · spool.jsonl ${spoolBytes} B\n`);
       io.stdout(`  CDP Debug Port : ${cdpPort ? `127.0.0.1:${cdpPort}` : 'unavailable (Sidecar-only mode)'}\n`);
+      io.stdout(`  Quota Feed     : ${cachedQuota ? `${cachedQuota.source} (5h ${report.quota5hPct ?? '—'}% · 7d ${report.quota7dPct ?? '—'}%)` : lsEndpoint ? 'language-server ready (awaiting refresh)' : agyCliPath ? `agy CLI ready [${agyCliPath}]` : 'no cached snapshot (Sidecar LS or agy CLI needed)'}\n`);
+      io.stdout(`  agy CLI        : ${agyCliPath ? `found [${agyCliPath}]` : 'not installed (Desktop LS quota active when Sidecar runs)'}\n`);
       io.stdout(`  Native C Hook  : ${nativeHook.ok ? `ready [${nativeHook.path}]` : 'JS fallback active'}\n`);
       io.stdout(`  Audio Helper   : ${audioComp.ok ? `CoreAudio ready [${audioComp.path}]` : 'WebAudio fallback'}\n`);
       if (pathHint) io.stdout(`  PATH Hint      : ${pathHint}\n`);
@@ -194,16 +206,41 @@ export async function cmdValidate(args: string[], flags: Set<string>, io: CliIo)
   return allOk ? 0 : 1;
 }
 
-export function cmdInstallScript(mode: 'install' | 'uninstall', args: string[], io: CliIo): number {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const ext = process.platform === 'win32' ? 'ps1' : 'sh';
-  const candidates = [
-    join(here, `../scripts/${mode}.${ext}`),
-    join(here, `../../scripts/${mode}.${ext}`),
-    join(here, `../../../scripts/${mode}.${ext}`),
-    join(process.cwd(), `scripts/${mode}.${ext}`),
+export function resolveInstallScriptPath(
+  mode: 'install' | 'uninstall',
+  opts: { here?: string; cwd?: string; platform?: NodeJS.Platform } = {},
+): string | null {
+  const here = opts.here ?? dirname(fileURLToPath(import.meta.url));
+  const cwd = opts.cwd ?? process.cwd();
+  const platform = opts.platform ?? process.platform;
+  const ext = platform === 'win32' ? 'ps1' : 'sh';
+  const rel = `scripts/${mode}.${ext}`;
+  const isSourceRepo = (scriptPath: string): boolean => {
+    const root = resolve(dirname(scriptPath), '..');
+    return existsSync(join(root, 'package.json')) && existsSync(join(root, 'scripts', 'build.mjs'));
+  };
+
+  if (mode === 'install') {
+    const repoCandidates = [
+      join(cwd, rel),
+      join(here, `../../${rel}`),
+      join(here, `../../../${rel}`),
+      join(here, `../${rel}`),
+    ];
+    return repoCandidates.find((p) => existsSync(p) && isSourceRepo(p)) ?? null;
+  }
+
+  const uninstallCandidates = [
+    join(cwd, rel),
+    join(here, `../${rel}`),
+    join(here, `../../${rel}`),
+    join(here, `../../../${rel}`),
   ];
-  const script = candidates.find((p) => existsSync(p));
+  return uninstallCandidates.find((p) => existsSync(p)) ?? null;
+}
+
+export function cmdInstallScript(mode: 'install' | 'uninstall', args: string[], io: CliIo): number {
+  const script = resolveInstallScriptPath(mode);
   if (!script) {
     io.stderr(`Could not locate ${mode} script. Run from agy-oasis repository root.\n`);
     return 1;

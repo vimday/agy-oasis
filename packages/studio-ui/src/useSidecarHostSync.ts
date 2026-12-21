@@ -8,6 +8,7 @@ import {
   syncDocumentScheme,
 } from './host-theme-detect.js';
 import { STUDIO_STYLES } from './styles.js';
+import { syncStudioThemeVars, type StudioThemeState } from './studio-theme.js';
 import type { StudioSnapshot } from './types.js';
 
 interface UseSidecarHostSyncOptions {
@@ -15,6 +16,7 @@ interface UseSidecarHostSyncOptions {
   transport: StudioTransport;
   effectiveLang: string;
   hostAppearance: StudioSnapshot['hostAppearance'];
+  studioTheme?: StudioThemeState;
   onPatch: (patch: Partial<StudioSnapshot>) => void;
   onConnected: (live: boolean) => void;
   onWorkspaces: (uris: string[]) => void;
@@ -26,13 +28,17 @@ interface UseSidecarHostSyncOptions {
  * Automatically inert when `OasisApp` runs embedded in `layoutMode="full"`.
  */
 export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
-  const { enabled, transport, effectiveLang, hostAppearance, onPatch, onConnected, onWorkspaces } = opts;
+  const { enabled, transport, effectiveLang, hostAppearance, studioTheme, onPatch, onConnected, onWorkspaces } = opts;
   const [hostDark, setHostDark] = useState<boolean>(() =>
     typeof hostAppearance?.isDark === 'boolean' ? hostAppearance.isDark : detectHostDarkMode(),
   );
   const reportedDarkRef = useRef<boolean | null>(null);
   const appliedHostVarsRef = useRef<Set<string>>(new Set());
+  const appliedThemeVarsRef = useRef<Set<string>>(new Set());
+  const cachedNativeVarsRef = useRef<Record<string, string>>({});
+  const activeOasisThemeRef = useRef(Boolean(studioTheme?.applyToHost));
   const selfMutatingRef = useRef(0);
+  activeOasisThemeRef.current = Boolean(studioTheme?.applyToHost);
 
   const withSelfMutation = (fn: () => void) => {
     selfMutatingRef.current += 1;
@@ -46,18 +52,33 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
   }, [enabled, effectiveLang]);
 
   useLayoutEffect(() => {
-    if (!enabled) return;
-    withSelfMutation(() => syncDocumentScheme(hostDark));
-  }, [enabled, hostDark]);
+    if (!enabled || typeof document === 'undefined') return;
+    const html = document.documentElement;
+    withSelfMutation(() => {
+      if (studioTheme?.applyToHost) {
+        appliedThemeVarsRef.current = syncStudioThemeVars(html.style, appliedThemeVarsRef.current, studioTheme.vars);
+        html.setAttribute('data-oasis-theme', studioTheme.preset);
+        syncDocumentScheme(studioTheme.isDark);
+      } else {
+        appliedThemeVarsRef.current = syncStudioThemeVars(html.style, appliedThemeVarsRef.current, {});
+        html.removeAttribute('data-oasis-theme');
+        appliedHostVarsRef.current = syncHostVariables(html.style, appliedHostVarsRef.current, cachedNativeVarsRef.current);
+        syncDocumentScheme(hostDark);
+      }
+    });
+  }, [enabled, hostDark, studioTheme]);
 
   useEffect(() => {
     if (!enabled || !hostAppearance) return;
     const nextDark = Boolean(hostAppearance.isDark);
     reportedDarkRef.current = nextDark;
-    if (typeof document !== 'undefined') {
+    if (hostAppearance.vars && Object.keys(hostAppearance.vars).length > 0) {
+      cachedNativeVarsRef.current = hostAppearance.vars;
+    }
+    if (typeof document !== 'undefined' && !activeOasisThemeRef.current) {
       withSelfMutation(() => {
         appliedHostVarsRef.current = syncHostVariables(
-          document.documentElement.style, appliedHostVarsRef.current, hostAppearance.vars,
+          document.documentElement.style, appliedHostVarsRef.current, cachedNativeVarsRef.current,
         );
         syncDocumentScheme(nextDark);
       });
@@ -77,7 +98,7 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
 
     const applyDark = (nextDark: boolean, recordReported = false) => {
       if (recordReported) reportedDarkRef.current = nextDark;
-      withSelfMutation(() => syncDocumentScheme(nextDark));
+      if (!activeOasisThemeRef.current) withSelfMutation(() => syncDocumentScheme(nextDark));
       setHostDark(nextDark);
     };
     applyDark(detectHostDarkMode(reportedDarkRef.current));
@@ -90,9 +111,12 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
       if (data?.type !== 'theme-change') return;
       const vars = data.payload?.cssVariables;
       if (vars && typeof vars === 'object') {
-        withSelfMutation(() => {
-          appliedHostVarsRef.current = syncHostVariables(document.documentElement.style, appliedHostVarsRef.current, vars);
-        });
+        cachedNativeVarsRef.current = vars;
+        if (!activeOasisThemeRef.current) {
+          withSelfMutation(() => {
+            appliedHostVarsRef.current = syncHostVariables(document.documentElement.style, appliedHostVarsRef.current, vars);
+          });
+        }
         const bg = vars['--background'];
         const dark = typeof bg === 'string' ? parseColorIsDark(bg) : null;
         if (dark !== null) { applyDark(dark, true); return; }

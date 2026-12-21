@@ -85,6 +85,7 @@ export interface StageRuntimeContext {
   readonly bridge: StageBridge;
   getState: () => StageState;
   t: (keyOrText: string, params?: TranslationParams) => string;
+  getLocale?: () => string;
   isDark: () => boolean;
   toast: (message: string, tone?: OasisToastTone, durationMs?: number, action?: OasisToastAction) => void;
   syncPartial: (patch: Partial<StageState>) => void;

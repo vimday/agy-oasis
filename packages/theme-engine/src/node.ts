@@ -1,5 +1,15 @@
 export * from './index.js';
 export {
+  buildAgyCliPresetTheme,
+  buildAgyCliThemeJson,
+  syncAgyCliThemes
+} from './agy-cli-themes.js';
+export type {
+  AgyCliThemeJson,
+  SyncAgyCliThemesOptions,
+  SyncAgyCliThemesResult
+} from './agy-cli-themes.js';
+export {
   CustomCssThemeStore,
   createCustomCssTheme,
   customCssFileStamp,

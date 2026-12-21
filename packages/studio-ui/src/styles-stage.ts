@@ -44,8 +44,20 @@ export const STAGE_STYLES = `
   display: grid; align-items: center; background: var(--oasis-s0);
   cursor: auto; touch-action: auto;
 }
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="melodyhop"],
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="band"],
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="duel"] {
+  padding-top: 4px;
+  background: radial-gradient(ellipse 80% 110% at 50% 0%, color-mix(in srgb, var(--oasis-accent) 13%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--oasis-s2) 65%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
+  border-color: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-b1));
+  cursor: pointer; touch-action: none;
+}
 .oasis-piano-stage canvas { display: block; max-width: 100%; }
-.oasis-piano-stage[data-keyboard="true"] canvas { cursor: pointer; touch-action: none; }
+.oasis-piano-stage[data-keyboard="true"] canvas,
+.oasis-piano-stage[data-visualizer="melodyhop"] canvas,
+.oasis-piano-stage[data-visualizer="band"] canvas,
+.oasis-piano-stage[data-visualizer="duel"] canvas { cursor: pointer; touch-action: none; }
 .oasis-stage-keys {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px 2px; padding: 5px 5px 7px; background: #1b2429; touch-action: none; user-select: none;

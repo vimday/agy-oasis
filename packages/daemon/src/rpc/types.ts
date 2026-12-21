@@ -48,6 +48,7 @@ export interface DaemonRpcDeps {
   buildSnapshot?: () => Record<string, unknown>;
   onProxyUpdated?: () => void;
   setHasWebdavPassword?: (has: boolean) => void;
+  setHasProxyPassword?: (has: boolean) => void;
   getTargetManager: () => TargetManager | null;
   getServerInfo: () => ServerInfo | null;
   getWorkspaceRoots: () => string[];

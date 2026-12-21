@@ -66,7 +66,7 @@ export function renderOasisMcpAppHtml(): string {
   <div class="card" id="card">
     <div class="head">
       <div class="title"><span class="dot"></span><span id="heading">Oasis System</span></div>
-      <span class="pill" id="scene-badge">zen</span>
+      <span class="pill" id="scene-badge">studio</span>
     </div>
     <div class="grid" id="metrics"></div>
     <div class="actions" id="actions">
@@ -132,7 +132,7 @@ export function renderOasisMcpAppHtml(): string {
 
     function renderData(data) {
       const d = data && typeof data === 'object' ? data : {};
-      const scene = typeof d.scene === 'string' ? d.scene : 'zen';
+      const scene = typeof d.scene === 'string' ? d.scene : 'studio';
       document.getElementById('scene-badge').textContent = scene;
       document.getElementById('heading').textContent = d.title || 'Oasis System';
       document.getElementById('summary').textContent = d.summary || 'Oasis state synchronized.';
@@ -168,6 +168,10 @@ export function renderOasisMcpAppHtml(): string {
     window.addEventListener('message', (event) => {
       const msg = event.data;
       if (!msg || msg.jsonrpc !== '2.0') return;
+      if (msg.id !== undefined && msg.method === 'ping') {
+        postRpc({ jsonrpc: '2.0', id: msg.id, result: {} });
+        return;
+      }
       if (msg.id !== undefined && pending.has(msg.id)) {
         const entry = pending.get(msg.id);
         pending.delete(msg.id);

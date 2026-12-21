@@ -290,6 +290,8 @@ export function attachActorDragSession(
 
 export function resolveStageTopFootY(s: LivingStageState): number {
   if (!s.muted) {
+    if (s.visualizerMode === 'band') return -52;
+    if (s.visualizerMode === 'melodyhop' || s.visualizerMode === 'duel') return -38;
     if (s.visualizerMode === 'cyberrun' || s.visualizerMode === 'spacewalk' || s.visualizerMode === 'cyberpunk') return -28;
     if (s.visualizerMode === 'piano') return -17;
     if (s.visualizerMode === 'spectrum') return -4;

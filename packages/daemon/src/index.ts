@@ -34,7 +34,7 @@ export {
 } from './mcp-server.js';
 export { createExternalAgentAdapter, createOfficeHttpHandler, createWslRelayAdapter } from './power-adapter.js';
 export { createFullRpcRegistry, type DaemonRpcDeps, type OfficePreviewHandle } from './rpc/index.js';
-export { isPidAlive, readLiveServerInfo, removeServerInfo, writeServerInfo } from './server-info.js';
+export { evictPreviousSidecar, isCurrentServerOwner, isPidAlive, readLiveServerInfo, removeServerInfo, writeServerInfo } from './server-info.js';
 export { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 export { buildStudioSnapshot, mapVoice, type SnapshotBuilderDeps } from './snapshot-builder.js';
 export {
@@ -44,6 +44,7 @@ export {
   buildSwarmInjectionSource,
   type StageSyncPayload,
 } from './stage-injector.js';
+export { parsePosixEtimeSec, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
 export {
   startSidecarDaemon,
   verifySidecarToken,

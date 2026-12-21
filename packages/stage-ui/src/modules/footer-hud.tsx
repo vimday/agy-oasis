@@ -6,13 +6,15 @@ import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { CTX_POP_CSS, HUD_CSS } from './footer-hud-styles.js';
 import {
+  CacheZapIcon,
   ContextBreakdownPopover,
+  CtxLayersIcon,
   DualQuotaRing,
-  formatQuotaCountdown,
-  resolveCountdownUnits,
+  formatCompactResetWindow,
+  formatTokenCount,
 } from './footer-hud-views.js';
 
-export { computePaceMarkerAngleRad, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits } from './footer-hud-views.js';
+export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits } from './footer-hud-views.js';
 
 export function createFooterHudModule(): StageHostModule {
   let mountHandle: ShadowMountHandle | null = null;
@@ -87,10 +89,12 @@ export function createFooterHudModule(): StageHostModule {
     const anchorRect = (ctxBtnEl ?? mountHandle?.host)?.getBoundingClientRect() ?? null;
     const pos = clampPopoverPosition({ anchorRect, width: 296, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
 
+    const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
     render(
       <ContextBreakdownPopover
         ctxData={conv?.context ?? null}
-        tps={conv?.avgDecodeTps ?? 0}
+        tps={popTps}
+        ttftMs={conv?.avgTtftMs ?? 0}
         cacheRate={conv?.cacheHitRate ?? 0}
         speedHistory={s.speedHistory ?? []}
         cacheHistory={s.cacheHistory ?? []}
@@ -114,17 +118,24 @@ export function createFooterHudModule(): StageHostModule {
     const q = s.quota ?? s.telemetry?.quota ?? null;
     const f5 = q?.primary5h ? Math.round(q.primary5h.remainingFraction * 100) : null;
     const f7 = q?.primary7d ? Math.round(q.primary7d.remainingFraction * 100) : null;
-    const cdUnits = resolveCountdownUnits(ctx.t);
-    const cd5 = formatQuotaCountdown(q?.primary5h?.resetTime, cdUnits);
-    const cd7 = formatQuotaCountdown(q?.primary7d?.resetTime, cdUnits);
+    const w5 = formatCompactResetWindow(q?.primary5h?.resetTime, ctx.t('oasis.hud.q5Short'));
+    const w7 = formatCompactResetWindow(q?.primary7d?.resetTime, ctx.t('oasis.hud.q7Short'));
     const ctxWarn = pct >= 80;
     const quotaWarn = (f5 !== null && f5 <= 20) || (f7 !== null && f7 <= 20);
-    const speed = s.config.telemetry.hudShowSpeed && conv && conv.avgDecodeTps > 0
-      ? `${conv.avgDecodeTps.toFixed(0)} ${ctx.t('oasis.time.speedUnit')}` : '';
+    const latestTps = s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0;
+    const avgTps = conv?.avgDecodeTps ?? 0, liveTps = latestTps > 0 ? latestTps : avgTps, unit = ctx.t('oasis.time.speedUnit');
+    const speed = s.config.telemetry.hudShowSpeed && liveTps > 0 ? `${Math.round(liveTps)} ${unit}` : '';
+    const speedTitle = latestTps > 0 && avgTps > 0 ? `${ctx.t('oasis.telemetry.speed')} · ${latestTps.toFixed(1)} ${unit} (avg ${avgTps.toFixed(1)})` : ctx.t('oasis.telemetry.speed');
+    const hasCacheData = Boolean(conv && ((conv.totalInputTokens + conv.totalCacheReadTokens) > 0 || conv.cacheHitRate > 0));
+    const cachePct = hasCacheData ? Math.round((conv?.cacheHitRate ?? 0) * 100) : null;
+    const cacheTier = cachePct === null ? null : cachePct >= 80 ? 'high' : cachePct >= 50 ? 'mid' : cachePct >= 20 ? 'low' : 'cold';
     const quotaSummary = [
-      f5 !== null && `${ctx.t('oasis.hud.q5Short')} ${f5}%`,
-      f7 !== null && `${ctx.t('oasis.hud.q7Short')} ${f7}%`,
+      f5 !== null && `${w5} ${f5}%`,
+      f7 !== null && `${w7} ${f7}%`,
     ].filter(Boolean).join(' · ');
+    const ctxTooltip = conv && conv.context.totalTokens > 0
+      ? `${ctx.t('oasis.telemetry.context')} ${pct}% (${formatTokenCount(conv.context.totalTokens)} / ${formatTokenCount(conv.context.maxTokens)})`
+      : ctx.t('oasis.telemetry.context');
     const activeSubs = (s.overview?.subagents ?? []).filter((sa) => sa.status === 'running' || sa.status === 'waiting');
     const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
     const toolbarW = mountHandle.host.parentElement?.getBoundingClientRect().width || 640;
@@ -173,12 +184,33 @@ export function createFooterHudModule(): StageHostModule {
                 popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
               }
             }}
-            title={ctx.t('oasis.telemetry.context')}
+            title={ctxTooltip}
           >
-            <span class="oasis-ctx-bar" aria-hidden="true">
-              <span class="oasis-ctx-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
-            </span>
-            <span class="oasis-pct">{ctx.t('oasis.hud.ctxShort')} {conv ? `${pct}%` : '—'}</span>
+            <CtxLayersIcon />
+            <span class="oasis-pct">{conv ? `${pct}%` : '—'}</span>
+          </button>
+        )}
+
+        {s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier && (
+          <button
+            type="button"
+            class="oasis-pill-btn oasis-cache-chip"
+            data-tier={cacheTier}
+            aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
+            title={`${ctx.t('oasis.telemetry.cacheHit')}: ${cachePct}%`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (breakdownOpen) ctx.floating.close('contextBreakdown');
+              else {
+                breakdownOpen = true;
+                ctx.floating.open('contextBreakdown');
+                paint(ctx);
+                popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+              }
+            }}
+          >
+            <CacheZapIcon />
+            <span>{cachePct}%</span>
           </button>
         )}
 
@@ -215,15 +247,15 @@ export function createFooterHudModule(): StageHostModule {
                 <DualQuotaRing quota={q} />
                 {f5 !== null && (
                   <span class={`oasis-qseg${f5 <= 20 ? ' oasis-qlow' : ''}`}>
-                    <span>{ctx.t('oasis.hud.q5Short')} {f5}%</span>
-                    {cd5 && <span class="oasis-cd">{cd5}</span>}
+                    <span class="oasis-qwin">{w5}</span>
+                    <span>{f5}%</span>
                   </span>
                 )}
                 {f5 !== null && f7 !== null && <span class="oasis-qsep oasis-q7d" aria-hidden="true">·</span>}
                 {f7 !== null && (
                   <span class={`oasis-qseg${f5 !== null ? ' oasis-q7d' : ''}${f7 <= 20 ? ' oasis-qlow' : ''}`}>
-                    <span>{ctx.t('oasis.hud.q7Short')} {f7}%</span>
-                    {cd7 && <span class="oasis-cd">{cd7}</span>}
+                    <span class="oasis-qwin">{w7}</span>
+                    <span>{f7}%</span>
                   </span>
                 )}
               </>
@@ -232,7 +264,7 @@ export function createFooterHudModule(): StageHostModule {
             )}
           </button>
         )}
-        {speed && <span class="oasis-spd" title={ctx.t('oasis.telemetry.speed')}>{speed}</span>}
+        {speed && <span class="oasis-spd" title={speedTitle}>{speed}</span>}
 
         {Boolean(s.config.telemetry.hudShowExportMd) && (
           <button
@@ -295,7 +327,7 @@ export function createFooterHudModule(): StageHostModule {
   return {
     id: 'footerHud',
     shouldEnable: ({ config: { telemetry: hud } }) => hud.enabled && (
-      hud.hudShowCtx || hud.hudShowQuota || hud.hudShowSpeed || hud.hudShowExportMd || hud.hudShowCompactButton
+      hud.hudShowCtx || hud.hudShowCache !== false || hud.hudShowQuota || hud.hudShowSpeed || hud.hudShowExportMd || hud.hudShowCompactButton
     ),
     mount(ctx) { lastCtx = ctx; ensureMounted(ctx); },
     update(ctx) { lastCtx = ctx; ensureMounted(ctx); },

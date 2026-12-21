@@ -20,7 +20,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-piano-canvas{position:absolute;left:0;bottom:0;display:block;pointer-events:none}
 .oasis-piano-canvas[data-interactive="1"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(${PIANO_KEYBED_TOP}px var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
 .oasis-piano-canvas[data-interactive="runner"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(0 var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
-.oasis-piano-canvas[data-borderless="1"]{background:transparent;border:0;box-shadow:none;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 18%,#000 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 18%,#000 100%);mask-composite:intersect}
+.oasis-piano-canvas[data-borderless="1"]{background:transparent;border:0;box-shadow:none;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 4%,#000 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 10%,#000 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,#000 4%,#000 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 10%,#000 100%);mask-composite:intersect}
 .oasis-living-wrap{position:absolute;left:0;top:0;width:100%;height:0;z-index:4;overflow:visible;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
 .oasis-stage-shell[data-yielded="1"] .oasis-piano-wrap,.oasis-stage-shell[data-yielded="1"] .oasis-living-wrap{opacity:0!important;transform:translateY(6px);pointer-events:none!important}
 .oasis-stage-shell[data-yielded="1"] .oasis-piano-canvas{pointer-events:none!important}
@@ -141,7 +141,7 @@ export function createComposerStageModule(
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
     const pianoInteractive = !visSuppressed && s.config.sensory.pianoMode === 'piano';
-    const runnerInteractive = !visSuppressed && s.config.sensory.pianoMode === 'cyberrun';
+    const runnerInteractive = !visSuppressed && (s.config.sensory.pianoMode === 'melodyhop' || s.config.sensory.pianoMode === 'band' || s.config.sensory.pianoMode === 'duel' || s.config.sensory.pianoMode === 'cyberrun');
     const borderless = !visSuppressed && s.config.sensory.pianoMode !== 'off' && s.config.sensory.pianoMode !== 'piano';
     const orbMode = s.overview?.orbMode ?? s.activeConversation?.orbMode ?? (isWorking ? 'working' : 'idle');
     const effectiveThemeSlug = s.config.theme.applyToHost ? s.config.theme.preset : (isDark ? 'obsidian' : 'alabaster');
@@ -166,6 +166,7 @@ export function createComposerStageModule(
       muted: visSuppressed,
       aiWorking: isWorking,
       orbMode,
+      locale: ctx.getLocale?.() ?? s.config.locale.locale,
     });
 
     beamEngine?.update({
@@ -181,7 +182,8 @@ export function createComposerStageModule(
       if (s.config.theme.perimeterRingEnabled && !visSuppressed) {
         const used = s.activeConversation ? formatCompactTokens(s.activeConversation.context.totalTokens) : '0';
         const max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, themeSlug: effectiveThemeSlug, isDark, accentHex, pianoActive: pianoInteractive });
+        const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, themeSlug: effectiveThemeSlug, isDark, accentHex, pianoActive: pianoInteractive, mood: ringMood });
       }
     }
 
@@ -250,12 +252,19 @@ export function createComposerStageModule(
         audioEngine?.triggerPulse(pulse, st.config.sensory.pianoMode, (st.activeConversation?.context.usagePct ?? 10) / 100);
         if (typeof pulse.xRatio === 'number') livingStage?.setTypingGaze(pulse.xRatio);
       },
-      onRunnerAction: (action, xRatio) => {
+      onRunnerAction: (action, xRatio, midi, bonusMidi) => {
         if (!lastCtx) return;
         const st = lastCtx.getState();
         audioEngine?.unlock();
+        const noteMidi = typeof midi === 'number' ? midi : action === 'dash' ? 76 : 69;
+        const isMusicalAction = st.config.sensory.pianoMode === 'melodyhop' || st.config.sensory.pianoMode === 'band' || st.config.sensory.pianoMode === 'duel';
+        const hopNotes = typeof bonusMidi === 'number'
+          ? [{ midi: noteMidi, durationMs: 680, vel: 0.72 }, { midi: bonusMidi, durationMs: 740, vel: 0.62 }]
+          : [{ midi: noteMidi, durationMs: action === 'glide' ? 460 : 620, vel: action === 'glide' ? 0.56 : 0.7 }];
         audioEngine?.triggerPulse(
-          { kind: 'key', xRatio, midi: action === 'dash' ? 76 : 69, intensity: action === 'dash' ? 0.56 : 0.44 },
+          isMusicalAction
+            ? { kind: 'key', xRatio, midi: noteMidi, intensity: action === 'catch' || action === 'clash' || action === 'solo' || action === 'encore' ? 0.84 : action === 'chime' || action === 'strike' ? 0.72 : action === 'glide' ? 0.52 : 0.62, bypassQuantize: true, notes: hopNotes }
+            : { kind: 'key', xRatio, midi: noteMidi, intensity: action === 'dash' ? 0.56 : 0.44 },
           st.config.sensory.pianoMode,
           (st.activeConversation?.context.usagePct ?? 10) / 100,
         );
@@ -299,6 +308,9 @@ export function createComposerStageModule(
       const s = ctx.getState();
       audioEngine?.triggerPulse(evt, s.config.sensory.pianoMode, (s.activeConversation?.context.usagePct ?? 10) / 100);
       pianoEngine?.pulse(evt);
+      if (evt.kind === 'key' || evt.kind === 'melodyStep' || evt.kind === 'send') {
+        ringCtrl?.pulse(typeof evt.xRatio === 'number' ? evt.xRatio : 0.5);
+      }
     },
     onTypingColumn(xRatio) { livingStage?.setTypingGaze(xRatio); },
     onHookMood(mood, caption) { livingStage?.triggerHookMood(mood, caption); pianoEngine?.triggerHookEvent(mood, caption); },

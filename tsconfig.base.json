@@ -28,6 +28,7 @@
       "@agy-oasis/theme-engine": ["./packages/theme-engine/src/index.ts"],
       "@agy-oasis/theme-engine/*": ["./packages/theme-engine/src/*"],
       "@agy-oasis/i18n": ["./packages/i18n/src/index.ts"],
+      "@agy-oasis/i18n/studio": ["./packages/i18n/src/studio.ts"],
       "@agy-oasis/i18n/*": ["./packages/i18n/src/*"],
       "@agy-oasis/power-services": ["./packages/power-services/src/index.ts"],
       "@agy-oasis/power-services/*": ["./packages/power-services/src/*"],

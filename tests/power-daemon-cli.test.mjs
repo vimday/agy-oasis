@@ -942,7 +942,7 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         assert.equal(daemon.mapVoice('off'), 'off');
         assert.equal(daemon.mapVoice('native-grand'), 'grand');
         assert.equal(snapDark.sensory.pianoTypingMode, 'melody');
-        assert.equal(snapDark.sensory.pianoMelodyTrack, 'nocturne');
+        assert.equal(snapDark.sensory.pianoMelodyTrack, 'clair-de-lune');
         const sensoryRes = await fetch(`${baseUrl}/api/sensory`, {
           method: 'POST',
           headers: authHeaders,
@@ -1612,15 +1612,22 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const tools = await bridge.handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
         assert.ok(tools.result.tools.length >= 9);
         assert.equal(tools.result.tools.some((t) => t.name === 'oasis_import_prismpet'), false);
-        // Verify _meta["com.google.antigravity/ui"] + _meta.ui on MCP App tools
+        // Verify _meta.ui.resourceUri on all MCP App tools, and single zero-arg aux_pane entrypoint on oasis_status
         for (const appToolName of ['oasis_status', 'oasis_set_scene', 'oasis_focus_recap']) {
           const def = tools.result.tools.find((t) => t.name === appToolName);
           assert.ok(def?._meta?.ui?.resourceUri === 'ui://oasis/card.html', `${appToolName} missing _meta.ui.resourceUri`);
-          assert.ok(
-            def?._meta?.['com.google.antigravity/ui'],
-            `${appToolName} missing _meta["com.google.antigravity/ui"]`,
-          );
         }
+        const statusTool = tools.result.tools.find((t) => t.name === 'oasis_status');
+        const setSceneTool = tools.result.tools.find((t) => t.name === 'oasis_set_scene');
+        assert.deepEqual(
+          statusTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
+          [{ type: 'aux_pane', title: 'Oasis Quick Card' }],
+        );
+        assert.equal(
+          setSceneTool?._meta?.['com.google.antigravity/ui']?.entrypoints,
+          undefined,
+          'oasis_set_scene requires scene argument and must not expose a zero-arg aux_pane entrypoint',
+        );
 
         const resList = await bridge.handleMessage({ jsonrpc: '2.0', id: 20, method: 'resources/list' });
         const cardMeta = resList.result.resources.find((r) => r.uri === 'ui://oasis/card.html')?._meta;

@@ -101,17 +101,33 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   font: 13.5px/1.5 var(--oasis-font); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
 }
 .oasis-shell[data-native="true"] {
-  --oasis-accent: #096953; --oasis-accent-fg: #fff;
-  --oasis-fg: #192027; --oasis-fg2: #404951; --oasis-fg3: #59636d;
-  --oasis-s0: #f6f7f8; --oasis-s1: #fff; --oasis-s3: #fff;
-  --oasis-b1: rgba(24, 32, 42, 0.085); --oasis-b2: rgba(24, 32, 42, 0.16);
+  --oasis-accent: var(--primary, #096953); --oasis-accent-fg: var(--primary-foreground, #fff);
+  --oasis-fg: var(--foreground, #192027);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #192027) 78%, transparent);
+  --oasis-fg3: var(--muted-foreground, #59636d);
+  --oasis-rail-bg: var(--sidebar, var(--background, #f0f2f4));
+  --oasis-s0: var(--background, #f6f7f8);
+  --oasis-s1: var(--card, #fff);
+  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
+  --oasis-s3: var(--popover, var(--card, #fff));
+  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 11%, var(--oasis-s1));
+  --oasis-b1: var(--border, rgba(24, 32, 42, 0.085));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #192027) 16%, transparent);
   --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(15, 23, 28, 0.04));
 }
 .oasis-shell[data-native="true"][data-oasis-scheme="dark"] {
-  --oasis-accent: #7edbc1; --oasis-accent-fg: #0b221c;
-  --oasis-fg: #f1f4f8; --oasis-fg2: #c4cbd4; --oasis-fg3: #909aa7;
-  --oasis-s0: #0c0e12; --oasis-s1: #13161b; --oasis-s2: #1a1e25; --oasis-s3: #1a1e25; --oasis-s4: #222730;
-  --oasis-b1: rgba(255, 255, 255, 0.07); --oasis-b2: rgba(255, 255, 255, 0.13);
+  --oasis-accent: var(--primary, #7edbc1); --oasis-accent-fg: var(--primary-foreground, #0b221c);
+  --oasis-fg: var(--foreground, #f1f4f8);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #f1f4f8) 78%, transparent);
+  --oasis-fg3: var(--muted-foreground, #909aa7);
+  --oasis-rail-bg: var(--sidebar, var(--background, #0c0e12));
+  --oasis-s0: var(--background, #0c0e12);
+  --oasis-s1: var(--card, #13161b);
+  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
+  --oasis-s3: var(--popover, var(--card, #1a1e25));
+  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 11%, var(--oasis-s1));
+  --oasis-b1: var(--border, rgba(255, 255, 255, 0.07));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #f1f4f8) 13%, transparent);
   --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.36));
 }
 .oasis-shell[data-layout="full"] { height: 100%; }
@@ -176,7 +192,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 
 .oasis-rail {
   grid-area: 1 / 1 / -1 / 2; width: clamp(174px, 18cqi, 222px); padding: 0 13px 20px;
-  background: color-mix(in srgb, var(--oasis-s1) 76%, var(--oasis-s0)); border-right: 1px solid var(--oasis-b1); overflow-y: auto;
+  background: var(--oasis-rail-bg, color-mix(in srgb, var(--oasis-s1) 76%, var(--oasis-s0))); border-right: 1px solid var(--oasis-b1); overflow-y: auto;
 }
 .oasis-rail .oasis-brand { height: 56px; margin: 0 8px 4px; }
 .oasis-nav, .oasis-settings-list { display: flex; flex-direction: column; gap: 3px; }

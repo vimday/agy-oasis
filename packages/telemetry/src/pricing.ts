@@ -1,4 +1,5 @@
 export * from './fx-rates.js';
+import { normalizeModelName } from './protobuf.js';
 
 export const OFFICIAL_PRICING_SOURCE = 'https://aistudio.google.com/docs/pricing';
 export const PARTNER_PRICING_SOURCE = 'https://cloud.google.com/model-garden/partner-models/pricing';
@@ -48,7 +49,7 @@ export function modelKey(label = ''): string {
 }
 
 export function pricingKeyForRequest(request: { model?: string; role?: string } | null | undefined): string {
-  const raw = String(request?.model || '').trim();
+  const raw = normalizeModelName(request?.model);
   if (/orchestrator/i.test(raw)) {
     if (request?.role === 'execution' && /^orchestrator\b/i.test(raw)) return 'gemini-4-hydrogen';
     const claude = raw.match(/claude[\s-]*(opus|sonnet|haiku)[\s-]*(\d+)[.-](\d+)/i);

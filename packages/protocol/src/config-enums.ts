@@ -123,6 +123,9 @@ export type SpriteTier = z.infer<typeof SpriteTierSchema>;
 
 export const PianoModeSchema = z.enum([
   'off',
+  'melodyhop',
+  'band',
+  'duel',
   'cyberrun',
   'piano',
   'spectrum',

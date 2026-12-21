@@ -21,6 +21,7 @@ import {
   switchWorkspaceBranch,
 } from '@agy-oasis/telemetry';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword } from './proxy-helper.js';
 import { formatLocalDateKey } from '../mcp-focus-recap.js';
 import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
 import { buildConversations, countActiveSubagents } from './session-metrics.js';
@@ -266,17 +267,18 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
       { name: 'packs', ok: true, count: deps.packs.listSummaries().length },
     ],
   }));
-  registerTypedRpc(registry, 'runtime.relaunchHost', ({ withProxy }) => {
+  registerTypedRpc(registry, 'runtime.relaunchHost', async ({ withProxy }) => {
     const cfg = deps.settings.getConfig();
-    const proxyUrl =
-      withProxy && cfg.proxy.host && cfg.proxy.port
-        ? `${cfg.proxy.mode}://${cfg.proxy.host}:${cfg.proxy.port}`
-        : undefined;
+    const pw = withProxy ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
+    const proxyUrl = withProxy ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
     const res = scheduleRelaunch({
       dataDir: deps.paths.pluginDataDir,
       proxyUrl,
       proxyBypassList: cfg.proxy.bypassList,
       disableHttp2: cfg.proxy.disableHttp2,
+      restartExisting: true,
+      clearProxyEnv: !proxyUrl,
+      bypassBreaker: true,
     });
     return { ok: res.scheduled };
   });

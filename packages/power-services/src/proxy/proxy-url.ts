@@ -65,6 +65,16 @@ export function maskProxyUrl(raw = ''): string {
   }
 }
 
+export function coerceProxyUrlInput(raw = '', defaultProtocol: 'http:' | 'https:' | 'socks5:' | 'socks5h:' = 'http:'): string | null {
+  if (typeof raw !== 'string') return null;
+  let trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 256 || UNSAFE_CHARS.test(trimmed)) return null;
+  if (/^socks:\/\//i.test(trimmed)) trimmed = `socks5://${trimmed.slice(8)}`;
+  else if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) trimmed = `${defaultProtocol}//${trimmed}`;
+  return normalizeProxyUrl(trimmed);
+}
+
 export function isValidProxyUrl(raw = ''): boolean {
   if (typeof raw !== 'string') return false;
   if (!raw.trim()) return true;
@@ -112,8 +122,10 @@ export function shouldBypassProxy(hostname: string, bypassList = DEFAULT_PROXY_B
   for (const rawRule of bypassList.split(/[,;\s]+/).filter(Boolean)) {
     const rule = rawRule.replace(/^\[|\]$/g, '').toLowerCase();
     if (rule === '*' || rule === host) return true;
+    if (rule === '<local>' && !host.includes('.')) return true;
     if (rule.startsWith('*.') && host.endsWith(rule.slice(1))) return true;
     if (rule.startsWith('.') && host.endsWith(rule)) return true;
+    if (rule.endsWith('.*') && host.startsWith(rule.slice(0, -1))) return true;
   }
   return false;
 }
@@ -136,25 +148,40 @@ export function chromiumProxyArgs(spec: ProxySpec): string[] {
   const args = [
     `--proxy-server=${server}`,
     `--proxy-bypass-list=${bypassItems.join(';')}`,
+    '--disable-quic',
   ];
   if (spec.forceHttp1) args.push('--disable-http2');
   return args;
 }
 
+const SIDECAR_LEAK_KEYS = ['PLUGIN_DATA', 'PLUGIN_ROOT', 'ANTIGRAVITY_SOURCE_METADATA', 'ANTIGRAVITY_APP_DATA_DIR', 'ANTIGRAVITY_EXECUTABLE_DATA_DIR', 'AGY_OASIS_VERSION', 'ANTIGRAVITY_SIDECAR_UI_TOKEN', 'ANTIGRAVITY_SIDECAR_WEB_PORT', 'NODE_USE_ENV_PROXY'] as const;
+
 export function buildProxyProcessEnv(
   spec: ProxySpec,
   baseEnv: NodeJS.ProcessEnv = process.env,
+  opts: { clearWhenDisabled?: boolean } = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...baseEnv };
-  if (!spec.enabled || !spec.url) return env;
+  for (const k of SIDECAR_LEAK_KEYS) delete env[k];
+  if (!spec.enabled || !spec.url) {
+    if (opts.clearWhenDisabled) {
+      for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'AGY_OASIS_PROXY_SPEC', 'NODE_USE_ENV_PROXY', 'GODEBUG']) {
+        delete env[k];
+      }
+    }
+    return env;
+  }
   env.HTTP_PROXY = spec.url;
   env.HTTPS_PROXY = spec.url;
   env.ALL_PROXY = spec.url;
+  env.GRPC_PROXY = spec.url;
   env.http_proxy = spec.url;
   env.https_proxy = spec.url;
   env.all_proxy = spec.url;
+  env.grpc_proxy = spec.url;
   env.NO_PROXY = spec.bypass;
   env.no_proxy = spec.bypass;
+  env.NODE_USE_ENV_PROXY = '1';
   env.AGY_OASIS_PROXY_SPEC = spec.specKey;
   if (spec.forceHttp1) {
     const tokens = String(env.GODEBUG || '').split(',').map((t) => t.trim()).filter(Boolean);
@@ -162,4 +189,33 @@ export function buildProxyProcessEnv(
     env.GODEBUG = tokens.join(',');
   }
   return env;
+}
+
+export function doesEnvMatchProxySpec(
+  env: NodeJS.ProcessEnv,
+  proxy: { mode: string; host: string; port: number; disableHttp2?: boolean },
+): boolean {
+  if (!proxy.host || !proxy.port || proxy.mode === 'direct' || proxy.mode === 'system') return false;
+  if (proxy.disableHttp2) {
+    const godebug = String(env.GODEBUG ?? '');
+    const specH1 = String(env.AGY_OASIS_PROXY_SPEC ?? '').endsWith('|h1');
+    if (!godebug.includes('http2client=0') && !specH1) return false;
+  }
+  const targetHost = proxy.host.replace(/^\[|\]$/g, '').toLowerCase();
+  const candidates = [env.AGY_OASIS_PROXY_SPEC?.split('|')[0], env.HTTPS_PROXY, env.https_proxy, env.HTTP_PROXY, env.http_proxy, env.ALL_PROXY, env.all_proxy];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const norm = normalizeProxyUrl(raw);
+    if (!norm) continue;
+    try {
+      const u = new URL(norm);
+      const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+      const defPort = u.protocol === 'https:' ? 443 : u.protocol.startsWith('socks5') ? 1080 : 80;
+      const p = u.port ? Number(u.port) : defPort;
+      if ((h === targetHost || (h === 'localhost' && targetHost === '127.0.0.1') || (h === '127.0.0.1' && targetHost === 'localhost')) && p === proxy.port) {
+        return true;
+      }
+    } catch {}
+  }
+  return false;
 }

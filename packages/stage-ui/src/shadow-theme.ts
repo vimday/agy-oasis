@@ -124,6 +124,11 @@ const NATIVE_HOST_VAR_KEYS = [
   '--primary',
   '--primary-foreground',
   '--accent',
+  '--success',
+  '--warning',
+  '--error',
+  '--font-sans',
+  '--font-mono',
 ] as const;
 
 export function readNativeHostAppearance(
@@ -136,11 +141,14 @@ export function readNativeHostAppearance(
   const lang = detectNativeHostLang(doc, { ignoreDomText: translateHostActive });
   const vars: Record<string, string> = {};
   const html = doc?.documentElement;
+  const body = doc?.body;
   if (html) {
-    const cs = !applyToHost && typeof win?.getComputedStyle === 'function' ? win.getComputedStyle(html) : null;
+    const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+    const cs = !applyToHost && getCS ? getCS(html) : null;
+    const bodyCs = !applyToHost && getCS && body ? getCS(body) : null;
     for (const key of NATIVE_HOST_VAR_KEYS) {
       const inlineVal = html.style?.getPropertyValue?.(key)?.trim() || '';
-      const raw = inlineVal || (cs ? cs.getPropertyValue(key).trim() : '');
+      const raw = inlineVal || (cs ? cs.getPropertyValue(key).trim() : '') || (bodyCs ? bodyCs.getPropertyValue(key).trim() : '');
       if (raw && raw.length <= 120 && !/[;{}\r\n<>]/.test(raw)) vars[key] = raw;
     }
   }

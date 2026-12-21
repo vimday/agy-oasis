@@ -2,13 +2,13 @@ import type { AcousticEngine, EntityMode, OasisConfigPatch, PianoMode } from '@a
 import { MELODY_TRACK_IDS, MELODY_TRACKS } from '@agy-oasis/sensory-engine';
 import type { StageRuntimeContext, StageState } from '../types.js';
 
-const STUDIO_VIS_CYCLE: readonly PianoMode[] = ['cyberrun', 'pulse', 'spectrum', 'spacewalk', 'cyberpunk', 'piano', 'off'];
-const STAGE_VIS_CYCLE: readonly PianoMode[] = ['piano', 'cyberrun', 'spacewalk', 'cyberpunk', 'spectrum', 'pulse', 'off'];
+const STUDIO_VIS_CYCLE: readonly PianoMode[] = ['band', 'melodyhop', 'duel', 'cyberrun', 'pulse', 'spectrum', 'spacewalk', 'cyberpunk', 'piano', 'off'];
+const STAGE_VIS_CYCLE: readonly PianoMode[] = ['piano', 'band', 'melodyhop', 'duel', 'cyberrun', 'spacewalk', 'cyberpunk', 'spectrum', 'pulse', 'off'];
 const ENTITY_CYCLE: readonly EntityMode[] = ['instrument', 'companion', 'hybrid', 'off'];
 const VOICE_CYCLE: readonly AcousticEngine[] = ['felt', 'kalimba', 'tactile', 'rain', 'native-grand'];
 
 const VIS_LABEL_KEY: Readonly<Record<PianoMode, string>> = {
-  cyberrun: 'oasis.stage.cyberrun', pulse: 'oasis.stage.horizonPulse', spectrum: 'oasis.stage.spectrum',
+  melodyhop: 'oasis.stage.melodyhop', band: 'oasis.stage.band', duel: 'oasis.stage.duel', cyberrun: 'oasis.stage.cyberrun', pulse: 'oasis.stage.horizonPulse', spectrum: 'oasis.stage.spectrum',
   spacewalk: 'oasis.stage.spacewalk', cyberpunk: 'oasis.stage.cyberpunk', piano: 'oasis.stage.piano', off: 'oasis.state.off',
 };
 const ENTITY_LABEL_KEY: Readonly<Record<EntityMode, string>> = {
@@ -83,7 +83,7 @@ function buildTiles(state: StageState, ctx: StageRuntimeContext): QuickTile[] {
 
   if (scene === 'stage') {
     const typingMode = sensory.pianoTypingMode ?? 'melody';
-    const trackDef = MELODY_TRACKS[sensory.pianoMelodyTrack ?? 'nocturne'] ?? MELODY_TRACKS.nocturne;
+    const trackDef = MELODY_TRACKS[sensory.pianoMelodyTrack ?? 'clair-de-lune'] ?? MELODY_TRACKS['clair-de-lune'];
     return [
       visualizer(STAGE_VIS_CYCLE),
       {
@@ -108,7 +108,7 @@ function buildTiles(state: StageState, ctx: StageRuntimeContext): QuickTile[] {
         id: 'track', label: t('oasis.quick.track'), value: t(trackDef.i18nKey), active: typingMode === 'melody',
         onClick: () => {
           if (ctx.isMelodyPreviewing?.()) ctx.stopMelodyPreview?.();
-          const next = nextIn(MELODY_TRACK_IDS, ctx.getState().config.sensory.pianoMelodyTrack ?? 'nocturne');
+          const next = nextIn(MELODY_TRACK_IDS, ctx.getState().config.sensory.pianoMelodyTrack ?? 'clair-de-lune');
           patch({ sensory: { pianoTypingMode: 'melody', pianoMelodyTrack: next } });
         },
       },

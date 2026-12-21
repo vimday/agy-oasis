@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { createOasisI18n, LANGUAGE_LABELS, resolveEffectiveLocale, SUPPORTED_LOCALES } from '@agy-oasis/i18n';
+import { createStudioI18n, LANGUAGE_LABELS, resolveEffectiveLocale, SUPPORTED_LOCALES } from '@agy-oasis/i18n/studio';
 import type { TranslatorFn } from '../App.js';
 import { CURRENCIES } from '../api-client.js';
 import { useStudioApi } from '../studio-context.js';
@@ -25,7 +25,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     const nextTranslate = translateHost ?? prevTranslate;
     onLocalPatch({ language: lang, translateHostUi: nextTranslate });
     const eff = resolveEffectiveLocale(lang, hostLang);
-    const targetI18n = createOasisI18n(eff);
+    const targetI18n = createStudioI18n(eff);
     try {
       await studioApi.setLanguage(lang, nextTranslate);
       const label = lang === 'auto'
@@ -35,6 +35,16 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     } catch (err) {
       onLocalPatch({ language: prevLang, translateHostUi: prevTranslate });
       onStatus(err instanceof Error ? err.message : t('oasis.health.languageUpdateFailed', 'Language update failed'));
+    }
+  };
+
+  const handleHudCache = async (show: boolean) => {
+    const prev = snapshot.hudShowCache ?? true;
+    onLocalPatch({ hudShowCache: show });
+    try { await studioApi.setHudShowCache(show); }
+    catch (err) {
+      onLocalPatch({ hudShowCache: prev });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
     }
   };
 
@@ -124,6 +134,11 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
             <input type="checkbox" checked={Boolean(snapshot.translateHostUi)} onChange={(e) => void handleLanguage(snapshot.language || 'auto', (e.target as HTMLInputElement).checked)} />
             <span class="oasis-switch-track" aria-hidden="true" />
             <span>{t('oasis.i18n.translateHost', 'Translate Host App UI')}</span>
+          </label>
+          <label class="oasis-switch">
+            <input type="checkbox" checked={snapshot.hudShowCache !== false} onChange={(e) => void handleHudCache((e.target as HTMLInputElement).checked)} />
+            <span class="oasis-switch-track" aria-hidden="true" />
+            <span>{t('oasis.telemetry.cacheHit', 'Cache Hit Rate')}</span>
           </label>
           <label class="oasis-switch">
             <input type="checkbox" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} />

@@ -16,6 +16,7 @@ interface Props {
   isDark: boolean;
   revealPreset?: { id: ThemePresetId } | null;
   onRevealed?: () => void;
+  onLiveTheme?: (theme: ThemeParams | null) => void;
   t: TranslatorFn;
 }
 
@@ -28,7 +29,7 @@ export function presetPatch(preset: ThemePresetId): Palette {
   };
 }
 
-export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPreset, onRevealed, t }: Props) {
+export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPreset, onRevealed, onLiveTheme, t }: Props) {
   const api = useStudioApi();
   const groupId = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -48,6 +49,10 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const pending = useRef<ThemePatch>({});
   useLayoutEffect(() => { queue.latest = snapshot.theme; }, [queue, snapshot.theme]);
   const active = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
+  useLayoutEffect(() => {
+    onLiveTheme?.(Object.keys(draft).length > 0 ? active : null);
+  }, [active, draft, onLiveTheme]);
+  useEffect(() => () => onLiveTheme?.(null), [onLiveTheme]);
   const theme = useMemo(() => comparison ? { ...active, ...comparison.candidate } : active, [active, comparison]);
   const seed = resolvePreviewSeed(theme, isDark);
   const tokens = useMemo(() => generateThemeTokens(seed), Object.values(seed));
@@ -178,15 +183,22 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
               {t('oasis.studio.undo')} · {t(`oasis.theme.${undo.preset}`)}
             </button>}
           </div>
-          <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
-            <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
-              onChange={(e) => {
-                const enabled = e.currentTarget.checked;
-                change({ applyToHost: enabled, enabled });
-              }} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
-          </label>
+          <div class="oasis-row">
+            {!active.applyToHost && !comparing && (
+              <button class="oasis-btn sm primary" type="button" disabled={busy} onClick={() => change({ applyToHost: true, enabled: true })}>
+                {t('oasis.theme.applyEverywhere')}
+              </button>
+            )}
+            <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
+              <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
+                onChange={(e) => {
+                  const enabled = e.currentTarget.checked;
+                  change({ applyToHost: enabled, enabled });
+                }} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+              <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
+            </label>
+          </div>
         </div>
         <div class="oasis-theme-grid">
           <div class="oasis-theme-choices">

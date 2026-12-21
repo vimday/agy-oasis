@@ -2,7 +2,7 @@ import { ScenePresetSchema, type ScenePreset } from '@agy-oasis/protocol';
 
 export const sceneGuide = {
   zen:    { name: 'Zen',    role: 'Focus',      defaults: 'No progress effects, muted' },
-  studio: { name: 'Studio', role: 'Track work', defaults: 'Progress and speed, muted' },
+  studio: { name: 'Studio', role: 'Track work', defaults: 'Melody Hop, progress and speed, sound on' },
   stage:  { name: 'Stage',  role: 'Play',       defaults: 'Piano keys and companion, sound on' },
 } satisfies Record<ScenePreset, { name: string; role: string; defaults: string }>;
 

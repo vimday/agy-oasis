@@ -307,7 +307,7 @@ describe('Suite 3: @agy-oasis/store & @agy-oasis/telemetry', () => {
         assert.equal(m1.value.locale.translateHostUi, false);
         assert.equal(m1.value.telemetry.hudShowExportMd, false);
         assert.equal(m1.value.sensory.pianoTypingMode, 'melody');
-        assert.equal(m1.value.sensory.pianoMelodyTrack, 'nocturne');
+        assert.equal(m1.value.sensory.pianoMelodyTrack, 'clair-de-lune');
         assert.equal(store.migrateRawConfig(m1.value).migrated, false);
 
         // Existing V4 sensory track choice is preserved cleanly on migration

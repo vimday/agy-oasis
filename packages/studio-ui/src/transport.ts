@@ -9,6 +9,8 @@ import type {
   PianoMelodyTrack,
   PianoMode,
   PianoTypingMode,
+  ProxyCandidateItem,
+  ProxyProbeOutcome,
   RuleEntry,
   ScenePreset,
   StudioSectionId,
@@ -104,6 +106,7 @@ export interface StudioTransport {
   setVoice(voice: AcousticVoice): Promise<unknown>;
   setCurrency(currency: string): Promise<unknown>;
   setLanguage(language: string, translateHostUi?: boolean): Promise<unknown>;
+  setHudShowCache(hudShowCache: boolean): Promise<unknown>;
   setHudShowExportMd(hudShowExportMd: boolean): Promise<unknown>;
   setHudShowCompactButton(hudShowCompactButton: boolean): Promise<unknown>;
   getDiagnostics(opts?: { limit?: number; category?: DiagnosticCategory }): Promise<DiagnosticsSnapshot>;
@@ -136,9 +139,25 @@ export interface StudioTransport {
   deleteAccount(id: string): Promise<unknown>;
   updateAccountConfig(cfg: { autoSwitchEnabled?: boolean; autoSwitchThresholdPct?: number; cooldownSec?: number }): Promise<unknown>;
 
-  saveProxy(proxy: { enabled: boolean; url: string; bypassList: string; disableHttp2?: boolean; chromiumArgsEnabled?: boolean }): Promise<unknown>;
-  probeProxy(url: string): Promise<{ ok: boolean; latencyMs?: number; error?: string }>;
-  detectSystemProxy(): Promise<{ ok: boolean; data?: { detected: { mode: string; host: string; port: number } | null; source: string } }>;
+  saveProxy(proxy: {
+    enabled: boolean;
+    url: string;
+    bypassList: string;
+    username?: string;
+    password?: string;
+    clearPassword?: boolean;
+    disableHttp2?: boolean;
+    chromiumArgsEnabled?: boolean;
+  }): Promise<unknown>;
+  probeProxy(url: string, opts?: { username?: string; password?: string; targetUrl?: string }): Promise<ProxyProbeOutcome>;
+  detectSystemProxy(): Promise<{
+    ok: boolean;
+    data?: {
+      detected: { mode: string; host: string; port: number } | null;
+      source: string;
+      candidates?: ProxyCandidateItem[];
+    };
+  }>;
 
   runSync(target: 'webdav' | 'usage' | 'ssh'): Promise<{ ok: boolean; summary?: string }>;
   setWebdavPassword(password: string): Promise<{ ok: boolean; hasPassword?: boolean; error?: string }>;

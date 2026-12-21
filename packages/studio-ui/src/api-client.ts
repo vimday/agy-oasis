@@ -18,18 +18,19 @@ export const CURRENCIES = CurrencyCodeSchema.options;
 export function createDefaultSnapshot(): StudioSnapshot {
   return {
     scene: 'studio',
-    muted: true,
+    muted: false,
     voice: 'felt',
     currency: 'USD',
     fxRates: Object.fromEntries(CURRENCIES.map((code) => [code, CURRENCY_META[code].fallback])),
     language: 'auto',
     translateHostUi: false,
+    hudShowCache: true,
     hudShowExportMd: false,
     hudShowCompactButton: false,
     activeOrbState: 'idle',
     sensory: {
-      volume: 0.45, scale: 'Dmaj9', pianoMode: 'cyberrun', pianoTypingMode: 'melody',
-      pianoMelodyTrack: 'nocturne', pianoMelodyLoop: 'repeat',
+      volume: 0.45, scale: 'Dmaj9', pianoMode: 'band', pianoTypingMode: 'melody',
+      pianoMelodyTrack: 'clair-de-lune', pianoMelodyLoop: 'repeat',
       entityMode: 'instrument', instrumentArchetype: 'progress-orb', origamiForm: 'cat',
       activeEntityPackId: null, borderBeam: false, perimeterRing: true,
       desktopRelay: false, nativeAudioAvailable: false, screenMirrored: false,
@@ -153,6 +154,7 @@ export function createHttpStudioTransport(): StudioTransport {
     setCurrency: (currency: string) => postApi('/api/settings', { currency }),
     setLanguage: (language: string, translateHostUi?: boolean) =>
       postApi('/api/settings', { language, ...(translateHostUi !== undefined ? { translateHostUi } : {}) }),
+    setHudShowCache: (hudShowCache: boolean) => postApi('/api/settings', { hudShowCache }),
     setHudShowExportMd: (hudShowExportMd: boolean) => postApi('/api/settings', { hudShowExportMd }),
     setHudShowCompactButton: (hudShowCompactButton: boolean) => postApi('/api/settings', { hudShowCompactButton }),
     getDiagnostics: (opts?: { limit?: number; category?: DiagnosticCategory }) => {
@@ -183,7 +185,8 @@ export function createHttpStudioTransport(): StudioTransport {
     updateAccountConfig: (cfg) => postApi('/api/accounts/config', cfg),
 
     saveProxy: (proxy) => postApi('/api/proxy', proxy),
-    probeProxy: (url: string) => postApi('/api/proxy/probe', { url }),
+    probeProxy: (url: string, opts?: { username?: string; password?: string; targetUrl?: string }) =>
+      postApi('/api/proxy/probe', { url, ...opts }),
     detectSystemProxy: () => postApi('/api/rpc', { method: 'proxy.detectSystem', params: {} }),
 
     runSync: (target) => postApi('/api/sync/run', { target }),

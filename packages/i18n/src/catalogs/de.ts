@@ -13,7 +13,7 @@ export const DE_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.mode.studio': 'Fortschritt',
   'oasis.mode.stage': 'Musik',
   'oasis.mode.zenHint': 'Stumm, ohne Fortschrittsanimationen oder Begleiter.',
-  'oasis.mode.studioHint': 'Fortschritt und Generierungstempo ohne Ton.',
+  'oasis.mode.studioHint': 'Sanftes Filzklavier mit Melody Hop, Fortschritt und Generierungstempo.',
   'oasis.mode.stageHint': 'Klaviertöne beim Tippen, Tasten und Begleiter.',
   'oasis.mode.details': 'Ton & Effekte',
   'oasis.mode.custom': 'Angepasst',

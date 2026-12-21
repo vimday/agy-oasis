@@ -67,7 +67,7 @@ export function migrateRawConfig(raw: unknown): MigratedConfigResult {
   const nextSensory: Record<string, unknown> = {
     ...(rawSensory ?? {}),
     pianoTypingMode: rawSensory?.pianoTypingMode ?? 'melody',
-    pianoMelodyTrack: rawSensory?.pianoMelodyTrack ?? 'nocturne',
+    pianoMelodyTrack: rawSensory?.pianoMelodyTrack ?? 'clair-de-lune',
     pianoMelodyLoop: rawSensory?.pianoMelodyLoop ?? 'repeat',
   };
 

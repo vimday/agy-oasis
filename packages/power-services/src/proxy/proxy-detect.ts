@@ -14,7 +14,67 @@ export interface ProxyCandidate {
   protocol: string;
   host: string;
   port: number;
-  source: 'system' | 'env' | 'wsl-host';
+  source: 'system' | 'env' | 'wsl-host' | 'local-port';
+  label?: string;
+}
+
+const KNOWN_LOCAL_PROXY_PORTS: ReadonlyArray<{ port: number; protocol: 'http' | 'socks5'; label: string }> = [
+  { port: 7890, protocol: 'http', label: 'Clash / Mihomo' },
+  { port: 7897, protocol: 'http', label: 'Clash Verge' },
+  { port: 7891, protocol: 'socks5', label: 'Clash SOCKS5' },
+  { port: 6152, protocol: 'http', label: 'Surge HTTP' },
+  { port: 6153, protocol: 'socks5', label: 'Surge SOCKS5' },
+  { port: 10808, protocol: 'socks5', label: 'V2Ray / Xray' },
+  { port: 10809, protocol: 'http', label: 'V2Ray HTTP' },
+  { port: 1087, protocol: 'http', label: 'ShadowsocksX-NG' },
+  { port: 1080, protocol: 'socks5', label: 'Local SOCKS5' },
+  { port: 20171, protocol: 'http', label: 'v2rayA' },
+];
+
+function probeLocalLoopbackPort(port: number, timeoutMs: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) { resolve(false); return; }
+    let done = false;
+    const sock = net.connect({ host: '127.0.0.1', port });
+    const finish = (open: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      sock.destroy();
+      resolve(open);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    timer.unref?.();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    sock.once('connect', () => finish(true));
+    sock.once('error', () => finish(false));
+  });
+}
+
+export async function probeLocalProxyPorts(options: {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  ports?: ReadonlyArray<{ port: number; protocol: 'http' | 'socks5'; label: string }>;
+} = {}): Promise<ProxyCandidate[]> {
+  const timeoutMs = Math.max(40, Math.min(800, options.timeoutMs ?? 160));
+  const targets = options.ports ?? KNOWN_LOCAL_PROXY_PORTS;
+  const results = await Promise.all(
+    targets.map(async (entry) => {
+      const open = await probeLocalLoopbackPort(entry.port, timeoutMs, options.signal);
+      if (!open) return null;
+      return {
+        url: `${entry.protocol}://127.0.0.1:${entry.port}`,
+        protocol: entry.protocol,
+        host: '127.0.0.1',
+        port: entry.port,
+        source: 'local-port' as const,
+        label: entry.label,
+      };
+    }),
+  );
+  return dedupeCandidates(results);
 }
 
 const defaultPort = (proto: string): number => (proto === 'https:' ? 443 : proto.startsWith('socks5') ? 1080 : 80);
@@ -217,6 +277,8 @@ export async function detectSystemProxies(options: {
   isWsl?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
+  probeLocalPorts?: boolean;
+  localPortTimeoutMs?: number;
   execFileFn?: ExecFileFn;
   readFileFn?: (path: string, enc: BufferEncoding) => Promise<string>;
 } = {}): Promise<ProxyCandidate[]> {
@@ -259,5 +321,8 @@ export async function detectSystemProxies(options: {
     }
   }
 
-  return dedupeCandidates([...systemCandidates, ...readEnvProxyCandidates(env)]);
+  const localCandidates = options.probeLocalPorts
+    ? await probeLocalProxyPorts({ timeoutMs: options.localPortTimeoutMs ?? 160, signal: options.signal })
+    : [];
+  return dedupeCandidates([...systemCandidates, ...readEnvProxyCandidates(env), ...localCandidates]);
 }

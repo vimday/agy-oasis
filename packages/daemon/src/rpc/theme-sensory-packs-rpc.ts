@@ -6,6 +6,7 @@ import {
   loadThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword } from './proxy-helper.js';
 import { deleteStudioCss, saveStudioCss } from './custom-css.js';
 import { listStudioRules, saveStudioRules } from './rules-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
@@ -206,15 +207,18 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     deps.onStateChanged();
     return res;
   });
-  registerTypedRpc(registry, 'system.relaunch', ({ withProxy }) => {
+  registerTypedRpc(registry, 'system.relaunch', async ({ withProxy }) => {
     const cfg = deps.settings.getConfig();
-    const useProxy = withProxy !== false && cfg.proxy.mode !== 'direct' && cfg.proxy.mode !== 'system' && Boolean(cfg.proxy.host && cfg.proxy.port);
-    const proxyUrl = useProxy ? `${cfg.proxy.mode}://${cfg.proxy.host}:${cfg.proxy.port}` : undefined;
+    const pw = withProxy !== false ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
+    const proxyUrl = withProxy !== false ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
     const res = scheduleRelaunch({
       dataDir: deps.paths.pluginDataDir,
       proxyUrl,
       proxyBypassList: cfg.proxy.bypassList,
       disableHttp2: cfg.proxy.disableHttp2,
+      restartExisting: true,
+      clearProxyEnv: !proxyUrl,
+      bypassBreaker: true,
     });
     return {
       ok: res.scheduled,

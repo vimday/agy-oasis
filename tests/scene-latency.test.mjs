@@ -67,7 +67,7 @@ test('duplicate scene requests share one bridge write and a failed preset cannot
   calls[0].reject(new Error('offline'));
   await Promise.all([first, repeat]);
   assert.equal(config().scene, 'studio');
-  assert.equal(config().sensory.muted, true);
+  assert.equal(config().sensory.muted, false);
   assert.equal(config().sensory.volume, 0.3);
   assert.equal(calls.length, 2);
   calls[1].resolve({ ok: true });
@@ -142,7 +142,7 @@ test('repeated scene and telemetry updates reuse theme tokens and skip full docu
 });
 
 test('unmute stays gated until acknowledgement, including an early broadcast echo and quick mute reversal', async (t) => {
-  const { calls, runtime, ctx, config } = fixture(t);
+  const { calls, runtime, ctx, config } = fixture(t, 'zen');
   const first = host.applyStageSettings(ctx, 'stage');
   assert.equal(config().sensory.muted, false);
   assert.equal(host.awaitingSound(ctx), true);
@@ -223,7 +223,7 @@ function nativePage(t) {
 test('opening Modes during a quick unmute cannot play native notes until the bridge confirms', async (t) => {
   const { calls, runtime, ctx, config, container } = nativePage(t);
   const state = structuredClone(config());
-  Object.assign(state.sensory, { acousticEngine: 'native-grand', pianoMode: 'piano', pianoTypingMode: 'keymap' });
+  Object.assign(state.sensory, { muted: true, acousticEngine: 'native-grand', pianoMode: 'piano', pianoTypingMode: 'keymap' });
   runtime.sync({ config: state });
   const unmute = host.applyStageSettings(ctx, { sensory: { muted: false } });
   runtime.openNativePage('stage');
@@ -253,22 +253,22 @@ test('Modes and quick controls preserve click order across slow writes, includin
   };
   const writes = () => calls.filter((call) => call.method === 'settings.setScene');
   await scene('stage').fire('click');
-  await scene('zen').fire('click');
-  selected('zen');
-  ctx.setScene('studio');
+  await scene('studio').fire('click');
   selected('studio');
-  for (const [index, id] of ['stage', 'zen', 'studio'].entries()) {
+  ctx.setScene('zen');
+  selected('zen');
+  for (const [index, id] of ['stage', 'studio', 'zen'].entries()) {
     assert.equal(writes().length, index + 1);
     assert.equal(writes()[index].params.scene, id);
     writes()[index].resolve({ ok: true });
     await new Promise(setImmediate);
-    selected('studio');
+    selected('zen');
   }
   await scene('stage').fire('click');
   assert.equal(host.awaitingSound(ctx), true);
   writes()[3].reject(new Error('offline'));
   await new Promise(setImmediate);
-  selected('studio');
+  selected('zen');
   assert.equal(config().sensory.muted, true);
   assert.match(container.by('role', 'alert').textContent, /offline/);
 });
@@ -290,7 +290,7 @@ test('a newly audible volume or voice waits for confirmation while ordinary leve
 });
 
 test('palette separates Stage from Modes and never previews songs during an unconfirmed switch', async (t) => {
-  const { ctx, calls } = fixture(t);
+  const { ctx, calls } = fixture(t, 'zen');
   const commands = () => host.buildCommandPaletteItems(ctx);
   const find = (id) => commands().find((entry) => entry.id === id);
   const stage = find('scene:stage');

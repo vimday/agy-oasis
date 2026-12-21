@@ -32,10 +32,32 @@ function hostScene(ctx: StageRuntimeContext, base?: StudioSnapshot['sensory']): 
   };
 }
 
+function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): StudioSnapshot['theme'] {
+  const { theme } = ctx.getState().config;
+  const p = theme.params;
+  return {
+    customCssThemes: base?.customCssThemes ?? ['default'],
+    customCssTheme: theme.customCssThemeId ?? p.customCssThemeId ?? base?.customCssTheme ?? 'default',
+    applyToHost: theme.applyToHost,
+    enabled: theme.enabled,
+    mode: p.mode,
+    preset: theme.preset,
+    stepDeltaL: p.stepDeltaL,
+    circadianWarmth: p.circadianWarmth,
+    hue: p.accentHue,
+    chroma: p.accentChroma,
+    lightness: p.baseL,
+    contrast: p.contrast,
+    surfaceHue: p.surfaceHue,
+    surfaceChroma: p.surfaceChroma,
+    warmth: p.warmth,
+    radiusScale: p.radiusScale,
+  };
+}
+
 export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot {
   const base = createDefaultSnapshot();
   const { config: cfg } = ctx.getState();
-  const p = cfg.theme.params;
   return {
     ...base,
     ...hostScene(ctx, base.sensory),
@@ -44,20 +66,15 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
     currency: cfg.telemetry.currency,
     language: cfg.locale.locale,
     translateHostUi: cfg.locale.translateHostUi,
+    hudShowCache: cfg.telemetry.hudShowCache !== false,
     hudShowExportMd: cfg.telemetry.hudShowExportMd,
     hudShowCompactButton: cfg.telemetry.hudShowCompactButton,
-    theme: {
-      ...base.theme, customCssTheme: cfg.theme.customCssThemeId ?? 'default',
-      applyToHost: cfg.theme.applyToHost, enabled: cfg.theme.enabled, mode: p.mode, preset: cfg.theme.preset,
-      stepDeltaL: p.stepDeltaL, circadianWarmth: p.circadianWarmth,
-      hue: p.accentHue, chroma: p.accentChroma, lightness: p.baseL, contrast: p.contrast,
-      surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma, warmth: p.warmth, radiusScale: p.radiusScale,
-    },
+    theme: hostTheme(ctx, base.theme),
     hostAppearance: { isDark: ctx.isDark(), vars: {}, lang: detectNativeHostLang(ctx.doc) },
   };
 }
 
-// A host privacy or mirroring change takes effect before the next successful RPC.
+// A host privacy, scene, or theme change takes effect before the next successful RPC.
 export function resolveNativeSnapshot(
   ctx: StageRuntimeContext, base: StudioSnapshot, isDark: boolean, previous: StudioSnapshot | null,
 ): StudioSnapshot {
@@ -65,7 +82,12 @@ export function resolveNativeSnapshot(
   const telemetryEnabled = telemetry.enabled && base.telemetryEnabled !== false;
   const focusEnabled = telemetryEnabled && telemetry.focusChronometer && base.focusEnabled !== false;
   const live = hostScene(ctx, base.sensory);
-  if (previous && previous.hostAppearance?.isDark === isDark &&
+  const liveTheme = hostTheme(ctx, base.theme);
+  const sameTheme = previous
+    ? (Object.keys(liveTheme) as Array<keyof typeof liveTheme>).every((k) =>
+        k === 'customCssThemes' ? previous.theme.customCssThemes === liveTheme.customCssThemes : previous.theme[k] === liveTheme[k])
+    : false;
+  if (previous && sameTheme && previous.hostAppearance?.isDark === isDark &&
       previous.telemetryEnabled === telemetryEnabled && previous.focusEnabled === focusEnabled &&
       previous.scene === live.scene && previous.voice === live.voice && previous.muted === live.muted &&
       Object.entries(live.sensory).every(([k, value]) => previous.sensory?.[k as keyof typeof live.sensory] === value)) return previous;
@@ -77,6 +99,7 @@ export function resolveNativeSnapshot(
     }),
     ...(blank && { chronometer: blank.chronometer, heatmap: [] }),
     ...live,
+    theme: liveTheme,
     hostAppearance: { ...base.hostAppearance, isDark, vars: base.hostAppearance?.vars ?? {} },
   };
 }

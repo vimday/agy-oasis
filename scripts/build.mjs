@@ -100,6 +100,39 @@ function createWorkspaceAliasPlugin(platform) {
   };
 }
 
+/** Minifies static CSS/SVG whitespace inside browser bundle modules without touching source files. */
+function createCssLiteralMinifyPlugin() {
+  return {
+    name: 'agy-oasis-css-literal-minify',
+    setup(build) {
+      build.onLoad({ filter: /packages\/(?:studio-ui|stage-ui)\/src\/(?:styles[^/]*|modules\/[^/]*-styles)\.ts$/ }, (args) => {
+        const raw = fs.readFileSync(args.path, 'utf8');
+        const contents = raw.replace(/`([^`$\\]*(?:\\.[^`$\\]*)*)`/g, (_m, css) =>
+          '`' + css
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/\s*\n\s*/g, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .replace(/\s*([{};,>])\s*/g, '$1')
+            .replace(/:\s+/g, ':')
+            .replace(/;}/g, '}')
+            .trim() + '`',
+        );
+        return { contents, loader: 'ts' };
+      });
+      build.onLoad({ filter: /packages\/studio-ui\/src\/components\/scene-art\.ts$/ }, (args) => {
+        const raw = fs.readFileSync(args.path, 'utf8');
+        const contents = raw.replace(/>\s*\n\s*</g, '><').replace(/>\s*\n\s*\$/g, '>$').replace(/}\s*\n\s*</g, '}<');
+        return { contents, loader: 'ts' };
+      });
+      build.onLoad({ filter: /packages\/theme-engine\/src\/css-compiler\.ts$/ }, (args) => {
+        const raw = fs.readFileSync(args.path, 'utf8');
+        const contents = raw.replace(/^\s{2,}(?=[.#a-z:@-])/gm, '');
+        return { contents, loader: 'ts' };
+      });
+    },
+  };
+}
+
 const NODE_COMMON = {
   bundle: true, platform: 'node', target: 'node22', format: 'esm',
   sourcemap: false, minify: false, minifySyntax: true, keepNames: true,
@@ -111,6 +144,7 @@ const BROWSER_COMMON = {
   bundle: true, platform: 'browser', target: ['chrome126', 'es2023'],
   jsx: 'automatic', jsxImportSource: 'preact', sourcemap: false, minify: true,
   metafile: true, logLevel: 'warning',
+  plugins: [createCssLiteralMinifyPlugin()],
 };
 
 const BUILD_TARGETS = [
@@ -237,7 +271,7 @@ async function buildTarget(target, nodeAlias, browserAlias) {
     ...target.config,
     entryPoints: [entry],
     outfile: target.outfile,
-    plugins: [alias],
+    plugins: [alias, ...(target.config.plugins ?? [])],
   });
   if (target.config.platform === 'browser') assertBrowserPurity(target.outfile, target.name);
   if (target.executable) chmodExecSafe(target.outfile);

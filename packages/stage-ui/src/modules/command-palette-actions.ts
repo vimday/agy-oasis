@@ -50,6 +50,9 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
 }
 
 const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
+  { id: 'melodyhop', key: 'oasis.stage.melodyhop', kw: 'melodyhop hop music notes chime calm game 音符 漫步 音乐 慢节奏 小游戏' },
+  { id: 'band', key: 'oasis.stage.band', kw: 'band vibe coding concert guitar drums bass synth 乐队 编程 演出 吉他 架子鼓 音乐' },
+  { id: 'duel', key: 'oasis.stage.duel', kw: 'duel brawl fight sword samurai martial arts squad game 群侠 混战 对决 对打 武侠 小游戏' },
   { id: 'cyberrun', key: 'oasis.stage.cyberrun', kw: 'cyberrun runner wireframe cyberpunk game 霓虹 线框 跑酷 小游戏' },
   { id: 'piano', key: 'oasis.stage.grandPiano35', kw: 'piano keys grand 钢琴' },
   { id: 'spacewalk', key: 'oasis.stage.spacewalk', kw: 'spacewalk starfield aurora 太空漫步 星空' },
@@ -161,6 +164,13 @@ export function buildCommandPaletteItems(
   }
 
   items.push(
+    {
+      id: 'vibe:melodyhop', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeMelodyhop'),
+      subtitle: `${t('oasis.stage.melodyhop')} · ${t('oasis.piano.track.nocturne')}`,
+      keywords: 'melodyhop vibe music notes chime calm game 音符 漫步 音乐 旋律',
+      active: s.config.sensory.pianoMode === 'melodyhop' && s.config.sensory.pianoTypingMode === 'melody',
+      run: () => ctx.patchConfig({ sensory: { pianoMode: 'melodyhop', pianoTypingMode: 'melody', muted: false } }),
+    },
     {
       id: 'vibe:cyberrun', group: t('oasis.stage.visualizer'), label: t('oasis.stage.vibeCyberrun'),
       subtitle: `${t('oasis.stage.cyberrun')} · ${t('oasis.piano.track.nocturne')}`,

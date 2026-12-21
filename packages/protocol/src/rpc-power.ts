@@ -87,14 +87,47 @@ export const PowerRpcSchemaMap = {
 
   // 7. Proxy
   'proxy.getConfig': { params: EmptyParamsSchema, result: ProxyConfigSchema },
-  'proxy.setConfig': { params: ProxyConfigSchema.partial(), result: ProxyConfigSchema },
+  'proxy.setConfig': {
+    params: ProxyConfigSchema.partial().extend({
+      password: z.string().max(256).optional(),
+      clearPassword: z.boolean().optional(),
+    }),
+    result: ProxyConfigSchema,
+  },
   'proxy.detectSystem': {
     params: EmptyParamsSchema,
-    result: z.object({ detected: ProxyConfigSchema.nullable(), source: z.string() }),
+    result: z.object({
+      detected: ProxyConfigSchema.nullable(),
+      source: z.string(),
+      candidates: z.array(z.object({
+        url: z.string(),
+        mode: z.string(),
+        host: z.string(),
+        port: z.number().int(),
+        source: z.string(),
+        label: z.string().optional(),
+      })).optional(),
+    }),
   },
   'proxy.probe': {
-    params: z.object({ targetUrl: z.string().url().optional() }).default({}),
-    result: z.object({ ok: z.boolean(), latencyMs: z.number().nonnegative(), error: z.string().optional() }),
+    params: z.object({
+      proxyUrl: z.string().max(256).optional(),
+      targetUrl: z.string().url().optional(),
+      username: z.string().max(128).optional(),
+      password: z.string().max(256).optional(),
+    }).default({}),
+    result: z.object({
+      ok: z.boolean(),
+      latencyMs: z.number().nonnegative(),
+      status: z.number().int().optional(),
+      code: z.string().optional(),
+      stage: z.string().optional(),
+      proxyReachable: z.boolean().optional(),
+      targetUrl: z.string().optional(),
+      http2Supported: z.boolean().optional(),
+      warning: z.string().optional(),
+      error: z.string().optional(),
+    }),
   },
 
   // 8. Sync

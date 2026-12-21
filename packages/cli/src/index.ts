@@ -10,5 +10,6 @@ export {
   cmdTui,
   cmdUsage,
   cmdValidate,
+  resolveInstallScriptPath,
   type CliIo,
 } from './commands.js';

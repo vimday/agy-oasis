@@ -1,5 +1,5 @@
 import { Component, render, type ComponentChildren } from 'preact';
-import { createOasisI18n, resolveEffectiveLocale } from '@agy-oasis/i18n';
+import { createStudioI18n, resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { OasisStudioApp } from './App.js';
 
 interface BoundaryState {
@@ -18,7 +18,7 @@ class StudioErrorBoundary extends Component<{ children: ComponentChildren }, Bou
     if (!this.state.error) return this.props.children;
     const msg = this.state.error.stack || this.state.error.message || String(this.state.error);
     const docLang = typeof document !== 'undefined' ? document.documentElement?.lang || null : null;
-    const i18n = createOasisI18n(resolveEffectiveLocale('auto', docLang));
+    const i18n = createStudioI18n(resolveEffectiveLocale('auto', docLang));
     return (
       <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
         <strong>{i18n.tOasis('oasis.error.renderTitle')}</strong>

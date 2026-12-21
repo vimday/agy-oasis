@@ -1,4 +1,4 @@
-export { cmdDoctor, cmdInstallScript, cmdValidate } from './doctor.js';
+export { cmdDoctor, cmdInstallScript, cmdValidate, resolveInstallScriptPath } from './doctor.js';
 export {
   cmdJournal,
   cmdRecap,

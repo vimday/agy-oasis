@@ -6,6 +6,7 @@ export { STUDIO_DESTINATIONS, normalizeStudioSection } from './navigation.js';
 export { OasisApp, OasisStudioApp, type OasisAppProps, type TranslatorFn } from './App.js';
 export { mountStudioUi } from './mount.js';
 export { STUDIO_CSS, STUDIO_STYLES } from './styles.js';
+export { resolveStudioThemeState, syncStudioThemeVars, type StudioThemeState } from './studio-theme.js';
 export {
   CURRENCIES,
   buildAuthedUrl,
@@ -132,6 +133,9 @@ export function renderStudioShellHtml(options: {
   language?: string;
   scriptSrc?: string;
   inlineScript?: string;
+  initialScheme?: 'dark' | 'light';
+  initialBg?: string;
+  initialFg?: string;
 } = {}): string {
   const lang = /^[a-z]{2}(?:-[A-Z]{2})?$/.test(options.language ?? '') ? options.language! : 'en';
   const copy = resolveBootCopy(lang);
@@ -139,9 +143,14 @@ export function renderStudioShellHtml(options: {
   const scriptTag = options.inlineScript
     ? `<script>${options.inlineScript.replace(/<\/script/gi, '<\\/script')}</script>`
     : `<script src="${options.scriptSrc ?? '/studio-ui.js'}"></script>`;
+  const schemeAttr = options.initialScheme ? ` data-oasis-scheme="${options.initialScheme}"` : '';
+  const safeColor = (raw?: string) => (raw && /^[#a-zA-Z0-9(),.%\s-]+$/.test(raw) && raw.length <= 64 ? raw : '');
+  const bg = safeColor(options.initialBg);
+  const fg = safeColor(options.initialFg);
+  const rootStyleAttr = bg || fg ? ` style="${bg ? `--background:${bg};` : ''}${fg ? `--foreground:${fg};` : ''}"` : '';
 
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="${lang}"${schemeAttr}${rootStyleAttr}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />

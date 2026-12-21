@@ -24,15 +24,18 @@ const SENSORY_PASS_KEYS = [
 ] as const;
 
 function parseProxyPatch(proxy: {
-  enabled: boolean; url: string; bypassList: string; disableHttp2?: boolean; chromiumArgsEnabled?: boolean;
+  enabled: boolean; url: string; bypassList: string; username?: string; password?: string; clearPassword?: boolean;
+  disableHttp2?: boolean; chromiumArgsEnabled?: boolean;
 }): Record<string, unknown> {
   const base: Record<string, unknown> = {
-    bypassList: proxy.bypassList ?? 'localhost,127.0.0.1',
+    bypassList: proxy.bypassList ?? 'localhost,127.0.0.1,::1',
     ...(proxy.disableHttp2 !== undefined ? { disableHttp2: proxy.disableHttp2 } : {}),
     ...(proxy.chromiumArgsEnabled !== undefined ? { chromiumArgsEnabled: proxy.chromiumArgsEnabled } : {}),
   };
-  if (!proxy.enabled || !proxy.url.trim()) return { ...base, mode: 'direct', host: '', port: 0, username: '' };
-  const raw = proxy.url.trim();
+  if (!proxy.enabled || !proxy.url.trim()) {
+    return { ...base, mode: 'direct', host: '', port: 0, username: '', clearPassword: true };
+  }
+  const raw = proxy.url.trim().replace(/^socks:\/\//i, 'socks5://');
   let parsed: URL;
   try { parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`); }
   catch { throw new Error(`Invalid proxy URL: ${raw}`); }
@@ -43,7 +46,19 @@ function parseProxyPatch(proxy: {
   if (!parsed.hostname || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('Proxy requires a valid host and port (1-65535)');
   }
-  return { ...base, mode, host: parsed.hostname, port, username: decodeURIComponent(parsed.username || '') };
+  const urlUser = parsed.username ? decodeURIComponent(parsed.username) : '';
+  const urlPass = parsed.password ? decodeURIComponent(parsed.password) : '';
+  const username = proxy.username !== undefined ? proxy.username.trim() : urlUser;
+  const password = proxy.password || urlPass || undefined;
+  return {
+    ...base,
+    mode,
+    host: parsed.hostname.replace(/^\[|\]$/g, ''),
+    port,
+    username,
+    ...(password ? { password } : {}),
+    ...(proxy.clearPassword ? { clearPassword: true } : {}),
+  };
 }
 
 function buildSensoryConfigPatch(patch: StudioSensoryPatch): Record<string, unknown> {
@@ -64,9 +79,10 @@ function buildSettingsConfigPatch(body: Record<string, unknown>): Record<string,
   if (typeof body.muted === 'boolean') sensory.muted = body.muted;
   if (typeof body.voice === 'string') sensory.acousticEngine = body.voice === 'grand' ? 'native-grand' : body.voice;
   if (Object.keys(sensory).length) out.sensory = sensory;
-  if (typeof body.currency === 'string' || typeof body.hudShowExportMd === 'boolean' || typeof body.hudShowCompactButton === 'boolean') {
+  if (typeof body.currency === 'string' || typeof body.hudShowCache === 'boolean' || typeof body.hudShowExportMd === 'boolean' || typeof body.hudShowCompactButton === 'boolean') {
     out.telemetry = {
       ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
+      ...(typeof body.hudShowCache === 'boolean' ? { hudShowCache: body.hudShowCache } : {}),
       ...(typeof body.hudShowExportMd === 'boolean' ? { hudShowExportMd: body.hudShowExportMd } : {}),
       ...(typeof body.hudShowCompactButton === 'boolean' ? { hudShowCompactButton: body.hudShowCompactButton } : {}),
     };
@@ -186,6 +202,7 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     setCurrency: (currency) => mutate('settings.patch', { telemetry: { currency } }),
     setLanguage: (language, translateHostUi) =>
       mutate('settings.patch', { locale: { locale: language, ...(translateHostUi !== undefined ? { translateHostUi } : {}) } }),
+    setHudShowCache: (hudShowCache) => mutate('settings.patch', { telemetry: { hudShowCache } }),
     setHudShowExportMd: (hudShowExportMd) => mutate('settings.patch', { telemetry: { hudShowExportMd } }),
     setHudShowCompactButton: (hudShowCompactButton) => mutate('settings.patch', { telemetry: { hudShowCompactButton } }),
     getDiagnostics: (dOpts?: { limit?: number; category?: DiagnosticCategory }) =>
@@ -198,7 +215,10 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     },
     pushWorkspaces: async () => ({ ok: true }),
 
-    updateTheme: (patch) => mutate('settings.patch', buildThemeConfigPatch(patch)),
+    updateTheme: (patch) => {
+      const cfgPatch = buildThemeConfigPatch(patch);
+      return stage(cfgPatch as OasisConfigPatch, 'settings.patch', cfgPatch);
+    },
     async getCustomCss(id?: string) {
       const themeId = id || ctx.getState().config.theme.customCssThemeId || 'default';
       const res = await rpc<{ themes?: Array<{ id: string; name: string }>; css?: string }>('theme.listCustomCss', { id: themeId });
@@ -238,10 +258,11 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     },
 
     saveProxy: (proxy) => mutate('proxy.setConfig', parseProxyPatch(proxy)),
-    probeProxy: () => rpc<{ ok: boolean; latencyMs?: number; error?: string }>('proxy.probe', {}),
+    probeProxy: (url: string, pOpts?: { username?: string; password?: string; targetUrl?: string }) =>
+      rpc('proxy.probe', { ...(url?.trim() ? { proxyUrl: url.trim() } : {}), ...pOpts }),
     detectSystemProxy: async () => ({
       ok: true,
-      data: await rpc<{ detected: { mode: string; host: string; port: number } | null; source: string }>('proxy.detectSystem', {}),
+      data: await rpc('proxy.detectSystem', {}),
     }),
 
     runSync: (target) => mutate<{ ok: boolean; summary?: string }>('sync.run', { target }),

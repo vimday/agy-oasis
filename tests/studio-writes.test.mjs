@@ -74,7 +74,7 @@ test('pending edits survive fresh telemetry and page changes, rejection restores
 });
 
 test('toggling sound twice while an unmute is pending collapses redundant writes and tolerates transport rejection', async (t) => {
-  const { sound, requests, finish, root } = mount(t);
+  const { sound, requests, finish, root } = mount(t, { muted: true });
   await sound('unmute').fire('click');
   await sound('mute').fire('click');
   await sound('unmute').fire('click');
@@ -90,7 +90,7 @@ test('toggling sound twice while an unmute is pending collapses redundant writes
 });
 
 test('a later silent scene cancels a queued unmute while retaining the latest volume', async (t) => {
-  const { root, requests, scene, sound, finish } = mount(t);
+  const { root, requests, scene, sound, finish } = mount(t, { muted: true });
   const volume = root.by('type', 'range');
   const setVolume = (value) => { volume.value = value; return volume.fire('change'); };
   await setVolume(.2);
@@ -183,13 +183,13 @@ test('an explicit reset restores this mode without changing track or volume', as
   assert.deepEqual(requests.map((r) => r.payload), ['studio']);
   await finish(0);
   assert.equal(root.by('data-reset-mode', 'studio'), undefined);
-  assert.ok(sound('unmute'));
+  assert.ok(sound('mute'));
   assert.equal(root.by('type', 'range').value, .75);
   assert.equal(root.by('class', 'oasis-stage-track').all((node) => node.tagName === 'select')[0].value, 'minuet');
 });
 
 test('a rejected optimistic host echo neither starts the stage piano nor leaves sound enabled', async (t) => {
-  const { root, scene, pressed, sound, finish, refresh, snapshot } = mount(t);
+  const { root, scene, pressed, sound, finish, refresh, snapshot } = mount(t, { muted: true });
   await scene('stage').fire('click');
   await refresh({ ...snapshot, scene: 'stage', muted: false,
     sensory: { ...snapshot.sensory, pianoMode: 'piano', volume: .25 } });
@@ -209,8 +209,8 @@ test('the editor and overview follow each mode without mounting unused effects',
   const particles = () => root.by('class', 'oasis-gauge').all((el) => el.tagName === 'canvas').length;
   assert.equal(mode(), 'Studio');
   assert.ok(editors()[0].by('class', 'oasis-seg oasis-entities'));
-  assert.equal(piano(), undefined);
-  assert.ok(root.by('type', 'range'), 'volume remains adjustable with the preview closed');
+  assert.equal(piano()?.getAttribute('data-keyboard'), 'false', 'Studio starts with Melody Hop playground expanded (non-keyboard)');
+  assert.ok(root.by('type', 'range'), 'volume remains adjustable');
   const art = ['zen', 'studio', 'stage'].map((id) => scene(id).by('class', 'oasis-mode-art').getAttribute('src'));
   assert.equal(new Set(art).size, 3);
   for (const src of art) assert.match(src, /^data:image\/svg\+xml/);
@@ -220,7 +220,7 @@ test('the editor and overview follow each mode without mounting unused effects',
   await page('stage');
   await scene('zen').fire('click');
   assert.equal(mode(), 'Zen');
-  assert.equal(piano(), undefined);
+  assert.equal(Boolean(piano()), false, 'Zen keeps piano preview folded');
   await page('live');
   assert.equal(particles(), 0);
   assert.ok(overview().firstChild.by('class', 'oasis-landscape'));
@@ -235,13 +235,13 @@ test('the editor and overview follow each mode without mounting unused effects',
   assert.equal(particles(), 1);
   await page('stage');
   await scene('studio').fire('click');
-  assert.equal(Boolean(piano()), false, 'a pending switch should not mount the outgoing Stage keyboard');
+  assert.equal(Boolean(piano()), false, 'a pending switch to Studio should not mount the outgoing Stage keyboard');
   await finish(2);
-  assert.equal(Boolean(piano()), false, 'Studio starts with piano preview folded');
+  assert.equal(Boolean(piano()), false, 'settling back from Stage keeps preview steady without layout jump');
 });
 
 test('search opens the piano preview in place without unmuting or changing scenes', async (t) => {
-  const { root, page, requests, sound, pressed } = mount(t);
+  const { root, page, requests, sound, pressed } = mount(t, { muted: true });
   await page('live');
   const input = root.by('role', 'combobox');
   input.value = '钢琴';

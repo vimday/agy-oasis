@@ -1,6 +1,6 @@
 ---
 name: oasis-atelier
-description: Design and apply Oasis OKLCH themes (14 presets including Spacewalk & Cyberpunk), Zen, Studio and Stage modes, 7 zero-idle visualizers (led by Vector Runner `cyberrun`), 10-piece Masterpiece Melody & Concert Queue settings, reactive hook rules, Open Packs (entity/sound/theme/scene/rules), Daily Focus Recaps, and external subagent orchestration using the oasis MCP server.
+description: Design and apply Oasis OKLCH themes (14 presets synced across Host, Dashboard & Sidecar), Zen, Studio and Stage modes, 10 zero-idle visualizers (led by Melody Hop `melodyhop`, Vibe Coding Band `band` & Shadow Brawl `duel`), 10-piece Masterpiece Melody & Concert Queue settings, Non-TUN Proxy, reactive hook rules, Open Packs, Daily Focus Recaps, and external subagent orchestration using the oasis MCP server.
 ---
 
 # Oasis Atelier
@@ -14,7 +14,7 @@ Oasis is the workspace. Zen, Studio and Stage are presets available in the same 
 | Preset | ID | Behavior |
 | :--- | :--- | :--- |
 | Zen | `zen` | Focus quietly. Hide progress animations and companions, and mute sound. |
-| Studio (default) | `studio` | Track work with **Vector Runner** (`cyberrun`), progress orb, perimeter ring and speed indicator at `0%` idle CPU. Sound starts muted. |
+| Studio (default) | `studio` | Track work with **Melody Hop** (`melodyhop`) musical stepping-stones, warm Felt Piano Nocturne typing, progress orb, perimeter ring and speed indicator at `0%` idle CPU (auto-mutes on screen mirror). |
 | Stage | `stage` | Play while typing. Turn on the keyboard, companion, border effects and felt piano sound. |
 
 Use zero-scroll Bento **Quick Controls** (`Alt+Shift+O`) for the 3-column panoramic mode switcher, mute toggle, inline 2×2 mode-contextual quick settings (Visualizer, Host Theme, Perimeter Ring, Mirror Auto-Zen, Focus Timer, Living Stage/Companion, Sound, Play Style, and Track — 1 click away without opening Sidecar or Dashboard), compact quota KPIs, and single-row page footer. Arrow keys move focus. Press `Enter` to switch. Use **Modes** for full sound, effects, companions and **Restore mode defaults**. Switching modes or restoring defaults retains volume and track but reapplies the preset’s mute setting.
@@ -28,7 +28,7 @@ In an interactive terminal, `agy-oasis scene` shows the current mode and sound s
 - **10 Dark OKLCH Presets**: `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, and `gruvbox`.
 - To preview a theme without saving, open **Appearance** in Oasis, start **Compare** and choose a candidate. Press `Esc` to cancel or **Apply** to save.
 - For a focus card, select a date in the **Usage** calendar, open **Focus card**, choose **Dawn**, **Sunset**, or **Night**, and save the `1600 × 840` PNG locally. The MCP recap is a separate, more detailed report.
-- **7 zero-idle visualizer choices** include `cyberrun` (**Vector Runner**, default in Studio — interactive line-art cyberpunk mini-game driven by typing, AI progress/tool hooks, and direct click-to-jump/dash with strict `0%` idle CPU), `piano` (35-key sculpted grand piano), `spacewalk` (starfield), `cyberpunk` (neon grid), `spectrum` (60-bar ripple), `pulse` (borderless horizon line), and `off`.
+- **10 zero-idle visualizer choices** include `melodyhop` (**Melody Hop**, default in Studio — slow, playful musical stepping-stones driven by real Masterpiece Melody pitches, soft Felt Piano chimes, calm AI lanterns, and direct click-to-play with strict `0%` idle CPU), `band` (**Vibe Band** — 4-piece Vibe Coding live ensemble with Synth-Coder, Lead Guitar, Bass, and Drums, spotlight solos, click-to-solo, and 8-beat Encore drops at `0%` idle CPU), `duel` (**Shadow Brawl** — 4-fighter 2v2 Wuxia squad melee with katana/daggers/spear combos, Qi wave parries, and 4-way mid-air clash ultimates at `0%` idle CPU), `cyberrun` (**Vector Runner** — interactive line-art cyberpunk runner), `piano` (35-key sculpted grand piano), `spacewalk` (starfield), `cyberpunk` (neon grid), `spectrum` (60-bar ripple), `pulse` (borderless horizon line), and `off`.
 - **10 Masterpiece Melody Tracks** (`melody` typing mode w/ full CJK IME support, `keymap` chromatic mode, `repeat` or `queue` Concert Queue): `nocturne` (Chopin Op. 9 No. 2), `antigravity` (Zero-G Drift), `clair-de-lune` (Debussy), `gymnopedie` (Satie No. 1), `canon` (Pachelbel), `fur-elise` (Beethoven), `moonlight` (Beethoven), `minuet` (Bach), `prelude-c` (Bach), `gnossienne` (Satie No. 1).
 - Press `Alt+Shift+K` for the command palette, `Alt+Shift+M` for sound and `Alt+Shift+E` for prompt enhancement.
 

@@ -4,6 +4,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { QuotaBucket, QuotaGroup, QuotaSnapshot } from '@agy-oasis/protocol';
 import type { OasisDb } from '@agy-oasis/store';
+import {
+  fetchLanguageServerQuota,
+  resolveAgyBinaryCandidates,
+  resolveLanguageServerEndpoint,
+  type LsQuotaFetcher,
+} from './ls-quota.js';
 import { weeklyPaceSummary } from './quota-burn.js';
 
 const DEFAULT_COOLDOWN_MS = 60_000;
@@ -189,68 +195,50 @@ export type AgyUsageRunner = (binaryPath: string, timeoutMs: number) => Promise<
 
 function defaultRunAgyUsage(binaryPath: string, timeoutMs: number): Promise<string | null> {
   return new Promise((resolvePromise) => {
-    const home = homedir();
-    const extraPath = `${join(home, '.local', 'bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin`;
+    const extraPath = `${join(homedir(), '.local', 'bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin`;
     execFile(
-      binaryPath,
-      ['usage', '--json'],
-      {
-        timeout: timeoutMs,
-        maxBuffer: 2 * 1024 * 1024,
-        windowsHide: true,
-        env: { ...process.env, PATH: `${extraPath}:${process.env.PATH ?? ''}` },
-      },
-      (error, stdout) => {
-        if (error || !stdout) {
-          resolvePromise(null);
-          return;
-        }
-        resolvePromise(String(stdout));
-      },
+      binaryPath, ['usage', '--json'],
+      { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, windowsHide: true, env: { ...process.env, PATH: `${extraPath}:${process.env.PATH ?? ''}` } },
+      (error, stdout) => resolvePromise(error || !stdout ? null : String(stdout)),
     );
   });
 }
 
-export function resolveAgyBinaryPath(candidates?: readonly string[]): string | null {
-  const home = homedir();
-  const list = candidates ?? [
-    join(home, '.local', 'bin', 'agy'),
-    '/opt/homebrew/bin/agy',
-    '/usr/local/bin/agy',
-    '/Applications/Antigravity.app/Contents/Resources/app/bin/agy',
-    join(home, 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'app', 'bin', 'agy'),
-  ];
-  for (const p of list) {
-    try {
-      accessSync(p, fsConstants.X_OK);
-      return p;
-    } catch { /* try next */ }
+export function resolveAgyBinaryPath(candidates?: readonly string[], env: NodeJS.ProcessEnv = process.env): string | null {
+  const mode = process.platform === 'win32' ? fsConstants.F_OK : fsConstants.X_OK;
+  for (const p of candidates ?? resolveAgyBinaryCandidates(env)) {
+    try { accessSync(p, mode); return p; } catch { /* try next */ }
   }
   return null;
 }
 
 export interface OfficialQuotaServiceOptions {
   db?: OasisDb | null;
+  env?: NodeJS.ProcessEnv;
   accountEmail?: string;
   cooldownMs?: number;
   failureBackoffMs?: number;
   timeoutMs?: number;
   binaryPath?: string | null;
   runner?: AgyUsageRunner;
+  lsQuotaFetcher?: LsQuotaFetcher | null;
 }
 
 /**
- * Event-driven Official Quota Service (`agy usage --json`) with TTL cache,
- * failure backoff, single-flight coalescing, and persistent `oasis.db` caching.
+ * Event-driven Official Quota Service supporting local Antigravity Language Server
+ * (`RetrieveUserQuotaSummary`) and `agy usage --json` fallback with TTL cache and `oasis.db` persistence.
  */
 export class OfficialQuotaService {
   private readonly db: OasisDb | null;
+  private readonly env: NodeJS.ProcessEnv;
   private readonly accountEmail: string;
   private readonly cooldownMs: number;
   private readonly failureBackoffMs: number;
   private readonly timeoutMs: number;
   private readonly binaryPathOverride: string | null | undefined;
+  private readonly hasCustomRunner: boolean;
   private readonly runner: AgyUsageRunner;
+  private readonly lsQuotaFetcher: LsQuotaFetcher | null;
 
   private latest: QuotaSnapshot | null = null;
   private lastSuccessAt = 0;
@@ -259,12 +247,16 @@ export class OfficialQuotaService {
 
   constructor(options: OfficialQuotaServiceOptions = {}) {
     this.db = options.db ?? null;
+    this.env = options.env ?? process.env;
     this.accountEmail = (options.accountEmail ?? '__official__').trim().toLowerCase() || '__official__';
     this.cooldownMs = options.cooldownMs ?? DEFAULT_COOLDOWN_MS;
     this.failureBackoffMs = options.failureBackoffMs ?? DEFAULT_FAILURE_BACKOFF_MS;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.binaryPathOverride = options.binaryPath;
+    this.hasCustomRunner = Boolean(options.runner);
     this.runner = options.runner ?? defaultRunAgyUsage;
+    const explicitCliOnly = options.lsQuotaFetcher === undefined && (options.binaryPath !== undefined || this.hasCustomRunner);
+    this.lsQuotaFetcher = options.lsQuotaFetcher === null || explicitCliOnly ? null : (options.lsQuotaFetcher ?? fetchLanguageServerQuota);
     this.hydrateFromDb();
   }
 
@@ -295,25 +287,27 @@ export class OfficialQuotaService {
     const force = options.force === true;
     const nowMs = options.nowMs ?? Date.now();
     if (this.inFlight) return this.inFlight;
-
     const expired = hasExpiredResetWindow(this.latest, nowMs);
-    if (!force && !expired && this.latest && nowMs - this.lastSuccessAt < this.cooldownMs) {
-      return this.getLatest();
-    }
-    if (!force && nowMs - this.lastFailureAt < this.failureBackoffMs) {
-      return this.getLatest();
-    }
+    if (!force && !expired && this.latest && nowMs - this.lastSuccessAt < this.cooldownMs) return this.getLatest();
+    if (!force && nowMs - this.lastFailureAt < this.failureBackoffMs) return this.getLatest();
 
-    const binary = this.binaryPathOverride !== undefined ? this.binaryPathOverride : resolveAgyBinaryPath();
-    if (!binary) {
+    const canLs = Boolean(this.lsQuotaFetcher && (this.lsQuotaFetcher !== fetchLanguageServerQuota || resolveLanguageServerEndpoint(this.env)));
+    const binary = this.binaryPathOverride !== undefined ? this.binaryPathOverride : resolveAgyBinaryPath(undefined, this.env);
+    if (!canLs && !binary) {
       this.lastFailureAt = nowMs;
       return this.getLatest();
     }
 
     const run = async (): Promise<QuotaSnapshot | null> => {
       try {
-        const raw = await this.runner(binary, this.timeoutMs);
-        const parsed = raw ? parseAgyUsageJson(raw, Date.now()) : null;
+        let parsed: QuotaSnapshot | null = null;
+        if (canLs && this.lsQuotaFetcher) {
+          parsed = await this.lsQuotaFetcher(this.env, Math.min(this.timeoutMs, 8000)).catch(() => null);
+        }
+        if (!parsed && binary) {
+          const raw = await this.runner(binary, this.timeoutMs);
+          parsed = raw ? parseAgyUsageJson(raw, Date.now()) : null;
+        }
         if (!parsed) {
           this.lastFailureAt = Date.now();
           return this.getLatest();
@@ -322,10 +316,8 @@ export class OfficialQuotaService {
         this.lastSuccessAt = parsed.fetchedAt;
         if (this.db) {
           this.db.upsertQuotaSnapshot({
-            accountEmail: this.accountEmail,
-            observedAtMs: parsed.fetchedAt,
-            groups: parsed.groups,
-            buckets: parsed.groups.flatMap((g) => g.buckets),
+            accountEmail: this.accountEmail, observedAtMs: parsed.fetchedAt,
+            groups: parsed.groups, buckets: parsed.groups.flatMap((g) => g.buckets),
             official: parsed as unknown as Record<string, unknown>,
           });
         }
@@ -336,9 +328,7 @@ export class OfficialQuotaService {
       }
     };
 
-    const job = run().finally(() => {
-      if (this.inFlight === job) this.inFlight = null;
-    });
+    const job = run().finally(() => { if (this.inFlight === job) this.inFlight = null; });
     this.inFlight = job;
     return job;
   }

@@ -10,6 +10,14 @@ import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
+import {
+  buildAuthenticatedProxyUrl,
+  getCachedProxyPassword,
+  loadVaultProxyPassword,
+  parseProxyBodyInput,
+  runProxyProbe,
+  saveVaultProxyPassword,
+} from './rpc/proxy-helper.js';
 import { handleConfigAndThemeRoutes } from './sidecar-config-routes.js';
 import { handlePowerRoutes } from './sidecar-power-routes.js';
 import { handleSidecarSdkRoutes } from './sidecar-sdk-routes.js';
@@ -35,6 +43,7 @@ export interface SidecarRouteContext {
   getWorkspaceRoots?: () => string[];
   startedAtMs?: number;
   onProxyUpdated?: () => void;
+  setHasProxyPassword?: (has: boolean) => void;
   attachSseClient: (req: IncomingMessage, res: ServerResponse) => void;
   buildSnapshot: () => StudioSnapshot;
   scheduleBroadcastDiff: () => void;
@@ -151,36 +160,15 @@ export async function handleAuthenticatedRoute(
 
   if (req.method === 'POST' && url.pathname === '/api/proxy') {
     const body = await readJsonBody(req);
-    const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
-    let mode: 'direct' | 'http' | 'https' | 'socks5' | 'socks5h' = 'direct';
-    let host = '';
-    let port = 0;
-    if (body.enabled) {
-      if (!rawUrl) return sendJson(res, 400, { ok: false, error: 'Proxy URL is required when enabling proxy.' });
-      let u: URL;
-      try { u = new URL(rawUrl); } catch { return sendJson(res, 400, { ok: false, error: 'Invalid proxy URL format.' }); }
-      const scheme = u.protocol.replace(':', '').toLowerCase();
-      if (scheme !== 'http' && scheme !== 'https' && scheme !== 'socks5' && scheme !== 'socks5h') {
-        return sendJson(res, 400, { ok: false, error: `Unsupported proxy scheme "${scheme}". Use http, https, socks5, or socks5h.` });
-      }
-      if (!u.hostname) return sendJson(res, 400, { ok: false, error: 'Proxy URL must include a hostname.' });
-      mode = scheme;
-      host = u.hostname;
-      port = u.port ? Number(u.port) : scheme === 'https' ? 443 : scheme.startsWith('socks5') ? 1080 : 80;
-      if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        return sendJson(res, 400, { ok: false, error: 'Invalid proxy port (1-65535).' });
-      }
+    const { patch, password, clearPassword } = parseProxyBodyInput(body, ctx.settings.getConfig().proxy);
+    if (typeof password === 'string' && password.length > 0) {
+      const has = await saveVaultProxyPassword(ctx.power, password);
+      ctx.setHasProxyPassword?.(has);
+    } else if (clearPassword || !body.enabled) {
+      const has = await saveVaultProxyPassword(ctx.power, '');
+      ctx.setHasProxyPassword?.(has);
     }
-    const updated = ctx.settings.updateConfig({
-      proxy: {
-        mode,
-        host,
-        port,
-        bypassList: typeof body.bypassList === 'string' ? body.bypassList : 'localhost,127.0.0.1',
-        ...(typeof body.disableHttp2 === 'boolean' ? { disableHttp2: body.disableHttp2 } : {}),
-        ...(typeof body.chromiumArgsEnabled === 'boolean' ? { chromiumArgsEnabled: body.chromiumArgsEnabled } : {}),
-      },
-    });
+    const updated = ctx.settings.updateConfig({ proxy: patch });
     syncPowerProxy({ power: ctx.power, settings: ctx.settings });
     ctx.onProxyUpdated?.();
     ctx.scheduleBroadcastDiff();
@@ -191,19 +179,37 @@ export async function handleAuthenticatedRoute(
     const body = await readJsonBody(req);
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
     if (!rawUrl) return sendJson(res, 400, { ok: false, error: 'Proxy URL is required to probe.' });
-    return sendJson(res, 200, ctx.proxyProbe ? await ctx.proxyProbe(rawUrl) : { ok: false, error: 'Proxy probe unavailable' });
+    const resProbe = await runProxyProbe({
+      power: ctx.power,
+      settings: ctx.settings,
+      rawUrl,
+      targetUrl: typeof body.targetUrl === 'string' && body.targetUrl.trim() ? body.targetUrl.trim() : undefined,
+      username: typeof body.username === 'string' ? body.username : undefined,
+      password: typeof body.password === 'string' ? body.password : undefined,
+      customProbe: ctx.proxyProbe,
+    });
+    return sendJson(res, 200, resProbe);
   }
 
   if (req.method === 'POST' && url.pathname === '/api/relaunch') {
     const cfg = ctx.settings.getConfig();
-    const proxyUrl = cfg.proxy.mode !== 'direct' && cfg.proxy.mode !== 'system' && cfg.proxy.host && cfg.proxy.port
-      ? `${cfg.proxy.mode}://${cfg.proxy.host}:${cfg.proxy.port}` : undefined;
+    const pw = getCachedProxyPassword(ctx.power) || await loadVaultProxyPassword(ctx.power);
+    const proxyUrl = buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined;
     const result = scheduleRelaunch({
       dataDir: ctx.paths.pluginDataDir,
       proxyUrl,
       proxyBypassList: cfg.proxy.bypassList,
       disableHttp2: cfg.proxy.disableHttp2,
+      restartExisting: true,
+      clearProxyEnv: !proxyUrl,
+      bypassBreaker: true,
     });
+    ctx.diagnostics?.record(
+      result.scheduled ? 'info' : 'warn',
+      'daemon',
+      'HOST_RELAUNCH',
+      result.scheduled ? `Scheduled host relaunch (${result.reason})${proxyUrl ? ' with proxy' : ''}` : `Relaunch blocked: ${result.reason}`,
+    );
     return sendJson(res, 200, { ok: result.scheduled, ...result });
   }
 

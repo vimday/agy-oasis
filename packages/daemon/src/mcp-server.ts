@@ -46,6 +46,12 @@ export interface ThinMcpBridgeOptions {
 }
 
 const DEFAULT_RELAY_TIMEOUT_MS = 600_000;
+const SUPPORTED_MCP_PROTOCOL_VERSIONS = new Set([
+  '2024-11-05',
+  '2025-03-26',
+  '2025-06-18',
+  '2025-11-25',
+]);
 const CARD_RESOURCE_META = {
   ui: { prefersBorder: false },
   'com.google.antigravity/ui': { scrollable: false },
@@ -159,26 +165,43 @@ export class ThinMcpBridge {
   }
 
   async handleMessage(msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {
-    const id = msg.id ?? null;
-    if (msg.method === 'notifications/initialized' || msg.method === 'notifications/cancelled') {
+    if (!msg || typeof msg !== 'object' || typeof msg.method !== 'string' || !msg.method) {
       return null;
     }
+    // JSON-RPC 2.0 notifications omit `id` (or use `notifications/*`) and MUST NOT receive a response;
+    // replying with `id: null` causes strict MCP clients (e.g. `agy` CLI) to abort with `invalid request`.
+    if (msg.id === undefined || msg.id === null || msg.method.startsWith('notifications/')) {
+      return null;
+    }
+    const id = msg.id;
 
     try {
       switch (msg.method) {
-        case 'initialize':
+        case 'initialize': {
+          const requested = typeof msg.params?.protocolVersion === 'string' ? msg.params.protocolVersion : '';
+          const protocolVersion = SUPPORTED_MCP_PROTOCOL_VERSIONS.has(requested) ? requested : '2025-03-26';
           return {
             jsonrpc: '2.0',
             id,
             result: {
-              protocolVersion: '2025-03-26',
+              protocolVersion,
               capabilities: { tools: {}, resources: {} },
               serverInfo: { name: 'agy-oasis', version: OASIS_PROTOCOL_VERSION },
             },
           };
+        }
 
         case 'ping':
           return { jsonrpc: '2.0', id, result: {} };
+
+        case 'logging/setLevel':
+          return { jsonrpc: '2.0', id, result: {} };
+
+        case 'prompts/list':
+          return { jsonrpc: '2.0', id, result: { prompts: [] } };
+
+        case 'resources/templates/list':
+          return { jsonrpc: '2.0', id, result: { resourceTemplates: [] } };
 
         case 'tools/list':
           return { jsonrpc: '2.0', id, result: { tools: OASIS_MCP_TOOLS } };

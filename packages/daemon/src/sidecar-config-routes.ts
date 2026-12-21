@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   LocalePreferenceSchema,
   ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
-import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
+import { PRESET_SEEDS } from '@agy-oasis/theme-engine';
+import { loadThemeCss, syncAgyCliThemes } from '@agy-oasis/theme-engine/node.js';
 import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
 import { saveStudioRules } from './rpc/rules-helper.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
@@ -75,11 +77,13 @@ export async function handleConfigAndThemeRoutes(
     }
     if (
       typeof body.currency === 'string' ||
+      typeof body.hudShowCache === 'boolean' ||
       typeof body.hudShowExportMd === 'boolean' ||
       typeof body.hudShowCompactButton === 'boolean'
     ) {
       patch.telemetry = {
         ...(typeof body.currency === 'string' ? { currency: body.currency } : {}),
+        ...(typeof body.hudShowCache === 'boolean' ? { hudShowCache: body.hudShowCache } : {}),
         ...(typeof body.hudShowExportMd === 'boolean' ? { hudShowExportMd: body.hudShowExportMd } : {}),
         ...(typeof body.hudShowCompactButton === 'boolean' ? { hudShowCompactButton: body.hudShowCompactButton } : {}),
       };
@@ -139,6 +143,10 @@ export async function handleConfigAndThemeRoutes(
       ? ctx.settings.updateConfig({ theme: { resetToNative: true } })
       : (() => {
           const p: Record<string, unknown> = {};
+          const curPreset = ctx.settings.getConfig().theme.preset;
+          if (preset && preset !== curPreset && preset in PRESET_SEEDS) {
+            Object.assign(p, PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS]);
+          }
           if (typeof body.hue === 'number') p.accentHue = body.hue;
           if (typeof body.surfaceHue === 'number') p.surfaceHue = body.surfaceHue;
           if (typeof body.chroma === 'number') p.accentChroma = body.chroma;
@@ -161,6 +169,11 @@ export async function handleConfigAndThemeRoutes(
             },
           });
         })();
+    try {
+      if (existsSync(ctx.paths.cliDataDir)) {
+        syncAgyCliThemes({ cliDataDir: ctx.paths.cliDataDir, currentTheme: updated.theme, includePresets: false });
+      }
+    } catch { /* non-fatal CLI theme sync */ }
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true, theme: updated.theme });

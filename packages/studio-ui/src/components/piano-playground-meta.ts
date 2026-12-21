@@ -17,6 +17,9 @@ export const PIANO_SCALES: readonly HarmonicScaleId[] = [
 ];
 
 export const PIANO_MODES: ReadonlyArray<{ id: PianoMode; key: OasisMessageKey }> = [
+  { id: 'band', key: 'oasis.stage.band' },
+  { id: 'melodyhop', key: 'oasis.stage.melodyhop' },
+  { id: 'duel', key: 'oasis.stage.duel' },
   { id: 'cyberrun', key: 'oasis.stage.cyberrun' },
   { id: 'piano', key: 'oasis.stage.piano' },
   { id: 'spacewalk', key: 'oasis.stage.spacewalk' },

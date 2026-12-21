@@ -6,7 +6,7 @@ import {
   buildFocusHeatmap, classifyRequestAnomalies, computeFocusStreakDays, dateRange, estimateCost, modelIdentity,
   ExchangeRateCache, summarizeUsageGroups, type FocusChronometer, type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
-import type { PowerServices } from '@agy-oasis/power-services';
+import { doesEnvMatchProxySpec, formatProxyLaunchCommand, type PowerServices } from '@agy-oasis/power-services';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import { listCustomCssThemes } from '@agy-oasis/theme-engine/node.js';
 import type { AcousticVoice, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
@@ -26,12 +26,14 @@ export interface SnapshotBuilderDeps {
   focusChronometer?: FocusChronometer;
   power?: PowerServices;
   audioBridge?: NativeAudioCompanionBridge;
+  env?: NodeJS.ProcessEnv;
   getTargetManager: () => TargetManager | null;
   getQuotaSnapshot?: () => QuotaSnapshot | null;
   getHostAppearance?: () => HostAppearanceState | null;
   getWorkspaceRoots?: () => string[];
   getProxyPendingRelaunch?: () => boolean;
   getHasWebdavPassword?: () => boolean;
+  getHasProxyPassword?: () => boolean;
   recentOfficeFiles?: readonly string[];
   startedAtMs: number;
   baseDir: string;
@@ -97,6 +99,27 @@ export function buildStudioModePatch(
   };
 }
 
+export function buildStudioThemePatch(
+  cfg: OasisConfig,
+  paths?: Pick<OasisPaths, 'themePacksDir'>,
+): Pick<StudioSnapshot, 'theme'> {
+  let customCssThemes = ['default'];
+  if (paths) {
+    try { customCssThemes = listCustomCssThemes(paths.themePacksDir).map((t) => t.id); } catch {}
+  }
+  const p = cfg.theme.params;
+  return {
+    theme: {
+      applyToHost: cfg.theme.applyToHost, enabled: cfg.theme.enabled, mode: p.mode, preset: cfg.theme.preset,
+      stepDeltaL: p.stepDeltaL, circadianWarmth: p.circadianWarmth, hue: p.accentHue, chroma: p.accentChroma,
+      lightness: p.baseL, contrast: p.contrast, surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma,
+      warmth: p.warmth, radiusScale: p.radiusScale,
+      customCssTheme: cfg.theme.customCssThemeId ?? p.customCssThemeId ?? 'default',
+      customCssThemes,
+    },
+  };
+}
+
 function mapAnomalyTag(tag: string): 'cache-drop' | 'model-switch' | 'compaction' | '429-retry' | null {
   if (tag === 'cache_drop') return 'cache-drop';
   if (tag === 'model_switch') return 'model-switch';
@@ -133,10 +156,6 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
 
   let dbSizeKb = 0;
   try { dbSizeKb = Math.round(statSync(deps.paths.dbPath).size / 1024); } catch {}
-
-  let customCssThemes = ['default'];
-  try { customCssThemes = listCustomCssThemes(deps.paths.themePacksDir).map((t) => t.id); } catch {}
-
   const recentOfficeFiles = deps.recentOfficeFiles ? [...deps.recentOfficeFiles].slice(0, 12) : [];
 
   const { primaryMode, sessions } = buildStudioSessions({
@@ -156,6 +175,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     fxRates: new ExchangeRateCache({ db: deps.db }).getRates(),
     language: cfg.locale.locale,
     translateHostUi: cfg.locale.translateHostUi,
+    hudShowCache: cfg.telemetry.hudShowCache !== false,
     hudShowExportMd: Boolean(cfg.telemetry.hudShowExportMd),
     hudShowCompactButton: Boolean(cfg.telemetry.hudShowCompactButton),
     activeOrbState: mapOrbState(primaryMode),
@@ -206,24 +226,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       terrariumLabel: TERRARIUM_LABELS[terrariumStage - 1] ?? 'Oasis',
       completedTasks: journal?.turnsCompleted ?? todayRow?.turns ?? 0,
     },
-    theme: {
-      applyToHost: cfg.theme.applyToHost,
-      enabled: cfg.theme.enabled,
-      mode: cfg.theme.params.mode,
-      preset: cfg.theme.preset,
-      stepDeltaL: cfg.theme.params.stepDeltaL,
-      circadianWarmth: cfg.theme.params.circadianWarmth,
-      hue: cfg.theme.params.accentHue,
-      chroma: cfg.theme.params.accentChroma,
-      lightness: cfg.theme.params.baseL,
-      contrast: cfg.theme.params.contrast,
-      surfaceHue: cfg.theme.params.surfaceHue,
-      surfaceChroma: cfg.theme.params.surfaceChroma,
-      warmth: cfg.theme.params.warmth,
-      radiusScale: cfg.theme.params.radiusScale,
-      customCssTheme: cfg.theme.customCssThemeId ?? cfg.theme.params.customCssThemeId ?? 'default',
-      customCssThemes,
-    },
+    ...buildStudioThemePatch(cfg, deps.paths),
     hostAppearance: deps.getHostAppearance?.() ?? null,
     packs: deps.packs.listSummaries().map((p) => {
       let previewAssetUrl: string | undefined;
@@ -261,21 +264,20 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       thresholdPct: cfg.accounts.autoSwitchThresholdPct,
       cooldownMinutes: Math.max(1, Math.round(cfg.accounts.cooldownSec / 60)),
     },
-    proxy: {
-      enabled: proxyConfigured,
-      mode: cfg.proxy.mode,
-      host: cfg.proxy.host,
-      port: cfg.proxy.port,
-      url: proxyConfigured ? `${cfg.proxy.mode}://${cfg.proxy.host}:${cfg.proxy.port}` : '',
-      bypassList: cfg.proxy.bypassList,
-      disableHttp2: cfg.proxy.disableHttp2,
-      chromiumArgsEnabled: cfg.proxy.chromiumArgsEnabled,
-      runtimeStatus: deps.getProxyPendingRelaunch?.()
-        ? 'pending-relaunch'
-        : proxyConfigured
-          ? 'active'
-          : 'direct',
-    },
+    proxy: (() => {
+      const hostEnvApplied = proxyConfigured && doesEnvMatchProxySpec(deps.env ?? process.env, cfg.proxy);
+      const url = proxyConfigured ? `${cfg.proxy.mode}://${cfg.proxy.host}:${cfg.proxy.port}` : '';
+      return {
+        enabled: proxyConfigured, mode: cfg.proxy.mode, host: cfg.proxy.host, port: cfg.proxy.port,
+        username: cfg.proxy.username || undefined, hasPassword: Boolean(deps.getHasProxyPassword?.()),
+        url, bypassList: cfg.proxy.bypassList, disableHttp2: cfg.proxy.disableHttp2,
+        chromiumArgsEnabled: cfg.proxy.chromiumArgsEnabled, daemonProxyActive: proxyConfigured, hostEnvApplied,
+        relaunchCommand: proxyConfigured
+          ? formatProxyLaunchCommand({ proxyUrl: url, proxyBypassList: cfg.proxy.bypassList, disableHttp2: cfg.proxy.disableHttp2 })
+          : undefined,
+        runtimeStatus: !proxyConfigured ? 'direct' : deps.getProxyPendingRelaunch?.() || !hostEnvApplied ? 'pending-relaunch' : 'active',
+      };
+    })(),
     sync: {
       sshHosts: cfg.sync.sshHosts,
       wslBridgeActive: Boolean(cdpHealth?.usingWslRelay),

@@ -82,7 +82,7 @@ export function summarizeRequestSpeed(rows: readonly StoredRequestEvent[]): Spee
     if (!r || isAuxiliaryRequest(r) || !(r.outputTokens > 0)) continue;
     const fullDur = requestDuration(r);
     const streamMode = r.tpsMode === 'stream' || (r.tpsMode == null && (r.streamingMs ?? 0) > 0 && r.tpsDurationMs === r.streamingMs);
-    const bufferedTail = streamMode && isBufferedTailFlush(r.outputTokens, r.streamingMs, fullDur);
+    const bufferedTail = streamMode && isBufferedTailFlush(r.outputTokens, r.streamingMs, fullDur, r.ttftMs);
     const isStream = streamMode && !bufferedTail;
     const duration = bufferedTail
       ? fullDur
@@ -98,7 +98,17 @@ export function summarizeRequestSpeed(rows: readonly StoredRequestEvent[]): Spee
   }
 
   const sustained = stream.filter((s) => s.streamingMs >= 3000 && s.output >= 100);
-  const pool = sustained.length ? sustained : stream.length ? stream : whole;
+  const reliableStream = stream.filter((s) => s.streamingMs >= 1000 && s.output >= 30);
+  const reliableWhole = whole.filter((s) => s.duration >= 1000 && s.output >= 30);
+  const pool = sustained.length
+    ? sustained
+    : reliableStream.length
+      ? reliableStream
+      : stream.length
+        ? stream
+        : reliableWhole.length
+          ? reliableWhole
+          : whole;
   let accepted = pool;
   if (pool.length >= 5) {
     const sorted = pool.map((s) => s.tps).sort((a, b) => a - b);
@@ -109,8 +119,13 @@ export function summarizeRequestSpeed(rows: readonly StoredRequestEvent[]): Spee
       return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
     };
     const q1 = q(0.25);
+    const med = q(0.5);
     const q3 = q(0.75);
-    const fence = Math.max(q3 + 1.5 * (q3 - q1), q3 * 1.25);
+    const devs = sorted.map((v) => Math.abs(v - med)).sort((a, b) => a - b);
+    const mad = devs[Math.floor(devs.length / 2)] ?? 0;
+    const iqrFence = Math.max(q3 + 1.5 * (q3 - q1), q3 * 1.25);
+    const madFence = Math.max(med * 8, med + 12 * mad);
+    const fence = Math.min(iqrFence, madFence);
     const filtered = pool.filter((s) => s.tps <= fence || (s.wholeTps != null && s.wholeTps >= s.tps * 0.5));
     if (filtered.length) accepted = filtered;
   }
@@ -276,7 +291,7 @@ export function buildUsageSummary(
       dPt.unpricedRequests = (dPt.unpricedRequests ?? 0) + 1;
     }
     if (!isAuxiliaryRequest(r) && r.ttftMs != null && Number.isFinite(r.ttftMs) && r.ttftMs > 0) {
-      if (isBufferedTailFlush(r.outputTokens, r.streamingMs, requestDuration(r))) bufferedTtfts.push(r.ttftMs);
+      if (isBufferedTailFlush(r.outputTokens, r.streamingMs, requestDuration(r), r.ttftMs)) bufferedTtfts.push(r.ttftMs);
       else genuineTtfts.push(r.ttftMs);
     }
     for (const tag of anomaliesById.get(r.id) ?? []) anomalyCounts[tag] = (anomalyCounts[tag] ?? 0) + 1;

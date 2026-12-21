@@ -2,7 +2,10 @@ import {
   NUM_PULSE_SAMPLES, NUM_SPECTRUM_BARS, NUM_WHITE_KEYS, PENTATONIC_PHRASE, SETTLE_IDLE_MS,
   buildHarmonicArpeggioSteps, hasBlackAfter, midiToPianoKey, nearestBlackKey,
 } from './piano-palettes.js';
+import { BandPhysics } from './band-renderer.js';
 import { CyberRunPhysics } from './cyberrun-renderer.js';
+import { DuelPhysics } from './duel-renderer.js';
+import { MelodyHopPhysics } from './melodyhop-renderer.js';
 import { StageVibesPhysics } from './stage-vibes-renderer.js';
 import type { VisualizerMode, VisualizerPulseEvent } from './types.js';
 
@@ -46,6 +49,9 @@ export class PianoPhysicsEngine {
 
   readonly motes: FloatingMote[] = [];
   readonly vibes = new StageVibesPhysics();
+  readonly melodyhop = new MelodyHopPhysics();
+  readonly band = new BandPhysics();
+  readonly duel = new DuelPhysics();
   readonly cyberrun = new CyberRunPhysics();
   private readonly pendingRolls: PendingRollNote[] = [];
   arpeggio: ArpeggioState | null = null;
@@ -133,6 +139,9 @@ export class PianoPhysicsEngine {
     if (mode === 'off' || evt.kind === 'previewChord') return;
     this.lastPulseAt = nowMs;
     const intensity = Math.max(0.32, Math.min(1.0, Number(evt.intensity) || 0.96));
+    if (mode === 'melodyhop') { this.melodyhop.onPulse(evt, playheadRatio, intensity, nowMs); return; }
+    if (mode === 'band') { this.band.onPulse(evt, playheadRatio, intensity, nowMs); return; }
+    if (mode === 'duel') { this.duel.onPulse(evt, playheadRatio, intensity, nowMs); return; }
     if (mode === 'cyberrun') { this.cyberrun.onPulse(evt, playheadRatio, intensity, nowMs); return; }
 
     if (evt.kind === 'send' || (evt.kind === 'key' && evt.special === 'enter')) {
@@ -227,10 +236,13 @@ export class PianoPhysicsEngine {
     else if (mode === 'pulse') maxActivity = Math.max(maxActivity, this.stepPulse(dtScale));
     else if (mode === 'piano') maxActivity = Math.max(maxActivity, this.stepPiano(dtScale));
     else if (isVibeMode(mode)) maxActivity = Math.max(maxActivity, this.vibes.step(dtMs));
+    else if (mode === 'melodyhop') maxActivity = Math.max(maxActivity, this.melodyhop.step(dtMs));
+    else if (mode === 'band') maxActivity = Math.max(maxActivity, this.band.step(dtMs));
+    else if (mode === 'duel') maxActivity = Math.max(maxActivity, this.duel.step(dtMs));
     else if (mode === 'cyberrun') maxActivity = Math.max(maxActivity, this.cyberrun.step(dtMs));
 
     const idleElapsed = nowMs - this.lastPulseAt;
-    const keepAlive = mode === 'cyberrun' && this.cyberrun.aiWorking;
+    const keepAlive = (mode === 'cyberrun' && this.cyberrun.aiWorking) || (mode === 'melodyhop' && this.melodyhop.aiWorking) || (mode === 'band' && this.band.aiWorking) || (mode === 'duel' && this.duel.aiWorking);
     if (!keepAlive && !this.arpeggio && this.pendingRolls.length === 0 && (idleElapsed >= SETTLE_IDLE_MS || (idleElapsed > 120 && maxActivity < 0.012))) {
       this.reset();
       return { maxActivity: 0, settled: true };
@@ -239,7 +251,7 @@ export class PianoPhysicsEngine {
   }
 
   reset(): void {
-    this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0; this.vibes.reset(); this.cyberrun.reset();
+    this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0; this.vibes.reset(); this.melodyhop.reset(); this.band.reset(); this.duel.reset(); this.cyberrun.reset();
     this.barLevels.fill(0); this.barTargets.fill(0); this.peakCaps.fill(0); this.peakHoldTicks.fill(0);
     this.pulseSamples.fill(0); this.pulseTargets.fill(0);
     this.whitePress.fill(0); this.whiteHold.fill(0); this.blackPress.fill(0); this.blackHold.fill(0);
@@ -269,9 +281,7 @@ export class PianoPhysicsEngine {
 
   private stepSpectrum(dtScale: number): number {
     let maxA = 0;
-    const decayBar = Math.pow(0.82, dtScale);
-    const decayTgt = Math.pow(0.72, dtScale);
-    const decayCap = Math.pow(0.90, dtScale);
+    const decayBar = Math.pow(0.82, dtScale), decayTgt = Math.pow(0.72, dtScale), decayCap = Math.pow(0.90, dtScale);
     for (let i = 0; i < NUM_SPECTRUM_BARS; i++) {
       const tgt = this.barTargets[i];
       this.barLevels[i] = tgt > this.barLevels[i] ? this.barLevels[i] + (tgt - this.barLevels[i]) * Math.min(1.0, 0.58 * dtScale) : this.barLevels[i] * decayBar;
@@ -288,8 +298,7 @@ export class PianoPhysicsEngine {
 
   private stepPulse(dtScale: number): number {
     let maxA = 0;
-    const decay = Math.pow(0.80, dtScale);
-    const decayTgt = Math.pow(0.70, dtScale);
+    const decay = Math.pow(0.80, dtScale), decayTgt = Math.pow(0.70, dtScale);
     for (let i = 0; i < NUM_PULSE_SAMPLES; i++) {
       const tgt = this.pulseTargets[i];
       this.pulseSamples[i] = tgt > this.pulseSamples[i] ? this.pulseSamples[i] + (tgt - this.pulseSamples[i]) * Math.min(1.0, 0.56 * dtScale) : this.pulseSamples[i] * decay;
@@ -313,10 +322,7 @@ export class PianoPhysicsEngine {
 
   private stepPiano(dtScale: number): number {
     let maxA = 0;
-    const keyDecay = Math.pow(0.84, dtScale);
-    const blackDecay = Math.pow(0.835, dtScale);
-    const gravity = 0.22 * dtScale;
-    const damp = Math.pow(0.80, dtScale);
+    const keyDecay = Math.pow(0.84, dtScale), blackDecay = Math.pow(0.835, dtScale), gravity = 0.22 * dtScale, damp = Math.pow(0.80, dtScale);
 
     for (let k = 0; k < NUM_WHITE_KEYS; k++) {
       if (this.whiteHold[k] > 0) this.whiteHold[k]--;

@@ -12,7 +12,8 @@ const DARK_CLASSES = ['dark', 'dark-theme', 'theme-dark', 'vscode-dark', 'vscode
 const LIGHT_CLASSES = ['light', 'light-theme', 'theme-light', 'vscode-light'];
 const ALLOWED_HOST_CSS_VARS = new Set([
   '--background', '--foreground', '--card', '--sidebar', '--secondary',
-  '--muted-foreground', '--border', '--primary', '--primary-foreground', '--popover', '--accent',
+  '--muted-foreground', '--border', '--primary', '--primary-foreground', '--popover', '--popover-foreground',
+  '--accent', '--success', '--warning', '--error', '--font-sans', '--font-mono',
 ]);
 const UNSAFE_CSS_VAL_RE = /[;{}<>]|url\s*\(|expression\s*\(/i;
 

@@ -124,7 +124,7 @@ export type QuotaGroup = z.infer<typeof QuotaGroupSchema>;
 
 export const QuotaSnapshotSchema = z.object({
   fetchedAt: z.number().int().nonnegative(),
-  source: z.enum(['agy-cli', 'renderer', 'merged', 'unavailable']).default('unavailable'),
+  source: z.enum(['agy-cli', 'language-server', 'renderer', 'merged', 'unavailable']).default('unavailable'),
   accountPlan: z.string().default('unknown'),
   /** True for Workspace Team / PAYG accounts returning informational summaries. */
   isInformational: z.boolean().default(false),

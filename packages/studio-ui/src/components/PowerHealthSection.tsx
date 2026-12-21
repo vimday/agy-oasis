@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { formatUptimeSeconds } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
@@ -14,6 +15,7 @@ interface PowerHealthSectionProps {
 
 export function PowerHealthSection({ snapshot, onStatus, t }: PowerHealthSectionProps) {
   const studioApi = useStudioApi();
+  const [relaunching, setRelaunching] = useState(false);
   const hostLang = snapshot.hostAppearance?.lang ?? null;
   const diag = getPowerDiagLabels(resolveEffectiveLocale(snapshot.language, hostLang));
 
@@ -29,6 +31,19 @@ export function PowerHealthSection({ snapshot, onStatus, t }: PowerHealthSection
       onStatus(parts.join(' · '));
     } catch (err) {
       onStatus(err instanceof Error ? err.message : t('oasis.health.versionCheckFailed', 'Version check failed'));
+    }
+  };
+
+  const handleRelaunch = async () => {
+    if (relaunching) return;
+    setRelaunching(true);
+    try {
+      const r = await studioApi.relaunch();
+      onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked'));
+    } catch (err) {
+      onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed'));
+    } finally {
+      setRelaunching(false);
     }
   };
 
@@ -54,14 +69,11 @@ export function PowerHealthSection({ snapshot, onStatus, t }: PowerHealthSection
         </button>
         <button
           type="button"
-          class="oasis-btn sm"
-          onClick={() => {
-            void studioApi.relaunch()
-              .then((r) => onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')))
-              .catch((err) => onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed')));
-          }}
+          class={`oasis-btn sm ${!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false) ? 'primary' : ''}`}
+          disabled={relaunching}
+          onClick={() => void handleRelaunch()}
         >
-          {diag.relaunchCdp}
+          {relaunching ? t('oasis.mode.saving', 'Saving…') : snapshot.proxy.enabled ? t('oasis.power.proxyRelaunch', 'Relaunch with Proxy') : diag.relaunchCdp}
         </button>
       </div>
 

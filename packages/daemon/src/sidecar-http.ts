@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import type { SettingsStore } from '@agy-oasis/store';
 import { renderStudioShellHtml } from '@agy-oasis/studio-ui';
+import { compileFromThemeConfig } from '@agy-oasis/theme-engine';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { HostAppearanceReport } from './rpc/index.js';
 import { servePublicStudioAsset } from './sidecar-lifecycle.js';
@@ -42,12 +43,28 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
     const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
     const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
 
+    const cfg = deps.settings.getConfig();
+    const ap = deps.getHostAppearance();
+    const initialTheme = (() => {
+      if (cfg.theme.applyToHost) {
+        const systemMode = cfg.theme.params.mode === 'auto' ? (ap?.isDark ? 'dark' : 'light') : cfg.theme.params.mode;
+        const { tokens } = compileFromThemeConfig(cfg.theme, { systemMode });
+        return { scheme: tokens.mode, bg: tokens.surfaces.s1, fg: tokens.inks.foreground };
+      }
+      if (!ap) return undefined;
+      return {
+        scheme: ap.isDark ? ('dark' as const) : ('light' as const),
+        bg: ap.vars?.['--background'],
+        fg: ap.vars?.['--foreground'],
+      };
+    })();
     if (
       servePublicStudioAsset(req.method, url.pathname, res, {
         baseDir: deps.baseDir,
         studioBundlePath: deps.studioBundlePath,
         preloadJs: deps.preloadJs,
-        language: resolveEffectiveLocale(deps.settings.getConfig().locale.locale, deps.getHostAppearance()?.lang ?? 'en'),
+        language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),
+        initialTheme,
         renderShellHtml: renderStudioShellHtml,
       })
     ) return;

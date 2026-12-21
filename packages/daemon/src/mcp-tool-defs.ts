@@ -21,11 +21,16 @@ export interface ExternalAgentAdapter {
   waitWorkers(args: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
-const CARD_META = {
+// Inline MCP App card metadata (for tools with arguments or chat-inline presentation).
+const INLINE_CARD_META = {
+  ui: { resourceUri: OASIS_CARD_RESOURCE_URI },
+};
+
+// Zero-argument aux_pane entrypoint metadata (unique title separate from the full Oasis sidecar).
+const STATUS_CARD_META = {
   ui: { resourceUri: OASIS_CARD_RESOURCE_URI },
   'com.google.antigravity/ui': {
-    scrollable: false,
-    entrypoints: [{ type: 'aux_pane', title: 'Oasis' }],
+    entrypoints: [{ type: 'aux_pane', title: 'Oasis Quick Card' }],
   },
 };
 
@@ -35,7 +40,7 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
     title: 'Oasis Status',
     description: 'Inspect current Oasis scene preset, active App+CLI sessions, installed packs, rules, and today focus chronometer.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    _meta: CARD_META,
+    _meta: STATUS_CARD_META,
   },
   {
     name: 'oasis_set_scene',
@@ -50,7 +55,7 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
       required: ['scene'],
       additionalProperties: false,
     },
-    _meta: CARD_META,
+    _meta: INLINE_CARD_META,
   },
   {
     name: 'oasis_create_pack',
@@ -91,7 +96,7 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
       },
       additionalProperties: false,
     },
-    _meta: CARD_META,
+    _meta: INLINE_CARD_META,
   },
   {
     name: 'external_list_workers',

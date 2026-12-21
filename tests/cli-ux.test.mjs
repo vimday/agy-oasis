@@ -65,11 +65,12 @@ test('scene and piano commands preserve pending events, honor silence and restor
   fs.mkdirSync(paths.oasisHome, { recursive: true });
   const event = JSON.stringify({ v: 2, hookEventName: 'SessionStart', tsMs: Date.now(), conversationId: 'c1' }) + '\n';
   fs.writeFileSync(paths.spoolPath, event);
-  assert.equal((await json('piano')).soundEnabled, false);
+  assert.equal((await json('piano')).soundEnabled, true);
+  await json('piano', 'mute');
   assert.match((await run('piano', 'canon')).out, /piano unmute/);
   assert.equal((await json('piano')).muted, true);
   assert.equal((await json('piano', 'unmute')).acousticEngine, 'felt');
-  await json('scene', 'studio');
+  await json('scene', 'zen');
   assert.equal((await json('piano')).soundEnabled, false);
   assert.equal((await json('piano', 'unmute')).acousticEngine, 'felt');
   const db = new store.OasisDb({ dbPath: paths.dbPath });

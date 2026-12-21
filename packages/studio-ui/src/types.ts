@@ -5,7 +5,7 @@ export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing
 export type StudioTabId = 'companion' | 'dashboard' | 'atelier' | 'stage' | 'power';
 export type AcousticVoice = 'off' | 'felt' | 'kalimba' | 'grand' | 'tactile' | 'rain';
 export type HarmonicScaleId = 'Dmaj9' | 'F#m9' | 'Cmaj9' | 'Am9' | 'pentatonic' | 'chromatic';
-export type PianoMode = 'off' | 'cyberrun' | 'piano' | 'spectrum' | 'pulse' | 'spacewalk' | 'cyberpunk';
+export type PianoMode = 'off' | 'melodyhop' | 'band' | 'duel' | 'cyberrun' | 'piano' | 'spectrum' | 'pulse' | 'spacewalk' | 'cyberpunk';
 export type PianoTypingMode = 'keymap' | 'melody';
 export type PianoMelodyLoopMode = 'repeat' | 'queue';
 export type PianoMelodyTrack =
@@ -173,15 +173,42 @@ export interface AccountsAutoSwitchState {
   cooldownMinutes: number;
 }
 
+export interface ProxyCandidateItem {
+  url: string;
+  mode: string;
+  host: string;
+  port: number;
+  source: string;
+  label?: string;
+}
+
+export interface ProxyProbeOutcome {
+  ok: boolean;
+  latencyMs?: number;
+  status?: number;
+  code?: string;
+  stage?: string;
+  proxyReachable?: boolean;
+  targetUrl?: string;
+  http2Supported?: boolean;
+  warning?: string;
+  error?: string;
+}
+
 export interface ProxyConfigState {
   enabled: boolean;
   mode?: 'direct' | 'system' | 'http' | 'https' | 'socks5' | 'socks5h';
   host?: string;
   port?: number;
+  username?: string;
+  hasPassword?: boolean;
   url: string;
   bypassList: string;
   disableHttp2?: boolean;
   chromiumArgsEnabled?: boolean;
+  daemonProxyActive?: boolean;
+  hostEnvApplied?: boolean;
+  relaunchCommand?: string;
   runtimeStatus: 'active' | 'pending-relaunch' | 'direct' | 'not-applied' | 'disabled' | 'unreachable';
 }
 
@@ -247,6 +274,7 @@ export interface StudioSnapshot {
   fxRates: Record<string, number>;
   language: string;
   translateHostUi?: boolean;
+  hudShowCache?: boolean;
   hudShowExportMd?: boolean;
   hudShowCompactButton?: boolean;
   activeOrbState: OrbState;

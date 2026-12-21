@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   LocalePreferenceSchema,
   PianoMelodyLoopModeSchema,
@@ -9,6 +11,7 @@ import {
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
 import { PRESET_SEEDS, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { syncAgyCliThemes } from '@agy-oasis/theme-engine/node.js';
 import { isSilent, notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 import { sceneGuide, sceneHelp } from './scene-guide.js';
 import { fitHelp } from './usage.js';
@@ -216,6 +219,19 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       }
       return 0;
     }
+    if (target === 'cli-sync') {
+      const synced = syncAgyCliThemes({
+        cliDataDir: ctx.paths.cliDataDir,
+        currentTheme: ctx.settings.getConfig().theme,
+        includePresets: true,
+      });
+      io.stdout(
+        flags.has('--json')
+          ? JSON.stringify({ ok: true, ...synced }) + '\n'
+          : `Synced ${synced.totalFiles} Oasis themes to ${synced.dir} (${synced.written.length} updated) — run /theme in agy CLI to select one\n`,
+      );
+      return 0;
+    }
     if (target === 'host-on' || target === 'host-off') {
       const applyToHost = target === 'host-on';
       const next = applyToHost
@@ -231,7 +247,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     }
     const presetParsed = ThemePresetIdSchema.safeParse(target);
     if (!presetParsed.success) {
-      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | ${ThemePresetIdSchema.options.join(' | ')}\n`);
+      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | ${ThemePresetIdSchema.options.join(' | ')}\n`);
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;
@@ -245,6 +261,12 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
         },
       },
     });
+    try {
+      if (existsSync(ctx.paths.cliDataDir)) {
+        const hasPresets = existsSync(join(ctx.paths.cliDataDir, 'themes', `oasis-${presetId}.json`));
+        syncAgyCliThemes({ cliDataDir: ctx.paths.cliDataDir, currentTheme: next.theme, includePresets: !hasPresets });
+      }
+    } catch { /* non-fatal CLI theme sync */ }
     await notifySettingsChange(io, '/api/theme', {
       preset: presetId, mode: seed.mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
       surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,

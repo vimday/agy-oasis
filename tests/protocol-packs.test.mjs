@@ -121,7 +121,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(cfg.locale.locale, 'auto');
       assert.equal(cfg.locale.translateHostUi, false);
       assert.equal(cfg.sensory.fpsCap, 0);
-      assert.equal(cfg.sensory.muted, true);
+      assert.equal(cfg.sensory.muted, false);
       // Mist-aligned OKLCH defaults
       assert.equal(cfg.theme.params.surfaceHue, 86);
       assert.equal(cfg.theme.params.surfaceChroma, 0.011);
@@ -136,11 +136,11 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(cfg.theme.perimeterRingEnabled, true);
       assert.equal(cfg.sensory.entityMode, 'instrument');
       assert.equal(cfg.sensory.instrumentArchetype, 'progress-orb');
-      assert.equal(cfg.sensory.pianoMode, 'cyberrun');
+      assert.equal(cfg.sensory.pianoMode, 'band');
       assert.equal(cfg.sensory.acousticEngine, 'felt');
       assert.equal(cfg.sensory.volume, 0.45);
       assert.equal(cfg.sensory.pianoTypingMode, 'melody');
-      assert.equal(cfg.sensory.pianoMelodyTrack, 'nocturne');
+      assert.equal(cfg.sensory.pianoMelodyTrack, 'clair-de-lune');
       assert.equal(cfg.sensory.socialTheater, false);
       assert.equal(cfg.sensory.terrariumProps, false);
       assert.equal(cfg.sensory.crowns, false);
@@ -175,11 +175,11 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(studio.theme.perimeterRingEnabled, true);
       assert.equal(studio.theme.borderBeamEnabled, false);
       assert.equal(studio.theme.sidebarBeamStyle, 'sweep');
-      assert.equal(studio.sensory.pianoMode, 'cyberrun');
+      assert.equal(studio.sensory.pianoMode, 'band');
       assert.equal(studio.sensory.entityMode, 'instrument');
       assert.equal(studio.sensory.instrumentArchetype, 'progress-orb');
       assert.equal(studio.sensory.acousticEngine, 'felt');
-      assert.equal(studio.sensory.muted, true);
+      assert.equal(studio.sensory.muted, false);
       assert.equal(studio.sensory.terrariumProps, false);
       assert.equal(studio.sensory.crowns, false);
       assert.equal(studio.sensory.socialTheater, false);
@@ -217,7 +217,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
         'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox',
       ]);
       assert.deepEqual(protocol.PianoModeSchema.options, [
-        'off', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
+        'off', 'melodyhop', 'band', 'duel', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
       ]);
       assert.equal(protocol.CurrencyCodeSchema.options.length, 16);
       assert.deepEqual(protocol.OrigamiFormSchema.options, ['cat', 'crane', 'fox']);
@@ -234,7 +234,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(defaults.telemetry.hudShowExportMd, false);
       assert.equal(defaults.sensory.origamiForm, 'cat');
       assert.equal(defaults.sensory.pianoTypingMode, 'melody');
-      assert.equal(defaults.sensory.pianoMelodyTrack, 'nocturne');
+      assert.equal(defaults.sensory.pianoMelodyTrack, 'clair-de-lune');
       assert.equal(defaults.sensory.pianoMelodyLoop, 'repeat');
       assert.equal(defaults.theme.customCssThemeId, null);
       assert.deepEqual(defaults.enabledPackIds, {});

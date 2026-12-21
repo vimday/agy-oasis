@@ -34,7 +34,12 @@ export class TestElement {
     this.value = '';
     this.childNodes = [];
     this.attributes = new Map();
-    this.style = { setProperty() {}, removeProperty() {} };
+    const styleProps = new Map();
+    this.style = {
+      setProperty(k, v) { styleProps.set(k, String(v)); },
+      removeProperty(k) { styleProps.delete(k); },
+      getPropertyValue(k) { return styleProps.get(k) ?? ''; },
+    };
     this.listeners = new Map();
     this.onkeydown = this.onclick = this.oninput = this.onchange = this.onblur = null;
     this.onfocus = this.onmouseenter = this.onmouseleave = this.onpointerenter = this.onpointerleave = null;

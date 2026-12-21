@@ -6,15 +6,18 @@ import {
 } from '@agy-oasis/protocol';
 import { toProtocolAccountSummary } from '@agy-oasis/power-services';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import {
+  getCachedProxyPassword,
+  runProxyProbe,
+  saveVaultProxyPassword,
+  syncPowerProxyWithPassword,
+} from './proxy-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
 const VALID_PROXY_MODES = new Set(['direct', 'system', 'http', 'https', 'socks5', 'socks5h']);
 
 export function syncPowerProxy(deps: Pick<DaemonRpcDeps, 'power' | 'settings'>): void {
-  const cfg = deps.settings.getConfig().proxy;
-  const active = cfg.mode !== 'direct' && cfg.mode !== 'system' && Boolean(cfg.host && cfg.port);
-  deps.power.proxy.setProxyUrl(active ? `${cfg.mode}://${cfg.host}:${cfg.port}` : '');
-  deps.power.proxy.setBypass(cfg.bypassList || 'localhost,127.0.0.1');
+  syncPowerProxyWithPassword(deps.power, deps.settings, getCachedProxyPassword(deps.power));
 }
 
 function makeWebdavAdapter(deps: DaemonRpcDeps) {
@@ -123,15 +126,24 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
 
   // 7. Proxy (4 RPCs)
   registerTypedRpc(registry, 'proxy.getConfig', () => deps.settings.getConfig().proxy);
-  registerTypedRpc(registry, 'proxy.setConfig', (patch) => {
+  registerTypedRpc(registry, 'proxy.setConfig', async (rawPatch) => {
+    const { password, clearPassword, ...patch } = rawPatch;
     if (patch.mode && !VALID_PROXY_MODES.has(patch.mode)) {
       throw Object.assign(new Error(`Unsupported proxy mode: ${patch.mode}`), { code: 'INVALID_PARAMS' });
     }
-    const mode = patch.mode ?? deps.settings.getConfig().proxy.mode;
-    const host = (patch.host ?? deps.settings.getConfig().proxy.host).trim();
-    const port = patch.port ?? deps.settings.getConfig().proxy.port;
+    const cur = deps.settings.getConfig().proxy;
+    const mode = patch.mode ?? cur.mode;
+    const host = (patch.host ?? cur.host).trim();
+    const port = patch.port ?? cur.port;
     if (mode !== 'direct' && mode !== 'system' && (!host || !Number.isInteger(port) || port < 1 || port > 65535)) {
       throw Object.assign(new Error('Active proxy requires a valid host and port (1-65535)'), { code: 'INVALID_PARAMS' });
+    }
+    if (typeof password === 'string' && password.length > 0) {
+      const has = await saveVaultProxyPassword(deps.power, password);
+      deps.setHasProxyPassword?.(has);
+    } else if (clearPassword || mode === 'direct' || mode === 'system') {
+      const has = await saveVaultProxyPassword(deps.power, '');
+      deps.setHasProxyPassword?.(has);
     }
     const next = deps.settings.updateConfig({ proxy: patch });
     syncPowerProxy(deps);
@@ -140,27 +152,38 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     return next.proxy;
   });
   registerTypedRpc(registry, 'proxy.detectSystem', async () => {
-    const found = await deps.power.proxy.detectSystemProxies();
+    const found = await deps.power.proxy.detectSystemProxies({ probeLocalPorts: true });
+    const toMode = (p: string) =>
+      p === 'http' || p === 'https' || p === 'socks5' || p === 'socks5h' ? p : 'http';
+    const candidates = found.map((c) => ({
+      url: c.url, mode: toMode(c.protocol), host: c.host, port: c.port, source: c.source,
+      ...(c.label ? { label: c.label } : {}),
+    }));
     const first = found[0];
-    if (!first) return { detected: null, source: 'none' };
-    const mode =
-      first.protocol === 'http' || first.protocol === 'https' || first.protocol === 'socks5' || first.protocol === 'socks5h'
-        ? first.protocol
-        : 'http';
+    if (!first) return { detected: null, source: 'none', candidates: [] };
     return {
       detected: {
-        mode, host: first.host, port: first.port, username: '',
+        mode: toMode(first.protocol), host: first.host, port: first.port, username: '',
         bypassList: 'localhost,127.0.0.1,::1', disableHttp2: false, chromiumArgsEnabled: false,
       },
       source: first.source,
+      candidates,
     };
   });
-  registerTypedRpc(registry, 'proxy.probe', async ({ targetUrl }) => {
-    const cfg = deps.settings.getConfig().proxy;
-    const proxyUrl = cfg.host && cfg.port ? `${cfg.mode}://${cfg.host}:${cfg.port}` : '';
-    if (!proxyUrl) return { ok: false, latencyMs: 0, error: 'No proxy configured' };
-    const res = await deps.power.proxy.probeProxyConnectivity(proxyUrl, { verifyUrl: targetUrl });
-    return { ok: res.ok, latencyMs: res.latencyMs, error: res.error };
+  registerTypedRpc(registry, 'proxy.probe', async ({ proxyUrl, targetUrl, username, password }) => {
+    const res = await runProxyProbe({ power: deps.power, settings: deps.settings, rawUrl: proxyUrl, targetUrl, username, password });
+    return {
+      ok: res.ok,
+      latencyMs: res.latencyMs ?? 0,
+      ...('status' in res && res.status !== undefined ? { status: res.status } : {}),
+      ...('code' in res && res.code ? { code: res.code } : {}),
+      ...('stage' in res && res.stage ? { stage: res.stage } : {}),
+      ...('proxyReachable' in res && typeof res.proxyReachable === 'boolean' ? { proxyReachable: res.proxyReachable } : {}),
+      ...('targetUrl' in res && res.targetUrl ? { targetUrl: res.targetUrl } : {}),
+      ...('http2Supported' in res && typeof res.http2Supported === 'boolean' ? { http2Supported: res.http2Supported } : {}),
+      ...('warning' in res && res.warning ? { warning: res.warning } : {}),
+      ...(res.error ? { error: res.error } : {}),
+    };
   });
 
   // 8. Sync (10 RPCs)

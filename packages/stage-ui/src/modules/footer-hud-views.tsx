@@ -1,4 +1,4 @@
-import { formatCompactTokens, formatResetCountdown, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
+import { formatCompactTokens, formatLatencyMs, formatResetCountdown, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext } from '../types.js';
 
@@ -27,6 +27,50 @@ export function formatQuotaCountdown(
 ): string {
   if (!isoStr || !Number.isFinite(Date.parse(isoStr))) return '';
   return formatResetCountdown(isoStr, nowMs, units)?.replace(' ', '') ?? units?.resetting ?? 'resetting';
+}
+
+/**
+ * Formats an exact compact reset duration for the footer quota pill (e.g. `3.5d`, `4.2h`, `45m`, `<1m`).
+ * Falls back to the nominal window label (`5h` / `7d`) only when `resetTime` is absent or invalid.
+ */
+export function formatCompactResetWindow(
+  isoStr: string | null | undefined,
+  fallbackLabel: string,
+  nowMs = Date.now(),
+): string {
+  if (!isoStr) return fallbackLabel;
+  const targetMs = Date.parse(isoStr);
+  if (!Number.isFinite(targetMs)) return fallbackLabel;
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return '0m';
+  if (diffMs < 60_000) return '<1m';
+  if (diffMs < 3_600_000) return `${Math.round(diffMs / 60_000)}m`;
+  if (diffMs < 86_400_000) {
+    const hours = Math.round((diffMs / 3_600_000) * 10) / 10;
+    return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
+  }
+  const days = Math.round((diffMs / 86_400_000) * 10) / 10;
+  return `${Number.isInteger(days) ? days : days.toFixed(1)}d`;
+}
+
+/** Crisp 13px outline stacked-layers icon representing context window usage. */
+export function CtxLayersIcon() {
+  return (
+    <svg class="oasis-hud-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 2.2 2.2 5.2 8 8.2l5.8-3L8 2.2Z" />
+      <path d="M2.2 8.2 8 11.2l5.8-3" />
+      <path d="M2.2 11.1 8 14.1l5.8-3" />
+    </svg>
+  );
+}
+
+/** Crisp 13px outline lightning-bolt icon representing prompt cache hit ratio. */
+export function CacheZapIcon() {
+  return (
+    <svg class="oasis-hud-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9.1 1.9 3.7 8.7h4.1l-.9 5.4 5.4-6.8H8.2l.9-5.4Z" />
+    </svg>
+  );
 }
 
 /**
@@ -114,6 +158,7 @@ export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
 export function ContextBreakdownPopover({
   ctxData,
   tps,
+  ttftMs = 0,
   cacheRate,
   speedHistory,
   cacheHistory,
@@ -123,6 +168,7 @@ export function ContextBreakdownPopover({
 }: {
   ctxData: ContextBreakdown | null;
   tps: number;
+  ttftMs?: number;
   cacheRate: number;
   speedHistory: readonly number[];
   cacheHistory: readonly number[];
@@ -178,7 +224,11 @@ export function ContextBreakdownPopover({
       ))}
       <div class="oasis-meta">
         <span>{t('oasis.telemetry.cacheHit')}: {Math.round(cacheRate * 100)}%</span>
-        <span>{tps.toFixed(1)} {t('oasis.time.speedUnit')} · ×{ctxData.compactionCount}</span>
+        <span>
+          {tps.toFixed(1)} {t('oasis.time.speedUnit')}
+          {ttftMs > 0 ? ` · ${t('oasis.dashboard.ttftPrefix')} ${formatLatencyMs(ttftMs)}` : ''}
+          {` · ×${ctxData.compactionCount}`}
+        </span>
       </div>
       {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} />}
       {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} />}

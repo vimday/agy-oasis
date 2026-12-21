@@ -24,7 +24,7 @@ export { searchNativePageKeywords, NATIVE_SECTION_KEYWORDS, type NativeKeywordHi
 export { buildStageRecapMarkdown, copyDailyFocusRecap, isRealSessionTitle, resolveRealSessionTitle } from './modules/stage-recap-helpers.js';
 export { createComposerStageModule, isStageVisualSuppressed } from './modules/composer-stage.js';
 export { createComposerStageInputController, type ComposerStageInputController, type MelodyPreviewController } from './modules/composer-stage-input.js';
-export { createFooterHudModule, computePaceMarkerAngleRad, formatQuotaCountdown, formatTokenCount } from './modules/footer-hud.js';
+export { createFooterHudModule, computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount } from './modules/footer-hud.js';
 export { createComposerWorkspaceModule } from './modules/composer-workspace.js';
 export { createOverviewPanelModule } from './modules/overview-panel.js';
 export { AutoAllowGuard, isDestructiveOrPermanentCard, type AutoAllowAuditEvent, type AutoAllowOptions } from './modules/auto-allow-guard.js';

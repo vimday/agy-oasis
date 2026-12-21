@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import http from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import {
   getOasisPaths,
@@ -59,6 +60,61 @@ export function removeServerInfo(paths: OasisPaths, expectedPid = process.pid): 
         unlinkSync(filePath);
       }
     } catch {}
+  }
+}
+
+/**
+ * Fencing check: returns `false` if a newer living Sidecar PID has claimed `server_info.json`.
+ * Prevents stale orphaned daemons from pushing outdated config/visualizers over CDP.
+ */
+export function isCurrentServerOwner(paths: OasisPaths, expectedPid = process.pid): boolean {
+  const candidates = [paths.serverInfoPath, join(paths.oasisHome, 'server_info.json')];
+  for (const filePath of candidates) {
+    try {
+      if (!existsSync(filePath)) continue;
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { pid?: number };
+      if (typeof parsed?.pid === 'number' && parsed.pid !== expectedPid && isPidAlive(parsed.pid)) {
+        return false;
+      }
+    } catch {}
+  }
+  return true;
+}
+
+/**
+ * Gracefully retires any prior live Sidecar owning `paths` before taking over as the single owner.
+ */
+export async function evictPreviousSidecar(paths: OasisPaths, selfPid = process.pid): Promise<void> {
+  const candidates = Array.from(new Set([paths.serverInfoPath, join(paths.oasisHome, 'server_info.json')]));
+  const targets = new Map<number, { port?: number; token?: string }>();
+  for (const filePath of candidates) {
+    try {
+      if (!existsSync(filePath)) continue;
+      const parsed = ServerInfoSchema.safeParse(JSON.parse(readFileSync(filePath, 'utf8')));
+      if (!parsed.success) continue;
+      const { pid, port, token } = parsed.data;
+      if (pid !== selfPid && isPidAlive(pid)) targets.set(pid, { port, token });
+    } catch {}
+  }
+  for (const [pid, meta] of targets) {
+    if (meta.port && meta.token) {
+      await new Promise<void>((done) => {
+        const req = http.request(
+          { hostname: '127.0.0.1', port: meta.port, path: '/api/shutdown', method: 'POST', headers: { 'X-Sidecar-Token': meta.token }, timeout: 350 },
+          (res) => { res.resume(); res.on('end', done); },
+        );
+        req.on('timeout', () => { req.destroy(); done(); });
+        req.on('error', () => done());
+        req.end();
+      });
+    }
+    const deadline = Date.now() + 450;
+    while (Date.now() < deadline && isPidAlive(pid)) {
+      await new Promise((r) => setTimeout(r, 45));
+    }
+    if (isPidAlive(pid)) {
+      try { process.kill(pid, 'SIGTERM'); } catch {}
+    }
   }
 }
 

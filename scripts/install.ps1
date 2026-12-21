@@ -207,6 +207,11 @@ if (Test-Path $PluginDest) {
 
 try {
   Move-Item -Force $StageDir $PluginDest
+  $agyCmd = Get-Command agy -ErrorAction SilentlyContinue
+  if ($agyCmd) {
+    & $agyCmd.Source plugin validate $PluginDest --strict --json 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "[agy-oasis] Plugin strict validation failed (exit code $LASTEXITCODE)." }
+  }
   if ($BackupDir -and (Test-Path $BackupDir)) { Remove-Item -Recurse -Force $BackupDir }
   if ((Test-Path $StagingRoot) -and (@(Get-ChildItem -Force $StagingRoot -ErrorAction SilentlyContinue).Count -eq 0)) {
     Remove-Item -Force $StagingRoot -ErrorAction SilentlyContinue
@@ -220,16 +225,18 @@ try {
     $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($CmdShim, $ShimContent, $Utf8NoBom)
     Write-Host "[agy-oasis] Created CLI shim (UTF-8): $CmdShim"
+    $cliHome = if ($env:AGY_CLI_HOME) { $env:AGY_CLI_HOME } else { Join-Path $HOME '.gemini\antigravity-cli' }
+    if ($agyCmd -or (Test-Path $cliHome)) {
+      & $NodeBin $CliTarget theme cli-sync 2>$null | Out-Null
+      if ($LASTEXITCODE -eq 0) {
+        Write-Host "[agy-oasis] Synced 14 OKLCH themes + Oasis Current to agy CLI (/theme)"
+      }
+    }
     $normBin = $BinDir.TrimEnd('\').ToLowerInvariant()
     $pathEntries = ($env:PATH -split ';') | ForEach-Object { $_.Trim().TrimEnd('\').ToLowerInvariant() }
     if ($pathEntries -notcontains $normBin) {
       Write-Host "[agy-oasis] Hint: add $BinDir to your user PATH to run 'agy-oasis' globally."
     }
-  }
-  $agyCmd = Get-Command agy -ErrorAction SilentlyContinue
-  if ($agyCmd) {
-    & $agyCmd.Source plugin validate $PluginDest --strict --json 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "[agy-oasis] Plugin strict validation failed (exit code $LASTEXITCODE)." }
   }
   Write-Host "[agy-oasis] Installed cleanly to $PluginDest"
   Write-Host "[agy-oasis] Shared state directory: $OasisHome"

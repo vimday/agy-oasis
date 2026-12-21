@@ -88,7 +88,7 @@ test('a sound toggle queued after a new voice respects the acknowledged voice', 
       writes.push(patch);
       if (writes.length === 1) return new Promise((done) => { finish = done; });
     },
-  });
+  }, (s) => { s.muted = true; });
   const voice = root.all((el) => el.tagName === 'select' && el.all((opt) => opt.value === 'kalimba').length)[0];
   voice.value = 'kalimba';
   await voice.fire('change');

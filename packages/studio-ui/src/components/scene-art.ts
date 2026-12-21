@@ -37,40 +37,53 @@ function zen() {
 }
 
 function studio() {
-  // Concentric orbital progress tracks paired with a crisp geometric neon-vector horizon & runner chevron.
+  // Enchanted twilight dreamscape hills, constellation melody ribbon, meadow blossoms & expressive Luma sprite.
   return `<defs>
-    ${field('sky','101936 203d73 639bbd',.22,1)}${field('orb','fffcda bdf7ed 73cce7 315ead 202b62',.38,.98)}
-    ${field('trail','529ce0 72ebeb fff9d3',1,.12)}${field('vec','38f2e6 7fe7ff a78bfa',1,0)}${glow('4cceff')}
+    ${field('sky','0f1734 1f396d 5a8eb6',.2,1)}${field('orb','fffcda bdf7ed 73cce7 315ead 202b62',.38,.98)}
+    ${field('trail','529ce0 72ebeb fff9d3',1,.12)}${field('vec','79dfbe 7fe7ff fdd888 f8b4c8',1,0)}
+    ${field('hill1','2d4c84 182b52',0,1)}${field('hill2','1d3d60 0e1e38',0,1)}${glow('4cceff')}
   </defs>
   <path fill="url(#sky)" d="M0 0h320v150H0z"/>
-  <circle fill="url(#g)" cx="160" cy="80" r="117" opacity=".63"/>
+  <circle fill="url(#g)" cx="160" cy="76" r="118" opacity=".62"/>
   <g fill="#d8edff">${stars}</g>
-  <g fill="none" stroke="#ccdfff" stroke-width=".6" opacity=".23">
-    ${repeat(10, i => `<path d="M0 ${86 + i * i}Q153 ${60 + i * 6} 320 ${84 + i * i}"/>`)}
-    ${repeat(18, i => `<path d="M${17 + i * 17} 73l${(i - 8.5) * 39} 87"/>`)}
-  </g>
+  <path fill="url(#hill1)" opacity=".55" d="M0 118Q64 96 132 114T262 104L320 116V150H0Z"/>
+  <path fill="url(#hill2)" opacity=".72" d="M0 128Q84 110 162 124T320 118V150H0Z"/>
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M0 104h320" stroke="url(#vec)" stroke-width="1.25" opacity=".82"/>
-    <path d="M0 111h320" stroke="#38f2e6" stroke-width=".55" opacity=".28"/>
-    <path d="M36 104h28m-20-3.5h15m-24 7h19" stroke="#38f2e6" stroke-width="1.05" opacity=".48"/>
-    <path d="M70 104l14-7.5 4.5 7.5-13 3.5z" fill="#0d2240" fill-opacity=".68" stroke="#38f2e6" stroke-width="1.45"/>
-    <path d="M81 100l11-2-7 5" stroke="#fffade" stroke-width="1.2"/>
-    <path d="M222 104l7-11 7 11m32 0l5-8 5 8" stroke="#a78bfa" stroke-width="1.2" opacity=".84"/>
-    <path d="M248 92v12m2-12h7" stroke="#38f2e6" stroke-width="1.1" opacity=".7"/>
+    <path d="M0 124Q78 112 160 123T320 120" stroke="url(#vec)" stroke-width="1.5" opacity=".88"/>
+    <path d="M0 132Q82 138 160 130T320 133" stroke="#79dfbe" stroke-width=".7" opacity=".36"/>
+    <path d="M36 121Q64 102 88 109T138 103" stroke="#fdd888" stroke-width="1.2" opacity=".68"/>
+    <path d="M46 118Q66 106 84 108" stroke="url(#vec)" stroke-width="2.6" opacity=".76"/>
+    <ellipse cx="86" cy="107" rx="6.2" ry="5" fill="#fffef7" stroke="#79dfbe" stroke-width="1.4"/>
+    <path d="M87.4 106.4a1.6 1.6 0 0 1 2.4 0" stroke="#182236" stroke-width="1.2"/>
+    <circle cx="90.2" cy="108.4" r="1.2" fill="#f8b4c8" opacity=".7" stroke="none"/>
+    <path d="M90 105v-10q5.5 1.2 4 5.4" stroke="#fdd888" stroke-width="1.4"/>
+    <ellipse cx="86" cy="96.5" rx="4.8" ry="1.5" stroke="#fdd888" stroke-width=".9" opacity=".75"/>
+    <g opacity=".92">
+      <path d="M222 102v22M248 94v28M274 105v19" stroke="#79dfbe" stroke-width=".7" opacity=".4"/>
+      <circle cx="222" cy="102" r="3.6" fill="#fff9da" stroke="#79dfbe" stroke-width="1.15"/>
+      <path d="M248 89l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="#fff9da" stroke="#fdd888" stroke-width=".9"/>
+      <ellipse cx="274" cy="103" rx="3.4" ry="4.2" fill="#fdd888" stroke="#79dfbe" stroke-width=".95"/>
+      <path d="M270 98.5h8M274 107.2v3.5" stroke="#f8b4c8" stroke-width="1"/>
+      <circle cx="222" cy="102" r="8.5" stroke="#79dfbe" stroke-width=".7" opacity=".36"/>
+    </g>
+    <g stroke="none">
+      <circle cx="56" cy="123" r="2.2" fill="#f8b4c8" opacity=".88"/><circle cx="138" cy="125" r="2" fill="#fdd888" opacity=".9"/>
+      <circle cx="192" cy="124" r="2.2" fill="#79dfbe" opacity=".85"/>
+    </g>
   </g>
-  <g transform="translate(161 74) rotate(-19)" fill="none">
-    ${repeat(5, i => `<ellipse rx="${57 + 32 * i}" ry="${19 + 14 * i}" stroke="#b3f5ff" stroke-opacity=".${5 - i}" stroke-width=".8"/>`)}
-    <path d="M-121 0A121 47 0 0 1 98 -27" stroke="#98dade" opacity=".73" stroke-dasharray="1 6" stroke-width="2"/>
-    <circle r="40" fill="url(#orb)" stroke="#dffcf9" stroke-opacity=".75"/>
-    <path d="M-57 0a57 19 0 1 0 114 0" stroke="#abfbff" stroke-width="1.7"/>
-    <path d="M-89 0a89 33 0 0 0 139 27" stroke="url(#trail)" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="M-121 0a121 47 0 0 0 232 19" stroke="url(#trail)" stroke-width="1.4"/>
-    <g fill="#fff9da"><circle cx="50" cy="27" r="5"/><circle cx="111" cy="19" r="3"/><circle cx="-57" cy="0" r="3"/></g>
-    <circle cx="50" cy="27" r="9" stroke="#fffacc" stroke-opacity=".6"/>
-    <circle cx="-70" cy="-20.4" r="6.8" fill="#80e0ef" stroke="#e9ffff"/>
-    <circle cx="-120" cy="6" r="4" fill="#c0f4ff"/>
+  <g transform="translate(161 66) rotate(-19)" fill="none">
+    ${repeat(5, i => `<ellipse rx="${52 + 30 * i}" ry="${17 + 13 * i}" stroke="#b3f5ff" stroke-opacity=".${5 - i}" stroke-width=".8"/>`)}
+    <path d="M-112 0A112 43 0 0 1 92 -24" stroke="#98dade" opacity=".73" stroke-dasharray="1 6" stroke-width="2"/>
+    <circle r="36" fill="url(#orb)" stroke="#dffcf9" stroke-opacity=".75"/>
+    <path d="M-52 0a52 17 0 1 0 104 0" stroke="#abfbff" stroke-width="1.6"/>
+    <path d="M-82 0a82 30 0 0 0 128 24" stroke="url(#trail)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M-112 0a112 43 0 0 0 214 17" stroke="url(#trail)" stroke-width="1.35"/>
+    <g fill="#fff9da"><circle cx="46" cy="24" r="4.6"/><circle cx="102" cy="17" r="2.8"/><circle cx="-52" cy="0" r="2.8"/></g>
+    <circle cx="46" cy="24" r="8.5" stroke="#fffacc" stroke-opacity=".6"/>
+    <circle cx="-64" cy="-18.5" r="6.2" fill="#80e0ef" stroke="#e9ffff"/>
+    <circle cx="-111" cy="5.5" r="3.6" fill="#c0f4ff"/>
   </g>
-  <path d="M74 47l1 5 5 1-5 1-1 5-1-5-5-1 5-1zm179 43 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fffade"/>`;
+  <path d="M74 39l1 5 5 1-5 1-1 5-1-5-5-1 5-1zm179 35 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fffade"/>`;
 }
 
 function stage() {

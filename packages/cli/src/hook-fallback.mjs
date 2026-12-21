@@ -80,11 +80,28 @@ function extractEnvelope(rawText, argEvent) {
     (typeof parsed.toolCallId === 'string' && parsed.toolCallId) ||
     undefined;
 
+  const transcriptPath =
+    (typeof parsed.transcriptPath === 'string' && parsed.transcriptPath) ||
+    (typeof parsed.transcript_path === 'string' && parsed.transcript_path) ||
+    '';
+  const artifactDir =
+    (typeof parsed.artifactDirectoryPath === 'string' && parsed.artifactDirectoryPath) ||
+    (typeof parsed.artifact_directory_path === 'string' && parsed.artifact_directory_path) ||
+    '';
+  const inferredSource =
+    process.env.AGY_CLI_SESSION === '1' ||
+    transcriptPath.includes('antigravity-cli') ||
+    artifactDir.includes('antigravity-cli')
+      ? 'cli'
+      : transcriptPath.includes('antigravity-ide') || artifactDir.includes('antigravity-ide')
+        ? 'ide'
+        : 'app';
+
   const env = {
     v: 2,
     tsMs: Date.now(),
     hookEventName,
-    source: process.env.AGY_CLI_SESSION === '1' ? 'cli' : 'app',
+    source: inferredSource,
   };
 
   const strField = (outKey, ...inKeys) => {
@@ -125,6 +142,7 @@ function extractEnvelope(rawText, argEvent) {
   if (toolCallId) env.toolId = toolCallId;
   numField('stepIdx', 'stepIdx', 'step_idx', 'stepIndex', 'initialNumSteps');
   numField('invocationNum', 'invocationNum', 'invocation_num');
+  numField('executionNum', 'executionNum', 'execution_num');
   boolField('fullyIdle', 'fullyIdle', 'fully_idle');
   boolField('continuationActive', 'continuationActive', 'continuation_active');
 
@@ -151,12 +169,18 @@ function appendToSpool(homeDir, line) {
 }
 
 function readLiveServerInfo(homeDir) {
-  const candidates = [
-    process.env.PLUGIN_DATA && join(process.env.PLUGIN_DATA, 'server_info.json'),
-    join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-oasis', 'server_info.json'),
-    join(homedir(), '.gemini', 'antigravity-cli', 'plugin_data', 'agy-oasis', 'server_info.json'),
-    join(homeDir, 'server_info.json'),
-  ].filter(Boolean);
+  const customHome = Boolean((process.env.AGY_OASIS_HOME || '').trim());
+  const candidates = customHome
+    ? [
+        join(homeDir, 'server_info.json'),
+        process.env.PLUGIN_DATA && join(process.env.PLUGIN_DATA, 'server_info.json'),
+      ].filter(Boolean)
+    : [
+        process.env.PLUGIN_DATA && join(process.env.PLUGIN_DATA, 'server_info.json'),
+        join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-oasis', 'server_info.json'),
+        join(homedir(), '.gemini', 'antigravity-cli', 'plugin_data', 'agy-oasis', 'server_info.json'),
+        join(homeDir, 'server_info.json'),
+      ].filter(Boolean);
 
   for (const filePath of candidates) {
     try {

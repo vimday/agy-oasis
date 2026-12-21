@@ -3,6 +3,8 @@ interface IconProps {
   class?: string;
 }
 
+let markSeq = 0;
+
 const baseProps = (size: number, cls?: string) => ({
   width: size,
   height: size,
@@ -16,20 +18,38 @@ const baseProps = (size: number, cls?: string) => ({
   class: cls,
 });
 
-// The open O, sun and two ripples also identify the installer and exported cards.
-export function Horizon({ color }: { color: string }) {
+// Minimalist OASIS Open Cosmos "O" + Orbital Arc + Satellite Dot (Ready Player One virtual universe motif).
+export function Horizon({ color, idPrefix }: { color?: string; idPrefix?: string }) {
+  const uid = idPrefix ?? `om${++markSeq}`;
+  const ringId = `${uid}-r`;
+  const endCol = color && color.startsWith('#') ? color : '#A78BFA';
   return (
-    <g stroke={color} stroke-linecap="round" stroke-width="2.4" fill="none">
-      <path d="M0 12A12 12 0 1 1 12 24M1 20H9M-1 16H16" />
-      <circle cx="12" cy="10" r="3.5" fill={color} stroke="none" />
+    <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <defs>
+        <linearGradient id={ringId} x1="12%" y1="82%" x2="88%" y2="18%">
+          <stop offset="0%" stop-color="#22D3EE" />
+          <stop offset="55%" stop-color="#60A5FA" />
+          <stop offset="100%" stop-color={endCol} />
+        </linearGradient>
+      </defs>
+      <path d="M19.8 10.2a8 8 0 1 1-4.8-5.6" stroke={`url(#${ringId})`} stroke-width="1.95" />
+      <path d="M4.2 15.6C7 16.5 11.4 15.3 15.2 13c2.5-1.5 4.2-3.2 4.9-4.5" stroke={`url(#${ringId})`} stroke-width="1.85" />
+      <circle cx="18.4" cy="5.6" r="1.5" fill="#67E8F9" />
     </g>
   );
 }
 
 export function OasisMark({ size = 18 }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="-3 -2 29 28" fill="none" aria-hidden="true">
-      <Horizon color="var(--oasis-accent, #4FD1B8)" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      style={{ filter: 'drop-shadow(0 0 3px rgba(56,189,248,0.28))' }}
+    >
+      <Horizon />
     </svg>
   );
 }
