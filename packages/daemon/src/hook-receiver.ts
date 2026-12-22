@@ -24,6 +24,7 @@ export interface LiveSessionTrack {
   source: 'app' | 'cli' | 'acp';
   model: string;
   orbMode: ProgressOrbMode;
+  lastEventName?: HookEventEnvelope['hookEventName'];
   stepCount: number;
   lastToolName: string | null;
   lastError: string | null;
@@ -108,8 +109,10 @@ export class HookReceiver {
     }
 
     const server = createNetServer((conn) => {
+      if (this.activeSockets.size >= 64) { try { conn.destroy(); } catch {} return; }
       this.activeSockets.add(conn);
       conn.once('close', () => this.activeSockets.delete(conn));
+      conn.setTimeout(5000, () => { try { conn.destroy(); } catch {} });
       let buf = '';
       let discarding = false;
       conn.setEncoding('utf8');
@@ -196,7 +199,7 @@ export class HookReceiver {
     const target = join(this.opts.paths.oasisHome, 'udp.port');
     const tmp = `${target}.${randomUUID()}.tmp`;
     try {
-      writeFileSync(tmp, `${port}\n`, { mode: 0o600, encoding: 'utf8' });
+      writeFileSync(tmp, `${port} ${process.pid}\n`, { mode: 0o600, encoding: 'utf8' });
       renameSync(tmp, target);
       if (process.platform !== 'win32') { try { chmodSync(target, 0o600); } catch {} }
       this.udpPortFilePath = target;
@@ -267,22 +270,27 @@ export class HookReceiver {
     });
 
     const prev = this.sessions.get(convId);
-    // Delayed spool deliveries belong in history but must not reopen a stopped session or replay actions.
-    if (prev && env.tsMs < prev.updatedAt) return { envelope: env, session: prev, actions: [] };
+    // Delayed spool or same-ms post-tool deliveries must not reopen a stopped session.
+    if (prev && (env.tsMs < prev.updatedAt || (env.tsMs === prev.updatedAt && !isSessionActive(prev.orbMode) && env.hookEventName !== 'PreInvocation' && env.hookEventName !== 'SessionStart'))) {
+      return { envelope: env, session: prev, actions: [] };
+    }
     if (track) this.ingestedCount++;
+    const nextOrb = orbModeForHook(env);
+    const clearErr = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart' || (env.hookEventName === 'Stop' && nextOrb !== 'error');
     const session: LiveSessionTrack = {
-      conversationId: convId,
-      source,
-      model: env.modelName || prev?.model || 'antigravity',
-      orbMode: orbModeForHook(env),
+      conversationId: convId, source, model: env.modelName || prev?.model || 'antigravity',
+      orbMode: nextOrb, lastEventName: env.hookEventName,
       stepCount: env.stepIdx ?? (prev ? prev.stepCount + (env.hookEventName === 'PreToolUse' ? 1 : 0) : 1),
       lastToolName: toolName ?? prev?.lastToolName ?? null,
-      lastError: errText || (env.hookEventName === 'PreInvocation' ? null : prev?.lastError ?? null),
+      lastError: errText || (clearErr ? null : prev?.lastError ?? null),
       updatedAt: env.tsMs,
     };
     if (track) this.sessions.set(convId, session);
+    else if (prev && env.hookEventName === 'Stop') this.sessions.set(convId, session);
     if (this.sessions.size > MAX_TRACKED_SESSIONS) {
-      const oldest = [...this.sessions.values()].sort((a, b) => a.updatedAt - b.updatedAt)[0];
+      const list = [...this.sessions.values()];
+      const idle = list.filter((s) => !isSessionActive(s.orbMode));
+      const oldest = (idle.length ? idle : list).sort((a, b) => a.updatedAt - b.updatedAt)[0];
       if (oldest) this.sessions.delete(oldest.conversationId);
     }
 
@@ -310,7 +318,7 @@ export class HookReceiver {
       const path = this.udpPortFilePath;
       this.udpPortFilePath = null;
       try {
-        if (readFileSync(path, 'utf8').trim() === String(this.boundUdpPort)) unlinkSync(path);
+        if (readFileSync(path, 'utf8').trim().split(/\s+/)[0] === String(this.boundUdpPort)) unlinkSync(path);
       } catch {}
       this.boundUdpPort = 0;
     }

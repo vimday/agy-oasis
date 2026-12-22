@@ -171,6 +171,7 @@ export class OfficePreviewModalController {
   private query = '';
   private queryTimer: ReturnType<typeof setTimeout> | null = null;
   private reqSeq = 0;
+  private lastHandleId = '';
 
   sync(ctx: StageRuntimeContext): void {
     const raw = ctx.getState().officePreview;
@@ -180,6 +181,11 @@ export class OfficePreviewModalController {
       return;
     }
     const data = normalizeOfficePreviewData(raw, ctx.t('oasis.preview.documentFallback'));
+    if (data.handleId !== this.lastHandleId) {
+      this.lastHandleId = data.handleId;
+      this.query = '';
+      if (this.queryTimer !== null) { clearTimeout(this.queryTimer); this.queryTimer = null; }
+    }
     if (!this.unregFloating) {
       this.unregFloating = ctx.floating.register({
         id: 'officePreviewModal',
@@ -191,6 +197,7 @@ export class OfficePreviewModalController {
         },
       });
     }
+    if (!ctx.doc.body) return;
     let justOpened = false;
     if (!this.mountHandle || !this.mountHandle.host.isConnected) {
       if (this.mountHandle) { render(null, this.mountHandle.container); this.mountHandle.dispose(); }
@@ -238,6 +245,7 @@ export class OfficePreviewModalController {
     if (this.queryTimer !== null) { clearTimeout(this.queryTimer); this.queryTimer = null; }
     this.reqSeq += 1;
     this.query = '';
+    this.lastHandleId = '';
     this.pointerDownOnBackdrop = false;
     if (this.mountHandle) {
       render(null, this.mountHandle.container);

@@ -76,6 +76,7 @@ export class WebGLBorderBeamEngine {
       return false;
     }
     canvas.addEventListener('webglcontextlost', this.onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
     this.unsub = this.clock.subscribe(this.subId, (_now, dtMs) => this.step(dtMs / 1000), {
       target: observeTarget ?? canvas,
       pauseOnBlur: false,
@@ -95,6 +96,7 @@ export class WebGLBorderBeamEngine {
     this.unsub?.();
     this.unsub = null;
     this.canvas?.removeEventListener('webglcontextlost', this.onContextLost, false);
+    this.canvas?.removeEventListener('webglcontextrestored', this.onContextRestored, false);
     if (this.glState) {
       try {
         const { gl, prog, buf } = this.glState;
@@ -206,6 +208,20 @@ export class WebGLBorderBeamEngine {
   private readonly onContextLost = (e: Event): void => {
     e.preventDefault();
     this.handleContextLost();
+  };
+
+  private readonly onContextRestored = (): void => {
+    if (!this.canvas) return;
+    const restored = this.initGl(this.canvas);
+    if (!restored) return;
+    this.glState = restored;
+    this.glFailed = false;
+    this.uniformsDirty = true;
+    this.lastDpr = 0;
+    this.onFallbackChange?.(false);
+    if ((this.config.active || this.fade > 0.001) && this.config.width >= 20 && this.config.height >= 20) {
+      this.clock.wake(this.subId);
+    }
   };
 
   private handleContextLost(): void {

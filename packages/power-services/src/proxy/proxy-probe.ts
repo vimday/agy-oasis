@@ -46,6 +46,7 @@ async function checkHttp2AlpnViaProxy(
       timer.unref?.();
       tlsSock.once('secureConnect', () => finish(tlsSock.alpnProtocol === 'h2'));
       tlsSock.once('error', () => finish(false));
+      sock?.once('error', () => finish(false));
     });
   } catch {
     sock?.destroy();

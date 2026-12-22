@@ -63,7 +63,7 @@ export interface StageState {
   speedHistory?: readonly number[];
   cacheHistory?: readonly number[];
   recentTurnIds?: readonly string[];
-  sidebarStates?: Readonly<Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number }>>;
+  sidebarStates?: Readonly<Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number; updatedAt?: number }>>;
   autoAllowScope?: 'once' | 'session';
   autoAllowTurboOnly?: boolean;
   officePreview?: OfficePreviewSheetData | null;

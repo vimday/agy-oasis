@@ -31,9 +31,10 @@ export function creditActivity(
   getDay: (key: string) => StoredFocusDaily, nowMs: number, previousMs: number | null, isolatedSeconds: number,
 ): void {
   const end = Math.floor(nowMs / 1000);
+  if (previousMs !== null && nowMs < previousMs && previousMs - nowMs <= 300_000) return;
   // A gap beyond the heartbeat is not evidence of sustained activity. An
   // isolated event just after midnight must not create a streak for yesterday.
-  const start = previousMs !== null && nowMs - previousMs <= 300_000
+  const start = previousMs !== null && nowMs >= previousMs && nowMs - previousMs <= 300_000
     ? Math.floor(previousMs / 1000)
     : Math.max(end - isolatedSeconds, new Date(nowMs).setHours(0, 0, 0, 0) / 1000);
   for (let t = start; t < end;) {

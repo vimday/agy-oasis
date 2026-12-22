@@ -156,6 +156,28 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cBinary: 'Binario C',
     jsFallback: 'Fallback JS',
   },
+  th: {
+    daemonPid: 'PID ดีมอน',
+    uptime: 'เวลาทำงาน',
+    cdpHubs: 'หน้าต่าง CDP',
+    scopeMode: 'โหมด Scope',
+    nativeHook: 'ฮุกเนทีฟ',
+    sqliteSpool: 'SQLite / คิว',
+    relaunchCdp: 'เริ่มใหม่พร้อม CDP',
+    cBinary: 'ไบนารี C',
+    jsFallback: 'สำรอง JS',
+  },
+  tr: {
+    daemonPid: 'Daemon PID',
+    uptime: 'Çalışma süresi',
+    cdpHubs: 'CDP Hub',
+    scopeMode: 'Scope Modu',
+    nativeHook: 'Yerel Kanca',
+    sqliteSpool: 'SQLite / Kuyruk',
+    relaunchCdp: 'CDP ile yeniden başlat',
+    cBinary: 'C İkili',
+    jsFallback: 'JS Yedek',
+  },
 };
 
 export function getPowerDiagLabels(locale: string): PowerDiagLabels {

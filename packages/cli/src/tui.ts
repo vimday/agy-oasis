@@ -262,22 +262,26 @@ export async function runLiveTui(ctrl: LiveTuiController): Promise<void> {
       reading = true;
       reads = Promise.resolve().then(async () => {
         if (!running) return;
-        const state = await ctrl.loadState();
-        if (!running) return;
-        if (version === revision) {
-          latest = state;
-          notice = undefined;
-          tick++;
-          paint();
-        }
-        reading = false;
-        if (deferred !== undefined) {
-          const next = deferred;
-          deferred = undefined;
-          draw(next);
+        try {
+          const state = await ctrl.loadState();
+          if (!running) return;
+          if (version === revision) {
+            latest = state;
+            notice = undefined;
+            tick++;
+            paint();
+          }
+        } catch {
+          if (running) { notice = 'Refresh paused — retrying…'; paint(); }
+        } finally {
+          reading = false;
+          if (running && deferred !== undefined) {
+            const next = deferred;
+            deferred = undefined;
+            draw(next);
+          }
         }
       });
-      void reads.catch(finish);
     };
 
     const change = (label: string, action: () => Promise<void> | void) => {

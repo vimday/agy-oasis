@@ -78,28 +78,39 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
 export function resolveNativeSnapshot(
   ctx: StageRuntimeContext, base: StudioSnapshot, isDark: boolean, previous: StudioSnapshot | null,
 ): StudioSnapshot {
-  const { telemetry } = ctx.getState().config;
+  const { telemetry, locale } = ctx.getState().config;
   const telemetryEnabled = telemetry.enabled && base.telemetryEnabled !== false;
   const focusEnabled = telemetryEnabled && telemetry.focusChronometer && base.focusEnabled !== false;
+  const currency = telemetry.currency;
+  const language = locale.locale;
+  const translateHostUi = locale.translateHostUi;
+  const hudShowCache = telemetry.hudShowCache !== false;
+  const hudShowExportMd = telemetry.hudShowExportMd;
+  const hudShowCompactButton = telemetry.hudShowCompactButton;
+  const hostLang = base.hostAppearance?.lang ?? detectNativeHostLang(ctx.doc);
   const live = hostScene(ctx, base.sensory);
   const liveTheme = hostTheme(ctx, base.theme);
   const sameTheme = previous
     ? (Object.keys(liveTheme) as Array<keyof typeof liveTheme>).every((k) =>
         k === 'customCssThemes' ? previous.theme.customCssThemes === liveTheme.customCssThemes : previous.theme[k] === liveTheme[k])
     : false;
-  if (previous && sameTheme && previous.hostAppearance?.isDark === isDark &&
+  if (previous && sameTheme && previous.hostAppearance?.isDark === isDark && previous.hostAppearance?.lang === hostLang &&
       previous.telemetryEnabled === telemetryEnabled && previous.focusEnabled === focusEnabled &&
+      previous.currency === currency && previous.language === language && previous.translateHostUi === translateHostUi &&
+      previous.hudShowCache === hudShowCache && previous.hudShowExportMd === hudShowExportMd &&
+      previous.hudShowCompactButton === hudShowCompactButton &&
       previous.scene === live.scene && previous.voice === live.voice && previous.muted === live.muted &&
       Object.entries(live.sensory).every(([k, value]) => previous.sensory?.[k as keyof typeof live.sensory] === value)) return previous;
   const blank = !focusEnabled ? createDefaultSnapshot() : null;
   return {
-    ...base, telemetryEnabled, focusEnabled,
+    ...base, telemetryEnabled, focusEnabled, currency, language, translateHostUi,
+    hudShowCache, hudShowExportMd, hudShowCompactButton,
     ...(!telemetryEnabled && blank && {
       sessions: [], requests: [], quota: blank.quota, todayUsage: undefined, activeOrbState: blank.activeOrbState,
     }),
     ...(blank && { chronometer: blank.chronometer, heatmap: [] }),
     ...live,
     theme: liveTheme,
-    hostAppearance: { ...base.hostAppearance, isDark, vars: base.hostAppearance?.vars ?? {} },
+    hostAppearance: { ...base.hostAppearance, isDark, vars: base.hostAppearance?.vars ?? {}, ...(hostLang ? { lang: hostLang } : {}) },
   };
 }

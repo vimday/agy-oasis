@@ -135,11 +135,17 @@ export function createFooterMarketController(): FooterMarketController {
     }
   };
 
-  const updateSymbols = (ctx: StageRuntimeContext, nextSymbols: string[], fallbackHost: HTMLElement | null) => {
+  const updateSymbols = async (ctx: StageRuntimeContext, nextSymbols: string[], fallbackHost: HTMLElement | null) => {
     const clean = normalizeMarketSymbols(nextSymbols);
     const finalList = clean.length ? clean : [...DEFAULT_MARKET_SYMBOLS];
-    ctx.patchConfig({ telemetry: { marketTickerSymbols: finalList } });
-    void refreshQuotes(ctx, fallbackHost);
+    if (ctx.bridge.rpc) {
+      const cur = ctx.getState().config;
+      ctx.syncPartial({ config: { ...cur, telemetry: { ...cur.telemetry, marketTickerSymbols: finalList } } });
+      try { await ctx.bridge.rpc('settings.patch', { telemetry: { marketTickerSymbols: finalList } }); } catch {}
+    } else {
+      ctx.patchConfig({ telemetry: { marketTickerSymbols: finalList } });
+    }
+    if (!disposed) void refreshQuotes(ctx, fallbackHost);
   };
 
   const paintPortal = (ctx: StageRuntimeContext, fallbackHost: HTMLElement | null) => {
@@ -236,6 +242,7 @@ export function createFooterMarketController(): FooterMarketController {
         getAnchor: () => anchorBtn ?? fallbackHost(),
         onClose: () => {
           open = false;
+          customDraft = '';
           if (popMount && lastCtx?.doc.activeElement === popMount.host) anchorBtn?.focus({ preventScroll: true });
           disposePortal();
           onPaintParent();
@@ -254,7 +261,7 @@ export function createFooterMarketController(): FooterMarketController {
     paintPortal,
     close(ctx) { if (open) ctx.floating.close('marketTicker'); },
     dispose() {
-      disposed = true; refreshQueued = false;
+      disposed = true; refreshQueued = false; customDraft = '';
       unreg?.(); unreg = null; open = false; refreshing = false; anchorBtn = null; lastCtx = null; lastFallbackHost = null;
       disposePortal();
     },

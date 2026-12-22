@@ -104,7 +104,7 @@ export class FloatingLayerManager {
   register(entry: FloatingLayerEntry): () => void {
     this.entries.set(entry.id, entry);
     return () => {
-      this.close(entry.id);
+      this.close(entry.id, true);
       this.entries.delete(entry.id);
     };
   }
@@ -138,11 +138,11 @@ export class FloatingLayerManager {
     this.syncListeners();
   }
 
-  close(id: FloatingLayerId): void {
+  close(id: FloatingLayerId, force = false): void {
     const idx = this.openOrder.indexOf(id);
     if (idx < 0 || this.closing.has(id)) return;
     const entry = this.entries.get(id);
-    if (entry?.canClose && !entry.canClose()) return;
+    if (!force && entry?.canClose && !entry.canClose()) return;
     this.openOrder.splice(idx, 1);
     this.closing.add(id);
     try {

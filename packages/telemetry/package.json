@@ -17,8 +17,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@agy-oasis/protocol": "1.0.0",
-    "@agy-oasis/store": "1.0.0",
+    "@agy-oasis/protocol": "*",
+    "@agy-oasis/store": "*",
     "zod": "^3.24.2"
   }
 }

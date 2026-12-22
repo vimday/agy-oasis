@@ -327,7 +327,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
     });
-    walTimer = setInterval(() => { if (!closing) { try { db.checkpoint('PASSIVE'); } catch {} } }, 10 * 60_000);
+    walTimer = setInterval(() => { if (!closing) { try { db.pruneRetention(); db.checkpoint('PASSIVE'); } catch {} } }, 10 * 60_000);
     walTimer.unref?.();
   }
   diagnostics.record('info', 'daemon', 'DAEMON_READY', `Sidecar listening on 127.0.0.1:${serverInfo.port}`);

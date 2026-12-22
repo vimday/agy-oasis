@@ -183,9 +183,11 @@ export class QuotaBurnTracker {
       : [...this.memorySamples.values()].filter((s) => s.resetTimeMs >= nowMs - SEVEN_DAYS_MS);
 
     const out: Record<string, { bucketId: string; window: '5h' | 'weekly'; resetTimeMs: number; points: BurnCurvePoint[] }> = {};
+    const bestLastAt: Record<string, number> = {};
     for (const s of all) {
       if (email && s.accountEmail && s.accountEmail !== email) continue;
-      if (!out[s.bucketId] || s.lastAtMs >= out[s.bucketId].resetTimeMs) {
+      if (!out[s.bucketId] || s.lastAtMs >= (bestLastAt[s.bucketId] ?? -1)) {
+        bestLastAt[s.bucketId] = s.lastAtMs;
         out[s.bucketId] = {
           bucketId: s.bucketId,
           window: s.window,

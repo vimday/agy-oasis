@@ -78,6 +78,7 @@ export class SshRemoteManager {
     const pending = new Map<string, PendingRpc>();
     const revCache = new Map<string, { rev: string; payload: Record<string, unknown> }>();
     let stdoutBuf = '';
+    let stderrTail = '';
     let resolveReady!: () => void;
     let rejectReady!: (err: Error) => void;
     let settled = false;
@@ -108,6 +109,10 @@ export class SshRemoteManager {
     };
 
     child.stdin?.on('error', (err) => failAll(err));
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (chunk: string) => {
+      stderrTail = (stderrTail + chunk).slice(-4096);
+    });
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => {
       stdoutBuf += chunk;
@@ -160,7 +165,10 @@ export class SshRemoteManager {
     });
 
     child.once('error', failAll);
-    child.once('exit', (code) => failAll(createCodedError('SSH_WORKER_EXIT', `SSH remote worker exited (${code ?? 'signal'})`)));
+    child.once('exit', (code) => {
+      const detail = stderrTail.trim() ? `: ${stderrTail.trim().slice(-240)}` : '';
+      failAll(createCodedError('SSH_WORKER_EXIT', `SSH remote worker exited (${code ?? 'signal'})${detail}`));
+    });
 
     const b64Gzip = gzipSync(Buffer.from(this.workerBundleCode, 'utf8')).toString('base64');
     child.stdin?.write(buildRemoteBootstrapShell(b64Gzip));

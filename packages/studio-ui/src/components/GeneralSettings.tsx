@@ -5,6 +5,8 @@ import { CURRENCIES } from '../api-client.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconDownload, IconUpload } from './Icons.js';
+import { usePendingAction } from './settings-actions.js';
+import { downloadBlob } from './usage-data.js';
 
 interface Props {
   snapshot: StudioSnapshot;
@@ -15,6 +17,7 @@ interface Props {
 
 export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) {
   const studioApi = useStudioApi();
+  const settingsIo = usePendingAction();
   const [sceneJson, setSceneJson] = useState('');
   const [showImport, setShowImport] = useState(false);
   const hostLang = snapshot.hostAppearance?.lang ?? null;
@@ -83,14 +86,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     try {
       const res = await studioApi.callRpc<{ json: string }>('settings.export', {});
       if (!res.ok || !res.data?.json) throw new Error();
-      const json = res.data.json;
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `oasis-settings-${snapshot.scene}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([res.data.json], { type: 'application/json' }), `oasis-settings-${snapshot.scene}.json`);
       onStatus(t('oasis.atelier.exportedSettings', 'Exported settings JSON'));
     } catch {
       onStatus(t('oasis.atelier.exportFailed', 'Export failed'));
@@ -107,6 +103,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
       if (res.ok) {
         setShowImport(false);
         setSceneJson('');
+        try { onLocalPatch(await studioApi.getSnapshot()); } catch {}
       }
     } catch (err) {
       onStatus(err instanceof Error ? err.message : t('oasis.atelier.importFailed', 'Import failed'));
@@ -183,7 +180,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
         <div class="oasis-card-head">
           <h3>{t('oasis.tab.settings')} · JSON</h3>
           <div class="oasis-row">
-            <button type="button" class="oasis-btn sm" onClick={() => void exportScene()}>
+            <button type="button" class="oasis-btn sm" disabled={settingsIo.busy} onClick={() => void settingsIo.run(exportScene)}>
               <IconDownload size={12} />
               {t('oasis.action.export', 'Export')} JSON
             </button>
@@ -203,7 +200,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
               onInput={(e) => setSceneJson((e.target as HTMLTextAreaElement).value)}
             />
             <div class="oasis-row">
-              <button type="button" class="oasis-btn sm primary" onClick={() => void importScene()}>
+              <button type="button" class="oasis-btn sm primary" disabled={settingsIo.busy || !sceneJson.trim()} onClick={() => void settingsIo.run(importScene)}>
                 {t('oasis.action.apply', 'Apply')}
               </button>
               <button type="button" class="oasis-btn sm" onClick={() => setShowImport(false)}>

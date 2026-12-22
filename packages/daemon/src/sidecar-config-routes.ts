@@ -9,6 +9,7 @@ import { PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
 import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
+import { syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
 import { saveStudioRules } from './rpc/rules-helper.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
@@ -20,7 +21,9 @@ export async function handleConfigAndThemeRoutes(
 ): Promise<boolean> {
   if (req.method === 'POST' && url.pathname === '/api/settings/reload') {
     // CLI has already committed its change. Never replay a stale preset over newer edits.
-    ctx.settings.reloadConfig();
+    const reloaded = ctx.settings.reloadConfig();
+    ctx.power?.externalAgents.orchestrator.syncApiProviders(reloaded.ai.providers);
+    if (ctx.power) syncPowerProxyWithPassword(ctx.power, ctx.settings);
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, { ok: true });
@@ -129,7 +132,16 @@ export async function handleConfigAndThemeRoutes(
       };
     }
     if (body.sync && typeof body.sync === 'object') patch.sync = body.sync;
-    if (body.configPatch && typeof body.configPatch === 'object') Object.assign(patch, body.configPatch);
+    if (body.configPatch && typeof body.configPatch === 'object') {
+      for (const [k, v] of Object.entries(body.configPatch as Record<string, unknown>)) {
+        const prev = patch[k];
+        if (prev && typeof prev === 'object' && !Array.isArray(prev) && v && typeof v === 'object' && !Array.isArray(v)) {
+          patch[k] = { ...(prev as Record<string, unknown>), ...(v as Record<string, unknown>) };
+        } else {
+          patch[k] = v;
+        }
+      }
+    }
     const aiP = patch.ai as Record<string, unknown> | undefined;
     const compP = patch.composer as Record<string, unknown> | undefined;
     if (typeof compP?.intentPredictor === 'boolean' && aiP?.intentPredictorEnabled === undefined) {

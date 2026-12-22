@@ -69,7 +69,7 @@ export function extractCredentialMeta(raw: Buffer | string | null | undefined, d
     const tokenJwtEmail = extractJwtEmail(tokenObj?.id_token);
     let emailConflict = [jwtEmail, tokenJwtEmail].some(
       (claim) => Boolean(claim) && ((Boolean(direct) && claim !== direct) || (Boolean(outerEmail) && claim !== outerEmail)),
-    );
+    ) || Boolean(jwtEmail && tokenJwtEmail && jwtEmail !== tokenJwtEmail);
     let email = direct;
     let emailSource: 'direct' | 'unverified-jwt' | undefined = direct ? 'direct' : undefined;
     if (!email) {

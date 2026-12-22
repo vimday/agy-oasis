@@ -11,7 +11,7 @@ export interface StageSyncPayload {
   focus?: unknown;
   speedHistory?: number[];
   cacheHistory?: number[];
-  sidebarStates?: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number }>;
+  sidebarStates?: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number; updatedAt?: number }>;
   entityPack?: unknown;
   entitySpriteUris?: Record<string, Record<string, string>> | null;
   externalWorkers?: Array<{ id: string; backend: string; status: string; label?: string; prompt?: string }>;

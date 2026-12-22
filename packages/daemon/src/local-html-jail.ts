@@ -83,9 +83,9 @@ export class LocalHtmlPreviewJail {
       throw new Error('Move the HTML file into a project subfolder — previewing directly from home or filesystem root is blocked');
     }
     const realFile = realpathSync.native(filePath);
-    const allowedRoots = (opts.allowedRoots ?? []).filter(Boolean);
-    if (allowedRoots.length > 0) {
-      const insideAllowed = allowedRoots.some((root) => {
+    if (opts.allowedRoots !== undefined) {
+      const allowedRoots = opts.allowedRoots.filter(Boolean);
+      const insideAllowed = allowedRoots.length > 0 && allowedRoots.some((root) => {
         try { return isInsideRoot(realpathSync.native(root), realFile); } catch { return false; }
       });
       if (!insideAllowed) throw new Error('HTML preview target must be inside the active workspace');
@@ -162,8 +162,12 @@ export class LocalHtmlPreviewJail {
         return end(404);
       }
       entry.lastAccessAt = Date.now();
-      const contentType = MIME_TYPES.get(extname(filePath).toLowerCase()) ?? 'application/octet-stream';
-      res.writeHead(200, { ...baseHeaders, 'Content-Type': contentType, 'Content-Length': st.size });
+      const ext = extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES.get(ext) ?? 'application/octet-stream';
+      const sandboxHeader = ext === '.html' || ext === '.htm' || ext === '.svg'
+        ? { 'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups' }
+        : {};
+      res.writeHead(200, { ...baseHeaders, ...sandboxHeader, 'Content-Type': contentType, 'Content-Length': st.size });
       if (req.method === 'HEAD' || st.size === 0) {
         closeSync(fd);
         res.end();

@@ -7,6 +7,7 @@ import {
   OasisAudioEngine,
   OasisMotionClock,
   PianoVisualizerEngine,
+  isExtraStageMode,
   isMelodyTypingKey,
   mapKeyToSpatialPulse,
   quantizeMidiToScale,
@@ -307,7 +308,7 @@ export function PianoPlayground({
         </div>
 
         <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)} data-visualizer={pianoMode}>
-          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: pianoMode === 'melodyhop' || pianoMode === 'band' || pianoMode === 'duel' || pianoMode === 'cyberrun' || keyboard ? 'pointer' : undefined }} />
+          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: pianoMode === 'melodyhop' || pianoMode === 'band' || pianoMode === 'duel' || pianoMode === 'cyberrun' || isExtraStageMode(pianoMode) || keyboard ? 'pointer' : undefined }} />
           {compact && <CompactKeyboard label={t('oasis.piano.compactKeysAria')} active={activeMidi}
             play={(midi) => { stopPreview(); strike(pianoKeyPulse(midi)); }} />}
         </div>

@@ -253,6 +253,7 @@ export class DomTranslator {
       }
     }
 
+    const excludedTargets: Element[] = [];
     const responseTargets: Element[] = [];
     const editableAttrTargets: Element[] = [];
     const SHOW_TEXT = typeof NodeFilter !== 'undefined' ? NodeFilter.SHOW_TEXT : 4;
@@ -264,7 +265,8 @@ export class DomTranslator {
       acceptNode(node: Node): number {
         if (node.nodeType !== 1) return FILTER_ACCEPT;
         const el = node as Element;
-        if (isInSkippedOasisRoot(el) || matchesSelector(el, HARD_CODE_AND_USER_EXCLUDED)) return FILTER_REJECT;
+        if (isInSkippedOasisRoot(el)) return FILTER_REJECT;
+        if (matchesSelector(el, HARD_CODE_AND_USER_EXCLUDED)) { excludedTargets.push(el); return FILTER_REJECT; }
         if (matchesSelector(el, RESPONSE_BODY_SELECTOR)) { responseTargets.push(el); return FILTER_REJECT; }
         if (matchesSelector(el, EDITABLE_TEXT_EXCLUDED)) { editableAttrTargets.push(el); return FILTER_REJECT; }
         return FILTER_ACCEPT;
@@ -276,6 +278,7 @@ export class DomTranslator {
       if (current.nodeType === 3) this.translateTextNode(current as Text);
       else if (current.nodeType === 1) this.translateAttributes(current as Element);
     }
+    for (const el of excludedTargets) this.restoreExcludedTree(el);
     for (const body of responseTargets) { this.restoreExcludedTree(body); this.scanResponsePopups(body); }
     for (const el of editableAttrTargets) this.translateAttributes(el);
   }
@@ -326,7 +329,12 @@ export class DomTranslator {
         const textNode = record.target as Text;
         if (this.originals.get(textNode)?.last !== textNode.nodeValue) this.translateTextNode(textNode);
       } else if (record.type === 'attributes' && record.target.nodeType === 1) {
-        this.translateAttributes(record.target as Element);
+        const el = record.target as Element;
+        if (record.attributeName === 'translate' || record.attributeName === 'data-testid' || record.attributeName === 'role') {
+          this.scan(el);
+        } else {
+          this.translateAttributes(el);
+        }
       }
     }
     if (sawRemoval) this.pruneDisconnected();

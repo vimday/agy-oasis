@@ -56,6 +56,8 @@ export function classifyTarget(target: DevToolsTarget): { kind: 'hub' | 'swarm';
   let parsed: URL;
   try { parsed = new URL(target.url); } catch { return null; }
   const title = (target.title || '').toLowerCase();
+  if (parsed.pathname.startsWith('/local-html/') || parsed.pathname.startsWith('/studio')) return null;
+  if (parsed.pathname === '/' && (title === 'oasis' || title.startsWith('oasis ') || title.startsWith('oasis ·')) && !title.includes('antigravity')) return null;
   const isLoopback = (parsed.protocol === 'http:' || parsed.protocol === 'https:') && LOOPBACK_HOSTS.has(parsed.hostname);
   const isTrustedOrigin = isLoopback || parsed.protocol === 'vscode-file:' || parsed.protocol === 'app:';
   if ((title.includes('swarm') || parsed.pathname.includes('/swarm')) && isTrustedOrigin) {

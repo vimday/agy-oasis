@@ -281,6 +281,9 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     const slotTarget = vaultTargetForAccount(this.scope, target.id);
     let previousActiveSecret: Buffer | null = null;
     let targetSecret: Buffer | null = null;
+    const prevActiveId = this.snapshot.activeId;
+    const prevLastSwitch = this.snapshot.lastSwitchAtMs;
+    let mutatedState = false;
 
     try {
       previousActiveSecret = await this.vault.read(activeTarget);
@@ -305,18 +308,15 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
       }
 
       const ts = this.now();
-      this.snapshot.activeId = target.id;
-      this.snapshot.lastSwitchAtMs = ts;
-      target.lastUsedAtMs = ts;
-      target.updatedAtMs = ts;
-      this.deferredSwitch = null;
+      this.snapshot.activeId = target.id; this.snapshot.lastSwitchAtMs = ts;
+      target.lastUsedAtMs = ts; target.updatedAtMs = ts;
+      this.deferredSwitch = null; mutatedState = true;
       this.persist();
       await hooks.onAfterApply?.(pub, this.scope);
       return { switched: true, active: toPublicAccount(target) };
     } catch (err) {
-      if (previousActiveSecret) {
-        await this.vault.write(activeTarget, previousActiveSecret).catch(() => {});
-      }
+      if (previousActiveSecret) await this.vault.write(activeTarget, previousActiveSecret).catch(() => {});
+      if (mutatedState) { this.snapshot.activeId = prevActiveId; this.snapshot.lastSwitchAtMs = prevLastSwitch; this.persist(); }
       throw err;
     } finally {
       zeroBuffer(previousActiveSecret);

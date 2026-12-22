@@ -208,7 +208,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
           <select class="oasis-select" disabled={task.busy} aria-label={t('oasis.power.workerBackendAria', 'Worker backend')} style={{ width: '124px' }} value={workerBackend} onChange={(e) => setWorkerBackend((e.target as HTMLSelectElement).value)}>
             <option value="codex">Codex CLI</option>
             <option value="claude">Claude CLI</option>
-            {snapshot.aiProviders.map((p) => <option key={p.id} value={`api:${p.id}`}>API: {p.name}</option>)}
+            {snapshot.aiProviders.map((p) => <option key={p.id} value={`api-${p.id}`}>API: {p.name}</option>)}
           </select>
           <input class="oasis-input" disabled={task.busy} aria-label={t('oasis.power.delegatePromptPlaceholder')} style={{ flex: '1 1 150px' }} placeholder={t('oasis.power.delegatePromptPlaceholder', 'Delegate task prompt…')} value={workerPrompt} onInput={(e) => setWorkerPrompt((e.target as HTMLInputElement).value)} />
           <button type="button" class="oasis-btn sm primary" disabled={task.busy || !workerPrompt.trim()} aria-busy={task.busy} onClick={() => void task.run(runWorker)}>
@@ -240,7 +240,15 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
                         <button
                           type="button"
                           class="oasis-btn sm danger"
-                          onClick={() => void studioApi.cancelExternalWorker(w.id!).then(() => onStatus(t('oasis.power.workerCanceled', 'Canceled {target}', { target: w.target }))).catch((err) => onStatus(err instanceof Error ? err.message : t('oasis.power.cancelFailed', 'Cancel failed')))}
+                          disabled={task.busy}
+                          onClick={() => void task.run(async () => {
+                            try {
+                              await studioApi.cancelExternalWorker(w.id!);
+                              onStatus(t('oasis.power.workerCanceled', 'Canceled {target}', { target: w.target }));
+                            } catch (err) {
+                              onStatus(err instanceof Error ? err.message : t('oasis.power.cancelFailed', 'Cancel failed'));
+                            }
+                          })}
                         >
                           {t('oasis.action.cancel', 'Cancel')}
                         </button>

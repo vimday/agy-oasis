@@ -141,8 +141,9 @@ export class ThinMcpBridge {
   async callTool(name: string, args: unknown): Promise<{ result: McpToolCallResult; relayed: boolean }> {
     const live = readLiveServerInfo(this.env);
     if (live) {
+      let res: Response | null = null;
       try {
-        const res = await this.fetchImpl(`http://${live.host}:${live.port}/mcp`, {
+        res = await this.fetchImpl(`http://${live.host}:${live.port}/mcp`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -151,12 +152,19 @@ export class ThinMcpBridge {
           body: JSON.stringify({ name, arguments: args ?? {} }),
           signal: AbortSignal.timeout(this.computeTimeoutMs(name, args)),
         });
+      } catch (err) {
+        // Never duplicate side-effecting tool calls on timeout/abort — only fall back on dead/unreachable daemon.
+        if ((err as { name?: string })?.name === 'TimeoutError' || (err as { name?: string })?.name === 'AbortError') {
+          return { result: { content: [{ type: 'text', text: `Sidecar MCP request timed out for ${name}` }], isError: true }, relayed: true };
+        }
+      }
+      if (res) {
         if (res.ok) {
           const body = (await res.json()) as McpToolCallResult;
           return { result: body, relayed: true };
         }
-      } catch {
-        // Live daemon vanished mid-call; fall through to in-process headless execution
+        const errText = await res.text().catch(() => `HTTP ${res!.status}`);
+        return { result: { content: [{ type: 'text', text: errText || `Sidecar MCP error (${res.status})` }], isError: true }, relayed: true };
       }
     }
     const executor = this.ensureHeadlessExecutor();

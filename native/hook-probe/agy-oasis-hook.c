@@ -529,9 +529,9 @@ static void parse_hook_payload(const char *input, HookEvent *ev) {
         if (*p != ':') break;
         p = skip_ws(p + 1);
 
-        if (key_equals(k_start, k_len, "hookEventName")) {
+        if (key_equals(k_start, k_len, "hookEventName") || key_equals(k_start, k_len, "hook_event_name")) {
             (void)decode_json_string(p, ev->hook_event_name, sizeof(ev->hook_event_name));
-        } else if (key_equals(k_start, k_len, "conversationId")) {
+        } else if (key_equals(k_start, k_len, "conversationId") || key_equals(k_start, k_len, "conversation_id")) {
             (void)decode_json_string(p, ev->conversation_id, sizeof(ev->conversation_id));
         } else if (key_equals(k_start, k_len, "transcriptPath")) {
             (void)decode_json_string(p, ev->transcript_path, sizeof(ev->transcript_path));
@@ -559,11 +559,11 @@ static void parse_hook_payload(const char *input, HookEvent *ev) {
             ev->has_execution_num = parse_json_int64(p, &ev->execution_num) && ev->execution_num >= 0;
         } else if (key_equals(k_start, k_len, "error")) {
             parse_top_level_error(p, ev);
-        } else if (key_equals(k_start, k_len, "terminationReason")) {
+        } else if (key_equals(k_start, k_len, "terminationReason") || key_equals(k_start, k_len, "termination_reason")) {
             (void)decode_json_string(p, ev->termination_reason, sizeof(ev->termination_reason));
-        } else if (key_equals(k_start, k_len, "fullyIdle")) {
+        } else if (key_equals(k_start, k_len, "fullyIdle") || key_equals(k_start, k_len, "fully_idle")) {
             ev->has_fully_idle = parse_json_bool(p, &ev->fully_idle);
-        } else if (key_equals(k_start, k_len, "continuationActive")) {
+        } else if (key_equals(k_start, k_len, "continuationActive") || key_equals(k_start, k_len, "continuation_active")) {
             ev->has_continuation_active = parse_json_bool(p, &ev->continuation_active);
         }
 
@@ -683,9 +683,19 @@ static size_t serialize_envelope(const HookEvent *ev, int64_t ts_ms, char *out, 
     if (jb.overflow) return 0;
 
     jb_append_opt_str_field(&jb, "conversationId", ev->conversation_id);
+    if (ev->has_error) {
+        jb_append_opt_str_field(&jb, "error", ev->error_msg[0] ? ev->error_msg : "error");
+    }
+    jb_append_opt_str_field(&jb, "terminationReason", ev->termination_reason);
+    if (ev->has_fully_idle) {
+        jb_append_opt_bool_field(&jb, "fullyIdle", ev->fully_idle);
+    }
+    if (ev->has_continuation_active) {
+        jb_append_opt_bool_field(&jb, "continuationActive", ev->continuation_active);
+    }
+    jb_append_opt_str_field(&jb, "modelName", ev->model_name);
     jb_append_opt_str_field(&jb, "transcriptPath", ev->transcript_path);
     jb_append_opt_str_field(&jb, "artifactDirectoryPath", ev->artifact_dir_path);
-    jb_append_opt_str_field(&jb, "modelName", ev->model_name);
     jb_append_opt_str_field(&jb, "cwd", ev->cwd);
 
     if (ev->tool_name[0] != '\0' || ev->tool_id[0] != '\0') {
@@ -719,28 +729,19 @@ static size_t serialize_envelope(const HookEvent *ev, int64_t ts_ms, char *out, 
         jb_append_opt_int_field(&jb, "executionNum", ev->execution_num);
     }
 
-    if (ev->has_error) {
-        jb_append_opt_str_field(&jb, "error", ev->error_msg[0] ? ev->error_msg : "error");
-    }
-
-    jb_append_opt_str_field(&jb, "terminationReason", ev->termination_reason);
-
-    if (ev->has_fully_idle) {
-        jb_append_opt_bool_field(&jb, "fullyIdle", ev->fully_idle);
-    }
-    if (ev->has_continuation_active) {
-        jb_append_opt_bool_field(&jb, "continuationActive", ev->continuation_active);
-    }
-
     const char *src_product = NULL;
-    if (strstr(ev->transcript_path, "antigravity-cli") != NULL
+    const char *cli_env = getenv("AGY_CLI_SESSION");
+    if ((cli_env && strcmp(cli_env, "1") == 0)
+        || strstr(ev->transcript_path, "antigravity-cli") != NULL
         || strstr(ev->artifact_dir_path, "antigravity-cli") != NULL) {
         src_product = "cli";
     } else if (strstr(ev->transcript_path, "antigravity-ide") != NULL
                || strstr(ev->artifact_dir_path, "antigravity-ide") != NULL) {
         src_product = "ide";
-    } else if (strstr(ev->transcript_path, "antigravity") != NULL
-               || strstr(ev->artifact_dir_path, "antigravity") != NULL) {
+    } else if (strstr(ev->transcript_path, "antigravity-acp") == NULL
+               && strstr(ev->artifact_dir_path, "antigravity-acp") == NULL
+               && (strstr(ev->transcript_path, "antigravity") != NULL
+                   || strstr(ev->artifact_dir_path, "antigravity") != NULL)) {
         src_product = "app";
     }
     if (src_product != NULL) {
@@ -829,7 +830,7 @@ static void append_spool_win(const char *oasis_home, const char *line, size_t li
     HANDLE h = CreateFileA(
         spool_path,
         FILE_APPEND_DATA,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL,
         OPEN_ALWAYS,
         FILE_ATTRIBUTE_NORMAL,
@@ -840,7 +841,7 @@ static void append_spool_win(const char *oasis_home, const char *line, size_t li
         h = CreateFileA(
             spool_path,
             FILE_APPEND_DATA,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             NULL,
             OPEN_ALWAYS,
             FILE_ATTRIBUTE_NORMAL,
@@ -1055,13 +1056,34 @@ static bool resolve_udp_port(const char *oasis_home, bool has_home, uint16_t *ou
     int fd = open(port_path, flags);
     if (fd < 0) return false;
 
-    char buf[32];
+    char buf[64];
     ssize_t rd = read(fd, buf, sizeof(buf) - 1);
     close(fd);
     if (rd <= 0) return false;
     buf[rd] = '\0';
 
-    return parse_port_str(buf, 1024, 65535, out_port);
+    /* Optional second token is daemon PID (`<port> <pid>`); skip stale UDP port if PID is dead. */
+    char *p = buf;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    char *sp = p;
+    while (*sp >= '0' && *sp <= '9') sp++;
+    if (*sp == ' ' || *sp == '\t') {
+        *sp++ = '\0';
+        while (*sp == ' ' || *sp == '\t') sp++;
+        long pid = 0;
+        if (*sp >= '0' && *sp <= '9') {
+            while (*sp >= '0' && *sp <= '9') {
+                pid = pid * 10 + (*sp - '0');
+                if (pid > 2147483647L) { pid = 0; break; }
+                sp++;
+            }
+            if (pid > 1 && kill((pid_t)pid, 0) != 0 && errno == ESRCH) {
+                return false;
+            }
+        }
+    }
+
+    return parse_port_str(p, 1024, 65535, out_port);
 }
 
 static bool send_loopback_udp(const char *oasis_home, bool has_home, const char *json, size_t json_len) {

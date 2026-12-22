@@ -166,7 +166,7 @@ export function renderActorContents(
   const milestone: MilestoneAccessoryId =
     idx === 0 && !s.muted && stageWidth >= 480 ? resolveMilestoneTier(s.dailyPrompts, Boolean(s.isLateNight)) : 'none';
   const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
-  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${s.accentHex}|${s.status}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
+  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${s.accentHex}|${s.status}|${s.orbMode ?? ''}|${s.accentRgb?.join(',') ?? ''}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
 
   if (useMiniOrb && miniOrb) {
     if (miniOrb.canvas.parentElement === visualHost && actor.getAttribute('data-render-sig') === renderSig) return;

@@ -46,7 +46,7 @@ export function createScenePopoverModule(
     paint(lastCtx);
   };
 
-  const syncTicker = () => {
+  const syncTicker = (evt?: Event) => {
     if (!open || !lastCtx || lastCtx.doc.hidden || !lastCtx.getState().config.telemetry.enabled) {
       stopTicker();
       return;
@@ -64,7 +64,7 @@ export function createScenePopoverModule(
       } else if (draw) paint(lastCtx);
     };
     ageTicker = setInterval(tick, 60_000);
-    tick(false);
+    tick(evt?.type === 'visibilitychange');
   };
 
   const closeDom = () => {

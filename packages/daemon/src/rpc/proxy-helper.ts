@@ -53,9 +53,14 @@ export async function saveVaultProxyPassword(power: PowerServices, password: str
     try { await power.vault.remove(PROXY_PASSWORD_VAULT_TARGET); } catch {}
     return false;
   }
-  cachedPasswords.set(power, trimmed);
-  try { await power.vault.write(PROXY_PASSWORD_VAULT_TARGET, trimmed); } catch {}
-  return true;
+  try {
+    const res = await power.vault.write(PROXY_PASSWORD_VAULT_TARGET, trimmed);
+    if (res && typeof res === 'object' && 'ok' in res && res.ok === false) return false;
+    cachedPasswords.set(power, trimmed);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function syncPowerProxyWithPassword(

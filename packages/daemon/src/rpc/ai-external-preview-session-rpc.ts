@@ -139,6 +139,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
       ownerConversationId,
     });
     deps.onStateChanged();
+    deps.onBroadcastStage();
     return toProtocolExternalWorkerInfo(rec);
   });
 
@@ -155,6 +156,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   registerTypedRpc(registry, 'external.cancelWorker', ({ workerId }) => {
     const ok = deps.power.externalAgents.orchestrator.cancelWorker(workerId);
     deps.onStateChanged();
+    deps.onBroadcastStage();
     return { ok };
   });
 

@@ -206,12 +206,12 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     setScene: (scene) => stage(SCENE_DEFAULTS[scene], 'settings.setScene', { scene }),
     setMuted: (muted) => stage({ sensory: { muted } }, 'sensory.setMuted', { muted }),
     setVoice: (voice) => stage({ sensory: { acousticEngine: voice === 'grand' ? 'native-grand' : voice } }),
-    setCurrency: (currency) => mutate('settings.patch', { telemetry: { currency } }),
+    setCurrency: (currency) => stage({ telemetry: { currency: currency as NonNullable<OasisConfigPatch['telemetry']>['currency'] } }),
     setLanguage: (language, translateHostUi) =>
-      mutate('settings.patch', { locale: { locale: language, ...(translateHostUi !== undefined ? { translateHostUi } : {}) } }),
-    setHudShowCache: (hudShowCache) => mutate('settings.patch', { telemetry: { hudShowCache } }),
-    setHudShowExportMd: (hudShowExportMd) => mutate('settings.patch', { telemetry: { hudShowExportMd } }),
-    setHudShowCompactButton: (hudShowCompactButton) => mutate('settings.patch', { telemetry: { hudShowCompactButton } }),
+      stage({ locale: { locale: language as NonNullable<OasisConfigPatch['locale']>['locale'], ...(translateHostUi !== undefined ? { translateHostUi } : {}) } }),
+    setHudShowCache: (hudShowCache) => stage({ telemetry: { hudShowCache } }),
+    setHudShowExportMd: (hudShowExportMd) => stage({ telemetry: { hudShowExportMd } }),
+    setHudShowCompactButton: (hudShowCompactButton) => stage({ telemetry: { hudShowCompactButton } }),
     getDiagnostics: (dOpts?: { limit?: number; category?: DiagnosticCategory }) =>
       rpc<DiagnosticsSnapshot>('telemetry.getDiagnostics', dOpts ? { ...dOpts } : {}),
     setSensory: (patch) => stage(buildSensoryConfigPatch(patch)),

@@ -3,6 +3,8 @@ import {
   closeSync,
   existsSync,
   openSync,
+  readdirSync,
+  readFileSync,
   readSync,
   renameSync,
   statSync,
@@ -72,6 +74,7 @@ export class SpoolTailer {
 
   start(): void {
     if (this.pollTimer) return;
+    this.recoverOrphanedDrains();
     this.safeDrain();
     const spoolDir = dirname(this.spoolPath);
     try {
@@ -92,6 +95,27 @@ export class SpoolTailer {
     }
     this.pollTimer = setInterval(() => this.safeDrain(), 1500);
     this.pollTimer.unref?.();
+  }
+
+  /** Recovers orphaned `.draining.*` files left behind by an abrupt daemon crash. */
+  private recoverOrphanedDrains(): void {
+    try {
+      const dir = dirname(this.spoolPath);
+      const prefix = `${basename(this.spoolPath)}.draining.`;
+      if (!existsSync(dir)) return;
+      for (const name of readdirSync(dir)) {
+        if (!name.startsWith(prefix)) continue;
+        const full = join(dir, name);
+        try {
+          const st = statSync(full);
+          if (st.size > 0 && st.size <= MAX_READ_BYTES) {
+            const raw = readFileSync(full, 'utf8');
+            if (raw.trim()) appendFileSync(this.spoolPath, raw.endsWith('\n') ? raw : `${raw}\n`, { mode: 0o600 });
+          }
+          unlinkSync(full);
+        } catch {}
+      }
+    } catch {}
   }
 
   /** Drains without ever letting fs/watch errors become uncaught exceptions. */

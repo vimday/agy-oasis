@@ -267,7 +267,8 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   }));
   registerTypedRpc(registry, 'runtime.getStatus', () => {
     const baseDir = dirname(fileURLToPath(import.meta.url));
-    const hasNative = existsSync(join(baseDir, '../../../bin', process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook'));
+    const binName = process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook';
+    const hasNative = existsSync(join(baseDir, '../../bin', binName)) || existsSync(join(baseDir, '../../../bin', binName));
     const info = deps.getServerInfo();
     const server = info && {
       host: info.host, port: info.port, pid: info.pid, owner: info.owner, version: info.version, startedAt: info.startedAt,

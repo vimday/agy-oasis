@@ -6,6 +6,28 @@ import type { ConversationSummaryRow, TelemetryAggregator } from '@agy-oasis/tel
 import type { LiveSessionTrack } from './hook-receiver.js';
 
 export const SESSION_ACTIVE_WINDOW_MS = 5 * 60_000;
+const SUMMARY_TERMINAL_GRACE_MS = 4_000;
+
+const TERMINAL_SUMMARY_STATUSES = new Set([
+  '', 'UNSPECIFIED', 'IDLE', 'DONE', 'COMPLETED',
+  'CANCELED', 'CANCELLED', 'USER_CANCELED', 'USER_CANCELLED',
+  'CANCELING', 'CANCELLING', 'STOPPED', 'USER_STOPPED', 'ABORTED', 'USER_ABORTED', 'INTERRUPTED',
+]);
+const CANCEL_SUMMARY_STATUSES = new Set([
+  'CANCELED', 'CANCELLED', 'USER_CANCELED', 'USER_CANCELLED',
+  'CANCELING', 'CANCELLING', 'STOPPED', 'USER_STOPPED', 'ABORTED', 'USER_ABORTED', 'INTERRUPTED',
+]);
+const ERROR_SUMMARY_STATUSES = new Set(['ERROR', 'FAILED', 'FAILURE', 'TIMEOUT', 'TIMED_OUT']);
+const TERMINAL_HOOK_REASONS = new Set([
+  'USER_CANCELED', 'USER_CANCELLED', 'CANCELED', 'CANCELLED', 'CANCELING', 'CANCELLING',
+  'STOPPED', 'USER_STOPPED', 'ABORTED', 'USER_ABORTED', 'INTERRUPTED',
+  'TERMINAL_CUSTOM_HOOK', 'TERMINAL_STEP_TYPE', 'MAX_INVOCATIONS', 'MAX_FORCED_INVOCATIONS', 'MAX_TOKEN_BUDGET_EXCEEDED',
+]);
+const ERROR_HOOK_REASONS = new Set(['ERROR', 'FAILED', 'FAILURE', 'TIMEOUT', 'TIMED_OUT', 'CRASHED', 'INTERNAL_ERROR']);
+
+export function normalizeSummaryStatus(raw: string | null | undefined): string {
+  return String(raw ?? '').trim().toUpperCase().replace(/^CASCADE_RUN_STATUS_/, '');
+}
 
 type SessionSources = { includeCli?: boolean; includeAcp?: boolean };
 
@@ -43,6 +65,7 @@ export function liveChildStates(liveSessions: readonly LiveSessionTrack[]) {
 
 export function workerStatus(status: string): OverviewSubagent['status'] {
   if (status === 'running') return 'running';
+  if (status === 'queued' || status === 'pending') return 'waiting';
   if (status === 'failed' || status === 'timeout' || status === 'stale') return 'error';
   return 'done';
 }
@@ -51,7 +74,7 @@ export function isSessionActive(mode: ProgressOrbMode): boolean {
   return mode !== 'idle' && mode !== 'done' && mode !== 'error';
 }
 
-// A live hook wins ties. File mtime only estimates activity, so prefer an explicit native status.
+// A live hook wins brief ties, while authoritative DB killed/terminal state always clears canceled/stopped tasks.
 export function sessionState(
   live: LiveSessionTrack | undefined,
   metric: ConversationMetrics | undefined,
@@ -62,14 +85,31 @@ export function sessionState(
   const updatedAt = Math.max(live?.updatedAt ?? 0, metric?.updatedAt ?? 0, modified);
   let orbMode = live?.orbMode ?? (metric?.isWaitingUser ? 'breathing' : metric?.orbMode ?? 'idle');
   const stale = now - modified > SESSION_ACTIVE_WINDOW_MS;
-  if (summary && modified > (live?.updatedAt ?? 0) && (!stale || modified >= updatedAt)) {
-    const status = summary.status.toUpperCase().replace(/^CASCADE_RUN_STATUS_/, '');
-    if (summary.killed || ['IDLE', 'DONE', 'COMPLETED'].includes(status)) orbMode = 'idle';
-    else if (status === 'ERROR' || status === 'FAILED') orbMode = 'error';
-    else if (status === 'WAITING_FOR_USER' || status === 'WAITING') orbMode = stale ? 'idle' : 'breathing';
-    else if (status === 'RUNNING' || status === 'IN_PROGRESS') {
-      if (stale) orbMode = 'idle';
-      else if (!isSessionActive(orbMode) || orbMode === 'breathing') orbMode = 'working';
+  if (summary) {
+    const status = normalizeSummaryStatus(summary.status);
+    const isTerminal = summary.killed || TERMINAL_SUMMARY_STATUSES.has(status);
+    const isError = ERROR_SUMMARY_STATUSES.has(status);
+    const isExplicitCancel = summary.killed || CANCEL_SUMMARY_STATUSES.has(status);
+    const applySummary =
+      summary.killed ||
+      !live ||
+      modified > live.updatedAt ||
+      (isExplicitCancel && live.updatedAt - modified <= 15_000) ||
+      (isTerminal && !summary.notFullyIdle && (
+        live.lastEventName === 'Stop' ||
+        live.orbMode === 'breathing' ||
+        now - live.updatedAt >= SUMMARY_TERMINAL_GRACE_MS
+      )) ||
+      (isError && now - live.updatedAt >= SUMMARY_TERMINAL_GRACE_MS);
+
+    if (applySummary) {
+      if (isTerminal) orbMode = 'idle';
+      else if (isError) orbMode = 'error';
+      else if (status === 'WAITING_FOR_USER' || status === 'WAITING') orbMode = stale ? 'idle' : 'breathing';
+      else if (status === 'RUNNING' || status === 'IN_PROGRESS') {
+        if (stale) orbMode = 'idle';
+        else if (!isSessionActive(orbMode) || orbMode === 'breathing') orbMode = 'working';
+      }
     }
   }
   return { updatedAt, orbMode, isActive: isSessionActive(orbMode), isWaitingUser: orbMode === 'breathing' };
@@ -88,10 +128,12 @@ export function orbModeForHook(envelope: HookEventEnvelope): ProgressOrbMode {
     }
     case 'PostToolUse': return 'working';
     case 'PostInvocation': return 'composing';
-    case 'Stop':
-      if (envelope.terminationReason === 'ERROR') return 'error';
-      if (envelope.fullyIdle || envelope.terminationReason === 'USER_CANCELED') return 'idle';
+    case 'Stop': {
+      const reason = String(envelope.terminationReason ?? '').trim().toUpperCase().replace(/^CASCADE_TERMINATION_REASON_/, '');
+      if (ERROR_HOOK_REASONS.has(reason) || /(?:^|_)(?:ERROR|FAILED|FAILURE|TIMEOUT|CRASHED)(?:$|_)/.test(reason)) return 'error';
+      if (envelope.fullyIdle || TERMINAL_HOOK_REASONS.has(reason)) return 'idle';
       if (envelope.continuationActive) return 'working';
       return envelope.fullyIdle === false ? 'breathing' : 'idle';
+    }
   }
 }

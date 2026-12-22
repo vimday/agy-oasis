@@ -108,7 +108,7 @@ export class TargetManager {
     opts: { awaitPromise?: boolean; timeoutMs?: number } = {},
   ): Promise<unknown> {
     const entry = this.attached.get(targetId);
-    if (!entry || !entry.session.isOpen()) return this.evaluateFirstHub(expression, opts);
+    if (!entry || !entry.session.isOpen()) return null;
     return this.evaluateEntry(entry, expression, opts);
   }
 
@@ -185,6 +185,9 @@ export class TargetManager {
         if (!activeIds.has(id) || !entry.session.isOpen()) this.detachEntry(id, entry);
       }
     } catch (err) {
+      for (const [id, entry] of [...this.attached]) {
+        if (!entry.session.isOpen()) this.detachEntry(id, entry);
+      }
       this.lastError = err instanceof Error ? err.message : String(err);
       this.emitDiag('warn', 'CDP_POLL_ERROR', this.lastError);
     } finally {
@@ -273,11 +276,17 @@ export class TargetManager {
       const source = kind === 'hub' ? this.opts.buildHubInjectionSource({ origin, target }) : this.opts.buildSwarmInjectionSource?.({ origin, target }) ?? '';
       let scriptId: string | null = null;
       if (source) {
-        const [reg, evalRes] = (await Promise.all([
-          activeSession.send('Page.addScriptToEvaluateOnNewDocument', { source }),
-          activeSession.send('Runtime.evaluate', { expression: source }),
-        ])) as [{ identifier?: string }, CdpEvalResult | undefined];
-        scriptId = typeof reg?.identifier === 'string' ? reg.identifier : null;
+        const evalRes = (
+          kind === 'swarm'
+            ? (await Promise.all([
+                activeSession.send('Page.addScriptToEvaluateOnNewDocument', { source }).then((r) => {
+                  const id = (r as { identifier?: string } | undefined)?.identifier;
+                  scriptId = typeof id === 'string' ? id : null;
+                }),
+                activeSession.send('Runtime.evaluate', { expression: source }),
+              ]))[1]
+            : await activeSession.send('Runtime.evaluate', { expression: source })
+        ) as CdpEvalResult | undefined;
         if (evalRes?.exceptionDetails) {
           const desc = evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text || 'Injection exception';
           this.emitDiag('error', 'CDP_INJECT_EXCEPTION', desc, { targetId: target.id, kind });

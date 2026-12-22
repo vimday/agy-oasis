@@ -273,6 +273,8 @@ export async function handlePowerRoutes(
   if (req.method === 'POST' && url.pathname === '/api/external/run') {
     const body = await readJsonBody(req);
     const reply = await ctx.rpcRegistry.dispatch('external.workerRun', body, { targetId: 'studio-http', origin: '' });
+    ctx.scheduleBroadcastDiff();
+    ctx.broadcastStage();
     sendJson(res, reply.ok ? 200 : 400, reply.ok ? { ok: true, worker: reply.data } : reply);
     return true;
   }
@@ -288,6 +290,7 @@ export async function handlePowerRoutes(
     const body = await readJsonBody(req);
     const reply = await ctx.rpcRegistry.dispatch('external.cancelWorker', body, { targetId: 'studio-http', origin: '' });
     ctx.scheduleBroadcastDiff();
+    ctx.broadcastStage();
     sendJson(res, reply.ok ? 200 : 400, reply);
     return true;
   }

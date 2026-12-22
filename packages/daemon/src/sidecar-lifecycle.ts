@@ -96,12 +96,14 @@ function projectStage(
   const customCss = resolveActiveCustomCss(cfg.theme, deps.paths);
   const entitySpriteUris = collectEntitySpriteMap(deps.packs, cfg.sensory.activeEntityPackId);
 
-  const sidebarStates: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number }> = {};
-  for (const c of convs.slice(0, 60)) {
-    sidebarStates[c.conversationId] = {
-      state: c.isWaitingUser ? 'waiting' : c.isActive ? 'running' : 'idle',
-      createdAt: c.createdAt || c.updatedAt,
-    };
+  const sidebarStates: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number; updatedAt?: number }> = {};
+  const appConvs = convs.filter((c) => c.source === 'app');
+  const seenSb = new Set<string>();
+  for (const c of [...appConvs.filter((x) => x.isActive || x.isWaitingUser), ...appConvs]) {
+    if (seenSb.has(c.conversationId)) continue;
+    if (seenSb.size >= 80 && !c.isActive && !c.isWaitingUser) break;
+    seenSb.add(c.conversationId);
+    sidebarStates[c.conversationId] = { state: c.isWaitingUser ? 'waiting' : c.isActive ? 'running' : 'idle', createdAt: c.createdAt || c.updatedAt, updatedAt: c.updatedAt };
   }
   const rawWorkers = activeId ? deps.db.listExternalWorkers(activeId) : [];
   const externalWorkers = rawWorkers.map((w) => ({
@@ -117,7 +119,7 @@ function projectStage(
     const baseOverview = readConversationOverview(deps.paths.appDataDir, activeId, {
       isRunning: Boolean(activeConv && isSessionActive(activeConv.orbMode) && activeConv.orbMode !== 'breathing'),
       isWaitingUser: activeConv?.orbMode === 'breathing',
-      hasError: Boolean(activeConv?.lastError),
+      hasError: activeConv?.orbMode === 'error',
       liveToolName: activeConv?.lastToolName ?? null,
       liveChildren: liveChildStates(deps.hookReceiver.getLiveSessions(cfg.telemetry)),
       dataDirs: sessionDataDirs(deps.paths, deps.aggregator, cfg.telemetry),
@@ -155,7 +157,7 @@ function projectStage(
     entitySpriteUris,
     externalWorkers,
     customCss,
-    isScreenMirrored: deps.audioBridge.isScreenMirrored(),
+    isScreenMirrored: cfg.sensory.autoMuteOnMirror && deps.audioBridge.isScreenMirrored(),
   };
   return { payload, wsRoot };
 }

@@ -39,8 +39,10 @@ export async function runCli(
     if (option === '--days' || option === '--source' || option === '--by') {
       if (values.has(option)) duplicate = option;
       flags.add(option);
+      const nextTok = argv[i + 1];
+      const takeNext = nextTok !== undefined && (!nextTok.startsWith('-') || (option === '--days' && /^-\d/.test(nextTok)));
       const value = token !== option ? token.slice(option.length + 1)
-        : argv[i + 1]?.startsWith('-') ? '' : argv[++i] ?? '';
+        : takeNext ? argv[++i]! : '';
       values.set(option, value);
     } else if (token.startsWith('-')) {
       flags.add(token);

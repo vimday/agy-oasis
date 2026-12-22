@@ -164,15 +164,16 @@ export function buildSshSpawnArgs(spec: SshConnectionSpec): string[] {
 }
 
 export function buildRemoteBootstrapShell(bundleBase64Gzip: string): string {
-  // Decodes the esbuild-bundled remote worker into a 0600 temp file and executes it with node.
+  // Decodes the esbuild-bundled remote worker into a 0700 temp dir as ssh-remote-worker.mjs so argv[1] triggers stdio startup.
   return [
     'set -eu',
     'NODE_BIN=$(command -v node || command -v agy-node || true)',
     'if [ -z "$NODE_BIN" ]; then echo "__AGY_OASIS__:{\\"type\\":\\"error\\",\\"error\\":\\"node_not_found\\"}"; exit 1; fi',
-    'TMP_WORKER=$(mktemp "${TMPDIR:-/tmp}/agy-oasis-worker.XXXXXX.mjs")',
-    'chmod 600 "$TMP_WORKER"',
-    'trap \'rm -f "$TMP_WORKER"\' EXIT INT TERM',
+    'TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/agy-oasis-worker.XXXXXX")',
+    'chmod 700 "$TMP_DIR"',
+    'TMP_WORKER="$TMP_DIR/ssh-remote-worker.mjs"',
+    'trap \'rm -rf "$TMP_DIR"\' EXIT INT TERM',
     `printf '%s' '${bundleBase64Gzip}' | "$NODE_BIN" -e 'const fs=require("node:fs"),z=require("node:zlib");const raw=fs.readFileSync(0,"utf8");fs.writeFileSync(process.argv[1],z.gunzipSync(Buffer.from(raw,"base64")),{mode:0o600});' "$TMP_WORKER"`,
-    'exec "$NODE_BIN" "$TMP_WORKER"',
+    '"$NODE_BIN" "$TMP_WORKER"',
   ].join('\n') + '\n';
 }

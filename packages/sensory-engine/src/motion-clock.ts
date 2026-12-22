@@ -309,7 +309,7 @@ export class OasisMotionClock {
                 const sub = this.subscribers.get(subId);
                 if (sub) {
                   sub.inViewport = visible;
-                  sub.onVisibilityChange?.(visible && !this.doc?.hidden);
+                  sub.onVisibilityChange?.(visible && !this.doc?.hidden && (this.isFocused() || !sub.pauseOnBlur));
                 }
               }
             }

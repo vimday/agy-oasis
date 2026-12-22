@@ -62,6 +62,7 @@ export class DotMatrixController {
     }
   }
   stop(): void {
+    this.typing = false;
     if (this.timer !== null) { clearInterval(this.timer); this.timer = null; }
     if (this.burstTimer !== null) { clearInterval(this.burstTimer); this.burstTimer = null; }
   }

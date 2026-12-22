@@ -161,6 +161,7 @@ export class LivingStageEngine {
 
   private syncActors(s: LivingStageState): void {
     const squad = resolveStageSquad(s);
+    if (squad.length === 0 && this.miniOrb?.attached) { this.miniOrb.engine.detach(); this.miniOrb.attached = false; }
     while (this.actorEls.length > squad.length) this.actorEls.pop()?.remove();
     while (this.actorEls.length < squad.length) {
       const idx = this.actorEls.length;
@@ -335,7 +336,7 @@ export class LivingStageEngine {
   }
 
   private readonly onVisibilityChange = (): void => {
-    if (this.doc.hidden) this.clearTimers(); else if (this.state) this.syncBackgroundTimers(this.state);
+    if (this.doc.hidden) this.clearTimers(); else if (this.state) { this.syncActors(this.state); this.syncBackgroundTimers(this.state); }
   };
 
   private clearTimers(): void {
@@ -343,6 +344,6 @@ export class LivingStageEngine {
     if (this.pawTimer !== null) clearInterval(this.pawTimer);
     this.matrix.stop();
     this.socialTimer = this.blinkTimer = this.blinkRestoreTimer = this.bubbleTimer = this.typingResetTimer = this.suppressClickTimer = null;
-    this.pawTimer = null;
+    this.pawTimer = null; this.blinking = false; this.bubbleEl.setAttribute('data-open', '0');
   }
 }

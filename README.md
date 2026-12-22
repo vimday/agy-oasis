@@ -141,7 +141,7 @@ Use the preview toolbar to test **Quick Controls**, switch between `360 px` side
 
 ## Installation
 
-From the cloned repository (or after extracting a macOS release candidate ZIP), run the installer for your platform:
+From the cloned repository (or after extracting a macOS release ZIP), run the installer for your platform:
 
 | Platform | Command |
 | :--- | :--- |

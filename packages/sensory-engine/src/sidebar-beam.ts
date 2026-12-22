@@ -93,7 +93,7 @@ html[data-oasis-sb-palette] [data-oasis-sb-running="true"][data-oasis-sb-state="
 .dark .oasis-sb-edge{opacity:.88}
 .oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3{display:none}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-slide{transform:none;opacity:1;animation:oasis-sb-hue calc(10s / var(--oasis-sb-beam-speed,1)) linear infinite;will-change:filter}
-html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide{animation:none;filter:none}
+html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide{animation:none;filter:none}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-beam-border .oasis-sb-fade,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-beam-border .oasis-sb-fade{-webkit-mask-image:none;mask-image:none}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-edge,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-edge{inset:0;width:auto;min-width:0;max-width:none;height:auto;background:none;filter:saturate(1.25) brightness(.95);opacity:.9}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p1,html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p2,html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-p3,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p1,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p2,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-p3{display:block;position:absolute;inset:0;pointer-events:none;background:var(--oasis-spot-bg);will-change:transform,opacity}
@@ -130,13 +130,15 @@ export class SidebarBeamController {
 
   mount(config: SidebarBeamConfig): void {
     if (!this.styleEl || !this.styleEl.isConnected) {
+      const css = buildSidebarBeamStylesheet();
       const existing = this.doc.getElementById(STYLE_ELEMENT_ID) as HTMLStyleElement | null;
       if (existing) {
+        if (existing.textContent !== css) existing.textContent = css;
         this.styleEl = existing;
       } else {
         const st = this.doc.createElement('style');
         st.id = STYLE_ELEMENT_ID;
-        st.textContent = buildSidebarBeamStylesheet();
+        st.textContent = css;
         (this.doc.head || this.doc.documentElement).appendChild(st);
         this.styleEl = st;
       }
@@ -158,9 +160,26 @@ export class SidebarBeamController {
     root.style.setProperty('--oasis-sb-beam-speed', String(speed));
   }
 
+  private findDirectBeamLayer(row: HTMLElement): Element | null {
+    for (let i = 0; i < row.children.length; i++) {
+      const ch = row.children[i];
+      if (ch.classList?.contains('oasis-sb-beam-layer') || ch.getAttribute?.('class') === 'oasis-sb-beam-layer') return ch;
+    }
+    return row.querySelector('.oasis-sb-beam-layer');
+  }
+
   pruneDisconnected(): void {
-    for (const row of this.decoratedRows) {
-      if (!row.isConnected) this.decoratedRows.delete(row);
+    for (const row of Array.from(this.decoratedRows)) {
+      if (!row.isConnected) this.undecorateRow(row);
+    }
+  }
+
+  reconcile(activeRows: ReadonlyMap<HTMLElement, 'running' | 'waiting'>): void {
+    for (const row of Array.from(this.decoratedRows)) {
+      if (!activeRows.has(row)) this.undecorateRow(row);
+    }
+    for (const [row, state] of activeRows) {
+      this.decorateRow(row, state);
     }
   }
 
@@ -171,7 +190,7 @@ export class SidebarBeamController {
     }
     row.setAttribute('data-oasis-sb-running', 'true');
     row.setAttribute('data-oasis-sb-state', state);
-    const existing = row.querySelector('.oasis-sb-beam-layer');
+    const existing = this.findDirectBeamLayer(row);
     if (!existing || !existing.querySelector('.oasis-sb-orbit-ring')) {
       existing?.remove();
       row.appendChild(this.createBeamLayer());
@@ -182,7 +201,7 @@ export class SidebarBeamController {
   undecorateRow(row: HTMLElement): void {
     row.removeAttribute('data-oasis-sb-running');
     row.removeAttribute('data-oasis-sb-state');
-    const layer = row.querySelector('.oasis-sb-beam-layer');
+    const layer = this.findDirectBeamLayer(row);
     layer?.remove();
     this.decoratedRows.delete(row);
   }

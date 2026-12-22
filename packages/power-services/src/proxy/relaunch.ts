@@ -52,9 +52,20 @@ function shellQuotePosix(arg: string): string {
   return /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
 }
 
+function detachSpawned<T extends { on?: (ev: string, fn: () => void) => unknown; unref?: () => void }>(child: T): T {
+  child.on?.('error', () => {});
+  child.unref?.();
+  return child;
+}
+
 function buildMacosOpenEnvFlags(spec: ReturnType<typeof proxySpecFromSettings>, clearWhenDisabled: boolean): string[] {
   const keys = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'AGY_OASIS_PROXY_SPEC', 'NODE_USE_ENV_PROXY', 'GODEBUG'] as const;
-  if (!spec.enabled) return clearWhenDisabled ? keys.flatMap((k) => ['--env', k]) : [];
+  if (!spec.enabled) {
+    if (!clearWhenDisabled) return spec.forceHttp1 ? ['--env', 'GODEBUG=http2client=0'] : [];
+    const out = keys.filter((k) => !(spec.forceHttp1 && k === 'GODEBUG')).flatMap((k) => ['--env', k]);
+    if (spec.forceHttp1) out.push('--env', 'GODEBUG=http2client=0');
+    return out;
+  }
   const pairs = [
     `HTTP_PROXY=${spec.url}`, `HTTPS_PROXY=${spec.url}`, `ALL_PROXY=${spec.url}`, `GRPC_PROXY=${spec.url}`,
     `http_proxy=${spec.url}`, `https_proxy=${spec.url}`, `all_proxy=${spec.url}`, `grpc_proxy=${spec.url}`,
@@ -158,23 +169,19 @@ export function scheduleProxyRelaunch(opts: ScheduleProxyRelaunchOptions = {}): 
     const app = opts.appPath ?? '/Applications/Antigravity.app';
     const openArgs = [...buildMacosOpenEnvFlags(spec, opts.clearWhenDisabled ?? true), '-n', '-a', app, '--args', ...args];
     if (opts.restartExisting) {
-      const child = spawnFn('/bin/sh', ['-c', MACOS_GRACEFUL_RELAUNCH_SH, '--', ...openArgs], {
+      const child = detachSpawned(spawnFn('/bin/sh', ['-c', MACOS_GRACEFUL_RELAUNCH_SH, '--', ...openArgs], {
         detached: true, stdio: 'ignore', env: childEnv,
-      });
-      child.unref();
+      }));
       return { scheduled: true, reason: 'restarted-macos', args, env: childEnv, pid: child.pid, command };
     }
-    const child = spawnFn('/usr/bin/open', openArgs, { detached: true, stdio: 'ignore', env: childEnv });
-    child.unref();
+    const child = detachSpawned(spawnFn('/usr/bin/open', openArgs, { detached: true, stdio: 'ignore', env: childEnv }));
     return { scheduled: true, reason: 'launched-macos', args, env: childEnv, pid: child.pid, command };
   }
   if (platform === 'win32') {
     const exe = opts.appPath ?? join(baseEnv.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
-    const child = spawnFn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: childEnv });
-    child.unref();
+    const child = detachSpawned(spawnFn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: childEnv }));
     return { scheduled: true, reason: 'launched-win32', args, env: childEnv, pid: child.pid, command };
   }
-  const child = spawnFn(opts.appPath ?? 'antigravity', args, { detached: true, stdio: 'ignore', env: childEnv });
-  child.unref();
+  const child = detachSpawned(spawnFn(opts.appPath ?? 'antigravity', args, { detached: true, stdio: 'ignore', env: childEnv }));
   return { scheduled: true, reason: 'launched-linux', args, env: childEnv, pid: child.pid, command };
 }

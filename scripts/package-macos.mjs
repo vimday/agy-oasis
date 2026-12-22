@@ -58,7 +58,8 @@ function verifyBuild() {
     const probe = JSON.parse(execFileSync(binary, ['--probe'], { encoding: 'utf8', timeout: 5000 }));
     check(probe.ok === true && probe.version === version, 'Native probe or version mismatch: ' + name);
   }
-  return 'agy-oasis-' + version + '-rc-darwin-' + process.arch;
+  const suffix = process.argv.includes('--rc') ? '-rc' : '';
+  return 'agy-oasis-' + version + suffix + '-darwin-' + process.arch;
 }
 
 function assemble(directory) {
@@ -80,13 +81,13 @@ function assemble(directory) {
   }
   fs.writeFileSync(join(directory, 'README.md'), [
     '# Oasis for macOS', '',
-    'This local release candidate requires macOS 13 or later and Node.js 22.14.0 or later (or a compatible agy-node).',
+    'This local macOS release package requires macOS 13 or later and Node.js 22.14.0 or later (or a compatible agy-node).',
     'The native tools are ad hoc signed. This build has not been notarized by Apple.', '',
     'Open this folder in Terminal and run `./install.sh`. The plugin is already built.',
     'Run `./uninstall.sh` to remove the plugin and retain your personal settings and packs.', '',
     'See [the plugin guide](dist/plugin/README.md) for controls and shortcuts.', '',
     '## 简体中文', '',
-    '本地候选版需要 macOS 13 或更高版本，以及 Node.js 22.14.0 或更高版本（或兼容的 agy-node）。',
+    '本 macOS 离线安装包需要 macOS 13 或更高版本，以及 Node.js 22.14.0 或更高版本（或兼容的 agy-node）。',
     '原生组件使用本地临时签名，尚未经过 Apple 公证。', '',
     '用终端打开本目录，运行 `./install.sh` 即可安装，无需重新编译。',
     '运行 `./uninstall.sh` 可卸载插件，默认保留个人设置和扩展包。', '',

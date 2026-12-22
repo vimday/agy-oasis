@@ -118,6 +118,7 @@ export class PackManager {
   }
 
   reloadIfChanged(kinds: readonly PackKind[] = ['entity', 'sound', 'theme', 'scene', 'rules']): LoadedPackSummary[] {
+    this.hydrateToggleState();
     const activeKeys = new Set<string>();
     const results: LoadedPackSummary[] = [];
 
@@ -312,13 +313,18 @@ export class PackManager {
     if (!existsSync(dir)) return false;
     try {
       const target = resolveConfinedPath(dir, id, { mustExist: true, allowSymlink: false });
-      if (lstatSync(target).isDirectory()) {
+      const st = lstatSync(target);
+      if (st.isDirectory() || st.isFile()) {
         rmSync(target, { recursive: true, force: true });
         this.reloadIfChanged([kind]);
         return true;
       }
       return false;
     } catch {
+      try {
+        const flat = resolveConfinedPath(dir, `${id}.pack.json`, { mustExist: true, allowSymlink: false });
+        if (lstatSync(flat).isFile()) { rmSync(flat, { force: true }); this.reloadIfChanged([kind]); return true; }
+      } catch {}
       return false;
     }
   }

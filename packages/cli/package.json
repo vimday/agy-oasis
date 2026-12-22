@@ -24,6 +24,7 @@
     "@agy-oasis/host-bridge": "*",
     "@agy-oasis/protocol": "*",
     "@agy-oasis/store": "*",
-    "@agy-oasis/telemetry": "*"
+    "@agy-oasis/telemetry": "*",
+    "@agy-oasis/theme-engine": "*"
   }
 }

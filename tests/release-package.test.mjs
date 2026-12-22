@@ -24,17 +24,19 @@ function fixture(t) {
     encoding: 'utf8', cwd: work, stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000,
     env: { HOME: home, USERPROFILE: home, PATH: tools + ':/usr/bin:/bin', AGY_OASIS_SWAP_SLEEP: '0' },
   };
-  const pack = () => JSON.parse(execFileSync(process.execPath, [script], options));
+  const pack = (...extra) => JSON.parse(execFileSync(process.execPath, [script, ...extra], options));
   return { work, plugin, home, options, pack };
 }
 
-test('the macOS candidate installs from its ZIP without building and uninstalls under a disposable HOME', mac, (t) => {
+test('the macOS release installs from its ZIP without building and uninstalls under a disposable HOME', mac, (t) => {
   const { work, plugin, home, options, pack } = fixture(t);
   for (const path of ['.DS_Store', 'bin/._hook', 'bin/agy-oasis-hook.exe']) fs.writeFileSync(join(plugin, path), 'ignore');
   const { version } = JSON.parse(fs.readFileSync(join(work, 'package.json')));
-  const name = 'agy-oasis-' + version + '-rc-darwin-' + process.arch;
+  const name = 'agy-oasis-' + version + '-darwin-' + process.arch;
   const { output } = pack();
   assert.equal(output, join(work, 'dist', name + '.zip'));
+  const rcName = 'agy-oasis-' + version + '-rc-darwin-' + process.arch;
+  assert.equal(pack('--rc').output, join(work, 'dist', rcName + '.zip'));
   const sha = createHash('sha256').update(fs.readFileSync(output)).digest('hex');
   assert.equal(fs.readFileSync(output + '.sha256', 'utf8'), sha + '  ' + name + '.zip\n');
   const entries = execFileSync('/usr/bin/unzip', ['-Z1', output], options);

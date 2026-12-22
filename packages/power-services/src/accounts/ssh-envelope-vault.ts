@@ -66,19 +66,25 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
     return { adapter: this.kind, supported: cap.supported, available: cap.available, reason: cap.reason };
   }
 
+  private async readKey(): Promise<Buffer | null> {
+    const existing = await this.backing.read(this.keyTarget);
+    if (!existing) return null;
+    if (existing.length === 32) return existing;
+    const parsed = Buffer.from(existing.toString('utf8').trim(), 'hex');
+    zeroBuffer(existing);
+    if (parsed.length === 32) return parsed;
+    zeroBuffer(parsed);
+    return null;
+  }
+
   private async ensureKey(): Promise<Buffer> {
     const prev = this.keyMutex;
     let release!: () => void;
     this.keyMutex = new Promise<void>((r) => { release = r; });
     await prev;
     try {
-      const existing = await this.backing.read(this.keyTarget);
-      if (existing && existing.length === 32) return existing;
-      if (existing) {
-        const parsed = Buffer.from(existing.toString('utf8').trim(), 'hex');
-        zeroBuffer(existing);
-        if (parsed.length === 32) return parsed;
-      }
+      const existing = await this.readKey();
+      if (existing) return existing;
       const key = randomBytes(32);
       const writeRes = await this.backing.write(this.keyTarget, key.toString('hex'));
       if (!writeRes.ok) {
@@ -94,7 +100,8 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
   async read(target: string): Promise<Buffer | null> {
     const raw = readSshEnvelopeFile(this.envelopeDir, target);
     if (!raw || raw.length < 28) return null;
-    const key = await this.ensureKey();
+    const key = await this.readKey();
+    if (!key) return null;
     try {
       const iv = raw.subarray(0, 12);
       const tag = raw.subarray(12, 28);

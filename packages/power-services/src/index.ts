@@ -175,7 +175,7 @@ export function createPowerServices(options: CreatePowerServicesOptions = {}): P
   const wsl = createWslCdpBridge({ env });
   const webdav = new WebdavSyncService({
     vault,
-    fetchFn: (url, init) => proxyFetch(url, { method: init?.method, headers: init?.headers, body: init?.body }),
+    fetchFn: (url, init) => proxyFetch(url, { method: init?.method, headers: init?.headers, body: init?.body, signal: init?.signal }),
   });
 
   const llm = new UnifiedLlmClient({ vault, fetchFn: fetchViaProxy });

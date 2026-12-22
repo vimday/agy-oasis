@@ -225,7 +225,9 @@ export function detectNativeHostIsDark(
   if (inlineBgDark !== null) return inlineBgDark;
 
   // 4. Computed html --background luminance, then computed body backgroundColor luminance
-  if (w && typeof w.getComputedStyle === 'function') {
+  // Skip computed fallback when Oasis itself styled <html> so auto mode tracks host/OS polarity cleanly.
+  const oasisStyled = Boolean(html?.hasAttribute?.('data-oasis-theme'));
+  if (!oasisStyled && w && typeof w.getComputedStyle === 'function') {
     if (html) {
       try {
         const htmlCs = w.getComputedStyle(html);

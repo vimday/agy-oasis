@@ -117,19 +117,28 @@ export class OasisDb {
     return Number(this.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get()?.v ?? 0);
   }
 
+  private txDepth = 0;
+
   transaction<T>(fn: () => T): T {
+    if (this.txDepth > 0) {
+      const sp = `oasis_sp_${this.txDepth++}`;
+      this.db.exec(`SAVEPOINT ${sp}`);
+      try { const res = fn(); this.db.exec(`RELEASE SAVEPOINT ${sp}`); return res; }
+      catch (err) { try { this.db.exec(`ROLLBACK TO SAVEPOINT ${sp}; RELEASE SAVEPOINT ${sp}`); } catch {} throw err; }
+      finally { this.txDepth--; }
+    }
     for (let attempt = 0; ; attempt++) {
       try {
         this.db.exec('BEGIN IMMEDIATE');
+        this.txDepth = 1;
         const result = fn();
         this.db.exec('COMMIT');
+        this.txDepth = 0;
         return result;
       } catch (err) {
+        this.txDepth = 0;
         try { this.db.exec('ROLLBACK'); } catch { /* ignore */ }
-        if (attempt < MAX_BUSY_RETRIES && isSqliteBusyError(err)) {
-          sleepSyncMs(BUSY_BACKOFF_BASE_MS * (attempt + 1));
-          continue;
-        }
+        if (attempt < MAX_BUSY_RETRIES && isSqliteBusyError(err)) { sleepSyncMs(BUSY_BACKOFF_BASE_MS * (attempt + 1)); continue; }
         throw err;
       }
     }
@@ -143,37 +152,18 @@ export class OasisDb {
 
   private stmt(sql: string): SqliteStatement {
     let s = this.stmts.get(sql);
-    if (!s) {
-      s = this.db.prepare(sql);
-      this.stmts.set(sql, s);
-    }
+    if (!s) { s = this.db.prepare(sql); this.stmts.set(sql, s); }
     return s;
   }
 
-  close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.stmts.clear();
-    this.db.close();
-  }
-
-  getSettingJson(key: string): string | null {
-    const row = this.stmt('SELECT value_json FROM settings WHERE key = ?').get(key);
-    return row ? String(row.value_json) : null;
-  }
-
-  getSetting<T = unknown>(key: string): T | null {
-    return safeJsonParse<T | null>(this.getSettingJson(key), null);
-  }
-
+  close(): void { if (this.closed) return; this.closed = true; this.stmts.clear(); this.db.close(); }
+  getSettingJson(key: string): string | null { const row = this.stmt('SELECT value_json FROM settings WHERE key = ?').get(key); return row ? String(row.value_json) : null; }
+  getSetting<T = unknown>(key: string): T | null { return safeJsonParse<T | null>(this.getSettingJson(key), null); }
   setSetting(key: string, value: unknown, nowMs = Date.now()): void {
     this.stmt('INSERT INTO settings (key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms')
       .run(key, JSON.stringify(value), Math.floor(nowMs));
   }
-
-  deleteSetting(key: string): void {
-    this.stmt('DELETE FROM settings WHERE key = ?').run(key);
-  }
+  deleteSetting(key: string): void { this.stmt('DELETE FROM settings WHERE key = ?').run(key); }
 
   upsertRequestEvents(events: readonly StoredRequestEvent[]): number {
     return upsertRequestEvents(this.db, (fn) => this.transaction(fn), events);
@@ -252,7 +242,7 @@ export class OasisDb {
   getTranslation(cacheKey: string, nowMs = Date.now()): StoredTranslationEntry | null {
     const r = this.stmt('SELECT * FROM translation_cache WHERE cache_key = ?').get(cacheKey);
     if (!r) return null;
-    this.stmt('UPDATE translation_cache SET last_used_at_ms = ? WHERE cache_key = ?').run(Math.floor(nowMs), cacheKey);
+    try { this.stmt('UPDATE translation_cache SET last_used_at_ms = ? WHERE cache_key = ?').run(Math.floor(nowMs), cacheKey); } catch {}
     return mapTranslationRow(r, Math.floor(nowMs));
   }
 
@@ -298,6 +288,13 @@ export class OasisDb {
       ? this.stmt('SELECT * FROM hook_events WHERE conversation_id = ? ORDER BY ts_ms DESC LIMIT ?').all(conversationId, limit)
       : this.stmt('SELECT * FROM hook_events ORDER BY ts_ms DESC LIMIT ?').all(limit);
     return rows.map(mapHookEventRow);
+  }
+
+  pruneRetention(maxHooks = 10_000, maxTranslations = 4_000): void {
+    try {
+      this.stmt('DELETE FROM hook_events WHERE id NOT IN (SELECT id FROM hook_events ORDER BY id DESC LIMIT ?)').run(maxHooks);
+      this.stmt('DELETE FROM translation_cache WHERE cache_key NOT IN (SELECT cache_key FROM translation_cache ORDER BY last_used_at_ms DESC LIMIT ?)').run(maxTranslations);
+    } catch {}
   }
 
   upsertExternalWorker(w: StoredExternalWorker): void {

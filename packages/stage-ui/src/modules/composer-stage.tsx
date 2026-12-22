@@ -9,6 +9,7 @@ import { SHADOW_POLARITY_CSS, applyShadowScheme, hexToRgb255, hexToRgbUnit, reso
 import { awaitingSound } from '../state-helpers.js';
 import type { StageHostModule, StageRuntimeContext, StageState } from '../types.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
+import { resolveQuotaTone } from './sidebar-row-state.js';
 
 const STAGE_OVERLAY_CSS = `
 ${SHADOW_POLARITY_CSS}
@@ -190,6 +191,7 @@ export function createComposerStageModule(
       beamEngine.update({
         active: isWorking,
         paletteKey: s.config.theme.borderBeamPalette,
+        quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
         speedScale: s.config.theme.borderBeamSpeed,
         isDark,
         accentRgb: hexToRgbUnit(orbCoreHex),
@@ -220,7 +222,9 @@ export function createComposerStageModule(
       formation: s.formation ?? 'topPlayground',
       visualizerMode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
       contextPct: pct,
-      status: s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle',
+      status: s.activeConversation?.isWaitingUser || orbMode === 'breathing' ? 'waiting'
+        : orbMode === 'error' ? 'error' : orbMode === 'done' ? 'complete'
+        : orbMode === 'searching' ? 'reading' : isWorking ? 'working' : 'idle',
       orbMode,
       muted: visSuppressed,
       isDark,

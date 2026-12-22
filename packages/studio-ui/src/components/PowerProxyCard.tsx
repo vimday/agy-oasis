@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
+import { copyStudioText } from '../clipboard.js';
 import { useStudioApi } from '../studio-context.js';
 import type { ProxyCandidateItem, ProxyProbeOutcome, StudioSnapshot } from '../types.js';
 import { checkResult, usePendingAction } from './settings-actions.js';
@@ -32,11 +33,11 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
   const draftPassword = proxyDraft.password ?? '';
   const hasSavedPassword = Boolean(snapshot.proxy.hasPassword && !proxyDraft.clearPassword);
 
-  const saveProxy = async (enabled: boolean) => {
+  const saveProxy = async (enabled: boolean): Promise<boolean> => {
     const trimmed = proxyUrl.trim();
     if (enabled && !trimmed) {
       onStatus(t('oasis.power.proxyUrlRequired', 'Enter a proxy URL (e.g. http://127.0.0.1:7890) before saving.'));
-      return;
+      return false;
     }
     try {
       checkResult(
@@ -66,8 +67,10 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
         },
       });
       onStatus(enabled ? t('oasis.power.pendingRelaunch', 'Pending Relaunch') : t('oasis.power.proxyDisabled', 'Proxy disabled'));
+      return true;
     } catch (err) {
       onStatus(err instanceof Error ? err.message : t('oasis.power.proxySaveFailed', 'Proxy save failed'));
+      return false;
     }
   };
 
@@ -117,7 +120,9 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
 
   const relaunchWithProxy = async () => {
     try {
-      if (Object.keys(proxyDraft).length > 0 && proxyUrl.trim()) await saveProxy(true);
+      if (Object.keys(proxyDraft).length > 0 && proxyUrl.trim()) {
+        if (!(await saveProxy(true))) return;
+      }
       const r = await studioApi.relaunch();
       onStatus(
         r.scheduled
@@ -132,12 +137,8 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
   const copyLaunchCmd = async () => {
     const cmd = snapshot.proxy.relaunchCommand;
     if (!cmd) return;
-    try {
-      await navigator.clipboard?.writeText(cmd);
-      onStatus(t('oasis.power.proxyCmdCopied', 'Launch command copied'));
-    } catch {
-      onStatus(cmd);
-    }
+    const ok = await copyStudioText(cmd);
+    onStatus(ok ? t('oasis.power.proxyCmdCopied', 'Launch command copied') : cmd);
   };
 
   const needsRelaunch = snapshot.proxy.enabled && (snapshot.proxy.runtimeStatus === 'pending-relaunch' || snapshot.proxy.hostEnvApplied === false);
@@ -271,10 +272,21 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
               />
             </label>
           </div>
+          {hasSavedPassword && (
+            <div class="oasis-row" style={{ marginTop: '6px' }}>
+              <button
+                type="button"
+                class="oasis-btn sm ghost"
+                onClick={() => setProxyDraft({ ...proxyDraft, password: '', clearPassword: true })}
+              >
+                {t('oasis.action.delete', 'Delete')} {t('oasis.power.password', 'Password')}
+              </button>
+            </div>
+          )}
         </details>
 
         <div class="oasis-row">
-          <button type="button" class="oasis-btn primary" disabled={!proxyUrl.trim()} onClick={() => void proxyAction.run(() => saveProxy(true))}>
+          <button type="button" class="oasis-btn primary" disabled={!proxyUrl.trim()} onClick={() => void proxyAction.run(async () => { await saveProxy(true); })}>
             {t('oasis.action.save')}
           </button>
           {Object.keys(proxyDraft).length > 0 ? (
@@ -283,7 +295,7 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
             </button>
           ) : (
             snapshot.proxy.enabled && (
-              <button type="button" class="oasis-btn" onClick={() => void proxyAction.run(() => saveProxy(false))}>
+              <button type="button" class="oasis-btn" onClick={() => void proxyAction.run(async () => { await saveProxy(false); })}>
                 {t('oasis.power.disable')}
               </button>
             )

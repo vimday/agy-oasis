@@ -267,13 +267,14 @@ export function readConversationDatabaseFile(dbPath: string, options: ReadConver
       }
       return value;
     } catch {
-      return null;
+      if (attempt < MAX_STAGE_ATTEMPTS - 1) continue;
+      return cached?.value ?? null;
     } finally {
       try { handle?.db.close(); } catch { /* ignore */ }
       handle?.cleanup?.();
     }
   }
-  return null;
+  return cached?.value ?? null;
 }
 
 export function readConversationDatabase(appDataDir: string, conversationId: string, options: ReadConversationDbOptions = {}): DecodedConversationDb | null {

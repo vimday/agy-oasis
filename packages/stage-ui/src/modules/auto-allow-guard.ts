@@ -48,8 +48,8 @@ function normalizeLabel(raw: string | null | undefined): string {
     .trim();
 }
 
-export function isDestructiveOrPermanentCard(cardText: string, buttonLabel: string): boolean {
-  if (PERMANENT_RULE_RE.test(buttonLabel) || PERMANENT_RULE_RE.test(cardText)) return true;
+export function isDestructiveOrPermanentCard(cardText: string, buttonLabel: string, promptText = cardText): boolean {
+  if (PERMANENT_RULE_RE.test(buttonLabel) || PERMANENT_RULE_RE.test(promptText)) return true;
   if (DESTRUCTIVE_ACTION_RE.test(buttonLabel) || DESTRUCTIVE_ACTION_RE.test(cardText)) return true;
   return false;
 }
@@ -86,24 +86,31 @@ export class AutoAllowGuard {
       const cardText = normalizeLabel(card.textContent);
       if (!PERMISSION_CONTEXT_RE.test(cardText)) continue;
 
+      const promptClone = card.cloneNode(true) as HTMLElement;
+      promptClone.querySelectorAll('button, [role="button"], [role="option"]').forEach((el) => el.remove());
+      const promptText = normalizeLabel(promptClone.textContent);
+
       const buttons = card.querySelectorAll('button, [role="button"], [role="option"]');
       let chosen: HTMLElement | null = null;
       let chosenLabel = '';
+      let blockedLabel = '';
+      if (DESTRUCTIVE_ACTION_RE.test(cardText) || PERMANENT_RULE_RE.test(promptText)) {
+        const firstLbl = normalizeLabel(buttons[0]?.textContent);
+        this.handledCards.add(card);
+        const evt: AutoAllowAuditEvent = {
+          action: 'skipped', reason: 'destructive-or-permanent-blocked', buttonLabel: firstLbl, tsMs: Date.now(),
+        };
+        this.opts.onAudit?.(evt);
+        return evt;
+      }
       for (let b = 0; b < buttons.length; b++) {
         const btn = buttons[b];
         if (!(btn instanceof HTMLElement) || (btn as HTMLButtonElement).disabled) continue;
         const lbl = normalizeLabel(btn.textContent);
         if (!lbl) continue;
-        if (isDestructiveOrPermanentCard(cardText, lbl)) {
-          this.handledCards.add(card);
-          const evt: AutoAllowAuditEvent = {
-            action: 'skipped',
-            reason: 'destructive-or-permanent-blocked',
-            buttonLabel: lbl,
-            tsMs: Date.now(),
-          };
-          this.opts.onAudit?.(evt);
-          return evt;
+        if (isDestructiveOrPermanentCard(cardText, lbl, promptText)) {
+          if (!blockedLabel) blockedLabel = lbl;
+          continue;
         }
         const matches =
           this.opts.scope === 'session'
@@ -114,6 +121,14 @@ export class AutoAllowGuard {
           chosenLabel = lbl;
           break;
         }
+      }
+      if (!chosen && blockedLabel) {
+        this.handledCards.add(card);
+        const evt: AutoAllowAuditEvent = {
+          action: 'skipped', reason: 'destructive-or-permanent-blocked', buttonLabel: blockedLabel, tsMs: Date.now(),
+        };
+        this.opts.onAudit?.(evt);
+        return evt;
       }
 
       if (chosen) {

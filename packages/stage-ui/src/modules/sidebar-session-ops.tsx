@@ -10,11 +10,14 @@ import type { StageHostModule, StageRuntimeContext, StageState } from '../types.
 import { AutoAllowGuard } from './auto-allow-guard.js';
 import { EditResendModalController } from './edit-resend-modal.js';
 import { OfficePreviewModalController } from './office-preview-modal.js';
+import {
+  buildActionIconSvg, createSidebarRowTracker, extractSidebarConversationId, formatShortDate,
+  resolveQuotaTone, resolveSidebarRowState,
+} from './sidebar-row-state.js';
 
 const DATE_PREFIX_ATTR = 'data-oasis-date-prefix';
 const TURN_BAR_ATTR = 'data-oasis-turn-bar';
 const OFFICE_FILE_RE = /\.(?:xlsx|xls|csv|tsv|docx)$/i;
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Extracts clean user message text from a host bubble, stripping all injected Oasis controls. */
 export function extractCleanBubbleText(bubble: Element): string {
@@ -22,35 +25,6 @@ export function extractCleanBubbleText(bubble: Element): string {
   const injected = clone.querySelectorAll(`[data-oasis-root], [${TURN_BAR_ATTR}]`);
   for (let i = 0; i < injected.length; i++) injected[i].remove();
   return (clone.textContent || '').trim();
-}
-
-function formatShortDate(tsMs: number): string {
-  const d = new Date(tsMs);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function buildActionIconSvg(doc: Document, kind: 'edit' | 'fork' | 'busy'): SVGSVGElement {
-  const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('width', '15');
-  svg.setAttribute('height', '15');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.45');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = doc.createElementNS(SVG_NS, 'path');
-  if (kind === 'edit') {
-    path.setAttribute('d', 'M11.2 2.4a1.6 1.6 0 0 1 2.3 2.3L6 12.2 3 13l.8-3 7.4-7.6z');
-  } else if (kind === 'fork') {
-    path.setAttribute('d', 'M5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5 6.5V10m6-3.5c0 2-6 1.2-6 3.5');
-  } else {
-    path.setAttribute('d', 'M8 2.5a5.5 5.5 0 1 1-4.8 2.8');
-  }
-  svg.appendChild(path);
-  return svg;
 }
 
 export function createSidebarSessionOpsModule(): StageHostModule {
@@ -63,6 +37,15 @@ export function createSidebarSessionOpsModule(): StageHostModule {
   const busyForkTurns = new Set<string>();
   let officeClickListener: ((e: MouseEvent) => void) | null = null;
   let lastCtx: StageRuntimeContext | null = null;
+  const rowTracker = createSidebarRowTracker();
+  let sidebarMO: MutationObserver | null = null;
+  let observedSidebar: HTMLElement | null = null;
+  let sidebarMoTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const stopSidebarObserver = () => {
+    if (sidebarMoTimer !== null) { clearTimeout(sidebarMoTimer); sidebarMoTimer = null; }
+    sidebarMO?.disconnect(); sidebarMO = null; observedSidebar = null;
+  };
 
   const shouldEnable = (s: StageState) =>
     s.config.theme.sidebarBeamStyle !== 'off' ||
@@ -87,6 +70,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         style: s.config.theme.sidebarBeamStyle === 'off' ? 'sweep' : s.config.theme.sidebarBeamStyle,
         palette: s.config.theme.borderBeamPalette,
         speedPct: Math.round(s.config.theme.borderBeamSpeed * 100),
+        quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
       });
     } else if (beamCtrl) {
       beamCtrl.dispose();
@@ -94,25 +78,36 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     }
 
     const sidebar = ctx.anchors.findSidebar();
-    if (!sidebar) return;
+    if (!sidebar) {
+      stopSidebarObserver();
+      beamCtrl?.reconcile(new Map());
+      return;
+    }
+    if (wantBeam && typeof MutationObserver === 'function' && observedSidebar !== sidebar) {
+      stopSidebarObserver();
+      observedSidebar = sidebar;
+      sidebarMO = new MutationObserver((records) => {
+        if (sidebarMoTimer !== null || !records.some((r) => !isOasisInternalNode(r.target))) return;
+        sidebarMoTimer = setTimeout(() => { sidebarMoTimer = null; if (lastCtx) syncSidebarRows(lastCtx); }, 32);
+      });
+      sidebarMO.observe(sidebar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'href', 'data-running', 'data-cascade-id', 'data-conversation-id', 'data-testid'] });
+    } else if (!wantBeam && sidebarMO) {
+      stopSidebarObserver();
+    }
 
     const rows = sidebar.querySelectorAll('[data-testid="conversation-row-sidebar"], .agy-sidebar-row');
     const stateMap = s.sidebarStates ?? {};
+    const activeRows = new Map<HTMLElement, 'running' | 'waiting'>();
+    const nowMs = Date.now();
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!(row instanceof HTMLElement) || isOasisInternalNode(row)) continue;
-      const cid = (row.getAttribute('data-cascade-id') || row.getAttribute('data-conversation-id') || '').trim();
+      const cid = extractSidebarConversationId(row);
       const info = cid ? stateMap[cid] : undefined;
 
       if (beamCtrl) {
-        const inferred =
-          info?.state ??
-          (row.querySelector('[data-testid="waiting-indicator"]')
-            ? 'waiting'
-            : row.querySelector('.animate-spin, [data-running="true"]')
-              ? 'running'
-              : 'idle');
-        beamCtrl.decorateRow(row, inferred);
+        const visual = resolveSidebarRowState(row, cid, s, rowTracker, nowMs);
+        if (visual !== 'idle') activeRows.set(row, visual);
       }
 
       const existingPrefix = row.querySelector(`[${DATE_PREFIX_ATTR}="1"]`) as HTMLElement | null;
@@ -137,6 +132,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         decoratedPrefixEls.delete(existingPrefix);
       }
     }
+    beamCtrl?.reconcile(activeRows);
   };
 
   const syncTurnButtons = (ctx: StageRuntimeContext) => {
@@ -329,6 +325,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     update: syncAll,
     onRemountCheck: syncAll,
     dispose() {
+      stopSidebarObserver();
+      rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();
       beamCtrl?.dispose(); beamCtrl = null;
       autoAllow = null;
       officeModal.dispose();

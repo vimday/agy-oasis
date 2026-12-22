@@ -88,9 +88,16 @@ function resolveWorkspaceTarget(rootReal: string, relOrAbs: string, allowMissing
 export function compactAgentMessages(messages: LlmMessage[], charLimit = DEFAULT_COMPACT_CHAR_LIMIT): LlmMessage[] {
   const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
   if (totalChars <= charLimit || messages.length <= 4) return messages;
-  const head = messages.slice(0, 2);
-  const tail = messages.slice(-4);
-  const middle = messages.slice(2, -4);
+  const headEnd = 2;
+  let tailStart = Math.max(headEnd, messages.length - 4);
+  while (tailStart > headEnd && messages[tailStart]?.role === 'tool') tailStart -= 1;
+  if (tailStart > headEnd && messages[tailStart - 1]?.role === 'assistant' && messages[tailStart - 1]?.toolCalls?.length) {
+    tailStart -= 1;
+  }
+  const middle = messages.slice(headEnd, tailStart);
+  if (middle.length === 0) return messages;
+  const head = messages.slice(0, headEnd);
+  const tail = messages.slice(tailStart);
   const summary = `[Compacted ${middle.length} earlier messages: ${middle
     .map((m) => `${m.role}(${m.content.slice(0, 80).replace(/\s+/g, ' ')})`)
     .join('; ')

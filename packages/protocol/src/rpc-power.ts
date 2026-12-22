@@ -32,20 +32,18 @@ export type ExternalWorkerInfo = z.infer<typeof ExternalWorkerInfoSchema>;
 export const HostAppearanceSchema = z.object({
   isDark: z.boolean(),
   vars: z.record(z.string().max(64), z.string().max(128)).default({}),
-  lang: LocaleCodeSchema.optional(),
+  lang: z.union([LocaleCodeSchema, z.string().regex(/^(?:en|zh|ja|ko|fr|de|es|ru|vi|pt|tr|th)(?:-[a-zA-Z]{2,4})?$/i)]).optional(),
 });
 export type HostAppearance = z.infer<typeof HostAppearanceSchema>;
+export const ExternalBackendIdSchema = z.string().min(1).max(120).refine(
+  (v) => v === 'codex' || v === 'claude' || v === 'custom-api' || v === 'companion' || /^api[-:][a-zA-Z0-9._-]+$/.test(v),
+  'Invalid external agent backend',
+);
 
 export const PowerRpcSchemaMap = {
   // 6. Accounts
-  'accounts.list': {
-    params: z.object({ sshHost: z.string().optional() }).default({}),
-    result: z.object({ accounts: z.array(AccountSummarySchema) }),
-  },
-  'accounts.switch': {
-    params: z.object({ accountId: z.string().min(1), sshHost: z.string().optional() }),
-    result: z.object({ ok: z.boolean(), deferred: z.boolean().default(false) }),
-  },
+  'accounts.list': { params: z.object({ sshHost: z.string().optional() }).default({}), result: z.object({ accounts: z.array(AccountSummarySchema) }) },
+  'accounts.switch': { params: z.object({ accountId: z.string().min(1), sshHost: z.string().optional() }), result: z.object({ ok: z.boolean(), deferred: z.boolean().default(false) }) },
   'accounts.add': {
     params: z.object({
       label: z.string().min(1).max(80),
@@ -193,7 +191,7 @@ export const PowerRpcSchemaMap = {
   },
   'external.ask': {
     params: z.object({
-      backend: z.enum(['codex', 'claude', 'custom-api', 'companion']),
+      backend: ExternalBackendIdSchema,
       prompt: z.string().min(1),
       cwd: z.string().optional(),
       model: z.string().optional(),
@@ -202,7 +200,7 @@ export const PowerRpcSchemaMap = {
   },
   'external.workerRun': {
     params: z.object({
-      backend: z.enum(['codex', 'claude', 'custom-api', 'companion']),
+      backend: ExternalBackendIdSchema,
       prompt: z.string().min(1),
       cwd: z.string().optional(),
       ownerConversationId: z.string().optional(),

@@ -124,7 +124,7 @@ export const HookEventEnvelopeSchema = z.object({
   stepIdx: z.number().int().nonnegative().optional(),
   invocationNum: z.number().int().nonnegative().optional(),
   executionNum: z.number().int().nonnegative().optional(),
-  error: z.union([z.string(), z.boolean(), z.null()]).optional(),
+  error: z.union([z.string(), z.boolean(), z.object({ message: z.string().optional() }).passthrough(), z.null()]).optional(),
   terminationReason: z.string().optional(),
   fullyIdle: z.boolean().optional(),
   continuationActive: z.boolean().optional(),
@@ -136,10 +136,14 @@ export type HookEventEnvelope = z.infer<typeof HookEventEnvelopeSchema>;
  * Normalizes hook `error` values, filtering out empty strings, `null`, and `false`.
  */
 export function normalizeHookError(
-  value: string | boolean | null | undefined,
+  value: string | boolean | { message?: string } | null | undefined,
 ): string | undefined {
   if (value === null || value === undefined || value === false) return undefined;
   if (value === true) return 'error';
+  if (typeof value === 'object') {
+    const msg = typeof value.message === 'string' ? value.message.trim() : '';
+    return msg.length > 0 ? msg : 'error';
+  }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }

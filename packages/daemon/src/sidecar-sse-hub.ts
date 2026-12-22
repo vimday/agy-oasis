@@ -50,6 +50,7 @@ export class SidecarSseHub {
   }
 
   attach(req: IncomingMessage, res: ServerResponse): void {
+    if (req.destroyed || res.destroyed || res.writableEnded) return;
     if (this.closed) {
       res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end('{"ok":false,"error":"shutting down"}');

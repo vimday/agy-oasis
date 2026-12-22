@@ -248,16 +248,27 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
     const scoped = createScopedSignal(opts.signal, opts.timeoutMs ?? 30_000, 'HTTP request timed out');
     try {
       if (!activeProxy || shouldBypassProxy(target.hostname, bypass)) {
-        try {
-          return await fetch(url, {
-            method: opts.method ?? 'GET',
-            headers: opts.headers,
-            body: opts.body ? (typeof opts.body === 'string' ? opts.body : Buffer.from(opts.body)) : undefined,
-            signal: scoped.signal,
-          });
-        } finally {
-          scoped.cleanup();
-        }
+        const res = await fetch(url, {
+          method: opts.method ?? 'GET', headers: opts.headers, signal: scoped.signal,
+          body: opts.body ? (typeof opts.body === 'string' ? opts.body : Buffer.from(opts.body)) : undefined,
+        });
+        if (!res.body || opts.method === 'HEAD' || res.status === 204 || res.status === 304) { scoped.cleanup(); return res; }
+        let done = false; let wrappedBody: ReadableStream<Uint8Array> | null = null;
+        const finish = () => { if (!done) { done = true; scoped.cleanup(); } };
+        return {
+          ok: res.ok, status: res.status, statusText: res.statusText, headers: res.headers,
+          get body() {
+            if (!wrappedBody) {
+              const reader = res.body!.getReader();
+              wrappedBody = new ReadableStream<Uint8Array>({
+                async pull(c) { try { const r = await reader.read(); if (r.done) { finish(); c.close(); } else c.enqueue(r.value); } catch (e) { finish(); c.error(e); } },
+                cancel(r) { finish(); return reader.cancel(r); },
+              });
+            }
+            return wrappedBody;
+          },
+          text: () => res.text().finally(finish), json: <T = unknown>() => res.json().finally(finish) as Promise<T>, arrayBuffer: () => res.arrayBuffer().finally(finish),
+        };
       }
       if (target.protocol === 'https:') {
         const agent = getAgent(activeProxy);
@@ -325,16 +336,12 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
     getProxyUrl(): string { return resolveActiveProxy(); },
     setProxyUrl(url?: string): string {
       const normalized = url ? (normalizeProxyUrl(url) || '') : '';
-      const prev = resolveActiveProxy();
-      overrideProxyUrl = normalized;
+      const prev = resolveActiveProxy(); overrideProxyUrl = normalized;
       if (prev && prev !== normalized) { agents.get(prev)?.destroy(); agents.delete(prev); }
       return normalized;
     },
     getBypass(): string { return resolveActiveBypass(); },
-    setBypass(bypass?: string): string {
-      overrideBypass = bypass ? (normalizeProxyBypass(bypass) || DEFAULT_PROXY_BYPASS) : DEFAULT_PROXY_BYPASS;
-      return overrideBypass;
-    },
+    setBypass(bypass?: string): string { return (overrideBypass = bypass ? (normalizeProxyBypass(bypass) || DEFAULT_PROXY_BYPASS) : DEFAULT_PROXY_BYPASS); },
     destroy,
   });
 }

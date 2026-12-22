@@ -125,6 +125,6 @@ export function startSshRemoteWorkerStdio(
 }
 
 // Execute automatically when invoked directly as bundled remote worker script.
-if (process.argv[1] && /ssh-remote-worker/.test(process.argv[1])) {
+if (process.argv[1] && /(?:ssh-remote-worker|agy-oasis-worker)/.test(process.argv[1])) {
   startSshRemoteWorkerStdio();
 }

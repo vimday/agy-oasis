@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +14,7 @@ import {
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager } from '@agy-oasis/store';
 import { readActiveDebugPort, resolveDevToolsPortFile } from '@agy-oasis/host-bridge';
-import { OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
+import { hasExpiredResetWindow, OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
 import { readLiveServerInfo } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
@@ -60,12 +60,12 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const cdpPort = readActiveDebugPort(portFile);
     const here = dirname(fileURLToPath(import.meta.url));
     const userHome = env.HOME || env.USERPROFILE || homedir();
-    const installedPluginDir = join(userHome, '.gemini', 'config', 'plugins', 'agy-oasis');
+    const installedPluginDir = env.AGY_OASIS_PLUGIN_DIR || join(userHome, '.gemini', 'config', 'plugins', 'agy-oasis');
     const installedPluginBin = join(installedPluginDir, 'bin');
     const pluginInstalled = existsSync(join(installedPluginDir, 'plugin.json'));
     const dbVersion = db.getMigrationVersion();
     const dbOk = dbVersion >= 1;
-    const localBinDir = join(userHome, '.local', 'bin');
+    const localBinDir = env.AGY_OASIS_BIN_DIR || join(userHome, '.local', 'bin');
     const pathEntries = (env.PATH || '').split(process.platform === 'win32' ? ';' : ':');
     const inPath = process.platform === 'win32' || pathEntries.includes(localBinDir);
     const pathHint = inPath ? null : `Add ${localBinDir} to PATH (export PATH="$HOME/.local/bin:$PATH")`;
@@ -99,7 +99,10 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const diagnostics = verbose || flags.has('--json') ? await fetchLiveDiagnostics(live) : null;
     const agyCliPath = resolveAgyBinaryPath(undefined, env);
     const lsEndpoint = resolveLanguageServerEndpoint(env);
-    const cachedQuota = new OfficialQuotaService({ db, env, binaryPath: null, lsQuotaFetcher: null }).getLatest();
+    const rawQuota = new OfficialQuotaService({ db, env, binaryPath: null, lsQuotaFetcher: null }).getLatest();
+    const nowMs = Date.now();
+    const bucketLive = (b?: { resetTime?: string | null }) => !b?.resetTime || Number.isNaN(Date.parse(b.resetTime)) || Date.parse(b.resetTime) > nowMs;
+    const cachedQuota = rawQuota && !hasExpiredResetWindow(rawQuota, nowMs) ? rawQuota : rawQuota;
     const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
     let spoolBytes = 0;
     try { spoolBytes = existsSync(paths.spoolPath) ? statSync(paths.spoolPath).size : 0; } catch {}
@@ -122,8 +125,8 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       agyCliPath,
       lsQuotaAvailable: Boolean(lsEndpoint),
       quotaSource: cachedQuota?.source ?? 'unavailable',
-      quota5hPct: cachedQuota?.primary5h ? Math.round(cachedQuota.primary5h.remainingFraction * 100) : null,
-      quota7dPct: cachedQuota?.primary7d ? Math.round(cachedQuota.primary7d.remainingFraction * 100) : null,
+      quota5hPct: cachedQuota?.primary5h && bucketLive(cachedQuota.primary5h) ? Math.round(cachedQuota.primary5h.remainingFraction * 100) : null,
+      quota7dPct: cachedQuota?.primary7d && bucketLive(cachedQuota.primary7d) ? Math.round(cachedQuota.primary7d.remainingFraction * 100) : null,
       nativeHookAvailable: nativeHook.ok,
       nativeHookPath: nativeHook.path,
       audioCompanionAvailable: audioComp.ok,
@@ -186,9 +189,11 @@ export async function cmdValidate(args: string[], flags: Set<string>, io: CliIo)
   }
 
   try {
-    const agyOut = execFileSync('agy', ['plugin', 'validate', targetDir, '--strict', '--json'], {
+    const agyBin = resolveAgyBinaryPath(undefined, io.env ?? process.env) ?? 'agy';
+    const agyOut = execFileSync(agyBin, ['plugin', 'validate', targetDir, '--strict', '--json'], {
       encoding: 'utf8',
       timeout: 10_000,
+      env: io.env ?? process.env,
     });
     checks.push({ name: 'agy-plugin-validate', ok: true, detail: agyOut.trim().slice(0, 200) });
   } catch (err) {
@@ -246,7 +251,13 @@ export function cmdInstallScript(mode: 'install' | 'uninstall', args: string[], 
     return 1;
   }
   const cmd = process.platform === 'win32' ? 'powershell.exe' : 'bash';
-  const cmdArgs = process.platform === 'win32' ? ['-NoProfile', '-File', script, ...args] : [script, ...args];
-  execFileSync(cmd, cmdArgs, { stdio: 'inherit' });
-  return 0;
+  const cmdArgs = process.platform === 'win32'
+    ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args]
+    : [script, ...args];
+  const res = spawnSync(cmd, cmdArgs, { stdio: 'inherit', env: io.env ?? process.env });
+  if (res.error) {
+    io.stderr(`Failed to run ${mode} script: ${res.error.message}\n`);
+    return 1;
+  }
+  return res.status ?? 1;
 }

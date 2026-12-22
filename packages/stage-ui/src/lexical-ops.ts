@@ -1,4 +1,5 @@
 import { isOasisInternalNode } from './anchor-registry.js';
+import { copyToClipboard } from './native-session-ops.js';
 
 export const COMPOSER_OVERSIZED_THRESHOLD_BYTES = 20 * 1024 * 1024;
 
@@ -84,9 +85,7 @@ export function insertCompactToComposer(
   win: Window = window,
 ): CompactTriggerStatus {
   const copyFallback = (status: 'draft_preserved_copied' | 'copied'): CompactTriggerStatus => {
-    try {
-      void navigator.clipboard?.writeText('/compact').catch(() => {});
-    } catch {}
+    void copyToClipboard('/compact', doc, win);
     onResolved?.(status);
     return status;
   };

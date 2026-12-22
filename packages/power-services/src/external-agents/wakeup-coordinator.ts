@@ -126,6 +126,7 @@ export class WakeupCoordinator {
   private readonly checkPidAlive: (pid: number) => boolean;
   private readonly now: () => number;
   private reconcileTimer: ReturnType<typeof setInterval> | null = null;
+  private reconciling = false;
 
   constructor(options: {
     store?: WakeupStoreAdapter;
@@ -194,18 +195,24 @@ export class WakeupCoordinator {
   }
 
   async reconcileDeadWorkers(): Promise<ExternalWorkerRecord[]> {
-    const running = this.store.listWorkers({ status: 'running' });
-    const reaped: ExternalWorkerRecord[] = [];
-    for (const worker of running) {
-      if (worker.pid !== undefined && !this.checkPidAlive(worker.pid)) {
-        const { record } = await this.completeWorker(worker.workerId, {
-          status: 'stale',
-          error: `Worker PID ${worker.pid} exited unexpectedly before reporting completion`,
-        });
-        reaped.push(record);
+    if (this.reconciling) return [];
+    this.reconciling = true;
+    try {
+      const running = this.store.listWorkers({ status: 'running' });
+      const reaped: ExternalWorkerRecord[] = [];
+      for (const worker of running) {
+        if (worker.pid !== undefined && !this.checkPidAlive(worker.pid)) {
+          const { record } = await this.completeWorker(worker.workerId, {
+            status: 'stale',
+            error: `Worker PID ${worker.pid} exited unexpectedly before reporting completion`,
+          });
+          reaped.push(record);
+        }
       }
+      return reaped;
+    } finally {
+      this.reconciling = false;
     }
-    return reaped;
   }
 
   startReconciliationLoop(intervalMs = DEAD_WORKER_RECONCILE_INTERVAL_MS): void {

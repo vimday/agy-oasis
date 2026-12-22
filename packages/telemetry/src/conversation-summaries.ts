@@ -92,14 +92,15 @@ function toBool(v: unknown): boolean {
 
 function readSingleSummaryDb(dataDir: string): Map<string, ConversationSummaryRow> {
   const dbPath = join(resolve(dataDir), 'conversation_summaries.db');
-  const walStamp = walFileStamp(`${dbPath}-wal`);
-  const mainStamp = walStamp === null ? '' : fileStamp(dbPath);
+  const mainStamp = fileStamp(dbPath);
   if (!mainStamp) {
     summaryDbCache.delete(dbPath);
     return new Map();
   }
+  const walStamp = walFileStamp(`${dbPath}-wal`);
+  if (walStamp === null) return summaryDbCache.get(dbPath)?.rows ?? new Map();
 
-  const stamp = `${mainStamp}|${walStamp ?? ''}`;
+  const stamp = `${mainStamp}|${walStamp}`;
   const cached = summaryDbCache.get(dbPath);
   if (cached && cached.stamp === stamp) {
     summaryDbCache.delete(dbPath);
@@ -209,6 +210,12 @@ export function isSummarySubagent(row: ConversationSummaryRow | null | undefined
   return Boolean(row.parentConversationId) || row.nestingDepth > 0 || Boolean(row.agentName);
 }
 
+function isTerminalSummaryStatus(raw: string): boolean {
+  const up = raw.trim().toUpperCase().replace(/^CASCADE_RUN_STATUS_/, '');
+  return !up || up === 'UNSPECIFIED' || up === 'IDLE' || up === 'DONE' || up === 'COMPLETED' ||
+    up.includes('CANCEL') || up.includes('STOP') || up.includes('ABORT') || up.includes('INTERRUPT');
+}
+
 function resolveChildStatus(
   child: ConversationSummaryRow,
   parent: ConversationSummaryRow | undefined,
@@ -218,12 +225,19 @@ function resolveChildStatus(
 ): OverviewSubagent['status'] {
   if (child.killed || parent?.killed) return 'done';
   const hook = liveChildren?.get(child.conversationId);
-  if (hook && hook.updatedAt >= child.lastModifiedTimeMs) return hook.status;
-  const up = child.status.toUpperCase();
-  if (!up || up === 'CASCADE_RUN_STATUS_IDLE' || up === 'IDLE' || up === 'DONE' || up === 'COMPLETED') {
+  const childTerminal = isTerminalSummaryStatus(child.status);
+  if (hook && hook.updatedAt >= child.lastModifiedTimeMs) {
+    if (!childTerminal || child.notFullyIdle || (hook.status !== 'done' && nowMs - hook.updatedAt < 4_000)) {
+      return hook.status;
+    }
     return 'done';
   }
-  if (up.includes('ERROR') || up.includes('FAILED')) return 'error';
+  if (childTerminal) return 'done';
+  const up = child.status.toUpperCase();
+  if (up.includes('ERROR') || up.includes('FAILED') || up.includes('TIMEOUT')) return 'error';
+
+  const parentIdle = Boolean(parent && !parent.notFullyIdle && isTerminalSummaryStatus(parent.status) && parent.lastModifiedTimeMs >= child.lastModifiedTimeMs);
+  if (parentIdle) return 'done';
 
   const activeParent = parent?.notFullyIdle && parent.lastModifiedTimeMs > 0 &&
     nowMs - parent.lastModifiedTimeMs <= staleRunningMs;

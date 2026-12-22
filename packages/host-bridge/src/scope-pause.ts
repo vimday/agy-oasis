@@ -203,7 +203,7 @@ export async function exportViaScopesFallback(
       functionDeclaration: `function(...scopes) {
         const bag = Object.create(null);
         for (const s of scopes) {
-          const obj = s && s.object;
+          const obj = s && typeof s === 'object' && 'object' in s && s.object ? s.object : s;
           if (!obj) continue;
           for (const k of Object.keys(obj)) {
             if (k.startsWith('__agy') || k.startsWith('__oasis') || Object.hasOwn(bag, k)) continue;

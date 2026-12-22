@@ -140,7 +140,7 @@ export class SafetyMonitor {
     const seenCanonicals = new Set<string>();
     for (const target of targets) {
       const result = await this.readLogIncremental(target.path, target.source).catch(() => null);
-      if (!result) continue;
+      if (!result || seenCanonicals.has(result.canonical)) continue;
       seenCanonicals.add(result.canonical);
       const idx = result.index;
       for (let i = idx.first; i < idx.events.length; i++) {

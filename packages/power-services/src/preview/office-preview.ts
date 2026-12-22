@@ -1,4 +1,4 @@
-import { extname } from 'node:path';
+import { extname, posix } from 'node:path';
 import { createCodedError, readFileNoFollowBounded } from '../shared/security.js';
 import {
   columnIndexToLetters,
@@ -138,8 +138,9 @@ export function parseXlsxBuffer(
   const relsXml = files.get('xl/_rels/workbook.xml.rels')?.toString('utf8') ?? '';
   for (const m of relsXml.matchAll(/<Relationship\b[^>]+>/g)) {
     const id = getXmlAttr(m[0], 'Id');
-    const target = getXmlAttr(m[0], 'Target').replace(/^\/+/, '');
-    if (id && target) rels.set(id, target.startsWith('xl/') ? target : `xl/${target}`);
+    const rawTarget = getXmlAttr(m[0], 'Target').replace(/\\/g, '/');
+    const target = rawTarget.startsWith('/') ? rawTarget.replace(/^\/+/, '') : posix.normalize(`xl/${rawTarget}`).replace(/^\/+/, '');
+    if (id && target && !target.startsWith('..')) rels.set(id, target);
   }
 
   const sheets: Array<{ index: number; name: string; path: string }> = [];
@@ -159,16 +160,17 @@ export function parseXlsxBuffer(
   const activeIdx = Math.min(sheets.length - 1, Math.max(0, Math.floor(options.sheetIndex ?? 0)));
   const sheetXml = files.get(sheets[activeIdx]!.path)?.toString('utf8') ?? '';
   const rows: string[][] = [];
-  const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
-  const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+  const rowRe = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g;
+  const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
   const colRe = /^([A-Z]+)/i;
   const inlineTRe = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
   const cellVRe = /<v>([\s\S]*?)<\/v>/;
   for (const rowMatch of sheetXml.matchAll(rowRe)) {
     const rowCells: string[] = [];
-    for (const cellMatch of rowMatch[1]!.matchAll(cellRe)) {
+    const rowBody = rowMatch[1] ?? '';
+    for (const cellMatch of rowBody.matchAll(cellRe)) {
       const attrs = cellMatch[1]!;
-      const body = cellMatch[2]!;
+      const body = cellMatch[2] ?? '';
       const ref = getXmlAttr(`<c ${attrs}>`, 'r');
       const type = getXmlAttr(`<c ${attrs}>`, 't');
       const colLetters = ref.match(colRe)?.[1]?.toUpperCase();
@@ -219,8 +221,9 @@ export function readValidatedDocxFile(
     throw createCodedError('INVALID_DOCX', 'DOCX archive missing word/document.xml or [Content_Types].xml');
   }
   const paragraphs: string[] = [];
-  for (const pMatch of docXml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)) {
-    const text = [...pMatch[1]!.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]
+  for (const pMatch of docXml.matchAll(/<w:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:p>)/g)) {
+    if (!pMatch[1]) continue;
+    const text = [...pMatch[1].matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]
       .map((t) => decodeXmlEntities(t[1]!))
       .join('');
     if (text.trim()) paragraphs.push(text.trim());

@@ -145,63 +145,70 @@ export function buildLlmRequest(
     };
   }
 
+  const safeJsonObj = (raw: string): Record<string, unknown> => {
+    try { const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; } catch { return {}; }
+  };
+
   if (config.protocol === 'openai-responses') {
     const systemText = options.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
-    const input = options.messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role === 'tool' ? 'user' : m.role, content: m.content }));
+    const input: Array<Record<string, unknown>> = [];
+    for (const m of options.messages) {
+      if (m.role === 'system') continue;
+      if (m.role === 'tool') input.push({ type: 'function_call_output', call_id: m.toolCallId ?? '', output: m.content });
+      else if (m.role === 'assistant' && m.toolCalls?.length) {
+        if (m.content) input.push({ role: 'assistant', content: m.content });
+        for (const tc of m.toolCalls) input.push({ type: 'function_call', call_id: tc.id, name: tc.name, arguments: tc.arguments });
+      } else input.push({ role: m.role, content: m.content });
+    }
     return {
-      url: `${base}/responses`,
-      method: 'POST',
-      headers: { ...baseHeaders, Authorization: `Bearer ${apiKey}` },
+      url: `${base}/responses`, method: 'POST', headers: { ...baseHeaders, Authorization: `Bearer ${apiKey}` },
       body: {
-        model: config.model,
-        input,
+        model: config.model, input,
         ...(systemText ? { instructions: systemText } : {}),
         ...(options.stream ? { stream: true } : {}),
         ...(temperature !== undefined ? { temperature } : {}),
         ...(maxTokens !== undefined ? { max_output_tokens: maxTokens } : {}),
         ...(effort && effort !== 'none' ? { reasoning: { effort: effort === 'max' ? 'high' : effort } } : {}),
         ...(promptCacheKey ? { prompt_cache_key: promptCacheKey } : {}),
-        ...(options.tools?.length
-          ? { tools: options.tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters })) }
-          : {}),
+        ...(options.tools?.length ? { tools: options.tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters })) } : {}),
       },
     };
   }
 
   if (config.protocol === 'anthropic') {
     const systemText = options.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
-    const messages = options.messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
-    const budgetMap: Record<ReasoningEffort, number> = {
-      none: 0, minimal: 1024, low: 2048, medium: 4096, high: 8192, xhigh: 16384, max: 32768,
-    };
+    const messages = options.messages.filter((m) => m.role !== 'system').map((m) => {
+      if (m.role === 'tool') return { role: 'user', content: [{ type: 'tool_result', tool_use_id: m.toolCallId ?? '', content: m.content }] };
+      if (m.role === 'assistant' && m.toolCalls?.length) {
+        return { role: 'assistant', content: [...(m.content ? [{ type: 'text', text: m.content }] : []), ...m.toolCalls.map((tc) => ({ type: 'tool_use', id: tc.id, name: tc.name, input: safeJsonObj(tc.arguments) }))] };
+      }
+      return { role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content };
+    });
+    const budgetMap: Record<ReasoningEffort, number> = { none: 0, minimal: 1024, low: 2048, medium: 4096, high: 8192, xhigh: 16384, max: 32768 };
     const thinkingBudget = effort ? budgetMap[effort] : 0;
     return {
-      url: `${base}/messages`,
-      method: 'POST',
-      headers: { ...baseHeaders, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      url: `${base}/messages`, method: 'POST', headers: { ...baseHeaders, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: {
-        model: config.model,
-        max_tokens: maxTokens ?? Math.max(2048, thinkingBudget + 1024),
-        messages,
+        model: config.model, max_tokens: maxTokens ?? Math.max(2048, thinkingBudget + 1024), messages,
         ...(systemText ? { system: systemText } : {}),
         ...(options.stream ? { stream: true } : {}),
         ...(temperature !== undefined && !thinkingBudget ? { temperature } : {}),
         ...(thinkingBudget > 0 ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget } } : {}),
-        ...(options.tools?.length
-          ? { tools: options.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })) }
-          : {}),
+        ...(options.tools?.length ? { tools: options.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })) } : {}),
       },
     };
   }
 
   const systemText = options.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
-  const contents = options.messages
-    .filter((m) => m.role !== 'system')
-    .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+  const toolNames = new Map<string, string>();
+  for (const m of options.messages) for (const tc of m.toolCalls ?? []) toolNames.set(tc.id, tc.name);
+  const contents = options.messages.filter((m) => m.role !== 'system').map((m) => {
+    if (m.role === 'tool') return { role: 'user', parts: [{ functionResponse: { name: toolNames.get(m.toolCallId ?? '') ?? (m.toolCallId || 'tool'), response: { content: m.content } } }] };
+    if (m.role === 'assistant' && m.toolCalls?.length) {
+      return { role: 'model', parts: [...(m.content ? [{ text: m.content }] : []), ...m.toolCalls.map((tc) => ({ functionCall: { name: tc.name, args: safeJsonObj(tc.arguments) } }))] };
+    }
+    return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] };
+  });
   const generationConfig: Record<string, unknown> = {
     ...(temperature !== undefined ? { temperature } : {}),
     ...(maxTokens !== undefined ? { maxOutputTokens: maxTokens } : {}),

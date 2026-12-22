@@ -61,12 +61,14 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
     setQuery(filter);
     setOffset(start);
     setSheet(index);
-    setLoading(Boolean(path));
+    if (!debounce) setLoading(Boolean(path));
     setError('');
     setText('');
     if (path !== selected) setPage(null);
     if (!path) return;
     const read = async () => {
+      if (id !== revision.current) return;
+      setLoading(true);
       try {
         if (path.toLowerCase().endsWith('.docx')) {
           const result = await api.previewDocx(path);

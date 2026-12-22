@@ -45,7 +45,7 @@ export interface WaitWorkersOptions {
 }
 
 export interface WaitWorkersResult {
-  ok: true;
+  ok: boolean;
   timedOut: boolean;
   workers: ExternalWorkerRecord[];
   completedIds: string[];
@@ -84,13 +84,13 @@ export class ExternalWorkerOrchestrator {
   resolveBackend(targetOrId?: string): { backend: WorkerBackend | null; modelFromTarget?: string } {
     const raw = (targetOrId ?? '').trim();
     const [prefixRaw, modelRaw] = raw.includes('::') ? raw.split('::', 2) : [raw, ''];
-    const prefix = (prefixRaw ?? '').trim().toLowerCase();
+    const norm = (prefixRaw ?? '').trim().toLowerCase().replace(/^api:/, 'api-');
     const modelFromTarget = modelRaw?.trim() && modelRaw.trim() !== 'default' ? modelRaw.trim() : undefined;
-    if (prefix) {
-      const exact = this.backends.get(prefix);
+    if (norm) {
+      const exact = this.backends.get(norm);
       if (exact) return { backend: exact, modelFromTarget };
-      const byKind = [...this.backends.values()].find((b) => b.kind === prefix || (prefix === 'companion' && b.kind === 'companion-adapter'));
-      if (byKind) return { backend: byKind, modelFromTarget };
+      const byKind = [...this.backends.values()].find((b) => b.kind === norm || (norm === 'companion' && b.kind === 'companion-adapter'));
+      return { backend: byKind ?? null, modelFromTarget };
     }
     const fallback = this.backends.get('codex') ?? this.backends.values().next().value ?? null;
     return { backend: fallback, modelFromTarget };
@@ -289,8 +289,8 @@ export class ExternalWorkerOrchestrator {
     };
 
     const isSatisfied = (s: ReturnType<typeof snapshot>): boolean => {
-      if (ids.length === 0) return true;
-      return until === 'any' ? s.completedIds.length > 0 : s.pendingIds.length === 0 && s.workers.length >= ids.length;
+      if (ids.length === 0 || s.workers.length === 0) return true;
+      return until === 'any' ? s.completedIds.length > 0 : s.pendingIds.length === 0;
     };
 
     let state = snapshot();
@@ -327,7 +327,7 @@ export class ExternalWorkerOrchestrator {
       state = snapshot();
     }
 
-    return { ok: true, timedOut: false, ...state };
+    return { ok: !options.signal?.aborted, timedOut: false, ...state };
   }
 
   cancelWorker(workerId: string): boolean {

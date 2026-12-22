@@ -44,6 +44,7 @@ export class EditResendModalController {
   private onConfirm: ((editedText: string) => Promise<{ ok: boolean; error?: string }>) | null = null;
 
   open(ctx: StageRuntimeContext, opts: EditResendOpenOptions): void {
+    if (!ctx.doc.body) return;
     this.prevFocus = captureActiveFocus(ctx.doc);
     this.draft = opts.initialText;
     this.submitting = false;
@@ -72,6 +73,7 @@ export class EditResendModalController {
   }
 
   dispose(): void {
+    this.submitting = false;
     this.unregFloating?.();
     this.unregFloating = null;
     this.closeDom();
@@ -112,6 +114,7 @@ export class EditResendModalController {
       this.paint(ctx, false);
       try {
         const res = await cb(trimmed);
+        if (!this.mountHandle) return;
         if (res.ok) {
           this.submitting = false;
           ctx.floating.close('editResendModal');
@@ -123,6 +126,7 @@ export class EditResendModalController {
           this.paint(ctx, false);
         }
       } catch (err) {
+        if (!this.mountHandle) return;
         this.submitting = false;
         this.errorMsg = err instanceof Error ? err.message : String(err);
         ctx.toast(this.errorMsg, 'error');

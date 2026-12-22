@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { CredentialVault } from '../accounts/types.js';
 import { createCodedError, sha256Hex } from '../shared/security.js';
@@ -127,7 +128,7 @@ export function decodeWebdavSnapshot(bytes: Buffer, expectedFingerprint?: string
   return { content, fingerprint };
 }
 
-export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: Uint8Array | string }) => Promise<{
+export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: Uint8Array | string; signal?: AbortSignal }) => Promise<{
   ok: boolean;
   status: number;
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -169,10 +170,23 @@ export class WebdavSyncService {
     }
   }
 
-  private snapshotUrl(cfg: WebdavRemoteConfig, fingerprint: string): string {
+  private resolveRemoteUrls(cfg: WebdavRemoteConfig, fingerprint: string): { dirUrl: string; snapshotUrl: string } {
+    let parsed: URL;
+    try { parsed = new URL(cfg.baseUrl); } catch {
+      throw createCodedError('WEBDAV_INVALID_URL', 'WebDAV base URL is invalid');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw createCodedError('WEBDAV_INVALID_URL', 'WebDAV base URL must use http or https');
+    }
     const base = cfg.baseUrl.replace(/\/+$/, '');
-    const dir = (cfg.remoteDir ?? 'agy-oasis').replace(/^\/+|\/+$/g, '');
-    return `${base}/${dir}/snapshot-${fingerprint.slice(0, 16)}.json.gz`;
+    const rawDir = (cfg.remoteDir ?? 'agy-oasis').replace(/^\/+|\/+$/g, '');
+    const segments = rawDir ? rawDir.split('/').filter(Boolean) : [];
+    if (segments.some((s) => s === '.' || s === '..' || /[\x00-\x1f\x7f\\]/.test(s))) {
+      throw createCodedError('WEBDAV_INVALID_DIR', 'WebDAV remoteDir contains invalid path segments');
+    }
+    const encodedDir = segments.map(encodeURIComponent).join('/');
+    const dirUrl = encodedDir ? `${base}/${encodedDir}` : base;
+    return { dirUrl, snapshotUrl: `${dirUrl}/snapshot-${fingerprint.slice(0, 16)}.json.gz` };
   }
 
   async uploadSnapshot(
@@ -180,17 +194,18 @@ export class WebdavSyncService {
     content: WebdavSnapshotContent,
   ): Promise<{ fingerprint: string; deduplicated: boolean; url: string }> {
     const { bytes, fingerprint } = encodeWebdavSnapshot(content);
-    const url = this.snapshotUrl(cfg, fingerprint);
+    const { dirUrl, snapshotUrl: url } = this.resolveRemoteUrls(cfg, fingerprint);
     const auth = await this.authHeader(cfg.username);
-    const res = await this.fetchFn(url, {
+    const doPut = () => this.fetchFn(url, {
       method: 'PUT',
-      headers: {
-        Authorization: auth,
-        'Content-Type': 'application/gzip',
-        'If-None-Match': '*',
-      },
+      headers: { Authorization: auth, 'Content-Type': 'application/gzip', 'If-None-Match': '*' },
       body: bytes,
     });
+    let res = await doPut();
+    if (res.status === 404 || res.status === 409) {
+      await this.fetchFn(`${dirUrl}/`, { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {});
+      res = await doPut();
+    }
     if (res.status === 412) {
       return { fingerprint, deduplicated: true, url };
     }
@@ -205,7 +220,7 @@ export class WebdavSyncService {
     fingerprint: string,
     local: WebdavLocalAdapter,
   ): Promise<{ previewToken: string; preview: WebdavRestorePreview }> {
-    const url = this.snapshotUrl(cfg, fingerprint);
+    const { snapshotUrl: url } = this.resolveRemoteUrls(cfg, fingerprint);
     const auth = await this.authHeader(cfg.username);
     const res = await this.fetchFn(url, { method: 'GET', headers: { Authorization: auth } });
     if (!res.ok) {
@@ -227,7 +242,7 @@ export class WebdavSyncService {
       packCount: decoded.content.packs?.length ?? 0,
       content: decoded.content,
     };
-    const token = sha256Hex(`${decoded.fingerprint}:${Date.now()}`).slice(0, 24);
+    const token = randomBytes(16).toString('hex');
     this.pendingPreview = { token, preview, createdAtMs: Date.now() };
     return { previewToken: token, preview };
   }
@@ -236,12 +251,17 @@ export class WebdavSyncService {
     previewToken: string,
     local: WebdavLocalAdapter,
   ): Promise<{ applied: boolean; rolledBack: boolean; backupFingerprint: string }> {
-    if (!this.pendingPreview || this.pendingPreview.token !== previewToken) {
+    if (!this.pendingPreview || this.pendingPreview.token !== previewToken || Date.now() - this.pendingPreview.createdAtMs > 600_000) {
       throw createCodedError('WEBDAV_PREVIEW_REQUIRED', 'Restore requires a valid preview token before apply');
     }
     const target = this.pendingPreview.preview.content;
     const backupContent = await local.readCurrent();
-    const { fingerprint: backupFingerprint } = encodeWebdavSnapshot(backupContent);
+    let backupFingerprint = 'empty';
+    try {
+      backupFingerprint = encodeWebdavSnapshot(backupContent).fingerprint;
+    } catch (err) {
+      if ((err as { code?: string })?.code !== 'WEBDAV_EMPTY_SNAPSHOT') throw err;
+    }
     try {
       await local.applySnapshot(target);
       this.pendingPreview = null;

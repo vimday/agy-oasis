@@ -211,7 +211,13 @@ export function createLocalHtmlPreviewStore(options: {
         return end(404);
       }
       touch(file.entry);
-      res.writeHead(200, { ...secHeaders, 'Content-Type': file.contentType, 'Content-Length': String(size) });
+      const isActiveDoc = file.contentType.startsWith('text/html') || file.contentType.startsWith('image/svg');
+      res.writeHead(200, {
+        ...secHeaders,
+        ...(isActiveDoc ? { 'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups' } : {}),
+        'Content-Type': file.contentType,
+        'Content-Length': String(size),
+      });
       if (req.method === 'HEAD' || size === 0) {
         closeSync(fd);
         res.end();

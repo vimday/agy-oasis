@@ -39,45 +39,48 @@ export interface SidecarHttpDeps {
 
 export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
   const server = createServer(async (req, res) => {
-    if (deps.htmlJail.handleRequest(req, res, () => true)) return;
-    const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
-    const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
-
-    const cfg = deps.settings.getConfig();
-    const ap = deps.getHostAppearance();
-    const getInitialTheme = () => {
-      if (cfg.theme.applyToHost) {
-        const systemMode = cfg.theme.params.mode === 'auto' ? (ap?.isDark ? 'dark' : 'light') : cfg.theme.params.mode;
-        const { tokens } = compileFromThemeConfig(cfg.theme, { systemMode });
-        return { scheme: tokens.mode, bg: tokens.surfaces.s1, fg: tokens.inks.foreground };
-      }
-      if (!ap) return undefined;
-      return {
-        scheme: ap.isDark ? ('dark' as const) : ('light' as const),
-        bg: ap.vars?.['--background'],
-        fg: ap.vars?.['--foreground'],
-      };
-    };
-    if (
-      servePublicStudioAsset(req.method, url.pathname, res, {
-        baseDir: deps.baseDir,
-        studioBundlePath: deps.studioBundlePath,
-        preloadJs: deps.preloadJs,
-        language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),
-        getInitialTheme,
-        renderShellHtml: renderStudioShellHtml,
-      })
-    ) return;
-
-    if (!isAuthorized(req, url, deps.token)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
-    if (url.pathname.startsWith('/office/')) {
-      if (await deps.officeHandler(req, res, url)) return;
-      return sendJson(res, 404, { ok: false, error: 'not found' });
-    }
-
     try {
+      if (deps.htmlJail.handleRequest(req, res, () => true)) return;
+      const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
+      let url: URL;
+      try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); }
+      catch { sendJson(res, 400, { ok: false, error: 'malformed url' }); return; }
+
+      const cfg = deps.settings.getConfig();
+      const ap = deps.getHostAppearance();
+      const getInitialTheme = () => {
+        if (cfg.theme.applyToHost) {
+          const systemMode = cfg.theme.params.mode === 'auto' ? (ap?.isDark ? 'dark' : 'light') : cfg.theme.params.mode;
+          const { tokens } = compileFromThemeConfig(cfg.theme, { systemMode });
+          return { scheme: tokens.mode, bg: tokens.surfaces.s1, fg: tokens.inks.foreground };
+        }
+        if (!ap) return undefined;
+        return {
+          scheme: ap.isDark ? ('dark' as const) : ('light' as const),
+          bg: ap.vars?.['--background'],
+          fg: ap.vars?.['--foreground'],
+        };
+      };
+      if (
+        servePublicStudioAsset(req.method, url.pathname, res, {
+          baseDir: deps.baseDir,
+          studioBundlePath: deps.studioBundlePath,
+          preloadJs: deps.preloadJs,
+          language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),
+          getInitialTheme,
+          renderShellHtml: renderStudioShellHtml,
+        })
+      ) return;
+
+      if (!isAuthorized(req, url, deps.token)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (url.pathname.startsWith('/office/')) {
+        if (await deps.officeHandler(req, res, url)) return;
+        return sendJson(res, 404, { ok: false, error: 'not found' });
+      }
+
       await handleAuthenticatedRoute(req, res, url, deps.routeContext);
     } catch (err) {
+      if (res.headersSent || res.writableEnded || res.destroyed) return;
       const rawStatus = (err as { status?: unknown })?.status;
       const status = typeof rawStatus === 'number' ? rawStatus : (err as { name?: string })?.name === 'ZodError' ? 400 : 500;
       sendJson(res, status, { ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -88,7 +91,12 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
 
 export function listenLoopbackServer(server: Server, desiredPort: number): Promise<number> {
   return new Promise<number>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(desiredPort, '127.0.0.1', () => resolve((server.address() as { port: number }).port));
+    const onError = (err: Error) => reject(err);
+    server.once('error', onError);
+    server.listen(desiredPort, '127.0.0.1', () => {
+      server.off('error', onError);
+      server.on('error', () => {});
+      resolve((server.address() as { port: number }).port);
+    });
   });
 }

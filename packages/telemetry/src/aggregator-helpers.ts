@@ -114,7 +114,7 @@ export function buildConversationSummary(params: {
     if (cost === null) unpricedRequests++;
     else costUsd += cost;
     if (Number.isFinite(e.timestampMs) && e.timestampMs > 0 && e.timestampMs < createdAtMs) createdAtMs = e.timestampMs;
-    if (e.error) lastError = e.error;
+    lastError = e.error || null;
   }
 
   const speed = summarizeRequestSpeed(events);
