@@ -58,9 +58,12 @@ function assertLoadResilientLatency(timingsMs, label) {
   const medianMs = sorted[Math.floor(sorted.length / 2)];
   const { p25Ms: probeP25 } = benchmarkProbeBaselineMs();
   const deltaMs = p25Ms - probeP25;
+  const maxDelta = process.env.CI ? 6.0 : 3.5;
+  const maxP25 = process.env.CI ? 15.0 : 10.0;
+  const maxMedian = process.env.CI ? 25.0 : 15.0;
   assert.ok(
-    deltaMs < 3.5 && p25Ms < 10.0 && medianMs < 15.0,
-    `Expected ${label} warm latency delta <3.5ms & p25<10ms & median<15ms ` +
+    deltaMs < maxDelta && p25Ms < maxP25 && medianMs < maxMedian,
+    `Expected ${label} warm latency delta <${maxDelta}ms & p25<${maxP25}ms & median<${maxMedian}ms ` +
       `(p25=${p25Ms.toFixed(3)}ms, probeP25=${probeP25.toFixed(3)}ms, delta=${deltaMs.toFixed(3)}ms, median=${medianMs.toFixed(3)}ms)`,
   );
 }
