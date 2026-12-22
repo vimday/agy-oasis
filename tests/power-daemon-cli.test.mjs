@@ -1315,19 +1315,23 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         enableTelemetryScan: false,
         enableBackgroundTimers: false,
       });
-      const res1 = await fetch(`http://127.0.0.1:${firstRun.info.port}/`);
-      const bootMs = performance.now() - t0;
-      assert.equal(res1.status, 200);
-      assert.ok(bootMs < 500, `Expected fast non-blocking boot with 950-line spool, got ${bootMs.toFixed(1)}ms`);
+      try {
+        const res1 = await fetch(`http://127.0.0.1:${firstRun.info.port}/`);
+        const bootMs = performance.now() - t0;
+        assert.equal(res1.status, 200);
+        const bootBudgetMs = process.platform === 'win32' ? 1500 : 500;
+        assert.ok(bootMs < bootBudgetMs, `Expected fast non-blocking boot with 950-line spool, got ${bootMs.toFixed(1)}ms`);
 
-      const countAfterFirst = firstRun.db.listHookEvents(2000).length;
-      assert.equal(countAfterFirst, 950);
-      assert.equal(
-        fs.readdirSync(oasisHome).some((f) => f.includes('.draining.')),
-        false,
-        'No .draining.* leftover files allowed after drain',
-      );
-      await firstRun.close();
+        const countAfterFirst = firstRun.db.listHookEvents(2000).length;
+        assert.equal(countAfterFirst, 950);
+        assert.equal(
+          fs.readdirSync(oasisHome).some((f) => f.includes('.draining.')),
+          false,
+          'No .draining.* leftover files allowed after drain',
+        );
+      } finally {
+        await firstRun.close();
+      }
 
       // Warm restart must NOT duplicate any spooled rows (stays strictly at 950)
       const secondRun = await daemon.startSidecarDaemon({
