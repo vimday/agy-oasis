@@ -37,10 +37,7 @@ export class PianoVisualizerEngine {
   private widthCss = 400; private padX = PAD_X; private lastStaticSig = ''; private animating = false; private lastPhysicsAt = 0;
   private unsub: (() => void) | null = null; private unbindPointer: (() => void) | null = null;
 
-  constructor(clock: OasisMotionClock, id = 'oasis-piano-visualizer') {
-    this.clock = clock;
-    this.subId = id;
-  }
+  constructor(clock: OasisMotionClock, id = 'oasis-piano-visualizer') { this.clock = clock; this.subId = id; }
 
   attach(canvas: HTMLCanvasElement, observeTarget?: Element | null, pointerOpts?: PianoPointerOptions): void {
     this.detach();
@@ -49,7 +46,7 @@ export class PianoVisualizerEngine {
     this.lastStaticSig = '';
     this.unsub = this.clock.subscribe(
       this.subId,
-      (nowMs) => this.onTick(nowMs),
+      (nowMs, dtMs) => this.onTick(nowMs, dtMs),
       { target: observeTarget ?? canvas, pauseOnBlur: false },
     );
     this.syncSize(canvas.parentElement?.getBoundingClientRect().width || 400);
@@ -57,15 +54,15 @@ export class PianoVisualizerEngine {
     this.updateConfig({});
   }
 
+  setObserveTarget(target: Element | null): void {
+    if (this.unsub) this.clock.setTarget(this.subId, target ?? this.canvas);
+  }
+
   detach(): void {
-    this.unbindPointer?.();
-    this.unbindPointer = null;
-    this.unsub?.();
-    this.unsub = null;
-    this.stopMotion();
-    this.clearCanvas();
-    this.canvas = null;
-    this.ctx = null;
+    this.unbindPointer?.(); this.unbindPointer = null;
+    this.unsub?.(); this.unsub = null;
+    this.stopMotion(); this.clearCanvas();
+    this.canvas = null; this.ctx = null;
   }
 
   isAnimating(): boolean { return this.animating; }
@@ -222,7 +219,10 @@ export class PianoVisualizerEngine {
       const game = isExtraStageMode(mode) ? this.physics.extras[mode] : this.physics[mode];
       if (game.aiWorking !== active || prev.orbMode !== orbMode) game.setAiWorking(active, orbMode);
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (active && !this.animating) { this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return; }
+      if (active && (!this.animating || !this.clock.isSubscriberActive(this.subId))) {
+        this.animating = false; this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return;
+      }
+      if (active && !this.clock.isRunning()) this.clock.wake(this.subId);
       if (!active && prev.aiWorking) this.physics.lastPulseAt = nowMs;
     }
     if (!this.animating) this.drawIfDirty(false);
@@ -266,12 +266,7 @@ export class PianoVisualizerEngine {
 
   private wakeAndDraw(nowMs: number): void {
     if (!this.ctx) return;
-    // Paint the first beat immediately. Further events update physics for the next frame.
-    if (!this.animating) {
-      this.animating = true;
-      this.lastPhysicsAt = nowMs;
-      if (!this.clock.hidden) this.drawFrame();
-    }
+    if (!this.animating) { this.animating = true; this.lastPhysicsAt = nowMs; if (!this.clock.hidden) this.drawFrame(); }
     this.clock.wake(this.subId);
   }
 
@@ -315,22 +310,26 @@ export class PianoVisualizerEngine {
     this.lastStaticSig = this.computeStaticSig();
   }
 
-  private onTick(nowMs: number): boolean {
+  private onTick(nowMs: number, dtMs = 28): boolean {
     if (this.config.mode === 'off' || this.config.muted || !this.ctx) {
-      this.animating = false;
-      this.physics.reset();
-      this.clearCanvas();
-      return false;
+      this.animating = false; this.lastPhysicsAt = 0; this.physics.reset(); this.clearCanvas(); return false;
     }
-    const elapsed = this.lastPhysicsAt > 0 ? nowMs - this.lastPhysicsAt : 28;
+    let elapsed = this.lastPhysicsAt > 0 ? nowMs - this.lastPhysicsAt : 28;
+    if (!Number.isFinite(elapsed) || elapsed < -50) {
+      this.lastPhysicsAt = nowMs;
+      if (this.physics.lastPulseAt > nowMs || nowMs - this.physics.lastPulseAt > 60_000) this.physics.lastPulseAt = nowMs;
+      elapsed = Math.max(24, Math.min(64, Number.isFinite(dtMs) ? dtMs : 28));
+    } else if (elapsed < 0) {
+      this.lastPhysicsAt = nowMs; return true;
+    }
     if (elapsed >= 24) {
       this.lastPhysicsAt = nowMs;
-      const res = this.physics.step(elapsed, this.config.mode, nowMs);
-      this.drawFrame();
-      if (res.settled) {
-        this.animating = false;
-        this.lastPhysicsAt = 0;
-        return false; // Strict 0 fps stop!
+      try {
+        const res = this.physics.step(elapsed, this.config.mode, nowMs);
+        this.drawFrame();
+        if (res.settled) { this.animating = false; this.lastPhysicsAt = 0; return false; }
+      } catch {
+        this.animating = false; this.lastPhysicsAt = 0; return false;
       }
     }
     return true;

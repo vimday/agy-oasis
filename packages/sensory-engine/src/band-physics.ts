@@ -110,7 +110,7 @@ export class BandPhysics implements BandState {
   triggerSwap(aIdx = 0, bIdx = 1): void { this.startSwap(aIdx, bIdx, true); }
 
   step(dtMs: number): number {
-    const dt = Math.max(8, Math.min(64, dtMs)), ds = dt / 28, dtSec = dt / 1000;
+    const dt = Number.isFinite(dtMs) ? Math.max(8, Math.min(64, dtMs)) : 28, ds = dt / 28, dtSec = dt / 1000;
     if (this.interactCooldownMs > 0) this.interactCooldownMs = Math.max(0, this.interactCooldownMs - dt);
     if (this.bubbleCooldownMs > 0) this.bubbleCooldownMs = Math.max(0, this.bubbleCooldownMs - dt);
 

@@ -120,7 +120,8 @@ export function createComposerStageModule(
     rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
     lastCardW = w; lastCardH = h; lastCardR = r;
 
-    const alignKey = `${top}|${left}|${w}|${h}|${r}`;
+    const dpr = Math.min(2, ctx.win.devicePixelRatio || 1);
+    const alignKey = `${top}|${left}|${w}|${h}|${r}|${dpr}`;
     if (alignKey !== lastAlignKey) {
       lastAlignKey = alignKey;
       const padX = Math.max(18, Math.round(r + 4));
@@ -131,6 +132,7 @@ export function createComposerStageModule(
       mountHandle.host.style.setProperty('--oasis-piano-pad', `${padX}px`);
 
       pianoEngine?.syncSize(w, padX);
+      if (pianoEngine && !pianoEngine.isAnimating()) pianoEngine.drawIfDirty(false);
       ringCtrl?.resize(w + 4, h + 4, r + 1, true);
       livingStage?.resize(w, h);
       syncBeamCanvasGeometry();
@@ -302,26 +304,30 @@ export function createComposerStageModule(
     getProgress: () => inputCtrl.getProgress(),
   };
 
+  const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean) => {
+    lastCtx = ctx;
+    if (!card) { teardownStageDom(); return; }
+    if (!mountHandle || !mountHandle.host.isConnected) { teardownStageDom(); lastCtx = ctx; mountDom(ctx); return; }
+    if (card !== observedCard || !observedCard?.isConnected) {
+      observedCard = card;
+      pianoEngine?.setObserveTarget(card);
+      beamEngine?.setObserveTarget(card);
+      lastAlignKey = '';
+      alignOverlayToCard(card, ctx);
+      syncEngines(ctx);
+      return;
+    }
+    alignOverlayToCard(card, ctx);
+    if (syncAll) syncEngines(ctx);
+  };
+
   return {
     id: 'composerStage',
     shouldEnable: needsAnyStageVisual,
     mount(ctx) { lastCtx = ctx; registerPreviewer?.(previewer); mountDom(ctx); },
-    update(ctx) {
-      lastCtx = ctx;
-      const card = ctx.anchors.findComposerCard();
-      if (!card) { teardownStageDom(); return; }
-      if (!mountHandle || !observedCard?.isConnected || card !== observedCard) { teardownStageDom(); lastCtx = ctx; mountDom(ctx); return; }
-      alignOverlayToCard(card, ctx);
-      syncEngines(ctx);
-    },
-    onCardResize(card, ctx) { observedCard = card; alignOverlayToCard(card, ctx); syncEngines(ctx); },
-    onRemountCheck(ctx) {
-      lastCtx = ctx;
-      const card = ctx.anchors.findComposerCard();
-      if (!card) { teardownStageDom(); return; }
-      if (!mountHandle || !mountHandle.host.isConnected || card !== observedCard) { teardownStageDom(); lastCtx = ctx; mountDom(ctx); }
-      else alignOverlayToCard(card, ctx);
-    },
+    update(ctx) { syncCardMount(ctx.anchors.findComposerCard(), ctx, true); },
+    onCardResize(card, ctx) { syncCardMount(card, ctx, true); },
+    onRemountCheck(ctx) { syncCardMount(ctx.anchors.findComposerCard(), ctx, false); },
     onPulse(evt: VisualizerPulseEvent, ctx) {
       const s = ctx.getState();
       audioEngine?.triggerPulse(evt, s.config.sensory.pianoMode, (s.activeConversation?.context.usagePct ?? 10) / 100);

@@ -87,6 +87,10 @@ export class WebGLBorderBeamEngine {
     return true;
   }
 
+  setObserveTarget(target: Element | null): void {
+    if (this.unsub) this.clock.setTarget(this.subId, target ?? this.canvas);
+  }
+
   detach(): void {
     this.unsub?.();
     this.unsub = null;

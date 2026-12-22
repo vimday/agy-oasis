@@ -77,3 +77,71 @@ test('the composer keeps advancing silent visual beats without opening Web Audio
   assert.deepEqual(pulses, ['melodyStep', 'melodyStep', 'melodyStep']);
   assert.equal(preview.getProgress().step, 3);
 });
+
+test('composerStage retargets Band motion clock when onCardResize delivers a swapped card before onRemountCheck', (t) => {
+  const frames = new Map();
+  let seq = 0, drawCalls = 0;
+  const gradient = { addColorStop() {} };
+  const fake2d = new Proxy({
+    clearRect() { drawCalls++; },
+    createLinearGradient: () => gradient, createRadialGradient: () => gradient,
+    measureText: (s) => ({ width: s.length * 6 }),
+  }, { get(target, key) { return target[key] ?? (() => {}); } });
+
+  class StageEl extends TestElement {
+    isConnected = true;
+    append(...nodes) { for (const node of nodes) this.appendChild(node); }
+    getContext(kind) { return kind === '2d' ? fake2d : null; }
+    getBoundingClientRect() { return { width: 520, height: 96, top: 640, left: 200, bottom: 736, right: 720 }; }
+  }
+  const doc = Object.assign(new StageEl('document'), {
+    hidden: false, hasFocus: () => true,
+    createElement: (tag) => new StageEl(tag), createElementNS: (_, tag) => new StageEl(tag),
+  });
+  const win = {
+    innerWidth: 1280, innerHeight: 800, devicePixelRatio: 2,
+    getComputedStyle: () => ({ borderTopLeftRadius: '16px', position: 'relative' }),
+    requestAnimationFrame(cb) { frames.set(++seq, cb); return seq; },
+    cancelAnimationFrame(id) { frames.delete(id); },
+    addEventListener() {}, removeEventListener() {},
+  };
+
+  let activeCard = new StageEl('div');
+  const hostEl = new StageEl('div');
+  const config = createDefaultOasisConfig('studio');
+  Object.assign(config.sensory, { pianoMode: 'band', entityMode: 'off', muted: true });
+  Object.assign(config.theme, { borderBeamEnabled: false, perimeterRingEnabled: false });
+  const state = { config, activeConversation: { isActive: true, orbMode: 'working', context: { usagePct: 42 } } };
+
+  const clock = new OasisMotionClock({ doc, win });
+  const stage = createComposerStageModule();
+  t.after(() => { stage.dispose(); clock.dispose(); });
+  const ctx = {
+    doc, win, clock, isDark: () => true, getState: () => state, getLocale: () => 'en',
+    anchors: {
+      findComposerCard: () => activeCard, findUnclippedOverlayHost: () => activeCard,
+      detectComposerTopObstruction: () => false,
+      mountShadowHost: () => ({ host: hostEl, container: new StageEl('div'), dispose() {} }),
+    },
+    bridge: {}, dispatchPulse() {}, dispatchTypingColumn() {},
+  };
+
+  stage.mount(ctx);
+  assert.equal(clock.isRunning(), true, 'Vibe Band starts animating when AI is working');
+
+  // Reproduce ResizeObserver firing onCardResize(cardB) BEFORE MutationObserver's onRemountCheck!
+  const oldCard = activeCard;
+  oldCard.isConnected = false;
+  const newCard = new StageEl('div');
+  activeCard = newCard;
+  stage.onCardResize(newCard, ctx);
+  stage.onRemountCheck(ctx);
+
+  assert.equal(clock.isRunning(), true, 'Vibe Band must stay running after card swap via onCardResize');
+  const beforeDraws = drawCalls;
+  const [[id1, fn1]] = frames;
+  frames.delete(id1);
+  fn1(performance.now() + 40);
+  assert.ok(drawCalls > beforeDraws, 'Vibe Band must keep rendering frames on swapped card instead of freezing');
+  assert.equal(clock.isRunning(), true);
+});

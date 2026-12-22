@@ -182,3 +182,85 @@ test('after ten thousand notes the band still celebrates and Melody Hop still co
   assert.ok(band.encoreFlash > 0);
   assert.ok(hop.blossoms.length <= 7 && hop.stones.length <= 9 && band.notes.length <= 6);
 });
+
+test('Vibe Band recovers from negative rAF clock jumps, subscriber sleep desync, and NaN dt', (t) => {
+  const { engine, context, clock, tick } = player(t);
+  engine.updateConfig({ mode: 'band' });
+  const phase0 = engine.physics.band.phase;
+  // Simulate wake from idle with a large clock epoch (e.g. Date.now()) followed by a small rAF timestamp
+  engine.pulse({ kind: 'key', midi: 69 }, 1_797_940_000_000);
+  const framesBefore = context.frames;
+  tick(1200);
+  assert.ok(context.frames > framesBefore, 'clock-domain jump must rebase and draw instead of freezing');
+  assert.ok(engine.physics.band.phase > phase0, 'Band musicians must advance phase after rebase');
+  assert.equal(clock.isRunning(), true);
+
+  // Enable AI working and simulate subscriber put to sleep while engine.animating stayed true
+  engine.updateConfig({ mode: 'band', aiWorking: true, orbMode: 'working' });
+  clock.sleep('oasis-piano-visualizer');
+  assert.equal(clock.isSubscriberActive('oasis-piano-visualizer'), false);
+  engine.updateConfig({ mode: 'band', aiWorking: true, orbMode: 'working' });
+  assert.equal(clock.isSubscriberActive('oasis-piano-visualizer'), true);
+  assert.equal(clock.isRunning(), true);
+
+  // Non-finite dt must never poison Band state with NaN
+  const energy = engine.physics.band.step(Number.NaN);
+  assert.ok(Number.isFinite(energy) && Number.isFinite(engine.physics.band.phase));
+  assert.ok(engine.physics.band.members.every((m) => Number.isFinite(m.dx) && Number.isFinite(m.bob) && Number.isFinite(m.play)));
+});
+
+test('OasisMotionClock setTarget and stale IntersectionObserver re-observe prevent permanent freeze', (t) => {
+  const origIO = globalThis.IntersectionObserver;
+  let ioCallback = null;
+  const observed = [];
+  const unobserved = [];
+  globalThis.IntersectionObserver = class FakeIO {
+    constructor(cb) { ioCallback = cb; }
+    observe(el) { observed.push(el); }
+    unobserve(el) { unobserved.push(el); }
+    disconnect() {}
+  };
+  t.after(() => {
+    if (origIO === undefined) delete globalThis.IntersectionObserver;
+    else globalThis.IntersectionObserver = origIO;
+  });
+
+  const frames = new Map();
+  let seq = 0;
+  const doc = { hidden: false, hasFocus: () => true, addEventListener() {}, removeEventListener() {} };
+  const win = {
+    innerWidth: 1280, innerHeight: 800,
+    requestAnimationFrame(cb) { frames.set(++seq, cb); return seq; },
+    cancelAnimationFrame(id) { frames.delete(id); }, addEventListener() {}, removeEventListener() {},
+  };
+  const cardA = { isConnected: true, getBoundingClientRect: () => ({ width: 520, height: 96, top: 640, left: 200, bottom: 736, right: 720 }) };
+  const cardB = { isConnected: true, getBoundingClientRect: () => ({ width: 520, height: 96, top: 640, left: 200, bottom: 736, right: 720 }) };
+
+  const clock = new OasisMotionClock({ doc, win });
+  t.after(() => clock.dispose());
+  let ticks = 0;
+  clock.subscribe('stage-piano', () => { ticks++; return true; }, { target: cardA, pauseOnBlur: false });
+  clock.wake('stage-piano');
+  assert.equal(clock.isRunning(), true);
+
+  // 1. Stale IO false stops animation, then wake() re-observes visible cardA and recovers
+  ioCallback([{ target: cardA, isIntersecting: false }]);
+  assert.equal(clock.isRunning(), false);
+  const unobsBefore = unobserved.length;
+  clock.wake('stage-piano');
+  assert.equal(unobserved.length, unobsBefore + 1, 'wake must re-observe visible element after stale IO false');
+  assert.equal(observed.at(-1), cardA);
+  ioCallback([{ target: cardA, isIntersecting: true }]);
+  assert.equal(clock.isRunning(), true);
+
+  // 2. Old card disconnects -> setTarget(cardB) restores animation seamlessly
+  cardA.isConnected = false;
+  ioCallback([{ target: cardA, isIntersecting: false }]);
+  assert.equal(clock.isRunning(), false);
+  clock.setTarget('stage-piano', cardB);
+  assert.equal(clock.isRunning(), true);
+  const [[id, fn]] = frames;
+  frames.delete(id);
+  fn(100);
+  assert.equal(ticks, 1);
+});

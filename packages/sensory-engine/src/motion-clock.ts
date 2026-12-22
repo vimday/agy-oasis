@@ -48,17 +48,9 @@ export class OasisMotionClock {
     this.setFpsCap(options?.fpsCap ?? DEFAULT_FPS_CAP);
   }
 
-  get hidden(): boolean {
-    return Boolean(this.doc?.hidden);
-  }
-
-  get active(): boolean {
-    return this.fpsCap > 0;
-  }
-
-  getFpsCap(): number {
-    return this.fpsCap;
-  }
+  get hidden(): boolean { return Boolean(this.doc?.hidden); }
+  get active(): boolean { return this.fpsCap > 0; }
+  getFpsCap(): number { return this.fpsCap; }
 
   setFpsCap(fps: number): void {
     const clamped = clampFpsCap(fps);
@@ -70,8 +62,20 @@ export class OasisMotionClock {
     this.scheduleNext();
   }
 
-  isRunning(): boolean {
-    return this.rafId !== null || this.wakeTimer !== null;
+  isRunning(): boolean { return this.rafId !== null || this.wakeTimer !== null; }
+
+  isSubscriberActive(id: string): boolean { return Boolean(this.subscribers.get(id)?.active); }
+
+  setTarget(id: string, target: Element | null): void {
+    const entry = this.subscribers.get(id);
+    if (!entry || entry.target === target) return;
+    if (entry.target) this.unobserveTarget(entry.target, id);
+    entry.target = target;
+    entry.inViewport = true;
+    entry.lastTickMs = 0;
+    if (target) this.observeTarget(target, id);
+    if (this.hasRunnableWork()) this.scheduleNext();
+    else this.pruneIfIdle();
   }
 
   getDiagnostics(): MotionClockDiagnostics {
@@ -91,14 +95,8 @@ export class OasisMotionClock {
     if (this.disposed) return () => {};
     this.unsubscribe(id);
     const entry: SubscriberEntry = {
-      id,
-      callback,
-      target: opts?.target ?? null,
-      pauseOnBlur: opts?.pauseOnBlur ?? true,
-      onVisibilityChange: opts?.onVisibilityChange,
-      inViewport: true,
-      active: false,
-      lastTickMs: 0,
+      id, callback, target: opts?.target ?? null, pauseOnBlur: opts?.pauseOnBlur ?? true,
+      onVisibilityChange: opts?.onVisibilityChange, inViewport: true, active: false, lastTickMs: 0,
     };
     this.subscribers.set(id, entry);
     if (entry.target) this.observeTarget(entry.target, id);
@@ -118,9 +116,9 @@ export class OasisMotionClock {
     if (this.disposed) return;
     if (id !== undefined) {
       const entry = this.subscribers.get(id);
-      if (entry) entry.active = true;
+      if (entry) { entry.active = true; this.reobserveIfStale(entry); }
     } else {
-      for (const entry of this.subscribers.values()) entry.active = true;
+      for (const entry of this.subscribers.values()) { entry.active = true; this.reobserveIfStale(entry); }
     }
     this.ensureListeners();
     this.scheduleNext();
@@ -149,22 +147,13 @@ export class OasisMotionClock {
   dispose(): void {
     this.disposed = true;
     this.cancelScheduled();
-    this.subscribers.clear();
-    this.oneShots.clear();
-    this.observedTargets.clear();
-    this.io?.disconnect();
-    this.io = null;
+    this.subscribers.clear(); this.oneShots.clear(); this.observedTargets.clear();
+    this.io?.disconnect(); this.io = null;
     this.unbindListeners();
   }
 
-  private now(): number {
-    return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
-  }
-
-  private isFocused(): boolean {
-    if (!this.doc) return true;
-    return typeof this.doc.hasFocus === 'function' ? this.doc.hasFocus() !== false : true;
-  }
+  private now(): number { return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now(); }
+  private isFocused(): boolean { return !this.doc || typeof this.doc.hasFocus !== 'function' || this.doc.hasFocus() !== false; }
 
   private canEntryRun(entry: SubscriberEntry, focused: boolean): boolean {
     if (!entry.active) return false;
@@ -210,7 +199,8 @@ export class OasisMotionClock {
 
     const focused = this.isFocused();
     const interval = this.effectiveInterval(focused);
-    const remaining = interval > 0 && this.nextFrameAt !== null ? this.nextFrameAt - this.now() : 0;
+    let remaining = interval > 0 && this.nextFrameAt !== null ? this.nextFrameAt - this.now() : 0;
+    if (!Number.isFinite(remaining) || remaining > interval + 50) { this.nextFrameAt = null; remaining = 0; }
     if (remaining > FRAME_REQUEST_LEAD_MS) {
       this.wakeTimer = setTimeout(() => {
         this.wakeTimer = null;
@@ -228,8 +218,8 @@ export class OasisMotionClock {
     const focused = this.isFocused();
     const interval = this.effectiveInterval(focused);
     if (interval > 0 && this.nextFrameAt !== null && nowMs + 0.5 < this.nextFrameAt) {
-      this.scheduleNext();
-      return;
+      if (this.nextFrameAt - nowMs <= interval + 50) { this.scheduleNext(); return; }
+      this.nextFrameAt = null;
     }
     this.nextFrameAt =
       interval <= 0
@@ -270,12 +260,20 @@ export class OasisMotionClock {
     }
     const focused = this.isFocused();
     for (const entry of this.subscribers.values()) {
+      this.reobserveIfStale(entry);
       const vis = isElementVisibleInViewport(entry.target, entry.inViewport, this.doc, this.win);
       entry.onVisibilityChange?.(vis && (focused || !entry.pauseOnBlur));
     }
+    if (focused && this.wakeTimer !== null) { clearTimeout(this.wakeTimer); this.wakeTimer = null; this.nextFrameAt = null; }
     if (this.hasRunnableWork()) this.scheduleNext();
     else this.cancelScheduled();
   };
+
+  private reobserveIfStale(entry: SubscriberEntry): void {
+    if (!entry.active || entry.inViewport || !entry.target || !this.io || this.doc?.hidden) return;
+    if (!isElementVisibleInViewport(entry.target, true, this.doc, this.win)) return;
+    try { this.io.unobserve(entry.target); this.io.observe(entry.target); } catch {}
+  }
 
   private ensureListeners(): void {
     if (this.listenersBound || !this.doc) return;
