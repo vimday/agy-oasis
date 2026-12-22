@@ -190,7 +190,7 @@ export class ProgressOrbEngine {
     }
 
     this.drawNow();
-    if (!animated && maxDelta < 0.004 && Math.abs(this.tiltX) < 0.002 && Math.abs(this.tiltY) < 0.002) {
+    if (!animated && maxDelta < 0.004 && Math.abs(this.targetX - this.tiltX) < 0.002 && Math.abs(this.targetY - this.tiltY) < 0.002) {
       this.snapToTarget();
       this.animating = false;
       return false; // Strict 0 fps settle stop!

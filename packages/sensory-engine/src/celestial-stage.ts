@@ -110,23 +110,22 @@ export class CelestialStage implements InteractiveStageEngine {
 
     for (const p of this.planets) p.angle += p.speed * dt * rate;
 
-    // Gravity attractors: primary star + binary companion + user click wells
-    const attractors: Array<{ x: number; y: number; m: number }> = [
-      { x: 0.44, y: 0.56, m: 0.048 },
-      { x: 0.74, y: 0.52, m: 0.022 },
-      ...this.wells.map((w) => ({ x: w.x, y: w.y, m: w.mass })),
-    ];
+    const applyPull = (c: { x: number; y: number; vx: number; vy: number }, ax: number, ay: number, m: number) => {
+      const dx = ax - c.x, dy = (ay - c.y) * 0.42;
+      const f = m / Math.max(0.004, dx * dx + dy * dy);
+      c.vx += dx * f * dt;
+      c.vy += dy * f * dt * 2.1;
+    };
 
     for (let i = this.comets.length - 1; i >= 0; i--) {
       const c = this.comets[i]!;
       c.age += dt;
       if (c.age >= c.maxAge) { this.comets.splice(i, 1); continue; }
-      for (const a of attractors) {
-        const dx = a.x - c.x, dy = (a.y - c.y) * 0.42;
-        const d2 = Math.max(0.004, dx * dx + dy * dy);
-        const f = a.m / d2;
-        c.vx += dx * f * dt;
-        c.vy += dy * f * dt * 2.1;
+      applyPull(c, 0.44, 0.56, 0.048);
+      applyPull(c, 0.74, 0.52, 0.022);
+      for (let w = 0; w < this.wells.length; w++) {
+        const well = this.wells[w]!;
+        applyPull(c, well.x, well.y, well.mass);
       }
       c.vx = Math.max(-0.9, Math.min(0.9, c.vx * (1 - 0.18 * dt)));
       c.vy = Math.max(-1.2, Math.min(1.2, c.vy * (1 - 0.18 * dt)));
@@ -186,39 +185,34 @@ export class CelestialStage implements InteractiveStageEngine {
     }
 
     // 3. Primary & companion stars
-    const stars: Array<{ x: number; y: number; r: number; col: string }> = [
-      { x: gx(0.44), y: gy(0.56), r: 4.0 + this.energy * 1.4 + this.novaFlash * 1.8, col: pal.warm },
-      { x: gx(0.74), y: gy(0.52), r: 2.6 + this.energy * 0.8, col: pal.harmony },
-    ];
-    for (const st of stars) {
-      const halo = ctx.createRadialGradient(st.x, st.y, 0.5, st.x, st.y, st.r * 3.8);
-      halo.addColorStop(0, rgba(st.col, Math.min(0.65, glow * 0.65)));
-      halo.addColorStop(1, rgba(st.col, 0));
-      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(st.x, st.y, st.r * 3.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = rgba(pal.core, 0.95); ctx.beginPath(); ctx.arc(st.x, st.y, st.r * 0.56, 0, Math.PI * 2); ctx.fill();
-    }
+    const drawStar = (sx: number, sy: number, sr: number, col: string) => {
+      const halo = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, sr * 3.8);
+      halo.addColorStop(0, rgba(col, Math.min(0.65, glow * 0.65)));
+      halo.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, sr * 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgba(pal.core, 0.95); ctx.beginPath(); ctx.arc(sx, sy, sr * 0.56, 0, Math.PI * 2); ctx.fill();
+    };
+    const star0X = gx(0.44), star0Y = gy(0.56);
+    drawStar(star0X, star0Y, 4.0 + this.energy * 1.4 + this.novaFlash * 1.8, pal.warm);
+    drawStar(gx(0.74), gy(0.52), 2.6 + this.energy * 0.8, pal.harmony);
 
     // 4. Orbiting planets + AI constellation links
-    const planetPts: Array<{ x: number; y: number; col: string }> = [];
+    const showLinks = this.aiWorking || this.energy > 0.25;
+    const linkA = (this.aiWorking ? 0.26 : 0.14) + this.energy * 0.2;
     for (const p of this.planets) {
       const px = gx(p.cx) + Math.cos(p.angle) * p.rx * uw;
       const py = gy(p.cy) + Math.sin(p.angle) * p.ry * h;
       const col = pal[p.tone];
-      planetPts.push({ x: px, y: py, col });
+      if (showLinks) {
+        ctx.strokeStyle = rgba(col, linkA); ctx.lineWidth = 0.75;
+        ctx.beginPath(); ctx.moveTo(star0X, star0Y); ctx.lineTo(px, py); ctx.stroke();
+      }
       if (p.ring) {
         ctx.strokeStyle = rgba(col, 0.55); ctx.lineWidth = 0.9;
         ctx.beginPath(); ctx.ellipse(px, py, p.radius * 2.1, p.radius * 0.65, -0.32, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.fillStyle = rgba(col, 0.92); ctx.beginPath(); ctx.arc(px, py, p.radius, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = rgba(pal.core, 0.72); ctx.beginPath(); ctx.arc(px - 0.6, py - 0.6, p.radius * 0.38, 0, Math.PI * 2); ctx.fill();
-    }
-    if (this.aiWorking || this.energy > 0.25) {
-      const linkA = (this.aiWorking ? 0.26 : 0.14) + this.energy * 0.2;
-      ctx.lineWidth = 0.75;
-      for (const pt of planetPts) {
-        ctx.strokeStyle = rgba(pt.col, linkA);
-        ctx.beginPath(); ctx.moveTo(stars[0]!.x, stars[0]!.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
-      }
     }
 
     // 5. User-dropped gravity wells (pulsar spacetime ripples)

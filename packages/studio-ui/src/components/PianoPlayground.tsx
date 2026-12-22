@@ -252,12 +252,13 @@ export function PianoPlayground({
   };
 
   const isMelody = typingMode === 'melody';
+  const safeTrack = MELODY_TRACK_KEYS[melodyTrack] ? melodyTrack : MELODY_TRACK_IDS[0]!;
   const hint = t('oasis.piano.playgroundHint');
-  const title = isMelody ? t(MELODY_TRACK_KEYS[melodyTrack].key) : scale;
+  const title = isMelody ? t(MELODY_TRACK_KEYS[safeTrack].key) : scale;
   const playLabel = previewStep !== null ? t('oasis.piano.stopPreview') : silent ? t('oasis.recap.preview')
     : t(isMelody ? 'oasis.piano.preview' : 'oasis.piano.chord');
   const step = previewStep ?? progress.step;
-  const total = previewStep === null ? progress.total : Math.min(progress.total, MELODY_TRACKS[melodyTrack].previewStepCount);
+  const total = previewStep === null ? progress.total : Math.min(progress.total, MELODY_TRACKS[safeTrack].previewStepCount);
 
   return (
     <section class="oasis-card oasis-playground">

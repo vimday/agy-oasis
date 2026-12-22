@@ -193,6 +193,7 @@ export class OfficePreviewModalController {
     }
     let justOpened = false;
     if (!this.mountHandle || !this.mountHandle.host.isConnected) {
+      if (this.mountHandle) { render(null, this.mountHandle.container); this.mountHandle.dispose(); }
       this.prevFocus = captureActiveFocus(ctx.doc);
       this.mountHandle = ctx.anchors.mountShadowHost('office-preview-modal', ctx.doc.body, { css: MODAL_CSS });
       ctx.floating.open('officePreviewModal');

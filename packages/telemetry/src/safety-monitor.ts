@@ -48,15 +48,28 @@ export class SafetyMonitor {
   private readonly appLogsDirs: string[];
   private readonly cliLogsDir: string;
   private readonly cache = new Map<string, LogFileIndex>();
+  private readonly inFlightReads = new Map<string, Promise<LogFileIndex | null>>();
 
   constructor(options: SafetyMonitorOptions = {}) {
     this.appLogsDirs = options.appLogsDir ? [options.appLogsDir] : resolveAntigravityLogsDirs(options);
     this.cliLogsDir = options.cliLogsDir ?? join(getAntigravityCliDir(options.env), 'log');
   }
 
-  private async readLogIncremental(filePath: string, source: DataSourceKind): Promise<LogFileIndex | null> {
+  private async readLogIncremental(filePath: string, source: DataSourceKind): Promise<{ canonical: string; index: LogFileIndex } | null> {
     let canonical: string;
     try { canonical = await realpath(filePath); } catch { return null; }
+    let pending = this.inFlightReads.get(canonical);
+    if (!pending) {
+      pending = this.readLogIncrementalUnlocked(canonical, source).finally(() => {
+        if (this.inFlightReads.get(canonical) === pending) this.inFlightReads.delete(canonical);
+      });
+      this.inFlightReads.set(canonical, pending);
+    }
+    const index = await pending;
+    return index ? { canonical, index } : null;
+  }
+
+  private async readLogIncrementalUnlocked(canonical: string, source: DataSourceKind): Promise<LogFileIndex | null> {
     const fh = await open(canonical, 'r');
     try {
       const st = await fh.stat();
@@ -124,9 +137,12 @@ export class SafetyMonitor {
     let last429At: number | null = null;
     let lastSafetyBlockAt: number | null = null;
 
+    const seenCanonicals = new Set<string>();
     for (const target of targets) {
-      const idx = await this.readLogIncremental(target.path, target.source).catch(() => null);
-      if (!idx) continue;
+      const result = await this.readLogIncremental(target.path, target.source).catch(() => null);
+      if (!result) continue;
+      seenCanonicals.add(result.canonical);
+      const idx = result.index;
       for (let i = idx.first; i < idx.events.length; i++) {
         const ev = idx.events[i];
         if (ev.at < startMs || ev.at > endMs) continue;
@@ -147,6 +163,11 @@ export class SafetyMonitor {
             conversationId: null,
           });
         }
+      }
+    }
+    if (includeCli) {
+      for (const [key, idx] of this.cache) {
+        if (idx.source === 'cli' && !seenCanonicals.has(key)) this.cache.delete(key);
       }
     }
 

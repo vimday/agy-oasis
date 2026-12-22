@@ -1,42 +1,19 @@
 import { existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import {
-  AnyPackSchema,
-  assertPackJsonByteLimit,
-  EntityPackSchema,
-  getOasisPaths,
-  isSafePackId,
-  PACK_MAX_ASSET_BYTES,
-  PACK_MAX_JSON_BYTES,
-  RulesPackSchema,
-  ScenePackSchema,
-  SoundPackSchema,
-  ThemePackSchema,
-  type AnyPack,
-  type EntityPack,
-  type LoadedPackSummary,
-  type OasisPathEnv,
-  type PackKind,
-  type RulesPack,
-  type ScenePack,
-  type SoundPack,
-  type ThemePack,
+  AnyPackSchema, assertPackJsonByteLimit, EntityPackSchema, getOasisPaths, isSafePackId,
+  PACK_MAX_ASSET_BYTES, PACK_MAX_JSON_BYTES, RulesPackSchema, ScenePackSchema, SoundPackSchema, ThemePackSchema,
+  type AnyPack, type EntityPack, type LoadedPackSummary, type OasisPathEnv, type PackKind,
+  type RulesPack, type ScenePack, type SoundPack, type ThemePack,
 } from '@agy-oasis/protocol';
 import {
-  atomicWriteJson,
-  ensureSecureDir,
-  readFileNoFollow,
-  resolveConfinedPath,
-  SECURE_DIR_MODE,
-  SECURE_FILE_MODE,
+  atomicWriteJson, ensureSecureDir, readFileNoFollow, resolveConfinedPath, SECURE_DIR_MODE, SECURE_FILE_MODE,
 } from './atomic-fs.js';
 import type { OasisDb } from './oasis-db.js';
 import type { SettingsStore } from './settings-store.js';
 import {
-  detectDefaultPrismPetAssetsDir,
-  importPrismPetSpritesIntoDir,
-  type PrismPetImportOptions,
-  type PrismPetImportResult,
+  detectDefaultPrismPetAssetsDir, importPrismPetSpritesIntoDir,
+  type PrismPetImportOptions, type PrismPetImportResult,
 } from './prismpet-importer.js';
 
 export { detectDefaultPrismPetAssetsDir };
@@ -223,8 +200,17 @@ export class PackManager {
     return out;
   }
 
-  getPack<T extends AnyPack = AnyPack>(kind: T['kind'], id: string): { pack: T; rootDir: string } | null {
-    this.reloadIfChanged([kind]);
+  listLoadedEntries(kind?: PackKind): LoadedPackEntry[] {
+    this.reloadIfChanged(kind ? [kind] : undefined);
+    const out: LoadedPackEntry[] = [];
+    for (const entry of this.cache.values()) {
+      if (!kind || entry.summary.kind === kind) out.push(entry);
+    }
+    return out;
+  }
+
+  getPack<T extends AnyPack = AnyPack>(kind: T['kind'], id: string, opts?: { skipReload?: boolean }): { pack: T; rootDir: string } | null {
+    if (!opts?.skipReload) this.reloadIfChanged([kind]);
     for (const entry of this.cache.values()) {
       if (entry.summary.kind === kind && entry.summary.id === id && entry.pack) {
         return { pack: entry.pack as T, rootDir: entry.rootDir };
@@ -242,20 +228,23 @@ export class PackManager {
     return out;
   }
 
+  resolveAssetInRoot(rootDir: string, relPath: string): string | null {
+    try {
+      const resolved = resolveConfinedPath(rootDir, relPath, { mustExist: true, allowSymlink: false });
+      const st = lstatSync(resolved);
+      return st.isFile() && !st.isSymbolicLink() && st.size <= PACK_MAX_ASSET_BYTES ? resolved : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Safely resolves a pack asset path inside `~/.gemini/oasis/packs` with zero path traversal or symlink escape. */
   resolvePackAssetFile(packId: string, relPath: string, kind?: PackKind): string | null {
     if (!isSafePackId(packId)) return null;
     const kinds: readonly PackKind[] = kind ? [kind] : ['entity', 'sound', 'theme', 'scene', 'rules'];
     for (const k of kinds) {
       const found = this.getPack(k, packId);
-      if (!found) continue;
-      try {
-        const resolved = resolveConfinedPath(found.rootDir, relPath, { mustExist: true, allowSymlink: false });
-        const st = lstatSync(resolved);
-        if (st.isFile() && !st.isSymbolicLink() && st.size <= PACK_MAX_ASSET_BYTES) return resolved;
-      } catch {
-        return null;
-      }
+      if (found) return this.resolveAssetInRoot(found.rootDir, relPath);
     }
     return null;
   }
@@ -263,14 +252,14 @@ export class PackManager {
   /** Reads validated `EntityPack` sprite assets as base64 Data URIs (`{ [state]: 'data:image/png;base64,...' }`). */
   readEntityPackDataUris(
     packId: string,
-    speciesIdsOrOptions: readonly string[] | { states?: readonly string[]; maxTotalBytes?: number } = {},
+    speciesIdsOrOptions: readonly string[] | { states?: readonly string[]; maxTotalBytes?: number; skipReload?: boolean } = {},
   ): Record<string, string> {
     const listArg: readonly string[] | null = Array.isArray(speciesIdsOrOptions) ? speciesIdsOrOptions : null;
     const optsArg = Array.isArray(speciesIdsOrOptions)
       ? null
-      : (speciesIdsOrOptions as { states?: readonly string[]; maxTotalBytes?: number });
+      : (speciesIdsOrOptions as { states?: readonly string[]; maxTotalBytes?: number; skipReload?: boolean });
     const maxTotal = optsArg?.maxTotalBytes ?? 8 * 1024 * 1024;
-    const found = this.getPack<EntityPack>('entity', packId);
+    const found = this.getPack<EntityPack>('entity', packId, { skipReload: optsArg?.skipReload });
     const out: Record<string, string> = {};
     let totalBytes = 0;
 

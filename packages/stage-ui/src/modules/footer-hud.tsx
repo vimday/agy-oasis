@@ -7,12 +7,8 @@ import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { CTX_POP_CSS, HUD_CSS } from './footer-hud-styles.js';
 import { createFooterMarketController, FooterMarketPill } from './footer-market.js';
 import {
-  CacheZapIcon,
-  ContextBreakdownPopover,
-  CtxLayersIcon,
-  DualQuotaRing,
-  formatCompactResetWindow,
-  formatTokenCount,
+  CacheZapIcon, ContextBreakdownPopover, CtxLayersIcon, DualQuotaRing,
+  formatCompactResetWindow, formatTokenCount,
 } from './footer-hud-views.js';
 
 export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits } from './footer-hud-views.js';
@@ -22,7 +18,9 @@ export function createFooterHudModule(): StageHostModule {
   let popMount: ShadowMountHandle | null = null;
   let unregFloating: (() => void) | null = null;
   let ctxBtnEl: HTMLButtonElement | null = null;
+  let cacheBtnEl: HTMLButtonElement | null = null;
   let quotaBtnEl: HTMLButtonElement | null = null;
+  let cachedToolbarW = 640;
   let lastCtx: StageRuntimeContext | null = null;
   let breakdownOpen = false;
   let minuteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,7 +60,7 @@ export function createFooterHudModule(): StageHostModule {
   };
   const closeBreakdownPortal = () => {
     breakdownOpen = false;
-    if (popMount && lastCtx?.doc.activeElement === popMount.host) ctxBtnEl?.focus({ preventScroll: true });
+    if (popMount && lastCtx?.doc.activeElement === popMount.host) (ctxBtnEl ?? cacheBtnEl)?.focus({ preventScroll: true });
     if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
     if (lastCtx) paint(lastCtx);
   };
@@ -73,12 +71,13 @@ export function createFooterHudModule(): StageHostModule {
       return;
     }
     if (!popMount || !popMount.host.isConnected) {
+      if (popMount) { render(null, popMount.container); popMount.dispose(); }
       popMount = ctx.anchors.mountShadowHost('context-breakdown-popover', ctx.doc.body, { css: CTX_POP_CSS });
     }
     applyShadowScheme(popMount.host, ctx.isDark());
     const s = ctx.getState();
     const conv = s.activeConversation;
-    const anchorRect = (ctxBtnEl ?? mountHandle?.host)?.getBoundingClientRect() ?? null;
+    const anchorRect = (ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host)?.getBoundingClientRect() ?? null;
     const pos = clampPopoverPosition({ anchorRect, width: 296, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
 
     const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
@@ -130,7 +129,7 @@ export function createFooterHudModule(): StageHostModule {
       : ctx.t('oasis.telemetry.context');
     const activeSubs = (s.overview?.subagents ?? []).filter((sa) => sa.status === 'running' || sa.status === 'waiting');
     const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
-    const toolbarW = mountHandle.host.parentElement?.getBoundingClientRect().width || 640;
+    const toolbarW = cachedToolbarW;
     const narrowTier = toolbarW < 520 ? '3' : toolbarW < 640 ? '2' : toolbarW < 760 ? '1' : '0';
     const leadQuote = s.config.telemetry.marketTickerEnabled !== false && s.config.telemetry.hudShowMarketTicker !== false
       ? (s.market?.items?.[0] ?? null) : null;
@@ -189,6 +188,7 @@ export function createFooterHudModule(): StageHostModule {
           <button
             type="button"
             class="oasis-pill-btn oasis-cache-chip"
+            ref={(el) => { cacheBtnEl = el; }}
             data-tier={cacheTier}
             aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
             title={`${ctx.t('oasis.telemetry.cacheHit')}: ${cachePct}%`}
@@ -271,15 +271,9 @@ export function createFooterHudModule(): StageHostModule {
 
         {Boolean(s.config.telemetry.hudShowExportMd) && (
           <button
-            type="button"
-            class="oasis-icon-btn"
-            data-oasis-export="1"
-            title={ctx.t('oasis.session.exportMdTitle')}
-            aria-label={ctx.t('oasis.session.exportMd')}
-            onClick={(e) => {
-              e.stopPropagation();
-              void ctx.exportActiveMarkdown();
-            }}
+            type="button" class="oasis-icon-btn" data-oasis-export="1"
+            title={ctx.t('oasis.session.exportMdTitle')} aria-label={ctx.t('oasis.session.exportMd')}
+            onClick={(e) => { e.stopPropagation(); void ctx.exportActiveMarkdown(); }}
           >
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8 2.5v7.5M5 7.5 8 10.5l3-3M3 12.5h10" />
@@ -289,7 +283,8 @@ export function createFooterHudModule(): StageHostModule {
       </div>,
       mountHandle.container,
     );
-    if (breakdownOpen && !s.config.telemetry.hudShowCtx) ctx.floating.close('contextBreakdown');
+    const canShowBreakdown = s.config.telemetry.hudShowCtx || (s.config.telemetry.hudShowCache !== false && cachePct !== null);
+    if (breakdownOpen && !canShowBreakdown) ctx.floating.close('contextBreakdown');
     if (marketCtrl.isOpen() && !leadQuote) marketCtrl.close(ctx);
     paintBreakdownPortal(ctx);
     marketCtrl.paintPortal(ctx, mountHandle?.host ?? null);
@@ -308,18 +303,19 @@ export function createFooterHudModule(): StageHostModule {
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
         id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
-        getAnchor: () => ctxBtnEl ?? mountHandle?.host ?? null, onClose: closeBreakdownPortal,
+        getAnchor: () => ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host ?? null, onClose: closeBreakdownPortal,
       });
     }
     marketCtrl.ensureRegistered(ctx, () => mountHandle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
     if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar) {
-      mountHandle?.dispose();
+      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
       let rightAnchor = toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null;
       while (rightAnchor?.parentElement && rightAnchor.parentElement !== toolbar) rightAnchor = rightAnchor.parentElement;
       mountHandle = ctx.anchors.mountShadowHost('footer-hud', toolbar, {
         css: HUD_CSS,
         insertBefore: rightAnchor ?? toolbar.lastElementChild,
       });
+      cachedToolbarW = toolbar.getBoundingClientRect().width || cachedToolbarW;
     }
     bindFocus(ctx);
     paint(ctx);
@@ -334,13 +330,17 @@ export function createFooterHudModule(): StageHostModule {
     mount(ctx) { lastCtx = ctx; ensureMounted(ctx); },
     update(ctx) { lastCtx = ctx; ensureMounted(ctx); },
     onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx); },
-    onCardResize(_card, ctx) { paint(ctx); },
+    onCardResize(_card, ctx) {
+      const w = mountHandle?.host.parentElement?.getBoundingClientRect().width;
+      if (w && w > 0) cachedToolbarW = w;
+      paint(ctx);
+    },
     dispose() {
       lastCtx?.setRingSpotlight(false); unregFloating?.(); unregFloating = null;
       marketCtrl.dispose(); unbindFocus(lastCtx); breakdownOpen = false;
       if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
-      ctxBtnEl = null; quotaBtnEl = null; lastCtx = null;
+      ctxBtnEl = null; cacheBtnEl = null; quotaBtnEl = null; lastCtx = null;
     },
   };
 }

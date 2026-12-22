@@ -122,22 +122,21 @@ export class SidebarBeamController {
   private readonly doc: Document;
   private styleEl: HTMLStyleElement | null = null;
   private readonly decoratedRows = new Set<HTMLElement>();
+  private lastConfigSig = '';
 
   constructor(doc: Document = document) {
     this.doc = doc;
   }
 
   mount(config: SidebarBeamConfig): void {
-    const css = buildSidebarBeamStylesheet();
-    if (!this.styleEl) {
+    if (!this.styleEl || !this.styleEl.isConnected) {
       const existing = this.doc.getElementById(STYLE_ELEMENT_ID) as HTMLStyleElement | null;
       if (existing) {
-        existing.textContent = css;
         this.styleEl = existing;
       } else {
         const st = this.doc.createElement('style');
         st.id = STYLE_ELEMENT_ID;
-        st.textContent = css;
+        st.textContent = buildSidebarBeamStylesheet();
         (this.doc.head || this.doc.documentElement).appendChild(st);
         this.styleEl = st;
       }
@@ -148,12 +147,21 @@ export class SidebarBeamController {
   updateConfig(config: SidebarBeamConfig): void {
     const root = this.doc.documentElement;
     if (!root) return;
+    const speed = Math.max(0.25, Math.min(2.0, (config.speedPct || 100) / 100));
+    const sig = `${config.style}|${config.palette}|${config.quotaTone ?? ''}|${speed}`;
+    if (sig === this.lastConfigSig) return;
+    this.lastConfigSig = sig;
     root.setAttribute('data-oasis-sb-style', config.style);
     root.setAttribute('data-oasis-sb-palette', config.palette);
     if (config.quotaTone) root.setAttribute('data-oasis-sb-quota-tone', config.quotaTone);
     else root.removeAttribute('data-oasis-sb-quota-tone');
-    const speed = Math.max(0.25, Math.min(2.0, (config.speedPct || 100) / 100));
     root.style.setProperty('--oasis-sb-beam-speed', String(speed));
+  }
+
+  pruneDisconnected(): void {
+    for (const row of this.decoratedRows) {
+      if (!row.isConnected) this.decoratedRows.delete(row);
+    }
   }
 
   decorateRow(row: HTMLElement, state: 'running' | 'waiting' | 'idle'): void {
@@ -184,6 +192,7 @@ export class SidebarBeamController {
       this.undecorateRow(row);
     }
     this.decoratedRows.clear();
+    this.lastConfigSig = '';
     const root = this.doc.documentElement;
     root?.removeAttribute('data-oasis-sb-style');
     root?.removeAttribute('data-oasis-sb-palette');

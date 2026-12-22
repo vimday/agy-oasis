@@ -163,7 +163,9 @@ export class ExternalWorkerOrchestrator {
     return loaded;
   }
 
-  async ask(options: Omit<RunExternalWorkerOptions, 'workerId' | 'ownerConversationId' | 'role'>): Promise<WorkerRunResult> {
+  async ask(
+    options: Omit<RunExternalWorkerOptions, 'workerId' | 'ownerConversationId' | 'role'> & { signal?: AbortSignal },
+  ): Promise<WorkerRunResult> {
     const { backend, modelFromTarget } = this.resolveBackend(options.target || options.backend);
     if (!backend) throw createCodedError('NO_BACKEND', 'No matching external worker backend is registered');
     return backend.run({
@@ -177,6 +179,7 @@ export class ExternalWorkerOrchestrator {
       ephemeral: options.ephemeral,
       timeoutMs: options.timeoutMs,
       idleTimeoutMs: options.idleTimeoutMs,
+      signal: options.signal,
       onProgress: options.onProgress,
     });
   }

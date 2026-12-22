@@ -11,6 +11,7 @@ import {
   type RulesPack,
 } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
+import type { ExchangeRateCache } from '@agy-oasis/telemetry';
 import { buildMcpFocusRecapResult, formatLocalDateKey } from './mcp-focus-recap.js';
 import {
   OASIS_MCP_TOOLS,
@@ -26,6 +27,7 @@ export interface OasisToolExecutorDeps {
   settings: SettingsStore;
   packs: PackManager;
   rulesEngine: RulesEngine;
+  fxCache?: ExchangeRateCache;
   getLiveSessionCount?: () => number;
   getOwnerMode?: () => 'sidecar' | 'cli';
   getQuotaSnapshot?: () => QuotaSnapshot | null;
@@ -202,6 +204,7 @@ export class OasisToolExecutor {
       db: this.deps.db,
       packs: this.deps.packs,
       cfg: this.deps.settings.getConfig(),
+      fxCache: this.deps.fxCache,
       getLiveSessionCount: this.deps.getLiveSessionCount,
       getQuotaSnapshot: this.deps.getQuotaSnapshot,
       getFocusStats: this.deps.getFocusStats,

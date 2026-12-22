@@ -48,6 +48,7 @@ export interface SidecarRouteContext {
   setHasProxyPassword?: (has: boolean) => void;
   attachSseClient: (req: IncomingMessage, res: ServerResponse) => void;
   buildSnapshot: () => StudioSnapshot;
+  buildHealth?: () => StudioSnapshot['health'];
   scheduleBroadcastDiff: () => void;
   broadcastStage: () => void;
   setClientWorkspaces: (uris: string[]) => void;
@@ -99,9 +100,14 @@ export async function handleAuthenticatedRoute(
     return;
   }
 
-  if (req.method === 'GET' && (url.pathname === '/api/health' || url.pathname === '/api/snapshot')) {
-    const snap = ctx.buildSnapshot();
-    sendJson(res, 200, url.pathname === '/api/health' ? { ok: true, ...snap.health } : snap);
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    const health = ctx.buildHealth ? ctx.buildHealth() : ctx.buildSnapshot().health;
+    sendJson(res, 200, { ok: true, ...health });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/snapshot') {
+    sendJson(res, 200, ctx.buildSnapshot());
     return;
   }
 

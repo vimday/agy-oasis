@@ -76,46 +76,48 @@ export function createOasisAccountPersistence(db: OasisDb): AccountPersistenceAd
     },
 
     save(scopeKey: string, snapshot: AccountStoreSnapshot): void {
-      const existingIds = new Set<string>(db.listAccountsMeta(scopeKey).map((r: StoredAccountMeta) => r.id));
-      const nextIds = new Set<string>();
-      for (const acct of snapshot.accounts) {
-        nextIds.add(acct.id);
-        const meta: StoredAccountMeta = {
-          id: acct.id,
-          scope: scopeKey,
-          email: acct.email,
-          name: acct.name,
-          alias: acct.alias,
-          avatarUrl: acct.avatarUrl,
-          tier: acct.tier ? { ...acct.tier } : {},
-          availableModels: acct.availableModels,
-          disabled: acct.disabled,
-          lastUsedAtMs: acct.lastUsedAtMs || null,
-          syncedAtMs: acct.syncedAtMs,
-          extra: {
-            isActive: snapshot.activeId === acct.id,
-            lastSwitchAtMs: snapshot.lastSwitchAtMs,
-            quarantinedRefreshHashes: snapshot.quarantinedRefreshHashes,
-            note: acct.note,
-            group: acct.group,
-            tags: acct.tags,
-            groups: acct.groups,
-            hasCredential: acct.hasCredential,
-            quarantined: acct.quarantined,
-            quarantineReason: acct.quarantineReason,
-            credHash: acct.credHash,
-            refreshHash: acct.refreshHash,
-            invalidCredHash: acct.invalidCredHash,
-            invalidRefreshHash: acct.invalidRefreshHash,
-            createdAtMs: acct.createdAtMs,
-          },
-          updatedAtMs: acct.updatedAtMs,
-        };
-        db.upsertAccountMeta(meta);
-      }
-      for (const oldId of existingIds) {
-        if (!nextIds.has(oldId)) db.deleteAccountMeta(oldId);
-      }
+      db.transaction(() => {
+        const existingIds = new Set<string>(db.listAccountsMeta(scopeKey).map((r: StoredAccountMeta) => r.id));
+        const nextIds = new Set<string>();
+        for (const acct of snapshot.accounts) {
+          nextIds.add(acct.id);
+          const meta: StoredAccountMeta = {
+            id: acct.id,
+            scope: scopeKey,
+            email: acct.email,
+            name: acct.name,
+            alias: acct.alias,
+            avatarUrl: acct.avatarUrl,
+            tier: acct.tier ? { ...acct.tier } : {},
+            availableModels: acct.availableModels,
+            disabled: acct.disabled,
+            lastUsedAtMs: acct.lastUsedAtMs || null,
+            syncedAtMs: acct.syncedAtMs,
+            extra: {
+              isActive: snapshot.activeId === acct.id,
+              lastSwitchAtMs: snapshot.lastSwitchAtMs,
+              quarantinedRefreshHashes: snapshot.quarantinedRefreshHashes,
+              note: acct.note,
+              group: acct.group,
+              tags: acct.tags,
+              groups: acct.groups,
+              hasCredential: acct.hasCredential,
+              quarantined: acct.quarantined,
+              quarantineReason: acct.quarantineReason,
+              credHash: acct.credHash,
+              refreshHash: acct.refreshHash,
+              invalidCredHash: acct.invalidCredHash,
+              invalidRefreshHash: acct.invalidRefreshHash,
+              createdAtMs: acct.createdAtMs,
+            },
+            updatedAtMs: acct.updatedAtMs,
+          };
+          db.upsertAccountMeta(meta);
+        }
+        for (const oldId of existingIds) {
+          if (!nextIds.has(oldId)) db.deleteAccountMeta(oldId);
+        }
+      });
     },
   };
 }
@@ -160,7 +162,7 @@ export function createOasisWakeupStore(db: OasisDb): WakeupStoreAdapter {
       });
     },
     getWorker(workerId: string): ExternalWorkerRecord | null {
-      const found = db.listExternalWorkers().find((w: StoredExternalWorker) => w.workerId === workerId);
+      const found = db.getExternalWorker(workerId);
       return found ? fromStoredWorker(found) : null;
     },
     listWorkers(filter?: { ownerConversationId?: string; status?: ExternalWorkerStatus }): ExternalWorkerRecord[] {

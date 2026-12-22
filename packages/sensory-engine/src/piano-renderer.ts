@@ -86,6 +86,10 @@ export function drawRippleSpectrum(
   const baselineY = h - BASELINE_BOTTOM_PAD;
   const maxBarH = baselineY - 4.0;
   const baseStr = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+  const restFill = isDark ? 'rgba(242,239,233,0.18)' : 'rgba(34,28,22,0.15)';
+  const sharedBarGrad = ctx.createLinearGradient(0, baselineY, 0, baselineY - maxBarH);
+  sharedBarGrad.addColorStop(0, `rgba(${baseStr},0.34)`);
+  sharedBarGrad.addColorStop(1, `rgba(${baseStr},0.94)`);
 
   for (let i = 0; i < NUM_SPECTRUM_BARS; i++) {
     const lvl = p.barLevels[i];
@@ -95,14 +99,7 @@ export function drawRippleSpectrum(
     const x = insetX + i * step + (step - barW) * 0.5;
     const y = baselineY - barH;
 
-    if (lvl > 0.04) {
-      const grad = ctx.createLinearGradient(0, baselineY, 0, y);
-      grad.addColorStop(0, `rgba(${baseStr},${Math.min(0.78, 0.18 + lvl * 0.44).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${baseStr},${Math.min(1.0, 0.45 + lvl * 0.55).toFixed(3)})`);
-      ctx.fillStyle = grad;
-    } else {
-      ctx.fillStyle = isDark ? 'rgba(242,239,233,0.18)' : 'rgba(34,28,22,0.15)';
-    }
+    ctx.fillStyle = lvl > 0.04 ? sharedBarGrad : restFill;
     ctx.beginPath();
     ctx.roundRect(x, y, barW, barH, 1.2);
     ctx.fill();

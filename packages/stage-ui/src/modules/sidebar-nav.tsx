@@ -73,7 +73,7 @@ export function createSidebarNavModule(): StageHostModule {
     const navTarget = findSidebarNavInsertion(ctx.doc);
     if (navTarget) {
       if (!navMount || !navMount.host.isConnected || navMount.host.parentElement !== navTarget.parent) {
-        navMount?.dispose();
+        if (navMount) { render(null, navMount.container); navMount.dispose(); }
         navMount = ctx.anchors.mountShadowHost('sidebar-nav-oasis', navTarget.parent, {
           css: SIDEBAR_NAV_CSS,
           insertBefore: navTarget.insertBefore,
@@ -131,7 +131,7 @@ export function createSidebarNavModule(): StageHostModule {
     const tbParent = toggleBtn?.parentElement ?? null;
     if (tbParent && toggleBtn) {
       if (!commandMount || !commandMount.host.isConnected || commandMount.host.parentElement !== tbParent) {
-        commandMount?.dispose();
+        if (commandMount) { render(null, commandMount.container); commandMount.dispose(); }
         commandMount = ctx.anchors.mountShadowHost('titlebar-quick-pill', tbParent, {
           css: TITLEBAR_CSS,
           insertBefore: toggleBtn,

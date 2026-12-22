@@ -26,6 +26,7 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
   const [copied, setCopied] = useState<boolean | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const load = async (cat: 'all' | DiagnosticCategory) => {
     const seq = ++loadSeqRef.current;
@@ -36,12 +37,12 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         limit: 50,
         ...(cat !== 'all' ? { category: cat } : {}),
       });
-      if (seq === loadSeqRef.current) setSnap(res);
+      if (mountedRef.current && seq === loadSeqRef.current) setSnap(res);
     } catch (err) {
       // Keep last known snapshot on transient error, but surface why it is stale.
-      if (seq === loadSeqRef.current) setErrorMsg(err instanceof Error ? err.message : String(err));
+      if (mountedRef.current && seq === loadSeqRef.current) setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
+      if (mountedRef.current && seq === loadSeqRef.current) setLoading(false);
     }
   };
 
@@ -50,16 +51,18 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
   }, [category]);
 
   useEffect(() => () => {
+    mountedRef.current = false;
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
 
   const handleCopy = async () => {
     if (!snap) return;
     const ok = await copyStudioText(JSON.stringify(snap, null, 2));
+    if (!mountedRef.current) return;
     if (!ok) { setCopied(false); return; }
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     setCopied(true);
-    copyTimerRef.current = setTimeout(() => { copyTimerRef.current = null; setCopied(null); }, 2000);
+    copyTimerRef.current = setTimeout(() => { copyTimerRef.current = null; if (mountedRef.current) setCopied(null); }, 2000);
   };
 
   const events = snap ? [...snap.events].reverse() : [];

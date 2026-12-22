@@ -6,7 +6,7 @@ import { type PowerServices } from '@agy-oasis/power-services';
 import { TargetManager, type RpcRegistry } from '@agy-oasis/host-bridge';
 import {
   computeSparklineSeries, readConversationOverview, readGitWorkspaceState,
-  type FocusChronometer, type OfficialQuotaService, type SafetyMonitor, type TelemetryAggregator,
+  type ExchangeRateCache, type FocusChronometer, type OfficialQuotaService, type SafetyMonitor, type TelemetryAggregator,
 } from '@agy-oasis/telemetry';
 import { beginStageGitBatch } from './stage-git.js';
 import { buildConversations } from './rpc/session-metrics.js';
@@ -51,7 +51,7 @@ function collectEntitySpriteMap(
 
   const out: Record<string, Record<string, string>> = {};
   for (const id of selectedIds) {
-    const poses = packs.readEntityPackDataUris(id);
+    const poses = packs.readEntityPackDataUris(id, { skipReload: true });
     if (!poses.idle) continue;
     const speciesKey = id.startsWith('prismpet-') ? id.slice('prismpet-'.length) : id;
     out[speciesKey] = poses;
@@ -65,16 +65,9 @@ function collectEntitySpriteMap(
 }
 
 export interface StagePayloadDeps {
-  paths: OasisPaths;
-  db: OasisDb;
-  settings: SettingsStore;
-  packs: PackManager;
-  aggregator: TelemetryAggregator;
-  quotaService: OfficialQuotaService;
-  marketBridge?: MarketBridge;
-  focusChronometer: FocusChronometer;
-  hookReceiver: HookReceiver;
-  audioBridge: NativeAudioCompanionBridge;
+  paths: OasisPaths; db: OasisDb; settings: SettingsStore; packs: PackManager;
+  aggregator: TelemetryAggregator; quotaService: OfficialQuotaService; marketBridge?: MarketBridge;
+  focusChronometer: FocusChronometer; hookReceiver: HookReceiver; audioBridge: NativeAudioCompanionBridge;
   getWorkspaceRoots: () => string[];
 }
 
@@ -174,14 +167,20 @@ function resolveActiveCustomCss(theme: OasisConfig['theme'], paths: OasisPaths):
   return loaded.fallback ? '' : loaded.css;
 }
 
+const lastSwarmThemeByTm = new WeakMap<TargetManager, string>();
+
 export async function broadcastSwarmTheme(
   targetManager: TargetManager,
   settings: SettingsStore,
   paths: OasisPaths,
 ): Promise<void> {
-  if (targetManager.getHealth().connectedSwarms <= 0) return;
+  const connected = targetManager.getHealth().connectedSwarms;
+  if (connected <= 0) return;
   const cfg = settings.getConfig();
   const customCss = resolveActiveCustomCss(cfg.theme, paths);
+  const key = `${connected}|${JSON.stringify(cfg.theme)}|${customCss}`;
+  if (lastSwarmThemeByTm.get(targetManager) === key) return;
+  lastSwarmThemeByTm.set(targetManager, key);
   await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss), 'swarm');
 }
 
@@ -230,9 +229,9 @@ async function dispatchStageSyncOnce(
 
 export interface BackgroundLoopDeps {
   settings: SettingsStore; power?: PowerServices; aggregator: TelemetryAggregator;
-  focusChronometer: FocusChronometer; quotaService: OfficialQuotaService; marketBridge?: MarketBridge;
-  safetyMonitor: SafetyMonitor; audioBridge: NativeAudioCompanionBridge; diagnostics?: DiagnosticsRing;
-  onTick: () => void; onStageOnly: () => void; isClosing?: () => boolean;
+  focusChronometer: FocusChronometer; quotaService: OfficialQuotaService; fxCache?: ExchangeRateCache;
+  marketBridge?: MarketBridge; safetyMonitor: SafetyMonitor; audioBridge: NativeAudioCompanionBridge;
+  diagnostics?: DiagnosticsRing; onTick: () => void; onStageOnly: () => void; isClosing?: () => boolean;
 }
 
 export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType<typeof setInterval> {
@@ -290,7 +289,8 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         }
       })
       .catch(() => {});
-    if (telemetry.enabled && telemetry.trackSafetyLogs) void deps.safetyMonitor.readStats().catch(() => {});
+    if (telemetry.enabled && telemetry.trackSafetyLogs) void deps.safetyMonitor.readStats({ includeCli: telemetry.includeCli }).catch(() => {});
+    if (telemetry.enabled && deps.fxCache?.isStale()) void deps.fxCache.refresh().catch(() => {});
     if (telemetry.enabled && telemetry.marketTickerEnabled && deps.marketBridge) {
       const prevMarketAt = deps.marketBridge.getLatest().updatedAt;
       void deps.marketBridge.refreshIfNeeded().then((m) => { if (!deps.isClosing?.() && m.updatedAt !== prevMarketAt) deps.onTick(); }).catch(() => {});

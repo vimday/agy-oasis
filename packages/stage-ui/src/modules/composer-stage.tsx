@@ -58,6 +58,8 @@ export function createComposerStageModule(
   let lastCtx: StageRuntimeContext | null = null;
   let leftMarginPx = 0;
   let rightMarginPx = 0;
+  let lastAlignKey = '';
+  let lastCardW = 0, lastCardH = 0, lastCardR = 16;
 
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
@@ -84,14 +86,25 @@ export function createComposerStageModule(
     livingStage?.dispose(); livingStage = null;
     ringCtrl?.dispose(); ringCtrl = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
+    lastAlignKey = ''; lastCardW = 0; lastCardH = 0;
     mountHandle?.dispose(); mountHandle = null;
+  };
+
+  const syncBeamCanvasGeometry = () => {
+    if (!beamEngine || !beamCanvas || !lastCardW || !lastCardH) return;
+    const pad = beamEngine.getPadPx();
+    beamCanvas.style.top = `${-pad}px`;
+    beamCanvas.style.left = `${-pad}px`;
+    beamCanvas.style.width = `${lastCardW + pad * 2}px`;
+    beamCanvas.style.height = `${lastCardH + pad * 2}px`;
+    beamEngine.update({ width: lastCardW, height: lastCardH, radius: lastCardR });
   };
 
   const alignOverlayToCard = (card: HTMLElement, ctx: StageRuntimeContext) => {
     if (!mountHandle) return;
     const parent = ctx.anchors.findUnclippedOverlayHost(card);
     if (ctx.win.getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
-    if (mountHandle.host.parentElement !== parent) parent.appendChild(mountHandle.host);
+    if (mountHandle.host.parentElement !== parent) { parent.appendChild(mountHandle.host); lastAlignKey = ''; }
 
     const cr = card.getBoundingClientRect();
     const cb = (mountHandle.host.offsetParent as HTMLElement | null) ?? parent;
@@ -105,24 +118,22 @@ export function createComposerStageModule(
 
     leftMarginPx = Math.max(0, Math.round(cr.left));
     rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
+    lastCardW = w; lastCardH = h; lastCardR = r;
 
-    const padX = Math.max(18, Math.round(r + 4));
-    mountHandle.host.style.top = `${top}px`;
-    mountHandle.host.style.left = `${left}px`;
-    mountHandle.host.style.width = `${w}px`;
-    mountHandle.host.style.height = `${h}px`;
-    mountHandle.host.style.setProperty('--oasis-piano-pad', `${padX}px`);
+    const alignKey = `${top}|${left}|${w}|${h}|${r}`;
+    if (alignKey !== lastAlignKey) {
+      lastAlignKey = alignKey;
+      const padX = Math.max(18, Math.round(r + 4));
+      mountHandle.host.style.top = `${top}px`;
+      mountHandle.host.style.left = `${left}px`;
+      mountHandle.host.style.width = `${w}px`;
+      mountHandle.host.style.height = `${h}px`;
+      mountHandle.host.style.setProperty('--oasis-piano-pad', `${padX}px`);
 
-    pianoEngine?.syncSize(w, padX);
-    ringCtrl?.resize(w + 4, h + 4, r + 1, true);
-    livingStage?.resize(w, h);
-    if (beamEngine && beamCanvas) {
-      const pad = beamEngine.getPadPx();
-      beamCanvas.style.top = `${-pad}px`;
-      beamCanvas.style.left = `${-pad}px`;
-      beamCanvas.style.width = `${w + pad * 2}px`;
-      beamCanvas.style.height = `${h + pad * 2}px`;
-      beamEngine.update({ width: w, height: h, radius: r });
+      pianoEngine?.syncSize(w, padX);
+      ringCtrl?.resize(w + 4, h + 4, r + 1, true);
+      livingStage?.resize(w, h);
+      syncBeamCanvasGeometry();
     }
     syncYieldState(card, ctx);
   };
@@ -167,13 +178,24 @@ export function createComposerStageModule(
       locale: ctx.getLocale?.() ?? s.config.locale.locale,
     });
 
-    beamEngine?.update({
-      active: s.config.theme.borderBeamEnabled && isWorking && !visSuppressed,
-      paletteKey: s.config.theme.borderBeamPalette,
-      speedScale: s.config.theme.borderBeamSpeed,
-      isDark,
-      accentRgb: hexToRgbUnit(orbCoreHex),
-    });
+    const wantBeam = s.config.theme.borderBeamEnabled && !visSuppressed;
+    if (wantBeam && beamCanvas && observedCard) {
+      if (!beamEngine) {
+        beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam');
+        beamEngine.attach(beamCanvas, observedCard);
+        syncBeamCanvasGeometry();
+      }
+      beamEngine.update({
+        active: isWorking,
+        paletteKey: s.config.theme.borderBeamPalette,
+        speedScale: s.config.theme.borderBeamSpeed,
+        isDark,
+        accentRgb: hexToRgbUnit(orbCoreHex),
+      });
+    } else if (beamEngine) {
+      beamEngine.detach();
+      beamEngine = null;
+    }
 
     if (ringCtrl) {
       ringCtrl.element.style.display = s.config.theme.perimeterRingEnabled && !visSuppressed ? '' : 'none';
@@ -269,8 +291,6 @@ export function createComposerStageModule(
         livingStage?.setTypingGaze(xRatio);
       },
     });
-    beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam');
-    beamEngine.attach(beamCanvas, card);
     alignOverlayToCard(card, ctx);
     syncEngines(ctx);
   };

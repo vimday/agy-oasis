@@ -48,6 +48,7 @@ export class ExchangeRateCache {
   private readonly fetcher: typeof fetch;
   private memory: FxRateCacheRecord | null = null;
   private inFlight: Promise<Record<string, number>> | null = null;
+  private lastAttemptAt = 0;
 
   constructor(options: { db?: OasisDb | null; ttlMs?: number; fetcher?: typeof fetch } = {}) {
     this.db = options.db ?? null;
@@ -86,7 +87,9 @@ export class ExchangeRateCache {
 
   async refresh(force = false): Promise<Record<string, number>> {
     if (!force && !this.isStale()) return this.getRates();
+    if (!force && this.lastAttemptAt && Date.now() - this.lastAttemptAt < 5 * 60_000) return this.getRates();
     if (this.inFlight) return this.inFlight;
+    this.lastAttemptAt = Date.now();
     const run = async (): Promise<Record<string, number>> => {
       for (const url of FX_SOURCES) {
         try {

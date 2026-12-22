@@ -279,10 +279,12 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     this.switching = true;
     const activeTarget = activeTargetForScope(this.scope);
     const slotTarget = vaultTargetForAccount(this.scope, target.id);
-    const previousActiveSecret = await this.vault.read(activeTarget);
-    const targetSecret = await this.vault.read(slotTarget);
+    let previousActiveSecret: Buffer | null = null;
+    let targetSecret: Buffer | null = null;
 
     try {
+      previousActiveSecret = await this.vault.read(activeTarget);
+      targetSecret = await this.vault.read(slotTarget);
       if (!targetSecret) {
         this.quarantineAccount(target.id, 'missing-vault-secret', target.credHash, target.refreshHash);
         this.deferredSwitch = null;

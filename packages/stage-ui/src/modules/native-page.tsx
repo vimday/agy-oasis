@@ -245,6 +245,7 @@ export function createNativePageModule(
     open = true;
     transport ??= createStageRpcTransport(lastCtx, { onMutated: () => scheduleRefresh() });
     if (!mountHandle || !mountHandle.host.isConnected) {
+      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
       mountHandle = lastCtx.anchors.mountShadowHost('native-page', lastCtx.doc.body, { css: NATIVE_PAGE_CSS });
     }
     if (!keyListener) {

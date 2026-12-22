@@ -24,6 +24,7 @@ export interface SnapshotBuilderDeps {
   hookReceiver: HookReceiver;
   aggregator?: TelemetryAggregator;
   focusChronometer?: FocusChronometer;
+  fxCache?: ExchangeRateCache;
   power?: PowerServices;
   audioBridge?: NativeAudioCompanionBridge;
   env?: NodeJS.ProcessEnv;
@@ -44,9 +45,9 @@ const TERRARIUM_LABELS = ['Sprouting Moss', 'Fern Alcove', 'Lantern Terrarium', 
 const PREVIEW_MIME: Record<string, string> = { '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const previewDataUriCache = new Map<string, { mtimeMs: number; dataUri: string }>();
 
-function resolvePackPreviewDataUri(packs: PackManager, packId: string, relPath: string): string | null {
+function resolvePackPreviewDataUri(packs: PackManager, rootDir: string, relPath: string): string | null {
   try {
-    const filePath = packs.resolvePackAssetFile(packId, relPath);
+    const filePath = packs.resolveAssetInRoot(rootDir, relPath);
     if (!filePath) return null;
     const mime = PREVIEW_MIME[extname(filePath).toLowerCase()];
     if (!mime) return null;
@@ -63,6 +64,23 @@ function resolvePackPreviewDataUri(packs: PackManager, packId: string, relPath: 
     previewDataUriCache.set(filePath, { mtimeMs: st.mtimeMs, dataUri });
     return dataUri;
   } catch { return null; }
+}
+
+export function buildDaemonHealth(deps: Pick<SnapshotBuilderDeps, 'paths' | 'hookReceiver' | 'getTargetManager' | 'startedAtMs' | 'baseDir'>): StudioSnapshot['health'] {
+  const cdpHealth = deps.getTargetManager()?.getHealth();
+  let dbSizeKb = 0;
+  try { dbSizeKb = Math.round(statSync(deps.paths.dbPath).size / 1024); } catch {}
+  return {
+    version: OASIS_PROTOCOL_VERSION,
+    daemonPid: process.pid,
+    uptimeSec: Math.round((Date.now() - deps.startedAtMs) / 1000),
+    cdpConnected: Boolean(cdpHealth?.connectedHubs),
+    cdpHubs: cdpHealth?.connectedHubs ?? 0,
+    scopeMode: cdpHealth?.scopeMode ?? 'degraded-sidecar-only',
+    nativeHookAvailable: existsSync(join(deps.baseDir, '../../bin', process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook')),
+    dbSizeKb,
+    spoolPending: deps.hookReceiver.getSpoolPendingCount(),
+  };
 }
 
 export function mapVoice(engine: string): AcousticVoice {
@@ -154,9 +172,6 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const quotaSnap = telemetryEnabled ? deps.getQuotaSnapshot?.() ?? null : null;
   const metricsList = telemetryEnabled ? deps.aggregator?.toConversationMetricsList() ?? [] : [];
   const allWorkers = telemetryEnabled ? deps.db.listExternalWorkers() : [];
-
-  let dbSizeKb = 0;
-  try { dbSizeKb = Math.round(statSync(deps.paths.dbPath).size / 1024); } catch {}
   const recentOfficeFiles = deps.recentOfficeFiles ? [...deps.recentOfficeFiles].slice(0, 12) : [];
 
   const { primaryMode, sessions } = buildStudioSessions({
@@ -173,7 +188,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     ...buildStudioModePatch(cfg, deps.audioBridge),
     telemetryEnabled, focusEnabled,
     currency: cfg.telemetry.currency,
-    fxRates: new ExchangeRateCache({ db: deps.db }).getRates(),
+    fxRates: (deps.fxCache ?? new ExchangeRateCache({ db: deps.db })).getRates(),
     language: cfg.locale.locale,
     translateHostUi: cfg.locale.translateHostUi,
     hudShowCache: cfg.telemetry.hudShowCache !== false,
@@ -233,27 +248,22 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     },
     ...buildStudioThemePatch(cfg, deps.paths),
     hostAppearance: deps.getHostAppearance?.() ?? null,
-    packs: deps.packs.listSummaries().map((p) => {
+    packs: deps.packs.listLoadedEntries().map(({ summary: p, pack, rootDir }) => {
       let previewAssetUrl: string | undefined;
       let description: string | undefined;
-      if (p.kind === 'entity') {
-        const loaded = deps.packs.getPack<EntityPack>('entity', p.id);
-        description = loaded?.pack.meta.description;
-        const sprite = loaded?.pack.states?.idle?.sprite ?? Object.values(loaded?.pack.states ?? {})[0]?.sprite;
+      if (p.kind === 'entity' && pack) {
+        const ep = pack as EntityPack;
+        description = ep.meta.description;
+        const sprite = ep.states?.idle?.sprite ?? Object.values(ep.states ?? {})[0]?.sprite;
         if (sprite) {
           previewAssetUrl =
-            resolvePackPreviewDataUri(deps.packs, p.id, sprite) ??
+            resolvePackPreviewDataUri(deps.packs, rootDir, sprite) ??
             `/api/packs/assets/${encodeURIComponent(p.id)}/${sprite}`;
         }
       }
       return {
-        id: p.id,
-        kind: p.kind,
-        name: p.name,
-        version: p.version,
-        enabled: deps.packs.isPackEnabled(p.id),
-        ...(description ? { description } : {}),
-        ...(previewAssetUrl ? { previewAssetUrl } : {}),
+        id: p.id, kind: p.kind, name: p.name, version: p.version, enabled: deps.packs.isPackEnabled(p.id),
+        ...(description ? { description } : {}), ...(previewAssetUrl ? { previewAssetUrl } : {}),
       };
     }),
     rules: listStudioRules(deps.packs),
@@ -333,16 +343,6 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       localHtmlEnabled: true,
       recentFiles: recentOfficeFiles,
     },
-    health: {
-      version: OASIS_PROTOCOL_VERSION,
-      daemonPid: process.pid,
-      uptimeSec: Math.round((Date.now() - deps.startedAtMs) / 1000),
-      cdpConnected: Boolean(cdpHealth?.connectedHubs),
-      cdpHubs: cdpHealth?.connectedHubs ?? 0,
-      scopeMode: cdpHealth?.scopeMode ?? 'degraded-sidecar-only',
-      nativeHookAvailable: existsSync(join(deps.baseDir, '../../bin', process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook')),
-      dbSizeKb,
-      spoolPending: deps.hookReceiver.getSpoolPendingCount(),
-    },
+    health: buildDaemonHealth(deps),
   };
 }

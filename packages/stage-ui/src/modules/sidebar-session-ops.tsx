@@ -75,6 +75,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
   const pruneDetached = () => {
     for (const el of decoratedPrefixEls) if (!el.isConnected) decoratedPrefixEls.delete(el);
     for (const bar of turnActionBars) if (!bar.isConnected) turnActionBars.delete(bar);
+    beamCtrl?.pruneDisconnected();
   };
 
   const syncSidebarRows = (ctx: StageRuntimeContext) => {
@@ -250,13 +251,19 @@ export function createSidebarSessionOpsModule(): StageHostModule {
             stepEl,
             conversationId: cid,
             turnNumber,
-          }).then((res) => {
-            busyForkTurns.delete(turnKey);
-            btn.disabled = false;
-            btn.replaceChildren(buildActionIconSvg(liveCtx.doc, 'fork'));
-            if (res.ok) liveCtx.toast(liveCtx.t('oasis.toast.forkedConversation'), 'success');
-            else liveCtx.toast(res.error || liveCtx.t('oasis.toast.forkFailed'), 'error');
-          });
+          })
+            .then((res) => {
+              if (res.ok) liveCtx.toast(liveCtx.t('oasis.toast.forkedConversation'), 'success');
+              else liveCtx.toast(res.error || liveCtx.t('oasis.toast.forkFailed'), 'error');
+            })
+            .catch((err) => {
+              liveCtx.toast(err instanceof Error ? err.message : liveCtx.t('oasis.toast.forkFailed'), 'error');
+            })
+            .finally(() => {
+              busyForkTurns.delete(turnKey);
+              btn.disabled = false;
+              btn.replaceChildren(buildActionIconSvg(liveCtx.doc, 'fork'));
+            });
         }),
       );
 

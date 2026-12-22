@@ -54,7 +54,8 @@ export class WebGLBorderBeamEngine {
   private phase = 0.62;
   private fade = 0;
   private colorCount = 0;
-  private uploadedSig = '';
+  private uniformsDirty = true;
+  private lastDpr = 0;
   private onFallbackChange?: (fallback: boolean) => void;
 
   constructor(clock: OasisMotionClock, id = 'oasis-border-beam', onFallbackChange?: (fallback: boolean) => void) {
@@ -67,7 +68,7 @@ export class WebGLBorderBeamEngine {
     this.detach();
     this.canvas = canvas;
     this.glFailed = false;
-    this.uploadedSig = '';
+    this.uniformsDirty = true;
     this.glState = this.initGl(canvas);
     if (!this.glState) {
       this.glFailed = true;
@@ -101,12 +102,14 @@ export class WebGLBorderBeamEngine {
     }
     this.glState = null;
     this.canvas = null;
-    this.uploadedSig = '';
+    this.uniformsDirty = true;
+    this.lastDpr = 0;
     this.fade = 0;
   }
 
   update(patch: Partial<BorderBeamConfig>): void {
     this.config = { ...this.config, ...patch };
+    this.uniformsDirty = true;
     if (!this.glFailed && (this.config.active || this.fade > 0.001) && this.config.width >= 20 && this.config.height >= 20) {
       this.clock.wake(this.subId);
     }
@@ -149,25 +152,18 @@ export class WebGLBorderBeamEngine {
       this.canvas.width = pxW;
       this.canvas.height = pxH;
       gl.viewport(0, 0, pxW, pxH);
-      this.uploadedSig = '';
+      this.uniformsDirty = true;
     }
 
-    const isDark = Boolean(this.config.isDark);
-    const colors = resolveBeamColors(this.config.paletteKey, this.config.quotaTone, this.config.accentRgb);
-    const nextCount = Math.min(8, colors.length);
-    let paletteSig = `${nextCount}`;
-    for (let i = 0; i < nextCount; i++) {
-      for (let c = 0; c < 4; c++) {
-        const val = Math.fround(colors[i][c] ?? 1);
-        this.flatColors[i * 4 + c] = val;
-        paletteSig += `,${val}`;
-      }
-    }
-    this.colorCount = nextCount;
-
-    const sig = `${pxW}|${pxH}|${dpr}|${this.config.width}|${this.config.height}|${this.config.radius}|${pad}|${isDark ? 1 : 0}|${thickness}|${paletteSig}`;
     gl.useProgram(prog);
-    if (sig !== this.uploadedSig) {
+    if (this.uniformsDirty || dpr !== this.lastDpr) {
+      const isDark = Boolean(this.config.isDark);
+      const colors = resolveBeamColors(this.config.paletteKey, this.config.quotaTone, this.config.accentRgb);
+      const nextCount = Math.min(8, colors.length);
+      for (let i = 0; i < nextCount; i++) {
+        for (let c = 0; c < 4; c++) this.flatColors[i * 4 + c] = Math.fround(colors[i][c] ?? 1);
+      }
+      this.colorCount = nextCount;
       gl.uniform2f(loc.res, pxW, pxH);
       gl.uniform1f(loc.dpr, dpr);
       gl.uniform2f(loc.size, this.config.width, this.config.height);
@@ -180,7 +176,8 @@ export class WebGLBorderBeamEngine {
       gl.uniform1f(loc.dark, isDark ? 1.0 : 0.0);
       gl.uniform4fv(loc.colors, this.flatColors);
       gl.uniform1i(loc.count, this.colorCount);
-      this.uploadedSig = sig;
+      this.lastDpr = dpr;
+      this.uniformsDirty = false;
     }
 
     const easedFade = this.fade * this.fade * (3 - 2 * this.fade);

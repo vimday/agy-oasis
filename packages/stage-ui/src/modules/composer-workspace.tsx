@@ -21,6 +21,8 @@ export function createComposerWorkspaceModule(
   let ghostText = '';
   let ghostConvId = '';
   let predictTimer: ReturnType<typeof setTimeout> | null = null;
+  let predictSeq = 0;
+  let disposed = false;
   let listenersBound = false;
 
   const shouldRun = (s: StageState) =>
@@ -45,6 +47,7 @@ export function createComposerWorkspaceModule(
       return;
     }
     if (!menuMount || !menuMount.host.isConnected) {
+      if (menuMount) { render(null, menuMount.container); menuMount.dispose(); }
       menuMount = ctx.anchors.mountShadowHost('git-branch-menu', ctx.doc.body, { css: GIT_MENU_CSS });
     }
     applyShadowScheme(menuMount.host, ctx.isDark());
@@ -67,19 +70,21 @@ export function createComposerWorkspaceModule(
           void ctx.bridge.rpc<{ ok?: boolean; error?: string; git?: GitWorkspaceState }>('git.switchBranch', { workspacePath: ws, branch })
             .then((res) => {
               switchingBranch = '';
+              if (disposed || !lastCtx) return;
               if (res?.ok !== false) {
-                if (res?.git) ctx.syncPartial({ git: res.git });
-                ctx.toast(ctx.t('oasis.toast.switchedToBranch', { branch }), 'success');
-                ctx.floating.close('gitBranchMenu');
+                if (res?.git) lastCtx.syncPartial({ git: res.git });
+                lastCtx.toast(lastCtx.t('oasis.toast.switchedToBranch', { branch }), 'success');
+                lastCtx.floating.close('gitBranchMenu');
               } else {
-                ctx.toast(res?.error || ctx.t('oasis.toast.failedToSwitchBranch', { branch }), 'error');
-                if (lastCtx) paintMenuPortal(lastCtx);
+                lastCtx.toast(res?.error || lastCtx.t('oasis.toast.failedToSwitchBranch', { branch }), 'error');
+                paintMenuPortal(lastCtx);
               }
             })
             .catch((err) => {
               switchingBranch = '';
-              ctx.toast(err instanceof Error ? err.message : ctx.t('oasis.toast.branchSwitchFailed'), 'error');
-              if (lastCtx) paintMenuPortal(lastCtx);
+              if (disposed || !lastCtx) return;
+              lastCtx.toast(err instanceof Error ? err.message : lastCtx.t('oasis.toast.branchSwitchFailed'), 'error');
+              paintMenuPortal(lastCtx);
             });
         }}
       />,
@@ -98,13 +103,14 @@ export function createComposerWorkspaceModule(
       void ctx.bridge.rpc<GitWorkspaceState | { git?: GitWorkspaceState }>('git.getState', { workspacePath: ws, includeBranches: true })
         .then((res) => {
           loadingBranches = false;
+          if (disposed || !lastCtx) return;
           const nextGit = res && 'git' in res && res.git ? res.git : (res as GitWorkspaceState | null);
-          if (nextGit && typeof nextGit.branch === 'string') ctx.syncPartial({ git: nextGit });
-          if (lastCtx && menuOpen) paintMenuPortal(lastCtx);
+          if (nextGit && typeof nextGit.branch === 'string') lastCtx.syncPartial({ git: nextGit });
+          if (menuOpen) paintMenuPortal(lastCtx);
         })
         .catch(() => {
           loadingBranches = false;
-          if (lastCtx && menuOpen) paintMenuPortal(lastCtx);
+          if (!disposed && lastCtx && menuOpen) paintMenuPortal(lastCtx);
         });
     } else {
       paint(ctx);
@@ -133,7 +139,7 @@ export function createComposerWorkspaceModule(
       });
     }
     if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== card.parentElement) {
-      mountHandle?.dispose();
+      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
       mountHandle = ctx.anchors.mountShadowHost('composer-workspace', card.parentElement, {
         css: WORKSPACE_CSS,
         insertBefore: card.nextSibling,
@@ -231,16 +237,19 @@ export function createComposerWorkspaceModule(
     const st = ctx.getState();
     if (!st.config.composer.intentPredictor && !st.config.ai.intentPredictorEnabled) return;
     if (predictTimer !== null) clearTimeout(predictTimer);
+    const seq = ++predictSeq;
     predictTimer = setTimeout(async () => {
       predictTimer = null;
       const cur = lastCtx;
-      if (!cur) return;
+      if (disposed || !cur || seq !== predictSeq) return;
       const draft = (editor.textContent || '').trim();
       const cid = cur.getState().activeConversation?.conversationId || '';
       if (draft.length < 12 || !cid) return;
       try {
         const res = await cur.bridge.rpc?.<{ suggestion?: string; confidence?: number }>('ai.predictIntent', { conversationId: cid, draft });
-        if (res?.suggestion && (res.confidence ?? 0) >= 0.45) { ghostText = res.suggestion; ghostConvId = cid; paint(cur); }
+        if (disposed || seq !== predictSeq || !lastCtx) return;
+        if (lastCtx.getState().activeConversation?.conversationId !== cid) return;
+        if (res?.suggestion && (res.confidence ?? 0) >= 0.45) { ghostText = res.suggestion; ghostConvId = cid; paint(lastCtx); }
       } catch {}
     }, 650);
   };
@@ -264,10 +273,11 @@ export function createComposerWorkspaceModule(
   return {
     id: 'composerWorkspace',
     shouldEnable: shouldRun,
-    mount(ctx) { lastCtx = ctx; registerPromptEnhance(enhancePrompt); bindListeners(ctx); paint(ctx); },
+    mount(ctx) { disposed = false; lastCtx = ctx; registerPromptEnhance(enhancePrompt); bindListeners(ctx); paint(ctx); },
     update(ctx) { lastCtx = ctx; paint(ctx); },
     onRemountCheck(ctx) { lastCtx = ctx; paint(ctx); },
     dispose() {
+      disposed = true; predictSeq += 1;
       if (predictTimer !== null) { clearTimeout(predictTimer); predictTimer = null; }
       registerPromptEnhance(null);
       unbindListeners(lastCtx);

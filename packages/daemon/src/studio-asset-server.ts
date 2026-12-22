@@ -32,6 +32,7 @@ export function servePublicStudioAsset(
     preloadJs: string;
     language: string;
     initialTheme?: { scheme?: 'dark' | 'light'; bg?: string; fg?: string };
+    getInitialTheme?: () => { scheme?: 'dark' | 'light'; bg?: string; fg?: string } | undefined;
     renderShellHtml: (cfg: {
       language: string; scriptSrc?: string; inlineScript?: string;
       initialScheme?: 'dark' | 'light'; initialBg?: string; initialFg?: string;
@@ -60,7 +61,8 @@ export function servePublicStudioAsset(
   }
   if (pathname === '/' || pathname === '/index.html') {
     const resolved = readMtimeCachedFile(bundleCandidates);
-    const themeKey = `${opts.initialTheme?.scheme ?? ''}|${opts.initialTheme?.bg ?? ''}|${opts.initialTheme?.fg ?? ''}`;
+    const theme = opts.getInitialTheme ? opts.getInitialTheme() : opts.initialTheme;
+    const themeKey = `${theme?.scheme ?? ''}|${theme?.bg ?? ''}|${theme?.fg ?? ''}`;
     const cacheKey = `${resolved.path}:${resolved.mtimeMs}:${opts.language}:${themeKey}`;
     const cached = studioHtmlCache.get(opts.language);
     let html: string;
@@ -69,9 +71,9 @@ export function servePublicStudioAsset(
     } else {
       html = opts.renderShellHtml({
         language: opts.language,
-        initialScheme: opts.initialTheme?.scheme,
-        initialBg: opts.initialTheme?.bg,
-        initialFg: opts.initialTheme?.fg,
+        initialScheme: theme?.scheme,
+        initialBg: theme?.bg,
+        initialFg: theme?.fg,
         ...(resolved.content ? { inlineScript: resolved.content } : { scriptSrc: '/studio-ui.js' }),
       });
       studioHtmlCache.set(opts.language, { key: cacheKey, html });

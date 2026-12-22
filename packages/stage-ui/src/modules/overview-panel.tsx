@@ -255,7 +255,7 @@ export function createOverviewPanelModule(): StageHostModule {
 
     if (customizeTrigger?.parentElement) {
       if (!pinMount || !pinMount.host.isConnected || pinMount.host.parentElement !== customizeTrigger.parentElement) {
-        pinMount?.dispose();
+        if (pinMount) { render(null, pinMount.container); pinMount.dispose(); }
         pinMount = ctx.anchors.mountShadowHost('overview-pin-btn', customizeTrigger.parentElement, {
           css: PIN_BTN_CSS,
           insertBefore: customizeTrigger,
@@ -292,7 +292,7 @@ export function createOverviewPanelModule(): StageHostModule {
         ? customizeTrigger.parentElement.nextSibling
         : contentHost.firstChild;
     if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== contentHost) {
-      mountHandle?.dispose();
+      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
       mountHandle = ctx.anchors.mountShadowHost('overview-panel', contentHost, {
         css: OVERVIEW_CSS,
         insertBefore: insertTarget,

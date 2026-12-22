@@ -173,7 +173,14 @@ export function decodeXmlEntities(text: string): string {
   });
 }
 
+const XML_ATTR_RE_CACHE = new Map<string, RegExp>();
+
 export function getXmlAttr(tag: string, name: string): string {
-  const m = tag.match(new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)')`));
+  let re = XML_ATTR_RE_CACHE.get(name);
+  if (!re) {
+    re = new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)')`);
+    XML_ATTR_RE_CACHE.set(name, re);
+  }
+  const m = tag.match(re);
   return m ? decodeXmlEntities(m[1] ?? m[2] ?? '') : '';
 }

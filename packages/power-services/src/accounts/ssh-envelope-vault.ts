@@ -53,6 +53,7 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
   private readonly envelopeDir: string;
   private readonly backing: CredentialVault;
   private readonly keyTarget: string;
+  private keyMutex: Promise<void> = Promise.resolve();
 
   constructor(envelopeDir: string, backingVault: CredentialVault, keyTarget = 'agy-oasis-secret:ssh-envelope-master') {
     this.envelopeDir = envelopeDir;
@@ -66,20 +67,28 @@ export class SshRemoteEnvelopeVault implements CredentialVault {
   }
 
   private async ensureKey(): Promise<Buffer> {
-    const existing = await this.backing.read(this.keyTarget);
-    if (existing && existing.length === 32) return existing;
-    if (existing) {
-      const parsed = Buffer.from(existing.toString('utf8').trim(), 'hex');
-      zeroBuffer(existing);
-      if (parsed.length === 32) return parsed;
+    const prev = this.keyMutex;
+    let release!: () => void;
+    this.keyMutex = new Promise<void>((r) => { release = r; });
+    await prev;
+    try {
+      const existing = await this.backing.read(this.keyTarget);
+      if (existing && existing.length === 32) return existing;
+      if (existing) {
+        const parsed = Buffer.from(existing.toString('utf8').trim(), 'hex');
+        zeroBuffer(existing);
+        if (parsed.length === 32) return parsed;
+      }
+      const key = randomBytes(32);
+      const writeRes = await this.backing.write(this.keyTarget, key.toString('hex'));
+      if (!writeRes.ok) {
+        zeroBuffer(key);
+        throw new Error(writeRes.error || 'Unable to persist SSH envelope master key');
+      }
+      return key;
+    } finally {
+      release();
     }
-    const key = randomBytes(32);
-    const writeRes = await this.backing.write(this.keyTarget, key.toString('hex'));
-    if (!writeRes.ok) {
-      zeroBuffer(key);
-      throw new Error(writeRes.error || 'Unable to persist SSH envelope master key');
-    }
-    return key;
   }
 
   async read(target: string): Promise<Buffer | null> {

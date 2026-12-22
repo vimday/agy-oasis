@@ -8,6 +8,9 @@ import {
   marketDisplayLabel,
   normalizeMarketSymbol,
   normalizeMarketSymbols,
+  pinMarketSymbol,
+  quoteDirection as protocolQuoteDirection,
+  toggleMarketSymbol,
   type MarketQuote,
   type MarketSnapshot,
 } from '@agy-oasis/protocol';
@@ -41,13 +44,14 @@ const MARKET_POP_CSS = `${CTX_POP_CSS}
 .oasis-mkt-chip[data-on="1"]{background:color-mix(in srgb,var(--primary,var(--oasis-accent)) 18%,transparent);border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 45%,transparent);color:var(--primary,var(--oasis-accent));font-weight:600}
 .oasis-mkt-add{display:flex;gap:5px}
 .oasis-mkt-add input{flex:1;min-width:0;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:11px;outline:none}
+.oasis-mkt-add input:focus-visible{border-color:var(--primary,var(--oasis-accent));box-shadow:0 0 0 2px color-mix(in srgb,var(--primary,var(--oasis-accent)) 28%,transparent)}
 .oasis-mkt-add button{height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:10.5px;font-weight:600;cursor:pointer}
 .oasis-mkt-hint{font-size:10px;color:var(--oasis-muted)}
 `;
 
 export function quoteDirection(pct: number | null | undefined): 'up' | 'dn' | 'flat' {
-  if (pct === null || pct === undefined || !Number.isFinite(pct) || Math.abs(pct) < 0.005) return 'flat';
-  return pct > 0 ? 'up' : 'dn';
+  const dir = protocolQuoteDirection(pct);
+  return dir === 'down' ? 'dn' : dir;
 }
 
 export function FooterMarketPill({
@@ -99,26 +103,36 @@ export interface FooterMarketController {
 export function createFooterMarketController(): FooterMarketController {
   let open = false;
   let refreshing = false;
+  let refreshQueued = false;
+  let disposed = false;
   let customDraft = '';
   let popMount: ShadowMountHandle | null = null;
   let anchorBtn: HTMLButtonElement | null = null;
   let unreg: (() => void) | null = null;
   let lastCtx: StageRuntimeContext | null = null;
+  let lastFallbackHost: HTMLElement | null = null;
 
   const disposePortal = () => {
     if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
   };
 
   const refreshQuotes = async (ctx: StageRuntimeContext, fallbackHost: HTMLElement | null) => {
-    if (refreshing) return;
+    lastCtx = ctx;
+    lastFallbackHost = fallbackHost;
+    if (refreshing) { refreshQueued = true; return; }
     refreshing = true;
     paintPortal(ctx, fallbackHost);
     try {
       const snap = await ctx.bridge.rpc?.<MarketSnapshot>('telemetry.getMarket', { forceRefresh: true });
-      if (snap && Array.isArray(snap.items)) ctx.syncPartial({ market: snap });
+      if (!disposed && snap && Array.isArray(snap.items)) ctx.syncPartial({ market: snap });
     } catch {}
     refreshing = false;
-    if (lastCtx) paintPortal(lastCtx, fallbackHost);
+    if (disposed) { refreshQueued = false; return; }
+    if (lastCtx) paintPortal(lastCtx, lastFallbackHost);
+    if (refreshQueued && lastCtx) {
+      refreshQueued = false;
+      void refreshQuotes(lastCtx, lastFallbackHost);
+    }
   };
 
   const updateSymbols = (ctx: StageRuntimeContext, nextSymbols: string[], fallbackHost: HTMLElement | null) => {
@@ -132,6 +146,7 @@ export function createFooterMarketController(): FooterMarketController {
     lastCtx = ctx;
     if (!open || !ctx.doc.body) { disposePortal(); return; }
     if (!popMount || !popMount.host.isConnected) {
+      disposePortal();
       popMount = ctx.anchors.mountShadowHost('market-ticker-popover', ctx.doc.body, { css: MARKET_POP_CSS });
     }
     applyShadowScheme(popMount.host, ctx.isDark());
@@ -147,13 +162,13 @@ export function createFooterMarketController(): FooterMarketController {
     const style = { left: `${pos.left}px`, ...(pos.bottom !== undefined ? { bottom: `${pos.bottom}px` } : { top: `${pos.top ?? 12}px` }), maxHeight: `${pos.maxHeight}px` };
 
     const toggleSymbol = (sym: string) => {
-      const has = activeSyms.includes(sym);
-      if (has && activeSyms.length <= 1) return;
-      updateSymbols(ctx, has ? activeSyms.filter((x) => x !== sym) : [...activeSyms, sym], fallbackHost);
+      const next = toggleMarketSymbol(activeSyms, sym);
+      if (next.length === activeSyms.length && next.every((v, i) => v === activeSyms[i])) return;
+      updateSymbols(ctx, next, fallbackHost);
     };
     const pinSymbol = (sym: string) => {
       if (activeSyms[0] === sym) return;
-      updateSymbols(ctx, [sym, ...activeSyms.filter((x) => x !== sym)], fallbackHost);
+      updateSymbols(ctx, pinMarketSymbol(activeSyms, sym), fallbackHost);
     };
     const submitCustom = (e: Event) => {
       e.preventDefault();
@@ -213,6 +228,7 @@ export function createFooterMarketController(): FooterMarketController {
     isOpen: () => open,
     setAnchor: (el) => { anchorBtn = el; },
     ensureRegistered(ctx, fallbackHost, onPaintParent) {
+      disposed = false;
       if (unreg) return;
       unreg = ctx.floating.register({
         id: 'marketTicker',
@@ -238,7 +254,8 @@ export function createFooterMarketController(): FooterMarketController {
     paintPortal,
     close(ctx) { if (open) ctx.floating.close('marketTicker'); },
     dispose() {
-      unreg?.(); unreg = null; open = false; refreshing = false; anchorBtn = null; lastCtx = null;
+      disposed = true; refreshQueued = false;
+      unreg?.(); unreg = null; open = false; refreshing = false; anchorBtn = null; lastCtx = null; lastFallbackHost = null;
       disposePortal();
     },
   };

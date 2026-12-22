@@ -107,6 +107,7 @@ export class SshRemoteManager {
       if (this.sessions.get(key) === session) this.sessions.delete(key);
     };
 
+    child.stdin?.on('error', (err) => failAll(err));
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => {
       stdoutBuf += chunk;

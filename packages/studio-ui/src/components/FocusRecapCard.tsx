@@ -8,15 +8,17 @@ export function FocusRecapCard({ snapshot, t }: { snapshot: StudioSnapshot; t: T
   const [copied, setCopied] = useState<boolean | null>(null);
   const [expanded, setExpanded] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mountedRef = useRef(true);
   const markdown = useMemo(() => studioRecap(snapshot), [snapshot]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => { mountedRef.current = false; clearTimeout(timer.current); }, []);
 
   const copy = async () => {
     const ok = await copyStudioText(markdown);
+    if (!mountedRef.current) return;
     setCopied(ok);
     clearTimeout(timer.current);
     if (!ok) setExpanded(true);
-    else timer.current = setTimeout(() => setCopied(null), 2000);
+    else timer.current = setTimeout(() => { if (mountedRef.current) setCopied(null); }, 2000);
   };
   return (
     <section class="oasis-card">

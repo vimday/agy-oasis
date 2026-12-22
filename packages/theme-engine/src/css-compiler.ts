@@ -226,7 +226,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   if (typeof options.fontSizePx === 'number' && Number.isFinite(options.fontSizePx)) {
     fontRules.push(`  font-size: ${clamp(Math.round(options.fontSizePx), 11, 20)}px !important;`);
   }
-  if (options.fontWeightScale && options.fontWeightScale !== 1) {
+  if (tokens.typography.baseWeight !== 400 || (options.fontWeightScale && options.fontWeightScale !== 1)) {
     fontRules.push(`  font-weight: var(--oasis-weight-base);`);
   }
 
@@ -309,7 +309,6 @@ export function compileFromThemeConfig(
     compactLayout: config.params.compactLayout,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,
     fontFamily: config.params.fontFamily || undefined,
-    fontWeightScale: config.params.fontWeightScale,
     customCss: options.customCss
   });
   return { ...compiled, seed };

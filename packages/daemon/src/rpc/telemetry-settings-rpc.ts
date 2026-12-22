@@ -51,6 +51,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   const emptySafety = { totalSafetyBlocks: 0, rateLimit429Count: 0, last429At: null, lastSafetyBlockAt: null, recentEvents: [] };
   const emptyFocus = (goalMinutes: number, date?: string) =>
     FocusJournalStatsSchema.parse({ goalMinutes, date: date ?? formatLocalDateKey() });
+  const getFxRate = (currency: string) => (deps.fxCache ?? new ExchangeRateCache({ db: deps.db })).getRate(currency);
   // 1. Telemetry (7 RPCs)
   registerTypedRpc(registry, 'telemetry.getSnapshot', async ({ conversationId }): Promise<TelemetrySnapshot> => {
     const cfg = deps.settings.getConfig();
@@ -60,11 +61,11 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     const now = new Date();
     const usageReqs = enabled ? deps.db.queryRequestEvents({ startMs: +now - 7 * 86_400_000, endMs: +now, includeCli, includeAcp }) : [];
     const usage = buildUsageSummary(usageReqs, {
-      window: '7d', nowMs: +now, currency: cfg.telemetry.currency, fxRate: new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency),
+      window: '7d', nowMs: +now, currency: cfg.telemetry.currency, fxRate: getFxRate(cfg.telemetry.currency),
     });
     const rows = enabled && focusChronometer ? deps.db.listFocusDaily() : [];
     const heatmap = rows.length ? buildFocusHeatmap(rows, now) : [];
-    const safety = enabled && trackSafetyLogs ? await deps.safetyMonitor.readStats().catch(() => emptySafety) : emptySafety;
+    const safety = enabled && trackSafetyLogs ? await deps.safetyMonitor.readStats({ includeCli }).catch(() => emptySafety) : emptySafety;
     return {
       tsMs: Date.now(),
       activeConversationId: active?.conversationId ?? null,
@@ -83,7 +84,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     const { start, end } = dateRange(window);
     const { enabled, includeCli, includeAcp } = cfg.telemetry;
     const reqs = enabled ? deps.db.queryRequestEvents({ startMs: start, endMs: end, includeCli, includeAcp }) : [];
-    const fxRate = new ExchangeRateCache({ db: deps.db }).getRate(cfg.telemetry.currency);
+    const fxRate = getFxRate(cfg.telemetry.currency);
     return buildUsageSummary(reqs, { window, currency: cfg.telemetry.currency, fxRate, nowMs: end });
   });
 
@@ -142,8 +143,8 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   });
 
   registerTypedRpc(registry, 'telemetry.getSafety', () => {
-    const { enabled, trackSafetyLogs } = deps.settings.getConfig().telemetry;
-    return enabled && trackSafetyLogs ? deps.safetyMonitor.readStats() : emptySafety;
+    const { enabled, trackSafetyLogs, includeCli } = deps.settings.getConfig().telemetry;
+    return enabled && trackSafetyLogs ? deps.safetyMonitor.readStats({ includeCli }) : emptySafety;
   });
   registerTypedRpc(registry, 'telemetry.getFocusJournal', ({ date }) => {
     const cfg = deps.settings.getConfig().telemetry;

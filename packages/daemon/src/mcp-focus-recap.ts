@@ -30,6 +30,7 @@ export function buildMcpFocusRecapResult(opts: {
   db: OasisDb;
   packs: PackManager;
   cfg: OasisConfig;
+  fxCache?: ExchangeRateCache;
   getLiveSessionCount?: () => number;
   getQuotaSnapshot?: () => QuotaSnapshot | null;
   getFocusStats?: () => FocusJournalStats;
@@ -52,7 +53,7 @@ export function buildMcpFocusRecapResult(opts: {
   const requests = db.queryRequestEvents({
     startMs: startDay.getTime(), endMs: Date.now(), includeCli: cfg.telemetry.includeCli, includeAcp: cfg.telemetry.includeAcp,
   });
-  const fxRate = new ExchangeRateCache({ db }).getRate(cfg.telemetry.currency);
+  const fxRate = (opts.fxCache ?? new ExchangeRateCache({ db })).getRate(cfg.telemetry.currency);
   const usage = buildUsageSummary(requests, { window: 'all', currency: cfg.telemetry.currency, fxRate });
   const totalSeconds = rows.reduce((s, r) => s + r.activeSeconds, 0);
   const totalTurns = rows.reduce((s, r) => s + r.turns, 0);

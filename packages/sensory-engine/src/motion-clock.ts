@@ -9,30 +9,15 @@ const BLUR_THROTTLE_MS = 50;
 
 export type MotionFrameCallback = (nowMs: number, dtMs: number) => boolean | void;
 
-export interface MotionSubscriberOptions {
-  target?: Element | null;
-  pauseOnBlur?: boolean;
-  onVisibilityChange?: (visible: boolean) => void;
-}
+export interface MotionSubscriberOptions { target?: Element | null; pauseOnBlur?: boolean; onVisibilityChange?: (visible: boolean) => void; }
 
 interface SubscriberEntry {
-  id: string;
-  callback: MotionFrameCallback;
-  target: Element | null;
-  pauseOnBlur: boolean;
-  onVisibilityChange?: (visible: boolean) => void;
-  inViewport: boolean;
-  active: boolean;
-  lastTickMs: number;
+  id: string; callback: MotionFrameCallback; target: Element | null; pauseOnBlur: boolean;
+  onVisibilityChange?: (visible: boolean) => void; inViewport: boolean; active: boolean; lastTickMs: number;
 }
 
 export interface MotionClockDiagnostics {
-  running: boolean;
-  fpsCap: number;
-  activeSubscribers: number;
-  oneShotCount: number;
-  hidden: boolean;
-  focused: boolean;
+  running: boolean; fpsCap: number; activeSubscribers: number; oneShotCount: number; hidden: boolean; focused: boolean;
 }
 
 /**
@@ -184,7 +169,12 @@ export class OasisMotionClock {
   private canEntryRun(entry: SubscriberEntry, focused: boolean): boolean {
     if (!entry.active) return false;
     if (!isElementVisibleInViewport(entry.target, entry.inViewport, this.doc, this.win)) return false;
-    return focused || (!entry.pauseOnBlur && this.fpsCap === 0);
+    return focused || !entry.pauseOnBlur;
+  }
+
+  private effectiveInterval(focused: boolean): number {
+    const base = !focused && this.fpsCap === 0 ? BLUR_THROTTLE_MS : this.frameIntervalMs;
+    return this.win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? Math.max(base, 100) : base;
   }
 
   private hasRunnableWork(): boolean {
@@ -219,7 +209,7 @@ export class OasisMotionClock {
     if (!raf) return;
 
     const focused = this.isFocused();
-    const interval = !focused && this.fpsCap === 0 ? BLUR_THROTTLE_MS : this.frameIntervalMs;
+    const interval = this.effectiveInterval(focused);
     const remaining = interval > 0 && this.nextFrameAt !== null ? this.nextFrameAt - this.now() : 0;
     if (remaining > FRAME_REQUEST_LEAD_MS) {
       this.wakeTimer = setTimeout(() => {
@@ -236,7 +226,7 @@ export class OasisMotionClock {
     if (this.disposed || this.doc?.hidden) { this.nextFrameAt = null; return; }
 
     const focused = this.isFocused();
-    const interval = !focused && this.fpsCap === 0 ? BLUR_THROTTLE_MS : this.frameIntervalMs;
+    const interval = this.effectiveInterval(focused);
     if (interval > 0 && this.nextFrameAt !== null && nowMs + 0.5 < this.nextFrameAt) {
       this.scheduleNext();
       return;

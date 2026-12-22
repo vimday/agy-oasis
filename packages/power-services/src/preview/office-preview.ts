@@ -159,21 +159,26 @@ export function parseXlsxBuffer(
   const activeIdx = Math.min(sheets.length - 1, Math.max(0, Math.floor(options.sheetIndex ?? 0)));
   const sheetXml = files.get(sheets[activeIdx]!.path)?.toString('utf8') ?? '';
   const rows: string[][] = [];
-  for (const rowMatch of sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
+  const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+  const colRe = /^([A-Z]+)/i;
+  const inlineTRe = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
+  const cellVRe = /<v>([\s\S]*?)<\/v>/;
+  for (const rowMatch of sheetXml.matchAll(rowRe)) {
     const rowCells: string[] = [];
-    for (const cellMatch of rowMatch[1]!.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+    for (const cellMatch of rowMatch[1]!.matchAll(cellRe)) {
       const attrs = cellMatch[1]!;
       const body = cellMatch[2]!;
       const ref = getXmlAttr(`<c ${attrs}>`, 'r');
       const type = getXmlAttr(`<c ${attrs}>`, 't');
-      const colLetters = ref.match(/^([A-Z]+)/i)?.[1]?.toUpperCase();
+      const colLetters = ref.match(colRe)?.[1]?.toUpperCase();
       const colIdx = colLetters ? columnLettersToIndex(colLetters) : rowCells.length;
       if (colIdx >= MAX_PREVIEW_COLUMNS) continue;
       let val = '';
       if (type === 'inlineStr') {
-        val = [...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((t) => decodeXmlEntities(t[1]!)).join('');
+        val = [...body.matchAll(inlineTRe)].map((t) => decodeXmlEntities(t[1]!)).join('');
       } else {
-        const rawV = body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '';
+        const rawV = body.match(cellVRe)?.[1] ?? '';
         if (type === 's') val = sharedStrings[Number(rawV)] ?? '';
         else if (type === 'b') val = rawV === '1' ? 'TRUE' : 'FALSE';
         else val = decodeXmlEntities(rawV);

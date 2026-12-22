@@ -13,6 +13,7 @@ import type { VisualizerPulseEvent } from './types.js';
 
 const NODES = 64;
 const RATIOS: readonly [number, number][] = [[3, 2], [4, 3], [5, 4], [5, 3], [2, 1], [3, 4]];
+const ENV = Float32Array.from({ length: NODES }, (_, i) => Math.sin((i / (NODES - 1)) * Math.PI));
 
 interface MagPole { x: number; age: number; maxAge: number; strength: number; }
 
@@ -27,6 +28,7 @@ export class FerroStage implements InteractiveStageEngine {
   private readonly u = new Float32Array(NODES);
   private readonly v = new Float32Array(NODES);
   private readonly nextU = new Float32Array(NODES);
+  private readonly yPts = new Float32Array(NODES);
   private readonly poles: MagPole[] = [];
 
   setAiWorking(active: boolean, orbMode?: string): void {
@@ -157,14 +159,13 @@ export class FerroStage implements InteractiveStageEngine {
     }
 
     // 2. Glossy ferrofluid liquid meniscus with nonlinear magnetic peak sharpening
-    const pts: Array<{ x: number; y: number }> = [];
+    const invN = 1 / (NODES - 1);
     for (let i = 0; i < NODES; i++) {
-      const frac = i / (NODES - 1);
-      const env = Math.sin(frac * Math.PI); // clean zero fade at left & right borders
+      const frac = i * invN;
       const raw = Math.abs(this.u[i]!) + (this.aiWorking ? 0.06 * Math.abs(Math.sin(frac * 14 + this.phase * 1.4)) : 0);
       // Nonlinear sharpening creates authentic ferrofluid Rosensweig spikes!
-      const spike = Math.pow(Math.min(1.2, raw), 1.25) * 28 * env;
-      pts.push({ x: padX + frac * waveW, y: baseY - 2.2 - spike });
+      const spike = Math.pow(Math.min(1.2, raw), 1.25) * 28 * ENV[i]!;
+      this.yPts[i] = baseY - 2.2 - spike;
     }
 
     const fillGrad = ctx.createLinearGradient(0, baseY - 30, 0, baseY);
@@ -174,7 +175,7 @@ export class FerroStage implements InteractiveStageEngine {
     ctx.fillStyle = fillGrad;
     ctx.beginPath();
     ctx.moveTo(padX, baseY);
-    for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i]!.x, pts[i]!.y);
+    for (let i = 0; i < NODES; i++) ctx.lineTo(padX + i * invN * waveW, this.yPts[i]!);
     ctx.lineTo(padX + waveW, baseY);
     ctx.closePath();
     ctx.fill();
@@ -190,9 +191,10 @@ export class FerroStage implements InteractiveStageEngine {
     ctx.lineWidth = 1.55;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    for (let i = 0; i < pts.length; i++) {
-      if (i === 0) ctx.moveTo(pts[i]!.x, pts[i]!.y);
-      else ctx.lineTo(pts[i]!.x, pts[i]!.y);
+    for (let i = 0; i < NODES; i++) {
+      const px = padX + i * invN * waveW;
+      if (i === 0) ctx.moveTo(px, this.yPts[i]!);
+      else ctx.lineTo(px, this.yPts[i]!);
     }
     ctx.stroke();
 

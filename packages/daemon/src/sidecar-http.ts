@@ -45,7 +45,7 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
 
     const cfg = deps.settings.getConfig();
     const ap = deps.getHostAppearance();
-    const initialTheme = (() => {
+    const getInitialTheme = () => {
       if (cfg.theme.applyToHost) {
         const systemMode = cfg.theme.params.mode === 'auto' ? (ap?.isDark ? 'dark' : 'light') : cfg.theme.params.mode;
         const { tokens } = compileFromThemeConfig(cfg.theme, { systemMode });
@@ -57,14 +57,14 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
         bg: ap.vars?.['--background'],
         fg: ap.vars?.['--foreground'],
       };
-    })();
+    };
     if (
       servePublicStudioAsset(req.method, url.pathname, res, {
         baseDir: deps.baseDir,
         studioBundlePath: deps.studioBundlePath,
         preloadJs: deps.preloadJs,
         language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),
-        initialTheme,
+        getInitialTheme,
         renderShellHtml: renderStudioShellHtml,
       })
     ) return;

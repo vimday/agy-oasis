@@ -1,4 +1,4 @@
-import type { DiagnosticCategory, DiagnosticsSnapshot, OasisConfigPatch } from '@agy-oasis/protocol';
+import { normalizeMarketSymbols, type DiagnosticCategory, type DiagnosticsSnapshot, type OasisConfigPatch } from '@agy-oasis/protocol';
 import type {
   RuleEntry,
   SpreadsheetPreviewOpts,
@@ -91,7 +91,7 @@ function buildSettingsConfigPatch(body: Record<string, unknown>): Record<string,
       ...(typeof body.hudShowCompactButton === 'boolean' ? { hudShowCompactButton: body.hudShowCompactButton } : {}),
       ...(typeof body.marketTickerEnabled === 'boolean' ? { marketTickerEnabled: body.marketTickerEnabled } : {}),
       ...(typeof body.hudShowMarketTicker === 'boolean' ? { hudShowMarketTicker: body.hudShowMarketTicker } : {}),
-      ...(Array.isArray(body.marketTickerSymbols) ? { marketTickerSymbols: body.marketTickerSymbols.map(String) } : {}),
+      ...(Array.isArray(body.marketTickerSymbols) ? { marketTickerSymbols: normalizeMarketSymbols(body.marketTickerSymbols.map(String)) } : {}),
     };
   }
   if (typeof body.language === 'string' || typeof body.translateHostUi === 'boolean') {

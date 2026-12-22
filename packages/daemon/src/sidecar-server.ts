@@ -10,7 +10,7 @@ import {
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type { RpcRegistry, TargetManager } from '@agy-oasis/host-bridge';
 import { createPowerServices, type CredentialVault } from '@agy-oasis/power-services';
-import { FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggregator } from '@agy-oasis/telemetry';
+import { ExchangeRateCache, FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 import { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { buildDaemonDiagnosticsGauges, DiagnosticsRing } from './diagnostics-ring.js';
@@ -33,45 +33,28 @@ import {
 } from './sidecar-lifecycle.js';
 import { SidecarSseHub } from './sidecar-sse-hub.js';
 import { markHostBootstrapReady, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
-import { buildStudioModePatch, buildStudioSnapshot, buildStudioThemePatch } from './snapshot-builder.js';
+import {
+  buildDaemonHealth, buildStudioModePatch, buildStudioSnapshot, buildStudioThemePatch,
+} from './snapshot-builder.js';
 import { buildHookMoodExpression } from './stage-injector.js';
 
 export { verifySidecarToken };
 
 export interface SidecarServerOptions {
-  port?: number;
-  token?: string;
-  env?: OasisPathEnv & NodeJS.ProcessEnv;
-  enableCdp?: boolean;
-  enableUdp?: boolean;
-  enableTelemetryScan?: boolean;
-  enableBackgroundTimers?: boolean;
-  enableAutoBootstrap?: boolean;
-  enforceSingleton?: boolean;
-  onSuperseded?: () => void;
-  studioBundlePath?: string;
-  workspaceRoots?: string[];
+  port?: number; token?: string; env?: OasisPathEnv & NodeJS.ProcessEnv;
+  enableCdp?: boolean; enableUdp?: boolean; enableTelemetryScan?: boolean; enableBackgroundTimers?: boolean;
+  enableAutoBootstrap?: boolean; enforceSingleton?: boolean; onSuperseded?: () => void;
+  studioBundlePath?: string; workspaceRoots?: string[];
   officeRequestHandler?: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean> | boolean;
-  externalAdapter?: ExternalAgentAdapter;
-  vault?: CredentialVault;
+  externalAdapter?: ExternalAgentAdapter; vault?: CredentialVault;
   proxyProbe?: (url: string) => Promise<{ ok: boolean; latencyMs?: number; error?: string }>;
 }
 
 export interface RunningSidecarDaemon {
-  server: Server;
-  info: ServerInfo;
-  db: OasisDb;
-  settings: SettingsStore;
-  packs: PackManager;
-  rulesEngine: RulesEngine;
-  rpcRegistry: RpcRegistry;
-  hookReceiver: HookReceiver;
-  toolExecutor: OasisToolExecutor;
-  audioBridge: NativeAudioCompanionBridge;
-  diagnostics: DiagnosticsRing;
-  buildSnapshot: () => StudioSnapshot;
-  broadcastDiff: (patch: Partial<StudioSnapshot>) => void;
-  close: () => Promise<void>;
+  server: Server; info: ServerInfo; db: OasisDb; settings: SettingsStore; packs: PackManager;
+  rulesEngine: RulesEngine; rpcRegistry: RpcRegistry; hookReceiver: HookReceiver; toolExecutor: OasisToolExecutor;
+  audioBridge: NativeAudioCompanionBridge; diagnostics: DiagnosticsRing;
+  buildSnapshot: () => StudioSnapshot; broadcastDiff: (patch: Partial<StudioSnapshot>) => void; close: () => Promise<void>;
 }
 
 /**
@@ -104,7 +87,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; }).catch(() => {});
   void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); }).catch(() => {});
   const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
-  const marketBridge = createMarketBridge({ db, settings, power });
+  const fxCache = new ExchangeRateCache({ db }), marketBridge = createMarketBridge({ db, settings, power });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);
   const companionBin = [join(baseDir, '../../bin/OasisAudioCompanion'), join(baseDir, '../../../native/audio-macos/dist/OasisAudioCompanion')].find((p) => existsSync(p));
@@ -129,9 +112,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     opts.workspaceRoots?.length ? opts.workspaceRoots : clientWorkspaceRoots.length ? clientWorkspaceRoots : aggregator.listConversations().map((c) => c.workspacePath),
   );
 
+  const buildHealth = () => buildDaemonHealth({ paths, hookReceiver, getTargetManager: () => targetManager, startedAtMs, baseDir });
   const buildSnapshot = (): StudioSnapshot =>
     buildStudioSnapshot({
-      paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, power, audioBridge, env,
+      paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, fxCache, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
       getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
       getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy) !== startupProxyKey,
@@ -213,7 +197,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
 
   const rpcRegistry = createFullRpcRegistry({
-    paths, db, settings, packs, rulesEngine, power, aggregator, quotaService, marketBridge, safetyMonitor,
+    paths, db, settings, packs, rulesEngine, power, aggregator, quotaService, fxCache, marketBridge, safetyMonitor,
     focusChronometer, audioBridge, hookReceiver, htmlJail, diagnostics, getDiagnosticsGauges, officeHandles,
     startedAtMs, buildSnapshot: () => buildSnapshot() as unknown as Record<string, unknown>,
     setHasWebdavPassword: (h) => { hasWebdavPassword = h; },
@@ -231,7 +215,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
 
   const toolExecutor = new OasisToolExecutor({
-    db, settings, packs, rulesEngine,
+    db, settings, packs, rulesEngine, fxCache,
     getOwnerMode: () => 'sidecar',
     getLiveSessionCount: () => hookReceiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode) && !aggregator.isSubagent(s.conversationId)).length,
     getQuotaSnapshot: () => quotaService.getLatest(),
@@ -254,6 +238,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     stageTimer = initScanTimer = bootstrapTimer = null;
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
     if (walTimer) { clearInterval(walTimer); walTimer = null; }
+    officeHandles.clear();
     sseHub.close();
     const stopped = new Promise<void>((resolve) => {
       const timeout = setTimeout(() => server.closeAllConnections?.(), 350);
@@ -277,7 +262,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
-      buildSnapshot, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
+      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
       close, proxyProbe,
     },
@@ -328,6 +313,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
         diagnostics.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
       }
       void quotaService.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
+      if (fxCache.isStale()) void fxCache.refresh().then(() => scheduleBroadcastDiff()).catch(() => {});
       if (telemetry.marketTickerEnabled) void marketBridge.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
@@ -336,7 +322,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   }
   if (opts.enableBackgroundTimers) {
     bgTimer = startDaemonBackgroundLoops({
-      settings, power, aggregator, focusChronometer, quotaService, marketBridge, safetyMonitor, audioBridge, diagnostics,
+      settings, power, aggregator, focusChronometer, quotaService, fxCache, marketBridge, safetyMonitor, audioBridge, diagnostics,
       isClosing: () => closing,
       onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },

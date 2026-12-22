@@ -1,6 +1,7 @@
 import { RpcSchemaMap, type OasisPaths, type RpcMethodName, type RpcParams, type ServerInfo } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type {
+  ExchangeRateCache,
   FocusChronometer,
   OfficialQuotaService,
   SafetyMonitor,
@@ -37,6 +38,7 @@ export interface DaemonRpcDeps {
   power: PowerServices;
   aggregator: TelemetryAggregator;
   quotaService: OfficialQuotaService;
+  fxCache?: ExchangeRateCache;
   marketBridge?: MarketBridge;
   safetyMonitor: SafetyMonitor;
   focusChronometer: FocusChronometer;
@@ -74,9 +76,11 @@ export function registerTypedRpc<M extends RpcMethodName>(
   registry: RpcRegistry,
   method: M,
   handler: (params: RpcParams<M>, ctx: RpcContext) => Promise<unknown> | unknown,
+  opts?: { timeoutMs?: number },
 ): void {
   registry.register(method, {
     input: RpcSchemaMap[method].params,
     handler: handler as (params: unknown, ctx: RpcContext) => Promise<unknown> | unknown,
+    ...(opts?.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
   });
 }

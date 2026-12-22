@@ -297,16 +297,16 @@ export class LivingStageEngine {
     const wantMatrixAnim = visible && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting');
     this.matrix.syncActive(wantMatrixAnim, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
 
-    const wantBlink = visible && s.entityMode !== 'off' && (s.instrumentArchetype === 'kanso-origami' || (s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'));
+    const wantBlink = visible && s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'));
     if (wantBlink && this.blinkTimer === null) {
       this.blinkTimer = setTimeout(() => {
         this.blinkTimer = null;
         if (!this.state || this.doc.hidden) return;
-        this.blinking = true; this.renderActorAt(0, this.state, 'idle');
+        this.blinking = true; this.renderActorAt(0, this.state, this.poses[0] ?? 'idle');
         if (this.blinkRestoreTimer !== null) clearTimeout(this.blinkRestoreTimer);
         this.blinkRestoreTimer = setTimeout(() => {
           this.blinkRestoreTimer = null; this.blinking = false;
-          if (this.state && !this.disposed) { this.renderActorAt(0, this.state, 'idle'); this.syncBackgroundTimers(this.state); }
+          if (this.state && !this.disposed) { this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); this.syncBackgroundTimers(this.state); }
         }, 140);
       }, 4800);
     } else if (!wantBlink && this.blinkTimer !== null) { clearTimeout(this.blinkTimer); this.blinkTimer = null; }

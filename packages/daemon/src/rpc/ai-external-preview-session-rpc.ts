@@ -71,63 +71,64 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     return { ok: true };
   });
 
-  registerTypedRpc(registry, 'ai.translateThinking', async ({ text, targetLocale }) => {
+  registerTypedRpc(registry, 'ai.translateThinking', async ({ text, targetLocale }, ctx) => {
     const llm = resolveDefaultLlm();
     const res = await deps.power.aiAssist.translateThinking({
       text,
       targetLang: targetLocale,
       engine: llm && deps.settings.getConfig().ai.thinkingTranslatorMode === 'llm' ? 'ai' : 'free',
       provider: llm,
-    });
+    }, ctx.signal);
     return { translated: res.text, cached: res.cached };
-  });
+  }, { timeoutMs: 90_000 });
 
-  registerTypedRpc(registry, 'ai.translateTitle', async ({ title, targetLocale }) => {
+  registerTypedRpc(registry, 'ai.translateTitle', async ({ title, targetLocale }, ctx) => {
     const llm = resolveDefaultLlm();
     const res = await deps.power.aiAssist.translateTitle({
       title,
       targetLang: targetLocale,
       engine: llm ? 'ai' : 'free',
       provider: llm,
-    });
+    }, ctx.signal);
     return { translated: res.text, cached: res.cached };
-  });
+  }, { timeoutMs: 90_000 });
 
-  registerTypedRpc(registry, 'ai.predictIntent', async ({ draft }) => {
+  registerTypedRpc(registry, 'ai.predictIntent', async ({ draft }, ctx) => {
     const provider = resolveDefaultLlm();
     if (!provider) return { suggestion: '', confidence: 0 };
     const res = await deps.power.aiAssist.predictIntent({
       turns: [{ role: 'user', content: draft }],
       provider,
-    });
+    }, ctx.signal);
     return { suggestion: res.suggestion, confidence: res.suggestion ? 0.72 : 0 };
-  });
+  }, { timeoutMs: 90_000 });
 
-  registerTypedRpc(registry, 'ai.enhancePrompt', async ({ prompt, workspacePath }) => {
+  registerTypedRpc(registry, 'ai.enhancePrompt', async ({ prompt, workspacePath }, ctx) => {
     const provider = resolveDefaultLlm();
     if (!provider) return { enhanced: prompt };
     const res = await deps.power.aiAssist.enhancePrompt({
       draft: prompt,
       workspacePath: workspacePath || deps.getWorkspaceRoots()[0],
       provider,
-    });
+    }, ctx.signal);
     return { enhanced: res.enhanced || prompt };
-  });
+  }, { timeoutMs: 90_000 });
 
   // 10. External Agents (5 RPCs)
   registerTypedRpc(registry, 'external.listWorkers', () => ({
     workers: deps.power.externalAgents.orchestrator.listWorkers().map(toProtocolExternalWorkerInfo),
   }));
 
-  registerTypedRpc(registry, 'external.ask', async ({ backend, prompt, cwd, model }) => {
+  registerTypedRpc(registry, 'external.ask', async ({ backend, prompt, cwd, model }, ctx) => {
     const res = await deps.power.externalAgents.orchestrator.ask({
       backend,
       prompt,
       cwd: cwd || deps.getWorkspaceRoots()[0] || process.cwd(),
       model,
+      signal: ctx.signal,
     });
     return { output: res.text || res.error || '', durationMs: res.durationMs };
-  });
+  }, { timeoutMs: 615_000 });
 
   registerTypedRpc(registry, 'external.workerRun', ({ backend, prompt, cwd, ownerConversationId }) => {
     deps.power.externalAgents.orchestrator.syncApiProviders(deps.settings.getConfig().ai.providers);
@@ -141,14 +142,15 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     return toProtocolExternalWorkerInfo(rec);
   });
 
-  registerTypedRpc(registry, 'external.waitWorkers', async ({ workerIds, timeoutMs }) => {
+  registerTypedRpc(registry, 'external.waitWorkers', async ({ workerIds, timeoutMs }, ctx) => {
     const res = await deps.power.externalAgents.orchestrator.waitWorkers({
       workerIds,
       until: 'all',
       waitMs: timeoutMs ?? 60_000,
+      signal: ctx.signal,
     });
     return { workers: res.workers.map(toProtocolExternalWorkerInfo) };
-  });
+  }, { timeoutMs: 615_000 });
 
   registerTypedRpc(registry, 'external.cancelWorker', ({ workerId }) => {
     const ok = deps.power.externalAgents.orchestrator.cancelWorker(workerId);
@@ -165,13 +167,26 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
       return { ok: false, files: [], error: err instanceof Error ? err.message : String(err) };
     }
   });
-  registerTypedRpc(registry, 'preview.officeOpen', ({ filePath, workspaceRoot }) => {
-    const roots = [workspaceRoot, ...deps.getWorkspaceRoots()].filter(Boolean);
+  const rememberOfficeHandle = (handle: { handleId: string; filePath: string; workspaceRoot: string; createdAtMs: number; sheetNames?: string[] }) => {
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    for (const [k, v] of deps.officeHandles) {
+      if (v.createdAtMs < cutoff) deps.officeHandles.delete(k);
+    }
+    while (deps.officeHandles.size >= 64) {
+      const oldest = deps.officeHandles.keys().next().value;
+      if (!oldest) break;
+      deps.officeHandles.delete(oldest);
+    }
+    deps.officeHandles.set(handle.handleId, handle);
+  };
+  registerTypedRpc(registry, 'preview.officeOpen', ({ filePath }) => {
+    // Strictly validate against server-known workspace roots (never trust caller-supplied workspaceRoot).
+    const roots = deps.getWorkspaceRoots();
     const ext = extname(filePath).toLowerCase();
     const handleId = `off_${randomBytes(6).toString('hex')}`;
     if (ext === '.docx') {
       const doc = deps.power.preview.readValidatedDocxFile(filePath, { allowedWorkspaceRoots: roots });
-      deps.officeHandles.set(handleId, { handleId, filePath: doc.filePath, workspaceRoot, createdAtMs: Date.now() });
+      rememberOfficeHandle({ handleId, filePath: doc.filePath, workspaceRoot: roots[0] ?? '', createdAtMs: Date.now() });
       return {
         handleId,
         fileName: basename(doc.filePath),
@@ -182,10 +197,10 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
       };
     }
     const page = deps.power.preview.previewSpreadsheetFile(filePath, { allowedWorkspaceRoots: roots, rowOffset: 0, rowLimit: 200 });
-    deps.officeHandles.set(handleId, {
+    rememberOfficeHandle({
       handleId,
       filePath,
-      workspaceRoot,
+      workspaceRoot: roots[0] ?? '',
       createdAtMs: Date.now(),
       sheetNames: page.sheets.map((s) => s.name),
     });
@@ -195,7 +210,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   registerTypedRpc(registry, 'preview.officePage', ({ handleId, sheet, offset, limit, query }) => {
     const handle = deps.officeHandles.get(handleId);
     if (!handle) throw new Error(`Unknown office preview handle: ${handleId}`);
-    const roots = [handle.workspaceRoot, ...deps.getWorkspaceRoots()].filter(Boolean);
+    const roots = deps.getWorkspaceRoots();
     let sheetIndex = 0;
     if (sheet) {
       const byName = handle.sheetNames?.indexOf(sheet) ?? -1;

@@ -145,6 +145,21 @@ export function marketDisplayLabel(
   return q.label || q.symbol;
 }
 
+const PRICE_FMT_CACHE = new Map<string, Intl.NumberFormat>();
+
+function getPriceFormatter(minFrac: number, maxFrac: number): Intl.NumberFormat {
+  const key = `${minFrac}:${maxFrac}`;
+  let fmt = PRICE_FMT_CACHE.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: minFrac,
+      maximumFractionDigits: maxFrac,
+    });
+    PRICE_FMT_CACHE.set(key, fmt);
+  }
+  return fmt;
+}
+
 export function formatMarketPrice(price: number, currency = '', compact = false): string {
   if (!Number.isFinite(price)) return '—';
   const prefix = CURRENCY_PREFIX[currency.toUpperCase()] ?? '';
@@ -156,15 +171,39 @@ export function formatMarketPrice(price: number, currency = '', compact = false)
   }
   const maxFrac = abs >= 10_000 ? 0 : abs >= 1000 ? (compact ? 0 : 2) : abs >= 10 ? 2 : abs >= 1 ? 3 : 4;
   const minFrac = abs >= 1000 && compact ? 0 : abs >= 100 ? (maxFrac === 0 ? 0 : Math.min(2, maxFrac)) : Math.min(2, maxFrac);
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: minFrac,
-    maximumFractionDigits: maxFrac,
-  }).format(price);
-  return `${prefix}${formatted}`;
+  return `${prefix}${getPriceFormatter(minFrac, maxFrac).format(price)}`;
 }
 
 export function formatMarketDeltaPct(pct: number | null | undefined): string {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) return '';
   const sign = pct > 0 ? '+' : '';
   return `${sign}${pct.toFixed(2)}%`;
+}
+
+export function quoteDirection(pct: number | null | undefined): 'up' | 'down' | 'flat' {
+  if (pct === null || pct === undefined || !Number.isFinite(pct) || Math.abs(pct) < 0.005) return 'flat';
+  return pct > 0 ? 'up' : 'down';
+}
+
+export function toggleMarketSymbol(current: readonly string[], sym: string, max = 12): string[] {
+  const exists = current.includes(sym);
+  if (exists) {
+    if (current.length <= 1) return [...current];
+    return current.filter((s) => s !== sym);
+  }
+  return normalizeMarketSymbols([...current, sym], max);
+}
+
+export function pinMarketSymbol(current: readonly string[], sym: string): string[] {
+  return [sym, ...current.filter((s) => s !== sym)];
+}
+
+export function reorderMarketItems<T extends { symbol: string }>(
+  items: readonly T[],
+  order: readonly string[],
+): T[] {
+  if (items.length <= 1 || !order.length) return [...items];
+  const rank = new Map<string, number>();
+  order.forEach((s, i) => rank.set(s, i));
+  return [...items].sort((a, b) => (rank.get(a.symbol) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.symbol) ?? Number.MAX_SAFE_INTEGER));
 }

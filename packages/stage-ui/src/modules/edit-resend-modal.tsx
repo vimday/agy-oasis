@@ -59,6 +59,7 @@ export class EditResendModalController {
       });
     }
     if (!this.mountHandle || !this.mountHandle.host.isConnected) {
+      if (this.mountHandle) { render(null, this.mountHandle.container); this.mountHandle.dispose(); }
       this.mountHandle = ctx.anchors.mountShadowHost('edit-resend-modal', ctx.doc.body, { css: EDIT_MODAL_CSS });
     }
     ctx.floating.open('editResendModal');

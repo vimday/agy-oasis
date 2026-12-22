@@ -97,20 +97,22 @@ export function createWslCdpBridge(options: {
     sockets.clear();
   };
 
+  const handleFrame = (f: WslFrame) => {
+    const sock = sockets.get(f.connId);
+    if (!sock) return;
+    if (f.type === WSL_FRAME_DATA && !sock.destroyed) sock.write(f.payload);
+    else if (f.type === WSL_FRAME_END && !sock.destroyed) sock.end();
+    else if (f.type === WSL_FRAME_CLOSE) {
+      sockets.delete(f.connId);
+      sock.destroy();
+    }
+  };
+
   const dispatchFrames = (chunk: Buffer) => {
     rxBuf = rxBuf.length ? Buffer.concat([rxBuf, chunk]) : Buffer.from(chunk);
     const { frames, remainder } = decodeWslFrames(rxBuf);
     rxBuf = remainder;
-    for (const f of frames) {
-      const sock = sockets.get(f.connId);
-      if (!sock) continue;
-      if (f.type === WSL_FRAME_DATA && !sock.destroyed) sock.write(f.payload);
-      else if (f.type === WSL_FRAME_END && !sock.destroyed) sock.end();
-      else if (f.type === WSL_FRAME_CLOSE) {
-        sockets.delete(f.connId);
-        sock.destroy();
-      }
-    }
+    for (const f of frames) handleFrame(f);
   };
 
   const ensureWorker = (): Promise<ChildProcess> => {
@@ -125,6 +127,7 @@ export function createWslCdpBridge(options: {
       windowsHide: true,
       env: childEnv,
     });
+    child.stdin?.on('error', () => {});
     worker = child;
     workerReady = new Promise<ChildProcess>((resolve, reject) => {
       let settled = false;
@@ -149,7 +152,7 @@ export function createWslCdpBridge(options: {
             rxBuf = remainder;
             finish(true);
             for (const f of frames) {
-              if (f.type !== WSL_FRAME_READY) dispatchFrames(encodeWslFrame(f.type, f.connId, f.payload));
+              if (f.type !== WSL_FRAME_READY) handleFrame(f);
             }
           }
           return;
@@ -195,6 +198,10 @@ export function createWslCdpBridge(options: {
         sock.on('end', () => {
           if (!opened) endedBeforeOpen = true;
           else send(encodeWslFrame(WSL_FRAME_END, id));
+        });
+        sock.on('error', () => {
+          if (sockets.delete(id) && opened) send(encodeWslFrame(WSL_FRAME_CLOSE, id));
+          sock.destroy();
         });
         sock.on('close', () => {
           if (sockets.delete(id) && opened) send(encodeWslFrame(WSL_FRAME_CLOSE, id));

@@ -122,33 +122,48 @@ export class CompanionModAdapterBackend implements WorkerBackend {
     const scoped = createScopedSignal(signal, 4000, 'Companion adapter probe timed out');
     try {
       return await new Promise<WorkerProbeResult>((resolve) => {
+        if (scoped.signal.aborted) {
+          return resolve({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: 'Companion adapter probe timed out' });
+        }
         const env = { ...buildSanitizedWorkerEnv(), ELECTRON_RUN_AS_NODE: '1' };
         const child = this.spawnFn(this.nodeBin, [this.manifest.entryPath, '--probe'], {
           env,
           windowsHide: true,
           stdio: ['ignore', 'pipe', 'pipe'],
         });
+        let settled = false;
+        const finish = (res: WorkerProbeResult) => {
+          if (settled) return;
+          settled = true;
+          scoped.signal.removeEventListener('abort', onAbort);
+          resolve(res);
+        };
+        const onAbort = () => {
+          try { child.kill(); } catch {}
+          finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: 'Companion adapter probe timed out' });
+        };
+        scoped.signal.addEventListener('abort', onAbort, { once: true });
         let stdout = '';
         child.stdout?.setEncoding('utf8');
         child.stdout?.on('data', (c: string) => { if (stdout.length < 512 * 1024) stdout += c; });
-        child.once('error', (err) => resolve({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: err.message }));
+        child.once('error', (err) => finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: err.message }));
         child.once('close', (code) => {
           if (code !== 0) {
-            return resolve({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: `Probe exited ${code}` });
+            return finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: `Probe exited ${code}` });
           }
           try {
             const parsed = JSON.parse(stdout.trim()) as { version?: string; defaultModel?: string; models?: Array<string | { model?: string; id?: string }> };
             const models = (parsed.models ?? [])
               .map((m) => (typeof m === 'string' ? m : (m.model ?? m.id ?? '')))
               .filter(Boolean);
-            resolve({
+            finish({
               available: true,
               version: parsed.version ?? '1',
               defaultModel: parsed.defaultModel ?? this.manifest.defaultModel,
               models,
             });
           } catch {
-            resolve({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: 'Invalid probe JSON' });
+            finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: 'Invalid probe JSON' });
           }
         });
       });
@@ -232,6 +247,7 @@ export class CompanionModAdapterBackend implements WorkerBackend {
           model: request.model || this.manifest.defaultModel,
           sessionId: request.sessionId || '',
         };
+        child.stdin?.on('error', () => {});
         child.stdin?.end(`${JSON.stringify(payload)}\n`, 'utf8');
       });
     } finally {

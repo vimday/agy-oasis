@@ -301,21 +301,27 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): {
   const childEnv = buildRelaunchProcessEnv(opts);
   if (!opts.bypassBreaker) breaker.recordAttempt();
 
+  const spawnDetached = (cmd: string, spawnArgs: string[], extra: Record<string, unknown> = {}) => {
+    const child = spawn(cmd, spawnArgs, { detached: true, stdio: 'ignore', env: childEnv, ...extra });
+    child.on('error', () => {});
+    child.unref();
+  };
+
   if (platform === 'darwin') {
     const app = opts.appPath ?? '/Applications/Antigravity.app';
     const openArgs = [...buildMacosOpenEnvArgs(opts), '-n', '-a', app, '--args', ...args];
     if (opts.restartExisting) {
-      spawn('/bin/sh', ['-c', MACOS_RESTART_SH, '--', ...openArgs], { detached: true, stdio: 'ignore', env: childEnv }).unref();
+      spawnDetached('/bin/sh', ['-c', MACOS_RESTART_SH, '--', ...openArgs]);
       return { scheduled: true, reason: 'restarted-macos', command };
     }
-    spawn('/usr/bin/open', openArgs, { detached: true, stdio: 'ignore', env: childEnv }).unref();
+    spawnDetached('/usr/bin/open', openArgs);
     return { scheduled: true, reason: 'launched-macos', command };
   }
   if (platform === 'win32') {
     const exe = opts.appPath ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
-    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: childEnv }).unref();
+    spawnDetached(exe, args, { windowsHide: true });
     return { scheduled: true, reason: 'launched-win32', command };
   }
-  spawn(opts.appPath ?? 'antigravity', args, { detached: true, stdio: 'ignore', env: childEnv }).unref();
+  spawnDetached(opts.appPath ?? 'antigravity', args);
   return { scheduled: true, reason: 'launched-linux', command };
 }

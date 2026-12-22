@@ -188,6 +188,7 @@ export class CodexCliBackend implements WorkerBackend {
         });
 
         request.onProgress?.({ phase: 'starting', tsMs: Date.now() });
+        child.stdin?.on('error', () => {});
         child.stdin?.end(request.prompt, 'utf8');
       });
     } finally {

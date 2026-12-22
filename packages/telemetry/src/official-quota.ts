@@ -13,7 +13,7 @@ import {
 import { weeklyPaceSummary } from './quota-burn.js';
 
 const DEFAULT_COOLDOWN_MS = 60_000;
-const DEFAULT_FAILURE_BACKOFF_MS = 12_000;
+const DEFAULT_FAILURE_BACKOFF_MS = 30_000;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 function parseBucketObject(raw: Record<string, unknown>, nowMs: number): QuotaBucket | null {
@@ -293,8 +293,10 @@ export class OfficialQuotaService {
     if (!force && nowMs - this.lastFailureAt < this.failureBackoffMs) return this.getLatest();
 
     const canLs = Boolean(this.lsQuotaFetcher && (this.lsQuotaFetcher !== fetchLanguageServerQuota || resolveLanguageServerEndpoint(this.env)));
-    const binary = this.binaryPathOverride !== undefined ? this.binaryPathOverride : resolveAgyBinaryPath(undefined, this.env);
-    if (!canLs && !binary) {
+    const resolveBinary = () => (this.binaryPathOverride !== undefined ? this.binaryPathOverride : resolveAgyBinaryPath(undefined, this.env));
+    let cachedBinary: string | null | undefined;
+    const getBinary = () => (cachedBinary !== undefined ? cachedBinary : (cachedBinary = resolveBinary()));
+    if (!canLs && !getBinary()) {
       this.lastFailureAt = nowMs;
       return this.getLatest();
     }
@@ -305,9 +307,12 @@ export class OfficialQuotaService {
         if (canLs && this.lsQuotaFetcher) {
           parsed = await this.lsQuotaFetcher(this.env, Math.min(this.timeoutMs, 8000)).catch(() => null);
         }
-        if (!parsed && binary) {
-          const raw = await this.runner(binary, this.timeoutMs);
-          parsed = raw ? parseAgyUsageJson(raw, Date.now()) : null;
+        if (!parsed) {
+          const binary = getBinary();
+          if (binary) {
+            const raw = await this.runner(binary, this.timeoutMs);
+            parsed = raw ? parseAgyUsageJson(raw, Date.now()) : null;
+          }
         }
         if (!parsed) {
           this.lastFailureAt = Date.now();

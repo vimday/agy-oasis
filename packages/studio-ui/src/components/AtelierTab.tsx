@@ -131,11 +131,13 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
       setDraft(Object.assign({}, ...queue.drafts));
     });
   };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
   // Preact compat maps JSX onChange to input. Commit only on a native change,
   // blur or navigation. Holding a slider still is not a save.
   useLayoutEffect(() => {
     const controls = ranges.current.slice();
-    const commit = () => flush('tune');
+    const commit = () => flushRef.current('tune');
     controls.forEach((el) => el?.addEventListener('change', commit));
     return () => {
       controls.forEach((el) => el?.removeEventListener('change', commit));

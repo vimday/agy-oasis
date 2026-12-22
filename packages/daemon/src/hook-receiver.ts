@@ -122,16 +122,26 @@ export class HookReceiver {
           rest = rest.slice(nl + 1);
         }
         buf += rest;
-        while (buf.length > MAX_LINE_BYTES) {
-          this.droppedCount += 1;
-          this.opts.onDiagnostic?.('warn', 'HOOK_OVERSIZED_DROP', `Dropped oversized hook line >${MAX_LINE_BYTES}B`);
+        while (true) {
           const nl = buf.indexOf('\n');
-          if (nl < 0) { buf = ''; discarding = true; return; }
+          if (nl < 0) {
+            if (buf.length > MAX_LINE_BYTES) {
+              this.droppedCount += 1;
+              this.opts.onDiagnostic?.('warn', 'HOOK_OVERSIZED_DROP', `Dropped oversized hook line >${MAX_LINE_BYTES}B`);
+              buf = '';
+              discarding = true;
+            }
+            return;
+          }
+          const line = buf.slice(0, nl);
           buf = buf.slice(nl + 1);
+          if (line.length > MAX_LINE_BYTES) {
+            this.droppedCount += 1;
+            this.opts.onDiagnostic?.('warn', 'HOOK_OVERSIZED_DROP', `Dropped oversized hook line >${MAX_LINE_BYTES}B`);
+          } else {
+            this.ingestRawLine(line);
+          }
         }
-        const lines = buf.split('\n');
-        buf = lines.pop() ?? '';
-        for (const line of lines) this.ingestRawLine(line);
       });
       conn.on('end', () => { if (!discarding && buf.trim()) this.ingestRawLine(buf); });
       conn.on('error', () => {});

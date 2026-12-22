@@ -302,11 +302,22 @@ export class DomTranslator {
     this.observing = true;
   }
 
+  private pruneDisconnected(): void {
+    for (const node of this.originals.keys()) {
+      if (!node.isConnected) this.originals.delete(node);
+    }
+    for (const el of this.attrs.keys()) {
+      if (!el.isConnected) this.attrs.delete(el);
+    }
+  }
+
   private handleMutations(records: MutationRecord[]): void {
     if (this.disposed || this.i18n.locale === 'en') return;
+    let sawRemoval = false;
     for (const record of records) {
       if (isInSkippedOasisRoot(record.target)) continue;
       if (record.type === 'childList') {
+        if (record.removedNodes.length > 0) sawRemoval = true;
         for (let i = 0; i < record.addedNodes.length; i++) {
           const added = record.addedNodes[i]!;
           if (!isInSkippedOasisRoot(added)) this.scan(added);
@@ -318,6 +329,7 @@ export class DomTranslator {
         this.translateAttributes(record.target as Element);
       }
     }
+    if (sawRemoval) this.pruneDisconnected();
   }
 }
 

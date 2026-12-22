@@ -179,14 +179,18 @@ export function parseYahooChartQuote(json: unknown, symbol: string, nowMs = Date
 export class MarketTickerService {
   private readonly db: OasisDb | null;
   private readonly ttlMs: number;
+  private readonly failureBackoffMs: number;
   private readonly timeoutMs: number;
   private readonly fetcher: MarketFetchFn;
   private memory: MarketCacheRecord | null = null;
   private inFlight: Promise<MarketSnapshot> | null = null;
+  private inFlightKey = '';
+  private readonly failedAtBySymbol = new Map<string, number>();
 
-  constructor(opts: { db?: OasisDb | null; ttlMs?: number; timeoutMs?: number; fetcher?: MarketFetchFn } = {}) {
+  constructor(opts: { db?: OasisDb | null; ttlMs?: number; failureBackoffMs?: number; timeoutMs?: number; fetcher?: MarketFetchFn } = {}) {
     this.db = opts.db ?? null;
     this.ttlMs = Math.max(10_000, opts.ttlMs ?? 60_000);
+    this.failureBackoffMs = Math.max(1_000, opts.failureBackoffMs ?? 60_000);
     this.timeoutMs = Math.max(1_000, opts.timeoutMs ?? 4_500);
     this.fetcher = opts.fetcher ?? ((url, init) => fetch(url, init));
   }
@@ -221,16 +225,28 @@ export class MarketTickerService {
     return syms.some((s) => !cache.bySymbol[s] || nowMs - cache.bySymbol[s]!.updatedAt >= this.ttlMs);
   }
 
-  async refresh(symbols: readonly string[], opts: { force?: boolean } = {}): Promise<MarketSnapshot> {
+  async refresh(symbols: readonly string[], opts: { force?: boolean; nowMs?: number } = {}): Promise<MarketSnapshot> {
     const syms = normalizeMarketSymbols(symbols.length ? symbols : DEFAULT_MARKET_SYMBOLS);
     if (!syms.length) return { updatedAt: 0, items: [] };
-    if (!opts.force && !this.isStale(syms)) return this.getLatest(syms);
-    if (this.inFlight) return this.inFlight;
+    const nowMs = opts.nowMs ?? Date.now();
+    if (!opts.force) {
+      const cache = this.readCache();
+      const needsFetch = syms.some((s) => {
+        const q = cache.bySymbol[s];
+        if (q && nowMs - q.updatedAt < this.ttlMs) return false;
+        const failedAt = this.failedAtBySymbol.get(s) ?? 0;
+        return !failedAt || nowMs - failedAt >= this.failureBackoffMs;
+      });
+      if (!needsFetch) return this.getLatest(syms);
+    }
+    const key = syms.join(',');
+    if (this.inFlight && this.inFlightKey === key) return this.inFlight;
 
-    const job = this.fetchAll(syms).finally(() => {
-      if (this.inFlight === job) this.inFlight = null;
+    const job = this.fetchAll(syms, nowMs).finally(() => {
+      if (this.inFlight === job) { this.inFlight = null; this.inFlightKey = ''; }
     });
     this.inFlight = job;
+    this.inFlightKey = key;
     return job;
   }
 
@@ -246,8 +262,7 @@ export class MarketTickerService {
     }
   }
 
-  private async fetchAll(syms: string[]): Promise<MarketSnapshot> {
-    const nowMs = Date.now();
+  private async fetchAll(syms: string[], nowMs = Date.now()): Promise<MarketSnapshot> {
     const found = new Map<string, MarketQuote>();
     const emSecids: string[] = [];
     const emCodeMap = new Map<string, string>();
@@ -300,6 +315,10 @@ export class MarketTickerService {
       }));
     }
 
+    for (const s of syms) {
+      if (found.has(s)) this.failedAtBySymbol.delete(s);
+      else this.failedAtBySymbol.set(s, nowMs);
+    }
     const prev = this.readCache();
     if (found.size > 0) {
       const merged: Record<string, MarketQuote> = { ...prev.bySymbol };

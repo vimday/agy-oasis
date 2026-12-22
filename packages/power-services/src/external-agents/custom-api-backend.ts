@@ -1,5 +1,5 @@
 import { readdirSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { LlmMessage, LlmProviderConfig, LlmToolDefinition, UnifiedLlmClient } from '../ai-assist/llm-client.js';
 import { atomicWriteFileSync, createCodedError, isInsideRoot, readFileNoFollowBounded } from '../shared/security.js';
 import {
@@ -56,7 +56,28 @@ function resolveWorkspaceTarget(rootReal: string, relOrAbs: string, allowMissing
   if (!isInsideRoot(rootReal, candidate) && candidate !== rootReal) {
     throw createCodedError('WORKSPACE_ESCAPE', 'Tool path escapes workspace root');
   }
-  if (allowMissing) return candidate;
+  if (allowMissing) {
+    // Walk up to the nearest existing ancestor and verify its realpath stays inside rootReal
+    let cur = candidate;
+    while (cur !== rootReal) {
+      try {
+        const real = realpathSync(cur);
+        if (!isInsideRoot(rootReal, real) && real !== rootReal) {
+          throw createCodedError('WORKSPACE_ESCAPE', 'Resolved symlink escapes workspace root');
+        }
+        break;
+      } catch (err) {
+        if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'ENOENT') {
+          const parent = dirname(cur);
+          if (parent === cur) break;
+          cur = parent;
+          continue;
+        }
+        throw err;
+      }
+    }
+    return candidate;
+  }
   const real = realpathSync(candidate);
   if (!isInsideRoot(rootReal, real) && real !== rootReal) {
     throw createCodedError('WORKSPACE_ESCAPE', 'Resolved symlink escapes workspace root');

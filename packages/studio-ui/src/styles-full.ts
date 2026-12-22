@@ -48,6 +48,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px;
   background: var(--oasis-s4); outline: none;
 }
+.oasis-slider input[type="range"]:focus-visible { outline: 2px solid var(--oasis-accent); outline-offset: 4px; }
+.oasis-slider input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: var(--oasis-focus-ring); }
 .oasis-slider input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border-radius: 50%;
   background: var(--oasis-s1); border: 2px solid var(--oasis-accent);

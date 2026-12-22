@@ -196,6 +196,7 @@ export class PerimeterRingController {
     const inset = 1.0, rw = Math.max(10, width - inset * 2), rh = Math.max(10, height - inset * 2);
     const rr = Math.min(Math.max(4, borderRadius), rh / 2);
     const changed = Math.abs(rw - this.geom.w) > 0.5 || Math.abs(rh - this.geom.h) > 0.5 || Math.abs(rr - this.geom.r) > 0.5;
+    if (!changed && this.geom.w > 0) return;
     if (changed && suppressTransition) {
       this.element.setAttribute('data-resizing', '1');
       if (this.resizeClearTimer !== null) clearTimeout(this.resizeClearTimer);
