@@ -107,7 +107,7 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 看到「已微调」时，点「恢复当前模式的默认设置」即可重新应用预设。切换场景和恢复默认都会保留音量与曲目，静音状态则跟随预设。**切换到 Stage 或恢复 Stage 预设时会开启声音**。按 `Alt+Shift+M` 可以静音。开启「投屏自动静音」后，检测到屏幕镜像时会保持静音。
 
-动效选项包括 `band`、`melodyhop`、`duel`、`cyberrun`、`piano`、`spacewalk`、`cyberpunk`、`spectrum`、`pulse` 和 `off`。音色可选毛毡钢琴、卡林巴、机械敲击、细雨，macOS 还可选原生三角钢琴。
+动效选项包括 `band`、`celestial`、`koi`、`arcade`、`ferro`、`melodyhop`、`duel`、`cyberrun`、`piano`、`spacewalk`、`cyberpunk`、`spectrum`、`pulse` 和 `off`。音色可选毛毡钢琴、卡林巴、机械敲击、细雨，macOS 还可选原生三角钢琴。
 
 在窄侧栏里，钢琴显示为两排琴键，共两个八度。按住并滑过琴键可以连奏。用 `←` / `→` 逐个音移动焦点，用 `↑` / `↓` 切换八度。
 

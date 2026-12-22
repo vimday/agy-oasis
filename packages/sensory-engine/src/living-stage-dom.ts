@@ -294,7 +294,7 @@ export function attachActorDragSession(
 
 export function resolveStageTopFootY(s: LivingStageState): number {
   if (!s.muted) {
-    if (s.visualizerMode === 'band') return -52;
+    if (s.visualizerMode === 'band' || s.visualizerMode === 'celestial' || s.visualizerMode === 'koi' || s.visualizerMode === 'arcade' || s.visualizerMode === 'ferro') return -52;
     if (s.visualizerMode === 'melodyhop' || s.visualizerMode === 'duel') return -38;
     if (s.visualizerMode === 'cyberrun' || s.visualizerMode === 'spacewalk' || s.visualizerMode === 'cyberpunk') return -28;
     if (s.visualizerMode === 'piano') return -17;

@@ -287,5 +287,9 @@ export const ES_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'Haz clic en un símbolo para fijarlo',
   'oasis.market.addPlaceholder': 'Añadir símbolo (p. ej. TSLA, 0700.HK)',
   'oasis.market.add': 'Añadir',
+  'oasis.stage.celestial': 'Planetario Celestial',
+  'oasis.stage.koi': 'Estanque Koi Zen',
+  'oasis.stage.arcade': 'Micro-Arcade Neón',
+  'oasis.stage.ferro': 'Ondas Ferrofluidas',
   'oasis.power.proxyCmdCopied': 'Comando copiado',
 });

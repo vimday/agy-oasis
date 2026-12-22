@@ -288,5 +288,9 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'Нажмите на тикер, чтобы закрепить внизу',
   'oasis.market.addPlaceholder': 'Тикер (напр. TSLA, 0700.HK)',
   'oasis.market.add': 'Добавить',
+  'oasis.stage.celestial': 'Звёздный планетарий',
+  'oasis.stage.koi': 'Дзен-пруд с кои',
+  'oasis.stage.arcade': 'Неон микро-аркада',
+  'oasis.stage.ferro': 'Феррофлюид-волны',
   'oasis.power.proxyCmdCopied': 'Команда скопирована',
 });

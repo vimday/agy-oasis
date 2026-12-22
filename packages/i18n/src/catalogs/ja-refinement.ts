@@ -288,5 +288,9 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': '銘柄をクリックしてフッターに固定',
   'oasis.market.addPlaceholder': '銘柄追加（例: TSLA, 0700.HK）',
   'oasis.market.add': '追加',
+  'oasis.stage.celestial': '星軌オーラリー',
+  'oasis.stage.koi': '水墨錦鯉の池',
+  'oasis.stage.arcade': 'ネオン微アーケード',
+  'oasis.stage.ferro': '磁性流体ウェーブ',
   'oasis.power.proxyCmdCopied': '起動コマンドをコピーしました',
 });

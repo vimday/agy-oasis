@@ -217,7 +217,7 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
         'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine',
       ]);
       assert.deepEqual(protocol.PianoModeSchema.options, [
-        'off', 'melodyhop', 'band', 'duel', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
+        'off', 'melodyhop', 'band', 'celestial', 'koi', 'arcade', 'ferro', 'duel', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
       ]);
       assert.equal(protocol.CurrencyCodeSchema.options.length, 16);
       assert.deepEqual(protocol.OrigamiFormSchema.options, ['cat', 'crane', 'fox']);

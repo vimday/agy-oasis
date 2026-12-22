@@ -288,5 +288,9 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.market.pinHint': '点击标的置顶到底栏',
   'oasis.market.addPlaceholder': '添加代码（如 688262、600519、TSLA、0700.HK）',
   'oasis.market.add': '添加',
+  'oasis.stage.celestial': '星轨引力交响',
+  'oasis.stage.koi': '浮世水墨锦鲤',
+  'oasis.stage.arcade': '几何霓虹街机',
+  'oasis.stage.ferro': '磁流体声波雕塑',
   'oasis.power.proxyCmdCopied': '已复制启动命令',
 });

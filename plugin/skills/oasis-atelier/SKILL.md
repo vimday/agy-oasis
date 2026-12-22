@@ -27,7 +27,7 @@ Run `agy-oasis piano <option>` to change one setting. New installations start wi
 
 - Typing options are `melody` for advancing a piece and `keymap` for free play. Playback options are `repeat` and `queue`.
 - Track IDs are `clair-de-lune`, `nocturne`, `antigravity`, `gymnopedie`, `canon`, `fur-elise`, `moonlight`, `minuet`, `prelude-c` and `gnossienne`.
-- Visualizer IDs are `band`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Choosing `off` hides the visualizer.
+- Visualizer IDs are `band`, `celestial`, `koi`, `arcade`, `ferro`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Choosing `off` hides the visualizer.
 
 ## Themes
 

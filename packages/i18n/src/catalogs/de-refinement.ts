@@ -287,5 +287,9 @@ export const DE_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'Symbol anklicken zum Anheften',
   'oasis.market.addPlaceholder': 'Symbol (z. B. TSLA, 0700.HK)',
   'oasis.market.add': 'Hinzufügen',
+  'oasis.stage.celestial': 'Sternen-Orrery',
+  'oasis.stage.koi': 'Zen-Koi-Teich',
+  'oasis.stage.arcade': 'Neon-Mikro-Arcade',
+  'oasis.stage.ferro': 'Ferrofluid-Wellen',
   'oasis.power.proxyCmdCopied': 'Startbefehl kopiert',
 });

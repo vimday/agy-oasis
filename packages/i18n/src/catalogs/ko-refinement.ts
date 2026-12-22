@@ -288,5 +288,9 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': '종목을 클릭해 하단 바에 고정',
   'oasis.market.addPlaceholder': '심볼 추가 (예: TSLA, 0700.HK)',
   'oasis.market.add': '추가',
+  'oasis.stage.celestial': '천체 궤도 심포니',
+  'oasis.stage.koi': '수묵 비단잉어 연못',
+  'oasis.stage.arcade': '네온 마이크로 아케이드',
+  'oasis.stage.ferro': '자성유체 파동 조각',
   'oasis.power.proxyCmdCopied': '실행 명령이 복사됨',
 });

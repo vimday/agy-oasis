@@ -107,7 +107,7 @@ Open **Modes** to adjust sound, effects and companions. Zen puts focus time firs
 
 When a mode shows **Customized**, choose **Restore mode defaults** on this page to reapply its preset. Switching modes or restoring defaults keeps your track and volume. It reapplies the preset’s sound setting, so **Stage turns sound on**. Use `Alt+Shift+M` to mute. With **Mirror Auto-Zen** enabled, sound stays off while Oasis detects screen mirroring.
 
-The visualizer options are `band`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Sound choices include felt piano, kalimba, tactile sounds, rain and the optional macOS grand piano.
+The visualizer options are `band`, `celestial`, `koi`, `arcade`, `ferro`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Sound choices include felt piano, kalimba, tactile sounds, rain and the optional macOS grand piano.
 
 In a narrow pane, the piano becomes a two-row, two-octave keyboard. Drag across keys to play a run. Use `←` / `→` to move by one note and `↑` / `↓` to change octaves.
 

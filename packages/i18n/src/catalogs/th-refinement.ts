@@ -288,5 +288,9 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'คลิกสัญลักษณ์เพื่อปักหมุดที่แถบล่าง',
   'oasis.market.addPlaceholder': 'เพิ่มสัญลักษณ์ (เช่น TSLA, 0700.HK)',
   'oasis.market.add': 'เพิ่ม',
+  'oasis.stage.celestial': 'วงโคจรดวงดาว',
+  'oasis.stage.koi': 'บ่อปลาคาร์ปเซน',
+  'oasis.stage.arcade': 'ไมโครอาร์เคดนีออน',
+  'oasis.stage.ferro': 'คลื่นเฟอร์โรฟลูอิด',
   'oasis.power.proxyCmdCopied': 'คัดลอกคำสั่งแล้ว',
 });

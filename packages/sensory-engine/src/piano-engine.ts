@@ -8,6 +8,7 @@ import {
 import { BAND_HEIGHT, type BandAction, drawBandStage } from './band-renderer.js';
 import { type CyberRunAction, drawCyberRunStage } from './cyberrun-renderer.js';
 import { DUEL_HEIGHT, type DuelAction, drawDuelStage } from './duel-renderer.js';
+import { EXTRA_STAGE_IDS, isExtraStageMode } from './interactive-stages.js';
 import { MELODYHOP_HEIGHT, type MelodyHopAction, drawMelodyHopStage } from './melodyhop-renderer.js';
 import { drawCyberpunkStage, drawSpacewalkStage } from './stage-vibes-renderer.js';
 import type { PianoRenderConfig, VisualizerPulseEvent } from './types.js';
@@ -20,7 +21,7 @@ export {
 
 export interface PianoPointerOptions {
   onKeyStrike?: (hit: PianoKeyHit, pulse: VisualizerPulseEvent) => void;
-  onRunnerAction?: (action: CyberRunAction | MelodyHopAction | BandAction | DuelAction, xRatio: number, midi?: number, bonusMidi?: number) => void;
+  onRunnerAction?: (action: CyberRunAction | MelodyHopAction | BandAction | DuelAction | string, xRatio: number, midi?: number, bonusMidi?: number) => void;
   onDragEnd?: () => void;
 }
 
@@ -31,20 +32,10 @@ export class PianoVisualizerEngine {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private config: PianoRenderConfig = {
-    mode: 'off',
-    themeSlug: 'obsidian',
-    isDark: true,
-    accentHex: '#8972E6',
-    contextPct: 0,
-    muted: false,
+    mode: 'off', themeSlug: 'obsidian', isDark: true, accentHex: '#8972E6', contextPct: 0, muted: false,
   };
-  private widthCss = 400;
-  private padX = PAD_X;
-  private lastStaticSig = '';
-  private animating = false;
-  private lastPhysicsAt = 0;
-  private unsub: (() => void) | null = null;
-  private unbindPointer: (() => void) | null = null;
+  private widthCss = 400; private padX = PAD_X; private lastStaticSig = ''; private animating = false; private lastPhysicsAt = 0;
+  private unsub: (() => void) | null = null; private unbindPointer: (() => void) | null = null;
 
   constructor(clock: OasisMotionClock, id = 'oasis-piano-visualizer') {
     this.clock = clock;
@@ -85,6 +76,7 @@ export class PianoVisualizerEngine {
     this.lastStaticSig = '';
     if (this.unsub) this.clock.sleep(this.subId);
     for (const game of ['cyberrun', 'melodyhop', 'band', 'duel'] as const) this.physics[game].setAiWorking(false);
+    for (const id of EXTRA_STAGE_IDS) this.physics.extras[id].setAiWorking(false);
     this.physics.reset();
   }
 
@@ -133,7 +125,7 @@ export class PianoVisualizerEngine {
 
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0 || this.config.muted) return;
-      if (this.config.mode === 'cyberrun' || this.config.mode === 'melodyhop' || this.config.mode === 'band' || this.config.mode === 'duel') {
+      if (this.config.mode === 'cyberrun' || this.config.mode === 'melodyhop' || this.config.mode === 'band' || this.config.mode === 'duel' || isExtraStageMode(this.config.mode)) {
         const xRatio = toXRatio(e);
         if (xRatio === null) return;
         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -144,6 +136,10 @@ export class PianoVisualizerEngine {
           opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
           activeGlidePointerId = e.pointerId; lastGlideSlot = Math.min(8, Math.floor(xRatio * 9));
           try { canvas.setPointerCapture?.(e.pointerId); } catch {}
+        } else if (isExtraStageMode(this.config.mode)) {
+          const hit = this.physics.extras[this.config.mode].triggerPointer(xRatio, nowMs);
+          this.wakeAndDraw(nowMs);
+          opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
         } else if (this.config.mode === 'band' || this.config.mode === 'duel') {
           const hit = this.config.mode === 'band' ? this.physics.band.triggerPointer(xRatio, nowMs) : this.physics.duel.triggerPointer(xRatio, nowMs);
           this.wakeAndDraw(nowMs);
@@ -209,7 +205,8 @@ export class PianoVisualizerEngine {
   }
 
   private activeCanvasHeight(): number {
-    return this.config.mode === 'melodyhop' ? MELODYHOP_HEIGHT : this.config.mode === 'band' ? BAND_HEIGHT : this.config.mode === 'duel' ? DUEL_HEIGHT : PIANO_CANVAS_HEIGHT;
+    const m = this.config.mode;
+    return isExtraStageMode(m) ? this.physics.extras[m].height : m === 'melodyhop' ? MELODYHOP_HEIGHT : m === 'band' ? BAND_HEIGHT : m === 'duel' ? DUEL_HEIGHT : PIANO_CANVAS_HEIGHT;
   }
 
   updateConfig(next: Partial<PianoRenderConfig>): void {
@@ -220,9 +217,9 @@ export class PianoVisualizerEngine {
     if (this.activeCanvasHeight() !== prevHeight && this.canvas) this.syncSize(this.widthCss, this.padX);
     if (mode !== prev.mode || (muted && !prev.muted)) this.stopMotion();
     if (mode === 'off' || muted) return this.drawIfDirty();
-    if (mode === 'cyberrun' || mode === 'melodyhop' || mode === 'band' || mode === 'duel') {
+    if (mode === 'cyberrun' || mode === 'melodyhop' || mode === 'band' || mode === 'duel' || isExtraStageMode(mode)) {
       const active = Boolean(aiWorking);
-      const game = this.physics[mode];
+      const game = isExtraStageMode(mode) ? this.physics.extras[mode] : this.physics[mode];
       if (game.aiWorking !== active || prev.orbMode !== orbMode) game.setAiWorking(active, orbMode);
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (active && !this.animating) { this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return; }
@@ -259,7 +256,9 @@ export class PianoVisualizerEngine {
 
   triggerHookEvent(mood: string, caption?: string, nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()): void {
     const m = this.config.mode;
-    if ((m !== 'cyberrun' && m !== 'melodyhop' && m !== 'band' && m !== 'duel') || this.config.muted) return;
+    if (this.config.muted) return;
+    if (isExtraStageMode(m)) { this.physics.lastPulseAt = nowMs; this.physics.extras[m].triggerHookEvent(mood, caption, nowMs); this.wakeAndDraw(nowMs); return; }
+    if (m !== 'cyberrun' && m !== 'melodyhop' && m !== 'band' && m !== 'duel') return;
     this.physics.lastPulseAt = nowMs;
     this.physics[m].triggerHookEvent(mood, caption, nowMs);
     this.wakeAndDraw(nowMs);
@@ -310,6 +309,7 @@ export class PianoVisualizerEngine {
     else if (mode === 'band') drawBandStage(ctx, w, canvasH, this.padX, this.physics.band, this.config.isDark, accent);
     else if (mode === 'duel') drawDuelStage(ctx, w, canvasH, this.padX, this.physics.duel, this.config.isDark, accent);
     else if (mode === 'cyberrun') drawCyberRunStage(ctx, w, canvasH, this.padX, this.physics.cyberrun, this.config.isDark, accent);
+    else if (isExtraStageMode(mode)) this.physics.extras[mode].draw(ctx, w, canvasH, this.padX, this.config.isDark, accent);
 
     ctx.restore();
     this.lastStaticSig = this.computeStaticSig();

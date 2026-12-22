@@ -5,6 +5,7 @@ import {
 import { BandPhysics } from './band-renderer.js';
 import { CyberRunPhysics } from './cyberrun-renderer.js';
 import { DuelPhysics } from './duel-renderer.js';
+import { EXTRA_STAGE_IDS, createExtraStages, isExtraStageMode } from './interactive-stages.js';
 import { MelodyHopPhysics } from './melodyhop-renderer.js';
 import { StageVibesPhysics } from './stage-vibes-renderer.js';
 import type { VisualizerMode, VisualizerPulseEvent } from './types.js';
@@ -48,11 +49,9 @@ export class PianoPhysicsEngine {
   readonly blackHammerVel = new Float32Array(NUM_WHITE_KEYS);
 
   readonly motes: FloatingMote[] = [];
-  readonly vibes = new StageVibesPhysics();
-  readonly melodyhop = new MelodyHopPhysics();
-  readonly band = new BandPhysics();
-  readonly duel = new DuelPhysics();
-  readonly cyberrun = new CyberRunPhysics();
+  readonly vibes = new StageVibesPhysics(); readonly melodyhop = new MelodyHopPhysics();
+  readonly band = new BandPhysics(); readonly duel = new DuelPhysics();
+  readonly cyberrun = new CyberRunPhysics(); readonly extras = createExtraStages();
   private readonly pendingRolls: PendingRollNote[] = [];
   arpeggio: ArpeggioState | null = null;
   lastPulseAt = 0;
@@ -143,6 +142,7 @@ export class PianoPhysicsEngine {
     if (mode === 'band') { this.band.onPulse(evt, playheadRatio, intensity, nowMs); return; }
     if (mode === 'duel') { this.duel.onPulse(evt, playheadRatio, intensity, nowMs); return; }
     if (mode === 'cyberrun') { this.cyberrun.onPulse(evt, playheadRatio, intensity, nowMs); return; }
+    if (isExtraStageMode(mode)) { this.extras[mode].onPulse(evt, playheadRatio, intensity, nowMs); return; }
 
     if (evt.kind === 'send' || (evt.kind === 'key' && evt.special === 'enter')) {
       if (isVibeMode(mode)) this.vibes.excite(playheadRatio, intensity, 'enter');
@@ -240,9 +240,10 @@ export class PianoPhysicsEngine {
     else if (mode === 'band') maxActivity = Math.max(maxActivity, this.band.step(dtMs));
     else if (mode === 'duel') maxActivity = Math.max(maxActivity, this.duel.step(dtMs));
     else if (mode === 'cyberrun') maxActivity = Math.max(maxActivity, this.cyberrun.step(dtMs));
+    else if (isExtraStageMode(mode)) maxActivity = Math.max(maxActivity, this.extras[mode].step(dtMs));
 
     const idleElapsed = nowMs - this.lastPulseAt;
-    const keepAlive = (mode === 'cyberrun' && this.cyberrun.aiWorking) || (mode === 'melodyhop' && this.melodyhop.aiWorking) || (mode === 'band' && this.band.aiWorking) || (mode === 'duel' && this.duel.aiWorking);
+    const keepAlive = (mode === 'cyberrun' && this.cyberrun.aiWorking) || (mode === 'melodyhop' && this.melodyhop.aiWorking) || (mode === 'band' && this.band.aiWorking) || (mode === 'duel' && this.duel.aiWorking) || (isExtraStageMode(mode) && this.extras[mode].aiWorking);
     if (!keepAlive && !this.arpeggio && this.pendingRolls.length === 0 && (idleElapsed >= SETTLE_IDLE_MS || (idleElapsed > 120 && maxActivity < 0.012))) {
       this.reset();
       return { maxActivity: 0, settled: true };
@@ -252,6 +253,7 @@ export class PianoPhysicsEngine {
 
   reset(): void {
     this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0; this.vibes.reset(); this.melodyhop.reset(); this.band.reset(); this.duel.reset(); this.cyberrun.reset();
+    for (const id of EXTRA_STAGE_IDS) this.extras[id].reset();
     this.barLevels.fill(0); this.barTargets.fill(0); this.peakCaps.fill(0); this.peakHoldTicks.fill(0);
     this.pulseSamples.fill(0); this.pulseTargets.fill(0);
     this.whitePress.fill(0); this.whiteHold.fill(0); this.blackPress.fill(0); this.blackHold.fill(0);

@@ -287,5 +287,9 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'Alt çubuğa sabitlemek için tıklayın',
   'oasis.market.addPlaceholder': 'Sembol ekle (örn. TSLA, 0700.HK)',
   'oasis.market.add': 'Ekle',
+  'oasis.stage.celestial': 'Göksel Yörünge',
+  'oasis.stage.koi': 'Zen Koi Havuzu',
+  'oasis.stage.arcade': 'Neon Mikro-Arkade',
+  'oasis.stage.ferro': 'Ferrofluid Dalgaları',
   'oasis.power.proxyCmdCopied': 'Başlatma komutu kopyalandı',
 });

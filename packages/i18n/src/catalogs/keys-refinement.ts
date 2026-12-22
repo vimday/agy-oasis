@@ -284,5 +284,9 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.market.pinHint': 'Click a symbol to pin it in the footer',
   'oasis.market.addPlaceholder': 'Add code (e.g. 688262, 600519, TSLA, 0700.HK)',
   'oasis.market.add': 'Add',
+  'oasis.stage.celestial': 'Celestial Orrery',
+  'oasis.stage.koi': 'Zen Ink Koi',
+  'oasis.stage.arcade': 'Neon Micro-Arcade',
+  'oasis.stage.ferro': 'Ferrofluid Waves',
   'oasis.power.proxyCmdCopied': 'Launch command copied',
 } as const);

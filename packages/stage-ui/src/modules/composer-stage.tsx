@@ -2,7 +2,7 @@ import { formatCompactTokens, isAudioSuppressed } from '@agy-oasis/protocol';
 import {
   LIVING_STAGE_CSS, LivingStageEngine, OasisAudioEngine, PAD_X, PERIMETER_RING_CSS, PIANO_CANVAS_HEIGHT,
   PIANO_KEYBED_TOP, PerimeterRingController, PianoVisualizerEngine, WebGLBorderBeamEngine,
-  pianoPaletteFromThemeTokens, resolveCompanionSpeciesId, type VisualizerPulseEvent,
+  isExtraStageMode, pianoPaletteFromThemeTokens, resolveCompanionSpeciesId, type VisualizerPulseEvent,
 } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
@@ -139,7 +139,7 @@ export function createComposerStageModule(
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
     const pianoInteractive = !visSuppressed && s.config.sensory.pianoMode === 'piano';
-    const runnerInteractive = !visSuppressed && (s.config.sensory.pianoMode === 'melodyhop' || s.config.sensory.pianoMode === 'band' || s.config.sensory.pianoMode === 'duel' || s.config.sensory.pianoMode === 'cyberrun');
+    const runnerInteractive = !visSuppressed && (s.config.sensory.pianoMode === 'melodyhop' || s.config.sensory.pianoMode === 'band' || s.config.sensory.pianoMode === 'duel' || s.config.sensory.pianoMode === 'cyberrun' || isExtraStageMode(s.config.sensory.pianoMode));
     const borderless = !visSuppressed && s.config.sensory.pianoMode !== 'off' && s.config.sensory.pianoMode !== 'piano';
     const orbMode = s.overview?.orbMode ?? s.activeConversation?.orbMode ?? (isWorking ? 'working' : 'idle');
     const effectiveThemeSlug = s.config.theme.applyToHost ? s.config.theme.preset : (isDark ? 'obsidian' : 'alabaster');
@@ -255,7 +255,7 @@ export function createComposerStageModule(
         const st = lastCtx.getState();
         audioEngine?.unlock();
         const noteMidi = typeof midi === 'number' ? midi : action === 'dash' ? 76 : 69;
-        const isMusicalAction = st.config.sensory.pianoMode === 'melodyhop' || st.config.sensory.pianoMode === 'band' || st.config.sensory.pianoMode === 'duel';
+        const isMusicalAction = st.config.sensory.pianoMode === 'melodyhop' || st.config.sensory.pianoMode === 'band' || st.config.sensory.pianoMode === 'duel' || isExtraStageMode(st.config.sensory.pianoMode);
         const hopNotes = typeof bonusMidi === 'number'
           ? [{ midi: noteMidi, durationMs: 680, vel: 0.72 }, { midi: bonusMidi, durationMs: 740, vel: 0.62 }]
           : [{ midi: noteMidi, durationMs: action === 'glide' ? 460 : 620, vel: action === 'glide' ? 0.56 : 0.7 }];

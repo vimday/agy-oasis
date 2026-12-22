@@ -287,5 +287,9 @@ export const FR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'Cliquer pour épingler en pied de page',
   'oasis.market.addPlaceholder': 'Ajouter (ex. TSLA, 0700.HK)',
   'oasis.market.add': 'Ajouter',
+  'oasis.stage.celestial': 'Planétarium Céleste',
+  'oasis.stage.koi': 'Bassin Koï Zen',
+  'oasis.stage.arcade': 'Micro-Arcade Néon',
+  'oasis.stage.ferro': 'Ondes Ferrofluides',
   'oasis.power.proxyCmdCopied': 'Commande copiée',
 });

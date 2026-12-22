@@ -2804,5 +2804,44 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       ctrl.burst(2, 1000, () => {});
       ctrl.stop();
     });
+
+    it('runs Celestial Orrery, Zen Ink Koi, Neon Micro-Arcade, and Ferrofluid Waves with zero roundRect/clip and strict 0fps idle settle', () => {
+      const physics = new sensory.PianoPhysicsEngine();
+      let roundRectCalls = 0;
+      let clipCalls = 0;
+      let drawCalls = 0;
+      const grad = { addColorStop() {} };
+      const fakeCtx = {
+        save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+        beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+        arc() { drawCalls++; }, ellipse() { drawCalls++; }, stroke() { drawCalls++; }, fill() { drawCalls++; },
+        fillRect() { drawCalls++; }, fillText() { drawCalls++; }, clearRect() {},
+        createLinearGradient() { return grad; }, createRadialGradient() { return grad; },
+        roundRect() { roundRectCalls++; }, clip() { clipCalls++; },
+      };
+
+      for (const mode of sensory.EXTRA_STAGE_IDS) {
+        const stage = physics.extras[mode];
+        assert.equal(stage.height, 56);
+        physics.applyPulse({ kind: 'key', xRatio: 0.35, midi: 69, intensity: 0.9 }, mode, 1000, 0.35);
+        physics.applyPulse({ kind: 'send', xRatio: 0.65, intensity: 1.0 }, mode, 1020, 0.65);
+        const hit = stage.triggerPointer(0.55, 1040);
+        assert.ok(typeof hit.midi === 'number' && hit.midi >= 48);
+        stage.setAiWorking(true, 'working');
+        stage.triggerHookEvent('happy', 'done', 1060);
+        const activeStep = physics.step(28, mode, 1088);
+        assert.equal(activeStep.settled, false);
+        stage.draw(fakeCtx, 520, 56, 20, true, '#79DFBE');
+        stage.draw(fakeCtx, 520, 56, 20, false, '#D64B7B');
+
+        // Turn off AI working and verify strict settle-to-0-fps after SETTLE_IDLE_MS
+        stage.setAiWorking(false);
+        const settled = physics.step(28, mode, 1088 + sensory.SETTLE_IDLE_MS + 50);
+        assert.equal(settled.settled, true, `${mode} must settle to 0fps when idle`);
+      }
+      assert.equal(roundRectCalls, 0, 'Borderless stages must never call roundRect');
+      assert.equal(clipCalls, 0, 'Borderless stages must never call clip');
+      assert.ok(drawCalls > 100);
+    });
   });
 });

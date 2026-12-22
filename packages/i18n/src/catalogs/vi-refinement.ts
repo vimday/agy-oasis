@@ -287,5 +287,9 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.market.pinHint': 'Nhấn mã để ghim xuống thanh dưới',
   'oasis.market.addPlaceholder': 'Thêm mã (VD: TSLA, 0700.HK)',
   'oasis.market.add': 'Thêm',
+  'oasis.stage.celestial': 'Quỹ đạo Thiên thể',
+  'oasis.stage.koi': 'Hồ Cá Koi Zen',
+  'oasis.stage.arcade': 'Vi Arcade Neon',
+  'oasis.stage.ferro': 'Sóng Từ Lỏng',
   'oasis.power.proxyCmdCopied': 'Đã sao chép lệnh chạy',
 });

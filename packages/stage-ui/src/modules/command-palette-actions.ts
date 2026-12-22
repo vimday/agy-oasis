@@ -52,6 +52,10 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
 const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
   { id: 'melodyhop', key: 'oasis.stage.melodyhop', kw: 'melodyhop hop music notes chime calm game 音符 漫步 音乐 慢节奏 小游戏' },
   { id: 'band', key: 'oasis.stage.band', kw: 'band vibe coding concert guitar drums bass synth 乐队 编程 演出 吉他 架子鼓 音乐' },
+  { id: 'celestial', key: 'oasis.stage.celestial', kw: 'celestial orrery orbit planet gravity comet star 星轨 引力 行星 彗星 宇宙' },
+  { id: 'koi', key: 'oasis.stage.koi', kw: 'koi pond ink zen fish ripple sakura 锦鲤 水墨 涟漪 樱花 禅意' },
+  { id: 'arcade', key: 'oasis.stage.arcade', kw: 'arcade shooter laser combo retro neon game 街机 射击 激光 打砖块 霓虹 小游戏' },
+  { id: 'ferro', key: 'oasis.stage.ferro', kw: 'ferro ferrofluid wave magnetic lissajous oscilloscope 磁流体 声波 示波器 雕塑' },
   { id: 'duel', key: 'oasis.stage.duel', kw: 'duel brawl fight sword samurai martial arts squad game 群侠 混战 对决 对打 武侠 小游戏' },
   { id: 'cyberrun', key: 'oasis.stage.cyberrun', kw: 'cyberrun runner wireframe cyberpunk game 霓虹 线框 跑酷 小游戏' },
   { id: 'piano', key: 'oasis.stage.grandPiano35', kw: 'piano keys grand 钢琴' },
