@@ -15,7 +15,7 @@ import {
 import { OasisDb, PackManager } from '@agy-oasis/store';
 import { readActiveDebugPort, resolveDevToolsPortFile } from '@agy-oasis/host-bridge';
 import { hasExpiredResetWindow, OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
-import { readLiveServerInfo } from '@agy-oasis/daemon';
+import { OasisUpdateService, readLiveServerInfo } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
 function probeFirstBinary(candidates: string[], args: string[]): { ok: boolean; path: string | null; output?: string } {
@@ -104,6 +104,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const bucketLive = (b?: { resetTime?: string | null }) => !b?.resetTime || Number.isNaN(Date.parse(b.resetTime)) || Date.parse(b.resetTime) > nowMs;
     const cachedQuota = rawQuota && !hasExpiredResetWindow(rawQuota, nowMs) ? rawQuota : rawQuota;
     const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
+    const updateState = new OasisUpdateService({ db, env }).getState();
     let spoolBytes = 0;
     try { spoolBytes = existsSync(paths.spoolPath) ? statSync(paths.spoolPath).size : 0; } catch {}
 
@@ -132,6 +133,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       audioCompanionAvailable: audioComp.ok,
       audioCompanionPath: audioComp.path,
       packsCount: packs.listSummaries().length,
+      updateChannel: updateState.channel,
+      latestVersion: updateState.latestVersion,
+      updateAvailable: updateState.updateAvailable,
       pathHint,
       ...(diagnostics ? { diagnostics } : {}),
     };
@@ -151,6 +155,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       io.stdout(`  agy CLI        : ${agyCliPath ? `found [${agyCliPath}]` : 'not installed (Desktop LS quota active when Sidecar runs)'}\n`);
       io.stdout(`  Native C Hook  : ${nativeHook.ok ? `ready [${nativeHook.path}]` : 'JS fallback active'}\n`);
       io.stdout(`  Audio Helper   : ${audioComp.ok ? `CoreAudio ready [${audioComp.path}]` : 'WebAudio fallback'}\n`);
+      if (updateState.updateAvailable && updateState.latestVersion) {
+        io.stdout(`  Update         : v${report.version} -> v${updateState.latestVersion} (run agy-oasis update)\n`);
+      }
       if (pathHint) io.stdout(`  PATH Hint      : ${pathHint}\n`);
       if (verbose) {
         if (!diagnostics) {

@@ -226,11 +226,32 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
       error: res.scheduled ? undefined : res.reason,
     };
   });
-  registerTypedRpc(registry, 'system.getVersionInfo', () => ({
-    ok: true,
-    currentVersion: OASIS_PROTOCOL_VERSION,
-    protocolVersion: OASIS_PROTOCOL_VERSION,
-    nodeVersion: process.versions.node,
-    uptimeSec: Math.max(0, Math.round((Date.now() - (deps.startedAtMs ?? Date.now())) / 1000)),
-  }));
+  registerTypedRpc(registry, 'system.getVersionInfo', async ({ force, channel }) => {
+    const cfg = deps.settings.getConfig();
+    const useChannel = channel ?? cfg.updates.channel;
+    const upd = deps.updateService
+      ? (force ? await deps.updateService.check({ force: true, channel: useChannel, language: cfg.locale.locale }) : deps.updateService.getState())
+      : null;
+    const diagSnap = deps.diagnostics?.snapshot(deps.getDiagnosticsGauges?.() ?? {});
+    const diagnosticsErrors = diagSnap ? diagSnap.events.filter((e) => e.level === 'error').length : 0;
+    return {
+      ok: true,
+      currentVersion: OASIS_PROTOCOL_VERSION,
+      protocolVersion: OASIS_PROTOCOL_VERSION,
+      nodeVersion: process.versions.node,
+      uptimeSec: Math.max(0, Math.round((Date.now() - (deps.startedAtMs ?? Date.now())) / 1000)),
+      diagnosticsErrors,
+      channel: upd?.channel ?? useChannel,
+      latestVersion: upd?.latestVersion ?? null,
+      updateAvailable: upd?.updateAvailable ?? false,
+      ...(typeof upd?.upToDate === 'boolean' ? { upToDate: upd.upToDate } : {}),
+      canAutoUpdate: upd?.canAutoUpdate ?? false,
+      releaseUrl: upd?.releaseUrl,
+      releaseNotes: upd?.releaseNotes,
+      publishedAt: upd?.publishedAt,
+      checkedAt: upd?.checkedAt,
+      updateStatus: upd?.updateStatus ?? 'idle',
+      ...(upd?.updateError || upd?.error ? { updateError: upd.updateError || upd.error } : {}),
+    };
+  }, { timeoutMs: 20_000 });
 }

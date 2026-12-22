@@ -97,6 +97,15 @@ const commands: Record<string, Command> = {
     group: 'Maintain', description: 'Check runtime, hooks and the sidecar', flags: ['--verbose', '--json'],
     details: 'Use -v or --verbose to include live diagnostics.',
   },
+  update: {
+    group: 'Maintain', description: 'Check for or install updates from GitHub Releases',
+    flags: ['--check', '--channel', '--json'],
+    synopsis: '[--check] [--channel stable|beta] [--json]',
+    details: [
+      'Use --check to inspect available versions without installing.',
+      'Pass --channel stable or --channel beta to switch release channels.',
+    ].join('\n'),
+  },
   validate: { group: 'Maintain', description: 'Validate the plugin with agy', argument: 'dir', flags: json },
   install: { group: 'Maintain', description: 'Install the plugin from a local checkout', flags: [] },
   uninstall: {
@@ -145,7 +154,7 @@ export function fitHelp(text: string, columns: number) {
 }
 
 export function commandHelp(name: string, command: Command, columns = 80): string {
-  const options = command.flags.map((f) => f === '--days' ? '[--days N]' : `[${f}]`);
+  const options = command.flags.map((f) => (f === '--days' ? '[--days N]' : f === '--channel' ? '[--channel stable|beta]' : `[${f}]`));
   const arg = !command.argument ? '' : command.required ? ` <${command.argument}>` : ` [${command.argument}]`;
   const usage = [`agy-oasis ${name}${arg}`, command.synopsis ?? options.join(' ')].filter(Boolean).join(' ');
   const details = command.details ?? command.choices?.join(', ');

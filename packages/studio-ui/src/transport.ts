@@ -75,7 +75,17 @@ export interface StudioVersionInfo {
   nodeVersion?: string;
   uptimeSec?: number;
   diagnosticsErrors?: number;
+  channel?: 'stable' | 'beta';
+  latestVersion?: string | null;
+  updateAvailable?: boolean;
   upToDate?: boolean;
+  canAutoUpdate?: boolean;
+  releaseUrl?: string;
+  releaseNotes?: string;
+  publishedAt?: string;
+  checkedAt?: number;
+  updateStatus?: string;
+  updateError?: string;
 }
 
 export interface SpreadsheetPreviewOpts {
@@ -186,7 +196,8 @@ export interface StudioTransport {
 
   refreshQuota(): Promise<{ ok: boolean; quota?: unknown }>;
   getVersionInfo(): Promise<StudioVersionInfo>;
-  checkUpdate(): Promise<StudioVersionInfo>;
+  checkUpdate(opts?: { channel?: 'stable' | 'beta'; force?: boolean }): Promise<StudioVersionInfo>;
+  applyUpdate?(opts?: { version?: string }): Promise<{ ok: boolean; status?: string; targetVersion?: string; message?: string; error?: string }>;
   relaunch(): Promise<{ ok: boolean; scheduled?: boolean; reason?: string }>;
   callRpc<T = unknown>(method: string, params?: Record<string, unknown>): Promise<{ ok: boolean; data?: T; error?: { message?: string } }>;
   openFullOasis(section?: string): Promise<{ ok: boolean; data?: { ok?: boolean; opened?: boolean; targetId?: string | null; reason?: string } }>;

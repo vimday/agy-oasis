@@ -130,16 +130,18 @@ const sections = (['tools', 'connections', 'settings'] as const).map((group) => 
   group, items: STUDIO_DESTINATIONS.filter((p) => p.group === group),
 }));
 
-export function StudioNavigation({ page, navigate, t, mode, attention }: Props & { mode: ScenePreset; attention: number }) {
+export function StudioNavigation({ page, navigate, t, mode, attention, version, updateAvailable }: Props & { mode: ScenePreset; attention: number; version?: string; updateAvailable?: string }) {
   const lastSetting = useRef<StudioPage>('general');
   if (isSetting(page)) lastSetting.current = page;
   const item = ({ id, labelKey }: typeof STUDIO_DESTINATIONS[number]) => {
     const Icon = icons[id];
     const modeName = id === 'stage' ? t(`oasis.scene.${mode}`) : null;
     const pending = id === 'live' && attention > 0;
+    const hasUpdate = id === 'health' && Boolean(updateAvailable);
     const labels = [t(labelKey)];
     if (modeName) labels.push(modeName, t(`oasis.mode.${mode}`));
     if (pending) labels.push(`${t('oasis.studio.attention')} ${attention}`);
+    if (hasUpdate) labels.push(`v${updateAvailable}`);
     const title = labels.join(' · ');
     return (
       <button type="button" key={id} data-page={id} class="oasis-rail-item"
@@ -147,6 +149,7 @@ export function StudioNavigation({ page, navigate, t, mode, attention }: Props &
         title={title} aria-label={title} onClick={() => navigate(id)}>
         <Icon size={17} /><span>{t(labelKey)}</span>
         {pending && <small class="oasis-nav-pending" aria-hidden="true">{attention > 99 ? '99+' : attention}</small>}
+        {hasUpdate && <small class="oasis-nav-pending" aria-hidden="true">↑</small>}
         {modeName && <small class="oasis-nav-mode">{modeName}</small>}
       </button>
     );
@@ -154,7 +157,17 @@ export function StudioNavigation({ page, navigate, t, mode, attention }: Props &
 
   return (
     <nav class="oasis-rail" aria-label={t('oasis.nav.studio')}>
-      <div class="oasis-brand"><OasisMark size={29} />Oasis</div>
+      <div class="oasis-brand">
+        <OasisMark size={29} />Oasis
+        {version && (
+          <button type="button" class={`oasis-pill ${updateAvailable ? 'warn' : ''} oasis-mono`}
+            style={{ marginLeft: 'auto', fontSize: '10px', cursor: 'pointer', border: 0 }}
+            title={updateAvailable ? `v${version} → v${updateAvailable}` : `v${version}`}
+            onClick={() => navigate('health')}>
+            {updateAvailable ? `↑ v${updateAvailable}` : `v${version}`}
+          </button>
+        )}
+      </div>
       <div class="oasis-nav-label">{t(GROUP_LABELS.work)}</div>
       <div class="oasis-nav">
         {primary.map(item)}

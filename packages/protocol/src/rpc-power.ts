@@ -337,7 +337,13 @@ export const PowerRpcSchemaMap = {
   },
   'runtime.getDoctor': { params: EmptyParamsSchema, result: z.object({ checks: z.array(GenericRecordSchema) }) },
   'runtime.relaunchHost': { params: z.object({ withProxy: z.boolean().optional() }).default({}), result: OkResultSchema },
-  'runtime.checkUpdate': { params: EmptyParamsSchema, result: z.object({ available: z.boolean(), version: z.string().optional() }) },
-  'runtime.applyUpdate': { params: z.object({ tarballUrl: z.string().url(), sha256: z.string().length(64) }), result: OkResultSchema },
+  'runtime.checkUpdate': {
+    params: z.object({ force: z.boolean().optional(), channel: z.enum(['stable', 'beta']).optional() }).default({}),
+    result: z.object({ available: z.boolean(), version: z.string().optional(), currentVersion: z.string().optional(), channel: z.enum(['stable', 'beta']).optional(), canAutoUpdate: z.boolean().optional(), releaseUrl: z.string().optional(), releaseNotes: z.string().optional(), error: z.string().optional() }),
+  },
+  'runtime.applyUpdate': {
+    params: z.object({ version: z.string().optional(), tarballUrl: z.string().url().optional(), bundleUrl: z.string().url().optional(), sha256: z.string().length(64).optional() }).default({}),
+    result: z.object({ ok: z.boolean(), status: z.string().optional(), targetVersion: z.string().optional(), message: z.string().optional(), error: z.string().optional() }),
+  },
   'runtime.ingestHook': { params: HookEventEnvelopeSchema, result: OkResultSchema },
 } as const;

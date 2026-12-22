@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DataSourceKindSchema, OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol';
+import { DataSourceKindSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
 import {
   cmdDoctor,
   cmdInstallScript,
@@ -14,6 +14,7 @@ import {
   cmdStatus,
   cmdTheme,
   cmdTui,
+  cmdUpdate,
   cmdUsage,
   cmdValidate,
   type CliIo,
@@ -36,7 +37,7 @@ export async function runCli(
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
     const option = token.split('=', 1)[0];
-    if (option === '--days' || option === '--source' || option === '--by') {
+    if (option === '--days' || option === '--source' || option === '--by' || option === '--channel') {
       if (values.has(option)) duplicate = option;
       flags.add(option);
       const nextTok = argv[i + 1];
@@ -100,6 +101,9 @@ export async function runCli(
       return invalid(`Choose a source from ${DataSourceKindSchema.options.join(', ')}.`);
     }
     if (key === '--by' && value !== 'model' && value !== 'source') return invalid('Choose --by model or --by source.');
+    if (key === '--channel' && !UpdateChannelSchema.safeParse(value).success) {
+      return invalid('Choose --channel stable or --channel beta.');
+    }
     rest.push(key, value);
   }
 
@@ -139,6 +143,8 @@ export async function runCli(
     }
     case 'doctor':
       return cmdDoctor(flags, runIo);
+    case 'update':
+      return cmdUpdate(rest, flags, runIo);
     case 'validate':
       return cmdValidate(rest, flags, runIo);
     case 'completion': {

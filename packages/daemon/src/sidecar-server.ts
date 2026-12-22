@@ -37,6 +37,8 @@ import {
   buildDaemonHealth, buildStudioModePatch, buildStudioSnapshot, buildStudioThemePatch,
 } from './snapshot-builder.js';
 import { buildHookMoodExpression } from './stage-injector.js';
+import { OasisUpdateService } from './update-checker.js';
+import { applyPluginUpdate, readInstalledPluginVersion } from './update-installer.js';
 
 export { verifySidecarToken };
 
@@ -112,21 +114,26 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     opts.workspaceRoots?.length ? opts.workspaceRoots : clientWorkspaceRoots.length ? clientWorkspaceRoots : aggregator.listConversations().map((c) => c.workspacePath),
   );
 
-  const buildHealth = () => buildDaemonHealth({ paths, hookReceiver, getTargetManager: () => targetManager, startedAtMs, baseDir });
+  const buildHealth = () => buildDaemonHealth({ paths, hookReceiver, getTargetManager: () => targetManager, startedAtMs, baseDir, settings, getUpdateState: () => updateService.getState() });
   const buildSnapshot = (): StudioSnapshot =>
     buildStudioSnapshot({
       paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, fxCache, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
       getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
       getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy) !== startupProxyKey,
-      getHasWebdavPassword: () => hasWebdavPassword,
-      getHasProxyPassword: () => hasProxyPassword,
-      recentOfficeFiles, startedAtMs, baseDir,
+      getHasWebdavPassword: () => hasWebdavPassword, getHasProxyPassword: () => hasProxyPassword,
+      getUpdateState: () => updateService.getState(), recentOfficeFiles, startedAtMs, baseDir,
     });
 
   const sseHub = new SidecarSseHub(buildSnapshot, (lvl, code, msg, meta) => diagnostics.record(lvl, 'sse', code, msg, { meta }));
   const broadcastDiff = (patch: Partial<StudioSnapshot>): void => sseHub.broadcastDiff(patch);
   const scheduleBroadcastDiff = (): void => { if (!closing) sseHub.scheduleDiff(); };
+  const updateFetch = (u: string, i?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }) => power.proxy.fetch(u, i);
+  const updateService = new OasisUpdateService({ db, env, fetchFn: updateFetch, onChange: () => scheduleBroadcastDiff() });
+  const applyUpdate = (uOpts: { version?: string; bundleUrl?: string; sha256?: string } = {}) => applyPluginUpdate({
+    paths, env, updateService, fetchFn: updateFetch, ...uOpts,
+    scheduleRestart: () => { setTimeout(() => void close().finally(() => process.exit(0)), 650).unref?.(); },
+  });
 
   let supersededHandled = false;
   const checkStillOwner = (): boolean => {
@@ -198,7 +205,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   const rpcRegistry = createFullRpcRegistry({
     paths, db, settings, packs, rulesEngine, power, aggregator, quotaService, fxCache, marketBridge, safetyMonitor,
-    focusChronometer, audioBridge, hookReceiver, htmlJail, diagnostics, getDiagnosticsGauges, officeHandles,
+    focusChronometer, audioBridge, hookReceiver, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, officeHandles,
     startedAtMs, buildSnapshot: () => buildSnapshot() as unknown as Record<string, unknown>,
     setHasWebdavPassword: (h) => { hasWebdavPassword = h; },
     setHasProxyPassword: (h) => { hasProxyPassword = h; },
@@ -238,18 +245,14 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     stageTimer = initScanTimer = bootstrapTimer = null;
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
     if (walTimer) { clearInterval(walTimer); walTimer = null; }
-    officeHandles.clear();
-    sseHub.close();
+    officeHandles.clear(); sseHub.close();
     const stopped = new Promise<void>((resolve) => {
       const timeout = setTimeout(() => server.closeAllConnections?.(), 350);
-      timeout.unref();
-      server.close(() => { clearTimeout(timeout); resolve(); });
+      timeout.unref(); server.close(() => { clearTimeout(timeout); resolve(); });
     });
     await hookReceiver.close();
     if (targetManager) { await targetManager.teardownAll().catch(() => {}); targetManager = null; }
-    await stopped;
-    audioBridge.close();
-    await power.dispose().catch(() => {});
+    await stopped; audioBridge.close(); await power.dispose().catch(() => {});
     if (serverInfo) removeServerInfo(paths, process.pid, serverInfo);
     try { db.checkpoint('TRUNCATE'); } finally { db.close(); }
   }
@@ -259,7 +262,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     settings, htmlJail, getHostAppearance: () => hostAppearance, officeHandler,
     routeContext: {
       env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver, marketBridge,
-      toolExecutor, htmlJail, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
+      toolExecutor, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
       buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
@@ -327,10 +330,20 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
     });
-    walTimer = setInterval(() => { if (!closing) { try { db.pruneRetention(); db.checkpoint('PASSIVE'); } catch {} } }, 10 * 60_000);
+    walTimer = setInterval(() => {
+      if (closing) return;
+      try { db.pruneRetention(); db.checkpoint('PASSIVE'); } catch {}
+      const diskVer = readInstalledPluginVersion(env);
+      if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && updateService.getState().updateStatus === 'idle') {
+        diagnostics.record('info', 'daemon', 'VERSION_CHANGED_ON_DISK', `Installed version changed to v${diskVer}; restarting sidecar`);
+        void close().finally(() => process.exit(0));
+        return;
+      }
+      const cfg = settings.getConfig();
+      if (cfg.updates.autoCheck) void updateService.check({ force: false, channel: cfg.updates.channel, language: cfg.locale.locale }).catch(() => {});
+    }, 10 * 60_000);
     walTimer.unref?.();
   }
   diagnostics.record('info', 'daemon', 'DAEMON_READY', `Sidecar listening on 127.0.0.1:${serverInfo.port}`);
-
   return { server, info: serverInfo, db, settings, packs, rulesEngine, rpcRegistry, hookReceiver, toolExecutor, audioBridge, diagnostics, buildSnapshot, broadcastDiff, close };
 }

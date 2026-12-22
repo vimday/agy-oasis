@@ -46,7 +46,7 @@ function verifyBuild() {
   const { version } = json(join(root, 'package.json'));
   const manifest = json(join(plugin, 'plugin.json'));
   const sidecar = json(join(plugin, 'sidecars/oasis/sidecar.json'));
-  check(manifest.name === 'agy-oasis' && /^\d+\.\d+\.\d+$/.test(version) &&
+  check(manifest.name === 'agy-oasis' && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) &&
     manifest.version === version && sidecar.env?.AGY_OASIS_VERSION === version, 'Inconsistent release version or plugin name.');
   for (const name of native) {
     const binary = join(plugin, name);

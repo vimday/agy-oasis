@@ -14,6 +14,8 @@ import type { DiagnosticsRing } from '../diagnostics-ring.js';
 import type { HookReceiver } from '../hook-receiver.js';
 import type { LocalHtmlPreviewJail } from '../local-html-jail.js';
 import type { MarketBridge } from '../market-bridge.js';
+import type { OasisUpdateService } from '../update-checker.js';
+import type { ApplyUpdateResult } from '../update-installer.js';
 
 export interface HostAppearanceReport {
   isDark: boolean;
@@ -45,6 +47,8 @@ export interface DaemonRpcDeps {
   audioBridge: NativeAudioCompanionBridge;
   hookReceiver: HookReceiver;
   htmlJail: LocalHtmlPreviewJail;
+  updateService?: OasisUpdateService;
+  applyUpdate?: (opts?: { version?: string; bundleUrl?: string; sha256?: string }) => Promise<ApplyUpdateResult>;
   diagnostics?: DiagnosticsRing;
   getDiagnosticsGauges?: () => Record<string, number>;
   officeHandles: Map<string, OfficePreviewHandle>;

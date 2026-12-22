@@ -111,7 +111,30 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
       return { ok: true };
     },
     listOfficeFiles: async () => ({ ok: true, files: [] }),
-    getVersionInfo: async () => ({ ok: true, currentVersion: 'Preview' }),
+    getVersionInfo: async () => ({
+      ok: true,
+      currentVersion: '1.0.0',
+      latestVersion: '1.0.0',
+      channel: 'stable',
+      updateAvailable: false,
+      upToDate: true,
+      canAutoUpdate: false,
+      updateStatus: 'idle',
+      releaseUrl: 'https://github.com/vimday/agy-oasis/releases',
+    }),
+    checkUpdate: async (opts) => ({
+      ok: true,
+      currentVersion: '1.0.0',
+      latestVersion: '1.0.0',
+      channel: opts?.channel ?? 'stable',
+      updateAvailable: false,
+      upToDate: true,
+      canAutoUpdate: false,
+      updateStatus: 'idle',
+      checkedAt: Date.now(),
+      releaseUrl: 'https://github.com/vimday/agy-oasis/releases',
+    }),
+    applyUpdate: async () => ({ ok: false, status: 'idle', error: '离线预览未连接宿主 · Unavailable offline' }),
     getDiagnostics: async () => ({ events: [], gauges: {}, capacity: 50, uptimeSec: 0, counters: {}, tsMs: Date.now(), totalRecorded: 0 }),
   };
   const unavailable = async () => { throw new Error('离线预览未连接宿主 · Unavailable offline'); };

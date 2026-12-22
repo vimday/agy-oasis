@@ -7,4 +7,5 @@ export * from './formatters.js';
 export * from './diagnostics.js';
 export * from './focus-recap.js';
 export * from './packs.js';
+export * from './semver.js';
 export * from './rpc.js';

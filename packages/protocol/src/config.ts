@@ -207,6 +207,15 @@ export const PacksConfigSchema = z.object({
 });
 export type PacksConfig = z.infer<typeof PacksConfigSchema>;
 
+export const UpdateChannelSchema = z.enum(['stable', 'beta']);
+export type UpdateChannel = z.infer<typeof UpdateChannelSchema>;
+
+export const UpdatesConfigSchema = z.object({
+  channel: UpdateChannelSchema.default('stable'),
+  autoCheck: z.boolean().default(true),
+});
+export type UpdatesConfig = z.infer<typeof UpdatesConfigSchema>;
+
 export const OasisConfigSchema = z.object({
   version: z.literal(2).default(2),
   scene: ScenePresetSchema.default('studio'),
@@ -221,6 +230,7 @@ export const OasisConfigSchema = z.object({
   ai: AiAssistConfigSchema.default({}),
   externalAgents: ExternalAgentsConfigSchema.default({}),
   packs: PacksConfigSchema.default({}),
+  updates: UpdatesConfigSchema.default({}),
   enabledPackIds: z.record(z.string(), z.boolean()).default({}),
 });
 export type OasisConfig = z.infer<typeof OasisConfigSchema>;
@@ -243,6 +253,7 @@ export const OasisConfigPatchSchema = z.object({
   ai: AiAssistConfigSchema.partial().optional(),
   externalAgents: ExternalAgentsConfigSchema.partial().optional(),
   packs: PacksConfigSchema.partial().optional(),
+  updates: UpdatesConfigSchema.partial().optional(),
   enabledPackIds: z.record(z.string(), z.boolean()).optional(),
 });
 export type OasisConfigPatch = z.infer<typeof OasisConfigPatchSchema>;

@@ -22,6 +22,8 @@ import {
 import { handleConfigAndThemeRoutes } from './sidecar-config-routes.js';
 import { handlePowerRoutes } from './sidecar-power-routes.js';
 import { handleSidecarSdkRoutes } from './sidecar-sdk-routes.js';
+import type { OasisUpdateService } from './update-checker.js';
+import type { ApplyUpdateResult } from './update-installer.js';
 
 const MAX_BODY_BYTES = 512 * 1024;
 
@@ -39,6 +41,8 @@ export interface SidecarRouteContext {
   marketBridge?: MarketBridge;
   toolExecutor: OasisToolExecutor;
   htmlJail: LocalHtmlPreviewJail;
+  updateService?: OasisUpdateService;
+  applyUpdate?: (opts?: { version?: string; bundleUrl?: string; sha256?: string }) => Promise<ApplyUpdateResult>;
   diagnostics?: DiagnosticsRing;
   getDiagnosticsGauges?: () => Record<string, number>;
   getServerInfo?: () => ServerInfo | null;
@@ -222,6 +226,12 @@ export async function handleAuthenticatedRoute(
   }
 
   if (req.method === 'POST' && url.pathname === '/api/update/check') {
+    const body = await readJsonBody(req);
+    const cfg = ctx.settings.getConfig();
+    const channel = body.channel === 'beta' || body.channel === 'stable' ? body.channel : cfg.updates.channel;
+    const upd = ctx.updateService
+      ? (body.force === false ? ctx.updateService.getState() : await ctx.updateService.check({ force: true, channel, language: cfg.locale.locale }))
+      : null;
     const diagSnap = ctx.diagnostics?.snapshot(ctx.getDiagnosticsGauges?.() ?? {});
     const diagnosticsErrors = diagSnap ? diagSnap.events.filter((e) => e.level === 'error').length : 0;
     return sendJson(res, 200, {
@@ -231,7 +241,34 @@ export async function handleAuthenticatedRoute(
       nodeVersion: process.versions.node,
       uptimeSec: Math.max(0, Math.round((Date.now() - (ctx.startedAtMs ?? Date.now())) / 1000)),
       diagnosticsErrors,
+      channel: upd?.channel ?? channel,
+      latestVersion: upd?.latestVersion ?? null,
+      updateAvailable: upd?.updateAvailable ?? false,
+      ...(typeof upd?.upToDate === 'boolean' ? { upToDate: upd.upToDate } : {}),
+      canAutoUpdate: upd?.canAutoUpdate ?? false,
+      releaseUrl: upd?.releaseUrl,
+      releaseNotes: upd?.releaseNotes,
+      publishedAt: upd?.publishedAt,
+      checkedAt: upd?.checkedAt,
+      updateStatus: upd?.updateStatus ?? 'idle',
+      ...(upd?.updateError || upd?.error ? { updateError: upd.updateError || upd.error } : {}),
     });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/update/status') {
+    const st = ctx.updateService?.getState();
+    return sendJson(res, 200, { ok: true, ...(st ?? { currentVersion: OASIS_PROTOCOL_VERSION, updateStatus: 'idle' }) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/update/apply') {
+    if (!ctx.applyUpdate) return sendJson(res, 501, { ok: false, error: 'Self-update is unavailable' });
+    const body = await readJsonBody(req);
+    const result = await ctx.applyUpdate({
+      version: typeof body.version === 'string' ? body.version : undefined,
+      bundleUrl: typeof body.bundleUrl === 'string' ? body.bundleUrl : undefined,
+      sha256: typeof body.sha256 === 'string' ? body.sha256 : undefined,
+    });
+    return sendJson(res, result.ok ? 200 : 400, result);
   }
 
   if (req.method === 'POST' && url.pathname === '/api/shutdown') {

@@ -8,6 +8,7 @@ export {
   cmdScene,
   cmdStatus,
   cmdTui,
+  cmdUpdate,
   cmdUsage,
   cmdValidate,
   resolveInstallScriptPath,

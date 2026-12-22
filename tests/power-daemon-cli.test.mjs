@@ -1534,8 +1534,8 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         assert.equal(offListRpc.ok, true);
         assert.ok(offListRpc.data.files.some((f) => f.endsWith('metrics.csv')));
 
-        // 6. System Health: honest version+diagnostics (zero fake upToDate: true) + studio.getSnapshot & rules.list/save RPCs
-        const verHttp = await (await fetch(`${baseUrl}/api/update/check`, { method: 'POST', headers: authHeaders, body: '{}' })).json();
+        // 6. System Health: honest version+diagnostics (zero fake upToDate: true when unchecked) + studio.getSnapshot & rules.list/save RPCs
+        const verHttp = await (await fetch(`${baseUrl}/api/update/check`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ force: false }) })).json();
         assert.equal(verHttp.ok, true);
         assert.equal(verHttp.upToDate, undefined, 'Must not fabricate upToDate: true');
         assert.equal(verHttp.nodeVersion, process.versions.node);

@@ -46,6 +46,14 @@ export {
 } from './stage-injector.js';
 export { parsePosixEtimeSec, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
 export {
+  OasisUpdateService, isAllowedGitHubDownloadUrl, formatReleaseNotesForLocale,
+  type OasisUpdateServiceOptions, type UpdateCheckSnapshot, type UpdateFetchFn, type UpdateInstallPhase, type UpdateServiceState,
+} from './update-checker.js';
+export {
+  applyPluginUpdate, parseSha256Checksum, readInstalledPluginVersion, validateAndDecodeReleaseBundle,
+  type ApplyUpdateResult, type DecodedReleaseBundle,
+} from './update-installer.js';
+export {
   startSidecarDaemon,
   verifySidecarToken,
   type RunningSidecarDaemon,

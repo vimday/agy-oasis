@@ -4,7 +4,7 @@ import type { Command } from './usage.js';
 export type CompletionShell = 'zsh' | 'bash' | 'fish';
 
 const values: Record<string, readonly string[]> = {
-  '--source': DataSourceKindSchema.options, '--by': ['model', 'source'], '--days': ['1', '7', '30'],
+  '--source': DataSourceKindSchema.options, '--by': ['model', 'source'], '--days': ['1', '7', '30'], '--channel': ['stable', 'beta'],
 };
 const choices = (c: Command) => [...new Set([...c.flags, '--no-color', '--help'])];
 const escape = (s: string) => s.replace(/'/g, "'\\''");
@@ -65,7 +65,7 @@ export function generateCompletion(shell: CompletionShell, commands: Record<stri
     '      opt=""',
     '    elif [[ $word == -* ]]; then',
     '      used="$used${word%%=*} "',
-    '      case "$word" in --source|--days|--by) opt="$word" ;; esac',
+    '      case "$word" in --source|--days|--by|--channel) opt="$word" ;; esac',
     '    elif [[ -z $cmd ]]; then cmd="$word"',
     '    else arg="$word"; fi',
     '  done',
@@ -75,7 +75,7 @@ export function generateCompletion(shell: CompletionShell, commands: Record<stri
     '    return',
     '  fi',
     '  case "$cur" in',
-    '    --source=*|--days=*|--by=*) opt="${cur%%=*}"; prefix="$opt="; cur="${cur#*=}" ;;',
+    '    --source=*|--days=*|--by=*|--channel=*) opt="${cur%%=*}"; prefix="$opt="; cur="${cur#*=}" ;;',
     '  esac',
     '  if [ -n "$opt" ] && [ "$cur" = "=" ]; then cur=""; fi',
     '  if [[ -n $opt ]]; then',

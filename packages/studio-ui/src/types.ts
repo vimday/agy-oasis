@@ -256,6 +256,13 @@ export interface DiagnosticHealth {
   dbSizeKb: number;
   spoolPending: number;
   updateAvailable?: string;
+  updateChannel?: 'stable' | 'beta';
+  updateStatus?: string;
+  updateError?: string;
+  canAutoUpdate?: boolean;
+  releaseUrl?: string;
+  releaseNotes?: string;
+  updateCheckedAt?: number;
 }
 
 export interface HostAppearanceState {

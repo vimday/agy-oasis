@@ -85,6 +85,7 @@ export function applyConfigPatch(prev: OasisConfig, patch: OasisConfigPatch): Oa
     ai: patch.ai ? { ...prev.ai, ...patch.ai } : prev.ai,
     externalAgents: patch.externalAgents ? { ...prev.externalAgents, ...patch.externalAgents } : prev.externalAgents,
     packs: patch.packs ? { ...prev.packs, ...patch.packs } : prev.packs,
+    updates: patch.updates ? { ...prev.updates, ...patch.updates } : prev.updates,
     enabledPackIds: patch.enabledPackIds ? { ...prev.enabledPackIds, ...patch.enabledPackIds } : prev.enabledPackIds,
   };
 }

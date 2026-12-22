@@ -301,8 +301,26 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     });
     return { ok: res.scheduled };
   });
-  registerTypedRpc(registry, 'runtime.checkUpdate', () => ({ available: false, version: OASIS_PROTOCOL_VERSION }));
-  registerTypedRpc(registry, 'runtime.applyUpdate', () => ({ ok: false }));
+  registerTypedRpc(registry, 'runtime.checkUpdate', async ({ force, channel }) => {
+    const cfg = deps.settings.getConfig();
+    const useChannel = channel ?? cfg.updates.channel;
+    if (!deps.updateService) return { available: false, version: OASIS_PROTOCOL_VERSION, currentVersion: OASIS_PROTOCOL_VERSION, channel: useChannel };
+    const st = await deps.updateService.check({ force: force !== false, channel: useChannel, language: cfg.locale.locale });
+    return {
+      available: st.updateAvailable,
+      version: st.latestVersion ?? OASIS_PROTOCOL_VERSION,
+      currentVersion: st.currentVersion,
+      channel: st.channel,
+      canAutoUpdate: st.canAutoUpdate,
+      releaseUrl: st.releaseUrl,
+      releaseNotes: st.releaseNotes,
+      ...(st.error ? { error: st.error } : {}),
+    };
+  }, { timeoutMs: 20_000 });
+  registerTypedRpc(registry, 'runtime.applyUpdate', async ({ version, bundleUrl, tarballUrl, sha256 }) => {
+    if (!deps.applyUpdate) return { ok: false, error: 'Self-update is not available in this context' };
+    return deps.applyUpdate({ version, bundleUrl: bundleUrl ?? tarballUrl, sha256 });
+  }, { timeoutMs: 120_000 });
   registerTypedRpc(registry, 'runtime.ingestHook', (envelope) => {
     const rec = deps.hookReceiver.ingestObject(envelope);
     return { ok: Boolean(rec) };

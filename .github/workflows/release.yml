@@ -1,0 +1,169 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing git tag to build and publish (e.g. v1.0.0)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  NODE_OPTIONS: --disable-warning=ExperimentalWarning
+
+jobs:
+  build-matrix:
+    name: Build Release (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: win32
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify cross-monorepo version sync
+        run: node scripts/bump-version.mjs --check
+
+      - name: Build native C hook probe (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash native/hook-probe/build.sh
+
+      - name: Build native C hook probe (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $candidates = @()
+          $clang = Get-Command clang -ErrorAction SilentlyContinue
+          if ($clang) { $candidates += $clang.Source }
+          $candidates += 'C:\Program Files\LLVM\bin\clang.exe'
+          $gcc = Get-Command gcc -ErrorAction SilentlyContinue
+          if ($gcc) { $candidates += $gcc.Source }
+          $cc = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $cc) { throw 'No clang/gcc available on Windows runner for release build' }
+          New-Item -ItemType Directory -Force -Path native\hook-probe\dist | Out-Null
+          $exe = Join-Path (Get-Location) 'native\hook-probe\dist\agy-oasis-hook.exe'
+          & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS native/hook-probe/agy-oasis-hook.c -o $exe
+          if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
+          $probe = & $exe --probe
+          if ($probe -notmatch '"ok":true') { throw "Unexpected --probe output: $probe" }
+
+      - name: Build macOS AudioCompanion
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash native/audio-macos/build.sh
+
+      - name: Build, typecheck, hygiene & test
+        run: |
+          npm run build
+          npm run typecheck
+          npm run check:hygiene
+          npm test
+
+      - name: Package platform self-update bundle
+        run: node scripts/package-release.mjs --platform ${{ matrix.platform }} --out-dir dist/release
+
+      - name: Package universal fallback bundle & macOS offline ZIP
+        if: matrix.platform == 'darwin'
+        shell: bash
+        run: |
+          node scripts/package-release.mjs --platform universal --out-dir dist/release
+          npm run package:macos
+          cp dist/agy-oasis-*.zip dist/agy-oasis-*.zip.sha256 dist/release/
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Download built release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify tag matches package.json & publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          PKG_VER="$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")"
+          if [[ "${TAG}" != "v${PKG_VER}" ]]; then
+            echo "Tag ${TAG} does not match package.json version v${PKG_VER}" >&2
+            exit 1
+          fi
+
+          node - "${PKG_VER}" <<'NODE' > release-notes.md
+          const fs = require('node:fs');
+          const ver = process.argv[2];
+          const text = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(`^##\\s+v?${escaped}\\b[^\\n]*\\n([\\s\\S]*?)(?=^##\\s+|$(?!\\n))`, 'm');
+          const m = re.exec(text);
+          const body = (m ? m[1] : text.replace(/^#\s+[^\n]+\n/, '')).trim();
+          const installBlock = [
+            '',
+            '---',
+            '### In-App & CLI Upgrade',
+            '- **Inside Antigravity**: Open **Oasis → System Health → Version & Updates** and click **Update Now**.',
+            '- **CLI**: Run `agy-oasis update` (or `agy-oasis update --check`).',
+          ].join('\n');
+          process.stdout.write(`${body}${installBlock}\n`);
+          NODE
+
+          ls -lh release-assets
+          PRERELEASE_FLAG=""
+          if [[ "${TAG}" == *-* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber
+            gh release edit "${TAG}" --title "Oasis ${TAG}" --notes-file release-notes.md ${PRERELEASE_FLAG}
+          else
+            gh release create "${TAG}" release-assets/* --title "Oasis ${TAG}" --notes-file release-notes.md ${PRERELEASE_FLAG}
+          fi

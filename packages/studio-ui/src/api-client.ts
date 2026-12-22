@@ -219,10 +219,10 @@ export function createHttpStudioTransport(): StudioTransport {
     previewDocx: (filePath: string) => postApi('/office/docx', { filePath }),
     registerLocalHtml: (filePath: string) => postApi('/api/preview/html', { filePath }),
     revokeHtmlPreview: (token: string) => postApi('/api/preview/html/revoke', { token }),
-
     refreshQuota: () => postApi('/api/quota/refresh', {}),
-    getVersionInfo: () => postApi<StudioVersionInfo>('/api/update/check', {}),
-    checkUpdate: () => postApi<StudioVersionInfo>('/api/update/check', {}),
+    getVersionInfo: () => postApi<StudioVersionInfo>('/api/update/check', { force: false }),
+    checkUpdate: (opts) => postApi<StudioVersionInfo>('/api/update/check', { force: true, ...(opts ?? {}) }),
+    applyUpdate: (opts) => postApi('/api/update/apply', opts ?? {}),
     relaunch: () => postApi('/api/relaunch', {}),
     callRpc: <T = unknown>(method: string, params: Record<string, unknown> = {}) =>
       postApi<{ ok: boolean; data?: T; error?: { message?: string } }>('/api/rpc', { method, params }),

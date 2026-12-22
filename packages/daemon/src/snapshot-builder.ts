@@ -14,31 +14,19 @@ import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { HookReceiver } from './hook-receiver.js';
 import { listStudioRules } from './rpc/rules-helper.js';
 import { buildStudioSessions, mapOrbState } from './snapshot-sessions.js';
+import type { UpdateServiceState } from './update-checker.js';
 
 export interface SnapshotBuilderDeps {
-  paths: OasisPaths;
-  db: OasisDb;
-  settings: SettingsStore;
-  packs: PackManager;
-  rulesEngine: RulesEngine;
-  hookReceiver: HookReceiver;
-  aggregator?: TelemetryAggregator;
-  focusChronometer?: FocusChronometer;
-  fxCache?: ExchangeRateCache;
-  power?: PowerServices;
-  audioBridge?: NativeAudioCompanionBridge;
-  env?: NodeJS.ProcessEnv;
+  paths: OasisPaths; db: OasisDb; settings: SettingsStore; packs: PackManager;
+  rulesEngine: RulesEngine; hookReceiver: HookReceiver;
+  aggregator?: TelemetryAggregator; focusChronometer?: FocusChronometer; fxCache?: ExchangeRateCache;
+  power?: PowerServices; audioBridge?: NativeAudioCompanionBridge; env?: NodeJS.ProcessEnv;
   getTargetManager: () => TargetManager | null;
-  getQuotaSnapshot?: () => QuotaSnapshot | null;
-  getMarketSnapshot?: () => MarketSnapshot | null;
-  getHostAppearance?: () => HostAppearanceState | null;
-  getWorkspaceRoots?: () => string[];
-  getProxyPendingRelaunch?: () => boolean;
-  getHasWebdavPassword?: () => boolean;
-  getHasProxyPassword?: () => boolean;
-  recentOfficeFiles?: readonly string[];
-  startedAtMs: number;
-  baseDir: string;
+  getQuotaSnapshot?: () => QuotaSnapshot | null; getMarketSnapshot?: () => MarketSnapshot | null;
+  getHostAppearance?: () => HostAppearanceState | null; getWorkspaceRoots?: () => string[];
+  getProxyPendingRelaunch?: () => boolean; getHasWebdavPassword?: () => boolean; getHasProxyPassword?: () => boolean;
+  getUpdateState?: () => UpdateServiceState | null;
+  recentOfficeFiles?: readonly string[]; startedAtMs: number; baseDir: string;
 }
 
 const TERRARIUM_LABELS = ['Sprouting Moss', 'Fern Alcove', 'Lantern Terrarium', 'Glass Conservatory', 'Radiant Oasis'];
@@ -66,10 +54,13 @@ function resolvePackPreviewDataUri(packs: PackManager, rootDir: string, relPath:
   } catch { return null; }
 }
 
-export function buildDaemonHealth(deps: Pick<SnapshotBuilderDeps, 'paths' | 'hookReceiver' | 'getTargetManager' | 'startedAtMs' | 'baseDir'>): StudioSnapshot['health'] {
+export function buildDaemonHealth(
+  deps: Pick<SnapshotBuilderDeps, 'paths' | 'hookReceiver' | 'getTargetManager' | 'startedAtMs' | 'baseDir' | 'getUpdateState'> & { settings?: SettingsStore },
+): StudioSnapshot['health'] {
   const cdpHealth = deps.getTargetManager()?.getHealth();
   let dbSizeKb = 0;
   try { dbSizeKb = Math.round(statSync(deps.paths.dbPath).size / 1024); } catch {}
+  const upd = deps.getUpdateState?.();
   return {
     version: OASIS_PROTOCOL_VERSION,
     daemonPid: process.pid,
@@ -80,6 +71,16 @@ export function buildDaemonHealth(deps: Pick<SnapshotBuilderDeps, 'paths' | 'hoo
     nativeHookAvailable: existsSync(join(deps.baseDir, '../../bin', process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook')),
     dbSizeKb,
     spoolPending: deps.hookReceiver.getSpoolPendingCount(),
+    updateChannel: deps.settings?.getConfig().updates.channel ?? upd?.channel ?? 'stable',
+    ...(upd?.updateAvailable && upd.latestVersion ? { updateAvailable: upd.latestVersion } : {}),
+    ...(upd ? {
+      updateStatus: upd.updateStatus,
+      canAutoUpdate: upd.canAutoUpdate,
+      releaseUrl: upd.releaseUrl,
+      ...(upd.releaseNotes ? { releaseNotes: upd.releaseNotes } : {}),
+      ...(upd.updateError ? { updateError: upd.updateError } : {}),
+      ...(upd.checkedAt ? { updateCheckedAt: upd.checkedAt } : {}),
+    } : {}),
   };
 }
 

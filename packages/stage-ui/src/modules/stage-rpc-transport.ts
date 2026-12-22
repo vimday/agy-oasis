@@ -332,11 +332,11 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     revokeHtmlPreview: (token) => rpc<{ ok: boolean }>('preview.localHtmlRevoke', { token }),
     refreshQuota: async () => ({ ok: true, quota: await mutate('telemetry.getQuota', { forceRefresh: true }) }),
     getVersionInfo: () => rpc<StudioVersionInfo>('system.getVersionInfo', {}),
-    checkUpdate: () => rpc<StudioVersionInfo>('system.getVersionInfo', {}),
+    checkUpdate: (opts) => rpc<StudioVersionInfo>('system.getVersionInfo', { force: true, ...(opts ?? {}) }),
+    applyUpdate: (opts) => rpc<{ ok: boolean; status?: string; targetVersion?: string; message?: string; error?: string }>('runtime.applyUpdate', opts ?? {}),
     async relaunch() { const r = await rpc<{ ok?: boolean; message?: string; error?: string }>('system.relaunch', {}); return { ok: Boolean(r?.ok), scheduled: Boolean(r?.ok), reason: r?.error ?? r?.message }; },
     async callRpc<T = unknown>(method: string, params: Record<string, unknown> = {}) {
-      try { return { ok: true, data: await rpc<T>(method, params) }; }
-      catch (err) { return { ok: false, error: { message: err instanceof Error ? err.message : String(err) } }; }
+      try { return { ok: true, data: await rpc<T>(method, params) }; } catch (err) { return { ok: false, error: { message: err instanceof Error ? err.message : String(err) } }; }
     },
     async openFullOasis(section?: string) {
       const data = await rpc<{ ok?: boolean; opened?: boolean; targetId?: string | null; reason?: string }>('stage.emit', {

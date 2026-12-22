@@ -203,6 +203,7 @@ export class SettingsStore {
       ai: mergeSection(current.ai, patch.ai),
       externalAgents: mergeSection(current.externalAgents, patch.externalAgents),
       packs: mergeSection(current.packs, patch.packs),
+      updates: mergeSection(current.updates, patch.updates),
       enabledPackIds: mergeSection(current.enabledPackIds, patch.enabledPackIds),
     };
 

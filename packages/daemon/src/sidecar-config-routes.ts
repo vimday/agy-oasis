@@ -132,6 +132,12 @@ export async function handleConfigAndThemeRoutes(
       };
     }
     if (body.sync && typeof body.sync === 'object') patch.sync = body.sync;
+    if (body.updateChannel === 'stable' || body.updateChannel === 'beta' || typeof body.autoCheckUpdates === 'boolean') {
+      patch.updates = {
+        ...(body.updateChannel === 'stable' || body.updateChannel === 'beta' ? { channel: body.updateChannel } : {}),
+        ...(typeof body.autoCheckUpdates === 'boolean' ? { autoCheck: body.autoCheckUpdates } : {}),
+      };
+    }
     if (body.configPatch && typeof body.configPatch === 'object') {
       for (const [k, v] of Object.entries(body.configPatch as Record<string, unknown>)) {
         const prev = patch[k];

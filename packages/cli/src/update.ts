@@ -1,0 +1,175 @@
+import {
+  getOasisPaths,
+  OASIS_PROTOCOL_VERSION,
+  UpdateChannelSchema,
+  type OasisPathEnv,
+  type ServerInfo,
+  type UpdateChannel,
+} from '@agy-oasis/protocol';
+import { OasisDb, SettingsStore } from '@agy-oasis/store';
+import {
+  applyPluginUpdate,
+  OasisUpdateService,
+  readLiveServerInfo,
+  type ApplyUpdateResult,
+  type UpdateCheckSnapshot,
+} from '@agy-oasis/daemon';
+import type { CliIo } from './commands.js';
+
+function readChannelArg(args: string[]): UpdateChannel | undefined {
+  const idx = args.indexOf('--channel');
+  if (idx < 0 || !args[idx + 1]) return undefined;
+  const parsed = UpdateChannelSchema.safeParse(args[idx + 1]);
+  return parsed.success ? parsed.data : undefined;
+}
+
+async function trySidecarCheck(live: ServerInfo | null, channel: UpdateChannel): Promise<UpdateCheckSnapshot | null> {
+  if (!live) return null;
+  try {
+    const res = await fetch(`http://${live.host}:${live.port}/api/update/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
+      body: JSON.stringify({ force: true, channel }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<UpdateCheckSnapshot> & { updateError?: string };
+    if (typeof data.checkedAt !== 'number') return null;
+    return {
+      currentVersion: data.currentVersion || OASIS_PROTOCOL_VERSION,
+      channel: data.channel === 'beta' ? 'beta' : 'stable',
+      latestVersion: data.latestVersion ?? null,
+      updateAvailable: Boolean(data.updateAvailable),
+      ...(typeof data.upToDate === 'boolean' ? { upToDate: data.upToDate } : {}),
+      canAutoUpdate: Boolean(data.canAutoUpdate),
+      releaseUrl: data.releaseUrl || 'https://github.com/vimday/agy-oasis/releases',
+      releaseNotes: data.releaseNotes,
+      publishedAt: data.publishedAt,
+      checkedAt: data.checkedAt,
+      error: data.error || data.updateError,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function trySidecarApply(live: ServerInfo | null, version?: string | null): Promise<ApplyUpdateResult | null> {
+  if (!live) return null;
+  try {
+    const res = await fetch(`http://${live.host}:${live.port}/api/update/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
+      body: JSON.stringify(version ? { version } : {}),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (res.status === 404 || res.status === 501) return null;
+    return (await res.json()) as ApplyUpdateResult;
+  } catch {
+    return null;
+  }
+}
+
+async function shutdownSidecar(live: ServerInfo): Promise<void> {
+  try {
+    await fetch(`http://${live.host}:${live.port}/api/shutdown`, {
+      method: 'POST',
+      headers: { 'X-Sidecar-Token': live.token },
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    // Sidecar already restarting or offline
+  }
+}
+
+function formatNotesPreview(notes?: string): string[] {
+  if (!notes) return [];
+  return notes
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 6)
+    .map((line) => `  ${line}`);
+}
+
+export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
+  const env = (io.env ?? process.env) as OasisPathEnv & NodeJS.ProcessEnv;
+  const paths = getOasisPaths(env, 'cli');
+  const db = new OasisDb({ dbPath: paths.dbPath });
+  const settings = new SettingsStore({ db, configPath: paths.configPath });
+  const jsonMode = flags.has('--json');
+  const checkOnly = flags.has('--check');
+
+  try {
+    const explicitChannel = readChannelArg(args);
+    const cfg = settings.getConfig();
+    const channel: UpdateChannel = explicitChannel ?? cfg.updates.channel;
+    if (explicitChannel && explicitChannel !== cfg.updates.channel) {
+      settings.updateConfig({ updates: { channel: explicitChannel } });
+    }
+
+    const live = readLiveServerInfo(env);
+    const updateService = new OasisUpdateService({ db, env });
+    const remoteCheck = await trySidecarCheck(live, channel);
+    const checked = remoteCheck ?? (await updateService.check({ force: true, channel, language: cfg.locale.locale }));
+
+    if (checkOnly || !checked.updateAvailable || checked.error) {
+      if (jsonMode) {
+        io.stdout(JSON.stringify({ ok: !checked.error, mode: 'check', ...checked }, null, 2) + '\n');
+      } else if (checked.error) {
+        io.stderr(`Update check failed: ${checked.error}\n`);
+      } else if (!checked.updateAvailable) {
+        const latestSuffix = checked.latestVersion ? ` (latest v${checked.latestVersion})` : '';
+        io.stdout(`Oasis v${checked.currentVersion} [${checked.channel}] is up to date${latestSuffix}.\n`);
+      } else {
+        io.stdout(`Update available: v${checked.currentVersion} -> v${checked.latestVersion} [${checked.channel}]\n`);
+        io.stdout(`Release: ${checked.releaseUrl}\n`);
+        const preview = formatNotesPreview(checked.releaseNotes);
+        if (preview.length > 0) io.stdout(`\n${preview.join('\n')}\n`);
+        io.stdout(
+          checked.canAutoUpdate
+            ? '\nRun agy-oasis update to install.\n'
+            : `\nAuto-update bundle unavailable for this release. Download from ${checked.releaseUrl}\n`,
+        );
+      }
+      return checked.error ? 1 : 0;
+    }
+
+    if (!checked.canAutoUpdate) {
+      const errMsg = `Release v${checked.latestVersion} has no auto-update bundle. Update manually from ${checked.releaseUrl}`;
+      if (jsonMode) {
+        io.stdout(JSON.stringify({ ok: false, mode: 'apply', ...checked, error: errMsg }, null, 2) + '\n');
+      } else {
+        io.stderr(`${errMsg}\n`);
+      }
+      return 1;
+    }
+
+    const applied =
+      (remoteCheck ? await trySidecarApply(live, checked.latestVersion) : null) ??
+      (await applyPluginUpdate({
+        paths,
+        env,
+        updateService,
+        expectedVersion: checked.latestVersion ?? undefined,
+        scheduleRestart: live ? () => { void shutdownSidecar(live); } : undefined,
+      }));
+
+    if (jsonMode) {
+      io.stdout(
+        JSON.stringify(
+          { mode: 'apply', fromVersion: checked.currentVersion, releaseUrl: checked.releaseUrl, ...applied },
+          null,
+          2,
+        ) + '\n',
+      );
+    } else if (applied.ok) {
+      const target = applied.targetVersion ?? checked.latestVersion ?? 'latest';
+      io.stdout(`Updated Oasis v${checked.currentVersion} -> v${target}${live ? ' (Sidecar restarting)' : ''}.\n`);
+    } else {
+      io.stderr(`Update failed: ${applied.error ?? 'unknown error'}\n`);
+    }
+    return applied.ok ? 0 : 1;
+  } finally {
+    db.close();
+  }
+}

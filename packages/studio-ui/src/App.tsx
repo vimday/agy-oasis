@@ -209,6 +209,7 @@ export function OasisApp({
           data-oasis-scheme={effectiveDark ? 'dark' : 'light'}
           style={resolvedTheme.applyToHost ? resolvedTheme.vars : undefined} lang={effectiveLang}>
           <StudioNavigation mode={stageWrites.snapshot.scene} page={page} navigate={navigate} t={t}
+            version={snapshot.health.version} updateAvailable={snapshot.health.updateAvailable}
             attention={page === 'live' || paused || !connected ? 0 : snapshot.sessions.filter(requiresAttention).length} />
           <header class="oasis-header">
             <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
@@ -217,6 +218,13 @@ export function OasisApp({
               title={workspaces.length ? [status, t('oasis.pill.workspaces', undefined, { n: workspaces.length }), ...workspaces].join('\n') : status}>
               <span class="oasis-led" /><span>{status}</span>
             </span>
+            {snapshot.health.updateAvailable && (
+              <button type="button" class="oasis-pill warn oasis-mono" style={{ cursor: 'pointer', border: 0 }}
+                title={`${t('oasis.power.checkUpdates')} · v${snapshot.health.version} → v${snapshot.health.updateAvailable}`}
+                onClick={() => navigate('health')}>
+                ↑ v{snapshot.health.updateAvailable}
+              </button>
+            )}
             {snapshot.sensory?.screenMirrored && <span class="oasis-pill warn">{t('oasis.pill.autoZen')}</span>}
             <PageSearch t={t} input={search} jump={jump} paused={paused}
               hasCalendar={!paused && snapshot.focusEnabled !== false && snapshot.heatmap.length > 0} revealPreset={revealPreset} page={page} navigate={navigate} sessions={paused ? [] : snapshot.sessions} reveal={reveal} />
