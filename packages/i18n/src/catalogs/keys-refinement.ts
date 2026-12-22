@@ -282,7 +282,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.market.empty': 'Fetching live quotes…',
   'oasis.market.presets': 'Watchlist',
   'oasis.market.pinHint': 'Click a symbol to pin it in the footer',
-  'oasis.market.addPlaceholder': 'Add symbol (e.g. TSLA, 0700.HK)',
+  'oasis.market.addPlaceholder': 'Add code (e.g. 688262, 600519, TSLA, 0700.HK)',
   'oasis.market.add': 'Add',
   'oasis.power.proxyCmdCopied': 'Launch command copied',
 } as const);

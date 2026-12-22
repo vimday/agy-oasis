@@ -172,9 +172,9 @@ export const STUDIO_PAGE_STYLES = `
 }
 .oasis-market-tile:hover { border-color: var(--oasis-b2); background: var(--oasis-s3); }
 .oasis-market-tile[data-pin="1"] { border-color: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-b1)); }
-.oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; gap: 6px; }
-.oasis-market-name { font-size: 12px; font-weight: 600; }
-.oasis-market-code { font-size: 10px; color: var(--oasis-fg3); font-family: var(--oasis-mono); }
+.oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.oasis-market-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oasis-market-code { font-size: 10px; color: var(--oasis-fg3); font-family: var(--oasis-mono); flex-shrink: 0; }
 .oasis-market-pin { width: 5px; height: 5px; border-radius: 50%; background: var(--oasis-accent); margin-left: auto; align-self: center; }
 .oasis-market-price { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
 .oasis-market-chg { margin-left: auto; font-size: 11px; font-weight: 600; padding: 1.5px 6px; border-radius: 5px; }

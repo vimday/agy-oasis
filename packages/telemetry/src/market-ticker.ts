@@ -2,6 +2,7 @@ import {
   DEFAULT_MARKET_SYMBOLS,
   MARKET_PRESET_MAP,
   normalizeMarketSymbols,
+  parseCnEquitySymbol,
   type MarketAssetKind,
   type MarketQuote,
   type MarketSnapshot,
@@ -26,21 +27,55 @@ interface MarketProviderMapping {
   binanceSymbol?: string;
   tencentCode?: string;
   yahooSymbol: string;
+  currency?: string;
 }
 
 const PROVIDER_MAP: Readonly<Record<string, MarketProviderMapping>> = Object.freeze({
-  SSE: { eastmoneySecid: '1.000001', eastmoneyCode: '000001', tencentCode: 'sh000001', yahooSymbol: '000001.SS' },
-  SZSE: { eastmoneySecid: '0.399001', eastmoneyCode: '399001', tencentCode: 'sz399001', yahooSymbol: '399001.SZ' },
-  HSI: { eastmoneySecid: '100.HSI', eastmoneyCode: 'HSI', yahooSymbol: '^HSI' },
-  NDX: { eastmoneySecid: '100.NDX', eastmoneyCode: 'NDX', yahooSymbol: '^NDX' },
-  SPX: { eastmoneySecid: '100.SPX', eastmoneyCode: 'SPX', yahooSymbol: '^GSPC' },
-  GOLD: { eastmoneySecid: '101.GC00Y', eastmoneyCode: 'GC00Y', yahooSymbol: 'GC=F' },
-  NVDA: { eastmoneySecid: '105.NVDA', eastmoneyCode: 'NVDA', yahooSymbol: 'NVDA' },
-  AAPL: { eastmoneySecid: '105.AAPL', eastmoneyCode: 'AAPL', yahooSymbol: 'AAPL' },
-  BTC: { binanceSymbol: 'BTCUSDT', yahooSymbol: 'BTC-USD' },
-  ETH: { binanceSymbol: 'ETHUSDT', yahooSymbol: 'ETH-USD' },
-  SOL: { binanceSymbol: 'SOLUSDT', yahooSymbol: 'SOL-USD' },
+  SSE: { eastmoneySecid: '1.000001', eastmoneyCode: '000001', tencentCode: 'sh000001', yahooSymbol: '000001.SS', currency: '' },
+  SZSE: { eastmoneySecid: '0.399001', eastmoneyCode: '399001', tencentCode: 'sz399001', yahooSymbol: '399001.SZ', currency: '' },
+  HSI: { eastmoneySecid: '100.HSI', eastmoneyCode: 'HSI', yahooSymbol: '^HSI', currency: '' },
+  NDX: { eastmoneySecid: '100.NDX', eastmoneyCode: 'NDX', yahooSymbol: '^NDX', currency: '' },
+  SPX: { eastmoneySecid: '100.SPX', eastmoneyCode: 'SPX', yahooSymbol: '^GSPC', currency: '' },
+  GOLD: { eastmoneySecid: '101.GC00Y', eastmoneyCode: 'GC00Y', yahooSymbol: 'GC=F', currency: 'USD' },
+  NVDA: { eastmoneySecid: '105.NVDA', eastmoneyCode: 'NVDA', yahooSymbol: 'NVDA', currency: 'USD' },
+  AAPL: { eastmoneySecid: '105.AAPL', eastmoneyCode: 'AAPL', yahooSymbol: 'AAPL', currency: 'USD' },
+  BTC: { binanceSymbol: 'BTCUSDT', yahooSymbol: 'BTC-USD', currency: 'USD' },
+  ETH: { binanceSymbol: 'ETHUSDT', yahooSymbol: 'ETH-USD', currency: 'USD' },
+  SOL: { binanceSymbol: 'SOLUSDT', yahooSymbol: 'SOL-USD', currency: 'USD' },
 });
+
+function resolveProviderMapping(symbol: string): MarketProviderMapping {
+  const preset = PROVIDER_MAP[symbol];
+  if (preset) return preset;
+  const cn = parseCnEquitySymbol(symbol);
+  if (cn) {
+    return {
+      eastmoneySecid: cn.eastmoneySecid,
+      eastmoneyCode: cn.code,
+      tencentCode: cn.tencentCode,
+      yahooSymbol: cn.yahooSymbol,
+      currency: 'CNY',
+    };
+  }
+  const hk = symbol.match(/^(\d{4,5})\.HK$/);
+  if (hk) {
+    const code5 = hk[1]!.padStart(5, '0');
+    return {
+      eastmoneySecid: `116.${code5}`,
+      eastmoneyCode: code5,
+      yahooSymbol: symbol,
+      currency: 'HKD',
+    };
+  }
+  return { yahooSymbol: symbol };
+}
+
+function cleanQuoteName(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  // Eastmoney pads 3-char CN stock names like "五 粮 液"; collapse spaces between CJK glyphs only.
+  return trimmed.replace(/(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '');
+}
 
 const MARKET_DB_KEY = 'market_quotes_v1';
 const USER_AGENT = 'Mozilla/5.0 (compatible; agy-oasis/1.0)';
@@ -85,13 +120,15 @@ export function parseEastmoneyBatch(json: unknown, codeToSymbol: ReadonlyMap<str
     if (!row || typeof row !== 'object') continue;
     const r = row as Record<string, unknown>;
     const code = typeof r.f12 === 'string' ? r.f12.toUpperCase() : '';
-    const sym = codeToSymbol.get(code);
+    const mkt = r.f13 !== undefined && r.f13 !== null ? String(r.f13) : '';
+    const sym = (mkt ? codeToSymbol.get(`${mkt}.${code}`) : undefined) ?? codeToSymbol.get(code);
     const price = typeof r.f2 === 'number' ? r.f2 : Number(r.f2);
     if (!sym || !Number.isFinite(price) || price <= 0) continue;
     const pct = typeof r.f3 === 'number' ? r.f3 : Number(r.f3);
     const chg = typeof r.f4 === 'number' ? r.f4 : Number(r.f4);
-    const name = typeof r.f14 === 'string' ? r.f14 : '';
-    out.push(makeQuote(sym, price, Number.isFinite(chg) ? chg : null, Number.isFinite(pct) ? pct : null, 'eastmoney', nowMs, '', name));
+    const name = typeof r.f14 === 'string' ? cleanQuoteName(r.f14) : '';
+    const currency = resolveProviderMapping(sym).currency ?? '';
+    out.push(makeQuote(sym, price, Number.isFinite(chg) ? chg : null, Number.isFinite(pct) ? pct : null, 'eastmoney', nowMs, currency, name));
   }
   return out;
 }
@@ -121,7 +158,8 @@ export function parseTencentQuote(text: string, symbol: string, nowMs = Date.now
   if (!Number.isFinite(price) || price <= 0) return null;
   const chg = Number(parts[31]);
   const pct = Number(parts[32]);
-  return makeQuote(symbol, price, Number.isFinite(chg) ? chg : null, Number.isFinite(pct) ? pct : null, 'tencent', nowMs);
+  const currency = resolveProviderMapping(symbol).currency ?? '';
+  return makeQuote(symbol, price, Number.isFinite(chg) ? chg : null, Number.isFinite(pct) ? pct : null, 'tencent', nowMs, currency);
 }
 
 export function parseYahooChartQuote(json: unknown, symbol: string, nowMs = Date.now()): MarketQuote | null {
@@ -217,11 +255,12 @@ export class MarketTickerService {
     const bnMap = new Map<string, string>();
 
     for (const s of syms) {
-      const m = PROVIDER_MAP[s];
-      if (m?.eastmoneySecid && m.eastmoneyCode) {
+      const m = resolveProviderMapping(s);
+      if (m.eastmoneySecid && m.eastmoneyCode) {
         emSecids.push(m.eastmoneySecid);
-        emCodeMap.set(m.eastmoneyCode.toUpperCase(), s);
-      } else if (m?.binanceSymbol) {
+        emCodeMap.set(m.eastmoneySecid.toUpperCase(), s);
+        if (!emCodeMap.has(m.eastmoneyCode.toUpperCase())) emCodeMap.set(m.eastmoneyCode.toUpperCase(), s);
+      } else if (m.binanceSymbol) {
         bnSyms.push(m.binanceSymbol);
         bnMap.set(m.binanceSymbol.toUpperCase(), s);
       }
@@ -229,7 +268,7 @@ export class MarketTickerService {
 
     const tasks: Array<Promise<void>> = [];
     if (emSecids.length) {
-      const url = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${encodeURIComponent(emSecids.join(','))}&fields=f2,f3,f4,f12,f14`;
+      const url = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${encodeURIComponent(emSecids.join(','))}&fields=f2,f3,f4,f12,f13,f14`;
       tasks.push(this.safeFetch(url).then(async (res) => {
         if (!res) return;
         for (const q of parseEastmoneyBatch(await res.json().catch(() => null), emCodeMap, nowMs)) found.set(q.symbol, q);
@@ -248,13 +287,13 @@ export class MarketTickerService {
     const missing = syms.filter((s) => !found.has(s));
     if (missing.length) {
       await Promise.allSettled(missing.map(async (s) => {
-        const m = PROVIDER_MAP[s];
-        if (m?.tencentCode) {
+        const m = resolveProviderMapping(s);
+        if (m.tencentCode) {
           const r = await this.safeFetch(`https://qt.gtimg.cn/q=${encodeURIComponent(m.tencentCode)}`);
           const q = r ? parseTencentQuote(await r.text().catch(() => ''), s, nowMs) : null;
           if (q) { found.set(s, q); return; }
         }
-        const ySym = m?.yahooSymbol ?? s;
+        const ySym = m.yahooSymbol;
         const r = await this.safeFetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?range=1d&interval=5m`);
         const q = r ? parseYahooChartQuote(await r.json().catch(() => null), s, nowMs) : null;
         if (q) found.set(s, q);

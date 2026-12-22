@@ -32,11 +32,66 @@ export const MARKET_PRESET_MAP: Readonly<Record<string, MarketPresetMeta>> = Obj
 export const DEFAULT_MARKET_SYMBOLS: readonly string[] = Object.freeze(['SSE', 'BTC']);
 
 const SAFE_MARKET_SYMBOL_RE = /^[A-Z0-9.^=-]{1,18}$/;
+const CN_SH_CODE_RE = /^(?:60\d|688|689|50\d|51\d|52\d|56\d|58\d)\d{3}$/;
+const CN_SZ_CODE_RE = /^(?:00[0-3]|30[01]|15\d|16\d|18\d)\d{3}$/;
+const CN_BJ_CODE_RE = /^(?:43|83|87|88|92)\d{4}$/;
+
+export interface ParsedCnEquity {
+  readonly symbol: string;
+  readonly code: string;
+  readonly exchange: 'SH' | 'SZ' | 'BJ';
+  readonly eastmoneySecid: string;
+  readonly tencentCode: string;
+  readonly yahooSymbol: string;
+}
+
+export function parseCnEquitySymbol(raw: string): ParsedCnEquity | null {
+  const s = raw.trim().toUpperCase().replace(/\.+$/, '');
+  if (!s) return null;
+  let code = '';
+  let ex: 'SH' | 'SZ' | 'BJ' | null = null;
+  const suffix = s.match(/^(\d{6})\.(SH|SS|SZ|BJ)$/);
+  const prefix = s.match(/^(SH|SZ|BJ)(\d{6})$/);
+  if (suffix) {
+    code = suffix[1]!;
+    ex = suffix[2] === 'SS' ? 'SH' : (suffix[2] as 'SH' | 'SZ' | 'BJ');
+  } else if (prefix) {
+    ex = prefix[1] as 'SH' | 'SZ' | 'BJ';
+    code = prefix[2]!;
+  } else if (/^\d{6}$/.test(s)) {
+    code = s;
+    if (CN_SH_CODE_RE.test(s)) ex = 'SH';
+    else if (CN_SZ_CODE_RE.test(s)) ex = 'SZ';
+    else if (CN_BJ_CODE_RE.test(s)) ex = 'BJ';
+  }
+  if (!code || !ex) return null;
+  const emMarket = ex === 'SH' ? '1' : '0';
+  const tcPrefix = ex.toLowerCase();
+  const yahooSuffix = ex === 'SH' ? 'SS' : ex === 'SZ' ? 'SZ' : 'BJ';
+  return {
+    symbol: `${code}.${ex}`,
+    code,
+    exchange: ex,
+    eastmoneySecid: `${emMarket}.${code}`,
+    tencentCode: `${tcPrefix}${code}`,
+    yahooSymbol: `${code}.${yahooSuffix}`,
+  };
+}
 
 export function normalizeMarketSymbol(raw: string): string | null {
-  const sym = raw.trim().toUpperCase();
-  if (!sym || !SAFE_MARKET_SYMBOL_RE.test(sym)) return null;
-  return sym;
+  const cleaned = raw.trim().toUpperCase().replace(/\.+$/, '');
+  if (!cleaned) return null;
+  if (cleaned === '000001.SS' || cleaned === 'SH000001' || cleaned === '000001.SH') return 'SSE';
+  if (cleaned === '399001.SZ' || cleaned === 'SZ399001') return 'SZSE';
+  const cn = parseCnEquitySymbol(cleaned);
+  if (cn) return cn.symbol;
+  const hk = cleaned.match(/^(?:HK)?(\d{1,5})(?:\.HK)?$/);
+  if (hk && (cleaned.startsWith('HK') || cleaned.endsWith('.HK'))) {
+    const num = hk[1]!.replace(/^0+/, '') || '0';
+    return `${num.padStart(4, '0')}.HK`;
+  }
+  if (!SAFE_MARKET_SYMBOL_RE.test(cleaned)) return null;
+  return cleaned;
 }
 
 export function normalizeMarketSymbols(list: readonly string[], max = 12): string[] {

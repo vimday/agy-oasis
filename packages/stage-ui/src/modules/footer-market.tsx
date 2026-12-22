@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import {
   DEFAULT_MARKET_SYMBOLS,
+  MARKET_PRESET_MAP,
   MARKET_PRESETS,
   formatMarketDeltaPct,
   formatMarketPrice,
@@ -27,7 +28,7 @@ const MARKET_POP_CSS = `${CTX_POP_CSS}
 .oasis-mkt-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;border:1px solid transparent;background:color-mix(in srgb,var(--oasis-fg) 4%,transparent);color:var(--oasis-fg);font:inherit;cursor:pointer;text-align:left;transition:background 130ms ease,border-color 130ms ease}
 .oasis-mkt-row:hover{background:var(--oasis-ctrl-bg);border-color:var(--oasis-border-soft)}
 .oasis-mkt-row[data-pin="1"]{border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 36%,transparent)}
-.oasis-mkt-sym{font-weight:620;font-size:11.5px;min-width:52px}
+.oasis-mkt-sym{font-weight:620;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-mkt-code{font-size:9.5px;color:var(--oasis-muted);margin-left:4px;font-weight:450}
 .oasis-mkt-price{margin-left:auto;font-weight:620;font-size:12px}
 .oasis-mkt-chg{font-size:10.5px;font-weight:620;padding:1.5px 5px;border-radius:5px;min-width:52px;text-align:right}
@@ -189,6 +190,15 @@ export function createFooterMarketController(): FooterMarketController {
               {marketDisplayLabel({ symbol: p.id, label: p.label, zhLabel: p.zhLabel }, locale)}
             </button>
           ))}
+          {activeSyms.filter((sym) => !MARKET_PRESET_MAP[sym]).map((sym) => {
+            const q = items.find((item) => item.symbol === sym);
+            const lbl = q ? marketDisplayLabel(q, locale) : sym;
+            return (
+              <button key={sym} type="button" class="oasis-mkt-chip" data-on="1" title={sym} onClick={() => toggleSymbol(sym)}>
+                {lbl !== sym ? `${lbl} · ${sym}` : sym} ×
+              </button>
+            );
+          })}
         </div>
         <form class="oasis-mkt-add" onSubmit={submitCustom}>
           <input type="text" value={customDraft} placeholder={ctx.t('oasis.market.addPlaceholder')} onInput={(e) => { customDraft = (e.target as HTMLInputElement).value; }} />

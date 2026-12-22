@@ -286,7 +286,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.market.empty': '正在获取实时行情…',
   'oasis.market.presets': '自选标的',
   'oasis.market.pinHint': '点击标的置顶到底栏',
-  'oasis.market.addPlaceholder': '添加代码（如 TSLA、0700.HK）',
+  'oasis.market.addPlaceholder': '添加代码（如 688262、600519、TSLA、0700.HK）',
   'oasis.market.add': '添加',
   'oasis.power.proxyCmdCopied': '已复制启动命令',
 });

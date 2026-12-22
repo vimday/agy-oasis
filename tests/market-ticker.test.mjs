@@ -11,12 +11,27 @@ describe('Live Market Ticker (SSE / BTC / custom symbols + Sidecar settings)', (
   it('sanitizes symbols and formats market prices, deltas, and localized labels', () => {
     assert.equal(protocol.normalizeMarketSymbol('  btc '), 'BTC');
     assert.equal(protocol.normalizeMarketSymbol('0700.hk'), '0700.HK');
+    assert.equal(protocol.normalizeMarketSymbol('700.hk'), '0700.HK');
+    assert.equal(protocol.normalizeMarketSymbol('688262'), '688262.SH');
+    assert.equal(protocol.normalizeMarketSymbol('688262.'), '688262.SH');
+    assert.equal(protocol.normalizeMarketSymbol('sh688262'), '688262.SH');
+    assert.equal(protocol.normalizeMarketSymbol('688262.ss'), '688262.SH');
+    assert.equal(protocol.normalizeMarketSymbol('600519'), '600519.SH');
+    assert.equal(protocol.normalizeMarketSymbol('300750'), '300750.SZ');
+    assert.equal(protocol.normalizeMarketSymbol('000001'), '000001.SZ');
+    assert.equal(protocol.normalizeMarketSymbol('000001.SS'), 'SSE');
+    assert.equal(protocol.normalizeMarketSymbol('sh000001'), 'SSE');
+    assert.equal(protocol.normalizeMarketSymbol('510300'), '510300.SH');
+    assert.equal(protocol.normalizeMarketSymbol('159915'), '159915.SZ');
+    assert.equal(protocol.normalizeMarketSymbol('920002'), '920002.BJ');
     assert.equal(protocol.normalizeMarketSymbol('^GSPC'), '^GSPC');
     assert.equal(protocol.normalizeMarketSymbol('bad symbol!'), null);
     assert.equal(protocol.normalizeMarketSymbol(''), null);
-    assert.deepEqual(protocol.normalizeMarketSymbols(['sse', 'BTC', 'sse', 'bad input']), ['SSE', 'BTC']);
+    assert.deepEqual(protocol.normalizeMarketSymbols(['sse', '688262.', 'sh688262', 'BTC', 'sse', 'bad input']), ['SSE', '688262.SH', 'BTC']);
 
     assert.equal(protocol.formatMarketPrice(3624.26, ''), '3,624.26');
+    assert.equal(protocol.formatMarketPrice(32.88, 'CNY'), '¥32.88');
+    assert.equal(protocol.formatMarketPrice(351, 'HKD'), 'HK$351.00');
     assert.equal(protocol.formatMarketPrice(3624.26, '', true), '3,624');
     assert.equal(protocol.formatMarketPrice(44980.29, 'USD', true), '$44.98k');
     assert.equal(protocol.formatMarketPrice(44980.29, 'USD', false), '$44,980');
@@ -43,8 +58,12 @@ describe('Live Market Ticker (SSE / BTC / custom symbols + Sidecar settings)', (
           json: async () => ({
             data: {
               diff: [
-                { f12: '000001', f14: '上证指数', f2: 3624.26, f3: 0.12, f4: 4.52 },
-                { f12: 'NDX', f14: '纳斯达克', f2: 24928.5, f3: 0.16, f4: 40.32 },
+                { f12: '000001', f13: 1, f14: '上证指数', f2: 3624.26, f3: 0.12, f4: 4.52 },
+                { f12: '000001', f13: 0, f14: '平安银行', f2: 11.48, f3: 0.88, f4: 0.1 },
+                { f12: '688262', f13: 1, f14: '国芯科技', f2: 32.88, f3: -6.54, f4: -2.3 },
+                { f12: '000858', f13: 0, f14: '五 粮 液', f2: 75.43, f3: 0.41, f4: 0.31 },
+                { f12: '00700', f13: 116, f14: '腾讯控股', f2: 351.0, f3: 0.46, f4: 1.6 },
+                { f12: 'NDX', f13: 100, f14: '纳斯达克', f2: 24928.5, f3: 0.16, f4: 40.32 },
               ],
             },
           }),
@@ -87,18 +106,28 @@ describe('Live Market Ticker (SSE / BTC / custom symbols + Sidecar settings)', (
 
     try {
       const svc = new telemetry.MarketTickerService({ db, ttlMs: 60_000, fetcher });
-      const snap = await svc.refresh(['SSE', 'BTC', 'NDX', 'TSLA']);
-      assert.equal(snap.items.length, 4);
+      const snap = await svc.refresh(['SSE', '000001', '688262.', '000858', '0700.HK', 'BTC', 'NDX', 'TSLA']);
+      assert.equal(snap.items.length, 8);
       assert.equal(snap.items[0].symbol, 'SSE');
       assert.equal(snap.items[0].price, 3624.26);
       assert.equal(snap.items[0].source, 'eastmoney');
-      assert.equal(snap.items[1].symbol, 'BTC');
-      assert.equal(snap.items[1].price, 96420.5);
-      assert.equal(snap.items[1].source, 'binance');
-      assert.equal(snap.items[2].symbol, 'NDX');
-      assert.equal(snap.items[3].symbol, 'TSLA');
-      assert.equal(snap.items[3].price, 420.5);
-      assert.equal(snap.items[3].source, 'yahoo');
+      assert.equal(snap.items[1].symbol, '000001.SZ');
+      assert.equal(snap.items[1].label, '平安银行');
+      assert.equal(snap.items[1].currency, 'CNY');
+      assert.equal(snap.items[2].symbol, '688262.SH');
+      assert.equal(snap.items[2].label, '国芯科技');
+      assert.equal(snap.items[2].price, 32.88);
+      assert.equal(snap.items[2].currency, 'CNY');
+      assert.equal(snap.items[3].label, '五粮液');
+      assert.equal(snap.items[4].symbol, '0700.HK');
+      assert.equal(snap.items[4].currency, 'HKD');
+      assert.equal(snap.items[5].symbol, 'BTC');
+      assert.equal(snap.items[5].price, 96420.5);
+      assert.equal(snap.items[5].source, 'binance');
+      assert.equal(snap.items[6].symbol, 'NDX');
+      assert.equal(snap.items[7].symbol, 'TSLA');
+      assert.equal(snap.items[7].price, 420.5);
+      assert.equal(snap.items[7].source, 'yahoo');
 
       // Within TTL: zero extra network calls
       const before = calls.length;

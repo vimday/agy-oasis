@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import {
   DEFAULT_MARKET_SYMBOLS,
+  MARKET_PRESET_MAP,
   MARKET_PRESETS,
   formatMarketDeltaPct,
   formatMarketPrice,
@@ -142,10 +143,20 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
                 {marketDisplayLabel({ symbol: p.id, label: p.label, zhLabel: p.zhLabel }, locale)}
               </button>
             ))}
+            {symbols.filter((sym) => !MARKET_PRESET_MAP[sym]).map((sym) => {
+              const q = items.find((item) => item.symbol === sym);
+              const lbl = q ? marketDisplayLabel(q, locale) : sym;
+              return (
+                <button key={sym} type="button" class="oasis-btn sm" data-active="true" title={sym}
+                  onClick={() => togglePreset(sym)}>
+                  {lbl !== sym ? `${lbl} · ${sym}` : sym} ×
+                </button>
+              );
+            })}
           </div>
           <form class="oasis-row" style={{ gap: '6px' }} onSubmit={addCustom}>
             <input class="oasis-input" style={{ flex: 1 }} value={draft}
-              placeholder={t('oasis.market.addPlaceholder', 'Add symbol (e.g. TSLA, 0700.HK)')}
+              placeholder={t('oasis.market.addPlaceholder', 'Add code (e.g. 688262, 600519, TSLA)')}
               onInput={(e) => setDraft((e.target as HTMLInputElement).value)} />
             <button type="submit" class="oasis-btn sm">{t('oasis.market.add', 'Add')}</button>
           </form>
