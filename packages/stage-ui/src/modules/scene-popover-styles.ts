@@ -28,7 +28,18 @@ ${SHADOW_POLARITY_CSS}
 .oasis-pop button:not([data-scene]):enabled:active{transform:scale(.98)}
 .oasis-pop-head,.oasis-tel-head{display:flex;align-items:center;gap:6px}
 .oasis-pop-head{min-height:26px}
-.oasis-pop-head strong{margin-right:auto;font-size:13.5px;font-weight:640;letter-spacing:-.025em;line-height:1}
+.oasis-pop-brand{display:inline-flex;align-items:center;gap:6px;margin-right:auto;min-width:0}
+.oasis-pop-brand strong{font-size:13.5px;font-weight:640;letter-spacing:-.025em;line-height:1;flex-shrink:0}
+.oasis-pop .oasis-custom-mark{
+  padding:2px 7px;border-radius:999px;font-size:10px;font-weight:580;line-height:1.25;
+  color:var(--oasis-accent);white-space:nowrap;flex-shrink:0;
+  background:color-mix(in srgb,var(--oasis-accent) 13%,transparent);
+  border:1px solid color-mix(in srgb,var(--oasis-accent) 26%,transparent)
+}
+.oasis-pop .oasis-custom-mark:enabled:hover{
+  background:color-mix(in srgb,var(--oasis-accent) 20%,transparent);
+  border-color:color-mix(in srgb,var(--oasis-accent) 42%,transparent)
+}
 .oasis-pop .oasis-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:26px;min-height:26px;padding:2px 7px;border-radius:7px;color:var(--oasis-muted)}
 .oasis-pop .oasis-btn:enabled:hover{color:var(--oasis-fg)}
 .oasis-pop .oasis-pop-sound{height:26px;padding-inline:8px;background:var(--oasis-ctrl-bg);font-size:11px;font-weight:540;color:var(--oasis-fg)}
@@ -68,7 +79,6 @@ ${SCENE_PICKER_STYLES}
 .oasis-quiet-tools button{display:flex;align-items:center;gap:7px;flex:1;justify-content:center;text-wrap:balance}
 .oasis-quiet-tools i{width:9px;height:9px;flex:none;border-radius:50%;border:1px solid var(--oasis-muted)}
 .oasis-quiet-tools [aria-pressed="true"] i{background:var(--oasis-accent);border-color:transparent}
-.oasis-custom-mark{color:var(--oasis-accent);font-size:10px}
 .oasis-pop-tel{display:grid;gap:5px;border-top:1px solid var(--oasis-border-soft);padding-top:6px}
 .oasis-tel-head{min-height:20px}
 .oasis-tel-head strong{font-size:11.5px;font-weight:620;white-space:nowrap}
@@ -97,19 +107,21 @@ ${SCENE_PICKER_STYLES}
 .oasis-qtrack[data-low="1"] span{background:var(--oasis-warn-fg)}
 .oasis-qreset{font-size:11px;line-height:1.2;color:var(--oasis-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oasis-foot-row{
-  display:flex;align-items:center;flex-wrap:wrap;gap:2px;
-  border-top:1px solid var(--oasis-border-soft);padding-top:6px
+  display:flex;align-items:center;flex-wrap:nowrap;gap:2px;
+  border-top:1px solid var(--oasis-border-soft);padding-top:8px
 }
+.oasis-foot-nav{display:inline-flex;align-items:center;gap:1px;min-width:0;flex:0 1 auto}
+.oasis-foot-sep{width:1px;height:14px;background:var(--oasis-border-soft);margin:0 3px;flex-shrink:0}
 .oasis-pop .oasis-foot-row button{
-  font-size:11.5px;padding:4px 6px;min-height:30px;border-radius:6px;
+  font-size:11.5px;padding:4px 6px;min-height:28px;border-radius:7px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
 .oasis-pop .oasis-foot{
   margin-right:auto;display:inline-flex;gap:3px;align-items:center;
-  font-weight:620;color:var(--oasis-accent);flex-shrink:0
+  font-weight:620;color:var(--oasis-accent);flex-shrink:0;padding:4px 6px 4px 2px
 }
 .oasis-pop .oasis-foot span{font-size:13px}
-.oasis-pop .oasis-foot-side{flex-shrink:0;min-width:26px;padding:3px}
+.oasis-pop .oasis-foot-side{flex-shrink:0;width:28px;height:28px;min-width:28px;padding:0;border-radius:7px}
 .oasis-pop svg{flex-shrink:0}
 @media (max-width:340px){
   .oasis-pop{padding:8px 9px;gap:6px}

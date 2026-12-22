@@ -27,6 +27,16 @@ function sample(state: string): StudioSnapshot {
     ],
   };
   s.activeOrbState = 'solving';
+  s.marketTickerSymbols = ['SSE', 'BTC', '600519.SH', 'NVDA'];
+  s.market = {
+    updatedAt: now - 15000,
+    items: [
+      { symbol: 'SSE', label: 'SSE', zhLabel: '上证', kind: 'index', currency: '', price: 3628.45, change: 18.62, changePct: 0.52, source: 'demo', updatedAt: now - 15000 },
+      { symbol: 'BTC', label: 'BTC', zhLabel: 'BTC', kind: 'crypto', currency: 'USD', price: 96420, change: 1840, changePct: 1.95, source: 'demo', updatedAt: now - 15000 },
+      { symbol: '600519.SH', label: '贵州茅台', zhLabel: '贵州茅台', kind: 'equity', currency: 'CNY', price: 1586.00, change: 22.50, changePct: 1.44, source: 'demo', updatedAt: now - 15000 },
+      { symbol: 'NVDA', label: 'NVDA', zhLabel: 'NVDA', kind: 'equity', currency: 'USD', price: 142.85, change: 3.12, changePct: 2.23, source: 'demo', updatedAt: now - 15000 },
+    ],
+  };
   s.chronometer = { todayMinutes: 87, dailyGoalMinutes: 120, streakDays: 6,
     terrariumStage: 3, terrariumLabel: 'Moss', completedTasks: 22 };
   s.sessions = ['优化 Studio 导航', 'Review telemetry precision', '调整命令面板的多语言搜索',

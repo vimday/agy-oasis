@@ -43,7 +43,15 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
       maxHeight: `${Math.min(pos.maxHeight, 556)}px`,
     }} role="dialog" aria-label={t('oasis.stage.quickControls')} tabIndex={-1}>
       <header class="oasis-pop-head">
-        <OasisMark size={20} /><strong>Oasis</strong>
+        <span class="oasis-pop-brand">
+          <OasisMark size={20} />
+          <strong>Oasis</strong>
+          {adjusted && (
+            <button type="button" class="oasis-custom-mark" title={t('oasis.mode.reset')} onClick={() => open('stage')}>
+              {t('oasis.mode.custom')}
+            </button>
+          )}
+        </span>
         <button type="button" class="oasis-btn oasis-pop-sound" aria-label={soundAction} disabled={suppressed}
           title={`${soundAction} · ${muteShortcut}`} aria-keyshortcuts="Alt+Shift+M"
           onClick={() => { if (!isStageVisualSuppressed(ctx.getState())) ctx.toggleMute(); }}>
@@ -65,11 +73,12 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
         <button type="button" class="oasis-foot" data-open-page="live" onClick={() => open('live')}>
           {t('oasis.stage.openStudio')} <span aria-hidden="true">↗</span>
         </button>
-        <button type="button" class="oasis-btn" data-open-page="stats" onClick={() => open('stats')}>{t('oasis.studio.usage')}</button>
-        <button type="button" class="oasis-btn" data-open-page="atelier" onClick={() => open('atelier')}>{t('oasis.studio.appearance')}</button>
-        <button type="button" class="oasis-btn" data-open-page="stage" onClick={() => open('stage')}>
-          {t('oasis.tab.stage')}{adjusted && <span class="oasis-custom-mark">{t('oasis.mode.custom')}</span>}
-        </button>
+        <nav class="oasis-foot-nav" aria-label={t('oasis.brand')}>
+          <button type="button" class="oasis-btn" data-open-page="stats" onClick={() => open('stats')}>{t('oasis.studio.usage')}</button>
+          <button type="button" class="oasis-btn" data-open-page="atelier" onClick={() => open('atelier')}>{t('oasis.studio.appearance')}</button>
+          <button type="button" class="oasis-btn" data-open-page="stage" onClick={() => open('stage')}>{t('oasis.tab.stage')}</button>
+        </nav>
+        <span class="oasis-foot-sep" aria-hidden="true" />
         <button type="button" class="oasis-btn oasis-foot-side"
           aria-label={t('oasis.popover.openSidecar')} title={t('oasis.popover.openSidecar')}
           onClick={() => { onClose(); void ctx.openSidecarPane(); }}>

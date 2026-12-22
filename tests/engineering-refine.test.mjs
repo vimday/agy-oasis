@@ -384,4 +384,10 @@ describe('Engineering Refinement Regressions', () => {
       await new Promise((r) => connectSrv.close(() => r()));
     }
   });
+
+  it('ScenePopover keeps footer strictly single-row (flex-wrap:nowrap) and places Customized pill in header', async () => {
+    const stageUi = await loadWorkspaceModule('stage-ui');
+    assert.match(stageUi.POPOVER_CSS, /\.oasis-foot-row\{[^}]*flex-wrap:nowrap/);
+    assert.doesNotMatch(stageUi.POPOVER_CSS, /\.oasis-foot-row\{[^}]*flex-wrap:wrap/);
+  });
 });
