@@ -293,4 +293,11 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': 'Неон микро-аркада',
   'oasis.stage.ferro': 'Феррофлюид-волны',
   'oasis.power.proxyCmdCopied': 'Команда скопирована',
+  'oasis.theme.porcelain': 'Фарфор',
+  'oasis.theme.matcha': 'Матча',
+  'oasis.theme.carbon': 'Карбон',
+  'oasis.theme.verdigris': 'Медная патина',
+  'oasis.stage.caustic': 'Оптический каустик',
+  'oasis.stage.kintsugi': 'Шов кинцуги',
+  'oasis.stage.murmur': 'Мурмурация скворцов',
 });

@@ -12,53 +12,55 @@ const STUDIO_BASE_STYLES = `
 :root[data-oasis-scheme="light"],
 [data-oasis-scheme="light"] {
   color-scheme: light;
-  --oasis-s0: var(--background, #f4f7f5);
+  --oasis-s0: var(--background, #f6f6f4);
   --oasis-s1: var(--card, #ffffff);
   --oasis-s3: var(--popover, #ffffff);
-  --oasis-b1: var(--border, rgba(20, 24, 22, 0.09));
-  --oasis-b2: color-mix(in srgb, var(--foreground, #181a19) 16%, transparent);
-  --oasis-fg: var(--foreground, #181a19);
-  --oasis-fg2: color-mix(in srgb, var(--foreground, #181a19) 76%, transparent);
-  --oasis-fg3: var(--muted-foreground, #626d69);
-  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
-  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 11%, var(--oasis-s1));
-  --oasis-accent: var(--primary, #0c705c);
+  --oasis-rail-bg: var(--sidebar, #efefec);
+  --oasis-b1: var(--border, rgba(22, 23, 22, 0.085));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #161716) 15%, transparent);
+  --oasis-fg: var(--foreground, #161716);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #161716) 76%, transparent);
+  --oasis-fg3: var(--muted-foreground, #5e6260);
+  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 4.5%, var(--oasis-s1));
+  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 9%, var(--oasis-s1));
+  --oasis-accent: var(--primary, #0d6e5b);
   --oasis-accent-fg: var(--primary-foreground, #ffffff);
-  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
-  --oasis-ok: var(--success, #1b7a4e);
-  --oasis-week: var(--oasis-theme-week, #6479c5);
-  --oasis-warn: var(--warning, #8a5a12);
-  --oasis-err: var(--error, #b42318);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px rgba(15, 23, 20, 0.05), 0 0 0 0.5px rgba(15, 23, 20, 0.035));
+  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 11%, transparent);
+  --oasis-ok: var(--success, #18794e);
+  --oasis-week: var(--oasis-theme-week, #5b6fc2);
+  --oasis-warn: var(--warning, #9a5b13);
+  --oasis-err: var(--error, #b91c1c);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 1px 2px rgba(22, 23, 22, 0.04));
   --oasis-seg-thumb-bg: #ffffff;
-  --oasis-seg-thumb-shadow: 0 1px 2px rgba(15, 23, 20, 0.1), 0 0 0 0.5px rgba(15, 23, 20, 0.06);
-  --oasis-input-shadow: inset 0 1px 2px rgba(15, 23, 20, 0.05);
+  --oasis-seg-thumb-shadow: 0 1px 2px rgba(22, 23, 22, 0.08), 0 0 0 0.5px rgba(22, 23, 22, 0.05);
+  --oasis-input-shadow: inset 0 1px 1px rgba(22, 23, 22, 0.04);
 }
 
 :root[data-oasis-scheme="dark"],
 [data-oasis-scheme="dark"] {
   color-scheme: dark;
-  --oasis-s0: var(--background, #0c0e12);
-  --oasis-s1: var(--card, #13161b);
-  --oasis-s3: var(--popover, #1a1e25);
-  --oasis-b1: var(--border, rgba(255, 255, 255, 0.07));
-  --oasis-b2: color-mix(in srgb, var(--foreground, #f1f4f8) 13%, transparent);
-  --oasis-fg: var(--foreground, #f1f4f8);
-  --oasis-fg2: color-mix(in srgb, var(--foreground, #f1f4f8) 78%, transparent);
-  --oasis-fg3: var(--muted-foreground, #909aa7);
-  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
-  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 11%, var(--oasis-s1));
-  --oasis-accent: var(--primary, #79dfbe);
-  --oasis-accent-fg: var(--primary-foreground, #0c1210);
-  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 14%, transparent);
-  --oasis-ok: var(--success, #4ec98c);
-  --oasis-week: var(--oasis-theme-week, #9cadf1);
-  --oasis-warn: var(--warning, #e0a742);
-  --oasis-err: var(--error, #e56464);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24));
-  --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
-  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.36);
-  --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  --oasis-s0: var(--background, #111214);
+  --oasis-s1: var(--card, #17191c);
+  --oasis-s3: var(--popover, #1d2024);
+  --oasis-rail-bg: var(--sidebar, #111214);
+  --oasis-b1: var(--border, rgba(255, 255, 255, 0.08));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #eeeeef) 14%, transparent);
+  --oasis-fg: var(--foreground, #eeeeef);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #eeeeef) 78%, transparent);
+  --oasis-fg3: var(--muted-foreground, #8d9299);
+  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s1));
+  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
+  --oasis-accent: var(--primary, #6fd8b6);
+  --oasis-accent-fg: var(--primary-foreground, #0b1412);
+  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
+  --oasis-ok: var(--success, #4cc38a);
+  --oasis-week: var(--oasis-theme-week, #96a8eb);
+  --oasis-warn: var(--warning, #e0a33b);
+  --oasis-err: var(--error, #e56b6f);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.28));
+  --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 9%, var(--oasis-s1));
+  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.32);
+  --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 /* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */
@@ -156,7 +158,8 @@ html, body {
 .oasis-seg button {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   border: 1px solid transparent; background: transparent; color: var(--oasis-fg3);
-  padding: 4px 8px; border-radius: 4px; cursor: pointer; font: 520 12px/1.2 var(--oasis-font); min-height: 26px;
+  padding: 4px 10px; border-radius: 4px; cursor: pointer; font: 520 12px/1.2 var(--oasis-font); min-height: 26px;
+  white-space: nowrap; overflow-wrap: normal;
   transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), transform 90ms var(--oasis-ease);
 }
 .oasis-seg button:hover { color: var(--oasis-fg); }
@@ -201,9 +204,30 @@ html, body {
 }
 .oasis-item:first-child { border-top: 0; padding-top: 2px; }
 .oasis-item.box {
-  border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-md);
-  background: var(--oasis-s0); padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--oasis-b1) 75%, transparent); border-radius: var(--oasis-r-md);
+  background: color-mix(in srgb, var(--oasis-fg) 2.4%, var(--oasis-s1)); padding: 8px 10px;
 }
+.oasis-subpanel {
+  border-top: 1px solid var(--oasis-b1); padding-top: 11px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.oasis-subpanel.oasis-grid-2 { display: grid; gap: 10px 16px; }
+.oasis-stat-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; font-size: 11px;
+  background: var(--oasis-b1); border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-md); overflow: hidden;
+}
+.oasis-stat-cell {
+  background: color-mix(in srgb, var(--oasis-fg) 1.8%, var(--oasis-s1));
+  padding: 7px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.oasis-stat-cell strong { font-weight: 580; color: var(--oasis-fg); }
+.oasis-callout {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 11px; min-width: 0;
+  border-left: 2px solid var(--oasis-accent); border-radius: 0 var(--oasis-r-sm) var(--oasis-r-sm) 0;
+  background: color-mix(in srgb, var(--oasis-fg) 2.8%, var(--oasis-s1));
+}
+.oasis-ver-pill { margin-left: auto; font-size: 10px; cursor: pointer; padding: 1px 6.5px; }
+.oasis-ver-pill:hover { border-color: var(--oasis-b2); color: var(--oasis-fg); }
 .oasis-item.interactive {
   cursor: pointer; border-radius: var(--oasis-r-sm); padding: 7px 8px;
   border: 1px solid transparent; border-top-color: var(--oasis-b1);
@@ -265,7 +289,7 @@ html, body {
 
 @container (max-width: 440px) {
   .oasis-grid-2x2 { grid-template-columns: 1fr; }
-  .oasis-grid-3x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oasis-grid-3x2, .oasis-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oasis-card { padding: 10px; }
 }
 `;

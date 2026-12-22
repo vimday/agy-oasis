@@ -1,14 +1,14 @@
 export const STUDIO_PAGE_STYLES = `
 .oasis-overview { display: grid; grid-template-columns: minmax(0,.94fr) minmax(0,1.12fr); gap: 16px; }
 .oasis-card.oasis-focus {
-  --lake: #e3f2eb; --ink: var(--oasis-fg); --meter: var(--oasis-accent);
+  --lake: #e8f1ec; --ink: var(--oasis-fg); --meter: var(--oasis-accent);
   isolation: isolate; position: relative; overflow: hidden; justify-content: center;
   min-height: clamp(180px, 21cqi, 228px); background: var(--lake); color: var(--ink);
   padding: clamp(18px, 2.4cqi, 30px); container: focus / inline-size;
 }
-[data-native="true"][data-oasis-scheme="dark"] .oasis-focus { --lake: #102428; }
-[data-native="true"][data-mode="stage"] .oasis-focus { --lake: #ffe9d4; --ink: #4e2c43; --meter: #a24542; }
-[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus { --lake: #2a1d2c; --ink: #fff3e7; --meter: #ffc396; }
+[data-native="true"][data-oasis-scheme="dark"] .oasis-focus { --lake: #112226; }
+[data-native="true"][data-mode="stage"] .oasis-focus { --lake: #faece0; --ink: #47283c; --meter: #9d4528; }
+[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus { --lake: #241a24; --ink: #f9efe6; --meter: #f5ae82; }
 [data-native="false"] .oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
   --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s0));
@@ -53,7 +53,7 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-landscape, .oasis-focus::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
 .oasis-focus::after {
   content: ""; z-index: -1;
-  background: linear-gradient(90deg, var(--lake) 5%, color-mix(in srgb,var(--lake) 96%,transparent) 39%, transparent 73%);
+  background: linear-gradient(90deg, var(--lake) 0%, color-mix(in srgb,var(--lake) 98%,transparent) 20%, color-mix(in srgb,var(--lake) 86%,transparent) 35%, color-mix(in srgb,var(--lake) 62%,transparent) 49%, color-mix(in srgb,var(--lake) 34%,transparent) 63%, color-mix(in srgb,var(--lake) 12%,transparent) 76%, color-mix(in srgb,var(--lake) 2%,transparent) 87%, transparent 95%);
 }
 .oasis-focus-copy { display: flex; flex-direction: column; gap: clamp(10px, 3.1cqi, 18px); align-items: start; }
 .oasis-focus .oasis-focus-copy h3 { color: inherit; font-size: 15px; }
@@ -140,7 +140,7 @@ export const STUDIO_PAGE_STYLES = `
 }
 @container content (max-width: 729px) {
   .oasis-overview { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .oasis-focus::after { background: linear-gradient(90deg, var(--lake) 8%, color-mix(in srgb,var(--lake) 93%,transparent) 42%, transparent 78%); }
+  .oasis-focus::after { background: linear-gradient(90deg, var(--lake) 0%, color-mix(in srgb,var(--lake) 95%,transparent) 26%, color-mix(in srgb,var(--lake) 70%,transparent) 46%, color-mix(in srgb,var(--lake) 32%,transparent) 66%, color-mix(in srgb,var(--lake) 8%,transparent) 82%, transparent 94%); }
   .oasis-card.oasis-focus { min-height: clamp(154px, 35cqi, 222px); padding: 16px; }
   .oasis-session-summary { grid-template-columns: minmax(0,1fr) auto auto; gap: 7px; padding: 10px 0; }
   .oasis-session-title { grid-area: 1 / 1 / 2 / 3; }
@@ -166,11 +166,11 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-market-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }
 .oasis-market-tile {
   display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--oasis-r-sm);
-  border: 1px solid var(--oasis-b1); background: var(--oasis-s2); color: inherit; font: inherit;
+  border: 1px solid var(--oasis-b1); background: color-mix(in srgb, var(--oasis-fg) 2.2%, var(--oasis-s1)); color: inherit; font: inherit;
   cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
   transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
 }
-.oasis-market-tile:hover { border-color: var(--oasis-b2); background: var(--oasis-s3); }
+.oasis-market-tile:hover { border-color: var(--oasis-b2); background: var(--oasis-s2); }
 .oasis-market-tile[data-pin="1"] { border-color: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-b1)); }
 .oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; flex-wrap: nowrap; }
 .oasis-market-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

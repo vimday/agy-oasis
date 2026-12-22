@@ -34,7 +34,7 @@ function mount(t, save) {
   };
 }
 
-test('Compare pins tuned colors, previews all 14 palettes and cancels without writing', async (t) => {
+test('Compare pins tuned colors, previews all 20 palettes and cancels without writing', async (t) => {
   const { root, start, writes, preset, apply, button, panels, tune } = mount(t);
   const original = root.by('class', 'oasis-preview-composer').textContent;
   await start();
@@ -43,7 +43,7 @@ test('Compare pins tuned colors, previews all 14 palettes and cancels without wr
   assert.ok(baseline.includes(original.slice(0, 7)));
   assert.notEqual(apply().getAttribute('disabled'), null);
   const cards = root.all((el) => el.getAttribute('data-preset'));
-  assert.equal(cards.length, 16);
+  assert.equal(cards.length, 20);
   for (const card of cards) {
     await card.fire('focusin');
     assert.ok(panels()[1].textContent.includes(card.textContent));

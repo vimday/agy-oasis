@@ -138,8 +138,8 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         ))}
       </div>
 
-      <div class="oasis-grid-2">
-        <div class="oasis-between oasis-item box">
+      <div class="oasis-subpanel oasis-grid-2">
+        <div class="oasis-between">
           <span class="oasis-muted">{t('oasis.power.thinkingMode', 'Thinking Mode')}</span>
           <div class="oasis-seg" role="group" aria-label={t('oasis.power.thinkingMode', 'Thinking Mode')}>
             <button type="button" data-active={String(aiCfg.thinkingTranslatorMode !== 'llm')} disabled={options.busy} aria-pressed={aiCfg.thinkingTranslatorMode === 'free'}
@@ -152,7 +152,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
             </button>
           </div>
         </div>
-        <div class="oasis-between oasis-item box">
+        <div class="oasis-between">
           <span class="oasis-muted">{t('oasis.power.defaultProvider', 'Default Provider')}</span>
           <select
             class="oasis-select"
@@ -171,8 +171,8 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         </div>
       </div>
 
-      <div class="oasis-item box">
-        <strong style={{ fontSize: '11.5px' }}>{t('oasis.power.addProvider', 'Add AI Provider (OS Vault)')}</strong>
+      <div class="oasis-subpanel">
+        <strong style={{ fontSize: '12px' }}>{t('oasis.power.addProvider', 'Add AI Provider (OS Vault)')}</strong>
         <fieldset class="oasis-settings-group oasis-grid-2x2" disabled={provider.busy} aria-busy={provider.busy}>
           <input class="oasis-input" aria-label={t('oasis.power.namePlaceholder')} placeholder={t('oasis.power.namePlaceholder', 'Name (e.g. DeepSeek)')} value={provName} onInput={(e) => setProvName((e.target as HTMLInputElement).value)} />
           <select class="oasis-select" aria-label={t('oasis.power.aiProtocolAria', 'AI protocol')} value={provProto} onChange={(e) => setProvProto((e.target as HTMLSelectElement).value as typeof provProto)}>
@@ -202,8 +202,8 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         )}
       </div>
 
-      <div class="oasis-item box">
-        <strong style={{ fontSize: '11.5px' }}>{t('oasis.power.externalAgents', 'External Subagent Runner')}</strong>
+      <div class="oasis-subpanel">
+        <strong style={{ fontSize: '12px' }}>{t('oasis.power.externalAgents', 'External Subagent Runner')}</strong>
         <div class="oasis-row">
           <select class="oasis-select" disabled={task.busy} aria-label={t('oasis.power.workerBackendAria', 'Worker backend')} style={{ width: '124px' }} value={workerBackend} onChange={(e) => setWorkerBackend((e.target as HTMLSelectElement).value)}>
             <option value="codex">Codex CLI</option>

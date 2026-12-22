@@ -11,44 +11,46 @@ export const SHADOW_POLARITY_CSS = `
 :host{
   color-scheme:light;
   --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,var(--card,#faf8f3))) 90%,transparent);
-  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#f1eee7))) 88%,transparent);
+  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#f6f6f4))) 88%,transparent);
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#ffffff))) 94%,transparent);
-  --oasis-opaque-surface:var(--oasis-s2,var(--popover,var(--card,#f3f0e9)));
-  --oasis-fg:var(--foreground,#1d1c1a);
-  --oasis-muted:var(--muted-foreground,#605d57);
-  --oasis-border:var(--border,rgba(29,28,26,.14));
-  --oasis-border-soft:color-mix(in srgb,var(--border,rgba(29,28,26,.14)) 65%,transparent);
-  --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.72));
-  --oasis-shadow:var(--oasis-shadow-float,0 16px 40px -12px rgba(24,20,16,.20));
+  --oasis-opaque-surface:var(--oasis-s3,var(--popover,var(--card,#ffffff)));
+  --oasis-fg:var(--foreground,#161716);
+  --oasis-muted:var(--muted-foreground,#5e6260);
+  --oasis-border:var(--border,rgba(22,23,22,.12));
+  --oasis-border-soft:color-mix(in srgb,var(--border,rgba(22,23,22,.12)) 65%,transparent);
+  --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.78));
+  --oasis-shadow:var(--oasis-shadow-float,0 12px 32px -12px rgba(22,23,22,.16),0 2px 6px rgba(22,23,22,.06));
   --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#1d1c1a) 7%,transparent);
-  --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#1d1c1a) 13%,transparent);
-  --oasis-accent:var(--primary,#0b715c);
+  --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#161716) 11%,transparent);
+  --oasis-accent:var(--primary,#0d6e5b);
   --oasis-accent-fg:var(--primary-foreground,#ffffff);
-  --oasis-warn-fg:var(--warning,#b45309);
+  --oasis-ok-fg:var(--success,#18794e);
+  --oasis-warn-fg:var(--warning,#9a5b13);
   --oasis-err-fg:var(--error,#b91c1c);
-  --oasis-ring-7d:#6479c5;
-  --oasis-unread-bg:var(--warning,#b45309);
+  --oasis-ring-7d:#5b6fc2;
+  --oasis-unread-bg:var(--warning,#9a5b13);
 }
 :host([data-oasis-scheme="dark"]){
   color-scheme:dark;
   --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,var(--card,#1a1b26))) 90%,transparent);
-  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#15161e))) 88%,transparent);
-  --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#20222e))) 94%,transparent);
-  --oasis-opaque-surface:var(--oasis-s2,var(--popover,var(--card,#1c1d28)));
-  --oasis-fg:var(--foreground,#f2f2f5);
-  --oasis-muted:var(--muted-foreground,#a0a1ad);
-  --oasis-border:var(--border,rgba(255,255,255,.13));
-  --oasis-border-soft:color-mix(in srgb,var(--border,rgba(255,255,255,.13)) 65%,transparent);
-  --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.10));
-  --oasis-shadow:var(--oasis-shadow-float,0 18px 44px -12px rgba(0,0,0,.52));
-  --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#ffffff) 7%,transparent);
-  --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#ffffff) 13%,transparent);
-  --oasis-accent:var(--primary,#79dfbe);
-  --oasis-accent-fg:var(--primary-foreground,#0c1210);
-  --oasis-warn-fg:var(--warning,#fbbf24);
-  --oasis-err-fg:var(--error,#fca5a5);
-  --oasis-ring-7d:#9cadf1;
-  --oasis-unread-bg:var(--warning,#d97706);
+  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#111214))) 88%,transparent);
+  --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#1d2024))) 94%,transparent);
+  --oasis-opaque-surface:var(--oasis-s3,var(--popover,var(--card,#1d2024)));
+  --oasis-fg:var(--foreground,#eeeeef);
+  --oasis-muted:var(--muted-foreground,#8d9299);
+  --oasis-border:var(--border,rgba(255,255,255,.11));
+  --oasis-border-soft:color-mix(in srgb,var(--border,rgba(255,255,255,.11)) 65%,transparent);
+  --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.07));
+  --oasis-shadow:var(--oasis-shadow-float,0 14px 36px -12px rgba(0,0,0,.48),0 2px 6px rgba(0,0,0,.24));
+  --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#eeeeef) 6%,transparent);
+  --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#eeeeef) 11%,transparent);
+  --oasis-accent:var(--primary,#6fd8b6);
+  --oasis-accent-fg:var(--primary-foreground,#0b1412);
+  --oasis-ok-fg:var(--success,#4cc38a);
+  --oasis-warn-fg:var(--warning,#e0a33b);
+  --oasis-err-fg:var(--error,#e56b6f);
+  --oasis-ring-7d:#96a8eb;
+  --oasis-unread-bg:var(--warning,#e0a33b);
 }
 `;
 
@@ -156,7 +158,7 @@ export function readNativeHostAppearance(
 }
 
 export function resolveNativeAccentHex(doc: Document | null | undefined, win: Window | null | undefined, isDark: boolean): string {
-  const fallback = isDark ? '#52B788' : '#2D7A5F';
+  const fallback = isDark ? '#6fd8b6' : '#0d6e5b';
   if (!doc?.documentElement || typeof win?.getComputedStyle !== 'function') return fallback;
   const raw =
     doc.documentElement.style?.getPropertyValue?.('--primary')?.trim() ||

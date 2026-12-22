@@ -292,4 +292,11 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': 'Vi Arcade Neon',
   'oasis.stage.ferro': 'Sóng Từ Lỏng',
   'oasis.power.proxyCmdCopied': 'Đã sao chép lệnh chạy',
+  'oasis.theme.porcelain': 'Sứ Thanh Hoa',
+  'oasis.theme.matcha': 'Trà Matcha',
+  'oasis.theme.carbon': 'Than Carbon',
+  'oasis.theme.verdigris': 'Gỉ Đồng Xanh',
+  'oasis.stage.caustic': 'Khung Dệt Tụ Quang',
+  'oasis.stage.kintsugi': 'Vết Vàng Kintsugi',
+  'oasis.stage.murmur': 'Đàn Sáo Hoàng Hôn',
 });

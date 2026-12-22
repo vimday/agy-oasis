@@ -4,7 +4,7 @@ import type { RequestLogItem } from '../types.js';
 import { measurement } from './usage-data.js';
 
 type Value = number | null;
-const W = 300, H = 72, pad = 5;
+const W = 300, H = 72, pad = 6;
 
 // Both metrics share a request axis. Missing measurements break a line instead of moving later values left.
 export function sparkSegments(values: Value[], ceiling: number) {
@@ -21,6 +21,23 @@ export function sparkSegments(values: Value[], ceiling: number) {
   return { points, runs };
 }
 
+function smoothLine(run: readonly { x: number; y: number }[]) {
+  const clampY = (y: number) => Math.max(pad, Math.min(H - pad, y));
+  let d = `M${run[0].x.toFixed(1)},${run[0].y.toFixed(1)}`;
+  for (let i = 0; i < run.length - 1; i++) {
+    const p0 = run[Math.max(0, i - 1)];
+    const p1 = run[i];
+    const p2 = run[i + 1];
+    const p3 = run[Math.min(run.length - 1, i + 2)];
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 function AreaSparkline({ values, ceiling, title, unit, color, index, empty, showCrosshair }: {
   values: Value[]; ceiling: number; title: string; unit: string; color: string; index: number; empty: string; showCrosshair: boolean;
 }) {
@@ -28,6 +45,7 @@ function AreaSparkline({ values, ceiling, title, unit, color, index, empty, show
   const { points, runs } = sparkSegments(values, ceiling);
   const cursor = points[index];
   const value = values[index];
+  const singles = runs.filter((r) => r.length === 1).map((r) => r[0]);
   return (
     <div class="oasis-plot" style={{ '--series': color }}>
       <div class="oasis-between">
@@ -35,33 +53,45 @@ function AreaSparkline({ values, ceiling, title, unit, color, index, empty, show
         <strong>{value == null ? '—' : value.toFixed(1) + unit}</strong>
       </div>
       {!runs.length ? <div class="oasis-no-metric">{empty}</div> :
-        <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-              <stop stop-color={color} stop-opacity=".2" />
-              <stop offset="1" stop-color={color} stop-opacity=".01" />
-            </linearGradient>
-          </defs>
-          {[pad, H / 2].map((y) => (
-            <line key={y} x1={pad} x2={W - pad} y1={y} y2={y} stroke="var(--oasis-b1)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke" />
+        <div class="oasis-spark-wrap">
+          <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+                <stop stop-color={color} stop-opacity=".18" />
+                <stop offset="1" stop-color={color} stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            {[pad, H / 2].map((y) => (
+              <line key={y} x1={pad} x2={W - pad} y1={y} y2={y} stroke="var(--oasis-b1)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke" />
+            ))}
+            <line x1={pad} x2={W - pad} y1={H - pad} y2={H - pad} stroke="var(--oasis-b1)" stroke-width="1" vector-effect="non-scaling-stroke" />
+            {runs.map((run) => {
+              if (run.length < 2) return null;
+              const line = smoothLine(run);
+              const first = run[0];
+              const last = run[run.length - 1];
+              return <g key={first.x}>
+                <path d={`${line} L${last.x.toFixed(1)},${H - pad} L${first.x.toFixed(1)},${H - pad} Z`} fill={`url(#${id})`} />
+                <path d={line} fill="none" stroke={color} stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+              </g>;
+            })}
+            {showCrosshair && (
+              <line x1={cursor.x} x2={cursor.x} y1={2} y2={H - 2} stroke="var(--oasis-b2)" stroke-width="1" vector-effect="non-scaling-stroke" />
+            )}
+          </svg>
+          {singles.map((pt) => (
+            <span key={pt.x} class="oasis-spark-dot" aria-hidden="true"
+              style={{ left: `${(pt.x / W) * 100}%`, top: `${(pt.y / H) * 100}%` }} />
           ))}
-          {runs.map((run) => {
-            const first = run[0];
-            if (run.length === 1) return <circle key={first.x} cx={first.x} cy={first.y} r="2.3" fill={color} />;
-            const line = 'M' + run.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join('L');
-            return <g key={first.x}>
-              <path d={`${line} V${H - pad} H${first.x} Z`} fill={`url(#${id})`} />
-              <path d={line} fill="none" stroke={color} stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-            </g>;
-          })}
-          {showCrosshair && (
-            <line x1={cursor.x} x2={cursor.x} y1={3} y2={H - 3} stroke="var(--oasis-b2)" stroke-width="1" vector-effect="non-scaling-stroke" />
+          {cursor.y !== null && (
+            <span class="oasis-spark-cursor" aria-hidden="true"
+              style={{ left: `${(cursor.x / W) * 100}%`, top: `${(cursor.y / H) * 100}%` }} />
           )}
-          {cursor.y !== null && <>
-            <circle cx={cursor.x} cy={cursor.y} r="6" fill={color} fill-opacity="0.2" />
-            <circle cx={cursor.x} cy={cursor.y} r="3" fill={color} stroke="var(--oasis-s1)" stroke-width="1.5" />
-          </>}
-        </svg>}
+          <div class="oasis-spark-bounds oasis-mono" aria-hidden="true">
+            <span>{ceiling >= 100 ? Math.round(ceiling) : ceiling.toFixed(1)}{unit.trim() === '%' ? '%' : ''}</span>
+            <span>0</span>
+          </div>
+        </div>}
     </div>
   );
 }

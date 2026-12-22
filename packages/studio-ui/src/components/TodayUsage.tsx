@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { resolveEffectiveLocale } from '@agy-oasis/i18n';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { formatCompactTokens, formatCurrency, formatDurationMinutes, formatUsageCost, type UsageBreakdownItem } from '@agy-oasis/protocol/browser';
 import type { StudioSnapshot } from '../types.js';
 import type { TranslatorFn } from '../App.js';

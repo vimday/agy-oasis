@@ -293,4 +293,11 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.stage.arcade': '几何霓虹街机',
   'oasis.stage.ferro': '磁流体声波雕塑',
   'oasis.power.proxyCmdCopied': '已复制启动命令',
+  'oasis.theme.porcelain': '青花冷瓷',
+  'oasis.theme.matcha': '宇治茶笺',
+  'oasis.theme.carbon': '曜碳朱砂',
+  'oasis.theme.verdigris': '黛青古铜',
+  'oasis.stage.caustic': '光学焦散织机',
+  'oasis.stage.kintsugi': '金缮流金裂纹',
+  'oasis.stage.murmur': '暮光椋鸟群舞',
 });

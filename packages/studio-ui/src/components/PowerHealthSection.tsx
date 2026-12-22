@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { resolveEffectiveLocale } from '@agy-oasis/i18n';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { formatUptimeSeconds } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
@@ -131,7 +131,7 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
         </div>
       </div>
 
-      <div class="oasis-item box" style={{ gap: '8px' }}>
+      <div class="oasis-subpanel">
         <div class="oasis-between">
           <strong>{u.versionUpdates}</strong>
           <div class="oasis-row" style={{ gap: '6px' }}>
@@ -189,13 +189,13 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
         )}
       </div>
 
-      <div class="oasis-grid-3x2 oasis-mono" style={{ fontSize: '11px' }}>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.daemonPid}</span><strong>{snapshot.health.daemonPid}</strong></div>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.uptime}</span><strong>{formatUptimeSeconds(snapshot.health.uptimeSec)}</strong></div>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.cdpHubs}</span><strong>{snapshot.health.cdpHubs} ({snapshot.health.cdpConnected ? t('oasis.status.live', 'Live') : t('oasis.status.idle', 'idle')})</strong></div>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.scopeMode}</span><strong>{snapshot.health.scopeMode}</strong></div>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.nativeHook}</span><strong>{snapshot.health.nativeHookAvailable ? diag.cBinary : diag.jsFallback}</strong></div>
-        <div class="oasis-item box"><span class="oasis-muted">{diag.sqliteSpool}</span><strong>{snapshot.health.dbSizeKb} KB / {snapshot.health.spoolPending}</strong></div>
+      <div class="oasis-stat-grid oasis-mono">
+        <div class="oasis-stat-cell"><span class="oasis-muted">{diag.daemonPid}</span><strong>{snapshot.health.daemonPid}</strong></div>
+        <div class="oasis-stat-cell"><span class="oasis-muted">{diag.uptime}</span><strong>{formatUptimeSeconds(snapshot.health.uptimeSec)}</strong></div>
+        <div class="oasis-stat-cell"><span class="oasis-muted">{diag.cdpHubs}</span><strong>{snapshot.health.cdpHubs} ({snapshot.health.cdpConnected ? t('oasis.status.live', 'Live') : t('oasis.status.idle', 'idle')})</strong></div>
+        <div class="oasis-stat-cell"><span class="oasis-muted">{diag.scopeMode}</span><strong>{snapshot.health.scopeMode}</strong></div>
+        <div class="oasis-stat-cell"><span class="oasis-muted">{diag.nativeHook}</span><strong>{snapshot.health.nativeHookAvailable ? diag.cBinary : diag.jsFallback}</strong></div>
+        <div class="oasis-stat-cell"><span class="oasis-muted">{diag.sqliteSpool}</span><strong>{snapshot.health.dbSizeKb} KB / {snapshot.health.spoolPending}</strong></div>
       </div>
 
       <div class="oasis-row">

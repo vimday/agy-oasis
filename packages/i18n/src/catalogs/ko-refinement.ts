@@ -293,4 +293,11 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': '네온 마이크로 아케이드',
   'oasis.stage.ferro': '자성유체 파동 조각',
   'oasis.power.proxyCmdCopied': '실행 명령이 복사됨',
+  'oasis.theme.porcelain': '청화 백자',
+  'oasis.theme.matcha': '우지 말차',
+  'oasis.theme.carbon': '매트 카본',
+  'oasis.theme.verdigris': '청동 녹청',
+  'oasis.stage.caustic': '광학 코스틱 직기',
+  'oasis.stage.kintsugi': '킨츠기 금선',
+  'oasis.stage.murmur': '찌르레기 군무',
 });

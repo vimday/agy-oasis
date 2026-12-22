@@ -292,4 +292,11 @@ export const FR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': 'Micro-Arcade Néon',
   'oasis.stage.ferro': 'Ondes Ferrofluides',
   'oasis.power.proxyCmdCopied': 'Commande copiée',
+  'oasis.theme.porcelain': 'Porcelaine',
+  'oasis.theme.matcha': 'Thé Matcha',
+  'oasis.theme.carbon': 'Carbone',
+  'oasis.theme.verdigris': 'Vert-de-gris',
+  'oasis.stage.caustic': 'Métier Caustique',
+  'oasis.stage.kintsugi': 'Suture Kintsugi',
+  'oasis.stage.murmur': 'Murmuration d’Étourneaux',
 });

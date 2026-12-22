@@ -1,3 +1,4 @@
+import { useId } from 'preact/hooks';
 import { formatCompactTokens, formatLatencyMs, formatResetCountdown, type ContextBreakdown, type QuotaSnapshot } from '@agy-oasis/protocol';
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext } from '../types.js';
@@ -82,24 +83,41 @@ export function computePaceMarkerAngleRad(paceExpectedFraction: number): number 
   return clamped * 2 * Math.PI - Math.PI / 2;
 }
 
-export function Sparkline({ values, label }: { values: readonly number[]; label: string }) {
+export function Sparkline({ values, label, unit }: { values: readonly number[]; label: string; unit?: string }) {
+  const gradId = useId();
   if (!values.length) return null;
   const max = Math.max(1, ...values);
-  const pts = values
-    .map((v, idx) => {
-      const x = values.length === 1 ? 100 : (idx / (values.length - 1)) * 100;
-      const y = 24 - (Math.max(0, v) / max) * 20;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
+  const coords = values.map((v, idx) => ({
+    x: values.length === 1 ? 100 : (idx / (values.length - 1)) * 100,
+    y: 24 - (Math.max(0, v) / max) * 20,
+  }));
+  const line = 'M' + coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L');
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  const latest = values[values.length - 1] ?? 0;
+  const formatted = unit === '%'
+    ? `${Math.round(latest)}%`
+    : unit
+      ? `${latest.toFixed(1)} ${unit}`
+      : latest.toFixed(1);
   return (
     <div>
       <div class="oasis-meta">
         <span>{label}</span>
-        <span>{values[values.length - 1]?.toFixed(1)}</span>
+        <strong style={{ color: 'var(--oasis-fg)', fontWeight: 580 }}>{formatted}</strong>
       </div>
       <svg class="oasis-spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
-        <polyline points={pts} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <defs>
+          <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="currentColor" stop-opacity=".18" />
+            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <line x1="0" x2="100" y1="24" y2="24" stroke="var(--oasis-border-soft)" stroke-width="1" vector-effect="non-scaling-stroke" />
+        {coords.length > 1 && (
+          <path d={`${line} L${last.x.toFixed(1)},24 L${first.x.toFixed(1)},24 Z`} fill={`url(#${gradId})`} />
+        )}
+        <path d={line} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       </svg>
     </div>
   );
@@ -230,8 +248,8 @@ export function ContextBreakdownPopover({
           {` · ×${ctxData.compactionCount}`}
         </span>
       </div>
-      {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} />}
-      {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} />}
+      {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} unit={t('oasis.time.speedUnit')} />}
+      {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} unit="%" />}
       <div class="oasis-ctx-row">
         <span style={{ opacity: 0.72 }}>{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
         {onCompact && (

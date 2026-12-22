@@ -113,8 +113,8 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
     listOfficeFiles: async () => ({ ok: true, files: [] }),
     getVersionInfo: async () => ({
       ok: true,
-      currentVersion: '1.0.0',
-      latestVersion: '1.0.0',
+      currentVersion: snapshot.health.version,
+      latestVersion: snapshot.health.version,
       channel: 'stable',
       updateAvailable: false,
       upToDate: true,
@@ -124,8 +124,8 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
     }),
     checkUpdate: async (opts) => ({
       ok: true,
-      currentVersion: '1.0.0',
-      latestVersion: '1.0.0',
+      currentVersion: snapshot.health.version,
+      latestVersion: snapshot.health.version,
       channel: opts?.channel ?? 'stable',
       updateAvailable: false,
       upToDate: true,

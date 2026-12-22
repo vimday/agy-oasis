@@ -174,7 +174,7 @@ export function PowerSyncCard({ snapshot: { sync }, onLocalPatch, onStatus, t }:
               </button>}
             </>}
           </div>
-          {preview && <div class="oasis-item box">
+          {preview && <div class="oasis-callout">
             <strong>{t('oasis.power.restorePreviewReady', undefined, { n: preview.changes.length })}</strong>
             {preview.fingerprint && <span class="oasis-muted oasis-mono">#{preview.fingerprint.slice(0, 8)}</span>}
             <span class="oasis-muted">{preview.changes.join(', ') || t('oasis.power.noDiffs')}</span>

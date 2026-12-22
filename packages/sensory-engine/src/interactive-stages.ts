@@ -1,6 +1,6 @@
 /**
- * Shared contract & registry for the 4 sculptural interactive visualizers:
- * `celestial` (Celestial Orrery), `koi` (Zen Ink Koi), `arcade` (Neon Micro-Arcade), `ferro` (Ferrofluid Waves).
+ * Shared contract & registry for the 7 sculptural interactive visualizers:
+ * `celestial`, `koi`, `arcade`, `ferro`, `caustic` (Caustic Loom), `kintsugi` (Kintsugi Seam), `murmur` (Starling Murmuration).
  * All render strictly borderless on transparent 56px Canvas 2D (0 roundRect, 0 clip, 0% idle CPU).
  */
 import type { VisualizerMode, VisualizerPulseEvent } from './types.js';
@@ -8,9 +8,12 @@ import { CelestialStage } from './celestial-stage.js';
 import { KoiStage } from './koi-stage.js';
 import { ArcadeStage } from './arcade-stage.js';
 import { FerroStage } from './ferro-stage.js';
+import { CausticStage } from './caustic-stage.js';
+import { KintsugiStage } from './kintsugi-stage.js';
+import { MurmurStage } from './murmur-stage.js';
 
 export const EXTRA_STAGE_HEIGHT = 56;
-export const EXTRA_STAGE_IDS = ['celestial', 'koi', 'arcade', 'ferro'] as const;
+export const EXTRA_STAGE_IDS = ['celestial', 'koi', 'arcade', 'ferro', 'caustic', 'kintsugi', 'murmur'] as const;
 export type ExtraStageId = (typeof EXTRA_STAGE_IDS)[number];
 
 export interface StagePointerHit {
@@ -33,7 +36,8 @@ export interface InteractiveStageEngine {
 }
 
 export function isExtraStageMode(mode: VisualizerMode): mode is ExtraStageId {
-  return mode === 'celestial' || mode === 'koi' || mode === 'arcade' || mode === 'ferro';
+  return mode === 'celestial' || mode === 'koi' || mode === 'arcade' || mode === 'ferro'
+    || mode === 'caustic' || mode === 'kintsugi' || mode === 'murmur';
 }
 
 export function createExtraStages(): Record<ExtraStageId, InteractiveStageEngine> {
@@ -42,5 +46,8 @@ export function createExtraStages(): Record<ExtraStageId, InteractiveStageEngine
     koi: new KoiStage(),
     arcade: new ArcadeStage(),
     ferro: new FerroStage(),
+    caustic: new CausticStage(),
+    kintsugi: new KintsugiStage(),
+    murmur: new MurmurStage(),
   };
 }

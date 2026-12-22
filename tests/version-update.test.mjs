@@ -331,13 +331,13 @@ test('CLI update command checks, switches channels, and applies atomic self-upda
   fs.cpSync(createSyntheticPluginDir(tmp, '1.0.0'), pluginDir, { recursive: true });
 
   const pkg = writeReleaseBundle({
-    pluginDir: createSyntheticPluginDir(tmp, '1.0.5'),
+    pluginDir: createSyntheticPluginDir(tmp, '9.9.9'),
     outDir: path.join(tmp, 'rel'),
     platform: 'universal',
   });
   const gzBytes = fs.readFileSync(pkg.output);
   const shaText = fs.readFileSync(`${pkg.output}.sha256`, 'utf8');
-  const bundleUrl = `https://github.com/vimday/agy-oasis/releases/download/v1.0.5/${pkg.fileName}`;
+  const bundleUrl = `https://github.com/vimday/agy-oasis/releases/download/v9.9.9/${pkg.fileName}`;
   const shaUrl = `${bundleUrl}.sha256`;
 
   const env = {
@@ -354,10 +354,10 @@ test('CLI update command checks, switches channels, and applies atomic self-upda
     const s = String(url);
     if (s.includes('/releases?per_page=') || s.includes('/releases/latest')) {
       const release = {
-        tag_name: 'v1.0.5',
+        tag_name: 'v9.9.9',
         prerelease: false,
         draft: false,
-        html_url: 'https://github.com/vimday/agy-oasis/releases/tag/v1.0.5',
+        html_url: 'https://github.com/vimday/agy-oasis/releases/tag/v9.9.9',
         body: 'CLI test release',
         assets: [
           { name: pkg.fileName, browser_download_url: bundleUrl },
@@ -385,13 +385,13 @@ test('CLI update command checks, switches channels, and applies atomic self-upda
   assert.match(help.out, /--channel/);
   assert.equal((await run('update', '--channel', 'nightly')).code, 1);
 
-  // Check with --channel beta persists channel and reports 1.0.5 available
+  // Check with --channel beta persists channel and reports 9.9.9 available
   const chk = await run('update', '--check', '--channel', 'beta', '--json');
   assert.equal(chk.code, 0, chk.err);
   const chkJson = JSON.parse(chk.out);
   assert.equal(chkJson.ok, true);
   assert.equal(chkJson.channel, 'beta');
-  assert.equal(chkJson.latestVersion, '1.0.5');
+  assert.equal(chkJson.latestVersion, '9.9.9');
   assert.equal(chkJson.updateAvailable, true);
   assert.equal(chkJson.canAutoUpdate, true);
 
@@ -400,13 +400,13 @@ test('CLI update command checks, switches channels, and applies atomic self-upda
   assert.equal(doc.code, 0, doc.err);
   const docJson = JSON.parse(doc.out);
   assert.equal(docJson.updateAvailable, true);
-  assert.equal(docJson.latestVersion, '1.0.5');
+  assert.equal(docJson.latestVersion, '9.9.9');
 
   // Apply update via CLI
   const applied = await run('update', '--json');
   assert.equal(applied.code, 0, applied.err);
   const appliedJson = JSON.parse(applied.out);
   assert.equal(appliedJson.ok, true);
-  assert.equal(appliedJson.targetVersion, '1.0.5');
-  assert.equal(daemon.readInstalledPluginVersion(env), '1.0.5');
+  assert.equal(appliedJson.targetVersion, '9.9.9');
+  assert.equal(daemon.readInstalledPluginVersion(env), '9.9.9');
 });

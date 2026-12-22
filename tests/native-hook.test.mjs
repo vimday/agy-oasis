@@ -77,7 +77,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
     assert.equal(probe.stderr, '');
     const parsed = JSON.parse(probe.stdout.trim());
     assert.equal(parsed.ok, true);
-    assert.equal(parsed.version, '1.0.0');
+    assert.equal(parsed.version, protocol.OASIS_PROTOCOL_VERSION);
 
     if (process.platform === 'darwin') {
       const syms = execFileSync('nm', ['-u', NATIVE_HOOK_BIN], { encoding: 'utf8' });
@@ -550,7 +550,7 @@ with open(out_path, "wb") as f:
     assert.equal(probe.status, 0);
     const info = JSON.parse(probe.stdout.trim());
     assert.equal(info.ok, true);
-    assert.equal(info.version, '1.0.0');
+    assert.equal(info.version, protocol.OASIS_PROTOCOL_VERSION);
     assert.equal(typeof info.mirrored, 'boolean');
     assert.equal(typeof info.soundBankAvailable, 'boolean');
 

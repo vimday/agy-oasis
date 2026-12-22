@@ -27,16 +27,16 @@ Run `agy-oasis piano <option>` to change one setting. New installations start wi
 
 - Typing options are `melody` for advancing a piece and `keymap` for free play. Playback options are `repeat` and `queue`.
 - Track IDs are `clair-de-lune`, `nocturne`, `antigravity`, `gymnopedie`, `canon`, `fur-elise`, `moonlight`, `minuet`, `prelude-c` and `gnossienne`.
-- Visualizer IDs are `band`, `celestial`, `koi`, `arcade`, `ferro`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Choosing `off` hides the visualizer.
+- Visualizer IDs are `band`, `caustic` (Caustic Loom), `kintsugi` (Kintsugi Seam), `murmur` (Starling Murmuration), `celestial`, `koi`, `arcade`, `ferro`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Choosing `off` hides the visualizer.
 
 ## Themes
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.
 
-Use `agy-oasis theme <preset>` to choose an OKLCH palette without changing the host switch.
+Use `agy-oasis theme <preset>` to choose one of 20 OKLCH palettes without changing the host switch.
 
-- Light presets are `mist`, `alabaster`, `latte`, `solarized` and `sakura`.
-- Dark presets are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox` and `rosepine`.
+- Light presets (7) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain` and `matcha`.
+- Dark presets (13) are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon` and `verdigris`.
 
 The switch in **Appearance** controls host colors. The equivalent CLI commands are `agy-oasis theme host-on` and `agy-oasis theme host-off`.
 

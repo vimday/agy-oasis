@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { resolveEffectiveLocale } from '@agy-oasis/i18n';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { formatResetCountdown } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';

@@ -93,7 +93,6 @@ export function PowerAccountsProxySection({
         <section class="oasis-card">
           <div class="oasis-card-head">
             <h3>{t('oasis.power.accounts', 'Multi-Account Vault')}</h3>
-            <span class="oasis-pill">{snapshot.accounts.length}</span>
           </div>
           <div class="oasis-row">
             <input
@@ -143,7 +142,7 @@ export function PowerAccountsProxySection({
               ))}
             </div>
           )}
-          <div class="oasis-item box">
+          <div class="oasis-subpanel">
             <div class="oasis-between">
               <span class="oasis-muted">{t('oasis.power.autoSwitchBelow', 'Auto-Switch below')} {thresholdPct}% 5h</span>
               <div class="oasis-row">

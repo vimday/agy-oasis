@@ -1,5 +1,6 @@
 import { BUILTIN_COMPANION_IDS, buildBuiltinCompanionSvg } from './builtin-companions.js';
 import type { DotMatrixChannel } from './dot-matrix-screen.js';
+import { isExtraStageMode } from './interactive-stages.js';
 import { buildCrownSvgElement, buildInstrumentSvg, buildMilestonePropSvg } from './living-stage-archetypes.js';
 import { computeAdaptiveActorSize, resolveCrownPose, resolveMilestoneTier } from './living-stage-physics.js';
 import type { ProgressOrbEngine } from './progress-orb.js';
@@ -295,7 +296,7 @@ export function attachActorDragSession(
 
 export function resolveStageTopFootY(s: LivingStageState): number {
   if (!s.muted) {
-    if (s.visualizerMode === 'band' || s.visualizerMode === 'celestial' || s.visualizerMode === 'koi' || s.visualizerMode === 'arcade' || s.visualizerMode === 'ferro') return -52;
+    if (s.visualizerMode === 'band' || isExtraStageMode(s.visualizerMode)) return -52;
     if (s.visualizerMode === 'melodyhop' || s.visualizerMode === 'duel') return -38;
     if (s.visualizerMode === 'cyberrun' || s.visualizerMode === 'spacewalk' || s.visualizerMode === 'cyberpunk') return -28;
     if (s.visualizerMode === 'piano') return -17;

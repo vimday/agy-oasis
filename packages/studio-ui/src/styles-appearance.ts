@@ -10,15 +10,24 @@ export const APPEARANCE_STYLES = `
   border: 1px solid; border-radius: var(--oasis-r-lg); overflow: hidden;
   align-content: stretch; box-shadow: 0 6px 20px -12px rgba(0,0,0,.25);
 }
-.oasis-preview-rail { border-right: 1px solid var(--preview-line); padding: 14px 14px 18px; }
-.oasis-preview-dots { display: flex; align-items: center; gap: 5px; margin-bottom: 12px; }
-.oasis-preview-dots i { display: block; width: 7px; height: 7px; border-radius: 50%; opacity: .82; }
-.oasis-preview-rail > span { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; }
-.oasis-preview-active { padding: 9px; border-radius: 7px; margin: 14px 0; border: 1px solid; }
-.oasis-preview-active i { display: block; width: 80%; border-radius: 4px; height: 5px; }
-.oasis-preview-rail > i { display: block; width: 58%; margin: 12px 9px; border-radius: 3px; height: 5px; background: var(--preview-line); }
-.oasis-preview-rail > i:nth-last-child(2) { width: 75%; }
-.oasis-preview-rail > i:last-child { width: 39%; }
+.oasis-preview-rail {
+  border-right: 1px solid var(--preview-line); padding: 14px 12px 14px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.oasis-preview-rail > span { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 620; letter-spacing: -.025em; }
+.oasis-preview-nav { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid var(--preview-line); }
+.oasis-preview-active, .oasis-preview-slot {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px;
+}
+.oasis-preview-active { border: 1px solid; }
+.oasis-preview-active b, .oasis-preview-slot b { width: 5px; height: 5px; border-radius: 50%; flex: none; }
+.oasis-preview-active i { display: block; width: 62%; height: 4px; border-radius: 2px; opacity: .78; }
+.oasis-preview-slot i { display: block; width: 52%; height: 3.5px; border-radius: 2px; background: var(--preview-line); }
+.oasis-preview-slot:nth-child(3) i { width: 66%; }
+.oasis-preview-slot:nth-child(4) i { width: 42%; }
+.oasis-preview-meter { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--preview-line); }
+.oasis-preview-meter > span { display: block; height: 3px; border-radius: 999px; overflow: hidden; }
+.oasis-preview-meter i { display: block; height: 100%; border-radius: 999px; }
 .oasis-workbench figcaption { padding: 16px; display: grid; align-content: space-between; grid-template-columns: minmax(0,1fr); }
 .oasis-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 6px;
   flex-wrap: wrap; color: var(--preview-muted); font-size: 11px; }

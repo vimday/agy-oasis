@@ -27,16 +27,16 @@ const MARKET_POP_CSS = `${CTX_POP_CSS}
 .oasis-mkt-time{margin-left:auto;font-size:10px;color:var(--oasis-muted)}
 .oasis-mkt-ref{width:22px;height:22px;border-radius:6px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .oasis-mkt-ref:hover{color:var(--oasis-fg);border-color:var(--oasis-border)}
-.oasis-mkt-list{display:flex;flex-direction:column;gap:4px}
-.oasis-mkt-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;border:1px solid transparent;background:color-mix(in srgb,var(--oasis-fg) 4%,transparent);color:var(--oasis-fg);font:inherit;cursor:pointer;text-align:left;transition:background 130ms ease,border-color 130ms ease}
-.oasis-mkt-row:hover{background:var(--oasis-ctrl-bg);border-color:var(--oasis-border-soft)}
-.oasis-mkt-row[data-pin="1"]{border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 36%,transparent)}
-.oasis-mkt-sym{font-weight:620;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oasis-mkt-list{display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--oasis-border-soft);padding-top:4px}
+.oasis-mkt-row{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer;text-align:left;transition:background 130ms ease,border-color 130ms ease}
+.oasis-mkt-row:hover{background:var(--oasis-ctrl-bg)}
+.oasis-mkt-row[data-pin="1"]{background:color-mix(in srgb,var(--primary,var(--oasis-accent)) 7%,transparent);border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 28%,transparent)}
+.oasis-mkt-sym{font-weight:600;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-mkt-code{font-size:9.5px;color:var(--oasis-muted);margin-left:4px;font-weight:450}
-.oasis-mkt-price{margin-left:auto;font-weight:620;font-size:12px}
-.oasis-mkt-chg{font-size:10.5px;font-weight:620;padding:1.5px 5px;border-radius:5px;min-width:52px;text-align:right}
-.oasis-mkt-chg[data-dir="up"]{color:var(--success,#10b981);background:color-mix(in srgb,var(--success,#10b981) 14%,transparent)}
-.oasis-mkt-chg[data-dir="dn"]{color:var(--danger,#ef4444);background:color-mix(in srgb,var(--danger,#ef4444) 14%,transparent)}
+.oasis-mkt-price{margin-left:auto;font-weight:600;font-size:12px}
+.oasis-mkt-chg{font-size:10.5px;font-weight:600;padding:1.5px 5px;border-radius:5px;min-width:52px;text-align:right}
+.oasis-mkt-chg[data-dir="up"]{color:var(--oasis-ok-fg);background:color-mix(in srgb,var(--oasis-ok-fg) 13%,transparent)}
+.oasis-mkt-chg[data-dir="dn"]{color:var(--oasis-err-fg);background:color-mix(in srgb,var(--oasis-err-fg) 13%,transparent)}
 .oasis-mkt-chg[data-dir="flat"]{color:var(--oasis-muted);background:var(--oasis-ctrl-bg)}
 .oasis-mkt-chips{display:flex;flex-wrap:wrap;gap:4px;padding-top:4px;border-top:1px solid var(--oasis-border-soft)}
 .oasis-mkt-chip{padding:2.5px 7px;border-radius:999px;border:1px solid var(--oasis-border-soft);background:transparent;color:var(--oasis-muted);font:inherit;font-size:10.5px;cursor:pointer}

@@ -52,6 +52,9 @@ export function scorePaletteQuery(query: string, item: CommandPaletteItem): numb
 const VIS_MODES: ReadonlyArray<{ id: PianoMode; key: string; kw: string }> = [
   { id: 'melodyhop', key: 'oasis.stage.melodyhop', kw: 'melodyhop hop music notes chime calm game 音符 漫步 音乐 慢节奏 小游戏' },
   { id: 'band', key: 'oasis.stage.band', kw: 'band vibe coding concert guitar drums bass synth 乐队 编程 演出 吉他 架子鼓 音乐' },
+  { id: 'caustic', key: 'oasis.stage.caustic', kw: 'caustic prism optics refraction light beam lens 焦散 棱镜 光学 折射 织机' },
+  { id: 'kintsugi', key: 'oasis.stage.kintsugi', kw: 'kintsugi gold seam ceramic crack wabi sabi 金缮 流金 裂纹 陶瓷 器物' },
+  { id: 'murmur', key: 'oasis.stage.murmur', kw: 'murmur starling flock swifts birds wind ribbon 椋鸟 群舞 飞鸟 掠风 暮光' },
   { id: 'celestial', key: 'oasis.stage.celestial', kw: 'celestial orrery orbit planet gravity comet star 星轨 引力 行星 彗星 宇宙' },
   { id: 'koi', key: 'oasis.stage.koi', kw: 'koi pond ink zen fish ripple sakura 锦鲤 水墨 涟漪 樱花 禅意' },
   { id: 'arcade', key: 'oasis.stage.arcade', kw: 'arcade shooter laser combo retro neon game 街机 射击 激光 打砖块 霓虹 小游戏' },

@@ -29,6 +29,8 @@ export const ThemePresetIdSchema = z.enum([
   'latte',
   'solarized',
   'sakura',
+  'porcelain',
+  'matcha',
   'moss',
   'obsidian',
   'vesper',
@@ -40,6 +42,8 @@ export const ThemePresetIdSchema = z.enum([
   'catppuccin',
   'gruvbox',
   'rosepine',
+  'carbon',
+  'verdigris',
 ]);
 export type ThemePresetId = z.infer<typeof ThemePresetIdSchema>;
 
@@ -127,6 +131,9 @@ export const PianoModeSchema = z.enum([
   'off',
   'melodyhop',
   'band',
+  'caustic',
+  'kintsugi',
+  'murmur',
   'celestial',
   'koi',
   'arcade',

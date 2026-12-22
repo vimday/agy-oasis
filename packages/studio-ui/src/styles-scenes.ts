@@ -15,25 +15,25 @@ export const SCENE_PICKER_STYLES = `
 .oasis-mode-copy { padding: clamp(12px,1.8cqi,20px); display: grid; gap: 6px; align-content: start; }
 .oasis-mode-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 9px; font-weight: 510; }
 .oasis-mode-label strong { display:inline-flex; gap:6px; align-items:center; font: 640 clamp(17px,2.65cqi,24px)/1.15 var(--oasis-font,system-ui); letter-spacing: -.035em; }
-[data-native="true"] [data-scene="zen"] { --mode-ink: #087158; }
-[data-native="true"] [data-scene="studio"] { --mode-ink: #285ca1; }
-[data-native="true"] [data-scene="stage"] { --mode-ink: #a34327; }
-[data-native="true"][data-oasis-scheme="dark"] [data-scene="zen"] { --mode-ink: #76d6bb; }
-[data-native="true"][data-oasis-scheme="dark"] [data-scene="studio"] { --mode-ink: #9fc6fb; }
-[data-native="true"][data-oasis-scheme="dark"] [data-scene="stage"] { --mode-ink: #ffb588; }
+.oasis-scene-picker [data-scene="zen"] { --mode-ink: #0d6e5b; }
+.oasis-scene-picker [data-scene="studio"] { --mode-ink: #2a599c; }
+.oasis-scene-picker [data-scene="stage"] { --mode-ink: #9d4528; }
+[data-oasis-scheme="dark"] .oasis-scene-picker [data-scene="zen"] { --mode-ink: #6fd8b6; }
+[data-oasis-scheme="dark"] .oasis-scene-picker [data-scene="studio"] { --mode-ink: #96bef7; }
+[data-oasis-scheme="dark"] .oasis-scene-picker [data-scene="stage"] { --mode-ink: #f5ae82; }
 .oasis-mode-label > span { color: var(--mode-ink, var(--oasis-fg2)); }
 .oasis-mode-detail { color: var(--oasis-fg2); text-wrap: pretty; }
 .oasis-mode-check { display: grid; place-items: center; border-radius: 50%; position: absolute; right: 11px; top: 11px; }
 .oasis-scene-picker button[data-scene]:enabled:hover {
-  border-color: color-mix(in srgb, var(--oasis-accent) 55%, var(--oasis-b1));
+  border-color: color-mix(in srgb, var(--oasis-accent) 48%, var(--oasis-b1));
 }
 .oasis-scene-picker button[data-scene][aria-pressed="true"] {
   border-color: var(--oasis-accent);
-  background: color-mix(in srgb, var(--oasis-accent) 8%, var(--oasis-s1));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-accent) 18%, transparent), 0 4px 14px -6px color-mix(in srgb, var(--oasis-accent) 34%, transparent);
+  background: color-mix(in srgb, var(--oasis-accent) 6.5%, var(--oasis-s1));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-accent) 16%, transparent);
 }
 .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check {
-  width: 20px; height: 20px; background: var(--oasis-accent); color: var(--oasis-accent-fg); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  width: 20px; height: 20px; background: var(--oasis-accent); color: var(--oasis-accent-fg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
 }
 .oasis-scene-picker [aria-pressed="true"] .oasis-mode-label strong { color: var(--oasis-accent); }
 @container modes (max-width: 570px) {

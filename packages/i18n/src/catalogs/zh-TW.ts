@@ -2,7 +2,7 @@ import { convertRecordToZhTw } from '../zh-tw.js';
 import type { HostMessageKey, OasisMessageKey } from './keys.js';
 import { ZH_CN_HOST, ZH_CN_OASIS } from './zh-CN.js';
 
-export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = convertRecordToZhTw(
+export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = /* @__PURE__ */ convertRecordToZhTw(
   ZH_CN_OASIS,
   {
     'oasis.brand': '綠洲',
@@ -94,11 +94,18 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = convertRec
     'oasis.theme.obsidian': '曜石暗夜',
     'oasis.theme.vesper': '暮藍夜曲',
     'oasis.quick.title': '快速設定',
-    'oasis.quick.autoZen': '鏡像自動靜音'
+    'oasis.quick.autoZen': '鏡像自動靜音',
+    'oasis.theme.porcelain': '青花冷瓷',
+    'oasis.theme.matcha': '宇治茶箋',
+    'oasis.theme.carbon': '曜碳硃砂',
+    'oasis.theme.verdigris': '黛青古銅',
+    'oasis.stage.caustic': '光學焦散織機',
+    'oasis.stage.kintsugi': '金繕流金裂紋',
+    'oasis.stage.murmur': '暮光椋鳥群舞'
   }
 );
 
-export const ZH_TW_HOST: Readonly<Record<HostMessageKey, string>> = convertRecordToZhTw(
+export const ZH_TW_HOST: Readonly<Record<HostMessageKey, string>> = /* @__PURE__ */ convertRecordToZhTw(
   ZH_CN_HOST,
   {
     'Reveal in Finder': '在 Finder 中顯示',

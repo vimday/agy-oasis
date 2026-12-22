@@ -3,34 +3,36 @@ import type { ComponentChildren } from 'preact';
 import type { GeneratedThemeTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
 
-// All presets use the same silhouette so changes in contrast stay visible.
+// Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
 export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected }: {
   colors: ThemePresetPreviewSwatches; dark: boolean; selected?: GeneratedThemeTokens;
 }) {
   const c = selected?.surfaces ?? colors;
   const primary = selected?.accent.primary ?? colors.primary;
   const ink = selected?.inks.foreground ?? colors.foreground;
-  const night = selected ? selected.mode === 'dark' : dark;
+  const borderOp = (selected ? selected.mode === 'dark' : dark) ? '.16' : '.12';
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
       style={{ background: c.s0 }}>
-      <circle cx="82" cy="19" r="19" fill={primary} opacity=".08" />
-      <circle cx="82" cy="19" r="13" stroke={primary} stroke-width=".6" fill="none" opacity=".38" />
-      <circle cx="82" cy="19" r="8" fill={primary} />
-      {night && <g>
-        <circle cx="86" cy="16" r="7" fill={c.s0} />
-        <path d="M55 10h1m-19 6h1m63-4h1M68 6h1M30 7h.5m80 12h.5" stroke={ink} stroke-linecap="round" opacity=".72" />
-      </g>}
-      <path d="M0 32 33 16 56 28 69 24 92 34 120 17V50H0Z" fill={c.s4} />
-      <path d="M0 19 24 26 35 21 64 34 88 36 120 23V50H0Z" fill={c.s2} />
-      <path d="M0 26Q23 25 63 37L90 36 120 25V50H0Z" fill={primary} opacity=".44" />
-      <path d="M0 35H120V50H0Z" fill={c.s1} />
-      <path d="M64 36h32m-26 3h19m-13 3h11m-10 3h6m-24-3h5m24 4h4" stroke={primary} stroke-width=".9" stroke-linecap="round" />
-      <path d="M0 32 22 38 32 39 16 40 43 50H0ZM120 32 99 39 111 39 95 50H120Z" fill={ink} opacity=".38" />
-      <path d="M48 38h9l-2 2h-5zm4-8v7h-4zm1 1v6h3z" fill={ink} />
+      <rect x="0" y="0" width="28" height="50" fill={c.s1} />
+      <line x1="28" y1="0" x2="28" y2="50" stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
+      <rect x="6" y="10" width="16" height="3.2" rx="1.6" fill={primary} />
+      <rect x="6" y="18" width="13" height="2.2" rx="1.1" fill={ink} opacity=".28" />
+      <rect x="6" y="24" width="10" height="2.2" rx="1.1" fill={ink} opacity=".2" />
+      <rect x="6" y="30" width="14" height="2.2" rx="1.1" fill={ink} opacity=".2" />
+      <rect x="35" y="7" width="78" height="22" rx="3.5" fill={c.s1} stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
+      <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={primary} />
+      <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={ink} opacity=".34" />
+      <circle cx="98" cy="14.7" r="2.2" fill={c.s4} stroke={ink} stroke-opacity={borderOp} stroke-width=".5" />
+      <circle cx="105" cy="14.7" r="2.2" fill={primary} />
+      <rect x="35" y="33" width="37" height="11" rx="3" fill={c.s2} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
+      <rect x="40" y="37.5" width="18" height="2.2" rx="1.1" fill={ink} opacity=".45" />
+      <rect x="76" y="33" width="37" height="11" rx="3" fill={c.s3} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
+      <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={c.s4} />
+      <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
       {selected && <g>
-        <circle cx="14" cy="15" r="9" fill={ink} />
-        <path d="m10 15 3 3 5-6" stroke={c.s1} stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="14" cy="39" r="6.5" fill={ink} />
+        <path d="m11 39 2.2 2.2 3.8-4.4" stroke={c.s1} stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       </g>}
     </svg>
   );
@@ -73,14 +75,19 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
       background: s.s1, color: inks.foreground, borderColor: borders.b2,
     }}>
       <div class="oasis-preview-rail" style={{ background: s.s0, color: inks.sidebarForeground }}>
-        <div class="oasis-preview-dots" aria-hidden="true">
-          <i style={{ background: status.error }} /><i style={{ background: status.warning }} /><i style={{ background: status.success }} />
+        <span><OasisMark size={18} /> Oasis</span>
+        <div class="oasis-preview-nav" aria-hidden="true">
+          <div class="oasis-preview-active" style={{ background: s.s2, borderColor: borders.b1 }}>
+            <b style={{ background: accent.primary }} />
+            <i style={{ background: inks.foreground }} />
+          </div>
+          <div class="oasis-preview-slot"><b style={{ background: status.success }} /><i /></div>
+          <div class="oasis-preview-slot"><b style={{ background: status.warning }} /><i /></div>
+          <div class="oasis-preview-slot"><b style={{ background: borders.b2 }} /><i /></div>
         </div>
-        <span><OasisMark size={20} /> Oasis</span>
-        <div class="oasis-preview-active" style={{ background: s.s3, borderColor: borders.b1 }} aria-hidden="true">
-          <i style={{ background: accent.primary }} />
+        <div class="oasis-preview-meter" aria-hidden="true">
+          <span style={{ background: s.s2 }}><i style={{ width: '72%', background: accent.primary }} /></span>
         </div>
-        <i /><i /><i />
       </div>
       <figcaption>
         <div class="oasis-preview-head">
@@ -88,15 +95,15 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
           <span class="oasis-preview-badge" style={{ background: s.s2, borderColor: borders.b1 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
         </div>
         <div class="oasis-preview-thread">
-          <span style={{ background: s.s3, borderColor: borders.b1 }}>{name}</span>
+          <span style={{ background: s.s2, borderColor: borders.b1 }}>{name}</span>
           <div>
-            <OasisMark size={26} />
-            <code style={{ background: s.s2, borderColor: borders.b1 }}>
+            <OasisMark size={22} />
+            <code style={{ background: s.s0, borderColor: borders.b1 }}>
               <span style={{ color: accent.link }}>$ </span>agy-oasis theme {command}
             </code>
           </div>
         </div>
-        <div class="oasis-preview-composer" style={{ background: s.s3, borderColor: borders.b2 }}>
+        <div class="oasis-preview-composer" style={{ background: s.s0, borderColor: borders.b2 }}>
           {elevations}
           <span class="oasis-mono" style={{ color: inks.secondaryForeground }}>{accent.primary}</span>
           <span style={{ background: accent.primary, color: accent.primaryForeground }} aria-hidden="true">↑</span>

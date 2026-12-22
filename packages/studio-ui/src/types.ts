@@ -5,20 +5,12 @@ export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing
 export type StudioTabId = 'companion' | 'dashboard' | 'atelier' | 'stage' | 'power';
 export type AcousticVoice = 'off' | 'felt' | 'kalimba' | 'grand' | 'tactile' | 'rain';
 export type HarmonicScaleId = 'Dmaj9' | 'F#m9' | 'Cmaj9' | 'Am9' | 'pentatonic' | 'chromatic';
-export type PianoMode = 'off' | 'melodyhop' | 'band' | 'celestial' | 'koi' | 'arcade' | 'ferro' | 'duel' | 'cyberrun' | 'piano' | 'spectrum' | 'pulse' | 'spacewalk' | 'cyberpunk';
+export type PianoMode = 'off' | 'melodyhop' | 'band' | 'caustic' | 'kintsugi' | 'murmur' | 'celestial' | 'koi' | 'arcade' | 'ferro' | 'duel' | 'cyberrun' | 'piano' | 'spectrum' | 'pulse' | 'spacewalk' | 'cyberpunk';
 export type PianoTypingMode = 'keymap' | 'melody';
 export type PianoMelodyLoopMode = 'repeat' | 'queue';
 export type PianoMelodyTrack =
-  | 'nocturne'
-  | 'antigravity'
-  | 'clair-de-lune'
-  | 'gymnopedie'
-  | 'canon'
-  | 'fur-elise'
-  | 'moonlight'
-  | 'minuet'
-  | 'prelude-c'
-  | 'gnossienne';
+  | 'nocturne' | 'antigravity' | 'clair-de-lune' | 'gymnopedie' | 'canon'
+  | 'fur-elise' | 'moonlight' | 'minuet' | 'prelude-c' | 'gnossienne';
 export type EntityMode = 'off' | 'instrument' | 'companion' | 'hybrid';
 export type OrigamiForm = 'cat' | 'crane' | 'fox';
 export type InstrumentArchetype = 'orbital-core' | 'kanso-origami' | 'dot-matrix' | 'progress-orb';

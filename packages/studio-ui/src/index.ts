@@ -158,8 +158,8 @@ export function renderStudioShellHtml(options: {
   <title>Oasis</title>
   <script src="/preload.js"></script>
   <style>
-    html,body{margin:0;padding:0;min-height:100%;background:var(--background,#141413);color:var(--foreground,#ecebe7);font:12.5px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;}
-    @media (prefers-color-scheme:light){html:not([data-oasis-scheme="dark"]),html:not([data-oasis-scheme="dark"]) body{background:var(--background,#f8f8f6);color:var(--foreground,#181a19);}}
+    html,body{margin:0;padding:0;min-height:100%;background:var(--background,#111214);color:var(--foreground,#eeeeef);font:12.5px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;}
+    @media (prefers-color-scheme:light){html:not([data-oasis-scheme="dark"]),html:not([data-oasis-scheme="dark"]) body{background:var(--background,#f6f6f4);color:var(--foreground,#161716);}}
     .oasis-boot{display:flex;flex-direction:column;gap:8px;padding:18px 16px;opacity:.75;}
     .oasis-boot-bar{height:8px;border-radius:4px;max-width:220px;background:linear-gradient(90deg,var(--secondary,rgba(128,128,128,.1)) 25%,var(--tertiary,rgba(128,128,128,.26)) 50%,var(--secondary,rgba(128,128,128,.1)) 75%);background-size:220% 100%;animation:oasis-boot-shimmer 1.35s ease-in-out infinite;}
     @keyframes oasis-boot-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}

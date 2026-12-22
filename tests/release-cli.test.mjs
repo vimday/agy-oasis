@@ -46,7 +46,7 @@ test('only cli-sync exports themes. cli-stop freezes files, and re-enabling refr
   await theme('host-off');
   assert.deepEqual(readdirSync(paths.cliDataDir), ['settings.json']);
   const sync = await theme('cli-sync');
-  assert.equal(sync.written.length, 17);
+  assert.equal(sync.written.length, 21);
   assert.equal(sync.enabled, true);
   const original = read('current');
   assert.equal((await theme('cli-stop')).enabled, false);
@@ -57,7 +57,7 @@ test('only cli-sync exports themes. cli-stop freezes files, and re-enabling refr
   await theme('latte');
   assert.equal(JSON.parse(read('current')).polarity, 'light');
   assert.equal(readFileSync(preferences, 'utf8'), '{"theme":"Handmade"}\n');
-  assert.equal(readdirSync(dir).filter((file) => file.endsWith('.json')).length, 17);
+  assert.equal(readdirSync(dir).filter((file) => file.endsWith('.json')).length, 21);
 });
 
 test('user themes with colliding names and manually customized exports are never replaced', async (t) => {
@@ -66,7 +66,7 @@ test('user themes with colliding names and manually customized exports are never
   writeFileSync(join(dir, 'oasis-latte.json'), '{"name":"My latte"}');
   const partial = await theme('cli-sync', 1);
   assert.deepEqual(partial.conflicts, ['oasis-latte.json']);
-  assert.equal(partial.written.length, 16);
+  assert.equal(partial.written.length, 20);
   assert.equal(read('latte'), '{"name":"My latte"}');
   writeFileSync(join(dir, 'oasis-current.json'), 'my own colors');
   const updated = await run('theme', 'obsidian');

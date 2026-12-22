@@ -46,13 +46,15 @@ export function SessionRowList({ sessions, requests, view, setView, inspect, cur
       {t(view.filter === 'attention' ? 'oasis.studio.attentionEmpty' : 'oasis.studio.sessionEmpty')}
     </div>;
     return <div class="oasis-empty oasis-session-start">
-      <svg width="108" height="54" viewBox="0 0 108 54" fill="none" stroke="currentColor"
-        stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-        <path d="M4 45H20m74 0h10M10 40h8m72-4h8" opacity=".35" />
-        <rect x="23" y="5" width="52" height="36" rx="6" opacity=".68" />
-        <path d="M23 15h52m-45-5h1m4 0h1m4 0h1M30 34l10-8 6 5 8-11 11 10" opacity=".6" />
-        <rect x="53" y="22" width="34" height="26" rx="5" fill="var(--oasis-s1)" />
-        <path d="m61 31 5 4-5 4m9 0h8m7-30v7m-3.5-3.5h7" />
+      <svg width="96" height="48" viewBox="0 0 96 48" fill="none" stroke="currentColor"
+        stroke-width="1.25" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 39H90" opacity=".28" />
+        <path d="M18 39a30 30 0 0 1 60 0" opacity=".2" stroke-dasharray="2 4" />
+        <path d="M29 39a19 19 0 0 1 38 0" opacity=".42" />
+        <path d="M39 39a9 9 0 0 1 18 0" opacity=".72" />
+        <path d="M48 11v5M24 39v-3M72 39v-3M48 39l13-13" opacity=".55" />
+        <circle cx="48" cy="39" r="2.4" fill="currentColor" stroke="none" />
+        <circle cx="61" cy="26" r="1.6" fill="currentColor" stroke="none" opacity=".75" />
       </svg>
       <span>{t('oasis.studio.noSessions')}</span>
     </div>;

@@ -21,8 +21,8 @@ export const ARPEGGIO_SCALE_OFFSETS: readonly number[] = Object.freeze([0, 1, 2,
 
 /**
  * Refined architectural frosted keybed palettes:
- * - Light themes (`mist`, `alabaster`, `latte`, `solarized`): frosted warm-stone tray, hairline translucent seams, satin ivory keys, soft matte graphite sharps, muted dusty-rose felt.
- * - Dark themes (`obsidian`, `moss`, `vesper`): smoked anodized tray, low-glare warm alabaster-slate ivory keys, velvety ebony sharps.
+ * - Light themes (`mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`): frosted trays, satin ivory keys, matte graphite sharps.
+ * - Dark themes (`obsidian`, `moss`, `vesper`, `carbon`, `verdigris`, ...): smoked anodized trays, low-glare ivory keys, velvety ebony sharps.
  */
 export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
   mist: {
@@ -217,9 +217,57 @@ export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.fre
     hammerShank: 'rgba(186,120,136,0.68)', hammerRim: 'rgba(74,43,56,0.68)', hammerFelt: '#FFF8FA', hammerCore: '#D64B7B',
     noteInk: '188,58,104',
   },
+  porcelain: {
+    chassis: 'rgba(232,236,243,0.90)', cheekTop: 'rgba(241,244,249,0.95)', cheekBot: 'rgba(208,214,225,0.95)',
+    rail: 'rgba(42,68,148,0.14)', pinDot: 'rgba(47,85,212,0.80)',
+    felt: 'rgba(47,85,212,0.28)', stringLine: '56,70,104',
+    restTop: '#FCFDFF', restMid: '#F4F7FC', restBot: '#E9EEF6', restLip: '#C6CFE0',
+    pressTop: '#D6E0F2', pressMid: '#C5D3EC', pressBot: '#B5C6E5', pressLip: '#94A9CE',
+    sideShadow: '36,48,78',
+    blackRestTop: '#2E3548', blackRestMid: '#222838', blackRestBot: '#171C28', blackCrown: '#3E4760',
+    blackPressTop: '#2B479E', blackPressMid: '#3658C0', blackPressBot: '#1E3372', blackPressCrown: '#5B82F6',
+    hammerShank: 'rgba(104,122,162,0.72)', hammerRim: 'rgba(34,42,64,0.48)', hammerFelt: '#F7F9FD', hammerCore: '#2F55D4',
+    noteInk: '47,85,212',
+  },
+  matcha: {
+    chassis: 'rgba(227,234,222,0.90)', cheekTop: 'rgba(236,241,231,0.95)', cheekBot: 'rgba(202,213,195,0.95)',
+    rail: 'rgba(45,98,68,0.14)', pinDot: 'rgba(176,146,84,0.80)',
+    felt: 'rgba(46,112,74,0.30)', stringLine: '58,84,66',
+    restTop: '#FAFDF7', restMid: '#F3F8EE', restBot: '#E8F0E1', restLip: '#C5D3BC',
+    pressTop: '#D5E3CE', pressMid: '#C4D7BC', pressBot: '#B4CBA9', pressLip: '#94B089',
+    sideShadow: '38,58,42',
+    blackRestTop: '#2E3C32', blackRestMid: '#222E25', blackRestBot: '#172119', blackCrown: '#3E5043',
+    blackPressTop: '#2B5E42', blackPressMid: '#367653', blackPressBot: '#1E4430', blackPressCrown: '#4FA876',
+    hammerShank: 'rgba(114,132,102,0.72)', hammerRim: 'rgba(38,56,42,0.48)', hammerFelt: '#F6FAF2', hammerCore: '#2F744E',
+    noteInk: '47,116,78',
+  },
+  carbon: {
+    chassis: 'rgba(18,19,22,0.90)', cheekTop: 'rgba(28,30,34,0.95)', cheekBot: 'rgba(12,13,15,0.96)',
+    rail: 'rgba(255,116,38,0.22)', pinDot: 'rgba(255,116,38,0.88)',
+    felt: 'rgba(242,100,25,0.42)', stringLine: '236,158,112',
+    restTop: '#D8DADF', restMid: '#E2E4E8', restBot: '#EAECEF', restLip: '#989CA6',
+    pressTop: '#A48E82', pressMid: '#B89F90', pressBot: '#C8B0A2', pressLip: '#826B5E',
+    sideShadow: '0,0,0',
+    blackRestTop: '#17181C', blackRestMid: '#212329', blackRestBot: '#101114', blackCrown: '#2E3139',
+    blackPressTop: '#7C3816', blackPressMid: '#A2491B', blackPressBot: '#4E220C', blackPressCrown: '#FF7426',
+    hammerShank: 'rgba(192,148,118,0.74)', hammerRim: 'rgba(14,15,18,0.78)', hammerFelt: '#EAECEF', hammerCore: '#FF7426',
+    noteInk: '255,134,68',
+  },
+  verdigris: {
+    chassis: 'rgba(14,29,36,0.90)', cheekTop: 'rgba(21,42,52,0.95)', cheekBot: 'rgba(9,20,26,0.96)',
+    rail: 'rgba(224,152,86,0.22)', pinDot: 'rgba(224,152,86,0.86)',
+    felt: 'rgba(208,132,68,0.40)', stringLine: '184,218,224',
+    restTop: '#D3E0E2', restMid: '#DEE9EB', restBot: '#E8F1F2', restLip: '#8FA6AA',
+    pressTop: '#9BA49A', pressMid: '#B0B6A8', pressBot: '#C2C6B8', pressLip: '#768076',
+    sideShadow: '4,14,18',
+    blackRestTop: '#13262F', blackRestMid: '#1B3541', blackRestBot: '#0C1A21', blackCrown: '#284A5A',
+    blackPressTop: '#6B4A28', blackPressMid: '#8B6034', blackPressBot: '#442E18', blackPressCrown: '#E09856',
+    hammerShank: 'rgba(206,158,108,0.74)', hammerRim: 'rgba(10,22,28,0.78)', hammerFelt: '#E6F0F1', hammerCore: '#E09856',
+    noteInk: '224,162,102',
+  },
 });
 
-const LIGHT_PIANO_THEMES = new Set(['mist', 'alabaster', 'latte', 'solarized', 'sakura']);
+const LIGHT_PIANO_THEMES = new Set(['mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha']);
 
 export function resolvePianoPalette(themeSlug: string, isDark: boolean): PianoPalette {
   const hit = PIANO_PALETTES[themeSlug];

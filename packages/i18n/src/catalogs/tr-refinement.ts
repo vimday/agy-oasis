@@ -292,4 +292,11 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': 'Neon Mikro-Arkade',
   'oasis.stage.ferro': 'Ferrofluid Dalgaları',
   'oasis.power.proxyCmdCopied': 'Başlatma komutu kopyalandı',
+  'oasis.theme.porcelain': 'Porselen',
+  'oasis.theme.matcha': 'Matcha Çayı',
+  'oasis.theme.carbon': 'Karbon',
+  'oasis.theme.verdigris': 'Bakır Patinası',
+  'oasis.stage.caustic': 'Kostik Işık Tezgâhı',
+  'oasis.stage.kintsugi': 'Kintsugi Altın İzi',
+  'oasis.stage.murmur': 'Sığırcık Sürüsü',
 });

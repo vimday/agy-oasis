@@ -293,4 +293,11 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': 'ネオン微アーケード',
   'oasis.stage.ferro': '磁性流体ウェーブ',
   'oasis.power.proxyCmdCopied': '起動コマンドをコピーしました',
+  'oasis.theme.porcelain': '青白磁',
+  'oasis.theme.matcha': '宇治抹茶',
+  'oasis.theme.carbon': 'カーボン朱',
+  'oasis.theme.verdigris': '緑青',
+  'oasis.stage.caustic': 'コースティクス織機',
+  'oasis.stage.kintsugi': '金継ぎの流金',
+  'oasis.stage.murmur': '黄昏ムクドリ群舞',
 });

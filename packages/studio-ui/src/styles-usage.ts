@@ -31,7 +31,11 @@ export const USAGE_STYLES = `
   background: color-mix(in srgb, var(--oasis-accent) calc(var(--heat) * .6), var(--oasis-s1));
   transition: box-shadow 140ms var(--oasis-ease);
 }
-.oasis-heat-cell[data-level="0"] { color: var(--oasis-fg3); background: var(--oasis-s1); }
+.oasis-heat-cell[data-level="0"] {
+  color: var(--oasis-fg3);
+  background: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s2));
+  box-shadow: inset 0 0 0 1px var(--oasis-b1);
+}
 .oasis-heat-cell[data-level="1"] { --heat: 16%; }
 .oasis-heat-cell[data-level="2"] { --heat: 34%; }
 .oasis-heat-cell[data-level="3"] { --heat: 58%; }
@@ -97,8 +101,24 @@ export const USAGE_STYLES = `
 .oasis-plot-grid [role="slider"] { cursor: crosshair; border-radius: var(--oasis-r-sm); }
 .oasis-plot { display: flex; flex-direction: column; gap: 9px; }
 .oasis-plot .oasis-between { font-size: 12px; color: var(--oasis-fg2); }
-.oasis-plot .oasis-between::before { content: ""; width: 12px; height: 3px; background: var(--series); border-radius: 2px; }
+.oasis-plot .oasis-between::before { content: ""; width: 10px; height: 2.5px; background: var(--series); border-radius: 2px; }
 .oasis-plot strong { margin-left: auto; font-size: 15px; color: var(--oasis-fg); font-weight: 560; }
+.oasis-spark-wrap { position: relative; height: 72px; width: 100%; }
+.oasis-spark-wrap > svg { display: block; width: 100%; height: 100%; }
+.oasis-spark-dot, .oasis-spark-cursor {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  transform: translate(-50%, -50%); background: var(--series);
+}
+.oasis-spark-dot { width: 5px; height: 5px; }
+.oasis-spark-cursor {
+  width: 7px; height: 7px;
+  box-shadow: 0 0 0 1.5px var(--oasis-s1), 0 0 0 4px color-mix(in srgb, var(--series) 20%, transparent);
+}
+.oasis-spark-bounds {
+  position: absolute; inset: 2px auto 2px 2px; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-size: 9.5px; line-height: 1; color: var(--oasis-fg3); opacity: .72;
+}
 .oasis-no-metric { display: grid; place-items: center; min-height: 72px; font-size: 12px; color: var(--oasis-fg3); }
 .oasis-request { border-top: 1px solid var(--oasis-b1); padding-block: 2px; }
 .oasis-request-row {

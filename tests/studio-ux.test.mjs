@@ -167,7 +167,7 @@ test('all Studio destinations can be opened in sequence with no real host', asyn
   }
 });
 
-test('all fourteen Studio previews match native RPC theme compilation in light and dark hosts', async () => {
+test('all twenty Studio previews match native RPC theme compilation in light and dark hosts', async () => {
   const [{ createStageRpcTransport }, { resolvePreviewTokens }, engine, protocol] = await Promise.all([
     loadWorkspaceModule('stage-ui', 'modules/stage-rpc-transport'),
     loadWorkspaceModule('studio-ui', 'host-theme-detect'),
@@ -176,7 +176,7 @@ test('all fourteen Studio previews match native RPC theme compilation in light a
   ]);
   const transport = createStageRpcTransport({ bridge: { rpc: async (_, patch) => patch.theme } });
   const initial = protocol.createDefaultOasisConfig('zen').theme;
-  assert.equal(engine.THEME_PRESET_IDS.length, 16);
+  assert.equal(engine.THEME_PRESET_IDS.length, 20);
   for (const preset of engine.THEME_PRESET_IDS) {
     for (const systemMode of ['light', 'dark']) {
       for (const auto of [false, true]) {
@@ -449,7 +449,7 @@ test('Studio groups each destination once and remembers the last sidecar setting
   assert.ok(findPages('导出 csv', tEn).some((p) => p.id === 'stats'));
 });
 
-test('search previews all 14 presets in place, writes only on confirmation and respects editable targets', async (t) => {
+test('search previews all 20 presets in place, writes only on confirmation and respects editable targets', async (t) => {
   const restore = installDocument();
   const writes = [];
   const root = mount(t, 'live', { updateTheme: async (patch) => writes.push(patch) });
@@ -477,7 +477,7 @@ test('search previews all 14 presets in place, writes only on confirmation and r
   }
   await preview('Tokyo Night', 'tokyonight');
   const ids = root.all((e) => e.getAttribute('data-preset')).map((el) => el.getAttribute('data-preset'));
-  assert.equal(ids.length, 16);
+  assert.equal(ids.length, 20);
   for (const id of ids) await preview(id, id);
   const dark = root.all((el) => el.getAttribute('role') === 'tab').find((el) => /dark/i.test(el.textContent));
   await dark.fire('click');

@@ -44,7 +44,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
     }} role="dialog" aria-label={t('oasis.stage.quickControls')} tabIndex={-1}>
       <header class="oasis-pop-head">
         <span class="oasis-pop-brand">
-          <OasisMark size={20} />
+          <OasisMark size={18} />
           <strong>Oasis</strong>
           {adjusted && (
             <button type="button" class="oasis-custom-mark" title={t('oasis.mode.reset')} onClick={() => open('stage')}>

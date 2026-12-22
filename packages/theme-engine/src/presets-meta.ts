@@ -1,9 +1,9 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'mist', 'alabaster', 'latte', 'solarized', 'sakura',
+  'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
-  'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine',
+  'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris',
 ]);
 
 type PresetSeedInput = Omit<OklchThemeSeed, 'mode' | 'radiusScale' | 'fontWeightScale'>;
@@ -34,6 +34,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 88, surfaceChroma: 0.024, baseL: 0.952, stepDeltaL: 0.025, accentHue: 218, accentChroma: 0.125, warmth: 0.32, contrast: 1.04 }),
   makePreset('sakura', 'Sakura', '初樱和纸', 'Delicate Kyoto cherry-blossom washi paper with crisp sakura-crimson ink accents.', 'light', 'sakura-petal',
     { surfaceHue: 14, surfaceChroma: 0.015, baseL: 0.964, stepDeltaL: 0.025, accentHue: 352, accentChroma: 0.142, warmth: 0.12, contrast: 1.04 }),
+  makePreset('porcelain', 'Porcelain', '青花冷瓷', 'Cool Swiss drafting porcelain paper with ultramarine cobalt accents.', 'light', 'porcelain-cobalt',
+    { surfaceHue: 235, surfaceChroma: 0.005, baseL: 0.970, stepDeltaL: 0.024, accentHue: 262, accentChroma: 0.175, warmth: -0.06, contrast: 1.04 }),
+  makePreset('matcha', 'Matcha', '宇治茶笺', 'Kyoto Uji matcha studio paper with botanical emerald ink accents.', 'light', 'matcha-studio',
+    { surfaceHue: 132, surfaceChroma: 0.014, baseL: 0.956, stepDeltaL: 0.025, accentHue: 146, accentChroma: 0.120, warmth: 0.08, contrast: 1.04 }),
   makePreset('moss', 'Moss', '松针暗绿', 'Deep pine-needle botanical dark surfaces with serene jade highlights.', 'dark', 'forest-jade',
     { surfaceHue: 158, surfaceChroma: 0.018, baseL: 0.196, stepDeltaL: 0.032, accentHue: 154, accentChroma: 0.125, warmth: 0.0, contrast: 1.0 }),
   makePreset('obsidian', 'Obsidian', '曜石暗夜', 'Warm volcanic stone charcoal with restrained iris illumination.', 'dark', 'obsidian-iris',
@@ -56,6 +60,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 66, surfaceChroma: 0.014, baseL: 0.195, stepDeltaL: 0.032, accentHue: 78, accentChroma: 0.14, warmth: 0.34, contrast: 1.04 }),
   makePreset('rosepine', 'Rosé Pine', '暮樱松夜', 'Velvety moonlit pine-indigo surfaces with warm rose-blush and champagne accents.', 'dark', 'rosepine-moon',
     { surfaceHue: 284, surfaceChroma: 0.022, baseL: 0.168, stepDeltaL: 0.032, accentHue: 14, accentChroma: 0.122, warmth: 0.12, contrast: 1.04 }),
+  makePreset('carbon', 'Carbon', '曜碳朱砂', 'Anodized matte carbon charcoal with international signal-orange accents.', 'dark', 'carbon-vermilion',
+    { surfaceHue: 245, surfaceChroma: 0.004, baseL: 0.155, stepDeltaL: 0.032, accentHue: 38, accentChroma: 0.185, warmth: 0.0, contrast: 1.06 }),
+  makePreset('verdigris', 'Verdigris', '黛青古铜', 'Abyssal petrol-verdigris dial surfaces with burnished copper-bronze accents.', 'dark', 'verdigris-copper',
+    { surfaceHue: 206, surfaceChroma: 0.021, baseL: 0.182, stepDeltaL: 0.031, accentHue: 60, accentChroma: 0.148, warmth: 0.04, contrast: 1.04 }),
 ]);
 
 export const THEME_PRESET_MAP: Readonly<Record<ThemePresetId, ThemePreset>> = Object.freeze(

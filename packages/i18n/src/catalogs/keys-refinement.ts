@@ -289,4 +289,11 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.stage.arcade': 'Neon Micro-Arcade',
   'oasis.stage.ferro': 'Ferrofluid Waves',
   'oasis.power.proxyCmdCopied': 'Launch command copied',
+  'oasis.theme.porcelain': 'Porcelain',
+  'oasis.theme.matcha': 'Matcha',
+  'oasis.theme.carbon': 'Carbon',
+  'oasis.theme.verdigris': 'Verdigris',
+  'oasis.stage.caustic': 'Caustic Loom',
+  'oasis.stage.kintsugi': 'Kintsugi Seam',
+  'oasis.stage.murmur': 'Starling Murmuration',
 } as const);

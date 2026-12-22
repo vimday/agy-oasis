@@ -158,10 +158,9 @@ export function StudioNavigation({ page, navigate, t, mode, attention, version, 
   return (
     <nav class="oasis-rail" aria-label={t('oasis.nav.studio')}>
       <div class="oasis-brand">
-        <OasisMark size={29} />Oasis
+        <OasisMark size={26} />Oasis
         {version && (
-          <button type="button" class={`oasis-pill ${updateAvailable ? 'warn' : ''} oasis-mono`}
-            style={{ marginLeft: 'auto', fontSize: '10px', cursor: 'pointer', border: 0 }}
+          <button type="button" class={`oasis-pill oasis-ver-pill ${updateAvailable ? 'warn' : ''} oasis-mono`}
             title={updateAvailable ? `v${version} → v${updateAvailable}` : `v${version}`}
             onClick={() => navigate('health')}>
             {updateAvailable ? `↑ v${updateAvailable}` : `v${version}`}

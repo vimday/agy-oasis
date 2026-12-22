@@ -27,8 +27,8 @@ export const QUOTA_STYLES = `
   color: var(--oasis-fg2); font-size: 11.5px;
 }
 .oasis-pace span::before {
-  content: ""; display: inline-block; vertical-align: 1px; margin-inline-end: 6px;
-  width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 50%;
+  content: ""; display: inline-block; vertical-align: -1px; margin-inline-end: 6px;
+  width: 2px; height: 9px; background: currentColor; border-radius: 1px;
 }
 .oasis-pace b, .oasis-pace strong { font-weight: 560; color: var(--oasis-fg); }
 .oasis-pace strong { margin-inline-start: auto; color: var(--oasis-accent); }

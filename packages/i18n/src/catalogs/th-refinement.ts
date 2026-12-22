@@ -293,4 +293,11 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.arcade': 'ไมโครอาร์เคดนีออน',
   'oasis.stage.ferro': 'คลื่นเฟอร์โรฟลูอิด',
   'oasis.power.proxyCmdCopied': 'คัดลอกคำสั่งแล้ว',
+  'oasis.theme.porcelain': 'พอร์ซเลนคราม',
+  'oasis.theme.matcha': 'มัทฉะอุจิ',
+  'oasis.theme.carbon': 'คาร์บอนชาด',
+  'oasis.theme.verdigris': 'สนิมเขียวสำริด',
+  'oasis.stage.caustic': 'หูกทอแสงหักเห',
+  'oasis.stage.kintsugi': 'รอยทองคินสึงิ',
+  'oasis.stage.murmur': 'ฝูงนกกิ้งโครงสนธยา',
 });

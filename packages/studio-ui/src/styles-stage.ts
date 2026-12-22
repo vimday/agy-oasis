@@ -1,7 +1,7 @@
 /** Measure the actual content column, including when the host rail or side panel is open. */
 export const STAGE_STYLES = `
 .oasis-stage-controls { container: oasis-stage / inline-size; gap: 14px; }
-.oasis-stage-controls .oasis-seg button { flex: 1; min-height: 30px; white-space: normal; }
+.oasis-stage-controls .oasis-seg button { flex: 1 0 auto; min-height: 30px; padding-inline: 11px; white-space: nowrap; overflow-wrap: normal; }
 .oasis-stage-scene { gap: 6px 10px; margin-block: 9px -3px; }
 .oasis-stage-scene h3 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.025em; }
 .oasis-mode-state { margin-inline-end: auto; color: var(--oasis-fg3); font-size: 11px; }
@@ -41,26 +41,38 @@ export const STAGE_STYLES = `
 .oasis-stage-range input { min-width: 0; flex: 1; margin: 0; }
 .oasis-stage-range .oasis-mono { width: 4ch; font-size: 12px; text-align: end; }
 .oasis-stage-controls .oasis-piano-stage {
-  display: grid; align-items: center; background: var(--oasis-s0);
+  display: grid; align-items: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--oasis-s1) 55%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
+  border-color: var(--oasis-b1); box-shadow: none;
   cursor: auto; touch-action: auto;
 }
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="melodyhop"],
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="band"],
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="caustic"],
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="kintsugi"],
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="murmur"],
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="celestial"],
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="koi"],
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="arcade"],
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="ferro"],
 .oasis-stage-controls .oasis-piano-stage[data-visualizer="duel"] {
   padding-top: 4px;
-  background: radial-gradient(ellipse 80% 110% at 50% 0%, color-mix(in srgb, var(--oasis-accent) 13%, transparent), transparent 72%),
-    linear-gradient(180deg, color-mix(in srgb, var(--oasis-s2) 65%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
-  border-color: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-b1));
+  background: radial-gradient(ellipse 76% 105% at 50% 0%, color-mix(in srgb, var(--oasis-accent) 9%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--oasis-s2) 48%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
+  border-color: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-b1));
   cursor: pointer; touch-action: none;
+}
+.oasis-stage-controls .oasis-piano-stage[data-visualizer="kintsugi"] {
+  background: radial-gradient(ellipse 72% 105% at 50% 100%, color-mix(in srgb, var(--oasis-warn, var(--oasis-accent)) 10%, transparent), transparent 74%),
+    linear-gradient(180deg, color-mix(in srgb, var(--oasis-s1) 50%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
 }
 .oasis-piano-stage canvas { display: block; max-width: 100%; }
 .oasis-piano-stage[data-keyboard="true"] canvas,
 .oasis-piano-stage[data-visualizer="melodyhop"] canvas,
 .oasis-piano-stage[data-visualizer="band"] canvas,
+.oasis-piano-stage[data-visualizer="caustic"] canvas,
+.oasis-piano-stage[data-visualizer="kintsugi"] canvas,
+.oasis-piano-stage[data-visualizer="murmur"] canvas,
 .oasis-piano-stage[data-visualizer="celestial"] canvas,
 .oasis-piano-stage[data-visualizer="koi"] canvas,
 .oasis-piano-stage[data-visualizer="arcade"] canvas,
@@ -68,22 +80,30 @@ export const STAGE_STYLES = `
 .oasis-piano-stage[data-visualizer="duel"] canvas { cursor: pointer; touch-action: none; }
 .oasis-stage-keys {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px 2px; padding: 5px 5px 7px; background: #1b2429; touch-action: none; user-select: none;
+  gap: 5px 2px; padding: 6px;
+  background: color-mix(in srgb, var(--oasis-s0) 86%, var(--oasis-fg) 4%);
+  border-top: 1px solid var(--oasis-b1);
+  touch-action: none; user-select: none;
 }
 .oasis-stage-keys button {
-  display: flex; align-items: end; justify-content: center; height: 68px;
-  padding: 0 0 5px; border: 0; border-radius: 2px 2px 5px 5px;
-  background: linear-gradient(#cbd1d4, #fff 35%, #eff1f2); color: #303337;
-  font: 11px var(--oasis-mono); cursor: pointer; box-shadow: 0 2px 0 #afb5b9;
+  display: flex; align-items: end; justify-content: center; height: 64px;
+  padding: 0 0 6px; border: 1px solid var(--oasis-b1); border-radius: 3px 3px 5px 5px;
+  background: linear-gradient(180deg, var(--oasis-s2) 0%, var(--oasis-s1) 100%); color: var(--oasis-fg2);
+  font: 500 10.5px var(--oasis-mono); cursor: pointer;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--oasis-fg) 8%, transparent);
+  transition: transform 80ms ease, background-color 80ms ease;
 }
 .oasis-stage-keys .oasis-sharp {
-  width: 64%; margin-left: 71%; height: 38px; z-index: 1; border-radius: 1px 1px 3px 3px;
-  background: linear-gradient(#14191c, #364043 86%, #4d555c); box-shadow: 0 3px 0 #0f1214, 1px 5px 4px #0004;
+  width: 62%; margin-left: 72%; height: 36px; z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--oasis-fg) 16%, var(--oasis-s0));
+  border-radius: 2px 2px 4px 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--oasis-fg) 82%, var(--oasis-s0)) 0%, color-mix(in srgb, var(--oasis-fg) 68%, var(--oasis-s0)) 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.28);
 }
 .oasis-stage-keys button:focus-visible { outline: 2px solid var(--oasis-accent); outline-offset: -2px; }
 .oasis-stage-keys button[data-struck="true"], .oasis-stage-keys button:active {
-  background: var(--oasis-accent); color: var(--oasis-accent-fg); transform: translateY(2px);
-  box-shadow: inset 0 1px 2px #0004;
+  background: var(--oasis-accent); border-color: var(--oasis-accent); color: var(--oasis-accent-fg);
+  transform: translateY(1.5px); box-shadow: none;
 }
 .oasis-stage-meter { text-align: end; min-width: 13ch; gap: 5px; color: var(--oasis-fg2); font-size: 11px; }
 .oasis-stage-meter[data-playing="true"] { color: var(--oasis-accent); }

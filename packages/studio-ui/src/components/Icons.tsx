@@ -3,8 +3,6 @@ interface IconProps {
   class?: string;
 }
 
-let markSeq = 0;
-
 const baseProps = (size: number, cls?: string) => ({
   width: size,
   height: size,
@@ -18,37 +16,22 @@ const baseProps = (size: number, cls?: string) => ({
   class: cls,
 });
 
-// Minimalist OASIS Open Cosmos "O" + Orbital Arc + Satellite Dot (Ready Player One virtual universe motif).
-export function Horizon({ color, idPrefix }: { color?: string; idPrefix?: string }) {
-  const uid = idPrefix ?? `om${++markSeq}`;
-  const ringId = `${uid}-r`;
-  const endCol = color && color.startsWith('#') ? color : '#A78BFA';
+// Architectural Oasis open-aperture monogram; harmonizes with all OKLCH themes and standalone postcards.
+export function Horizon({ color }: { color?: string; idPrefix?: string }) {
+  const accent = color ?? 'var(--oasis-accent, currentColor)';
+  const chord = color ?? 'currentColor';
   return (
     <g stroke-linecap="round" stroke-linejoin="round" fill="none">
-      <defs>
-        <linearGradient id={ringId} x1="12%" y1="82%" x2="88%" y2="18%">
-          <stop offset="0%" stop-color="#22D3EE" />
-          <stop offset="55%" stop-color="#60A5FA" />
-          <stop offset="100%" stop-color={endCol} />
-        </linearGradient>
-      </defs>
-      <path d="M19.8 10.2a8 8 0 1 1-4.8-5.6" stroke={`url(#${ringId})`} stroke-width="1.95" />
-      <path d="M4.2 15.6C7 16.5 11.4 15.3 15.2 13c2.5-1.5 4.2-3.2 4.9-4.5" stroke={`url(#${ringId})`} stroke-width="1.85" />
-      <circle cx="18.4" cy="5.6" r="1.5" fill="#67E8F9" />
+      <path d="M19.5 11.5a7.5 7.5 0 1 1-3.6-5.9" stroke={accent} stroke-width="2" />
+      <path d="M5.4 14.6c3.2.8 7.5-.3 11-2.6 1.4-.9 2.5-1.9 3.2-2.9" stroke={chord} stroke-opacity={color ? '.78' : '.72'} stroke-width="1.65" />
+      <circle cx="18.1" cy="6.1" r="1.65" fill={accent} />
     </g>
   );
 }
 
 export function OasisMark({ size = 18 }: IconProps) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      style={{ filter: 'drop-shadow(0 0 3px rgba(56,189,248,0.28))' }}
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <Horizon />
     </svg>
   );

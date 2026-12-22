@@ -51,7 +51,6 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
       <div class="oasis-card-head" style={{ flexWrap: 'wrap' }}>
         <h3>{t('oasis.studio.packs')}</h3>
         <div class="oasis-row">
-          <span class="oasis-pill">{snapshot.packs.length}</span>
           <button type="button" class="oasis-btn sm" disabled={saving || reloading} onClick={() => void reloadPacks()}>
             <IconSync size={11} class={reloading ? 'oasis-spin' : undefined} />
             {t('oasis.action.refresh', 'Reload')}
@@ -60,7 +59,7 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
       </div>
 
       {snapshot.packs.length === 0 ? (
-        <div class="oasis-item box">
+        <div class="oasis-subpanel">
           <span class="oasis-muted">
             {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.', { path: '~/.gemini/oasis/packs' })}
           </span>

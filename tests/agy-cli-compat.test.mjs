@@ -10,7 +10,7 @@ const cli = await loadWorkspaceModule('cli', 'entry.js');
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
-describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
+describe('agy CLI compatibility (MCP protocol + 20 OKLCH themes)', () => {
   it('ThinMcpBridge ignores all JSON-RPC notifications without emitting id:null errors and negotiates protocolVersion', async () => {
     const tmp = makeTempDir('oasis-mcp-cli-compat-');
     const env = {
@@ -82,7 +82,7 @@ describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
     }
   });
 
-  it('exports all 14 OKLCH presets and live Oasis Current to agy CLI themes without touching user files', async () => {
+  it('exports all 20 OKLCH presets and live Oasis Current to agy CLI themes without touching user files', async () => {
     const tmp = makeTempDir('oasis-cli-themes-');
     const oasisHome = path.join(tmp, 'oasis');
     const cliHome = path.join(tmp, 'cli');
@@ -112,7 +112,7 @@ describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
     };
 
     try {
-      // 1. Validate all 14 generated themes
+      // 1. Validate all 20 generated themes
       for (const preset of themeNode.THEME_PRESETS) {
         const doc = themeNode.buildAgyCliPresetTheme(preset.id);
         assert.equal(doc.name, `Oasis ${preset.name}`);
@@ -124,13 +124,13 @@ describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
         }
       }
 
-      // 2. `agy-oasis theme cli-sync --json` exports 15 presets + oasis-current.json
+      // 2. `agy-oasis theme cli-sync --json` exports 20 presets + oasis-current.json
       const sync1 = await runCli('theme', 'cli-sync', '--json');
       assert.equal(sync1.code, 0, sync1.stderr);
       const r1 = JSON.parse(sync1.stdout);
       assert.equal(r1.ok, true);
-      assert.equal(r1.totalFiles, 17);
-      assert.equal(r1.written.length, 17);
+      assert.equal(r1.totalFiles, 21);
+      assert.equal(r1.written.length, 21);
       assert.equal(r1.currentName, 'Oasis Current');
       assert.equal(fs.readFileSync(userThemePath, 'utf8'), '{"name":"My Personal"}\n', 'Must never modify user theme files');
 
@@ -139,7 +139,7 @@ describe('agy CLI compatibility (MCP protocol + 14 OKLCH themes)', () => {
       assert.equal(sync2.code, 0, sync2.stderr);
       const r2 = JSON.parse(sync2.stdout);
       assert.equal(r2.written.length, 0);
-      assert.equal(r2.unchanged, 17);
+      assert.equal(r2.unchanged, 21);
 
       // 4. Selecting a preset updates oasis-current.json while preserving App's applyToHost=false
       const beforeCurrent = fs.readFileSync(path.join(themesDir, 'oasis-current.json'), 'utf8');

@@ -69,12 +69,12 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
   const gaugeEntries = snap ? Object.entries(snap.gauges).slice(0, 6) : [];
 
   return (
-    <div class="oasis-item box" style={{ gap: '8px' }}>
+    <div class="oasis-subpanel">
       <div class="oasis-between">
         <div class="oasis-row">
-          <strong style={{ fontSize: '11.5px' }}>{t('oasis.diagnostics.title', 'Live Diagnostics')}</strong>
+          <strong style={{ fontSize: '12px' }}>{t('oasis.diagnostics.title', 'Live Diagnostics')}</strong>
           {snap && (
-            <span class="oasis-pill oasis-mono">
+            <span class="oasis-muted oasis-mono">
               {snap.events.length}/{snap.capacity} · {formatUptimeSeconds(snap.uptimeSec)}
             </span>
           )}
@@ -109,10 +109,10 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         <pre class="oasis-recap-pre" tabIndex={0}>{JSON.stringify(snap, null, 2)}</pre>
       </>}
       {gaugeEntries.length > 0 && (
-        <div class="oasis-row" style={{ gap: '4px' }}>
+        <div class="oasis-row" style={{ gap: '8px 12px' }}>
           {gaugeEntries.map(([k, v]) => (
-            <span key={k} class="oasis-pill oasis-mono" style={{ fontSize: '10px' }}>
-              {k}: {v}
+            <span key={k} class="oasis-muted oasis-mono" style={{ fontSize: '10.5px' }}>
+              {k} <strong style={{ color: 'var(--oasis-fg2)', fontWeight: 560 }}>{v}</strong>
             </span>
           ))}
         </div>

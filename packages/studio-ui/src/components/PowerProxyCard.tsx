@@ -223,7 +223,7 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
         </div>
 
         {probeState && (
-          <div class="oasis-item box" role="status">
+          <div class="oasis-callout" role="status">
             <div class="oasis-between">
               <span class={`oasis-pill ${probeState.ok ? (probeState.http2Supported === false && !disableHttp2 ? 'warn' : 'ok') : 'err'}`}>
                 {probeState.ok

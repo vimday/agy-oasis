@@ -29,7 +29,7 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ![Illustrations of the Zen, Studio and Stage modes in Oasis](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing real-time session & quota awareness, market pulse, 16 perceptual OKLCH themes, and 14 borderless interactive composer stages with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing real-time session & quota awareness, market pulse, 20 perceptual OKLCH themes, and 17 borderless interactive composer stages with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -55,17 +55,17 @@ Switch between **Zen / Studio / Stage** in one click, swap visualizers or piano 
   <img src="./docs/assets/oasis-quick-controls.png" alt="Oasis Quick Controls Popover with 3 illustrated mode cards, Customized pill, live quota bars, and single-row footer" width="420" />
 </p>
 
-### 14 Borderless Interactive Composer Stages
+### 17 Borderless Interactive Composer Stages
 Floating directly above the Antigravity prompt card with **zero boxy borders (`0 roundRect`, `0 clip` frames)** — reacting live to every keystroke, pointer click, and AI streaming pulse, then settling cleanly to `0 FPS` at rest.
 
 ![6 live Canvas 2D borderless stages: Vibe Band, Celestial Orrery, Zen Ink Koi, Ferrofluid & Lissajous, Neon Micro-Arcade, and 3D Felt Grand Piano](./docs/assets/oasis-stages-gallery.png)
 
-> All 14 visualizers: `band` (Vibe Band + Matrix Rain) · `celestial` (Kepler Orrery & Gravity Comets) · `koi` (Sumi-e Ink Koi Pond) · `ferro` (64-Node Ferrofluid Wave + Lissajous Scope) · `arcade` (Playable Neon Micro-Arcade) · `piano` (3D Double-Escapement Felt Grand) · `melodyhop` · `duel` (Shadow Brawl) · `cyberrun` (Vector Runner) · `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`.
+> All 17 visualizers: `band` (Vibe Band + Matrix Rain) · `caustic` (Caustic Loom — Refractive Prisms) · `kintsugi` (Kintsugi Seam — Molten Gold Ceramic) · `murmur` (Starling Murmuration — Boids Calligraphy) · `celestial` (Kepler Orrery & Gravity Comets) · `koi` (Sumi-e Ink Koi Pond) · `ferro` (64-Node Ferrofluid Wave + Lissajous Scope) · `arcade` (Playable Neon Micro-Arcade) · `piano` (3D Double-Escapement Felt Grand) · `melodyhop` · `duel` (Shadow Brawl) · `cyberrun` (Vector Runner) · `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`.
 
-### 16 Perceptual OKLCH Themes & Live Comparison
-Five light palettes and eleven dark palettes engineered in **OKLCH** color space with live side-by-side comparison, custom CSS themes, and `agy` terminal sync — **strictly opt-in** so Antigravity's native light/dark styling is never overridden without your consent.
+### 20 Perceptual OKLCH Themes & Live Comparison
+Seven light palettes (including **Porcelain** and **Matcha**) and thirteen dark palettes (including **Carbon** and **Verdigris**) engineered in **OKLCH** color space with live side-by-side comparison, custom CSS themes, and `agy` terminal sync — **strictly opt-in** so Antigravity's native light/dark styling is never overridden without your consent.
 
-![Oasis Appearance Studio showing Mist preview, WCAG AAA badge, OKLCH sliders, and all 16 Light/Dark presets](./docs/assets/oasis-appearance.png)
+![Oasis Appearance Studio showing Mist preview, WCAG AAA badge, OKLCH sliders, and Light/Dark presets](./docs/assets/oasis-appearance.png)
 
 ### Local Focus Cards (`1600 × 840` PNG)
 Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset / Night** postcard generated 100% locally with zero conversation titles, prompts, or costs leaked.
@@ -116,16 +116,16 @@ Antigravity App / agy CLI
 - **Zero Host Modification**: Never patches `app.asar` and never reads or writes `~/.gemini/config/config.json`. All data stays confined to `~/.gemini/oasis/` (`0o600`/`0o700` permissions on POSIX) with strict symlink-free workspace jails.
 - **Strict `0%` Idle CPU**: A single wake-on-demand `OasisMotionClock` coordinates all animations with `IntersectionObserver`, `visibilitychange`, focus gating, and `prefers-reduced-motion` throttling. WebGL border beams mount lazily only when enabled; Web Audio suspends after 3s idle and macOS CoreAudio pauses after 3.2s.
 - **Disciplined Code Hygiene**:
-  - **0 `any`** across all 395 TypeScript/TSX modules (`tsc --noEmit` strict).
+  - **0 `any`** across all 404 TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene`.
   - Zero `eval`, `new Function`, or `innerHTML`; strict bundle caps (`stage-ui.js ≤ 1280 KB`, `studio-ui.js ≤ 960 KB`).
-  - **433 automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build).
+  - **454 automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build).
 
 ---
 
 ## Try Offline
 
-Preview the full interactive workspace, 16 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
+Preview the full interactive workspace, 20 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -171,12 +171,12 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `Alt+Shift+E` (`⌥⇧E`) | Enhance current composer prompt |
 | `/` (inside Oasis) | Global instant search across settings, sessions, models, and themes |
 
-### Theme Presets (16 OKLCH Palettes)
+### Theme Presets (20 OKLCH Palettes)
 
-- **Light (5)**: `mist` · `alabaster` · `latte` · `solarized` · `sakura`
-- **Dark (11)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine`
+- **Light (7)**: `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha`
+- **Dark (13)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris`
 
-Export all 16 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
+Export all 20 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
 
 ---
 
@@ -215,7 +215,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 433 automated tests
+npm test                   # Run all 454 automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```
