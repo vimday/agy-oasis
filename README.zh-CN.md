@@ -5,12 +5,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v1.2.0 Atelier Monolith</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
   <a href="#审美设计理念">审美理念</a> ·
   <a href="#工程架构与硬指标">工程架构</a> ·
-  <a href="#离线试用">离线演示</a> ·
+  <a href="#应用内与-cli-一键热更新">一键更新</a> ·
   <a href="#agy-oasis-cli-命令参考">CLI 手册</a> ·
   <a href="./CHANGELOG.md">更新日志</a>
 </p>
@@ -27,9 +28,9 @@
 
 ---
 
-![Oasis 的 Zen、Studio 和 Stage 三种模式插画](./docs/assets/oasis-modes-zh-CN.png)
+![Oasis v1.2 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——在严守 **空闲 `0%` CPU** 工程底线的前提下，融合双环配额洞察、实时行情、24 套感知均匀 OKLCH 主题与 20 款无边框实时交互舞台。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——在严守 **空闲 `0%` CPU** 工程底线的前提下，融合双环配额洞察、四舱细线遥测台、实时行情、**24 套感知均匀 OKLCH 主题**、**20 款无边框实时交互舞台**与 **Antigravity 内置一键热更新**。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |
@@ -58,14 +59,14 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ### 20 款无边框实时交互舞台（Canvas 2D 零硬边框）
 悬浮生长于输入框边缘（**0 矩形底框、0 裁剪黑盒**），实时响应每次击键、点击互动与 AI 流式脉冲，静置后自动平滑归零至 `0 FPS`。
 
-![6 款旗舰无边框实时舞台实景：Vibe Band 编程乐队、星轨引力交响、水墨锦鲤、铁磁流体与李萨如示波器、霓虹街机与 3D 毛毡钢琴](./docs/assets/oasis-stages-gallery.png)
+![v1.2 六款旗舰无边框实时舞台实景：Vibe Band 编程乐队、光学焦散织机、金缮流金裂纹、共振单摆、克拉尼沙图与折纸波纹](./docs/assets/oasis-stages-gallery.png)
 
 > 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
 ### 24 套 OKLCH 感知主题与实时对比工坊
 涵盖 9 套浅色（含朱印和纸 `washi`、暖灰洞石 `travertine`、青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 15 套深色（含勃艮第绒 `bordeaux`、冷钛银幕 `titanium`、曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。
 
-![Oasis 外观工坊实景：主题预览、WCAG AAA 对比度标识、OKLCH 滑块与浅深色主题](./docs/assets/oasis-appearance.png)
+![Oasis 外观工坊实景：24 套建筑层级 OKLCH 色卡、曜碳朱砂预览、WCAG AAA 对比度标识与 OKLCH 滑块](./docs/assets/oasis-appearance.png)
 
 ### 本地专注打卡卡片（`1600 × 840` PNG）
 点击 35 天热力图任意日期即可在本地生成「晨雾 / 夕照 / 星空」高清分享卡，仅保留日期、专注时长与对话轮次，零隐私泄露。
@@ -84,6 +85,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **本地文件预览**：工作区沙箱内直接预览 `.xlsx` / `.csv` / `.tsv` / `.docx` 与本地 HTML 页面。
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
+  - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。
   - **13 国语言**：完整覆盖 `en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th`。
 
 ---
@@ -117,8 +119,8 @@ Antigravity App / agy CLI
 - **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束仅在启用时懒创建上下文；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
 - **严苛代码规范**：
   - 全仓 415 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
-  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**，零 `eval` / `new Function` / `innerHTML`，浏览器产物体积零 Zod 引入并锁定红线（`stage-ui.js ≤ 1280 KB`、`studio-ui.js ≤ 960 KB`）。
-  - **460 项自动化测试**覆盖安全沙箱、并发互斥、流式代理、零空闲停帧与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证。
+  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**（当前最高 **349 LOC**），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js` `1170 KB` / `1280 KB`、`studio-ui.js` `798 KB` / `960 KB`）并由构建期元文件纯净门禁永久守护。
+  - **460 项自动化测试**覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
 
@@ -154,7 +156,18 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 **首次启动**：打开 Antigravity 并在左侧边栏点击 **绿洲（Oasis）**（如安装时客户端已开启，保存工作后重启一次即可）。Oasis 默认不会自动重启宿主（可按需设置 `AGY_OASIS_AUTO_RELAUNCH=1` 或 `AGY_OASIS_NO_AUTO_RELAUNCH=1`）。
 
-**升级**：拉取最新 `main` 代码后执行 `npm ci` 并重新运行安装脚本；`~/.gemini/oasis/` 中的所有设置、历史与扩展包均完整保留。
+### 应用内与 CLI 一键热更新
+
+安装完成后，后续发布新版本无需再手动拉取源码编译：
+
+- **Antigravity 内部更新**：点击 Oasis 侧栏版本徽标（或进入 **系统健康 → 版本与更新**），选择 **`Stable`** 或 **`Beta`** 通道、查看双语更新日志并点击 **立即更新**。Oasis 将通过已配置的代理下载当前平台热更新包，校验归档与逐文件 SHA-256，原子替换并自动平滑重启 Sidecar（失败自动回滚）。
+- **终端 CLI 更新**：
+  ```bash
+  agy-oasis update --check               # 仅检查 GitHub Releases 新版本
+  agy-oasis update                       # 下载、SHA-256 校验并原子热更新
+  agy-oasis update --channel beta        # 切换至预发布 Beta 通道
+  ```
+- **源码升级**：也可拉取最新 `main` 代码后执行 `npm ci` 并重新运行 `./scripts/install.sh`（或 `.\scripts\install.ps1`）；`~/.gemini/oasis/` 中的所有设置、历史与扩展包均完整保留。
 
 ---
 
@@ -192,7 +205,8 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | 查看或设置界面语言 |
 | `agy-oasis packs [--json]` | 列出、校验或导入扩展包（`import-prismpet`） |
 | `agy-oasis completion <zsh\|bash\|fish>` | 生成对应 Shell 自动补全脚本 |
-| `agy-oasis doctor [-v] [--json]` | 诊断 Node、SQLite、Hook、Sidecar、额度与原生组件 |
+| `agy-oasis doctor [-v] [--json]` | 诊断 Node、SQLite、Hook、Sidecar、额度、更新状态与原生组件 |
+| `agy-oasis update [--check] [--channel stable\|beta] [--json]` | 检查 GitHub Releases 或执行 SHA-256 校验原子热更新 |
 | `agy-oasis uninstall [--purge]` | 卸载插件与启动器（加 `--purge` 一并清理 `~/.gemini/oasis/`） |
 
 ---

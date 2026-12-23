@@ -5,12 +5,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v1.2.0 Atelier Monolith</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
   <a href="#aesthetic-philosophy">Aesthetics</a> ·
   <a href="#engineering-architecture">Engineering</a> ·
-  <a href="#try-offline">Offline Demo</a> ·
+  <a href="#in-app--cli-self-update">Auto-Update</a> ·
   <a href="#agy-oasis-cli-reference">CLI</a> ·
   <a href="./CHANGELOG.md">Changelog</a>
 </p>
@@ -27,9 +28,9 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ---
 
-![Illustrations of the Zen, Studio and Stage modes in Oasis](./docs/assets/oasis-modes.png)
+![Bespoke architectural Zen, Studio, and Stage instrument plates in Oasis v1.2](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing real-time session & quota awareness, market pulse, 24 perceptual OKLCH themes, and 20 borderless interactive composer stages with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **24 perceptual OKLCH themes**, **20 borderless interactive stages**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -58,14 +59,14 @@ Switch between **Zen / Studio / Stage** in one click, swap visualizers or piano 
 ### 20 Borderless Interactive Composer Stages
 Floating directly above the Antigravity prompt card with **zero boxy borders (`0 roundRect`, `0 clip` frames)** — reacting live to every keystroke, pointer click, and AI streaming pulse, then settling cleanly to `0 FPS` at rest.
 
-![6 live Canvas 2D borderless stages: Vibe Band, Celestial Orrery, Zen Ink Koi, Ferrofluid & Lissajous, Neon Micro-Arcade, and 3D Felt Grand Piano](./docs/assets/oasis-stages-gallery.png)
+![6 live Canvas 2D borderless stages in v1.2: Vibe Band, Caustic Loom, Kintsugi Seam, Pendulum Wave, Chladni Sand, and Kinetic Origami](./docs/assets/oasis-stages-gallery.png)
 
 > All 20 visualizers: `band` (Vibe Band + Matrix Rain) · `caustic` (Caustic Loom — Refractive Prisms) · `kintsugi` (Kintsugi Seam — Molten Gold Ceramic) · `murmur` (Starling Murmuration — Boids Calligraphy) · `pendulum` (Pendulum Wave — 21-Bob Coupled Harmonic Catenary) · `chladni` (Chladni Sand — 2D Acoustic Cymatics) · `origami` (Kinetic Origami — 3D Lambertian Miura-Ori Ribbon) · `celestial` (Kepler Orrery & Gravity Comets) · `koi` (Sumi-e Ink Koi Pond) · `ferro` (64-Node Ferrofluid Wave + Lissajous Scope) · `arcade` (Playable Neon Micro-Arcade) · `piano` (3D Double-Escapement Felt Grand) · `melodyhop` · `duel` (Shadow Brawl) · `cyberrun` (Vector Runner) · `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`.
 
 ### 24 Perceptual OKLCH Themes & Live Comparison
 Nine light palettes (including **Washi**, **Travertine**, **Porcelain**, and **Matcha**) and fifteen dark palettes (including **Bordeaux**, **Titanium**, **Carbon**, and **Verdigris**) engineered in **OKLCH** color space with live side-by-side comparison, custom CSS themes, and `agy` terminal sync — **strictly opt-in** so Antigravity's native light/dark styling is never overridden without your consent.
 
-![Oasis Appearance Studio showing Mist preview, WCAG AAA badge, OKLCH sliders, and Light/Dark presets](./docs/assets/oasis-appearance.png)
+![Oasis Appearance Studio showing 24 architectural OKLCH swatches, Carbon preview, WCAG AAA badge, and live OKLCH sliders](./docs/assets/oasis-appearance.png)
 
 ### Local Focus Cards (`1600 × 840` PNG)
 Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset / Night** postcard generated 100% locally with zero conversation titles, prompts, or costs leaked.
@@ -84,6 +85,7 @@ Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset
   - **Local Previews**: Workspace-jailed `.xlsx`, `.csv`, `.tsv`, `.docx`, and sandboxed local HTML preview right inside Antigravity.
   - **Connections & Orchestration**: OS-vaulted multi-account switching with quota auto-switch, HTTP `CONNECT` / `socks5` / `socks5h` streaming proxy, WebDAV & usage sync, AI assist (thinking/title translation, intent predictor, prompt enhancer), and External Workers (Codex, Claude Code, Custom API).
   - **Open Packs & Automation**: Hot-reloading `entity`, `sound`, `theme`, `scene`, and `rules` packs (including built-in pixel companions Nyx, Moss, Kanso, Lantern, Bonsai and reactive rules with cooldowns & quiet hours).
+  - **In-Antigravity & CLI Self-Update**: SemVer 2.0 release engine supporting `Stable` / `Beta` channels, proxy routing, SHA-256 archive + per-file verification, atomic same-volume rollback, and automatic Sidecar restart directly inside **System Health → Version & Updates** or via `agy-oasis update`.
   - **13 Locales**: `en`, `zh-CN`, `zh-TW`, `fr`, `ja`, `ko`, `de`, `es`, `ru`, `vi`, `pt-BR`, `tr`, `th` with zero-observer DOM reversal in `en` mode.
 
 ---
@@ -117,9 +119,9 @@ Antigravity App / agy CLI
 - **Strict `0%` Idle CPU**: A single wake-on-demand `OasisMotionClock` coordinates all animations with `IntersectionObserver`, `visibilitychange`, focus gating, and `prefers-reduced-motion` throttling. WebGL border beams mount lazily only when enabled; Web Audio suspends after 3s idle and macOS CoreAudio pauses after 3.2s.
 - **Disciplined Code Hygiene**:
   - **0 `any`** across all 415 TypeScript/TSX modules (`tsc --noEmit` strict).
-  - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene`.
-  - Zero `eval`, `new Function`, or `innerHTML`; Zero-Zod browser bundles with strict caps (`stage-ui.js ≤ 1280 KB`, `studio-ui.js ≤ 960 KB`).
-  - **460 automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build).
+  - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene` (current max **349 LOC**).
+  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `1170 KB` / `1280 KB`, `studio-ui.js` `798 KB` / `960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
+  - **460 automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
@@ -157,7 +159,18 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 
 **First launch:** Open Antigravity and click **Oasis** in the left sidebar (restart Antigravity once if it was already open). Automatic relaunch stays off by default (`AGY_OASIS_AUTO_RELAUNCH=1` enables it; `AGY_OASIS_NO_AUTO_RELAUNCH=1` always blocks it).
 
-**Upgrade:** Pull latest `main`, run `npm ci`, and re-run the installer. All settings, history, and packs in `~/.gemini/oasis/` are preserved.
+### In-App & CLI Self-Update
+
+Once installed, you no longer need to clone or rebuild manually for new releases:
+
+- **Inside Antigravity**: Click the version badge in Oasis (or open **System Health → Version & Updates**), pick **`Stable`** or **`Beta`**, review release notes, and click **Update Now**. Oasis downloads the platform bundle through your configured proxy, verifies archive + per-file SHA-256 checksums, swaps the plugin atomically with rollback protection, and restarts the Sidecar cleanly.
+- **From Terminal**:
+  ```bash
+  agy-oasis update --check               # Check GitHub Releases without installing
+  agy-oasis update                       # Download, verify SHA-256 & atomically upgrade
+  agy-oasis update --channel beta        # Switch to pre-release beta channel
+  ```
+- **From Source**: Pull latest `main`, run `npm ci`, and re-run `./scripts/install.sh` (or `.\scripts\install.ps1`). All settings, history, and packs in `~/.gemini/oasis/` are preserved.
 
 ---
 
@@ -197,7 +210,8 @@ Run `agy-oasis --help` or `agy-oasis <command> --help` for full options (`--no-c
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | View or set UI language |
 | `agy-oasis packs [--json]` | List, validate, or import packs (`import-prismpet`) |
 | `agy-oasis completion <zsh\|bash\|fish>` | Generate shell autocompletion script |
-| `agy-oasis doctor [-v] [--json]` | Diagnose Node, SQLite, hooks, sidecar, quota & native binaries |
+| `agy-oasis doctor [-v] [--json]` | Diagnose Node, SQLite, hooks, sidecar, quota, updates & native binaries |
+| `agy-oasis update [--check] [--channel stable\|beta] [--json]` | Check GitHub Releases or atomically install SHA-256 verified updates |
 | `agy-oasis uninstall [--purge]` | Remove plugin & launcher (`--purge` also deletes `~/.gemini/oasis/`) |
 
 ---
