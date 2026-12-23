@@ -8,6 +8,21 @@ export const NUM_WHITE_KEYS = 35; // 5 full octaves C2..B6
 export const NUM_SPECTRUM_BARS = 60;
 export const NUM_PULSE_SAMPLES = 64;
 export const SETTLE_IDLE_MS = 600;
+export const ORGANIC_SETTLE_MAX_MS = 2400;
+
+const ORGANIC_SETTLE_MODES = new Set([
+  'band', 'melodyhop', 'duel', 'cyberrun',
+  'celestial', 'koi', 'arcade', 'ferro', 'caustic', 'kintsugi', 'murmur', 'pendulum', 'chladni', 'origami',
+]);
+
+export function isOrganicSettleMode(mode: string): boolean {
+  return ORGANIC_SETTLE_MODES.has(mode);
+}
+
+export function resolveSettleIdleMs(mode: string, aiCooldown: boolean, dtMs: number): number {
+  if (!ORGANIC_SETTLE_MODES.has(mode) || aiCooldown || dtMs >= SETTLE_IDLE_MS) return SETTLE_IDLE_MS;
+  return ORGANIC_SETTLE_MAX_MS;
+}
 
 export const GRAND_WHITE_MIDI: readonly number[] = Object.freeze([
   36, 38, 40, 41, 43, 45, 47,
@@ -213,4 +228,32 @@ export function buildHarmonicArpeggioSteps(playheadRatio: number): number[] {
     return sampled;
   }
   return steps;
+}
+
+export function stepHammerAxis(
+  lift: Float32Array, vel: Float32Array, press: Float32Array, k: number, dtScale: number, gravity: number, damp: number,
+): number {
+  if (lift[k] <= 0.006 && Math.abs(vel[k]) <= 0.006) return 0;
+  lift[k] += vel[k] * dtScale;
+  if (lift[k] >= 1.0) { lift[k] = 1.0; vel[k] = -0.34; } else vel[k] -= gravity;
+  const check = press[k] > 0.35 ? 0.20 : 0.0;
+  if (lift[k] <= check) { lift[k] = check * damp; vel[k] = 0; }
+  if (lift[k] < 0.008 && Math.abs(vel[k]) < 0.008) { lift[k] = 0; vel[k] = 0; return 0; }
+  return lift[k];
+}
+
+export function exciteGaussianTargets(
+  targets: Float32Array, xRatio: number, spread: number, minSpreadSq: number, intensity: number, envCutoff: number, modulate: boolean,
+): void {
+  const len = targets.length;
+  const center = Math.max(0, Math.min(len - 1, xRatio * (len - 1)));
+  const invSigma2 = 1.0 / Math.max(minSpreadSq, spread * spread);
+  for (let i = 0; i < len; i++) {
+    const d = i - center;
+    const env = Math.exp(-d * d * invSigma2);
+    if (env > envCutoff) {
+      const boost = intensity * env * (modulate ? 0.68 + 0.32 * Math.abs(Math.sin(i * 2.17 + center * 0.83)) : 1);
+      if (boost > targets[i]) targets[i] = Math.min(1.0, boost);
+    }
+  }
 }

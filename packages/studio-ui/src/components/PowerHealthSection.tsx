@@ -212,22 +212,23 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
       </div>
 
       <div class="oasis-subpanel">
-        <div class="oasis-pref-row">
+        <label class="oasis-pref-row">
           <div class="oasis-pref-meta">
             <span class="oasis-pref-title">{diag.autoRelaunchTitle}</span>
             <span class="oasis-pref-desc">{diag.autoRelaunchDesc}</span>
           </div>
-          <button
-            type="button"
-            class="oasis-switch"
-            role="switch"
-            aria-label={diag.autoRelaunchTitle}
-            aria-checked={autoRelaunch}
-            data-checked={String(autoRelaunch)}
-            disabled={autoRelaunchBusy}
-            onClick={() => void handleAutoRelaunchToggle()}
-          />
-        </div>
+          <span class="oasis-switch">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={diag.autoRelaunchTitle}
+              checked={autoRelaunch}
+              disabled={autoRelaunchBusy}
+              onChange={() => void handleAutoRelaunchToggle()}
+            />
+            <span class="oasis-switch-track" aria-hidden="true" />
+          </span>
+        </label>
       </div>
 
       <div class="oasis-stat-grid oasis-mono">

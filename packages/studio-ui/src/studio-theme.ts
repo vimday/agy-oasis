@@ -1,3 +1,4 @@
+import { clamp, hexToOklch, normalizeHue, solveContrastOklch } from '@agy-oasis/theme-engine';
 import { resolvePreviewTokens } from './host-theme-detect.js';
 import type { ThemeParams } from './types.js';
 
@@ -27,19 +28,33 @@ export function resolveStudioThemeState(
     };
   }
   const tokens = resolvePreviewTokens(theme, nativeHostDark);
-  const { surfaces: s, borders: b, interactions: i, inks, accent, status, radii } = tokens;
+  const { surfaces: s, borders: b, interactions: i, inks, accent, status } = tokens;
   const isDark = tokens.mode === 'dark';
+  const radiusScale = clamp(theme.radiusScale ?? 1, 0.5, 1.5);
+  const studioRadius = (px: number): string => `${Math.max(2, Math.round(px * radiusScale))}px`;
+  const primaryOklch = hexToOklch(accent.primary);
+  const weekColor = solveContrastOklch(
+    isDark ? s.s2 : s.s1,
+    {
+      l: isDark ? 0.74 : 0.48,
+      c: clamp(primaryOklch.c * 0.92, 0.06, 0.17),
+      h: normalizeHue(primaryOklch.h - 36),
+    },
+    4.65,
+    isDark ? 'lighter' : 'darker',
+  );
+  const cardShadow = `${b.hi}, ${i.cardShadow}`;
   const vars: Record<string, string> = {
     'color-scheme': tokens.mode,
     /* Exact 5-tier OKLCH parity with Host Main Page (`css-compiler.ts`):
        Host sidebar=s0 -> Dashboard rail; Host canvas=s1 -> Shell canvas;
-       Host cards=s2 -> Studio cards; Host composer=s3 -> Controls; Host popovers=s4 -> Floating */
+       Host cards=s2 -> Studio cards; Controls s2/s4 -> crisp non-inverted elevation; Popovers=s4 -> Floating */
     '--oasis-rail-bg': s.s0,
     '--oasis-s0': s.s1,
     '--oasis-s1': s.s2,
-    '--oasis-s2': s.s3,
+    '--oasis-s2': isDark ? s.s3 : `color-mix(in srgb, ${inks.foreground} 4.5%, ${s.s2})`,
     '--oasis-s3': s.s4,
-    '--oasis-s4': i.hoverSolid,
+    '--oasis-s4': `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${s.s2})`,
     '--oasis-b1': b.b1,
     '--oasis-b2': b.b2,
     '--oasis-hi': b.hi,
@@ -49,16 +64,17 @@ export function resolveStudioThemeState(
     '--oasis-accent': accent.primary,
     '--oasis-accent-fg': accent.primaryForeground,
     '--oasis-accent-soft': `color-mix(in srgb, ${accent.primary} ${isDark ? 16 : 13}%, transparent)`,
+    '--oasis-theme-week': weekColor,
     '--oasis-ok': status.success,
     '--oasis-warn': status.warning,
     '--oasis-err': status.error,
-    '--oasis-card-shadow': i.cardShadow,
-    '--oasis-theme-card-shadow': i.cardShadow,
-    '--oasis-theme-r-sm': radii.sm,
-    '--oasis-theme-r-md': radii.md,
-    '--oasis-theme-r-lg': radii.lg,
-    '--oasis-theme-r-xl': radii.xl,
-    '--oasis-seg-thumb-bg': s.s3,
+    '--oasis-card-shadow': cardShadow,
+    '--oasis-theme-card-shadow': cardShadow,
+    '--oasis-theme-r-sm': studioRadius(6),
+    '--oasis-theme-r-md': studioRadius(7),
+    '--oasis-theme-r-lg': studioRadius(9),
+    '--oasis-theme-r-xl': studioRadius(12),
+    '--oasis-seg-thumb-bg': isDark ? s.s3 : s.s4,
     /* Host/shadcn semantic aliases for shared subcomponents & scrollbars */
     '--sidebar': s.s0,
     '--background': s.s1,

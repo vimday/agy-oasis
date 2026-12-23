@@ -119,7 +119,7 @@ export function StageControlsTab({ writes, isDark, t }: StageControlsTabProps) {
           {t('oasis.mode.reset')}
           {snapshot.scene === 'stage' && muted && !suppressed && ' · ' + t('oasis.stage.soundOn')}
         </button>}
-        <button type="button" class="oasis-btn" disabled={suppressed} onClick={() => void save(toggleStageSound)}>
+        <button type="button" class="oasis-btn sm" disabled={suppressed} onClick={() => void save(toggleStageSound)}>
           {muted ? <IconMute /> : <IconVolume />}
           {t(suppressed ? 'oasis.pill.autoZen' : muted ? 'oasis.audio.unmute' : 'oasis.audio.mute')}
         </button>

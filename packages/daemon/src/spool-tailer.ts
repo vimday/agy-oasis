@@ -13,8 +13,10 @@ import {
   type FSWatcher,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { isPidAlive } from './server-info.js';
 
 const MAX_READ_BYTES = 4 * 1024 * 1024;
+const MAX_DEAD_LETTER_BYTES = 4 * 1024 * 1024;
 const DEFAULT_BASE_BACKOFF_MS = 1000;
 const DEFAULT_MAX_BACKOFF_MS = 30_000;
 const DEFAULT_MAX_CONSECUTIVE_FAILURES = 5;
@@ -97,7 +99,7 @@ export class SpoolTailer {
     this.pollTimer.unref?.();
   }
 
-  /** Recovers orphaned `.draining.*` files left behind by an abrupt daemon crash. */
+  /** Recovers orphaned `.draining.*` files left behind by dead processes without stealing live drains. */
   private recoverOrphanedDrains(): void {
     try {
       const dir = dirname(this.spoolPath);
@@ -105,6 +107,11 @@ export class SpoolTailer {
       if (!existsSync(dir)) return;
       for (const name of readdirSync(dir)) {
         if (!name.startsWith(prefix)) continue;
+        const pidMatch = /^(\d+)(?:\.|$)/.exec(name.slice(prefix.length));
+        if (pidMatch) {
+          const ownerPid = Number.parseInt(pidMatch[1]!, 10);
+          if (isPidAlive(ownerPid)) continue;
+        }
         const full = join(dir, name);
         try {
           const st = statSync(full);
@@ -115,6 +122,21 @@ export class SpoolTailer {
           unlinkSync(full);
         } catch {}
       }
+    } catch {}
+  }
+
+  private appendDeadLetter(payload: Buffer): void {
+    try {
+      const currentSize = existsSync(this.deadLetterPath) ? statSync(this.deadLetterPath).size : 0;
+      if (currentSize + payload.byteLength > MAX_DEAD_LETTER_BYTES) {
+        const rotatedPath = `${this.deadLetterPath}.1`;
+        try { if (existsSync(rotatedPath)) unlinkSync(rotatedPath); } catch {}
+        try { if (existsSync(this.deadLetterPath)) renameSync(this.deadLetterPath, rotatedPath); } catch {}
+      }
+      const bounded = payload.byteLength > MAX_DEAD_LETTER_BYTES
+        ? payload.subarray(payload.byteLength - MAX_DEAD_LETTER_BYTES)
+        : payload;
+      appendFileSync(this.deadLetterPath, bounded, { mode: 0o600 });
     } catch {}
   }
 
@@ -188,14 +210,10 @@ export class SpoolTailer {
         return count;
       } catch {
         this.consecutiveFailures += 1;
-        // Re-queue strictly bounded slice (<= MAX_READ_BYTES), or quarantine after N failures.
-        const payload = boundedSlice[boundedSlice.length - 1] === 0x0a
-          ? boundedSlice
-          : Buffer.concat([boundedSlice, Buffer.from('\n')]);
+        // Re-queue strictly clean, line-aligned JSONL (never partial truncated prefix), or quarantine after N failures.
+        const payload = Buffer.from(`${lines.join('\n')}\n`, 'utf8');
         if (this.consecutiveFailures >= this.maxConsecutiveFailures) {
-          try {
-            appendFileSync(this.deadLetterPath, payload, { mode: 0o600 });
-          } catch {}
+          this.appendDeadLetter(payload);
           this.consecutiveFailures = 0;
           this.nextAllowedDrainAtMs = 0;
         } else {

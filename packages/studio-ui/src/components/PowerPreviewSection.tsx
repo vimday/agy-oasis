@@ -153,7 +153,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
         </div>
         {spreadsheet && <div class="oasis-between">
           {sheets.length > 1 && (
-            <div class="oasis-seg" role="tablist">
+            <div class="oasis-seg" role="group" aria-label={t('oasis.power.officePreview')}>
               {sheets.map((s, idx) => (
                 <button key={idx} type="button" aria-pressed={idx === sheet}
                   data-active={String(idx === sheet)}

@@ -73,10 +73,26 @@ function useQuotaTime(quota: QuotaSnapshot) {
   return now;
 }
 
+function useReducedMotion(): boolean {
+  const query = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+  const [reduced, setReduced] = useState(() => Boolean(query?.matches));
+  useEffect(() => {
+    if (!query) return;
+    const sync = () => setReduced(Boolean(query.matches));
+    sync();
+    query.addEventListener?.('change', sync);
+    return () => query.removeEventListener?.('change', sync);
+  }, []);
+  return reduced;
+}
+
 export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb, t }: QuotaCardProps) {
   const api = useStudioApi();
   const { quota } = snapshot;
   const now = useQuotaTime(quota);
+  const reducedMotion = useReducedMotion();
   const { five, week, pace, extra } = quotaView(quota, now);
   const [busy, setBusy] = useState(false);
   const pending = useRef<symbol | null>(null);
@@ -149,7 +165,7 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
       </div>
       <div class="oasis-instrument">
         <DualQuotaRing fiveHour={five.value} sevenDay={week.value} paceExpected={pace?.expected ?? null}
-          quiet={snapshot.scene === 'zen' || snapshot.sensory?.screenMirrored}
+          quiet={reducedMotion || snapshot.scene === 'zen' || snapshot.sensory?.screenMirrored}
           state={snapshot.activeOrbState} isDark={isDark} accentRgb={accentRgb} />
         <div class="oasis-quota-values">
           {five.value === null && week.value === null && !extra.length

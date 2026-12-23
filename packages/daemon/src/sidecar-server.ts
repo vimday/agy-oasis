@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  getOasisPaths, OASIS_PROTOCOL_VERSION, type OasisPathEnv, type RulesPack, type ServerInfo,
+  getOasisPaths, OASIS_PROTOCOL_VERSION, type OasisConfig, type OasisPathEnv, type RulesPack, type ServerInfo,
 } from '@agy-oasis/protocol';
 import { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type { RpcRegistry, TargetManager } from '@agy-oasis/host-bridge';
@@ -24,13 +24,14 @@ import {
 } from './power-adapter.js';
 import { createFullRpcRegistry, type HostAppearanceReport, type OfficePreviewHandle } from './rpc/index.js';
 import { runUsageFolderSync, syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
-import { getProxyPasswordVersion, loadVaultProxyPassword, syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
+import { createProxyUpdateFetch, getProxyPasswordVersion, loadVaultProxyPassword, syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
 import { evictPreviousSidecar, isCurrentServerOwner, removeServerInfo, writeServerInfo } from './server-info.js';
 import { createSidecarHttpServer, listenLoopbackServer, verifySidecarToken } from './sidecar-http.js';
 import {
   createCdpTargetManager, dispatchStageSyncToHubs, openNativeOasisPage, readOptionalFile,
   startDaemonBackgroundLoops,
 } from './sidecar-lifecycle.js';
+import { scheduleInitialTelemetryScan, startDaemonMaintenanceLoop } from './daemon-loops.js';
 import { SidecarSseHub } from './sidecar-sse-hub.js';
 import { hostAutoRelaunchEnabled, markHostBootstrapReady, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
 import {
@@ -38,7 +39,7 @@ import {
 } from './snapshot-builder.js';
 import { buildHookMoodExpression } from './stage-injector.js';
 import { OasisUpdateService } from './update-checker.js';
-import { applyPluginUpdate, readInstalledPluginVersion } from './update-installer.js';
+import { applyPluginUpdate } from './update-installer.js';
 
 export { verifySidecarToken };
 
@@ -119,8 +120,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     buildStudioSnapshot({
       paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, fxCache, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
-      getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
-      getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy, getProxyPasswordVersion(power)) !== startupProxyKey,
+      getMarketSnapshot: (c?: OasisConfig) => marketBridge.getLatest(c?.telemetry), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
+      getProxyPendingRelaunch: (c?: OasisConfig) => proxyConfigFingerprint((c ?? settings.getConfig()).proxy, getProxyPasswordVersion(power)) !== startupProxyKey,
       getHasWebdavPassword: () => hasWebdavPassword, getHasProxyPassword: () => hasProxyPassword,
       getUpdateState: () => updateService.getState(), recentOfficeFiles, startedAtMs, baseDir,
     });
@@ -128,10 +129,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const sseHub = new SidecarSseHub(buildSnapshot, (lvl, code, msg, meta) => diagnostics.record(lvl, 'sse', code, msg, { meta }));
   const broadcastDiff = (patch: Partial<StudioSnapshot>): void => sseHub.broadcastDiff(patch);
   const scheduleBroadcastDiff = (): void => { if (!closing) sseHub.scheduleDiff(); };
-  const updateFetch = (u: string, i?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }) => power.proxy.fetch(u, i);
+  const updateFetch = createProxyUpdateFetch(power);
   const updateService = new OasisUpdateService({ db, env, fetchFn: updateFetch, onChange: () => scheduleBroadcastDiff() });
-  const applyUpdate = (uOpts: { version?: string; bundleUrl?: string; sha256?: string } = {}) => applyPluginUpdate({
-    paths, env, updateService, fetchFn: updateFetch, ...uOpts,
+  const applyUpdate = (uOpts: { version?: string } = {}) => applyPluginUpdate({
+    paths, env, updateService, fetchFn: updateFetch, expectedVersion: uOpts.version,
     scheduleRestart: () => { setTimeout(() => void close().finally(() => process.exit(0)), 650).unref?.(); },
   });
 
@@ -212,7 +213,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     getTargetManager: () => targetManager, getServerInfo: () => serverInfo, getWorkspaceRoots,
     getCurrentMood: () => currentMood, setCurrentMood: (m) => { currentMood = m; },
     onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood,
-    setHubActiveCascade: (targetId, cid) => { hubActiveCascades.set(targetId, cid); },
+    hubActiveCascades, setHubActiveCascade: (targetId, cid) => { hubActiveCascades.set(targetId, cid); },
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
       if (key === hostAppearanceKey) return;
@@ -305,23 +306,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     }
   }
   if (opts.enableTelemetryScan) {
-    initScanTimer = setTimeout(() => {
-      initScanTimer = null;
-      const telemetry = settings.getConfig().telemetry;
-      if (closing || !telemetry.enabled) return;
-      try {
-        aggregator.scanIncremental({ sources: telemetry });
-        if (telemetry.focusChronometer) focusChronometer.seedFromDatabase(telemetry);
-      } catch (err) {
-        diagnostics.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
-      }
-      void quotaService.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
-      if (fxCache.isStale()) void fxCache.refresh().then(() => scheduleBroadcastDiff()).catch(() => {});
-      if (telemetry.marketTickerEnabled) void marketBridge.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
-      scheduleBroadcastDiff();
-      scheduleBroadcastStage();
-    }, 250);
-    initScanTimer.unref?.();
+    initScanTimer = scheduleInitialTelemetryScan({
+      settings, aggregator, focusChronometer, quotaService, fxCache, marketBridge, diagnostics,
+      isClosing: () => closing, onDiff: scheduleBroadcastDiff, onStage: () => scheduleBroadcastStage(),
+    });
   }
   if (opts.enableBackgroundTimers) {
     bgTimer = startDaemonBackgroundLoops({
@@ -330,19 +318,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
     });
-    walTimer = setInterval(() => {
-      if (closing) return;
-      try { db.pruneRetention(); db.checkpoint('PASSIVE'); } catch {}
-      const diskVer = readInstalledPluginVersion(env);
-      if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && updateService.getState().updateStatus === 'idle') {
-        diagnostics.record('info', 'daemon', 'VERSION_CHANGED_ON_DISK', `Installed version changed to v${diskVer}; restarting sidecar`);
-        void close().finally(() => process.exit(0));
-        return;
-      }
-      const cfg = settings.getConfig();
-      if (cfg.updates.autoCheck) void updateService.check({ force: false, channel: cfg.updates.channel, language: cfg.locale.locale }).catch(() => {});
-    }, 10 * 60_000);
-    walTimer.unref?.();
+    walTimer = startDaemonMaintenanceLoop({
+      db, env, settings, updateService, diagnostics, isClosing: () => closing,
+      onRestartForUpgrade: () => { void close().finally(() => process.exit(0)); },
+    });
   }
   diagnostics.record('info', 'daemon', 'DAEMON_READY', `Sidecar listening on 127.0.0.1:${serverInfo.port}`);
   return { server, info: serverInfo, db, settings, packs, rulesEngine, rpcRegistry, hookReceiver, toolExecutor, audioBridge, diagnostics, buildSnapshot, broadcastDiff, close };

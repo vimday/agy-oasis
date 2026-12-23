@@ -12,6 +12,8 @@ export * from './runtime.js';
 export { NATIVE_PAGE_CSS, createNativePageModule, computeNativePageInsets, computeNativePageTopPx, normalizeFullOasisSection, type NativePageController } from './modules/native-page.js';
 export { createStageRpcTransport, type StageRpcTransportOptions } from './modules/stage-rpc-transport.js';
 export { POPOVER_CSS } from './modules/scene-popover-styles.js';
+export { isWeeklyBucket } from './modules/scene-popover-telemetry.js';
+export { STAGE_OVERLAY_CSS } from './modules/composer-stage-styles.js';
 export { HUD_CSS, CTX_POP_CSS } from './modules/footer-hud-styles.js';
 export { COMMAND_PALETTE_CSS } from './modules/command-palette-view.js';
 export { createScenePopoverModule } from './modules/scene-popover.js';

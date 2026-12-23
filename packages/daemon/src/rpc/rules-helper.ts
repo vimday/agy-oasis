@@ -36,8 +36,8 @@ function toStudioRule(rule: RuleBinding): RuleEntry | null {
   return null;
 }
 
-export function listStudioRules(packs: PackManager): RuleEntry[] {
-  const current = packs.getPack<RulesPack>('rules', STUDIO_RULES_ID)?.pack;
+export function listStudioRules(packs: PackManager, opts?: { skipReload?: boolean }): RuleEntry[] {
+  const current = packs.getPack<RulesPack>('rules', STUDIO_RULES_ID, { skipReload: opts?.skipReload })?.pack;
   return current?.rules.map(toStudioRule).filter((rule): rule is RuleEntry => rule !== null) ?? [];
 }
 

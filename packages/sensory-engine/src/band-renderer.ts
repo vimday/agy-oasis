@@ -7,12 +7,11 @@ export * from './band-physics.js';
 const MATRIX_CHARS = '01ｱｲｳｴｵｶｷｸ{}[]<>=/;λ';
 
 function drawMatrixRain(
-  ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, cyan: string, mint: string, core: string,
+  ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, accent: string, blossom: string, ink: string,
 ): void {
   const uw = Math.max(40, w - padX * 2), stepY = 6.4, tick = Math.floor(s.phase * 3.0);
   const boost = 0.36 + s.energy * 0.46 + s.encoreFlash * 0.16;
-  const pol = isDark ? 1 : 0.84;
-  const tailCol = isDark ? '74,222,128' : mint;
+  const pol = isDark ? 1 : 0.88;
   ctx.save();
   ctx.font = '400 7.2px ui-monospace,SFMono-Regular,Menlo,monospace';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -26,7 +25,7 @@ function drawMatrixRain(
       const alpha = falloff * d.bright * boost * pol;
       if (alpha < 0.035) continue;
       const chIdx = (d.seed + k * 7 + (k === 0 ? tick * 2 : tick)) % MATRIX_CHARS.length;
-      const col = k === 0 ? core : k === 1 ? cyan : tailCol;
+      const col = k === 0 ? ink : k === 1 ? accent : blossom;
       ctx.fillStyle = rgba(col, Math.min(k === 0 ? 0.88 : 0.64, alpha));
       ctx.fillText(MATRIX_CHARS[chIdx]!, cx, cy);
     }
@@ -181,14 +180,14 @@ function drawInteractions(
 
 // Reserve the reply before it fades in. Keep the conversation in reading order even
 // while musicians swap positions, dropping the status line first on narrow panels.
-function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, dark: boolean): void {
+function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, pal: MelodyHopPalette): void {
   if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length)) return;
   const role = s.interaction.tag && s.interaction.kind !== 'none' ? s.interaction.tag : s.members[s.soloIdx]?.role.toUpperCase();
   const status = [s.aiTag || 'OASIS', s.energy > 0.06 ? role : '', s.lastNoteLabel].filter(Boolean).join(' · ');
   const measure = (line: string) => ctx.measureText?.(line)?.width ?? line.length * 6.5;
   const gap = 9;
-  const ink = dark ? '213,235,245' : '24,55,80';
-  const highlight = dark ? '254,219,145' : '145,77,10';
+  const ink = pal.hud;
+  const highlight = pal.warm;
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
@@ -228,13 +227,13 @@ export function drawBandStage(
 ): void {
   const uw = Math.max(40, w - padX * 2), floorY = h - 3.5;
   const pal: MelodyHopPalette = resolveMelodyHopPalette(isDark, accentHex);
-  const cyan = isDark ? '56,189,248' : '2,132,199';
-  const azure = isDark ? '96,165,250' : '37,99,235';
-  const mint = isDark ? '52,211,153' : '5,150,105';
-  const gold = isDark ? '253,224,71' : '217,119,6';
-  const core = pal.core;
+  const cyan = pal.accent;
+  const azure = pal.harmony;
+  const mint = pal.blossom;
+  const gold = pal.warm;
+  const ink = pal.ink;
 
-  drawMatrixRain(ctx, w, h, padX, s, isDark, cyan, mint, core);
+  drawMatrixRain(ctx, w, h, padX, s, isDark, cyan, mint, ink);
 
   if (s.encoreFlash > 0.05) {
     const cx = padX + uw * 0.46, g = ctx.createRadialGradient(cx, floorY - 16, 2, cx, floorY - 16, uw * 0.38);
@@ -258,8 +257,8 @@ export function drawBandStage(
     ctx.beginPath(); ctx.moveTo(barX0 + i * barStep, floorY - 0.5); ctx.lineTo(barX0 + i * barStep, floorY - (1.8 + v * 8.2)); ctx.stroke();
   }
 
-  for (const m of s.members) drawMusician(ctx, padX + (m.x + m.dx) * uw, floorY, m, s, isDark, cyan, azure, mint, gold, core);
-  drawInteractions(ctx, padX, uw, floorY, s, cyan, gold, core);
+  for (const m of s.members) drawMusician(ctx, padX + (m.x + m.dx) * uw, floorY, m, s, isDark, cyan, azure, mint, gold, ink);
+  drawInteractions(ctx, padX, uw, floorY, s, cyan, gold, ink);
 
   for (const wv of s.waves) {
     const fade = Math.max(0, 1 - wv.age);
@@ -276,7 +275,7 @@ export function drawBandStage(
   }
   ctx.restore();
 
-  drawCaptions(ctx, padX, uw, s, isDark);
+  drawCaptions(ctx, padX, uw, s, pal);
 }
 
 export { BAND_HEIGHT };

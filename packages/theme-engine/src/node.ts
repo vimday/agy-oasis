@@ -17,6 +17,7 @@ export {
   customCssThemesIndexPath,
   defaultOasisThemesDir,
   deleteCustomCssTheme,
+  listCustomCssThemeIds,
   listCustomCssThemes,
   loadThemeCss,
   resetBuiltinThemeCss,

@@ -164,11 +164,15 @@ export function createPowerServices(options: CreatePowerServicesOptions = {}): P
     getProxyUrl: options.getProxyUrl,
     getBypass: options.getProxyBypass,
   });
-  const fetchViaProxy = ((input: string | URL | Request, init?: RequestInit) => proxyFetch(String(input), {
+  const fetchViaProxy = ((input: string | URL | Request, init?: RequestInit & { timeoutMs?: number; maxResponseBytes?: number; maxRedirects?: number }) => proxyFetch(String(input), {
     method: init?.method,
-    headers: init?.headers as Record<string, string> | undefined,
+    headers: init?.headers as Record<string, string> | Headers | Array<[string, string]> | undefined,
     body: init?.body as string | Uint8Array | null | undefined,
     signal: init?.signal ?? undefined,
+    timeoutMs: init?.timeoutMs,
+    maxResponseBytes: init?.maxResponseBytes,
+    maxRedirects: init?.maxRedirects,
+    redirect: init?.redirect,
   })) as unknown as typeof fetch;
 
   const ssh = new SshRemoteManager({ env, workerBundleCode: options.workerBundleCode });

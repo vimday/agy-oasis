@@ -108,9 +108,11 @@ final class NativePianoSampler: @unchecked Sendable {
         eng.mainMixerNode.outputVolume = outputVolume
         if needsEngineRestart || !eng.isRunning {
             let configChanged = needsEngineRestart
-            needsEngineRestart = false
-            if configChanged { _ = loadBank(into: smp) }
+            if configChanged {
+                guard loadBank(into: smp) else { return nil }
+            }
             guard (try? eng.start()) != nil else { return nil }
+            needsEngineRestart = false
         }
         return smp
     }
@@ -392,7 +394,11 @@ final class OasisRelayPanel {
         ensurePanelCreated()
         guard let panel, let canvas else { return }
         if needsLayout {
-            let w = min(280, max(108, 44 + CGFloat(min(28, max(5, next.label.count))) * 6.8 + (next.ctxPct != nil ? 46 : 0)))
+            let pillLabel = next.label.isEmpty ? "Oasis" : String(next.label.prefix(28))
+            let labelWidth = ceil(NSAttributedString(string: pillLabel, attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+            ]).size().width)
+            let w = min(320, max(108, 44 + labelWidth + (next.ctxPct != nil ? 46 : 0)))
             let sz = NSSize(width: w, height: 28)
             panel.setFrame(NSRect(origin: computeOrigin(size: sz, anchor: next.anchor), size: sz), display: false)
             canvas.frame = NSRect(origin: .zero, size: sz)

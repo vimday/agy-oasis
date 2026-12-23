@@ -99,11 +99,13 @@ function AreaSparkline({ values, ceiling, title, unit, color, index, empty, show
 export function RequestTrends({ rows, inspect, t }: {
   rows: RequestLogItem[]; inspect: (id: string) => void; t: TranslatorFn;
 }) {
-  const [selected, select] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const series = rows.slice(0, 32).reverse();
   if (!series.length) return null;
-  const found = series.findIndex((r) => r.id === selected);
+  const activeId = hovered ?? pinned;
+  const found = activeId ? series.findIndex((r) => r.id === activeId) : -1;
   const index = found < 0 ? series.length - 1 : found;
   const row = series[index];
   const cache = series.map((r) => {
@@ -138,19 +140,24 @@ export function RequestTrends({ rows, inspect, t }: {
             aria-valuemin={1} aria-valuemax={series.length} aria-valuenow={index + 1}
             aria-valuetext={row.model + ' · ' + time + ' · ' + (values[index] == null ? '—' : values[index].toFixed(1) + unit)}
             onPointerEnter={() => setScrubbing(true)}
-            onPointerLeave={() => setScrubbing(false)}
+            onPointerLeave={() => { setScrubbing(false); setHovered(null); }}
             onFocus={() => setScrubbing(true)}
             onBlur={() => setScrubbing(false)}
-            onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') select(order(e).id); }}
-            onClick={(e) => select(order(e).id)}
+            onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') setHovered(order(e).id); }}
+            onClick={(e) => {
+              const id = order(e).id;
+              setHovered(null);
+              setPinned((cur) => (cur === id ? null : id));
+            }}
             onKeyDown={(e) => {
               const next: Record<string, number> = { ArrowLeft: index - 1, ArrowDown: index - 1,
                 ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: series.length - 1 };
               if (e.key === 'Enter') { e.preventDefault(); inspect(row.id); }
-              else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); select(null); }
+              else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setPinned(null); setHovered(null); }
               else if (Object.hasOwn(next, e.key)) {
                 e.preventDefault();
-                select(series[Math.min(series.length - 1, Math.max(0, next[e.key]))].id);
+                setHovered(null);
+                setPinned(series[Math.min(series.length - 1, Math.max(0, next[e.key]))].id);
               }
             }}>
             <AreaSparkline values={values} index={index} title={title} unit={unit} empty={empty}

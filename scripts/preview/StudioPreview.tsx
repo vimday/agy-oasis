@@ -168,7 +168,7 @@ function previewHost(theme: StudioSnapshot['theme'], mode: string): NonNullable<
   if (!theme.applyToHost) return { isDark: mode === 'dark', vars: {} };
   const { surfaces: s, accent, inks, status, borders, mode: scheme } = resolvePreviewTokens(theme, mode === 'dark');
   return { isDark: scheme === 'dark', vars: {
-    '--background': s.s1, '--card': s.s3, '--popover': s.s4, '--border': borders.b1,
+    '--sidebar': s.s0, '--background': s.s1, '--card': s.s2, '--popover': s.s4, '--border': borders.b1,
     '--foreground': inks.foreground, '--muted-foreground': inks.mutedForeground,
     '--primary': accent.primary, '--primary-foreground': accent.primaryForeground,
     '--success': status.success, '--error': status.error, '--warning': status.warning,

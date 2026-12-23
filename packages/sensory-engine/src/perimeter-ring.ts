@@ -1,10 +1,22 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+export const PERIMETER_TYPING_IDLE_MS = 1400;
+
 export interface RoundedRectGeom { x: number; y: number; w: number; h: number; r: number; }
 export type PerimeterRingMood = 'idle' | 'typing' | 'working' | 'waiting' | 'complete';
 export interface PerimeterRingStops {
   c1: string; c2: string; c3: string; c4: string;
-  sheen: string; comet: string; glow: string; track: string; tick: string;
+  sheen: string; comet: string; cometCore: string; glow: string; track: string; tick: string;
+}
+
+/** Analytical top-edge perimeter percentage `[0..topLen/total*100]` for a given horizontal ratio `xRatio`. */
+export function computeTopEdgeGlintPct(g: RoundedRectGeom, xRatio: number): number {
+  const xr = Math.max(0.05, Math.min(0.95, Number.isFinite(xRatio) ? xRatio : 0.5));
+  const r = Math.max(0, Math.min(g.r, g.w / 2, g.h / 2));
+  const topLen = Math.max(0, g.w - 2 * r), sideLen = Math.max(0, g.h - 2 * r), arcLen = 0.5 * Math.PI * r;
+  const total = 2 * topLen + 2 * sideLen + 4 * arcLen;
+  if (total <= 1 || topLen <= 0) return 5;
+  return xr * ((topLen / total) * 100);
 }
 
 /**
@@ -74,8 +86,9 @@ function iridescentFromBase(baseHex: string, isDark: boolean, mood: PerimeterRin
   const c2 = hslToHex(h0 + shift, Math.min(0.86, sat * 1.05), isDark ? 0.74 : 0.46);
   const c3 = hslToHex(h0 + shift * 2.25, Math.min(0.82, sat * 0.94), isDark ? 0.72 : 0.48);
   const c4 = hslToHex(h0 - 38, Math.min(0.80, sat * 0.92), isDark ? 0.70 : 0.44);
+  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(0.88, sat * 1.05), 0.28);
   return {
-    c1: baseHex, c2, c3, c4, sheen: isDark ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.72)', comet: c2,
+    c1: baseHex, c2, c3, c4, sheen: isDark ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.72)', comet: c2, cometCore,
     glow: `rgba(${r},${g},${b},${isDark ? (mood === 'working' ? 0.36 : 0.24) : 0.18})`,
     track: isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)', tick: `rgba(${r},${g},${b},0)`,
   };
@@ -93,7 +106,7 @@ export function resolvePerimeterStops(
   const base = presets[themeSlug] ?? (isDark ? '#7898F0' : '#2D7A5F');
   return iridescentFromBase(base, isDark, mood) ?? {
     c1: base, c2: '#A8B8FF', c3: '#74D8C6', c4: '#C79BF2', sheen: 'rgba(255,255,255,0.40)',
-    comet: '#A8B8FF', glow: 'rgba(120,152,240,0.24)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',
+    comet: '#A8B8FF', cometCore: isDark ? '#ffffff' : '#1e3a5f', glow: 'rgba(120,152,240,0.24)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',
   };
 }
 
@@ -118,7 +131,7 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-wrap[data-mood="typing"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-mood="working"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-comet-halo{opacity:.28}
 .oasis-pr-comet{fill:var(--oasis-comet,#8AB4F8);opacity:.38;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}
 .oasis-pr-wrap[data-mood="typing"] .oasis-pr-comet,.oasis-pr-wrap[data-mood="working"] .oasis-pr-comet,.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-comet{opacity:.88}
-.oasis-pr-comet-core{fill:#fff;opacity:.78;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}
+.oasis-pr-comet-core{fill:var(--oasis-comet-core,#fff);opacity:.82;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}
 .oasis-pr-spotbadge{position:absolute;right:14px;bottom:40px;padding:3px 9.5px;border-radius:999px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--oasis-glass-bg,var(--popover,#222));color:var(--oasis-fg,var(--foreground,#fff));border:1px solid var(--oasis-comet,#8AB4F8);box-shadow:0 4px 14px -3px rgba(0,0,0,.28);opacity:0;transform:translateY(3px);transition:opacity .18s ease,transform .18s ease}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-spotbadge{opacity:1;transform:translateY(0)}
 .oasis-pr-wrap[data-resizing="1"] .oasis-pr-prog,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-core{transition:none!important}
@@ -126,7 +139,7 @@ export const PERIMETER_RING_CSS = `
 `;
 
 export interface PerimeterRingRenderState {
-  pct: number; usedLabel?: string; limitLabel?: string; themeSlug: string; isDark: boolean;
+  pct: number; usedLabel?: string; limitLabel?: string; contextLabel?: string; themeSlug: string; isDark: boolean;
   accentHex?: string; pianoActive?: boolean; spotlight?: boolean; mood?: PerimeterRingMood; phase?: number;
 }
 
@@ -144,8 +157,11 @@ export class PerimeterRingController {
   private readonly badge: HTMLDivElement;
   private geom: RoundedRectGeom = { x: 1, y: 1, w: 598, h: 94, r: 16 };
   private glintPos = 18;
+  private lastXRatio = 0.5;
   private phaseIdx = 0;
+  private baseMood: PerimeterRingMood = 'idle';
   private resizeClearTimer: ReturnType<typeof setTimeout> | null = null;
+  private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(doc: Document = document, idSuffix = 'main') {
     const gradId = `oasis-pr-grad-${idSuffix}`, sheenId = `oasis-pr-sheen-${idSuffix}`;
@@ -208,11 +224,13 @@ export class PerimeterRingController {
       rect.setAttribute('width', String(rw)); rect.setAttribute('height', String(rh));
       rect.setAttribute('rx', String(rr)); rect.setAttribute('ry', String(rr));
     }
+    this.glintPos = computeTopEdgeGlintPct(this.geom, this.lastXRatio);
     this.syncComet(this.glintPos);
   }
 
   dispose(): void {
     if (this.resizeClearTimer !== null) { clearTimeout(this.resizeClearTimer); this.resizeClearTimer = null; }
+    if (this.typingResetTimer !== null) { clearTimeout(this.typingResetTimer); this.typingResetTimer = null; }
     this.element.remove();
   }
 
@@ -222,15 +240,24 @@ export class PerimeterRingController {
   pulse(xRatio = 0.5): void {
     this.phaseIdx = (this.phaseIdx + 1) % GRAD_ANGLES.length;
     this.applyAngle(this.phaseIdx);
-    const xr = Math.max(0.05, Math.min(0.95, Number.isFinite(xRatio) ? xRatio : 0.5));
-    this.glintPos = 3 + xr * 35;
+    this.lastXRatio = Math.max(0.05, Math.min(0.95, Number.isFinite(xRatio) ? xRatio : 0.5));
+    this.glintPos = computeTopEdgeGlintPct(this.geom, this.lastXRatio);
     this.element.setAttribute('data-mood', 'typing');
+    if (this.typingResetTimer !== null) clearTimeout(this.typingResetTimer);
+    this.typingResetTimer = setTimeout(() => {
+      this.typingResetTimer = null;
+      if (this.element.getAttribute('data-mood') === 'typing') {
+        this.element.setAttribute('data-mood', this.baseMood);
+      }
+    }, PERIMETER_TYPING_IDLE_MS);
     this.syncComet(this.glintPos);
   }
 
   update(state: PerimeterRingRenderState): void {
     const pct = Math.max(0, Math.min(100, Number(state.pct) || 0));
     const mood: PerimeterRingMood = state.mood ?? 'idle';
+    this.baseMood = mood;
+    if (mood !== 'idle' && this.typingResetTimer !== null) { clearTimeout(this.typingResetTimer); this.typingResetTimer = null; }
     const stops = resolvePerimeterStops(state.themeSlug, state.isDark, pct, state.accentHex, mood);
 
     this.stops[0].setAttribute('stop-color', stops.c1); this.stops[1].setAttribute('stop-color', stops.c2);
@@ -238,6 +265,7 @@ export class PerimeterRingController {
     this.sheenMid.setAttribute('stop-color', stops.sheen);
     this.element.style.setProperty('--oasis-ring-glow', stops.glow);
     this.element.style.setProperty('--oasis-comet', stops.comet);
+    this.element.style.setProperty('--oasis-comet-core', stops.cometCore);
     this.element.style.setProperty('--oasis-ring-track', stops.track);
     this.element.setAttribute('data-warn', '0');
     this.element.setAttribute('data-mood', mood);
@@ -247,8 +275,10 @@ export class PerimeterRingController {
     if (typeof state.phase === 'number' && Number.isFinite(state.phase)) this.phaseIdx = Math.abs(Math.floor(state.phase)) % GRAD_ANGLES.length;
     this.applyAngle(mood === 'working' ? (this.phaseIdx + 2) % GRAD_ANGLES.length : this.phaseIdx);
     this.progRect.setAttribute('stroke-dashoffset', '0');
+    this.glintPos = computeTopEdgeGlintPct(this.geom, this.lastXRatio);
     this.syncComet(this.glintPos);
-    this.badge.textContent = `Context ${Math.round(pct)}% (${state.usedLabel || '0'} / ${state.limitLabel || '512K'})`;
+    const label = (state.contextLabel || '').trim() || 'Context';
+    this.badge.textContent = `${label} ${Math.round(pct)}% (${state.usedLabel || '0'} / ${state.limitLabel || '512K'})`;
   }
 
   private applyAngle(idx: number): void {

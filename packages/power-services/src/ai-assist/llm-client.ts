@@ -28,17 +28,31 @@ export class UnifiedLlmClient {
     return `${config.protocol}|${config.baseUrl ?? ''}|${config.model}`;
   }
 
-  private async resolveApiKey(config: LlmProviderConfig): Promise<string> {
-    if (config.apiKey) return config.apiKey;
-    if (!this.vault) throw createCodedError('AI_NO_API_KEY', 'API key missing and no CredentialVault configured');
-    const target = config.vaultTarget ?? aiKeyVaultTarget(config.id);
+  private async readVaultSecret(target: string): Promise<string> {
+    if (!this.vault) return '';
     const buf = await this.vault.read(target);
-    if (!buf) throw createCodedError('AI_NO_API_KEY', `API key not found in CredentialVault for provider ${config.id}`);
+    if (!buf) return '';
     try {
       return buf.toString('utf8').trim();
     } finally {
       buf.fill(0);
     }
+  }
+
+  private async resolveApiKey(config: LlmProviderConfig): Promise<string> {
+    if (config.apiKey) return config.apiKey;
+    if (!this.vault) throw createCodedError('AI_NO_API_KEY', 'API key missing and no CredentialVault configured');
+    const canonicalTarget = aiKeyVaultTarget(config.id);
+    const target = config.vaultTarget ?? canonicalTarget;
+    let key = await this.readVaultSecret(target);
+    if (!key && target === canonicalTarget) {
+      const legacyTarget = `agy-oasis-ai:${config.id}`;
+      if (legacyTarget !== target) {
+        key = await this.readVaultSecret(legacyTarget);
+      }
+    }
+    if (!key) throw createCodedError('AI_NO_API_KEY', `API key not found in CredentialVault for provider ${config.id}`);
+    return key;
   }
 
   async complete(config: LlmProviderConfig, options: LlmCompletionOptions): Promise<LlmCompletionResult> {

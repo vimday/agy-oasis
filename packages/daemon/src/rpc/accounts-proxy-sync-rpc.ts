@@ -120,7 +120,6 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     }
     if (existing.hasCredential) {
       repo.requestDeferredSwitch(accountId, 'manual');
-      deps.settings.updateConfig({ accounts: { activeAccountId: accountId } });
       deps.onStateChanged();
       return { ok: true, deferred: true, message: 'Switch queued; relaunch required' };
     }
@@ -187,7 +186,7 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     if (typeof password === 'string' && password.length > 0) {
       const has = await saveVaultProxyPassword(deps.power, password);
       deps.setHasProxyPassword?.(has);
-    } else if (clearPassword || mode === 'direct' || mode === 'system') {
+    } else if (clearPassword === true) {
       const has = await saveVaultProxyPassword(deps.power, '');
       deps.setHasProxyPassword?.(has);
     }

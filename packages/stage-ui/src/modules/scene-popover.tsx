@@ -82,7 +82,7 @@ export function createScenePopoverModule(
     }
     restoreFocus(prevFocus);
     prevFocus = null;
-    if (lastCtx) lastCtx.syncPartial({});
+    lastCtx?.refreshModule?.('footerHud');
   };
 
   const paint = (ctx: StageRuntimeContext) => {
@@ -124,7 +124,7 @@ export function createScenePopoverModule(
     mountHandle = lastCtx.anchors.mountShadowHost('scene-popover', lastCtx.doc.body, { css: POPOVER_CSS });
     lastCtx.floating.open('scenePopover');
     paint(lastCtx);
-    lastCtx.syncPartial({});
+    lastCtx.refreshModule?.('footerHud');
 
     mountHandle.container.querySelector<HTMLElement>('[data-scene][aria-pressed="true"]')?.focus({ preventScroll: true });
     syncTicker();

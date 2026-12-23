@@ -1,7 +1,15 @@
 import { spawn } from 'node:child_process';
-import { lstatSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createAbortError, createCodedError, createScopedSignal, isInsideRoot, readFileNoFollowBounded } from '../shared/security.js';
+import {
+  BoundedLineReader,
+  BoundedTextCollector,
+  DEFAULT_WORKER_STDERR_BYTES,
+  MAX_WORKER_STDOUT_BYTES,
+  terminateChildProcess,
+  WORKER_SIGKILL_GRACE_MS,
+} from './process-limits.js';
 import {
   buildSanitizedWorkerEnv,
   clampWorkerPermission,
@@ -109,13 +117,20 @@ export class CompanionModAdapterBackend implements WorkerBackend {
   readonly manifest: CompanionAdapterManifest;
   private readonly nodeBin: string;
   private readonly spawnFn: typeof spawn;
+  private readonly maxOutputBytes: number;
+  private readonly killGraceMs: number;
 
-  constructor(manifest: CompanionAdapterManifest, options: { nodeBin?: string; spawnFn?: typeof spawn } = {}) {
+  constructor(
+    manifest: CompanionAdapterManifest,
+    options: { nodeBin?: string; spawnFn?: typeof spawn; maxOutputBytes?: number; killGraceMs?: number } = {},
+  ) {
     this.manifest = manifest;
     this.id = manifest.id;
     this.displayName = manifest.displayName;
     this.nodeBin = options.nodeBin ?? process.execPath;
     this.spawnFn = options.spawnFn ?? spawn;
+    this.maxOutputBytes = Math.min(options.maxOutputBytes ?? MAX_WORKER_STDOUT_BYTES, MAX_WORKER_STDOUT_BYTES);
+    this.killGraceMs = options.killGraceMs ?? WORKER_SIGKILL_GRACE_MS;
   }
 
   async probe(signal?: AbortSignal): Promise<WorkerProbeResult> {
@@ -132,14 +147,16 @@ export class CompanionModAdapterBackend implements WorkerBackend {
           stdio: ['ignore', 'pipe', 'pipe'],
         });
         let settled = false;
+        let cancelTerminate: (() => void) | null = null;
         const finish = (res: WorkerProbeResult) => {
           if (settled) return;
           settled = true;
+          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve(res);
         };
         const onAbort = () => {
-          try { child.kill(); } catch {}
+          cancelTerminate = terminateChildProcess(child, this.killGraceMs);
           finish({ available: false, version: '', defaultModel: this.manifest.defaultModel, models: [], error: 'Companion adapter probe timed out' });
         };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
@@ -191,51 +208,48 @@ export class CompanionModAdapterBackend implements WorkerBackend {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
         if (typeof child.pid === 'number' && child.pid > 0) request.onSpawn?.(child.pid);
-        let buf = '';
-        let stderr = '';
-        let finalText = '';
+        const stderrCollector = new BoundedTextCollector(Math.min(DEFAULT_WORKER_STDERR_BYTES, this.maxOutputBytes));
+        const textCollector = new BoundedTextCollector(this.maxOutputBytes);
         let sessionId = request.sessionId;
-        const onAbort = () => { child.kill(); reject(createAbortError(scoped.signal.reason)); };
+        let cancelTerminate: (() => void) | null = null;
+        const onAbort = () => {
+          cancelTerminate = terminateChildProcess(child, this.killGraceMs);
+          reject(createAbortError(scoped.signal.reason));
+        };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
 
-        child.stdout?.setEncoding('utf8');
-        child.stdout?.on('data', (chunk: string) => {
-          buf += chunk;
-          let nl = buf.indexOf('\n');
-          while (nl >= 0) {
-            const line = buf.slice(0, nl).trim();
-            buf = buf.slice(nl + 1);
-            if (line.startsWith('{')) {
-              try {
-                const ev = JSON.parse(line) as Record<string, unknown>;
-                if (typeof ev.sessionId === 'string') sessionId = ev.sessionId;
-                if (ev.type === 'delta' && typeof ev.text === 'string') {
-                  finalText += ev.text;
-                  request.onProgress?.({ phase: 'answering', delta: ev.text, tsMs: Date.now() });
-                } else if (ev.type === 'result' && typeof ev.text === 'string') {
-                  finalText = ev.text;
-                }
-              } catch {
-                // ignore malformed NDJSON lines
-              }
+        const reader = new BoundedLineReader((line) => {
+          if (!line.startsWith('{')) return;
+          try {
+            const ev = JSON.parse(line) as Record<string, unknown>;
+            if (typeof ev.sessionId === 'string') sessionId = ev.sessionId;
+            if (ev.type === 'delta' && typeof ev.text === 'string') {
+              textCollector.append(ev.text);
+              request.onProgress?.({ phase: 'answering', delta: ev.text, tsMs: Date.now() });
+            } else if (ev.type === 'result' && typeof ev.text === 'string') {
+              textCollector.replace(ev.text);
             }
-            nl = buf.indexOf('\n');
+          } catch {
+            // ignore malformed NDJSON lines
           }
-        });
+        }, this.maxOutputBytes);
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => reader.push(chunk));
         child.stderr?.setEncoding('utf8');
-        child.stderr?.on('data', (c: string) => { if (stderr.length < 4096) stderr += c; });
-        child.once('error', (err) => { scoped.signal.removeEventListener('abort', onAbort); reject(err); });
+        child.stderr?.on('data', (c: string) => stderrCollector.append(c));
+        child.once('error', (err) => { cancelTerminate?.(); scoped.signal.removeEventListener('abort', onAbort); reject(err); });
         child.once('close', (code) => {
+          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve({
             ok: code === 0,
             backendId: this.id,
             kind: this.kind,
-            text: finalText.trim(),
+            text: textCollector.toString().trim(),
             sessionId,
             model: request.model || this.manifest.defaultModel || undefined,
             durationMs: Date.now() - startedAt,
-            ...(code !== 0 ? { error: stderr.trim() || `Adapter exited with code ${code}` } : {}),
+            ...(code !== 0 ? { error: stderrCollector.toString().trim() || `Adapter exited with code ${code}` } : {}),
           });
         });
 
@@ -254,4 +268,27 @@ export class CompanionModAdapterBackend implements WorkerBackend {
       scoped.cleanup();
     }
   }
+}
+
+export function discoverCompanionModBackends(pluginsDir: string): CompanionModAdapterBackend[] {
+  if (!existsSync(pluginsDir)) return [];
+  const loaded: CompanionModAdapterBackend[] = [];
+  let entries;
+  try {
+    entries = readdirSync(pluginsDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const entry of entries) {
+    if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+    const modRoot = join(pluginsDir, entry.name);
+    const manifestPath = join(modRoot, SUBAGENT_ADAPTER_FILENAME);
+    try {
+      if (!existsSync(manifestPath) || lstatSync(manifestPath).isSymbolicLink()) continue;
+      loaded.push(new CompanionModAdapterBackend(loadCompanionAdapterManifest(modRoot)));
+    } catch {
+      // Ignore invalid or untrusted companion manifests
+    }
+  }
+  return loaded;
 }

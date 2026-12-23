@@ -5,9 +5,8 @@ import {
   listThemePresets,
   loadThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
-import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
-import { detectHostProcessInfo } from '../host-bootstrap.js';
-import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword } from './proxy-helper.js';
+import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import { executeHostRelaunch } from '../daemon-relaunch.js';
 import { deleteStudioCss, saveStudioCss } from './custom-css.js';
 import { listStudioRules, saveStudioRules } from './rules-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
@@ -209,24 +208,11 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     return res;
   });
   registerTypedRpc(registry, 'system.relaunch', async ({ withProxy }) => {
-    await deps.power.getAccountRepository('local').executeDeferredSwitch().catch(() => {});
-    const cfg = deps.settings.getConfig();
-    const pw = withProxy !== false ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
-    const proxyUrl = withProxy !== false ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
-    const res = scheduleRelaunch({
-      dataDir: deps.paths.pluginDataDir,
-      appPath: detectHostProcessInfo().appPath,
-      proxyUrl,
-      proxyBypassList: cfg.proxy.bypassList,
-      disableHttp2: cfg.proxy.disableHttp2,
-      restartExisting: true,
-      clearProxyEnv: !proxyUrl,
-      bypassBreaker: true,
-    });
+    const { result } = await executeHostRelaunch(deps, { withProxy: withProxy !== false });
     return {
-      ok: res.scheduled,
-      message: res.scheduled ? `Relaunch scheduled (${res.reason})` : undefined,
-      error: res.scheduled ? undefined : res.reason,
+      ok: result.scheduled,
+      message: result.scheduled ? `Relaunch scheduled (${result.reason})` : undefined,
+      error: result.scheduled ? undefined : result.reason,
     };
   });
   registerTypedRpc(registry, 'system.getVersionInfo', async ({ force, channel }) => {

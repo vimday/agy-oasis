@@ -204,6 +204,12 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
             <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
           </label>
         </div>
+        {!active.applyToHost && (
+          <div class="oasis-preview-hint" role="note">
+            <span class="oasis-led" aria-hidden="true" />
+            <span>{t('oasis.recap.preview')} · {t('oasis.theme.applyToHostHint')}</span>
+          </div>
+        )}
         <div class="oasis-theme-grid">
           <div class="oasis-theme-choices">
             {comparison ? (
@@ -258,24 +264,32 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 ))}
               </div>
               <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
-                {visiblePresets.map(({ id, mode, preview }) => {
+                {visiblePresets.map(({ id, mode, preview }, idx) => {
                   const name = t(`oasis.theme.${id}`);
                   const selected = theme.preset === id;
-                  return <button type="button" key={id} class="oasis-preset-card" aria-pressed={selected} disabled={applying}
-                    title={name + ' · ' + t(mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
-                    data-active={String(selected)} data-mode={mode} data-preset={id}
-                    ref={(el) => { cards.current[id] = el; }}
-                    onMouseEnter={() => setHoveredPreset(id)}
-                    onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-                    onFocus={() => setHoveredPreset(id)}
-                    onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-                    onClick={() => {
-                      setHoveredPreset(null);
-                      if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
-                    }}>
-                    <ThemeSwatch colors={preview} dark={mode === 'dark'} selected={selected ? tokens : undefined} />
-                    <span class="oasis-preset-label">{name}</span>
-                  </button>;
+                  const showDivider = filter === 'all' && (idx === 0 || visiblePresets[idx - 1]?.mode !== mode);
+                  return <>
+                    {showDivider && (
+                      <div key={'grp-' + mode} class="oasis-preset-group-label" aria-hidden="true">
+                        {t(mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')} · {mode === 'light' ? lightCount : allPresets.length - lightCount}
+                      </div>
+                    )}
+                    <button type="button" key={id} class="oasis-preset-card" aria-pressed={selected} disabled={applying}
+                      title={name + ' · ' + t(mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
+                      data-active={String(selected)} data-mode={mode} data-preset={id}
+                      ref={(el) => { cards.current[id] = el; }}
+                      onMouseEnter={() => setHoveredPreset(id)}
+                      onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                      onFocus={() => setHoveredPreset(id)}
+                      onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                      onClick={() => {
+                        setHoveredPreset(null);
+                        if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
+                      }}>
+                      <ThemeSwatch colors={preview} dark={mode === 'dark'} selected={selected} tokens={selected ? tokens : undefined} />
+                      <span class="oasis-preset-label">{name}</span>
+                    </button>
+                  </>;
                 })}
               </div>
             </div>
@@ -297,7 +311,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                   <span>{t(label)}</span>
                   <input type="range" ref={(el) => { ranges.current[index] = el; }}
                     aria-valuetext={values[field].toFixed(digits) + suffix}
-                    class={field === 'hue' ? 'oasis-hue-range' : field === 'chroma' ? 'oasis-chroma-range' : field === 'lightness' ? 'oasis-lightness-range' : undefined}
+                    class={field === 'hue' ? 'oasis-hue-range' : field === 'chroma' ? 'oasis-chroma-range' : field === 'lightness' ? 'oasis-lightness-range' : 'oasis-contrast-range'}
                     min={min} max={max} step={step} value={values[field]} disabled={applying} onBlur={() => flush('tune')}
                     onInput={(e) => updateColors({ [field]: Number(e.currentTarget.value) }, 'tune')} />
                   <span class="oasis-mono">{values[field].toFixed(digits)}{suffix}</span>

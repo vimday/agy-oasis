@@ -178,14 +178,14 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
             <span class="oasis-kv-val">{formatCompactTokens(totals.tokens)}</span>
             <span class="oasis-kpi-sub">{filteredRequests.length} {t('oasis.dashboard.reqsUnit', 'reqs')}</span>
           </div>
-          <div class="oasis-kpi-bay" data-tone="cache">
+          <div class="oasis-kpi-bay" data-tone="cache" data-health={totals.cachePct !== null && totals.cachePct < 25 ? 'low' : 'ok'}>
             <span class="oasis-kv-label">{t('oasis.telemetry.cacheHit', 'Cache Hit')}</span>
-            <span class="oasis-kv-val" style={{ color: 'var(--oasis-ok)' }}>{totals.cachePct === null ? '—' : `${totals.cachePct.toFixed(1)}%`}</span>
+            <span class="oasis-kv-val">{totals.cachePct === null ? '—' : `${totals.cachePct.toFixed(1)}%`}</span>
             <span class="oasis-kpi-sub">{t('oasis.dashboard.prefixReuse', 'Prefix reuse')}</span>
           </div>
           <div class="oasis-kpi-bay" data-tone="speed">
             <span class="oasis-kv-label">{t('oasis.telemetry.speed', 'Decode TPS')}</span>
-            <span class="oasis-kv-val" style={{ color: 'var(--oasis-accent)' }}>{totals.avgTps?.toFixed(1) ?? '—'}</span>
+            <span class="oasis-kv-val">{totals.avgTps?.toFixed(1) ?? '—'}</span>
             <span class="oasis-kpi-sub">{t('oasis.dashboard.tokensPerSec', 'tokens / sec')}</span>
           </div>
           <div class="oasis-kpi-bay" data-tone="cost">
@@ -219,7 +219,16 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
           <button type="button" class="oasis-btn sm" disabled={visiblePage >= pages - 1}
             onClick={() => setView({ page: visiblePage + 1, expandedId: null })}>{t('oasis.action.next')}</button>
         </div>}
-        {!count && <div class="oasis-muted">{t('oasis.dashboard.noMatches')}</div>}
+        {!count && (
+          <div class="oasis-empty-box oasis-col">
+            <span>{t('oasis.dashboard.noMatches')}</span>
+            {hasFilters && (
+              <button type="button" class="oasis-btn sm" onClick={() => setView({ ...defaultRequests, sortBy })}>
+                {t('oasis.studio.clearFilters')}
+              </button>
+            )}
+          </div>
+        )}
         <div>
           {filteredRequests.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize).map((r) => {
             const expanded = expandedId === r.id;

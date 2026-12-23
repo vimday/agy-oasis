@@ -8,6 +8,25 @@ export interface OpenStudioResult {
   reason?: string;
 }
 
+export function resolveHubTargetId(
+  targetManager: TargetManager | null,
+  ctxTargetId?: string,
+  conversationId?: string,
+  hubActiveCascades?: ReadonlyMap<string, string | null>,
+): string | null {
+  if (!targetManager) return null;
+  const attachedHubs = targetManager.getAttachedHubIds();
+  if (!attachedHubs.length) return null;
+  if (ctxTargetId && ctxTargetId !== 'studio-http' && attachedHubs.includes(ctxTargetId)) {
+    return ctxTargetId;
+  }
+  if (conversationId && hubActiveCascades) {
+    const byConversation = attachedHubs.find((id) => hubActiveCascades.get(id) === conversationId);
+    if (byConversation) return byConversation;
+  }
+  return attachedHubs.find((id) => Boolean(hubActiveCascades?.get(id))) ?? attachedHubs[0] ?? null;
+}
+
 export async function openNativeOasisPage(
   targetManager: TargetManager | null,
   targetId?: string,
@@ -39,10 +58,7 @@ export async function openNativeOasisPage(
     diagnostics?.record('warn', 'cdp', 'OPEN_STUDIO_NO_HUBS', 'Cannot open Full Oasis: no attached Antigravity Hub window');
     return { ok: true, opened: false, targetId: null, reason: 'no_attached_hubs' };
   }
-  const preferredId =
-    (targetId && targetId !== 'studio-http' && attachedHubs.includes(targetId) ? targetId : undefined) ??
-    attachedHubs.find((id) => Boolean(hubActiveCascades?.get(id))) ??
-    attachedHubs[0];
+  const preferredId = resolveHubTargetId(targetManager, targetId, undefined, hubActiveCascades);
   const candidates = [preferredId, ...attachedHubs.filter((id) => id !== preferredId)].filter(Boolean) as string[];
   for (const id of candidates) {
     const res = await targetManager.evaluateTarget(id, expr, { timeoutMs: 4000 }).catch(() => null);

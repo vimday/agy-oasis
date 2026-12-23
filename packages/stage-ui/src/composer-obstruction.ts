@@ -104,3 +104,27 @@ export function detectComposerTopObstruction(
 
   return false;
 }
+
+function isObstructionElement(node: Node | null | undefined): boolean {
+  if (!node || node.nodeType !== 1) return false;
+  const el = node as Element;
+  if (isOasisInternalNode(el)) return false;
+  if (el.matches?.(COMPOSER_OBSTRUCTION_SELECTOR)) return true;
+  return Boolean(el.querySelector?.(COMPOSER_OBSTRUCTION_SELECTOR));
+}
+
+/** Fast mutation filter so composer obstruction probes run only on menu/popper/overlay DOM changes. */
+export function hasComposerObstructionMutation(records: readonly MutationRecord[]): boolean {
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i]!;
+    if (isOasisInternalNode(r.target)) continue;
+    if (r.type === 'attributes') {
+      const el = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
+      if (el?.matches?.(COMPOSER_OBSTRUCTION_SELECTOR) || el?.closest?.(COMPOSER_OBSTRUCTION_SELECTOR)) return true;
+    } else if (r.type === 'childList') {
+      for (let j = 0; j < r.addedNodes.length; j++) if (isObstructionElement(r.addedNodes[j])) return true;
+      for (let j = 0; j < r.removedNodes.length; j++) if (isObstructionElement(r.removedNodes[j])) return true;
+    }
+  }
+  return false;
+}

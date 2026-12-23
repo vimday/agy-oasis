@@ -14,9 +14,14 @@ function isCurrent(bucket: QuotaBucket, now: number) {
     (!resetTime || Date.parse(resetTime) > now);
 }
 
-function bucketDisplayLabel(b: QuotaBucket, t: StageRuntimeContext['t']): string {
+export function isWeeklyBucket(b: QuotaBucket): boolean {
   const low = `${b.window || ''} ${b.label || ''} ${b.id || ''}`.toLowerCase();
-  if (low.includes('7d') || low.includes('week')) return t('oasis.popover.weeklyLimit');
+  return low.includes('7d') || low.includes('week');
+}
+
+function bucketDisplayLabel(b: QuotaBucket, t: StageRuntimeContext['t']): string {
+  if (isWeeklyBucket(b)) return t('oasis.popover.weeklyLimit');
+  const low = `${b.window || ''} ${b.label || ''} ${b.id || ''}`.toLowerCase();
   if (low.includes('5h') || low.includes('5-hour') || low.includes('5 hour')) return t('oasis.popover.fiveHourLimit');
   return b.label || b.window || b.id;
 }
@@ -74,6 +79,9 @@ export function ScenePopoverTelemetry({
           {groups.length > 1 && grp.label && <div class="oasis-qgrp-label">{grp.label}</div>}
           {grp.buckets.map((b) => {
             const leftPct = Math.max(0, Math.min(100, Math.round(b.remainingFraction * 100)));
+            const weekly = isWeeklyBucket(b);
+            const paceFrac = weekly && typeof b.paceExpectedFraction === 'number' && Number.isFinite(b.paceExpectedFraction)
+              ? b.paceExpectedFraction : null;
             const cd = formatResetCountdown(b.resetTime, nowMs, units);
             return (
               <div key={b.id} class="oasis-qrow">
@@ -84,8 +92,14 @@ export function ScenePopoverTelemetry({
                   </span>
                 </div>
                 <div class="oasis-qtrack" aria-hidden="true" data-low={leftPct <= 20 ? '1' : '0'}
-                  data-week={b.window === '7d' || b.window === 'weekly' ? '1' : undefined}>
+                  data-week={weekly ? '1' : undefined}>
                   <span style={{ width: `${leftPct}%` }} />
+                  {paceFrac !== null && (
+                    <span
+                      class="oasis-qpace"
+                      style={{ left: `${Math.max(2, Math.min(98, paceFrac * 100)).toFixed(1)}%` }}
+                    />
+                  )}
                 </div>
                 {cd && <div class="oasis-qreset">{t('oasis.popover.resetsIn', { time: cd })}</div>}
               </div>

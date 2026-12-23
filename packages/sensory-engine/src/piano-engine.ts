@@ -126,7 +126,7 @@ export class PianoVisualizerEngine {
         const xRatio = toXRatio(e);
         if (xRatio === null) return;
         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        this.physics.lastPulseAt = nowMs;
+        this.physics.markUserPulse(nowMs);
         if (this.config.mode === 'melodyhop') {
           const hit = this.physics.melodyhop.triggerPointer(xRatio, nowMs, false);
           this.wakeAndDraw(nowMs);
@@ -165,7 +165,7 @@ export class PianoVisualizerEngine {
         if (slot === lastGlideSlot) return;
         lastGlideSlot = slot;
         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        this.physics.lastPulseAt = nowMs;
+        this.physics.markUserPulse(nowMs);
         const hit = this.physics.melodyhop.triggerPointer(xRatio, nowMs, true);
         this.wakeAndDraw(nowMs);
         opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
@@ -257,9 +257,9 @@ export class PianoVisualizerEngine {
   triggerHookEvent(mood: string, caption?: string, nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()): void {
     const m = this.config.mode;
     if (this.config.muted) return;
-    if (isExtraStageMode(m)) { this.physics.lastPulseAt = nowMs; this.physics.extras[m].triggerHookEvent(mood, caption, nowMs); this.wakeAndDraw(nowMs); return; }
+    if (isExtraStageMode(m)) { this.physics.markUserPulse(nowMs); this.physics.extras[m].triggerHookEvent(mood, caption, nowMs); this.wakeAndDraw(nowMs); return; }
     if (m !== 'cyberrun' && m !== 'melodyhop' && m !== 'band' && m !== 'duel') return;
-    this.physics.lastPulseAt = nowMs;
+    this.physics.markUserPulse(nowMs);
     this.physics[m].triggerHookEvent(mood, caption, nowMs);
     this.wakeAndDraw(nowMs);
   }
@@ -278,23 +278,12 @@ export class PianoVisualizerEngine {
 
   drawFrame(): void {
     if (!this.canvas || !this.ctx) return;
-    if (this.config.mode === 'off' || this.config.muted) {
-      this.clearCanvas();
-      this.lastStaticSig = 'blank';
-      return;
-    }
+    if (this.config.mode === 'off' || this.config.muted) { this.clearCanvas(); this.lastStaticSig = 'blank'; return; }
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
     const canvasH = this.activeCanvasHeight();
-    const w = this.canvas.width / dpr;
-    const ctx = this.ctx;
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, w, canvasH);
-
-    const rgb: [number, number, number] = hexToRgb(this.config.accentHex);
-    const accent = this.config.accentHex;
-    const mode = this.config.mode;
+    if (this.canvas.width !== Math.round(this.widthCss * dpr) || this.canvas.height !== Math.round(canvasH * dpr)) this.syncSize(this.widthCss, this.padX);
+    const w = this.canvas.width / dpr, ctx = this.ctx, rgb = hexToRgb(this.config.accentHex), accent = this.config.accentHex, mode = this.config.mode;
+    ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, canvasH);
     if (mode === 'piano') draw3DPiano(ctx, this.physics, w, canvasH, this.config.paletteOverride ?? resolvePianoPalette(this.config.themeSlug, this.config.isDark), this.padX, this.config.isDark);
     else if (mode === 'spectrum') drawRippleSpectrum(ctx, this.physics, w, canvasH, rgb, this.config.isDark, this.padX);
     else if (mode === 'pulse') drawHorizonPulse(ctx, this.physics, w, canvasH, rgb, this.config.isDark, this.padX);
@@ -305,7 +294,6 @@ export class PianoVisualizerEngine {
     else if (mode === 'duel') drawDuelStage(ctx, w, canvasH, this.padX, this.physics.duel, this.config.isDark, accent);
     else if (mode === 'cyberrun') drawCyberRunStage(ctx, w, canvasH, this.padX, this.physics.cyberrun, this.config.isDark, accent);
     else if (isExtraStageMode(mode)) this.physics.extras[mode].draw(ctx, w, canvasH, this.padX, this.config.isDark, accent);
-
     ctx.restore();
     this.lastStaticSig = this.computeStaticSig();
   }
@@ -322,7 +310,9 @@ export class PianoVisualizerEngine {
     } else if (elapsed < 0) {
       this.lastPhysicsAt = nowMs; return true;
     }
-    if (elapsed >= 24) {
+    const cap = this.clock.getFpsCap();
+    const minStepMs = cap > 0 ? Math.max(8, Math.floor((1000 / cap) * 0.72)) : 24;
+    if (elapsed >= minStepMs) {
       this.lastPhysicsAt = nowMs;
       try {
         const res = this.physics.step(elapsed, this.config.mode, nowMs);

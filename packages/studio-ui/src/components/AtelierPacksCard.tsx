@@ -63,48 +63,42 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
           {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.', { path: '~/.gemini/oasis/packs' })}
         </div>
       ) : (
-        <div class="oasis-grid-2">
-          {snapshot.packs.map((p) => {
-            return (
-              <div key={p.id} class="oasis-item box" style={{ minWidth: 0 }}>
-                <div class="oasis-between" style={{ flexWrap: 'wrap', gap: '6px' }}>
-                  <div class="oasis-row" style={{ minWidth: 0, flex: '1 1 130px', flexWrap: 'nowrap' }}>
-                    {p.previewAssetUrl && (
-                      <span class="oasis-sprite-stage" style={{ padding: '4px', flexShrink: 0 }}>
-                        <img
-                          src={p.previewAssetUrl.startsWith('data:') ? p.previewAssetUrl : buildAuthedUrl(p.previewAssetUrl)}
-                          alt={p.name}
-                          width={28}
-                          height={28}
-                          style={{ imageRendering: 'pixelated', borderRadius: '4px', display: 'block' }}
-                          onError={(e) => {
-                            const img = e.currentTarget as HTMLImageElement;
-                            if (img.parentElement) img.parentElement.style.display = 'none';
-                          }}
-                        />
-                      </span>
-                    )}
-                    <div class="oasis-col" style={{ gap: '1px', minWidth: 0, flex: 1 }}>
-                      <strong class="oasis-truncate" style={{ fontSize: '12px' }} title={p.name}>{p.name}</strong>
-                      <span class="oasis-muted oasis-mono oasis-truncate" style={{ fontSize: '10px' }}>{p.kind} · v{p.version}</span>
-                    </div>
-                  </div>
-                  <div class="oasis-row" style={{ flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        class={`oasis-btn sm ${p.enabled ? 'primary' : ''}`}
-                        aria-label={p.name}
-                        disabled={saving || reloading}
-                        aria-pressed={p.enabled}
-                        onClick={() => void togglePack(p.id, !p.enabled)}
-                      >
-                        {p.enabled ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
-                      </button>
-                  </div>
+        <div class="oasis-col">
+          {snapshot.packs.map((p) => (
+            <label key={p.id} class="oasis-item oasis-pref-row">
+              <div class="oasis-row" style={{ flex: 1, flexWrap: 'nowrap' }}>
+                {p.previewAssetUrl && (
+                  <span class="oasis-sprite-stage oasis-pack-thumb">
+                    <img
+                      src={p.previewAssetUrl.startsWith('data:') ? p.previewAssetUrl : buildAuthedUrl(p.previewAssetUrl)}
+                      alt={p.name}
+                      width={28}
+                      height={28}
+                      onError={(e) => {
+                        const img = e.currentTarget as HTMLImageElement;
+                        if (img.parentElement) img.parentElement.style.display = 'none';
+                      }}
+                    />
+                  </span>
+                )}
+                <div class="oasis-pref-meta">
+                  <span class="oasis-pref-title oasis-truncate" title={p.name}>{p.name}</span>
+                  <span class="oasis-pref-desc oasis-mono oasis-truncate">{p.kind} · v{p.version}</span>
                 </div>
               </div>
-            );
-          })}
+              <span class="oasis-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={p.name}
+                  checked={p.enabled}
+                  disabled={saving || reloading}
+                  onChange={() => void togglePack(p.id, !p.enabled)}
+                />
+                <span class="oasis-switch-track" aria-hidden="true" />
+              </span>
+            </label>
+          ))}
         </div>
       )}
     </section>

@@ -1,29 +1,42 @@
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { Readable, type Duplex } from 'node:stream';
+import type { Duplex } from 'node:stream';
 import tls from 'node:tls';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
   buildHttpConnectRequest, buildSocks5AuthPacket, buildSocks5ConnectPacket, buildSocks5Greeting,
   parseHttpConnectResponse, parseProxyEndpoint, parseSocks5Reply, SOCKS5_VERSION,
 } from './protocol-codecs.js';
-import { DEFAULT_PROXY_BYPASS, normalizeProxyBypass, normalizeProxyUrl, shouldBypassProxy } from './proxy-url.js';
+import {
+  DEFAULT_MAX_RESPONSE_BYTES,
+  HARD_MAX_RESPONSE_BYTES,
+  MAX_PROXY_REDIRECT_HOPS,
+  prepareRedirectRequest,
+  resolveMaxResponseBytes,
+  runProxyFetchWithRedirects,
+  type ProxyFetchOptions,
+  type ProxyFetchResponse,
+  type ProxyHeadersInput,
+  type ProxyRequestInit,
+} from './proxy-redirect.js';
+import { DEFAULT_PROXY_BYPASS, normalizeProxyBypass, normalizeProxyUrl } from './proxy-url.js';
 
 export * from './protocol-codecs.js';
+export {
+  DEFAULT_MAX_RESPONSE_BYTES,
+  HARD_MAX_RESPONSE_BYTES,
+  MAX_PROXY_REDIRECT_HOPS,
+  prepareRedirectRequest,
+  resolveMaxResponseBytes,
+  type ProxyFetchOptions,
+  type ProxyFetchResponse,
+  type ProxyHeadersInput,
+  type ProxyRequestInit,
+};
 export { probeProxyConnectivity, type ProxyProbeResult, type ProxyProbeStage } from './proxy-probe.js';
 
-const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 const MAX_PROXY_AGENTS = 16;
-
-export interface ProxyFetchOptions {
-  method?: string; headers?: Record<string, string>; body?: string | Uint8Array | null;
-  timeoutMs?: number; signal?: AbortSignal; proxyUrl?: string; bypass?: string;
-}
-export interface ProxyFetchResponse {
-  ok: boolean; status: number; statusText: string; headers: Headers; url?: string; body: ReadableStream<Uint8Array> | null;
-  text(): Promise<string>; json<T = unknown>(): Promise<T>; arrayBuffer(): Promise<ArrayBuffer>;
-}
 
 function readSocketUntil<T>(
   socket: net.Socket,
@@ -131,57 +144,6 @@ export async function openProxiedSocket(
   }
 }
 
-function wrapIncomingMessage(res: http.IncomingMessage, onDone: () => void): ProxyFetchResponse {
-  const headers = new Headers();
-  for (const [k, v] of Object.entries(res.headers)) {
-    if (Array.isArray(v)) headers.set(k, v.join(', '));
-    else if (v !== undefined) headers.set(k, v);
-  }
-  let finished = false;
-  const done = () => { if (!finished) { finished = true; onDone(); } };
-  let streamErr: Error | null = null;
-  const onPassiveErr = (err: Error) => { streamErr = err; done(); };
-  res.on('error', onPassiveErr);
-  res.once('end', done);
-  res.once('close', done);
-  let chunks: Promise<Buffer> | null = null;
-  let webBody: ReadableStream<Uint8Array> | null = null;
-  const readAll = (): Promise<Buffer> => {
-    if (chunks) return chunks;
-    if (streamErr) return Promise.reject(streamErr);
-    if (res.readableEnded) return Promise.resolve(Buffer.alloc(0));
-    chunks = new Promise<Buffer>((resolve, reject) => {
-      const list: Buffer[] = [];
-      let total = 0;
-      const onData = (c: Buffer) => {
-        total += c.length;
-        if (total > MAX_RESPONSE_BYTES) {
-          res.off('data', onData);
-          res.destroy();
-          reject(createCodedError('PROXY_BODY_TOO_LARGE', 'Proxied response exceeded 32 MiB limit'));
-          return;
-        }
-        list.push(c);
-      };
-      res.on('data', onData);
-      res.once('end', () => resolve(Buffer.concat(list)));
-      res.once('error', reject);
-    });
-    return chunks;
-  };
-  const status = res.statusCode ?? 0;
-  return {
-    ok: status >= 200 && status < 300, status, statusText: res.statusMessage ?? '', headers,
-    get body(): ReadableStream<Uint8Array> | null {
-      if (!webBody) { res.off('error', onPassiveErr); webBody = Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>; }
-      return webBody;
-    },
-    async text() { return (await readAll()).toString('utf8'); },
-    async json<T = unknown>() { return JSON.parse((await readAll()).toString('utf8')) as T; },
-    async arrayBuffer() { const b = await readAll(); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; },
-  };
-}
-
 export interface ProxyFetcherDefaults {
   proxyUrl?: string; bypass?: string; getProxyUrl?: () => string | undefined;
   getBypass?: () => string | undefined; maxSockets?: number;
@@ -241,90 +203,76 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
     return agent;
   }
 
-  async function proxyFetch(url: string, opts: ProxyFetchOptions = {}): Promise<ProxyFetchResponse> {
-    const target = new URL(url);
-    const activeProxy = opts.proxyUrl !== undefined ? (normalizeProxyUrl(opts.proxyUrl) || '') : resolveActiveProxy();
-    const bypass = opts.bypass !== undefined ? (normalizeProxyBypass(opts.bypass) || DEFAULT_PROXY_BYPASS) : resolveActiveBypass();
-    const scoped = createScopedSignal(opts.signal, opts.timeoutMs ?? 30_000, 'HTTP request timed out');
-    try {
-      if (!activeProxy || shouldBypassProxy(target.hostname, bypass)) {
-        const res = await fetch(url, {
-          method: opts.method ?? 'GET', headers: opts.headers, signal: scoped.signal,
-          body: opts.body ? (typeof opts.body === 'string' ? opts.body : Buffer.from(opts.body)) : undefined,
-        });
-        if (!res.body || opts.method === 'HEAD' || res.status === 204 || res.status === 304) { scoped.cleanup(); return res; }
-        let done = false; let wrappedBody: ReadableStream<Uint8Array> | null = null;
-        const finish = () => { if (!done) { done = true; scoped.cleanup(); } };
-        return {
-          ok: res.ok, status: res.status, statusText: res.statusText, headers: res.headers, url: res.url,
-          get body() {
-            if (!wrappedBody) {
-              const reader = res.body!.getReader();
-              wrappedBody = new ReadableStream<Uint8Array>({
-                async pull(c) { try { const r = await reader.read(); if (r.done) { finish(); c.close(); } else c.enqueue(r.value); } catch (e) { finish(); c.error(e); } },
-                cancel(r) { finish(); return reader.cancel(r); },
-              });
-            }
-            return wrappedBody;
-          },
-          text: () => res.text().finally(finish), json: <T = unknown>() => res.json().finally(finish) as Promise<T>, arrayBuffer: () => res.arrayBuffer().finally(finish),
-        };
-      }
-      if (target.protocol === 'https:') {
-        const agent = getAgent(activeProxy);
-        return await new Promise<ProxyFetchResponse>((resolve, reject) => {
-          const req = https.request(
-            {
-              protocol: target.protocol, hostname: target.hostname, port: target.port ? Number(target.port) : 443,
-              path: `${target.pathname}${target.search}`, method: opts.method ?? 'GET', headers: opts.headers,
-              agent, timeout: opts.timeoutMs ?? 30_000, signal: scoped.signal,
-            },
-            (res) => resolve(wrapIncomingMessage(res, scoped.cleanup)),
-          );
-          req.once('error', reject);
-          if (opts.body) req.write(opts.body);
-          req.end();
-        });
-      }
-      // Plain HTTP targets through HTTP/HTTPS proxies use standard proxy-forward (absolute-URI)
-      // instead of CONNECT :80, which many HTTP proxies (Clash/Squid/corporate) reject.
-      const endpoint = parseProxyEndpoint(activeProxy);
-      if (endpoint.protocol === 'http:' || endpoint.protocol === 'https:') {
-        const headers: Record<string, string> = { ...(opts.headers ?? {}), Host: target.host };
-        if ((endpoint.username || endpoint.password) && !headers['Proxy-Authorization'] && !headers['proxy-authorization']) {
-          headers['Proxy-Authorization'] = `Basic ${Buffer.from(`${endpoint.username}:${endpoint.password}`, 'utf8').toString('base64')}`;
-        }
-        const transport = endpoint.protocol === 'https:' ? https : http;
-        return await new Promise<ProxyFetchResponse>((resolve, reject) => {
-          const req = transport.request(
-            { hostname: endpoint.host, port: endpoint.port, path: target.href, method: opts.method ?? 'GET', headers, signal: scoped.signal },
-            (res) => resolve(wrapIncomingMessage(res, scoped.cleanup)),
-          );
-          req.once('error', reject);
-          if (opts.body) req.write(opts.body);
-          req.end();
-        });
-      }
-      const socket = await openProxiedSocket(activeProxy, target.hostname, target.port ? Number(target.port) : 80, {
-        timeoutMs: opts.timeoutMs, signal: scoped.signal,
-      });
-      return await new Promise<ProxyFetchResponse>((resolve, reject) => {
-        const req = http.request(
+  async function sendProxiedHop(
+    target: URL,
+    activeProxy: string,
+    method: string,
+    headers: Record<string, string>,
+    body: string | Uint8Array | null | undefined,
+    timeoutMs: number,
+    signal: AbortSignal,
+  ): Promise<http.IncomingMessage> {
+    if (target.protocol === 'https:') {
+      const agent = getAgent(activeProxy);
+      return await new Promise<http.IncomingMessage>((resolve, reject) => {
+        const req = https.request(
           {
-            hostname: target.hostname, port: target.port ? Number(target.port) : 80,
-            path: `${target.pathname}${target.search}`, method: opts.method ?? 'GET', headers: opts.headers,
-            createConnection: () => socket, signal: scoped.signal,
+            protocol: target.protocol, hostname: target.hostname, port: target.port ? Number(target.port) : 443,
+            path: `${target.pathname}${target.search}`, method, headers,
+            agent, timeout: timeoutMs, signal,
           },
-          (res) => resolve(wrapIncomingMessage(res, scoped.cleanup)),
+          resolve,
         );
         req.once('error', reject);
-        if (opts.body) req.write(opts.body);
+        if (body) req.write(body);
         req.end();
       });
-    } catch (err) {
-      scoped.cleanup();
-      throw err;
     }
+    // Plain HTTP targets through HTTP/HTTPS proxies use standard proxy-forward (absolute-URI)
+    // instead of CONNECT :80, which many HTTP proxies (Clash/Squid/corporate) reject.
+    const endpoint = parseProxyEndpoint(activeProxy);
+    if (endpoint.protocol === 'http:' || endpoint.protocol === 'https:') {
+      const fwdHeaders: Record<string, string> = { ...headers, Host: target.host };
+      if ((endpoint.username || endpoint.password) && !fwdHeaders['Proxy-Authorization'] && !fwdHeaders['proxy-authorization']) {
+        fwdHeaders['Proxy-Authorization'] = `Basic ${Buffer.from(`${endpoint.username}:${endpoint.password}`, 'utf8').toString('base64')}`;
+      }
+      const transport = endpoint.protocol === 'https:' ? https : http;
+      return await new Promise<http.IncomingMessage>((resolve, reject) => {
+        const req = transport.request(
+          { hostname: endpoint.host, port: endpoint.port, path: target.href, method, headers: fwdHeaders, signal },
+          resolve,
+        );
+        req.once('error', reject);
+        if (body) req.write(body);
+        req.end();
+      });
+    }
+    const socket = await openProxiedSocket(activeProxy, target.hostname, target.port ? Number(target.port) : 80, {
+      timeoutMs, signal,
+    });
+    return await new Promise<http.IncomingMessage>((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: target.hostname, port: target.port ? Number(target.port) : 80,
+          path: `${target.pathname}${target.search}`, method, headers,
+          createConnection: () => socket, signal,
+        },
+        resolve,
+      );
+      req.once('error', reject);
+      if (body) req.write(body);
+      req.end();
+    });
+  }
+
+  async function proxyFetch(url: string, opts: ProxyFetchOptions = {}): Promise<ProxyFetchResponse> {
+    return runProxyFetchWithRedirects({
+      url,
+      opts,
+      defaultProxy: resolveActiveProxy(),
+      defaultBypass: resolveActiveBypass(),
+      sendProxiedHop,
+    });
   }
 
   function destroy(): void {

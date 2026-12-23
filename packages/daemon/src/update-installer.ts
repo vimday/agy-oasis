@@ -5,10 +5,11 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { gunzipSync } from 'node:zlib';
-import { isValidPluginVersion, OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
-import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateInstallPhase } from './update-checker.js';
+import { isValidPluginVersion, normalizeVersionTag, OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
+import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase } from './update-checker.js';
 
 const MAX_BUNDLE_DOWNLOAD_BYTES = 48 * 1024 * 1024;
+const MAX_UPDATER_RESPONSE_BYTES = 64 * 1024 * 1024;
 const MAX_BUNDLE_UNZIPPED_BYTES = 72 * 1024 * 1024;
 const REQUIRED_RELEASE_FILES = [
   'plugin.json', 'hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json',
@@ -219,7 +220,8 @@ export async function applyPluginUpdate(opts: {
   const statePath = path.join(opts.paths.oasisHome, 'update-state.json');
 
   let releaseLock: (() => void) | null = null;
-  let targetVersion = opts.expectedVersion;
+  const pinnedVersion = opts.expectedVersion ? (normalizeVersionTag(opts.expectedVersion) || opts.expectedVersion.trim()) : undefined;
+  let targetVersion = pinnedVersion;
   try {
     releaseLock = acquireUpdateLock(lockPath);
     assertSafePluginDir(pluginDir);
@@ -232,24 +234,42 @@ export async function applyPluginUpdate(opts: {
       if (!checked.updateAvailable || !checked.bundleUrl || !checked.sha256Url) {
         return { ok: false, status: 'idle', error: checked.updateAvailable ? 'Release has no auto-update bundle; please update manually.' : 'Already up to date.' };
       }
+      if (pinnedVersion && checked.latestVersion && checked.latestVersion !== pinnedVersion) {
+        throw new Error(`Release version mismatch: expected ${pinnedVersion}, got ${checked.latestVersion}`);
+      }
       targetVersion = targetVersion || checked.latestVersion || undefined;
       bundleUrl = bundleUrl || checked.bundleUrl;
       sha256Url = sha256Url || checked.sha256Url;
     }
-    if (!isAllowedGitHubDownloadUrl(bundleUrl, opts.updateService.repo)) throw new Error('Blocked untrusted update download URL');
+    if (!isAllowedGitHubDownloadUrl(bundleUrl, opts.updateService.repo, { allowRedirectHosts: false })) {
+      throw new Error('Blocked untrusted update download URL');
+    }
 
     opts.updateService.setInstallPhase('downloading', targetVersion);
     if (!expectedSha && sha256Url) {
-      if (!isAllowedGitHubDownloadUrl(sha256Url, opts.updateService.repo)) throw new Error('Blocked untrusted checksum URL');
-      const shaRes = await fetchFn(sha256Url, { method: 'GET', timeoutMs: 20_000, signal: AbortSignal.timeout(20_000) });
-      if (shaRes.url && !isAllowedGitHubDownloadUrl(shaRes.url, opts.updateService.repo)) throw new Error('Blocked untrusted redirected checksum URL');
+      if (!isAllowedGitHubDownloadUrl(sha256Url, opts.updateService.repo, { allowRedirectHosts: false })) {
+        throw new Error('Blocked untrusted checksum URL');
+      }
+      const shaInit: UpdateFetchInit = { method: 'GET', timeoutMs: 20_000, signal: AbortSignal.timeout(20_000) };
+      const shaRes = await fetchFn(sha256Url, shaInit);
+      if (shaRes.url && !isAllowedGitHubDownloadUrl(shaRes.url, opts.updateService.repo, { allowRedirectHosts: true })) {
+        throw new Error('Blocked untrusted redirected checksum URL');
+      }
       if (!shaRes.ok) throw new Error(`Failed to fetch release checksum (HTTP ${shaRes.status})`);
       expectedSha = parseSha256Checksum(await shaRes.text(), path.basename(new URL(bundleUrl).pathname)) ?? undefined;
       if (!expectedSha) throw new Error('Invalid SHA-256 checksum file');
     }
 
-    const binRes = await fetchFn(bundleUrl, { method: 'GET', timeoutMs: 90_000, signal: AbortSignal.timeout(90_000) });
-    if (binRes.url && !isAllowedGitHubDownloadUrl(binRes.url, opts.updateService.repo)) throw new Error('Blocked untrusted redirected download URL');
+    const binInit: RequestInit & { timeoutMs?: number; maxResponseBytes?: number } = {
+      method: 'GET',
+      timeoutMs: 90_000,
+      maxResponseBytes: MAX_UPDATER_RESPONSE_BYTES,
+      signal: AbortSignal.timeout(90_000),
+    };
+    const binRes = await fetchFn(bundleUrl, binInit);
+    if (binRes.url && !isAllowedGitHubDownloadUrl(binRes.url, opts.updateService.repo, { allowRedirectHosts: true })) {
+      throw new Error('Blocked untrusted redirected download URL');
+    }
     if (!binRes.ok) throw new Error(`Failed to download update bundle (HTTP ${binRes.status})`);
     const rawLen = binRes.headers?.get?.('content-length')?.trim();
     if (rawLen && Number.isFinite(Number(rawLen)) && Number(rawLen) > MAX_BUNDLE_DOWNLOAD_BYTES) {

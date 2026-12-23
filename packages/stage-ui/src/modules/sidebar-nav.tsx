@@ -163,12 +163,25 @@ export function createSidebarNavModule(): StageHostModule {
     }
   };
 
+  const onRemountCheck = (ctx: StageRuntimeContext) => {
+    const navTarget = findSidebarNavInsertion(ctx.doc);
+    const navOk = navTarget
+      ? Boolean(navMount?.host.isConnected && navMount.host.parentElement === navTarget.parent)
+      : !navMount;
+    const tbParent = (ctx.doc.querySelector('[data-testid="toggle-overview-panel"]') as HTMLElement | null)?.parentElement ?? null;
+    const cmdOk = tbParent
+      ? Boolean(commandMount?.host.isConnected && commandMount.host.parentElement === tbParent)
+      : !commandMount;
+    if (navOk && cmdOk) return;
+    paint(ctx);
+  };
+
   return {
     id: 'sidebarNav',
     shouldEnable: (s) => s.config.composer.showSidebarNavEntry !== false,
     mount: paint,
     update: paint,
-    onRemountCheck: paint,
+    onRemountCheck,
     dispose() {
       if (navMount) {
         render(null, navMount.container);

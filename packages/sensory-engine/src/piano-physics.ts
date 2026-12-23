@@ -1,6 +1,7 @@
 import {
-  NUM_PULSE_SAMPLES, NUM_SPECTRUM_BARS, NUM_WHITE_KEYS, PENTATONIC_PHRASE, SETTLE_IDLE_MS,
-  buildHarmonicArpeggioSteps, hasBlackAfter, midiToPianoKey, nearestBlackKey,
+  NUM_PULSE_SAMPLES, NUM_SPECTRUM_BARS, NUM_WHITE_KEYS, PENTATONIC_PHRASE,
+  buildHarmonicArpeggioSteps, exciteGaussianTargets, hasBlackAfter, isOrganicSettleMode,
+  midiToPianoKey, nearestBlackKey, resolveSettleIdleMs, stepHammerAxis,
 } from './piano-palettes.js';
 import { BandPhysics } from './band-renderer.js';
 import { CyberRunPhysics } from './cyberrun-renderer.js';
@@ -14,9 +15,9 @@ const isVibeMode = (m: VisualizerMode): boolean => m === 'spacewalk' || m === 'c
 
 export {
   ARPEGGIO_SCALE_OFFSETS, GRAND_WHITE_MIDI, NUM_PULSE_SAMPLES, NUM_SPECTRUM_BARS, NUM_WHITE_KEYS,
-  PC_IS_BLACK, PC_TO_WHITE_OFFSET, PENTATONIC_PHRASE, PIANO_PALETTES, SETTLE_IDLE_MS,
-  buildHarmonicArpeggioSteps, hasBlackAfter, midiToPianoKey, nearestBlackKey,
-  pianoPaletteFromThemeTokens, resolvePianoPalette,
+  ORGANIC_SETTLE_MAX_MS, PC_IS_BLACK, PC_TO_WHITE_OFFSET, PENTATONIC_PHRASE, PIANO_PALETTES, SETTLE_IDLE_MS,
+  buildHarmonicArpeggioSteps, hasBlackAfter, isOrganicSettleMode, midiToPianoKey, nearestBlackKey,
+  pianoPaletteFromThemeTokens, resolvePianoPalette, resolveSettleIdleMs,
 } from './piano-palettes.js';
 
 interface PendingRollNote { atMs: number; midi: number; intensity: number; spawnMote: boolean; }
@@ -55,9 +56,10 @@ export class PianoPhysicsEngine {
   private readonly pendingRolls: PendingRollNote[] = [];
   arpeggio: ArpeggioState | null = null;
   lastPulseAt = 0;
-  private lastTokenNoteAt = 0;
-  private melodyCursor = 0;
-  private moteSeq = 0;
+  private aiCooldown = false;
+  private lastTokenNoteAt = 0; private melodyCursor = 0; private moteSeq = 0;
+
+  markUserPulse(nowMs: number): void { this.lastPulseAt = nowMs; this.aiCooldown = false; }
 
   pressWhiteKey(wIdx: number, intensity: number, holdFrames: number): void {
     if (wIdx < 0 || wIdx >= NUM_WHITE_KEYS) return;
@@ -109,34 +111,16 @@ export class PianoPhysicsEngine {
   }
 
   exciteSpectrum(xRatio: number, spreadBars: number, intensity: number): void {
-    const center = Math.max(0, Math.min(NUM_SPECTRUM_BARS - 1, xRatio * (NUM_SPECTRUM_BARS - 1)));
-    const invSigma2 = 1.0 / Math.max(1.5, spreadBars * spreadBars);
-    for (let i = 0; i < NUM_SPECTRUM_BARS; i++) {
-      const d = i - center;
-      const env = Math.exp(-d * d * invSigma2);
-      if (env > 0.04) {
-        const boost = intensity * env * (0.68 + 0.32 * Math.abs(Math.sin(i * 2.17 + center * 0.83)));
-        if (boost > this.barTargets[i]) this.barTargets[i] = Math.min(1.0, boost);
-      }
-    }
+    exciteGaussianTargets(this.barTargets, xRatio, spreadBars, 1.5, intensity, 0.04, true);
   }
 
   excitePulseLine(xRatio: number, spread: number, intensity: number): void {
-    const center = Math.max(0, Math.min(NUM_PULSE_SAMPLES - 1, xRatio * (NUM_PULSE_SAMPLES - 1)));
-    const invSigma2 = 1.0 / Math.max(2.0, spread * spread);
-    for (let i = 0; i < NUM_PULSE_SAMPLES; i++) {
-      const d = i - center;
-      const env = Math.exp(-d * d * invSigma2);
-      if (env > 0.03) {
-        const boost = intensity * env;
-        if (boost > this.pulseTargets[i]) this.pulseTargets[i] = Math.min(1.0, boost);
-      }
-    }
+    exciteGaussianTargets(this.pulseTargets, xRatio, spread, 2.0, intensity, 0.03, false);
   }
 
   applyPulse(evt: VisualizerPulseEvent, mode: VisualizerMode, nowMs: number, playheadRatio: number): void {
     if (mode === 'off' || evt.kind === 'previewChord') return;
-    this.lastPulseAt = nowMs;
+    this.markUserPulse(nowMs);
     const intensity = Math.max(0.32, Math.min(1.0, Number(evt.intensity) || 0.96));
     if (mode === 'melodyhop') { this.melodyhop.onPulse(evt, playheadRatio, intensity, nowMs); return; }
     if (mode === 'band') { this.band.onPulse(evt, playheadRatio, intensity, nowMs); return; }
@@ -244,15 +228,26 @@ export class PianoPhysicsEngine {
 
     const idleElapsed = nowMs - this.lastPulseAt;
     const keepAlive = (mode === 'cyberrun' && this.cyberrun.aiWorking) || (mode === 'melodyhop' && this.melodyhop.aiWorking) || (mode === 'band' && this.band.aiWorking) || (mode === 'duel' && this.duel.aiWorking) || (isExtraStageMode(mode) && this.extras[mode].aiWorking);
-    if (!keepAlive && !this.arpeggio && this.pendingRolls.length === 0 && (idleElapsed >= SETTLE_IDLE_MS || (idleElapsed > 120 && maxActivity < 0.012))) {
-      this.reset();
+    if (keepAlive) this.aiCooldown = true;
+    const ceilingMs = resolveSettleIdleMs(mode, this.aiCooldown, dtMs);
+    if (!keepAlive && !this.arpeggio && this.pendingRolls.length === 0 && (idleElapsed >= ceilingMs || (idleElapsed > 120 && maxActivity < 0.012))) {
+      const hard = !isOrganicSettleMode(mode) || this.aiCooldown || idleElapsed >= ceilingMs;
+      this.aiCooldown = false;
+      this.settleMode(mode, hard);
       return { maxActivity: 0, settled: true };
     }
     return { maxActivity, settled: false };
   }
 
+  private settleMode(mode: VisualizerMode, hard: boolean): void {
+    if (!isOrganicSettleMode(mode)) { this.reset(); return; }
+    if (isExtraStageMode(mode) || !hard) return;
+    if (mode === 'band' || mode === 'melodyhop' || mode === 'duel' || mode === 'cyberrun') this[mode].reset();
+  }
+
   reset(): void {
-    this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0; this.vibes.reset(); this.melodyhop.reset(); this.band.reset(); this.duel.reset(); this.cyberrun.reset();
+    this.aiCooldown = false; this.arpeggio = null; this.pendingRolls.length = 0; this.motes.length = 0;
+    this.vibes.reset(); this.melodyhop.reset(); this.band.reset(); this.duel.reset(); this.cyberrun.reset();
     for (const id of EXTRA_STAGE_IDS) this.extras[id].reset();
     this.barLevels.fill(0); this.barTargets.fill(0); this.peakCaps.fill(0); this.peakHoldTicks.fill(0);
     this.pulseSamples.fill(0); this.pulseTargets.fill(0);
@@ -312,16 +307,6 @@ export class PianoPhysicsEngine {
     return maxA;
   }
 
-  private stepHammer(lift: Float32Array, vel: Float32Array, press: Float32Array, k: number, dtScale: number, gravity: number, damp: number): number {
-    if (lift[k] <= 0.006 && Math.abs(vel[k]) <= 0.006) return 0;
-    lift[k] += vel[k] * dtScale;
-    if (lift[k] >= 1.0) { lift[k] = 1.0; vel[k] = -0.34; } else vel[k] -= gravity;
-    const check = press[k] > 0.35 ? 0.20 : 0.0;
-    if (lift[k] <= check) { lift[k] = check * damp; vel[k] = 0; }
-    if (lift[k] < 0.008 && Math.abs(vel[k]) < 0.008) { lift[k] = 0; vel[k] = 0; return 0; }
-    return lift[k];
-  }
-
   private stepPiano(dtScale: number): number {
     let maxA = 0;
     const keyDecay = Math.pow(0.84, dtScale), blackDecay = Math.pow(0.835, dtScale), gravity = 0.22 * dtScale, damp = Math.pow(0.80, dtScale);
@@ -333,8 +318,8 @@ export class PianoPhysicsEngine {
       if (this.blackHold[k] > 0) this.blackHold[k]--;
       else this.blackPress[k] = this.blackPress[k] > 0.008 ? this.blackPress[k] * blackDecay : 0;
 
-      const wh = this.stepHammer(this.hammerLift, this.hammerVel, this.whitePress, k, dtScale, gravity, damp);
-      const bh = this.stepHammer(this.blackHammerLift, this.blackHammerVel, this.blackPress, k, dtScale, gravity, damp);
+      const wh = stepHammerAxis(this.hammerLift, this.hammerVel, this.whitePress, k, dtScale, gravity, damp);
+      const bh = stepHammerAxis(this.blackHammerLift, this.blackHammerVel, this.blackPress, k, dtScale, gravity, damp);
       maxA = Math.max(maxA, this.whitePress[k], this.blackPress[k], wh, bh);
     }
     for (let m = this.motes.length - 1; m >= 0; m--) {

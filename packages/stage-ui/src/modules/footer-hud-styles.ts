@@ -15,14 +15,13 @@ ${SHADOW_POLARITY_CSS}
 .oasis-icon-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--oasis-muted);cursor:pointer;flex-shrink:0;transition:background 140ms cubic-bezier(.2,.8,.2,1),color 140ms cubic-bezier(.2,.8,.2,1),border-color 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-icon-btn:hover{background:var(--oasis-ctrl-bg);border-color:var(--oasis-border-soft);color:var(--oasis-fg)}
 .oasis-pill-btn:active,.oasis-icon-btn:active,.oasis-sub-pill:active,.oasis-compact-chip:active{transform:scale(.96)}
-.oasis-hud-group>:not(:first-child).oasis-spd,.oasis-hud-group>:not(:first-child).oasis-mkt-pill,.oasis-hud-group>:not(:first-child).oasis-icon-btn,.oasis-hud-group>.oasis-sub-pill+.oasis-pill-btn{margin-left:5px}
-.oasis-hud-group>:not(:first-child).oasis-spd::before,.oasis-hud-group>:not(:first-child).oasis-mkt-pill::before,.oasis-hud-group>:not(:first-child).oasis-icon-btn::before,.oasis-hud-group>.oasis-sub-pill+.oasis-pill-btn::before{content:"";position:absolute;left:-4px;top:50%;transform:translateY(-50%);width:1px;height:10px;background:color-mix(in srgb,var(--oasis-fg) 15%,transparent);pointer-events:none}
+.oasis-hud-sep{width:1px;height:10px;margin:0 3px;background:color-mix(in srgb,var(--oasis-fg) 15%,transparent);flex-shrink:0;pointer-events:none}
 .oasis-ring{flex-shrink:0;overflow:visible}
 .oasis-ring-trk{fill:none;stroke:color-mix(in srgb,var(--oasis-fg) 14%,transparent);stroke-width:1.7}
-.oasis-ring-prg{fill:none;stroke:var(--oasis-accent);stroke-width:1.9;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .45s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 .5px color-mix(in srgb,var(--oasis-accent) 18%,transparent))}
+.oasis-ring-prg{fill:none;stroke:var(--oasis-accent);stroke-width:1.9;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .45s cubic-bezier(.2,.8,.2,1)}
 .oasis-pill-btn[data-warn="1"] .oasis-ring-prg{stroke:var(--oasis-warn-fg)}
 .oasis-ring-inner{fill:none;stroke:var(--oasis-ring-7d);stroke-width:1.65;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .45s cubic-bezier(.2,.8,.2,1)}
-.oasis-pace-tick{stroke:var(--oasis-warn-fg);stroke-width:1.5;stroke-linecap:round}
+.oasis-pace-tick{stroke:var(--oasis-warn-fg);stroke-width:1.25;stroke-linecap:round}
 .oasis-spd{position:relative;font-size:10.5px;letter-spacing:-.015em;font-variant-numeric:tabular-nums;color:var(--oasis-muted);white-space:nowrap;padding-inline:1.5px}
 .oasis-cache-chip{gap:2.5px;padding:0 4px}
 .oasis-cache-chip[data-tier="high"]{color:var(--oasis-ok-fg)}
@@ -55,12 +54,11 @@ ${SHADOW_POLARITY_CSS}
 .oasis-hud-group[data-compact="1"] .oasis-qpair{gap:2px}
 .oasis-hud-group[data-compact="1"] .oasis-qseg{gap:1.5px}
 .oasis-hud-group[data-compact="1"] .oasis-hud-ico{width:11px;height:11px}
-.oasis-hud-group[data-compact="1"] .oasis-ring{width:13.5px;height:13.5px}
+.oasis-hud-group[data-compact="1"] .oasis-ring{width:14px;height:14px}
 .oasis-hud-group[data-compact="1"] .oasis-spd{font-size:10px;padding-inline:1px}
 .oasis-hud-group[data-compact="1"] .oasis-mkt-val{font-size:10.5px}
 .oasis-hud-group[data-compact="1"] .oasis-mkt-lbl,.oasis-hud-group[data-compact="1"] .oasis-mkt-delta,.oasis-hud-group[data-compact="1"] .oasis-qwin{font-size:9.5px}
-.oasis-hud-group[data-compact="1"]>:not(:first-child).oasis-spd,.oasis-hud-group[data-compact="1"]>:not(:first-child).oasis-mkt-pill,.oasis-hud-group[data-compact="1"]>:not(:first-child).oasis-icon-btn,.oasis-hud-group[data-compact="1"]>.oasis-sub-pill+.oasis-pill-btn{margin-left:4px}
-.oasis-hud-group[data-compact="1"]>:not(:first-child).oasis-spd::before,.oasis-hud-group[data-compact="1"]>:not(:first-child).oasis-mkt-pill::before,.oasis-hud-group[data-compact="1"]>:not(:first-child).oasis-icon-btn::before,.oasis-hud-group[data-compact="1"]>.oasis-sub-pill+.oasis-pill-btn::before{left:-3px;height:9px}
+.oasis-hud-group[data-compact="1"] .oasis-hud-sep{height:9px;margin:0 2px}
 @media (prefers-reduced-motion:reduce){.oasis-hud-group *{transition:none!important}}
 `;
 

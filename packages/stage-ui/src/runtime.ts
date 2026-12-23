@@ -5,38 +5,31 @@ import {
   type MelodyProgress, type VisualizerPulseEvent,
 } from '@agy-oasis/sensory-engine';
 import { AnchorRegistry, isOasisInternalNode } from './anchor-registry.js';
+import { hasComposerObstructionMutation } from './composer-obstruction.js';
 import { FloatingLayerManager } from './floating-layer.js';
 import { insertCompactToComposer } from './lexical-ops.js';
 import type { NativePageController } from './modules/native-page.js';
 import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
 import { copyToClipboard, resolveActiveConversationId, triggerExportMarkdown } from './native-session-ops.js';
-import { observeHostPolarity, readNativeHostAppearance, resolveStageIsDark } from './shadow-theme.js';
+import { createDebouncedHostObserver, observeHostPolarity, readNativeHostAppearance, resolveStageIsDark, type DebouncedHostObserverHandle } from './shadow-theme.js';
 import { applyStageSettings, cancelStageWrites, receiveHostConfig, normalizeI18nOverlay, resolveStageEffectiveLocale, syncHostThemeAndLocale, type HostThemeLocaleHandles } from './state-helpers.js';
 import { OasisToastController, type OasisToastAction, type OasisToastTone } from './toast.js';
 import type { StageBridge, StageHostModule, StageRuntimeContext, StageState } from './types.js';
 
 export interface StageDiagnostics {
-  mountedModules: string[];
-  moduleErrors: Record<string, string>;
-  parkedSlots: Record<string, string>;
-  motionClock: ReturnType<OasisMotionClock['getDiagnostics']>;
-  activeCascadeId: string;
-  scene: ScenePreset;
+  mountedModules: string[]; moduleErrors: Record<string, string>; parkedSlots: Record<string, string>;
+  motionClock: ReturnType<OasisMotionClock['getDiagnostics']>; activeCascadeId: string; scene: ScenePreset;
 }
 
 export class StageRuntime {
-  readonly doc: Document;
-  readonly win: Window;
-  readonly clock: OasisMotionClock;
-  readonly anchors: AnchorRegistry;
-  readonly floating: FloatingLayerManager;
-  readonly bridge: StageBridge;
+  readonly doc: Document; readonly win: Window; readonly clock: OasisMotionClock;
+  readonly anchors: AnchorRegistry; readonly floating: FloatingLayerManager; readonly bridge: StageBridge;
 
   private readonly toastCtrl: OasisToastController; private readonly modules: StageHostModule[] = [];
   private readonly mounted = new Set<string>(); private readonly moduleErrors: Record<string, string> = {};
   private readonly hostHandles: HostThemeLocaleHandles = { themeHandle: null, lastThemeHash: '', domTranslator: null };
   private readonly runtimeCtx: StageRuntimeContext; private state: StageState;
-  private sharedMO: MutationObserver | null = null; private moTimer: ReturnType<typeof setTimeout> | null = null;
+  private sharedMO: DebouncedHostObserverHandle | null = null;
   private cardRO: ResizeObserver | null = null; private observedCard: HTMLElement | null = null;
   private observedParent: HTMLElement | null = null; private resizeRaf: number | null = null;
   private readonly i18n: OasisI18n; private parsedOverlay: CustomI18nOverlay | null = null;
@@ -66,14 +59,12 @@ export class StageRuntime {
     this.win.addEventListener('hashchange', this.onNavigationChange);
     this.unsubPolarity = observeHostPolarity(this.doc, this.win, this.onPolarityChange);
   }
-
   register(mod: StageHostModule): void { if (!this.modules.some((m) => m.id === mod.id)) this.modules.push(mod); }
   registerPopoverController(ctrl: { toggle: (anchor?: HTMLElement | null) => void; isOpen: () => boolean } | null): void { this.popoverController = ctrl; }
   registerCommandPaletteController(ctrl: { toggle: (initialQuery?: string) => void; isOpen: () => boolean } | null): void { this.commandPaletteController = ctrl; }
   registerNativePageController(ctrl: NativePageController | null): void { this.nativePageController = ctrl; }
   registerPromptEnhanceHandler(handler: (() => Promise<void>) | null): void { this.promptEnhanceHandler = handler; }
   registerMelodyPreviewer(ctrl: { preview: (trackId?: PianoMelodyTrack) => void; stop: () => void; isPreviewing: () => boolean; getProgress: () => MelodyProgress } | null): void { this.melodyPreviewer = ctrl; }
-
   showToast(message: string, tone: OasisToastTone = 'info', durationMs = 3200, action?: OasisToastAction): void { if (this.disposed) return; this.toastCtrl.setDark(resolveStageIsDark(this.state, this.doc, this.win)); this.toastCtrl.show(message, tone, durationMs, action); }
   openNativePage(section?: string): void { if (this.nativePageController) this.nativePageController.open(section); else this.bridge.openStudio?.(); }
   closeNativePage(syncUrl = true): void { this.nativePageController?.close(syncUrl); }
@@ -122,8 +113,7 @@ export class StageRuntime {
   }
 
   async openSidecarPane(): Promise<boolean> {
-    const res = await openAntigravitySidecarPane(this.doc);
-    if (res.ok) return true;
+    if ((await openAntigravitySidecarPane(this.doc)).ok) return true;
     if (!this.nativePageController?.isOpen()) this.openNativePage('overview');
     this.showToast(`${this.i18n.t('oasis.nav.sidekickDock')} · ${this.i18n.t('oasis.studio.unavailable')}`, 'warning');
     return false;
@@ -140,6 +130,7 @@ export class StageRuntime {
       isDark: () => resolveStageIsDark(this.state, this.doc, this.win),
       toast: (msg, tone, dur, act) => this.showToast(msg, tone, dur, act),
       syncPartial: (patch) => this.sync(patch),
+      refreshModule: (id) => this.refreshModule(id),
       patchConfig: (patch) => this.patchConfig(patch),
       setScene: (scene) => this.setScene(scene),
       toggleMute: () => this.toggleMute(),
@@ -234,6 +225,12 @@ export class StageRuntime {
     return { mountedModules: Array.from(this.mounted), moduleErrors: { ...this.moduleErrors }, parkedSlots: parked, motionClock: this.clock.getDiagnostics(), activeCascadeId: this.lastCascadeId, scene: this.state.config.scene };
   }
 
+  private refreshModule(id: string): void {
+    if (this.disposed || !this.mounted.has(id)) return;
+    const mod = this.modules.find((m) => m.id === id);
+    if (mod) { try { mod.update(this.runtimeCtx); } catch {} }
+  }
+
   teardownAll(): void {
     this.disposed = true;
     cancelStageWrites(this.runtimeCtx);
@@ -242,15 +239,12 @@ export class StageRuntime {
     this.win.removeEventListener('popstate', this.onNavigationChange);
     this.win.removeEventListener('hashchange', this.onNavigationChange);
     this.unsubPolarity?.(); this.unsubPolarity = null;
-    if (this.moTimer !== null) { clearTimeout(this.moTimer); this.moTimer = null; }
     this.sharedMO?.disconnect(); this.sharedMO = null;
     this.cardRO?.disconnect(); this.cardRO = null;
     if (this.resizeRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.resizeRaf);
     this.resizeRaf = null; this.observedCard = null; this.observedParent = null;
     for (const mod of this.modules) { if (this.mounted.has(mod.id)) { try { mod.dispose(); } catch {} } }
-    this.mounted.clear();
-    this.floating.dispose();
-    this.toastCtrl.dispose();
+    this.mounted.clear(); this.floating.dispose(); this.toastCtrl.dispose();
     this.hostHandles.themeHandle?.dispose(); this.hostHandles.themeHandle = null; this.hostHandles.lastThemeHash = '';
     this.hostHandles.domTranslator?.dispose(); this.hostHandles.domTranslator = null;
     this.clock.dispose();
@@ -260,30 +254,27 @@ export class StageRuntime {
 
   private emitCascadeIfChanged(): void {
     const cid = resolveActiveConversationId(this.doc, this.win, this.anchors);
-    if (cid !== this.lastCascadeId) {
-      this.lastCascadeId = cid;
-      this.bridge.emit?.({ event: 'activeCascade', type: 'activeCascade', cid });
-    }
+    if (cid !== this.lastCascadeId) { this.lastCascadeId = cid; this.bridge.emit?.({ event: 'activeCascade', type: 'activeCascade', cid }); }
   }
 
   private syncSharedObservers(): void {
     const needRemount = this.modules.some((m) => this.mounted.has(m.id) && typeof m.onRemountCheck === 'function');
     if (!needRemount || !this.doc.body) { this.sharedMO?.disconnect(); this.sharedMO = null; }
     else if (!this.sharedMO) {
-      this.sharedMO = new MutationObserver((records) => {
-        if (this.moTimer !== null || !records.some((r) => !isOasisInternalNode(r.target))) return;
-        this.moTimer = setTimeout(() => { this.moTimer = null; if (!this.disposed) this.runRemountPass(); }, 48);
+      this.sharedMO = createDebouncedHostObserver(this.doc.body, {
+        isInternal: isOasisInternalNode,
+        hasObstruction: hasComposerObstructionMutation,
+        onFlush: () => { if (!this.disposed) this.runRemountPass(); },
       });
-      this.sharedMO.observe(this.doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-state', 'aria-hidden'] });
     }
     this.ensureCardResizeObserver();
   }
 
   private runRemountPass(): void {
-    this.emitCascadeIfChanged(); this.ensureCardResizeObserver(); this.reportNativeAppearance();
-    const nextLang = resolveStageEffectiveLocale(this.state.config.locale.locale, this.doc, this.win, Boolean(this.hostHandles.domTranslator));
-    if (nextLang !== this.lastEffectiveLang) { this.lastEffectiveLang = nextLang; syncHostThemeAndLocale(this.doc, this.state, this.parsedOverlay, this.hostHandles, this.win, this.i18n); }
-    for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onRemountCheck?.(this.runtimeCtx); } catch {} }
+    this.emitCascadeIfChanged();
+    this.ensureCardResizeObserver();
+    const obstructionChanged = this.sharedMO?.consumeObstructionFlag() ?? false;
+    for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onRemountCheck?.(this.runtimeCtx, { obstructionChanged }); } catch {} }
   }
 
   private reportNativeAppearance(): void {

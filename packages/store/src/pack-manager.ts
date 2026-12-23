@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import {
-  AnyPackSchema, assertPackJsonByteLimit, EntityPackSchema, getOasisPaths, isSafePackId,
-  PACK_MAX_ASSET_BYTES, PACK_MAX_JSON_BYTES, RulesPackSchema, ScenePackSchema, SoundPackSchema, ThemePackSchema,
+  AnyPackSchema, assertPackJsonByteLimit, getOasisPaths, isSafePackId,
+  PACK_MAX_ASSET_BYTES, PACK_MAX_JSON_BYTES,
   type AnyPack, type EntityPack, type LoadedPackSummary, type OasisPathEnv, type PackKind,
   type RulesPack, type ScenePack, type SoundPack, type ThemePack,
 } from '@agy-oasis/protocol';
@@ -12,67 +12,18 @@ import {
 import type { OasisDb } from './oasis-db.js';
 import type { SettingsStore } from './settings-store.js';
 import {
+  ALL_PACK_KINDS, dirStamp, fileStamp, IMAGE_MIME_BY_EXT, MAX_PACKS_PER_KIND, PACK_DIR_AND_FILENAME,
+  PACK_RELOAD_THROTTLE_MS, PACK_TOGGLE_DB_KEY, parsePackByKind, validatePackAssetPaths, type LoadedPackEntry,
+} from './pack-validation.js';
+import {
   detectDefaultPrismPetAssetsDir, importPrismPetSpritesIntoDir,
   type PrismPetImportOptions, type PrismPetImportResult,
 } from './prismpet-importer.js';
 
 export { detectDefaultPrismPetAssetsDir };
-export type { EntityPack, SoundPack, ThemePack, ScenePack, RulesPack, PrismPetImportOptions, PrismPetImportResult };
-
-const MAX_PACKS_PER_KIND = 50;
-const PACK_TOGGLE_DB_KEY = 'pack_toggle_state_v1';
-const IMAGE_MIME_BY_EXT: Readonly<Record<string, string>> = {
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.gif': 'image/gif',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
+export type {
+  EntityPack, SoundPack, ThemePack, ScenePack, RulesPack, LoadedPackEntry, PrismPetImportOptions, PrismPetImportResult,
 };
-
-const PACK_DIR_AND_FILENAME: Record<PackKind, { subDir: string; manifestName: string }> = {
-  entity: { subDir: 'entities', manifestName: 'entity.pack.json' },
-  sound: { subDir: 'sounds', manifestName: 'sound.pack.json' },
-  theme: { subDir: 'themes', manifestName: 'theme.pack.json' },
-  scene: { subDir: 'scenes', manifestName: 'scene.pack.json' },
-  rules: { subDir: 'rules', manifestName: 'rules.pack.json' },
-};
-export interface LoadedPackEntry<T extends AnyPack = AnyPack> { summary: LoadedPackSummary; pack: T | null; rootDir: string; stamp: string; }
-function fileStamp(filePath: string): string | null {
-  try { const st = lstatSync(filePath); return st.isFile() && !st.isSymbolicLink() ? `${st.mtimeMs}:${st.size}` : null; } catch { return null; }
-}
-
-function validatePackAssetPaths(pack: AnyPack, packRootDir: string): string[] {
-  const errors: string[] = [];
-  const checkAsset = (relPath: string, label: string): void => {
-    try {
-      const resolved = resolveConfinedPath(packRootDir, relPath, { mustExist: true, allowSymlink: false });
-      const st = lstatSync(resolved);
-      if (!st.isFile() || st.isSymbolicLink()) errors.push(`${label}: not a regular file (${relPath})`);
-      else if (st.size > PACK_MAX_ASSET_BYTES) errors.push(`${label}: exceeds ${PACK_MAX_ASSET_BYTES} bytes (${relPath})`);
-    } catch (err) {
-      errors.push(`${label}: ${(err as Error).message}`);
-    }
-  };
-  if (pack.kind === 'entity') {
-    for (const [stateName, anim] of Object.entries(pack.states)) checkAsset(anim.sprite, `states.${stateName}.sprite`);
-  } else if (pack.kind === 'sound' && pack.samples) {
-    for (const [slot, entry] of Object.entries(pack.samples)) checkAsset(entry.file, `samples.${slot}.file`);
-  } else if (pack.kind === 'theme' && pack.customCssFile) {
-    checkAsset(pack.customCssFile, 'customCssFile');
-  }
-  return errors;
-}
-
-function parseByKind(kind: PackKind, raw: unknown) {
-  switch (kind) {
-    case 'entity': return EntityPackSchema.safeParse(raw);
-    case 'sound': return SoundPackSchema.safeParse(raw);
-    case 'theme': return ThemePackSchema.safeParse(raw);
-    case 'scene': return ScenePackSchema.safeParse(raw);
-    case 'rules': return RulesPackSchema.safeParse(raw);
-  }
-}
 
 export interface PackManagerOptions { packsDir?: string; env?: OasisPathEnv; db?: OasisDb | null; settingsStore?: SettingsStore | null; }
 
@@ -82,6 +33,7 @@ export class PackManager {
   private readonly settingsStore: SettingsStore | null;
   private readonly cache = new Map<string, LoadedPackEntry>();
   private readonly enabledState = new Map<string, boolean>();
+  private readonly kindScanState = new Map<PackKind, { tsMs: number; dirStamp: string }>();
 
   constructor(options: PackManagerOptions = {}) {
     this.packsDir = options.packsDir ? resolve(options.packsDir) : getOasisPaths(options.env).packsDir;
@@ -108,21 +60,52 @@ export class PackManager {
   kindDir(kind: PackKind): string { return join(this.packsDir, PACK_DIR_AND_FILENAME[kind].subDir); }
   isPackEnabled(packId: string): boolean { return this.enabledState.get(packId) ?? true; }
   getEnabledPackMap(): Record<string, boolean> { return Object.fromEntries(this.enabledState.entries()); }
+
   togglePack(packId: string, enabled: boolean): { ok: boolean; id: string; enabled: boolean } {
     if (!isSafePackId(packId)) throw Object.assign(new Error(`Invalid pack id: ${packId}`), { code: 'INVALID_PACK_ID' });
     const next = Boolean(enabled);
     this.enabledState.set(packId, next);
     this.db?.setSetting(PACK_TOGGLE_DB_KEY, Object.fromEntries(this.enabledState.entries()));
     this.settingsStore?.updateConfig({ enabledPackIds: { [packId]: next } });
+    this.invalidateCache();
     return { ok: true, id: packId, enabled: next };
   }
 
-  reloadIfChanged(kinds: readonly PackKind[] = ['entity', 'sound', 'theme', 'scene', 'rules']): LoadedPackSummary[] {
+  invalidateCache(kinds: readonly PackKind[] = ALL_PACK_KINDS): void {
+    for (const kind of kinds) this.kindScanState.delete(kind);
+  }
+
+  reloadIfChanged(
+    kinds: readonly PackKind[] = ALL_PACK_KINDS,
+    opts?: { minIntervalMs?: number; force?: boolean },
+  ): LoadedPackSummary[] {
+    const minIntervalMs = opts?.force ? 0 : (opts?.minIntervalMs ?? 0);
+    const nowMs = Date.now();
+    const kindsToScan: PackKind[] = [];
+    const scannedStamps = new Map<PackKind, string>();
+    for (const kind of kinds) {
+      const currentStamp = dirStamp(this.kindDir(kind));
+      const prev = this.kindScanState.get(kind);
+      if (minIntervalMs > 0 && prev && prev.dirStamp === currentStamp && nowMs - prev.tsMs < minIntervalMs) {
+        continue;
+      }
+      kindsToScan.push(kind);
+      scannedStamps.set(kind, currentStamp);
+    }
+    if (kindsToScan.length === 0) {
+      const out: LoadedPackSummary[] = [];
+      for (const entry of this.cache.values()) {
+        if (kinds.includes(entry.summary.kind)) out.push(entry.summary);
+      }
+      return out;
+    }
+
     this.hydrateToggleState();
     const activeKeys = new Set<string>();
     const results: LoadedPackSummary[] = [];
 
-    for (const kind of kinds) {
+    for (const kind of kindsToScan) {
+      this.kindScanState.set(kind, { tsMs: nowMs, dirStamp: scannedStamps.get(kind) ?? 'missing' });
       const dir = this.kindDir(kind);
       if (!existsSync(dir)) continue;
       let entries;
@@ -164,11 +147,16 @@ export class PackManager {
       }
     }
 
-    const prefixes = kinds.map((k) => `${k}:`);
+    const prefixes = kindsToScan.map((k) => `${k}:`);
     for (const key of this.cache.keys()) {
       if (prefixes.some((p) => key.startsWith(p)) && !activeKeys.has(key)) this.cache.delete(key);
     }
-    return results;
+    if (kindsToScan.length === kinds.length) return results;
+    const out: LoadedPackSummary[] = [];
+    for (const entry of this.cache.values()) {
+      if (kinds.includes(entry.summary.kind)) out.push(entry.summary);
+    }
+    return out;
   }
 
   private loadSinglePack(kind: PackKind, manifestPath: string, rootDir: string, fallbackId: string, stamp: string): LoadedPackEntry {
@@ -176,7 +164,7 @@ export class PackManager {
     try {
       const rawBuf = readFileNoFollow(manifestPath, { maxBytes: PACK_MAX_JSON_BYTES, rootDir: this.packsDir });
       assertPackJsonByteLimit(rawBuf);
-      const validated = parseByKind(kind, JSON.parse(rawBuf.toString('utf8')));
+      const validated = parsePackByKind(kind, JSON.parse(rawBuf.toString('utf8')));
       if (!validated.success) {
         const errors = validated.error.issues.map((i) => `${i.path.join('.') || 'root'}: ${i.message}`);
         return { rootDir, stamp, pack: null, summary: { id: fallbackId, kind, name: fallbackId, version: '0.0.0', sourcePath: manifestPath, mtimeMs, valid: false, errors } };
@@ -193,7 +181,7 @@ export class PackManager {
   }
 
   listSummaries(kind?: PackKind): LoadedPackSummary[] {
-    this.reloadIfChanged(kind ? [kind] : undefined);
+    this.reloadIfChanged(kind ? [kind] : undefined, { minIntervalMs: PACK_RELOAD_THROTTLE_MS });
     const out: LoadedPackSummary[] = [];
     for (const entry of this.cache.values()) {
       if (!kind || entry.summary.kind === kind) out.push(entry.summary);
@@ -202,7 +190,7 @@ export class PackManager {
   }
 
   listLoadedEntries(kind?: PackKind): LoadedPackEntry[] {
-    this.reloadIfChanged(kind ? [kind] : undefined);
+    this.reloadIfChanged(kind ? [kind] : undefined, { minIntervalMs: PACK_RELOAD_THROTTLE_MS });
     const out: LoadedPackEntry[] = [];
     for (const entry of this.cache.values()) {
       if (!kind || entry.summary.kind === kind) out.push(entry);
@@ -211,7 +199,7 @@ export class PackManager {
   }
 
   getPack<T extends AnyPack = AnyPack>(kind: T['kind'], id: string, opts?: { skipReload?: boolean }): { pack: T; rootDir: string } | null {
-    if (!opts?.skipReload) this.reloadIfChanged([kind]);
+    if (!opts?.skipReload) this.reloadIfChanged([kind], { minIntervalMs: PACK_RELOAD_THROTTLE_MS });
     for (const entry of this.cache.values()) {
       if (entry.summary.kind === kind && entry.summary.id === id && entry.pack) {
         return { pack: entry.pack as T, rootDir: entry.rootDir };
@@ -221,7 +209,7 @@ export class PackManager {
   }
 
   getValidPacks<T extends AnyPack = AnyPack>(kind: T['kind']): T[] {
-    this.reloadIfChanged([kind]);
+    this.reloadIfChanged([kind], { minIntervalMs: PACK_RELOAD_THROTTLE_MS });
     const out: T[] = [];
     for (const entry of this.cache.values()) {
       if (entry.summary.kind === kind && entry.pack && this.isPackEnabled(entry.summary.id)) out.push(entry.pack as T);
@@ -242,7 +230,7 @@ export class PackManager {
   /** Safely resolves a pack asset path inside `~/.gemini/oasis/packs` with zero path traversal or symlink escape. */
   resolvePackAssetFile(packId: string, relPath: string, kind?: PackKind): string | null {
     if (!isSafePackId(packId)) return null;
-    const kinds: readonly PackKind[] = kind ? [kind] : ['entity', 'sound', 'theme', 'scene', 'rules'];
+    const kinds: readonly PackKind[] = kind ? [kind] : ALL_PACK_KINDS;
     for (const k of kinds) {
       const found = this.getPack(k, packId);
       if (found) return this.resolveAssetInRoot(found.rootDir, relPath);
@@ -303,7 +291,8 @@ export class PackManager {
     const manifestPath = join(packDir, PACK_DIR_AND_FILENAME[pack.kind].manifestName);
     assertPackJsonByteLimit(JSON.stringify(pack, null, 2));
     atomicWriteJson(manifestPath, pack, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
-    this.reloadIfChanged([pack.kind]);
+    this.invalidateCache([pack.kind]);
+    this.reloadIfChanged([pack.kind], { force: true });
     return { manifestPath, pack };
   }
 
@@ -316,14 +305,15 @@ export class PackManager {
       const st = lstatSync(target);
       if (st.isDirectory() || st.isFile()) {
         rmSync(target, { recursive: true, force: true });
-        this.reloadIfChanged([kind]);
+        this.invalidateCache([kind]);
+        this.reloadIfChanged([kind], { force: true });
         return true;
       }
       return false;
     } catch {
       try {
         const flat = resolveConfinedPath(dir, `${id}.pack.json`, { mustExist: true, allowSymlink: false });
-        if (lstatSync(flat).isFile()) { rmSync(flat, { force: true }); this.reloadIfChanged([kind]); return true; }
+        if (lstatSync(flat).isFile()) { rmSync(flat, { force: true }); this.invalidateCache([kind]); this.reloadIfChanged([kind], { force: true }); return true; }
       } catch {}
       return false;
     }

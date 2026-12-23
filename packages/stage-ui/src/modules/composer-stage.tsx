@@ -1,46 +1,18 @@
 import { formatCompactTokens, isAudioSuppressed } from '@agy-oasis/protocol';
 import {
-  LIVING_STAGE_CSS, LivingStageEngine, OasisAudioEngine, PAD_X, PERIMETER_RING_CSS, PIANO_CANVAS_HEIGHT,
-  PIANO_KEYBED_TOP, PerimeterRingController, PianoVisualizerEngine, WebGLBorderBeamEngine,
-  isExtraStageMode, pianoPaletteFromThemeTokens, resolveCompanionSpeciesId, type VisualizerPulseEvent,
+  LivingStageEngine, OasisAudioEngine, PIANO_CANVAS_HEIGHT, PerimeterRingController,
+  PianoVisualizerEngine, WebGLBorderBeamEngine, isExtraStageMode, pianoPaletteFromThemeTokens,
+  resolveCompanionSpeciesId, type VisualizerPulseEvent,
 } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
-import { SHADOW_POLARITY_CSS, applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
+import { applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
 import { awaitingSound } from '../state-helpers.js';
-import type { StageHostModule, StageRuntimeContext, StageState } from '../types.js';
+import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
+import { STAGE_OVERLAY_CSS, isStageVisualSuppressed, needsAnyStageVisual } from './composer-stage-styles.js';
 import { resolveQuotaTone } from './sidebar-row-state.js';
 
-const STAGE_OVERLAY_CSS = `
-${SHADOW_POLARITY_CSS}
-:host{position:absolute;pointer-events:none;overflow:visible;z-index:30}
-.oasis-stage-shell{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible}
-.oasis-beam-canvas{position:absolute;pointer-events:none;z-index:1}
-.oasis-ring-wrap{position:absolute;inset:-2px;z-index:1;pointer-events:none;overflow:visible;transition:opacity .16s ease}
-.oasis-piano-wrap{position:absolute;left:0;top:0;width:100%;height:0;overflow:visible;z-index:2;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
-.oasis-piano-canvas{position:absolute;left:0;bottom:0;display:block;pointer-events:none}
-.oasis-piano-canvas[data-interactive="1"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(${PIANO_KEYBED_TOP}px var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
-.oasis-piano-canvas[data-interactive="runner"]{pointer-events:auto;cursor:pointer;touch-action:none;clip-path:inset(0 var(--oasis-piano-pad,${PAD_X}px) 0 var(--oasis-piano-pad,${PAD_X}px))}
-.oasis-piano-canvas[data-borderless="1"]{background:transparent;border:0;box-shadow:none;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 4%,#000 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 10%,#000 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,#000 4%,#000 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 10%,#000 100%);mask-composite:intersect}
-.oasis-living-wrap{position:absolute;left:0;top:0;width:100%;height:0;z-index:4;overflow:visible;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
-.oasis-stage-shell[data-yielded="1"] .oasis-piano-wrap,.oasis-stage-shell[data-yielded="1"] .oasis-living-wrap{opacity:0!important;transform:translateY(6px);pointer-events:none!important}
-.oasis-stage-shell[data-yielded="1"] .oasis-piano-canvas{pointer-events:none!important}
-.oasis-stage-shell[data-yielded="1"] .oasis-ring-wrap{opacity:.2}
-${PERIMETER_RING_CSS}
-${LIVING_STAGE_CSS}
-`;
-
-export const isStageVisualSuppressed = (s: StageState): boolean => Boolean(s.config.sensory.autoMuteOnMirror && s.isScreenMirrored);
-
-function needsAnyStageVisual(s: StageState): boolean {
-  const visSuppressed = isStageVisualSuppressed(s);
-  return (
-    s.config.theme.borderBeamEnabled ||
-    s.config.theme.perimeterRingEnabled ||
-    s.config.sensory.entityMode !== 'off' ||
-    (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || !isAudioSuppressed(s.config.sensory)))
-  );
-}
+export { isStageVisualSuppressed };
 
 export function createComposerStageModule(
   registerPreviewer?: (ctrl: MelodyPreviewController | null) => void,
@@ -74,7 +46,8 @@ export function createComposerStageModule(
       if (lastCtx) syncYieldState(observedCard ?? lastCtx.anchors.findComposerCard(), lastCtx);
     },
     onPreviewStateChange: () => {
-      if (lastCtx) lastCtx.syncPartial({});
+      if (lastCtx?.refreshModule) lastCtx.refreshModule('scenePopover');
+      else lastCtx?.syncPartial({});
     },
   });
 
@@ -101,7 +74,7 @@ export function createComposerStageModule(
     beamEngine.update({ width: lastCardW, height: lastCardH, radius: lastCardR });
   };
 
-  const alignOverlayToCard = (card: HTMLElement, ctx: StageRuntimeContext) => {
+  const alignOverlayToCard = (card: HTMLElement, ctx: StageRuntimeContext, checkYield = false) => {
     if (!mountHandle) return;
     const parent = ctx.anchors.findUnclippedOverlayHost(card);
     if (ctx.win.getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
@@ -123,7 +96,8 @@ export function createComposerStageModule(
 
     const dpr = Math.min(2, ctx.win.devicePixelRatio || 1);
     const alignKey = `${top}|${left}|${w}|${h}|${r}|${dpr}`;
-    if (alignKey !== lastAlignKey) {
+    const moved = alignKey !== lastAlignKey;
+    if (moved) {
       lastAlignKey = alignKey;
       const padX = Math.max(18, Math.round(r + 4));
       mountHandle.host.style.top = `${top}px`;
@@ -138,7 +112,7 @@ export function createComposerStageModule(
       livingStage?.resize(w, h);
       syncBeamCanvasGeometry();
     }
-    syncYieldState(card, ctx);
+    if (moved || checkYield) syncYieldState(card, ctx);
   };
 
   const syncEngines = (ctx: StageRuntimeContext) => {
@@ -182,6 +156,7 @@ export function createComposerStageModule(
     });
 
     const wantBeam = s.config.theme.borderBeamEnabled && !visSuppressed;
+    shellEl?.setAttribute('data-beam-active', wantBeam && isWorking ? '1' : '0');
     if (wantBeam && beamCanvas && observedCard) {
       if (!beamEngine) {
         beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam');
@@ -207,7 +182,8 @@ export function createComposerStageModule(
         const used = s.activeConversation ? formatCompactTokens(s.activeConversation.context.totalTokens) : '0';
         const max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
         const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, themeSlug: effectiveThemeSlug, isDark, accentHex, pianoActive: pianoInteractive, mood: ringMood });
+        const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, pianoActive: pianoInteractive, mood: ringMood });
       }
     }
 
@@ -297,7 +273,7 @@ export function createComposerStageModule(
         livingStage?.setTypingGaze(xRatio);
       },
     });
-    alignOverlayToCard(card, ctx);
+    alignOverlayToCard(card, ctx, true);
     syncEngines(ctx);
   };
 
@@ -308,7 +284,7 @@ export function createComposerStageModule(
     getProgress: () => inputCtrl.getProgress(),
   };
 
-  const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean) => {
+  const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean, checkYield = false) => {
     lastCtx = ctx;
     if (!card) { teardownStageDom(); return; }
     if (!mountHandle || !mountHandle.host.isConnected) { teardownStageDom(); lastCtx = ctx; mountDom(ctx); return; }
@@ -317,11 +293,11 @@ export function createComposerStageModule(
       pianoEngine?.setObserveTarget(card);
       beamEngine?.setObserveTarget(card);
       lastAlignKey = '';
-      alignOverlayToCard(card, ctx);
+      alignOverlayToCard(card, ctx, true);
       syncEngines(ctx);
       return;
     }
-    alignOverlayToCard(card, ctx);
+    alignOverlayToCard(card, ctx, checkYield);
     if (syncAll) syncEngines(ctx);
   };
 
@@ -330,8 +306,16 @@ export function createComposerStageModule(
     shouldEnable: needsAnyStageVisual,
     mount(ctx) { lastCtx = ctx; registerPreviewer?.(previewer); mountDom(ctx); },
     update(ctx) { syncCardMount(ctx.anchors.findComposerCard(), ctx, true); },
-    onCardResize(card, ctx) { syncCardMount(card, ctx, true); },
-    onRemountCheck(ctx) { syncCardMount(ctx.anchors.findComposerCard(), ctx, false); },
+    onCardResize(card, ctx) { syncCardMount(card, ctx, true, true); },
+    onRemountCheck(ctx, meta) {
+      lastCtx = ctx;
+      const card = ctx.anchors.findComposerCard();
+      if (card && card === observedCard && mountHandle?.host.isConnected) {
+        if (meta?.obstructionChanged) syncYieldState(card, ctx);
+        return;
+      }
+      syncCardMount(card, ctx, false, Boolean(meta?.obstructionChanged));
+    },
     onPulse(evt: VisualizerPulseEvent, ctx) {
       const s = ctx.getState();
       audioEngine?.triggerPulse(evt, s.config.sensory.pianoMode, (s.activeConversation?.context.usagePct ?? 10) / 100);

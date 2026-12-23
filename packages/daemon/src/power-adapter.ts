@@ -1,12 +1,43 @@
-import { existsSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
-import { parse, resolve as resolvePath } from 'node:path';
+import { parse, resolve as resolvePath, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ExternalAgentsConfig } from '@agy-oasis/protocol';
 import type { OasisDb, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
 import type { DevToolsTarget, WslRelayAdapter } from '@agy-oasis/host-bridge';
 import type { ExternalAgentAdapter } from './mcp-tool-defs.js';
+
+export function assertExternalAgentAllowed(
+  extCfg: ExternalAgentsConfig,
+  rawBackend?: string,
+  resolvedKind?: string,
+): void {
+  if (!extCfg.enabled) {
+    throw Object.assign(new Error('External agents are disabled in Oasis settings.'), { code: 'EXTERNAL_AGENTS_DISABLED' });
+  }
+  const norm = (rawBackend ?? '').trim().toLowerCase().split('::', 1)[0] ?? '';
+  const kind = resolvedKind || (
+    norm === 'codex' || norm.startsWith('codex-') ? 'codex' :
+    norm === 'claude' || norm.startsWith('claude-') ? 'claude' :
+    norm === 'custom-api' || norm.startsWith('api-') || norm.startsWith('api:') ? 'custom-api' :
+    norm === 'companion' || norm.startsWith('companion-') ? 'companion-adapter' :
+    ''
+  );
+  if (kind === 'codex' && !extCfg.codexEnabled) {
+    throw Object.assign(new Error('Codex external agent backend is disabled in Oasis settings.'), { code: 'EXTERNAL_BACKEND_DISABLED' });
+  }
+  if (kind === 'claude' && !extCfg.claudeEnabled) {
+    throw Object.assign(new Error('Claude external agent backend is disabled in Oasis settings.'), { code: 'EXTERNAL_BACKEND_DISABLED' });
+  }
+  if (kind === 'custom-api' && !extCfg.customApiEnabled) {
+    throw Object.assign(new Error('Custom API external agent backend is disabled in Oasis settings.'), { code: 'EXTERNAL_BACKEND_DISABLED' });
+  }
+  if (kind === 'companion-adapter' && !extCfg.companionAdaptersEnabled) {
+    throw Object.assign(new Error('Companion external agent adapters are disabled in Oasis settings.'), { code: 'EXTERNAL_BACKEND_DISABLED' });
+  }
+}
 
 export function createExternalAgentAdapter(
   power: PowerServices,
@@ -33,6 +64,8 @@ export function createExternalAgentAdapter(
       const cfg = settings.getConfig();
       orch.syncApiProviders(cfg.ai.providers);
       const target = typeof args.target === 'string' ? args.target : undefined;
+      const resolved = orch.resolveBackend(target).backend;
+      assertExternalAgentAllowed(cfg.externalAgents, target, resolved?.kind);
       const res = await orch.ask({
         target,
         prompt: String(args.prompt ?? ''),
@@ -60,9 +93,12 @@ export function createExternalAgentAdapter(
         });
         return { ok: true, timedOut: waited.timedOut, worker: waited.workers[0] ?? orch.getWorker(sessionId) };
       }
+      const target = typeof args.target === 'string' && args.target ? args.target : undefined;
+      const resolved = orch.resolveBackend(target).backend;
+      assertExternalAgentAllowed(cfg.externalAgents, target, resolved?.kind);
       const rec = orch.runWorker({
         workerId: sessionId,
-        target: typeof args.target === 'string' && args.target ? args.target : undefined,
+        target,
         prompt: String(args.prompt ?? ''),
         cwd: typeof args.cwd === 'string' && args.cwd ? args.cwd : process.cwd(),
         ownerConversationId: typeof args.conversationId === 'string' ? args.conversationId : undefined,
@@ -184,15 +220,36 @@ export function uriToFsPath(uri: string): string {
   try { return fileURLToPath(uri); } catch { return uri; }
 }
 
-const HOME_DIR_RESOLVED = resolvePath(homedir());
+const normFsPath = (p: string): string => (process.platform === 'win32' ? p.toLowerCase() : p);
 
-export function filterSafeWorkspaceRoots(raw: string[], max = 8): string[] {
-  const isSafe = (p: string): boolean => {
-    if (!p || !existsSync(p)) return false;
-    const norm = resolvePath(p);
-    return norm !== parse(norm).root && norm !== HOME_DIR_RESOLVED;
-  };
-  return [...new Set(raw.filter(isSafe))].slice(0, max);
+function resolveCanonicalHome(): string {
+  const raw = homedir();
+  try { return realpathSync.native(raw); } catch { return resolvePath(raw); }
+}
+
+export function filterSafeWorkspaceRoots(raw: string[], max = 8, homeOverride?: string): string[] {
+  const homeReal = homeOverride
+    ? (() => { try { return realpathSync.native(homeOverride); } catch { return resolvePath(homeOverride); } })()
+    : resolveCanonicalHome();
+  const homeNorm = normFsPath(homeReal);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const candidate of raw) {
+    if (!candidate || candidate.includes('\0')) continue;
+    let canonical: string;
+    try { canonical = realpathSync.native(candidate); } catch { continue; }
+    const norm = normFsPath(canonical);
+    const rootPrefix = norm.endsWith(sep) ? norm : `${norm}${sep}`;
+    if (norm === normFsPath(parse(canonical).root) || norm === homeNorm || homeNorm.startsWith(rootPrefix)) {
+      continue;
+    }
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      out.push(canonical);
+      if (out.length >= max) break;
+    }
+  }
+  return out;
 }
 
 export function proxyConfigFingerprint(p: {

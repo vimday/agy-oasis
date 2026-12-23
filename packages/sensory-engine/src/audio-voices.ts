@@ -1,5 +1,5 @@
 import { GRAND_WHITE_MIDI } from './piano-palettes.js';
-import type { AcousticTimbre, HarmonicScaleId } from './types.js';
+import type { AcousticTimbre, HarmonicScaleId, NativeMidiNoteTuple, VisualizerPulseEvent } from './types.js';
 
 export const HARMONIC_SCALES: Readonly<Record<HarmonicScaleId, readonly number[]>> = Object.freeze({
   chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -18,7 +18,30 @@ export interface ActiveVoice {
   stop: (nowSec: number) => void;
 }
 
+export type VoiceReleaseFn = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...gains: GainNode[]) => void;
+
 export type WebAudioTimbre = Exclude<AcousticTimbre, 'off' | 'grand' | 'native-grand'>;
+
+export function clampAudioVolume(raw: unknown): number {
+  const n = Number(raw);
+  return Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0.85));
+}
+
+export function clampAudioIntensity(raw: unknown): number {
+  const n = Number(raw);
+  return Math.max(0.25, Math.min(1.0, Number.isFinite(n) && n > 0 ? n : 0.9));
+}
+
+export function computeRapidVelScale(dtMs: number, floor = 0.58): number {
+  return dtMs > 0 && dtMs < 75 ? floor + (1 - floor) * (dtMs / 75) : 1.0;
+}
+
+function stopGainSmoothly(gain: GainNode, nowSec: number, rampSec: number): void {
+  gain.gain.cancelScheduledValues(nowSec);
+  const cur = gain.gain.value;
+  gain.gain.setValueAtTime(Math.max(0.0001, Number.isFinite(cur) && cur > 0 ? cur : 0.0001), nowSec);
+  gain.gain.linearRampToValueAtTime(0.0001, nowSec + rampSec);
+}
 
 export function midiToHz(midi: number): number {
   return 440.0 * Math.pow(2.0, (midi - 69.0) / 12.0);
@@ -69,7 +92,7 @@ export function synthFeltVoice(
   midi: number,
   vel: number,
   dur: number,
-  onRelease: (voice: ActiveVoice, osc: AudioScheduledSourceNode, gain: GainNode) => void,
+  onRelease: VoiceReleaseFn,
 ): void {
   const freq = midiToHz(Math.max(40, Math.min(96, midi)));
   const oscBody = ac.createOscillator();
@@ -108,9 +131,7 @@ export function synthFeltVoice(
   const voice: ActiveVoice = {
     stop: (nowSec) => {
       try {
-        voiceGain.gain.cancelScheduledValues(nowSec);
-        voiceGain.gain.setValueAtTime(Math.max(0.0001, voiceGain.gain.value || 0.015), nowSec);
-        voiceGain.gain.linearRampToValueAtTime(0.0001, nowSec + 0.016);
+        stopGainSmoothly(voiceGain, nowSec, 0.016);
         oscBody.stop(nowSec + 0.02);
         oscHarm.stop(nowSec + 0.02);
       } catch {}
@@ -130,7 +151,7 @@ export function synthKalimbaVoice(
   midi: number,
   vel: number,
   dur: number,
-  onRelease: (voice: ActiveVoice, osc: AudioScheduledSourceNode, gain: GainNode) => void,
+  onRelease: VoiceReleaseFn,
 ): void {
   const freq = midiToHz(Math.max(52, Math.min(96, midi)));
   const oscFund = ac.createOscillator();
@@ -158,8 +179,7 @@ export function synthKalimbaVoice(
   const voice: ActiveVoice = {
     stop: (nowSec) => {
       try {
-        voiceGain.gain.cancelScheduledValues(nowSec);
-        voiceGain.gain.linearRampToValueAtTime(0.0001, nowSec + 0.014);
+        stopGainSmoothly(voiceGain, nowSec, 0.014);
         oscFund.stop(nowSec + 0.018);
         oscTine.stop(nowSec + 0.018);
       } catch {}
@@ -179,7 +199,7 @@ export function synthTactileVoice(
   t0: number,
   midi: number,
   vel: number,
-  onRelease: (voice: ActiveVoice, osc: AudioScheduledSourceNode, gain: GainNode) => void,
+  onRelease: VoiceReleaseFn,
 ): void {
   const jitter = 1 + ((midi % 12) - 6) / 60;
   const thock = ac.createOscillator();
@@ -211,12 +231,14 @@ export function synthTactileVoice(
   const voice: ActiveVoice = {
     stop: (nowSec) => {
       try {
-        thock.stop(nowSec + 0.008);
-        clickSrc.stop(nowSec + 0.008);
+        stopGainSmoothly(thockGain, nowSec, 0.008);
+        stopGainSmoothly(clickGain, nowSec, 0.008);
+        thock.stop(nowSec + 0.01);
+        clickSrc.stop(nowSec + 0.01);
       } catch {}
     },
   };
-  onRelease(voice, thock, thockGain);
+  onRelease(voice, thock, thockGain, clickGain);
   thock.start(t0);
   clickSrc.start(t0);
   thock.stop(t0 + 0.042);
@@ -231,7 +253,7 @@ export function synthRainVoice(
   midi: number,
   vel: number,
   dur: number,
-  onRelease: (voice: ActiveVoice, osc: AudioScheduledSourceNode, gain: GainNode) => void,
+  onRelease: VoiceReleaseFn,
 ): void {
   const freq = midiToHz(Math.max(58, Math.min(96, midi)));
   const drop = ac.createOscillator();
@@ -264,16 +286,38 @@ export function synthRainVoice(
   const voice: ActiveVoice = {
     stop: (nowSec) => {
       try {
-        dropGain.gain.cancelScheduledValues(nowSec);
-        dropGain.gain.linearRampToValueAtTime(0.0001, nowSec + 0.015);
+        stopGainSmoothly(dropGain, nowSec, 0.015);
+        stopGainSmoothly(mistGain, nowSec, 0.015);
         drop.stop(nowSec + 0.018);
         mist.stop(nowSec + 0.018);
       } catch {}
     },
   };
-  onRelease(voice, drop, dropGain);
+  onRelease(voice, drop, dropGain, mistGain);
   drop.start(t0);
   mist.start(t0);
   drop.stop(t0 + 0.3);
   mist.stop(t0 + 0.075);
+}
+
+export function buildNativeKeyNoteTuples(
+  evt: VisualizerPulseEvent, scale: HarmonicScaleId, intensity: number,
+): NativeMidiNoteTuple[] {
+  const xr = typeof evt.xRatio === 'number' ? evt.xRatio : 0.5;
+  if (evt.special === 'space') {
+    return [
+      [quantizeMidiToScale(48, scale, 36, 95), Math.round(58 * intensity), 0, 740],
+      [quantizeMidiToScale(55, scale, 36, 95), Math.round(56 * intensity), 14, 720],
+      [quantizeMidiToScale(64, scale, 36, 95), Math.round(62 * intensity), 28, 760],
+    ];
+  }
+  if (evt.special === 'backspace') {
+    const bMidi = typeof evt.midi === 'number' ? quantizeMidiToScale(evt.midi, scale, 36, 95) : ratioToMidi(xr, false, scale);
+    return [
+      [bMidi, Math.round(64 * intensity), 0, 440],
+      [Math.max(36, bMidi - 2), Math.round(50 * intensity), 28, 440],
+    ];
+  }
+  const midi = typeof evt.midi === 'number' ? quantizeMidiToScale(evt.midi, scale, 21, 108) : ratioToMidi(xr, Boolean(evt.isBlack), scale);
+  return [[midi, Math.max(22, Math.min(114, Math.round(92 * intensity))), 0, 780]];
 }

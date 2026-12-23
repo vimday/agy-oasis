@@ -5,8 +5,10 @@ import {
   DEFAULT_PROXY_BYPASS,
   normalizeProxyBypass,
   type PowerServices,
+  type ProxyFetchOptions,
   type ProxyProbeResult,
 } from '@agy-oasis/power-services';
+import type { UpdateFetchFn } from '../update-checker.js';
 
 export const PROXY_PASSWORD_VAULT_TARGET = 'agy-oasis-secret:proxy-password';
 
@@ -27,11 +29,15 @@ export function formatProxyOrigin(cfg: Pick<ProxyConfig, 'mode' | 'host' | 'port
   return `${cfg.mode}://${host}:${cfg.port}`;
 }
 
+function encodeProxyCredential(raw: string): string {
+  return encodeURIComponent(raw).replaceAll("'", '%27');
+}
+
 export function buildAuthenticatedProxyUrl(cfg: ProxyConfig, password = ''): string {
   if (!isProxyConfigured(cfg)) return '';
   const host = cfg.host.includes(':') && !cfg.host.startsWith('[') ? `[${cfg.host}]` : cfg.host;
-  const user = cfg.username ? encodeURIComponent(cfg.username) : '';
-  const pass = password ? encodeURIComponent(password) : '';
+  const user = cfg.username ? encodeProxyCredential(cfg.username) : '';
+  const pass = password ? encodeProxyCredential(password) : '';
   const auth = user || pass ? `${user}${pass ? `:${pass}` : ''}@` : '';
   return `${cfg.mode}://${auth}${host}:${cfg.port}`;
 }
@@ -147,13 +153,43 @@ export async function resolveProbeUrl(opts: {
   const coerced = coerceProxyUrlInput(raw);
   if (!coerced) throw Object.assign(new Error('Invalid proxy URL format.'), { status: 400 });
   const u = new URL(coerced);
+  const scheme = u.protocol.replace(':', '').toLowerCase();
+  const hostBare = u.hostname.replace(/^\[|\]$/g, '');
+  const port = u.port ? Number(u.port) : scheme === 'https' ? 443 : scheme.startsWith('socks5') ? 1080 : 80;
+  const matchesSavedEndpoint =
+    isProxyConfigured(cfg) &&
+    cfg.mode === scheme &&
+    cfg.host.toLowerCase() === hostBare.toLowerCase() &&
+    cfg.port === port;
+  const hostFmt = hostBare.includes(':') ? `[${hostBare}]` : hostBare;
+  const portSuffix = u.port ? `:${u.port}` : '';
   if (!u.username && !u.password) {
-    const user = opts.username !== undefined ? opts.username.trim() : (cfg.host === u.hostname.replace(/^\[|\]$/g, '') ? cfg.username : '');
-    const pass = opts.password || (user && user === cfg.username ? savedPass : '');
-    if (user) u.username = user;
-    if (pass) u.password = pass;
+    const user = opts.username !== undefined ? opts.username.trim() : (matchesSavedEndpoint ? cfg.username : '');
+    const pass = opts.password || (matchesSavedEndpoint && user && user === cfg.username ? savedPass : '');
+    const encUser = user ? encodeProxyCredential(user) : '';
+    const encPass = pass ? encodeProxyCredential(pass) : '';
+    const auth = encUser || encPass ? `${encUser}${encPass ? `:${encPass}` : ''}@` : '';
+    return `${scheme}://${auth}${hostFmt}${portSuffix}`;
   }
   return u.toString().replace(/\/$/, '');
+}
+
+export function createProxyUpdateFetch(power: PowerServices): UpdateFetchFn {
+  return (url, init) => {
+    const headers = init?.headers instanceof Headers
+      ? Object.fromEntries(init.headers.entries())
+      : Array.isArray(init?.headers)
+        ? Object.fromEntries(init.headers)
+        : (init?.headers as Record<string, string> | undefined);
+    const proxyInit: ProxyFetchOptions & { maxResponseBytes?: number } = {
+      method: init?.method,
+      headers,
+      signal: init?.signal ?? undefined,
+      timeoutMs: init?.timeoutMs,
+      maxResponseBytes: init?.maxResponseBytes,
+    };
+    return power.proxy.fetch(url, proxyInit);
+  };
 }
 
 export async function runProxyProbe(opts: {

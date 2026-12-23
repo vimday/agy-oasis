@@ -58,22 +58,22 @@ function detachSpawned<T extends { on?: (ev: string, fn: () => void) => unknown;
   return child;
 }
 
-function buildMacosOpenEnvFlags(spec: ReturnType<typeof proxySpecFromSettings>, clearWhenDisabled: boolean): string[] {
-  const keys = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'AGY_OASIS_PROXY_SPEC', 'NODE_USE_ENV_PROXY', 'GODEBUG'] as const;
+const MACOS_PROXY_ENV_KEYS = [
+  'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY',
+  'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy',
+  'NO_PROXY', 'no_proxy', 'NODE_USE_ENV_PROXY', 'AGY_OASIS_PROXY_SPEC',
+] as const;
+
+export function buildMacosOpenEnvFlags(spec: ReturnType<typeof proxySpecFromSettings>, clearWhenDisabled: boolean): string[] {
   if (!spec.enabled) {
-    if (!clearWhenDisabled) return spec.forceHttp1 ? ['--env', 'GODEBUG=http2client=0'] : [];
-    const out = keys.filter((k) => !(spec.forceHttp1 && k === 'GODEBUG')).flatMap((k) => ['--env', k]);
-    if (spec.forceHttp1) out.push('--env', 'GODEBUG=http2client=0');
-    return out;
+    if (!clearWhenDisabled) return spec.forceHttp1 ? ['--env', 'GODEBUG'] : [];
+    return [...MACOS_PROXY_ENV_KEYS, 'GODEBUG'].flatMap((k) => ['--env', k]);
   }
-  const pairs = [
-    `HTTP_PROXY=${spec.url}`, `HTTPS_PROXY=${spec.url}`, `ALL_PROXY=${spec.url}`, `GRPC_PROXY=${spec.url}`,
-    `http_proxy=${spec.url}`, `https_proxy=${spec.url}`, `all_proxy=${spec.url}`, `grpc_proxy=${spec.url}`,
-    `NO_PROXY=${spec.bypass}`, `no_proxy=${spec.bypass}`, 'NODE_USE_ENV_PROXY=1',
-    `AGY_OASIS_PROXY_SPEC=${spec.specKey}`,
-    ...(spec.forceHttp1 ? ['GODEBUG=http2client=0'] : []),
+  const activeKeys: string[] = [
+    ...MACOS_PROXY_ENV_KEYS,
+    ...(spec.forceHttp1 ? ['GODEBUG'] : []),
   ];
-  return pairs.flatMap((pair) => ['--env', pair]);
+  return activeKeys.flatMap((key) => ['--env', key]);
 }
 
 export function buildProxyRelaunchArgs(opts: ProxyRelaunchArgsOptions = {}): string[] {

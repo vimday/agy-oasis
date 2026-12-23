@@ -107,7 +107,7 @@ export async function evictPreviousSidecar(paths: OasisPaths, selfPid = process.
       req.end();
     });
     if (!acknowledged) continue;
-    const deadline = Date.now() + 450;
+    const deadline = Date.now() + 1500;
     while (Date.now() < deadline && readSidecar(path)?.pid === info.pid && isPidAlive(info.pid)) {
       await new Promise((r) => setTimeout(r, 45));
     }

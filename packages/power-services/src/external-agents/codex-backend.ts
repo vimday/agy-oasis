@@ -2,6 +2,14 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
+  BoundedLineReader,
+  BoundedTextCollector,
+  DEFAULT_WORKER_STDERR_BYTES,
+  MAX_WORKER_STDOUT_BYTES,
+  terminateChildProcess,
+  WORKER_SIGKILL_GRACE_MS,
+} from './process-limits.js';
+import {
   buildSanitizedWorkerEnv,
   clampWorkerPermission,
   isValidWorkerModel,
@@ -22,6 +30,8 @@ export interface CodexBackendOptions {
   env?: NodeJS.ProcessEnv;
   spawnFn?: typeof spawn;
   execFileFn?: (file: string, args: string[], opts: { timeout: number; encoding: BufferEncoding; env: NodeJS.ProcessEnv }) => Promise<{ stdout: string }>;
+  maxOutputBytes?: number;
+  killGraceMs?: number;
 }
 
 function mapPermissionToSandbox(permission: WorkerPermission): string {
@@ -75,6 +85,8 @@ export class CodexCliBackend implements WorkerBackend {
   private readonly env: NodeJS.ProcessEnv;
   private readonly spawnFn: typeof spawn;
   private readonly execFn: NonNullable<CodexBackendOptions['execFileFn']>;
+  private readonly maxOutputBytes: number;
+  private readonly killGraceMs: number;
 
   constructor(options: CodexBackendOptions = {}) {
     this.binPath = options.binPath ?? 'codex';
@@ -83,6 +95,8 @@ export class CodexCliBackend implements WorkerBackend {
     this.env = options.env ?? process.env;
     this.spawnFn = options.spawnFn ?? spawn;
     this.execFn = options.execFileFn ?? (execFileAsync as unknown as NonNullable<CodexBackendOptions['execFileFn']>);
+    this.maxOutputBytes = Math.min(options.maxOutputBytes ?? MAX_WORKER_STDOUT_BYTES, MAX_WORKER_STDOUT_BYTES);
+    this.killGraceMs = options.killGraceMs ?? WORKER_SIGKILL_GRACE_MS;
   }
 
   async probe(): Promise<WorkerProbeResult> {
@@ -115,75 +129,64 @@ export class CodexCliBackend implements WorkerBackend {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
         if (typeof child.pid === 'number' && child.pid > 0) request.onSpawn?.(child.pid);
-        let buf = '';
-        let stderr = '';
+        const stderrCollector = new BoundedTextCollector(Math.min(DEFAULT_WORKER_STDERR_BYTES, this.maxOutputBytes));
+        const textCollector = new BoundedTextCollector(this.maxOutputBytes);
         let sessionId = request.sessionId;
-        const textParts: string[] = [];
         let usage: WorkerRunResult['usage'];
+        let cancelTerminate: (() => void) | null = null;
 
         const onAbort = () => {
-          try {
-            child.kill();
-          } catch {
-            // ignore
-          }
+          cancelTerminate = terminateChildProcess(child, this.killGraceMs);
           reject(createAbortError(scoped.signal.reason));
         };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
 
-        child.stdout?.setEncoding('utf8');
-        child.stdout?.on('data', (chunk: string) => {
-          buf += chunk;
-          let idx = buf.indexOf('\n');
-          while (idx >= 0) {
-            const line = buf.slice(0, idx).trim();
-            buf = buf.slice(idx + 1);
-            if (line.startsWith('{')) {
-              try {
-                const ev = JSON.parse(line) as Record<string, unknown>;
-                if (typeof ev.thread_id === 'string') sessionId = ev.thread_id;
-                const item = ev.item as Record<string, unknown> | undefined;
-                if (ev.type === 'item.completed' && item?.type === 'agent_message' && typeof item.text === 'string') {
-                  textParts.push(item.text);
-                  request.onProgress?.({ phase: 'answering', delta: item.text, tsMs: Date.now() });
-                } else if (ev.type === 'item.started' && typeof item?.type === 'string') {
-                  request.onProgress?.({ phase: 'tool', toolName: item.type, tsMs: Date.now() });
-                } else if (ev.type === 'turn.completed' && ev.usage && typeof ev.usage === 'object') {
-                  const u = ev.usage as Record<string, number>;
-                  usage = {
-                    inputTokens: u.input_tokens ?? 0,
-                    outputTokens: u.output_tokens ?? 0,
-                    cacheReadTokens: u.cached_input_tokens ?? 0,
-                  };
-                }
-              } catch {
-                // ignore malformed json line
-              }
+        const reader = new BoundedLineReader((line) => {
+          if (!line.startsWith('{')) return;
+          try {
+            const ev = JSON.parse(line) as Record<string, unknown>;
+            if (typeof ev.thread_id === 'string') sessionId = ev.thread_id;
+            const item = ev.item as Record<string, unknown> | undefined;
+            if (ev.type === 'item.completed' && item?.type === 'agent_message' && typeof item.text === 'string') {
+              textCollector.append(item.text, '\n');
+              request.onProgress?.({ phase: 'answering', delta: item.text, tsMs: Date.now() });
+            } else if (ev.type === 'item.started' && typeof item?.type === 'string') {
+              request.onProgress?.({ phase: 'tool', toolName: item.type, tsMs: Date.now() });
+            } else if (ev.type === 'turn.completed' && ev.usage && typeof ev.usage === 'object') {
+              const u = ev.usage as Record<string, number>;
+              usage = {
+                inputTokens: u.input_tokens ?? 0,
+                outputTokens: u.output_tokens ?? 0,
+                cacheReadTokens: u.cached_input_tokens ?? 0,
+              };
             }
-            idx = buf.indexOf('\n');
+          } catch {
+            // ignore malformed json line
           }
-        });
+        }, this.maxOutputBytes);
+
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => reader.push(chunk));
         child.stderr?.setEncoding('utf8');
-        child.stderr?.on('data', (chunk: string) => {
-          if (stderr.length < 8192) stderr += chunk;
-        });
+        child.stderr?.on('data', (chunk: string) => stderrCollector.append(chunk));
         child.once('error', (err) => {
+          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           reject(err);
         });
         child.once('close', (code) => {
+          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
-          const text = textParts.join('\n').trim();
           resolve({
             ok: code === 0,
             backendId: this.id,
             kind: this.kind,
-            text,
+            text: textCollector.toString().trim(),
             sessionId,
             model: request.model || this.defaultModel || undefined,
             usage,
             durationMs: Date.now() - startedAt,
-            ...(code !== 0 ? { error: stderr.trim() || `Codex exited with code ${code}` } : {}),
+            ...(code !== 0 ? { error: stderrCollector.toString().trim() || `Codex exited with code ${code}` } : {}),
           });
         });
 

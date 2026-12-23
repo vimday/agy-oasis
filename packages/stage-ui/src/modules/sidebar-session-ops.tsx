@@ -70,7 +70,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         style: s.config.theme.sidebarBeamStyle === 'off' ? 'sweep' : s.config.theme.sidebarBeamStyle,
         palette: s.config.theme.borderBeamPalette,
         speedPct: Math.round(s.config.theme.borderBeamSpeed * 100),
-        quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
+        quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota), isDark: ctx.isDark(),
       });
     } else if (beamCtrl) {
       beamCtrl.dispose();

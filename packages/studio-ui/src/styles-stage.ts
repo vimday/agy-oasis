@@ -3,10 +3,10 @@ export const STAGE_STYLES = `
 .oasis-stage-controls { container: oasis-stage / inline-size; gap: 14px; }
 .oasis-stage-controls .oasis-seg button { flex: 1 0 auto; min-height: 30px; padding-inline: 11px; white-space: nowrap; overflow-wrap: normal; }
 .oasis-stage-scene { gap: 6px 10px; margin-block: 4px 0; }
-.oasis-stage-scene h3 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.025em; }
+.oasis-stage-scene h3 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
 .oasis-mode-state { margin-inline-end: auto; color: var(--oasis-fg3); font-size: 11px; }
 .oasis-stage-scene .oasis-btn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.oasis-stage-scene [data-reset-mode] { font-size: 11px; }
+.oasis-stage-scene [data-reset-mode] { font-size: 12px; }
 .oasis-stage-controls .oasis-stage-error {
   position: sticky; top: 6px; z-index: 2;
   background: var(--oasis-s1); color: var(--oasis-err);
@@ -14,7 +14,8 @@ export const STAGE_STYLES = `
 }
 .oasis-piano-toggle {
   font: inherit; letter-spacing: inherit; display: flex; gap: 6px; align-items: center;
-  border: 0; background: transparent; color: inherit; padding: 4px 0; cursor: pointer; scroll-margin-block: 18px;
+  border: 1px solid transparent; border-radius: var(--oasis-r-sm); background: transparent; color: inherit;
+  padding: 4px 6px 4px 2px; margin-inline-start: -2px; cursor: pointer; scroll-margin-block: 18px;
 }
 .oasis-piano-toggle svg { color: var(--oasis-fg3); transition: transform 140ms var(--oasis-ease); }
 .oasis-piano-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
@@ -23,11 +24,11 @@ export const STAGE_STYLES = `
 .oasis-stage-transport, .oasis-stage-performance {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px;
 }
-.oasis-stage-track { position: relative; width: fit-content; max-width: 100%; }
-.oasis-stage-track strong { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(16px, 3cqi, 23px); line-height: 1.26; letter-spacing: -.025em; font-weight: 580; }
+.oasis-stage-track { position: relative; width: fit-content; max-width: 100%; border-radius: var(--oasis-r-sm); }
+.oasis-stage-track strong { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(15px, 2.8cqi, 22px); line-height: 1.25; letter-spacing: -.025em; font-weight: 600; }
 .oasis-stage-track strong span { color: var(--oasis-accent); }
 .oasis-stage-track select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.oasis-stage-track:focus-within { outline: 2px solid var(--oasis-accent); outline-offset: 3px; border-radius: 3px; }
+.oasis-stage-track:focus-within { box-shadow: var(--oasis-focus-ring); }
 .oasis-stage-track:hover { color: var(--oasis-accent); }
 .oasis-btn.oasis-stage-listen { border-radius: var(--oasis-r-md); padding: 7px 14px; min-height: 34px; }
 .oasis-stage-strip { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
@@ -48,19 +49,7 @@ export const STAGE_STYLES = `
 [data-oasis-scheme="dark"] .oasis-stage-controls .oasis-piano-stage {
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.46), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="melodyhop"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="band"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="caustic"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="kintsugi"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="murmur"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="pendulum"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="chladni"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="origami"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="celestial"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="koi"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="arcade"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="ferro"],
-.oasis-stage-controls .oasis-piano-stage[data-visualizer="duel"] {
+.oasis-stage-controls .oasis-piano-stage[data-interactive="true"] {
   padding-top: 4px;
   background: radial-gradient(ellipse 76% 105% at 50% 0%, color-mix(in srgb, var(--oasis-accent) 9%, transparent), transparent 72%),
     linear-gradient(180deg, color-mix(in srgb, var(--oasis-s2) 48%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
@@ -85,19 +74,7 @@ export const STAGE_STYLES = `
 }
 .oasis-piano-stage canvas { display: block; max-width: 100%; }
 .oasis-piano-stage[data-keyboard="true"] canvas,
-.oasis-piano-stage[data-visualizer="melodyhop"] canvas,
-.oasis-piano-stage[data-visualizer="band"] canvas,
-.oasis-piano-stage[data-visualizer="caustic"] canvas,
-.oasis-piano-stage[data-visualizer="kintsugi"] canvas,
-.oasis-piano-stage[data-visualizer="murmur"] canvas,
-.oasis-piano-stage[data-visualizer="pendulum"] canvas,
-.oasis-piano-stage[data-visualizer="chladni"] canvas,
-.oasis-piano-stage[data-visualizer="origami"] canvas,
-.oasis-piano-stage[data-visualizer="celestial"] canvas,
-.oasis-piano-stage[data-visualizer="koi"] canvas,
-.oasis-piano-stage[data-visualizer="arcade"] canvas,
-.oasis-piano-stage[data-visualizer="ferro"] canvas,
-.oasis-piano-stage[data-visualizer="duel"] canvas { cursor: pointer; touch-action: none; }
+.oasis-piano-stage[data-interactive="true"] canvas { cursor: pointer; touch-action: none; }
 .oasis-stage-keys {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px 2px; padding: 6px;
@@ -109,7 +86,7 @@ export const STAGE_STYLES = `
   display: flex; align-items: end; justify-content: center; height: 64px;
   padding: 0 0 6px; border: 1px solid var(--oasis-b1); border-radius: 3px 3px 5px 5px;
   background: linear-gradient(180deg, var(--oasis-s2) 0%, var(--oasis-s1) 100%); color: var(--oasis-fg2);
-  font: 500 10.5px var(--oasis-mono); cursor: pointer;
+  font: 500 11px var(--oasis-mono); cursor: pointer;
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--oasis-fg) 8%, transparent);
   transition: transform 80ms ease, background-color 80ms ease;
 }
@@ -120,7 +97,6 @@ export const STAGE_STYLES = `
   background: linear-gradient(180deg, color-mix(in srgb, var(--oasis-fg) 82%, var(--oasis-s0)) 0%, color-mix(in srgb, var(--oasis-fg) 68%, var(--oasis-s0)) 100%);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.28);
 }
-.oasis-stage-keys button:focus-visible { outline: 2px solid var(--oasis-accent); outline-offset: -2px; }
 .oasis-stage-keys button[data-struck="true"], .oasis-stage-keys button:active {
   background: var(--oasis-accent); border-color: var(--oasis-accent); color: var(--oasis-accent-fg);
   transform: translateY(1.5px); box-shadow: none;
@@ -130,7 +106,7 @@ export const STAGE_STYLES = `
 .oasis-stage-options { border-top: 1px solid var(--oasis-b1); }
 .oasis-stage-options summary {
   list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding-top: 11px; color: var(--oasis-fg2); font-size: 12px; font-weight: 560; user-select: none;
+  padding-top: 11px; color: var(--oasis-fg2); font-size: 12px; font-weight: 500; user-select: none;
   transition: color 140ms var(--oasis-ease);
 }
 .oasis-stage-options summary::-webkit-details-marker { display: none; }
@@ -149,7 +125,7 @@ export const STAGE_STYLES = `
 }
 .oasis-stage-companions button {
   position: relative; align-items: center; justify-content: center; gap: 7px; padding: 12px 8px 10px;
-  text-align: center; font: 560 12px/1.25 var(--oasis-font);
+  text-align: center; font: 500 12px/1.25 var(--oasis-font);
   background: color-mix(in srgb, var(--oasis-fg) 2%, var(--oasis-s0));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-s1) 70%, transparent);
 }

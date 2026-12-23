@@ -65,8 +65,10 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
   private readonly socket: WebSocket;
   private readonly pending = new Map<number, PendingCall>();
   private readonly listeners = new Set<(event: CdpEvent) => void>();
+  private readonly closeListeners = new Set<() => void>();
   private nextId = 1;
   private closed = false;
+  private closeNotified = false;
   readonly endpoint: string;
 
   private constructor(endpoint: string, socket: WebSocket) {
@@ -106,9 +108,20 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
         entry.reject(new Error('CDP socket closed'));
         this.pending.delete(id);
       }
+      this.notifyClose();
     };
     socket.addEventListener('close', handleClose, { once: true });
     socket.addEventListener('error', handleClose, { once: true });
+  }
+
+  private notifyClose(): void {
+    if (this.closeNotified) return;
+    this.closeNotified = true;
+    const handlers = [...this.closeListeners];
+    this.closeListeners.clear();
+    for (const fn of handlers) {
+      try { fn(); } catch {}
+    }
   }
 
   static connect(endpoint: string, timeoutMs = 6000): Promise<CdpSession> {
@@ -123,6 +136,7 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
         } catch {}
         reject(new Error(`CDP connect timeout: ${endpoint}`));
       }, timeoutMs);
+      timer.unref?.();
 
       ws.addEventListener(
         'open',
@@ -158,6 +172,17 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
     };
   }
 
+  onClose(handler: () => void): () => void {
+    if (this.closed) {
+      try { handler(); } catch {}
+      return () => {};
+    }
+    this.closeListeners.add(handler);
+    return () => {
+      this.closeListeners.delete(handler);
+    };
+  }
+
   send(method: string, params: Record<string, unknown> = {}, timeoutMs = 10_000): Promise<unknown> {
     if (!this.isOpen()) return Promise.reject(new Error('CDP session is closed'));
     const id = this.nextId++;
@@ -166,6 +191,7 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
         this.pending.delete(id);
         reject(new Error(`CDP call timed out: ${method}`));
       }, timeoutMs);
+      timer.unref?.();
       this.pending.set(id, { resolve, reject, timer });
       try {
         this.socket.send(JSON.stringify({ id, method, params }));
@@ -185,6 +211,7 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
       entry.reject(new Error('CDP session closed'));
       this.pending.delete(id);
     }
+    this.notifyClose();
     try {
       this.socket.close();
     } catch {}

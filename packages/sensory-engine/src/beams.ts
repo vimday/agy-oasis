@@ -1,5 +1,6 @@
 export {
   BEAM_FRAG_SRC,
+  BEAM_MONOCHROME_LIGHT,
   BEAM_PALETTES,
   BEAM_QUOTA_PALETTES,
   BEAM_VERT_SRC,
@@ -10,6 +11,7 @@ export {
 } from './webgl-border-beam.js';
 
 export {
+  SIDEBAR_BEAM_MONOCHROME_LIGHT,
   SIDEBAR_BEAM_PALETTES,
   SIDEBAR_QUOTA_TONE_COLORS,
   SidebarBeamController,
@@ -19,7 +21,9 @@ export {
 
 export {
   PERIMETER_RING_CSS,
+  PERIMETER_TYPING_IDLE_MS,
   PerimeterRingController,
+  computeTopEdgeGlintPct,
   pointOnRoundedRect,
   resolvePerimeterStops,
   type PerimeterRingRenderState,

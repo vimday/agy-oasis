@@ -5,9 +5,10 @@ import type {
   AccountRecord,
   AccountScope,
   AccountStoreSnapshot,
+  DeferredSwitchState,
   PublicAccountRecord,
 } from './accounts/index.js';
-import { summarizeAccountQuota } from './accounts/index.js';
+import { normalizeDeferredSwitch, summarizeAccountQuota } from './accounts/index.js';
 import type { AiTaskCacheStore, LlmProviderConfig } from './ai-assist/index.js';
 import type { ExternalWorkerRecord, ExternalWorkerStatus, WakeupStoreAdapter } from './external-agents/index.js';
 import { DEFAULT_PROXY_BYPASS, proxySpecFromSettings, type ProxySpec } from './proxy/index.js';
@@ -19,6 +20,7 @@ export function createOasisAccountPersistence(db: OasisDb): AccountPersistenceAd
       if (rows.length === 0) return null;
       let activeId = '';
       let lastSwitchAtMs = 0;
+      let rawDeferred: DeferredSwitchState | null = null;
       const quarantinedHashes = new Set<string>();
       const accounts: AccountRecord[] = [];
 
@@ -27,6 +29,9 @@ export function createOasisAccountPersistence(db: OasisDb): AccountPersistenceAd
         if (extra.isActive === true) activeId = row.id;
         if (typeof extra.lastSwitchAtMs === 'number' && extra.lastSwitchAtMs > lastSwitchAtMs) {
           lastSwitchAtMs = extra.lastSwitchAtMs;
+        }
+        if (!rawDeferred && extra.deferredSwitch && typeof extra.deferredSwitch === 'object') {
+          rawDeferred = extra.deferredSwitch as DeferredSwitchState;
         }
         if (Array.isArray(extra.quarantinedRefreshHashes)) {
           for (const h of extra.quarantinedRefreshHashes) {
@@ -72,6 +77,7 @@ export function createOasisAccountPersistence(db: OasisDb): AccountPersistenceAd
         lastSwitchAtMs,
         quarantinedRefreshHashes: [...quarantinedHashes],
         accounts,
+        deferredSwitch: normalizeDeferredSwitch(rawDeferred, scopeKey, accounts),
       };
     },
 
@@ -97,6 +103,7 @@ export function createOasisAccountPersistence(db: OasisDb): AccountPersistenceAd
               isActive: snapshot.activeId === acct.id,
               lastSwitchAtMs: snapshot.lastSwitchAtMs,
               quarantinedRefreshHashes: snapshot.quarantinedRefreshHashes,
+              deferredSwitch: snapshot.deferredSwitch ?? null,
               note: acct.note,
               group: acct.group,
               tags: acct.tags,
@@ -269,7 +276,7 @@ export function proxySpecFromProtocolConfig(config: ProxyConfig): ProxySpec {
       : config.mode === 'https'
         ? 'https:'
         : 'http:';
-  const auth = config.username ? `${encodeURIComponent(config.username)}@` : '';
+  const auth = config.username ? `${encodeURIComponent(config.username).replace(/'/g, '%27')}@` : '';
   const host = config.host.includes(':') && !config.host.startsWith('[') ? `[${config.host}]` : config.host;
   return proxySpecFromSettings({
     proxyEnabled: true,

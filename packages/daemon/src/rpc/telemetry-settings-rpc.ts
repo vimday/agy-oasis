@@ -20,11 +20,12 @@ import {
   readGitWorkspaceState,
   switchWorkspaceBranch,
 } from '@agy-oasis/telemetry';
-import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
-import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword, syncPowerProxyWithPassword } from './proxy-helper.js';
+import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import { syncPowerProxyWithPassword } from './proxy-helper.js';
 import { refreshExportedTheme } from '../cli-theme.js';
-import { detectHostProcessInfo } from '../host-bootstrap.js';
+import { executeHostRelaunch } from '../daemon-relaunch.js';
 import { formatLocalDateKey } from '../mcp-focus-recap.js';
+import { resolveHubTargetId } from '../open-studio.js';
 import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
 import { buildConversations, countActiveSubagents } from './session-metrics.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
@@ -248,7 +249,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   registerTypedRpc(registry, 'host.bridgeScope', async ({ force }, ctx) => {
     const tm = deps.getTargetManager();
     if (!tm) return { ok: false, mode: 'degraded-sidecar-only', exportedCount: 0 };
-    const targetId = ctx.targetId && ctx.targetId !== 'studio-http' ? ctx.targetId : undefined;
+    const targetId = resolveHubTargetId(tm, ctx.targetId, undefined, deps.hubActiveCascades) ?? undefined;
     const res = await tm.bridgeScope(targetId, Boolean(force));
     if (!res) return { ok: false, mode: 'degraded-sidecar-only', exportedCount: 0 };
     return { ok: res.ok, mode: res.mode, exportedCount: res.exported };
@@ -292,21 +293,8 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     ],
   }));
   registerTypedRpc(registry, 'runtime.relaunchHost', async ({ withProxy }) => {
-    await deps.power.getAccountRepository('local').executeDeferredSwitch().catch(() => {});
-    const cfg = deps.settings.getConfig();
-    const pw = withProxy ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
-    const proxyUrl = withProxy ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
-    const res = scheduleRelaunch({
-      dataDir: deps.paths.pluginDataDir,
-      appPath: detectHostProcessInfo().appPath,
-      proxyUrl,
-      proxyBypassList: cfg.proxy.bypassList,
-      disableHttp2: cfg.proxy.disableHttp2,
-      restartExisting: true,
-      clearProxyEnv: !proxyUrl,
-      bypassBreaker: true,
-    });
-    return { ok: res.scheduled };
+    const { result } = await executeHostRelaunch(deps, { withProxy: Boolean(withProxy) });
+    return { ok: result.scheduled };
   });
   registerTypedRpc(registry, 'runtime.checkUpdate', async ({ force, channel }) => {
     const cfg = deps.settings.getConfig();
@@ -326,7 +314,10 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   }, { timeoutMs: 20_000 });
   registerTypedRpc(registry, 'runtime.applyUpdate', async ({ version, bundleUrl, tarballUrl, sha256 }) => {
     if (!deps.applyUpdate) return { ok: false, error: 'Self-update is not available in this context' };
-    return deps.applyUpdate({ version, bundleUrl: bundleUrl ?? tarballUrl, sha256 });
+    if (bundleUrl !== undefined || tarballUrl !== undefined || sha256 !== undefined) {
+      return { ok: false, status: 'failed', error: 'Custom update bundleUrl/sha256 overrides are not permitted; updates are pinned to verified GitHub Releases.' };
+    }
+    return deps.applyUpdate({ version });
   }, { timeoutMs: 120_000 });
   registerTypedRpc(registry, 'runtime.ingestHook', (envelope) => {
     const rec = deps.hookReceiver.ingestObject(envelope);

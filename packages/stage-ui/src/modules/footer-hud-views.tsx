@@ -189,7 +189,7 @@ export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
   const paceAngle = paceFrac !== null ? computePaceMarkerAngleRad(paceFrac) : null;
 
   return (
-    <svg class="oasis-ring" width="14.5" height="14.5" viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="oasis-ring" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
       <circle class="oasis-ring-trk" cx="8" cy="8" r="6.2" />
       {f5 !== null && (
         <circle
@@ -219,10 +219,10 @@ export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
       {paceAngle !== null && (
         <line
           class="oasis-pace-tick"
-          x1={(8 + Math.cos(paceAngle) * 2.2).toFixed(2)}
-          y1={(8 + Math.sin(paceAngle) * 2.2).toFixed(2)}
-          x2={(8 + Math.cos(paceAngle) * 5.0).toFixed(2)}
-          y2={(8 + Math.sin(paceAngle) * 5.0).toFixed(2)}
+          x1={(8 + Math.cos(paceAngle) * 2.0).toFixed(2)}
+          y1={(8 + Math.sin(paceAngle) * 2.0).toFixed(2)}
+          x2={(8 + Math.cos(paceAngle) * 4.4).toFixed(2)}
+          y2={(8 + Math.sin(paceAngle) * 4.4).toFixed(2)}
         />
       )}
     </svg>

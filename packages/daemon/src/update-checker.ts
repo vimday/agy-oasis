@@ -19,13 +19,23 @@ export interface UpdateServiceState extends UpdateCheckSnapshot {
   updateStatus: UpdateInstallPhase; targetVersion?: string; updateError?: string;
 }
 
+export type UpdateFetchInit = RequestInit & {
+  timeoutMs?: number;
+  maxResponseBytes?: number;
+};
+
 export type UpdateFetchFn = (
   url: string,
-  init?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number },
+  init?: UpdateFetchInit,
 ) => Promise<{
   ok: boolean; status: number; url?: string; headers: Headers;
   text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer>;
 }>;
+
+const ALLOWED_GITHUB_REDIRECT_HOSTS = new Set([
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
 
 const CACHE_SETTING_KEY = 'update_check_cache_v1';
 const CHECK_CACHE_TTL_MS = 6 * 60 * 60_000;
@@ -38,13 +48,23 @@ export function parseGitHubRepoSlug(raw?: string): { owner: string; repo: string
   return m ? { owner: m[1]!, repo: m[2]! } : { owner: OASIS_REPO_OWNER, repo: OASIS_REPO_NAME };
 }
 
-export function isAllowedGitHubDownloadUrl(rawUrl: string, repo: { owner: string; repo: string }): boolean {
+export function isAllowedGitHubDownloadUrl(
+  rawUrl: string,
+  repo: { owner: string; repo: string },
+  opts: { allowRedirectHosts?: boolean } = {},
+): boolean {
   try {
     const u = new URL(rawUrl);
     if (u.protocol !== 'https:' || u.port || u.username || u.password) return false;
-    if (u.hostname.endsWith('.githubusercontent.com') && u.hostname.length > '.githubusercontent.com'.length) return true;
+    const host = u.hostname.toLowerCase();
     const prefix = `/${repo.owner}/${repo.repo}/releases/download/`.toLowerCase();
-    return u.hostname === 'github.com' && u.pathname.toLowerCase().startsWith(prefix);
+    if (host === 'github.com') {
+      return u.pathname.toLowerCase().startsWith(prefix) && u.pathname.length > prefix.length;
+    }
+    if (opts.allowRedirectHosts !== false && ALLOWED_GITHUB_REDIRECT_HOSTS.has(host)) {
+      return u.pathname.length > 1;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -72,8 +92,8 @@ function selectBundleAssets(
     const sha = list.find((a) => a.name === `${name}.sha256` && typeof a.browser_download_url === 'string');
     if (
       bundle?.browser_download_url && sha?.browser_download_url &&
-      isAllowedGitHubDownloadUrl(bundle.browser_download_url, repo) &&
-      isAllowedGitHubDownloadUrl(sha.browser_download_url, repo)
+      isAllowedGitHubDownloadUrl(bundle.browser_download_url, repo, { allowRedirectHosts: false }) &&
+      isAllowedGitHubDownloadUrl(sha.browser_download_url, repo, { allowRedirectHosts: false })
     ) {
       return { bundleUrl: bundle.browser_download_url, sha256Url: sha.browser_download_url };
     }

@@ -117,19 +117,27 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       {snapshot.rules.length === 0 ? (
         <div class="oasis-empty-box">{t('oasis.atelier.noRules', 'No reactive rules configured yet.')}</div>
       ) : (
-        <div class="oasis-col" style={{ gap: '6px' }}>
+        <div class="oasis-col">
           {snapshot.rules.map((r) => (
-            <div key={r.id} class="oasis-item box">
+            <div key={r.id} class="oasis-item">
               <div class="oasis-between">
                 <div class="oasis-row">
                   <span class="oasis-pill accent">{r.event}</span>
                   {r.matchTool && <span class="oasis-pill oasis-mono">{r.matchTool}</span>}
-                  <span class="oasis-mono" style={{ fontSize: '11.5px' }}>→ {r.action}: {r.value}</span>
+                  <span class="oasis-mono">→ {r.action}: {r.value}</span>
                 </div>
                 <div class="oasis-row">
-                  <button disabled={saving} type="button" class="oasis-btn sm" onClick={() => toggleRule(r.id)}>
-                    {r.enabled ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
-                  </button>
+                  <label class="oasis-switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label={`${r.event} ${r.action}`}
+                      checked={r.enabled}
+                      disabled={saving}
+                      onChange={() => toggleRule(r.id)}
+                    />
+                    <span class="oasis-switch-track" aria-hidden="true" />
+                  </label>
                   <button disabled={saving} type="button" class="oasis-btn sm danger" aria-label={t('oasis.atelier.deleteRuleAria', 'Delete rule')} onClick={() => deleteRule(r.id)}>
                     <IconTrash size={12} />
                   </button>

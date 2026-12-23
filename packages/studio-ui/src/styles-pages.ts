@@ -21,9 +21,9 @@ export const STUDIO_PAGE_STYLES = `
   --focus-far: color-mix(in srgb, var(--oasis-accent) 28%, var(--oasis-s1));
   --focus-mid: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-s0));
   --focus-ridge: color-mix(in srgb, var(--oasis-accent) 58%, var(--oasis-s0));
-  --focus-bank: color-mix(in srgb, var(--oasis-accent) 68%, var(--oasis-fg) 22%);
-  --focus-island: color-mix(in srgb, var(--oasis-accent) 46%, var(--oasis-fg) 48%);
-  --focus-crown: color-mix(in srgb, var(--oasis-accent) 32%, var(--oasis-fg) 62%);
+  --focus-bank: color-mix(in srgb, var(--oasis-accent) 75%, var(--oasis-fg) 25%);
+  --focus-island: color-mix(in srgb, var(--oasis-accent) 49%, var(--oasis-fg) 51%);
+  --focus-crown: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-fg) 66%);
   --focus-snow: color-mix(in srgb, var(--oasis-s1) 88%, var(--oasis-accent) 12%);
   --focus-haze: color-mix(in srgb, var(--oasis-warn) 42%, var(--oasis-s1));
   --focus-glow: color-mix(in srgb, var(--oasis-warn) 26%, #ffffff);
@@ -58,8 +58,8 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-focus-copy { display: flex; flex-direction: column; gap: clamp(10px, 3.1cqi, 18px); align-items: start; }
 .oasis-focus .oasis-focus-copy h3 { color: inherit; font-size: 15px; }
 .oasis-focus-time { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; max-width: 64%; }
-.oasis-focus-time strong { font-size: clamp(26px, 8.7cqi, 46px); font-weight: 560; letter-spacing: -.055em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.oasis-focus-time span { font-size: clamp(13px, 3.3cqi, 17px); opacity: .78; }
+.oasis-focus-time strong { font-size: clamp(26px, 8.7cqi, 46px); font-weight: 600; letter-spacing: -.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.oasis-focus-time span { font-size: clamp(13px, 3.3cqi, 15px); opacity: .78; }
 .oasis-focus-goal { display: flex; align-items: center; gap: 10px; width: min(53%, 215px); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .oasis-focus .oasis-bar { flex: 1; min-width: 0; height: 6px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .oasis-focus .oasis-bar > span { background: var(--meter); }
@@ -82,16 +82,15 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-session-agents [data-state="waiting"] { color: var(--oasis-warn); }
 .oasis-session-agents [data-state="error"] { color: var(--oasis-err); }
 .oasis-session-agents > .oasis-between { padding-block: 3px; }
-.oasis-session-agents > .oasis-between > span:last-child { font-weight: 550; }
+.oasis-session-agents > .oasis-between > span:last-child { font-weight: 500; }
 @container content (max-width: 480px) {
   .oasis-session-filters { width: 100%; }
   .oasis-session-filters > button { flex: 1 1 auto; padding-inline: 5px; font-size: 11px; white-space: nowrap; overflow-wrap: normal; gap: 3px; }
 }
-.oasis-sessions .oasis-seg button[data-active="true"] { background: var(--oasis-accent); color: var(--oasis-accent-fg); }
 .oasis-sessions .oasis-session-summary[aria-expanded="true"] { background: var(--oasis-accent-soft); }
 .oasis-sessions .oasis-session-title { gap: 4px; }
 .oasis-sessions .oasis-card-head { padding-bottom: 8px; }
-.oasis-sessions .oasis-card-head h3 span { font-weight: 480; margin-left: 3px; }
+.oasis-sessions .oasis-card-head h3 span { font-weight: 400; margin-left: 3px; }
 .oasis-session { padding-block: 2px; border-top: 1px solid var(--oasis-b1); }
 .oasis-session-summary {
   width: 100%; display: grid; align-items: center; grid-template-columns: 46px minmax(0,1fr) minmax(64px, auto) 16% auto 12px;
@@ -101,17 +100,17 @@ export const STUDIO_PAGE_STYLES = `
 }
 .oasis-session-summary:hover { background: var(--oasis-s2); border-color: var(--oasis-b1); }
 .oasis-session-title { display: flex; flex-direction: column; gap: 2px; }
-.oasis-session-title strong { font-weight: 570; }
+.oasis-session-title strong { font-weight: 600; }
 .oasis-source {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   background: var(--oasis-s2); border-radius: 5px; padding: 4px 0;
-  color: var(--oasis-fg2); font: 550 10.5px var(--oasis-mono); letter-spacing: .03em;
+  color: var(--oasis-fg2); font: 500 11px var(--oasis-mono); letter-spacing: .02em;
 }
-.oasis-session-status { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--oasis-accent); }
+.oasis-session-status { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--oasis-accent); }
 .oasis-session-status:not([data-state="idle"]) .oasis-led { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
 .oasis-session-status[data-state="idle"] { color: var(--oasis-fg3); }
 .oasis-session-status[data-state="waiting"] { color: var(--oasis-warn); font-weight: 600; }
-.oasis-session-ctx, .oasis-session-cost { color: var(--oasis-fg2); font-size: 11.5px; }
+.oasis-session-ctx, .oasis-session-cost { color: var(--oasis-fg2); font-size: 12px; }
 .oasis-session-cost { text-align: right; min-width: 94px; font-family: var(--oasis-mono); }
 .oasis-session-ctx { display: flex; flex-direction: column; gap: 5px; }
 .oasis-session-agents { margin: 0 0 10px 56px; padding-left: 12px; border-left: 2px solid var(--oasis-b2); }
@@ -135,13 +134,15 @@ export const STUDIO_PAGE_STYLES = `
 }
 .oasis-kpi-bay[data-tone="tokens"] { --kpi-tick: color-mix(in srgb, var(--oasis-fg) 26%, transparent); }
 .oasis-kpi-bay[data-tone="cache"] { --kpi-tick: var(--oasis-ok); }
+.oasis-kpi-bay[data-tone="cache"][data-health="low"] { --kpi-tick: var(--oasis-warn); }
 .oasis-kpi-bay[data-tone="speed"] { --kpi-tick: var(--oasis-accent); }
 .oasis-kpi-bay[data-tone="cost"] { --kpi-tick: var(--oasis-week); }
 .oasis-kpi-bay .oasis-kv-label {
-  font: 600 10px/1.25 var(--oasis-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--oasis-fg3);
+  font: 500 11px/1.3 var(--oasis-font); letter-spacing: .005em; color: var(--oasis-fg3);
 }
 .oasis-kpi-bay .oasis-kv-val {
-  font: 620 clamp(22px, 3cqi, 28px)/1.08 var(--oasis-font); letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+  font: 600 clamp(22px, 3cqi, 26px)/1.1 var(--oasis-font); letter-spacing: -.03em;
+  color: var(--oasis-fg); font-variant-numeric: tabular-nums;
 }
 .oasis-kpi-sub { font: 500 11px/1.3 var(--oasis-mono); color: var(--oasis-fg3); font-variant-numeric: tabular-nums; }
 .oasis-page .oasis-explorer .oasis-query {
@@ -176,7 +177,7 @@ export const STUDIO_PAGE_STYLES = `
 @container content (min-width: 730px) {
   .oasis-overview[data-focus-first="true"] { grid-template-columns: minmax(0,1.12fr) minmax(0,.94fr); }
   .oasis-card.oasis-sessions { padding: 10px 0; background: transparent; border: 0; box-shadow: none; }
-  .oasis-sessions .oasis-card-head h3 { font-size: 16px; letter-spacing: -.02em; }
+  .oasis-sessions .oasis-card-head h3 { font-size: 15px; letter-spacing: -.02em; }
   .oasis-session-summary { padding: 14px 8px; }
 }
 @container content (min-width: 920px) {
@@ -190,7 +191,7 @@ export const STUDIO_PAGE_STYLES = `
   .oasis-session-summary { grid-template-columns: minmax(0,1fr) auto auto; gap: 7px; padding: 10px 0; }
   .oasis-session-title { grid-area: 1 / 1 / 2 / 3; }
   .oasis-session-status { grid-area: 1 / 3; justify-self: end; }
-  .oasis-source { grid-area: 2 / 3; justify-self: end; padding: 2px 5px; font-size: 10px; }
+  .oasis-source { grid-area: 2 / 3; justify-self: end; padding: 2px 5px; font-size: 11px; }
   .oasis-session-ctx { grid-area: 2 / 1; gap: 3px; }
   .oasis-session-cost { grid-area: 2 / 2; min-width: 0; }
   .oasis-session .oasis-chevron { display: none; }
@@ -200,13 +201,13 @@ export const STUDIO_PAGE_STYLES = `
   .oasis-kpi-bay::before { left: 12px; }
 }
 @container content (max-width: 325px) {
-  .oasis-session-cost { font-size: 10.5px; }
+  .oasis-session-cost { font-size: 11px; }
 }
 
 .oasis-theme-sliders { gap: 16px 30px; padding-block: 8px; }
 .oasis-theme-sliders .oasis-slider { grid-template-columns: minmax(0,1fr) auto; font-size: 12px; }
 .oasis-theme-sliders input { grid-column: 1/-1; grid-row: 2; margin: 4px 0; }
-.oasis-custom-css summary { font-weight: 560; }
+.oasis-custom-css summary { font-weight: 500; }
 .oasis-custom-css[open] summary { margin-bottom: 12px; }
 .oasis-custom-css textarea { min-height: 180px; }
 .oasis-market { gap: 10px; }
@@ -225,11 +226,17 @@ export const STUDIO_PAGE_STYLES = `
   box-shadow: inset 2px 0 0 var(--oasis-accent);
 }
 .oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
-.oasis-market-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oasis-market-code { font-size: 10px; color: var(--oasis-fg3); font-family: var(--oasis-mono); letter-spacing: .02em; margin-left: auto; flex-shrink: 0; white-space: nowrap; }
-.oasis-market-price { margin-left: auto; font-size: 15px; font-weight: 620; letter-spacing: -.025em; white-space: nowrap; flex-shrink: 0; }
+.oasis-market-name {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.oasis-market-pin {
+  width: 11px; height: 11px; color: var(--oasis-accent); opacity: .88; flex-shrink: 0;
+}
+.oasis-market-code { font-size: 11px; color: var(--oasis-fg3); font-family: var(--oasis-mono); letter-spacing: .01em; margin-left: auto; flex-shrink: 0; white-space: nowrap; }
+.oasis-market-price { font-size: 15px; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; flex-shrink: 0; }
 .oasis-market-chg {
-  font-size: 10.5px; font-weight: 620; padding: 1.5px 6px; border-radius: 5px;
+  font-size: 11px; font-weight: 600; padding: 1.5px 6px; border-radius: 5px;
   border: 1px solid transparent; white-space: nowrap; flex-shrink: 0;
 }
 .oasis-market-chg[data-dir="up"] { color: var(--oasis-ok); background: color-mix(in srgb, var(--oasis-ok) 12%, transparent); border-color: color-mix(in srgb, var(--oasis-ok) 26%, transparent); }

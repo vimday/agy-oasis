@@ -1,5 +1,5 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
-import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
+import { parseHexColor, type GeneratedThemeTokens } from '@agy-oasis/theme-engine';
 import { MELODY_TRACK_IDS, MELODY_TRACKS, midiToPianoKey, pianoPaletteFromThemeTokens, type PianoPalette, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
 import type { AcousticVoice, HarmonicScaleId, PianoMelodyTrack, PianoMode } from '../types.js';
 
@@ -65,15 +65,16 @@ export function pianoKeyPulse(midi: number, intensity = 0.92): VisualizerPulseEv
 
 export function buildPlaygroundPianoPalette(tokens: GeneratedThemeTokens, isDark: boolean): PianoPalette {
   const base = pianoPaletteFromThemeTokens(tokens.piano, isDark);
-  if (!isDark) return base;
+  if (!isDark) return { ...base, pressTop: tokens.accent.primary, pressMid: tokens.accent.primary };
+  const s0Rgb = parseHexColor(tokens.surfaces.s0);
   return {
     ...base,
-    chassis: '#13161f',
-    restTop: '#eef1f7',
-    restMid: '#e1e6f0',
-    restBot: '#cdd4e2',
-    restLip: '#9aa4b8',
-    sideShadow: '10,14,24',
+    chassis: tokens.piano.woodFrame || tokens.surfaces.s0,
+    restTop: tokens.piano.whiteKeyTop,
+    restMid: tokens.piano.whiteKeyFace,
+    restBot: tokens.piano.whiteKeyFace,
+    restLip: tokens.piano.whiteKeyEdge,
+    sideShadow: `${Math.max(4, Math.round(s0Rgb.r * 0.55))},${Math.max(4, Math.round(s0Rgb.g * 0.55))},${Math.max(4, Math.round(s0Rgb.b * 0.55))}`,
     pressTop: tokens.accent.primary,
     pressMid: tokens.accent.primary,
   };

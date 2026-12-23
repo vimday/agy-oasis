@@ -183,14 +183,16 @@ export function StudioNavigation({ page, navigate, t, mode, attention, version, 
         </div>
       ))}
       {isSetting(page) && (
-        <select class="oasis-select oasis-settings-picker" value={page} aria-label={t('oasis.tab.settings')}
-          onChange={(e) => navigate(e.currentTarget.value as StudioPage)}>
-          {sections.map(({ group, items }) => (
-            <optgroup key={group} label={t(GROUP_LABELS[group])}>
-              {items.map(({ id, labelKey }) => <option value={id} key={id}>{t(labelKey)}</option>)}
-            </optgroup>
-          ))}
-        </select>
+        <div class="oasis-settings-picker-bar">
+          <select class="oasis-select oasis-settings-picker" value={page} aria-label={t('oasis.tab.settings')}
+            onChange={(e) => navigate(e.currentTarget.value as StudioPage)}>
+            {sections.map(({ group, items }) => (
+              <optgroup key={group} label={t(GROUP_LABELS[group])}>
+                {items.map(({ id, labelKey }) => <option value={id} key={id}>{t(labelKey)}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
       )}
     </nav>
   );

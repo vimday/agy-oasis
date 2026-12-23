@@ -72,7 +72,9 @@ export function createComposerStageInputController(opts: {
   let compStartListener: ((e: CompositionEvent) => void) | null = null;
   let compEndListener: ((e: CompositionEvent) => void) | null = null;
   let pointerListener: ((e: PointerEvent) => void) | null = null;
+  let focusListener: ((e: FocusEvent) => void) | null = null;
   let streamMO: MutationObserver | null = null;
+  let streamTarget: Element | null = null;
   let yieldRaf: number | null = null;
   let lastKeyAt = 0;
   let lastGazeAt = 0;
@@ -96,6 +98,15 @@ export function createComposerStageInputController(opts: {
     }
   };
 
+  const scheduleYieldCheck = () => {
+    if (yieldRaf === null && typeof requestAnimationFrame === 'function') {
+      yieldRaf = requestAnimationFrame(() => {
+        yieldRaf = null;
+        opts.onYieldCheck();
+      });
+    }
+  };
+
   const unbindInputListeners = () => {
     sendDetector.cancel();
     if (yieldRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(yieldRaf);
@@ -105,11 +116,16 @@ export function createComposerStageInputController(opts: {
       if (compStartListener) boundDoc.removeEventListener('compositionstart', compStartListener, { capture: true });
       if (compEndListener) boundDoc.removeEventListener('compositionend', compEndListener, { capture: true });
       if (pointerListener) boundDoc.removeEventListener('pointerdown', pointerListener, { capture: true });
+      if (focusListener) {
+        boundDoc.removeEventListener('focusin', focusListener, { capture: true });
+        boundDoc.removeEventListener('focusout', focusListener, { capture: true });
+      }
     }
     keyListener = null;
     compStartListener = null;
     compEndListener = null;
     pointerListener = null;
+    focusListener = null;
     boundDoc = null;
   };
 
@@ -167,12 +183,7 @@ export function createComposerStageInputController(opts: {
         );
       }
 
-      if (yieldRaf === null && typeof requestAnimationFrame === 'function') {
-        yieldRaf = requestAnimationFrame(() => {
-          yieldRaf = null;
-          opts.onYieldCheck();
-        });
-      }
+      scheduleYieldCheck();
     };
 
     compStartListener = (e: CompositionEvent) => {
@@ -205,10 +216,16 @@ export function createComposerStageInputController(opts: {
       if (findComposerTarget(e.target)) opts.onUnlockAudio();
     };
 
+    focusListener = (e: FocusEvent) => {
+      if (findComposerTarget(e.target)) scheduleYieldCheck();
+    };
+
     doc.addEventListener('keydown', keyListener, { passive: true, capture: true });
     doc.addEventListener('compositionstart', compStartListener, { passive: true, capture: true });
     doc.addEventListener('compositionend', compEndListener, { passive: true, capture: true });
     doc.addEventListener('pointerdown', pointerListener, { passive: true, capture: true });
+    doc.addEventListener('focusin', focusListener, { passive: true, capture: true });
+    doc.addEventListener('focusout', focusListener, { passive: true, capture: true });
   };
 
   return {
@@ -223,21 +240,27 @@ export function createComposerStageInputController(opts: {
       if (wantKeys) bindInputListeners(ctx.doc);
       else unbindInputListeners();
 
-      const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off';
-      if (wantStream && !streamMO && ctx.doc.body) {
-        streamMO = new MutationObserver((records) => {
-          if (!lastCtx) return;
-          const pulse = streamSensor.processRecords(
-            records,
-            lastCtx.getState().activeConversation?.conversationId ?? '',
-            performance.now(),
-          );
-          if (pulse) lastCtx.dispatchPulse(pulse);
-        });
-        streamMO.observe(ctx.doc.body, { childList: true, characterData: true, subtree: true });
-      } else if (!wantStream && streamMO) {
+      const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off' && Boolean(s.activeConversation?.isActive);
+      const view = wantStream ? (ctx.anchors.findConversationView?.() ?? null) : null;
+      if (wantStream && view && typeof MutationObserver === 'function') {
+        if (!streamMO || streamTarget !== view) {
+          streamMO?.disconnect();
+          streamTarget = view;
+          streamMO = new MutationObserver((records) => {
+            if (!lastCtx) return;
+            const pulse = streamSensor.processRecords(
+              records,
+              lastCtx.getState().activeConversation?.conversationId ?? '',
+              performance.now(),
+            );
+            if (pulse) lastCtx.dispatchPulse(pulse);
+          });
+          streamMO.observe(view, { childList: true, characterData: true, subtree: true });
+        }
+      } else if (streamMO) {
         streamMO.disconnect();
         streamMO = null;
+        streamTarget = null;
       }
     },
     preview(trackId) {
@@ -261,6 +284,7 @@ export function createComposerStageInputController(opts: {
       unbindInputListeners();
       streamMO?.disconnect();
       streamMO = null;
+      streamTarget = null;
       streamSensor.reset();
       lastCtx = null;
     },

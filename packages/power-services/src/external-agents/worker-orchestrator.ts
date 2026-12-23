@@ -1,10 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AiProviderProfile } from '@agy-oasis/protocol';
 import type { UnifiedLlmClient } from '../ai-assist/llm-client.js';
 import { createCodedError, redactSensitiveText, resolveEffectiveHome } from '../shared/security.js';
-import { CompanionModAdapterBackend, loadCompanionAdapterManifest, SUBAGENT_ADAPTER_FILENAME } from './companion-adapter-backend.js';
+import { discoverCompanionModBackends } from './companion-adapter-backend.js';
 import { CustomApiAgentBackend } from './custom-api-backend.js';
 import type { WorkerBackend, WorkerPermission, WorkerProgressEvent, WorkerRunResult } from './types.js';
 import {
@@ -138,29 +137,9 @@ export class ExternalWorkerOrchestrator {
   }
 
   discoverCompanionMods(pluginsDir = join(resolveEffectiveHome(process.env), '.gemini', 'config', 'plugins')): string[] {
-    if (!existsSync(pluginsDir)) return [];
-    const loaded: string[] = [];
-    let entries;
-    try {
-      entries = readdirSync(pluginsDir, { withFileTypes: true });
-    } catch {
-      return [];
-    }
-    for (const entry of entries) {
-      if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
-      const modRoot = join(pluginsDir, entry.name);
-      const manifestPath = join(modRoot, SUBAGENT_ADAPTER_FILENAME);
-      try {
-        if (!existsSync(manifestPath) || lstatSync(manifestPath).isSymbolicLink()) continue;
-        const manifest = loadCompanionAdapterManifest(modRoot);
-        const backend = new CompanionModAdapterBackend(manifest);
-        this.backends.set(backend.id, backend);
-        loaded.push(backend.id);
-      } catch {
-        // Ignore invalid or untrusted companion manifests
-      }
-    }
-    return loaded;
+    const discovered = discoverCompanionModBackends(pluginsDir);
+    for (const backend of discovered) this.backends.set(backend.id, backend);
+    return discovered.map((backend) => backend.id);
   }
 
   async ask(
@@ -317,6 +296,7 @@ export class ExternalWorkerOrchestrator {
           ? remaining
           : Math.min(pollMs, remaining);
         const timer = setTimeout(finish, delay);
+        timer.unref?.();
         options.signal?.addEventListener('abort', finish, { once: true });
         if (activePromises.length > 0) {
           const waiter = until === 'any' ? Promise.race(activePromises) : Promise.all(activePromises);

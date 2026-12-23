@@ -4,23 +4,25 @@ import type { GeneratedThemeTokens, ThemePresetPreviewSwatches } from '@agy-oasi
 import { OasisMark } from './Icons.js';
 
 // Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
-export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected }: {
-  colors: ThemePresetPreviewSwatches; dark: boolean; selected?: GeneratedThemeTokens;
+// Preserves each preset's canonical Light/Dark polarity so Light gallery cards never flip dark under mode:"auto".
+export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected, tokens }: {
+  colors: ThemePresetPreviewSwatches; dark: boolean; selected?: boolean; tokens?: GeneratedThemeTokens;
 }) {
-  const c = selected?.surfaces ?? colors;
-  const primary = selected?.accent.primary ?? colors.primary;
-  const ink = selected?.inks.foreground ?? colors.foreground;
-  const borderOp = (selected ? selected.mode === 'dark' : dark) ? '.16' : '.12';
+  const live = tokens && (tokens.mode === 'dark') === dark ? tokens : undefined;
+  const c = live?.surfaces ?? colors;
+  const primary = live?.accent.primary ?? colors.primary;
+  const ink = live?.inks.foreground ?? colors.foreground;
+  const borderOp = dark ? '.16' : '.12';
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
-      style={{ background: c.s0 }}>
-      <rect x="0" y="0" width="28" height="50" fill={c.s1} />
+      style={{ background: c.s1 }}>
+      <rect x="0" y="0" width="28" height="50" fill={c.s0} />
       <line x1="28" y1="0" x2="28" y2="50" stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
       <rect x="6" y="10" width="16" height="3.2" rx="1.6" fill={primary} />
       <rect x="6" y="18" width="13" height="2.2" rx="1.1" fill={ink} opacity=".28" />
       <rect x="6" y="24" width="10" height="2.2" rx="1.1" fill={ink} opacity=".2" />
       <rect x="6" y="30" width="14" height="2.2" rx="1.1" fill={ink} opacity=".2" />
-      <rect x="35" y="7" width="78" height="22" rx="3.5" fill={c.s1} stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
+      <rect x="35" y="7" width="78" height="22" rx="3.5" fill={c.s2} stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
       <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={primary} />
       <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={ink} opacity=".34" />
       <circle cx="98" cy="14.7" r="2.2" fill={c.s4} stroke={ink} stroke-opacity={borderOp} stroke-width=".5" />
@@ -32,7 +34,7 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected }:
       <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
       {selected && <g>
         <circle cx="14" cy="39" r="6.5" fill={ink} />
-        <path d="m11 39 2.2 2.2 3.8-4.4" stroke={c.s1} stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="m11 39 2.2 2.2 3.8-4.4" stroke={c.s0} stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       </g>}
     </svg>
   );

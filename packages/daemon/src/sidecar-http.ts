@@ -9,6 +9,17 @@ import type { HostAppearanceReport } from './rpc/index.js';
 import { servePublicStudioAsset } from './sidecar-lifecycle.js';
 import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
+export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPort?: number): boolean {
+  if (!hostHeader) return false;
+  const raw = hostHeader.trim().toLowerCase();
+  if (!raw) return false;
+  const match = /^(\[::1\]|127\.0\.0\.1|localhost)(?::(\d+))?$/.exec(raw);
+  if (!match) return false;
+  const portStr = match[2];
+  if (portStr !== undefined && expectedPort && expectedPort > 0 && Number(portStr) !== expectedPort) return false;
+  return true;
+}
+
 export function verifySidecarToken(provided: string, expected: string): boolean {
   if (!expected || !provided) return false;
   const a = Buffer.from(provided, 'utf8');
@@ -42,6 +53,12 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
     try {
       if (deps.htmlJail.handleRequest(req, res, () => true)) return;
       const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
+      const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+      if (hostHeader !== undefined || req.httpVersion) {
+        if (!isAllowedLoopbackHost(hostHeader, port)) {
+          return sendJson(res, 403, { ok: false, error: 'forbidden host' });
+        }
+      }
       let url: URL;
       try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); }
       catch { sendJson(res, 400, { ok: false, error: 'malformed url' }); return; }

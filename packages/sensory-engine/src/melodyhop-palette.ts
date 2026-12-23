@@ -43,7 +43,7 @@ export interface MelodyHopState {
 export interface MelodyHopPalette {
   readonly accent: string; readonly harmony: string; readonly warm: string; readonly blossom: string;
   readonly staff: string; readonly hillFar: string; readonly hillNear: string;
-  readonly core: string; readonly eye: string; readonly hud: string;
+  readonly core: string; readonly ink: string; readonly eye: string; readonly hud: string;
 }
 
 export const rgbaRgb = (rgb: string, a: number): string => `rgba(${rgb},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
@@ -122,7 +122,7 @@ export function resolveMelodyHopPalette(isDark: boolean, accentHex?: string): Me
         staff: hslToStr(h0 + 18, Math.min(0.45, sat * 0.65), 0.78),
         hillFar: hslToStr(h0 + 28, Math.min(0.42, sat * 0.6), 0.58),
         hillNear: hslToStr(h0 - 10, Math.min(0.46, sat * 0.68), 0.48),
-        core: '253,253,255', eye: '22,30,44', hud: hslToStr(h0 + 10, 0.34, 0.88),
+        core: '253,253,255', ink: '248,250,255', eye: '22,30,44', hud: hslToStr(h0 + 10, 0.34, 0.88),
       }
     : {
         accent: hslToStr(h0, Math.min(0.82, sat * 1.06), 0.38),
@@ -132,7 +132,7 @@ export function resolveMelodyHopPalette(isDark: boolean, accentHex?: string): Me
         staff: hslToStr(h0 + 16, Math.min(0.36, sat * 0.58), 0.42),
         hillFar: hslToStr(h0 + 26, Math.min(0.34, sat * 0.52), 0.48),
         hillNear: hslToStr(h0 - 8, Math.min(0.38, sat * 0.58), 0.38),
-        core: '255,253,248', eye: '28,40,48', hud: hslToStr(h0 + 6, 0.34, 0.24),
+        core: '255,253,248', ink: '32,38,50', eye: '28,40,48', hud: hslToStr(h0 + 6, 0.34, 0.24),
       };
 
   if (CACHE.size > 48) CACHE.clear();

@@ -1,0 +1,162 @@
+import type { CdpSession } from './cdp-session.js';
+import type { AttachedTarget } from './cdp-types.js';
+import { teardownScopeBridge } from './scope-bridge.js';
+
+export interface CdpEvalResult {
+  result?: { value?: unknown };
+  exceptionDetails?: { text?: string; exception?: { description?: string } };
+}
+
+export interface CoalescedReloaderOptions {
+  debounceMs?: number;
+  onReload: () => Promise<void>;
+}
+
+export interface CoalescedReloader {
+  trigger(): void;
+  dispose(): void;
+  isRunning(): boolean;
+  hasPending(): boolean;
+}
+
+/**
+ * Coalesces bursts of hub navigation/context events into a single debounced reload.
+ * Events arriving while a reload is in flight mark `pending = true` instead of being
+ * dropped, guaranteeing one trailing reload once the in-flight pass settles.
+ */
+export function createCoalescedReloader(opts: CoalescedReloaderOptions): CoalescedReloader {
+  const debounceMs = Math.max(0, opts.debounceMs ?? 280);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let running = false;
+  let pending = false;
+  let disposed = false;
+
+  const schedule = () => {
+    if (disposed || timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      void run();
+    }, debounceMs);
+    timer.unref?.();
+  };
+
+  const run = async () => {
+    if (disposed || running) return;
+    running = true;
+    pending = false;
+    try {
+      await opts.onReload();
+    } finally {
+      running = false;
+      if (!disposed && pending) {
+        pending = false;
+        schedule();
+      }
+    }
+  };
+
+  return {
+    trigger(): void {
+      if (disposed) return;
+      if (running) {
+        pending = true;
+        return;
+      }
+      schedule();
+    },
+    dispose(): void {
+      disposed = true;
+      pending = false;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    },
+    isRunning: () => running,
+    hasPending: () => pending,
+  };
+}
+
+export interface BindTargetSessionOptions {
+  session: CdpSession;
+  targetId: string;
+  kind: 'hub' | 'swarm';
+  origin: string;
+  bindingName: string;
+  debounceMs?: number;
+  isStale: () => boolean;
+  isCurrentAttached: () => boolean;
+  onBindingCall: (contextId: number | undefined, payload: string) => void;
+  onReload: () => Promise<void>;
+  onSessionClosed: () => void;
+}
+
+export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => void {
+  const reloader = opts.kind === 'hub'
+    ? createCoalescedReloader({ debounceMs: opts.debounceMs ?? 280, onReload: opts.onReload })
+    : null;
+  const rawUnsub = opts.session.onEvent((evt) => {
+    if (opts.isStale()) return;
+    if (evt.method === 'Runtime.bindingCalled') {
+      const name = evt.params?.name;
+      const payloadStr = evt.params?.payload;
+      const contextId = typeof evt.params?.executionContextId === 'number' ? evt.params.executionContextId : undefined;
+      if (opts.kind === 'hub' && name === opts.bindingName && typeof payloadStr === 'string') {
+        opts.onBindingCall(contextId, payloadStr);
+      }
+      return;
+    }
+    if (!reloader || !opts.isCurrentAttached()) return;
+    if (evt.method === 'Page.frameNavigated') {
+      const frame = evt.params?.frame as { parentId?: string } | undefined;
+      if (!frame?.parentId) reloader.trigger();
+    } else if (evt.method === 'Runtime.executionContextCreated') {
+      const ctx = evt.params?.context as { auxData?: { isDefault?: boolean; type?: string } } | undefined;
+      if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default') reloader.trigger();
+    }
+  });
+  const unsubClose = opts.session.onClose(() => opts.onSessionClosed());
+  return () => { reloader?.dispose(); unsubClose(); rawUnsub(); };
+}
+
+export async function injectTargetSource(
+  session: CdpSession,
+  kind: 'hub' | 'swarm',
+  source: string,
+): Promise<{ scriptId: string | null; exception?: string }> {
+  if (!source) return { scriptId: null };
+  let scriptId: string | null = null;
+  const evalRes = (
+    kind === 'swarm'
+      ? (await Promise.all([
+          session.send('Page.addScriptToEvaluateOnNewDocument', { source }).then((r) => {
+            const id = (r as { identifier?: string } | undefined)?.identifier;
+            scriptId = typeof id === 'string' ? id : null;
+          }),
+          session.send('Runtime.evaluate', { expression: source }),
+        ]))[1]
+      : await session.send('Runtime.evaluate', { expression: source })
+  ) as CdpEvalResult | undefined;
+  const exception = evalRes?.exceptionDetails
+    ? evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text || 'Injection exception'
+    : undefined;
+  return { scriptId, exception };
+}
+
+export async function disposeAttachedTarget(
+  entry: AttachedTarget,
+  options: { purge?: boolean } = {},
+  onDetached?: (targetId: string) => void,
+): Promise<void> {
+  entry.unsubscribe();
+  onDetached?.(entry.target.id);
+  const tasks: Promise<unknown>[] = [];
+  if (entry.scriptId) {
+    tasks.push(entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 1200).catch(() => {}));
+  }
+  const disposeArg = options.purge ? '{ purge: true }' : '';
+  const disposeExpr = `(() => { try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
+  tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, 1200).catch(() => {}));
+  tasks.push(teardownScopeBridge(entry.session));
+  try { await Promise.allSettled(tasks); } finally { entry.session.close(); }
+}

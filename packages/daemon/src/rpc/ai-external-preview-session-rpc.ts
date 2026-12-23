@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { basename, extname } from 'node:path';
 import {
+  aiKeyVaultTarget,
   llmConfigFromProtocolProfile,
   toProtocolExternalWorkerInfo,
   type SpreadsheetPageResult,
 } from '@agy-oasis/power-services';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import { resolveHubTargetId } from '../open-studio.js';
+import { assertExternalAgentAllowed } from '../power-adapter.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
 function normalizeOfficePage(handleId: string, filePath: string, page: SpreadsheetPageResult): Record<string, unknown> {
@@ -43,8 +46,9 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     const existing = cfg.providers.find((p) => p.id === profile.id);
     let hasApiKey = existing?.hasApiKey ?? profile.hasApiKey;
     if (apiKey && apiKey.trim()) {
-      const res = await deps.power.vault.write(`agy-oasis-ai:${profile.id}`, apiKey.trim());
+      const res = await deps.power.vault.write(aiKeyVaultTarget(profile.id), apiKey.trim());
       hasApiKey = res.ok;
+      if (res.ok) await deps.power.vault.remove(`agy-oasis-ai:${profile.id}`).catch(() => {});
     }
     const nextProfile = { ...profile, hasApiKey };
     const others = cfg.providers.filter((p) => p.id !== profile.id);
@@ -60,7 +64,10 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   registerTypedRpc(registry, 'ai.deleteProvider', async ({ id }) => {
     const cfg = deps.settings.getConfig().ai;
     const providers = cfg.providers.filter((p) => p.id !== id);
-    await deps.power.vault.remove(`agy-oasis-ai:${id}`).catch(() => {});
+    await Promise.all([
+      deps.power.vault.remove(aiKeyVaultTarget(id)).catch(() => {}),
+      deps.power.vault.remove(`agy-oasis-ai:${id}`).catch(() => {}),
+    ]);
     deps.settings.updateConfig({
       ai: {
         providers,
@@ -121,6 +128,10 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   }));
 
   registerTypedRpc(registry, 'external.ask', async ({ backend, prompt, cwd, model }, ctx) => {
+    const cfg = deps.settings.getConfig();
+    deps.power.externalAgents.orchestrator.syncApiProviders(cfg.ai.providers);
+    const resolved = deps.power.externalAgents.orchestrator.resolveBackend(backend).backend;
+    assertExternalAgentAllowed(cfg.externalAgents, backend, resolved?.kind);
     const res = await deps.power.externalAgents.orchestrator.ask({
       backend,
       prompt,
@@ -132,7 +143,10 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   }, { timeoutMs: 615_000 });
 
   registerTypedRpc(registry, 'external.workerRun', ({ backend, prompt, cwd, ownerConversationId }) => {
-    deps.power.externalAgents.orchestrator.syncApiProviders(deps.settings.getConfig().ai.providers);
+    const cfg = deps.settings.getConfig();
+    deps.power.externalAgents.orchestrator.syncApiProviders(cfg.ai.providers);
+    const resolved = deps.power.externalAgents.orchestrator.resolveBackend(backend).backend;
+    assertExternalAgentAllowed(cfg.externalAgents, backend, resolved?.kind);
     const rec = deps.power.externalAgents.orchestrator.runWorker({
       backend,
       prompt,
@@ -246,13 +260,14 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
   // 12. Session Ops (5 RPCs)
   registerTypedRpc(registry, 'session.fork', async ({ conversationId, turnNumber, stepIndex }, ctx) => {
     const tm = deps.getTargetManager();
-    if (!tm) return { ok: false, error: 'CDP target unavailable' };
+    const targetId = resolveHubTargetId(tm, ctx.targetId, conversationId, deps.hubActiveCascades);
+    if (!tm || !targetId) return { ok: false, error: tm ? 'No attached Antigravity hub window' : 'CDP target unavailable' };
     const expr = deps.power.sessionOps.buildHostForkExpression({
       conversationId,
       ...(stepIndex !== undefined ? { forkAtStepIndex: stepIndex } : {}),
       ...(turnNumber !== undefined ? { turnNumber } : {}),
     });
-    const res = (await tm.evaluateTarget(ctx.targetId, expr, { awaitPromise: true, timeoutMs: 15_000 })) as
+    const res = (await tm.evaluateTarget(targetId, expr, { awaitPromise: true, timeoutMs: 15_000 })) as
       | { ok?: boolean; newConversationId?: string; promotedViaSideQuestion?: boolean; fallbackReason?: string }
       | null;
     if (!res) return { ok: false, error: 'No attached Antigravity hub window' };
@@ -267,7 +282,8 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
 
   registerTypedRpc(registry, 'session.editResend', async ({ conversationId, turnNumber, stepIndex, rollbackStepIndex, text }, ctx) => {
     const tm = deps.getTargetManager();
-    if (!tm) return { ok: false, error: 'CDP target unavailable' };
+    const targetId = resolveHubTargetId(tm, ctx.targetId, conversationId, deps.hubActiveCascades);
+    if (!tm || !targetId) return { ok: false, error: tm ? 'No attached Antigravity hub window' : 'CDP target unavailable' };
     const expr = deps.power.sessionOps.buildHostEditResendExpression({
       conversationId,
       ...(rollbackStepIndex !== undefined ? { rollbackStepIndex } : stepIndex !== undefined ? { rollbackStepIndex: stepIndex - 1 } : {}),
@@ -275,15 +291,11 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
       ...(turnNumber !== undefined ? { turnNumber } : {}),
       editedPrompt: text,
     });
-    const res = (await tm.evaluateTarget(ctx.targetId, expr, { awaitPromise: true, timeoutMs: 15_000 })) as
+    const res = (await tm.evaluateTarget(targetId, expr, { awaitPromise: true, timeoutMs: 15_000 })) as
       | { ok?: boolean; fallbackReason?: string }
       | null;
     if (!res) return { ok: false, error: 'No attached Antigravity hub window' };
-    return {
-      ok: Boolean(res.ok),
-      fallbackReason: res.fallbackReason,
-      error: res.ok ? undefined : res.fallbackReason,
-    };
+    return { ok: Boolean(res.ok), fallbackReason: res.fallbackReason, error: res.ok ? undefined : res.fallbackReason };
   });
 
   registerTypedRpc(registry, 'session.exportMarkdown', ({ conversationId, includeToolOutputs, includeThinking, title }) => {
@@ -295,22 +307,9 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
         includeThinking,
         title,
       });
-      return {
-        ok: true,
-        filename: exported.filename,
-        markdown: exported.markdown,
-        turnCount: exported.turnCount,
-        bytes: exported.bytes,
-      };
+      return { ok: true, filename: exported.filename, markdown: exported.markdown, turnCount: exported.turnCount, bytes: exported.bytes };
     } catch (err) {
-      return {
-        ok: false,
-        filename: '',
-        markdown: '',
-        turnCount: 0,
-        bytes: 0,
-        error: err instanceof Error ? err.message : String(err),
-      };
+      return { ok: false, filename: '', markdown: '', turnCount: 0, bytes: 0, error: err instanceof Error ? err.message : String(err) };
     }
   });
 
@@ -323,11 +322,12 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     return { hits: hits as unknown as Record<string, unknown>[] };
   });
 
-  registerTypedRpc(registry, 'session.compact', async (_params, ctx) => {
+  registerTypedRpc(registry, 'session.compact', async ({ conversationId }, ctx) => {
     const tm = deps.getTargetManager();
-    if (!tm) return { ok: false };
+    const targetId = resolveHubTargetId(tm, ctx.targetId, conversationId, deps.hubActiveCascades);
+    if (!tm || !targetId) return { ok: false };
     const res = await tm.evaluateTarget(
-      ctx.targetId,
+      targetId,
       `(() => { try { const st = globalThis.__OasisStage; if (typeof st?.triggerCompact === 'function') { st.triggerCompact(); return true; } if (typeof st?.runtime?.triggerCompact === 'function') { st.runtime.triggerCompact(); return true; } } catch {} return false; })()`,
     );
     return { ok: Boolean(res) };

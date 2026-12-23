@@ -418,7 +418,9 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
     assert.doesNotMatch(studioUi.STUDIO_CSS, /\.oasis-page\s*\{[^}]*animation:/, 'Navigation should paint full-strength content immediately');
     assert.ok(stageUi.COMMAND_PALETTE_CSS.includes('oasisCpIn'), 'Command palette entrance motion missing');
     assert.ok(stageUi.COMMAND_PALETTE_CSS.includes('.oasis-cp-glyph'), 'Command palette search glyph missing');
-    assert.ok(stageUi.HUD_CSS.includes('drop-shadow'), 'HUD ring glow missing');
+    assert.ok(stageUi.HUD_CSS.includes('.oasis-hud-sep'), 'HUD flex separator missing');
+    assert.ok(stageUi.HUD_CSS.includes('.oasis-pace-tick'), 'HUD 7d pace tick missing');
+    assert.ok(stageUi.HUD_CSS.includes('.oasis-ring-prg') && !stageUi.HUD_CSS.includes('drop-shadow'), 'HUD ring should render crisply without subpixel drop-shadow blur');
   });
 
   it('native C hook decodes UTF-16 surrogate pairs into UTF-8 (emoji) without breaking zero-heap parsing', { skip: IS_WIN }, (t) => {

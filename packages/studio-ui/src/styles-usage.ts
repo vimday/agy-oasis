@@ -6,9 +6,9 @@ export const USAGE_STYLES = `
 .oasis-day-summary { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: 100%; }
 .oasis-day-summary > .oasis-models { flex: 1; }
 .oasis-models > .oasis-between { font-size: 15px; align-items: baseline; }
-.oasis-models > .oasis-between strong { font-size: clamp(25px, 4cqi, 36px); line-height: 1.15; font-weight: 570; letter-spacing: -.04em; }
+.oasis-models > .oasis-between strong { font-size: clamp(22px, 4cqi, 32px); line-height: 1.15; font-weight: 600; letter-spacing: -.035em; }
 .oasis-models strong, .oasis-plot strong { font-variant-numeric: tabular-nums; }
-.oasis-models small { color: var(--oasis-fg3); font-size: 12px; letter-spacing: 0; font-weight: 480; }
+.oasis-models small { color: var(--oasis-fg3); font-size: 12px; letter-spacing: 0; font-weight: 400; }
 .oasis-model-list { display: grid; gap: 2px; max-height: 215px; overflow-y: auto; padding-block: 3px; }
 .oasis-model, .oasis-request-row {
   display: grid; width: 100%; align-items: center; font: inherit; font-variant-numeric: tabular-nums;
@@ -21,40 +21,46 @@ export const USAGE_STYLES = `
 .oasis-model > span:last-child { color: var(--oasis-fg3); }
 .oasis-model:hover, .oasis-request-row:hover { background: var(--oasis-s2); }
 .oasis-model[aria-pressed="true"], .oasis-request-row[aria-expanded="true"] { background: var(--oasis-accent-soft); }
-.oasis-model:focus-visible { outline-offset: -2px; }
 .oasis-activity { container: activity / inline-size; font-variant-numeric: tabular-nums; }
 .oasis-weekdays, .oasis-heatmap { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .oasis-weekdays { font-size: 11px; text-align: center; color: var(--oasis-fg3); margin-bottom: -3px; }
 .oasis-heat-cell {
-  --heat: 0%; position: relative; height: clamp(24px, 8cqi, 32px);
-  border: 0; border-radius: 5px; padding: 0 0 2px; cursor: pointer;
-  font: inherit; font-size: 11px; font-weight: 540; color: var(--oasis-fg);
-  background: color-mix(in srgb, var(--oasis-accent) calc(var(--heat) * .6), var(--oasis-s1));
-  transition: box-shadow 140ms var(--oasis-ease);
+  position: relative; height: clamp(26px, 8cqi, 32px);
+  border: 0; border-radius: 5px; padding: 0; cursor: pointer;
+  font: 500 11px/1 var(--oasis-font); color: var(--oasis-fg);
+  background: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s2));
+  box-shadow: inset 0 0 0 1px var(--oasis-b1);
+  transition: box-shadow 140ms var(--oasis-ease), transform 110ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
 }
 .oasis-heat-cell[data-level="0"] {
   color: var(--oasis-fg3);
-  background: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s2));
+  background: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s2));
   box-shadow: inset 0 0 0 1px var(--oasis-b1);
 }
-.oasis-heat-cell[data-level="1"] { --heat: 16%; }
-.oasis-heat-cell[data-level="2"] { --heat: 34%; }
-.oasis-heat-cell[data-level="3"] { --heat: 58%; }
-.oasis-heat-cell[data-level="4"] { --heat: 84%; background: var(--oasis-accent); color: var(--oasis-accent-fg); font-weight: 600; }
-.oasis-heat-cell::after {
-  content: ""; position: absolute; height: 2px; bottom: 3px; left: 50%; transform: translateX(-50%);
-  width: calc(var(--heat) * 0.68); background: var(--oasis-accent); border-radius: 2px;
+.oasis-heat-cell[data-level="1"] {
+  background: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-b1));
 }
-.oasis-heat-cell[data-level="4"]::after { background: currentColor; opacity: .75; }
+.oasis-heat-cell[data-level="2"] {
+  background: color-mix(in srgb, var(--oasis-accent) 38%, var(--oasis-s1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-b1));
+}
+.oasis-heat-cell[data-level="3"] {
+  background: color-mix(in srgb, var(--oasis-accent) 64%, var(--oasis-s1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 48%, transparent);
+}
+.oasis-heat-cell[data-level="4"] {
+  background: var(--oasis-accent); color: var(--oasis-accent-fg); font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent-fg) 14%, transparent);
+}
 .oasis-heat-cell:hover { box-shadow: inset 0 0 0 1px var(--oasis-accent); transform: translateY(-0.5px); }
-.oasis-heat-cell[aria-pressed="true"] { background: var(--oasis-accent); color: var(--oasis-accent-fg); font-weight: 650; }
-.oasis-heat-cell[aria-pressed="true"]::after { background: currentColor; }
+.oasis-heat-cell[aria-pressed="true"] { background: var(--oasis-accent); color: var(--oasis-accent-fg); font-weight: 600; }
 .oasis-day-detail {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
   padding-top: 8px; font-variant-numeric: tabular-nums;
 }
 .oasis-day-selection { display: grid; gap: 2px; }
-.oasis-day-selection time { font-size: 12px; font-weight: 580; }
+.oasis-day-selection time { font-size: 12px; font-weight: 600; }
 .oasis-postcard { display: contents; }
 .oasis-postcard > button { color: var(--oasis-accent); background: var(--oasis-accent-soft); min-height: 30px; }
 .oasis-print { display: grid; grid-template-columns: minmax(0, 1fr); grid-column: 1/-1; gap: 12px; }
@@ -71,7 +77,7 @@ export const USAGE_STYLES = `
   .oasis-print .oasis-seg button { padding-inline: 5px; }
 }
 .oasis-explorer { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; scroll-margin-top: 16px; }
-.oasis-explorer h3 { font-size: 15px; font-weight: 590; margin: 0; }
+.oasis-explorer h3 { font-size: 15px; font-weight: 600; margin: 0; }
 .oasis-query, .oasis-scope { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .oasis-scope { color: var(--oasis-fg2); }
 .oasis-query .oasis-input { flex: 1 1 126px; }
@@ -98,7 +104,7 @@ export const USAGE_STYLES = `
 .oasis-plot { display: flex; flex-direction: column; gap: 9px; }
 .oasis-plot .oasis-between { font-size: 12px; color: var(--oasis-fg2); }
 .oasis-plot .oasis-between::before { content: ""; width: 10px; height: 2.5px; background: var(--series); border-radius: 2px; }
-.oasis-plot strong { margin-left: auto; font-size: 15px; color: var(--oasis-fg); font-weight: 560; }
+.oasis-plot strong { margin-left: auto; font-size: 15px; color: var(--oasis-fg); font-weight: 600; }
 .oasis-spark-wrap { position: relative; height: 72px; width: 100%; }
 .oasis-spark-wrap > svg { display: block; width: 100%; height: 100%; }
 .oasis-spark-dot, .oasis-spark-cursor {
@@ -112,8 +118,12 @@ export const USAGE_STYLES = `
 }
 .oasis-spark-bounds {
   position: absolute; inset: 2px auto 2px 2px; pointer-events: none;
-  display: flex; flex-direction: column; justify-content: space-between;
-  font-size: 9.5px; line-height: 1; color: var(--oasis-fg3); opacity: .72;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  font-size: 11px; line-height: 1; color: var(--oasis-fg3);
+}
+.oasis-spark-bounds span {
+  padding: 1px 4px; border-radius: 3px;
+  background: color-mix(in srgb, var(--oasis-s1) 75%, transparent);
 }
 .oasis-no-metric { display: grid; place-items: center; min-height: 72px; font-size: 12px; color: var(--oasis-fg3); }
 .oasis-request { border-top: 1px solid var(--oasis-b1); padding-block: 2px; }
@@ -122,11 +132,11 @@ export const USAGE_STYLES = `
   padding: 10px 5px; gap: 12px; font-size: 12px;
 }
 .oasis-request-row > span { min-width: 0; }
-.oasis-request-row > span:first-child { font-family: var(--oasis-mono); font-size: 10.5px; color: var(--oasis-fg3); }
-.oasis-request-row strong { display: block; font-size: 13px; font-weight: 560; }
-.oasis-request-row small { display: block; color: var(--oasis-fg3); font-size: 11.5px; margin-top: 2px; }
+.oasis-request-row > span:first-child { font-family: var(--oasis-mono); font-size: 11px; color: var(--oasis-fg3); }
+.oasis-request-row strong { display: block; font-size: 13px; font-weight: 500; }
+.oasis-request-row small { display: block; color: var(--oasis-fg3); font-size: 11px; margin-top: 2px; }
 .oasis-request-row > span:nth-child(4), .oasis-request-row > span:nth-child(5) { text-align: right; }
-.oasis-request-row > span:nth-child(5) { font-weight: 570; }
+.oasis-request-row > span:nth-child(5) { font-weight: 600; }
 .oasis-request-tags { display: flex; gap: 4px; justify-content: end; flex-wrap: wrap; }
 .oasis-request-tags .oasis-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oasis-requests .oasis-item-detail, .oasis-session .oasis-item-detail { overflow-wrap: anywhere; }

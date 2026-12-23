@@ -2,20 +2,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DiagnosticCategorySchema, OASIS_PROTOCOL_VERSION, type OasisPaths, type ServerInfo } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
-import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import type { RpcRegistry } from '@agy-oasis/host-bridge';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
+import { executeHostRelaunch } from './daemon-relaunch.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
-import { detectHostProcessInfo } from './host-bootstrap.js';
 import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { MarketBridge } from './market-bridge.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
 import {
-  buildAuthenticatedProxyUrl,
-  getCachedProxyPassword,
-  loadVaultProxyPassword,
   parseProxyBodyInput,
   runProxyProbe,
   saveVaultProxyPassword,
@@ -43,7 +40,7 @@ export interface SidecarRouteContext {
   toolExecutor: OasisToolExecutor;
   htmlJail: LocalHtmlPreviewJail;
   updateService?: OasisUpdateService;
-  applyUpdate?: (opts?: { version?: string; bundleUrl?: string; sha256?: string }) => Promise<ApplyUpdateResult>;
+  applyUpdate?: (opts?: { version?: string }) => Promise<ApplyUpdateResult>;
   diagnostics?: DiagnosticsRing;
   getDiagnosticsGauges?: () => Record<string, number>;
   getServerInfo?: () => ServerInfo | null;
@@ -177,7 +174,7 @@ export async function handleAuthenticatedRoute(
     if (typeof password === 'string' && password.length > 0) {
       const has = await saveVaultProxyPassword(ctx.power, password);
       ctx.setHasProxyPassword?.(has);
-    } else if (clearPassword || !body.enabled) {
+    } else if (clearPassword === true) {
       const has = await saveVaultProxyPassword(ctx.power, '');
       ctx.setHasProxyPassword?.(has);
     }
@@ -205,26 +202,7 @@ export async function handleAuthenticatedRoute(
   }
 
   if (req.method === 'POST' && url.pathname === '/api/relaunch') {
-    await ctx.power.getAccountRepository('local').executeDeferredSwitch().catch(() => {});
-    const cfg = ctx.settings.getConfig();
-    const pw = getCachedProxyPassword(ctx.power) || await loadVaultProxyPassword(ctx.power);
-    const proxyUrl = buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined;
-    const result = scheduleRelaunch({
-      dataDir: ctx.paths.pluginDataDir,
-      appPath: detectHostProcessInfo().appPath,
-      proxyUrl,
-      proxyBypassList: cfg.proxy.bypassList,
-      disableHttp2: cfg.proxy.disableHttp2,
-      restartExisting: true,
-      clearProxyEnv: !proxyUrl,
-      bypassBreaker: true,
-    });
-    ctx.diagnostics?.record(
-      result.scheduled ? 'info' : 'warn',
-      'daemon',
-      'HOST_RELAUNCH',
-      result.scheduled ? `Scheduled host relaunch (${result.reason})${proxyUrl ? ' with proxy' : ''}` : `Relaunch blocked: ${result.reason}`,
-    );
+    const { result } = await executeHostRelaunch(ctx, { withProxy: true });
     return sendJson(res, 200, { ok: result.scheduled, ...result });
   }
 
@@ -266,11 +244,15 @@ export async function handleAuthenticatedRoute(
   if (req.method === 'POST' && url.pathname === '/api/update/apply') {
     if (!ctx.applyUpdate) return sendJson(res, 501, { ok: false, error: 'Self-update is unavailable' });
     const body = await readJsonBody(req);
-    const result = await ctx.applyUpdate({
-      version: typeof body.version === 'string' ? body.version : undefined,
-      bundleUrl: typeof body.bundleUrl === 'string' ? body.bundleUrl : undefined,
-      sha256: typeof body.sha256 === 'string' ? body.sha256 : undefined,
-    });
+    if (body.bundleUrl !== undefined || body.tarballUrl !== undefined || body.sha256 !== undefined) {
+      return sendJson(res, 400, {
+        ok: false,
+        status: 'failed',
+        error: 'Custom update bundleUrl/sha256 overrides are not permitted; updates are pinned to verified GitHub Releases.',
+      });
+    }
+    const version = typeof body.version === 'string' && body.version.trim() ? body.version.trim() : undefined;
+    const result = await ctx.applyUpdate({ version });
     return sendJson(res, result.ok ? 200 : 400, result);
   }
 

@@ -2,6 +2,15 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
+  BoundedLineReader,
+  BoundedTextCollector,
+  DEFAULT_WORKER_STDERR_BYTES,
+  MAX_WORKER_STDOUT_BYTES,
+  terminateChildProcess,
+  truncateUtf8Bytes,
+  WORKER_SIGKILL_GRACE_MS,
+} from './process-limits.js';
+import {
   buildSanitizedWorkerEnv,
   clampWorkerPermission,
   isValidWorkerModel,
@@ -30,6 +39,8 @@ export interface ClaudeBackendOptions {
   env?: NodeJS.ProcessEnv;
   spawnFn?: typeof spawn;
   execFileFn?: (file: string, args: string[], opts: { timeout: number; encoding: BufferEncoding; env: NodeJS.ProcessEnv }) => Promise<{ stdout: string }>;
+  maxOutputBytes?: number;
+  killGraceMs?: number;
 }
 
 export function parseClaudeSemver(raw: string): [number, number, number] | null {
@@ -81,6 +92,8 @@ export class ClaudeCliBackend implements WorkerBackend {
   private readonly env: NodeJS.ProcessEnv;
   private readonly spawnFn: typeof spawn;
   private readonly execFn: NonNullable<ClaudeBackendOptions['execFileFn']>;
+  private readonly maxOutputBytes: number;
+  private readonly killGraceMs: number;
 
   constructor(options: ClaudeBackendOptions = {}) {
     this.binPath = options.binPath ?? 'claude';
@@ -89,6 +102,8 @@ export class ClaudeCliBackend implements WorkerBackend {
     this.env = options.env ?? process.env;
     this.spawnFn = options.spawnFn ?? spawn;
     this.execFn = options.execFileFn ?? (execFileAsync as unknown as NonNullable<ClaudeBackendOptions['execFileFn']>);
+    this.maxOutputBytes = Math.min(options.maxOutputBytes ?? MAX_WORKER_STDOUT_BYTES, MAX_WORKER_STDOUT_BYTES);
+    this.killGraceMs = options.killGraceMs ?? WORKER_SIGKILL_GRACE_MS;
   }
 
   async probe(): Promise<WorkerProbeResult> {
@@ -125,79 +140,69 @@ export class ClaudeCliBackend implements WorkerBackend {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
         if (typeof child.pid === 'number' && child.pid > 0) request.onSpawn?.(child.pid);
-        let buf = '';
-        let stderr = '';
+        const stderrCollector = new BoundedTextCollector(Math.min(DEFAULT_WORKER_STDERR_BYTES, this.maxOutputBytes));
+        const deltaCollector = new BoundedTextCollector(this.maxOutputBytes);
         let sessionId = request.sessionId;
         let finalResult = '';
-        const deltas: string[] = [];
         let usage: WorkerRunResult['usage'];
+        let cancelTerminate: (() => void) | null = null;
 
         const onAbort = () => {
-          try {
-            child.kill();
-          } catch {
-            // ignore
-          }
+          cancelTerminate = terminateChildProcess(child, this.killGraceMs);
           reject(createAbortError(scoped.signal.reason));
         };
         scoped.signal.addEventListener('abort', onAbort, { once: true });
 
-        child.stdout?.setEncoding('utf8');
-        child.stdout?.on('data', (chunk: string) => {
-          buf += chunk;
-          let idx = buf.indexOf('\n');
-          while (idx >= 0) {
-            const line = buf.slice(0, idx).trim();
-            buf = buf.slice(idx + 1);
-            if (line.startsWith('{')) {
-              try {
-                const ev = JSON.parse(line) as Record<string, unknown>;
-                if (typeof ev.session_id === 'string') sessionId = ev.session_id;
-                if (ev.type === 'result' && typeof ev.result === 'string') {
-                  finalResult = ev.result;
-                  const u = ev.usage as Record<string, number> | undefined;
-                  if (u) {
-                    usage = {
-                      inputTokens: u.input_tokens ?? 0,
-                      outputTokens: u.output_tokens ?? 0,
-                      cacheReadTokens: u.cache_read_input_tokens ?? 0,
-                    };
-                  }
-                } else if (ev.type === 'stream_event') {
-                  const inner = ev.event as Record<string, unknown> | undefined;
-                  const delta = inner?.delta as Record<string, unknown> | undefined;
-                  if (delta?.type === 'text_delta' && typeof delta.text === 'string') {
-                    deltas.push(delta.text);
-                    request.onProgress?.({ phase: 'answering', delta: delta.text, tsMs: Date.now() });
-                  }
-                }
-              } catch {
-                // ignore malformed lines
+        const reader = new BoundedLineReader((line) => {
+          if (!line.startsWith('{')) return;
+          try {
+            const ev = JSON.parse(line) as Record<string, unknown>;
+            if (typeof ev.session_id === 'string') sessionId = ev.session_id;
+            if (ev.type === 'result' && typeof ev.result === 'string') {
+              finalResult = truncateUtf8Bytes(ev.result, this.maxOutputBytes);
+              const u = ev.usage as Record<string, number> | undefined;
+              if (u) {
+                usage = {
+                  inputTokens: u.input_tokens ?? 0,
+                  outputTokens: u.output_tokens ?? 0,
+                  cacheReadTokens: u.cache_read_input_tokens ?? 0,
+                };
+              }
+            } else if (ev.type === 'stream_event') {
+              const inner = ev.event as Record<string, unknown> | undefined;
+              const delta = inner?.delta as Record<string, unknown> | undefined;
+              if (delta?.type === 'text_delta' && typeof delta.text === 'string') {
+                deltaCollector.append(delta.text);
+                request.onProgress?.({ phase: 'answering', delta: delta.text, tsMs: Date.now() });
               }
             }
-            idx = buf.indexOf('\n');
+          } catch {
+            // ignore malformed lines
           }
-        });
+        }, this.maxOutputBytes);
+
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => reader.push(chunk));
         child.stderr?.setEncoding('utf8');
-        child.stderr?.on('data', (chunk: string) => {
-          if (stderr.length < 8192) stderr += chunk;
-        });
+        child.stderr?.on('data', (chunk: string) => stderrCollector.append(chunk));
         child.once('error', (err) => {
+          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           reject(err);
         });
         child.once('close', (code) => {
+          cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve({
             ok: code === 0,
             backendId: this.id,
             kind: this.kind,
-            text: (finalResult || deltas.join('')).trim(),
+            text: (finalResult || deltaCollector.toString()).trim(),
             sessionId,
             model: request.model || this.defaultModel || undefined,
             usage,
             durationMs: Date.now() - startedAt,
-            ...(code !== 0 ? { error: stderr.trim() || `Claude exited with code ${code}` } : {}),
+            ...(code !== 0 ? { error: stderrCollector.toString().trim() || `Claude exited with code ${code}` } : {}),
           });
         });
 

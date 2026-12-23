@@ -4,11 +4,8 @@ import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 
 export {
-  atomicStageAndUpdate,
-  verifySha256,
-  type AtomicUpdateOptions,
-  type AtomicUpdateResult,
-  type StagedFileEntry,
+  atomicStageAndUpdate, verifySha256,
+  type AtomicUpdateOptions, type AtomicUpdateResult, type StagedFileEntry,
 } from './atomic-updater.js';
 
 export const DEBUG_FLAG = '--remote-debugging-port=0';
@@ -16,10 +13,7 @@ const HAS_DEBUG_RE = /(?:^|\s)--remote-debugging-port(?:=\S+|\s+\d+|\b)/;
 const STRIP_DEBUG_RE = /(?:^|\s+)--remote-debugging-port=0(?=\s|$)/g;
 
 export interface RelaunchArgsOptions {
-  proxyUrl?: string;
-  proxyBypassList?: string;
-  disableHttp2?: boolean;
-  extraArgs?: string[];
+  proxyUrl?: string; proxyBypassList?: string; disableHttp2?: boolean; extraArgs?: string[];
 }
 
 export function injectDebugArg(args = ''): string {
@@ -62,42 +56,57 @@ function normalizeChromiumBypass(raw = ''): string {
 const PROXY_ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'AGY_OASIS_PROXY_SPEC', 'NODE_USE_ENV_PROXY', 'GODEBUG'] as const;
 const SIDECAR_INTERNAL_ENV_KEYS = ['PLUGIN_DATA', 'PLUGIN_ROOT', 'ANTIGRAVITY_SOURCE_METADATA', 'ANTIGRAVITY_APP_DATA_DIR', 'ANTIGRAVITY_EXECUTABLE_DATA_DIR', 'AGY_OASIS_VERSION', 'ANTIGRAVITY_SIDECAR_UI_TOKEN', 'ANTIGRAVITY_SIDECAR_WEB_PORT', 'NODE_USE_ENV_PROXY'] as const;
 
+export function maskLauncherProxyUrl(raw = ''): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    if (!u.username && !u.password) return trimmed;
+    const host = u.hostname.includes(':') && !u.hostname.startsWith('[') ? `[${u.hostname}]` : u.hostname;
+    return `${u.protocol}//***@${host}${u.port ? `:${u.port}` : ''}`;
+  } catch {
+    return trimmed.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/?#]+@/i, '$1***@');
+  }
+}
+
+function appendHttp1Godebug(env: NodeJS.ProcessEnv): void {
+  const tokens = String(env.GODEBUG || '').split(',').map((t) => t.trim()).filter(Boolean);
+  if (!tokens.includes('http2client=0')) tokens.push('http2client=0');
+  env.GODEBUG = tokens.join(',');
+}
+
 function buildRelaunchProcessEnv(opts: ScheduleRelaunchOptions): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...(opts.env ?? process.env) };
   for (const k of SIDECAR_INTERNAL_ENV_KEYS) delete env[k];
   const rawUrl = opts.proxyUrl?.trim() ?? '';
   if (!rawUrl) {
     if (opts.clearProxyEnv) for (const k of PROXY_ENV_KEYS) delete env[k];
+    if (opts.disableHttp2) appendHttp1Godebug(env);
     return env;
   }
   const bypass = opts.proxyBypassList?.trim() || 'localhost,127.0.0.1,::1';
   for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy'] as const) env[k] = rawUrl;
   env.NO_PROXY = bypass; env.no_proxy = bypass;
   env.NODE_USE_ENV_PROXY = '1';
-  env.AGY_OASIS_PROXY_SPEC = `${rawUrl}|${bypass}|${opts.disableHttp2 ? 'h1' : 'auto'}`;
-  if (opts.disableHttp2) {
-    const tokens = String(env.GODEBUG || '').split(',').map((t) => t.trim()).filter(Boolean);
-    if (!tokens.includes('http2client=0')) tokens.push('http2client=0');
-    env.GODEBUG = tokens.join(',');
-  }
+  env.AGY_OASIS_PROXY_SPEC = `${maskLauncherProxyUrl(rawUrl)}|${bypass}|${opts.disableHttp2 ? 'h1' : 'auto'}`;
+  if (opts.disableHttp2) appendHttp1Godebug(env);
   return env;
 }
 
-function buildMacosOpenEnvArgs(opts: ScheduleRelaunchOptions): string[] {
+export function buildMacosOpenEnvArgs(opts: ScheduleRelaunchOptions): string[] {
   const clearSidecar = SIDECAR_INTERNAL_ENV_KEYS.filter((k) => k !== 'NODE_USE_ENV_PROXY').flatMap((k) => ['--env', k]);
   const rawUrl = opts.proxyUrl?.trim() ?? '';
   if (!rawUrl) {
-    return [...clearSidecar, ...(opts.clearProxyEnv ? PROXY_ENV_KEYS.flatMap((k) => ['--env', k]) : ['--env', 'NODE_USE_ENV_PROXY'])];
+    if (opts.clearProxyEnv) return [...clearSidecar, ...PROXY_ENV_KEYS.flatMap((k) => ['--env', k])];
+    return [...clearSidecar, '--env', 'NODE_USE_ENV_PROXY', ...(opts.disableHttp2 ? ['--env', 'GODEBUG'] : [])];
   }
-  const bypass = opts.proxyBypassList?.trim() || 'localhost,127.0.0.1,::1';
-  const pairs: string[] = [
-    `HTTP_PROXY=${rawUrl}`, `HTTPS_PROXY=${rawUrl}`, `ALL_PROXY=${rawUrl}`, `GRPC_PROXY=${rawUrl}`,
-    `http_proxy=${rawUrl}`, `https_proxy=${rawUrl}`, `all_proxy=${rawUrl}`, `grpc_proxy=${rawUrl}`,
-    `NO_PROXY=${bypass}`, `no_proxy=${bypass}`, 'NODE_USE_ENV_PROXY=1',
-    `AGY_OASIS_PROXY_SPEC=${rawUrl}|${bypass}|${opts.disableHttp2 ? 'h1' : 'auto'}`,
+  const activeKeys: string[] = [
+    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY',
+    'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy',
+    'NO_PROXY', 'no_proxy', 'NODE_USE_ENV_PROXY', 'AGY_OASIS_PROXY_SPEC',
+    ...(opts.disableHttp2 ? ['GODEBUG'] : []),
   ];
-  if (opts.disableHttp2) pairs.push('GODEBUG=http2client=0');
-  return [...clearSidecar, ...pairs.flatMap((pair) => ['--env', pair])];
+  return [...clearSidecar, ...activeKeys.flatMap((key) => ['--env', key])];
 }
 
 // Note: BSD pgrep/pkill on macOS explicitly skips ancestor processes of the caller
@@ -136,54 +145,31 @@ export function buildRelaunchArgs(opts: RelaunchArgsOptions = {}): string[] {
   const out: string[] = [DEBUG_FLAG];
   if (opts.proxyUrl?.trim()) {
     out.push(`--proxy-server=${normalizeChromiumProxyServer(opts.proxyUrl)}`, '--disable-quic');
-    if (opts.proxyBypassList?.trim()) {
-      out.push(`--proxy-bypass-list=${normalizeChromiumBypass(opts.proxyBypassList)}`);
-    }
+    if (opts.proxyBypassList?.trim()) out.push(`--proxy-bypass-list=${normalizeChromiumBypass(opts.proxyBypassList)}`);
   }
-  if (opts.disableHttp2) {
-    out.push('--disable-http2');
-  }
+  if (opts.disableHttp2) out.push('--disable-http2');
   if (Array.isArray(opts.extraArgs)) {
     for (const arg of opts.extraArgs) {
-      if (typeof arg === 'string' && arg.trim() && !out.includes(arg.trim())) {
-        out.push(arg.trim());
-      }
+      if (typeof arg === 'string' && arg.trim() && !out.includes(arg.trim())) out.push(arg.trim());
     }
   }
   return out;
 }
 
 export function isRemoteSshEnvironment(
-  env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform,
 ): boolean {
-  if (platform === 'win32') return false;
-  if (env.WSL_DISTRO_NAME || env.WSL_INTEROP) return false;
-  if (env.DISPLAY || env.WAYLAND_DISPLAY) return false;
+  if (platform === 'win32' || env.WSL_DISTRO_NAME || env.WSL_INTEROP || env.DISPLAY || env.WAYLAND_DISPLAY) return false;
   return Boolean(env.ANTIGRAVITY_VSCODE_HOST === '1' || env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY);
 }
 
 export function manualLaunchCommand(opts: {
-  platform?: NodeJS.Platform;
-  appPath?: string;
-  proxyUrl?: string;
-  proxyBypassList?: string;
-  disableHttp2?: boolean;
+  platform?: NodeJS.Platform; appPath?: string; proxyUrl?: string; proxyBypassList?: string; disableHttp2?: boolean;
 } = {}): string {
   const platform = opts.platform ?? process.platform;
-  const args = buildRelaunchArgs({
-    proxyUrl: opts.proxyUrl,
-    proxyBypassList: opts.proxyBypassList,
-    disableHttp2: opts.disableHttp2,
-  }).join(' ');
-  if (platform === 'darwin') {
-    const app = opts.appPath ?? '/Applications/Antigravity.app';
-    return `open -na ${JSON.stringify(app)} --args ${args}`;
-  }
-  if (platform === 'win32') {
-    const exe = opts.appPath ?? '%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe';
-    return `"${exe}" ${args}`;
-  }
+  const args = buildRelaunchArgs(opts).join(' ');
+  if (platform === 'darwin') return `open -na ${JSON.stringify(opts.appPath ?? '/Applications/Antigravity.app')} --args ${args}`;
+  if (platform === 'win32') return `"${opts.appPath ?? '%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe'}" ${args}`;
   return `${opts.appPath ?? 'antigravity'} ${args}`;
 }
 
@@ -275,6 +261,7 @@ export class ColdStartCircuitBreaker {
 export interface ScheduleRelaunchOptions extends RelaunchArgsOptions {
   dataDir: string; platform?: NodeJS.Platform; appPath?: string; env?: NodeJS.ProcessEnv;
   restartExisting?: boolean; clearProxyEnv?: boolean; bypassBreaker?: boolean; dryRun?: boolean;
+  spawnFn?: typeof spawn;
 }
 
 export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: boolean; reason: string; command: string } {
@@ -292,11 +279,12 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: bo
   const args = buildRelaunchArgs(opts);
   const childEnv = buildRelaunchProcessEnv(opts);
   if (!opts.bypassBreaker) breaker.recordAttempt();
+  const spawnFn = opts.spawnFn ?? spawn;
 
   const spawnDetached = (cmd: string, spawnArgs: string[], extra: Record<string, unknown> = {}) => {
-    const child = spawn(cmd, spawnArgs, { detached: true, stdio: 'ignore', env: childEnv, ...extra });
-    child.on('error', () => {});
-    child.unref();
+    const child = spawnFn(cmd, spawnArgs, { detached: true, stdio: 'ignore', env: childEnv, ...extra });
+    child.on?.('error', () => {});
+    child.unref?.();
   };
 
   if (platform === 'darwin') {
@@ -313,10 +301,10 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: bo
     const exe = opts.appPath ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
     if (opts.restartExisting) {
       const psEnv = { ...childEnv, AGY_OASIS_RELAUNCH_EXE: exe, AGY_OASIS_RELAUNCH_ARGS_JSON: JSON.stringify(args) };
-      const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', WIN32_RESTART_PS], {
+      const child = spawnFn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', WIN32_RESTART_PS], {
         detached: true, stdio: 'ignore', env: psEnv, windowsHide: true,
       });
-      child.on('error', () => {}); child.unref();
+      child.on?.('error', () => {}); child.unref?.();
       return { scheduled: true, reason: 'restarted-win32', command };
     }
     spawnDetached(exe, args, { windowsHide: true });

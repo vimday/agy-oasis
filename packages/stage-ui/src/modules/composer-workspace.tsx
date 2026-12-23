@@ -275,7 +275,16 @@ export function createComposerWorkspaceModule(
     shouldEnable: shouldRun,
     mount(ctx) { disposed = false; lastCtx = ctx; registerPromptEnhance(enhancePrompt); bindListeners(ctx); paint(ctx); },
     update(ctx) { lastCtx = ctx; paint(ctx); },
-    onRemountCheck(ctx) { lastCtx = ctx; paint(ctx); },
+    onRemountCheck(ctx) {
+      lastCtx = ctx;
+      const s = ctx.getState();
+      const candidate = ctx.anchors.findOuterComposerCard();
+      const card = candidate && !candidate.isContentEditable && candidate.getAttribute('role') !== 'textbox' ? candidate : null;
+      const wantBar = Boolean(card?.parentElement && ((s.config.telemetry.hudShowGitBar && (s.git?.branch || '').trim()) || ghostText.trim()));
+      if (!wantBar) { if (mountHandle) paint(ctx); return; }
+      if (mountHandle && mountHandle.host.isConnected && mountHandle.host.parentElement === card?.parentElement) return;
+      paint(ctx);
+    },
     dispose() {
       disposed = true; predictSeq += 1;
       if (predictTimer !== null) { clearTimeout(predictTimer); predictTimer = null; }

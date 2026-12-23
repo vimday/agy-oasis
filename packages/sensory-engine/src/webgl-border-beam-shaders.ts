@@ -63,6 +63,13 @@ export const BEAM_PALETTES: Readonly<Record<Exclude<BeamPaletteKey, 'accent' | '
   ],
 });
 
+export const BEAM_MONOCHROME_LIGHT: readonly Rgba4[] = Object.freeze([
+  [0.34, 0.38, 0.44, 0.65],
+  [0.24, 0.28, 0.34, 1],
+  [0.42, 0.46, 0.50, 0.90],
+  [0.30, 0.34, 0.40, 0.55],
+]);
+
 export const BEAM_QUOTA_PALETTES: Readonly<Record<QuotaTone, readonly Rgba4[]>> = Object.freeze({
   ok: [[0.05, 0.58, 0.53, 0.45], [0.06, 0.73, 0.51, 1], [0.20, 0.83, 0.60, 1], [0.06, 0.73, 0.51, 0.45]],
   warning: [[0.85, 0.47, 0.02, 0.45], [0.96, 0.62, 0.04, 1], [0.98, 0.75, 0.14, 1], [0.96, 0.62, 0.04, 0.45]],
@@ -217,6 +224,7 @@ export function resolveBeamColors(
   paletteKey: BeamPaletteKey,
   quotaTone?: QuotaTone,
   accentRgb: readonly [number, number, number] = [0.26, 0.52, 0.96],
+  isDark = true,
 ): readonly Rgba4[] {
   if (paletteKey === 'quota' && quotaTone && BEAM_QUOTA_PALETTES[quotaTone]) {
     return BEAM_QUOTA_PALETTES[quotaTone];
@@ -226,5 +234,6 @@ export function resolveBeamColors(
     const hi: [number, number, number] = [Math.min(1, r * 1.18 + 0.12), Math.min(1, g * 1.18 + 0.12), Math.min(1, b * 1.18 + 0.12)];
     return [[r, g, b, 0.32], [r, g, b, 1], [hi[0], hi[1], hi[2], 1], [r, g, b, 0.32]];
   }
+  if (paletteKey === 'monochrome' && !isDark) return BEAM_MONOCHROME_LIGHT;
   return BEAM_PALETTES[paletteKey] ?? BEAM_PALETTES.oasis;
 }

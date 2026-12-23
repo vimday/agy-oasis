@@ -10,6 +10,8 @@ export const WSL_FRAME_DATA = 2;
 export const WSL_FRAME_END = 3;
 export const WSL_FRAME_CLOSE = 4;
 export const WSL_FRAME_READY = 5;
+export const MAX_WSL_FRAME_BYTES = 16 * 1024 * 1024;
+export const MAX_WSL_BUFFER_BYTES = MAX_WSL_FRAME_BYTES + 9;
 
 export interface WslFrame {
   type: number;
@@ -20,6 +22,9 @@ export interface WslFrame {
 // Binary frame format: [type:1][connId:4BE][len:4BE][payload:len]
 export function encodeWslFrame(type: number, connId: number, payload?: Buffer | Uint8Array): Buffer {
   const data = payload && payload.byteLength > 0 ? Buffer.from(payload) : Buffer.alloc(0);
+  if (data.length > MAX_WSL_FRAME_BYTES) {
+    throw createCodedError('WSL_FRAME_TOO_LARGE', `WSL frame payload exceeds ${MAX_WSL_FRAME_BYTES} bytes`);
+  }
   const head = Buffer.allocUnsafe(9);
   head[0] = type & 0xff;
   head.writeUInt32BE(connId >>> 0, 1);
@@ -27,13 +32,23 @@ export function encodeWslFrame(type: number, connId: number, payload?: Buffer | 
   return data.length ? Buffer.concat([head, data]) : head;
 }
 
-export function decodeWslFrames(buf: Buffer): { frames: WslFrame[]; remainder: Buffer } {
+export function decodeWslFrames(
+  buf: Buffer,
+  maxFrameBytes = MAX_WSL_FRAME_BYTES,
+): { frames: WslFrame[]; remainder: Buffer } {
+  const maxBufBytes = maxFrameBytes + 9;
+  if (buf.length > maxBufBytes) {
+    throw createCodedError('WSL_BUFFER_TOO_LARGE', `WSL frame buffer ${buf.length} exceeds ${maxBufBytes} byte limit`);
+  }
   const frames: WslFrame[] = [];
   let offset = 0;
   while (buf.length - offset >= 9) {
     const type = buf[offset]!;
     const connId = buf.readUInt32BE(offset + 1);
     const len = buf.readUInt32BE(offset + 5);
+    if (len > maxFrameBytes) {
+      throw createCodedError('WSL_FRAME_TOO_LARGE', `WSL frame length ${len} exceeds ${maxFrameBytes} byte limit`);
+    }
     if (buf.length - offset < 9 + len) break;
     frames.push({ type, connId, payload: Buffer.from(buf.subarray(offset + 9, offset + 9 + len)) });
     offset += 9 + len;
@@ -87,6 +102,7 @@ export function createWslCdpBridge(options: {
   let targetPort = 0;
   let worker: ChildProcess | null = null;
   let workerReady: Promise<ChildProcess> | null = null;
+  let cancelWorkerReady: ((err?: Error) => void) | null = null;
   let rxBuf: Buffer = Buffer.alloc(0);
   let nextId = 1;
   let closed = false;
@@ -108,11 +124,23 @@ export function createWslCdpBridge(options: {
     }
   };
 
-  const dispatchFrames = (chunk: Buffer) => {
-    rxBuf = rxBuf.length ? Buffer.concat([rxBuf, chunk]) : Buffer.from(chunk);
-    const { frames, remainder } = decodeWslFrames(rxBuf);
-    rxBuf = remainder;
-    for (const f of frames) handleFrame(f);
+  const abortWorker = (child: ChildProcess, err?: Error) => {
+    rxBuf = Buffer.alloc(0);
+    if (worker === child) { worker = null; workerReady = null; }
+    teardownSockets();
+    cancelWorkerReady?.(err);
+    try { child.kill(); } catch {}
+  };
+
+  const dispatchFrames = (child: ChildProcess, chunk: Buffer) => {
+    try {
+      rxBuf = rxBuf.length ? Buffer.concat([rxBuf, chunk]) : Buffer.from(chunk);
+      const { frames, remainder } = decodeWslFrames(rxBuf);
+      rxBuf = remainder;
+      for (const f of frames) handleFrame(f);
+    } catch (err) {
+      abortWorker(child, err instanceof Error ? err : new Error(String(err)));
+    }
   };
 
   const ensureWorker = (): Promise<ChildProcess> => {
@@ -134,30 +162,38 @@ export function createWslCdpBridge(options: {
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
+        cancelWorkerReady = null;
         child.kill();
         reject(createCodedError('WSL_BRIDGE_TIMEOUT', 'WSL CDP relay failed to report ready'));
       }, readyTimeoutMs);
+      timer.unref?.();
       const finish = (ok: boolean, err?: Error) => {
         if (settled) return;
         settled = true;
+        cancelWorkerReady = null;
         clearTimeout(timer);
         if (ok) resolve(child);
         else reject(err ?? createCodedError('WSL_BRIDGE_FAILED', 'WSL CDP relay exited'));
       };
+      cancelWorkerReady = (err?: Error) => finish(false, err);
       child.stdout?.on('data', (chunk: Buffer) => {
         if (!settled) {
-          rxBuf = rxBuf.length ? Buffer.concat([rxBuf, chunk]) : Buffer.from(chunk);
-          const { frames, remainder } = decodeWslFrames(rxBuf);
-          if (frames.length > 0) {
-            rxBuf = remainder;
-            finish(true);
-            for (const f of frames) {
-              if (f.type !== WSL_FRAME_READY) handleFrame(f);
+          try {
+            rxBuf = rxBuf.length ? Buffer.concat([rxBuf, chunk]) : Buffer.from(chunk);
+            const { frames, remainder } = decodeWslFrames(rxBuf);
+            if (frames.length > 0) {
+              rxBuf = remainder;
+              finish(true);
+              for (const f of frames) {
+                if (f.type !== WSL_FRAME_READY) handleFrame(f);
+              }
             }
+          } catch (err) {
+            abortWorker(child, err instanceof Error ? err : new Error(String(err)));
           }
           return;
         }
-        dispatchFrames(chunk);
+        dispatchFrames(child, chunk);
       });
       child.once('error', (err) => {
         if (worker === child) { worker = null; workerReady = null; }
@@ -248,6 +284,7 @@ export function createWslCdpBridge(options: {
     },
     async close() {
       closed = true;
+      cancelWorkerReady?.(createCodedError('WSL_BRIDGE_CLOSED', 'WSL CDP bridge closed'));
       teardownSockets();
       if (worker) {
         const c = worker;

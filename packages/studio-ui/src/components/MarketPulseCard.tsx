@@ -134,7 +134,15 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
                 title={t('oasis.market.pinHint', 'Click a symbol to pin it in the footer')}
                 onClick={() => pinSymbol(q.symbol)}>
                 <div class="oasis-market-top">
-                  <span class="oasis-market-name">{lbl}</span>
+                  <span class="oasis-market-name">
+                    {idx === 0 && (
+                      <svg class="oasis-market-pin" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4.2 2h3.6l-.5 3.1 1.5 1.4H3.2l1.5-1.4L4.2 2Z" />
+                        <path d="M6 6.5V10.5" />
+                      </svg>
+                    )}
+                    {lbl}
+                  </span>
                   {lbl !== q.symbol && <span class="oasis-market-code">{q.symbol}</span>}
                 </div>
                 <div class="oasis-market-bot">

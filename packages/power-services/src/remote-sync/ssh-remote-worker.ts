@@ -99,6 +99,8 @@ export function handleWorkerRequest(
       return withKnownRevElision(collectAccountMeta(homeDir, env), knownRev);
     case 'usageExport':
       return withKnownRevElision({ host: hostname(), telemetry: collectTelemetrySummary(homeDir) }, knownRev);
+    default:
+      throw new Error(`Unsupported SSH worker method: ${String((req as { method?: unknown }).method)}`);
   }
 }
 
@@ -114,12 +116,22 @@ export function startSshRemoteWorkerStdio(
   rl.on('line', (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
+    let reqId: string | undefined;
     try {
-      const req = JSON.parse(trimmed) as SshWorkerRequest;
-      const result = handleWorkerRequest(req, homeDir, env);
-      emit({ id: req.id, type: 'response', ok: true, result });
+      const req = JSON.parse(trimmed) as Partial<SshWorkerRequest>;
+      if (typeof req.id === 'string' && req.id) reqId = req.id;
+      if (!req || typeof req.method !== 'string') {
+        throw new Error('Invalid SSH worker request');
+      }
+      const result = handleWorkerRequest(req as SshWorkerRequest, homeDir, env);
+      emit({ id: reqId, type: 'response', ok: true, result });
     } catch (err) {
-      emit({ type: 'error', ok: false, error: err instanceof Error ? err.message : String(err) });
+      emit({
+        ...(reqId ? { id: reqId } : {}),
+        type: 'error',
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   });
 }

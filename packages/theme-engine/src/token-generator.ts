@@ -183,7 +183,11 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
     borders: { b1, b2, hi },
     interactions: {
       hover: oklchToRgba(borderInk, isDark ? 0.058 : 0.054),
-      hoverSolid: oklchToHex({ l: isDark ? lS1 + 0.015 : lS0 - 0.025, c: surfC * 1.05, h: surfH }),
+      hoverSolid: oklchToHex({
+        l: isDark ? clamp(lS3 + step * 0.5, 0.21, 0.44) : clamp(lS1 - step * 0.85, 0.83, 0.955),
+        c: surfC * 1.05,
+        h: surfH
+      }),
       menuHover: oklchToHex({ l: isDark ? lS4 + 0.04 : lS0 + 0.01, c: surfC * 1.15, h: surfH }),
       pillBg: oklchToRgba(borderInk, isDark ? 0.072 : 0.06),
       bubbleBg,

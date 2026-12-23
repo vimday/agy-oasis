@@ -164,7 +164,7 @@ export class KoiStage implements InteractiveStageEngine {
   private drawKoi(
     ctx: CanvasRenderingContext2D, px: number, py: number, f: KoiFish, isDark: boolean, accentRgb: string,
   ): void {
-    const bodyCol = f.variant === 'kohaku' ? (isDark ? '248,242,240' : '255,250,248')
+    const bodyCol = f.variant === 'kohaku' ? (isDark ? '248,242,240' : '236,228,220')
       : f.variant === 'sumi' ? (isDark ? '148,163,184' : '45,52,64')
         : f.variant === 'gold' ? (isDark ? '253,210,72' : '217,136,12')
           : accentRgb;
@@ -200,6 +200,11 @@ export class KoiStage implements InteractiveStageEngine {
     ctx.quadraticCurveTo(-5.5 * sc, 1.6 * sc + wag2 * 0.6, 0, 2.5 * sc + wag1 * 0.35);
     ctx.quadraticCurveTo(5.0 * sc, 3.5 * sc, 8.5 * sc, 0);
     ctx.closePath(); ctx.fill();
+    if (!isDark && f.variant === 'kohaku') {
+      ctx.strokeStyle = rgba('112,92,80', 0.42);
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
 
     // Subtle sumi/kohaku dorsal marking
     ctx.fillStyle = rgba(spotCol, 0.85);

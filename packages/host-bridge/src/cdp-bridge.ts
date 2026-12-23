@@ -1,5 +1,6 @@
 import { sendHostReply } from './rpc-registry.js';
-import { probeClosureScope, teardownScopeBridge, type ScopeBridgeResult } from './scope-bridge.js';
+import { probeClosureScope, type ScopeBridgeResult } from './scope-bridge.js';
+import { bindTargetSessionEvents, disposeAttachedTarget, injectTargetSource, type CdpEvalResult } from './cdp-reload.js';
 import { CdpSession, antigravityUserDataDir, readActiveDebugPort, resolveDevToolsPortFile, type UserDataDirOptions } from './cdp-session.js';
 import {
   classifyTarget, fetchDevToolsTargets, type AttachedTarget, type CdpDiagnosticEvent,
@@ -12,11 +13,6 @@ export {
   type UserDataDirOptions, type WslRelayAdapter, type WslRelayEndpoint,
 };
 
-interface CdpEvalResult {
-  result?: { value?: unknown };
-  exceptionDetails?: { text?: string; exception?: { description?: string } };
-}
-
 /**
  * Manages CDP discovery (`DevToolsActivePort`), Hub + Swarm target attachment,
  * hard-reload re-probing, RPC binding dispatch, WSL2 relay fallback, and clean teardown.
@@ -25,9 +21,11 @@ export class TargetManager {
   private readonly opts: TargetManagerOptions;
   private readonly attached = new Map<string, AttachedTarget>();
   private readonly connectingIds = new Set<string>();
-  private readonly reloadingIds = new Set<string>();
+  private readonly inflightSessions = new Set<CdpSession>();
+  private readonly inflightAttaches = new Set<Promise<void>>();
   private readonly bindingName: string;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private generation = 0;
   private polling = false;
   private stopped = false;
   private debugPortReached = false;
@@ -39,11 +37,16 @@ export class TargetManager {
     this.bindingName = opts.bindingName ?? '__agyOasisHost';
   }
 
+  private isStale(gen: number): boolean {
+    return this.stopped || gen !== this.generation;
+  }
+
   private emitDiag(level: CdpDiagnosticEvent['level'], code: string, message: string, meta?: Record<string, unknown>): void {
     try { this.opts.onDiagnostic?.({ level, code, message, meta }); } catch {}
   }
 
   start(): void {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
     this.stopped = false;
     void this.pollOnce();
     const interval = Math.max(1000, this.opts.pollIntervalMs ?? 4000);
@@ -55,6 +58,7 @@ export class TargetManager {
     let hubs = 0, swarms = 0, degraded = 0;
     let scopeMode: 'callframe' | 'scopes' | 'degraded-sidecar-only' = 'degraded-sidecar-only';
     for (const entry of this.attached.values()) {
+      if (!entry.session.isOpen()) continue;
       if (entry.kind === 'hub') {
         hubs += 1;
         if (entry.scopeStatus?.mode === 'callframe') scopeMode = 'callframe';
@@ -113,8 +117,9 @@ export class TargetManager {
   }
 
   async bridgeScope(targetId?: string, force = false): Promise<ScopeBridgeResult | null> {
-    const entry = (targetId ? this.attached.get(targetId) : undefined) ?? [...this.attached.values()].find((e) => e.kind === 'hub');
-    if (!entry) return null;
+    const entry = (targetId ? this.attached.get(targetId) : undefined)
+      ?? [...this.attached.values()].find((e) => e.kind === 'hub' && e.session.isOpen());
+    if (!entry || !entry.session.isOpen()) return null;
     if (!force && entry.scopeStatus?.ok) return entry.scopeStatus;
     const status = await probeClosureScope(entry.session, { origin: entry.origin, forceRescan: force });
     entry.scopeStatus = status;
@@ -178,7 +183,12 @@ export class TargetManager {
       }
 
       if (toAttach.length > 0) {
-        await Promise.allSettled(toAttach.map((t) => this.attachTarget(t.target, t.kind, t.origin)));
+        await Promise.allSettled(toAttach.map((t) => {
+          const task = this.attachTarget(t.target, t.kind, t.origin);
+          this.inflightAttaches.add(task);
+          void task.finally(() => this.inflightAttaches.delete(task));
+          return task;
+        }));
       }
 
       for (const [id, entry] of [...this.attached]) {
@@ -196,104 +206,80 @@ export class TargetManager {
   }
 
   private detachEntry(id: string, entry: AttachedTarget): void {
-    this.reloadingIds.delete(id);
+    if (this.attached.get(id) !== entry) return;
+    this.attached.delete(id);
     entry.unsubscribe();
     entry.session.close();
-    this.attached.delete(id);
     this.opts.onTargetDetached?.(id);
   }
 
   private async attachTarget(target: DevToolsTarget, kind: 'hub' | 'swarm', origin: string): Promise<void> {
     if (!target.webSocketDebuggerUrl || this.stopped || this.connectingIds.has(target.id)) return;
+    const gen = this.generation;
     this.connectingIds.add(target.id);
     let session: CdpSession | null = null;
     let unsubscribe: (() => void) | null = null;
     try {
       session = await CdpSession.connect(target.webSocketDebuggerUrl);
-      if (this.stopped) { session.close(); return; }
-
-      let reloadTimer: ReturnType<typeof setTimeout> | null = null;
-      const scheduleHubReload = () => {
-        if (this.stopped || kind !== 'hub' || reloadTimer !== null || this.reloadingIds.has(target.id)) return;
-        reloadTimer = setTimeout(() => {
-          reloadTimer = null;
-          const cur = this.attached.get(target.id);
-          if (this.stopped || !cur || !cur.session.isOpen() || this.reloadingIds.has(target.id)) return;
-          this.reloadingIds.add(target.id);
-          void (async () => {
-            try {
-              if (this.opts.enableScopeBridge !== false) {
-                cur.scopeStatus = await probeClosureScope(cur.session, { origin: cur.origin }).catch(() => cur.scopeStatus);
-              }
-              const fresh = this.opts.buildHubInjectionSource({ origin: cur.origin, target: cur.target });
-              if (fresh) await this.evaluateEntry(cur, fresh, { timeoutMs: 8000 });
-              this.opts.onTargetAttached?.(cur);
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : String(err);
-              this.emitDiag('error', 'CDP_RELOAD_ERROR', msg, { targetId: target.id });
-            } finally {
-              this.reloadingIds.delete(target.id);
-            }
-          })();
-        }, 280);
-        reloadTimer.unref?.();
-      };
+      if (this.isStale(gen)) { session.close(); return; }
+      this.inflightSessions.add(session);
 
       const activeSession = session;
-      const rawUnsub = activeSession.onEvent((evt) => {
-        if (evt.method === 'Runtime.bindingCalled') {
-          const name = evt.params?.name;
-          const payloadStr = evt.params?.payload;
-          const contextId = typeof evt.params?.executionContextId === 'number' ? evt.params.executionContextId : undefined;
-          if (kind === 'hub' && name === this.bindingName && typeof payloadStr === 'string') {
-            void this.handleBindingCall(activeSession, target.id, origin, contextId, payloadStr);
+      unsubscribe = bindTargetSessionEvents({
+        session: activeSession,
+        targetId: target.id,
+        kind,
+        origin,
+        bindingName: this.bindingName,
+        debounceMs: this.opts.reloadDebounceMs,
+        isStale: () => this.isStale(gen),
+        isCurrentAttached: () => this.attached.get(target.id)?.session === activeSession,
+        onBindingCall: (contextId, payloadStr) => {
+          void this.handleBindingCall(activeSession, target.id, origin, contextId, payloadStr);
+        },
+        onReload: async () => {
+          const cur = this.attached.get(target.id);
+          if (this.isStale(gen) || !cur || cur.session !== activeSession || !cur.session.isOpen()) return;
+          try {
+            if (this.opts.enableScopeBridge !== false) {
+              cur.scopeStatus = await probeClosureScope(cur.session, { origin: cur.origin }).catch(() => cur.scopeStatus);
+            }
+            if (this.isStale(gen) || this.attached.get(target.id) !== cur || !cur.session.isOpen()) return;
+            const fresh = this.opts.buildHubInjectionSource({ origin: cur.origin, target: cur.target });
+            if (fresh) await this.evaluateEntry(cur, fresh, { timeoutMs: 8000 });
+            if (!this.isStale(gen) && this.attached.get(target.id) === cur && cur.session.isOpen()) {
+              this.opts.onTargetAttached?.(cur);
+            }
+          } catch (err) {
+            this.emitDiag('error', 'CDP_RELOAD_ERROR', err instanceof Error ? err.message : String(err), { targetId: target.id });
           }
-          return;
-        }
-        if (kind !== 'hub') return;
-        if (evt.method === 'Page.frameNavigated') {
-          const frame = evt.params?.frame as { parentId?: string } | undefined;
-          if (!frame?.parentId) scheduleHubReload();
-        } else if (evt.method === 'Runtime.executionContextCreated') {
-          const ctx = evt.params?.context as { auxData?: { isDefault?: boolean; type?: string } } | undefined;
-          if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default' && this.attached.has(target.id)) {
-            scheduleHubReload();
-          }
-        }
+        },
+        onSessionClosed: () => {
+          const cur = this.attached.get(target.id);
+          if (cur && cur.session === activeSession) this.detachEntry(target.id, cur);
+        },
       });
-      unsubscribe = () => {
-        if (reloadTimer !== null) { clearTimeout(reloadTimer); reloadTimer = null; }
-        rawUnsub();
-      };
 
       // Only the trusted Antigravity hub receives the RPC binding; swarm renderers are theme-only.
       await Promise.all([
         activeSession.send('Runtime.enable'), activeSession.send('Page.enable'),
         ...(kind === 'hub' ? [activeSession.send('Runtime.addBinding', { name: this.bindingName })] : []),
       ]);
+      if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
+
       let scopeStatus: ScopeBridgeResult | null = null;
       if (kind === 'hub' && this.opts.enableScopeBridge !== false) scopeStatus = await probeClosureScope(activeSession, { origin });
+      if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
+
       const source = kind === 'hub' ? this.opts.buildHubInjectionSource({ origin, target }) : this.opts.buildSwarmInjectionSource?.({ origin, target }) ?? '';
-      let scriptId: string | null = null;
-      if (source) {
-        const evalRes = (
-          kind === 'swarm'
-            ? (await Promise.all([
-                activeSession.send('Page.addScriptToEvaluateOnNewDocument', { source }).then((r) => {
-                  const id = (r as { identifier?: string } | undefined)?.identifier;
-                  scriptId = typeof id === 'string' ? id : null;
-                }),
-                activeSession.send('Runtime.evaluate', { expression: source }),
-              ]))[1]
-            : await activeSession.send('Runtime.evaluate', { expression: source })
-        ) as CdpEvalResult | undefined;
-        if (evalRes?.exceptionDetails) {
-          const desc = evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text || 'Injection exception';
-          this.emitDiag('error', 'CDP_INJECT_EXCEPTION', desc, { targetId: target.id, kind });
-        }
+      const injected = await injectTargetSource(activeSession, kind, source);
+      if (injected.exception) {
+        this.emitDiag('error', 'CDP_INJECT_EXCEPTION', injected.exception, { targetId: target.id, kind });
       }
-      if (this.stopped) { unsubscribe?.(); activeSession.close(); return; }
-      const entry: AttachedTarget = { target, kind, origin, session: activeSession, scriptId, scopeStatus, unsubscribe };
+      if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
+
+      this.inflightSessions.delete(activeSession);
+      const entry: AttachedTarget = { target, kind, origin, session: activeSession, scriptId: injected.scriptId, scopeStatus, unsubscribe };
       this.attached.set(target.id, entry);
       this.opts.onStatus?.(`Attached ${kind} target ${target.id}`);
       this.emitDiag('info', 'CDP_ATTACHED', `Attached ${kind} target ${target.id}`, { targetId: target.id, kind });
@@ -301,9 +287,12 @@ export class TargetManager {
     } catch (err) {
       unsubscribe?.();
       session?.close();
-      this.lastError = err instanceof Error ? err.message : String(err);
-      this.emitDiag('error', 'CDP_ATTACH_ERROR', this.lastError, { targetId: target.id, kind });
+      if (!this.isStale(gen)) {
+        this.lastError = err instanceof Error ? err.message : String(err);
+        this.emitDiag('error', 'CDP_ATTACH_ERROR', this.lastError, { targetId: target.id, kind });
+      }
     } finally {
+      if (session) this.inflightSessions.delete(session);
       this.connectingIds.delete(target.id);
     }
   }
@@ -319,28 +308,20 @@ export class TargetManager {
   }
 
   async teardownAll(options: { purge?: boolean; timeoutMs?: number } = {}): Promise<void> {
+    this.generation += 1;
     this.stopped = true;
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    for (const s of [...this.inflightSessions]) {
+      this.inflightSessions.delete(s);
+      s.close();
+    }
     const entries = [...this.attached.values()];
     this.attached.clear();
-    this.reloadingIds.clear();
 
-    const cleanupTasks = entries.map(async (entry) => {
-      entry.unsubscribe();
-      this.opts.onTargetDetached?.(entry.target.id);
-      const tasks: Promise<unknown>[] = [];
-      if (entry.scriptId) {
-        tasks.push(entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 1200).catch(() => {}));
-      }
-      const disposeArg = options.purge ? '{ purge: true }' : '';
-      const disposeExpr = `(() => { try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
-      tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, 1200).catch(() => {}));
-      tasks.push(teardownScopeBridge(entry.session));
-      try { await Promise.allSettled(tasks); } finally { entry.session.close(); }
-    });
+    const cleanupTasks = entries.map((entry) => disposeAttachedTarget(entry, options, this.opts.onTargetDetached));
 
     await Promise.race([
-      Promise.allSettled(cleanupTasks),
+      Promise.allSettled([...cleanupTasks, ...this.inflightAttaches]),
       new Promise<void>((resolve) => { setTimeout(resolve, options.timeoutMs ?? 2000).unref?.(); }),
     ]);
     if (this.opts.wslRelay) { try { await this.opts.wslRelay.close(); } catch {} }

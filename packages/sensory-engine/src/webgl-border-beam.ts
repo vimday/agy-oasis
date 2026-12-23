@@ -4,6 +4,7 @@ import { BEAM_FRAG_SRC, BEAM_VERT_SRC, resolveBeamColors } from './webgl-border-
 
 export {
   BEAM_FRAG_SRC,
+  BEAM_MONOCHROME_LIGHT,
   BEAM_PALETTES,
   BEAM_QUOTA_PALETTES,
   BEAM_VERT_SRC,
@@ -103,8 +104,14 @@ export class WebGLBorderBeamEngine {
         if (!gl.isContextLost()) {
           gl.deleteBuffer(buf);
           gl.deleteProgram(prog);
+          const ext = gl.getExtension('WEBGL_lose_context') as { loseContext?: () => void } | null;
+          ext?.loseContext?.();
         }
       } catch {}
+    }
+    if (this.canvas) {
+      this.canvas.width = 0;
+      this.canvas.height = 0;
     }
     this.glState = null;
     this.canvas = null;
@@ -130,11 +137,24 @@ export class WebGLBorderBeamEngine {
     return this.fade;
   }
 
+  private prefersReducedMotion(): boolean {
+    try {
+      return Boolean(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    } catch {
+      return false;
+    }
+  }
+
   step(dtSec: number): boolean {
     const dt = Math.min(0.1, Math.max(0.001, dtSec));
     const speed = Math.max(0.25, Math.min(2.0, this.config.speedScale ?? 1));
-    this.fade = this.config.active ? Math.min(1, this.fade + dt / 0.32) : Math.max(0, this.fade - dt / 0.55);
-    this.phase = (this.phase + (dt * speed) / 2.8) % 1;
+    const reduced = this.prefersReducedMotion();
+    if (reduced) {
+      this.fade = this.config.active ? 1 : 0;
+    } else {
+      this.fade = this.config.active ? Math.min(1, this.fade + dt / 0.32) : Math.max(0, this.fade - dt / 0.55);
+      this.phase = (this.phase + (dt * speed) / 2.8) % 1;
+    }
 
     if (!this.glState || !this.canvas) return false;
     const { gl, loc, prog } = this.glState;
@@ -162,9 +182,9 @@ export class WebGLBorderBeamEngine {
     }
 
     gl.useProgram(prog);
-    if (this.uniformsDirty || dpr !== this.lastDpr) {
+    if (this.uniformsDirty || dpr !== this.lastDpr || reduced) {
       const isDark = Boolean(this.config.isDark);
-      const colors = resolveBeamColors(this.config.paletteKey, this.config.quotaTone, this.config.accentRgb);
+      const colors = resolveBeamColors(this.config.paletteKey, this.config.quotaTone, this.config.accentRgb, isDark);
       const nextCount = Math.min(8, colors.length);
       for (let i = 0; i < nextCount; i++) {
         for (let c = 0; c < 4; c++) this.flatColors[i * 4 + c] = Math.fround(colors[i][c] ?? 1);
@@ -175,10 +195,10 @@ export class WebGLBorderBeamEngine {
       gl.uniform2f(loc.size, this.config.width, this.config.height);
       gl.uniform1f(loc.pad, pad);
       gl.uniform1f(loc.radius, Math.max(4, Math.min(this.config.radius, this.config.width / 2, this.config.height / 2)));
-      gl.uniform1f(loc.arc, 0.34);
+      gl.uniform1f(loc.arc, reduced ? 0.999 : 0.34);
       gl.uniform1f(loc.glow, (isDark ? 12.5 : 9.0) * thickness);
       gl.uniform1f(loc.thickness, thickness);
-      gl.uniform1f(loc.intensity, isDark ? 0.96 : 0.90);
+      gl.uniform1f(loc.intensity, reduced ? (isDark ? 0.68 : 0.64) : (isDark ? 0.96 : 0.90));
       gl.uniform1f(loc.dark, isDark ? 1.0 : 0.0);
       gl.uniform4fv(loc.colors, this.flatColors);
       gl.uniform1i(loc.count, this.colorCount);
@@ -186,13 +206,14 @@ export class WebGLBorderBeamEngine {
       this.uniformsDirty = false;
     }
 
-    const easedFade = this.fade * this.fade * (3 - 2 * this.fade);
+    const easedFade = reduced ? 0.82 : this.fade * this.fade * (3 - 2 * this.fade);
     gl.uniform1f(loc.phase, this.phase);
     gl.uniform1f(loc.fade, easedFade);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
+    if (reduced) return false; // Static halo at strict 0 fps under prefers-reduced-motion!
     return this.config.active || this.fade > 0.001;
   }
 

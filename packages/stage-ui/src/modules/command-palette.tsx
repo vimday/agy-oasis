@@ -69,7 +69,7 @@ export function createCommandPaletteModule(
     const restore = prevFocus;
     prevFocus = null;
     restoreFocus(restore);
-    if (lastCtx) lastCtx.syncPartial({});
+    lastCtx?.refreshModule?.('sidebarNav');
   };
 
   const filterItems = (ctx: StageRuntimeContext) => paletteResults(
@@ -152,7 +152,7 @@ export function createCommandPaletteModule(
     query = initialQuery ?? '';
     selected = undefined;
     paint(lastCtx, true);
-    lastCtx.syncPartial({});
+    lastCtx.refreshModule?.('sidebarNav');
     cancelFocusRaf();
     if (typeof requestAnimationFrame === 'function') {
       focusRaf = requestAnimationFrame(() => {

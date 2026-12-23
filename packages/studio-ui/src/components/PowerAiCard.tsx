@@ -121,23 +121,24 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         <h3>{t('oasis.power.aiAssist', 'AI Providers, Translators & Subagents')}</h3>
       </div>
 
-      <div class="oasis-row">
+      <div class="oasis-switch-grid">
         {([
           ['thinkingEnabled', t('oasis.power.thinking', 'Thinking')],
           ['titleEnabled', t('oasis.power.title', 'Title')],
           ['intentPredictEnabled', t('oasis.power.intent', 'Intent')],
           ['promptEnhanceEnabled', t('oasis.power.enhance', 'Enhance')],
         ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            class={`oasis-btn sm ${snapshot.translators[key] ? 'primary' : ''}`}
-            aria-pressed={snapshot.translators[key]} disabled={options.busy}
-            onClick={() => void options.run(() => toggleTranslator(key))}
-          >
-            <span class="oasis-led" aria-hidden="true" style={{ opacity: snapshot.translators[key] ? 1 : 0.35 }} />
-            {label}: {snapshot.translators[key] ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
-          </button>
+          <label key={key} class="oasis-switch">
+            <span>{label}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={Boolean(snapshot.translators[key])}
+              disabled={options.busy}
+              onChange={() => void options.run(() => toggleTranslator(key))}
+            />
+            <span class="oasis-switch-track" aria-hidden="true" />
+          </label>
         ))}
       </div>
 
@@ -189,10 +190,10 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
           <button type="button" class="oasis-btn primary" onClick={() => void provider.run(saveProvider)}>{t('oasis.power.saveProvider', 'Save Provider')}</button>
         </fieldset>
         {snapshot.aiProviders.length > 0 && (
-          <div class="oasis-col" style={{ marginTop: '4px', gap: '4px' }}>
+          <div class="oasis-col">
             {snapshot.aiProviders.map((p) => (
-              <div key={p.id} class="oasis-item box">
-                <div class="oasis-between oasis-mono" style={{ fontSize: '11.5px' }}>
+              <div key={p.id} class="oasis-item">
+                <div class="oasis-between oasis-mono">
                   <span class="oasis-truncate">
                     {p.name} ({p.protocol} · {p.defaultModel}){p.hasApiKey ? ` · ${t('oasis.power.vaultSuffix', 'vault')}` : ''}
                   </span>
@@ -223,18 +224,18 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         {snapshot.externalWorkers.length === 0 ? (
           <div class="oasis-empty-box">{t('oasis.power.noWorkers', 'No active external workers.')}</div>
         ) : (
-          <div class="oasis-col" style={{ marginTop: '4px' }}>
+          <div class="oasis-col">
             {snapshot.externalWorkers.map((w, i) => {
               const key = w.id ?? `${w.target}-${i}`;
               const hasDetail = Boolean(w.summary || w.error);
               const isOpen = expandedWorkerKey === key;
               return (
-                <div key={key} class="oasis-col" style={{ gap: '4px' }}>
-                  <div class="oasis-between oasis-mono" style={{ fontSize: '11px' }}>
+                <div key={key} class="oasis-item">
+                  <div class="oasis-between oasis-mono">
                     <span class="oasis-truncate">
                       {w.target} ({w.kind}) · {w.status === 'stale' ? t('oasis.power.stale', 'stale') : (w.status ?? t('oasis.power.ready', 'ready'))}
                     </span>
-                    <div class="oasis-row" style={{ gap: '4px' }}>
+                    <div class="oasis-row">
                       {hasDetail && (
                         <button type="button" class="oasis-btn sm ghost" onClick={() => setExpandedWorkerKey(isOpen ? null : key)}>
                           {isOpen ? t('oasis.recap.hide', 'Hide') : w.error ? t('oasis.power.errorLabel', 'Error') : t('oasis.power.outputLabel', 'Output')}
@@ -260,7 +261,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
                     </div>
                   </div>
                   {isOpen && hasDetail && (
-                    <pre class="oasis-recap-pre" style={{ color: w.error ? 'var(--oasis-err)' : undefined }}>
+                    <pre class={`oasis-recap-pre${w.error ? ' oasis-error' : ''}`}>
                       {w.error || w.summary}
                     </pre>
                   )}

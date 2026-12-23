@@ -43,6 +43,7 @@ export interface TargetManagerOptions {
   enableScopeBridge?: boolean;
   wslRelay?: WslRelayAdapter;
   pollIntervalMs?: number;
+  reloadDebounceMs?: number;
   onStatus?: (message: string) => void;
   onDiagnostic?: (event: CdpDiagnosticEvent) => void;
   onTargetAttached?: (entry: AttachedTarget) => void;

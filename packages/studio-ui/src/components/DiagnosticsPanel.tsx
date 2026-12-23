@@ -110,10 +110,10 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         <pre class="oasis-recap-pre" tabIndex={0}>{JSON.stringify(snap, null, 2)}</pre>
       </>}
       {gaugeEntries.length > 0 && (
-        <div class="oasis-row" style={{ gap: '8px 12px' }}>
+        <div class="oasis-diag-gauges oasis-mono">
           {gaugeEntries.map(([k, v]) => (
-            <span key={k} class="oasis-muted oasis-mono" style={{ fontSize: '10.5px' }}>
-              {k} <strong style={{ color: 'var(--oasis-fg2)', fontWeight: 560 }}>{v}</strong>
+            <span key={k} class="oasis-muted">
+              {k} <strong>{v}</strong>
             </span>
           ))}
         </div>
@@ -129,25 +129,19 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
       ) : (
         <div class="oasis-diag-log">
           {events.map((ev) => (
-            <div
-              key={ev.seq}
-              class="oasis-item"
-              style={{ padding: '4px 2px', gap: '2px', fontSize: '10.5px' }}
-            >
+            <div key={ev.seq} class="oasis-item oasis-diag-row">
               <div class="oasis-between oasis-mono">
-                <div class="oasis-row" style={{ gap: '4px' }}>
-                  <span class={`oasis-pill ${ev.level === 'error' ? 'err' : ev.level === 'warn' ? 'warn' : 'ok'}`}>
-                    {ev.level}
-                  </span>
-                  <span class="oasis-pill">{ev.category}</span>
-                  <strong>{ev.code}</strong>
+                <div class="oasis-diag-meta">
+                  <span class="oasis-diag-dot" data-level={ev.level} title={ev.level} aria-label={ev.level} />
+                  <span class="oasis-diag-cat">{ev.category}</span>
+                  <strong class="oasis-truncate">{ev.code}</strong>
                 </div>
                 <span class="oasis-muted">
                   {ev.durationMs !== undefined ? `${formatLatencyMs(ev.durationMs)} · ` : ''}
                   {new Date(ev.tsMs).toLocaleTimeString()}
                 </span>
               </div>
-              <div class="oasis-muted oasis-truncate" title={ev.message}>{ev.message}</div>
+              <div class="oasis-muted oasis-diag-msg oasis-truncate" title={ev.message}>{ev.message}</div>
             </div>
           ))}
         </div>

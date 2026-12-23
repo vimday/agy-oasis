@@ -36,6 +36,7 @@ interface ActiveSshSession {
   readyPromise: Promise<void>;
   pending: Map<string, PendingRpc>;
   revCache: Map<string, { rev: string; payload: Record<string, unknown> }>;
+  failAll: (err: Error) => void;
 }
 
 export class SshRemoteManager {
@@ -87,8 +88,6 @@ export class SshRemoteManager {
       resolveReady = res;
       rejectReady = rej;
     });
-    const session: ActiveSshSession = { key, child, ready: false, readyPromise, pending, revCache };
-    this.sessions.set(key, session);
 
     const connectTimer = setTimeout(() => {
       if (settled) return;
@@ -96,6 +95,7 @@ export class SshRemoteManager {
       try { child.kill(); } catch { /* ignore */ }
       rejectReady(createCodedError('SSH_CONNECT_TIMEOUT', `SSH worker handshake timed out for ${spec.host}`));
     }, this.connectTimeoutMs);
+    connectTimer.unref?.();
 
     const failAll = (err: Error) => {
       clearTimeout(connectTimer);
@@ -107,6 +107,9 @@ export class SshRemoteManager {
       }
       if (this.sessions.get(key) === session) this.sessions.delete(key);
     };
+
+    const session: ActiveSshSession = { key, child, ready: false, readyPromise, pending, revCache, failAll };
+    this.sessions.set(key, session);
 
     child.stdin?.on('error', (err) => failAll(err));
     child.stderr?.setEncoding('utf8');
@@ -196,14 +199,25 @@ export class SshRemoteManager {
         session.pending.delete(id);
         reject(createCodedError('SSH_RPC_TIMEOUT', `SSH RPC ${method} timed out`));
       }, this.requestTimeoutMs);
+      timer.unref?.();
       session.pending.set(id, { resolve, reject, timer, cacheKey });
       const payload: SshWorkerRequest = { id, method, params: effectiveParams };
-      session.child.stdin?.write(`${JSON.stringify(payload)}\n`);
+      if (!session.child.stdin || session.child.stdin.destroyed) {
+        clearTimeout(timer);
+        session.pending.delete(id);
+        reject(createCodedError('SSH_STDIN_CLOSED', 'SSH remote worker stdin is closed'));
+        return;
+      }
+      session.child.stdin.write(`${JSON.stringify(payload)}\n`);
     });
   }
 
   closeAll(): void {
-    for (const session of this.sessions.values()) {
+    const err = createCodedError('SSH_CLOSED', 'SSH remote manager closed');
+    const active = [...this.sessions.values()];
+    this.sessions.clear();
+    for (const session of active) {
+      session.failAll(err);
       try {
         session.child.stdin?.end();
         session.child.kill();
@@ -211,6 +225,5 @@ export class SshRemoteManager {
         // ignore
       }
     }
-    this.sessions.clear();
   }
 }

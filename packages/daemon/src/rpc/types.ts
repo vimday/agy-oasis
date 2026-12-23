@@ -48,7 +48,7 @@ export interface DaemonRpcDeps {
   hookReceiver: HookReceiver;
   htmlJail: LocalHtmlPreviewJail;
   updateService?: OasisUpdateService;
-  applyUpdate?: (opts?: { version?: string; bundleUrl?: string; sha256?: string }) => Promise<ApplyUpdateResult>;
+  applyUpdate?: (opts?: { version?: string }) => Promise<ApplyUpdateResult>;
   diagnostics?: DiagnosticsRing;
   getDiagnosticsGauges?: () => Record<string, number>;
   officeHandles: Map<string, OfficePreviewHandle>;
@@ -65,6 +65,7 @@ export interface DaemonRpcDeps {
   onStateChanged: () => void;
   onBroadcastStage: () => void;
   onDispatchMood: (mood: string, caption?: string) => void;
+  hubActiveCascades?: ReadonlyMap<string, string | null>;
   setHubActiveCascade?: (targetId: string, cascadeId: string | null) => void;
   setHostAppearance?: (appearance: HostAppearanceReport) => void;
   onStudioOpen?: (

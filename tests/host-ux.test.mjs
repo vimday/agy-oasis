@@ -382,7 +382,12 @@ describe('Quick Controls', () => {
     assert.ok(cardStops.length > 0 && cardStops.every((c) => !String(c).includes('var(--')), 'FocusPostcard uses standalone hex colors');
 
     // Heatmap contrast stops & mode selection contrast
-    assert.ok(studio.STUDIO_CSS.includes('--heat: 16%') && studio.STUDIO_CSS.includes('--heat: 34%') && studio.STUDIO_CSS.includes('--heat: 58%') && studio.STUDIO_CSS.includes('--heat: 84%'));
+    assert.ok(
+      studio.STUDIO_CSS.includes('18%, var(--oasis-s1)')
+      && studio.STUDIO_CSS.includes('38%, var(--oasis-s1)')
+      && studio.STUDIO_CSS.includes('64%, var(--oasis-s1)')
+      && /\.oasis-heat-cell\[data-level="4"\][^}]*background:\s*var\(--oasis-accent\)/s.test(studio.STUDIO_CSS),
+    );
     assert.ok(studio.SCENE_PICKER_STYLES.includes('background: var(--oasis-accent)'));
     assert.ok(!studio.SCENE_PICKER_STYLES.includes('#10b981'));
 

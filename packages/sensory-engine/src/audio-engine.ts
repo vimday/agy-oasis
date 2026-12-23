@@ -1,6 +1,10 @@
 import {
   type ActiveVoice,
   type WebAudioTimbre,
+  buildNativeKeyNoteTuples,
+  clampAudioIntensity,
+  clampAudioVolume,
+  computeRapidVelScale,
   createPinkNoiseBuffer,
   quantizeMidiToScale,
   ratioToMidi,
@@ -10,17 +14,13 @@ import {
   synthTactileVoice,
 } from './audio-voices.js';
 import type {
-  AcousticTimbre,
-  HarmonicScaleId,
-  NativeAudioRelay,
-  NativeMidiNoteTuple,
-  VisualizerMode,
-  VisualizerPulseEvent,
+  AcousticTimbre, HarmonicScaleId, NativeAudioRelay, NativeMidiNoteTuple, VisualizerMode, VisualizerPulseEvent,
 } from './types.js';
 
 export { HARMONIC_SCALES, midiToHz, quantizeMidiToScale, ratioToMidi } from './audio-voices.js';
 
 export const AUDIO_IDLE_SLEEP_MS = 3000;
+export const AUDIO_SLEEP_SUSPEND_DELAY_MS = 24;
 const MAX_ACTIVE_VOICES = 16;
 
 export interface OasisAudioConfig {
@@ -50,24 +50,20 @@ export class OasisAudioEngine {
   private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingSuspendTimer: ReturnType<typeof setTimeout> | null = null;
+  private playGen = 0;
   private lastKeyAt = 0;
   private lastPawAt = 0;
   private readonly activeVoices: ActiveVoice[] = [];
 
-  constructor(initial?: Partial<OasisAudioConfig>) {
-    if (initial) this.updateConfig(initial);
-  }
+  constructor(initial?: Partial<OasisAudioConfig>) { if (initial) this.updateConfig(initial); }
 
   updateConfig(patch: Partial<OasisAudioConfig>): void {
     this.config = { ...this.config, ...patch };
     if (this.masterGain && this.audioCtx) {
-      const raw = Number(this.config.volume);
-      const vol = Math.max(0, Math.min(1, Number.isFinite(raw) ? raw : 0.85));
-      this.masterGain.gain.setTargetAtTime(vol * 0.88, this.audioCtx.currentTime, 0.015);
+      this.masterGain.gain.setTargetAtTime(clampAudioVolume(this.config.volume) * 0.88, this.audioCtx.currentTime, 0.015);
     }
-    if (this.config.muted || this.config.timbre === 'off') {
-      this.sleepImmediate(false);
-    }
+    if (this.config.muted || this.config.timbre === 'off') this.sleepImmediate(false);
   }
 
   getState(): 'uninitialized' | AudioContextState {
@@ -89,7 +85,7 @@ export class OasisAudioEngine {
     if (this.config.muted || this.config.timbre === 'off') return;
     const timbre = this.config.timbre;
     const scale = this.config.scale;
-    const intensity = Math.max(0.25, Math.min(1.0, Number(evt.intensity) || 0.9));
+    const intensity = clampAudioIntensity(evt.intensity);
 
     const isNativeGrand = timbre === 'grand' || timbre === 'native-grand';
     if (isNativeGrand && this.config.nativeRelay) {
@@ -111,9 +107,8 @@ export class OasisAudioEngine {
       if (isLiveStep && nowMs - this.lastKeyAt < (this.config.minIntervalMs ?? 28)) return;
       const dt = nowMs - this.lastKeyAt;
       if (isLiveStep) this.lastKeyAt = nowMs;
-      const rapid = isLiveStep && dt > 0 && dt < 75;
-      const rapidVel = rapid ? 0.58 + 0.42 * (dt / 75) : 1.0;
-      const rapidDur = rapid ? 0.78 : 1.0;
+      const rapidVel = isLiveStep ? computeRapidVelScale(dt, 0.58) : 1.0;
+      const rapidDur = isLiveStep && dt > 0 && dt < 75 ? 0.78 : 1.0;
       for (const nt of evt.notes) {
         const midi = evt.bypassQuantize
           ? Math.max(36, Math.min(95, Math.round(nt.midi)))
@@ -164,24 +159,23 @@ export class OasisAudioEngine {
   }
 
   sleepImmediate(closePermanently = false): void {
-    if (this.idleSuspendTimer !== null) {
-      clearTimeout(this.idleSuspendTimer);
-      this.idleSuspendTimer = null;
-    }
+    this.playGen++;
+    if (this.idleSuspendTimer !== null) { clearTimeout(this.idleSuspendTimer); this.idleSuspendTimer = null; }
+    if (this.pendingSuspendTimer !== null) { clearTimeout(this.pendingSuspendTimer); this.pendingSuspendTimer = null; }
     const ac = this.audioCtx;
-    if (!ac) {
-      this.activeVoices.length = 0;
-      return;
-    }
+    if (!ac) { this.activeVoices.length = 0; return; }
     const nowSec = ac.currentTime || 0;
     while (this.activeVoices.length > 0) this.activeVoices.shift()?.stop(nowSec);
     if (closePermanently) {
       try { void ac.close?.().catch(() => {}); } catch {}
-      this.audioCtx = null;
-      this.masterGain = null;
-      this.noiseBuffer = null;
+      this.audioCtx = null; this.masterGain = null; this.noiseBuffer = null;
     } else if (ac.state === 'running') {
-      try { void ac.suspend?.().catch(() => {}); } catch {}
+      this.pendingSuspendTimer = setTimeout(() => {
+        this.pendingSuspendTimer = null;
+        if (this.audioCtx === ac && ac.state === 'running') {
+          try { void ac.suspend?.().catch(() => {}); } catch {}
+        }
+      }, AUDIO_SLEEP_SUSPEND_DELAY_MS);
     }
   }
 
@@ -212,7 +206,7 @@ export class OasisAudioEngine {
       if (isLiveStep && nowMs - this.lastKeyAt < (this.config.minIntervalMs ?? 28)) return;
       const dt = nowMs - this.lastKeyAt;
       if (isLiveStep) this.lastKeyAt = nowMs;
-      const rapidVel = isLiveStep && dt > 0 && dt < 75 ? 0.64 + 0.36 * (dt / 75) : 1.0;
+      const rapidVel = isLiveStep ? computeRapidVelScale(dt, 0.64) : 1.0;
       send(
         evt.notes.map((nt) => {
           const midi = evt.bypassQuantize
@@ -236,24 +230,9 @@ export class OasisAudioEngine {
       return;
     }
     if (evt.kind === 'key') {
-      const xr = typeof evt.xRatio === 'number' ? evt.xRatio : 0.5;
-      if (evt.special === 'space') {
-        send([
-          [quantizeMidiToScale(48, scale, 36, 95), Math.round(58 * intensity), 0, 740],
-          [quantizeMidiToScale(55, scale, 36, 95), Math.round(56 * intensity), 14, 720],
-          [quantizeMidiToScale(64, scale, 36, 95), Math.round(62 * intensity), 28, 760],
-        ]);
-      } else if (evt.special === 'backspace') {
-        const bMidi = typeof evt.midi === 'number' ? quantizeMidiToScale(evt.midi, scale, 36, 95) : ratioToMidi(xr, false, scale);
-        send([
-          [bMidi, Math.round(64 * intensity), 0, 440],
-          [Math.max(36, bMidi - 2), Math.round(50 * intensity), 28, 440],
-        ]);
-      } else {
-        const midi =
-          typeof evt.midi === 'number' ? quantizeMidiToScale(evt.midi, scale, 21, 108) : ratioToMidi(xr, Boolean(evt.isBlack), scale);
-        send([[midi, Math.max(22, Math.min(114, Math.round(92 * intensity))), 0, 780]]);
-      }
+      if (nowMs - this.lastKeyAt < (this.config.minIntervalMs ?? 28)) return;
+      this.lastKeyAt = nowMs;
+      send(buildNativeKeyNoteTuples(evt, scale, intensity));
       return;
     }
     if ((evt.kind === 'petPaw' || evt.kind === 'petStep') && visMode === 'piano') {
@@ -264,7 +243,8 @@ export class OasisAudioEngine {
     }
   }
 
-  private ensureContext(): AudioContext | null {
+  private ensureContext(): { ac: AudioContext; resuming: Promise<void> | null } | null {
+    if (this.pendingSuspendTimer !== null) { clearTimeout(this.pendingSuspendTimer); this.pendingSuspendTimer = null; }
     if (!this.audioCtx) {
       const g = globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext };
       const Ctor = g.AudioContext ?? g.webkitAudioContext;
@@ -272,20 +252,22 @@ export class OasisAudioEngine {
       try {
         this.audioCtx = new Ctor();
         this.masterGain = this.audioCtx.createGain();
-        const rawVol = Number(this.config.volume);
-        this.masterGain.gain.value = Math.max(0, Math.min(1, Number.isFinite(rawVol) ? rawVol : 0.85)) * 0.88;
+        this.masterGain.gain.value = clampAudioVolume(this.config.volume) * 0.88;
         this.masterGain.connect(this.audioCtx.destination);
       } catch {
-        this.audioCtx = null;
-        this.masterGain = null;
+        this.audioCtx = null; this.masterGain = null;
         return null;
       }
     }
+    let resuming: Promise<void> | null = null;
     if (this.audioCtx.state === 'suspended') {
-      try { void this.audioCtx.resume?.().catch(() => {}); } catch {}
+      try {
+        const res = this.audioCtx.resume?.();
+        resuming = res && typeof res.then === 'function' ? res.catch(() => {}) : null;
+      } catch {}
     }
     this.scheduleIdleSuspend();
-    return this.audioCtx;
+    return { ac: this.audioCtx, resuming };
   }
 
   private scheduleIdleSuspend(): void {
@@ -298,52 +280,56 @@ export class OasisAudioEngine {
     }, AUDIO_IDLE_SLEEP_MS);
   }
 
-  private readonly registerVoice = (voice: ActiveVoice, osc: AudioScheduledSourceNode, gain: GainNode): void => {
+  private readonly registerVoice = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...gains: GainNode[]): void => {
     this.activeVoices.push(voice);
     osc.onended = () => {
       const idx = this.activeVoices.indexOf(voice);
       if (idx >= 0) this.activeVoices.splice(idx, 1);
-      try { gain.disconnect(); } catch {}
+      for (const g of gains) { try { g.disconnect(); } catch {} }
     };
   };
 
+  private synthVoiceNow(ac: AudioContext, dest: GainNode, timbre: WebAudioTimbre, t0: number, midi: number, vel: number, dur: number): void {
+    const baseNow = ac.currentTime || 0;
+    if (this.activeVoices.length >= MAX_ACTIVE_VOICES) this.activeVoices.shift()?.stop(baseNow);
+    if (timbre === 'tactile') {
+      this.noiseBuffer ??= createPinkNoiseBuffer(ac);
+      synthTactileVoice(ac, dest, this.noiseBuffer, t0, midi, vel, this.registerVoice);
+    } else if (timbre === 'kalimba') {
+      synthKalimbaVoice(ac, dest, t0, midi, vel, dur, this.registerVoice);
+    } else if (timbre === 'rain') {
+      this.noiseBuffer ??= createPinkNoiseBuffer(ac);
+      synthRainVoice(ac, dest, this.noiseBuffer, t0, midi, vel, dur, this.registerVoice);
+    } else {
+      synthFeltVoice(ac, dest, t0, midi, vel, dur, this.registerVoice);
+    }
+  }
+
   private playWebAudioNote(
-    timbre: WebAudioTimbre,
-    midi: number,
-    velocity: number,
-    delaySec: number,
-    durationSec: number,
-    isDirectKey: boolean,
-    nowMs: number,
+    timbre: WebAudioTimbre, midi: number, velocity: number, delaySec: number, durationSec: number, isDirectKey: boolean, nowMs: number,
   ): void {
-    const ac = this.ensureContext();
-    if (!ac || !this.masterGain) return;
+    const ctxState = this.ensureContext();
+    if (!ctxState || !this.masterGain) return;
+    const { ac, resuming } = ctxState;
 
     let vel = Math.max(0.12, Math.min(1.0, velocity));
     let dur = Math.max(0.16, Math.min(1.45, durationSec));
     if (isDirectKey) {
       const dt = nowMs - this.lastKeyAt;
       this.lastKeyAt = nowMs;
-      if (dt > 0 && dt < 75) {
-        vel *= 0.58 + 0.42 * (dt / 75);
-        dur *= 0.74;
-      }
+      if (dt > 0 && dt < 75) { vel *= computeRapidVelScale(dt, 0.58); dur *= 0.74; }
     }
 
-    const baseNow = ac.currentTime || 0;
-    const t0 = baseNow + 0.002 + Math.max(0, delaySec);
-    if (this.activeVoices.length >= MAX_ACTIVE_VOICES) this.activeVoices.shift()?.stop(baseNow);
-
-    if (timbre === 'tactile') {
-      this.noiseBuffer ??= createPinkNoiseBuffer(ac);
-      synthTactileVoice(ac, this.masterGain, this.noiseBuffer, t0, midi, vel, this.registerVoice);
-    } else if (timbre === 'kalimba') {
-      synthKalimbaVoice(ac, this.masterGain, t0, midi, vel, dur, this.registerVoice);
-    } else if (timbre === 'rain') {
-      this.noiseBuffer ??= createPinkNoiseBuffer(ac);
-      synthRainVoice(ac, this.masterGain, this.noiseBuffer, t0, midi, vel, dur, this.registerVoice);
-    } else {
-      synthFeltVoice(ac, this.masterGain, t0, midi, vel, dur, this.registerVoice);
+    const safeDelay = Math.max(0, delaySec);
+    if (resuming) {
+      const gen = this.playGen;
+      void resuming.then(() => {
+        if (gen !== this.playGen || this.audioCtx !== ac || !this.masterGain || this.config.muted || this.config.timbre === 'off') return;
+        this.synthVoiceNow(ac, this.masterGain, timbre, (ac.currentTime || 0) + 0.004 + safeDelay, midi, vel, dur);
+      });
+      return;
     }
+    const coldLead = ac.state === 'suspended' ? 0.028 : 0.002;
+    this.synthVoiceNow(ac, this.masterGain, timbre, (ac.currentTime || 0) + coldLead + safeDelay, midi, vel, dur);
   }
 }

@@ -13,6 +13,7 @@ export function createOverviewPanelModule(): StageHostModule {
   let orbEngine: ProgressOrbEngine | null = null;
   let orbCanvas: HTMLCanvasElement | null = null;
   let orbWrapEl: HTMLDivElement | null = null;
+  let mountedPanel: HTMLElement | null = null;
   const collapsed = { mission: false, quota: true, agents: false };
 
   const attachOrbCanvas = (wrap: HTMLDivElement | null, ctx: StageRuntimeContext) => {
@@ -30,6 +31,7 @@ export function createOverviewPanelModule(): StageHostModule {
 
   const unmountHandles = () => {
     orbEngine?.detach();
+    mountedPanel = null;
     if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
     if (pinMount) { render(null, pinMount.container); pinMount.dispose(); pinMount = null; }
   };
@@ -38,6 +40,7 @@ export function createOverviewPanelModule(): StageHostModule {
     const s = ctx.getState();
     const panel = ctx.anchors.findOverviewPanel();
     if (!panel) { unmountHandles(); return; }
+    mountedPanel = panel;
 
     const { contentHost, customizeTrigger } = resolveOverviewContentHost(panel, ctx.win);
     const isDark = ctx.isDark();
@@ -123,7 +126,12 @@ export function createOverviewPanelModule(): StageHostModule {
     shouldEnable: (s) => s.config.telemetry.enabled && s.config.telemetry.overviewEnhancement,
     mount(ctx) { collapsed.quota = ctx.getState().config.telemetry.hudShowQuota; paint(ctx); },
     update: paint,
-    onRemountCheck: paint,
+    onRemountCheck(ctx) {
+      const panel = ctx.anchors.findOverviewPanel();
+      if (!panel) { if (mountHandle || pinMount) unmountHandles(); return; }
+      if (panel === mountedPanel && mountHandle?.host.isConnected && (!pinMount || pinMount.host.isConnected)) return;
+      paint(ctx);
+    },
     dispose() {
       unmountHandles();
       orbEngine = orbCanvas = orbWrapEl = null;

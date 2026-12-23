@@ -232,6 +232,7 @@ export class ProgressOrbEngine {
 
   private drawNow(): void {
     if (!this.canvas || !this.ctx) return;
+    this.resizeCanvas();
     const dpr = Math.min(2, Math.max(1, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
     this.ctx.save();
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -1,5 +1,5 @@
 import { matchLocale, type LocaleId } from '@agy-oasis/i18n';
-import { detectNativeHostIsDark, PRESET_SEEDS } from '@agy-oasis/theme-engine';
+import { detectNativeHostIsDark, oklchToHex, PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import type { StageState } from './types.js';
 
 /**
@@ -157,21 +157,85 @@ export function readNativeHostAppearance(
   return { isDark, vars, lang };
 }
 
+function parseCssAlpha(raw: string | undefined): number {
+  if (!raw) return 1;
+  const s = raw.trim();
+  const n = Number.parseFloat(s);
+  if (!Number.isFinite(n)) return 1;
+  return s.endsWith('%') ? n / 100 : n;
+}
+
+function parseCssAngleDeg(raw: string): number {
+  const s = raw.trim().toLowerCase();
+  if (s === 'none') return 0;
+  const n = Number.parseFloat(s);
+  if (!Number.isFinite(n)) return 0;
+  if (s.endsWith('rad')) return (n * 180) / Math.PI;
+  if (s.endsWith('turn')) return n * 360;
+  if (s.endsWith('grad')) return n * 0.9;
+  return n;
+}
+
+function hslToHexColor(hDeg: number, sPct: number, lPct: number): string {
+  const h = ((hDeg % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(1, sPct / 100));
+  const l = Math.max(0, Math.min(1, lPct / 100));
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const seg: [number, number, number] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] :
+    h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round((v + m) * 255))).toString(16).padStart(2, '0');
+  return `#${ch(seg[0])}${ch(seg[1])}${ch(seg[2])}`;
+}
+
+export function parseCssColorToHex(raw: string): string | null {
+  const s = (raw || '').trim();
+  if (!s) return null;
+  if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s)) return s;
+  if (/^#[0-9a-fA-F]{4}$/.test(s)) {
+    const a = Number.parseInt(s[4]! + s[4]!, 16) / 255;
+    return a > 0.01 ? `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}` : null;
+  }
+  if (/^#[0-9a-fA-F]{8}$/.test(s)) {
+    const a = Number.parseInt(s.slice(7, 9), 16) / 255;
+    return a > 0.01 ? s.slice(0, 7) : null;
+  }
+  const rgb = s.match(/^rgba?\(\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)(?:\s*(?:,|\/)\s*([0-9.]+%?))?\s*\)$/i);
+  if (rgb) {
+    if (parseCssAlpha(rgb[4]) <= 0.01) return null;
+    const ch = (v: string) => {
+      const n = Number.parseFloat(v);
+      return Math.max(0, Math.min(255, Math.round(v.endsWith('%') ? (n / 100) * 255 : n))).toString(16).padStart(2, '0');
+    };
+    return `#${ch(rgb[1]!)}${ch(rgb[2]!)}${ch(rgb[3]!)}`;
+  }
+  const oklch = s.match(/^oklch\(\s*([0-9.]+%?)\s+([0-9.]+%?)\s+([0-9.a-z+-]+)(?:\s*\/\s*([0-9.]+%?))?\s*\)$/i);
+  if (oklch) {
+    if (parseCssAlpha(oklch[4]) <= 0.01) return null;
+    const lRaw = oklch[1]!, cRaw = oklch[2]!;
+    const l = lRaw.endsWith('%') ? Number.parseFloat(lRaw) / 100 : Number.parseFloat(lRaw);
+    const c = cRaw.endsWith('%') ? (Number.parseFloat(cRaw) / 100) * 0.4 : Number.parseFloat(cRaw);
+    const h = parseCssAngleDeg(oklch[3]!);
+    if (!Number.isFinite(l) || !Number.isFinite(c)) return null;
+    return oklchToHex({ l: Math.max(0, Math.min(1, l)), c: Math.max(0, c), h });
+  }
+  const hsl = s.match(/^hsla?\(\s*([0-9.a-z+-]+)\s*[,\s]\s*([0-9.]+)%\s*[,\s]\s*([0-9.]+)%(?:\s*(?:,|\/)\s*([0-9.]+%?))?\s*\)$/i);
+  if (hsl) {
+    if (parseCssAlpha(hsl[4]) <= 0.01) return null;
+    return hslToHexColor(parseCssAngleDeg(hsl[1]!), Number.parseFloat(hsl[2]!), Number.parseFloat(hsl[3]!));
+  }
+  return null;
+}
+
 export function resolveNativeAccentHex(doc: Document | null | undefined, win: Window | null | undefined, isDark: boolean): string {
   const fallback = isDark ? '#6fd8b6' : '#0d6e5b';
   if (!doc?.documentElement || typeof win?.getComputedStyle !== 'function') return fallback;
   const raw =
     doc.documentElement.style?.getPropertyValue?.('--primary')?.trim() ||
     win.getComputedStyle(doc.documentElement).getPropertyValue('--primary').trim();
-  if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw)) return raw;
-  const rgb = raw.match(/^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})/i);
-  if (rgb) {
-    const hex = [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
-      .map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0'))
-      .join('');
-    return `#${hex}`;
-  }
-  return fallback;
+  return parseCssColorToHex(raw) ?? fallback;
 }
 
 /**
@@ -236,4 +300,41 @@ export function hexToRgb255(hex: string): [number, number, number] {
 export function hexToRgbUnit(hex: string): [number, number, number] {
   const [r, g, b] = hexToRgb255(hex);
   return [r / 255, g / 255, b / 255];
+}
+
+export interface DebouncedHostObserverHandle {
+  disconnect: () => void;
+  consumeObstructionFlag: () => boolean;
+}
+
+/**
+ * Shared debounced `MutationObserver` on `doc.body` that ignores internal Oasis shadow nodes
+ * and tracks whether any menu/popper/overlay obstruction mutated within the debounce window.
+ */
+export function createDebouncedHostObserver(
+  body: Element,
+  opts: {
+    delayMs?: number;
+    isInternal: (node: Node | null | undefined) => boolean;
+    hasObstruction: (records: readonly MutationRecord[]) => boolean;
+    onFlush: () => void;
+  },
+): DebouncedHostObserverHandle {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pendingObstruction = false;
+  const mo = new MutationObserver((records) => {
+    if (!records.some((r) => !opts.isInternal(r.target))) return;
+    if (!pendingObstruction && opts.hasObstruction(records)) pendingObstruction = true;
+    if (timer !== null) return;
+    timer = setTimeout(() => { timer = null; opts.onFlush(); }, opts.delayMs ?? 48);
+  });
+  mo.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-state', 'aria-hidden'] });
+  return {
+    consumeObstructionFlag: () => { const f = pendingObstruction; pendingObstruction = false; return f; },
+    disconnect: () => {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      pendingObstruction = false;
+      mo.disconnect();
+    },
+  };
 }

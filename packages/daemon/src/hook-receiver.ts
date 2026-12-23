@@ -1,8 +1,6 @@
 import { createSocket, type Socket as UdpSocket } from 'node:dgram';
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { createServer as createNetServer, type Server as NetServer, type Socket as NetSocket } from 'node:net';
-import { join } from 'node:path';
 import {
   HookEventEnvelopeSchema,
   normalizeHookError,
@@ -14,6 +12,15 @@ import {
 import type { OasisDb, RulesEngine, SettingsStore, TriggeredRuleAction } from '@agy-oasis/store';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { dispatchCompanionActions, moodForOrbMode } from './hook-companion-dispatch.js';
+import {
+  abortUnixHookSocket,
+  allocateUnixHookSocket,
+  cleanupUdpPortEndpointFile,
+  publishUnixHookSocket,
+  releaseUnixHookSocket,
+  writeUdpPortEndpointFile,
+  type AllocatedUnixSocket,
+} from './hook-socket.js';
 import { hookSessionSource, isSessionActive, orbModeForHook, SESSION_ACTIVE_WINDOW_MS, sessionVisible } from './session-state.js';
 import { SpoolTailer } from './spool-tailer.js';
 
@@ -70,6 +77,7 @@ export class HookReceiver {
   private streamServer: NetServer | null = null;
   private boundUdpPort = 0;
   private boundSocketPath: string | null = null;
+  private unixSocketAlloc: AllocatedUnixSocket | null = null;
   private udpPortFilePath: string | null = null;
   private ingestedCount = 0;
   private droppedCount = 0;
@@ -101,12 +109,10 @@ export class HookReceiver {
   }
 
   private async startStreamListener(): Promise<void> {
-    const endpoint =
-      process.platform === 'win32' ? this.opts.paths.namedPipePath : this.opts.paths.hooksSockPath;
-
-    if (process.platform !== 'win32' && existsSync(endpoint)) {
-      try { unlinkSync(endpoint); } catch {}
-    }
+    const isWin = process.platform === 'win32';
+    const publicEndpoint = isWin ? this.opts.paths.namedPipePath : this.opts.paths.hooksSockPath;
+    const unixAlloc = isWin ? null : allocateUnixHookSocket(publicEndpoint);
+    const bindTarget = unixAlloc ? unixAlloc.bindPath : publicEndpoint;
 
     const server = createNetServer((conn) => {
       if (this.activeSockets.size >= 64) { try { conn.destroy(); } catch {} return; }
@@ -150,11 +156,21 @@ export class HookReceiver {
       conn.on('error', () => {});
     });
 
-    await this.bindHandle(server, () => server.listen(endpoint), 'HOOK_STREAM_BIND_FAILED', `hook stream ${endpoint}`, () => {
+    let bound = false;
+    await this.bindHandle(server, () => server.listen(bindTarget), 'HOOK_STREAM_BIND_FAILED', `hook stream ${publicEndpoint}`, () => {
+      try {
+        if (unixAlloc) publishUnixHookSocket(unixAlloc);
+      } catch (err) {
+        this.opts.onDiagnostic?.('warn', 'HOOK_STREAM_PUBLISH_FAILED', err instanceof Error ? err.message : String(err));
+        try { server.close(); } catch {}
+        return;
+      }
+      bound = true;
       this.streamServer = server;
-      this.boundSocketPath = endpoint;
-      if (process.platform !== 'win32') { try { chmodSync(endpoint, 0o600); } catch {} }
+      this.boundSocketPath = publicEndpoint;
+      this.unixSocketAlloc = unixAlloc;
     });
+    if (!bound && unixAlloc) abortUnixHookSocket(unixAlloc);
   }
 
   private async startUdpListener(): Promise<void> {
@@ -195,17 +211,8 @@ export class HookReceiver {
   }
 
   private writeUdpPortFile(port: number): void {
-    if (!Number.isInteger(port) || port <= 0) return;
-    const target = join(this.opts.paths.oasisHome, 'udp.port');
-    const tmp = `${target}.${randomUUID()}.tmp`;
-    try {
-      writeFileSync(tmp, `${port} ${process.pid}\n`, { mode: 0o600, encoding: 'utf8' });
-      renameSync(tmp, target);
-      if (process.platform !== 'win32') { try { chmodSync(target, 0o600); } catch {} }
-      this.udpPortFilePath = target;
-    } catch {
-      try { unlinkSync(tmp); } catch {}
-    }
+    const target = writeUdpPortEndpointFile(this.opts.paths.oasisHome, port);
+    if (target) this.udpPortFilePath = target;
   }
 
   drainSpool(): number {
@@ -315,21 +322,24 @@ export class HookReceiver {
     }
     if (this.udpPortFilePath) {
       // A replacement daemon may already have published its own endpoint.
-      const path = this.udpPortFilePath;
+      const filePath = this.udpPortFilePath;
       this.udpPortFilePath = null;
-      try {
-        if (readFileSync(path, 'utf8').trim().split(/\s+/)[0] === String(this.boundUdpPort)) unlinkSync(path);
-      } catch {}
+      cleanupUdpPortEndpointFile(filePath, this.boundUdpPort);
       this.boundUdpPort = 0;
     }
     for (const sock of this.activeSockets) { try { sock.destroy(); } catch {} }
     this.activeSockets.clear();
+    if (this.unixSocketAlloc) {
+      const alloc = this.unixSocketAlloc;
+      this.unixSocketAlloc = null;
+      releaseUnixHookSocket(alloc);
+    }
     if (this.streamServer) {
       const srv = this.streamServer;
       this.streamServer = null;
       await new Promise<void>((r) => { try { srv.close(() => r()); } catch { r(); } });
     }
-    // Node removes the Unix socket on server.close(). A second unlink can hit its replacement.
+    // Node removes our own hooks.<pid>.sock on server.close(); hooks.sock was unlinked only if still pointing to us.
     this.boundSocketPath = null;
   }
 }

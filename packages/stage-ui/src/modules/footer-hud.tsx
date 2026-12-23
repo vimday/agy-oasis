@@ -156,9 +156,17 @@ export function createFooterHudModule(): StageHostModule {
       popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
     };
 
+    const showSubGroup = layout.showSubagent && activeSubs.length > 0;
+    const showCacheChip = layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null && Boolean(cacheTier);
+    const showCompactChip = ctxWarn && s.config.telemetry.hudShowCompactButton;
+    const showCtxGroup = Boolean(s.config.telemetry.hudShowCtx || showCacheChip || showCompactChip);
+    const showRateGroup = Boolean(s.config.telemetry.hudShowQuota || (layout.showSpeed && speed));
+    const showMktGroup = Boolean(layout.showMarket && leadQuote);
+    const showExpGroup = Boolean(s.config.telemetry.hudShowExportMd);
+
     render(
       <div class="oasis-hud-group" data-density={layout.density} data-compact={layout.compact ? '1' : '0'}>
-        {layout.showSubagent && activeSubs.length > 0 && (
+        {showSubGroup && (
           <button
             type="button" class="oasis-sub-pill"
             title={activeSubs.map((sa) => `${sa.name} (${sa.status})`).join(', ')}
@@ -174,6 +182,7 @@ export function createFooterHudModule(): StageHostModule {
             <span>{activeSubs.length === 1 ? activeSubs[0].name : String(activeSubs.length)}</span>
           </button>
         )}
+        {showSubGroup && (showCtxGroup || showRateGroup || showMktGroup || showExpGroup) && <span class="oasis-hud-sep" aria-hidden="true" />}
 
         {s.config.telemetry.hudShowCtx && (
           <button
@@ -188,7 +197,7 @@ export function createFooterHudModule(): StageHostModule {
           </button>
         )}
 
-        {layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier && (
+        {showCacheChip && cacheTier && (
           <button
             type="button" class="oasis-pill-btn oasis-cache-chip" ref={(el) => { cacheBtnEl = el; }}
             data-tier={cacheTier} aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
@@ -198,10 +207,11 @@ export function createFooterHudModule(): StageHostModule {
           </button>
         )}
 
-        {ctxWarn && s.config.telemetry.hudShowCompactButton && (
+        {showCompactChip && (
           <button type="button" class="oasis-compact-chip" title={ctx.t('oasis.hud.compactTooltip')}
             onClick={(e) => { e.stopPropagation(); ctx.triggerCompact(); }}>/compact</button>
         )}
+        {showCtxGroup && (showRateGroup || showMktGroup || showExpGroup) && <span class="oasis-hud-sep" aria-hidden="true" />}
 
         {s.config.telemetry.hudShowQuota && (
           <button
@@ -233,14 +243,16 @@ export function createFooterHudModule(): StageHostModule {
           </button>
         )}
         {layout.showSpeed && speed && <span class="oasis-spd" title={speedTitle}>{speed}</span>}
-        {layout.showMarket && leadQuote && (
+        {showRateGroup && (showMktGroup || showExpGroup) && <span class="oasis-hud-sep" aria-hidden="true" />}
+        {showMktGroup && leadQuote && (
           <FooterMarketPill
             quote={leadQuote} locale={ctx.getLocale?.()} open={marketCtrl.isOpen()} hideDelta={!layout.showMarketDelta}
             btnRef={(el) => marketCtrl.setAnchor(el)} onClick={(e) => { e.stopPropagation(); marketCtrl.toggle(ctx, () => paint(ctx)); }}
           />
         )}
+        {showMktGroup && showExpGroup && <span class="oasis-hud-sep" aria-hidden="true" />}
 
-        {Boolean(s.config.telemetry.hudShowExportMd) && (
+        {showExpGroup && (
           <button
             type="button" class="oasis-icon-btn" data-oasis-export="1"
             title={ctx.t('oasis.session.exportMdTitle')} aria-label={ctx.t('oasis.session.exportMd')}
@@ -262,7 +274,7 @@ export function createFooterHudModule(): StageHostModule {
     syncMinuteTicker(ctx);
   };
 
-  const ensureMounted = (ctx: StageRuntimeContext) => {
+  const ensureMounted = (ctx: StageRuntimeContext, remountOnly = false) => {
     const toolbar = ctx.anchors.findComposerBottomToolbar();
     if (!toolbar) {
       if (mountHandle) {
@@ -271,6 +283,8 @@ export function createFooterHudModule(): StageHostModule {
       }
       unbindFocus(ctx); return;
     }
+    const remounted = !mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar;
+    if (remountOnly && !remounted) return;
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
         id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
@@ -278,7 +292,6 @@ export function createFooterHudModule(): StageHostModule {
       });
     }
     marketCtrl.ensureRegistered(ctx, () => mountHandle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
-    const remounted = !mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar;
     if (remounted) {
       toolbarRo?.disconnect(); toolbarRo = null;
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
@@ -305,9 +318,9 @@ export function createFooterHudModule(): StageHostModule {
       hud.hudShowCtx || hud.hudShowCache !== false || hud.hudShowQuota || hud.hudShowSpeed || hud.hudShowExportMd || hud.hudShowCompactButton ||
       (hud.marketTickerEnabled !== false && hud.hudShowMarketTicker !== false && Boolean(market?.items?.length))
     ),
-    mount(ctx) { lastCtx = ctx; ensureMounted(ctx); },
-    update(ctx) { lastCtx = ctx; ensureMounted(ctx); },
-    onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx); },
+    mount(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
+    update(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
+    onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx, true); },
     onCardResize(_card, ctx) {
       const w = mountHandle?.host.parentElement?.getBoundingClientRect().width;
       if (w && w > 0) cachedToolbarW = w;

@@ -159,12 +159,15 @@ export function PowerAccountsProxySection({
                 />
                 <button
                   type="button"
-                  class={`oasis-btn sm ${autoSwitch ? 'primary' : ''}`}
+                  class="oasis-switch oasis-switch-btn"
+                  role="switch"
                   disabled={accountConfig.busy}
-                  aria-pressed={autoSwitch}
+                  aria-checked={autoSwitch}
+                  title={t('oasis.power.autoSwitchBelow', 'Auto-Switch below')}
                   onClick={() => void accountConfig.run(() => commitAccountConfig(!autoSwitch))}
                 >
-                  {autoSwitch ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}
+                  <span class="oasis-switch-track" aria-hidden="true" />
+                  <span class="oasis-sr-only">{autoSwitch ? t('oasis.state.on', 'On') : t('oasis.state.off', 'Off')}</span>
                 </button>
                 {threshold !== null && <>
                   <button type="button" class="oasis-btn sm primary" disabled={accountConfig.busy || !threshold}

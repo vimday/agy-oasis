@@ -1,0 +1,262 @@
+import { isDeepStrictEqual } from 'node:util';
+import { join } from 'node:path';
+import type { OasisConfig, OasisPaths } from '@agy-oasis/protocol';
+import type { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
+import type { PowerServices } from '@agy-oasis/power-services';
+import { TargetManager, type RpcRegistry } from '@agy-oasis/host-bridge';
+import {
+  computeSparklineSeries, readConversationOverview, readGitWorkspaceState,
+  type FocusChronometer, type OfficialQuotaService, type TelemetryAggregator,
+} from '@agy-oasis/telemetry';
+import { listCustomCssThemeIds, loadThemeCss, themeCssFileStamp } from '@agy-oasis/theme-engine/node.js';
+import type { NativeAudioCompanionBridge } from './audio-bridge.js';
+import type { DiagnosticsRing } from './diagnostics-ring.js';
+import type { HookReceiver } from './hook-receiver.js';
+import type { MarketBridge } from './market-bridge.js';
+import { createWslRelayAdapter } from './power-adapter.js';
+import { buildConversations } from './rpc/session-metrics.js';
+import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
+import { beginStageGitBatch } from './stage-git.js';
+import {
+  buildStageInjectionSource, buildStageSyncExpression, buildSwarmInjectionSource, type StageSyncPayload,
+} from './stage-injector.js';
+import { readMtimeCachedFile } from './studio-asset-server.js';
+
+const spriteMapByPackManager = new WeakMap<PackManager, { stamp: string; map: Record<string, Record<string, string>> | null }>();
+const activeCustomCssCache = new Map<string, { stamp: string; css: string }>();
+const lastSwarmThemeByTm = new WeakMap<TargetManager, string>();
+
+type SyncJob = () => Promise<void>;
+const stageSyncState = new WeakMap<TargetManager, { next?: SyncJob }>();
+
+export function resolveActiveCustomCss(theme: OasisConfig['theme'], paths: OasisPaths): string {
+  const id = theme.customCssThemeId ?? theme.params.customCssThemeId;
+  if (!theme.applyToHost || !id) return '';
+  const ids = listCustomCssThemeIds(paths.themePacksDir);
+  if (!ids.includes(id)) return '';
+  const cacheKey = `${paths.themePacksDir}\0${id}`;
+  const stamp = themeCssFileStamp(paths.themePacksDir, id);
+  const cached = activeCustomCssCache.get(cacheKey);
+  if (cached && cached.stamp === stamp) return cached.css;
+  const loaded = loadThemeCss(paths.themePacksDir, id);
+  const css = loaded.fallback ? '' : loaded.css;
+  if (activeCustomCssCache.size >= 64) {
+    const oldest = activeCustomCssCache.keys().next().value;
+    if (oldest !== undefined) activeCustomCssCache.delete(oldest);
+  }
+  activeCustomCssCache.set(cacheKey, { stamp, css });
+  return css;
+}
+
+function collectEntitySpriteMap(
+  packs: PackManager,
+  activePackId: string | null,
+): Record<string, Record<string, string>> | null {
+  const summaries = packs.listSummaries('entity').filter((p) => p.valid && packs.isPackEnabled(p.id));
+  const selectedIds = new Set<string>();
+  if (activePackId && summaries.some((p) => p.id === activePackId)) selectedIds.add(activePackId);
+  for (const p of summaries) {
+    if (p.id.startsWith('prismpet-')) selectedIds.add(p.id);
+  }
+  if (!selectedIds.size) return null;
+
+  const stamp = [...selectedIds]
+    .sort()
+    .map((id) => `${id}:${summaries.find((s) => s.id === id)?.mtimeMs ?? 0}`)
+    .join('|');
+  const cached = spriteMapByPackManager.get(packs);
+  if (cached && cached.stamp === stamp) return cached.map;
+
+  const out: Record<string, Record<string, string>> = {};
+  for (const id of selectedIds) {
+    const poses = packs.readEntityPackDataUris(id, { skipReload: true });
+    if (!poses.idle) continue;
+    const speciesKey = id.startsWith('prismpet-') ? id.slice('prismpet-'.length) : id;
+    out[speciesKey] = poses;
+    if (id === activePackId && !id.startsWith('prismpet-') && !out.nyx) {
+      out.nyx = poses;
+    }
+  }
+  const map = Object.keys(out).length ? out : null;
+  spriteMapByPackManager.set(packs, { stamp, map });
+  return map;
+}
+
+export interface StagePayloadDeps {
+  paths: OasisPaths; db: OasisDb; settings: SettingsStore; packs: PackManager;
+  aggregator: TelemetryAggregator; quotaService: OfficialQuotaService; marketBridge?: MarketBridge;
+  focusChronometer: FocusChronometer; hookReceiver: HookReceiver; audioBridge: NativeAudioCompanionBridge;
+  getWorkspaceRoots: () => string[];
+}
+
+export async function collectStageSyncPayload(
+  deps: StagePayloadDeps,
+  activeCascadeId?: string | null,
+): Promise<StageSyncPayload> {
+  const cfg = deps.settings.getConfig();
+  const project = (config: OasisConfig) => projectStage(deps, config, buildConversations(deps, config.telemetry), activeCascadeId);
+  const frame = project(cfg);
+  const git = frame.wsRoot ? await readGitWorkspaceState(frame.wsRoot).catch(() => null) : null;
+  const latest = frame.wsRoot ? deps.settings.getConfig() : cfg;
+  const current = isDeepStrictEqual(cfg, latest) ? frame : project(latest);
+  return { ...current.payload, git: frame.wsRoot === current.wsRoot ? git : null };
+}
+
+function projectStage(
+  deps: StagePayloadDeps, cfg: OasisConfig, convs: ReturnType<typeof buildConversations>, activeCascadeId?: string | null,
+) {
+  const enabled = cfg.telemetry.enabled;
+  const activeConv = activeCascadeId === null ? null : activeCascadeId
+    ? convs.find((c) => c.conversationId === activeCascadeId) ?? null
+    : convs.find((c) => c.isActive) ?? convs[0] ?? null;
+  const activeId = enabled ? activeCascadeId === null ? null : activeCascadeId || activeConv?.conversationId || null : null;
+  const wsRoot = enabled && (activeConv?.workspacePath || deps.getWorkspaceRoots()[0]);
+  const customCss = resolveActiveCustomCss(cfg.theme, deps.paths);
+  const entitySpriteUris = collectEntitySpriteMap(deps.packs, cfg.sensory.activeEntityPackId);
+
+  const sidebarStates: Record<string, { state: 'running' | 'waiting' | 'idle'; createdAt?: number; updatedAt?: number }> = {};
+  const appConvs = convs.filter((c) => c.source === 'app');
+  const seenSb = new Set<string>();
+  for (const c of [...appConvs.filter((x) => x.isActive || x.isWaitingUser), ...appConvs]) {
+    if (seenSb.has(c.conversationId)) continue;
+    if (seenSb.size >= 80 && !c.isActive && !c.isWaitingUser) break;
+    seenSb.add(c.conversationId);
+    sidebarStates[c.conversationId] = { state: c.isWaitingUser ? 'waiting' : c.isActive ? 'running' : 'idle', createdAt: c.createdAt || c.updatedAt, updatedAt: c.updatedAt };
+  }
+  const rawWorkers = activeId ? deps.db.listExternalWorkers(activeId) : [];
+  const externalWorkers = rawWorkers.map((w) => ({
+    id: w.workerId,
+    backend: w.backend,
+    status: w.status,
+    label: w.label || undefined,
+    prompt: typeof w.meta?.prompt === 'string' ? w.meta.prompt : undefined,
+  }));
+
+  let overview: unknown = null;
+  if (activeId) {
+    const baseOverview = readConversationOverview(deps.paths.appDataDir, activeId, {
+      isRunning: Boolean(activeConv && isSessionActive(activeConv.orbMode) && activeConv.orbMode !== 'breathing'),
+      isWaitingUser: activeConv?.orbMode === 'breathing',
+      hasError: activeConv?.orbMode === 'error',
+      liveToolName: activeConv?.lastToolName ?? null,
+      liveChildren: liveChildStates(deps.hookReceiver.getLiveSessions(cfg.telemetry)),
+      dataDirs: sessionDataDirs(deps.paths, deps.aggregator, cfg.telemetry),
+    });
+    const seenIds = new Set(baseOverview.subagents.map((s) => s.id));
+    const workerSubs = rawWorkers
+      .filter((w) => !seenIds.has(w.workerId))
+      .map((w) => ({ id: w.workerId, name: w.label || w.backend, status: workerStatus(w.status), tokens: 0 }));
+    overview = { ...baseOverview, subagents: [...baseOverview.subagents, ...workerSubs] };
+  }
+
+  // A new session has no history yet. Never fill its charts with another conversation's data.
+  const { speedHistory, cacheHistory } = activeId
+    ? computeSparklineSeries(deps.db.queryRequestEvents({
+        conversationId: activeId, limit: 96, order: 'desc', endMs: Date.now(),
+        includeCli: cfg.telemetry.includeCli, includeAcp: cfg.telemetry.includeAcp,
+      }), { limit: 24 })
+    : { speedHistory: [], cacheHistory: [] };
+
+  const payload: StageSyncPayload = {
+    config: cfg,
+    activeConversation: activeConv,
+    quota: enabled ? deps.quotaService.getLatest() : null,
+    market: enabled && cfg.telemetry.marketTickerEnabled ? deps.marketBridge?.getLatest(cfg.telemetry) ?? null : null,
+    overview,
+    focus: enabled && cfg.telemetry.focusChronometer ? deps.focusChronometer.getJournalStats() : null,
+    speedHistory,
+    cacheHistory,
+    sidebarStates,
+    entitySpriteUris,
+    externalWorkers,
+    customCss,
+    isScreenMirrored: cfg.sensory.autoMuteOnMirror && deps.audioBridge.isScreenMirrored(),
+  };
+  return { payload, wsRoot };
+}
+
+export async function broadcastSwarmTheme(
+  targetManager: TargetManager,
+  settings: SettingsStore,
+  paths: OasisPaths,
+  configOverride?: OasisConfig,
+): Promise<void> {
+  const connected = targetManager.getHealth().connectedSwarms;
+  if (connected <= 0) return;
+  const cfg = configOverride ?? settings.getConfig();
+  const customCss = resolveActiveCustomCss(cfg.theme, paths);
+  const key = `${connected}|${JSON.stringify(cfg.theme)}|${customCss}`;
+  if (lastSwarmThemeByTm.get(targetManager) === key) return;
+  lastSwarmThemeByTm.set(targetManager, key);
+  await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss), 'swarm');
+}
+
+export async function dispatchStageSyncToHubs(
+  targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
+): Promise<void> {
+  const job = () => dispatchStageSyncOnce(targetManager, deps, hubActiveCascades);
+  const pending = stageSyncState.get(targetManager);
+  if (pending) { pending.next = job; return; }
+  const state: { next?: SyncJob } = { next: job };
+  stageSyncState.set(targetManager, state);
+  try {
+    while (state.next) {
+      const run = state.next;
+      state.next = undefined;
+      await run();
+    }
+  } finally { stageSyncState.delete(targetManager); }
+}
+
+async function dispatchStageSyncOnce(
+  targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
+): Promise<void> {
+  const cfg = deps.settings.getConfig();
+  void broadcastSwarmTheme(targetManager, deps.settings, deps.paths, cfg).catch(() => {});
+  const hubIds = targetManager.getAttachedHubIds();
+  const git = beginStageGitBatch(targetManager, deps.settings, hubActiveCascades);
+  if (!hubIds.length) return;
+  const convs = buildConversations(deps, cfg.telemetry);
+  const byCascade = new Map<string | null | undefined, string[]>();
+  for (const id of hubIds) {
+    const cid = hubActiveCascades.get(id);
+    const list = byCascade.get(cid) ?? [];
+    list.push(id);
+    byCascade.set(cid, list);
+  }
+  await Promise.allSettled([...byCascade.entries()].map(async ([cid, ids]) => {
+    const { payload, wsRoot } = projectStage(deps, cfg, convs, cid);
+    payload.git = wsRoot ? git(wsRoot, ids, cid) : null;
+    const expr = buildStageSyncExpression(payload);
+    if (!hubActiveCascades.size) return targetManager.broadcastEvaluate(expr, 'hub');
+    await Promise.allSettled(ids.map((id) => targetManager.evaluateTarget(id, expr)));
+  }));
+}
+
+export function createCdpTargetManager(opts: {
+  baseDir: string; paths: OasisPaths; rpcRegistry: RpcRegistry; power: PowerServices; settings: SettingsStore;
+  diagnostics?: DiagnosticsRing; onHubAttached?: () => void; onTargetDetached?: (targetId: string) => void;
+}): TargetManager {
+  const stageCandidates = [
+    join(opts.baseDir, '../../dist/stage-ui.js'),
+    join(opts.baseDir, '../../../dist/plugin/dist/stage-ui.js'),
+  ];
+  const tm = new TargetManager({
+    rpcRegistry: opts.rpcRegistry,
+    wslRelay: createWslRelayAdapter(opts.power),
+    buildHubInjectionSource: () =>
+      buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, { config: opts.settings.getConfig() }),
+    buildSwarmInjectionSource: () => {
+      const cfg = opts.settings.getConfig();
+      const css = resolveActiveCustomCss(cfg.theme, opts.paths);
+      return buildSwarmInjectionSource(cfg, css);
+    },
+    onDiagnostic: opts.diagnostics
+      ? (evt) => opts.diagnostics!.record(evt.level, 'cdp', evt.code, evt.message, { meta: evt.meta })
+      : undefined,
+    onTargetAttached: (entry) => { if (entry.kind === 'hub') opts.onHubAttached?.(); },
+    onTargetDetached: opts.onTargetDetached,
+  });
+  tm.start();
+  return tm;
+}

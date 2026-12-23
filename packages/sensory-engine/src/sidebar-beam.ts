@@ -15,6 +15,10 @@ export const SIDEBAR_BEAM_PALETTES: Readonly<Record<BeamPaletteKey, readonly str
   quota: ['#0D9488', '#10B981', '#34D399', '#34D399', '#10B981', '#0D9488'],
 });
 
+export const SIDEBAR_BEAM_MONOCHROME_LIGHT: readonly string[] = Object.freeze([
+  '#64748B', '#334155', '#475569', '#64748B',
+]);
+
 export const SIDEBAR_QUOTA_TONE_COLORS: Readonly<Record<QuotaTone, readonly string[]>> = Object.freeze({
   ok: ['#0D9488', '#10B981', '#34D399', '#34D399', '#10B981', '#0D9488'],
   warning: ['#D97706', '#F59E0B', '#FBBF24', '#FBBF24', '#F59E0B', '#D97706'],
@@ -60,8 +64,11 @@ export function buildSidebarBeamStylesheet(): string {
     )
     .join('\n');
 
+  const monoLightRule = `html[data-oasis-sb-palette="monochrome"][data-oasis-sb-scheme="light"] [data-oasis-sb-running="true"],html[data-oasis-sb-palette="monochrome"]:not(.dark):not([data-oasis-sb-scheme="dark"]):not([data-theme="dark"]):not([data-color-scheme="dark"]) [data-oasis-sb-running="true"]{${formatStopVars(SIDEBAR_BEAM_MONOCHROME_LIGHT)}}`;
+
   return `
 ${paletteRules}
+${monoLightRule}
 ${quotaRules}
 @keyframes oasis-sb-rot{0%{transform:translate3d(-50%,-50%,0) rotate(0deg)}100%{transform:translate3d(-50%,-50%,0) rotate(360deg)}}
 @keyframes oasis-sb-sweep{0%{transform:translate3d(-58%,0,0);opacity:0}14%{opacity:1}86%{opacity:1}100%{transform:translate3d(106%,0,0);opacity:0}}
@@ -76,11 +83,11 @@ ${quotaRules}
 html[data-oasis-sb-palette] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"],[data-oasis-sb-state="waiting"]{--oasis-sb-stop-0:#D97706;--oasis-sb-stop-1:#F59E0B;--oasis-sb-stop-2:#FDE68A;--oasis-sb-stop-3:#F59E0B;--oasis-sb-stop-4:#D97706;--oasis-sb-stop-5:#D97706}
 .oasis-sb-beam-layer{position:absolute;inset:0;border-radius:inherit;pointer-events:none;overflow:hidden;z-index:20}
 .oasis-sb-orbit{position:absolute;inset:0;border-radius:inherit;padding:1.25px;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;opacity:.76}
-.dark .oasis-sb-orbit{opacity:.9}
+.dark .oasis-sb-orbit,html[data-oasis-sb-scheme="dark"] .oasis-sb-orbit{opacity:.9}
 .oasis-sb-orbit-ring{position:absolute;left:50%;top:50%;width:max(340px,160%);aspect-ratio:1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0%,color-mix(in srgb,var(--oasis-sb-stop-0) 48%,transparent) 8%,var(--oasis-sb-stop-1) 17%,color-mix(in srgb,var(--oasis-sb-stop-0) 48%,#fff) 22%,var(--oasis-sb-stop-2) 30%,transparent 42%,transparent 58%,color-mix(in srgb,var(--oasis-sb-stop-2) 52%,transparent) 68%,var(--oasis-sb-stop-3) 76%,color-mix(in srgb,var(--oasis-sb-stop-0) 65%,transparent) 84%,transparent 94%);animation:oasis-sb-rot calc(3.2s / var(--oasis-sb-beam-speed,1)) linear infinite;will-change:transform}
 .oasis-sb-sheen-wrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .oasis-sb-sheen{position:absolute;top:-20%;bottom:-20%;left:0;width:36%;pointer-events:none;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--oasis-sb-stop-1) 12%,transparent) 32%,color-mix(in srgb,#fff 18%,var(--oasis-sb-stop-2)) 50%,color-mix(in srgb,var(--oasis-sb-stop-1) 12%,transparent) 68%,transparent 100%);opacity:.12;filter:blur(3px);animation:oasis-sb-sheen calc(4.2s / var(--oasis-sb-beam-speed,1)) cubic-bezier(.4,0,.2,1) infinite;will-change:transform,opacity}
-.dark .oasis-sb-sheen{opacity:.18;mix-blend-mode:screen}
+.dark .oasis-sb-sheen,html[data-oasis-sb-scheme="dark"] .oasis-sb-sheen{opacity:.18;mix-blend-mode:screen}
 .oasis-sb-rail{position:absolute;left:1px;top:24%;bottom:24%;width:2px;border-radius:99px;pointer-events:none;background:linear-gradient(180deg,var(--oasis-sb-stop-0),var(--oasis-sb-stop-2));box-shadow:0 0 6px color-mix(in srgb,var(--oasis-sb-stop-2) 58%,transparent);transform-origin:center;animation:oasis-sb-rail calc(2.4s / var(--oasis-sb-beam-speed,1)) ease-in-out infinite;will-change:transform,opacity}
 .oasis-sb-beam-glow{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .oasis-sb-beam-border{position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;overflow:hidden;background:transparent;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
@@ -89,8 +96,8 @@ html[data-oasis-sb-palette] [data-oasis-sb-running="true"][data-oasis-sb-state="
 .oasis-sb-plume,.oasis-sb-edge{position:absolute;left:0;background:linear-gradient(90deg,transparent 0%,var(--oasis-sb-stop-0) 14%,var(--oasis-sb-stop-1) 34%,var(--oasis-sb-stop-2) 50%,var(--oasis-sb-stop-3) 66%,var(--oasis-sb-stop-4) 86%,transparent 100%)}
 .oasis-sb-plume{bottom:-9px;width:52%;min-width:96px;max-width:152px;height:16px;filter:blur(9px);opacity:.22}
 .oasis-sb-edge{bottom:-1px;width:54%;min-width:100px;max-width:160px;height:3px;filter:blur(.4px);opacity:.78}
-.dark .oasis-sb-plume{opacity:.34}
-.dark .oasis-sb-edge{opacity:.88}
+.dark .oasis-sb-plume,html[data-oasis-sb-scheme="dark"] .oasis-sb-plume{opacity:.34}
+.dark .oasis-sb-edge,html[data-oasis-sb-scheme="dark"] .oasis-sb-edge{opacity:.88}
 .oasis-sb-p1,.oasis-sb-p2,.oasis-sb-p3{display:none}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"] .oasis-sb-slide{transform:none;opacity:1;animation:oasis-sb-hue calc(10s / var(--oasis-sb-beam-speed,1)) linear infinite;will-change:filter}
 html[data-oasis-sb-style="pulse-inner"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"] [data-oasis-sb-running="true"][data-oasis-sb-state="waiting"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="accent"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-inner"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide,html[data-oasis-sb-style="pulse-outside"][data-oasis-sb-palette="quota"] [data-oasis-sb-running="true"] .oasis-sb-slide{animation:none;filter:none}
@@ -116,6 +123,7 @@ export interface SidebarBeamConfig {
   palette: BeamPaletteKey;
   speedPct: number; // 25..200
   quotaTone?: QuotaTone;
+  isDark?: boolean;
 }
 
 export class SidebarBeamController {
@@ -150,13 +158,16 @@ export class SidebarBeamController {
     const root = this.doc.documentElement;
     if (!root) return;
     const speed = Math.max(0.25, Math.min(2.0, (config.speedPct || 100) / 100));
-    const sig = `${config.style}|${config.palette}|${config.quotaTone ?? ''}|${speed}`;
+    const scheme = typeof config.isDark === 'boolean' ? (config.isDark ? 'dark' : 'light') : '';
+    const sig = `${config.style}|${config.palette}|${config.quotaTone ?? ''}|${speed}|${scheme}`;
     if (sig === this.lastConfigSig) return;
     this.lastConfigSig = sig;
     root.setAttribute('data-oasis-sb-style', config.style);
     root.setAttribute('data-oasis-sb-palette', config.palette);
     if (config.quotaTone) root.setAttribute('data-oasis-sb-quota-tone', config.quotaTone);
     else root.removeAttribute('data-oasis-sb-quota-tone');
+    if (scheme) root.setAttribute('data-oasis-sb-scheme', scheme);
+    else root.removeAttribute('data-oasis-sb-scheme');
     root.style.setProperty('--oasis-sb-beam-speed', String(speed));
   }
 
@@ -216,6 +227,7 @@ export class SidebarBeamController {
     root?.removeAttribute('data-oasis-sb-style');
     root?.removeAttribute('data-oasis-sb-palette');
     root?.removeAttribute('data-oasis-sb-quota-tone');
+    root?.removeAttribute('data-oasis-sb-scheme');
     root?.style.removeProperty('--oasis-sb-beam-speed');
     this.styleEl?.remove();
     this.styleEl = null;

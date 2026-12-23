@@ -260,6 +260,7 @@ export function PianoPlayground({
     : t(isMelody ? 'oasis.piano.preview' : 'oasis.piano.chord');
   const step = previewStep ?? progress.step;
   const total = previewStep === null ? progress.total : Math.min(progress.total, MELODY_TRACKS[safeTrack].previewStepCount);
+  const interactiveStage = pianoMode === 'melodyhop' || pianoMode === 'band' || pianoMode === 'duel' || pianoMode === 'cyberrun' || isExtraStageMode(pianoMode);
 
   return (
     <section class="oasis-card oasis-playground">
@@ -307,8 +308,8 @@ export function PianoPlayground({
           </button>
         </div>
 
-        <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)} data-visualizer={pianoMode}>
-          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: pianoMode === 'melodyhop' || pianoMode === 'band' || pianoMode === 'duel' || pianoMode === 'cyberrun' || isExtraStageMode(pianoMode) || keyboard ? 'pointer' : undefined }} />
+        <div class="oasis-piano-stage" ref={wrapRef} data-keyboard={String(keyboard)} data-interactive={String(interactiveStage)} data-visualizer={pianoMode}>
+          <canvas ref={canvasRef} aria-hidden="true" style={{ display: compact ? 'none' : 'block', cursor: interactiveStage || keyboard ? 'pointer' : undefined }} />
           {compact && <CompactKeyboard label={t('oasis.piano.compactKeysAria')} active={activeMidi}
             play={(midi) => { stopPreview(); strike(pianoKeyPulse(midi)); }} />}
         </div>

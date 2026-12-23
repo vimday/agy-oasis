@@ -19,10 +19,18 @@ export interface StageSyncPayload {
   isScreenMirrored?: boolean;
 }
 
+export function resolveStageRpcTimeoutMs(method: string): number {
+  if (method.startsWith('external.')) return 620_000;
+  if (method === 'runtime.applyUpdate') return 130_000;
+  if (method.startsWith('ai.')) return 95_000;
+  if (method === 'runtime.ping') return 20_000;
+  return 25_000;
+}
+
 /**
  * Wraps the compiled browser `stage-ui.js` IIFE bundle with the surrogate-pair-safe
  * chunked CDP RPC bridge (`__agyOasisHost` / `__agyOasisReceive` / `__agyOasisReceiveChunk`),
- * 20s RPC timeout, chunk-abort rejection, restart-safe teardown-before-mount, and callable
+ * method-aware RPC timeout, chunk-abort rejection, restart-safe teardown-before-mount, and callable
  * `bridge.nativeAudioRelay`, then mounts `AgyOasisStage.mountOasisStage`.
  */
 export function buildStageInjectionSource(stageBundleCode: string, initialState: StageSyncPayload): string {
@@ -65,6 +73,14 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
       catch (e) { globalThis.__agyOasisReceive(id, { ok: false, error: String(e) }); }
     }
   };
+  const timeoutForMethod = (m) => {
+    const s = String(m || '');
+    if (s.startsWith('external.')) return 620000;
+    if (s === 'runtime.applyUpdate') return 130000;
+    if (s.startsWith('ai.')) return 95000;
+    if (s === 'runtime.ping') return 20000;
+    return 25000;
+  };
   const sendRpc = (method, params) => new Promise((resolve, reject) => {
     if (typeof globalThis.__agyOasisHost !== 'function') {
       reject(new Error('Oasis host binding unavailable'));
@@ -75,7 +91,7 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
       if (!pending.delete(id)) return;
       chunkBufs.delete(id);
       reject(new Error('RPC timeout: ' + method));
-    }, 20000) : null;
+    }, timeoutForMethod(method)) : null;
     pending.set(id, { resolve, reject, timer });
     try { globalThis.__agyOasisHost(JSON.stringify({ id, method, params: params || {} })); }
     catch (err) {

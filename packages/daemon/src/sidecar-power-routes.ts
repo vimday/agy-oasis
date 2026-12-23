@@ -43,12 +43,19 @@ export async function handlePowerRoutes(
       sendJson(res, 400, { ok: false, error: 'invalid asset path' });
       return true;
     }
-    const packId = decodeURIComponent(rest.slice(0, slash));
-    const relPath = rest
-      .slice(slash + 1)
-      .split('/')
-      .map((seg) => decodeURIComponent(seg))
-      .join('/');
+    let packId: string;
+    let relPath: string;
+    try {
+      packId = decodeURIComponent(rest.slice(0, slash));
+      relPath = rest
+        .slice(slash + 1)
+        .split('/')
+        .map((seg) => decodeURIComponent(seg))
+        .join('/');
+    } catch {
+      sendJson(res, 400, { ok: false, error: 'invalid asset path' });
+      return true;
+    }
     const filePath = ctx.packs.resolvePackAssetFile(packId, relPath);
     if (!filePath) {
       sendJson(res, 404, { ok: false, error: 'pack asset not found' });
@@ -60,6 +67,8 @@ export async function handlePowerRoutes(
       res.writeHead(200, {
         'Content-Type': mime,
         'Content-Length': bytes.byteLength,
+        'Content-Security-Policy': 'sandbox',
+        'Cross-Origin-Resource-Policy': 'same-origin',
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, max-age=60',
       });
@@ -213,12 +222,15 @@ export async function handlePowerRoutes(
       return true;
     }
     ctx.scheduleBroadcastDiff();
-    sendJson(res, 200, { ok: true, activeAccountId: id, ...data });
+    const activeAccountId = data.deferred ? (ctx.settings.getConfig().accounts.activeAccountId ?? null) : id;
+    sendJson(res, 200, { ok: true, activeAccountId, ...(data.deferred ? { pendingSwitchAccountId: id } : {}), ...data });
     return true;
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/accounts/')) {
-    const id = decodeURIComponent(url.pathname.slice('/api/accounts/'.length));
+    let id: string;
+    try { id = decodeURIComponent(url.pathname.slice('/api/accounts/'.length)); }
+    catch { sendJson(res, 400, { ok: false, error: 'invalid account id' }); return true; }
     const reply = await ctx.rpcRegistry.dispatch('accounts.remove', { accountId: id }, { targetId: 'studio-http', origin: '' });
     ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply);
@@ -256,7 +268,9 @@ export async function handlePowerRoutes(
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/ai/providers/')) {
-    const id = decodeURIComponent(url.pathname.slice('/api/ai/providers/'.length));
+    let id: string;
+    try { id = decodeURIComponent(url.pathname.slice('/api/ai/providers/'.length)); }
+    catch { sendJson(res, 400, { ok: false, error: 'invalid provider id' }); return true; }
     const reply = await ctx.rpcRegistry.dispatch('ai.deleteProvider', { id }, { targetId: 'studio-http', origin: '' });
     ctx.scheduleBroadcastDiff();
     sendJson(res, reply.ok ? 200 : 400, reply);

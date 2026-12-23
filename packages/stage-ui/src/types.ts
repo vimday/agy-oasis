@@ -91,6 +91,7 @@ export interface StageRuntimeContext {
   isDark: () => boolean;
   toast: (message: string, tone?: OasisToastTone, durationMs?: number, action?: OasisToastAction) => void;
   syncPartial: (patch: Partial<StageState>) => void;
+  refreshModule?: (moduleId: string) => void;
   patchConfig: (patch: OasisConfigPatch) => void;
   setScene: (scene: ScenePreset) => void;
   toggleMute: () => void;
@@ -129,7 +130,7 @@ export interface StageHostModule {
   mount: (ctx: StageRuntimeContext) => void;
   update: (ctx: StageRuntimeContext) => void;
   dispose: () => void;
-  onRemountCheck?: (ctx: StageRuntimeContext) => void;
+  onRemountCheck?: (ctx: StageRuntimeContext, meta?: { obstructionChanged?: boolean }) => void;
   onCardResize?: (card: HTMLElement, ctx: StageRuntimeContext) => void;
   onPulse?: (evt: VisualizerPulseEvent, ctx: StageRuntimeContext) => void;
   onTypingColumn?: (xRatio: number, ctx: StageRuntimeContext) => void;

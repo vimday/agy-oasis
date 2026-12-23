@@ -1,20 +1,20 @@
-import { randomBytes } from 'node:crypto';
 import { createCodedError, zeroBuffer } from '../shared/security.js';
 import {
-  ACCOUNT_ID_RE,
   activeTargetForScope,
+  applyAccountUpsert,
   InMemoryAccountPersistence,
+  normalizeDeferredSwitch,
   scopeKeyFor,
   toPublicAccount,
   vaultTargetForAccount,
   type AccountPersistenceAdapter,
   type AccountStoreSnapshot,
+  type AccountUpsertInput,
   type CaptureCurrentAccountOptions,
   type SwitchExecutionHooks,
 } from './account-scope.js';
 import { AUTO_SWITCH_COOLDOWN_MS, selectAutoSwitchCandidate } from './auto-switch.js';
 import type {
-  AccountRecord,
   AccountScope,
   AutoSwitchOptions,
   CredentialVault,
@@ -32,7 +32,6 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
   private readonly persistence: AccountPersistenceAdapter;
   private readonly now: () => number;
   private snapshot: AccountStoreSnapshot;
-  private deferredSwitch: DeferredSwitchState | null = null;
   private switching = false;
 
   constructor(options: {
@@ -46,13 +45,20 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     this.vault = options.vault;
     this.persistence = options.persistence ?? new InMemoryAccountPersistence();
     this.now = options.now ?? (() => Date.now());
-    this.snapshot = this.persistence.load(this.scopeKey) ?? {
-      scopeKey: this.scopeKey,
-      activeId: '',
-      lastSwitchAtMs: 0,
-      quarantinedRefreshHashes: [],
-      accounts: [],
-    };
+    const loaded = this.persistence.load(this.scopeKey);
+    this.snapshot = loaded
+      ? {
+          ...loaded,
+          deferredSwitch: normalizeDeferredSwitch(loaded.deferredSwitch, this.scopeKey, loaded.accounts),
+        }
+      : {
+          scopeKey: this.scopeKey,
+          activeId: '',
+          lastSwitchAtMs: 0,
+          quarantinedRefreshHashes: [],
+          accounts: [],
+          deferredSwitch: null,
+        };
   }
 
   private persist(): void {
@@ -69,73 +75,18 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
   }
 
   getDeferredSwitch(): DeferredSwitchState | null {
-    return this.deferredSwitch ? { ...this.deferredSwitch } : null;
+    return this.snapshot.deferredSwitch ? { ...this.snapshot.deferredSwitch } : null;
   }
 
-  upsertAccount(input: {
-    id?: string;
-    email: string;
-    name?: string;
-    alias?: string;
-    note?: string;
-    group?: string;
-    tags?: string[];
-    tier?: AccountRecord['tier'];
-    groups?: AccountRecord['groups'];
-    availableModels?: string[];
-    disabled?: boolean;
-  }): PublicAccountRecord {
-    const email = normalizeEmail(input.email);
-    if (!email) throw createCodedError('INVALID_EMAIL', 'Valid account email is required');
-    const ts = this.now();
-    const existing = input.id
-      ? this.snapshot.accounts.find((a) => a.id === input.id)
-      : this.snapshot.accounts.find((a) => a.email === email);
+  getPendingSwitchAccountId(): string | null {
+    const ds = this.snapshot.deferredSwitch;
+    return ds?.pending ? ds.targetAccountId : null;
+  }
 
-    if (existing) {
-      existing.email = email;
-      if (input.name !== undefined) existing.name = input.name.slice(0, 80);
-      if (input.alias !== undefined) existing.alias = input.alias.slice(0, 40);
-      if (input.note !== undefined) existing.note = input.note.slice(0, 2000);
-      if (input.group !== undefined) existing.group = input.group.slice(0, 80);
-      if (input.tags !== undefined) existing.tags = input.tags.slice(0, 32).map((t) => t.slice(0, 80));
-      if (input.tier !== undefined) existing.tier = input.tier;
-      if (input.groups !== undefined) {
-        existing.groups = structuredClone(input.groups);
-        existing.syncedAtMs = ts;
-      }
-      if (input.availableModels !== undefined) existing.availableModels = [...input.availableModels];
-      if (input.disabled !== undefined) existing.disabled = input.disabled;
-      existing.updatedAtMs = ts;
-      this.persist();
-      return toPublicAccount(existing);
-    }
-
-    const id = input.id && ACCOUNT_ID_RE.test(input.id) ? input.id : `acc_${randomBytes(6).toString('hex')}`;
-    const created: AccountRecord = {
-      id,
-      email,
-      name: (input.name || email.split('@')[0] || 'Account').slice(0, 80),
-      alias: (input.alias || '').slice(0, 40),
-      note: (input.note || '').slice(0, 2000),
-      group: (input.group || '').slice(0, 80),
-      tags: (input.tags || []).slice(0, 32).map((t) => t.slice(0, 80)),
-      tier: input.tier,
-      groups: structuredClone(input.groups || []),
-      availableModels: [...(input.availableModels || [])],
-      hasCredential: false,
-      disabled: Boolean(input.disabled),
-      quarantined: false,
-      credHash: '',
-      refreshHash: '',
-      syncedAtMs: input.groups?.length ? ts : null,
-      lastUsedAtMs: 0,
-      createdAtMs: ts,
-      updatedAtMs: ts,
-    };
-    this.snapshot.accounts.push(created);
+  upsertAccount(input: AccountUpsertInput): PublicAccountRecord {
+    const record = applyAccountUpsert(this.snapshot.accounts, input, this.now());
     this.persist();
-    return toPublicAccount(created);
+    return toPublicAccount(record);
   }
 
   async storeCredential(accountId: string, credentialPayload: Buffer | string): Promise<{ ok: boolean; error?: string }> {
@@ -234,7 +185,7 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     await this.vault.remove(vaultTargetForAccount(this.scope, accountId));
     this.snapshot.accounts.splice(idx, 1);
     if (this.snapshot.activeId === accountId) this.snapshot.activeId = '';
-    if (this.deferredSwitch?.targetAccountId === accountId) this.deferredSwitch = null;
+    if (this.snapshot.deferredSwitch?.targetAccountId === accountId) this.snapshot.deferredSwitch = null;
     this.persist();
     return true;
   }
@@ -245,7 +196,7 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     if (target.disabled || target.quarantined || !target.hasCredential) {
       throw createCodedError('ACCOUNT_UNAVAILABLE', 'Target account is disabled, quarantined, or missing credentials');
     }
-    this.deferredSwitch = {
+    this.snapshot.deferredSwitch = {
       pending: true,
       targetAccountId: target.id,
       scopeKey: this.scopeKey,
@@ -253,27 +204,35 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
       reason,
       expectedHash: target.credHash || undefined,
     };
-    return { ...this.deferredSwitch };
+    this.persist();
+    return { ...this.snapshot.deferredSwitch };
   }
 
   cancelDeferredSwitch(): boolean {
-    if (!this.deferredSwitch) return false;
-    this.deferredSwitch = null;
+    if (!this.snapshot.deferredSwitch) return false;
+    this.snapshot.deferredSwitch = null;
+    this.persist();
     return true;
   }
 
-  async executeDeferredSwitch(hooks: SwitchExecutionHooks = {}): Promise<{ switched: boolean; active: PublicAccountRecord | null; error?: string }> {
-    if (!this.deferredSwitch || !this.deferredSwitch.pending) {
-      return { switched: false, active: this.getActive() };
+  async executeDeferredSwitch(hooks: SwitchExecutionHooks = {}): Promise<{
+    switched: boolean;
+    active: PublicAccountRecord | null;
+    activeAccountId?: string | null;
+    error?: string;
+  }> {
+    const plan = this.snapshot.deferredSwitch;
+    if (!plan || !plan.pending) {
+      return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null };
     }
     if (this.switching) {
       throw createCodedError('SWITCH_IN_PROGRESS', 'Another account switch is already running');
     }
-    const plan = this.deferredSwitch;
     const target = this.snapshot.accounts.find((a) => a.id === plan.targetAccountId);
     if (!target || target.quarantined || target.disabled || !target.hasCredential) {
-      this.deferredSwitch = null;
-      return { switched: false, active: this.getActive(), error: 'Target account no longer eligible' };
+      this.snapshot.deferredSwitch = null;
+      this.persist();
+      return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null, error: 'Target account no longer eligible' };
     }
 
     this.switching = true;
@@ -283,40 +242,50 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
     let targetSecret: Buffer | null = null;
     const prevActiveId = this.snapshot.activeId;
     const prevLastSwitch = this.snapshot.lastSwitchAtMs;
+    const prevDeferred: DeferredSwitchState = { ...plan };
     let mutatedState = false;
 
     try {
       previousActiveSecret = await this.vault.read(activeTarget);
       targetSecret = await this.vault.read(slotTarget);
       if (!targetSecret) {
+        this.snapshot.deferredSwitch = null;
         this.quarantineAccount(target.id, 'missing-vault-secret', target.credHash, target.refreshHash);
-        this.deferredSwitch = null;
-        return { switched: false, active: this.getActive(), error: 'Stored credential missing from vault' };
+        return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null, error: 'Stored credential missing from vault' };
       }
       const meta = await this.vault.inspect(slotTarget);
       if (meta.emailConflict || (meta.email && target.email && meta.email !== target.email)) {
+        this.snapshot.deferredSwitch = null;
         this.quarantineAccount(target.id, 'email-mismatch', meta.hash, meta.refreshHash);
-        this.deferredSwitch = null;
-        return { switched: false, active: this.getActive(), error: 'Credential verification failed; slot quarantined' };
+        return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null, error: 'Credential verification failed; slot quarantined' };
       }
 
       const pub = toPublicAccount(target);
       await hooks.onBeforeApply?.(pub, this.scope);
       const writeRes = await this.vault.write(activeTarget, targetSecret);
       if (!writeRes.ok) {
-        return { switched: false, active: this.getActive(), error: writeRes.error || 'Failed to apply active credential' };
+        return { switched: false, active: this.getActive(), activeAccountId: this.snapshot.activeId || null, error: writeRes.error || 'Failed to apply active credential' };
       }
 
       const ts = this.now();
-      this.snapshot.activeId = target.id; this.snapshot.lastSwitchAtMs = ts;
-      target.lastUsedAtMs = ts; target.updatedAtMs = ts;
-      this.deferredSwitch = null; mutatedState = true;
+      this.snapshot.activeId = target.id;
+      this.snapshot.lastSwitchAtMs = ts;
+      target.lastUsedAtMs = ts;
+      target.updatedAtMs = ts;
+      this.snapshot.deferredSwitch = null;
+      mutatedState = true;
       this.persist();
+      await hooks.onCommitActiveAccountId?.(target.id, this.scope);
       await hooks.onAfterApply?.(pub, this.scope);
-      return { switched: true, active: toPublicAccount(target) };
+      return { switched: true, active: toPublicAccount(target), activeAccountId: target.id };
     } catch (err) {
       if (previousActiveSecret) await this.vault.write(activeTarget, previousActiveSecret).catch(() => {});
-      if (mutatedState) { this.snapshot.activeId = prevActiveId; this.snapshot.lastSwitchAtMs = prevLastSwitch; this.persist(); }
+      if (mutatedState) {
+        this.snapshot.activeId = prevActiveId;
+        this.snapshot.lastSwitchAtMs = prevLastSwitch;
+        this.snapshot.deferredSwitch = prevDeferred;
+        this.persist();
+      }
       throw err;
     } finally {
       zeroBuffer(previousActiveSecret);
@@ -326,6 +295,7 @@ export class AccountRepository<Scope extends AccountScope = AccountScope> {
   }
 
   chooseAutoSwitchCandidate(depletedGroupKey = '', options: AutoSwitchOptions = {}): PublicAccountRecord | null {
+    if (this.getPendingSwitchAccountId()) return null;
     const quarantinedSet = new Set<string>([
       ...this.snapshot.quarantinedRefreshHashes,
       ...(options.quarantinedRefreshHashes ?? []),
