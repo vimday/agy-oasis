@@ -540,4 +540,76 @@ describe('Atelier Monolith v1.2.0 regression suite', () => {
     assert.equal(views.formatCompactResetWindow(new Date(now + 1.6 * 86_400_000).toISOString(), '7d', now, false), '1.6d');
     assert.equal(views.formatCompactResetWindow(new Date(now + 1.6 * 86_400_000).toISOString(), '7d', now, true), '2d');
   });
+
+  it('fixes market footer toggle state, CDP-RPC updateChannel/proxy patches, native snapshot projection, and 13-locale General labels', async () => {
+    const [rpcPatches, nativeState, proxyHelper, powerAdapter, generalLabels] = await Promise.all([
+      loadWorkspaceModule('stage-ui', 'modules/stage-rpc-patches'),
+      loadWorkspaceModule('stage-ui', 'modules/native-page-state'),
+      loadWorkspaceModule('daemon', 'rpc/proxy-helper'),
+      loadWorkspaceModule('daemon', 'power-adapter'),
+      loadWorkspaceModule('studio-ui', 'components/general-labels'),
+    ]);
+
+    // 1. CDP-RPC buildSettingsConfigPatch maps updateChannel + shallow-merges configPatch
+    const chPatch = rpcPatches.buildSettingsConfigPatch({
+      updateChannel: 'beta',
+      hudShowMarketTicker: false,
+      configPatch: { telemetry: { hudShowCache: false } },
+    });
+    assert.deepEqual(chPatch.updates, { channel: 'beta' });
+    assert.deepEqual(chPatch.telemetry, { hudShowMarketTicker: false, hudShowCache: false });
+
+    // 2. Proxy URL embedded credentials preserve username even when UI sends username: ""
+    const parsedRpcProxy = rpcPatches.parseProxyPatch({
+      enabled: true, url: 'http://alice:s3cr3t@127.0.0.1:8080', bypassList: 'localhost', username: '',
+    });
+    assert.equal(parsedRpcProxy.username, 'alice');
+    assert.equal(parsedRpcProxy.password, 's3cr3t');
+    const parsedHttpProxy = proxyHelper.parseProxyBodyInput(
+      { enabled: true, url: 'http://alice:s3cr3t@127.0.0.1:8080', username: '' },
+      { mode: 'direct', host: '', port: 0, username: '', bypassList: 'localhost', disableHttp2: false, chromiumArgsEnabled: true },
+    );
+    assert.equal(parsedHttpProxy.patch.username, 'alice');
+    assert.equal(parsedHttpProxy.password, 's3cr3t');
+
+    // 3. proxyConfigFingerprint detects username & password version changes
+    const baseProxy = { mode: 'http', host: '127.0.0.1', port: 7890, username: '', bypassList: 'localhost', disableHttp2: false };
+    assert.notEqual(
+      powerAdapter.proxyConfigFingerprint(baseProxy, 0),
+      powerAdapter.proxyConfigFingerprint({ ...baseProxy, username: 'alice' }, 0),
+    );
+    assert.notEqual(
+      powerAdapter.proxyConfigFingerprint(baseProxy, 0),
+      powerAdapter.proxyConfigFingerprint(baseProxy, 1),
+    );
+
+    // 4. Native snapshot projection reflects marketTickerEnabled, hudShowMarketTicker, and marketTickerSymbols
+    const cfg = protocol.createDefaultOasisConfig('studio');
+    cfg.telemetry.marketTickerEnabled = false;
+    cfg.telemetry.hudShowMarketTicker = false;
+    cfg.telemetry.marketTickerSymbols = ['NVDA', 'BTC'];
+    const mockCtx = {
+      getState: () => ({ config: cfg, market: { updatedAt: 100, items: [{ symbol: 'NVDA', label: 'NVDA', kind: 'equity', currency: 'USD', price: 140, change: 1, changePct: 0.7, source: 'test', updatedAt: 100 }] } }),
+      isDark: () => true,
+      doc: { documentElement: { lang: 'en' } },
+    };
+    const fb = nativeState.buildFallbackSnapshot(mockCtx);
+    assert.equal(fb.marketTickerEnabled, false);
+    assert.equal(fb.hudShowMarketTicker, false);
+    assert.deepEqual(fb.marketTickerSymbols, ['NVDA', 'BTC']);
+    assert.deepEqual(fb.market.items, []);
+
+    const resolved = nativeState.resolveNativeSnapshot(mockCtx, studio.createDefaultSnapshot(), true, null);
+    assert.equal(resolved.marketTickerEnabled, false);
+    assert.equal(resolved.hudShowMarketTicker, false);
+    assert.deepEqual(resolved.marketTickerSymbols, ['NVDA', 'BTC']);
+
+    // 5. All 13 locales ship native General section labels & descriptions
+    const enLabels = generalLabels.getGeneralUiLabels('en');
+    for (const loc of i18n.SUPPORTED_LOCALES) {
+      const labels = generalLabels.getGeneralUiLabels(loc);
+      assert.ok(labels.languageRegion.length > 0 && labels.marketFooterDesc.length > 0, `Missing general labels for ${loc}`);
+      if (loc !== 'en') assert.notEqual(labels.languageRegion, enLabels.languageRegion, `English fallback leak for ${loc}`);
+    }
+  });
 });

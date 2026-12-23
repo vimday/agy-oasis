@@ -83,8 +83,25 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
   const handlers: Partial<StudioTransport> = {
     getSnapshot: async () => snapshot,
     refreshQuota: ok,
-    setScene: async (id) => Object.assign(snapshot, stageSnapshotPatch(snapshot, id)),
-    updateSettings: async (patch) => Object.assign(snapshot, stageSnapshotPatch(snapshot, patch)),
+    setScene: async (id) => { Object.assign(snapshot, stageSnapshotPatch(snapshot, id)); publish(); },
+    setHudShowCache: async (show) => { snapshot.hudShowCache = show; publish(); },
+    updateSettings: async (patch) => {
+      const p = patch as Record<string, unknown>;
+      const directKeys = ['marketTickerEnabled', 'hudShowMarketTicker', 'hudShowCache', 'hudShowExportMd', 'hudShowCompactButton'] as const;
+      let handled = false;
+      for (const k of directKeys) {
+        if (typeof p[k] === 'boolean') { (snapshot as unknown as Record<string, unknown>)[k] = p[k]; handled = true; }
+      }
+      if (Array.isArray(p.marketTickerSymbols)) { snapshot.marketTickerSymbols = p.marketTickerSymbols.map(String); handled = true; }
+      if (p.updateChannel === 'stable' || p.updateChannel === 'beta') {
+        snapshot.health = { ...snapshot.health, updateChannel: p.updateChannel }; handled = true;
+      }
+      if (p.sync && typeof p.sync === 'object') { snapshot.sync = { ...snapshot.sync, ...(p.sync as Partial<StudioSnapshot['sync']>) }; handled = true; }
+      if (p.ai && typeof p.ai === 'object') { snapshot.ai = { ...(snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' }), ...(p.ai as Partial<NonNullable<StudioSnapshot['ai']>>) }; handled = true; }
+      if (p.translators && typeof p.translators === 'object') { snapshot.translators = { ...snapshot.translators, ...(p.translators as Partial<StudioSnapshot['translators']>) }; handled = true; }
+      if (!handled) Object.assign(snapshot, stageSnapshotPatch(snapshot, patch));
+      publish();
+    },
     setLanguage: async (language, translate) => {
       snapshot.language = language;
       if (translate !== undefined) snapshot.translateHostUi = translate;

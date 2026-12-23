@@ -194,7 +194,7 @@ export function buildProxyProcessEnv(
 
 export function doesEnvMatchProxySpec(
   env: NodeJS.ProcessEnv,
-  proxy: { mode: string; host: string; port: number; disableHttp2?: boolean },
+  proxy: { mode: string; host: string; port: number; username?: string; disableHttp2?: boolean },
 ): boolean {
   if (!proxy.host || !proxy.port || proxy.mode === 'direct' || proxy.mode === 'system') return false;
   if (proxy.disableHttp2) {
@@ -203,6 +203,7 @@ export function doesEnvMatchProxySpec(
     if (!godebug.includes('http2client=0') && !specH1) return false;
   }
   const targetHost = proxy.host.replace(/^\[|\]$/g, '').toLowerCase();
+  const wantUser = proxy.username?.trim() ?? '';
   const candidates = [env.AGY_OASIS_PROXY_SPEC?.split('|')[0], env.HTTPS_PROXY, env.https_proxy, env.HTTP_PROXY, env.http_proxy, env.ALL_PROXY, env.all_proxy];
   for (const raw of candidates) {
     if (!raw) continue;
@@ -214,6 +215,10 @@ export function doesEnvMatchProxySpec(
       const defPort = u.protocol === 'https:' ? 443 : u.protocol.startsWith('socks5') ? 1080 : 80;
       const p = u.port ? Number(u.port) : defPort;
       if ((h === targetHost || (h === 'localhost' && targetHost === '127.0.0.1') || (h === '127.0.0.1' && targetHost === 'localhost')) && p === proxy.port) {
+        if (wantUser && raw !== env.AGY_OASIS_PROXY_SPEC?.split('|')[0]) {
+          const envUser = u.username ? decodeURIComponent(u.username) : '';
+          if (envUser !== wantUser) continue;
+        }
         return true;
       }
     } catch {}

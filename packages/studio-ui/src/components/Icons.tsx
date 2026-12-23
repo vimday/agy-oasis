@@ -228,3 +228,11 @@ export function IconExpand({ size = 16 }: IconProps) {
 export function IconClose({ size = 16 }: IconProps) {
   return <svg {...baseProps(size)}><path d="m3.5 3.5 9 9m0-9-9 9" /></svg>;
 }
+
+export function IconChevronRight({ size = 14, class: cls }: IconProps) {
+  return <svg {...baseProps(size, cls)}><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>;
+}
+
+export function IconChevronDown({ size = 14, class: cls }: IconProps) {
+  return <svg {...baseProps(size, cls)}><path d="m3.5 6 4.5 4.5L12.5 6" /></svg>;
+}

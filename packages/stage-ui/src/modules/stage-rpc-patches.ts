@@ -33,8 +33,10 @@ export function parseProxyPatch(proxy: {
   }
   const urlUser = parsed.username ? decodeURIComponent(parsed.username) : '';
   const urlPass = parsed.password ? decodeURIComponent(parsed.password) : '';
-  const username = proxy.username !== undefined ? proxy.username.trim() : urlUser;
+  const bodyUser = proxy.username !== undefined ? proxy.username.trim() : undefined;
+  const username = bodyUser || urlUser || '';
   const password = proxy.password || urlPass || undefined;
+  const clearPassword = Boolean(proxy.clearPassword || (bodyUser === '' && !urlUser && !password));
   return {
     ...base,
     mode,
@@ -42,7 +44,7 @@ export function parseProxyPatch(proxy: {
     port,
     username,
     ...(password ? { password } : {}),
-    ...(proxy.clearPassword ? { clearPassword: true } : {}),
+    ...(clearPassword ? { clearPassword: true } : {}),
   };
 }
 
@@ -106,7 +108,22 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
     };
   }
   if (body.sync && typeof body.sync === 'object') out.sync = body.sync;
-  if (body.configPatch && typeof body.configPatch === 'object') Object.assign(out, body.configPatch);
+  if (body.updateChannel === 'stable' || body.updateChannel === 'beta' || typeof body.autoCheckUpdates === 'boolean') {
+    out.updates = {
+      ...(body.updateChannel === 'stable' || body.updateChannel === 'beta' ? { channel: body.updateChannel } : {}),
+      ...(typeof body.autoCheckUpdates === 'boolean' ? { autoCheck: body.autoCheckUpdates } : {}),
+    };
+  }
+  if (body.configPatch && typeof body.configPatch === 'object') {
+    for (const [k, v] of Object.entries(body.configPatch as Record<string, unknown>)) {
+      const prev = out[k];
+      if (prev && typeof prev === 'object' && !Array.isArray(prev) && v && typeof v === 'object' && !Array.isArray(v)) {
+        out[k] = { ...(prev as Record<string, unknown>), ...(v as Record<string, unknown>) };
+      } else {
+        out[k] = v;
+      }
+    }
+  }
   return out;
 }
 

@@ -196,8 +196,10 @@ export function PowerSyncCard({ snapshot: { sync }, onLocalPatch, onStatus, t }:
               <span>{t(form.usageSyncEnabled ? 'oasis.state.on' : 'oasis.state.off')}</span>
             </label>
           </div>
-          <input class="oasis-input" aria-label={t('oasis.power.usageSyncSsh')} placeholder="/path/to/shared/oasis-usage"
-            value={form.usageSyncTarget ?? ''} onInput={(e) => setUsage({ ...usage, usageSyncTarget: e.currentTarget.value })} />
+          <label class="oasis-settings-field">{t('oasis.power.usageSyncSsh')}
+            <input class="oasis-input" aria-label={t('oasis.power.usageSyncSsh')} placeholder="/path/to/shared/oasis-usage"
+              value={form.usageSyncTarget ?? ''} onInput={(e) => setUsage({ ...usage, usageSyncTarget: e.currentTarget.value })} />
+          </label>
           <div class="oasis-row">
             {dirtyUsage ? <>
               <button type="button" class="oasis-btn primary" onClick={() => void save('usage')}>{t('oasis.action.save')}</button>

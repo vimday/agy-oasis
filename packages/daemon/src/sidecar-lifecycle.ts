@@ -233,12 +233,12 @@ export interface BackgroundLoopDeps {
   settings: SettingsStore; power?: PowerServices; aggregator: TelemetryAggregator;
   focusChronometer: FocusChronometer; quotaService: OfficialQuotaService; fxCache?: ExchangeRateCache;
   marketBridge?: MarketBridge; safetyMonitor: SafetyMonitor; audioBridge: NativeAudioCompanionBridge;
-  diagnostics?: DiagnosticsRing; onTick: () => void; onStageOnly: () => void; isClosing?: () => boolean;
+  diagnostics?: DiagnosticsRing; onTick: () => void; onStageOnly: () => void; onUsageSync?: () => void; isClosing?: () => boolean;
 }
 
 export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType<typeof setInterval> {
   let lastMirrored = deps.audioBridge.isScreenMirrored();
-  let lastAutoSwitchAtMs = 0;
+  let lastAutoSwitchAtMs = 0, lastUsageSyncAtMs = 0;
   if (deps.audioBridge.isAvailable()) {
     void deps.audioBridge
       .probe()
@@ -296,6 +296,10 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
     if (telemetry.enabled && telemetry.marketTickerEnabled && deps.marketBridge) {
       const prevMarketAt = deps.marketBridge.getLatest().updatedAt;
       void deps.marketBridge.refreshIfNeeded().then((m) => { if (!deps.isClosing?.() && m.updatedAt !== prevMarketAt) deps.onTick(); }).catch(() => {});
+    }
+    const syncCfg = deps.settings.getConfig().sync;
+    if (deps.onUsageSync && syncCfg.usageSyncEnabled && syncCfg.usageSyncTarget && Date.now() - lastUsageSyncAtMs >= 300_000) {
+      lastUsageSyncAtMs = Date.now(); try { deps.onUsageSync(); } catch {}
     }
     if (deps.audioBridge.isAvailable() && deps.settings.getConfig().sensory.autoMuteOnMirror) {
       void deps.audioBridge

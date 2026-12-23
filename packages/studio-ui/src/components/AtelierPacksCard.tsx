@@ -59,16 +59,14 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
       </div>
 
       {snapshot.packs.length === 0 ? (
-        <div class="oasis-subpanel">
-          <span class="oasis-muted">
-            {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.', { path: '~/.gemini/oasis/packs' })}
-          </span>
+        <div class="oasis-empty-box">
+          {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.', { path: '~/.gemini/oasis/packs' })}
         </div>
       ) : (
         <div class="oasis-grid-2">
           {snapshot.packs.map((p) => {
             return (
-              <div key={p.id} class="oasis-item" style={{ minWidth: 0 }}>
+              <div key={p.id} class="oasis-item box" style={{ minWidth: 0 }}>
                 <div class="oasis-between" style={{ flexWrap: 'wrap', gap: '6px' }}>
                   <div class="oasis-row" style={{ minWidth: 0, flex: '1 1 130px', flexWrap: 'nowrap' }}>
                     {p.previewAssetUrl && (

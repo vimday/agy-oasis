@@ -57,7 +57,8 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
 
 export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot {
   const base = createDefaultSnapshot();
-  const { config: cfg } = ctx.getState();
+  const { config: cfg, market } = ctx.getState();
+  const marketEnabled = cfg.telemetry.marketTickerEnabled !== false;
   return {
     ...base,
     ...hostScene(ctx, base.sensory),
@@ -69,6 +70,10 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
     hudShowCache: cfg.telemetry.hudShowCache !== false,
     hudShowExportMd: cfg.telemetry.hudShowExportMd,
     hudShowCompactButton: cfg.telemetry.hudShowCompactButton,
+    marketTickerEnabled: marketEnabled,
+    hudShowMarketTicker: cfg.telemetry.hudShowMarketTicker !== false,
+    marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],
+    market: cfg.telemetry.enabled && marketEnabled ? (market ?? base.market) : { updatedAt: 0, items: [] },
     theme: hostTheme(ctx, base.theme),
     hostAppearance: { isDark: ctx.isDark(), vars: {}, lang: detectNativeHostLang(ctx.doc) },
   };
@@ -78,7 +83,7 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
 export function resolveNativeSnapshot(
   ctx: StageRuntimeContext, base: StudioSnapshot, isDark: boolean, previous: StudioSnapshot | null,
 ): StudioSnapshot {
-  const { telemetry, locale } = ctx.getState().config;
+  const { config: { telemetry, locale }, market: liveMarket } = ctx.getState();
   const telemetryEnabled = telemetry.enabled && base.telemetryEnabled !== false;
   const focusEnabled = telemetryEnabled && telemetry.focusChronometer && base.focusEnabled !== false;
   const currency = telemetry.currency;
@@ -87,6 +92,12 @@ export function resolveNativeSnapshot(
   const hudShowCache = telemetry.hudShowCache !== false;
   const hudShowExportMd = telemetry.hudShowExportMd;
   const hudShowCompactButton = telemetry.hudShowCompactButton;
+  const marketTickerEnabled = telemetry.marketTickerEnabled !== false;
+  const hudShowMarketTicker = telemetry.hudShowMarketTicker !== false;
+  const marketTickerSymbols = telemetry.marketTickerSymbols;
+  const market = telemetryEnabled && marketTickerEnabled
+    ? (liveMarket && liveMarket.updatedAt >= (base.market?.updatedAt ?? 0) ? liveMarket : (base.market ?? { updatedAt: 0, items: [] }))
+    : { updatedAt: 0, items: [] };
   const hostLang = base.hostAppearance?.lang ?? detectNativeHostLang(ctx.doc);
   const live = hostScene(ctx, base.sensory);
   const liveTheme = hostTheme(ctx, base.theme);
@@ -94,17 +105,26 @@ export function resolveNativeSnapshot(
     ? (Object.keys(liveTheme) as Array<keyof typeof liveTheme>).every((k) =>
         k === 'customCssThemes' ? previous.theme.customCssThemes === liveTheme.customCssThemes : previous.theme[k] === liveTheme[k])
     : false;
-  if (previous && sameTheme && previous.hostAppearance?.isDark === isDark && previous.hostAppearance?.lang === hostLang &&
+  const sameSymbols = previous
+    ? (previous.marketTickerSymbols?.length ?? 0) === marketTickerSymbols.length &&
+      marketTickerSymbols.every((s, i) => previous.marketTickerSymbols?.[i] === s)
+    : false;
+  const sameMarket = previous
+    ? (previous.market?.updatedAt ?? 0) === market.updatedAt && (previous.market?.items?.length ?? 0) === market.items.length
+    : false;
+  if (previous && sameTheme && sameSymbols && sameMarket && previous.hostAppearance?.isDark === isDark && previous.hostAppearance?.lang === hostLang &&
       previous.telemetryEnabled === telemetryEnabled && previous.focusEnabled === focusEnabled &&
       previous.currency === currency && previous.language === language && previous.translateHostUi === translateHostUi &&
       previous.hudShowCache === hudShowCache && previous.hudShowExportMd === hudShowExportMd &&
       previous.hudShowCompactButton === hudShowCompactButton &&
+      previous.marketTickerEnabled === marketTickerEnabled && previous.hudShowMarketTicker === hudShowMarketTicker &&
       previous.scene === live.scene && previous.voice === live.voice && previous.muted === live.muted &&
       Object.entries(live.sensory).every(([k, value]) => previous.sensory?.[k as keyof typeof live.sensory] === value)) return previous;
   const blank = !focusEnabled ? createDefaultSnapshot() : null;
   return {
     ...base, telemetryEnabled, focusEnabled, currency, language, translateHostUi,
     hudShowCache, hudShowExportMd, hudShowCompactButton,
+    marketTickerEnabled, hudShowMarketTicker, marketTickerSymbols: [...marketTickerSymbols], market,
     ...(!telemetryEnabled && blank && {
       sessions: [], requests: [], quota: blank.quota, todayUsage: undefined, activeOrbState: blank.activeOrbState,
     }),

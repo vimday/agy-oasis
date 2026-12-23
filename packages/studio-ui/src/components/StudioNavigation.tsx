@@ -147,7 +147,7 @@ export function StudioNavigation({ page, navigate, t, mode, attention, version, 
       <button type="button" key={id} data-page={id} class="oasis-rail-item"
         aria-current={page === id ? 'page' : undefined}
         title={title} aria-label={title} onClick={() => navigate(id)}>
-        <Icon size={17} /><span>{t(labelKey)}</span>
+        <Icon size={16} /><span>{t(labelKey)}</span>
         {pending && <small class="oasis-nav-pending" aria-hidden="true">{attention > 99 ? '99+' : attention}</small>}
         {hasUpdate && <small class="oasis-nav-pending" aria-hidden="true">↑</small>}
         {modeName && <small class="oasis-nav-mode">{modeName}</small>}

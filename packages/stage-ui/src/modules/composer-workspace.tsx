@@ -201,7 +201,7 @@ export function createComposerWorkspaceModule(
 
   const enhancePrompt = async () => {
     const ctx = lastCtx;
-    if (!ctx) return;
+    if (!ctx || !ctx.getState().config.ai.promptEnhancerEnabled) return;
     const editor = ctx.anchors.findComposerEditor();
     if (!editor) { ctx.toast(ctx.t('oasis.toast.composerInputNotFound'), 'warning'); return; }
     const draft = (editor.textContent || '').trim();

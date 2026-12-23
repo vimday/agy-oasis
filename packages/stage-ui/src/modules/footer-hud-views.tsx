@@ -282,31 +282,35 @@ export function ContextBreakdownPopover({
     <div class="oasis-ctx-pop" style={style} role="dialog" tabIndex={-1} aria-label={t('oasis.telemetry.context')}>
       <div class="oasis-ctx-row">
         <strong>{t('oasis.telemetry.context')} {Math.round(ctxData.usagePct)}%</strong>
-        <span>{t('oasis.hud.ctxUsed')}: {formatTokenCount(ctxData.totalTokens)} / {formatTokenCount(ctxData.maxTokens)}</span>
+        <span class="oasis-ctx-val">{t('oasis.hud.ctxUsed')}: {formatTokenCount(ctxData.totalTokens)} / {formatTokenCount(ctxData.maxTokens)}</span>
       </div>
       <div class="oasis-meta">
-        <span>{t('oasis.hud.ctxAvailable')}: {formatTokenCount(Math.max(0, ctxData.maxTokens - ctxData.totalTokens))}</span>
+        <span>{t('oasis.hud.ctxAvailable')}: <span class="oasis-ctx-val">{formatTokenCount(Math.max(0, ctxData.maxTokens - ctxData.totalTokens))}</span></span>
       </div>
-      {rows.map(([name, val]) => (
-        <div key={name} class="oasis-ctx-row">
-          <span style={{ width: '92px', opacity: 0.8 }}>{name}</span>
-          <div class="oasis-bar-bg">
-            <div class="oasis-bar-fill" style={{ width: `${Math.min(100, Math.round((val / total) * 100))}%` }} />
+      <div class="oasis-ctx-sec">
+        {rows.map(([name, val]) => (
+          <div key={name} class="oasis-ctx-row">
+            <span style={{ width: '92px', opacity: 0.8 }}>{name}</span>
+            <div class="oasis-bar-bg">
+              <div class="oasis-bar-fill" style={{ width: `${Math.min(100, Math.round((val / total) * 100))}%` }} />
+            </div>
+            <span class="oasis-ctx-val" style={{ width: '48px', textAlign: 'right' }}>{formatTokenCount(val)}</span>
           </div>
-          <span style={{ width: '48px', textAlign: 'right' }}>{formatTokenCount(val)}</span>
-        </div>
-      ))}
-      <div class="oasis-meta">
-        <span>{t('oasis.telemetry.cacheHit')}: {Math.round(cacheRate * 100)}%</span>
-        <span>
-          {tps.toFixed(1)} {t('oasis.time.speedUnit')}
-          {ttftMs > 0 ? ` · ${t('oasis.dashboard.ttftPrefix')} ${formatLatencyMs(ttftMs)}` : ''}
-          {` · ×${ctxData.compactionCount}`}
-        </span>
+        ))}
       </div>
-      {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} unit={t('oasis.time.speedUnit')} />}
-      {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} unit="%" />}
-      <div class="oasis-ctx-row">
+      <div class="oasis-ctx-sec">
+        <div class="oasis-meta">
+          <span>{t('oasis.telemetry.cacheHit')}: <span class="oasis-ctx-val">{Math.round(cacheRate * 100)}%</span></span>
+          <span class="oasis-ctx-val">
+            {tps.toFixed(1)} {t('oasis.time.speedUnit')}
+            {ttftMs > 0 ? ` · ${t('oasis.dashboard.ttftPrefix')} ${formatLatencyMs(ttftMs)}` : ''}
+            {` · ×${ctxData.compactionCount}`}
+          </span>
+        </div>
+        {speedHistory.length > 1 && <Sparkline values={speedHistory} label={t('oasis.telemetry.speed')} unit={t('oasis.time.speedUnit')} />}
+        {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} unit="%" />}
+      </div>
+      <div class="oasis-ctx-row oasis-ctx-sec" style={{ flexDirection: 'row' }}>
         <span style={{ opacity: 0.72 }}>{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
         {onCompact && (
           <button type="button" class="oasis-compact-chip" onClick={onCompact} title={t('oasis.hud.compactTooltip')}>

@@ -70,20 +70,31 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       </div>
 
       <div class="oasis-grid-2x2">
-        <select class="oasis-select" aria-label={t('oasis.atelier.hookEventAria', 'Hook event')} value={event} onChange={(e) => setEvent((e.target as HTMLSelectElement).value as RuleEntry['event'])}>
-          {HOOK_EVENTS.map((ev) => <option key={ev} value={ev}>{ev}</option>)}
-        </select>
-        {isToolEvent && <input disabled={saving} maxLength={120}
-          class="oasis-input"
-          aria-label={t('oasis.atelier.toolRegexPlaceholder')}
-          placeholder={t('oasis.atelier.toolRegexPlaceholder', 'Tool pattern (read_*|grep)')}
-          value={matchTool}
-          onInput={(e) => setMatchTool((e.target as HTMLInputElement).value)}
-        />}
-        <select class="oasis-select" aria-label={t('oasis.atelier.ruleActionAria', 'Rule action')} value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
-          {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <div class="oasis-row" style={{ flexWrap: 'nowrap' }}>
+        <label class="oasis-settings-field">
+          <span>{t('oasis.atelier.hookEventAria', 'Hook event')}</span>
+          <select class="oasis-select" aria-label={t('oasis.atelier.hookEventAria', 'Hook event')} value={event} onChange={(e) => setEvent((e.target as HTMLSelectElement).value as RuleEntry['event'])}>
+            {HOOK_EVENTS.map((ev) => <option key={ev} value={ev}>{ev}</option>)}
+          </select>
+        </label>
+        <label class="oasis-settings-field">
+          <span>{t('oasis.atelier.ruleActionAria', 'Rule action')}</span>
+          <select class="oasis-select" aria-label={t('oasis.atelier.ruleActionAria', 'Rule action')} value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
+            {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        {isToolEvent && (
+          <label class="oasis-settings-field" style={{ gridColumn: '1 / -1' }}>
+            <span>{t('oasis.atelier.toolRegexPlaceholder', 'Tool pattern (read_*|grep)')}</span>
+            <input disabled={saving} maxLength={120}
+              class="oasis-input"
+              aria-label={t('oasis.atelier.toolRegexPlaceholder')}
+              placeholder={t('oasis.atelier.toolRegexPlaceholder', 'Tool pattern (read_*|grep)')}
+              value={matchTool}
+              onInput={(e) => setMatchTool((e.target as HTMLInputElement).value)}
+            />
+          </label>
+        )}
+        <div class="oasis-row" style={{ gridColumn: '1 / -1', flexWrap: 'nowrap' }}>
           {action === 'scene' ? (
             <select class="oasis-select" aria-label={t('oasis.scene')} value={scene}
               onChange={(e) => setScene(e.currentTarget.value as StudioSnapshot['scene'])}>
@@ -104,11 +115,11 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       </div>
 
       {snapshot.rules.length === 0 ? (
-        <div class="oasis-muted">{t('oasis.atelier.noRules', 'No reactive rules configured yet.')}</div>
+        <div class="oasis-empty-box">{t('oasis.atelier.noRules', 'No reactive rules configured yet.')}</div>
       ) : (
         <div class="oasis-col" style={{ gap: '6px' }}>
           {snapshot.rules.map((r) => (
-            <div key={r.id} class="oasis-item">
+            <div key={r.id} class="oasis-item box">
               <div class="oasis-between">
                 <div class="oasis-row">
                   <span class="oasis-pill accent">{r.event}</span>

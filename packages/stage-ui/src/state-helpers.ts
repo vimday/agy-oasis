@@ -147,7 +147,12 @@ export function receiveHostConfig(ctx: StageRuntimeContext, config: OasisConfig)
     if (patch.scene) next.scene = confirmed.scene;
     next.sensory = withoutEcho(next.sensory, confirmed.sensory, patch.sensory);
     next.theme = withoutEcho(next.theme, confirmed.theme, patch.theme);
+    if (patch.theme?.params) {
+      next.theme = { ...next.theme, params: withoutEcho(next.theme.params, confirmed.theme.params, patch.theme.params) };
+    }
     next.telemetry = withoutEcho(next.telemetry, confirmed.telemetry, patch.telemetry);
+    next.locale = withoutEcho(next.locale, confirmed.locale, patch.locale);
+    next.composer = withoutEcho(next.composer, confirmed.composer, patch.composer);
   }
   queue.confirmed = next;
   return replay(queue);

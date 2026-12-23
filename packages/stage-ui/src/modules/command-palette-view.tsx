@@ -12,18 +12,18 @@ export const COMMAND_PALETTE_CSS = `
 :host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
 ${SHADOW_POLARITY_CSS}
 @keyframes oasisCpIn{from{opacity:.86;transform:translateY(-2px)}to{opacity:1;transform:none}}
-.oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:rgba(10,11,16,.48);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
+.oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:rgba(10,11,16,.48);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
 .oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:16px;background:var(--oasis-opaque-surface);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);overflow:hidden;animation:oasisCpIn 90ms cubic-bezier(.2,.8,.2,1)}
 .oasis-cp-input-row,.oasis-cp-foot{display:flex;align-items:center;gap:10px;padding:14px 16px}
 .oasis-cp-input-row{border-bottom:1px solid var(--oasis-border-soft)}
 .oasis-cp-glyph{width:17px;height:17px;color:var(--oasis-accent)}
 .oasis-cp-input{flex:1;min-width:0;border:0;background:transparent;color:var(--oasis-fg);font:inherit;font-size:14px;outline:none;caret-color:var(--oasis-accent)}
 .oasis-cp-input::placeholder{color:var(--oasis-muted)}
-.oasis-cp-kbd{padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font:inherit;font-size:11px;font-weight:550}
+.oasis-cp-kbd{padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:560;box-shadow:inset 0 -1px 0 var(--oasis-border)}
 button.oasis-cp-kbd{cursor:pointer}
 button.oasis-cp-kbd:hover{background:var(--oasis-ctrl-hover)}
 .oasis-cp-list{overscroll-behavior:contain;overflow-y:auto;padding:6px 7px;scrollbar-width:thin;scroll-padding-top:30px}
-.oasis-cp-group{font-size:11px;font-weight:650;letter-spacing:.035em;color:var(--oasis-muted);padding:10px 11px 5px}
+.oasis-cp-group{font-size:10.5px;font-weight:620;letter-spacing:.06em;text-transform:uppercase;color:var(--oasis-muted);padding:10px 11px 5px}
 .oasis-cp-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;min-height:36px;border-radius:8px;border:none;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer}
 .oasis-cp-item[aria-disabled=true]{cursor:default;color:var(--oasis-muted)}
 .oasis-cp-item[aria-selected=true]{box-shadow:inset 2px 0 0 var(--oasis-accent);background:color-mix(in srgb,var(--oasis-accent) 12%,transparent)}
@@ -58,10 +58,10 @@ const paths: Record<string, string> = {
   vis: 'M2 7v2m3-5v8m3-10v12m3-9v6m3-4v2',
 };
 
-function PaletteIcon({ id, unmuteAction }: { id: string; unmuteAction: boolean }) {
+function PaletteIcon({ id, unmuteAction, scheme }: { id: string; unmuteAction: boolean; scheme: 'dark' | 'light' }) {
   const [kind, name] = id.split(':');
   if (kind === 'scene' && (name === 'zen' || name === 'studio' || name === 'stage')) {
-    return <img width="44" height="30" src={sceneArt(name)} alt="" draggable={false} />;
+    return <img width="44" height="30" src={sceneArt(name, scheme)} alt="" draggable={false} />;
   }
   if (kind === 'theme' && name !== 'native') {
     const preview = getPresetMeta(name).preview;
@@ -155,7 +155,7 @@ export function CommandPaletteView({
                     title={item.label} aria-disabled={item.disabled || undefined}
                     onMouseMove={(e) => { if (idx !== selectedIdx && (e.movementX || e.movementY)) onSelectIdx(idx); }}
                     onClick={() => { if (!item.disabled) onRun(item); }}>
-                    <span class="oasis-cp-icon" aria-hidden="true"><PaletteIcon id={item.id} unmuteAction={unmuteAction} /></span>
+                    <span class="oasis-cp-icon" aria-hidden="true"><PaletteIcon id={item.id} unmuteAction={unmuteAction} scheme={ctx.isDark() ? 'dark' : 'light'} /></span>
                     <span class="oasis-cp-label">{item.label}</span>
                     {item.active && <span class="oasis-cp-check" aria-hidden="true">✓</span>}
                     {item.subtitle && <span class="oasis-cp-sub">{item.subtitle}</span>}

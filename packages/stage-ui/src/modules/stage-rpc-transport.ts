@@ -69,7 +69,8 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     setSensory: (patch) => stage(buildSensoryConfigPatch(patch)),
     updateSettings: (patch) => {
       const settings = buildSettingsConfigPatch(patch);
-      return !patch.configPatch && Object.keys(settings).every((k) => k === 'sensory' || k === 'theme')
+      const keys = Object.keys(settings);
+      return !patch.configPatch && keys.length > 0 && keys.every((k) => k === 'sensory' || k === 'theme' || k === 'telemetry' || k === 'locale')
         ? stage(settings) : mutate('settings.patch', settings);
     },
     pushWorkspaces: async () => ({ ok: true }),
@@ -164,17 +165,30 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       const offset = norm.rowOffset ?? 0;
       const limit = norm.rowLimit ?? 60;
       const query = norm.query ?? '';
+      const openHandle = async () => {
+        const opened = await rpc<Record<string, unknown>>('preview.officeOpen', { filePath, workspaceRoot: workspaceRoot() });
+        const id = typeof opened.handleId === 'string' ? opened.handleId : '';
+        if (id) officeHandles.set(filePath, id);
+        return { opened, id };
+      };
       let handleId = officeHandles.get(filePath);
       if (!handleId) {
-        const opened = await rpc<Record<string, unknown>>('preview.officeOpen', { filePath, workspaceRoot: workspaceRoot() });
-        handleId = typeof opened.handleId === 'string' ? opened.handleId : '';
-        if (handleId) officeHandles.set(filePath, handleId);
+        const { opened, id } = await openHandle();
+        handleId = id;
         if (!query && sheetIdx === 0 && offset === 0) return normalizeOfficeSpreadsheet(opened, 0);
       }
-      const page = await rpc<Record<string, unknown>>('preview.officePage', {
-        handleId, sheet: String(sheetIdx), offset, limit, ...(query ? { query } : {}),
+      const readPage = (id: string) => rpc<Record<string, unknown>>('preview.officePage', {
+        handleId: id, sheet: String(sheetIdx), offset, limit, ...(query ? { query } : {}),
       });
-      return normalizeOfficeSpreadsheet(page, sheetIdx);
+      try {
+        return normalizeOfficeSpreadsheet(await readPage(handleId), sheetIdx);
+      } catch (err) {
+        if (!/Unknown office preview handle/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        officeHandles.delete(filePath);
+        const { opened, id } = await openHandle();
+        if (!id || (!query && sheetIdx === 0 && offset === 0)) return normalizeOfficeSpreadsheet(opened, sheetIdx);
+        return normalizeOfficeSpreadsheet(await readPage(id), sheetIdx);
+      }
     },
     async previewDocx(filePath: string) {
       const r = await rpc<{ paragraphs?: string[]; sizeBytes?: number }>('preview.officeOpen', { filePath, workspaceRoot: workspaceRoot() });

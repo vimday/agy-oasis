@@ -72,6 +72,8 @@ ${SHADOW_POLARITY_CSS}
 .oasis-ctx-pop:focus{outline:none}
 .oasis-ctx-pop button:focus-visible{outline:2px solid color-mix(in srgb,var(--primary,var(--oasis-accent)) 64%,transparent);outline-offset:1px}
 .oasis-ctx-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.oasis-ctx-sec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--oasis-border-soft)}
+.oasis-ctx-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
 .oasis-bar-bg{height:4px;border-radius:999px;background:color-mix(in srgb,var(--oasis-fg) 10%,transparent);overflow:hidden;flex:1}
 .oasis-bar-fill{height:100%;border-radius:999px;background:var(--oasis-accent);transition:width 320ms cubic-bezier(.2,.8,.2,1)}
 .oasis-spark{width:100%;height:28px;display:block;color:var(--oasis-accent);margin-top:2px}

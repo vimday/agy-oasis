@@ -19,7 +19,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-border:var(--border,rgba(22,23,22,.12));
   --oasis-border-soft:color-mix(in srgb,var(--border,rgba(22,23,22,.12)) 65%,transparent);
   --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.78));
-  --oasis-shadow:var(--oasis-shadow-float,0 12px 32px -12px rgba(22,23,22,.16),0 2px 6px rgba(22,23,22,.06));
+  --oasis-shadow:var(--oasis-shadow-float,0 0 0 .5px rgba(22,23,22,.05),0 12px 32px -12px rgba(22,23,22,.16),0 2px 6px rgba(22,23,22,.06));
   --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#1d1c1a) 7%,transparent);
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#161716) 11%,transparent);
   --oasis-accent:var(--primary,#0d6e5b);
@@ -41,7 +41,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-border:var(--border,rgba(255,255,255,.11));
   --oasis-border-soft:color-mix(in srgb,var(--border,rgba(255,255,255,.11)) 65%,transparent);
   --oasis-hi-edge:var(--oasis-hi,inset 0 1px 0 rgba(255,255,255,.07));
-  --oasis-shadow:var(--oasis-shadow-float,0 14px 36px -12px rgba(0,0,0,.48),0 2px 6px rgba(0,0,0,.24));
+  --oasis-shadow:var(--oasis-shadow-float,0 0 0 .5px rgba(255,255,255,.04),0 14px 36px -12px rgba(0,0,0,.48),0 2px 6px rgba(0,0,0,.24));
   --oasis-ctrl-bg:color-mix(in srgb,var(--foreground,#eeeeef) 6%,transparent);
   --oasis-ctrl-hover:color-mix(in srgb,var(--foreground,#eeeeef) 11%,transparent);
   --oasis-accent:var(--primary,#6fd8b6);

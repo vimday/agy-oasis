@@ -11,6 +11,11 @@ import {
 export const PROXY_PASSWORD_VAULT_TARGET = 'agy-oasis-secret:proxy-password';
 
 const cachedPasswords = new WeakMap<PowerServices, string>();
+const passwordVersions = new WeakMap<PowerServices, number>();
+
+export function getProxyPasswordVersion(power: PowerServices): number {
+  return passwordVersions.get(power) ?? 0;
+}
 
 export function isProxyConfigured(cfg: ProxyConfig): boolean {
   return cfg.mode !== 'direct' && cfg.mode !== 'system' && Boolean(cfg.host && cfg.port);
@@ -50,6 +55,7 @@ export async function saveVaultProxyPassword(power: PowerServices, password: str
   const trimmed = password;
   if (!trimmed) {
     cachedPasswords.set(power, '');
+    passwordVersions.set(power, (passwordVersions.get(power) ?? 0) + 1);
     try { await power.vault.remove(PROXY_PASSWORD_VAULT_TARGET); } catch {}
     return false;
   }
@@ -57,6 +63,7 @@ export async function saveVaultProxyPassword(power: PowerServices, password: str
     const res = await power.vault.write(PROXY_PASSWORD_VAULT_TARGET, trimmed);
     if (res && typeof res === 'object' && 'ok' in res && res.ok === false) return false;
     cachedPasswords.set(power, trimmed);
+    passwordVersions.set(power, (passwordVersions.get(power) ?? 0) + 1);
     return true;
   } catch {
     return false;
@@ -115,7 +122,7 @@ export function parseProxyBodyInput(body: Record<string, unknown>, existing: Pro
   const urlPass = u.password ? decodeURIComponent(u.password) : '';
   const bodyUser = typeof body.username === 'string' ? body.username.trim() : undefined;
   const bodyPass = typeof body.password === 'string' ? body.password : undefined;
-  const username = bodyUser !== undefined ? bodyUser : (urlUser || existing.username || '');
+  const username = bodyUser || urlUser || (bodyUser === '' ? '' : existing.username || '');
   const password = bodyPass !== undefined && bodyPass !== '' ? bodyPass : (urlPass || undefined);
   const clearPassword = body.clearPassword === true || (bodyUser === '' && !urlUser && !password);
 

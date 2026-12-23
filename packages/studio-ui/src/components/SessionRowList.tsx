@@ -4,7 +4,7 @@ import { formatCompactTokens, formatCurrency } from '@agy-oasis/protocol/browser
 import type { TranslatorFn } from '../App.js';
 import type { StudioHostActions } from '../transport.js';
 import type { StudioSessionItem, RequestLogItem } from '../types.js';
-import { IconChart, IconDownload, IconExpand } from './Icons.js';
+import { IconChart, IconChevronRight, IconDownload, IconExpand } from './Icons.js';
 
 function SourceMark({ source }: Pick<StudioSessionItem, 'source'>) {
   return <span class="oasis-source" data-source={source}>
@@ -102,7 +102,7 @@ export function SessionRowList({ sessions, requests, view, setView, inspect, cur
                 <span>{t('oasis.hud.ctxShort')} {hasContext ? s.ctxPercent.toFixed(1) + '%' : '—'}</span>
               </span>
               <span class="oasis-session-cost">{formatCompactTokens(s.tokensTotal)} · {cost}</span>
-              <span class="oasis-chevron" data-open={String(expanded)} aria-hidden="true">›</span>
+              <span class="oasis-chevron" data-open={String(expanded)} aria-hidden="true"><IconChevronRight size={13} /></span>
             </button>
             {expanded && <div class="oasis-between oasis-item-detail">
               <span class="oasis-muted oasis-mono">{id} · {new Date(s.updatedAt).toLocaleString()}</span>

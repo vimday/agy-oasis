@@ -21,28 +21,36 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-chevron[data-open="true"] { transform: rotate(90deg); color: var(--oasis-accent); }
 
 .oasis-switch {
-  position: relative; display: inline-flex; align-items: center; gap: 8px;
-  cursor: pointer; font-size: 11.5px; user-select: none;
+  position: relative; display: inline-flex; align-items: center; gap: 9px;
+  cursor: pointer; font-size: 12px; user-select: none;
+  transition: opacity 140ms var(--oasis-ease);
 }
 .oasis-switch input {
   position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;
 }
 .oasis-switch-track {
-  position: relative; width: 28px; height: 16px; border-radius: 999px; flex-shrink: 0;
-  background: var(--oasis-s4); border: 1px solid var(--oasis-b2);
+  position: relative; width: 34px; height: 19px; border-radius: 999px; flex-shrink: 0;
+  background: color-mix(in srgb, var(--oasis-fg) 20%, var(--oasis-s1)); border: 1px solid var(--oasis-b2);
   box-shadow: var(--oasis-input-shadow);
   transition: background-color 150ms var(--oasis-ease), border-color 150ms var(--oasis-ease);
 }
+[data-oasis-scheme="dark"] .oasis-switch-track { background: var(--oasis-s4); }
 .oasis-switch-track::after {
-  content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px;
+  content: ""; position: absolute; top: 1px; left: 1px; width: 15px; height: 15px;
   border-radius: 50%; background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-  transition: transform 150ms var(--oasis-ease);
+  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.28);
+  transition: transform 150ms var(--oasis-ease), background-color 150ms var(--oasis-ease);
 }
+[data-oasis-scheme="dark"] .oasis-switch-track::after { background: color-mix(in srgb, var(--oasis-fg) 92%, var(--oasis-s1)); }
+.oasis-switch:hover:not(:has(input:disabled)) .oasis-switch-track { border-color: color-mix(in srgb, var(--oasis-fg) 26%, transparent); }
 .oasis-switch input:checked + .oasis-switch-track {
   background: var(--oasis-accent); border-color: transparent;
 }
-.oasis-switch input:checked + .oasis-switch-track::after { transform: translateX(12px); }
+.oasis-switch input:checked + .oasis-switch-track::after {
+  transform: translateX(15px); background: var(--oasis-accent-fg);
+}
+.oasis-switch:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.oasis-switch input:disabled + .oasis-switch-track { opacity: 0.72; }
 .oasis-switch input:focus-visible + .oasis-switch-track { box-shadow: var(--oasis-focus-ring); }
 
 .oasis-slider input[type="range"] {
@@ -130,8 +138,18 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   border-bottom: 1px solid var(--oasis-b1);
 }
 .oasis-header h1 { font-size: 17.5px; line-height: 1.2; font-weight: 640; letter-spacing: -.025em; margin: 0; }
-.oasis-connection { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--oasis-fg3); }
+.oasis-connection {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 520; color: var(--oasis-warn);
+  background: color-mix(in srgb, var(--oasis-warn) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--oasis-warn) 24%, transparent);
+}
 .oasis-connection .oasis-led { color: var(--oasis-warn); flex-shrink: 0; }
+.oasis-connection[data-online="true"] {
+  color: var(--oasis-ok);
+  background: color-mix(in srgb, var(--oasis-ok) 10%, transparent);
+  border-color: color-mix(in srgb, var(--oasis-ok) 24%, transparent);
+}
 .oasis-connection[data-online="true"] .oasis-led { color: var(--oasis-ok); }
 .oasis-icon-btn {
   border: none; border-radius: var(--oasis-r-sm); padding: 0; cursor: pointer;
@@ -165,7 +183,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   position: absolute; top: calc(100% + 6px); right: 0; width: max(100%, min(315px, 68cqi));
   padding: 5px; max-height: min(350px, 60vh); overflow: auto;
   background: var(--oasis-s3); border: 1px solid var(--oasis-b2); border-radius: var(--oasis-r-lg);
-  box-shadow: 0 10px 36px rgba(0,0,0,.18);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-fg) 6%, transparent), 0 4px 12px rgba(0,0,0,.08), 0 16px 36px -8px rgba(0,0,0,.22);
 }
 .oasis-matches > div { padding: 8px; display: flex; align-items: center; gap: 8px; border-radius: var(--oasis-r-sm); }
 .oasis-match-label { display: flex; flex-direction: column; gap: 2px; }
@@ -186,8 +204,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   margin: 0 12px 5px; font-size: 10.5px; font-weight: 600; color: var(--oasis-fg3);
   letter-spacing: .075em; text-transform: uppercase;
 }
-.oasis-settings-list { margin-top: clamp(12px, 2vh, 22px); gap: 1px; }
-.oasis-settings-list .oasis-rail-item { padding-block: 7px; font-size: 13px; }
+.oasis-settings-list { margin-top: clamp(12px, 2vh, 22px); gap: 2px; }
+.oasis-settings-list .oasis-rail-item { padding-block: 7.5px; font-size: 13px; }
 .oasis-rail-item span { text-wrap: pretty; overflow-wrap: break-word; }
 .oasis-nav-pending {
   flex: none; margin-inline-start: auto; padding: 0 5px; min-width: 18px; border-radius: 9px;
@@ -197,8 +215,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-nav-mode { margin-inline-start: auto; font-size: 11px; color: var(--oasis-fg3); font-weight: 500; white-space: nowrap; }
 .oasis-rail-item[aria-current] .oasis-nav-mode { color: inherit; }
 .oasis-rail-item {
-  position: relative; display: flex; align-items: center; gap: 11px; padding: 9px 12px;
-  font: 500 13.5px/1.35 var(--oasis-font); text-align: left;
+  position: relative; display: flex; align-items: center; gap: 9px; padding: 7.5px 10px;
+  font: 500 13px/1.35 var(--oasis-font); text-align: left;
   border: none; border-radius: var(--oasis-r-md); background: transparent; color: var(--oasis-fg2);
   cursor: pointer; transition: background-color 120ms ease, color 120ms ease;
 }
@@ -206,8 +224,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-rail-item:hover { background: var(--oasis-s2); color: var(--oasis-fg); }
 .oasis-rail-item[aria-current] { background: var(--oasis-accent-soft); color: var(--oasis-accent); font-weight: 600; }
 .oasis-rail-item[aria-current]::before {
-  content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2.5px;
-  border-radius: 0 2px 2px 0; background: var(--oasis-accent);
+  content: ""; position: absolute; left: 3px; top: 8px; bottom: 8px; width: 2.5px;
+  border-radius: 999px; background: var(--oasis-accent);
 }
 .oasis-rail-item[aria-current] svg { color: inherit; }
 .oasis-settings-tab, .oasis-settings-picker { display: none; }

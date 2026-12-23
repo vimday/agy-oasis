@@ -139,7 +139,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
   return (
     <>
       <section class="oasis-card">
-        <h3>{t('oasis.power.officePreview')}</h3>
+        <div class="oasis-card-head"><h3>{t('oasis.power.officePreview')}</h3></div>
         <div class="oasis-row">
           <select class="oasis-select oasis-file-picker" value={selected} title={selected}
             aria-label={t('oasis.power.selectFile')} disabled={!choices.length || fileList.busy}
@@ -147,16 +147,16 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
             <option value="">{!choices.length && files ? t('oasis.power.noFiles') : t('oasis.power.selectFile')}</option>
             {choices.map((f) => <option key={f.path} value={f.path}>{duplicates.has(f.name) ? f.path : f.name}</option>)}
           </select>
-          <button type="button" class="oasis-btn sm" disabled={fileList.busy} onClick={() => void loadFiles()}>
+          <button type="button" class="oasis-btn" disabled={fileList.busy} onClick={() => void loadFiles()}>
             {t('oasis.action.refresh')}
           </button>
         </div>
         {spreadsheet && <div class="oasis-between">
           {sheets.length > 1 && (
-            <div class="oasis-row">
+            <div class="oasis-seg" role="tablist">
               {sheets.map((s, idx) => (
                 <button key={idx} type="button" aria-pressed={idx === sheet}
-                  class={`oasis-btn sm ${idx === sheet ? 'primary' : ''}`}
+                  data-active={String(idx === sheet)}
                   onClick={() => open(selected, query, idx)}>{s.name}</button>
               ))}
             </div>
@@ -207,17 +207,17 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
             )}
       </section>
       {snapshot.preview.localHtmlEnabled && <section class="oasis-card">
-        <h3>{t('oasis.power.localHtmlTitle')}</h3>
+        <div class="oasis-card-head"><h3>{t('oasis.power.localHtmlTitle')}</h3></div>
         <div class="oasis-row">
           <input class="oasis-input" style={{ flex: '1 1 180px' }} readOnly={Boolean(link)} disabled={html.busy}
             aria-label={t('oasis.power.localHtmlTitle')} placeholder="/absolute/path/to/report.html"
             value={htmlPath} onInput={(e) => setHtmlPath(e.currentTarget.value)} />
           {!link ? (
-            <button type="button" class="oasis-btn sm" disabled={html.busy || !htmlPath.trim()}
+            <button type="button" class="oasis-btn" disabled={html.busy || !htmlPath.trim()}
               onClick={() => void launchHtml()}>{t('oasis.power.createJailedLink')}</button>
           ) : <>
-            <a class="oasis-btn sm primary" href={link.url} target="_blank" rel="noreferrer">{t('oasis.power.openPreview')}</a>
-            <button type="button" class="oasis-btn sm danger" disabled={html.busy}
+            <a class="oasis-btn primary" href={link.url} target="_blank" rel="noreferrer">{t('oasis.power.openPreview')}</a>
+            <button type="button" class="oasis-btn danger" disabled={html.busy}
               onClick={() => link.token ? void revokeHtml() : setLink(null)}>
               {t(link.token ? 'oasis.power.revokePreview' : 'oasis.action.close')}
             </button>

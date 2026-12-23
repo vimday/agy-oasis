@@ -22,7 +22,7 @@ import type {
 } from '../types.js';
 import { CompactKeyboard } from './CompactKeyboard.js';
 import { PianoOptions } from './PianoOptions.js';
-import { IconPlay } from './Icons.js';
+import { IconChevronDown, IconPlay } from './Icons.js';
 import {
   MELODY_TRACK_KEYS, PIANO_SCALES,
   buildPlaygroundPianoPalette, noteName, pianoKeyPulse,
@@ -287,7 +287,7 @@ export function PianoPlayground({
         <div class="oasis-stage-transport">
           <label class="oasis-stage-track">
             <span class="oasis-field-label">{t(isMelody ? 'oasis.piano.melodyTrack' : 'oasis.atelier.harmonicScale')}</span>
-            <strong aria-hidden="true">{title} <span>⌄</span></strong>
+            <strong aria-hidden="true">{title} <span><IconChevronDown size={15} /></span></strong>
             {isMelody ? (
               <select value={melodyTrack} onChange={(e) => {
                 stopPreview();

@@ -111,14 +111,14 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
     <section class="oasis-card oasis-market" aria-busy={busy}>
       <div class="oasis-card-head">
         <h3>{t('oasis.market.title', 'Market Pulse')}</h3>
-        <div class="oasis-row" style={{ gap: '6px' }}>
-          {updated && <span class="oasis-muted" style={{ fontSize: '11px' }}>{updated}</span>}
+        <div class="oasis-row">
+          {updated && <span class="oasis-muted oasis-mono">{updated}</span>}
           <button type="button" class="oasis-btn ghost sm" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
             {t('oasis.market.presets', 'Watchlist')}
           </button>
-          <button type="button" class="oasis-btn ghost sm" disabled={busy} title={t('oasis.market.refresh', 'Refresh quotes')}
+          <button type="button" class="oasis-icon-btn" disabled={busy} title={t('oasis.market.refresh', 'Refresh quotes')}
             aria-label={t('oasis.market.refresh', 'Refresh quotes')} onClick={() => void refresh()}>
-            <IconSync size={13} />
+            <IconSync size={14} class={busy ? 'oasis-spin' : undefined} />
           </button>
         </div>
       </div>
@@ -146,7 +146,7 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
           })}
         </div>
       ) : (
-        <div class="oasis-muted" style={{ fontSize: '12px' }}>{t('oasis.market.empty', 'Fetching live quotes…')}</div>
+        <div class="oasis-empty-box">{t('oasis.market.empty', 'Fetching live quotes…')}</div>
       )}
 
       {editing && (

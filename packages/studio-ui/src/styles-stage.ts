@@ -2,7 +2,7 @@
 export const STAGE_STYLES = `
 .oasis-stage-controls { container: oasis-stage / inline-size; gap: 14px; }
 .oasis-stage-controls .oasis-seg button { flex: 1 0 auto; min-height: 30px; padding-inline: 11px; white-space: nowrap; overflow-wrap: normal; }
-.oasis-stage-scene { gap: 6px 10px; margin-block: 9px -3px; }
+.oasis-stage-scene { gap: 6px 10px; margin-block: 4px 0; }
 .oasis-stage-scene h3 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.025em; }
 .oasis-mode-state { margin-inline-end: auto; color: var(--oasis-fg3); font-size: 11px; }
 .oasis-stage-scene .oasis-btn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -24,7 +24,7 @@ export const STAGE_STYLES = `
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px;
 }
 .oasis-stage-track { position: relative; width: fit-content; max-width: 100%; }
-.oasis-stage-track strong { font-size: clamp(16px, 3cqi, 23px); line-height: 1.26; letter-spacing: -.025em; font-weight: 580; }
+.oasis-stage-track strong { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(16px, 3cqi, 23px); line-height: 1.26; letter-spacing: -.025em; font-weight: 580; }
 .oasis-stage-track strong span { color: var(--oasis-accent); }
 .oasis-stage-track select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .oasis-stage-track:focus-within { outline: 2px solid var(--oasis-accent); outline-offset: 3px; border-radius: 3px; }

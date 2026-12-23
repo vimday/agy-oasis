@@ -8,6 +8,7 @@ import {
 } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
+import { IconSync } from './Icons.js';
 
 interface DiagnosticsPanelProps {
   t: TranslatorFn;
@@ -79,18 +80,18 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
             </span>
           )}
         </div>
-        <div class="oasis-row" style={{ gap: '4px' }}>
+        <div class="oasis-row" style={{ gap: '6px' }}>
           <select
-            class="oasis-select"
+            class="oasis-select sm"
             aria-label={t('oasis.diagnostics.categoryAria', 'Diagnostic category')}
-            style={{ width: '94px', padding: '3px 6px', fontSize: '11px' }}
+            style={{ width: 'auto', minWidth: '96px' }}
             value={category}
             onChange={(e) => setCategory((e.target as HTMLSelectElement).value as 'all' | DiagnosticCategory)}
           >
             {CATEGORIES.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
           </select>
           <button type="button" class="oasis-btn sm" aria-label={t('oasis.action.refresh')} disabled={loading} onClick={() => void load(category)}>
-            ↻
+            <IconSync size={12} class={loading ? 'oasis-spin' : undefined} />
           </button>
           <button
             type="button"
@@ -124,9 +125,9 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
         </div>
       )}
       {events.length === 0 ? (
-        <div class="oasis-muted">{t('oasis.diagnostics.empty', 'No diagnostic events recorded.')}</div>
+        <div class="oasis-empty-box">{t('oasis.diagnostics.empty', 'No diagnostic events recorded.')}</div>
       ) : (
-        <div class="oasis-col" style={{ maxHeight: '190px', overflowY: 'auto', gap: '4px' }}>
+        <div class="oasis-diag-log">
           {events.map((ev) => (
             <div
               key={ev.seq}

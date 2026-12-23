@@ -40,7 +40,8 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
 
   registerTypedRpc(registry, 'ai.saveProvider', async ({ apiKey, ...profile }) => {
     const cfg = deps.settings.getConfig().ai;
-    let hasApiKey = profile.hasApiKey;
+    const existing = cfg.providers.find((p) => p.id === profile.id);
+    let hasApiKey = existing?.hasApiKey ?? profile.hasApiKey;
     if (apiKey && apiKey.trim()) {
       const res = await deps.power.vault.write(`agy-oasis-ai:${profile.id}`, apiKey.trim());
       hasApiKey = res.ok;

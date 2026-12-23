@@ -4,7 +4,7 @@ import { formatDurationMinutes } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget } from '../studio-context.js';
 import { LakeArt, type LandscapeTone } from './FocusLandscape.js';
-import { Horizon, IconDownload } from './Icons.js';
+import { Horizon, IconChevronRight, IconDownload } from './Icons.js';
 import { downloadBlob } from './usage-data.js';
 
 const papers = {
@@ -140,7 +140,7 @@ export function FocusPostcard({ date, turns, focusMinutes, t }: CardDetails) {
           <rect x="1" y="1" width="18" height="14" rx="2.5" />
           <path d="m2 12 5-5 4 4 3-2 4 4" /><circle cx="13" cy="5" r="1" />
         </svg>
-        {t('oasis.postcard.open')} <span aria-hidden="true" class="oasis-chevron" data-open={String(open)}>›</span>
+        {t('oasis.postcard.open')} <span aria-hidden="true" class="oasis-chevron" data-open={String(open)}><IconChevronRight size={13} /></span>
       </button>
       {open && <div id={groupId} class="oasis-print">
         <div class="oasis-print-art"><PostcardArt {...props} /></div>

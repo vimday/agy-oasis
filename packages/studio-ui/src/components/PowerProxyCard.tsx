@@ -285,7 +285,7 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
           )}
         </details>
 
-        <div class="oasis-row">
+        <div class="oasis-action-bar">
           <button type="button" class="oasis-btn primary" disabled={!proxyUrl.trim()} onClick={() => void proxyAction.run(async () => { await saveProxy(true); })}>
             {t('oasis.action.save')}
           </button>
@@ -310,7 +310,7 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
             </button>
           )}
           {snapshot.proxy.relaunchCommand && (
-            <button type="button" class="oasis-btn sm ghost" onClick={() => void copyLaunchCmd()}>
+            <button type="button" class="oasis-btn sm ghost oasis-action-bar-end" onClick={() => void copyLaunchCmd()}>
               {t('oasis.power.proxyCopyCmd', 'Copy Launch Command')}
             </button>
           )}

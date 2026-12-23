@@ -208,6 +208,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     return res;
   });
   registerTypedRpc(registry, 'system.relaunch', async ({ withProxy }) => {
+    await deps.power.getAccountRepository('local').executeDeferredSwitch().catch(() => {});
     const cfg = deps.settings.getConfig();
     const pw = withProxy !== false ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
     const proxyUrl = withProxy !== false ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;

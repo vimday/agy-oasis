@@ -70,7 +70,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
     ai: { defaultProviderId: null, thinkingTranslatorMode: 'free' },
     aiProviders: [],
     externalWorkers: [],
-    translators: { thinkingEnabled: false, titleEnabled: false, intentPredictEnabled: false, promptEnhanceEnabled: true },
+    translators: { thinkingEnabled: false, titleEnabled: false, intentPredictEnabled: false, promptEnhanceEnabled: false },
     preview: { officeEnabled: true, localHtmlEnabled: true, recentFiles: [] },
     health: {
       version: OASIS_PROTOCOL_VERSION, daemonPid: 0, uptimeSec: 0, cdpConnected: false, cdpHubs: 0,

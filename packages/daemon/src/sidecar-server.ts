@@ -23,8 +23,8 @@ import {
   createExternalAgentAdapter, createOfficeHttpHandler, filterSafeWorkspaceRoots, proxyConfigFingerprint, uriToFsPath,
 } from './power-adapter.js';
 import { createFullRpcRegistry, type HostAppearanceReport, type OfficePreviewHandle } from './rpc/index.js';
-import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
-import { loadVaultProxyPassword, syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
+import { runUsageFolderSync, syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
+import { getProxyPasswordVersion, loadVaultProxyPassword, syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
 import { evictPreviousSidecar, isCurrentServerOwner, removeServerInfo, writeServerInfo } from './server-info.js';
 import { createSidecarHttpServer, listenLoopbackServer, verifySidecarToken } from './sidecar-http.js';
 import {
@@ -84,7 +84,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
   power.externalAgents.orchestrator.syncApiProviders(settings.getConfig().ai.providers);
   syncPowerProxy({ power, settings });
-  const startupProxyKey = proxyConfigFingerprint(settings.getConfig().proxy);
+  const startupProxyKey = proxyConfigFingerprint(settings.getConfig().proxy, getProxyPasswordVersion(power));
   let hasWebdavPassword = false, hasProxyPassword = false;
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; }).catch(() => {});
   void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); }).catch(() => {});
@@ -120,7 +120,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, fxCache, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
       getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
-      getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy) !== startupProxyKey,
+      getProxyPendingRelaunch: () => proxyConfigFingerprint(settings.getConfig().proxy, getProxyPasswordVersion(power)) !== startupProxyKey,
       getHasWebdavPassword: () => hasWebdavPassword, getHasProxyPassword: () => hasProxyPassword,
       getUpdateState: () => updateService.getState(), recentOfficeFiles, startedAtMs, baseDir,
     });
@@ -170,9 +170,9 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   settings.onChange((cfg) => {
     if (closing) return;
-    focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes);
-    audioBridge.syncPlayback(cfg.sensory);
+    focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes); audioBridge.syncPlayback(cfg.sensory);
     if (sseHub.size) broadcastDiff({ ...buildStudioModePatch(cfg, audioBridge), ...buildStudioThemePatch(cfg, paths) });
+    if (cfg.telemetry.enabled && cfg.telemetry.marketTickerEnabled && marketBridge.getLatest().items.length === 0) void marketBridge.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
     scheduleBroadcastStage('settings');
   });
 
@@ -326,7 +326,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   if (opts.enableBackgroundTimers) {
     bgTimer = startDaemonBackgroundLoops({
       settings, power, aggregator, focusChronometer, quotaService, fxCache, marketBridge, safetyMonitor, audioBridge, diagnostics,
-      isClosing: () => closing,
+      isClosing: () => closing, onUsageSync: () => { runUsageFolderSync({ db, paths, power, settings }); },
       onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
     });

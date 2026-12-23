@@ -196,7 +196,7 @@ export function filterSafeWorkspaceRoots(raw: string[], max = 8): string[] {
 }
 
 export function proxyConfigFingerprint(p: {
-  mode: string; host: string; port: number; bypassList: string; disableHttp2: boolean;
-}): string {
-  return `${p.mode}|${p.host}|${p.port}|${p.bypassList}|${p.disableHttp2}`;
+  mode: string; host: string; port: number; username?: string; bypassList: string; disableHttp2: boolean;
+}, pwVersion = 0): string {
+  return `${p.mode}|${p.host}|${p.port}|${p.username ?? ''}|${p.bypassList}|${p.disableHttp2}|${pwVersion}`;
 }

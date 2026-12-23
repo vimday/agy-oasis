@@ -135,7 +135,7 @@ function Editor({ theme, id, onSelectTheme, onPersist, onStatus, t }: Props & { 
           }
         }} />
       <div class="oasis-between">
-        <span class={tooLarge ? 'oasis-error' : 'oasis-muted'}>
+        <span class={`oasis-mono ${tooLarge ? 'oasis-error' : 'oasis-muted'}`}>
           {(bytes / 1024).toFixed(1)} / {CUSTOM_CSS_MAX_BYTES / 1024} KiB
         </span>
         <div class="oasis-row">

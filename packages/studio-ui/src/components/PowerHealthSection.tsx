@@ -67,12 +67,14 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
 
   const handleChannelChange = async (next: 'stable' | 'beta') => {
     if (channelBusy || next === channel) return;
+    const prevChannel = channel;
     setChannelBusy(true);
     onLocalPatch?.({ health: { ...snapshot.health, updateChannel: next } });
     try {
       await studioApi.updateSettings({ updateChannel: next });
       await handleCheckUpdates(next);
     } catch (err) {
+      onLocalPatch?.({ health: { ...snapshot.health, updateChannel: prevChannel } });
       onStatus(err instanceof Error ? err.message : u.checkFailed);
     } finally {
       setChannelBusy(false);
@@ -133,12 +135,23 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
 
       <div class="oasis-subpanel">
         <div class="oasis-between">
-          <strong>{u.versionUpdates}</strong>
+          <div class="oasis-pref-meta">
+            <strong>{u.versionUpdates}</strong>
+            {(latestVer || snapshot.health.updateError || snapshot.health.updateCheckedAt) && (
+              <span class="oasis-pref-desc">
+                {latestVer
+                  ? `${u.updateAvailable}: v${snapshot.health.version} → v${latestVer}`
+                  : snapshot.health.updateError
+                    ? `${u.checkFailed}: ${snapshot.health.updateError}`
+                    : `${u.upToDate} · v${snapshot.health.version}`}
+              </span>
+            )}
+          </div>
           <div class="oasis-row" style={{ gap: '6px' }}>
             <select
-              class="oasis-select"
+              class="oasis-select sm"
               aria-label={u.channel}
-              style={{ width: '96px' }}
+              style={{ width: 'auto', minWidth: '96px' }}
               disabled={channelBusy || phaseBusy}
               value={channel}
               onChange={(e) => void handleChannelChange(e.currentTarget.value as 'stable' | 'beta')}
@@ -152,17 +165,8 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
           </div>
         </div>
 
-        <div class="oasis-between" style={{ fontSize: '11.5px' }}>
-          <span class="oasis-muted">
-            {latestVer
-              ? `${u.updateAvailable}: v${snapshot.health.version} → v${latestVer}`
-              : snapshot.health.updateError
-                ? `${u.checkFailed}: ${snapshot.health.updateError}`
-                : snapshot.health.updateCheckedAt
-                  ? `${u.upToDate} · v${snapshot.health.version}`
-                  : `v${snapshot.health.version}`}
-          </span>
-          <div class="oasis-row" style={{ gap: '6px' }}>
+        {(latestVer || snapshot.health.releaseUrl) && (
+          <div class="oasis-row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
             {latestVer && snapshot.health.canAutoUpdate !== false && studioApi.applyUpdate && (
               <button type="button" class="oasis-btn sm primary" disabled={phaseBusy} onClick={() => void handleApplyUpdate()}>
                 {phaseLabel}
@@ -174,7 +178,7 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
               </a>
             )}
           </div>
-        </div>
+        )}
 
         {latestVer && snapshot.health.canAutoUpdate === false && (
           <div class="oasis-muted" style={{ fontSize: '11px' }}>{u.manualHint}</div>

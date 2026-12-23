@@ -21,7 +21,7 @@ import {
   switchWorkspaceBranch,
 } from '@agy-oasis/telemetry';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
-import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword } from './proxy-helper.js';
+import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword, syncPowerProxyWithPassword } from './proxy-helper.js';
 import { refreshExportedTheme } from '../cli-theme.js';
 import { formatLocalDateKey } from '../mcp-focus-recap.js';
 import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
@@ -212,6 +212,8 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   registerTypedRpc(registry, 'settings.reset', ({ section }) => {
     const next = section ? deps.settings.resetSection(section as never) : deps.settings.resetAll();
     if (!section || section === 'theme') refreshExportedTheme(deps.paths.cliDataDir, next.theme);
+    deps.power.externalAgents.orchestrator.syncApiProviders(next.ai.providers);
+    syncPowerProxyWithPassword(deps.power, deps.settings);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;
@@ -220,6 +222,8 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   registerTypedRpc(registry, 'settings.import', ({ json }) => {
     const next = deps.settings.importConfig(JSON.parse(json));
     refreshExportedTheme(deps.paths.cliDataDir, next.theme);
+    deps.power.externalAgents.orchestrator.syncApiProviders(next.ai.providers);
+    syncPowerProxyWithPassword(deps.power, deps.settings);
     deps.onStateChanged();
     deps.onBroadcastStage();
     return next;
@@ -287,6 +291,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     ],
   }));
   registerTypedRpc(registry, 'runtime.relaunchHost', async ({ withProxy }) => {
+    await deps.power.getAccountRepository('local').executeDeferredSwitch().catch(() => {});
     const cfg = deps.settings.getConfig();
     const pw = withProxy ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
     const proxyUrl = withProxy ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;

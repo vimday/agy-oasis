@@ -204,6 +204,7 @@ export async function handleAuthenticatedRoute(
   }
 
   if (req.method === 'POST' && url.pathname === '/api/relaunch') {
+    await ctx.power.getAccountRepository('local').executeDeferredSwitch().catch(() => {});
     const cfg = ctx.settings.getConfig();
     const pw = getCachedProxyPassword(ctx.power) || await loadVaultProxyPassword(ctx.power);
     const proxyUrl = buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined;

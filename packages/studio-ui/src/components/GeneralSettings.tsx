@@ -5,6 +5,7 @@ import { CURRENCIES } from '../api-client.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconDownload, IconUpload } from './Icons.js';
+import { getGeneralUiLabels } from './general-labels.js';
 import { usePendingAction } from './settings-actions.js';
 import { downloadBlob } from './usage-data.js';
 
@@ -22,6 +23,9 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const [showImport, setShowImport] = useState(false);
   const hostLang = snapshot.hostAppearance?.lang ?? null;
   const resolvedHostLang = resolveEffectiveLocale('auto', hostLang);
+  const effLocale = resolveEffectiveLocale(snapshot.language, hostLang);
+  const g = getGeneralUiLabels(effLocale);
+  const marketOn = snapshot.marketTickerEnabled !== false;
   const handleLanguage = async (lang: string, translateHost?: boolean) => {
     const prevLang = snapshot.language;
     const prevTranslate = snapshot.translateHostUi ?? false;
@@ -123,13 +127,18 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   return (
     <>
       <section class="oasis-card oasis-preferences">
-        <div class="oasis-col" style={{ gap: '8px' }}>
-          <div class="oasis-between">
-            <span class="oasis-muted">{t('oasis.settings.language', 'Language')}</span>
+        <div class="oasis-card-head">
+          <h3>{g.languageRegion}</h3>
+        </div>
+        <div class="oasis-pref-rows">
+          <div class="oasis-pref-row" data-stack="narrow">
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.settings.language', 'Language')}</span>
+              <span class="oasis-pref-desc">{g.languageDesc}</span>
+            </div>
             <select
               class="oasis-select"
               aria-label={t('oasis.settings.language', 'Language')}
-              style={{ width: '210px' }}
               value={snapshot.language || 'auto'}
               onChange={(e) => void handleLanguage((e.target as HTMLSelectElement).value)}
             >
@@ -137,48 +146,110 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
               {SUPPORTED_LOCALES.map((loc) => <option key={loc} value={loc}>{LANGUAGE_LABELS[loc] ?? loc} ({loc})</option>)}
             </select>
           </div>
-          <label class="oasis-switch">
-            <input type="checkbox" checked={Boolean(snapshot.translateHostUi)} onChange={(e) => void handleLanguage(snapshot.language || 'auto', (e.target as HTMLInputElement).checked)} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.i18n.translateHost', 'Translate Host App UI')}</span>
+          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.i18n.translateHost', 'Translate Host App UI')}</span>
+              <span class="oasis-pref-desc">{g.translateHostDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input type="checkbox" checked={Boolean(snapshot.translateHostUi)} onChange={(e) => void handleLanguage(snapshot.language || 'auto', (e.target as HTMLInputElement).checked)} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
           </label>
-          <label class="oasis-switch">
-            <input type="checkbox" checked={snapshot.hudShowCache !== false} onChange={(e) => void handleHudCache((e.target as HTMLInputElement).checked)} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.telemetry.cacheHit', 'Cache Hit Rate')}</span>
-          </label>
-          <label class="oasis-switch">
-            <input type="checkbox" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.hud.exportToggle', 'Show Export Button in Footer')}</span>
-          </label>
-          <label class="oasis-switch">
-            <input type="checkbox" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.hud.compactToggle', 'Show /compact Button in Footer')}</span>
-          </label>
-          <label class="oasis-switch">
-            <input type="checkbox" checked={snapshot.marketTickerEnabled !== false} onChange={(e) => void handleMarketToggle('marketTickerEnabled', (e.target as HTMLInputElement).checked)} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.market.toggle', 'Live Market Ticker (SSE / BTC)')}</span>
-          </label>
-          <label class="oasis-switch">
-            <input type="checkbox" checked={snapshot.hudShowMarketTicker !== false} disabled={snapshot.marketTickerEnabled === false} onChange={(e) => void handleMarketToggle('hudShowMarketTicker', (e.target as HTMLInputElement).checked)} />
-            <span class="oasis-switch-track" aria-hidden="true" />
-            <span>{t('oasis.market.footerToggle', 'Show Market Ticker in Footer')}</span>
-          </label>
+          <div class="oasis-pref-row" data-stack="narrow">
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.dashboard.currency')}</span>
+              <span class="oasis-pref-desc">{g.currencyDesc}</span>
+            </div>
+            <select
+              class="oasis-select oasis-pref-currency"
+              aria-label={t('oasis.dashboard.currency')}
+              value={snapshot.currency}
+              onChange={(e) => void setCurrency(e.currentTarget.value)}
+            >
+              {CURRENCIES.map((id) => <option value={id} key={id}>{id}</option>)}
+            </select>
+          </div>
         </div>
-        <label class="oasis-between">
-          <span>{t('oasis.dashboard.currency')}</span>
-          <select class="oasis-select" style={{ width: '110px' }} value={snapshot.currency}
-            onChange={(e) => void setCurrency(e.currentTarget.value)}>
-            {CURRENCIES.map((id) => <option value={id} key={id}>{id}</option>)}
-          </select>
-        </label>
       </section>
+
       <section class="oasis-card">
         <div class="oasis-card-head">
-          <h3>{t('oasis.tab.settings')} · JSON</h3>
+          <h3>{g.footerBar}</h3>
+        </div>
+        <div class="oasis-pref-rows">
+          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.telemetry.cacheHit', 'Cache Hit Rate')}</span>
+              <span class="oasis-pref-desc">{g.cacheDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input type="checkbox" checked={snapshot.hudShowCache !== false} onChange={(e) => void handleHudCache((e.target as HTMLInputElement).checked)} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.hud.exportToggle', 'Show Export Button in Footer')}</span>
+              <span class="oasis-pref-desc">{g.exportDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input type="checkbox" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.hud.compactToggle', 'Show /compact Button in Footer')}</span>
+              <span class="oasis-pref-desc">{g.compactDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input type="checkbox" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="oasis-card">
+        <div class="oasis-card-head">
+          <h3>{g.marketPulse}</h3>
+        </div>
+        <div class="oasis-pref-rows">
+          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.market.toggle', 'Live Market Ticker (SSE / BTC)')}</span>
+              <span class="oasis-pref-desc">{g.marketDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input type="checkbox" checked={marketOn} onChange={(e) => void handleMarketToggle('marketTickerEnabled', (e.target as HTMLInputElement).checked)} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+          <label class="oasis-pref-row" data-sub="true" data-disabled={String(!marketOn)} style={{ cursor: marketOn ? 'pointer' : 'not-allowed' }}>
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{t('oasis.market.footerToggle', 'Show Market Ticker in Footer')}</span>
+              <span class="oasis-pref-desc">{g.marketFooterDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input
+                type="checkbox"
+                checked={marketOn && snapshot.hudShowMarketTicker !== false}
+                disabled={!marketOn}
+                onChange={(e) => void handleMarketToggle('hudShowMarketTicker', (e.target as HTMLInputElement).checked)}
+              />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="oasis-card">
+        <div class="oasis-card-head">
+          <div class="oasis-pref-meta">
+            <h3>{g.backup}</h3>
+            <span class="oasis-pref-desc">{g.backupDesc}</span>
+          </div>
           <div class="oasis-row">
             <button type="button" class="oasis-btn sm" disabled={settingsIo.busy} onClick={() => void settingsIo.run(exportScene)}>
               <IconDownload size={12} />
@@ -192,19 +263,19 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
         </div>
 
         {showImport && (
-          <div class="oasis-item">
+          <div class="oasis-subpanel">
             <textarea aria-label={t('oasis.atelier.sceneJsonPlaceholder')}
               class="oasis-textarea"
               placeholder={t('oasis.atelier.sceneJsonPlaceholder', 'Paste exported Oasis settings JSON here...')}
               value={sceneJson}
               onInput={(e) => setSceneJson((e.target as HTMLTextAreaElement).value)}
             />
-            <div class="oasis-row">
+            <div class="oasis-row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" class="oasis-btn sm ghost" onClick={() => setShowImport(false)}>
+                {t('oasis.action.cancel', 'Cancel')}
+              </button>
               <button type="button" class="oasis-btn sm primary" disabled={settingsIo.busy || !sceneJson.trim()} onClick={() => void settingsIo.run(importScene)}>
                 {t('oasis.action.apply', 'Apply')}
-              </button>
-              <button type="button" class="oasis-btn sm" onClick={() => setShowImport(false)}>
-                {t('oasis.action.cancel', 'Cancel')}
               </button>
             </div>
           </div>

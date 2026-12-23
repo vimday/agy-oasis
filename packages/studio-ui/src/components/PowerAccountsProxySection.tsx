@@ -111,12 +111,12 @@ export function PowerAccountsProxySection({
               value={captureEmail}
               onInput={(e) => setCaptureEmail((e.target as HTMLInputElement).value)}
             />
-            <button type="button" class="oasis-btn sm primary" disabled={capture.busy} onClick={() => void capture.run(captureAccount)}>
+            <button type="button" class="oasis-btn primary" disabled={capture.busy} onClick={() => void capture.run(captureAccount)}>
               {t('oasis.power.captureAccount', 'Capture Current Account')}
             </button>
           </div>
           {snapshot.accounts.length === 0 ? (
-            <div class="oasis-muted">{t('oasis.power.noAccounts', 'No accounts stored yet. Capture the active OS keychain slot above.')}</div>
+            <div class="oasis-empty-box">{t('oasis.power.noAccounts', 'No accounts stored yet. Capture the active OS keychain slot above.')}</div>
           ) : (
             <div class="oasis-col" style={{ gap: '2px' }}>
               {snapshot.accounts.map((a) => (

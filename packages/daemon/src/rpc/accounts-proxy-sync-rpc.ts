@@ -16,6 +16,52 @@ import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
 const VALID_PROXY_MODES = new Set(['direct', 'system', 'http', 'https', 'socks5', 'socks5h']);
 
+export function runUsageFolderSync(
+  deps: Pick<DaemonRpcDeps, 'db' | 'paths' | 'power' | 'settings'>,
+  opts?: { source?: string; target?: string; importOnly?: boolean; exportOnly?: boolean },
+): { exportedCount: number; peers: number; records: number } {
+  const { telemetry, sync } = deps.settings.getConfig();
+  const dest = opts?.target || sync.usageSyncTarget;
+  const src = opts?.source || sync.usageSyncTarget;
+  const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
+  let exportedCount = 0;
+  if (!opts?.importOnly && telemetry.enabled && dest) {
+    const events = deps.db.queryRequestEvents({ limit: 500, order: 'desc', endMs: Date.now(), includeCli: telemetry.includeCli, includeAcp: telemetry.includeAcp });
+    exportedCount = deps.power.remoteSync.exportUsageToSharedFolder({
+      syncDir: dest,
+      identity,
+      records: events.map((e) => {
+        const cost = e.costUsd ?? estimateCost(e);
+        return {
+          id: e.id, timestampMs: e.timestampMs,
+          source: e.source === 'cli' ? 'cli' : e.source === 'app' ? 'app' : 'acp',
+          model: e.model, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
+          cacheReadTokens: e.cacheReadTokens, costUsd: cost ?? 0, costKnown: cost !== null,
+        };
+      }),
+    }).exportedCount;
+  }
+  let peers = 0, records = 0;
+  if (!opts?.exportOnly && src) {
+    const imported = deps.power.remoteSync.importUsageFromSharedFolder({ syncDir: src, excludeDeviceId: identity.deviceId });
+    if (imported.records.length > 0) {
+      deps.db.upsertRequestEvents(imported.records.map((r) => ({
+        id: `sync:${r.id}`, conversationId: `sync:${r.source}`, source: r.source, model: r.model,
+        timestampMs: r.timestampMs, inputTokens: r.inputTokens, cacheReadTokens: r.cacheReadTokens,
+        outputTokens: r.outputTokens, thinkingTokens: 0, responseTokens: r.outputTokens,
+        costUsd: r.costKnown ? r.costUsd : null, status: 'ok',
+      })));
+    }
+    peers = imported.peers.length;
+    records = imported.peers.reduce((sum, p) => sum + p.recordCount, 0);
+    deps.db.setSetting('sync.lastUsageImport', {
+      tsMs: Date.now(), syncDir: src, peerCount: peers, recordCount: records,
+      peers: imported.peers.map((p) => ({ deviceId: p.deviceId, label: p.deviceName, records: p.recordCount })),
+    });
+  }
+  return { exportedCount, peers, records };
+}
+
 export function syncPowerProxy(deps: Pick<DaemonRpcDeps, 'power' | 'settings'>): void {
   syncPowerProxyWithPassword(deps.power, deps.settings, getCachedProxyPassword(deps.power));
 }
@@ -188,23 +234,9 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
 
   // 8. Sync (10 RPCs)
   function exportUsage(dest: string) {
-    const { enabled, includeCli, includeAcp } = deps.settings.getConfig().telemetry;
-    if (!enabled) return null;
-    const events = deps.db.queryRequestEvents({ limit: 500, order: 'desc', endMs: Date.now(), includeCli, includeAcp });
-    const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
-    return deps.power.remoteSync.exportUsageToSharedFolder({
-      syncDir: dest,
-      identity,
-      records: events.map((e) => {
-        const cost = e.costUsd ?? estimateCost(e);
-        return {
-          id: e.id, timestampMs: e.timestampMs,
-          source: e.source === 'cli' ? 'cli' : e.source === 'app' ? 'app' : 'acp',
-          model: e.model, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
-          cacheReadTokens: e.cacheReadTokens, costUsd: cost ?? 0, costKnown: cost !== null,
-        };
-      }),
-    });
+    if (!deps.settings.getConfig().telemetry.enabled) return null;
+    const res = runUsageFolderSync(deps, { target: dest, exportOnly: true });
+    return { exportedCount: res.exportedCount };
   }
 
   registerTypedRpc(registry, 'sync.run', async ({ target }) => {
@@ -289,17 +321,9 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
   registerTypedRpc(registry, 'sync.usageImport', ({ source }) => {
     const dir = source || deps.settings.getConfig().sync.usageSyncTarget;
     if (!dir) return { ok: false };
-    const imported = deps.power.remoteSync.importUsageFromSharedFolder({ syncDir: dir });
-    const totalRecords = imported.peers.reduce((sum, p) => sum + p.recordCount, 0);
-    deps.db.setSetting('sync.lastUsageImport', {
-      tsMs: Date.now(),
-      syncDir: dir,
-      peerCount: imported.peers.length,
-      recordCount: totalRecords,
-      peers: imported.peers.map((p) => ({ deviceId: p.deviceId, label: p.deviceName, records: p.recordCount })),
-    });
+    const { peers, records } = runUsageFolderSync(deps, { source: dir, importOnly: true });
     deps.onStateChanged();
-    return { ok: true, peers: imported.peers.length, records: totalRecords };
+    return { ok: true, peers, records };
   });
 
   registerTypedRpc(registry, 'sync.sshDiscover', () => {
