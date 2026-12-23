@@ -5,7 +5,7 @@ import {
   seedFromOklchParams,
   type GeneratedThemeTokens,
 } from '@agy-oasis/theme-engine';
-import { OklchThemeParamsSchema } from '@agy-oasis/protocol/browser';
+import { createDefaultOklchThemeParams } from '@agy-oasis/protocol/browser';
 import type { ThemeParams } from './types.js';
 
 const DARK_CLASSES = ['dark', 'dark-theme', 'theme-dark', 'vscode-dark', 'vscode-high-contrast'];
@@ -84,7 +84,7 @@ export function detectHostDarkMode(reportedDark?: boolean | null): boolean {
   }
 }
 
-const defaultParams = OklchThemeParamsSchema.parse({});
+const defaultParams = createDefaultOklchThemeParams();
 
 // Use the same polarity, luminance adaptation and circadian curve as the host compiler.
 export function resolvePreviewSeed(theme: ThemeParams, isDark: boolean) {

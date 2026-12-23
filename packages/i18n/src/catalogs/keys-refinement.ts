@@ -296,4 +296,11 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.stage.caustic': 'Caustic Loom',
   'oasis.stage.kintsugi': 'Kintsugi Seam',
   'oasis.stage.murmur': 'Starling Murmuration',
+  'oasis.theme.washi': 'Washi',
+  'oasis.theme.travertine': 'Travertine',
+  'oasis.theme.bordeaux': 'Bordeaux',
+  'oasis.theme.titanium': 'Titanium',
+  'oasis.stage.pendulum': 'Pendulum Wave',
+  'oasis.stage.chladni': 'Chladni Sand',
+  'oasis.stage.origami': 'Kinetic Origami',
 } as const);

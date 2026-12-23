@@ -299,4 +299,11 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'Khung Dệt Tụ Quang',
   'oasis.stage.kintsugi': 'Vết Vàng Kintsugi',
   'oasis.stage.murmur': 'Đàn Sáo Hoàng Hôn',
+  'oasis.theme.washi': 'Giấy Washi',
+  'oasis.theme.travertine': 'Đá Travertine',
+  'oasis.theme.bordeaux': 'Nhung Bordeaux',
+  'oasis.theme.titanium': 'Bạc Titan',
+  'oasis.stage.pendulum': 'Sóng Con Lắc',
+  'oasis.stage.chladni': 'Cát Chladni',
+  'oasis.stage.origami': 'Origami Động Lực',
 });

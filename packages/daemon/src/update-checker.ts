@@ -1,11 +1,6 @@
 import {
-  compareSemver,
-  isNewerVersion,
-  normalizeVersionTag,
-  OASIS_PLUGIN_NAME,
-  OASIS_PROTOCOL_VERSION,
-  OASIS_REPO_NAME,
-  OASIS_REPO_OWNER,
+  compareSemver, isNewerVersion, normalizeVersionTag,
+  OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, OASIS_REPO_NAME, OASIS_REPO_OWNER,
   type UpdateChannel,
 } from '@agy-oasis/protocol';
 import type { OasisDb } from '@agy-oasis/store';
@@ -27,17 +22,20 @@ export interface UpdateServiceState extends UpdateCheckSnapshot {
 export type UpdateFetchFn = (
   url: string,
   init?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number },
-) => Promise<{ ok: boolean; status: number; headers: Headers; text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer> }>;
+) => Promise<{
+  ok: boolean; status: number; url?: string; headers: Headers;
+  text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer>;
+}>;
 
 const CACHE_SETTING_KEY = 'update_check_cache_v1';
 const CHECK_CACHE_TTL_MS = 6 * 60 * 60_000;
 const CHECK_TIMEOUT_MS = 12_000;
+const ACTIVE_INSTALL_PHASES = new Set<UpdateInstallPhase>(['downloading', 'verifying', 'installing', 'restarting']);
+const PLATFORM_BUNDLE_OS = new Set<NodeJS.Platform>(['darwin', 'linux', 'win32']);
 
 export function parseGitHubRepoSlug(raw?: string): { owner: string; repo: string } {
-  const clean = (raw || '').trim();
-  const m = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(clean);
-  if (m) return { owner: m[1]!, repo: m[2]! };
-  return { owner: OASIS_REPO_OWNER, repo: OASIS_REPO_NAME };
+  const m = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec((raw || '').trim());
+  return m ? { owner: m[1]!, repo: m[2]! } : { owner: OASIS_REPO_OWNER, repo: OASIS_REPO_NAME };
 }
 
 export function isAllowedGitHubDownloadUrl(rawUrl: string, repo: { owner: string; repo: string }): boolean {
@@ -73,8 +71,7 @@ function selectBundleAssets(
     const bundle = list.find((a) => a.name === name && typeof a.browser_download_url === 'string');
     const sha = list.find((a) => a.name === `${name}.sha256` && typeof a.browser_download_url === 'string');
     if (
-      bundle?.browser_download_url &&
-      sha?.browser_download_url &&
+      bundle?.browser_download_url && sha?.browser_download_url &&
       isAllowedGitHubDownloadUrl(bundle.browser_download_url, repo) &&
       isAllowedGitHubDownloadUrl(sha.browser_download_url, repo)
     ) {
@@ -87,14 +84,11 @@ function selectBundleAssets(
 export function formatReleaseNotesForLocale(raw: string | undefined, locale = 'en'): string {
   const text = String(raw ?? '').replace(/\r\n?/g, '\n').trim();
   if (!text) return '';
-  const hasZh = /^##\s+(?:中文|简体中文)/im.test(text);
-  const hasEn = /^##\s+English/im.test(text);
-  if (hasZh && hasEn) {
+  if (/^##\s+(?:中文|简体中文)/im.test(text) && /^##\s+English/im.test(text)) {
     const wantZh = locale.toLowerCase().startsWith('zh');
-    const lines = text.split('\n');
     const out: string[] = [];
     let capture = false;
-    for (const line of lines) {
+    for (const line of text.split('\n')) {
       if (/^##\s+/.test(line.trim())) {
         capture = wantZh ? /^##\s+(?:中文|简体中文)/i.test(line.trim()) : /^##\s+English/i.test(line.trim());
         continue;
@@ -122,7 +116,7 @@ export class OasisUpdateService {
   private readonly now: () => number;
   private readonly onChange?: (state: UpdateServiceState) => void;
   private state: UpdateServiceState;
-  private inflight: Promise<UpdateServiceState> | null = null;
+  private readonly inflight = new Map<UpdateChannel, Promise<UpdateServiceState>>();
 
   constructor(opts: OasisUpdateServiceOptions = {}) {
     this.currentVersion = opts.currentVersion ?? OASIS_PROTOCOL_VERSION;
@@ -141,14 +135,9 @@ export class OasisUpdateService {
 
   private loadCachedState(): UpdateServiceState {
     const base: UpdateServiceState = {
-      currentVersion: this.currentVersion,
-      channel: 'stable',
-      latestVersion: null,
-      updateAvailable: false,
-      canAutoUpdate: false,
-      releaseUrl: this.defaultReleaseUrl(),
-      checkedAt: 0,
-      updateStatus: 'idle',
+      currentVersion: this.currentVersion, channel: 'stable', latestVersion: null,
+      updateAvailable: false, canAutoUpdate: false, releaseUrl: this.defaultReleaseUrl(),
+      checkedAt: 0, updateStatus: 'idle',
     };
     try {
       const raw = this.db?.getSettingJson(CACHE_SETTING_KEY);
@@ -197,64 +186,57 @@ export class OasisUpdateService {
     const channel: UpdateChannel = opts.channel === 'beta' ? 'beta' : 'stable';
     const ts = this.now();
     if (
-      !opts.force &&
-      this.state.checkedAt > 0 &&
-      this.state.channel === channel &&
-      !this.state.error &&
-      ts - this.state.checkedAt < CHECK_CACHE_TTL_MS
+      !opts.force && this.state.checkedAt > 0 && this.state.channel === channel &&
+      !this.state.error && ts - this.state.checkedAt < CHECK_CACHE_TTL_MS
     ) {
       return this.getState();
     }
-    if (this.inflight) return this.inflight;
+    const existing = this.inflight.get(channel);
+    if (existing) return existing;
     const prevPhase = this.state.updateStatus;
     if (prevPhase === 'idle' || prevPhase === 'failed') this.setInstallPhase('checking');
 
-    this.inflight = this.fetchLatest(channel, opts.language ?? 'en')
+    const pending = this.fetchLatest(channel, opts.language ?? 'en')
       .then((snap) => {
         this.persistCache(snap);
+        const livePhase = this.state.updateStatus;
+        const keepActive = ACTIVE_INSTALL_PHASES.has(livePhase);
         this.state = {
           ...snap,
-          updateStatus: prevPhase === 'downloading' || prevPhase === 'verifying' || prevPhase === 'installing' || prevPhase === 'restarting'
-            ? prevPhase
-            : 'idle',
+          updateStatus: keepActive ? livePhase : 'idle',
           targetVersion: this.state.targetVersion,
+          ...(keepActive && this.state.updateError !== undefined ? { updateError: this.state.updateError } : {}),
         };
         this.onChange?.(this.getState());
         return this.getState();
       })
       .catch((err) => {
         const msg = err instanceof Error ? err.message : String(err);
-        this.state = {
-          ...this.state,
-          channel,
-          upToDate: undefined,
-          checkedAt: this.now(),
-          error: msg,
-          updateStatus: prevPhase === 'checking' ? 'idle' : prevPhase,
-        };
+        const livePhase = this.state.updateStatus;
+        const nextStatus: UpdateInstallPhase = ACTIVE_INSTALL_PHASES.has(livePhase)
+          ? livePhase
+          : livePhase === 'checking' ? (prevPhase === 'checking' ? 'idle' : prevPhase) : livePhase;
+        this.state = { ...this.state, channel, upToDate: undefined, checkedAt: this.now(), error: msg, updateStatus: nextStatus };
         this.onChange?.(this.getState());
         return this.getState();
       })
       .finally(() => {
-        this.inflight = null;
+        if (this.inflight.get(channel) === pending) this.inflight.delete(channel);
       });
-    return this.inflight;
+    this.inflight.set(channel, pending);
+    return pending;
   }
 
   private async fetchLatest(channel: UpdateChannel, language: string): Promise<UpdateCheckSnapshot> {
     const apiBase = `https://api.github.com/repos/${this.repo.owner}/${this.repo.repo}`;
     const apiUrl = channel === 'beta' ? `${apiBase}/releases?per_page=10` : `${apiBase}/releases/latest`;
-    const headers = {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': `${OASIS_PLUGIN_NAME}/${this.currentVersion}`,
-    };
+    const headers = { Accept: 'application/vnd.github+json', 'User-Agent': `${OASIS_PLUGIN_NAME}/${this.currentVersion}` };
     const res = await this.fetchFn(apiUrl, { method: 'GET', headers, timeoutMs: CHECK_TIMEOUT_MS, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
 
     if (res.status === 404) {
       return {
         currentVersion: this.currentVersion, channel, latestVersion: null,
-        updateAvailable: false, canAutoUpdate: false,
-        releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now(),
+        updateAvailable: false, canAutoUpdate: false, releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now(),
       };
     }
     if (res.status === 403 || res.status === 429) {
@@ -277,22 +259,17 @@ export class OasisUpdateService {
     if (!best) {
       return {
         currentVersion: this.currentVersion, channel, latestVersion: null,
-        updateAvailable: false, canAutoUpdate: false,
-        releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now(),
+        updateAvailable: false, canAutoUpdate: false, releaseUrl: this.defaultReleaseUrl(), checkedAt: this.now(),
       };
     }
 
     const updateAvailable = isNewerVersion(best.ver, this.currentVersion);
     const { bundleUrl, sha256Url } = selectBundleAssets(best.rel.assets, best.ver, this.platform, this.repo);
     return {
-      currentVersion: this.currentVersion,
-      channel,
-      latestVersion: best.ver,
-      updateAvailable,
-      upToDate: !updateAvailable,
+      currentVersion: this.currentVersion, channel, latestVersion: best.ver,
+      updateAvailable, upToDate: !updateAvailable,
       canAutoUpdate: updateAvailable && Boolean(bundleUrl && sha256Url),
-      bundleUrl,
-      sha256Url,
+      bundleUrl, sha256Url,
       releaseUrl: best.rel.html_url || `${this.defaultReleaseUrl()}/tag/v${best.ver}`,
       releaseNotes: formatReleaseNotesForLocale(best.rel.body, language),
       publishedAt: best.rel.published_at,
@@ -303,29 +280,28 @@ export class OasisUpdateService {
   private async fallbackLatestTag(channel: UpdateChannel): Promise<UpdateCheckSnapshot | null> {
     if (channel !== 'stable') return null;
     try {
-      const latestUrl = `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/latest`;
-      const res = await this.fetchFn(latestUrl, {
-        method: 'GET',
-        headers: { 'User-Agent': `${OASIS_PLUGIN_NAME}/${this.currentVersion}` },
-        timeoutMs: 8000,
-        signal: AbortSignal.timeout(8000),
+      const ua = { 'User-Agent': `${OASIS_PLUGIN_NAME}/${this.currentVersion}` };
+      const res = await this.fetchFn(`https://github.com/${this.repo.owner}/${this.repo.repo}/releases/latest`, {
+        method: 'GET', headers: ua, timeoutMs: 8000, signal: AbortSignal.timeout(8000),
       });
-      const loc = res.headers.get('location') || ((res as { url?: string }).url ?? '');
-      const m = /\/releases\/tag\/v?([^/?#]+)/i.exec(loc);
-      const ver = normalizeVersionTag(m?.[1]);
+      const ver = normalizeVersionTag(/\/releases\/tag\/v?([^/?#]+)/i.exec(res.headers.get('location') || (res.url ?? ''))?.[1]);
       if (!ver) return null;
       const updateAvailable = isNewerVersion(ver, this.currentVersion);
       const base = `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/download/v${ver}`;
-      const name = `${OASIS_PLUGIN_NAME}-v${ver}.bundle.gz`;
+      let name = `${OASIS_PLUGIN_NAME}-v${ver}.bundle.gz`;
+      if (PLATFORM_BUNDLE_OS.has(this.platform)) {
+        const platName = `${OASIS_PLUGIN_NAME}-v${ver}-${this.platform}.bundle.gz`;
+        try {
+          const probe = await this.fetchFn(`${base}/${platName}`, { method: 'HEAD', headers: ua, timeoutMs: 5000, signal: AbortSignal.timeout(5000) });
+          if ((probe.ok || (probe.status >= 300 && probe.status < 400)) && (!probe.url || isAllowedGitHubDownloadUrl(probe.url, this.repo))) {
+            name = platName;
+          }
+        } catch {}
+      }
       return {
-        currentVersion: this.currentVersion,
-        channel,
-        latestVersion: ver,
-        updateAvailable,
-        upToDate: !updateAvailable,
-        canAutoUpdate: updateAvailable,
-        bundleUrl: `${base}/${name}`,
-        sha256Url: `${base}/${name}.sha256`,
+        currentVersion: this.currentVersion, channel, latestVersion: ver,
+        updateAvailable, upToDate: !updateAvailable, canAutoUpdate: updateAvailable,
+        bundleUrl: `${base}/${name}`, sha256Url: `${base}/${name}.sha256`,
         releaseUrl: `https://github.com/${this.repo.owner}/${this.repo.repo}/releases/tag/v${ver}`,
         checkedAt: this.now(),
       };

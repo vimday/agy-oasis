@@ -1,14 +1,15 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
-import { SCENE_PRESET_PATCHES, ScenePresetSchema, type ScenePreset } from '@agy-oasis/protocol/browser';
+import { SCENE_PRESET_PATCHES, SCENE_PRESETS, type ScenePreset } from '@agy-oasis/protocol/browser';
 import type { AcousticVoice, StudioSnapshot } from '../types.js';
 import { IconVolume } from './Icons.js';
 import { sceneArt } from './scene-art.js';
 
-const scenes = ScenePresetSchema.options;
+const scenes = SCENE_PRESETS;
 type Props = {
   scene: ScenePreset;
   onChange: (scene: ScenePreset) => void;
   t: (key: OasisMessageKey) => string;
+  isDark?: boolean;
   actual?: string;
   suppressed?: boolean;
 };
@@ -43,7 +44,8 @@ function move(e: KeyboardEvent, index: number) {
   group?.querySelectorAll<HTMLButtonElement>('button')[targets[e.key]]?.focus();
 }
 
-export function ScenePicker({ scene, t, onChange, actual, suppressed }: Props) {
+export function ScenePicker({ scene, t, onChange, isDark = true, actual, suppressed }: Props) {
+  const artScheme = isDark ? 'dark' : 'light';
   return (
     <div class="oasis-scene-picker" role="group" aria-label={t('oasis.scene')}>
       {scenes.map((id, i) => {
@@ -54,7 +56,7 @@ export function ScenePicker({ scene, t, onChange, actual, suppressed }: Props) {
         return (
           <button type="button" key={id} data-scene={id} aria-pressed={selected} title={hint}
             onKeyDown={(e) => move(e, i)} onClick={() => { if (!selected) onChange(id); }}>
-            <img class="oasis-mode-art" src={sceneArt(id)} width="320" height="150" alt="" draggable={false} />
+            <img class="oasis-mode-art" src={sceneArt(id, artScheme)} width="320" height="150" alt="" draggable={false} />
             <span class="oasis-mode-copy">
               <span class="oasis-mode-label"><strong>{t(`oasis.scene.${id}`)}
                 {!selected && id === 'stage' && <IconVolume size={13} />}

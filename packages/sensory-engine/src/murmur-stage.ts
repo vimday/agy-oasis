@@ -236,19 +236,23 @@ export class MurmurStage implements InteractiveStageEngine {
       ctx.beginPath(); ctx.arc(vx, vy, 1.7, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 3. 28 calligraphy swifts (4-point silk wakes + 2-segment swept aerodynamic wings)
-    const ink = isDark ? pal.core : pal.eye;
+    // 3. 28 calligraphy swifts (tapered silk wakes + graceful curved swept wings)
+    const ink = isDark ? pal.core : '86,98,120';
     for (let i = 0; i < BIRDS; i++) {
       const depth = this.bDepth[i]!, bank = Math.max(this.bBank[i]!, this.goldFlare * 0.85), base = i * TRAIL;
       const x0 = gx(this.tx[base]!), y0 = gy(this.ty[base]!);
+      const x1 = gx(this.tx[base + 1]!), y1 = gy(this.ty[base + 1]!);
+      const x2 = gx(this.tx[base + 2]!), y2 = gy(this.ty[base + 2]!);
+      const x3 = gx(this.tx[base + 3]!), y3 = gy(this.ty[base + 3]!);
 
-      ctx.strokeStyle = rgba(bank > 0.36 ? pal.warm : (i & 1) === 0 ? pal.accent : pal.harmony, (0.16 + bank * 0.34) * depth);
-      ctx.lineWidth = 0.72 * depth;
-      ctx.beginPath(); ctx.moveTo(x0, y0);
-      ctx.lineTo(gx(this.tx[base + 1]!), gy(this.ty[base + 1]!));
-      ctx.lineTo(gx(this.tx[base + 2]!), gy(this.ty[base + 2]!));
-      ctx.lineTo(gx(this.tx[base + 3]!), gy(this.ty[base + 3]!));
-      ctx.stroke();
+      const wakeCol = bank > 0.36 ? pal.warm : (i & 1) === 0 ? pal.accent : pal.harmony;
+      const wakeA = (isDark ? 0.16 + bank * 0.34 : 0.14 + bank * 0.24) * depth;
+      ctx.strokeStyle = rgba(wakeCol, wakeA);
+      ctx.lineWidth = (isDark ? 0.74 : 0.64) * depth;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = rgba(wakeCol, wakeA * 0.45);
+      ctx.lineWidth = 0.42 * depth;
+      ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
 
       const vx = this.bvx[i]!, vy = this.bvy[i]!, inv = 1 / Math.max(0.001, Math.hypot(vx, vy));
       const fx = vx * inv, fy = vy * inv, px = -fy, py = fx;
@@ -256,16 +260,32 @@ export class MurmurStage implements InteractiveStageEngine {
       const span = (4.4 + depth * 2.5) * (0.76 + 0.24 * Math.cos(this.bWing[i]!));
       const sweep = 3.2 + depth * 1.4 + beat * 0.8, dih = beat * 1.4 * depth;
       const wingCol = this.goldFlare > 0.22 || bank > 0.48
-        ? pal.warm : bank > 0.24 ? pal.harmony : (isDark && i % 4 === 0 ? pal.accent : ink);
-      ctx.strokeStyle = rgba(wingCol, Math.min(0.95, 0.58 + depth * 0.36));
-      ctx.lineWidth = 1.05 + depth * 0.42;
+        ? pal.warm : bank > 0.24 ? pal.harmony : (i % 3 === 0 ? pal.accent : ink);
+      const wingAlpha = isDark
+        ? Math.min(0.95, 0.58 + depth * 0.36)
+        : Math.min(0.76, 0.36 + depth * 0.32 + bank * 0.14);
+      const tipX1 = x0 - fx * sweep + px * span, tipY1 = y0 - fy * sweep + py * span - dih;
+      const midX1 = x0 - fx * (sweep * 0.22) + px * (span * 0.54), midY1 = y0 - fy * (sweep * 0.22) + py * (span * 0.54) - dih * 0.42;
+      const beakX = x0 + fx * (1.85 * depth), beakY = y0 + fy * (1.85 * depth);
+      const midX2 = x0 - fx * (sweep * 0.22) - px * (span * 0.54), midY2 = y0 - fy * (sweep * 0.22) - py * (span * 0.54) - dih * 0.42;
+      const tipX2 = x0 - fx * sweep - px * span, tipY2 = y0 - fy * sweep - py * span - dih;
+
+      ctx.strokeStyle = rgba(wingCol, wingAlpha);
+      ctx.lineWidth = isDark ? 1.05 + depth * 0.42 : 0.78 + depth * 0.34;
       ctx.beginPath();
-      ctx.moveTo(x0 - fx * sweep + px * span, y0 - fy * sweep + py * span - dih);
-      ctx.lineTo(x0 - fx * (sweep * 0.32) + px * (span * 0.52), y0 - fy * (sweep * 0.32) + py * (span * 0.52) - dih * 0.45);
-      ctx.lineTo(x0 + fx * (1.8 * depth), y0 + fy * (1.8 * depth));
-      ctx.lineTo(x0 - fx * (sweep * 0.32) - px * (span * 0.52), y0 - fy * (sweep * 0.32) - py * (span * 0.52) - dih * 0.45);
-      ctx.lineTo(x0 - fx * sweep - px * span, y0 - fy * sweep - py * span - dih);
+      ctx.moveTo(tipX1, tipY1);
+      ctx.quadraticCurveTo(midX1, midY1, beakX, beakY);
+      ctx.quadraticCurveTo(midX2, midY2, tipX2, tipY2);
       ctx.stroke();
+
+      if (!isDark) {
+        ctx.strokeStyle = rgba(pal.accent, wingAlpha * 0.48);
+        ctx.lineWidth = 0.52 * depth;
+        ctx.beginPath();
+        ctx.moveTo(x0 - fx * (1.8 * depth), y0 - fy * (1.8 * depth));
+        ctx.lineTo(beakX, beakY);
+        ctx.stroke();
+      }
     }
 
     if (uw >= 190 && this.aiTag) {

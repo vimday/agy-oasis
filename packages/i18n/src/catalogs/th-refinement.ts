@@ -300,4 +300,11 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'หูกทอแสงหักเห',
   'oasis.stage.kintsugi': 'รอยทองคินสึงิ',
   'oasis.stage.murmur': 'ฝูงนกกิ้งโครงสนธยา',
+  'oasis.theme.washi': 'กระดาษวาชิ',
+  'oasis.theme.travertine': 'หินทราเวอร์ทีน',
+  'oasis.theme.bordeaux': 'บอร์โดซ์',
+  'oasis.theme.titanium': 'ไทเทเนียม',
+  'oasis.stage.pendulum': 'คลื่นลูกตุ้ม',
+  'oasis.stage.chladni': 'ลวดลายทรายคลาดนี',
+  'oasis.stage.origami': 'โอริกามิเคลื่อนไหว',
 });

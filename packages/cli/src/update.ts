@@ -16,11 +16,23 @@ import {
 } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
-function readChannelArg(args: string[]): UpdateChannel | undefined {
-  const idx = args.indexOf('--channel');
-  if (idx < 0 || !args[idx + 1]) return undefined;
-  const parsed = UpdateChannelSchema.safeParse(args[idx + 1]);
-  return parsed.success ? parsed.data : undefined;
+function readChannelArg(args: string[]): { channel?: UpdateChannel; error?: string } {
+  for (let i = 0; i < args.length; i++) {
+    const tok = args[i]!;
+    let raw: string | undefined;
+    if (tok === '--channel') {
+      raw = args[i + 1];
+      if (!raw || raw.startsWith('-')) return { error: 'Choose --channel stable or --channel beta.' };
+    } else if (tok.startsWith('--channel=')) {
+      raw = tok.slice('--channel='.length);
+    } else {
+      continue;
+    }
+    const parsed = UpdateChannelSchema.safeParse(raw);
+    if (!parsed.success) return { error: `Invalid update channel "${raw}". Choose --channel stable or --channel beta.` };
+    return { channel: parsed.data };
+  }
+  return {};
 }
 
 async function trySidecarCheck(live: ServerInfo | null, channel: UpdateChannel): Promise<UpdateCheckSnapshot | null> {
@@ -42,6 +54,8 @@ async function trySidecarCheck(live: ServerInfo | null, channel: UpdateChannel):
       updateAvailable: Boolean(data.updateAvailable),
       ...(typeof data.upToDate === 'boolean' ? { upToDate: data.upToDate } : {}),
       canAutoUpdate: Boolean(data.canAutoUpdate),
+      ...(typeof data.bundleUrl === 'string' ? { bundleUrl: data.bundleUrl } : {}),
+      ...(typeof data.sha256Url === 'string' ? { sha256Url: data.sha256Url } : {}),
       releaseUrl: data.releaseUrl || 'https://github.com/vimday/agy-oasis/releases',
       releaseNotes: data.releaseNotes,
       publishedAt: data.publishedAt,
@@ -100,7 +114,13 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
   const checkOnly = flags.has('--check');
 
   try {
-    const explicitChannel = readChannelArg(args);
+    const channelArg = readChannelArg(args);
+    if (channelArg.error) {
+      if (jsonMode) io.stdout(JSON.stringify({ ok: false, error: channelArg.error }, null, 2) + '\n');
+      else io.stderr(`${channelArg.error}\n`);
+      return 1;
+    }
+    const explicitChannel = channelArg.channel;
     const cfg = settings.getConfig();
     const channel: UpdateChannel = explicitChannel ?? cfg.updates.channel;
     if (explicitChannel && explicitChannel !== cfg.updates.channel) {
@@ -144,15 +164,22 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
       return 1;
     }
 
+    let restartRequested = false;
     const applied =
       (remoteCheck ? await trySidecarApply(live, checked.latestVersion) : null) ??
       (await applyPluginUpdate({
         paths,
         env,
         updateService,
+        channel,
         expectedVersion: checked.latestVersion ?? undefined,
-        scheduleRestart: live ? () => { void shutdownSidecar(live); } : undefined,
+        bundleUrl: checked.bundleUrl,
+        sha256Url: checked.sha256Url,
+        scheduleRestart: live ? () => { restartRequested = true; } : undefined,
       }));
+    if (applied.ok && restartRequested && live) {
+      await shutdownSidecar(live);
+    }
 
     if (jsonMode) {
       io.stdout(

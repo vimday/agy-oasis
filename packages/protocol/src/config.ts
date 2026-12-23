@@ -15,14 +15,15 @@ import {
   PianoModeSchema,
   PianoTypingModeSchema,
   ProxyModeSchema,
-  ScenePreset,
   ScenePresetSchema,
   SidebarBeamStyleSchema,
   SpriteTierSchema,
   ThemePresetIdSchema,
+  UpdateChannelSchema,
 } from './config-enums.js';
 
 export * from './config-enums.js';
+export * from './config-defaults.js';
 
 export const OklchThemeParamsSchema = z.object({
   mode: z.enum(['auto', 'light', 'dark']).default('auto'),
@@ -82,11 +83,6 @@ export const SensoryConfigSchema = z.object({
   activeSoundPackId: z.string().max(80).nullable().default(null),
 });
 export type SensoryConfig = z.infer<typeof SensoryConfigSchema>;
-
-export function isAudioSuppressed(sensory: SensoryConfig, mirrored = false): boolean {
-  return sensory.muted || sensory.acousticEngine === 'off' || sensory.volume === 0 ||
-    (sensory.autoMuteOnMirror && mirrored);
-}
 
 export const TelemetryConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -207,9 +203,6 @@ export const PacksConfigSchema = z.object({
 });
 export type PacksConfig = z.infer<typeof PacksConfigSchema>;
 
-export const UpdateChannelSchema = z.enum(['stable', 'beta']);
-export type UpdateChannel = z.infer<typeof UpdateChannelSchema>;
-
 export const UpdatesConfigSchema = z.object({
   channel: UpdateChannelSchema.default('stable'),
   autoCheck: z.boolean().default(true),
@@ -257,66 +250,3 @@ export const OasisConfigPatchSchema = z.object({
   enabledPackIds: z.record(z.string(), z.boolean()).optional(),
 });
 export type OasisConfigPatch = z.infer<typeof OasisConfigPatchSchema>;
-
-export const SCENE_PRESET_PATCHES: Record<ScenePreset, OasisConfigPatch> = {
-  zen: {
-    scene: 'zen',
-    theme: { borderBeamEnabled: false, sidebarBeamStyle: 'off', perimeterRingEnabled: false },
-    sensory: {
-      entityMode: 'off',
-      pianoMode: 'off',
-      acousticEngine: 'off',
-      muted: true,
-      socialTheater: false,
-      terrariumProps: false,
-      crowns: false,
-    },
-    telemetry: { hudShowSpeed: false, hudShowCache: false, hudShowGitBar: false },
-  },
-  studio: {
-    scene: 'studio',
-    theme: { borderBeamEnabled: false, sidebarBeamStyle: 'sweep', perimeterRingEnabled: true },
-    sensory: {
-      entityMode: 'instrument',
-      instrumentArchetype: 'progress-orb',
-      pianoMode: 'band',
-      acousticEngine: 'felt',
-      muted: true,
-      socialTheater: false,
-      terrariumProps: false,
-      crowns: false,
-    },
-    telemetry: { hudShowSpeed: true, hudShowCache: true, hudShowGitBar: false },
-  },
-  stage: {
-    scene: 'stage',
-    theme: { borderBeamEnabled: true, sidebarBeamStyle: 'pulse-outside', perimeterRingEnabled: true },
-    sensory: {
-      entityMode: 'companion',
-      instrumentArchetype: 'progress-orb',
-      pianoMode: 'piano',
-      acousticEngine: 'felt',
-      muted: false,
-      socialTheater: true,
-      terrariumProps: true,
-      crowns: false,
-    },
-    telemetry: { hudShowSpeed: true, hudShowCache: true, hudShowGitBar: true },
-  },
-};
-
-export function createDefaultOasisConfig(scene: ScenePreset = 'studio'): OasisConfig {
-  const base = OasisConfigSchema.parse({});
-  return applyScenePreset(base, scene);
-}
-
-export function applyScenePreset(config: OasisConfig, scene: ScenePreset): OasisConfig {
-  const patch = SCENE_PRESET_PATCHES[scene];
-  return OasisConfigSchema.parse({
-    ...config,
-    scene,
-    theme: { ...config.theme, ...patch.theme },
-    sensory: { ...config.sensory, ...patch.sensory },
-    telemetry: { ...config.telemetry, ...patch.telemetry },
-  });
-}

@@ -300,4 +300,11 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'コースティクス織機',
   'oasis.stage.kintsugi': '金継ぎの流金',
   'oasis.stage.murmur': '黄昏ムクドリ群舞',
+  'oasis.theme.washi': '朱印和紙',
+  'oasis.theme.travertine': 'トラバーチン',
+  'oasis.theme.bordeaux': 'ボルドー',
+  'oasis.theme.titanium': 'チタニウム',
+  'oasis.stage.pendulum': '振り子ウェーブ',
+  'oasis.stage.chladni': 'クラドニ砂紋',
+  'oasis.stage.origami': 'キネティック折り紙',
 });

@@ -29,7 +29,7 @@
 
 ![Oasis 的 Zen、Studio 和 Stage 三种模式插画](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——在严守 **空闲 `0%` CPU** 工程底线的前提下，融合双环配额洞察、实时行情、20 套感知均匀 OKLCH 主题与 17 款无边框实时交互舞台。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——在严守 **空闲 `0%` CPU** 工程底线的前提下，融合双环配额洞察、实时行情、24 套感知均匀 OKLCH 主题与 20 款无边框实时交互舞台。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |
@@ -55,15 +55,15 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   <img src="./docs/assets/oasis-quick-controls-zh-CN.png" alt="Oasis 快捷面板实景：三张模式插画卡、顶栏已微调徽章、实时双周期额度与严格单行底栏" width="420" />
 </p>
 
-### 17 款无边框实时交互舞台（Canvas 2D 零硬边框）
+### 20 款无边框实时交互舞台（Canvas 2D 零硬边框）
 悬浮生长于输入框边缘（**0 矩形底框、0 裁剪黑盒**），实时响应每次击键、点击互动与 AI 流式脉冲，静置后自动平滑归零至 `0 FPS`。
 
 ![6 款旗舰无边框实时舞台实景：Vibe Band 编程乐队、星轨引力交响、水墨锦鲤、铁磁流体与李萨如示波器、霓虹街机与 3D 毛毡钢琴](./docs/assets/oasis-stages-gallery.png)
 
-> 全部 17 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
+> 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
-### 20 套 OKLCH 感知主题与实时对比工坊
-涵盖 7 套浅色（含青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 13 套深色（含曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。
+### 24 套 OKLCH 感知主题与实时对比工坊
+涵盖 9 套浅色（含朱印和纸 `washi`、暖灰洞石 `travertine`、青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 15 套深色（含勃艮第绒 `bordeaux`、冷钛银幕 `titanium`、曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。
 
 ![Oasis 外观工坊实景：主题预览、WCAG AAA 对比度标识、OKLCH 滑块与浅深色主题](./docs/assets/oasis-appearance.png)
 
@@ -91,7 +91,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ## 审美设计理念
 
 1. **开箱即高级，克制不打扰**：默认严格跟随 Antigravity 宿主语言与深浅色外观（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`），不擅自篡改宿主配色，不突兀出声。
-2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），全部 20 套预设经数学断言保障正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度。
+2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），全部 24 套预设经数学断言保障正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度。
 3. **无边框悬浮舞台**：所有输入框上方视觉动效采用柔边遮罩直接融入界面，摒弃厚重外框与冗余装饰渐变。
 4. **单一职责与零重复入口**：高频操作收口于 `Alt+Shift+O` 快捷面板与 `Alt+Shift+K` 命令面板，精细设置各归其位，拒绝同类开关满屏重复堆砌。
 
@@ -116,15 +116,15 @@ Antigravity App / agy CLI
 - **绝不篡改宿主**：永不修补 `app.asar`，永不读写 `~/.gemini/config/config.json`；所有插件数据隔离在 `~/.gemini/oasis/`（POSIX 下 `0o600`/`0o700` 权限），所有文件预览与写工具均做真实路径祖先防符号链接逃逸校验。
 - **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束仅在启用时懒创建上下文；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
 - **严苛代码规范**：
-  - 全仓 404 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
-  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**，零 `eval` / `new Function` / `innerHTML`，并锁定产物体积红线（`stage-ui.js ≤ 1280 KB`、`studio-ui.js ≤ 960 KB`）。
-  - **454 项自动化测试**覆盖安全沙箱、并发互斥、流式代理、零空闲停帧与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证。
+  - 全仓 415 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
+  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**，零 `eval` / `new Function` / `innerHTML`，浏览器产物体积零 Zod 引入并锁定红线（`stage-ui.js ≤ 1280 KB`、`studio-ui.js ≤ 960 KB`）。
+  - **460 项自动化测试**覆盖安全沙箱、并发互斥、流式代理、零空闲停帧与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证。
 
 ---
 
 ## 离线试用
 
-无需安装插件，即可在浏览器中直接体验完整工作区、20 套主题、实时行情与快捷面板（需 Node.js ≥ 22.14.0）：
+无需安装插件，即可在浏览器中直接体验完整工作区、24 套主题、实时行情与快捷面板（需 Node.js ≥ 22.14.0）：
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -168,10 +168,10 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `Alt+Shift+E`（`⌥⇧E`） | 润色当前输入框提示词 |
 | `/`（在 Oasis 页面内） | 全站即时搜索设置、会话、模型与主题 |
 
-- **浅色主题（7 套）**：`mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha`
-- **深色主题（13 套）**：`moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris`
+- **浅色主题（9 套）**：`mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
+- **深色主题（15 套）**：`moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-运行 `agy-oasis theme cli-sync` 可将全部 20 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
+运行 `agy-oasis theme cli-sync` 可将全部 24 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
 
 ---
 
@@ -210,7 +210,7 @@ npm run typecheck               # 全仓 TypeScript strict 类型检查
 npm run build:native            # 编译原生 C Hook 与 macOS CoreAudio 伴侣
 npm run build                   # 以严格模式构建 dist/plugin/
 npm run check:hygiene           # 检查 <=350 LOC 上限、产物体积预算与 AGENTS.md 大小
-npm test                        # 运行全部 454 项自动化测试
+npm test                        # 运行全部 460 项自动化测试
 npm run validate:dist           # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio          # 生成离线交互预览 dist/studio-preview.html
 ```

@@ -1,0 +1,194 @@
+export const SCENE_PRESETS = ['zen', 'studio', 'stage'] as const;
+export type ScenePreset = (typeof SCENE_PRESETS)[number];
+
+export const LOCALE_CODES = [
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'fr',
+  'ja',
+  'ko',
+  'de',
+  'es',
+  'ru',
+  'vi',
+  'pt-BR',
+  'tr',
+  'th',
+] as const;
+export type LocaleCode = (typeof LOCALE_CODES)[number];
+
+export type LocalePreference = 'auto' | LocaleCode;
+
+export const THEME_PRESET_IDS = [
+  'mist',
+  'alabaster',
+  'latte',
+  'solarized',
+  'sakura',
+  'porcelain',
+  'matcha',
+  'washi',
+  'travertine',
+  'moss',
+  'obsidian',
+  'vesper',
+  'spacewalk',
+  'cyberpunk',
+  'dracula',
+  'tokyonight',
+  'nord',
+  'catppuccin',
+  'gruvbox',
+  'rosepine',
+  'carbon',
+  'verdigris',
+  'bordeaux',
+  'titanium',
+] as const;
+export type ThemePresetId = (typeof THEME_PRESET_IDS)[number];
+
+export const CURRENCY_CODES = [
+  'USD',
+  'CNY',
+  'EUR',
+  'GBP',
+  'JPY',
+  'KRW',
+  'TWD',
+  'HKD',
+  'SGD',
+  'AUD',
+  'CAD',
+  'CHF',
+  'INR',
+  'BRL',
+  'VND',
+  'TRY',
+] as const;
+export type CurrencyCode = (typeof CURRENCY_CODES)[number];
+
+export const SIDEBAR_BEAM_STYLES = [
+  'off',
+  'sweep',
+  'pulse-inner',
+  'pulse-outside',
+] as const;
+export type SidebarBeamStyle = (typeof SIDEBAR_BEAM_STYLES)[number];
+
+export const BORDER_BEAM_PALETTES = [
+  'oasis',
+  'aurora',
+  'amber',
+  'emerald',
+  'prism',
+  'monochrome',
+] as const;
+export type BorderBeamPalette = (typeof BORDER_BEAM_PALETTES)[number];
+
+export const ACOUSTIC_ENGINES = [
+  'off',
+  'felt',
+  'kalimba',
+  'tactile',
+  'rain',
+  'native-grand',
+] as const;
+export type AcousticEngine = (typeof ACOUSTIC_ENGINES)[number];
+
+export const HARMONIC_SCALES = [
+  'chromatic',
+  'Dmaj9',
+  'F#m9',
+  'Cmaj9',
+  'Am9',
+  'pentatonic',
+] as const;
+export type HarmonicScale = (typeof HARMONIC_SCALES)[number];
+
+export const ENTITY_MODES = [
+  'off',
+  'instrument',
+  'companion',
+  'hybrid',
+] as const;
+export type EntityMode = (typeof ENTITY_MODES)[number];
+
+export const INSTRUMENT_ARCHETYPES = [
+  'orbital-core',
+  'kanso-origami',
+  'dot-matrix',
+  'progress-orb',
+] as const;
+export type InstrumentArchetype = (typeof INSTRUMENT_ARCHETYPES)[number];
+
+export const ORIGAMI_FORMS = ['cat', 'crane', 'fox'] as const;
+export type OrigamiForm = (typeof ORIGAMI_FORMS)[number];
+
+export const SPRITE_TIERS = ['pixel16', 'pixel32', 'hd'] as const;
+export type SpriteTier = (typeof SPRITE_TIERS)[number];
+
+export const PIANO_MODES = [
+  'off',
+  'melodyhop',
+  'band',
+  'caustic',
+  'kintsugi',
+  'murmur',
+  'pendulum',
+  'chladni',
+  'origami',
+  'celestial',
+  'koi',
+  'arcade',
+  'ferro',
+  'duel',
+  'cyberrun',
+  'piano',
+  'spectrum',
+  'pulse',
+  'spacewalk',
+  'cyberpunk',
+] as const;
+export type PianoMode = (typeof PIANO_MODES)[number];
+
+export const PIANO_TYPING_MODES = ['keymap', 'melody'] as const;
+export type PianoTypingMode = (typeof PIANO_TYPING_MODES)[number];
+
+export const PIANO_MELODY_TRACKS = [
+  'nocturne',
+  'antigravity',
+  'clair-de-lune',
+  'gymnopedie',
+  'canon',
+  'fur-elise',
+  'moonlight',
+  'minuet',
+  'prelude-c',
+  'gnossienne',
+] as const;
+export type PianoMelodyTrack = (typeof PIANO_MELODY_TRACKS)[number];
+
+export const PIANO_MELODY_LOOP_MODES = ['repeat', 'queue'] as const;
+export type PianoMelodyLoopMode = (typeof PIANO_MELODY_LOOP_MODES)[number];
+
+export const AI_PROTOCOLS = [
+  'openai',
+  'openai-responses',
+  'anthropic',
+  'gemini',
+] as const;
+export type AiProtocol = (typeof AI_PROTOCOLS)[number];
+
+export const PROXY_MODES = [
+  'direct',
+  'system',
+  'http',
+  'https',
+  'socks5',
+  'socks5h',
+] as const;
+export type ProxyMode = (typeof PROXY_MODES)[number];
+
+export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
+export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];

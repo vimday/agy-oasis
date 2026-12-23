@@ -224,25 +224,73 @@ function stageNativeBinaries() {
   return copied;
 }
 
-function assertBrowserPurity(filePath, targetName) {
+/** Minifies static (no `${`) CSS template literals inside `packages/studio-ui/src/styles*.ts`. */
+function createStaticCssMinifyPlugin() {
+  const STATIC_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]+\s*=\s*)`([^`\\]*)`/g;
+  return {
+    name: 'agy-oasis-minify-static-css',
+    setup(build) {
+      build.onLoad({ filter: /[\\/]packages[\\/]studio-ui[\\/]src[\\/]styles[^\\/]*\.ts$/ }, async (a) => {
+        const src = fs.readFileSync(a.path, 'utf8');
+        if (src.includes('${')) return undefined;
+        let changed = false;
+        let out = '';
+        let lastIndex = 0;
+        for (const m of src.matchAll(STATIC_TPL_RE)) {
+          const { code } = await esbuild.transform(m[2], { loader: 'css', minify: true, target: ['chrome126'] });
+          out += src.slice(lastIndex, m.index) + m[1] + JSON.stringify(code.trim());
+          lastIndex = m.index + m[0].length;
+          changed = true;
+        }
+        if (!changed) return undefined;
+        return { contents: out + src.slice(lastIndex), loader: 'ts', resolveDir: path.dirname(a.path) };
+      });
+    },
+  };
+}
+
+function assertBrowserPurity(filePath, targetName, metafile) {
   const text = fs.readFileSync(filePath, 'utf8');
   if (/\bfrom\s*["']node:|\brequire\s*\(\s*["']node:/.test(text)) {
     throw new Error(`Browser bundle ${targetName} leaked a node:* import`);
   }
+  if (!metafile) {
+    throw new Error(`Browser bundle ${targetName} is missing esbuild metafile for purity check`);
+  }
+  const violations = new Set();
+  const checkPath = (rawPath) => {
+    const p = String(rawPath || '').replaceAll('\\', '/');
+    if (/(?:^|\/)node_modules\/zod(?:\/|$)/.test(p) || p === 'zod' || p.startsWith('zod/')) {
+      violations.add(`zod (${p})`);
+    }
+    if (/(?:^|\/)packages\/protocol\/src\/paths\.ts$/.test(p)) {
+      violations.add(`protocol/paths.ts (${p})`);
+    }
+    if (p.startsWith('node:')) {
+      violations.add(`node builtin (${p})`);
+    }
+  };
+  for (const [inputPath, meta] of Object.entries(metafile.inputs ?? {})) {
+    checkPath(inputPath);
+    for (const imp of meta.imports ?? []) checkPath(imp.path);
+  }
+  if (violations.size > 0) {
+    throw new Error(`Browser bundle ${targetName} purity check failed: ${[...violations].join(', ')}`);
+  }
 }
 
-async function buildTarget(target, nodeAlias, browserAlias, translations) {
+async function buildTarget(target, nodeAlias, browserAlias, translations, cssMinify) {
   const entry = firstExisting(target.candidates);
   if (!entry) return { status: 'missing', name: target.name };
   ensureDir(path.dirname(target.outfile));
-  const plugins = target.config.platform === 'browser' ? [browserAlias, translations] : [nodeAlias];
+  const plugins = target.config.platform === 'browser' ? [browserAlias, translations, cssMinify] : [nodeAlias];
   const result = await esbuild.build({
     ...target.config,
     entryPoints: [entry],
     outfile: target.outfile,
     plugins,
   });
-  if (target.config.platform === 'browser') assertBrowserPurity(target.outfile, target.name);
+  if (target.config.platform === 'browser') assertBrowserPurity(target.outfile, target.name, result.metafile);
   if (target.executable) chmodExecSafe(target.outfile);
   for (const extra of target.extraCopies ?? []) {
     ensureDir(path.dirname(extra));
@@ -279,9 +327,10 @@ async function runBuild({ isWatch = false } = {}) {
   const nodeAlias = createWorkspaceAliasPlugin('node');
   const browserAlias = createWorkspaceAliasPlugin('browser');
   const translations = await browserCatalogs();
+  const cssMinify = createStaticCssMinifyPlugin();
 
   const results = await Promise.all(
-    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias, translations)),
+    BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias, translations, cssMinify)),
   );
   const built = [];
   const missing = [];

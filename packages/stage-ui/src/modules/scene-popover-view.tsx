@@ -62,7 +62,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
           title={t('oasis.action.close')} onClick={onClose}>×</button>
       </header>
 
-      <ScenePicker scene={scene} t={t} actual={adjusted ? sound : undefined} suppressed={suppressed}
+      <ScenePicker scene={scene} t={t} isDark={isDark} actual={adjusted ? sound : undefined} suppressed={suppressed}
         onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
       <ScenePopoverQuick state={state} ctx={ctx} />
       {telemetry.enabled

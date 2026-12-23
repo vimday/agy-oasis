@@ -209,16 +209,16 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(zen.telemetry.dailyGoalMinutes, 180);
     });
 
-    it('validates all 13 locales, 20 theme presets, 17 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
+    it('validates all 13 locales, 24 theme presets, 20 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
       assert.equal(protocol.LocaleCodeSchema.options.length, 13);
-      assert.equal(protocol.ThemePresetIdSchema.options.length, 20);
+      assert.equal(protocol.ThemePresetIdSchema.options.length, 24);
       assert.deepEqual(protocol.ThemePresetIdSchema.options, [
-        'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha',
+        'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
         'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
-        'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris',
+        'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
       ]);
       assert.deepEqual(protocol.PianoModeSchema.options, [
-        'off', 'melodyhop', 'band', 'caustic', 'kintsugi', 'murmur', 'celestial', 'koi', 'arcade', 'ferro', 'duel', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
+        'off', 'melodyhop', 'band', 'caustic', 'kintsugi', 'murmur', 'pendulum', 'chladni', 'origami', 'celestial', 'koi', 'arcade', 'ferro', 'duel', 'cyberrun', 'piano', 'spectrum', 'pulse', 'spacewalk', 'cyberpunk',
       ]);
       assert.equal(protocol.CurrencyCodeSchema.options.length, 16);
       assert.deepEqual(protocol.OrigamiFormSchema.options, ['cat', 'crane', 'fox']);

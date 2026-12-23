@@ -299,4 +299,11 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'Kostik Işık Tezgâhı',
   'oasis.stage.kintsugi': 'Kintsugi Altın İzi',
   'oasis.stage.murmur': 'Sığırcık Sürüsü',
+  'oasis.theme.washi': 'Washi Kâğıdı',
+  'oasis.theme.travertine': 'Traverten',
+  'oasis.theme.bordeaux': 'Bordo',
+  'oasis.theme.titanium': 'Titanyum',
+  'oasis.stage.pendulum': 'Sarkaç Dalgası',
+  'oasis.stage.chladni': 'Chladni Kumu',
+  'oasis.stage.origami': 'Kinetik Origami',
 });

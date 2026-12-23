@@ -1,5 +1,8 @@
 import type { PianoChassisTokens } from '@agy-oasis/theme-engine';
+import { DARK_PIANO_PALETTES } from './piano-palettes-dark.js';
 import type { PianoPalette } from './types.js';
+
+export { DARK_PIANO_PALETTES };
 
 export const NUM_WHITE_KEYS = 35; // 5 full octaves C2..B6
 export const NUM_SPECTRUM_BARS = 60;
@@ -21,10 +24,10 @@ export const ARPEGGIO_SCALE_OFFSETS: readonly number[] = Object.freeze([0, 1, 2,
 
 /**
  * Refined architectural frosted keybed palettes:
- * - Light themes (`mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`): frosted trays, satin ivory keys, matte graphite sharps.
- * - Dark themes (`obsidian`, `moss`, `vesper`, `carbon`, `verdigris`, ...): smoked anodized trays, low-glare ivory keys, velvety ebony sharps.
+ * - Light themes (`mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi`, `travertine`): frosted trays, satin ivory keys, matte graphite sharps.
+ * - Dark themes (`obsidian`, `moss`, `vesper`, `carbon`, `verdigris`, `bordeaux`, `titanium`, ...): smoked anodized trays, low-glare ivory keys, velvety ebony sharps.
  */
-export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
+export const LIGHT_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
   mist: {
     chassis: 'rgba(232,227,218,0.86)', cheekTop: 'rgba(220,214,204,0.92)', cheekBot: 'rgba(196,190,179,0.92)',
     rail: 'rgba(42,34,24,0.10)', pinDot: 'rgba(182,150,92,0.72)',
@@ -73,138 +76,6 @@ export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.fre
     hammerShank: 'rgba(147,161,161,0.74)', hammerRim: 'rgba(7,54,66,0.46)', hammerFelt: '#FDF6E3', hammerCore: '#268BD2',
     noteInk: '88,110,117',
   },
-  moss: {
-    chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',
-    rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(198,188,136,0.70)',
-    felt: 'rgba(146,56,62,0.42)', stringLine: '198,220,206',
-    restTop: '#D2DBD5', restMid: '#DCE5DF', restBot: '#E3ECE6', restLip: '#99A89F',
-    pressTop: '#8C9B92', pressMid: '#9EADA4', pressBot: '#AEBDB4', pressLip: '#6E7D74',
-    sideShadow: '0,0,0',
-    blackRestTop: '#161E1A', blackRestMid: '#1D2722', blackRestBot: '#101613', blackCrown: '#26332D',
-    blackPressTop: '#384A41', blackPressMid: '#496054', blackPressBot: '#24312B', blackPressCrown: '#587466',
-    hammerShank: 'rgba(162,148,120,0.74)', hammerRim: 'rgba(12,18,15,0.72)', hammerFelt: '#E2ECE5', hammerCore: '#9A3C42',
-    noteInk: '198,220,206',
-  },
-  obsidian: {
-    chassis: 'rgba(22,22,25,0.86)', cheekTop: 'rgba(34,34,39,0.92)', cheekBot: 'rgba(16,16,19,0.94)',
-    rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(208,186,138,0.70)',
-    felt: 'rgba(148,54,60,0.42)', stringLine: '214,208,198',
-    restTop: '#D6D2CA', restMid: '#DFDBD3', restBot: '#E5E1D9', restLip: '#9F9B93',
-    pressTop: '#8F8B84', pressMid: '#A29E97', pressBot: '#B2AEA6', pressLip: '#736F69',
-    sideShadow: '0,0,0',
-    blackRestTop: '#19191D', blackRestMid: '#222228', blackRestBot: '#151518', blackCrown: '#2B2B33',
-    blackPressTop: '#3E404A', blackPressMid: '#525562', blackPressBot: '#282930', blackPressCrown: '#636675',
-    hammerShank: 'rgba(170,146,116,0.74)', hammerRim: 'rgba(14,14,16,0.72)', hammerFelt: '#E6E2D8', hammerCore: '#9C3B42',
-    noteInk: '214,208,198',
-  },
-  vesper: {
-    chassis: 'rgba(18,22,32,0.86)', cheekTop: 'rgba(28,35,50,0.92)', cheekBot: 'rgba(13,16,24,0.94)',
-    rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(212,192,144,0.72)',
-    felt: 'rgba(148,58,70,0.42)', stringLine: '196,210,235',
-    restTop: '#D2D7E0', restMid: '#DCE1EB', restBot: '#E3E8F1', restLip: '#98A1B2',
-    pressTop: '#8A93A5', pressMid: '#9CA6BA', pressBot: '#ADB7CB', pressLip: '#6E7789',
-    sideShadow: '0,0,0',
-    blackRestTop: '#161A26', blackRestMid: '#202638', blackRestBot: '#12151F', blackCrown: '#2B3349',
-    blackPressTop: '#3C4763', blackPressMid: '#515F83', blackPressBot: '#272E42', blackPressCrown: '#62739E',
-    hammerShank: 'rgba(164,146,124,0.74)', hammerRim: 'rgba(12,16,24,0.74)', hammerFelt: '#E4E9F2', hammerCore: '#9E3E4E',
-    noteInk: '196,210,235',
-  },
-  spacewalk: {
-    chassis: 'rgba(10,16,30,0.88)', cheekTop: 'rgba(16,28,48,0.94)', cheekBot: 'rgba(6,11,22,0.95)',
-    rail: 'rgba(0,186,201,0.22)', pinDot: 'rgba(0,186,201,0.88)',
-    felt: 'rgba(0,186,201,0.38)', stringLine: '164,232,244',
-    restTop: '#D4E2EE', restMid: '#DFECF6', restBot: '#E8F2FA', restLip: '#8CA8BE',
-    pressTop: '#7EA5BE', pressMid: '#92B7CE', pressBot: '#A4C6DC', pressLip: '#5B8098',
-    sideShadow: '0,10,22',
-    blackRestTop: '#101B2E', blackRestMid: '#182742', blackRestBot: '#0B1322', blackCrown: '#22385C',
-    blackPressTop: '#244A66', blackPressMid: '#306488', blackPressBot: '#142C42', blackPressCrown: '#3C88AE',
-    hammerShank: 'rgba(116,198,214,0.76)', hammerRim: 'rgba(8,16,30,0.76)', hammerFelt: '#E4F4FA', hammerCore: '#00BAC9',
-    noteInk: '164,232,244',
-  },
-  cyberpunk: {
-    chassis: 'rgba(16,8,26,0.90)', cheekTop: 'rgba(28,12,44,0.94)', cheekBot: 'rgba(10,5,18,0.96)',
-    rail: 'rgba(0,240,255,0.22)', pinDot: 'rgba(255,42,133,0.90)',
-    felt: 'rgba(255,42,133,0.44)', stringLine: '0,240,255',
-    restTop: '#DCE6F2', restMid: '#E6EFFA', restBot: '#EEF5FC', restLip: '#909CB8',
-    pressTop: '#8C88BA', pressMid: '#A29CD0', pressBot: '#B4AFDF', pressLip: '#6A6596',
-    sideShadow: '12,0,22',
-    blackRestTop: '#190E2B', blackRestMid: '#24143E', blackRestBot: '#120820', blackCrown: '#381C5C',
-    blackPressTop: '#6B1C54', blackPressMid: '#8C246C', blackPressBot: '#3C0E34', blackPressCrown: '#FF2A85',
-    hammerShank: 'rgba(0,240,255,0.76)', hammerRim: 'rgba(16,8,26,0.78)', hammerFelt: '#EEF4FC', hammerCore: '#FF2A85',
-    noteInk: '0,240,255',
-  },
-  dracula: {
-    chassis: 'rgba(28,26,40,0.90)', cheekTop: 'rgba(42,38,58,0.94)', cheekBot: 'rgba(18,16,28,0.96)',
-    rail: 'rgba(189,147,249,0.22)', pinDot: 'rgba(255,121,198,0.86)',
-    felt: 'rgba(189,147,249,0.42)', stringLine: '189,147,249',
-    restTop: '#DBD8EB', restMid: '#E4E2F2', restBot: '#ECEAF7', restLip: '#9992B5',
-    pressTop: '#968DB8', pressMid: '#AAA1CC', pressBot: '#BCB4DC', pressLip: '#746B96',
-    sideShadow: '12,8,24',
-    blackRestTop: '#1F1D2E', blackRestMid: '#2C2942', blackRestBot: '#151320', blackCrown: '#403B5E',
-    blackPressTop: '#56437A', blackPressMid: '#6E569B', blackPressBot: '#34284D', blackPressCrown: '#BD93F9',
-    hammerShank: 'rgba(189,147,249,0.72)', hammerRim: 'rgba(20,18,30,0.78)', hammerFelt: '#F0EEFA', hammerCore: '#FF79C6',
-    noteInk: '189,147,249',
-  },
-  tokyonight: {
-    chassis: 'rgba(20,24,38,0.90)', cheekTop: 'rgba(30,36,56,0.94)', cheekBot: 'rgba(14,17,28,0.96)',
-    rail: 'rgba(122,162,247,0.22)', pinDot: 'rgba(125,207,255,0.86)',
-    felt: 'rgba(122,162,247,0.40)', stringLine: '122,162,247',
-    restTop: '#D4DCEF', restMid: '#DFE6F5', restBot: '#E8EEFA', restLip: '#8E9BB8',
-    pressTop: '#8898BC', pressMid: '#9CACCE', pressBot: '#AEBDDC', pressLip: '#667598',
-    sideShadow: '8,12,24',
-    blackRestTop: '#161A2B', blackRestMid: '#212740', blackRestBot: '#101320', blackCrown: '#30395C',
-    blackPressTop: '#334C7C', blackPressMid: '#4465A4', blackPressBot: '#203152', blackPressCrown: '#7AA2F7',
-    hammerShank: 'rgba(122,162,247,0.74)', hammerRim: 'rgba(14,18,30,0.78)', hammerFelt: '#EBF0FA', hammerCore: '#7DCFFF',
-    noteInk: '122,162,247',
-  },
-  nord: {
-    chassis: 'rgba(36,42,54,0.88)', cheekTop: 'rgba(48,56,72,0.94)', cheekBot: 'rgba(28,33,44,0.95)',
-    rail: 'rgba(136,192,208,0.22)', pinDot: 'rgba(136,192,208,0.84)',
-    felt: 'rgba(129,161,193,0.40)', stringLine: '136,192,208',
-    restTop: '#D8E0EA', restMid: '#E3E9F0', restBot: '#ECEFF4', restLip: '#95A2B4',
-    pressTop: '#8FA2B8', pressMid: '#A3B4C8', pressBot: '#B4C4D6', pressLip: '#6E8096',
-    sideShadow: '16,20,28',
-    blackRestTop: '#242A36', blackRestMid: '#31394A', blackRestBot: '#1B2029', blackCrown: '#434C5E',
-    blackPressTop: '#3F5A6E', blackPressMid: '#52758E', blackPressBot: '#2A3D4C', blackPressCrown: '#88C0D0',
-    hammerShank: 'rgba(136,192,208,0.72)', hammerRim: 'rgba(24,29,38,0.76)', hammerFelt: '#ECEFF4', hammerCore: '#88C0D0',
-    noteInk: '136,192,208',
-  },
-  catppuccin: {
-    chassis: 'rgba(28,26,40,0.89)', cheekTop: 'rgba(42,39,58,0.94)', cheekBot: 'rgba(20,18,30,0.95)',
-    rail: 'rgba(203,166,247,0.22)', pinDot: 'rgba(245,194,231,0.86)',
-    felt: 'rgba(203,166,247,0.40)', stringLine: '203,166,247',
-    restTop: '#DDD9EC', restMid: '#E6E2F2', restBot: '#EFEBF7', restLip: '#9A93B4',
-    pressTop: '#9B8FB8', pressMid: '#AFA3CC', pressBot: '#C0B5DC', pressLip: '#786D96',
-    sideShadow: '14,12,24',
-    blackRestTop: '#1E1E2E', blackRestMid: '#2B2B40', blackRestBot: '#151521', blackCrown: '#3E3E5A',
-    blackPressTop: '#564675', blackPressMid: '#6E5A94', blackPressBot: '#352B4A', blackPressCrown: '#CBA6F7',
-    hammerShank: 'rgba(203,166,247,0.72)', hammerRim: 'rgba(22,20,34,0.76)', hammerFelt: '#F2EEFA', hammerCore: '#F5C2E7',
-    noteInk: '203,166,247',
-  },
-  gruvbox: {
-    chassis: 'rgba(38,34,30,0.90)', cheekTop: 'rgba(54,48,42,0.94)', cheekBot: 'rgba(26,23,20,0.96)',
-    rail: 'rgba(250,189,47,0.22)', pinDot: 'rgba(250,189,47,0.86)',
-    felt: 'rgba(215,153,33,0.40)', stringLine: '250,189,47',
-    restTop: '#E4DAC4', restMid: '#ECE3CE', restBot: '#F2EBD9', restLip: '#A89B82',
-    pressTop: '#AD9E82', pressMid: '#BFB094', pressBot: '#CFC1A6', pressLip: '#867860',
-    sideShadow: '18,14,10',
-    blackRestTop: '#262320', blackRestMid: '#36312C', blackRestBot: '#1C1917', blackCrown: '#4C453E',
-    blackPressTop: '#6C5428', blackPressMid: '#8A6B32', blackPressBot: '#46361A', blackPressCrown: '#FABD2F',
-    hammerShank: 'rgba(250,189,47,0.72)', hammerRim: 'rgba(28,24,20,0.78)', hammerFelt: '#F4EEDC', hammerCore: '#FE8019',
-    noteInk: '250,189,47',
-  },
-  rosepine: {
-    chassis: 'rgba(30,27,44,0.90)', cheekTop: 'rgba(42,38,62,0.94)', cheekBot: 'rgba(21,19,32,0.96)',
-    rail: 'rgba(235,188,186,0.22)', pinDot: 'rgba(246,193,119,0.88)',
-    felt: 'rgba(235,111,146,0.42)', stringLine: '235,188,186',
-    restTop: '#E4DCD8', restMid: '#EDE6E2', restBot: '#F4EEEC', restLip: '#A89A98',
-    pressTop: '#B29AA0', pressMid: '#C4ADB2', pressBot: '#D3BEC3', pressLip: '#8A737A',
-    sideShadow: '16,12,24',
-    blackRestTop: '#211E30', blackRestMid: '#2E2A42', blackRestBot: '#171523', blackCrown: '#423C5C',
-    blackPressTop: '#6E3B50', blackPressMid: '#8C4D66', blackPressBot: '#462434', blackPressCrown: '#EBBCBA',
-    hammerShank: 'rgba(246,193,119,0.74)', hammerRim: 'rgba(24,21,36,0.78)', hammerFelt: '#F5EFEA', hammerCore: '#EB6F92',
-    noteInk: '235,188,186',
-  },
   sakura: {
     chassis: 'rgba(246,235,239,0.92)', cheekTop: 'rgba(252,244,247,0.96)', cheekBot: 'rgba(232,216,222,0.96)',
     rail: 'rgba(200,75,120,0.18)', pinDot: 'rgba(186,138,76,0.84)',
@@ -241,33 +112,40 @@ export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.fre
     hammerShank: 'rgba(114,132,102,0.72)', hammerRim: 'rgba(38,56,42,0.48)', hammerFelt: '#F6FAF2', hammerCore: '#2F744E',
     noteInk: '47,116,78',
   },
-  carbon: {
-    chassis: 'rgba(18,19,22,0.90)', cheekTop: 'rgba(28,30,34,0.95)', cheekBot: 'rgba(12,13,15,0.96)',
-    rail: 'rgba(255,116,38,0.22)', pinDot: 'rgba(255,116,38,0.88)',
-    felt: 'rgba(242,100,25,0.42)', stringLine: '236,158,112',
-    restTop: '#D8DADF', restMid: '#E2E4E8', restBot: '#EAECEF', restLip: '#989CA6',
-    pressTop: '#A48E82', pressMid: '#B89F90', pressBot: '#C8B0A2', pressLip: '#826B5E',
-    sideShadow: '0,0,0',
-    blackRestTop: '#17181C', blackRestMid: '#212329', blackRestBot: '#101114', blackCrown: '#2E3139',
-    blackPressTop: '#7C3816', blackPressMid: '#A2491B', blackPressBot: '#4E220C', blackPressCrown: '#FF7426',
-    hammerShank: 'rgba(192,148,118,0.74)', hammerRim: 'rgba(14,15,18,0.78)', hammerFelt: '#EAECEF', hammerCore: '#FF7426',
-    noteInk: '255,134,68',
+  washi: {
+    chassis: 'rgba(236,233,230,0.90)', cheekTop: 'rgba(244,241,238,0.95)', cheekBot: 'rgba(214,209,204,0.95)',
+    rail: 'rgba(170,30,34,0.14)', pinDot: 'rgba(170,30,34,0.78)',
+    felt: 'rgba(170,30,34,0.32)', stringLine: '62,54,50',
+    restTop: '#FEFDFB', restMid: '#F8F6F2', restBot: '#EFECE6', restLip: '#CFCAC2',
+    pressTop: '#E6D6D4', pressMid: '#DABEC0', pressBot: '#CEACAE', pressLip: '#AC888A',
+    sideShadow: '46,38,34',
+    blackRestTop: '#2A2726', blackRestMid: '#201E1D', blackRestBot: '#161414', blackCrown: '#3B3735',
+    blackPressTop: '#7E181B', blackPressMid: '#961B1F', blackPressBot: '#5A1012', blackPressCrown: '#AA1E22',
+    hammerShank: 'rgba(130,114,104,0.72)', hammerRim: 'rgba(42,39,38,0.48)', hammerFelt: '#FAF8F4', hammerCore: '#AA1E22',
+    noteInk: '170,30,34',
   },
-  verdigris: {
-    chassis: 'rgba(14,29,36,0.90)', cheekTop: 'rgba(21,42,52,0.95)', cheekBot: 'rgba(9,20,26,0.96)',
-    rail: 'rgba(224,152,86,0.22)', pinDot: 'rgba(224,152,86,0.86)',
-    felt: 'rgba(208,132,68,0.40)', stringLine: '184,218,224',
-    restTop: '#D3E0E2', restMid: '#DEE9EB', restBot: '#E8F1F2', restLip: '#8FA6AA',
-    pressTop: '#9BA49A', pressMid: '#B0B6A8', pressBot: '#C2C6B8', pressLip: '#768076',
-    sideShadow: '4,14,18',
-    blackRestTop: '#13262F', blackRestMid: '#1B3541', blackRestBot: '#0C1A21', blackCrown: '#284A5A',
-    blackPressTop: '#6B4A28', blackPressMid: '#8B6034', blackPressBot: '#442E18', blackPressCrown: '#E09856',
-    hammerShank: 'rgba(206,158,108,0.74)', hammerRim: 'rgba(10,22,28,0.78)', hammerFelt: '#E6F0F1', hammerCore: '#E09856',
-    noteInk: '224,162,102',
+  travertine: {
+    chassis: 'rgba(226,224,217,0.92)', cheekTop: 'rgba(235,233,226,0.96)', cheekBot: 'rgba(202,199,190,0.96)',
+    rail: 'rgba(133,79,0,0.14)', pinDot: 'rgba(164,104,16,0.82)',
+    felt: 'rgba(133,79,0,0.30)', stringLine: '74,68,58',
+    restTop: '#FBF9F4', restMid: '#F3F0E8', restBot: '#E8E4D9', restLip: '#C7C2B4',
+    pressTop: '#E1D8C6', pressMid: '#D4C8B2', pressBot: '#C6B89E', pressLip: '#A6977C',
+    sideShadow: '50,48,44',
+    blackRestTop: '#32302C', blackRestMid: '#262421', blackRestBot: '#1B1917', blackCrown: '#43403A',
+    blackPressTop: '#633B00', blackPressMid: '#784700', blackPressBot: '#462900', blackPressCrown: '#854F00',
+    hammerShank: 'rgba(134,116,90,0.72)', hammerRim: 'rgba(50,48,44,0.48)', hammerFelt: '#F6F3EC', hammerCore: '#854F00',
+    noteInk: '133,79,0',
   },
 });
 
-const LIGHT_PIANO_THEMES = new Set(['mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha']);
+export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
+  ...LIGHT_PIANO_PALETTES,
+  ...DARK_PIANO_PALETTES,
+});
+
+const LIGHT_PIANO_THEMES = new Set([
+  'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+]);
 
 export function resolvePianoPalette(themeSlug: string, isDark: boolean): PianoPalette {
   const hit = PIANO_PALETTES[themeSlug];

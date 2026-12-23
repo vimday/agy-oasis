@@ -56,8 +56,8 @@ export function TodayUsage({ snapshot, model, onModel, t }: {
                 onClick={() => onModel(model === m.key ? '' : m.key)}>
                 <span class="oasis-truncate">{m.key}</span>
                 <span class="oasis-bar"><span style={{ width: fraction * 100 + '%', background: color }} /></span>
-                <span>{formatCompactTokens(tokens(m))}</span>
-                <span>{total ? Math.round(fraction * 100) + '%' : '—'}</span>
+                <span class="oasis-mono">{formatCompactTokens(tokens(m))}</span>
+                <span class="oasis-mono oasis-model-pct">{total ? Math.round(fraction * 100) + '%' : '—'}</span>
               </button>;
             })}
           </div>
@@ -90,8 +90,8 @@ export function TodayUsage({ snapshot, model, onModel, t }: {
         </div>
         <div class="oasis-day-detail">
           <div class="oasis-day-selection" aria-live="polite">
-            <time dateTime={current.date}>{current.date}</time>
-            <span class="oasis-muted">{duration(current.focusMinutes)} · {current.turns} {t('oasis.time.turnsUnit')}</span>
+            <time class="oasis-mono" dateTime={current.date}>{current.date}</time>
+            <span class="oasis-muted oasis-mono">{duration(current.focusMinutes)} · {current.turns} {t('oasis.time.turnsUnit')}</span>
           </div>
           <FocusPostcard date={current.date} turns={current.turns} focusMinutes={current.focusMinutes} t={t} />
         </div>

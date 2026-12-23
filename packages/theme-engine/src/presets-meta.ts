@@ -1,9 +1,9 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha',
+  'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
-  'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris',
+  'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
 
 type PresetSeedInput = Omit<OklchThemeSeed, 'mode' | 'radiusScale' | 'fontWeightScale'>;
@@ -38,6 +38,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 235, surfaceChroma: 0.005, baseL: 0.970, stepDeltaL: 0.024, accentHue: 262, accentChroma: 0.175, warmth: -0.06, contrast: 1.04 }),
   makePreset('matcha', 'Matcha', '宇治茶笺', 'Kyoto Uji matcha studio paper with botanical emerald ink accents.', 'light', 'matcha-studio',
     { surfaceHue: 132, surfaceChroma: 0.014, baseL: 0.956, stepDeltaL: 0.025, accentHue: 146, accentChroma: 0.120, warmth: 0.08, contrast: 1.04 }),
+  makePreset('washi', 'Washi', '朱印和纸', 'Crisp Kyoto kozo calligraphy paper with hanko cinnabar seal-red accents.', 'light', 'washi-cinnabar',
+    { surfaceHue: 82, surfaceChroma: 0.005, baseL: 0.965, stepDeltaL: 0.025, accentHue: 26, accentChroma: 0.175, warmth: 0.04, contrast: 1.06 }),
+  makePreset('travertine', 'Travertine', '暖灰洞石', 'Matte architectural limestone studio surfaces with Dieter Rams burnished ochre accents.', 'light', 'travertine-ochre',
+    { surfaceHue: 90, surfaceChroma: 0.008, baseL: 0.936, stepDeltaL: 0.026, accentHue: 66, accentChroma: 0.155, warmth: 0.10, contrast: 1.06 }),
   makePreset('moss', 'Moss', '松针暗绿', 'Deep pine-needle botanical dark surfaces with serene jade highlights.', 'dark', 'forest-jade',
     { surfaceHue: 158, surfaceChroma: 0.018, baseL: 0.196, stepDeltaL: 0.032, accentHue: 154, accentChroma: 0.125, warmth: 0.0, contrast: 1.0 }),
   makePreset('obsidian', 'Obsidian', '曜石暗夜', 'Warm volcanic stone charcoal with restrained iris illumination.', 'dark', 'obsidian-iris',
@@ -64,6 +68,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 245, surfaceChroma: 0.004, baseL: 0.155, stepDeltaL: 0.032, accentHue: 38, accentChroma: 0.185, warmth: 0.0, contrast: 1.06 }),
   makePreset('verdigris', 'Verdigris', '黛青古铜', 'Abyssal petrol-verdigris dial surfaces with burnished copper-bronze accents.', 'dark', 'verdigris-copper',
     { surfaceHue: 206, surfaceChroma: 0.021, baseL: 0.182, stepDeltaL: 0.031, accentHue: 60, accentChroma: 0.148, warmth: 0.04, contrast: 1.04 }),
+  makePreset('bordeaux', 'Bordeaux', '勃艮第绒', 'Deep velvet oxblood-burgundy surfaces with luminous Parisian champagne-gold accents.', 'dark', 'bordeaux-champagne',
+    { surfaceHue: 10, surfaceChroma: 0.024, baseL: 0.160, stepDeltaL: 0.032, accentHue: 86, accentChroma: 0.116, warmth: 0.10, contrast: 1.05 }),
+  makePreset('titanium', 'Titanium', '冷钛银幕', 'Zero-cast anodized brushed titanium surfaces with restrained glacial platinum-silver accents.', 'dark', 'titanium-platinum',
+    { surfaceHue: 232, surfaceChroma: 0.003, baseL: 0.164, stepDeltaL: 0.032, accentHue: 214, accentChroma: 0.044, warmth: -0.04, contrast: 1.05 }),
 ]);
 
 export const THEME_PRESET_MAP: Readonly<Record<ThemePresetId, ThemePreset>> = Object.freeze(

@@ -156,9 +156,11 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
             ? <span class="oasis-muted">{t('oasis.studio.quotaEmpty')}</span>
             : rows.map((row) => (
               <div class="oasis-quota-row" key={row.label}>
-                <i aria-hidden="true" style={{ background: quotaToneColor(row.value, row.color) }} />
-                <span>{row.label}</span>
-                <strong>{pct(row.value)}</strong>
+                <div class="oasis-quota-top">
+                  <i aria-hidden="true" style={{ background: quotaToneColor(row.value, row.color) }} />
+                  <span>{row.label}</span>
+                  <strong class="oasis-mono">{pct(row.value)}</strong>
+                </div>
                 {row.value !== null && resetLabel(row.bucket)}
               </div>
             ))}

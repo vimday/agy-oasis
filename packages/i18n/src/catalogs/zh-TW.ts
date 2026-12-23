@@ -101,7 +101,14 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = /* @__PURE
     'oasis.theme.verdigris': '黛青古銅',
     'oasis.stage.caustic': '光學焦散織機',
     'oasis.stage.kintsugi': '金繕流金裂紋',
-    'oasis.stage.murmur': '暮光椋鳥群舞'
+    'oasis.stage.murmur': '暮光椋鳥群舞',
+    'oasis.theme.washi': '朱印和紙',
+    'oasis.theme.travertine': '暖灰洞石',
+    'oasis.theme.bordeaux': '勃艮第絨',
+    'oasis.theme.titanium': '冷鈦銀幕',
+    'oasis.stage.pendulum': '共振單擺',
+    'oasis.stage.chladni': '克拉尼沙圖',
+    'oasis.stage.origami': '摺紙波紋'
   }
 );
 

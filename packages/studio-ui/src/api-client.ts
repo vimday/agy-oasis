@@ -1,5 +1,5 @@
 import {
-  CURRENCY_META, CurrencyCodeSchema, OASIS_PROTOCOL_VERSION, SCENE_PRESET_PATCHES,
+  CURRENCY_CODES, CURRENCY_META, OASIS_PROTOCOL_VERSION, SCENE_PRESET_PATCHES,
   type DiagnosticCategory,
   type DiagnosticsSnapshot,
 } from '@agy-oasis/protocol/browser';
@@ -13,7 +13,7 @@ import {
 } from './transport.js';
 import type { RuleEntry, ScenePreset, StudioSnapshot, ThemeParams } from './types.js';
 
-export const CURRENCIES = CurrencyCodeSchema.options;
+export const CURRENCIES = CURRENCY_CODES;
 
 export function createDefaultSnapshot(): StudioSnapshot {
   return {
@@ -250,99 +250,4 @@ export function getStudioTransport(): StudioTransport {
 
 export const studioApi: StudioTransport = createStudioApiProxy(getStudioTransport);
 
-/**
- * Streams live diffs via SSE when available, and automatically detects stubbed `EventSource`
- * inside Antigravity's `blob:` SafeContentFrame (falling back cleanly to 3s visible `sidecar.fetch` polling).
- */
-export function subscribeStudioStream(
-  onPatch: (patch: Partial<StudioSnapshot>) => void,
-  onStatus?: (connected: boolean) => void,
-): () => void {
-  if (typeof window === 'undefined') return () => {};
-  let es: EventSource | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let sseUpgradeTimer: ReturnType<typeof setTimeout> | null = null;
-  let retryDelayMs = 1000;
-  let disposed = false;
-  let epoch = 0;
-  let startup: ReturnType<typeof setTimeout> | undefined;
-
-  const isStubbedOrigin = () => typeof EventSource === 'undefined' || window.location?.protocol === 'blob:';
-  const stopPolling = () => {
-    epoch++;
-    if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
-    if (sseUpgradeTimer !== null) { clearTimeout(sseUpgradeTimer); sseUpgradeTimer = null; }
-  };
-  const closeSse = () => {
-    clearTimeout(startup);
-    if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
-    if (es) { es.close(); es = null; }
-  };
-
-  const startPolling = (allowSseRecovery = true) => {
-    if (disposed || pollTimer !== null) return;
-    closeSse();
-    const generation = ++epoch;
-    let pending = false;
-    const tick = () => {
-      if (disposed || document.hidden || pending) return;
-      pending = true;
-      void fetchStudioSnapshot()
-        .then((snap) => { if (!disposed && generation === epoch) { onStatus?.(true); onPatch(snap); } })
-        .catch(() => { if (!disposed && generation === epoch) onStatus?.(false); })
-        .finally(() => { pending = false; });
-    };
-    tick();
-    pollTimer = setInterval(tick, 3000);
-    if (allowSseRecovery && !isStubbedOrigin()) {
-      sseUpgradeTimer = setTimeout(() => {
-        sseUpgradeTimer = null;
-        if (disposed || document.hidden) return;
-        retryDelayMs = 1000; stopPolling(); connect();
-      }, 30_000);
-    }
-  };
-
-  const connect = () => {
-    if (disposed || document.hidden) return;
-    if (isStubbedOrigin()) { startPolling(false); return; }
-    closeSse();
-    try { es = new EventSource(buildAuthedUrl('/api/events')); } catch { startPolling(true); return; }
-    if (es.readyState === 2) { startPolling(false); return; }
-    // Some embedded hosts expose an EventSource stub that never emits an init frame.
-    const stream = es;
-    startup = setTimeout(() => { if (es === stream) startPolling(true); }, 3500);
-    es.onmessage = (evt) => {
-      if (es !== stream || disposed) return;
-      try {
-        const msg = JSON.parse(evt.data) as { payload?: Partial<StudioSnapshot> };
-        if (msg.payload) { clearTimeout(startup); retryDelayMs = 1000; onStatus?.(true); onPatch(msg.payload); }
-      } catch {}
-    };
-    es.onerror = () => {
-      if (es !== stream) return;
-      closeSse();
-      if (disposed || document.hidden) return;
-      if (retryDelayMs >= 4000) { startPolling(true); return; }
-      onStatus?.(false);
-      retryTimer = setTimeout(() => { retryTimer = null; connect(); }, retryDelayMs);
-      retryDelayMs = Math.min(15_000, retryDelayMs * 2);
-    };
-  };
-
-  const onVis = () => {
-    if (document.hidden) { closeSse(); stopPolling(); }
-    else { retryDelayMs = 1000; stopPolling(); connect(); }
-  };
-
-  document.addEventListener('visibilitychange', onVis);
-  connect();
-
-  return () => {
-    disposed = true;
-    document.removeEventListener('visibilitychange', onVis);
-    closeSse();
-    stopPolling();
-  };
-}
+export { subscribeStudioStream } from './studio-stream.js';

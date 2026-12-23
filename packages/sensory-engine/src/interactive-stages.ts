@@ -1,6 +1,8 @@
 /**
- * Shared contract & registry for the 7 sculptural interactive visualizers:
- * `celestial`, `koi`, `arcade`, `ferro`, `caustic` (Caustic Loom), `kintsugi` (Kintsugi Seam), `murmur` (Starling Murmuration).
+ * Shared contract & registry for the 10 sculptural interactive visualizers:
+ * `celestial`, `koi`, `arcade`, `ferro`, `caustic` (Caustic Loom), `kintsugi` (Kintsugi Seam),
+ * `murmur` (Starling Murmuration), `pendulum` (Pendulum Wave), `chladni` (Chladni Sand),
+ * and `origami` (Kinetic Origami).
  * All render strictly borderless on transparent 56px Canvas 2D (0 roundRect, 0 clip, 0% idle CPU).
  */
 import type { VisualizerMode, VisualizerPulseEvent } from './types.js';
@@ -11,9 +13,14 @@ import { FerroStage } from './ferro-stage.js';
 import { CausticStage } from './caustic-stage.js';
 import { KintsugiStage } from './kintsugi-stage.js';
 import { MurmurStage } from './murmur-stage.js';
+import { PendulumStage } from './pendulum-stage.js';
+import { ChladniStage } from './chladni-stage.js';
+import { OrigamiStage } from './origami-stage.js';
 
 export const EXTRA_STAGE_HEIGHT = 56;
-export const EXTRA_STAGE_IDS = ['celestial', 'koi', 'arcade', 'ferro', 'caustic', 'kintsugi', 'murmur'] as const;
+export const EXTRA_STAGE_IDS = [
+  'celestial', 'koi', 'arcade', 'ferro', 'caustic', 'kintsugi', 'murmur', 'pendulum', 'chladni', 'origami',
+] as const;
 export type ExtraStageId = (typeof EXTRA_STAGE_IDS)[number];
 
 export interface StagePointerHit {
@@ -37,7 +44,8 @@ export interface InteractiveStageEngine {
 
 export function isExtraStageMode(mode: VisualizerMode): mode is ExtraStageId {
   return mode === 'celestial' || mode === 'koi' || mode === 'arcade' || mode === 'ferro'
-    || mode === 'caustic' || mode === 'kintsugi' || mode === 'murmur';
+    || mode === 'caustic' || mode === 'kintsugi' || mode === 'murmur'
+    || mode === 'pendulum' || mode === 'chladni' || mode === 'origami';
 }
 
 export function createExtraStages(): Record<ExtraStageId, InteractiveStageEngine> {
@@ -49,5 +57,8 @@ export function createExtraStages(): Record<ExtraStageId, InteractiveStageEngine
     caustic: new CausticStage(),
     kintsugi: new KintsugiStage(),
     murmur: new MurmurStage(),
+    pendulum: new PendulumStage(),
+    chladni: new ChladniStage(),
+    origami: new OrigamiStage(),
   };
 }

@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.2.0 (2026-12-23)
+
+## English
+
+### Atelier Monolith Dual-Polarity Aesthetic Redesign
+- **Dual-Polarity Braun / Teenage Engineering Mode Cards:** Upgraded `sceneArt(scene, 'dark' | 'light')` across Full Studio and Quick Controls so Light mode renders warm matte ceramic & brushed aluminum instrument plates while Dark mode renders machined obsidian plates — eliminating dark-brick light-mode clashes and duplicated crosshair HUD clichés.
+- **Monolith Dashboard Chrome & Telemetry Deck:** Removed global `.oasis-shell * { overflow-wrap: anywhere }` to eliminate mid-word breaks across all segmented controls; added frosted translucent `.oasis-header` (`backdrop-filter: blur(12px)`) to eliminate scroll clipping; added machined left-edge rail detents and physical `/` search keycap; unified the 4 floating Usage KPI boxes into a single 4-bay hairline-partitioned telemetry deck; upgraded Market Pulse pinned items to a crisp `2px` left accent rail; transformed Companion tiles into grounded specimen pads with floor shadow & active LED; and refined Quick Controls with recessed sub-trays & `4px` calibrated quota bars.
+
+### 3 New 2026 Kinetic Visualizers (20 Total)
+- **Pendulum Wave (`pendulum`):** 21 harmonic suspension filaments forming a tranquil catenary arch at `0 fps` rest and braided phase-aliasing traveling waves on typing, with counter-propagating mallet solitons on click.
+- **Chladni Sand (`chladni`):** 160 crystalline mineral grains steered by real analytical 2D standing-wave gradients across an 8-mode panoramic eigenmode bank, with bowed-violin antinode resonance on click.
+- **Kinetic Origami (`origami`):** Real 3D-shaded Miura-Ori architectural tessellation ribbon (32 facets with Lambertian directional lighting — porcelain in Light, brushed titanium-obsidian in Dark) and accordion crease waves.
+- Softened `murmur` Light-mode swifts into graceful slate & accent calligraphy strokes.
+
+### 4 Curated New OKLCH Themes (24 Total — 9 Light, 15 Dark)
+- **Washi (`washi`, Light):** Kyoto kozo calligraphy paper with hanko cinnabar seal-red (`16.0:1` AAA).
+- **Travertine (`travertine`, Light):** Dieter Rams matte architectural limestone with burnished ochre (`14.8:1` AAA).
+- **Bordeaux (`bordeaux`, Dark):** Deep velvet oxblood-burgundy with Parisian champagne gold (`16.6:1` AAA across all tiers).
+- **Titanium (`titanium`, Dark):** Zero-cast anodized brushed titanium with glacial platinum-silver (`16.5:1` AAA across all tiers).
+- Refactored `piano-palettes.ts` + `piano-palettes-dark.ts` for all 24 Grand Piano keybeds and full 13-locale i18n parity.
+
+### Zero-Zod Browser Architecture & Self-Updater Hardening
+- **Zero-Zod Browser Bundles (`-31.3 KB` `stage-ui.js` → `1170.1 KB`, `-35.8 KB` `studio-ui.js` → `798.1 KB`):** Split pure Zod-free protocol helpers (`constants`, `config-values`, `config-defaults`, `market-helpers`) for browser bundles, added static CSS minification for `studio-ui/styles*.ts`, and enforced a permanent esbuild metafile Browser Purity Gate blocking `zod`, `paths.ts`, or `node:*` from browser targets.
+- **Hotspot Refactors:** Decoupled `overview-panel.tsx` (350→132 LOC), `stage-rpc-transport.ts` (349→201 LOC), and `api-client.ts` (348→253 LOC); all 415 TS/TSX modules strictly `<= 349 LOC`.
+- **Self-Updater Hardening:** Fixed concurrent `stable`/`beta` check coalescing, preserved active `downloading` install phase on check resolution, added post-redirect URL allowlist verification & pre-buffer `content-length` cap, hardened symlink ownership checks & non-Oasis directory refusal, and eliminated duplicate GitHub API fetches on `agy-oasis update`.
+
+## 简体中文
+
+### 「Atelier Monolith」双极性精密仪器美学重塑
+- **浅/深双极性模式卡片：** `sceneArt(scene, 'dark' | 'light')` 全面联动 Full Studio 与 Quick Controls，浅色呈现 Dieter Rams / Braun 哑光陶瓷与拉丝铝面板，深色呈现阳极氧化碳石墨仪器面板，彻底告别浅色模式贴黑块与重复准星。
+- **Dashboard 与浮层精密化：** 清除全局 `overflow-wrap: anywhere` 杜绝分段按钮断词；顶栏加入毛玻璃渐隐消除滚动硬切；将 4 张割裂 KPI 浮卡整合为单帧 4 舱细线遥测台；Market Pulse 置顶升级为 `2px` 左侧强调轨道；Companion 升级为带落地投影与状态 LED 的展示垫；Quick Controls 新增凹槽分区与 `4px` 校准配额条。
+
+### 新增 3 款 2026 物理交互可视化模式（共 20 款）
+- **共振单摆（`pendulum`）：** 21 枚谐频单摆悬链，静息呈悬链拱，打字激发双螺旋行波，点击触发相向孤立波。
+- **克拉尼沙图（`chladni`）：** 160 粒晶体沙粒沿 2D 驻波本征函数解析梯度实时聚合成几何共振纹。
+- **折纸波纹（`origami`）：** 真 3D 法向量着色的三浦折叠（Miura-Ori）建筑折纸带，随打字与 AI 流展开折痕波纹；同时柔化 `murmur` 浅色模式书法翼姿。
+
+### 新增 4 款典藏 OKLCH 主题（共 24 款：9 浅 / 15 深）
+- **朱印和纸（`washi` · 浅）**、**暖灰洞石（`travertine` · 浅）**、**勃艮第绒（`bordeaux` · 深，全项 AAA）**、**冷钛银幕（`titanium` · 深，全项 AAA）**，同步拆分并补齐 24 套三角钢琴配色、25 个 CLI 导出主题与全部 13 种语言。
+
+### 零 Zod 浏览器架构与自更新器加固
+- **浏览器零 Zod 瘦身：** 将 `zod/v3` 彻底移出浏览器构建并压缩静态 CSS，新增 3 款可视化 + 4 套主题后 `stage-ui.js` 反降 **-31.3 KB**（`1170.1 KB`）、`studio-ui.js` 反降 **-35.8 KB**（`798.1 KB`），并内置构建期元文件纯净门禁。
+- **工程与自更新加固：** 解耦 `overview-panel`、`stage-rpc-transport`、`api-client` 三大热点模块（全仓 415 个文件最高 `349 LOC`），修复自更新器并发通道合并、下载态防覆盖、重定向终址白名单校验与 CLI 重复拉取等 6 项边界问题（**460/460** 测试全过）。
+
+---
+
 ## 1.1.0 (2026-12-23)
 
 ## English

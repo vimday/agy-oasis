@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { gunzipSync } from 'node:zlib';
-import { isValidPluginVersion, OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, type OasisPaths } from '@agy-oasis/protocol';
+import { isValidPluginVersion, OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
 import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateInstallPhase } from './update-checker.js';
 
 const MAX_BUNDLE_DOWNLOAD_BYTES = 48 * 1024 * 1024;
@@ -16,26 +16,13 @@ const REQUIRED_RELEASE_FILES = [
 ];
 
 export interface DecodedReleaseFile {
-  path: string;
-  sha256: string;
-  executable?: boolean;
-  bytes: Buffer;
+  path: string; sha256: string; executable?: boolean; bytes: Buffer;
 }
-
 export interface DecodedReleaseBundle {
-  format: 1;
-  id: 'agy-oasis';
-  version: string;
-  platform: string;
-  files: DecodedReleaseFile[];
+  format: 1; id: 'agy-oasis'; version: string; platform: string; files: DecodedReleaseFile[];
 }
-
 export interface ApplyUpdateResult {
-  ok: boolean;
-  status: UpdateInstallPhase;
-  targetVersion?: string;
-  message?: string;
-  error?: string;
+  ok: boolean; status: UpdateInstallPhase; targetVersion?: string; message?: string; error?: string;
 }
 
 const sha256Hex = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex');
@@ -67,16 +54,10 @@ function isSafeRelPath(rel: string): boolean {
 }
 
 export function validateAndDecodeReleaseBundle(
-  gzBytes: Buffer,
-  expectedArchiveSha256: string,
-  expectedVersion?: string,
+  gzBytes: Buffer, expectedArchiveSha256: string, expectedVersion?: string,
 ): DecodedReleaseBundle {
-  if (gzBytes.byteLength === 0 || gzBytes.byteLength > MAX_BUNDLE_DOWNLOAD_BYTES) {
-    throw new Error('Release archive size out of bounds');
-  }
-  if (!timingSafeHexEqual(sha256Hex(gzBytes), expectedArchiveSha256)) {
-    throw new Error('Release archive SHA-256 checksum mismatch');
-  }
+  if (gzBytes.byteLength === 0 || gzBytes.byteLength > MAX_BUNDLE_DOWNLOAD_BYTES) throw new Error('Release archive size out of bounds');
+  if (!timingSafeHexEqual(sha256Hex(gzBytes), expectedArchiveSha256)) throw new Error('Release archive SHA-256 checksum mismatch');
   const raw = JSON.parse(gunzipSync(gzBytes, { maxOutputLength: MAX_BUNDLE_UNZIPPED_BYTES }).toString('utf8')) as {
     format?: number; id?: string; version?: string; platform?: string;
     files?: Array<{ path?: string; sha256?: string; executable?: boolean; data?: string }>;
@@ -84,9 +65,7 @@ export function validateAndDecodeReleaseBundle(
   if (raw?.format !== 1 || raw.id !== OASIS_PLUGIN_NAME || !isValidPluginVersion(raw.version) || !Array.isArray(raw.files) || raw.files.length > 2000) {
     throw new Error('Invalid release bundle envelope');
   }
-  if (expectedVersion && raw.version !== expectedVersion) {
-    throw new Error(`Release version mismatch: expected ${expectedVersion}, got ${raw.version}`);
-  }
+  if (expectedVersion && raw.version !== expectedVersion) throw new Error(`Release version mismatch: expected ${expectedVersion}, got ${raw.version}`);
   const files: DecodedReleaseFile[] = [];
   const seen = new Set<string>();
   const dirs = new Set<string>();
@@ -178,6 +157,26 @@ function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): vo
   }
 }
 
+function assertSafePluginDir(pluginDir: string): void {
+  const existing = fs.lstatSync(pluginDir, { throwIfNoEntry: false });
+  if (!existing) return;
+  if (!existing.isDirectory()) throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`);
+  if (fs.readdirSync(pluginDir).length === 0) return;
+  let name: unknown;
+  try { name = (JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { name?: unknown })?.name; }
+  catch { throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`); }
+  if (name !== OASIS_PLUGIN_NAME) throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`);
+}
+
+function resolveSwapSleepMs(explicit: number | undefined, envVal: string | undefined): number {
+  if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit >= 0) return explicit;
+  const fallback = process.platform === 'win32' ? 1500 : 1200;
+  const trimmed = envVal?.trim();
+  if (!trimmed) return fallback;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): void {
   const win = process.platform === 'win32';
   const userHome = path.resolve(env.HOME || env.USERPROFILE || homedir());
@@ -187,9 +186,16 @@ function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): void {
   const runtime = path.isAbsolute(process.argv0) ? process.argv0 : process.execPath;
   try {
     const existing = fs.lstatSync(wrapper, { throwIfNoEntry: false });
-    if (existing && !existing.isSymbolicLink() && existing.isFile()) {
-      const txt = fs.readFileSync(wrapper, 'utf8');
-      if (!/[\\/]dist[\\/]agy-oasis\.mjs/.test(txt)) return;
+    if (existing) {
+      if (existing.isSymbolicLink()) {
+        const target = path.resolve(path.dirname(wrapper), fs.readlinkSync(wrapper)).replaceAll('\\', '/');
+        const normPlugin = path.resolve(pluginDir).replaceAll('\\', '/');
+        const okLink = target === cliPath.replaceAll('\\', '/') || target.startsWith(`${normPlugin}/`) ||
+          new RegExp(`/${OASIS_PLUGIN_NAME}/dist/agy-oasis\\.mjs$`).test(target);
+        if (!okLink) return;
+      } else if (existing.isFile()) {
+        if (!/[\\/]dist[\\/]agy-oasis\.mjs/.test(fs.readFileSync(wrapper, 'utf8'))) return;
+      } else { return; }
     }
     fs.mkdirSync(binDir, { recursive: true });
     const cmd = `${quoteShellPath(runtime, win)} ${quoteShellPath(cliPath, win)}`;
@@ -201,15 +207,9 @@ function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): void {
 }
 
 export async function applyPluginUpdate(opts: {
-  paths: OasisPaths;
-  env?: NodeJS.ProcessEnv;
-  updateService: OasisUpdateService;
-  fetchFn?: UpdateFetchFn;
-  expectedVersion?: string;
-  bundleUrl?: string;
-  sha256?: string;
-  swapSleepMs?: number;
-  scheduleRestart?: () => void;
+  paths: OasisPaths; env?: NodeJS.ProcessEnv; updateService: OasisUpdateService; fetchFn?: UpdateFetchFn;
+  channel?: UpdateChannel; expectedVersion?: string; bundleUrl?: string; sha256?: string; sha256Url?: string;
+  swapSleepMs?: number; scheduleRestart?: () => void;
 }): Promise<ApplyUpdateResult> {
   const env = opts.env ?? process.env;
   const fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
@@ -222,38 +222,39 @@ export async function applyPluginUpdate(opts: {
   let targetVersion = opts.expectedVersion;
   try {
     releaseLock = acquireUpdateLock(lockPath);
-    const existing = fs.lstatSync(pluginDir, { throwIfNoEntry: false });
-    if (existing && (!existing.isDirectory() || (fs.readdirSync(pluginDir).length > 0 && (JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { name?: string }).name !== OASIS_PLUGIN_NAME))) {
-      throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`);
-    }
+    assertSafePluginDir(pluginDir);
 
     let bundleUrl = opts.bundleUrl;
     let expectedSha = opts.sha256;
-    let sha256Url: string | undefined;
-    if (!bundleUrl || !expectedSha) {
-      const checked = await opts.updateService.check({ force: true, channel: opts.updateService.getState().channel });
+    let sha256Url = opts.sha256Url;
+    if (!bundleUrl || (!expectedSha && !sha256Url)) {
+      const checked = await opts.updateService.check({ force: true, channel: opts.channel ?? opts.updateService.getState().channel });
       if (!checked.updateAvailable || !checked.bundleUrl || !checked.sha256Url) {
         return { ok: false, status: 'idle', error: checked.updateAvailable ? 'Release has no auto-update bundle; please update manually.' : 'Already up to date.' };
       }
       targetVersion = targetVersion || checked.latestVersion || undefined;
       bundleUrl = bundleUrl || checked.bundleUrl;
-      sha256Url = checked.sha256Url;
+      sha256Url = sha256Url || checked.sha256Url;
     }
-    if (!isAllowedGitHubDownloadUrl(bundleUrl, opts.updateService.repo)) {
-      throw new Error('Blocked untrusted update download URL');
-    }
+    if (!isAllowedGitHubDownloadUrl(bundleUrl, opts.updateService.repo)) throw new Error('Blocked untrusted update download URL');
 
     opts.updateService.setInstallPhase('downloading', targetVersion);
     if (!expectedSha && sha256Url) {
       if (!isAllowedGitHubDownloadUrl(sha256Url, opts.updateService.repo)) throw new Error('Blocked untrusted checksum URL');
       const shaRes = await fetchFn(sha256Url, { method: 'GET', timeoutMs: 20_000, signal: AbortSignal.timeout(20_000) });
+      if (shaRes.url && !isAllowedGitHubDownloadUrl(shaRes.url, opts.updateService.repo)) throw new Error('Blocked untrusted redirected checksum URL');
       if (!shaRes.ok) throw new Error(`Failed to fetch release checksum (HTTP ${shaRes.status})`);
       expectedSha = parseSha256Checksum(await shaRes.text(), path.basename(new URL(bundleUrl).pathname)) ?? undefined;
       if (!expectedSha) throw new Error('Invalid SHA-256 checksum file');
     }
 
     const binRes = await fetchFn(bundleUrl, { method: 'GET', timeoutMs: 90_000, signal: AbortSignal.timeout(90_000) });
+    if (binRes.url && !isAllowedGitHubDownloadUrl(binRes.url, opts.updateService.repo)) throw new Error('Blocked untrusted redirected download URL');
     if (!binRes.ok) throw new Error(`Failed to download update bundle (HTTP ${binRes.status})`);
+    const rawLen = binRes.headers?.get?.('content-length')?.trim();
+    if (rawLen && Number.isFinite(Number(rawLen)) && Number(rawLen) > MAX_BUNDLE_DOWNLOAD_BYTES) {
+      throw new Error('Release archive size out of bounds');
+    }
     const gzBytes = Buffer.from(await binRes.arrayBuffer());
 
     opts.updateService.setInstallPhase('verifying', targetVersion);
@@ -266,11 +267,10 @@ export async function applyPluginUpdate(opts: {
     const stagingBase = path.join(opts.paths.oasisHome, 'staging');
     fs.mkdirSync(stagingBase, { recursive: true, mode: 0o700 });
     const sameVol = fs.statSync(stagingBase).dev === fs.statSync(pluginsParent).dev;
-    const txParent = sameVol ? stagingBase : path.dirname(pluginsParent);
-    const txRoot = fs.mkdtempSync(path.join(txParent, '.agy-oasis-upd-'));
+    const txRoot = fs.mkdtempSync(path.join(sameVol ? stagingBase : path.dirname(pluginsParent), '.agy-oasis-upd-'));
     const stageDir = path.join(txRoot, OASIS_PLUGIN_NAME);
     const backupDir = path.join(txRoot, 'previous');
-    const swapSleepMs = opts.swapSleepMs ?? Number(env.AGY_OASIS_SWAP_SLEEP_MS ?? (process.platform === 'win32' ? 1500 : 1200));
+    const swapSleepMs = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
 
     let committed = false;
     try {
@@ -289,9 +289,7 @@ export async function applyPluginUpdate(opts: {
       }
       refreshCliLauncher(pluginDir, env);
     } finally {
-      if (committed || !fs.existsSync(backupDir)) {
-        try { fs.rmSync(txRoot, { recursive: true, force: true }); } catch {}
-      }
+      if (committed || !fs.existsSync(backupDir)) { try { fs.rmSync(txRoot, { recursive: true, force: true }); } catch {} }
     }
 
     fs.writeFileSync(statePath, JSON.stringify({ status: 'completed', fromVersion: OASIS_PROTOCOL_VERSION, version: targetVersion, at: Date.now() }), { mode: 0o600 });

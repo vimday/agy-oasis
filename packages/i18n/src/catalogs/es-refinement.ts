@@ -299,4 +299,11 @@ export const ES_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'Telar Cáustico',
   'oasis.stage.kintsugi': 'Veta Kintsugi',
   'oasis.stage.murmur': 'Murmuración de Estorninos',
+  'oasis.theme.washi': 'Papel Washi',
+  'oasis.theme.travertine': 'Travertino',
+  'oasis.theme.bordeaux': 'Burdeos',
+  'oasis.theme.titanium': 'Titanio',
+  'oasis.stage.pendulum': 'Onda Pendular',
+  'oasis.stage.chladni': 'Arena de Chladni',
+  'oasis.stage.origami': 'Origami Cinético',
 });

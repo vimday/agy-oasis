@@ -136,11 +136,10 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
                 <div class="oasis-market-top">
                   <span class="oasis-market-name">{lbl}</span>
                   {lbl !== q.symbol && <span class="oasis-market-code">{q.symbol}</span>}
-                  {idx === 0 && <span class="oasis-market-pin" aria-hidden="true" />}
                 </div>
                 <div class="oasis-market-bot">
-                  <strong class="oasis-market-price">{formatMarketPrice(q.price, q.currency)}</strong>
-                  <span class="oasis-market-chg" data-dir={dir}>{formatMarketDeltaPct(q.changePct) || '0.00%'}</span>
+                  <strong class="oasis-market-price oasis-mono">{formatMarketPrice(q.price, q.currency)}</strong>
+                  <span class="oasis-market-chg oasis-mono" data-dir={dir}>{formatMarketDeltaPct(q.changePct) || '0.00%'}</span>
                 </div>
               </button>
             );

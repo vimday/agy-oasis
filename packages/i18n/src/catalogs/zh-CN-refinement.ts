@@ -300,4 +300,11 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.stage.caustic': '光学焦散织机',
   'oasis.stage.kintsugi': '金缮流金裂纹',
   'oasis.stage.murmur': '暮光椋鸟群舞',
+  'oasis.theme.washi': '朱印和纸',
+  'oasis.theme.travertine': '暖灰洞石',
+  'oasis.theme.bordeaux': '勃艮第绒',
+  'oasis.theme.titanium': '冷钛银幕',
+  'oasis.stage.pendulum': '共振单摆',
+  'oasis.stage.chladni': '克拉尼沙图',
+  'oasis.stage.origami': '折纸波纹',
 });

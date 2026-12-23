@@ -300,4 +300,11 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': '광학 코스틱 직기',
   'oasis.stage.kintsugi': '킨츠기 금선',
   'oasis.stage.murmur': '찌르레기 군무',
+  'oasis.theme.washi': '교토 와시',
+  'oasis.theme.travertine': '트라버틴',
+  'oasis.theme.bordeaux': '보르도 벨벳',
+  'oasis.theme.titanium': '티타늄 실버',
+  'oasis.stage.pendulum': '진자 파동',
+  'oasis.stage.chladni': '클라드니 모래',
+  'oasis.stage.origami': '키네틱 종이접기',
 });

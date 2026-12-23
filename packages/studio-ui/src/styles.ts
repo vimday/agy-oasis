@@ -30,7 +30,7 @@ const STUDIO_BASE_STYLES = `
   --oasis-week: var(--oasis-theme-week, #5b6fc2);
   --oasis-warn: var(--warning, #9a5b13);
   --oasis-err: var(--error, #b91c1c);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 1px 2px rgba(22, 23, 22, 0.04));
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(15, 18, 16, 0.05), 0 4px 12px -6px rgba(15, 18, 16, 0.06));
   --oasis-seg-thumb-bg: #ffffff;
   --oasis-seg-thumb-shadow: 0 1px 2px rgba(22, 23, 22, 0.08), 0 0 0 0.5px rgba(22, 23, 22, 0.05);
   --oasis-input-shadow: inset 0 1px 1px rgba(22, 23, 22, 0.04);
@@ -57,7 +57,7 @@ const STUDIO_BASE_STYLES = `
   --oasis-week: var(--oasis-theme-week, #96a8eb);
   --oasis-warn: var(--warning, #e0a33b);
   --oasis-err: var(--error, #e56b6f);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.28));
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.36));
   --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 9%, var(--oasis-s1));
   --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.32);
   --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
@@ -66,10 +66,10 @@ const STUDIO_BASE_STYLES = `
 /* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */
 :root, :host, .oasis-shell {
   --oasis-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --oasis-r-sm: var(--oasis-theme-r-sm, 7px);
-  --oasis-r-md: var(--oasis-theme-r-md, 8px);
-  --oasis-r-lg: var(--oasis-theme-r-lg, 10px);
-  --oasis-r-xl: var(--oasis-theme-r-xl, 14px);
+  --oasis-r-sm: var(--oasis-theme-r-sm, 6px);
+  --oasis-r-md: var(--oasis-theme-r-md, 7px);
+  --oasis-r-lg: var(--oasis-theme-r-lg, 9px);
+  --oasis-r-xl: var(--oasis-theme-r-xl, 12px);
   --oasis-focus-ring: 0 0 0 1px var(--oasis-accent), 0 0 0 4px color-mix(in srgb, var(--oasis-accent) 16%, transparent);
   --oasis-font: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
   --oasis-mono: var(--font-mono, "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace);
@@ -125,6 +125,7 @@ html, body {
   border: 1px solid var(--oasis-b1); background: var(--oasis-s2); color: var(--oasis-fg);
   padding: 5px 10px; border-radius: var(--oasis-r-sm); cursor: pointer;
   font: 520 12px/1.3 var(--oasis-font); min-height: 31px;
+  white-space: nowrap; overflow-wrap: normal;
   transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), transform 90ms var(--oasis-ease);
 }
 .oasis-btn:hover { background: var(--oasis-s4); color: var(--oasis-fg); border-color: var(--oasis-b2); }
@@ -176,6 +177,7 @@ html, body {
   padding: 1.5px 7px; border-radius: 999px;
   font: 520 11px/1.4 var(--oasis-font);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow-wrap: normal;
   background: var(--oasis-s2); color: var(--oasis-fg2); border: 1px solid var(--oasis-b1);
 }
 .oasis-pill.ok { color: var(--oasis-ok); border-color: color-mix(in srgb, var(--oasis-ok) 32%, transparent); background: color-mix(in srgb, var(--oasis-ok) 10%, transparent); }
@@ -226,8 +228,16 @@ html, body {
   border-left: 2px solid var(--oasis-accent); border-radius: 0 var(--oasis-r-sm) var(--oasis-r-sm) 0;
   background: color-mix(in srgb, var(--oasis-fg) 2.8%, var(--oasis-s1));
 }
-.oasis-ver-pill { margin-left: auto; font-size: 10px; cursor: pointer; padding: 1px 6.5px; }
-.oasis-ver-pill:hover { border-color: var(--oasis-b2); color: var(--oasis-fg); }
+.oasis-ver-pill {
+  margin-left: auto; font-size: 10px; font-weight: 520; letter-spacing: 0.01em;
+  cursor: pointer; padding: 1px 6px; border-radius: 5px;
+  transition: background-color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
+}
+.oasis-ver-pill:not(.warn) {
+  background: color-mix(in srgb, var(--oasis-fg) 4.5%, transparent);
+  border-color: transparent; color: var(--oasis-fg3);
+}
+.oasis-ver-pill:hover { border-color: var(--oasis-b2); background: var(--oasis-s2); color: var(--oasis-fg); }
 .oasis-item.interactive {
   cursor: pointer; border-radius: var(--oasis-r-sm); padding: 7px 8px;
   border: 1px solid transparent; border-top-color: var(--oasis-b1);

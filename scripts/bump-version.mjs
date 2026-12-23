@@ -22,7 +22,7 @@ const JSON_MANIFESTS = [
 
 const TEXT_REPLACEMENTS = [
   { file: 'plugin/sidecars/oasis/sidecar.json', re: /("AGY_OASIS_VERSION"\s*:\s*")([^"]+)(")/g },
-  { file: 'packages/protocol/src/path-guards.ts', re: /(export const OASIS_PROTOCOL_VERSION = ')([^']+)(' as const;)/g },
+  { file: 'packages/protocol/src/constants.ts', re: /(export const OASIS_PROTOCOL_VERSION = ')([^']+)(' as const;)/g },
   { file: 'native/hook-probe/agy-oasis-hook.c', re: /(#define OASIS_HOOK_VERSION ")([^"]+)(")/g },
   { file: 'native/hook-probe/build.sh', re: /(\{"ok":true,"version":")([^"]+)("\})/g },
   { file: 'native/audio-macos/OasisAudioCompanion.swift', re: /(private let companionVersion = ")([^"]+)(")/g },

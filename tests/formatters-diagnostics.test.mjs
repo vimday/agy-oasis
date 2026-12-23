@@ -163,8 +163,8 @@ describe('Suite 7: @agy-oasis/protocol Formatters & Diagnostics Schemas (V6.0)',
         }),
       );
 
-      // Browser export exposes DiagnosticsSnapshotSchema too
-      assert.equal(protocolBrowser.DiagnosticsSnapshotSchema.parse(snap).capacity, 200);
+      // Zero-Zod browser entrypoint intentionally keeps DiagnosticsSnapshotSchema type-only
+      assert.equal(protocolBrowser.DiagnosticsSnapshotSchema, undefined);
     });
   });
 });

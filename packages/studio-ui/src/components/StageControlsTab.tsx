@@ -106,7 +106,7 @@ export function StageControlsTab({ writes, isDark, t }: StageControlsTabProps) {
         </div>
       )}
 
-      <ScenePicker scene={snapshot.scene} onChange={(id) => void save(id)} t={t} suppressed={suppressed}
+      <ScenePicker scene={snapshot.scene} onChange={(id) => void save(id)} t={t} isDark={isDark} suppressed={suppressed}
         actual={adjusted ? t(muted ? 'oasis.stage.muted' : 'oasis.stage.soundOn') : undefined} />
       <div class="oasis-between oasis-stage-scene">
         <h3>{t('oasis.mode.details')}</h3>

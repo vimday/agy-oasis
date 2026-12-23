@@ -172,26 +172,26 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
       </section>
 
       {count > 0 && <>
-        <div class="oasis-kpi-grid">
-          <div class="oasis-card">
+        <div class="oasis-kpi-grid" data-deck="true">
+          <div class="oasis-kpi-bay" data-tone="tokens">
             <span class="oasis-kv-label">{t('oasis.dashboard.totalTokens', 'Total Tokens')}</span>
             <span class="oasis-kv-val">{formatCompactTokens(totals.tokens)}</span>
-            <span class="oasis-muted">{filteredRequests.length} {t('oasis.dashboard.reqsUnit', 'reqs')}</span>
+            <span class="oasis-kpi-sub">{filteredRequests.length} {t('oasis.dashboard.reqsUnit', 'reqs')}</span>
           </div>
-          <div class="oasis-card">
+          <div class="oasis-kpi-bay" data-tone="cache">
             <span class="oasis-kv-label">{t('oasis.telemetry.cacheHit', 'Cache Hit')}</span>
             <span class="oasis-kv-val" style={{ color: 'var(--oasis-ok)' }}>{totals.cachePct === null ? '—' : `${totals.cachePct.toFixed(1)}%`}</span>
-            <span class="oasis-muted">{t('oasis.dashboard.prefixReuse', 'Prefix reuse')}</span>
+            <span class="oasis-kpi-sub">{t('oasis.dashboard.prefixReuse', 'Prefix reuse')}</span>
           </div>
-          <div class="oasis-card">
+          <div class="oasis-kpi-bay" data-tone="speed">
             <span class="oasis-kv-label">{t('oasis.telemetry.speed', 'Decode TPS')}</span>
             <span class="oasis-kv-val" style={{ color: 'var(--oasis-accent)' }}>{totals.avgTps?.toFixed(1) ?? '—'}</span>
-            <span class="oasis-muted">{t('oasis.dashboard.tokensPerSec', 'tokens / sec')}</span>
+            <span class="oasis-kpi-sub">{t('oasis.dashboard.tokensPerSec', 'tokens / sec')}</span>
           </div>
-          <div class="oasis-card">
+          <div class="oasis-kpi-bay" data-tone="cost">
             <span class="oasis-kv-label">{t('oasis.telemetry.cost', 'Est. Cost')}</span>
             <span class="oasis-kv-val">{formatUsageCost(formatCurrency(totals.cost, snapshot.currency, snapshot.fxRates), count, totals.missing)}</span>
-            <span class="oasis-muted">{totals.missing ? t('oasis.studio.unpriced', undefined, { n: totals.missing }) : t('oasis.dashboard.apiRef')}</span>
+            <span class="oasis-kpi-sub">{totals.missing ? t('oasis.studio.unpriced', undefined, { n: totals.missing }) : t('oasis.dashboard.apiRef')}</span>
           </div>
         </div>
 
@@ -239,9 +239,12 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
                     <span key={tag} class={`oasis-pill ${tag === '429-retry' ? 'err' : 'warn'}`} title={anomalyHint(tag, t)}>
                       {anomalyPillLabel(tag, t)}
                     </span>)}</span>
-                  <span>{sortBy === 'ttft' ? t('oasis.dashboard.ttftPrefix') + ' ' + latency : speed}<small>{t('oasis.dashboard.cachePrefix')} {hit}</small></span>
-                  <span>{cost === null ? '—' : formatCurrency(cost, snapshot.currency, snapshot.fxRates)}</span>
-                  <span class="oasis-chevron" data-open={String(expanded)} aria-hidden="true">›</span>
+                  <span class="oasis-mono">{sortBy === 'ttft' ? t('oasis.dashboard.ttftPrefix') + ' ' + latency : speed}<small>{t('oasis.dashboard.cachePrefix')} {hit}</small></span>
+                  <span class="oasis-mono">{cost === null ? '—' : formatCurrency(cost, snapshot.currency, snapshot.fxRates)}</span>
+                  <svg class="oasis-chevron" data-open={String(expanded)} width="14" height="14" viewBox="0 0 16 16"
+                    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 4 4 4-4 4" />
+                  </svg>
                 </button>
                 {expanded && <div class="oasis-item-detail oasis-col">
                   <div class="oasis-between oasis-mono oasis-muted">

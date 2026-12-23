@@ -41,9 +41,8 @@ function withTheme(palette: typeof day) {
 
 const adaptive = { dawn: withTheme(day), night: withTheme(night) };
 const zenithDots = [[292, 42], [336, 26], [372, 22], [446, 30], [488, 48]] as const;
-const tierMarks = [[430, 152, 16], [448, 150, 22], [466, 148, 28], [484, 146, 34], [502, 145, 24]] as const;
 
-// Minimalist architectural topography & horizon strata. Focus tiers illuminate subtle elevation markers.
+// Minimalist architectural topography & horizon strata.
 export const FocusLandscape = memo(function FocusLandscape({ stage, tone }: { stage: number; tone: LandscapeTone }) {
   return (
     <svg class="oasis-landscape" viewBox="0 0 520 224" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
@@ -52,12 +51,11 @@ export const FocusLandscape = memo(function FocusLandscape({ stage, tone }: { st
   );
 });
 
-export function LakeArt({ tone, stage, adaptiveColors }: { tone: LandscapeTone; stage: number; adaptiveColors?: boolean }) {
+export function LakeArt({ tone, adaptiveColors }: { tone: LandscapeTone; stage: number; adaptiveColors?: boolean }) {
   const id = useId();
   const dark = tone === 'night';
   const c = adaptiveColors && tone !== 'dusk' ? adaptive[tone] : landscapes[tone];
   const gradient = (key: string) => `url(#${id}-${key})`;
-  const tier = Math.max(1, Math.min(stage, 5));
   return (
     <g>
       <defs>
@@ -90,35 +88,23 @@ export function LakeArt({ tone, stage, adaptiveColors }: { tone: LandscapeTone; 
       ) : (
         <circle cx="396" cy="76" r="19" fill={c.sun} />
       )}
-      <circle cx="396" cy="76" r="31" fill="none" stroke={c.glow} stroke-opacity=".26" stroke-width=".75" />
-      <path d="M396 36v6m0 68v6M356 76h6m68 0h6" stroke={c.glow} stroke-opacity=".28" stroke-width=".75" stroke-linecap="round" />
+      <circle cx="396" cy="76" r="30" fill="none" stroke={c.glow} stroke-opacity=".2" stroke-width=".75" />
       <path d="M0 98C128 96 226 112 318 96S448 64 520 74V144H0Z" fill={c.far} />
       <path d="M0 106C146 102 246 120 342 106S458 78 520 88V144H0Z" fill={c.mid} />
       <path d="M0 116C168 112 272 132 374 120S468 98 520 106V144H0Z" fill={c.ridge} />
-      <path d="M236 105C308 112 374 96 520 74M254 115C332 122 410 104 520 88" fill="none" stroke={c.snow} stroke-opacity=".28" stroke-width=".7" />
+      <path d="M224 104C300 111 372 95 520 74M244 114C326 122 408 103 520 88M268 124C350 130 434 114 520 106" fill="none" stroke={c.snow} stroke-opacity=".26" stroke-width=".7" />
       <path d="M0 142H520V224H0Z" fill={gradient('lake')} />
-      <path d="M0 142H520" stroke={c.glow} stroke-opacity=".34" stroke-width=".75" />
+      <path d="M0 142H520" stroke={c.glow} stroke-opacity=".38" stroke-width=".8" />
       <path d="M0 132C152 130 260 138 356 142H0ZM408 142C448 134 484 124 520 118V144H408Z" fill={c.bank} />
       <g stroke={c.sun} stroke-linecap="round">
-        <path d="M366 150h60" stroke-opacity=".55" stroke-width="1.2" />
-        <path d="M376 158h40" stroke-opacity=".38" stroke-width="1" />
-        <path d="M384 166h24" stroke-opacity=".24" stroke-width=".85" />
-        <path d="M268 154h44M326 164h28M446 156h36M284 176h52" stroke={c.glow} stroke-opacity=".22" stroke-width=".75" />
+        <path d="M366 150h60" stroke-opacity=".54" stroke-width="1.15" />
+        <path d="M376 158h40" stroke-opacity=".36" stroke-width=".95" />
+        <path d="M384 166h24" stroke-opacity=".22" stroke-width=".8" />
+        <path d="M268 154h44M326 164h28M446 156h36M284 176h52" stroke={c.glow} stroke-opacity=".2" stroke-width=".75" />
       </g>
       <path d="M296 224C348 198 386 172 436 162S486 154 520 146V224Z" fill={c.island} />
       <path d="M342 224C392 208 446 198 520 182V224Z" fill={c.crown} />
-      <path d="M342 224C392 208 446 198 520 182" fill="none" stroke={c.snow} stroke-opacity=".2" stroke-width=".7" />
-      <g stroke-linecap="round">
-        {tierMarks.map(([x, y, h], i) => {
-          const active = i < tier;
-          return (
-            <g key={x} opacity={active ? .82 : .2}>
-              <path d={`M${x} ${y}v-${h}`} stroke={active ? c.glow : c.snow} stroke-width={active ? '1.2' : '.7'} />
-              {active && <path d={`M${x - 3} ${y - h}h6`} stroke={c.sun} stroke-width="1.1" />}
-            </g>
-          );
-        })}
-      </g>
+      <path d="M342 224C392 208 446 198 520 182" fill="none" stroke={c.snow} stroke-opacity=".22" stroke-width=".7" />
     </g>
   );
 }

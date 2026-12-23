@@ -73,7 +73,7 @@
 #  endif
 #endif
 
-#define OASIS_HOOK_VERSION "1.1.0"
+#define OASIS_HOOK_VERSION "1.2.0"
 #define OASIS_ENVELOPE_VERSION 2
 
 /* 256 KiB static BSS buffer: zero binary bloat, demand-paged only for read bytes. */
