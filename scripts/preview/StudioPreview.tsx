@@ -12,6 +12,7 @@ import {
 
 function sample(state: string): StudioSnapshot {
   const s = createDefaultSnapshot();
+  s.theme = { ...s.theme, mode: 'light' };
   if (state === 'empty') return s;
   if (state === 'paused') return { ...s, telemetryEnabled: false, focusEnabled: false };
   const now = Date.now();

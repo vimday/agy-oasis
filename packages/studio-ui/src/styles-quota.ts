@@ -29,7 +29,7 @@ export const QUOTA_STYLES = `
   gap: 4px 8px; color: var(--oasis-fg2); font-size: 12px;
 }
 .oasis-pace {
-  padding: 7px 10px; margin-top: 2px; border-radius: var(--oasis-r-md);
+  padding: 8px 11px; margin-top: 2px; border-radius: 10px;
   background: color-mix(in srgb, var(--oasis-fg) 2.6%, var(--oasis-s0)); border: 1px solid var(--oasis-b1);
 }
 .oasis-pace span::before {
@@ -38,10 +38,10 @@ export const QUOTA_STYLES = `
 }
 .oasis-pace b, .oasis-pace strong { font-weight: 600; color: var(--oasis-fg); }
 .oasis-pace strong {
-  margin-inline-start: auto; padding: 1.5px 7px; border-radius: 5px;
+  margin-inline-start: auto; padding: 2px 8px; border-radius: 999px;
   font: 600 11px/1.35 var(--oasis-mono);
   background: color-mix(in srgb, var(--oasis-accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--oasis-accent) 28%, transparent); color: var(--oasis-accent);
+  border: 1px solid color-mix(in srgb, var(--oasis-accent) 24%, transparent); color: var(--oasis-accent);
 }
 .oasis-pace strong[data-below="true"] {
   background: color-mix(in srgb, var(--oasis-warn) 12%, transparent);

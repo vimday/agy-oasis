@@ -1,14 +1,35 @@
 export const STUDIO_PAGE_STYLES = `
-.oasis-overview { display: grid; grid-template-columns: minmax(0,.94fr) minmax(0,1.12fr); gap: 16px; }
+.oasis-overview { display: grid; grid-template-columns: minmax(0,.94fr) minmax(0,1.12fr); gap: 18px; }
 .oasis-card.oasis-focus {
-  --lake: #e8f1ec; --ink: var(--oasis-fg); --meter: var(--oasis-accent);
+  --lake: color-mix(in srgb, var(--oasis-accent) 8%, var(--oasis-s1)); --ink: var(--oasis-fg); --meter: var(--oasis-accent);
   isolation: isolate; position: relative; overflow: hidden; justify-content: center;
   min-height: clamp(180px, 21cqi, 228px); background: var(--lake); color: var(--ink);
   padding: clamp(18px, 2.4cqi, 30px); container: focus / inline-size;
 }
-[data-native="true"][data-oasis-scheme="dark"] .oasis-focus { --lake: #112226; }
-[data-native="true"][data-mode="stage"] .oasis-focus { --lake: #faece0; --ink: #47283c; --meter: #9d4528; }
-[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus { --lake: #241a24; --ink: #f9efe6; --meter: #f5ae82; }
+[data-native="true"][data-oasis-scheme="dark"] .oasis-focus {
+  --lake: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s1));
+  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s1));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s1));
+  --focus-sky-3: color-mix(in srgb, var(--oasis-warn) 34%, var(--oasis-s2));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-s2));
+  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 20%, var(--oasis-s1));
+  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-accent) 28%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s0));
+  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s0));
+  --focus-bank: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
+  --focus-island: color-mix(in srgb, var(--oasis-accent) 8%, var(--oasis-s0));
+  --focus-crown: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0));
+}
+[data-native="true"][data-mode="stage"] .oasis-focus {
+  --lake: color-mix(in srgb, var(--oasis-warn) 10%, var(--oasis-s1));
+  --ink: var(--oasis-fg); --meter: var(--oasis-warn);
+}
+[data-native="true"][data-mode="stage"][data-oasis-scheme="dark"] .oasis-focus {
+  --lake: color-mix(in srgb, var(--oasis-warn) 11%, var(--oasis-s1));
+  --ink: var(--oasis-fg); --meter: var(--oasis-warn);
+}
 [data-native="false"] .oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
   --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s0));
@@ -213,9 +234,9 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-market { gap: 10px; }
 .oasis-market-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }
 .oasis-market-tile {
-  position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px;
-  border-radius: var(--oasis-r-md); border: 1px solid var(--oasis-b1);
-  background: color-mix(in srgb, var(--oasis-fg) 2.2%, var(--oasis-s0)); color: inherit; font: inherit;
+  position: relative; display: flex; flex-direction: column; gap: 7px; padding: 11px 13px;
+  border-radius: 10px; border: 1px solid var(--oasis-b1);
+  background: color-mix(in srgb, var(--oasis-fg) 2%, var(--oasis-s0)); color: inherit; font: inherit;
   cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
   transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
 }

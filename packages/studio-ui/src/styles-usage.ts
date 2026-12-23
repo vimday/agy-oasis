@@ -26,7 +26,7 @@ export const USAGE_STYLES = `
 .oasis-weekdays { font-size: 11px; text-align: center; color: var(--oasis-fg3); margin-bottom: -3px; }
 .oasis-heat-cell {
   position: relative; height: clamp(26px, 8cqi, 32px);
-  border: 0; border-radius: 5px; padding: 0; cursor: pointer;
+  border: 0; border-radius: 6px; padding: 0; cursor: pointer;
   font: 500 11px/1 var(--oasis-font); color: var(--oasis-fg);
   background: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s2));
   box-shadow: inset 0 0 0 1px var(--oasis-b1);

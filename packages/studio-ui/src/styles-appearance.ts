@@ -13,8 +13,8 @@ export const APPEARANCE_STYLES = `
 .oasis-tuning { border-top: 1px solid var(--oasis-b1); padding-top: 12px; }
 .oasis-workbench {
   margin: 0; display: grid; grid-template-columns: 24% minmax(0,1fr);
-  border: 1px solid; border-radius: var(--oasis-r-lg); overflow: hidden;
-  align-content: stretch; box-shadow: 0 6px 20px -12px rgba(0,0,0,.25);
+  border: 1px solid; border-radius: 14px; overflow: hidden;
+  align-content: stretch; box-shadow: 0 4px 16px -10px rgba(0,0,0,.22);
 }
 .oasis-preview-rail {
   border-right: 1px solid var(--preview-line); padding: 14px 12px 14px;
@@ -23,9 +23,9 @@ export const APPEARANCE_STYLES = `
 .oasis-preview-rail > span { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; letter-spacing: -.025em; }
 .oasis-preview-nav { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid var(--preview-line); }
 .oasis-preview-active, .oasis-preview-slot {
-  display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px;
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 7px;
 }
-.oasis-preview-active { border: 1px solid; }
+.oasis-preview-active { border: 1px solid transparent; }
 .oasis-preview-active b, .oasis-preview-slot b { width: 5px; height: 5px; border-radius: 50%; flex: none; }
 .oasis-preview-active i { display: block; width: 62%; height: 4px; border-radius: 2px; opacity: .78; }
 .oasis-preview-slot i { display: block; width: 52%; height: 3.5px; border-radius: 2px; background: var(--preview-line); }
@@ -42,8 +42,8 @@ export const APPEARANCE_STYLES = `
 .oasis-preview-thread > span { justify-self: end; font-weight: 500; padding: 5px 14px; border-radius: 14px 14px 3px 14px; border: 1px solid; }
 .oasis-preview-thread > div { display: flex; align-items: center; gap: 8px; }
 .oasis-preview-thread code { padding: 9px 12px; border: 1px solid; border-radius: 8px; font: 400 12px/1.5 var(--oasis-mono); }
-.oasis-preview-composer { width: 100%; margin-inline: auto; max-width: 500px; display: flex; align-items: center; padding: 7px 8px 7px 12px; gap: 10px;
-  font-size: 11px; border: 1px solid; border-radius: 12px; }
+.oasis-preview-composer { width: 100%; margin-inline: auto; max-width: 500px; display: flex; align-items: center; padding: 8px 9px 8px 13px; gap: 10px;
+  font-size: 11px; border: 1px solid; border-radius: 14px; }
 .oasis-elevations { display: flex; width: 94px; height: 17px; border-radius: 5px; overflow: hidden; border: 1px solid; }
 .oasis-elevations i { flex: 1; }
 .oasis-preview-composer > span:last-child { display: grid; place-items: center; width: 25px; height: 25px; margin-left: auto;
@@ -101,14 +101,13 @@ export const APPEARANCE_STYLES = `
   width: 100%; aspect-ratio: 2.4; border-radius: 5px; border: 1px solid var(--oasis-b1);
 }
 .oasis-color-choices .oasis-preset-card {
-  position: relative; min-width: 0; gap: 6px; padding: 6px; font: 500 12px/1.3 var(--oasis-font);
-  border-radius: var(--oasis-r-md); background: var(--oasis-s0);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-s1) 65%, transparent);
-  transition: transform 130ms var(--oasis-ease), border-color 130ms var(--oasis-ease), background-color 130ms var(--oasis-ease), box-shadow 130ms var(--oasis-ease);
+  position: relative; min-width: 0; gap: 6px; padding: 7px; font: 500 12px/1.3 var(--oasis-font);
+  border-radius: 10px; background: var(--oasis-s0);
+  transition: transform 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
 }
 .oasis-color-choices .oasis-preset-card:hover {
   transform: translateY(-1px); border-color: var(--oasis-b2); background: var(--oasis-s2);
-  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 3px 10px -5px rgba(0, 0, 0, 0.14);
 }
 .oasis-color-choices .oasis-preset-card[aria-pressed="true"] {
   border-color: var(--oasis-accent); background: var(--oasis-accent-soft); color: var(--oasis-accent);

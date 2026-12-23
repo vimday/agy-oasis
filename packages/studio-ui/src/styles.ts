@@ -13,66 +13,66 @@ const STUDIO_BASE_STYLES = `
 :root[data-oasis-scheme="light"],
 [data-oasis-scheme="light"] {
   color-scheme: light;
-  --oasis-s0: var(--background, #f6f6f4);
+  --oasis-s0: var(--background, #f8f9fb);
   --oasis-s1: var(--card, #ffffff);
-  --oasis-s3: var(--popover, #ffffff);
-  --oasis-rail-bg: var(--sidebar, #efefec);
-  --oasis-b1: var(--border, rgba(22, 23, 22, 0.085));
-  --oasis-b2: color-mix(in srgb, var(--foreground, #161716) 15%, transparent);
-  --oasis-fg: var(--foreground, #161716);
-  --oasis-fg2: color-mix(in srgb, var(--foreground, #161716) 76%, transparent);
-  --oasis-fg3: var(--muted-foreground, #5e6260);
-  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 4.5%, var(--oasis-s1));
-  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 9%, var(--oasis-s1));
-  --oasis-accent: var(--primary, #0d6e5b);
+  --oasis-s3: var(--popover, var(--card, #ffffff));
+  --oasis-rail-bg: var(--sidebar, #f3f4f6);
+  --oasis-b1: var(--border, rgba(15, 23, 42, 0.08));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #111827) 14%, transparent);
+  --oasis-fg: var(--foreground, #111827);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #111827) 76%, transparent);
+  --oasis-fg3: var(--muted-foreground, #5f6672);
+  --oasis-s2: var(--secondary, color-mix(in srgb, var(--oasis-fg) 4.5%, var(--oasis-s1)));
+  --oasis-s4: color-mix(in srgb, var(--oasis-fg) 8.5%, var(--oasis-s1));
+  --oasis-accent: var(--primary, #2563eb);
   --oasis-accent-fg: var(--primary-foreground, #ffffff);
-  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 11%, transparent);
-  --oasis-ok: var(--success, #18794e);
-  --oasis-week: var(--oasis-theme-week, #5b6fc2);
-  --oasis-warn: var(--warning, #9a5b13);
-  --oasis-err: var(--error, #b91c1c);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(15, 18, 16, 0.05), 0 4px 12px -6px rgba(15, 18, 16, 0.06));
+  --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 10%, transparent);
+  --oasis-ok: var(--success, #168052);
+  --oasis-week: var(--oasis-theme-week, color-mix(in srgb, var(--oasis-accent) 62%, #6366f1));
+  --oasis-warn: var(--warning, #a16207);
+  --oasis-err: var(--error, #dc2626);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.03));
   --oasis-seg-thumb-bg: #ffffff;
-  --oasis-seg-thumb-shadow: 0 1px 2px rgba(22, 23, 22, 0.08), 0 0 0 0.5px rgba(22, 23, 22, 0.05);
-  --oasis-input-shadow: inset 0 1px 1px rgba(22, 23, 22, 0.04);
+  --oasis-seg-thumb-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 0.5px rgba(15, 23, 42, 0.05);
+  --oasis-input-shadow: none;
 }
 
 :root[data-oasis-scheme="dark"],
 [data-oasis-scheme="dark"] {
   color-scheme: dark;
-  --oasis-s0: var(--background, #111214);
-  --oasis-s1: var(--card, #17191c);
-  --oasis-s3: var(--popover, #1d2024);
-  --oasis-rail-bg: var(--sidebar, #0d0e10);
-  --oasis-b1: var(--border, rgba(255, 255, 255, 0.08));
-  --oasis-b2: color-mix(in srgb, var(--foreground, #eeeeef) 14%, transparent);
-  --oasis-fg: var(--foreground, #eeeeef);
-  --oasis-fg2: color-mix(in srgb, var(--foreground, #eeeeef) 78%, transparent);
-  --oasis-fg3: var(--muted-foreground, #8d9299);
-  --oasis-s2: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s1));
+  --oasis-s0: var(--background, #14161b);
+  --oasis-s1: var(--card, #1b1e25);
+  --oasis-s3: var(--popover, color-mix(in srgb, var(--foreground, #e5e8f0) 8.5%, var(--background, #14161b)));
+  --oasis-rail-bg: var(--sidebar, #181a21);
+  --oasis-b1: var(--border, rgba(255, 255, 255, 0.07));
+  --oasis-b2: color-mix(in srgb, var(--foreground, #e5e8f0) 14%, transparent);
+  --oasis-fg: var(--foreground, #e5e8f0);
+  --oasis-fg2: color-mix(in srgb, var(--foreground, #e5e8f0) 78%, transparent);
+  --oasis-fg3: var(--muted-foreground, #8c95a6);
+  --oasis-s2: var(--secondary, color-mix(in srgb, var(--oasis-fg) 5.5%, var(--oasis-s1)));
   --oasis-s4: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
-  --oasis-accent: var(--primary, #6fd8b6);
-  --oasis-accent-fg: var(--primary-foreground, #0b1412);
+  --oasis-accent: var(--primary, #7aa2f7);
+  --oasis-accent-fg: var(--primary-foreground, #111521);
   --oasis-accent-soft: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
   --oasis-ok: var(--success, #4cc38a);
-  --oasis-week: var(--oasis-theme-week, #96a8eb);
+  --oasis-week: var(--oasis-theme-week, color-mix(in srgb, var(--oasis-accent) 62%, #b08df8));
   --oasis-warn: var(--warning, #e0a33b);
-  --oasis-err: var(--error, #e56b6f);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.36));
-  --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 9%, var(--oasis-s1));
-  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.32);
-  --oasis-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  --oasis-err: var(--error, #f07178);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.22));
+  --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
+  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --oasis-input-shadow: none;
 }
 
 /* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */
 :root, :host, .oasis-shell {
-  --oasis-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --oasis-r-sm: var(--oasis-theme-r-sm, 6px);
-  --oasis-r-md: var(--oasis-theme-r-md, 7px);
-  --oasis-r-lg: var(--oasis-theme-r-lg, 9px);
-  --oasis-r-xl: var(--oasis-theme-r-xl, 12px);
-  --oasis-focus-ring: 0 0 0 1px var(--oasis-accent), 0 0 0 4px color-mix(in srgb, var(--oasis-accent) 16%, transparent);
-  --oasis-font: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
+  --oasis-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --oasis-r-sm: var(--oasis-theme-r-sm, 7px);
+  --oasis-r-md: var(--oasis-theme-r-md, 9px);
+  --oasis-r-lg: var(--oasis-theme-r-lg, 12px);
+  --oasis-r-xl: var(--oasis-theme-r-xl, 14px);
+  --oasis-focus-ring: 0 0 0 1px var(--oasis-accent), 0 0 0 4px color-mix(in srgb, var(--oasis-accent) 18%, transparent);
+  --oasis-font: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", system-ui, sans-serif);
   --oasis-mono: var(--font-mono, "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace);
 }
 

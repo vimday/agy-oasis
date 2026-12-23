@@ -6,9 +6,9 @@ export const SCENE_PICKER_STYLES = `
 }
 .oasis-scene-picker button[data-scene] {
   min-width: 0; appearance: none; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0,1fr);
-  position: relative; cursor: pointer; border-radius: var(--oasis-r-xl, 12px); padding: 0; overflow: hidden; text-align: start;
+  position: relative; cursor: pointer; border-radius: var(--oasis-r-xl, 14px); padding: 0; overflow: hidden; text-align: start;
   border: 1px solid var(--oasis-b1); background: var(--oasis-s1); color: var(--oasis-fg);
-  box-shadow: var(--oasis-card-shadow, inset 0 1px 0 rgba(255,255,255,0.06));
+  box-shadow: var(--oasis-card-shadow, inset 0 1px 0 rgba(255,255,255,0.045));
   font: 400 12px/1.45 var(--oasis-font,system-ui);
   transition: border-color 140ms var(--oasis-ease, ease), background-color 140ms var(--oasis-ease, ease), box-shadow 140ms var(--oasis-ease, ease);
 }

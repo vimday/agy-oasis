@@ -32,7 +32,8 @@ import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
 const ALLOWED_APPEARANCE_VARS = new Set([
   '--background', '--foreground', '--card', '--sidebar', '--secondary',
-  '--muted-foreground', '--border', '--primary', '--primary-foreground', '--popover', '--accent',
+  '--muted-foreground', '--border', '--primary', '--primary-foreground', '--popover', '--popover-foreground',
+  '--accent', '--success', '--warning', '--error', '--font-sans', '--font-mono', '--radius',
 ]);
 const UNSAFE_CSS_VALUE_RE = /[;{}<>]|url\s*\(|expression\s*\(/i;
 

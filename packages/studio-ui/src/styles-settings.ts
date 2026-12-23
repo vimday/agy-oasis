@@ -11,10 +11,13 @@ export const SETTINGS_STYLES = `
 .oasis-pref-rows { display: flex; flex-direction: column; min-width: 0; }
 .oasis-pref-row {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 11px 0; border-top: 1px solid var(--oasis-b1); min-width: 0;
-  transition: opacity 140ms var(--oasis-ease);
+  padding: 13px 0; border-top: 1px solid color-mix(in srgb, var(--oasis-b1) 80%, transparent); min-width: 0;
+  transition: opacity 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
 }
-label.oasis-pref-row { cursor: pointer; }
+label.oasis-pref-row { cursor: pointer; margin-inline: -8px; padding-inline: 8px; border-radius: 8px; }
+label.oasis-pref-row:hover:not([data-disabled="true"]):not(:has(input:disabled)) {
+  background: color-mix(in srgb, var(--oasis-fg) 3%, transparent);
+}
 label.oasis-pref-row:has(input:disabled) { cursor: not-allowed; }
 .oasis-pref-row:first-child { border-top: 0; padding-top: 2px; }
 .oasis-pref-row:last-child { padding-bottom: 2px; }

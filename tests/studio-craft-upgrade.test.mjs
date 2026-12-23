@@ -97,11 +97,11 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
       assert.ok(st.vars['--oasis-card-shadow'].includes('inset 0 1px 0'), `${preset.id}: card shadow must preserve specular bevel`);
       assert.equal(st.vars['--oasis-card-shadow'], `${tokens.borders.hi}, ${tokens.interactions.cardShadow}`);
 
-      // Studio native radii at radiusScale = 1.0 (6 / 7 / 9 / 12px)
-      assert.equal(st.vars['--oasis-theme-r-sm'], '6px');
-      assert.equal(st.vars['--oasis-theme-r-md'], '7px');
-      assert.equal(st.vars['--oasis-theme-r-lg'], '9px');
-      assert.equal(st.vars['--oasis-theme-r-xl'], '12px');
+      // Antigravity-aligned Studio radii at radiusScale = 1.0 (7 / 9 / 12 / 14px)
+      assert.equal(st.vars['--oasis-theme-r-sm'], '7px');
+      assert.equal(st.vars['--oasis-theme-r-md'], '9px');
+      assert.equal(st.vars['--oasis-theme-r-lg'], '12px');
+      assert.equal(st.vars['--oasis-theme-r-xl'], '14px');
 
       // Theme-harmonized --oasis-theme-week meets AA contrast >= 4.5 on card & canvas
       const week = st.vars['--oasis-theme-week'];
@@ -367,5 +367,24 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     checkDir(path.join(ROOT, 'packages/studio-ui/src'));
     const tokLoc = fs.readFileSync(path.join(ROOT, 'packages/theme-engine/src/token-generator.ts'), 'utf8').split('\n').length;
     assert.ok(tokLoc <= 350, `token-generator.ts is ${tokLoc} LOC (> 350)`);
+  });
+
+  it('[Antigravity Native Design] harmonizes host tokens, matte tonal surfaces, quiet rail/status, pill search, and frosted popovers', async () => {
+    const stageUi = await loadWorkspaceModule('stage-ui');
+    const rpcSrc = fs.readFileSync(path.join(ROOT, 'packages/daemon/src/rpc/telemetry-settings-rpc.ts'), 'utf8');
+    for (const token of ['--font-sans', '--font-mono', '--radius', '--success', '--warning', '--error', '--popover-foreground']) {
+      assert.ok(rpcSrc.includes(`'${token}'`), `ALLOWED_APPEARANCE_VARS must forward ${token}`);
+    }
+    assert.match(STUDIO_STYLES, /--oasis-s2:\s*var\(--secondary,/);
+    assert.match(STUDIO_STYLES, /--oasis-s3:\s*var\(--popover,\s*color-mix\(in srgb,\s*var\(--foreground,/);
+    assert.match(STUDIO_STYLES, /\.oasis-topbar-search\s+\.oasis-input[^}]*border-radius:\s*999px/s);
+    assert.doesNotMatch(fullStyles.STUDIO_FULL_LAYOUT_STYLES, /\.oasis-rail-item\[aria-current\]::before/);
+    assert.match(fullStyles.STUDIO_FULL_LAYOUT_STYLES, /\.oasis-connection\[data-online="true"\][^}]*background:\s*transparent/s);
+    assert.match(pageStyles.STUDIO_PAGE_STYLES, /\[data-native="true"\]\[data-oasis-scheme="dark"\]\s+\.oasis-focus[^}]*--lake:\s*color-mix\(/s);
+    assert.match(stageUi.POPOVER_CSS, /border-radius:14px/);
+    assert.match(stageUi.POPOVER_CSS, /backdrop-filter:blur\(20px\)/);
+    assert.match(stageUi.COMMAND_PALETTE_CSS, /backdrop-filter:blur\(24px\)/);
+    assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /text-transform:\s*uppercase/);
+    assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /box-shadow:\s*inset 2px 0 0/);
   });
 });

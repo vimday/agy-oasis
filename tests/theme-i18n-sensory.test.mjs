@@ -2083,11 +2083,11 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       assert.ok(stageUi.NATIVE_PAGE_CSS.includes('.oasis-shell[data-layout="full"]'), 'NATIVE_PAGE_CSS shares STUDIO_CSS full layout');
       assert.ok(stageUi.NATIVE_PAGE_CSS.includes('.oasis-rail'), 'NATIVE_PAGE_CSS shares STUDIO_CSS left rail');
 
-      // 2. SHADOW_POLARITY_CSS chains Antigravity native --popover / --card / --foreground vars
-      assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--oasis-s4,var(--popover,var(--card,#faf8f3)))'));
-      assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--oasis-s4,var(--popover,var(--card,#1a1b26)))'));
+      // 2. SHADOW_POLARITY_CSS chains Antigravity native --popover / --card / --secondary / --foreground vars
+      assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--oasis-s4,var(--popover,var(--card,#ffffff)))'));
+      assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--oasis-s4,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b))))'));
       assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--oasis-s2,var(--card,var(--background,'));
-      assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('color-mix(in srgb,var(--foreground,#1d1c1a) 7%,transparent)'));
+      assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--secondary,color-mix(in srgb,var(--foreground,#111827) 6%,transparent))'));
 
       // 3. :host{all:initial} MUST precede SHADOW_POLARITY_CSS (color-scheme:light) in every overlay stylesheet
       for (const [name, css] of [
