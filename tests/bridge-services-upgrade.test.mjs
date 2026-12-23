@@ -566,7 +566,10 @@ describe('Track 4: Host-Bridge & Power-Services Hardening', () => {
     const dir = makeTempDir('oasis-ssh-wsl-');
     t.after(() => rmTempDir(dir));
 
-    // 1. Bundle REAL ssh-remote-worker.ts (ESM, matching production bootstrap) and run it under SshRemoteManager via local sh
+    // 1. Bundle REAL ssh-remote-worker.ts (ESM, matching production bootstrap) and run it under SshRemoteManager.
+    // On POSIX, exercise the full `/bin/sh -s` bootstrap; on Windows (where `/bin/sh` does not exist),
+    // write the bundle to `ssh-remote-worker.mjs` and spawn Node directly (it auto-starts on filename match
+    // and emits un-ID'd error frames for the non-JSON bootstrap lines, which SshRemoteManager ignores).
     const built = await esbuild.build({
       entryPoints: [path.resolve('packages/power-services/src/remote-sync/ssh-remote-worker.ts')],
       bundle: true,
@@ -576,10 +579,15 @@ describe('Track 4: Host-Bridge & Power-Services Hardening', () => {
       write: false,
     });
     const bundleCode = built.outputFiles[0].text;
+    const isWin = process.platform === 'win32';
+    const workerScript = path.join(dir, 'ssh-remote-worker.mjs');
+    if (isWin) fs.writeFileSync(workerScript, bundleCode);
     const realSsh = new powerServices.SshRemoteManager({
       workerBundleCode: bundleCode,
       requestTimeoutMs: 5000,
-      spawnFn: () => spawn('/bin/sh', ['-s'], { stdio: ['pipe', 'pipe', 'pipe'] }),
+      spawnFn: isWin
+        ? () => spawn(process.execPath, [workerScript], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+        : () => spawn('/bin/sh', ['-s'], { stdio: ['pipe', 'pipe', 'pipe'] }),
     });
     t.after(() => realSsh.closeAll());
 
