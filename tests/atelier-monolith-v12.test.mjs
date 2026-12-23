@@ -469,4 +469,53 @@ describe('Atelier Monolith v1.2.0 regression suite', () => {
     assert.equal(JSON.parse(applied.out).ok, true);
     assert.equal(releaseApiCalls, 1, 'CLI update apply must forward checked bundle metadata without duplicate GitHub API check');
   });
+
+  it('resolveFooterHudLayout progressively sheds lower-priority pills to protect the host model selector', async () => {
+    const views = await loadWorkspaceModule('stage-ui', 'modules/footer-hud-views');
+    const full = {
+      hasCtx: true, hasCache: true, hasQuota5h: true, hasQuota7d: true,
+      hasSpeed: true, hasMarket: true, hasMarketDelta: true,
+      hasCompact: false, hasExport: false, hasSubagent: false,
+    };
+
+    // Wide desktop: everything visible with full market delta
+    const wide = views.resolveFooterHudLayout({ ...full, toolbarW: 960 });
+    assert.equal(wide.showMarket, true);
+    assert.equal(wide.showMarketDelta, true);
+    assert.equal(wide.showSpeed, true);
+    assert.equal(wide.showCache, true);
+    assert.equal(wide.showQuotaWindows, true);
+    assert.equal(wide.showQuota7d, true);
+
+    // Snug ~850px: trims market delta first while keeping all 5 metrics
+    const snug = views.resolveFooterHudLayout({ ...full, toolbarW: 850 });
+    assert.equal(snug.showMarket, true);
+    assert.equal(snug.showMarketDelta, false);
+    assert.equal(snug.showSpeed, true);
+
+    // Typical ~700px composer (where model picker used to crush to "Ge..."): sheds market & speed, keeps Ctx+Cache+Quota
+    const mid = views.resolveFooterHudLayout({ ...full, toolbarW: 700 });
+    assert.equal(mid.showMarket, false);
+    assert.equal(mid.showSpeed, false);
+    assert.equal(mid.showCache, true);
+    assert.equal(mid.showQuota7d, true);
+    assert.equal(mid.showQuotaWindows, true);
+
+    // Narrow ~600px split: drops cache & window labels, keeps clean 5h · 7d percentages
+    const narrow = views.resolveFooterHudLayout({ ...full, toolbarW: 600 });
+    assert.equal(narrow.showCache, false);
+    assert.equal(narrow.showQuotaWindows, false);
+    assert.equal(narrow.showQuota7d, true);
+
+    // Ultra-narrow ~520px: keeps core Ctx + Dual Ring 5h%
+    const tiny = views.resolveFooterHudLayout({ ...full, toolbarW: 520 });
+    assert.equal(tiny.showQuota7d, false);
+    assert.equal(tiny.showQuotaWindows, false);
+    assert.equal(tiny.compact, true);
+
+    // Dynamic budget reclamation: disabling Market lets Speed stay visible at 760px
+    const noMarket = views.resolveFooterHudLayout({ ...full, hasMarket: false, hasMarketDelta: false, toolbarW: 760 });
+    assert.equal(noMarket.showSpeed, true);
+    assert.equal(noMarket.showCache, true);
+  });
 });

@@ -3,6 +3,63 @@ import { formatCompactTokens, formatLatencyMs, formatResetCountdown, type Contex
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext } from '../types.js';
 
+export interface FooterHudLayoutInput {
+  toolbarW: number;
+  hasCtx: boolean;
+  hasCache: boolean;
+  hasQuota5h: boolean;
+  hasQuota7d: boolean;
+  hasSpeed: boolean;
+  hasMarket: boolean;
+  hasMarketDelta: boolean;
+  hasCompact: boolean;
+  hasExport: boolean;
+  hasSubagent: boolean;
+}
+
+export interface FooterHudLayout {
+  compact: boolean;
+  showMarket: boolean;
+  showMarketDelta: boolean;
+  showSpeed: boolean;
+  showCache: boolean;
+  showQuota7d: boolean;
+  showQuotaWindows: boolean;
+  showSubagent: boolean;
+}
+
+/**
+ * Computes progressive visibility for composer footer HUD pills so the host model
+ * selector never gets crushed to "Ge..." on narrow or split-pane conversations.
+ */
+export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLayout {
+  const HOST_RESERVE_PX = 425;
+  const avail = Math.max(0, (input.toolbarW > 0 ? input.toolbarW : 960) - HOST_RESERVE_PX);
+  let used =
+    (input.hasCtx ? 52 : 0) +
+    (input.hasQuota5h || input.hasQuota7d ? 62 : 0) +
+    (input.hasCompact ? 64 : 0) +
+    (input.hasExport ? 30 : 0);
+
+  const take = (want: boolean, px: number): boolean => {
+    if (!want || used + px > avail) return false;
+    used += px;
+    return true;
+  };
+
+  // Strict priority order: keep core quota/context first, shed optional pills gracefully.
+  const showQuota7d = take(input.hasQuota7d && input.hasQuota5h, 40) || (!input.hasQuota5h && input.hasQuota7d);
+  const showSubagent = take(input.hasSubagent, 68);
+  const showQuotaWindows = take(input.hasQuota5h || showQuota7d, showQuota7d ? 54 : 28);
+  const showCache = take(input.hasCache, 54);
+  const showSpeed = take(input.hasSpeed, 66);
+  const showMarket = take(input.hasMarket, 86);
+  const showMarketDelta = showMarket && take(input.hasMarketDelta, 48);
+  const compact = avail < 360;
+
+  return { compact, showMarket, showMarketDelta, showSpeed, showCache, showQuota7d, showQuotaWindows, showSubagent };
+}
+
 export function formatTokenCount(tokens: number): string {
   return formatCompactTokens(tokens);
 }

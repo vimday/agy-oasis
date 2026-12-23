@@ -58,12 +58,14 @@ export function FooterMarketPill({
   quote,
   locale,
   open,
+  hideDelta,
   btnRef,
   onClick,
 }: {
   quote: MarketQuote;
   locale?: string;
   open: boolean;
+  hideDelta?: boolean;
   btnRef: (el: HTMLButtonElement | null) => void;
   onClick: (e: MouseEvent) => void;
 }) {
@@ -84,8 +86,8 @@ export function FooterMarketPill({
       onClick={onClick}
     >
       <span class="oasis-mkt-lbl">{label}</span>
-      <span class="oasis-mkt-val">{price}</span>
-      {delta && <span class={`oasis-mkt-delta oasis-mkt-${dir}`}>{delta}</span>}
+      <span class={`oasis-mkt-val${hideDelta && dir !== 'flat' ? ` oasis-mkt-${dir}` : ''}`}>{price}</span>
+      {!hideDelta && delta && <span class={`oasis-mkt-delta oasis-mkt-${dir}`}>{delta}</span>}
     </button>
   );
 }

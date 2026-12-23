@@ -8,10 +8,10 @@ import { CTX_POP_CSS, HUD_CSS } from './footer-hud-styles.js';
 import { createFooterMarketController, FooterMarketPill } from './footer-market.js';
 import {
   CacheZapIcon, ContextBreakdownPopover, CtxLayersIcon, DualQuotaRing,
-  formatCompactResetWindow, formatTokenCount,
+  formatCompactResetWindow, formatTokenCount, resolveFooterHudLayout,
 } from './footer-hud-views.js';
 
-export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits } from './footer-hud-views.js';
+export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits, resolveFooterHudLayout } from './footer-hud-views.js';
 
 export function createFooterHudModule(): StageHostModule {
   let mountHandle: ShadowMountHandle | null = null;
@@ -20,7 +20,8 @@ export function createFooterHudModule(): StageHostModule {
   let ctxBtnEl: HTMLButtonElement | null = null;
   let cacheBtnEl: HTMLButtonElement | null = null;
   let quotaBtnEl: HTMLButtonElement | null = null;
-  let cachedToolbarW = 640;
+  let cachedToolbarW = 960;
+  let toolbarRo: ResizeObserver | null = null;
   let lastCtx: StageRuntimeContext | null = null;
   let breakdownOpen = false;
   let minuteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -129,17 +130,34 @@ export function createFooterHudModule(): StageHostModule {
       : ctx.t('oasis.telemetry.context');
     const activeSubs = (s.overview?.subagents ?? []).filter((sa) => sa.status === 'running' || sa.status === 'waiting');
     const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
-    const toolbarW = cachedToolbarW;
-    const narrowTier = toolbarW < 520 ? '3' : toolbarW < 640 ? '2' : toolbarW < 760 ? '1' : '0';
     const leadQuote = s.config.telemetry.marketTickerEnabled !== false && s.config.telemetry.hudShowMarketTicker !== false
       ? (s.market?.items?.[0] ?? null) : null;
+    const layout = resolveFooterHudLayout({
+      toolbarW: cachedToolbarW,
+      hasCtx: Boolean(s.config.telemetry.hudShowCtx),
+      hasCache: Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier),
+      hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),
+      hasQuota7d: Boolean(s.config.telemetry.hudShowQuota && f7 !== null),
+      hasSpeed: Boolean(speed),
+      hasMarket: Boolean(leadQuote),
+      hasMarketDelta: Boolean(leadQuote && leadQuote.changePct !== null && leadQuote.changePct !== undefined),
+      hasCompact: Boolean(ctxWarn && s.config.telemetry.hudShowCompactButton),
+      hasExport: Boolean(s.config.telemetry.hudShowExportMd),
+      hasSubagent: activeSubs.length > 0,
+    });
+
+    const toggleBreakdown = (e: MouseEvent) => {
+      e.stopPropagation();
+      if (breakdownOpen) { ctx.floating.close('contextBreakdown'); return; }
+      breakdownOpen = true; ctx.floating.open('contextBreakdown'); paint(ctx);
+      popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+    };
 
     render(
-      <div class="oasis-hud-group" data-narrow={narrowTier}>
-        {activeSubs.length > 0 && (
+      <div class="oasis-hud-group" data-compact={layout.compact ? '1' : '0'}>
+        {layout.showSubagent && activeSubs.length > 0 && (
           <button
-            type="button"
-            class="oasis-sub-pill"
+            type="button" class="oasis-sub-pill"
             title={activeSubs.map((sa) => `${sa.name} (${sa.status})`).join(', ')}
             onClick={(e) => {
               e.stopPropagation();
@@ -156,116 +174,64 @@ export function createFooterHudModule(): StageHostModule {
 
         {s.config.telemetry.hudShowCtx && (
           <button
-            type="button"
-            class="oasis-pill-btn"
-            ref={(el) => { ctxBtnEl = el; }}
-            data-warn={ctxWarn ? '1' : '0'}
-            data-open={breakdownOpen ? '1' : '0'}
-            aria-expanded={breakdownOpen}
-            aria-haspopup="dialog"
+            type="button" class="oasis-pill-btn" ref={(el) => { ctxBtnEl = el; }}
+            data-warn={ctxWarn ? '1' : '0'} data-open={breakdownOpen ? '1' : '0'}
+            aria-expanded={breakdownOpen} aria-haspopup="dialog" title={ctxTooltip}
             aria-label={`${ctx.t('oasis.telemetry.context')} · ${conv ? `${pct}%` : ctx.t('oasis.hud.ctxEmpty')}`}
-            onMouseEnter={() => ctx.setRingSpotlight(true)}
-            onMouseLeave={() => ctx.setRingSpotlight(false)}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (breakdownOpen) {
-                ctx.floating.close('contextBreakdown');
-              } else {
-                breakdownOpen = true;
-                ctx.floating.open('contextBreakdown');
-                paint(ctx);
-                popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
-              }
-            }}
-            title={ctxTooltip}
+            onMouseEnter={() => ctx.setRingSpotlight(true)} onMouseLeave={() => ctx.setRingSpotlight(false)}
+            onClick={toggleBreakdown}
           >
-            <CtxLayersIcon />
-            <span class="oasis-pct">{conv ? `${pct}%` : '—'}</span>
+            <CtxLayersIcon /><span class="oasis-pct">{conv ? `${pct}%` : '—'}</span>
           </button>
         )}
 
-        {s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier && (
+        {layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier && (
           <button
-            type="button"
-            class="oasis-pill-btn oasis-cache-chip"
-            ref={(el) => { cacheBtnEl = el; }}
-            data-tier={cacheTier}
-            aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
-            title={`${ctx.t('oasis.telemetry.cacheHit')}: ${cachePct}%`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (breakdownOpen) ctx.floating.close('contextBreakdown');
-              else {
-                breakdownOpen = true;
-                ctx.floating.open('contextBreakdown');
-                paint(ctx);
-                popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
-              }
-            }}
+            type="button" class="oasis-pill-btn oasis-cache-chip" ref={(el) => { cacheBtnEl = el; }}
+            data-tier={cacheTier} aria-label={`${ctx.t('oasis.telemetry.cacheHit')} ${cachePct}%`}
+            title={`${ctx.t('oasis.telemetry.cacheHit')}: ${cachePct}%`} onClick={toggleBreakdown}
           >
-            <CacheZapIcon />
-            <span>{cachePct}%</span>
+            <CacheZapIcon /><span>{cachePct}%</span>
           </button>
         )}
 
         {ctxWarn && s.config.telemetry.hudShowCompactButton && (
-          <button
-            type="button"
-            class="oasis-compact-chip"
-            title={ctx.t('oasis.hud.compactTooltip')}
-            onClick={(e) => { e.stopPropagation(); ctx.triggerCompact(); }}
-          >
-            /compact
-          </button>
+          <button type="button" class="oasis-compact-chip" title={ctx.t('oasis.hud.compactTooltip')}
+            onClick={(e) => { e.stopPropagation(); ctx.triggerCompact(); }}>/compact</button>
         )}
 
         {s.config.telemetry.hudShowQuota && (
           <button
-            type="button"
-            class="oasis-pill-btn"
-            ref={(el) => { quotaBtnEl = el; }}
-            data-warn={quotaWarn ? '1' : '0'}
-            data-open={ctx.isPopoverOpen() ? '1' : '0'}
-            aria-expanded={ctx.isPopoverOpen()}
-            aria-haspopup="dialog"
-            aria-keyshortcuts="Alt+Shift+O"
+            type="button" class="oasis-pill-btn" ref={(el) => { quotaBtnEl = el; }}
+            data-warn={quotaWarn ? '1' : '0'} data-open={ctx.isPopoverOpen() ? '1' : '0'}
+            aria-expanded={ctx.isPopoverOpen()} aria-haspopup="dialog" aria-keyshortcuts="Alt+Shift+O"
             aria-label={`${ctx.t('oasis.stage.quickControls')} · ${quotaSummary || ctx.t('oasis.studio.quotaEmpty')}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              ctx.togglePopover(quotaBtnEl ?? mountHandle?.host ?? null);
-            }}
             title={`${ctx.t('oasis.stage.quickControls')} · Alt+Shift+O`}
+            onClick={(e) => { e.stopPropagation(); ctx.togglePopover(quotaBtnEl ?? mountHandle?.host ?? null); }}
           >
             {q && (f5 !== null || f7 !== null) ? (
               <>
                 <DualQuotaRing quota={q} />
                 {f5 !== null && (
                   <span class={`oasis-qseg${f5 <= 20 ? ' oasis-qlow' : ''}`}>
-                    <span class="oasis-qwin">{w5}</span>
-                    <span>{f5}%</span>
+                    {layout.showQuotaWindows && <span class="oasis-qwin">{w5}</span>}<span>{f5}%</span>
                   </span>
                 )}
-                {f5 !== null && f7 !== null && <span class="oasis-qsep oasis-q7d" aria-hidden="true">·</span>}
-                {f7 !== null && (
-                  <span class={`oasis-qseg${f5 !== null ? ' oasis-q7d' : ''}${f7 <= 20 ? ' oasis-qlow' : ''}`}>
-                    <span class="oasis-qwin">{w7}</span>
-                    <span>{f7}%</span>
+                {f5 !== null && f7 !== null && layout.showQuota7d && <span class="oasis-qsep" aria-hidden="true">·</span>}
+                {f7 !== null && layout.showQuota7d && (
+                  <span class={`oasis-qseg${f7 <= 20 ? ' oasis-qlow' : ''}`}>
+                    {layout.showQuotaWindows && <span class="oasis-qwin">{w7}</span>}<span>{f7}%</span>
                   </span>
                 )}
               </>
-            ) : (
-              <span>{ctx.t(`oasis.scene.${s.config.scene}`)}</span>
-            )}
+            ) : (<span>{ctx.t(`oasis.scene.${s.config.scene}`)}</span>)}
           </button>
         )}
-        {speed && <span class="oasis-spd" title={speedTitle}>{speed}</span>}
-        {leadQuote && (
+        {layout.showSpeed && speed && <span class="oasis-spd" title={speedTitle}>{speed}</span>}
+        {layout.showMarket && leadQuote && (
           <FooterMarketPill
-            quote={leadQuote}
-            locale={ctx.getLocale?.()}
-            open={marketCtrl.isOpen()}
-            btnRef={(el) => marketCtrl.setAnchor(el)}
-            onClick={(e) => { e.stopPropagation(); marketCtrl.toggle(ctx, () => paint(ctx)); }}
+            quote={leadQuote} locale={ctx.getLocale?.()} open={marketCtrl.isOpen()} hideDelta={!layout.showMarketDelta}
+            btnRef={(el) => marketCtrl.setAnchor(el)} onClick={(e) => { e.stopPropagation(); marketCtrl.toggle(ctx, () => paint(ctx)); }}
           />
         )}
 
@@ -283,9 +249,9 @@ export function createFooterHudModule(): StageHostModule {
       </div>,
       mountHandle.container,
     );
-    const canShowBreakdown = s.config.telemetry.hudShowCtx || (s.config.telemetry.hudShowCache !== false && cachePct !== null);
+    const canShowBreakdown = s.config.telemetry.hudShowCtx || (layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null);
     if (breakdownOpen && !canShowBreakdown) ctx.floating.close('contextBreakdown');
-    if (marketCtrl.isOpen() && !leadQuote) marketCtrl.close(ctx);
+    if (marketCtrl.isOpen() && (!layout.showMarket || !leadQuote)) marketCtrl.close(ctx);
     paintBreakdownPortal(ctx);
     marketCtrl.paintPortal(ctx, mountHandle?.host ?? null);
     syncMinuteTicker(ctx);
@@ -307,18 +273,25 @@ export function createFooterHudModule(): StageHostModule {
       });
     }
     marketCtrl.ensureRegistered(ctx, () => mountHandle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
-    if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar) {
+    const remounted = !mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar;
+    if (remounted) {
+      toolbarRo?.disconnect(); toolbarRo = null;
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
       let rightAnchor = toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null;
       while (rightAnchor?.parentElement && rightAnchor.parentElement !== toolbar) rightAnchor = rightAnchor.parentElement;
-      mountHandle = ctx.anchors.mountShadowHost('footer-hud', toolbar, {
-        css: HUD_CSS,
-        insertBefore: rightAnchor ?? toolbar.lastElementChild,
-      });
-      cachedToolbarW = toolbar.getBoundingClientRect().width || cachedToolbarW;
+      mountHandle = ctx.anchors.mountShadowHost('footer-hud', toolbar, { css: HUD_CSS, insertBefore: rightAnchor ?? toolbar.lastElementChild });
+      const RoCtor = (ctx.win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      if (typeof RoCtor === 'function') {
+        toolbarRo = new RoCtor((entries) => {
+          const w = entries[0]?.contentRect?.width ?? toolbar.getBoundingClientRect().width;
+          if (w > 0 && Math.abs(w - cachedToolbarW) >= 4) { cachedToolbarW = w; if (lastCtx) paint(lastCtx); }
+        });
+        toolbarRo.observe(toolbar);
+      }
     }
-    bindFocus(ctx);
-    paint(ctx);
+    const measuredW = toolbar.getBoundingClientRect?.().width;
+    if (measuredW && measuredW > 0) cachedToolbarW = measuredW;
+    bindFocus(ctx); paint(ctx);
   };
 
   return {
@@ -336,6 +309,7 @@ export function createFooterHudModule(): StageHostModule {
       paint(ctx);
     },
     dispose() {
+      toolbarRo?.disconnect(); toolbarRo = null;
       lastCtx?.setRingSpotlight(false); unregFloating?.(); unregFloating = null;
       marketCtrl.dispose(); unbindFocus(lastCtx); breakdownOpen = false;
       if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
