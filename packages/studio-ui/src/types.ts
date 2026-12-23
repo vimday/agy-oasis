@@ -247,6 +247,7 @@ export interface DiagnosticHealth {
   nativeHookAvailable: boolean;
   dbSizeKb: number;
   spoolPending: number;
+  autoRelaunchHost?: boolean;
   updateAvailable?: string;
   updateChannel?: 'stable' | 'beta';
   updateStatus?: string;

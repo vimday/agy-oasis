@@ -44,7 +44,13 @@ export {
   buildSwarmInjectionSource,
   type StageSyncPayload,
 } from './stage-injector.js';
-export { parsePosixEtimeSec, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
+export {
+  detectHostProcessInfo,
+  hostAutoRelaunchEnabled,
+  parsePosixEtimeSec,
+  scheduleHostColdStartBootstrap,
+  type HostProcessInfo,
+} from './host-bootstrap.js';
 export {
   OasisUpdateService, isAllowedGitHubDownloadUrl, formatReleaseNotesForLocale,
   type OasisUpdateServiceOptions, type UpdateCheckSnapshot, type UpdateFetchFn, type UpdateInstallPhase, type UpdateServiceState,

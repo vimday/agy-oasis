@@ -115,6 +115,23 @@ const MACOS_RESTART_SH = [
   'exec /usr/bin/open "$@"',
 ].join('\n');
 
+const LINUX_RESTART_SH = [
+  'sleep 0.25',
+  'BIN="$1"; shift',
+  'PIDS=$(ps -eo pid=,args= 2>/dev/null | awk \'tolower($2) ~ /(^|\\/)antigravity$/ && $0 !~ /--type=/ {print $1}\')',
+  'if [ -n "$PIDS" ]; then kill -TERM $PIDS >/dev/null 2>&1 || true; i=0; while [ "$i" -lt 35 ]; do alive=0; for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done; [ "$alive" -eq 0 ] && break; sleep 0.2; i=$((i+1)); done; for p in $PIDS; do kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null || true; done; sleep 0.4; fi',
+  'exec "$BIN" "$@"',
+].join('\n');
+
+const WIN32_RESTART_PS = [
+  'Start-Sleep -Milliseconds 250;',
+  '$e=$env:AGY_OASIS_RELAUNCH_EXE; $j=$env:AGY_OASIS_RELAUNCH_ARGS_JSON;',
+  'Remove-Item Env:AGY_OASIS_RELAUNCH_EXE,Env:AGY_OASIS_RELAUNCH_ARGS_JSON -ErrorAction SilentlyContinue;',
+  '$p=Get-Process -Name Antigravity -ErrorAction SilentlyContinue;',
+  'if($p){$p|Stop-Process -ErrorAction SilentlyContinue; $p|Wait-Process -Timeout 7 -ErrorAction SilentlyContinue; $p|Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400};',
+  '$a=@(); if($j){$a=@(ConvertFrom-Json $j)}; if($e){Start-Process -FilePath $e -ArgumentList $a}',
+].join(' ');
+
 export function buildRelaunchArgs(opts: RelaunchArgsOptions = {}): string[] {
   const out: string[] = [DEBUG_FLAG];
   if (opts.proxyUrl?.trim()) {
@@ -236,59 +253,34 @@ export class ColdStartCircuitBreaker {
     const tmp = `${this.statePath}.${randomUUID()}.tmp`;
     writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 });
     renameSync(tmp, this.statePath);
-    if (process.platform !== 'win32') {
-      try {
-        chmodSync(this.statePath, 0o600);
-      } catch {}
-    }
+    if (process.platform !== 'win32') { try { chmodSync(this.statePath, 0o600); } catch {} }
   }
 
   canAttempt(now = Date.now()): { allowed: boolean; reason?: string; remainingMs?: number } {
-    const state = this.readState();
-    const recent = state.attempts.filter((ts) => now - ts < this.windowMs);
+    const recent = this.readState().attempts.filter((ts) => now - ts < this.windowMs);
     if (recent.length >= this.maxAttempts) return { allowed: false, reason: 'circuit-open' };
     const last = recent[recent.length - 1];
-    if (last !== undefined && now - last < this.cooldownMs) {
-      return { allowed: false, reason: 'cooldown', remainingMs: this.cooldownMs - (now - last) };
-    }
+    if (last !== undefined && now - last < this.cooldownMs) return { allowed: false, reason: 'cooldown', remainingMs: this.cooldownMs - (now - last) };
     return { allowed: true };
   }
 
   recordAttempt(now = Date.now()): void {
     const state = this.readState();
-    const recent = state.attempts.filter((ts) => now - ts < this.windowMs);
-    recent.push(now);
-    this.writeState({ ...state, attempts: recent });
+    this.writeState({ ...state, attempts: [...state.attempts.filter((ts) => now - ts < this.windowMs), now] });
   }
 
-  recordReady(now = Date.now()): void {
-    this.writeState({ attempts: [], lastReadyAt: now });
-  }
+  recordReady(now = Date.now()): void { this.writeState({ attempts: [], lastReadyAt: now }); }
 }
 
 export interface ScheduleRelaunchOptions extends RelaunchArgsOptions {
-  dataDir: string;
-  platform?: NodeJS.Platform;
-  appPath?: string;
-  env?: NodeJS.ProcessEnv;
-  restartExisting?: boolean;
-  clearProxyEnv?: boolean;
-  bypassBreaker?: boolean;
-  dryRun?: boolean;
+  dataDir: string; platform?: NodeJS.Platform; appPath?: string; env?: NodeJS.ProcessEnv;
+  restartExisting?: boolean; clearProxyEnv?: boolean; bypassBreaker?: boolean; dryRun?: boolean;
 }
 
-export function scheduleRelaunch(opts: ScheduleRelaunchOptions): {
-  scheduled: boolean;
-  reason: string;
-  command: string;
-} {
+export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: boolean; reason: string; command: string } {
   const platform = opts.platform ?? process.platform;
   const command = manualLaunchCommand({
-    platform,
-    appPath: opts.appPath,
-    proxyUrl: opts.proxyUrl,
-    proxyBypassList: opts.proxyBypassList,
-    disableHttp2: opts.disableHttp2,
+    platform, appPath: opts.appPath, proxyUrl: opts.proxyUrl, proxyBypassList: opts.proxyBypassList, disableHttp2: opts.disableHttp2,
   });
   const breaker = new ColdStartCircuitBreaker(opts.dataDir);
   if (!opts.bypassBreaker) {
@@ -319,9 +311,22 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): {
   }
   if (platform === 'win32') {
     const exe = opts.appPath ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
+    if (opts.restartExisting) {
+      const psEnv = { ...childEnv, AGY_OASIS_RELAUNCH_EXE: exe, AGY_OASIS_RELAUNCH_ARGS_JSON: JSON.stringify(args) };
+      const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', WIN32_RESTART_PS], {
+        detached: true, stdio: 'ignore', env: psEnv, windowsHide: true,
+      });
+      child.on('error', () => {}); child.unref();
+      return { scheduled: true, reason: 'restarted-win32', command };
+    }
     spawnDetached(exe, args, { windowsHide: true });
     return { scheduled: true, reason: 'launched-win32', command };
   }
-  spawnDetached(opts.appPath ?? 'antigravity', args);
+  const bin = opts.appPath ?? 'antigravity';
+  if (opts.restartExisting) {
+    spawnDetached('/bin/sh', ['-c', LINUX_RESTART_SH, '--', bin, ...args]);
+    return { scheduled: true, reason: 'restarted-linux', command };
+  }
+  spawnDetached(bin, args);
   return { scheduled: true, reason: 'launched-linux', command };
 }

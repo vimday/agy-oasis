@@ -12,10 +12,10 @@ import {
   type OasisPathEnv,
   type ServerInfo,
 } from '@agy-oasis/protocol';
-import { OasisDb, PackManager } from '@agy-oasis/store';
+import { OasisDb, PackManager, SettingsStore } from '@agy-oasis/store';
 import { readActiveDebugPort, resolveDevToolsPortFile } from '@agy-oasis/host-bridge';
 import { hasExpiredResetWindow, OfficialQuotaService, resolveAgyBinaryPath, resolveLanguageServerEndpoint } from '@agy-oasis/telemetry';
-import { OasisUpdateService, readLiveServerInfo } from '@agy-oasis/daemon';
+import { hostAutoRelaunchEnabled, OasisUpdateService, readLiveServerInfo } from '@agy-oasis/daemon';
 import type { CliIo } from './commands.js';
 
 function probeFirstBinary(candidates: string[], args: string[]): { ok: boolean; path: string | null; output?: string } {
@@ -51,6 +51,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
   const env = (io.env ?? process.env) as OasisPathEnv & NodeJS.ProcessEnv;
   const paths = getOasisPaths(env, 'cli');
   const db = new OasisDb({ dbPath: paths.dbPath });
+  const settings = new SettingsStore({ db, configPath: paths.configPath });
   const packs = new PackManager({ packsDir: paths.packsDir });
   try {
     const [major, minor] = process.versions.node.split('.').map(Number);
@@ -105,6 +106,19 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const cachedQuota = rawQuota && !hasExpiredResetWindow(rawQuota, nowMs) ? rawQuota : rawQuota;
     const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
     const updateState = new OasisUpdateService({ db, env }).getState();
+    const autoRelaunchPersisted = settings.getConfig().updates.autoRelaunchHost;
+    const autoRelaunchVetoed = env.AGY_OASIS_NO_AUTO_RELAUNCH === '1';
+    const autoRelaunchEffective = hostAutoRelaunchEnabled(env, autoRelaunchPersisted);
+    const autoRelaunchSource = autoRelaunchVetoed
+      ? 'vetoed'
+      : env.AGY_OASIS_AUTO_RELAUNCH === '1'
+        ? 'env'
+        : autoRelaunchPersisted
+          ? 'config'
+          : 'off';
+    const recoveryHint = cdpPort
+      ? null
+      : 'Antigravity restarted without CDP (common after app updates). Run "agy-oasis relaunch" or click Relaunch in Oasis -> Diagnostics.';
     let spoolBytes = 0;
     try { spoolBytes = existsSync(paths.spoolPath) ? statSync(paths.spoolPath).size : 0; } catch {}
 
@@ -122,6 +136,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       hooksSockReady,
       spoolBytes,
       cdpDebugPort: cdpPort,
+      autoRelaunchHost: autoRelaunchEffective,
+      autoRelaunchSource,
+      recoveryHint,
       agyCliAvailable: Boolean(agyCliPath),
       agyCliPath,
       lsQuotaAvailable: Boolean(lsEndpoint),
@@ -151,6 +168,8 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       io.stdout(`  Sidecar Daemon : ${live ? `LIVE on 127.0.0.1:${live.port} (pid ${live.pid})` : 'offline (CLI headless ready)'}\n`);
       io.stdout(`  Hooks IPC      : ${hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent'} · spool.jsonl ${spoolBytes} B\n`);
       io.stdout(`  CDP Debug Port : ${cdpPort ? `127.0.0.1:${cdpPort}` : 'unavailable (Sidecar-only mode)'}\n`);
+      io.stdout(`  Auto-Relaunch  : ${autoRelaunchSource === 'vetoed' ? 'disabled (AGY_OASIS_NO_AUTO_RELAUNCH=1)' : autoRelaunchEffective ? `enabled (${autoRelaunchSource})` : 'disabled (opt-in — run "agy-oasis relaunch auto-on" to enable)'}\n`);
+      if (recoveryHint) io.stdout(`  Recovery Hint  : ${recoveryHint}\n`);
       io.stdout(`  Quota Feed     : ${cachedQuota ? `${cachedQuota.source} (5h ${report.quota5hPct ?? '—'}% · 7d ${report.quota7dPct ?? '—'}%)` : lsEndpoint ? 'language-server ready (awaiting refresh)' : agyCliPath ? `agy CLI ready [${agyCliPath}]` : 'no cached snapshot (Sidecar LS or agy CLI needed)'}\n`);
       io.stdout(`  agy CLI        : ${agyCliPath ? `found [${agyCliPath}]` : 'not installed (Desktop LS quota active when Sidecar runs)'}\n`);
       io.stdout(`  Native C Hook  : ${nativeHook.ok ? `ready [${nativeHook.path}]` : 'JS fallback active'}\n`);

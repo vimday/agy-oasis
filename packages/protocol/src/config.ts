@@ -206,6 +206,7 @@ export type PacksConfig = z.infer<typeof PacksConfigSchema>;
 export const UpdatesConfigSchema = z.object({
   channel: UpdateChannelSchema.default('stable'),
   autoCheck: z.boolean().default(true),
+  autoRelaunchHost: z.boolean().default(false),
 });
 export type UpdatesConfig = z.infer<typeof UpdatesConfigSchema>;
 

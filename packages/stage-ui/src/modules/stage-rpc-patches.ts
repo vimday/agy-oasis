@@ -108,10 +108,16 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
     };
   }
   if (body.sync && typeof body.sync === 'object') out.sync = body.sync;
-  if (body.updateChannel === 'stable' || body.updateChannel === 'beta' || typeof body.autoCheckUpdates === 'boolean') {
+  if (
+    body.updateChannel === 'stable' ||
+    body.updateChannel === 'beta' ||
+    typeof body.autoCheckUpdates === 'boolean' ||
+    typeof body.autoRelaunchHost === 'boolean'
+  ) {
     out.updates = {
       ...(body.updateChannel === 'stable' || body.updateChannel === 'beta' ? { channel: body.updateChannel } : {}),
       ...(typeof body.autoCheckUpdates === 'boolean' ? { autoCheck: body.autoCheckUpdates } : {}),
+      ...(typeof body.autoRelaunchHost === 'boolean' ? { autoRelaunchHost: body.autoRelaunchHost } : {}),
     };
   }
   if (body.configPatch && typeof body.configPatch === 'object') {

@@ -69,8 +69,8 @@ export function buildDaemonHealth(
     cdpHubs: cdpHealth?.connectedHubs ?? 0,
     scopeMode: cdpHealth?.scopeMode ?? 'degraded-sidecar-only',
     nativeHookAvailable: existsSync(join(deps.baseDir, '../../bin', process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook')),
-    dbSizeKb,
-    spoolPending: deps.hookReceiver.getSpoolPendingCount(),
+    dbSizeKb, spoolPending: deps.hookReceiver.getSpoolPendingCount(),
+    autoRelaunchHost: Boolean(deps.settings?.getConfig().updates.autoRelaunchHost),
     updateChannel: deps.settings?.getConfig().updates.channel ?? upd?.channel ?? 'stable',
     ...(upd?.updateAvailable && upd.latestVersion ? { updateAvailable: upd.latestVersion } : {}),
     ...(upd ? {

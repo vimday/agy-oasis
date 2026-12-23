@@ -51,7 +51,7 @@ export const STUDIO_DESTINATIONS: readonly Destination[] = [
   { id: 'preview', group: 'tools', labelKey: 'oasis.studio.preview', keywords: 'office xlsx csv docx html preview 预览 文件', terms: ['oasis.power.officePreview'] },
   { id: 'packs', group: 'tools', labelKey: 'oasis.studio.packs', keywords: 'packs extensions entity 扩展包', terms: [] },
   { id: 'rules', group: 'tools', labelKey: 'oasis.studio.rules', keywords: 'automation rules hooks 规则 自动化', terms: ['oasis.atelier.rulesTitle'] },
-  { id: 'health', group: 'settings', labelKey: 'oasis.studio.health', keywords: 'health diagnostics system cdp sqlite logs relaunch 系统 健康 诊断 日志 重启', terms: ['oasis.power.systemHealth', 'oasis.power.versionDiag'] },
+  { id: 'health', group: 'settings', labelKey: 'oasis.studio.health', keywords: 'health diagnostics system cdp sqlite logs relaunch auto-relaunch auto-recover upgrade 系统 健康 诊断 日志 重启 自动恢复 升级', terms: ['oasis.power.systemHealth', 'oasis.power.versionDiag'] },
 ];
 
 const aliases: ReadonlyMap<string, StudioSectionId> = new Map([

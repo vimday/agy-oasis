@@ -215,6 +215,7 @@ function createBaseOasisConfig(): OasisConfig {
     updates: {
       channel: 'stable',
       autoCheck: true,
+      autoRelaunchHost: false,
     },
     enabledPackIds: {},
   };

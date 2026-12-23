@@ -6,6 +6,7 @@ import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
+import { detectHostProcessInfo } from './host-bootstrap.js';
 import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { MarketBridge } from './market-bridge.js';
@@ -210,6 +211,7 @@ export async function handleAuthenticatedRoute(
     const proxyUrl = buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined;
     const result = scheduleRelaunch({
       dataDir: ctx.paths.pluginDataDir,
+      appPath: detectHostProcessInfo().appPath,
       proxyUrl,
       proxyBypassList: cfg.proxy.bypassList,
       disableHttp2: cfg.proxy.disableHttp2,

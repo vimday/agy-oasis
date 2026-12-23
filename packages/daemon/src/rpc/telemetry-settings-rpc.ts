@@ -23,6 +23,7 @@ import {
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
 import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword, syncPowerProxyWithPassword } from './proxy-helper.js';
 import { refreshExportedTheme } from '../cli-theme.js';
+import { detectHostProcessInfo } from '../host-bootstrap.js';
 import { formatLocalDateKey } from '../mcp-focus-recap.js';
 import { liveChildStates, sessionDataDirs, sessionState, workerStatus } from '../session-state.js';
 import { buildConversations, countActiveSubagents } from './session-metrics.js';
@@ -297,6 +298,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     const proxyUrl = withProxy ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
     const res = scheduleRelaunch({
       dataDir: deps.paths.pluginDataDir,
+      appPath: detectHostProcessInfo().appPath,
       proxyUrl,
       proxyBypassList: cfg.proxy.bypassList,
       disableHttp2: cfg.proxy.disableHttp2,

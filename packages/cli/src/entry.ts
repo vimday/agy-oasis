@@ -10,6 +10,7 @@ import {
   cmdPacks,
   cmdPiano,
   cmdRecap,
+  cmdRelaunch,
   cmdScene,
   cmdStatus,
   cmdTheme,
@@ -143,6 +144,8 @@ export async function runCli(
     }
     case 'doctor':
       return cmdDoctor(flags, runIo);
+    case 'relaunch':
+      return cmdRelaunch(rest, flags, runIo);
     case 'update':
       return cmdUpdate(rest, flags, runIo);
     case 'validate':

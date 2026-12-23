@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setImmediate as tick } from 'node:timers/promises';
 import { test } from 'node:test';
@@ -12,11 +13,13 @@ const owner = await loadWorkspaceModule('daemon', 'server-info');
 const lifecycle = await loadWorkspaceModule('daemon', 'sidecar-lifecycle');
 const { getOasisPaths } = await loadWorkspaceModule('protocol');
 
-test('desktop startup requires explicit permission to restart the host, and the existing opt-out wins', () => {
+test('desktop startup requires explicit permission to restart the host, honors persisted opt-in, and the existing opt-out wins', () => {
   assert.equal(bootstrap.hostAutoRelaunchEnabled({}), false);
   assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_NO_AUTO_RELAUNCH: '0' }), false);
   assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_AUTO_RELAUNCH: '1' }), true);
   assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_AUTO_RELAUNCH: '1', AGY_OASIS_NO_AUTO_RELAUNCH: '1' }), false);
+  assert.equal(bootstrap.hostAutoRelaunchEnabled({}, true), true);
+  assert.equal(bootstrap.hostAutoRelaunchEnabled({ AGY_OASIS_NO_AUTO_RELAUNCH: '1' }, true), false);
 });
 
 function ownerFixture(t, kind) {
@@ -171,4 +174,128 @@ test('normal shutdown gives active requests time to finish and closes the databa
   await closed;
   assert.equal(closeAll.mock.callCount(), 0);
   assert.throws(() => app.db.getSettingJson('test'));
+});
+
+test('autoRelaunchHost persists via /api/settings, projects to health snapshot, and respects 90s cold-start + hasDebugArg guards', async (t) => {
+  const { app, paths } = await isolatedDaemon(t);
+  t.after(async () => { await app.close(); });
+  assert.equal(app.buildSnapshot().health.autoRelaunchHost, false);
+
+  const req = Readable.from([Buffer.from(JSON.stringify({ autoRelaunchHost: true }))]);
+  Object.assign(req, {
+    method: 'POST',
+    url: '/api/settings',
+    headers: { 'content-type': 'application/json', 'x-sidecar-token': app.info.token },
+    socket: { remoteAddress: '127.0.0.1' },
+  });
+  let statusCode = 0;
+  let bodyText = '';
+  const done = Promise.withResolvers();
+  const res = {
+    writeHead(code) { statusCode = code; return this; },
+    setHeader() {},
+    end(chunk = '') { bodyText += String(chunk); done.resolve(); },
+  };
+  app.server.emit('request', req, res);
+  await done.promise;
+  assert.equal(statusCode, 200, bodyText);
+  assert.equal(app.settings.getConfig().updates.autoRelaunchHost, true);
+  assert.equal(app.buildSnapshot().health.autoRelaunchHost, true);
+
+  const relaunches = [];
+  const fakePower = { vault: { read: async () => '' } };
+  // Host already launched with --remote-debugging-port must NOT trigger a redundant restart
+  bootstrap.scheduleHostColdStartBootstrap({
+    paths, settings: app.settings, power: fakePower, env: {},
+    getTargetManager: () => null, diagnostics: app.diagnostics, isClosing: () => false,
+    delayMs: 10,
+    detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 12, hasDebugArg: true }),
+    relaunchFn: (o) => { relaunches.push(o); return { scheduled: true, reason: 'test', command: '' }; },
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(relaunches.length, 0);
+
+  // Slow post-upgrade cold start (75s <= 90s) missing CDP IS promoted
+  bootstrap.scheduleHostColdStartBootstrap({
+    paths, settings: app.settings, power: fakePower, env: {},
+    getTargetManager: () => null, diagnostics: app.diagnostics, isClosing: () => false,
+    delayMs: 10,
+    detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 75, hasDebugArg: false }),
+    relaunchFn: (o) => { relaunches.push(o); return { scheduled: true, reason: 'restarted-macos', command: '' }; },
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(relaunches.length, 1);
+  assert.equal(relaunches[0].restartExisting, true);
+  assert.equal(relaunches[0].appPath, '/Applications/Antigravity.app');
+
+  // Active host (>90s) is NEVER interrupted
+  bootstrap.scheduleHostColdStartBootstrap({
+    paths, settings: app.settings, power: fakePower, env: {},
+    getTargetManager: () => null, diagnostics: app.diagnostics, isClosing: () => false,
+    delayMs: 10,
+    detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 120, hasDebugArg: false }),
+    relaunchFn: (o) => { relaunches.push(o); return { scheduled: true, reason: 'restarted-macos', command: '' }; },
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(relaunches.length, 1);
+});
+
+test('CLI relaunch auto-on/auto-off/dry-run, doctor recoveryHint, RPC patch, and 13-locale power labels stay consistent', async (t) => {
+  const { runCli } = await loadWorkspaceModule('cli');
+  const { buildSettingsConfigPatch } = await loadWorkspaceModule('stage-ui', 'modules/stage-rpc-patches');
+  const { getPowerDiagLabels } = await loadWorkspaceModule('studio-ui', 'components/power-labels');
+  const { scheduleRelaunch } = await loadWorkspaceModule('host-bridge');
+  const dir = makeTempDir('oasis-cli-relaunch-');
+  t.after(() => rmTempDir(dir));
+  const env = {
+    ...process.env,
+    HOME: dir,
+    AGY_OASIS_HOME: join(dir, 'home'),
+    PLUGIN_DATA: join(dir, 'plugin'),
+    AGY_OASIS_NO_AUTO_RELAUNCH: '',
+    AGY_OASIS_AUTO_RELAUNCH: '',
+    ANTIGRAVITY_CDP_PORT_FILE: join(dir, 'missing-devtools-port'),
+  };
+  const capture = async (argv) => {
+    let out = '', err = '';
+    const code = await runCli(argv, { stdout: (s) => { out += s; }, stderr: (s) => { err += s; }, env });
+    return { code, out, err };
+  };
+
+  const onRes = await capture(['relaunch', 'auto-on', '--json']);
+  assert.equal(onRes.code, 0, onRes.err);
+  assert.equal(JSON.parse(onRes.out).autoRelaunchHost, true);
+
+  const docOn = await capture(['doctor', '--json']);
+  const docJson = JSON.parse(docOn.out);
+  assert.equal(docJson.autoRelaunchHost, true);
+  assert.equal(docJson.autoRelaunchSource, 'config');
+  assert.ok(String(docJson.recoveryHint ?? '').includes('agy-oasis relaunch'));
+
+  const dryRes = await capture(['relaunch', '--dry-run', '--json']);
+  assert.equal(dryRes.code, 0, dryRes.err);
+  const dryJson = JSON.parse(dryRes.out);
+  assert.equal(dryJson.scheduled, true);
+  assert.equal(dryJson.reason, 'dry-run');
+  assert.ok(String(dryJson.command).includes('--remote-debugging-port=0'));
+
+  const offRes = await capture(['relaunch', 'auto-off', '--json']);
+  assert.equal(offRes.code, 0, offRes.err);
+  assert.equal(JSON.parse(offRes.out).autoRelaunchHost, false);
+
+  assert.deepEqual(buildSettingsConfigPatch({ autoRelaunchHost: true }).updates, { autoRelaunchHost: true });
+
+  for (const platform of ['darwin', 'linux', 'win32']) {
+    const r = scheduleRelaunch({ dataDir: dir, platform, restartExisting: true, dryRun: true });
+    assert.equal(r.scheduled, true);
+    assert.ok(r.command.includes('--remote-debugging-port=0'));
+  }
+
+  const en = getPowerDiagLabels('en');
+  for (const loc of ['zh-CN', 'zh-TW', 'ja', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'vi', 'th', 'tr']) {
+    const cur = getPowerDiagLabels(loc);
+    for (const key of ['cdpDetachedTitle', 'cdpDetachedHint', 'proxyPendingHint', 'autoRelaunchTitle', 'autoRelaunchDesc', 'autoRecoverCta']) {
+      assert.ok(cur[key] && cur[key] !== en[key], `${loc}.${key} must be localized`);
+    }
+  }
 });

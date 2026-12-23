@@ -97,6 +97,16 @@ const commands: Record<string, Command> = {
     group: 'Maintain', description: 'Check runtime, hooks and the sidecar', flags: ['--verbose', '--json'],
     details: 'Use -v or --verbose to include live diagnostics.',
   },
+  relaunch: {
+    group: 'Maintain', description: 'Relaunch Antigravity with CDP + proxy, or toggle auto-recovery',
+    argument: 'mode', choices: ['auto-on', 'auto-off'], flags: ['--dry-run', '--json'],
+    details: [
+      'Run without arguments to smoothly relaunch Antigravity with CDP and saved proxy settings.',
+      'auto-on   Automatically recover freshly started hosts (<=90s) after App upgrades.',
+      'auto-off  Disable automatic relaunch on cold start (manual relaunch stays available).',
+      '--dry-run Print the launch command without restarting Antigravity.',
+    ].join('\n'),
+  },
   update: {
     group: 'Maintain', description: 'Check for or install updates from GitHub Releases',
     flags: ['--check', '--channel', '--json'],

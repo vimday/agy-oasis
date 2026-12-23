@@ -32,7 +32,7 @@ import {
   startDaemonBackgroundLoops,
 } from './sidecar-lifecycle.js';
 import { SidecarSseHub } from './sidecar-sse-hub.js';
-import { markHostBootstrapReady, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
+import { hostAutoRelaunchEnabled, markHostBootstrapReady, scheduleHostColdStartBootstrap } from './host-bootstrap.js';
 import {
   buildDaemonHealth, buildStudioModePatch, buildStudioSnapshot, buildStudioThemePatch,
 } from './snapshot-builder.js';
@@ -298,7 +298,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       },
       onTargetDetached: (id) => { hubActiveCascades.delete(id); },
     });
-    if (opts.enableAutoBootstrap) {
+    if (opts.enableAutoBootstrap ?? hostAutoRelaunchEnabled(env, settings.getConfig().updates.autoRelaunchHost)) {
       bootstrapTimer = scheduleHostColdStartBootstrap({
         paths, settings, power, env, getTargetManager: () => targetManager, diagnostics, isClosing: () => closing,
       });

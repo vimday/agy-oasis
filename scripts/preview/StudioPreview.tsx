@@ -96,6 +96,9 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
       if (p.updateChannel === 'stable' || p.updateChannel === 'beta') {
         snapshot.health = { ...snapshot.health, updateChannel: p.updateChannel }; handled = true;
       }
+      if (typeof p.autoRelaunchHost === 'boolean') {
+        snapshot.health = { ...snapshot.health, autoRelaunchHost: p.autoRelaunchHost }; handled = true;
+      }
       if (p.sync && typeof p.sync === 'object') { snapshot.sync = { ...snapshot.sync, ...(p.sync as Partial<StudioSnapshot['sync']>) }; handled = true; }
       if (p.ai && typeof p.ai === 'object') { snapshot.ai = { ...(snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' }), ...(p.ai as Partial<NonNullable<StudioSnapshot['ai']>>) }; handled = true; }
       if (p.translators && typeof p.translators === 'object') { snapshot.translators = { ...snapshot.translators, ...(p.translators as Partial<StudioSnapshot['translators']>) }; handled = true; }

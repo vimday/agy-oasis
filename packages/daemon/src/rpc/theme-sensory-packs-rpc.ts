@@ -6,6 +6,7 @@ import {
   loadThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
 import { scheduleRelaunch, type RpcRegistry } from '@agy-oasis/host-bridge';
+import { detectHostProcessInfo } from '../host-bootstrap.js';
 import { buildAuthenticatedProxyUrl, getCachedProxyPassword, loadVaultProxyPassword } from './proxy-helper.js';
 import { deleteStudioCss, saveStudioCss } from './custom-css.js';
 import { listStudioRules, saveStudioRules } from './rules-helper.js';
@@ -214,6 +215,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     const proxyUrl = withProxy !== false ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
     const res = scheduleRelaunch({
       dataDir: deps.paths.pluginDataDir,
+      appPath: detectHostProcessInfo().appPath,
       proxyUrl,
       proxyBypassList: cfg.proxy.bypassList,
       disableHttp2: cfg.proxy.disableHttp2,

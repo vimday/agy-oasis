@@ -11,12 +11,21 @@ import type { SettingsStore } from '@agy-oasis/store';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import { buildAuthenticatedProxyUrl, getCachedProxyPassword, isProxyConfigured, loadVaultProxyPassword } from './rpc/proxy-helper.js';
 
-const COLD_START_MAX_HOST_AGE_SEC = 45;
-const BOOTSTRAP_GRACE_MS = 3200;
+const COLD_START_MAX_HOST_AGE_SEC = 90;
+const BOOTSTRAP_GRACE_MS = 4000;
+const HAS_DEBUG_PORT_ARG_RE = /(?:^|\s)--remote-debugging-port(?:=|\s|$)/;
 
-// A freshly started editor can already contain restored or unsaved work.
-export function hostAutoRelaunchEnabled(env: NodeJS.ProcessEnv): boolean {
-  return env.AGY_OASIS_AUTO_RELAUNCH === '1' && env.AGY_OASIS_NO_AUTO_RELAUNCH !== '1';
+export interface HostProcessInfo {
+  appPath?: string;
+  ageSec: number | null;
+  hasDebugArg?: boolean;
+}
+
+// A freshly started editor can already contain restored or unsaved work, so
+// auto-relaunch is opt-in (env var or persisted settings) and always vetoable.
+export function hostAutoRelaunchEnabled(env: NodeJS.ProcessEnv, persisted = false): boolean {
+  if (env.AGY_OASIS_NO_AUTO_RELAUNCH === '1') return false;
+  return env.AGY_OASIS_AUTO_RELAUNCH === '1' || Boolean(persisted);
 }
 
 export function parsePosixEtimeSec(raw: string): number | null {
@@ -37,19 +46,54 @@ export function parsePosixEtimeSec(raw: string): number | null {
   return null;
 }
 
-export function detectMacosHostProcessInfo(): { appPath?: string; ageSec: number | null } {
-  if (process.platform !== 'darwin') return { ageSec: null };
+export function detectHostProcessInfo(platform: NodeJS.Platform = process.platform): HostProcessInfo {
   try {
-    const out = execFileSync('/bin/ps', ['-ax', '-o', 'etime=,comm='], { encoding: 'utf8', timeout: 1500 });
-    for (const line of out.split(/\r?\n/)) {
-      const m = line.trim().match(/^(\S+)\s+(.+\/Contents\/MacOS\/Antigravity)$/);
-      if (!m) continue;
-      const ageSec = parsePosixEtimeSec(m[1]!);
-      const appPath = m[2]!.replace(/\/Contents\/MacOS\/Antigravity$/, '');
-      return { appPath, ageSec };
+    if (platform === 'darwin') {
+      const out = execFileSync('/bin/ps', ['-ax', '-o', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
+      for (const line of out.split(/\r?\n/)) {
+        const m = line.trim().match(/^(\S+)\s+(.+\/Contents\/MacOS\/Antigravity)(?:\s+(.*))?$/);
+        if (!m || (m[3] ?? '').includes('--type=')) continue;
+        return {
+          appPath: m[2]!.replace(/\/Contents\/MacOS\/Antigravity$/, ''),
+          ageSec: parsePosixEtimeSec(m[1]!),
+          hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(m[3] ?? ''),
+        };
+      }
+      return { ageSec: null };
+    }
+    if (platform === 'linux') {
+      const out = execFileSync('ps', ['-eo', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
+      for (const line of out.split(/\r?\n/)) {
+        const m = line.trim().match(/^(\S+)\s+(\S+)(?:\s+(.*))?$/);
+        if (!m || !/(?:^|\/)antigravity$/i.test(m[2]!) || (m[3] ?? '').includes('--type=')) continue;
+        return {
+          appPath: m[2]!,
+          ageSec: parsePosixEtimeSec(m[1]!),
+          hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(m[3] ?? ''),
+        };
+      }
+      return { ageSec: null };
+    }
+    if (platform === 'win32') {
+      const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | Select-Object -First 1 | ForEach-Object { $age=[int]((Get-Date)-$_.CreationDate).TotalSeconds; \"$age|$($_.ExecutablePath)|$($_.CommandLine)\" }";
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+        encoding: 'utf8', timeout: 2500, windowsHide: true,
+      }).trim();
+      if (!out) return { ageSec: null };
+      const [rawAge, rawExe, ...rest] = out.split('|');
+      const age = Number.parseInt(rawAge ?? '', 10);
+      return {
+        appPath: rawExe?.trim() || undefined,
+        ageSec: Number.isFinite(age) && age >= 0 ? age : null,
+        hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(rest.join('|')),
+      };
     }
   } catch {}
   return { ageSec: null };
+}
+
+export function detectMacosHostProcessInfo(): HostProcessInfo {
+  return process.platform === 'darwin' ? detectHostProcessInfo('darwin') : { ageSec: null };
 }
 
 export function markHostBootstrapReady(opts: {
@@ -80,7 +124,7 @@ export function scheduleHostColdStartBootstrap(opts: {
   diagnostics: DiagnosticsRing;
   isClosing: () => boolean;
   delayMs?: number;
-  detectHostFn?: () => { appPath?: string; ageSec: number | null };
+  detectHostFn?: () => HostProcessInfo;
   relaunchFn?: typeof scheduleRelaunch;
 }): ReturnType<typeof setTimeout> | null {
   if (opts.env.AGY_OASIS_NO_AUTO_RELAUNCH === '1' || isRemoteSshEnvironment(opts.env)) return null;
@@ -99,7 +143,11 @@ export function scheduleHostColdStartBootstrap(opts: {
         return;
       }
 
-      const hostInfo = (opts.detectHostFn ?? detectMacosHostProcessInfo)();
+      const hostInfo = (opts.detectHostFn ?? detectHostProcessInfo)();
+      if (hostInfo.hasDebugArg && proxyReady) {
+        opts.diagnostics.record('info', 'daemon', 'HOST_CDP_PENDING', 'Host already launched with CDP flag; waiting for DevTools attach');
+        return;
+      }
       if (hostInfo.ageSec === null || hostInfo.ageSec > COLD_START_MAX_HOST_AGE_SEC) {
         opts.diagnostics.record(
           'info',

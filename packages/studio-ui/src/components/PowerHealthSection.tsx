@@ -21,6 +21,8 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [channelBusy, setChannelBusy] = useState(false);
+  const [autoRelaunchBusy, setAutoRelaunchBusy] = useState(false);
+  const autoRelaunch = Boolean(snapshot.health.autoRelaunchHost);
   const hostLang = snapshot.hostAppearance?.lang ?? null;
   const effLocale = resolveEffectiveLocale(snapshot.language, hostLang);
   const diag = getPowerDiagLabels(effLocale);
@@ -110,6 +112,22 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     }
   };
 
+  const handleAutoRelaunchToggle = async () => {
+    if (autoRelaunchBusy) return;
+    const prev = autoRelaunch;
+    const next = !prev;
+    setAutoRelaunchBusy(true);
+    onLocalPatch?.({ health: { ...snapshot.health, autoRelaunchHost: next } });
+    try {
+      await studioApi.updateSettings({ autoRelaunchHost: next });
+    } catch (err) {
+      onLocalPatch?.({ health: { ...snapshot.health, autoRelaunchHost: prev } });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
+    } finally {
+      setAutoRelaunchBusy(false);
+    }
+  };
+
   const handleRelaunch = async () => {
     if (relaunching) return;
     setRelaunching(true);
@@ -191,6 +209,25 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
             </pre>
           </details>
         )}
+      </div>
+
+      <div class="oasis-subpanel">
+        <div class="oasis-pref-row">
+          <div class="oasis-pref-meta">
+            <span class="oasis-pref-title">{diag.autoRelaunchTitle}</span>
+            <span class="oasis-pref-desc">{diag.autoRelaunchDesc}</span>
+          </div>
+          <button
+            type="button"
+            class="oasis-switch"
+            role="switch"
+            aria-label={diag.autoRelaunchTitle}
+            aria-checked={autoRelaunch}
+            data-checked={String(autoRelaunch)}
+            disabled={autoRelaunchBusy}
+            onClick={() => void handleAutoRelaunchToggle()}
+          />
+        </div>
       </div>
 
       <div class="oasis-stat-grid oasis-mono">
