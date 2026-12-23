@@ -470,7 +470,7 @@ describe('Atelier Monolith v1.2.0 regression suite', () => {
     assert.equal(releaseApiCalls, 1, 'CLI update apply must forward checked bundle metadata without duplicate GitHub API check');
   });
 
-  it('resolveFooterHudLayout progressively sheds lower-priority pills to protect the host model selector', async () => {
+  it('resolveFooterHudLayout preserves all 5 metrics via compact spacing and formatting before shedding on extreme splits', async () => {
     const views = await loadWorkspaceModule('stage-ui', 'modules/footer-hud-views');
     const full = {
       hasCtx: true, hasCache: true, hasQuota5h: true, hasQuota7d: true,
@@ -478,44 +478,66 @@ describe('Atelier Monolith v1.2.0 regression suite', () => {
       hasCompact: false, hasExport: false, hasSubagent: false,
     };
 
-    // Wide desktop: everything visible with full market delta
-    const wide = views.resolveFooterHudLayout({ ...full, toolbarW: 960 });
-    assert.equal(wide.showMarket, true);
-    assert.equal(wide.showMarketDelta, true);
-    assert.equal(wide.showSpeed, true);
-    assert.equal(wide.showCache, true);
-    assert.equal(wide.showQuotaWindows, true);
-    assert.equal(wide.showQuota7d, true);
+    // Normal desktop (>=745px): full precision display of all 5 modules
+    const normal = views.resolveFooterHudLayout({ ...full, toolbarW: 760 });
+    assert.equal(normal.density, 'normal');
+    assert.equal(normal.shortWindows, false);
+    assert.equal(normal.compactSpeed, false);
+    assert.equal(normal.showMarket, true);
+    assert.equal(normal.showMarketDelta, true);
+    assert.equal(normal.showSpeed, true);
+    assert.equal(normal.showCache, true);
+    assert.equal(normal.showQuotaWindows, true);
+    assert.equal(normal.showQuota7d, true);
 
-    // Snug ~850px: trims market delta first while keeping all 5 metrics
-    const snug = views.resolveFooterHudLayout({ ...full, toolbarW: 850 });
+    // Medium dialog (~700px): compact spacing + short `4h`/`2d` + `162t/s`, ZERO sacrificed metrics
+    const compact = views.resolveFooterHudLayout({ ...full, toolbarW: 700 });
+    assert.equal(compact.density, 'compact');
+    assert.equal(compact.compact, true);
+    assert.equal(compact.shortWindows, true);
+    assert.equal(compact.compactSpeed, true);
+    assert.equal(compact.showMarket, true);
+    assert.equal(compact.showMarketDelta, true);
+    assert.equal(compact.showSpeed, true);
+    assert.equal(compact.showCache, true);
+    assert.equal(compact.showQuotaWindows, true);
+    assert.equal(compact.showQuota7d, true);
+
+    // Snug split (~660px): trims market delta text first (price keeps directional tint), all 5 metrics still visible
+    const snug = views.resolveFooterHudLayout({ ...full, toolbarW: 660 });
+    assert.equal(snug.density, 'tight');
     assert.equal(snug.showMarket, true);
     assert.equal(snug.showMarketDelta, false);
+    assert.equal(snug.showQuotaWindows, true);
     assert.equal(snug.showSpeed, true);
+    assert.equal(snug.showCache, true);
 
-    // Typical ~700px composer (where model picker used to crush to "Ge..."): sheds market & speed, keeps Ctx+Cache+Quota
-    const mid = views.resolveFooterHudLayout({ ...full, toolbarW: 700 });
-    assert.equal(mid.showMarket, false);
-    assert.equal(mid.showSpeed, false);
-    assert.equal(mid.showCache, true);
-    assert.equal(mid.showQuota7d, true);
-    assert.equal(mid.showQuotaWindows, true);
+    // Tighter split (~630px): trims quota reset labels next, still keeps all 5 core metrics visible
+    const tightAllFive = views.resolveFooterHudLayout({ ...full, toolbarW: 630 });
+    assert.equal(tightAllFive.showMarket, true);
+    assert.equal(tightAllFive.showSpeed, true);
+    assert.equal(tightAllFive.showCache, true);
+    assert.equal(tightAllFive.showQuota7d, true);
+    assert.equal(tightAllFive.showQuotaWindows, false);
 
-    // Narrow ~600px split: drops cache & window labels, keeps clean 5h · 7d percentages
-    const narrow = views.resolveFooterHudLayout({ ...full, toolbarW: 600 });
-    assert.equal(narrow.showCache, false);
-    assert.equal(narrow.showQuotaWindows, false);
+    // Narrow split (~580px): only now sheds Market, keeping Ctx + Cache + Quota(5h/7d) + Speed
+    const narrow = views.resolveFooterHudLayout({ ...full, toolbarW: 580 });
+    assert.equal(narrow.showMarket, false);
+    assert.equal(narrow.showSpeed, true);
+    assert.equal(narrow.showCache, true);
     assert.equal(narrow.showQuota7d, true);
 
-    // Ultra-narrow ~520px: keeps core Ctx + Dual Ring 5h%
-    const tiny = views.resolveFooterHudLayout({ ...full, toolbarW: 520 });
+    // Ultra-narrow split (~470px): keeps core Ctx + Dual Ring 5h%
+    const tiny = views.resolveFooterHudLayout({ ...full, toolbarW: 470 });
+    assert.equal(tiny.showCache, false);
     assert.equal(tiny.showQuota7d, false);
-    assert.equal(tiny.showQuotaWindows, false);
     assert.equal(tiny.compact, true);
 
-    // Dynamic budget reclamation: disabling Market lets Speed stay visible at 760px
-    const noMarket = views.resolveFooterHudLayout({ ...full, hasMarket: false, hasMarketDelta: false, toolbarW: 760 });
-    assert.equal(noMarket.showSpeed, true);
-    assert.equal(noMarket.showCache, true);
+    // Integer short reset window formatting (`4.4h` -> `4h`, `1.6d` -> `2d`)
+    const now = Date.parse('2026-12-23T00:00:00Z');
+    assert.equal(views.formatCompactResetWindow(new Date(now + 4.4 * 3_600_000).toISOString(), '5h', now, false), '4.4h');
+    assert.equal(views.formatCompactResetWindow(new Date(now + 4.4 * 3_600_000).toISOString(), '5h', now, true), '4h');
+    assert.equal(views.formatCompactResetWindow(new Date(now + 1.6 * 86_400_000).toISOString(), '7d', now, false), '1.6d');
+    assert.equal(views.formatCompactResetWindow(new Date(now + 1.6 * 86_400_000).toISOString(), '7d', now, true), '2d');
   });
 });

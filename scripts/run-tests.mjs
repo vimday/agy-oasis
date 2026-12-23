@@ -12,7 +12,11 @@ const files = fs
   .sort()
   .map((name) => path.join(testsDir, name));
 
-const res = spawnSync(process.execPath, ['--test', ...process.argv.slice(2), ...files], {
+const extraArgs = process.argv.slice(2);
+const hasTimeout = extraArgs.some((arg) => arg === '--test-timeout' || arg.startsWith('--test-timeout='));
+const testArgs = ['--test', ...(hasTimeout ? [] : ['--test-timeout=120000']), ...extraArgs, ...files];
+
+const res = spawnSync(process.execPath, testArgs, {
   cwd: ROOT,
   stdio: 'inherit',
 });

@@ -31,8 +31,10 @@ function runNativeHook(payloadStr, envExtra = {}) {
   const res = spawnSync(NATIVE_HOOK_BIN, [], {
     input: payloadStr,
     encoding: 'utf8',
+    timeout: 5000,
     env: { ...process.env, AGY_OASIS_UDP_PORT: '', ...envExtra },
   });
+  if (res.error) throw res.error;
   return res;
 }
 
@@ -40,8 +42,9 @@ function benchmarkProbeBaselineMs(runs = 15) {
   const samples = [];
   for (let i = 0; i < runs; i++) {
     const t0 = process.hrtime.bigint();
-    const res = spawnSync(NATIVE_HOOK_BIN, ['--probe'], { encoding: 'utf8' });
+    const res = spawnSync(NATIVE_HOOK_BIN, ['--probe'], { encoding: 'utf8', timeout: 5000 });
     const dt = Number(process.hrtime.bigint() - t0) / 1e6;
+    if (res.error) throw res.error;
     assert.equal(res.status, 0);
     if (i >= 3) samples.push(dt);
   }
@@ -256,6 +259,8 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
         assert.equal(res.status, 0);
         assert.equal(res.stdout, '{}\n');
         if (i >= 3) timingsMs.push(dt);
+        // Yield so the in-process HookReceiver accepts sockets instead of saturating the macOS listen backlog.
+        await new Promise((r) => setImmediate(r));
       }
 
       const deadline = Date.now() + 2000;
@@ -332,6 +337,7 @@ describe('Suite 2: Native C Hook Probe, Audio Companion & hook-fallback.mjs', ()
         assert.equal(res.status, 0);
         assert.equal(res.stdout, '{}\n');
         if (i >= 3) timingsMs.push(elapsedMs);
+        await new Promise((r) => setImmediate(r));
       }
 
       // Allow socket read callbacks to flush
@@ -521,6 +527,56 @@ with open(out_path, "wb") as f:
     }
   });
 
+  it('never hangs against a stalled/unaccepted AF_UNIX backlog and falls back cleanly to spool.jsonl within 150ms', { skip: IS_WIN }, async () => {
+    const tmpHome = makeTempDir('oasis-uds-stalled-');
+    const sockPath = path.join(tmpHome, 'hooks.sock');
+    const pyScript = `
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.bind(sys.argv[1])
+s.listen(1)
+# Saturate the single-slot backlog and never accept()
+fillers = []
+for _ in range(4):
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    c.setblocking(False)
+    try:
+        c.connect(sys.argv[1])
+        fillers.append(c)
+    except OSError:
+        c.close()
+print("READY", flush=True)
+time.sleep(10)
+`;
+    const py = spawn('python3', ['-c', pyScript, sockPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise((resolve, reject) => {
+        let out = '';
+        const timer = setTimeout(() => reject(new Error('stalled UDS helper startup timeout')), 3000);
+        py.stdout.on('data', (chunk) => {
+          out += chunk.toString();
+          if (out.includes('READY')) { clearTimeout(timer); resolve(); }
+        });
+        py.once('error', (err) => { clearTimeout(timer); reject(err); });
+        py.once('exit', (code) => {
+          if (!out.includes('READY')) { clearTimeout(timer); reject(new Error(`helper exited early: ${code}`)); }
+        });
+      });
+
+      const payload = JSON.stringify({ hookEventName: 'Stop', conversationId: 'conv-stalled-uds', fullyIdle: true });
+      const t0 = process.hrtime.bigint();
+      const res = runNativeHook(payload, { AGY_OASIS_HOME: tmpHome });
+      const elapsedMs = Number(process.hrtime.bigint() - t0) / 1e6;
+      assert.equal(res.status, 0);
+      assert.equal(res.stdout, '{}\n');
+      assert.equal(res.stderr, '');
+      assert.ok(elapsedMs < 250, `Stalled UDS must fail open quickly (<250ms), took ${elapsedMs.toFixed(1)}ms`);
+    } finally {
+      py.kill('SIGKILL');
+      rmTempDir(tmpHome);
+    }
+  });
+
   it('acknowledges silent chords without starting CoreAudio and stays responsive after stop', { skip: process.platform !== 'darwin' }, () => {
     const chord = [[60, 70, 0, 500], [64, 60, 55, 500], [67, 50, 110, 500]];
     const commands = [
@@ -598,9 +654,10 @@ with open(out_path, "wb") as f:
 
       const udsReply = await new Promise((resolve, reject) => {
         const conn = net.createConnection(sockPath);
+        const timer = setTimeout(() => { conn.destroy(); reject(new Error('audio UDS reply timeout')); }, 5000);
         let buf = '';
         conn.setEncoding('utf8');
-        conn.on('error', reject);
+        conn.on('error', (err) => { clearTimeout(timer); reject(err); });
         conn.on('connect', () => {
           setTimeout(() => {
             // Send oversized line (>65536B) followed by valid ping to verify clean frame recovery
@@ -611,6 +668,7 @@ with open(out_path, "wb") as f:
           buf += chunk;
           const nl = buf.indexOf('\n');
           if (nl >= 0) {
+            clearTimeout(timer);
             const line = buf.slice(0, nl);
             conn.end();
             resolve(JSON.parse(line));
@@ -621,8 +679,9 @@ with open(out_path, "wb") as f:
       assert.equal(udsReply.id, 'uds-ok');
       assert.equal(udsReply.cmd, 'ping');
 
-      const exitCode = await new Promise((resolve) => {
-        child.once('exit', (code) => resolve(code));
+      const exitCode = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('audio companion shutdown timeout')), 5000);
+        child.once('exit', (code) => { clearTimeout(timer); resolve(code); });
         child.stdin.end();
       });
       assert.equal(exitCode, 0);

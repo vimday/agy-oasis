@@ -4,60 +4,56 @@ import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext } from '../types.js';
 
 export interface FooterHudLayoutInput {
-  toolbarW: number;
-  hasCtx: boolean;
-  hasCache: boolean;
-  hasQuota5h: boolean;
-  hasQuota7d: boolean;
-  hasSpeed: boolean;
-  hasMarket: boolean;
-  hasMarketDelta: boolean;
-  hasCompact: boolean;
-  hasExport: boolean;
-  hasSubagent: boolean;
+  toolbarW: number; hasCtx: boolean; hasCache: boolean; hasQuota5h: boolean; hasQuota7d: boolean;
+  hasSpeed: boolean; hasMarket: boolean; hasMarketDelta: boolean;
+  hasCompact: boolean; hasExport: boolean; hasSubagent: boolean;
 }
 
+export type FooterHudDensity = 'normal' | 'compact' | 'tight';
+
 export interface FooterHudLayout {
-  compact: boolean;
-  showMarket: boolean;
-  showMarketDelta: boolean;
-  showSpeed: boolean;
-  showCache: boolean;
-  showQuota7d: boolean;
-  showQuotaWindows: boolean;
-  showSubagent: boolean;
+  density: FooterHudDensity; compact: boolean; shortWindows: boolean; compactSpeed: boolean;
+  showMarket: boolean; showMarketDelta: boolean; showSpeed: boolean; showCache: boolean;
+  showQuota7d: boolean; showQuotaWindows: boolean; showSubagent: boolean;
 }
 
 /**
- * Computes progressive visibility for composer footer HUD pills so the host model
- * selector never gets crushed to "Ge..." on narrow or split-pane conversations.
+ * Keeps all enabled telemetry visible on normal and medium dialogs by tightening spacing
+ * and formatting first (`4.4h` -> `4h`, `162 t/s` -> `162t/s`), shedding secondary pills
+ * only on genuinely narrow split-panes so the host model picker is never crushed to "Ge...".
  */
 export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLayout {
-  const HOST_RESERVE_PX = 425;
-  const avail = Math.max(0, (input.toolbarW > 0 ? input.toolbarW : 960) - HOST_RESERVE_PX);
-  let used =
-    (input.hasCtx ? 52 : 0) +
-    (input.hasQuota5h || input.hasQuota7d ? 62 : 0) +
-    (input.hasCompact ? 64 : 0) +
-    (input.hasExport ? 30 : 0);
+  const avail = Math.max(0, (input.toolbarW > 0 ? input.toolbarW : 960) - 385);
+  const hasQuota = input.hasQuota5h || input.hasQuota7d;
+  const hasBothQuota = input.hasQuota5h && input.hasQuota7d;
+  const full = (density: FooterHudDensity): FooterHudLayout => ({
+    density, compact: density !== 'normal', shortWindows: density !== 'normal', compactSpeed: density !== 'normal',
+    showMarket: input.hasMarket, showMarketDelta: input.hasMarket && input.hasMarketDelta,
+    showSpeed: input.hasSpeed, showCache: input.hasCache,
+    showQuota7d: input.hasQuota7d, showQuotaWindows: hasQuota, showSubagent: input.hasSubagent,
+  });
+  const widthOf = (c: boolean) =>
+    (input.hasCtx ? (c ? 38 : 45) : 0) + (input.hasCache ? (c ? 38 : 45) : 0) +
+    (hasQuota ? (c ? 40 : 46) + (hasBothQuota ? (c ? 28 : 34) : 0) + (hasBothQuota ? (c ? 28 : 42) : (c ? 16 : 22)) : 0) +
+    (input.hasSpeed ? (c ? 36 : 44) : 0) +
+    (input.hasMarket ? (c ? 54 : 64) + (input.hasMarketDelta ? (c ? 34 : 38) : 0) : 0) +
+    (input.hasSubagent ? (c ? 54 : 62) : 0) + (input.hasCompact ? (c ? 52 : 58) : 0) + (input.hasExport ? (c ? 24 : 26) : 0);
 
-  const take = (want: boolean, px: number): boolean => {
-    if (!want || used + px > avail) return false;
-    used += px;
-    return true;
-  };
+  if (widthOf(false) <= avail) return full('normal');
+  const compactW = widthOf(true);
+  if (compactW <= avail) return full('compact');
 
-  // Strict priority order: keep core quota/context first, shed optional pills gracefully.
-  const showQuota7d = take(input.hasQuota7d && input.hasQuota5h, 40) || (!input.hasQuota5h && input.hasQuota7d);
-  const showSubagent = take(input.hasSubagent, 68);
-  const showQuotaWindows = take(input.hasQuota5h || showQuota7d, showQuota7d ? 54 : 28);
-  const showCache = take(input.hasCache, 54);
-  const showSpeed = take(input.hasSpeed, 66);
-  const showMarket = take(input.hasMarket, 86);
-  const showMarketDelta = showMarket && take(input.hasMarketDelta, 48);
-  const compact = avail < 360;
-
-  return { compact, showMarket, showMarketDelta, showSpeed, showCache, showQuota7d, showQuotaWindows, showSubagent };
+  const out = full('tight');
+  let used = compactW;
+  const shed = (cond: boolean, px: number, fn: () => void) => { if (cond && used > avail) { used -= px; fn(); } };
+  shed(out.showMarketDelta, 34, () => { out.showMarketDelta = false; });
+  shed(out.showQuotaWindows, hasBothQuota ? 28 : 16, () => { out.showQuotaWindows = false; });
+  shed(out.showMarket, 54, () => { out.showMarket = false; });
+  shed(out.showSpeed, 36, () => { out.showSpeed = false; });
+  shed(out.showCache, 38, () => { out.showCache = false; });
+  shed(out.showSubagent, 54, () => { out.showSubagent = false; });
+  shed(hasBothQuota && out.showQuota7d, 28, () => { out.showQuota7d = false; });
+  return out;
 }
 
 export function formatTokenCount(tokens: number): string {
@@ -95,6 +91,7 @@ export function formatCompactResetWindow(
   isoStr: string | null | undefined,
   fallbackLabel: string,
   nowMs = Date.now(),
+  integer = false,
 ): string {
   if (!isoStr) return fallbackLabel;
   const targetMs = Date.parse(isoStr);
@@ -104,17 +101,19 @@ export function formatCompactResetWindow(
   if (diffMs < 60_000) return '<1m';
   if (diffMs < 3_600_000) return `${Math.round(diffMs / 60_000)}m`;
   if (diffMs < 86_400_000) {
+    if (integer) return `${Math.max(1, Math.round(diffMs / 3_600_000))}h`;
     const hours = Math.round((diffMs / 3_600_000) * 10) / 10;
     return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
   }
+  if (integer) return `${Math.max(1, Math.round(diffMs / 86_400_000))}d`;
   const days = Math.round((diffMs / 86_400_000) * 10) / 10;
   return `${Number.isInteger(days) ? days : days.toFixed(1)}d`;
 }
 
-/** Crisp 13px outline stacked-layers icon representing context window usage. */
+/** Crisp 12px outline stacked-layers icon representing context window usage. */
 export function CtxLayersIcon() {
   return (
-    <svg class="oasis-hud-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class="oasis-hud-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M8 2.2 2.2 5.2 8 8.2l5.8-3L8 2.2Z" />
       <path d="M2.2 8.2 8 11.2l5.8-3" />
       <path d="M2.2 11.1 8 14.1l5.8-3" />
@@ -122,10 +121,10 @@ export function CtxLayersIcon() {
   );
 }
 
-/** Crisp 13px outline lightning-bolt icon representing prompt cache hit ratio. */
+/** Crisp 12px outline lightning-bolt icon representing prompt cache hit ratio. */
 export function CacheZapIcon() {
   return (
-    <svg class="oasis-hud-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class="oasis-hud-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9.1 1.9 3.7 8.7h4.1l-.9 5.4 5.4-6.8H8.2l.9-5.4Z" />
     </svg>
   );
@@ -190,7 +189,7 @@ export function DualQuotaRing({ quota }: { quota: QuotaSnapshot }) {
   const paceAngle = paceFrac !== null ? computePaceMarkerAngleRad(paceFrac) : null;
 
   return (
-    <svg class="oasis-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="oasis-ring" width="14.5" height="14.5" viewBox="0 0 16 16" aria-hidden="true">
       <circle class="oasis-ring-trk" cx="8" cy="8" r="6.2" />
       {f5 !== null && (
         <circle

@@ -65,6 +65,7 @@
 #  include <signal.h>
 #  include <sys/socket.h>
 #  include <sys/stat.h>
+#  include <sys/time.h>
 #  include <sys/un.h>
 #  include <time.h>
 #  include <unistd.h>
@@ -131,6 +132,30 @@ static int64_t now_epoch_ms(void) {
 #endif
 }
 
+#ifndef _WIN32
+static int64_t now_monotonic_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+        return (int64_t)ts.tv_sec * 1000LL + (int64_t)(ts.tv_nsec / 1000000L);
+    }
+    return now_epoch_ms();
+}
+
+static void set_fd_nonblock(int fd) {
+    int flags = fcntl(fd, F_GETFL, 0);
+    (void)fcntl(fd, F_SETFL, flags >= 0 ? (flags | O_NONBLOCK) : O_NONBLOCK);
+}
+
+static bool wait_pollout_ms(int fd, int64_t deadline_ms) {
+    int64_t rem = deadline_ms - now_monotonic_ms();
+    if (rem <= 0) return false;
+    struct pollfd pfd = {fd, POLLOUT, 0};
+    return poll(&pfd, 1, (int)(rem > 5 ? 5 : rem)) > 0
+        && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) == 0
+        && (pfd.revents & POLLOUT) != 0;
+}
+#endif
+
 static void write_stdout_literal(const char *s, size_t len) {
 #ifdef _WIN32
     DWORD written = 0;
@@ -143,10 +168,10 @@ static void write_stdout_literal(const char *s, size_t len) {
     }
 #else
     size_t off = 0;
-    while (off < len) {
+    for (int retries = 0; off < len; ) {
         ssize_t n = write(STDOUT_FILENO, s + off, len - off);
         if (n < 0) {
-            if (errno == EINTR) continue;
+            if (errno == EINTR && ++retries <= 8) continue;
             break;
         }
         if (n == 0) break;
@@ -163,16 +188,23 @@ static size_t read_all_stdin(char *buf, size_t cap) {
     while (total < cap) {
         DWORD chunk = 0;
         DWORD want = (DWORD)((cap - total) > 65536 ? 65536 : (cap - total));
-        if (!ReadFile(h, buf + total, want, &chunk, NULL) || chunk == 0) {
-            break;
-        }
+        if (!ReadFile(h, buf + total, want, &chunk, NULL) || chunk == 0) break;
         total += (size_t)chunk;
     }
 #else
+    /* Hard 1500ms wall-clock budget guarantees a leaked/open stdin FD can never hang a hook. */
+    int64_t deadline_ms = now_monotonic_ms() + 1500;
     while (total < cap) {
+        int64_t rem_ms = deadline_ms - now_monotonic_ms();
+        if (rem_ms <= 0) break;
+        struct pollfd pfd = {STDIN_FILENO, POLLIN, 0};
+        int pr = poll(&pfd, 1, (int)(rem_ms > 250 ? 250 : rem_ms));
+        if (pr < 0) { if (errno == EINTR) continue; break; }
+        if (pr == 0) continue;
+        if ((pfd.revents & POLLNVAL) != 0 || (pfd.revents & (POLLIN | POLLHUP | POLLERR)) == 0) break;
         ssize_t n = read(STDIN_FILENO, buf + total, cap - total);
         if (n < 0) {
-            if (errno == EINTR) continue;
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
             break;
         }
         if (n == 0) break;
@@ -914,82 +946,53 @@ static bool init_unix_sockaddr(const char *oasis_home, struct sockaddr_un *addr)
 
 /* Primary Unix fast path: non-blocking AF_UNIX SOCK_STREAM (Node `node:net`). */
 static bool send_unix_stream(
-    const char *oasis_home,
-    char *payload,
-    size_t json_len,
-    bool *out_was_eprototype
+    const char *oasis_home, char *payload, size_t json_len, bool *out_was_eprototype
 ) {
     *out_was_eprototype = false;
-
     struct sockaddr_un addr;
     if (!init_unix_sockaddr(oasis_home, &addr)) return false;
 
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) return false;
-    (void)fcntl(fd, F_SETFL, O_NONBLOCK);
+    set_fd_nonblock(fd);
 #ifdef SO_NOSIGPIPE
-    {
-        int one = 1;
-        (void)setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, (socklen_t)sizeof(one));
-    }
+    { int one = 1; (void)setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, (socklen_t)sizeof(one)); }
 #endif
+    { struct timeval tv = {0, 15000}; (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, (socklen_t)sizeof(tv)); }
 
-    int rc = connect(fd, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr));
-    if (rc < 0) {
+    /* Strict 15ms wall-clock budget across connect + send guarantees zero spin/hang. */
+    int64_t deadline_ms = now_monotonic_ms() + 15;
+    if (connect(fd, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr)) < 0) {
         int err = errno;
-        if (err == EPROTOTYPE) {
-            *out_was_eprototype = true;
-            close(fd);
-            return false;
-        }
-        if (err != EINPROGRESS && err != EAGAIN) {
-            close(fd);
-            return false;
-        }
-        struct pollfd pfd;
-        pfd.fd = fd;
-        pfd.events = POLLOUT;
-        pfd.revents = 0;
-        if (poll(&pfd, 1, 5) <= 0 || (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+        if (err == EPROTOTYPE) { *out_was_eprototype = true; close(fd); return false; }
+        if ((err != EINPROGRESS && err != EAGAIN) || !wait_pollout_ms(fd, deadline_ms)) {
             close(fd);
             return false;
         }
         int so_err = 0;
         socklen_t so_len = (socklen_t)sizeof(so_err);
         if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &so_err, &so_len) != 0 || so_err != 0) {
-            if (so_err == EPROTOTYPE) {
-                *out_was_eprototype = true;
-            }
+            if (so_err == EPROTOTYPE) *out_was_eprototype = true;
             close(fd);
             return false;
         }
     }
 
     payload[json_len] = '\n';
-    size_t line_len = json_len + 1;
-    size_t total_sent = 0;
+    size_t line_len = json_len + 1, total_sent = 0;
+    int retries = 0;
     bool ok = true;
-
     while (total_sent < line_len) {
         ssize_t n = send(fd, payload + total_sent, line_len - total_sent, MSG_DONTWAIT);
         if (n < 0) {
-            if (errno == EINTR) continue;
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                struct pollfd pfd;
-                pfd.fd = fd;
-                pfd.events = POLLOUT;
-                pfd.revents = 0;
-                if (poll(&pfd, 1, 5) > 0 && (pfd.revents & POLLOUT) != 0) {
-                    continue;
-                }
-            }
+            int err = errno;
+            if (++retries > 8 || now_monotonic_ms() >= deadline_ms) { ok = false; break; }
+            if (err == EINTR) continue;
+            if ((err == EAGAIN || err == EWOULDBLOCK) && wait_pollout_ms(fd, deadline_ms)) continue;
             ok = false;
             break;
         }
-        if (n == 0) {
-            ok = false;
-            break;
-        }
+        if (n == 0) { ok = false; break; }
         total_sent += (size_t)n;
     }
 
@@ -1005,16 +1008,8 @@ static bool send_unix_dgram(const char *oasis_home, const char *json, size_t jso
 
     int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (fd < 0) return false;
-    (void)fcntl(fd, F_SETFL, O_NONBLOCK);
-
-    ssize_t sent = sendto(
-        fd,
-        json,
-        json_len,
-        MSG_DONTWAIT,
-        (const struct sockaddr *)&addr,
-        (socklen_t)sizeof(addr)
-    );
+    set_fd_nonblock(fd);
+    ssize_t sent = sendto(fd, json, json_len, MSG_DONTWAIT, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr));
     close(fd);
     return sent == (ssize_t)json_len;
 }
@@ -1047,6 +1042,9 @@ static bool resolve_udp_port(const char *oasis_home, bool has_home, uint16_t *ou
     if (n <= 0 || (size_t)n >= sizeof(port_path)) return false;
 
     int flags = O_RDONLY;
+#ifdef O_NONBLOCK
+    flags |= O_NONBLOCK;
+#endif
 #ifdef O_NOFOLLOW
     flags |= O_NOFOLLOW;
 #endif
@@ -1092,7 +1090,7 @@ static bool send_loopback_udp(const char *oasis_home, bool has_home, const char 
 
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) return false;
-    (void)fcntl(fd, F_SETFL, O_NONBLOCK);
+    set_fd_nonblock(fd);
 
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
@@ -1100,14 +1098,7 @@ static bool send_loopback_udp(const char *oasis_home, bool has_home, const char 
     addr.sin_port = htons(port);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    ssize_t sent = sendto(
-        fd,
-        json,
-        json_len,
-        MSG_DONTWAIT,
-        (const struct sockaddr *)&addr,
-        (socklen_t)sizeof(addr)
-    );
+    ssize_t sent = sendto(fd, json, json_len, MSG_DONTWAIT, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr));
     close(fd);
     return sent == (ssize_t)json_len;
 }

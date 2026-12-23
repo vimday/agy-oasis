@@ -110,21 +110,15 @@ export function createFooterHudModule(): StageHostModule {
     const q = s.quota ?? s.telemetry?.quota ?? null;
     const f5 = q?.primary5h ? Math.round(q.primary5h.remainingFraction * 100) : null;
     const f7 = q?.primary7d ? Math.round(q.primary7d.remainingFraction * 100) : null;
-    const w5 = formatCompactResetWindow(q?.primary5h?.resetTime, ctx.t('oasis.hud.q5Short'));
-    const w7 = formatCompactResetWindow(q?.primary7d?.resetTime, ctx.t('oasis.hud.q7Short'));
     const ctxWarn = pct >= 80;
     const quotaWarn = (f5 !== null && f5 <= 20) || (f7 !== null && f7 <= 20);
     const latestTps = s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0;
     const avgTps = conv?.avgDecodeTps ?? 0, liveTps = latestTps > 0 ? latestTps : avgTps, unit = ctx.t('oasis.time.speedUnit');
-    const speed = s.config.telemetry.hudShowSpeed && liveTps > 0 ? `${Math.round(liveTps)} ${unit}` : '';
+    const hasSpeed = Boolean(s.config.telemetry.hudShowSpeed && liveTps > 0);
     const speedTitle = latestTps > 0 && avgTps > 0 ? `${ctx.t('oasis.telemetry.speed')} · ${latestTps.toFixed(1)} ${unit} (avg ${avgTps.toFixed(1)})` : ctx.t('oasis.telemetry.speed');
     const hasCacheData = Boolean(conv && ((conv.totalInputTokens + conv.totalCacheReadTokens) > 0 || conv.cacheHitRate > 0));
     const cachePct = hasCacheData ? Math.round((conv?.cacheHitRate ?? 0) * 100) : null;
     const cacheTier = cachePct === null ? null : cachePct >= 80 ? 'high' : cachePct >= 50 ? 'mid' : cachePct >= 20 ? 'low' : 'cold';
-    const quotaSummary = [
-      f5 !== null && `${w5} ${f5}%`,
-      f7 !== null && `${w7} ${f7}%`,
-    ].filter(Boolean).join(' · ');
     const ctxTooltip = conv && conv.context.totalTokens > 0
       ? `${ctx.t('oasis.telemetry.context')} ${pct}% (${formatTokenCount(conv.context.totalTokens)} / ${formatTokenCount(conv.context.maxTokens)})`
       : ctx.t('oasis.telemetry.context');
@@ -138,13 +132,22 @@ export function createFooterHudModule(): StageHostModule {
       hasCache: Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier),
       hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),
       hasQuota7d: Boolean(s.config.telemetry.hudShowQuota && f7 !== null),
-      hasSpeed: Boolean(speed),
+      hasSpeed,
       hasMarket: Boolean(leadQuote),
       hasMarketDelta: Boolean(leadQuote && leadQuote.changePct !== null && leadQuote.changePct !== undefined),
       hasCompact: Boolean(ctxWarn && s.config.telemetry.hudShowCompactButton),
       hasExport: Boolean(s.config.telemetry.hudShowExportMd),
       hasSubagent: activeSubs.length > 0,
     });
+    const w5Full = formatCompactResetWindow(q?.primary5h?.resetTime, ctx.t('oasis.hud.q5Short'));
+    const w7Full = formatCompactResetWindow(q?.primary7d?.resetTime, ctx.t('oasis.hud.q7Short'));
+    const w5 = layout.shortWindows ? formatCompactResetWindow(q?.primary5h?.resetTime, ctx.t('oasis.hud.q5Short'), Date.now(), true) : w5Full;
+    const w7 = layout.shortWindows ? formatCompactResetWindow(q?.primary7d?.resetTime, ctx.t('oasis.hud.q7Short'), Date.now(), true) : w7Full;
+    const speed = hasSpeed ? `${Math.round(liveTps)}${layout.compactSpeed ? '' : ' '}${unit}` : '';
+    const quotaSummary = [
+      f5 !== null && `${w5Full} ${f5}%`,
+      f7 !== null && `${w7Full} ${f7}%`,
+    ].filter(Boolean).join(' · ');
 
     const toggleBreakdown = (e: MouseEvent) => {
       e.stopPropagation();
@@ -154,7 +157,7 @@ export function createFooterHudModule(): StageHostModule {
     };
 
     render(
-      <div class="oasis-hud-group" data-compact={layout.compact ? '1' : '0'}>
+      <div class="oasis-hud-group" data-density={layout.density} data-compact={layout.compact ? '1' : '0'}>
         {layout.showSubagent && activeSubs.length > 0 && (
           <button
             type="button" class="oasis-sub-pill"
@@ -212,17 +215,19 @@ export function createFooterHudModule(): StageHostModule {
             {q && (f5 !== null || f7 !== null) ? (
               <>
                 <DualQuotaRing quota={q} />
-                {f5 !== null && (
-                  <span class={`oasis-qseg${f5 <= 20 ? ' oasis-qlow' : ''}`}>
-                    {layout.showQuotaWindows && <span class="oasis-qwin">{w5}</span>}<span>{f5}%</span>
-                  </span>
-                )}
-                {f5 !== null && f7 !== null && layout.showQuota7d && <span class="oasis-qsep" aria-hidden="true">·</span>}
-                {f7 !== null && layout.showQuota7d && (
-                  <span class={`oasis-qseg${f7 <= 20 ? ' oasis-qlow' : ''}`}>
-                    {layout.showQuotaWindows && <span class="oasis-qwin">{w7}</span>}<span>{f7}%</span>
-                  </span>
-                )}
+                <span class="oasis-qpair">
+                  {f5 !== null && (
+                    <span class={`oasis-qseg${f5 <= 20 ? ' oasis-qlow' : ''}`}>
+                      {layout.showQuotaWindows && <span class="oasis-qwin">{w5}</span>}<span class="oasis-qval">{f5}%</span>
+                    </span>
+                  )}
+                  {f5 !== null && f7 !== null && layout.showQuota7d && <span class="oasis-qsep" aria-hidden="true">·</span>}
+                  {f7 !== null && layout.showQuota7d && (
+                    <span class={`oasis-qseg${f7 <= 20 ? ' oasis-qlow' : ''}`}>
+                      {layout.showQuotaWindows && <span class="oasis-qwin">{w7}</span>}<span class="oasis-qval">{f7}%</span>
+                    </span>
+                  )}
+                </span>
               </>
             ) : (<span>{ctx.t(`oasis.scene.${s.config.scene}`)}</span>)}
           </button>
