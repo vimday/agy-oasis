@@ -21,7 +21,7 @@ export interface ProxyFetchOptions {
   timeoutMs?: number; signal?: AbortSignal; proxyUrl?: string; bypass?: string;
 }
 export interface ProxyFetchResponse {
-  ok: boolean; status: number; statusText: string; headers: Headers; body: ReadableStream<Uint8Array> | null;
+  ok: boolean; status: number; statusText: string; headers: Headers; url?: string; body: ReadableStream<Uint8Array> | null;
   text(): Promise<string>; json<T = unknown>(): Promise<T>; arrayBuffer(): Promise<ArrayBuffer>;
 }
 
@@ -256,7 +256,7 @@ export function createProxyFetcher(defaults: ProxyFetcherDefaults = {}): Dynamic
         let done = false; let wrappedBody: ReadableStream<Uint8Array> | null = null;
         const finish = () => { if (!done) { done = true; scoped.cleanup(); } };
         return {
-          ok: res.ok, status: res.status, statusText: res.statusText, headers: res.headers,
+          ok: res.ok, status: res.status, statusText: res.statusText, headers: res.headers, url: res.url,
           get body() {
             if (!wrappedBody) {
               const reader = res.body!.getReader();

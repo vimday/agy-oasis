@@ -282,7 +282,7 @@ export class OasisUpdateService {
     try {
       const ua = { 'User-Agent': `${OASIS_PLUGIN_NAME}/${this.currentVersion}` };
       const res = await this.fetchFn(`https://github.com/${this.repo.owner}/${this.repo.repo}/releases/latest`, {
-        method: 'GET', headers: ua, timeoutMs: 8000, signal: AbortSignal.timeout(8000),
+        method: 'HEAD', headers: ua, timeoutMs: 8000, signal: AbortSignal.timeout(8000),
       });
       const ver = normalizeVersionTag(/\/releases\/tag\/v?([^/?#]+)/i.exec(res.headers.get('location') || (res.url ?? ''))?.[1]);
       if (!ver) return null;
