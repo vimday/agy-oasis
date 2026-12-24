@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { DesktopPetCharacter, OasisPaths } from '@agy-oasis/protocol';
 
 const MAX_PET_ART_BYTES = 256 * 1024;
-const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'rocky', 'joi'];
+const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'golden', 'rocky', 'joi'];
 
 interface CachedArt {
   readonly dir: string;

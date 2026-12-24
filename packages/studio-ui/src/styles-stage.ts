@@ -224,19 +224,19 @@ export const STAGE_STYLES = `
 .oasis-pet-specimen:hover { transform: translateY(-2px); }
 .oasis-pet-specimen:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); border-color: var(--oasis-accent); }
 .oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { position: relative; z-index: 1; display: block; width: 78px; height: 78px; transform-origin: center bottom; }
-.oasis-pet-specimen[data-hop="pup"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-hop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.oasis-pet-specimen[data-hop="pup"] > :is(img, .oasis-pet-composite), .oasis-pet-specimen[data-hop="golden"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-hop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-specimen[data-hop="rocky"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-shimmy 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-specimen[data-hop="joi"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-levitate 560ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-composite { position: relative; display: inline-block; flex-shrink: 0; }
 .oasis-pet-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 180ms var(--oasis-ease), opacity 180ms var(--oasis-ease), filter 180ms var(--oasis-ease); }
-.oasis-pet-composite[data-char="pup"] .oasis-pet-layer.photo { inset: 5% 3% 4%; width: 94%; height: 91%; }
-.oasis-pet-composite[data-char="pup"][data-mood="working"] .oasis-pet-layer.photo { transform: translateY(-2%) rotate(-2deg); }
-.oasis-pet-composite[data-char="pup"][data-mood="reading"] .oasis-pet-layer.photo { transform: rotate(4deg); }
-.oasis-pet-composite[data-char="pup"][data-mood="waiting"] .oasis-pet-layer.photo { transform: translateY(-3%); }
-.oasis-pet-composite[data-char="pup"][data-mood="complete"] .oasis-pet-layer.photo { transform: translateY(-6%) scale(1.03); }
-.oasis-pet-composite[data-char="pup"][data-mood="error"] .oasis-pet-layer.photo { transform: translateY(2%) rotate(-4deg); }
-.oasis-pet-composite[data-char="pup"][data-mood="sleep"] .oasis-pet-layer.photo { transform: translateY(9%) scale(.95); opacity: .82; }
-.oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { inset: 2% 6% 11%; width: 88%; height: 87%; }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"]) .oasis-pet-layer.photo { inset: 5% 6% 4%; width: 88%; height: 91%; }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="working"] .oasis-pet-layer.photo { transform: translateY(-2%) rotate(-3deg); }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="reading"] .oasis-pet-layer.photo { transform: rotate(5deg); }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="waiting"] .oasis-pet-layer.photo { transform: translateY(-3%); }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="complete"] .oasis-pet-layer.photo { transform: translateY(-6%) scale(1.03); }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="error"] .oasis-pet-layer.photo { transform: translateY(2%) rotate(-4deg); }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="sleep"] .oasis-pet-layer.photo { transform: translateY(9%) scale(.95); opacity: .82; }
+.oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { inset: 1% 5% 8%; width: 90%; height: 91%; }
 .oasis-pet-composite[data-char="joi"][data-mood="reading"] .oasis-pet-layer.photo { transform: rotate(3deg); }
 .oasis-pet-composite[data-char="joi"][data-mood="complete"] .oasis-pet-layer.photo { transform: translateY(-4%); filter: brightness(1.08) saturate(1.1); }
 .oasis-pet-composite[data-char="joi"][data-mood="error"] .oasis-pet-layer.photo { filter: contrast(1.08) drop-shadow(-2.2px 0 0 rgba(56,189,248,.78)) drop-shadow(2.2px 0 0 rgba(244,114,182,.78)); }
@@ -298,7 +298,7 @@ export const STAGE_STYLES = `
 .oasis-pet-dot[data-mood="complete"] { background: var(--oasis-ok); }
 .oasis-pet-dot[data-mood="error"] { background: var(--oasis-err); }
 .oasis-pet-dot[data-mood="sleep"] { opacity: 0.5; }
-.oasis-pet-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.oasis-pet-roster { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .oasis-pet-choice {
   position: relative; align-items: center; justify-content: center; gap: 4px;
   padding: 11px 6px 9px; text-align: center; border-radius: 11px; min-width: 0;
@@ -339,6 +339,7 @@ export const STAGE_STYLES = `
 .oasis-pet-field .oasis-seg { width: fit-content; max-width: 100%; }
 .oasis-pet-field .oasis-seg button { flex: 0 1 auto; min-width: 0; padding-inline: 11px; font-size: 11.5px; }
 @container oasis-stage (max-width: 480px) {
+  .oasis-pet-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oasis-pet-controls-grid { display: grid; grid-template-columns: 1fr; }
   .oasis-pet-field .oasis-seg { width: 100%; }
   .oasis-pet-field .oasis-seg button { flex: 1 0 auto; padding-inline: 8px; }

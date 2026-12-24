@@ -193,7 +193,7 @@ export type ProxyMode = (typeof PROXY_MODES)[number];
 export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
-export const DESKTOP_PET_CHARACTERS = ['pup', 'rocky', 'joi'] as const;
+export const DESKTOP_PET_CHARACTERS = ['pup', 'golden', 'rocky', 'joi'] as const;
 export type DesktopPetCharacter = (typeof DESKTOP_PET_CHARACTERS)[number];
 
 export const DESKTOP_PET_SIZES = ['sm', 'md', 'lg'] as const;

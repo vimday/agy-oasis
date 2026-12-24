@@ -25,21 +25,27 @@ export interface VectorCompanionMeta {
   readonly emote: string;
 }
 
-export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(['pup', 'rocky', 'joi']);
+export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(['pup', 'golden', 'rocky', 'joi']);
 
 export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCompanionMeta>> = Object.freeze({
-  pup: { id: 'pup', name: 'Maltese & Retriever', zhName: '线条小狗', subtitle: 'White & Golden Duo', zhSubtitle: '小白 & 小金毛', accentHex: '#E07A5F', emote: '♥' },
-  rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·厄里迪亚', accentHex: '#7D9B76', emote: '♪' },
-  joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
+  pup: { id: 'pup', name: 'Maltese', zhName: '线条小狗 · 小白', subtitle: 'White Maltese', zhSubtitle: '小白 · 官方画风', accentHex: '#E07A5F', emote: '♥' },
+  golden: { id: 'golden', name: 'Golden', zhName: '线条小狗 · 小金毛', subtitle: 'Golden Retriever', zhSubtitle: '小金毛 · 官方画风', accentHex: '#E2A44D', emote: '★' },
+  rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Figurine', zhSubtitle: '挽救计划·潮玩二创', accentHex: '#7D9B76', emote: '♪' },
+  joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Cyber Hologram', zhSubtitle: '银翼杀手·悬浮二创', accentHex: '#F472B6', emote: '✦' },
 });
 
-export const isVectorCompanionId = (id: string): id is VectorCompanionId => id === 'pup' || id === 'rocky' || id === 'joi';
+export const isVectorCompanionId = (id: string): id is VectorCompanionId =>
+  id === 'pup' || id === 'golden' || id === 'rocky' || id === 'joi';
 
 const MOODS = 'idle working reading waiting complete error sleep poke'.split(' ');
 const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
   pup: [
-    'White & Golden!|Boop us!|Best friends ready.|Good vibes only.;Typing & coffee!|Ship it!|Keyboard turbo!|Brewing code…;Sniffing clues!|Curious duo!|Tracking bugs…|Aha!;Ears perked up!|Ready for you?|Your turn!|Bark when ready.;Duo cuddle! ♥|Woof woof! ♥|All green!|Treat time!;Dizzy! Golden helps!|Sniffing error…|We got this!|Pat pat…;Nap pile… zzz|Cozy golden pillow.|Dreaming…|Zzz…;*wag wag* ♥|Double boop!|Maltese + Golden!|Happy paws!|Best human!',
-    '小白和小金毛待命！|快摸摸我们！|贴贴上班中|今天好心情;小白敲键盘，小金毛端咖啡！|马上交付！|全速冲刺！|正在酿代码…;一起嗅探线索！|歪头研究中|发现蛛丝马迹|找到了！;两对耳朵竖起来！|等你确认？|轮到你啦！|随时出发;贴贴庆祝！全绿！|汪汪！♥|构建漂亮！|奖励小饼干！;小白晕了，小金毛拍拍！|定位报错中|别怕我们修|摸摸不哭;小白趴在小金毛背上睡着了…|暖暖枕头 zzz|梦到全绿了…|呼噜呼噜;双倍摇尾巴～♥|摸摸头收到！|小白小金毛贴贴！|跺爪爪！|最喜欢你！',
+    'Maltese on duty!|Boop my nose!|Cloud pup ready.|Play with me!;Tap tap turbo!|Ship it fast!|Coding zoomies!|Working hard!;Sniffing clues!|Found a line!|Curious pup…|Aha!;Ear perked up!|Your turn!|Ready for you?|Bark when ready!;All green! ♥|Woof woof! ♥|Treat time!|Yay! ♥;Dizzy… halp!|Sniffing error…|Not my fault!|Fix it quick!;Cloud nap… zzz|Curled up cozy.|Dreaming…|Zzz…;*wag wag* ♥|Boop received!|Happy paws!|Hehe! ♥|Best human!',
+    '小白报到！|快摸摸小白！|云朵小狗待命|快来陪我玩！;全速敲代码！|马上交付！|小白冲刺中！|咔哒咔哒忙！;嗅探线索中！|歪头看代码|发现蛛丝马迹|找到了！;竖耳朵等你！|轮到你啦！|快点确认呀？|随时出发！;全绿通关！♥|汪汪！♥|奖励小饼干！|贴贴庆祝！;头晕晕…救命！|嗅到小报错|不是小白干的！|快修好呀！;云朵午睡中…|团成一团 zzz|梦到全绿了…|呼噜呼噜;疯狂摇尾巴～♥|摸摸头收到！|跺爪爪！|嘿嘿！♥|最喜欢你！',
+  ],
+  golden: [
+    'Golden is here!|Always by you.|Warm vibes.|Take your time.;Steady progress!|Got your back!|Brewing calmly…|Smooth pace.;Reading closely.|Tracing gently.|Quiet focus…|Got it!;Whenever ready!|No rush, friend.|Waiting calmly.|Right here.;So proud! ★|Warm high-five!|All green! ★|Well done!;Don’t worry!|I’ll help check.|We’ve got this.|Pat pat…;Cozy nap… zzz|Warm snooze.|Sweet dreams…|Zzz…;Warm tail wag!|Good buddy! ★|Gentle boop!|Always cheering!|You got this!',
+    '小金毛一直在！|陪着你慢慢来|今天也很暖|随时都在哦;稳步推进中！|小金毛兜底！|不急，稳稳写|节奏刚刚好;认真阅读中…|仔细理清脉络|安静查阅…|看明白了！;随时等你哦！|不着急朋友|温柔等待中|我一直都在;为你骄傲！★|击个暖掌！|漂亮全绿！★|做得真棒！;别怕有我在！|一起排查错误|稳住能修好|摸摸头安慰;暖呼呼打盹…|安静趴睡 zzz|美梦进行中…|呼噜噜;温柔摇尾巴～|暖心好搭档！★|摸摸收到啦|给你加油！|你最棒啦！',
   ],
   rocky: [
     'Tap tap.|Good good!|Eridian standby.|Ready to engineer.;Chords humming…|Xenonite ready!|Tuning hull!|Math checks out!;Sonar scanning…|Question?|Echolocation clear.|Interesting!;Fist my bump?|Question for you!|Your turn, friend.|Awaiting signal.;Amaze! Amaze!|Good good good!|Jazz hands! ♪|Celebration chord!;Bad bad!|Not amaze!|Check hull!|Recalibrating!;You watch. I sleep.|Stone cairn rest.|Quiet hum…|Resting.;Amaze!|Fist my bump?|Good good good!|Jazz hands! ♪|Math checks out!',
@@ -52,13 +58,15 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
 };
 
 const COMBO_QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
-  pup: ['White & Golden super hug! ♥', '小白小金毛超级贴贴！♥'],
+  pup: ['Belly rub unlocked! ♥', '小白肚皮任撸！♥'],
+  golden: ['Warmest Retriever hug! ★', '小金毛超暖贴贴！★'],
   rocky: ['Fist my bump! Amaze! ♬', '超绝碰拳！太棒了！♬'],
   joi: ['You look like a good coder. ✦', '今天的你写代码真迷人。✦'],
 };
 
 const CHIME_MIDIS: Readonly<Record<VectorCompanionId, readonly number[]>> = {
   pup: [74, 78, 81],     // D5-F#5-A5
+  golden: [72, 76, 79],  // C5-E5-G5
   rocky: [76, 83, 90],   // E5-B5-F#6
   joi: [81, 88, 95],     // A5-E6-B6
 };
@@ -146,7 +154,7 @@ const scene = (
   artUri?: string,
 ): VectorScene => {
   const ctx = makeCtx(mood, dk, pfx, pose, gazeX, bl, ph);
-  return id === 'rocky' ? buildRockyScene(ctx, artUri) : id === 'joi' ? buildJoiScene(ctx, artUri) : buildPupScene(ctx, artUri);
+  return id === 'rocky' ? buildRockyScene(ctx, artUri) : id === 'joi' ? buildJoiScene(ctx, artUri) : buildPupScene(ctx, artUri, id === 'golden');
 };
 
 export const buildVectorCompanionSvg = (doc: Document, o: BuildVectorCompanionSvgOptions): SVGSVGElement =>
@@ -167,6 +175,6 @@ export const renderVectorCompanionPhotoLayers = (
   phase = 0,
 ): { readonly backUri: string; readonly frontUri: string } => {
   const ctx = makeCtx(mood, isDark, 'p_', undefined, 0, false, phase);
-  const layers = id === 'rocky' ? buildRockyPhotoLayers(ctx) : id === 'joi' ? buildJoiPhotoLayers(ctx) : buildPupPhotoLayers(ctx);
+  const layers = id === 'rocky' ? buildRockyPhotoLayers(ctx) : id === 'joi' ? buildJoiPhotoLayers(ctx) : buildPupPhotoLayers(ctx, id === 'golden');
   return { backUri: serializeSceneToDataUri(layers.back), frontUri: serializeSceneToDataUri(layers.front) };
 };

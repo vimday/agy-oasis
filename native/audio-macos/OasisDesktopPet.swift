@@ -1010,7 +1010,8 @@ final class OasisDesktopPetPanel: NSObject {
         let menu = NSMenu(title: "Oasis Desktop Pet")
 
         let chars: [(id: String, title: String)] = [
-            ("pup", zh ? "线条小狗 · 小白 & 小金毛" : "Maltese & Retriever"),
+            ("pup", zh ? "线条小狗 · 小白" : "Maltese (Line Pup)"),
+            ("golden", zh ? "线条小狗 · 小金毛" : "Golden (Line Pup)"),
             ("rocky", zh ? "石头 · Rocky" : "Rocky · Eridian"),
             ("joi", zh ? "Joi · 全息伴侣" : "Joi · Hologram"),
         ]
@@ -1088,7 +1089,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, ["pup", "rocky", "joi"].contains(id) else { return }
+        guard let id = sender.representedObject as? String, ["pup", "golden", "rocky", "joi"].contains(id) else { return }
         var next = state
         next.character = id
         syncLockedState { $0.character = id }

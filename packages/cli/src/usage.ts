@@ -82,7 +82,7 @@ const commands: Record<string, Command> = {
     flags: ['--size', '--anchor', '--in-app', '--json'],
     synopsis: '[--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
     details: [
-      'Actions      status, on [pup|rocky|joi], off, character <id>, size <sm|md|lg>,',
+      'Actions      status, on [pup|golden|rocky|joi], off, character <id>, size <sm|md|lg>,',
       '             anchor <bottomRight|bottomLeft|topRight>, say <text>, poke',
       'Characters   ' + DESKTOP_PET_CHARACTERS.join(', '),
       'Sizes        ' + DESKTOP_PET_SIZES.join(', '),

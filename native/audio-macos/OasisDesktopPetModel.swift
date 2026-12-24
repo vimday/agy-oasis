@@ -8,7 +8,7 @@ struct DesktopPetState: Equatable {
     var visible = false
     var mirrored = false
     var autoHideOnMirror = true
-    var character = "pup"        // "pup" | "rocky" | "joi"
+    var character = "pup"        // "pup" | "golden" | "rocky" | "joi"
     var size = "md"              // "sm" | "md" | "lg"
     var alwaysOnTop = true
     var showSpeechBubble = true
@@ -37,7 +37,7 @@ struct DesktopPetState: Equatable {
         if let v = obj["visible"] as? Bool { s.visible = v }
         if let m = obj["mirrored"] as? Bool { s.mirrored = m }
         if let a = obj["autoHideOnMirror"] as? Bool { s.autoHideOnMirror = a }
-        if let ch = (obj["character"] as? String)?.lowercased(), ["pup", "rocky", "joi"].contains(ch) {
+        if let ch = (obj["character"] as? String)?.lowercased(), ["pup", "golden", "rocky", "joi"].contains(ch) {
             s.character = ch
         }
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {

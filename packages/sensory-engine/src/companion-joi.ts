@@ -49,7 +49,7 @@ export function buildJoiPhotoLayers(ctx: VectorRenderCtx): { readonly back: Vect
   bd.push(grad(`${p}cn`, 'v', [['0', magenta, dk ? 0.5 : 0.34], ['.48', cyan, 0.16], ['1', magenta, 0]]));
   const back: VectorScene = { d: bd, n: [puck, P('M26.2,52.8L12.5,33h39L37.8,52.8Z', U(`${p}cn`))] };
 
-  const fd: SvgNode[] = [grad(`${p}sl`, 'h', [['0', dk ? '#FCE7F3' : CW, 0], ['.22', dk ? '#FCE7F3' : CW, dk ? 0.15 : 0.18], ['.5', dk ? '#FBCFE8' : CW, dk ? 0.2 : 0.22], ['.78', dk ? '#FCE7F3' : CW, dk ? 0.15 : 0.18], ['1', dk ? '#FCE7F3' : CW, 0]])];
+  const fd: SvgNode[] = [grad(`${p}sl`, 'h', [['0', dk ? '#FCE7F3' : CW, 0], ['.22', dk ? '#FCE7F3' : CW, dk ? 0.1 : 0.12], ['.5', dk ? '#FBCFE8' : CW, dk ? 0.14 : 0.16], ['.78', dk ? '#FCE7F3' : CW, dk ? 0.1 : 0.12], ['1', dk ? '#FCE7F3' : CW, 0]])];
   const fn: SvgNode[] = [S(SCANLINES, U(`${p}sl`), 0.42)];
   const phShift = fmt(Math.sin(ctx.ph * 1.5) * 1.2);
   if (mi === 1) {
@@ -81,8 +81,8 @@ export function buildJoiScene(ctx: VectorRenderCtx, artUri?: string): VectorScen
 
   if (artUri) {
     const imgNodes: SvgNode[] = ctx.mi === 5
-      ? [IMG(artUri, 2.5, 1.5, 56, 54, 0.48), IMG(artUri, 5.5, 1.5, 56, 54, 0.88)]
-      : [IMG(artUri, 4, 1.5, 56, 54, 0.96, tr)];
+      ? [IMG(artUri, 1.5, 0.5, 58, 56, 0.48), IMG(artUri, 4.5, 0.5, 58, 56, 0.9)]
+      : [IMG(artUri, 3, 0.5, 58, 56, 0.98, tr)];
     return { d: [...(back.d ?? []), ...(front.d ?? [])], n: [...back.n, ...imgNodes, ...front.n] };
   }
 

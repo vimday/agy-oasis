@@ -33,11 +33,11 @@ const DEFAULT_PET: DesktopPetConfig = {
 };
 
 const CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
-  pup: 'oasis.pet.pup', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi',
+  pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi',
 };
 
 const ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = {
-  pup: '小白 & 小金毛', rocky: '挽救計畫·厄里迪亞', joi: '銀翼殺手 2049',
+  pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', rocky: '挽救計畫·潮玩二創', joi: '銀翼殺手·懸浮二創',
 };
 
 const MOODS: readonly VectorCompanionMood[] = [

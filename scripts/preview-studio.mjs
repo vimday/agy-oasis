@@ -38,7 +38,7 @@ const { outputFiles } = await build({
 });
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
 const previewPetArt = {};
-for (const id of ['pup', 'rocky', 'joi']) {
+for (const id of ['pup', 'golden', 'rocky', 'joi']) {
   try {
     const buf = await readFile(path.join('plugin/assets/pet', `${id}.png`));
     previewPetArt[id] = `data:image/png;base64,${buf.toString('base64')}`;

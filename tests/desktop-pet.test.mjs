@@ -45,9 +45,9 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(cfg.desktopPet.alwaysOnTop, true);
   });
 
-  it('renders all 3 vector companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
+  it('renders all 4 companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
     const moods = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
-    assert.deepEqual([...sensory.VECTOR_COMPANION_IDS], ['pup', 'rocky', 'joi']);
+    assert.deepEqual([...sensory.VECTOR_COMPANION_IDS], ['pup', 'golden', 'rocky', 'joi']);
     for (const id of sensory.VECTOR_COMPANION_IDS) {
       assert.equal(sensory.isVectorCompanionId(id), true);
       assert.ok(sensory.VECTOR_COMPANION_META[id]?.name);
@@ -67,15 +67,17 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     }
     assert.equal(sensory.isVectorCompanionId('nyx'), false);
     assert.equal(sensory.resolveCompanionSpeciesId('vector:rocky', 'nyx'), 'rocky');
+    assert.equal(sensory.resolveCompanionSpeciesId('vector:golden', 'nyx'), 'golden');
     assert.equal(sensory.resolveCompanionSpeciesId('vector:joi', 'nyx'), 'joi');
     assert.equal(sensory.resolveCrownPose('joi', 'hd', 'idle').hidden, true);
-    for (const pid of ['pup', 'rocky', 'joi']) {
+    for (const pid of ['pup', 'golden', 'rocky', 'joi']) {
       const layers = sensory.renderVectorCompanionPhotoLayers(pid, 'working', true, 1);
       assert.ok(layers.backUri.startsWith('data:image/svg+xml;charset=utf-8,'));
       assert.ok(layers.frontUri.startsWith('data:image/svg+xml;charset=utf-8,'));
     }
     const bundledArt = petAssetsMod.loadDesktopPetArtUris(path.join(process.cwd(), 'packages/daemon/src'));
     assert.ok(bundledArt.pup?.startsWith('data:image/png;base64,'));
+    assert.ok(bundledArt.golden?.startsWith('data:image/png;base64,'));
     assert.ok(bundledArt.joi?.startsWith('data:image/png;base64,'));
     assert.ok(bundledArt.rocky?.startsWith('data:image/png;base64,'));
   });
@@ -228,6 +230,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       const tr = i18n.createOasisI18n(loc);
       assert.ok(tr.tOasis('oasis.pet.title').length > 0, `${loc} missing oasis.pet.title`);
       assert.ok(tr.tOasis('oasis.pet.pup').length > 0, `${loc} missing oasis.pet.pup`);
+      assert.ok(tr.tOasis('oasis.pet.golden').length > 0, `${loc} missing oasis.pet.golden`);
       assert.ok(tr.tOasis('oasis.pet.rocky').length > 0, `${loc} missing oasis.pet.rocky`);
       assert.ok(tr.tOasis('oasis.pet.joi').length > 0, `${loc} missing oasis.pet.joi`);
     }

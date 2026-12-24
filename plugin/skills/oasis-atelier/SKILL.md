@@ -31,11 +31,11 @@ Run `agy-oasis piano <option>` to change one setting. New installations start wi
 
 ## Desktop Robot & Pet Companions
 
-Oasis includes three high-craft vector companions — **Line Pup** (`pup`), **Rocky** (`rocky`, five-limbed crystalline engineer), and **Joi** (`joi`, holographic companion) — that react live to Antigravity thinking, tool use, streaming, approval gates, errors, and completion on both the cross-platform Composer Stage (`vector:pup|rocky|joi`) and the optional native macOS floating desktop companion (`NSPanel`).
+Oasis includes four desktop-pet companions — **Maltese** (`pup`, 线条小狗·小白), **Golden** (`golden`, 线条小狗·小金毛), **Rocky** (`rocky`, stylized Eridian figurine), and **Joi** (`joi`, stylized floating hologram) — that react live to Antigravity thinking, tool use, streaming, approval gates, errors, and completion on both the cross-platform Composer Stage (`vector:pup|golden|rocky|joi`) and the optional native macOS floating desktop companion (`NSPanel`).
 
 - Run `agy-oasis pet status` to inspect current companion settings.
-- Run `agy-oasis pet on [pup|rocky|joi]` or `agy-oasis pet off` to toggle the floating desktop companion.
-- Run `agy-oasis pet character <pup|rocky|joi>`, `agy-oasis pet size <sm|md|lg>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, or `agy-oasis pet say "<text>"` to configure or trigger a speech bubble.
+- Run `agy-oasis pet on [pup|golden|rocky|joi]` or `agy-oasis pet off` to toggle the floating desktop companion.
+- Run `agy-oasis pet character <pup|golden|rocky|joi>`, `agy-oasis pet size <sm|md|lg>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, or `agy-oasis pet say "<text>"` to configure or trigger a speech bubble.
 - Configure everything visually inside **Modes → Desktop Robot & Companions**, including one-click **Sync to Composer Stage**.
 
 ## Themes

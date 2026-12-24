@@ -68,7 +68,8 @@ const STATUS_LABELS: Record<'en' | 'zh', Record<DesktopPetMood, string>> = {
 };
 
 const POKE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
-  pup: [74, 78, 81],     // D5-F#5-A5 cheerful major bounce
+  pup: [74, 78, 81],     // D5-F#5-A5 cheerful Maltese bounce
+  golden: [72, 76, 79],  // C5-E5-G5 warm gentle Retriever triad
   rocky: [76, 83, 90],   // E5-B5-F#6 crystalline Eridian fifth+ninth
   joi: [81, 88, 95],     // A5-E6-B6 airy celesta shimmer
 };

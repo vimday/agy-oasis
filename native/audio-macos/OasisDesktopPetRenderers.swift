@@ -68,9 +68,10 @@ enum PetVectorRenderer {
         ctx.setLineJoin(.round)
 
         switch snap.state.character {
-        case "rocky": drawRocky(in: ctx, snap: snap, isDark: isDark)
-        case "joi":   drawJoi(in: ctx, snap: snap, isDark: isDark)
-        default:      drawPup(in: ctx, snap: snap, isDark: isDark)
+        case "rocky":  drawRocky(in: ctx, snap: snap, isDark: isDark)
+        case "joi":    drawJoi(in: ctx, snap: snap, isDark: isDark)
+        case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
+        default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
         }
         ctx.restoreGState()
     }
@@ -86,23 +87,24 @@ enum PetVectorRenderer {
         ctx.restoreGState()
     }
 
-    // MARK: 3a. Authentic Korean Moonlab 线条小狗 Duo — 小白 & 小金毛 Desktop Pet
+    // MARK: 3a. Authentic Korean Moonlab 线条小狗 — Independent 小白 (`pup`) & 小金毛 (`golden`)
 
-    private static func drawPup(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
+    private static func drawPup(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool, isGolden: Bool) {
         let mood = snap.effectiveMood
         let t = snap.phase
         let isPoke = snap.pokeProgress > 0.001
         let happy = mood == "happy" || isPoke
 
-        drawGroundShadow(in: ctx, cx: 32, cy: 58.2, rx: mood == "sleep" ? 21.0 : 23.0, ry: 2.3, alpha: isDark ? 0.36 : 0.16)
+        drawGroundShadow(in: ctx, cx: 32, cy: 58.2, rx: mood == "sleep" ? 19.0 : 21.0, ry: 2.3, alpha: isDark ? 0.36 : 0.16)
 
         if isDark {
+            let glowCol = isGolden ? rgba(253, 228, 184, 0.24) : rgba(250, 248, 244, 0.22)
             if let glow = CGGradient(
                 colorsSpace: petRgbSpace,
-                colors: [rgba(253, 232, 208, 0.22), rgba(253, 232, 208, 0.05), rgba(253, 232, 208, 0.0)] as CFArray,
+                colors: [glowCol, withAlpha(glowCol, 0.06), withAlpha(glowCol, 0.0)] as CFArray,
                 locations: [0.0, 0.65, 1.0]
             ) {
-                ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 35), startRadius: 2, endCenter: CGPoint(x: 32, y: 35), endRadius: 26, options: [])
+                ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 34), startRadius: 2, endCenter: CGPoint(x: 32, y: 34), endRadius: 25, options: [])
             }
         }
 
@@ -111,7 +113,7 @@ enum PetVectorRenderer {
             : (happy ? -2.8 - CGFloat(abs(sin(t * 7.5)) * 3.8) : (mood == "working" ? CGFloat(sin(t * 11.0) * 0.9) : CGFloat(sin(t * 2.4) * 0.5))))
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 1.8) : 0
         let sleepY: CGFloat = (mood == "sleep" && !isPoke) ? 5.5 : 0
-        let tilt: CGFloat = (mood == "reading") ? 0.075 : (mood == "working" ? -0.04 : (mood == "error" && !isPoke ? -0.07 : (happy ? CGFloat(sin(t * 7.5) * 0.06) : 0)))
+        let tilt: CGFloat = (mood == "reading") ? 0.085 : (mood == "working" ? -0.05 : (mood == "error" && !isPoke ? -0.07 : (happy ? CGFloat(sin(t * 7.5) * 0.06) : 0)))
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX, y: 34.0 + hopY + sleepY)
@@ -119,51 +121,48 @@ enum PetVectorRenderer {
         if mood == "sleep" && !isPoke { ctx.scaleBy(x: 0.95, y: 0.92) }
         ctx.translateBy(x: -32.0, y: -34.0)
 
-        if let sprite = PetArtCache.image(for: "pup") {
-            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 3.0, y: 5.0, width: 58.0, height: 54.0), alpha: (mood == "sleep" && !isPoke) ? 0.82 : 1.0)
+        let spriteId = isGolden ? "golden" : "pup"
+        if let sprite = PetArtCache.image(for: spriteId) {
+            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 4.0, y: 4.0, width: 56.0, height: 55.0), alpha: (mood == "sleep" && !isPoke) ? 0.82 : 1.0)
         } else {
-            drawPupFallback(in: ctx, isDark: isDark)
+            drawPupFallback(in: ctx, isDark: isDark, isGolden: isGolden)
         }
         ctx.restoreGState()
 
-        // Expressive desktop-pet mood FX around the 小白 & 小金毛 duo
         if mood == "sleep" && !isPoke {
             drawVectorZ(in: ctx, x: 44.0, y: 24.0, size: 5.0, color: isDark ? rgba(226, 232, 240, 0.90) : rgba(68, 64, 60, 0.86), width: 1.55)
             drawVectorZ(in: ctx, x: 50.0, y: 17.0, size: 4.0, color: isDark ? rgba(226, 232, 240, 0.58) : rgba(68, 64, 60, 0.54), width: 1.35)
         } else if mood == "working" {
             let bob = snap.isAnimating ? CGFloat(sin(t * 8.0) * 1.3) : 0
-            drawSparkle(in: ctx, cx: 8.5, cy: 20.5 + bob, r: 3.0, color: rgba(245, 158, 11))
-            drawSparkle(in: ctx, cx: 55.5, cy: 17.0 - bob, r: 2.3, color: rgba(244, 114, 182))
-            drawVectorNote(in: ctx, x: 13.5, y: 13.5 + bob * 0.6, color: rgba(56, 189, 248))
+            drawSparkle(in: ctx, cx: 9.0, cy: 19.0 + bob, r: 3.0, color: rgba(245, 158, 11))
+            drawSparkle(in: ctx, cx: 55.0, cy: 16.0 - bob, r: 2.3, color: isGolden ? rgba(245, 158, 11) : rgba(244, 114, 182))
+            drawVectorNote(in: ctx, x: 13.5, y: 12.5 + bob * 0.6, color: rgba(56, 189, 248))
         } else if mood == "reading" {
             let scanY = snap.isAnimating ? CGFloat(sin(t * 4.0) * 1.6) : 0
             ctx.setFillColor(rgba(56, 189, 248, 0.22))
-            ctx.fillEllipse(in: CGRect(x: 5.8, y: 12.8 + scanY, width: 10.4, height: 10.4))
-            ctx.setStrokeColor(isDark ? rgba(226, 232, 240) : rgba(51, 65, 85)); ctx.setLineWidth(1.65)
-            ctx.strokeEllipse(in: CGRect(x: 5.8, y: 12.8 + scanY, width: 10.4, height: 10.4))
-            ctx.beginPath(); ctx.move(to: CGPoint(x: 14.8, y: 21.8 + scanY)); ctx.addLine(to: CGPoint(x: 18.8, y: 25.8 + scanY))
-            ctx.setLineWidth(2.1); ctx.strokePath()
+            ctx.fillEllipse(in: CGRect(x: 4.8, y: 9.4 + scanY, width: 9.4, height: 9.4))
+            ctx.setStrokeColor(isDark ? rgba(226, 232, 240) : rgba(51, 65, 85)); ctx.setLineWidth(1.6)
+            ctx.strokeEllipse(in: CGRect(x: 4.8, y: 9.4 + scanY, width: 9.4, height: 9.4))
+            ctx.beginPath(); ctx.move(to: CGPoint(x: 13.0, y: 17.5 + scanY)); ctx.addLine(to: CGPoint(x: 16.5, y: 21.0 + scanY))
+            ctx.setLineWidth(2.0); ctx.strokePath()
         } else if mood == "waiting" {
             drawVectorQuestion(in: ctx, cx: 52.5, cy: 13.5 + (snap.isAnimating ? CGFloat(sin(t * 4.5) * 1.4) : 0), color: rgba(245, 158, 11))
         } else if happy {
             let fy = snap.isAnimating ? CGFloat(sin(t * 6.0) * 1.6) : 0
-            drawVectorHeart(in: ctx, cx: 12.0, cy: 16.0 + fy, size: 3.8, color: rgba(244, 93, 107))
-            drawVectorHeart(in: ctx, cx: 53.0, cy: 14.0 - fy * 0.7, size: 3.3, color: rgba(251, 113, 133))
-            drawSparkle(in: ctx, cx: 32.0, cy: 9.0 - fy * 0.5, r: 2.8, color: rgba(245, 158, 11))
+            drawVectorHeart(in: ctx, cx: 12.0, cy: 14.0 + fy, size: 3.8, color: isGolden ? rgba(245, 158, 11) : rgba(244, 93, 107))
+            drawVectorHeart(in: ctx, cx: 52.5, cy: 13.0 - fy * 0.7, size: 3.3, color: rgba(251, 113, 133))
+            drawSparkle(in: ctx, cx: 32.0, cy: 7.5 - fy * 0.5, r: 2.8, color: rgba(245, 158, 11))
         } else if mood == "error" {
             drawVectorExclamation(in: ctx, cx: 52.0, cy: 14.0, color: rgba(225, 29, 72))
         }
     }
 
-    private static func drawPupFallback(in ctx: CGContext, isDark: Bool) {
-        let ink = rgba(27, 24, 23)
-        let wFill = isDark ? rgba(250, 248, 244) : rgba(255, 255, 255)
-        let gFill = rgba(244, 190, 110)
-        let gHead = CGPath(ellipseIn: CGRect(x: 31.0, y: 14.0, width: 22.0, height: 20.5), transform: nil)
-        let gBody = CGPath(roundedRect: CGRect(x: 32.5, y: 34.0, width: 19.0, height: 21.0), cornerWidth: 8.0, cornerHeight: 8.0, transform: nil)
-        let wHead = CGPath(ellipseIn: CGRect(x: 11.5, y: 22.5, width: 20.5, height: 18.5), transform: nil)
-        let wBody = CGPath(roundedRect: CGRect(x: 13.5, y: 40.5, width: 16.5, height: 15.5), cornerWidth: 7.0, cornerHeight: 7.0, transform: nil)
-        for (p, fill) in [(gBody, gFill), (gHead, gFill), (wBody, wFill), (wHead, wFill)] {
+    private static func drawPupFallback(in ctx: CGContext, isDark: Bool, isGolden: Bool) {
+        let ink = rgba(17, 17, 17)
+        let fill = isGolden ? rgba(236, 181, 99) : (isDark ? rgba(250, 248, 244) : rgba(255, 255, 255))
+        let head = CGPath(ellipseIn: CGRect(x: 19.0, y: 14.0, width: 26.0, height: 22.5), transform: nil)
+        let body = CGPath(roundedRect: CGRect(x: 23.0, y: 36.5, width: 18.0, height: 18.5), cornerWidth: 7.5, cornerHeight: 7.5, transform: nil)
+        for p in [body, head] {
             ctx.addPath(p); ctx.setFillColor(fill); ctx.fillPath()
             ctx.addPath(p); ctx.setStrokeColor(ink); ctx.setLineWidth(2.0); ctx.strokePath()
         }

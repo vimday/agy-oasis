@@ -8,21 +8,23 @@ import Foundation
 
 enum PetQuipBook {
     private static let pokeEn: [String: [String]] = [
-        "pup": ["*wag wag* ♥", "Double boop!", "Maltese + Golden!", "Happy paws!", "Best human!"],
+        "pup": ["*wag wag* ♥", "Boop received!", "Happy paws!", "Hehe! ♥", "Best human!"],
+        "golden": ["Warm tail wag!", "Good buddy! ★", "Gentle boop!", "Always cheering!", "You got this!"],
         "rocky": ["Amaze!", "Fist my bump?", "Good good good!", "Jazz hands! ♪", "Math checks out!"],
         "joi": ["You look lonely. I can fix that.", "All systems luminous.", "Right here with you.", "Signal crystal clear.", "Emanator calibrated."],
     ]
     private static let pokeZh: [String: [String]] = [
-        "pup": ["双倍摇尾巴～♥", "摸摸头收到！", "小白小金毛贴贴！", "跺爪爪！", "最喜欢你！"],
+        "pup": ["疯狂摇尾巴～♥", "摸摸头收到！", "跺爪爪！", "嘿嘿！♥", "最喜欢你！"],
+        "golden": ["温柔摇尾巴～", "暖心好搭档！★", "摸摸收到啦", "给你加油！", "你最棒啦！"],
         "rocky": ["太棒了！", "碰个拳？", "好极了好极了！", "爵士手！♪", "计算完全吻合！"],
         "joi": ["你看起来有点孤单，我来陪你。", "全息信号清晰", "投影盘已校准", "一直陪在你身旁", "系统光洁如新"],
     ]
 
     private static let comboEn: [String: String] = [
-        "pup": "White & Golden super hug! ♥", "rocky": "Fist my bump! Amaze! ♬", "joi": "You look like a good coder. ✦",
+        "pup": "Belly rub unlocked! ♥", "golden": "Warmest Retriever hug! ★", "rocky": "Fist my bump! Amaze! ♬", "joi": "You look like a good coder. ✦",
     ]
     private static let comboZh: [String: String] = [
-        "pup": "小白小金毛超级贴贴！♥", "rocky": "超绝碰拳！太棒了！♬", "joi": "今天的你写代码真迷人。✦",
+        "pup": "小白肚皮任撸！♥", "golden": "小金毛超暖贴贴！★", "rocky": "超绝碰拳！太棒了！♬", "joi": "今天的你写代码真迷人。✦",
     ]
 
     static func comboQuip(character: String, isChinese: Bool) -> String {
@@ -43,15 +45,18 @@ enum PetQuipBook {
         case "done":
             if character == "rocky" { return pick(isChinese ? ["太棒了！太棒了！♪", "好极了好极了！"] : ["Amaze! Amaze! ♪", "Good good good!"]) }
             if character == "joi" { return pick(isChinese ? ["系统澄澈如新", "优雅收官 ✦"] : ["All systems luminous.", "Gracefully complete. ✦"]) }
-            return pick(isChinese ? ["贴贴庆祝！全绿！♥", "汪汪！构建漂亮！"] : ["Duo cuddle! ♥", "All green! Woof!"])
+            if character == "golden" { return pick(isChinese ? ["为你骄傲！★", "漂亮全绿！★"] : ["So proud! ★", "All green! ★"]) }
+            return pick(isChinese ? ["全绿通关！♥", "汪汪！奖励小饼干！"] : ["All green! ♥", "Woof woof! ♥"])
         case "waiting":
             if character == "rocky" { return pick(isChinese ? ["碰个拳？等你确认", "有个问题！"] : ["Fist my bump?", "Question for you!"]) }
             if character == "joi" { return pick(isChinese ? ["静候指令", "等你发出信号"] : ["Standing by.", "Awaiting your cue."]) }
-            return pick(isChinese ? ["两对耳朵竖起来！", "轮到你啦！"] : ["Ears perked up!", "Ready for you?"])
+            if character == "golden" { return pick(isChinese ? ["随时等你哦！", "不着急朋友"] : ["Whenever ready!", "No rush, friend."]) }
+            return pick(isChinese ? ["竖耳朵等你！", "轮到你啦！"] : ["Ear perked up!", "Your turn!"])
         case "error":
             if character == "rocky" { return pick(isChinese ? ["糟糕糟糕！检查异常！", "非绝妙！校准中"] : ["Bad bad! Check hull!", "Not amaze! Recalibrating!"]) }
             if character == "joi" { return pick(isChinese ? ["信号出现微裂隙…", "重同步相位中"] : ["Signal split.", "Emanator static…"]) }
-            return pick(isChinese ? ["小白晕了，小金毛拍拍！", "定位报错中…"] : ["Dizzy! Golden helps!", "Sniffing error…"])
+            if character == "golden" { return pick(isChinese ? ["别怕有我在！", "一起排查错误"] : ["Don’t worry!", "We’ve got this."]) }
+            return pick(isChinese ? ["头晕晕…救命！", "嗅到小报错"] : ["Dizzy… halp!", "Sniffing error…"])
         case "tool":
             if let label, !label.isEmpty { return label }
             return nil
@@ -169,14 +174,14 @@ extension PetVectorRenderer {
         ctx.rotate(by: leanAngle)
         ctx.translateBy(x: -32.0, y: -29.0)
 
-        let imgRect = CGRect(x: 4.0, y: 1.5, width: 56.0, height: 54.0)
+        let imgRect = CGRect(x: 3.0, y: 0.5, width: 58.0, height: 56.0)
         if let sprite = PetArtCache.image(for: "joi") {
             if mood == "error" && !isPoke {
                 let jit = snap.isAnimating ? CGFloat(sin(t * 40.0) * 1.6) : 0
-                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: -2.0 + jit * 0.4, dy: 0), alpha: 0.46)
-                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: 2.0 - jit * 0.4, dy: 0), alpha: 0.88)
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: -2.0 + jit * 0.4, dy: 0), alpha: 0.48)
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: 2.0 - jit * 0.4, dy: 0), alpha: 0.90)
             } else {
-                drawUprightImage(in: ctx, image: sprite, rect: imgRect, alpha: 0.96)
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect, alpha: 0.98)
             }
         } else {
             drawJoiFallbackSilhouette(in: ctx, cyan: cyan, magenta: magenta)
@@ -184,7 +189,7 @@ extension PetVectorRenderer {
 
         // Tapered horizontal DNEG raster scanlines over Joi's silhouette (zero square box)
         let drift = snap.isAnimating ? CGFloat((t * 3.8).truncatingRemainder(dividingBy: 2.6)) : 0
-        ctx.setStrokeColor(isDark ? rgba(252, 231, 243, 0.16) : rgba(255, 255, 255, 0.22))
+        ctx.setStrokeColor(isDark ? rgba(252, 231, 243, 0.11) : rgba(255, 255, 255, 0.15))
         ctx.setLineWidth(0.42)
         var sy: CGFloat = 9.0 + drift
         while sy <= 49.0 {
