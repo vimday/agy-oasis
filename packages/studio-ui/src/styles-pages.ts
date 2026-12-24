@@ -1,26 +1,48 @@
 export const STUDIO_PAGE_STYLES = `
-.oasis-overview { display: grid; grid-template-columns: minmax(0,.94fr) minmax(0,1.12fr); gap: 18px; }
+.oasis-overview { display: grid; grid-template-columns: minmax(0,.96fr) minmax(0,1.1fr); gap: 18px; }
 .oasis-card.oasis-focus {
-  --lake: color-mix(in srgb, var(--oasis-accent) 8%, var(--oasis-s1)); --ink: var(--oasis-fg); --meter: var(--oasis-accent);
+  --lake: color-mix(in srgb, var(--oasis-fg) 2.5%, var(--oasis-s1)); --ink: var(--oasis-fg); --meter: var(--oasis-accent);
+  --focus-sky-0: color-mix(in srgb, var(--oasis-fg) 3%, var(--oasis-s0));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 7%, var(--oasis-s1));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s1));
+  --focus-sky-3: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s1));
+  --focus-water-1: color-mix(in srgb, var(--oasis-fg) 7%, var(--oasis-s0));
+  --focus-water-2: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-fg) 8%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-fg) 13%, var(--oasis-s1));
+  --focus-ridge: color-mix(in srgb, var(--oasis-fg) 18%, var(--oasis-s1));
+  --focus-bank: color-mix(in srgb, var(--oasis-fg) 22%, var(--oasis-s0));
+  --focus-island: color-mix(in srgb, var(--oasis-fg) 26%, var(--oasis-s0));
+  --focus-crown: color-mix(in srgb, var(--oasis-fg) 32%, var(--oasis-s0));
+  --focus-snow: color-mix(in srgb, var(--oasis-s1) 80%, var(--oasis-fg) 20%);
+  --focus-haze: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s1));
+  --focus-glow: color-mix(in srgb, var(--oasis-accent) 24%, #ffffff);
+  --focus-sun: color-mix(in srgb, var(--oasis-accent) 16%, #ffffff);
   isolation: isolate; position: relative; overflow: hidden; justify-content: center;
-  min-height: clamp(180px, 21cqi, 228px); background: var(--lake); color: var(--ink);
-  padding: clamp(18px, 2.4cqi, 30px); container: focus / inline-size;
+  min-height: clamp(190px, 22cqi, 238px); background: var(--lake); color: var(--ink);
+  padding: clamp(20px, 2.6cqi, 32px); container: focus / inline-size;
 }
 [data-native="true"][data-oasis-scheme="dark"] .oasis-focus {
-  --lake: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s1));
-  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
-  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s1));
-  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s1));
-  --focus-sky-3: color-mix(in srgb, var(--oasis-warn) 34%, var(--oasis-s2));
-  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-s2));
-  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 20%, var(--oasis-s1));
-  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0));
-  --focus-far: color-mix(in srgb, var(--oasis-accent) 28%, var(--oasis-s1));
-  --focus-mid: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s0));
-  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s0));
-  --focus-bank: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
-  --focus-island: color-mix(in srgb, var(--oasis-accent) 8%, var(--oasis-s0));
-  --focus-crown: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0));
+  --lake: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s1));
+  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s0));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s1));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s1));
+  --focus-sky-3: color-mix(in srgb, var(--oasis-fg) 12%, var(--oasis-s2));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s2));
+  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 9%, var(--oasis-s1));
+  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 4%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-accent) 9%, var(--oasis-s0));
+  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 6%, var(--oasis-s0));
+  --focus-bank: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s0));
+  --focus-island: color-mix(in srgb, var(--oasis-accent) 4%, var(--oasis-s0));
+  --focus-crown: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s0));
+  --focus-snow: color-mix(in srgb, var(--oasis-fg) 42%, var(--oasis-s1));
+  --focus-haze: color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-fg));
+  --focus-glow: color-mix(in srgb, var(--oasis-fg) 76%, var(--oasis-accent));
+  --focus-sun: color-mix(in srgb, var(--oasis-fg) 88%, var(--oasis-accent));
+  --focus-aurora: color-mix(in srgb, var(--oasis-accent) 42%, var(--oasis-fg));
 }
 [data-native="true"][data-mode="stage"] .oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-warn) 10%, var(--oasis-s1));
@@ -76,13 +98,13 @@ export const STUDIO_PAGE_STYLES = `
   content: ""; z-index: -1;
   background: linear-gradient(90deg, var(--lake) 0%, color-mix(in srgb,var(--lake) 98%,transparent) 20%, color-mix(in srgb,var(--lake) 86%,transparent) 35%, color-mix(in srgb,var(--lake) 62%,transparent) 49%, color-mix(in srgb,var(--lake) 34%,transparent) 63%, color-mix(in srgb,var(--lake) 12%,transparent) 76%, color-mix(in srgb,var(--lake) 2%,transparent) 87%, transparent 95%);
 }
-.oasis-focus-copy { display: flex; flex-direction: column; gap: clamp(10px, 3.1cqi, 18px); align-items: start; }
-.oasis-focus .oasis-focus-copy h3 { color: inherit; font-size: 15px; }
-.oasis-focus-time { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; max-width: 64%; }
-.oasis-focus-time strong { font-size: clamp(26px, 8.7cqi, 46px); font-weight: 600; letter-spacing: -.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.oasis-focus-time span { font-size: clamp(13px, 3.3cqi, 15px); opacity: .78; }
-.oasis-focus-goal { display: flex; align-items: center; gap: 10px; width: min(53%, 215px); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.oasis-focus .oasis-bar { flex: 1; min-width: 0; height: 6px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.oasis-focus-copy { display: flex; flex-direction: column; gap: clamp(11px, 3.2cqi, 18px); align-items: start; }
+.oasis-focus .oasis-focus-copy h3 { color: var(--oasis-fg2); font-size: 13px; font-weight: 500; letter-spacing: -.01em; }
+.oasis-focus-time { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; max-width: 66%; }
+.oasis-focus-time strong { font-size: clamp(30px, 9cqi, 48px); font-weight: 600; letter-spacing: -.045em; line-height: 1.04; font-variant-numeric: tabular-nums; }
+.oasis-focus-time span { font-size: clamp(13px, 3.3cqi, 15px); opacity: .72; }
+.oasis-focus-goal { display: flex; align-items: center; gap: 10px; width: min(56%, 220px); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.oasis-focus .oasis-bar { flex: 1; min-width: 0; height: 4px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .oasis-focus .oasis-bar > span { background: var(--meter); }
 .oasis-focus-detail { display: flex; flex-wrap: wrap; max-width: 60%; gap: 4px; font-size: 12px; color: color-mix(in srgb, var(--ink) 74%, transparent); }
 .oasis-focus-detail span + span::before { content: '·'; margin-inline-end: 4px; }
@@ -116,10 +138,10 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-session-summary {
   width: 100%; display: grid; align-items: center; grid-template-columns: 46px minmax(0,1fr) minmax(64px, auto) 16% auto 12px;
   gap: 14px; font: inherit; border: 1px solid transparent; color: inherit; background: none;
-  padding: 11px 6px; border-radius: var(--oasis-r-sm); cursor: pointer; text-align: left;
+  padding: 12px 10px; border-radius: 10px; cursor: pointer; text-align: left;
   transition: background-color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
 }
-.oasis-session-summary:hover { background: var(--oasis-s2); border-color: var(--oasis-b1); }
+.oasis-session-summary:hover { background: color-mix(in srgb, var(--oasis-fg) 4%, transparent); border-color: transparent; }
 .oasis-session-title { display: flex; flex-direction: column; gap: 2px; }
 .oasis-session-title strong { font-weight: 600; }
 .oasis-source {
@@ -135,7 +157,7 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-session-cost { text-align: right; min-width: 94px; font-family: var(--oasis-mono); }
 .oasis-session-ctx { display: flex; flex-direction: column; gap: 5px; }
 .oasis-session-agents { margin: 0 0 10px 56px; padding-left: 12px; border-left: 2px solid var(--oasis-b2); }
-.oasis-session .oasis-item-detail { margin: 2px 0 10px; border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-md); padding: 9px 12px; }
+.oasis-session .oasis-item-detail { margin: 2px 0 10px; border: 0; border-radius: 10px; padding: 10px 13px; background: color-mix(in srgb, var(--oasis-fg) 3%, transparent); }
 .oasis-session .oasis-chevron { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; transition: transform 160ms var(--oasis-ease), color 160ms var(--oasis-ease); }
 .oasis-session-summary[aria-expanded="true"] .oasis-chevron { transform: rotate(90deg); color: var(--oasis-accent); }
 .oasis-error { color: var(--oasis-err); }
@@ -146,12 +168,12 @@ export const STUDIO_PAGE_STYLES = `
   border-radius: var(--oasis-r-xl); box-shadow: var(--oasis-card-shadow); overflow: hidden;
 }
 .oasis-kpi-bay {
-  position: relative; display: flex; flex-direction: column; gap: 5px;
-  padding: 18px 16px 14px; background: var(--oasis-s1); min-width: 0;
+  position: relative; display: flex; flex-direction: column; gap: 6px;
+  padding: 20px 18px 16px; background: var(--oasis-s1); min-width: 0;
 }
 .oasis-kpi-bay::before {
-  content: ""; position: absolute; top: 10px; left: 16px; width: 18px; height: 2px;
-  border-radius: 1px; background: var(--kpi-tick, var(--oasis-b2));
+  content: ""; position: absolute; top: 11px; left: 18px; width: 14px; height: 2px;
+  border-radius: 999px; background: var(--kpi-tick, var(--oasis-b2));
 }
 .oasis-kpi-bay[data-tone="tokens"] { --kpi-tick: color-mix(in srgb, var(--oasis-fg) 26%, transparent); }
 .oasis-kpi-bay[data-tone="cache"] { --kpi-tick: var(--oasis-ok); }
@@ -162,14 +184,12 @@ export const STUDIO_PAGE_STYLES = `
   font: 500 11px/1.3 var(--oasis-font); letter-spacing: .005em; color: var(--oasis-fg3);
 }
 .oasis-kpi-bay .oasis-kv-val {
-  font: 600 clamp(22px, 3cqi, 26px)/1.1 var(--oasis-font); letter-spacing: -.03em;
+  font: 600 clamp(24px, 3.4cqi, 30px)/1.08 var(--oasis-font); letter-spacing: -.035em;
   color: var(--oasis-fg); font-variant-numeric: tabular-nums;
 }
 .oasis-kpi-sub { font: 500 11px/1.3 var(--oasis-mono); color: var(--oasis-fg3); font-variant-numeric: tabular-nums; }
 .oasis-page .oasis-explorer .oasis-query {
-  padding: 7px 8px; border-radius: var(--oasis-r-lg);
-  background: color-mix(in srgb, var(--oasis-fg) 2.5%, var(--oasis-s1));
-  border: 1px solid var(--oasis-b1); box-shadow: var(--oasis-input-shadow);
+  padding: 0; border-radius: 0; background: transparent; border: 0; box-shadow: none; gap: 10px;
 }
 @container content (min-width: 661px) {
   .oasis-card.oasis-requests .oasis-request-row {
@@ -190,8 +210,8 @@ export const STUDIO_PAGE_STYLES = `
   box-shadow: 0 0 0 1.5px var(--oasis-s1), 0 0 0 3px var(--oasis-accent);
 }
 .oasis-card.oasis-activity .oasis-day-detail {
-  margin-top: 2px; padding: 8px 10px; border-radius: var(--oasis-r-md);
-  background: color-mix(in srgb, var(--oasis-fg) 2.5%, var(--oasis-s0)); border: 1px solid var(--oasis-b1);
+  margin-top: 4px; padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--oasis-fg) 3.4%, transparent); border: 0;
 }
 .oasis-card.oasis-activity .oasis-day-selection time { font-size: 12px; font-weight: 600; letter-spacing: -.01em; }
 
@@ -231,39 +251,42 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-custom-css summary { font-weight: 500; }
 .oasis-custom-css[open] summary { margin-bottom: 12px; }
 .oasis-custom-css textarea { min-height: 180px; }
-.oasis-market { gap: 10px; }
-.oasis-market-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }
+.oasis-market { gap: 12px; }
+.oasis-market-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }
 .oasis-market-tile {
-  position: relative; display: flex; flex-direction: column; gap: 7px; padding: 11px 13px;
-  border-radius: 10px; border: 1px solid var(--oasis-b1);
-  background: color-mix(in srgb, var(--oasis-fg) 2%, var(--oasis-s0)); color: inherit; font: inherit;
+  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 13px 15px;
+  border-radius: 11px; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--oasis-fg) 3.2%, transparent); color: inherit; font: inherit;
   cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
-  transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
+  transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), transform 140ms var(--oasis-ease);
 }
-.oasis-market-tile:hover { border-color: var(--oasis-b2); background: var(--oasis-s2); }
+.oasis-market-tile:hover { background: color-mix(in srgb, var(--oasis-fg) 6%, transparent); transform: translateY(-1px); }
 .oasis-market-tile[data-pin="1"] {
-  border-color: var(--oasis-b1);
-  background: color-mix(in srgb, var(--oasis-accent) 4.5%, var(--oasis-s1));
-  box-shadow: inset 2px 0 0 var(--oasis-accent);
+  border-color: color-mix(in srgb, var(--oasis-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--oasis-accent) 6.5%, transparent);
 }
 .oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
 .oasis-market-name {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 500; color: var(--oasis-fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .oasis-market-pin {
   width: 11px; height: 11px; color: var(--oasis-accent); opacity: .88; flex-shrink: 0;
 }
 .oasis-market-code { font-size: 11px; color: var(--oasis-fg3); font-family: var(--oasis-mono); letter-spacing: .01em; margin-left: auto; flex-shrink: 0; white-space: nowrap; }
-.oasis-market-price { font-size: 15px; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; flex-shrink: 0; }
+.oasis-market-price { font-size: 16px; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; flex-shrink: 0; }
 .oasis-market-chg {
-  font-size: 11px; font-weight: 600; padding: 1.5px 6px; border-radius: 5px;
-  border: 1px solid transparent; white-space: nowrap; flex-shrink: 0;
+  font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  border: 0; white-space: nowrap; flex-shrink: 0;
 }
-.oasis-market-chg[data-dir="up"] { color: var(--oasis-ok); background: color-mix(in srgb, var(--oasis-ok) 12%, transparent); border-color: color-mix(in srgb, var(--oasis-ok) 26%, transparent); }
-.oasis-market-chg[data-dir="dn"] { color: var(--oasis-err); background: color-mix(in srgb, var(--oasis-err) 12%, transparent); border-color: color-mix(in srgb, var(--oasis-err) 26%, transparent); }
-.oasis-market-chg[data-dir="flat"] { color: var(--oasis-fg3); background: var(--oasis-s1); border-color: var(--oasis-b1); }
-.oasis-market-edit { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--oasis-b1); }
-.oasis-market-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.oasis-market-chips .oasis-btn[data-active="true"] { background: var(--oasis-accent); color: var(--oasis-accent-fg); border-color: transparent; }
+.oasis-market-chg[data-dir="up"] { color: var(--oasis-ok); background: color-mix(in srgb, var(--oasis-ok) 13%, transparent); }
+.oasis-market-chg[data-dir="dn"] { color: var(--oasis-err); background: color-mix(in srgb, var(--oasis-err) 13%, transparent); }
+.oasis-market-chg[data-dir="flat"] { color: var(--oasis-fg3); background: color-mix(in srgb, var(--oasis-fg) 6%, transparent); }
+.oasis-market-edit { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--oasis-b1); }
+.oasis-market-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.oasis-market-chips .oasis-btn { border-radius: 999px; min-height: 27px; padding: 3px 11px; }
+.oasis-market-chips .oasis-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--oasis-accent) 14%, transparent);
+  color: var(--oasis-accent); border-color: color-mix(in srgb, var(--oasis-accent) 34%, transparent); font-weight: 600;
+}
 `;

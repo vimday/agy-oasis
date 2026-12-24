@@ -9,6 +9,8 @@ import type { HostAppearanceReport } from './rpc/index.js';
 import { servePublicStudioAsset } from './sidecar-lifecycle.js';
 import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
+const SIDECAR_HOST_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost|(?:agy-)?oasis(?:[_-][a-z0-9_-]+)?|sidecar|plugin|[a-z0-9_-]+\.(?:sidecar|plugin|antigravity|antigravity\.local))(?::(\d{1,5}))?$/;
+
 export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPort?: number): boolean {
   if (!hostHeader) return false;
   const raw = hostHeader.trim().toLowerCase();
@@ -17,6 +19,19 @@ export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPo
   if (!match) return false;
   const portStr = match[2];
   if (portStr !== undefined && expectedPort && expectedPort > 0 && Number(portStr) !== expectedPort) return false;
+  return true;
+}
+
+export function isAllowedSidecarHost(hostHeader: string | undefined): boolean {
+  if (!hostHeader) return false;
+  const raw = hostHeader.trim().toLowerCase();
+  if (!raw || raw.length > 120) return false;
+  const match = SIDECAR_HOST_RE.exec(raw);
+  if (!match) return false;
+  if (match[1] !== undefined) {
+    const p = Number(match[1]);
+    if (!Number.isInteger(p) || p < 1 || p > 65535) return false;
+  }
   return true;
 }
 
@@ -54,8 +69,12 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
       if (deps.htmlJail.handleRequest(req, res, () => true)) return;
       const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
       const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
-      if (hostHeader !== undefined || req.httpVersion) {
-        if (!isAllowedLoopbackHost(hostHeader, port)) {
+      const rawTokenHdr = req.headers['x-sidecar-token'];
+      const headerToken = ((Array.isArray(rawTokenHdr) ? rawTokenHdr[0] : rawTokenHdr) ?? '').trim();
+      const hasValidHeaderToken = verifySidecarToken(headerToken, deps.token);
+      if ((hostHeader !== undefined || req.httpVersion) && !hasValidHeaderToken) {
+        if (!isAllowedSidecarHost(hostHeader)) {
+          deps.routeContext.diagnostics?.record('warn', 'daemon', 'HOST_REJECTED', `Rejected Host header: ${String(hostHeader ?? '').slice(0, 64)}`);
           return sendJson(res, 403, { ok: false, error: 'forbidden host' });
         }
       }

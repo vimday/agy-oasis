@@ -10,13 +10,13 @@ export const SETTINGS_STYLES = `
 }
 .oasis-pref-rows { display: flex; flex-direction: column; min-width: 0; }
 .oasis-pref-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 13px 0; border-top: 1px solid color-mix(in srgb, var(--oasis-b1) 80%, transparent); min-width: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 15px 0; border-top: 1px solid color-mix(in srgb, var(--oasis-b1) 75%, transparent); min-width: 0;
   transition: opacity 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
 }
-label.oasis-pref-row { cursor: pointer; margin-inline: -8px; padding-inline: 8px; border-radius: 8px; }
+label.oasis-pref-row { cursor: pointer; margin-inline: -10px; padding-inline: 10px; border-radius: 10px; }
 label.oasis-pref-row:hover:not([data-disabled="true"]):not(:has(input:disabled)) {
-  background: color-mix(in srgb, var(--oasis-fg) 3%, transparent);
+  background: color-mix(in srgb, var(--oasis-fg) 3.4%, transparent);
 }
 label.oasis-pref-row:has(input:disabled) { cursor: not-allowed; }
 .oasis-pref-row:first-child { border-top: 0; padding-top: 2px; }
@@ -50,8 +50,8 @@ label.oasis-pref-row:has(input:disabled) { cursor: not-allowed; }
 .oasis-diag-gauges strong { color: var(--oasis-fg2); font-weight: 500; }
 .oasis-diag-log {
   display: flex; flex-direction: column; max-height: 220px; overflow-y: auto;
-  padding: 4px 10px; border-radius: var(--oasis-r-md);
-  background: var(--oasis-s0); border: 1px solid var(--oasis-b1);
+  padding: 6px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--oasis-fg) 2.8%, transparent); border: 0;
 }
 .oasis-diag-row { padding: 6px 0; gap: 3px; font-size: 11px; }
 .oasis-diag-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }

@@ -58,8 +58,8 @@ export function LakeArt({ tone, stage, adaptiveColors }: { tone: LandscapeTone; 
   const dark = tone === 'night';
   const c = adaptiveColors && tone !== 'dusk' ? adaptive[tone] : landscapes[tone];
   const gradient = (key: string) => `url(#${id}-${key})`;
-  const haloPeak = (0.58 + level * 0.04).toFixed(2);
-  const auroraPeak = (0.12 + level * 0.03).toFixed(2);
+  const haloPeak = (0.28 + level * 0.03).toFixed(2);
+  const auroraPeak = (0.045 + level * 0.014).toFixed(3);
   const extraStars = dark ? (level >= 5 ? 5 : level >= 3 ? 3 : 0) : 0;
   return (
     <g data-stage={String(level)}>
@@ -75,62 +75,62 @@ export function LakeArt({ tone, stage, adaptiveColors }: { tone: LandscapeTone; 
           <stop offset=".68" stop-color={c.aurora} stop-opacity={auroraPeak} />
           <stop offset="1" stop-color={c.haze} stop-opacity="0" />
         </linearGradient>}
-        <radialGradient id={id + '-halo'} cx="396" cy="76" r={String(132 + level * 6)} gradientUnits="userSpaceOnUse">
+        <radialGradient id={id + '-halo'} cx="396" cy="76" r={String(118 + level * 5)} gradientUnits="userSpaceOnUse">
           <stop stop-color={c.glow} stop-opacity={haloPeak} />
-          <stop offset=".28" stop-color={c.haze} stop-opacity={(0.24 + level * 0.025).toFixed(3)} />
-          <stop offset=".62" stop-color={c.haze} stop-opacity={(0.06 + level * 0.015).toFixed(3)} />
+          <stop offset=".32" stop-color={c.haze} stop-opacity={(0.12 + level * 0.016).toFixed(3)} />
+          <stop offset=".68" stop-color={c.haze} stop-opacity={(0.03 + level * 0.008).toFixed(3)} />
           <stop offset="1" stop-color={c.haze} stop-opacity="0" />
         </radialGradient>
         {level >= 1 && <linearGradient id={id + '-mist'} x1="0" y1="0" x2="0" y2="1">
           <stop stop-color={c.haze} stop-opacity="0" />
-          <stop offset=".55" stop-color={c.haze} stop-opacity={(0.12 + level * 0.032).toFixed(3)} />
+          <stop offset=".55" stop-color={c.haze} stop-opacity={(0.07 + level * 0.022).toFixed(3)} />
           <stop offset="1" stop-color={c.haze} stop-opacity="0" />
         </linearGradient>}
       </defs>
       <path d="M0 0H520V144H0Z" fill={gradient('sky')} />
-      {dark && <path d="M120 118C236 86 286 58 378 24S474 28 520 -16H120Z" fill={gradient('aurora')} />}
+      {dark && <path d="M120 118C236 92 288 66 378 34S474 34 520 -8H120Z" fill={gradient('aurora')} />}
       <path d="M0 0H520V164H0Z" fill={gradient('halo')} />
       {dark && zenithDots.map(([x, y], i) => (
-        <circle key={x} cx={x} cy={y} r={i % 2 ? .9 : 1.2} opacity={Math.min(0.92, (i % 2 ? 0.36 : 0.56) + level * 0.06)} fill={c.glow} />
+        <circle key={x} cx={x} cy={y} r={i % 2 ? .8 : 1.05} opacity={Math.min(0.68, (i % 2 ? 0.24 : 0.38) + level * 0.04)} fill={c.glow} />
       ))}
       {extraStars > 0 && bloomDots.slice(0, extraStars).map(([x, y], i) => (
-        <circle key={x} cx={x} cy={y} r={i % 2 ? .75 : 1.05} opacity={0.42 + level * 0.07} fill={c.glow} />
+        <circle key={x} cx={x} cy={y} r={i % 2 ? .7 : .95} opacity={0.28 + level * 0.05} fill={c.glow} />
       ))}
       {dark ? (
-        <path d="M401 56a20 20 0 1 0 14 26A18 18 0 0 1 401 56Z" fill={c.sun} />
+        <path d="M401 57a19 19 0 1 0 13 25A17.5 17.5 0 0 1 401 57Z" fill={c.sun} opacity=".9" />
       ) : (
-        <circle cx="396" cy="76" r="19" fill={c.sun} />
+        <circle cx="396" cy="76" r="18" fill={c.sun} opacity=".92" />
       )}
-      <circle cx="396" cy="76" r="30" fill="none" stroke={c.glow} stroke-opacity={(0.14 + level * 0.025).toFixed(3)} stroke-width=".75" />
+      <circle cx="396" cy="76" r="32" fill="none" stroke={c.glow} stroke-opacity={(0.12 + level * 0.02).toFixed(3)} stroke-width=".75" />
       {level >= 2 && (
-        <path d="M354 76a42 42 0 0 1 84 0" fill="none" stroke={c.glow} stroke-opacity={(0.08 + level * 0.024).toFixed(3)} stroke-width=".65" stroke-dasharray={level >= 4 ? undefined : '3 4'} />
+        <path d="M350 76a46 46 0 0 1 92 0" fill="none" stroke={c.glow} stroke-opacity={(0.07 + level * 0.02).toFixed(3)} stroke-width=".65" stroke-dasharray={level >= 4 ? undefined : '3 4'} />
       )}
-      <path d="M0 98C128 96 226 112 318 96S448 64 520 74V144H0Z" fill={c.far} />
-      <path d="M0 106C146 102 246 120 342 106S458 78 520 88V144H0Z" fill={c.mid} />
+      <path d="M0 104C138 102 238 112 330 100S454 78 520 84V144H0Z" fill={c.far} />
+      <path d="M0 112C152 108 256 122 350 110S462 90 520 96V144H0Z" fill={c.mid} />
       {level >= 1 && (
-        <path d="M0 112C150 104 290 120 420 108S492 100 520 104V136H0Z" fill={gradient('mist')} />
+        <path d="M0 116C150 110 290 122 420 112S492 106 520 108V138H0Z" fill={gradient('mist')} />
       )}
-      <path d="M0 116C168 112 272 132 374 120S468 98 520 106V144H0Z" fill={c.ridge} />
-      <path d="M224 104C300 111 372 95 520 74M244 114C326 122 408 103 520 88M268 124C350 130 434 114 520 106" fill="none" stroke={c.snow} stroke-opacity={(0.18 + level * 0.032).toFixed(3)} stroke-width=".7" />
+      <path d="M0 122C170 118 278 132 378 122S470 106 520 112V144H0Z" fill={c.ridge} />
+      <path d="M232 108C304 112 378 100 520 84M252 117C330 122 412 108 520 96M274 126C354 130 436 118 520 112" fill="none" stroke={c.snow} stroke-opacity={(0.14 + level * 0.025).toFixed(3)} stroke-width=".65" />
       {level >= 3 && (
-        <path d="M140 128C236 122 332 134 446 122S498 116 520 118V142H140Z" fill={gradient('mist')} />
+        <path d="M140 130C236 125 332 135 446 124S498 120 520 121V142H140Z" fill={gradient('mist')} />
       )}
       <path d="M0 142H520V224H0Z" fill={gradient('lake')} />
-      <path d="M0 142H520" stroke={c.glow} stroke-opacity={(0.26 + level * 0.045).toFixed(3)} stroke-width=".8" />
-      <path d="M0 132C152 130 260 138 356 142H0ZM408 142C448 134 484 124 520 118V144H408Z" fill={c.bank} />
+      <path d="M0 142H520" stroke={c.glow} stroke-opacity={(0.2 + level * 0.035).toFixed(3)} stroke-width=".75" />
+      <path d="M0 134C152 133 260 139 356 142H0ZM414 142C452 136 486 128 520 124V144H414Z" fill={c.bank} />
       <g stroke={c.sun} stroke-linecap="round">
-        <path d="M366 150h60" stroke-opacity={(0.36 + level * 0.05).toFixed(2)} stroke-width="1.15" />
-        <path d="M376 158h40" stroke-opacity={(0.24 + level * 0.04).toFixed(2)} stroke-width=".95" />
-        <path d="M384 166h24" stroke-opacity={(0.16 + level * 0.03).toFixed(2)} stroke-width=".8" />
-        <path d="M268 154h44M326 164h28M446 156h36M284 176h52" stroke={c.glow} stroke-opacity={(0.14 + level * 0.028).toFixed(3)} stroke-width=".75" />
-        {level >= 2 && <path d="M352 174h88M368 184h54" stroke={c.glow} stroke-opacity={(0.12 + level * 0.03).toFixed(3)} stroke-width=".7" />}
-        {level >= 4 && <path d="M232 162h34M432 168h42M312 190h46" stroke={c.sun} stroke-opacity={(0.14 + level * 0.03).toFixed(3)} stroke-width=".75" />}
+        <path d="M368 151h56" stroke-opacity={(0.26 + level * 0.04).toFixed(2)} stroke-width="1" />
+        <path d="M378 159h36" stroke-opacity={(0.17 + level * 0.03).toFixed(2)} stroke-width=".85" />
+        <path d="M386 167h20" stroke-opacity={(0.12 + level * 0.025).toFixed(2)} stroke-width=".75" />
+        <path d="M276 155h38M330 165h24M448 157h32M290 177h44" stroke={c.glow} stroke-opacity={(0.1 + level * 0.02).toFixed(3)} stroke-width=".7" />
+        {level >= 2 && <path d="M356 175h80M372 185h48" stroke={c.glow} stroke-opacity={(0.09 + level * 0.022).toFixed(3)} stroke-width=".65" />}
+        {level >= 4 && <path d="M240 163h30M436 169h38M318 191h40" stroke={c.sun} stroke-opacity={(0.1 + level * 0.022).toFixed(3)} stroke-width=".7" />}
       </g>
-      <path d="M296 224C348 198 386 172 436 162S486 154 520 146V224Z" fill={c.island} />
-      <path d="M342 224C392 208 446 198 520 182V224Z" fill={c.crown} />
-      <path d="M342 224C392 208 446 198 520 182" fill="none" stroke={c.snow} stroke-opacity={(0.16 + level * 0.036).toFixed(3)} stroke-width={level >= 5 ? '1' : '.7'} />
+      <path d="M306 224C354 202 392 180 442 170S488 162 520 156V224Z" fill={c.island} />
+      <path d="M350 224C398 210 448 202 520 188V224Z" fill={c.crown} />
+      <path d="M350 224C398 210 448 202 520 188" fill="none" stroke={c.snow} stroke-opacity={(0.13 + level * 0.03).toFixed(3)} stroke-width={level >= 5 ? '.9' : '.65'} />
       {level >= 5 && (
-        <path d="M296 224C348 198 386 172 436 162S486 154 520 146" fill="none" stroke={c.glow} stroke-opacity=".3" stroke-width=".85" />
+        <path d="M306 224C354 202 392 180 442 170S488 162 520 156" fill="none" stroke={c.glow} stroke-opacity=".22" stroke-width=".75" />
       )}
     </g>
   );

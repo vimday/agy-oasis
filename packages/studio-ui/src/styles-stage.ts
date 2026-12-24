@@ -124,10 +124,18 @@ export const STAGE_STYLES = `
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(98px, 100%), 1fr)); gap: 8px;
 }
 .oasis-stage-companions button {
-  position: relative; align-items: center; justify-content: center; gap: 7px; padding: 12px 8px 10px;
+  position: relative; align-items: center; justify-content: center; gap: 7px; padding: 13px 8px 11px;
   text-align: center; font: 500 12px/1.25 var(--oasis-font);
-  background: color-mix(in srgb, var(--oasis-fg) 2%, var(--oasis-s0));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-s1) 70%, transparent);
+  border-radius: 11px; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--oasis-fg) 3%, transparent);
+  transition: transform 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease);
+}
+.oasis-stage-companions button:hover {
+  transform: translateY(-1px); background: color-mix(in srgb, var(--oasis-fg) 5.5%, transparent); border-color: var(--oasis-b1);
+}
+.oasis-stage-companions button[data-active="true"] {
+  border-color: color-mix(in srgb, var(--oasis-accent) 42%, transparent);
+  background: color-mix(in srgb, var(--oasis-accent) 7%, transparent);
 }
 .oasis-stage-companions button::before {
   content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%;

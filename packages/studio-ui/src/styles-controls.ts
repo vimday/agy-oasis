@@ -7,7 +7,7 @@ export const STUDIO_CONTROL_STYLES = `
 .oasis-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid var(--oasis-b1); background: var(--oasis-s2); color: var(--oasis-fg);
-  padding: 5px 12px; border-radius: 8px; cursor: pointer;
+  padding: 5px 13px; border-radius: 8px; cursor: pointer;
   font: 500 12px/1.3 var(--oasis-font); min-height: 32px;
   text-decoration: none;
   white-space: nowrap; overflow-wrap: normal;
@@ -23,6 +23,7 @@ export const STUDIO_CONTROL_STYLES = `
 }
 .oasis-btn.primary {
   background: var(--oasis-accent); color: var(--oasis-accent-fg); border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .oasis-btn.primary:hover:not(:disabled) { background: var(--oasis-accent); color: var(--oasis-accent-fg); filter: brightness(1.07); }
 .oasis-btn.ok {
@@ -41,8 +42,8 @@ export const STUDIO_CONTROL_STYLES = `
 
 .oasis-seg {
   display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; max-width: 100%;
-  background: color-mix(in srgb, var(--oasis-fg) 4.5%, var(--oasis-s0));
-  border: 1px solid var(--oasis-b1); border-radius: 10px;
+  background: color-mix(in srgb, var(--oasis-fg) 4%, var(--oasis-s0));
+  border: 1px solid color-mix(in srgb, var(--oasis-b1) 80%, transparent); border-radius: 10px;
 }
 .oasis-seg button {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;

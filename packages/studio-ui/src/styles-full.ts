@@ -32,15 +32,15 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;
 }
 .oasis-switch-track {
-  position: relative; width: 36px; height: 20px; border-radius: 999px; flex-shrink: 0;
-  background: color-mix(in srgb, var(--oasis-fg) 18%, var(--oasis-s1)); border: 1px solid var(--oasis-b2);
+  position: relative; width: 38px; height: 21px; border-radius: 999px; flex-shrink: 0;
+  background: color-mix(in srgb, var(--oasis-fg) 16%, var(--oasis-s1)); border: 1px solid var(--oasis-b2);
   transition: background-color 150ms var(--oasis-ease), border-color 150ms var(--oasis-ease);
 }
 [data-oasis-scheme="dark"] .oasis-switch-track { background: var(--oasis-s4); }
 .oasis-switch-track::after {
-  content: ""; position: absolute; top: 1px; left: 1px; width: 16px; height: 16px;
+  content: ""; position: absolute; top: 1px; left: 1px; width: 17px; height: 17px;
   border-radius: 50%; background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
   transition: transform 160ms var(--oasis-ease), background-color 150ms var(--oasis-ease);
 }
 [data-oasis-scheme="dark"] .oasis-switch-track::after { background: color-mix(in srgb, var(--oasis-fg) 94%, var(--oasis-s1)); }
@@ -51,7 +51,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 }
 .oasis-switch input:checked + .oasis-switch-track::after,
 .oasis-switch[aria-checked="true"] .oasis-switch-track::after {
-  transform: translateX(16px); background: var(--oasis-accent-fg);
+  transform: translateX(17px); background: var(--oasis-accent-fg);
 }
 .oasis-switch:has(input:disabled), .oasis-switch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .oasis-switch input:disabled + .oasis-switch-track { opacity: 0.72; }
@@ -126,7 +126,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 @keyframes oasis-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 .oasis-shell {
-  --oasis-head-inset: 54px;
+  --oasis-head-inset: 56px;
   container: studio / inline-size;
   isolation: isolate; position: relative; display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -155,12 +155,12 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 
 .oasis-header {
   display: flex; align-items: center; gap: 10px;
-  grid-area: 1 / 2; z-index: 4; padding: 0 clamp(20px, 2.6cqi, 32px); min-height: 54px;
+  grid-area: 1 / 2; z-index: 4; padding: 0 clamp(22px, 2.8cqi, 36px); min-height: 56px;
   background: color-mix(in srgb, var(--oasis-s0) 84%, transparent);
   backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%);
   border-bottom: 1px solid color-mix(in srgb, var(--oasis-b1) 70%, transparent);
 }
-.oasis-header h1 { font-size: 15px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+.oasis-header h1 { font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -.025em; margin: 0; }
 .oasis-connection {
   display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
   font-size: 11px; font-weight: 500; color: var(--oasis-warn);
@@ -222,11 +222,11 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-matches [aria-selected="true"] { background: var(--oasis-accent-soft); color: var(--oasis-accent); }
 
 .oasis-rail {
-  grid-area: 1 / 1 / -1 / 2; width: clamp(174px, 18cqi, 222px); padding: 0 12px 20px;
+  grid-area: 1 / 1 / -1 / 2; width: clamp(184px, 18.5cqi, 228px); padding: 0 13px 22px;
   background: var(--oasis-rail-bg, color-mix(in srgb, var(--oasis-s1) 76%, var(--oasis-s0)));
   border-right: 1px solid var(--oasis-b1); overflow-y: auto;
 }
-.oasis-rail .oasis-brand { height: 54px; margin: 0 6px 4px; }
+.oasis-rail .oasis-brand { height: 56px; margin: 0 6px 6px; }
 .oasis-nav, .oasis-settings-list { display: flex; flex-direction: column; gap: 3px; }
 .oasis-nav-label {
   margin: 0 12px 5px; font-size: 11px; font-weight: 500; color: var(--oasis-fg3); letter-spacing: .01em;
@@ -261,8 +261,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   outline: none; scroll-padding-top: 66px; container: content / inline-size;
 }
 .oasis-page {
-  display: flex; flex-direction: column; gap: 16px; margin-inline: auto; max-width: 1120px;
-  padding: calc(var(--oasis-head-inset) + 24px) clamp(20px, 2.6cqi, 32px) 40px;
+  display: flex; flex-direction: column; gap: 20px; margin-inline: auto; max-width: 1120px;
+  padding: calc(var(--oasis-head-inset) + 26px) clamp(22px, 2.8cqi, 36px) 44px;
 }
 .oasis-shell > .oasis-toast-bar {
   position: absolute; z-index: 3; bottom: 14px; right: 14px; max-width: min(440px, calc(100% - 28px));
@@ -270,10 +270,10 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   box-shadow: 0 6px 24px rgba(0,0,0,.16); font-size: 12px; border-radius: var(--oasis-r-lg);
 }
 @container content (min-width: 610px) {
-  .oasis-card { padding: 18px 20px; gap: 14px; }
+  .oasis-card { padding: 20px 22px; gap: 15px; }
   .oasis-card h3 { font-size: 15px; }
   .oasis-muted { font-size: 12px; }
-  .oasis-grid { gap: 16px; }
+  .oasis-grid { gap: 18px; }
 }
 @container studio (max-width: 749px) {
   .oasis-rail {
@@ -284,7 +284,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   .oasis-header { grid-area: 1 / 1 / 2 / -1; min-height: 50px; padding: 8px 10px; gap: 6px; border: none; }
   .oasis-header .oasis-brand { display: flex; font-size: 15px; gap: 4px; }
   .oasis-main { --oasis-head-inset: 0px; grid-area: 3 / 1 / 4 / -1; scroll-padding-top: 12px; }
-  .oasis-nav { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); }
+  .oasis-nav { display: grid; grid-template-columns: repeat(5, minmax(0, auto)); justify-content: space-between; gap: 2px; }
   .oasis-rail-item { position: relative; flex-direction: column; align-items: center; font-size: 11px; gap: 4px; padding: 7px 4px; border-radius: 0; }
   .oasis-nav-pending {
     position: absolute; top: 5px; inset-inline-start: calc(50% + 8px);

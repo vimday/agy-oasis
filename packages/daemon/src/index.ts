@@ -41,7 +41,7 @@ export {
 } from './power-adapter.js';
 export { executeHostRelaunch, type HostRelaunchDeps } from './daemon-relaunch.js';
 export { resolveActiveCustomCss } from './stage-sync.js';
-export { isAllowedLoopbackHost } from './sidecar-http.js';
+export { isAllowedLoopbackHost, isAllowedSidecarHost } from './sidecar-http.js';
 export { createFullRpcRegistry, type DaemonRpcDeps, type OfficePreviewHandle } from './rpc/index.js';
 export { evictPreviousSidecar, isCurrentServerOwner, isPidAlive, readLiveServerInfo, removeServerInfo, writeServerInfo } from './server-info.js';
 export { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';

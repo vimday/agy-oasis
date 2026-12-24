@@ -2,75 +2,90 @@ import type { ScenePreset } from '@agy-oasis/protocol/browser';
 
 export type SceneArtScheme = 'dark' | 'light';
 
-// Dual-polarity anodized & ceramic instrument plates. Cached per scene + scheme.
+// Unified Braun / Teenage Engineering anodized architectural plates (zero radial neon halos, zero clipart).
 const rep = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
-const lg = (id: string, cols: string) => {
-  const s = cols.split(' ');
-  return `<linearGradient id="${id}" x2="0" y2="1">${s.map((c, i) => `<stop offset="${i / (s.length - 1)}" stop-color="#${c}"/>`).join('')}</linearGradient>`;
-};
-const rg = (id: string, cx: number, cy: number, r: number, c: string, o: string) =>
-  `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}"><stop stop-color="#${c}" stop-opacity="${o}"/><stop offset="1" stop-color="#${c}" stop-opacity="0"/></radialGradient>`;
+const lg = (id: string, a: string, b: string) =>
+  `<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#${a}"/><stop offset="1" stop-color="#${b}"/></linearGradient>`;
 const P = (d: string, a = '') => `<path d="${d}"${a}/>`;
 const C = (x: number, y: number, r: number, a = '') => `<circle cx="${x}" cy="${y}" r="${r}"${a}/>`;
-const A = (o: string, w: string, x = '') => ` opacity="${o}" stroke-width="${w}"${x}`;
+const R = (x: number, y: number, w: number, h: number, rx: number, a = '') =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"${a}/>`;
+const st = (c: string, o: string, w: string, cap = 0) =>
+  ` stroke="#${c}" stroke-opacity="${o}" stroke-width="${w}"${cap ? ' stroke-linecap="round"' : ''}`;
 
-const PAL: Record<ScenePreset, Record<SceneArtScheme, string>> = {
-  zen: {
-    dark: '101b1d 162628 1c3133|0d1719 091113|8ee4cd|.22|8cd6c2|e8faf4|c8f2e6|.14|7ccbb7|.32|.28|.18|.4|.72|.3',
-    light: 'edf2ef e7efea e1eae4|dce6e0 d2ded6|ffffff|.65|1f6558|0f5246|2a7a6b|.12|2a7a6b|.28|.32|.16|.34|.64|.28',
+const PAL = {
+  dark: {
+    bg0: '1c1f29', bg1: '13151c', well: '0e1016', ink: 'ebeff7', mut: '8c96ac', ln: 'ffffff', ac: '7aa2f7',
+    d0: '2c3242', d1: '171a23', kw0: '2d3240', kw1: '242936', kl: '1a1e28',
+    kh0: '3b4c72', kh1: '2a3652', kb0: '171a23', kb1: '101219', ks: '3b4154',
   },
-  studio: {
-    dark: '0d1421 131e31 182740|76b8ff|.24|8ab8ed|.22|7db1ed|.28|.26|c2e2ff|d6ecff|.42|c2e2ff|f2f9ff|8cc3ff',
-    light: 'edf1f7 e6ecf4 e0e7f1|2663b8|.14|4a6f9e|.24|365f96|.3|.24|1c54a6|2663b8|.18|1c54a6|164285|2e6bc4',
+  light: {
+    bg0: 'f7f8fb', bg1: 'edeff4', well: 'e3e6ee', ink: '171b24', mut: '646e82', ln: '171b24', ac: '2563eb',
+    d0: 'ffffff', d1: 'dfe3ec', kw0: 'ffffff', kw1: 'f4f6fa', kl: 'dfe3ec',
+    kh0: 'e5eeff', kh1: 'd3e2fd', kb0: '2b3140', kb1: '181c26', ks: 'cfd5e2',
   },
-  stage: {
-    dark: '181318 221a21 1b141a|f0b082|.2|e8c7aa|.28|e6dfd5 f5f0e8 ded6cb|edd3bc f9e8d6 e8c6a8|322831 1a141a 120d13|665462||e86b3a|8b737e|f0a775|df8f70|fae1c8|fff2e2',
-    light: 'f4ede5 efe6dc e9ded1|ffffff|.58|7a5a48|.22|fcfaf6 ffffff f1e9df|f5dec9 fbece0 efd0b5|3a3338 252024 191518|635961|d5c6b5|d64928|9f8a7c|cc522b|bf6d4f|5c3c33|cc522b',
-  },
-};
+} as const;
+type Pal = (typeof PAL)[SceneArtScheme];
+
+function frame(p: Pal, dk: boolean, defs = '') {
+  return `<defs>${lg('bg', p.bg0, p.bg1)}${defs}</defs>`
+    + P('M0 0h320v150H0z', ' fill="url(#bg)"')
+    + P('M0 .5H320', st('ffffff', dk ? '.09' : '.95', '1'))
+    + P('M14 14h6M14 14v6M306 14h-6M306 14v6', st(p.ln, dk ? '.14' : '.12', '.75', 1));
+}
 
 function zen(s: SceneArtScheme) {
-  const [top, bot, gl, go, ink, co, ha, ho, dt, hr, tk, r1, r2, r3, rf] = PAL.zen[s].split('|');
-  return `<defs>${lg('a', top)}${lg('b', bot)}${rg('h', .64, .44, .5, gl, go)}</defs>`
-    + P('M0 0h320v106H0z', ' fill="url(#a)"') + P('M0 106h320v44H0z', ' fill="url(#b)"') + P('M0 0h320v150H0z', ' fill="url(#h)"')
-    + `<g stroke="#${ink}" fill="none" stroke-linecap="round">${P('M0 106H320', A(hr, '.9'))}`
-    + P('M24 106v-7m12 7v-4m12 4v-4m12 4v-7m12 7v-4m12 4v-4m12 4v-7m12 7v-4', A(tk, '.85')) + P('M24 68h78', A(r1, '.75'))
-    + C(204, 68, 52, A(r1, '.8')) + C(204, 68, 37, A(r2, '.95')) + C(204, 68, 22, A(r3, '1.15'))
-    + P('M164 116h80M176 123h56M188 130h32', A(rf, '.9')) + '</g>'
-    + C(204, 68, 10.5, ` fill="#${ha}" opacity="${ho}"`) + C(204, 68, 4.2, ` fill="#${co}"`) + C(24, 68, 2, ` fill="#${dt}" opacity=".62"`);
+  const p = PAL[s], dk = s === 'dark', hi = dk ? '.1' : '.09', mid = dk ? '.22' : '.19';
+  const ticks = rep(9, (i) => P(`M${32 + i * 14} ${96 - (i % 4 ? 3.5 : 7)}v${i % 4 ? 3.5 : 7}`, st(p.ln, i % 4 ? hi : mid, '.8', 1)));
+  return frame(p, dk, lg('disc', p.d0, p.d1))
+    + P('M0 96h320v54H0z', ` fill="#${p.well}" opacity="${dk ? '.62' : '.48'}"`)
+    + P('M0 96H320', st(p.ln, mid, '.85'))
+    + ticks
+    + P('M32 68h74', st(p.ln, hi, '.85', 1))
+    + C(32, 68, 2, ` fill="#${p.mut}" opacity=".62"`)
+    + C(214, 72, 50, ` fill="none"${st(p.ln, hi, '.85')}`)
+    + C(214, 72, 35, ` fill="none"${st(p.ln, mid, '.95')}`)
+    + C(214, 72, 21, ` fill="url(#disc)"${st(p.ink, dk ? '.48' : '.38', '1')}`)
+    + C(221, 67, 13.5, ` fill="#${p.bg1}" opacity="${dk ? '.92' : '.86'}"`)
+    + P('M178 110h72M194 119h40M204 128h20', st(p.ln, mid, '.9', 1));
 }
 
 function studio(s: SceneArtScheme) {
-  const [bg, fl, fo, dt, dp, gr, ax, gu, tr, pg, po, pr, pc, nd] = PAL.studio[s].split('|');
-  const dots = rep(24, (i) => C(36 + (i % 8) * 34, 34 + Math.floor(i / 8) * 34, .9));
-  const w = 'M26 106C62 106 78 52 116 58S162 96 196 72 222 58 240 58C260 58 274 72 296 68';
-  return `<defs>${lg('a', bg)}<linearGradient id="f" x2="0" y2="1"><stop stop-color="#${fl}" stop-opacity="${fo}"/><stop offset="1" stop-color="#${fl}" stop-opacity="0"/></linearGradient>${rg('n', .5, .5, .5, pg, po)}</defs>`
-    + P('M0 0h320v150H0z', ' fill="url(#a)"') + `<g fill="#${dt}" opacity="${dp}">${dots}</g><g stroke="#${gr}" fill="none" stroke-linecap="round">`
-    + P('M22 34h276M22 68h276M22 102h276M22 126h276', A('.12', '.75'))
-    + P('M22 26v100m-4-92h4m-4 34h4m-4 34h4m-4 24h4M298 34h4m-4 34h4m-4 34h4', A(ax, '.9'))
-    + P('M26 112C68 112 86 80 122 86S170 104 200 82 228 66 296 70', A('.26', '1.05'))
-    + P('M116 58v68M196 72v54M240 58v68', A(gu, '.85', ' stroke-dasharray="2 3"')) + '</g>'
-    + P(`${w}V126H26Z`, ' fill="url(#f)"') + P(w, ` fill="none" stroke="#${tr}" stroke-width="2" stroke-linecap="round"`)
-    + C(240, 58, 18, ' fill="url(#n)"') + C(240, 58, 7.5, ` fill="none" stroke="#${pr}"${A('.45', '.9')}`)
-    + C(240, 58, 3.4, ` fill="#${pc}"`) + C(116, 58, 2.2, ` fill="#${nd}"`);
+  const p = PAL[s], dk = s === 'dark', gr = dk ? '.08' : '.075';
+  const w = 'M30 105C72 105 94 74 136 76S186 92 224 62C246 46 266 54 290 52';
+  const g = 'M30 112C76 112 106 90 148 92S204 100 290 78';
+  const vg = rep(5, (i) => P(`M${30 + i * 65} 54v64`, st(p.ln, gr, '.75')));
+  return frame(p, dk, `<linearGradient id="vw" x2="0" y2="1"><stop stop-color="#${p.ac}" stop-opacity="${dk ? '.14' : '.11'}"/><stop offset="1" stop-color="#${p.ac}" stop-opacity="0"/></linearGradient>`)
+    + R(30, 29, 260, 2, 1, ` fill="#${p.ln}" opacity="${gr}"`)
+    + R(30, 29, 98, 2.5, 1.25, ` fill="#${p.ink}" opacity="${dk ? '.32' : '.26'}"`)
+    + R(30, 41, 260, 2, 1, ` fill="#${p.ln}" opacity="${gr}"`)
+    + R(30, 41, 166, 2.5, 1.25, ` fill="#${p.ac}" opacity="${dk ? '.58' : '.52'}"`)
+    + vg
+    + P('M30 118h260', st(p.ln, dk ? '.14' : '.12', '.85'))
+    + P('M30 118v5M95 118v4M160 118v4M224 118v5M290 118v5', st(p.ln, dk ? '.26' : '.22', '.85', 1))
+    + P(`${w}V118H30Z`, ' fill="url(#vw)"')
+    + P(g, ` fill="none"${st(p.ln, dk ? '.16' : '.14', '1', 1)}`)
+    + P(w, ` fill="none"${st(p.ink, dk ? '.88' : '.82', '1.75', 1)}`)
+    + P('M224 62v56', `${st(p.ac, '.42', '.9')} stroke-dasharray="2 3"`)
+    + C(224, 62, 6, ` fill="#${p.bg0}" stroke="#${p.ac}" stroke-width="1.5"`)
+    + C(224, 62, 2.2, ` fill="#${p.ac}"`);
 }
 
 function stage(s: SceneArtScheme) {
-  const [bg, gl, go, rl, ro, w, h, k, kl, ws, ld, br, bh, w1, w2, nd] = PAL.stage[s].split('|');
-  const st = ws ? ` stroke="#${ws}" stroke-width=".75"` : '';
-  const wh = rep(14, (i) => {
-    const x = 14 + i * 21, hit = i === 5 || i === 9;
-    return `<rect x="${x}" y="75" width="19.4" height="75" rx="1.4" fill="url(#${hit ? 'h' : 'w'})"${st}/>${hit ? C(x + 9.7, 138, 2.1, ` fill="#${ld}"`) : ''}`;
+  const p = PAL[s], dk = s === 'dark';
+  const whites = rep(12, (i) => {
+    const x = 34 + i * 21.2, hit = i === 4 || i === 7;
+    return R(x, 60, 19.2, 62, 2.6, ` fill="url(#${hit ? 'kh' : 'kw'})"${st(hit ? p.ac : p.ks, hit ? (dk ? '.72' : '.62') : (dk ? '.75' : '.85'), '.8')}`)
+      + R(x + 1, 117.5, 17.2, 3.2, 1.4, ` fill="#${hit ? p.ac : p.kl}" opacity="${hit ? '.28' : '.65'}"`)
+      + (hit ? R(x + 6.6, 110.5, 6, 2.2, 1.1, ` fill="#${p.ac}" opacity=".95"`) : '');
   });
-  const bl = rep(13, (i) => [2, 6].includes(i % 7) ? '' :
-    `<rect x="${27.2 + i * 21}" y="75" width="12.6" height="45" rx="1.2" fill="url(#k)"/>${P(`M${29.5 + i * 21} 116h8`, ` stroke="#${kl}"${A('.55', '.8')}`)}`);
-  const bs = [12, 22, 30, 18, 26, 14].map((v, i) => `<rect x="${18 + i * 5.2}" y="${56 - v}" width="3" height="${v}" rx="1" fill="#${i === 2 ? bh : br}" opacity="${i === 2 ? .92 : .48}"/>`).join('');
-  return `<defs>${lg('a', bg)}${lg('w', w)}${lg('h', h)}${lg('k', k)}${rg('m', .56, .28, .48, gl, go)}</defs>`
-    + P('M0 0h320v150H0z', ' fill="url(#a)"') + P('M0 0h320v74H0z', ' fill="url(#m)"')
-    + P('M0 73.5H320', ` stroke="#${rl}"${A(ro, '.9')}`) + P('M62 39h240', ` stroke="#${rl}"${A('.14', '.75')}`) + bs
-    + P('M62 39C92 16 118 62 148 39S204 16 234 39 274 56 302 39', ` fill="none" stroke="#${w1}"${A('.52', '1.15', ' stroke-linecap="round"')}`)
-    + P('M62 39C86 56 110 18 138 39S188 60 218 39 270 20 302 39', ` fill="none" stroke="#${w2}" stroke-width="1.75" stroke-linecap="round"`)
-    + C(218, 39, 2.8, ` fill="#${nd}"`) + wh + bl;
+  const blacks = rep(11, (i) => (i === 2 || i === 6 || i === 9 ? '' : R(47.4 + i * 21.2, 60, 12.2, 36, 2, ` fill="url(#kb)"${st(p.ks, dk ? '.52' : '.28', '.7')}`)));
+  return frame(p, dk, lg('kw', p.kw0, p.kw1) + lg('kh', p.kh0, p.kh1) + lg('kb', p.kb0, p.kb1))
+    + P('M34 36C82 22 128 48 176 34S248 24 286 36', ` fill="none"${st(p.ln, dk ? '.16' : '.14', '1', 1)}`)
+    + P('M34 39C86 50 134 24 186 37S252 45 286 33', ` fill="none"${st(p.ink, dk ? '.48' : '.38', '1.35', 1)}`)
+    + C(186, 37, 2.3, ` fill="#${p.ac}" opacity=".9"`)
+    + R(28, 54, 264, 74, 7, ` fill="#${p.well}"${st(p.ln, dk ? '.12' : '.09', '.85')}`)
+    + whites + blacks;
 }
 
 const renderers = { zen, studio, stage };

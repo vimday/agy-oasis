@@ -2,7 +2,7 @@ import { FLOATING_Z_INDEX } from '../floating-layer.js';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 
 export const HUD_CSS = `
-:host{display:inline-flex;align-items:center;gap:2px;margin-left:auto;margin-right:6px;min-width:0;max-width:100%;flex-shrink:1;overflow:hidden;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+:host{display:inline-flex;align-items:center;gap:2px;margin-left:auto;margin-right:6px;min-width:0;max-width:100%;flex-shrink:1;overflow:hidden;font-family:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif)}
 ${SHADOW_POLARITY_CSS}
 .oasis-hud-group{display:inline-flex;align-items:center;gap:2px;min-width:0;max-width:100%;overflow:hidden}
 .oasis-hud-group button:focus-visible{outline:2px solid color-mix(in srgb,var(--primary,var(--oasis-accent)) 64%,transparent);outline-offset:-2px}
@@ -63,7 +63,7 @@ ${SHADOW_POLARITY_CSS}
 `;
 
 export const CTX_POP_CSS = `
-:host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+:host{all:initial;font-family:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif)}
 ${SHADOW_POLARITY_CSS}
 @keyframes oasisPopIn{from{opacity:.82;transform:translateY(2px)}to{opacity:1;transform:none}}
 .oasis-ctx-pop{position:fixed;z-index:${FLOATING_Z_INDEX.contextBreakdown};width:min(300px,100vw - 24px);overscroll-behavior:contain;overflow-y:auto;padding:13px 14px;border-radius:14px;background:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);font-size:11.5px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;animation:oasisPopIn 120ms cubic-bezier(.22,1,.36,1);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--oasis-fg) 16%,transparent) transparent}

@@ -19,8 +19,8 @@ export const QUOTA_STYLES = `
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .oasis-quota-top strong {
-  margin-left: auto; font-size: clamp(18px, 5.8cqi, 26px); font-weight: 600;
-  letter-spacing: -.03em; line-height: 1.08; color: var(--oasis-fg); white-space: nowrap;
+  margin-left: auto; font-size: clamp(20px, 6cqi, 28px); font-weight: 600;
+  letter-spacing: -.035em; line-height: 1.06; color: var(--oasis-fg); white-space: nowrap;
 }
 .oasis-quota time { color: var(--oasis-fg3); font-size: 11px; font-family: var(--oasis-mono); cursor: help; }
 .oasis-quota-row time { padding-left: 10.5px; line-height: 1.3; }
@@ -29,8 +29,8 @@ export const QUOTA_STYLES = `
   gap: 4px 8px; color: var(--oasis-fg2); font-size: 12px;
 }
 .oasis-pace {
-  padding: 8px 11px; margin-top: 2px; border-radius: 10px;
-  background: color-mix(in srgb, var(--oasis-fg) 2.6%, var(--oasis-s0)); border: 1px solid var(--oasis-b1);
+  padding: 9px 12px; margin-top: 2px; border-radius: 10px;
+  background: color-mix(in srgb, var(--oasis-fg) 3.4%, transparent); border: 0;
 }
 .oasis-pace span::before {
   content: ""; display: inline-block; vertical-align: -1px; margin-inline-end: 6px;
@@ -40,12 +40,12 @@ export const QUOTA_STYLES = `
 .oasis-pace strong {
   margin-inline-start: auto; padding: 2px 8px; border-radius: 999px;
   font: 600 11px/1.35 var(--oasis-mono);
-  background: color-mix(in srgb, var(--oasis-accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--oasis-accent) 24%, transparent); color: var(--oasis-accent);
+  background: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
+  color: var(--oasis-accent);
 }
 .oasis-pace strong[data-below="true"] {
-  background: color-mix(in srgb, var(--oasis-warn) 12%, transparent);
-  border-color: color-mix(in srgb, var(--oasis-warn) 32%, transparent); color: var(--oasis-warn);
+  background: color-mix(in srgb, var(--oasis-warn) 14%, transparent);
+  color: var(--oasis-warn);
 }
 .oasis-quota-extra { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 10px; border-top: 1px solid var(--oasis-b1); }
 @container quota (max-width: 285px) {

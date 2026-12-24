@@ -31,7 +31,7 @@ const STUDIO_BASE_STYLES = `
   --oasis-week: var(--oasis-theme-week, color-mix(in srgb, var(--oasis-accent) 62%, #6366f1));
   --oasis-warn: var(--warning, #a16207);
   --oasis-err: var(--error, #dc2626);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.03));
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.035), 0 4px 14px -8px rgba(15, 23, 42, 0.07));
   --oasis-seg-thumb-bg: #ffffff;
   --oasis-seg-thumb-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 0.5px rgba(15, 23, 42, 0.05);
   --oasis-input-shadow: none;
@@ -58,7 +58,7 @@ const STUDIO_BASE_STYLES = `
   --oasis-week: var(--oasis-theme-week, color-mix(in srgb, var(--oasis-accent) 62%, #b08df8));
   --oasis-warn: var(--warning, #e0a33b);
   --oasis-err: var(--error, #f07178);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.22));
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 2px 10px -4px rgba(0, 0, 0, 0.3));
   --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
   --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.24);
   --oasis-input-shadow: none;
@@ -96,9 +96,9 @@ html, body {
   background: var(--oasis-s1);
   border: 1px solid var(--oasis-b1);
   border-radius: var(--oasis-r-xl);
-  padding: 11px 12px;
+  padding: 13px 14px;
   box-shadow: var(--oasis-card-shadow);
-  display: flex; flex-direction: column; gap: 9px; min-width: 0;
+  display: flex; flex-direction: column; gap: 11px; min-width: 0;
   transition: border-color 140ms var(--oasis-ease);
 }
 .oasis-card.elevated { background: var(--oasis-s3); }
@@ -137,11 +137,11 @@ html, body {
 .oasis-subpanel.oasis-grid-2 { display: grid; gap: 10px 16px; }
 .oasis-stat-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; font-size: 11px;
-  background: var(--oasis-b1); border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-md); overflow: hidden;
+  background: var(--oasis-b1); border-radius: var(--oasis-r-md); overflow: hidden;
 }
 .oasis-stat-cell {
-  background: color-mix(in srgb, var(--oasis-fg) 1.8%, var(--oasis-s1));
-  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  background: color-mix(in srgb, var(--oasis-fg) 2.5%, var(--oasis-s1));
+  padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
 }
 .oasis-stat-cell .oasis-muted { font: 500 11px/1.3 var(--oasis-font); letter-spacing: .005em; color: var(--oasis-fg3); }
 .oasis-stat-cell strong { font-size: 13px; font-weight: 600; color: var(--oasis-fg); font-variant-numeric: tabular-nums; }

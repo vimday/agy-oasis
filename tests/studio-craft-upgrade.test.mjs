@@ -277,8 +277,10 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.notEqual(gruvPal.chassis, tokyoPal.chassis, 'warm vs cool dark presets have distinct chassis');
     assert.equal(gruvPal.chassis, gruvTokens.piano.woodFrame);
 
-    // Mode check hidden until hover/focus with backdrop-filter blur
-    assert.match(sceneStyles.SCENE_PICKER_STYLES, /\.oasis-mode-check\s*\{[^}]*opacity:\s*0;[^}]*backdrop-filter:\s*blur\(6px\)/s);
+    // Mode check sits cleanly inline inside .oasis-mode-label (never floating over artwork)
+    assert.match(sceneStyles.SCENE_PICKER_STYLES, /\.oasis-mode-check\s*\{[^}]*opacity:\s*0;/s);
+    assert.doesNotMatch(sceneStyles.SCENE_PICKER_STYLES, /\.oasis-mode-check\s*\{[^}]*position:\s*absolute/s);
+    assert.doesNotMatch(sceneStyles.SCENE_PICKER_STYLES, /--mode-ink:/);
     // Deduplicated visualizer CSS uses data-interactive="true"
     assert.match(stageStyles.STAGE_STYLES, /\.oasis-piano-stage\[data-interactive="true"\]/);
     assert.doesNotMatch(stageStyles.STAGE_STYLES, /\[data-visualizer="melodyhop"\]/);
@@ -386,5 +388,14 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.match(stageUi.COMMAND_PALETTE_CSS, /backdrop-filter:blur\(24px\)/);
     assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /text-transform:\s*uppercase/);
     assert.doesNotMatch(stageUi.COMMAND_PALETTE_CSS, /box-shadow:\s*inset 2px 0 0/);
+    // Architectural aesthetic upgrade invariants: unified non-neon mode plates, zero box-in-box nesting, authentic preview chrome
+    const artSrc = fs.readFileSync(path.join(ROOT, 'packages/studio-ui/src/components/scene-art.ts'), 'utf8');
+    assert.doesNotMatch(artSrc, /radialGradient/i, 'mode plates avoid blurry radial neon glow halos');
+    assert.match(stageUi.POPOVER_CSS, /\.oasis-quick-field,\.oasis-quiet-tools\{[^}]*border-top:1px solid/s);
+    assert.match(stageUi.POPOVER_CSS, /\.oasis-pop-tel\{[^}]*border-top:1px solid/s);
+    assert.match(appearanceStyles.APPEARANCE_STYLES, /\.oasis-preview-chrome/);
+    assert.match(appearanceStyles.APPEARANCE_STYLES, /\.oasis-preview-composer[^}]*border-radius:\s*999px/s);
+    assert.match(pageStyles.STUDIO_PAGE_STYLES, /\.oasis-page\s+\.oasis-explorer\s+\.oasis-query\s*\{[^}]*border:\s*0/s);
+    assert.match(pageStyles.STUDIO_PAGE_STYLES, /\.oasis-market-chg\s*\{[^}]*border-radius:\s*999px/s);
   });
 });

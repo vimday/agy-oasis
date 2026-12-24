@@ -25,11 +25,11 @@ export const USAGE_STYLES = `
 .oasis-weekdays, .oasis-heatmap { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .oasis-weekdays { font-size: 11px; text-align: center; color: var(--oasis-fg3); margin-bottom: -3px; }
 .oasis-heat-cell {
-  position: relative; height: clamp(26px, 8cqi, 32px);
-  border: 0; border-radius: 6px; padding: 0; cursor: pointer;
+  position: relative; height: clamp(27px, 8.2cqi, 33px);
+  border: 0; border-radius: 7px; padding: 0; cursor: pointer;
   font: 500 11px/1 var(--oasis-font); color: var(--oasis-fg);
-  background: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s2));
-  box-shadow: inset 0 0 0 1px var(--oasis-b1);
+  background: color-mix(in srgb, var(--oasis-fg) 4.5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-b1) 80%, transparent);
   transition: box-shadow 140ms var(--oasis-ease), transform 110ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
 }
 .oasis-heat-cell[data-level="0"] {
@@ -140,7 +140,7 @@ export const USAGE_STYLES = `
 .oasis-request-tags { display: flex; gap: 4px; justify-content: end; flex-wrap: wrap; }
 .oasis-request-tags .oasis-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oasis-requests .oasis-item-detail, .oasis-session .oasis-item-detail { overflow-wrap: anywhere; }
-.oasis-requests .oasis-item-detail { margin: 4px 0 8px; font-size: 12px; border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-md); padding: 10px 12px; }
+.oasis-requests .oasis-item-detail { margin: 4px 0 8px; font-size: 12px; border: 0; border-radius: 10px; padding: 10px 13px; background: color-mix(in srgb, var(--oasis-fg) 3%, transparent); }
 @container content (max-width: 660px) {
   .oasis-day { gap: 12px; }
   .oasis-request-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; padding: 9px 2px; }

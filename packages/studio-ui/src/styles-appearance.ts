@@ -14,18 +14,20 @@ export const APPEARANCE_STYLES = `
 .oasis-workbench {
   margin: 0; display: grid; grid-template-columns: 24% minmax(0,1fr);
   border: 1px solid; border-radius: 14px; overflow: hidden;
-  align-content: stretch; box-shadow: 0 4px 16px -10px rgba(0,0,0,.22);
+  align-content: stretch; box-shadow: 0 8px 24px -14px rgba(0,0,0,.32);
 }
 .oasis-preview-rail {
-  border-right: 1px solid var(--preview-line); padding: 14px 12px 14px;
-  display: flex; flex-direction: column; gap: 12px;
+  border-right: 1px solid var(--preview-line); padding: 12px 11px 14px;
+  display: flex; flex-direction: column; gap: 10px;
 }
-.oasis-preview-rail > span { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; letter-spacing: -.025em; }
-.oasis-preview-nav { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid var(--preview-line); }
+.oasis-preview-chrome { display: flex; align-items: center; gap: 4.5px; padding: 0 2px 2px; }
+.oasis-preview-chrome i { width: 6px; height: 6px; border-radius: 50%; background: var(--preview-muted); opacity: .28; }
+.oasis-preview-rail > span { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; letter-spacing: -.02em; }
+.oasis-preview-nav { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--preview-line); }
 .oasis-preview-active, .oasis-preview-slot {
   display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 7px;
 }
-.oasis-preview-active { border: 1px solid transparent; }
+.oasis-preview-active { border: 0; }
 .oasis-preview-active b, .oasis-preview-slot b { width: 5px; height: 5px; border-radius: 50%; flex: none; }
 .oasis-preview-active i { display: block; width: 62%; height: 4px; border-radius: 2px; opacity: .78; }
 .oasis-preview-slot i { display: block; width: 52%; height: 3.5px; border-radius: 2px; background: var(--preview-line); }
@@ -37,13 +39,13 @@ export const APPEARANCE_STYLES = `
 .oasis-workbench figcaption { padding: 16px; display: grid; align-content: space-between; grid-template-columns: minmax(0,1fr); }
 .oasis-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 6px;
   flex-wrap: wrap; color: var(--preview-muted); font-size: 11px; }
-.oasis-preview-badge { padding: 2px 8px; border-radius: 999px; border: 1px solid; font-family: var(--oasis-mono); font-size: 11px; }
+.oasis-preview-badge { padding: 2px 9px; border-radius: 999px; border: 0; font-family: var(--oasis-mono); font-size: 11px; }
 .oasis-preview-thread { width: 100%; margin: 18px auto; max-width: 500px; display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; overflow-wrap: break-word; }
-.oasis-preview-thread > span { justify-self: end; font-weight: 500; padding: 5px 14px; border-radius: 14px 14px 3px 14px; border: 1px solid; }
+.oasis-preview-thread > span { justify-self: end; font-weight: 500; padding: 6px 14px; border-radius: 14px 14px 4px 14px; border: 1px solid; }
 .oasis-preview-thread > div { display: flex; align-items: center; gap: 8px; }
-.oasis-preview-thread code { padding: 9px 12px; border: 1px solid; border-radius: 8px; font: 400 12px/1.5 var(--oasis-mono); }
-.oasis-preview-composer { width: 100%; margin-inline: auto; max-width: 500px; display: flex; align-items: center; padding: 8px 9px 8px 13px; gap: 10px;
-  font-size: 11px; border: 1px solid; border-radius: 14px; }
+.oasis-preview-thread code { padding: 9px 12px; border: 1px solid; border-radius: 10px; font: 400 12px/1.5 var(--oasis-mono); }
+.oasis-preview-composer { width: 100%; margin-inline: auto; max-width: 500px; display: flex; align-items: center; padding: 7px 8px 7px 12px; gap: 10px;
+  font-size: 11px; border: 1px solid; border-radius: 999px; }
 .oasis-elevations { display: flex; width: 94px; height: 17px; border-radius: 5px; overflow: hidden; border: 1px solid; }
 .oasis-elevations i { flex: 1; }
 .oasis-preview-composer > span:last-child { display: grid; place-items: center; width: 25px; height: 25px; margin-left: auto;
@@ -98,11 +100,11 @@ export const APPEARANCE_STYLES = `
 .oasis-preset-group-label:first-child { padding-top: 0; }
 .oasis-preset-group-label::after { content: ""; flex: 1; height: 1px; background: var(--oasis-b1); }
 .oasis-color-choices .oasis-palette-chip {
-  width: 100%; aspect-ratio: 2.4; border-radius: 5px; border: 1px solid var(--oasis-b1);
+  width: 100%; aspect-ratio: 2.4; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--oasis-b1) 80%, transparent);
 }
 .oasis-color-choices .oasis-preset-card {
   position: relative; min-width: 0; gap: 6px; padding: 7px; font: 500 12px/1.3 var(--oasis-font);
-  border-radius: 10px; background: var(--oasis-s0);
+  border-radius: 11px; background: color-mix(in srgb, var(--oasis-fg) 1.6%, var(--oasis-s0));
   transition: transform 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
 }
 .oasis-color-choices .oasis-preset-card:hover {

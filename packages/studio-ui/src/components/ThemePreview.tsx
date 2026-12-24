@@ -77,9 +77,10 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
       background: s.s1, color: inks.foreground, borderColor: borders.b2,
     }}>
       <div class="oasis-preview-rail" style={{ background: s.s0, color: inks.sidebarForeground }}>
-        <span><OasisMark size={18} /> Oasis</span>
+        <div class="oasis-preview-chrome" aria-hidden="true"><i /><i /><i /></div>
+        <span><OasisMark size={16} /> Oasis</span>
         <div class="oasis-preview-nav" aria-hidden="true">
-          <div class="oasis-preview-active" style={{ background: s.s2, borderColor: borders.b1 }}>
+          <div class="oasis-preview-active" style={{ background: s.s2 }}>
             <b style={{ background: accent.primary }} />
             <i style={{ background: inks.foreground }} />
           </div>
@@ -94,12 +95,12 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
       <figcaption>
         <div class="oasis-preview-head">
           {controls ?? <span>{title}</span>}
-          <span class="oasis-preview-badge" style={{ background: s.s2, borderColor: borders.b1 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
+          <span class="oasis-preview-badge" style={{ background: s.s2 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
         </div>
         <div class="oasis-preview-thread">
           <span style={{ background: s.s2, borderColor: borders.b1 }}>{name}</span>
           <div>
-            <OasisMark size={22} />
+            <OasisMark size={20} />
             <code style={{ background: s.s0, borderColor: borders.b1 }}>
               <span style={{ color: accent.link }}>$ </span>agy-oasis theme {command}
             </code>

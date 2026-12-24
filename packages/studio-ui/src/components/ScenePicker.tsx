@@ -58,14 +58,18 @@ export function ScenePicker({ scene, t, onChange, isDark = true, actual, suppres
             onKeyDown={(e) => move(e, i)} onClick={() => { if (!selected) onChange(id); }}>
             <img class="oasis-mode-art" src={sceneArt(id, artScheme)} width="320" height="150" alt="" draggable={false} />
             <span class="oasis-mode-copy">
-              <span class="oasis-mode-label"><strong>{t(`oasis.scene.${id}`)}
-                {!selected && id === 'stage' && <IconVolume size={13} />}
-              </strong><span>{t(`oasis.mode.${id}`)}</span></span>
+              <span class="oasis-mode-label">
+                <span class="oasis-mode-title">
+                  <strong>{t(`oasis.scene.${id}`)}</strong>
+                  {!selected && id === 'stage' && <IconVolume size={12} />}
+                </span>
+                <span class="oasis-mode-check" aria-hidden="true">
+                  {selected && <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8.5 3.2 3.2L13 4.5" /></svg>}
+                </span>
+              </span>
+              <span class="oasis-mode-sub">{t(`oasis.mode.${id}`)}</span>
               <span class="oasis-mode-detail">{detail}</span>
-            </span>
-            <span class="oasis-mode-check" aria-hidden="true">
-              {selected && <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7" /></svg>}
             </span>
           </button>
         );

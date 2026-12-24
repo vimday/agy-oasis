@@ -563,21 +563,38 @@ describe('Track 3: Daemon Security, Reliability, Hot-Path Perf & 350-LOC Refacto
     const badUriRes = await fetch(`${base}/api/packs/assets/%E0%A4%A/bad%ZZ`, { headers });
     assert.equal(badUriRes.status, 400);
 
-    // 2. Non-loopback Host header rejected with 403 (DNS rebinding defense)
+    // 2. Non-loopback Host header rejected with 403 (DNS rebinding defense), while Antigravity sidecar & proxy loopback hosts succeed
     assert.equal(daemon.isAllowedLoopbackHost(`127.0.0.1:${srv.info.port}`, srv.info.port), true);
     assert.equal(daemon.isAllowedLoopbackHost(`localhost:${srv.info.port}`, srv.info.port), true);
     assert.equal(daemon.isAllowedLoopbackHost(`evil.attacker.com:${srv.info.port}`, srv.info.port), false);
     assert.equal(daemon.isAllowedLoopbackHost('127.0.0.1:9999', srv.info.port), false);
 
-    const rebindStatus = await new Promise((resolve, reject) => {
+    assert.equal(daemon.isAllowedSidecarHost('agy-oasis'), true);
+    assert.equal(daemon.isAllowedSidecarHost('agy-oasis_oasis'), true);
+    assert.equal(daemon.isAllowedSidecarHost('oasis'), true);
+    assert.equal(daemon.isAllowedSidecarHost('localhost:9999'), true);
+    assert.equal(daemon.isAllowedSidecarHost('127.0.0.1:9999'), true);
+    assert.equal(daemon.isAllowedSidecarHost('[::1]:9999'), true);
+    assert.equal(daemon.isAllowedSidecarHost('agy-oasis.antigravity.local'), true);
+    assert.equal(daemon.isAllowedSidecarHost('rebind.evil.test:9999'), false);
+    assert.equal(daemon.isAllowedSidecarHost('evil.attacker.com'), false);
+    assert.equal(daemon.isAllowedSidecarHost('192.168.1.5:8080'), false);
+
+    const requestStatusWithHost = (hostVal) => new Promise((resolve, reject) => {
       const req = http.request(
-        { hostname: '127.0.0.1', port: srv.info.port, path: '/', method: 'GET', headers: { Host: `rebind.evil.test:${srv.info.port}` } },
+        { hostname: '127.0.0.1', port: srv.info.port, path: '/', method: 'GET', headers: { Host: hostVal } },
         (res) => { res.resume(); resolve(res.statusCode); },
       );
       req.once('error', reject);
       req.end();
     });
-    assert.equal(rebindStatus, 403);
+
+    assert.equal(await requestStatusWithHost('agy-oasis'), 200);
+    assert.equal(await requestStatusWithHost('agy-oasis_oasis'), 200);
+    assert.equal(await requestStatusWithHost('localhost:9999'), 200);
+    assert.equal(await requestStatusWithHost('127.0.0.1:9999'), 200);
+    assert.equal(await requestStatusWithHost(`rebind.evil.test:${srv.info.port}`), 403);
+    assert.ok(srv.diagnostics.snapshot().events.some((e) => e.code === 'HOST_REJECTED'));
 
     // 3. filterSafeWorkspaceRoots canonicalizes symlinks & blocks $HOME and $HOME ancestors
     const fakeHomeParent = path.join(tmp, 'users');
