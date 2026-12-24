@@ -473,6 +473,7 @@ final class OasisDesktopPetPanel: NSObject {
             panel.orderOut(nil)
         }
         canvas?.releaseSurface()
+        PetArtCache.releaseAll()
     }
 
     private func applyOnMain(_ next: DesktopPetState) {
@@ -1009,9 +1010,9 @@ final class OasisDesktopPetPanel: NSObject {
         let menu = NSMenu(title: "Oasis Desktop Pet")
 
         let chars: [(id: String, title: String)] = [
-            ("pup", zh ? "线条小狗 · Line Pup" : "Line Pup"),
-            ("rocky", zh ? "Rocky · 五足石晶机器人" : "Rocky"),
-            ("joi", zh ? "Joi · 全息投影伴侣" : "Joi"),
+            ("pup", zh ? "线条小狗 · 小白 & 小金毛" : "Maltese & Retriever"),
+            ("rocky", zh ? "石头 · Rocky" : "Rocky · Eridian"),
+            ("joi", zh ? "Joi · 全息伴侣" : "Joi · Hologram"),
         ]
         for item in chars {
             let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")

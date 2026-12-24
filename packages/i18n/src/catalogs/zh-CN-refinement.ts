@@ -312,7 +312,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.inApp': '设为输入框舞台伙伴',
   'oasis.pet.inAppActive': '已在舞台生效',
   'oasis.pet.pup': '线条小狗',
-  'oasis.pet.rocky': '石头机器人',
+  'oasis.pet.rocky': '石头 · Rocky',
   'oasis.pet.joi': '全息伴侣',
   'oasis.pet.size': '尺寸',
   'oasis.pet.sizeSm': '小',

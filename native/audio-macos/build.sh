@@ -11,6 +11,7 @@ SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
 PET_MODEL_SRC="${SCRIPT_DIR}/OasisDesktopPetModel.swift"
 PET_SRC="${SCRIPT_DIR}/OasisDesktopPet.swift"
 PET_RENDER_SRC="${SCRIPT_DIR}/OasisDesktopPetRenderers.swift"
+PET_JOI_SRC="${SCRIPT_DIR}/OasisDesktopPetJoi.swift"
 DIST_DIR="${SCRIPT_DIR}/dist"
 BIN="${DIST_DIR}/OasisAudioCompanion"
 
@@ -29,10 +30,12 @@ build_one() {
     -framework AudioToolbox \
     -framework CoreGraphics \
     -framework Foundation \
+    -framework ImageIO \
     "${SRC}" \
     "${PET_MODEL_SRC}" \
     "${PET_SRC}" \
     "${PET_RENDER_SRC}" \
+    "${PET_JOI_SRC}" \
     -o "${out}"
 }
 if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then

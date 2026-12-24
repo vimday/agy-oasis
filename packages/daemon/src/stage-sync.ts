@@ -13,6 +13,7 @@ import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { HookReceiver } from './hook-receiver.js';
 import type { MarketBridge } from './market-bridge.js';
+import { loadDesktopPetArtUris } from './pet-assets.js';
 import { createWslRelayAdapter } from './power-adapter.js';
 import { buildConversations } from './rpc/session-metrics.js';
 import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
@@ -246,7 +247,10 @@ export function createCdpTargetManager(opts: {
     rpcRegistry: opts.rpcRegistry,
     wslRelay: createWslRelayAdapter(opts.power),
     buildHubInjectionSource: () =>
-      buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, { config: opts.settings.getConfig() }),
+      buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, {
+        config: opts.settings.getConfig(),
+        desktopPetArt: loadDesktopPetArtUris(opts.baseDir, opts.paths),
+      }),
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();
       const css = resolveActiveCustomCss(cfg.theme, opts.paths);

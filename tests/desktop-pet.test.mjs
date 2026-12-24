@@ -12,6 +12,7 @@ const [protocol, store, sensory, daemon, cli, i18n] = await Promise.all([
   loadWorkspaceModule('i18n'),
 ]);
 const petSyncMod = await loadWorkspaceModule('daemon', 'desktop-pet-sync');
+const petAssetsMod = await loadWorkspaceModule('daemon', 'pet-assets');
 
 describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
   it('validates top-level desktopPet config defaults, scene preservation, and partial SettingsStore merge', (t) => {
@@ -68,6 +69,15 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionSpeciesId('vector:rocky', 'nyx'), 'rocky');
     assert.equal(sensory.resolveCompanionSpeciesId('vector:joi', 'nyx'), 'joi');
     assert.equal(sensory.resolveCrownPose('joi', 'hd', 'idle').hidden, true);
+    assert.equal(sensory.renderVectorCompanionPhotoLayers('pup', 'idle', true), null);
+    for (const pid of ['rocky', 'joi']) {
+      const layers = sensory.renderVectorCompanionPhotoLayers(pid, 'working', true, 1);
+      assert.ok(layers?.backUri.startsWith('data:image/svg+xml;charset=utf-8,'));
+      assert.ok(layers?.frontUri.startsWith('data:image/svg+xml;charset=utf-8,'));
+    }
+    const bundledArt = petAssetsMod.loadDesktopPetArtUris(path.join(process.cwd(), 'packages/daemon/src'));
+    assert.ok(bundledArt.joi?.startsWith('data:image/png;base64,'));
+    assert.ok(bundledArt.rocky?.startsWith('data:image/png;base64,'));
   });
 
   it('syncs live Antigravity states to desktop pet with dedupe, rising-edge bursts, and reverse action persistence', async (t) => {

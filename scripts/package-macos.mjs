@@ -13,7 +13,7 @@ const native = ['bin/agy-oasis-hook', 'bin/OasisAudioCompanion'];
 const installers = ['scripts/install.sh', 'scripts/uninstall.sh', 'scripts/plugin-transaction.mjs'];
 const payload = [
   ...native, ...installers, 'scripts/install.ps1', 'scripts/uninstall.ps1', 'README.md', 'plugin.json',
-  'assets/logo.svg', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
+  'assets/logo.svg', 'assets/pet/joi.png', 'assets/pet/rocky.png', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
   'dist/stage-ui.js', 'dist/studio-ui.js', 'hooks.json', 'hooks/hook-fallback.mjs', 'mcp_config.json',
   'sidecars/oasis/main.mjs', 'sidecars/oasis/sidecar.json', 'rules/AGENTS.md',
   'skills/branch-session/SKILL.md', 'skills/oasis-atelier/SKILL.md',

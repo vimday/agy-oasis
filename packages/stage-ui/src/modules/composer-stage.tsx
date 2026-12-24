@@ -227,9 +227,9 @@ export function createComposerStageModule(
       milestoneTheme: 'terrarium',
       dailyPrompts: s.focus?.turnsCompleted ?? 0,
       locale: ctx.getLocale?.() ?? s.config.locale.locale,
-      leftMarginPx,
-      rightMarginPx,
+      leftMarginPx, rightMarginPx,
       entityPack: s.entityPack ?? null,
+      desktopPetArt: s.desktopPetArt ?? null,
       subagents: [],
     });
 

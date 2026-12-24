@@ -37,6 +37,14 @@ const { outputFiles } = await build({
   bundle: true, write: false, minify: true, format: 'iife', charset: 'utf8', platform: 'browser', target: ['chrome126', 'es2023'],
 });
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
+const previewPetArt = {};
+for (const id of ['pup', 'rocky', 'joi']) {
+  try {
+    const buf = await readFile(path.join('plugin/assets/pet', `${id}.png`));
+    previewPetArt[id] = `data:image/png;base64,${buf.toString('base64')}`;
+  } catch {}
+}
+const petArtBoot = `window.__OASIS_PREVIEW_PET_ART__=${JSON.stringify(previewPetArt)};`;
 const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -60,7 +68,7 @@ body:has(.preview-controls[data-mode="light"]) { background:#e5ece9; }
 #preview .preview-quick-host { position:absolute; width:0; height:0; }
 #preview .preview-frame { flex:1; min-height:0; max-width:100%; box-shadow:0 0 0 1px #ffffff18; }
 #preview .oasis-shell { height:100%; }
-</style></head><body><div id="preview"></div><script>${code}</script></body></html>`;
+</style></head><body><div id="preview"></div><script>${petArtBoot}${code}</script></body></html>`;
 if (process.argv.includes('--stdout')) {
   process.stdout.write(html);
 } else {

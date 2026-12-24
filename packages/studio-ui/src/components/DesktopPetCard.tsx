@@ -9,6 +9,7 @@ import {
   getVectorCompanionEmote,
   getVectorCompanionQuip,
   renderVectorCompanionDataUri,
+  renderVectorCompanionPhotoLayers,
   type VectorCompanionId,
   type VectorCompanionMood,
 } from '@agy-oasis/sensory-engine';
@@ -36,7 +37,7 @@ const CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
 };
 
 const ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = {
-  pup: '簡約線條', rocky: '石晶工程', joi: '全息投影',
+  pup: '小白 & 小金毛', rocky: '挽救計畫·厄里迪亞', joi: '銀翼殺手 2049',
 };
 
 const MOODS: readonly VectorCompanionMood[] = [
@@ -105,6 +106,23 @@ function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: number)
   } catch {}
 }
 
+function CompanionVisual({ id, mood, isDark, size, artUri, phase = 0 }: {
+  id: VectorCompanionId; mood: VectorCompanionMood; isDark: boolean; size: number; artUri?: string; phase?: number;
+}) {
+  const layers = useMemo(() => (artUri ? renderVectorCompanionPhotoLayers(id, mood, isDark, phase) : null), [id, mood, isDark, phase, artUri]);
+  const fallbackUri = useMemo(() => (layers ? '' : renderVectorCompanionDataUri(id, mood, isDark, undefined, phase)), [layers, id, mood, isDark, phase]);
+  if (layers && artUri) {
+    return (
+      <span class="oasis-pet-composite" data-char={id} data-mood={mood} style={{ width: `${size}px`, height: `${size}px` }}>
+        <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />
+        <img class="oasis-pet-layer photo" src={artUri} alt="" width={size} height={size} draggable={false} />
+        <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
+      </span>
+    );
+  }
+  return <img src={fallbackUri} alt="" width={size} height={size} draggable={false} />;
+}
+
 export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange, t }: DesktopPetCardProps) {
   const pet = snapshot.desktopPet ?? DEFAULT_PET;
   const available = snapshot.desktopPetAvailable !== false;
@@ -136,16 +154,10 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
 
   const activeMeta = VECTOR_COMPANION_META[character];
   const displayMood: VectorCompanionMood = pokeFlash ? 'complete' : previewMood;
-  const stageUri = useMemo(
-    () => renderVectorCompanionDataUri(character, displayMood, isDark, activeMeta.accentHex, tapCount),
-    [character, displayMood, isDark, activeMeta.accentHex, tapCount],
-  );
+  const petArt = snapshot.desktopPetArt;
   const roster = useMemo(
-    () => VECTOR_COMPANION_IDS.map((id) => {
-      const meta = VECTOR_COMPANION_META[id];
-      return { id, meta, uri: renderVectorCompanionDataUri(id, 'idle', isDark, meta.accentHex) };
-    }),
-    [isDark],
+    () => VECTOR_COMPANION_IDS.map((id) => ({ id, meta: VECTOR_COMPANION_META[id] })),
+    [],
   );
   const isCombo = tapCount > 0 && tapCount % 5 === 0;
   const quip = isCombo
@@ -208,7 +220,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
         <button ref={focusRef} type="button" class="oasis-pet-specimen" data-hop={hopping ? character : '0'}
           data-mood={displayMood} aria-label={`${t(CHAR_KEYS[character])} · ${quip}`} onClick={handlePoke}>
           {hopping && <span key={tapCount} class="oasis-pet-emote" aria-hidden="true">{getVectorCompanionEmote(character)}</span>}
-          <img src={stageUri} alt="" width={78} height={78} draggable={false} />
+          <CompanionVisual id={character} mood={displayMood} isDark={isDark} size={78} artUri={petArt?.[character]} phase={tapCount} />
           <span class="oasis-pet-plinth" aria-hidden="true" />
         </button>
         <div class="oasis-pet-moods" role="group" aria-label={t('oasis.mode.details')}>
@@ -223,7 +235,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
       </div>
 
       <div class="oasis-pet-roster" role="group" aria-label={t('oasis.pet.title')}>
-        {roster.map(({ id, meta, uri }) => {
+        {roster.map(({ id, meta }) => {
           const selected = character === id;
           const mountedOnStage = activeStagePack === `vector:${id}`;
           return (
@@ -231,7 +243,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
               data-active={String(selected)} data-staged={mountedOnStage ? '1' : '0'}
               aria-pressed={selected} style={{ '--pet-accent': meta.accentHex }}
               onClick={() => { setTapCount(0); setPokeFlash(false); void onPetChange({ character: id }); }}>
-              <img src={uri} alt="" width={44} height={44} draggable={false} />
+              <CompanionVisual id={id} mood="idle" isDark={isDark} size={44} artUri={petArt?.[id]} />
               <span class="oasis-pet-name">{t(CHAR_KEYS[id])}</span>
               <span class="oasis-pet-sub">{subFor(id)}</span>
             </button>

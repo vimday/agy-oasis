@@ -50,6 +50,7 @@ export interface LivingStageState {
   leftMarginPx?: number;
   rightMarginPx?: number;
   entityPack?: EntityPackDescriptor | null;
+  desktopPetArt?: Readonly<Record<string, string>> | null;
   subagents?: readonly SubagentOrbiter[];
 }
 
@@ -170,7 +171,8 @@ export function renderActorContents(
     idx === 0 && !s.muted && stageWidth >= 480 ? resolveMilestoneTier(s.dailyPrompts, Boolean(s.isLateNight)) : 'none';
   const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
   const colorSig = vectorId ? '' : `${s.accentHex}|${s.accentRgb?.join(',') ?? ''}`;
-  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${s.orbMode ?? ''}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${vectorId ? phase : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
+  const artUri = vectorId ? s.desktopPetArt?.[vectorId] : undefined;
+  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${s.orbMode ?? ''}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${vectorId ? phase : 0}|${artUri ? artUri.length : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
 
   if (useMiniOrb && miniOrb) {
     if (miniOrb.canvas.parentElement === visualHost && actor.getAttribute('data-render-sig') === renderSig) return;
@@ -194,7 +196,7 @@ export function renderActorContents(
       actor.setAttribute('data-vector', vectorId);
       const vm = VECTOR_COMPANION_META[vectorId];
       actor.setAttribute('aria-label', typeof s.locale === 'string' && /^zh\b/i.test(s.locale) ? vm.zhName : vm.name);
-      const svg = buildVectorCompanionSvg(doc, { id: vectorId, mood: effMood, pose, sizePx: px, isDark: s.isDark, gazeX, blinking, phase });
+      const svg = buildVectorCompanionSvg(doc, { id: vectorId, mood: effMood, pose, sizePx: px, isDark: s.isDark, gazeX, blinking, phase, artUri });
       svg.setAttribute('class', 'oasis-ls-sprite');
       visualHost.appendChild(svg);
     } else {

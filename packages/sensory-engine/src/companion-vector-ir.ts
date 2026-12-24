@@ -10,7 +10,7 @@ export const CW = '#FFF';
 export const ZZ = 'M41,29h4.5l-4.5,4.5h4.5M47,20h6l-6,6h6';
 
 export type SvgAttrs = Record<string, string | number | undefined>;
-export type SvgTag = 'svg' | 'defs' | 'g' | 'path' | 'ellipse' | 'linearGradient' | 'radialGradient' | 'stop' | 'clipPath';
+export type SvgTag = 'svg' | 'defs' | 'g' | 'path' | 'ellipse' | 'image' | 'linearGradient' | 'radialGradient' | 'stop' | 'clipPath';
 export type SvgNode = readonly [tag: SvgTag, attrs?: Readonly<SvgAttrs>, children?: readonly SvgNode[]];
 export interface VectorScene {
   readonly d?: readonly SvgNode[];
@@ -55,6 +55,10 @@ export const S = (d: string, s: string, w: number, op?: number, tr?: string): Sv
 export const E = (cx: number, cy: number, rx: number, ry: number, f?: string, s?: string, w?: number, op?: number, tr?: string, da?: string): SvgNode => [
   'ellipse',
   st({ cx, cy, rx, ry }, f, s, w, op, tr, da),
+];
+export const IMG = (href: string, x: number, y: number, w: number, h: number, op?: number, tr?: string): SvgNode => [
+  'image',
+  st({ href, x, y, width: w, height: h, preserveAspectRatio: 'xMidYMid meet' }, '', '', 0, op, tr),
 ];
 export const sh = (dk: boolean, rx: number): SvgNode => E(32, 58, rx, 1.7, dk ? '#000' : '#18191C', '', 0, dk ? 0.36 : 0.14);
 export const spk = (x: number, y: number, s: number, f: string): SvgNode =>
