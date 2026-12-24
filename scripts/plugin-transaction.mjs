@@ -142,17 +142,6 @@ function cleanup(dir) {
   catch { console.warn('[agy-oasis] Could not clean temporary directory ' + dir); }
 }
 
-// Antigravity needs a removal event before indexing the replacement. If
-// interrupted during the wait, restore the prior install in the catch block.
-async function waitForWatcher(ms) {
-  const cancel = new AbortController();
-  const stop = () => cancel.abort();
-  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-  for (const signal of signals) process.once(signal, stop);
-  try { await delay(ms, null, { signal: cancel.signal }); }
-  finally { for (const signal of signals) process.off(signal, stop); }
-}
-
 async function install(agy) {
   const pause = win ? Number(env.AGY_OASIS_SWAP_SLEEP_MS || 1500) : Number(env.AGY_OASIS_SWAP_SLEEP || 1.5) * 1000;
   if (!Number.isFinite(pause) || pause < 0) throw new Error('Invalid swap delay.');
@@ -182,18 +171,32 @@ async function install(agy) {
     validate(stage, agy);
     await stopSidecar();
     const upgrade = fs.existsSync(plugin);
-    if (upgrade) fs.renameSync(plugin, backup);
+    // Arm signal guards BEFORE moving the existing plugin so an interrupt at any
+    // point between backup rename and commit always rolls back cleanly with exit 1.
+    const swapCancel = new AbortController();
+    const onSwapSignal = () => swapCancel.abort(new Error('Install interrupted during plugin swap'));
+    const swapSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+    for (const signal of swapSignals) process.on(signal, onSwapSignal);
+    let backedUp = false;
     let published = false;
     try {
-      if (upgrade && pause) await waitForWatcher(pause);
+      if (upgrade) {
+        fs.renameSync(plugin, backup);
+        backedUp = true;
+      }
+      if (swapCancel.signal.aborted) throw swapCancel.signal.reason;
+      if (upgrade && pause) await delay(pause, null, { signal: swapCancel.signal });
+      if (swapCancel.signal.aborted) throw swapCancel.signal.reason;
       fs.renameSync(stage, plugin);
       published = true;
       fs.renameSync(shim, wrapper);
       committed = true;
     } catch (error) {
       if (published) fs.renameSync(plugin, stage);
-      if (upgrade) fs.renameSync(backup, plugin);
+      if (backedUp) fs.renameSync(backup, plugin);
       throw error;
+    } finally {
+      for (const signal of swapSignals) process.off(signal, onSwapSignal);
     }
   } finally {
     if (temporary) cleanup(temporary);
