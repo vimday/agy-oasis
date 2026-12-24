@@ -30,7 +30,7 @@ export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(
 export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCompanionMeta>> = Object.freeze({
   pup: { id: 'pup', name: 'Maltese', zhName: '线条小狗 · 小白', subtitle: 'White Maltese', zhSubtitle: '小白 · 官方画风', accentHex: '#E07A5F', emote: '♥' },
   golden: { id: 'golden', name: 'Golden', zhName: '线条小狗 · 小金毛', subtitle: 'Golden Retriever', zhSubtitle: '小金毛 · 官方画风', accentHex: '#E2A44D', emote: '★' },
-  rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Sci-Fi Cute Eridian', zhSubtitle: '挽救计划·科幻可爱', accentHex: '#5EC2A6', emote: '♪' },
+  rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·写实石头', accentHex: '#7D9B76', emote: '♪' },
   joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
 });
 

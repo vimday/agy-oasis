@@ -37,7 +37,7 @@ const CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
 };
 
 const ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = {
-  pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', rocky: '挽救計畫·科幻可愛', joi: '銀翼殺手 2049',
+  pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', rocky: '挽救計畫·寫實石頭', joi: '銀翼殺手 2049',
 };
 
 const MOODS: readonly VectorCompanionMood[] = [
