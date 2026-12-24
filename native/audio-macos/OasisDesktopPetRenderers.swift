@@ -187,7 +187,7 @@ enum PetVectorRenderer {
             ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 8.5 : 5.8))
             : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 3.0) : (mood == "working" ? CGFloat(sin(t * 9.0) * 0.65) : CGFloat(sin(t * 2.4) * 0.5))))
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 30.0) * 1.5) : 0
-        let tilt: CGFloat = (mood == "reading") ? 0.075 : (happy ? CGFloat(sin(t * 7.0) * 0.045) : 0)
+        let tilt: CGFloat = (happy ? CGFloat(sin(t * 7.0) * 0.045) : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
 

@@ -86,16 +86,24 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       const defPose = id === 'joi' ? 'billboard' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
-    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 6);
-    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 6);
+    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 12);
+    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 12);
     assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 6);
     assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 5);
-    // Multi-pose mapping parity across all 4 characters & 5 Joi film personas
+    // Multi-pose mapping parity across all 4 characters, Moonlab costumes & 5 Joi film personas
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', true), 'working_b');
-    assert.equal(sensory.resolveCompanionPoseKey('golden', 'sleep', 'auto', false), 'sleep');
+    assert.equal(sensory.resolveCompanionPoseKey('pup', 'reading', 'auto', false), 'reading');
+    assert.equal(sensory.resolveCompanionPoseKey('pup', 'waiting', 'auto', false), 'waiting');
+    assert.equal(sensory.resolveCompanionPoseKey('pup', 'idle', 'royal', false), 'royal');
+    assert.equal(sensory.resolveCompanionPoseKey('pup', 'idle', 'rain', false), 'idle');
+    assert.equal(sensory.resolveCompanionPoseKey('golden', 'idle', 'knight', false), 'knight');
+    assert.equal(sensory.resolveCompanionPoseKey('golden', 'idle', 'holiday', false), 'holiday');
+    assert.equal(sensory.resolveCompanionPoseKey('golden', 'idle', 'duo', false), 'duo');
+    assert.equal(sensory.resolveCompanionPoseKey('golden', 'sleep', 'royal', false), 'sleep');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'reading', 'auto', false), 'reading');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'auto', false), 'billboard');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'royal', false), 'billboard');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'working', 'auto', false), 'rain');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'reading', 'auto', false), 'noir');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'complete', 'auto', false), 'domestic');

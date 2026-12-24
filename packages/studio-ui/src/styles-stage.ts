@@ -230,7 +230,6 @@ export const STAGE_STYLES = `
 .oasis-pet-composite { position: relative; display: inline-block; flex-shrink: 0; }
 .oasis-pet-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 180ms var(--oasis-ease), opacity 180ms var(--oasis-ease), filter 180ms var(--oasis-ease); }
 .oasis-pet-composite:is([data-char="pup"], [data-char="golden"], [data-char="rocky"]) .oasis-pet-layer.photo { inset: 2%; width: 96%; height: 96%; }
-.oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="reading"] .oasis-pet-layer.photo { transform: rotate(4deg); }
 .oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="sleep"] .oasis-pet-layer.photo { opacity: .92; }
 .oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { inset: 0; width: 100%; height: 100%; }
 .oasis-pet-composite[data-char="joi"][data-mood="complete"] .oasis-pet-layer.photo { filter: brightness(1.04) saturate(1.06); }

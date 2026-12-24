@@ -196,7 +196,7 @@ export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 export const DESKTOP_PET_CHARACTERS = ['pup', 'golden', 'rocky', 'joi'] as const;
 export type DesktopPetCharacter = (typeof DESKTOP_PET_CHARACTERS)[number];
 
-export const DESKTOP_PET_STYLES = ['auto', 'billboard', 'rain', 'noir', 'domestic', 'glitch'] as const;
+export const DESKTOP_PET_STYLES = ['auto', 'billboard', 'rain', 'noir', 'domestic', 'glitch', 'royal', 'knight', 'holiday', 'duo'] as const;
 export type DesktopPetStyle = (typeof DESKTOP_PET_STYLES)[number];
 
 export const DESKTOP_PET_SIZES = ['sm', 'md', 'lg'] as const;

@@ -42,7 +42,7 @@ struct DesktopPetState: Equatable {
             s.character = ch
         }
         if let st = (obj["style"] as? String)?.lowercased(),
-           ["auto", "billboard", "rain", "noir", "domestic", "glitch"].contains(st) {
+           ["auto", "billboard", "rain", "noir", "domestic", "glitch", "royal", "knight", "holiday", "duo"].contains(st) {
             s.style = st
         }
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
@@ -125,7 +125,9 @@ struct DesktopPetState: Equatable {
         if character == "joi" {
             if mood == "sleep" { return "" }
             if mood == "error" { return "error" }
-            if style != "auto" { return style == "glitch" ? "error" : style }
+            if ["billboard", "rain", "noir", "domestic", "glitch"].contains(style) {
+                return style == "glitch" ? "error" : style
+            }
             switch mood {
             case "working", "waiting": return "rain"
             case "reading":            return "noir"
@@ -139,9 +141,12 @@ struct DesktopPetState: Equatable {
             default: return "idle"
             }
         }
+        if mood == "sleep" { return "sleep" }
+        if mood == "error" { return "error" }
+        if ["royal", "knight", "holiday", "duo"].contains(style) { return style }
         if mood == "working" { return altFrame ? "working_b" : "working" }
         switch mood {
-        case "happy", "sleep", "error": return mood
+        case "reading", "waiting", "happy": return mood
         default: return "idle"
         }
     }
@@ -273,6 +278,26 @@ extension OasisDesktopPetPanel {
             }
             styleItem.submenu = styleSub
             menu.addItem(styleItem)
+        } else if state.character == "pup" || state.character == "golden" {
+            menu.addItem(.separator())
+            let styleItem = NSMenuItem(title: zh ? "线条小狗官方造型" : "Moonlab Official Look", action: nil, keyEquivalent: "")
+            let styleSub = NSMenu(title: "Moonlab Look")
+            let styles: [(id: String, title: String)] = [
+                ("auto", zh ? "自动多态 (8 种表情动作)" : "Auto (8 Mood Poses)"),
+                ("royal", zh ? "国王王座 (金冠名场面)" : "Royal Throne"),
+                ("knight", zh ? "勇敢小骑士 (宝剑圆盾)" : "Brave Knight"),
+                ("holiday", zh ? "圣诞小红帽围巾" : "Festive Scarf"),
+                ("duo", zh ? "双狗贴贴 (小白×小金毛)" : "Besties Duo"),
+            ]
+            for st in styles {
+                let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
+                mi.target = self; mi.representedObject = st.id
+                let active = (state.style == st.id) || (st.id == "auto" && !["royal", "knight", "holiday", "duo"].contains(state.style))
+                mi.state = active ? .on : .off
+                styleSub.addItem(mi)
+            }
+            styleItem.submenu = styleSub
+            menu.addItem(styleItem)
         }
 
         menu.addItem(.separator())
@@ -337,7 +362,7 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
-              ["auto", "billboard", "rain", "noir", "domestic", "glitch"].contains(st) else { return }
+              ["auto", "billboard", "rain", "noir", "domestic", "glitch", "royal", "knight", "holiday", "duo"].contains(st) else { return }
         let next = syncLockedState { $0.style = st }
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])

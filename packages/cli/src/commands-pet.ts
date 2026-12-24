@@ -140,7 +140,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       } else if (io.terminal?.isTTY) {
         const lines = [
           `Companion    ${pet.character}`,
-          ...(pet.character === 'joi' || pet.style !== 'auto' ? [`Style        ${pet.style}`] : []),
+          ...(pet.character !== 'rocky' || pet.style !== 'auto' ? [`Style        ${pet.style}`] : []),
           `Floating     ${pet.enabled ? 'On' : 'Off'}${isMac ? '' : ' (macOS only)'}`,
           `Size         ${pet.size}`,
           `Anchor       ${pet.anchor}`,

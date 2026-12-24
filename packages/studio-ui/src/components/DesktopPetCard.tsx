@@ -2,12 +2,12 @@ import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import type { DesktopPetAnchor, DesktopPetConfig, DesktopPetSize } from '@agy-oasis/protocol/browser';
 import {
-  JOI_STYLE_IDS,
   VECTOR_COMPANION_IDS,
   VECTOR_COMPANION_META,
+  getStyleIdsForCompanion,
   getVectorCompanionEmote,
   resolveCompanionPoseKey,
-  resolveJoiStyleLabel,
+  resolvePetStyleLabel,
   type DesktopPetStyleId,
   type VectorCompanionId,
   type VectorCompanionMood,
@@ -243,17 +243,20 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
             </button>
           ))}
         </div>
-        {character === 'joi' && (
-          <div class="oasis-pet-styles" role="group" aria-label={isZh ? 'Joi 全息形象' : 'Joi Hologram Persona'}
+        {getStyleIdsForCompanion(character).length > 0 && (
+          <div class="oasis-pet-styles" role="group"
+            aria-label={character === 'joi' ? (isZh ? 'Joi 全息形象' : 'Joi Hologram Persona') : (isZh ? '线条小狗官方造型' : 'Moonlab Official Look')}
             onMouseLeave={() => setHoverStyle(null)}>
-            {JOI_STYLE_IDS.map((st) => {
-              const selected = (pet.style ?? 'auto') === st;
+            {getStyleIdsForCompanion(character).map((st) => {
+              const styleIds = getStyleIdsForCompanion(character);
+              const curStyle = (pet.style ?? 'auto') as DesktopPetStyleId;
+              const selected = curStyle === st || (st === 'auto' && !styleIds.includes(curStyle));
               return (
                 <button key={st} type="button" data-active={String(selected)} aria-pressed={selected}
                   onMouseEnter={() => setHoverStyle(st)}
                   onClick={() => { setHoverStyle(null); void onPetChange({ style: st }); }}>
                   <span class="oasis-pet-style-dot" data-style={st} aria-hidden="true" />
-                  {resolveJoiStyleLabel(st, locale)}
+                  {resolvePetStyleLabel(st, locale)}
                 </button>
               );
             })}

@@ -67,6 +67,10 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-style-dot[data-style="noir"] { background: #2dd4bf; }
 .oasis-pet-style-dot[data-style="domestic"] { background: #fbbf24; }
 .oasis-pet-style-dot[data-style="glitch"] { background: #38bdf8; }
+.oasis-pet-style-dot[data-style="royal"] { background: #f59e0b; }
+.oasis-pet-style-dot[data-style="knight"] { background: #94a3b8; }
+.oasis-pet-style-dot[data-style="holiday"] { background: #ef4444; }
+.oasis-pet-style-dot[data-style="duo"] { background: linear-gradient(135deg, #ffffff 45%, #e2c59b 55%); border: 1px solid rgba(15, 23, 42, 0.25); }
 /* Clean puck-free Joi roster portrait framing + subtle holographic aura */
 .oasis-pet-roster-portrait {
   border-radius: 12px;
