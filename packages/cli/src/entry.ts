@@ -1,13 +1,14 @@
 import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DataSourceKindSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
+import { DataSourceKindSchema, DesktopPetSizeSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
 import {
   cmdDoctor,
   cmdInstallScript,
   cmdJournal,
   cmdLocale,
   cmdPacks,
+  cmdPet,
   cmdPiano,
   cmdRecap,
   cmdRelaunch,
@@ -38,7 +39,10 @@ export async function runCli(
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
     const option = token.split('=', 1)[0];
-    if (option === '--days' || option === '--source' || option === '--by' || option === '--channel') {
+    if (
+      option === '--days' || option === '--source' || option === '--by' ||
+      option === '--channel' || option === '--size' || option === '--anchor'
+    ) {
       if (values.has(option)) duplicate = option;
       flags.add(option);
       const nextTok = argv[i + 1];
@@ -105,6 +109,12 @@ export async function runCli(
     if (key === '--channel' && !UpdateChannelSchema.safeParse(value).success) {
       return invalid('Choose --channel stable or --channel beta.');
     }
+    if (key === '--size' && !DesktopPetSizeSchema.safeParse(value).success) {
+      return invalid(`Choose --size ${DesktopPetSizeSchema.options.join(', ')}.`);
+    }
+    if (key === '--anchor' && value !== 'bottomRight' && value !== 'bottomLeft' && value !== 'topRight') {
+      return invalid('Choose --anchor bottomRight, bottomLeft, or topRight.');
+    }
     rest.push(key, value);
   }
 
@@ -123,6 +133,8 @@ export async function runCli(
       return cmdLocale(rest, flags, runIo);
     case 'piano':
       return cmdPiano(rest, flags, runIo);
+    case 'pet':
+      return cmdPet(rest, flags, runIo);
     case 'theme':
       return cmdTheme(rest, flags, runIo);
     case 'recap':

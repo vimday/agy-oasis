@@ -1,10 +1,24 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
-import { SCENE_PRESET_PATCHES } from '@agy-oasis/protocol/browser';
+import { createDefaultOasisConfig, SCENE_PRESET_PATCHES, type DesktopPetConfig } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
 import type { StudioSensoryPatch, StudioTransport } from '../transport.js';
 import type { AcousticVoice, PianoMode, ScenePreset, StudioSnapshot } from '../types.js';
 
-type StageSettings = StudioSensoryPatch & { voice?: AcousticVoice; muted?: boolean };
+type StageSettings = StudioSensoryPatch & {
+  voice?: AcousticVoice;
+  muted?: boolean;
+  desktopPet?: Partial<DesktopPetConfig>;
+};
+
+const DEFAULT_DESKTOP_PET: DesktopPetConfig = createDefaultOasisConfig().desktopPet;
+
+function mergePet(...parts: Array<Partial<DesktopPetConfig> | undefined>): Partial<DesktopPetConfig> | undefined {
+  let out: Partial<DesktopPetConfig> | undefined;
+  for (const part of parts) {
+    if (part && Object.keys(part).length) out = out ? { ...out, ...part } : { ...part };
+  }
+  return out;
+}
 
 type Fields = StageSettings & { scene?: ScenePreset };
 type Action = StageSettings | ScenePreset;
@@ -27,11 +41,14 @@ function fields(action: Action): Fields {
 }
 
 export function stageSnapshotPatch(snapshot: StudioSnapshot, action: Action): Partial<StudioSnapshot> {
-  const { scene, voice, muted, harmonicScale, nativeAudioBridge: _bridge, ...settings } = fields(action);
+  const { scene, voice, muted, harmonicScale, nativeAudioBridge: _bridge, desktopPet, ...settings } = fields(action);
   const next: Partial<StudioSnapshot> = {};
   if (scene) next.scene = scene;
   if (voice !== undefined) next.voice = voice;
   if (muted !== undefined) next.muted = muted;
+  if (desktopPet && Object.keys(desktopPet).length) {
+    next.desktopPet = { ...DEFAULT_DESKTOP_PET, ...snapshot.desktopPet, ...desktopPet };
+  }
   if (snapshot.sensory && (harmonicScale || Object.keys(settings).length)) {
     next.sensory = { ...snapshot.sensory, ...settings, ...(harmonicScale ? { scale: harmonicScale } : {}) };
   }
@@ -59,18 +76,29 @@ interface Queue {
 }
 
 function preview(snapshot: StudioSnapshot, q: Queue): StudioSnapshot {
-  const overlay = { ...q.settled, ...(q.active && fields(q.active)), ...(q.scene && fields(q.scene)), ...q.settings };
+  const active = q.active ? fields(q.active) : undefined;
+  const scene = q.scene ? fields(q.scene) : undefined;
+  const desktopPet = mergePet(q.settled.desktopPet, active?.desktopPet, scene?.desktopPet, q.settings.desktopPet);
+  const overlay: Fields = { ...q.settled, ...active, ...scene, ...q.settings, ...(desktopPet ? { desktopPet } : {}) };
   return { ...snapshot, ...stageSnapshotPatch(snapshot, overlay) };
 }
 
 function value(snapshot: StudioSnapshot, key: keyof Fields) {
   if (key === 'voice' || key === 'muted' || key === 'scene') return snapshot[key];
-  if (key !== 'nativeAudioBridge') return snapshot.sensory?.[key === 'harmonicScale' ? 'scale' : key];
+  if (key !== 'nativeAudioBridge' && key !== 'desktopPet') return snapshot.sensory?.[key === 'harmonicScale' ? 'scale' : key];
 }
 
 function unchanged(snapshot: StudioSnapshot, action: Action) {
   if (typeof action === 'string') return action === snapshot.scene;
-  return (Object.keys(action) as Array<keyof StageSettings>).every((key) => action[key] === value(snapshot, key));
+  return (Object.keys(action) as Array<keyof StageSettings>).every((key) => {
+    if (key === 'desktopPet') {
+      const patch = action.desktopPet;
+      if (!patch) return true;
+      const cur = snapshot.desktopPet ?? DEFAULT_DESKTOP_PET;
+      return (Object.keys(patch) as Array<keyof DesktopPetConfig>).every((k) => patch[k] === cur[k]);
+    }
+    return action[key] === value(snapshot, key);
+  });
 }
 
 // Send one scene and one merged settings patch after the in-flight write.
@@ -78,7 +106,8 @@ function unchanged(snapshot: StudioSnapshot, action: Action) {
 function queueChange(q: Queue, action: Action, reset: boolean) {
   if (typeof action !== 'string') {
     if (action.voice && action.voice !== 'grand') delete q.settings.nativeAudioBridge;
-    Object.assign(q.settings, action);
+    const desktopPet = mergePet(q.settings.desktopPet, action.desktopPet);
+    Object.assign(q.settings, action, desktopPet ? { desktopPet } : {});
     return;
   }
   q.scene = action;
@@ -93,6 +122,16 @@ function queueChange(q: Queue, action: Action, reset: boolean) {
 // those echoes, preserving unrelated changes received while waiting.
 function rollback(q: Queue, before: StudioSnapshot, attempted: Fields) {
   for (const key of Object.keys(attempted) as Array<keyof Fields>) {
+    if (key === 'desktopPet' && attempted.desktopPet) {
+      const latestPet = q.latest.desktopPet ?? DEFAULT_DESKTOP_PET;
+      const beforePet = before.desktopPet ?? DEFAULT_DESKTOP_PET;
+      const reverted: Partial<DesktopPetConfig> = {};
+      for (const k of Object.keys(attempted.desktopPet) as Array<keyof DesktopPetConfig>) {
+        if (latestPet[k] === attempted.desktopPet[k]) Object.assign(reverted, { [k]: beforePet[k] });
+      }
+      if (Object.keys(reverted).length) q.settled.desktopPet = { ...q.settled.desktopPet, ...reverted };
+      continue;
+    }
     if (value(q.latest, key) === attempted[key]) Object.assign(q.settled, { [key]: value(before, key) });
   }
 }
@@ -141,7 +180,9 @@ export function useStageWrites(
       try {
         await submit(action);
         if (q.disposed) return;
-        Object.assign(q.settled, fields(action));
+        const done = fields(action);
+        const desktopPet = mergePet(q.settled.desktopPet, done.desktopPet);
+        Object.assign(q.settled, done, desktopPet ? { desktopPet } : {});
       } catch (err) {
         rollback(q, before, fields(action));
         if (typeof action !== 'string' || !q.scene) {

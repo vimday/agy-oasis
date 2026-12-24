@@ -58,7 +58,7 @@ function createFakeCdpServer({ onCommand }) {
     sockets.add(socket);
     let rx = Buffer.alloc(0);
     const sendJson = (obj) => {
-      if (!socket.destroyed) socket.write(createWsFrame(JSON.stringify(obj)));
+      if (!socket.destroyed && !socket.writableEnded) socket.write(createWsFrame(JSON.stringify(obj)));
     };
     socket.on('data', (chunk) => {
       rx = Buffer.concat([rx, chunk]);

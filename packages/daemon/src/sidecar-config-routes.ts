@@ -132,6 +132,9 @@ export async function handleConfigAndThemeRoutes(
       };
     }
     if (body.sync && typeof body.sync === 'object') patch.sync = body.sync;
+    if (body.desktopPet && typeof body.desktopPet === 'object' && !Array.isArray(body.desktopPet)) {
+      patch.desktopPet = body.desktopPet;
+    }
     if (
       body.updateChannel === 'stable' ||
       body.updateChannel === 'beta' ||

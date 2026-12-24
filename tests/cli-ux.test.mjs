@@ -38,7 +38,7 @@ test('help is scoped to the command and invalid invocations leave the store unto
   const { paths, run } = fixture(t);
   const overview = (await run('--help')).out;
   assert.deepEqual([...overview.matchAll(/^  (\w+)/gm)].map((m) => m[1]), [
-    'status', 'tui', 'usage', 'journal', 'recap', 'scene', 'piano',
+    'status', 'tui', 'usage', 'journal', 'recap', 'scene', 'piano', 'pet',
     'theme', 'locale', 'packs', 'doctor', 'relaunch', 'update', 'validate', 'install', 'uninstall', 'completion',
   ]);
   assert.ok(overview.split('\n').every((line) => line.length <= 80));

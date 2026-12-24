@@ -15,6 +15,9 @@ export type CompanionCommand =
       ctxPct?: number;
       anchor?: 'notch' | 'topRight' | 'bottomRight';
     }
+  | { cmd: 'pet.update'; visible: boolean; [key: string]: unknown }
+  | { cmd: 'pet.event'; kind: string; [key: string]: unknown }
+  | { cmd: 'pet.hide' }
   | { cmd: 'screenMirrorStatus' }
   | { cmd: 'ping' }
   | { cmd: 'probe' }
@@ -55,34 +58,52 @@ export class NativeAudioCompanionBridge {
   private rl: Interface | null = null;
   private readonly pending = new Map<string, PendingReq>();
   private nextId = 1;
-  private enabled: boolean;
+  private audioEnabled: boolean;
+  private petEnabled = false;
   private soundBankReady = false;
   private screenMirrored = false;
   private playback?: SensoryConfig;
   private muted = false;
+  private readonly onEvent?: (event: Record<string, unknown>) => void;
   private readonly onDiagnostic?: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
 
   constructor(options: {
     binaryPath?: string | null;
     enabled?: boolean;
+    petEnabled?: boolean;
+    onEvent?: (event: Record<string, unknown>) => void;
     onDiagnostic?: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
   } = {}) {
-    this.enabled = Boolean(options.enabled) && process.platform === 'darwin';
+    this.audioEnabled = Boolean(options.enabled) && process.platform === 'darwin';
+    this.petEnabled = Boolean(options.petEnabled) && process.platform === 'darwin';
     this.binaryPath =
       options.binaryPath && existsSync(options.binaryPath) ? options.binaryPath : null;
+    this.onEvent = options.onEvent;
     this.onDiagnostic = options.onDiagnostic;
   }
 
+  private hasRunningChild(): boolean { return Boolean(this.child && !this.child.killed && this.child.exitCode === null); }
+
   setEnabled(enabled: boolean): void {
-    this.enabled = enabled && process.platform === 'darwin';
-    if (!this.enabled) {
-      this.close();
+    const wasAudio = this.audioEnabled;
+    this.audioEnabled = enabled && process.platform === 'darwin';
+    if (!this.audioEnabled) {
+      if (!this.petEnabled) this.close();
+      else if (wasAudio && this.hasRunningChild()) this.send({ cmd: 'stopAudio' });
+    }
+  }
+
+  setPetEnabled(enabled: boolean): void {
+    this.petEnabled = enabled && process.platform === 'darwin';
+    if (!this.petEnabled) {
+      if (!this.audioEnabled) this.close();
+      else this.hidePet();
     }
   }
 
   syncPlayback(config: SensoryConfig): void {
     const enabled = config.nativeAudioBridge && process.platform === 'darwin';
-    if (enabled !== this.enabled) this.setEnabled(enabled);
+    if (enabled !== this.audioEnabled) this.setEnabled(enabled);
     this.playback = config;
     this.updateMuteState();
   }
@@ -94,26 +115,17 @@ export class NativeAudioCompanionBridge {
     this.muted = Boolean(mute);
   }
 
-  isEnabled(): boolean {
-    return this.enabled;
-  }
-
-  isAvailable(): boolean {
-    return process.platform === 'darwin' && this.binaryPath !== null;
-  }
-
-  isSoundBankAvailable(): boolean {
-    return this.soundBankReady;
-  }
-
-  isScreenMirrored(): boolean {
-    return this.screenMirrored;
-  }
+  isEnabled(): boolean { return this.audioEnabled; }
+  isPetEnabled(): boolean { return this.petEnabled; }
+  isAvailable(): boolean { return process.platform === 'darwin' && this.binaryPath !== null; }
+  isSoundBankAvailable(): boolean { return this.soundBankReady; }
+  isScreenMirrored(): boolean { return this.screenMirrored; }
 
   getState() {
     return {
       available: this.isAvailable(),
-      enabled: this.enabled,
+      enabled: this.audioEnabled,
+      petEnabled: this.petEnabled,
       running: Boolean(this.child && !this.child.killed),
       soundBankReady: this.soundBankReady,
       screenMirrored: this.screenMirrored,
@@ -131,7 +143,7 @@ export class NativeAudioCompanionBridge {
 
   private ensureRunning(allowWhenAudioDisabled = false): ChildProcessWithoutNullStreams | null {
     if (!this.binaryPath || process.platform !== 'darwin') return null;
-    if (!this.enabled && !allowWhenAudioDisabled) return null;
+    if (!this.audioEnabled && !allowWhenAudioDisabled) return null;
     if (this.child && !this.child.killed && this.child.exitCode === null) {
       return this.child;
     }
@@ -149,6 +161,13 @@ export class NativeAudioCompanionBridge {
         if (!trimmed) return;
         try {
           const msg = JSON.parse(trimmed) as Record<string, unknown>;
+          if (typeof msg.event === 'string') {
+            try {
+              this.onEvent?.(msg);
+            } catch {
+              // Isolate reverse event listener errors
+            }
+          }
           const id = typeof msg.id === 'string' ? msg.id : typeof msg.id === 'number' ? String(msg.id) : '';
           if (id && this.pending.has(id)) {
             const entry = this.pending.get(id)!;
@@ -180,8 +199,8 @@ export class NativeAudioCompanionBridge {
 
   send(command: CompanionCommand, options: { allowWhenAudioDisabled?: boolean } = {}): boolean {
     const allow = options.allowWhenAudioDisabled ?? command.cmd === 'notify';
-    // Only an existing helper can have queued or sustained notes to stop.
-    const proc = command.cmd === 'stopAudio' ? this.child : this.ensureRunning(allow);
+    // Only an existing helper can have queued audio or a live pet window to hide.
+    const proc = command.cmd === 'stopAudio' || command.cmd === 'pet.hide' ? this.child : this.ensureRunning(allow);
     if (!proc || !proc.stdin.writable) return false;
     try {
       proc.stdin.write(JSON.stringify(command) + '\n');
@@ -258,6 +277,30 @@ export class NativeAudioCompanionBridge {
       activeDisplayCount: typeof res.activeDisplayCount === 'number' ? res.activeDisplayCount : 1,
       externalDisplayCount: typeof res.externalDisplayCount === 'number' ? res.externalDisplayCount : 0,
     };
+  }
+
+  playNotes(notes: Array<[number, number, number, number]>, volume?: number): boolean {
+    if (!notes.length) return false;
+    return this.send({ cmd: 'pianoNotes', notes, ...(volume !== undefined ? { volume } : {}) });
+  }
+
+  async sendPetUpdate(payload: Record<string, unknown>): Promise<boolean> {
+    const visible = payload.visible === true;
+    if (!visible && !this.hasRunningChild()) return false;
+    const res = await this.request({ ...payload, cmd: 'pet.update', visible }, 2000, { allowWhenAudioDisabled: true });
+    return res?.ok === true;
+  }
+
+  async sendPetEvent(payload: Record<string, unknown>): Promise<boolean> {
+    if (!this.petEnabled || !this.hasRunningChild()) return false;
+    const kind = typeof payload.kind === 'string' ? payload.kind : 'speech';
+    const res = await this.request({ ...payload, cmd: 'pet.event', kind }, 1500, { allowWhenAudioDisabled: true });
+    return res?.ok === true;
+  }
+
+  hidePet(): void {
+    if (!this.hasRunningChild()) return;
+    this.send({ cmd: 'pet.hide' }, { allowWhenAudioDisabled: true });
   }
 
   close(): void {

@@ -16,3 +16,4 @@ export {
   cmdScene,
   cmdTheme,
 } from './commands-control.js';
+export { cmdPet } from './commands-pet.js';

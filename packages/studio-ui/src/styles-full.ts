@@ -51,7 +51,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 }
 .oasis-switch input:checked + .oasis-switch-track::after,
 .oasis-switch[aria-checked="true"] .oasis-switch-track::after {
-  transform: translateX(17px); background: var(--oasis-accent-fg);
+  transform: translateX(17px); background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
 }
 .oasis-switch:has(input:disabled), .oasis-switch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .oasis-switch input:disabled + .oasis-switch-track { opacity: 0.72; }

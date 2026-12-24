@@ -29,6 +29,15 @@ Run `agy-oasis piano <option>` to change one setting. New installations start wi
 - Track IDs are `clair-de-lune`, `nocturne`, `antigravity`, `gymnopedie`, `canon`, `fur-elise`, `moonlight`, `minuet`, `prelude-c` and `gnossienne`.
 - Visualizer IDs are `band`, `caustic` (Caustic Loom), `kintsugi` (Kintsugi Seam), `murmur` (Starling Murmuration), `pendulum` (Pendulum Wave), `chladni` (Chladni Sand), `origami` (Kinetic Origami), `celestial`, `koi`, `arcade`, `ferro`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Choosing `off` hides the visualizer.
 
+## Desktop Robot & Pet Companions
+
+Oasis includes three high-craft vector companions — **Line Pup** (`pup`), **Rocky** (`rocky`, five-limbed crystalline engineer), and **Joi** (`joi`, holographic companion) — that react live to Antigravity thinking, tool use, streaming, approval gates, errors, and completion on both the cross-platform Composer Stage (`vector:pup|rocky|joi`) and the optional native macOS floating desktop companion (`NSPanel`).
+
+- Run `agy-oasis pet status` to inspect current companion settings.
+- Run `agy-oasis pet on [pup|rocky|joi]` or `agy-oasis pet off` to toggle the floating desktop companion.
+- Run `agy-oasis pet character <pup|rocky|joi>`, `agy-oasis pet size <sm|md|lg>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, or `agy-oasis pet say "<text>"` to configure or trigger a speech bubble.
+- Configure everything visually inside **Modes → Desktop Robot & Companions**, including one-click **Sync to Composer Stage**.
+
 ## Themes
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.

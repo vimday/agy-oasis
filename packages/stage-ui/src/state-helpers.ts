@@ -77,6 +77,7 @@ export function applyConfigPatch(prev: OasisConfig, patch: OasisConfigPatch): Oa
     locale: patch.locale ? { ...prev.locale, ...patch.locale } : prev.locale,
     theme: nextTheme,
     sensory: patch.sensory ? { ...prev.sensory, ...patch.sensory } : prev.sensory,
+    desktopPet: patch.desktopPet ? { ...prev.desktopPet, ...patch.desktopPet } : prev.desktopPet,
     telemetry: patch.telemetry ? { ...prev.telemetry, ...patch.telemetry } : prev.telemetry,
     composer: patch.composer ? { ...prev.composer, ...patch.composer } : prev.composer,
     accounts: patch.accounts ? { ...prev.accounts, ...patch.accounts } : prev.accounts,

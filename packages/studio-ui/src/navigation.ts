@@ -16,6 +16,7 @@ interface Destination {
 
 const features = [
   { page: 'stage', key: 'oasis.atelier.pianoPlayground', aliases: ['melodyhop', '音符漫步', 'band', 'vibe band', '编程乐队', '乐队', 'pendulum', '单摆', '共振', 'chladni', '克拉尼', '沙图', 'cymatics', 'origami', '折纸', 'miura', 'caustic', '焦散', '光学焦散', 'prism', 'kintsugi', '金缮', 'gold', 'murmur', '椋鸟', 'flock', 'swifts', 'celestial', '星轨引力', '星轨', 'koi', '水墨锦鲤', '锦鲤', 'arcade', '霓虹街机', '街机', 'ferro', '磁流体', '示波器', 'duel', '群侠混战', '双人对决', 'cyberrun', 'runner', '跑酷', 'piano', 'keyboard', 'melody', '钢琴', '试奏', '曲目', ...Object.keys(MELODY_TRACK_KEYS)] },
+  { page: 'stage', key: 'oasis.pet.title', aliases: ['pet', 'robot', 'desktop pet', 'pup', 'rocky', 'joi', '桌宠', '机器人', '宠物', '线条小狗', '全息'] },
   { page: 'live', key: 'oasis.studio.attention', aliases: ['attention', 'waiting', '待处理', '等回复'] },
   { page: 'stats', key: 'oasis.postcard.open', aliases: ['focus card', 'postcard', 'png', '专注卡', '专注卡片'] },
   { page: 'atelier', key: 'oasis.theme.compare', aliases: ['compare', 'compare themes', 'theme compare', '主题对比', '对比配色', '对比'] },
@@ -28,8 +29,13 @@ export function matchFeature(query: string, t: (key: OasisMessageKey) => string)
 }
 
 function destination(page: Destination): Destination {
-  const feature = features.find((f) => f.page === page.id);
-  return feature ? { ...page, keywords: [page.keywords, ...feature.aliases].join(' '), terms: [...page.terms, feature.key] } : page;
+  const matched = features.filter((f) => f.page === page.id);
+  if (!matched.length) return page;
+  return {
+    ...page,
+    keywords: [page.keywords, ...matched.flatMap((f) => f.aliases)].join(' '),
+    terms: [...page.terms, ...matched.map((f) => f.key)],
+  };
 }
 
 // The host palette, full window and sidecar share these destinations and aliases.

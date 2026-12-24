@@ -39,9 +39,17 @@ export const HEAD_ANCHOR_HD: Readonly<Record<string, Record<'idle' | 'walk' | 'w
   voltchu: { idle: [57, 25, 0.92, 1], walk: [64, 29, 0.9, 1], working: [48, 28, 0.86, 1], reading: [38, 24, 0.92, -1] },
 });
 
+const VECTOR_HEAD_ANCHOR: Readonly<Record<'pup' | 'rocky', Record<'idle' | 'walk' | 'working' | 'reading', AnchorTuple>>> = Object.freeze({
+  pup: { idle: [50, 21, 0.92, 1], walk: [50, 19, 0.92, 1], working: [48, 22, 0.9, 1], reading: [55, 22, 0.9, -1] },
+  rocky: { idle: [50, 18, 0.88, 1], walk: [50, 17, 0.88, 1], working: [49, 19, 0.86, 1], reading: [54, 19, 0.86, -1] },
+});
+
 export function resolveCrownPose(speciesId: string, tier: SpriteTier, poseName: CompanionPose): CrownPose {
+  const sp = speciesId.startsWith('vector:') ? speciesId.slice(7) : speciesId;
+  if (sp === 'joi') return { hidden: true, x: 50, y: 12, rot: '0deg', wRatio: 0.3 };
   const hidden = poseName === 'sleep' || poseName === 'dragged';
-  const spMap = tier === 'hd' ? HEAD_ANCHOR_HD[speciesId] : undefined;
+  const vectorMap = sp === 'pup' || sp === 'rocky' ? VECTOR_HEAD_ANCHOR[sp] : undefined;
+  const spMap = vectorMap ?? (tier === 'hd' ? HEAD_ANCHOR_HD[sp] : undefined);
   const poseKey: 'idle' | 'walk' | 'working' | 'reading' =
     poseName === 'walk' || poseName === 'working' || poseName === 'reading' ? poseName : 'idle';
   const t: AnchorTuple = spMap ? spMap[poseKey] : [50, 11, 1.0, 1];

@@ -182,4 +182,137 @@ export const STAGE_STYLES = `
   .oasis-stage-transport { gap: 6px; grid-template-columns: minmax(0,1fr) fit-content(40%); }
   .oasis-btn.oasis-stage-listen { padding-inline: 9px; }
 }
+.oasis-pet-card { gap: 12px; scroll-margin-block: 18px; }
+.oasis-pet-float-toggle { font-weight: 500; color: var(--oasis-fg2); }
+.oasis-pet-hint {
+  margin: -4px 0 0; padding: 7px 10px; border-radius: var(--oasis-r-sm);
+  border: 1px solid var(--oasis-b1); background: color-mix(in srgb, var(--oasis-fg) 2.6%, var(--oasis-s0));
+  color: var(--oasis-fg3); font-size: 11px; line-height: 1.4;
+}
+.oasis-pet-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 13px 12px 12px; border-radius: var(--oasis-r-lg);
+  border: 1px solid var(--oasis-b1);
+  background: radial-gradient(ellipse 68% 72% at 50% 44%, color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 9%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--oasis-fg) 2%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+[data-oasis-scheme="dark"] .oasis-pet-stage {
+  background: radial-gradient(ellipse 68% 72% at 50% 44%, color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 14%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--oasis-s2) 48%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+.oasis-pet-quip {
+  position: relative; max-width: 100%; padding: 4px 12px; border-radius: 999px; margin-bottom: 2px;
+  border: 1px solid color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 28%, var(--oasis-b1));
+  background: var(--oasis-s1); color: var(--oasis-fg2);
+  font-size: 11.5px; font-weight: 500; line-height: 1.35; text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+.oasis-pet-quip::after {
+  content: ""; position: absolute; left: 50%; bottom: -4px; width: 7px; height: 7px;
+  transform: translateX(-50%) rotate(45deg); background: var(--oasis-s1);
+  border-right: 1px solid color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 28%, var(--oasis-b1));
+  border-bottom: 1px solid color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 28%, var(--oasis-b1));
+}
+.oasis-pet-specimen {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4px 18px 8px; border: 1px solid transparent; border-radius: var(--oasis-r-md);
+  background: transparent; cursor: pointer; user-select: none;
+  transition: transform 140ms var(--oasis-ease);
+}
+.oasis-pet-specimen:hover { transform: translateY(-2px); }
+.oasis-pet-specimen:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); border-color: var(--oasis-accent); }
+.oasis-pet-specimen img {
+  position: relative; z-index: 1; display: block; width: 78px; height: 78px;
+  transform-origin: center bottom;
+}
+.oasis-pet-specimen[data-hop="1"] img { animation: oasis-pet-hop 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+.oasis-pet-plinth {
+  width: 96px; height: 1px; margin-top: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--oasis-b2) 24%, var(--oasis-b2) 76%, transparent 100%);
+  position: relative;
+}
+.oasis-pet-plinth::before {
+  content: ""; position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
+  width: 44px; height: 7px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.18) 0%, transparent 72%);
+  transition: transform 180ms var(--oasis-ease), opacity 180ms var(--oasis-ease);
+}
+[data-oasis-scheme="dark"] .oasis-pet-plinth::before {
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.48) 0%, transparent 72%);
+}
+.oasis-pet-specimen[data-hop="1"] .oasis-pet-plinth::before { transform: translateX(-50%) scaleX(0.74); opacity: 0.55; }
+@keyframes oasis-pet-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  22% { transform: translateY(2px) scale(1.06, 0.94); }
+  52% { transform: translateY(-13px) scale(0.96, 1.05); }
+  80% { transform: translateY(1px) scale(1.03, 0.97); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.oasis-pet-moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.oasis-pet-moods button {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 24px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--oasis-b1); background: var(--oasis-s1); color: var(--oasis-fg3);
+  font: 500 11px/1.2 var(--oasis-font); cursor: pointer; white-space: nowrap;
+  transition: border-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
+}
+.oasis-pet-moods button:hover { color: var(--oasis-fg); border-color: var(--oasis-b2); }
+.oasis-pet-moods button[data-active="true"] {
+  color: var(--oasis-fg); font-weight: 600;
+  border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 45%, var(--oasis-b1));
+  background: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 11%, var(--oasis-s1));
+}
+.oasis-pet-moods button:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); }
+.oasis-pet-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--oasis-fg3); }
+.oasis-pet-dot[data-mood="working"] { background: var(--oasis-accent); }
+.oasis-pet-dot[data-mood="reading"] { background: var(--oasis-week); }
+.oasis-pet-dot[data-mood="waiting"] { background: var(--oasis-warn); }
+.oasis-pet-dot[data-mood="complete"] { background: var(--oasis-ok); }
+.oasis-pet-dot[data-mood="error"] { background: var(--oasis-err); }
+.oasis-pet-dot[data-mood="sleep"] { opacity: 0.5; }
+.oasis-pet-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.oasis-pet-choice {
+  position: relative; align-items: center; justify-content: center; gap: 4px;
+  padding: 11px 6px 9px; text-align: center; border-radius: 11px; min-width: 0;
+  background: color-mix(in srgb, var(--oasis-fg) 2.6%, transparent); border-color: var(--oasis-b1);
+}
+.oasis-pet-choice::before {
+  content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%;
+  background: color-mix(in srgb, var(--oasis-fg) 14%, transparent);
+  transition: background-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
+}
+.oasis-pet-choice[data-active="true"] {
+  border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 52%, transparent);
+  background: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 9%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 28%, transparent);
+}
+.oasis-pet-choice[data-active="true"]::before {
+  background: var(--pet-accent, var(--oasis-accent));
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 24%, transparent);
+}
+.oasis-pet-choice img { display: block; width: 44px; height: 44px; }
+.oasis-pet-name { font-size: 12px; font-weight: 600; color: var(--oasis-fg); line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oasis-pet-sub { font-size: 10.5px; font-weight: 400; color: var(--oasis-fg3); line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oasis-pet-sync {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  padding: 8px 10px; border-radius: var(--oasis-r-md);
+  border: 1px solid var(--oasis-b1); background: color-mix(in srgb, var(--oasis-fg) 2.2%, var(--oasis-s0));
+}
+.oasis-pet-sync-meta { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1 1 140px; font-size: 12px; color: var(--oasis-fg3); }
+.oasis-pet-sync-meta strong { font-weight: 600; color: var(--oasis-fg); white-space: nowrap; }
+.oasis-pet-sync-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.oasis-pet-controls { gap: 11px; }
+.oasis-pet-controls-grid { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; }
+.oasis-pet-field { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
+.oasis-pet-field .oasis-seg { width: fit-content; max-width: 100%; }
+.oasis-pet-field .oasis-seg button { flex: 0 1 auto; min-width: 0; padding-inline: 11px; font-size: 11.5px; }
+@container oasis-stage (max-width: 480px) {
+  .oasis-pet-controls-grid { display: grid; grid-template-columns: 1fr; }
+  .oasis-pet-field .oasis-seg { width: 100%; }
+  .oasis-pet-field .oasis-seg button { flex: 1 0 auto; padding-inline: 8px; }
+  .oasis-pet-choice { padding: 9px 4px 8px; }
+  .oasis-pet-sync button { width: 100%; }
+}
 `;

@@ -475,7 +475,7 @@ private func writeAll(fd: Int32, data: Data) {
     }
 }
 
-private func writeStdoutLine(_ obj: [String: Any]) {
+func writeStdoutLine(_ obj: [String: Any]) {
     let data = encodeJSONLine(obj)
     stdoutLock.lock(); writeAll(fd: STDOUT_FILENO, data: data); stdoutLock.unlock()
 }
@@ -518,8 +518,15 @@ private func readLines(fd: Int32, onLine: (Data) -> Void) {
 private func shutdownCompanion(udsServer: UnixCommandServer?) -> Never {
     NativePianoSampler.shared.stopImmediate()
     udsServer?.stop()
-    if Thread.isMainThread { OasisRelayPanel.shared.hideAndRelease() }
-    else { DispatchQueue.main.sync { OasisRelayPanel.shared.hideAndRelease() } }
+    if Thread.isMainThread {
+        OasisRelayPanel.shared.hideAndRelease()
+        OasisDesktopPetPanel.shared.hideAndRelease()
+    } else {
+        DispatchQueue.main.sync {
+            OasisRelayPanel.shared.hideAndRelease()
+            OasisDesktopPetPanel.shared.hideAndRelease()
+        }
+    }
     exit(0)
 }
 
@@ -576,6 +583,13 @@ private func handleCommandLine(_ line: Data, udsServer: UnixCommandServer?) -> [
         )
         DispatchQueue.main.async { OasisRelayPanel.shared.apply(next) }
         reply["visible"] = next.visible
+    case "pet.update":
+        reply["visible"] = OasisDesktopPetPanel.shared.handleUpdateCommand(obj)
+    case "pet.event":
+        reply["handled"] = OasisDesktopPetPanel.shared.handleEventCommand(obj)
+    case "pet.hide":
+        OasisDesktopPetPanel.shared.handleHideCommand()
+        reply["visible"] = false
     case "quit":
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(20)) {
             shutdownCompanion(udsServer: udsServer)
@@ -660,39 +674,51 @@ private func parseSocketArg() -> String? {
     return nil
 }
 
-signal(SIGPIPE, SIG_IGN)
+@main
+enum OasisAudioCompanionMain {
+    private static var udsServer: UnixCommandServer?
+    private static var sigIntSource: DispatchSourceSignal?
+    private static var sigTermSource: DispatchSourceSignal?
 
-if CommandLine.arguments.contains("--probe") {
-    var out: [String: Any] = [
-        "ok": true, "version": companionVersion,
-        "soundBankAvailable": NativePianoSampler.shared.canLoadSystemGrandPianoSoundBank(),
-    ]
-    out.merge(queryScreenMirrorDict()) { _, new in new }
-    writeStdoutLine(out)
-    exit(0)
-}
+    static func main() {
+        signal(SIGPIPE, SIG_IGN)
 
-var udsServer: UnixCommandServer? = nil
-if let sockPath = parseSocketArg() {
-    let srv = UnixCommandServer(path: sockPath)
-    if srv.start() { udsServer = srv }
-}
-
-signal(SIGINT, SIG_IGN); signal(SIGTERM, SIG_IGN)
-let sigIntSource = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-sigIntSource.setEventHandler { shutdownCompanion(udsServer: udsServer) }; sigIntSource.resume()
-let sigTermSource = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-sigTermSource.setEventHandler { shutdownCompanion(udsServer: udsServer) }; sigTermSource.resume()
-
-if !CommandLine.arguments.contains("--no-stdin") {
-    DispatchQueue.global(qos: .userInitiated).async {
-        readLines(fd: STDIN_FILENO) { line in
-            writeStdoutLine(handleCommandLine(line, udsServer: udsServer))
+        if CommandLine.arguments.contains("--probe") {
+            var out: [String: Any] = [
+                "ok": true, "version": companionVersion,
+                "soundBankAvailable": NativePianoSampler.shared.canLoadSystemGrandPianoSoundBank(),
+            ]
+            out.merge(queryScreenMirrorDict()) { _, new in new }
+            writeStdoutLine(out)
+            exit(0)
         }
-        shutdownCompanion(udsServer: udsServer)
+
+        if let sockPath = parseSocketArg() {
+            let srv = UnixCommandServer(path: sockPath)
+            if srv.start() { udsServer = srv }
+        }
+        let activeUds = udsServer
+
+        signal(SIGINT, SIG_IGN); signal(SIGTERM, SIG_IGN)
+        let intSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+        intSrc.setEventHandler { shutdownCompanion(udsServer: activeUds) }; intSrc.resume()
+        sigIntSource = intSrc
+
+        let termSrc = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        termSrc.setEventHandler { shutdownCompanion(udsServer: activeUds) }; termSrc.resume()
+        sigTermSource = termSrc
+
+        if !CommandLine.arguments.contains("--no-stdin") {
+            DispatchQueue.global(qos: .userInitiated).async {
+                readLines(fd: STDIN_FILENO) { line in
+                    writeStdoutLine(handleCommandLine(line, udsServer: activeUds))
+                }
+                shutdownCompanion(udsServer: activeUds)
+            }
+        }
+
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.run()
     }
 }
-
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-app.run()

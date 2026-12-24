@@ -13,6 +13,7 @@ import { createPowerServices, type CredentialVault } from '@agy-oasis/power-serv
 import { ExchangeRateCache, FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 import { NativeAudioCompanionBridge } from './audio-bridge.js';
+import { createDesktopPetSync, type DesktopPetSync } from './desktop-pet-sync.js';
 import { buildDaemonDiagnosticsGauges, DiagnosticsRing } from './diagnostics-ring.js';
 import { isSessionActive } from './session-state.js';
 import { HookReceiver, moodForOrbMode } from './hook-receiver.js';
@@ -94,11 +95,14 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);
   const companionBin = [join(baseDir, '../../bin/OasisAudioCompanion'), join(baseDir, '../../../native/audio-macos/dist/OasisAudioCompanion')].find((p) => existsSync(p));
+  let desktopPetSync: DesktopPetSync | null = null;
   const audioBridge = new NativeAudioCompanionBridge({
     binaryPath: companionBin,
+    onEvent: (evt) => desktopPetSync?.handleAction(evt),
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
-  audioBridge.syncPlayback(settings.getConfig().sensory);
+  const initCfg = settings.getConfig();
+  audioBridge.syncPlayback(initCfg.sensory); audioBridge.setPetEnabled(initCfg.desktopPet.enabled);
   const htmlJail = new LocalHtmlPreviewJail(), officeHandles = new Map<string, OfficePreviewHandle>(), hubActiveCascades = new Map<string, string | null>();
   let hostAppearance: HostAppearanceReport | null = null, hostAppearanceKey = '', currentMood = 'idle', closing = false;
   let clientWorkspaceRoots: string[] = [], recentOfficeFiles: string[] = [];
@@ -171,10 +175,11 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   settings.onChange((cfg) => {
     if (closing) return;
-    focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes); audioBridge.syncPlayback(cfg.sensory);
+    focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes);
+    audioBridge.syncPlayback(cfg.sensory); audioBridge.setPetEnabled(cfg.desktopPet.enabled);
     if (sseHub.size) broadcastDiff({ ...buildStudioModePatch(cfg, audioBridge), ...buildStudioThemePatch(cfg, paths) });
     if (cfg.telemetry.enabled && cfg.telemetry.marketTickerEnabled && marketBridge.getLatest().items.length === 0) void marketBridge.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
-    scheduleBroadcastStage('settings');
+    scheduleBroadcastStage('settings'); desktopPetSync?.sync('settings');
   });
 
   const dispatchMood = (mood: string, caption?: string): void => {
@@ -188,14 +193,20 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     onEvent: (rec) => {
       if (settings.getConfig().telemetry.focusChronometer) focusChronometer.recordHookActivity({ conversationId: rec.session.conversationId, toolExecuted: rec.envelope.hookEventName === 'PostToolUse', nowMs: rec.envelope.tsMs });
       dispatchMood(moodForOrbMode(rec.session.orbMode), rec.session.lastToolName ?? undefined);
+      desktopPetSync?.onHookEvent(rec);
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
     },
     onBatchDrained: (_count, last) => {
       if (last && settings.getConfig().telemetry.enabled) dispatchMood(moodForOrbMode(last.session.orbMode), last.session.lastToolName ?? undefined);
+      if (last) desktopPetSync?.onHookEvent(last);
       scheduleBroadcastDiff();
       scheduleBroadcastStage();
     },
+  });
+  desktopPetSync = createDesktopPetSync({
+    settings, audioBridge, hookReceiver, aggregator, getHostAppearance: () => hostAppearance, env,
+    onDiagnostics: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
 
   const getDiagnosticsGauges = () => buildDaemonDiagnosticsGauges({
@@ -217,7 +228,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
       if (key === hostAppearanceKey) return;
-      hostAppearanceKey = key; hostAppearance = next; scheduleBroadcastDiff();
+      hostAppearanceKey = key; hostAppearance = next; scheduleBroadcastDiff(); desktopPetSync?.sync('appearance');
     },
     onStudioOpen: (targetId, route, section) => openNativeOasisPage(targetManager, targetId, route, hubActiveCascades, section, diagnostics),
   });
@@ -253,7 +264,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     });
     await hookReceiver.close();
     if (targetManager) { await targetManager.teardownAll().catch(() => {}); targetManager = null; }
-    await stopped; audioBridge.close(); await power.dispose().catch(() => {});
+    await stopped; desktopPetSync?.close(); audioBridge.close(); await power.dispose().catch(() => {});
     if (serverInfo) removeServerInfo(paths, process.pid, serverInfo);
     try { db.checkpoint('TRUNCATE'); } finally { db.close(); }
   }
@@ -315,14 +326,16 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     bgTimer = startDaemonBackgroundLoops({
       settings, power, aggregator, focusChronometer, quotaService, fxCache, marketBridge, safetyMonitor, audioBridge, diagnostics,
       isClosing: () => closing, onUsageSync: () => { runUsageFolderSync({ db, paths, power, settings }); },
-      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); } },
+      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); desktopPetSync?.sync('telemetry'); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
+      onMirrorChange: () => { if (checkStillOwner()) desktopPetSync?.sync('mirror'); },
     });
     walTimer = startDaemonMaintenanceLoop({
       db, env, settings, updateService, diagnostics, isClosing: () => closing,
       onRestartForUpgrade: () => { void close().finally(() => process.exit(0)); },
     });
   }
+  if (settings.getConfig().desktopPet.enabled) desktopPetSync.sync('settings');
   diagnostics.record('info', 'daemon', 'DAEMON_READY', `Sidecar listening on 127.0.0.1:${serverInfo.port}`);
   return { server, info: serverInfo, db, settings, packs, rulesEngine, rpcRegistry, hookReceiver, toolExecutor, audioBridge, diagnostics, buildSnapshot, broadcastDiff, close };
 }

@@ -1,4 +1,5 @@
 import { BUILTIN_COMPANION_IDS, buildBuiltinCompanionSvg } from './builtin-companions.js';
+import { buildVectorCompanionSvg, isVectorCompanionId } from './vector-companions.js';
 import type { DotMatrixChannel } from './dot-matrix-screen.js';
 import { isExtraStageMode } from './interactive-stages.js';
 import { buildCrownSvgElement, buildInstrumentSvg, buildMilestonePropSvg } from './living-stage-archetypes.js';
@@ -75,6 +76,7 @@ export const LIVING_STAGE_CSS = `
 .oasis-ls-visual::after{content:'';position:absolute;left:50%;bottom:-1px;width:62%;height:4px;transform:translateX(-50%);border-radius:999px;background:radial-gradient(ellipse at center,rgba(0,0,0,.22) 0%,transparent 72%);pointer-events:none}
 .oasis-ls-sprite{display:block;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18));transition:transform .16s ease}
 .oasis-ls-stage[data-pixelated="1"] .oasis-ls-sprite{image-rendering:pixelated;image-rendering:crisp-edges}
+.oasis-ls-actor[data-vector="1"] .oasis-ls-sprite{image-rendering:auto}
 .oasis-ls-actor:hover .oasis-ls-sprite{transform:scale(1.06,0.96) translateY(-1px)}
 .oasis-ls-crown{position:absolute;left:var(--ax,50%);top:var(--ay,10%);z-index:4;pointer-events:none;line-height:0;transform:translate(-50%,-76%) rotate(var(--arot,0deg))}
 .oasis-ls-crown[data-hidden="1"]{opacity:0}
@@ -108,11 +110,9 @@ function statusToOrbMode(s: LivingStageState): ProgressOrbMode {
   return 'idle';
 }
 
-export function resolveCompanionSpeciesId(
-  activeEntityPackId: string | null | undefined,
-  fallbackSpecies = 'nyx',
-): string {
+export function resolveCompanionSpeciesId(activeEntityPackId: string | null | undefined, fallbackSpecies = 'nyx'): string {
   const raw = (activeEntityPackId || '').trim();
+  if (raw.startsWith('vector:')) return raw.slice(7) || fallbackSpecies;
   if (raw.startsWith('builtin:')) return raw.slice(8) || fallbackSpecies;
   if (raw.startsWith('prismpet-')) return raw.slice(9) || fallbackSpecies;
   return fallbackSpecies || 'nyx';
@@ -128,7 +128,7 @@ function resolveEntityPackSpriteUri(
   if (!map) return '';
   const stripped = id.replace(/^(?:builtin:|prismpet-)/, '');
   let set = map[id] ?? map[stripped];
-  if (!set && idx === 0 && pack.id !== 'builtin-oasis-pixel32') {
+  if (!set && idx === 0 && pack.id !== 'builtin-oasis-pixel32' && !isVectorCompanionId(id)) {
     const keys = Object.keys(map);
     if (keys.length === 1) set = map[keys[0]];
   }
@@ -158,12 +158,9 @@ export function renderActorContents(
   const spriteUri = resolveEntityPackSpriteUri(s.entityPack, id, pose, idx);
   const wantCompanion = s.entityMode === 'companion' || s.entityMode === 'hybrid';
   const usePackSprite = wantCompanion && Boolean(spriteUri);
-  const useMiniOrb =
-    idx === 0 &&
-    !usePackSprite &&
-    s.instrumentArchetype === 'progress-orb' &&
-    (s.entityMode === 'instrument' || (s.entityMode === 'hybrid' && !BUILTIN_COMPANION_IDS.includes(id as typeof BUILTIN_COMPANION_IDS[number]))) &&
-    Boolean(miniOrb);
+  const vectorId = wantCompanion && !usePackSprite && isVectorCompanionId(id) ? id : null;
+  const knownCompanion = Boolean(vectorId) || BUILTIN_COMPANION_IDS.includes(id as typeof BUILTIN_COMPANION_IDS[number]);
+  const useMiniOrb = idx === 0 && !usePackSprite && s.instrumentArchetype === 'progress-orb' && (s.entityMode === 'instrument' || (s.entityMode === 'hybrid' && !knownCompanion)) && Boolean(miniOrb);
 
   const milestone: MilestoneAccessoryId =
     idx === 0 && !s.muted && stageWidth >= 480 ? resolveMilestoneTier(s.dailyPrompts, Boolean(s.isLateNight)) : 'none';
@@ -180,6 +177,7 @@ export function renderActorContents(
       miniOrb.engine.setSize(px);
     }
     miniOrb.engine.setMode(statusToOrbMode(s), { isDark: s.isDark, accentRgb: s.accentRgb });
+    actor.removeAttribute('data-vector');
     actor.setAttribute('data-render-sig', renderSig);
   } else {
     if (actor.getAttribute('data-render-sig') === renderSig) return;
@@ -189,7 +187,12 @@ export function renderActorContents(
       miniOrb.attached = false;
     }
     visualHost.replaceChildren();
-    if (usePackSprite && spriteUri) {
+    if (vectorId) actor.setAttribute('data-vector', '1'); else actor.removeAttribute('data-vector');
+    if (vectorId) {
+      const svg = buildVectorCompanionSvg(doc, { id: vectorId, mood: pose === 'sleep' ? 'sleep' : s.status, pose, sizePx: px, isDark: s.isDark, accentHex: s.accentHex, gazeX, blinking });
+      svg.setAttribute('class', 'oasis-ls-sprite');
+      visualHost.appendChild(svg);
+    } else if (usePackSprite && spriteUri) {
       const img = doc.createElement('img');
       img.className = 'oasis-ls-sprite';
       img.src = spriteUri; img.alt = id; img.draggable = false;

@@ -1,8 +1,9 @@
 import { sceneHelp } from './scene-guide.js';
 import { generateCompletion, type CompletionShell } from './completion.js';
 import {
-  DataSourceKindSchema, LocaleCodeSchema, OASIS_PROTOCOL_VERSION, PianoMelodyLoopModeSchema, PianoMelodyTrackSchema,
-  PianoModeSchema, PianoTypingModeSchema, ScenePresetSchema, ThemePresetIdSchema,
+  DataSourceKindSchema, DESKTOP_PET_CHARACTERS, DESKTOP_PET_SIZES, LocaleCodeSchema, OASIS_PROTOCOL_VERSION,
+  PianoMelodyLoopModeSchema, PianoMelodyTrackSchema, PianoModeSchema, PianoTypingModeSchema, ScenePresetSchema,
+  ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 
 export interface Command {
@@ -71,6 +72,21 @@ const commands: Record<string, Command> = {
       '             ' + PianoMelodyTrackSchema.options.slice(5).join(', '),
       '',
       'Selecting a track switches typing to melody mode.',
+    ].join('\n'),
+  },
+  pet: {
+    group: 'Customize',
+    description: 'Configure the floating desktop pet or vector companion',
+    argument: 'action',
+    choices: ['status', 'on', 'off', ...DESKTOP_PET_CHARACTERS],
+    flags: ['--size', '--anchor', '--in-app', '--json'],
+    synopsis: '[--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
+    details: [
+      'Actions      status, on, off, ' + DESKTOP_PET_CHARACTERS.join(', '),
+      'Sizes        ' + DESKTOP_PET_SIZES.join(', '),
+      'Anchors      bottomRight, bottomLeft, topRight',
+      '',
+      'Pass --in-app to activate the companion on the Composer Stage.',
     ].join('\n'),
   },
   theme: {

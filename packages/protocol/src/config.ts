@@ -4,6 +4,9 @@ import {
   AiProtocolSchema,
   BorderBeamPaletteSchema,
   CurrencyCodeSchema,
+  DesktopPetAnchorSchema,
+  DesktopPetCharacterSchema,
+  DesktopPetSizeSchema,
   EntityModeSchema,
   HarmonicScaleSchema,
   InstrumentArchetypeSchema,
@@ -210,12 +213,27 @@ export const UpdatesConfigSchema = z.object({
 });
 export type UpdatesConfig = z.infer<typeof UpdatesConfigSchema>;
 
+export const DesktopPetConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  character: DesktopPetCharacterSchema.default('pup'),
+  size: DesktopPetSizeSchema.default('md'),
+  anchor: DesktopPetAnchorSchema.default('bottomRight'),
+  x: z.number().finite().nullable().default(null),
+  y: z.number().finite().nullable().default(null),
+  alwaysOnTop: z.boolean().default(true),
+  autoHideOnMirror: z.boolean().default(true),
+  showSpeechBubble: z.boolean().default(true),
+  clickSound: z.boolean().default(true),
+});
+export type DesktopPetConfig = z.infer<typeof DesktopPetConfigSchema>;
+
 export const OasisConfigSchema = z.object({
   version: z.literal(2).default(2),
   scene: ScenePresetSchema.default('studio'),
   locale: LocaleConfigSchema.default({}),
   theme: ThemeConfigSchema.default({}),
   sensory: SensoryConfigSchema.default({}),
+  desktopPet: DesktopPetConfigSchema.default({}),
   telemetry: TelemetryConfigSchema.default({}),
   composer: ComposerConfigSchema.default({}),
   accounts: AccountsConfigSchema.default({}),
@@ -239,6 +257,7 @@ export const OasisConfigPatchSchema = z.object({
     })
     .optional(),
   sensory: SensoryConfigSchema.partial().optional(),
+  desktopPet: DesktopPetConfigSchema.partial().optional(),
   telemetry: TelemetryConfigSchema.partial().optional(),
   composer: ComposerConfigSchema.partial().optional(),
   accounts: AccountsConfigSchema.partial().optional(),

@@ -5,6 +5,7 @@ export {
   cmdInstallScript,
   cmdJournal,
   cmdPacks,
+  cmdPet,
   cmdRelaunch,
   cmdScene,
   cmdStatus,

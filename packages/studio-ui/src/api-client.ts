@@ -39,6 +39,12 @@ export function createDefaultSnapshot(): StudioSnapshot {
       activeEntityPackId: null, borderBeam: false, perimeterRing: true,
       desktopRelay: false, nativeAudioAvailable: false, screenMirrored: false,
     },
+    desktopPet: {
+      enabled: false, character: 'pup', size: 'md', anchor: 'bottomRight',
+      x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
+      showSpeechBubble: true, clickSound: true,
+    },
+    desktopPetAvailable: false,
     prismpetDefaultDir: null,
     sessions: [],
     quota: {

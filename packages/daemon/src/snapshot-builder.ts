@@ -46,11 +46,13 @@ export function mapVoice(engine: string): AcousticVoice {
 // Send a committed mode and its sound/effect settings together without reading usage tables.
 export function buildStudioModePatch(
   cfg: OasisConfig, audioBridge?: NativeAudioCompanionBridge,
-): Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory'> {
+): Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory' | 'desktopPet' | 'desktopPetAvailable'> {
   return {
     scene: cfg.scene,
     muted: cfg.sensory.muted,
     voice: mapVoice(cfg.sensory.acousticEngine),
+    desktopPet: cfg.desktopPet,
+    desktopPetAvailable: Boolean(audioBridge?.isAvailable()),
     sensory: {
       volume: cfg.sensory.volume,
       scale: cfg.sensory.harmonicScale,

@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks';
 import type { OasisMessageKey } from '@agy-oasis/i18n';
+import type { DesktopPetConfig } from '@agy-oasis/protocol/browser';
 import {
   BUILTIN_COMPANION_IDS,
   BUILTIN_COMPANION_META,
@@ -18,6 +19,7 @@ import type {
 import { IconMute, IconVolume } from './Icons.js';
 import { ScenePicker, modeAdjusted } from './ScenePicker.js';
 import { PianoPlayground } from './PianoPlayground.js';
+import { DesktopPetCard } from './DesktopPetCard.js';
 
 interface StageControlsTabProps {
   writes: ReturnType<typeof useStageWrites>;
@@ -73,7 +75,9 @@ export function StageControlsTab({ writes, isDark, t }: StageControlsTabProps) {
   const custom = showCompanions ? stageCompanions(snapshot.packs) : [];
   const current = sensory?.activeEntityPackId;
   const currentPack = custom.find((pack) => pack.id === current);
-  const builtinId = currentPack ? null : builtins.find((entry) => entry.id === current)?.id ?? 'builtin:nyx';
+  const isVectorActive = typeof current === 'string' && current.startsWith('vector:');
+  const builtinId = currentPack || isVectorActive ? null : builtins.find((entry) => entry.id === current)?.id ?? 'builtin:nyx';
+  const savePet = (patch: Partial<DesktopPetConfig>) => save({ desktopPet: patch });
   const suppressed = Boolean(sensory?.screenMirrored);
   const adjusted = modeAdjusted(snapshot);
   const muted = suppressed || snapshot.muted || snapshot.voice === 'off';
@@ -198,6 +202,7 @@ export function StageControlsTab({ writes, isDark, t }: StageControlsTabProps) {
           </div>
         </details>
       </section>
+      <DesktopPetCard snapshot={snapshot} isDark={isDark} onSensoryChange={save} onPetChange={savePet} t={t} />
       {!pianoFirst && piano}
     </div>
   );

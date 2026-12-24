@@ -1,4 +1,4 @@
-import type { MarketSnapshot, ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
+import type { DesktopPetConfig, MarketSnapshot, ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
 
 export type ScenePreset = 'zen' | 'studio' | 'stage';
 export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
@@ -283,6 +283,8 @@ export interface StudioSnapshot {
   market?: MarketSnapshot;
   activeOrbState: OrbState;
   sensory?: SensoryState;
+  desktopPet?: DesktopPetConfig;
+  desktopPetAvailable?: boolean;
   prismpetDefaultDir?: string | null;
   sessions: StudioSessionItem[];
   quota: QuotaSnapshot;

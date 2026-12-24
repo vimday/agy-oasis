@@ -12,6 +12,7 @@ import {
 
 function sample(state: string): StudioSnapshot {
   const s = createDefaultSnapshot();
+  s.desktopPetAvailable = true;
   s.theme = { ...s.theme, mode: 'light' };
   if (state === 'empty') return s;
   if (state === 'paused') return { ...s, telemetryEnabled: false, focusEnabled: false };
@@ -103,7 +104,14 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
       if (p.sync && typeof p.sync === 'object') { snapshot.sync = { ...snapshot.sync, ...(p.sync as Partial<StudioSnapshot['sync']>) }; handled = true; }
       if (p.ai && typeof p.ai === 'object') { snapshot.ai = { ...(snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' }), ...(p.ai as Partial<NonNullable<StudioSnapshot['ai']>>) }; handled = true; }
       if (p.translators && typeof p.translators === 'object') { snapshot.translators = { ...snapshot.translators, ...(p.translators as Partial<StudioSnapshot['translators']>) }; handled = true; }
-      if (!handled) Object.assign(snapshot, stageSnapshotPatch(snapshot, patch));
+      if (p.desktopPet && typeof p.desktopPet === 'object') {
+        const nextPet = stageSnapshotPatch(snapshot, { desktopPet: p.desktopPet as Partial<NonNullable<StudioSnapshot['desktopPet']>> });
+        if (nextPet.desktopPet) snapshot.desktopPet = nextPet.desktopPet;
+      }
+      if (!handled) {
+        const { desktopPet: _pet, ...rest } = p;
+        if (Object.keys(rest).length) Object.assign(snapshot, stageSnapshotPatch(snapshot, rest));
+      }
       publish();
     },
     setLanguage: async (language, translate) => {

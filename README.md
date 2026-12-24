@@ -84,6 +84,7 @@ Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset
   - **Session Ops**: Native conversation Fork, Edit & Resend modal, full Markdown export, `/compact` trigger, and unified `/` search across pages, themes, and sessions.
   - **Local Previews**: Workspace-jailed `.xlsx`, `.csv`, `.tsv`, `.docx`, and sandboxed local HTML preview right inside Antigravity.
   - **Connections & Orchestration**: OS-vaulted multi-account switching with quota auto-switch, HTTP `CONNECT` / `socks5` / `socks5h` streaming proxy, WebDAV & usage sync, AI assist (thinking/title translation, intent predictor, prompt enhancer), and External Workers (Codex, Claude Code, Custom API).
+  - **Desktop Robot & Pet Companions**: Three bespoke procedural companions — **Line Pup** (hand-drawn line puppy), **Rocky** (*Project Hail Mary* five-limbed crystalline engineer), and **Joi** (*Blade Runner 2049* holographic companion) — reacting live to Antigravity thinking, tool reads, approval gates, errors, and completions across both the cross-platform Composer Stage (`vector:pup|rocky|joi`) and an optional native macOS floating desktop companion (`NSPanel` with drag, snap, hover telemetry, click quips & `0%` idle sleep).
   - **Open Packs & Automation**: Hot-reloading `entity`, `sound`, `theme`, `scene`, and `rules` packs (including built-in pixel companions Nyx, Moss, Kanso, Lantern, Bonsai and reactive rules with cooldowns & quiet hours).
   - **In-Antigravity & CLI Self-Update**: SemVer 2.0 release engine supporting `Stable` / `Beta` channels, proxy routing, SHA-256 archive + per-file verification, atomic same-volume rollback, and automatic Sidecar restart directly inside **System Health → Version & Updates** or via `agy-oasis update`.
   - **Upgrade-Resilient Host Recovery**: If Antigravity updates and restarts without CDP flags, restore Oasis + your local proxy in one click from **System Health → Relaunch**, or enable persistent opt-in auto-recovery via **System Health → Auto-relaunch on update** / `agy-oasis relaunch auto-on` (works even when launched from Dock, Spotlight, or the app updater).
@@ -122,7 +123,7 @@ Antigravity App / agy CLI
   - **0 `any`** across all **459** TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene` (current max **349 LOC**).
   - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `< 1280 KB`, `studio-ui.js` `< 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **503 automated tests** (`503/503` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
+  - **507 automated tests** (`507/507` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
@@ -204,6 +205,7 @@ Run `agy-oasis --help` or `agy-oasis <command> --help` for full options (`--no-c
 | `agy-oasis tui [--once] [--no-color]` | Live terminal cockpit (`1`/`2`/`3` modes, `m` sound, `r` refresh, `q` quit) |
 | `agy-oasis scene [zen\|studio\|stage] [--json]` | View or apply workspace mode (`stage` enables sound) |
 | `agy-oasis piano [option] [--json]` | Pick a piece (`clair-de-lune`, `nocturne`, `antigravity`, …), visualizer, or `mute`/`unmute` |
+| `agy-oasis pet [status\|on\|off\|character\|size\|anchor\|say] [--json]` | Toggle the floating Desktop Robot (`pup`, `rocky`, `joi`), configure size/anchor, or trigger a quip |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off\|cli-sync\|cli-stop]` | Switch palettes, toggle host theming, or sync `agy` CLI themes |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | Analyze tokens, cache hit rate, estimated cost & period-over-period comparisons |
 | `agy-oasis journal [--days N] [--json]` | View local daily focus minutes, turns & streaks |
@@ -231,7 +233,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 503 automated tests
+npm test                   # Run all 507 automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```

@@ -125,6 +125,7 @@ export class OasisToolExecutor {
       pianoTypingMode: cfg.sensory.pianoTypingMode,
       pianoMelodyTrack: cfg.sensory.pianoMelodyTrack,
       pianoMelodyLoop: cfg.sensory.pianoMelodyLoop,
+      desktopPet: cfg.desktopPet,
       activeSessions,
       packCount: packs.length,
       focusEnabled, focusMinutes,

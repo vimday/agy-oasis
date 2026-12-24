@@ -11,13 +11,19 @@ export function canDismissNativePage(event: KeyboardEvent): boolean {
 
 // Stage settings are already available synchronously. The RPC supplies device
 // capabilities, not another copy of the previous scene while a write is in flight.
-function hostScene(ctx: StageRuntimeContext, base?: StudioSnapshot['sensory']): Required<Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory'>> {
+function hostScene(
+  ctx: StageRuntimeContext,
+  base?: StudioSnapshot['sensory'],
+  baseDesktopPetAvailable?: boolean,
+): Required<Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory'>> & Pick<StudioSnapshot, 'desktopPet' | 'desktopPetAvailable'> {
   const { config: cfg, isScreenMirrored } = ctx.getState();
   const { sensory } = cfg;
   return {
     scene: cfg.scene,
     muted: sensory.muted,
     voice: sensory.acousticEngine === 'native-grand' ? 'grand' : sensory.acousticEngine,
+    desktopPet: cfg.desktopPet,
+    desktopPetAvailable: baseDesktopPetAvailable ?? false,
     sensory: {
       ...base, nativeAudioAvailable: base?.nativeAudioAvailable ?? false,
       volume: sensory.volume, scale: sensory.harmonicScale, pianoMode: sensory.pianoMode,
@@ -61,7 +67,7 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
   const marketEnabled = cfg.telemetry.marketTickerEnabled !== false;
   return {
     ...base,
-    ...hostScene(ctx, base.sensory),
+    ...hostScene(ctx, base.sensory, base.desktopPetAvailable),
     telemetryEnabled: cfg.telemetry.enabled,
     focusEnabled: cfg.telemetry.enabled && cfg.telemetry.focusChronometer,
     currency: cfg.telemetry.currency,
@@ -99,11 +105,18 @@ export function resolveNativeSnapshot(
     ? (liveMarket && liveMarket.updatedAt >= (base.market?.updatedAt ?? 0) ? liveMarket : (base.market ?? { updatedAt: 0, items: [] }))
     : { updatedAt: 0, items: [] };
   const hostLang = base.hostAppearance?.lang ?? detectNativeHostLang(ctx.doc);
-  const live = hostScene(ctx, base.sensory);
+  const live = hostScene(ctx, base.sensory, base.desktopPetAvailable);
   const liveTheme = hostTheme(ctx, base.theme);
   const sameTheme = previous
     ? (Object.keys(liveTheme) as Array<keyof typeof liveTheme>).every((k) =>
         k === 'customCssThemes' ? previous.theme.customCssThemes === liveTheme.customCssThemes : previous.theme[k] === liveTheme[k])
+    : false;
+  const sameDesktopPet = previous
+    ? previous.desktopPetAvailable === live.desktopPetAvailable &&
+      Boolean(previous.desktopPet) === Boolean(live.desktopPet) &&
+      (!live.desktopPet || (Object.keys(live.desktopPet) as Array<keyof typeof live.desktopPet>).every(
+        (k) => previous.desktopPet?.[k] === live.desktopPet?.[k],
+      ))
     : false;
   const sameSymbols = previous
     ? (previous.marketTickerSymbols?.length ?? 0) === marketTickerSymbols.length &&
@@ -112,7 +125,7 @@ export function resolveNativeSnapshot(
   const sameMarket = previous
     ? (previous.market?.updatedAt ?? 0) === market.updatedAt && (previous.market?.items?.length ?? 0) === market.items.length
     : false;
-  if (previous && sameTheme && sameSymbols && sameMarket && previous.hostAppearance?.isDark === isDark && previous.hostAppearance?.lang === hostLang &&
+  if (previous && sameTheme && sameDesktopPet && sameSymbols && sameMarket && previous.hostAppearance?.isDark === isDark && previous.hostAppearance?.lang === hostLang &&
       previous.telemetryEnabled === telemetryEnabled && previous.focusEnabled === focusEnabled &&
       previous.currency === currency && previous.language === language && previous.translateHostUi === translateHostUi &&
       previous.hudShowCache === hudShowCache && previous.hudShowExportMd === hudShowExportMd &&

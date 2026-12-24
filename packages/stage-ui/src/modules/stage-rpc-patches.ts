@@ -108,6 +108,9 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
     };
   }
   if (body.sync && typeof body.sync === 'object') out.sync = body.sync;
+  if (body.desktopPet && typeof body.desktopPet === 'object' && !Array.isArray(body.desktopPet)) {
+    out.desktopPet = body.desktopPet;
+  }
   if (
     body.updateChannel === 'stable' ||
     body.updateChannel === 'beta' ||

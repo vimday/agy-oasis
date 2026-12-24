@@ -8,6 +8,8 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
+PET_SRC="${SCRIPT_DIR}/OasisDesktopPet.swift"
+PET_RENDER_SRC="${SCRIPT_DIR}/OasisDesktopPetRenderers.swift"
 DIST_DIR="${SCRIPT_DIR}/dist"
 BIN="${DIST_DIR}/OasisAudioCompanion"
 
@@ -27,12 +29,14 @@ build_one() {
     -framework CoreGraphics \
     -framework Foundation \
     "${SRC}" \
+    "${PET_SRC}" \
+    "${PET_RENDER_SRC}" \
     -o "${out}"
 }
 if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then
   TMP_ARM="${DIST_DIR}/.audio-arm64"
   TMP_X86="${DIST_DIR}/.audio-x86_64"
-  echo "[audio-macos] Compiling universal OasisAudioCompanion.swift (arm64 + x86_64)..."
+  echo "[audio-macos] Compiling universal OasisAudioCompanion + OasisDesktopPet (arm64 + x86_64)..."
   if build_one arm64 "${TMP_ARM}" 2>/dev/null && build_one x86_64 "${TMP_X86}" 2>/dev/null; then
     lipo -create "${TMP_ARM}" "${TMP_X86}" -output "${BIN}"
     rm -f "${TMP_ARM}" "${TMP_X86}"
@@ -120,6 +124,44 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
     r3 = send_cmd({"id": "relay-4", "cmd": "relay", "visible": False, "mood": "idle", "label": "Oasis", "ctxPct": 24})
     assert r3["ok"] is True and r3["cmd"] == "relay" and r3["id"] == "relay-4" and r3["visible"] is False
 
+    # Headless desktop pet protocol checks (must remain lazy-allocated with zero unsolicited events)
+    r_pet_off = send_cmd({
+        "id": "pet-off-1",
+        "cmd": "pet.update",
+        "visible": False,
+        "character": "pup",
+        "size": "md",
+        "mood": "idle",
+        "locale": "en",
+    })
+    assert r_pet_off == {"cmd": "pet.update", "id": "pet-off-1", "ok": True, "visible": False}, r_pet_off
+
+    r_pet_mirror = send_cmd({
+        "id": "pet-mirror-2",
+        "cmd": "pet.update",
+        "visible": True,
+        "mirrored": True,
+        "autoHideOnMirror": True,
+        "character": "rocky",
+        "size": "lg",
+        "mood": "working",
+        "tps": 142,
+        "ctxPct": 42,
+    })
+    assert r_pet_mirror == {"cmd": "pet.update", "id": "pet-mirror-2", "ok": True, "visible": False}, r_pet_mirror
+
+    r_pet_ev = send_cmd({
+        "id": "pet-ev-3",
+        "cmd": "pet.event",
+        "kind": "poke",
+        "quip": "Amaze!",
+        "durationMs": 2500,
+    })
+    assert r_pet_ev == {"cmd": "pet.event", "handled": False, "id": "pet-ev-3", "ok": True}, r_pet_ev
+
+    r_pet_hide = send_cmd({"id": "pet-hide-4", "cmd": "pet.hide"})
+    assert r_pet_hide == {"cmd": "pet.hide", "id": "pet-hide-4", "ok": True, "visible": False}, r_pet_hide
+
     r_notify = send_cmd({"id": "notify-5", "cmd": "notify", "title": "Oasis", "body": "Smoke check", "sound": "none"})
     assert r_notify["ok"] is True and r_notify["cmd"] == "notify" and r_notify["id"] == "notify-5"
 
@@ -158,6 +200,10 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             cli.sendall((b"x" * 70000) + b'\n{"id":"uds-after-oversize","cmd":"ping"}\n')
             after_resp = json.loads(cli.recv(4096).decode("utf-8"))
             assert after_resp["ok"] is True and after_resp["id"] == "uds-after-oversize" and after_resp["cmd"] == "ping"
+        elif trial == 1:
+            cli.sendall(b'{"id":"uds-pet-hide","cmd":"pet.hide"}\n')
+            pet_uds_resp = json.loads(cli.recv(4096).decode("utf-8"))
+            assert pet_uds_resp == {"cmd": "pet.hide", "id": "uds-pet-hide", "ok": True, "visible": False}, pet_uds_resp
         cli.close()
 
     # 4. Graceful exit on stdin EOF

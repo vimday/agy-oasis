@@ -195,6 +195,7 @@ export class SettingsStore {
       locale: mergeSection(current.locale, patch.locale),
       theme: nextTheme,
       sensory: mergeSection(current.sensory, patch.sensory),
+      desktopPet: mergeSection(current.desktopPet, patch.desktopPet),
       telemetry: mergeSection(current.telemetry, patch.telemetry),
       composer: mergeSection(current.composer, patch.composer),
       accounts: mergeSection(current.accounts, patch.accounts),

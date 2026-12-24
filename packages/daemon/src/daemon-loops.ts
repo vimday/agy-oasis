@@ -24,6 +24,7 @@ export interface BackgroundLoopDeps {
   diagnostics?: DiagnosticsRing;
   onTick: () => void;
   onStageOnly: () => void;
+  onMirrorChange?: (mirrored: boolean) => void;
   onUsageSync?: () => void;
   isClosing?: () => boolean;
 }
@@ -54,7 +55,11 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       .then((p) => {
         if (deps.isClosing?.() || !p.ok) return;
         // The voice picker opts into native audio. Probing only updates availability.
-        lastMirrored = deps.audioBridge.isScreenMirrored();
+        const mirrored = deps.audioBridge.isScreenMirrored();
+        if (mirrored !== lastMirrored) {
+          lastMirrored = mirrored;
+          deps.onMirrorChange?.(mirrored);
+        }
         deps.onTick();
       })
       .catch((err) => {
@@ -63,7 +68,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   }
 
   const timer = setInterval(() => {
-    const { telemetry, accounts, sync: syncCfg, sensory } = deps.settings.getConfig();
+    const { telemetry, accounts, sync: syncCfg, sensory, desktopPet } = deps.settings.getConfig();
     if (telemetry.enabled) {
       try {
         deps.aggregator.scanIncremental({ sources: telemetry });
@@ -128,13 +133,14 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       lastUsageSyncAtMs = Date.now();
       try { deps.onUsageSync(); } catch {}
     }
-    if (deps.audioBridge.isAvailable() && sensory.autoMuteOnMirror) {
+    if (deps.audioBridge.isAvailable() && (sensory.autoMuteOnMirror || desktopPet.autoHideOnMirror)) {
       void deps.audioBridge
         .queryScreenMirrorStatus()
         .then(() => {
           const mirrored = deps.audioBridge.isScreenMirrored();
           if (mirrored !== lastMirrored && !deps.isClosing?.()) {
             lastMirrored = mirrored;
+            deps.onMirrorChange?.(mirrored);
             deps.onStageOnly();
           }
         })

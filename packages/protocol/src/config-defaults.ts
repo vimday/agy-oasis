@@ -217,6 +217,18 @@ function createBaseOasisConfig(): OasisConfig {
       autoCheck: true,
       autoRelaunchHost: false,
     },
+    desktopPet: {
+      enabled: false,
+      character: 'pup',
+      size: 'md',
+      anchor: 'bottomRight',
+      x: null,
+      y: null,
+      alwaysOnTop: true,
+      autoHideOnMirror: true,
+      showSpeechBubble: true,
+      clickSound: true,
+    },
     enabledPackIds: {},
   };
 }
@@ -234,6 +246,7 @@ export function applyScenePreset(config: OasisConfig, scene: ScenePreset): Oasis
       params: { ...config.theme.params, ...themeParamsPatch },
     },
     sensory: { ...config.sensory, ...patch.sensory },
+    desktopPet: { ...config.desktopPet },
     telemetry: {
       ...config.telemetry,
       ...patch.telemetry,
