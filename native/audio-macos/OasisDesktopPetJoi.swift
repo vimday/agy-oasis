@@ -119,6 +119,7 @@ extension PetVectorRenderer {
 
     static func drawJoi(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
         let mood = snap.effectiveMood
+        let persona = snap.poseKey
         let t = snap.phase
         let isPoke = snap.pokeProgress > 0.001
         let happy = mood == "happy" || isPoke
@@ -126,17 +127,26 @@ extension PetVectorRenderer {
         let cyan = isDark ? rgba(56, 189, 248) : rgba(2, 132, 199)
         let magenta = isDark ? rgba(244, 114, 182) : rgba(219, 39, 119)
         let amber = isDark ? rgba(251, 191, 36) : rgba(217, 119, 6)
+        let teal = isDark ? rgba(45, 212, 191) : rgba(13, 148, 136)
+        let personaTint: CGColor = {
+            switch persona {
+            case "rain":     return amber
+            case "noir":     return teal
+            case "domestic": return rgba(253, 224, 130)
+            case "error":    return rgba(248, 113, 113)
+            default:         return magenta
+            }
+        }()
         let ledColor: CGColor = happy ? rgba(52, 211, 153)
-            : (mood == "waiting" ? rgba(245, 158, 11) : (mood == "error" ? rgba(239, 68, 68) : magenta))
-        let lensColor: CGColor = happy ? rgba(253, 224, 71)
-            : (mood == "waiting" ? amber : (mood == "error" ? rgba(248, 113, 113) : magenta))
+            : (mood == "waiting" ? rgba(245, 158, 11) : (mood == "error" ? rgba(239, 68, 68) : personaTint))
+        let lensColor: CGColor = happy ? rgba(253, 224, 71) : personaTint
 
         // 1. Slim dark-metal Wallace Corp Emanator Puck (y: 53..58.5)
         drawGroundShadow(in: ctx, cx: 32, cy: 58.5, rx: 15.5, ry: 2.0, alpha: isDark ? 0.36 : 0.15)
         drawEmanatorPuck(in: ctx, isDark: isDark, ledColor: ledColor, lensColor: lensColor, lensAlpha: mood == "sleep" ? 0.62 : 0.96)
 
         // Dormant Emanator standby rays when asleep (hologram dissolved cleanly)
-        if mood == "sleep" && !isPoke {
+        if persona.isEmpty && !isPoke {
             if let glow = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(lensColor, 0.50), withAlpha(lensColor, 0.0)] as CFArray, locations: [0.0, 1.0]) {
                 ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 51.8), startRadius: 1, endCenter: CGPoint(x: 32, y: 51.8), endRadius: 10, options: [])
             }
@@ -150,9 +160,9 @@ extension PetVectorRenderer {
         let hoverY: CGFloat = !snap.isAnimating ? 0 : (isPoke
             ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 7.0 : 4.8))
             : (happy ? -2.2 - CGFloat(sin(t * 5.8) * 1.6) : CGFloat(sin(t * 2.6) * 1.1)))
-        let leanAngle: CGFloat = (mood == "reading") ? 0.045 : 0
+        let leanAngle: CGFloat = (mood == "reading") ? 0.04 : 0
 
-        // 2. Soft low volumetric projection beam rising from Emanator lens (kept below face & pointing hand)
+        // 2. Soft low volumetric projection beam rising from Emanator lens (persona-tinted, kept below face)
         ctx.saveGState()
         let cone = CGMutablePath()
         cone.move(to: CGPoint(x: 26.5, y: 54.0)); cone.addLine(to: CGPoint(x: 37.5, y: 54.0))
@@ -161,30 +171,54 @@ extension PetVectorRenderer {
         ctx.addPath(cone); ctx.clip()
         if let coneGrad = CGGradient(
             colorsSpace: petRgbSpace,
-            colors: [withAlpha(magenta, isDark ? 0.30 : 0.16), withAlpha(cyan, isDark ? 0.14 : 0.08), withAlpha(magenta, 0.0)] as CFArray,
+            colors: [withAlpha(personaTint, isDark ? 0.32 : 0.16), withAlpha(cyan, isDark ? 0.14 : 0.08), withAlpha(personaTint, 0.0)] as CFArray,
             locations: [0.0, 0.55, 1.0]
         ) {
             ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 54), end: CGPoint(x: 32, y: 42.5), options: [])
         }
         ctx.restoreGState()
 
-        // 3. Razor-Sharp Square Blade Runner 2049 Cyan-Bob & Hot-Pink Joi Hologram (1:1 aspect, 100% alpha, zero face scanlines)
+        // 3. Photorealistic Blade Runner 2049 Multi-Persona Joi Hologram + 420ms Bottom-Up Scan-Wipe Morph
         ctx.saveGState()
         ctx.translateBy(x: 32.0, y: 30.0 + hoverY)
         ctx.rotate(by: leanAngle)
         ctx.translateBy(x: -32.0, y: -30.0)
 
         let imgRect = CGRect(x: 2.0, y: 0.0, width: 60.0, height: 60.0)
-        if let sprite = PetArtCache.image(for: "joi") {
-            let jitX: CGFloat = (mood == "error" && !isPoke && snap.isAnimating) ? CGFloat(sin(t * 36.0) * 1.1) : 0
-            drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: jitX, dy: 0), alpha: 1.0)
+        let activePose = persona.isEmpty ? "billboard" : persona
+        if let sprite = PetArtCache.image(for: "joi", pose: activePose) {
+            let quantizedT = floor(t * 6.0) / 6.0
+            let jitX: CGFloat = (activePose == "error" && !isPoke && snap.isAnimating) ? CGFloat(sin(quantizedT * 31.0) * 1.25) : 0
+            let isMorphing = snap.morphProgress < 0.999
+            if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
+               let prevSprite = PetArtCache.image(for: "joi", pose: prevPose) {
+                let splitY = CGFloat(56.0 * (1.0 - snap.morphProgress))
+                // Top region (0..splitY): outgoing persona
+                ctx.saveGState()
+                ctx.clip(to: CGRect(x: 0, y: 0, width: 64, height: max(0, splitY)))
+                drawUprightImage(in: ctx, image: prevSprite, rect: imgRect, alpha: 1.0)
+                ctx.restoreGState()
+                // Bottom region (splitY..60): incoming persona emerging from Emanator
+                ctx.saveGState()
+                ctx.clip(to: CGRect(x: 0, y: max(0, splitY), width: 64, height: max(0, 60.0 - splitY)))
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: jitX, dy: 0), alpha: 1.0)
+                ctx.restoreGState()
+                // Luminous horizontal Emanator scanline beam sweeping bottom -> top
+                let beamAlpha = CGFloat(sin(snap.morphProgress * .pi))
+                ctx.setStrokeColor(withAlpha(cyan, 0.45 * beamAlpha)); ctx.setLineWidth(3.0)
+                ctx.beginPath(); ctx.move(to: CGPoint(x: 8.0, y: splitY)); ctx.addLine(to: CGPoint(x: 56.0, y: splitY)); ctx.strokePath()
+                ctx.setStrokeColor(withAlpha(personaTint, 0.95 * beamAlpha)); ctx.setLineWidth(1.2)
+                ctx.beginPath(); ctx.move(to: CGPoint(x: 10.0, y: splitY)); ctx.addLine(to: CGPoint(x: 54.0, y: splitY)); ctx.strokePath()
+            } else {
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: jitX, dy: 0), alpha: 1.0)
+            }
         } else {
             drawJoiFallbackSilhouette(in: ctx, cyan: cyan, magenta: magenta)
         }
 
         // Base-only holographic beam ticks below shoulders/hand (never crossing Joi's eyes or lips)
         let drift = snap.isAnimating ? CGFloat((t * 3.0).truncatingRemainder(dividingBy: 2.4)) : 0
-        ctx.setStrokeColor(isDark ? rgba(186, 230, 253, 0.22) : rgba(244, 114, 182, 0.14))
+        ctx.setStrokeColor(isDark ? withAlpha(personaTint, 0.24) : withAlpha(personaTint, 0.14))
         ctx.setLineWidth(0.5)
         for idx in 0..<3 {
             let sy = 46.2 + CGFloat(idx) * 2.4 + drift * 0.4
@@ -195,23 +229,36 @@ extension PetVectorRenderer {
         }
         ctx.restoreGState()
 
-        // 4. Mood-Specific DNEG Hologram VFX Overlays (framed clear of Joi's face and pointing hand)
+        // 4. Persona & Mood Ambient VFX (framed strictly outside Joi's eyes/lips)
+        if activePose == "rain" {
+            ctx.setStrokeColor(withAlpha(cyan, isDark ? 0.55 : 0.40)); ctx.setLineWidth(0.8)
+            let rainXs: [CGFloat] = [6.5, 11.0, 53.0, 57.5]
+            for (i, rx) in rainXs.enumerated() {
+                let frac = snap.isAnimating ? (t * 1.45 + Double(i) * 0.27).truncatingRemainder(dividingBy: 1.0) : Double(i) * 0.22
+                let ry = CGFloat(6.0 + frac * 38.0)
+                ctx.beginPath(); ctx.move(to: CGPoint(x: rx, y: ry)); ctx.addLine(to: CGPoint(x: rx - 1.1, y: ry + 4.8)); ctx.strokePath()
+            }
+        } else if activePose == "domestic" {
+            let driftY = snap.isAnimating ? CGFloat(sin(t * 2.6) * 2.0) : 0
+            drawSparkle(in: ctx, cx: 9.5, cy: 14.0 + driftY, r: 2.3, color: amber)
+            drawSparkle(in: ctx, cx: 54.5, cy: 16.0 - driftY, r: 2.5, color: rgba(253, 224, 130))
+        }
         if mood == "working" {
             let shift = snap.isAnimating ? CGFloat(sin(t * 3.5) * 1.3) : 0
             let leftPane = CGPath(roundedRect: CGRect(x: 4.5, y: 27.5 + shift, width: 6.0, height: 8.6), cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
             let rightPane = CGPath(roundedRect: CGRect(x: 52.8, y: 15.5 - shift, width: 6.0, height: 8.6), cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
             ctx.addPath(leftPane); ctx.setFillColor(withAlpha(cyan, 0.20)); ctx.fillPath()
             ctx.addPath(leftPane); ctx.setStrokeColor(withAlpha(cyan, 0.85)); ctx.setLineWidth(0.85); ctx.strokePath()
-            ctx.addPath(rightPane); ctx.setFillColor(withAlpha(magenta, 0.20)); ctx.fillPath()
-            ctx.addPath(rightPane); ctx.setStrokeColor(withAlpha(magenta, 0.85)); ctx.setLineWidth(0.85); ctx.strokePath()
+            ctx.addPath(rightPane); ctx.setFillColor(withAlpha(personaTint, 0.20)); ctx.fillPath()
+            ctx.addPath(rightPane); ctx.setStrokeColor(withAlpha(personaTint, 0.85)); ctx.setLineWidth(0.85); ctx.strokePath()
         } else if mood == "reading" {
             let sy = snap.isAnimating ? CGFloat(sin(t * 3.2) * 1.2) : 0
             let sheet = CGPath(roundedRect: CGRect(x: 48.2, y: 10.5 + sy, width: 10.8, height: 13.8), cornerWidth: 1.6, cornerHeight: 1.6, transform: nil)
-            ctx.addPath(sheet); ctx.setFillColor(withAlpha(cyan, 0.18)); ctx.fillPath()
-            ctx.addPath(sheet); ctx.setStrokeColor(withAlpha(cyan, 0.88)); ctx.setLineWidth(1.0); ctx.strokePath()
-            ctx.setStrokeColor(withAlpha(magenta, 0.88)); ctx.setLineWidth(0.95)
+            ctx.addPath(sheet); ctx.setFillColor(withAlpha(teal, 0.18)); ctx.fillPath()
+            ctx.addPath(sheet); ctx.setStrokeColor(withAlpha(teal, 0.88)); ctx.setLineWidth(1.0); ctx.strokePath()
+            ctx.setStrokeColor(withAlpha(cyan, 0.88)); ctx.setLineWidth(0.95)
             ctx.beginPath(); ctx.move(to: CGPoint(x: 50.0, y: 13.5 + sy)); ctx.addLine(to: CGPoint(x: 56.8, y: 13.5 + sy)); ctx.strokePath()
-            ctx.setStrokeColor(withAlpha(cyan, 0.88)); ctx.setLineWidth(0.85)
+            ctx.setStrokeColor(withAlpha(teal, 0.88)); ctx.setLineWidth(0.85)
             ctx.beginPath()
             ctx.move(to: CGPoint(x: 50.0, y: 17.0 + sy)); ctx.addLine(to: CGPoint(x: 56.2, y: 17.0 + sy))
             ctx.move(to: CGPoint(x: 50.0, y: 20.2 + sy)); ctx.addLine(to: CGPoint(x: 54.8, y: 20.2 + sy))
@@ -231,7 +278,7 @@ extension PetVectorRenderer {
             drawSparkle(in: ctx, cx: 54.0, cy: 13.0, r: 3.1 * bloom, color: amber)
             drawSparkle(in: ctx, cx: 56.0, cy: 28.0, r: 2.2 * bloom, color: cyan)
             drawSparkle(in: ctx, cx: 9.0, cy: 41.0, r: 2.0 * bloom, color: cyan)
-        } else if mood == "error" {
+        } else if activePose == "error" {
             ctx.setStrokeColor(withAlpha(cyan, 0.86)); ctx.setLineWidth(1.0)
             ctx.beginPath()
             ctx.move(to: CGPoint(x: 6.0, y: 12.0)); ctx.addLine(to: CGPoint(x: 17.0, y: 12.0))

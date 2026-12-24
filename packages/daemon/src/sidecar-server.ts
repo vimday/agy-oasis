@@ -217,7 +217,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   });
 
   const rpcRegistry = createFullRpcRegistry({
-    paths, db, settings, packs, rulesEngine, power, aggregator, quotaService, fxCache, marketBridge, safetyMonitor,
+    paths, baseDir, db, settings, packs, rulesEngine, power, aggregator, quotaService, fxCache, marketBridge, safetyMonitor,
     focusChronometer, audioBridge, hookReceiver, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, officeHandles,
     startedAtMs, buildSnapshot: () => buildSnapshot() as unknown as Record<string, unknown>,
     setHasWebdavPassword: (h) => { hasWebdavPassword = h; },

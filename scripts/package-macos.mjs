@@ -11,13 +11,15 @@ const json = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
 const check = (ok, reason) => { if (!ok) throw new Error(reason); };
 const native = ['bin/agy-oasis-hook', 'bin/OasisAudioCompanion'];
 const installers = ['scripts/install.sh', 'scripts/uninstall.sh', 'scripts/plugin-transaction.mjs'];
-const payload = [
+const PET_ASSET_RE = /^assets\/pet\/(?:(?:pup|golden|rocky|joi)\.(?:png|webp)|(?:pup|golden|rocky|joi)\/[a-z][a-z0-9_]{1,19}\.(?:png|webp))$/;
+const basePayload = [
   ...native, ...installers, 'scripts/install.ps1', 'scripts/uninstall.ps1', 'README.md', 'plugin.json',
-  'assets/logo.svg', 'assets/pet/golden.png', 'assets/pet/joi.png', 'assets/pet/pup.png', 'assets/pet/rocky.png', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
+  'assets/logo.svg', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
   'dist/stage-ui.js', 'dist/studio-ui.js', 'hooks.json', 'hooks/hook-fallback.mjs', 'mcp_config.json',
   'sidecars/oasis/main.mjs', 'sidecars/oasis/sidecar.json', 'rules/AGENTS.md',
   'skills/branch-session/SKILL.md', 'skills/oasis-atelier/SKILL.md',
 ];
+let resolvedPayload = [...basePayload];
 
 function inventory(dir, built = false) {
   const files = [];
@@ -39,9 +41,17 @@ function inventory(dir, built = false) {
 function verifyBuild() {
   check(process.platform === 'darwin' && ['x64', 'arm64'].includes(process.arch), 'Requires a supported macOS host.');
   const files = inventory(plugin, true);
-  for (const name of files) check(payload.includes(name), 'Unexpected plugin file: ' + name);
-  for (const name of payload) {
+  const petFiles = files.filter((name) => PET_ASSET_RE.test(name));
+  resolvedPayload = [...basePayload, ...petFiles];
+  for (const name of files) check(resolvedPayload.includes(name), 'Unexpected plugin file: ' + name);
+  for (const name of resolvedPayload) {
     check(files.includes(name) && fs.statSync(join(plugin, name)).size > 0, 'Missing or empty plugin file: ' + name);
+  }
+  for (const ch of ['pup', 'golden', 'rocky', 'joi']) {
+    check(
+      petFiles.some((f) => f.startsWith(`assets/pet/${ch}/`) || f === `assets/pet/${ch}.png` || f === `assets/pet/${ch}.webp`),
+      `Missing bundled pet asset for character: ${ch}`,
+    );
   }
   const { version } = json(join(root, 'package.json'));
   const manifest = json(join(plugin, 'plugin.json'));
@@ -71,7 +81,7 @@ function assemble(directory) {
     check(fs.readFileSync(path).equals(fs.readFileSync(from)), 'Copy differs: ' + name);
   }
   copy(join(root, 'LICENSE'), 'LICENSE');
-  for (const name of payload) copy(join(plugin, name), 'dist/plugin/' + name);
+  for (const name of resolvedPayload) copy(join(plugin, name), 'dist/plugin/' + name);
   for (const name of installers) copy(join(plugin, name), name);
   for (const action of ['install', 'uninstall']) {
     fs.writeFileSync(join(directory, action + '.sh'), [

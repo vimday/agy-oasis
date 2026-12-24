@@ -286,6 +286,7 @@ export interface StudioSnapshot {
   desktopPet?: DesktopPetConfig;
   desktopPetAvailable?: boolean;
   desktopPetArt?: Readonly<Record<string, string>>;
+  desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   prismpetDefaultDir?: string | null;
   sessions: StudioSessionItem[];
   quota: QuotaSnapshot;

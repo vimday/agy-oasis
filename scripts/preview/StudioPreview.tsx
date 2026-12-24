@@ -14,7 +14,9 @@ function sample(state: string): StudioSnapshot {
   const s = createDefaultSnapshot();
   s.desktopPetAvailable = true;
   const art = (globalThis as { __OASIS_PREVIEW_PET_ART__?: Readonly<Record<string, string>> }).__OASIS_PREVIEW_PET_ART__;
+  const poses = (globalThis as { __OASIS_PREVIEW_PET_POSES__?: Readonly<Record<string, Readonly<Record<string, string>>>> }).__OASIS_PREVIEW_PET_POSES__;
   if (art && Object.keys(art).length) s.desktopPetArt = art;
+  if (poses && Object.keys(poses).length) s.desktopPetPoses = poses;
   s.theme = { ...s.theme, mode: 'light' };
   if (state === 'empty') return s;
   if (state === 'paused') return { ...s, telemetryEnabled: false, focusEnabled: false };

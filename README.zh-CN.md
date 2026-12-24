@@ -63,12 +63,12 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 > 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
-### 桌面机器人与灵动伴侣（小白 · 小金毛 · 石头 Rocky · Joi）
-内置四款独立可选的桌面伴侣——严格忠于韩国 Moonlab 官方表情包画风的两款独立角色 **线条小狗·小白（`pup`）** 与 **线条小狗·小金毛（`golden`）**、**写实路线**的 **石头 · Rocky（《挽救计划》盲眼火山岩厄里迪亚工程师，零眼无脸、灰绿编织五袖口小衫、钢扳手与琥珀氙石管）**，以及保持《银翼杀手 2049》**电影级真人写实全息风格**的 **Joi · 全息伴侣（迷人霓虹粉紫通透光影 + 深蓝齐刘海波波头 + 华莱士投影盘 + 柔化扫描线与 RGB 色差故障）**，实时映射 Antigravity 的运行、读文件、等待确认、完成、出错与静置休眠（`0%` CPU）状态；全面支持全平台输入框悬浮舞台与 macOS 原生无焦点悬浮桌宠（`NSPanel`），并支持在 `~/.gemini/oasis/pet-art/{pup,golden,rocky,joi}.png` 替换自定义透明立绘。点击摸头触发角色专属动效、专属和弦音效、双语趣话与连击彩蛋。
+### 桌面机器人与灵动伴侣（小白 · 小金毛 · 石头 Rocky · Joi 五重全息换装）
+内置四款**全动态多姿态**桌面伴侣（全套 **23 张高清透明 RGBA WebP 动作帧**）——**1:1 复刻韩国 Moonlab 官方画风**的两款独立角色 **线条小狗·小白（`pup`）** 与 **小金毛（`golden`）**（含双帧敲键盘、闪耀得意、团睡与犯晕动作）；**电影写实路线**的 **石头 · Rocky（《挽救计划》盲眼火山岩厄里迪亚工程师 6 种专属姿态：碰拳、钢扳手与琥珀氙石、声呐倾听、爵士手欢呼、石堆休眠、后仰警觉）**；以及 **5 款《银翼杀手 2049》真人写实 Joi 全息形象**（巨幕全息、雨夜透明黄雨衣、暗夜黑发旗袍、1950s 暖金复古洋装、投影盘信号裂隙），支持随 Antigravity 状态自动换装或手动固定，并呈现 **420ms 由下至上的全息激光扫描渐变切换**。全面支持全平台输入框悬浮舞台与 macOS 原生无焦点悬浮桌宠（`NSPanel`，静置 `0%` CPU），支持 `~/.gemini/oasis/pet-art/{char}/{pose}.{webp,png}` 自定义立绘替换。
 
-![四款桌面伴侣（官方画风小白、官方画风小金毛、写实石头 Rocky、银翼杀手 2049 真人写实全息 Joi）在深浅双极性下的 6 种实时状态全景图](./docs/assets/oasis-companions-gallery.png)
+![四款全动态多姿态桌面伴侣（1:1 官方画风小白与小金毛、写实石头 Rocky 6 态、银翼杀手 2049 真人写实 Joi 五重全息形象）在深浅双极性下的实时状态全景图](./docs/assets/oasis-companions-gallery.png)
 
-![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示写实石头 Rocky 已完成状态、7 种状态试看、四角色卡片、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
+![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示动态多姿态角色切换、Joi 全息形象选择、7 种状态试看、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
 ### 24 套 OKLCH 感知主题与实时对比工坊
 涵盖 9 套浅色（含朱印和纸 `washi`、暖灰洞石 `travertine`、青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 15 套深色（含勃艮第绒 `bordeaux`、冷钛银幕 `titanium`、曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。
@@ -91,7 +91,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **会话增强**：原生对话分支（Fork）、编辑重发弹窗、完整 Markdown 导出、`/compact` 快捷触发，以及 `/` 全站即时搜索。
   - **本地文件预览**：工作区沙箱内直接预览 `.xlsx` / `.csv` / `.tsv` / `.docx` 与本地 HTML 页面。
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
-  - **桌面机器人与灵动伴侣（Desktop Robot & Pet）**：内置四款独立角色——官方表情包画风 **线条小狗·小白（`pup`）** 与 **小金毛（`golden`）**、**写实风格** **石头 · Rocky（《挽救计划》盲眼火山岩厄里迪亚工程师）** 与 **电影级真人写实全息** **Joi（《银翼杀手 2049》）**，实时感知 Antigravity 思考、读文件、等待确认、出错与完成状态；支持全平台输入框悬浮舞台（`vector:pup|golden|rocky|joi`）、`~/.gemini/oasis/pet-art/` 自定义透明立绘替换，以及 macOS 原生无焦点悬浮桌宠（`NSPanel`，支持拖拽吸边、悬停遥测、点击互动台词与静置 15s 自动归零休眠）。
+  - **桌面机器人与灵动伴侣（Desktop Robot & Pet）**：内置四款**全动态多姿态**角色（**23 张透明 RGBA WebP 动作帧**）——1:1 官方表情包画风 **线条小狗·小白（`pup`）** 与 **小金毛（`golden`）**（含双帧打字动画）、**写实风格 6 姿态** **石头 · Rocky（《挽救计划》盲眼火山岩厄里迪亚工程师）** 与 **5 款电影级真人写实全息换装** **Joi（《银翼杀手 2049》：巨幕全息 / 雨夜雨衣 / 暗夜旗袍 / 1950s 暖金复古 / 信号裂隙，420ms 全息扫描渐变切换）**，全面支持全平台输入框悬浮舞台与 macOS 原生无焦点悬浮桌宠（`NSPanel`，静置 15s 自动归零休眠）。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
   - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。
   - **Antigravity 升级无感恢复**：当 Antigravity 自升级重启丢失 CDP 或代理参数时，既可在 **系统健康** 一键重启恢复，也可在设置中开启持久化开关 **更新后自动重启恢复**（或执行 `agy-oasis relaunch auto-on`），即使从 Dock、Spotlight 或应用自动更新器拉起也能自动补齐 CDP 与代理。

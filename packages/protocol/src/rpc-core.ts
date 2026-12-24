@@ -215,6 +215,15 @@ export const CoreRpcSchemaMap = {
     params: EmptyParamsSchema,
     result: z.record(z.string(), z.unknown()),
   },
+  'studio.getPetArt': {
+    params: z.object({ char: z.enum(['pup', 'golden', 'rocky', 'joi']).optional() }).default({}),
+    result: z.object({
+      ok: z.boolean(),
+      char: z.string().optional(),
+      uris: z.record(z.string(), z.string()).optional(),
+      poses: z.record(z.string(), z.string()).optional(),
+    }),
+  },
   'rules.list': {
     params: EmptyParamsSchema,
     result: z.object({ rules: z.array(z.unknown()) }),

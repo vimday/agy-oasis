@@ -8,6 +8,7 @@ import {
 } from '@agy-oasis/theme-engine/node.js';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
 import { executeHostRelaunch } from '../daemon-relaunch.js';
+import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from '../pet-assets.js';
 import { deleteStudioCss, saveStudioCss } from './custom-css.js';
 import { listStudioRules, saveStudioRules } from './rules-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
@@ -202,6 +203,13 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   // 5b. Studio Snapshot, Rules & System Parity (5 V7.0 RPCs)
   registerTypedRpc(registry, 'studio.getSnapshot', () => deps.buildSnapshot?.() ?? {});
+  registerTypedRpc(registry, 'studio.getPetArt', ({ char }) => {
+    if (!deps.baseDir) return { ok: true, uris: {}, poses: {} };
+    if (char && isDesktopPetCharacterId(char)) {
+      return { ok: true, char, poses: loadDesktopPetCharPoseUris(char, deps.baseDir, deps.paths) };
+    }
+    return { ok: true, uris: loadDesktopPetArtUris(deps.baseDir, deps.paths) };
+  });
   registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.packs) }));
   registerTypedRpc(registry, 'rules.save', ({ rules }) => {
     const res = saveStudioRules(deps.packs, deps.rulesEngine, rules);

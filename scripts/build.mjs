@@ -224,9 +224,10 @@ function stageNativeBinaries() {
   return copied;
 }
 
-/** Minifies static (no `${`) CSS template literals across browser UI CSS modules. */
+/** Minifies static (no `${`) CSS and GLSL shader template literals across browser UI modules. */
 function createStaticCssMinifyPlugin() {
   const STATIC_CSS_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*(?:CSS|STYLES?)[A-Z0-9_]*\s*=\s*)`([^`\\]*)`/g;
+  const STATIC_GLSL_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*FRAG_SRC\s*=\s*)`([^`\\$]*)`/g;
   return {
     name: 'agy-oasis-minify-static-css',
     setup(build) {
@@ -251,8 +252,27 @@ function createStaticCssMinifyPlugin() {
           lastIndex = m.index + m[0].length;
           changed = true;
         }
+        let nextSrc = changed ? out + src.slice(lastIndex) : src;
+        if (STATIC_GLSL_TPL_RE.test(nextSrc)) {
+          STATIC_GLSL_TPL_RE.lastIndex = 0;
+          let gOut = '';
+          let gLast = 0;
+          for (const m of nextSrc.matchAll(STATIC_GLSL_TPL_RE)) {
+            const compacted = m[2]
+              .split(/\r?\n/)
+              .map((line) => line.replace(/\/\/.*$/, '').trim())
+              .filter(Boolean)
+              .join('\n')
+              .replace(/\s*([=,;{}()])\s*/g, '$1')
+              .replace(/\n+/g, ' ');
+            gOut += nextSrc.slice(gLast, m.index) + m[1] + JSON.stringify(compacted);
+            gLast = m.index + m[0].length;
+            changed = true;
+          }
+          nextSrc = gOut + nextSrc.slice(gLast);
+        }
         if (!changed) return undefined;
-        return { contents: out + src.slice(lastIndex), loader: a.path.endsWith('.tsx') ? 'tsx' : 'ts', resolveDir: path.dirname(a.path) };
+        return { contents: nextSrc, loader: a.path.endsWith('.tsx') ? 'tsx' : 'ts', resolveDir: path.dirname(a.path) };
       });
     },
   };

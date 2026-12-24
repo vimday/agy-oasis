@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DataSourceKindSchema, DesktopPetSizeSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
+import { DataSourceKindSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
 import {
   cmdDoctor,
   cmdInstallScript,
@@ -41,7 +41,7 @@ export async function runCli(
     const option = token.split('=', 1)[0];
     if (
       option === '--days' || option === '--source' || option === '--by' ||
-      option === '--channel' || option === '--size' || option === '--anchor'
+      option === '--channel' || option === '--size' || option === '--style' || option === '--anchor'
     ) {
       if (values.has(option)) duplicate = option;
       flags.add(option);
@@ -111,6 +111,9 @@ export async function runCli(
     }
     if (key === '--size' && !DesktopPetSizeSchema.safeParse(value).success) {
       return invalid(`Choose --size ${DesktopPetSizeSchema.options.join(', ')}.`);
+    }
+    if (key === '--style' && !DesktopPetStyleSchema.safeParse(value).success) {
+      return invalid(`Choose --style ${DesktopPetStyleSchema.options.join(', ')}.`);
     }
     if (key === '--anchor' && value !== 'bottomRight' && value !== 'bottomLeft' && value !== 'topRight') {
       return invalid('Choose --anchor bottomRight, bottomLeft, or topRight.');

@@ -279,21 +279,24 @@ export class LivingStageEngine {
       this.socialTimer ??= setTimeout(() => { this.socialTimer = null; this.runAutonomousSocialScene(); }, 28000);
     } else if (this.socialTimer !== null) { clearTimeout(this.socialTimer); this.socialTimer = null; }
 
-    // Live paw-press pulses while actor is actively working/reading over the piano (0 timers at rest!)
+    // Live paw-press pulses + 2-frame typing pose toggle while actor is actively working (0 timers at rest!)
+    const hasVector = squad.some((id) => isVectorCompanionId(id));
     const wantPawSync = visible && !s.muted && s.visualizerMode === 'piano' && s.entityMode !== 'off' && (s.status === 'working' || s.status === 'reading');
-    if (wantPawSync && this.pawTimer === null) {
+    const wantVecWork = visible && hasVector && s.entityMode !== 'off' && (s.status === 'working' || s.status === 'reading');
+    if ((wantPawSync || wantVecWork) && this.pawTimer === null) {
       this.pawTimer = setInterval(() => {
         if (!this.state || this.doc.hidden) return;
+        if (wantVecWork) { this.vectorPhase = (this.vectorPhase + 1) % 24; this.renderActorAt(0, this.state, this.poses[0] ?? 'working'); }
+        if (!wantPawSync) return;
         const xPct = Number.parseFloat(this.actorEls[0]?.getAttribute('data-xpct') || '50') || 50;
         const jitter = ((this.sceneSeq++ % 3) - 1) * 0.03;
         this.callbacks.onPulse?.({ kind: 'petPaw', xRatio: Math.max(0.05, Math.min(0.95, xPct / 100 + jitter)), intensity: 0.44 });
-      }, 520);
-    } else if (!wantPawSync && this.pawTimer !== null) { clearInterval(this.pawTimer); this.pawTimer = null; }
+      }, wantVecWork && !wantPawSync ? 380 : 480);
+    } else if (!wantPawSync && !wantVecWork && this.pawTimer !== null) { clearInterval(this.pawTimer); this.pawTimer = null; }
 
     const wantMatrixAnim = visible && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting');
     this.matrix.syncActive(wantMatrixAnim, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
 
-    const hasVector = squad.some((id) => isVectorCompanionId(id));
     const wantBlink = visible && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
     if (wantBlink && this.blinkTimer === null) {
       this.blinkTimer = setTimeout(() => {

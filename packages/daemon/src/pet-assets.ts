@@ -1,16 +1,19 @@
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DesktopPetCharacter, OasisPaths } from '@agy-oasis/protocol';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
 const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'golden', 'rocky', 'joi'];
+const POSE_NAME_RE = /^[a-z][a-z0-9_]{1,19}$/;
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
 export interface PetArtEntry {
   readonly buffer: Buffer;
   readonly dataUri: string;
   readonly hash: string;
+  readonly ext: 'webp' | 'png';
+  readonly mime: 'image/webp' | 'image/png';
 }
 
 interface FileCacheEntry {
@@ -30,15 +33,20 @@ function resolveAssetsDir(baseDir: string): string | null {
   return candidates.find((p) => existsSync(p)) ?? null;
 }
 
-function isValidPngHeader(buf: Buffer): boolean {
-  if (buf.length < PNG_SIG.length) return false;
-  for (let i = 0; i < PNG_SIG.length; i += 1) {
-    if (buf[i] !== PNG_SIG[i]) return false;
+function detectImageFormat(buf: Buffer): { ext: 'webp' | 'png'; mime: 'image/webp' | 'image/png' } | null {
+  if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46
+    && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) {
+    return { ext: 'webp', mime: 'image/webp' };
   }
-  return true;
+  if (buf.length >= PNG_SIG.length) {
+    let ok = true;
+    for (let i = 0; i < PNG_SIG.length; i += 1) if (buf[i] !== PNG_SIG[i]) { ok = false; break; }
+    if (ok) return { ext: 'png', mime: 'image/png' };
+  }
+  return null;
 }
 
-function readCachedPng(filePath: string): PetArtEntry | null {
+function readCachedImage(filePath: string): PetArtEntry | null {
   try {
     const st = lstatSync(filePath);
     if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_PET_ART_BYTES) {
@@ -48,14 +56,17 @@ function readCachedPng(filePath: string): PetArtEntry | null {
     const prev = fileCache.get(filePath);
     if (prev && prev.mtimeMs === st.mtimeMs && prev.size === st.size) return prev.entry;
     const buffer = readFileSync(filePath);
-    const entry = isValidPngHeader(buffer)
+    const fmt = detectImageFormat(buffer);
+    const entry: PetArtEntry | null = fmt
       ? {
           buffer,
-          dataUri: `data:image/png;base64,${buffer.toString('base64')}`,
+          ext: fmt.ext,
+          mime: fmt.mime,
+          dataUri: `data:${fmt.mime};base64,${buffer.toString('base64')}`,
           hash: createHash('sha256').update(buffer).digest('hex').slice(0, 12),
         }
       : null;
-    if (fileCache.size >= 32) {
+    if (fileCache.size >= 64) {
       const oldest = fileCache.keys().next().value;
       if (oldest !== undefined) fileCache.delete(oldest);
     }
@@ -67,26 +78,69 @@ function readCachedPng(filePath: string): PetArtEntry | null {
   }
 }
 
+function readFirstImage(dir: string, stem: string): PetArtEntry | null {
+  return readCachedImage(join(dir, `${stem}.webp`)) ?? readCachedImage(join(dir, `${stem}.png`));
+}
+
 export function isDesktopPetCharacterId(id: string): id is DesktopPetCharacter {
   return (CHARACTERS as readonly string[]).includes(id);
+}
+
+export function isDesktopPetPoseName(pose: string): boolean {
+  return POSE_NAME_RE.test(pose);
+}
+
+function defaultPoseFor(id: DesktopPetCharacter): string {
+  return id === 'joi' ? 'billboard' : 'idle';
 }
 
 export function loadDesktopPetArtAsset(
   id: DesktopPetCharacter,
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
+  pose?: string,
 ): PetArtEntry | null {
-  if (paths?.oasisHome) {
-    const custom = readCachedPng(join(paths.oasisHome, 'pet-art', `${id}.png`));
-    if (custom) return custom;
+  const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
+  const defPose = defaultPoseFor(id);
+  const userDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
+  if (userDir) {
+    if (safePose) {
+      const customPose = readFirstImage(join(userDir, id), safePose);
+      if (customPose) return customPose;
+    }
+    const customFlat = readFirstImage(userDir, id);
+    if (customFlat) return customFlat;
+    const customDef = readFirstImage(join(userDir, id), defPose);
+    if (customDef) return customDef;
   }
   const bundledDir = resolveAssetsDir(baseDir);
-  return bundledDir ? readCachedPng(join(bundledDir, `${id}.png`)) : null;
+  if (!bundledDir) return null;
+  if (safePose) {
+    const poseAsset = readFirstImage(join(bundledDir, id), safePose);
+    if (poseAsset) return poseAsset;
+  }
+  return readFirstImage(join(bundledDir, id), defPose) ?? readFirstImage(bundledDir, id);
+}
+
+function listAvailablePoses(id: DesktopPetCharacter, baseDir: string, paths?: Pick<OasisPaths, 'oasisHome'>): string[] {
+  const names = new Set<string>();
+  const scan = (dir: string) => {
+    try {
+      for (const file of readdirSync(dir)) {
+        const m = /^([a-z][a-z0-9_]{1,19})\.(?:webp|png)$/.exec(file);
+        if (m) names.add(m[1]!);
+      }
+    } catch {}
+  };
+  const bundledDir = resolveAssetsDir(baseDir);
+  if (bundledDir) scan(join(bundledDir, id));
+  if (paths?.oasisHome) scan(join(paths.oasisHome, 'pet-art', id));
+  if (!names.size) names.add(defaultPoseFor(id));
+  return [...names].sort();
 }
 
 /**
- * Loads bundled `assets/pet/{pup,golden,rocky,joi}.png` (and optional user overrides in
- * `~/.gemini/oasis/pet-art/`) as CSP-safe `data:image/png;base64,...` URIs with mtime caching.
+ * Loads default pose URIs (`data:image/webp|png;base64,...`) for all 4 companions.
  */
 export function loadDesktopPetArtUris(
   baseDir: string,
@@ -101,8 +155,23 @@ export function loadDesktopPetArtUris(
 }
 
 /**
- * Returns lightweight versioned HTTP URLs (`/pet-art/<id>.png?v=<hash>`) for Studio snapshots
- * so SSE frames never carry hundreds of kilobytes of repeated base64 PNG payloads.
+ * Loads all pose data URIs for a single character (used by `/api/pet-art?char=<id>` and CDP Stage).
+ */
+export function loadDesktopPetCharPoseUris(
+  id: DesktopPetCharacter,
+  baseDir: string,
+  paths?: Pick<OasisPaths, 'oasisHome'>,
+): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const pose of listAvailablePoses(id, baseDir, paths)) {
+    const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
+    if (asset) out[pose] = asset.dataUri;
+  }
+  return out;
+}
+
+/**
+ * Returns lightweight versioned HTTP URLs (`/pet-art/<id>/<pose>.<ext>?v=<hash>`) for default poses.
  */
 export function loadDesktopPetArtUrls(
   baseDir: string,
@@ -110,8 +179,29 @@ export function loadDesktopPetArtUrls(
 ): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const id of CHARACTERS) {
-    const asset = loadDesktopPetArtAsset(id, baseDir, paths);
-    if (asset) out[id] = `/pet-art/${id}.png?v=${asset.hash}`;
+    const pose = defaultPoseFor(id);
+    const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
+    if (asset) out[id] = `/pet-art/${id}/${pose}.${asset.ext}?v=${asset.hash}`;
+  }
+  return out;
+}
+
+/**
+ * Returns compact pose manifest (`{ [char]: { [pose]: "<hash>.w|p" } }`, <800 B total)
+ * so SSE snapshots advertise every dynamic pose with zero binary payload bloat.
+ */
+export function loadDesktopPetPoseManifest(
+  baseDir: string,
+  paths?: Pick<OasisPaths, 'oasisHome'>,
+): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const id of CHARACTERS) {
+    const map: Record<string, string> = {};
+    for (const pose of listAvailablePoses(id, baseDir, paths)) {
+      const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
+      if (asset) map[pose] = `${asset.hash}.${asset.ext === 'webp' ? 'w' : 'p'}`;
+    }
+    if (Object.keys(map).length) out[id] = map;
   }
   return out;
 }

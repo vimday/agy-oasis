@@ -4,11 +4,11 @@ import Foundation
 import ImageIO
 
 // OasisDesktopPetRenderers.swift
-// Lazy raster asset cache (`assets/pet/{pup,golden,rocky,joi}.png` + `~/.gemini/oasis/pet-art/` overrides)
-// with mtime invalidation, PNG dimension guards, and 3x Retina CoreGraphics renderers for:
-// - `pup` / `golden`: Official Moonlab 线条小狗 (小白 & 小金毛) + mood FX
-// - `rocky`: Realistic Project Hail Mary blind volcanic-basalt Eridian in olive tunic + mood FX
-// Joi neon-pink/cyan hologram renderer, QuipBook, and shared glyphs live in OasisDesktopPetJoi.swift.
+// Lazy multi-pose raster asset cache (`assets/pet/{pup,golden,rocky,joi}/*.{webp,png}` + `~/.gemini/oasis/pet-art/` overrides)
+// with mtime invalidation, LRU cap (<=10), WebP+PNG dimension guards, and 3x Retina CoreGraphics renderers for:
+// - `pup` / `golden`: 100% official Moonlab 线条小狗 (小白 & 小金毛) 6-pose animations + 2-frame typing loop
+// - `rocky`: Realistic Project Hail Mary blind volcanic-basalt Eridian 6-pose set + mood FX
+// Joi 5-persona Blade Runner 2049 hologram renderer + scan-wipe morph live in OasisDesktopPetJoi.swift.
 
 enum PetArtCache {
     private struct Entry {
@@ -17,12 +17,14 @@ enum PetArtCache {
         let mtime: TimeInterval
         let size: UInt64
         var lastStatAt: CFAbsoluteTime
+        var lastUsedAt: CFAbsoluteTime
     }
 
     private static var entries: [String: Entry] = [:]
     private static var missRetryAfter: [String: CFAbsoluteTime] = [:]
     private static let maxBytes: UInt64 = 1024 * 1024
     private static let maxPixelDim = 1024
+    private static let maxEntries = 10
     private static let statIntervalSec: CFAbsoluteTime = 2.0
     private static let missBackoffSec: CFAbsoluteTime = 3.0
 
@@ -32,54 +34,82 @@ enum PetArtCache {
     }
 
     static func image(for id: String) -> CGImage? {
+        image(for: id, pose: DesktopPetState.defaultPose(for: id))
+    }
+
+    static func image(for character: String, pose: String) -> CGImage? {
+        guard !pose.isEmpty else { return nil }
+        let key = "\(character)/\(pose)"
         let now = CFAbsoluteTimeGetCurrent()
-        if let existing = entries[id] {
-            if now - existing.lastStatAt < statIntervalSec { return existing.image }
-            if let resolved = resolveExistingCandidate(for: id),
+        if var existing = entries[key] {
+            existing.lastUsedAt = now
+            if now - existing.lastStatAt < statIntervalSec {
+                entries[key] = existing
+                return existing.image
+            }
+            if let resolved = resolveExistingCandidate(for: character, pose: pose),
                resolved.url.path == existing.path,
                resolved.mtime == existing.mtime,
                resolved.size == existing.size {
-                var refreshed = existing
-                refreshed.lastStatAt = now
-                entries[id] = refreshed
+                existing.lastStatAt = now
+                entries[key] = existing
                 return existing.image
             }
-            entries.removeValue(forKey: id)
+            entries.removeValue(forKey: key)
         }
-        if let retryAt = missRetryAfter[id], now < retryAt { return nil }
-        for url in candidateURLs(for: id) {
-            if let meta = statRegularPng(at: url), let img = loadSafePng(at: url) {
-                entries[id] = Entry(image: img, path: url.path, mtime: meta.mtime, size: meta.size, lastStatAt: now)
-                missRetryAfter.removeValue(forKey: id)
+        if let retryAt = missRetryAfter[key], now < retryAt { return nil }
+        for url in candidateURLs(for: character, pose: pose) {
+            if let meta = statRegularImage(at: url), let img = loadSafeImage(at: url) {
+                if entries.count >= maxEntries, let victim = entries.min(by: { $0.value.lastUsedAt < $1.value.lastUsedAt })?.key {
+                    entries.removeValue(forKey: victim)
+                }
+                entries[key] = Entry(image: img, path: url.path, mtime: meta.mtime, size: meta.size, lastStatAt: now, lastUsedAt: now)
+                missRetryAfter.removeValue(forKey: key)
                 return img
             }
         }
-        missRetryAfter[id] = now + missBackoffSec
+        missRetryAfter[key] = now + missBackoffSec
         return nil
     }
 
-    private static func resolveExistingCandidate(for id: String) -> (url: URL, mtime: TimeInterval, size: UInt64)? {
-        for url in candidateURLs(for: id) {
-            if let meta = statRegularPng(at: url) { return (url, meta.mtime, meta.size) }
+    private static func resolveExistingCandidate(for character: String, pose: String) -> (url: URL, mtime: TimeInterval, size: UInt64)? {
+        for url in candidateURLs(for: character, pose: pose) {
+            if let meta = statRegularImage(at: url) { return (url, meta.mtime, meta.size) }
         }
         return nil
     }
 
-    private static func candidateURLs(for id: String) -> [URL] {
+    private static func appendFormats(_ baseDir: URL, stem: String, to urls: inout [URL]) {
+        urls.append(baseDir.appendingPathComponent("\(stem).webp").standardizedFileURL)
+        urls.append(baseDir.appendingPathComponent("\(stem).png").standardizedFileURL)
+    }
+
+    private static func candidateURLs(for character: String, pose: String) -> [URL] {
         var urls: [URL] = []
+        let defPose = DesktopPetState.defaultPose(for: character)
         let env = ProcessInfo.processInfo.environment
         let oasisHome = (env["AGY_OASIS_HOME"]?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".gemini/oasis").path
-        urls.append(URL(fileURLWithPath: oasisHome).appendingPathComponent("pet-art/\(id).png"))
+        let userRoot = URL(fileURLWithPath: oasisHome).appendingPathComponent("pet-art")
+        appendFormats(userRoot.appendingPathComponent(character), stem: pose, to: &urls)
+        appendFormats(userRoot, stem: character, to: &urls)
+        if pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
 
         let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath()
         let binDir = exe.deletingLastPathComponent()
-        urls.append(binDir.appendingPathComponent("../assets/pet/\(id).png").standardizedFileURL)
-        urls.append(binDir.appendingPathComponent("../../../plugin/assets/pet/\(id).png").standardizedFileURL)
+        let roots = [
+            binDir.appendingPathComponent("../assets/pet"),
+            binDir.appendingPathComponent("../../../plugin/assets/pet"),
+        ]
+        for root in roots {
+            appendFormats(root.appendingPathComponent(character), stem: pose, to: &urls)
+            if pose != defPose { appendFormats(root.appendingPathComponent(character), stem: defPose, to: &urls) }
+            appendFormats(root, stem: character, to: &urls)
+        }
         return urls
     }
 
-    private static func statRegularPng(at url: URL) -> (mtime: TimeInterval, size: UInt64)? {
+    private static func statRegularImage(at url: URL) -> (mtime: TimeInterval, size: UInt64)? {
         let fm = FileManager.default
         guard let attrs = try? fm.attributesOfItem(atPath: url.path),
               let ftype = attrs[.type] as? FileAttributeType, ftype == .typeRegular,
@@ -88,9 +118,10 @@ enum PetArtCache {
         return (mtime, size.uint64Value)
     }
 
-    private static func loadSafePng(at url: URL) -> CGImage? {
+    private static func loadSafeImage(at url: URL) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              (CGImageSourceGetType(src) as String?) == "public.png",
+              let uti = CGImageSourceGetType(src) as String?,
+              uti == "org.webmproject.webp" || uti == "public.png",
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Int,
               let h = props[kCGImagePropertyPixelHeight] as? Int,
@@ -152,20 +183,28 @@ enum PetVectorRenderer {
 
         let hopY: CGFloat = !snap.isAnimating ? 0 : (isPoke
             ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 8.5 : 5.8))
-            : (happy ? -2.8 - CGFloat(abs(sin(t * 7.5)) * 3.8) : (mood == "working" ? CGFloat(sin(t * 11.0) * 0.9) : CGFloat(sin(t * 2.4) * 0.5))))
-        let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 1.8) : 0
-        let sleepY: CGFloat = (mood == "sleep" && !isPoke) ? 5.5 : 0
-        let tilt: CGFloat = (mood == "reading") ? 0.085 : (mood == "working" ? -0.05 : (mood == "error" && !isPoke ? -0.07 : (happy ? CGFloat(sin(t * 7.5) * 0.06) : 0)))
+            : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 3.0) : (mood == "working" ? CGFloat(sin(t * 9.0) * 0.65) : CGFloat(sin(t * 2.4) * 0.5))))
+        let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 30.0) * 1.5) : 0
+        let tilt: CGFloat = (mood == "reading") ? 0.075 : (happy ? CGFloat(sin(t * 7.0) * 0.045) : 0)
+        let morphPop: CGFloat = snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX, y: 34.0 + hopY + sleepY)
+        ctx.translateBy(x: 32.0 + shakeX, y: 34.0 + hopY)
         ctx.rotate(by: tilt)
-        if mood == "sleep" && !isPoke { ctx.scaleBy(x: 0.95, y: 0.92) }
+        if abs(morphPop - 1.0) > 0.001 { ctx.scaleBy(x: morphPop, y: morphPop) }
         ctx.translateBy(x: -32.0, y: -34.0)
 
         let spriteId = isGolden ? "golden" : "pup"
-        if let sprite = PetArtCache.image(for: spriteId) {
-            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0), alpha: (mood == "sleep" && !isPoke) ? 0.82 : 1.0)
+        let drawRect = CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0)
+        let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.92 : 1.0
+        if let sprite = PetArtCache.image(for: spriteId, pose: snap.poseKey) {
+            if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, prevKey != snap.poseKey,
+               let prevSprite = PetArtCache.image(for: spriteId, pose: prevKey) {
+                drawUprightImage(in: ctx, image: prevSprite, rect: drawRect, alpha: baseAlpha * CGFloat(1.0 - snap.morphProgress))
+                drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha * CGFloat(snap.morphProgress))
+            } else {
+                drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha)
+            }
         } else {
             drawPupFallback(in: ctx, isDark: isDark, isGolden: isGolden)
         }
@@ -232,19 +271,27 @@ enum PetVectorRenderer {
 
         let bobY: CGFloat = !snap.isAnimating ? 0 : (isPoke
             ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 7.5 : 5.2))
-            : (happy ? -2.8 - CGFloat(abs(sin(t * 7.2)) * 3.0) : (mood == "working" ? CGFloat(sin(t * 13.0) * 0.9) : CGFloat(sin(t * 2.2) * 0.5))))
-        let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 34.0) * 1.9) : 0
-        let sleepY: CGFloat = (mood == "sleep" && !isPoke) ? 7.0 : 0
-        let tilt: CGFloat = (mood == "reading") ? 0.13 : (mood == "working" ? -0.06 : (mood == "error" && !isPoke ? -0.07 : (happy ? CGFloat(sin(t * 7.0) * 0.07) : 0)))
+            : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 2.6) : (mood == "working" ? CGFloat(sin(t * 12.0) * 0.75) : CGFloat(sin(t * 2.2) * 0.5))))
+        let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 1.6) : 0
+        let tilt: CGFloat = (happy ? CGFloat(sin(t * 6.8) * 0.05) : 0)
+        let morphPop: CGFloat = snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX, y: 33.0 + bobY + sleepY)
+        ctx.translateBy(x: 32.0 + shakeX, y: 33.0 + bobY)
         ctx.rotate(by: tilt)
-        if mood == "sleep" && !isPoke { ctx.scaleBy(x: 0.94, y: 0.90) }
+        if abs(morphPop - 1.0) > 0.001 { ctx.scaleBy(x: morphPop, y: morphPop) }
         ctx.translateBy(x: -32.0, y: -33.0)
 
-        if let sprite = PetArtCache.image(for: "rocky") {
-            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0), alpha: (mood == "sleep" && !isPoke) ? 0.78 : 1.0)
+        let drawRect = CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0)
+        let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.90 : 1.0
+        if let sprite = PetArtCache.image(for: "rocky", pose: snap.poseKey) {
+            if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, prevKey != snap.poseKey,
+               let prevSprite = PetArtCache.image(for: "rocky", pose: prevKey) {
+                drawUprightImage(in: ctx, image: prevSprite, rect: drawRect, alpha: baseAlpha * CGFloat(1.0 - snap.morphProgress))
+                drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha * CGFloat(snap.morphProgress))
+            } else {
+                drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha)
+            }
         } else {
             drawRockyBasaltFallback(in: ctx, isDark: isDark)
         }

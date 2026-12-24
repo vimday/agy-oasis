@@ -40,7 +40,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
       desktopRelay: false, nativeAudioAvailable: false, screenMirrored: false,
     },
     desktopPet: {
-      enabled: false, character: 'pup', size: 'md', anchor: 'bottomRight',
+      enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
       x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
       showSpeechBubble: true, clickSound: true,
     },

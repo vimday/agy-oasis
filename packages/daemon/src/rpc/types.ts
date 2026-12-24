@@ -33,6 +33,7 @@ export interface OfficePreviewHandle {
 
 export interface DaemonRpcDeps {
   paths: OasisPaths;
+  baseDir?: string;
   db: OasisDb;
   settings: SettingsStore;
   packs: PackManager;

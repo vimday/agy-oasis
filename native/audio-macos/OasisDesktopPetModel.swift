@@ -9,6 +9,7 @@ struct DesktopPetState: Equatable {
     var mirrored = false
     var autoHideOnMirror = true
     var character = "pup"        // "pup" | "golden" | "rocky" | "joi"
+    var style = "auto"           // "auto" | "billboard" | "rain" | "noir" | "domestic" | "glitch"
     var size = "md"              // "sm" | "md" | "lg"
     var alwaysOnTop = true
     var showSpeechBubble = true
@@ -39,6 +40,10 @@ struct DesktopPetState: Equatable {
         if let a = obj["autoHideOnMirror"] as? Bool { s.autoHideOnMirror = a }
         if let ch = (obj["character"] as? String)?.lowercased(), ["pup", "golden", "rocky", "joi"].contains(ch) {
             s.character = ch
+        }
+        if let st = (obj["style"] as? String)?.lowercased(),
+           ["auto", "billboard", "rain", "noir", "domestic", "glitch"].contains(st) {
+            s.style = st
         }
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
             s.size = sz
@@ -108,6 +113,35 @@ struct DesktopPetState: Equatable {
         case "happy", "complete", "done": return "happy"
         case "error", "alert": return "error"
         case "sleep", "sleeping", "zen": return "sleep"
+        default: return "idle"
+        }
+    }
+
+    static func defaultPose(for character: String) -> String {
+        character == "joi" ? "billboard" : "idle"
+    }
+
+    static func resolvePoseKey(character: String, mood: String, style: String, altFrame: Bool) -> String {
+        if character == "joi" {
+            if mood == "sleep" { return "" }
+            if mood == "error" { return "error" }
+            if style != "auto" { return style == "glitch" ? "error" : style }
+            switch mood {
+            case "working", "waiting": return "rain"
+            case "reading":            return "noir"
+            case "happy":              return "domestic"
+            default:                   return "billboard"
+            }
+        }
+        if character == "rocky" {
+            switch mood {
+            case "working", "reading", "happy", "sleep", "error": return mood
+            default: return "idle"
+            }
+        }
+        if mood == "working" { return altFrame ? "working_b" : "working" }
+        switch mood {
+        case "happy", "sleep", "error": return mood
         default: return "idle"
         }
     }
@@ -184,10 +218,148 @@ struct PetLayoutMetrics {
 struct PetRenderSnapshot {
     let state: DesktopPetState
     let effectiveMood: String
+    let poseKey: String
+    let previousPoseKey: String?
+    let morphProgress: Double // 0...1 during scan-wipe / pop-bounce morph, 1.0 when settled
     let phase: Double
     let isAnimating: Bool
     let pokeProgress: Double  // 0...1 while poke hop is active, 0 otherwise
     let comboBoost: Bool
     let isHovered: Bool
     let activeQuip: String?
+}
+
+// MARK: - Right-Click Native NSMenu Extension
+
+extension OasisDesktopPetPanel {
+    func buildContextMenu() -> NSMenu {
+        let zh = state.isChinese
+        let menu = NSMenu(title: "Oasis Desktop Pet")
+
+        let chars: [(id: String, title: String)] = [
+            ("pup", zh ? "线条小狗 · 小白" : "Maltese (Line Pup)"),
+            ("golden", zh ? "线条小狗 · 小金毛" : "Golden (Line Pup)"),
+            ("rocky", zh ? "石头 · Rocky" : "Rocky · Eridian"),
+            ("joi", zh ? "Joi · 全息伴侣" : "Joi · Hologram"),
+        ]
+        for item in chars {
+            let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = item.id; mi.state = (state.character == item.id) ? .on : .off
+            menu.addItem(mi)
+        }
+
+        if state.character == "joi" {
+            menu.addItem(.separator())
+            let styleItem = NSMenuItem(title: zh ? "Joi 全息形象" : "Joi Persona", action: nil, keyEquivalent: "")
+            let styleSub = NSMenu(title: "Joi Persona")
+            let styles: [(id: String, title: String)] = [
+                ("auto", zh ? "自动换装 (跟随状态)" : "Auto (Mood-Synced)"),
+                ("billboard", zh ? "巨幕全息 (霓虹粉)" : "Billboard Hologram"),
+                ("rain", zh ? "雨夜透明雨衣" : "Raincoat (Rooftop)"),
+                ("noir", zh ? "暗夜黑发旗袍" : "Noir Cheongsam"),
+                ("domestic", zh ? "1950s 暖金复古" : "1950s Domestic"),
+                ("glitch", zh ? "信号裂隙 (故障)" : "Emanator Glitch"),
+            ]
+            for st in styles {
+                let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
+                mi.target = self; mi.representedObject = st.id; mi.state = (state.style == st.id) ? .on : .off
+                styleSub.addItem(mi)
+            }
+            styleItem.submenu = styleSub
+            menu.addItem(styleItem)
+        }
+
+        menu.addItem(.separator())
+        for sz in [("sm", zh ? "尺寸: S (小)" : "Size: S"), ("md", zh ? "尺寸: M (中)" : "Size: M"), ("lg", zh ? "尺寸: L (大)" : "Size: L")] {
+            let mi = NSMenuItem(title: sz.1, action: #selector(menuSelectSize(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = sz.0; mi.state = (state.size == sz.0) ? .on : .off
+            menu.addItem(mi)
+        }
+
+        menu.addItem(.separator())
+        let snapItem = NSMenuItem(title: zh ? "吸附到角落" : "Snap to Corner", action: nil, keyEquivalent: "")
+        let snapSub = NSMenu(title: "Corner")
+        for (id, title) in [("bottomRight", zh ? "右下角" : "Bottom Right"), ("bottomLeft", zh ? "左下角" : "Bottom Left"), ("topRight", zh ? "右上角" : "Top Right")] {
+            let mi = NSMenuItem(title: title, action: #selector(menuSelectAnchor(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = id; mi.state = (state.anchor == id) ? .on : .off
+            snapSub.addItem(mi)
+        }
+        snapItem.submenu = snapSub
+        menu.addItem(snapItem)
+
+        let bubbleItem = NSMenuItem(title: zh ? "状态气泡" : "Speech Bubbles", action: #selector(menuToggleSpeechBubble(_:)), keyEquivalent: "")
+        bubbleItem.target = self; bubbleItem.state = state.showSpeechBubble ? .on : .off
+        menu.addItem(bubbleItem)
+
+        let topItem = NSMenuItem(title: zh ? "始终置顶" : "Always on Top", action: #selector(menuToggleAlwaysOnTop(_:)), keyEquivalent: "")
+        topItem.target = self; topItem.state = state.alwaysOnTop ? .on : .off
+        menu.addItem(topItem)
+
+        let focusItem = NSMenuItem(title: zh ? "聚焦 Antigravity" : "Focus Antigravity", action: #selector(menuFocusHost(_:)), keyEquivalent: "")
+        focusItem.target = self
+        menu.addItem(focusItem)
+
+        menu.addItem(.separator())
+        let hideItem = NSMenuItem(title: zh ? "隐藏桌面伙伴" : "Hide Desktop Pet", action: #selector(menuHidePet(_:)), keyEquivalent: "")
+        hideItem.target = self
+        menu.addItem(hideItem)
+        return menu
+    }
+
+    @objc private func menuSelectAnchor(_ sender: NSMenuItem) {
+        guard let anc = sender.representedObject as? String, ["bottomRight", "bottomLeft", "topRight"].contains(anc) else { return }
+        let next = syncLockedState { $0.anchor = anc; $0.x = nil; $0.y = nil }
+        applyOnMain(next)
+        emitPetAction(["action": "setAnchor", "anchor": anc])
+    }
+
+    @objc private func menuToggleSpeechBubble(_ sender: NSMenuItem) {
+        let show = !state.showSpeechBubble
+        if !show { activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem() }
+        let next = syncLockedState { $0.showSpeechBubble = show }
+        applyOnMain(next)
+        emitPetAction(["action": "setShowSpeechBubble", "showSpeechBubble": show])
+    }
+
+    @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, ["pup", "golden", "rocky", "joi"].contains(id) else { return }
+        activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
+        let next = syncLockedState { $0.character = id }
+        applyOnMain(next)
+        emitPetAction(["action": "setCharacter", "character": id])
+    }
+
+    @objc private func menuSelectStyle(_ sender: NSMenuItem) {
+        guard let st = sender.representedObject as? String,
+              ["auto", "billboard", "rain", "noir", "domestic", "glitch"].contains(st) else { return }
+        let next = syncLockedState { $0.style = st }
+        applyOnMain(next)
+        emitPetAction(["action": "setStyle", "style": st])
+    }
+
+    @objc private func menuSelectSize(_ sender: NSMenuItem) {
+        guard let sz = sender.representedObject as? String, ["sm", "md", "lg"].contains(sz) else { return }
+        let next = syncLockedState { $0.size = sz }
+        applyOnMain(next)
+        emitPetAction(["action": "setSize", "size": sz])
+    }
+
+    @objc private func menuToggleAlwaysOnTop(_ sender: NSMenuItem) {
+        let top = !state.alwaysOnTop
+        let next = syncLockedState { $0.alwaysOnTop = top }
+        applyOnMain(next)
+        emitPetAction(["action": "setAlwaysOnTop", "alwaysOnTop": top])
+    }
+
+    @objc private func menuFocusHost(_ sender: NSMenuItem) {
+        activateHostApplication()
+        emitPetAction(["action": "focusHost"])
+    }
+
+    @objc private func menuHidePet(_ sender: NSMenuItem) {
+        _ = syncLockedState({ $0.visible = false }, guardLocal: false)
+        state.visible = false
+        hideAndRelease()
+        emitPetAction(["action": "hide"])
+    }
 }

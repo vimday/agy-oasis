@@ -1,6 +1,6 @@
 import { build, transform } from 'esbuild';
 import { browserCatalogs } from './browser-catalogs.mjs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 function createStaticCssMinifyPlugin() {
@@ -38,13 +38,30 @@ const { outputFiles } = await build({
 });
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
 const previewPetArt = {};
+const previewPetPoses = {};
 for (const id of ['pup', 'golden', 'rocky', 'joi']) {
+  const poses = {};
+  const dir = path.join('plugin/assets/pet', id);
   try {
-    const buf = await readFile(path.join('plugin/assets/pet', `${id}.png`));
-    previewPetArt[id] = `data:image/png;base64,${buf.toString('base64')}`;
+    for (const file of (await readdir(dir)).sort()) {
+      const m = /^([a-z][a-z0-9_]*)\.(webp|png)$/.exec(file);
+      if (!m) continue;
+      const buf = await readFile(path.join(dir, file));
+      const mime = m[2] === 'webp' ? 'image/webp' : 'image/png';
+      poses[m[1]] = `data:${mime};base64,${buf.toString('base64')}`;
+    }
   } catch {}
+  if (Object.keys(poses).length) {
+    previewPetPoses[id] = poses;
+    previewPetArt[id] = poses.idle ?? poses.billboard ?? Object.values(poses)[0];
+  } else {
+    try {
+      const buf = await readFile(path.join('plugin/assets/pet', `${id}.png`));
+      previewPetArt[id] = `data:image/png;base64,${buf.toString('base64')}`;
+    } catch {}
+  }
 }
-const petArtBoot = `window.__OASIS_PREVIEW_PET_ART__=${JSON.stringify(previewPetArt)};`;
+const petArtBoot = `window.__OASIS_PREVIEW_PET_ART__=${JSON.stringify(previewPetArt)};window.__OASIS_PREVIEW_PET_POSES__=${JSON.stringify(previewPetPoses)};`;
 const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">

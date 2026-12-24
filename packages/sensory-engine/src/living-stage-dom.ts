@@ -1,7 +1,6 @@
 import { BUILTIN_COMPANION_IDS, buildBuiltinCompanionSvg } from './builtin-companions.js';
-import {
-  VECTOR_COMPANION_META, buildVectorCompanionSvg, isVectorCompanionId, type VectorCompanionMood,
-} from './vector-companions.js';
+import { resolveCompanionPoseKey, type DesktopPetStyleId } from './pet-pose-map.js';
+import { VECTOR_COMPANION_META, buildVectorCompanionSvg, isVectorCompanionId, type VectorCompanionMood } from './vector-companions.js';
 import type { DotMatrixChannel } from './dot-matrix-screen.js';
 import { isExtraStageMode } from './interactive-stages.js';
 import { buildCrownSvgElement, buildInstrumentSvg, buildMilestonePropSvg } from './living-stage-archetypes.js';
@@ -51,6 +50,8 @@ export interface LivingStageState {
   rightMarginPx?: number;
   entityPack?: EntityPackDescriptor | null;
   desktopPetArt?: Readonly<Record<string, string>> | null;
+  desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>> | null;
+  desktopPetStyle?: DesktopPetStyleId;
   subagents?: readonly SubagentOrbiter[];
 }
 
@@ -171,8 +172,9 @@ export function renderActorContents(
     idx === 0 && !s.muted && stageWidth >= 480 ? resolveMilestoneTier(s.dailyPrompts, Boolean(s.isLateNight)) : 'none';
   const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
   const colorSig = vectorId ? '' : `${s.accentHex}|${s.accentRgb?.join(',') ?? ''}`;
-  const artUri = vectorId ? s.desktopPetArt?.[vectorId] : undefined;
-  const artSig = artUri ? `${artUri.length}:${artUri.slice(-16)}` : '0';
+  const poseKey = vectorId ? resolveCompanionPoseKey(vectorId, effMood, s.desktopPetStyle ?? 'auto', (phase & 1) === 1) : '';
+  const artUri = vectorId ? (poseKey ? (s.desktopPetPoses?.[vectorId]?.[poseKey] ?? s.desktopPetArt?.[vectorId]) : undefined) : undefined;
+  const artSig = artUri ? `${poseKey}:${artUri.length}:${artUri.slice(-16)}` : `${poseKey}:0`;
   const gazeSig = vectorId ? '' : `${Math.round(gazeX * 10)}|${blinking ? 1 : 0}`;
   const phaseSig = vectorId && (effMood === 'working' || effMood === 'reading') ? phase : 0;
   const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${s.orbMode ?? ''}|${Math.round(s.contextPct)}|${gazeSig}|${phaseSig}|${artSig}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;

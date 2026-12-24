@@ -22,13 +22,15 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.deepEqual(parsed.desktopPet, created.desktopPet);
     assert.equal(parsed.desktopPet.enabled, false);
     assert.equal(parsed.desktopPet.character, 'pup');
+    assert.equal(parsed.desktopPet.style, 'auto');
     assert.equal(parsed.desktopPet.size, 'md');
     assert.equal(parsed.desktopPet.anchor, 'bottomRight');
 
-    const custom = { ...created, desktopPet: { ...created.desktopPet, enabled: true, character: 'rocky', size: 'lg' } };
+    const custom = { ...created, desktopPet: { ...created.desktopPet, enabled: true, character: 'rocky', style: 'rain', size: 'lg' } };
     const afterScene = protocol.applyScenePreset(custom, 'zen');
     assert.equal(afterScene.desktopPet.enabled, true);
     assert.equal(afterScene.desktopPet.character, 'rocky');
+    assert.equal(afterScene.desktopPet.style, 'rain');
     assert.equal(afterScene.desktopPet.size, 'lg');
 
     const tmp = makeTempDir('oasis-pet-store-');
@@ -78,10 +80,28 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     }
     const bundledArt = petAssetsMod.loadDesktopPetArtUris(path.join(process.cwd(), 'packages/daemon/src'));
     const bundledUrls = petAssetsMod.loadDesktopPetArtUrls(path.join(process.cwd(), 'packages/daemon/src'));
+    const bundledPoses = petAssetsMod.loadDesktopPetPoseManifest(path.join(process.cwd(), 'packages/daemon/src'));
     for (const id of ['pup', 'golden', 'rocky', 'joi']) {
-      assert.ok(bundledArt[id]?.startsWith('data:image/png;base64,'), `${id} bundled data URI`);
-      assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}\\.png\\?v=[0-9a-f]{12}$`), `${id} versioned URL`);
+      assert.ok(bundledArt[id]?.startsWith('data:image/webp;base64,'), `${id} bundled WebP data URI`);
+      const defPose = id === 'joi' ? 'billboard' : 'idle';
+      assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
+    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 6);
+    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 6);
+    assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 6);
+    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 5);
+    // Multi-pose mapping parity across all 4 characters & 5 Joi film personas
+    assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
+    assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', true), 'working_b');
+    assert.equal(sensory.resolveCompanionPoseKey('golden', 'sleep', 'auto', false), 'sleep');
+    assert.equal(sensory.resolveCompanionPoseKey('rocky', 'reading', 'auto', false), 'reading');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'auto', false), 'billboard');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'working', 'auto', false), 'rain');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'reading', 'auto', false), 'noir');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'complete', 'auto', false), 'domestic');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'error', 'rain', false), 'error');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'noir', false), 'noir');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'sleep', 'billboard', false), '');
   });
 
   it('syncs live Antigravity states to desktop pet with dedupe, rising-edge bursts, and reverse action persistence', async (t) => {
@@ -154,9 +174,11 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
 
     // Reverse native menu/drag actions persist cleanly into SettingsStore
     sync.handleAction({ event: 'pet.action', action: 'setCharacter', character: 'joi' });
+    sync.handleAction({ event: 'pet.action', action: 'setStyle', style: 'noir' });
     sync.handleAction({ event: 'pet.action', action: 'setSize', size: 'lg' });
     sync.handleAction({ event: 'pet.action', action: 'moved', x: 880, y: 120 });
     assert.equal(settings.getConfig().desktopPet.character, 'joi');
+    assert.equal(settings.getConfig().desktopPet.style, 'noir');
     assert.equal(settings.getConfig().desktopPet.size, 'lg');
     assert.equal(settings.getConfig().desktopPet.anchor, 'custom');
     assert.equal(settings.getConfig().desktopPet.x, 880);
@@ -201,10 +223,15 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(bad.code, 1);
 
     // Full documented 2-arg subcommands: on <char>, character <id>, size <sz>, anchor <pos>, say validation
-    const r4 = await run('pet', 'on', 'joi', '--json');
+    const r4 = await run('pet', 'on', 'joi', '--style', 'rain', '--json');
     assert.equal(r4.code, 0, r4.err);
     assert.equal(JSON.parse(r4.out).desktopPet.character, 'joi');
+    assert.equal(JSON.parse(r4.out).desktopPet.style, 'rain');
     assert.equal(JSON.parse(r4.out).desktopPet.enabled, true);
+
+    const rStyle = await run('pet', 'style', 'domestic', '--json');
+    assert.equal(rStyle.code, 0, rStyle.err);
+    assert.equal(JSON.parse(rStyle.out).desktopPet.style, 'domestic');
 
     const r5 = await run('pet', 'character', 'pup', '--json');
     assert.equal(r5.code, 0, r5.err);
@@ -334,13 +361,16 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.ok(sensory.getVectorCompanionComboQuip('joi', 'en').includes('✦'));
   });
 
-  it('serves immutable cached /pet-art/:id.png with ETag 304, /api/pet-art fallback, and rejects NaN / invalid preset in routes', async (t) => {
+  it('serves immutable cached /pet-art/:char/:pose.webp with ETag 304, /api/pet-art?char= fallback, and rejects NaN / invalid preset in routes', async (t) => {
     const tmp = makeTempDir('oasis-pet-http-');
     t.after(() => rmTempDir(tmp));
     const petArtDir = path.join(tmp, 'oasis', 'pet-art');
-    fs.mkdirSync(petArtDir, { recursive: true });
-    for (const id of ['pup', 'golden', 'rocky', 'joi']) {
-      fs.copyFileSync(path.join(process.cwd(), 'plugin', 'assets', 'pet', `${id}.png`), path.join(petArtDir, `${id}.png`));
+    for (const [id, poses] of [['pup', ['idle', 'working', 'working_b']], ['golden', ['idle']], ['rocky', ['idle', 'happy']], ['joi', ['billboard', 'rain', 'noir', 'domestic', 'error']]]) {
+      const charDir = path.join(petArtDir, id);
+      fs.mkdirSync(charDir, { recursive: true });
+      for (const pose of poses) {
+        fs.copyFileSync(path.join(process.cwd(), 'plugin', 'assets', 'pet', id, `${pose}.webp`), path.join(charDir, `${pose}.webp`));
+      }
     }
     const env = { ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis'), AGY_OASIS_SKIP_QUOTA_EXEC: '1' };
     const tok = 'pet-http-test-token-1234';
@@ -353,27 +383,41 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const snapRes = await fetch(`${base}/api/snapshot`, { headers: { 'X-Sidecar-Token': tok } });
     assert.equal(snapRes.status, 200);
     const snap = await snapRes.json();
-    assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\.png\?v=[0-9a-f]{12}$/);
+    assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\/billboard\.webp\?v=[0-9a-f]{12}$/);
+    assert.ok(snap.desktopPetPoses?.joi?.rain?.endsWith('.w'));
 
-    // Public versioned PNG asset returns image/png + immutable cache + ETag 304
-    const pngRes = await fetch(`${base}${snap.desktopPetArt.joi}`);
-    assert.equal(pngRes.status, 200);
-    assert.equal(pngRes.headers.get('content-type'), 'image/png');
-    assert.match(pngRes.headers.get('cache-control') ?? '', /immutable/);
-    const etag = pngRes.headers.get('etag');
+    // Public versioned WebP pose asset returns image/webp + immutable cache + ETag 304
+    const webpRes = await fetch(`${base}${snap.desktopPetArt.joi}`);
+    assert.equal(webpRes.status, 200);
+    assert.equal(webpRes.headers.get('content-type'), 'image/webp');
+    assert.match(webpRes.headers.get('cache-control') ?? '', /immutable/);
+    const etag = webpRes.headers.get('etag');
     assert.ok(etag);
-    const buf = Buffer.from(await pngRes.arrayBuffer());
-    assert.equal(buf[0], 0x89); assert.equal(buf[1], 0x50); assert.equal(buf[2], 0x4e); assert.equal(buf[3], 0x47);
+    const buf = Buffer.from(await webpRes.arrayBuffer());
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP');
     const res304 = await fetch(`${base}${snap.desktopPetArt.joi}`, { headers: { 'If-None-Match': etag } });
     assert.equal(res304.status, 304);
 
-    // Authenticated /api/pet-art returns inline data URIs for sandboxed blob:/plugin: origins
+    // Per-pose route (/pet-art/joi/rain.webp) works cleanly
+    const rainRes = await fetch(`${base}/pet-art/joi/rain.webp`);
+    assert.equal(rainRes.status, 200);
+    assert.equal(rainRes.headers.get('content-type'), 'image/webp');
+
+    // Authenticated /api/pet-art and /api/pet-art?char=joi return inline WebP data URIs
     const artRes = await fetch(`${base}/api/pet-art`, { headers: { 'X-Sidecar-Token': tok } });
     assert.equal(artRes.status, 200);
     const artJson = await artRes.json();
-    assert.ok(artJson.uris?.pup?.startsWith('data:image/png;base64,'));
-    assert.ok(artJson.uris?.golden?.startsWith('data:image/png;base64,'));
-    assert.ok(artJson.uris?.joi?.startsWith('data:image/png;base64,'));
+    assert.ok(artJson.uris?.pup?.startsWith('data:image/webp;base64,'));
+    assert.ok(artJson.uris?.golden?.startsWith('data:image/webp;base64,'));
+    assert.ok(artJson.uris?.joi?.startsWith('data:image/webp;base64,'));
+
+    const joiPosesRes = await fetch(`${base}/api/pet-art?char=joi`, { headers: { 'X-Sidecar-Token': tok } });
+    assert.equal(joiPosesRes.status, 200);
+    const joiPosesJson = await joiPosesRes.json();
+    for (const p of ['billboard', 'rain', 'noir', 'domestic', 'error']) {
+      assert.ok(joiPosesJson.poses?.[p]?.startsWith('data:image/webp;base64,'), `joi pose ${p}`);
+    }
 
     // Hardened routes reject invalid preset with clean 400 and strip prototype pollution keys
     const badPreset = await fetch(`${base}/api/theme`, {

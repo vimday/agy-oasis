@@ -227,7 +227,7 @@ export function createComposerStageModule(
       locale: ctx.getLocale?.() ?? s.config.locale.locale,
       leftMarginPx, rightMarginPx,
       entityPack: s.entityPack ?? null,
-      desktopPetArt: s.desktopPetArt ?? null,
+      desktopPetArt: s.desktopPetArt ?? null, desktopPetPoses: s.desktopPetPoses ?? null, desktopPetStyle: s.config.desktopPet.style,
       subagents: [],
     });
 

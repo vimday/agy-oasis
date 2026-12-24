@@ -7,6 +7,7 @@ import {
   DesktopPetAnchorSchema,
   DesktopPetCharacterSchema,
   DesktopPetSizeSchema,
+  DesktopPetStyleSchema,
   EntityModeSchema,
   HarmonicScaleSchema,
   InstrumentArchetypeSchema,
@@ -216,6 +217,7 @@ export type UpdatesConfig = z.infer<typeof UpdatesConfigSchema>;
 export const DesktopPetConfigSchema = z.object({
   enabled: z.boolean().default(false),
   character: DesktopPetCharacterSchema.default('pup'),
+  style: DesktopPetStyleSchema.default('auto'),
   size: DesktopPetSizeSchema.default('md'),
   anchor: DesktopPetAnchorSchema.default('bottomRight'),
   x: z.number().finite().min(-32768).max(32768).nullable().default(null),

@@ -1,7 +1,7 @@
 import { sceneHelp } from './scene-guide.js';
 import { generateCompletion, type CompletionShell } from './completion.js';
 import {
-  DataSourceKindSchema, DESKTOP_PET_CHARACTERS, DESKTOP_PET_SIZES, LocaleCodeSchema, OASIS_PROTOCOL_VERSION,
+  DataSourceKindSchema, DESKTOP_PET_CHARACTERS, DESKTOP_PET_SIZES, DESKTOP_PET_STYLES, LocaleCodeSchema, OASIS_PROTOCOL_VERSION,
   PianoMelodyLoopModeSchema, PianoMelodyTrackSchema, PianoModeSchema, PianoTypingModeSchema, ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
@@ -78,13 +78,14 @@ const commands: Record<string, Command> = {
     group: 'Customize',
     description: 'Configure the floating desktop pet or vector companion',
     argument: 'action [value]',
-    choices: ['status', 'on', 'off', 'character', 'size', 'anchor', 'say', 'poke', ...DESKTOP_PET_CHARACTERS],
-    flags: ['--size', '--anchor', '--in-app', '--json'],
-    synopsis: '[--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
+    choices: ['status', 'on', 'off', 'character', 'style', 'size', 'anchor', 'say', 'poke', ...DESKTOP_PET_CHARACTERS],
+    flags: ['--style', '--size', '--anchor', '--in-app', '--json'],
+    synopsis: '[--style auto|billboard|rain|noir|domestic|glitch] [--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
     details: [
-      'Actions      status, on [pup|golden|rocky|joi], off, character <id>, size <sm|md|lg>,',
+      'Actions      status, on [pup|golden|rocky|joi], off, character <id>, style <id>, size <sm|md|lg>,',
       '             anchor <bottomRight|bottomLeft|topRight>, say <text>, poke',
       'Characters   ' + DESKTOP_PET_CHARACTERS.join(', '),
+      'Styles (Joi) ' + DESKTOP_PET_STYLES.join(', '),
       'Sizes        ' + DESKTOP_PET_SIZES.join(', '),
       'Anchors      bottomRight, bottomLeft, topRight',
       '',

@@ -51,6 +51,7 @@ export interface StageState {
   entityPack?: EntityPackDescriptor | null;
   entitySpriteUris?: Readonly<Record<string, Record<string, string>>> | null;
   desktopPetArt?: Readonly<Record<string, string>> | null;
+  desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>> | null;
   customCss?: string | null;
   customI18nOverlay?: CustomI18nOverlay | Record<string, unknown> | null;
   compiledTheme?: { tokens: GeneratedThemeTokens; hash: string } | null;

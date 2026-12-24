@@ -1,11 +1,12 @@
 import { getVectorCompanionChime, type VectorCompanionId } from '@agy-oasis/sensory-engine';
-import { useEffect, useState } from 'preact/hooks';
-import { studioFetch } from '../api-client.js';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { studioApi, studioFetch } from '../api-client.js';
 
 let previewAudioCtx: AudioContext | null = null;
 let previewSuspendTimer: ReturnType<typeof setTimeout> | null = null;
 let cachedArtKey = '';
 let cachedArtUris: Readonly<Record<string, string>> | null = null;
+const cachedPosesByChar = new Map<string, { stamp: string; poses: Readonly<Record<string, string>> }>();
 
 export function suspendPreviewAudio(): void {
   if (previewSuspendTimer) { clearTimeout(previewSuspendTimer); previewSuspendTimer = null; }
@@ -46,25 +47,40 @@ export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: 
   } catch {}
 }
 
+function isDirectSidecarHttp(): boolean {
+  if (studioApi.hostManagedStageWrites === true) return false;
+  if (typeof window === 'undefined') return true;
+  return /^https?:$/i.test(window.location.protocol);
+}
+
+function buildHttpPoseUrl(char: VectorCompanionId, pose: string, token: string): string {
+  if (token.startsWith('data:') || token.startsWith('/pet-art/')) return token;
+  const dot = token.lastIndexOf('.');
+  const hash = dot > 0 ? token.slice(0, dot) : token;
+  const ext = dot > 0 && token.slice(dot + 1) === 'p' ? 'png' : 'webp';
+  return `/pet-art/${char}/${pose}.${ext}?v=${hash}`;
+}
+
 /**
- * Resolves lightweight versioned `/pet-art/<id>.png?v=<hash>` URLs from Studio snapshots.
- * Uses HTTP cache directly on `http:`/`https:`, inline `data:` URIs in offline preview/tests,
- * and falls back to a one-time cached `/api/pet-art` fetch on sandboxed `blob:`/`plugin:` frames.
+ * Resolves lightweight versioned `/pet-art/<id>/<pose>.<ext>?v=<hash>` URLs from Studio snapshots.
+ * Uses HTTP cache directly on Sidecar `http:`/`https:`, inline `data:` URIs in offline preview/tests,
+ * and falls back to a one-time cached RPC (`studio.getPetArt`) or `/api/pet-art` bridge fetch on Hub/blob frames.
  */
 export function useResolvedPetArt(raw?: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {
   const rawKey = raw ? `${raw.pup ?? ''}|${raw.golden ?? ''}|${raw.rocky ?? ''}|${raw.joi ?? ''}` : '';
   const needsBridgeFetch = Boolean(
-    raw && Object.values(raw).some((v) => typeof v === 'string' && v.startsWith('/pet-art/'))
-    && typeof window !== 'undefined' && !/^https?:$/i.test(window.location.protocol),
+    raw && Object.values(raw).some((v) => typeof v === 'string' && v.startsWith('/pet-art/')) && !isDirectSidecarHttp(),
   );
   const [bridged, setBridged] = useState<Readonly<Record<string, string>> | null>(() => (rawKey && cachedArtKey === rawKey ? cachedArtUris : null));
   useEffect(() => {
     if (!needsBridgeFetch || !rawKey) return;
     if (cachedArtKey === rawKey && cachedArtUris) { setBridged(cachedArtUris); return; }
     let cancelled = false;
-    void studioFetch('/api/pet-art')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { uris?: Record<string, string> } | null) => {
+    const req = studioApi.hostManagedStageWrites === true
+      ? studioApi.callRpc<{ uris?: Record<string, string> }>('studio.getPetArt', {}).then((r) => (r.ok ? r.data ?? null : null))
+      : studioFetch('/api/pet-art').then((r) => (r.ok ? r.json() as Promise<{ uris?: Record<string, string> }> : null));
+    void req
+      .then((d) => {
         if (cancelled || !d?.uris) return;
         cachedArtKey = rawKey;
         cachedArtUris = d.uris;
@@ -74,4 +90,53 @@ export function useResolvedPetArt(raw?: Readonly<Record<string, string>>): Reado
     return () => { cancelled = true; };
   }, [needsBridgeFetch, rawKey]);
   return needsBridgeFetch ? (bridged ?? undefined) : raw;
+}
+
+/**
+ * Resolves all dynamic poses for the currently selected companion character.
+ */
+export function useResolvedPetPoses(
+  character: VectorCompanionId,
+  manifest?: Readonly<Record<string, Readonly<Record<string, string>>>>,
+): Readonly<Record<string, string>> | undefined {
+  const rawChar = manifest?.[character];
+  const entries = useMemo(() => (rawChar ? Object.entries(rawChar).sort(([a], [b]) => a.localeCompare(b)) : []), [rawChar]);
+  const stamp = entries.map(([k, v]) => `${k}:${v.startsWith('data:') ? v.length : v}`).join('|');
+  const inlineData = entries.length > 0 && entries.every(([, v]) => v.startsWith('data:'));
+  const directHttp = !inlineData && entries.length > 0 && isDirectSidecarHttp();
+  const needsFetch = !inlineData && !directHttp && entries.length > 0;
+
+  const httpUrls = useMemo(() => {
+    if (!directHttp) return undefined;
+    const out: Record<string, string> = {};
+    for (const [pose, tok] of entries) out[pose] = buildHttpPoseUrl(character, pose, tok);
+    return out;
+  }, [character, directHttp, entries]);
+
+  const [fetched, setFetched] = useState<Readonly<Record<string, string>> | null>(() => {
+    const hit = cachedPosesByChar.get(character);
+    return hit && hit.stamp === stamp ? hit.poses : null;
+  });
+
+  useEffect(() => {
+    if (!needsFetch || !stamp) return;
+    const hit = cachedPosesByChar.get(character);
+    if (hit && hit.stamp === stamp) { setFetched(hit.poses); return; }
+    let cancelled = false;
+    const req = studioApi.hostManagedStageWrites === true
+      ? studioApi.callRpc<{ poses?: Record<string, string> }>('studio.getPetArt', { char: character }).then((r) => (r.ok ? r.data ?? null : null))
+      : studioFetch(`/api/pet-art?char=${encodeURIComponent(character)}`).then((r) => (r.ok ? r.json() as Promise<{ poses?: Record<string, string> }> : null));
+    void req
+      .then((d) => {
+        if (cancelled || !d?.poses) return;
+        cachedPosesByChar.set(character, { stamp, poses: d.poses });
+        setFetched(d.poses);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [character, needsFetch, stamp]);
+
+  if (inlineData) return rawChar;
+  if (directHttp) return httpUrls;
+  return fetched ?? undefined;
 }

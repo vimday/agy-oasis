@@ -353,7 +353,7 @@ final class OasisDesktopPetPanel: NSObject {
 
     private var panel: PetPanel?
     private var canvas: PetCanvasView?
-    private var state = DesktopPetState()
+    var state = DesktopPetState()
 
     private var frameTimer: DispatchSourceTimer?
     private var sleepWorkItem: DispatchWorkItem?
@@ -371,15 +371,21 @@ final class OasisDesktopPetPanel: NSObject {
     private var phase: Double = 0.0
     private var lastTickAt: CFAbsoluteTime = 0
     private var burstUntil: CFAbsoluteTime = 0
-    private var bubbleUntil: CFAbsoluteTime = 0
+    var bubbleUntil: CFAbsoluteTime = 0
     private var pokeStartedAt: CFAbsoluteTime = 0
     private var pokeDuration: CFAbsoluteTime = 0
     private var lastPokeAt: CFAbsoluteTime = 0
     private var pokeStreak = 0
     private var comboActive = false
-    private var activeQuip: String? = nil
+    var activeQuip: String? = nil
     private var burstMoodOverride: String? = nil
     private var quipCounter = 0
+    private var lastRenderedChar = ""
+    private var lastRenderedPoseKey = ""
+    private var morphFromPoseKey: String? = nil
+    private var morphStartedAt: CFAbsoluteTime = 0
+    private var morphDuration: CFAbsoluteTime = 0
+    private var morphUntil: CFAbsoluteTime = 0
 
     private override init() { super.init() }
 
@@ -403,6 +409,7 @@ final class OasisDesktopPetPanel: NSObject {
         if now < localOverrideUntil, let ov = localOverrideState {
             next.visible = ov.visible
             next.character = ov.character
+            next.style = ov.style
             next.size = ov.size
             next.anchor = ov.anchor
             next.x = ov.x
@@ -467,7 +474,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     @discardableResult
-    private func syncLockedState(_ mutate: (inout DesktopPetState) -> Void, guardLocal: Bool = true) -> DesktopPetState {
+    func syncLockedState(_ mutate: (inout DesktopPetState) -> Void, guardLocal: Bool = true) -> DesktopPetState {
         stateLock.lock()
         mutate(&latestParsedState)
         if guardLocal {
@@ -500,6 +507,10 @@ final class OasisDesktopPetPanel: NSObject {
         comboActive = false
         activeQuip = nil
         burstMoodOverride = nil
+        lastRenderedChar = ""
+        lastRenderedPoseKey = ""
+        morphFromPoseKey = nil
+        morphUntil = 0
         if let panel, panel.isVisible {
             panel.orderOut(nil)
         }
@@ -507,7 +518,7 @@ final class OasisDesktopPetPanel: NSObject {
         PetArtCache.releaseAll()
     }
 
-    private func applyOnMain(_ next: DesktopPetState) {
+    func applyOnMain(_ next: DesktopPetState) {
         let prev = state
         var resolved = next
         if resolved.autoHideOnMirror && isAnyDisplayMirrored() {
@@ -643,7 +654,7 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func shouldRunAnimationTimer(_ now: CFAbsoluteTime) -> Bool {
         guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return false }
-        if now < burstUntil { return true }
+        if now < burstUntil || now < morphUntil { return true }
         let mood = effectiveMoodNow(now)
         return mood == "working" || mood == "reading" || mood == "waiting"
     }
@@ -703,7 +714,7 @@ final class OasisDesktopPetPanel: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func cancelBubbleWorkItem() {
+    func cancelBubbleWorkItem() {
         bubbleWorkItem?.cancel()
         bubbleWorkItem = nil
     }
@@ -753,6 +764,11 @@ final class OasisDesktopPetPanel: NSObject {
             activeQuip = nil
             settled = true
         }
+        if morphUntil > 0 && now >= morphUntil {
+            morphUntil = 0
+            morphFromPoseKey = nil
+            settled = true
+        }
         if settled {
             reconcileTimers()
             renderCurrentFrame()
@@ -762,20 +778,59 @@ final class OasisDesktopPetPanel: NSObject {
         renderCurrentFrame()
     }
 
+    private func trackPoseTransition(mood: String, altFrame: Bool, now: CFAbsoluteTime) -> String {
+        let nextPose = DesktopPetState.resolvePoseKey(character: state.character, mood: mood, style: state.style, altFrame: altFrame)
+        if lastRenderedChar != state.character {
+            lastRenderedChar = state.character
+            lastRenderedPoseKey = nextPose
+            morphFromPoseKey = nil
+            morphUntil = 0
+            return nextPose
+        }
+        if lastRenderedPoseKey != nextPose {
+            let isPawSwap = (lastRenderedPoseKey == "working" && nextPose == "working_b")
+                || (lastRenderedPoseKey == "working_b" && nextPose == "working")
+            if !isPawSwap && !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty {
+                morphFromPoseKey = lastRenderedPoseKey
+                morphStartedAt = now
+                morphDuration = (state.character == "joi") ? 0.42 : 0.26
+                morphUntil = now + morphDuration
+            } else if isPawSwap {
+                // Keep typing loop snappy with zero crossfade blur
+            } else {
+                morphFromPoseKey = nil
+                morphUntil = 0
+            }
+            lastRenderedPoseKey = nextPose
+        }
+        return nextPose
+    }
+
     private func renderCurrentFrame() {
         guard let canvas else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let mood = effectiveMoodNow(now)
         let animating = (frameTimer != nil)
+        let altFrame = animating && ((Int(floor(phase / 0.36)) & 1) == 1)
+        let poseKey = trackPoseTransition(mood: mood, altFrame: altFrame, now: now)
         let pokeProgress: Double
         if animating && pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration {
             pokeProgress = (now - pokeStartedAt) / pokeDuration
         } else {
             pokeProgress = 0
         }
+        let morphProgress: Double
+        if morphDuration > 0 && now < morphUntil {
+            morphProgress = max(0.0, min(1.0, (now - morphStartedAt) / morphDuration))
+        } else {
+            morphProgress = 1.0
+        }
         let snap = PetRenderSnapshot(
             state: state,
             effectiveMood: mood,
+            poseKey: poseKey,
+            previousPoseKey: morphProgress < 0.999 ? morphFromPoseKey : nil,
+            morphProgress: morphProgress,
             phase: animating ? phase : 0.0,
             isAnimating: animating,
             pokeProgress: pokeProgress,
@@ -1029,7 +1084,7 @@ final class OasisDesktopPetPanel: NSObject {
         emitPetAction(["action": "focusHost"])
     }
 
-    private func activateHostApplication() {
+    func activateHostApplication() {
         let apps = NSWorkspace.shared.runningApplications
         let target = apps.first { app in
             guard app.activationPolicy == .regular else { return false }
@@ -1051,7 +1106,7 @@ final class OasisDesktopPetPanel: NSObject {
         }
     }
 
-    private func emitPetAction(_ fields: [String: Any]) {
+    func emitPetAction(_ fields: [String: Any]) {
         stateLock.lock()
         let allowEmit = sharedVisibleFlag || (fields["action"] as? String == "hide")
         stateLock.unlock()
@@ -1059,122 +1114,5 @@ final class OasisDesktopPetPanel: NSObject {
         var payload: [String: Any] = ["event": "pet.action"]
         for (k, v) in fields { payload[k] = v }
         writeStdoutLine(payload)
-    }
-
-    // MARK: Right-Click Native NSMenu
-
-    func buildContextMenu() -> NSMenu {
-        let zh = state.isChinese
-        let menu = NSMenu(title: "Oasis Desktop Pet")
-
-        let chars: [(id: String, title: String)] = [
-            ("pup", zh ? "线条小狗 · 小白" : "Maltese (Line Pup)"),
-            ("golden", zh ? "线条小狗 · 小金毛" : "Golden (Line Pup)"),
-            ("rocky", zh ? "石头 · Rocky" : "Rocky · Eridian"),
-            ("joi", zh ? "Joi · 全息伴侣" : "Joi · Hologram"),
-        ]
-        for item in chars {
-            let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
-            mi.target = self
-            mi.representedObject = item.id
-            mi.state = (state.character == item.id) ? .on : .off
-            menu.addItem(mi)
-        }
-
-        menu.addItem(.separator())
-
-        let sizes: [(id: String, title: String)] = [
-            ("sm", zh ? "尺寸: S (小)" : "Size: S"),
-            ("md", zh ? "尺寸: M (中)" : "Size: M"),
-            ("lg", zh ? "尺寸: L (大)" : "Size: L"),
-        ]
-        for sz in sizes {
-            let mi = NSMenuItem(title: sz.title, action: #selector(menuSelectSize(_:)), keyEquivalent: "")
-            mi.target = self
-            mi.representedObject = sz.id
-            mi.state = (state.size == sz.id) ? .on : .off
-            menu.addItem(mi)
-        }
-
-        menu.addItem(.separator())
-
-        let snapItem = NSMenuItem(title: zh ? "吸附到角落" : "Snap to Corner", action: nil, keyEquivalent: "")
-        let snapSub = NSMenu(title: "Corner")
-        for (id, title) in [("bottomRight", zh ? "右下角" : "Bottom Right"), ("bottomLeft", zh ? "左下角" : "Bottom Left"), ("topRight", zh ? "右上角" : "Top Right")] {
-            let mi = NSMenuItem(title: title, action: #selector(menuSelectAnchor(_:)), keyEquivalent: "")
-            mi.target = self; mi.representedObject = id; mi.state = (state.anchor == id) ? .on : .off
-            snapSub.addItem(mi)
-        }
-        snapItem.submenu = snapSub
-        menu.addItem(snapItem)
-
-        let bubbleItem = NSMenuItem(title: zh ? "状态气泡" : "Speech Bubbles", action: #selector(menuToggleSpeechBubble(_:)), keyEquivalent: "")
-        bubbleItem.target = self; bubbleItem.state = state.showSpeechBubble ? .on : .off
-        menu.addItem(bubbleItem)
-
-        let topItem = NSMenuItem(title: zh ? "始终置顶" : "Always on Top", action: #selector(menuToggleAlwaysOnTop(_:)), keyEquivalent: "")
-        topItem.target = self; topItem.state = state.alwaysOnTop ? .on : .off
-        menu.addItem(topItem)
-
-        let focusItem = NSMenuItem(title: zh ? "聚焦 Antigravity" : "Focus Antigravity", action: #selector(menuFocusHost(_:)), keyEquivalent: "")
-        focusItem.target = self
-        menu.addItem(focusItem)
-
-        menu.addItem(.separator())
-
-        let hideItem = NSMenuItem(title: zh ? "隐藏桌面伙伴" : "Hide Desktop Pet", action: #selector(menuHidePet(_:)), keyEquivalent: "")
-        hideItem.target = self
-        menu.addItem(hideItem)
-
-        return menu
-    }
-
-    @objc private func menuSelectAnchor(_ sender: NSMenuItem) {
-        guard let anc = sender.representedObject as? String, ["bottomRight", "bottomLeft", "topRight"].contains(anc) else { return }
-        let next = syncLockedState { $0.anchor = anc; $0.x = nil; $0.y = nil }
-        applyOnMain(next)
-        emitPetAction(["action": "setAnchor", "anchor": anc])
-    }
-
-    @objc private func menuToggleSpeechBubble(_ sender: NSMenuItem) {
-        let show = !state.showSpeechBubble
-        if !show { activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem() }
-        let next = syncLockedState { $0.showSpeechBubble = show }
-        applyOnMain(next)
-        emitPetAction(["action": "setShowSpeechBubble", "showSpeechBubble": show])
-    }
-
-    @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, ["pup", "golden", "rocky", "joi"].contains(id) else { return }
-        activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
-        let next = syncLockedState { $0.character = id }
-        applyOnMain(next)
-        emitPetAction(["action": "setCharacter", "character": id])
-    }
-
-    @objc private func menuSelectSize(_ sender: NSMenuItem) {
-        guard let sz = sender.representedObject as? String, ["sm", "md", "lg"].contains(sz) else { return }
-        let next = syncLockedState { $0.size = sz }
-        applyOnMain(next)
-        emitPetAction(["action": "setSize", "size": sz])
-    }
-
-    @objc private func menuToggleAlwaysOnTop(_ sender: NSMenuItem) {
-        let top = !state.alwaysOnTop
-        let next = syncLockedState { $0.alwaysOnTop = top }
-        applyOnMain(next)
-        emitPetAction(["action": "setAlwaysOnTop", "alwaysOnTop": top])
-    }
-
-    @objc private func menuFocusHost(_ sender: NSMenuItem) {
-        activateHostApplication()
-        emitPetAction(["action": "focusHost"])
-    }
-
-    @objc private func menuHidePet(_ sender: NSMenuItem) {
-        _ = syncLockedState({ $0.visible = false }, guardLocal: false)
-        state.visible = false
-        hideAndRelease()
-        emitPetAction(["action": "hide"])
     }
 }

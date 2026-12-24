@@ -7,6 +7,7 @@ import {
   DESKTOP_PET_ANCHORS,
   DESKTOP_PET_CHARACTERS,
   DESKTOP_PET_SIZES,
+  DESKTOP_PET_STYLES,
   ENTITY_MODES,
   HARMONIC_SCALES,
   INSTRUMENT_ARCHETYPES,
@@ -47,5 +48,6 @@ export const AiProtocolSchema = z.enum(AI_PROTOCOLS);
 export const ProxyModeSchema = z.enum(PROXY_MODES);
 export const UpdateChannelSchema = z.enum(UPDATE_CHANNELS);
 export const DesktopPetCharacterSchema = z.enum(DESKTOP_PET_CHARACTERS);
+export const DesktopPetStyleSchema = z.enum(DESKTOP_PET_STYLES);
 export const DesktopPetSizeSchema = z.enum(DESKTOP_PET_SIZES);
 export const DesktopPetAnchorSchema = z.enum(DESKTOP_PET_ANCHORS);

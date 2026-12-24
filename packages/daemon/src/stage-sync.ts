@@ -13,7 +13,7 @@ import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { HookReceiver } from './hook-receiver.js';
 import type { MarketBridge } from './market-bridge.js';
-import { loadDesktopPetArtUris } from './pet-assets.js';
+import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from './pet-assets.js';
 import { createWslRelayAdapter } from './power-adapter.js';
 import { buildConversations } from './rpc/session-metrics.js';
 import { isSessionActive, liveChildStates, sessionDataDirs, workerStatus } from './session-state.js';
@@ -26,6 +26,22 @@ import { readMtimeCachedFile } from './studio-asset-server.js';
 const spriteMapByPackManager = new WeakMap<PackManager, { stamp: string; map: Record<string, Record<string, string>> | null }>();
 const activeCustomCssCache = new Map<string, { stamp: string; css: string }>();
 const lastSwarmThemeByTm = new WeakMap<TargetManager, string>();
+const baseDirByTm = new WeakMap<TargetManager, string>();
+const sentVectorPoseCharByTm = new WeakMap<TargetManager, string>();
+
+function loadActiveVectorPoses(
+  cfg: OasisConfig,
+  baseDir: string | undefined,
+  paths: OasisPaths,
+): Readonly<Record<string, Readonly<Record<string, string>>>> | null {
+  if (!baseDir) return null;
+  const packId = cfg.sensory.activeEntityPackId ?? '';
+  if (!packId.startsWith('vector:')) return null;
+  const ch = packId.slice(7);
+  if (!isDesktopPetCharacterId(ch)) return null;
+  const poses = loadDesktopPetCharPoseUris(ch, baseDir, paths);
+  return Object.keys(poses).length ? { [ch]: poses } : null;
+}
 
 type SyncJob = () => Promise<void>;
 const stageSyncState = new WeakMap<TargetManager, { next?: SyncJob }>();
@@ -226,9 +242,14 @@ async function dispatchStageSyncOnce(
     list.push(id);
     byCascade.set(cid, list);
   }
+  const vecChar = cfg.sensory.activeEntityPackId?.startsWith('vector:') ? cfg.sensory.activeEntityPackId.slice(7) : '';
+  const shouldSendPoses = Boolean(vecChar && isDesktopPetCharacterId(vecChar) && sentVectorPoseCharByTm.get(targetManager) !== vecChar);
+  const vectorPoses = shouldSendPoses ? loadActiveVectorPoses(cfg, baseDirByTm.get(targetManager), deps.paths) : null;
+  if (vectorPoses) sentVectorPoseCharByTm.set(targetManager, vecChar);
   await Promise.allSettled([...byCascade.entries()].map(async ([cid, ids]) => {
     const { payload, wsRoot } = projectStage(deps, cfg, convs, cid);
     payload.git = wsRoot ? git(wsRoot, ids, cid) : null;
+    if (vectorPoses) payload.desktopPetPoses = vectorPoses;
     const expr = buildStageSyncExpression(payload);
     if (!hubActiveCascades.size) return targetManager.broadcastEvaluate(expr, 'hub');
     await Promise.allSettled(ids.map((id) => targetManager.evaluateTarget(id, expr)));
@@ -246,11 +267,16 @@ export function createCdpTargetManager(opts: {
   const tm = new TargetManager({
     rpcRegistry: opts.rpcRegistry,
     wslRelay: createWslRelayAdapter(opts.power),
-    buildHubInjectionSource: () =>
-      buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, {
-        config: opts.settings.getConfig(),
+    buildHubInjectionSource: () => {
+      const cfg = opts.settings.getConfig();
+      const desktopPetPoses = loadActiveVectorPoses(cfg, opts.baseDir, opts.paths);
+      if (desktopPetPoses) sentVectorPoseCharByTm.set(tm, Object.keys(desktopPetPoses)[0]!);
+      return buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, {
+        config: cfg,
         desktopPetArt: loadDesktopPetArtUris(opts.baseDir, opts.paths),
-      }),
+        ...(desktopPetPoses ? { desktopPetPoses } : {}),
+      });
+    },
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();
       const css = resolveActiveCustomCss(cfg.theme, opts.paths);
@@ -262,6 +288,7 @@ export function createCdpTargetManager(opts: {
     onTargetAttached: (entry) => { if (entry.kind === 'hub') opts.onHubAttached?.(); },
     onTargetDetached: opts.onTargetDetached,
   });
+  baseDirByTm.set(tm, opts.baseDir);
   tm.start();
   return tm;
 }

@@ -12,7 +12,7 @@ import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { MarketBridge } from './market-bridge.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
-import { loadDesktopPetArtUris } from './pet-assets.js';
+import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from './pet-assets.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
 import {
   parseProxyBodyInput,
@@ -137,6 +137,12 @@ export async function handleAuthenticatedRoute(
   }
 
   if (req.method === 'GET' && url.pathname === '/api/pet-art') {
+    const charParam = (url.searchParams.get('char') ?? '').trim().toLowerCase();
+    if (charParam && isDesktopPetCharacterId(charParam)) {
+      const poses = ctx.baseDir ? loadDesktopPetCharPoseUris(charParam, ctx.baseDir, ctx.paths) : {};
+      sendJson(res, 200, { ok: true, char: charParam, poses });
+      return;
+    }
     const uris = ctx.baseDir ? loadDesktopPetArtUris(ctx.baseDir, ctx.paths) : {};
     sendJson(res, 200, { ok: true, uris });
     return;

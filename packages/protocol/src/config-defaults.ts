@@ -220,6 +220,7 @@ function createBaseOasisConfig(): OasisConfig {
     desktopPet: {
       enabled: false,
       character: 'pup',
+      style: 'auto',
       size: 'md',
       anchor: 'bottomRight',
       x: null,

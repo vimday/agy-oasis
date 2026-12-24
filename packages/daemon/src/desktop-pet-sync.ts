@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import {
-  DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, type DesktopPetCharacter,
-  type OasisConfig, type ProgressOrbMode,
+  DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema,
+  type DesktopPetCharacter, type OasisConfig, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { SettingsStore } from '@agy-oasis/store';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
@@ -44,10 +44,11 @@ const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;
 const PetActionEventSchema = z.object({
   event: z.literal('pet.action'),
   action: z.enum([
-    'setCharacter', 'setSize', 'setAnchor', 'setAlwaysOnTop',
+    'setCharacter', 'setStyle', 'setSize', 'setAnchor', 'setAlwaysOnTop',
     'setShowSpeechBubble', 'moved', 'hide', 'poke', 'focusHost',
   ]),
   character: DesktopPetCharacterSchema.optional(),
+  style: DesktopPetStyleSchema.optional(),
   size: DesktopPetSizeSchema.optional(),
   anchor: DesktopPetAnchorSchema.optional(),
   alwaysOnTop: z.boolean().optional(),
@@ -164,7 +165,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       visible: true,
       payload: {
         visible: true, mirrored, autoHideOnMirror: pet.autoHideOnMirror,
-        character: pet.character, size: pet.size, alwaysOnTop: pet.alwaysOnTop,
+        character: pet.character, style: pet.style, size: pet.size, alwaysOnTop: pet.alwaysOnTop,
         showSpeechBubble: pet.showSpeechBubble, anchor: pet.anchor,
         x: pet.x !== null && Number.isFinite(pet.x) ? Math.round(pet.x) : null,
         y: pet.y !== null && Number.isFinite(pet.y) ? Math.round(pet.y) : null,
@@ -305,6 +306,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       if (d.action === 'setCharacter') {
         const r = DesktopPetCharacterSchema.safeParse(d.character ?? d.value);
         if (r.success) deps.settings.updateConfig({ desktopPet: { character: r.data } });
+      } else if (d.action === 'setStyle') {
+        const r = DesktopPetStyleSchema.safeParse(d.style ?? d.value);
+        if (r.success) deps.settings.updateConfig({ desktopPet: { style: r.data } });
       } else if (d.action === 'setSize') {
         const r = DesktopPetSizeSchema.safeParse(d.size ?? d.value);
         if (r.success) deps.settings.updateConfig({ desktopPet: { size: r.data } });

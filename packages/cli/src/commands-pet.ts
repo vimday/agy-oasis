@@ -1,12 +1,15 @@
 import {
   DESKTOP_PET_CHARACTERS,
   DESKTOP_PET_SIZES,
+  DESKTOP_PET_STYLES,
   DesktopPetCharacterSchema,
   DesktopPetSizeSchema,
+  DesktopPetStyleSchema,
   type DesktopPetAnchor,
   type DesktopPetCharacter,
   type DesktopPetConfig,
   type DesktopPetSize,
+  type DesktopPetStyle,
   type OasisConfigPatch,
   type SensoryConfig,
 } from '@agy-oasis/protocol';
@@ -21,6 +24,7 @@ interface ParsedPetArgs {
   target?: string;
   extra: string[];
   size?: DesktopPetSize;
+  style?: DesktopPetStyle;
   anchor?: CliPetAnchor;
   error?: string;
 }
@@ -36,6 +40,11 @@ function parsePetArgs(args: readonly string[]): ParsedPetArgs {
       const parsed = DesktopPetSizeSchema.safeParse(raw);
       if (!parsed.success) return { extra: [], error: `Invalid size "${raw}". Choose: ${DESKTOP_PET_SIZES.join(' | ')}` };
       out.size = parsed.data;
+    } else if (token === '--style' || token.startsWith('--style=')) {
+      const raw = token === '--style' ? (args[++i] ?? '') : token.slice('--style='.length);
+      const parsed = DesktopPetStyleSchema.safeParse(raw);
+      if (!parsed.success) return { extra: [], error: `Invalid style "${raw}". Choose: ${DESKTOP_PET_STYLES.join(' | ')}` };
+      out.style = parsed.data;
     } else if (token === '--anchor' || token.startsWith('--anchor=')) {
       const raw = token === '--anchor' ? (args[++i] ?? '') : token.slice('--anchor='.length);
       if (!isCliPetAnchor(raw)) {
@@ -89,9 +98,9 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
   if (parsed.error) return emitError(io, flags, parsed.error);
 
   const { target, extra } = parsed;
-  let { size, anchor } = parsed;
+  let { size, style, anchor } = parsed;
   const inApp = flags.has('--in-app');
-  const hasMutationFlag = Boolean(size || anchor || inApp);
+  const hasMutationFlag = Boolean(size || style || anchor || inApp);
   const isMac = process.platform === 'darwin';
 
   if (target === 'status' && (hasMutationFlag || extra.length > 0)) {
@@ -131,6 +140,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       } else if (io.terminal?.isTTY) {
         const lines = [
           `Companion    ${pet.character}`,
+          ...(pet.character === 'joi' || pet.style !== 'auto' ? [`Style        ${pet.style}`] : []),
           `Floating     ${pet.enabled ? 'On' : 'Off'}${isMac ? '' : ' (macOS only)'}`,
           `Size         ${pet.size}`,
           `Anchor       ${pet.anchor}`,
@@ -139,7 +149,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
         io.stdout(fitHelp(lines.join('\n'), width) + '\n');
       } else {
         io.stdout(
-          `enabled=${pet.enabled} character=${pet.character} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} inApp=${inAppActive}\n`,
+          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} inApp=${inAppActive}\n`,
         );
       }
       return 0;
@@ -167,6 +177,11 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       if (!ch.success) return emitError(io, flags, `Invalid character "${extra[0]}". Choose: ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
       chosenChar = ch.data;
       desktopPetPatch.character = ch.data;
+    } else if (target === 'style') {
+      if (extra.length !== 1) return emitError(io, flags, `Pass a style: ${DESKTOP_PET_STYLES.join(' | ')}`);
+      const st = DesktopPetStyleSchema.safeParse(extra[0]);
+      if (!st.success) return emitError(io, flags, `Invalid style "${extra[0]}". Choose: ${DESKTOP_PET_STYLES.join(' | ')}`);
+      style = st.data;
     } else if (target === 'size') {
       if (extra.length !== 1) return emitError(io, flags, `Pass a size: ${DESKTOP_PET_SIZES.join(' | ')}`);
       const sz = DesktopPetSizeSchema.safeParse(extra[0]);
@@ -187,6 +202,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     }
 
     if (size) desktopPetPatch.size = size;
+    if (style) desktopPetPatch.style = style;
     if (anchor) {
       desktopPetPatch.anchor = anchor as DesktopPetAnchor;
       desktopPetPatch.x = null;

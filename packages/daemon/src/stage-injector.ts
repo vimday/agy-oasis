@@ -15,6 +15,7 @@ export interface StageSyncPayload {
   entityPack?: unknown;
   entitySpriteUris?: Record<string, Record<string, string>> | null;
   desktopPetArt?: Readonly<Record<string, string>> | null;
+  desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>> | null;
   externalWorkers?: Array<{ id: string; backend: string; status: string; label?: string; prompt?: string }>;
   customCss?: string;
   isScreenMirrored?: boolean;

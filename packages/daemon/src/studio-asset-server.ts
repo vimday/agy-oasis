@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { OasisPaths } from '@agy-oasis/protocol';
-import { isDesktopPetCharacterId, loadDesktopPetArtAsset } from './pet-assets.js';
+import { isDesktopPetCharacterId, isDesktopPetPoseName, loadDesktopPetArtAsset } from './pet-assets.js';
 
 const fileMtimeCache = new Map<string, { mtimeMs: number; content: string }>();
 const studioHtmlCache = new Map<string, { key: string; html: string }>();
@@ -45,9 +45,12 @@ export function servePublicStudioAsset(
   },
 ): boolean {
   if (method !== 'GET' && method !== 'HEAD') return false;
-  const petMatch = /^\/pet-art\/([a-z]+)\.png$/.exec(pathname);
-  if (petMatch && isDesktopPetCharacterId(petMatch[1]!)) {
-    const asset = loadDesktopPetArtAsset(petMatch[1]!, opts.baseDir, opts.paths);
+  const poseMatch = /^\/pet-art\/([a-z]+)\/([a-z][a-z0-9_]{1,19})\.(webp|png)$/.exec(pathname);
+  const flatMatch = poseMatch ? null : /^\/pet-art\/([a-z]+)\.(webp|png)$/.exec(pathname);
+  const charId = poseMatch?.[1] ?? flatMatch?.[1];
+  const poseId = poseMatch?.[2];
+  if (charId && isDesktopPetCharacterId(charId) && (!poseId || isDesktopPetPoseName(poseId))) {
+    const asset = loadDesktopPetArtAsset(charId, opts.baseDir, opts.paths, poseId);
     if (!asset) {
       res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
       res.end();
@@ -56,7 +59,7 @@ export function servePublicStudioAsset(
     const etag = `"${asset.hash}"`;
     const versioned = opts.searchParams?.get('v') === asset.hash;
     const headers: Record<string, string> = {
-      'Content-Type': 'image/png',
+      'Content-Type': asset.mime,
       ETag: etag,
       'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache',
       'X-Content-Type-Options': 'nosniff',

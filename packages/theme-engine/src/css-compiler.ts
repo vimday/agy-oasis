@@ -54,163 +54,65 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
   const baseWeight = clamp(Math.round((typography.baseWeight * weightScale) / 50) * 50, 300, 800);
   const mediumWeight = clamp(Math.round((typography.mediumWeight * weightScale) / 50) * 50, 300, 800);
 
-  return [
-    `  color-scheme: ${tokens.mode} !important;`,
-    /* Oasis 5-tier elevation & craft tokens */
-    `  --oasis-s0: ${s.s0};`,
-    `  --oasis-s1: ${s.s1};`,
-    `  --oasis-s2: ${s.s2};`,
-    `  --oasis-s3: ${s.s3};`,
-    `  --oasis-s4: ${s.s4};`,
-    `  --oasis-b1: ${b.b1};`,
-    `  --oasis-b2: ${b.b2};`,
-    `  --oasis-hi: ${b.hi};`,
-    `  --oasis-hover: ${i.hover};`,
-    `  --oasis-hover-solid: ${i.hoverSolid};`,
-    `  --oasis-menu-hover: ${i.menuHover};`,
-    `  --oasis-pill-bg: ${i.pillBg};`,
-    `  --oasis-bubble-bg: ${bubbleBg};`,
-    `  --oasis-bubble-border: ${i.bubbleBorder};`,
-    `  --oasis-card-shadow: ${i.cardShadow};`,
-    `  --oasis-shadow-float: ${i.floatShadow};`,
-    `  --oasis-scroll: ${i.scroll};`,
-    `  --oasis-scroll-hover: ${i.scrollHover};`,
-    `  --oasis-r-sm: ${radii.sm};`,
-    `  --oasis-r-md: ${radii.md};`,
-    `  --oasis-r-lg: ${radii.lg};`,
-    `  --oasis-r-xl: ${radii.xl};`,
-    `  --oasis-theme-r-sm: ${radii.sm};`,
-    `  --oasis-theme-r-md: ${radii.md};`,
-    `  --oasis-theme-r-lg: ${radii.lg};`,
-    `  --oasis-theme-r-xl: ${radii.xl};`,
-    `  --oasis-theme-card-shadow: ${i.cardShadow};`,
-    `  --oasis-mono: ${monoFont};`,
-    `  --oasis-weight-base: ${baseWeight};`,
-    `  --oasis-weight-medium: ${mediumWeight};`,
-    /* Piano & Beam/Orb palettes */
-    `  --oasis-piano-wood: ${piano.woodFrame};`,
-    `  --oasis-piano-bevel: ${piano.woodBevel};`,
-    `  --oasis-piano-felt: ${piano.feltCrimson};`,
-    `  --oasis-piano-white: ${piano.whiteKeyTop};`,
-    `  --oasis-piano-black: ${piano.blackKeyTop};`,
-    `  --oasis-piano-brass: ${piano.brassPin};`,
-    `  --oasis-piano-glow: ${piano.activeGlow};`,
-    `  --oasis-beam-0: ${beamOrb.stops[0]};`,
-    `  --oasis-beam-1: ${beamOrb.stops[1]};`,
-    `  --oasis-beam-2: ${beamOrb.stops[2]};`,
-    `  --oasis-beam-3: ${beamOrb.stops[3]};`,
-    `  --oasis-beam-glow: ${beamOrb.glow};`,
-    `  --oasis-orb-core: ${beamOrb.orbCore};`,
-    `  --oasis-orb-halo: ${beamOrb.orbHalo};`,
-    `  --oasis-waiting-amber: ${beamOrb.waitingAmber};`,
-    /* Family 1: Host / shadcn */
-    `  --nux-radius-md: ${radii.md} !important;`,
-    `  --nux-radius-lg: ${radii.lg} !important;`,
-    `  --nux-radius-xl: ${radii.xl} !important;`,
-    `  --nux-radius-2xl: ${radii.xxl} !important;`,
-    `  --sidebar: var(--oasis-s0) !important;`,
-    `  --sidebar-foreground: ${inks.sidebarForeground} !important;`,
-    `  --sidebar-muted: var(--oasis-hover) !important;`,
-    `  --sidebar-secondary: var(--oasis-s2) !important;`,
-    `  --sidebar-accent: ${accent.accent} !important;`,
-    `  --sidebar-border: var(--oasis-b1) !important;`,
-    `  --background: var(--oasis-s1) !important;`,
-    `  --content: var(--oasis-s1) !important;`,
-    `  --shell: var(--oasis-s1) !important;`,
-    `  --body-background: var(--oasis-s1) !important;`,
-    `  --foreground: ${inks.foreground} !important;`,
-    `  --secondary-foreground: ${inks.secondaryForeground} !important;`,
-    `  --muted-foreground: ${inks.mutedForeground} !important;`,
-    `  --placeholder: ${inks.placeholder} !important;`,
-    `  --card: var(--oasis-s3) !important;`,
-    `  --card-foreground: var(--foreground) !important;`,
-    `  --card-border: var(--oasis-b2) !important;`,
-    `  --popover: var(--oasis-s4) !important;`,
-    `  --popover-foreground: var(--foreground) !important;`,
-    `  --border: var(--oasis-b1) !important;`,
-    `  --input: var(--oasis-b2) !important;`,
-    `  --primary: ${accent.primary} !important;`,
-    `  --primary-foreground: ${accent.primaryForeground} !important;`,
-    `  --link: ${accent.link} !important;`,
-    `  --ring: ${accent.ring} !important;`,
-    `  --accent: ${accent.accent} !important;`,
-    `  --accent-foreground: ${accent.accentForeground} !important;`,
-    `  --secondary: ${accent.secondary} !important;`,
-    `  --muted: ${accent.muted} !important;`,
-    `  --error: ${status.error} !important;`,
-    `  --warning: ${status.warning} !important;`,
-    `  --success: ${status.success} !important;`,
-    /* Family 2: Tailwind v4 --color-* aliases */
-    `  --color-background: var(--oasis-s1) !important;`,
-    `  --color-foreground: var(--foreground) !important;`,
-    `  --color-sidebar: var(--oasis-s0) !important;`,
-    `  --color-sidebar-foreground: var(--sidebar-foreground) !important;`,
-    `  --color-sidebar-muted: var(--oasis-hover) !important;`,
-    `  --color-sidebar-secondary: var(--oasis-s2) !important;`,
-    `  --color-card: var(--oasis-s2) !important;`,
-    `  --color-card-foreground: var(--foreground) !important;`,
-    `  --color-card-border: var(--oasis-b2) !important;`,
-    `  --color-popover: var(--oasis-s4) !important;`,
-    `  --color-popover-foreground: var(--foreground) !important;`,
-    `  --color-border: var(--oasis-b1) !important;`,
-    `  --color-muted: var(--muted) !important;`,
-    `  --color-muted-foreground: var(--muted-foreground) !important;`,
-    `  --color-secondary: var(--secondary) !important;`,
-    `  --color-secondary-foreground: var(--secondary-foreground) !important;`,
-    `  --color-accent: var(--accent) !important;`,
-    `  --color-accent-foreground: var(--accent-foreground) !important;`,
-    `  --color-primary: var(--primary) !important;`,
-    `  --color-primary-foreground: var(--primary-foreground) !important;`,
-    /* Family 3: Onyx / SDK */
-    `  --glass: var(--oasis-s4) !important;`,
-    `  --glass-border: var(--oasis-b2) !important;`,
-    `  --onyx-frame: var(--oasis-s0) !important;`,
-    `  --onyx-well: var(--oasis-s1) !important;`,
-    `  --onyx-raised: var(--oasis-s2) !important;`,
-    `  --onyx-selected: var(--oasis-s2) !important;`,
-    `  --onyx-hover: var(--oasis-hover) !important;`,
-    `  --onyx-key: var(--oasis-s2) !important;`,
-    `  --shell-canvas: var(--oasis-s0) !important;`,
-    `  --card-edge: var(--oasis-b2) !important;`,
-    `  --sash-line: var(--oasis-b1) !important;`,
-    `  --rt-color-dark: var(--oasis-s4) !important;`,
-    `  --rt-color-white: var(--foreground) !important;`,
-    `  --sdk-color-surface: var(--oasis-s2) !important;`,
-    `  --sdk-color-canvas: var(--oasis-s0) !important;`,
-    `  --sdk-toolbar-bg: var(--oasis-s2) !important;`,
-    `  --sdk-sidebar-bg: var(--oasis-s0) !important;`,
-    `  --sdk-primary: var(--primary) !important;`,
-    `  --sdk-border: var(--oasis-b1) !important;`,
-    /* Family 4: VSCode / Monaco */
-    `  --vscode-foreground: var(--foreground) !important;`,
-    `  --vscode-editor-background: var(--oasis-s1) !important;`,
-    `  --vscode-editor-foreground: var(--foreground) !important;`,
-    `  --vscode-editorGutter-background: var(--oasis-s1) !important;`,
-    `  --vscode-sideBar-background: var(--oasis-s0) !important;`,
-    `  --vscode-sideBar-foreground: var(--sidebar-foreground) !important;`,
-    `  --vscode-panel-background: var(--oasis-s1) !important;`,
-    `  --vscode-titleBar-activeBackground: var(--oasis-s0) !important;`,
-    `  --vscode-titleBar-activeForeground: var(--foreground) !important;`,
-    `  --vscode-editorWidget-background: var(--oasis-s4) !important;`,
-    `  --vscode-editorWidget-foreground: var(--foreground) !important;`,
-    `  --vscode-editorWidget-border: var(--oasis-b2) !important;`,
-    `  --vscode-editorHoverWidget-background: var(--oasis-s4) !important;`,
-    `  --vscode-editorHoverWidget-foreground: var(--foreground) !important;`,
-    `  --vscode-editorHoverWidget-border: var(--oasis-b2) !important;`,
-    `  --vscode-menu-background: var(--oasis-s4) !important;`,
-    `  --vscode-menu-foreground: var(--foreground) !important;`,
-    `  --vscode-menu-selectionBackground: var(--oasis-menu-hover) !important;`,
-    `  --vscode-menu-selectionForeground: var(--accent-foreground) !important;`,
-    `  --vscode-menu-border: var(--oasis-b2) !important;`,
-    `  --vscode-quickInput-background: var(--oasis-s4) !important;`,
-    `  --vscode-quickInput-foreground: var(--foreground) !important;`,
-    `  --vscode-dropdown-background: var(--oasis-s4) !important;`,
-    `  --vscode-dropdown-foreground: var(--foreground) !important;`,
-    `  --vscode-dropdown-border: var(--oasis-b2) !important;`,
-    `  --vscode-input-background: var(--oasis-s3) !important;`,
-    `  --vscode-input-foreground: var(--foreground) !important;`,
-    `  --vscode-input-placeholderForeground: var(--placeholder) !important;`
+  const plain: ReadonlyArray<readonly [string, string | number]> = [
+    ['--oasis-s0', s.s0], ['--oasis-s1', s.s1], ['--oasis-s2', s.s2], ['--oasis-s3', s.s3], ['--oasis-s4', s.s4],
+    ['--oasis-b1', b.b1], ['--oasis-b2', b.b2], ['--oasis-hi', b.hi],
+    ['--oasis-hover', i.hover], ['--oasis-hover-solid', i.hoverSolid], ['--oasis-menu-hover', i.menuHover],
+    ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
+    ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
+    ['--oasis-scroll', i.scroll], ['--oasis-scroll-hover', i.scrollHover],
+    ['--oasis-r-sm', radii.sm], ['--oasis-r-md', radii.md], ['--oasis-r-lg', radii.lg], ['--oasis-r-xl', radii.xl],
+    ['--oasis-theme-r-sm', radii.sm], ['--oasis-theme-r-md', radii.md], ['--oasis-theme-r-lg', radii.lg], ['--oasis-theme-r-xl', radii.xl],
+    ['--oasis-theme-card-shadow', i.cardShadow], ['--oasis-mono', monoFont],
+    ['--oasis-weight-base', baseWeight], ['--oasis-weight-medium', mediumWeight],
+    ['--oasis-piano-wood', piano.woodFrame], ['--oasis-piano-bevel', piano.woodBevel], ['--oasis-piano-felt', piano.feltCrimson],
+    ['--oasis-piano-white', piano.whiteKeyTop], ['--oasis-piano-black', piano.blackKeyTop], ['--oasis-piano-brass', piano.brassPin],
+    ['--oasis-piano-glow', piano.activeGlow], ['--oasis-beam-0', beamOrb.stops[0]], ['--oasis-beam-1', beamOrb.stops[1]],
+    ['--oasis-beam-2', beamOrb.stops[2]], ['--oasis-beam-3', beamOrb.stops[3]], ['--oasis-beam-glow', beamOrb.glow],
+    ['--oasis-orb-core', beamOrb.orbCore], ['--oasis-orb-halo', beamOrb.orbHalo], ['--oasis-waiting-amber', beamOrb.waitingAmber],
   ];
+  const V = (k: string) => `var(--${k})`;
+  const os0 = V('oasis-s0'), os1 = V('oasis-s1'), os2 = V('oasis-s2'), os3 = V('oasis-s3'), os4 = V('oasis-s4');
+  const ob1 = V('oasis-b1'), ob2 = V('oasis-b2'), fg = V('foreground'), sfg = V('sidebar-foreground');
+  const imp: ReadonlyArray<readonly [string, string]> = [
+    ['color-scheme', tokens.mode],
+    ['--nux-radius-md', radii.md], ['--nux-radius-lg', radii.lg], ['--nux-radius-xl', radii.xl], ['--nux-radius-2xl', radii.xxl],
+    ['--sidebar', os0], ['--sidebar-foreground', inks.sidebarForeground], ['--sidebar-muted', V('oasis-hover')],
+    ['--sidebar-secondary', os2], ['--sidebar-accent', accent.accent], ['--sidebar-border', ob1],
+    ['--background', os1], ['--content', os1], ['--shell', os1], ['--body-background', os1],
+    ['--foreground', inks.foreground], ['--secondary-foreground', inks.secondaryForeground],
+    ['--muted-foreground', inks.mutedForeground], ['--placeholder', inks.placeholder],
+    ['--card', os3], ['--card-foreground', fg], ['--card-border', ob2],
+    ['--popover', os4], ['--popover-foreground', fg], ['--border', ob1], ['--input', ob2],
+    ['--primary', accent.primary], ['--primary-foreground', accent.primaryForeground], ['--link', accent.link],
+    ['--ring', accent.ring], ['--accent', accent.accent], ['--accent-foreground', accent.accentForeground],
+    ['--secondary', accent.secondary], ['--muted', accent.muted],
+    ['--error', status.error], ['--warning', status.warning], ['--success', status.success],
+    ['--color-background', os1], ['--color-foreground', fg], ['--color-sidebar', os0],
+    ['--color-sidebar-foreground', sfg], ['--color-sidebar-muted', V('oasis-hover')], ['--color-sidebar-secondary', os2],
+    ['--color-card', os2], ['--color-card-foreground', fg], ['--color-card-border', ob2],
+    ['--color-popover', os4], ['--color-popover-foreground', fg], ['--color-border', ob1],
+    ['--color-muted', V('muted')], ['--color-muted-foreground', V('muted-foreground')],
+    ['--color-secondary', V('secondary')], ['--color-secondary-foreground', V('secondary-foreground')],
+    ['--color-accent', V('accent')], ['--color-accent-foreground', V('accent-foreground')],
+    ['--color-primary', V('primary')], ['--color-primary-foreground', V('primary-foreground')],
+    ['--glass', os4], ['--glass-border', ob2], ['--onyx-frame', os0], ['--onyx-well', os1],
+    ['--onyx-raised', os2], ['--onyx-selected', os2], ['--onyx-hover', V('oasis-hover')], ['--onyx-key', os2],
+    ['--shell-canvas', os0], ['--card-edge', ob2], ['--sash-line', ob1], ['--rt-color-dark', os4], ['--rt-color-white', fg],
+    ['--sdk-color-surface', os2], ['--sdk-color-canvas', os0], ['--sdk-toolbar-bg', os2],
+    ['--sdk-sidebar-bg', os0], ['--sdk-primary', V('primary')], ['--sdk-border', ob1],
+    ['--vscode-foreground', fg], ['--vscode-editor-background', os1], ['--vscode-editor-foreground', fg],
+    ['--vscode-editorGutter-background', os1], ['--vscode-sideBar-background', os0], ['--vscode-sideBar-foreground', sfg],
+    ['--vscode-panel-background', os1], ['--vscode-titleBar-activeBackground', os0], ['--vscode-titleBar-activeForeground', fg],
+    ['--vscode-editorWidget-background', os4], ['--vscode-editorWidget-foreground', fg], ['--vscode-editorWidget-border', ob2],
+    ['--vscode-editorHoverWidget-background', os4], ['--vscode-editorHoverWidget-foreground', fg], ['--vscode-editorHoverWidget-border', ob2],
+    ['--vscode-menu-background', os4], ['--vscode-menu-foreground', fg],
+    ['--vscode-menu-selectionBackground', V('oasis-menu-hover')], ['--vscode-menu-selectionForeground', V('accent-foreground')],
+    ['--vscode-menu-border', ob2], ['--vscode-quickInput-background', os4], ['--vscode-quickInput-foreground', fg],
+    ['--vscode-dropdown-background', os4], ['--vscode-dropdown-foreground', fg], ['--vscode-dropdown-border', ob2],
+    ['--vscode-input-background', os3], ['--vscode-input-foreground', fg], ['--vscode-input-placeholderForeground', V('placeholder')],
+  ];
+  return [...plain.map(([k, v]) => `${k}:${v};`), ...imp.map(([k, v]) => `${k}:${v}!important;`)];
 }
 
 export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileThemeOptions = {}): string {
@@ -230,59 +132,46 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     fontRules.push(`  font-weight: var(--oasis-weight-base);`);
   }
 
+  const R = rootSel;
   const sections: string[] = [
-    `/* Oasis OKLCH 5-Tier Holistic Theme (${tokens.mode}) */`,
-    `${rootSel},\n${rootSel} > body,\n${rootSel} .monaco-workbench {\n${tokenLines}\n}`,
-    /* Core Shells & Splitters with MANDATORY Browser Hole Exclusion */
-    `${rootSel} > body:not([data-has-browser-hole="true"]) {\n  background: var(--oasis-s1) !important;\n  color: var(--foreground) !important;\n${fontRules.join('\n')}\n}`,
-    `${rootSel} :is(.agy-sheet, .agy-shell, .agy-inset-shell):not([data-has-browser-hole="true"]) {\n  background: var(--oasis-s1) !important;\n  color: var(--foreground) !important;\n  border-color: var(--oasis-b1) !important;\n  --shell-canvas: var(--oasis-s0) !important;\n}`,
-    `${rootSel} .agy-shell :is(aside, div).bg-sidebar {\n  background-color: var(--oasis-s0) !important;\n  color: var(--sidebar-foreground) !important;\n}`,
-    `${rootSel} [data-testid="sidebar-split"] > div:nth-child(2):not([data-sash-handle]),\n${rootSel} [data-testid="aux-pane-split"] > div:nth-child(2):not([data-sash-handle]) {\n  background: var(--oasis-b1) !important;\n  width: 1px !important;\n}`,
-    `${rootSel} [data-testid="bottom-terminal-panel"] {\n  background: var(--oasis-s0) !important;\n  border-top: 1px solid var(--oasis-b1) !important;\n}`,
-    /* Semantic surface classes */
-    `${rootSel} .bg-background { background-color: var(--oasis-s1) !important; color: var(--foreground) !important; }`,
-    `${rootSel} .bg-card { background-color: var(--oasis-s2) !important; color: var(--foreground) !important; }`,
-    `${rootSel} .bg-popover { background-color: var(--oasis-s4) !important; color: var(--foreground) !important; }`,
-    /* S4 Floating Popovers, Menus & Tooltips (guarded against empty nodes & composer descendants) */
-    `${rootSel} :is(.agy-selection-pill, [data-testid*="selection-pill"], .surface-glass, .surface-opaque, .agy-overlay, .agy-fastpick, [data-testid="fastpick"], [data-testid="slash-command-menu"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper] > *, [data-testid="permissions-menu"], [data-testid="context-menu-popup"], [data-testid="model-selector-menu"], [data-testid="side-question-panel"], [role="tooltip"], .agy-toast):not(:empty):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *) {\n  background-color: var(--oasis-s4) !important;\n  color: var(--foreground) !important;\n  border: 1px solid var(--oasis-b2) !important;\n  box-shadow: var(--oasis-hi), var(--oasis-shadow-float) !important;\n}`,
-    `${rootSel} :is([role="menuitem"], [role="option"], .agy-overlay-item, [data-testid="ask-question-option"]):is(:hover, [data-highlighted], [aria-selected="true"]) {\n  background-color: var(--oasis-menu-hover) !important;\n  color: var(--accent-foreground) !important;\n}`,
-    /* S3 Focal Layer: Unified User Bubble Frame Reset & Composer Card */
-    `${rootSel} [data-testid="user-input-step"] {\n  --card: var(--oasis-bubble-bg) !important;\n  --color-card: var(--oasis-bubble-bg) !important;\n  --card-border: transparent !important;\n  --color-card-border: transparent !important;\n}`,
-    `${rootSel} .agy-user-bubble-frame {\n  background: transparent !important;\n  border: 0 !important;\n  padding: 0 !important;\n  box-shadow: none !important;\n  border-radius: var(--oasis-r-lg) !important;\n}`,
-    `${rootSel} :is([data-testid="user-message-bubble"], .agy-user-bubble) {\n  border-radius: var(--oasis-r-lg) !important;\n  padding: 10px 15px !important;\n  background-color: var(--oasis-bubble-bg) !important;\n  color: var(--foreground) !important;\n  border: 1px solid var(--oasis-bubble-border) !important;\n  box-shadow: var(--oasis-hi), var(--oasis-card-shadow) !important;\n}`,
-    `${rootSel} .surface-composer-card {\n  border-radius: var(--oasis-r-xl) !important;\n  border: 1px solid var(--oasis-b2) !important;\n  background-color: var(--oasis-s3) !important;\n  color: var(--foreground) !important;\n  box-shadow: var(--oasis-hi), var(--oasis-card-shadow) !important;\n}`,
-    /* S1 & S2 Reading Flow: Borderless AI Prose + Inlaid Code/Table Cards */
-    `${rootSel} :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(p, li) {\n  line-height: 1.7;\n  letter-spacing: 0.004em;\n}`,
-    `${rootSel} :is(pre, code, .code-block) { font-family: var(--oasis-mono) !important; }`,
-    `${rootSel} :is(pre, pre > div:is(.border, .bg-muted), .agy-md-table.md-table-frame, .md-table-host > .md-table-scroll) {\n  border-radius: var(--oasis-r-md) !important;\n  border: 1px solid var(--oasis-b1) !important;\n  background-color: var(--oasis-s2) !important;\n  box-shadow: var(--oasis-hi) !important;\n}`,
-    `${rootSel} :not(pre) > code {\n  background-color: var(--oasis-pill-bg) !important;\n  color: var(--foreground) !important;\n  border: 1px solid var(--oasis-b1) !important;\n  border-radius: var(--oasis-r-sm) !important;\n  padding: 1px 5px !important;\n}`,
-    /* Deep Cohesion Layer (Sidebar Rows & Stream Cards) */
-    options.deepCards === false
-      ? ''
-      : [
-          `${rootSel}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, [data-testid="conversation-row-history"]) {\n  --oasis-row-bg: var(--oasis-s0);\n  border-radius: var(--oasis-r-md) !important;\n  color: var(--muted-foreground) !important;\n}`,
-          `${rootSel}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row)[data-selected="true"] {\n  --oasis-row-bg: var(--oasis-s2);\n  background-color: var(--oasis-s2) !important;\n  box-shadow: var(--oasis-hi), inset 0 0 0 1px var(--oasis-b2), var(--oasis-card-shadow) !important;\n  color: var(--foreground) !important;\n  font-weight: var(--oasis-weight-medium) !important;\n}`,
-          `${rootSel}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row) .agy-row-actions {\n  background: linear-gradient(90deg, transparent, var(--oasis-row-bg, var(--oasis-s0)) 32%, var(--oasis-row-bg, var(--oasis-s0))) !important;\n}`,
-          `${rootSel}[data-oasis-cards="1"] :is([data-testid="step-plan"], [data-testid="artifact-card"], [data-testid="bubble-artifact-card"], .artifact-card, [data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"]) {\n  background-color: var(--oasis-s2) !important;\n  border: 1px solid var(--oasis-b2) !important;\n  border-radius: var(--oasis-r-lg) !important;\n  box-shadow: var(--oasis-hi), var(--oasis-card-shadow) !important;\n}`
-        ].join('\n'),
-    /* Compact Layout Density */
+    `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
+    `${R}>body:not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
+    `${R} :is(.agy-sheet,.agy-shell,.agy-inset-shell):not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}`,
+    `${R} .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important}`,
+    `${R} :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>div:nth-child(2):not([data-sash-handle]){background:var(--oasis-b1)!important;width:1px!important}`,
+    `${R} [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}`,
+    `${R} .bg-background{background-color:var(--oasis-s1)!important;color:var(--foreground)!important}`,
+    `${R} .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}`,
+    `${R} .bg-popover{background-color:var(--oasis-s4)!important;color:var(--foreground)!important}`,
+    `${R} :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:var(--oasis-s4)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-shadow-float)!important}`,
+    `${R} :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}`,
+    `${R} [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}`,
+    `${R} .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}`,
+    `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
+    `${R} .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
+    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.7;letter-spacing:.004em}`,
+    `${R} :is(pre,code,.code-block){font-family:var(--oasis-mono)!important}`,
+    `${R} :is(pre,pre>div:is(.border,.bg-muted),.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi)!important}`,
+    `${R} :not(pre)>code{background-color:var(--oasis-pill-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b1)!important;border-radius:var(--oasis-r-sm)!important;padding:1px 5px!important}`,
+    options.deepCards === false ? '' : [
+      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row,[data-testid="conversation-row-history"]){--oasis-row-bg:var(--oasis-s0);border-radius:var(--oasis-r-md)!important;color:var(--muted-foreground)!important}`,
+      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row)[data-selected="true"]{--oasis-row-bg:var(--oasis-s2);background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi),inset 0 0 0 1px var(--oasis-b2),var(--oasis-card-shadow)!important;color:var(--foreground)!important;font-weight:var(--oasis-weight-medium)!important}`,
+      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row) .agy-row-actions{background:linear-gradient(90deg,transparent,var(--oasis-row-bg,var(--oasis-s0)) 32%,var(--oasis-row-bg,var(--oasis-s0)))!important}`,
+      `${R}[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"]){background-color:var(--oasis-s2)!important;border:1px solid var(--oasis-b2)!important;border-radius:var(--oasis-r-lg)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
+    ].join('\n'),
     options.compactLayout
-      ? `${rootSel}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row) { padding-top: 4px !important; padding-bottom: 4px !important; }\n${rootSel}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"], .agy-user-bubble) { padding: 7px 12px !important; }\n${rootSel}[data-oasis-compact="1"] :is([data-testid="planner-response-text"], [data-testid="agent-response"]) :is(p, li) { line-height: 1.54; }`
+      ? `${R}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row){padding-top:4px!important;padding-bottom:4px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"],.agy-user-bubble){padding:7px 12px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"]) :is(p,li){line-height:1.54}`
       : '',
-    /* Subtle Scrollbars & Selection */
-    `${rootSel} ::-webkit-scrollbar { width: 6px; height: 6px; }\n${rootSel} ::-webkit-scrollbar-track { background: transparent; }\n${rootSel} ::-webkit-scrollbar-thumb { background: var(--oasis-scroll); border-radius: 999px; }\n${rootSel} ::-webkit-scrollbar-thumb:hover { background: var(--oasis-scroll-hover); }\n${rootSel} ::selection { background: color-mix(in srgb, var(--primary) 24%, transparent); }`
+    `${R} ::-webkit-scrollbar{width:6px;height:6px}\n${R} ::-webkit-scrollbar-track{background:transparent}\n${R} ::-webkit-scrollbar-thumb{background:var(--oasis-scroll);border-radius:999px}\n${R} ::-webkit-scrollbar-thumb:hover{background:var(--oasis-scroll-hover)}\n${R} ::selection{background:color-mix(in srgb,var(--primary) 24%,transparent)}`,
   ];
 
   if (options.customCss && options.customCss.trim()) {
     sections.push(`/* User Custom CSS */\n${sanitizeCustomCssBlock(options.customCss)}`);
   }
 
-  /* Final Mandatory Browser Hole Guard (cannot be overridden by user CSS) */
-  sections.push(
-    `${rootSel} [data-has-browser-hole="true"],\n${rootSel} .browser-hole-ancestor[data-has-browser-hole="true"] {\n  background: transparent !important;\n  background-color: transparent !important;\n  background-image: none !important;\n}`
-  );
+  sections.push(`${R} [data-has-browser-hole="true"],${R} .browser-hole-ancestor[data-has-browser-hole="true"]{background: transparent !important;background-color:transparent!important;background-image:none!important}`);
 
-  return sections.filter(Boolean).join('\n\n') + '\n';
+  return sections.filter(Boolean).join('\n') + '\n';
 }
 
 export function compileSeedToCss(
