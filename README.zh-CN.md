@@ -28,9 +28,9 @@
 
 ---
 
-![Oasis v1.2 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
+![Oasis v1.2 双极性 Braun / Teenage Engineering 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——在严守 **空闲 `0%` CPU** 工程底线的前提下，融合双环配额洞察、四舱细线遥测台、实时行情、**24 套感知均匀 OKLCH 主题**、**20 款无边框实时交互舞台**与 **Antigravity 内置一键热更新**。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**24 套感知均匀 OKLCH 主题**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |
@@ -86,14 +86,15 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
   - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。
-  - **13 国语言**：完整覆盖 `en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th`。
+  - **Antigravity 升级无感恢复**：当 Antigravity 自升级重启丢失 CDP 或代理参数时，既可在 **系统健康** 一键重启恢复，也可在设置中开启持久化开关 **更新后自动重启恢复**（或执行 `agy-oasis relaunch auto-on`），即使从 Dock、Spotlight 或应用自动更新器拉起也能自动补齐 CDP 与代理。
+  - **13 国语言完整一致**：全面覆盖 `en`、`zh-CN`、`zh-TW`、`fr`、`ja`、`ko`、`de`、`es`、`ru`、`vi`、`pt-BR`、`tr`、`th`（含繁中全量校准与英文模式零观察器还原）。
 
 ---
 
 ## 审美设计理念
 
-1. **开箱即高级，克制不打扰**：默认严格跟随 Antigravity 宿主语言与深浅色外观（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`），不擅自篡改宿主配色，不突兀出声。
-2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），全部 24 套预设经数学断言保障正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度。
+1. **由外而内贴合 Antigravity 原生美学**：吸收 Braun / Teenage Engineering 工业仪器审美——Zen / Studio / Stage 三张双极性矢量仪器卡（浅色哑光陶瓷、深色阳极氧化石墨）、克制的单色侧栏状态图标、全浮层统一 Shadow DOM 材质与 5 标签自适应窄侧栏；默认严格跟随宿主语言与深浅色（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`），不擅自篡改宿主配色、不突兀出声。
+2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），全部 24 套预设经数学断言保障正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度，开启宿主换色时同步覆盖主窗口与 Swarm 窗口并在关闭时彻底清理。
 3. **无边框悬浮舞台**：所有输入框上方视觉动效采用柔边遮罩直接融入界面，摒弃厚重外框与冗余装饰渐变。
 4. **单一职责与零重复入口**：高频操作收口于 `Alt+Shift+O` 快捷面板与 `Alt+Shift+K` 命令面板，精细设置各归其位，拒绝同类开关满屏重复堆砌。
 
@@ -115,12 +116,12 @@ Antigravity App / agy CLI
   └── Shadow-DOM 舞台层（OasisMotionClock · 懒挂载 WebGL · 空闲 0% CPU · 音频自动挂起）
 ```
 
-- **绝不篡改宿主**：永不修补 `app.asar`，永不读写 `~/.gemini/config/config.json`；所有插件数据隔离在 `~/.gemini/oasis/`（POSIX 下 `0o600`/`0o700` 权限），所有文件预览与写工具均做真实路径祖先防符号链接逃逸校验。
-- **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束仅在启用时懒创建上下文；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
+- **绝不篡改宿主与回环安全加固**：永不修补 `app.asar`，永不读写 `~/.gemini/config/config.json`；所有插件数据隔离在 `~/.gemini/oasis/`（POSIX 下 `0o600`/`0o700` 权限）；Sidecar 严守 `Host` 白名单防 DNS 重绑定（仅放行本地回环与 `sidecar://agy-oasis`），文件预览采用 `O_NONBLOCK` 与 inode 一致性防符号链接逃逸校验，WebDAV 同步校验十六进制快照指纹。
+- **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束按需懒创建并在关闭/重开或 Auto-Zen 切换后自动重建健康画布；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
 - **严苛代码规范**：
-  - 全仓 428+ 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
+  - 全仓 **459** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
   - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**（当前最高 **349 LOC**），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js` `< 1280 KB`、`studio-ui.js` `< 960 KB`）并由构建期元文件纯净门禁永久守护。
-  - **497+ 项自动化测试**覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
+  - **502 项自动化测试**（`502/502` 全过）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
 
@@ -154,7 +155,7 @@ agy-oasis doctor --json
 agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 ```
 
-**首次启动**：打开 Antigravity 并在左侧边栏点击 **绿洲（Oasis）**（如安装时客户端已开启，保存工作后重启一次即可）。Oasis 默认不会自动重启宿主（可按需设置 `AGY_OASIS_AUTO_RELAUNCH=1` 或 `AGY_OASIS_NO_AUTO_RELAUNCH=1`）。
+**首次启动**：打开 Antigravity 并在左侧边栏点击 **绿洲（Oasis）**（如安装时客户端已开启，保存工作后重启一次即可）。Oasis 默认不会自动重启宿主；如需在 Antigravity 自升级后自动补齐 CDP 与代理，可在 **系统健康** 中开启持久化开关或运行 `agy-oasis relaunch auto-on`（设置 `AGY_OASIS_NO_AUTO_RELAUNCH=1` 可随时强制关闭）。
 
 ### 应用内与 CLI 一键热更新
 
@@ -225,7 +226,7 @@ npm run typecheck               # 全仓 TypeScript strict 类型检查
 npm run build:native            # 编译原生 C Hook 与 macOS CoreAudio 伴侣
 npm run build                   # 以严格模式构建 dist/plugin/
 npm run check:hygiene           # 检查 <=350 LOC 上限、产物体积预算与 AGENTS.md 大小
-npm test                        # 运行全部 497+ 项自动化测试
+npm test                        # 运行全部 502 项自动化测试
 npm run validate:dist           # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio          # 生成离线交互预览 dist/studio-preview.html
 ```

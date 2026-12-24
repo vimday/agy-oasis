@@ -28,9 +28,9 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ---
 
-![Bespoke architectural Zen, Studio, and Stage instrument plates in Oasis v1.2](./docs/assets/oasis-modes.png)
+![Bespoke dual-polarity Braun & Teenage Engineering inspired Zen, Studio, and Stage instrument plates in Oasis v1.2](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **24 perceptual OKLCH themes**, **20 borderless interactive stages**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **24 perceptual OKLCH themes**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -86,14 +86,15 @@ Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset
   - **Connections & Orchestration**: OS-vaulted multi-account switching with quota auto-switch, HTTP `CONNECT` / `socks5` / `socks5h` streaming proxy, WebDAV & usage sync, AI assist (thinking/title translation, intent predictor, prompt enhancer), and External Workers (Codex, Claude Code, Custom API).
   - **Open Packs & Automation**: Hot-reloading `entity`, `sound`, `theme`, `scene`, and `rules` packs (including built-in pixel companions Nyx, Moss, Kanso, Lantern, Bonsai and reactive rules with cooldowns & quiet hours).
   - **In-Antigravity & CLI Self-Update**: SemVer 2.0 release engine supporting `Stable` / `Beta` channels, proxy routing, SHA-256 archive + per-file verification, atomic same-volume rollback, and automatic Sidecar restart directly inside **System Health → Version & Updates** or via `agy-oasis update`.
-  - **13 Locales**: `en`, `zh-CN`, `zh-TW`, `fr`, `ja`, `ko`, `de`, `es`, `ru`, `vi`, `pt-BR`, `tr`, `th` with zero-observer DOM reversal in `en` mode.
+  - **Upgrade-Resilient Host Recovery**: If Antigravity updates and restarts without CDP flags, restore Oasis + your local proxy in one click from **System Health → Relaunch**, or enable persistent opt-in auto-recovery via **System Health → Auto-relaunch on update** / `agy-oasis relaunch auto-on` (works even when launched from Dock, Spotlight, or the app updater).
+  - **13 Locales**: Complete parity across `en`, `zh-CN`, `zh-TW`, `fr`, `ja`, `ko`, `de`, `es`, `ru`, `vi`, `pt-BR`, `tr`, and `th`, with zero-observer DOM reversal in `en` mode.
 
 ---
 
 ## Aesthetic Philosophy
 
-1. **Quiet Luxury by Default, Expressive When Invited**: Out of the box, Oasis follows Antigravity's native polarity and locale (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`). Nothing flashes, hijacks your theme, or plays unsolicited audio.
-2. **Perceptual OKLCH 5-Tier Elevation**: Every theme derives five harmonically stepped surfaces (`S0` frame → `S1` reading sheet → `S2` inlaid card → `S3` composer focus → `S4` floating popover) with mathematically verified **WCAG AAA (≥ 7.0:1)** body text contrast and **AA (≥ 4.5:1)** accents.
+1. **Antigravity-Native Outside-In & Inside-Out**: Built with Braun / Teenage Engineering industrial-instrument discipline — bespoke dual-polarity vector plates (matte ceramic in Light, machined obsidian in Dark), a calm monochrome ambient sidebar icon, unified Shadow DOM design tokens across every modal/popover/toast, and an adaptive 5-tab narrow Sidecar layout. Out of the box, Oasis follows Antigravity's native polarity and locale (`applyToHost: false`, `translateHostUi: false`, `locale: 'auto'`).
+2. **Perceptual OKLCH 5-Tier Elevation**: Every theme derives five harmonically stepped surfaces (`S0` frame → `S1` reading sheet → `S2` inlaid card → `S3` composer focus → `S4` floating popover) with mathematically verified **WCAG AAA (≥ 7.0:1)** body text contrast, **AA (≥ 4.5:1)** accents, and full Hub + Swarm window synchronization when enabled.
 3. **Zero-Border Floating Stages**: Ambient visualizers fade cleanly into the host canvas via edge masks with zero hard rectangular frames, keeping visual weight feather-light above the composer.
 4. **One Home per Control**: High-frequency actions live in `Alt+Shift+O` Quick Controls and `Alt+Shift+K` Command Palette; detailed configuration lives in exactly one canonical workspace tab — no duplicated sliders scattered across surfaces.
 
@@ -115,13 +116,13 @@ Antigravity App / agy CLI
   └── Shadow-DOM Stage UI (OasisMotionClock · Lazy WebGL · 0% Idle CPU · Auto-Suspend Audio)
 ```
 
-- **Zero Host Modification**: Never patches `app.asar` and never reads or writes `~/.gemini/config/config.json`. All data stays confined to `~/.gemini/oasis/` (`0o600`/`0o700` permissions on POSIX) with strict symlink-free workspace jails.
-- **Strict `0%` Idle CPU**: A single wake-on-demand `OasisMotionClock` coordinates all animations with `IntersectionObserver`, `visibilitychange`, focus gating, and `prefers-reduced-motion` throttling. WebGL border beams mount lazily only when enabled; Web Audio suspends after 3s idle and macOS CoreAudio pauses after 3.2s.
+- **Zero Host Modification & Loopback Hardening**: Never patches `app.asar` and never reads or writes `~/.gemini/config/config.json`. All data stays confined to `~/.gemini/oasis/` (`0o600`/`0o700` permissions on POSIX) with strict DNS-rebinding `Host` allowlisting (`127.0.0.1` / `localhost` / `sidecar://agy-oasis` only), `O_NONBLOCK` + inode-verified workspace preview jails, and WebDAV hex-fingerprint validation.
+- **Strict `0%` Idle CPU**: A single wake-on-demand `OasisMotionClock` coordinates all animations with `IntersectionObserver`, `visibilitychange`, focus gating, and `prefers-reduced-motion` throttling. WebGL border beams mount lazily and recreate fresh canvases cleanly across off/on and Auto-Zen transitions; Web Audio suspends after 3s idle and macOS CoreAudio pauses after 3.2s.
 - **Disciplined Code Hygiene**:
-  - **0 `any`** across all 428+ TypeScript/TSX modules (`tsc --noEmit` strict).
+  - **0 `any`** across all **459** TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene` (current max **349 LOC**).
   - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `< 1280 KB`, `studio-ui.js` `< 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **497+ automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
+  - **502 automated tests** (`502/502` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
@@ -157,7 +158,7 @@ agy-oasis doctor --json
 agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 ```
 
-**First launch:** Open Antigravity and click **Oasis** in the left sidebar (restart Antigravity once if it was already open). Automatic relaunch stays off by default (`AGY_OASIS_AUTO_RELAUNCH=1` enables it; `AGY_OASIS_NO_AUTO_RELAUNCH=1` always blocks it).
+**First launch:** Open Antigravity and click **Oasis** in the left sidebar (restart Antigravity once if it was already open). Automatic relaunch stays off by default — toggle **System Health → Auto-relaunch on update** or run `agy-oasis relaunch auto-on` if you want Oasis to restore CDP & proxy automatically after Antigravity updates (`AGY_OASIS_NO_AUTO_RELAUNCH=1` always blocks it).
 
 ### In-App & CLI Self-Update
 
@@ -230,7 +231,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 497+ automated tests
+npm test                   # Run all 502 automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```
