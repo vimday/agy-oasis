@@ -69,13 +69,13 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionSpeciesId('vector:rocky', 'nyx'), 'rocky');
     assert.equal(sensory.resolveCompanionSpeciesId('vector:joi', 'nyx'), 'joi');
     assert.equal(sensory.resolveCrownPose('joi', 'hd', 'idle').hidden, true);
-    assert.equal(sensory.renderVectorCompanionPhotoLayers('pup', 'idle', true), null);
-    for (const pid of ['rocky', 'joi']) {
+    for (const pid of ['pup', 'rocky', 'joi']) {
       const layers = sensory.renderVectorCompanionPhotoLayers(pid, 'working', true, 1);
-      assert.ok(layers?.backUri.startsWith('data:image/svg+xml;charset=utf-8,'));
-      assert.ok(layers?.frontUri.startsWith('data:image/svg+xml;charset=utf-8,'));
+      assert.ok(layers.backUri.startsWith('data:image/svg+xml;charset=utf-8,'));
+      assert.ok(layers.frontUri.startsWith('data:image/svg+xml;charset=utf-8,'));
     }
     const bundledArt = petAssetsMod.loadDesktopPetArtUris(path.join(process.cwd(), 'packages/daemon/src'));
+    assert.ok(bundledArt.pup?.startsWith('data:image/png;base64,'));
     assert.ok(bundledArt.joi?.startsWith('data:image/png;base64,'));
     assert.ok(bundledArt.rocky?.startsWith('data:image/png;base64,'));
   });

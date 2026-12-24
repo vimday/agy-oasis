@@ -64,11 +64,11 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 > 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
 ### 桌面机器人与灵动伴侣（线条小狗 · 石头 Rocky · Joi）
-内置三款还原真实 IP 气质的灵动伴侣——**线条小狗（小白 & 小金毛双狗互动）**、**石头 · Rocky（写实《挽救计划》盲眼火山玄武岩厄里迪亚工程师，无眼无脸、编织布带与三指石爪）**与**Joi · 全息伴侣（写实《银翼杀手 2049》真人全息人像，搭配华莱士投影盘、实时扫描线与色差故障）**，实时映射 Antigravity 的运行、读文件、等待确认、完成、出错与静置休眠（`0%` CPU）状态；全面支持全平台输入框悬浮舞台与 macOS 原生无焦点悬浮桌宠（`NSPanel`），并支持在 `~/.gemini/oasis/pet-art/{pup,rocky,joi}.png` 替换自定义透明立绘。点击摸头触发角色专属动效、专属和弦音效、双语趣话与连击彩蛋。
+内置三款还原真实 IP 形象并做桌面宠物客制化改造的灵动伴侣——**线条小狗（小白 & 小金毛官方粗墨线条双狗，搭配耳机、迷你笔记本与热咖啡）**、**石头 · Rocky（2026《挽救计划》盲眼火山岩厄里迪亚工程师，身着标志性灰绿编织五袖口小衫、手握钢扳手与琥珀氙石管、友好举爪碰拳）**与**Joi · 全息伴侣（还原《银翼杀手 2049》最经典霓虹粉紫全息投影 + 深蓝齐刘海波波头名场面，由华莱士投影盘投射并自带柔化扫描线与 RGB 色差故障）**，实时映射 Antigravity 的运行、读文件、等待确认、完成、出错与静置休眠（`0%` CPU）状态；全面支持全平台输入框悬浮舞台与 macOS 原生无焦点悬浮桌宠（`NSPanel`），并支持在 `~/.gemini/oasis/pet-art/{pup,rocky,joi}.png` 替换自定义透明立绘。点击摸头触发角色专属动效、专属和弦音效、双语趣话与连击彩蛋。
 
-![三款桌面伴侣（线条小狗小白小金毛双狗、写实火山岩石头 Rocky、写实银翼杀手 2049 全息 Joi）在深浅双极性下的 6 种实时状态全景图](./docs/assets/oasis-companions-gallery.png)
+![三款桌面伴侣（线条小狗小白小金毛双狗、2026 电影版灰绿小衫石头 Rocky、银翼杀手 2049 霓虹粉全息 Joi）在深浅双极性下的 6 种实时状态全景图](./docs/assets/oasis-companions-gallery.png)
 
-![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示写实 Rocky 已完成状态、7 种状态试看、三角色卡片、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
+![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示 2026 电影版 Rocky 已完成状态、7 种状态试看、三角色卡片、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
 ### 24 套 OKLCH 感知主题与实时对比工坊
 涵盖 9 套浅色（含朱印和纸 `washi`、暖灰洞石 `travertine`、青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 15 套深色（含勃艮第绒 `bordeaux`、冷钛银幕 `titanium`、曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。

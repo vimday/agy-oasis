@@ -10,12 +10,12 @@ enum PetQuipBook {
     private static let pokeEn: [String: [String]] = [
         "pup": ["*wag wag* ♥", "Double boop!", "Maltese + Golden!", "Happy paws!", "Best human!"],
         "rocky": ["Amaze!", "Fist my bump?", "Good good good!", "Jazz hands! ♪", "Math checks out!"],
-        "joi": ["Right here with you.", "All systems luminous.", "Signal crystal clear.", "A good day to build.", "Emanator calibrated."],
+        "joi": ["You look lonely. I can fix that.", "All systems luminous.", "Right here with you.", "Signal crystal clear.", "Emanator calibrated."],
     ]
     private static let pokeZh: [String: [String]] = [
         "pup": ["双倍摇尾巴～♥", "摸摸头收到！", "小白小金毛贴贴！", "跺爪爪！", "最喜欢你！"],
         "rocky": ["太棒了！", "碰个拳？", "好极了好极了！", "爵士手！♪", "计算完全吻合！"],
-        "joi": ["一直陪在你身旁", "全息信号清晰", "投影盘已校准", "今天适合写代码", "系统光洁如新"],
+        "joi": ["你看起来有点孤单，我来陪你。", "全息信号清晰", "投影盘已校准", "一直陪在你身旁", "系统光洁如新"],
     ]
 
     private static let comboEn: [String: String] = [
@@ -122,9 +122,9 @@ extension PetVectorRenderer {
         let magenta = isDark ? rgba(244, 114, 182) : rgba(219, 39, 119)
         let amber = isDark ? rgba(251, 191, 36) : rgba(217, 119, 6)
         let ledColor: CGColor = happy ? rgba(52, 211, 153)
-            : (mood == "waiting" ? rgba(245, 158, 11) : (mood == "error" ? rgba(239, 68, 68) : cyan))
+            : (mood == "waiting" ? rgba(245, 158, 11) : (mood == "error" ? rgba(239, 68, 68) : magenta))
         let lensColor: CGColor = happy ? rgba(253, 224, 71)
-            : (mood == "waiting" ? amber : (mood == "error" ? rgba(248, 113, 113) : cyan))
+            : (mood == "waiting" ? amber : (mood == "error" ? rgba(248, 113, 113) : magenta))
 
         // 1. Industrial dark-metal Wallace Corp Emanator Puck (y: 51..58)
         drawGroundShadow(in: ctx, cx: 32, cy: 58.2, rx: 16.2, ry: 2.1, alpha: isDark ? 0.38 : 0.16)
@@ -156,7 +156,7 @@ extension PetVectorRenderer {
         ctx.addPath(cone); ctx.clip()
         if let coneGrad = CGGradient(
             colorsSpace: petRgbSpace,
-            colors: [withAlpha(cyan, isDark ? 0.42 : 0.28), withAlpha(magenta, 0.14), withAlpha(cyan, 0.0)] as CFArray,
+            colors: [withAlpha(magenta, isDark ? 0.48 : 0.34), withAlpha(cyan, 0.16), withAlpha(magenta, 0.0)] as CFArray,
             locations: [0.0, 0.5, 1.0]
         ) {
             ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 53), end: CGPoint(x: 32, y: 31), options: [])
@@ -184,7 +184,7 @@ extension PetVectorRenderer {
 
         // Tapered horizontal DNEG raster scanlines over Joi's silhouette (zero square box)
         let drift = snap.isAnimating ? CGFloat((t * 3.8).truncatingRemainder(dividingBy: 2.6)) : 0
-        ctx.setStrokeColor(isDark ? rgba(224, 242, 254, 0.16) : rgba(255, 255, 255, 0.22))
+        ctx.setStrokeColor(isDark ? rgba(252, 231, 243, 0.16) : rgba(255, 255, 255, 0.22))
         ctx.setLineWidth(0.42)
         var sy: CGFloat = 9.0 + drift
         while sy <= 49.0 {

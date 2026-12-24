@@ -22,31 +22,32 @@ export function buildRockyPhotoLayers(ctx: VectorRenderCtx): { readonly back: Ve
     bn.push(E(32, 35, 25, 20, U(`${p}rg`)));
   }
 
-  // Physically grounded Eridian props (zero sci-fi eyes/face/HUD)
+  // Physically grounded 2026 Project Hail Mary Eridian props (ZERO sci-fi eyes/face/HUD)
+  // Note: rocky.png already holds his brushed-steel wrench & amber Xenonite cylinder cleanly!
   const fn: SvgNode[] = mi === 6
-    ? [S(ZZ, dk ? '#E2E8F0' : '#44403C', 1.65, 0.94, T(2, -4))]
+    ? [S(ZZ, dk ? '#E2E8F0' : '#44403C', 1.65, 0.94, T(3, -5))]
     : mi === 1
       ? [
-          P('M21,44h12v4.8h-12Z', '#B59D72', out, 1.1, 0.9),
-          S('M23,45.6h8M23,47.4h8', '#FDE68A', 0.8, 0.65),
-          S('M34,46l8.8-3.4m0-1.6l2.6-.5.6,2.5-2.4.8', '#E2E8F0', 1.75),
+          S(`M11,${fmt(23 + pulse * 0.5)}l2.4,2.4m0-2.4-2.4,2.4`, CA, 1.5),
+          S(`M15,${fmt(17 - pulse * 0.4)}l1.8,0m-.9-.9 0,1.8`, '#FDE68A', 1.45),
+          S(`M51,${fmt(15 + pulse * 0.4)}a6,6 0 0 1 5.2,5.5`, CG, 1.35, 0.88),
         ]
       : mi === 2
         ? [
-            S('M49.5,15a7.5,7.5 0 0 1 5.5,8.5', CC, 1.45, 0.92),
-            S(`M51.5,${fmt(11.5 + pulse * 0.4)}a12,12 0 0 1 8,13`, CC, 1.15, 0.56),
+            S('M49.5,14a7.5,7.5 0 0 1 5.5,8.5', CC, 1.45, 0.92),
+            S(`M51.5,${fmt(10.5 + pulse * 0.4)}a12,12 0 0 1 8,13`, CC, 1.15, 0.56),
           ]
         : mi === 3
-          ? [S('M51.5,14.5a5,5 0 0 1 6.5,5.5M53,11a9,9 0 0 1 8,9', CA, 1.35, 0.88)]
+          ? [S('M48,13a5.5,5.5 0 0 1 7.2,6.2M50,9.5a9.5,9.5 0 0 1 9.5,10', CA, 1.4, 0.9)]
           : mi === 4
             ? [
-                S('M49,15.5V8l6.5-1.6v6.8', CG, 1.65),
-                S('M48,16h0M54.5,14.4h0', CG, 3.3),
-                S('M14.5,13V8.2l3.8-.9', CA, 1.45),
-                S('M13.8,13.5h0', CA, 2.8),
+                S('M49,15V7.5l6.5-1.6v6.8', CG, 1.65),
+                S('M48,15.5h0M54.5,13.9h0', CG, 3.3),
+                S('M14,12.5V7.8l3.8-.9', CA, 1.45),
+                S('M13.3,13h0', CA, 2.8),
               ]
             : mi === 5
-              ? [S('M50,14.5l3.6,3.6m0-3.6-3.6,3.6M10.5,16.5l2.6-2.6m1.4,4.6l3-1', CR, 1.65)]
+              ? [S('M50,13.5l3.6,3.6m0-3.6-3.6,3.6M10.5,15.5l2.6-2.6m1.4,4.6l3-1', CR, 1.65)]
               : [];
   return { back: { d: bd, n: bn }, front: { n: fn } };
 }

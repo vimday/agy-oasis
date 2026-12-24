@@ -21,8 +21,8 @@ export function buildJoiPhotoLayers(ctx: VectorRenderCtx): { readonly back: Vect
   const cyan = dk ? '#38BDF8' : '#0284C7';
   const magenta = dk ? '#F472B6' : '#DB2777';
   const amber = dk ? '#FBBF24' : '#D97706';
-  const led = mi === 5 ? '#EF4444' : mi === 3 ? CA : mi === 4 ? CG : CC;
-  const lens = mi === 5 ? '#F87171' : mi === 3 ? '#FBBF24' : mi === 4 ? CY : cyan;
+  const led = mi === 5 ? '#EF4444' : mi === 3 ? CA : mi === 4 ? CG : magenta;
+  const lens = mi === 5 ? '#F87171' : mi === 3 ? '#FBBF24' : mi === 4 ? CY : magenta;
 
   const bd: SvgNode[] = [
     grad(`${p}m`, 'h', [['0', '#334155'], ['.35', '#64748B'], ['.7', '#475569'], ['1', '#1E293B']]),
@@ -46,10 +46,10 @@ export function buildJoiPhotoLayers(ctx: VectorRenderCtx): { readonly back: Vect
     };
   }
 
-  bd.push(grad(`${p}cn`, 'v', [['0', cyan, dk ? 0.44 : 0.28], ['.48', magenta, 0.14], ['1', cyan, 0]]));
+  bd.push(grad(`${p}cn`, 'v', [['0', magenta, dk ? 0.5 : 0.34], ['.48', cyan, 0.16], ['1', magenta, 0]]));
   const back: VectorScene = { d: bd, n: [puck, P('M26.2,52.8L12.5,33h39L37.8,52.8Z', U(`${p}cn`))] };
 
-  const fd: SvgNode[] = [grad(`${p}sl`, 'h', [['0', dk ? '#E0F2FE' : CW, 0], ['.22', dk ? '#E0F2FE' : CW, dk ? 0.16 : 0.2], ['.5', dk ? '#BAE6FD' : CW, dk ? 0.22 : 0.24], ['.78', dk ? '#E0F2FE' : CW, dk ? 0.16 : 0.2], ['1', dk ? '#E0F2FE' : CW, 0]])];
+  const fd: SvgNode[] = [grad(`${p}sl`, 'h', [['0', dk ? '#FCE7F3' : CW, 0], ['.22', dk ? '#FCE7F3' : CW, dk ? 0.15 : 0.18], ['.5', dk ? '#FBCFE8' : CW, dk ? 0.2 : 0.22], ['.78', dk ? '#FCE7F3' : CW, dk ? 0.15 : 0.18], ['1', dk ? '#FCE7F3' : CW, 0]])];
   const fn: SvgNode[] = [S(SCANLINES, U(`${p}sl`), 0.42)];
   const phShift = fmt(Math.sin(ctx.ph * 1.5) * 1.2);
   if (mi === 1) {

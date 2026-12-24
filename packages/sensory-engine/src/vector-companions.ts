@@ -1,5 +1,5 @@
 import { buildJoiPhotoLayers, buildJoiScene } from './companion-joi.js';
-import { buildPupScene } from './companion-pup.js';
+import { buildPupPhotoLayers, buildPupScene } from './companion-pup.js';
 import { buildRockyPhotoLayers, buildRockyScene } from './companion-rocky.js';
 import {
   type VectorCompanionId,
@@ -29,8 +29,8 @@ export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(
 
 export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCompanionMeta>> = Object.freeze({
   pup: { id: 'pup', name: 'Maltese & Retriever', zhName: '线条小狗', subtitle: 'White & Golden Duo', zhSubtitle: '小白 & 小金毛', accentHex: '#E07A5F', emote: '♥' },
-  rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·厄里迪亚', accentHex: '#B58E5E', emote: '♪' },
-  joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Virtual Hologram', zhSubtitle: '银翼杀手 2049', accentHex: '#38BDF8', emote: '✦' },
+  rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·厄里迪亚', accentHex: '#7D9B76', emote: '♪' },
+  joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
 });
 
 export const isVectorCompanionId = (id: string): id is VectorCompanionId => id === 'pup' || id === 'rocky' || id === 'joi';
@@ -46,8 +46,8 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
     '笃笃待命|好极了！|厄里迪亚就绪|随时开工;和弦共振中…|氙石工具就位！|检修船体！|计算完全吻合！;声呐扫描中…|问题？|回声定位清晰|有意思！;碰个拳？|有个问题！|轮到你了朋友|等待指令;太棒了！太棒了！|好极了好极了！|爵士手！♪|欢呼和弦！;糟糕糟糕！|非绝妙！|检查异常！|紧急校准中！;你看着，我睡了|石堆静眠中|低频微鸣…|休眠中;太棒了！|碰个拳？|好极了好极了！|爵士手！♪|计算吻合！',
   ],
   joi: [
-    'Right here with you.|Everything you want to hear.|A good day to build.|Signal luminous.;Synced at light speed.|Tracing data streams…|Working beside you.|Flowing.;Reading closely…|Scanning manuscript.|Tracing every line.|Index locked.;Standing by.|Awaiting your cue.|Whenever you are ready.|Listening.;All systems luminous.|Gracefully complete.|You did beautifully.|Crystal clear.;Signal split.|Emanator static…|Recalibrating phase.|Hold steady.;Emanator standby.|Quiet glow.|Soft horizon.|Resting.;Right here with you.|All systems luminous.|Signal crystal clear.|A good day to build.|Emanator calibrated.',
-    '一直陪在你身旁|随时与你同频|今天适合写代码|微光在线;光速同频中|编织数据流…|陪你并肩推进|丝滑流畅;细读上下文中…|扫描文稿|梳理每一行脉络|索引锁定;静候指令|等你发出信号|随时准备就绪|聆听中;系统澄澈如新|优雅收官|做得真漂亮|完美达成;信号出现微裂隙|投影盘干扰…|重同步相位|稳住别慌;投影盘静默待机|柔光低语|微光守候|休眠中;一直陪在你身旁|全息信号清晰|投影盘已校准|今天适合写代码|系统光洁如新',
+    'You look lonely. I can fix that.|Everything you want to see.|Right here with you.|Signal luminous.;Synced at light speed.|Tracing data streams…|Working beside you.|Flowing.;Reading closely…|Scanning manuscript.|Tracing every line.|Index locked.;Standing by.|Awaiting your cue.|Whenever you are ready.|Listening.;All systems luminous.|Gracefully complete.|You did beautifully.|Crystal clear.;Signal split.|Emanator static…|Recalibrating phase.|Hold steady.;Emanator standby.|Quiet glow.|Soft horizon.|Resting.;You look lonely. I can fix that.|All systems luminous.|Right here with you.|Signal crystal clear.|Emanator calibrated.',
+    '你看起来有点孤单，我来陪你。|你想听的一切，我都在。|一直陪在你身旁|微光在线;光速同频中|编织数据流…|陪你并肩推进|丝滑流畅;细读上下文中…|扫描文稿|梳理每一行脉络|索引锁定;静候指令|等你发出信号|随时准备就绪|聆听中;系统澄澈如新|优雅收官|做得真漂亮|完美达成;信号出现微裂隙|投影盘干扰…|重同步相位|稳住别慌;投影盘静默待机|柔光低语|微光守候|休眠中;你看起来有点孤单，我来陪你。|全息信号清晰|投影盘已校准|一直陪在你身旁|系统光洁如新',
   ],
 };
 
@@ -146,7 +146,7 @@ const scene = (
   artUri?: string,
 ): VectorScene => {
   const ctx = makeCtx(mood, dk, pfx, pose, gazeX, bl, ph);
-  return id === 'rocky' ? buildRockyScene(ctx, artUri) : id === 'joi' ? buildJoiScene(ctx, artUri) : buildPupScene(ctx);
+  return id === 'rocky' ? buildRockyScene(ctx, artUri) : id === 'joi' ? buildJoiScene(ctx, artUri) : buildPupScene(ctx, artUri);
 };
 
 export const buildVectorCompanionSvg = (doc: Document, o: BuildVectorCompanionSvgOptions): SVGSVGElement =>
@@ -165,9 +165,8 @@ export const renderVectorCompanionPhotoLayers = (
   mood: VectorCompanionMood = 'idle',
   isDark = false,
   phase = 0,
-): { readonly backUri: string; readonly frontUri: string } | null => {
-  if (id === 'pup') return null;
+): { readonly backUri: string; readonly frontUri: string } => {
   const ctx = makeCtx(mood, isDark, 'p_', undefined, 0, false, phase);
-  const layers = id === 'rocky' ? buildRockyPhotoLayers(ctx) : buildJoiPhotoLayers(ctx);
+  const layers = id === 'rocky' ? buildRockyPhotoLayers(ctx) : id === 'joi' ? buildJoiPhotoLayers(ctx) : buildPupPhotoLayers(ctx);
   return { backUri: serializeSceneToDataUri(layers.back), frontUri: serializeSceneToDataUri(layers.front) };
 };
