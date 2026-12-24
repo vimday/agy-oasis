@@ -176,7 +176,7 @@ test('normal shutdown gives active requests time to finish and closes the databa
   assert.throws(() => app.db.getSettingJson('test'));
 });
 
-test('autoRelaunchHost persists via /api/settings, projects to health snapshot, and respects 90s cold-start + hasDebugArg guards', async (t) => {
+test('autoRelaunchHost persists via /api/settings, projects to health snapshot, and respects 300s cold-start + lastReadyAt + hasDebugArg guards', async (t) => {
   const { app, paths } = await isolatedDaemon(t);
   t.after(async () => { await app.close(); });
   assert.equal(app.buildSnapshot().health.autoRelaunchHost, false);
@@ -215,12 +215,12 @@ test('autoRelaunchHost persists via /api/settings, projects to health snapshot, 
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(relaunches.length, 0);
 
-  // Slow post-upgrade cold start (75s <= 90s) missing CDP IS promoted
+  // Slow post-upgrade cold start (180s <= 300s) missing CDP IS promoted
   bootstrap.scheduleHostColdStartBootstrap({
     paths, settings: app.settings, power: fakePower, env: {},
     getTargetManager: () => null, diagnostics: app.diagnostics, isClosing: () => false,
     delayMs: 10,
-    detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 75, hasDebugArg: false }),
+    detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 180, hasDebugArg: false }),
     relaunchFn: (o) => { relaunches.push(o); return { scheduled: true, reason: 'restarted-macos', command: '' }; },
   });
   await new Promise((r) => setTimeout(r, 40));
@@ -228,7 +228,19 @@ test('autoRelaunchHost persists via /api/settings, projects to health snapshot, 
   assert.equal(relaunches[0].restartExisting, true);
   assert.equal(relaunches[0].appPath, '/Applications/Antigravity.app');
 
-  // Active host (>90s) is NEVER interrupted
+  // Active host (>300s) is NEVER interrupted
+  bootstrap.scheduleHostColdStartBootstrap({
+    paths, settings: app.settings, power: fakePower, env: {},
+    getTargetManager: () => null, diagnostics: app.diagnostics, isClosing: () => false,
+    delayMs: 10,
+    detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 420, hasDebugArg: false }),
+    relaunchFn: (o) => { relaunches.push(o); return { scheduled: true, reason: 'restarted-macos', command: '' }; },
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(relaunches.length, 1);
+
+  // Already-verified host (started before lastReadyAt) is NOT spuriously relaunched when Sidecar restarts mid-session
+  bootstrap.markHostBootstrapReady({ paths, settings: app.settings, env: {}, cdpReady: true });
   bootstrap.scheduleHostColdStartBootstrap({
     paths, settings: app.settings, power: fakePower, env: {},
     getTargetManager: () => null, diagnostics: app.diagnostics, isClosing: () => false,
@@ -238,6 +250,42 @@ test('autoRelaunchHost persists via /api/settings, projects to health snapshot, 
   });
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(relaunches.length, 1);
+});
+
+test('detectHostProcessInfo ignores 3-day-old Antigravity Helper (no --type=), picks newest main Antigravity.app, and manualLaunchCommand quotes bypass semicolons', async () => {
+  const { manualLaunchCommand } = await loadWorkspaceModule('host-bridge');
+  const psCommOut = [
+    '43783 03-00:14:32 /Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper',
+    '43790 03-00:14:30 /Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper (Renderer).app/Contents/MacOS/Antigravity Helper (Renderer)',
+    '49497 01-03:16:15 /Applications/Antigravity.app/Contents/MacOS/Antigravity',
+    '52521       01:07 /Applications/Antigravity.app/Contents/MacOS/Antigravity',
+  ].join('\n');
+  const execCalls = [];
+  const detected = bootstrap.detectHostProcessInfo('darwin', (file, args) => {
+    execCalls.push([file, ...args]);
+    if (args.includes('pid=,etime=,comm=')) return psCommOut;
+    if (args.includes('52521')) return '/Applications/Antigravity.app/Contents/MacOS/Antigravity --user-data-dir=/tmp/agy\n';
+    if (args.includes('49497')) return '/Applications/Antigravity.app/Contents/MacOS/Antigravity --remote-debugging-port=0\n';
+    return '';
+  });
+  assert.equal(detected.appPath, '/Applications/Antigravity.app');
+  assert.equal(detected.ageSec, 67);
+  assert.equal(detected.hasDebugArg, false);
+  assert.ok(!execCalls.some((c) => c.includes('43783')), 'Must never inspect Antigravity Helper.app PID');
+
+  // Verify POSIX shell quoting & secret masking on manualLaunchCommand
+  const macCmd = manualLaunchCommand({
+    platform: 'darwin',
+    appPath: '/Applications/Antigravity.app',
+    proxyUrl: 'http://alice:Sup3rSecret@127.0.0.1:7897',
+    proxyBypassList: 'localhost,127.0.0.1,::1',
+    disableHttp2: true,
+  });
+  assert.ok(!macCmd.includes('Sup3rSecret'), 'manualLaunchCommand must mask proxy password');
+  assert.ok(macCmd.includes("'/Applications/Antigravity.app'") || macCmd.includes('"/Applications/Antigravity.app"'));
+  assert.ok(macCmd.includes("'--proxy-bypass-list=localhost;127.0.0.1;[::1]'"), 'Bypass list semicolons must be single-quoted for zsh/bash');
+  assert.ok(macCmd.includes("--env 'HTTPS_PROXY=http://***@127.0.0.1:7897'"));
+  assert.ok(macCmd.includes('--env GODEBUG=http2client=0'));
 });
 
 test('CLI relaunch auto-on/auto-off/dry-run, doctor recoveryHint, RPC patch, and 13-locale power labels stay consistent', async (t) => {

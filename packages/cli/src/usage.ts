@@ -102,7 +102,7 @@ const commands: Record<string, Command> = {
     argument: 'mode', choices: ['auto-on', 'auto-off'], flags: ['--dry-run', '--json'],
     details: [
       'Run without arguments to smoothly relaunch Antigravity with CDP and saved proxy settings.',
-      'auto-on   Automatically recover freshly started hosts (<=90s) after App upgrades.',
+      'auto-on   Automatically recover freshly started hosts (<=5 min) after App upgrades.',
       'auto-off  Disable automatic relaunch on cold start (manual relaunch stays available).',
       '--dry-run Print the launch command without restarting Antigravity.',
     ].join('\n'),

@@ -42,10 +42,12 @@ function zen(s: SceneArtScheme) {
     + P('M0 96H320', st(p.ln, mid, '.85'))
     + ticks
     + P('M32 68h74', st(p.ln, hi, '.85', 1))
-    + C(32, 68, 2, ` fill="#${p.mut}" opacity=".62"`)
+    + C(32, 68, 2.2, ` fill="#${p.mut}" opacity=".68"`)
+    + C(106, 68, 1.5, ` fill="#${p.ln}" opacity="${mid}"`)
     + C(214, 72, 50, ` fill="none"${st(p.ln, hi, '.85')}`)
     + C(214, 72, 35, ` fill="none"${st(p.ln, mid, '.95')}`)
-    + C(214, 72, 21, ` fill="url(#disc)"${st(p.ink, dk ? '.48' : '.38', '1')}`)
+    + C(214, 72, 26.5, ` fill="none"${st(p.ln, hi, '.7')} stroke-dasharray="1.5 3.5"`)
+    + C(214, 72, 21, ` fill="url(#disc)"${st(p.ink, dk ? '.52' : '.42', '1')}`)
     + C(221, 67, 13.5, ` fill="#${p.bg1}" opacity="${dk ? '.92' : '.86'}"`)
     + P('M178 110h72M194 119h40M204 128h20', st(p.ln, mid, '.9', 1));
 }
@@ -66,9 +68,10 @@ function studio(s: SceneArtScheme) {
     + P(`${w}V118H30Z`, ' fill="url(#vw)"')
     + P(g, ` fill="none"${st(p.ln, dk ? '.16' : '.14', '1', 1)}`)
     + P(w, ` fill="none"${st(p.ink, dk ? '.88' : '.82', '1.75', 1)}`)
+    + C(136, 76, 3.2, ` fill="#${p.bg0}"${st(p.ink, dk ? '.62' : '.52', '1.15')}`)
     + P('M224 62v56', `${st(p.ac, '.42', '.9')} stroke-dasharray="2 3"`)
-    + C(224, 62, 6, ` fill="#${p.bg0}" stroke="#${p.ac}" stroke-width="1.5"`)
-    + C(224, 62, 2.2, ` fill="#${p.ac}"`);
+    + C(224, 62, 6.2, ` fill="#${p.bg0}" stroke="#${p.ac}" stroke-width="1.5"`)
+    + C(224, 62, 2.3, ` fill="#${p.ac}"`);
 }
 
 function stage(s: SceneArtScheme) {
@@ -83,8 +86,10 @@ function stage(s: SceneArtScheme) {
   return frame(p, dk, lg('kw', p.kw0, p.kw1) + lg('kh', p.kh0, p.kh1) + lg('kb', p.kb0, p.kb1))
     + P('M34 36C82 22 128 48 176 34S248 24 286 36', ` fill="none"${st(p.ln, dk ? '.16' : '.14', '1', 1)}`)
     + P('M34 39C86 50 134 24 186 37S252 45 286 33', ` fill="none"${st(p.ink, dk ? '.48' : '.38', '1.35', 1)}`)
-    + C(186, 37, 2.3, ` fill="#${p.ac}" opacity=".9"`)
-    + R(28, 54, 264, 74, 7, ` fill="#${p.well}"${st(p.ln, dk ? '.12' : '.09', '.85')}`)
+    + C(128, 34, 1.9, ` fill="#${p.ac}" opacity=".75"`)
+    + C(186, 37, 2.4, ` fill="#${p.ac}" opacity=".95"`)
+    + R(28, 54, 264, 74, 7, ` fill="#${p.well}"${st(p.ln, dk ? '.13' : '.1', '.85')}`)
+    + P('M35 129.5h250', st('000000', dk ? '.36' : '.08', '1.5', 1))
     + whites + blacks;
 }
 

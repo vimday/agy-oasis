@@ -278,15 +278,15 @@ describe('2. Robust Non-TUN Proxy stack (HTTP forward, probe diagnostics, local 
     const relaunchCalls = [];
     const fakePower = { vault: { read: async () => 'vault-only-password' } };
     const paths = protocol.getOasisPaths(env, 'app');
-    // Mid-session host (300s old) must NOT be interrupted automatically
+    // Mid-session host (420s old > 300s cold-start ceiling) must NOT be interrupted automatically
     daemon.scheduleHostColdStartBootstrap({
       paths, settings: srv.settings, power: fakePower, env,
       getTargetManager: () => null, diagnostics: srv.diagnostics, isClosing: () => false,
-      delayMs: 10, detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 300 }),
+      delayMs: 10, detectHostFn: () => ({ appPath: '/Applications/Antigravity.app', ageSec: 420 }),
       relaunchFn: (o) => { relaunchCalls.push(o); return { scheduled: true, reason: 'test', command: '' }; },
     });
     await new Promise((r) => setTimeout(r, 40));
-    assert.equal(relaunchCalls.length, 0, 'Mid-session host (>45s) must never be auto-restarted');
+    assert.equal(relaunchCalls.length, 0, 'Mid-session host (>300s) must never be auto-restarted');
 
     // Cold-start host (4s old) without CDP/proxy IS promoted automatically with saved proxy + vault auth
     daemon.scheduleHostColdStartBootstrap({

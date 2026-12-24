@@ -96,9 +96,9 @@ html, body {
   background: var(--oasis-s1);
   border: 1px solid var(--oasis-b1);
   border-radius: var(--oasis-r-xl);
-  padding: 13px 14px;
+  padding: 15px 16px;
   box-shadow: var(--oasis-card-shadow);
-  display: flex; flex-direction: column; gap: 11px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px; min-width: 0;
   transition: border-color 140ms var(--oasis-ease);
 }
 .oasis-card.elevated { background: var(--oasis-s3); }
@@ -138,7 +138,7 @@ html, body {
 .oasis-subpanel.oasis-grid-2 { display: grid; gap: 10px 16px; }
 .oasis-stat-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; font-size: 11px;
-  background: var(--oasis-b1); border-radius: var(--oasis-r-md); overflow: hidden;
+  background: var(--oasis-b1); border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-md); overflow: hidden;
 }
 .oasis-stat-cell {
   background: color-mix(in srgb, var(--oasis-fg) 2.5%, var(--oasis-s1));

@@ -52,7 +52,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
             </button>
           )}
         </span>
-        <button type="button" class="oasis-btn oasis-pop-sound" aria-label={soundAction} disabled={suppressed}
+        <button type="button" class="oasis-btn oasis-pop-sound" data-sound={muted || suppressed ? 'off' : 'on'} aria-label={soundAction} disabled={suppressed}
           title={`${soundAction} · ${muteShortcut}`} aria-keyshortcuts="Alt+Shift+M"
           onClick={() => { if (!isStageVisualSuppressed(ctx.getState())) ctx.toggleMute(); }}>
           {muted ? <IconMute size={14} /> : <IconVolume size={14} />}

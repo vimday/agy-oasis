@@ -317,12 +317,13 @@ describe('Track 4: Host-Bridge & Power-Services Hardening', () => {
     assert.equal(buf33.byteLength, 33 * 1024 * 1024);
   });
 
-  it('[P0-3] macOS relaunch passes bare --env NAME (zero secrets in argv) and masks AGY_OASIS_PROXY_SPEC in both packages', (t) => {
+  it('[P0-3] macOS relaunch inherits proxy env without secrets in argv, never wipes active proxy vars via bare --env, and masks AGY_OASIS_PROXY_SPEC in both packages', (t) => {
     const dir = makeTempDir('oasis-relaunch-sec-');
     t.after(() => rmTempDir(dir));
     const secretUrl = 'http://alice:Sup3rS3cr3t%27Pass@127.0.0.1:7890';
     const parsed = powerServices.parseProxyEndpoint(secretUrl);
     assert.equal(parsed.password, "Sup3rS3cr3t'Pass");
+    const activeProxyKeys = new Set(['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy', 'NO_PROXY', 'no_proxy', 'NODE_USE_ENV_PROXY', 'AGY_OASIS_PROXY_SPEC', 'GODEBUG']);
 
     // 1. host-bridge scheduleRelaunch (darwin, both restartExisting=true and false)
     for (const restartExisting of [false, true]) {
@@ -348,14 +349,24 @@ describe('Track 4: Host-Bridge & Power-Services Hardening', () => {
       assert.equal(args.join(' ').includes('alice'), false, 'argv must never contain proxy username');
       for (let i = 0; i < args.length; i += 1) {
         if (args[i] === '--env') {
-          assert.equal(args[i + 1].includes('='), false, `open --env must pass bare NAME without =VALUE (got ${args[i + 1]})`);
+          assert.equal(args[i + 1].includes('='), false, `open --env clear flags must have no =VALUE (got ${args[i + 1]})`);
+          assert.equal(activeProxyKeys.has(args[i + 1]), false, `open --env must NOT bare-wipe active proxy key ${args[i + 1]}`);
         }
       }
       assert.equal(opts.env.HTTPS_PROXY, secretUrl);
+      assert.equal(opts.env.NODE_USE_ENV_PROXY, '1');
       assert.equal(opts.env.AGY_OASIS_PROXY_SPEC, 'http://***@127.0.0.1:7890|localhost,*.corp|h1');
       assert.ok(!String(opts.env.AGY_OASIS_PROXY_SPEC).includes('Sup3rS3cr3t'));
       assert.ok(String(opts.env.GODEBUG).includes('http2client=0'));
     }
+
+    // 1b. Disabled proxy + clearProxyEnv DOES emit bare --env HTTPS_PROXY to clear launchctl env
+    const clearSpawns = [];
+    hostBridge.scheduleRelaunch({
+      dataDir: dir, platform: 'darwin', clearProxyEnv: true, restartExisting: false, bypassBreaker: true,
+      spawnFn: (cmd, args, opts) => { clearSpawns.push({ cmd, args, opts }); return { pid: 1001, on() {}, unref() {} }; },
+    });
+    assert.ok(clearSpawns[0].args.includes('HTTPS_PROXY'), 'Disabled proxy with clearProxyEnv clears launchctl HTTPS_PROXY');
 
     // 2. power-services scheduleProxyRelaunch (darwin)
     const pSpawns = [];
@@ -375,7 +386,7 @@ describe('Track 4: Host-Bridge & Power-Services Hardening', () => {
     assert.equal(pSpawns[0].args.join(' ').includes('Sup3rS3cr3t'), false);
     for (let i = 0; i < pSpawns[0].args.length; i += 1) {
       if (pSpawns[0].args[i] === '--env') {
-        assert.equal(pSpawns[0].args[i + 1].includes('='), false, `relaunch --env must be bare NAME (got ${pSpawns[0].args[i + 1]})`);
+        assert.equal(activeProxyKeys.has(pSpawns[0].args[i + 1]), false, `relaunch --env must NOT bare-wipe active proxy key ${pSpawns[0].args[i + 1]}`);
       }
     }
     assert.equal(pSpawns[0].opts.env.HTTPS_PROXY, secretUrl);

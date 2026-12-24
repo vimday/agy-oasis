@@ -37,7 +37,7 @@ export interface ScheduleProxyRelaunchResult {
 
 const MACOS_GRACEFUL_RELAUNCH_SH = [
   'sleep 0.25',
-  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/MacOS\\/Antigravity$/ {print $1}\')',
+  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
   'if [ -n "$PIDS" ]; then',
   '  /usr/bin/osascript -e \'tell application id "com.google.antigravity" to quit\' >/dev/null 2>&1 || true;',
   '  kill -TERM $PIDS >/dev/null 2>&1 || true;',
@@ -64,16 +64,13 @@ const MACOS_PROXY_ENV_KEYS = [
   'NO_PROXY', 'no_proxy', 'NODE_USE_ENV_PROXY', 'AGY_OASIS_PROXY_SPEC',
 ] as const;
 
+// macOS `open -n` inherits `childEnv` directly; bare `--env KEY` overwrites KEY to "".
+// Only emit bare `--env` to clear disabled proxy vars (never for active proxy/GODEBUG vars).
 export function buildMacosOpenEnvFlags(spec: ReturnType<typeof proxySpecFromSettings>, clearWhenDisabled: boolean): string[] {
-  if (!spec.enabled) {
-    if (!clearWhenDisabled) return spec.forceHttp1 ? ['--env', 'GODEBUG'] : [];
-    return [...MACOS_PROXY_ENV_KEYS, 'GODEBUG'].flatMap((k) => ['--env', k]);
+  if (!spec.enabled && clearWhenDisabled) {
+    return [...MACOS_PROXY_ENV_KEYS, ...(spec.forceHttp1 ? [] : ['GODEBUG'])].flatMap((k) => ['--env', k]);
   }
-  const activeKeys: string[] = [
-    ...MACOS_PROXY_ENV_KEYS,
-    ...(spec.forceHttp1 ? ['GODEBUG'] : []),
-  ];
-  return activeKeys.flatMap((key) => ['--env', key]);
+  return [];
 }
 
 export function buildProxyRelaunchArgs(opts: ProxyRelaunchArgsOptions = {}): string[] {

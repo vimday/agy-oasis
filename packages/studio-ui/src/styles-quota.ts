@@ -30,7 +30,7 @@ export const QUOTA_STYLES = `
 }
 .oasis-pace {
   padding: 9px 12px; margin-top: 2px; border-radius: 10px;
-  background: color-mix(in srgb, var(--oasis-fg) 3.4%, transparent); border: 0;
+  background: color-mix(in srgb, var(--oasis-fg) 3.4%, transparent); border: 1px solid var(--oasis-b1);
 }
 .oasis-pace span::before {
   content: ""; display: inline-block; vertical-align: -1px; margin-inline-end: 6px;

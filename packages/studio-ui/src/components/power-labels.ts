@@ -30,7 +30,7 @@ const DEFAULT_EN: PowerDiagLabels = {
   cdpDetachedHint: 'Antigravity started without the debug bridge (common after app updates). Relaunch to restore HUD, stage, and proxy — no reinstall needed.',
   proxyPendingHint: 'Proxy settings are saved. Relaunch Antigravity so the host process applies your proxy environment.',
   autoRelaunchTitle: 'Auto-recover CDP after App upgrades',
-  autoRelaunchDesc: 'Automatically relaunch a freshly started Antigravity window (≤90s) when CDP or proxy flags are missing. Never interrupts active sessions.',
+  autoRelaunchDesc: 'Automatically relaunch a freshly started Antigravity window (≤5 min) when CDP or proxy flags are missing. Never interrupts active sessions.',
   autoRecoverCta: 'Auto-recover',
 };
 
@@ -50,7 +50,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: '宿主未启用 CDP 调试桥接（应用升级重启后常见）。一键重启即可恢复底栏、舞台与代理，无需重装插件。',
     proxyPendingHint: '代理配置已保存，重启 Antigravity 后宿主进程才会应用新代理环境。',
     autoRelaunchTitle: '宿主升级后自动恢复 CDP',
-    autoRelaunchDesc: '当 Antigravity 升级或裸启动缺少 CDP/代理时，仅在冷启动 90 秒内平滑重启接管，绝不打断进行中的会话。',
+    autoRelaunchDesc: '当 Antigravity 升级或裸启动缺少 CDP/代理时，仅在冷启动 5 分钟内平滑重启接管，绝不打断进行中的会话。',
     autoRecoverCta: '自动恢复设置',
   },
   'zh-TW': {
@@ -67,7 +67,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: '宿主未啟用 CDP 除錯橋接（應用升級重啟後常見）。一鍵重啟即可恢復底欄、舞台與代理，無須重裝外掛。',
     proxyPendingHint: '代理設定已儲存，重啟 Antigravity 後宿主程序才會套用新代理環境。',
     autoRelaunchTitle: '宿主升級後自動恢復 CDP',
-    autoRelaunchDesc: '當 Antigravity 升級或直接啟動缺少 CDP/代理時，僅於冷啟動 90 秒內平滑重啟接管，絕不中斷進行中的對話。',
+    autoRelaunchDesc: '當 Antigravity 升級或直接啟動缺少 CDP/代理時，僅於冷啟動 5 分鐘內平滑重啟接管，絕不中斷進行中的對話。',
     autoRecoverCta: '自動恢復設定',
   },
   ja: {
@@ -84,7 +84,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity がデバッグポートなしで起動しました（アプリ更新後によく発生します）。再起動するだけで復元され、再インストールは不要です。',
     proxyPendingHint: 'プロキシ設定を保存しました。ホストへ反映するには Antigravity を再起動してください。',
     autoRelaunchTitle: 'アプリ更新後に CDP を自動復旧',
-    autoRelaunchDesc: '起動直後（90秒以内）の Antigravity に CDP やプロキシが欠けている場合のみ自動で再起動します。作業中のセッションは中断しません。',
+    autoRelaunchDesc: '起動直後（5分以内）の Antigravity に CDP やプロキシが欠けている場合のみ自動で再起動します。作業中のセッションは中断しません。',
     autoRecoverCta: '自動復旧設定',
   },
   ko: {
@@ -101,7 +101,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity가 디버그 브리지 없이 시작되었습니다(앱 업데이트 후 흔히 발생). 재설치 없이 재시작만으로 HUD·스테이지·프록시가 복구됩니다.',
     proxyPendingHint: '프록시 설정이 저장되었습니다. 호스트 프로세스에 적용하려면 Antigravity를 재시작하세요.',
     autoRelaunchTitle: '앱 업그레이드 후 CDP 자동 복구',
-    autoRelaunchDesc: '새로 시작된 Antigravity(90초 이내)에 CDP 또는 프록시 플래그가 없을 때만 자동으로 재시작합니다. 진행 중인 세션은 중단하지 않습니다.',
+    autoRelaunchDesc: '새로 시작된 Antigravity(5분 이내)에 CDP 또는 프록시 플래그가 없을 때만 자동으로 재시작합니다. 진행 중인 세션은 중단하지 않습니다.',
     autoRecoverCta: '자동 복구',
   },
   de: {
@@ -118,7 +118,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity wurde ohne Debug-Bridge gestartet (häufig nach App-Updates). Ein Neustart stellt HUD, Bühne und Proxy ohne Neuinstallation wieder her.',
     proxyPendingHint: 'Proxy-Einstellungen wurden gespeichert. Starten Sie Antigravity neu, um die Proxy-Umgebung anzuwenden.',
     autoRelaunchTitle: 'CDP nach App-Updates automatisch wiederherstellen',
-    autoRelaunchDesc: 'Startet frisch geöffnete Antigravity-Fenster (≤90 s) bei fehlendem CDP/Proxy automatisch neu. Unterbricht niemals aktive Sitzungen.',
+    autoRelaunchDesc: 'Startet frisch geöffnete Antigravity-Fenster (≤5 Min.) bei fehlendem CDP/Proxy automatisch neu. Unterbricht niemals aktive Sitzungen.',
     autoRecoverCta: 'Auto-Wiederherstellung',
   },
   fr: {
@@ -135,7 +135,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity a démarré sans pont de débogage (fréquent après une mise à jour). Relancez pour restaurer HUD, scène et proxy sans réinstaller.',
     proxyPendingHint: 'Configuration proxy enregistrée. Relancez Antigravity pour appliquer le proxy au processus hôte.',
     autoRelaunchTitle: 'Récupérer CDP automatiquement après mise à jour',
-    autoRelaunchDesc: 'Relance automatiquement Antigravity au démarrage (≤90 s) si CDP ou le proxy manque. N’interrompt jamais une session active.',
+    autoRelaunchDesc: 'Relance automatiquement Antigravity au démarrage (≤5 min) si CDP ou le proxy manque. N’interrompt jamais une session active.',
     autoRecoverCta: 'Récupération auto',
   },
   es: {
@@ -152,7 +152,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity se inició sin el puente de depuración (habitual tras actualizar la app). Reinicia para restaurar HUD, escenario y proxy sin reinstalar.',
     proxyPendingHint: 'Configuración de proxy guardada. Reinicia Antigravity para aplicarla en el proceso anfitrión.',
     autoRelaunchTitle: 'Recuperar CDP automáticamente tras actualizar',
-    autoRelaunchDesc: 'Reinicia automáticamente ventanas recién abiertas de Antigravity (≤90 s) si faltan CDP o proxy. Nunca interrumpe sesiones activas.',
+    autoRelaunchDesc: 'Reinicia automáticamente ventanas recién abiertas de Antigravity (≤5 min) si faltan CDP o proxy. Nunca interrumpe sesiones activas.',
     autoRecoverCta: 'Recuperación auto',
   },
   'pt-BR': {
@@ -169,7 +169,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'O Antigravity iniciou sem a ponte de depuração (comum após atualizações). Reinicie para restaurar HUD, palco e proxy sem reinstalar.',
     proxyPendingHint: 'Proxy salvo. Reinicie o Antigravity para que o processo principal aplique o ambiente de proxy.',
     autoRelaunchTitle: 'Recuperar CDP automaticamente após atualizações',
-    autoRelaunchDesc: 'Reinicia automaticamente janelas recém-iniciadas do Antigravity (≤90 s) se CDP ou proxy estiverem ausentes. Nunca interrompe sessões ativas.',
+    autoRelaunchDesc: 'Reinicia automaticamente janelas recém-iniciadas do Antigravity (≤5 min) se CDP ou proxy estiverem ausentes. Nunca interrompe sessões ativas.',
     autoRecoverCta: 'Recuperação auto',
   },
   ru: {
@@ -186,7 +186,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity запущен без моста отладки (часто после обновления). Перезапустите для восстановления HUD, сцены и прокси без переустановки.',
     proxyPendingHint: 'Настройки прокси сохранены. Перезапустите Antigravity, чтобы применить прокси к процессу.',
     autoRelaunchTitle: 'Автовосстановление CDP после обновлений',
-    autoRelaunchDesc: 'Автоматически перезапускает только что открытый Antigravity (≤90 с), если отсутствуют флаги CDP или прокси. Активные сессии не прерываются.',
+    autoRelaunchDesc: 'Автоматически перезапускает только что открытый Antigravity (≤5 мин), если отсутствуют флаги CDP или прокси. Активные сессии не прерываются.',
     autoRecoverCta: 'Автовосстановление',
   },
   vi: {
@@ -203,7 +203,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity khởi chạy không có cầu nối gỡ lỗi (thường gặp sau khi cập nhật). Khởi động lại để khôi phục HUD, sân khấu và proxy mà không cần cài lại.',
     proxyPendingHint: 'Đã lưu cấu hình proxy. Khởi động lại Antigravity để áp dụng proxy cho tiến trình chính.',
     autoRelaunchTitle: 'Tự động khôi phục CDP sau khi cập nhật ứng dụng',
-    autoRelaunchDesc: 'Tự động khởi động lại cửa sổ Antigravity mới mở (≤90 giây) khi thiếu CDP hoặc proxy. Không bao giờ ngắt phiên đang làm việc.',
+    autoRelaunchDesc: 'Tự động khởi động lại cửa sổ Antigravity mới mở (≤5 phút) khi thiếu CDP hoặc proxy. Không bao giờ ngắt phiên đang làm việc.',
     autoRecoverCta: 'Tự khôi phục',
   },
   th: {
@@ -220,7 +220,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity เปิดขึ้นโดยไม่มีสะพานดีบัก (พบได้บ่อยหลังอัปเดตแอป) กดเริ่มใหม่เพื่อกู้คืน HUD เวที และพร็อกซีโดยไม่ต้องติดตั้งซ้ำ',
     proxyPendingHint: 'บันทึกการตั้งค่าพร็อกซีแล้ว กรุณาเริ่ม Antigravity ใหม่เพื่อให้โพรเซสหลักใช้งานพร็อกซี',
     autoRelaunchTitle: 'กู้คืน CDP อัตโนมัติหลังอัปเดตแอป',
-    autoRelaunchDesc: 'เริ่ม Antigravity ที่เพิ่งเปิด (≤90 วินาที) ใหม่โดยอัตโนมัติเมื่อขาด CDP หรือพร็อกซี โดยไม่ขัดจังหวะเซสชันที่กำลังทำงาน',
+    autoRelaunchDesc: 'เริ่ม Antigravity ที่เพิ่งเปิด (≤5 นาที) ใหม่โดยอัตโนมัติเมื่อขาด CDP หรือพร็อกซี โดยไม่ขัดจังหวะเซสชันที่กำลังทำงาน',
     autoRecoverCta: 'กู้คืนอัตโนมัติ',
   },
   tr: {
@@ -237,7 +237,7 @@ const BY_LOCALE: Record<string, PowerDiagLabels> = {
     cdpDetachedHint: 'Antigravity hata ayıklama köprüsü olmadan başladı (uygulama güncellemelerinden sonra yaygındır). Yeniden kurmadan geri yüklemek için yeniden başlatın.',
     proxyPendingHint: 'Proxy ayarları kaydedildi. Ana işlemin proxy ortamını uygulaması için Antigravity’yi yeniden başlatın.',
     autoRelaunchTitle: 'Uygulama güncellemelerinden sonra CDP’yi otomatik kurtar',
-    autoRelaunchDesc: 'CDP veya proxy eksikse yeni başlatılan Antigravity penceresini (≤90 sn) otomatik yeniden başlatır. Etkin oturumları asla kesmez.',
+    autoRelaunchDesc: 'CDP veya proxy eksikse yeni başlatılan Antigravity penceresini (≤5 dk) otomatik yeniden başlatır. Etkin oturumları asla kesmez.',
     autoRecoverCta: 'Otomatik kurtarma',
   },
 };

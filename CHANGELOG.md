@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.1 (2026-12-24)
+
+## English
+
+### Critical macOS Relaunch & Upgrade Auto-Recovery Fixes
+- **Exact macOS Main-Process Detection:** Switched `detectHostProcessInfo()` from `ps -ax -o etime=,args=` to `/bin/ps -ax -o pid=,etime=,comm=` strictly matching executables ending in `/Contents/MacOS/Antigravity` (excluding `/Contents/Frameworks/`), sorting by newest process first before inspecting `args=` for that PID. Eliminates the space-in-name bug where orphaned multi-day `Antigravity Helper.app/Contents/MacOS/Antigravity Helper` processes were mistaken for the main app (fixing both auto-recovery and manual `agy-oasis relaunch`).
+- **macOS `open --env` Proxy Propagation Fix:** Empirically fixed a subtle bug where passing bare `--env HTTPS_PROXY` / `--env AGY_OASIS_PROXY_SPEC` / `--env NODE_USE_ENV_PROXY` / `--env GODEBUG` to `/usr/bin/open` overwrote those inherited variables to empty string `""`. Active proxy variables now inherit cleanly from `childEnv` with zero secrets in `argv`, while bare `--env` is used exclusively to clear disabled or internal sidecar variables.
+- **Generous Cold-Start Window & Mid-Session Guard:** Raised the opt-in post-upgrade cold-start recovery window from `90s` to `300s` (5 minutes) to accommodate slow post-update initialization, paired with a `relaunch-breaker.json` `lastReadyAt` guard so Sidecar restarts mid-session never disturb an already-verified host.
+- **Safe Shell Quoting on Dry-Run / Manual Launch Commands:** Added POSIX single-quoting and Windows quoting in `manualLaunchCommand()` (so `--proxy-bypass-list=localhost;127.0.0.1;[::1]` and masked `--env` proxy pairs copy-paste safely into `zsh`/`bash`).
+
+### Tactile Studio & Quick Controls Craft Polish
+- **Quick Controls Hardware Polish:** Added a recessed bottom action bar, `4px` calibrated inset quota tracks with pace-tick contrast halos, wider dual-column quota gutters, and an active sound-state pill accent.
+- **Engraved Mode Plates & Studio Surfaces:** Added subtle calibration markers and coupled harmonic keybed wave nodes to the dual-polarity Braun / Teenage Engineering `Zen`, `Studio`, and `Stage` vector plates; framed the System Health 6-cell telemetry bay and Quota pace pill with crisp hairline borders; and refined desktop card spacing.
+- **Multi-Layer Reliability & Visual Gap Hardening:** Included dark-mode `CompactKeyboard` sharp-key polarity, horizontal Packs rows, opaque narrow-Sidecar search dropdown, zero-seam sticky Appearance workbench, WebGL Border Beam fresh-canvas recovery, Swarm window host theming synchronization, Usage Folder Sync non-duplication, `O_NONBLOCK` + inode-verified HTML preview jail, WebDAV hex-fingerprint validation, and complete 13-character `zh-TW` conversion parity (**503/503** tests).
+
+## 简体中文
+
+### macOS 宿主识别、代理继承与升级自动恢复关键修复
+- **精准识别 macOS 主进程：** 将 `detectHostProcessInfo()` 从 `args=` 正则改为 `/bin/ps -ax -o pid=,etime=,comm=` 严格匹配以 `/Contents/MacOS/Antigravity` 结尾且不含 `/Contents/Frameworks/` 的进程，并按最新启动排序后再查单 PID 参数；彻底根除数天前的孤儿进程 `Antigravity Helper`（进程名含空格）被误判为主进程并破坏手动/自动重启的问题。
+- **修复 macOS `open --env` 清空代理环境变量 Bug：** 修正对 `/usr/bin/open` 传入裸 `--env HTTPS_PROXY` / `--env AGY_OASIS_PROXY_SPEC` 等参数反而将其置空为 `""` 的隐患；启用代理时直接由 `open -n` 继承 `childEnv`（参数零凭据泄漏 + Node/gRPC/语言服务 100% 生效），仅在禁用代理或清理 Sidecar 内部变量时使用裸 `--env`。
+- **5 分钟冷启动窗口 + 会话防误打断守卫：** 将升级后冷启动自动恢复窗口从 `90 秒` 放宽至 `300 秒（5 分钟）`，并联动 `relaunch-breaker.json` 的 `lastReadyAt` 时间戳防止健康会话中途重拉 Sidecar 误触发重启。
+- **手动/干跑启动命令安全转义：** `manualLaunchCommand()` 新增 POSIX 单引号与 Windows 转义（确保 `--proxy-bypass-list=localhost;127.0.0.1;[::1]` 与脱敏 `--env` 参数可直接粘贴至 `zsh`/`bash` 执行）。
+
+### 审美细节与全链路可靠性升级
+- **快捷面板与仪器卡片精雕：** 为 Quick Controls 升级凹槽底栏、`4px` 刻槽配额条与流速刻线描边、以及声效开启状态微亮胶囊；为 `Zen` / `Studio` / `Stage` 三张双极性仪器板增刻微观校准点与琴键谐波锚点；收口系统健康 6 舱遥测细线框、配额流速胶囊边框与桌面端卡片留白节奏。
+- **全链路查漏补缺加固：** 同步囊括暗色模式窄侧栏钢琴黑键、Packs 横向行排布、窄侧栏不透底搜索下拉、外观吸顶零透缝、WebGL 边框光束开关重建、Swarm 窗口主题同步、用量目录同步去重、本地 HTML 沙箱 `O_NONBLOCK` + inode 校验与繁中 13 字全量校准（**503 / 503** 项测试全过）。
+
+---
+
 ## 1.2.0 (2026-12-23)
 
 ## English

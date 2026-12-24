@@ -95,18 +95,20 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     setInstalling(true);
     try {
       const r = await studioApi.applyUpdate(latestVer ? { version: latestVer } : undefined);
+      if (!mountedRef.current) return;
       if (r.ok) onStatus(u.updated);
       else onStatus(r.error || u.installFailed);
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : u.installFailed);
+      if (mountedRef.current) onStatus(err instanceof Error ? err.message : u.installFailed);
     } finally {
-      setInstalling(false);
+      if (mountedRef.current) setInstalling(false);
     }
   };
 
   const handleVersionDiag = async () => {
     try {
       const r = await studioApi.getVersionInfo();
+      if (!mountedRef.current) return;
       const parts = [
         `v${r.currentVersion}`,
         r.nodeVersion ? `Node ${r.nodeVersion}` : '',
@@ -115,7 +117,7 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
       ].filter(Boolean);
       onStatus(parts.join(' · '));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.health.versionCheckFailed', 'Version check failed'));
+      if (mountedRef.current) onStatus(err instanceof Error ? err.message : t('oasis.health.versionCheckFailed', 'Version check failed'));
     }
   };
 
@@ -141,11 +143,13 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     setRelaunching(true);
     try {
       const r = await studioApi.relaunch();
-      onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked'));
+      if (mountedRef.current) {
+        onStatus(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked'));
+      }
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed'));
+      if (mountedRef.current) onStatus(err instanceof Error ? err.message : t('oasis.power.relaunchFailed', 'Relaunch failed'));
     } finally {
-      setRelaunching(false);
+      if (mountedRef.current) setRelaunching(false);
     }
   };
 

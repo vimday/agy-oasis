@@ -93,27 +93,23 @@ function buildRelaunchProcessEnv(opts: ScheduleRelaunchOptions): NodeJS.ProcessE
   return env;
 }
 
+// macOS `open -n` inherits `childEnv` automatically; bare `--env KEY` sets KEY="" (null string).
+// Therefore ONLY pass bare `--env` for keys we explicitly want cleared/neutralized — never for active proxy vars!
 export function buildMacosOpenEnvArgs(opts: ScheduleRelaunchOptions): string[] {
   const clearSidecar = SIDECAR_INTERNAL_ENV_KEYS.filter((k) => k !== 'NODE_USE_ENV_PROXY').flatMap((k) => ['--env', k]);
   const rawUrl = opts.proxyUrl?.trim() ?? '';
   if (!rawUrl) {
     if (opts.clearProxyEnv) return [...clearSidecar, ...PROXY_ENV_KEYS.flatMap((k) => ['--env', k])];
-    return [...clearSidecar, '--env', 'NODE_USE_ENV_PROXY', ...(opts.disableHttp2 ? ['--env', 'GODEBUG'] : [])];
+    return [...clearSidecar, '--env', 'NODE_USE_ENV_PROXY'];
   }
-  const activeKeys: string[] = [
-    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'GRPC_PROXY',
-    'http_proxy', 'https_proxy', 'all_proxy', 'grpc_proxy',
-    'NO_PROXY', 'no_proxy', 'NODE_USE_ENV_PROXY', 'AGY_OASIS_PROXY_SPEC',
-    ...(opts.disableHttp2 ? ['GODEBUG'] : []),
-  ];
-  return [...clearSidecar, ...activeKeys.flatMap((key) => ['--env', key])];
+  return clearSidecar;
 }
 
 // Note: BSD pgrep/pkill on macOS explicitly skips ancestor processes of the caller
 // (and Sidecar is a grandchild of Antigravity), so use `ps` + `kill -TERM` + `kill -0`.
 const MACOS_RESTART_SH = [
   'sleep 0.25',
-  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/MacOS\\/Antigravity$/ {print $1}\')',
+  'PIDS=$(/bin/ps -ax -o pid=,comm= | /usr/bin/awk \'/\\/Contents\\/MacOS\\/Antigravity$/ && $0 !~ /\\/Contents\\/Frameworks\\// {print $1}\')',
   'if [ -n "$PIDS" ]; then',
   '  /usr/bin/osascript -e \'tell application id "com.google.antigravity" to quit\' >/dev/null 2>&1 || true;',
   '  kill -TERM $PIDS >/dev/null 2>&1 || true;',
@@ -163,14 +159,38 @@ export function isRemoteSshEnvironment(
   return Boolean(env.ANTIGRAVITY_VSCODE_HOST === '1' || env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY);
 }
 
+function quotePosixArg(arg: string): string {
+  return /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
+}
+
+function quoteWin32Arg(arg: string): string {
+  return /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`;
+}
+
 export function manualLaunchCommand(opts: {
   platform?: NodeJS.Platform; appPath?: string; proxyUrl?: string; proxyBypassList?: string; disableHttp2?: boolean;
 } = {}): string {
   const platform = opts.platform ?? process.platform;
-  const args = buildRelaunchArgs(opts).join(' ');
-  if (platform === 'darwin') return `open -na ${JSON.stringify(opts.appPath ?? '/Applications/Antigravity.app')} --args ${args}`;
-  if (platform === 'win32') return `"${opts.appPath ?? '%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe'}" ${args}`;
-  return `${opts.appPath ?? 'antigravity'} ${args}`;
+  const rawArgs = buildRelaunchArgs(opts);
+  const rawProxy = opts.proxyUrl?.trim() ?? '';
+  const maskedProxy = rawProxy ? maskLauncherProxyUrl(rawProxy) : '';
+  const bypass = opts.proxyBypassList?.trim() || 'localhost,127.0.0.1,::1';
+  if (platform === 'win32') {
+    const exe = opts.appPath ?? '%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe';
+    return `"${exe}" ${rawArgs.map(quoteWin32Arg).join(' ')}`;
+  }
+  const args = rawArgs.map(quotePosixArg).join(' ');
+  if (platform === 'darwin') {
+    const envPairs = maskedProxy
+      ? [
+          `HTTP_PROXY=${maskedProxy}`, `HTTPS_PROXY=${maskedProxy}`, `ALL_PROXY=${maskedProxy}`, `GRPC_PROXY=${maskedProxy}`,
+          `NO_PROXY=${bypass}`, 'NODE_USE_ENV_PROXY=1', `AGY_OASIS_PROXY_SPEC=${maskedProxy}|${bypass}|${opts.disableHttp2 ? 'h1' : 'auto'}`,
+          ...(opts.disableHttp2 ? ['GODEBUG=http2client=0'] : []),
+        ].map((pair) => `--env ${quotePosixArg(pair)}`).join(' ') + ' '
+      : (opts.disableHttp2 ? '--env GODEBUG=http2client=0 ' : '');
+    return `open ${envPairs}-na ${JSON.stringify(opts.appPath ?? '/Applications/Antigravity.app')} --args ${args}`;
+  }
+  return `${quotePosixArg(opts.appPath ?? 'antigravity')} ${args}`;
 }
 
 export function patchDesktopEntry(content: string): { content: string; changed: boolean } {
@@ -254,6 +274,8 @@ export class ColdStartCircuitBreaker {
     const state = this.readState();
     this.writeState({ ...state, attempts: [...state.attempts.filter((ts) => now - ts < this.windowMs), now] });
   }
+
+  getLastReadyAt(): number { return this.readState().lastReadyAt; }
 
   recordReady(now = Date.now()): void { this.writeState({ attempts: [], lastReadyAt: now }); }
 }

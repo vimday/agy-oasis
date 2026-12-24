@@ -11,14 +11,36 @@ import type { SettingsStore } from '@agy-oasis/store';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import { buildAuthenticatedProxyUrl, getCachedProxyPassword, isProxyConfigured, loadVaultProxyPassword } from './rpc/proxy-helper.js';
 
-const COLD_START_MAX_HOST_AGE_SEC = 90;
+const COLD_START_MAX_HOST_AGE_SEC = 300;
 const BOOTSTRAP_GRACE_MS = 4000;
+const READY_CLOCK_SKEW_MS = 5000;
 const HAS_DEBUG_PORT_ARG_RE = /(?:^|\s)--remote-debugging-port(?:=|\s|$)/;
+const MACOS_MAIN_BIN_SUFFIX = '/Contents/MacOS/Antigravity';
 
 export interface HostProcessInfo {
   appPath?: string;
   ageSec: number | null;
   hasDebugArg?: boolean;
+}
+
+export interface MacosHostCandidate {
+  pid: string;
+  appPath: string;
+  ageSec: number;
+}
+
+export function selectMacosHostCandidates(psCommOutput: string): MacosHostCandidate[] {
+  const candidates: MacosHostCandidate[] = [];
+  for (const line of psCommOutput.split(/\r?\n/)) {
+    const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.+?)\s*$/);
+    if (!m) continue;
+    const [, pid, etime, comm] = m;
+    if (!comm!.endsWith(MACOS_MAIN_BIN_SUFFIX) || comm!.includes('/Contents/Frameworks/')) continue;
+    const ageSec = parsePosixEtimeSec(etime!);
+    if (ageSec === null) continue;
+    candidates.push({ pid: pid!, appPath: comm!.slice(0, -MACOS_MAIN_BIN_SUFFIX.length), ageSec });
+  }
+  return candidates.sort((a, b) => a.ageSec - b.ageSec);
 }
 
 // A freshly started editor can already contain restored or unsaved work, so
@@ -46,37 +68,46 @@ export function parsePosixEtimeSec(raw: string): number | null {
   return null;
 }
 
-export function detectHostProcessInfo(platform: NodeJS.Platform = process.platform): HostProcessInfo {
+export function detectHostProcessInfo(
+  platform: NodeJS.Platform = process.platform,
+  execFn: (file: string, args: readonly string[], options: { encoding: 'utf8'; timeout: number; windowsHide?: boolean }) => string = (f, a, o) => execFileSync(f, a, o),
+): HostProcessInfo {
   try {
     if (platform === 'darwin') {
-      const out = execFileSync('/bin/ps', ['-ax', '-o', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
-      for (const line of out.split(/\r?\n/)) {
-        const m = line.trim().match(/^(\S+)\s+(.+\/Contents\/MacOS\/Antigravity)(?:\s+(.*))?$/);
-        if (!m || (m[3] ?? '').includes('--type=')) continue;
+      const out = execFn('/bin/ps', ['-ax', '-o', 'pid=,etime=,comm='], { encoding: 'utf8', timeout: 1500 });
+      for (const cand of selectMacosHostCandidates(out)) {
+        let args = '';
+        try {
+          args = execFn('/bin/ps', ['-p', cand.pid, '-o', 'args='], { encoding: 'utf8', timeout: 1500 });
+        } catch {
+          continue;
+        }
+        if (args.includes('--type=')) continue;
         return {
-          appPath: m[2]!.replace(/\/Contents\/MacOS\/Antigravity$/, ''),
-          ageSec: parsePosixEtimeSec(m[1]!),
-          hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(m[3] ?? ''),
+          appPath: cand.appPath,
+          ageSec: cand.ageSec,
+          hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(args),
         };
       }
       return { ageSec: null };
     }
     if (platform === 'linux') {
-      const out = execFileSync('ps', ['-eo', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
+      const out = execFn('ps', ['-eo', 'etime=,args='], { encoding: 'utf8', timeout: 1500 });
+      let best: HostProcessInfo | null = null;
       for (const line of out.split(/\r?\n/)) {
         const m = line.trim().match(/^(\S+)\s+(\S+)(?:\s+(.*))?$/);
         if (!m || !/(?:^|\/)antigravity$/i.test(m[2]!) || (m[3] ?? '').includes('--type=')) continue;
-        return {
-          appPath: m[2]!,
-          ageSec: parsePosixEtimeSec(m[1]!),
-          hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(m[3] ?? ''),
-        };
+        const ageSec = parsePosixEtimeSec(m[1]!);
+        if (ageSec === null) continue;
+        if (!best || best.ageSec === null || ageSec < best.ageSec) {
+          best = { appPath: m[2]!, ageSec, hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(m[3] ?? '') };
+        }
       }
-      return { ageSec: null };
+      return best ?? { ageSec: null };
     }
     if (platform === 'win32') {
-      const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | Select-Object -First 1 | ForEach-Object { $age=[int]((Get-Date)-$_.CreationDate).TotalSeconds; \"$age|$($_.ExecutablePath)|$($_.CommandLine)\" }";
-      const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+      const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | Sort-Object CreationDate -Descending | Select-Object -First 1 | ForEach-Object { $age=[int]((Get-Date)-$_.CreationDate).TotalSeconds; \"$age|$($_.ExecutablePath)|$($_.CommandLine)\" }";
+      const out = execFn('powershell.exe', ['-NoProfile', '-Command', script], {
         encoding: 'utf8', timeout: 2500, windowsHide: true,
       }).trim();
       if (!out) return { ageSec: null };
@@ -148,12 +179,16 @@ export function scheduleHostColdStartBootstrap(opts: {
         opts.diagnostics.record('info', 'daemon', 'HOST_CDP_PENDING', 'Host already launched with CDP flag; waiting for DevTools attach');
         return;
       }
-      if (hostInfo.ageSec === null || hostInfo.ageSec > COLD_START_MAX_HOST_AGE_SEC) {
+      const lastReadyAt = new ColdStartCircuitBreaker(opts.paths.pluginDataDir).getLastReadyAt();
+      const hostStartedAtMs = hostInfo.ageSec !== null ? Date.now() - hostInfo.ageSec * 1000 : null;
+      const alreadyVerifiedSession = hostStartedAtMs !== null && lastReadyAt > 0 && hostStartedAtMs < lastReadyAt - READY_CLOCK_SKEW_MS;
+      if (hostInfo.ageSec === null || hostInfo.ageSec > COLD_START_MAX_HOST_AGE_SEC || alreadyVerifiedSession) {
+        const hostLabel = hostInfo.appPath ? ` (${hostInfo.appPath})` : '';
         opts.diagnostics.record(
           'info',
           'daemon',
           'HOST_RELAUNCH_NEEDED',
-          `Host active (${hostInfo.ageSec ?? '?'}s); manual relaunch available for ${!cdpReady ? 'CDP' : 'proxy'}`,
+          `Host active (${hostInfo.ageSec ?? '?'}s)${hostLabel}; manual relaunch available for ${!cdpReady ? 'CDP' : 'proxy'}`,
         );
         return;
       }

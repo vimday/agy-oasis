@@ -34,7 +34,7 @@ export async function cmdRelaunch(args: string[], flags: Set<string>, io: CliIo)
       io.stdout(
         vetoed
           ? 'Saved auto-relaunch on (currently overridden by AGY_OASIS_NO_AUTO_RELAUNCH=1).\n'
-          : 'Auto-relaunch enabled: freshly started Antigravity windows (<=90s) missing CDP or proxy will recover automatically.\n',
+          : 'Auto-relaunch enabled: freshly started Antigravity windows (<=5 min) missing CDP or proxy will recover automatically.\n',
       );
     } else {
       io.stdout('Auto-relaunch disabled (manual relaunch remains available via "agy-oasis relaunch" or Oasis -> Diagnostics).\n');
