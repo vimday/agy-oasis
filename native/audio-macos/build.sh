@@ -8,6 +8,7 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
+PET_MODEL_SRC="${SCRIPT_DIR}/OasisDesktopPetModel.swift"
 PET_SRC="${SCRIPT_DIR}/OasisDesktopPet.swift"
 PET_RENDER_SRC="${SCRIPT_DIR}/OasisDesktopPetRenderers.swift"
 DIST_DIR="${SCRIPT_DIR}/dist"
@@ -29,6 +30,7 @@ build_one() {
     -framework CoreGraphics \
     -framework Foundation \
     "${SRC}" \
+    "${PET_MODEL_SRC}" \
     "${PET_SRC}" \
     "${PET_RENDER_SRC}" \
     -o "${out}"
@@ -154,15 +156,32 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
         "id": "pet-ev-3",
         "cmd": "pet.event",
         "kind": "poke",
-        "quip": "Amaze!",
-        "durationMs": 2500,
+        "quip": "Amaze!\nLine 2",
+        "durationMs": 1e30,
     })
     assert r_pet_ev == {"cmd": "pet.event", "handled": False, "id": "pet-ev-3", "ok": True}, r_pet_ev
+
+    # Extreme finite JSON floats & JSON booleans as numeric fields must never crash Swift (SIGTRAP guard)
+    r_pet_huge = send_cmd({
+        "id": "pet-huge-3b",
+        "cmd": "pet.update",
+        "visible": False,
+        "x": True,
+        "y": 1e30,
+        "ctxPct": 1e30,
+        "tps": 1e30,
+        "statusLabel": "Line1\nLine2",
+    })
+    assert r_pet_huge == {"cmd": "pet.update", "id": "pet-huge-3b", "ok": True, "visible": False}, r_pet_huge
+
+    r_relay_huge = send_cmd({"id": "relay-huge-3c", "cmd": "relay", "visible": False, "ctxPct": 1e30})
+    assert r_relay_huge == {"cmd": "relay", "id": "relay-huge-3c", "ok": True, "visible": False}, r_relay_huge
 
     r_pet_hide = send_cmd({"id": "pet-hide-4", "cmd": "pet.hide"})
     assert r_pet_hide == {"cmd": "pet.hide", "id": "pet-hide-4", "ok": True, "visible": False}, r_pet_hide
 
-    r_notify = send_cmd({"id": "notify-5", "cmd": "notify", "title": "Oasis", "body": "Smoke check", "sound": "none"})
+    # Dash-prefixed title must never inject osascript flags (protected by `--` separator)
+    r_notify = send_cmd({"id": "notify-5", "cmd": "notify", "title": "-e", "body": "Smoke check", "sound": "none"})
     assert r_notify["ok"] is True and r_notify["cmd"] == "notify" and r_notify["id"] == "notify-5"
 
     r4 = send_cmd({"id": 6, "cmd": "stopAudio"})

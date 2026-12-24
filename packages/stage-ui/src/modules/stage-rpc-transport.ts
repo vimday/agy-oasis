@@ -70,7 +70,7 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     updateSettings: (patch) => {
       const settings = buildSettingsConfigPatch(patch);
       const keys = Object.keys(settings);
-      return !patch.configPatch && keys.length > 0 && keys.every((k) => k === 'sensory' || k === 'theme' || k === 'telemetry' || k === 'locale')
+      return !patch.configPatch && keys.length > 0 && keys.every((k) => k === 'sensory' || k === 'theme' || k === 'telemetry' || k === 'locale' || k === 'desktopPet')
         ? stage(settings) : mutate('settings.patch', settings);
     },
     pushWorkspaces: async () => ({ ok: true }),

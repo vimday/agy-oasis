@@ -154,6 +154,7 @@ export function receiveHostConfig(ctx: StageRuntimeContext, config: OasisConfig)
     next.telemetry = withoutEcho(next.telemetry, confirmed.telemetry, patch.telemetry);
     next.locale = withoutEcho(next.locale, confirmed.locale, patch.locale);
     next.composer = withoutEcho(next.composer, confirmed.composer, patch.composer);
+    next.desktopPet = withoutEcho(next.desktopPet, confirmed.desktopPet, patch.desktopPet);
   }
   queue.confirmed = next;
   return replay(queue);

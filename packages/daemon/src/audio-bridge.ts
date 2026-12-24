@@ -64,7 +64,9 @@ export class NativeAudioCompanionBridge {
   private screenMirrored = false;
   private playback?: SensoryConfig;
   private muted = false;
+  private intentionalClose = false;
   private readonly onEvent?: (event: Record<string, unknown>) => void;
+  private readonly onChildExit?: () => void;
   private readonly onDiagnostic?: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
 
   constructor(options: {
@@ -72,6 +74,7 @@ export class NativeAudioCompanionBridge {
     enabled?: boolean;
     petEnabled?: boolean;
     onEvent?: (event: Record<string, unknown>) => void;
+    onChildExit?: () => void;
     onDiagnostic?: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
   } = {}) {
     this.audioEnabled = Boolean(options.enabled) && process.platform === 'darwin';
@@ -79,6 +82,7 @@ export class NativeAudioCompanionBridge {
     this.binaryPath =
       options.binaryPath && existsSync(options.binaryPath) ? options.binaryPath : null;
     this.onEvent = options.onEvent;
+    this.onChildExit = options.onChildExit;
     this.onDiagnostic = options.onDiagnostic;
   }
 
@@ -126,7 +130,7 @@ export class NativeAudioCompanionBridge {
       available: this.isAvailable(),
       enabled: this.audioEnabled,
       petEnabled: this.petEnabled,
-      running: Boolean(this.child && !this.child.killed),
+      running: this.hasRunningChild(),
       soundBankReady: this.soundBankReady,
       screenMirrored: this.screenMirrored,
       pendingCount: this.pending.size,
@@ -185,8 +189,12 @@ export class NativeAudioCompanionBridge {
           this.rl?.close();
           this.rl = null;
           this.rejectAllPending('OasisAudioCompanion exited');
+          if (!this.intentionalClose) {
+            try { this.onChildExit?.(); } catch {}
+          }
         }
       };
+      this.intentionalClose = false;
       proc.once('exit', onExit);
       proc.once('error', onExit);
       this.child = proc;
@@ -279,9 +287,9 @@ export class NativeAudioCompanionBridge {
     };
   }
 
-  playNotes(notes: Array<[number, number, number, number]>, volume?: number): boolean {
+  playNotes(notes: Array<[number, number, number, number]>, volume?: number, options?: { allowWhenAudioDisabled?: boolean }): boolean {
     if (!notes.length) return false;
-    return this.send({ cmd: 'pianoNotes', notes, ...(volume !== undefined ? { volume } : {}) });
+    return this.send({ cmd: 'pianoNotes', notes, ...(volume !== undefined ? { volume } : {}) }, options);
   }
 
   async sendPetUpdate(payload: Record<string, unknown>): Promise<boolean> {
@@ -304,19 +312,25 @@ export class NativeAudioCompanionBridge {
   }
 
   close(): void {
+    this.intentionalClose = true;
     this.rejectAllPending('Audio bridge closed');
-    try {
-      this.rl?.close();
-    } catch {}
+    try { this.rl?.close(); } catch {}
     this.rl = null;
-    if (!this.child) return;
-    try {
-      if (this.child.stdin.writable) {
-        this.child.stdin.write(JSON.stringify({ cmd: 'quit' }) + '\n');
-        this.child.stdin.end();
-      }
-      this.child.kill('SIGTERM');
-    } catch {}
+    const proc = this.child;
     this.child = null;
+    if (!proc) return;
+    try {
+      if (proc.stdin.writable) {
+        proc.stdin.write(JSON.stringify({ cmd: 'quit' }) + '\n');
+        proc.stdin.end();
+      }
+      proc.kill('SIGTERM');
+      const killTimer = setTimeout(() => {
+        if (proc.exitCode === null && !proc.killed) {
+          try { proc.kill('SIGKILL'); } catch {}
+        }
+      }, 1500);
+      killTimer.unref?.();
+    } catch {}
   }
 }

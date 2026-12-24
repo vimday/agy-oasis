@@ -186,6 +186,34 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const bad = await run('pet', 'invalid-char');
     assert.equal(bad.code, 1);
 
+    // Full documented 2-arg subcommands: on <char>, character <id>, size <sz>, anchor <pos>, say validation
+    const r4 = await run('pet', 'on', 'joi', '--json');
+    assert.equal(r4.code, 0, r4.err);
+    assert.equal(JSON.parse(r4.out).desktopPet.character, 'joi');
+    assert.equal(JSON.parse(r4.out).desktopPet.enabled, true);
+
+    const r5 = await run('pet', 'character', 'pup', '--json');
+    assert.equal(r5.code, 0, r5.err);
+    assert.equal(JSON.parse(r5.out).desktopPet.character, 'pup');
+
+    const r6 = await run('pet', 'size', 'sm', '--json');
+    assert.equal(r6.code, 0, r6.err);
+    assert.equal(JSON.parse(r6.out).desktopPet.size, 'sm');
+
+    const r7 = await run('pet', 'anchor', 'bottomLeft', '--json');
+    assert.equal(r7.code, 0, r7.err);
+    assert.equal(JSON.parse(r7.out).desktopPet.anchor, 'bottomLeft');
+
+    const rSayEmpty = await run('pet', 'say', '--json');
+    assert.equal(rSayEmpty.code, 1);
+    assert.equal(JSON.parse(rSayEmpty.out).ok, false);
+
+    // Completions include --size and --anchor value lists
+    const compZsh = await run('completion', 'zsh');
+    assert.equal(compZsh.code, 0);
+    assert.match(compZsh.out, /pet:--size\) compadd -- sm md lg/);
+    assert.match(compZsh.out, /pet:--anchor\) compadd -- bottomRight bottomLeft topRight/);
+
     for (const loc of i18n.SUPPORTED_LOCALES) {
       const tr = i18n.createOasisI18n(loc);
       assert.ok(tr.tOasis('oasis.pet.title').length > 0, `${loc} missing oasis.pet.title`);
@@ -193,5 +221,100 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       assert.ok(tr.tOasis('oasis.pet.rocky').length > 0, `${loc} missing oasis.pet.rocky`);
       assert.ok(tr.tOasis('oasis.pet.joi').length > 0, `${loc} missing oasis.pet.joi`);
     }
+  });
+
+  it('hardens bounds, toggle races, respawn resync, subagent isolation, chimes, and vector stage non-mirroring', async (t) => {
+    // 1. Bounds reject extreme x/y floats
+    assert.equal(protocol.DesktopPetConfigSchema.safeParse({ x: 1e30 }).success, false);
+    assert.equal(protocol.DesktopPetConfigSchema.safeParse({ y: -50000 }).success, false);
+    assert.equal(protocol.DesktopPetConfigSchema.safeParse({ x: -1200, y: 640 }).success, true);
+
+    // 2. Terminal error/done mood ages back to idle after 15s
+    assert.equal(petSyncMod.resolveDesktopPetMood('error', Date.now() - 20_000), 'idle');
+    assert.equal(petSyncMod.resolveDesktopPetMood('done', Date.now() - 20_000), 'idle');
+    assert.equal(petSyncMod.resolveDesktopPetMood('error', Date.now()), 'error');
+
+    // 3. Failed sendPetUpdate resets dedupe key, async true->false->true race preserves enabled, and poke chimes work without nativeAudioBridge
+    const tmp = makeTempDir('oasis-pet-harden-');
+    t.after(() => rmTempDir(tmp));
+    const paths = protocol.getOasisPaths({ ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis') });
+    const db = new store.OasisDb({ dbPath: paths.dbPath });
+    t.after(() => db.close());
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+    settings.updateConfig({ desktopPet: { enabled: true, character: 'joi', clickSound: true }, sensory: { muted: false, volume: 0.6, nativeAudioBridge: false } });
+
+    let failFirst = true;
+    let resolveSlowFalse = null;
+    const playedNotes = [];
+    const sentUpdates = [];
+    const sentEvents = [];
+    let petEnabledFlag = true;
+    const bridge = {
+      isAvailable: () => true,
+      isScreenMirrored: () => false,
+      setPetEnabled: (v) => { petEnabledFlag = v; },
+      sendPetUpdate: async (p) => {
+        sentUpdates.push(p);
+        if (failFirst) { failFirst = false; return false; }
+        if (p.visible === false && !resolveSlowFalse) {
+          return await new Promise((res) => { resolveSlowFalse = () => res(true); });
+        }
+        return true;
+      },
+      sendPetEvent: async (e) => { sentEvents.push(e); return true; },
+      hidePet: () => {},
+      playNotes: (notes, vol, opts) => { playedNotes.push({ notes, vol, opts }); return true; },
+    };
+
+    const sync = petSyncMod.createDesktopPetSync({
+      settings,
+      audioBridge: bridge,
+      hookReceiver: { getLiveSessions: () => [{ conversationId: 'main', orbMode: 'working', lastToolName: 'edit', updatedAt: Date.now() }] },
+      aggregator: { isSubagent: (id) => id === 'sub-1', toConversationMetricsList: () => [] },
+    });
+    t.after(() => sync.close());
+
+    // First update returns false -> lastSentKey resets so second sync retries!
+    sync.sync('settings');
+    await new Promise((r) => setTimeout(r, 10));
+    sync.sync('settings');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(sentUpdates.length, 2);
+
+    // Async toggle race: true -> false (slow in-flight) -> true (fast) -> slow false resolves later MUST NOT kill petEnabledFlag
+    settings.updateConfig({ desktopPet: { enabled: false } });
+    sync.sync('settings');
+    settings.updateConfig({ desktopPet: { enabled: true } });
+    sync.sync('settings');
+    await new Promise((r) => setTimeout(r, 10));
+    resolveSlowFalse?.();
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(petEnabledFlag, true);
+
+    // Subagent Stop must not interrupt active primary session; canceled Stop must not emit done burst
+    sync.onHookEvent({ session: { conversationId: 'sub-1', orbMode: 'done', updatedAt: Date.now() }, envelope: { hookEventName: 'Stop', conversationId: 'sub-1' } });
+    sync.onHookEvent({ session: { conversationId: 'main', orbMode: 'idle', updatedAt: Date.now() }, envelope: { hookEventName: 'Stop', conversationId: 'main', terminationReason: 'USER_CANCELED' } });
+    assert.equal(sentEvents.filter((e) => e.kind === 'done').length, 0);
+
+    // Reverse setAnchor, setShowSpeechBubble, and character-specific poke combo chime without nativeAudioBridge
+    sync.handleAction({ event: 'pet.action', action: 'setAnchor', anchor: 'topRight' });
+    sync.handleAction({ event: 'pet.action', action: 'setShowSpeechBubble', showSpeechBubble: false });
+    assert.equal(settings.getConfig().desktopPet.anchor, 'topRight');
+    assert.equal(settings.getConfig().desktopPet.showSpeechBubble, false);
+    sync.handleAction({ event: 'pet.action', action: 'poke', combo: true });
+    assert.equal(playedNotes.length, 1);
+    assert.equal(playedNotes[0].notes.length, 4);
+    assert.equal(playedNotes[0].opts?.allowWhenAudioDisabled, true);
+
+    // 4. Vector companions: CSS exempts data-vector from horizontal flip & double shadow; chimes & combo quips unique per character
+    assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-facing\{transform:none\}/);
+    assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-visual::after\{display:none\}/);
+    const pupChime = sensory.getVectorCompanionChime('pup', false).map((n) => n.midi);
+    const rockyChime = sensory.getVectorCompanionChime('rocky', false).map((n) => n.midi);
+    const joiChime = sensory.getVectorCompanionChime('joi', false).map((n) => n.midi);
+    assert.notDeepEqual(pupChime, rockyChime);
+    assert.notDeepEqual(rockyChime, joiChime);
+    assert.ok(sensory.getVectorCompanionComboQuip('rocky', 'zh-CN').includes('碰拳'));
+    assert.ok(sensory.getVectorCompanionComboQuip('joi', 'en').includes('✦'));
   });
 });

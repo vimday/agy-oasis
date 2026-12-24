@@ -99,6 +99,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const audioBridge = new NativeAudioCompanionBridge({
     binaryPath: companionBin,
     onEvent: (evt) => desktopPetSync?.handleAction(evt),
+    onChildExit: () => desktopPetSync?.resetAndResync(),
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
   const initCfg = settings.getConfig();

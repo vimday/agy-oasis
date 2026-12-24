@@ -226,6 +226,7 @@ export function createComposerStageModule(
       crowns: s.config.sensory.crowns,
       milestoneTheme: 'terrarium',
       dailyPrompts: s.focus?.turnsCompleted ?? 0,
+      locale: ctx.getLocale?.() ?? s.config.locale.locale,
       leftMarginPx,
       rightMarginPx,
       entityPack: s.entityPack ?? null,

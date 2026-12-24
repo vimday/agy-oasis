@@ -62,7 +62,8 @@ export function buildPupScene(ctx: VectorRenderCtx): VectorScene {
     BL(22.5, 40.5, 29, dk ? 0.68 : 0.6), W(face, gx ? T(fmt(gx)) : ''),
   ], mi === 2 ? R(14, 32, 32) : w ? R(-5, 32, 36) : '');
 
-  const paws: SvgNode[] = w ? [K(paw(24, 50, 4) + paw(35, 48, 4), f)]
+  const alt = Math.round(ctx.ph) % 2 !== 0;
+  const paws: SvgNode[] = w ? [K(paw(24, alt ? 48 : 50, 4) + paw(35, alt ? 50 : 48, 4), f)]
     : dg ? [K(paw(24, 52, 6) + paw(35, 52, 6), f)]
       : [P('M21,55a2,2 0 0 0 3,3M43,55a2,2 0 0 1-3,3', f, INK, 1.4), K(paw(24, wk ? 50 : 52, 4) + paw(35, 52, 4), f)];
 

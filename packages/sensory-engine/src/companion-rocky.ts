@@ -38,10 +38,11 @@ export function buildRockyScene(ctx: VectorRenderCtx): VectorScene {
 
   const dot = (c: string, w: number, op?: number): SvgNode => S('M32,27.5h0', c, w, op);
   const ring = (r: number, da?: string): SvgNode => E(32, 27.5, r, r, '', col, 1.4, 0, '', da);
+  const eq = fmt(Math.sin(ctx.ph * 2.1) * 1.4);
   const core: SvgNode[] = mi === 6 ? [dot('#D97736', 3.4, 0.72)]
     : mi === 5 ? [S('M27,25l10,5', '#E55', 1.7), S('M28,30l3-3 2,2 3-4', '#FAA', 1.3)]
       : mi === 4 ? [S('M27,28q2.5-4 5,0t5,0', col, 1.8), dot('#DFD', 2.6)]
-        : mi === 1 ? [S('M29,25v5m1.5-6v7m3-6v6m1.5-5v4', col, 1.3), S('M32,23v9', CC, 1.4)]
+        : mi === 1 ? [S(`M29,${fmt(25 - eq)}v${fmt(5 + eq * 2)}m1.5,${fmt(-6 + eq)}v${fmt(7 - eq)}m3,${fmt(-6 - eq)}v${fmt(6 + eq)}m1.5,${fmt(-5 + eq)}v${fmt(4 - eq)}`, col, 1.3), S('M32,23v9', CC, 1.4)]
           : mi === 2 ? [ring(3.3), dot('#DEF', 2.6)]
             : mi === 3 ? [ring(3.6, '3.5 2'), dot('#FEC', 3.2)]
               : ctx.bl ? [S('M29,27v1.5M35,27v1.5', col, 1.4), S('M32,26v3', '#FFFBEB', 1.5)]

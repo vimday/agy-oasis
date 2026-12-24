@@ -10,186 +10,7 @@ import Foundation
 //   for `pup` (Line Pup), `rocky` (Pentagonal Mineral Robot), and `joi` (Emanator Hologram).
 // - Event-driven 24fps DispatchSourceTimer active ONLY during motion/bursts; 0.0% idle CPU.
 
-// MARK: - 1. State & Protocol Models
-
-struct DesktopPetState: Equatable {
-    var visible = false
-    var mirrored = false
-    var autoHideOnMirror = true
-    var character = "pup"        // "pup" | "rocky" | "joi"
-    var size = "md"              // "sm" | "md" | "lg"
-    var alwaysOnTop = true
-    var showSpeechBubble = true
-    var anchor = "bottomRight"   // "bottomRight" | "bottomLeft" | "topRight" | "custom"
-    var x: Double? = nil
-    var y: Double? = nil
-    var mood = "idle"            // "idle" | "working" | "reading" | "waiting" | "happy" | "error" | "sleep"
-    var statusLabel: String? = nil
-    var toolName: String? = nil
-    var tps: Double? = nil
-    var ctxPct: Int? = nil
-    var locale = "en"
-    var isDark: Bool? = nil
-    var accentHex: String? = nil
-
-    var effectiveVisible: Bool {
-        visible && !(mirrored && autoHideOnMirror)
-    }
-
-    var isChinese: Bool {
-        locale.lowercased().hasPrefix("zh")
-    }
-
-    static func parse(_ obj: [String: Any], fallback: DesktopPetState = DesktopPetState()) -> DesktopPetState {
-        var s = fallback
-        if let v = obj["visible"] as? Bool { s.visible = v }
-        if let m = obj["mirrored"] as? Bool { s.mirrored = m }
-        if let a = obj["autoHideOnMirror"] as? Bool { s.autoHideOnMirror = a }
-        if let ch = (obj["character"] as? String)?.lowercased(), ["pup", "rocky", "joi"].contains(ch) {
-            s.character = ch
-        }
-        if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
-            s.size = sz
-        }
-        if let top = obj["alwaysOnTop"] as? Bool { s.alwaysOnTop = top }
-        if let sb = obj["showSpeechBubble"] as? Bool { s.showSpeechBubble = sb }
-        if let anc = obj["anchor"] as? String {
-            switch anc {
-            case "bottomRight", "bottomLeft", "topRight", "custom": s.anchor = anc
-            default: break
-            }
-        }
-        if obj["x"] is NSNull {
-            s.x = nil
-        } else if let xVal = parseFiniteDouble(obj["x"]) {
-            s.x = xVal
-        }
-        if obj["y"] is NSNull {
-            s.y = nil
-        } else if let yVal = parseFiniteDouble(obj["y"]) {
-            s.y = yVal
-        }
-        if let rawMood = (obj["mood"] as? String)?.lowercased() {
-            s.mood = normalizeMood(rawMood)
-        }
-        if obj["statusLabel"] is NSNull {
-            s.statusLabel = nil
-        } else if let lbl = obj["statusLabel"] as? String {
-            s.statusLabel = lbl.isEmpty ? nil : String(lbl.prefix(40))
-        }
-        if obj["toolName"] is NSNull {
-            s.toolName = nil
-        } else if let tool = obj["toolName"] as? String {
-            s.toolName = tool.isEmpty ? nil : String(tool.prefix(32))
-        }
-        if obj["tps"] is NSNull {
-            s.tps = nil
-        } else if let t = parseFiniteDouble(obj["tps"]) {
-            s.tps = max(0, min(9999, t))
-        }
-        if obj["ctxPct"] is NSNull {
-            s.ctxPct = nil
-        } else if let pct = parseFiniteDouble(obj["ctxPct"]) {
-            s.ctxPct = max(0, min(100, Int(pct.rounded())))
-        }
-        if let loc = obj["locale"] as? String, !loc.isEmpty {
-            s.locale = String(loc.prefix(16))
-        }
-        if obj["isDark"] is NSNull {
-            s.isDark = nil
-        } else if let dark = obj["isDark"] as? Bool {
-            s.isDark = dark
-        }
-        if obj["accentHex"] is NSNull {
-            s.accentHex = nil
-        } else if let hex = obj["accentHex"] as? String, !hex.isEmpty {
-            s.accentHex = String(hex.prefix(16))
-        }
-        return s
-    }
-
-    static func normalizeMood(_ raw: String) -> String {
-        switch raw {
-        case "working", "thinking", "solving", "composing": return "working"
-        case "reading", "searching": return "reading"
-        case "waiting", "awaiting", "breathing": return "waiting"
-        case "happy", "complete", "done": return "happy"
-        case "error", "alert": return "error"
-        case "sleep", "sleeping", "zen": return "sleep"
-        default: return "idle"
-        }
-    }
-
-    private static func parseFiniteDouble(_ raw: Any?) -> Double? {
-        if let d = raw as? Double, d.isFinite { return d }
-        if let i = raw as? Int { return Double(i) }
-        if let n = raw as? NSNumber {
-            let d = n.doubleValue
-            if d.isFinite { return d }
-        }
-        return nil
-    }
-}
-
-struct DesktopPetEvent {
-    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech"
-    let label: String?
-    let quip: String?
-    let durationMs: Int
-
-    static func parse(_ obj: [String: Any]) -> DesktopPetEvent {
-        let kind = (obj["kind"] as? String)?.lowercased() ?? "poke"
-        let label = (obj["label"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(40)) }
-        let quip = (obj["quip"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(64)) }
-        let rawDur: Int
-        if let i = obj["durationMs"] as? Int {
-            rawDur = i
-        } else if let d = obj["durationMs"] as? Double, d.isFinite {
-            rawDur = Int(d.rounded())
-        } else {
-            rawDur = 2500
-        }
-        return DesktopPetEvent(kind: kind, label: label, quip: quip, durationMs: max(600, min(6000, rawDur)))
-    }
-}
-
-struct PetLayoutMetrics {
-    let panelSize: NSSize
-    let charSize: CGFloat
-    let pillFontSize: CGFloat
-
-    static func forSize(_ size: String) -> PetLayoutMetrics {
-        switch size {
-        case "sm": return PetLayoutMetrics(panelSize: NSSize(width: 136, height: 104), charSize: 58, pillFontSize: 9.5)
-        case "lg": return PetLayoutMetrics(panelSize: NSSize(width: 208, height: 162), charSize: 92, pillFontSize: 11.0)
-        default:   return PetLayoutMetrics(panelSize: NSSize(width: 168, height: 132), charSize: 74, pillFontSize: 10.5)
-        }
-    }
-
-    var characterRect: CGRect {
-        CGRect(
-            x: floor((panelSize.width - charSize) / 2.0),
-            y: 6.0,
-            width: charSize,
-            height: charSize
-        )
-    }
-
-    var characterHitRect: CGRect {
-        characterRect.insetBy(dx: -4.0, dy: -4.0)
-    }
-}
-
-struct PetRenderSnapshot {
-    let state: DesktopPetState
-    let effectiveMood: String
-    let phase: Double
-    let blinking: Bool
-    let pokeProgress: Double  // 0...1 while poke hop is active, 0 otherwise
-    let isHovered: Bool
-    let activeQuip: String?
-}
-
+// Models live in OasisDesktopPetModel.swift; renderers live in OasisDesktopPetRenderers.swift.
 
 // MARK: - 4. Non-Activating Panel & Interactive Click-Through Canvas View
 
@@ -239,7 +60,7 @@ private final class PetCanvasView: NSView {
     private var visiblePillRect: CGRect? = nil
     private let hoverZone = PetHoverZoneView(frame: .zero)
 
-    private var isDragging = false
+    private(set) var isDragging = false
     private var didDrag = false
     private var dragStartScreen = CGPoint.zero
     private var panelStartOrigin = CGPoint.zero
@@ -261,16 +82,37 @@ private final class PetCanvasView: NSView {
 
     override var isOpaque: Bool { false }
 
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        controller?.handleBackingOrAppearanceChanged()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        controller?.handleBackingOrAppearanceChanged()
+    }
+
     func updateMetrics(_ next: PetLayoutMetrics) {
         metrics = next
-        hoverZone.frame = next.characterHitRect
+        syncHoverZoneFrame()
+    }
+
+    private func syncHoverZoneFrame() {
+        if let pill = visiblePillRect {
+            hoverZone.frame = metrics.characterHitRect.union(pill.insetBy(dx: -2, dy: -2))
+        } else {
+            hoverZone.frame = metrics.characterHitRect
+        }
     }
 
     func releaseSurface() {
+        isDragging = false
+        didDrag = false
         bitmapCtx = nil
         bitmapPxW = 0
         bitmapPxH = 0
         visiblePillRect = nil
+        hoverZone.frame = metrics.characterHitRect
         layer?.contents = nil
     }
 
@@ -305,11 +147,12 @@ private final class PetCanvasView: NSView {
         let dy = cur.y - dragStartScreen.y
         if !didDrag && hypot(dx, dy) >= 4.0 {
             didDrag = true
+            controller?.handleDragStarted()
         }
         guard didDrag else { return }
         let rawOrigin = CGPoint(x: panelStartOrigin.x + dx, y: panelStartOrigin.y + dy)
-        let snapped = OasisDesktopPetPanel.clampAndSnap(origin: rawOrigin, size: win.frame.size)
-        win.setFrameOrigin(snapped)
+        let bounded = OasisDesktopPetPanel.boundDuringDrag(origin: rawOrigin, size: win.frame.size, pointer: cur)
+        win.setFrameOrigin(bounded)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -317,14 +160,16 @@ private final class PetCanvasView: NSView {
         isDragging = false
         if didDrag {
             didDrag = false
-            if let origin = window?.frame.origin {
-                controller?.handleDragFinished(origin: origin)
+            if let win = window {
+                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: win.frame.origin, size: win.frame.size, pointer: NSEvent.mouseLocation, snapEdges: true)
+                win.setFrameOrigin(snapped)
+                controller?.handleDragFinished(origin: snapped)
             }
             return
         }
-        if event.clickCount >= 2 {
+        if event.clickCount == 2 {
             controller?.handleDoubleClick()
-        } else {
+        } else if event.clickCount == 1 {
             controller?.handleSingleClick()
         }
     }
@@ -366,6 +211,7 @@ private final class PetCanvasView: NSView {
             } else {
                 visiblePillRect = nil
             }
+            syncHoverZoneFrame()
 
             ctx.restoreGState()
             layer?.contentsScale = scale
@@ -379,11 +225,13 @@ private final class PetCanvasView: NSView {
         }
         guard snap.isHovered else { return nil }
         var parts: [String] = []
-        if let label = snap.state.statusLabel, !label.isEmpty {
-            parts.append(label)
-        } else if let tool = snap.state.toolName, !tool.isEmpty,
-                  (snap.effectiveMood == "working" || snap.effectiveMood == "reading") {
+        if (snap.effectiveMood == "working" || snap.effectiveMood == "reading"),
+           let tool = snap.state.toolName, !tool.isEmpty {
             parts.append(tool)
+        } else if snap.effectiveMood != snap.state.mood {
+            parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
+        } else if let label = snap.state.statusLabel, !label.isEmpty {
+            parts.append(label)
         } else {
             parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
         }
@@ -422,11 +270,12 @@ private final class PetCanvasView: NSView {
         let attrText = NSAttributedString(string: text, attributes: attrs)
         let measured = attrText.size()
 
+        let singleLineH = ceil(font.ascender - font.descender + font.leading)
         let dotAreaW: CGFloat = 14.0
         let padH: CGFloat = 9.0
         let maxW = max(64.0, bounds.width - 8.0)
         let pillW = min(maxW, max(54.0, ceil(measured.width) + dotAreaW + padH * 2.0))
-        let pillH = max(21.0, ceil(measured.height) + 8.0)
+        let pillH = max(21.0, singleLineH + 8.0)
         let pillX = floor((bounds.width - pillW) / 2.0)
         let pillY = min(bounds.height - pillH - 3.0, metrics.characterRect.maxY + 7.0)
         let pillRect = CGRect(x: pillX, y: pillY, width: pillW, height: pillH)
@@ -486,6 +335,9 @@ final class OasisDesktopPetPanel: NSObject {
     private let stateLock = NSLock()
     private var sharedVisibleFlag = false
     private var latestParsedState = DesktopPetState()
+    private var stateRevision: UInt64 = 0
+    private var localOverrideUntil: CFAbsoluteTime = 0
+    private var localOverrideState: DesktopPetState? = nil
 
     private var panel: PetPanel?
     private var canvas: PetCanvasView?
@@ -493,17 +345,24 @@ final class OasisDesktopPetPanel: NSObject {
 
     private var frameTimer: DispatchSourceTimer?
     private var sleepWorkItem: DispatchWorkItem?
+    private var bubbleWorkItem: DispatchWorkItem?
     private var screenSleepObserver: NSObjectProtocol?
     private var screenWakeObserver: NSObjectProtocol?
+    private var screenParamObserver: NSObjectProtocol?
 
     private var screenAsleep = false
     private var isAutoSleeping = false
     private var isHovered = false
+    private var isDraggingPanel = false
     private var phase: Double = 0.0
     private var lastTickAt: CFAbsoluteTime = 0
     private var burstUntil: CFAbsoluteTime = 0
+    private var bubbleUntil: CFAbsoluteTime = 0
     private var pokeStartedAt: CFAbsoluteTime = 0
     private var pokeDuration: CFAbsoluteTime = 0
+    private var lastPokeAt: CFAbsoluteTime = 0
+    private var pokeStreak = 0
+    private var comboActive = false
     private var activeQuip: String? = nil
     private var burstMoodOverride: String? = nil
     private var quipCounter = 0
@@ -513,26 +372,32 @@ final class OasisDesktopPetPanel: NSObject {
     // MARK: Thread-Safe Command Ingress
 
     func handleUpdateCommand(_ obj: [String: Any]) -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        let liveMirrored = isAnyDisplayMirrored()
         stateLock.lock()
-        let next = DesktopPetState.parse(obj, fallback: latestParsedState)
+        var next = DesktopPetState.parse(obj, fallback: latestParsedState)
+        if next.autoHideOnMirror && liveMirrored { next.mirrored = true }
+        if now < localOverrideUntil, let ov = localOverrideState {
+            next.visible = ov.visible
+            next.character = ov.character
+            next.size = ov.size
+            next.anchor = ov.anchor
+            next.x = ov.x
+            next.y = ov.y
+            next.alwaysOnTop = ov.alwaysOnTop
+            next.showSpeechBubble = ov.showSpeechBubble
+        }
         latestParsedState = next
+        stateRevision &+= 1
+        let rev = stateRevision
         let effective = next.effectiveVisible
         sharedVisibleFlag = effective
         stateLock.unlock()
 
-        if !effective {
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.state = next
-                self.hideAndRelease()
-            }
-            return false
-        }
-
         DispatchQueue.main.async { [weak self] in
-            self?.applyOnMain(next)
+            self?.drainLatestStateOnMain(expectedRev: rev)
         }
-        return true
+        return effective
     }
 
     func handleEventCommand(_ obj: [String: Any]) -> Bool {
@@ -551,19 +416,40 @@ final class OasisDesktopPetPanel: NSObject {
     func handleHideCommand() {
         stateLock.lock()
         latestParsedState.visible = false
+        localOverrideState = nil
+        localOverrideUntil = 0
+        stateRevision &+= 1
+        let rev = stateRevision
         sharedVisibleFlag = false
         stateLock.unlock()
 
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.state.visible = false
-            self.hideAndRelease()
+            self?.drainLatestStateOnMain(expectedRev: rev)
         }
     }
 
-    private func syncLockedState(_ mutate: (inout DesktopPetState) -> Void) {
+    private func drainLatestStateOnMain(expectedRev: UInt64) {
+        stateLock.lock()
+        let currentRev = stateRevision
+        let next = latestParsedState
+        stateLock.unlock()
+        guard currentRev == expectedRev else { return }
+        if !next.effectiveVisible {
+            state = next
+            hideAndRelease()
+        } else {
+            applyOnMain(next)
+        }
+    }
+
+    private func syncLockedState(_ mutate: (inout DesktopPetState) -> Void, guardLocal: Bool = true) {
         stateLock.lock()
         mutate(&latestParsedState)
+        if guardLocal {
+            localOverrideState = latestParsedState
+            localOverrideUntil = CFAbsoluteTimeGetCurrent() + 0.65
+        }
+        stateRevision &+= 1
         sharedVisibleFlag = latestParsedState.effectiveVisible
         stateLock.unlock()
     }
@@ -573,10 +459,14 @@ final class OasisDesktopPetPanel: NSObject {
     func hideAndRelease() {
         stopFrameTimer()
         cancelSleepWorkItem()
+        cancelBubbleWorkItem()
         isHovered = false
+        isDraggingPanel = false
         isAutoSleeping = false
         burstUntil = 0
+        bubbleUntil = 0
         pokeDuration = 0
+        comboActive = false
         activeQuip = nil
         burstMoodOverride = nil
         if let panel, panel.isVisible {
@@ -587,41 +477,54 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func applyOnMain(_ next: DesktopPetState) {
         let prev = state
-        state = next
+        var resolved = next
+        if resolved.autoHideOnMirror && isAnyDisplayMirrored() {
+            resolved.mirrored = true
+        }
+        state = resolved
 
-        if !next.effectiveVisible || screenAsleep {
+        if !resolved.effectiveVisible || screenAsleep {
             hideAndRelease()
             return
         }
 
         let wasHidden = (panel == nil || panel?.isVisible != true)
-        let sizeChanged = prev.size != next.size
-        let anchorChanged = prev.anchor != next.anchor || prev.x != next.x || prev.y != next.y
-        let moodChanged = prev.mood != next.mood
+        let sizeChanged = prev.size != resolved.size
+        let anchorChanged = prev.anchor != resolved.anchor || prev.x != resolved.x || prev.y != resolved.y
+        let moodChanged = prev.mood != resolved.mood
 
         ensurePanelCreated()
         guard let panel, let canvas else { return }
 
-        panel.level = next.alwaysOnTop ? .floating : .normal
-        let metrics = PetLayoutMetrics.forSize(next.size)
+        panel.level = resolved.alwaysOnTop ? .floating : .normal
+        let metrics = PetLayoutMetrics.forSize(resolved.size)
 
-        if wasHidden || sizeChanged || anchorChanged {
-            let origin = resolveOrigin(for: next, size: metrics.panelSize, currentOrigin: wasHidden ? nil : panel.frame.origin)
+        if !isDraggingPanel && (wasHidden || sizeChanged || anchorChanged) {
+            let oldSize = wasHidden ? nil : panel.frame.size
+            let curOrigin = wasHidden ? nil : panel.frame.origin
+            let origin = resolveOrigin(for: resolved, size: metrics.panelSize, currentOrigin: curOrigin, previousSize: oldSize, preferredScreen: panel.screen)
             panel.setFrame(NSRect(origin: origin, size: metrics.panelSize), display: false)
             canvas.frame = NSRect(origin: .zero, size: metrics.panelSize)
             canvas.updateMetrics(metrics)
+            if resolved.anchor == "custom" && sizeChanged {
+                let rx = Double(origin.x.rounded()), ry = Double(origin.y.rounded())
+                if resolved.x != rx || resolved.y != ry {
+                    state.x = rx; state.y = ry
+                    syncLockedState({ $0.x = rx; $0.y = ry }, guardLocal: false)
+                }
+            }
         }
 
-        if next.mood != "idle" {
+        if resolved.mood != "idle" {
             isAutoSleeping = false
             cancelSleepWorkItem()
         }
 
         if moodChanged {
-            if next.mood == "happy" || next.mood == "error" {
+            if resolved.mood == "happy" || resolved.mood == "error" {
                 burstUntil = max(burstUntil, CFAbsoluteTimeGetCurrent() + 2.5)
                 burstMoodOverride = nil
-            } else if next.mood == "idle" {
+            } else if resolved.mood == "idle" {
                 isAutoSleeping = false
             }
         }
@@ -650,30 +553,43 @@ final class OasisDesktopPetPanel: NSObject {
         )
         if state.showSpeechBubble, let resolvedQuip, !resolvedQuip.isEmpty {
             activeQuip = resolvedQuip
+            bubbleUntil = max(bubbleUntil, now + durSec)
         }
 
         switch ev.kind {
         case "poke":
             pokeStartedAt = now
             pokeDuration = min(0.65, durSec)
+            comboActive = false
             burstMoodOverride = "happy"
+            burstUntil = max(burstUntil, now + durSec)
         case "done":
             pokeStartedAt = now
             pokeDuration = 0.55
+            comboActive = false
             burstMoodOverride = "happy"
+            burstUntil = max(burstUntil, now + durSec)
         case "error":
+            comboActive = false
             burstMoodOverride = "error"
+            burstUntil = max(burstUntil, now + durSec)
         case "waiting":
+            comboActive = false
             burstMoodOverride = "waiting"
+            burstUntil = max(burstUntil, now + durSec)
         case "tool":
             if state.mood == "idle" || state.mood == "sleep" {
                 burstMoodOverride = "working"
+                burstUntil = max(burstUntil, now + durSec)
             }
         default:
-            break
+            // Speech-only event: clear any prior mood override and use zero-CPU one-shot bubble expiry.
+            burstMoodOverride = nil
+            pokeDuration = 0
+            comboActive = false
+            burstUntil = 0
         }
 
-        burstUntil = max(burstUntil, now + durSec)
         renderCurrentFrame()
         reconcileTimers()
     }
@@ -699,11 +615,17 @@ final class OasisDesktopPetPanel: NSObject {
         let now = CFAbsoluteTimeGetCurrent()
         if shouldRunAnimationTimer(now) {
             cancelSleepWorkItem()
+            cancelBubbleWorkItem()
             startFrameTimerIfNeeded()
         } else {
             stopFrameTimer()
+            if activeQuip != nil && bubbleUntil > now {
+                scheduleBubbleWorkItem(until: bubbleUntil)
+            } else {
+                cancelBubbleWorkItem()
+            }
             if state.effectiveVisible && !screenAsleep && panel?.isVisible == true
-                && state.mood == "idle" && !isAutoSleeping && !isHovered {
+                && state.mood == "idle" && !isAutoSleeping && !isHovered && activeQuip == nil {
                 scheduleSleepWorkItem()
             } else {
                 cancelSleepWorkItem()
@@ -727,17 +649,40 @@ final class OasisDesktopPetPanel: NSObject {
         frameTimer = nil
     }
 
+    private func scheduleBubbleWorkItem(until deadline: CFAbsoluteTime) {
+        cancelBubbleWorkItem()
+        let delay = max(0.05, deadline - CFAbsoluteTimeGetCurrent())
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.bubbleWorkItem = nil
+            if CFAbsoluteTimeGetCurrent() >= self.bubbleUntil {
+                self.bubbleUntil = 0
+                self.activeQuip = nil
+                self.renderCurrentFrame()
+                self.reconcileTimers()
+            }
+        }
+        bubbleWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelBubbleWorkItem() {
+        bubbleWorkItem?.cancel()
+        bubbleWorkItem = nil
+    }
+
     private func scheduleSleepWorkItem() {
         guard sleepWorkItem == nil else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.sleepWorkItem = nil
+            let now = CFAbsoluteTimeGetCurrent()
             guard self.state.effectiveVisible, !self.screenAsleep,
                   self.panel?.isVisible == true, self.state.mood == "idle",
-                  !self.isHovered, CFAbsoluteTimeGetCurrent() >= self.burstUntil else { return }
+                  !self.isHovered, now >= self.burstUntil, now >= self.bubbleUntil else { return }
             self.isAutoSleeping = true
-            self.renderCurrentFrame()
             self.stopFrameTimer()
+            self.renderCurrentFrame()
         }
         sleepWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(15), execute: work)
@@ -758,13 +703,22 @@ final class OasisDesktopPetPanel: NSObject {
         lastTickAt = now
         phase += dt
 
+        var settled = false
         if burstUntil > 0 && now >= burstUntil {
             burstUntil = 0
             pokeDuration = 0
-            activeQuip = nil
+            comboActive = false
             burstMoodOverride = nil
-            renderCurrentFrame()
+            settled = true
+        }
+        if bubbleUntil > 0 && now >= bubbleUntil {
+            bubbleUntil = 0
+            activeQuip = nil
+            settled = true
+        }
+        if settled {
             reconcileTimers()
+            renderCurrentFrame()
             return
         }
 
@@ -775,10 +729,11 @@ final class OasisDesktopPetPanel: NSObject {
         guard let canvas else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let mood = effectiveMoodNow(now)
+        let animating = (frameTimer != nil)
         let blinkCycle = phase.truncatingRemainder(dividingBy: 4.2)
-        let blinking = blinkCycle > 4.02
+        let blinking = animating && blinkCycle > 4.02
         let pokeProgress: Double
-        if pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration {
+        if animating && pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration {
             pokeProgress = (now - pokeStartedAt) / pokeDuration
         } else {
             pokeProgress = 0
@@ -786,13 +741,20 @@ final class OasisDesktopPetPanel: NSObject {
         let snap = PetRenderSnapshot(
             state: state,
             effectiveMood: mood,
-            phase: phase,
+            phase: animating ? phase : 0.0,
             blinking: blinking,
+            isAnimating: animating,
             pokeProgress: pokeProgress,
+            comboBoost: comboActive && pokeProgress > 0,
             isHovered: isHovered,
-            activeQuip: now < burstUntil ? activeQuip : nil
+            activeQuip: now < bubbleUntil ? activeQuip : nil
         )
         canvas.commitFrame(snap)
+    }
+
+    func handleBackingOrAppearanceChanged() {
+        guard state.effectiveVisible, panel?.isVisible == true else { return }
+        renderCurrentFrame()
     }
 
     // MARK: Lazy Panel Creation & Display Notifications
@@ -841,22 +803,55 @@ final class OasisDesktopPetPanel: NSObject {
         ) { [weak self] _ in
             guard let self else { return }
             self.screenAsleep = false
-            if self.state.effectiveVisible {
-                self.applyOnMain(self.state)
+            if self.state.visible { self.applyOnMain(self.state) }
+        }
+        screenParamObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            let mirrored = isAnyDisplayMirrored()
+            var next = self.state
+            next.mirrored = mirrored
+            self.syncLockedState({ $0.mirrored = mirrored }, guardLocal: false)
+            if !next.effectiveVisible {
+                self.state = next
+                self.hideAndRelease()
+            } else if let panel = self.panel, panel.isVisible, !self.isDraggingPanel {
+                let metrics = PetLayoutMetrics.forSize(next.size)
+                let clamped = self.resolveOrigin(for: next, size: metrics.panelSize, currentOrigin: panel.frame.origin, previousSize: panel.frame.size, preferredScreen: panel.screen)
+                panel.setFrameOrigin(clamped)
+                if next.anchor == "custom" {
+                    let rx = Double(clamped.x.rounded()), ry = Double(clamped.y.rounded())
+                    next.x = rx; next.y = ry
+                    self.syncLockedState({ $0.x = rx; $0.y = ry }, guardLocal: false)
+                }
+                self.state = next
+                self.renderCurrentFrame()
+            } else if next.effectiveVisible && !self.screenAsleep {
+                self.applyOnMain(next)
             }
         }
     }
 
     // MARK: Multi-Display Positioning & Clamping
 
-    private func resolveOrigin(for st: DesktopPetState, size: NSSize, currentOrigin: CGPoint?) -> CGPoint {
-        if st.anchor == "custom", let x = st.x, let y = st.y {
-            return Self.clampAndSnap(origin: CGPoint(x: x, y: y), size: size, snapEdges: false)
+    private func resolveOrigin(
+        for st: DesktopPetState, size: NSSize, currentOrigin: CGPoint?, previousSize: NSSize? = nil, preferredScreen: NSScreen? = nil
+    ) -> CGPoint {
+        if st.anchor == "custom" {
+            let base: CGPoint?
+            if let cur = currentOrigin, let prevSz = previousSize, prevSz != size {
+                base = CGPoint(x: cur.x + (prevSz.width - size.width) / 2.0, y: cur.y)
+            } else if let x = st.x, let y = st.y {
+                base = CGPoint(x: x, y: y)
+            } else {
+                base = currentOrigin
+            }
+            if let base {
+                return Self.clampAndSnap(origin: base, size: size, pointer: nil, snapEdges: false)
+            }
         }
-        if st.anchor == "custom", let currentOrigin {
-            return Self.clampAndSnap(origin: currentOrigin, size: size, snapEdges: false)
-        }
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+        guard let screen = preferredScreen ?? NSScreen.screens.first ?? NSScreen.main else {
             return CGPoint(x: 120, y: 80)
         }
         let vf = screen.visibleFrame
@@ -870,28 +865,38 @@ final class OasisDesktopPetPanel: NSObject {
         }
     }
 
-    static func clampAndSnap(origin: CGPoint, size: NSSize, snapEdges: Bool = true) -> CGPoint {
+    static func boundDuringDrag(origin: CGPoint, size: NSSize, pointer: CGPoint) -> CGPoint {
         let screens = NSScreen.screens
-        guard !screens.isEmpty else { return origin }
-        let center = CGPoint(x: origin.x + size.width / 2.0, y: origin.y + size.height / 2.0)
+        guard !screens.isEmpty else { return CGPoint(x: 120, y: 80) }
+        var union = screens[0].visibleFrame
+        for s in screens.dropFirst() { union = union.union(s.visibleFrame) }
+        let minX = union.minX, maxX = max(union.minX, union.maxX - size.width)
+        let minY = union.minY, maxY = max(union.minY, union.maxY - size.height)
+        return CGPoint(x: floor(min(maxX, max(minX, origin.x))), y: floor(min(maxY, max(minY, origin.y))))
+    }
 
-        let targetScreen = screens.first { $0.frame.contains(center) } ?? screens.min { a, b in
-            distanceSquared(from: center, to: a.visibleFrame) < distanceSquared(from: center, to: b.visibleFrame)
+    static func clampAndSnap(origin: CGPoint, size: NSSize, pointer: CGPoint? = nil, snapEdges: Bool = true) -> CGPoint {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return CGPoint(x: 120, y: 80) }
+        let probe = pointer ?? CGPoint(x: origin.x + size.width / 2.0, y: origin.y + size.height / 2.0)
+
+        let targetScreen = screens.first { $0.frame.contains(probe) } ?? screens.min { a, b in
+            distanceSquared(from: probe, to: a.visibleFrame) < distanceSquared(from: probe, to: b.visibleFrame)
         } ?? screens[0]
 
         let vf = targetScreen.visibleFrame
-        let minX = vf.minX
-        let maxX = max(vf.minX, vf.maxX - size.width)
-        let minY = vf.minY
-        let maxY = max(vf.minY, vf.maxY - size.height)
+        let minX = vf.minX, maxX = max(vf.minX, vf.maxX - size.width)
+        let minY = vf.minY, maxY = max(vf.minY, vf.maxY - size.height)
 
         var x = min(maxX, max(minX, origin.x))
         var y = min(maxY, max(minY, origin.y))
 
         if snapEdges {
             let snap: CGFloat = 12.0
-            if abs(x - minX) <= snap { x = minX }
-            else if abs(x - maxX) <= snap { x = maxX }
+            let hasLeftNeighbor = screens.contains { $0 != targetScreen && abs($0.frame.maxX - targetScreen.frame.minX) < 8 }
+            let hasRightNeighbor = screens.contains { $0 != targetScreen && abs($0.frame.minX - targetScreen.frame.maxX) < 8 }
+            if !hasLeftNeighbor && abs(x - minX) <= snap { x = minX }
+            else if !hasRightNeighbor && abs(x - maxX) <= snap { x = maxX }
             if abs(y - minY) <= snap { y = minY }
             else if abs(y - maxY) <= snap { y = maxY }
         }
@@ -918,7 +923,12 @@ final class OasisDesktopPetPanel: NSObject {
         reconcileTimers()
     }
 
+    func handleDragStarted() {
+        isDraggingPanel = true
+    }
+
     func handleDragFinished(origin: CGPoint) {
+        isDraggingPanel = false
         guard state.effectiveVisible else { return }
         let rx = Double(origin.x.rounded())
         let ry = Double(origin.y.rounded())
@@ -934,17 +944,24 @@ final class OasisDesktopPetPanel: NSObject {
         let now = CFAbsoluteTimeGetCurrent()
         isAutoSleeping = false
         cancelSleepWorkItem()
+        pokeStreak = (now - lastPokeAt <= 2.2) ? (pokeStreak + 1) : 1
+        lastPokeAt = now
+        let isCombo = pokeStreak >= 3 && pokeStreak % 3 == 0
         quipCounter += 1
         pokeStartedAt = now
-        pokeDuration = 0.60
+        pokeDuration = isCombo ? 0.78 : 0.60
+        comboActive = isCombo
         burstMoodOverride = "happy"
-        burstUntil = now + 2.5
+        burstUntil = now + (isCombo ? 3.0 : 2.5)
+        bubbleUntil = burstUntil
         if state.showSpeechBubble {
-            activeQuip = PetQuipBook.nextPokeQuip(character: state.character, isChinese: state.isChinese, counter: quipCounter)
+            activeQuip = isCombo
+                ? PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese)
+                : PetQuipBook.nextPokeQuip(character: state.character, isChinese: state.isChinese, counter: quipCounter)
         }
         renderCurrentFrame()
         reconcileTimers()
-        emitPetAction(["action": "poke"])
+        emitPetAction(["action": "poke", "combo": isCombo])
     }
 
     func handleDoubleClick() {
@@ -962,10 +979,16 @@ final class OasisDesktopPetPanel: NSObject {
             return bid.contains("antigravity") || name.contains("antigravity")
         }
         guard let app = target else { return }
-        if #available(macOS 14.0, *) {
-            app.activate()
+        if let bundleURL = app.bundleURL {
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = true
+            NSWorkspace.shared.openApplication(at: bundleURL, configuration: cfg) { _, err in
+                if err != nil {
+                    DispatchQueue.main.async { _ = app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps]) }
+                }
+            }
         } else {
-            app.activate(options: [.activateIgnoringOtherApps])
+            _ = app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
         }
     }
 
@@ -1015,34 +1038,52 @@ final class OasisDesktopPetPanel: NSObject {
 
         menu.addItem(.separator())
 
-        let topItem = NSMenuItem(
-            title: zh ? "始终置顶" : "Always on Top",
-            action: #selector(menuToggleAlwaysOnTop(_:)),
-            keyEquivalent: ""
-        )
-        topItem.target = self
-        topItem.state = state.alwaysOnTop ? .on : .off
+        let snapItem = NSMenuItem(title: zh ? "吸附到角落" : "Snap to Corner", action: nil, keyEquivalent: "")
+        let snapSub = NSMenu(title: "Corner")
+        for (id, title) in [("bottomRight", zh ? "右下角" : "Bottom Right"), ("bottomLeft", zh ? "左下角" : "Bottom Left"), ("topRight", zh ? "右上角" : "Top Right")] {
+            let mi = NSMenuItem(title: title, action: #selector(menuSelectAnchor(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = id; mi.state = (state.anchor == id) ? .on : .off
+            snapSub.addItem(mi)
+        }
+        snapItem.submenu = snapSub
+        menu.addItem(snapItem)
+
+        let bubbleItem = NSMenuItem(title: zh ? "状态气泡" : "Speech Bubbles", action: #selector(menuToggleSpeechBubble(_:)), keyEquivalent: "")
+        bubbleItem.target = self; bubbleItem.state = state.showSpeechBubble ? .on : .off
+        menu.addItem(bubbleItem)
+
+        let topItem = NSMenuItem(title: zh ? "始终置顶" : "Always on Top", action: #selector(menuToggleAlwaysOnTop(_:)), keyEquivalent: "")
+        topItem.target = self; topItem.state = state.alwaysOnTop ? .on : .off
         menu.addItem(topItem)
 
-        let focusItem = NSMenuItem(
-            title: zh ? "聚焦 Antigravity" : "Focus Antigravity",
-            action: #selector(menuFocusHost(_:)),
-            keyEquivalent: ""
-        )
+        let focusItem = NSMenuItem(title: zh ? "聚焦 Antigravity" : "Focus Antigravity", action: #selector(menuFocusHost(_:)), keyEquivalent: "")
         focusItem.target = self
         menu.addItem(focusItem)
 
         menu.addItem(.separator())
 
-        let hideItem = NSMenuItem(
-            title: zh ? "隐藏桌面伙伴" : "Hide Desktop Pet",
-            action: #selector(menuHidePet(_:)),
-            keyEquivalent: ""
-        )
+        let hideItem = NSMenuItem(title: zh ? "隐藏桌面伙伴" : "Hide Desktop Pet", action: #selector(menuHidePet(_:)), keyEquivalent: "")
         hideItem.target = self
         menu.addItem(hideItem)
 
         return menu
+    }
+
+    @objc private func menuSelectAnchor(_ sender: NSMenuItem) {
+        guard let anc = sender.representedObject as? String, ["bottomRight", "bottomLeft", "topRight"].contains(anc) else { return }
+        var next = state; next.anchor = anc; next.x = nil; next.y = nil
+        syncLockedState { $0.anchor = anc; $0.x = nil; $0.y = nil }
+        applyOnMain(next)
+        emitPetAction(["action": "setAnchor", "anchor": anc])
+    }
+
+    @objc private func menuToggleSpeechBubble(_ sender: NSMenuItem) {
+        var next = state; next.showSpeechBubble = !state.showSpeechBubble
+        let show = next.showSpeechBubble
+        if !show { activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem() }
+        syncLockedState { $0.showSpeechBubble = show }
+        applyOnMain(next)
+        emitPetAction(["action": "setShowSpeechBubble", "showSpeechBubble": show])
     }
 
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {

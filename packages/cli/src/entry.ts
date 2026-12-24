@@ -88,7 +88,7 @@ export async function runCli(
     if (cmd === 'doctor' && (flag === '-v' || flag === '-V')) continue;
     if (!command.flags.includes(flag)) return invalid(`Unknown option for ${cmd}: ${flag}`);
   }
-  const maxArgs = cmd === 'packs' ? 2 : command.argument ? 1 : 0;
+  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' ? 32 : 2) : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
   if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
   if (command.choices && rest.length && !command.choices.includes(rest[0])) {
     return invalid(`Invalid ${cmd} option: ${rest[0]}`);

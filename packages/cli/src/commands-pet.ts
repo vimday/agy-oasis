@@ -4,11 +4,13 @@ import {
   DesktopPetCharacterSchema,
   DesktopPetSizeSchema,
   type DesktopPetAnchor,
+  type DesktopPetCharacter,
   type DesktopPetConfig,
   type DesktopPetSize,
   type OasisConfigPatch,
   type SensoryConfig,
 } from '@agy-oasis/protocol';
+import { readLiveServerInfo } from '@agy-oasis/daemon';
 import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
 import { fitHelp } from './usage.js';
 
@@ -17,60 +19,98 @@ type CliPetAnchor = (typeof CLI_PET_ANCHORS)[number];
 
 interface ParsedPetArgs {
   target?: string;
+  extra: string[];
   size?: DesktopPetSize;
   anchor?: CliPetAnchor;
   error?: string;
 }
 
-function isCliPetAnchor(value: string): value is CliPetAnchor {
-  return (CLI_PET_ANCHORS as readonly string[]).includes(value);
-}
+const isCliPetAnchor = (value: string): value is CliPetAnchor => (CLI_PET_ANCHORS as readonly string[]).includes(value);
 
 function parsePetArgs(args: readonly string[]): ParsedPetArgs {
-  const out: ParsedPetArgs = {};
+  const out: ParsedPetArgs = { extra: [] };
   for (let i = 0; i < args.length; i++) {
     const token = args[i]!;
     if (token === '--size' || token.startsWith('--size=')) {
       const raw = token === '--size' ? (args[++i] ?? '') : token.slice('--size='.length);
       const parsed = DesktopPetSizeSchema.safeParse(raw);
-      if (!parsed.success) return { error: `Invalid size "${raw}". Choose: ${DESKTOP_PET_SIZES.join(' | ')}` };
+      if (!parsed.success) return { extra: [], error: `Invalid size "${raw}". Choose: ${DESKTOP_PET_SIZES.join(' | ')}` };
       out.size = parsed.data;
     } else if (token === '--anchor' || token.startsWith('--anchor=')) {
       const raw = token === '--anchor' ? (args[++i] ?? '') : token.slice('--anchor='.length);
       if (!isCliPetAnchor(raw)) {
-        return { error: `Invalid anchor "${raw}". Choose: ${CLI_PET_ANCHORS.join(' | ')}` };
+        return { extra: [], error: `Invalid anchor "${raw}". Choose: ${CLI_PET_ANCHORS.join(' | ')}` };
       }
       out.anchor = raw;
     } else if (!out.target) {
       out.target = token;
     } else {
-      return { error: `Unexpected argument: ${token}` };
+      out.extra.push(token);
     }
   }
   return out;
 }
 
-function formatLine(text: string, io: CliIo, width: number): string {
-  return (io.terminal?.isTTY ? fitHelp(text, width) : text) + '\n';
+const formatLine = (text: string, io: CliIo, width: number): string =>
+  (io.terminal?.isTTY ? fitHelp(text, width) : text) + '\n';
+
+const emitError = (io: CliIo, flags: Set<string>, message: string): number => {
+  if (flags.has('--json')) io.stdout(JSON.stringify({ ok: false, error: message }) + '\n');
+  else io.stderr(`${message}\n`);
+  return 1;
+};
+
+async function dispatchLivePetEvent(
+  env: NodeJS.ProcessEnv,
+  body: { kind: 'speech' | 'poke'; quip?: string; durationMs?: number },
+): Promise<{ ok: boolean; handled?: boolean; error?: string }> {
+  const live = readLiveServerInfo(env);
+  if (!live) return { ok: false, error: 'Oasis Sidecar is not running. Start Antigravity first.' };
+  try {
+    const res = await fetch(`http://${live.host}:${live.port}/api/pet/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sidecar-Token': live.token },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(2000),
+      redirect: 'error',
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; handled?: boolean; error?: string };
+    if (!res.ok || data.ok !== true) return { ok: false, error: data.error || `HTTP ${res.status}` };
+    return { ok: true, handled: Boolean(data.handled) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = io.env ?? process.env;
   const width = io.terminal?.columns || Number(env.COLUMNS) || 80;
   const parsed = parsePetArgs(args);
-  if (parsed.error) {
-    io.stderr(`${parsed.error}\n`);
-    return 1;
-  }
+  if (parsed.error) return emitError(io, flags, parsed.error);
 
-  const { target, size, anchor } = parsed;
+  const { target, extra } = parsed;
+  let { size, anchor } = parsed;
   const inApp = flags.has('--in-app');
   const hasMutationFlag = Boolean(size || anchor || inApp);
   const isMac = process.platform === 'darwin';
 
-  if (target === 'status' && hasMutationFlag) {
-    io.stderr('Cannot combine "status" with --size, --anchor, or --in-app.\n');
-    return 1;
+  if (target === 'status' && (hasMutationFlag || extra.length > 0)) {
+    return emitError(io, flags, 'Cannot combine "status" with extra arguments or mutation flags.');
+  }
+
+  if (target === 'say' || target === 'poke') {
+    if (hasMutationFlag) return emitError(io, flags, `Cannot combine "${target}" with --size, --anchor, or --in-app.`);
+    const quip = extra.join(' ').replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64);
+    if (target === 'say' && !quip) return emitError(io, flags, 'Pass a message to display, e.g. agy-oasis pet say "Amaze!"');
+    if (target === 'poke' && extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
+    const sent = await dispatchLivePetEvent(env, { kind: target === 'poke' ? 'poke' : 'speech', ...(quip ? { quip } : {}) });
+    if (!sent.ok) return emitError(io, flags, sent.error || 'Failed to send desktop pet event.');
+    if (flags.has('--json')) {
+      io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(quip ? { quip } : {}) }) + '\n');
+    } else {
+      io.stdout(formatLine(target === 'poke' ? 'Poked Oasis desktop pet!' : `Oasis desktop pet says: "${quip}"`, io, width));
+    }
+    return 0;
   }
 
   const ctx = openSettingsContext(env);
@@ -78,7 +118,8 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     if ((!target && !hasMutationFlag) || target === 'status') {
       const cfg = ctx.settings.getConfig();
       const pet = cfg.desktopPet;
-      const inAppActive = cfg.sensory.entityMode === 'companion' && cfg.sensory.activeEntityPackId === `vector:${pet.character}`;
+      const inAppActive = (cfg.sensory.entityMode === 'companion' || cfg.sensory.entityMode === 'hybrid')
+        && cfg.sensory.activeEntityPackId === `vector:${pet.character}`;
       if (flags.has('--json')) {
         io.stdout(JSON.stringify({
           desktopPet: pet,
@@ -106,17 +147,42 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
 
     const desktopPetPatch: Partial<DesktopPetConfig> = {};
     const sensoryPatch: Partial<SensoryConfig> = {};
+    let chosenChar: DesktopPetCharacter | undefined;
 
     if (target === 'on') {
+      if (extra.length > 1) return emitError(io, flags, `Unexpected argument: ${extra[1]}`);
       desktopPetPatch.enabled = true;
+      if (extra[0]) {
+        const ch = DesktopPetCharacterSchema.safeParse(extra[0]);
+        if (!ch.success) return emitError(io, flags, `Invalid character "${extra[0]}". Choose: ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
+        chosenChar = ch.data;
+        desktopPetPatch.character = ch.data;
+      }
     } else if (target === 'off') {
+      if (extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
       desktopPetPatch.enabled = false;
+    } else if (target === 'character') {
+      if (extra.length !== 1) return emitError(io, flags, `Pass a character: ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
+      const ch = DesktopPetCharacterSchema.safeParse(extra[0]);
+      if (!ch.success) return emitError(io, flags, `Invalid character "${extra[0]}". Choose: ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
+      chosenChar = ch.data;
+      desktopPetPatch.character = ch.data;
+    } else if (target === 'size') {
+      if (extra.length !== 1) return emitError(io, flags, `Pass a size: ${DESKTOP_PET_SIZES.join(' | ')}`);
+      const sz = DesktopPetSizeSchema.safeParse(extra[0]);
+      if (!sz.success) return emitError(io, flags, `Invalid size "${extra[0]}". Choose: ${DESKTOP_PET_SIZES.join(' | ')}`);
+      size = sz.data;
+    } else if (target === 'anchor') {
+      if (extra.length !== 1) return emitError(io, flags, `Pass an anchor: ${CLI_PET_ANCHORS.join(' | ')}`);
+      if (!isCliPetAnchor(extra[0]!)) return emitError(io, flags, `Invalid anchor "${extra[0]}". Choose: ${CLI_PET_ANCHORS.join(' | ')}`);
+      anchor = extra[0] as CliPetAnchor;
     } else if (target) {
+      if (extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
       const charParsed = DesktopPetCharacterSchema.safeParse(target);
       if (!charParsed.success) {
-        io.stderr(`Invalid pet option "${target}". Use: status | on | off | ${DESKTOP_PET_CHARACTERS.join(' | ')}\n`);
-        return 1;
+        return emitError(io, flags, `Invalid pet option "${target}". Use: status | on | off | character | size | anchor | say | poke | ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
       }
+      chosenChar = charParsed.data;
       desktopPetPatch.character = charParsed.data;
     }
 
@@ -127,8 +193,9 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       desktopPetPatch.y = null;
     }
     if (inApp) {
-      const activeChar = desktopPetPatch.character ?? ctx.settings.getConfig().desktopPet.character;
-      sensoryPatch.entityMode = 'companion';
+      const cur = ctx.settings.getConfig();
+      const activeChar = chosenChar ?? cur.desktopPet.character;
+      sensoryPatch.entityMode = cur.sensory.entityMode === 'hybrid' ? 'hybrid' : 'companion';
       sensoryPatch.activeEntityPackId = `vector:${activeChar}`;
     }
 
@@ -142,10 +209,12 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       ...(sensoryPatch.entityMode !== undefined ? { entityMode: sensoryPatch.entityMode } : {}),
       ...(sensoryPatch.activeEntityPackId !== undefined ? { activeEntityPackId: sensoryPatch.activeEntityPackId } : {}),
     };
+    const liveSidecar = Boolean(readLiveServerInfo(env));
     await notifySettingsChange(io, '/api/settings', legacyBody);
 
     const pet = next.desktopPet;
-    const inAppActive = next.sensory.entityMode === 'companion' && next.sensory.activeEntityPackId === `vector:${pet.character}`;
+    const inAppActive = (next.sensory.entityMode === 'companion' || next.sensory.entityMode === 'hybrid')
+      && next.sensory.activeEntityPackId === `vector:${pet.character}`;
     if (flags.has('--json')) {
       io.stdout(JSON.stringify({
         ok: true,
@@ -156,18 +225,20 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
         } : {}),
         inAppActive,
         floatingSupported: isMac,
+        sidecarRunning: liveSidecar,
       }) + '\n');
       return 0;
     }
 
     let message: string;
     if (target === 'on') {
+      const offlineNote = isMac && !liveSidecar ? ' · starts floating once Antigravity Sidecar is running' : '';
       message = isMac
-        ? `Oasis desktop pet enabled (${pet.character}, ${pet.size}, ${pet.anchor})`
+        ? `Oasis desktop pet enabled (${pet.character}, ${pet.size}, ${pet.anchor})${offlineNote}`
         : `Oasis desktop pet preference saved (${pet.character}) · floating window requires macOS; use "agy-oasis pet ${pet.character} --in-app" for Composer Stage`;
     } else if (target === 'off') {
       message = 'Oasis desktop pet disabled';
-    } else if (target) {
+    } else if (chosenChar) {
       if (inApp) {
         message = `Oasis companion set to ${pet.character} (active on Composer Stage)`;
       } else if (!pet.enabled) {

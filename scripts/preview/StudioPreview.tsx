@@ -90,28 +90,25 @@ function demoTransport(snapshot: StudioSnapshot, publish: () => void): StudioTra
     updateSettings: async (patch) => {
       const p = patch as Record<string, unknown>;
       const directKeys = ['marketTickerEnabled', 'hudShowMarketTicker', 'hudShowCache', 'hudShowExportMd', 'hudShowCompactButton'] as const;
-      let handled = false;
       for (const k of directKeys) {
-        if (typeof p[k] === 'boolean') { (snapshot as unknown as Record<string, unknown>)[k] = p[k]; handled = true; }
+        if (typeof p[k] === 'boolean') (snapshot as unknown as Record<string, unknown>)[k] = p[k];
       }
-      if (Array.isArray(p.marketTickerSymbols)) { snapshot.marketTickerSymbols = p.marketTickerSymbols.map(String); handled = true; }
+      if (Array.isArray(p.marketTickerSymbols)) snapshot.marketTickerSymbols = p.marketTickerSymbols.map(String);
       if (p.updateChannel === 'stable' || p.updateChannel === 'beta') {
-        snapshot.health = { ...snapshot.health, updateChannel: p.updateChannel }; handled = true;
+        snapshot.health = { ...snapshot.health, updateChannel: p.updateChannel };
       }
       if (typeof p.autoRelaunchHost === 'boolean') {
-        snapshot.health = { ...snapshot.health, autoRelaunchHost: p.autoRelaunchHost }; handled = true;
+        snapshot.health = { ...snapshot.health, autoRelaunchHost: p.autoRelaunchHost };
       }
-      if (p.sync && typeof p.sync === 'object') { snapshot.sync = { ...snapshot.sync, ...(p.sync as Partial<StudioSnapshot['sync']>) }; handled = true; }
-      if (p.ai && typeof p.ai === 'object') { snapshot.ai = { ...(snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' }), ...(p.ai as Partial<NonNullable<StudioSnapshot['ai']>>) }; handled = true; }
-      if (p.translators && typeof p.translators === 'object') { snapshot.translators = { ...snapshot.translators, ...(p.translators as Partial<StudioSnapshot['translators']>) }; handled = true; }
+      if (p.sync && typeof p.sync === 'object') snapshot.sync = { ...snapshot.sync, ...(p.sync as Partial<StudioSnapshot['sync']>) };
+      if (p.ai && typeof p.ai === 'object') snapshot.ai = { ...(snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' }), ...(p.ai as Partial<NonNullable<StudioSnapshot['ai']>>) };
+      if (p.translators && typeof p.translators === 'object') snapshot.translators = { ...snapshot.translators, ...(p.translators as Partial<StudioSnapshot['translators']>) };
       if (p.desktopPet && typeof p.desktopPet === 'object') {
         const nextPet = stageSnapshotPatch(snapshot, { desktopPet: p.desktopPet as Partial<NonNullable<StudioSnapshot['desktopPet']>> });
         if (nextPet.desktopPet) snapshot.desktopPet = nextPet.desktopPet;
       }
-      if (!handled) {
-        const { desktopPet: _pet, ...rest } = p;
-        if (Object.keys(rest).length) Object.assign(snapshot, stageSnapshotPatch(snapshot, rest));
-      }
+      const { desktopPet: _pet, marketTickerEnabled: _m1, hudShowMarketTicker: _m2, hudShowCache: _m3, hudShowExportMd: _m4, hudShowCompactButton: _m5, marketTickerSymbols: _m6, updateChannel: _m7, autoRelaunchHost: _m8, sync: _m9, ai: _m10, translators: _m11, ...rest } = p;
+      if (Object.keys(rest).length) Object.assign(snapshot, stageSnapshotPatch(snapshot, rest));
       publish();
     },
     setLanguage: async (language, translate) => {

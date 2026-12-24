@@ -63,6 +63,13 @@ Floating directly above the Antigravity prompt card with **zero boxy borders (`0
 
 > All 20 visualizers: `band` (Vibe Band + Matrix Rain) · `caustic` (Caustic Loom — Refractive Prisms) · `kintsugi` (Kintsugi Seam — Molten Gold Ceramic) · `murmur` (Starling Murmuration — Boids Calligraphy) · `pendulum` (Pendulum Wave — 21-Bob Coupled Harmonic Catenary) · `chladni` (Chladni Sand — 2D Acoustic Cymatics) · `origami` (Kinetic Origami — 3D Lambertian Miura-Ori Ribbon) · `celestial` (Kepler Orrery & Gravity Comets) · `koi` (Sumi-e Ink Koi Pond) · `ferro` (64-Node Ferrofluid Wave + Lissajous Scope) · `arcade` (Playable Neon Micro-Arcade) · `piano` (3D Double-Escapement Felt Grand) · `melodyhop` · `duel` (Shadow Brawl) · `cyberrun` (Vector Runner) · `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`.
 
+### Desktop Robot & Pet Companions (`Line Pup` · `Rocky` · `Joi`)
+Three original procedural vector companions — **Line Pup** (archival-ink puppy), **Rocky** (*Project Hail Mary* pentagonal crystalline engineer), and **Joi** (*Blade Runner 2049* Emanator hologram) — reacting live to Antigravity thinking, file reading, approval gates, completions, errors, and `0%` CPU sleep across both the cross-platform Composer Stage and the native macOS floating desktop `NSPanel`. Click to poke for character-specific animations, signature musical chimes, rotating bilingual quips, and combo Easter eggs.
+
+![Three procedural vector companions (Line Pup, Rocky, Joi) across 6 live Antigravity states in Light and Dark polarity](./docs/assets/oasis-companions-gallery.png)
+
+![Oasis Studio Desktop Robot & Companions control card showing Joi in Working state, mood previews, 3-character selector, Composer Stage sync, and macOS floating options](./docs/assets/oasis-desktop-pet.png)
+
 ### 24 Perceptual OKLCH Themes & Live Comparison
 Nine light palettes (including **Washi**, **Travertine**, **Porcelain**, and **Matcha**) and fifteen dark palettes (including **Bordeaux**, **Titanium**, **Carbon**, and **Verdigris**) engineered in **OKLCH** color space with live side-by-side comparison, custom CSS themes, and `agy` terminal sync — **strictly opt-in** so Antigravity's native light/dark styling is never overridden without your consent.
 
@@ -123,7 +130,7 @@ Antigravity App / agy CLI
   - **0 `any`** across all **459** TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene` (current max **349 LOC**).
   - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `< 1280 KB`, `studio-ui.js` `< 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **507 automated tests** (`507/507` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
+  - **508 automated tests** (`508/508` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
@@ -205,7 +212,7 @@ Run `agy-oasis --help` or `agy-oasis <command> --help` for full options (`--no-c
 | `agy-oasis tui [--once] [--no-color]` | Live terminal cockpit (`1`/`2`/`3` modes, `m` sound, `r` refresh, `q` quit) |
 | `agy-oasis scene [zen\|studio\|stage] [--json]` | View or apply workspace mode (`stage` enables sound) |
 | `agy-oasis piano [option] [--json]` | Pick a piece (`clair-de-lune`, `nocturne`, `antigravity`, …), visualizer, or `mute`/`unmute` |
-| `agy-oasis pet [status\|on\|off\|character\|size\|anchor\|say] [--json]` | Toggle the floating Desktop Robot (`pup`, `rocky`, `joi`), configure size/anchor, or trigger a quip |
+| `agy-oasis pet [status\|on [char]\|off\|character\|size\|anchor\|say\|poke] [--json]` | Summon or configure the floating Desktop Robot (`pup`, `rocky`, `joi`), send a speech quip, or poke |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off\|cli-sync\|cli-stop]` | Switch palettes, toggle host theming, or sync `agy` CLI themes |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | Analyze tokens, cache hit rate, estimated cost & period-over-period comparisons |
 | `agy-oasis journal [--days N] [--json]` | View local daily focus minutes, turns & streaks |
@@ -233,7 +240,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 507 automated tests
+npm test                   # Run all 508 automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```

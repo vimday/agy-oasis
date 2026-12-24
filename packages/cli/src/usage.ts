@@ -77,12 +77,14 @@ const commands: Record<string, Command> = {
   pet: {
     group: 'Customize',
     description: 'Configure the floating desktop pet or vector companion',
-    argument: 'action',
-    choices: ['status', 'on', 'off', ...DESKTOP_PET_CHARACTERS],
+    argument: 'action [value]',
+    choices: ['status', 'on', 'off', 'character', 'size', 'anchor', 'say', 'poke', ...DESKTOP_PET_CHARACTERS],
     flags: ['--size', '--anchor', '--in-app', '--json'],
     synopsis: '[--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
     details: [
-      'Actions      status, on, off, ' + DESKTOP_PET_CHARACTERS.join(', '),
+      'Actions      status, on [pup|rocky|joi], off, character <id>, size <sm|md|lg>,',
+      '             anchor <bottomRight|bottomLeft|topRight>, say <text>, poke',
+      'Characters   ' + DESKTOP_PET_CHARACTERS.join(', '),
       'Sizes        ' + DESKTOP_PET_SIZES.join(', '),
       'Anchors      bottomRight, bottomLeft, topRight',
       '',

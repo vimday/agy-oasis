@@ -68,7 +68,7 @@ export function buildStudioModePatch(
       perimeterRing: cfg.theme.perimeterRingEnabled,
       desktopRelay: cfg.sensory.desktopRelay,
       nativeAudioAvailable: Boolean(audioBridge?.isAvailable() && audioBridge?.isSoundBankAvailable()),
-      screenMirrored: Boolean(cfg.sensory.autoMuteOnMirror && audioBridge?.isScreenMirrored()),
+      screenMirrored: Boolean((cfg.sensory.autoMuteOnMirror || cfg.desktopPet.autoHideOnMirror) && audioBridge?.isScreenMirrored()),
     },
   };
 }

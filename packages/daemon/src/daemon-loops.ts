@@ -60,6 +60,11 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
           lastMirrored = mirrored;
           deps.onMirrorChange?.(mirrored);
         }
+        const cur = deps.settings.getConfig();
+        const audioNeedsMirror = Boolean(cur?.sensory?.autoMuteOnMirror && !cur.sensory.muted && cur.sensory.acousticEngine !== 'off' && cur.sensory.volume > 0);
+        if (!deps.audioBridge.isEnabled?.() && !deps.audioBridge.isPetEnabled?.() && !audioNeedsMirror) {
+          deps.audioBridge.close?.();
+        }
         deps.onTick();
       })
       .catch((err) => {
@@ -133,7 +138,9 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       lastUsageSyncAtMs = Date.now();
       try { deps.onUsageSync(); } catch {}
     }
-    if (deps.audioBridge.isAvailable() && (sensory.autoMuteOnMirror || desktopPet.autoHideOnMirror)) {
+    const audioNeedsMirror = Boolean(sensory?.autoMuteOnMirror && !sensory.muted && sensory.acousticEngine !== 'off' && sensory.volume > 0);
+    const petNeedsMirror = Boolean(desktopPet?.enabled && desktopPet?.autoHideOnMirror);
+    if (deps.audioBridge.isAvailable() && (audioNeedsMirror || petNeedsMirror)) {
       void deps.audioBridge
         .queryScreenMirrorStatus()
         .then(() => {
@@ -141,7 +148,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
           if (mirrored !== lastMirrored && !deps.isClosing?.()) {
             lastMirrored = mirrored;
             deps.onMirrorChange?.(mirrored);
-            deps.onStageOnly();
+            deps.onTick();
           }
         })
         .catch((err) => {

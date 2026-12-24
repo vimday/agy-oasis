@@ -234,9 +234,31 @@ private func queryScreenMirrorDict() -> [String: Any] {
     ]
 }
 
+func isAnyDisplayMirrored() -> Bool {
+    var displays = [CGDirectDisplayID](repeating: 0, count: 16)
+    var count: UInt32 = 0
+    if CGGetActiveDisplayList(UInt32(displays.count), &displays, &count) == .success, count > 0 {
+        for i in 0..<Int(count) {
+            if CGDisplayIsInMirrorSet(displays[i]) != 0 { return true }
+        }
+        return false
+    }
+    return CGDisplayIsInMirrorSet(CGMainDisplayID()) != 0
+}
+
 private let notifyQueue = DispatchQueue(label: "io.agy.oasis.notify", qos: .utility)
+private let notifyStateLock = NSLock()
+private var pendingNotifyCount = 0
 
 private func dispatchNativeNotification(title: String, body: String, sound: String?) {
+    notifyStateLock.lock()
+    if pendingNotifyCount >= 4 {
+        notifyStateLock.unlock()
+        return
+    }
+    pendingNotifyCount += 1
+    notifyStateLock.unlock()
+
     let cleanTitle = String(title.prefix(120))
     let cleanBody = String(body.prefix(320))
     let trimmed = sound?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -245,19 +267,24 @@ private func dispatchNativeNotification(title: String, body: String, sound: Stri
         ? nil : (lower == "default" || lower == "true" ? "Glass" : String(trimmed.prefix(48)))
 
     notifyQueue.async {
+        defer {
+            notifyStateLock.lock()
+            pendingNotifyCount = max(0, pendingNotifyCount - 1)
+            notifyStateLock.unlock()
+        }
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         if let snd = resolvedSound {
             proc.arguments = [
                 "-e", "on run argv",
                 "-e", "display notification (item 2 of argv) with title (item 1 of argv) sound name (item 3 of argv)",
-                "-e", "end run", cleanTitle, cleanBody, snd,
+                "-e", "end run", "--", cleanTitle, cleanBody, snd,
             ]
         } else {
             proc.arguments = [
                 "-e", "on run argv",
                 "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
-                "-e", "end run", cleanTitle, cleanBody,
+                "-e", "end run", "--", cleanTitle, cleanBody,
             ]
         }
         proc.standardOutput = FileHandle.nullDevice
@@ -515,7 +542,18 @@ private func readLines(fd: Int32, onLine: (Data) -> Void) {
     }
 }
 
-private func shutdownCompanion(udsServer: UnixCommandServer?) -> Never {
+private let shutdownLock = NSLock()
+private var isShuttingDown = false
+
+private func shutdownCompanion(udsServer: UnixCommandServer?) {
+    shutdownLock.lock()
+    if isShuttingDown {
+        shutdownLock.unlock()
+        return
+    }
+    isShuttingDown = true
+    shutdownLock.unlock()
+
     NativePianoSampler.shared.stopImmediate()
     udsServer?.stop()
     if Thread.isMainThread {
@@ -574,11 +612,18 @@ private func handleCommandLine(_ line: Data, udsServer: UnixCommandServer?) -> [
     case "screenMirrorStatus":
         reply.merge(queryScreenMirrorDict()) { _, new in new }
     case "relay":
+        let relayCtxPct: Int? = {
+            if let n = obj["ctxPct"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() {
+                let d = n.doubleValue
+                if d.isFinite { return Int(max(0.0, min(100.0, d)).rounded()) }
+            }
+            return nil
+        }()
         let next = RelayState(
             visible: (obj["visible"] as? Bool) ?? false,
             mood: (obj["mood"] as? String) ?? "idle",
             label: (obj["label"] as? String) ?? "Oasis",
-            ctxPct: (obj["ctxPct"] as? Int) ?? (obj["ctxPct"] as? Double).map { Int($0.rounded()) },
+            ctxPct: relayCtxPct,
             anchor: (obj["anchor"] as? String) ?? "notch"
         )
         DispatchQueue.main.async { OasisRelayPanel.shared.apply(next) }

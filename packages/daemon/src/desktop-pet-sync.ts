@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import {
-  DesktopPetCharacterSchema, DesktopPetSizeSchema, type OasisConfig, type ProgressOrbMode,
+  DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, type DesktopPetCharacter,
+  type OasisConfig, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { SettingsStore } from '@agy-oasis/store';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
@@ -26,33 +27,56 @@ export interface DesktopPetSyncDeps {
 
 export interface DesktopPetSync {
   sync: (reason?: DesktopPetSyncReason) => void;
+  resetAndResync: () => void;
   onHookEvent: (record: HookIngestEvent | null | undefined) => void;
   handleAction: (msg: Record<string, unknown>) => void;
   close: () => void;
 }
 
 const TELEMETRY_COALESCE_MS = 120;
+const TERMINAL_STALE_MS = 15_000;
+const MAX_TRACKED_CONVS = 256;
+const MAX_RESPAWN_RETRIES = 3;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;
 
 const PetActionEventSchema = z.object({
   event: z.literal('pet.action'),
-  action: z.enum(['setCharacter', 'setSize', 'setAlwaysOnTop', 'moved', 'hide', 'poke', 'focusHost']),
+  action: z.enum([
+    'setCharacter', 'setSize', 'setAnchor', 'setAlwaysOnTop',
+    'setShowSpeechBubble', 'moved', 'hide', 'poke', 'focusHost',
+  ]),
   character: DesktopPetCharacterSchema.optional(),
   size: DesktopPetSizeSchema.optional(),
+  anchor: DesktopPetAnchorSchema.optional(),
   alwaysOnTop: z.boolean().optional(),
-  x: z.number().finite().optional(),
-  y: z.number().finite().optional(),
+  showSpeechBubble: z.boolean().optional(),
+  combo: z.boolean().optional(),
+  x: z.number().finite().min(-32768).max(32768).optional(),
+  y: z.number().finite().min(-32768).max(32768).optional(),
   value: z.unknown().optional(),
 });
 
-const MovedCoordsSchema = z.object({ x: z.number().finite(), y: z.number().finite() });
+const MovedCoordsSchema = z.object({
+  x: z.number().finite().min(-32768).max(32768),
+  y: z.number().finite().min(-32768).max(32768),
+});
 
 const STATUS_LABELS: Record<'en' | 'zh', Record<DesktopPetMood, string>> = {
   en: { idle: 'Idle', working: 'Working', reading: 'Reading', waiting: 'Waiting', happy: 'Done', error: 'Error' },
   zh: { idle: '待机', working: '运行中', reading: '查阅中', waiting: '等待确认', happy: '已完成', error: '出错' },
 };
 
-export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined): DesktopPetMood {
+const POKE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
+  pup: [74, 78, 81],     // D5-F#5-A5 cheerful major bounce
+  rocky: [76, 83, 90],   // E5-B5-F#6 crystalline Eridian fifth+ninth
+  joi: [81, 88, 95],     // A5-E6-B6 airy celesta shimmer
+};
+
+export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined, updatedAt?: number): DesktopPetMood {
+  if ((mode === 'error' || mode === 'done') && typeof updatedAt === 'number' && Date.now() - updatedAt > TERMINAL_STALE_MS) {
+    return 'idle';
+  }
   if (mode === 'error') return 'error';
   if (mode === 'breathing') return 'waiting';
   if (mode === 'searching') return 'reading';
@@ -93,12 +117,27 @@ function readRoundedMetrics(cfg: OasisConfig, session: LiveSessionTrack | null, 
   return { tps, ctxPct };
 }
 
+function boundSet(set: Set<string>): void {
+  if (set.size <= MAX_TRACKED_CONVS) return;
+  const first = set.values().next().value;
+  if (first !== undefined) set.delete(first);
+}
+
+function boundMap<V>(map: Map<string, V>): void {
+  if (map.size <= MAX_TRACKED_CONVS) return;
+  const first = map.keys().next().value;
+  if (first !== undefined) map.delete(first);
+}
+
 export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let resyncTimer: ReturnType<typeof setTimeout> | null = null;
   let lastSentKey: string | null = null;
-  let lastMood: DesktopPetMood = 'idle';
-  let lastToolName = '';
+  let flushSeq = 0;
+  let respawnRetries = 0;
+  const lastMoodByConv = new Map<string, DesktopPetMood>();
+  const lastToolByConv = new Map<string, string>();
   const doneEmittedForConv = new Set<string>();
 
   const buildPayload = (overrideSession?: LiveSessionTrack | null) => {
@@ -116,7 +155,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       : host ? host.isDark : cfg.theme.params.baseL < 0.5;
     const liveSessions = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
     const activeSession = overrideSession ?? pickLiveSession(liveSessions, deps.aggregator);
-    const mood = resolveDesktopPetMood(activeSession?.orbMode);
+    const mood = resolveDesktopPetMood(activeSession?.orbMode, activeSession?.updatedAt);
     const toolName = activeSession?.lastToolName?.trim() ? activeSession.lastToolName.trim().slice(0, 48) : null;
     const { tps, ctxPct } = readRoundedMetrics(cfg, activeSession, deps.aggregator);
     return {
@@ -135,22 +174,29 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   const flush = (overrideSession?: LiveSessionTrack | null): void => {
     if (closed || !deps.audioBridge.isAvailable()) return;
+    const seq = ++flushSeq;
     const petEnabled = deps.settings.getConfig().desktopPet.enabled;
     if (petEnabled) deps.audioBridge.setPetEnabled?.(true);
     const { visible, payload } = buildPayload(overrideSession);
     const key = JSON.stringify(payload);
     if (key === lastSentKey) {
-      if (!petEnabled) deps.audioBridge.setPetEnabled?.(false);
+      if (!petEnabled && !deps.settings.getConfig().desktopPet.enabled) deps.audioBridge.setPetEnabled?.(false);
       return;
     }
     lastSentKey = key;
     void deps.audioBridge.sendPetUpdate(payload)
+      .then((ok) => {
+        if (ok) { respawnRetries = 0; return; }
+        if (lastSentKey === key && visible) lastSentKey = null;
+      })
       .catch((err) => {
         if (lastSentKey === key && visible) lastSentKey = null;
         deps.onDiagnostics?.('warn', 'DESKTOP_PET_SYNC_ERROR', err instanceof Error ? err.message : String(err));
       })
       .finally(() => {
-        if (!petEnabled) deps.audioBridge.setPetEnabled?.(false);
+        if (seq === flushSeq && !deps.settings.getConfig().desktopPet.enabled) {
+          deps.audioBridge.setPetEnabled?.(false);
+        }
       });
   };
 
@@ -171,25 +217,50 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       schedule(reason === 'telemetry' ? 'coalesced' : 'immediate');
     },
 
+    resetAndResync(): void {
+      if (closed) return;
+      lastSentKey = null;
+      if (!deps.settings.getConfig().desktopPet.enabled || !deps.audioBridge.isAvailable()) return;
+      if (respawnRetries >= MAX_RESPAWN_RETRIES) return;
+      const delayMs = 500 * (2 ** respawnRetries);
+      respawnRetries += 1;
+      if (resyncTimer !== null) clearTimeout(resyncTimer);
+      resyncTimer = setTimeout(() => {
+        resyncTimer = null;
+        if (!closed && deps.settings.getConfig().desktopPet.enabled) flush();
+      }, delayMs);
+      resyncTimer.unref?.();
+    },
+
     onHookEvent(record): void {
       if (closed || !record) return;
       const { envelope, session } = record;
-      schedule('immediate', session);
-      const nextMood = resolveDesktopPetMood(session.orbMode);
-      const prevMood = lastMood;
-      lastMood = nextMood;
-
       const cfg = deps.settings.getConfig();
+      const isSub = Boolean(deps.aggregator?.isSubagent(session.conversationId));
+      if (isSub) {
+        const live = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
+        const hasActivePrimary = live.some((s) => !deps.aggregator?.isSubagent(s.conversationId) && isSessionActive(s.orbMode));
+        if (hasActivePrimary) return;
+      }
+
+      schedule('immediate', isSub ? undefined : session);
+      const convId = session.conversationId;
+      const nextMood = resolveDesktopPetMood(session.orbMode, session.updatedAt);
+      const prevMood = lastMoodByConv.get(convId) ?? 'idle';
+      lastMoodByConv.set(convId, nextMood);
+      boundMap(lastMoodByConv);
+
       const visible = cfg.desktopPet.enabled && !(cfg.desktopPet.autoHideOnMirror && deps.audioBridge.isScreenMirrored());
-      if (envelope.hookEventName !== 'Stop') doneEmittedForConv.delete(session.conversationId);
+      if (envelope.hookEventName !== 'Stop') doneEmittedForConv.delete(convId);
       const sendEvent = (eventPayload: Record<string, unknown>): void => {
         if (visible && deps.audioBridge.isAvailable()) void deps.audioBridge.sendPetEvent(eventPayload).catch(() => {});
       };
 
       if (envelope.hookEventName === 'PreToolUse') {
         const tool = (envelope.toolCall?.name ?? envelope.toolName ?? session.lastToolName ?? '').trim();
-        if (tool && tool !== lastToolName) {
-          lastToolName = tool;
+        if (tool && tool !== (lastToolByConv.get(convId) ?? '')) {
+          lastToolByConv.set(convId, tool);
+          boundMap(lastToolByConv);
           sendEvent({ kind: 'tool', label: tool.slice(0, 48), durationMs: 2200 });
         }
         return;
@@ -202,10 +273,13 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         sendEvent({ kind: 'waiting', durationMs: 2500 });
         return;
       }
-      const isDoneStop = envelope.hookEventName === 'Stop' && nextMood !== 'error' && nextMood !== 'waiting';
-      if ((nextMood === 'happy' && prevMood !== 'happy') || (isDoneStop && !doneEmittedForConv.has(session.conversationId))) {
-        doneEmittedForConv.add(session.conversationId);
-        lastToolName = '';
+      const termReason = String((envelope as { terminationReason?: unknown; reason?: unknown }).terminationReason ?? (envelope as { reason?: unknown }).reason ?? '');
+      const canceledStop = Boolean(termReason && CANCEL_STOP_RE.test(termReason));
+      const isDoneStop = envelope.hookEventName === 'Stop' && !canceledStop && nextMood !== 'error' && nextMood !== 'waiting' && nextMood !== 'idle';
+      if ((nextMood === 'happy' && prevMood !== 'happy') || (isDoneStop && !doneEmittedForConv.has(convId))) {
+        doneEmittedForConv.add(convId);
+        boundSet(doneEmittedForConv);
+        lastToolByConv.delete(convId);
         sendEvent({ kind: 'done', durationMs: 2500 });
       }
     },
@@ -221,9 +295,17 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       } else if (d.action === 'setSize') {
         const sz = DesktopPetSizeSchema.safeParse(d.size ?? d.value);
         if (sz.success) deps.settings.updateConfig({ desktopPet: { size: sz.data } });
+      } else if (d.action === 'setAnchor') {
+        const anc = DesktopPetAnchorSchema.safeParse(d.anchor ?? d.value);
+        if (anc.success && anc.data !== 'custom') {
+          deps.settings.updateConfig({ desktopPet: { anchor: anc.data, x: null, y: null } });
+        }
       } else if (d.action === 'setAlwaysOnTop') {
         const top = z.boolean().safeParse(d.alwaysOnTop ?? d.value);
         if (top.success) deps.settings.updateConfig({ desktopPet: { alwaysOnTop: top.data } });
+      } else if (d.action === 'setShowSpeechBubble') {
+        const show = z.boolean().safeParse(d.showSpeechBubble ?? d.value);
+        if (show.success) deps.settings.updateConfig({ desktopPet: { showSpeechBubble: show.data } });
       } else if (d.action === 'moved') {
         const coords = MovedCoordsSchema.safeParse({ x: d.x, y: d.y });
         if (coords.success) {
@@ -233,9 +315,13 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         deps.settings.updateConfig({ desktopPet: { enabled: false } });
       } else if (d.action === 'poke') {
         const cfg = deps.settings.getConfig();
-        if (cfg.desktopPet.clickSound && !cfg.sensory.muted && cfg.sensory.nativeAudioBridge && cfg.sensory.volume > 0 && !deps.audioBridge.isScreenMirrored()) {
+        const mirrorBlocked = cfg.sensory.autoMuteOnMirror && deps.audioBridge.isScreenMirrored();
+        if (cfg.desktopPet.clickSound && !cfg.sensory.muted && cfg.sensory.volume > 0 && !mirrorBlocked) {
           const vel = Math.max(24, Math.min(72, Math.round(58 * cfg.sensory.volume)));
-          deps.audioBridge.playNotes([[74, vel, 0, 260], [81, Math.max(20, vel - 8), 65, 340]], Math.min(0.45, cfg.sensory.volume));
+          const motif = POKE_MOTIFS[cfg.desktopPet.character] ?? POKE_MOTIFS.pup;
+          const notes: Array<[number, number, number, number]> = motif.map((midi, i) => [midi, Math.max(20, vel - i * 4), i * 52, 260 + i * 35]);
+          if (d.combo) notes.push([motif[0]! + 12, Math.min(78, vel + 6), 165, 380]);
+          deps.audioBridge.playNotes(notes, Math.min(0.45, cfg.sensory.volume), { allowWhenAudioDisabled: true });
         }
       }
     },
@@ -243,7 +329,10 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     close(): void {
       closed = true;
       if (timer !== null) { clearTimeout(timer); timer = null; }
+      if (resyncTimer !== null) { clearTimeout(resyncTimer); resyncTimer = null; }
       lastSentKey = null;
+      lastMoodByConv.clear();
+      lastToolByConv.clear();
       doneEmittedForConv.clear();
       deps.audioBridge.hidePet();
     },

@@ -65,16 +65,19 @@ export function buildJoiScene(ctx: VectorRenderCtx): VectorScene {
     );
   } else {
     const ht = mi === 2 ? R(5, 32, 28) : '';
-    const faceEyes: SvgNode[] = ctx.bl
-      ? [S(`M${fmt(28 + gx)},22.2q1.3.9 2.6,0M${fmt(33.4 + gx)},22.2q1.3.9 2.6,0`, ink, 1.15, 0.85)]
-      : mi === 4
-        ? [S(`M${fmt(27.8 + gx)},22.4q1.4-1.7 2.8,0M${fmt(33.4 + gx)},22.4q1.4-1.7 2.8,0`, ink, 1.2, 0.9), S(`M${fmt(30.3 + gx)},25.4q1.7,1.3 3.4,0`, coral, 1.05, 0.9)]
-        : [
-            S(`M${fmt(29.2 + gx)},21.9h0M${fmt(34.8 + gx)},21.9h0`, ink, 2.05, 0.92),
-            S(`M${fmt(29.5 + gx)},21.4h0M${fmt(35.1 + gx)},21.4h0`, CW, 0.75, 0.85),
-            S(`M${fmt(28 + gx)},23.8h.4M${fmt(35.6 + gx)},23.8h.4`, coral, 1.8, 0.34),
-            S(`M${fmt(30.7 + gx)},25.5q1.3.8 2.6,0`, ink, 0.9, 0.65),
-          ];
+    const faceEyes: SvgNode[] = mi === 4
+      ? [
+          S(`M${fmt(27.8 + gx)},22.4q1.4-1.7 2.8,0M${fmt(33.4 + gx)},22.4q1.4-1.7 2.8,0`, ink, 1.2, 0.9),
+          S(`M${fmt(28 + gx)},23.8h.4M${fmt(35.6 + gx)},23.8h.4`, coral, 1.8, 0.36),
+          S(`M${fmt(30.3 + gx)},25.4q1.7,1.3 3.4,0`, coral, 1.05, 0.9),
+        ]
+      : [
+          ...(ctx.bl
+            ? [S(`M${fmt(28 + gx)},22.2q1.3.9 2.6,0M${fmt(33.4 + gx)},22.2q1.3.9 2.6,0`, ink, 1.15, 0.85)]
+            : [S(`M${fmt(29.2 + gx)},21.9h0M${fmt(34.8 + gx)},21.9h0`, ink, 2.05, 0.92), S(`M${fmt(29.5 + gx)},21.4h0M${fmt(35.1 + gx)},21.4h0`, CW, 0.75, 0.85)]),
+          S(`M${fmt(28 + gx)},23.8h.4M${fmt(35.6 + gx)},23.8h.4`, coral, 1.8, 0.34),
+          S(`M${fmt(30.7 + gx)},25.5q1.3.8 2.6,0`, ink, 0.9, 0.65),
+        ];
 
     const bust: SvgNode[] = [
       P(COAT, U(`${p}h`)),
@@ -87,10 +90,16 @@ export function buildJoiScene(ctx: VectorRenderCtx): VectorScene {
     ];
 
     const tilt = mi === 3 ? 0 : mi === 2 ? 7 : -11;
+    const trRad = (tilt * Math.PI) / 180;
+    const ha = ctx.ph * 0.85;
+    const lx = Math.cos(ha) * 13.2;
+    const ly = Math.sin(ha) * 2.4;
+    const bx = fmt(32 + lx * Math.cos(trRad) - ly * Math.sin(trRad));
+    const by = fmt(10.6 + lx * Math.sin(trRad) + ly * Math.cos(trRad));
     proj.push(
       E(32, 10.6, 13.5, 2.5, '', mi === 4 ? coral : cyan, 1.15, 0.82, tilt ? R(tilt, 32, 10.6) : ''),
       W(bust, '', 0.96),
-      S(`M${mi === 3 ? 44.5 : 44},${mi === 3 ? 10.6 : 8.8}h0`, coral, 2.8),
+      S(`M${bx},${by}h0`, coral, 2.8),
     );
 
     if (mi === 1) {

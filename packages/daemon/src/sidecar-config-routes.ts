@@ -133,7 +133,12 @@ export async function handleConfigAndThemeRoutes(
     }
     if (body.sync && typeof body.sync === 'object') patch.sync = body.sync;
     if (body.desktopPet && typeof body.desktopPet === 'object' && !Array.isArray(body.desktopPet)) {
-      patch.desktopPet = body.desktopPet;
+      const dp = { ...(body.desktopPet as Record<string, unknown>) };
+      if (typeof dp.anchor === 'string' && dp.anchor !== 'custom' && dp.x === undefined && dp.y === undefined) {
+        dp.x = null;
+        dp.y = null;
+      }
+      patch.desktopPet = dp;
     }
     if (
       body.updateChannel === 'stable' ||
@@ -240,6 +245,26 @@ export async function handleConfigAndThemeRoutes(
       sendJson(res, removed.ok ? 200 : 400, removed);
       return true;
     }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/pet/event') {
+    const body = await readJsonBody(req);
+    const kind = body.kind === 'poke' ? 'poke' : 'speech';
+    const rawQuip = typeof body.quip === 'string' ? body.quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';
+    if (kind === 'speech' && !rawQuip) {
+      sendJson(res, 400, { ok: false, error: 'quip text is required' });
+      return true;
+    }
+    const cfg = ctx.settings.getConfig();
+    if (!ctx.audioBridge.isAvailable() || !cfg.desktopPet.enabled) {
+      sendJson(res, 409, { ok: false, error: !ctx.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled' });
+      return true;
+    }
+    const rawDur = typeof body.durationMs === 'number' && Number.isFinite(body.durationMs) ? body.durationMs : 2800;
+    const durationMs = Math.max(600, Math.min(6000, Math.round(rawDur)));
+    const handled = await ctx.audioBridge.sendPetEvent({ kind, ...(rawQuip ? { quip: rawQuip } : {}), durationMs });
+    sendJson(res, 200, { ok: true, handled, kind, ...(rawQuip ? { quip: rawQuip } : {}) });
+    return true;
   }
 
   if (req.method === 'POST' && url.pathname === '/api/rules') {

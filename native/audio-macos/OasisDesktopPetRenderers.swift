@@ -16,25 +16,40 @@ enum PetQuipBook {
         "joi": ["全息信号清晰。", "一直陪在你身旁。", "光束已校准。", "今天适合写代码。", "系统光洁如新。"],
     ]
 
+    private static let comboEn: [String: String] = [
+        "pup": "Belly rub unlocked! ♥", "rocky": "Fist my bump! ♬", "joi": "You're a good coder. ✦",
+    ]
+    private static let comboZh: [String: String] = [
+        "pup": "肚皮任撸！♥", "rocky": "超绝石晶碰拳！♬", "joi": "今天的代码很美。✦",
+    ]
+
+    static func comboQuip(character: String, isChinese: Bool) -> String {
+        (isChinese ? comboZh : comboEn)[character] ?? (isChinese ? "太棒了！" : "Awesome!")
+    }
+
     static func nextPokeQuip(character: String, isChinese: Bool, counter: Int) -> String {
-        let bank = (isChinese ? pokeZh : pokeEn)[character] ?? (isChinese ? pokeZh["pup"]! : pokeEn["pup"]!)
-        return bank[abs(counter) % bank.count]
+        let fallback = isChinese ? ["摇尾巴～"] : ["*wag wag*"]
+        let bank = (isChinese ? pokeZh : pokeEn)[character] ?? (isChinese ? pokeZh["pup"] : pokeEn["pup"]) ?? fallback
+        return bank[abs(counter) % max(1, bank.count)]
     }
 
     static func defaultEventQuip(character: String, kind: String, label: String?, isChinese: Bool, counter: Int) -> String? {
+        let pick: ([String]) -> String = { list in list[abs(counter) % max(1, list.count)] }
         switch kind {
         case "poke":
             return nextPokeQuip(character: character, isChinese: isChinese, counter: counter)
         case "done":
-            if character == "rocky" { return isChinese ? "太棒了！完成！" : "Amaze! Done!" }
-            if character == "joi" { return isChinese ? "任务已光洁完成。" : "Task complete." }
-            return isChinese ? "搞定啦！汪～" : "All done!"
+            if character == "rocky" { return pick(isChinese ? ["太棒了！完成！", "好极了好极了！♪"] : ["Amaze! Done!", "Good good good! ♪"]) }
+            if character == "joi" { return pick(isChinese ? ["任务光洁完成。", "光束已归位。✦"] : ["Task complete.", "All systems luminous. ✦"]) }
+            return pick(isChinese ? ["搞定啦！汪～", "全绿通关！♥"] : ["All done! Woof!", "Green build! ♥"])
         case "waiting":
-            if character == "rocky" { return isChinese ? "碰个拳？等你确认" : "Question? Awaiting you" }
-            return isChinese ? "等你确认中…" : "Waiting on you…"
+            if character == "rocky" { return pick(isChinese ? ["碰个拳？等你确认", "问题？请指示！"] : ["Knuckle bump? Ready", "Question? Your turn!"]) }
+            if character == "joi" { return pick(isChinese ? ["随时候命，请示中…", "等你发出指令。"] : ["Standing by for you.", "Awaiting your cue…"]) }
+            return pick(isChinese ? ["竖耳等你确认中…", "轮到你啦！"] : ["One ear up! Ready?", "Waiting on you…"])
         case "error":
-            if character == "rocky" { return isChinese ? "发现异常，检查中！" : "Not amaze! Check error" }
-            return isChinese ? "遇到小状况！" : "Hit a snag!"
+            if character == "rocky" { return pick(isChinese ? ["糟糕！检查异常！", "非绝妙！校准中"] : ["Bad bad! Check error!", "Not amaze! Inspecting"]) }
+            if character == "joi" { return pick(isChinese ? ["信号出现微裂隙…", "正在重同步光束。"] : ["Signal split detected.", "Recalibrating phase…"]) }
+            return pick(isChinese ? ["嗅到小 Bug！", "耳朵垂下…出错啦"] : ["Sniffed a bug!", "Hit a snag!"])
         case "tool":
             if let label, !label.isEmpty { return label }
             return nil
@@ -56,6 +71,12 @@ enum PetQuipBook {
     }
 }
 
+private let petRgbSpace = CGColorSpaceCreateDeviceRGB()
+
+func withAlpha(_ color: CGColor, _ alpha: CGFloat) -> CGColor {
+    color.copy(alpha: alpha) ?? color
+}
+
 func cgColor(hex: String, alpha: CGFloat = 1.0) -> CGColor? {
     var cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
     if cleaned.hasPrefix("#") { cleaned.removeFirst() }
@@ -66,11 +87,11 @@ func cgColor(hex: String, alpha: CGFloat = 1.0) -> CGColor? {
     let r = CGFloat((val >> 16) & 0xFF) / 255.0
     let g = CGFloat((val >> 8) & 0xFF) / 255.0
     let b = CGFloat(val & 0xFF) / 255.0
-    return CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: [r, g, b, alpha])
+    return CGColor(srgbRed: r, green: g, blue: b, alpha: alpha)
 }
 
 func rgba(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1.0) -> CGColor {
-    CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: [r / 255.0, g / 255.0, b / 255.0, a])!
+    CGColor(srgbRed: r / 255.0, green: g / 255.0, blue: b / 255.0, alpha: a)
 }
 
 func moodAccentCGColor(_ mood: String, accentHex: String?) -> CGColor {
@@ -174,10 +195,12 @@ enum PetVectorRenderer {
             return
         }
 
-        // Motion offsets for active/idle poses
+        // Motion offsets for active/idle poses (strictly settled when !snap.isAnimating)
         let hopY: CGFloat
-        if isPoke {
-            hopY = -CGFloat(sin(snap.pokeProgress * .pi) * 6.5)
+        if !snap.isAnimating {
+            hopY = 0
+        } else if isPoke {
+            hopY = -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 9.5 : 6.5))
         } else if mood == "happy" {
             hopY = -CGFloat(abs(sin(t * 7.5)) * 5.8)
         } else if mood == "working" {
@@ -185,7 +208,7 @@ enum PetVectorRenderer {
         } else {
             hopY = CGFloat(sin(t * 2.4) * 0.6)
         }
-        let shakeX: CGFloat = (mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 2.1) : 0
+        let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 2.1) : 0
         let shadowScale = max(0.7, 1.0 + Double(hopY) * 0.032)
 
         drawGroundShadow(in: ctx, cx: 32 + shakeX, cy: 58.2, rx: 14.5 * shadowScale, ry: 2.5, alpha: isDark ? 0.34 : 0.15)
@@ -422,8 +445,10 @@ enum PetVectorRenderer {
         }
 
         let bobY: CGFloat
-        if isPoke {
-            bobY = -CGFloat(sin(snap.pokeProgress * .pi) * 6.0)
+        if !snap.isAnimating {
+            bobY = 0
+        } else if isPoke {
+            bobY = -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 8.5 : 6.0))
         } else if mood == "happy" {
             bobY = -3.8 - CGFloat(abs(sin(t * 7.5)) * 3.8)
         } else if mood == "working" {
@@ -431,7 +456,7 @@ enum PetVectorRenderer {
         } else {
             bobY = CGFloat(sin(t * 2.5) * 0.7)
         }
-        let shakeX: CGFloat = (mood == "error" && !isPoke) ? CGFloat(sin(t * 34.0) * 1.9) : 0
+        let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 34.0) * 1.9) : 0
         let tilt: CGFloat = (mood == "reading") ? 0.21 : ((mood == "happy" || isPoke) ? CGFloat(sin(t * 7.0) * 0.08) : 0)
         let cx: CGFloat = 32.0 + shakeX
         let cy: CGFloat = 31.0 + bobY
@@ -712,8 +737,10 @@ enum PetVectorRenderer {
         }
 
         let hoverY: CGFloat
-        if isPoke {
-            hoverY = -CGFloat(sin(snap.pokeProgress * .pi) * 5.2)
+        if !snap.isAnimating {
+            hoverY = 0
+        } else if isPoke {
+            hoverY = -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 7.8 : 5.2))
         } else if mood == "happy" {
             hoverY = -2.6 - CGFloat(sin(t * 6.0) * 2.0)
         } else {
@@ -732,12 +759,8 @@ enum PetVectorRenderer {
         ctx.addPath(cone)
         ctx.clip()
         if let coneGrad = CGGradient(
-            colorsSpace: CGColorSpaceCreateDeviceRGB(),
-            colors: [
-                cyan.copy(alpha: isDark ? 0.24 : 0.18)!,
-                coral.copy(alpha: isDark ? 0.10 : 0.08)!,
-                rgba(56, 189, 248, 0.0),
-            ] as CFArray,
+            colorsSpace: petRgbSpace,
+            colors: [withAlpha(cyan, isDark ? 0.24 : 0.18), withAlpha(coral, isDark ? 0.10 : 0.08), rgba(56, 189, 248, 0.0)] as CFArray,
             locations: [0.0, 0.55, 1.0]
         ) {
             ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 51), end: CGPoint(x: 32, y: 12), options: [])
@@ -769,9 +792,9 @@ enum PetVectorRenderer {
         let holoPath = buildJoiSilhouettePath()
 
         if mood == "error" && !isPoke {
-            let jitter = CGFloat(sin(t * 42.0) * 3.0)
-            drawJoiGlitchPass(in: ctx, path: holoPath, offsetX: -2.4 + jitter * 0.4, color: cyan.copy(alpha: 0.65)!)
-            drawJoiGlitchPass(in: ctx, path: holoPath, offsetX: 2.4 - jitter * 0.4, color: coral.copy(alpha: 0.65)!)
+            let jitter = snap.isAnimating ? CGFloat(sin(t * 42.0) * 3.0) : 0
+            drawJoiGlitchPass(in: ctx, path: holoPath, offsetX: -2.4 + jitter * 0.4, color: withAlpha(cyan, 0.65))
+            drawJoiGlitchPass(in: ctx, path: holoPath, offsetX: 2.4 - jitter * 0.4, color: withAlpha(coral, 0.65))
         }
 
         // Single delicate crown orbital halo (behind bust)
@@ -782,8 +805,8 @@ enum PetVectorRenderer {
         ctx.saveGState()
         ctx.addPath(coatPath); ctx.clip()
         if let coatGrad = CGGradient(
-            colorsSpace: CGColorSpaceCreateDeviceRGB(),
-            colors: [cyan.copy(alpha: 0.90)!, violet.copy(alpha: 0.86)!, (mood == "happy" || isPoke ? gold : coral).copy(alpha: 0.84)!] as CFArray,
+            colorsSpace: petRgbSpace,
+            colors: [withAlpha(cyan, 0.90), withAlpha(violet, 0.86), withAlpha(mood == "happy" || isPoke ? gold : coral, 0.84)] as CFArray,
             locations: [0.0, 0.52, 1.0]
         ) {
             ctx.drawLinearGradient(coatGrad, start: CGPoint(x: 20, y: 30), end: CGPoint(x: 44, y: 49), options: [])
@@ -794,7 +817,7 @@ enum PetVectorRenderer {
         ctx.saveGState()
         ctx.addPath(facePath); ctx.clip()
         if let faceGrad = CGGradient(
-            colorsSpace: CGColorSpaceCreateDeviceRGB(),
+            colorsSpace: petRgbSpace,
             colors: [
                 (isDark ? rgba(224, 247, 255, 0.96) : rgba(240, 249, 255, 0.98)),
                 (isDark ? rgba(245, 208, 254, 0.92) : rgba(252, 231, 243, 0.96)),
@@ -805,25 +828,44 @@ enum PetVectorRenderer {
         }
         ctx.restoreGState()
 
-        // Expressive eyes & gentle smile
+        // Expressive eyes (happy / error / blink / attentive) & gentle blush/smile
         let eyeInk = rgba(15, 23, 42, 0.92)
+        let gazeX: CGFloat = (mood == "reading") ? 0.9 : 0.0
         if mood == "happy" || isPoke {
             ctx.setStrokeColor(eyeInk); ctx.setLineWidth(1.25); ctx.setLineCap(.round)
             ctx.beginPath()
             ctx.move(to: CGPoint(x: 27.8, y: 22.4)); ctx.addQuadCurve(to: CGPoint(x: 30.6, y: 22.4), control: CGPoint(x: 29.2, y: 20.6))
             ctx.move(to: CGPoint(x: 33.4, y: 22.4)); ctx.addQuadCurve(to: CGPoint(x: 36.2, y: 22.4), control: CGPoint(x: 34.8, y: 20.6))
             ctx.strokePath()
+            ctx.setFillColor(withAlpha(coral, 0.36))
+            ctx.fillEllipse(in: CGRect(x: 27.0, y: 23.0, width: 1.8, height: 1.4))
+            ctx.fillEllipse(in: CGRect(x: 35.2, y: 23.0, width: 1.8, height: 1.4))
             ctx.setStrokeColor(coral); ctx.setLineWidth(1.1)
             ctx.beginPath(); ctx.move(to: CGPoint(x: 30.3, y: 25.4)); ctx.addQuadCurve(to: CGPoint(x: 33.7, y: 25.4), control: CGPoint(x: 32.0, y: 26.8)); ctx.strokePath()
+        } else if mood == "error" {
+            ctx.setStrokeColor(eyeInk); ctx.setLineWidth(1.2); ctx.setLineCap(.round)
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: 27.8, y: 22.0)); ctx.addLine(to: CGPoint(x: 30.6, y: 22.0))
+            ctx.move(to: CGPoint(x: 33.4, y: 22.0)); ctx.addLine(to: CGPoint(x: 36.2, y: 22.0))
+            ctx.strokePath()
+            ctx.setStrokeColor(rgba(239, 68, 68, 0.82)); ctx.setLineWidth(1.0)
+            ctx.beginPath(); ctx.move(to: CGPoint(x: 30.5, y: 26.0)); ctx.addQuadCurve(to: CGPoint(x: 33.5, y: 26.0), control: CGPoint(x: 32.0, y: 24.8)); ctx.strokePath()
         } else {
-            let gazeX: CGFloat = (mood == "reading") ? 0.9 : 0.0
-            ctx.setFillColor(eyeInk)
-            ctx.fillEllipse(in: CGRect(x: 28.2 + gazeX, y: 20.9, width: 2.0, height: 2.0))
-            ctx.fillEllipse(in: CGRect(x: 33.8 + gazeX, y: 20.9, width: 2.0, height: 2.0))
-            ctx.setFillColor(rgba(255, 255, 255, 0.85))
-            ctx.fillEllipse(in: CGRect(x: 29.1 + gazeX, y: 21.1, width: 0.7, height: 0.7))
-            ctx.fillEllipse(in: CGRect(x: 34.7 + gazeX, y: 21.1, width: 0.7, height: 0.7))
-            ctx.setFillColor(coral.copy(alpha: 0.34)!)
+            if snap.blinking {
+                ctx.setStrokeColor(eyeInk); ctx.setLineWidth(1.15); ctx.setLineCap(.round)
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: 28.0 + gazeX, y: 22.0)); ctx.addQuadCurve(to: CGPoint(x: 30.6 + gazeX, y: 22.0), control: CGPoint(x: 29.3 + gazeX, y: 23.1))
+                ctx.move(to: CGPoint(x: 33.4 + gazeX, y: 22.0)); ctx.addQuadCurve(to: CGPoint(x: 36.0 + gazeX, y: 22.0), control: CGPoint(x: 34.7 + gazeX, y: 23.1))
+                ctx.strokePath()
+            } else {
+                ctx.setFillColor(eyeInk)
+                ctx.fillEllipse(in: CGRect(x: 28.2 + gazeX, y: 20.9, width: 2.0, height: 2.0))
+                ctx.fillEllipse(in: CGRect(x: 33.8 + gazeX, y: 20.9, width: 2.0, height: 2.0))
+                ctx.setFillColor(rgba(255, 255, 255, 0.85))
+                ctx.fillEllipse(in: CGRect(x: 29.1 + gazeX, y: 21.1, width: 0.7, height: 0.7))
+                ctx.fillEllipse(in: CGRect(x: 34.7 + gazeX, y: 21.1, width: 0.7, height: 0.7))
+            }
+            ctx.setFillColor(withAlpha(coral, 0.34))
             ctx.fillEllipse(in: CGRect(x: 27.0 + gazeX, y: 23.0, width: 1.8, height: 1.4))
             ctx.fillEllipse(in: CGRect(x: 35.2 + gazeX, y: 23.0, width: 1.8, height: 1.4))
             ctx.setStrokeColor(rgba(15, 23, 42, 0.65)); ctx.setLineWidth(0.95); ctx.setLineCap(.round)
@@ -834,8 +876,8 @@ enum PetVectorRenderer {
         ctx.saveGState()
         ctx.addPath(hairPath); ctx.clip()
         if let hairGrad = CGGradient(
-            colorsSpace: CGColorSpaceCreateDeviceRGB(),
-            colors: [violet.copy(alpha: 0.96)!, coral.copy(alpha: 0.92)!] as CFArray,
+            colorsSpace: petRgbSpace,
+            colors: [withAlpha(violet, 0.96), withAlpha(coral, 0.92)] as CFArray,
             locations: [0.0, 1.0]
         ) {
             ctx.drawLinearGradient(hairGrad, start: CGPoint(x: 22, y: 10), end: CGPoint(x: 42, y: 29), options: [])
@@ -870,13 +912,13 @@ enum PetVectorRenderer {
 
         // Flanking holographic telemetry HUD panels in working mood (instead of atom rings)
         if mood == "working" {
-            let hudShift = CGFloat(sin(t * 4.0) * 1.1)
+            let hudShift = snap.isAnimating ? CGFloat(sin(t * 4.0) * 1.1) : 0
             let leftHud = CGPath(roundedRect: CGRect(x: 10.5, y: 23.0 + hudShift, width: 6.2, height: 10.2), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)
             let rightHud = CGPath(roundedRect: CGRect(x: 47.3, y: 22.0 - hudShift, width: 6.2, height: 10.2), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)
-            ctx.addPath(leftHud); ctx.setFillColor(cyan.copy(alpha: 0.20)!); ctx.fillPath()
-            ctx.addPath(leftHud); ctx.setStrokeColor(cyan.copy(alpha: 0.82)!); ctx.setLineWidth(0.95); ctx.strokePath()
-            ctx.addPath(rightHud); ctx.setFillColor(violet.copy(alpha: 0.20)!); ctx.fillPath()
-            ctx.addPath(rightHud); ctx.setStrokeColor(coral.copy(alpha: 0.82)!); ctx.setLineWidth(0.95); ctx.strokePath()
+            ctx.addPath(leftHud); ctx.setFillColor(withAlpha(cyan, 0.20)); ctx.fillPath()
+            ctx.addPath(leftHud); ctx.setStrokeColor(withAlpha(cyan, 0.82)); ctx.setLineWidth(0.95); ctx.strokePath()
+            ctx.addPath(rightHud); ctx.setFillColor(withAlpha(violet, 0.20)); ctx.fillPath()
+            ctx.addPath(rightHud); ctx.setStrokeColor(withAlpha(coral, 0.82)); ctx.setLineWidth(0.95); ctx.strokePath()
             drawSparkle(in: ctx, cx: 32.0, cy: 6.2, r: 2.6, color: cyan)
         }
 
@@ -884,11 +926,10 @@ enum PetVectorRenderer {
 
         // Mood overlays
         if mood == "reading" {
-            // Floating translucent holographic sheet with scrolling scanlines
-            let sheetY = CGFloat(sin(t * 3.5) * 1.5)
+            let sheetY = snap.isAnimating ? CGFloat(sin(t * 3.5) * 1.5) : 0
             let sheet = CGPath(roundedRect: CGRect(x: 44.5, y: 18.0 + sheetY, width: 13.0, height: 16.5), cornerWidth: 2.0, cornerHeight: 2.0, transform: nil)
-            ctx.addPath(sheet); ctx.setFillColor(cyan.copy(alpha: isDark ? 0.22 : 0.16)!); ctx.fillPath()
-            ctx.addPath(sheet); ctx.setStrokeColor(cyan.copy(alpha: 0.85)!); ctx.setLineWidth(1.1); ctx.strokePath()
+            ctx.addPath(sheet); ctx.setFillColor(withAlpha(cyan, isDark ? 0.22 : 0.16)); ctx.fillPath()
+            ctx.addPath(sheet); ctx.setStrokeColor(withAlpha(cyan, 0.85)); ctx.setLineWidth(1.1); ctx.strokePath()
             ctx.setStrokeColor(rgba(255, 255, 255, isDark ? 0.78 : 0.85)); ctx.setLineWidth(1.0)
             for i in 0..<4 {
                 let ly = 21.8 + sheetY + CGFloat(i) * 3.1

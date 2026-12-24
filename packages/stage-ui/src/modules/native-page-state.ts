@@ -23,7 +23,7 @@ function hostScene(
     muted: sensory.muted,
     voice: sensory.acousticEngine === 'native-grand' ? 'grand' : sensory.acousticEngine,
     desktopPet: cfg.desktopPet,
-    desktopPetAvailable: baseDesktopPetAvailable ?? false,
+    desktopPetAvailable: baseDesktopPetAvailable ?? (typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent)),
     sensory: {
       ...base, nativeAudioAvailable: base?.nativeAudioAvailable ?? false,
       volume: sensory.volume, scale: sensory.harmonicScale, pianoMode: sensory.pianoMode,
