@@ -13,6 +13,9 @@ import { syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
 import { saveStudioRules } from './rpc/rules-helper.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
+const FORBIDDEN_PATCH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
 export async function handleConfigAndThemeRoutes(
   req: IncomingMessage,
   res: ServerResponse,
@@ -22,6 +25,7 @@ export async function handleConfigAndThemeRoutes(
   if (req.method === 'POST' && url.pathname === '/api/settings/reload') {
     // CLI has already committed its change. Never replay a stale preset over newer edits.
     const reloaded = ctx.settings.reloadConfig();
+    refreshExportedTheme(ctx.paths.cliDataDir, reloaded.theme);
     ctx.power?.externalAgents.orchestrator.syncApiProviders(reloaded.ai.providers);
     if (ctx.power) syncPowerProxyWithPassword(ctx.power, ctx.settings);
     ctx.scheduleBroadcastDiff();
@@ -60,7 +64,7 @@ export async function handleConfigAndThemeRoutes(
     const sensory: Record<string, unknown> = {};
     if (typeof body.muted === 'boolean') sensory.muted = body.muted;
     if (typeof body.voice === 'string') sensory.acousticEngine = body.voice === 'grand' ? 'native-grand' : body.voice;
-    if (typeof body.volume === 'number') sensory.volume = Math.max(0, Math.min(1, body.volume));
+    if (isFiniteNum(body.volume)) sensory.volume = Math.max(0, Math.min(1, body.volume));
     if (typeof body.harmonicScale === 'string') sensory.harmonicScale = body.harmonicScale;
     // Keep enum validation atomic. A single invalid field fails the whole edit.
     for (const field of ['pianoMode', 'pianoTypingMode', 'pianoMelodyTrack', 'pianoMelodyLoop', 'entityMode', 'instrumentArchetype']) {
@@ -152,11 +156,16 @@ export async function handleConfigAndThemeRoutes(
         ...(typeof body.autoRelaunchHost === 'boolean' ? { autoRelaunchHost: body.autoRelaunchHost } : {}),
       };
     }
-    if (body.configPatch && typeof body.configPatch === 'object') {
+    if (body.configPatch && typeof body.configPatch === 'object' && !Array.isArray(body.configPatch)) {
       for (const [k, v] of Object.entries(body.configPatch as Record<string, unknown>)) {
-        const prev = patch[k];
+        if (FORBIDDEN_PATCH_KEYS.has(k)) continue;
+        const prev = Object.prototype.hasOwnProperty.call(patch, k) ? patch[k] : undefined;
         if (prev && typeof prev === 'object' && !Array.isArray(prev) && v && typeof v === 'object' && !Array.isArray(v)) {
-          patch[k] = { ...(prev as Record<string, unknown>), ...(v as Record<string, unknown>) };
+          const safeV: Record<string, unknown> = {};
+          for (const [ck, cv] of Object.entries(v as Record<string, unknown>)) {
+            if (!FORBIDDEN_PATCH_KEYS.has(ck)) safeV[ck] = cv;
+          }
+          patch[k] = { ...(prev as Record<string, unknown>), ...safeV };
         } else {
           patch[k] = v;
         }
@@ -189,15 +198,15 @@ export async function handleConfigAndThemeRoutes(
           if (preset && preset !== curPreset && preset in PRESET_SEEDS) {
             Object.assign(p, PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS]);
           }
-          if (typeof body.hue === 'number') p.accentHue = body.hue;
-          if (typeof body.surfaceHue === 'number') p.surfaceHue = body.surfaceHue;
-          if (typeof body.chroma === 'number') p.accentChroma = body.chroma;
-          if (typeof body.lightness === 'number') p.baseL = body.lightness;
-          if (typeof body.stepDeltaL === 'number') p.stepDeltaL = body.stepDeltaL;
-          if (typeof body.contrast === 'number') p.contrast = body.contrast;
-          if (typeof body.surfaceChroma === 'number') p.surfaceChroma = body.surfaceChroma;
-          if (typeof body.warmth === 'number') p.warmth = body.warmth;
-          if (typeof body.radiusScale === 'number') p.radiusScale = body.radiusScale;
+          if (isFiniteNum(body.hue)) p.accentHue = body.hue;
+          if (isFiniteNum(body.surfaceHue)) p.surfaceHue = body.surfaceHue;
+          if (isFiniteNum(body.chroma)) p.accentChroma = body.chroma;
+          if (isFiniteNum(body.lightness)) p.baseL = body.lightness;
+          if (isFiniteNum(body.stepDeltaL)) p.stepDeltaL = body.stepDeltaL;
+          if (isFiniteNum(body.contrast)) p.contrast = body.contrast;
+          if (isFiniteNum(body.surfaceChroma)) p.surfaceChroma = body.surfaceChroma;
+          if (isFiniteNum(body.warmth)) p.warmth = body.warmth;
+          if (isFiniteNum(body.radiusScale)) p.radiusScale = body.radiusScale;
           if (typeof body.mode === 'string') p.mode = body.mode;
           return ctx.settings.updateConfig({
             theme: {

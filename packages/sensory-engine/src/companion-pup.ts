@@ -52,16 +52,16 @@ export function buildPupScene(ctx: VectorRenderCtx, artUri?: string, isGolden = 
   const tr = mi === 6 ? T(0, 6) : dg ? T(0, -2) : mi === 1 ? R(-3, 32, 34) : mi === 2 ? R(5, 32, 34) : mi === 4 ? T(0, -3.5) : mi === 5 ? `${T(0, 1.5)} ${R(-4, 32, 34)}` : '';
 
   if (artUri) {
-    return { d: back.d, n: [...back.n, IMG(artUri, 4, 4, 56, 55, mi === 6 ? 0.82 : 1, tr), ...front.n] };
+    return { d: back.d, n: [...back.n, IMG(artUri, 3, 3, 58, 58, mi === 6 ? 0.82 : 1, tr), ...front.n] };
   }
 
   // Compact Moonlab single-dog fallback when artUri is omitted (headless tests)
-  const fill = isGolden ? (dk ? '#EDB96D' : '#ECB563') : (dk ? '#FAF8F4' : CW);
+  const fill = isGolden ? '#E3C59B' : (dk ? '#FAF8F4' : CW);
   const body: SvgNode[] = [
-    K('M23,37c-1.5,4.5-1.4,13 0,18 2.6,1.6 15.4,1.6 18,0 1.5-5 1.5-13.5 0-18Z', fill),
-    K('M19,25c0-7.6 5.6-11.2 13-11.2S45,17.4 45,25c.6,7.4-4,11.6-13,11.6S18.4,32.4 19,25Z', fill),
-    S('M27.5,25h0M36.5,25h0', INK, 3.2),
-    S('M31.6,27.5h.8', INK, 2),
+    K('M18,22c-3-4-7-5-8-2s2,8 6,10c-2,6-2,17 0,24 2,2 8,2 10,0 1-3 3-4 6-4s5,1 6,4c2,2 8,2 10,0 2-7 2-18 0-24 4-2 7-7 6-10s-5-2-8,2c-4-2-10-2-14-2s-10,0-14,2Z', fill, 1.5),
+    ...(isGolden ? [S('M17,39q15,3.5 30,0', '#E87D74', 1.6)] : []),
+    S('M25.5,27h0M38.5,27h0', INK, 2.1),
+    S('M32,27.5v2M27.8,29.3q2.1,1.8 4.2,0.2q2.1,1.6 4.2,-0.3', INK, 1.25),
   ];
   return { d: back.d, n: [...back.n, W(body, tr), ...front.n] };
 }

@@ -12,7 +12,6 @@ const SASH = 'M35.5,16.5L43.5,20.5 42.2,31.2 35.8,37.8 31.2,37.8 34.5,28.8Z';
 
 export function buildRockyPhotoLayers(ctx: VectorRenderCtx): { readonly back: VectorScene; readonly front: VectorScene } {
   const { mi, dk, dg, ph, pfx: p } = ctx;
-  const out = dk ? '#141210' : '#1A1715';
   const pulse = fmt(Math.sin(ph * 1.8) * 1.2);
 
   const bd: SvgNode[] = [];
@@ -58,7 +57,7 @@ export function buildRockyScene(ctx: VectorRenderCtx, artUri?: string): VectorSc
   const tr = mi === 6 ? T(0, 8) : dg ? T(0, -2) : mi === 1 ? R(-3, 32, 32) : mi === 2 ? R(7, 32, 32) : mi === 4 ? T(0, -3) : mi === 5 ? `${T(0, 2)} ${R(-4, 32, 32)}` : '';
 
   if (artUri) {
-    return { d: back.d, n: [...back.n, IMG(artUri, 4, 4, 56, 56, mi === 6 ? 0.78 : 1, tr), ...front.n] };
+    return { d: back.d, n: [...back.n, IMG(artUri, 3, 3, 58, 58, mi === 6 ? 0.78 : 1, tr), ...front.n] };
   }
 
   // Compact blind basalt Eridian vector fallback when artUri is omitted

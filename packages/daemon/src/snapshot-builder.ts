@@ -10,7 +10,7 @@ import { listCustomCssThemeIds } from '@agy-oasis/theme-engine/node.js';
 import type { AcousticVoice, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { HookReceiver } from './hook-receiver.js';
-import { loadDesktopPetArtUris } from './pet-assets.js';
+import { loadDesktopPetArtUrls } from './pet-assets.js';
 import { listStudioRules } from './rpc/rules-helper.js';
 import {
   buildDaemonHealth, buildSnapshotPacks, buildSnapshotProxy, buildSnapshotQuota,
@@ -147,7 +147,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],
     market: telemetryEnabled && cfg.telemetry.marketTickerEnabled ? deps.getMarketSnapshot?.(cfg) ?? { updatedAt: 0, items: [] } : { updatedAt: 0, items: [] },
     activeOrbState: mapOrbState(primaryMode),
-    desktopPetArt: loadDesktopPetArtUris(deps.baseDir, deps.paths),
+    desktopPetArt: loadDesktopPetArtUrls(deps.baseDir, deps.paths),
     prismpetDefaultDir: null,
     sessions,
     quota: buildSnapshotQuota(cfg, telemetryEnabled, quotaSnap),

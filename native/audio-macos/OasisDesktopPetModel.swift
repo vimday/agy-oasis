@@ -168,9 +168,9 @@ struct PetLayoutMetrics {
 
     static func forSize(_ size: String) -> PetLayoutMetrics {
         switch size {
-        case "sm": return PetLayoutMetrics(panelSize: NSSize(width: 176, height: 106), charSize: 58, pillFontSize: 9.5)
-        case "lg": return PetLayoutMetrics(panelSize: NSSize(width: 246, height: 164), charSize: 92, pillFontSize: 11.0)
-        default:   return PetLayoutMetrics(panelSize: NSSize(width: 210, height: 134), charSize: 74, pillFontSize: 10.5)
+        case "sm": return PetLayoutMetrics(panelSize: NSSize(width: 184, height: 112), charSize: 64, pillFontSize: 9.5)
+        case "lg": return PetLayoutMetrics(panelSize: NSSize(width: 252, height: 168), charSize: 96, pillFontSize: 11.0)
+        default:   return PetLayoutMetrics(panelSize: NSSize(width: 216, height: 140), charSize: 80, pillFontSize: 10.5)
         }
     }
 
@@ -185,7 +185,6 @@ struct PetRenderSnapshot {
     let state: DesktopPetState
     let effectiveMood: String
     let phase: Double
-    let blinking: Bool
     let isAnimating: Bool
     let pokeProgress: Double  // 0...1 while poke hop is active, 0 otherwise
     let comboBoost: Bool

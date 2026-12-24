@@ -3,11 +3,11 @@ import CoreGraphics
 import Foundation
 
 // OasisDesktopPet.swift
-// Native macOS Floating Desktop Robot (NSPanel) for agy-oasis.
+// Native macOS Floating Desktop Pet (NSPanel) for agy-oasis.
 // - Strictly lazy-allocated (never constructs NSPanel/CGBitmapContext/timers while hidden or on --probe).
 // - Non-activating borderless floating panel with click-through transparent wings.
-// - 2x Retina CoreGraphics procedural vector rendering on a shared 64x64 normalized grid
-//   for `pup` (Line Pup), `rocky` (Pentagonal Mineral Robot), and `joi` (Emanator Hologram).
+// - 3x Retina sRGB/BGRA CoreGraphics rendering on a shared 64x64 normalized grid for
+//   `pup` (小白), `golden` (小金毛), `rocky` (Project Hail Mary Eridian), and `joi` (BR2049 Hologram).
 // - Event-driven 24fps DispatchSourceTimer active ONLY during motion/bursts; 0.0% idle CPU.
 
 // Models live in OasisDesktopPetModel.swift; renderers live in OasisDesktopPetRenderers.swift.
@@ -155,6 +155,18 @@ private final class PetCanvasView: NSView {
         win.setFrameOrigin(bounded)
     }
 
+    func cancelActiveDrag() {
+        isDragging = false
+        didDrag = false
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if isDragging {
+            cancelActiveDrag()
+            controller?.handleDragCancelled()
+        }
+    }
+
     override func mouseUp(with event: NSEvent) {
         guard isDragging else { return }
         isDragging = false
@@ -167,10 +179,10 @@ private final class PetCanvasView: NSView {
             }
             return
         }
-        if event.clickCount == 2 {
+        if event.clickCount >= 2 {
             controller?.handleDoubleClick()
         } else if event.clickCount == 1 {
-            controller?.handleSingleClick()
+            controller?.scheduleSingleClick()
         }
     }
 
@@ -181,14 +193,14 @@ private final class PetCanvasView: NSView {
     func commitFrame(_ snap: PetRenderSnapshot) {
         guard bounds.width >= 8, bounds.height >= 8 else { return }
         autoreleasepool {
-            let scale = min(2.0, max(1.0, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0))
+            let scale = min(3.0, max(1.0, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0))
             let pxW = max(2, Int(ceil(bounds.width * scale)))
             let pxH = max(2, Int(ceil(bounds.height * scale)))
             if bitmapCtx == nil || bitmapPxW != pxW || bitmapPxH != pxH {
-                let bi = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+                let bi = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
                 bitmapCtx = CGContext(
                     data: nil, width: pxW, height: pxH, bitsPerComponent: 8,
-                    bytesPerRow: pxW * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bi.rawValue
+                    bytesPerRow: pxW * 4, space: petRgbSpace, bitmapInfo: bi.rawValue
                 )
                 bitmapPxW = pxW
                 bitmapPxH = pxH
@@ -248,14 +260,14 @@ private final class PetCanvasView: NSView {
         in ctx: CGContext, text: String, isSpeech: Bool, snap: PetRenderSnapshot, isDark: Bool
     ) -> CGRect {
         let fg = isDark
-            ? NSColor(calibratedRed: 0.95, green: 0.95, blue: 0.93, alpha: 1.0)
-            : NSColor(calibratedRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+            ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.93, alpha: 1.0)
+            : NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
         let bg = isDark
-            ? NSColor(calibratedRed: 0.09, green: 0.09, blue: 0.11, alpha: 0.93)
-            : NSColor(calibratedRed: 0.98, green: 0.98, blue: 0.97, alpha: 0.96)
+            ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: 0.93)
+            : NSColor(srgbRed: 0.98, green: 0.98, blue: 0.97, alpha: 0.96)
         let border = isDark
-            ? NSColor(calibratedWhite: 1.0, alpha: 0.16)
-            : NSColor(calibratedWhite: 0.0, alpha: 0.13)
+            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.16)
+            : NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: 0.13)
 
         let pStyle = NSMutableParagraphStyle()
         pStyle.lineBreakMode = .byTruncatingTail
@@ -285,7 +297,7 @@ private final class PetCanvasView: NSView {
 
         // Subtle wallpaper separation halo
         let outerHalo = NSBezierPath(roundedRect: pillRect.insetBy(dx: -1.0, dy: -1.0), xRadius: (pillH + 2) / 2, yRadius: (pillH + 2) / 2)
-        (isDark ? NSColor(calibratedWhite: 0.0, alpha: 0.32) : NSColor(calibratedWhite: 1.0, alpha: 0.45)).setFill()
+        (isDark ? NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: 0.32) : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.45)).setFill()
         outerHalo.fill()
 
         let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: pillH / 2.0, yRadius: pillH / 2.0)
@@ -346,9 +358,11 @@ final class OasisDesktopPetPanel: NSObject {
     private var frameTimer: DispatchSourceTimer?
     private var sleepWorkItem: DispatchWorkItem?
     private var bubbleWorkItem: DispatchWorkItem?
+    private var singleClickWorkItem: DispatchWorkItem?
     private var screenSleepObserver: NSObjectProtocol?
     private var screenWakeObserver: NSObjectProtocol?
     private var screenParamObserver: NSObjectProtocol?
+    private var appResignObserver: NSObjectProtocol?
 
     private var screenAsleep = false
     private var isAutoSleeping = false
@@ -376,7 +390,16 @@ final class OasisDesktopPetPanel: NSObject {
         let liveMirrored = isAnyDisplayMirrored()
         stateLock.lock()
         var next = DesktopPetState.parse(obj, fallback: latestParsedState)
-        if next.autoHideOnMirror && liveMirrored { next.mirrored = true }
+        if obj["mirrored"] == nil {
+            next.mirrored = liveMirrored
+        } else if next.autoHideOnMirror && liveMirrored {
+            next.mirrored = true
+        }
+        // An explicit show command from Studio/CLI always supersedes any stale local hide guard.
+        if (obj["visible"] as? Bool) == true && localOverrideState?.visible == false {
+            localOverrideState = nil
+            localOverrideUntil = 0
+        }
         if now < localOverrideUntil, let ov = localOverrideState {
             next.visible = ov.visible
             next.character = ov.character
@@ -434,6 +457,7 @@ final class OasisDesktopPetPanel: NSObject {
         let next = latestParsedState
         stateLock.unlock()
         guard currentRev == expectedRev else { return }
+        if next.visible { installDisplaySleepObserversIfNeeded() }
         if !next.effectiveVisible {
             state = next
             hideAndRelease()
@@ -442,16 +466,22 @@ final class OasisDesktopPetPanel: NSObject {
         }
     }
 
-    private func syncLockedState(_ mutate: (inout DesktopPetState) -> Void, guardLocal: Bool = true) {
+    @discardableResult
+    private func syncLockedState(_ mutate: (inout DesktopPetState) -> Void, guardLocal: Bool = true) -> DesktopPetState {
         stateLock.lock()
         mutate(&latestParsedState)
         if guardLocal {
             localOverrideState = latestParsedState
             localOverrideUntil = CFAbsoluteTimeGetCurrent() + 0.65
+        } else {
+            localOverrideState = nil
+            localOverrideUntil = 0
         }
         stateRevision &+= 1
-        sharedVisibleFlag = latestParsedState.effectiveVisible
+        let snapshot = latestParsedState
+        sharedVisibleFlag = snapshot.effectiveVisible
         stateLock.unlock()
+        return snapshot
     }
 
     // MARK: Main-Thread Lifecycle & Zero-Idle Timer Management
@@ -460,6 +490,7 @@ final class OasisDesktopPetPanel: NSObject {
         stopFrameTimer()
         cancelSleepWorkItem()
         cancelBubbleWorkItem()
+        cancelSingleClickWorkItem()
         isHovered = false
         isDraggingPanel = false
         isAutoSleeping = false
@@ -483,6 +514,11 @@ final class OasisDesktopPetPanel: NSObject {
             resolved.mirrored = true
         }
         state = resolved
+        if !resolved.showSpeechBubble {
+            activeQuip = nil
+            bubbleUntil = 0
+            cancelBubbleWorkItem()
+        }
 
         if !resolved.effectiveVisible || screenAsleep {
             hideAndRelease()
@@ -731,8 +767,6 @@ final class OasisDesktopPetPanel: NSObject {
         let now = CFAbsoluteTimeGetCurrent()
         let mood = effectiveMoodNow(now)
         let animating = (frameTimer != nil)
-        let blinkCycle = phase.truncatingRemainder(dividingBy: 4.2)
-        let blinking = animating && blinkCycle > 4.02
         let pokeProgress: Double
         if animating && pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration {
             pokeProgress = (now - pokeStartedAt) / pokeDuration
@@ -743,7 +777,6 @@ final class OasisDesktopPetPanel: NSObject {
             state: state,
             effectiveMood: mood,
             phase: animating ? phase : 0.0,
-            blinking: blinking,
             isAnimating: animating,
             pokeProgress: pokeProgress,
             comboBoost: comboActive && pokeProgress > 0,
@@ -832,6 +865,13 @@ final class OasisDesktopPetPanel: NSObject {
                 self.applyOnMain(next)
             }
         }
+        appResignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.isDraggingPanel else { return }
+            self.canvas?.cancelActiveDrag()
+            self.handleDragCancelled()
+        }
     }
 
     // MARK: Multi-Display Positioning & Clamping
@@ -840,11 +880,13 @@ final class OasisDesktopPetPanel: NSObject {
         for st: DesktopPetState, size: NSSize, currentOrigin: CGPoint?, previousSize: NSSize? = nil, preferredScreen: NSScreen? = nil
     ) -> CGPoint {
         if st.anchor == "custom" {
+            let explicitCoords = (st.x != nil && st.y != nil) ? CGPoint(x: st.x!, y: st.y!) : nil
             let base: CGPoint?
-            if let cur = currentOrigin, let prevSz = previousSize, prevSz != size {
+            if let cur = currentOrigin, let prevSz = previousSize, prevSz != size,
+               explicitCoords == nil || (abs(explicitCoords!.x - cur.x) < 1 && abs(explicitCoords!.y - cur.y) < 1) {
                 base = CGPoint(x: cur.x + (prevSz.width - size.width) / 2.0, y: cur.y)
-            } else if let x = st.x, let y = st.y {
-                base = CGPoint(x: x, y: y)
+            } else if let explicitCoords {
+                base = explicitCoords
             } else {
                 base = currentOrigin
             }
@@ -867,13 +909,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     static func boundDuringDrag(origin: CGPoint, size: NSSize, pointer: CGPoint) -> CGPoint {
-        let screens = NSScreen.screens
-        guard !screens.isEmpty else { return CGPoint(x: 120, y: 80) }
-        var union = screens[0].visibleFrame
-        for s in screens.dropFirst() { union = union.union(s.visibleFrame) }
-        let minX = union.minX, maxX = max(union.minX, union.maxX - size.width)
-        let minY = union.minY, maxY = max(union.minY, union.maxY - size.height)
-        return CGPoint(x: floor(min(maxX, max(minX, origin.x))), y: floor(min(maxY, max(minY, origin.y))))
+        clampAndSnap(origin: origin, size: size, pointer: pointer, snapEdges: false)
     }
 
     static func clampAndSnap(origin: CGPoint, size: NSSize, pointer: CGPoint? = nil, snapEdges: Bool = true) -> CGPoint {
@@ -925,7 +961,28 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     func handleDragStarted() {
+        cancelSingleClickWorkItem()
         isDraggingPanel = true
+    }
+
+    func handleDragCancelled() {
+        isDraggingPanel = false
+    }
+
+    private func cancelSingleClickWorkItem() {
+        singleClickWorkItem?.cancel()
+        singleClickWorkItem = nil
+    }
+
+    func scheduleSingleClick() {
+        cancelSingleClickWorkItem()
+        let delay = min(0.24, max(0.14, NSEvent.doubleClickInterval * 0.55))
+        let work = DispatchWorkItem { [weak self] in
+            self?.singleClickWorkItem = nil
+            self?.handleSingleClick()
+        }
+        singleClickWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     func handleDragFinished(origin: CGPoint) {
@@ -966,6 +1023,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     func handleDoubleClick() {
+        cancelSingleClickWorkItem()
         guard state.effectiveVisible else { return }
         activateHostApplication()
         emitPetAction(["action": "focusHost"])
@@ -1073,44 +1131,37 @@ final class OasisDesktopPetPanel: NSObject {
 
     @objc private func menuSelectAnchor(_ sender: NSMenuItem) {
         guard let anc = sender.representedObject as? String, ["bottomRight", "bottomLeft", "topRight"].contains(anc) else { return }
-        var next = state; next.anchor = anc; next.x = nil; next.y = nil
-        syncLockedState { $0.anchor = anc; $0.x = nil; $0.y = nil }
+        let next = syncLockedState { $0.anchor = anc; $0.x = nil; $0.y = nil }
         applyOnMain(next)
         emitPetAction(["action": "setAnchor", "anchor": anc])
     }
 
     @objc private func menuToggleSpeechBubble(_ sender: NSMenuItem) {
-        var next = state; next.showSpeechBubble = !state.showSpeechBubble
-        let show = next.showSpeechBubble
+        let show = !state.showSpeechBubble
         if !show { activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem() }
-        syncLockedState { $0.showSpeechBubble = show }
+        let next = syncLockedState { $0.showSpeechBubble = show }
         applyOnMain(next)
         emitPetAction(["action": "setShowSpeechBubble", "showSpeechBubble": show])
     }
 
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, ["pup", "golden", "rocky", "joi"].contains(id) else { return }
-        var next = state
-        next.character = id
-        syncLockedState { $0.character = id }
+        activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
+        let next = syncLockedState { $0.character = id }
         applyOnMain(next)
         emitPetAction(["action": "setCharacter", "character": id])
     }
 
     @objc private func menuSelectSize(_ sender: NSMenuItem) {
         guard let sz = sender.representedObject as? String, ["sm", "md", "lg"].contains(sz) else { return }
-        var next = state
-        next.size = sz
-        syncLockedState { $0.size = sz }
+        let next = syncLockedState { $0.size = sz }
         applyOnMain(next)
         emitPetAction(["action": "setSize", "size": sz])
     }
 
     @objc private func menuToggleAlwaysOnTop(_ sender: NSMenuItem) {
-        var next = state
-        next.alwaysOnTop = !state.alwaysOnTop
-        let top = next.alwaysOnTop
-        syncLockedState { $0.alwaysOnTop = top }
+        let top = !state.alwaysOnTop
+        let next = syncLockedState { $0.alwaysOnTop = top }
         applyOnMain(next)
         emitPetAction(["action": "setAlwaysOnTop", "alwaysOnTop": top])
     }
@@ -1121,7 +1172,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     @objc private func menuHidePet(_ sender: NSMenuItem) {
-        syncLockedState { $0.visible = false }
+        _ = syncLockedState({ $0.visible = false }, guardLocal: false)
         state.visible = false
         hideAndRelease()
         emitPetAction(["action": "hide"])

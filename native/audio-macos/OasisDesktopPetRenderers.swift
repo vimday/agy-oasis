@@ -4,31 +4,63 @@ import Foundation
 import ImageIO
 
 // OasisDesktopPetRenderers.swift
-// Lazy raster asset cache (`assets/pet/{pup,rocky,joi}.png` + `~/.gemini/oasis/pet-art/` overrides)
-// and 2x Retina CoreGraphics renderers for:
-// - `pup`: Authentic Korean Moonlab 线条小狗 duo (小白 & 小金毛) desktop buddy sprite + mood FX
-// - `rocky`: Authentic 2026 Project Hail Mary blind volcanic-basalt Eridian in olive tunic + mood FX
-// Joi neon-pink hologram renderer, QuipBook, and shared glyphs live in OasisDesktopPetJoi.swift.
+// Lazy raster asset cache (`assets/pet/{pup,golden,rocky,joi}.png` + `~/.gemini/oasis/pet-art/` overrides)
+// with mtime invalidation, PNG dimension guards, and 3x Retina CoreGraphics renderers for:
+// - `pup` / `golden`: Official Moonlab 线条小狗 (小白 & 小金毛) + mood FX
+// - `rocky`: Realistic Project Hail Mary blind volcanic-basalt Eridian in olive tunic + mood FX
+// Joi neon-pink/cyan hologram renderer, QuipBook, and shared glyphs live in OasisDesktopPetJoi.swift.
 
 enum PetArtCache {
-    private static var images: [String: CGImage] = [:]
-    private static var checked: Set<String> = []
-    private static let maxBytes: UInt64 = 256 * 1024
+    private struct Entry {
+        let image: CGImage
+        let path: String
+        let mtime: TimeInterval
+        let size: UInt64
+        var lastStatAt: CFAbsoluteTime
+    }
+
+    private static var entries: [String: Entry] = [:]
+    private static var missRetryAfter: [String: CFAbsoluteTime] = [:]
+    private static let maxBytes: UInt64 = 1024 * 1024
+    private static let maxPixelDim = 1024
+    private static let statIntervalSec: CFAbsoluteTime = 2.0
+    private static let missBackoffSec: CFAbsoluteTime = 3.0
 
     static func releaseAll() {
-        images.removeAll(keepingCapacity: false)
-        checked.removeAll(keepingCapacity: false)
+        entries.removeAll(keepingCapacity: false)
+        missRetryAfter.removeAll(keepingCapacity: false)
     }
 
     static func image(for id: String) -> CGImage? {
-        if let cached = images[id] { return cached }
-        if checked.contains(id) { return nil }
-        checked.insert(id)
+        let now = CFAbsoluteTimeGetCurrent()
+        if let existing = entries[id] {
+            if now - existing.lastStatAt < statIntervalSec { return existing.image }
+            if let resolved = resolveExistingCandidate(for: id),
+               resolved.url.path == existing.path,
+               resolved.mtime == existing.mtime,
+               resolved.size == existing.size {
+                var refreshed = existing
+                refreshed.lastStatAt = now
+                entries[id] = refreshed
+                return existing.image
+            }
+            entries.removeValue(forKey: id)
+        }
+        if let retryAt = missRetryAfter[id], now < retryAt { return nil }
         for url in candidateURLs(for: id) {
-            if let img = loadSafePng(at: url) {
-                images[id] = img
+            if let meta = statRegularPng(at: url), let img = loadSafePng(at: url) {
+                entries[id] = Entry(image: img, path: url.path, mtime: meta.mtime, size: meta.size, lastStatAt: now)
+                missRetryAfter.removeValue(forKey: id)
                 return img
             }
+        }
+        missRetryAfter[id] = now + missBackoffSec
+        return nil
+    }
+
+    private static func resolveExistingCandidate(for id: String) -> (url: URL, mtime: TimeInterval, size: UInt64)? {
+        for url in candidateURLs(for: id) {
+            if let meta = statRegularPng(at: url) { return (url, meta.mtime, meta.size) }
         }
         return nil
     }
@@ -47,12 +79,22 @@ enum PetArtCache {
         return urls
     }
 
-    private static func loadSafePng(at url: URL) -> CGImage? {
+    private static func statRegularPng(at url: URL) -> (mtime: TimeInterval, size: UInt64)? {
         let fm = FileManager.default
         guard let attrs = try? fm.attributesOfItem(atPath: url.path),
               let ftype = attrs[.type] as? FileAttributeType, ftype == .typeRegular,
-              let size = attrs[.size] as? NSNumber, size.uint64Value > 8, size.uint64Value <= maxBytes,
-              let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+              let size = attrs[.size] as? NSNumber, size.uint64Value > 8, size.uint64Value <= maxBytes else { return nil }
+        let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return (mtime, size.uint64Value)
+    }
+
+    private static func loadSafePng(at url: URL) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              (CGImageSourceGetType(src) as String?) == "public.png",
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int,
+              let h = props[kCGImagePropertyPixelHeight] as? Int,
+              w > 0, h > 0, w <= maxPixelDim, h <= maxPixelDim else { return nil }
         return CGImageSourceCreateImageAtIndex(src, 0, nil)
     }
 }
@@ -123,7 +165,7 @@ enum PetVectorRenderer {
 
         let spriteId = isGolden ? "golden" : "pup"
         if let sprite = PetArtCache.image(for: spriteId) {
-            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 4.0, y: 4.0, width: 56.0, height: 55.0), alpha: (mood == "sleep" && !isPoke) ? 0.82 : 1.0)
+            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0), alpha: (mood == "sleep" && !isPoke) ? 0.82 : 1.0)
         } else {
             drawPupFallback(in: ctx, isDark: isDark, isGolden: isGolden)
         }
@@ -202,7 +244,7 @@ enum PetVectorRenderer {
         ctx.translateBy(x: -32.0, y: -33.0)
 
         if let sprite = PetArtCache.image(for: "rocky") {
-            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 4.0, y: 4.0, width: 56.0, height: 56.0), alpha: (mood == "sleep" && !isPoke) ? 0.78 : 1.0)
+            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0), alpha: (mood == "sleep" && !isPoke) ? 0.78 : 1.0)
         } else {
             drawRockyBasaltFallback(in: ctx, isDark: isDark)
         }

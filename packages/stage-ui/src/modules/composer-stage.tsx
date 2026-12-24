@@ -20,6 +20,7 @@ export function createComposerStageModule(
   let mountHandle: ShadowMountHandle | null = null;
   let shellEl: HTMLDivElement | null = null;
   let observedCard: HTMLElement | null = null;
+  let positionedHost: { el: HTMLElement; prev: string } | null = null;
   let beamCanvas: HTMLCanvasElement | null = null;
   let beamCanvasDirty = false;
   let pianoCanvas: HTMLCanvasElement | null = null;
@@ -60,6 +61,7 @@ export function createComposerStageModule(
     beamEngine?.detach(); beamEngine = null;
     livingStage?.dispose(); livingStage = null;
     ringCtrl?.dispose(); ringCtrl = null;
+    if (positionedHost) { positionedHost.el.style.position = positionedHost.prev; positionedHost = null; }
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
     lastAlignKey = ''; lastCardW = 0; lastCardH = 0;
     mountHandle?.dispose(); mountHandle = null;
@@ -78,7 +80,11 @@ export function createComposerStageModule(
   const alignOverlayToCard = (card: HTMLElement, ctx: StageRuntimeContext, checkYield = false) => {
     if (!mountHandle) return;
     const parent = ctx.anchors.findUnclippedOverlayHost(card);
-    if (ctx.win.getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    if (ctx.win.getComputedStyle(parent).position === 'static') {
+      if (positionedHost && positionedHost.el !== parent) { positionedHost.el.style.position = positionedHost.prev; positionedHost = null; }
+      if (!positionedHost) positionedHost = { el: parent, prev: parent.style.position };
+      parent.style.position = 'relative';
+    }
     if (mountHandle.host.parentElement !== parent) { parent.appendChild(mountHandle.host); lastAlignKey = ''; }
 
     const cr = card.getBoundingClientRect();
@@ -95,7 +101,7 @@ export function createComposerStageModule(
     rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
     lastCardW = w; lastCardH = h; lastCardR = r;
 
-    const dpr = Math.min(2, ctx.win.devicePixelRatio || 1);
+    const dpr = Math.min(3, ctx.win.devicePixelRatio || 1);
     const alignKey = `${top}|${left}|${w}|${h}|${r}|${dpr}`;
     const moved = alignKey !== lastAlignKey;
     if (moved) {
@@ -160,35 +166,27 @@ export function createComposerStageModule(
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking ? '1' : '0');
     if (wantBeam && shellEl && observedCard) {
       if (!beamEngine) {
-        // Fresh canvas avoids permanently lost WebGL context after detach()'s loseContext().
         if (beamCanvasDirty || !beamCanvas) {
-          const freshCanvas = ctx.doc.createElement('canvas');
-          freshCanvas.className = 'oasis-beam-canvas';
-          if (beamCanvas && beamCanvas.parentElement === shellEl) {
-            if (typeof beamCanvas.replaceWith === 'function') beamCanvas.replaceWith(freshCanvas);
-            else if (typeof shellEl.replaceChild === 'function') shellEl.replaceChild(freshCanvas, beamCanvas);
-            else shellEl.appendChild(freshCanvas);
-          } else if (typeof shellEl.prepend === 'function') shellEl.prepend(freshCanvas);
-          else shellEl.appendChild(freshCanvas);
-          beamCanvas = freshCanvas;
-          beamCanvasDirty = false;
+          const fresh = ctx.doc.createElement('canvas');
+          fresh.className = 'oasis-beam-canvas';
+          if (beamCanvas?.parentElement === shellEl) {
+            if (typeof beamCanvas.replaceWith === 'function') beamCanvas.replaceWith(fresh);
+            else shellEl.replaceChild(fresh, beamCanvas);
+          } else if (typeof shellEl.prepend === 'function') shellEl.prepend(fresh);
+          else shellEl.appendChild(fresh);
+          beamCanvas = fresh; beamCanvasDirty = false;
         }
         beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam');
         beamEngine.attach(beamCanvas, observedCard);
         syncBeamCanvasGeometry();
       }
       beamEngine.update({
-        active: isWorking,
-        paletteKey: s.config.theme.borderBeamPalette,
+        active: isWorking, paletteKey: s.config.theme.borderBeamPalette,
         quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
-        speedScale: s.config.theme.borderBeamSpeed,
-        isDark,
-        accentRgb: hexToRgbUnit(orbCoreHex),
+        speedScale: s.config.theme.borderBeamSpeed, isDark, accentRgb: hexToRgbUnit(orbCoreHex),
       });
     } else if (beamEngine) {
-      beamEngine.detach();
-      beamEngine = null;
-      beamCanvasDirty = true;
+      beamEngine.detach(); beamEngine = null; beamCanvasDirty = true;
     }
 
     if (ringCtrl) {
@@ -245,7 +243,7 @@ export function createComposerStageModule(
 
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => { const n = ctx.doc.createElement(tag); n.className = cls; return n; };
     shellEl = el('div', 'oasis-stage-shell');
-    beamCanvas = el('canvas', 'oasis-beam-canvas');
+    beamCanvas = null;
     beamCanvasDirty = false;
     const pianoWrap = el('div', 'oasis-piano-wrap');
     pianoCanvas = el('canvas', 'oasis-piano-canvas');
@@ -257,7 +255,7 @@ export function createComposerStageModule(
     const livingWrap = el('div', 'oasis-living-wrap');
     livingStage = new LivingStageEngine(ctx.doc, { onPulse: (evt) => ctx.dispatchPulse(evt) }, ctx.clock);
     livingWrap.appendChild(livingStage.element);
-    shellEl.append(beamCanvas, ringWrap, pianoWrap, livingWrap);
+    shellEl.append(ringWrap, pianoWrap, livingWrap);
     mountHandle.container.appendChild(shellEl);
 
     audioEngine = new OasisAudioEngine();

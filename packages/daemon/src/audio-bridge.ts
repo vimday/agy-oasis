@@ -86,7 +86,7 @@ export class NativeAudioCompanionBridge {
     this.onDiagnostic = options.onDiagnostic;
   }
 
-  private hasRunningChild(): boolean { return Boolean(this.child && !this.child.killed && this.child.exitCode === null); }
+  private hasRunningChild(): boolean { return Boolean(this.child && !this.child.killed && this.child.exitCode === null && this.child.signalCode === null); }
 
   setEnabled(enabled: boolean): void {
     const wasAudio = this.audioEnabled;
@@ -148,9 +148,7 @@ export class NativeAudioCompanionBridge {
   private ensureRunning(allowWhenAudioDisabled = false): ChildProcessWithoutNullStreams | null {
     if (!this.binaryPath || process.platform !== 'darwin') return null;
     if (!this.audioEnabled && !allowWhenAudioDisabled) return null;
-    if (this.child && !this.child.killed && this.child.exitCode === null) {
-      return this.child;
-    }
+    if (this.hasRunningChild()) return this.child;
     try {
       const proc = spawn(this.binaryPath, [], {
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -196,11 +194,15 @@ export class NativeAudioCompanionBridge {
       };
       this.intentionalClose = false;
       proc.once('exit', onExit);
-      proc.once('error', onExit);
+      proc.once('error', (err) => {
+        this.onDiagnostic?.('warn', 'AUDIO_SPAWN_ERROR', err instanceof Error ? err.message : String(err));
+        onExit();
+      });
       this.child = proc;
       this.rl = rl;
       return proc;
-    } catch {
+    } catch (err) {
+      this.onDiagnostic?.('warn', 'AUDIO_SPAWN_ERROR', err instanceof Error ? err.message : String(err));
       return null;
     }
   }
@@ -213,7 +215,8 @@ export class NativeAudioCompanionBridge {
     try {
       proc.stdin.write(JSON.stringify(command) + '\n');
       return true;
-    } catch {
+    } catch (err) {
+      this.onDiagnostic?.('warn', 'AUDIO_WRITE_ERROR', err instanceof Error ? err.message : String(err));
       return false;
     }
   }
@@ -246,9 +249,10 @@ export class NativeAudioCompanionBridge {
 
       try {
         proc.stdin.write(JSON.stringify({ ...command, id }) + '\n');
-      } catch {
+      } catch (err) {
         clearTimeout(timer);
         this.pending.delete(id);
+        this.onDiagnostic?.('warn', 'AUDIO_WRITE_ERROR', err instanceof Error ? err.message : String(err));
         resolve(null);
       }
     });
@@ -326,11 +330,12 @@ export class NativeAudioCompanionBridge {
       }
       proc.kill('SIGTERM');
       const killTimer = setTimeout(() => {
-        if (proc.exitCode === null && !proc.killed) {
+        if (proc.exitCode === null && proc.signalCode === null) {
           try { proc.kill('SIGKILL'); } catch {}
         }
       }, 1500);
       killTimer.unref?.();
+      proc.once('exit', () => clearTimeout(killTimer));
     } catch {}
   }
 }

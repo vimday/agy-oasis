@@ -48,6 +48,9 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   let lastMirrored = deps.audioBridge.isScreenMirrored();
   let lastAutoSwitchAtMs = 0;
   let lastUsageSyncAtMs = 0;
+  let quotaInFlight = false;
+  let marketInFlight = false;
+  let mirrorInFlight = false;
 
   if (deps.audioBridge.isAvailable()) {
     void deps.audioBridge
@@ -62,7 +65,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         }
         const cur = deps.settings.getConfig();
         const audioNeedsMirror = Boolean(cur?.sensory?.autoMuteOnMirror && !cur.sensory.muted && cur.sensory.acousticEngine !== 'off' && cur.sensory.volume > 0);
-        if (!deps.audioBridge.isEnabled?.() && !deps.audioBridge.isPetEnabled?.() && !audioNeedsMirror) {
+        if (!deps.audioBridge.isEnabled?.() && !cur?.desktopPet?.enabled && !audioNeedsMirror) {
           deps.audioBridge.close?.();
         }
         deps.onTick();
@@ -73,6 +76,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   }
 
   const timer = setInterval(() => {
+    if (deps.isClosing?.()) return;
     const { telemetry, accounts, sync: syncCfg, sensory, desktopPet } = deps.settings.getConfig();
     if (telemetry.enabled) {
       try {
@@ -85,7 +89,8 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
 
     const refreshQuota = telemetry.enabled || accounts.autoSwitchEnabled;
     const previousQuotaTime = refreshQuota ? deps.quotaService.getLatest()?.fetchedAt : undefined;
-    if (refreshQuota) {
+    if (refreshQuota && !quotaInFlight) {
+      quotaInFlight = true;
       void deps.quotaService
         .refreshIfNeeded()
         .then((snap) => {
@@ -118,7 +123,10 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
             }
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          deps.diagnostics?.record('warn', 'daemon', 'QUOTA_REFRESH_ERROR', err instanceof Error ? err.message : String(err));
+        })
+        .finally(() => { quotaInFlight = false; });
     }
 
     if (telemetry.enabled && telemetry.trackSafetyLogs) {
@@ -127,20 +135,29 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
     if (telemetry.enabled && deps.fxCache?.isStale()) {
       void deps.fxCache.refresh().catch(() => {});
     }
-    if (telemetry.enabled && telemetry.marketTickerEnabled && deps.marketBridge) {
+    if (telemetry.enabled && telemetry.marketTickerEnabled && deps.marketBridge && !marketInFlight) {
+      marketInFlight = true;
       const prevMarketAt = deps.marketBridge.getLatest(telemetry).updatedAt;
       void deps.marketBridge
         .refreshIfNeeded(false, telemetry)
         .then((m) => { if (!deps.isClosing?.() && m.updatedAt !== prevMarketAt) deps.onTick(); })
-        .catch(() => {});
+        .catch((err) => {
+          deps.diagnostics?.record('warn', 'daemon', 'MARKET_REFRESH_ERROR', err instanceof Error ? err.message : String(err));
+        })
+        .finally(() => { marketInFlight = false; });
     }
     if (deps.onUsageSync && syncCfg.usageSyncEnabled && syncCfg.usageSyncTarget && Date.now() - lastUsageSyncAtMs >= 300_000) {
-      lastUsageSyncAtMs = Date.now();
-      try { deps.onUsageSync(); } catch {}
+      try {
+        deps.onUsageSync();
+        lastUsageSyncAtMs = Date.now();
+      } catch (err) {
+        deps.diagnostics?.record('warn', 'daemon', 'USAGE_SYNC_ERROR', err instanceof Error ? err.message : String(err));
+      }
     }
     const audioNeedsMirror = Boolean(sensory?.autoMuteOnMirror && !sensory.muted && sensory.acousticEngine !== 'off' && sensory.volume > 0);
     const petNeedsMirror = Boolean(desktopPet?.enabled && desktopPet?.autoHideOnMirror);
-    if (deps.audioBridge.isAvailable() && (audioNeedsMirror || petNeedsMirror)) {
+    if (deps.audioBridge.isAvailable() && (audioNeedsMirror || petNeedsMirror) && !mirrorInFlight) {
+      mirrorInFlight = true;
       void deps.audioBridge
         .queryScreenMirrorStatus()
         .then(() => {
@@ -153,7 +170,8 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         })
         .catch((err) => {
           deps.diagnostics?.record('warn', 'audio', 'MIRROR_CHECK_ERROR', err instanceof Error ? err.message : String(err));
-        });
+        })
+        .finally(() => { mirrorInFlight = false; });
     }
     deps.onTick();
   }, 15_000);
@@ -175,10 +193,10 @@ export function scheduleInitialTelemetryScan(deps: {
     } catch (err) {
       deps.diagnostics.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
     }
-    void deps.quotaService.refreshIfNeeded().then(() => { deps.onDiff(); deps.onStage(); }).catch(() => {});
-    if (deps.fxCache.isStale()) void deps.fxCache.refresh().then(() => deps.onDiff()).catch(() => {});
+    void deps.quotaService.refreshIfNeeded().then(() => { if (!deps.isClosing()) { deps.onDiff(); deps.onStage(); } }).catch(() => {});
+    if (deps.fxCache.isStale()) void deps.fxCache.refresh().then(() => { if (!deps.isClosing()) deps.onDiff(); }).catch(() => {});
     if (telemetry.marketTickerEnabled) {
-      void deps.marketBridge.refreshIfNeeded().then(() => { deps.onDiff(); deps.onStage(); }).catch(() => {});
+      void deps.marketBridge.refreshIfNeeded().then(() => { if (!deps.isClosing()) { deps.onDiff(); deps.onStage(); } }).catch(() => {});
     }
     deps.onDiff();
     deps.onStage();
@@ -195,7 +213,9 @@ export function startDaemonMaintenanceLoop(deps: {
 }): ReturnType<typeof setInterval> {
   const timer = setInterval(() => {
     if (deps.isClosing()) return;
-    try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch {}
+    try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch (err) {
+      deps.diagnostics.record('warn', 'daemon', 'DB_MAINTENANCE_ERROR', err instanceof Error ? err.message : String(err));
+    }
     const diskVer = readInstalledPluginVersion(deps.env);
     const updateStatus = deps.updateService.getState().updateStatus ?? 'idle';
     if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && !ACTIVE_UPDATE_PHASES.has(updateStatus)) {

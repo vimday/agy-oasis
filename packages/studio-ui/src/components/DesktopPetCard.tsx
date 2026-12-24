@@ -4,7 +4,6 @@ import type { DesktopPetAnchor, DesktopPetConfig, DesktopPetSize } from '@agy-oa
 import {
   VECTOR_COMPANION_IDS,
   VECTOR_COMPANION_META,
-  getVectorCompanionChime,
   getVectorCompanionComboQuip,
   getVectorCompanionEmote,
   getVectorCompanionQuip,
@@ -17,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget } from '../studio-context.js';
 import type { EntityMode, StudioSnapshot } from '../types.js';
+import { playPreviewChime, suspendPreviewAudio, useResolvedPetArt } from './pet-card-helpers.js';
 
 export interface DesktopPetCardProps {
   snapshot: StudioSnapshot;
@@ -81,31 +81,6 @@ function moodLabel(mood: VectorCompanionMood, locale: string, t: TranslatorFn): 
   return mood === 'reading' ? (READING_LABELS[locale] ?? 'Reading') : (SLEEP_LABELS[locale] ?? 'Sleep');
 }
 
-let previewAudioCtx: AudioContext | null = null;
-function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: number): void {
-  if (typeof window === 'undefined') return;
-  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return;
-  try {
-    previewAudioCtx ??= new Ctx();
-    if (previewAudioCtx.state === 'suspended') void previewAudioCtx.resume();
-    const t0 = previewAudioCtx.currentTime + 0.01;
-    const vol = Math.max(0.03, Math.min(0.14, volume * 0.16));
-    for (const n of getVectorCompanionChime(id, combo)) {
-      const osc = previewAudioCtx.createOscillator(), g = previewAudioCtx.createGain();
-      const start = t0 + (n.delayMs ?? 0) / 1000, dur = (n.durationMs ?? 240) / 1000;
-      osc.type = id === 'joi' ? 'sine' : 'triangle';
-      osc.frequency.value = 440 * Math.pow(2, (n.midi - 69) / 12);
-      g.gain.setValueAtTime(0.0001, start);
-      g.gain.exponentialRampToValueAtTime(vol * (n.vel ?? 0.5), start + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-      osc.connect(g); g.connect(previewAudioCtx.destination);
-      osc.start(start); osc.stop(start + dur + 0.02);
-    }
-    setTimeout(() => { if (previewAudioCtx?.state === 'running') void previewAudioCtx.suspend().catch(() => {}); }, 650);
-  } catch {}
-}
-
 function CompanionVisual({ id, mood, isDark, size, artUri, phase = 0 }: {
   id: VectorCompanionId; mood: VectorCompanionMood; isDark: boolean; size: number; artUri?: string; phase?: number;
 }) {
@@ -149,17 +124,15 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   useEffect(() => () => {
     if (hopTimerRef.current) clearTimeout(hopTimerRef.current);
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    suspendPreviewAudio();
   }, []);
   useEffect(() => { if (available && pet.enabled) setOptionsOpen(true); }, [available, pet.enabled]);
 
   const activeMeta = VECTOR_COMPANION_META[character];
   const displayMood: VectorCompanionMood = pokeFlash ? 'complete' : previewMood;
-  const petArt = snapshot.desktopPetArt;
-  const roster = useMemo(
-    () => VECTOR_COMPANION_IDS.map((id) => ({ id, meta: VECTOR_COMPANION_META[id] })),
-    [],
-  );
-  const isCombo = tapCount > 0 && tapCount % 5 === 0;
+  const petArt = useResolvedPetArt(snapshot.desktopPetArt);
+  const roster = useMemo(() => VECTOR_COMPANION_IDS.map((id) => ({ id, meta: VECTOR_COMPANION_META[id] })), []);
+  const isCombo = tapCount > 0 && tapCount % 3 === 0;
   const quip = isCombo
     ? getVectorCompanionComboQuip(character, locale)
     : getVectorCompanionQuip(character, pokeFlash ? 'poke' : previewMood, locale, tapCount);
@@ -170,7 +143,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
 
   const handlePoke = () => {
     const nextTap = tapCount + 1;
-    const combo = nextTap % 5 === 0;
+    const combo = nextTap % 3 === 0;
     setTapCount(nextTap);
     setHopping(false);
     setPokeFlash(true);
@@ -220,7 +193,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
         <button ref={focusRef} type="button" class="oasis-pet-specimen" data-hop={hopping ? character : '0'}
           data-mood={displayMood} aria-label={`${t(CHAR_KEYS[character])} · ${quip}`} onClick={handlePoke}>
           {hopping && <span key={tapCount} class="oasis-pet-emote" aria-hidden="true">{getVectorCompanionEmote(character)}</span>}
-          <CompanionVisual id={character} mood={displayMood} isDark={isDark} size={78} artUri={petArt?.[character]} phase={tapCount} />
+          <CompanionVisual id={character} mood={displayMood} isDark={isDark} size={78} artUri={petArt?.[character]} phase={displayMood === 'working' || displayMood === 'reading' ? tapCount : 0} />
           <span class="oasis-pet-plinth" aria-hidden="true" />
         </button>
         <div class="oasis-pet-moods" role="group" aria-label={t('oasis.mode.details')}>

@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import {
   ColdStartCircuitBreaker,
   isRemoteSshEnvironment,
@@ -123,6 +124,52 @@ export function detectHostProcessInfo(
   return { ageSec: null };
 }
 
+const execFileAsync = promisify(execFile);
+
+export async function detectHostProcessInfoAsync(
+  platform: NodeJS.Platform = process.platform,
+): Promise<HostProcessInfo> {
+  const run = async (file: string, args: readonly string[], timeout: number, windowsHide = false): Promise<string> => {
+    const { stdout } = await execFileAsync(file, [...args], { encoding: 'utf8', timeout, windowsHide });
+    return stdout;
+  };
+  try {
+    if (platform === 'darwin') {
+      const out = await run('/bin/ps', ['-ax', '-o', 'pid=,etime=,comm='], 1500);
+      for (const cand of selectMacosHostCandidates(out)) {
+        let args = '';
+        try { args = await run('/bin/ps', ['-p', cand.pid, '-o', 'args='], 1500); } catch { continue; }
+        if (args.includes('--type=')) continue;
+        return { appPath: cand.appPath, ageSec: cand.ageSec, hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(args) };
+      }
+      return { ageSec: null };
+    }
+    if (platform === 'linux') {
+      const out = await run('ps', ['-eo', 'etime=,args='], 1500);
+      let best: HostProcessInfo | null = null;
+      for (const line of out.split(/\r?\n/)) {
+        const m = line.trim().match(/^(\S+)\s+(\S+)(?:\s+(.*))?$/);
+        if (!m || !/(?:^|\/)antigravity$/i.test(m[2]!) || (m[3] ?? '').includes('--type=')) continue;
+        const ageSec = parsePosixEtimeSec(m[1]!);
+        if (ageSec === null) continue;
+        if (!best || best.ageSec === null || ageSec < best.ageSec) {
+          best = { appPath: m[2]!, ageSec, hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(m[3] ?? '') };
+        }
+      }
+      return best ?? { ageSec: null };
+    }
+    if (platform === 'win32') {
+      const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | Sort-Object CreationDate -Descending | Select-Object -First 1 | ForEach-Object { $age=[int]((Get-Date)-$_.CreationDate).TotalSeconds; \"$age|$($_.ExecutablePath)|$($_.CommandLine)\" }";
+      const out = (await run('powershell.exe', ['-NoProfile', '-Command', script], 2500, true)).trim();
+      if (!out) return { ageSec: null };
+      const [rawAge, rawExe, ...rest] = out.split('|');
+      const age = Number.parseInt(rawAge ?? '', 10);
+      return { appPath: rawExe?.trim() || undefined, ageSec: Number.isFinite(age) && age >= 0 ? age : null, hasDebugArg: HAS_DEBUG_PORT_ARG_RE.test(rest.join('|')) };
+    }
+  } catch {}
+  return { ageSec: null };
+}
+
 export function detectMacosHostProcessInfo(): HostProcessInfo {
   return process.platform === 'darwin' ? detectHostProcessInfo('darwin') : { ageSec: null };
 }
@@ -155,7 +202,7 @@ export function scheduleHostColdStartBootstrap(opts: {
   diagnostics: DiagnosticsRing;
   isClosing: () => boolean;
   delayMs?: number;
-  detectHostFn?: () => HostProcessInfo;
+  detectHostFn?: () => HostProcessInfo | Promise<HostProcessInfo>;
   relaunchFn?: typeof scheduleRelaunch;
 }): ReturnType<typeof setTimeout> | null {
   if (opts.env.AGY_OASIS_NO_AUTO_RELAUNCH === '1' || isRemoteSshEnvironment(opts.env)) return null;
@@ -174,7 +221,8 @@ export function scheduleHostColdStartBootstrap(opts: {
         return;
       }
 
-      const hostInfo = (opts.detectHostFn ?? detectHostProcessInfo)();
+      const hostInfo = opts.detectHostFn ? await opts.detectHostFn() : await detectHostProcessInfoAsync();
+      if (opts.isClosing()) return;
       if (hostInfo.hasDebugArg && proxyReady) {
         opts.diagnostics.record('info', 'daemon', 'HOST_CDP_PENDING', 'Host already launched with CDP flag; waiting for DevTools attach');
         return;
@@ -213,8 +261,10 @@ export function scheduleHostColdStartBootstrap(opts: {
           ? `Promoted cold-start host (${hostInfo.ageSec}s) with CDP${proxyUrl ? ' + proxy' : ''}`
           : `Auto-bootstrap skipped: ${res.reason}`,
       );
-    })().catch(() => {
-      if (!opts.isClosing()) opts.diagnostics.record('warn', 'daemon', 'HOST_BOOTSTRAP_FAILED', 'Automatic relaunch unavailable');
+    })().catch((err) => {
+      if (!opts.isClosing()) {
+        opts.diagnostics.record('warn', 'daemon', 'HOST_BOOTSTRAP_FAILED', err instanceof Error ? err.message : 'Automatic relaunch unavailable');
+      }
     });
   }, opts.delayMs ?? BOOTSTRAP_GRACE_MS);
   timer.unref?.();

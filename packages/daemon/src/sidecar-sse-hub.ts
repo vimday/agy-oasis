@@ -3,7 +3,7 @@ import type { DiagnosticLevel } from '@agy-oasis/protocol';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 
 const MAX_SSE_CLIENTS = 32;
-const MAX_BACKPRESSURE_BYTES = 262_144;
+const MAX_BACKPRESSURE_BYTES = 1_048_576;
 const HEARTBEAT_MS = 20_000;
 const DIFF_COALESCE_MS = 120;
 
@@ -146,7 +146,7 @@ export class SidecarSseHub {
   private writeSafe(client: ServerResponse, chunk: string): void {
     if (client.writableEnded || client.destroyed || client.writableLength > MAX_BACKPRESSURE_BYTES) {
       if (client.writableLength > MAX_BACKPRESSURE_BYTES) {
-        this.onDiagnostic?.('warn', 'SSE_BACKPRESSURE_DROP', 'Dropped lagging SSE client exceeding 256 KiB buffer');
+        this.onDiagnostic?.('warn', 'SSE_BACKPRESSURE_DROP', 'Dropped lagging SSE client exceeding 1 MiB buffer');
       }
       this.dropClient(client);
       return;

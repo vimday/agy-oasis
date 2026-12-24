@@ -224,26 +224,35 @@ function stageNativeBinaries() {
   return copied;
 }
 
-/** Minifies static (no `${`) CSS template literals inside `packages/studio-ui/src/styles*.ts`. */
+/** Minifies static (no `${`) CSS template literals across browser UI CSS modules. */
 function createStaticCssMinifyPlugin() {
-  const STATIC_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]+\s*=\s*)`([^`\\]*)`/g;
+  const STATIC_CSS_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*(?:CSS|STYLES?)[A-Z0-9_]*\s*=\s*)`([^`\\]*)`/g;
   return {
     name: 'agy-oasis-minify-static-css',
     setup(build) {
-      build.onLoad({ filter: /[\\/]packages[\\/]studio-ui[\\/]src[\\/]styles[^\\/]*\.ts$/ }, async (a) => {
+      build.onLoad({ filter: /[\\/]packages[\\/](?:studio-ui|stage-ui|sensory-engine|theme-engine)[\\/]src[\\/].*\.(?:ts|tsx)$/ }, async (a) => {
         const src = fs.readFileSync(a.path, 'utf8');
-        if (src.includes('${')) return undefined;
+        if (!src.includes('`')) return undefined;
         let changed = false;
         let out = '';
         let lastIndex = 0;
-        for (const m of src.matchAll(STATIC_TPL_RE)) {
+        for (const m of src.matchAll(STATIC_CSS_TPL_RE)) {
+          if (m[2].includes('${')) {
+            const compacted = m[2].replace(/\/\*[\s\S]*?\*\//g, '').replace(/[ \t]*\r?\n[ \t]*/g, '\n').replace(/\n+/g, '\n').trim();
+            if (compacted.length < m[2].length) {
+              out += src.slice(lastIndex, m.index) + m[1] + '`' + compacted + '`';
+              lastIndex = m.index + m[0].length;
+              changed = true;
+            }
+            continue;
+          }
           const { code } = await esbuild.transform(m[2], { loader: 'css', minify: true, target: ['chrome126'] });
           out += src.slice(lastIndex, m.index) + m[1] + JSON.stringify(code.trim());
           lastIndex = m.index + m[0].length;
           changed = true;
         }
         if (!changed) return undefined;
-        return { contents: out + src.slice(lastIndex), loader: 'ts', resolveDir: path.dirname(a.path) };
+        return { contents: out + src.slice(lastIndex), loader: a.path.endsWith('.tsx') ? 'tsx' : 'ts', resolveDir: path.dirname(a.path) };
       });
     },
   };

@@ -274,7 +274,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     token, desiredPort, baseDir, studioBundlePath: opts.studioBundlePath, preloadJs,
     settings, htmlJail, getHostAppearance: () => hostAppearance, officeHandler,
     routeContext: {
-      env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver, marketBridge,
+      env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver, marketBridge, baseDir,
       toolExecutor, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
@@ -309,7 +309,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
         markHostBootstrapReady({ paths, settings, env, cdpReady: true });
         scheduleBroadcastStage('attach');
       },
-      onTargetDetached: (id) => { hubActiveCascades.delete(id); },
+      onTargetDetached: (id) => {
+        hubActiveCascades.delete(id);
+        if (targetManager && targetManager.getAttachedHubIds().length === 0) { hostAppearance = null; hostAppearanceKey = ''; }
+      },
     });
     if (opts.enableAutoBootstrap ?? hostAutoRelaunchEnabled(env, settings.getConfig().updates.autoRelaunchHost)) {
       bootstrapTimer = scheduleHostColdStartBootstrap({

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { loadWorkspaceModule, makeTempDir, rmTempDir } from './_helpers.mjs';
@@ -76,10 +77,11 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       assert.ok(layers.frontUri.startsWith('data:image/svg+xml;charset=utf-8,'));
     }
     const bundledArt = petAssetsMod.loadDesktopPetArtUris(path.join(process.cwd(), 'packages/daemon/src'));
-    assert.ok(bundledArt.pup?.startsWith('data:image/png;base64,'));
-    assert.ok(bundledArt.golden?.startsWith('data:image/png;base64,'));
-    assert.ok(bundledArt.joi?.startsWith('data:image/png;base64,'));
-    assert.ok(bundledArt.rocky?.startsWith('data:image/png;base64,'));
+    const bundledUrls = petAssetsMod.loadDesktopPetArtUrls(path.join(process.cwd(), 'packages/daemon/src'));
+    for (const id of ['pup', 'golden', 'rocky', 'joi']) {
+      assert.ok(bundledArt[id]?.startsWith('data:image/png;base64,'), `${id} bundled data URI`);
+      assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}\\.png\\?v=[0-9a-f]{12}$`), `${id} versioned URL`);
+    }
   });
 
   it('syncs live Antigravity states to desktop pet with dedupe, rising-edge bursts, and reverse action persistence', async (t) => {
@@ -319,9 +321,10 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(playedNotes[0].notes.length, 4);
     assert.equal(playedNotes[0].opts?.allowWhenAudioDisabled, true);
 
-    // 4. Vector companions: CSS exempts data-vector from horizontal flip & double shadow; chimes & combo quips unique per character
+    // 4. Vector companions: CSS exempts data-vector from horizontal flip, double shadow, and raster filter; chimes & combo quips unique per character
     assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-facing\{transform:none\}/);
     assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-visual::after\{display:none\}/);
+    assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-sprite\{image-rendering:auto;filter:none\}/);
     const pupChime = sensory.getVectorCompanionChime('pup', false).map((n) => n.midi);
     const rockyChime = sensory.getVectorCompanionChime('rocky', false).map((n) => n.midi);
     const joiChime = sensory.getVectorCompanionChime('joi', false).map((n) => n.midi);
@@ -329,5 +332,62 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.notDeepEqual(rockyChime, joiChime);
     assert.ok(sensory.getVectorCompanionComboQuip('rocky', 'zh-CN').includes('碰拳'));
     assert.ok(sensory.getVectorCompanionComboQuip('joi', 'en').includes('✦'));
+  });
+
+  it('serves immutable cached /pet-art/:id.png with ETag 304, /api/pet-art fallback, and rejects NaN / invalid preset in routes', async (t) => {
+    const tmp = makeTempDir('oasis-pet-http-');
+    t.after(() => rmTempDir(tmp));
+    const petArtDir = path.join(tmp, 'oasis', 'pet-art');
+    fs.mkdirSync(petArtDir, { recursive: true });
+    for (const id of ['pup', 'golden', 'rocky', 'joi']) {
+      fs.copyFileSync(path.join(process.cwd(), 'plugin', 'assets', 'pet', `${id}.png`), path.join(petArtDir, `${id}.png`));
+    }
+    const env = { ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis'), AGY_OASIS_SKIP_QUOTA_EXEC: '1' };
+    const tok = 'pet-http-test-token-1234';
+    const running = await daemon.startSidecarDaemon({
+      port: 0, token: tok, env, enableCdp: false, enableUdp: false,
+      enableTelemetryScan: false, enableBackgroundTimers: false,
+    });
+    t.after(() => running.close());
+    const base = `http://127.0.0.1:${running.info.port}`;
+    const snapRes = await fetch(`${base}/api/snapshot`, { headers: { 'X-Sidecar-Token': tok } });
+    assert.equal(snapRes.status, 200);
+    const snap = await snapRes.json();
+    assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\.png\?v=[0-9a-f]{12}$/);
+
+    // Public versioned PNG asset returns image/png + immutable cache + ETag 304
+    const pngRes = await fetch(`${base}${snap.desktopPetArt.joi}`);
+    assert.equal(pngRes.status, 200);
+    assert.equal(pngRes.headers.get('content-type'), 'image/png');
+    assert.match(pngRes.headers.get('cache-control') ?? '', /immutable/);
+    const etag = pngRes.headers.get('etag');
+    assert.ok(etag);
+    const buf = Buffer.from(await pngRes.arrayBuffer());
+    assert.equal(buf[0], 0x89); assert.equal(buf[1], 0x50); assert.equal(buf[2], 0x4e); assert.equal(buf[3], 0x47);
+    const res304 = await fetch(`${base}${snap.desktopPetArt.joi}`, { headers: { 'If-None-Match': etag } });
+    assert.equal(res304.status, 304);
+
+    // Authenticated /api/pet-art returns inline data URIs for sandboxed blob:/plugin: origins
+    const artRes = await fetch(`${base}/api/pet-art`, { headers: { 'X-Sidecar-Token': tok } });
+    assert.equal(artRes.status, 200);
+    const artJson = await artRes.json();
+    assert.ok(artJson.uris?.pup?.startsWith('data:image/png;base64,'));
+    assert.ok(artJson.uris?.golden?.startsWith('data:image/png;base64,'));
+    assert.ok(artJson.uris?.joi?.startsWith('data:image/png;base64,'));
+
+    // Hardened routes reject invalid preset with clean 400 and strip prototype pollution keys
+    const badPreset = await fetch(`${base}/api/theme`, {
+      method: 'POST',
+      headers: { 'X-Sidecar-Token': tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preset: 'not-a-preset' }),
+    });
+    assert.equal(badPreset.status, 400);
+    const protoTry = await fetch(`${base}/api/settings`, {
+      method: 'POST',
+      headers: { 'X-Sidecar-Token': tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ configPatch: { __proto__: { polluted: true } } }),
+    });
+    assert.equal(protoTry.status, 200);
+    assert.equal(({}).polluted, undefined);
   });
 });

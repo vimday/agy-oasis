@@ -12,6 +12,7 @@ import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { MarketBridge } from './market-bridge.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
+import { loadDesktopPetArtUris } from './pet-assets.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
 import {
   parseProxyBodyInput,
@@ -46,6 +47,7 @@ export interface SidecarRouteContext {
   getDiagnosticsGauges?: () => Record<string, number>;
   getServerInfo?: () => ServerInfo | null;
   getWorkspaceRoots?: () => string[];
+  baseDir?: string;
   startedAtMs?: number;
   onProxyUpdated?: () => void;
   setHasProxyPassword?: (has: boolean) => void;
@@ -80,6 +82,7 @@ export function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): P
       if (total > maxBytes) {
         settled = true;
         chunks.length = 0;
+        req.resume();
         reject(Object.assign(new Error('Request body too large'), { status: 413 }));
         return;
       }
@@ -94,6 +97,12 @@ export function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): P
         const parsed = JSON.parse(raw) as unknown;
         resolve(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {});
       } catch { reject(Object.assign(new Error('Invalid JSON payload'), { status: 400 })); }
+    });
+    req.on('close', () => {
+      if (settled || req.complete) return;
+      settled = true;
+      chunks.length = 0;
+      reject(Object.assign(new Error('Client disconnected'), { status: 499 }));
     });
     req.on('error', (err) => {
       if (settled) return;
@@ -124,6 +133,12 @@ export async function handleAuthenticatedRoute(
 
   if (req.method === 'GET' && url.pathname === '/api/snapshot') {
     sendJson(res, 200, ctx.buildSnapshot());
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/pet-art') {
+    const uris = ctx.baseDir ? loadDesktopPetArtUris(ctx.baseDir, ctx.paths) : {};
+    sendJson(res, 200, { ok: true, uris });
     return;
   }
 

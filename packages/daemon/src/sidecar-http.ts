@@ -100,6 +100,9 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
       if (
         servePublicStudioAsset(req.method, url.pathname, res, {
           baseDir: deps.baseDir,
+          paths: deps.routeContext.paths,
+          req,
+          searchParams: url.searchParams,
           studioBundlePath: deps.studioBundlePath,
           preloadJs: deps.preloadJs,
           language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),

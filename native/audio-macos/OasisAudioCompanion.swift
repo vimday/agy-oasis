@@ -289,10 +289,14 @@ private func dispatchNativeNotification(title: String, body: String, sound: Stri
         }
         proc.standardOutput = FileHandle.nullDevice
         proc.standardError = FileHandle.nullDevice
-        try? proc.run()
-        let deadline = Date().addingTimeInterval(2.0)
-        while proc.isRunning && Date() < deadline { usleep(20_000) }
-        if proc.isRunning { proc.terminate() }
+        let done = DispatchSemaphore(value: 0)
+        proc.terminationHandler = { _ in done.signal() }
+        if (try? proc.run()) != nil {
+            if done.wait(timeout: .now() + .seconds(2)) == .timedOut, proc.isRunning {
+                proc.terminate()
+                proc.waitUntilExit()
+            }
+        }
     }
 }
 
@@ -320,31 +324,33 @@ private final class RelayPillCanvas: NSView {
 
     required init?(coder: NSCoder) { super.init(coder: coder); wantsLayer = true }
     override var isOpaque: Bool { false }
+    override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); if state.visible { commitFrame() } }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); if state.visible { commitFrame() } }
 
     func releaseSurface() { bitmapCtx = nil; bitmapPxW = 0; bitmapPxH = 0; layer?.contents = nil }
 
     private func moodColor(_ mood: String) -> NSColor {
         switch mood.lowercased() {
-        case "working", "thinking": return NSColor(calibratedRed: 0.54, green: 0.49, blue: 0.96, alpha: 1)
-        case "awaiting", "waiting": return NSColor(calibratedRed: 0.95, green: 0.72, blue: 0.28, alpha: 1)
-        case "happy", "done":       return NSColor(calibratedRed: 0.30, green: 0.78, blue: 0.56, alpha: 1)
-        case "error", "alert":      return NSColor(calibratedRed: 0.94, green: 0.37, blue: 0.37, alpha: 1)
-        case "sleep", "zen":        return NSColor(calibratedRed: 0.58, green: 0.64, blue: 0.72, alpha: 0.85)
-        default:                    return NSColor(calibratedRed: 0.42, green: 0.76, blue: 0.66, alpha: 1)
+        case "working", "thinking": return NSColor(srgbRed: 0.54, green: 0.49, blue: 0.96, alpha: 1)
+        case "awaiting", "waiting": return NSColor(srgbRed: 0.95, green: 0.72, blue: 0.28, alpha: 1)
+        case "happy", "done":       return NSColor(srgbRed: 0.30, green: 0.78, blue: 0.56, alpha: 1)
+        case "error", "alert":      return NSColor(srgbRed: 0.94, green: 0.37, blue: 0.37, alpha: 1)
+        case "sleep", "zen":        return NSColor(srgbRed: 0.58, green: 0.64, blue: 0.72, alpha: 0.85)
+        default:                    return NSColor(srgbRed: 0.42, green: 0.76, blue: 0.66, alpha: 1)
         }
     }
 
     func commitFrame() {
         guard bounds.width >= 4, bounds.height >= 4 else { return }
         autoreleasepool {
-            let scale = min(2.0, max(1.0, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0))
+            let scale = min(3.0, max(1.0, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0))
             let pxW = max(2, Int(ceil(bounds.width * scale)))
             let pxH = max(2, Int(ceil(bounds.height * scale)))
             if bitmapCtx == nil || bitmapPxW != pxW || bitmapPxH != pxH {
-                let bi = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+                let bi = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
                 bitmapCtx = CGContext(
                     data: nil, width: pxW, height: pxH, bitsPerComponent: 8,
-                    bytesPerRow: pxW * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bi.rawValue
+                    bytesPerRow: pxW * 4, space: petRgbSpace, bitmapInfo: bi.rawValue
                 )
                 bitmapPxW = pxW; bitmapPxH = pxH
             }
@@ -354,11 +360,11 @@ private final class RelayPillCanvas: NSView {
 
             let pillRect = bounds.insetBy(dx: 1.5, dy: 1.5)
             let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let bg = isDark ? NSColor(calibratedRed: 0.09, green: 0.09, blue: 0.11, alpha: 0.92)
-                            : NSColor(calibratedRed: 0.97, green: 0.97, blue: 0.96, alpha: 0.95)
-            let border = isDark ? NSColor(calibratedWhite: 1, alpha: 0.14) : NSColor(calibratedWhite: 0, alpha: 0.12)
-            let fg = isDark ? NSColor(calibratedRed: 0.94, green: 0.94, blue: 0.92, alpha: 1)
-                            : NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.13, alpha: 1)
+            let bg = isDark ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: 0.92)
+                            : NSColor(srgbRed: 0.97, green: 0.97, blue: 0.96, alpha: 0.95)
+            let border = isDark ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.14) : NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.12)
+            let fg = isDark ? NSColor(srgbRed: 0.94, green: 0.94, blue: 0.92, alpha: 1)
+                            : NSColor(srgbRed: 0.12, green: 0.12, blue: 0.13, alpha: 1)
             let dot = moodColor(state.mood)
 
             NSGraphicsContext.saveGraphicsState()
@@ -560,10 +566,13 @@ private func shutdownCompanion(udsServer: UnixCommandServer?) {
         OasisRelayPanel.shared.hideAndRelease()
         OasisDesktopPetPanel.shared.hideAndRelease()
     } else {
-        DispatchQueue.main.sync {
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async {
             OasisRelayPanel.shared.hideAndRelease()
             OasisDesktopPetPanel.shared.hideAndRelease()
+            done.signal()
         }
+        _ = done.wait(timeout: .now() + .milliseconds(350))
     }
     exit(0)
 }
@@ -593,12 +602,12 @@ private func handleCommandLine(_ line: Data, udsServer: UnixCommandServer?) -> [
         if let rows = obj["notes"] as? [[Any]] {
             for row in rows {
                 let fields = row.prefix(4)
-                let ints = fields.compactMap { ($0 as? Double).flatMap { Int(exactly: $0.rounded()) } }
+                let ints = fields.compactMap { DesktopPetState.parseFiniteDouble($0).flatMap { Int(exactly: $0.rounded()) } }
                 if ints.count >= 2 && ints.count == fields.count { parsed.append(ints) }
                 if parsed.count == 16 { break }
             }
         }
-        NativePianoSampler.shared.playNotes(parsed, volume: (obj["volume"] as? Double).map { Float($0) })
+        NativePianoSampler.shared.playNotes(parsed, volume: DesktopPetState.parseFiniteDouble(obj["volume"]).map { Float($0) })
         // The wire protocol counts accepted notes, including silent chords.
         reply["scheduled"] = parsed.count
     case "stopAudio":
@@ -650,6 +659,7 @@ final class UnixCommandServer: @unchecked Sendable {
     private var listenFD: Int32 = -1
     private var acceptSource: DispatchSourceRead?
     private let queue = DispatchQueue(label: "io.agy.oasis.audio-uds", qos: .userInitiated)
+    private let clientSlots = DispatchSemaphore(value: 16)
 
     init(path: String) { self.path = path }
 
@@ -687,12 +697,23 @@ final class UnixCommandServer: @unchecked Sendable {
         return true
     }
 
-    func stop() { acceptSource?.cancel(); acceptSource = nil; listenFD = -1; _ = Darwin.unlink(path) }
+    func stop() {
+        queue.sync {
+            acceptSource?.cancel()
+            acceptSource = nil
+            listenFD = -1
+        }
+        _ = Darwin.unlink(path)
+    }
 
     private func acceptPending() {
         while true {
             let cfd = Darwin.accept(listenFD, nil, nil)
             if cfd < 0 { break }
+            guard clientSlots.wait(timeout: .now()) == .success else {
+                Darwin.close(cfd)
+                continue
+            }
             let cf = Darwin.fcntl(cfd, F_GETFL, 0)
             if cf >= 0 { _ = Darwin.fcntl(cfd, F_SETFL, cf & ~O_NONBLOCK) }
             var noSigPipe: Int32 = 1
@@ -700,7 +721,10 @@ final class UnixCommandServer: @unchecked Sendable {
             var rcvTimeout = timeval(tv_sec: 10, tv_usec: 0)
             _ = Darwin.setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, socklen_t(MemoryLayout<timeval>.size))
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                defer { Darwin.close(cfd) }
+                defer {
+                    Darwin.close(cfd)
+                    self?.clientSlots.signal()
+                }
                 guard let self else { return }
                 readLines(fd: cfd) { line in
                     writeAll(fd: cfd, data: encodeJSONLine(handleCommandLine(line, udsServer: self)))

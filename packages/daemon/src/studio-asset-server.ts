@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { OasisPaths } from '@agy-oasis/protocol';
+import { isDesktopPetCharacterId, loadDesktopPetArtAsset } from './pet-assets.js';
 
 const fileMtimeCache = new Map<string, { mtimeMs: number; content: string }>();
 const studioHtmlCache = new Map<string, { key: string; html: string }>();
@@ -28,6 +30,9 @@ export function servePublicStudioAsset(
   res: ServerResponse,
   opts: {
     baseDir: string;
+    paths?: Pick<OasisPaths, 'oasisHome'>;
+    req?: IncomingMessage;
+    searchParams?: URLSearchParams;
     studioBundlePath?: string;
     preloadJs: string;
     language: string;
@@ -39,6 +44,35 @@ export function servePublicStudioAsset(
     }) => string;
   },
 ): boolean {
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  const petMatch = /^\/pet-art\/([a-z]+)\.png$/.exec(pathname);
+  if (petMatch && isDesktopPetCharacterId(petMatch[1]!)) {
+    const asset = loadDesktopPetArtAsset(petMatch[1]!, opts.baseDir, opts.paths);
+    if (!asset) {
+      res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      res.end();
+      return true;
+    }
+    const etag = `"${asset.hash}"`;
+    const versioned = opts.searchParams?.get('v') === asset.hash;
+    const headers: Record<string, string> = {
+      'Content-Type': 'image/png',
+      ETag: etag,
+      'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'Referrer-Policy': 'no-referrer',
+    };
+    const inm = opts.req?.headers['if-none-match'];
+    if (typeof inm === 'string' && inm.split(',').some((tag) => tag.trim() === etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return true;
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': String(asset.buffer.length) });
+    res.end(method === 'HEAD' ? undefined : asset.buffer);
+    return true;
+  }
   if (method !== 'GET') return false;
   const assetHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   if (pathname === '/preload.js') {

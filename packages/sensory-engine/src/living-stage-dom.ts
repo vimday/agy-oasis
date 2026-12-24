@@ -82,7 +82,7 @@ export const LIVING_STAGE_CSS = `
 .oasis-ls-stage[data-pixelated="1"] .oasis-ls-sprite{image-rendering:pixelated;image-rendering:crisp-edges}
 .oasis-ls-actor[data-vector] .oasis-ls-facing{transform:none}
 .oasis-ls-actor[data-vector] .oasis-ls-visual::after{display:none}
-.oasis-ls-actor[data-vector] .oasis-ls-sprite{image-rendering:auto}
+.oasis-ls-actor[data-vector] .oasis-ls-sprite{image-rendering:auto;filter:none}
 .oasis-ls-actor:hover .oasis-ls-sprite{transform:scale(1.06,0.96) translateY(-1px)}
 .oasis-ls-crown{position:absolute;left:var(--ax,50%);top:var(--ay,10%);z-index:4;pointer-events:none;line-height:0;transform:translate(-50%,-76%) rotate(var(--arot,0deg))}
 .oasis-ls-crown[data-hidden="1"]{opacity:0}
@@ -172,7 +172,10 @@ export function renderActorContents(
   const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
   const colorSig = vectorId ? '' : `${s.accentHex}|${s.accentRgb?.join(',') ?? ''}`;
   const artUri = vectorId ? s.desktopPetArt?.[vectorId] : undefined;
-  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${s.orbMode ?? ''}|${Math.round(s.contextPct)}|${Math.round(gazeX * 10)}|${blinking ? 1 : 0}|${vectorId ? phase : 0}|${artUri ? artUri.length : 0}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
+  const artSig = artUri ? `${artUri.length}:${artUri.slice(-16)}` : '0';
+  const gazeSig = vectorId ? '' : `${Math.round(gazeX * 10)}|${blinking ? 1 : 0}`;
+  const phaseSig = vectorId && (effMood === 'working' || effMood === 'reading') ? phase : 0;
+  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${s.orbMode ?? ''}|${Math.round(s.contextPct)}|${gazeSig}|${phaseSig}|${artSig}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
 
   if (useMiniOrb && miniOrb) {
     if (miniOrb.canvas.parentElement === visualHost && actor.getAttribute('data-render-sig') === renderSig) return;
@@ -262,7 +265,12 @@ export function attachActorDragSession(stageEl: HTMLElement, actor: HTMLDivEleme
   let moved = false, lastPawAt = 0;
   const onMove = (e: PointerEvent) => {
     if (!moved && Math.abs(e.clientX - startX) < 5) return;
-    if (!moved) { moved = true; actor.setAttribute('data-dragging', '1'); cbs.onStart(); }
+    if (!moved) {
+      moved = true;
+      actor.setAttribute('data-dragging', '1');
+      try { actor.setPointerCapture?.(downEvent.pointerId); } catch {}
+      cbs.onStart();
+    }
     const rect = stageEl.getBoundingClientRect();
     if (rect.width <= 0) return;
     const xPct = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
@@ -272,6 +280,7 @@ export function attachActorDragSession(stageEl: HTMLElement, actor: HTMLDivEleme
     cbs.onMoveXPct(xPct, emitPaw);
   };
   const cleanup = () => {
+    try { if (actor.hasPointerCapture?.(downEvent.pointerId)) actor.releasePointerCapture?.(downEvent.pointerId); } catch {}
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
