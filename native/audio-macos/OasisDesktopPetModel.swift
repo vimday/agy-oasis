@@ -42,7 +42,7 @@ struct DesktopPetState: Equatable {
             s.character = ch
         }
         if let st = (obj["style"] as? String)?.lowercased(),
-           ["auto", "billboard", "rain", "noir", "domestic", "glitch", "royal", "knight", "holiday", "duo"].contains(st) {
+           ["auto", "billboard", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) {
             s.style = st
         }
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
@@ -125,14 +125,15 @@ struct DesktopPetState: Equatable {
         if character == "joi" {
             if mood == "sleep" { return "" }
             if mood == "error" { return "error" }
-            if ["billboard", "rain", "noir", "domestic", "glitch"].contains(style) {
+            if ["billboard", "rain", "noir", "domestic", "coat", "sync", "glitch"].contains(style) {
                 return style == "glitch" ? "error" : style
             }
             switch mood {
-            case "working", "waiting": return "rain"
-            case "reading":            return "noir"
-            case "happy":              return "domestic"
-            default:                   return "billboard"
+            case "working": return "rain"
+            case "waiting": return "coat"
+            case "reading": return "noir"
+            case "happy":   return "domestic"
+            default:        return "billboard"
             }
         }
         if character == "rocky" {
@@ -266,10 +267,12 @@ extension OasisDesktopPetPanel {
             let styles: [(id: String, title: String)] = [
                 ("auto", zh ? "自动换装 (跟随状态)" : "Auto (Mood-Synced)"),
                 ("billboard", zh ? "巨幕全息 (霓虹粉)" : "Billboard Hologram"),
-                ("rain", zh ? "雨夜透明雨衣" : "Raincoat (Rooftop)"),
+                ("rain", zh ? "雨夜透明黄雨衣" : "Clear PVC Raincoat"),
                 ("noir", zh ? "暗夜黑发旗袍" : "Noir Cheongsam"),
-                ("domestic", zh ? "1950s 暖金复古" : "1950s Domestic"),
-                ("glitch", zh ? "信号裂隙 (故障)" : "Emanator Glitch"),
+                ("domestic", zh ? "1950s 暖金复古" : "1950s Housewife"),
+                ("coat", zh ? "黑衣风衣 (旋翼车)" : "Spinner Black Coat"),
+                ("sync", zh ? "霓虹同频 (Bibi 酒吧)" : "Bibi's Hologram Sync"),
+                ("glitch", zh ? "信号裂隙 (冻结)" : "Emanator Freeze"),
             ]
             for st in styles {
                 let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
@@ -362,7 +365,7 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
-              ["auto", "billboard", "rain", "noir", "domestic", "glitch", "royal", "knight", "holiday", "duo"].contains(st) else { return }
+              ["auto", "billboard", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) else { return }
         let next = syncLockedState { $0.style = st }
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])

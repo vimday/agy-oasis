@@ -54,6 +54,8 @@ struct PetFXState {
     private(set) var nextCuriosityAt: CFAbsoluteTime = 0
     private(set) var surpriseHaloStartedAt: CFAbsoluteTime = 0
     private(set) var surpriseHaloUntil: CFAbsoluteTime = 0
+    private(set) var cameoPose: String? = nil
+    private(set) var cameoUntil: CFAbsoluteTime = 0
 
     var hoverX: Double = 0
     var hoverY: Double = 0
@@ -66,6 +68,8 @@ struct PetFXState {
         nextCuriosityAt = 0
         surpriseHaloStartedAt = 0
         surpriseHaloUntil = 0
+        cameoPose = nil
+        cameoUntil = 0
         hoverX = 0
         hoverY = 0
     }
@@ -75,8 +79,13 @@ struct PetFXState {
         hoverY = 0
     }
 
+    func activeCameoPose(now: CFAbsoluteTime) -> String? {
+        guard let p = cameoPose, now < cameoUntil else { return nil }
+        return p
+    }
+
     func hasActiveEffects(now: CFAbsoluteTime) -> Bool {
-        !particles.isEmpty || (curiosityKind != .none && now < curiosityStartedAt + curiosityDuration) || now < surpriseHaloUntil
+        !particles.isEmpty || (curiosityKind != .none && now < curiosityStartedAt + curiosityDuration) || now < surpriseHaloUntil || now < cameoUntil
     }
 
     func curiosityProgress(now: CFAbsoluteTime) -> Double {
@@ -161,15 +170,28 @@ struct PetFXState {
         ))
     }
 
+    private mutating func triggerCameo(character: String, now: CFAbsoluteTime, duration: CFAbsoluteTime = 1.35) {
+        let pool: [String]
+        if character == "joi" { pool = ["billboard", "rain", "noir", "domestic", "coat", "sync"] }
+        else if character == "pup" || character == "golden" { pool = ["royal", "knight", "holiday", "duo"] }
+        else { return }
+        cameoPose = pool[Int(nextUnit() * Double(pool.count)) % pool.count]
+        cameoUntil = now + duration
+    }
+
     mutating func spawnPokeBurst(character: String, streak: Int, now: CFAbsoluteTime) {
         let isRare = streak >= 6 || (streak >= 3 && streak % 3 == 0) || nextUnit() < 0.16
         let count = isRare ? 6 : 3
+        let oy = character == "joi" ? 48.0 : 22.0
         for _ in 0..<count {
-            spawnCharacterParticle(character: character, originX: 32.0, originY: 22.0, prism: isRare)
+            spawnCharacterParticle(character: character, originX: 32.0, originY: oy, prism: isRare)
         }
-        if isRare {
+        if isRare || character == "joi" {
             surpriseHaloStartedAt = now
             surpriseHaloUntil = now + 0.78
+        }
+        if streak >= 6 && (streak == 6 || streak == 10) {
+            triggerCameo(character: character, now: now, duration: 1.25)
         }
     }
 
@@ -196,12 +218,14 @@ struct PetFXState {
                     p.x += p.vx * dt
                     p.y += p.vy * dt
                     p.vx *= max(0.0, 1.0 - dt * 1.4)
-                    p.vy += (p.kind == .bokeh ? -4.0 : 12.0) * dt
+                    let grav = p.kind == .bokeh ? -5.0 : ((p.kind == .paw || p.kind == .heart) ? 18.0 : 12.0)
+                    p.vy += grav * dt
                     kept.append(p)
                 }
             }
             particles = kept
         }
+        if cameoPose != nil && now >= cameoUntil { cameoPose = nil }
 
         if curiosityKind != .none && now >= curiosityStartedAt + curiosityDuration {
             curiosityKind = .none
@@ -232,9 +256,10 @@ struct PetFXState {
             } else {
                 curiosityKind = .rareFlourish
                 curiosityDuration = 1.05
-                for _ in 0..<4 { spawnCharacterParticle(character: character, originX: 32.0, originY: 20.0, prism: true) }
+                for _ in 0..<4 { spawnCharacterParticle(character: character, originX: 32.0, originY: character == "joi" ? 46.0 : 20.0, prism: true) }
                 surpriseHaloStartedAt = now
                 surpriseHaloUntil = now + 0.78
+                triggerCameo(character: character, now: now, duration: 1.35)
             }
             nextCuriosityAt = now + randRange(5.5, 10.8)
         }
@@ -276,14 +301,30 @@ enum PetFXRenderer {
     static func drawBack(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
         let hp = snap.surpriseHaloProgress
         guard hp > 0.001 && hp < 0.999 else { return }
-        let radius = CGFloat(14.0 + hp * 16.0)
-        let alpha = CGFloat((1.0 - hp) * (isDark ? 0.62 : 0.48))
-        let col = snap.state.character == "rocky" ? rgba(251, 191, 36, alpha)
-            : (snap.state.character == "joi" ? rgba(244, 114, 182, alpha) : rgba(56, 189, 248, alpha))
         ctx.saveGState()
-        ctx.setStrokeColor(col)
-        ctx.setLineWidth(1.6 * CGFloat(1.0 - hp * 0.5))
-        ctx.strokeEllipse(in: CGRect(x: 32.0 - radius, y: 31.0 - radius, width: radius * 2.0, height: radius * 2.0))
+        if snap.state.character == "joi" {
+            for i in 0..<2 {
+                let p = max(0.0, min(1.0, hp - Double(i) * 0.15))
+                guard p > 0.01 else { continue }
+                let ryPos = CGFloat(52.0 - p * 20.0)
+                let rx = CGFloat(8.0 + p * 19.0)
+                let ry = CGFloat(2.0 + p * 3.6)
+                let a = CGFloat((1.0 - p) * (isDark ? 0.68 : 0.52))
+                ctx.setStrokeColor(i == 0 ? rgba(56, 189, 248, a) : rgba(244, 114, 182, a))
+                ctx.setLineWidth(1.35 * CGFloat(1.0 - p * 0.45))
+                ctx.strokeEllipse(in: CGRect(x: 32.0 - rx, y: ryPos - ry, width: rx * 2.0, height: ry * 2.0))
+            }
+            let fa = CGFloat(sin(hp * .pi) * (isDark ? 0.50 : 0.34))
+            ctx.setStrokeColor(rgba(186, 230, 253, fa)); ctx.setLineWidth(0.9)
+            ctx.beginPath(); ctx.move(to: CGPoint(x: 5.0, y: 31.0)); ctx.addLine(to: CGPoint(x: 59.0, y: 31.0)); ctx.strokePath()
+        } else {
+            let radius = CGFloat(14.0 + hp * 16.0)
+            let alpha = CGFloat((1.0 - hp) * (isDark ? 0.62 : 0.48))
+            let col = snap.state.character == "rocky" ? rgba(251, 191, 36, alpha) : rgba(56, 189, 248, alpha)
+            ctx.setStrokeColor(col)
+            ctx.setLineWidth(1.6 * CGFloat(1.0 - hp * 0.5))
+            ctx.strokeEllipse(in: CGRect(x: 32.0 - radius, y: 31.0 - radius, width: radius * 2.0, height: radius * 2.0))
+        }
         ctx.restoreGState()
     }
 

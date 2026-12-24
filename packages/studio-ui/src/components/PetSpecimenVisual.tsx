@@ -18,6 +18,7 @@ export interface PetSpecimenVisualProps {
   morphKey?: number;
   phase?: number;
   rosterClean?: boolean;
+  poseKey?: string;
   particles?: readonly PetFxParticle[];
   surpriseHalo?: boolean;
 }
@@ -25,7 +26,7 @@ export interface PetSpecimenVisualProps {
 export function PetSpecimenVisual({
   id, mood, isDark, size, artUri, prevArtUri,
   morph = 'none', morphKey = 0, phase = 0,
-  rosterClean = false, particles, surpriseHalo = false,
+  rosterClean = false, poseKey, particles, surpriseHalo = false,
 }: PetSpecimenVisualProps) {
   const skipJoiPuck = rosterClean && id === 'joi' && Boolean(artUri);
   const layers = useMemo(
@@ -48,9 +49,10 @@ export function PetSpecimenVisual({
 
   if (layers) {
     return (
-      <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-morph={morph}
+      <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
         style={{ width: `${size}px`, height: `${size}px` }}>
         {surpriseHalo && <span class="oasis-pet-prism-halo" aria-hidden="true" />}
+        {id === 'joi' && surpriseHalo && <span class="oasis-pet-ripple" aria-hidden="true" />}
         <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />
         {morph === 'scan' && prevArtUri && (
           <img key={`out-${morphKey}`} class="oasis-pet-layer photo morph-out" src={prevArtUri} alt="" width={size} height={size} draggable={false} />
@@ -60,6 +62,7 @@ export function PetSpecimenVisual({
             class={`oasis-pet-layer photo${morph !== 'none' ? ' morph-in' : ''}`}
             src={artUri} alt="" width={size} height={size} draggable={false} />
         )}
+        {id === 'joi' && mood !== 'sleep' && <span class="oasis-pet-holo-fx" aria-hidden="true" />}
         {morph === 'scan' && <span key={`beam-${morphKey}`} class="oasis-pet-scanbeam" aria-hidden="true" />}
         <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
         {particles && particles.length > 0 && (

@@ -1,4 +1,9 @@
-import type { VectorCompanionId, VectorCompanionMood } from '@agy-oasis/sensory-engine';
+import {
+  getStyleIdsForCompanion,
+  type DesktopPetStyleId,
+  type VectorCompanionId,
+  type VectorCompanionMood,
+} from '@agy-oasis/sensory-engine';
 import type { RefObject } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
@@ -16,9 +21,9 @@ export interface PetFxParticle {
 }
 
 const CHAR_GLYPHS: Readonly<Record<VectorCompanionId, readonly string[]>> = {
-  pup: ['♥', '✦', '🐾', '·'],
-  golden: ['★', '♥', '✦', '🐾'],
-  rocky: ['♪', '♬', '◆', '✦'],
+  pup: ['♥', '✦', '🐾', '🦴'],
+  golden: ['★', '♥', '🐾', '🌟'],
+  rocky: ['♪', '♬', '◆', '♫'],
   joi: ['✦', '◇', '✧', '·'],
 };
 
@@ -39,6 +44,7 @@ export function usePetLivingFx(opts: {
   const [particles, setParticles] = useState<readonly PetFxParticle[]>([]);
   const [curiosity, setCuriosity] = useState<PetCuriosityKind>('none');
   const [surpriseHalo, setSurpriseHalo] = useState(false);
+  const [cameoStyle, setCameoStyle] = useState<DesktopPetStyleId | null>(null);
   const seqRef = useRef(1);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const onBeatRef = useRef(onSpontaneousBeat);
@@ -85,14 +91,26 @@ export function usePetLivingFx(opts: {
     }, 980);
   }, [schedule]);
 
+  const flashCameo = useCallback((charId: VectorCompanionId, durationMs = 1350) => {
+    const styles = getStyleIdsForCompanion(charId).filter((s) => s !== 'auto' && s !== 'glitch');
+    if (styles.length === 0) return;
+    const pick = styles[Math.floor(Math.random() * styles.length)]!;
+    setCameoStyle(pick);
+    schedule(() => setCameoStyle(null), durationMs);
+  }, [schedule]);
+
   const triggerPokeFx = useCallback((streak: number) => {
     const isRare = streak >= 6 || streak % 3 === 0 || Math.random() < 0.16;
     spawnBurst(isRare ? 6 : 3, character, isRare);
-    if (isRare && !reducedMotionPreferred()) {
-      setSurpriseHalo(true);
-      schedule(() => setSurpriseHalo(false), 780);
+    if ((isRare || character === 'joi') && !reducedMotionPreferred()) {
+      setSurpriseHalo(false);
+      schedule(() => {
+        setSurpriseHalo(true);
+        schedule(() => setSurpriseHalo(false), 780);
+      }, 16);
     }
-  }, [character, schedule, spawnBurst]);
+    if (streak >= 6 && (streak === 6 || streak === 10)) flashCameo(character, 1200);
+  }, [character, flashCameo, schedule, spawnBurst]);
 
   const onPointerMove = useCallback((e: PointerEvent) => {
     const el = specimenRef.current;
@@ -142,6 +160,7 @@ export function usePetLivingFx(opts: {
           } else {
             setCuriosity('sparkle');
             spawnBurst(4, character, true);
+            flashCameo(character, 1350);
             onBeatRef.current?.();
             schedule(() => setCuriosity('none'), 1100);
           }
@@ -151,7 +170,7 @@ export function usePetLivingFx(opts: {
     };
     queueNext();
     return () => { cancelled = true; clearTimers(); };
-  }, [character, mood, clearTimers, schedule, spawnBurst]);
+  }, [character, mood, clearTimers, flashCameo, schedule, spawnBurst]);
 
-  return { particles, curiosity, surpriseHalo, triggerPokeFx, onPointerMove, onPointerLeave };
+  return { particles, curiosity, surpriseHalo, cameoStyle, triggerPokeFx, onPointerMove, onPointerLeave };
 }

@@ -10,11 +10,15 @@ export const PET_DYNAMIC_STYLES = `
   animation: oasis-pet-pop-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .oasis-pet-scanbeam {
-  position: absolute; left: 10%; right: 10%; height: 2px; bottom: 8%; z-index: 4; pointer-events: none;
+  position: absolute; left: 8%; right: 8%; height: 3px; bottom: 8%; z-index: 4; pointer-events: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, #38bdf8 22%, #f472b6 50%, #fde047 78%, transparent);
-  box-shadow: 0 0 8px 1px rgba(56, 189, 248, 0.72), 0 0 12px 1px rgba(244, 114, 182, 0.56);
+  background: linear-gradient(90deg, transparent, #38bdf8 20%, #f0f9ff 50%, #f472b6 80%, transparent);
+  box-shadow: 0 0 9px 1.5px rgba(56, 189, 248, 0.78), 0 0 14px 2px rgba(244, 114, 182, 0.56);
   animation: oasis-pet-scanbeam 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.oasis-pet-scanbeam::after {
+  content: ""; position: absolute; left: 6%; right: 6%; top: 2px; height: 14px;
+  background: linear-gradient(to bottom, rgba(56, 189, 248, 0.34), rgba(244, 114, 182, 0.16), transparent);
 }
 @keyframes oasis-pet-scan-out {
   0% { clip-path: inset(0 0 0 0); opacity: 1; }
@@ -66,11 +70,21 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-style-dot[data-style="rain"] { background: #facc15; }
 .oasis-pet-style-dot[data-style="noir"] { background: #2dd4bf; }
 .oasis-pet-style-dot[data-style="domestic"] { background: #fbbf24; }
+.oasis-pet-style-dot[data-style="coat"] { background: linear-gradient(135deg, #334155, #38bdf8); }
+.oasis-pet-style-dot[data-style="sync"] { background: linear-gradient(135deg, #38bdf8, #f472b6); }
 .oasis-pet-style-dot[data-style="glitch"] { background: #38bdf8; }
 .oasis-pet-style-dot[data-style="royal"] { background: #f59e0b; }
 .oasis-pet-style-dot[data-style="knight"] { background: #94a3b8; }
 .oasis-pet-style-dot[data-style="holiday"] { background: #ef4444; }
 .oasis-pet-style-dot[data-style="duo"] { background: linear-gradient(135deg, #ffffff 45%, #e2c59b 55%); border: 1px solid rgba(15, 23, 42, 0.25); }
+.oasis-pet-surprise-btn {
+  border-color: color-mix(in srgb, var(--pet-accent, #f472b6) 44%, var(--oasis-b1)) !important;
+  color: var(--oasis-fg2) !important;
+}
+.oasis-pet-surprise-btn[data-rolling="1"] {
+  background: color-mix(in srgb, var(--pet-accent, #f472b6) 18%, var(--oasis-s1)) !important;
+  color: var(--oasis-fg) !important;
+}
 /* Clean puck-free Joi roster portrait framing + subtle holographic aura */
 .oasis-pet-roster-portrait {
   border-radius: 12px;
@@ -141,7 +155,72 @@ export const PET_DYNAMIC_STYLES = `
   0% { opacity: 0.9; transform: scale(0.76); }
   100% { opacity: 0; transform: scale(1.24); }
 }
+/* BR2049 DNEG Hologram Face-Safe Micro-VFX & Emanator Interference Ripples */
+.oasis-pet-ripple, .oasis-pet-ripple::after {
+  position: absolute; left: 50%; bottom: 10%; width: 58%; height: 14%; border-radius: 50%;
+  pointer-events: none; z-index: 4;
+  border: 1.5px solid rgba(56, 189, 248, 0.75);
+  box-shadow: 0 0 8px rgba(244, 114, 182, 0.45);
+  animation: oasis-joi-ripple 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.oasis-pet-ripple::after { content: ""; inset: 0; width: 100%; height: 100%; border-color: rgba(244, 114, 182, 0.72); animation-delay: 110ms; }
+@keyframes oasis-joi-ripple {
+  0% { opacity: 0.82; transform: translate(-50%, 0) scale(0.52); }
+  100% { opacity: 0; transform: translate(-50%, -240%) scale(1.26); }
+}
+.oasis-pet-holo-fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; border-radius: 10px; }
+.oasis-pet-holo-fx::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(108deg, transparent 36%, rgba(186, 230, 253, 0.22) 48%, rgba(244, 114, 182, 0.16) 52%, transparent 64%);
+  -webkit-mask-image: radial-gradient(circle at 50% 34%, transparent 25%, #000 46%);
+  mask-image: radial-gradient(circle at 50% 34%, transparent 25%, #000 46%);
+  transform: translateX(-120%);
+  animation: oasis-joi-sheen 8.5s ease-in-out infinite;
+}
+@keyframes oasis-joi-sheen {
+  0%, 86%, 100% { transform: translateX(-120%); opacity: 0; }
+  90% { opacity: 1; }
+  98% { transform: translateX(120%); opacity: 0; }
+}
+.oasis-pet-holo-fx::after { content: ""; position: absolute; inset: 0; opacity: 0; }
+[data-char="joi"][data-pose="billboard"] .oasis-pet-holo-fx::after,
+[data-char="joi"][data-pose="sync"] .oasis-pet-holo-fx::after {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.28) 0 12%, transparent 22% 78%, rgba(244, 114, 182, 0.28) 88% 100%);
+  -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 1.5px, transparent 1.5px 9px);
+  mask-image: repeating-linear-gradient(0deg, #000 0 1.5px, transparent 1.5px 9px);
+  animation: oasis-joi-pulse 3.2s ease-in-out infinite;
+}
+[data-char="joi"][data-pose="rain"] .oasis-pet-holo-fx::after {
+  opacity: 0.72;
+  background: repeating-linear-gradient(-15deg, rgba(186, 230, 253, 0.42) 0 1px, transparent 1px 11px);
+  -webkit-mask-image: linear-gradient(90deg, #000 18%, transparent 28% 72%, #000 82%);
+  mask-image: linear-gradient(90deg, #000 18%, transparent 28% 72%, #000 82%);
+  background-size: 200% 200%;
+  animation: oasis-joi-rain 1.5s linear infinite;
+}
+[data-char="joi"][data-pose="noir"] .oasis-pet-holo-fx::after,
+[data-char="joi"][data-pose="coat"] .oasis-pet-holo-fx::after {
+  opacity: 0.52;
+  background: repeating-linear-gradient(0deg, rgba(45, 212, 191, 0.42) 0 2px, transparent 2px 10px);
+  -webkit-mask-image: linear-gradient(90deg, #000 14%, transparent 24% 76%, #000 86%);
+  mask-image: linear-gradient(90deg, #000 14%, transparent 24% 76%, #000 86%);
+  animation: oasis-joi-pulse 3.6s ease-in-out infinite;
+}
+[data-char="joi"][data-pose="domestic"] .oasis-pet-holo-fx::after {
+  background: radial-gradient(circle at 50% 62%, rgba(253, 224, 130, 0.22), transparent 64%);
+  animation: oasis-joi-pulse 3.8s ease-in-out infinite;
+}
+[data-char="joi"][data-pose="error"] .oasis-pet-layer.photo {
+  animation: oasis-joi-desync 1.35s steps(1) infinite;
+}
+@keyframes oasis-joi-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.85; } }
+@keyframes oasis-joi-rain { 0% { background-position: 0 0; } 100% { background-position: -14px 48px; } }
+@keyframes oasis-joi-desync {
+  0%, 88%, 100% { transform: none; filter: none; }
+  90% { transform: translateX(-1.6px); filter: drop-shadow(-1.5px 0 rgba(56,189,248,0.58)) drop-shadow(1.5px 0 rgba(244,114,182,0.58)); }
+  94% { transform: translateX(1.4px); filter: drop-shadow(1.2px 0 rgba(56,189,248,0.52)); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .oasis-pet-specimen *, .oasis-pet-fx-p, .oasis-pet-prism-halo { animation: none !important; transition: none !important; }
+  .oasis-pet-specimen *, .oasis-pet-fx-p, .oasis-pet-prism-halo, .oasis-pet-holo-fx, .oasis-pet-holo-fx::before, .oasis-pet-holo-fx::after, .oasis-pet-ripple, .oasis-pet-ripple::after { animation: none !important; transition: none !important; }
 }
 `;

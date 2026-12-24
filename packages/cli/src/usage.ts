@@ -80,7 +80,7 @@ const commands: Record<string, Command> = {
     argument: 'action [value]',
     choices: ['status', 'on', 'off', 'character', 'style', 'size', 'anchor', 'say', 'poke', ...DESKTOP_PET_CHARACTERS],
     flags: ['--style', '--size', '--anchor', '--in-app', '--json'],
-    synopsis: '[--style auto|billboard|rain|noir|domestic|glitch|royal|knight|holiday|duo] [--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
+    synopsis: '[--style auto|billboard|rain|noir|domestic|coat|sync|glitch|royal|knight|holiday|duo] [--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
     details: [
       'Actions      status, on [pup|golden|rocky|joi], off, character <id>, style <id>, size <sm|md|lg>,',
       '             anchor <bottomRight|bottomLeft|topRight>, say <text>, poke',

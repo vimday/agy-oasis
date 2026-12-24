@@ -19,6 +19,7 @@ import type { EntityMode, StudioSnapshot } from '../types.js';
 import { playPreviewChime, suspendPreviewAudio, useResolvedPetArt, useResolvedPetPoses } from './pet-card-helpers.js';
 import { usePetLivingFx } from './pet-living-fx.js';
 import { detectLiveStudioContext, pickStudioQuip, resolvePokeTierCategory } from './pet-quips-studio.js';
+import { usePetSurpriseMontage } from './pet-surprise-fx.js';
 import { PetSpecimenVisual } from './PetSpecimenVisual.js';
 
 export interface DesktopPetCardProps {
@@ -35,32 +36,15 @@ const DEFAULT_PET: DesktopPetConfig = {
   showSpeechBubble: true, clickSound: true,
 };
 
-const CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
-  pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi',
-};
-
-const ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = {
-  pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', rocky: '挽救計畫·寫實石頭', joi: '銀翼殺手 2049',
-};
-
-const MOODS: readonly VectorCompanionMood[] = [
-  'idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep',
-];
-
-const SIZES: ReadonlyArray<{ id: DesktopPetSize; key: OasisMessageKey }> = [
-  { id: 'sm', key: 'oasis.pet.sizeSm' }, { id: 'md', key: 'oasis.pet.sizeMd' }, { id: 'lg', key: 'oasis.pet.sizeLg' },
-];
-
+const CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = { pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi' };
+const ZH_TW_SUBS: Readonly<Record<VectorCompanionId, string>> = { pup: '小白 · 官方畫風', golden: '小金毛 · 官方畫風', rocky: '挽救計畫·寫實石頭', joi: '銀翼殺手 2049' };
+const MOODS: readonly VectorCompanionMood[] = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
+const SIZES: ReadonlyArray<{ id: DesktopPetSize; key: OasisMessageKey }> = [{ id: 'sm', key: 'oasis.pet.sizeSm' }, { id: 'md', key: 'oasis.pet.sizeMd' }, { id: 'lg', key: 'oasis.pet.sizeLg' }];
 const ANCHORS: ReadonlyArray<{ id: Exclude<DesktopPetAnchor, 'custom'>; key: OasisMessageKey }> = [
-  { id: 'bottomRight', key: 'oasis.pet.anchorBR' },
-  { id: 'bottomLeft', key: 'oasis.pet.anchorBL' },
-  { id: 'topRight', key: 'oasis.pet.anchorTR' },
+  { id: 'bottomRight', key: 'oasis.pet.anchorBR' }, { id: 'bottomLeft', key: 'oasis.pet.anchorBL' }, { id: 'topRight', key: 'oasis.pet.anchorTR' },
 ];
-
 const PET_SWITCHES: ReadonlyArray<readonly ['alwaysOnTop' | 'showSpeechBubble' | 'clickSound', OasisMessageKey]> = [
-  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'],
-  ['showSpeechBubble', 'oasis.pet.speechBubble'],
-  ['clickSound', 'oasis.pet.clickSound'],
+  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'], ['showSpeechBubble', 'oasis.pet.speechBubble'], ['clickSound', 'oasis.pet.clickSound'],
 ];
 
 const READING_LABELS: Readonly<Record<string, string>> = {
@@ -126,7 +110,20 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const displayMood: VectorCompanionMood = pokeFlash ? 'complete' : previewMood;
   const petArt = useResolvedPetArt(snapshot.desktopPetArt);
   const charPoses = useResolvedPetPoses(character, snapshot.desktopPetPoses);
-  const activeStyle: DesktopPetStyleId = hoverStyle ?? pet.style ?? 'auto';
+  const liveCtxCat = detectLiveStudioContext(snapshot);
+  const handleSpontaneousBeat = useCallback(() => {
+    const cat = previewMood === 'idle' && liveCtxCat ? liveCtxCat : previewMood;
+    setQuipText(pickStudioQuip(character, cat, isZh));
+  }, [character, previewMood, liveCtxCat, isZh]);
+  const livingFx = usePetLivingFx({ character, mood: displayMood, specimenRef: focusRef, onSpontaneousBeat: handleSpontaneousBeat });
+  const canChime = Boolean(pet.clickSound && !snapshot.muted && snapshot.voice !== 'off' && !snapshot.sensory?.screenMirrored);
+  const surprise = usePetSurpriseMontage({
+    character, currentStyle: (pet.style ?? 'auto') as DesktopPetStyleId,
+    onCommitStyle: (st) => void onPetChange({ style: st }),
+    onPlayChime: (combo) => { if (canChime) playPreviewChime(character, combo, snapshot.sensory?.volume ?? 0.45); },
+    onRockyPlay: () => { setTapCount(10); setQuipText(pickStudioQuip('rocky', 'poke10', isZh)); livingFx.triggerPokeFx(10); setHopping(true); if (canChime) playPreviewChime('rocky', true, snapshot.sensory?.volume ?? 0.45); },
+  });
+  const activeStyle: DesktopPetStyleId = surprise.montageStyle ?? hoverStyle ?? livingFx.cameoStyle ?? pet.style ?? 'auto';
   const hasWorkingAlt = Boolean(charPoses?.working_b);
   useEffect(() => {
     if (displayMood !== 'working' || !hasWorkingAlt) { setAltFrame(false); return; }
@@ -151,12 +148,6 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     lastPoseRef.current = { char: character, pose: activePoseKey, url: activeArtUri };
   }, [character, activePoseKey, activeArtUri]);
   const roster = useMemo(() => VECTOR_COMPANION_IDS.map((id) => ({ id, meta: VECTOR_COMPANION_META[id] })), []);
-  const liveCtxCat = detectLiveStudioContext(snapshot);
-  const handleSpontaneousBeat = useCallback(() => {
-    const cat = previewMood === 'idle' && liveCtxCat ? liveCtxCat : previewMood;
-    setQuipText(pickStudioQuip(character, cat, isZh));
-  }, [character, previewMood, liveCtxCat, isZh]);
-  const livingFx = usePetLivingFx({ character, mood: displayMood, specimenRef: focusRef, onSpontaneousBeat: handleSpontaneousBeat });
 
   useEffect(() => {
     const cat = previewMood === 'idle' && liveCtxCat && Math.random() < 0.45 ? liveCtxCat : previewMood;
@@ -229,7 +220,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
           onPointerMove={livingFx.onPointerMove} onPointerLeave={livingFx.onPointerLeave} onClick={handlePoke}>
           {hopping && <span key={tapCount} class="oasis-pet-emote" aria-hidden="true">{getVectorCompanionEmote(character)}</span>}
           <PetSpecimenVisual id={character} mood={displayMood} isDark={isDark} size={124} artUri={activeArtUri}
-            prevArtUri={morphState.prevUrl} morph={morphState.mode} morphKey={morphState.key}
+            prevArtUri={morphState.prevUrl} morph={morphState.mode} morphKey={morphState.key} poseKey={activePoseKey}
             phase={displayMood === 'working' || displayMood === 'reading' ? tapCount : 0}
             particles={livingFx.particles} surpriseHalo={livingFx.surpriseHalo} />
           <span class="oasis-pet-plinth" aria-hidden="true" />
@@ -243,25 +234,27 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
             </button>
           ))}
         </div>
-        {getStyleIdsForCompanion(character).length > 0 && (
-          <div class="oasis-pet-styles" role="group"
-            aria-label={character === 'joi' ? (isZh ? 'Joi 全息形象' : 'Joi Hologram Persona') : (isZh ? '线条小狗官方造型' : 'Moonlab Official Look')}
-            onMouseLeave={() => setHoverStyle(null)}>
-            {getStyleIdsForCompanion(character).map((st) => {
-              const styleIds = getStyleIdsForCompanion(character);
-              const curStyle = (pet.style ?? 'auto') as DesktopPetStyleId;
-              const selected = curStyle === st || (st === 'auto' && !styleIds.includes(curStyle));
-              return (
-                <button key={st} type="button" data-active={String(selected)} aria-pressed={selected}
-                  onMouseEnter={() => setHoverStyle(st)}
-                  onClick={() => { setHoverStyle(null); void onPetChange({ style: st }); }}>
-                  <span class="oasis-pet-style-dot" data-style={st} aria-hidden="true" />
-                  {resolvePetStyleLabel(st, locale)}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div class="oasis-pet-styles" role="group"
+          aria-label={character === 'joi' ? (isZh ? 'Joi 全息形象' : 'Joi Hologram Persona') : character === 'rocky' ? 'Rocky' : (isZh ? '线条小狗官方造型' : 'Moonlab Official Look')}
+          onMouseLeave={() => setHoverStyle(null)}>
+          {getStyleIdsForCompanion(character).map((st) => {
+            const styleIds = getStyleIdsForCompanion(character);
+            const curStyle = (pet.style ?? 'auto') as DesktopPetStyleId;
+            const selected = curStyle === st || (st === 'auto' && !styleIds.includes(curStyle));
+            return (
+              <button key={st} type="button" data-active={String(selected)} aria-pressed={selected}
+                onMouseEnter={() => setHoverStyle(st)}
+                onClick={() => { surprise.cancelMontage(); setHoverStyle(null); void onPetChange({ style: st }); }}>
+                <span class="oasis-pet-style-dot" data-style={st} aria-hidden="true" />
+                {resolvePetStyleLabel(st, locale)}
+              </button>
+            );
+          })}
+          <button type="button" class="oasis-pet-surprise-btn" data-rolling={surprise.rolling ? '1' : '0'}
+            onClick={surprise.triggerSurprise}>
+            {character === 'rocky' ? (isZh ? '♪ 绝妙和弦' : '♪ Amaze!') : (isZh ? '✦ 随机盲盒' : '✦ Surprise')}
+          </button>
+        </div>
       </div>
 
       <div class="oasis-pet-roster" role="group" aria-label={t('oasis.pet.title')}>

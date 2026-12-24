@@ -132,6 +132,8 @@ extension PetVectorRenderer {
             switch persona {
             case "rain":     return amber
             case "noir":     return teal
+            case "coat":     return cyan
+            case "sync":     return magenta
             case "domestic": return rgba(253, 224, 130)
             case "error":    return rgba(248, 113, 113)
             default:         return magenta
@@ -169,9 +171,10 @@ extension PetVectorRenderer {
         cone.addLine(to: CGPoint(x: 49.0, y: 42.5)); cone.addLine(to: CGPoint(x: 15.0, y: 42.5))
         cone.closeSubpath()
         ctx.addPath(cone); ctx.clip()
+        let conePulse: CGFloat = snap.isAnimating ? CGFloat(1.0 + 0.18 * sin(t * 2.4)) : 1.0
         if let coneGrad = CGGradient(
             colorsSpace: petRgbSpace,
-            colors: [withAlpha(personaTint, isDark ? 0.32 : 0.16), withAlpha(cyan, isDark ? 0.14 : 0.08), withAlpha(personaTint, 0.0)] as CFArray,
+            colors: [withAlpha(personaTint, (isDark ? 0.34 : 0.18) * conePulse), withAlpha(cyan, (isDark ? 0.15 : 0.08) * conePulse), withAlpha(personaTint, 0.0)] as CFArray,
             locations: [0.0, 0.55, 1.0]
         ) {
             ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 54), end: CGPoint(x: 32, y: 42.5), options: [])
@@ -189,30 +192,57 @@ extension PetVectorRenderer {
         let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 59.0)
         let activePose = persona.isEmpty ? "billboard" : persona
         if let sprite = PetArtCache.image(for: "joi", pose: activePose) {
-            let quantizedT = floor(t * 6.0) / 6.0
-            let jitX: CGFloat = (activePose == "error" && !isPoke && snap.isAnimating) ? CGFloat(sin(quantizedT * 31.0) * 1.25) : 0
+            let glitchActive = activePose == "error" && !isPoke && snap.isAnimating && (t.truncatingRemainder(dividingBy: 1.25) < 0.12)
             let isMorphing = snap.morphProgress < 0.999
             if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
                let prevSprite = PetArtCache.image(for: "joi", pose: prevPose) {
                 let splitY = CGFloat(56.0 * (1.0 - snap.morphProgress))
-                // Top region (0..splitY): outgoing persona
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 0, y: 0, width: 64, height: max(0, splitY)))
                 drawUprightImage(in: ctx, image: prevSprite, rect: imgRect, alpha: 1.0)
                 ctx.restoreGState()
-                // Bottom region (splitY..60): incoming persona emerging from Emanator
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 0, y: max(0, splitY), width: 64, height: max(0, 60.0 - splitY)))
-                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: jitX, dy: 0), alpha: 1.0)
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect, alpha: 1.0)
                 ctx.restoreGState()
-                // Luminous horizontal Emanator scanline beam sweeping bottom -> top
                 let beamAlpha = CGFloat(sin(snap.morphProgress * .pi))
-                ctx.setStrokeColor(withAlpha(cyan, 0.45 * beamAlpha)); ctx.setLineWidth(3.0)
+                if let echoGrad = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(personaTint, 0.42 * beamAlpha), withAlpha(cyan, 0.15 * beamAlpha), withAlpha(cyan, 0.0)] as CFArray, locations: [0.0, 0.55, 1.0]) {
+                    ctx.saveGState()
+                    ctx.clip(to: CGRect(x: 8.0, y: splitY, width: 48.0, height: 6.5))
+                    ctx.drawLinearGradient(echoGrad, start: CGPoint(x: 32, y: splitY), end: CGPoint(x: 32, y: splitY + 6.5), options: [])
+                    ctx.restoreGState()
+                }
+                ctx.setStrokeColor(withAlpha(cyan, 0.52 * beamAlpha)); ctx.setLineWidth(3.0)
                 ctx.beginPath(); ctx.move(to: CGPoint(x: 8.0, y: splitY)); ctx.addLine(to: CGPoint(x: 56.0, y: splitY)); ctx.strokePath()
-                ctx.setStrokeColor(withAlpha(personaTint, 0.95 * beamAlpha)); ctx.setLineWidth(1.2)
+                ctx.setStrokeColor(rgba(240, 249, 255, 0.92 * beamAlpha)); ctx.setLineWidth(0.95)
                 ctx.beginPath(); ctx.move(to: CGPoint(x: 10.0, y: splitY)); ctx.addLine(to: CGPoint(x: 54.0, y: splitY)); ctx.strokePath()
             } else {
-                drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: jitX, dy: 0), alpha: 1.0)
+                drawUprightImage(in: ctx, image: sprite, rect: imgRect, alpha: 1.0)
+                if glitchActive {
+                    for (idx, sy) in [8.5, 31.0, 42.5].enumerated() {
+                        let dx: CGFloat = (idx % 2 == 0) ? 1.5 : -1.5
+                        ctx.saveGState()
+                        ctx.clip(to: CGRect(x: 2.0, y: sy, width: 60.0, height: 2.3))
+                        drawUprightImage(in: ctx, image: sprite, rect: imgRect.offsetBy(dx: dx, dy: 0), alpha: 0.92)
+                        ctx.restoreGState()
+                    }
+                }
+            }
+            if snap.isAnimating && !isMorphing {
+                let sw = t.truncatingRemainder(dividingBy: 8.5)
+                if sw < 0.75 {
+                    let p = sw / 0.75
+                    let sx = CGFloat(8.0 + p * 48.0)
+                    let sa = CGFloat(sin(p * .pi) * (isDark ? 0.20 : 0.14))
+                    ctx.saveGState()
+                    let maskPath = CGMutablePath()
+                    maskPath.addRect(CGRect(x: 4, y: 4, width: 56, height: 50))
+                    maskPath.addEllipse(in: CGRect(x: 22, y: 10, width: 20, height: 20))
+                    ctx.addPath(maskPath); ctx.clip(using: .evenOdd)
+                    ctx.setStrokeColor(rgba(224, 242, 254, sa)); ctx.setLineWidth(3.5)
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: sx - 5, y: 50)); ctx.addLine(to: CGPoint(x: sx + 7, y: 6)); ctx.strokePath()
+                    ctx.restoreGState()
+                }
             }
         } else {
             drawJoiFallbackSilhouette(in: ctx, cyan: cyan, magenta: magenta)
@@ -231,14 +261,33 @@ extension PetVectorRenderer {
         }
         ctx.restoreGState()
 
-        // 4. Persona & Mood Ambient VFX (framed strictly outside Joi's eyes/lips)
-        if activePose == "rain" {
+        // 4. Persona & Mood Ambient VFX (framed strictly outside Ana de Armas's face)
+        if activePose == "billboard" || activePose == "sync" {
+            for (i, fy) in [14.0, 24.5, 37.0].enumerated() {
+                let a = snap.isAnimating ? CGFloat(0.24 + 0.48 * (0.5 + 0.5 * sin(t * 1.6 + Double(i) * 2.1))) : 0.42
+                ctx.setStrokeColor(withAlpha(i % 2 == 0 ? cyan : magenta, a)); ctx.setLineWidth(0.75)
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: 3.5, y: fy)); ctx.addLine(to: CGPoint(x: 12.0, y: fy))
+                ctx.move(to: CGPoint(x: 52.0, y: fy + 2.5)); ctx.addLine(to: CGPoint(x: 60.5, y: fy + 2.5))
+                ctx.strokePath()
+            }
+        } else if activePose == "rain" {
             ctx.setStrokeColor(withAlpha(cyan, isDark ? 0.55 : 0.40)); ctx.setLineWidth(0.8)
-            let rainXs: [CGFloat] = [6.5, 11.0, 53.0, 57.5]
+            let rainXs: [CGFloat] = [5.5, 10.5, 53.5, 58.5]
             for (i, rx) in rainXs.enumerated() {
                 let frac = snap.isAnimating ? (t * 1.45 + Double(i) * 0.27).truncatingRemainder(dividingBy: 1.0) : Double(i) * 0.22
                 let ry = CGFloat(6.0 + frac * 38.0)
-                ctx.beginPath(); ctx.move(to: CGPoint(x: rx, y: ry)); ctx.addLine(to: CGPoint(x: rx - 1.1, y: ry + 4.8)); ctx.strokePath()
+                ctx.beginPath(); ctx.move(to: CGPoint(x: rx, y: ry)); ctx.addLine(to: CGPoint(x: rx - 1.2, y: ry + 5.0)); ctx.strokePath()
+            }
+        } else if activePose == "noir" || activePose == "coat" {
+            let step = snap.isAnimating ? CGFloat((t * 8.0).truncatingRemainder(dividingBy: 9.0)) : 0
+            ctx.setStrokeColor(withAlpha(teal, isDark ? 0.52 : 0.36)); ctx.setLineWidth(0.95)
+            for i in 0..<3 {
+                let ty = 13.0 + CGFloat(i) * 9.5 + step * 0.35
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: 7.0, y: ty)); ctx.addLine(to: CGPoint(x: 7.0, y: ty + 2.2))
+                ctx.move(to: CGPoint(x: 57.0, y: ty + 2.0)); ctx.addLine(to: CGPoint(x: 57.0, y: ty + 4.2))
+                ctx.strokePath()
             }
         } else if activePose == "domestic" {
             let driftY = snap.isAnimating ? CGFloat(sin(t * 2.6) * 2.0) : 0

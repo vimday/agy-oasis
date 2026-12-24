@@ -73,15 +73,23 @@ const CHIME_MIDIS: Readonly<Record<VectorCompanionId, readonly number[]>> = {
 
 const isZhLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh\b/i.test(locale.trim());
 
+export function getVectorCompanionQuipPool(
+  id: VectorCompanionId,
+  mood: VectorCompanionQuipMood,
+  locale?: string,
+): readonly string[] {
+  const rows = (QUIPS[id] ?? QUIPS.pup)[isZhLocale(locale) ? 1 : 0].split(';');
+  const i = MOODS.indexOf(mood);
+  return (rows[i < 0 ? 0 : i] ?? rows[0] ?? '').split('|');
+}
+
 export function getVectorCompanionQuip(
   id: VectorCompanionId,
   mood: VectorCompanionQuipMood,
   locale?: string,
   seed = 0,
 ): string {
-  const rows = (QUIPS[id] ?? QUIPS.pup)[isZhLocale(locale) ? 1 : 0].split(';');
-  const i = MOODS.indexOf(mood);
-  const items = (rows[i < 0 ? 0 : i] ?? rows[0] ?? '').split('|');
+  const items = getVectorCompanionQuipPool(id, mood, locale);
   return items[Math.abs(Math.trunc(seed)) % items.length] ?? '';
 }
 
@@ -98,10 +106,10 @@ export function getVectorCompanionChime(id: VectorCompanionId, combo = false): M
   const notes: MelodyChordNote[] = midis.map((midi, i) => ({
     midi,
     vel: Math.max(0.28, 0.56 - i * 0.06),
-    delayMs: i * 48,
+    delayMs: id === 'rocky' && combo && i < 2 ? 0 : i * 48,
     durationMs: 240 + i * 30,
   }));
-  if (combo) notes.push({ midi: midis[0]! + 12, vel: 0.64, delayMs: 150, durationMs: 360 });
+  if (combo) notes.push({ midi: midis[0]! + 12, vel: 0.64, delayMs: id === 'rocky' ? 96 : 150, durationMs: 360 });
   return notes;
 }
 

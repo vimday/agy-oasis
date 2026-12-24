@@ -795,7 +795,8 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     private func trackPoseTransition(mood: String, altFrame: Bool, now: CFAbsoluteTime) -> String {
-        let nextPose = DesktopPetState.resolvePoseKey(character: state.character, mood: mood, style: state.style, altFrame: altFrame)
+        let basePose = DesktopPetState.resolvePoseKey(character: state.character, mood: mood, style: state.style, altFrame: altFrame)
+        let nextPose = (mood != "sleep" && mood != "error") ? (fxState.activeCameoPose(now: now) ?? basePose) : basePose
         if lastRenderedChar != state.character {
             lastRenderedChar = state.character
             lastRenderedPoseKey = nextPose
