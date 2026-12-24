@@ -6,7 +6,7 @@ import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
 import { TestElement } from './_studio-dom.mjs';
 
 const html = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--stdout'], {
-  cwd: ROOT, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024,
+  cwd: ROOT, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
 });
 
 function demo(t, language) {

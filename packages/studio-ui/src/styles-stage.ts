@@ -223,20 +223,19 @@ export const STAGE_STYLES = `
 }
 .oasis-pet-specimen:hover { transform: translateY(-2px); }
 .oasis-pet-specimen:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); border-color: var(--oasis-accent); }
-.oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { position: relative; z-index: 1; display: block; width: 78px; height: 78px; transform-origin: center bottom; }
+.oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { position: relative; z-index: 1; display: block; width: 124px; height: 124px; transform-origin: center bottom; }
 .oasis-pet-specimen[data-hop="pup"] > :is(img, .oasis-pet-composite), .oasis-pet-specimen[data-hop="golden"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-hop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-specimen[data-hop="rocky"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-shimmy 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-specimen[data-hop="joi"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-levitate 560ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-composite { position: relative; display: inline-block; flex-shrink: 0; }
 .oasis-pet-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 180ms var(--oasis-ease), opacity 180ms var(--oasis-ease), filter 180ms var(--oasis-ease); }
-.oasis-pet-composite:is([data-char="pup"], [data-char="golden"], [data-char="rocky"]) .oasis-pet-layer.photo { inset: 3%; width: 94%; height: 94%; }
+.oasis-pet-composite:is([data-char="pup"], [data-char="golden"], [data-char="rocky"]) .oasis-pet-layer.photo { inset: 2%; width: 96%; height: 96%; }
 .oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="reading"] .oasis-pet-layer.photo { transform: rotate(4deg); }
 .oasis-pet-composite:is([data-char="pup"], [data-char="golden"])[data-mood="sleep"] .oasis-pet-layer.photo { opacity: .92; }
-.oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { top: 0; left: 3%; width: 94%; height: 94%; }
+.oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { inset: 0; width: 100%; height: 100%; }
 .oasis-pet-composite[data-char="joi"][data-mood="complete"] .oasis-pet-layer.photo { filter: brightness(1.04) saturate(1.06); }
-.oasis-pet-composite[data-char="joi"][data-mood="error"] .oasis-pet-layer.photo { filter: contrast(1.05) drop-shadow(-1.2px 0 0 rgba(56,189,248,.76)) drop-shadow(1.2px 0 0 rgba(244,114,182,.76)); }
+.oasis-pet-composite[data-char="joi"][data-mood="error"] .oasis-pet-layer.photo { filter: contrast(1.03) saturate(1.04); }
 .oasis-pet-composite[data-char="joi"][data-mood="sleep"] .oasis-pet-layer.photo { opacity: 0; transform: translateY(10%) scale(.92); }
-[data-oasis-scheme="dark"] .oasis-pet-composite[data-char="rocky"] .oasis-pet-layer.photo { filter: brightness(1.18) contrast(1.06) drop-shadow(0 0 3px rgba(218,200,174,.32)); }
 .oasis-pet-composite[data-char="rocky"][data-mood="sleep"] .oasis-pet-layer.photo { opacity: .9; }
 .oasis-pet-emote {
   position: absolute; top: 0; right: 8px; z-index: 2; pointer-events: none;
@@ -312,7 +311,7 @@ export const STAGE_STYLES = `
   background: var(--oasis-ok);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--oasis-ok) 22%, transparent);
 }
-.oasis-pet-choice > img, .oasis-pet-choice > .oasis-pet-composite { display: block; width: 44px; height: 44px; }
+.oasis-pet-choice > img, .oasis-pet-choice > .oasis-pet-composite { display: block; width: 64px; height: 64px; }
 .oasis-pet-name { font-size: 12px; font-weight: 600; color: var(--oasis-fg); line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oasis-pet-sub { font-size: 10.5px; font-weight: 400; color: var(--oasis-fg3); line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oasis-pet-sync {
@@ -330,6 +329,8 @@ export const STAGE_STYLES = `
 .oasis-pet-field .oasis-seg button { flex: 0 1 auto; min-width: 0; padding-inline: 11px; font-size: 11.5px; }
 @container oasis-stage (max-width: 480px) {
   .oasis-pet-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oasis-pet-choice > img, .oasis-pet-choice > .oasis-pet-composite { width: 56px; height: 56px; }
+  .oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { width: 104px; height: 104px; }
   .oasis-pet-controls-grid { display: grid; grid-template-columns: 1fr; }
   .oasis-pet-field .oasis-seg { width: 100%; }
   .oasis-pet-field .oasis-seg button { flex: 1 0 auto; padding-inline: 8px; }

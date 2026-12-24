@@ -179,12 +179,14 @@ extension PetVectorRenderer {
         ctx.restoreGState()
 
         // 3. Photorealistic Blade Runner 2049 Multi-Persona Joi Hologram + 420ms Bottom-Up Scan-Wipe Morph
+        let fx = PetFXRenderer.motionOffset(snap: snap)
         ctx.saveGState()
-        ctx.translateBy(x: 32.0, y: 30.0 + hoverY)
-        ctx.rotate(by: leanAngle)
+        ctx.translateBy(x: 32.0 + fx.dx, y: 30.0 + hoverY + fx.dy)
+        ctx.rotate(by: leanAngle + fx.angle)
+        if abs(fx.scale - 1.0) > 0.001 { ctx.scaleBy(x: fx.scale, y: fx.scale) }
         ctx.translateBy(x: -32.0, y: -30.0)
 
-        let imgRect = CGRect(x: 2.0, y: 0.0, width: 60.0, height: 60.0)
+        let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 59.0)
         let activePose = persona.isEmpty ? "billboard" : persona
         if let sprite = PetArtCache.image(for: "joi", pose: activePose) {
             let quantizedT = floor(t * 6.0) / 6.0

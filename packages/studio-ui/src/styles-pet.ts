@@ -67,4 +67,77 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-style-dot[data-style="noir"] { background: #2dd4bf; }
 .oasis-pet-style-dot[data-style="domestic"] { background: #fbbf24; }
 .oasis-pet-style-dot[data-style="glitch"] { background: #38bdf8; }
+/* Clean puck-free Joi roster portrait framing + subtle holographic aura */
+.oasis-pet-roster-portrait {
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, rgba(244, 114, 182, 0.16), rgba(56, 189, 248, 0.08) 60%, transparent 82%);
+}
+.oasis-pet-layer.photo.roster-joi {
+  inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top;
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+}
+/* Hover-gated organic pointer lean + stochastic autonomous curiosity beats */
+.oasis-pet-specimen:hover > .oasis-pet-composite {
+  transform: translate(var(--pet-lx, 0px), var(--pet-ly, 0px)) rotate(var(--pet-rot, 0deg));
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oasis-pet-specimen[data-curiosity="glance"][data-hop="0"] > .oasis-pet-composite {
+  animation: oasis-pet-curiosity-glance 1180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oasis-pet-specimen[data-curiosity="hop"][data-hop="0"] > .oasis-pet-composite {
+  animation: oasis-pet-curiosity-hop 740ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oasis-pet-specimen[data-curiosity="sparkle"][data-hop="0"] > .oasis-pet-composite {
+  animation: oasis-pet-curiosity-glow 920ms ease-in-out;
+}
+@keyframes oasis-pet-curiosity-glance {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  28% { transform: rotate(-4.5deg) translateY(-1.5px); }
+  66% { transform: rotate(3.8deg) translateY(-1px); }
+}
+@keyframes oasis-pet-curiosity-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(1.5px) scale(1.04, 0.96); }
+  55% { transform: translateY(-7px) scale(0.97, 1.04); }
+}
+@keyframes oasis-pet-curiosity-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--pet-accent, #f472b6) 44%, transparent)); }
+}
+/* Stochastic floating micro-VFX particles & surprise prism halo */
+.oasis-pet-fx-layer { position: absolute; inset: -10px; pointer-events: none; z-index: 5; overflow: visible; }
+.oasis-pet-fx-p {
+  position: absolute; font-size: 13px; line-height: 1; font-weight: 700;
+  color: var(--pet-accent, var(--oasis-accent));
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.24);
+  animation: oasis-pet-fx-float 960ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.oasis-pet-fx-p[data-tone="alt"] { color: #38bdf8; }
+.oasis-pet-fx-p[data-tone="gold"] { color: #fbbf24; }
+.oasis-pet-fx-p[data-tone="prism"] {
+  background: linear-gradient(135deg, #38bdf8, #f472b6, #fde047);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@keyframes oasis-pet-fx-float {
+  0% { opacity: 0; transform: translate(0, 4px) scale(0.45); }
+  18% { opacity: 1; transform: translate(calc(var(--fx-dx, 0px) * 0.28), calc(var(--fx-dy, -16px) * 0.28)) scale(var(--fx-s, 1)); }
+  100% { opacity: 0; transform: translate(var(--fx-dx, 0px), var(--fx-dy, -24px)) scale(calc(var(--fx-s, 1) * 0.72)); }
+}
+.oasis-pet-prism-halo {
+  position: absolute; inset: 4%; border-radius: 50%; pointer-events: none; z-index: 0;
+  border: 1.5px solid transparent;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.55), rgba(244, 114, 182, 0.58), rgba(253, 224, 71, 0.55)) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: oasis-pet-halo 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes oasis-pet-halo {
+  0% { opacity: 0.9; transform: scale(0.76); }
+  100% { opacity: 0; transform: scale(1.24); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oasis-pet-specimen *, .oasis-pet-fx-p, .oasis-pet-prism-halo { animation: none !important; transition: none !important; }
+}
 `;

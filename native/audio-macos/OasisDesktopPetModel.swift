@@ -202,9 +202,9 @@ struct PetLayoutMetrics {
 
     static func forSize(_ size: String) -> PetLayoutMetrics {
         switch size {
-        case "sm": return PetLayoutMetrics(panelSize: NSSize(width: 184, height: 112), charSize: 64, pillFontSize: 9.5)
-        case "lg": return PetLayoutMetrics(panelSize: NSSize(width: 252, height: 168), charSize: 96, pillFontSize: 11.0)
-        default:   return PetLayoutMetrics(panelSize: NSSize(width: 216, height: 140), charSize: 80, pillFontSize: 10.5)
+        case "sm": return PetLayoutMetrics(panelSize: NSSize(width: 204, height: 132), charSize: 80, pillFontSize: 10.0)
+        case "lg": return PetLayoutMetrics(panelSize: NSSize(width: 276, height: 204), charSize: 136, pillFontSize: 11.5)
+        default:   return PetLayoutMetrics(panelSize: NSSize(width: 236, height: 164), charSize: 104, pillFontSize: 10.5)
         }
     }
 
@@ -227,6 +227,12 @@ struct PetRenderSnapshot {
     let comboBoost: Bool
     let isHovered: Bool
     let activeQuip: String?
+    let hoverX: Double
+    let hoverY: Double
+    let curiosityKind: PetCuriosityKind
+    let curiosityProgress: Double
+    let surpriseHaloProgress: Double
+    let fxParticles: [PetParticle]
 }
 
 // MARK: - Right-Click Native NSMenu Extension

@@ -206,7 +206,9 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     },
   });
   desktopPetSync = createDesktopPetSync({
-    settings, audioBridge, hookReceiver, aggregator, getHostAppearance: () => hostAppearance, env,
+    settings, audioBridge, hookReceiver, aggregator, focusChronometer,
+    getQuotaRemaining5h: () => quotaService.getLatest()?.primary5h?.remainingFraction ?? null,
+    getHostAppearance: () => hostAppearance, env,
     onDiagnostics: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
 
@@ -330,7 +332,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     bgTimer = startDaemonBackgroundLoops({
       settings, power, aggregator, focusChronometer, quotaService, fxCache, marketBridge, safetyMonitor, audioBridge, diagnostics,
       isClosing: () => closing, onUsageSync: () => { runUsageFolderSync({ db, paths, power, settings }); },
-      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); desktopPetSync?.sync('telemetry'); } },
+      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); desktopPetSync?.sync('telemetry'); desktopPetSync?.tickAmbient(); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
       onMirrorChange: () => { if (checkStillOwner()) desktopPetSync?.sync('mirror'); },
     });

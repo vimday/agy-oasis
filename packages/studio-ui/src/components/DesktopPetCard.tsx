@@ -5,22 +5,21 @@ import {
   JOI_STYLE_IDS,
   VECTOR_COMPANION_IDS,
   VECTOR_COMPANION_META,
-  getVectorCompanionComboQuip,
   getVectorCompanionEmote,
-  getVectorCompanionQuip,
-  renderVectorCompanionDataUri,
-  renderVectorCompanionPhotoLayers,
   resolveCompanionPoseKey,
   resolveJoiStyleLabel,
   type DesktopPetStyleId,
   type VectorCompanionId,
   type VectorCompanionMood,
 } from '@agy-oasis/sensory-engine';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget } from '../studio-context.js';
 import type { EntityMode, StudioSnapshot } from '../types.js';
 import { playPreviewChime, suspendPreviewAudio, useResolvedPetArt, useResolvedPetPoses } from './pet-card-helpers.js';
+import { usePetLivingFx } from './pet-living-fx.js';
+import { detectLiveStudioContext, pickStudioQuip, resolvePokeTierCategory } from './pet-quips-studio.js';
+import { PetSpecimenVisual } from './PetSpecimenVisual.js';
 
 export interface DesktopPetCardProps {
   snapshot: StudioSnapshot;
@@ -85,30 +84,6 @@ function moodLabel(mood: VectorCompanionMood, locale: string, t: TranslatorFn): 
   return mood === 'reading' ? (READING_LABELS[locale] ?? 'Reading') : (SLEEP_LABELS[locale] ?? 'Sleep');
 }
 
-function CompanionVisual({ id, mood, isDark, size, artUri, prevArtUri, morph = 'none', morphKey = 0, phase = 0 }: {
-  id: VectorCompanionId; mood: VectorCompanionMood; isDark: boolean; size: number;
-  artUri?: string; prevArtUri?: string; morph?: 'none' | 'scan' | 'pop'; morphKey?: number; phase?: number;
-}) {
-  const layers = useMemo(() => (artUri || (id === 'joi' && mood === 'sleep') ? renderVectorCompanionPhotoLayers(id, mood, isDark, phase) : null), [id, mood, isDark, phase, artUri]);
-  const fallbackUri = useMemo(() => (layers ? '' : renderVectorCompanionDataUri(id, mood, isDark, undefined, phase)), [layers, id, mood, isDark, phase]);
-  if (layers) {
-    return (
-      <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-morph={morph} style={{ width: `${size}px`, height: `${size}px` }}>
-        <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />
-        {morph === 'scan' && prevArtUri && (
-          <img key={`out-${morphKey}`} class="oasis-pet-layer photo morph-out" src={prevArtUri} alt="" width={size} height={size} draggable={false} />
-        )}
-        {artUri && (
-          <img key={morph !== 'none' ? `in-${morphKey}` : 'cur'} class={`oasis-pet-layer photo${morph !== 'none' ? ' morph-in' : ''}`} src={artUri} alt="" width={size} height={size} draggable={false} />
-        )}
-        {morph === 'scan' && <span key={`beam-${morphKey}`} class="oasis-pet-scanbeam" aria-hidden="true" />}
-        <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
-      </span>
-    );
-  }
-  return <img src={fallbackUri} alt="" width={size} height={size} draggable={false} />;
-}
-
 export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange, t }: DesktopPetCardProps) {
   const pet = snapshot.desktopPet ?? DEFAULT_PET;
   const available = snapshot.desktopPetAvailable !== false;
@@ -124,10 +99,12 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const [tapCount, setTapCount] = useState(0);
   const [pokeFlash, setPokeFlash] = useState(false);
   const [hopping, setHopping] = useState(false);
+  const [quipText, setQuipText] = useState(() => pickStudioQuip(character, 'idle', isZh));
   const [optionsOpen, setOptionsOpen] = useState(() => Boolean(available && pet.enabled));
   const hopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const morphTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapAtRef = useRef(0);
   const lastPoseRef = useRef<{ char: VectorCompanionId; pose: string; url?: string }>({ char: character, pose: '' });
   const cardRef = useRef<HTMLElement>(null);
   const focusRef = useRef<HTMLButtonElement>(null);
@@ -174,19 +151,33 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     lastPoseRef.current = { char: character, pose: activePoseKey, url: activeArtUri };
   }, [character, activePoseKey, activeArtUri]);
   const roster = useMemo(() => VECTOR_COMPANION_IDS.map((id) => ({ id, meta: VECTOR_COMPANION_META[id] })), []);
-  const isCombo = tapCount > 0 && tapCount % 3 === 0;
-  const quip = isCombo
-    ? getVectorCompanionComboQuip(character, locale)
-    : getVectorCompanionQuip(character, pokeFlash ? 'poke' : previewMood, locale, tapCount);
+  const liveCtxCat = detectLiveStudioContext(snapshot);
+  const handleSpontaneousBeat = useCallback(() => {
+    const cat = previewMood === 'idle' && liveCtxCat ? liveCtxCat : previewMood;
+    setQuipText(pickStudioQuip(character, cat, isZh));
+  }, [character, previewMood, liveCtxCat, isZh]);
+  const livingFx = usePetLivingFx({ character, mood: displayMood, specimenRef: focusRef, onSpontaneousBeat: handleSpontaneousBeat });
+
+  useEffect(() => {
+    const cat = previewMood === 'idle' && liveCtxCat && Math.random() < 0.45 ? liveCtxCat : previewMood;
+    setQuipText(pickStudioQuip(character, cat, isZh));
+  }, [character, previewMood, isZh]);
+
+  const isCombo = tapCount >= 3 && (tapCount === 3 || tapCount === 6 || tapCount >= 10 || tapCount % 3 === 0);
+  const quip = quipText;
   const stageTargetId = `vector:${character}`;
   const entityMode = snapshot.sensory?.entityMode ?? 'off';
   const activeStagePack = (entityMode === 'companion' || entityMode === 'hybrid') ? snapshot.sensory?.activeEntityPackId : null;
   const onStage = activeStagePack === stageTargetId;
 
   const handlePoke = () => {
-    const nextTap = tapCount + 1;
-    const combo = nextTap % 3 === 0;
+    const now = Date.now();
+    const nextTap = now - lastTapAtRef.current <= 3500 ? tapCount + 1 : 1;
+    lastTapAtRef.current = now;
+    const combo = nextTap >= 3 && (nextTap === 3 || nextTap === 6 || nextTap >= 10 || nextTap % 3 === 0);
     setTapCount(nextTap);
+    setQuipText(pickStudioQuip(character, resolvePokeTierCategory(nextTap), isZh));
+    livingFx.triggerPokeFx(nextTap);
     setHopping(false);
     setPokeFlash(true);
     if (hopTimerRef.current) clearTimeout(hopTimerRef.current);
@@ -233,11 +224,14 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
       <div class="oasis-pet-stage" style={{ '--pet-accent': activeMeta.accentHex }}>
         <div class="oasis-pet-quip" data-combo={isCombo ? '1' : '0'} aria-live="polite">{quip}</div>
         <button ref={focusRef} type="button" class="oasis-pet-specimen" data-hop={hopping ? character : '0'}
-          data-mood={displayMood} aria-label={`${t(CHAR_KEYS[character])} · ${quip}`} onClick={handlePoke}>
+          data-curiosity={livingFx.curiosity} data-mood={displayMood}
+          aria-label={`${t(CHAR_KEYS[character])} · ${quip}`}
+          onPointerMove={livingFx.onPointerMove} onPointerLeave={livingFx.onPointerLeave} onClick={handlePoke}>
           {hopping && <span key={tapCount} class="oasis-pet-emote" aria-hidden="true">{getVectorCompanionEmote(character)}</span>}
-          <CompanionVisual id={character} mood={displayMood} isDark={isDark} size={78} artUri={activeArtUri}
+          <PetSpecimenVisual id={character} mood={displayMood} isDark={isDark} size={124} artUri={activeArtUri}
             prevArtUri={morphState.prevUrl} morph={morphState.mode} morphKey={morphState.key}
-            phase={displayMood === 'working' || displayMood === 'reading' ? tapCount : 0} />
+            phase={displayMood === 'working' || displayMood === 'reading' ? tapCount : 0}
+            particles={livingFx.particles} surpriseHalo={livingFx.surpriseHalo} />
           <span class="oasis-pet-plinth" aria-hidden="true" />
         </button>
         <div class="oasis-pet-moods" role="group" aria-label={t('oasis.mode.details')}>
@@ -276,7 +270,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
               data-active={String(selected)} data-staged={mountedOnStage ? '1' : '0'}
               aria-pressed={selected} style={{ '--pet-accent': meta.accentHex }}
               onClick={() => { setTapCount(0); setPokeFlash(false); void onPetChange({ character: id }); }}>
-              <CompanionVisual id={id} mood="idle" isDark={isDark} size={44} artUri={petArt?.[id]} />
+              <PetSpecimenVisual id={id} mood="idle" isDark={isDark} size={64} artUri={petArt?.[id]} rosterClean />
               <span class="oasis-pet-name">{t(CHAR_KEYS[id])}</span>
               <span class="oasis-pet-sub">{subFor(id)}</span>
             </button>

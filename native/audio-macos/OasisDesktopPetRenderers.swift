@@ -140,12 +140,14 @@ enum PetVectorRenderer {
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
 
+        PetFXRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
         switch snap.state.character {
         case "rocky":  drawRocky(in: ctx, snap: snap, isDark: isDark)
         case "joi":    drawJoi(in: ctx, snap: snap, isDark: isDark)
         case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
         default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
         }
+        PetFXRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
         ctx.restoreGState()
     }
 
@@ -186,11 +188,12 @@ enum PetVectorRenderer {
             : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 3.0) : (mood == "working" ? CGFloat(sin(t * 9.0) * 0.65) : CGFloat(sin(t * 2.4) * 0.5))))
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 30.0) * 1.5) : 0
         let tilt: CGFloat = (mood == "reading") ? 0.075 : (happy ? CGFloat(sin(t * 7.0) * 0.045) : 0)
-        let morphPop: CGFloat = snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0
+        let fx = PetFXRenderer.motionOffset(snap: snap)
+        let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX, y: 34.0 + hopY)
-        ctx.rotate(by: tilt)
+        ctx.translateBy(x: 32.0 + shakeX + fx.dx, y: 34.0 + hopY + fx.dy)
+        ctx.rotate(by: tilt + fx.angle)
         if abs(morphPop - 1.0) > 0.001 { ctx.scaleBy(x: morphPop, y: morphPop) }
         ctx.translateBy(x: -32.0, y: -34.0)
 
@@ -274,11 +277,12 @@ enum PetVectorRenderer {
             : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 2.6) : (mood == "working" ? CGFloat(sin(t * 12.0) * 0.75) : CGFloat(sin(t * 2.2) * 0.5))))
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 1.6) : 0
         let tilt: CGFloat = (happy ? CGFloat(sin(t * 6.8) * 0.05) : 0)
-        let morphPop: CGFloat = snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0
+        let fx = PetFXRenderer.motionOffset(snap: snap)
+        let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX, y: 33.0 + bobY)
-        ctx.rotate(by: tilt)
+        ctx.translateBy(x: 32.0 + shakeX + fx.dx, y: 33.0 + bobY + fx.dy)
+        ctx.rotate(by: tilt + fx.angle)
         if abs(morphPop - 1.0) > 0.001 { ctx.scaleBy(x: morphPop, y: morphPop) }
         ctx.translateBy(x: -32.0, y: -33.0)
 

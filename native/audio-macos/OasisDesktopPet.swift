@@ -33,7 +33,7 @@ private final class PetHoverZoneView: NSView {
         if let existing = trackingArea { removeTrackingArea(existing) }
         let area = NSTrackingArea(
             rect: .zero,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
             owner: self,
             userInfo: nil
         )
@@ -41,13 +41,9 @@ private final class PetHoverZoneView: NSView {
         trackingArea = area
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        delegateView?.setHovered(true)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        delegateView?.setHovered(false)
-    }
+    override func mouseEntered(with event: NSEvent) { delegateView?.setHovered(true) }
+    override func mouseMoved(with event: NSEvent) { delegateView?.updateHoverPoint(event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { delegateView?.setHovered(false) }
 }
 
 private final class PetCanvasView: NSView {
@@ -82,42 +78,25 @@ private final class PetCanvasView: NSView {
 
     override var isOpaque: Bool { false }
 
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        controller?.handleBackingOrAppearanceChanged()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        controller?.handleBackingOrAppearanceChanged()
-    }
-
-    func updateMetrics(_ next: PetLayoutMetrics) {
-        metrics = next
-        syncHoverZoneFrame()
-    }
-
+    override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); controller?.handleBackingOrAppearanceChanged() }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); controller?.handleBackingOrAppearanceChanged() }
+    func updateMetrics(_ next: PetLayoutMetrics) { metrics = next; syncHoverZoneFrame() }
     private func syncHoverZoneFrame() {
-        if let pill = visiblePillRect {
-            hoverZone.frame = metrics.characterHitRect.union(pill.insetBy(dx: -2, dy: -2))
-        } else {
-            hoverZone.frame = metrics.characterHitRect
-        }
+        hoverZone.frame = visiblePillRect.map { metrics.characterHitRect.union($0.insetBy(dx: -2, dy: -2)) } ?? metrics.characterHitRect
     }
-
     func releaseSurface() {
-        isDragging = false
-        didDrag = false
-        bitmapCtx = nil
-        bitmapPxW = 0
-        bitmapPxH = 0
-        visiblePillRect = nil
-        hoverZone.frame = metrics.characterHitRect
-        layer?.contents = nil
+        isDragging = false; didDrag = false; bitmapCtx = nil; bitmapPxW = 0; bitmapPxH = 0
+        visiblePillRect = nil; hoverZone.frame = metrics.characterHitRect; layer?.contents = nil
     }
+    func setHovered(_ hovered: Bool) { controller?.handleHoverChanged(hovered) }
 
-    func setHovered(_ hovered: Bool) {
-        controller?.handleHoverChanged(hovered)
+    func updateHoverPoint(_ windowPoint: NSPoint) {
+        let local = convert(windowPoint, from: nil)
+        let r = metrics.characterRect
+        guard r.width > 0, r.height > 0 else { return }
+        let nx = max(-1.0, min(1.0, Double((local.x - r.midX) / (r.width * 0.5))))
+        let ny = max(-1.0, min(1.0, Double((r.midY - local.y) / (r.height * 0.5))))
+        controller?.handleHoverMoved(nx: nx, ny: ny)
     }
 
     /// Click-through transparent wings: only character body and visible micro-pill accept pointer hits.
@@ -270,7 +249,7 @@ private final class PetCanvasView: NSView {
             : NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: 0.13)
 
         let pStyle = NSMutableParagraphStyle()
-        pStyle.lineBreakMode = .byTruncatingTail
+        pStyle.lineBreakMode = isSpeech ? .byWordWrapping : .byTruncatingTail
         pStyle.alignment = .left
 
         let font = NSFont.monospacedDigitSystemFont(ofSize: metrics.pillFontSize, weight: .medium)
@@ -280,27 +259,41 @@ private final class PetCanvasView: NSView {
             .paragraphStyle: pStyle,
         ]
         let attrText = NSAttributedString(string: text, attributes: attrs)
-        let measured = attrText.size()
-
         let singleLineH = ceil(font.ascender - font.descender + font.leading)
         let dotAreaW: CGFloat = 14.0
         let padH: CGFloat = 9.0
         let maxW = max(64.0, bounds.width - 8.0)
-        let pillW = min(maxW, max(54.0, ceil(measured.width) + dotAreaW + padH * 2.0))
-        let pillH = max(21.0, singleLineH + 8.0)
+        let maxTextW = max(40.0, maxW - dotAreaW - padH * 2.0)
+        let textWMeasured: CGFloat
+        let textHMeasured: CGFloat
+        if isSpeech {
+            let box = attrText.boundingRect(
+                with: NSSize(width: maxTextW, height: singleLineH * 2.15),
+                options: [.usesLineFragmentOrigin, .usesFontLeading]
+            )
+            textWMeasured = min(maxTextW, ceil(box.width))
+            textHMeasured = min(singleLineH * 2.15, max(singleLineH, ceil(box.height)))
+        } else {
+            let sz = attrText.size()
+            textWMeasured = min(maxTextW, ceil(sz.width))
+            textHMeasured = singleLineH
+        }
+        let pillW = min(maxW, max(54.0, textWMeasured + dotAreaW + padH * 2.0))
+        let pillH = max(21.0, textHMeasured + 8.0)
         let pillX = floor((bounds.width - pillW) / 2.0)
         let pillY = min(bounds.height - pillH - 3.0, metrics.characterRect.maxY + 7.0)
         let pillRect = CGRect(x: pillX, y: pillY, width: pillW, height: pillH)
+        let cornerR = min(12.5, pillH / 2.0)
 
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
 
         // Subtle wallpaper separation halo
-        let outerHalo = NSBezierPath(roundedRect: pillRect.insetBy(dx: -1.0, dy: -1.0), xRadius: (pillH + 2) / 2, yRadius: (pillH + 2) / 2)
+        let outerHalo = NSBezierPath(roundedRect: pillRect.insetBy(dx: -1.0, dy: -1.0), xRadius: cornerR + 1.0, yRadius: cornerR + 1.0)
         (isDark ? NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: 0.32) : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.45)).setFill()
         outerHalo.fill()
 
-        let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: pillH / 2.0, yRadius: pillH / 2.0)
+        let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: cornerR, yRadius: cornerR)
         bg.setFill()
         pillPath.fill()
         border.setStroke()
@@ -328,11 +321,15 @@ private final class PetCanvasView: NSView {
         dotColor.setFill()
         NSBezierPath(ovalIn: CGRect(x: pillRect.minX + 8.5, y: dotY - 2.5, width: 5.0, height: 5.0)).fill()
 
-        // Crisp CJK/Latin measured text (unflipped graphics context)
+        // Crisp CJK/Latin measured text (1-line telemetry or 2-line wrapped speech)
         let textX = pillRect.minX + padH + dotAreaW - 2.0
         let textW = max(12.0, pillRect.maxX - textX - padH + 2.0)
-        let textRect = CGRect(x: textX, y: pillRect.midY - measured.height / 2.0, width: textW, height: measured.height)
-        attrText.draw(in: textRect)
+        let textRect = CGRect(x: textX, y: pillRect.midY - textHMeasured / 2.0, width: textW, height: textHMeasured)
+        if isSpeech {
+            attrText.draw(with: textRect, options: [.usesLineFragmentOrigin, .usesFontLeading, .truncatesLastVisibleLine])
+        } else {
+            attrText.draw(in: textRect)
+        }
 
         NSGraphicsContext.restoreGraphicsState()
         return pillRect
@@ -359,6 +356,9 @@ final class OasisDesktopPetPanel: NSObject {
     private var sleepWorkItem: DispatchWorkItem?
     private var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
+    private var pokeFallbackWorkItem: DispatchWorkItem?
+    private var fxState = PetFXState()
+    private var idleAwakeSince: CFAbsoluteTime = 0
     private var screenSleepObserver: NSObjectProtocol?
     private var screenWakeObserver: NSObjectProtocol?
     private var screenParamObserver: NSObjectProtocol?
@@ -498,6 +498,8 @@ final class OasisDesktopPetPanel: NSObject {
         cancelSleepWorkItem()
         cancelBubbleWorkItem()
         cancelSingleClickWorkItem()
+        cancelPokeFallbackWorkItem()
+        fxState.reset()
         isHovered = false
         isDraggingPanel = false
         isAutoSleeping = false
@@ -563,6 +565,12 @@ final class OasisDesktopPetPanel: NSObject {
             }
         }
 
+        if prev.character != resolved.character {
+            fxState.reset()
+        }
+        if wasHidden || moodChanged || prev.character != resolved.character {
+            idleAwakeSince = CFAbsoluteTimeGetCurrent()
+        }
         if resolved.mood != "idle" {
             isAutoSleeping = false
             cancelSleepWorkItem()
@@ -588,9 +596,12 @@ final class OasisDesktopPetPanel: NSObject {
         guard state.effectiveVisible, !screenAsleep, panel != nil else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let durSec = Double(ev.durationMs) / 1000.0
+        cancelPokeFallbackWorkItem()
         isAutoSleeping = false
+        idleAwakeSince = now
         cancelSleepWorkItem()
         quipCounter += 1
+        fxState.spawnEventBurst(character: state.character, kind: ev.kind, now: now)
 
         let resolvedQuip = ev.quip ?? PetQuipBook.defaultEventQuip(
             character: state.character,
@@ -654,7 +665,7 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func shouldRunAnimationTimer(_ now: CFAbsoluteTime) -> Bool {
         guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return false }
-        if now < burstUntil || now < morphUntil { return true }
+        if now < burstUntil || now < morphUntil || fxState.hasActiveEffects(now: now) { return true }
         let mood = effectiveMoodNow(now)
         return mood == "working" || mood == "reading" || mood == "waiting"
     }
@@ -751,7 +762,12 @@ final class OasisDesktopPetPanel: NSObject {
         lastTickAt = now
         phase += dt
 
-        var settled = false
+        let hadFX = fxState.hasActiveEffects(now: now)
+        let curMood = effectiveMoodNow(now)
+        let allowCuriosity = curMood != "sleep" && (curMood != "idle" || isHovered || (now - idleAwakeSince) < 12.0)
+        fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
+
+        var settled = hadFX && !fxState.hasActiveEffects(now: now)
         if burstUntil > 0 && now >= burstUntil {
             burstUntil = 0
             pokeDuration = 0
@@ -836,7 +852,13 @@ final class OasisDesktopPetPanel: NSObject {
             pokeProgress: pokeProgress,
             comboBoost: comboActive && pokeProgress > 0,
             isHovered: isHovered,
-            activeQuip: now < bubbleUntil ? activeQuip : nil
+            activeQuip: now < bubbleUntil ? activeQuip : nil,
+            hoverX: fxState.hoverX,
+            hoverY: fxState.hoverY,
+            curiosityKind: fxState.curiosityKind,
+            curiosityProgress: fxState.curiosityProgress(now: now),
+            surpriseHaloProgress: fxState.surpriseHaloProgress(now: now),
+            fxParticles: fxState.particles
         )
         canvas.commitFrame(snap)
     }
@@ -1009,10 +1031,20 @@ final class OasisDesktopPetPanel: NSObject {
         isHovered = hovered
         if hovered {
             isAutoSleeping = false
+            idleAwakeSince = CFAbsoluteTimeGetCurrent()
             cancelSleepWorkItem()
+        } else {
+            fxState.clearHover()
         }
         renderCurrentFrame()
         reconcileTimers()
+    }
+
+    func handleHoverMoved(nx: Double, ny: Double) {
+        guard state.effectiveVisible, panel?.isVisible == true, isHovered else { return }
+        fxState.hoverX = nx
+        fxState.hoverY = ny
+        if frameTimer == nil { renderCurrentFrame() }
     }
 
     func handleDragStarted() {
@@ -1027,6 +1059,11 @@ final class OasisDesktopPetPanel: NSObject {
     private func cancelSingleClickWorkItem() {
         singleClickWorkItem?.cancel()
         singleClickWorkItem = nil
+    }
+
+    private func cancelPokeFallbackWorkItem() {
+        pokeFallbackWorkItem?.cancel()
+        pokeFallbackWorkItem = nil
     }
 
     func scheduleSingleClick() {
@@ -1056,25 +1093,36 @@ final class OasisDesktopPetPanel: NSObject {
         guard state.effectiveVisible else { return }
         let now = CFAbsoluteTimeGetCurrent()
         isAutoSleeping = false
+        idleAwakeSince = now
         cancelSleepWorkItem()
-        pokeStreak = (now - lastPokeAt <= 2.2) ? (pokeStreak + 1) : 1
+        cancelPokeFallbackWorkItem()
+        pokeStreak = (now - lastPokeAt <= 3.5) ? (pokeStreak + 1) : 1
         lastPokeAt = now
-        let isCombo = pokeStreak >= 3 && pokeStreak % 3 == 0
+        let isCombo = pokeStreak >= 3 && (pokeStreak == 3 || pokeStreak == 6 || pokeStreak >= 10 || pokeStreak % 3 == 0)
         quipCounter += 1
         pokeStartedAt = now
         pokeDuration = isCombo ? 0.78 : 0.60
         comboActive = isCombo
         burstMoodOverride = "happy"
         burstUntil = now + (isCombo ? 3.0 : 2.5)
-        bubbleUntil = burstUntil
+        fxState.spawnPokeBurst(character: state.character, streak: pokeStreak, now: now)
         if state.showSpeechBubble {
-            activeQuip = isCombo
+            let fallbackText = isCombo
                 ? PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese)
                 : PetQuipBook.nextPokeQuip(character: state.character, isChinese: state.isChinese, counter: quipCounter)
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.state.effectiveVisible, self.state.showSpeechBubble else { return }
+                self.pokeFallbackWorkItem = nil
+                self.activeQuip = fallbackText
+                self.bubbleUntil = max(self.bubbleUntil, CFAbsoluteTimeGetCurrent() + (isCombo ? 3.0 : 2.5))
+                self.renderCurrentFrame()
+            }
+            pokeFallbackWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(60), execute: work)
         }
         renderCurrentFrame()
         reconcileTimers()
-        emitPetAction(["action": "poke", "combo": isCombo])
+        emitPetAction(["action": "poke", "combo": isCombo, "streak": pokeStreak])
     }
 
     func handleDoubleClick() {
