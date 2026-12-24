@@ -15,6 +15,8 @@ export function subscribeStudioStream(
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let sseUpgradeTimer: ReturnType<typeof setTimeout> | null = null;
   let retryDelayMs = 1000;
+  let sseUpgradeDelayMs = 30_000;
+  let upgradingFromPolling = false;
   let disposed = false;
   let epoch = 0;
   let startup: ReturnType<typeof setTimeout> | undefined;
@@ -47,11 +49,14 @@ export function subscribeStudioStream(
     tick();
     pollTimer = setInterval(tick, 3000);
     if (allowSseRecovery && !isStubbedOrigin()) {
+      const waitMs = sseUpgradeDelayMs;
+      sseUpgradeDelayMs = Math.min(300_000, sseUpgradeDelayMs * 2);
       sseUpgradeTimer = setTimeout(() => {
         sseUpgradeTimer = null;
         if (disposed || document.hidden) return;
+        upgradingFromPolling = true;
         retryDelayMs = 1000; stopPolling(); connect();
-      }, 30_000);
+      }, waitMs);
     }
   };
 
@@ -59,22 +64,30 @@ export function subscribeStudioStream(
     if (disposed || document.hidden) return;
     if (isStubbedOrigin()) { startPolling(false); return; }
     closeSse();
-    try { es = new EventSource(buildAuthedUrl('/api/events')); } catch { startPolling(true); return; }
-    if (es.readyState === 2) { startPolling(false); return; }
+    try { es = new EventSource(buildAuthedUrl('/api/events')); } catch { upgradingFromPolling = false; startPolling(true); return; }
+    if (es.readyState === 2) { upgradingFromPolling = false; startPolling(false); return; }
     // Some embedded hosts expose an EventSource stub that never emits an init frame.
     const stream = es;
-    startup = setTimeout(() => { if (es === stream) startPolling(true); }, 3500);
+    startup = setTimeout(() => { if (es === stream) { upgradingFromPolling = false; startPolling(true); } }, 3500);
     es.onmessage = (evt) => {
       if (es !== stream || disposed) return;
       try {
         const msg = JSON.parse(evt.data) as { payload?: Partial<StudioSnapshot> };
-        if (msg.payload) { clearTimeout(startup); retryDelayMs = 1000; onStatus?.(true); onPatch(msg.payload); }
+        if (msg.payload) {
+          clearTimeout(startup);
+          upgradingFromPolling = false;
+          retryDelayMs = 1000;
+          sseUpgradeDelayMs = 30_000;
+          onStatus?.(true);
+          onPatch(msg.payload);
+        }
       } catch {}
     };
     es.onerror = () => {
       if (es !== stream) return;
       closeSse();
       if (disposed || document.hidden) return;
+      if (upgradingFromPolling) { upgradingFromPolling = false; startPolling(true); return; }
       if (retryDelayMs >= 4000) { startPolling(true); return; }
       onStatus?.(false);
       retryTimer = setTimeout(() => { retryTimer = null; connect(); }, retryDelayMs);
@@ -84,7 +97,7 @@ export function subscribeStudioStream(
 
   const onVis = () => {
     if (document.hidden) { closeSse(); stopPolling(); }
-    else { retryDelayMs = 1000; stopPolling(); connect(); }
+    else { upgradingFromPolling = false; retryDelayMs = 1000; sseUpgradeDelayMs = 30_000; stopPolling(); connect(); }
   };
 
   document.addEventListener('visibilitychange', onVis);

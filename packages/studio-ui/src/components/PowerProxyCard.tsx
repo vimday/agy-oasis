@@ -247,18 +247,20 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
 
         <details class="oasis-stage-options">
           <summary>
-            {t('oasis.power.proxyAuth', 'Proxy Authentication')}
-            {(hasSavedPassword || username.trim()) && (
-              <span class="oasis-pill ok" style={{ marginLeft: '6px' }}>{t('oasis.power.proxyAuthSaved', 'Saved')}</span>
-            )}
+            <span class="oasis-row">
+              <span>{t('oasis.power.proxyAuth', 'Proxy Authentication')}</span>
+              {(hasSavedPassword || username.trim()) && (
+                <span class="oasis-pill ok">{t('oasis.power.proxyAuthSaved', 'Saved')}</span>
+              )}
+            </span>
           </summary>
-          <div class="oasis-grid-2x2" style={{ marginTop: '8px' }}>
+          <div class="oasis-grid-2x2">
             <label class="oasis-settings-field">{t('oasis.power.username', 'Username')}
               <input
                 class="oasis-input"
                 autoComplete="off"
                 value={username}
-                onInput={(e) => setProxyDraft({ ...proxyDraft, username: e.currentTarget.value })}
+                onInput={(e) => setProxyDraft((cur) => ({ ...cur, username: e.currentTarget.value }))}
               />
             </label>
             <label class="oasis-settings-field">{t('oasis.power.password', 'Password')}
@@ -268,16 +270,16 @@ export function PowerProxyCard({ snapshot, onLocalPatch, onStatus, t }: PowerPro
                 autoComplete="new-password"
                 placeholder={hasSavedPassword ? '••••••••' : ''}
                 value={draftPassword}
-                onInput={(e) => setProxyDraft({ ...proxyDraft, password: e.currentTarget.value, clearPassword: false })}
+                onInput={(e) => setProxyDraft((cur) => ({ ...cur, password: e.currentTarget.value, clearPassword: false }))}
               />
             </label>
           </div>
           {hasSavedPassword && (
-            <div class="oasis-row" style={{ marginTop: '6px' }}>
+            <div class="oasis-row" style={{ marginTop: '8px' }}>
               <button
                 type="button"
                 class="oasis-btn sm ghost"
-                onClick={() => setProxyDraft({ ...proxyDraft, password: '', clearPassword: true })}
+                onClick={() => setProxyDraft((cur) => ({ ...cur, password: '', clearPassword: true }))}
               >
                 {t('oasis.action.delete', 'Delete')} {t('oasis.power.password', 'Password')}
               </button>

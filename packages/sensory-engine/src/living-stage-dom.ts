@@ -64,7 +64,8 @@ export interface MiniOrbMount {
 export const LIVING_STAGE_CSS = `
 .oasis-ls-stage{position:relative;width:100%;height:0;overflow:visible;pointer-events:none;user-select:none}
 .oasis-ls-actors{position:absolute;inset:0;overflow:visible;pointer-events:none}
-.oasis-ls-actor{position:absolute;top:4px;left:50%;transform:translate(-50%,-100%);width:max-content;pointer-events:auto;cursor:grab;display:flex;flex-direction:column;align-items:center;transition:left .76s cubic-bezier(.22,1,.36,1),top .48s cubic-bezier(.22,1,.36,1),opacity .18s ease}
+.oasis-ls-actor{position:absolute;top:4px;left:50%;transform:translate(-50%,-100%);width:max-content;pointer-events:auto;cursor:grab;display:flex;flex-direction:column;align-items:center;border-radius:8px;transition:left .76s cubic-bezier(.22,1,.36,1),top .48s cubic-bezier(.22,1,.36,1),opacity .18s ease}
+.oasis-ls-actor:focus-visible{outline:2px solid var(--oasis-accent,#7aa2f7);outline-offset:2px}
 .oasis-ls-actor[data-dragging="1"]{transition:none!important;cursor:grabbing;z-index:46}
 .oasis-ls-actor[data-edge="left"],.oasis-ls-actor[data-edge="right"]{transform:translate(-50%,-50%)}
 .oasis-ls-facing{display:block;width:max-content;transform-origin:50% 100%}
@@ -79,7 +80,7 @@ export const LIVING_STAGE_CSS = `
 .oasis-ls-crown[data-hidden="1"]{opacity:0}
 .oasis-ls-prop{position:absolute;left:calc(100% + 5px);bottom:0;z-index:3;pointer-events:none;line-height:0}
 .oasis-ls-prop[data-inward="1"]{left:auto;right:calc(100% + 5px)}
-.oasis-ls-bubble{position:absolute;left:50%;top:-54px;transform:translate(-50%,-100%);z-index:49;max-width:320px;padding:4px 10px;border-radius:9px;font-size:11px;font-weight:500;line-height:1.35;background:var(--oasis-glass-bg,var(--popover,#1f1f23));color:var(--oasis-fg,var(--foreground,#f4f4f6));border:1px solid var(--oasis-border,rgba(255,255,255,.14));box-shadow:0 8px 20px -6px rgba(0,0,0,.32);opacity:0;visibility:hidden;transition:opacity .18s ease,visibility .18s ease,left .26s ease;pointer-events:none}
+.oasis-ls-bubble{position:absolute;left:50%;top:-54px;transform:translate(-50%,-100%);z-index:49;max-width:320px;padding:4px 10px;border-radius:9px;font-size:11px;font-weight:500;line-height:1.35;background:var(--oasis-glass-surface,var(--oasis-glass-bg,var(--popover,#1f1f23)));backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);color:var(--oasis-fg,var(--foreground,#f4f4f6));border:1px solid var(--oasis-border,rgba(255,255,255,.14));box-shadow:var(--oasis-hi-edge,none),var(--oasis-shadow,0 8px 20px -6px rgba(0,0,0,.28));opacity:0;visibility:hidden;transition:opacity .18s ease,visibility .18s ease,left .26s ease;pointer-events:none}
 .oasis-ls-bubble[data-open="1"]{opacity:1;visibility:visible}
 @keyframes oasisHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-10px) scale(0.96,1.05)}75%{transform:translateY(0) scale(1.08,0.92)}}
 @keyframes oasisHighFive{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-13px) rotate(-10deg)}65%{transform:translateY(-8px) rotate(6deg)}}

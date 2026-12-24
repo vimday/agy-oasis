@@ -65,7 +65,7 @@ export function PageSearch({ t, navigate, jump, paused, hasCalendar, sessions, r
   // Keep keyboard selection on its original session across live reordering.
   const identity = (item: typeof matches[number]) => 'identity' in item ? item.identity : item.id;
   const cursor = selection === null ? 0 : matches.findIndex((item) => identity(item) === selection);
-  const current = matches[cursor];
+  const current = cursor >= 0 ? matches[cursor] : undefined;
   useLayoutEffect(() => {
     if (current && selection === null) setSelection(identity(current));
   }, [current, selection]);
@@ -97,7 +97,7 @@ export function PageSearch({ t, navigate, jump, paused, hasCalendar, sessions, r
             const next = e.key === 'ArrowDown' ? (cursor + 1) % matches.length :
               (Math.max(0, cursor) + matches.length - 1) % matches.length;
             setSelection(identity(matches[next]));
-            input.current?.parentElement?.querySelectorAll('[role="option"]')[next]?.scrollIntoView({ block: 'nearest' });
+            input.current?.parentElement?.querySelectorAll('[role="option"]')[next]?.scrollIntoView?.({ block: 'nearest' });
           }
         }}
       />

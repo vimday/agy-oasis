@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { formatUptimeSeconds } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
@@ -6,6 +6,7 @@ import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { getPowerDiagLabels } from './power-labels.js';
+import { checkResult } from './settings-actions.js';
 import { getUpdateUiLabels } from './update-labels.js';
 
 interface PowerHealthSectionProps {
@@ -22,6 +23,10 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
   const [installing, setInstalling] = useState(false);
   const [channelBusy, setChannelBusy] = useState(false);
   const [autoRelaunchBusy, setAutoRelaunchBusy] = useState(false);
+  const latestHealthRef = useRef(snapshot.health);
+  latestHealthRef.current = snapshot.health;
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const autoRelaunch = Boolean(snapshot.health.autoRelaunchHost);
   const hostLang = snapshot.hostAppearance?.lang ?? null;
   const effLocale = resolveEffectiveLocale(snapshot.language, hostLang);
@@ -44,9 +49,10 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     setChecking(true);
     try {
       const r = await studioApi.checkUpdate({ force: true, channel: nextChannel ?? channel });
+      if (!mountedRef.current) return;
       onLocalPatch?.({
         health: {
-          ...snapshot.health,
+          ...latestHealthRef.current,
           updateChannel: r.channel ?? nextChannel ?? channel,
           updateAvailable: r.updateAvailable && r.latestVersion ? r.latestVersion : undefined,
           canAutoUpdate: r.canAutoUpdate,
@@ -61,25 +67,26 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
       else if (r.updateAvailable && r.latestVersion) onStatus(`${u.updateAvailable}: v${r.currentVersion} → v${r.latestVersion}`);
       else onStatus(`${u.upToDate} · v${r.currentVersion}`);
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : u.checkFailed);
+      if (mountedRef.current) onStatus(err instanceof Error ? err.message : u.checkFailed);
     } finally {
-      setChecking(false);
+      if (mountedRef.current) setChecking(false);
     }
   };
 
   const handleChannelChange = async (next: 'stable' | 'beta') => {
-    if (channelBusy || next === channel) return;
+    if (channelBusy || checking || next === channel) return;
     const prevChannel = channel;
     setChannelBusy(true);
-    onLocalPatch?.({ health: { ...snapshot.health, updateChannel: next } });
+    onLocalPatch?.({ health: { ...latestHealthRef.current, updateChannel: next } });
     try {
-      await studioApi.updateSettings({ updateChannel: next });
+      checkResult(await studioApi.updateSettings({ updateChannel: next }), u.checkFailed);
       await handleCheckUpdates(next);
     } catch (err) {
-      onLocalPatch?.({ health: { ...snapshot.health, updateChannel: prevChannel } });
+      if (!mountedRef.current) return;
+      onLocalPatch?.({ health: { ...latestHealthRef.current, updateChannel: prevChannel } });
       onStatus(err instanceof Error ? err.message : u.checkFailed);
     } finally {
-      setChannelBusy(false);
+      if (mountedRef.current) setChannelBusy(false);
     }
   };
 
@@ -117,14 +124,15 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     const prev = autoRelaunch;
     const next = !prev;
     setAutoRelaunchBusy(true);
-    onLocalPatch?.({ health: { ...snapshot.health, autoRelaunchHost: next } });
+    onLocalPatch?.({ health: { ...latestHealthRef.current, autoRelaunchHost: next } });
     try {
-      await studioApi.updateSettings({ autoRelaunchHost: next });
+      checkResult(await studioApi.updateSettings({ autoRelaunchHost: next }), t('oasis.health.settingUpdateFailed', 'Setting update failed'));
     } catch (err) {
-      onLocalPatch?.({ health: { ...snapshot.health, autoRelaunchHost: prev } });
+      if (!mountedRef.current) return;
+      onLocalPatch?.({ health: { ...latestHealthRef.current, autoRelaunchHost: prev } });
       onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
     } finally {
-      setAutoRelaunchBusy(false);
+      if (mountedRef.current) setAutoRelaunchBusy(false);
     }
   };
 
@@ -165,12 +173,12 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
               </span>
             )}
           </div>
-          <div class="oasis-row" style={{ gap: '6px' }}>
+          <div class="oasis-row">
             <select
               class="oasis-select sm"
               aria-label={u.channel}
               style={{ width: 'auto', minWidth: '96px' }}
-              disabled={channelBusy || phaseBusy}
+              disabled={channelBusy || checking || phaseBusy}
               value={channel}
               onChange={(e) => void handleChannelChange(e.currentTarget.value as 'stable' | 'beta')}
             >

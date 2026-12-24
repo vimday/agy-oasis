@@ -125,11 +125,15 @@ export class FloatingLayerManager {
     const target = this.entries.get(id);
     if (!target) return;
 
-    // Mutual exclusion: close all other non-modal popovers (and sibling modals if opening a modal)
+    // Mutual exclusion: close all other non-modal popovers (and sibling modals if opening a modal).
+    // Refuse stacking a second modal if an active modal blocks closing (e.g. submitting EditResendModal).
     for (const existing of [...this.openOrder]) {
       if (existing === id) continue;
       const e = this.entries.get(existing);
-      if (!e?.isModal || target.isModal) this.close(existing);
+      if (!e?.isModal || target.isModal) {
+        this.close(existing);
+        if (target.isModal && e?.isModal && this.openOrder.includes(existing)) return;
+      }
     }
 
     const idx = this.openOrder.indexOf(id);
@@ -206,7 +210,11 @@ export class FloatingLayerManager {
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229 || this.openOrder.length === 0) return;
+    const origin = typeof e.composedPath === 'function' ? e.composedPath()[0] : e.target;
+    if (typeof HTMLSelectElement !== 'undefined' && origin instanceof HTMLSelectElement) return;
     const topId = this.openOrder[this.openOrder.length - 1];
+    const entry = this.entries.get(topId);
+    if (entry?.canClose && !entry.canClose()) return;
     e.preventDefault();
     e.stopPropagation();
     this.close(topId);

@@ -122,7 +122,7 @@ function Editor({ theme, id, onSelectTheme, onPersist, onStatus, t }: Props & { 
       </div>
       {warning && <span class="oasis-error" role="alert">{warning}</span>}
       {error && <div class="oasis-row" role="alert">{error}
-        <button class="oasis-btn sm" onClick={() => setReload((n) => n + 1)}>{t('oasis.action.refresh')}</button>
+        <button type="button" class="oasis-btn sm" onClick={() => setReload((n) => n + 1)}>{t('oasis.action.refresh')}</button>
       </div>}
       <textarea readOnly={disabled} aria-label={t('oasis.theme.customCss')} class="oasis-textarea"
         spellcheck={false} autoComplete="off" aria-invalid={tooLarge}
@@ -141,27 +141,27 @@ function Editor({ theme, id, onSelectTheme, onPersist, onStatus, t }: Props & { 
         <div class="oasis-row">
           {confirm ? (
             <>
-              <button class="oasis-btn sm" onClick={() => setConfirm(false)}>{t('oasis.action.cancel')}</button>
-              <button class="oasis-btn sm danger" disabled={disabled} onClick={() => persist(builtin ? 'reset' : 'delete')}>
+              <button type="button" class="oasis-btn sm" onClick={() => setConfirm(false)}>{t('oasis.action.cancel')}</button>
+              <button type="button" class="oasis-btn sm danger" disabled={disabled} onClick={() => persist(builtin ? 'reset' : 'delete')}>
                 {builtin ? t('oasis.action.reset') : t('oasis.action.confirmDelete')} · {id}
               </button>
             </>
           ) : draft ? (
             <>
-              <button class="oasis-btn sm ghost" disabled={disabled} onClick={() => { if (saved !== undefined) edit(saved, ''); }}>
+              <button type="button" class="oasis-btn sm ghost" disabled={disabled} onClick={() => { if (saved !== undefined) edit(saved, ''); }}>
                 {t('oasis.studio.discard')}
               </button>
-              <button class="oasis-btn sm primary" disabled={disabled || Boolean(warning) || tooLarge}
+              <button type="button" class="oasis-btn sm primary" disabled={disabled || Boolean(warning) || tooLarge}
                 onClick={() => persist('save')}>
                 {t(theme.applyToHost ? 'oasis.studio.saveApply' : 'oasis.atelier.saveCustomCss')}
               </button>
             </>
           ) : (
             <>
-              <button class={`oasis-btn sm ${builtin ? 'ghost' : 'danger'}`} disabled={disabled} onClick={() => setConfirm(true)}>
+              <button type="button" class={`oasis-btn sm ${builtin ? 'ghost' : 'danger'}`} disabled={disabled} onClick={() => setConfirm(true)}>
                 {builtin ? t('oasis.action.reset') : <><IconTrash size={12} />{t('oasis.action.delete')}</>}
               </button>
-              {theme.customCssTheme !== id && <button class="oasis-btn sm primary" disabled={disabled}
+              {theme.customCssTheme !== id && <button type="button" class="oasis-btn sm primary" disabled={disabled}
                 onClick={() => onSelectTheme(id)}>{t(theme.applyToHost ? 'oasis.action.apply' : 'oasis.atelier.use')}</button>}
             </>
           )}

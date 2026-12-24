@@ -36,7 +36,10 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
   const appliedHostVarsRef = useRef<Set<string>>(new Set());
   const appliedThemeVarsRef = useRef<Set<string>>(new Set());
   const cachedNativeVarsRef = useRef<Record<string, string>>({});
+  const lastHostAppearanceKeyRef = useRef<string>('');
   const activeOasisThemeRef = useRef(Boolean(studioTheme?.applyToHost));
+  const callbacksRef = useRef({ onPatch, onConnected, onWorkspaces });
+  callbacksRef.current = { onPatch, onConnected, onWorkspaces };
   const selfMutatingRef = useRef(0);
   activeOasisThemeRef.current = Boolean(studioTheme?.applyToHost);
 
@@ -53,6 +56,13 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
 
   useLayoutEffect(() => {
     if (!enabled || typeof document === 'undefined') return;
+    const styleId = 'oasis-studio-styles';
+    if (!document.getElementById(styleId)) {
+      const style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = STUDIO_STYLES;
+      document.head.appendChild(style);
+    }
     const html = document.documentElement;
     withSelfMutation(() => {
       if (studioTheme?.applyToHost) {
@@ -71,9 +81,14 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
   useEffect(() => {
     if (!enabled || !hostAppearance) return;
     const nextDark = Boolean(hostAppearance.isDark);
+    const vars = hostAppearance.vars;
+    const varsKey = vars ? Object.keys(vars).sort().map((k) => `${k}:${vars[k]}`).join('|') : '';
+    const key = `${nextDark}:${varsKey}`;
+    if (key === lastHostAppearanceKeyRef.current) return;
+    lastHostAppearanceKeyRef.current = key;
     reportedDarkRef.current = nextDark;
-    if (hostAppearance.vars && Object.keys(hostAppearance.vars).length > 0) {
-      cachedNativeVarsRef.current = hostAppearance.vars;
+    if (vars && Object.keys(vars).length > 0) {
+      cachedNativeVarsRef.current = vars;
     }
     if (typeof document !== 'undefined' && !activeOasisThemeRef.current) {
       withSelfMutation(() => {
@@ -88,13 +103,6 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
 
   useEffect(() => {
     if (!enabled || typeof document === 'undefined' || typeof window === 'undefined') return;
-    const id = 'oasis-studio-styles';
-    if (!document.getElementById(id)) {
-      const style = document.createElement('style');
-      style.id = id;
-      style.textContent = STUDIO_STYLES;
-      document.head.appendChild(style);
-    }
 
     const applyDark = (nextDark: boolean, recordReported = false) => {
       if (recordReported) reportedDarkRef.current = nextDark;
@@ -152,13 +160,13 @@ export function useSidecarHostSync(opts: UseSidecarHostSyncOptions): boolean {
     let alive = true;
     // Both SSE init and the first polling tick supply a complete snapshot.
     const unsubStream = subscribeStudioStream(
-      (patch) => { if (alive) onPatch(patch); },
-      (isLive) => { if (alive) onConnected(isLive); },
+      (patch) => { if (alive) callbacksRef.current.onPatch(patch); },
+      (isLive) => { if (alive) callbacksRef.current.onConnected(isLive); },
     );
 
     const syncWorkspaces = (uris: string[]) => {
       if (!alive) return;
-      onWorkspaces(uris);
+      callbacksRef.current.onWorkspaces(uris);
       if (uris.length) void transport.pushWorkspaces(uris).catch(() => {});
     };
     if (typeof window.sidecar?.getWorkspaceUris === 'function') {

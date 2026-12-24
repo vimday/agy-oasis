@@ -238,7 +238,9 @@ export function createSidebarSessionOpsModule(): StageHostModule {
           if (busyForkTurns.has(turnKey)) return;
           busyForkTurns.add(turnKey);
           btn.disabled = true;
-          btn.replaceChildren(buildActionIconSvg(liveCtx.doc, 'busy'));
+          const spinSvg = buildActionIconSvg(liveCtx.doc, 'busy');
+          btn.replaceChildren(spinSvg);
+          spinSvg.animate?.([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 800, iterations: Infinity });
           void triggerNativeFork({
             doc: liveCtx.doc,
             win: liveCtx.win,
@@ -323,7 +325,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     shouldEnable,
     mount: syncAll,
     update: syncAll,
-    onRemountCheck: syncAll,
+    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); },
     dispose() {
       stopSidebarObserver();
       rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();

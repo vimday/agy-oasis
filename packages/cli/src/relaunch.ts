@@ -3,13 +3,14 @@ import { scheduleRelaunch } from '@agy-oasis/host-bridge';
 import type { OasisPathEnv } from '@agy-oasis/protocol';
 import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
 
-function buildLocalProxyUrl(proxy: { mode: string; host: string; port: number; username?: string }): string | undefined {
-  if (proxy.mode !== 'http' && proxy.mode !== 'socks5') return undefined;
-  const host = proxy.host.trim();
-  if (!host || proxy.port <= 0) return undefined;
-  const scheme = proxy.mode === 'socks5' ? 'socks5h' : 'http';
-  const auth = proxy.username?.trim() ? `${encodeURIComponent(proxy.username.trim())}@` : '';
-  return `${scheme}://${auth}${host}:${proxy.port}`;
+function buildLocalProxyUrl(proxy: { mode: string; host: string; port: number; username?: string }, password = ''): string | undefined {
+  if (proxy.mode !== 'http' && proxy.mode !== 'https' && proxy.mode !== 'socks5' && proxy.mode !== 'socks5h') return undefined;
+  const rawHost = proxy.host.trim();
+  if (!rawHost || proxy.port <= 0) return undefined;
+  const host = rawHost.includes(':') && !rawHost.startsWith('[') ? `[${rawHost}]` : rawHost;
+  const user = proxy.username?.trim() ?? '';
+  const auth = user ? `${encodeURIComponent(user)}${password ? `:${encodeURIComponent(password)}` : ''}@` : '';
+  return `${proxy.mode}://${auth}${host}:${proxy.port}`;
 }
 
 export async function cmdRelaunch(args: string[], flags: Set<string>, io: CliIo): Promise<number> {

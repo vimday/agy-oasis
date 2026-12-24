@@ -19,6 +19,7 @@ import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconSync } from './Icons.js';
+import { checkResult } from './settings-actions.js';
 
 interface Props {
   snapshot: StudioSnapshot;
@@ -52,7 +53,9 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
     setBusy(true);
     try {
       const res = await api.callRpc<MarketSnapshot>('telemetry.getMarket', { forceRefresh: true });
-      if (mountedRef.current && res.ok && res.data) onLocalPatch({ market: res.data });
+      if (!mountedRef.current) return;
+      if (res.ok && res.data) onLocalPatch({ market: res.data });
+      else onStatus(res.error?.message ?? t('oasis.studio.unavailable'));
     } catch (err) {
       if (mountedRef.current) onStatus(err instanceof Error ? err.message : t('oasis.studio.unavailable'));
     } finally {
@@ -70,7 +73,7 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
     const prev = snapshot.marketTickerSymbols;
     onLocalPatch({ marketTickerSymbols: finalList });
     try {
-      await api.updateSettings({ marketTickerSymbols: finalList });
+      checkResult(await api.updateSettings({ marketTickerSymbols: finalList }), t('oasis.health.settingUpdateFailed'));
       if (mountedRef.current) await refresh();
     } catch (err) {
       if (!mountedRef.current) return;
@@ -92,7 +95,9 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
     const next = pinMarketSymbol(symbols, id);
     const reordered = reorderMarketItems(items, next);
     onLocalPatch({ marketTickerSymbols: next, market: { updatedAt: snapshot.market?.updatedAt ?? 0, items: reordered } });
-    void api.updateSettings({ marketTickerSymbols: next }).catch((err) => {
+    void api.updateSettings({ marketTickerSymbols: next })
+      .then((res) => checkResult(res, t('oasis.health.settingUpdateFailed')))
+      .catch((err) => {
       if (!mountedRef.current) return;
       onLocalPatch({ marketTickerSymbols: prevSymbols, market: prevMarket });
       onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed'));
@@ -177,7 +182,7 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
               );
             })}
           </div>
-          <form class="oasis-row" style={{ gap: '6px' }} onSubmit={addCustom}>
+          <form class="oasis-row" onSubmit={addCustom}>
             <input class="oasis-input" style={{ flex: 1 }} value={draft}
               placeholder={t('oasis.market.addPlaceholder', 'Add code (e.g. 688262, 600519, TSLA)')}
               onInput={(e) => setDraft((e.target as HTMLInputElement).value)} />

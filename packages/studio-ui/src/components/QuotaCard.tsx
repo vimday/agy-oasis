@@ -59,26 +59,32 @@ function useQuotaTime(quota: QuotaSnapshot) {
   useEffect(() => {
     if (!Number.isFinite(next) || typeof document === 'undefined') return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const sync = () => {
+    const schedule = () => {
       clearTimeout(timer);
       if (document.hidden) return;
       const time = Date.now();
-      redraw(time);
-      if (time < next) timer = setTimeout(sync, Math.min(30_000, next - time));
+      if (time < next) {
+        timer = setTimeout(() => { redraw(Date.now()); schedule(); }, Math.min(30_000, next - time));
+      }
     };
-    sync();
-    document.addEventListener('visibilitychange', sync);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', sync); };
+    const onVis = () => {
+      if (document.hidden) clearTimeout(timer);
+      else { redraw(Date.now()); schedule(); }
+    };
+    schedule();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
   }, [next]);
   return now;
 }
 
 function useReducedMotion(): boolean {
-  const query = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)')
-    : null;
-  const [reduced, setReduced] = useState(() => Boolean(query?.matches));
+  const [reduced, setReduced] = useState(() =>
+    Boolean(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)')?.matches),
+  );
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (!query) return;
     const sync = () => setReduced(Boolean(query.matches));
     sync();

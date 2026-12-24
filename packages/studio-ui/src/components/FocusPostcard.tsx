@@ -52,13 +52,13 @@ export function PostcardArt({ date, turns, focusMinutes, t, tone }: CardProps) {
         <LakeArt stage={Math.min(5, 1 + Math.floor(focusMinutes / 30))} tone={tone} adaptiveColors={false} />
       </g>
       <path d="M0 0H600V315H0Z" fill={`url(#${id})`} />
-      <g font-family="-apple-system, Helvetica Neue, Arial, sans-serif" fill={ink}>
+      <g font-family='-apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif' fill={ink}>
         <g transform="translate(35 33)"><Horizon color={accent} /></g>
-        <text x="68" y="52" font-size="21" font-weight="650" letter-spacing="-.7">Oasis</text>
-        <text x="34" y="117" font-size="16" fill={accent} font-weight="550">{caption}</text>
+        <text x="68" y="52" font-size="21" font-weight="600" letter-spacing="-.7">Oasis</text>
+        <text x="34" y="117" font-size="16" fill={accent} font-weight="500">{caption}</text>
         <text x="31" y="176" font-size={size} font-weight="600" letter-spacing="-1.8">{duration}</text>
-        <text x="34" y="211" font-size="18" font-weight="580">{turns}
-          <tspan dx="8" font-size="15" font-weight="450">{unit}</tspan>
+        <text x="34" y="211" font-size="18" font-weight="600">{turns}
+          <tspan dx="8" font-size="15" font-weight="400">{unit}</tspan>
         </text>
         <path d="M35 245h162" stroke={ink} stroke-opacity=".19" />
         <text x="34" y="277" font-size="15" font-weight="500" letter-spacing="1.5">{date.replaceAll('-', '  /  ')}</text>

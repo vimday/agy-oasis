@@ -1,3 +1,4 @@
+import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { isAudioSuppressed, OASIS_PROTOCOL_VERSION, type RulesPack } from '@agy-oasis/protocol';
 import {
   compileFromThemeConfig,
@@ -218,8 +219,9 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   registerTypedRpc(registry, 'system.getVersionInfo', async ({ force, channel }) => {
     const cfg = deps.settings.getConfig();
     const useChannel = channel ?? cfg.updates.channel;
+    const effectiveLang = resolveEffectiveLocale(cfg.locale.locale, process.env.LC_ALL || process.env.LANG || 'en');
     const upd = deps.updateService
-      ? (force ? await deps.updateService.check({ force: true, channel: useChannel, language: cfg.locale.locale }) : deps.updateService.getState())
+      ? (force ? await deps.updateService.check({ force: true, channel: useChannel, language: effectiveLang }) : deps.updateService.getState())
       : null;
     const diagSnap = deps.diagnostics?.snapshot(deps.getDiagnosticsGauges?.() ?? {});
     const diagnosticsErrors = diagSnap ? diagSnap.events.filter((e) => e.level === 'error').length : 0;

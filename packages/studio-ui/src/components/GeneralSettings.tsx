@@ -6,7 +6,7 @@ import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconDownload, IconUpload } from './Icons.js';
 import { getGeneralUiLabels } from './general-labels.js';
-import { usePendingAction } from './settings-actions.js';
+import { checkResult, usePendingAction } from './settings-actions.js';
 import { downloadBlob } from './usage-data.js';
 
 interface Props {
@@ -34,7 +34,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     const eff = resolveEffectiveLocale(lang, hostLang);
     const targetI18n = createStudioI18n(eff);
     try {
-      await studioApi.setLanguage(lang, nextTranslate);
+      checkResult(await studioApi.setLanguage(lang, nextTranslate), t('oasis.health.languageUpdateFailed', 'Language update failed'));
       const label = lang === 'auto'
         ? `${targetI18n.tOasis('oasis.i18n.followApp')} (${LANGUAGE_LABELS[resolvedHostLang] ?? resolvedHostLang})`
         : (LANGUAGE_LABELS[lang as keyof typeof LANGUAGE_LABELS] ?? lang);
@@ -48,7 +48,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const handleHudCache = async (show: boolean) => {
     const prev = snapshot.hudShowCache ?? true;
     onLocalPatch({ hudShowCache: show });
-    try { await studioApi.setHudShowCache(show); }
+    try { checkResult(await studioApi.setHudShowCache(show), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
     catch (err) {
       onLocalPatch({ hudShowCache: prev });
       onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
@@ -58,7 +58,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const handleHudExportMd = async (show: boolean) => {
     const prev = snapshot.hudShowExportMd ?? false;
     onLocalPatch({ hudShowExportMd: show });
-    try { await studioApi.setHudShowExportMd(show); }
+    try { checkResult(await studioApi.setHudShowExportMd(show), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
     catch (err) {
       onLocalPatch({ hudShowExportMd: prev });
       onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
@@ -68,7 +68,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const handleHudCompact = async (show: boolean) => {
     const prev = snapshot.hudShowCompactButton ?? false;
     onLocalPatch({ hudShowCompactButton: show });
-    try { await studioApi.setHudShowCompactButton(show); }
+    try { checkResult(await studioApi.setHudShowCompactButton(show), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
     catch (err) {
       onLocalPatch({ hudShowCompactButton: prev });
       onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
@@ -78,7 +78,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const handleMarketToggle = async (field: 'marketTickerEnabled' | 'hudShowMarketTicker', enabled: boolean) => {
     const prev = snapshot[field] ?? true;
     onLocalPatch({ [field]: enabled });
-    try { await studioApi.updateSettings({ [field]: enabled }); }
+    try { checkResult(await studioApi.updateSettings({ [field]: enabled }), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
     catch (err) {
       onLocalPatch({ [field]: prev });
       onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
@@ -116,7 +116,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
 
   const setCurrency = async (currency: string) => {
     try {
-      await studioApi.setCurrency(currency);
+      checkResult(await studioApi.setCurrency(currency), t('oasis.health.settingUpdateFailed'));
       onLocalPatch({ currency });
     } catch (err) {
       onLocalPatch({ currency: snapshot.currency });
@@ -146,13 +146,13 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
               {SUPPORTED_LOCALES.map((loc) => <option key={loc} value={loc}>{LANGUAGE_LABELS[loc] ?? loc} ({loc})</option>)}
             </select>
           </div>
-          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+          <label class="oasis-pref-row">
             <div class="oasis-pref-meta">
               <span class="oasis-pref-title">{t('oasis.i18n.translateHost', 'Translate Host App UI')}</span>
               <span class="oasis-pref-desc">{g.translateHostDesc}</span>
             </div>
             <span class="oasis-switch">
-              <input type="checkbox" checked={Boolean(snapshot.translateHostUi)} onChange={(e) => void handleLanguage(snapshot.language || 'auto', (e.target as HTMLInputElement).checked)} />
+              <input type="checkbox" role="switch" checked={Boolean(snapshot.translateHostUi)} onChange={(e) => void handleLanguage(snapshot.language || 'auto', (e.target as HTMLInputElement).checked)} />
               <span class="oasis-switch-track" aria-hidden="true" />
             </span>
           </label>
@@ -178,33 +178,33 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
           <h3>{g.footerBar}</h3>
         </div>
         <div class="oasis-pref-rows">
-          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+          <label class="oasis-pref-row">
             <div class="oasis-pref-meta">
               <span class="oasis-pref-title">{t('oasis.telemetry.cacheHit', 'Cache Hit Rate')}</span>
               <span class="oasis-pref-desc">{g.cacheDesc}</span>
             </div>
             <span class="oasis-switch">
-              <input type="checkbox" checked={snapshot.hudShowCache !== false} onChange={(e) => void handleHudCache((e.target as HTMLInputElement).checked)} />
+              <input type="checkbox" role="switch" checked={snapshot.hudShowCache !== false} onChange={(e) => void handleHudCache((e.target as HTMLInputElement).checked)} />
               <span class="oasis-switch-track" aria-hidden="true" />
             </span>
           </label>
-          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+          <label class="oasis-pref-row">
             <div class="oasis-pref-meta">
               <span class="oasis-pref-title">{t('oasis.hud.exportToggle', 'Show Export Button in Footer')}</span>
               <span class="oasis-pref-desc">{g.exportDesc}</span>
             </div>
             <span class="oasis-switch">
-              <input type="checkbox" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} />
+              <input type="checkbox" role="switch" checked={Boolean(snapshot.hudShowExportMd)} onChange={(e) => void handleHudExportMd((e.target as HTMLInputElement).checked)} />
               <span class="oasis-switch-track" aria-hidden="true" />
             </span>
           </label>
-          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+          <label class="oasis-pref-row">
             <div class="oasis-pref-meta">
               <span class="oasis-pref-title">{t('oasis.hud.compactToggle', 'Show /compact Button in Footer')}</span>
               <span class="oasis-pref-desc">{g.compactDesc}</span>
             </div>
             <span class="oasis-switch">
-              <input type="checkbox" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
+              <input type="checkbox" role="switch" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
               <span class="oasis-switch-track" aria-hidden="true" />
             </span>
           </label>
@@ -216,17 +216,17 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
           <h3>{g.marketPulse}</h3>
         </div>
         <div class="oasis-pref-rows">
-          <label class="oasis-pref-row" style={{ cursor: 'pointer' }}>
+          <label class="oasis-pref-row">
             <div class="oasis-pref-meta">
               <span class="oasis-pref-title">{t('oasis.market.toggle', 'Live Market Ticker (SSE / BTC)')}</span>
               <span class="oasis-pref-desc">{g.marketDesc}</span>
             </div>
             <span class="oasis-switch">
-              <input type="checkbox" checked={marketOn} onChange={(e) => void handleMarketToggle('marketTickerEnabled', (e.target as HTMLInputElement).checked)} />
+              <input type="checkbox" role="switch" checked={marketOn} onChange={(e) => void handleMarketToggle('marketTickerEnabled', (e.target as HTMLInputElement).checked)} />
               <span class="oasis-switch-track" aria-hidden="true" />
             </span>
           </label>
-          <label class="oasis-pref-row" data-sub="true" data-disabled={String(!marketOn)} style={{ cursor: marketOn ? 'pointer' : 'not-allowed' }}>
+          <label class="oasis-pref-row" data-sub="true" data-disabled={String(!marketOn)}>
             <div class="oasis-pref-meta">
               <span class="oasis-pref-title">{t('oasis.market.footerToggle', 'Show Market Ticker in Footer')}</span>
               <span class="oasis-pref-desc">{g.marketFooterDesc}</span>
@@ -234,6 +234,7 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
             <span class="oasis-switch">
               <input
                 type="checkbox"
+                role="switch"
                 checked={marketOn && snapshot.hudShowMarketTicker !== false}
                 disabled={!marketOn}
                 onChange={(e) => void handleMarketToggle('hudShowMarketTicker', (e.target as HTMLInputElement).checked)}

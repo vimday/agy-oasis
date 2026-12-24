@@ -66,14 +66,17 @@ export const CTX_POP_CSS = `
 :host{all:initial;font-family:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif)}
 ${SHADOW_POLARITY_CSS}
 @keyframes oasisPopIn{from{opacity:.82;transform:translateY(2px)}to{opacity:1;transform:none}}
-.oasis-ctx-pop{position:fixed;z-index:${FLOATING_Z_INDEX.contextBreakdown};width:min(300px,100vw - 24px);overscroll-behavior:contain;overflow-y:auto;padding:13px 14px;border-radius:14px;background:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);font-size:11.5px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;animation:oasisPopIn 120ms cubic-bezier(.22,1,.36,1);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--oasis-fg) 16%,transparent) transparent}
+.oasis-ctx-pop{position:fixed;z-index:${FLOATING_Z_INDEX.contextBreakdown};width:min(300px,100vw - 24px);overscroll-behavior:contain;overflow-y:auto;padding:13px 14px;border-radius:var(--oasis-r-xl,14px);background:var(--oasis-glass-surface);backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);font-size:11.5px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;animation:oasisPopIn 120ms cubic-bezier(.22,1,.36,1);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--oasis-fg) 16%,transparent) transparent}
 .oasis-ctx-pop:focus{outline:none}
 .oasis-ctx-pop button:focus-visible{outline:2px solid color-mix(in srgb,var(--primary,var(--oasis-accent)) 64%,transparent);outline-offset:1px}
-.oasis-ctx-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.oasis-ctx-row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.oasis-ctx-lbl{flex:0 0 92px;color:var(--oasis-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oasis-ctx-note{color:var(--oasis-muted);font-size:10.5px}
 .oasis-ctx-sec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--oasis-border-soft)}
-.oasis-ctx-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.oasis-ctx-val{font-family:var(--oasis-mono);font-variant-numeric:tabular-nums}
 .oasis-bar-bg{height:4px;border-radius:999px;background:color-mix(in srgb,var(--oasis-fg) 10%,transparent);overflow:hidden;flex:1}
 .oasis-bar-fill{height:100%;border-radius:999px;background:var(--oasis-accent);transition:width 320ms cubic-bezier(.2,.8,.2,1)}
+.oasis-bar-fill[data-warn="1"]{background:var(--oasis-warn-fg)}
 .oasis-spark{width:100%;height:28px;display:block;color:var(--oasis-accent);margin-top:2px}
 .oasis-meta{font-size:10.5px;color:var(--oasis-muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .oasis-compact-chip{padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:620;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}

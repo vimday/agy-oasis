@@ -66,9 +66,11 @@ export function createExternalAgentAdapter(
       const target = typeof args.target === 'string' ? args.target : undefined;
       const resolved = orch.resolveBackend(target).backend;
       assertExternalAgentAllowed(cfg.externalAgents, target, resolved?.kind);
+      const sysPrompt = typeof args.systemPrompt === 'string' && args.systemPrompt.trim() ? args.systemPrompt.trim() : '';
+      const rawPrompt = String(args.prompt ?? '');
       const res = await orch.ask({
         target,
-        prompt: String(args.prompt ?? ''),
+        prompt: sysPrompt ? `${sysPrompt}\n\n${rawPrompt}` : rawPrompt,
         cwd: typeof args.cwd === 'string' && args.cwd ? args.cwd : process.cwd(),
         reasoningEffort: typeof args.reasoningEffort === 'string' ? args.reasoningEffort : undefined,
       });

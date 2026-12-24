@@ -227,10 +227,12 @@ export function createComposerWorkspaceModule(
   const onEditorKeydown = (e: KeyboardEvent) => {
     const ctx = lastCtx;
     if (!ctx || ctx.floating.hasAnyOpen() || ctx.isNativePageOpen()) return;
+    if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
     const editor = ctx.anchors.findComposerEditor();
     if (!editor || !(e.target instanceof Node) || !editor.contains(e.target)) return;
 
-    if (ghostText) {
+    const popupOpen = Boolean(ctx.doc.querySelector('[role="listbox"]:not([data-oasis-root]), [role="menu"]:not([data-oasis-root]), [data-radix-popper-content-wrapper]'));
+    if (ghostText && !popupOpen) {
       if (e.code === 'Tab' && !e.shiftKey) { e.preventDefault(); acceptGhost(ctx); return; }
       if (e.code === 'Escape') { e.preventDefault(); ghostText = ''; paint(ctx); return; }
     }
@@ -241,7 +243,7 @@ export function createComposerWorkspaceModule(
     predictTimer = setTimeout(async () => {
       predictTimer = null;
       const cur = lastCtx;
-      if (disposed || !cur || seq !== predictSeq) return;
+      if (disposed || !cur || seq !== predictSeq || !editor.isConnected) return;
       const draft = (editor.textContent || '').trim();
       const cid = cur.getState().activeConversation?.conversationId || '';
       if (draft.length < 12 || !cid) return;

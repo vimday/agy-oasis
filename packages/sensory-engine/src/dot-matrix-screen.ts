@@ -57,8 +57,9 @@ export class DotMatrixController {
     if (active && this.timer === null) {
       if (this.burstTimer !== null) { clearInterval(this.burstTimer); this.burstTimer = null; }
       this.timer = setInterval(() => { this.step(1); onTick(); }, 360);
-    } else if (!active && this.timer !== null) {
-      clearInterval(this.timer); this.timer = null;
+    } else if (!active) {
+      if (this.timer !== null) { clearInterval(this.timer); this.timer = null; }
+      if (this.burstTimer !== null) { clearInterval(this.burstTimer); this.burstTimer = null; }
     }
   }
   stop(): void {

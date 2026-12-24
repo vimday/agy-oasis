@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import {
   OASIS_PROTOCOL_VERSION,
   FocusJournalStatsSchema, OverviewTaskStateSchema,
@@ -301,7 +302,8 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
     const cfg = deps.settings.getConfig();
     const useChannel = channel ?? cfg.updates.channel;
     if (!deps.updateService) return { available: false, version: OASIS_PROTOCOL_VERSION, currentVersion: OASIS_PROTOCOL_VERSION, channel: useChannel };
-    const st = await deps.updateService.check({ force: force !== false, channel: useChannel, language: cfg.locale.locale });
+    const effectiveLang = resolveEffectiveLocale(cfg.locale.locale, process.env.LC_ALL || process.env.LANG || 'en');
+    const st = await deps.updateService.check({ force: force !== false, channel: useChannel, language: effectiveLang });
     return {
       available: st.updateAvailable,
       version: st.latestVersion ?? OASIS_PROTOCOL_VERSION,

@@ -13,7 +13,8 @@ const MAX_UPDATER_RESPONSE_BYTES = 64 * 1024 * 1024;
 const MAX_BUNDLE_UNZIPPED_BYTES = 72 * 1024 * 1024;
 const REQUIRED_RELEASE_FILES = [
   'plugin.json', 'hooks.json', 'mcp_config.json', 'sidecars/oasis/sidecar.json',
-  'sidecars/oasis/main.mjs', 'dist/agy-oasis.mjs', 'dist/stage-ui.js', 'dist/studio-ui.js', 'hooks/hook-fallback.mjs',
+  'sidecars/oasis/main.mjs', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',
+  'dist/stage-ui.js', 'dist/studio-ui.js', 'hooks/hook-fallback.mjs',
 ];
 
 export interface DecodedReleaseFile {

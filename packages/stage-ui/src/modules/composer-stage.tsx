@@ -21,6 +21,7 @@ export function createComposerStageModule(
   let shellEl: HTMLDivElement | null = null;
   let observedCard: HTMLElement | null = null;
   let beamCanvas: HTMLCanvasElement | null = null;
+  let beamCanvasDirty = false;
   let pianoCanvas: HTMLCanvasElement | null = null;
   let pianoEngine: PianoVisualizerEngine | null = null;
   let unbindPianoPointer: (() => void) | null = null;
@@ -157,8 +158,21 @@ export function createComposerStageModule(
 
     const wantBeam = s.config.theme.borderBeamEnabled && !visSuppressed;
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking ? '1' : '0');
-    if (wantBeam && beamCanvas && observedCard) {
+    if (wantBeam && shellEl && observedCard) {
       if (!beamEngine) {
+        // Fresh canvas avoids permanently lost WebGL context after detach()'s loseContext().
+        if (beamCanvasDirty || !beamCanvas) {
+          const freshCanvas = ctx.doc.createElement('canvas');
+          freshCanvas.className = 'oasis-beam-canvas';
+          if (beamCanvas && beamCanvas.parentElement === shellEl) {
+            if (typeof beamCanvas.replaceWith === 'function') beamCanvas.replaceWith(freshCanvas);
+            else if (typeof shellEl.replaceChild === 'function') shellEl.replaceChild(freshCanvas, beamCanvas);
+            else shellEl.appendChild(freshCanvas);
+          } else if (typeof shellEl.prepend === 'function') shellEl.prepend(freshCanvas);
+          else shellEl.appendChild(freshCanvas);
+          beamCanvas = freshCanvas;
+          beamCanvasDirty = false;
+        }
         beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam');
         beamEngine.attach(beamCanvas, observedCard);
         syncBeamCanvasGeometry();
@@ -174,6 +188,7 @@ export function createComposerStageModule(
     } else if (beamEngine) {
       beamEngine.detach();
       beamEngine = null;
+      beamCanvasDirty = true;
     }
 
     if (ringCtrl) {
@@ -230,6 +245,7 @@ export function createComposerStageModule(
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => { const n = ctx.doc.createElement(tag); n.className = cls; return n; };
     shellEl = el('div', 'oasis-stage-shell');
     beamCanvas = el('canvas', 'oasis-beam-canvas');
+    beamCanvasDirty = false;
     const pianoWrap = el('div', 'oasis-piano-wrap');
     pianoCanvas = el('canvas', 'oasis-piano-canvas');
     pianoCanvas.style.height = `${PIANO_CANVAS_HEIGHT}px`;

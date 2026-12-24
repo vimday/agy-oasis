@@ -180,15 +180,16 @@ export async function broadcastSwarmTheme(
   settings: SettingsStore,
   paths: OasisPaths,
   configOverride?: OasisConfig,
+  systemMode: 'dark' | 'light' = 'dark',
 ): Promise<void> {
   const connected = targetManager.getHealth().connectedSwarms;
   if (connected <= 0) return;
   const cfg = configOverride ?? settings.getConfig();
   const customCss = resolveActiveCustomCss(cfg.theme, paths);
-  const key = `${connected}|${JSON.stringify(cfg.theme)}|${customCss}`;
+  const key = `${connected}|${systemMode}|${JSON.stringify(cfg.theme)}|${customCss}`;
   if (lastSwarmThemeByTm.get(targetManager) === key) return;
+  await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss, systemMode), 'swarm');
   lastSwarmThemeByTm.set(targetManager, key);
-  await targetManager.broadcastEvaluate(buildSwarmInjectionSource(cfg, customCss), 'swarm');
 }
 
 export async function dispatchStageSyncToHubs(

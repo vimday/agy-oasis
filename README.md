@@ -118,10 +118,10 @@ Antigravity App / agy CLI
 - **Zero Host Modification**: Never patches `app.asar` and never reads or writes `~/.gemini/config/config.json`. All data stays confined to `~/.gemini/oasis/` (`0o600`/`0o700` permissions on POSIX) with strict symlink-free workspace jails.
 - **Strict `0%` Idle CPU**: A single wake-on-demand `OasisMotionClock` coordinates all animations with `IntersectionObserver`, `visibilitychange`, focus gating, and `prefers-reduced-motion` throttling. WebGL border beams mount lazily only when enabled; Web Audio suspends after 3s idle and macOS CoreAudio pauses after 3.2s.
 - **Disciplined Code Hygiene**:
-  - **0 `any`** across all 415 TypeScript/TSX modules (`tsc --noEmit` strict).
+  - **0 `any`** across all 428+ TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** via automated `check:hygiene` (current max **349 LOC**).
-  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `1170 KB` / `1280 KB`, `studio-ui.js` `798 KB` / `960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **460 automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
+  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `< 1280 KB`, `studio-ui.js` `< 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
+  - **497+ automated tests** verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
@@ -211,6 +211,7 @@ Run `agy-oasis --help` or `agy-oasis <command> --help` for full options (`--no-c
 | `agy-oasis packs [--json]` | List, validate, or import packs (`import-prismpet`) |
 | `agy-oasis completion <zsh\|bash\|fish>` | Generate shell autocompletion script |
 | `agy-oasis doctor [-v] [--json]` | Diagnose Node, SQLite, hooks, sidecar, quota, updates & native binaries |
+| `agy-oasis relaunch [auto-on\|auto-off] [--dry-run] [--json]` | Relaunch Antigravity with CDP & proxy or toggle opt-in auto-recovery |
 | `agy-oasis update [--check] [--channel stable\|beta] [--json]` | Check GitHub Releases or atomically install SHA-256 verified updates |
 | `agy-oasis uninstall [--purge]` | Remove plugin & launcher (`--purge` also deletes `~/.gemini/oasis/`) |
 
@@ -229,7 +230,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 460 automated tests
+npm test                   # Run all 497+ automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```

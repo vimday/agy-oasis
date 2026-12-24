@@ -6,24 +6,28 @@ import type { OfficePreviewSheetData, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus, trapModalFocus } from './modal-a11y.js';
 
 const MODAL_CSS = `
-:host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+:host{all:initial}
 ${SHADOW_POLARITY_CSS}
-@keyframes oasisOfficeIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
-.oasis-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.officePreviewModal};background:radial-gradient(120% 90% at 50% 0%,rgba(0,0,0,.32),rgba(0,0,0,.54));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px}
-.oasis-modal{width:min(920px,92vw);max-height:84vh;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--oasis-fg) 4%,var(--oasis-glass-bg)),var(--oasis-glass-bg) 38%);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow),0 28px 80px -30px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;font-size:12px;animation:oasisOfficeIn 160ms cubic-bezier(.2,.8,.2,1)}
-.oasis-mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border-bottom:1px solid var(--oasis-border-soft);font-size:13px;letter-spacing:-.01em}
+:host{font-family:var(--oasis-font)}
+@keyframes oasisOfficeIn{from{opacity:0;transform:translateY(5px) scale(.988)}to{opacity:1;transform:none}}
+.oasis-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.officePreviewModal};background:var(--oasis-scrim);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px}
+.oasis-modal{width:min(920px,92vw);max-height:84vh;border-radius:var(--oasis-r-xl,14px);background:var(--oasis-glass-surface);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);display:flex;flex-direction:column;overflow:hidden;font-size:12px;animation:oasisOfficeIn 150ms cubic-bezier(.22,1,.36,1)}
+.oasis-mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border-bottom:1px solid var(--oasis-border-soft);font-size:13px;letter-spacing:-.015em}
+.oasis-mhead strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-mtools{display:flex;align-items:center;gap:8px;padding:9px 15px;border-bottom:1px solid var(--oasis-border-soft);flex-wrap:wrap;background:color-mix(in srgb,var(--oasis-fg) 1.5%,transparent)}
-.oasis-search{flex:1;min-width:160px;max-width:280px;padding:5px 10px;border-radius:8px;border:1px solid var(--oasis-border);background:var(--oasis-glass-raised);color:var(--oasis-fg);font:inherit;outline:none;transition:border-color 140ms ease,box-shadow 140ms ease}
+.oasis-search{flex:1;min-width:160px;max-width:280px;padding:5px 10px;border-radius:var(--oasis-r-md,8px);border:1px solid var(--oasis-border);background:var(--oasis-glass-raised);color:var(--oasis-fg);font:inherit;outline:none;transition:border-color 140ms ease,box-shadow 140ms ease}
 .oasis-search:focus{border-color:var(--oasis-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--oasis-accent) 18%,transparent)}
-.oasis-tab{border:1px solid var(--oasis-border);border-radius:8px;padding:4px 10px;background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;cursor:pointer;transition:background 140ms ease,border-color 140ms ease,color 140ms ease}
-.oasis-tab:hover{background:var(--oasis-ctrl-hover);border-color:color-mix(in srgb,var(--oasis-fg) 24%,transparent)}
+.oasis-tab{border:1px solid var(--oasis-border);border-radius:var(--oasis-r-md,8px);padding:4px 10px;background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;cursor:pointer;flex-shrink:0;transition:background 140ms ease,border-color 140ms ease,color 140ms ease}
+.oasis-tab:hover:not(:disabled){background:var(--oasis-ctrl-hover);border-color:color-mix(in srgb,var(--oasis-fg) 22%,transparent)}
+.oasis-tab:disabled{opacity:.44;cursor:default;pointer-events:none}
 .oasis-tab:focus-visible{outline:2px solid color-mix(in srgb,var(--oasis-accent) 64%,transparent);outline-offset:1px}
-.oasis-tab[data-active="1"]{background:var(--primary,var(--oasis-accent));color:var(--primary-foreground,var(--oasis-accent-fg));border-color:transparent;font-weight:600}
+.oasis-tab[data-active="1"]{background:var(--oasis-accent);color:var(--oasis-accent-fg);border-color:transparent;font-weight:600}
 .oasis-mbody{flex:1;overflow:auto;padding:13px 15px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--oasis-fg) 16%,transparent) transparent}
 .oasis-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:11.5px}
 .oasis-table th,.oasis-table td{padding:6px 9px;border:1px solid var(--oasis-border-soft);text-align:left;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.oasis-table th{position:sticky;top:0;background:var(--oasis-opaque-surface);font-weight:650;z-index:1;color:var(--oasis-fg)}
+.oasis-table th{position:sticky;top:0;background:var(--oasis-opaque-surface);font-weight:600;z-index:1;color:var(--oasis-fg)}
 .oasis-table tbody tr:hover td{background:color-mix(in srgb,var(--oasis-fg) 3.5%,transparent)}
+.oasis-empty-row{text-align:center!important;color:var(--oasis-muted);padding:18px 12px!important}
 .oasis-doc{max-width:720px;margin:0 auto;line-height:1.7;display:flex;flex-direction:column;gap:9px}
 .oasis-mfoot{display:flex;align-items:center;justify-content:space-between;padding:9px 15px;border-top:1px solid var(--oasis-border-soft);font-size:11px;color:var(--oasis-muted);background:color-mix(in srgb,var(--oasis-fg) 1.5%,transparent)}
 @media (prefers-reduced-motion:reduce){.oasis-modal{animation:none}.oasis-tab,.oasis-search{transition:none}}
@@ -133,7 +137,13 @@ function OfficePreviewView({
                 <tr>{(data.columns ?? []).map((col, idx) => <th key={idx}>{col}</th>)}</tr>
               </thead>
               <tbody>
-                {(data.rows ?? []).map((row, rIdx) => (
+                {(data.rows ?? []).length === 0 ? (
+                  <tr>
+                    <td class="oasis-empty-row" colSpan={Math.max(1, (data.columns ?? []).length)}>
+                      {query ? t('oasis.power.noRowsMatched', { filter: query }) : t('oasis.power.noRows')}
+                    </td>
+                  </tr>
+                ) : (data.rows ?? []).map((row, rIdx) => (
                   <tr key={rIdx}>{row.map((cell, cIdx) => <td key={cIdx} title={cell}>{cell}</td>)}</tr>
                 ))}
               </tbody>
@@ -224,11 +234,20 @@ export class OfficePreviewModalController {
           if (this.queryTimer !== null) clearTimeout(this.queryTimer);
           this.queryTimer = setTimeout(() => {
             this.queryTimer = null;
-            if (this.mountHandle) void this.requestPage(ctx, data, data.activeSheet, 0, q);
+            const latestRaw = ctx.getState().officePreview;
+            if (!this.mountHandle || !latestRaw) return;
+            const latest = normalizeOfficePreviewData(latestRaw, ctx.t('oasis.preview.documentFallback'));
+            void this.requestPage(ctx, latest, latest.activeSheet, 0, q);
           }, 180);
         }}
-        onSelectSheet={(sheet) => { void this.requestPage(ctx, data, sheet, 0, this.query); }}
-        onPage={(offset) => { void this.requestPage(ctx, data, data.activeSheet, offset, this.query); }}
+        onSelectSheet={(sheet) => {
+          if (this.queryTimer !== null) { clearTimeout(this.queryTimer); this.queryTimer = null; }
+          void this.requestPage(ctx, data, sheet, 0, this.query);
+        }}
+        onPage={(offset) => {
+          if (this.queryTimer !== null) { clearTimeout(this.queryTimer); this.queryTimer = null; }
+          void this.requestPage(ctx, data, data.activeSheet, offset, this.query);
+        }}
         onClose={() => ctx.floating.close('officePreviewModal')}
       />,
       this.mountHandle.container,

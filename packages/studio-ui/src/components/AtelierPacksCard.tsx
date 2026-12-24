@@ -1,9 +1,10 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
 import { buildAuthedUrl } from '../api-client.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconSync } from './Icons.js';
+import { checkResult } from './settings-actions.js';
 
 interface AtelierPacksCardProps {
   snapshot: StudioSnapshot;
@@ -33,22 +34,26 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
   };
 
   const [saving, setSaving] = useState(false);
+  const packsRef = useRef(snapshot.packs);
+  packsRef.current = snapshot.packs;
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const togglePack = async (id: string, enabled: boolean) => {
     if (saving || reloading) return;
     setSaving(true);
     try {
-      await studioApi.togglePack(id, enabled);
-      onLocalPatch({ packs: snapshot.packs.map((p) => (p.id === id ? { ...p, enabled } : p)) });
+      checkResult(await studioApi.togglePack(id, enabled), t('oasis.atelier.packToggleFailed'));
+      if (mountedRef.current) onLocalPatch({ packs: packsRef.current.map((p) => (p.id === id ? { ...p, enabled } : p)) });
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.atelier.packToggleFailed'));
+      if (mountedRef.current) onStatus(err instanceof Error ? err.message : t('oasis.atelier.packToggleFailed'));
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
   return (
     <section class="oasis-card">
-      <div class="oasis-card-head" style={{ flexWrap: 'wrap' }}>
+      <div class="oasis-card-head">
         <h3>{t('oasis.studio.packs')}</h3>
         <div class="oasis-row">
           <button type="button" class="oasis-btn sm" disabled={saving || reloading} onClick={() => void reloadPacks()}>
@@ -60,10 +65,10 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
 
       {snapshot.packs.length === 0 ? (
         <div class="oasis-empty-box">
-          {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.', { path: '~/.gemini/oasis/packs' })}
+          {t('oasis.atelier.packsEmptyHint', 'Drop custom entity, sound, theme, or rules packs into {path} and click Refresh.', { path: '~/.gemini/oasis/packs' })}
         </div>
       ) : (
-        <div class="oasis-col">
+        <div class="oasis-pref-rows">
           {snapshot.packs.map((p) => (
             <label key={p.id} class="oasis-item oasis-pref-row">
               <div class="oasis-row" style={{ flex: 1, flexWrap: 'nowrap' }}>

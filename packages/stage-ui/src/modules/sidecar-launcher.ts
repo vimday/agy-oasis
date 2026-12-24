@@ -50,13 +50,28 @@ function findSidecarLinkHandler(doc: Document): ((url: string) => void) | null {
   return null;
 }
 
+const pendingLaunches = new WeakMap<Document, Promise<{ ok: boolean; method: string }>>();
+
 /**
  * Opens or focuses Antigravity's native right-side Aux Sidebar Oasis Sidecar pane
- * via pure non-invasive DOM interaction.
+ * via pure non-invasive DOM interaction (coalesces concurrent clicks to avoid toggle races).
  */
-export async function openAntigravitySidecarPane(
+export function openAntigravitySidecarPane(
   doc: Document = document,
   waitMs = DEFAULT_WAIT_MS,
+): Promise<{ ok: boolean; method: string }> {
+  const existing = pendingLaunches.get(doc);
+  if (existing) return existing;
+  const run = openAntigravitySidecarPaneImpl(doc, waitMs).finally(() => {
+    if (pendingLaunches.get(doc) === run) pendingLaunches.delete(doc);
+  });
+  pendingLaunches.set(doc, run);
+  return run;
+}
+
+async function openAntigravitySidecarPaneImpl(
+  doc: Document,
+  waitMs: number,
 ): Promise<{ ok: boolean; method: string }> {
   const toggleBtn = doc.querySelector('[data-testid="toggle-aux-sidebar"]') as HTMLElement | null;
   const isExpanded = toggleBtn?.getAttribute('aria-expanded') === 'true';

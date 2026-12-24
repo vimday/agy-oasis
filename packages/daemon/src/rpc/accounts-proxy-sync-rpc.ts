@@ -26,7 +26,9 @@ export function runUsageFolderSync(
   const identity = deps.power.remoteSync.ensureDeviceIdentity(deps.paths.oasisHome);
   let exportedCount = 0;
   if (!opts?.importOnly && telemetry.enabled && dest) {
-    const events = deps.db.queryRequestEvents({ limit: 500, order: 'desc', endMs: Date.now(), includeCli: telemetry.includeCli, includeAcp: telemetry.includeAcp });
+    const events = deps.db
+      .queryRequestEvents({ limit: 500, order: 'desc', endMs: Date.now(), includeCli: telemetry.includeCli, includeAcp: telemetry.includeAcp })
+      .filter((e) => !e.id.startsWith('sync:') && !e.conversationId.startsWith('sync:'));
     exportedCount = deps.power.remoteSync.exportUsageToSharedFolder({
       syncDir: dest,
       identity,
@@ -44,8 +46,9 @@ export function runUsageFolderSync(
   let peers = 0, records = 0;
   if (!opts?.exportOnly && src) {
     const imported = deps.power.remoteSync.importUsageFromSharedFolder({ syncDir: src, excludeDeviceId: identity.deviceId });
-    if (imported.records.length > 0) {
-      deps.db.upsertRequestEvents(imported.records.map((r) => ({
+    const freshRecords = imported.records.filter((r) => !r.id.startsWith('sync:'));
+    if (freshRecords.length > 0) {
+      deps.db.upsertRequestEvents(freshRecords.map((r) => ({
         id: `sync:${r.id}`, conversationId: `sync:${r.source}`, source: r.source, model: r.model,
         timestampMs: r.timestampMs, inputTokens: r.inputTokens, cacheReadTokens: r.cacheReadTokens,
         outputTokens: r.outputTokens, thinkingTokens: 0, responseTokens: r.outputTokens,
@@ -190,7 +193,9 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
       const has = await saveVaultProxyPassword(deps.power, '');
       deps.setHasProxyPassword?.(has);
     }
-    const next = deps.settings.updateConfig({ proxy: patch });
+    const next = deps.settings.updateConfig({
+      proxy: { ...patch, ...(patch.host !== undefined ? { host: patch.host.trim() } : {}) },
+    });
     syncPowerProxy(deps);
     deps.onProxyUpdated?.();
     deps.onStateChanged();

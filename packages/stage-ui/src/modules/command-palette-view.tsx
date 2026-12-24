@@ -9,17 +9,18 @@ import { isStageVisualSuppressed } from './composer-stage.js';
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 
 export const COMMAND_PALETTE_CSS = `
-:host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+:host{all:initial}
 ${SHADOW_POLARITY_CSS}
+:host{font-family:var(--oasis-font)}
 @keyframes oasisCpIn{from{opacity:.86;transform:translateY(-2px)}to{opacity:1;transform:none}}
-.oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:rgba(10,11,16,.48);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
-.oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:16px;background:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);overflow:hidden;animation:oasisCpIn 120ms cubic-bezier(.22,1,.36,1)}
+.oasis-cp-backdrop{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.commandPalette};background:var(--oasis-scrim);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;box-sizing:border-box}
+.oasis-cp-dialog{width:min(560px,calc(100vw - 24px));max-height:74vh;display:flex;flex-direction:column;border-radius:var(--oasis-r-xl,14px);background:var(--oasis-glass-surface);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);overflow:hidden;animation:oasisCpIn 120ms cubic-bezier(.22,1,.36,1)}
 .oasis-cp-input-row,.oasis-cp-foot{display:flex;align-items:center;gap:10px;padding:14px 16px}
 .oasis-cp-input-row{border-bottom:1px solid var(--oasis-border-soft)}
 .oasis-cp-glyph{width:17px;height:17px;color:var(--oasis-accent)}
 .oasis-cp-input{flex:1;min-width:0;border:0;background:transparent;color:var(--oasis-fg);font:inherit;font-size:14px;outline:none;caret-color:var(--oasis-accent)}
 .oasis-cp-input::placeholder{color:var(--oasis-muted)}
-.oasis-cp-kbd{padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:560;box-shadow:inset 0 -1px 0 var(--oasis-border)}
+.oasis-cp-kbd{padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border);background:var(--oasis-ctrl-bg);color:var(--oasis-muted);font-family:var(--oasis-mono);font-size:10.5px;font-weight:560;box-shadow:inset 0 -1px 0 var(--oasis-border)}
 button.oasis-cp-kbd{cursor:pointer}
 button.oasis-cp-kbd:hover{background:var(--oasis-ctrl-hover)}
 .oasis-cp-list{overscroll-behavior:contain;overflow-y:auto;padding:6px 7px;scrollbar-width:thin;scroll-padding-top:30px}
@@ -117,7 +118,8 @@ export function CommandPaletteView({
   return (
     <div class="oasis-cp-backdrop" onKeyDown={onKeyDown}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="oasis-cp-dialog" role="dialog" aria-modal="true" aria-label={t('oasis.brand')}>
+      <div class="oasis-cp-dialog" role="dialog" aria-modal="true" aria-label={t('oasis.brand')}
+        onMouseDown={(e) => { if ((e.target as Element | null)?.tagName !== 'INPUT') e.preventDefault(); }}>
         <div class="oasis-cp-input-row">
           <svg class="oasis-cp-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.5">
             <circle cx="7" cy="7" r="4.6" /><path d="M10.5 10.5L14 14" stroke-linecap="round" />

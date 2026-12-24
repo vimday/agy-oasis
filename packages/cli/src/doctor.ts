@@ -103,7 +103,10 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const rawQuota = new OfficialQuotaService({ db, env, binaryPath: null, lsQuotaFetcher: null }).getLatest();
     const nowMs = Date.now();
     const bucketLive = (b?: { resetTime?: string | null }) => !b?.resetTime || Number.isNaN(Date.parse(b.resetTime)) || Date.parse(b.resetTime) > nowMs;
-    const cachedQuota = rawQuota && !hasExpiredResetWindow(rawQuota, nowMs) ? rawQuota : rawQuota;
+    const hasLiveBucket = Boolean(
+      (rawQuota?.primary5h && bucketLive(rawQuota.primary5h)) || (rawQuota?.primary7d && bucketLive(rawQuota.primary7d)),
+    );
+    const cachedQuota = rawQuota && hasLiveBucket ? rawQuota : null;
     const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
     const updateState = new OasisUpdateService({ db, env }).getState();
     const autoRelaunchPersisted = settings.getConfig().updates.autoRelaunchHost;
@@ -216,11 +219,16 @@ export async function cmdValidate(args: string[], flags: Set<string>, io: CliIo)
 
   try {
     const agyBin = resolveAgyBinaryPath(undefined, io.env ?? process.env) ?? 'agy';
-    const agyOut = execFileSync(agyBin, ['plugin', 'validate', targetDir, '--strict', '--json'], {
-      encoding: 'utf8',
-      timeout: 10_000,
-      env: io.env ?? process.env,
-    });
+    const cmdArgs = ['plugin', 'validate', targetDir, '--strict', '--json'];
+    const execOpts = { encoding: 'utf8' as const, timeout: 10_000, env: io.env ?? process.env };
+    let agyOut: string;
+    if (process.platform === 'win32' && /\.ps1$/i.test(agyBin)) {
+      agyOut = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', agyBin, ...cmdArgs], execOpts);
+    } else if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(agyBin)) {
+      agyOut = execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...cmdArgs], execOpts);
+    } else {
+      agyOut = execFileSync(agyBin, cmdArgs, execOpts);
+    }
     checks.push({ name: 'agy-plugin-validate', ok: true, detail: agyOut.trim().slice(0, 200) });
   } catch (err) {
     checks.push({ name: 'agy-plugin-validate', ok: false, detail: err instanceof Error ? err.message : String(err) });

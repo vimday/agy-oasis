@@ -7,6 +7,7 @@ import { IconTrash } from './Icons.js';
 interface AtelierRulesCardProps {
   snapshot: StudioSnapshot;
   onLocalPatch: (patch: Partial<StudioSnapshot>) => void;
+  onStatus?: (msg: string) => void;
   t: TranslatorFn;
 }
 
@@ -15,7 +16,7 @@ const HOOK_EVENTS: RuleEntry['event'][] = [
 ];
 const RULE_ACTIONS: RuleEntry['action'][] = ['chime', 'notify', 'scene'];
 
-export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCardProps) {
+export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: AtelierRulesCardProps) {
   const studioApi = useStudioApi();
   const [event, setEvent] = useState<RuleEntry['event']>('Stop');
   const isToolEvent = event === 'PreToolUse' || event === 'PostToolUse';
@@ -35,10 +36,12 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
         throw new Error(t('oasis.atelier.ruleSaveFailed'));
       }
       onLocalPatch({ rules: next });
-      setStatus(t('oasis.atelier.rulesSaved', 'Saved {n} rule(s)', { n: next.length }));
+      const msg = t('oasis.atelier.rulesSaved', 'Saved {n} rule(s)', { n: next.length });
+      if (onStatus) onStatus(msg); else setStatus(msg);
       return true;
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : t('oasis.atelier.ruleSaveFailed', 'Rule save failed'));
+      const msg = err instanceof Error ? err.message : t('oasis.atelier.ruleSaveFailed', 'Rule save failed');
+      if (onStatus) onStatus(msg); else setStatus(msg);
       return false;
     } finally { setSaving(false); }
   };
@@ -117,7 +120,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
       {snapshot.rules.length === 0 ? (
         <div class="oasis-empty-box">{t('oasis.atelier.noRules', 'No reactive rules configured yet.')}</div>
       ) : (
-        <div class="oasis-col">
+        <div class="oasis-list">
           {snapshot.rules.map((r) => (
             <div key={r.id} class="oasis-item">
               <div class="oasis-between">
@@ -148,7 +151,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, t }: AtelierRulesCard
         </div>
       )}
 
-      {status && <div class="oasis-toast oasis-mono" role="status">{status}</div>}
+      {!onStatus && status && <div class="oasis-toast oasis-mono" role="status">{status}</div>}
     </section>
   );
 }

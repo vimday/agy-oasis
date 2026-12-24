@@ -10,7 +10,7 @@ export const SETTINGS_STYLES = `
 }
 .oasis-pref-rows { display: flex; flex-direction: column; min-width: 0; }
 .oasis-pref-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 18px;
   padding: 15px 0; border-top: 1px solid color-mix(in srgb, var(--oasis-b1) 75%, transparent); min-width: 0;
   transition: opacity 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
 }

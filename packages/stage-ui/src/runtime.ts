@@ -307,7 +307,7 @@ export class StageRuntime {
       this.resizeRaf = null;
       if (this.disposed) return;
       const live = this.anchors.findComposerCard();
-      if (live) for (const m of this.modules) if (this.mounted.has(m.id)) m.onCardResize?.(live, this.runtimeCtx);
+      if (live) for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }
     });
   }
 
@@ -334,6 +334,6 @@ export class StageRuntime {
     if (e.code === 'KeyO') { e.preventDefault(); this.popoverController?.toggle(null); }
     else if (e.code === 'KeyK') { e.preventDefault(); this.commandPaletteController?.toggle(); }
     else if (e.code === 'KeyM') { e.preventDefault(); this.toggleMute(); }
-    else if (e.code === 'KeyE') { e.preventDefault(); void this.runtimeCtx.triggerPromptEnhance(); }
+    else if (e.code === 'KeyE' && !this.nativePageController?.isOpen() && !this.floating.hasOpenModal()) { e.preventDefault(); void this.runtimeCtx.triggerPromptEnhance(); }
   };
 }

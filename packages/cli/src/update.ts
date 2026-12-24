@@ -130,7 +130,8 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
     const live = readLiveServerInfo(env);
     const updateService = new OasisUpdateService({ db, env });
     const remoteCheck = await trySidecarCheck(live, channel);
-    const checked = remoteCheck ?? (await updateService.check({ force: true, channel, language: cfg.locale.locale }));
+    const effectiveLang = cfg.locale.locale === 'auto' ? (env.LC_ALL || env.LANG || 'en') : cfg.locale.locale;
+    const checked = remoteCheck ?? (await updateService.check({ force: true, channel, language: effectiveLang }));
 
     if (checkOnly || !checked.updateAvailable || checked.error) {
       if (jsonMode) {

@@ -59,9 +59,12 @@ export function createFooterHudModule(): StageHostModule {
     focusBound = false;
     ctx.win.removeEventListener('focus', onFocusVis); ctx.win.removeEventListener('blur', stopMinuteTicker); ctx.doc.removeEventListener('visibilitychange', onFocusVis);
   };
+  let activeBreakdownAnchor: HTMLButtonElement | null = null;
   const closeBreakdownPortal = () => {
     breakdownOpen = false;
-    if (popMount && lastCtx?.doc.activeElement === popMount.host) (ctxBtnEl ?? cacheBtnEl)?.focus({ preventScroll: true });
+    const focusBack = activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl);
+    activeBreakdownAnchor = null;
+    if (popMount && lastCtx?.doc.activeElement === popMount.host) focusBack?.focus({ preventScroll: true });
     if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
     if (lastCtx) paint(lastCtx);
   };
@@ -78,7 +81,7 @@ export function createFooterHudModule(): StageHostModule {
     applyShadowScheme(popMount.host, ctx.isDark());
     const s = ctx.getState();
     const conv = s.activeConversation;
-    const anchorRect = (ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host)?.getBoundingClientRect() ?? null;
+    const anchorRect = (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host))?.getBoundingClientRect() ?? null;
     const pos = clampPopoverPosition({ anchorRect, width: 296, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
 
     const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
@@ -151,7 +154,9 @@ export function createFooterHudModule(): StageHostModule {
 
     const toggleBreakdown = (e: MouseEvent) => {
       e.stopPropagation();
+      const clicked = e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null;
       if (breakdownOpen) { ctx.floating.close('contextBreakdown'); return; }
+      activeBreakdownAnchor = clicked;
       breakdownOpen = true; ctx.floating.open('contextBreakdown'); paint(ctx);
       popMount?.container.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
     };
@@ -277,6 +282,8 @@ export function createFooterHudModule(): StageHostModule {
   const ensureMounted = (ctx: StageRuntimeContext, remountOnly = false) => {
     const toolbar = ctx.anchors.findComposerBottomToolbar();
     if (!toolbar) {
+      toolbarRo?.disconnect(); toolbarRo = null;
+      ctx.setRingSpotlight(false);
       if (mountHandle) {
         ctx.floating.close('contextBreakdown'); marketCtrl.close(ctx);
         render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null;
@@ -288,7 +295,8 @@ export function createFooterHudModule(): StageHostModule {
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
         id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
-        getAnchor: () => ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host ?? null, onClose: closeBreakdownPortal,
+        getAnchor: () => (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null) ?? ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host ?? null,
+        onClose: closeBreakdownPortal,
       });
     }
     marketCtrl.ensureRegistered(ctx, () => mountHandle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });

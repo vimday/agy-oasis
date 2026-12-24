@@ -22,7 +22,7 @@ export async function executeHostRelaunch(
     deps.settings.updateConfig({ accounts: { activeAccountId: switched.active.id } });
   }
   const cfg = deps.settings.getConfig();
-  const useProxy = opts.withProxy !== false;
+  const useProxy = opts.withProxy !== false && cfg.proxy.mode !== 'direct' && cfg.proxy.mode !== 'system';
   const pw = useProxy ? (getCachedProxyPassword(deps.power) || await loadVaultProxyPassword(deps.power)) : '';
   const proxyUrl = useProxy ? (buildAuthenticatedProxyUrl(cfg.proxy, pw) || undefined) : undefined;
   const result = scheduleRelaunch({

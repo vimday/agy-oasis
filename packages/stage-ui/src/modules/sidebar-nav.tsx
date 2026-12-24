@@ -9,16 +9,15 @@ const PALETTE_SHORTCUT_LABEL = IS_MAC ? '⌥⇧K' : 'Alt+Shift+K';
 const SIDEBAR_NAV_CSS = `
 ${SHADOW_POLARITY_CSS}
 :host{display:block;width:100%;font-family:inherit}
-.oasis-nav-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:var(--oasis-r-md,7px);background:transparent;color:var(--sidebar-foreground,var(--oasis-fg));font:inherit;font-size:13.5px;font-weight:450;cursor:pointer;text-align:left;transition:background .14s,color .14s}
+.oasis-nav-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:var(--oasis-r-md,7px);background:transparent;color:var(--sidebar-foreground,var(--oasis-fg));font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;text-align:left;transition:background .14s,color .14s}
 .oasis-nav-item:hover{background:var(--sidebar-muted,var(--oasis-ctrl-bg));color:var(--oasis-fg)}
-.oasis-nav-item[data-active="1"]{font-weight:600;background:linear-gradient(90deg,color-mix(in srgb,var(--oasis-accent) 16%,transparent),color-mix(in srgb,var(--oasis-accent) 4%,transparent) 78%);box-shadow:inset 2px 0 0 var(--oasis-accent)}
+.oasis-nav-item[data-active="1"]{font-weight:600;background:var(--sidebar-muted,color-mix(in srgb,var(--oasis-fg) 8.5%,transparent));color:var(--oasis-fg)}
 .oasis-nav-item:focus-visible{outline:2px solid color-mix(in srgb,var(--oasis-accent) 64%,transparent);outline-offset:-1px}
 .oasis-nav-item:active{transform:scale(.995)}
-.oasis-nav-icon{width:16px;height:16px;flex-shrink:0;opacity:.96;filter:drop-shadow(0 0 2.5px rgba(56,189,248,.28));transition:filter .2s,transform .2s,opacity .2s}
-.oasis-nav-item:hover .oasis-nav-icon{opacity:1;filter:drop-shadow(0 0 4.5px rgba(167,139,250,.48));transform:scale(1.04)}
-.oasis-nav-item[data-active="1"] .oasis-nav-icon{opacity:1;filter:drop-shadow(0 0 5px rgba(56,189,248,.52))}
-.oasis-nav-icon[data-st="working"]{opacity:1;filter:drop-shadow(0 0 4.5px rgba(56,189,248,.52)) brightness(1.05)}
-.oasis-nav-icon[data-st="waiting"]{opacity:1;filter:drop-shadow(0 0 4.5px rgba(245,158,11,.5)) saturate(1.12)}
+.oasis-nav-icon{width:16px;height:16px;flex-shrink:0;color:var(--oasis-muted);transition:color .16s,transform .16s}
+.oasis-nav-item:hover .oasis-nav-icon{color:var(--oasis-fg)}
+.oasis-nav-item[data-active="1"] .oasis-nav-icon,.oasis-nav-icon[data-st="working"]{color:var(--oasis-accent)}
+.oasis-nav-icon[data-st="waiting"]{color:var(--oasis-warn-fg)}
 .oasis-nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.oasis-nav-item,.oasis-nav-icon{transition:none}}
 `;
@@ -101,20 +100,14 @@ export function createSidebarNavModule(): StageHostModule {
             height="16"
             viewBox="0 0 24 24"
             fill="none"
+            stroke="currentColor"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <defs>
-              <linearGradient id="oasis-sb-ring" x1="12%" y1="82%" x2="88%" y2="18%">
-                <stop offset="0%" stop-color={isDark ? '#22D3EE' : '#0891B2'} />
-                <stop offset="55%" stop-color={isDark ? '#60A5FA' : '#2563EB'} />
-                <stop offset="100%" stop-color={isDark ? '#A78BFA' : '#7C3AED'} />
-              </linearGradient>
-            </defs>
-            <path d="M19.8 10.2a8 8 0 1 1-4.8-5.6" stroke="url(#oasis-sb-ring)" stroke-width="1.95" />
-            <path d="M4.2 15.6C7 16.5 11.4 15.3 15.2 13c2.5-1.5 4.2-3.2 4.9-4.5" stroke="url(#oasis-sb-ring)" stroke-width="1.85" />
-            <circle cx="18.4" cy="5.6" r="1.5" fill={isDark ? '#67E8F9' : '#0891B2'} />
+            <path class="oasis-sb-ring" d="M19.8 10.2a8 8 0 1 1-4.8-5.6" stroke-width="1.95" />
+            <path d="M4.2 15.6C7 16.5 11.4 15.3 15.2 13c2.5-1.5 4.2-3.2 4.9-4.5" stroke-width="1.85" />
+            <circle cx="18.4" cy="5.6" r="1.5" fill="currentColor" stroke="none" />
           </svg>
           <span class="oasis-nav-label">{ctx.t('oasis.brand')}</span>
         </button>,

@@ -134,7 +134,11 @@ export class LocalHtmlPreviewJail {
     if (req.headers.host !== `127.0.0.1:${localPort}` || req.headers['service-worker'] !== undefined) {
       return end(403);
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return end(405);
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { ...baseHeaders, Allow: 'GET, HEAD' });
+      res.end();
+      return true;
+    }
 
     const match = /^\/local-html\/([a-f0-9]{32})\/(.+)$/.exec(pathname);
     if (!match) return end(404);
@@ -155,9 +159,11 @@ export class LocalHtmlPreviewJail {
 
     let fd: number | undefined;
     try {
-      fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      const pre = lstatSync(filePath);
+      if (!pre.isFile()) return end(404);
+      fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
       const st = fstatSync(fd);
-      if (!st.isFile() || st.size > this.maxBytes) {
+      if (!st.isFile() || st.dev !== pre.dev || st.ino !== pre.ino || st.size > this.maxBytes) {
         closeSync(fd);
         return end(404);
       }
@@ -181,6 +187,7 @@ export class LocalHtmlPreviewJail {
           closeSync(fd);
         } catch {}
       }
+      if (res.headersSent) { res.destroy(); return true; }
       return end(404);
     }
   }

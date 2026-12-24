@@ -14,6 +14,10 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#f8f9fb))) 90%,transparent);
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#ffffff))) 95%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,var(--card,#ffffff)));
+  --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);
+  --oasis-scrim:rgba(15,23,42,.24);
+  --oasis-font:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);
+  --oasis-mono:var(--font-mono,"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace);
   --oasis-fg:var(--foreground,#111827);
   --oasis-muted:var(--muted-foreground,#5f6672);
   --oasis-border:var(--border,rgba(15,23,42,.1));
@@ -28,7 +32,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-warn-fg:var(--warning,#a16207);
   --oasis-err-fg:var(--error,#dc2626);
   --oasis-ring-7d:color-mix(in srgb,var(--oasis-accent) 62%,#6366f1);
-  --oasis-unread-bg:var(--warning,#a16207);
+  --oasis-unread-bg:var(--warning,#a16207);--oasis-unread-fg:#ffffff;
 }
 :host([data-oasis-scheme="dark"]){
   color-scheme:dark;
@@ -36,6 +40,8 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#14161b))) 90%,transparent);
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#1d2028))) 94%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b))));
+  --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);
+  --oasis-scrim:rgba(0,0,0,.52);
   --oasis-fg:var(--foreground,#e5e8f0);
   --oasis-muted:var(--muted-foreground,#8c95a6);
   --oasis-border:var(--border,rgba(255,255,255,.09));
@@ -50,7 +56,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-warn-fg:var(--warning,#e0a33b);
   --oasis-err-fg:var(--error,#f07178);
   --oasis-ring-7d:color-mix(in srgb,var(--oasis-accent) 62%,#b08df8);
-  --oasis-unread-bg:var(--warning,#e0a33b);
+  --oasis-unread-bg:var(--warning,#e0a33b);--oasis-unread-fg:#111521;
 }
 `;
 

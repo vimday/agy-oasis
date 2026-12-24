@@ -45,11 +45,11 @@ if [[ "${AGY_OASIS_SKIP_BUILD:-0}" != "1" ]]; then
     echo "[agy-oasis] Run 'npm install' in ${REPO_ROOT} first (or set AGY_OASIS_SKIP_BUILD=1 if dist/plugin is prebuilt)." >&2
     exit 1
   fi
-  if [[ -x "${REPO_ROOT}/native/hook-probe/build.sh" ]] && (command -v cc >/dev/null 2>&1 || command -v clang >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1); then
+  if [[ -f "${REPO_ROOT}/native/hook-probe/build.sh" ]] && (command -v cc >/dev/null 2>&1 || command -v clang >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1); then
     echo "[agy-oasis] Building native C hook probe..."
     (cd "${REPO_ROOT}" && bash native/hook-probe/build.sh >/dev/null) || echo "[agy-oasis] Warning: native C hook build skipped."
   fi
-  if [[ "$(uname -s)" == "Darwin" && -x "${REPO_ROOT}/native/audio-macos/build.sh" ]] && command -v swiftc >/dev/null 2>&1; then
+  if [[ "$(uname -s)" == "Darwin" && -f "${REPO_ROOT}/native/audio-macos/build.sh" ]] && command -v swiftc >/dev/null 2>&1; then
     echo "[agy-oasis] Building macOS AudioCompanion..."
     (cd "${REPO_ROOT}" && bash native/audio-macos/build.sh >/dev/null) || echo "[agy-oasis] Warning: macOS AudioCompanion build skipped."
   fi

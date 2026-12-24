@@ -1,9 +1,9 @@
 export const USAGE_STYLES = `
 .oasis-day {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 14px; align-items: stretch;
+  gap: 14px; align-items: start;
 }
-.oasis-day-summary { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: 100%; }
+.oasis-day-summary { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .oasis-day-summary > .oasis-models { flex: 1; }
 .oasis-models > .oasis-between { font-size: 15px; align-items: baseline; }
 .oasis-models > .oasis-between strong { font-size: clamp(22px, 4cqi, 32px); line-height: 1.15; font-weight: 600; letter-spacing: -.035em; }
@@ -64,7 +64,7 @@ export const USAGE_STYLES = `
 .oasis-postcard { display: contents; }
 .oasis-postcard > button { color: var(--oasis-accent); background: var(--oasis-accent-soft); min-height: 30px; }
 .oasis-print { display: grid; grid-template-columns: minmax(0, 1fr); grid-column: 1/-1; gap: 12px; }
-.oasis-print-art { overflow: hidden; border-radius: var(--oasis-r-lg); }
+.oasis-print-art { overflow: hidden; border-radius: var(--oasis-r-lg); border: 1px solid var(--oasis-b1); box-shadow: var(--oasis-card-shadow); }
 .oasis-print-art > svg { display: block; width: 100%; height: auto; }
 .oasis-print .oasis-seg { display: flex; flex-wrap: wrap; }
 .oasis-print .oasis-seg button { flex: auto; min-height: 27px; white-space: normal; }
@@ -160,7 +160,7 @@ export const USAGE_STYLES = `
   .oasis-export { margin-inline-start: auto; }
   .oasis-query .oasis-seg { width: 100%; }
   .oasis-query .oasis-seg button { flex: 1; }
-  .oasis-kpi-grid .oasis-card { overflow-wrap: anywhere; }
+  .oasis-kpi-grid .oasis-kpi-bay { overflow-wrap: anywhere; }
 }
 @container content (max-width: 350px) {
   .oasis-model { grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 8px; }

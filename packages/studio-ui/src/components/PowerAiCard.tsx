@@ -29,6 +29,9 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
   const [expandedWorkerKey, setExpandedWorkerKey] = useState<string | null>(null);
 
   const aiCfg = snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' as const };
+  const isLlm = aiCfg.thinkingTranslatorMode === 'llm';
+  const effectiveBackend = workerBackend.startsWith('api-') && !snapshot.aiProviders.some((p) => `api-${p.id}` === workerBackend)
+    ? 'codex' : workerBackend;
 
   const saveProvider = async () => {
     const name = provName.trim();
@@ -103,9 +106,9 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
 
   const runWorker = async () => {
     if (!workerPrompt.trim()) { onStatus(t('oasis.power.promptRequired', 'Enter a task prompt to delegate.')); return; }
-    onStatus(t('oasis.power.spawningWorker', 'Spawning {backend} worker…', { backend: workerBackend }));
+    onStatus(t('oasis.power.spawningWorker', 'Spawning {backend} worker…', { backend: effectiveBackend }));
     try {
-      const res = await studioApi.runExternalWorker(workerBackend, workerPrompt.trim());
+      const res = await studioApi.runExternalWorker(effectiveBackend, workerPrompt.trim());
       if (res.ok) setWorkerPrompt('');
       onStatus(res.ok
         ? t('oasis.power.workerStarted', 'Worker {id} started', { id: res.worker?.id ?? '' })
@@ -146,11 +149,11 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         <div class="oasis-settings-field">
           <span>{t('oasis.power.thinkingMode', 'Thinking Mode')}</span>
           <div class="oasis-seg" role="group" aria-label={t('oasis.power.thinkingMode', 'Thinking Mode')}>
-            <button type="button" data-active={String(aiCfg.thinkingTranslatorMode !== 'llm')} disabled={options.busy} aria-pressed={aiCfg.thinkingTranslatorMode === 'free'}
+            <button type="button" data-active={String(!isLlm)} disabled={options.busy} aria-pressed={!isLlm}
               onClick={() => void options.run(() => updateAiRouting({ thinkingTranslatorMode: 'free' }))}>
               {t('oasis.power.thinkingModeFree', 'Free')}
             </button>
-            <button type="button" data-active={String(aiCfg.thinkingTranslatorMode === 'llm')} disabled={options.busy} aria-pressed={aiCfg.thinkingTranslatorMode === 'llm'}
+            <button type="button" data-active={String(isLlm)} disabled={options.busy} aria-pressed={isLlm}
               onClick={() => void options.run(() => updateAiRouting({ thinkingTranslatorMode: 'llm' }))}>
               {t('oasis.power.thinkingModeLlm', 'BYOK LLM')}
             </button>
@@ -190,16 +193,23 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
           <button type="button" class="oasis-btn primary" onClick={() => void provider.run(saveProvider)}>{t('oasis.power.saveProvider', 'Save Provider')}</button>
         </fieldset>
         {snapshot.aiProviders.length > 0 && (
-          <div class="oasis-col">
+          <div class="oasis-list">
             {snapshot.aiProviders.map((p) => (
               <div key={p.id} class="oasis-item">
                 <div class="oasis-between oasis-mono">
                   <span class="oasis-truncate">
                     {p.name} ({p.protocol} · {p.defaultModel}){p.hasApiKey ? ` · ${t('oasis.power.vaultSuffix', 'vault')}` : ''}
                   </span>
-                  <button type="button" class="oasis-btn sm danger" aria-label={t('oasis.power.deleteProviderAria', 'Delete provider {name}', { name: p.name })} disabled={provider.busy} onClick={() => void provider.run(() => handleDeleteProvider(p.id, p.name))}>
-                    {confirmDeleteProvId === p.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : <IconTrash size={11} />}
-                  </button>
+                  <div class="oasis-row">
+                    {confirmDeleteProvId === p.id && (
+                      <button type="button" class="oasis-btn sm ghost" disabled={provider.busy} onClick={() => setConfirmDeleteProvId(null)}>
+                        {t('oasis.action.cancel', 'Cancel')}
+                      </button>
+                    )}
+                    <button type="button" class="oasis-btn sm danger" aria-label={t('oasis.power.deleteProviderAria', 'Delete provider {name}', { name: p.name })} disabled={provider.busy} onClick={() => void provider.run(() => handleDeleteProvider(p.id, p.name))}>
+                      {confirmDeleteProvId === p.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : <IconTrash size={11} />}
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -210,7 +220,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
       <div class="oasis-subpanel">
         <span class="oasis-section-eyebrow">{t('oasis.power.externalAgents', 'External Subagent Runner')}</span>
         <div class="oasis-row">
-          <select class="oasis-select" disabled={task.busy} aria-label={t('oasis.power.workerBackendAria', 'Worker backend')} style={{ width: 'auto', minWidth: '136px' }} value={workerBackend} onChange={(e) => setWorkerBackend((e.target as HTMLSelectElement).value)}>
+          <select class="oasis-select" disabled={task.busy} aria-label={t('oasis.power.workerBackendAria', 'Worker backend')} style={{ width: 'auto', minWidth: '136px' }} value={effectiveBackend} onChange={(e) => setWorkerBackend((e.target as HTMLSelectElement).value)}>
             <option value="codex">Codex CLI</option>
             <option value="claude">Claude CLI</option>
             {snapshot.aiProviders.map((p) => <option key={p.id} value={`api-${p.id}`}>API: {p.name}</option>)}
@@ -224,7 +234,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         {snapshot.externalWorkers.length === 0 ? (
           <div class="oasis-empty-box">{t('oasis.power.noWorkers', 'No active external workers.')}</div>
         ) : (
-          <div class="oasis-col">
+          <div class="oasis-list">
             {snapshot.externalWorkers.map((w, i) => {
               const key = w.id ?? `${w.target}-${i}`;
               const hasDetail = Boolean(w.summary || w.error);
@@ -248,7 +258,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
                           disabled={task.busy}
                           onClick={() => void task.run(async () => {
                             try {
-                              await studioApi.cancelExternalWorker(w.id!);
+                              checkResult(await studioApi.cancelExternalWorker(w.id!), t('oasis.power.cancelFailed', 'Cancel failed'));
                               onStatus(t('oasis.power.workerCanceled', 'Canceled {target}', { target: w.target }));
                             } catch (err) {
                               onStatus(err instanceof Error ? err.message : t('oasis.power.cancelFailed', 'Cancel failed'));

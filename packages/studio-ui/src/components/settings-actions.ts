@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 // The host can reject an operation inside a successful HTTP/RPC response.
 export function checkResult(result: unknown, fallback: string): void {
@@ -10,7 +10,9 @@ export function checkResult(result: unknown, fallback: string): void {
 // Guard before the next paint as multiple input events can arrive in one turn.
 export function usePendingAction() {
   const active = useRef(false);
+  const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
+  useEffect(() => () => { mounted.current = false; }, []);
   const run = async (action: () => Promise<void>) => {
     if (active.current) return;
     active.current = true;
@@ -18,7 +20,7 @@ export function usePendingAction() {
     try { await action(); }
     finally {
       active.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
   return { busy, run };

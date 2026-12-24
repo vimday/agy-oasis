@@ -1,6 +1,7 @@
 import { Component, render, type ComponentChildren } from 'preact';
 import { createStudioI18n, resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
 import { OasisStudioApp } from './App.js';
+import { copyStudioText } from './clipboard.js';
 
 interface BoundaryState {
   error: Error | null;
@@ -47,7 +48,7 @@ class StudioErrorBoundary extends Component<{ children: ComponentChildren }, Bou
             type="button"
             class="oasis-btn sm"
             onClick={() => {
-              void navigator.clipboard?.writeText(msg).then(() => this.setState({ copied: true })).catch(() => {});
+              void copyStudioText(msg).then((ok) => { if (ok) this.setState({ copied: true }); }).catch(() => {});
             }}
           >
             {this.state.copied ? i18n.tOasis('oasis.error.copied') : i18n.tOasis('oasis.error.copyError')}

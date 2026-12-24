@@ -142,15 +142,26 @@ ${stageBundleCode}
  * When `applyToHost` is false (default), returns a tiny cleanup IIFE removing `#agy-oasis-swarm-theme`
  * so ZERO host CSS is injected.
  */
-export function buildSwarmInjectionSource(config: OasisConfig, customCss = ''): string {
+export function buildSwarmInjectionSource(
+  config: OasisConfig,
+  customCss = '',
+  systemMode: 'dark' | 'light' = 'dark',
+): string {
   if (!config.theme.applyToHost) {
     return `(function(){
   try { const n = document.getElementById('agy-oasis-swarm-theme'); if (n) n.remove(); } catch {}
+  try {
+    const h = document.documentElement;
+    if (h && typeof h.removeAttribute === 'function') { h.removeAttribute('data-oasis-theme'); h.removeAttribute('data-oasis-scheme'); h.removeAttribute('data-oasis-cards'); h.removeAttribute('data-oasis-compact'); }
+  } catch {}
   try { delete globalThis.__agyOasisTheme; } catch {}
 })();`;
   }
-  const compiled = compileFromThemeConfig(config.theme);
-  const fullCss = [compiled.css, customCss].filter(Boolean).join('\n');
+  const compiled = compileFromThemeConfig(config.theme, { systemMode, customCss });
+  const fullCss = compiled.css;
+  const preset = JSON.stringify(config.theme.preset);
+  const scheme = JSON.stringify(compiled.tokens.mode);
+  const compact = config.theme.params.compactLayout ? '1' : '';
   return `(function(){
   const id = 'agy-oasis-swarm-theme';
   let el = document.getElementById(id);
@@ -161,8 +172,20 @@ export function buildSwarmInjectionSource(config: OasisConfig, customCss = ''): 
     if (host) host.appendChild(el);
   }
   el.textContent = ${JSON.stringify(fullCss)};
+  const h = document.documentElement;
+  if (h && typeof h.setAttribute === 'function') {
+    h.setAttribute('data-oasis-theme', ${preset});
+    h.setAttribute('data-oasis-scheme', ${scheme});
+    h.setAttribute('data-oasis-cards', '1');
+    if (${JSON.stringify(compact)}) h.setAttribute('data-oasis-compact', '1');
+    else if (typeof h.removeAttribute === 'function') h.removeAttribute('data-oasis-compact');
+  }
   globalThis.__agyOasisTheme = {
-    dispose() { const n = document.getElementById(id); if (n) n.remove(); }
+    dispose() {
+      const n = document.getElementById(id); if (n) n.remove();
+      const r = document.documentElement;
+      if (r && typeof r.removeAttribute === 'function') { r.removeAttribute('data-oasis-theme'); r.removeAttribute('data-oasis-scheme'); r.removeAttribute('data-oasis-cards'); r.removeAttribute('data-oasis-compact'); }
+    }
   };
 })();`;
 }

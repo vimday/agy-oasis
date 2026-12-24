@@ -296,8 +296,16 @@ export function runStdioMcpServer(opts: ThinMcpBridgeOptions = {}): ThinMcpBridg
   const cleanup = () => {
     if (exited) return;
     exited = true;
-    bridge.close();
-    process.exit(0);
+    const finish = () => {
+      bridge.close();
+      process.exit(0);
+    };
+    if (process.stdout.writableNeedDrain) {
+      process.stdout.once('drain', finish);
+      setTimeout(finish, 300).unref?.();
+    } else {
+      finish();
+    }
   };
 
   const maybeFinish = () => {

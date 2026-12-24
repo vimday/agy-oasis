@@ -118,7 +118,7 @@ export function PowerAccountsProxySection({
           {snapshot.accounts.length === 0 ? (
             <div class="oasis-empty-box">{t('oasis.power.noAccounts', 'No accounts stored yet. Capture the active OS keychain slot above.')}</div>
           ) : (
-            <div class="oasis-col" style={{ gap: '2px' }}>
+            <div class="oasis-list">
               {snapshot.accounts.map((a) => (
                 <div key={a.id} class="oasis-item">
                   <div class="oasis-between">
@@ -131,6 +131,11 @@ export function PowerAccountsProxySection({
                       {!a.active && (
                         <button type="button" class="oasis-btn sm primary" onClick={() => void switchAccount(a.id, a.label)}>
                           {t('oasis.power.switchAccount', 'Switch')}
+                        </button>
+                      )}
+                      {confirmDeleteAcctId === a.id && (
+                        <button type="button" class="oasis-btn sm ghost" onClick={() => setConfirmDeleteAcctId(null)}>
+                          {t('oasis.action.cancel', 'Cancel')}
                         </button>
                       )}
                       <button type="button" class="oasis-btn sm danger" aria-label={`${t('oasis.action.delete', 'Delete')} ${a.label}`} onClick={() => void deleteAccount(a.id, a.label)}>

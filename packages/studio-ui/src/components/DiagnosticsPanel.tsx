@@ -49,7 +49,7 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
 
   useEffect(() => {
     void load(category);
-  }, [category]);
+  }, [category, studioApi]);
 
   useEffect(() => () => {
     mountedRef.current = false;
@@ -80,7 +80,7 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
             </span>
           )}
         </div>
-        <div class="oasis-row" style={{ gap: '6px' }}>
+        <div class="oasis-row">
           <select
             class="oasis-select sm"
             aria-label={t('oasis.diagnostics.categoryAria', 'Diagnostic category')}
@@ -120,8 +120,13 @@ export function DiagnosticsPanel({ t }: DiagnosticsPanelProps) {
       )}
 
       {errorMsg && (
-        <div class="oasis-toast-bar" role="alert">
-          <span class="oasis-truncate" title={errorMsg}>{errorMsg}</span>
+        <div class="oasis-callout err" role="alert">
+          <div class="oasis-between">
+            <span>{errorMsg}</span>
+            <button type="button" class="oasis-btn sm" disabled={loading} onClick={() => void load(category)}>
+              {t('oasis.action.refresh')}
+            </button>
+          </div>
         </div>
       )}
       {events.length === 0 ? (

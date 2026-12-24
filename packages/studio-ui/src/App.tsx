@@ -17,6 +17,7 @@ import { isSetting, resolvePage, STUDIO_DESTINATIONS, type SearchFeature, type S
 import type { StudioHostActions, StudioTransport } from './transport.js';
 import type { StudioSectionId, StudioSnapshot, ThemeParams } from './types.js';
 import { SearchTarget, StudioTransportContext } from './studio-context.js';
+import { detectHostDarkMode } from './host-theme-detect.js';
 import { resolveStudioThemeState } from './studio-theme.js';
 import { useSidecarHostSync } from './useSidecarHostSync.js';
 
@@ -122,7 +123,10 @@ export function OasisApp({
   const applyLocalPatch = (patch: Partial<StudioSnapshot>) => setSnapshot((prev) => ({ ...prev, ...patch }));
   const stageWrites = useStageWrites(studioApi, snapshot, applyLocalPatch, t);
   const activeTheme = liveThemeDraft ?? snapshot.theme;
-  const sidecarThemeProbeRef = useRef(false);
+  const sidecarThemeProbeRef = useRef<boolean | null>(null);
+  if (sidecarThemeProbeRef.current === null) sidecarThemeProbeRef.current = detectHostDarkMode();
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const initialNativeDark = typeof (externalSnapshot?.hostAppearance ?? snapshot.hostAppearance)?.isDark === 'boolean'
     ? Boolean((externalSnapshot?.hostAppearance ?? snapshot.hostAppearance)?.isDark)
     : sidecarThemeProbeRef.current;
@@ -201,7 +205,7 @@ export function OasisApp({
       <AppearanceSession theme={snapshot.theme}>
         <div class="oasis-shell" onKeyDown={(e) => {
           if (e.key !== '/' || e.isComposing || e.keyCode === 229 || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
-          if ((e.target as Element).closest?.('input,textarea,select,[contenteditable],[role="textbox"]')) return;
+          if ((e.target as Element | null)?.closest?.('input,textarea,select,[contenteditable],[role="textbox"]')) return;
           e.preventDefault();
           search.current?.focus();
         }} data-layout={layoutMode} data-mode={stageWrites.snapshot.scene}
@@ -216,6 +220,7 @@ export function OasisApp({
             <div class="oasis-brand"><OasisMark size={24} />Oasis</div>
             <h1 class="oasis-truncate">{title}</h1>
             <span class="oasis-connection" role="status" aria-label={status} data-online={String(Boolean(connected))}
+              data-state={connected ? 'live' : connected === null ? 'connecting' : 'offline'}
               title={workspaces.length ? [status, t('oasis.pill.workspaces', undefined, { n: workspaces.length }), ...workspaces].join('\n') : status}>
               <span class="oasis-led" /><span>{status}</span>
             </span>
@@ -241,9 +246,9 @@ export function OasisApp({
                     if (relaunching) return;
                     setRelaunching(true);
                     void studioApi.relaunch()
-                      .then((r) => flashNotice(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')))
-                      .catch((e) => flashNotice(e instanceof Error ? e.message : t('oasis.power.relaunchFailed', 'Relaunch failed')))
-                      .finally(() => setRelaunching(false));
+                      .then((r) => { if (mountedRef.current) flashNotice(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')); })
+                      .catch((e) => { if (mountedRef.current) flashNotice(e instanceof Error ? e.message : t('oasis.power.relaunchFailed', 'Relaunch failed')); })
+                      .finally(() => { if (mountedRef.current) setRelaunching(false); });
                   };
                   return (
                     <div class="oasis-recovery-banner" role="status">

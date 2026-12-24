@@ -135,7 +135,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.atelier.packsReloaded': 'Reloaded {n} pack(s)',
   'oasis.atelier.packReloadFailed': 'Pack reload failed',
   'oasis.atelier.packToggleFailed': 'Pack toggle failed',
-  'oasis.atelier.packsEmptyHint': 'Drop custom entity, sound, theme, or rules packs into {path} and click Reload.',
+  'oasis.atelier.packsEmptyHint': 'Drop custom entity, sound, theme, or rules packs into {path} and click Refresh.',
   'oasis.atelier.cssSaved': 'Saved custom CSS "{id}"',
   'oasis.atelier.cssSaveFailed': 'CSS save failed',
   'oasis.atelier.cssReset': 'Reset CSS "{id}"',

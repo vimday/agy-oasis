@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { DiagnosticCategorySchema, OASIS_PROTOCOL_VERSION, type OasisPaths, type ServerInfo } from '@agy-oasis/protocol';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
@@ -72,12 +73,21 @@ export function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): P
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let settled = false;
     req.on('data', (chunk: Buffer) => {
+      if (settled) return;
       total += chunk.length;
-      if (total > maxBytes) { reject(Object.assign(new Error('Request body too large'), { status: 413 })); req.destroy(); return; }
+      if (total > maxBytes) {
+        settled = true;
+        chunks.length = 0;
+        reject(Object.assign(new Error('Request body too large'), { status: 413 }));
+        return;
+      }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       const raw = Buffer.concat(chunks).toString('utf8').trim();
       if (!raw) return resolve({});
       try {
@@ -85,7 +95,11 @@ export function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): P
         resolve(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {});
       } catch { reject(Object.assign(new Error('Invalid JSON payload'), { status: 400 })); }
     });
-    req.on('error', (err) => reject(err));
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
@@ -210,8 +224,9 @@ export async function handleAuthenticatedRoute(
     const body = await readJsonBody(req);
     const cfg = ctx.settings.getConfig();
     const channel = body.channel === 'beta' || body.channel === 'stable' ? body.channel : cfg.updates.channel;
+    const effectiveLang = resolveEffectiveLocale(cfg.locale.locale, ctx.env.LC_ALL || ctx.env.LANG || 'en');
     const upd = ctx.updateService
-      ? (body.force === false ? ctx.updateService.getState() : await ctx.updateService.check({ force: true, channel, language: cfg.locale.locale }))
+      ? (body.force === false ? ctx.updateService.getState() : await ctx.updateService.check({ force: true, channel, language: effectiveLang }))
       : null;
     const diagSnap = ctx.diagnostics?.snapshot(ctx.getDiagnosticsGauges?.() ?? {});
     const diagnosticsErrors = diagSnap ? diagSnap.events.filter((e) => e.level === 'error').length : 0;

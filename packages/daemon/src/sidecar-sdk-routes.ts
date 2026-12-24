@@ -111,17 +111,28 @@ export async function handleSidecarSdkRoutes(
       }
     }
 
-    // Fallback via Hub CDP (supports /compact cleanly even when agentapi is unavailable)
-    const reply = await ctx.rpcRegistry.dispatch(
-      'session.compact',
-      { conversationId: conversationId || undefined },
-      { targetId: 'studio-http', origin: '' },
-    );
-    sendJson(res, 200, {
-      ok: true,
-      via: 'cdp-fallback',
+    // Fallback via Hub CDP only when the caller explicitly requested /compact.
+    if (message.trim() === '/compact') {
+      const reply = await ctx.rpcRegistry.dispatch(
+        'session.compact',
+        { conversationId: conversationId || undefined },
+        { targetId: 'studio-http', origin: '' },
+      );
+      sendJson(res, 200, {
+        ok: true,
+        via: 'cdp-fallback',
+        message,
+        dispatched: reply.ok && Boolean((reply.data as { ok?: boolean })?.ok),
+      });
+      return true;
+    }
+
+    sendJson(res, 503, {
+      ok: false,
+      via: 'agentapi',
       message,
-      dispatched: reply.ok && Boolean((reply.data as { ok?: boolean })?.ok),
+      dispatched: false,
+      error: 'agentapi unavailable',
     });
     return true;
   }

@@ -290,9 +290,9 @@ export function ContextBreakdownPopover({
       <div class="oasis-ctx-sec">
         {rows.map(([name, val]) => (
           <div key={name} class="oasis-ctx-row">
-            <span style={{ width: '92px', opacity: 0.8 }}>{name}</span>
+            <span class="oasis-ctx-lbl" title={name}>{name}</span>
             <div class="oasis-bar-bg">
-              <div class="oasis-bar-fill" style={{ width: `${Math.min(100, Math.round((val / total) * 100))}%` }} />
+              <div class="oasis-bar-fill" data-warn={ctxData.usagePct >= 80 ? '1' : '0'} style={{ width: `${Math.min(100, Math.round((val / total) * 100))}%` }} />
             </div>
             <span class="oasis-ctx-val" style={{ width: '48px', textAlign: 'right' }}>{formatTokenCount(val)}</span>
           </div>
@@ -311,7 +311,7 @@ export function ContextBreakdownPopover({
         {cacheHistory.length > 1 && <Sparkline values={cacheHistory} label={t('oasis.telemetry.cacheHit')} unit="%" />}
       </div>
       <div class="oasis-ctx-row oasis-ctx-sec" style={{ flexDirection: 'row' }}>
-        <span style={{ opacity: 0.72 }}>{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
+        <span class="oasis-ctx-note">{ctxData.reconciled ? t('oasis.ctx.reconciled') : t('oasis.ctx.estimated')}</span>
         {onCompact && (
           <button type="button" class="oasis-compact-chip" onClick={onCompact} title={t('oasis.hud.compactTooltip')}>
             {t('oasis.telemetry.compactNow')}

@@ -188,17 +188,17 @@ export const APPEARANCE_STYLES = `
     .oasis-theme-choices { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
     .oasis-appearance[data-comparing="true"] .oasis-theme-choices { display: contents; }
     .oasis-workbench, .oasis-comparison {
-      position: sticky; top: 4px; z-index: 2;
-      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.28), 0 1px 0 var(--oasis-b1);
+      position: sticky; top: var(--oasis-head-inset); z-index: 2;
+      box-shadow: 0 -18px 0 0 var(--oasis-s0), 0 10px 24px -10px rgba(0, 0, 0, 0.28), 0 1px 0 var(--oasis-b1);
     }
     [data-oasis-scheme="dark"] .oasis-workbench,
     [data-oasis-scheme="dark"] .oasis-comparison {
-      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.56), 0 1px 0 var(--oasis-b2);
+      box-shadow: 0 -18px 0 0 var(--oasis-s0), 0 12px 28px -8px rgba(0, 0, 0, 0.56), 0 1px 0 var(--oasis-b2);
     }
     .oasis-workbench figcaption { padding: 8px 10px; }
     .oasis-compare-card { padding: 7px 8px; gap: 4px; }
     .oasis-compare-actions { padding: 4px 6px; }
-    .oasis-color-choices .oasis-preset-card, .oasis-theme-sliders input { scroll-margin-top: 184px; }
+    .oasis-color-choices .oasis-preset-card, .oasis-theme-sliders input { scroll-margin-top: calc(var(--oasis-head-inset) + 184px); }
     .oasis-preview-thread { margin: 6px auto; gap: 6px; }
     .oasis-preview-composer { padding: 4px 6px; }
   }

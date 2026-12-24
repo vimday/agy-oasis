@@ -8,7 +8,7 @@ export const QUOTA_STYLES = `
   grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); aspect-ratio: 1;
 }
 .oasis-gauge svg, .oasis-gauge canvas { grid-area: 1 / 1; }
-.oasis-gauge canvas { max-width: 42%; max-height: 42%; }
+.oasis-gauge canvas { width: 42% !important; height: 42% !important; max-width: 42%; max-height: 42%; }
 .oasis-quota-values { display: flex; flex-direction: column; min-width: 0; gap: 4px; flex: 1; }
 .oasis-quota-row { display: flex; flex-direction: column; gap: 2px; padding: 5px 0; font-size: 12px; color: var(--oasis-fg2); }
 .oasis-quota-row + .oasis-quota-row { border-top: 1px solid var(--oasis-b1); padding-top: 9px; }

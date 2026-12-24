@@ -184,9 +184,12 @@ export class WebdavSyncService {
     if (segments.some((s) => s === '.' || s === '..' || /[\x00-\x1f\x7f\\]/.test(s))) {
       throw createCodedError('WEBDAV_INVALID_DIR', 'WebDAV remoteDir contains invalid path segments');
     }
+    if (!/^[0-9a-f]{16,64}$/i.test(fingerprint)) {
+      throw createCodedError('WEBDAV_INVALID_FINGERPRINT', 'WebDAV snapshot fingerprint must be hexadecimal');
+    }
     const encodedDir = segments.map(encodeURIComponent).join('/');
     const dirUrl = encodedDir ? `${base}/${encodedDir}` : base;
-    return { dirUrl, snapshotUrl: `${dirUrl}/snapshot-${fingerprint.slice(0, 16)}.json.gz` };
+    return { dirUrl, snapshotUrl: `${dirUrl}/snapshot-${fingerprint.slice(0, 16).toLowerCase()}.json.gz` };
   }
 
   async uploadSnapshot(

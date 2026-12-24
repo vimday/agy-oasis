@@ -137,7 +137,7 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
   }} />;
   if (!snapshot.requests.length && !hasFilters) return <>
     {today}
-    <div class="oasis-empty">{t('oasis.dashboard.awaiting')}</div>
+    <div class="oasis-card oasis-empty">{t('oasis.dashboard.awaiting')}</div>
   </>;
 
   return (

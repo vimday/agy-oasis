@@ -8,7 +8,7 @@ export const STAGE_STYLES = `
 .oasis-stage-scene .oasis-btn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oasis-stage-scene [data-reset-mode] { font-size: 12px; }
 .oasis-stage-controls .oasis-stage-error {
-  position: sticky; top: 6px; z-index: 2;
+  position: sticky; top: calc(var(--oasis-head-inset) + 6px); z-index: 2;
   background: var(--oasis-s1); color: var(--oasis-err);
   border-color: color-mix(in srgb, var(--oasis-err) 40%, transparent);
 }
@@ -27,7 +27,7 @@ export const STAGE_STYLES = `
 .oasis-stage-track { position: relative; width: fit-content; max-width: 100%; border-radius: var(--oasis-r-sm); }
 .oasis-stage-track strong { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(15px, 2.8cqi, 22px); line-height: 1.25; letter-spacing: -.025em; font-weight: 600; }
 .oasis-stage-track strong span { color: var(--oasis-accent); }
-.oasis-stage-track select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.oasis-stage-track select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .oasis-stage-track:focus-within { box-shadow: var(--oasis-focus-ring); }
 .oasis-stage-track:hover { color: var(--oasis-accent); }
 .oasis-btn.oasis-stage-listen { border-radius: var(--oasis-r-md); padding: 7px 14px; min-height: 34px; }
@@ -96,6 +96,17 @@ export const STAGE_STYLES = `
   border-radius: 2px 2px 4px 4px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--oasis-fg) 82%, var(--oasis-s0)) 0%, color-mix(in srgb, var(--oasis-fg) 68%, var(--oasis-s0)) 100%);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+}
+[data-oasis-scheme="dark"] .oasis-stage-keys button {
+  background: linear-gradient(180deg, var(--oasis-s4) 0%, var(--oasis-s2) 100%);
+  border-color: var(--oasis-b2); color: var(--oasis-fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -2px 0 rgba(0, 0, 0, 0.34);
+}
+[data-oasis-scheme="dark"] .oasis-stage-keys .oasis-sharp {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--oasis-s0) 88%, #000) 0%, #090b10 100%);
+  border-color: color-mix(in srgb, var(--oasis-fg) 14%, #000);
+  color: var(--oasis-fg3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 -2px 0 rgba(0, 0, 0, 0.55);
 }
 .oasis-stage-keys button[data-struck="true"], .oasis-stage-keys button:active {
   background: var(--oasis-accent); border-color: var(--oasis-accent); color: var(--oasis-accent-fg);

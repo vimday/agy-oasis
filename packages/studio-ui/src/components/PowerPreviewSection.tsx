@@ -30,6 +30,8 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
   const fileList = usePendingAction();
   const html = usePendingAction();
   const revision = useRef(0);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const mounted = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fallback = t('oasis.power.previewFailed');
@@ -40,7 +42,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
       if (!mounted.current) return;
       checkResult(res, t('oasis.power.officeListFailed'));
       setFiles(res.files);
-      if (selected && !res.files.some((file) => file.path === selected)) open('');
+      if (selectedRef.current && !res.files.some((file) => file.path === selectedRef.current)) open('');
     } catch (err) {
       if (mounted.current) onStatus(err instanceof Error ? err.message : t('oasis.power.officeListFailed'));
     }
@@ -51,7 +53,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
     revision.current++;
     clearTimeout(timer.current);
   }, []);
-  useEffect(() => { void loadFiles(); }, []);
+  useEffect(() => { void loadFiles(); }, [api]);
 
   // A new selection also invalidates a pending filter, including its in-flight response.
   const open = (path: string, filter = '', index = 0, start = 0, debounce = false) => {
@@ -113,10 +115,11 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
     if (!link?.token) return;
     try {
       checkResult(await api.revokeHtmlPreview(link.token), t('oasis.power.revokeFailed'));
+      if (!mounted.current) return;
       setLink(null);
       onStatus(t('oasis.power.localHtmlRevoked'));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.power.revokeFailed'));
+      if (mounted.current) onStatus(err instanceof Error ? err.message : t('oasis.power.revokeFailed'));
     }
   });
 
@@ -175,7 +178,7 @@ export function PowerPreviewSection({ snapshot, onStatus, t }: PowerPreviewSecti
             : spreadsheet && page && (
               <>
                 {rows.length ? (
-                  <div class="oasis-sheet" key={revision.current} role="region" aria-label={range} tabIndex={0}>
+                  <div class="oasis-sheet" key={`${selected}:${sheet}:${offset}`} role="region" aria-label={range} tabIndex={0}>
                     <table class="oasis-table">
                       <thead><tr>
                         <th class="oasis-row-number" scope="col">#</th>

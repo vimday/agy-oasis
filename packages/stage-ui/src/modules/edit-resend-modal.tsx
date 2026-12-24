@@ -6,25 +6,26 @@ import type { StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus, trapModalFocus } from './modal-a11y.js';
 
 const EDIT_MODAL_CSS = `
-:host{all:initial;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+:host{all:initial}
 ${SHADOW_POLARITY_CSS}
-@keyframes oasisEditIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
-.oasis-edit-bg{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.editResendModal};background:radial-gradient(120% 90% at 50% 0%,rgba(0,0,0,.3),rgba(0,0,0,.52));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px}
-.oasis-edit-card{width:min(540px,92vw);border-radius:16px;padding:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--oasis-fg) 4%,var(--oasis-glass-bg)),var(--oasis-glass-bg) 44%);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow),0 28px 80px -30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:11px;font-size:12.5px;animation:oasisEditIn 150ms cubic-bezier(.2,.8,.2,1)}
-.oasis-edit-head{display:flex;align-items:center;justify-content:space-between;font-weight:650;font-size:13.5px;letter-spacing:-.01em}
-.oasis-edit-area{width:100%;min-height:112px;max-height:46vh;resize:vertical;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid var(--oasis-border);background:var(--oasis-glass-raised);color:var(--oasis-fg);font:inherit;line-height:1.55;outline:none;transition:border-color 140ms ease,box-shadow 140ms ease}
+:host{font-family:var(--oasis-font)}
+@keyframes oasisEditIn{from{opacity:0;transform:translateY(5px) scale(.988)}to{opacity:1;transform:none}}
+.oasis-edit-bg{position:fixed;inset:0;z-index:${FLOATING_Z_INDEX.editResendModal};background:var(--oasis-scrim);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px}
+.oasis-edit-card{width:min(540px,92vw);border-radius:var(--oasis-r-xl,14px);padding:16px;background:var(--oasis-glass-surface);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);color:var(--oasis-fg);border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);display:flex;flex-direction:column;gap:12px;font-size:12.5px;animation:oasisEditIn 140ms cubic-bezier(.22,1,.36,1)}
+.oasis-edit-head{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:13.5px;letter-spacing:-.015em}
+.oasis-edit-area{width:100%;min-height:112px;max-height:46vh;resize:vertical;box-sizing:border-box;padding:10px 12px;border-radius:var(--oasis-r-md,10px);border:1px solid var(--oasis-border);background:var(--oasis-glass-raised);color:var(--oasis-fg);font:inherit;line-height:1.55;outline:none;transition:border-color 140ms ease,box-shadow 140ms ease}
 .oasis-edit-area:focus{border-color:var(--oasis-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--oasis-accent) 18%,transparent)}
-.oasis-edit-err{padding:7px 10px;border-radius:8px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.38);color:var(--oasis-err-fg);font-size:11.5px}
+.oasis-edit-err{padding:7px 10px;border-radius:var(--oasis-r-sm,8px);background:color-mix(in srgb,var(--oasis-err-fg) 12%,transparent);border:1px solid color-mix(in srgb,var(--oasis-err-fg) 34%,transparent);color:var(--oasis-err-fg);font-size:11.5px}
 .oasis-edit-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.oasis-edit-hint{font-size:10.5px;color:var(--oasis-muted);padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg)}
+.oasis-edit-hint{font-size:10.5px;color:var(--oasis-muted);padding:2px 6px;border-radius:5px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);font-family:var(--oasis-mono)}
 .oasis-edit-actions{display:flex;gap:7px}
-.oasis-edit-btn{border:1px solid var(--oasis-border);border-radius:8px;padding:6px 12px;background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:12px;font-weight:550;cursor:pointer;transition:background 140ms cubic-bezier(.2,.8,.2,1),border-color 140ms cubic-bezier(.2,.8,.2,1),transform 90ms ease}
-.oasis-edit-btn:hover:not(:disabled){background:var(--oasis-ctrl-hover);border-color:color-mix(in srgb,var(--oasis-fg) 24%,transparent)}
+.oasis-edit-btn{border:1px solid var(--oasis-border);border-radius:var(--oasis-r-md,8px);padding:6px 12px;background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background 140ms cubic-bezier(.22,1,.36,1),border-color 140ms cubic-bezier(.22,1,.36,1),transform 90ms ease}
+.oasis-edit-btn:hover:not(:disabled){background:var(--oasis-ctrl-hover);border-color:color-mix(in srgb,var(--oasis-fg) 22%,transparent)}
 .oasis-edit-btn:active:not(:disabled){transform:scale(.98)}
 .oasis-edit-btn:focus-visible{outline:2px solid color-mix(in srgb,var(--oasis-accent) 64%,transparent);outline-offset:1px}
 .oasis-edit-btn:disabled{opacity:.48;cursor:default}
-.oasis-edit-primary{background:linear-gradient(180deg,var(--primary,var(--oasis-accent)),color-mix(in srgb,var(--primary,var(--oasis-accent)) 90%,#000));color:var(--primary-foreground,var(--oasis-accent-fg));border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(0,0,0,.16)}
-.oasis-edit-primary:hover:not(:disabled){background:linear-gradient(180deg,var(--primary,var(--oasis-accent)),color-mix(in srgb,var(--primary,var(--oasis-accent)) 84%,#000));filter:brightness(1.04)}
+.oasis-edit-primary{background:var(--oasis-accent);color:var(--oasis-accent-fg);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.oasis-edit-primary:hover:not(:disabled){background:var(--oasis-accent);filter:brightness(1.06)}
 @media (prefers-reduced-motion:reduce){.oasis-edit-card{animation:none}.oasis-edit-btn,.oasis-edit-area{transition:none}}
 `;
 
@@ -39,13 +40,17 @@ export class EditResendModalController {
   private prevFocus: HTMLElement | null = null;
   private draft = '';
   private submitting = false;
+  private submitSeq = 0;
   private errorMsg = '';
   private pointerDownOnBackdrop = false;
   private onConfirm: ((editedText: string) => Promise<{ ok: boolean; error?: string }>) | null = null;
 
   open(ctx: StageRuntimeContext, opts: EditResendOpenOptions): void {
-    if (!ctx.doc.body) return;
-    this.prevFocus = captureActiveFocus(ctx.doc);
+    if (!ctx.doc.body || this.submitting) return;
+    if (!this.mountHandle || !this.mountHandle.host.isConnected) {
+      this.prevFocus = captureActiveFocus(ctx.doc);
+    }
+    this.submitSeq += 1;
     this.draft = opts.initialText;
     this.submitting = false;
     this.errorMsg = '';
@@ -80,6 +85,7 @@ export class EditResendModalController {
   }
 
   private closeDom(): void {
+    this.submitSeq += 1;
     this.draft = '';
     this.submitting = false;
     this.errorMsg = '';
@@ -109,12 +115,13 @@ export class EditResendModalController {
       const trimmed = this.draft.trim();
       const cb = this.onConfirm;
       if (!trimmed || !cb || this.submitting) return;
+      const seq = ++this.submitSeq;
       this.submitting = true;
       this.errorMsg = '';
       this.paint(ctx, false);
       try {
         const res = await cb(trimmed);
-        if (!this.mountHandle) return;
+        if (!this.mountHandle || seq !== this.submitSeq) return;
         if (res.ok) {
           this.submitting = false;
           ctx.floating.close('editResendModal');
@@ -123,14 +130,14 @@ export class EditResendModalController {
           this.submitting = false;
           this.errorMsg = res.error || ctx.t('oasis.toast.editResendFailed');
           ctx.toast(this.errorMsg, 'error');
-          this.paint(ctx, false);
+          this.paint(ctx, true);
         }
       } catch (err) {
-        if (!this.mountHandle) return;
+        if (!this.mountHandle || seq !== this.submitSeq) return;
         this.submitting = false;
         this.errorMsg = err instanceof Error ? err.message : String(err);
         ctx.toast(this.errorMsg, 'error');
-        this.paint(ctx, false);
+        this.paint(ctx, true);
       }
     };
 
@@ -174,7 +181,7 @@ export class EditResendModalController {
               this.paint(ctx, false);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              if (!e.isComposing && e.keyCode !== 229 && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
                 void submit();
               }

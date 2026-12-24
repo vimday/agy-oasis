@@ -114,6 +114,7 @@ html, body {
 .oasis-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .oasis-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .oasis-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.oasis-list { display: flex; flex-direction: column; min-width: 0; }
 .oasis-mono { font-family: var(--oasis-mono); font-variant-numeric: tabular-nums; }
 .oasis-muted { color: var(--oasis-fg3); font-size: 12px; }
 .oasis-kv-val { font: 600 22px/1.15 var(--oasis-font); letter-spacing: -0.024em; font-variant-numeric: tabular-nums; }
@@ -144,11 +145,16 @@ html, body {
   padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
 }
 .oasis-stat-cell .oasis-muted { font: 500 11px/1.3 var(--oasis-font); letter-spacing: .005em; color: var(--oasis-fg3); }
-.oasis-stat-cell strong { font-size: 13px; font-weight: 600; color: var(--oasis-fg); font-variant-numeric: tabular-nums; }
+.oasis-stat-cell strong { font-size: 13px; font-weight: 600; color: var(--oasis-fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .oasis-callout {
   display: flex; flex-direction: column; gap: 6px; padding: 8px 11px; min-width: 0;
   border-left: 2px solid var(--oasis-accent); border-radius: 0 var(--oasis-r-sm) var(--oasis-r-sm) 0;
   background: color-mix(in srgb, var(--oasis-fg) 2.8%, var(--oasis-s1));
+}
+.oasis-callout.err {
+  border-left-color: var(--oasis-err);
+  background: color-mix(in srgb, var(--oasis-err) 8%, var(--oasis-s1));
+  color: var(--oasis-err);
 }
 .oasis-ver-pill {
   margin-left: auto; font-size: 11px; font-weight: 500; letter-spacing: 0.01em;

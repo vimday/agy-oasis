@@ -111,7 +111,7 @@ export function PianoPlayground({
   };
   useLayoutEffect(() => {
     audioRef.current?.updateConfig(audioConfig);
-  }, [snapshot.voice, scale, volume, silent, nativeAvail, snapshot.language, studioApi]);
+  }, [snapshot.voice, scale, volume, silent, nativeAvail, snapshot.language, snapshot.hostAppearance?.lang, onError, studioApi]);
 
   const stopPreview = () => {
     if (!sequence.isPreviewing()) return;
@@ -319,7 +319,7 @@ export function PianoPlayground({
             onKeyDown={handleKeyDown} onCompositionEnd={handleCompositionEnd} />
           <div class="oasis-col oasis-stage-meter oasis-mono" data-playing={String(previewStep !== null)}>
             <span>{activeMidi !== null ? noteName(activeMidi) : '♪'}{isMelody && ` · ${step} / ${total}`}</span>
-            {isMelody && <div class="oasis-bar"><span style={{ width: `${100 * step / total}%` }} /></div>}
+            {isMelody && <div class="oasis-bar"><span style={{ width: `${Math.min(100, total > 0 ? (100 * step) / total : 0)}%` }} /></div>}
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol';
 import type { OasisDb, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
@@ -173,6 +174,8 @@ export function scheduleInitialTelemetryScan(deps: {
   return timer;
 }
 
+const ACTIVE_UPDATE_PHASES = new Set(['downloading', 'verifying', 'installing', 'restarting']);
+
 export function startDaemonMaintenanceLoop(deps: {
   db: OasisDb; env: NodeJS.ProcessEnv; settings: SettingsStore; updateService: OasisUpdateService;
   diagnostics: DiagnosticsRing; isClosing: () => boolean; onRestartForUpgrade: () => void;
@@ -181,14 +184,16 @@ export function startDaemonMaintenanceLoop(deps: {
     if (deps.isClosing()) return;
     try { deps.db.pruneRetention(); deps.db.checkpoint('PASSIVE'); } catch {}
     const diskVer = readInstalledPluginVersion(deps.env);
-    if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && deps.updateService.getState().updateStatus === 'idle') {
+    const updateStatus = deps.updateService.getState().updateStatus ?? 'idle';
+    if (diskVer && diskVer !== OASIS_PROTOCOL_VERSION && !ACTIVE_UPDATE_PHASES.has(updateStatus)) {
       deps.diagnostics.record('info', 'daemon', 'VERSION_CHANGED_ON_DISK', `Installed version changed to v${diskVer}; restarting sidecar`);
       deps.onRestartForUpgrade();
       return;
     }
     const cfg = deps.settings.getConfig();
     if (cfg.updates.autoCheck) {
-      void deps.updateService.check({ force: false, channel: cfg.updates.channel, language: cfg.locale.locale }).catch(() => {});
+      const lang = resolveEffectiveLocale(cfg.locale.locale, deps.env.LC_ALL || deps.env.LANG || 'en');
+      void deps.updateService.check({ force: false, channel: cfg.updates.channel, language: lang }).catch(() => {});
     }
   }, 10 * 60_000);
   timer.unref?.();

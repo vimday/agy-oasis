@@ -5,19 +5,20 @@ import { formatQuotaCountdown, resolveCountdownUnits, type QuotaCountdownUnits }
 
 export const OVERVIEW_CSS = `
 ${SHADOW_POLARITY_CSS}
-:host{display:block;width:100%;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+:host{display:block;width:100%;font-family:var(--oasis-font)}
 .oasis-ov{display:flex;flex-direction:column;color:var(--foreground,var(--oasis-fg));font-size:12px}
 .oasis-ov-sec{border-bottom:1px solid var(--border,var(--oasis-border-soft));padding:10px 12px}
 .oasis-ov-sec:last-child{border-bottom:0}
-.oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0;border:0;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .oasis-ov-tog:hover{color:var(--foreground,var(--oasis-fg))}
+.oasis-ov-tog:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-ov-body{margin-top:8px;display:flex;flex-direction:column;gap:8px}
 .oasis-ov-head{display:flex;align-items:center;gap:10px}
 .oasis-orb-wrap{width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:default}
 .oasis-ov-meta{min-width:0;flex:1}
 .oasis-ov-focus{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oasis-ov-mode{font-size:10.5px;color:var(--muted-foreground,var(--oasis-muted));text-transform:capitalize}
-.oasis-unread{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:var(--oasis-unread-bg);color:var(--oasis-accent-fg,#fff)}
+.oasis-unread{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;background:var(--oasis-unread-bg);color:var(--oasis-unread-fg)}
 .oasis-steps{display:flex;flex-direction:column;gap:4px}
 .oasis-step{display:flex;align-items:center;gap:6px;font-size:11.5px;opacity:.9}
 .oasis-step[data-st="done"]{opacity:.58;text-decoration:line-through}
@@ -33,8 +34,9 @@ ${SHADOW_POLARITY_CSS}
 .oasis-qpace{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--oasis-warn-fg)}
 .oasis-subs{display:flex;flex-direction:column;gap:4px}
 .oasis-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:7px;background:var(--secondary,var(--oasis-ctrl-bg));font-size:11px}
+.oasis-sub>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
-.oasis-dot[data-st="running"]{background:var(--success,#10b981)}
+.oasis-dot[data-st="running"]{background:var(--oasis-ok-fg)}
 .oasis-dot[data-st="waiting"]{background:var(--oasis-warn-fg)}
 .oasis-dot[data-st="done"],.oasis-dot[data-st="completed"]{background:var(--oasis-muted,#6b7280)}
 .oasis-dot[data-st="error"],.oasis-dot[data-st="failed"]{background:var(--oasis-err-fg)}
@@ -45,7 +47,9 @@ ${SHADOW_POLARITY_CSS}
 :host{display:inline-flex;align-items:center;margin-right:4px}
 .oasis-pin{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground,var(--oasis-muted));cursor:pointer;transition:background .14s,color .14s}
 .oasis-pin:hover{background:var(--oasis-ctrl-bg);color:var(--oasis-fg)}
+.oasis-pin:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-pin[data-pinned="1"]{background:color-mix(in srgb,var(--oasis-accent) 18%,transparent);color:var(--oasis-accent)}
+@media (prefers-reduced-motion:reduce){.oasis-pin{transition:none}}
 `;
 
 function statusMark(status: OverviewTaskState['steps'][number]['status']): string {
