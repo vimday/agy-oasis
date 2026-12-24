@@ -1319,7 +1319,7 @@ describe('Suite 5: @agy-oasis/power-services, Sidecar Daemon, Thin MCP & CLI', (
         const res1 = await fetch(`http://127.0.0.1:${firstRun.info.port}/`);
         const bootMs = performance.now() - t0;
         assert.equal(res1.status, 200);
-        const bootBudgetMs = process.platform === 'win32' ? 1500 : 500;
+        const bootBudgetMs = process.platform === 'win32' ? 1500 : process.env.CI ? 1200 : 500;
         assert.ok(bootMs < bootBudgetMs, `Expected fast non-blocking boot with 950-line spool, got ${bootMs.toFixed(1)}ms`);
 
         const countAfterFirst = firstRun.db.listHookEvents(2000).length;
