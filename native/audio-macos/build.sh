@@ -9,6 +9,7 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
 PET_MODEL_SRC="${SCRIPT_DIR}/OasisDesktopPetModel.swift"
+PET_PHYSICS_SRC="${SCRIPT_DIR}/OasisDesktopPetPhysics.swift"
 PET_FX_SRC="${SCRIPT_DIR}/OasisDesktopPetFX.swift"
 PET_SRC="${SCRIPT_DIR}/OasisDesktopPet.swift"
 PET_RENDER_SRC="${SCRIPT_DIR}/OasisDesktopPetRenderers.swift"
@@ -34,6 +35,7 @@ build_one() {
     -framework ImageIO \
     "${SRC}" \
     "${PET_MODEL_SRC}" \
+    "${PET_PHYSICS_SRC}" \
     "${PET_FX_SRC}" \
     "${PET_SRC}" \
     "${PET_RENDER_SRC}" \

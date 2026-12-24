@@ -7,6 +7,8 @@ import {
 import { useMemo } from 'preact/hooks';
 import type { PetFxParticle } from './pet-living-fx.js';
 
+const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', rocky: '◆', joi: '✦' };
+
 export interface PetSpecimenVisualProps {
   id: VectorCompanionId;
   mood: VectorCompanionMood;
@@ -21,12 +23,13 @@ export interface PetSpecimenVisualProps {
   poseKey?: string;
   particles?: readonly PetFxParticle[];
   surpriseHalo?: boolean;
+  treatActive?: boolean;
 }
 
 export function PetSpecimenVisual({
   id, mood, isDark, size, artUri, prevArtUri,
   morph = 'none', morphKey = 0, phase = 0,
-  rosterClean = false, poseKey, particles, surpriseHalo = false,
+  rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
 }: PetSpecimenVisualProps) {
   const skipJoiPuck = rosterClean && id === 'joi' && Boolean(artUri);
   const layers = useMemo(
@@ -65,6 +68,10 @@ export function PetSpecimenVisual({
         {id === 'joi' && mood !== 'sleep' && <span class="oasis-pet-holo-fx" aria-hidden="true" />}
         {morph === 'scan' && <span key={`beam-${morphKey}`} class="oasis-pet-scanbeam" aria-hidden="true" />}
         <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
+        {mood === 'error' && !rosterClean && (
+          <span class="oasis-pet-dizzy-halo" aria-hidden="true"><span>✦</span><span>★</span></span>
+        )}
+        {treatActive && <span class="oasis-pet-treat" aria-hidden="true">{TREAT_GLYPHS[id]}</span>}
         {particles && particles.length > 0 && (
           <span class="oasis-pet-fx-layer" aria-hidden="true">
             {particles.map((p) => (

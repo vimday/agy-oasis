@@ -1,10 +1,10 @@
 import type { VectorCompanionId, VectorCompanionMood } from './companion-vector-ir.js';
 
 export type DesktopPetStyleId =
-  | 'auto' | 'billboard' | 'rain' | 'noir' | 'domestic' | 'coat' | 'sync' | 'glitch'
+  | 'auto' | 'billboard' | 'cyber' | 'rain' | 'noir' | 'domestic' | 'coat' | 'sync' | 'glitch'
   | 'royal' | 'knight' | 'holiday' | 'duo';
 
-export const JOI_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'billboard', 'rain', 'noir', 'domestic', 'coat', 'sync', 'glitch']);
+export const JOI_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'billboard', 'cyber', 'rain', 'noir', 'domestic', 'coat', 'sync', 'glitch']);
 export const MOONLAB_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'royal', 'knight', 'holiday', 'duo']);
 
 export function getStyleIdsForCompanion(id: VectorCompanionId): readonly DesktopPetStyleId[] {
@@ -60,6 +60,7 @@ export function resolvePetStyleLabel(style: DesktopPetStyleId, locale?: string):
   const isTw = typeof locale === 'string' && /^zh-(tw|hk|mo)\b/i.test(locale.trim());
   if (style === 'auto') return isTw ? '自動多態' : isZh ? '自动多态' : 'Auto';
   if (style === 'billboard') return isTw ? '巨幕全息' : isZh ? '巨幕全息' : 'Billboard';
+  if (style === 'cyber') return isTw ? '霓虹幻夢' : isZh ? '棱镜幻梦' : 'Cyber';
   if (style === 'rain') return isTw ? '雨夜雨衣' : isZh ? '雨夜雨衣' : 'Rain';
   if (style === 'noir') return isTw ? '暗夜旗袍' : isZh ? '暗夜旗袍' : 'Noir';
   if (style === 'domestic') return isTw ? '暖金復古' : isZh ? '暖金复古' : '1950s';

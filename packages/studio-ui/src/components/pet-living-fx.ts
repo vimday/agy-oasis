@@ -39,16 +39,24 @@ export function usePetLivingFx(opts: {
   mood: VectorCompanionMood;
   specimenRef: RefObject<HTMLButtonElement>;
   onSpontaneousBeat?: () => void;
+  onRubBeat?: () => void;
 }) {
-  const { character, mood, specimenRef, onSpontaneousBeat } = opts;
+  const { character, mood, specimenRef, onSpontaneousBeat, onRubBeat } = opts;
   const [particles, setParticles] = useState<readonly PetFxParticle[]>([]);
   const [curiosity, setCuriosity] = useState<PetCuriosityKind>('none');
   const [surpriseHalo, setSurpriseHalo] = useState(false);
   const [cameoStyle, setCameoStyle] = useState<DesktopPetStyleId | null>(null);
+  const [rubbing, setRubbing] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const [treatActive, setTreatActive] = useState(false);
   const seqRef = useRef(1);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const rubClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
   const onBeatRef = useRef(onSpontaneousBeat);
   onBeatRef.current = onSpontaneousBeat;
+  const onRubRef = useRef(onRubBeat);
+  onRubRef.current = onRubBeat;
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     const id = setTimeout(() => {
@@ -63,6 +71,7 @@ export function usePetLivingFx(opts: {
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) clearTimeout(id);
     timersRef.current.clear();
+    if (rubClearRef.current) { clearTimeout(rubClearRef.current); rubClearRef.current = null; }
   }, []);
 
   const spawnBurst = useCallback((count: number, charId: VectorCompanionId, prism = false) => {
@@ -112,6 +121,26 @@ export function usePetLivingFx(opts: {
     if (streak >= 6 && (streak === 6 || streak === 10)) flashCameo(character, 1200);
   }, [character, flashCameo, schedule, spawnBurst]);
 
+  const triggerSpin = useCallback(() => {
+    if (reducedMotionPreferred()) return;
+    setSpinning(false);
+    schedule(() => {
+      setSpinning(true);
+      spawnBurst(4, character, character === 'joi');
+      schedule(() => setSpinning(false), 580);
+    }, 16);
+  }, [character, schedule, spawnBurst]);
+
+  const triggerTreat = useCallback(() => {
+    if (reducedMotionPreferred()) return;
+    setTreatActive(false);
+    schedule(() => {
+      setTreatActive(true);
+      schedule(() => spawnBurst(5, character, true), 360);
+      schedule(() => setTreatActive(false), 780);
+    }, 16);
+  }, [character, schedule, spawnBurst]);
+
   const onPointerMove = useCallback((e: PointerEvent) => {
     const el = specimenRef.current;
     if (!el || reducedMotionPreferred()) return;
@@ -122,7 +151,29 @@ export function usePetLivingFx(opts: {
     el.style.setProperty('--pet-lx', `${(nx * 3.5).toFixed(2)}px`);
     el.style.setProperty('--pet-ly', `${(ny * 2.5).toFixed(2)}px`);
     el.style.setProperty('--pet-rot', `${(nx * 3.0).toFixed(2)}deg`);
-  }, [specimenRef]);
+    // Continuous hover head-patting / rubbing in upper 58% of specimen
+    const rt = rubTrackRef.current;
+    const now = Date.now();
+    if (ny <= 0.16 && mood !== 'sleep') {
+      if (now - rt.windowAt > 950) { rt.reversals = 0; rt.stroke = 0; rt.windowAt = now; rt.lastDir = 0; rt.lastNx = nx; }
+      const dx = nx - rt.lastNx;
+      rt.lastNx = nx;
+      if (Math.abs(dx) >= 0.045) {
+        const dir = dx > 0 ? 1 : -1;
+        rt.stroke += Math.abs(dx);
+        if (rt.lastDir !== 0 && dir !== rt.lastDir) rt.reversals += 1;
+        rt.lastDir = dir;
+        if (rt.reversals >= 2 || rt.stroke >= 1.15) {
+          setRubbing(true);
+          if (rubClearRef.current) clearTimeout(rubClearRef.current);
+          rubClearRef.current = setTimeout(() => { rubClearRef.current = null; setRubbing(false); }, 820);
+          (rubClearRef.current as unknown as { unref?: () => void }).unref?.();
+          if (now - rt.lastBurstAt >= 420) { rt.lastBurstAt = now; spawnBurst(2, character, character === 'joi'); }
+          if (now - rt.lastQuipAt >= 1900) { rt.lastQuipAt = now; onRubRef.current?.(); }
+        }
+      }
+    }
+  }, [character, mood, spawnBurst, specimenRef]);
 
   const onPointerLeave = useCallback(() => {
     const el = specimenRef.current;
@@ -130,6 +181,10 @@ export function usePetLivingFx(opts: {
     el.style.removeProperty('--pet-lx');
     el.style.removeProperty('--pet-ly');
     el.style.removeProperty('--pet-rot');
+    rubTrackRef.current.reversals = 0;
+    rubTrackRef.current.stroke = 0;
+    rubTrackRef.current.lastDir = 0;
+    setRubbing(false);
   }, [specimenRef]);
 
   // Bounded stochastic autonomous curiosity beats (strictly zero work when sleeping or hidden)
@@ -137,6 +192,9 @@ export function usePetLivingFx(opts: {
     clearTimers();
     setCuriosity('none');
     setCameoStyle(null);
+    setRubbing(false);
+    setSpinning(false);
+    setTreatActive(false);
     if (mood === 'sleep' || reducedMotionPreferred()) return () => clearTimers();
 
     let cancelled = false;
@@ -173,5 +231,8 @@ export function usePetLivingFx(opts: {
     return () => { cancelled = true; clearTimers(); };
   }, [character, mood, clearTimers, flashCameo, schedule, spawnBurst]);
 
-  return { particles, curiosity, surpriseHalo, cameoStyle, triggerPokeFx, onPointerMove, onPointerLeave };
+  return {
+    particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive,
+    triggerPokeFx, triggerSpin, triggerTreat, onPointerMove, onPointerLeave,
+  };
 }

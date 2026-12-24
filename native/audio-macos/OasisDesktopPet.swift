@@ -126,12 +126,13 @@ private final class PetCanvasView: NSView {
         let dy = cur.y - dragStartScreen.y
         if !didDrag && hypot(dx, dy) >= 4.0 {
             didDrag = true
-            controller?.handleDragStarted()
+            controller?.handleDragStarted(pointer: cur)
         }
         guard didDrag else { return }
         let rawOrigin = CGPoint(x: panelStartOrigin.x + dx, y: panelStartOrigin.y + dy)
         let bounded = OasisDesktopPetPanel.boundDuringDrag(origin: rawOrigin, size: win.frame.size, pointer: cur)
         win.setFrameOrigin(bounded)
+        controller?.handleDragMoved(pointer: cur)
     }
 
     func cancelActiveDrag() {
@@ -152,9 +153,12 @@ private final class PetCanvasView: NSView {
         if didDrag {
             didDrag = false
             if let win = window {
-                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: win.frame.origin, size: win.frame.size, pointer: NSEvent.mouseLocation, snapEdges: true)
-                win.setFrameOrigin(snapped)
-                controller?.handleDragFinished(origin: snapped)
+                let flung = controller?.handleDragFinished(origin: win.frame.origin, size: win.frame.size) ?? false
+                if !flung {
+                    let snapped = OasisDesktopPetPanel.clampAndSnap(origin: win.frame.origin, size: win.frame.size, pointer: NSEvent.mouseLocation, snapEdges: true)
+                    win.setFrameOrigin(snapped)
+                    controller?.persistDragOrigin(snapped)
+                }
             }
             return
         }
@@ -357,8 +361,10 @@ final class OasisDesktopPetPanel: NSObject {
     private var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
     private var pokeFallbackWorkItem: DispatchWorkItem?
-    private var fxState = PetFXState()
-    private var idleAwakeSince: CFAbsoluteTime = 0
+    var fxState = PetFXState()
+    var physicsState = PetPhysicsState()
+    var morphShowItems: [DispatchWorkItem] = []
+    var idleAwakeSince: CFAbsoluteTime = 0
     private var screenSleepObserver: NSObjectProtocol?
     private var screenWakeObserver: NSObjectProtocol?
     private var systemWakeObserver: NSObjectProtocol?
@@ -368,12 +374,12 @@ final class OasisDesktopPetPanel: NSObject {
     private var appResignObserver: NSObjectProtocol?
 
     private var screenAsleep = false
-    private var isAutoSleeping = false
+    var isAutoSleeping = false
     private var isHovered = false
-    private var isDraggingPanel = false
+    var isDraggingPanel = false
     private var phase: Double = 0.0
     private var lastTickAt: CFAbsoluteTime = 0
-    private var burstUntil: CFAbsoluteTime = 0
+    var burstUntil: CFAbsoluteTime = 0
     var bubbleUntil: CFAbsoluteTime = 0
     private var pokeStartedAt: CFAbsoluteTime = 0
     private var pokeDuration: CFAbsoluteTime = 0
@@ -381,7 +387,7 @@ final class OasisDesktopPetPanel: NSObject {
     private var pokeStreak = 0
     private var comboActive = false
     var activeQuip: String? = nil
-    private var burstMoodOverride: String? = nil
+    var burstMoodOverride: String? = nil
     private var quipCounter = 0
     private var lastRenderedChar = ""
     private var lastRenderedPoseKey = ""
@@ -502,7 +508,9 @@ final class OasisDesktopPetPanel: NSObject {
         cancelBubbleWorkItem()
         cancelSingleClickWorkItem()
         cancelPokeFallbackWorkItem()
+        cancelMorphShowItems()
         fxState.reset()
+        physicsState.reset()
         isHovered = false
         isDraggingPanel = false
         isAutoSleeping = false
@@ -570,6 +578,8 @@ final class OasisDesktopPetPanel: NSObject {
 
         if prev.character != resolved.character {
             fxState.reset()
+            physicsState.reset()
+            cancelMorphShowItems()
         }
         if wasHidden || moodChanged || prev.character != resolved.character {
             idleAwakeSince = CFAbsoluteTimeGetCurrent()
@@ -668,12 +678,12 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func shouldRunAnimationTimer(_ now: CFAbsoluteTime) -> Bool {
         guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return false }
-        if now < burstUntil || now < morphUntil || fxState.hasActiveEffects(now: now) { return true }
+        if now < burstUntil || now < morphUntil || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) { return true }
         let mood = effectiveMoodNow(now)
         return mood == "working" || mood == "reading" || mood == "waiting"
     }
 
-    private func reconcileTimers() {
+    func reconcileTimers() {
         let now = CFAbsoluteTimeGetCurrent()
         if shouldRunAnimationTimer(now) {
             cancelSleepWorkItem()
@@ -750,7 +760,7 @@ final class OasisDesktopPetPanel: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(90), execute: work)
     }
 
-    private func cancelSleepWorkItem() {
+    func cancelSleepWorkItem() {
         sleepWorkItem?.cancel()
         sleepWorkItem = nil
     }
@@ -766,11 +776,14 @@ final class OasisDesktopPetPanel: NSObject {
         phase += dt
 
         let hadFX = fxState.hasActiveEffects(now: now)
+        let hadPhys = physicsState.isActive(now: now)
         let curMood = effectiveMoodNow(now)
-        let allowCuriosity = curMood != "sleep" && (curMood != "idle" || isHovered || (now - idleAwakeSince) < 12.0)
+        let allowCuriosity = curMood != "sleep" && !physicsState.isDragging && !physicsState.isFlinging && (curMood != "idle" || isHovered || (now - idleAwakeSince) < 12.0)
         fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
+        let physStep = physicsState.tick(dt: dt, now: now, character: state.character)
+        applyPhysicsStep(physStep, now: now)
 
-        var settled = hadFX && !fxState.hasActiveEffects(now: now)
+        var settled = (hadFX && !fxState.hasActiveEffects(now: now)) || (hadPhys && !physicsState.isActive(now: now))
         if burstUntil > 0 && now >= burstUntil {
             burstUntil = 0
             pokeDuration = 0
@@ -826,7 +839,7 @@ final class OasisDesktopPetPanel: NSObject {
         return nextPose
     }
 
-    private func renderCurrentFrame() {
+    func renderCurrentFrame() {
         guard let canvas else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let mood = effectiveMoodNow(now)
@@ -862,7 +875,8 @@ final class OasisDesktopPetPanel: NSObject {
             curiosityKind: fxState.curiosityKind,
             curiosityProgress: fxState.curiosityProgress(now: now),
             surpriseHaloProgress: fxState.surpriseHaloProgress(now: now),
-            fxParticles: fxState.particles
+            fxParticles: fxState.particles,
+            physicsPose: physicsState.pose(now: now, phase: animating ? phase : 0.0)
         )
         canvas.commitFrame(snap)
     }
@@ -1052,6 +1066,7 @@ final class OasisDesktopPetPanel: NSObject {
             cancelSleepWorkItem()
         } else {
             fxState.clearHover()
+            physicsState.clearHover()
         }
         renderCurrentFrame()
         reconcileTimers()
@@ -1061,19 +1076,11 @@ final class OasisDesktopPetPanel: NSObject {
         guard state.effectiveVisible, panel?.isVisible == true, isHovered else { return }
         fxState.hoverX = nx
         fxState.hoverY = ny
+        handleHoverRub(nx: nx, ny: ny)
         if frameTimer == nil { renderCurrentFrame() }
     }
 
-    func handleDragStarted() {
-        cancelSingleClickWorkItem()
-        isDraggingPanel = true
-    }
-
-    func handleDragCancelled() {
-        isDraggingPanel = false
-    }
-
-    private func cancelSingleClickWorkItem() {
+    func cancelSingleClickWorkItem() {
         singleClickWorkItem?.cancel()
         singleClickWorkItem = nil
     }
@@ -1094,16 +1101,8 @@ final class OasisDesktopPetPanel: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    func handleDragFinished(origin: CGPoint) {
-        isDraggingPanel = false
-        guard state.effectiveVisible else { return }
-        let rx = Double(origin.x.rounded())
-        let ry = Double(origin.y.rounded())
-        state.anchor = "custom"
-        state.x = rx
-        state.y = ry
-        syncLockedState { $0.anchor = "custom"; $0.x = rx; $0.y = ry }
-        emitPetAction(["action": "moved", "x": rx, "y": ry, "anchor": "custom"])
+    func setPanelOriginForPhysics(_ origin: CGPoint) {
+        panel?.setFrameOrigin(origin)
     }
 
     func handleSingleClick() {

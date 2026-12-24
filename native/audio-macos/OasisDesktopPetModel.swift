@@ -42,7 +42,7 @@ struct DesktopPetState: Equatable {
             s.character = ch
         }
         if let st = (obj["style"] as? String)?.lowercased(),
-           ["auto", "billboard", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) {
+           ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) {
             s.style = st
         }
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
@@ -125,7 +125,7 @@ struct DesktopPetState: Equatable {
         if character == "joi" {
             if mood == "sleep" { return "" }
             if mood == "error" { return "error" }
-            if ["billboard", "rain", "noir", "domestic", "coat", "sync", "glitch"].contains(style) {
+            if ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch"].contains(style) {
                 return style == "glitch" ? "error" : style
             }
             switch mood {
@@ -239,6 +239,7 @@ struct PetRenderSnapshot {
     let curiosityProgress: Double
     let surpriseHaloProgress: Double
     let fxParticles: [PetParticle]
+    let physicsPose: PetPhysicsPose
 }
 
 // MARK: - Right-Click Native NSMenu Extension
@@ -267,6 +268,7 @@ extension OasisDesktopPetPanel {
             let styles: [(id: String, title: String)] = [
                 ("auto", zh ? "自动换装 (跟随状态)" : "Auto (Mood-Synced)"),
                 ("billboard", zh ? "巨幕全息 (霓虹粉)" : "Billboard Hologram"),
+                ("cyber", zh ? "棱镜幻梦 (霓虹赛博)" : "Cyber Neon"),
                 ("rain", zh ? "雨夜透明黄雨衣" : "Clear PVC Raincoat"),
                 ("noir", zh ? "暗夜黑发旗袍" : "Noir Cheongsam"),
                 ("domestic", zh ? "1950s 暖金复古" : "1950s Housewife"),
@@ -302,6 +304,23 @@ extension OasisDesktopPetPanel {
             styleItem.submenu = styleSub
             menu.addItem(styleItem)
         }
+
+        menu.addItem(.separator())
+        let playItem = NSMenuItem(title: zh ? "✦ 快速互动" : "✦ Quick Play", action: nil, keyEquivalent: "")
+        let playSub = NSMenu(title: "Quick Play")
+        let plays: [(id: String, title: String)] = [
+            ("toss_treat", zh ? "抛小零食 / 能量棱镜" : "Toss Treat / Prism"),
+            ("spin_flourish", zh ? "开心转圈圈 (360°)" : "Spin Flourish (360°)"),
+            ("hologram_morph", zh ? "随机变装秀" : "Surprise Morph Show"),
+            ("amaze_chord", zh ? "演奏专属和弦 ♪" : "Play Chime Chord ♪"),
+        ]
+        for pl in plays {
+            let mi = NSMenuItem(title: pl.title, action: #selector(menuQuickPlay(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = pl.id
+            playSub.addItem(mi)
+        }
+        playItem.submenu = playSub
+        menu.addItem(playItem)
 
         menu.addItem(.separator())
         for sz in [("sm", zh ? "尺寸: S (小)" : "Size: S"), ("md", zh ? "尺寸: M (中)" : "Size: M"), ("lg", zh ? "尺寸: L (大)" : "Size: L")] {
@@ -365,10 +384,15 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
-              ["auto", "billboard", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) else { return }
+              ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) else { return }
         let next = syncLockedState { $0.style = st }
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])
+    }
+
+    @objc private func menuQuickPlay(_ sender: NSMenuItem) {
+        guard let actionId = sender.representedObject as? String else { return }
+        handleQuickPlay(actionId)
     }
 
     @objc private func menuSelectSize(_ sender: NSMenuItem) {

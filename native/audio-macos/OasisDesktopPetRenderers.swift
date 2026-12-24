@@ -170,7 +170,14 @@ enum PetVectorRenderer {
         let isPoke = snap.pokeProgress > 0.001
         let happy = mood == "happy" || isPoke
 
-        drawGroundShadow(in: ctx, cx: 32, cy: 58.2, rx: mood == "sleep" ? 19.0 : 21.0, ry: 2.3, alpha: isDark ? 0.36 : 0.16)
+        let phys = snap.physicsPose
+        let hopY: CGFloat = !snap.isAnimating ? 0 : (isPoke
+            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 8.5 : 5.8))
+            : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 3.0) : (mood == "working" ? CGFloat(sin(t * 9.0) * 0.65) : CGFloat(sin(t * 2.4) * 0.5))))
+        let liftFactor = max(0.0, min(1.0, Double(max(0, -hopY)) / 8.0))
+        let shadowRx = (mood == "sleep" ? 19.0 : 21.0) * phys.shadowScale * CGFloat(1.0 - 0.25 * liftFactor)
+        let shadowA = (isDark ? 0.36 : 0.16) * phys.shadowAlphaScale * CGFloat(1.0 - 0.40 * liftFactor)
+        drawGroundShadow(in: ctx, cx: 32 + phys.dx * 0.4, cy: 58.2, rx: shadowRx, ry: 2.3, alpha: shadowA)
 
         if isDark {
             let glowCol = isGolden ? rgba(253, 228, 184, 0.24) : rgba(250, 248, 244, 0.22)
@@ -183,19 +190,20 @@ enum PetVectorRenderer {
             }
         }
 
-        let hopY: CGFloat = !snap.isAnimating ? 0 : (isPoke
-            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 8.5 : 5.8))
-            : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 3.0) : (mood == "working" ? CGFloat(sin(t * 9.0) * 0.65) : CGFloat(sin(t * 2.4) * 0.5))))
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 30.0) * 1.5) : 0
         let tilt: CGFloat = (happy ? CGFloat(sin(t * 7.0) * 0.045) : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
+        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne) ? CGFloat(sin(t * 2.4) * 0.022) : 0
+        let sx = morphPop * phys.scaleX * (1.0 + breath)
+        let sy = morphPop * phys.scaleY * (1.0 - breath)
+        let pivotY: CGFloat = phys.isDragging ? 18.0 : 54.0
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX + fx.dx, y: 34.0 + hopY + fx.dy)
-        ctx.rotate(by: tilt + fx.angle)
-        if abs(morphPop - 1.0) > 0.001 { ctx.scaleBy(x: morphPop, y: morphPop) }
-        ctx.translateBy(x: -32.0, y: -34.0)
+        ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx, y: pivotY + hopY + fx.dy + phys.dy)
+        ctx.rotate(by: tilt + fx.angle + phys.angle)
+        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        ctx.translateBy(x: -32.0, y: -pivotY)
 
         let spriteId = isGolden ? "golden" : "pup"
         let drawRect = CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0)
@@ -260,7 +268,13 @@ enum PetVectorRenderer {
         let isPoke = snap.pokeProgress > 0.001
         let happy = mood == "happy" || isPoke
 
-        drawGroundShadow(in: ctx, cx: 32, cy: 58.2, rx: mood == "sleep" ? 20.0 : (mood == "error" ? 24.0 : 22.0), ry: 2.3, alpha: isDark ? 0.40 : 0.16)
+        let phys = snap.physicsPose
+        let bobY: CGFloat = !snap.isAnimating ? 0 : (isPoke
+            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 7.5 : 5.2))
+            : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 2.6) : (mood == "working" ? CGFloat(sin(t * 12.0) * 0.75) : CGFloat(sin(t * 2.2) * 0.5))))
+        let liftFactor = max(0.0, min(1.0, Double(max(0, -bobY)) / 8.0))
+        let baseRx: CGFloat = mood == "sleep" ? 20.0 : (mood == "error" ? 24.0 : 22.0)
+        drawGroundShadow(in: ctx, cx: 32 + phys.dx * 0.4, cy: 58.2, rx: baseRx * phys.shadowScale * CGFloat(1.0 - 0.25 * liftFactor), ry: 2.3, alpha: (isDark ? 0.40 : 0.16) * phys.shadowAlphaScale * CGFloat(1.0 - 0.40 * liftFactor))
 
         if isDark {
             if let glow = CGGradient(
@@ -272,19 +286,20 @@ enum PetVectorRenderer {
             }
         }
 
-        let bobY: CGFloat = !snap.isAnimating ? 0 : (isPoke
-            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 7.5 : 5.2))
-            : (happy ? -2.2 - CGFloat(abs(sin(t * 7.0)) * 2.6) : (mood == "working" ? CGFloat(sin(t * 12.0) * 0.75) : CGFloat(sin(t * 2.2) * 0.5))))
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 32.0) * 1.6) : 0
         let tilt: CGFloat = (happy ? CGFloat(sin(t * 6.8) * 0.05) : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
+        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne) ? CGFloat(sin(t * 2.2) * 0.020) : 0
+        let sx = morphPop * phys.scaleX * (1.0 + breath)
+        let sy = morphPop * phys.scaleY * (1.0 - breath)
+        let pivotY: CGFloat = phys.isDragging ? 18.0 : 54.0
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX + fx.dx, y: 33.0 + bobY + fx.dy)
-        ctx.rotate(by: tilt + fx.angle)
-        if abs(morphPop - 1.0) > 0.001 { ctx.scaleBy(x: morphPop, y: morphPop) }
-        ctx.translateBy(x: -32.0, y: -33.0)
+        ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx, y: pivotY + bobY + fx.dy + phys.dy)
+        ctx.rotate(by: tilt + fx.angle + phys.angle)
+        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        ctx.translateBy(x: -32.0, y: -pivotY)
 
         let drawRect = CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0)
         let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.90 : 1.0

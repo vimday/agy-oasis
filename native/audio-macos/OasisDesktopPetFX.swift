@@ -172,11 +172,20 @@ struct PetFXState {
 
     private mutating func triggerCameo(character: String, now: CFAbsoluteTime, duration: CFAbsoluteTime = 1.35) {
         let pool: [String]
-        if character == "joi" { pool = ["billboard", "rain", "noir", "domestic", "coat", "sync"] }
+        if character == "joi" { pool = ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"] }
         else if character == "pup" || character == "golden" { pool = ["royal", "knight", "holiday", "duo"] }
         else { return }
         cameoPose = pool[Int(nextUnit() * Double(pool.count)) % pool.count]
         cameoUntil = now + duration
+    }
+
+    mutating func spawnImpactBurst(character: String, originX: Double, originY: Double, count: Int, prism: Bool = false, now: CFAbsoluteTime) {
+        for _ in 0..<count { spawnCharacterParticle(character: character, originX: originX, originY: originY, prism: prism) }
+        if prism { surpriseHaloStartedAt = now; surpriseHaloUntil = now + 0.72 }
+    }
+
+    mutating func spawnRubParticle(character: String, now: CFAbsoluteTime) {
+        spawnCharacterParticle(character: character, originX: 32.0, originY: character == "joi" ? 42.0 : 16.0, prism: character == "joi")
     }
 
     mutating func spawnPokeBurst(character: String, streak: Int, now: CFAbsoluteTime) {
@@ -329,8 +338,32 @@ enum PetFXRenderer {
     }
 
     static func drawFront(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
-        guard !snap.fxParticles.isEmpty else { return }
+        let phys = snap.physicsPose
+        let showDizzy = phys.dizzyIntensity > 0.04 || (snap.effectiveMood == "error" && snap.isAnimating)
+        guard !snap.fxParticles.isEmpty || showDizzy || phys.treatVisible else { return }
         ctx.saveGState()
+        if showDizzy {
+            let a = CGFloat(max(Double(phys.dizzyIntensity), 0.78) * (isDark ? 0.92 : 0.82))
+            let cy: CGFloat = 9.0 + phys.dy * 0.4
+            let cx: CGFloat = 32.0 + phys.dx * 0.5
+            let ringCol = snap.state.character == "joi" ? rgba(56, 189, 248, a) : rgba(251, 191, 36, a)
+            ctx.setStrokeColor(withAlpha(ringCol, a * 0.65)); ctx.setLineWidth(1.0)
+            ctx.strokeEllipse(in: CGRect(x: cx - 10.5, y: cy - 2.6, width: 21.0, height: 5.2))
+            for i in 0..<2 {
+                let ang = snap.phase * 7.5 + Double(i) * Double.pi
+                let sx = cx + CGFloat(cos(ang) * 10.5)
+                let sy = cy + CGFloat(sin(ang) * 2.6)
+                PetVectorRenderer.drawSparkle(in: ctx, cx: sx, cy: sy, r: 2.3, color: i == 0 ? ringCol : rgba(244, 114, 182, a))
+            }
+        }
+        if phys.treatVisible {
+            let tx = phys.treatX, ty = phys.treatY
+            let tCol: CGColor = snap.state.character == "joi" ? rgba(0, 212, 255, 0.96)
+                : (snap.state.character == "rocky" ? rgba(52, 211, 153, 0.96) : rgba(251, 191, 36, 0.98))
+            PetVectorRenderer.drawSparkle(in: ctx, cx: tx, cy: ty, r: 3.8, color: tCol)
+            ctx.setFillColor(rgba(255, 255, 255, 0.92))
+            ctx.fillEllipse(in: CGRect(x: tx - 1.5, y: ty - 1.5, width: 3.0, height: 3.0))
+        }
         for p in snap.fxParticles {
             let frac = max(0.0, min(1.0, p.age / max(0.05, p.life)))
             let fadeIn = min(1.0, frac / 0.18)

@@ -89,7 +89,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 12);
     assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 12);
     assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 6);
-    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 7);
+    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 8);
     // Multi-pose mapping parity across all 4 characters, Moonlab costumes & 7 1:1 BR2049 Joi film personas
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', true), 'working_b');
@@ -112,6 +112,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'noir', false), 'noir');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'coat', false), 'coat');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'sync', false), 'sync');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'cyber', false), 'cyber');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'sleep', 'billboard', false), '');
   });
 
@@ -251,6 +252,10 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const rStyleCoat = await run('pet', 'style', 'coat', '--json');
     assert.equal(rStyleCoat.code, 0, rStyleCoat.err);
     assert.equal(JSON.parse(rStyleCoat.out).desktopPet.style, 'coat');
+
+    const rStyleCyber = await run('pet', 'style', 'cyber', '--json');
+    assert.equal(rStyleCyber.code, 0, rStyleCyber.err);
+    assert.equal(JSON.parse(rStyleCyber.out).desktopPet.style, 'cyber');
 
     const r5 = await run('pet', 'character', 'pup', '--json');
     assert.equal(r5.code, 0, r5.err);
@@ -396,7 +401,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const tmp = makeTempDir('oasis-pet-http-');
     t.after(() => rmTempDir(tmp));
     const petArtDir = path.join(tmp, 'oasis', 'pet-art');
-    for (const [id, poses] of [['pup', ['idle', 'working', 'working_b']], ['golden', ['idle']], ['rocky', ['idle', 'happy']], ['joi', ['billboard', 'rain', 'noir', 'domestic', 'coat', 'sync', 'error']]]) {
+    for (const [id, poses] of [['pup', ['idle', 'working', 'working_b']], ['golden', ['idle']], ['rocky', ['idle', 'happy']], ['joi', ['billboard', 'rain', 'noir', 'domestic', 'coat', 'sync', 'cyber', 'error']]]) {
       const charDir = path.join(petArtDir, id);
       fs.mkdirSync(charDir, { recursive: true });
       for (const pose of poses) {
@@ -446,7 +451,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const joiPosesRes = await fetch(`${base}/api/pet-art?char=joi`, { headers: { 'X-Sidecar-Token': tok } });
     assert.equal(joiPosesRes.status, 200);
     const joiPosesJson = await joiPosesRes.json();
-    for (const p of ['billboard', 'rain', 'noir', 'domestic', 'coat', 'sync', 'error']) {
+    for (const p of ['billboard', 'rain', 'noir', 'domestic', 'coat', 'sync', 'cyber', 'error']) {
       assert.ok(joiPosesJson.poses?.[p]?.startsWith('data:image/webp;base64,'), `joi pose ${p}`);
     }
 

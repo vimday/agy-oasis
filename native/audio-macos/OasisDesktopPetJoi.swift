@@ -130,6 +130,7 @@ extension PetVectorRenderer {
         let teal = isDark ? rgba(45, 212, 191) : rgba(13, 148, 136)
         let personaTint: CGColor = {
             switch persona {
+            case "cyber":    return rgba(184, 41, 255)
             case "rain":     return amber
             case "noir":     return teal
             case "coat":     return cyan
@@ -155,7 +156,7 @@ extension PetVectorRenderer {
             }
             let standbyPose: String = {
                 let st = snap.state.style
-                if ["billboard", "rain", "noir", "domestic", "coat", "sync"].contains(st) { return st }
+                if ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"].contains(st) { return st }
                 return st == "glitch" ? "error" : "billboard"
             }()
             if let sprite = PetArtCache.image(for: "joi", pose: standbyPose) {
@@ -190,11 +191,15 @@ extension PetVectorRenderer {
 
         // 3. Photorealistic Blade Runner 2049 Multi-Persona Joi Hologram + 420ms Bottom-Up Scan-Wipe Morph
         let fx = PetFXRenderer.motionOffset(snap: snap)
+        let phys = snap.physicsPose
+        let sx = fx.scale * phys.scaleX
+        let sy = fx.scale * phys.scaleY
+        let pivotY: CGFloat = phys.isDragging ? 20.0 : 52.0
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + fx.dx, y: 30.0 + hoverY + fx.dy)
-        ctx.rotate(by: leanAngle + fx.angle)
-        if abs(fx.scale - 1.0) > 0.001 { ctx.scaleBy(x: fx.scale, y: fx.scale) }
-        ctx.translateBy(x: -32.0, y: -30.0)
+        ctx.translateBy(x: 32.0 + fx.dx + phys.dx, y: pivotY + hoverY + fx.dy + phys.dy)
+        ctx.rotate(by: leanAngle + fx.angle + phys.angle)
+        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        ctx.translateBy(x: -32.0, y: -pivotY)
 
         let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 59.0)
         let activePose = persona.isEmpty ? "billboard" : persona
@@ -269,7 +274,19 @@ extension PetVectorRenderer {
         ctx.restoreGState()
 
         // 4. Persona & Mood Ambient VFX (framed strictly outside Ana de Armas's face)
-        if activePose == "billboard" || activePose == "sync" {
+        if activePose == "cyber" {
+            let violet = rgba(184, 41, 255)
+            let neonCyan = rgba(0, 212, 255)
+            for (i, fy) in [12.0, 20.5, 29.0, 38.5].enumerated() {
+                let a = snap.isAnimating ? CGFloat(0.28 + 0.56 * (0.5 + 0.5 * sin(t * 2.2 + Double(i) * 1.7))) : 0.52
+                let lenL: CGFloat = CGFloat(6.5 + Double(i % 2) * 3.5)
+                let lenR: CGFloat = CGFloat(7.5 + Double((i + 1) % 2) * 4.0)
+                ctx.setStrokeColor(withAlpha(neonCyan, a)); ctx.setLineWidth(0.95)
+                ctx.beginPath(); ctx.move(to: CGPoint(x: 2.5, y: fy)); ctx.addLine(to: CGPoint(x: 2.5 + lenL, y: fy)); ctx.strokePath()
+                ctx.setStrokeColor(withAlpha(violet, a)); ctx.setLineWidth(1.1)
+                ctx.beginPath(); ctx.move(to: CGPoint(x: 61.5 - lenR, y: fy + 2.0)); ctx.addLine(to: CGPoint(x: 61.5, y: fy + 2.0)); ctx.strokePath()
+            }
+        } else if activePose == "billboard" || activePose == "sync" {
             for (i, fy) in [14.0, 24.5, 37.0].enumerated() {
                 let a = snap.isAnimating ? CGFloat(0.24 + 0.48 * (0.5 + 0.5 * sin(t * 1.6 + Double(i) * 2.1))) : 0.42
                 ctx.setStrokeColor(withAlpha(i % 2 == 0 ? cyan : magenta, a)); ctx.setLineWidth(0.75)
