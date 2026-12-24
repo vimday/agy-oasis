@@ -174,7 +174,7 @@ extension PetVectorRenderer {
         ctx.rotate(by: leanAngle)
         ctx.translateBy(x: -32.0, y: -29.0)
 
-        let imgRect = CGRect(x: 3.0, y: 0.5, width: 58.0, height: 56.0)
+        let imgRect = CGRect(x: 4.0, y: 1.5, width: 56.0, height: 54.0)
         if let sprite = PetArtCache.image(for: "joi") {
             if mood == "error" && !isPoke {
                 let jit = snap.isAnimating ? CGFloat(sin(t * 40.0) * 1.6) : 0

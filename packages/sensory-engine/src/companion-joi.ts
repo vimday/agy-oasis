@@ -81,8 +81,8 @@ export function buildJoiScene(ctx: VectorRenderCtx, artUri?: string): VectorScen
 
   if (artUri) {
     const imgNodes: SvgNode[] = ctx.mi === 5
-      ? [IMG(artUri, 1.5, 0.5, 58, 56, 0.48), IMG(artUri, 4.5, 0.5, 58, 56, 0.9)]
-      : [IMG(artUri, 3, 0.5, 58, 56, 0.98, tr)];
+      ? [IMG(artUri, 2.5, 1.5, 56, 54, 0.48), IMG(artUri, 5.5, 1.5, 56, 54, 0.9)]
+      : [IMG(artUri, 4, 1.5, 56, 54, 0.98, tr)];
     return { d: [...(back.d ?? []), ...(front.d ?? [])], n: [...back.n, ...imgNodes, ...front.n] };
   }
 
