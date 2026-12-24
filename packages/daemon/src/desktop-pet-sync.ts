@@ -159,15 +159,21 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     timer.unref?.();
   };
 
+  let lastRespawnResetAt = 0;
+
   return {
     sync(reason = 'telemetry'): void {
       if (reason === 'settings' || reason === 'mirror') {
         respawnRetries = 0;
         lastSentKey = null;
       } else if (reason === 'telemetry' && respawnRetries >= MAX_RESPAWN_RETRIES && !isChildRunning()) {
-        // Periodic 15s daemon heartbeat self-heals after transient sleep/wake or companion restarts
-        respawnRetries = 0;
-        lastSentKey = null;
+        // Periodic 15s daemon heartbeat self-heals after transient sleep/wake without hot-looping on crashes
+        const now = Date.now();
+        if (now - lastRespawnResetAt >= 15_000) {
+          lastRespawnResetAt = now;
+          respawnRetries = 0;
+          lastSentKey = null;
+        }
       }
       schedule(reason === 'telemetry' ? 'coalesced' : 'immediate');
     },

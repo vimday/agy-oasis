@@ -151,6 +151,7 @@ extension PetVectorRenderer {
         // Serene translucent resting hologram when asleep (keeps Joi gracefully visible on desktop at 0% idle CPU!)
         let isRestingHologram = (persona.isEmpty && !isPoke)
         if isRestingHologram {
+            let phys = snap.physicsPose
             if let glow = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(lensColor, 0.42), withAlpha(lensColor, 0.0)] as CFArray, locations: [0.0, 1.0]) {
                 ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 52.0), startRadius: 1, endCenter: CGPoint(x: 32, y: 52.0), endRadius: 12, options: [])
             }
@@ -160,10 +161,18 @@ extension PetVectorRenderer {
                 return st == "glitch" ? "error" : "billboard"
             }()
             if let sprite = PetArtCache.image(for: "joi", pose: standbyPose) {
-                drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 1.0, y: 0.5, width: 62.0, height: 59.0), alpha: isDark ? 0.68 : 0.62)
+                let rPivotY: CGFloat = phys.isSpinning ? 30.0 : (phys.isDragging ? 20.0 : 52.0)
+                let rScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
+                ctx.saveGState()
+                ctx.translateBy(x: 32.0 + phys.dx, y: rPivotY + phys.dy)
+                ctx.rotate(by: phys.angle)
+                ctx.scaleBy(x: phys.scaleX * rScale, y: phys.scaleY * rScale)
+                ctx.translateBy(x: -32.0, y: -rPivotY)
+                drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 1.0, y: 0.0, width: 62.0, height: 56.0), alpha: isDark ? 0.72 : 0.66)
+                ctx.restoreGState()
             }
             ctx.setStrokeColor(withAlpha(cyan, 0.55)); ctx.setLineWidth(1.0)
-            ctx.beginPath(); ctx.move(to: CGPoint(x: 24.0, y: 52.0)); ctx.addLine(to: CGPoint(x: 40.0, y: 52.0)); ctx.strokePath()
+            ctx.beginPath(); ctx.move(to: CGPoint(x: 24.0, y: 53.0)); ctx.addLine(to: CGPoint(x: 40.0, y: 53.0)); ctx.strokePath()
             return
         }
 
@@ -189,19 +198,20 @@ extension PetVectorRenderer {
         }
         ctx.restoreGState()
 
-        // 3. Photorealistic Blade Runner 2049 Multi-Persona Joi Hologram + 420ms Bottom-Up Scan-Wipe Morph
+        // 3. Full-Body / Slender Blade Runner 2049 Multi-Persona Joi Hologram + 420ms Bottom-Up Scan-Wipe Morph
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let phys = snap.physicsPose
-        let sx = fx.scale * phys.scaleX
-        let sy = fx.scale * phys.scaleY
-        let pivotY: CGFloat = phys.isDragging ? 20.0 : 52.0
+        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
+        let sx = fx.scale * phys.scaleX * spinScale
+        let sy = fx.scale * phys.scaleY * spinScale
+        let pivotY: CGFloat = phys.isSpinning ? 29.0 : (phys.isDragging ? 18.0 : 52.5)
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + fx.dx + phys.dx, y: pivotY + hoverY + fx.dy + phys.dy)
         ctx.rotate(by: leanAngle + fx.angle + phys.angle)
         if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
-        let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 59.0)
+        let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 56.0)
         let activePose = persona.isEmpty ? "billboard" : persona
         if let sprite = PetArtCache.image(for: "joi", pose: activePose) {
             let glitchActive = activePose == "error" && !isPoke && snap.isAnimating && (t.truncatingRemainder(dividingBy: 1.25) < 0.12)
@@ -248,8 +258,8 @@ extension PetVectorRenderer {
                     let sa = CGFloat(sin(p * .pi) * (isDark ? 0.20 : 0.14))
                     ctx.saveGState()
                     let maskPath = CGMutablePath()
-                    maskPath.addRect(CGRect(x: 4, y: 4, width: 56, height: 50))
-                    maskPath.addEllipse(in: CGRect(x: 22, y: 10, width: 20, height: 20))
+                    maskPath.addRect(CGRect(x: 4, y: 2, width: 56, height: 52))
+                    maskPath.addEllipse(in: CGRect(x: 24, y: 1, width: 16, height: 14))
                     ctx.addPath(maskPath); ctx.clip(using: .evenOdd)
                     ctx.setStrokeColor(rgba(224, 242, 254, sa)); ctx.setLineWidth(3.5)
                     ctx.beginPath(); ctx.move(to: CGPoint(x: sx - 5, y: 50)); ctx.addLine(to: CGPoint(x: sx + 7, y: 6)); ctx.strokePath()

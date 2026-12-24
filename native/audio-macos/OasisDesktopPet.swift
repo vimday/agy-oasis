@@ -395,6 +395,7 @@ final class OasisDesktopPetPanel: NSObject {
     private var morphStartedAt: CFAbsoluteTime = 0
     private var morphDuration: CFAbsoluteTime = 0
     private var morphUntil: CFAbsoluteTime = 0
+    var morphShowEpoch: Int = 0
 
     private override init() { super.init() }
 
@@ -580,6 +581,8 @@ final class OasisDesktopPetPanel: NSObject {
             fxState.reset()
             physicsState.reset()
             cancelMorphShowItems()
+        } else if prev.style != resolved.style {
+            cancelMorphShowItems()
         }
         if wasHidden || moodChanged || prev.character != resolved.character {
             idleAwakeSince = CFAbsoluteTimeGetCurrent()
@@ -655,11 +658,13 @@ final class OasisDesktopPetPanel: NSObject {
                 burstUntil = max(burstUntil, now + durSec)
             }
         default:
-            // Speech-only event: clear any prior mood override and use zero-CPU one-shot bubble expiry.
-            burstMoodOverride = nil
-            pokeDuration = 0
-            comboActive = false
-            burstUntil = 0
+            // Speech-only event: preserve any active poke hop / happy burst; only update bubble.
+            if now >= burstUntil {
+                burstMoodOverride = nil
+                pokeDuration = 0
+                comboActive = false
+                burstUntil = 0
+            }
         }
 
         renderCurrentFrame()
@@ -753,8 +758,8 @@ final class OasisDesktopPetPanel: NSObject {
                   self.panel?.isVisible == true, self.state.mood == "idle",
                   !self.isHovered, now >= self.burstUntil, now >= self.bubbleUntil else { return }
             self.isAutoSleeping = true
-            self.stopFrameTimer()
             self.renderCurrentFrame()
+            self.reconcileTimers()
         }
         sleepWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(90), execute: work)
@@ -802,8 +807,8 @@ final class OasisDesktopPetPanel: NSObject {
             settled = true
         }
         if settled {
-            reconcileTimers()
             renderCurrentFrame()
+            reconcileTimers()
             return
         }
 
@@ -1103,6 +1108,13 @@ final class OasisDesktopPetPanel: NSObject {
 
     func setPanelOriginForPhysics(_ origin: CGPoint) {
         panel?.setFrameOrigin(origin)
+    }
+
+    func currentPanelOriginForPhysics() -> CGPoint? {
+        guard let panel else { return nil }
+        let snapped = OasisDesktopPetPanel.clampAndSnap(origin: panel.frame.origin, size: panel.frame.size)
+        panel.setFrameOrigin(snapped)
+        return snapped
     }
 
     func handleSingleClick() {

@@ -81,9 +81,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   });
 
   useEffect(() => () => {
-    if (hopTimerRef.current) clearTimeout(hopTimerRef.current);
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    if (morphTimerRef.current) clearTimeout(morphTimerRef.current);
+    for (const r of [hopTimerRef, flashTimerRef, morphTimerRef]) { if (r.current) clearTimeout(r.current); }
     suspendPreviewAudio();
   }, []);
   useEffect(() => { if (available && pet.enabled) setOptionsOpen(true); }, [available, pet.enabled]);
@@ -101,10 +99,11 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     setQuipText(pickStudioQuip(character, 'rub', isZh));
     if (canChime) playPreviewChime(character, false, (snapshot.sensory?.volume ?? 0.45) * 0.72);
   }, [character, isZh, canChime, snapshot.sensory?.volume]);
-  const livingFx = usePetLivingFx({
-    character, mood: displayMood, specimenRef: focusRef,
-    onSpontaneousBeat: handleSpontaneousBeat, onRubBeat: handleRubBeat,
-  });
+  const livingFx = usePetLivingFx({ character, mood: previewMood, specimenRef: focusRef, onSpontaneousBeat: handleSpontaneousBeat, onRubBeat: handleRubBeat });
+  useEffect(() => {
+    playAltRef.current = false; setHopping(false); setPokeFlash(false);
+    for (const r of [hopTimerRef, flashTimerRef, morphTimerRef]) { if (r.current) { clearTimeout(r.current); r.current = null; } }
+  }, [character]);
   const handleQuickPlay = () => {
     playAltRef.current = !playAltRef.current;
     const doSpin = character === 'joi' ? playAltRef.current : !playAltRef.current;
@@ -133,7 +132,8 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   }, [displayMood, hasWorkingAlt]);
 
   const activePoseKey = resolveCompanionPoseKey(character, displayMood, activeStyle, altFrame);
-  const standbyJoiKey = character === 'joi' && displayMood === 'sleep' ? (activeStyle !== 'auto' ? (activeStyle === 'glitch' ? 'error' : activeStyle) : 'billboard') : '';
+  const standbyJoiKey = character === 'joi' && displayMood === 'sleep'
+    ? (activeStyle !== 'auto' && getStyleIdsForCompanion('joi').includes(activeStyle) ? (activeStyle === 'glitch' ? 'error' : activeStyle) : 'billboard') : '';
   const activeArtUri = activePoseKey ? (charPoses?.[activePoseKey] ?? petArt?.[character]) : (standbyJoiKey ? (charPoses?.[standbyJoiKey] ?? petArt?.joi) : undefined);
   useEffect(() => {
     const prev = lastPoseRef.current;

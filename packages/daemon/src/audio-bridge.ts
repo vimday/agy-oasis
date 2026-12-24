@@ -181,7 +181,7 @@ export class NativeAudioCompanionBridge {
           // Ignore non-JSON log lines
         }
       });
-      const onExit = () => {
+      const onClose = () => {
         if (this.child === proc) {
           this.child = null;
           this.rl?.close();
@@ -193,10 +193,10 @@ export class NativeAudioCompanionBridge {
         }
       };
       this.intentionalClose = false;
-      proc.once('exit', onExit);
+      proc.once('close', onClose);
       proc.once('error', (err) => {
         this.onDiagnostic?.('warn', 'AUDIO_SPAWN_ERROR', err instanceof Error ? err.message : String(err));
-        onExit();
+        onClose();
       });
       this.child = proc;
       this.rl = rl;
@@ -328,14 +328,19 @@ export class NativeAudioCompanionBridge {
         proc.stdin.write(JSON.stringify({ cmd: 'quit' }) + '\n');
         proc.stdin.end();
       }
-      proc.kill('SIGTERM');
+      const termTimer = setTimeout(() => {
+        if (proc.exitCode === null && proc.signalCode === null) {
+          try { proc.kill('SIGTERM'); } catch {}
+        }
+      }, 180);
       const killTimer = setTimeout(() => {
         if (proc.exitCode === null && proc.signalCode === null) {
           try { proc.kill('SIGKILL'); } catch {}
         }
       }, 1500);
+      termTimer.unref?.();
       killTimer.unref?.();
-      proc.once('exit', () => clearTimeout(killTimer));
+      proc.once('exit', () => { clearTimeout(termTimer); clearTimeout(killTimer); });
     } catch {}
   }
 }

@@ -50,29 +50,50 @@ export function usePetLivingFx(opts: {
   const [spinning, setSpinning] = useState(false);
   const [treatActive, setTreatActive] = useState(false);
   const seqRef = useRef(1);
-  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const particleTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const curiosityTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const rubClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cameoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
   const onBeatRef = useRef(onSpontaneousBeat);
   onBeatRef.current = onSpontaneousBeat;
   const onRubRef = useRef(onRubBeat);
   onRubRef.current = onRubBeat;
 
-  const schedule = useCallback((fn: () => void, ms: number) => {
-    const id = setTimeout(() => {
-      timersRef.current.delete(id);
-      fn();
-    }, ms);
+  const scheduleIn = useCallback((bag: Set<ReturnType<typeof setTimeout>>, fn: () => void, ms: number) => {
+    const id = setTimeout(() => { bag.delete(id); fn(); }, ms);
     (id as unknown as { unref?: () => void }).unref?.();
-    timersRef.current.add(id);
+    bag.add(id);
     return id;
   }, []);
 
-  const clearTimers = useCallback(() => {
-    for (const id of timersRef.current) clearTimeout(id);
-    timersRef.current.clear();
-    if (rubClearRef.current) { clearTimeout(rubClearRef.current); rubClearRef.current = null; }
+  const scheduleOne = useCallback((slot: { current: ReturnType<typeof setTimeout> | null }, fn: () => void, ms: number) => {
+    if (slot.current) clearTimeout(slot.current);
+    const id = setTimeout(() => { slot.current = null; fn(); }, ms);
+    (id as unknown as { unref?: () => void }).unref?.();
+    slot.current = id;
   }, []);
+
+  const clearCuriosity = useCallback(() => {
+    for (const id of curiosityTimersRef.current) clearTimeout(id);
+    curiosityTimersRef.current.clear();
+  }, []);
+
+  const clearSlots = useCallback(() => {
+    for (const r of [rubClearRef, spinTimerRef, treatTimerRef, haloTimerRef, cameoTimerRef]) {
+      if (r.current) { clearTimeout(r.current); r.current = null; }
+    }
+  }, []);
+
+  useEffect(() => () => {
+    clearCuriosity();
+    for (const id of particleTimersRef.current) clearTimeout(id);
+    particleTimersRef.current.clear();
+    clearSlots();
+  }, [clearCuriosity, clearSlots]);
 
   const spawnBurst = useCallback((count: number, charId: VectorCompanionId, prism = false) => {
     if (reducedMotionPreferred()) return;
@@ -95,51 +116,54 @@ export function usePetLivingFx(opts: {
     }
     const ids = new Set(batch.map((p) => p.id));
     setParticles((prev) => [...prev.slice(-6), ...batch]);
-    schedule(() => {
+    scheduleIn(particleTimersRef.current, () => {
       setParticles((prev) => prev.filter((p) => !ids.has(p.id)));
     }, 980);
-  }, [schedule]);
+  }, [scheduleIn]);
 
   const flashCameo = useCallback((charId: VectorCompanionId, durationMs = 1350) => {
     const styles = getStyleIdsForCompanion(charId).filter((s) => s !== 'auto' && s !== 'glitch');
     if (styles.length === 0) return;
-    const pick = styles[Math.floor(Math.random() * styles.length)]!;
-    setCameoStyle(pick);
-    schedule(() => setCameoStyle(null), durationMs);
-  }, [schedule]);
+    setCameoStyle(styles[Math.floor(Math.random() * styles.length)]!);
+    scheduleOne(cameoTimerRef, () => setCameoStyle(null), durationMs);
+  }, [scheduleOne]);
 
   const triggerPokeFx = useCallback((streak: number) => {
     const isRare = streak >= 6 || streak % 3 === 0 || Math.random() < 0.16;
     spawnBurst(isRare ? 6 : 3, character, isRare);
     if ((isRare || character === 'joi') && !reducedMotionPreferred()) {
       setSurpriseHalo(false);
-      schedule(() => {
+      scheduleOne(haloTimerRef, () => {
         setSurpriseHalo(true);
-        schedule(() => setSurpriseHalo(false), 780);
+        scheduleOne(haloTimerRef, () => setSurpriseHalo(false), 780);
       }, 16);
     }
     if (streak >= 6 && (streak === 6 || streak === 10)) flashCameo(character, 1200);
-  }, [character, flashCameo, schedule, spawnBurst]);
+  }, [character, flashCameo, scheduleOne, spawnBurst]);
 
   const triggerSpin = useCallback(() => {
     if (reducedMotionPreferred()) return;
+    setCuriosity('none');
+    setRubbing(false);
     setSpinning(false);
-    schedule(() => {
+    scheduleOne(spinTimerRef, () => {
       setSpinning(true);
       spawnBurst(4, character, character === 'joi');
-      schedule(() => setSpinning(false), 580);
+      scheduleOne(spinTimerRef, () => setSpinning(false), 580);
     }, 16);
-  }, [character, schedule, spawnBurst]);
+  }, [character, scheduleOne, spawnBurst]);
 
   const triggerTreat = useCallback(() => {
     if (reducedMotionPreferred()) return;
+    setCuriosity('none');
+    setRubbing(false);
     setTreatActive(false);
-    schedule(() => {
+    scheduleOne(treatTimerRef, () => {
       setTreatActive(true);
-      schedule(() => spawnBurst(5, character, true), 360);
-      schedule(() => setTreatActive(false), 780);
+      scheduleIn(particleTimersRef.current, () => spawnBurst(5, character, true), 360);
+      scheduleOne(treatTimerRef, () => setTreatActive(false), 780);
     }, 16);
-  }, [character, schedule, spawnBurst]);
+  }, [character, scheduleIn, scheduleOne, spawnBurst]);
 
   const onPointerMove = useCallback((e: PointerEvent) => {
     const el = specimenRef.current;
@@ -187,49 +211,50 @@ export function usePetLivingFx(opts: {
     setRubbing(false);
   }, [specimenRef]);
 
+  useEffect(() => {
+    setCameoStyle(null); setRubbing(false); setSpinning(false); setTreatActive(false); setSurpriseHalo(false);
+    clearSlots();
+  }, [character, clearSlots]);
+
   // Bounded stochastic autonomous curiosity beats (strictly zero work when sleeping or hidden)
   useEffect(() => {
-    clearTimers();
+    clearCuriosity();
     setCuriosity('none');
-    setCameoStyle(null);
-    setRubbing(false);
-    setSpinning(false);
-    setTreatActive(false);
-    if (mood === 'sleep' || reducedMotionPreferred()) return () => clearTimers();
+    if (mood === 'sleep' || reducedMotionPreferred()) return () => clearCuriosity();
 
     let cancelled = false;
     const queueNext = () => {
       if (cancelled) return;
       const delay = 4800 + Math.floor(Math.random() * 4800);
-      schedule(() => {
+      scheduleIn(curiosityTimersRef.current, () => {
         if (cancelled) return;
         if (typeof document === 'undefined' || !document.hidden) {
           const roll = Math.random();
           if (roll < 0.34) {
             setCuriosity('glance');
-            schedule(() => setCuriosity('none'), 1200);
+            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 1200);
           } else if (roll < 0.72) {
             setCuriosity('sparkle');
             spawnBurst(2, character, false);
-            schedule(() => setCuriosity('none'), 950);
+            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 950);
           } else if (roll < 0.90) {
             setCuriosity('hop');
             spawnBurst(1, character, false);
-            schedule(() => setCuriosity('none'), 760);
+            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 760);
           } else {
             setCuriosity('sparkle');
             spawnBurst(4, character, true);
             flashCameo(character, 1350);
             onBeatRef.current?.();
-            schedule(() => setCuriosity('none'), 1100);
+            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 1100);
           }
         }
         queueNext();
       }, delay);
     };
     queueNext();
-    return () => { cancelled = true; clearTimers(); };
-  }, [character, mood, clearTimers, flashCameo, schedule, spawnBurst]);
+    return () => { cancelled = true; clearCuriosity(); };
+  }, [character, mood, clearCuriosity, flashCameo, scheduleIn, spawnBurst]);
 
   return {
     particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive,

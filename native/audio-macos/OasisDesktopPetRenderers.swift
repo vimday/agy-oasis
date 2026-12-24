@@ -194,10 +194,11 @@ enum PetVectorRenderer {
         let tilt: CGFloat = (happy ? CGFloat(sin(t * 7.0) * 0.045) : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne) ? CGFloat(sin(t * 2.4) * 0.022) : 0
-        let sx = morphPop * phys.scaleX * (1.0 + breath)
-        let sy = morphPop * phys.scaleY * (1.0 - breath)
-        let pivotY: CGFloat = phys.isDragging ? 18.0 : 54.0
+        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne && !phys.isSpinning) ? CGFloat(sin(t * 2.4) * 0.022) : 0
+        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
+        let sx = morphPop * phys.scaleX * (1.0 + breath) * spinScale
+        let sy = morphPop * phys.scaleY * (1.0 - breath) * spinScale
+        let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx, y: pivotY + hopY + fx.dy + phys.dy)
@@ -290,10 +291,11 @@ enum PetVectorRenderer {
         let tilt: CGFloat = (happy ? CGFloat(sin(t * 6.8) * 0.05) : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne) ? CGFloat(sin(t * 2.2) * 0.020) : 0
-        let sx = morphPop * phys.scaleX * (1.0 + breath)
-        let sy = morphPop * phys.scaleY * (1.0 - breath)
-        let pivotY: CGFloat = phys.isDragging ? 18.0 : 54.0
+        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne && !phys.isSpinning) ? CGFloat(sin(t * 2.2) * 0.020) : 0
+        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
+        let sx = morphPop * phys.scaleX * (1.0 + breath) * spinScale
+        let sy = morphPop * phys.scaleY * (1.0 - breath) * spinScale
+        let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx, y: pivotY + bobY + fx.dy + phys.dy)

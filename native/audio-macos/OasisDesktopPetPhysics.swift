@@ -22,6 +22,7 @@ struct PetPhysicsPose {
     var isDragging = false
     var isAirborne = false
     var isRubbing = false
+    var isSpinning = false
     var dizzyIntensity: CGFloat = 0
     var treatVisible = false
     var treatX: CGFloat = 32
@@ -405,12 +406,13 @@ struct PetPhysicsState {
             angle += sin(phase * 14.0) * 0.072
             sy *= 0.96 + abs(sin(phase * 14.0)) * 0.035
         }
-        // Spin flourish (smooth eased 360-degree spin + hop)
+        // Spin flourish (smooth eased 360-degree spin + hop; pivots around center with safe scale)
         if spinDuration > 0 && now < spinStartedAt + spinDuration {
             let p = max(0.0, min(1.0, (now - spinStartedAt) / spinDuration))
             let ease = 1.0 - pow(1.0 - p, 3.0)
+            out.isSpinning = true
             angle += ease * Double.pi * 2.0
-            dy -= sin(p * Double.pi) * 5.2
+            dy -= sin(p * Double.pi) * 4.0
         }
         // Toss treat parabolic arc + leap catch
         if treatDuration > 0 && now < treatStartedAt + treatDuration {
@@ -454,6 +456,7 @@ struct PetPhysicsState {
 
 extension OasisDesktopPetPanel {
     func cancelMorphShowItems() {
+        morphShowEpoch &+= 1
         for item in morphShowItems { item.cancel() }
         morphShowItems.removeAll()
     }
@@ -553,11 +556,12 @@ extension OasisDesktopPetPanel {
                 ? ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"]
                 : (state.character == "rocky" ? [] : ["royal", "knight", "holiday", "duo"])
             guard !pool.isEmpty else { handleQuickPlay("spin_flourish"); return }
+            let epoch = morphShowEpoch
             let origStyle = state.style
             let picks = Array(pool.shuffled().prefix(3))
             for (idx, st) in picks.enumerated() {
                 let w = DispatchWorkItem { [weak self] in
-                    guard let self, self.state.effectiveVisible else { return }
+                    guard let self, self.morphShowEpoch == epoch, self.state.effectiveVisible else { return }
                     self.state.style = st
                     self.fxState.spawnImpactBurst(character: self.state.character, originX: 32.0, originY: 30.0, count: 3, prism: true, now: CFAbsoluteTimeGetCurrent())
                     self.renderCurrentFrame()
@@ -567,7 +571,7 @@ extension OasisDesktopPetPanel {
                 DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(idx * 480), execute: w)
             }
             let restore = DispatchWorkItem { [weak self] in
-                guard let self, self.state.effectiveVisible else { return }
+                guard let self, self.morphShowEpoch == epoch, self.state.effectiveVisible else { return }
                 self.state.style = origStyle
                 self.renderCurrentFrame()
                 self.reconcileTimers()
@@ -595,6 +599,10 @@ extension OasisDesktopPetPanel {
     func handleDragCancelled() {
         isDraggingPanel = false
         physicsState.cancelDrag()
+        if state.effectiveVisible, let origin = currentPanelOriginForPhysics() {
+            persistDragOrigin(origin)
+        }
+        renderCurrentFrame()
         reconcileTimers()
     }
 
