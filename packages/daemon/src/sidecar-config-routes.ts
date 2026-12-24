@@ -258,7 +258,8 @@ export async function handleConfigAndThemeRoutes(
 
   if (req.method === 'POST' && url.pathname === '/api/pet/event') {
     const body = await readJsonBody(req);
-    const kind = body.kind === 'poke' ? 'poke' : 'speech';
+    const allowedKinds = new Set(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat']);
+    const kind = typeof body.kind === 'string' && allowedKinds.has(body.kind) ? body.kind : 'speech';
     const rawQuip = typeof body.quip === 'string' ? body.quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';
     if (kind === 'speech' && !rawQuip) {
       sendJson(res, 400, { ok: false, error: 'quip text is required' });

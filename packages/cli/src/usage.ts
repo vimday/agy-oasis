@@ -80,9 +80,9 @@ const commands: Record<string, Command> = {
     argument: 'action [value]',
     choices: ['status', 'on', 'off', 'character', 'style', 'size', 'anchor', 'say', 'poke', ...DESKTOP_PET_CHARACTERS],
     flags: ['--style', '--size', '--anchor', '--in-app', '--json'],
-    synopsis: '[--style auto|billboard|cyber|rain|noir|domestic|coat|sync|glitch|royal|knight|holiday|duo] [--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
+    synopsis: '[--style auto|billboard|cyber|rain|noir|domestic|coat|sync|glitch|royal|knight|holiday|duo|sailor|hoodie|r1|plush|basalt|xenonite|eva|tars|case|endurance] [--size sm|md|lg] [--anchor bottomRight|bottomLeft|topRight] [--in-app] [--json]',
     details: [
-      'Actions      status, on [pup|golden|rocky|joi], off, character <id>, style <id>, size <sm|md|lg>,',
+      'Actions      status, on [pup|golden|whale|rocky|joi|tars], off, character <id>, style <id>, size <sm|md|lg>,',
       '             anchor <bottomRight|bottomLeft|topRight>, say <text>, poke',
       'Characters   ' + DESKTOP_PET_CHARACTERS.join(', '),
       'Styles (Joi) ' + DESKTOP_PET_STYLES.join(', '),

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v1.2.1 Atelier Monolith</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.0.0 灵动纪元 · Living Companions</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -63,12 +63,19 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 > 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
-### 桌面机器人与灵动伴侣（小白 · 小金毛 12 态官方换装 · 石头 Rocky · Joi 8 款全息形象 + 物理互动引擎）
-内置四款**4K 级高清多姿态灵动伴侣**（全套 **38 张 `640×640` 4K 母版高清透明 RGBA WebP 动作帧**）——**1:1 像素级复刻韩国 Moonlab 官方微信表情画风**的 **线条小狗·小白（`pup`）** 与 **小金毛（`golden`）**（各自拥有 **12 款正版官方姿态与皮肤**：8 种全场景状态动作含手绘电脑桌+互相想念小气泡双帧敲键盘、独立阅读/等待、`> o <` 急眼与枕头趴睡，以及 **国王王座 / 勇敢骑士 / 圣诞围巾 / 双狗贴贴** 一键换装）；**4K 电影写实路线**的 **石头 · Rocky（《挽救计划》盲眼火山岩厄里迪亚工程师，6 种差异化剪影 + 专属「♪ 绝妙和弦」双音共振键）**；以及 **8 款全身黄金比例《银翼杀手 2049》Joi 全息形象**（8 头身瓷肌柔光全身立绘：7 款电影经典造型——巨幕全息、雨夜透明雨衣、暗夜旗袍、1950s 暖金洋装、飞车黑衣风衣、霓虹同频、天台信号定格 + 全身二次元赛博霓虹风格 **「棱镜幻梦 · Cyber Neon」**），深度融合 **DNEG 电影级全息光效**（双尾迹等离子扫描切装、双层 Emanator 干涉波纹、8.5s 避脸扫光、电光青×霓虹紫水平色散拖影与错误态相位切错）。全面升级 **ChatGPT 桌面宠级物理触感交互与全身生命动效**：支持 **拎起阻尼钟摆晃动**、**左右快速摇晃触发晕眩星星螺旋光环**、**惯性抛掷与多屏幕边界弹性弹跳（保体积挤压拉伸 + 落点烟尘 + 边缘吸附）**、**悬停轻抚摸头触发呼噜摇摆与爱心粒子流**、右键与展台 **✦ 快速互动（抛小饼干/网球/氙石、360° 旋舞、随机盲盒连环变装、绝妙和弦）**、足底锚定各向异性呼吸形变与联动地影，以及覆盖 20+ 真实上下文的**拟真 AI 台词大脑**，横跨 Studio 展台（`64px` 净版头像 / `124px` 主展台）、全平台输入框舞台与 macOS 原生无焦点悬浮桌宠（`80/104/136pt` `NSPanel`，静置严格 `0%` CPU），支持 `~/.gemini/oasis/pet-art/{char}/{pose}.{webp,png}` 自定义立绘替换。
+### 桌面机器人与六大灵动伴侣（小白 · 小金毛 · 蓝鲸娘 · 石头 Rocky · Joi · TARS + 巡逻/追光标/物理互动）
+内置六款 **4K 级全动态多姿态桌面伴侣**（全套 **60 张 `640×640` 4K 母版高清透明 RGBA WebP 动作帧**，桌面 `3×2` / 窄侧栏 `2×3` 对称阵容）：
+- **线条小狗 · 小白（`pup`）与小金毛（`golden`）**：1:1 像素级复刻韩国 Moonlab 官方微信表情画风，各自拥有 **12 款正版官方姿态与皮肤**（含电脑桌双帧敲键盘、独立阅读/等待、`> o <` 急眼、枕头趴睡 + **国王王座 / 勇敢骑士 / 圣诞围巾 / 双狗贴贴** 一键换装）。
+- **DeepSeek 蓝鲸娘 · 蓝色大肥鱼（`whale`）**：还原社区人气 DeepSeek 拟人化蓝鲸少女（`#4D6BFE` 电光蓝、鲸鱼背鳍呆毛、怀抱「小肥鱼」公仔、庆祝干饭**白米饭**、`<think>` 深海星光涟漪与经典「服务器繁忙，请稍后再试」流汗喜剧态），共 **10 款姿态与 4 种造型**（深海蓝白水手服 / 软糯鲸鱼连帽衫 / R1 星光推理披风 / **蓝色大肥鱼本体 `plush`**），配深海利底亚和弦与玻璃泡泡特效。
+- **石头 · Rocky（`rocky` · 《挽救计划》）**：4K 电影写实盲眼火山岩厄里迪亚工程师，升级至 **9 态 + 3 套涂装**（新增专属 **「碰个拳！」`waiting` 姿态**、**琥珀氙石晶甲 `xenonite`** 与 **圣母号深空 EVA `eva`**），自带厄里迪亚双音共振和弦。
+- **Joi（`joi` · 《银翼杀手 2049》）**：**8 款全身瓷肌柔光全息形象**（巨幕全息、棱镜幻梦 Cyber Neon、雨夜透明雨衣、暗夜旗袍、1950s 暖金洋装、飞车黑衣风衣、霓虹同频、天台信号定格），搭载电影级 DNEG 等离子扫描切装与随造型变色的立体光锥。
+- **TARS（`tars` · 《星际穿越》）**：Braun / Teenage Engineering 工业美学拉丝钛金四柱方块机甲，内置微距 OLED 遥测屏与暖琥珀 **笑话提示灯（Cue Light）**，共 **9 态 + 3 款涂装**（拉丝钛金 TARS / 哑光石墨 CASE / 永恒号陶瓷白 EVA）与《星际穿越》四度管风琴和弦。
 
-![四款全动态多姿态桌面伴侣（1:1 官方画风小白与小金毛、写实石头 Rocky 6 态、含棱镜幻梦在内的 8 款银翼杀手 2049 Joi 全息形象）在深浅双极性下的实时状态全景图](./docs/assets/oasis-companions-gallery.png)
+搭载 **ChatGPT 桌宠级触感物理与零空闲 CPU 桌面游乐引擎**（横跨 Studio 展台、全平台输入框舞台与 macOS 原生 `NSPanel` 悬浮桌宠 `80/104/136pt`，静置严格 **`0.0%` CPU**）：支持 **桌面漫步巡逻（`stroll` `3.8s`，含 TARS 永恒号风车滚转、蓝鲸娘浮游波浪等 6 种专属步态）**、**不挡点击的追光标小游戏（`chase` `5.5s`，捕获爆发 7 枚棱镜粒子）**、**招牌绝技（三连击 / 五连点 / 快速互动 / CLI 触发）**、工具事件驱动 **Bongo 节拍微弹**、拎起阻尼钟摆、摇晃晕眩星星环、惯性抛掷多屏弹跳、分区域轻抚摸头与戳戳，以及覆盖 25 类场景（含连续通关连胜与高频编码心流）的拟真 AI 台词大脑。支持 `~/.gemini/oasis/pet-art/{char}/{pose}.{webp,png}` 自定义立绘替换。
 
-![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示动态多姿态角色切换、Joi 8 款全息形象（含棱镜幻梦）、随机盲盒、快速互动、7 种状态试看、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
+![六款全动态多姿态桌面伴侣（线条小狗小白与小金毛、DeepSeek 蓝鲸娘/蓝色大肥鱼、挽救计划石头 Rocky、银翼杀手 2049 Joi、星际穿越 TARS）在深浅双极性下的实时状态全景图](./docs/assets/oasis-companions-gallery.png)
+
+![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
 ### 24 套 OKLCH 感知主题与实时对比工坊
 涵盖 9 套浅色（含朱印和纸 `washi`、暖灰洞石 `travertine`、青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 15 套深色（含勃艮第绒 `bordeaux`、冷钛银幕 `titanium`、曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。
@@ -91,7 +98,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **会话增强**：原生对话分支（Fork）、编辑重发弹窗、完整 Markdown 导出、`/compact` 快捷触发，以及 `/` 全站即时搜索。
   - **本地文件预览**：工作区沙箱内直接预览 `.xlsx` / `.csv` / `.tsv` / `.docx` 与本地 HTML 页面。
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
-  - **桌面机器人与灵动伴侣（Desktop Robot & Pet）**：内置四款**4K 级全动态多姿态**角色（**38 张 `640×640` 高清透明 RGBA WebP 动作帧**）——1:1 官方画风 **线条小狗·小白（`pup`）** 与 **小金毛（`golden`）**（各自 12 款正版姿态与皮肤）、**4K 写实 6 姿态** **石头 · Rocky**（含 **♪ 绝妙和弦** 厄里迪亚双音演奏）与 **8 款《银翼杀手 2049》Joi 全息换装**（7 款 1:1 电影原版 + 赛博霓虹二次元 **棱镜幻梦 `cyber`**，搭载 DNEG 全息光效与电光青×霓虹紫水平色散），内置 **ChatGPT 桌宠级物理交互引擎**（拎起阻尼钟摆晃动、快速摇晃晕眩星星光环、惯性抛掷多屏弹性弹跳与落点烟尘、悬停摸头呼噜粒子流、抛零食/360° 旋舞/随机盲盒快速互动、足底挤压拉伸呼吸与联动地影），横跨 Studio 展台、输入框舞台与 macOS 原生悬浮桌宠（`80/104/136pt` `NSPanel`，静置 `0%` CPU）。
+  - **桌面机器人与六大灵动伴侣（Desktop Robot & Living Companions）**：内置六款 **4K 级全动态多姿态** 角色（**60 张 `640×640` 高清透明 RGBA WebP 动作帧**）——1:1 官方画风 **线条小狗·小白（`pup`）** 与 **小金毛（`golden`）**（各 12 态）、**DeepSeek 蓝鲸娘 / 蓝色大肥鱼（`whale`）**（10 态 + 4 皮肤含大肥鱼本体）、**石头 Rocky**（9 态含碰拳等待 + 氙石晶甲/EVA 涂装）、**Joi**（8 款全身《2049》全息形象）与 **TARS**（《星际穿越》9 态 + TARS/CASE/永恒号涂装与提示灯），内置 **桌面漫步巡逻、不挡点击追光标、招牌绝技、Bongo 节拍微弹、拎起阻尼钟摆、摇晃晕眩、惯性抛掷多屏弹跳与 25 场景拟真台词大脑**，横跨 Studio 展台、输入框舞台与 macOS 原生悬浮桌宠（`80/104/136pt` `NSPanel`，静置 `0.0%` CPU）。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
   - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。
   - **Antigravity 升级无感恢复**：当 Antigravity 自升级重启丢失 CDP 或代理参数时，既可在 **系统健康** 一键重启恢复，也可在设置中开启持久化开关 **更新后自动重启恢复**（或执行 `agy-oasis relaunch auto-on`），即使从 Dock、Spotlight 或应用自动更新器拉起也能自动补齐 CDP 与代理。
@@ -127,9 +134,9 @@ Antigravity App / agy CLI
 - **绝不篡改宿主与回环安全加固**：永不修补 `app.asar`，永不读写 `~/.gemini/config/config.json`；所有插件数据隔离在 `~/.gemini/oasis/`（POSIX 下 `0o600`/`0o700` 权限）；Sidecar 严守 `Host` 白名单防 DNS 重绑定（仅放行本地回环与 `sidecar://agy-oasis`），文件预览采用 `O_NONBLOCK` 与 inode 一致性防符号链接逃逸校验，WebDAV 同步校验十六进制快照指纹。
 - **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束按需懒创建并在关闭/重开或 Auto-Zen 切换后自动重建健康画布；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
 - **严苛代码规范**：
-  - 全仓 **459** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
+  - 全仓 **449** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
   - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**（当前最高 **349 LOC**），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js` `< 1280 KB`、`studio-ui.js` `< 960 KB`）并由构建期元文件纯净门禁永久守护。
-  - **508 项自动化测试**（`508/508` 全过）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、桌面伴侣联动、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
+  - **514 项自动化测试**（`514/514` 全过）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、桌面伴侣联动、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
 
@@ -207,7 +214,7 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `agy-oasis tui [--once] [--no-color]` | 交互式终端驾驶舱（`1`/`2`/`3` 切场景、`m` 静音、`r` 刷新、`q` 退出） |
 | `agy-oasis scene [zen\|studio\|stage] [--json]` | 查看或切换场景（应用 `stage` 自动开声） |
 | `agy-oasis piano [option] [--json]` | 选曲（`clair-de-lune`、`nocturne`、`antigravity` 等）、切动效或静音控制 |
-| `agy-oasis pet [status\|on [char]\|off\|character\|style\|size\|anchor\|say\|poke] [--style <id>] [--json]` | 召唤或配置桌面悬浮机器人（`pup` / `golden` / `rocky` / `joi`）、切换 7 款 Joi 全息或小狗皮肤、发送台词气泡或远程摸头互动 |
+| `agy-oasis pet [status\|on [char]\|off\|character\|style\|size\|anchor\|stroll\|chase\|trick\|say\|poke] [--style <id>] [--json]` | 召唤、换装或实时互动全部六款桌宠（`pup` / `golden` / `whale` / `rocky` / `joi` / `tars`），支持桌面巡逻、追光标与绝技触发 |
 | `agy-oasis theme [list\|<preset>\|host-on\|host-off\|cli-sync\|cli-stop]` | 切主题、控制宿主换色或同步 `agy` CLI 主题 |
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | 查看 Token、缓存命中、估算费用及跨时段对比 |
 | `agy-oasis journal [--days N] [--json]` | 查看近 N 天本地专注时长、对话轮次与连续天数 |
@@ -235,7 +242,7 @@ npm run typecheck               # 全仓 TypeScript strict 类型检查
 npm run build:native            # 编译原生 C Hook 与 macOS CoreAudio 伴侣
 npm run build                   # 以严格模式构建 dist/plugin/
 npm run check:hygiene           # 检查 <=350 LOC 上限、产物体积预算与 AGENTS.md 大小
-npm test                        # 运行全部 508 项自动化测试
+npm test                        # 运行全部 514 项自动化测试
 npm run validate:dist           # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio          # 生成离线交互预览 dist/studio-preview.html
 ```

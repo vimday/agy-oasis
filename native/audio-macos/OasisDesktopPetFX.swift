@@ -16,6 +16,7 @@ enum PetParticleKind: UInt8 {
     case prism
     case shard
     case bokeh
+    case bubble
 }
 
 struct PetParticle {
@@ -142,6 +143,14 @@ struct PetFXState {
                 kind = nextUnit() < 0.55 ? .bokeh : .prism
                 let roll = nextUnit()
                 col = roll < 0.45 ? (56, 189, 248) : (roll < 0.85 ? (244, 114, 182) : (253, 224, 130))
+            case "whale":
+                let roll = nextUnit()
+                kind = roll < 0.62 ? .bubble : .sparkle
+                col = roll < 0.52 ? (77, 107, 254) : (105, 183, 255)
+            case "tars":
+                let roll = nextUnit()
+                kind = roll < 0.50 ? .shard : .sparkle
+                col = roll < 0.58 ? (56, 189, 248) : (245, 158, 11)
             case "rocky":
                 let roll = nextUnit()
                 kind = roll < 0.48 ? .note : (roll < 0.82 ? .shard : .sparkle)
@@ -174,6 +183,9 @@ struct PetFXState {
         let pool: [String]
         if character == "joi" { pool = ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"] }
         else if character == "pup" || character == "golden" { pool = ["royal", "knight", "holiday", "duo"] }
+        else if character == "whale" { pool = ["hoodie", "r1", "plush"] }
+        else if character == "rocky" { pool = ["xenonite", "eva", "waiting"] }
+        else if character == "tars" { pool = ["case", "endurance"] }
         else { return }
         cameoPose = pool[Int(nextUnit() * Double(pool.count)) % pool.count]
         cameoUntil = now + duration
@@ -227,7 +239,7 @@ struct PetFXState {
                     p.x += p.vx * dt
                     p.y += p.vy * dt
                     p.vx *= max(0.0, 1.0 - dt * 1.4)
-                    let grav = p.kind == .bokeh ? -5.0 : ((p.kind == .paw || p.kind == .heart) ? 18.0 : 12.0)
+                    let grav = (p.kind == .bokeh || p.kind == .bubble) ? -6.5 : ((p.kind == .paw || p.kind == .heart) ? 18.0 : 12.0)
                     p.vy += grav * dt
                     kept.append(p)
                 }
@@ -329,7 +341,8 @@ enum PetFXRenderer {
         } else {
             let radius = CGFloat(14.0 + hp * 16.0)
             let alpha = CGFloat((1.0 - hp) * (isDark ? 0.62 : 0.48))
-            let col = snap.state.character == "rocky" ? rgba(251, 191, 36, alpha) : rgba(56, 189, 248, alpha)
+            let col: CGColor = snap.state.character == "whale" ? rgba(77, 107, 254, alpha)
+                : (snap.state.character == "rocky" ? rgba(251, 191, 36, alpha) : rgba(56, 189, 248, alpha))
             ctx.setStrokeColor(col)
             ctx.setLineWidth(1.6 * CGFloat(1.0 - hp * 0.5))
             ctx.strokeEllipse(in: CGRect(x: 32.0 - radius, y: 31.0 - radius, width: radius * 2.0, height: radius * 2.0))
@@ -358,11 +371,22 @@ enum PetFXRenderer {
         }
         if phys.treatVisible {
             let tx = phys.treatX, ty = phys.treatY
-            let tCol: CGColor = snap.state.character == "joi" ? rgba(0, 212, 255, 0.96)
-                : (snap.state.character == "rocky" ? rgba(52, 211, 153, 0.96) : rgba(251, 191, 36, 0.98))
-            PetVectorRenderer.drawSparkle(in: ctx, cx: tx, cy: ty, r: 3.8, color: tCol)
-            ctx.setFillColor(rgba(255, 255, 255, 0.92))
-            ctx.fillEllipse(in: CGRect(x: tx - 1.5, y: ty - 1.5, width: 3.0, height: 3.0))
+            if snap.state.character == "whale" {
+                // Cute miniature white ceramic bowl piled with fluffy white rice!
+                ctx.setFillColor(rgba(255, 255, 255, 0.96))
+                ctx.fillEllipse(in: CGRect(x: tx - 3.6, y: ty - 3.6, width: 7.2, height: 5.0))
+                ctx.setFillColor(rgba(77, 107, 254, 0.95))
+                ctx.fill(CGRect(x: tx - 3.4, y: ty - 0.6, width: 6.8, height: 2.8))
+                ctx.setStrokeColor(rgba(20, 30, 60, 0.85)); ctx.setLineWidth(0.75)
+                ctx.strokeEllipse(in: CGRect(x: tx - 3.6, y: ty - 3.6, width: 7.2, height: 5.0))
+            } else {
+                let tCol: CGColor = snap.state.character == "joi" ? rgba(0, 212, 255, 0.96)
+                    : (snap.state.character == "tars" ? rgba(245, 158, 11, 0.96)
+                    : (snap.state.character == "rocky" ? rgba(52, 211, 153, 0.96) : rgba(251, 191, 36, 0.98)))
+                PetVectorRenderer.drawSparkle(in: ctx, cx: tx, cy: ty, r: 3.8, color: tCol)
+                ctx.setFillColor(rgba(255, 255, 255, 0.92))
+                ctx.fillEllipse(in: CGRect(x: tx - 1.5, y: ty - 1.5, width: 3.0, height: 3.0))
+            }
         }
         for p in snap.fxParticles {
             let frac = max(0.0, min(1.0, p.age / max(0.05, p.life)))
@@ -407,6 +431,8 @@ enum PetFXRenderer {
                 ctx.fillEllipse(in: CGRect(x: x - sz, y: y - sz, width: sz * 2.0, height: sz * 2.0))
                 ctx.setStrokeColor(col); ctx.setLineWidth(0.75)
                 ctx.strokeEllipse(in: CGRect(x: x - sz * 0.85, y: y - sz * 0.85, width: sz * 1.7, height: sz * 1.7))
+            case .bubble:
+                PetVectorRenderer.drawGlassBubble(in: ctx, cx: x, cy: y, r: sz * 0.95, stroke: col)
             }
         }
         ctx.restoreGState()

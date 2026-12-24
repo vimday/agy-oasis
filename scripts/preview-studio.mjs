@@ -39,7 +39,7 @@ const { outputFiles } = await build({
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
 const previewPetArt = {};
 const previewPetPoses = {};
-for (const id of ['pup', 'golden', 'rocky', 'joi']) {
+for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
   const poses = {};
   const dir = path.join('plugin/assets/pet', id);
   try {

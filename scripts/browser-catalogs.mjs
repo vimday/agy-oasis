@@ -18,6 +18,65 @@ export function packValues(reference, translated, locale, kind = 'Oasis') {
 
 const SEP = '\x1f';
 
+function findUnusedAsciiTokens(str) {
+  const used = new Set();
+  for (let i = 0; i < str.length; i++) used.add(str.charCodeAt(i));
+  const toks = [];
+  for (let c = 0x21; c <= 0x7e; c++) {
+    if (c === 0x22 || c === 0x5c || c === 0x27) continue; // skip " \ '
+    if (!used.has(c)) toks.push(String.fromCharCode(c));
+  }
+  return toks;
+}
+
+/** Lossless build-time dictionary packer using unused 1-byte printable ASCII tokens; asserts bit-exact roundtrip. */
+function packLosslessString(raw) {
+  if (typeof raw !== 'string' || raw.length < 400) return { data: raw, dict: '' };
+  const tokens = findUnusedAsciiTokens(raw);
+  if (tokens.length === 0) return { data: raw, dict: '' };
+  let cur = raw;
+  const entries = [];
+  for (const tok of tokens) {
+    if (entries.length >= 44) break;
+    const freq = new Map();
+    const parts = cur.split(SEP);
+    for (const seg of parts) {
+      if (seg.length < 3) continue;
+      // Candidate lengths 3..14 (covers CJK/Thai/Cyrillic words & common phrases cleanly)
+      const maxL = Math.min(14, seg.length);
+      for (let len = 3; len <= maxL; len++) {
+        for (let i = 0; i <= seg.length - len; i++) {
+          const sub = seg.slice(i, i + len);
+          if (sub.includes(SEP)) continue;
+          freq.set(sub, (freq.get(sub) ?? 0) + 1);
+        }
+      }
+    }
+    let bestSub = '';
+    let bestGain = 10;
+    for (const [sub, count] of freq) {
+      if (count < 3) continue;
+      const bLen = Buffer.byteLength(sub, 'utf8');
+      if (bLen <= 2) continue;
+      // Exact non-overlapping count
+      const realCount = cur.split(sub).length - 1;
+      if (realCount < 3) continue;
+      const gain = (bLen - 1) * realCount - (bLen + 2);
+      if (gain > bestGain) { bestGain = gain; bestSub = sub; }
+    }
+    if (!bestSub) break;
+    cur = cur.split(bestSub).join(tok);
+    entries.push(tok + bestSub);
+  }
+  if (entries.length === 0) return { data: raw, dict: '' };
+  const dict = entries.join(SEP);
+  // Build-time mathematical roundtrip proof
+  let check = cur;
+  for (let i = entries.length - 1; i >= 0; i--) check = check.split(entries[i][0]).join(entries[i].slice(1));
+  if (check !== raw) throw new Error('Lossless catalog packer roundtrip mismatch');
+  return { data: cur, dict };
+}
+
 function encodeCompact(reference, values) {
   const refValues = Object.values(reference);
   const compact = values.map((val, i) => (val === refValues[i] ? 0 : val));
@@ -97,17 +156,21 @@ export async function browserCatalogs() {
   }
   for (const [locale, { oasis, host }] of Object.entries(catalogs)) {
     if (locale === 'en' || locale === 'zh-TW') continue;
-    const oasisValues = encodeCompact(catalogs.en.oasis, packValues(catalogs.en.oasis, oasis, locale, 'Oasis'));
-    const hostValues = encodeCompact(catalogs.en.host, packValues(catalogs.en.host, host, locale, 'Host'));
+    const oasisRaw = encodeCompact(catalogs.en.oasis, packValues(catalogs.en.oasis, oasis, locale, 'Oasis'));
+    const hostRaw = encodeCompact(catalogs.en.host, packValues(catalogs.en.host, host, locale, 'Host'));
+    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw) : { data: oasisRaw, dict: '' };
+    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw) : { data: hostRaw, dict: '' };
     const name = locale.toUpperCase().replaceAll('-', '_');
+    const oasisArgs = oasisPacked.dict ? `${JSON.stringify(oasisPacked.data)},${JSON.stringify(oasisPacked.dict)}` : JSON.stringify(oasisPacked.data);
+    const hostArgs = hostPacked.dict ? `${JSON.stringify(hostPacked.data)},${JSON.stringify(hostPacked.dict)}` : JSON.stringify(hostPacked.data);
     modules.set(path.join(dir, locale + '.ts'), [
       "import { expand } from 'oasis:messages';",
       `export { ${name}_HOST } from './host/${locale}.js';`,
-      `export const ${name}_OASIS = /* @__PURE__ */ expand(${JSON.stringify(oasisValues)});`,
+      `export const ${name}_OASIS = /* @__PURE__ */ expand(${oasisArgs});`,
     ].join('\n'));
     modules.set(path.join(dir, 'host', locale + '.ts'), [
       "import { expandHost } from 'oasis:host-messages';",
-      `export const ${name}_HOST = /* @__PURE__ */ expandHost(${JSON.stringify(hostValues)});`,
+      `export const ${name}_HOST = /* @__PURE__ */ expandHost(${hostArgs});`,
     ].join('\n'));
   }
   return {
@@ -118,8 +181,13 @@ export async function browserCatalogs() {
         resolveDir: dir,
         contents: `
           import { EN_OASIS_MESSAGES } from './keys.js';
-          export function fromRef(ref, keys, values) {
-            const arr = typeof values === 'string' ? values.split('\\x1f') : values;
+          export function fromRef(ref, keys, values, dict) {
+            let raw = values;
+            if (typeof raw === 'string' && dict) {
+              const d = dict.split('\\x1f');
+              for (let i = d.length - 1; i >= 0; i--) raw = raw.replaceAll(d[i][0], d[i].slice(1));
+            }
+            const arr = typeof raw === 'string' ? raw.split('\\x1f') : raw;
             const table = {};
             for (let i = 0; i < keys.length; i++) {
               const k = keys[i], v = arr[i];
@@ -128,8 +196,8 @@ export async function browserCatalogs() {
             return Object.freeze(table);
           }
           let keys;
-          export function expand(values) {
-            return fromRef(EN_OASIS_MESSAGES, keys || (keys = Object.keys(EN_OASIS_MESSAGES)), values);
+          export function expand(values, dict) {
+            return fromRef(EN_OASIS_MESSAGES, keys || (keys = Object.keys(EN_OASIS_MESSAGES)), values, dict);
           }
         `,
       }));
@@ -139,8 +207,8 @@ export async function browserCatalogs() {
           import { EN_HOST_MESSAGES } from './host-keys.js';
           import { fromRef } from 'oasis:messages';
           let keys;
-          export function expandHost(values) {
-            return fromRef(EN_HOST_MESSAGES, keys || (keys = Object.keys(EN_HOST_MESSAGES)), values);
+          export function expandHost(values, dict) {
+            return fromRef(EN_HOST_MESSAGES, keys || (keys = Object.keys(EN_HOST_MESSAGES)), values, dict);
           }
         `,
       }));

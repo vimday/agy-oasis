@@ -48,9 +48,9 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(cfg.desktopPet.alwaysOnTop, true);
   });
 
-  it('renders all 4 companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
+  it('renders all 6 companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
     const moods = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
-    assert.deepEqual([...sensory.VECTOR_COMPANION_IDS], ['pup', 'golden', 'rocky', 'joi']);
+    assert.deepEqual([...sensory.VECTOR_COMPANION_IDS], ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']);
     for (const id of sensory.VECTOR_COMPANION_IDS) {
       assert.equal(sensory.isVectorCompanionId(id), true);
       assert.ok(sensory.VECTOR_COMPANION_META[id]?.name);
@@ -69,11 +69,13 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       }
     }
     assert.equal(sensory.isVectorCompanionId('nyx'), false);
+    assert.equal(sensory.resolveCompanionSpeciesId('vector:whale', 'nyx'), 'whale');
     assert.equal(sensory.resolveCompanionSpeciesId('vector:rocky', 'nyx'), 'rocky');
     assert.equal(sensory.resolveCompanionSpeciesId('vector:golden', 'nyx'), 'golden');
     assert.equal(sensory.resolveCompanionSpeciesId('vector:joi', 'nyx'), 'joi');
+    assert.equal(sensory.resolveCompanionSpeciesId('vector:tars', 'nyx'), 'tars');
     assert.equal(sensory.resolveCrownPose('joi', 'hd', 'idle').hidden, true);
-    for (const pid of ['pup', 'golden', 'rocky', 'joi']) {
+    for (const pid of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
       const layers = sensory.renderVectorCompanionPhotoLayers(pid, 'working', true, 1);
       assert.ok(layers.backUri.startsWith('data:image/svg+xml;charset=utf-8,'));
       assert.ok(layers.frontUri.startsWith('data:image/svg+xml;charset=utf-8,'));
@@ -81,16 +83,18 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const bundledArt = petAssetsMod.loadDesktopPetArtUris(path.join(process.cwd(), 'packages/daemon/src'));
     const bundledUrls = petAssetsMod.loadDesktopPetArtUrls(path.join(process.cwd(), 'packages/daemon/src'));
     const bundledPoses = petAssetsMod.loadDesktopPetPoseManifest(path.join(process.cwd(), 'packages/daemon/src'));
-    for (const id of ['pup', 'golden', 'rocky', 'joi']) {
+    for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
       assert.ok(bundledArt[id]?.startsWith('data:image/webp;base64,'), `${id} bundled WebP data URI`);
       const defPose = id === 'joi' ? 'billboard' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
     assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 12);
     assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 12);
-    assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 6);
+    assert.equal(Object.keys(bundledPoses.whale ?? {}).length, 10);
+    assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 9);
     assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 8);
-    // Multi-pose mapping parity across all 4 characters, Moonlab costumes & 7 1:1 BR2049 Joi film personas
+    assert.equal(Object.keys(bundledPoses.tars ?? {}).length, 9);
+    // Multi-pose mapping parity across all 6 characters, skins & 8 BR2049 Joi personas
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', true), 'working_b');
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'reading', 'auto', false), 'reading');
@@ -101,7 +105,21 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionPoseKey('golden', 'idle', 'holiday', false), 'holiday');
     assert.equal(sensory.resolveCompanionPoseKey('golden', 'idle', 'duo', false), 'duo');
     assert.equal(sensory.resolveCompanionPoseKey('golden', 'sleep', 'royal', false), 'sleep');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'auto', false), 'idle');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'complete', 'auto', false), 'happy');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'hoodie', false), 'hoodie');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'r1', false), 'r1');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'plush', false), 'plush');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'sleep', 'plush', false), 'sleep');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'reading', 'auto', false), 'reading');
+    assert.equal(sensory.resolveCompanionPoseKey('rocky', 'waiting', 'auto', false), 'waiting');
+    assert.equal(sensory.resolveCompanionPoseKey('rocky', 'idle', 'xenonite', false), 'xenonite');
+    assert.equal(sensory.resolveCompanionPoseKey('rocky', 'idle', 'eva', false), 'eva');
+    assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'auto', false), 'idle');
+    assert.equal(sensory.resolveCompanionPoseKey('tars', 'waiting', 'auto', false), 'waiting');
+    assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'case', false), 'case');
+    assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'endurance', false), 'endurance');
+    assert.equal(sensory.resolveCompanionPoseKey('tars', 'sleep', 'case', false), 'sleep');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'auto', false), 'billboard');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'royal', false), 'billboard');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'working', 'auto', false), 'rain');
@@ -284,9 +302,19 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       assert.ok(tr.tOasis('oasis.pet.title').length > 0, `${loc} missing oasis.pet.title`);
       assert.ok(tr.tOasis('oasis.pet.pup').length > 0, `${loc} missing oasis.pet.pup`);
       assert.ok(tr.tOasis('oasis.pet.golden').length > 0, `${loc} missing oasis.pet.golden`);
+      assert.ok(tr.tOasis('oasis.pet.whale').length > 0, `${loc} missing oasis.pet.whale`);
       assert.ok(tr.tOasis('oasis.pet.rocky').length > 0, `${loc} missing oasis.pet.rocky`);
       assert.ok(tr.tOasis('oasis.pet.joi').length > 0, `${loc} missing oasis.pet.joi`);
+      assert.ok(tr.tOasis('oasis.pet.tars').length > 0, `${loc} missing oasis.pet.tars`);
     }
+    const rWhale = await run('pet', 'whale', '--style', 'plush', '--json');
+    assert.equal(rWhale.code, 0, rWhale.err);
+    assert.equal(JSON.parse(rWhale.out).desktopPet.character, 'whale');
+    assert.equal(JSON.parse(rWhale.out).desktopPet.style, 'plush');
+    const rTars = await run('pet', 'tars', '--style', 'endurance', '--json');
+    assert.equal(rTars.code, 0, rTars.err);
+    assert.equal(JSON.parse(rTars.out).desktopPet.character, 'tars');
+    assert.equal(JSON.parse(rTars.out).desktopPet.style, 'endurance');
   });
 
   it('hardens bounds, toggle races, respawn resync, subagent isolation, chimes, and vector stage non-mirroring', async (t) => {
@@ -387,13 +415,19 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-visual::after\{display:none\}/);
     assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-sprite\{image-rendering:auto;filter:none\}/);
     const pupChime = sensory.getVectorCompanionChime('pup', false).map((n) => n.midi);
+    const whaleChime = sensory.getVectorCompanionChime('whale', false).map((n) => n.midi);
     const rockyChime = sensory.getVectorCompanionChime('rocky', false).map((n) => n.midi);
     const joiChime = sensory.getVectorCompanionChime('joi', false).map((n) => n.midi);
+    const tarsChime = sensory.getVectorCompanionChime('tars', false).map((n) => n.midi);
     assert.notDeepEqual(pupChime, rockyChime);
     assert.notDeepEqual(rockyChime, joiChime);
+    assert.notDeepEqual(whaleChime, tarsChime);
+    assert.notDeepEqual(whaleChime, pupChime);
     const rockyCombo = sensory.getVectorCompanionChime('rocky', true);
     assert.ok(rockyCombo.length >= 4 && rockyCombo.some((n, i) => i > 0 && n.delayMs === rockyCombo[i - 1].delayMs), 'rocky Eridian dyad chord');
     assert.ok(sensory.getVectorCompanionComboQuip('rocky', 'zh-CN').includes('碰拳'));
+    assert.ok(sensory.getVectorCompanionComboQuip('whale', 'zh-CN').includes('大肥鱼'));
+    assert.ok(sensory.getVectorCompanionComboQuip('tars', 'en').includes('100%'));
     assert.ok(sensory.getVectorCompanionComboQuip('joi', 'en').includes('✦'));
   });
 

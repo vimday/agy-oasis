@@ -142,8 +142,10 @@ enum PetVectorRenderer {
 
         PetFXRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
         switch snap.state.character {
+        case "whale":  drawWhale(in: ctx, snap: snap, isDark: isDark)
         case "rocky":  drawRocky(in: ctx, snap: snap, isDark: isDark)
         case "joi":    drawJoi(in: ctx, snap: snap, isDark: isDark)
+        case "tars":   drawTars(in: ctx, snap: snap, isDark: isDark)
         case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
         default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
         }

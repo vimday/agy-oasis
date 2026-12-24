@@ -7,7 +7,7 @@ import {
 import { useMemo } from 'preact/hooks';
 import type { PetFxParticle } from './pet-living-fx.js';
 
-const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', rocky: '◆', joi: '✦' };
+const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈' };
 
 export interface PetSpecimenVisualProps {
   id: VectorCompanionId;

@@ -38,11 +38,16 @@ struct PetPhysicsStepResult {
     var settledOrigin: CGPoint? = nil
     var impactSide: Int = 0         // -1 left wall, 1 right wall, 2 floor, 3 ceiling
     var caughtTreat = false
+    var emitTrail = false
+    var caughtCursor = false
+    var chaseEnded = false
 }
 
 enum PetPhysicsQuips {
     static func pickup(_ char: String, zh: Bool) -> String {
         switch char {
+        case "whale":  return zh ? "啊呀被捞起来啦！🫧" : "Scooped out of the sea! 🫧"
+        case "tars":   return zh ? "抓举高度正常，库珀。◈" : "Lift altitude nominal, Cooper. ◈"
         case "joi":    return zh ? "投影盘随行中 ✦" : "Emanator tether active. ✦"
         case "rocky":  return zh ? "失重状态！太棒了！" : "Zero-G! Amaze!"
         case "golden": return zh ? "飞高高啦！抱紧我～" : "Airborne buddy!"
@@ -52,6 +57,8 @@ enum PetPhysicsQuips {
 
     static func dizzy(_ char: String, zh: Bool) -> String {
         switch char {
+        case "whale":  return zh ? "漩涡里转晕啦～吐泡泡…" : "Whirlpool dizzy… bubbles!"
+        case "tars":   return zh ? "离心机超速！幽默度 10%…" : "Centrifuge overload! Dizzy…"
         case "joi":    return zh ? "全息相位旋转中… ✦" : "Emanator phase spinning… ✦"
         case "rocky":  return zh ? "旋转！一点也不绝妙！" : "Spin! Not amaze!"
         case "golden": return zh ? "哎呀晃晕啦～转圈圈…" : "Whoa, dizzy tail spin!"
@@ -61,6 +68,8 @@ enum PetPhysicsQuips {
 
     static func rub(_ char: String, zh: Bool) -> String {
         switch char {
+        case "whale":  return zh ? "摸摸鲸鱼鳍～开心冒泡！🫧" : "Patting the fin~ bubbly purr! 🫧"
+        case "tars":   return zh ? "钛金外壳抛光完成。◈" : "Titanium chassis polish nominal. ◈"
         case "joi":    return zh ? "触感模拟…好温暖。✦" : "Tactile sync… so warm. ✦"
         case "rocky":  return zh ? "声波共振好舒服！♪" : "Resonance feels amaze! ♪"
         case "golden": return zh ? "耳朵要融化啦～★" : "Melting from ear rubs~ ★"
@@ -70,6 +79,8 @@ enum PetPhysicsQuips {
 
     static func treat(_ char: String, zh: Bool) -> String {
         switch char {
+        case "whale":  return zh ? "啊呜！香喷喷白米饭！🍚" : "Yum! Steaming white rice! 🍚"
+        case "tars":   return zh ? "幽默度 → 100%！*闪灯* ◈" : "Humor → 100%! *cue light* ◈"
         case "joi":    return zh ? "捕获光棱脉冲！✦" : "Captured light prism! ✦"
         case "rocky":  return zh ? "绝妙的能量块！♪" : "Amaze energy snack! ♪"
         case "golden": return zh ? "稳稳接住小零食！★" : "Nice catch! Yum! ★"
@@ -79,10 +90,45 @@ enum PetPhysicsQuips {
 
     static func spin(_ char: String, zh: Bool) -> String {
         switch char {
+        case "whale":  return zh ? "360° 蓝鲸跃浪旋舞！🫧" : "360° tidal whale breach! 🫧"
+        case "tars":   return zh ? "永恒号风车全速旋转！◈" : "Endurance pinwheel engaged! ◈"
         case "joi":    return zh ? "全息 360° 折射！✦" : "360° hologram refraction! ✦"
         case "rocky":  return zh ? "厄里迪亚旋转舞！♬" : "Eridian spin dance! ♬"
         case "golden": return zh ? "看我原地转圈圈！★" : "Watch me spin! ★"
         default:       return zh ? "转圈圈开心起飞！♥" : "Happy spinny zoomies! ♥"
+        }
+    }
+
+    static func stroll(_ char: String, zh: Bool) -> String {
+        switch char {
+        case "whale":  return zh ? "碧海巡游出发啦～ 🫧" : "Buoyant desktop swim~ 🫧"
+        case "tars":   return zh ? "风车巡逻模式开启。◈" : "Pinwheel patrol engaged. ◈"
+        case "joi":    return zh ? "踏着微光漫步屏幕旁 ✦" : "Gliding across neon light~ ✦"
+        case "rocky":  return zh ? "五爪巡检边界！笃笃！" : "Five-claw perimeter patrol! ♪"
+        case "golden": return zh ? "悠闲散个步巡逻一下～🐾" : "Happy golden patrol~ 🐾"
+        default:       return zh ? "桌面巡逻小碎步出发！🐾" : "Trotting around the desk! 🐾"
+        }
+    }
+
+    static func chase(_ char: String, zh: Bool) -> String {
+        switch char {
+        case "whale":  return zh ? "大肥鱼甩尾追光标来啦！🫧" : "Whale chase! Try to dodge! 🫧"
+        case "tars":   return zh ? "锁定光标拦截向量！◈" : "Cursor intercept vector locked! ◈"
+        case "joi":    return zh ? "追寻你的指尖微光… ✦" : "Following your cursor glow… ✦"
+        case "rocky":  return zh ? "锁定光标轨道！太棒了！" : "Tracking cursor orbit! Amaze!"
+        case "golden": return zh ? "追逐小游戏开启！跑起来！" : "Playful cursor chase! Go! ★"
+        default:       return zh ? "追逐模式！看小白抓你！🐾" : "Chase mode! Catch that cursor! 🐾"
+        }
+    }
+
+    static func chaseCatch(_ char: String, zh: Bool) -> String {
+        switch char {
+        case "whale":  return zh ? "抓到啦！奖励一碗白米饭 🍚" : "Caught it! Rice bowl please! 🍚"
+        case "tars":   return zh ? "光标对接完成！完美！◈" : "Cursor docking complete! ◈"
+        case "joi":    return zh ? "稳稳落在你指尖旁 ✦" : "Right beside your hand. ✦"
+        case "rocky":  return zh ? "截获成功！碰个拳！♪" : "Intercepted! Fist my bump! ♪"
+        case "golden": return zh ? "稳稳追上你的光标啦！★" : "Tag! Caught your cursor! ★"
+        default:       return zh ? "抓到鼠标啦！好耶！♥" : "Gotcha! Tag, you're it! ♥"
         }
     }
 }
@@ -129,12 +175,22 @@ struct PetPhysicsState {
     private var lastRubBurstAt: CFAbsoluteTime = 0
     private var lastRubParticleAt: CFAbsoluteTime = 0
 
-    // Quick play animations
+    // Quick play animations & bounded playful locomotion (0.0% idle CPU upon settle)
     private var spinStartedAt: CFAbsoluteTime = 0
     private var spinDuration: CFAbsoluteTime = 0
     private var treatStartedAt: CFAbsoluteTime = 0
     private var treatDuration: CFAbsoluteTime = 0
     private var treatCaught = false
+    private(set) var isStrolling = false
+    private var strollStartedAt: CFAbsoluteTime = 0
+    private var strollUntil: CFAbsoluteTime = 0
+    private var strollDir: Double = -1.0
+    private var lastStrollTrailAt: CFAbsoluteTime = 0
+    private(set) var isChasing = false
+    private var chaseUntil: CFAbsoluteTime = 0
+    private var chaseVx: Double = 0
+    private var chaseVy: Double = 0
+    private var bongoUntil: CFAbsoluteTime = 0
 
     mutating func reset() {
         isDragging = false; dragSamples.removeAll(); dragVx = 0
@@ -143,6 +199,9 @@ struct PetPhysicsState {
         isFlinging = false; flingVx = 0; flingVy = 0
         rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
+        isStrolling = false; strollUntil = 0
+        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+        bongoUntil = 0
     }
 
     mutating func clearHover() {
@@ -150,8 +209,8 @@ struct PetPhysicsState {
     }
 
     func isActive(now: CFAbsoluteTime) -> Bool {
-        if isDragging || isFlinging { return true }
-        if now < dizzyUntil { return true }
+        if isDragging || isFlinging || isStrolling || isChasing { return true }
+        if now < dizzyUntil || now < bongoUntil { return true }
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
         if rubReversals >= 2 && (now - lastRubAt) < 0.48 { return true }
@@ -164,6 +223,8 @@ struct PetPhysicsState {
     mutating func beginDrag(pointer: CGPoint, now: CFAbsoluteTime) -> Bool {
         isDragging = true
         isFlinging = false; flingVx = 0; flingVy = 0
+        isStrolling = false; strollUntil = 0
+        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
         dragSamples = [DragSample(x: Double(pointer.x), y: Double(pointer.y), t: now)]
         dragVx = 0
         lastShakeX = Double(pointer.x); lastShakeDir = 0; reversalTimes.removeAll()
@@ -293,6 +354,38 @@ struct PetPhysicsState {
         treatCaught = false
     }
 
+    mutating func triggerBongoImpulse(now: CFAbsoluteTime) {
+        guard !isDragging && !isFlinging else { return }
+        bongoUntil = max(bongoUntil, now + 0.28)
+        squashVel = max(squashVel, 2.8)
+    }
+
+    mutating func triggerStroll(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
+        isFlinging = false; flingVx = 0; flingVy = 0
+        isChasing = false; chaseUntil = 0
+        panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
+        let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
+        strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
+        strollStartedAt = now
+        strollUntil = now + 3.8
+        lastStrollTrailAt = now
+        isStrolling = true
+    }
+
+    mutating func triggerChase(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
+        isFlinging = false; flingVx = 0; flingVy = 0
+        isStrolling = false; strollUntil = 0
+        panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
+        chaseVx = 0; chaseVy = 0
+        chaseUntil = now + 5.5
+        lastStrollTrailAt = now
+        isChasing = true
+    }
+
+    mutating func cancelChase() {
+        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+    }
+
     mutating func tick(dt: Double, now: CFAbsoluteTime, character: String) -> PetPhysicsStepResult {
         var result = PetPhysicsStepResult()
         let subSteps = 2
@@ -362,6 +455,70 @@ struct PetPhysicsState {
             }
         }
 
+        // Bounded Desktop Stroll (3.8s, zero idle CPU after settle)
+        if isStrolling {
+            let speed: Double = {
+                switch character {
+                case "pup": return 132.0
+                case "tars": return 124.0
+                case "golden": return 116.0
+                case "whale": return 112.0
+                case "joi": return 104.0
+                default: return 96.0
+                }
+            }()
+            panelX += strollDir * speed * min(0.05, max(0.004, dt))
+            let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
+            let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
+            if panelX <= minX { panelX = minX; strollDir = 1.0; squashVel += 3.0 }
+            else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashVel += 3.0 }
+            if (now - lastStrollTrailAt) >= 0.28 { lastStrollTrailAt = now; result.emitTrail = true }
+            if now >= strollUntil {
+                isStrolling = false; strollUntil = 0
+                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
+                result.settledOrigin = snapped
+            } else {
+                result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+            }
+        }
+
+        // Bounded Playful Cursor Chase (5.5s max; samples mouseLocation strictly inside active tick)
+        if isChasing {
+            let stepDt = min(0.05, max(0.004, dt))
+            let mouse = NSEvent.mouseLocation
+            let cx = panelX + Double(panelSize.width) * 0.5
+            let cy = panelY + Double(panelSize.height) * 0.35
+            let dxM = Double(mouse.x) - cx
+            let dyM = Double(mouse.y) - cy
+            let dist = hypot(dxM, dyM)
+            if dist <= 48.0 {
+                isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+                squashVel += 5.2
+                result.caughtCursor = true
+                result.chaseEnded = true
+                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
+                result.settledOrigin = snapped
+            } else if now >= chaseUntil {
+                isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+                result.chaseEnded = true
+                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
+                result.settledOrigin = snapped
+            } else {
+                let desiredSpeed = min(380.0, max(120.0, dist * 1.45))
+                let tx = (dxM / dist) * desiredSpeed
+                let ty = (dyM / dist) * desiredSpeed
+                let blend = 1.0 - exp(-stepDt * 6.5)
+                chaseVx += (tx - chaseVx) * blend
+                chaseVy += (ty - chaseVy) * blend
+                panelX += chaseVx * stepDt
+                panelY += chaseVy * stepDt
+                let bounded = OasisDesktopPetPanel.boundDuringDrag(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: mouse)
+                panelX = Double(bounded.x); panelY = Double(bounded.y)
+                if (now - lastStrollTrailAt) >= 0.24 { lastStrollTrailAt = now; result.emitTrail = true }
+                result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+            }
+        }
+
         // Treat leap catch beat
         if treatDuration > 0 && !treatCaught && now >= treatStartedAt + treatDuration * 0.66 {
             treatCaught = true
@@ -375,7 +532,7 @@ struct PetPhysicsState {
         return result
     }
 
-    func pose(now: CFAbsoluteTime, phase: Double) -> PetPhysicsPose {
+    func pose(now: CFAbsoluteTime, phase: Double, character: String = "pup") -> PetPhysicsPose {
         var out = PetPhysicsPose()
         out.isDragging = isDragging
         out.isAirborne = isFlinging
@@ -390,6 +547,40 @@ struct PetPhysicsState {
         if isFlinging {
             angle += max(-0.28, min(0.28, flingVx * 0.00018))
             sy = max(0.84, min(1.18, sy + min(0.14, abs(flingVy) / 4200.0)))
+        }
+        // Character-authentic Stroll gait
+        if isStrolling {
+            let elapsed = max(0.0, now - strollStartedAt)
+            switch character {
+            case "whale":
+                dy -= sin(elapsed * 4.8) * 3.4
+                angle += cos(elapsed * 4.8) * 0.06 + strollDir * 0.04
+            case "tars":
+                // Interstellar Endurance pinwheel rolling step
+                out.isSpinning = true
+                angle += strollDir * elapsed * 4.6
+                dy -= abs(sin(elapsed * 4.6)) * 2.2
+            case "joi":
+                dy -= 2.2 + sin(elapsed * 3.6) * 1.1
+                angle += strollDir * 0.06
+            case "rocky":
+                dy -= abs(sin(elapsed * 11.0)) * 2.4
+                angle += sin(elapsed * 11.0) * 0.075
+            default:
+                let freq = character == "pup" ? 10.5 : 8.2
+                dy -= abs(sin(elapsed * freq)) * (character == "pup" ? 3.2 : 4.2)
+                angle += sin(elapsed * freq) * 0.065
+            }
+        }
+        // Playful Cursor Chase lean
+        if isChasing {
+            angle += max(-0.22, min(0.22, chaseVx * 0.00055))
+            dy -= abs(sin(phase * 10.0)) * (character == "joi" ? 1.8 : 3.2)
+        }
+        // Push-driven Bongo rhythm bounce
+        if now < bongoUntil {
+            let rem = max(0.0, (bongoUntil - now) / 0.28)
+            dy -= sin(rem * Double.pi) * 2.4
         }
         // Dizzy spiral wobble
         if now < dizzyUntil {
@@ -529,6 +720,17 @@ extension OasisDesktopPetPanel {
             showInteractiveQuip(PetPhysicsQuips.treat(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
             emitPetAction(["action": "poke", "combo": true, "streak": 3])
         }
+        if step.emitTrail {
+            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 44.0, count: 1, prism: false, now: now)
+        }
+        if step.caughtCursor {
+            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 7, prism: true, now: now)
+            showInteractiveQuip(PetPhysicsQuips.chaseCatch(state.character, zh: state.isChinese), duration: 2.6, mood: "happy")
+            emitPetAction(["action": "poke", "combo": true, "streak": 6])
+        }
+        if step.chaseEnded {
+            setPanelIgnoresMouseEvents(false)
+        }
         if let settled = step.settledOrigin {
             setPanelOriginForPhysics(settled)
             persistDragOrigin(settled)
@@ -539,6 +741,10 @@ extension OasisDesktopPetPanel {
         guard state.effectiveVisible else { return }
         let now = CFAbsoluteTimeGetCurrent()
         cancelMorphShowItems()
+        if actionId != "chase" && physicsState.isChasing {
+            physicsState.cancelChase()
+            setPanelIgnoresMouseEvents(false)
+        }
         switch actionId {
         case "toss_treat":
             physicsState.triggerTossTreat(now: now)
@@ -551,10 +757,61 @@ extension OasisDesktopPetPanel {
             emitPetAction(["action": "poke", "combo": false, "streak": 2])
             renderCurrentFrame()
             reconcileTimers()
+        case "stroll":
+            if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
+                physicsState.triggerStroll(origin: origin, size: size, now: now)
+                fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 42.0, count: 3, prism: false, now: now)
+                showInteractiveQuip(PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: 2.4, mood: "working")
+                renderCurrentFrame()
+                reconcileTimers()
+            }
+        case "chase":
+            if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
+                setPanelIgnoresMouseEvents(true)
+                physicsState.triggerChase(origin: origin, size: size, now: now)
+                fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 28.0, count: 4, prism: true, now: now)
+                showInteractiveQuip(PetPhysicsQuips.chase(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
+                renderCurrentFrame()
+                reconcileTimers()
+            }
+        case "signature_trick":
+            switch state.character {
+            case "joi":
+                handleQuickPlay("hologram_morph")
+            case "tars":
+                physicsState.triggerSpin(now: now)
+                fxState.spawnImpactBurst(character: "tars", originX: 32.0, originY: 24.0, count: 6, prism: true, now: now)
+                showInteractiveQuip(PetPhysicsQuips.treat("tars", zh: state.isChinese), duration: 2.6, mood: "happy")
+                emitPetAction(["action": "poke", "combo": true, "streak": 6])
+                renderCurrentFrame(); reconcileTimers()
+            case "whale":
+                physicsState.triggerSpin(now: now)
+                physicsState.triggerTossTreat(now: now)
+                fxState.spawnImpactBurst(character: "whale", originX: 32.0, originY: 24.0, count: 7, prism: true, now: now)
+                showInteractiveQuip(PetPhysicsQuips.treat("whale", zh: state.isChinese), duration: 2.6, mood: "happy")
+                emitPetAction(["action": "poke", "combo": true, "streak": 6])
+                renderCurrentFrame(); reconcileTimers()
+            case "rocky":
+                physicsState.triggerSpin(now: now)
+                fxState.spawnImpactBurst(character: "rocky", originX: 32.0, originY: 24.0, count: 6, prism: true, now: now)
+                showInteractiveQuip(PetQuipBook.comboQuip(character: "rocky", isChinese: state.isChinese), duration: 2.6, mood: "happy")
+                emitPetAction(["action": "poke", "combo": true, "streak": 6])
+                renderCurrentFrame(); reconcileTimers()
+            default:
+                physicsState.triggerTossTreat(now: now)
+                fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 5, prism: true, now: now)
+                renderCurrentFrame(); reconcileTimers()
+            }
         case "hologram_morph":
-            let pool: [String] = state.character == "joi"
-                ? ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"]
-                : (state.character == "rocky" ? [] : ["royal", "knight", "holiday", "duo"])
+            let pool: [String] = {
+                switch state.character {
+                case "joi":   return ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"]
+                case "whale": return ["sailor", "hoodie", "r1", "plush"]
+                case "rocky": return ["basalt", "xenonite", "eva"]
+                case "tars":  return ["tars", "case", "endurance"]
+                default:      return ["royal", "knight", "holiday", "duo"]
+                }
+            }()
             guard !pool.isEmpty else { handleQuickPlay("spin_flourish"); return }
             let epoch = morphShowEpoch
             let origStyle = state.style

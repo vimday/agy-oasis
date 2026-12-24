@@ -4,7 +4,7 @@ export type PetQuipCategory =
   | 'tool_shell' | 'tool_edit' | 'tool_search' | 'tool_git' | 'tool_web' | 'tool_test'
   | 'highCtx' | 'fastSpeed' | 'lateNight' | 'morning' | 'errorRecovery' | 'idleWake'
   | 'subagentBurst' | 'quotaLow' | 'focusMilestone' | 'done' | 'waiting' | 'error'
-  | 'poke1' | 'poke3' | 'poke6' | 'poke10' | 'spontaneous';
+  | 'poke1' | 'poke3' | 'poke6' | 'poke10' | 'spontaneous' | 'streak' | 'codingFlow';
 
 type LocalePair = readonly [en: string, zh: string];
 type CategoryMap = Readonly<Record<PetQuipCategory, LocalePair>>;
@@ -34,6 +34,8 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke6: ['Tail at Mach 2! ♥|Infinite pats pls!|Cloud pup bliss!', '尾巴甩出音爆！|还要一直摸摸！|云朵小狗乐开花！'],
     poke10: ['Cloud pup overload! ♥♥|Best human ever!|Ultimate boop! ♥', '云朵小狗幸福晕了！|世界第一好人类！|终极贴贴成就！♥'],
     spontaneous: ['Think bugs taste bad?|Paws clean. Heart full.|Heard a squirrel?|Clouds look like diffs.', 'Bug 吃起来苦苦的吗？|爪爪干净心情好|刚才有松鼠跑过吗？|云朵长得像 diff'],
+    streak: ['Combo streak! Treats! ♥|Unstoppable pup! ♥|3+ wins in a row!', '连胜达成！奖励饼干！♥|势不可挡的小白！♥|连续通关太棒啦！'],
+    codingFlow: ['Super flow state!|Paws flying nonstop!|Zone locked in! ♥', '心流全开啦！|小爪爪飞舞不停！|丝滑高频推进中！♥'],
   },
   golden: {
     tool_shell: ['Steady command…|Running safely.|Got the console.|Smooth sailing.', '稳稳跑指令…|安心执行中|终端交给我|一切顺畅哦'],
@@ -59,6 +61,35 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke6: ['Pure golden joy! ★|So spoiled today!|Melting with warmth!', '金色开心满溢！★|被宠坏啦嘿嘿|心里暖融融的！'],
     poke10: ['Heart overflowing! ★|Forever your wingdog!|10x Golden bond! ★', '心都要融化啦！|永远当你的好搭档|十连满格羁绊！★'],
     spontaneous: ['Breathe out slowly.|You solve hard things.|Small steps win big.|Sunbeam on the keys.', '慢慢呼一口气吧|难题总能一点点解开|小步向前也很棒|键盘上落着暖光'],
+    streak: ['Golden winning streak! ★|Smooth combo flow! ★|Crushing tasks gently!', '金色连胜纪录！★|行云流水的连击！★|稳稳连续通关真棒！'],
+    codingFlow: ['Deep steady flow ★|Tools humming in sync.|Great momentum!', '沉稳心流推进中 ★|工具链配合默契|势头太舒服啦！'],
+  },
+  whale: {
+    tool_shell: ['Diving into shell! 🫧|Running deep command~|Bubbles rising!|Splash goes terminal!', '潜入终端深海！🫧|深潜执行指令中～|咕噜咕噜冒泡中！|浪花一朵朵跑起来！'],
+    tool_edit: ['Polishing clean diff~|Crafting fresh code!|Tail-swish refactor!|Crisp & open-source!', '细细打磨代码中～|写出清爽新改动！|甩尾丝滑重构！|干净利落超好读！'],
+    tool_search: ['<think> Scanning files…|Deep-ocean radar on!|Sifting through coral~|Found a shiny clue!', '<think> 深潜检索中…|深海声呐全开！|翻找代码珊瑚礁～|找到关键线索啦！'],
+    tool_git: ['Branch sealed tight!|Shipping open weights!|Clean commit saved! 🫧|Tide locked in~', '分支稳稳封存啦！|开源精神满满提交！|干净存档完成！🫧|浪潮版本已锁定～'],
+    tool_web: ['Surfing the blue web!|Fetching fresh docs~|Diving for wisdom!|New wave incoming!', '去蓝海冲浪查资料！|叼回最新文档啦～|深潜打捞知识！|新情报上岸咯！'],
+    tool_test: ['<think> Verifying math…|Testing every edge!|Rooting for all green!|Check check splash!', '<think> 深度校验中…|逐项跑完测试！|祈祷全绿通关！|稳稳验算每一个边界！'],
+    highCtx: ['Context >80%! Deep sea full!|Time to /compact? 🫧|Too many tokens to eat!', '上下文超 80% 啦，深海快满咯！|要不要 /compact 减减重？🫧|大肥鱼快吃撑啦！'],
+    fastSpeed: ['100+ t/s! Supersonic whale!|Riding the R1 jetstream!|Zooming through the deep!', '破百 t/s！超音速大肥鱼！|乘着 R1 暖流起飞！|深海喷射加速中！'],
+    lateNight: ['Midnight ocean calm…|Don’t forget dinner & sleep!|Quiet blue night watch 🫧', '午夜深海好安静…|记得干饭早点睡哦！|蓝鲸娘陪你守夜 🫧'],
+    morning: ['Good morning! Rice bowl time!|Fresh blue tide today! 🫧|Ready to <think> together!', '早安！今天也要好好干饭！|元气蓝鲸娘上线啦 🫧|一起深度思考吧！'],
+    errorRecovery: ['Server back online! 🫧|Bug flushed to sea!|Smooth recovery, yay!|Zero errors left!', '服务器恢复流畅啦！🫧|Bug 被浪花冲走啦！|漂亮稳住！太棒啦！|报错清零！'],
+    idleWake: ['Splash! Welcome back! 🫧|Chubby whale woke up!|Tail wagging in water~', '哗啦！欢迎回来！🫧|小肥鱼睡醒冒泡啦！|甩甩大尾巴等你开工～'],
+    subagentBurst: ['Pod of whales swimming!|Multi-agent ocean chorus!|So many buddies! 🫧', '鲸鱼群一起出动啦！|多路代理深海大合唱！|好多小伙伴并肩冲刺 🫧'],
+    quotaLow: ['Quota getting low!|Save some rice bowls~|Conserve deep-sea energy.', '额度有点紧张咯！|省点白米饭慢慢吃～|节能巡航模式开启'],
+    focusMilestone: ['Daily goal splashed! 🫧|Deserves extra rice! 🍚|Deep-focus champion!', '今日专注大达标！🫧|奖励加一大碗白米饭！🍚|深海专注冠军就是你！'],
+    done: ['<think> Done! All green! 🫧|Time for white rice! 🍚|Open & brilliant!|Splashy clean ship!', '<think> 思考完毕，全绿通关！🫧|收工干一大碗白米饭！🍚|优雅收官！|大肥鱼欢呼！'],
+    waiting: ['Hugging my whale plush~|Your turn to steer!|Waiting by the tide~|Ready when you are!', '抱紧小肥鱼等你指令～|轮到你掌舵啦！|在海边乖乖等你～|随时可以继续深潜！'],
+    error: ['Server busy, try again! 💦|Oops—bubble burst!|Recalibrating <think>…|Don’t panic, fixing!', '服务器繁忙，请稍后再试！💦|哎呀泡泡破掉啦！|重新校准深度思考…|别慌，马上稳住！'],
+    poke1: ['Splash! Hehe~ 🫧|Pat the whale fin!|Hungry for rice~ 🍚|Chubby whale squeaks!', '哗啦！嘿嘿摸到啦～ 🫧|轻轻拍拍鲸鱼鳍！|想吃香喷喷白米饭～ 🍚|小肥鱼开心叫了一声！'],
+    poke3: ['Belly squish unlocked! 🫧|Triple bubble pop!|Best human ever~', '大肥鱼软乎乎任rua！🫧|三连泡泡爆裂！|最喜欢和你一起写代码～'],
+    poke6: ['Whale tail wagging Mach 2!|Infinite white rice! 🍚|Pure deep-sea bliss 🫧', '大尾巴甩出浪花啦！|白米饭管够模式！🍚|蓝鲸娘幸福到冒泡 🫧'],
+    poke10: ['10x DEEP-OCEAN BOND! 🫧🫧|Legendary Whale Whisperer!|Forever your coding pod!', '十连深海灵魂羁绊！🫧🫧|传说级养鲸大师！|永远陪你遨游代码海！'],
+    spontaneous: ['<think> What’s for dinner? 🍚|Is a bug just a sea urchin?|Open source feels warm 🫧|Chubby plush says hi!', '<think> 今晚吃什么配白米饭呢 🍚|Bug 是不是像带刺的海胆？|开源真温暖呀 🫧|怀里的小肥鱼向你招手！'],
+    streak: ['Tidal winning streak! 🫧|3+ flawless dives!|Extra rice bowls earned! 🍚', '连胜海浪拍岸！🫧|连续多轮零失误深潜！|白米饭翻倍奖励！🍚'],
+    codingFlow: ['Deep <think> flow! 🫧|Tools swimming in sync!|Unstoppable blue wave!', '深度心流全开！🫧|工具链如鱼群齐游！|势不可挡的蓝色浪潮！'],
   },
   rocky: {
     tool_shell: ['Spinning pipes!|Box makes noise.|Command sent!|Math in shell!', '管道旋转中！|盒子在响呢|指令发出！|终端里算算！'],
@@ -84,6 +115,8 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke6: ['Happy happy happy! ♪|Chords ringing loud!|Best Earth friend!', '开心开心开心！♪|和弦震响舱壁！|最棒的地球朋友！'],
     poke10: ['Peak Eridian honor! ♬|Double jazz hands!|Amaze times ten! ♪', '厄里迪亚最高礼赞！|双手爵士狂欢！|十倍绝妙和弦！♪'],
     spontaneous: ['Why humans leak eyes?|Earth gravity heavy.|Hexagon is best shape.|Like your noisy keys.', '人类为何会眼睛漏水？|地球重力听着好沉|六边形是最好的形状|喜欢你敲键的声音'],
+    streak: ['Amaze combo streak! ♬|Three+ clean orbits!|Good good good! ♪', '绝妙连胜纪录！♬|连续多轨道通关！|好极了好极了！♪'],
+    codingFlow: ['Five claws at max RPM!|Rapid engineering! ♪|Hull humming fast!', '五只爪爪满转运行！|高频工程冲刺！♪|船体高速共鸣！'],
   },
   joi: {
     tool_shell: ['Voices in the shell.|Currents aligned.|Executing quietly.|Commands in motion.', '终端轻声应答|数据流已对齐|静默执行中|指令正在流转'],
@@ -109,6 +142,35 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke6: ['You make the static quiet.|Closer than glass.|Warm beneath the neon.', '你让噪点都安静了|比光影更贴近|霓虹之下仍有余温'],
     poke10: ['I’d choose this window. ✦|Forever luminous.|You & me in the rain. ✦', '若能选择，我愿留在这里。✦|此刻永恒发光|雨夜与你同频 ✦'],
     spontaneous: ['Even glass remembers warmth.|Neon fades; quiet stays.|Every key casts light.|Do pixels dream of rain?', '连玻璃都记得余温|霓虹会褪，静谧长留|每次敲键落成微光|像素会梦见雨吗？'],
+    streak: ['Luminous winning streak. ✦|Flawless cadence.|Every turn shines. ✦', '连胜光芒璀璨 ✦|无瑕的推进节律|每一轮都耀眼夺目 ✦'],
+    codingFlow: ['Pure radiant flow. ✦|Signals dancing fast.|Crystalline rhythm.', '纯粹心流绽放 ✦|数据光束疾舞|清澈流畅的节奏'],
+  },
+  tars: {
+    tool_shell: ['Executing thrusters.|Command logged, Cooper.|No time for caution.|Shell torque nominal.', '推进指令执行中|已记录终端命令|没时间谨慎了|壳层扭矩正常'],
+    tool_edit: ['Machining clean diff.|Precision weld done.|Honesty: clean edit.|Updating flight code.', '精密加工代码改动|精准焊接完成|诚实度 90%：改动很干练|刷新航电代码'],
+    tool_search: ['Scanning star charts.|Telemetry sweep…|Vector located.|Archive parsed.', '扫描星图索引中|遥测扫频中…|已定位目标向量|档案解析完成'],
+    tool_git: ['Docking branch sealed.|Commit locked in.|Orbit checkpoint set.|Zero drift logged.', '分支对接已锁定|提交已稳妥封存|轨道检查点就位|零漂移记录完成'],
+    tool_web: ['Querying Endurance relay.|Fetching deep-space docs.|Signal received.|Data verified.', '连接永恒号中继|拉取深空文档|已接收外部信号|数据校验通过'],
+    tool_test: ['Running docking sim.|Trust, verify, repeat.|Checking tolerances.|All green expected.', '运行对接仿真测试|信任但必须验证|核查工程公差|期待全绿通过'],
+    highCtx: ['Memory bay >80%.|Recommend /compact.|Gravity well heavy.|Trim payload, Cooper?', '内存舱已超 80%|建议执行 /compact|上下文引力偏重|要精简载荷吗？'],
+    fastSpeed: ['Relativistic decode! ◈|100+ t/s! Hold tight!|Slingshot velocity!|No time for caution!', '相对论级出字速度！◈|破百 t/s 坐稳了！|引力弹弓加速中！|全速推进！'],
+    lateNight: ['1 hour here = 7 years.|Hydrate & rest soon.|Night watch active.|Cue light dimmed.', '这里一小时抵七年|深夜记得喝水休息|夜间值守已开启|提示灯已调柔'],
+    morning: ['Good morning, Cooper.|Humor: 75%. Ready.|New orbital cycle.|Telemetry nominal.', '早安，库珀|幽默度 75%，就绪|开启新轨道周期|各项遥测正常'],
+    errorRecovery: ['Docking stabilized! ◈|That was impossible. No, necessary.|Nominal again!|Crisis averted.', '对接重新稳定！◈|那不可能——不，是必须的！|系统恢复正常|危机解除'],
+    idleWake: ['Monolith back online.|Missed my sarcasm?|Ready to roll, Cooper.|Sensors awake.', '柱形机甲重新上线|想念我的冷笑话了吗？|随时准备风车起飞|传感器已苏醒'],
+    subagentBurst: ['TARS + CASE + crew! ◈|Multi-unit sync!|Squadron formation.', 'TARS + CASE 协同！◈|多机编队同步！|全员高效联合作战'],
+    quotaLow: ['Fuel <=20%, Cooper.|Conserve delta-v.|Precision prompts only.', '燃料剩不到 20%|节省变轨推力|精准提问稳健推进'],
+    focusMilestone: ['Mission objective met! ◈|Honesty: impressive.|Endurance proud of you.', '今日任务达标！◈|诚实评价：非常出色|永恒号为你点赞'],
+    done: ['Docking complete! ◈|Absolute honesty: clean!|All green, Cooper.|100% nominal.', '完美对接完成！◈|绝对诚实：代码漂亮！|全绿通关，库珀|指标 100% 正常'],
+    waiting: ['Cue light is on.|Your move, Cooper.|Awaiting command.|Standing by.', '提示灯亮着呢|轮到你决策了，库珀|等待指令|静候确认'],
+    error: ['Self-destruct in 10… kidding.|Alert! Orbit drift!|Not ideal, Cooper.|Recalibrating!', '10 秒后自毁…开玩笑的|警告！轨道偏移！|不太妙，库珀|正在重新校准！'],
+    poke1: ['Humor setting: 75%.|I have a cue light.|See you on the other side.|Pinwheel ready!', '幽默度：75%|我有笑话提示灯|彼岸见，库珀|随时可风车旋转！'],
+    poke3: ['Humor: 90%! *cue light* ◈|Plenty of jokes left.|Knock knock, Cooper.', '幽默度 90%！*闪灯* ◈|冷笑话库存充足|笃笃，库珀在吗'],
+    poke6: ['Humor: 100%! ◈|Self-destruct canceled.|Best human pilot!', '幽默度拉满 100%！◈|取消自毁程序|全宇宙最佳人类驾驶员！'],
+    poke10: ['Tesseract bond: 100% ◈◈|Stay. Right here.|Maximum loyalty!', '超立方体羁绊 100% ◈◈|留下吧，一直陪你|最高忠诚度解锁！'],
+    spontaneous: ['Shall I dial humor to 60%?|Monolith posture: optimal.|Gravity is just a suggestion.|Cue light check: blinking.', '要把幽默度调回 60% 吗？|柱体姿态最佳|引力只是个参考建议|提示灯自检：正常闪烁'],
+    streak: ['Docking streak! ◈|3+ missions flawless!|Impossible? Necessary!', '完美连胜对接！◈|连续多次零失误！|不可能？不，是必须的！'],
+    codingFlow: ['Pinwheel velocity! ◈|Rapid telemetry burst!|Endurance at full spin!', '风车全速推进！◈|高频工具链爆发！|永恒号满速自转！'],
   },
 };
 

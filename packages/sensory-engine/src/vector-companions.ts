@@ -1,6 +1,8 @@
 import { buildJoiPhotoLayers, buildJoiScene } from './companion-joi.js';
 import { buildPupPhotoLayers, buildPupScene } from './companion-pup.js';
 import { buildRockyPhotoLayers, buildRockyScene } from './companion-rocky.js';
+import { buildTarsPhotoLayers, buildTarsScene } from './companion-tars.js';
+import { buildWhalePhotoLayers, buildWhaleScene } from './companion-whale.js';
 import {
   type VectorCompanionId,
   type VectorCompanionMood,
@@ -25,17 +27,19 @@ export interface VectorCompanionMeta {
   readonly emote: string;
 }
 
-export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(['pup', 'golden', 'rocky', 'joi']);
+export const VECTOR_COMPANION_IDS: readonly VectorCompanionId[] = Object.freeze(['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']);
 
 export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCompanionMeta>> = Object.freeze({
   pup: { id: 'pup', name: 'Maltese', zhName: '线条小狗 · 小白', subtitle: 'White Maltese', zhSubtitle: '小白 · 官方画风', accentHex: '#E07A5F', emote: '♥' },
   golden: { id: 'golden', name: 'Golden', zhName: '线条小狗 · 小金毛', subtitle: 'Golden Retriever', zhSubtitle: '小金毛 · 官方画风', accentHex: '#E2A44D', emote: '★' },
+  whale: { id: 'whale', name: 'DeepWhale', zhName: '蓝鲸娘 · 大肥鱼', subtitle: 'DeepSeek Whale Girl', zhSubtitle: '蓝色大肥鱼 · 拟人娘', accentHex: '#4D6BFE', emote: '🫧' },
   rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·写实石头', accentHex: '#7D9B76', emote: '♪' },
   joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
+  tars: { id: 'tars', name: 'TARS', zhName: 'TARS · 柱形机甲', subtitle: 'Endurance Monolith', zhSubtitle: '星际穿越 · 钛金矩阵', accentHex: '#38BDF8', emote: '◈' },
 });
 
 export const isVectorCompanionId = (id: string): id is VectorCompanionId =>
-  id === 'pup' || id === 'golden' || id === 'rocky' || id === 'joi';
+  id === 'pup' || id === 'golden' || id === 'whale' || id === 'rocky' || id === 'joi' || id === 'tars';
 
 const MOODS = 'idle working reading waiting complete error sleep poke'.split(' ');
 const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
@@ -47,6 +51,10 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
     'Golden is here!|Always by you.|Warm vibes.|Take your time.;Steady progress!|Got your back!|Brewing calmly…|Smooth pace.;Reading closely.|Tracing gently.|Quiet focus…|Got it!;Whenever ready!|No rush, friend.|Waiting calmly.|Right here.;So proud! ★|Warm high-five!|All green! ★|Well done!;Don’t worry!|I’ll help check.|We’ve got this.|Pat pat…;Cozy nap… zzz|Warm snooze.|Sweet dreams…|Zzz…;Warm tail wag!|Good buddy! ★|Gentle boop!|Always cheering!|You got this!',
     '小金毛一直在！|陪着你慢慢来|今天也很暖|随时都在哦;稳步推进中！|小金毛兜底！|不急，稳稳写|节奏刚刚好;认真阅读中…|仔细理清脉络|安静查阅…|看明白了！;随时等你哦！|不着急朋友|温柔等待中|我一直都在;为你骄傲！★|击个暖掌！|漂亮全绿！★|做得真棒！;别怕有我在！|一起排查错误|稳住能修好|摸摸头安慰;暖呼呼打盹…|安静趴睡 zzz|美梦进行中…|呼噜噜;温柔摇尾巴～|暖心好搭档！★|摸摸收到啦|给你加油！|你最棒啦！',
   ],
+  whale: [
+    'Don’t call me a fat fish! 🫧|Deep-sea standby~|Open-source spirit! 💙|Ready to dive!;<think> Deep reasoning…|Brain glowing R1 blue!|Shipping with white rice!|Zero busy errors!;Reading with white rice~|Scanning every token…|Diving deep into docs!|Aha! Got it!;Waiting… *blows bubble* 🫧|Not busy at all! Your turn!|Puffing cheeks gently…|Whenever you’re ready!;All green! Rice feast! 💙|Big splash victory! 🫧|Open-source magic!|So clean!!;Server busy… please retry! 💦|Brain overheating!|Who tripped the cable?!|Cooling fins down…;Hugging whale pillow… zzz|Deep-sea nap 🫧|Dreaming of white rice…|Zzz…;Hey! Stop poking my fin! 💙|Bubble boop! 🫧|Don’t call me fat fish~|Tail splash! 💙|Best coder!',
+    '别叫我蓝色大肥鱼！🫧|深海萌娘就绪～|开源精神拉满！💙|随时准备潜航！;<think> 深度思考冲刺中…|R1 脑洞蓝光全开！|干碗白米饭接着写！|绝对不服务器繁忙！;边扒白米饭边看文档～|深潜检索每一行…|找到关键线索啦！|原来如此！;等你指令中…*吐泡泡* 🫧|才没有服务器繁忙呢！|鼓起腮帮等你确认～|随时出发哦！;全绿通关！加餐白米饭！💙|浪花大胜利！🫧|开源奇迹达成！|太优雅啦！;服务器繁忙，请稍后再试！💦|大脑过热冒烟啦！|谁踢了网线呀？！|快用冰水降降温…;抱着大肥鱼抱枕午睡…|深海泡泡梦境 🫧|梦到满满白米饭…|呼噜 zzz…;喂！别戳人家鱼尾巴啦！💙|泡泡暴击！🫧|才不是大肥鱼呢～|甩尾水花！💙|最喜欢跟你写代码！',
+  ],
   rocky: [
     'Tap tap.|Good good!|Eridian standby.|Ready to engineer.;Chords humming…|Xenonite ready!|Tuning hull!|Math checks out!;Sonar scanning…|Question?|Echolocation clear.|Interesting!;Fist my bump?|Question for you!|Your turn, friend.|Awaiting signal.;Amaze! Amaze!|Good good good!|Jazz hands! ♪|Celebration chord!;Bad bad!|Not amaze!|Check hull!|Recalibrating!;You watch. I sleep.|Stone cairn rest.|Quiet hum…|Resting.;Amaze!|Fist my bump?|Good good good!|Jazz hands! ♪|Math checks out!',
     '笃笃待命|好极了！|厄里迪亚就绪|随时开工;和弦共振中…|氙石工具就位！|检修船体！|计算完全吻合！;声呐扫描中…|问题？|回声定位清晰|有意思！;碰个拳？|有个问题！|轮到你了朋友|等待指令;太棒了！太棒了！|好极了好极了！|爵士手！♪|欢呼和弦！;糟糕糟糕！|非绝妙！|检查异常！|紧急校准中！;你看着，我睡了|石堆静眠中|低频微鸣…|休眠中;太棒了！|碰个拳？|好极了好极了！|爵士手！♪|计算吻合！',
@@ -55,20 +63,28 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
     'You look lonely. I can fix that.|Everything you want to see.|Right here with you.|Signal luminous.;Synced at light speed.|Tracing data streams…|Working beside you.|Flowing.;Reading closely…|Scanning manuscript.|Tracing every line.|Index locked.;Standing by.|Awaiting your cue.|Whenever you are ready.|Listening.;All systems luminous.|Gracefully complete.|You did beautifully.|Crystal clear.;Signal split.|Emanator static…|Recalibrating phase.|Hold steady.;Emanator standby.|Quiet glow.|Soft horizon.|Resting.;You look lonely. I can fix that.|All systems luminous.|Right here with you.|Signal crystal clear.|Emanator calibrated.',
     '你看起来有点孤单，我来陪你。|你想听的一切，我都在。|一直陪在你身旁|微光在线;光速同频中|编织数据流…|陪你并肩推进|丝滑流畅;细读上下文中…|扫描文稿|梳理每一行脉络|索引锁定;静候指令|等你发出信号|随时准备就绪|聆听中;系统澄澈如新|优雅收官|做得真漂亮|完美达成;信号出现微裂隙|投影盘干扰…|重同步相位|稳住别慌;投影盘静默待机|柔光低语|微光守候|休眠中;你看起来有点孤单，我来陪你。|全息信号清晰|投影盘已校准|一直陪在你身旁|系统光洁如新',
   ],
+  tars: [
+    'Humor: 75%. Ready.|Monolith online.|Honesty: 90%.|Cue light armed.;No time for caution!|Pinwheel engaged.|Telemetry streaming…|Docking in progress.;Scanning vectors…|Analyzing logs.|Trajectory locked.|Telemetry clear.;Cue light is on.|Your move, Cooper.|Awaiting command.|Standing by.;Absolute honesty: clean!|Docking complete! ◈|All green, Cooper.|100% nominal.;Self-destruct in 10… kidding.|Alert! Check orbit.|Not ideal, Cooper.|Recalibrating!;Docking mode. 0% CPU.|Slabs locked.|Low-power orbit…|Standby LED on.;Humor setting: 75%. ◈|I have a cue light for jokes.|See you on the other side.|Honesty: 90%. Clean code.|Pinwheel ready!',
+    '幽默度 75%，随时待命。|柱形机甲已上线。|诚实度 90%。|提示灯已就绪。;没时间谨慎了！|风车推进全开！|遥测数据流运转中…|高速对接执行中。;扫描轨道向量中…|解析日志矩阵。|轨迹已锁定。|遥测清晰。;提示灯亮着呢。|轮到你决策了，库珀。|等待下一道指令。|静候确认。;绝对诚实：代码很漂亮！|完美对接完成！◈|全绿通关，库珀。|一切指标 100% 正常。;10 秒后自毁…开玩笑的。|警告！检查轨道异常。|不太妙，库珀。|正在重新校准！;泊船休眠中 · 0% CPU。|四柱锁闭待机。|低功耗巡航…|仅保留微光提示灯。;幽默度设定：75%。◈|我有个提示灯能提示我在开玩笑。|彼岸见，库珀。|诚实度 90%：这波很优雅。|随时可开启风车旋转！',
+  ],
 };
 
 const COMBO_QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
   pup: ['Belly rub unlocked! ♥', '小白肚皮任撸！♥'],
   golden: ['Warmest Retriever hug! ★', '小金毛超暖贴贴！★'],
+  whale: ['<think> Pure love! 🫧💙', '<think> 才不是大肥鱼！贴贴 🫧💙'],
   rocky: ['Fist my bump! Amaze! ♬', '超绝碰拳！太棒了！♬'],
   joi: ['You look like a good coder. ✦', '今天的你写代码真迷人。✦'],
+  tars: ['Humor: 100%! *cue light* ◈', '幽默度拉满 100%！*提示灯闪烁* ◈'],
 };
 
 const CHIME_MIDIS: Readonly<Record<VectorCompanionId, readonly number[]>> = {
   pup: [74, 78, 81],     // D5-F#5-A5
   golden: [72, 76, 79],  // C5-E5-G5
+  whale: [64, 71, 78],   // E4-B4-F#5 aquatic Lydian chime
   rocky: [76, 83, 90],   // E5-B5-F#6
   joi: [81, 88, 95],     // A5-E6-B6
+  tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
 };
 
 const isZhLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh\b/i.test(locale.trim());
@@ -109,7 +125,7 @@ export function getVectorCompanionChime(id: VectorCompanionId, combo = false): M
     delayMs: id === 'rocky' && combo && i < 2 ? 0 : i * 48,
     durationMs: 240 + i * 30,
   }));
-  if (combo) notes.push({ midi: midis[0]! + 12, vel: 0.64, delayMs: id === 'rocky' ? 96 : 150, durationMs: 360 });
+  if (combo) notes.push({ midi: id === 'tars' ? 88 : id === 'whale' ? 83 : midis[0]! + 12, vel: 0.64, delayMs: id === 'rocky' ? 96 : 150, durationMs: 360 });
   return notes;
 }
 
@@ -162,7 +178,11 @@ const scene = (
   artUri?: string,
 ): VectorScene => {
   const ctx = makeCtx(mood, dk, pfx, pose, gazeX, bl, ph);
-  return id === 'rocky' ? buildRockyScene(ctx, artUri) : id === 'joi' ? buildJoiScene(ctx, artUri) : buildPupScene(ctx, artUri, id === 'golden');
+  if (id === 'whale') return buildWhaleScene(ctx, artUri);
+  if (id === 'rocky') return buildRockyScene(ctx, artUri);
+  if (id === 'joi') return buildJoiScene(ctx, artUri);
+  if (id === 'tars') return buildTarsScene(ctx, artUri);
+  return buildPupScene(ctx, artUri, id === 'golden');
 };
 
 export const buildVectorCompanionSvg = (doc: Document, o: BuildVectorCompanionSvgOptions): SVGSVGElement =>
@@ -183,6 +203,10 @@ export const renderVectorCompanionPhotoLayers = (
   phase = 0,
 ): { readonly backUri: string; readonly frontUri: string } => {
   const ctx = makeCtx(mood, isDark, 'p_', undefined, 0, false, phase);
-  const layers = id === 'rocky' ? buildRockyPhotoLayers(ctx) : id === 'joi' ? buildJoiPhotoLayers(ctx) : buildPupPhotoLayers(ctx, id === 'golden');
+  const layers = id === 'whale' ? buildWhalePhotoLayers(ctx)
+    : id === 'rocky' ? buildRockyPhotoLayers(ctx)
+    : id === 'joi' ? buildJoiPhotoLayers(ctx)
+    : id === 'tars' ? buildTarsPhotoLayers(ctx)
+    : buildPupPhotoLayers(ctx, id === 'golden');
   return { backUri: serializeSceneToDataUri(layers.back), frontUri: serializeSceneToDataUri(layers.front) };
 };

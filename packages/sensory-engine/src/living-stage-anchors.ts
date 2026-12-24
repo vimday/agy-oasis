@@ -47,7 +47,7 @@ const VECTOR_HEAD_ANCHOR: Readonly<Record<'pup' | 'golden' | 'rocky', Record<'id
 
 export function resolveCrownPose(speciesId: string, tier: SpriteTier, poseName: CompanionPose): CrownPose {
   const sp = speciesId.startsWith('vector:') ? speciesId.slice(7) : speciesId;
-  if (sp === 'joi') return { hidden: true, x: 50, y: 12, rot: '0deg', wRatio: 0.3 };
+  if (sp === 'joi' || sp === 'tars' || sp === 'whale') return { hidden: true, x: 50, y: 12, rot: '0deg', wRatio: 0.3 };
   const hidden = poseName === 'sleep' || poseName === 'dragged';
   const vectorMap = sp === 'pup' || sp === 'golden' || sp === 'rocky' ? VECTOR_HEAD_ANCHOR[sp] : undefined;
   const spMap = vectorMap ?? (tier === 'hd' ? HEAD_ANCHOR_HD[sp] : undefined);

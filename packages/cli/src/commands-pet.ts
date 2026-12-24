@@ -71,7 +71,7 @@ const emitError = (io: CliIo, flags: Set<string>, message: string): number => {
 
 async function dispatchLivePetEvent(
   env: NodeJS.ProcessEnv,
-  body: { kind: 'speech' | 'poke'; quip?: string; durationMs?: number },
+  body: { kind: 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat'; quip?: string; durationMs?: number },
 ): Promise<{ ok: boolean; handled?: boolean; error?: string }> {
   const live = readLiveServerInfo(env);
   if (!live) return { ok: false, error: 'Oasis Sidecar is not running. Start Antigravity first.' };
@@ -107,12 +107,13 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     return emitError(io, flags, 'Cannot combine "status" with extra arguments or mutation flags.');
   }
 
-  if (target === 'say' || target === 'poke') {
+  if (target === 'say' || target === 'poke' || target === 'stroll' || target === 'chase' || target === 'trick') {
     if (hasMutationFlag) return emitError(io, flags, `Cannot combine "${target}" with --size, --anchor, or --in-app.`);
     const quip = extra.join(' ').replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64);
     if (target === 'say' && !quip) return emitError(io, flags, 'Pass a message to display, e.g. agy-oasis pet say "Amaze!"');
-    if (target === 'poke' && extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
-    const sent = await dispatchLivePetEvent(env, { kind: target === 'poke' ? 'poke' : 'speech', ...(quip ? { quip } : {}) });
+    if (target !== 'say' && extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
+    const kind = target === 'say' ? 'speech' : target;
+    const sent = await dispatchLivePetEvent(env, { kind, ...(quip ? { quip } : {}) });
     if (!sent.ok) return emitError(io, flags, sent.error || 'Failed to send desktop pet event.');
     if (flags.has('--json')) {
       io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(quip ? { quip } : {}) }) + '\n');

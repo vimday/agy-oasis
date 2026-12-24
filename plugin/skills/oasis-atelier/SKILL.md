@@ -31,11 +31,11 @@ Run `agy-oasis piano <option>` to change one setting. New installations start wi
 
 ## Desktop Robot & Pet Companions
 
-Oasis includes four desktop-pet companions — **Maltese** (`pup`, 线条小狗·小白), **Golden** (`golden`, 线条小狗·小金毛), **Rocky** (`rocky`, stylized Eridian figurine), and **Joi** (`joi`, stylized floating hologram) — that react live to Antigravity thinking, tool use, streaming, approval gates, errors, and completion on both the cross-platform Composer Stage (`vector:pup|golden|rocky|joi`) and the optional native macOS floating desktop companion (`NSPanel`).
+Oasis includes six multi-pose desktop companions — **Maltese** (`pup`, 线条小狗·小白), **Golden** (`golden`, 线条小狗·小金毛), **Blue Whale** (`whale`, DeepSeek 蓝鲸娘 / 蓝色大肥鱼), **Rocky** (`rocky`, Project Hail Mary Eridian), **Joi** (`joi`, Blade Runner 2049 hologram), and **TARS** (`tars`, Interstellar 4-slab tactical monolith) — reacting live to Antigravity thinking, tool use, streaming, approval gates, errors, and completion across both the Composer Stage (`vector:pup|golden|whale|rocky|joi|tars`) and the optional native macOS floating companion (`NSPanel`, `0%` idle CPU).
 
 - Run `agy-oasis pet status` to inspect current companion settings.
-- Run `agy-oasis pet on [pup|golden|rocky|joi]` or `agy-oasis pet off` to toggle the floating desktop companion.
-- Run `agy-oasis pet character <pup|golden|rocky|joi>`, `agy-oasis pet size <sm|md|lg>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, or `agy-oasis pet say "<text>"` to configure or trigger a speech bubble.
+- Run `agy-oasis pet on [pup|golden|whale|rocky|joi|tars]` or `agy-oasis pet off` to toggle the floating desktop companion.
+- Run `agy-oasis pet character <id>`, `agy-oasis pet style <id>`, `agy-oasis pet size <sm|md|lg>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, `agy-oasis pet stroll|chase|trick`, or `agy-oasis pet say "<text>"` to configure or play live.
 - Configure everything visually inside **Modes → Desktop Robot & Companions**, including one-click **Sync to Composer Stage**.
 
 ## Themes

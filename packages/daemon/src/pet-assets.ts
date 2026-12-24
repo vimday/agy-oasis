@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { DesktopPetCharacter, OasisPaths } from '@agy-oasis/protocol';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
-const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'golden', 'rocky', 'joi'];
+const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'];
 const POSE_NAME_RE = /^[a-z][a-z0-9_]{1,19}$/;
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
@@ -140,7 +140,7 @@ function listAvailablePoses(id: DesktopPetCharacter, baseDir: string, paths?: Pi
 }
 
 /**
- * Loads default pose URIs (`data:image/webp|png;base64,...`) for all 4 companions.
+ * Loads default pose URIs (`data:image/webp|png;base64,...`) for all 6 companions.
  */
 export function loadDesktopPetArtUris(
   baseDir: string,

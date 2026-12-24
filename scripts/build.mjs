@@ -239,7 +239,50 @@ function createStaticCssMinifyPlugin() {
         let lastIndex = 0;
         for (const m of src.matchAll(STATIC_CSS_TPL_RE)) {
           if (m[2].includes('${')) {
-            const compacted = m[2].replace(/\/\*[\s\S]*?\*\//g, '').replace(/[ \t]*\r?\n[ \t]*/g, '\n').replace(/\n+/g, '\n').trim();
+            // Safe two-tier minifier for interpolated CSS templates: mask balanced ${...}, run esbuild CSS minify, fallback to safe compaction.
+            let body = m[2];
+            const exprs = [];
+            let masked = '';
+            for (let i = 0; i < body.length; i++) {
+              if (body[i] === '$' && body[i + 1] === '{') {
+                let depth = 1, j = i + 2;
+                while (j < body.length && depth > 0) {
+                  if (body[j] === '{') depth++;
+                  else if (body[j] === '}') depth--;
+                  j++;
+                }
+                const idx = exprs.length;
+                exprs.push(body.slice(i, j));
+                masked += `__OASIS_E${idx}__`;
+                i = j - 1;
+              } else {
+                masked += body[i];
+              }
+            }
+            let compacted = null;
+            try {
+              const { code } = await esbuild.transform(masked, { loader: 'css', minify: true, target: ['chrome126'] });
+              let restored = code.trim();
+              let ok = !restored.includes('`') && !restored.includes('\\');
+              for (let k = 0; ok && k < exprs.length; k++) {
+                const tok = `__OASIS_E${k}__`;
+                const first = restored.indexOf(tok);
+                if (first < 0 || restored.indexOf(tok, first + 1) >= 0) { ok = false; break; }
+                restored = restored.replace(tok, () => exprs[k]);
+              }
+              if (ok) compacted = restored;
+            } catch {}
+            if (!compacted) {
+              compacted = m[2]
+                .replace(/\/\*[\s\S]*?\*\//g, '')
+                .replace(/[ \t]*\r?\n[ \t]*/g, ' ')
+                .replace(/\s*([{}:;,])\s*/g, '$1')
+                .replace(/;}/g, '}')
+                .replace(/:\s*/g, ':')
+                .trim();
+              // Restore required spaces around + / - inside calc() and media `and (` / `not (`
+              compacted = compacted.replace(/(\b(?:and|or|not))\(/g, '$1 (').replace(/\)(\b(?:and|or)\b)/g, ') $1');
+            }
             if (compacted.length < m[2].length) {
               out += src.slice(lastIndex, m.index) + m[1] + '`' + compacted + '`';
               lastIndex = m.index + m[0].length;

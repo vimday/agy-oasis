@@ -216,7 +216,7 @@ export const CoreRpcSchemaMap = {
     result: z.record(z.string(), z.unknown()),
   },
   'studio.getPetArt': {
-    params: z.object({ char: z.enum(['pup', 'golden', 'rocky', 'joi']).optional() }).default({}),
+    params: z.object({ char: z.enum(['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']).optional() }).default({}),
     result: z.object({
       ok: z.boolean(),
       char: z.string().optional(),

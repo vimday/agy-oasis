@@ -1,6 +1,32 @@
-import { getVectorCompanionChime, type VectorCompanionId } from '@agy-oasis/sensory-engine';
+import type { OasisMessageKey } from '@agy-oasis/i18n';
+import type { DesktopPetAnchor, DesktopPetConfig, DesktopPetSize } from '@agy-oasis/protocol/browser';
+import { getVectorCompanionChime, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { studioApi, studioFetch } from '../api-client.js';
+import { postApi, studioApi, studioFetch } from '../api-client.js';
+
+export const PET_DEFAULT_CFG: DesktopPetConfig = {
+  enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
+  x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
+  showSpeechBubble: true, clickSound: true,
+};
+export const PET_CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
+  pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', whale: 'oasis.pet.whale', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi', tars: 'oasis.pet.tars',
+};
+export const PET_MOODS: readonly VectorCompanionMood[] = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
+export const PET_SIZES: ReadonlyArray<{ id: DesktopPetSize; key: OasisMessageKey }> = [
+  { id: 'sm', key: 'oasis.pet.sizeSm' }, { id: 'md', key: 'oasis.pet.sizeMd' }, { id: 'lg', key: 'oasis.pet.sizeLg' },
+];
+export const PET_ANCHORS: ReadonlyArray<{ id: Exclude<DesktopPetAnchor, 'custom'>; key: OasisMessageKey }> = [
+  { id: 'bottomRight', key: 'oasis.pet.anchorBR' }, { id: 'bottomLeft', key: 'oasis.pet.anchorBL' }, { id: 'topRight', key: 'oasis.pet.anchorTR' },
+];
+export const PET_SWITCHES: ReadonlyArray<readonly ['alwaysOnTop' | 'showSpeechBubble' | 'clickSound', OasisMessageKey]> = [
+  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'], ['showSpeechBubble', 'oasis.pet.speechBubble'], ['clickSound', 'oasis.pet.clickSound'],
+];
+
+export function sendNativePetPlay(enabled: boolean, kind: 'stroll' | 'chase' | 'trick' | 'spin' | 'treat'): void {
+  if (!enabled) return;
+  void postApi('/api/pet/event', { kind }).catch(() => {});
+}
 
 let previewAudioCtx: AudioContext | null = null;
 let previewSuspendTimer: ReturnType<typeof setTimeout> | null = null;
@@ -30,7 +56,7 @@ export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: 
         if (delayMs + durMs > maxEndMs) maxEndMs = delayMs + durMs;
         const osc = ctx.createOscillator(), g = ctx.createGain();
         const start = t0 + delayMs / 1000, dur = durMs / 1000;
-        osc.type = id === 'joi' ? 'sine' : 'triangle';
+        osc.type = id === 'joi' || id === 'whale' ? 'sine' : 'triangle';
         osc.frequency.value = 440 * Math.pow(2, (n.midi - 69) / 12);
         g.gain.setValueAtTime(0.0001, start);
         g.gain.exponentialRampToValueAtTime(vol * (n.vel ?? 0.5), start + 0.012);
@@ -67,7 +93,7 @@ function buildHttpPoseUrl(char: VectorCompanionId, pose: string, token: string):
  * and falls back to a one-time cached RPC (`studio.getPetArt`) or `/api/pet-art` bridge fetch on Hub/blob frames.
  */
 export function useResolvedPetArt(raw?: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {
-  const rawKey = raw ? `${raw.pup ?? ''}|${raw.golden ?? ''}|${raw.rocky ?? ''}|${raw.joi ?? ''}` : '';
+  const rawKey = raw ? Object.entries(raw).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join('|') : '';
   const needsBridgeFetch = Boolean(
     raw && Object.values(raw).some((v) => typeof v === 'string' && v.startsWith('/pet-art/')) && !isDirectSidecarHttp(),
   );

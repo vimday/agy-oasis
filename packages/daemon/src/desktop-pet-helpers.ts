@@ -48,8 +48,10 @@ export const STATUS_LABELS: Record<'en' | 'zh', Record<DesktopPetMood, string>> 
 export const POKE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
   pup: [74, 78, 81],     // D5-F#5-A5 cheerful Maltese bounce
   golden: [72, 76, 79],  // C5-E5-G5 warm gentle Retriever triad
+  whale: [64, 71, 78],   // E4-B4-F#5 crystalline deep-ocean Lydian chime
   rocky: [76, 83, 90],   // E5-B5-F#6 crystalline Eridian fifth+ninth
   joi: [81, 88, 95],     // A5-E6-B6 airy celesta shimmer
+  tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
 };
 
 export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined, updatedAt?: number): DesktopPetMood {

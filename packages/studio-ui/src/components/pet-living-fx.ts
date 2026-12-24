@@ -23,8 +23,10 @@ export interface PetFxParticle {
 const CHAR_GLYPHS: Readonly<Record<VectorCompanionId, readonly string[]>> = {
   pup: ['♥', '✦', '🐾', '🦴'],
   golden: ['★', '♥', '🐾', '🌟'],
+  whale: ['🫧', '✦', '🐋', '🍚'],
   rocky: ['♪', '♬', '◆', '♫'],
   joi: ['✦', '◇', '✧', '·'],
+  tars: ['▪', '◈', '⚙', '✦'],
 };
 
 const TONES: readonly PetFxParticle['tone'][] = ['accent', 'alt', 'gold', 'prism'];
@@ -49,12 +51,14 @@ export function usePetLivingFx(opts: {
   const [rubbing, setRubbing] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [treatActive, setTreatActive] = useState(false);
+  const [strolling, setStrolling] = useState(false);
   const seqRef = useRef(1);
   const particleTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const curiosityTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const rubClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const strollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cameoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
@@ -83,7 +87,7 @@ export function usePetLivingFx(opts: {
   }, []);
 
   const clearSlots = useCallback(() => {
-    for (const r of [rubClearRef, spinTimerRef, treatTimerRef, haloTimerRef, cameoTimerRef]) {
+    for (const r of [rubClearRef, spinTimerRef, treatTimerRef, strollTimerRef, haloTimerRef, cameoTimerRef]) {
       if (r.current) { clearTimeout(r.current); r.current = null; }
     }
   }, []);
@@ -157,11 +161,25 @@ export function usePetLivingFx(opts: {
     if (reducedMotionPreferred()) return;
     setCuriosity('none');
     setRubbing(false);
+    setStrolling(false);
     setTreatActive(false);
     scheduleOne(treatTimerRef, () => {
       setTreatActive(true);
       scheduleIn(particleTimersRef.current, () => spawnBurst(5, character, true), 360);
       scheduleOne(treatTimerRef, () => setTreatActive(false), 780);
+    }, 16);
+  }, [character, scheduleIn, scheduleOne, spawnBurst]);
+
+  const triggerStroll = useCallback(() => {
+    if (reducedMotionPreferred()) return;
+    setCuriosity('none');
+    setRubbing(false);
+    setStrolling(false);
+    scheduleOne(strollTimerRef, () => {
+      setStrolling(true);
+      spawnBurst(3, character, false);
+      scheduleIn(particleTimersRef.current, () => spawnBurst(2, character, false), 1100);
+      scheduleOne(strollTimerRef, () => setStrolling(false), 2400);
     }, 16);
   }, [character, scheduleIn, scheduleOne, spawnBurst]);
 
@@ -212,7 +230,7 @@ export function usePetLivingFx(opts: {
   }, [specimenRef]);
 
   useEffect(() => {
-    setCameoStyle(null); setRubbing(false); setSpinning(false); setTreatActive(false); setSurpriseHalo(false);
+    setCameoStyle(null); setRubbing(false); setSpinning(false); setTreatActive(false); setStrolling(false); setSurpriseHalo(false);
     clearSlots();
   }, [character, clearSlots]);
 
@@ -257,7 +275,7 @@ export function usePetLivingFx(opts: {
   }, [character, mood, clearCuriosity, flashCameo, scheduleIn, spawnBurst]);
 
   return {
-    particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive,
-    triggerPokeFx, triggerSpin, triggerTreat, onPointerMove, onPointerLeave,
+    particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive, strolling,
+    triggerPokeFx, triggerSpin, triggerTreat, triggerStroll, onPointerMove, onPointerLeave,
   };
 }

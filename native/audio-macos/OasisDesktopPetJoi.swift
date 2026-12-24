@@ -10,21 +10,27 @@ enum PetQuipBook {
     private static let pokeEn: [String: [String]] = [
         "pup": ["*wag wag* ♥", "Boop received!", "Happy paws!", "Hehe! ♥", "Best human!"],
         "golden": ["Warm tail wag!", "Good buddy! ★", "Gentle boop!", "Always cheering!", "You got this!"],
+        "whale": ["Splash! Hehe~ 🫧", "Pat the dorsal fin!", "Hungry for rice~ 🍚", "Chubby whale squeaks!", "<think> Happy!"],
         "rocky": ["Amaze!", "Fist my bump?", "Good good good!", "Jazz hands! ♪", "Math checks out!"],
         "joi": ["You look lonely. I can fix that.", "All systems luminous.", "Right here with you.", "Signal crystal clear.", "Emanator calibrated."],
+        "tars": ["Humor setting: 75%.", "I have a cue light.", "See you on the other side.", "Pinwheel ready!", "Honesty: 90%."],
     ]
     private static let pokeZh: [String: [String]] = [
         "pup": ["疯狂摇尾巴～♥", "摸摸头收到！", "跺爪爪！", "嘿嘿！♥", "最喜欢你！"],
         "golden": ["温柔摇尾巴～", "暖心好搭档！★", "摸摸收到啦", "给你加油！", "你最棒啦！"],
+        "whale": ["哗啦！摸到啦～ 🫧", "拍拍鲸鱼鳍！", "想吃白米饭～ 🍚", "小肥鱼开心冒泡！", "<think> 开心！"],
         "rocky": ["太棒了！", "碰个拳？", "好极了好极了！", "爵士手！♪", "计算完全吻合！"],
         "joi": ["你看起来有点孤单，我来陪你。", "全息信号清晰", "投影盘已校准", "一直陪在你身旁", "系统光洁如新"],
+        "tars": ["幽默度：75%。", "我有笑话提示灯。", "彼岸见，库珀。", "随时准备风车起飞！", "诚实度：90%。"],
     ]
 
     private static let comboEn: [String: String] = [
-        "pup": "Belly rub unlocked! ♥", "golden": "Warmest Retriever hug! ★", "rocky": "Fist my bump! Amaze! ♬", "joi": "You look like a good coder. ✦",
+        "pup": "Belly rub unlocked! ♥", "golden": "Warmest Retriever hug! ★", "whale": "Chubby whale squish! 🫧",
+        "rocky": "Fist my bump! Amaze! ♬", "joi": "You look like a good coder. ✦", "tars": "Humor: 100%! *cue light* ◈",
     ]
     private static let comboZh: [String: String] = [
-        "pup": "小白肚皮任撸！♥", "golden": "小金毛超暖贴贴！★", "rocky": "超绝碰拳！太棒了！♬", "joi": "今天的你写代码真迷人。✦",
+        "pup": "小白肚皮任撸！♥", "golden": "小金毛超暖贴贴！★", "whale": "大肥鱼软乎乎任rua！🫧",
+        "rocky": "超绝碰拳！太棒了！♬", "joi": "今天的你写代码真迷人。✦", "tars": "幽默度拉满 100%！*闪灯* ◈",
     ]
 
     static func comboQuip(character: String, isChinese: Bool) -> String {
@@ -43,16 +49,22 @@ enum PetQuipBook {
         case "poke":
             return nextPokeQuip(character: character, isChinese: isChinese, counter: counter)
         case "done":
+            if character == "whale" { return pick(isChinese ? ["<think> 全绿通关！干饭！🍚", "漂亮收官！大肥鱼欢呼 🫧"] : ["<think> Done! Rice time! 🍚", "Splashy clean ship! 🫧"]) }
+            if character == "tars" { return pick(isChinese ? ["完美对接完成！◈", "绝对诚实：代码漂亮！"] : ["Docking complete! ◈", "Absolute honesty: clean!"]) }
             if character == "rocky" { return pick(isChinese ? ["太棒了！太棒了！♪", "好极了好极了！"] : ["Amaze! Amaze! ♪", "Good good good!"]) }
             if character == "joi" { return pick(isChinese ? ["系统澄澈如新", "优雅收官 ✦"] : ["All systems luminous.", "Gracefully complete. ✦"]) }
             if character == "golden" { return pick(isChinese ? ["为你骄傲！★", "漂亮全绿！★"] : ["So proud! ★", "All green! ★"]) }
             return pick(isChinese ? ["全绿通关！♥", "汪汪！奖励小饼干！"] : ["All green! ♥", "Woof woof! ♥"])
         case "waiting":
+            if character == "whale" { return pick(isChinese ? ["抱紧小肥鱼等你指令～", "轮到你掌舵啦！🫧"] : ["Hugging my whale plush~", "Your turn to steer! 🫧"]) }
+            if character == "tars" { return pick(isChinese ? ["提示灯亮着呢，等你决策", "等待指令，库珀"] : ["Cue light is on.", "Your move, Cooper."]) }
             if character == "rocky" { return pick(isChinese ? ["碰个拳？等你确认", "有个问题！"] : ["Fist my bump?", "Question for you!"]) }
             if character == "joi" { return pick(isChinese ? ["静候指令", "等你发出信号"] : ["Standing by.", "Awaiting your cue."]) }
             if character == "golden" { return pick(isChinese ? ["随时等你哦！", "不着急朋友"] : ["Whenever ready!", "No rush, friend."]) }
             return pick(isChinese ? ["竖耳朵等你！", "轮到你啦！"] : ["Ear perked up!", "Your turn!"])
         case "error":
+            if character == "whale" { return pick(isChinese ? ["服务器繁忙，请稍后再试！💦", "泡泡破掉啦！马上稳住"] : ["Server busy, try again! 💦", "Oops—recalibrating <think>!"]) }
+            if character == "tars" { return pick(isChinese ? ["10 秒后自毁…开玩笑的", "警告！轨道偏移！"] : ["Self-destruct in 10… kidding.", "Alert! Orbit drift!"]) }
             if character == "rocky" { return pick(isChinese ? ["糟糕糟糕！检查异常！", "非绝妙！校准中"] : ["Bad bad! Check hull!", "Not amaze! Recalibrating!"]) }
             if character == "joi" { return pick(isChinese ? ["信号出现微裂隙…", "重同步相位中"] : ["Signal split.", "Emanator static…"]) }
             if character == "golden" { return pick(isChinese ? ["别怕有我在！", "一起排查错误"] : ["Don’t worry!", "We’ve got this."]) }

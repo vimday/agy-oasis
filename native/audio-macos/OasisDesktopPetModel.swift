@@ -8,8 +8,8 @@ struct DesktopPetState: Equatable {
     var visible = false
     var mirrored = false
     var autoHideOnMirror = true
-    var character = "pup"        // "pup" | "golden" | "rocky" | "joi"
-    var style = "auto"           // "auto" | "billboard" | "rain" | "noir" | "domestic" | "glitch"
+    var character = "pup"        // "pup" | "golden" | "whale" | "rocky" | "joi" | "tars"
+    var style = "auto"           // "auto" | persona / outfit / chassis skin per character
     var size = "md"              // "sm" | "md" | "lg"
     var alwaysOnTop = true
     var showSpeechBubble = true
@@ -38,11 +38,16 @@ struct DesktopPetState: Equatable {
         if let v = obj["visible"] as? Bool { s.visible = v }
         if let m = obj["mirrored"] as? Bool { s.mirrored = m }
         if let a = obj["autoHideOnMirror"] as? Bool { s.autoHideOnMirror = a }
-        if let ch = (obj["character"] as? String)?.lowercased(), ["pup", "golden", "rocky", "joi"].contains(ch) {
+        if let ch = (obj["character"] as? String)?.lowercased(),
+           ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(ch) {
             s.character = ch
         }
         if let st = (obj["style"] as? String)?.lowercased(),
-           ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) {
+           ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch",
+            "royal", "knight", "holiday", "duo",
+            "sailor", "hoodie", "r1", "plush",
+            "basalt", "xenonite", "eva",
+            "tars", "case", "endurance"].contains(st) {
             s.style = st
         }
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
@@ -136,9 +141,30 @@ struct DesktopPetState: Equatable {
             default:        return "billboard"
             }
         }
-        if character == "rocky" {
+        if character == "whale" {
+            if mood == "sleep" { return "sleep" }
+            if mood == "error" { return "error" }
+            if ["hoodie", "r1", "plush"].contains(style) { return style }
             switch mood {
-            case "working", "reading", "happy", "sleep", "error": return mood
+            case "working", "reading", "waiting", "happy": return mood
+            default: return "idle"
+            }
+        }
+        if character == "rocky" {
+            if mood == "sleep" { return "sleep" }
+            if mood == "error" { return "error" }
+            if ["xenonite", "eva"].contains(style) { return style }
+            switch mood {
+            case "working", "reading", "waiting", "happy": return mood
+            default: return "idle"
+            }
+        }
+        if character == "tars" {
+            if mood == "sleep" { return "sleep" }
+            if mood == "error" { return "error" }
+            if ["case", "endurance"].contains(style) { return style }
+            switch mood {
+            case "working", "reading", "waiting", "happy": return mood
             default: return "idle"
             }
         }
@@ -252,8 +278,10 @@ extension OasisDesktopPetPanel {
         let chars: [(id: String, title: String)] = [
             ("pup", zh ? "线条小狗 · 小白" : "Maltese (Line Pup)"),
             ("golden", zh ? "线条小狗 · 小金毛" : "Golden (Line Pup)"),
+            ("whale", zh ? "蓝鲸娘 · 蓝色大肥鱼" : "Blue Whale · DeepSeek"),
             ("rocky", zh ? "石头 · Rocky" : "Rocky · Eridian"),
             ("joi", zh ? "Joi · 全息伴侣" : "Joi · Hologram"),
+            ("tars", zh ? "TARS · 星际穿越" : "TARS · Interstellar"),
         ]
         for item in chars {
             let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
@@ -303,14 +331,75 @@ extension OasisDesktopPetPanel {
             }
             styleItem.submenu = styleSub
             menu.addItem(styleItem)
+        } else if state.character == "whale" {
+            menu.addItem(.separator())
+            let styleItem = NSMenuItem(title: zh ? "蓝鲸娘造型" : "Whale Outfit", action: nil, keyEquivalent: "")
+            let styleSub = NSMenu(title: "Whale Outfit")
+            let styles: [(id: String, title: String)] = [
+                ("auto", zh ? "自动多态 (7 种情绪)" : "Auto (7 Mood Poses)"),
+                ("sailor", zh ? "深海蓝白水手服" : "DeepSeek Sailor"),
+                ("hoodie", zh ? "软糯鲸鱼连帽衫" : "Cozy Whale Hoodie"),
+                ("r1", zh ? "R1 星光推理披风" : "R1 Starlight Sage"),
+                ("plush", zh ? "蓝色大肥鱼本体" : "Chubby Whale Mascot"),
+            ]
+            for st in styles {
+                let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
+                mi.target = self; mi.representedObject = st.id
+                let active = (state.style == st.id) || (st.id == "auto" && !["sailor", "hoodie", "r1", "plush"].contains(state.style))
+                mi.state = active ? .on : .off
+                styleSub.addItem(mi)
+            }
+            styleItem.submenu = styleSub
+            menu.addItem(styleItem)
+        } else if state.character == "rocky" {
+            menu.addItem(.separator())
+            let styleItem = NSMenuItem(title: zh ? "Rocky 工程涂装" : "Rocky Suit", action: nil, keyEquivalent: "")
+            let styleSub = NSMenu(title: "Rocky Suit")
+            let styles: [(id: String, title: String)] = [
+                ("auto", zh ? "自动多态 (含碰拳)" : "Auto (7 Mood Poses)"),
+                ("basalt", zh ? "玄武岩 · 橄榄工装" : "Basalt Engineer"),
+                ("xenonite", zh ? "琥珀氙石晶甲" : "Xenonite Crystal Armor"),
+                ("eva", zh ? "圣母号深空 EVA" : "Hail Mary EVA Suit"),
+            ]
+            for st in styles {
+                let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
+                mi.target = self; mi.representedObject = st.id
+                let active = (state.style == st.id) || (st.id == "auto" && !["basalt", "xenonite", "eva"].contains(state.style))
+                mi.state = active ? .on : .off
+                styleSub.addItem(mi)
+            }
+            styleItem.submenu = styleSub
+            menu.addItem(styleItem)
+        } else if state.character == "tars" {
+            menu.addItem(.separator())
+            let styleItem = NSMenuItem(title: zh ? "TARS 机身涂装" : "TARS Chassis", action: nil, keyEquivalent: "")
+            let styleSub = NSMenu(title: "TARS Chassis")
+            let styles: [(id: String, title: String)] = [
+                ("auto", zh ? "自动多态 (7 种姿态)" : "Auto (7 Tactical Poses)"),
+                ("tars", zh ? "拉丝钛金 (TARS)" : "Brushed Titanium (TARS)"),
+                ("case", zh ? "哑光石墨 (CASE)" : "Matte Graphite (CASE)"),
+                ("endurance", zh ? "永恒号陶瓷白 EVA" : "Endurance Ceramic EVA"),
+            ]
+            for st in styles {
+                let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
+                mi.target = self; mi.representedObject = st.id
+                let active = (state.style == st.id) || (st.id == "auto" && !["tars", "case", "endurance"].contains(state.style))
+                mi.state = active ? .on : .off
+                styleSub.addItem(mi)
+            }
+            styleItem.submenu = styleSub
+            menu.addItem(styleItem)
         }
 
         menu.addItem(.separator())
         let playItem = NSMenuItem(title: zh ? "✦ 快速互动" : "✦ Quick Play", action: nil, keyEquivalent: "")
         let playSub = NSMenu(title: "Quick Play")
         let plays: [(id: String, title: String)] = [
-            ("toss_treat", zh ? "抛小零食 / 能量棱镜" : "Toss Treat / Prism"),
+            ("toss_treat", zh ? "投喂零食 / 白米饭 / 棱镜" : "Toss Treat / Rice / Prism"),
             ("spin_flourish", zh ? "开心转圈圈 (360°)" : "Spin Flourish (360°)"),
+            ("stroll", zh ? "桌面漫步巡逻 🐾" : "Desktop Stroll 🐾"),
+            ("chase", zh ? "追逐鼠标光标 🎯" : "Playful Cursor Chase 🎯"),
+            ("signature_trick", zh ? "触发招牌绝技 ✨" : "Signature Trick ✨"),
             ("hologram_morph", zh ? "随机变装秀" : "Surprise Morph Show"),
             ("amaze_chord", zh ? "演奏专属和弦 ♪" : "Play Chime Chord ♪"),
         ]
@@ -375,7 +464,7 @@ extension OasisDesktopPetPanel {
     }
 
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, ["pup", "golden", "rocky", "joi"].contains(id) else { return }
+        guard let id = sender.representedObject as? String, ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) else { return }
         activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
         let next = syncLockedState { $0.character = id }
         applyOnMain(next)
@@ -384,7 +473,11 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
-              ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch", "royal", "knight", "holiday", "duo"].contains(st) else { return }
+              ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch",
+               "royal", "knight", "holiday", "duo",
+               "sailor", "hoodie", "r1", "plush",
+               "basalt", "xenonite", "eva",
+               "tars", "case", "endurance"].contains(st) else { return }
         let next = syncLockedState { $0.style = st }
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])

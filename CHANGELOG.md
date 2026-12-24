@@ -1,5 +1,53 @@
 # Changelog
 
+## 2.0.0 (2026-12-25)
+
+## English
+
+### Living Companions Major Release — 6 Multi-Pose Companions (`60` 4K-Mastered WebP Sprites)
+- **New Companion — DeepSeek Blue Whale Girl (`whale` · 蓝鲸娘 / 蓝色大肥鱼):** Brings the Chinese AI community's beloved anthropomorphized DeepSeek blue whale girl (`#4D6BFE` sapphire blue, white sailor collar, whale dorsal-fin ahoge, expressive navy-and-white whale tail, chubby smiling whale plushie buddy, steaming white rice celebration bowl, `<think>` ripples, and iconic *"Server busy, try again!"* comedy sweatdrop) across **10 poses & switchable skins** (*DeepSeek Sailor*, *Cozy Whale Hoodie*, *R1 Starlight Sage*, and *Chubby Whale Mascot* `plush` form!), paired with an aquatic Lydian chime (`E4–B4–F#5` + `B5`) and glossy glass bubble particles.
+- **New Companion — TARS (`tars` · *Interstellar*):** Precision-machined Braun / Teenage Engineering brushed-titanium 4-slab articulated tactical monolith robot with glowing micro-OLED telemetry, pulsing amber **Cue Light**, **9 poses & chassis skins** (*Brushed Titanium TARS*, *Matte Graphite CASE*, and *Endurance Ceramic White EVA*), and an *Interstellar*-inspired quartal organ chord (`A4–D5–A5` + `E6`).
+- **Upgraded Existing 4 Companions & Symmetrical `3×2` Roster:**
+  - **Rocky (*Project Hail Mary*):** Added a dedicated **`waiting` ("Fist my bump!")** pose plus 2 switchable suits (**`xenonite`** translucent amber-gold crystal armor and **`eva`** high-contrast Hail Mary radiation-weave EVA suit), unlocking style switches & **✦ Surprise** for Rocky (9 poses total).
+  - **Maltese (`pup`) & Golden (`golden`):** 12 official Moonlab poses & costumes each with distinct 4-beat zoomie trot vs bounding lope gaits.
+  - **Joi (*Blade Runner 2049*):** 8 full-body porcelain-lit holographic personas (*Billboard*, *Cyber Neon*, *PVC Raincoat*, *Noir Cheongsam*, *1950s Housewife*, *Spinner Coat*, *Holo Sync*, *Emanator Freeze*) with persona-tinted volumetric beams.
+  - **Symmetrical Roster Grid:** Upgraded `.oasis-pet-roster` to an orphan-free `3×2` grid on wide viewports and `2×3` on narrow sidebars.
+
+### Bounded Zero-Idle-CPU Playful Locomotion & Tactile Physics
+- **Desktop Stroll (`stroll`, 3.8s bounded):** Character-authentic edge patrol across `NSScreen.visibleFrame` (Pup trot, Golden lope, Whale buoyant wave swim, Rocky 5-claw scuttle, Joi frictionless glide, TARS Endurance pinwheel rotary step) with trail particles, edge turnaround, and `persistDragOrigin` settle back to `0.0%` idle CPU.
+- **Playful Cursor Chase (`chase`, 5.5s bounded):** Sets `panel.ignoresMouseEvents = true` for the duration (never blocks clicks), samples `NSEvent.mouseLocation` strictly inside the active 24fps tick (zero global monitors), chases with damped spring steering, bursts 7 prism particles on catch within `48pt`, and restores clickability cleanly.
+- **Polymorphic Signature Tricks (`trick`), Multi-Zone Clicks & Bongo Sync:** Triple-click, 5-tap combo, Right-Click `✦ Quick Play`, Studio pills, or `agy-oasis pet stroll|chase|trick` unleash character-specific tricks (Whale tidal breach + white rice bowl catch, TARS Humor Dial `100%` + pinwheel, Joi 3-step Hologram Runway, Rocky Amaze! spin, Pup/Golden fetch). Added top-38% head-pat vs bottom-62% boop feedback and push-driven `0.28s` Bongo rhythm bounces on tool activity (`0.0%` idle CPU).
+- **Sentient Coding-Flow Dialogue (`pet-mind.ts`):** Added 3x/5x/10x task-completion combo streaks, rapid tool-burst coding-flow cheers (`>=5` calls in 12s), and full 25-category bilingual quip banks for all 6 companions across 13 locales.
+
+### Architecture, Packaging & Hygiene Hardening
+- **Balanced-Brace CSS Minifier (`scripts/build.mjs`):** Reclaimed `~18 KB` from `stage-ui.js` while keeping full Zero-Zod browser purity (`stage-ui.js < 1280 KB`, `studio-ui.js < 960 KB`).
+- **Swift Native Modularization:** Extracted `OasisDesktopPetLayout.swift` and added `OasisDesktopPetTarsWhale.swift` (`OasisDesktopPet.swift` reduced `1194 → 1069 LOC <= 1200`), compiled cleanly as universal `arm64 + x86_64` with `-warnings-as-errors`.
+- **Authenticated Live Play Bridge:** Routed Studio WebUI `/api/pet/event` play triggers through `postApi()` (`X-Sidecar-Token` / `window.sidecar.fetch`) and expanded `package-macos.mjs` & `preview-studio.mjs` to bundle all 60 sprites cleanly.
+
+## 简体中文
+
+### v2.0.0 「灵动纪元」大版本发布 — 六大高清多姿态桌面伴侣（全套 `60` 张 4K 母版 WebP）
+- **全新伴侣 · DeepSeek 蓝鲸娘 / 蓝色大肥鱼（`whale`）：** 还原中文 AI 社区人气拟人形象——标志性 DeepSeek `#4D6BFE` 电光蓝与白水手领、鲸鱼背鳍呆毛、灵动大鲸尾、怀抱「小肥鱼」公仔、干饭庆祝**白米饭**、`<think>` 深海星光涟漪与经典「服务器繁忙，请稍后再试」流汗喜剧态；共 **10 款姿态与皮肤**（深海蓝白水手服 / 软糯鲸鱼连帽衫 / R1 星光推理披风 / **蓝色大肥鱼本体** `plush`），配深海利底亚水琴和弦与晶莹玻璃泡泡粒子。
+- **全新伴侣 · TARS（`tars` · 《星际穿越》）：** Braun / Teenage Engineering 精密工业风拉丝钛金四柱可动方块机甲，内置微距 OLED 遥测屏与暖琥珀色 **笑话提示灯（Cue Light）**，共 **9 款姿态与涂装**（拉丝钛金 TARS / 哑光石墨 CASE / 永恒号陶瓷白 EVA），配《星际穿越》四度管风琴和弦。
+- **原有四款伴侣进阶 + 对称 `3×2` 阵容：**
+  - **石头 Rocky（《挽救计划》）：** 新增专属 **`waiting` 碰拳态（Fist my bump!）** 及 **琥珀氙石晶甲（`xenonite`）**、**圣母号深空 EVA（`eva`）** 两款换装涂装（升级为 9 态，解锁换装胶囊与随机盲盒）。
+  - **小白（`pup`）与小金毛（`golden`）：** 各自 12 款正版官方姿态与皮肤，区分轻快碎步小跑与弹性大步跃步。
+  - **Joi（《银翼杀手 2049》）：** 8 款全身瓷肌全息形象 + 随造型动态变色的立体投影光锥。
+  - **对称阵容网格：** 桌面端 `.oasis-pet-roster` 升级为 `3×2`、窄侧栏 `2×3` 无孤立卡片对称网格。
+
+### 零空闲 CPU 桌面巡逻、趣味追光标与多区触感物理
+- **桌面漫步巡逻（`stroll`，限时 `3.8s`）：** 各伴侣沿屏幕可见区域边界展现专属步态（小白碎步、小金毛跃步、蓝鲸娘浮游波浪吐泡泡、Rocky 五爪疾行、Joi 无摩擦悬浮滑行、TARS 永恒号风车滚转），触边自然折返，结束自动吸附落位并恢复 **`0.0%` 空闲 CPU**。
+- **趣味追光标小游戏（`chase`，限时 `5.5s`）：** 追逐期间自动设置 `panel.ignoresMouseEvents = true` 绝不拦截开发者任何点击；仅在活跃 24fps 帧内采样光标位置（零全局事件监听），阻尼弹簧追击并在 `48pt` 内捕获爆发 7 枚棱镜庆贺粒子，结束后立即恢复可点击状态。
+- **招牌绝技（`trick`）、多区域点击反馈与 Bongo 节拍律动：** 支持三连击、五连点自动绝技、右键 `✦ 快速互动`、Studio 展台按钮及 `agy-oasis pet stroll|chase|trick` 触发专属绝技（蓝鲸娘跃浪接白米饭、TARS 幽默度 100% 闪灯风车、Joi 三连全息走秀、Rocky 氙石旋转、小狗抛接零食）；新增顶部 38% 轻抚摸头与底部 62% 俏皮戳戳分区反馈，以及工具调用驱动的 `0.28s` 节拍微弹。
+- **拟真编码心流大脑（`pet-mind.ts`）：** 新增 3/5/10 连续通关连胜欢呼、高频工具链心流喝彩与全部 6 位伴侣 25 类双语台词库及 13 国语言完整词条。
+
+### 工程架构、打包与规范加固
+- **括号平衡 CSS 压缩器（`scripts/build.mjs`）：** 为 `stage-ui.js` 回收约 `18 KB` 空间并坚守浏览器零 Zod 纯净门禁（`stage-ui.js < 1280 KB`、`studio-ui.js < 960 KB`）。
+- **macOS Swift 模块化：** 拆分 `OasisDesktopPetLayout.swift` 与 `OasisDesktopPetTarsWhale.swift`（`OasisDesktopPet.swift` 降至 `1069 LOC <= 1200`），通过 `arm64 + x86_64` 通用架构 `-warnings-as-errors` 零告警编译与 UDS 冒烟测试。
+- **鉴权互动与完整打包：** Studio 展台活体互动接入 `postApi()` 鉴权通道，`package-macos.mjs` 与 `preview-studio.mjs` 完整纳入全部 60 张精灵资源。
+
+---
+
 ## 1.2.1 (2026-12-24)
 
 ## English

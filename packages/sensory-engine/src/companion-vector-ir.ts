@@ -1,5 +1,5 @@
 export const SVG_NS = 'http://www.w3.org/2000/svg';
-export type VectorCompanionId = 'pup' | 'golden' | 'rocky' | 'joi';
+export type VectorCompanionId = 'pup' | 'golden' | 'whale' | 'rocky' | 'joi' | 'tars';
 export type VectorCompanionMood = 'idle' | 'working' | 'reading' | 'waiting' | 'complete' | 'error' | 'sleep';
 export const CA = '#F59E0B';
 export const CC = '#38BDF8';

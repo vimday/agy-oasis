@@ -60,11 +60,7 @@ function shuffledIndices(n: number, avoidFirst: number, rng: () => number): numb
 
 export class QuipShuffleBag {
   private readonly bags = new Map<string, { order: number[]; cursor: number; lastIdx: number }>();
-  private readonly rng: () => number;
-
-  constructor(rng: () => number = Math.random) {
-    this.rng = rng;
-  }
+  constructor(private readonly rng: () => number = Math.random) {}
 
   next(key: string, poolSize: number): number {
     if (poolSize <= 1) return 0;
@@ -82,9 +78,7 @@ export class QuipShuffleBag {
     return idx;
   }
 
-  clear(): void {
-    this.bags.clear();
-  }
+  clear(): void { this.bags.clear(); }
 }
 
 const TEST_RE = /test|verify|check|typecheck|lint|pytest|vitest|jest|playwright|audit|validate|run_checks/i;
@@ -128,6 +122,9 @@ export class PetMind {
   private idleSinceMs: number | null = null;
   private pokeStreak = 0;
   private lastPokeAt = 0;
+  private completionStreak = 0;
+  private lastCompletionAt = 0;
+  private toolBurstTimes: number[] = [];
   private quotaLowArmed = true;
 
   constructor(opts: PetMindOptions = {}) {
@@ -142,32 +139,22 @@ export class PetMind {
     return (pool[idx] ?? pool[0] ?? '').slice(0, 64);
   }
 
-  private canFire(key: string, cooldownMs: number, nowMs: number): boolean {
-    const until = this.cooldowns.get(key) ?? 0;
-    return nowMs >= until;
+  private canFire(key: string, _cooldownMs: number, nowMs: number): boolean {
+    return nowMs >= (this.cooldowns.get(key) ?? 0);
   }
 
   private markFired(key: string, cooldownMs: number, nowMs: number): void {
     this.cooldowns.set(key, nowMs + cooldownMs);
     this.lastSpeechAt = nowMs;
-    if (this.cooldowns.size > 128) {
-      const oldest = this.cooldowns.keys().next().value;
-      if (oldest !== undefined) this.cooldowns.delete(oldest);
-    }
+    if (this.cooldowns.size > 128) { const oldest = this.cooldowns.keys().next().value; if (oldest !== undefined) this.cooldowns.delete(oldest); }
   }
 
   private emit(
-    character: DesktopPetCharacter,
-    isZh: boolean,
-    category: PetQuipCategory,
-    kind: PetMindEventOut['kind'],
-    durationMs: number,
-    cooldownKey: string,
-    cooldownMs: number,
+    character: DesktopPetCharacter, isZh: boolean, category: PetQuipCategory,
+    kind: PetMindEventOut['kind'], durationMs: number, cooldownKey: string, cooldownMs: number,
     stageMood?: PetMindEventOut['stageMood'],
   ): PetMindEventOut {
-    const nowMs = this.now();
-    this.markFired(cooldownKey, cooldownMs, nowMs);
+    this.markFired(cooldownKey, cooldownMs, this.now());
     return { kind, category, quip: this.pickLine(character, category, isZh), durationMs, ...(stageMood ? { stageMood } : {}) };
   }
 
@@ -192,6 +179,7 @@ export class PetMind {
 
     // 1. Error rising edge (always permitted, even in Zen)
     if (nextMood === 'error' && prevMood !== 'error') {
+      this.completionStreak = 0;
       this.hadErrorByConv.set(conversationId, nowMs);
       if (this.hadErrorByConv.size > 64) {
         const k = this.hadErrorByConv.keys().next().value;
@@ -240,26 +228,34 @@ export class PetMind {
     }
     if (nextMood !== 'idle') this.idleSinceMs = null;
 
-    // 5. Done / fast-speed triumph on completion
+    // 5. Done / streak / fast-speed triumph on completion
     if ((nextMood === 'happy' && prevMood !== 'happy') || isDoneStop) {
+      this.completionStreak = nowMs - this.lastCompletionAt <= 180_000 ? this.completionStreak + 1 : 1;
+      this.lastCompletionAt = nowMs;
+      if (!isZen && (this.completionStreak === 3 || this.completionStreak === 5 || this.completionStreak % 5 === 0) && this.canFire('streak', 45_000, nowMs)) {
+        return this.emit(character, isZh, 'streak', 'done', 3000, 'streak', 45_000, 'happy');
+      }
       if (!isZen && tps !== null && tps >= 100 && this.canFire('fastSpeed', 180_000, nowMs)) {
         return this.emit(character, isZh, 'fastSpeed', 'done', 2800, 'fastSpeed', 180_000, 'happy');
       }
-      if (this.canFire('done', 4000, nowMs)) {
-        return this.emit(character, isZh, 'done', 'done', 2600, 'done', 4000, 'happy');
-      }
+      if (this.canFire('done', 4000, nowMs)) return this.emit(character, isZh, 'done', 'done', 2600, 'done', 4000, 'happy');
       return null;
     }
 
-    // 6. Contextual tool family banter (suppressed in Zen; throttled so never spammy)
+    // 6. Contextual tool family banter & rapid coding-flow excitement
     if (!isZen && hookEventName === 'PreToolUse' && toolName.trim()) {
+      this.toolBurstTimes = this.toolBurstTimes.filter((t) => nowMs - t <= 12_000);
+      this.toolBurstTimes.push(nowMs);
+      if (this.toolBurstTimes.length >= 5 && this.canFire('codingFlow', 90_000, nowMs)) {
+        this.toolBurstTimes = [];
+        return this.emit(character, isZh, 'codingFlow', 'tool', 2400, 'codingFlow', 90_000, 'working');
+      }
       const family = classifyToolFamily(toolName);
       const familyChanged = family !== this.lastToolFamily;
       const globalReady = nowMs - this.lastToolQuipAt >= 16_000;
       const famKey = `tool:${family}`;
       if ((familyChanged || globalReady) && this.canFire(famKey, 12_000, nowMs) && nowMs - this.lastToolQuipAt >= 6000) {
-        this.lastToolFamily = family;
-        this.lastToolQuipAt = nowMs;
+        this.lastToolFamily = family; this.lastToolQuipAt = nowMs;
         return this.emit(character, isZh, TOOL_CATEGORY[family], 'tool', 2200, famKey, 12_000, family === 'search' ? 'reading' : 'working');
       }
     }
@@ -269,11 +265,8 @@ export class PetMind {
   onTelemetryTick(input: PetMindTelemetryInput): PetMindEventOut | null {
     const nowMs = this.now();
     if (!input.visible) return null;
-    if (input.mood === 'idle') {
-      if (this.idleSinceMs === null) this.idleSinceMs = nowMs;
-    } else {
-      this.idleSinceMs = null;
-    }
+    if (input.mood === 'idle') { if (this.idleSinceMs === null) this.idleSinceMs = nowMs; }
+    else this.idleSinceMs = null;
     if (input.scene === 'zen') return null;
 
     // High context pressure (>=80% and >=92%)
@@ -332,14 +325,8 @@ export class PetMind {
   }
 
   reset(): void {
-    this.cooldowns.clear();
-    this.hadErrorByConv.clear();
-    this.highCtxArmed.clear();
-    this.bag.clear();
-    this.lastSpeechAt = 0;
-    this.lastToolFamily = null;
-    this.lastToolQuipAt = 0;
-    this.idleSinceMs = null;
-    this.pokeStreak = 0;
+    this.cooldowns.clear(); this.hadErrorByConv.clear(); this.highCtxArmed.clear(); this.bag.clear();
+    this.lastSpeechAt = 0; this.lastToolFamily = null; this.lastToolQuipAt = 0;
+    this.idleSinceMs = null; this.pokeStreak = 0; this.completionStreak = 0; this.lastCompletionAt = 0; this.toolBurstTimes = [];
   }
 }
