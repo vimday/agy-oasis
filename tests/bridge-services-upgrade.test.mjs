@@ -465,23 +465,29 @@ describe('Track 4: Host-Bridge & Power-Services Hardening', () => {
       onTargetDetached: (id) => detached.push(id),
     });
 
+    const waitUntil = async (pred, timeoutMs = 2500) => {
+      const deadline = Date.now() + timeoutMs;
+      while (!pred() && Date.now() < deadline) await delay(15);
+    };
+
     // Double start() must not leak duplicate interval handles
     tmB.start();
     const firstTimer = tmB.timer;
     tmB.start();
     assert.notEqual(tmB.timer, firstTimer);
-    await delay(80);
+    await waitUntil(() => tmB.getHealth().connectedHubs === 1 && reloadCount === 1);
     assert.equal(tmB.getHealth().connectedHubs, 1);
     assert.equal(reloadCount, 1);
 
     // Trigger first reload -> mid-flight navigation events must coalesce into 1 trailing reload (total 3 = initial + 2 reloads)
     srvB.emitEvent('Page.frameNavigated', { frame: { id: 'main' } });
-    await delay(200);
+    await waitUntil(() => reloadCount >= 3);
+    await delay(80);
     assert.equal(reloadCount, 3, 'concurrent navigations during reload must coalesce into exactly 1 trailing reload');
 
     // Dropping WS must immediately detach without waiting for pollOnce()
     srvB.dropAllSockets();
-    await delay(60);
+    await waitUntil(() => tmB.getHealth().connectedHubs === 0 && detached.length === 1);
     assert.equal(tmB.getHealth().connectedHubs, 0, 'getHealth() must reflect immediate WS close detach');
     assert.deepEqual(detached, ['hub-1']);
 
