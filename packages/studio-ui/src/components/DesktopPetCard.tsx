@@ -121,7 +121,13 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     character, currentStyle: (pet.style ?? 'auto') as DesktopPetStyleId,
     onCommitStyle: (st) => void onPetChange({ style: st }),
     onPlayChime: (combo) => { if (canChime) playPreviewChime(character, combo, snapshot.sensory?.volume ?? 0.45); },
-    onRockyPlay: () => { setTapCount(10); setQuipText(pickStudioQuip('rocky', 'poke10', isZh)); livingFx.triggerPokeFx(10); setHopping(true); if (canChime) playPreviewChime('rocky', true, snapshot.sensory?.volume ?? 0.45); },
+    onRockyPlay: () => {
+      setTapCount(10); setQuipText(pickStudioQuip('rocky', 'poke10', isZh)); livingFx.triggerPokeFx(10);
+      setHopping(true);
+      if (hopTimerRef.current) clearTimeout(hopTimerRef.current);
+      hopTimerRef.current = setTimeout(() => { hopTimerRef.current = null; setHopping(false); }, 560);
+      if (canChime) playPreviewChime('rocky', true, snapshot.sensory?.volume ?? 0.45);
+    },
   });
   const activeStyle: DesktopPetStyleId = surprise.montageStyle ?? hoverStyle ?? livingFx.cameoStyle ?? pet.style ?? 'auto';
   const hasWorkingAlt = Boolean(charPoses?.working_b);
@@ -132,7 +138,8 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   }, [displayMood, hasWorkingAlt]);
 
   const activePoseKey = resolveCompanionPoseKey(character, displayMood, activeStyle, altFrame);
-  const activeArtUri = activePoseKey ? (charPoses?.[activePoseKey] ?? petArt?.[character]) : undefined;
+  const standbyJoiKey = character === 'joi' && displayMood === 'sleep' ? (activeStyle !== 'auto' ? (activeStyle === 'glitch' ? 'error' : activeStyle) : 'billboard') : '';
+  const activeArtUri = activePoseKey ? (charPoses?.[activePoseKey] ?? petArt?.[character]) : (standbyJoiKey ? (charPoses?.[standbyJoiKey] ?? petArt?.joi) : undefined);
   useEffect(() => {
     const prev = lastPoseRef.current;
     const isPawSwap = (prev.pose === 'working' && activePoseKey === 'working_b') || (prev.pose === 'working_b' && activePoseKey === 'working');

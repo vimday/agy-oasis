@@ -103,6 +103,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     };
   };
 
+  const isChildRunning = (): boolean => deps.audioBridge.getState ? deps.audioBridge.getState().running : true;
+
   const flush = (overrideSession?: LiveSessionTrack | null): void => {
     if (closed || !deps.audioBridge.isAvailable()) return;
     const petEnabled = deps.settings.getConfig().desktopPet.enabled;
@@ -113,7 +115,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       return;
     }
     const seq = ++flushSeq;
-    const { payload } = buildPayload(overrideSession);
+    const { visible, payload } = buildPayload(overrideSession);
+    if (visible && !isChildRunning()) lastSentKey = null;
     const key = JSON.stringify(payload);
     if (key === lastSentKey) {
       if (!petEnabled && !deps.settings.getConfig().desktopPet.enabled) deps.audioBridge.setPetEnabled?.(false);
@@ -158,7 +161,14 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   return {
     sync(reason = 'telemetry'): void {
-      if (reason === 'settings') respawnRetries = 0;
+      if (reason === 'settings' || reason === 'mirror') {
+        respawnRetries = 0;
+        lastSentKey = null;
+      } else if (reason === 'telemetry' && respawnRetries >= MAX_RESPAWN_RETRIES && !isChildRunning()) {
+        // Periodic 15s daemon heartbeat self-heals after transient sleep/wake or companion restarts
+        respawnRetries = 0;
+        lastSentKey = null;
+      }
       schedule(reason === 'telemetry' ? 'coalesced' : 'immediate');
     },
 

@@ -344,7 +344,7 @@ final class OasisDesktopPetPanel: NSObject {
     private let stateLock = NSLock()
     private var sharedVisibleFlag = false
     private var latestParsedState = DesktopPetState()
-    private var stateRevision: UInt64 = 0
+    private var needsDrain = false
     private var localOverrideUntil: CFAbsoluteTime = 0
     private var localOverrideState: DesktopPetState? = nil
 
@@ -361,6 +361,9 @@ final class OasisDesktopPetPanel: NSObject {
     private var idleAwakeSince: CFAbsoluteTime = 0
     private var screenSleepObserver: NSObjectProtocol?
     private var screenWakeObserver: NSObjectProtocol?
+    private var systemWakeObserver: NSObjectProtocol?
+    private var sessionActiveObserver: NSObjectProtocol?
+    private var spaceChangeObserver: NSObjectProtocol?
     private var screenParamObserver: NSObjectProtocol?
     private var appResignObserver: NSObjectProtocol?
 
@@ -418,14 +421,13 @@ final class OasisDesktopPetPanel: NSObject {
             next.showSpeechBubble = ov.showSpeechBubble
         }
         latestParsedState = next
-        stateRevision &+= 1
-        let rev = stateRevision
+        needsDrain = true
         let effective = next.effectiveVisible
         sharedVisibleFlag = effective
         stateLock.unlock()
 
         DispatchQueue.main.async { [weak self] in
-            self?.drainLatestStateOnMain(expectedRev: rev)
+            self?.drainLatestStateOnMain()
         }
         return effective
     }
@@ -448,23 +450,25 @@ final class OasisDesktopPetPanel: NSObject {
         latestParsedState.visible = false
         localOverrideState = nil
         localOverrideUntil = 0
-        stateRevision &+= 1
-        let rev = stateRevision
+        needsDrain = true
         sharedVisibleFlag = false
         stateLock.unlock()
 
         DispatchQueue.main.async { [weak self] in
-            self?.drainLatestStateOnMain(expectedRev: rev)
+            self?.drainLatestStateOnMain()
         }
     }
 
-    private func drainLatestStateOnMain(expectedRev: UInt64) {
+    private func drainLatestStateOnMain() {
         stateLock.lock()
-        let currentRev = stateRevision
+        guard needsDrain else { stateLock.unlock(); return }
+        needsDrain = false
         let next = latestParsedState
         stateLock.unlock()
-        guard currentRev == expectedRev else { return }
-        if next.visible { installDisplaySleepObserversIfNeeded() }
+        if next.visible {
+            installDisplaySleepObserversIfNeeded()
+            if screenAsleep && CGDisplayIsAsleep(CGMainDisplayID()) == 0 { screenAsleep = false }
+        }
         if !next.effectiveVisible {
             state = next
             hideAndRelease()
@@ -484,7 +488,6 @@ final class OasisDesktopPetPanel: NSObject {
             localOverrideState = nil
             localOverrideUntil = 0
         }
-        stateRevision &+= 1
         let snapshot = latestParsedState
         sharedVisibleFlag = snapshot.effectiveVisible
         stateLock.unlock()
@@ -586,7 +589,7 @@ final class OasisDesktopPetPanel: NSObject {
         }
 
         renderCurrentFrame()
-        if !panel.isVisible {
+        if !panel.isVisible || (resolved.alwaysOnTop && !panel.isOnActiveSpace) {
             panel.orderFrontRegardless()
         }
         reconcileTimers()
@@ -744,7 +747,7 @@ final class OasisDesktopPetPanel: NSObject {
             self.renderCurrentFrame()
         }
         sleepWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(15), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(90), execute: work)
     }
 
     private func cancelSleepWorkItem() {
@@ -910,12 +913,25 @@ final class OasisDesktopPetPanel: NSObject {
             self.screenAsleep = true
             self.hideAndRelease()
         }
-        screenWakeObserver = nc.addObserver(
-            forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
+        let wakeRestore: (Notification) -> Void = { [weak self] _ in
             guard let self else { return }
             self.screenAsleep = false
             if self.state.visible { self.applyOnMain(self.state) }
+        }
+        screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: wakeRestore)
+        systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: wakeRestore)
+        sessionActiveObserver = nc.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main, using: wakeRestore)
+        spaceChangeObserver = nc.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.state.effectiveVisible, !self.screenAsleep, !self.isDraggingPanel else { return }
+            if let panel = self.panel {
+                if !panel.isVisible || (self.state.alwaysOnTop && !panel.isOnActiveSpace) {
+                    panel.orderFrontRegardless()
+                }
+            } else {
+                self.applyOnMain(self.state)
+            }
         }
         screenParamObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main

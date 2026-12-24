@@ -299,7 +299,7 @@ export class NativeAudioCompanionBridge {
   async sendPetUpdate(payload: Record<string, unknown>): Promise<boolean> {
     const visible = payload.visible === true;
     if (!visible && !this.hasRunningChild()) return false;
-    const res = await this.request({ ...payload, cmd: 'pet.update', visible }, 2000, { allowWhenAudioDisabled: true });
+    const res = await this.request({ ...payload, cmd: 'pet.update', visible }, 4500, { allowWhenAudioDisabled: true });
     return res?.ok === true;
   }
 

@@ -136,6 +136,7 @@ export function usePetLivingFx(opts: {
   useEffect(() => {
     clearTimers();
     setCuriosity('none');
+    setCameoStyle(null);
     if (mood === 'sleep' || reducedMotionPreferred()) return () => clearTimers();
 
     let cancelled = false;

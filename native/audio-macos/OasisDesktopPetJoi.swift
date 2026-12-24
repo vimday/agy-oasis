@@ -147,15 +147,22 @@ extension PetVectorRenderer {
         drawGroundShadow(in: ctx, cx: 32, cy: 58.5, rx: 15.5, ry: 2.0, alpha: isDark ? 0.36 : 0.15)
         drawEmanatorPuck(in: ctx, isDark: isDark, ledColor: ledColor, lensColor: lensColor, lensAlpha: mood == "sleep" ? 0.62 : 0.96)
 
-        // Dormant Emanator standby rays when asleep (hologram dissolved cleanly)
-        if persona.isEmpty && !isPoke {
-            if let glow = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(lensColor, 0.50), withAlpha(lensColor, 0.0)] as CFArray, locations: [0.0, 1.0]) {
-                ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 51.8), startRadius: 1, endCenter: CGPoint(x: 32, y: 51.8), endRadius: 10, options: [])
+        // Serene translucent resting hologram when asleep (keeps Joi gracefully visible on desktop at 0% idle CPU!)
+        let isRestingHologram = (persona.isEmpty && !isPoke)
+        if isRestingHologram {
+            if let glow = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(lensColor, 0.42), withAlpha(lensColor, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+                ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 52.0), startRadius: 1, endCenter: CGPoint(x: 32, y: 52.0), endRadius: 12, options: [])
             }
-            ctx.setStrokeColor(withAlpha(cyan, 0.85)); ctx.setLineWidth(1.25)
-            ctx.beginPath(); ctx.move(to: CGPoint(x: 24.0, y: 51.8)); ctx.addLine(to: CGPoint(x: 40.0, y: 51.8)); ctx.strokePath()
-            ctx.setStrokeColor(withAlpha(magenta, 0.50)); ctx.setLineWidth(0.85)
-            ctx.beginPath(); ctx.move(to: CGPoint(x: 27.5, y: 49.2)); ctx.addLine(to: CGPoint(x: 36.5, y: 49.2)); ctx.strokePath()
+            let standbyPose: String = {
+                let st = snap.state.style
+                if ["billboard", "rain", "noir", "domestic", "coat", "sync"].contains(st) { return st }
+                return st == "glitch" ? "error" : "billboard"
+            }()
+            if let sprite = PetArtCache.image(for: "joi", pose: standbyPose) {
+                drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 1.0, y: 0.5, width: 62.0, height: 59.0), alpha: isDark ? 0.68 : 0.62)
+            }
+            ctx.setStrokeColor(withAlpha(cyan, 0.55)); ctx.setLineWidth(1.0)
+            ctx.beginPath(); ctx.move(to: CGPoint(x: 24.0, y: 52.0)); ctx.addLine(to: CGPoint(x: 40.0, y: 52.0)); ctx.strokePath()
             return
         }
 

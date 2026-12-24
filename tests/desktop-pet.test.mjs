@@ -310,13 +310,16 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const sentUpdates = [];
     const sentEvents = [];
     let petEnabledFlag = true;
+    let childRunning = true;
     const bridge = {
       isAvailable: () => true,
       isScreenMirrored: () => false,
+      getState: () => ({ running: childRunning }),
       setPetEnabled: (v) => { petEnabledFlag = v; },
       sendPetUpdate: async (p) => {
         sentUpdates.push(p);
         if (failFirst) { failFirst = false; return false; }
+        childRunning = p.visible === true;
         if (p.visible === false && !resolveSlowFalse) {
           return await new Promise((res) => { resolveSlowFalse = () => res(true); });
         }
@@ -341,6 +344,13 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     sync.sync('settings');
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(sentUpdates.length, 2);
+
+    // Self-healing: if companion process dies unexpectedly while enabled, telemetry heartbeat revives it!
+    childRunning = false;
+    sync.sync('telemetry');
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(sentUpdates.length, 3);
+    assert.equal(childRunning, true);
 
     // Async toggle race: true -> false (slow in-flight) -> true (fast) -> slow false resolves later MUST NOT kill petEnabledFlag
     settings.updateConfig({ desktopPet: { enabled: false } });

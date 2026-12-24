@@ -78,18 +78,20 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-style-dot[data-style="holiday"] { background: #ef4444; }
 .oasis-pet-style-dot[data-style="duo"] { background: linear-gradient(135deg, #ffffff 45%, #e2c59b 55%); border: 1px solid rgba(15, 23, 42, 0.25); }
 .oasis-pet-surprise-btn {
-  border-color: color-mix(in srgb, var(--pet-accent, #f472b6) 44%, var(--oasis-b1)) !important;
-  color: var(--oasis-fg2) !important;
+  border-color: color-mix(in srgb, var(--pet-accent, #f472b6) 46%, var(--oasis-b1)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--pet-accent, #f472b6) 11%, var(--oasis-s1)), color-mix(in srgb, #38bdf8 9%, var(--oasis-s1))) !important;
+  color: var(--oasis-fg) !important; font-weight: 600 !important;
 }
 .oasis-pet-surprise-btn[data-rolling="1"] {
-  background: color-mix(in srgb, var(--pet-accent, #f472b6) 18%, var(--oasis-s1)) !important;
-  color: var(--oasis-fg) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--pet-accent, #f472b6) 24%, var(--oasis-s1)), color-mix(in srgb, #38bdf8 20%, var(--oasis-s1))) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pet-accent, #f472b6) 36%, transparent);
 }
-/* Clean puck-free Joi roster portrait framing + subtle holographic aura */
+/* Clean puck-free Joi roster portrait framing + luminous gallery aura */
 .oasis-pet-roster-portrait {
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, rgba(244, 114, 182, 0.16), rgba(56, 189, 248, 0.08) 60%, transparent 82%);
+  box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.22), 0 4px 12px rgba(0, 0, 0, 0.14);
+  background: radial-gradient(circle at 50% 38%, rgba(244, 114, 182, 0.20), rgba(56, 189, 248, 0.10) 58%, transparent 84%);
 }
 .oasis-pet-layer.photo.roster-joi {
   inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top;
