@@ -20,7 +20,9 @@ extension OasisDesktopPetPanel {
         let wakeRestore: (Notification) -> Void = { [weak self] _ in
             guard let self else { return }
             self.screenAsleep = false
-            if self.state.visible { self.applyOnMain(self.state) }
+            if !self.drainLatestStateOnMainIfNeeded() && self.state.visible {
+                self.applyOnMain(self.state)
+            }
         }
         screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: wakeRestore)
         systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: wakeRestore)
@@ -54,8 +56,11 @@ extension OasisDesktopPetPanel {
                 panel.setFrameOrigin(clamped)
                 if next.anchor == "custom" {
                     let rx = Double(clamped.x.rounded()), ry = Double(clamped.y.rounded())
-                    next.x = rx; next.y = ry
-                    self.syncLockedState({ $0.x = rx; $0.y = ry }, guardLocal: false)
+                    if next.x != rx || next.y != ry {
+                        next.x = rx; next.y = ry
+                        self.syncLockedState({ $0.x = rx; $0.y = ry }, fields: ["x", "y"])
+                        self.emitPetAction(["action": "moved", "x": rx, "y": ry, "anchor": "custom"])
+                    }
                 }
                 self.state = next
                 self.renderCurrentFrame()
@@ -108,14 +113,19 @@ extension OasisDesktopPetPanel {
         clampAndSnap(origin: origin, size: size, pointer: pointer, snapEdges: false)
     }
 
+    static func nearestScreen(for probe: CGPoint) -> NSScreen? {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return nil }
+        return screens.first { $0.frame.contains(probe) } ?? screens.min { a, b in
+            distanceSquared(from: probe, to: a.visibleFrame) < distanceSquared(from: probe, to: b.visibleFrame)
+        } ?? screens[0]
+    }
+
     static func clampAndSnap(origin: CGPoint, size: NSSize, pointer: CGPoint? = nil, snapEdges: Bool = true) -> CGPoint {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return CGPoint(x: 120, y: 80) }
         let probe = pointer ?? CGPoint(x: origin.x + size.width / 2.0, y: origin.y + size.height / 2.0)
-
-        let targetScreen = screens.first { $0.frame.contains(probe) } ?? screens.min { a, b in
-            distanceSquared(from: probe, to: a.visibleFrame) < distanceSquared(from: probe, to: b.visibleFrame)
-        } ?? screens[0]
+        guard let targetScreen = nearestScreen(for: probe) else { return CGPoint(x: 120, y: 80) }
 
         let vf = targetScreen.visibleFrame
         let minX = vf.minX, maxX = max(vf.minX, vf.maxX - size.width)
@@ -125,13 +135,15 @@ extension OasisDesktopPetPanel {
         var y = min(maxY, max(minY, origin.y))
 
         if snapEdges {
-            let snap: CGFloat = 12.0
+            let snap: CGFloat = 14.0
             let hasLeftNeighbor = screens.contains { $0 != targetScreen && abs($0.frame.maxX - targetScreen.frame.minX) < 8 }
             let hasRightNeighbor = screens.contains { $0 != targetScreen && abs($0.frame.minX - targetScreen.frame.maxX) < 8 }
+            let hasBottomNeighbor = screens.contains { $0 != targetScreen && abs($0.frame.maxY - targetScreen.frame.minY) < 8 }
+            let hasTopNeighbor = screens.contains { $0 != targetScreen && abs($0.frame.minY - targetScreen.frame.maxY) < 8 }
             if !hasLeftNeighbor && abs(x - minX) <= snap { x = minX }
             else if !hasRightNeighbor && abs(x - maxX) <= snap { x = maxX }
-            if abs(y - minY) <= snap { y = minY }
-            else if abs(y - maxY) <= snap { y = maxY }
+            if !hasBottomNeighbor && abs(y - minY) <= snap { y = minY }
+            else if !hasTopNeighbor && abs(y - maxY) <= snap { y = maxY }
         }
         return CGPoint(x: floor(x), y: floor(y))
     }
@@ -151,16 +163,21 @@ extension OasisDesktopPetPanel {
             return bid.contains("antigravity") || name.contains("antigravity")
         }
         guard let app = target else { return }
+        let activateFallback: () -> Void = {
+            if #available(macOS 14.0, *) {
+                _ = app.activate()
+            } else {
+                _ = app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+            }
+        }
         if let bundleURL = app.bundleURL {
             let cfg = NSWorkspace.OpenConfiguration()
             cfg.activates = true
             NSWorkspace.shared.openApplication(at: bundleURL, configuration: cfg) { _, err in
-                if err != nil {
-                    DispatchQueue.main.async { _ = app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps]) }
-                }
+                if err != nil { DispatchQueue.main.async { activateFallback() } }
             }
         } else {
-            _ = app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+            activateFallback()
         }
     }
 }

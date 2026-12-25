@@ -129,6 +129,46 @@ func moodAccentCGColor(_ mood: String, accentHex: String?) -> CGColor {
 
 extension PetVectorRenderer {
 
+    static func drawJoiEmanatorBackdrop(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
+        let mood = snap.effectiveMood
+        let persona = snap.poseKey
+        let cyan = rgba(56, 189, 248)
+        let magenta = rgba(244, 114, 182)
+        let personaTint: CGColor = {
+            switch persona {
+            case "cyber": return rgba(168, 85, 247)
+            case "noir":  return rgba(45, 212, 191)
+            case "rain":  return rgba(56, 189, 248)
+            case "coat":  return rgba(96, 165, 250)
+            case "sync":  return rgba(232, 121, 249)
+            case "error": return rgba(248, 113, 113)
+            default:      return magenta
+            }
+        }()
+        let ledColor: CGColor = mood == "error" ? rgba(248, 113, 113)
+            : (mood == "waiting" ? rgba(251, 191, 36) : (mood == "happy" ? rgba(52, 211, 153) : personaTint))
+        let lensColor: CGColor = mood == "error" ? rgba(248, 113, 113) : (mood == "sleep" ? cyan : personaTint)
+        drawGroundShadow(in: ctx, cx: 32, cy: 59.0, rx: 14.2, ry: 1.6, alpha: isDark ? 0.34 : 0.13)
+        drawEmanatorPuck(in: ctx, isDark: isDark, ledColor: ledColor, lensColor: lensColor, lensAlpha: mood == "sleep" ? 0.55 : 0.94, phase: snap.isAnimating ? snap.phase : 0)
+        if mood != "sleep" {
+            ctx.saveGState()
+            let cone = CGMutablePath()
+            cone.move(to: CGPoint(x: 24.5, y: 55.6)); cone.addLine(to: CGPoint(x: 39.5, y: 55.6))
+            cone.addLine(to: CGPoint(x: 47.5, y: 44.5)); cone.addLine(to: CGPoint(x: 16.5, y: 44.5))
+            cone.closeSubpath()
+            ctx.addPath(cone); ctx.clip()
+            let conePulse: CGFloat = snap.isAnimating ? CGFloat(1.0 + 0.12 * sin(snap.phase * 2.1)) : 1.0
+            if let coneGrad = CGGradient(
+                colorsSpace: petRgbSpace,
+                colors: [withAlpha(personaTint, (isDark ? 0.24 : 0.14) * conePulse), withAlpha(cyan, (isDark ? 0.11 : 0.06) * conePulse), withAlpha(personaTint, 0.0)] as CFArray,
+                locations: [0.0, 0.52, 1.0]
+            ) {
+                ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 55.6), end: CGPoint(x: 32, y: 44.5), options: [])
+            }
+            ctx.restoreGState()
+        }
+    }
+
     static func drawJoi(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
         let mood = snap.effectiveMood
         let persona = snap.poseKey
@@ -142,49 +182,51 @@ extension PetVectorRenderer {
         let teal = isDark ? rgba(45, 212, 191) : rgba(13, 148, 136)
         let personaTint: CGColor = {
             switch persona {
-            case "cyber":    return rgba(184, 41, 255)
-            case "rain":     return amber
-            case "noir":     return teal
-            case "coat":     return cyan
-            case "sync":     return magenta
-            case "domestic": return rgba(253, 224, 130)
-            case "error":    return rgba(248, 113, 113)
-            default:         return magenta
+            case "cyber": return rgba(184, 41, 255)
+            case "rain":  return amber
+            case "noir":  return teal
+            case "coat":  return cyan
+            case "sync":  return magenta
+            case "error": return rgba(248, 113, 113)
+            default:      return magenta
             }
         }()
         let ledColor: CGColor = happy ? rgba(52, 211, 153)
             : (mood == "waiting" ? rgba(245, 158, 11) : (mood == "error" ? rgba(239, 68, 68) : personaTint))
         let lensColor: CGColor = happy ? rgba(253, 224, 71) : personaTint
 
-        // 1. Slim dark-metal Wallace Corp Emanator Puck (y: 53..58.5)
-        drawGroundShadow(in: ctx, cx: 32, cy: 58.5, rx: 15.5, ry: 2.0, alpha: isDark ? 0.36 : 0.15)
-        drawEmanatorPuck(in: ctx, isDark: isDark, ledColor: ledColor, lensColor: lensColor, lensAlpha: mood == "sleep" ? 0.62 : 0.96)
+        // 1. Sleek architectural optical Emanator ring (y: 55.2..58.4)
+        drawGroundShadow(in: ctx, cx: 32, cy: 59.0, rx: 14.2, ry: 1.6, alpha: isDark ? 0.34 : 0.13)
+        drawEmanatorPuck(in: ctx, isDark: isDark, ledColor: ledColor, lensColor: lensColor, lensAlpha: mood == "sleep" ? 0.55 : 0.94, phase: snap.isAnimating ? t : 0)
 
         // Serene translucent resting hologram when asleep (keeps Joi gracefully visible on desktop at 0% idle CPU!)
-        let isRestingHologram = (persona.isEmpty && !isPoke)
+        let isRestingHologram = ((mood == "sleep" || persona.isEmpty) && !isPoke)
         if isRestingHologram {
             let phys = snap.physicsPose
-            if let glow = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(lensColor, 0.42), withAlpha(lensColor, 0.0)] as CFArray, locations: [0.0, 1.0]) {
-                ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 52.0), startRadius: 1, endCenter: CGPoint(x: 32, y: 52.0), endRadius: 12, options: [])
+            if let glow = CGGradient(colorsSpace: petRgbSpace, colors: [withAlpha(lensColor, 0.34), withAlpha(lensColor, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+                ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 32, y: 54.0), startRadius: 1, endCenter: CGPoint(x: 32, y: 54.0), endRadius: 11, options: [])
             }
             let standbyPose: String = {
                 let st = snap.state.style
-                if ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"].contains(st) { return st }
+                if ["billboard", "cyber", "rain", "noir", "coat", "sync"].contains(st) { return st }
                 return st == "glitch" ? "error" : "billboard"
             }()
             if let sprite = PetArtCache.image(for: "joi", pose: standbyPose) {
-                let rPivotY: CGFloat = phys.isSpinning ? 30.0 : (phys.isDragging ? 20.0 : 52.0)
+                let rPivotY: CGFloat = phys.isSpinning ? 30.0 : (phys.isDragging ? 20.0 : 54.0)
                 let rScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
+                let rdx = phys.dx.isFinite ? max(-24, min(24, phys.dx)) : 0
+                let rdy = phys.dy.isFinite ? max(-24, min(24, phys.dy)) : 0
+                let rang = phys.angle.isFinite ? max(-1.2, min(1.2, phys.angle)) : 0
+                let rsx = (phys.scaleX * rScale).isFinite ? max(0.5, min(1.5, phys.scaleX * rScale)) : 1.0
+                let rsy = (phys.scaleY * rScale).isFinite ? max(0.5, min(1.5, phys.scaleY * rScale)) : 1.0
                 ctx.saveGState()
-                ctx.translateBy(x: 32.0 + phys.dx, y: rPivotY + phys.dy)
-                ctx.rotate(by: phys.angle)
-                ctx.scaleBy(x: phys.scaleX * rScale, y: phys.scaleY * rScale)
+                ctx.translateBy(x: 32.0 + rdx, y: rPivotY + rdy)
+                ctx.rotate(by: rang)
+                ctx.scaleBy(x: rsx, y: rsy)
                 ctx.translateBy(x: -32.0, y: -rPivotY)
-                drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 1.0, y: 0.0, width: 62.0, height: 56.0), alpha: isDark ? 0.72 : 0.66)
+                drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 1.0, y: 0.4, width: 62.0, height: 57.6), alpha: isDark ? 0.72 : 0.66)
                 ctx.restoreGState()
             }
-            ctx.setStrokeColor(withAlpha(cyan, 0.55)); ctx.setLineWidth(1.0)
-            ctx.beginPath(); ctx.move(to: CGPoint(x: 24.0, y: 53.0)); ctx.addLine(to: CGPoint(x: 40.0, y: 53.0)); ctx.strokePath()
             return
         }
 
@@ -193,20 +235,20 @@ extension PetVectorRenderer {
             : (happy ? -2.2 - CGFloat(sin(t * 5.8) * 1.6) : CGFloat(sin(t * 2.6) * 1.1)))
         let leanAngle: CGFloat = (mood == "reading") ? 0.04 : 0
 
-        // 2. Soft low volumetric projection beam rising from Emanator lens (persona-tinted, kept below face)
+        // 2. Soft low volumetric projection beam rising from optical aperture (kept strictly below face)
         ctx.saveGState()
         let cone = CGMutablePath()
-        cone.move(to: CGPoint(x: 26.5, y: 54.0)); cone.addLine(to: CGPoint(x: 37.5, y: 54.0))
-        cone.addLine(to: CGPoint(x: 49.0, y: 42.5)); cone.addLine(to: CGPoint(x: 15.0, y: 42.5))
+        cone.move(to: CGPoint(x: 24.5, y: 55.6)); cone.addLine(to: CGPoint(x: 39.5, y: 55.6))
+        cone.addLine(to: CGPoint(x: 47.5, y: 44.5)); cone.addLine(to: CGPoint(x: 16.5, y: 44.5))
         cone.closeSubpath()
         ctx.addPath(cone); ctx.clip()
-        let conePulse: CGFloat = snap.isAnimating ? CGFloat(1.0 + 0.18 * sin(t * 2.4)) : 1.0
+        let conePulse: CGFloat = snap.isAnimating ? CGFloat(1.0 + 0.14 * sin(t * 2.1)) : 1.0
         if let coneGrad = CGGradient(
             colorsSpace: petRgbSpace,
-            colors: [withAlpha(personaTint, (isDark ? 0.34 : 0.18) * conePulse), withAlpha(cyan, (isDark ? 0.15 : 0.08) * conePulse), withAlpha(personaTint, 0.0)] as CFArray,
-            locations: [0.0, 0.55, 1.0]
+            colors: [withAlpha(personaTint, (isDark ? 0.26 : 0.14) * conePulse), withAlpha(cyan, (isDark ? 0.11 : 0.06) * conePulse), withAlpha(personaTint, 0.0)] as CFArray,
+            locations: [0.0, 0.52, 1.0]
         ) {
-            ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 54), end: CGPoint(x: 32, y: 42.5), options: [])
+            ctx.drawLinearGradient(coneGrad, start: CGPoint(x: 32, y: 55.6), end: CGPoint(x: 32, y: 44.5), options: [])
         }
         ctx.restoreGState()
 
@@ -216,16 +258,24 @@ extension PetVectorRenderer {
         let spm = PetSpeechFX.motionOffset(character: "joi", speech: snap.speech)
         let phys = snap.physicsPose
         let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = fx.scale * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
-        let sy = fx.scale * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
-        let pivotY: CGFloat = phys.isSpinning ? 29.0 : (phys.isDragging ? 18.0 : 52.5)
+        let rawSx = fx.scale * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
+        let rawSy = fx.scale * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
+        let sx = rawSx.isFinite ? max(0.55, min(1.45, rawSx)) : 1.0
+        let sy = rawSy.isFinite ? max(0.65, min(1.45, rawSy)) : 1.0
+        let rawDx = fx.dx + phys.dx + lp.dx + spm.dx
+        let rawDy = hoverY + fx.dy + phys.dy + lp.dy + spm.dy
+        let rawAng = leanAngle + fx.angle + phys.angle + lp.angle + spm.angle
+        let safeDx = rawDx.isFinite ? max(-24, min(24, rawDx)) : 0
+        let safeDy = rawDy.isFinite ? max(-24, min(24, rawDy)) : 0
+        let safeAng = rawAng.isFinite ? max(-1.2, min(1.2, rawAng)) : 0
+        let pivotY: CGFloat = phys.isSpinning ? 29.0 : (phys.isDragging ? 18.0 : 54.0)
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hoverY + fx.dy + phys.dy + lp.dy + spm.dy)
-        ctx.rotate(by: leanAngle + fx.angle + phys.angle + lp.angle + spm.angle)
+        ctx.translateBy(x: 32.0 + safeDx, y: pivotY + safeDy)
+        ctx.rotate(by: safeAng)
         if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
-        let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 56.0)
+        let imgRect = CGRect(x: 1.0, y: 0.4, width: 62.0, height: 57.6)
         let activePose = persona.isEmpty ? "billboard" : persona
         let renderPose = PetSpeechEngine.resolvedRenderPose(character: "joi", basePose: activePose, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
         if let sprite = PetArtCache.image(for: "joi", pose: renderPose) {
@@ -298,50 +348,15 @@ extension PetVectorRenderer {
         }
         ctx.restoreGState()
 
-        // 4. Persona & Mood Ambient VFX (framed strictly outside Ana de Armas's face)
-        if activePose == "cyber" {
-            let violet = rgba(184, 41, 255)
-            let neonCyan = rgba(0, 212, 255)
-            for (i, fy) in [12.0, 20.5, 29.0, 38.5].enumerated() {
-                let a = snap.isAnimating ? CGFloat(0.28 + 0.56 * (0.5 + 0.5 * sin(t * 2.2 + Double(i) * 1.7))) : 0.52
-                let lenL: CGFloat = CGFloat(6.5 + Double(i % 2) * 3.5)
-                let lenR: CGFloat = CGFloat(7.5 + Double((i + 1) % 2) * 4.0)
-                ctx.setStrokeColor(withAlpha(neonCyan, a)); ctx.setLineWidth(0.95)
-                ctx.beginPath(); ctx.move(to: CGPoint(x: 2.5, y: fy)); ctx.addLine(to: CGPoint(x: 2.5 + lenL, y: fy)); ctx.strokePath()
-                ctx.setStrokeColor(withAlpha(violet, a)); ctx.setLineWidth(1.1)
-                ctx.beginPath(); ctx.move(to: CGPoint(x: 61.5 - lenR, y: fy + 2.0)); ctx.addLine(to: CGPoint(x: 61.5, y: fy + 2.0)); ctx.strokePath()
-            }
-        } else if activePose == "billboard" || activePose == "sync" {
-            for (i, fy) in [14.0, 24.5, 37.0].enumerated() {
-                let a = snap.isAnimating ? CGFloat(0.24 + 0.48 * (0.5 + 0.5 * sin(t * 1.6 + Double(i) * 2.1))) : 0.42
-                ctx.setStrokeColor(withAlpha(i % 2 == 0 ? cyan : magenta, a)); ctx.setLineWidth(0.75)
-                ctx.beginPath()
-                ctx.move(to: CGPoint(x: 3.5, y: fy)); ctx.addLine(to: CGPoint(x: 12.0, y: fy))
-                ctx.move(to: CGPoint(x: 52.0, y: fy + 2.5)); ctx.addLine(to: CGPoint(x: 60.5, y: fy + 2.5))
-                ctx.strokePath()
-            }
-        } else if activePose == "rain" {
-            ctx.setStrokeColor(withAlpha(cyan, isDark ? 0.55 : 0.40)); ctx.setLineWidth(0.8)
-            let rainXs: [CGFloat] = [5.5, 10.5, 53.5, 58.5]
+        // 4. Refined Persona & Mood Ambient VFX (clean architectural accents — zero chunky floating bars!)
+        if activePose == "rain" {
+            ctx.setStrokeColor(withAlpha(cyan, isDark ? 0.42 : 0.28)); ctx.setLineWidth(0.65)
+            let rainXs: [CGFloat] = [6.5, 11.5, 52.5, 57.5]
             for (i, rx) in rainXs.enumerated() {
                 let frac = snap.isAnimating ? (t * 1.45 + Double(i) * 0.27).truncatingRemainder(dividingBy: 1.0) : Double(i) * 0.22
-                let ry = CGFloat(6.0 + frac * 38.0)
-                ctx.beginPath(); ctx.move(to: CGPoint(x: rx, y: ry)); ctx.addLine(to: CGPoint(x: rx - 1.2, y: ry + 5.0)); ctx.strokePath()
+                let ry = CGFloat(8.0 + frac * 36.0)
+                ctx.beginPath(); ctx.move(to: CGPoint(x: rx, y: ry)); ctx.addLine(to: CGPoint(x: rx - 1.0, y: ry + 4.2)); ctx.strokePath()
             }
-        } else if activePose == "noir" || activePose == "coat" {
-            let step = snap.isAnimating ? CGFloat((t * 8.0).truncatingRemainder(dividingBy: 9.0)) : 0
-            ctx.setStrokeColor(withAlpha(teal, isDark ? 0.52 : 0.36)); ctx.setLineWidth(0.95)
-            for i in 0..<3 {
-                let ty = 13.0 + CGFloat(i) * 9.5 + step * 0.35
-                ctx.beginPath()
-                ctx.move(to: CGPoint(x: 7.0, y: ty)); ctx.addLine(to: CGPoint(x: 7.0, y: ty + 2.2))
-                ctx.move(to: CGPoint(x: 57.0, y: ty + 2.0)); ctx.addLine(to: CGPoint(x: 57.0, y: ty + 4.2))
-                ctx.strokePath()
-            }
-        } else if activePose == "domestic" {
-            let driftY = snap.isAnimating ? CGFloat(sin(t * 2.6) * 2.0) : 0
-            drawSparkle(in: ctx, cx: 9.5, cy: 14.0 + driftY, r: 2.3, color: amber)
-            drawSparkle(in: ctx, cx: 54.5, cy: 16.0 - driftY, r: 2.5, color: rgba(253, 224, 130))
         }
         if mood == "working" {
             let shift = snap.isAnimating ? CGFloat(sin(t * 3.5) * 1.3) : 0
@@ -392,34 +407,65 @@ extension PetVectorRenderer {
         }
     }
 
+    /// Ultra-slim VisionOS / Blade Runner 2049 architectural titanium-glass optical emitter ring.
     private static func drawEmanatorPuck(
-        in ctx: CGContext, isDark: Bool, ledColor: CGColor, lensColor: CGColor, lensAlpha: CGFloat
+        in ctx: CGContext, isDark: Bool, ledColor: CGColor, lensColor: CGColor, lensAlpha: CGFloat, phase: Double = 0
     ) {
-        let puckRect = CGRect(x: 17.8, y: 53.2, width: 28.4, height: 5.2)
-        let puckPath = CGPath(roundedRect: puckRect, cornerWidth: 2.6, cornerHeight: 2.6, transform: nil)
-        ctx.addPath(puckPath); ctx.setStrokeColor(rgba(15, 23, 42, isDark ? 0.70 : 0.40)); ctx.setLineWidth(1.6); ctx.strokePath()
+        let pulse = CGFloat(0.90 + 0.10 * sin(phase * 2.2))
+        // Soft radial caustic floor glow beneath emitter
+        if let floorGlow = CGGradient(
+            colorsSpace: petRgbSpace,
+            colors: [withAlpha(lensColor, (isDark ? 0.28 : 0.16) * lensAlpha * pulse), withAlpha(lensColor, 0.0)] as CFArray,
+            locations: [0.0, 1.0]
+        ) {
+            ctx.saveGState()
+            ctx.translateBy(x: 32.0, y: 57.4)
+            ctx.scaleBy(x: 1.0, y: 0.24)
+            ctx.drawRadialGradient(floorGlow, startCenter: .zero, startRadius: 0.5, endCenter: .zero, endRadius: 17.5, options: [])
+            ctx.restoreGState()
+        }
 
+        // Slim obsidian-titanium housing disc (y: 55.2..58.2, height 3.0)
+        let bodyRect = CGRect(x: 19.0, y: 55.4, width: 26.0, height: 2.8)
+        let bodyPath = CGPath(roundedRect: bodyRect, cornerWidth: 1.4, cornerHeight: 1.4, transform: nil)
         ctx.saveGState()
-        ctx.addPath(puckPath); ctx.clip()
+        ctx.addPath(bodyPath); ctx.clip()
         if let metalGrad = CGGradient(
             colorsSpace: petRgbSpace,
-            colors: [rgba(148, 163, 184), rgba(71, 85, 105), rgba(30, 41, 59)] as CFArray,
-            locations: [0.0, 0.5, 1.0]
+            colors: isDark
+                ? [rgba(71, 85, 105, 0.92), rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.98)] as CFArray
+                : [rgba(100, 116, 139, 0.88), rgba(51, 65, 85, 0.94), rgba(15, 23, 42, 0.95)] as CFArray,
+            locations: [0.0, 0.48, 1.0]
         ) {
-            ctx.drawLinearGradient(metalGrad, start: CGPoint(x: 18, y: 53.2), end: CGPoint(x: 46, y: 58.4), options: [])
+            ctx.drawLinearGradient(metalGrad, start: CGPoint(x: 19, y: 55.4), end: CGPoint(x: 45, y: 58.2), options: [])
         }
         ctx.restoreGState()
 
-        ctx.setStrokeColor(rgba(226, 232, 240, 0.50)); ctx.setLineWidth(0.7)
-        ctx.beginPath(); ctx.move(to: CGPoint(x: 21.0, y: 53.9)); ctx.addLine(to: CGPoint(x: 43.0, y: 53.9)); ctx.strokePath()
+        // Hairline brushed-titanium rim highlight
+        ctx.addPath(bodyPath)
+        ctx.setStrokeColor(rgba(226, 232, 240, isDark ? 0.34 : 0.26))
+        ctx.setLineWidth(0.55)
+        ctx.strokePath()
 
-        let slot = CGPath(ellipseIn: CGRect(x: 26.0, y: 53.8, width: 12.0, height: 2.0), transform: nil)
-        ctx.addPath(slot); ctx.setFillColor(rgba(9, 13, 22, 0.92)); ctx.fillPath()
-        ctx.setStrokeColor(withAlpha(lensColor, lensAlpha)); ctx.setLineWidth(1.35)
-        ctx.beginPath(); ctx.move(to: CGPoint(x: 28.8, y: 54.8)); ctx.addLine(to: CGPoint(x: 35.2, y: 54.8)); ctx.strokePath()
+        // Recessed sapphire optical lens ring + razor-thin caustic emitter beam
+        let aperture = CGRect(x: 24.4, y: 55.7, width: 15.2, height: 1.5)
+        ctx.setFillColor(rgba(6, 10, 18, 0.90))
+        ctx.fillEllipse(in: aperture)
+        ctx.setStrokeColor(withAlpha(lensColor, lensAlpha * 0.88 * pulse))
+        ctx.setLineWidth(0.75)
+        ctx.strokeEllipse(in: aperture.insetBy(dx: 0.4, dy: 0.15))
 
-        ctx.setFillColor(withAlpha(ledColor, 0.30)); ctx.fillEllipse(in: CGRect(x: 39.0, y: 54.9, width: 3.2, height: 3.2))
-        ctx.setFillColor(ledColor); ctx.fillEllipse(in: CGRect(x: 39.8, y: 55.7, width: 1.6, height: 1.6))
+        ctx.setStrokeColor(rgba(240, 249, 255, lensAlpha * 0.78 * pulse))
+        ctx.setLineWidth(0.65)
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: 28.4, y: 56.45)); ctx.addLine(to: CGPoint(x: 35.6, y: 56.45))
+        ctx.strokePath()
+
+        // Whisper-fine status micro-LED on bezel right edge
+        ctx.setFillColor(withAlpha(ledColor, 0.35))
+        ctx.fillEllipse(in: CGRect(x: 40.6, y: 56.15, width: 1.8, height: 1.8))
+        ctx.setFillColor(ledColor)
+        ctx.fillEllipse(in: CGRect(x: 41.05, y: 56.6, width: 0.9, height: 0.9))
     }
 
     private static func drawJoiFallbackSilhouette(in ctx: CGContext, cyan: CGColor, magenta: CGColor) {

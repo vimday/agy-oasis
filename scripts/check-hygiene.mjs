@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_TS_LOC = 350;
+const MAX_SWIFT_LOC = 1200;
 const MAX_AGENTS_BYTES = 2048;
 const BROWSER_BUDGETS = [
   { rel: 'dist/plugin/dist/stage-ui.js', maxKb: 1280 },
@@ -75,7 +76,25 @@ for (const { rel, maxKb } of BROWSER_BUDGETS) {
   }
 }
 
-// 3. plugin/rules/AGENTS.md < 2048 bytes
+// 3. Swift source files under native/audio-macos/*.swift <= 1200 LOC
+const swiftDir = path.join(ROOT, 'native', 'audio-macos');
+let swiftFilesChecked = 0;
+let maxSwiftLoc = 0;
+let maxSwiftFile = '';
+if (fs.existsSync(swiftDir)) {
+  for (const entry of fs.readdirSync(swiftDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.swift')) continue;
+    swiftFilesChecked += 1;
+    const full = path.join(swiftDir, entry.name);
+    const raw = fs.readFileSync(full, 'utf8');
+    const loc = raw.length === 0 ? 0 : raw.replace(/\r?\n$/, '').split('\n').length;
+    const rel = path.relative(ROOT, full);
+    if (loc > maxSwiftLoc) { maxSwiftLoc = loc; maxSwiftFile = rel; }
+    if (loc > MAX_SWIFT_LOC) violations.push(`${rel}: ${loc} LOC (limit ${MAX_SWIFT_LOC})`);
+  }
+}
+
+// 4. plugin/rules/AGENTS.md < 2048 bytes
 const agentsPath = path.join(ROOT, 'plugin', 'rules', 'AGENTS.md');
 let agentsBytes = 0;
 if (!fs.existsSync(agentsPath)) {
@@ -92,6 +111,9 @@ const report = {
   tsFilesChecked: tsFiles.length,
   maxTsLoc,
   maxTsFile,
+  swiftFilesChecked,
+  maxSwiftLoc,
+  maxSwiftFile,
   bundles: bundleSummary,
   agentsMdBytes: agentsBytes,
   ...(violations.length > 0 ? { violations } : {}),

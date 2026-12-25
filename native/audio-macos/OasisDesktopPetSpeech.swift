@@ -152,13 +152,14 @@ final class PetSpeechEngine {
         }
         let b = beats[idx]
         let mouthOpen = elapsed < b.openEndSec
+        // Smooth C1-continuous syllable envelope (0 -> peak -> 0, zero discontinuous step between open and close)
         let amp: Double
         if mouthOpen {
             let u = (elapsed - b.startSec) / max(0.001, b.openEndSec - b.startSec)
-            amp = sin(u * .pi) * (0.62 + 0.38 * b.stress)
+            let s = sin(u * .pi)
+            amp = s * s * (0.64 + 0.36 * b.stress)
         } else {
-            let u = (elapsed - b.openEndSec) / max(0.001, b.endSec - b.openEndSec)
-            amp = 0.22 * (1.0 - u)
+            amp = 0.0
         }
         let ph = Double(idx) * 1.7 + elapsed * 18.0
         let weights: [Double] = [0.62, 0.86, 1.0, 0.84, 0.58]
@@ -202,18 +203,19 @@ enum PetSpeechFX {
     static func motionOffset(character: String, speech: PetSpeechFrame) -> PetSpeechMotion {
         guard speech.active, speech.amplitude > 0.01 else { return .zero }
         let a = CGFloat(speech.amplitude)
-        let sign: CGFloat = (speech.beatIndex & 1) == 0 ? 1.0 : -1.0
+        // Smooth continuous sway phase instead of 1-frame sign flips per beat
+        let sway = CGFloat(sin(Double(speech.beatIndex) * 1.15))
         switch character {
         case "joi":
-            return PetSpeechMotion(dx: 0, dy: -0.75 * a, angle: sign * 0.014 * a, scaleX: 1.0, scaleY: 1.0)
+            return PetSpeechMotion(dx: 0, dy: -0.65 * a, angle: sway * 0.014 * a, scaleX: 1.0, scaleY: 1.0)
         case "tars":
-            return PetSpeechMotion(dx: 0, dy: -0.55 * a, angle: sign * 0.018 * a, scaleX: 1.0, scaleY: 1.0)
+            return PetSpeechMotion(dx: 0, dy: -0.45 * a, angle: sway * 0.016 * a, scaleX: 1.0, scaleY: 1.0)
         case "rocky":
-            return PetSpeechMotion(dx: sign * 0.45 * a, dy: -1.1 * a, angle: sign * 0.028 * a, scaleX: 1.0 - 0.010 * a, scaleY: 1.0 + 0.018 * a)
+            return PetSpeechMotion(dx: sway * 0.35 * a, dy: -0.85 * a, angle: sway * 0.022 * a, scaleX: 1.0, scaleY: 1.0)
         case "whale":
-            return PetSpeechMotion(dx: 0, dy: -1.15 * a, angle: sign * 0.022 * a, scaleX: 1.0 - 0.012 * a, scaleY: 1.0 + 0.022 * a)
+            return PetSpeechMotion(dx: 0, dy: -0.95 * a, angle: sway * 0.020 * a, scaleX: 1.0 - 0.010 * a, scaleY: 1.0 + 0.018 * a)
         default: // pup / golden
-            return PetSpeechMotion(dx: 0, dy: -1.25 * a, angle: sign * 0.026 * a, scaleX: 1.0 - 0.014 * a, scaleY: 1.0 + 0.026 * a)
+            return PetSpeechMotion(dx: 0, dy: -1.05 * a, angle: sway * 0.022 * a, scaleX: 1.0 - 0.012 * a, scaleY: 1.0 + 0.022 * a)
         }
     }
 

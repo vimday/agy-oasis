@@ -24,7 +24,7 @@ enum PetArtCache {
     private static var missRetryAfter: [String: CFAbsoluteTime] = [:]
     private static let maxBytes: UInt64 = 1024 * 1024
     private static let maxPixelDim = 1024
-    private static let maxEntries = 10
+    private static let maxEntries = 24
     private static let statIntervalSec: CFAbsoluteTime = 2.0
     private static let missBackoffSec: CFAbsoluteTime = 3.0
 
@@ -152,6 +152,44 @@ enum PetVectorRenderer {
         case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
         default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
         }
+        PetTrickRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
+        PetLifeRenderer.drawFrontOverlay(in: ctx, snap: snap, isDark: isDark)
+        PetSpeechFX.drawFront(in: ctx, snap: snap, isDark: isDark)
+        PetFXRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
+        ctx.restoreGState()
+    }
+
+    /// Back vector layer for Metal-composited mode (Joi Emanator puck + warm petting aura + back trick rings).
+    static func drawMetalBackFX(in ctx: CGContext, rect: CGRect, snap: PetRenderSnapshot, isDark: Bool) {
+        ctx.saveGState()
+        ctx.translateBy(x: rect.minX, y: rect.minY + rect.height)
+        ctx.scaleBy(x: rect.width / 64.0, y: -rect.height / 64.0)
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+
+        if snap.physicsPose.warmth > 0.04 {
+            let wa = snap.physicsPose.warmth * (isDark ? 0.34 : 0.24)
+            let warmCol = snap.state.character == "joi" ? rgba(244, 114, 182, wa)
+                : (snap.state.character == "whale" ? rgba(56, 189, 248, wa) : rgba(251, 191, 36, wa))
+            if let g = CGGradient(colorsSpace: petRgbSpace, colors: [warmCol, withAlpha(warmCol, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+                ctx.drawRadialGradient(g, startCenter: CGPoint(x: 32, y: 30), startRadius: 2, endCenter: CGPoint(x: 32, y: 30), endRadius: 28, options: [])
+            }
+        }
+        if snap.state.character == "joi" {
+            drawJoiEmanatorBackdrop(in: ctx, snap: snap, isDark: isDark)
+        }
+        PetFXRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
+        PetTrickRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
+        ctx.restoreGState()
+    }
+
+    /// Front vector layer for Metal-composited mode (tricks, speech EQ, dizzy, particles, idle gesture accents).
+    static func drawMetalFrontFX(in ctx: CGContext, rect: CGRect, snap: PetRenderSnapshot, isDark: Bool) {
+        ctx.saveGState()
+        ctx.translateBy(x: rect.minX, y: rect.minY + rect.height)
+        ctx.scaleBy(x: rect.width / 64.0, y: -rect.height / 64.0)
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
         PetTrickRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
         PetLifeRenderer.drawFrontOverlay(in: ctx, snap: snap, isDark: isDark)
         PetSpeechFX.drawFront(in: ctx, snap: snap, isDark: isDark)

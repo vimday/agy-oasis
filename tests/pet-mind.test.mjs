@@ -221,12 +221,13 @@ test('PetMind spontaneous & market-aware quips, formatPetMarketItems barePrice, 
     character: 'whale', isZh: true, scene: 'studio', visible: true, conversationId: 'c3',
     mood: 'idle', tps: null, ctxPct: 20, quota5hRemaining: 0.9, activeSubagents: 0, todayFocusMinutes: 5, dailyGoalMinutes: 60,
   };
-  // Big market move fast-track fires marketDown quip
+  // Big market move fast-track fires passive marketDown quip (never wakes sleeping native pet)
   const bigEv = mind.onTelemetryTick({ ...base, marketRegime: 'marketDown', marketBigMoveKey: 'BTC-USD:marketDown' });
   assert.equal(bigEv?.category, 'marketDown');
   assert.equal(bigEv?.durationMs, 5000);
+  assert.equal(bigEv?.passive, true);
 
-  // Scheduled spontaneous deadline fires reliably after quiet interval without starvation
+  // Scheduled spontaneous deadline fires passive speech without waking auto-sleep
   now += 65_000;
   mind.onTelemetryTick({ ...base, marketRegime: null, marketBigMoveKey: null });
   now += 45_000;
@@ -234,11 +235,22 @@ test('PetMind spontaneous & market-aware quips, formatPetMarketItems barePrice, 
   assert.equal(spEv?.category, 'spontaneous');
   assert.equal(spEv?.kind, 'speech');
   assert.equal(spEv?.durationMs, 4800);
+  assert.equal(spEv?.passive, true);
 
-  // Explicit onChat picks fresh in-character spontaneous quip immediately
+  // Explicit onChat & onPoke are active interactive events (never passive)
   const chatEv = mind.onChat('whale', true, null);
   assert.equal(chatEv.category, 'spontaneous');
+  assert.equal(chatEv.passive, undefined);
   assert.ok(chatEv.quip.length > 0 && chatEv.quip.length <= 64);
+  const pokeEv = mind.onPoke('whale', true, 1, 'head');
+  assert.equal(pokeEv.passive, undefined);
+
+  // highCtxArmed stays bounded <= 64 entries across many unique conversations
+  for (let i = 0; i < 80; i += 1) {
+    now += 1000;
+    mind.onTelemetryTick({ ...base, conversationId: `conv-ctx-${i}`, ctxPct: 95, marketRegime: null, marketBigMoveKey: null });
+  }
+  assert.ok(mind.highCtxArmed.size <= 64, `highCtxArmed should stay <=64, got ${mind.highCtxArmed.size}`);
 
   // Zen mode stays silent even on big market moves
   now += 500_000;

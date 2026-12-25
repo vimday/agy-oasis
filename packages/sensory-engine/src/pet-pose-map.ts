@@ -1,13 +1,13 @@
 import type { VectorCompanionId, VectorCompanionMood } from './companion-vector-ir.js';
 
 export type DesktopPetStyleId =
-  | 'auto' | 'billboard' | 'cyber' | 'rain' | 'noir' | 'domestic' | 'coat' | 'sync' | 'glitch'
+  | 'auto' | 'billboard' | 'cyber' | 'rain' | 'noir' | 'coat' | 'sync' | 'glitch'
   | 'royal' | 'knight' | 'holiday' | 'duo'
   | 'sailor' | 'hoodie' | 'r1' | 'plush'
   | 'basalt' | 'xenonite' | 'eva'
   | 'tars' | 'case' | 'endurance';
 
-export const JOI_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'billboard', 'cyber', 'rain', 'noir', 'domestic', 'coat', 'sync', 'glitch']);
+export const JOI_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch']);
 export const MOONLAB_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'royal', 'knight', 'holiday', 'duo']);
 export const WHALE_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'sailor', 'hoodie', 'r1', 'plush']);
 export const ROCKY_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'basalt', 'xenonite', 'eva']);
@@ -39,13 +39,14 @@ export function resolveCompanionPoseKey(
 ): string {
   const m = mood === 'complete' ? 'happy' : mood;
   if (id === 'joi') {
-    if (m === 'sleep') return '';
+    if (m === 'sleep') return 'billboard';
     if (m === 'error') return 'error';
+    if ((style as string) === 'domestic') return 'sync';
     if (style && style !== 'auto' && JOI_STYLE_IDS.includes(style)) return style === 'glitch' ? 'error' : style;
     if (m === 'working') return 'rain';
     if (m === 'waiting') return 'coat';
     if (m === 'reading') return 'noir';
-    if (m === 'happy') return 'domestic';
+    if (m === 'happy') return 'sync';
     return 'billboard';
   }
   if (id === 'whale') {
@@ -86,7 +87,6 @@ export function resolvePetStyleLabel(style: DesktopPetStyleId, locale?: string):
   if (style === 'cyber') return isTw ? '霓虹幻夢' : isZh ? '棱镜幻梦' : 'Cyber';
   if (style === 'rain') return isTw ? '雨夜雨衣' : isZh ? '雨夜雨衣' : 'Rain';
   if (style === 'noir') return isTw ? '暗夜旗袍' : isZh ? '暗夜旗袍' : 'Noir';
-  if (style === 'domestic') return isTw ? '暖金復古' : isZh ? '暖金复古' : '1950s';
   if (style === 'coat') return isTw ? '黑衣大衣' : isZh ? '黑衣风衣' : 'Coat';
   if (style === 'sync') return isTw ? '霓虹同頻' : isZh ? '霓虹同频' : 'Sync';
   if (style === 'glitch') return isTw ? '信號裂隙' : isZh ? '信号裂隙' : 'Glitch';

@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.0.3 (2026-12-25)
+
+## English
+
+### 60–120fps ProMotion GPU Soft-Body Companion Engine & Silky Tactile Interactions
+- **120fps Display-Synced Metal 3.0 Soft-Body Mesh (`OasisDesktopPetDisplayLink.swift` + `OasisDesktopPetMetal.swift` + `OasisDesktopPetCanvas.swift`):** Replaced choppy `12–24fps` CoreGraphics redraws with an inline MSL 3.0 `16×20` grounded soft-body mesh shader compiled asynchronously off the main thread (`0ms` first-frame stall) on universal `arm64 + x86_64`, paired with `NSView.displayLink` (macOS 14+ ProMotion `60–120Hz`) and `CVDisplayLink` (macOS 13) + Apple WWDC23 closed-form analytical `Spring1D` physics that pauses cleanly to **`0.0%` idle CPU/GPU** once settled.
+- **Dynamic-Island GPU Glass Pill (`PetPillLayer`):** Moved speech/telemetry/market pills onto a dedicated `CALayer` anchored at `(0.5, 0.0)` with cached CoreText rasterization (`0` layouts/sec during motion), `CASpringAnimation` bloom-in, liquid content morph, and calm fade-out — eliminating 1-frame pop-in and abrupt vanishing.
+- **Grounded, Delightful Interactions Replacing Rigid Pinball & Upside-Down Spins (`OasisDesktopPetPhysics.swift` + `OasisDesktopPetLife.swift`):**
+  - Removed unprompted autonomous desktop sliding (`autoMiniStroll`), violent wall-to-wall pinball flings, and flat 360° upside-down JPEG flips.
+  - Added **Shy Edge Peek-a-Boo** (drag onto outer left/right screen bezel or choose *Peek at Screen Edge* in context menu; glides out smoothly on hover/speech), **WWDC18 silky momentum coast** (`>= 650 pt/s`, exponential drag), **progressive warmth head-petting** (`warmthSpring` `0→1` aura + subtle head lean), **grounded 2.5D flourish** (anticipation dip + elastic hop + cosine perspective turn), **Bongo rhythm impulses**, and **calmer in-place idle micro-beats** (`12–19s`).
+- **Joi VisionOS Optical Aesthetic Upgrade & 1950s `domestic` Removal (`OasisDesktopPetJoi.swift` + `companion-joi.ts`):**
+  - Replaced Joi's chunky Emanator rectangle and opaque floating horizontal bars with a sleek brushed obsidian-titanium optical aperture ring, razor-thin luminous caustic lens, and featherlight volumetric fan across both macOS native and Studio WebUI.
+  - Removed the clashing 1950s `domestic` yellow-dress outfit (`plugin/assets/pet/joi/domestic.webp`, now `65` curated 4K WebP sprites across 6 companions; Joi's `happy` mood now showcases *Holo Sync* and legacy `style: "domestic"` configs auto-migrate seamlessly to `"sync"`).
+
+### Root-Cause Bug Fixes & Full-Stack Engineering Hardening
+- **Fixed Invisible/Empty Desktop Pet Bug (`NaN` Euler Divergence):** Eliminated the `v2.0.2` explicit Euler spring (`gazeVx += ax * dt`) that diverged to `NaN` on >117ms timer delays and permanently poisoned the CoreGraphics CTM, leaving only Joi's Emanator puck visible. Added unconditionally stable closed-form `Spring1D` + defensive `isFinite` guards across Swift physics, Metal uniforms, and CG renderers.
+- **Zero-Sleep-Defeat Ambient Protocol & Daemon Hardening (`pet-mind.ts`, `pet-mind-helpers.ts`, `desktop-pet-sync.ts`):** Tagged spontaneous/market daemon ticks `passive: true` so Swift drops them when sleeping/occluded/away; prevented `bondUp` level-up dances from being stomped by trailing `onPoke` events; bounded `highCtxArmed <= 64`; raised respawn reset backoff (`15s → 5m`); split `pet-mind-helpers.ts` for clean `<350 LOC` headroom.
+- **Studio WebUI & CI/Release Hardening:** Fixed `tests/desktop-pet.test.mjs:607` CI/Release Linux/Windows unmount flake (`ReferenceError: document is not defined`), added `requestAnimationFrame` hover throttling, stable `<img key="cur">` (zero morph flicker), smooth hover-leave & lip-sync CSS transitions, non-evicting particle capping, Swift `<= 1200 LOC` hygiene gate (`scripts/check-hygiene.mjs`), and `nearestScreen` multi-display + per-field local override guards.
+
+## 简体中文
+
+### 60–120fps ProMotion GPU 软体桌宠引擎与丝滑物理交互
+- **120fps 屏幕同步 Metal 3.0 软体网格渲染（`OasisDesktopPetDisplayLink.swift` + `OasisDesktopPetMetal.swift` + `OasisDesktopPetCanvas.swift`）：** 彻底告别 `12–24fps` 卡顿重绘！采用异步离主线程编译（首帧 `0ms` 阻塞）的内联 MSL 3.0 `16×20` 接地软体网格着色器（通用 `arm64 + x86_64`），结合 `NSView.displayLink`（macOS 14+ `60–120Hz` ProMotion）/`CVDisplayLink`（macOS 13）与 Apple WWDC23 解析闭式 `Spring1D` 阻尼弹簧，实现自然胸腔呼吸、二级发丝/头耳摆动滞后、2.5D 鼠标微透视与 GPU 双纹理无痕融合（口型同步与全息扫描切装），静置后自动彻底停帧至 **`0.0%` CPU/GPU**。
+- **灵动岛级 GPU 毛玻璃气泡（`PetPillLayer`）：** 将台词/遥测/行情胶囊迁入独立 `CALayer`（锚点锁在尖角 `(0.5, 0.0)`），文字光栅化结果按内容缓存（动画期间 `0` 次 CoreText 排版），配合 `CASpringAnimation` 弹性展开、内容丝滑过渡与柔和淡出，彻底消除「突然闪现/突然消失」的生硬割裂感。
+- **全面重构桌面互动：更克制、更灵动、告别满屏乱飞与倒转翻转（`OasisDesktopPetPhysics.swift` + `OasisDesktopPetLife.swift`）：**
+  - 移除未经触发的自动桌面漂移（`autoMiniStroll`）、暴力碰壁弹球投掷与生硬的平面 360° 倒头旋转。
+  - 新增 **靠边探头（Shy Edge Peek-a-Boo）**（拖到屏幕左右边缘或右键开启，悬停/说话时丝滑探出）、**WWDC18 丝滑惯性轻滑**（指数衰减零弹墙）、**渐进暖意摸头（`warmthSpring` `0→1` 柔光与轻蹭）**、**接地 2.5D 元气轻跃**、**敲击同步脉冲**与更舒缓的原地微动作节拍（`12–19s`）。
+- **Joi 2026 光学美学升级 & 移除 1950s 复古洋装（`OasisDesktopPetJoi.swift` + `companion-joi.ts`）：**
+  - 全面重绘 Joi 底座：以纤薄阳极钛黑光学环 + 蓝宝石焦散微光透镜 + 柔和低位光幕取代厚重卡通底座与浮空横线（macOS 与 Studio WebUI 同步升级）。
+  - 移除与赛博全息审美不协调的 1950s 黄色洋装（`domestic.webp`，全阵容精炼为 **65 张 4K WebP**；Joi 开心态默认切为「霓虹同频 `sync`」，旧配置 `style: "domestic"` 自动无感迁移至 `"sync"`）。
+
+### 根因级 Bug 修复与全栈工程加固
+- **彻底根治「只剩空底座、人物消失」严重 Bug（欧拉积分 `NaN` 发散）：** 精准定位 `v2.0.2` 显式欧拉弹簧在主线程定时器延迟 >117ms 时发散为 `NaN` 并永久污染 CoreGraphics 变换矩阵的根因；现已全线切换为数学无条件稳定的闭式解析 `Spring1D`，并在 Swift 物理、Metal Uniform 与 CG 渲染路径全部叠加 `isFinite` 熔断护栏。
+- **零唤醒打扰协议与后台加固（`pet-mind.ts`、`pet-mind-helpers.ts`、`desktop-pet-sync.ts`）：** 随机闲聊与行情播报统一标记 `passive: true`，桌宠休眠/被遮挡/离席时静默忽略绝不打断 `0%` 休眠；修复升级庆祝舞被紧随的 `onPoke` 覆盖问题；限制 `highCtxArmed <= 64`、将异常重启退避拉长至 5 分钟并拆分 `pet-mind-helpers.ts`。
+- **Studio UI 与 CI/Release 工程加固：** 修复 `tests/desktop-pet.test.mjs:607` 在 Linux/Windows CI 出现的卸载竞态报错（`ReferenceError: document is not defined`）；为 WebUI 补齐 `requestAnimationFrame` 悬停节流、稳定 `<img key="cur">` 零闪烁切装、丝滑离开过渡与口型缓动；卫生检查脚本新增 Swift 单文件 `<= 1200 LOC` 硬门禁，全面补齐多屏 `nearestScreen` 与按字段局部锁防抖。
+
+---
+
 ## 2.0.2 (2026-12-25)
 
 ## English

@@ -386,36 +386,40 @@ enum PetTrickRenderer {
             ctx.fillEllipse(in: CGRect(x: 51.0, y: 6.1, width: 4.0, height: 4.0))
 
         case .rockyFistBumpChallenge:
-            // Pulsing amber sonar target rings inviting user click
+            // Pulsing amber sonar target rings inviting user click (smooth envelope in & out)
+            let challFade = CGFloat(min(1.0, p / 0.12) * min(1.0, (1.0 - p) / 0.18))
             for ring in 0..<2 {
                 let rp = (p * 3.0 + Double(ring) * 0.5).truncatingRemainder(dividingBy: 1.0)
                 let rad = CGFloat(11.0 + rp * 17.0)
-                let a = CGFloat((1.0 - rp) * (isDark ? 0.82 : 0.70))
+                let a = CGFloat(sin(rp * .pi) * (isDark ? 0.78 : 0.66)) * challFade
                 ctx.setStrokeColor(rgba(251, 191, 36, a))
                 ctx.setLineWidth(1.5)
                 ctx.strokeEllipse(in: CGRect(x: 32 - rad, y: 32 - rad, width: rad * 2, height: rad * 2))
             }
-            PetVectorRenderer.drawVectorNote(in: ctx, x: 50, y: 12 - CGFloat(sin(p * .pi * 6.0) * 2.0), color: rgba(52, 211, 153, 0.92))
+            PetVectorRenderer.drawVectorNote(in: ctx, x: 50, y: 12 - CGFloat(sin(p * .pi * 6.0) * 2.0), color: rgba(52, 211, 153, 0.88 * challFade))
 
         case .rockyFistBumpSuccess:
-            // Emerald + amber dual acoustic shockwave
+            // Emerald + amber dual acoustic shockwave (both rings reach exact 0.0 alpha)
             for ring in 0..<2 {
-                let rp = max(0.0, min(1.0, p - Double(ring) * 0.14))
+                let delay = Double(ring) * 0.14
+                let rp = max(0.0, min(1.0, (p - delay) / (1.0 - delay)))
+                guard rp > 0.01 && rp < 0.999 else { continue }
                 let rad = CGFloat(8.0 + rp * 24.0)
-                let a = CGFloat((1.0 - rp) * 0.92)
+                let a = CGFloat(sin(rp * .pi) * 0.90)
                 ctx.setStrokeColor(ring == 0 ? rgba(52, 211, 153, a) : rgba(251, 191, 36, a))
                 ctx.setLineWidth(2.0 * CGFloat(1.0 - rp * 0.4))
                 ctx.strokeEllipse(in: CGRect(x: 32 - rad, y: 30 - rad, width: rad * 2, height: rad * 2))
             }
 
         case .whaleBubbleFeast:
-            // Twin arcing blowhole bubble fountain + warm rice steam wisps
+            // Twin arcing blowhole bubble fountain + warm rice steam wisps (smooth global fade in & out)
+            let feastFade = CGFloat(min(1.0, p / 0.12) * min(1.0, (1.0 - p) / 0.22))
             for i in 0..<4 {
                 let side: CGFloat = (i % 2 == 0) ? -1.0 : 1.0
                 let bp = (p * 1.6 + Double(i) * 0.22).truncatingRemainder(dividingBy: 1.0)
                 let bx = 32.0 + side * CGFloat(bp * 16.0)
                 let by = 18.0 - CGFloat(sin(bp * .pi) * 12.0) + CGFloat(bp * 6.0)
-                let a = CGFloat((1.0 - bp) * 0.88)
+                let a = CGFloat(sin(bp * .pi) * 0.86) * feastFade
                 PetVectorRenderer.drawGlassBubble(in: ctx, cx: bx, cy: by, r: CGFloat(2.0 + bp * 1.6), stroke: rgba(105, 183, 255, a))
             }
             // Steaming wisps rising gently
@@ -449,16 +453,19 @@ enum PetTrickRenderer {
             }
 
         case .pupBiscuitFetch:
-            // Ballistic vector dog bone flying into Pup's catch
-            if p < 0.72 {
-                let tp = p / 0.72
+            // Ballistic vector dog bone smoothly fading in & shrinking into Pup's catch
+            if p < 0.78 {
+                let tp = min(1.0, p / 0.72)
+                let fade = CGFloat(min(1.0, p / 0.08) * (p > 0.64 ? max(0.0, (0.78 - p) / 0.14) : 1.0))
                 let bx = CGFloat(tr.fetchDir > 0 ? (8.0 + tp * 26.0) : (56.0 - tp * 26.0))
                 let by = CGFloat(18.0 - sin(tp * .pi) * 12.0 + tp * 14.0)
+                let sc = CGFloat(0.65 + 0.35 * fade)
                 ctx.saveGState()
                 ctx.translateBy(x: bx, y: by)
+                ctx.scaleBy(x: sc, y: sc)
                 ctx.rotate(by: CGFloat(tp * .pi * 3.0))
-                ctx.setFillColor(rgba(255, 248, 225, 0.96))
-                ctx.setStrokeColor(rgba(120, 82, 48, 0.88)); ctx.setLineWidth(0.75)
+                ctx.setFillColor(rgba(255, 248, 225, 0.96 * fade))
+                ctx.setStrokeColor(rgba(120, 82, 48, 0.88 * fade)); ctx.setLineWidth(0.75)
                 ctx.fill(CGRect(x: -3.2, y: -1.1, width: 6.4, height: 2.2))
                 for ex in [-3.4, 3.4] as [CGFloat] {
                     for ey in [-1.1, 1.1] as [CGFloat] {
@@ -469,21 +476,23 @@ enum PetTrickRenderer {
             }
 
         case .goldenTennisCatch:
-            // Bouncing neon-lime tennis ball with crisp curved white seam
-            if p < 0.75 {
-                let tp = p / 0.75
+            // Bouncing neon-lime tennis ball smoothly shrinking into Golden's catch
+            if p < 0.80 {
+                let tp = min(1.0, p / 0.75)
+                let fade = CGFloat(min(1.0, p / 0.08) * (p > 0.66 ? max(0.0, (0.80 - p) / 0.14) : 1.0))
                 let bx = CGFloat(tr.fetchDir > 0 ? (6.0 + tp * 28.0) : (58.0 - tp * 28.0))
                 let bounce = abs(sin(tp * .pi * 2.0))
                 let by = CGFloat(52.0 - bounce * 26.0)
-                let ballRect = CGRect(x: bx - 3.2, y: by - 3.2, width: 6.4, height: 6.4)
-                ctx.setFillColor(rgba(190, 242, 100, 0.98))
+                let rad = CGFloat(3.2 * (0.65 + 0.35 * fade))
+                let ballRect = CGRect(x: bx - rad, y: by - rad, width: rad * 2.0, height: rad * 2.0)
+                ctx.setFillColor(rgba(190, 242, 100, 0.98 * fade))
                 ctx.fillEllipse(in: ballRect)
-                ctx.setStrokeColor(rgba(255, 255, 255, 0.92)); ctx.setLineWidth(0.85)
+                ctx.setStrokeColor(rgba(255, 255, 255, 0.92 * fade)); ctx.setLineWidth(0.85)
                 ctx.beginPath()
-                ctx.move(to: CGPoint(x: bx - 2.0, y: by - 2.2))
-                ctx.addQuadCurve(to: CGPoint(x: bx - 2.0, y: by + 2.2), control: CGPoint(x: bx + 0.6, y: by))
+                ctx.move(to: CGPoint(x: bx - rad * 0.62, y: by - rad * 0.68))
+                ctx.addQuadCurve(to: CGPoint(x: bx - rad * 0.62, y: by + rad * 0.68), control: CGPoint(x: bx + rad * 0.2, y: by))
                 ctx.strokePath()
-                ctx.setStrokeColor(rgba(63, 98, 18, 0.75)); ctx.setLineWidth(0.65)
+                ctx.setStrokeColor(rgba(63, 98, 18, 0.75 * fade)); ctx.setLineWidth(0.65)
                 ctx.strokeEllipse(in: ballRect)
             }
 

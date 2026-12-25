@@ -41,13 +41,14 @@ export function PetSpecimenVisual({
   activeTrick = 'none', tarsHumorPct = 75,
 }: PetSpecimenVisualProps) {
   const skipJoiPuck = rosterClean && id === 'joi' && Boolean(artUri);
+  const effPhase = mood === 'working' && (id === 'pup' || id === 'golden') ? phase : 0;
   const layers = useMemo(
-    () => (skipJoiPuck ? null : (artUri || (id === 'joi' && mood === 'sleep') ? renderVectorCompanionPhotoLayers(id, mood, isDark, phase) : null)),
-    [skipJoiPuck, id, mood, isDark, phase, artUri],
+    () => (skipJoiPuck ? null : (artUri || (id === 'joi' && mood === 'sleep') ? renderVectorCompanionPhotoLayers(id, mood, isDark, effPhase) : null)),
+    [skipJoiPuck, id, mood, isDark, effPhase, artUri],
   );
   const fallbackUri = useMemo(
-    () => (layers || skipJoiPuck ? '' : renderVectorCompanionDataUri(id, mood, isDark, undefined, phase)),
-    [layers, skipJoiPuck, id, mood, isDark, phase],
+    () => (layers || skipJoiPuck ? '' : renderVectorCompanionDataUri(id, mood, isDark, undefined, effPhase)),
+    [layers, skipJoiPuck, id, mood, isDark, effPhase],
   );
 
   if (skipJoiPuck && artUri) {
@@ -74,7 +75,7 @@ export function PetSpecimenVisual({
           <img key={`out-${morphKey}`} class="oasis-pet-layer photo morph-out" src={prevArtUri} alt="" width={size} height={size} draggable={false} />
         )}
         {artUri && (
-          <img key={morph !== 'none' ? `in-${morphKey}` : 'cur'}
+          <img key="cur"
             class={`oasis-pet-layer photo${morph !== 'none' ? ' morph-in' : ''}`}
             style={talkReady ? { opacity: 0 } : undefined}
             src={artUri} alt="" width={size} height={size} draggable={false} />

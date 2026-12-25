@@ -1,8 +1,11 @@
 import type { DesktopPetCharacter, ScenePreset } from '@agy-oasis/protocol';
 import type { DesktopPetMood, PetClickZone } from './desktop-pet-helpers.js';
+import {
+  QuipShuffleBag, TOOL_CATEGORY, classifyToolFamily, localDateKey, type ToolFamily,
+} from './pet-mind-helpers.js';
 import { getPetQuipPool, type PetQuipCategory } from './pet-quip-bank.js';
 
-export type ToolFamily = 'test' | 'git' | 'web' | 'edit' | 'search' | 'shell';
+export { QuipShuffleBag, classifyToolFamily, type ToolFamily };
 
 export interface PetMindEventOut {
   readonly kind: 'poke' | 'tool' | 'done' | 'waiting' | 'error' | 'speech' | 'dance';
@@ -10,6 +13,7 @@ export interface PetMindEventOut {
   readonly category: PetQuipCategory;
   readonly durationMs: number;
   readonly stageMood?: 'working' | 'reading' | 'happy' | 'awaiting' | 'error' | 'idle';
+  readonly passive?: boolean;
 }
 
 export interface PetMindTelemetryInput {
@@ -47,68 +51,6 @@ export interface PetMindOptions {
   readonly rng?: () => number;
 }
 
-function shuffledIndices(n: number, avoidFirst: number, rng: () => number): number[] {
-  const arr = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [arr[i], arr[j]] = [arr[j]!, arr[i]!];
-  }
-  if (n > 1 && arr[0] === avoidFirst) {
-    const swapIdx = 1 + Math.floor(rng() * (n - 1));
-    [arr[0], arr[swapIdx]] = [arr[swapIdx]!, arr[0]!];
-  }
-  return arr;
-}
-
-export class QuipShuffleBag {
-  private readonly bags = new Map<string, { order: number[]; cursor: number; lastIdx: number }>();
-  constructor(private readonly rng: () => number = Math.random) {}
-
-  next(key: string, poolSize: number): number {
-    if (poolSize <= 1) return 0;
-    let bag = this.bags.get(key);
-    if (!bag || bag.order.length !== poolSize) {
-      bag = { order: shuffledIndices(poolSize, -1, this.rng), cursor: 0, lastIdx: -1 };
-      this.bags.set(key, bag);
-    }
-    if (bag.cursor >= bag.order.length) {
-      bag.order = shuffledIndices(poolSize, bag.lastIdx, this.rng);
-      bag.cursor = 0;
-    }
-    const idx = bag.order[bag.cursor++]!;
-    bag.lastIdx = idx;
-    return idx;
-  }
-
-  clear(): void { this.bags.clear(); }
-}
-
-const TEST_RE = /test|verify|check|typecheck|lint|pytest|vitest|jest|playwright|audit|validate|run_checks/i;
-const GIT_RE = /\bgit\b|commit|push|pull_request|release|tag|merge|rebase|changelog/i;
-const WEB_RE = /search_web|web_?search|fetch|browse|http|curl|docs|literature|openalex|arxiv|pubmed|research/i;
-const EDIT_RE = /edit|write|create|patch|replace|apply_edits|refactor|insert|delete_file|rename/i;
-const SEARCH_RE = /read|grep|glob|find|search|outline|slice|list|inspect|stat|scan|\bls\b/i;
-
-export function classifyToolFamily(toolName: string): ToolFamily {
-  const s = toolName.trim();
-  if (!s) return 'shell';
-  if (TEST_RE.test(s)) return 'test';
-  if (GIT_RE.test(s)) return 'git';
-  if (WEB_RE.test(s)) return 'web';
-  if (EDIT_RE.test(s)) return 'edit';
-  if (SEARCH_RE.test(s)) return 'search';
-  return 'shell';
-}
-
-const TOOL_CATEGORY: Readonly<Record<ToolFamily, PetQuipCategory>> = {
-  test: 'tool_test', git: 'tool_git', web: 'tool_web', edit: 'tool_edit', search: 'tool_search', shell: 'tool_shell',
-};
-
-function localDateKey(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 export class PetMind {
   private readonly now: () => number;
   private readonly rng: () => number;
@@ -140,10 +82,14 @@ export class PetMind {
   }
   private emit(
     character: DesktopPetCharacter, isZh: boolean, category: PetQuipCategory, kind: PetMindEventOut['kind'],
-    durationMs: number, cooldownKey: string, cooldownMs: number, stageMood?: PetMindEventOut['stageMood'], isHook = false,
+    durationMs: number, cooldownKey: string, cooldownMs: number, stageMood?: PetMindEventOut['stageMood'], isHook = false, passive = false,
   ): PetMindEventOut {
     this.markFired(cooldownKey, cooldownMs, this.now(), isHook);
-    return { kind, category, quip: this.pickLine(character, category, isZh), durationMs, ...(stageMood ? { stageMood } : {}) };
+    return {
+      kind, category, quip: this.pickLine(character, category, isZh), durationMs,
+      ...(stageMood ? { stageMood } : {}),
+      ...(passive ? { passive: true } : {}),
+    };
   }
 
   onChat(character: DesktopPetCharacter, isZh: boolean, marketRegime?: 'marketUp' | 'marketDown' | 'marketCalm' | null): PetMindEventOut {
@@ -278,6 +224,10 @@ export class PetMind {
       else if ((input.ctxPct >= 92 && tier < 2) || (input.ctxPct >= 80 && tier < 1)) {
         if (this.canFire(`ctx:${input.conversationId}`, 600_000, nowMs)) {
           this.highCtxArmed.set(input.conversationId, input.ctxPct >= 92 ? 2 : 1);
+          if (this.highCtxArmed.size > 64) {
+            const k = this.highCtxArmed.keys().next().value;
+            if (k !== undefined) this.highCtxArmed.delete(k);
+          }
           return this.emit(input.character, input.isZh, 'highCtx', 'speech', 3000, `ctx:${input.conversationId}`, 600_000);
         }
       }
@@ -315,13 +265,13 @@ export class PetMind {
       return this.emit(input.character, input.isZh, 'lateNight', 'speech', 3000, 'lateNight', 2_100_000);
     }
 
-    // Big market move fast-track (only when pet ticker enabled & live quotes moved meaningfully)
+    // Big market move fast-track (passive: never wakes a sleeping/occluded/away pet)
     if (input.marketRegime && input.marketBigMoveKey && nowMs - this.lastSpeechAt >= 45_000
       && this.canFire(`mkt:${input.marketBigMoveKey}`, 600_000, nowMs)) {
-      return this.emit(input.character, input.isZh, input.marketRegime, 'speech', 5000, `mkt:${input.marketBigMoveKey}`, 600_000);
+      return this.emit(input.character, input.isZh, input.marketRegime, 'speech', 5000, `mkt:${input.marketBigMoveKey}`, 600_000, undefined, false, true);
     }
 
-    // Lively, deterministic spontaneous musings (first beat ~28-42s, then 55-95s idle / 75-120s active)
+    // Lively, deterministic spontaneous musings (passive: never defeats native 0% CPU auto-sleep)
     if (input.mood === 'idle' || input.mood === 'working' || input.mood === 'reading') {
       const idle = input.mood === 'idle';
       if (this.nextSpontaneousAt === 0) {
@@ -335,7 +285,7 @@ export class PetMind {
         const cdKey = useMkt ? 'marketQuip' : 'spontaneous';
         const nextGap = idle ? (55_000 + Math.floor(this.rng() * 40_000)) : (75_000 + Math.floor(this.rng() * 45_000));
         this.nextSpontaneousAt = nowMs + nextGap;
-        return this.emit(input.character, input.isZh, cat, 'speech', 4800, cdKey, useMkt ? 240_000 : 45_000);
+        return this.emit(input.character, input.isZh, cat, 'speech', 4800, cdKey, useMkt ? 240_000 : 45_000, undefined, false, true);
       }
     }
 

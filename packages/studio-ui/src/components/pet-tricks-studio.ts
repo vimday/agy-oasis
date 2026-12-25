@@ -111,7 +111,7 @@ export function usePetSignatureTricks(opts: {
       burst = 6;
     } else if (character === 'joi') {
       setTimedTrick('joi-rain', 2400); showCameo('rain', 1050);
-      const curated: readonly DesktopPetStyleId[] = ['cyber', 'noir', 'sync', 'domestic'];
+      const curated: readonly DesktopPetStyleId[] = ['cyber', 'noir', 'sync', 'coat'];
       const pick = curated[Math.floor(Math.random() * curated.length)]!;
       joiStepRef.current = setTimeout(() => { joiStepRef.current = null; showCameo(pick, 1250); }, 1050);
       (joiStepRef.current as unknown as { unref?: () => void }).unref?.();

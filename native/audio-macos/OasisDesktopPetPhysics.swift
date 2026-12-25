@@ -23,8 +23,10 @@ struct PetPhysicsPose {
     var isAirborne = false
     var isRubbing = false
     var isSpinning = false
+    var warmth: CGFloat = 0
     var dizzyIntensity: CGFloat = 0
     var treatVisible = false
+    var treatAlpha: CGFloat = 1.0
     var treatX: CGFloat = 32
     var treatY: CGFloat = 16
     var shadowScale: CGFloat = 1.0
@@ -151,15 +153,13 @@ struct PetPhysicsState {
     private(set) var dizzyUntil: CFAbsoluteTime = 0
     private var lastDizzyAt: CFAbsoluteTime = 0
 
-    // Secondary springs (canvas 64x64 space)
-    private var liftY: Double = 0
-    private var liftVel: Double = 0
-    private var pendAngle: Double = 0
-    private var pendVel: Double = 0
-    private var squashY: Double = 1.0
-    private var squashVel: Double = 0
+    // Closed-form analytical secondary springs (identical silky feel at 60Hz & 120Hz ProMotion)
+    private var liftSpring = Spring1D(omega: 18.0, zeta: 0.72)
+    private var pendSpring = Spring1D(omega: 13.0, zeta: 0.56)
+    private var squashSpring = Spring1D(value: 1.0, target: 1.0, omega: 20.0, zeta: 0.62)
+    private var warmthSpring = Spring1D.smooth(duration: 0.85, initial: 0)
 
-    // Ballistic throw state (screen pt space, +y UP)
+    // Smooth WWDC18 momentum glide state (zero violent wall-bounce pinball!)
     private(set) var isFlinging = false
     private var panelX: Double = 0
     private var panelY: Double = 0
@@ -167,7 +167,7 @@ struct PetPhysicsState {
     private var flingVx: Double = 0
     private var flingVy: Double = 0
 
-    // Hover head-rub state
+    // Progressive continuous head-petting warmth state (0.0 -> 1.0)
     private var hasRubAnchor = false
     private var lastRubX: Double = 0
     private var lastRubDir: Int = 0
@@ -175,6 +175,7 @@ struct PetPhysicsState {
     private var lastRubAt: CFAbsoluteTime = 0
     private var lastRubBurstAt: CFAbsoluteTime = 0
     private var lastRubParticleAt: CFAbsoluteTime = 0
+    private var bongoDir: Double = 1.0
 
     // Quick play animations & bounded playful locomotion (0.0% idle CPU upon settle)
     private var spinStartedAt: CFAbsoluteTime = 0
@@ -189,7 +190,6 @@ struct PetPhysicsState {
     private var strollStartedAt: CFAbsoluteTime = 0
     private var strollUntil: CFAbsoluteTime = 0
     private var strollDir: Double = -1.0
-    private var strollReturnHomeX: Double? = nil
     private var lastStrollTrailAt: CFAbsoluteTime = 0
     private(set) var isChasing = false
     private var chaseUntil: CFAbsoluteTime = 0
@@ -201,7 +201,7 @@ struct PetPhysicsState {
     mutating func reset() {
         isDragging = false; dragSamples.removeAll(); dragVx = 0
         lastShakeDir = 0; reversalTimes.removeAll(); dizzyUntil = 0
-        liftY = 0; liftVel = 0; pendAngle = 0; pendVel = 0; squashY = 1.0; squashVel = 0
+        liftSpring.snap(to: 0); pendSpring.snap(to: 0); squashSpring.snap(to: 1.0); warmthSpring.snap(to: 0)
         isFlinging = false; flingVx = 0; flingVy = 0
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
@@ -213,12 +213,13 @@ struct PetPhysicsState {
 
     mutating func cancelLocomotion() {
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; strollUntil = 0; strollReturnHomeX = nil
+        isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
     }
 
     mutating func clearHover() {
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
+        warmthSpring.target = 0
     }
 
     func isActive(now: CFAbsoluteTime) -> Bool {
@@ -227,10 +228,8 @@ struct PetPhysicsState {
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
         if danceDuration > 0 && now < danceStartedAt + danceDuration { return true }
-        if rubReversals >= 2 && (now - lastRubAt) < 0.48 { return true }
-        if liftY > 0.08 || abs(liftVel) > 0.25 { return true }
-        if abs(pendAngle) > 0.008 || abs(pendVel) > 0.04 { return true }
-        if abs(squashY - 1.0) > 0.008 || abs(squashVel) > 0.04 { return true }
+        if !liftSpring.isSettled || !pendSpring.isSettled || !squashSpring.isSettled || !warmthSpring.isSettled { return true }
+        if warmthSpring.value > 0.015 { return true }
         return false
     }
 
@@ -242,8 +241,8 @@ struct PetPhysicsState {
         dragSamples = [DragSample(x: Double(pointer.x), y: Double(pointer.y), t: now)]
         dragVx = 0
         lastShakeX = Double(pointer.x); lastShakeDir = 0; reversalTimes.removeAll()
-        squashVel += 4.2
-        let shouldQuip = (now - lastPickupQuipAt) > 6.0
+        squashSpring.impulse(2.6)
+        let shouldQuip = (now - lastPickupQuipAt) > 8.0
         if shouldQuip { lastPickupQuipAt = now }
         return shouldQuip
     }
@@ -295,7 +294,7 @@ struct PetPhysicsState {
         dragVx = 0
     }
 
-    /// Returns `true` if release speed crossed threshold and entered ballistic fling.
+    /// Returns `true` if release speed crossed intentional flick threshold (>=650 pt/s) and entered smooth WWDC18 momentum glide.
     mutating func endDrag(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) -> Bool {
         isDragging = false
         var vx = 0.0, vy = 0.0
@@ -310,8 +309,9 @@ struct PetPhysicsState {
         dragVx = 0
 
         let speed = hypot(vx, vy)
-        if speed >= 220.0 {
-            let clamped = min(2400.0, speed)
+        if speed >= 650.0 {
+            // Bounded gentle momentum glide (never violent wall-to-wall pinball!)
+            let clamped = min(1150.0, speed * 0.62)
             let scale = clamped / speed
             flingVx = vx * scale
             flingVy = vy * scale
@@ -321,14 +321,14 @@ struct PetPhysicsState {
             isFlinging = true
             return true
         }
-        // Gentle drop settle with tactile squash
-        squashVel -= 3.6
+        // Silky grounded landing squash
+        squashSpring.impulse(-2.8)
         return false
     }
 
     mutating func recordHover(nx: Double, ny: Double, now: CFAbsoluteTime) -> (emitParticle: Bool, affectionBurst: Bool) {
-        if (now - lastRubAt) > 0.45 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
-        guard abs(nx) <= 0.76, ny >= -0.98, ny <= 0.24 else { return (false, false) }
+        if (now - lastRubAt) > 0.65 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
+        guard abs(nx) <= 0.78, ny >= -0.98, ny <= 0.28 else { return (false, false) }
         if !hasRubAnchor {
             hasRubAnchor = true
             lastRubX = nx
@@ -336,10 +336,12 @@ struct PetPhysicsState {
             return (false, false)
         }
         let dx = nx - lastRubX
-        guard abs(dx) >= 0.14 else { return (false, false) }
+        guard abs(dx) >= 0.12 else { return (false, false) }
         let dir = dx > 0 ? 1 : -1
         if lastRubDir != 0 && dir != lastRubDir {
             rubReversals += 1
+            warmthSpring.target = min(1.0, warmthSpring.target + 0.24)
+            pendSpring.impulse(Float(dir) * 0.45)
         }
         lastRubAt = now
         lastRubDir = dir
@@ -347,51 +349,58 @@ struct PetPhysicsState {
 
         var emitParticle = false
         var affectionBurst = false
-        if rubReversals >= 2 && (now - lastRubParticleAt) >= 0.22 {
+        if warmthSpring.value >= 0.55 && (now - lastRubParticleAt) >= 0.42 {
             lastRubParticleAt = now
             emitParticle = true
         }
-        if rubReversals >= 5 && (now - lastRubBurstAt) >= 3.5 {
+        if rubReversals >= 5 && (now - lastRubBurstAt) >= 4.0 {
             lastRubBurstAt = now
             rubReversals = 2
+            warmthSpring.target = 1.0
+            squashSpring.impulse(-1.8)
             affectionBurst = true
         }
         return (emitParticle, affectionBurst)
     }
 
     mutating func triggerSpin(now: CFAbsoluteTime) {
+        // Grounded 2.5D flourish (anticipation dip -> elastic hop -> cosine pseudo-turn; never upside-down JPEG tumbling!)
         spinStartedAt = now
-        spinDuration = 0.68
-        squashVel += 3.8
+        spinDuration = 0.76
+        squashSpring.impulse(-2.4)
     }
 
     mutating func triggerDance(now: CFAbsoluteTime) {
         danceStartedAt = now
         danceDuration = 1.68
-        squashVel += 4.2
+        squashSpring.impulse(-2.6)
     }
 
     mutating func triggerTickle(now: CFAbsoluteTime) {
-        tickleUntil = max(tickleUntil, now + 0.48)
-        squashVel -= 4.2
+        tickleUntil = max(tickleUntil, now + 0.52)
+        squashSpring.impulse(-3.2)
     }
 
     mutating func triggerScrollImpulse(now: CFAbsoluteTime) {
         guard !isDragging && !isFlinging else { return }
+        bongoDir = -bongoDir
         bongoUntil = max(bongoUntil, now + 0.26)
-        squashVel += 3.2
+        squashSpring.impulse(-2.1)
+        pendSpring.impulse(Float(bongoDir) * 0.42)
     }
 
     mutating func triggerTossTreat(now: CFAbsoluteTime) {
         treatStartedAt = now
-        treatDuration = 0.72
+        treatDuration = 0.78
         treatCaught = false
     }
 
     mutating func triggerBongoImpulse(now: CFAbsoluteTime) {
         guard !isDragging && !isFlinging else { return }
-        bongoUntil = max(bongoUntil, now + 0.28)
-        squashVel = max(squashVel, 2.8)
+        bongoDir = -bongoDir
+        bongoUntil = max(bongoUntil, now + 0.26)
+        squashSpring.impulse(-1.75)
+        pendSpring.impulse(Float(bongoDir) * 0.34)
     }
 
     mutating func triggerStroll(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
@@ -400,23 +409,8 @@ struct PetPhysicsState {
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
-        strollReturnHomeX = nil
         strollStartedAt = now
-        strollUntil = now + 3.8
-        lastStrollTrailAt = now
-        isStrolling = true
-    }
-
-    mutating func startAutoMiniStroll(origin: CGPoint, size: NSSize, character: String, now: CFAbsoluteTime) {
-        guard !isDragging && !isFlinging && !isChasing && !isStrolling else { return }
-        panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
-        let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
-        let roomLeft = panelX - Double(vf.minX + 16)
-        let roomRight = Double(vf.maxX - size.width - 16) - panelX
-        strollDir = (roomLeft >= roomRight) ? -1.0 : 1.0
-        strollReturnHomeX = panelX
-        strollStartedAt = now
-        strollUntil = now + 2.4
+        strollUntil = now + 3.4
         lastStrollTrailAt = now
         isStrolling = true
     }
@@ -427,7 +421,7 @@ struct PetPhysicsState {
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         chaseScreenFrame = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         chaseVx = 0; chaseVy = 0
-        chaseUntil = now + 5.5
+        chaseUntil = now + 5.0
         lastStrollTrailAt = now
         isChasing = true
     }
@@ -438,116 +432,83 @@ struct PetPhysicsState {
 
     mutating func tick(dt: Double, now: CFAbsoluteTime, character: String) -> PetPhysicsStepResult {
         var result = PetPhysicsStepResult()
-        let subSteps = 2
-        let subDt = min(0.05, max(0.004, dt)) / Double(subSteps)
-        let targetLift = isDragging ? (character == "joi" ? 2.8 : 4.5) : 0.0
-        let targetAngle = isDragging ? max(-0.34, min(0.34, dragVx * 0.00032)) : 0.0
-        let targetSquashY = isDragging ? 1.05 : 1.0
+        let stepDt = min(0.05, max(0.002, dt))
+        let fdt = Float(stepDt)
 
-        for _ in 0..<subSteps {
-            // Pickup lift spring (omega=20, zeta=0.62)
-            let liftAcc = 400.0 * (targetLift - liftY) - 24.8 * liftVel
-            liftVel += liftAcc * subDt
-            liftY = max(0.0, liftY + liftVel * subDt)
-
-            // Pendulum sway spring (omega=14, zeta=0.42)
-            let pAcc = 196.0 * (targetAngle - pendAngle) - 11.76 * pendVel
-            pendVel += pAcc * subDt
-            pendAngle = max(-0.42, min(0.42, pendAngle + pendVel * subDt))
-
-            // Squash & stretch spring (omega=22, zeta=0.52)
-            let sAcc = 484.0 * (targetSquashY - squashY) - 22.88 * squashVel
-            squashVel += sAcc * subDt
-            squashY = max(0.72, min(1.24, squashY + squashVel * subDt))
-
-            // Ballistic throw integration across NSScreen.visibleFrame
-            if isFlinging {
-                flingVx *= exp(-1.55 * subDt)
-                flingVy += -2100.0 * subDt
-                flingVy = max(-2500.0, min(2200.0, flingVy))
-                panelX += flingVx * subDt
-                panelY += flingVy * subDt
-
-                let center = CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5)
-                let vf = Self.visibleFrameContaining(center)
-                let minX = Double(vf.minX), maxX = max(Double(vf.minX), Double(vf.maxX - panelSize.width))
-                let minY = Double(vf.minY), maxY = max(Double(vf.minY), Double(vf.maxY - panelSize.height))
-
-                if panelX < minX {
-                    panelX = minX; flingVx = abs(flingVx) * 0.62; squashVel += 4.8; result.impactSide = -1
-                } else if panelX > maxX {
-                    panelX = maxX; flingVx = -abs(flingVx) * 0.62; squashVel += 4.8; result.impactSide = 1
-                }
-                if panelY > maxY {
-                    panelY = maxY; flingVy = -abs(flingVy) * 0.52; squashVel -= 4.0; result.impactSide = 3
-                } else if panelY <= minY {
-                    let impactSpeed = abs(flingVy)
-                    panelY = minY
-                    if impactSpeed >= 95.0 {
-                        flingVy = impactSpeed * 0.54
-                        flingVx *= 0.76
-                        let imp = min(1.0, max(0.14, impactSpeed / 1200.0))
-                        squashY = 1.0 - 0.26 * imp
-                        squashVel = -1.2 * imp
-                        result.impactSide = 2
-                    } else {
-                        flingVy = 0
-                        flingVx *= exp(-9.5 * subDt)
-                    }
-                }
-                if abs(flingVx) < 18.0 && abs(flingVy) < 18.0 && panelY <= minY + 1.0 {
-                    isFlinging = false; flingVx = 0; flingVy = 0
-                    let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
-                    result.settledOrigin = snapped
-                } else {
-                    result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
-                }
-            }
+        // Smooth decay of head-pet warmth when pointer stops stroking
+        if !isDragging && (now - lastRubAt) > 0.65 {
+            warmthSpring.target = 0.0
         }
+        warmthSpring.step(dt: fdt)
 
-        // Bounded Desktop Stroll (3.8s manual, or 2.4s gentle out-and-back auto mini-stroll)
+        liftSpring.target = isDragging ? (character == "joi" ? 2.6 : 4.2) : 0.0
+        var targetAngle: Float = isDragging ? Float(max(-0.28, min(0.28, dragVx * 0.00028))) : 0.0
         if isStrolling {
-            let stepDt = min(0.05, max(0.004, dt))
-            if let homeX = strollReturnHomeX {
-                let elapsed = now - strollStartedAt
-                let dir = elapsed < 1.2 ? strollDir : -strollDir
-                panelX += dir * 42.0 * stepDt
-                let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
-                panelX = max(Double(vf.minX + 12), min(Double(vf.maxX - panelSize.width - 12), panelX))
-                if now >= strollUntil {
-                    panelX = homeX; isStrolling = false; strollUntil = 0; strollReturnHomeX = nil
-                }
-                result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+            let p = max(0.0, min(1.0, (now - strollStartedAt) / max(0.1, strollUntil - strollStartedAt)))
+            let ease = Float(sin(p * Double.pi))
+            targetAngle += Float(strollDir * 0.065) * ease
+        } else if isChasing {
+            targetAngle += Float(max(-0.18, min(0.18, chaseVx * 0.00048)))
+        } else if warmthSpring.value > 0.02 {
+            targetAngle += Float(sin(now * 5.6)) * 0.055 * warmthSpring.value
+        }
+        pendSpring.target = targetAngle
+        squashSpring.target = isDragging ? 1.04 : (1.0 - 0.032 * warmthSpring.value)
+
+        liftSpring.step(dt: fdt)
+        pendSpring.step(dt: fdt)
+        squashSpring.step(dt: fdt)
+
+        // Smooth WWDC18 momentum glide (zero violent gravity slam / wall-to-wall pinball)
+        if isFlinging {
+            let drag = exp(-5.2 * stepDt)
+            flingVx *= drag
+            flingVy *= drag
+            panelX += flingVx * stepDt
+            panelY += flingVy * stepDt
+
+            let center = CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5)
+            let vf = Self.visibleFrameContaining(center)
+            let minX = Double(vf.minX), maxX = max(Double(vf.minX), Double(vf.maxX - panelSize.width))
+            let minY = Double(vf.minY), maxY = max(Double(vf.minY), Double(vf.maxY - panelSize.height))
+
+            if panelX < minX { panelX = minX; flingVx = abs(flingVx) * 0.18; squashSpring.impulse(-2.2); result.impactSide = -1 }
+            else if panelX > maxX { panelX = maxX; flingVx = -abs(flingVx) * 0.18; squashSpring.impulse(-2.2); result.impactSide = 1 }
+            if panelY < minY { panelY = minY; flingVy = abs(flingVy) * 0.18; squashSpring.impulse(-2.2); result.impactSide = 2 }
+            else if panelY > maxY { panelY = maxY; flingVy = -abs(flingVy) * 0.18; squashSpring.impulse(-2.2); result.impactSide = 3 }
+
+            if hypot(flingVx, flingVy) < 14.0 {
+                isFlinging = false; flingVx = 0; flingVy = 0
+                squashSpring.impulse(-2.4)
+                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
+                result.settledOrigin = snapped
             } else {
-                let speed: Double = {
-                    switch character {
-                    case "pup": return 132.0
-                    case "tars": return 124.0
-                    case "golden": return 116.0
-                    case "whale": return 112.0
-                    case "joi": return 104.0
-                    default: return 96.0
-                    }
-                }()
-                panelX += strollDir * speed * stepDt
-                let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
-                let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
-                if panelX <= minX { panelX = minX; strollDir = 1.0; squashVel += 3.0 }
-                else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashVel += 3.0 }
-                if (now - lastStrollTrailAt) >= 0.28 { lastStrollTrailAt = now; result.emitTrail = true }
-                if now >= strollUntil {
-                    isStrolling = false; strollUntil = 0
-                    let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
-                    result.settledOrigin = snapped
-                } else {
-                    result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
-                }
+                result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
             }
         }
 
-        // Bounded Playful Cursor Chase (5.5s max; clamped to current display so multi-monitor never teleports)
+        // Manual Desktop Stroll with smooth ease-in-out acceleration & gentle deceleration (zero abrupt stop!)
+        if isStrolling {
+            let dur = max(0.1, strollUntil - strollStartedAt)
+            let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
+            let ease = sin(p * Double.pi) // 0 -> 1 -> 0 smooth speed bell!
+            let baseSpeed: Double = (character == "pup" || character == "tars") ? 118.0 : 98.0
+            panelX += strollDir * baseSpeed * ease * stepDt
+            let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
+            let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
+            if panelX <= minX { panelX = minX; strollDir = 1.0; squashSpring.impulse(-1.8) }
+            else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashSpring.impulse(-1.8) }
+            if now >= strollUntil {
+                isStrolling = false; strollUntil = 0
+                let settled = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
+                result.settledOrigin = settled
+            } else {
+                result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
+            }
+        }
+
+        // Bounded Playful Cursor Chase with smooth arrival deceleration
         if isChasing {
-            let stepDt = min(0.05, max(0.004, dt))
             let mouse = NSEvent.mouseLocation
             let vf = chaseScreenFrame.width > 0
                 ? chaseScreenFrame
@@ -561,40 +522,37 @@ struct PetPhysicsState {
             let dist = hypot(dxM, dyM)
             if dist <= 40.0 {
                 isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
-                squashVel += 5.2
+                squashSpring.impulse(-3.2)
                 result.caughtCursor = true
                 result.chaseEnded = true
-                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
-                result.settledOrigin = snapped
+                result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
             } else if now >= chaseUntil {
                 isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
                 result.chaseEnded = true
-                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
-                result.settledOrigin = snapped
+                result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
             } else {
-                let desiredSpeed = min(380.0, max(120.0, dist * 1.45))
+                let desiredSpeed = min(340.0, max(70.0, dist * 1.45))
                 let tx = (dxM / dist) * desiredSpeed
                 let ty = (dyM / dist) * desiredSpeed
-                let blend = 1.0 - exp(-stepDt * 6.5)
+                let blend = 1.0 - exp(-stepDt * 7.5)
                 chaseVx += (tx - chaseVx) * blend
                 chaseVy += (ty - chaseVy) * blend
                 panelX = max(minX, min(maxX, panelX + chaseVx * stepDt))
                 panelY = max(minY, min(maxY, panelY + chaseVy * stepDt))
-                if (now - lastStrollTrailAt) >= 0.24 { lastStrollTrailAt = now; result.emitTrail = true }
-                result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+                result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
             }
         }
 
         // Treat leap catch beat
         if treatDuration > 0 && !treatCaught && now >= treatStartedAt + treatDuration * 0.66 {
             treatCaught = true
-            squashVel -= 4.4
+            squashSpring.impulse(-3.0)
             result.caughtTreat = true
         }
         if treatDuration > 0 && now >= treatStartedAt + treatDuration { treatDuration = 0 }
         if spinDuration > 0 && now >= spinStartedAt + spinDuration { spinDuration = 0 }
         if danceDuration > 0 && now >= danceStartedAt + danceDuration { danceDuration = 0 }
-        if rubReversals > 0 && (now - lastRubAt) > 0.48 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
+        if rubReversals > 0 && (now - lastRubAt) > 0.65 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
 
         return result
     }
@@ -603,74 +561,64 @@ struct PetPhysicsState {
         var out = PetPhysicsPose()
         out.isDragging = isDragging
         out.isAirborne = isFlinging
-        out.liftY = CGFloat(liftY)
-        var angle = pendAngle
+        out.liftY = CGFloat(max(0, liftSpring.value))
+        out.warmth = CGFloat(max(0, min(1, warmthSpring.value)))
+        out.isRubbing = out.warmth > 0.22 && !isDragging && !isFlinging
+
+        var angle = Double(pendSpring.value)
         var dx = 0.0, dy = 0.0
-        var sy = squashY
+        var sy = Double(squashSpring.value)
+        var extraScaleX = 1.0
 
         if isDragging {
-            angle += sin(phase * 9.0) * 0.035
+            angle += sin(phase * 6.5) * 0.025
         }
-        if isFlinging {
-            angle += max(-0.28, min(0.28, flingVx * 0.00018))
-            sy = max(0.84, min(1.18, sy + min(0.14, abs(flingVy) / 4200.0)))
-        }
-        // Character-authentic Stroll gait
         if isStrolling {
+            let dur = max(0.1, strollUntil - strollStartedAt)
+            let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
+            let env = sin(p * Double.pi)
             let elapsed = max(0.0, now - strollStartedAt)
             switch character {
             case "whale":
-                dy -= sin(elapsed * 4.8) * 3.4
-                angle += cos(elapsed * 4.8) * 0.06 + strollDir * 0.04
+                dy -= sin(elapsed * 4.4) * 2.8 * env
+                angle += cos(elapsed * 4.4) * 0.045 * env
             case "tars":
-                // Interstellar Endurance pinwheel rolling step
-                out.isSpinning = true
-                angle += strollDir * elapsed * 4.6
-                dy -= abs(sin(elapsed * 4.6)) * 2.2
+                // Dignified Endurance alternating stride tilt (never upside-down ceiling fan!)
+                let step = sin(elapsed * 5.2)
+                dy -= abs(step) * 2.4 * env
+                angle += step * 0.13 * env
             case "joi":
-                dy -= 2.2 + sin(elapsed * 3.6) * 1.1
-                angle += strollDir * 0.06
+                dy -= (1.8 + sin(elapsed * 3.4) * 0.9) * env
             case "rocky":
-                dy -= abs(sin(elapsed * 11.0)) * 2.4
-                angle += sin(elapsed * 11.0) * 0.075
+                dy -= abs(sin(elapsed * 9.5)) * 2.1 * env
+                angle += sin(elapsed * 9.5) * 0.055 * env
             default:
-                let freq = character == "pup" ? 10.5 : 8.2
-                dy -= abs(sin(elapsed * freq)) * (character == "pup" ? 3.2 : 4.2)
-                angle += sin(elapsed * freq) * 0.065
+                let freq = character == "pup" ? 9.2 : 7.6
+                dy -= abs(sin(elapsed * freq)) * (character == "pup" ? 2.6 : 3.4) * env
+                angle += sin(elapsed * freq) * 0.055 * env
             }
         }
-        // Playful Cursor Chase lean
         if isChasing {
-            angle += max(-0.22, min(0.22, chaseVx * 0.00055))
-            dy -= abs(sin(phase * 10.0)) * (character == "joi" ? 1.8 : 3.2)
+            dy -= abs(sin(phase * 8.5)) * (character == "joi" ? 1.5 : 2.6)
         }
-        // Push-driven Bongo rhythm bounce
         if now < bongoUntil {
-            let rem = max(0.0, (bongoUntil - now) / 0.28)
-            dy -= sin(rem * Double.pi) * 2.4
+            let rem = max(0.0, (bongoUntil - now) / 0.26)
+            dy -= sin(rem * Double.pi) * 1.9
         }
-        // Dizzy spiral wobble
         if now < dizzyUntil {
             let elapsed = max(0.0, now - dizzyStartedAt)
-            let decay = exp(-1.1 * elapsed)
-            angle += 0.24 * decay * sin(18.0 * elapsed)
-            dx += 2.3 * decay * cos(14.0 * elapsed)
-            dy += 1.0 * decay * sin(28.0 * elapsed)
+            let decay = exp(-1.2 * elapsed)
+            angle += 0.20 * decay * sin(16.0 * elapsed)
+            dx += 1.8 * decay * cos(12.0 * elapsed)
+            dy += 0.8 * decay * sin(24.0 * elapsed)
             out.dizzyIntensity = CGFloat(max(0.0, min(1.0, (dizzyUntil - now) / 2.4)))
         }
-        // Hover head-rub purr sway
-        if rubReversals >= 2 && (now - lastRubAt) < 0.48 && !isDragging && !isFlinging {
-            out.isRubbing = true
-            angle += sin(phase * 14.0) * 0.072
-            sy *= 0.96 + abs(sin(phase * 14.0)) * 0.035
-        }
-        // Belly-tickle giggle wiggle
         if now < tickleUntil {
-            let rem = max(0.0, (tickleUntil - now) / 0.48)
-            angle += sin(rem * Double.pi * 6.0) * 0.14 * rem
-            sy *= 1.0 - sin(rem * Double.pi) * 0.11
+            let rem = max(0.0, (tickleUntil - now) / 0.52)
+            angle += sin(rem * Double.pi * 5.0) * 0.11 * rem
+            sy *= 1.0 - sin(rem * Double.pi) * 0.085
         }
-        // 4-Beat Character-Unique Celebration Dance
+        // 4-Beat Grounded Celebration Dance (zero upside-down 360° JPEG spins!)
         if danceDuration > 0 && now < danceStartedAt + danceDuration {
             let p = max(0.0, min(1.0, (now - danceStartedAt) / danceDuration))
             let beat = p * 4.0
@@ -679,80 +627,89 @@ struct PetPhysicsState {
             let env = sin(p * Double.pi)
             switch character {
             case "whale":
-                dx += sin(beat * Double.pi) * 4.8 * env
-                dy -= (2.0 + hop * 4.5) * env
-                angle += cos(beat * Double.pi) * 0.13 * env
-            case "tars":
-                if beat >= 2.0 && beat < 3.0 {
-                    out.isSpinning = true
-                    angle += (beat - 2.0) * Double.pi * 2.0
-                    dy -= hop * 4.2
-                } else {
-                    dx += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * sin(frac * Double.pi) * 3.5
-                    dy -= hop * 3.2
-                    angle += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * sin(frac * Double.pi) * 0.14
-                }
-            case "joi":
-                dx += sin(beat * Double.pi) * 3.2 * env
-                dy -= (2.4 + sin(beat * Double.pi * 2.0) * 1.4) * env
-                angle += sin(beat * Double.pi) * 0.08 * env
-            case "rocky":
-                dy -= hop * 4.8
-                angle += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * hop * 0.16
-                sy *= 1.0 + (hop - 0.5) * 0.10
-            case "golden":
                 dx += sin(beat * Double.pi) * 4.0 * env
-                dy -= hop * 5.8
-                angle += sin(beat * Double.pi) * 0.12
+                dy -= (1.8 + hop * 3.8) * env
+                angle += cos(beat * Double.pi) * 0.10 * env
+            case "tars":
+                let dir = (Int(beat) % 2 == 0 ? 1.0 : -1.0)
+                dx += dir * sin(frac * Double.pi) * 3.2 * env
+                dy -= hop * 3.2 * env
+                angle += dir * sin(frac * Double.pi) * 0.15 * env
+            case "joi":
+                dx += sin(beat * Double.pi) * 2.8 * env
+                dy -= (2.0 + sin(beat * Double.pi * 2.0) * 1.2) * env
+                angle += sin(beat * Double.pi) * 0.07 * env
+            case "rocky":
+                dy -= hop * 4.0 * env
+                angle += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * hop * 0.13 * env
+            case "golden":
+                dx += sin(beat * Double.pi) * 3.4 * env
+                dy -= hop * 4.8 * env
+                angle += sin(beat * Double.pi) * 0.10 * env
             default:
-                dx += sin(beat * Double.pi * 2.0) * 3.6 * env
-                dy -= abs(sin(beat * Double.pi * 2.0)) * 5.2
-                angle += sin(beat * Double.pi * 2.0) * 0.13
+                dx += sin(beat * Double.pi * 2.0) * 3.0 * env
+                dy -= abs(sin(beat * Double.pi * 2.0)) * 4.4 * env
+                angle += sin(beat * Double.pi * 2.0) * 0.11 * env
             }
         }
-        // Spin flourish (smooth eased 360-degree spin + hop; pivots around center with safe scale)
+        // Grounded 2.5D Flourish: 70ms anticipation dip -> elastic hop + smooth Y-axis foreshortening (never upside-down!)
         if spinDuration > 0 && now < spinStartedAt + spinDuration {
             let p = max(0.0, min(1.0, (now - spinStartedAt) / spinDuration))
-            let ease = 1.0 - pow(1.0 - p, 3.0)
-            out.isSpinning = true
-            angle += ease * Double.pi * 2.0
-            dy -= sin(p * Double.pi) * 4.0
+            if p < 0.14 {
+                let a = sin((p / 0.14) * Double.pi * 0.5)
+                sy *= 1.0 - 0.10 * a
+                dy += 1.2 * a
+            } else {
+                let fp = (p - 0.14) / 0.86
+                let hop = sin(fp * Double.pi)
+                dy -= hop * 5.2
+                angle += sin(fp * Double.pi * 2.0) * 0.12 * hop
+                // Subtle 2.5D pseudo-turn cosine dip (clamped >= 0.72 so portrait stays crisp & recognizable)
+                extraScaleX = 1.0 - 0.24 * sin(fp * Double.pi)
+                sy *= 1.0 + 0.06 * hop
+            }
         }
-        // Toss treat parabolic arc + leap catch
+        // Toss treat parabolic arc with smooth fade-in & shrink-into-catch tail (zero mid-air vanish!)
         if treatDuration > 0 && now < treatStartedAt + treatDuration {
             let p = max(0.0, min(1.0, (now - treatStartedAt) / treatDuration))
-            if p < 0.66 {
-                let tp = p / 0.66
+            if p < 0.76 {
+                let tp = min(1.0, p / 0.66)
                 out.treatVisible = true
+                let fadeIn = min(1.0, p / 0.08)
+                let fadeOut = p > 0.62 ? max(0.0, (0.76 - p) / 0.14) : 1.0
+                out.treatAlpha = CGFloat(fadeIn * fadeOut)
                 out.treatX = CGFloat(8.0 + tp * 24.0)
                 out.treatY = CGFloat(14.0 - sin(tp * Double.pi) * 10.0 + tp * 12.0)
-                if p > 0.36 {
+                if p > 0.36 && p < 0.66 {
                     let lp = (p - 0.36) / 0.30
-                    dy -= sin(lp * Double.pi * 0.5) * 7.5
-                    sy *= 1.0 + sin(lp * Double.pi * 0.5) * 0.11
+                    dy -= sin(lp * Double.pi * 0.5) * 6.5
+                    sy *= 1.0 + sin(lp * Double.pi * 0.5) * 0.09
+                } else if p >= 0.66 {
+                    let lp = (p - 0.66) / 0.34
+                    dy -= cos(lp * Double.pi * 0.5) * 6.5
                 }
             } else {
                 let lp = (p - 0.66) / 0.34
-                dy -= cos(lp * Double.pi * 0.5) * 7.5
+                dy -= cos(lp * Double.pi * 0.5) * 6.5
             }
         }
 
-        let clampedSy = max(0.72, min(1.24, sy))
+        let clampedSy = max(0.86, min(1.16, sy))
+        let invSx = pow(clampedSy, -0.82) * extraScaleX
         out.dx = CGFloat(dx)
-        out.dy = CGFloat(dy - liftY)
+        out.dy = CGFloat(dy - Double(out.liftY))
         out.angle = CGFloat(angle)
         out.scaleY = CGFloat(clampedSy)
-        out.scaleX = CGFloat(1.0 / clampedSy)
+        out.scaleX = CGFloat(max(0.68, min(1.18, invSx)))
         let liftFrac = max(0.0, min(1.0, (-Double(out.dy)) / 7.0))
-        out.shadowScale = isFlinging ? 0.55 : CGFloat(1.0 - 0.34 * liftFrac)
-        out.shadowAlphaScale = isFlinging ? 0.25 : CGFloat(1.0 - 0.56 * liftFrac)
+        out.shadowScale = isFlinging ? 0.82 : CGFloat(1.0 - 0.28 * liftFrac)
+        out.shadowAlphaScale = isFlinging ? 0.55 : CGFloat(1.0 - 0.48 * liftFrac)
         return out
     }
 
     private static func visibleFrameContaining(_ point: CGPoint) -> CGRect {
-        let screens = NSScreen.screens
-        if let hit = screens.first(where: { $0.frame.contains(point) }) { return hit.visibleFrame }
-        return screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        if let screen = OasisDesktopPetPanel.nearestScreen(for: point) { return screen.visibleFrame }
+        return CGRect(x: 0, y: 0, width: 1440, height: 900)
     }
 }
 
@@ -930,7 +887,7 @@ extension OasisDesktopPetPanel {
             if launch.triggerTreat { physicsState.triggerTossTreat(now: now) }
             if let cameo = launch.cameoPose { fxState.setCameo(pose: cameo, now: now, duration: launch.cameoDuration) }
             if launch.runJoiRunway {
-                let curated = ["cyber", "noir", "sync", "domestic"].shuffled().prefix(1)
+                let curated = ["cyber", "noir", "sync", "coat"].shuffled().prefix(1)
                 scheduleNonMutatingMorph(picks: ["rain"] + Array(curated), stepMs: 880)
             }
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 24.0, count: 6, prism: true, now: now)
@@ -943,7 +900,7 @@ extension OasisDesktopPetPanel {
         case "hologram_morph":
             let pool: [String] = {
                 switch state.character {
-                case "joi":   return ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"]
+                case "joi":   return ["billboard", "cyber", "rain", "noir", "coat", "sync"]
                 case "whale": return ["sailor", "hoodie", "r1", "plush"]
                 case "rocky": return ["basalt", "xenonite", "eva"]
                 case "tars":  return ["tars", "case", "endurance"]
@@ -967,6 +924,9 @@ extension OasisDesktopPetPanel {
     func handleDragStarted(pointer: CGPoint) {
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
+        clearEdgeTuck()
+        isHovered = false
+        fxState.clearHover()
         isDraggingPanel = true
         beginPhysicsDrag(pointer: pointer)
     }
@@ -981,9 +941,26 @@ extension OasisDesktopPetPanel {
         reconcileTimers()
     }
 
-    func handleDragFinished(origin: CGPoint, size: NSSize) -> Bool {
+    func handleDragFinished(origin: CGPoint, size: NSSize, pointer: CGPoint? = nil) -> Bool {
         isDraggingPanel = false
         guard state.effectiveVisible else { return false }
+        // Dragging smoothly onto an outer left/right screen bezel activates Shy Edge Peek-a-Boo!
+        if let ptr = pointer, let screen = Self.nearestScreen(for: ptr) {
+            let vf = screen.visibleFrame
+            let screens = NSScreen.screens
+            let hasLeftNeighbor = screens.contains { $0 != screen && abs($0.frame.maxX - screen.frame.minX) < 8 }
+            let hasRightNeighbor = screens.contains { $0 != screen && abs($0.frame.minX - screen.frame.maxX) < 8 }
+            if !hasLeftNeighbor && ptr.x <= vf.minX + 6.0 {
+                physicsState.cancelDrag()
+                activateEdgeTuck(side: -1, y: origin.y, vf: vf, size: size)
+                return true
+            }
+            if !hasRightNeighbor && ptr.x >= vf.maxX - 6.0 {
+                physicsState.cancelDrag()
+                activateEdgeTuck(side: 1, y: origin.y, vf: vf, size: size)
+                return true
+            }
+        }
         let flung = physicsState.endDrag(origin: origin, size: size, now: CFAbsoluteTimeGetCurrent())
         reconcileTimers()
         renderCurrentFrame()
@@ -997,7 +974,7 @@ extension OasisDesktopPetPanel {
         state.anchor = "custom"
         state.x = rx
         state.y = ry
-        syncLockedState { $0.anchor = "custom"; $0.x = rx; $0.y = ry }
+        syncLockedState({ $0.anchor = "custom"; $0.x = rx; $0.y = ry }, fields: ["anchor", "x", "y"])
         emitPetAction(["action": "moved", "x": rx, "y": ry, "anchor": "custom"])
     }
 }

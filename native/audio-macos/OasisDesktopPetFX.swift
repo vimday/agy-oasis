@@ -181,7 +181,7 @@ struct PetFXState {
 
     private mutating func triggerCameo(character: String, now: CFAbsoluteTime, duration: CFAbsoluteTime = 1.35) {
         let pool: [String]
-        if character == "joi" { pool = ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync"] }
+        if character == "joi" { pool = ["billboard", "cyber", "rain", "noir", "coat", "sync"] }
         else if character == "pup" || character == "golden" { pool = ["royal", "knight", "holiday", "duo"] }
         else if character == "whale" { pool = ["hoodie", "r1", "plush"] }
         else if character == "rocky" { pool = ["xenonite", "eva", "waiting"] }
@@ -258,37 +258,23 @@ struct PetFXState {
             curiosityKind = .none
         }
 
-        guard allowCuriosity, mood != "sleep" else { return }
+        // PetLifeState owns calm ambient body language; FX curiosity fires only sparingly during active non-idle moods
+        guard allowCuriosity, mood != "sleep", mood != "idle" else { return }
         if nextCuriosityAt <= 0 {
-            nextCuriosityAt = now + randRange(4.8, 8.8)
+            nextCuriosityAt = now + randRange(16.0, 26.0)
             return
         }
         if curiosityKind == .none && now >= nextCuriosityAt {
             let roll = nextUnit()
             curiosityStartedAt = now
-            if roll < 0.34 {
+            if roll < 0.60 {
                 curiosityKind = .glanceTilt
-                curiosityDuration = 1.15
-            } else if roll < 0.64 {
-                curiosityKind = .sparklePuff
-                curiosityDuration = 0.95
-                for _ in 0..<2 { spawnCharacterParticle(character: character, originX: 32.0, originY: 22.0, prism: false) }
-            } else if roll < 0.84 {
-                curiosityKind = .miniHop
-                curiosityDuration = 0.72
-                spawnCharacterParticle(character: character, originX: 32.0, originY: 24.0, prism: false)
-            } else if roll < 0.94 {
-                curiosityKind = .ambientDrift
                 curiosityDuration = 1.35
             } else {
-                curiosityKind = .rareFlourish
-                curiosityDuration = 1.05
-                for _ in 0..<4 { spawnCharacterParticle(character: character, originX: 32.0, originY: character == "joi" ? 46.0 : 20.0, prism: true) }
-                surpriseHaloStartedAt = now
-                surpriseHaloUntil = now + 0.78
-                triggerCameo(character: character, now: now, duration: 1.35)
+                curiosityKind = .ambientDrift
+                curiosityDuration = 1.55
             }
-            nextCuriosityAt = now + randRange(5.5, 10.8)
+            nextCuriosityAt = now + randRange(18.0, 30.0)
         }
     }
 }
@@ -296,9 +282,10 @@ struct PetFXState {
 enum PetFXRenderer {
     static func motionOffset(snap: PetRenderSnapshot) -> (dx: CGFloat, dy: CGFloat, angle: CGFloat, scale: CGFloat) {
         guard snap.effectiveMood != "sleep" else { return (0, 0, 0, 1.0) }
-        var dx: CGFloat = snap.isHovered ? CGFloat(snap.hoverX) * 1.4 : 0
-        var dy: CGFloat = snap.isHovered ? CGFloat(snap.hoverY) * 0.9 : 0
-        var angle: CGFloat = snap.isHovered ? CGFloat(snap.hoverX) * 0.05 : 0
+        // Hover gaze/lean is owned exclusively by PetLifeState's damped spring (zero double-stacked snap!)
+        var dx: CGFloat = 0
+        var dy: CGFloat = 0
+        var angle: CGFloat = 0
         var scale: CGFloat = 1.0
 
         let p = snap.curiosityProgress
@@ -332,22 +319,23 @@ enum PetFXRenderer {
         ctx.saveGState()
         if snap.state.character == "joi" {
             for i in 0..<2 {
-                let p = max(0.0, min(1.0, hp - Double(i) * 0.15))
-                guard p > 0.01 else { continue }
+                let delay = Double(i) * 0.15
+                let p = max(0.0, min(1.0, (hp - delay) / (1.0 - delay)))
+                guard p > 0.01 && p < 0.999 else { continue }
                 let ryPos = CGFloat(52.0 - p * 20.0)
                 let rx = CGFloat(8.0 + p * 19.0)
                 let ry = CGFloat(2.0 + p * 3.6)
-                let a = CGFloat((1.0 - p) * (isDark ? 0.68 : 0.52))
+                let a = CGFloat(sin(p * .pi) * (isDark ? 0.62 : 0.48))
                 ctx.setStrokeColor(i == 0 ? rgba(56, 189, 248, a) : rgba(244, 114, 182, a))
                 ctx.setLineWidth(1.35 * CGFloat(1.0 - p * 0.45))
                 ctx.strokeEllipse(in: CGRect(x: 32.0 - rx, y: ryPos - ry, width: rx * 2.0, height: ry * 2.0))
             }
-            let fa = CGFloat(sin(hp * .pi) * (isDark ? 0.50 : 0.34))
+            let fa = CGFloat(sin(hp * .pi) * (isDark ? 0.46 : 0.30))
             ctx.setStrokeColor(rgba(186, 230, 253, fa)); ctx.setLineWidth(0.9)
             ctx.beginPath(); ctx.move(to: CGPoint(x: 5.0, y: 31.0)); ctx.addLine(to: CGPoint(x: 59.0, y: 31.0)); ctx.strokePath()
         } else {
             let radius = CGFloat(14.0 + hp * 16.0)
-            let alpha = CGFloat((1.0 - hp) * (isDark ? 0.62 : 0.48))
+            let alpha = CGFloat(sin(hp * .pi) * (isDark ? 0.56 : 0.44))
             let col: CGColor = snap.state.character == "whale" ? rgba(77, 107, 254, alpha)
                 : (snap.state.character == "rocky" ? rgba(251, 191, 36, alpha) : rgba(56, 189, 248, alpha))
             ctx.setStrokeColor(col)
@@ -363,7 +351,8 @@ enum PetFXRenderer {
         guard !snap.fxParticles.isEmpty || showDizzy || phys.treatVisible else { return }
         ctx.saveGState()
         if showDizzy {
-            let a = CGFloat(max(Double(phys.dizzyIntensity), 0.78) * (isDark ? 0.92 : 0.82))
+            let dizzyAlpha = phys.dizzyIntensity > 0.01 ? Double(phys.dizzyIntensity) : (0.52 + 0.24 * sin(snap.phase * 4.0))
+            let a = CGFloat(max(0.0, min(1.0, dizzyAlpha)) * (isDark ? 0.88 : 0.78))
             let cy: CGFloat = 9.0 + phys.dy * 0.4
             let cx: CGFloat = 32.0 + phys.dx * 0.5
             let ringCol = snap.state.character == "joi" ? rgba(56, 189, 248, a) : rgba(251, 191, 36, a)
@@ -376,24 +365,31 @@ enum PetFXRenderer {
                 PetVectorRenderer.drawSparkle(in: ctx, cx: sx, cy: sy, r: 2.3, color: i == 0 ? ringCol : rgba(244, 114, 182, a))
             }
         }
-        if phys.treatVisible {
+        if phys.treatVisible && phys.treatAlpha > 0.02 {
             let tx = phys.treatX, ty = phys.treatY
+            let ta = phys.treatAlpha
+            let ts: CGFloat = 0.65 + 0.35 * ta
+            ctx.saveGState()
+            ctx.translateBy(x: tx, y: ty)
+            ctx.scaleBy(x: ts, y: ts)
+            ctx.translateBy(x: -tx, y: -ty)
             if snap.state.character == "whale" {
                 // Cute miniature white ceramic bowl piled with fluffy white rice!
-                ctx.setFillColor(rgba(255, 255, 255, 0.96))
+                ctx.setFillColor(rgba(255, 255, 255, 0.96 * ta))
                 ctx.fillEllipse(in: CGRect(x: tx - 3.6, y: ty - 3.6, width: 7.2, height: 5.0))
-                ctx.setFillColor(rgba(77, 107, 254, 0.95))
+                ctx.setFillColor(rgba(77, 107, 254, 0.95 * ta))
                 ctx.fill(CGRect(x: tx - 3.4, y: ty - 0.6, width: 6.8, height: 2.8))
-                ctx.setStrokeColor(rgba(20, 30, 60, 0.85)); ctx.setLineWidth(0.75)
+                ctx.setStrokeColor(rgba(20, 30, 60, 0.85 * ta)); ctx.setLineWidth(0.75)
                 ctx.strokeEllipse(in: CGRect(x: tx - 3.6, y: ty - 3.6, width: 7.2, height: 5.0))
             } else {
-                let tCol: CGColor = snap.state.character == "joi" ? rgba(0, 212, 255, 0.96)
-                    : (snap.state.character == "tars" ? rgba(245, 158, 11, 0.96)
-                    : (snap.state.character == "rocky" ? rgba(52, 211, 153, 0.96) : rgba(251, 191, 36, 0.98)))
+                let tCol: CGColor = snap.state.character == "joi" ? rgba(0, 212, 255, 0.96 * ta)
+                    : (snap.state.character == "tars" ? rgba(245, 158, 11, 0.96 * ta)
+                    : (snap.state.character == "rocky" ? rgba(52, 211, 153, 0.96 * ta) : rgba(251, 191, 36, 0.98 * ta)))
                 PetVectorRenderer.drawSparkle(in: ctx, cx: tx, cy: ty, r: 3.8, color: tCol)
-                ctx.setFillColor(rgba(255, 255, 255, 0.92))
+                ctx.setFillColor(rgba(255, 255, 255, 0.92 * ta))
                 ctx.fillEllipse(in: CGRect(x: tx - 1.5, y: ty - 1.5, width: 3.0, height: 3.0))
             }
+            ctx.restoreGState()
         }
         for p in snap.fxParticles {
             let frac = max(0.0, min(1.0, p.age / max(0.05, p.life)))

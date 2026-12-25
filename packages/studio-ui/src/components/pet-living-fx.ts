@@ -62,6 +62,8 @@ export function usePetLivingFx(opts: {
   const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cameoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
+  const moveRafRef = useRef<number | null>(null);
+  const pendingMoveRef = useRef<{ x: number; y: number } | null>(null);
   const lastBeatAtRef = useRef(0);
   const onBeatRef = useRef(onSpontaneousBeat);
   onBeatRef.current = onSpontaneousBeat;
@@ -97,6 +99,7 @@ export function usePetLivingFx(opts: {
     clearCuriosity();
     for (const id of particleTimersRef.current) clearTimeout(id);
     particleTimersRef.current.clear();
+    if (moveRafRef.current !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(moveRafRef.current); moveRafRef.current = null; }
     clearSlots();
   }, [clearCuriosity, clearSlots]);
 
@@ -120,7 +123,10 @@ export function usePetLivingFx(opts: {
       });
     }
     const ids = new Set(batch.map((p) => p.id));
-    setParticles((prev) => [...prev.slice(-6), ...batch]);
+    setParticles((prev) => {
+      const room = Math.max(0, 10 - prev.length);
+      return room > 0 ? [...prev, ...batch.slice(0, room)] : prev;
+    });
     scheduleIn(particleTimersRef.current, () => {
       setParticles((prev) => prev.filter((p) => !ids.has(p.id)));
     }, 980);
@@ -191,40 +197,52 @@ export function usePetLivingFx(opts: {
   }, [character, scheduleIn, scheduleOne, spawnBurst]);
 
   const onPointerMove = useCallback((e: PointerEvent) => {
-    const el = specimenRef.current;
-    if (!el || reducedMotionPreferred()) return;
-    const r = el.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return;
-    const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-    const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-    el.style.setProperty('--pet-lx', `${(nx * 3.5).toFixed(2)}px`);
-    el.style.setProperty('--pet-ly', `${(ny * 2.5).toFixed(2)}px`);
-    el.style.setProperty('--pet-rot', `${(nx * 3.0).toFixed(2)}deg`);
-    // Continuous hover head-patting / rubbing in upper 58% of specimen
-    const rt = rubTrackRef.current;
-    const now = Date.now();
-    if (ny <= 0.16 && mood !== 'sleep') {
-      if (now - rt.windowAt > 950) { rt.reversals = 0; rt.stroke = 0; rt.windowAt = now; rt.lastDir = 0; rt.lastNx = nx; }
-      const dx = nx - rt.lastNx;
-      rt.lastNx = nx;
-      if (Math.abs(dx) >= 0.045) {
-        const dir = dx > 0 ? 1 : -1;
-        rt.stroke += Math.abs(dx);
-        if (rt.lastDir !== 0 && dir !== rt.lastDir) rt.reversals += 1;
-        rt.lastDir = dir;
-        if (rt.reversals >= 2 || rt.stroke >= 1.15) {
-          setRubbing(true);
-          if (rubClearRef.current) clearTimeout(rubClearRef.current);
-          rubClearRef.current = setTimeout(() => { rubClearRef.current = null; setRubbing(false); }, 820);
-          (rubClearRef.current as unknown as { unref?: () => void }).unref?.();
-          if (now - rt.lastBurstAt >= 420) { rt.lastBurstAt = now; spawnBurst(2, character, character === 'joi'); }
-          if (now - rt.lastQuipAt >= 1900) { rt.lastQuipAt = now; onRubRef.current?.(); }
+    if (!specimenRef.current || reducedMotionPreferred()) return;
+    pendingMoveRef.current = { x: e.clientX, y: e.clientY };
+    const applyMove = () => {
+      moveRafRef.current = null;
+      const pt = pendingMoveRef.current;
+      const el = specimenRef.current;
+      if (!pt || !el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const nx = Math.max(-1, Math.min(1, ((pt.x - r.left) / r.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((pt.y - r.top) / r.height) * 2 - 1));
+      el.style.setProperty('--pet-lx', `${(nx * 3.5).toFixed(2)}px`);
+      el.style.setProperty('--pet-ly', `${(ny * 2.5).toFixed(2)}px`);
+      el.style.setProperty('--pet-rot', `${(nx * 3.0).toFixed(2)}deg`);
+      const rt = rubTrackRef.current;
+      const now = Date.now();
+      if (ny <= 0.16 && mood !== 'sleep') {
+        if (now - rt.windowAt > 950) { rt.reversals = 0; rt.stroke = 0; rt.windowAt = now; rt.lastDir = 0; rt.lastNx = nx; }
+        const dx = nx - rt.lastNx;
+        rt.lastNx = nx;
+        if (Math.abs(dx) >= 0.045) {
+          const dir = dx > 0 ? 1 : -1;
+          rt.stroke += Math.abs(dx);
+          if (rt.lastDir !== 0 && dir !== rt.lastDir) rt.reversals += 1;
+          rt.lastDir = dir;
+          if (rt.reversals >= 2 || rt.stroke >= 1.15) {
+            setRubbing(true);
+            if (rubClearRef.current) clearTimeout(rubClearRef.current);
+            rubClearRef.current = setTimeout(() => { rubClearRef.current = null; setRubbing(false); }, 820);
+            (rubClearRef.current as unknown as { unref?: () => void }).unref?.();
+            if (now - rt.lastBurstAt >= 420) { rt.lastBurstAt = now; spawnBurst(2, character, character === 'joi'); }
+            if (now - rt.lastQuipAt >= 1900) { rt.lastQuipAt = now; onRubRef.current?.(); }
+          }
         }
       }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      if (moveRafRef.current === null) moveRafRef.current = requestAnimationFrame(applyMove);
+    } else {
+      applyMove();
     }
   }, [character, mood, spawnBurst, specimenRef]);
 
   const onPointerLeave = useCallback(() => {
+    if (moveRafRef.current !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(moveRafRef.current); moveRafRef.current = null; }
+    pendingMoveRef.current = null;
     const el = specimenRef.current;
     if (!el) return;
     el.style.removeProperty('--pet-lx');
@@ -250,29 +268,23 @@ export function usePetLivingFx(opts: {
     let cancelled = false;
     const queueNext = () => {
       if (cancelled) return;
-      const delay = 4800 + Math.floor(Math.random() * 4800);
+      const delay = 14000 + Math.floor(Math.random() * 10000);
       scheduleIn(curiosityTimersRef.current, () => {
         if (cancelled) return;
-        if (typeof document === 'undefined' || !document.hidden) {
+        if (typeof document !== 'undefined' && !document.hidden) {
           const roll = Math.random();
-          if (roll < 0.34) {
+          if (roll < 0.55) {
             setCuriosity('glance');
             scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 1200);
-          } else if (roll < 0.72) {
+          } else if (roll < 0.85) {
             setCuriosity('sparkle');
             spawnBurst(2, character, false);
             scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 950);
-          } else if (roll < 0.90) {
-            setCuriosity('hop');
-            spawnBurst(1, character, false);
-            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 760);
           } else {
-            setCuriosity('sparkle');
-            spawnBurst(4, character, true);
-            flashCameo(character, 1350);
+            setCuriosity('hop');
             const now = Date.now();
-            if (now - lastBeatAtRef.current >= 25_000) { lastBeatAtRef.current = now; onBeatRef.current?.(); }
-            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 1100);
+            if (now - lastBeatAtRef.current >= 32_000) { lastBeatAtRef.current = now; onBeatRef.current?.(); }
+            scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 760);
           }
         }
         queueNext();

@@ -57,12 +57,13 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   const lastMoodByConv = new Map<string, DesktopPetMood>(), lastToolByConv = new Map<string, string>();
   const doneEmittedForConv = new Set<string>(), mind = new PetMind(), bond = new PetBondLedger();
 
-  const awardBond = (char: DesktopPetCharacter, kind: PetBondEventKind, visible: boolean, isZh: boolean, emitLevelUp = true): void => {
+  const awardBond = (char: DesktopPetCharacter, kind: PetBondEventKind, visible: boolean, isZh: boolean, emitLevelUp = true): boolean => {
     const res = bond.record(char, kind);
     deps.onBondChanged?.();
-    if (!res.leveledUp) return;
+    if (!res.leveledUp) return false;
     if (emitLevelUp) sendMindEvent(visible, mind.onBondUp(char, isZh, res.level));
     schedule('coalesced');
+    return true;
   };
 
   const resolveLocaleAndVisible = (cfg: OasisConfig) => {
@@ -76,7 +77,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   const sendMindEvent = (visible: boolean, ev: PetMindEventOut | null, extra?: Record<string, unknown>): void => {
     if (!ev || !visible || !deps.audioBridge.isAvailable()) return;
-    void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: ev.quip, durationMs: ev.durationMs, ...extra }).catch(() => {});
+    void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: ev.quip, durationMs: ev.durationMs, ...(ev.passive ? { passive: true } : {}), ...extra }).catch(() => {});
   };
 
   const buildPayload = (overrideSession?: LiveSessionTrack | null) => {
@@ -175,9 +176,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         respawnRetries = 0;
         lastSentKey = null;
       } else if (reason === 'telemetry' && respawnRetries >= MAX_RESPAWN_RETRIES && !isChildRunning()) {
-        // Periodic 15s daemon heartbeat self-heals after transient sleep/wake without hot-looping on crashes
+        // Bounded 5-minute backoff self-heals after transient sleep/wake without hot-looping a failing binary
         const now = Date.now();
-        if (now - lastRespawnResetAt >= 15_000) {
+        if (now - lastRespawnResetAt >= 300_000) {
           lastRespawnResetAt = now;
           respawnRetries = 0;
           lastSentKey = null;
@@ -219,10 +220,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const delayMs = 500 * (2 ** respawnRetries);
       respawnRetries += 1;
       if (resyncTimer !== null) clearTimeout(resyncTimer);
-      resyncTimer = setTimeout(() => {
-        resyncTimer = null;
-        if (!closed && deps.settings.getConfig().desktopPet.enabled) flush();
-      }, delayMs);
+      resyncTimer = setTimeout(() => { resyncTimer = null; if (!closed && deps.settings.getConfig().desktopPet.enabled) flush(); }, delayMs);
       resyncTimer.unref?.();
     },
 
@@ -310,8 +308,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         if (pet.clickSound && !cfg.sensory.muted && cfg.sensory.volume > 0 && !mirrorBlocked) {
           deps.audioBridge.playNotes(buildPetChimeNotes(pet.character, d.motif ?? 'poke', Boolean(d.combo), cfg.sensory.volume), Math.min(0.45, cfg.sensory.volume), { allowWhenAudioDisabled: true });
         }
-        awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, !d.chimeOnly);
-        if (!d.chimeOnly) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone));
+        const leveledUp = awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, !d.chimeOnly);
+        if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone));
       }
     },
 

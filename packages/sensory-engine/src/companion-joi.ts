@@ -17,29 +17,24 @@ export function buildJoiPhotoLayers(ctx: VectorRenderCtx): { readonly back: Vect
   const lens = mi === 5 ? '#F87171' : mi === 3 ? '#FBBF24' : mi === 4 ? CY : magenta;
 
   const bd: SvgNode[] = [
-    grad(`${p}m`, 'h', [['0', '#334155'], ['.35', '#64748B'], ['.7', '#475569'], ['1', '#1E293B']]),
-    grad(`${p}t`, 'd', [['0', '#94A3B8'], ['1', '#334155']]),
+    grad(`${p}m`, 'v', [['0', dk ? '#475569' : '#64748B'], ['.5', dk ? '#1E293B' : '#334155'], ['1', '#0F172A']]),
+    grad(`${p}g`, 'r', [['0', lens, dk ? 0.30 : 0.16], ['1', lens, 0]]),
   ];
   const puck = W([
-    ...(dg ? [] : [sh(dk, 15.5)]),
-    P('M17.8,54.8v2.2a14.2,2 0 0 0 28.4,0v-2.2Z', U(`${p}m`), '#0F172A', 0.9),
-    E(32, 54.8, 14.2, 2.0, U(`${p}t`), '#0F172A', 0.8),
-    S('M21,53.8a11.4,1.3 0 0 1 22,0', '#E2E8F0', 0.6, 0.48),
-    E(32, 54.8, 6.0, 1.05, '#090D16', '#475569', 0.65),
-    S('M28.8,54.8h6.4', lens, 1.35, mi === 6 ? 0.65 : 0.96),
-    S('M40.6,56.5h0', led, 3.2, 0.28), S('M40.6,56.5h0', led, 1.6),
+    ...(dg ? [] : [sh(dk, 14.2)]),
+    E(32, 57.2, 17, 3.6, U(`${p}g`)),
+    P('M19,55.5a13,1.5 0 0 1 26,0v1.4a13,1.5 0 0 1-26,0Z', U(`${p}m`), '#E2E8F0', 0.45, 0.96),
+    E(32, 56.3, 7.6, 0.8, '#060A12', lens, 0.72, mi === 6 ? 0.55 : 0.92),
+    S('M28.4,56.3h7.2', '#F0F9FF', 0.65, mi === 6 ? 0.45 : 0.78),
+    S('M41.4,56.6h0', led, 1.8, 0.32), S('M41.4,56.6h0', led, 0.9),
   ]);
 
   if (mi === 6) {
-    bd.push(grad(`${p}g`, 'r', [['0', lens, 0.56], ['1', lens, 0]]));
-    return {
-      back: { d: bd, n: [puck, E(32, 52.2, 10, 1.5, U(`${p}g`)), S('M24,52.2h16', cyan, 1.2, 0.85), S('M27.5,49.6h9', magenta, 0.8, 0.5)] },
-      front: { n: [] },
-    };
+    return { back: { d: bd, n: [puck] }, front: { n: [] } };
   }
 
-  bd.push(grad(`${p}cn`, 'v', [['0', magenta, dk ? 0.30 : 0.16], ['.55', cyan, dk ? 0.14 : 0.08], ['1', magenta, 0]]));
-  const back: VectorScene = { d: bd, n: [puck, P('M26.5,54.2L15,43h34L37.5,54.2Z', U(`${p}cn`))] };
+  bd.push(grad(`${p}cn`, 'v', [['0', magenta, dk ? 0.24 : 0.14], ['.52', cyan, dk ? 0.11 : 0.06], ['1', magenta, 0]]));
+  const back: VectorScene = { d: bd, n: [puck, P('M24.5,55.6L16.5,44.5h31L39.5,55.6Z', U(`${p}cn`))] };
 
   const fd: SvgNode[] = [grad(`${p}sl`, 'h', [['0', dk ? '#93C5FD' : CW, 0], ['.25', dk ? '#BAE6FD' : magenta, dk ? 0.22 : 0.14], ['.75', dk ? '#F9A8D4' : cyan, dk ? 0.22 : 0.14], ['1', dk ? '#F9A8D4' : CW, 0]])];
   const fn: SvgNode[] = [S(BASE_SCANS, U(`${p}sl`), 0.5)];

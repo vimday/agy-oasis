@@ -167,7 +167,7 @@ struct DesktopPetState: Equatable {
     static func isStyleValid(_ style: String, for character: String) -> Bool {
         if style == "auto" { return true }
         switch character {
-        case "joi":   return ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch"].contains(style)
+        case "joi":   return ["billboard", "cyber", "rain", "noir", "coat", "sync", "glitch"].contains(style)
         case "whale": return ["sailor", "hoodie", "r1", "plush"].contains(style)
         case "rocky": return ["basalt", "xenonite", "eva"].contains(style)
         case "tars":  return ["tars", "case", "endurance"].contains(style)
@@ -177,16 +177,17 @@ struct DesktopPetState: Equatable {
 
     static func resolvePoseKey(character: String, mood: String, style: String, altFrame: Bool) -> String {
         if character == "joi" {
-            if mood == "sleep" { return "" }
+            if mood == "sleep" { return "billboard" }
             if mood == "error" { return "error" }
-            if ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch"].contains(style) {
+            if style == "domestic" { return "sync" }
+            if ["billboard", "cyber", "rain", "noir", "coat", "sync", "glitch"].contains(style) {
                 return style == "glitch" ? "error" : style
             }
             switch mood {
             case "working": return "rain"
             case "waiting": return "coat"
             case "reading": return "noir"
-            case "happy":   return "domestic"
+            case "happy":   return "sync"
             default:        return "billboard"
             }
         }
@@ -260,11 +261,12 @@ struct DesktopPetState: Equatable {
 }
 
 struct DesktopPetEvent {
-    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech" | "stroll" | "chase" | "trick" | "spin" | "treat" | "dance"
+    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech" | "stroll" | "chase" | "trick" | "spin" | "treat" | "dance" | "chat"
     let label: String?
     let quip: String?
     let durationMs: Int
     let humorPct: Int?
+    let passive: Bool
 
     static func parse(_ obj: [String: Any]) -> DesktopPetEvent {
         let kind = (obj["kind"] as? String)?.lowercased() ?? "poke"
@@ -277,7 +279,8 @@ struct DesktopPetEvent {
             rawDur = 2500
         }
         let humorPct = DesktopPetState.parseFiniteDouble(obj["humorPct"]).map { Int(max(0.0, min(100.0, $0)).rounded()) }
-        return DesktopPetEvent(kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct)
+        let passive = (obj["passive"] as? Bool) == true
+        return DesktopPetEvent(kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct, passive: passive)
     }
 }
 
@@ -370,7 +373,6 @@ extension OasisDesktopPetPanel {
                 ("cyber", zh ? "棱镜幻梦 (霓虹赛博)" : "Cyber Neon"),
                 ("rain", zh ? "雨夜透明黄雨衣" : "Clear PVC Raincoat"),
                 ("noir", zh ? "暗夜黑发旗袍" : "Noir Cheongsam"),
-                ("domestic", zh ? "1950s 暖金复古" : "1950s Housewife"),
                 ("coat", zh ? "黑衣风衣 (旋翼车)" : "Spinner Black Coat"),
                 ("sync", zh ? "霓虹同频 (Bibi 酒吧)" : "Bibi's Hologram Sync"),
                 ("glitch", zh ? "信号裂隙 (冻结)" : "Emanator Freeze"),
@@ -470,7 +472,7 @@ extension OasisDesktopPetPanel {
             ("signature_trick", PetTrickQuips.signatureMenuTitle(character: state.character, zh: zh)),
             ("dance", zh ? "四拍欢庆舞 ♪" : "Celebration Dance ♪"),
             ("toss_treat", zh ? "投喂零食 / 白米饭 / 棱镜" : "Toss Treat / Rice / Prism"),
-            ("spin_flourish", zh ? "开心转圈圈 (360°)" : "Spin Flourish (360°)"),
+            ("spin_flourish", zh ? "元气轻跃 ✦" : "Playful Flourish ✦"),
             ("stroll", zh ? "桌面漫步巡逻 🐾" : "Desktop Stroll 🐾"),
             ("chase", zh ? "追逐鼠标光标 🎯" : "Playful Cursor Chase 🎯"),
             ("hologram_morph", zh ? "随机变装秀" : "Surprise Morph Show"),
@@ -501,6 +503,14 @@ extension OasisDesktopPetPanel {
         }
         snapItem.submenu = snapSub
         menu.addItem(snapItem)
+
+        let peekItem = NSMenuItem(
+            title: zh ? (isEdgeTucked ? "从边缘出来" : "靠边探头 (Peek-a-Boo)") : (isEdgeTucked ? "Step Out from Edge" : "Peek at Screen Edge"),
+            action: #selector(menuToggleEdgePeek(_:)),
+            keyEquivalent: ""
+        )
+        peekItem.target = self; peekItem.state = isEdgeTucked ? .on : .off
+        menu.addItem(peekItem)
 
         let bubbleItem = NSMenuItem(title: zh ? "状态气泡" : "Speech Bubbles", action: #selector(menuToggleSpeechBubble(_:)), keyEquivalent: "")
         bubbleItem.target = self; bubbleItem.state = state.showSpeechBubble ? .on : .off
@@ -533,9 +543,14 @@ extension OasisDesktopPetPanel {
         return menu
     }
 
+    @objc private func menuToggleEdgePeek(_ sender: NSMenuItem) {
+        toggleEdgePeekMode()
+    }
+
     @objc private func menuSelectAnchor(_ sender: NSMenuItem) {
         guard let anc = sender.representedObject as? String, ["bottomRight", "bottomLeft", "topRight"].contains(anc) else { return }
-        let next = syncLockedState { $0.anchor = anc; $0.x = nil; $0.y = nil }
+        clearEdgeTuck()
+        let next = syncLockedState({ $0.anchor = anc; $0.x = nil; $0.y = nil }, fields: ["anchor", "x", "y"])
         applyOnMain(next)
         emitPetAction(["action": "setAnchor", "anchor": anc])
     }
@@ -543,21 +558,21 @@ extension OasisDesktopPetPanel {
     @objc private func menuToggleSpeechBubble(_ sender: NSMenuItem) {
         let show = !state.showSpeechBubble
         if !show { activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem() }
-        let next = syncLockedState { $0.showSpeechBubble = show }
+        let next = syncLockedState({ $0.showSpeechBubble = show }, fields: ["showSpeechBubble"])
         applyOnMain(next)
         emitPetAction(["action": "setShowSpeechBubble", "showSpeechBubble": show])
     }
 
     @objc private func menuToggleMarketTicker(_ sender: NSMenuItem) {
         let show = !state.showMarketTicker
-        let next = syncLockedState { $0.showMarketTicker = show }
+        let next = syncLockedState({ $0.showMarketTicker = show }, fields: ["showMarketTicker"])
         applyOnMain(next)
         emitPetAction(["action": "setShowMarketTicker", "showMarketTicker": show])
     }
 
     @objc private func menuToggleMarketPriceOnly(_ sender: NSMenuItem) {
         let only = !state.marketPriceOnly
-        let next = syncLockedState { $0.marketPriceOnly = only }
+        let next = syncLockedState({ $0.marketPriceOnly = only }, fields: ["marketPriceOnly"])
         applyOnMain(next)
         emitPetAction(["action": "setMarketPriceOnly", "marketPriceOnly": only])
     }
@@ -565,22 +580,22 @@ extension OasisDesktopPetPanel {
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) else { return }
         activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
-        let next = syncLockedState {
+        let next = syncLockedState({
             $0.character = id
             if !DesktopPetState.isStyleValid($0.style, for: id) { $0.style = "auto" }
-        }
+        }, fields: ["character", "style"])
         applyOnMain(next)
         emitPetAction(["action": "setCharacter", "character": id])
     }
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
-              ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch",
+              ["auto", "billboard", "cyber", "rain", "noir", "coat", "sync", "glitch",
                "royal", "knight", "holiday", "duo",
                "sailor", "hoodie", "r1", "plush",
                "basalt", "xenonite", "eva",
                "tars", "case", "endurance"].contains(st) else { return }
-        let next = syncLockedState { $0.style = st }
+        let next = syncLockedState({ $0.style = st }, fields: ["style"])
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])
     }
@@ -593,14 +608,14 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectSize(_ sender: NSMenuItem) {
         guard let sz = sender.representedObject as? String, ["sm", "md", "lg", "xl"].contains(sz) else { return }
-        let next = syncLockedState { $0.size = sz }
+        let next = syncLockedState({ $0.size = sz }, fields: ["size"])
         applyOnMain(next)
         emitPetAction(["action": "setSize", "size": sz])
     }
 
     @objc private func menuToggleAlwaysOnTop(_ sender: NSMenuItem) {
         let top = !state.alwaysOnTop
-        let next = syncLockedState { $0.alwaysOnTop = top }
+        let next = syncLockedState({ $0.alwaysOnTop = top }, fields: ["alwaysOnTop"])
         applyOnMain(next)
         emitPetAction(["action": "setAlwaysOnTop", "alwaysOnTop": top])
     }

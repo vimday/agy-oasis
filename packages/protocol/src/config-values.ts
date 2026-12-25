@@ -197,7 +197,7 @@ export const DESKTOP_PET_CHARACTERS = ['pup', 'golden', 'whale', 'rocky', 'joi',
 export type DesktopPetCharacter = (typeof DESKTOP_PET_CHARACTERS)[number];
 
 export const DESKTOP_PET_STYLES = [
-  'auto', 'billboard', 'cyber', 'rain', 'noir', 'domestic', 'coat', 'sync', 'glitch',
+  'auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch',
   'royal', 'knight', 'holiday', 'duo',
   'sailor', 'hoodie', 'r1', 'plush',
   'basalt', 'xenonite', 'eva',
@@ -216,7 +216,7 @@ export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<DesktopPetCharacte
   golden: ['auto', 'royal', 'knight', 'holiday', 'duo'],
   whale: ['auto', 'sailor', 'hoodie', 'r1', 'plush'],
   rocky: ['auto', 'basalt', 'xenonite', 'eva'],
-  joi: ['auto', 'billboard', 'cyber', 'rain', 'noir', 'domestic', 'coat', 'sync', 'glitch'],
+  joi: ['auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch'],
   tars: ['auto', 'tars', 'case', 'endurance'],
 };
 
