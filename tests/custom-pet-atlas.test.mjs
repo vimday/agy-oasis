@@ -351,6 +351,7 @@ describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades'
     const restoreDom = installDocument();
     const studio = await loadStudio();
     const snap = studio.createDefaultSnapshot();
+    snap.desktopPetAvailable = true;
     snap.desktopPet = { ...snap.desktopPet, enabled: true, character: 'custom:boba-pup' };
     snap.desktopPetCustom = [{
       id: 'boba-pup', characterId: 'custom:boba-pup', name: 'Boba Pup', sourceFormat: 'confirmo-8x7',
