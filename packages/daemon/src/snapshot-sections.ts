@@ -89,6 +89,10 @@ export function buildSnapshotQuota(
   telemetryEnabled: boolean,
   quotaSnap: QuotaSnapshot | null,
 ): StudioSnapshot['quota'] {
+  const pickBurn = (b?: { burnPctPerHour?: number | null; etaMinutes?: number | null; willLastUntilReset?: boolean | null } | null) =>
+    typeof b?.burnPctPerHour === 'number' && Number.isFinite(b.burnPctPerHour)
+      ? { burnPctPerHour: b.burnPctPerHour, etaMinutes: b.etaMinutes ?? null, willLastUntilReset: b.willLastUntilReset !== false }
+      : null;
   return {
     accountLabel:
       (telemetryEnabled && cfg.accounts.activeAccountId) ||
@@ -98,6 +102,8 @@ export function buildSnapshotQuota(
     fiveHourRemaining: quotaSnap?.primary5h?.remainingFraction ?? null,
     sevenDayRemaining: quotaSnap?.primary7d?.remainingFraction ?? null,
     sevenDayPaceExpected: quotaSnap?.primary7d?.paceExpectedFraction ?? null,
+    fiveHourBurn: pickBurn(quotaSnap?.primary5h),
+    sevenDayBurn: pickBurn(quotaSnap?.primary7d),
     buckets:
       quotaSnap?.groups.flatMap((g) =>
         g.buckets.map((b) => ({
@@ -106,6 +112,7 @@ export function buildSnapshotQuota(
           window: b.window === 'weekly' ? '7d' : b.window,
           remainingFraction: b.remainingFraction,
           resetTime: b.resetTime ?? undefined,
+          ...(typeof b.burnPctPerHour === 'number' ? { burnPctPerHour: b.burnPctPerHour, etaMinutes: b.etaMinutes ?? null, willLastUntilReset: b.willLastUntilReset ?? null } : {}),
         })),
       ) ?? [],
     updatedAt: quotaSnap?.source === 'unavailable' ? 0 : quotaSnap?.fetchedAt ?? 0,

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
-  DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema,
+  DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, DesktopPetTemperamentSchema,
   formatMarketDeltaPct, isBuiltinDesktopPetCharacter, marketDisplayLabel,
   type BuiltinDesktopPetCharacter, type DesktopPetCharacter, type MarketQuote, type OasisConfig, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
@@ -45,12 +45,13 @@ export const PetActionEventSchema = z.object({
   action: z.enum([
     'setCharacter', 'setStyle', 'setSize', 'setAnchor', 'setAlwaysOnTop',
     'setShowSpeechBubble', 'setShowMarketTicker', 'setMarketPriceOnly',
-    'setAutonomousRoam', 'setSmartPresence', 'moved', 'hide', 'poke', 'focusHost',
+    'setAutonomousRoam', 'setSmartPresence', 'setTemperament', 'moved', 'hide', 'poke', 'focusHost',
   ]),
   character: DesktopPetCharacterSchema.optional(),
   style: DesktopPetStyleSchema.optional(),
   size: DesktopPetSizeSchema.optional(),
   anchor: DesktopPetAnchorSchema.optional(),
+  temperament: DesktopPetTemperamentSchema.optional(),
   alwaysOnTop: z.boolean().optional(),
   showSpeechBubble: z.boolean().optional(),
   showMarketTicker: z.boolean().optional(),
@@ -262,6 +263,7 @@ export function parsePetConfigActionPatch(d: z.infer<typeof PetActionEventSchema
   if (d.action === 'setMarketPriceOnly') { const r = z.boolean().safeParse(d.marketPriceOnly ?? d.value); return r.success ? { marketPriceOnly: r.data } : null; }
   if (d.action === 'setAutonomousRoam') { const r = z.boolean().safeParse(d.autonomousRoam ?? d.value); return r.success ? { autonomousRoam: r.data } : null; }
   if (d.action === 'setSmartPresence') { const r = z.boolean().safeParse(d.smartPresence ?? d.value); return r.success ? { smartPresence: r.data } : null; }
+  if (d.action === 'setTemperament') { const r = DesktopPetTemperamentSchema.safeParse(d.temperament ?? d.value); return r.success ? { temperament: r.data } : null; }
   if (d.action === 'moved') { const r = MovedCoordsSchema.safeParse({ x: d.x, y: d.y }); return r.success ? { anchor: 'custom', x: Math.round(r.data.x), y: Math.round(r.data.y) } : null; }
   if (d.action === 'hide') return { enabled: false };
   return null;

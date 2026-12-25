@@ -11,6 +11,7 @@ import {
 } from './desktop-pet-helpers.js';
 import type { HookIngestEvent, HookReceiver, LiveSessionTrack } from './hook-receiver.js';
 import { loadCustomPetQuips } from './pet-assets.js';
+import { formatPetActionSummary } from './pet-action-summary.js';
 import { PetBondLedger, type PetBondEventKind, type PetBondStorage, type PetBondSummary } from './pet-bond.js';
 import { GitBranchCache, PetMind, type PetMindEventOut, type PetQuipContext } from './pet-mind.js';
 import { classifyPetMarketRegime, formatPetMarketItems } from './pet-quip-spontaneous.js';
@@ -133,7 +134,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         visible: true, mirrored, autoHideOnMirror: pet.autoHideOnMirror,
         character: pet.character, style: pet.style, size: pet.size, alwaysOnTop: pet.alwaysOnTop,
         showSpeechBubble: pet.showSpeechBubble, showMarketTicker: pet.showMarketTicker,
-        marketPriceOnly: pet.marketPriceOnly, autonomousRoam: pet.autonomousRoam, smartPresence: pet.smartPresence,
+        marketPriceOnly: pet.marketPriceOnly, autonomousRoam: pet.autonomousRoam, smartPresence: pet.smartPresence, temperament: pet.temperament,
         zenMode: cfg.scene === 'zen', marketItems, anchor: pet.anchor,
         satellites: buildPetSatellites({ liveSessions, externalWorkers: deps.getExternalWorkers?.() ?? [], primaryConversationId: activeSession?.conversationId ?? null, isSubagent: (id) => Boolean(deps.aggregator?.isSubagent(id)) }),
         x: pet.x !== null && Number.isFinite(pet.x) ? Math.round(pet.x) : null,
@@ -209,7 +210,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         ? Math.round(deps.focusChronometer?.getJournalStats()?.activeMinutes ?? 0) : 0;
       const mktInfo = pet.showMarketTicker ? classifyPetMarketRegime(deps.getMarketSnapshot?.()?.items) : null;
       const ev = mind.onTelemetryTick({
-        character: pet.character, isZh, scene: cfg.scene, visible,
+        character: pet.character, temperament: pet.temperament, isZh, scene: cfg.scene, visible,
         conversationId: activeSession?.conversationId ?? null,
         mood, tps, ctxPct, quota5hRemaining: deps.getQuotaRemaining5h?.() ?? null,
         activeSubagents, todayFocusMinutes, dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes,
@@ -234,21 +235,12 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
     onHookEvent(record): void {
       if (closed || !record) return;
-      const { envelope, session } = record;
-      const cfg = deps.settings.getConfig();
-      const isSub = Boolean(deps.aggregator?.isSubagent(session.conversationId));
-      if (isSub) {
-        const live = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
-        const hasActivePrimary = live.some((s) => !deps.aggregator?.isSubagent(s.conversationId) && isSessionActive(s.orbMode));
-        if (hasActivePrimary) return;
-      }
-
+      const { envelope, session } = record, cfg = deps.settings.getConfig(), convId = session.conversationId;
+      const isSub = Boolean(deps.aggregator?.isSubagent(convId));
+      if (isSub && (cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : []).some((s) => !deps.aggregator?.isSubagent(s.conversationId) && isSessionActive(s.orbMode))) return;
       schedule('immediate', isSub ? undefined : session);
-      const convId = session.conversationId;
-      const nextMood = resolveDesktopPetMood(session.orbMode, session.updatedAt);
-      const prevMood = lastMoodByConv.get(convId) ?? 'idle';
+      const nextMood = resolveDesktopPetMood(session.orbMode, session.updatedAt), prevMood = lastMoodByConv.get(convId) ?? 'idle';
       touchMap(lastMoodByConv, convId, nextMood);
-
       const { pet, visible, isZh, locale, localizeQuip } = resolveLocaleAndVisible(cfg);
       if (envelope.hookEventName !== 'Stop') doneEmittedForConv.delete(convId);
       const rawTool = (envelope.toolCall?.name ?? envelope.toolName ?? session.lastToolName ?? '').trim();
@@ -256,19 +248,18 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const canceledStop = Boolean(termReason && CANCEL_STOP_RE.test(termReason));
       const isDoneStop = envelope.hookEventName === 'Stop' && !canceledStop && nextMood !== 'error' && nextMood !== 'waiting' && nextMood !== 'idle' && !doneEmittedForConv.has(convId);
       const { tps } = readRoundedMetrics(cfg, session, deps.aggregator);
-
       const mindEv = mind.onHook({
-        character: pet.character, isZh, scene: cfg.scene, conversationId: convId,
+        character: pet.character, temperament: pet.temperament, isZh, scene: cfg.scene, conversationId: convId,
         hookEventName: envelope.hookEventName, prevMood, nextMood, toolName: rawTool, isDoneStop, tps,
         humorPct: bond.getHumorPct(), context: buildQuipContext(cfg, locale, tps), customQuips: customQuipsFor(pet.character),
       });
+      const sessionTitle = deps.aggregator?.toConversationMetricsList().find((m) => m.conversationId === convId)?.title;
       const sendEvent = (eventPayload: Record<string, unknown>, foley?: PetFoleyKind): void => {
         if (!visible || !deps.audioBridge.isAvailable()) return;
         playMicroFoley(cfg, deps.audioBridge.isScreenMirrored(), foley);
         const out = typeof eventPayload.quip === 'string' ? { ...eventPayload, quip: localizeQuip(eventPayload.quip) } : eventPayload;
         void deps.audioBridge.sendPetEvent(out).catch(() => {});
       };
-
       if (envelope.hookEventName === 'PreToolUse') {
         if (rawTool && rawTool !== (lastToolByConv.get(convId) ?? '')) {
           touchMap(lastToolByConv, convId, rawTool);
@@ -277,19 +268,21 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         return;
       }
       if (nextMood === 'error' && prevMood !== 'error') {
-        sendEvent({ kind: 'error', label: (session.lastError || 'Error').slice(0, 64), durationMs: mindEv?.durationMs ?? 2800, urgent: true, ...mindExtra(mindEv), ...(mindEv?.quip ? { quip: mindEv.quip } : {}) }, mindEv?.foley ?? 'error');
+        const quip = formatPetActionSummary({ kind: 'error', isZh, toolName: rawTool, errorText: session.lastError, sessionTitle });
+        sendEvent({ kind: 'error', label: (session.lastError || 'Error').slice(0, 64), durationMs: Math.max(3600, mindEv?.durationMs ?? 3600), urgent: true, conversationId: convId, ...mindExtra(mindEv), quip }, mindEv?.foley ?? 'error');
         return;
       }
       if (nextMood === 'waiting' && prevMood !== 'waiting') {
-        sendEvent({ kind: 'waiting', durationMs: mindEv?.durationMs ?? 2800, urgent: true, ...mindExtra(mindEv), ...(mindEv?.quip ? { quip: mindEv.quip } : {}) }, mindEv?.foley ?? 'waiting');
+        const quip = formatPetActionSummary({ kind: 'waiting', isZh, toolName: rawTool, sessionTitle });
+        sendEvent({ kind: 'waiting', durationMs: Math.max(4200, mindEv?.durationMs ?? 4200), urgent: true, conversationId: convId, ...mindExtra(mindEv), quip }, mindEv?.foley ?? 'waiting');
         return;
       }
       if ((nextMood === 'happy' && prevMood !== 'happy') || isDoneStop) {
-        touchSet(doneEmittedForConv, convId);
-        lastToolByConv.delete(convId);
-        const evKind = mindEv?.kind === 'dance' ? 'dance' : 'done';
+        touchSet(doneEmittedForConv, convId); lastToolByConv.delete(convId);
         awardBond(pet.character, mindEv?.category === 'streak' ? 'streak' : mindEv?.category === 'errorRecovery' ? 'errorRecovery' : 'taskDone', visible, isZh, false);
-        sendEvent({ kind: evKind, durationMs: mindEv?.durationMs ?? 2600, ...mindExtra(mindEv), ...(mindEv?.quip ? { quip: mindEv.quip } : {}) }, mindEv?.foley);
+        const longDone = (mindEv?.taskDurationSec ?? 0) >= 12;
+        const quip = longDone ? formatPetActionSummary({ kind: 'done', isZh, toolName: rawTool, sessionTitle, taskDurationSec: mindEv?.taskDurationSec }) : mindEv?.quip;
+        sendEvent({ kind: mindEv?.kind === 'dance' ? 'dance' : 'done', durationMs: longDone ? 4200 : (mindEv?.durationMs ?? 2600), conversationId: convId, ...(longDone ? { urgent: true } : {}), ...mindExtra(mindEv), ...(quip ? { quip } : {}) }, mindEv?.foley);
         return;
       }
       if (mindEv) sendMindEvent(visible, mindEv);

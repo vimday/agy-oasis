@@ -1,4 +1,4 @@
-import type { DesktopPetCharacter, OasisPetQuips, ScenePreset } from '@agy-oasis/protocol';
+import type { DesktopPetCharacter, DesktopPetTemperament, OasisPetQuips, ScenePreset } from '@agy-oasis/protocol';
 import type { DesktopPetMood, PetClickZone, PetFoleyKind } from './desktop-pet-helpers.js';
 import {
   FlowCadenceTracker, GitBranchCache, QuipShuffleBag, TOOL_CATEGORY, cameoStyleFor, classifyToolFamily,
@@ -38,6 +38,7 @@ export interface PetMindTelemetryInput {
   readonly todayFocusMinutes: number;
   readonly dailyGoalMinutes: number;
   readonly humorPct?: number;
+  readonly temperament?: DesktopPetTemperament;
   readonly marketRegime?: 'marketUp' | 'marketDown' | 'marketCalm' | null;
   readonly marketBigMoveKey?: string | null;
   readonly context?: PetQuipContext;
@@ -56,6 +57,7 @@ export interface PetMindHookInput {
   readonly isDoneStop: boolean;
   readonly tps: number | null;
   readonly humorPct?: number;
+  readonly temperament?: DesktopPetTemperament;
   readonly context?: PetQuipContext;
   readonly customQuips?: OasisPetQuips;
 }
@@ -191,7 +193,7 @@ export class PetMind {
     // 4. Wake from >= 10m idle, morning greeting, or PreInvocation Enter-hop
     const isWakeHook = hookEventName === 'SessionStart' || hookEventName === 'PreInvocation' || hookEventName === 'PreToolUse';
     const invSample = hookEventName === 'PreInvocation' ? this.cadence.record(nowMs) : null;
-    if (isWakeHook && !isZen) {
+    if (isWakeHook && !isZen && input.temperament !== 'quiet') {
       const hr = new Date(nowMs).getHours(), today = localDateKey(nowMs);
       if (hr >= 5 && hr <= 10 && this.lastMorningDate !== today) {
         this.lastMorningDate = today; this.idleSinceMs = null;
@@ -227,8 +229,8 @@ export class PetMind {
       return null;
     }
 
-    // 6. Contextual tool family banter & Flow Cadence resonance
-    if (!isZen && hookEventName === 'PreToolUse' && toolName.trim()) {
+    // 6. Contextual tool family banter & Flow Cadence resonance (quiet temperament suppresses passive banter)
+    if (!isZen && input.temperament !== 'quiet' && hookEventName === 'PreToolUse' && toolName.trim()) {
       const flow = this.cadence.record(nowMs);
       this.toolBurstTimes = this.toolBurstTimes.filter((t) => nowMs - t <= 12_000);
       this.toolBurstTimes.push(nowMs);
@@ -295,19 +297,21 @@ export class PetMind {
       }
     }
 
+    if (input.temperament === 'quiet') return null;
+
     if (input.marketRegime && input.marketBigMoveKey && nowMs - this.lastSpeechAt >= 45_000 && this.canFire(`mkt:${input.marketBigMoveKey}`, 600_000, nowMs)) {
       return emitT(input.marketRegime, 'speech', 5000, `mkt:${input.marketBigMoveKey}`, 600_000, undefined, true);
     }
 
     if (input.mood === 'idle' || input.mood === 'working' || input.mood === 'reading') {
-      const idle = input.mood === 'idle';
-      if (this.nextSpontaneousAt === 0) this.nextSpontaneousAt = nowMs + 28_000 + Math.floor(this.rng() * 14_000);
-      const hookQuietOk = nowMs - this.lastHookSpeechAt >= (idle ? 18_000 : 28_000);
-      const speechQuietOk = nowMs - this.lastSpeechAt >= (idle ? 30_000 : 42_000);
+      const idle = input.mood === 'idle', paceMul = input.temperament === 'playful' ? 0.72 : 1.0;
+      if (this.nextSpontaneousAt === 0) this.nextSpontaneousAt = nowMs + Math.round((28_000 + Math.floor(this.rng() * 14_000)) * paceMul);
+      const hookQuietOk = nowMs - this.lastHookSpeechAt >= Math.round((idle ? 18_000 : 28_000) * paceMul);
+      const speechQuietOk = nowMs - this.lastSpeechAt >= Math.round((idle ? 30_000 : 42_000) * paceMul);
       if (nowMs >= this.nextSpontaneousAt && hookQuietOk && speechQuietOk) {
         const useMkt = Boolean(input.marketRegime && this.canFire('marketQuip', 240_000, nowMs) && this.rng() < 0.32);
         const cat: PetQuipCategory = useMkt ? input.marketRegime! : 'spontaneous';
-        this.nextSpontaneousAt = nowMs + (idle ? 55_000 + Math.floor(this.rng() * 40_000) : 75_000 + Math.floor(this.rng() * 45_000));
+        this.nextSpontaneousAt = nowMs + Math.round((idle ? 55_000 + Math.floor(this.rng() * 40_000) : 75_000 + Math.floor(this.rng() * 45_000)) * paceMul);
         return emitT(cat, 'speech', 4800, useMkt ? 'marketQuip' : 'spontaneous', useMkt ? 240_000 : 45_000, undefined, true);
       }
     }

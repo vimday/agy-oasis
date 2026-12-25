@@ -32,7 +32,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
     ? '⌥⇧M'
     : 'Alt+Shift+M';
   const isDark = typeof ctx.isDark === 'function' ? ctx.isDark() : Boolean(state.isDark);
-  const open = (page: 'live' | 'stats' | 'atelier' | 'stage') => {
+  const open = (page: 'live' | 'stats' | 'atelier' | 'stage' | 'proxy') => {
     onClose();
     ctx.openNativePage(page);
   };
@@ -64,7 +64,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
 
       <ScenePicker scene={scene} t={t} isDark={isDark} actual={adjusted ? sound : undefined} suppressed={suppressed}
         onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
-      <ScenePopoverQuick state={state} ctx={ctx} />
+      <ScenePopoverQuick state={state} ctx={ctx} onOpenPage={open} />
       {telemetry.enabled
         ? <ScenePopoverTelemetry state={state} ctx={ctx} nowMs={nowMs} refreshing={refreshing} onRefreshQuota={onRefreshQuota} />
         : <div class="oasis-tel-meta">{t('oasis.studio.telemetryOff')}</div>}

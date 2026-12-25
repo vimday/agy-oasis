@@ -89,6 +89,7 @@ final class OasisDesktopPetPanel: NSObject {
     private var pokeStreak = 0
     private var comboActive = false
     var activeQuip: String? = nil
+    var activeBubbleConversationId: String? = nil
     var burstMoodOverride: String? = nil
     var quipCounter = 0
     private var lastRenderedChar = ""
@@ -128,6 +129,7 @@ final class OasisDesktopPetPanel: NSObject {
         if guarded("marketPriceOnly") { next.marketPriceOnly = ov.marketPriceOnly }
         if guarded("autonomousRoam") { next.autonomousRoam = ov.autonomousRoam }
         if guarded("smartPresence") { next.smartPresence = ov.smartPresence }
+        if guarded("temperament") { next.temperament = ov.temperament }
         localOverrideDeadlines = localOverrideDeadlines.filter { $0.value > now }
 
         latestParsedState = next
@@ -204,7 +206,7 @@ final class OasisDesktopPetPanel: NSObject {
             let until = CFAbsoluteTimeGetCurrent() + 0.65
             localOverrideState = latestParsedState
             let targetFields = fields.isEmpty
-                ? ["visible", "character", "style", "size", "anchor", "x", "y", "alwaysOnTop", "showSpeechBubble", "showMarketTicker", "marketPriceOnly", "autonomousRoam", "smartPresence"]
+                ? ["visible", "character", "style", "size", "anchor", "x", "y", "alwaysOnTop", "showSpeechBubble", "showMarketTicker", "marketPriceOnly", "autonomousRoam", "smartPresence", "temperament"]
                 : fields
             for f in targetFields { localOverrideDeadlines[f] = until }
         } else {
@@ -251,6 +253,7 @@ final class OasisDesktopPetPanel: NSObject {
         pokeDuration = 0
         comboActive = false
         activeQuip = nil
+        activeBubbleConversationId = nil
         burstMoodOverride = nil
         lastRenderedChar = ""
         lastRenderedPoseKey = ""
@@ -273,6 +276,7 @@ final class OasisDesktopPetPanel: NSObject {
         state = resolved
         if !resolved.showSpeechBubble {
             activeQuip = nil
+            activeBubbleConversationId = nil
             bubbleUntil = 0
             cancelBubbleWorkItem()
         }
@@ -326,12 +330,14 @@ final class OasisDesktopPetPanel: NSObject {
         if prev.locale.lowercased() != resolved.locale.lowercased() {
             // Immediately clear stale-language speech bubble so companion matches Antigravity language on the same frame
             activeQuip = nil
+            activeBubbleConversationId = nil
             bubbleUntil = 0
             cancelBubbleWorkItem()
             speechEngine.clear()
         }
         if prev.character != resolved.character {
             activeQuip = nil
+            activeBubbleConversationId = nil
             bubbleUntil = 0
             cancelBubbleWorkItem()
             fxState.reset()
@@ -437,6 +443,7 @@ final class OasisDesktopPetPanel: NSObject {
         )
         if state.showSpeechBubble, let resolvedQuip, !resolvedQuip.isEmpty {
             activeQuip = resolvedQuip
+            activeBubbleConversationId = ev.conversationId
             bubbleUntil = max(bubbleUntil, now + durSec)
             speechEngine.begin(text: resolvedQuip, character: state.character, bubbleDurationSec: durSec, now: now)
         }
@@ -576,7 +583,8 @@ final class OasisDesktopPetPanel: NSObject {
             wantBreath: wantCalmBreathNow(now), suppressed: lifeSuppressed,
             externalImpulseX: Float(physPoseNow.angle * 0.25),
             wantTalkSprite: wantTalk,
-            warmth: physPoseNow.warmth
+            warmth: physPoseNow.warmth,
+            temperament: state.temperament
         )
         _ = actionMachine.advance(
             dt: dt,
@@ -598,7 +606,7 @@ final class OasisDesktopPetPanel: NSObject {
             burstUntil = 0; pokeDuration = 0; comboActive = false; burstMoodOverride = nil
         }
         if bubbleUntil > 0 && now >= bubbleUntil {
-            bubbleUntil = 0; activeQuip = nil
+            bubbleUntil = 0; activeQuip = nil; activeBubbleConversationId = nil
         }
         if morphUntil > 0 && now >= morphUntil {
             morphUntil = 0; morphFromPoseKey = nil
@@ -766,7 +774,8 @@ final class OasisDesktopPetPanel: NSObject {
         PetHaptics.perform(.alignment)
         activateHostApplication()
         var payload: [String: Any] = ["action": "focusHost"]
-        if let cid = state.conversationId, !cid.isEmpty { payload["conversationId"] = cid }
+        let targetCid = (activeQuip != nil ? activeBubbleConversationId : nil) ?? state.conversationId
+        if let cid = targetCid, !cid.isEmpty { payload["conversationId"] = cid }
         emitPetAction(payload)
         reconcileTimers()
     }

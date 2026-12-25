@@ -109,15 +109,18 @@ final class PetLifeState {
         dt: Double, now: CFAbsoluteTime, character: String, mood: String,
         isHovered: Bool, isProximityTracked: Bool, hoverX: Double, hoverY: Double,
         wantBreath: Bool, suppressed: Bool,
-        externalImpulseX: Float = 0, wantTalkSprite: Bool = false, warmth: Double = 0
+        externalImpulseX: Float = 0, wantTalkSprite: Bool = false, warmth: Double = 0,
+        temperament: String = "calm"
     ) -> PetLifePose {
         let fdt = Float(max(0.001, min(0.05, dt)))
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let tempScale: Double = temperament == "quiet" ? 0.45 : (temperament == "playful" ? 1.26 : 1.0)
+        let breathTarget: Float = temperament == "quiet" ? 0.56 : 1.0
 
         if wantBreath && !reduceMotion {
             lifePhase += dt
         }
-        breathEnvSpring.target = (wantBreath && mood != "sleep" && !suppressed && !reduceMotion) ? 1.0 : 0.0
+        breathEnvSpring.target = (wantBreath && mood != "sleep" && !suppressed && !reduceMotion) ? breathTarget : 0.0
         breathEnvSpring.step(dt: fdt)
 
         let trackGaze = (isHovered || isProximityTracked) && !suppressed && !reduceMotion
@@ -187,23 +190,24 @@ final class PetLifeState {
         let gy = Double(gazeYSpring.value)
 
         // Feed 2-stage Live2D pendulum springs (smaller, smoother peripheral sway)
-        let targetSway = Float(gx * 0.015 + sin(lifePhase * w * 0.45) * 0.0055 * Double(envF)) + externalImpulseX * 0.72
+        let targetSway = Float((gx * 0.015 + sin(lifePhase * w * 0.45) * 0.0055 * Double(envF)) * tempScale) + externalImpulseX * 0.72
         swaySpring.target = reduceMotion ? 0 : max(-0.06, min(0.06, targetSway))
         swaySpring.step(dt: fdt)
         lagSpring.target = swaySpring.value * 0.65
         lagSpring.step(dt: fdt)
 
         // Single-Owner Motion Arbitration: Metal rig owns organic chest breath; Life owns damped gaze lean + discrete gestures (zero double breathing!)
-        var dx: CGFloat = CGFloat(gx * 1.25)
-        var dy: CGFloat = CGFloat(gy * 0.65) - CGFloat(hoverLiftSpring.value * 0.65)
-        var angle: CGFloat = CGFloat(gx * 0.032)
+        let ts = CGFloat(tempScale)
+        var dx: CGFloat = CGFloat(gx * 1.25) * ts
+        var dy: CGFloat = CGFloat(gy * 0.65) * ts - CGFloat(hoverLiftSpring.value * 0.65) * ts
+        var angle: CGFloat = CGFloat(gx * 0.032) * ts
         var sx: CGFloat = 1.0
         var sy: CGFloat = 1.0
 
         var gProg: Double = 0
-        if gesture != .none, gestureDuration > 0, !suppressed, !reduceMotion {
+        if gesture != .none, gestureDuration > 0, !suppressed, !reduceMotion, temperament != "quiet" {
             gProg = max(0, min(1, (now - gestureStart) / gestureDuration))
-            let env = CGFloat(sin(gProg * .pi))
+            let env = CGFloat(sin(gProg * .pi)) * ts
             switch gesture {
             case .earPerk:
                 let dbl = CGFloat(sin(gProg * .pi * 2.0))
@@ -365,6 +369,7 @@ extension OasisDesktopPetPanel {
 
     func speakQuip(_ text: String, durationSec: Double, now: CFAbsoluteTime) {
         activeQuip = text
+        activeBubbleConversationId = nil
         bubbleUntil = max(bubbleUntil, now + durationSec)
         speechEngine.begin(text: text, character: state.character, bubbleDurationSec: durationSec, now: now)
     }
@@ -449,6 +454,7 @@ extension OasisDesktopPetPanel {
             if CFAbsoluteTimeGetCurrent() >= self.bubbleUntil {
                 self.bubbleUntil = 0
                 self.activeQuip = nil
+                self.activeBubbleConversationId = nil
                 if self.isEdgeTucked && !self.isHovered {
                     let now = CFAbsoluteTimeGetCurrent()
                     let curMood = self.effectiveMoodNow(now)
@@ -492,10 +498,13 @@ extension OasisDesktopPetPanel {
     }
 
     func scheduleIdleBeatWorkItem() {
-        guard idleBeatWorkItem == nil else { return }
+        guard idleBeatWorkItem == nil, state.temperament != "quiet" else { return }
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         // Calm, dignified in-place micro-beats (never unprompted window sliding!)
-        let delay = lowPower ? Double.random(in: 30.0...45.0) : Double.random(in: 22.0...38.0)
+        let delay: Double
+        if lowPower { delay = Double.random(in: 30.0...45.0) }
+        else if state.temperament == "playful" { delay = Double.random(in: 14.0...26.0) }
+        else { delay = Double.random(in: 22.0...38.0) }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.idleBeatWorkItem = nil
@@ -513,7 +522,7 @@ extension OasisDesktopPetPanel {
     private func fireIdleBeat() {
         let now = CFAbsoluteTimeGetCurrent()
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
-              state.mood == "idle", !isAutoSleeping, !isDraggingPanel else { return }
+              state.mood == "idle", !isAutoSleeping, !isDraggingPanel, state.temperament != "quiet" else { return }
         if !panel.occlusionState.contains(.visible) {
             scheduleIdleBeatWorkItem()
             return

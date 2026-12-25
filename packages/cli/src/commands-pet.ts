@@ -2,14 +2,17 @@ import {
   DESKTOP_PET_CHARACTERS,
   DESKTOP_PET_SIZES,
   DESKTOP_PET_STYLES,
+  DESKTOP_PET_TEMPERAMENTS,
   DesktopPetCharacterSchema,
   DesktopPetSizeSchema,
   DesktopPetStyleSchema,
+  DesktopPetTemperamentSchema,
   type DesktopPetAnchor,
   type DesktopPetCharacter,
   type DesktopPetConfig,
   type DesktopPetSize,
   type DesktopPetStyle,
+  type DesktopPetTemperament,
   type OasisConfigPatch,
   type SensoryConfig,
 } from '@agy-oasis/protocol';
@@ -26,6 +29,7 @@ interface ParsedPetArgs {
   extra: string[];
   size?: DesktopPetSize;
   style?: DesktopPetStyle;
+  temperament?: DesktopPetTemperament;
   anchor?: CliPetAnchor;
   custom: CustomPetCliFlags;
   error?: string;
@@ -47,6 +51,11 @@ function parsePetArgs(args: readonly string[]): ParsedPetArgs {
       const parsed = DesktopPetStyleSchema.safeParse(raw);
       if (!parsed.success) return { extra: [], custom: {}, error: `Invalid style "${raw}". Choose: ${DESKTOP_PET_STYLES.join(' | ')}` };
       out.style = parsed.data;
+    } else if (token === '--temperament' || token.startsWith('--temperament=')) {
+      const raw = token === '--temperament' ? (args[++i] ?? '') : token.slice('--temperament='.length);
+      const parsed = DesktopPetTemperamentSchema.safeParse(raw);
+      if (!parsed.success) return { extra: [], custom: {}, error: `Invalid temperament "${raw}". Choose: ${DESKTOP_PET_TEMPERAMENTS.join(' | ')}` };
+      out.temperament = parsed.data;
     } else if (token === '--anchor' || token.startsWith('--anchor=')) {
       const raw = token === '--anchor' ? (args[++i] ?? '') : token.slice('--anchor='.length);
       if (!isCliPetAnchor(raw)) {
@@ -117,6 +126,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
 
   const { target, extra } = parsed;
   let { size, style, anchor } = parsed;
+  const { temperament } = parsed;
   const inApp = flags.has('--in-app');
   const marketOn = flags.has('--market');
   const marketOff = flags.has('--no-market');
@@ -130,7 +140,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
   if (priceOnlyOn && priceOnlyOff) return emitError(io, flags, 'Cannot combine --price-only with --no-price-only.');
   if (roamOn && roamOff) return emitError(io, flags, 'Cannot combine --roam with --no-roam.');
   if (smartOn && smartOff) return emitError(io, flags, 'Cannot combine --smart-presence with --no-smart-presence.');
-  const hasMutationFlag = Boolean(size || style || anchor || inApp || marketOn || marketOff || priceOnlyOn || priceOnlyOff || roamOn || roamOff || smartOn || smartOff);
+  const hasMutationFlag = Boolean(size || style || temperament || anchor || inApp || marketOn || marketOff || priceOnlyOn || priceOnlyOff || roamOn || roamOff || smartOn || smartOff);
   const isMac = process.platform === 'darwin';
 
   if (target === 'import' || target === 'list' || target === 'remove') {
@@ -255,6 +265,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
 
     if (size) desktopPetPatch.size = size;
     if (style) desktopPetPatch.style = style;
+    if (temperament) desktopPetPatch.temperament = temperament;
     if (marketOn) desktopPetPatch.showMarketTicker = true;
     if (marketOff) desktopPetPatch.showMarketTicker = false;
     if (priceOnlyOn) desktopPetPatch.marketPriceOnly = true;

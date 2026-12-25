@@ -26,6 +26,7 @@ struct DesktopPetState: Equatable {
     var marketPriceOnly = false
     var autonomousRoam = false
     var smartPresence = false
+    var temperament = "calm"     // "quiet" | "calm" | "playful"
     var zenMode = false
     var marketItems: [DesktopPetMarketItem] = []
     var satellites: [DesktopPetSatellite] = []
@@ -78,6 +79,9 @@ struct DesktopPetState: Equatable {
         if let mpo = obj["marketPriceOnly"] as? Bool { s.marketPriceOnly = mpo }
         if let ar = obj["autonomousRoam"] as? Bool { s.autonomousRoam = ar }
         if let sp = obj["smartPresence"] as? Bool { s.smartPresence = sp }
+        if let tmp = (obj["temperament"] as? String)?.lowercased(), ["quiet", "calm", "playful"].contains(tmp) {
+            s.temperament = tmp
+        }
         if let zm = obj["zenMode"] as? Bool { s.zenMode = zm }
         if obj["satellites"] is NSNull {
             s.satellites = []
@@ -288,6 +292,7 @@ struct DesktopPetEvent {
     let challenge: String?
     let hop: Bool
     let cadence: Int
+    let conversationId: String?
 
     static func parse(_ obj: [String: Any]) -> DesktopPetEvent {
         let kind = (obj["kind"] as? String)?.lowercased() ?? "poke"
@@ -307,10 +312,11 @@ struct DesktopPetEvent {
         let challenge = (obj["challenge"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 20) }
         let hop = (obj["hop"] as? Bool) == true
         let cadence = DesktopPetState.parseFiniteDouble(obj["cadence"]).map { Int(max(0.0, min(3.0, $0)).rounded()) } ?? 0
+        let conversationId = (obj["conversationId"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 128) }
         return DesktopPetEvent(
             kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct,
             passive: passive, urgent: urgent, taskDurationSec: taskDurationSec,
-            cameo: cameo, challenge: challenge, hop: hop, cadence: cadence
+            cameo: cameo, challenge: challenge, hop: hop, cadence: cadence, conversationId: conversationId
         )
     }
 }
@@ -593,6 +599,20 @@ extension OasisDesktopPetPanel {
         smartItem.target = self; smartItem.state = state.smartPresence ? .on : .off
         menu.addItem(smartItem)
 
+        let tempItem = NSMenuItem(title: zh ? "陪伴克制度" : "Temperament", action: nil, keyEquivalent: "")
+        let tempSub = NSMenu(title: "Temperament")
+        for (id, title) in [
+            ("quiet", zh ? "安静专注 (Quiet)" : "Quiet (Minimal Motion)"),
+            ("calm", zh ? "温和优雅 (Calm · 默认)" : "Calm (Default)"),
+            ("playful", zh ? "灵动活泼 (Playful)" : "Playful (Expressive)"),
+        ] {
+            let mi = NSMenuItem(title: title, action: #selector(menuSelectTemperament(_:)), keyEquivalent: "")
+            mi.target = self; mi.representedObject = id; mi.state = (state.temperament == id) ? .on : .off
+            tempSub.addItem(mi)
+        }
+        tempItem.submenu = tempSub
+        menu.addItem(tempItem)
+
         let topItem = NSMenuItem(title: zh ? "始终置顶" : "Always on Top", action: #selector(menuToggleAlwaysOnTop(_:)), keyEquivalent: "")
         topItem.target = self; topItem.state = state.alwaysOnTop ? .on : .off
         menu.addItem(topItem)
@@ -666,6 +686,13 @@ extension OasisDesktopPetPanel {
         let next = syncLockedState({ $0.smartPresence = on }, fields: ["smartPresence"])
         applyOnMain(next)
         emitPetAction(["action": "setSmartPresence", "smartPresence": on])
+    }
+
+    @objc private func menuSelectTemperament(_ sender: NSMenuItem) {
+        guard let tmp = sender.representedObject as? String, ["quiet", "calm", "playful"].contains(tmp) else { return }
+        let next = syncLockedState({ $0.temperament = tmp }, fields: ["temperament"])
+        applyOnMain(next)
+        emitPetAction(["action": "setTemperament", "temperament": tmp])
     }
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {

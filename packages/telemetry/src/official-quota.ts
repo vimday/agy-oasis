@@ -10,7 +10,7 @@ import {
   resolveLanguageServerEndpoint,
   type LsQuotaFetcher,
 } from './ls-quota.js';
-import { weeklyPaceSummary } from './quota-burn.js';
+import { annotateSnapshotBurnRates, QuotaBurnTracker, weeklyPaceSummary } from './quota-burn.js';
 
 const DEFAULT_COOLDOWN_MS = 60_000;
 const DEFAULT_FAILURE_BACKOFF_MS = 30_000;
@@ -232,6 +232,7 @@ export class OfficialQuotaService {
   private readonly hasCustomRunner: boolean;
   private readonly runner: AgyUsageRunner;
   private readonly lsQuotaFetcher: LsQuotaFetcher | null;
+  private readonly burnTracker: QuotaBurnTracker;
 
   private latest: QuotaSnapshot | null = null;
   private lastSuccessAt = 0;
@@ -250,6 +251,7 @@ export class OfficialQuotaService {
     this.runner = options.runner ?? defaultRunAgyUsage;
     const explicitCliOnly = options.lsQuotaFetcher === undefined && (options.binaryPath !== undefined || this.hasCustomRunner);
     this.lsQuotaFetcher = options.lsQuotaFetcher === null || explicitCliOnly ? null : (options.lsQuotaFetcher ?? fetchLanguageServerQuota);
+    this.burnTracker = new QuotaBurnTracker(this.db);
     this.hydrateFromDb();
   }
 
@@ -318,6 +320,7 @@ export class OfficialQuotaService {
           this.lastFailureAt = Date.now();
           return this.getLatest();
         }
+        annotateSnapshotBurnRates(parsed, this.burnTracker, this.accountEmail, parsed.fetchedAt);
         this.latest = parsed;
         this.lastSuccessAt = parsed.fetchedAt;
         if (this.db) {

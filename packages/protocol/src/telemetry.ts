@@ -112,6 +112,12 @@ export const QuotaBucketSchema = z.object({
   resetTime: z.string().nullable().optional(),
   /** Uniform 7-day pace marker (0..1) when applicable. */
   paceExpectedFraction: z.number().min(0).max(1).nullable().optional(),
+  /** Observed burn rate in percentage points per hour (e.g. 14.5 = -14.5%/h). */
+  burnPctPerHour: z.number().min(0).max(1000).nullable().optional(),
+  /** Projected minutes until quota exhaustion at current burn rate. */
+  etaMinutes: z.number().int().min(0).max(100_000).nullable().optional(),
+  /** Whether current burn rate is projected to last until the window reset. */
+  willLastUntilReset: z.boolean().nullable().optional(),
 });
 export type QuotaBucket = z.infer<typeof QuotaBucketSchema>;
 

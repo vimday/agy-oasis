@@ -1,3 +1,4 @@
+import type { QuotaBucket, QuotaSnapshot } from '@agy-oasis/protocol';
 import type { OasisDb, StoredQuotaSample } from '@agy-oasis/store';
 import { appendBurnCurvePoint, sanitizeCurvePoints, type BurnCurvePoint } from './burn-curve.js';
 
@@ -6,7 +7,100 @@ export * from './burn-curve.js';
 const DAY_MS = 86_400_000;
 const SEVEN_DAYS_MS = 7 * DAY_MS;
 const EARLY_MS = 6 * 3_600_000;
+const MIN_BURN_SPAN_MS = 3 * 60_000;
+const MIN_BURN_DELTA = 0.005;
 const EPS = 1e-9;
+
+export interface BurnRateEta {
+  readonly burnPctPerHour: number;
+  readonly etaMinutes: number | null;
+  readonly willLastUntilReset: boolean;
+}
+
+/**
+ * Estimates quota burn slope (percentage points / hour) and projected exhaustion ETA
+ * from recent monotonically observed samples within the current reset cycle.
+ */
+export function computeBurnRateEta(
+  rawPoints: readonly Partial<BurnCurvePoint>[],
+  remainingFraction: number,
+  resetTimeMs?: number | null,
+  nowMs = Date.now(),
+  lookbackMs = 90 * 60_000,
+): BurnRateEta | null {
+  if (!Number.isFinite(remainingFraction) || remainingFraction < 0 || remainingFraction > 1 || !Number.isFinite(nowMs)) {
+    return null;
+  }
+  const clean = sanitizeCurvePoints(rawPoints).filter((pt) => pt.atMs <= nowMs + 60_000);
+  if (clean.length < 2) return null;
+  // Detect a quota window refill (remaining fraction jumped up by >= 15pp) and slice to current cycle
+  let cycleStart = 0;
+  for (let i = 1; i < clean.length; i++) {
+    if (clean[i]!.fraction - clean[i - 1]!.fraction >= 0.15) cycleStart = i;
+  }
+  const cycle = cycleStart > 0 ? clean.slice(cycleStart) : clean;
+  if (cycle.length < 2) return null;
+
+  const latest = cycle[cycle.length - 1]!;
+  const windowCutoff = latest.atMs - Math.max(MIN_BURN_SPAN_MS, lookbackMs);
+  const recent = cycle.filter((pt) => pt.atMs >= windowCutoff);
+  const first = recent.length >= 2 && latest.atMs - recent[0]!.atMs >= MIN_BURN_SPAN_MS ? recent[0]! : cycle[0]!;
+  const spanMs = latest.atMs - first.atMs;
+  if (spanMs < MIN_BURN_SPAN_MS) return null;
+
+  const consumed = first.fraction - latest.fraction;
+  if (consumed < MIN_BURN_DELTA) return null;
+
+  const hours = spanMs / 3_600_000;
+  const burnPctPerHour = Number(Math.min(1000, (consumed * 100) / hours).toFixed(1));
+  if (!Number.isFinite(burnPctPerHour) || burnPctPerHour <= 0) return null;
+
+  const etaMinutes = remainingFraction <= 0
+    ? 0
+    : Math.min(100_000, Math.round(((remainingFraction * 100) / burnPctPerHour) * 60));
+  const hasFutureReset = typeof resetTimeMs === 'number' && Number.isFinite(resetTimeMs) && resetTimeMs > nowMs;
+  const willLastUntilReset = hasFutureReset ? etaMinutes * 60_000 >= (resetTimeMs - nowMs) - 60_000 : true;
+  return { burnPctPerHour, etaMinutes, willLastUntilReset };
+}
+
+/** Observes primary 5h/7d buckets into `QuotaBurnTracker` and attaches live burn-rate ETA in-place. */
+export function annotateSnapshotBurnRates(
+  snapshot: QuotaSnapshot,
+  tracker: QuotaBurnTracker,
+  accountEmail = '__official__',
+  nowMs = Date.now(),
+): QuotaSnapshot {
+  const applyBucket = (bucket: QuotaBucket | null | undefined, win: '5h' | 'weekly'): void => {
+    if (!bucket || !Number.isFinite(bucket.remainingFraction)) return;
+    const resetMs = bucket.resetTime ? Date.parse(bucket.resetTime) : NaN;
+    const validReset = Number.isFinite(resetMs) ? resetMs : null;
+    const curve = tracker.observeBucket({
+      accountEmail,
+      bucketId: bucket.id,
+      window: win,
+      remainingFraction: bucket.remainingFraction,
+      resetTimeMs: validReset,
+      nowMs,
+    });
+    const eta = computeBurnRateEta(curve, bucket.remainingFraction, validReset, nowMs, win === 'weekly' ? 24 * 3_600_000 : 90 * 60_000);
+    if (!eta) return;
+    bucket.burnPctPerHour = eta.burnPctPerHour;
+    bucket.etaMinutes = eta.etaMinutes;
+    bucket.willLastUntilReset = eta.willLastUntilReset;
+    for (const grp of snapshot.groups) {
+      for (const b of grp.buckets) {
+        if (b.id === bucket.id && b.window === bucket.window) {
+          b.burnPctPerHour = eta.burnPctPerHour;
+          b.etaMinutes = eta.etaMinutes;
+          b.willLastUntilReset = eta.willLastUntilReset;
+        }
+      }
+    }
+  };
+  applyBucket(snapshot.primary5h, '5h');
+  applyBucket(snapshot.primary7d, 'weekly');
+  return snapshot;
+}
 
 export interface WeeklyPaceInput {
   bucketId?: string;

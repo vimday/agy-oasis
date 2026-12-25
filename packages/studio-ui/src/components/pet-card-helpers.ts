@@ -14,7 +14,7 @@ export const PET_DEFAULT_CFG: DesktopPetConfig = {
   enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
   x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
   showSpeechBubble: true, clickSound: true, showMarketTicker: false, marketPriceOnly: false,
-  autonomousRoam: false, smartPresence: false,
+  autonomousRoam: false, smartPresence: false, temperament: 'calm',
 };
 export const PET_CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
   pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', whale: 'oasis.pet.whale', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi', tars: 'oasis.pet.tars',

@@ -236,6 +236,9 @@ export type DesktopPetSize = (typeof DESKTOP_PET_SIZES)[number];
 export const DESKTOP_PET_ANCHORS = ['bottomRight', 'bottomLeft', 'topRight', 'custom'] as const;
 export type DesktopPetAnchor = (typeof DESKTOP_PET_ANCHORS)[number];
 
+export const DESKTOP_PET_TEMPERAMENTS = ['quiet', 'calm', 'playful'] as const;
+export type DesktopPetTemperament = (typeof DESKTOP_PET_TEMPERAMENTS)[number];
+
 export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<BuiltinDesktopPetCharacter, readonly DesktopPetStyle[]>> = {
   pup: ['auto', 'royal', 'knight', 'holiday', 'duo'],
   golden: ['auto', 'royal', 'knight', 'holiday', 'duo'],

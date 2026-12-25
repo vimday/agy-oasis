@@ -233,6 +233,7 @@ function createBaseOasisConfig(): OasisConfig {
       marketPriceOnly: false,
       autonomousRoam: false,
       smartPresence: false,
+      temperament: 'calm',
     },
     enabledPackIds: {},
   };

@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.4.0 (2026-12-25)
+
+## English
+
+### Universal Companion Fidelity, Actionable Background Alerts, AI Productivity Moat & Studio IA Convergence
+- **P0 — Desktop Companion Zero-Gap Polish & Actionable Task Bubbles (`OasisDesktopPet*.swift`, `packages/daemon/src/{pet-action-summary.ts,desktop-pet-sync.ts,pet-mind.ts}`):**
+  - **Universal Non-Hero / Outfit Fallback Rig (`OasisDesktopPetMetal.swift`)**: Non-default outfits & working poses (Joi `sync`/`rain`/`noir`/`cyber`/`billboard`, Whale `working`/`waiting`/`happy`/`hoodie`/`r1`, Pup/Golden `royal`/`knight`/`holiday`/`duo`) now receive silhouette-safe foot-pinned 2.5D spatial depth parallax (`0.0px` shoe drift), face-protected Joi hair/coat-hem breeze, continuous calm Whale lower-right tail sway during active work, and gentle Pup/Golden outfit ear bounce — eliminating the drop-off when switching off default outfits.
+  - **Working-State Mood Polish (`OasisDesktopPetCanvas.swift`)**: Added subtle cinema mood color temperature to Joi's Ambient Rim Light (`working`/`reading` cool slate-cyan, `happy` warm amber, `waiting` sunlit gold, `error` soft rose) and continuous tool-synced lower-rim pore molten-gold shimmer for Rocky during `working`/`reading`/`waiting`.
+  - **Companion Temperament (`quiet` | `calm` | `playful`)**: New schema-validated `desktopPet.temperament` setting (`calm` default) across Studio (`PetOptionsPanel`), `Alt+Shift+O` Quick Controls, macOS native right-click menu, and `agy-oasis pet --temperament <mode>`. `quiet` halves peripheral motion amplitude and suppresses unsolicited idle beats/spontaneous chatter while keeping critical alerts and natural eye blinking alive.
+  - **Actionable Background-Task Summary Bubbles (`pet-action-summary.ts`, `OasisDesktopPet.swift`)**: Upgraded urgent `waiting`, `error`, and long-running (`>= 12s`) `done` bubbles into structured bilingual (`en`/`zh-CN`/`zh-TW`, `<= 64` chars) one-line summaries (e.g. `⏳ Approval · git_push` / `✓ Done · Refactor Metal pipeline (42s)`) pinned to the triggering `conversationId`, so clicking the pill jumps straight to that exact background Antigravity session.
+- **P1 — AI Engineering Productivity Moat (`packages/telemetry/src/{quota-burn.ts,official-quota.ts}`, `packages/studio-ui/src/components/{QuotaCard.tsx,CacheAdvisorCard.tsx,MissionLanesCard.tsx}`):**
+  - **Live Quota Burn-Rate ETA**: Wired `QuotaBurnTracker` directly into `OfficialQuotaService` with pure cycle-aware `computeBurnRateEta` (`-X.X%/h · ETA ~2h 40m` / `Lasts to reset`), surfaced in Studio's `QuotaCard` and inline inside the `Alt+Shift+O` Quick Controls telemetry section with amber warnings when projected exhaustion precedes reset.
+  - **Proactive Cache & Context Advisor + Top-3 Sessions (`CacheAdvisorCard.tsx`)**: Flags sessions with `>= 78%` context saturation (`>= 90%` critical) or repeated `cache-drop` / `compaction` / `model-switch` anomalies, recommends concrete recovery actions (`/compact` or `branch-session`) with one-click session inspection, surfaces a compact Overview banner when triggered, and ranks today's Top-3 sessions by cost/token impact.
+  - **Unified Multi-Agent Mission Lanes (`MissionLanesCard.tsx`)**: Aggregates Antigravity App, `agy` CLI, ACP sessions, subagents, and External Workers (`Codex` / `Claude Code` / `API`) into a clean 3-lane board (`Needs Attention` · `Running` · `Recent Done`) on the Overview page whenever parallel work is active.
+- **P2 — Studio Sidebar IA Convergence, High-Frequency Quick Strip & Swift Physics Split:**
+  - **Collapsible Sidebar Groups (`StudioNavigation.tsx`)**: Collapsed low-frequency `Tools` (`File preview`, `Packs`, `Automation`) and `Connections` (`Accounts`, `Proxy`, `Sync`, `AI & agents`) into native `<details>` disclosures that auto-expand whenever navigated into — trimming default sidebar noise from 13 visible rows to 6 while keeping all 13 routes, `/` search, and narrow pickers intact.
+  - **High-Frequency `Alt+Shift+O` Utility Strip (`scene-popover-quick.tsx`, `scene-popover-telemetry.tsx`)**: Added a single compact zero-scroll chip row for 1-click **Host Theme** toggling, **Companion Temperament** cycling, and **Proxy** status/jump alongside inline Quota Burn-Rate ETA.
+  - **Engineering De-Risking**: Split `OasisDesktopPetPhysics.swift` (`1,078 → 696 LOC`) by extracting quips and panel interaction/quick-play orchestration into `native/audio-macos/OasisDesktopPetInteractions.swift` (`389 LOC`).
+
+## 简体中文
+
+### 全造型 2.5D 灵动一致性、可行动后台任务气泡、AI 工程效率护城河与 Studio 信息架构收敛
+- **P0 — 桌面伴侣体验收口与可行动任务气泡（`OasisDesktopPet*.swift`、`pet-action-summary.ts`、`desktop-pet-sync.ts`）：**
+  - **全造型与工作态通用 2.5D 回退骨骼（`OasisDesktopPetMetal.swift`）**：彻底解决切换 Joi `sync`/`rain`/`noir`、小白/小金毛 `royal`/`knight`、蓝鲸娘 `working`/`waiting`/`happy` 时丢失 2.5D 景深与微动的断层——非默认造型自动启用脚底 `0.0px` 接地保护的 2.5D 空间视差、Joi 避脸发丝与裙摆微风、蓝鲸娘工作态持续轻柔摆尾与双狗服饰微动耳。
+  - **长驻工作态光影反馈（`OasisDesktopPetCanvas.swift`）**：Joi 边缘环境光新增克制电影色温（思考/查阅=冷青、完成=暖琥珀、等待=暖金、报错=柔红）；Rocky 在 `working`/`reading`/`waiting` 期间持续保持背甲下沿呼吸孔熔金微脉动。
+  - **伴侣克制度预设（`quiet` 安静 / `calm` 温和默认 / `playful` 灵动）**：打通 Studio 伴侣设置、`Alt+Shift+O` 快捷面板、macOS 原生右键菜单与 `agy-oasis pet --temperament`；`quiet` 档减半外围微动并静默非必要闲聊，同时保留自然眨眼与重要任务提醒。
+  - **后台多会话可行动任务摘要气泡（`pet-action-summary.ts`、`OasisDesktopPet.swift`）**：将 `waiting`（等待审批）、`error`（报错）与长任务（`>= 12s`）`done` 气泡升级为结构化双语单行摘要（`<= 64` 字符，如 `⏳ 等待确认 · git_push`、`✓ 完成 · 重构渲染管线 (42s)`），精确绑定触发会话 `conversationId`，点击气泡直达对应后台会话。
+- **P1 — AI 工程效率护城河（`quota-burn.ts`、`official-quota.ts`、`QuotaCard.tsx`、`CacheAdvisorCard.tsx`、`MissionLanesCard.tsx`）：**
+  - **配额燃烧速率与耗尽预测（Burn-Rate ETA）**：将 `QuotaBurnTracker` 正式接入 `OfficialQuotaService` 轮询与 SQLite 落盘，纯函数 `computeBurnRateEta` 按当前周期自动计算 `-X.X%/h` 消耗斜率与耗尽 ETA，同步展示在 Studio 双环配额卡与 `Alt+Shift+O` 快捷面板（预计先于重置耗尽时自动琥珀提示）。
+  - **缓存与上下文主动诊断 + 今日 Top-3 会话归因（`CacheAdvisorCard.tsx`）**：自动识别上下文占比 `>= 78%`（`>= 90%` 严重）或频繁触发 `cache-drop`/`compaction`/`model-switch` 的会话，直接建议 `/compact` 或 `branch-session` 并支持一键定位，概览页同步显示精简提醒条。
+  - **多 Agent 统一指挥泳道（`MissionLanesCard.tsx`）**：在概览页一屏汇聚 Antigravity App、`agy` CLI、ACP 会话、Subagent 与外部 Worker（Codex / Claude Code / API），按「待处理 / 执行中 / 近期完成」三泳道呈现并支持点击直达。
+- **P2 — Studio 侧栏减法、高频快捷条与 Swift 核心拆解：**
+  - **侧栏低频分组折叠（`StudioNavigation.tsx`）**：将「工具（文件预览/扩展包/自动化）」与「连接（账号/代理/同步/AI 助手）」收纳为可折叠 `<details>` 分组（进入任意子页自动展开），默认可视导航由 13 项收敛至 6 项，全路径与 `/` 搜索零破坏。
+  - **`Alt+Shift+O` 单行高频工具条（`scene-popover-quick.tsx`）**：零滚动布局内新增一键 **宿主主题开关**、**伴侣克制度循环** 与 **代理状态/直达** 徽章，叠加行内配额燃烧速率提示。
+  - **Swift 工程减负**：将 `OasisDesktopPetPhysics.swift`（`1,078 → 696 LOC`）中的互动台词与面板调度拆出为独立 `OasisDesktopPetInteractions.swift`（`389 LOC`），保持长期可维护性。
+
+---
+
 ## 2.3.0 (2026-12-25)
 
 ## English

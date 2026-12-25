@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.3.0 Living Companion Engine v3.0 · Metal 3.0 2.5D Rig &amp; 3D Articulated Companions</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.4.0 AI Productivity Moat &amp; Universal Living Companion Engine</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -44,13 +44,13 @@ Press `Alt+Shift+O` (`⌥⇧O` on macOS) anywhere to switch modes, inspect dual 
 
 ## Visual Tour
 
-### Unified Overview, Dual-Ring Quota & Live Market Pulse
-Track active and waiting sessions across App, CLI, and ACP, monitor 5-hour & 7-day quota pace, and pin live **SSE / BTC / A-share (`600519.SH`) / HK (`0700.HK`) / US (`NVDA`)** tickers directly in your overview and composer footer.
+### Unified Overview, Dual-Ring Quota Burn-Rate ETA, Multi-Agent Mission Lanes & Live Market Pulse
+Track active and waiting sessions across App, CLI, ACP, Subagents, and External Workers (`Codex`/`Claude Code`) in a 3-lane **Mission Board**, monitor 5-hour & 7-day quota pace with **live burn-rate ETA**, catch context saturation & cache drops proactively with **Cache & Context Advisor + Top-3 Sessions**, and pin live **SSE / BTC / A-share (`600519.SH`) / HK (`0700.HK`) / US (`NVDA`)** tickers directly in your overview and composer footer.
 
 ![Oasis Full Workspace Overview showing Quota rings, Market Pulse, Focus Terrarium, and Sessions](./docs/assets/oasis-overview.png)
 
 ### Zero-Scroll Quick Controls (`Alt+Shift+O`)
-Switch between **Zen / Studio / Stage** in one click, swap visualizers or piano pieces inline, check local quota reset countdowns, and jump straight to Usage, Appearance, Modes, or the Sidecar pane — all on a clean, zero-wrap layout.
+Switch between **Zen / Studio / Stage** in one click, swap visualizers or piano pieces inline, toggle **Host Theme**, cycle **Companion Temperament (`Quiet` / `Calm` / `Playful`)**, jump straight to **Proxy**, and inspect live quota reset countdowns with **inline burn-rate ETA** — all on a clean, zero-scroll layout.
 
 <p align="center">
   <img src="./docs/assets/oasis-quick-controls.png" alt="Oasis Quick Controls Popover with 3 illustrated mode cards, Customized pill, live quota bars, and single-row footer" width="420" />
@@ -99,7 +99,8 @@ Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset
   - **Session Ops**: Native conversation Fork, Edit & Resend modal, full Markdown export, `/compact` trigger, and unified `/` search across pages, themes, and sessions.
   - **Local Previews**: Workspace-jailed `.xlsx`, `.csv`, `.tsv`, `.docx`, and sandboxed local HTML preview right inside Antigravity.
   - **Connections & Orchestration**: OS-vaulted multi-account switching with quota auto-switch, HTTP `CONNECT` / `socks5` / `socks5h` streaming proxy, WebDAV & usage sync, AI assist (thinking/title translation, intent predictor, prompt enhancer), and External Workers (Codex, Claude Code, Custom API).
-  - **Desktop Robot & Living Companions**: **60–120fps ProMotion Metal 3.0 Hybrid GPU Sprite-Sheet + Spring Engine** powering **6 built-in `2048×2048` (`8×8`) multi-frame atlases** (8 true loops including stride-locked `walk` & lifted `drag`) + **69 4K skins** + **100% native Confirmo (`8×7` auto `#FF00FF` chromakey + de-spill) & ChatGPT/Codex (`8×9`/`8×11`) drag-and-drop/CLI import**, **Autonomous Roam**, **Window-Edge Perching**, **Smart Presence**, **Multi-Agent Orbital Satellites**, **SQLite-persisted Session Bond (`Lv.1..Lv.5`) & TARS Humor**, **Zero-LLM Context Quips**, **Edge Peek 2.0**, **Force Touch Haptics**, **Ambient Rim Light**, opt-in **Market Ticker**, and **strict `0.0%` idle CPU/GPU**.
+  - **Desktop Robot & Living Companions**: **Metal 3.0 Living Companion Engine** (`30Hz` calm working / `120Hz` ProMotion interactive / strict `0.0%` idle CPU & GPU) with **640px HD masters + linear `.rgba8Unorm` 2.5D rig maps + universal foot-pinned outfit fallback**, **TARS 3D 4-slab articulation + local OLED**, **Whale 2-layer back tail**, **Companion Temperament (`quiet`/`calm`/`playful`)**, **actionable background task summary bubbles with session-pinned click focus**, **100% native Confirmo (`8×7`) & ChatGPT/Codex (`8×9`/`8×11`) community import**, **Window-Edge Perching**, **Smart Presence**, **Multi-Agent Orbital Satellites**, **SQLite-persisted Bond & Humor**, **Edge Peek 2.0**, and **Force Touch Haptics**.
+  - **AI Engineering Productivity Moat**: **Quota Burn-Rate ETA** (`-X.X%/h` exhaustion projection in Studio & `Alt+Shift+O`), **Proactive Cache & Context Advisor** (`/compact` & `branch-session` hints + Top-3 session attribution), and **Unified Multi-Agent Mission Lanes** (`Needs Attention` · `Running` · `Recent Done`).
   - **Open Packs & Automation**: Hot-reloading `entity`, `sound`, `theme`, `scene`, and `rules` packs (including built-in pixel companions Nyx, Moss, Kanso, Lantern, Bonsai and reactive rules with cooldowns & quiet hours).
   - **In-Antigravity & CLI Self-Update**: SemVer 2.0 release engine supporting `Stable` / `Beta` channels, proxy routing, SHA-256 archive + per-file verification, atomic same-volume rollback, and automatic Sidecar restart directly inside **System Health → Version & Updates** or via `agy-oasis update`.
   - **Upgrade-Resilient Host Recovery**: If Antigravity updates and restarts without CDP flags, restore Oasis + your local proxy in one click from **System Health → Relaunch**, or enable persistent opt-in auto-recovery via **System Health → Auto-relaunch on update** / `agy-oasis relaunch auto-on` (works even when launched from Dock, Spotlight, or the app updater).

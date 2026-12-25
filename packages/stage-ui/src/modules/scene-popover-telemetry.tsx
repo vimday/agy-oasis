@@ -19,6 +19,23 @@ export function isWeeklyBucket(b: QuotaBucket): boolean {
   return low.includes('7d') || low.includes('week');
 }
 
+function formatCompactBurn(b: QuotaBucket, units: { d: string; h: string; m: string }): { text: string; warn: boolean } | null {
+  if (typeof b.burnPctPerHour !== 'number' || !Number.isFinite(b.burnPctPerHour) || b.burnPctPerHour <= 0) return null;
+  const warn = b.willLastUntilReset === false;
+  const mins = typeof b.etaMinutes === 'number' && Number.isFinite(b.etaMinutes) ? Math.round(b.etaMinutes) : null;
+  let eta = '';
+  if (warn && mins !== null) {
+    if (mins < 60) eta = `~${mins}${units.m}`;
+    else if (mins < 24 * 60) {
+      const h = Math.floor(mins / 60), rem = mins % 60;
+      eta = rem > 0 ? `~${h}${units.h}${rem}${units.m}` : `~${h}${units.h}`;
+    } else {
+      eta = `~${Math.floor(mins / (24 * 60))}${units.d}`;
+    }
+  }
+  return { text: eta ? `-${b.burnPctPerHour.toFixed(1)}%/h · ${eta}` : `-${b.burnPctPerHour.toFixed(1)}%/h`, warn };
+}
+
 function bucketDisplayLabel(b: QuotaBucket, t: StageRuntimeContext['t']): string {
   if (isWeeklyBucket(b)) return t('oasis.popover.weeklyLimit');
   const low = `${b.window || ''} ${b.label || ''} ${b.id || ''}`.toLowerCase();
@@ -83,6 +100,7 @@ export function ScenePopoverTelemetry({
             const paceFrac = weekly && typeof b.paceExpectedFraction === 'number' && Number.isFinite(b.paceExpectedFraction)
               ? b.paceExpectedFraction : null;
             const cd = formatResetCountdown(b.resetTime, nowMs, units);
+            const burn = formatCompactBurn(b, units);
             return (
               <div key={b.id} class="oasis-qrow">
                 <div class="oasis-qrow-top">
@@ -101,7 +119,12 @@ export function ScenePopoverTelemetry({
                     />
                   )}
                 </div>
-                {cd && <div class="oasis-qreset">{t('oasis.popover.resetsIn', { time: cd })}</div>}
+                {(cd || burn) && (
+                  <div class="oasis-qreset">
+                    {cd && <span>{t('oasis.popover.resetsIn', { time: cd })}</span>}
+                    {burn && <span class="oasis-qburn" data-warn={String(burn.warn)}>{cd ? ` · ${burn.text}` : burn.text}</span>}
+                  </div>
+                )}
               </div>
             );
           })}

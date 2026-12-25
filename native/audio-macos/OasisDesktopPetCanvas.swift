@@ -563,8 +563,19 @@ final class PetCanvasView: NSView {
             default:      return SIMD3<Float>(1.00, 0.86, 0.68)
             }
         }()
-        // Ambient Rim Light: warm studio light in Light Mode, accent-tinted cinematic key in Dark Mode
+        // Ambient Rim Light: Joi gets subtle cinema mood color temperature; others blend warm studio/theme accent
+        let joiMoodRim: (rgb: SIMD3<Float>, darkInt: Float, lightInt: Float)? = {
+            guard ch == "joi" else { return nil }
+            switch snap.effectiveMood {
+            case "working", "reading": return (SIMD3<Float>(0.56, 0.84, 0.98), 0.106, 0.078)
+            case "happy":              return (SIMD3<Float>(1.00, 0.82, 0.54), 0.106, 0.078)
+            case "waiting":            return (SIMD3<Float>(1.00, 0.88, 0.52), 0.100, 0.075)
+            case "error":              return (SIMD3<Float>(0.98, 0.54, 0.58), 0.108, 0.080)
+            default:                   return nil
+            }
+        }()
         let rimRGB: SIMD3<Float> = {
+            if let jr = joiMoodRim { return jr.rgb }
             if !isDark { return SIMD3<Float>(1.00, 0.96, 0.89) }
             if let hex = snap.state.accentHex, let c = cgColor(hex: hex), let comps = c.components, comps.count >= 3 {
                 let r = Float(comps[0]), g = Float(comps[1]), b = Float(comps[2])
@@ -573,14 +584,16 @@ final class PetCanvasView: NSView {
             return tintRGB * 0.70 + SIMD3<Float>(0.30, 0.30, 0.30)
         }()
         let rimIntensity: Float = {
+            if let jr = joiMoodRim { return isDark ? jr.darkInt : jr.lightInt }
             if isDark {
                 return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.088 : 0.074
             }
             return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.068 : 0.055
         }()
 
-        let ventPulse: Float = (ch == "rocky") && (snap.isAnimating || snap.speech.active)
-            ? Float(0.45 + 0.55 * sin(snap.phase * 2.4)) * max(lp.breathEnv, snap.speech.active ? 0.9 : 0.0)
+        let rockyWorking = (ch == "rocky") && (snap.effectiveMood == "working" || snap.effectiveMood == "reading" || snap.effectiveMood == "waiting")
+        let ventPulse: Float = (ch == "rocky") && (snap.isAnimating || snap.speech.active || rockyWorking)
+            ? Float(0.45 + 0.55 * sin(snap.phase * (rockyWorking ? 3.1 : 2.4))) * max(lp.breathEnv, snap.speech.active ? 0.92 : (rockyWorking ? 0.72 : 0.0))
             : 0.0
         // Solid 100% opaque resting sleep (gentle -8% evening lamp dim, zero ghost transparency!)
         let sleepDim: Float = (snap.effectiveMood == "sleep") ? 0.92 : 1.0

@@ -8,6 +8,7 @@ import {
   DESKTOP_PET_CHARACTERS,
   DESKTOP_PET_SIZES,
   DESKTOP_PET_STYLES,
+  DESKTOP_PET_TEMPERAMENTS,
   isCustomDesktopPetCharacter,
   type CustomDesktopPetCharacter,
   ENTITY_MODES,
@@ -62,3 +63,4 @@ export const DesktopPetCharacterSchema = z.union([
 export const DesktopPetStyleSchema = z.enum(DESKTOP_PET_STYLES);
 export const DesktopPetSizeSchema = z.enum(DESKTOP_PET_SIZES);
 export const DesktopPetAnchorSchema = z.enum(DESKTOP_PET_ANCHORS);
+export const DesktopPetTemperamentSchema = z.enum(DESKTOP_PET_TEMPERAMENTS);

@@ -129,10 +129,13 @@ const primary = STUDIO_DESTINATIONS.filter(({ id }) => !isSetting(id));
 const sections = (['tools', 'connections', 'settings'] as const).map((group) => ({
   group, items: STUDIO_DESTINATIONS.filter((p) => p.group === group),
 }));
+const COLLAPSIBLE_GROUPS = new Set<string>(['tools', 'connections']);
 
 export function StudioNavigation({ page, navigate, t, mode, attention, version, updateAvailable }: Props & { mode: ScenePreset; attention: number; version?: string; updateAvailable?: string }) {
   const lastSetting = useRef<StudioPage>('general');
   if (isSetting(page)) lastSetting.current = page;
+  const activeGroup = STUDIO_DESTINATIONS.find((p) => p.id === page)?.group;
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const item = ({ id, labelKey }: typeof STUDIO_DESTINATIONS[number]) => {
     const Icon = icons[id];
     const modeName = id === 'stage' ? t(`oasis.scene.${mode}`) : null;
@@ -176,12 +179,28 @@ export function StudioNavigation({ page, navigate, t, mode, attention, version, 
           <IconSliders size={16} /><span>{t('oasis.tab.settings')}</span>
         </button>
       </div>
-      {sections.map(({ group, items }) => (
-        <div key={group} class="oasis-settings-list" role="group" aria-label={t(GROUP_LABELS[group])}>
-          <div class="oasis-nav-label">{t(GROUP_LABELS[group])}</div>
-          {items.map(item)}
-        </div>
-      ))}
+      {sections.map(({ group, items }) => {
+        if (COLLAPSIBLE_GROUPS.has(group)) {
+          const isOpen = activeGroup === group || Boolean(openGroups[group]);
+          return (
+            <div key={group} class="oasis-nav-group" data-group={group} data-open={String(isOpen)}>
+              <button type="button" class="oasis-nav-label" aria-expanded={isOpen}
+                onClick={() => setOpenGroups((prev) => ({ ...prev, [group]: !isOpen }))}>
+                <span>{t(GROUP_LABELS[group])}</span>
+              </button>
+              <div class="oasis-nav-group-body" role="group" aria-label={t(GROUP_LABELS[group])} hidden={!isOpen}>
+                {items.map(item)}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={group} class="oasis-settings-list" role="group" aria-label={t(GROUP_LABELS[group])}>
+            <div class="oasis-nav-label">{t(GROUP_LABELS[group])}</div>
+            {items.map(item)}
+          </div>
+        );
+      })}
       {isSetting(page) && (
         <div class="oasis-settings-picker-bar">
           <select class="oasis-select oasis-settings-picker" value={page} aria-label={t('oasis.tab.settings')}

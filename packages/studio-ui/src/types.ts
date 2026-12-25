@@ -51,12 +51,15 @@ export interface StudioSessionItem {
   subagents: SubagentNode[];
 }
 
+export interface QuotaBurnSummary { burnPctPerHour: number; etaMinutes: number | null; willLastUntilReset: boolean; }
+
 export interface QuotaBucketItem {
   id: string;
   group?: string;
   window: '5h' | '7d' | 'team' | string;
   remainingFraction: number;
   resetTime?: string;
+  burnPctPerHour?: number | null; etaMinutes?: number | null; willLastUntilReset?: boolean | null;
 }
 
 export interface QuotaSnapshot {
@@ -65,6 +68,7 @@ export interface QuotaSnapshot {
   fiveHourRemaining: number | null;
   sevenDayRemaining: number | null;
   sevenDayPaceExpected: number | null;
+  fiveHourBurn?: QuotaBurnSummary | null; sevenDayBurn?: QuotaBurnSummary | null;
   buckets: QuotaBucketItem[];
   updatedAt: number;
 }

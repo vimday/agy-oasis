@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.3.0 灵动伴侣引擎 v3.0 · Metal 3.0 2.5D 骨骼与 3D 关节伴侣</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.4.0 AI 工程效率护城河 &amp; 全造型灵动伴侣引擎</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -44,13 +44,13 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ## 实景预览
 
-### 统一概览、双环配额与实时行情（支持 A 股 / 港股 / 美股 / 加密）
-一屏聚合 App / CLI / ACP 活跃与待处理会话、5 小时 & 7 天额度匀速消耗对比、今日专注生态瓶，以及支持 **上证 / BTC / 贵州茅台（`600519.SH`）/ 港股 / 美股** 自由钉选的实时行情卡片。
+### 统一概览、双环配额燃烧速率、多代理指挥泳道与实时行情
+一屏汇聚 App / CLI / ACP 会话、Subagent 与外部 Worker（Codex / Claude Code）三泳道状态，监控 5 小时 & 7 天额度匀速消耗与 **实时燃烧速率 ETA**，通过 **缓存与上下文诊断 + 今日 Top-3 会话归因** 提前避免额度浪费，并支持 **上证 / BTC / 贵州茅台（`600519.SH`）/ 港股 / 美股** 实时行情自由钉选。
 
 ![Oasis 完整工作区概览，展示双环配额、实时行情、今日专注与多端会话列表](./docs/assets/oasis-overview.png)
 
 ### 零滚动快捷面板（`Alt+Shift+O`）
-一键切换 **Zen / Studio / Stage**，按当前模式动态呈现高频控件（动效切换 / 曲目选单 / 专注开关），顶栏清晰标注「已微调」状态徽章，底栏严格单行对齐「打开绿洲 / 用量 / 外观 / 场景 / 侧栏」。
+一键切换 **Zen / Studio / Stage**，按当前模式动态呈现高频控件，新增单行 **宿主主题开关 / 伴侣克制度循环 / 代理直达** 工具条，并在双周期额度下行内展示 **实时燃烧速率与耗尽 ETA**，全面板严格零滚动。
 
 <p align="center">
   <img src="./docs/assets/oasis-quick-controls-zh-CN.png" alt="Oasis 快捷面板实景：三张模式插画卡、顶栏已微调徽章、实时双周期额度与严格单行底栏" width="420" />
@@ -99,7 +99,8 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **会话增强**：原生对话分支（Fork）、编辑重发弹窗、完整 Markdown 导出、`/compact` 快捷触发，以及 `/` 全站即时搜索。
   - **本地文件预览**：工作区沙箱内直接预览 `.xlsx` / `.csv` / `.tsv` / `.docx` 与本地 HTML 页面。
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
-  - **桌面机器人与六大灵动伴侣（Desktop Robot & Living Companions）**：搭载 **60–120fps ProMotion Metal 3.0 混合 GPU 序列帧图集 + 弹簧引擎**，内置 **6 套 `2048×2048`（`8×8`）真多帧动作图集**（含步幅锁帧 `walk` 与拎起 `drag`）+ **69 张 4K 独立皮肤**，并原生支持 **Confirmo（`8×7` 自动 `#FF00FF` 品红抠图去紫边）与 ChatGPT/Codex（`8×9`/`8×11`）拖拽/CLI 一键导入**；支持 **自由漫步、零权限窗口顶边停靠、Smart Presence 智能避让、多 Agent 轨道卫星点、SQLite 亲密度与幽默度持久化、零 LLM 语境台词、Edge Peek 2.0、Force Touch 震动与严格 `0.0%` 空闲 CPU/GPU**。
+  - **桌面机器人与六大灵动伴侣**：搭载 **Metal 3.0 灵动伴侣引擎**（长驻工作 **30Hz** / 互动 **120Hz ProMotion** / 静置 **`0.0%` CPU/GPU**），采用 **640px 满锐度原画 + 线性 `.rgba8Unorm` 2.5D 骨骼图 + 全造型脚底锁定 2.5D 回退层**、**TARS 3D 四板薄盒体 + 胸口实时 OLED**、**蓝鲸娘 2 层独立摆尾**、**伴侣克制度三档（安静 / 温和 / 灵动）**、**后台任务可行动单行摘要气泡（点击直达对应会话）**，并 100% 兼容 **Confirmo（`8×7`）与 ChatGPT/Codex（`8×9`/`8×11`）** 社区图集导入、零权限窗口顶边停靠、Smart Presence 智能避让、多 Agent 轨道卫星点、SQLite 亲密度持久化、Edge Peek 2.0 与 Force Touch 震动。
+  - **AI 工程效率护城河**：**配额燃烧速率与耗尽预测（Burn-Rate ETA）**（Studio 双环卡 + `Alt+Shift+O` 行内提示）、**缓存与上下文主动诊断 + 今日 Top-3 会话归因**（`/compact` 与 `branch-session` 建议），以及 **多代理统一指挥泳道**（待处理 / 执行中 / 近期完成）。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
   - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。
   - **Antigravity 升级无感恢复**：当 Antigravity 自升级重启丢失 CDP 或代理参数时，既可在 **系统健康** 一键重启恢复，也可在设置中开启持久化开关 **更新后自动重启恢复**（或执行 `agy-oasis relaunch auto-on`），即使从 Dock、Spotlight 或应用自动更新器拉起也能自动补齐 CDP 与代理。

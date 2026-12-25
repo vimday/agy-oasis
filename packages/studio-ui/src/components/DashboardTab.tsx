@@ -9,6 +9,7 @@ import {
 import type { TranslatorFn } from '../App.js';
 import type { RequestLogItem, StudioSnapshot } from '../types.js';
 import { RequestTrends } from './AreaSparkline.js';
+import { CacheAdvisorCard } from './CacheAdvisorCard.js';
 import { TodayUsage } from './TodayUsage.js';
 import { IconDownload } from './Icons.js';
 import { downloadRequests, measurement, rankRequests, requestCost, requestTokens } from './usage-data.js';
@@ -131,10 +132,16 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
     selected.current?.scrollIntoView?.({ block: 'center' });
   });
 
-  const today = !session && <TodayUsage snapshot={snapshot} t={t} model={exact ? model : ''} onModel={(key) => {
-    filter({ model: key, exact: !!key });
-    explorer.current?.scrollIntoView?.({ block: 'start' });
-  }} />;
+  const today = !session && <>
+    <TodayUsage snapshot={snapshot} t={t} model={exact ? model : ''} onModel={(key) => {
+      filter({ model: key, exact: !!key });
+      explorer.current?.scrollIntoView?.({ block: 'start' });
+    }} />
+    <CacheAdvisorCard snapshot={snapshot} onInspectSession={(cid) => {
+      filter({ session: cid });
+      explorer.current?.scrollIntoView?.({ block: 'start' });
+    }} />
+  </>;
   if (!snapshot.requests.length && !hasFilters) return <>
     {today}
     <div class="oasis-card oasis-empty">{t('oasis.dashboard.awaiting')}</div>

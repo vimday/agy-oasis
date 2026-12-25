@@ -1,20 +1,24 @@
 import type { DesktopPetConfig } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
 import { PET_ANCHORS, PET_SIZES, PET_SWITCHES } from './pet-card-helpers.js';
+import { getV24Copy } from './v24-labels.js';
 
 export interface PetOptionsPanelProps {
   pet: DesktopPetConfig;
+  locale?: string;
   open: boolean;
   onToggle: (open: boolean) => void;
   onPetChange: (patch: Partial<DesktopPetConfig>) => void | Promise<void>;
   t: TranslatorFn;
 }
 
-export function PetOptionsPanel({ pet, open, onToggle, onPetChange, t }: PetOptionsPanelProps) {
+export function PetOptionsPanel({ pet, locale, open, onToggle, onPetChange, t }: PetOptionsPanelProps) {
+  const copy = getV24Copy(locale);
+  const currentTemp = pet.temperament ?? 'calm';
   return (
     <details class="oasis-stage-options oasis-pet-options" open={open}
       onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>{`${t('oasis.pet.size')} · ${t('oasis.pet.anchor')}`}</summary>
+      <summary>{`${t('oasis.pet.size')} · ${t('oasis.pet.anchor')} · ${copy.temperamentLabel}`}</summary>
       <div class="oasis-col oasis-pet-controls">
         <div class="oasis-pet-controls-grid">
           <div class="oasis-pet-field">
@@ -36,6 +40,17 @@ export function PetOptionsPanel({ pet, open, onToggle, onPetChange, t }: PetOpti
                   aria-pressed={pet.anchor === item.id}
                   onClick={() => void onPetChange({ anchor: item.id, x: null, y: null })}>
                   {t(item.key)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div class="oasis-pet-field">
+            <span class="oasis-field-label">{copy.temperamentLabel}</span>
+            <div class="oasis-seg" role="group" aria-label={copy.temperamentLabel}>
+              {copy.temperaments.map((item) => (
+                <button key={item.id} type="button" data-temperament={item.id} data-active={String(currentTemp === item.id)}
+                  aria-pressed={currentTemp === item.id} onClick={() => void onPetChange({ temperament: item.id })}>
+                  {item.label}
                 </button>
               ))}
             </div>

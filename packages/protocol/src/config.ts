@@ -8,6 +8,7 @@ import {
   DesktopPetCharacterSchema,
   DesktopPetSizeSchema,
   DesktopPetStyleSchema,
+  DesktopPetTemperamentSchema,
   EntityModeSchema,
   HarmonicScaleSchema,
   InstrumentArchetypeSchema,
@@ -230,6 +231,7 @@ export const DesktopPetConfigSchema = z.object({
   marketPriceOnly: z.boolean().default(false),
   autonomousRoam: z.boolean().default(false),
   smartPresence: z.boolean().default(false),
+  temperament: DesktopPetTemperamentSchema.default('calm'),
 });
 export type DesktopPetConfig = z.infer<typeof DesktopPetConfigSchema>;
 

@@ -330,7 +330,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
       </div>
 
       {available && (
-        <PetOptionsPanel pet={pet} open={optionsOpen} onToggle={setOptionsOpen} onPetChange={onPetChange} t={t} />
+        <PetOptionsPanel pet={pet} locale={locale} open={optionsOpen} onToggle={setOptionsOpen} onPetChange={onPetChange} t={t} />
       )}
     </section>
   );

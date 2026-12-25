@@ -6,6 +6,7 @@ import { useStudioApi } from '../studio-context.js';
 import type { QuotaBucketItem, QuotaSnapshot, StudioSnapshot } from '../types.js';
 import { DualQuotaRing, quotaToneColor } from './DualQuotaRing.js';
 import { IconSync } from './Icons.js';
+import { formatBurnEtaMinutes, getV24Copy } from './v24-labels.js';
 
 interface QuotaCardProps {
   snapshot: StudioSnapshot;
@@ -132,6 +133,8 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
   };
 
   const locale = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang);
+  const v24 = getV24Copy(snapshot.language, snapshot.hostAppearance?.lang);
+  const isZhTw = locale === 'zh-TW';
   const formats = useMemo(() => ({
     short: new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
     full: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'long' }),
@@ -150,9 +153,22 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
       {t('oasis.quota.resetAt', undefined, { time: formats.short.format(ms) })}
     </time>;
   };
+  const burnMeta = (burn?: { burnPctPerHour?: number | null; etaMinutes?: number | null; willLastUntilReset?: boolean | null } | null) => {
+    if (!burn || typeof burn.burnPctPerHour !== 'number' || !Number.isFinite(burn.burnPctPerHour) || burn.burnPctPerHour <= 0) return null;
+    const warn = burn.willLastUntilReset === false;
+    const etaText = formatBurnEtaMinutes(burn.etaMinutes, v24.isZh, isZhTw);
+    const tail = warn && etaText ? v24.burnEta(etaText) : v24.burnLasts;
+    return (
+      <div class="oasis-burn-eta oasis-mono" data-warn={String(warn)}>
+        <span>-{burn.burnPctPerHour.toFixed(1)}%/h</span>
+        <span aria-hidden="true">·</span>
+        <span>{tail}</span>
+      </div>
+    );
+  };
   const rows = [
-    { ...five, label: t('oasis.telemetry.quota5h'), color: 'var(--oasis-accent)' },
-    { ...week, label: t('oasis.telemetry.quota7d'), color: 'var(--oasis-week)' },
+    { ...five, burn: quota.fiveHourBurn ?? five.bucket, label: t('oasis.telemetry.quota5h'), color: 'var(--oasis-accent)' },
+    { ...week, burn: quota.sevenDayBurn ?? week.bucket, label: t('oasis.telemetry.quota7d'), color: 'var(--oasis-week)' },
   ];
   const updated = quota.updatedAt > 0 && Number.isFinite(new Date(quota.updatedAt).getTime())
     ? t('oasis.popover.updatedAgo', undefined, { age: formats.full.format(quota.updatedAt) }) : '';
@@ -184,6 +200,7 @@ export function QuotaCard({ snapshot, onLocalPatch, onStatus, isDark, accentRgb,
                   <strong class="oasis-mono">{pct(row.value)}</strong>
                 </div>
                 {row.value !== null && resetLabel(row.bucket)}
+                {row.value !== null && burnMeta(row.burn)}
               </div>
             ))}
         </div>

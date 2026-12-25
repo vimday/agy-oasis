@@ -185,26 +185,30 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
     // Motion Ownership Mutex: external community atlases (`isAtlas == true`) skip all character soft-body warps!
     if (!isAtlas) {
         float4 rig = hasRig ? texRigMask.sample(rigSamp, charUV, level(0)) : float4(0.5, 0.0, 0.0, 0.0);
-        float pinKeep = hasRig ? (1.0 - rig.a) : w;
-        float breathW = hasRig ? rig.b : (exp(-0.5 * (pow((charUV.y - 0.54) / 0.20, 2.0) + pow((charUV.x - 0.50) / 0.34, 2.0))) * w);
+        // Universal foot/shoe grounding guard so non-hero outfits & working poses never lift off their shadow!
+        float pinKeep = hasRig ? (1.0 - rig.a) : (1.0 - smoothstep(0.84, 0.96, charUV.y));
+        float breathW = hasRig ? rig.b : (exp(-0.5 * (pow((charUV.y - 0.50) / 0.22, 2.0) + pow((charUV.x - 0.50) / 0.34, 2.0))) * pinKeep);
 
         if (mode == 0 || mode == 1) {
-            // PUP (0) & GOLDEN (1): restrained silky Moonlab breathing + independent animated ears via rig.g!
+            // PUP (0) & GOLDEN (1): restrained silky Moonlab breathing + independent animated ears (hero rig + outfit fallback)
             p.x += (uv.x - 0.50) * bAmp * 0.018 * breathW * breath * pinKeep;
             p.y -= bAmp * 0.0065 * pinKeep * breath;
             float bendX = (u.softBody.z * 0.65 * pinKeep + u.softBody.w * 0.60 * wTop * pinKeep);
             p.x += bendX;
             p.y += 0.18 * bendX * bendX * pinKeep;
-            if (hasRig && rig.g > 0.005) {
+            float earMask = hasRig
+                ? rig.g
+                : ((1.0 - smoothstep(0.08, 0.36, charUV.y)) * smoothstep(0.14, 0.28, abs(charUV.x - 0.50)) * pinKeep * 0.52);
+            if (earMask > 0.005) {
                 float earSide = (charUV.x < 0.50) ? -1.0 : 1.0;
                 float earWave = sin(phase * 1.32 + earSide * 0.58) * 0.012 * u.blinkAux.w;
                 float earFlop = u.softBody.w * 0.62 + earWave + u.gazeTilt.x * 0.008 * earSide;
                 float earPerk = (0.5 + 0.5 * sin(phase * 0.68 + earSide * 0.42)) * bAmp * 0.0085 + abs(u.softBody.w) * 0.22;
-                p.x += (flipX ? -1.0 : 1.0) * earFlop * rig.g;
-                p.y -= (earPerk + (mode == 1 ? -0.004 * sin(phase * 1.10) * u.blinkAux.w : 0.0)) * rig.g;
+                p.x += (flipX ? -1.0 : 1.0) * earFlop * earMask;
+                p.y -= (earPerk + (mode == 1 ? -0.004 * sin(phase * 1.10) * u.blinkAux.w : 0.0)) * earMask;
             }
         } else if (mode == 2) {
-            // WHALE (2): calm buoyant chest breath + silky ahoge & hair curtain via rig.g (tail rendered in 2-layer pass!)
+            // WHALE (2): calm buoyant chest breath + ahoge/hair curtain on hero, plus fluid lower-right tail sway on working/outfits!
             p.x += (uv.x - 0.50) * bAmp * 0.014 * breathW * breath * pinKeep;
             p.y -= bAmp * 0.0055 * pinKeep * breath;
             float bendX = u.softBody.z * 0.58 * pinKeep + u.softBody.w * 0.50 * wTop * pinKeep;
@@ -215,15 +219,39 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
                 float ahogeBounce = sin(phase * 1.95 - 0.6) * 0.009 * u.blinkAux.w;
                 p.x += (u.softBody.w * mix(0.65, 1.25, isAhoge) + mix(flow, ahogeBounce, isAhoge)) * rig.g;
                 p.y -= abs(u.softBody.w) * 0.20 * isAhoge * rig.g;
+            } else if (!hasRig) {
+                float tailMask = smoothstep(0.50, 0.66, charUV.x)
+                               * smoothstep(0.42, 0.54, charUV.y)
+                               * (1.0 - smoothstep(0.76, 0.88, charUV.y)) * pinKeep;
+                if (tailMask > 0.005) {
+                    float tailWave = sin(phase * 1.15 - charUV.x * 2.4) * 0.0095 * u.blinkAux.w;
+                    p.x += (tailWave + u.softBody.w * 0.42) * tailMask;
+                    p.y += cos(phase * 1.15 - charUV.x * 2.0) * 0.0045 * u.blinkAux.w * tailMask;
+                }
+                float ahogeMask = (1.0 - smoothstep(0.06, 0.18, charUV.y))
+                                * (1.0 - smoothstep(0.14, 0.28, abs(charUV.x - 0.50))) * pinKeep * 0.60;
+                if (ahogeMask > 0.005) {
+                    p.x += sin(phase * 1.85 - 0.6) * 0.0075 * u.blinkAux.w * ahogeMask;
+                }
             }
         } else if (mode == 3) {
-            // JOI (3): whisper-soft cinema chest breath + face-protected hair-tip & coat-hem breeze (ZERO rubber squash)
+            // JOI (3): whisper-soft cinema chest breath + face-protected hair-tip & coat/dress-hem breeze across ALL outfits!
             p.x += (uv.x - 0.50) * bAmp * 0.009 * breathW * breath * pinKeep;
             p.y -= bAmp * 0.0035 * pinKeep * breath;
             p.x += u.softBody.z * 0.38 * pinKeep;
             if (hasRig && rig.g > 0.005) {
                 float breeze = sin(phase * 0.72 + charUV.y * 2.4) * 0.0055 * u.blinkAux.w + u.softBody.w * 0.34;
                 p.x += breeze * rig.g;
+            } else if (!hasRig) {
+                float faceDist = length(float2((charUV.x - 0.50) / 0.15, (charUV.y - 0.20) / 0.14));
+                float faceProtect = smoothstep(0.85, 1.35, faceDist);
+                float hemZone = smoothstep(0.48, 0.66, charUV.y) * pinKeep;
+                float hairOuter = smoothstep(0.12, 0.24, abs(charUV.x - 0.50)) * (1.0 - smoothstep(0.32, 0.46, charUV.y));
+                float joiFallback = clamp(hemZone * 0.72 + hairOuter * 0.58, 0.0, 0.75) * faceProtect;
+                if (joiFallback > 0.005) {
+                    float breeze = sin(phase * 0.72 + charUV.y * 2.4) * 0.0046 * u.blinkAux.w + u.softBody.w * 0.24;
+                    p.x += breeze * joiFallback;
+                }
             }
         } else if (mode == 4) {
             // ROCKY (4): zero rubber stretch + restrained rigid carapace poise + gentle waving front-right claw via rig.g
@@ -267,8 +295,8 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
         u.viewportRect.y + (1.0 - p.y) * u.viewportRect.w,
         0.0, 1.0
     );
-    // Vertex parallax fallback when no per-pixel depth map is bound
-    float parallaxMul = (isAtlas || hasRig) ? 0.0 : (isRigid ? 0.20 : 0.72);
+    // Fragment shader now provides universal silhouette-safe 2.5D depth parallax across all non-atlas poses
+    float parallaxMul = 0.0;
     float2 parallaxUV = uv - u.gazeTilt.xy * float2(0.009, 0.006) * wTop * parallaxMul;
     out.uv = float2(flipX ? (1.0 - parallaxUV.x) : parallaxUV.x, parallaxUV.y);
     out.rawUV = charUV;
@@ -305,11 +333,18 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
     bool hasRig = (!isAtlas && u.atlasControl.w > 0.5);
     float2 uv = in.uv;
 
-    // P1: True per-pixel 2.5D Spatial Depth Parallax (Apple Spatial Scenes style, zero foot drift!)
+    // P1: True per-pixel 2.5D Spatial Depth Parallax (hero rig.png OR universal foot-pinned silhouette fallback for outfits/working!)
     if (hasRig) {
         float4 rigF = texRigMask.sample(rigS, in.rawUV);
         float depthBias = (rigF.r - 0.50) * (1.0 - rigF.a);
         float2 dOff = u.gazeTilt.xy * float2(0.012, 0.0075) * depthBias;
+        uv = clamp(uv - dOff, float2(0.001), float2(0.999));
+    } else if (!isAtlas) {
+        float groundPin = smoothstep(0.82, 0.95, in.rawUV.y);
+        float headTorso = exp(-0.5 * (pow((in.rawUV.x - 0.50) / 0.26, 2.0) + pow((in.rawUV.y - 0.34) / 0.28, 2.0)));
+        float depthScale = (mode == 4 || mode == 5) ? 0.34 : 0.76;
+        float depthBias = (headTorso - 0.35) * (1.0 - groundPin) * depthScale;
+        float2 dOff = u.gazeTilt.xy * float2(0.010, 0.0062) * depthBias;
         uv = clamp(uv - dOff, float2(0.001), float2(0.999));
     }
 
