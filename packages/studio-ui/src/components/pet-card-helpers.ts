@@ -30,21 +30,12 @@ export const PET_SWITCHES: ReadonlyArray<readonly [
   'alwaysOnTop' | 'showSpeechBubble' | 'clickSound' | 'autonomousRoam' | 'smartPresence' | 'showMarketTicker' | 'marketPriceOnly',
   OasisMessageKey,
 ]> = [
-  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'],
-  ['showSpeechBubble', 'oasis.pet.speechBubble'],
-  ['clickSound', 'oasis.pet.clickSound'],
-  ['autonomousRoam', 'oasis.pet.autonomousRoam'],
-  ['smartPresence', 'oasis.pet.smartPresence'],
-  ['showMarketTicker', 'oasis.pet.marketTicker'],
+  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'], ['showSpeechBubble', 'oasis.pet.speechBubble'],
+  ['clickSound', 'oasis.pet.clickSound'], ['autonomousRoam', 'oasis.pet.autonomousRoam'],
+  ['smartPresence', 'oasis.pet.smartPresence'], ['showMarketTicker', 'oasis.pet.marketTicker'],
   ['marketPriceOnly', 'oasis.pet.marketPriceOnly'],
 ];
-
-export interface StudioPetMarketPillItem {
-  readonly label: string;
-  readonly price: string;
-  readonly delta: string;
-  readonly dir: 'up' | 'down' | 'flat';
-}
+export interface StudioPetMarketPillItem { readonly label: string; readonly price: string; readonly delta: string; readonly dir: 'up' | 'down' | 'flat'; }
 
 export function formatStudioPetMarketPreview(
   items: readonly MarketQuote[] | undefined,
@@ -140,7 +131,7 @@ function isRpcMode(api: StudioTransport): boolean {
 
 function isDirectSidecarHttp(api: StudioTransport): boolean {
   if (isRpcMode(api)) return false;
-  if (typeof window === 'undefined') return true;
+  if (typeof window === 'undefined' || typeof window.location?.protocol !== 'string') return true;
   return /^https?:$/i.test(window.location.protocol);
 }
 
@@ -236,14 +227,22 @@ export function useResolvedPetPoses(
   return fetched && fetched.char === character && fetched.stamp === stamp ? fetched.poses : undefined;
 }
 
-const cachedAtlasByChar = new Map<string, { urlKey: string; uri: string }>();
+const cachedAtlasByChar = new Map<string, { urlKey: string; uri: string; preview?: string }>();
+const MAX_ATLAS_CACHE = 16;
+
+function setBoundedAtlasCache(key: string, val: { urlKey: string; uri: string; preview?: string }): void {
+  cachedAtlasByChar.delete(key);
+  cachedAtlasByChar.set(key, val);
+  if (cachedAtlasByChar.size > MAX_ATLAS_CACHE) {
+    const oldest = cachedAtlasByChar.keys().next().value;
+    if (oldest !== undefined) cachedAtlasByChar.delete(oldest);
+  }
+}
 
 export interface ResolvedPetAtlas {
-  readonly url: string;
-  readonly cols: number;
-  readonly rows: number;
-  readonly blendMode: OasisPetManifest['blendMode'];
-  readonly states: OasisPetManifest['states'];
+  readonly url: string; readonly previewUri?: string; readonly cols: number; readonly rows: number;
+  readonly frameWidth?: number; readonly frameHeight?: number;
+  readonly blendMode: OasisPetManifest['blendMode']; readonly states: OasisPetManifest['states'];
 }
 
 export function useResolvedPetAtlas(
@@ -256,30 +255,30 @@ export function useResolvedPetAtlas(
   const meta = useMemo(() => {
     if (character.startsWith('custom:')) {
       const c = customPets?.find((e) => e.characterId === character);
-      return c ? { rawUrl: c.atlasUrl, cols: c.cols, rows: c.rows, blendMode: c.blendMode, states: c.states } : null;
+      return c ? { rawUrl: c.atlasUrl, cols: c.cols, rows: c.rows, frameWidth: c.frameWidth, frameHeight: c.frameHeight, blendMode: c.blendMode, states: c.states } : null;
     }
     const b = builtinAtlases?.[character];
-    return b ? { rawUrl: b.atlasUrl, cols: b.manifest.cols, rows: b.manifest.rows, blendMode: b.manifest.blendMode, states: b.manifest.states } : null;
+    return b ? { rawUrl: b.atlasUrl, cols: b.manifest.cols, rows: b.manifest.rows, frameWidth: b.manifest.frameWidth, frameHeight: b.manifest.frameHeight, blendMode: b.manifest.blendMode, states: b.manifest.states } : null;
   }, [character, builtinAtlases, customPets]);
   const direct = Boolean(meta && (meta.rawUrl.startsWith('data:') || isDirectSidecarHttp(api)));
   const needsFetch = Boolean(meta && !direct);
-  const [bridged, setBridged] = useState<{ key: string; uri: string } | null>(() => {
+  const [bridged, setBridged] = useState<{ key: string; uri: string; preview?: string } | null>(() => {
     if (!meta) return null;
     const hit = cachedAtlasByChar.get(character);
-    return hit && hit.urlKey === meta.rawUrl ? { key: meta.rawUrl, uri: hit.uri } : null;
+    return hit && hit.urlKey === meta.rawUrl ? { key: meta.rawUrl, uri: hit.uri, preview: hit.preview } : null;
   });
   useEffect(() => {
     if (!needsFetch || !meta) return;
     const hit = cachedAtlasByChar.get(character);
-    if (hit && hit.urlKey === meta.rawUrl) { setBridged({ key: meta.rawUrl, uri: hit.uri }); return; }
+    if (hit && hit.urlKey === meta.rawUrl) { setBridged({ key: meta.rawUrl, uri: hit.uri, preview: hit.preview }); return; }
     let cancelled = false;
     const req = rpcMode
-      ? api.callRpc<{ atlas?: string }>('studio.getPetArt', { char: character, includeAtlas: true }).then((r) => (r.ok ? r.data?.atlas ?? null : null))
-      : studioFetch(`/api/pet-art?char=${encodeURIComponent(character)}`).then((r) => (r.ok ? r.json() as Promise<{ atlas?: string }> : null)).then((d) => d?.atlas ?? null);
-    void req.then((uri) => {
-      if (cancelled || !uri) return;
-      cachedAtlasByChar.set(character, { urlKey: meta.rawUrl, uri });
-      setBridged({ key: meta.rawUrl, uri });
+      ? api.callRpc<{ atlas?: string; preview?: string }>('studio.getPetArt', { char: character, includeAtlas: true }).then((r) => (r.ok ? r.data ?? null : null))
+      : studioFetch(`/api/pet-art?char=${encodeURIComponent(character)}&includeAtlas=1`).then((r) => (r.ok ? r.json() as Promise<{ atlas?: string; preview?: string }> : null));
+    void req.then((d) => {
+      if (cancelled || !d?.atlas) return;
+      setBoundedAtlasCache(character, { urlKey: meta.rawUrl, uri: d.atlas, preview: d.preview });
+      setBridged({ key: meta.rawUrl, uri: d.atlas, preview: d.preview });
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [api, character, meta, needsFetch, rpcMode]);
@@ -287,7 +286,39 @@ export function useResolvedPetAtlas(
   if (!meta) return null;
   const url = direct ? meta.rawUrl : (bridged && bridged.key === meta.rawUrl ? bridged.uri : '');
   if (!url) return null;
-  return { url, cols: meta.cols, rows: meta.rows, blendMode: meta.blendMode, states: meta.states };
+  return { url, previewUri: direct ? undefined : bridged?.preview, cols: meta.cols, rows: meta.rows, frameWidth: meta.frameWidth, frameHeight: meta.frameHeight, blendMode: meta.blendMode, states: meta.states };
+}
+
+export function useResolvedCustomRosterArt(
+  customPets?: readonly StudioCustomPetEntry[],
+): Readonly<Record<string, { atlas?: string; preview?: string }>> {
+  const api = useStudioApi();
+  const rpcMode = isRpcMode(api);
+  const direct = isDirectSidecarHttp(api);
+  const sig = useMemo(() => (customPets ?? []).map((c) => `${c.characterId}:${c.atlasUrl}`).join('|'), [customPets]);
+  const [resolved, setResolved] = useState<Record<string, { atlas?: string; preview?: string }>>({});
+  useEffect(() => {
+    if (direct || !customPets?.length) return;
+    let cancelled = false;
+    for (const c of customPets) {
+      if (c.atlasUrl.startsWith('data:')) continue;
+      const hit = cachedAtlasByChar.get(c.characterId);
+      if (hit && hit.urlKey === c.atlasUrl) {
+        setResolved((p) => (p[c.characterId]?.atlas === hit.uri ? p : { ...p, [c.characterId]: { atlas: hit.uri, preview: hit.preview } }));
+        continue;
+      }
+      const req = rpcMode
+        ? api.callRpc<{ atlas?: string; preview?: string }>('studio.getPetArt', { char: c.characterId, includeAtlas: true }).then((r) => (r.ok ? r.data ?? null : null))
+        : studioFetch(`/api/pet-art?char=${encodeURIComponent(c.characterId)}&includeAtlas=1`).then((r) => (r.ok ? r.json() as Promise<{ atlas?: string; preview?: string }> : null));
+      void req.then((d) => {
+        if (cancelled || !d?.atlas) return;
+        setBoundedAtlasCache(c.characterId, { urlKey: c.atlasUrl, uri: d.atlas, preview: d.preview });
+        setResolved((p) => ({ ...p, [c.characterId]: { atlas: d.atlas, preview: d.preview } }));
+      }).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [api, direct, rpcMode, sig]);
+  return resolved;
 }
 
 export function resolveStudioSpriteSheet(
@@ -303,6 +334,8 @@ export function resolveStudioSpriteSheet(
   if (!st) return null;
   return {
     url: atlas.url, cols: atlas.cols, rows: atlas.rows,
-    row: st.row, frames: st.frames, fps: st.fps, loop: st.mode, blendMode: atlas.blendMode,
+    row: st.row, startCol: st.startCol ?? 0, frames: st.frames, fps: st.fps,
+    frameWidth: atlas.frameWidth, frameHeight: atlas.frameHeight,
+    loop: st.mode, blendMode: atlas.blendMode,
   };
 }

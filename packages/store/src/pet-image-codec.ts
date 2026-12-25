@@ -1,8 +1,6 @@
-import { crc32, deflateSync, inflateRawSync, inflateSync } from 'node:zlib';
-import {
-  CUSTOM_PET_MAX_DIMENSION, CUSTOM_PET_MAX_PIXELS, CUSTOM_PET_MAX_ZIP_BYTES,
-  CUSTOM_PET_MAX_ZIP_ENTRIES, isSafeRelativePath,
-} from '@agy-oasis/protocol';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { CUSTOM_PET_MAX_DIMENSION, CUSTOM_PET_MAX_PIXELS } from '@agy-oasis/protocol';
+export { extractSafeZipFiles } from './pet-zip.js';
 
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -55,7 +53,7 @@ function paeth(a: number, b: number, c: number): number {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
-/** Pure-Node PNG -> RGBA decoder (supports colorTypes 0, 2, 3, 4, 6; bitDepth 8/16; bounded zlib inflate). */
+/** Pure-Node PNG -> RGBA decoder (colorTypes 0,2,3,4,6; bitDepth 1/2/4/8/16; bounded inflate). */
 export function decodePngRgba(buf: Buffer): DecodedRgbaImage {
   if (buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIG)) throw new Error('Invalid PNG signature');
   let width = 0, height = 0, bitDepth = 0, colorType = 0, interlace = 0;
@@ -65,20 +63,23 @@ export function decodePngRgba(buf: Buffer): DecodedRgbaImage {
   while (off + 12 <= buf.length) {
     const len = buf.readUInt32BE(off);
     const type = buf.subarray(off + 4, off + 8).toString('ascii');
-    const dataStart = off + 8;
-    const dataEnd = dataStart + len;
+    const dataStart = off + 8, dataEnd = dataStart + len;
     if (dataEnd + 4 > buf.length) throw new Error('Truncated PNG chunk');
     const chunk = buf.subarray(dataStart, dataEnd);
     if (type === 'IHDR') {
+      if (width > 0) throw new Error('Duplicate IHDR chunk');
       if (len < 13) throw new Error('Malformed IHDR');
       width = chunk.readUInt32BE(0); height = chunk.readUInt32BE(4);
       bitDepth = chunk[8]!; colorType = chunk[9]!;
-      const comp = chunk[10]!, filt = chunk[11]!; interlace = chunk[12]!;
-      if (comp !== 0 || filt !== 0 || interlace !== 0) throw new Error('Unsupported PNG compression/interlace');
+      interlace = chunk[12]!;
+      if (chunk[10] !== 0 || chunk[11] !== 0 || interlace !== 0) throw new Error('Unsupported PNG compression/interlace');
       if (width <= 0 || height <= 0 || width > CUSTOM_PET_MAX_DIMENSION || height > CUSTOM_PET_MAX_DIMENSION || width * height > CUSTOM_PET_MAX_PIXELS) {
         throw new Error(`PNG dimensions out of bounds (${width}x${height})`);
       }
-      if (bitDepth !== 8 && bitDepth !== 16) throw new Error(`Unsupported PNG bitDepth ${bitDepth}`);
+      const validDepth = colorType === 3 ? (bitDepth === 1 || bitDepth === 2 || bitDepth === 4 || bitDepth === 8)
+        : colorType === 0 ? (bitDepth === 1 || bitDepth === 2 || bitDepth === 4 || bitDepth === 8 || bitDepth === 16)
+        : (bitDepth === 8 || bitDepth === 16);
+      if (!validDepth) throw new Error(`Unsupported PNG bitDepth ${bitDepth} for colorType ${colorType}`);
     } else if (type === 'PLTE') plte = chunk;
     else if (type === 'tRNS') trns = chunk;
     else if (type === 'IDAT') idatParts.push(chunk);
@@ -88,17 +89,15 @@ export function decodePngRgba(buf: Buffer): DecodedRgbaImage {
   if (!width || !height || !idatParts.length) throw new Error('Missing IHDR or IDAT');
   const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 3 ? 1 : colorType === 4 ? 2 : colorType === 6 ? 4 : 0;
   if (!channels) throw new Error(`Unsupported PNG colorType ${colorType}`);
-  const bpp = channels * (bitDepth / 8);
-  const stride = width * bpp;
+  const bpp = Math.max(1, Math.ceil((channels * bitDepth) / 8));
+  const stride = Math.ceil((width * channels * bitDepth) / 8);
   const expectedLen = height * (1 + stride);
   const raw = inflateSync(Buffer.concat(idatParts), { maxOutputLength: expectedLen + 64 });
   if (raw.length < expectedLen) throw new Error('PNG IDAT stream too short');
 
   const recon = new Uint8Array(height * stride);
   for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)]!;
-    const srcOff = y * (stride + 1) + 1;
-    const dstOff = y * stride;
+    const f = raw[y * (stride + 1)]!, srcOff = y * (stride + 1) + 1, dstOff = y * stride;
     for (let x = 0; x < stride; x++) {
       const v = raw[srcOff + x]!;
       const a = x >= bpp ? recon[dstOff + x - bpp]! : 0;
@@ -112,29 +111,50 @@ export function decodePngRgba(buf: Buffer): DecodedRgbaImage {
 
   const rgba = new Uint8Array(width * height * 4);
   const step = bitDepth === 16 ? 2 : 1;
-  const keyR = colorType === 2 && trns && trns.length >= 6 ? trns.readUInt16BE(0) >> (bitDepth === 16 ? 8 : 0) : -1;
-  const keyG = colorType === 2 && trns && trns.length >= 6 ? trns.readUInt16BE(2) >> (bitDepth === 16 ? 8 : 0) : -1;
-  const keyB = colorType === 2 && trns && trns.length >= 6 ? trns.readUInt16BE(4) >> (bitDepth === 16 ? 8 : 0) : -1;
-  const keyGray = colorType === 0 && trns && trns.length >= 2 ? trns.readUInt16BE(0) >> (bitDepth === 16 ? 8 : 0) : -1;
-  for (let i = 0; i < width * height; i++) {
-    const s = i * bpp, d = i * 4;
-    if (colorType === 6) {
-      rgba[d] = recon[s]!; rgba[d + 1] = recon[s + step]!; rgba[d + 2] = recon[s + 2 * step]!; rgba[d + 3] = recon[s + 3 * step]!;
-    } else if (colorType === 2) {
-      const r = recon[s]!, g = recon[s + step]!, b = recon[s + 2 * step]!;
-      rgba[d] = r; rgba[d + 1] = g; rgba[d + 2] = b;
-      rgba[d + 3] = (r === keyR && g === keyG && b === keyB) ? 0 : 255;
-    } else if (colorType === 3) {
-      const idx = recon[s]!;
-      if (!plte || idx * 3 + 2 >= plte.length) throw new Error('Invalid PNG palette index');
-      rgba[d] = plte[idx * 3]!; rgba[d + 1] = plte[idx * 3 + 1]!; rgba[d + 2] = plte[idx * 3 + 2]!;
-      rgba[d + 3] = trns && idx < trns.length ? trns[idx]! : 255;
-    } else if (colorType === 4) {
-      const g = recon[s]!;
-      rgba[d] = g; rgba[d + 1] = g; rgba[d + 2] = g; rgba[d + 3] = recon[s + step]!;
-    } else {
-      const g = recon[s]!;
-      rgba[d] = g; rgba[d + 1] = g; rgba[d + 2] = g; rgba[d + 3] = g === keyGray ? 0 : 255;
+  const keyR = colorType === 2 && trns && trns.length >= 6 ? trns.readUInt16BE(0) : -1;
+  const keyG = colorType === 2 && trns && trns.length >= 6 ? trns.readUInt16BE(2) : -1;
+  const keyB = colorType === 2 && trns && trns.length >= 6 ? trns.readUInt16BE(4) : -1;
+  const keyGray = colorType === 0 && trns && trns.length >= 2 ? trns.readUInt16BE(0) : -1;
+  const maxSub = (1 << bitDepth) - 1;
+  for (let y = 0; y < height; y++) {
+    const rowBase = y * stride;
+    for (let x = 0; x < width; x++) {
+      const d = (y * width + x) * 4;
+      if (bitDepth < 8) {
+        const bitPos = x * bitDepth, byte = recon[rowBase + (bitPos >> 3)]!;
+        const idx = (byte >>> (8 - bitDepth - (bitPos & 7))) & maxSub;
+        if (colorType === 3) {
+          if (!plte || idx * 3 + 2 >= plte.length) throw new Error('Invalid PNG palette index');
+          rgba[d] = plte[idx * 3]!; rgba[d + 1] = plte[idx * 3 + 1]!; rgba[d + 2] = plte[idx * 3 + 2]!;
+          rgba[d + 3] = trns && idx < trns.length ? trns[idx]! : 255;
+        } else {
+          const g = Math.round((idx * 255) / maxSub);
+          rgba[d] = g; rgba[d + 1] = g; rgba[d + 2] = g; rgba[d + 3] = idx === keyGray ? 0 : 255;
+        }
+        continue;
+      }
+      const s = rowBase + x * bpp;
+      if (colorType === 6) {
+        rgba[d] = recon[s]!; rgba[d + 1] = recon[s + step]!; rgba[d + 2] = recon[s + 2 * step]!; rgba[d + 3] = recon[s + 3 * step]!;
+      } else if (colorType === 2) {
+        const r = recon[s]!, g = recon[s + step]!, b = recon[s + 2 * step]!;
+        const r16 = bitDepth === 16 ? (r << 8) | recon[s + 1]! : r;
+        const g16 = bitDepth === 16 ? (g << 8) | recon[s + 3]! : g;
+        const b16 = bitDepth === 16 ? (b << 8) | recon[s + 5]! : b;
+        rgba[d] = r; rgba[d + 1] = g; rgba[d + 2] = b;
+        rgba[d + 3] = (r16 === keyR && g16 === keyG && b16 === keyB) ? 0 : 255;
+      } else if (colorType === 3) {
+        const idx = recon[s]!;
+        if (!plte || idx * 3 + 2 >= plte.length) throw new Error('Invalid PNG palette index');
+        rgba[d] = plte[idx * 3]!; rgba[d + 1] = plte[idx * 3 + 1]!; rgba[d + 2] = plte[idx * 3 + 2]!;
+        rgba[d + 3] = trns && idx < trns.length ? trns[idx]! : 255;
+      } else if (colorType === 4) {
+        const g = recon[s]!;
+        rgba[d] = g; rgba[d + 1] = g; rgba[d + 2] = g; rgba[d + 3] = recon[s + step]!;
+      } else {
+        const g = recon[s]!, g16 = bitDepth === 16 ? (g << 8) | recon[s + 1]! : g;
+        rgba[d] = g; rgba[d + 1] = g; rgba[d + 2] = g; rgba[d + 3] = g16 === keyGray ? 0 : 255;
+      }
     }
   }
   return { width, height, rgba };
@@ -191,9 +211,10 @@ export function applyMagentaChromakey(
     if (borderMagenta / Math.max(1, borderTotal) < 0.35) return 'none';
   }
 
+  if (cols < 1 || rows < 1 || width < cols || height < rows) return 'none';
   const keyed = new Uint8Array(totalPx);
-  const cw = Math.max(1, Math.floor(width / Math.max(1, cols)));
-  const ch = Math.max(1, Math.floor(height / Math.max(1, rows)));
+  const queue = new Int32Array(totalPx);
+  const cw = Math.floor(width / cols), ch = Math.floor(height / rows);
   const magDist = (o: number) => Math.hypot(255 - rgba[o]!, rgba[o + 1]!, 255 - rgba[o + 2]!);
   const rbDiff = (o: number) => Math.abs(rgba[o]! - rgba[o + 2]!);
 
@@ -202,16 +223,16 @@ export function applyMagentaChromakey(
     const y0 = r * ch, y1 = r === rows - 1 ? height : (r + 1) * ch;
     for (let c = 0; c < cols; c++) {
       const x0 = c * cw, x1 = c === cols - 1 ? width : (c + 1) * cw;
-      const queue: number[] = [];
+      let qHead = 0, qTail = 0;
       const trySeed = (x: number, y: number) => {
         const idx = y * width + x, o = idx * 4;
         if (keyed[idx] || rgba[o + 3]! === 0) return;
-        if (magDist(o) <= 56 && rbDiff(o) <= 48) { keyed[idx] = 1; queue.push(idx); }
+        if (magDist(o) <= 56 && rbDiff(o) <= 48) { keyed[idx] = 1; queue[qTail++] = idx; }
       };
       for (let x = x0; x < x1; x++) { trySeed(x, y0); trySeed(x, y1 - 1); }
       for (let y = y0; y < y1; y++) { trySeed(x0, y); trySeed(x1 - 1, y); }
-      for (let head = 0; head < queue.length; head++) {
-        const cur = queue[head]!, cy = Math.floor(cur / width), cx = cur - cy * width;
+      while (qHead < qTail) {
+        const cur = queue[qHead++]!, cy = Math.floor(cur / width), cx = cur - cy * width;
         if (cx > x0) trySeed(cx - 1, cy);
         if (cx + 1 < x1) trySeed(cx + 1, cy);
         if (cy > y0) trySeed(cx, cy - 1);
@@ -290,53 +311,4 @@ export function detectRowActiveFrames(img: DecodedRgbaImage, cols: number, rows:
     out.push(lastActive + 1);
   }
   return out;
-}
-
-/** Pure-Node safe ZIP extractor (Store/Deflate only, symlink & traversal rejection, entry/byte caps). */
-export function extractSafeZipFiles(zipBuf: Buffer): Map<string, Buffer> {
-  if (zipBuf.length < 22 || zipBuf.length > CUSTOM_PET_MAX_ZIP_BYTES) throw new Error('ZIP size out of bounds');
-  let eocd = -1;
-  const minPos = Math.max(0, zipBuf.length - 65_557);
-  for (let p = zipBuf.length - 22; p >= minPos; p--) {
-    if (zipBuf.readUInt32LE(p) === 0x06054b50) { eocd = p; break; }
-  }
-  if (eocd < 0) throw new Error('Invalid ZIP archive (missing EOCD)');
-  const totalEntries = zipBuf.readUInt16LE(eocd + 10);
-  const cdOffset = zipBuf.readUInt32LE(eocd + 16);
-  if (totalEntries > CUSTOM_PET_MAX_ZIP_ENTRIES) throw new Error(`ZIP has too many entries (${totalEntries})`);
-
-  const rawFiles = new Map<string, Buffer>();
-  let totalUncompressed = 0, cur = cdOffset;
-  for (let i = 0; i < totalEntries; i++) {
-    if (cur + 46 > zipBuf.length || zipBuf.readUInt32LE(cur) !== 0x02014b50) throw new Error('Malformed ZIP central directory');
-    const method = zipBuf.readUInt16LE(cur + 10), compSize = zipBuf.readUInt32LE(cur + 20), uncompSize = zipBuf.readUInt32LE(cur + 24);
-    const nameLen = zipBuf.readUInt16LE(cur + 28), extraLen = zipBuf.readUInt16LE(cur + 30), commentLen = zipBuf.readUInt16LE(cur + 32);
-    const extAttr = zipBuf.readUInt32LE(cur + 38), localOff = zipBuf.readUInt32LE(cur + 42);
-    const name = zipBuf.subarray(cur + 46, cur + 46 + nameLen).toString('utf8').replaceAll('\\', '/');
-    cur += 46 + nameLen + extraLen + commentLen;
-    if (name.endsWith('/') || name.startsWith('__MACOSX/') || name.endsWith('/.DS_Store') || name === '.DS_Store') continue;
-    if (((extAttr >>> 16) & 0o170000) === 0o120000) throw new Error(`ZIP symlink rejected: ${name}`);
-    if (!isSafeRelativePath(name)) throw new Error(`Unsafe ZIP path: ${name}`);
-    totalUncompressed += uncompSize;
-    if (totalUncompressed > CUSTOM_PET_MAX_ZIP_BYTES) throw new Error('ZIP uncompressed size exceeds limit');
-    if (localOff + 30 > zipBuf.length || zipBuf.readUInt32LE(localOff) !== 0x04034b50) throw new Error('Malformed ZIP local header');
-    const dataStart = localOff + 30 + zipBuf.readUInt16LE(localOff + 26) + zipBuf.readUInt16LE(localOff + 28);
-    if (dataStart + compSize > zipBuf.length) throw new Error('Truncated ZIP entry');
-    const compData = zipBuf.subarray(dataStart, dataStart + compSize);
-    const out = method === 0 ? Buffer.from(compData) : method === 8 ? inflateRawSync(compData, { maxOutputLength: uncompSize + 64 }) : null;
-    if (!out) throw new Error(`Unsupported ZIP method ${method}`);
-    rawFiles.set(name, out);
-  }
-  // Flatten single top-level wrapper folder when all entries share one prefix
-  const names = [...rawFiles.keys()];
-  const firstSlash = names[0]?.indexOf('/') ?? -1;
-  if (firstSlash > 0) {
-    const prefix = names[0]!.slice(0, firstSlash + 1);
-    if (names.every((n) => n.startsWith(prefix) && n.length > prefix.length)) {
-      const flat = new Map<string, Buffer>();
-      for (const [k, v] of rawFiles) flat.set(k.slice(prefix.length), v);
-      return flat;
-    }
-  }
-  return rawFiles;
 }

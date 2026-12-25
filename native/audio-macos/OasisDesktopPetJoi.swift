@@ -38,6 +38,13 @@ enum PetQuipBook {
     }
 
     static func nextPokeQuip(character: String, isChinese: Bool, counter: Int) -> String {
+        if let customLine = PetAtlasCache.customQuip(character: character, category: "click", isChinese: isChinese, counter: counter) {
+            return customLine
+        }
+        if PetAtlasCache.isCustomCharacter(character) {
+            let neutral = isChinese ? ["摸摸收到啦！♥", "嘿嘿好开心～", "随时为你加油！"] : ["Pat received! ♥", "Hehe! Happy~", "Cheering for you!"]
+            return neutral[abs(counter) % neutral.count]
+        }
         let fallback = isChinese ? ["摇尾巴～"] : ["*wag wag*"]
         let bank = (isChinese ? pokeZh : pokeEn)[character] ?? (isChinese ? pokeZh["pup"] : pokeEn["pup"]) ?? fallback
         return bank[abs(counter) % max(1, bank.count)]
@@ -45,6 +52,19 @@ enum PetQuipBook {
 
     static func defaultEventQuip(character: String, kind: String, label: String?, isChinese: Bool, counter: Int) -> String? {
         let pick: ([String]) -> String = { list in list[abs(counter) % max(1, list.count)] }
+        if PetAtlasCache.isCustomCharacter(character) {
+            if let customLine = PetAtlasCache.customQuip(character: character, category: kind, isChinese: isChinese, counter: counter) {
+                return customLine
+            }
+            switch kind {
+            case "poke":    return nextPokeQuip(character: character, isChinese: isChinese, counter: counter)
+            case "done":    return pick(isChinese ? ["全绿通关！做得真棒！♥", "漂亮收工！♥"] : ["All green! Nicely done! ♥", "Clean finish! ♥"])
+            case "waiting": return pick(isChinese ? ["轮到你啦！等你确认～", "随时准备出发！"] : ["Your turn! Ready when you are.", "Standing by for confirmation!"])
+            case "error":   return pick(isChinese ? ["哎呀发现一点小报错！", "别慌，咱们一起修好！"] : ["Oops—spotted an error!", "Don’t worry, let’s fix it!"])
+            case "tool":    return (label?.isEmpty == false) ? label : nil
+            default:        return label
+            }
+        }
         switch kind {
         case "poke":
             return nextPokeQuip(character: character, isChinese: isChinese, counter: counter)
@@ -80,12 +100,12 @@ enum PetQuipBook {
     static func moodLabel(_ mood: String, isChinese: Bool) -> String {
         switch mood {
         case "working": return isChinese ? "运行中" : "Working"
-        case "reading": return isChinese ? "检索中" : "Reading"
-        case "waiting": return isChinese ? "等待中" : "Waiting"
+        case "reading": return isChinese ? "查阅中" : "Reading"
+        case "waiting": return isChinese ? "等待确认" : "Waiting"
         case "happy":   return isChinese ? "已完成" : "Done"
         case "error":   return isChinese ? "出错" : "Error"
-        case "sleep":   return isChinese ? "休眠中" : "Resting"
-        default:        return isChinese ? "待命" : "Ready"
+        case "sleep":   return isChinese ? "休眠中" : "Sleep"
+        default:        return isChinese ? "待机" : "Idle"
         }
     }
 }

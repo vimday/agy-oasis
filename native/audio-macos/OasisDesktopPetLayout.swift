@@ -69,6 +69,8 @@ extension OasisDesktopPetPanel {
                 self.state = next
                 self.hideAndRelease()
             } else if let panel = self.panel, panel.isVisible, !self.isDraggingPanel {
+                self.clearEdgeTuck()
+                self.clearWindowPerch()
                 let metrics = PetLayoutMetrics.forSize(next.size, character: next.character)
                 let clamped = self.resolveOrigin(for: next, size: metrics.panelSize, metrics: metrics, currentOrigin: panel.frame.origin, previousSize: panel.frame.size, preferredScreen: panel.screen)
                 panel.setFrameOrigin(clamped)

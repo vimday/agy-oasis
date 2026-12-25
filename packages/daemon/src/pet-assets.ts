@@ -6,7 +6,7 @@ import {
   OasisPetManifestSchema, isBuiltinDesktopPetCharacter, isValidCustomPetSlug,
   type BuiltinDesktopPetCharacter, type CustomDesktopPetSummary, type OasisPaths, type OasisPetManifest, type OasisPetQuips,
 } from '@agy-oasis/protocol';
-import { listCustomPetManifests, resolveConfinedPath } from '@agy-oasis/store';
+import { listCustomPetManifests, readFileNoFollow, resolveConfinedPath } from '@agy-oasis/store';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
 const MAX_FILE_CACHE_ENTRIES = 192;
@@ -38,25 +38,17 @@ interface SnapshotAssetCacheEntry {
 const fileCache = new Map<string, FileCacheEntry>();
 const resolvedDirCache = new Map<string, string | null>();
 const snapshotAssetCache = new Map<string, SnapshotAssetCacheEntry>();
+const builtinAtlasCache = new Map<string, { expiresAt: number; data: Readonly<Record<string, { atlasUrl: string; manifest: OasisPetManifest }>> }>();
+const customSummaryCache = new Map<string, { expiresAt: number; data: CustomDesktopPetSummary[] }>();
 
 export function clearDesktopPetArtCache(): void {
-  fileCache.clear();
-  resolvedDirCache.clear();
-  snapshotAssetCache.clear();
+  fileCache.clear(); resolvedDirCache.clear(); snapshotAssetCache.clear(); builtinAtlasCache.clear(); customSummaryCache.clear();
 }
 
 function resolveAssetsDir(baseDir: string): string | null {
   if (resolvedDirCache.has(baseDir)) return resolvedDirCache.get(baseDir) ?? null;
-  const candidates = [
-    join(baseDir, '../../assets/pet'),
-    join(baseDir, '../../../plugin/assets/pet'),
-    join(baseDir, '../assets/pet'),
-  ];
-  const found = candidates.find((p) => existsSync(p)) ?? null;
-  if (resolvedDirCache.size >= 32) {
-    const oldest = resolvedDirCache.keys().next().value;
-    if (oldest !== undefined) resolvedDirCache.delete(oldest);
-  }
+  const found = [join(baseDir, '../../assets/pet'), join(baseDir, '../../../plugin/assets/pet'), join(baseDir, '../assets/pet')].find((p) => existsSync(p)) ?? null;
+  if (resolvedDirCache.size >= 32) { const k = resolvedDirCache.keys().next().value; if (k !== undefined) resolvedDirCache.delete(k); }
   resolvedDirCache.set(baseDir, found);
   return found;
 }
@@ -254,6 +246,9 @@ export function loadBuiltinPetAtlases(
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
 ): Readonly<Record<string, { atlasUrl: string; manifest: OasisPetManifest }>> {
+  const cacheKey = `${baseDir}\0${paths?.oasisHome ?? ''}`;
+  const now = Date.now(), hit = builtinAtlasCache.get(cacheKey);
+  if (hit && hit.expiresAt > now) return hit.data;
   const out: Record<string, { atlasUrl: string; manifest: OasisPetManifest }> = {};
   const bundledDir = resolveAssetsDir(baseDir);
   for (const id of CHARACTERS) {
@@ -262,18 +257,27 @@ export function loadBuiltinPetAtlases(
       const mPath = join(dir, 'oasis-pet.json');
       if (!existsSync(mPath)) continue;
       try {
-        const st = lstatSync(mPath);
-        if (!st.isFile() || st.isSymbolicLink() || st.size > CUSTOM_PET_MAX_MANIFEST_BYTES) continue;
-        const parsed = OasisPetManifestSchema.safeParse(JSON.parse(readFileSync(mPath, 'utf8')));
+        const buf = readFileNoFollow(mPath, { maxBytes: CUSTOM_PET_MAX_MANIFEST_BYTES, rootDir: dir });
+        const parsed = OasisPetManifestSchema.safeParse(JSON.parse(buf.toString('utf8')));
         if (!parsed.success) continue;
-        const img = readCachedImage(join(dir, parsed.data.atlas), CUSTOM_PET_MAX_ATLAS_BYTES);
+        const imgPath = resolveConfinedPath(dir, parsed.data.atlas, { mustExist: true, allowSymlink: false });
+        const img = readCachedImage(imgPath, CUSTOM_PET_MAX_ATLAS_BYTES);
         if (!img) continue;
         out[id] = { atlasUrl: `/pet-art/${id}/atlas.${img.ext}?v=${img.hash}`, manifest: parsed.data };
         break;
       } catch { /* ignore invalid atlas */ }
     }
   }
+  builtinAtlasCache.set(cacheKey, { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, data: out });
   return out;
+}
+
+function readCustomManifest(dir: string): OasisPetManifest | null {
+  try {
+    const buf = readFileNoFollow(join(dir, 'oasis-pet.json'), { maxBytes: CUSTOM_PET_MAX_MANIFEST_BYTES, rootDir: dir });
+    const parsed = OasisPetManifestSchema.safeParse(JSON.parse(buf.toString('utf8')));
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
 }
 
 export function loadCustomDesktopPetFile(
@@ -285,43 +289,47 @@ export function loadCustomDesktopPetFile(
   const root = join(paths.oasisHome, 'pet-art');
   try {
     const dir = resolveConfinedPath(root, slug, { mustExist: true, allowSymlink: false });
+    const manifest = readCustomManifest(dir);
     if (kind === 'preview') {
+      if (manifest?.preview) {
+        const pPath = resolveConfinedPath(dir, manifest.preview, { mustExist: true, allowSymlink: false });
+        const prev = readCachedImage(pPath, MAX_PET_ART_BYTES);
+        if (prev) return prev;
+      }
       const prev = readFirstImage(dir, 'preview', MAX_PET_ART_BYTES);
       if (prev) return prev;
     }
+    if (manifest?.atlas) {
+      const aPath = resolveConfinedPath(dir, manifest.atlas, { mustExist: true, allowSymlink: false });
+      const img = readCachedImage(aPath, CUSTOM_PET_MAX_ATLAS_BYTES);
+      if (img) return img;
+    }
     return readFirstImage(dir, 'atlas', CUSTOM_PET_MAX_ATLAS_BYTES);
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 export function loadCustomDesktopPetSummaries(paths?: Pick<OasisPaths, 'oasisHome'>): CustomDesktopPetSummary[] {
   if (!paths?.oasisHome) return [];
-  const root = join(paths.oasisHome, 'pet-art');
-  const manifests = listCustomPetManifests(root);
+  const root = join(paths.oasisHome, 'pet-art'), now = Date.now(), hit = customSummaryCache.get(root);
+  if (hit && hit.expiresAt > now) return hit.data;
   const out: CustomDesktopPetSummary[] = [];
-  for (const m of manifests) {
+  for (const m of listCustomPetManifests(root)) {
     const atlas = loadCustomDesktopPetFile(m.id, 'atlas', paths);
     if (!atlas) continue;
-    const preview = loadCustomDesktopPetFile(m.id, 'preview', paths) ?? atlas;
+    const atlasUrl = `/pet-art/custom/${m.id}/atlas.${atlas.ext}?v=${atlas.hash}`;
+    const hasDedicatedPreview = Boolean(m.preview);
+    const preview = hasDedicatedPreview ? loadCustomDesktopPetFile(m.id, 'preview', paths) : null;
+    const previewUrl = preview && preview.hash !== atlas.hash
+      ? `/pet-art/custom/${m.id}/preview.${preview.ext}?v=${preview.hash}` : atlasUrl;
     out.push({
-      id: m.id,
-      characterId: `custom:${m.id}`,
-      name: m.name,
-      ...(m.zhName ? { zhName: m.zhName } : {}),
-      ...(m.description ? { description: m.description } : {}),
-      sourceFormat: m.sourceFormat,
-      cols: m.cols,
-      rows: m.rows,
-      frameWidth: m.frameWidth,
-      frameHeight: m.frameHeight,
-      blendMode: m.blendMode,
-      physics: m.physics,
-      atlasUrl: `/pet-art/custom/${m.id}/atlas.${atlas.ext}?v=${atlas.hash}`,
-      previewUrl: `/pet-art/custom/${m.id}/preview.${preview.ext}?v=${preview.hash}`,
-      states: m.states,
+      id: m.id, characterId: `custom:${m.id}`, name: m.name,
+      ...(m.zhName ? { zhName: m.zhName } : {}), ...(m.description ? { description: m.description } : {}),
+      sourceFormat: m.sourceFormat, cols: m.cols, rows: m.rows, frameWidth: m.frameWidth, frameHeight: m.frameHeight,
+      blendMode: m.blendMode, physics: m.physics, atlasUrl, previewUrl, states: m.states,
+      ...(m.quips ? { quips: m.quips } : {}),
     });
   }
+  customSummaryCache.set(root, { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, data: out });
   return out;
 }
 
@@ -329,7 +337,6 @@ export function loadCustomPetQuips(slug: string, paths?: Pick<OasisPaths, 'oasis
   if (!paths?.oasisHome || !isValidCustomPetSlug(slug)) return undefined;
   try {
     const dir = resolveConfinedPath(join(paths.oasisHome, 'pet-art'), slug, { mustExist: true, allowSymlink: false });
-    const parsed = OasisPetManifestSchema.safeParse(JSON.parse(readFileSync(join(dir, 'oasis-pet.json'), 'utf8')));
-    return parsed.success ? parsed.data.quips : undefined;
+    return readCustomManifest(dir)?.quips;
   } catch { return undefined; }
 }

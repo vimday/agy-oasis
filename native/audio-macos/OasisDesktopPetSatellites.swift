@@ -93,7 +93,8 @@ final class PetSatelliteLayer: CALayer {
         metrics: PetLayoutMetrics,
         viewBounds: CGRect,
         isDark: Bool,
-        hoveredId: String?
+        hoveredId: String?,
+        allowPulse: Bool = true
     ) {
         let clamped = Array(satellites.prefix(4))
         if clamped.isEmpty {
@@ -101,7 +102,7 @@ final class PetSatelliteLayer: CALayer {
             return
         }
         let sig = clamped.map { "\($0.id)|\($0.status)|\($0.label)" }.joined(separator: ";")
-            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(isDark ? 1 : 0)|\(hoveredId ?? "")"
+            + "#\(Int(viewBounds.width))x\(Int(viewBounds.height))|\(isDark ? 1 : 0)|\(allowPulse ? 1 : 0)|\(hoveredId ?? "")"
         if sig == lastSignature && frame == viewBounds { return }
         lastSignature = sig
 
@@ -169,8 +170,8 @@ final class PetSatelliteLayer: CALayer {
             addSublayer(halo)
             addSublayer(dot)
 
-            // GPU-driven CoreAnimation pulse for waiting/error satellites (0 Swift CPU ticks/sec!)
-            if !reduceMotion && (sat.status == "waiting" || sat.status == "error") {
+            // GPU-driven CoreAnimation pulse for waiting/error satellites (paused during sleep/occlusion/low-power!)
+            if allowPulse && !reduceMotion && (sat.status == "waiting" || sat.status == "error") {
                 let scaleAnim = CABasicAnimation(keyPath: "transform.scale")
                 scaleAnim.fromValue = 0.85
                 scaleAnim.toValue = 1.42

@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.2.0"
+private let companionVersion = "2.2.1"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 
@@ -453,7 +453,7 @@ final class OasisRelayPanel {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true
         )
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
-        p.level = .floating; p.hidesOnDeactivate = false; p.ignoresMouseEvents = true
+        p.level = .statusBar; p.hidesOnDeactivate = false; p.ignoresMouseEvents = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         let v = RelayPillCanvas(frame: NSRect(x: 0, y: 0, width: 170, height: 28))
         p.contentView = v
@@ -467,8 +467,9 @@ final class OasisRelayPanel {
         case "topright":    return CGPoint(x: floor(vf.maxX - size.width - 14), y: floor(vf.maxY - size.height - 10))
         case "bottomright": return CGPoint(x: floor(vf.maxX - size.width - 14), y: floor(vf.minY + 14))
         default:
-            if screen.safeAreaInsets.top > 0, let aux = screen.auxiliaryTopRightArea {
-                return CGPoint(x: floor(min(aux.maxX - size.width - 8, aux.minX + 10)), y: floor(aux.midY - size.height / 2))
+            if screen.safeAreaInsets.top > 0, let aux = screen.auxiliaryTopRightArea, aux.width >= size.width + 16 {
+                let x = max(aux.minX + 6, min(aux.maxX - size.width - 8, aux.minX + 10))
+                return CGPoint(x: floor(x), y: floor(aux.midY - size.height / 2))
             }
             return CGPoint(x: floor(vf.midX - size.width / 2), y: floor(vf.maxY - size.height - 8))
         }

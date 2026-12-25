@@ -177,12 +177,18 @@ export function importCustomPetFromBuffers(
     throw new Error(`Custom pet limit reached (${CUSTOM_PET_MAX_COUNT})`);
   }
 
-  const grid = explicitManifest && typeof explicitManifest.cols === 'number' && typeof explicitManifest.rows === 'number'
+  const rawGrid = explicitManifest && typeof explicitManifest.cols === 'number' && typeof explicitManifest.rows === 'number'
     ? { sourceFormat: (explicitManifest.sourceFormat as OasisPetSourceFormat | undefined) ?? 'custom-grid', cols: explicitManifest.cols, rows: explicitManifest.rows }
     : detectGridSpec(hdr.width, hdr.height, { ...opts, cols: opts.cols ?? codexMeta?.cols, rows: opts.rows ?? codexMeta?.rows }, Boolean(codexMeta));
-
-  const frameWidth = Math.max(8, Math.floor(hdr.width / grid.cols));
-  const frameHeight = Math.max(8, Math.floor(hdr.height / grid.rows));
+  if (!Number.isInteger(rawGrid.cols) || rawGrid.cols < 1 || rawGrid.cols > 32 || !Number.isInteger(rawGrid.rows) || rawGrid.rows < 1 || rawGrid.rows > 32) {
+    throw new Error(`Invalid sprite grid (${rawGrid.cols}x${rawGrid.rows}); cols and rows must be integers in 1..32`);
+  }
+  const grid = rawGrid;
+  const frameWidth = Math.floor(hdr.width / grid.cols);
+  const frameHeight = Math.floor(hdr.height / grid.rows);
+  if (frameWidth < 8 || frameHeight < 8 || frameWidth > 1024 || frameHeight > 1024) {
+    throw new Error(`Sprite frame size out of bounds (${frameWidth}x${frameHeight}; expected 8..1024px)`);
+  }
 
   let outAtlasBuf = input.atlasBuffer;
   let outExt: 'png' | 'webp' = hdr.format;
@@ -233,6 +239,9 @@ export function importCustomPetFromBuffers(
 
   const targetDir = resolveConfinedPath(petArtRoot, slug, { mustExist: false, allowSymlink: false });
   ensureSecureDir(targetDir, SECURE_DIR_MODE);
+  const staleAtlas = join(targetDir, `atlas.${outExt === 'png' ? 'webp' : 'png'}`);
+  if (existsSync(staleAtlas)) rmSync(staleAtlas, { force: true });
+  if (!previewBuf && existsSync(join(targetDir, 'preview.png'))) rmSync(join(targetDir, 'preview.png'), { force: true });
   atomicWriteFile(join(targetDir, `atlas.${outExt}`), outAtlasBuf, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
   if (previewBuf) atomicWriteFile(join(targetDir, 'preview.png'), previewBuf, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
   atomicWriteJson(join(targetDir, 'oasis-pet.json'), manifest, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
@@ -252,7 +261,11 @@ export function importCustomPetFromZipBuffer(
   const manifestJson = files.get('oasis-pet.json')?.toString('utf8');
   const codexPetJson = files.get('pet.json')?.toString('utf8');
   let sheetName = '';
-  if (codexPetJson) {
+  if (manifestJson) {
+    const parsed = JSON.parse(manifestJson) as { atlas?: string };
+    if (parsed.atlas && isSafeRelativePath(parsed.atlas) && files.has(parsed.atlas)) sheetName = parsed.atlas;
+  }
+  if (!sheetName && codexPetJson) {
     const parsed = JSON.parse(codexPetJson) as { spritesheetPath?: string; spritesheet?: string };
     const cand = parsed.spritesheetPath ?? parsed.spritesheet ?? '';
     if (cand && isSafeRelativePath(cand) && files.has(cand)) sheetName = cand;

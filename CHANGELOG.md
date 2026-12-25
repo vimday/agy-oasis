@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.2.1 (2026-12-25)
+
+## English
+
+### Engineering Hardening & Antigravity-Synced Bilingual Companion Parity
+- **Antigravity-Synced Bilingual Companion Dialogue (`en` / `zh-CN` / `zh-TW`):**
+  - Strictly aligned companion dialogue, status badges, mood labels, hover pills, and Studio previews to Antigravity App's live UI language (`hostAppearance.lang`), eliminating OS `LC_ALL`/`LANG` divergence from Studio UI.
+  - Added full `zh-TW` conversion across daemon `PetMind` quips, status labels, and Studio companion controls; immediately clears stale-language speech bubbles in macOS native Swift on live locale switches.
+  - Wired custom companion bilingual `quips` / `quips.zh` cleanly across Daemon, macOS Native Swift (`OasisDesktopPetAtlas.swift`), and Studio UI, with a dedicated neutral bilingual fallback pool so custom companions never leak built-in Maltese (`pup`) lines.
+- **macOS Native Companion Engine & Zero-Idle Power Hardening (`native/audio-macos/OasisDesktopPet*.swift`):**
+  - **Autonomous Roam Starvation Fix**: Preserved wall-clock `autoRoamNextFireAt` across transient 2s `IdleBeat` micro-gestures so autonomous strolling reliably triggers on cadence.
+  - **Zero-Idle GPU/CPU Protection**: Fixed Low Power Mode 30Hz `reconcileTimers()` thrashing (`displayDriver.matches(highRate:)`), gated orbital satellite `CAAnimationGroup` pulsing on visibility/sleep/Low Power Mode, guarded `wantCalmBreathNow` on window occlusion, capped static `error`/`happy` calm breath to 18s, and prevented async Metal `onReady` from allocating hidden surfaces.
+  - **Rendering & Spatial Robustness**: Eliminated frozen Metal ghost frames on bitmap fallback (`metalLayer.isHidden = !usedMetal`), smoothed crossfade Ambient Rim Light across adjacent atlas frames, fixed Edge Peek getting stuck popped-out after bubble dismissal, tightened Window-Edge Perch vertical clearance near Notch titlebars, fixed Smart Presence locomotion cancellation + display-clamped restoration, and honored custom `facing`/`stridePx`/per-state `flipX`.
+- **Store, Codec, RPC, SQLite & Studio UI Hardening (`packages/{store,daemon,cli,studio-ui}`):**
+  - **Security & Codec**: Split safe ZIP extraction into `packages/store/src/pet-zip.ts`, closed a ZIP Store-method bomb bypass (`compSize === uncompSize` + `inflateRawSync` remaining-budget cap), moved grid/frame validation before array allocation (preventing OOM on malformed `cols`/`rows`), added 1/2/4-bit indexed & grayscale PNG support + exact 16-bit `tRNS` handling, and cleaned stale opposite-extension `atlas.{png,webp}` / `preview.png` files on PNG ↔ WebP re-imports.
+  - **Persistence & Studio Parity**: Retained `PetBondLedger` `dirty` flag on transient `SQLITE_BUSY` errors and blocked prototype-pollution keys; added 2s TTL cache + `/api/settings/reload` invalidation for pet art and CLI `pet import`/`remove`; fixed custom companion roster/hero thumbnails in Full Oasis CDP-RPC mode, bounded the Studio atlas LRU cache (`<= 16`), honored `startCol`/non-square frames/`oneshot`/`prefers-reduced-motion`/tab visibility, and guarded `window.location?.protocol` in offline sandbox previews.
+
+## 简体中文
+
+### 工程深度加固 & 跟随 Antigravity 宿主语言的中英双语伴侣同步
+- **严格对齐 Antigravity App 语言的中英繁三语伴侣体验（`en` / `zh-CN` / `zh-TW`）：**
+  - 桌面伴侣台词、状态标签、悬停提示（如 TARS 幽默度）与 Studio 预览全面对齐 Antigravity 宿主实时界面语言（`hostAppearance.lang`），消除与系统 `LC_ALL`/`LANG` 环境变量不一致导致的语种漂移。
+  - 补齐 Daemon `PetMind` 台词、状态标签与 Studio 伴侣界面的繁体中文（`zh-TW`）转换；macOS 原生端在宿主语言切换时立即清除旧语种气泡并无缝切换新语种。
+  - 全链路打通自定义伴侣双语台词（`quips` / `quips.zh`），并在未配置自定义台词时提供中性双语兜底句库，彻底杜绝自定义角色串台输出内置小白（`pup`）台词。
+- **macOS 原生引擎与零功耗红线加固（`native/audio-macos/OasisDesktopPet*.swift`）：**
+  - **修复自由漫步饿死问题**：以真实时钟 `autoRoamNextFireAt` 跨越短暂 `IdleBeat` 微动作，确保 `35–65s` 自由漫步稳定触发。
+  - **严守 `0.0%` 空闲功耗**：修复低电量模式 30Hz 下 `reconcileTimers()` 反复重建计时器抖动、门控轨道卫星 `CAAnimationGroup` 脉冲（休眠/遮挡/低电量自动停振）、为呼吸态增加窗口可见性门控与 `error`/`happy` 18 秒上限，并防止隐藏态触发异步 Metal 表面分配。
+  - **渲染与空间交互加固**：修复切回静态图时的 Metal 残影帧、消除跨帧溶图边缘光闪烁、修复气泡消失后 Edge Peek 卡在伸出态、优化刘海屏窗口顶边停靠高度余量、修复 Smart Presence 恢复时的多屏坐标钳制与移动冲突，并完整支持自定义 `facing`/`stridePx`/单态 `flipX`。
+- **存储、编解码、RPC、SQLite 与 Studio UI 鲁棒性加固（`packages/{store,daemon,cli,studio-ui}`）：**
+  - **安全与图像编解码**：拆分独立 `packages/store/src/pet-zip.ts`，堵住 ZIP Store 模式炸弹绕过（强校 `compSize === uncompSize` 与剩余字节预算）、前置网格/帧尺寸合法性校验以防恶意 `cols`/`rows` 引发 OOM、补齐 1/2/4-bit 调色板与灰度 PNG 及 16-bit `tRNS` 解码，并在 PNG ↔ WebP 重新导入时自动清理残留旧扩展名文件。
+  - **持久化与 Studio 完整兼容**：`PetBondLedger` 遇瞬时 `SQLITE_BUSY` 时保留 `dirty` 标记重试并过滤原型链污染键；为伴侣素材引入 2s TTL 缓存并接入 CLI `pet import`/`remove` 热重载；修复 Full Oasis CDP-RPC 模式下自定义伴侣缩略图加载、限制 Studio 图集 LRU 缓存（`<= 16`）、完整支持 `startCol`/非正方形帧/`oneshot`/`prefers-reduced-motion`/页签隐藏暂停与离线预览沙箱安全访问。
+
+---
+
 ## 2.2.0 (2026-12-25)
 
 ## English

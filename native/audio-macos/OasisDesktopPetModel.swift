@@ -396,7 +396,7 @@ struct PetRenderSnapshot {
 extension OasisDesktopPetPanel {
     func buildContextMenu() -> NSMenu {
         let zh = state.isChinese
-        let menu = NSMenu(title: "Oasis Desktop Pet")
+        let menu = NSMenu(title: zh ? "绿洲桌面伴侣" : "Oasis Desktop Pet")
 
         let chars: [(id: String, title: String)] = [
             ("pup", zh ? "线条小狗 · 小白" : "Maltese (Line Pup)"),
@@ -665,7 +665,6 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuToggleSmartPresence(_ sender: NSMenuItem) {
         let on = !state.smartPresence
-        if !on && edgeTuckReason == .smartPresence { clearEdgeTuck() }
         let next = syncLockedState({ $0.smartPresence = on }, fields: ["smartPresence"])
         applyOnMain(next)
         emitPetAction(["action": "setSmartPresence", "smartPresence": on])
@@ -709,7 +708,7 @@ extension OasisDesktopPetPanel {
     }
 
     @objc private func menuHidePet(_ sender: NSMenuItem) {
-        _ = syncLockedState({ $0.visible = false }, guardLocal: false)
+        _ = syncLockedState({ $0.visible = false }, fields: ["visible"], guardLocal: true)
         state.visible = false
         hideAndRelease()
         emitPetAction(["action": "hide"])

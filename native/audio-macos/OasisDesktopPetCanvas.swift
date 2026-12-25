@@ -356,6 +356,7 @@ final class PetCanvasView: NSView {
                 ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
 
             let usedMetal = renderMetalSpriteIfPossible(snap: snap, scale: scale, isDark: isDark)
+            metalRenderer?.metalLayer.isHidden = !usedMetal
             if usedMetal {
                 if fallbackSpriteLayer.contents != nil {
                     CATransaction.begin()
@@ -436,12 +437,15 @@ final class PetCanvasView: NSView {
                 }
             }
 
+            let satVisible = window?.occlusionState.contains(.visible) ?? true
+            let allowSatPulse = satVisible && snap.effectiveMood != "sleep" && !ProcessInfo.processInfo.isLowPowerModeEnabled
             satelliteLayer.sync(
                 satellites: snap.state.satellites,
                 metrics: metrics,
                 viewBounds: bounds,
                 isDark: isDark,
-                hoveredId: snap.hoveredSatellite?.id
+                hoveredId: snap.hoveredSatellite?.id,
+                allowPulse: allowSatPulse
             )
             let pillSpec = resolvePillContent(snap: snap, isDark: isDark)
             pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark)
@@ -638,7 +642,7 @@ final class PetCanvasView: NSView {
             }
             if let tps = snap.state.tps, tps > 0.5 { parts.append("\(Int(tps.rounded())) t/s") }
             if let pct = snap.state.ctxPct { parts.append("\(pct)%") }
-            if snap.state.character == "tars" { parts.append("H:\(snap.trick.humorPct)%") }
+            if snap.state.character == "tars" { parts.append(snap.state.isChinese ? "幽默:\(snap.trick.humorPct)%" : "H:\(snap.trick.humorPct)%") }
             if snap.state.bondLevel > 1 { parts.append("♥ Lv.\(snap.state.bondLevel)") }
             return PetPillContent(kind: .telemetry, text: parts.joined(separator: " · "), marketText: nil, leadDir: "flat")
         }

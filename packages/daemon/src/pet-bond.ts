@@ -145,7 +145,7 @@ export class PetBondLedger {
       if (saved.byCharacter && typeof saved.byCharacter === 'object') {
         let count = 0;
         for (const [charId, entry] of Object.entries(saved.byCharacter)) {
-          if (count >= 64 || !entry || typeof entry !== 'object') continue;
+          if (count >= 64 || !entry || typeof entry !== 'object' || charId === '__proto__' || charId === 'constructor' || charId === 'prototype') continue;
           const xp = typeof entry.xp === 'number' && Number.isFinite(entry.xp) ? Math.max(0, Math.min(9999, Math.floor(entry.xp))) : 0;
           const interactions = typeof entry.interactions === 'number' && Number.isFinite(entry.interactions) ? Math.max(0, Math.min(9999, Math.floor(entry.interactions))) : 0;
           if (xp > 0 || interactions > 0) {
@@ -189,21 +189,28 @@ export class PetBondLedger {
   flush(): void {
     if (this.flushTimer !== null) { clearTimeout(this.flushTimer); this.flushTimer = null; }
     if (!this.dirty || !this.storage) return;
-    this.dirty = false;
-    const byCharacter: Record<string, { xp: number; interactions: number }> = {};
+    const byCharacter: Record<string, { xp: number; interactions: number }> = Object.create(null);
     const keys = new Set([...this.xpMap.keys(), ...this.countMap.keys()]);
     for (const k of keys) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
       byCharacter[k] = { xp: this.xpMap.get(k) ?? 0, interactions: this.countMap.get(k) ?? 0 };
     }
     const payload: PersistedPetBondV1 = {
       version: 1,
-      byCharacter,
+      byCharacter: { ...byCharacter },
       firstSeenDate: this.firstSeenDate,
       activeDays: this.activeDays,
       lastActiveDate: this.lastActiveDate || this.firstSeenDate,
       humorPct: this.tarsHumorPct,
     };
-    try { this.storage.setSetting(PET_BOND_SETTING_KEY, payload, this.now()); } catch { /* non-fatal */ }
+    try {
+      this.storage.setSetting(PET_BOND_SETTING_KEY, payload, this.now());
+      this.dirty = false;
+    } catch { /* keep dirty=true so next flush retries after transient SQLITE_BUSY */ }
+  }
+
+  pruneCharacter(character: string): void {
+    if (this.xpMap.delete(character) || this.countMap.delete(character)) this.schedulePersist();
   }
 
   record(character: DesktopPetCharacter, kind: PetBondEventKind): PetBondAwardResult {

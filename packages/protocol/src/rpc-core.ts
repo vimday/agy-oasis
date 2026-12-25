@@ -230,8 +230,8 @@ export const CoreRpcSchemaMap = {
   'pet.importCustom': {
     params: z.object({
       fileName: z.string().min(1).max(200),
-      dataBase64: z.string().min(8).max(16_000_000),
-      id: z.string().max(40).optional(),
+      dataBase64: z.string().min(8).max(16_500_000),
+      id: z.string().max(48).optional(),
       name: z.string().max(64).optional(),
       zhName: z.string().max(64).optional(),
       physics: z.enum(['chibi', 'anime', 'realistic', 'rigid']).optional(),
@@ -246,7 +246,7 @@ export const CoreRpcSchemaMap = {
     }),
   },
   'pet.deleteCustom': {
-    params: z.object({ id: z.string().min(1).max(48) }),
+    params: z.object({ id: z.string().min(1).max(56) }),
     result: z.object({ ok: z.boolean(), removed: z.string().optional(), error: z.string().optional() }),
   },
   'pet.event': {

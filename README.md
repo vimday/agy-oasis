@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.2.0 Hybrid GPU Sprite-Sheet Engine &amp; Open Atlas Ecosystem</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.2.1 Hybrid GPU Sprite-Sheet Engine &amp; Bilingual Companion Hardening</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -135,10 +135,10 @@ Antigravity App / agy CLI
 - **Zero Host Modification & Loopback Hardening**: Never patches `app.asar` and never reads or writes `~/.gemini/config/config.json`. All data stays confined to `~/.gemini/oasis/` (`0o600`/`0o700` permissions on POSIX) with strict DNS-rebinding `Host` allowlisting (`127.0.0.1` / `localhost` / `sidecar://agy-oasis` only), `O_NONBLOCK` + inode-verified workspace preview jails, and WebDAV hex-fingerprint validation.
 - **Strict `0%` Idle CPU**: A single wake-on-demand `OasisMotionClock` coordinates all animations with `IntersectionObserver`, `visibilitychange`, focus gating, and `prefers-reduced-motion` throttling. WebGL border beams mount lazily and recreate fresh canvases cleanly across off/on and Auto-Zen transitions; Web Audio suspends after 3s idle and macOS CoreAudio pauses after 3.2s.
 - **Disciplined Code Hygiene**:
-  - **0 `any`** across all **466** TypeScript/TSX modules (`tsc --noEmit` strict).
-  - Every TS/TSX source file enforced **≤ 350 LOC** (current max **349 LOC**) and every macOS Swift source file enforced **≤ 1200 LOC** (current max **1060 LOC**) via automated `check:hygiene`.
-  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `~1183 KB < 1280 KB`, `studio-ui.js` `~801 KB < 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **525 automated tests** (`525/525` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
+  - **0 `any`** across all **467** TypeScript/TSX modules (`tsc --noEmit` strict).
+  - Every TS/TSX source file enforced **≤ 350 LOC** (current max **349 LOC**) and every macOS Swift source file enforced **≤ 1200 LOC** (current max **1078 LOC**) via automated `check:hygiene`.
+  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js` `~1189 KB < 1280 KB`, `studio-ui.js` `~806 KB < 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
+  - **528 automated tests** (`528/528` passing) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
@@ -248,7 +248,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 525 automated tests
+npm test                   # Run all 528 automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```

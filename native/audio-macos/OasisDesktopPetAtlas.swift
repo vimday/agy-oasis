@@ -16,6 +16,7 @@ struct PetAtlasStateAnim {
     let fps: Double
     let mode: String       // "loop" | "pingpong" | "oneshot"
     let stridePx: Double
+    let flipX: Bool?
 }
 
 struct PetAtlasManifest {
@@ -27,9 +28,28 @@ struct PetAtlasManifest {
     let rows: Int
     let frameWidth: Int
     let frameHeight: Int
+    let facing: String     // "left" | "right"
+    let defaultStridePx: Double
     let blendMode: String  // "crisp" | "crossfade"
     let physics: String    // "chibi" | "anime" | "realistic" | "rigid"
     let states: [String: PetAtlasStateAnim]
+    let quipsEn: [String: [String]]
+    let quipsZh: [String: [String]]
+
+    func quip(for category: String, isChinese: Bool, counter: Int) -> String? {
+        let key = category.lowercased()
+        let fallbackKey: String = (key == "dance" || key == "done" || key == "bondup") ? "happy"
+            : (key == "poke" || key == "headpat" || key == "bellytickle" || key == "rub") ? "click"
+            : (key == "pickup" || key == "drag") ? "drag"
+            : key
+        if isChinese {
+            let list = quipsZh[key] ?? quipsZh[fallbackKey]
+            if let list, !list.isEmpty { return list[abs(counter) % list.count] }
+        }
+        let list = quipsEn[key] ?? quipsEn[fallbackKey]
+        if let list, !list.isEmpty { return list[abs(counter) % list.count] }
+        return nil
+    }
 
     static func parse(_ raw: [String: Any], expectedSlug: String) -> PetAtlasManifest? {
         guard let atlas = raw["atlas"] as? String, !atlas.isEmpty,
@@ -41,6 +61,8 @@ struct PetAtlasManifest {
               let rawStates = raw["states"] as? [String: Any], !rawStates.isEmpty else {
             return nil
         }
+        let topStride = max(6.0, min(256.0, doubleField(raw["stridePx"]) ?? 18.0))
+        let facing = ((raw["facing"] as? String)?.lowercased() == "left") ? "left" : "right"
         var states: [String: PetAtlasStateAnim] = [:]
         for (key, val) in rawStates {
             guard let dict = val as? [String: Any],
@@ -57,12 +79,30 @@ struct PetAtlasManifest {
             } else {
                 mode = loopBool ? "loop" : "oneshot"
             }
-            let stridePx = max(6.0, min(120.0, doubleField(dict["stridePx"]) ?? 18.0))
+            let stridePx = max(6.0, min(256.0, doubleField(dict["stridePx"]) ?? topStride))
+            let stateFlip = dict["flipX"] as? Bool
             states[key.lowercased()] = PetAtlasStateAnim(
-                row: row, frames: clampedFrames, startCol: startCol, fps: fps, mode: mode, stridePx: stridePx
+                row: row, frames: clampedFrames, startCol: startCol, fps: fps, mode: mode, stridePx: stridePx, flipX: stateFlip
             )
         }
         guard !states.isEmpty else { return nil }
+        var qEn: [String: [String]] = [:]
+        var qZh: [String: [String]] = [:]
+        if let rawQuips = raw["quips"] as? [String: Any] {
+            for (k, v) in rawQuips {
+                if k == "zh", let zhDict = v as? [String: Any] {
+                    for (zk, zv) in zhDict {
+                        if let arr = zv as? [String] {
+                            let clean = arr.compactMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 64) }
+                            if !clean.isEmpty { qZh[zk.lowercased()] = clean }
+                        }
+                    }
+                } else if let arr = v as? [String] {
+                    let clean = arr.compactMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 64) }
+                    if !clean.isEmpty { qEn[k.lowercased()] = clean }
+                }
+            }
+        }
         let id = ((raw["id"] as? String)?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? expectedSlug
         let name = (raw["name"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 48) } ?? id
         let zhName = (raw["zhName"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 48) }
@@ -72,7 +112,9 @@ struct PetAtlasManifest {
         return PetAtlasManifest(
             id: id, name: name, zhName: zhName, atlasFile: atlas,
             cols: cols, rows: rows, frameWidth: fw, frameHeight: fh,
-            blendMode: blendMode, physics: physics, states: states
+            facing: facing, defaultStridePx: topStride,
+            blendMode: blendMode, physics: physics, states: states,
+            quipsEn: qEn, quipsZh: qZh
         )
     }
 
@@ -223,8 +265,8 @@ enum PetAtlasCache {
             let imgURL = dir.appendingPathComponent(manifest.atlasFile).standardizedFileURL
             guard imgURL.deletingLastPathComponent().path == dir.path,
                   let iMeta = statRegularFile(atPath: imgURL.path, maxBytes: maxImageBytes),
-                  let cgImg = loadAtlasCGImage(at: imgURL) else { continue }
-            let cacheKey = "atlas:\(key):\(Int64(iMeta.mtime)):\(iMeta.size)"
+                  let cgImg = loadAtlasCGImage(at: imgURL, minCols: manifest.cols, minRows: manifest.rows) else { continue }
+            let cacheKey = "atlas:\(key):\(Int64((iMeta.mtime * 1000.0).rounded())):\(iMeta.size)"
             let bundle = PetAtlasBundle(manifest: manifest, image: cgImg, key: cacheKey)
             if entries.count >= maxCachedSheets,
                let victim = entries.min(by: { $0.value.lastUsedAt < $1.value.lastUsedAt })?.key {
@@ -274,14 +316,19 @@ enum PetAtlasCache {
         return (mtime, size.uint64Value)
     }
 
-    private static func loadAtlasCGImage(at url: URL) -> CGImage? {
+    static func customQuip(character: String, category: String, isChinese: Bool, counter: Int) -> String? {
+        guard isCustomCharacter(character), let bundle = bundle(for: character) else { return nil }
+        return bundle.manifest.quip(for: category, isChinese: isChinese, counter: counter)
+    }
+
+    private static func loadAtlasCGImage(at url: URL, minCols: Int = 1, minRows: Int = 1) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let uti = CGImageSourceGetType(src) as String?,
               uti == "org.webmproject.webp" || uti == "public.png",
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Int,
               let h = props[kCGImagePropertyPixelHeight] as? Int,
-              w >= 16, h >= 16, w <= maxPixelDim, h <= maxPixelDim else { return nil }
+              w >= max(16, minCols), h >= max(16, minRows), w <= maxPixelDim, h <= maxPixelDim else { return nil }
         return CGImageSourceCreateImageAtIndex(src, 0, nil)
     }
 }
@@ -461,13 +508,23 @@ struct PetActionMachine {
         let cellH = imgH / CGFloat(bundle.manifest.rows)
         let cropRect = CGRect(x: CGFloat(col0) * cellW, y: CGFloat(anim.row) * cellH, width: cellW, height: cellH)
 
+        let shouldFlipX: Bool
+        if let explicitFlip = anim.flipX {
+            shouldFlipX = explicitFlip
+        } else if resolvedKey == "walk" {
+            let nativeFacesLeft = (bundle.manifest.facing == "left")
+            shouldFlipX = (facingLeft != nativeFacesLeft)
+        } else {
+            shouldFlipX = false
+        }
+
         let slice = PetAtlasFrameSlice(
             bundleKey: bundle.key,
             image: bundle.image,
             frameRect: r0,
             nextFrameRect: r1,
             frameBlend: blend,
-            flipX: resolvedKey == "walk" && facingLeft,
+            flipX: shouldFlipX,
             isCrisp: isCrisp,
             physicsMode: Self.physicsMode(character: character, manifestPhysics: bundle.manifest.physics),
             stateKey: resolvedKey,

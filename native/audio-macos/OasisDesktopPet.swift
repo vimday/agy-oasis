@@ -31,6 +31,7 @@ final class OasisDesktopPetPanel: NSObject {
 
     var idleBeatWorkItem: DispatchWorkItem?
     var autoRoamWorkItem: DispatchWorkItem?
+    var autoRoamNextFireAt: CFAbsoluteTime = 0
     var sleepWorkItem: DispatchWorkItem?
     var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
@@ -111,10 +112,6 @@ final class OasisDesktopPetPanel: NSObject {
             next.mirrored = liveMirrored
         } else if next.autoHideOnMirror && liveMirrored {
             next.mirrored = true
-        }
-        // Explicit show always supersedes any stale local hide guard
-        if (obj["visible"] as? Bool) == true && (localOverrideDeadlines["visible"] ?? 0) > now && !localOverrideState.visible {
-            localOverrideDeadlines.removeValue(forKey: "visible")
         }
         let ov = localOverrideState
         func guarded(_ key: String) -> Bool { (localOverrideDeadlines[key] ?? 0) > now }
@@ -224,7 +221,7 @@ final class OasisDesktopPetPanel: NSObject {
     func hideAndRelease() {
         displayDriver.detach()
         cancelIdleBeatWorkItem()
-        cancelAutoRoamWorkItem()
+        cancelAutoRoamWorkItem(resetDeadline: true)
         cancelSleepWorkItem()
         cancelBubbleWorkItem()
         cancelSingleClickWorkItem()
@@ -303,7 +300,10 @@ final class OasisDesktopPetPanel: NSObject {
         let frameSizeChanged = panel.frame.size != metrics.panelSize
 
         if !isDraggingPanel && (wasHidden || sizeChanged || frameSizeChanged || anchorChanged) {
-            if anchorChanged { clearEdgeTuck() }
+            if anchorChanged || sizeChanged || frameSizeChanged {
+                clearEdgeTuck()
+                clearWindowPerch()
+            }
             physicsState.cancelLocomotion()
             panel.ignoresMouseEvents = false
             let oldSize = wasHidden ? nil : panel.frame.size
@@ -316,12 +316,20 @@ final class OasisDesktopPetPanel: NSObject {
                 let rx = Double(origin.x.rounded()), ry = Double(origin.y.rounded())
                 if resolved.x != rx || resolved.y != ry {
                     state.x = rx; state.y = ry
-                    syncLockedState({ $0.x = rx; $0.y = ry }, fields: ["x", "y"], guardLocal: false)
+                    syncLockedState({ $0.x = rx; $0.y = ry }, fields: ["x", "y"])
+                    emitPetAction(["action": "moved", "x": rx, "y": ry, "anchor": "custom"])
                 }
             }
         }
 
         if let hp = resolved.humorPct { trickState.setTarsHumor(hp) }
+        if prev.locale.lowercased() != resolved.locale.lowercased() {
+            // Immediately clear stale-language speech bubble so companion matches Antigravity language on the same frame
+            activeQuip = nil
+            bubbleUntil = 0
+            cancelBubbleWorkItem()
+            speechEngine.clear()
+        }
         if prev.character != resolved.character {
             activeQuip = nil
             bubbleUntil = 0
@@ -339,10 +347,11 @@ final class OasisDesktopPetPanel: NSObject {
             cancelMorphShowItems()
         }
         if !resolved.smartPresence && edgeTuckReason == .smartPresence {
-            let restore = smartPresenceSavedOrigin ?? edgeTuckBaseOrigin
+            let rawRestore = smartPresenceSavedOrigin ?? edgeTuckBaseOrigin
             smartPresenceSavedOrigin = nil
             clearEdgeTuck()
-            panel.setFrameOrigin(restore)
+            let clamped = Self.clampAndSnap(origin: rawRestore, size: panel.frame.size, metrics: metrics)
+            panel.setFrameOrigin(clamped)
         }
         if !resolved.satellites.contains(where: { $0.id == hoveredSatellite?.id }) {
             hoveredSatellite = nil
@@ -591,7 +600,7 @@ final class OasisDesktopPetPanel: NSObject {
 
         renderCurrentFrame()
         let desired = computeDesiredDisplayState(now)
-        if !desired.active || desired.highRate != displayDriver.isHighRate {
+        if !desired.active || !displayDriver.matches(highRate: desired.highRate) {
             reconcileTimers()
         }
     }
@@ -625,7 +634,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     func renderCurrentFrame() {
-        guard let canvas else { return }
+        guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible, let canvas else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let mood = effectiveMoodNow(now)
         let animating = displayDriver.isRunning
@@ -784,9 +793,9 @@ final class OasisDesktopPetPanel: NSObject {
 
     func handleProximityMoved(nx: Double, ny: Double, weight: Double, directHover: Bool) {
         guard state.effectiveVisible, panel?.isVisible == true else { return }
-        // Outer pass-by NEVER wakes an auto-sleeping pet (strict 0.0% sleep CPU guarantee!)
-        if isAutoSleeping && !directHover { return }
+        // Outer pass-by NEVER wakes an auto-sleeping or Zen-sleeping pet (strict 0.0% sleep CPU guarantee!)
         let now = CFAbsoluteTimeGetCurrent()
+        if (isAutoSleeping || effectiveMoodNow(now) == "sleep") && !directHover { return }
         let prevHovered = isHovered
         isHovered = directHover
         isProximityTracked = weight > 0.01 || directHover

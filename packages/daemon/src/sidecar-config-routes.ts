@@ -8,6 +8,7 @@ import {
 import { PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
+import { clearDesktopPetArtCache } from './pet-assets.js';
 import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
 import { syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
 import { saveStudioRules } from './rpc/rules-helper.js';
@@ -24,6 +25,7 @@ export async function handleConfigAndThemeRoutes(
 ): Promise<boolean> {
   if (req.method === 'POST' && url.pathname === '/api/settings/reload') {
     // CLI has already committed its change. Never replay a stale preset over newer edits.
+    clearDesktopPetArtCache();
     const reloaded = ctx.settings.reloadConfig();
     refreshExportedTheme(ctx.paths.cliDataDir, reloaded.theme);
     ctx.power?.externalAgents.orchestrator.syncApiProviders(reloaded.ai.providers);

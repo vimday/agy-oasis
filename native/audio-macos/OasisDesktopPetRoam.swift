@@ -91,8 +91,9 @@ enum PetWindowPerchScanner {
             defer { frontOccluders.append(win) }
             let r = win.appKitRect
             let topY = r.maxY
-            // Window top bar must leave room above it on screen for the companion figure
-            guard topY <= vf.maxY - metrics.charSize * 0.55, topY >= vf.minY + 40 else { continue }
+            // Window top bar must leave full vertical clearance above it so the companion never sinks into the titlebar
+            let minHeadClearance = max(metrics.charSize + 18.0, size.height - metrics.bottomMargin - 6.0)
+            guard topY <= vf.maxY - minHeadClearance, topY >= vf.minY + 40 else { continue }
             guard midX >= r.minX + 20, midX <= r.maxX - 20 else { continue }
             guard abs(footY - topY) <= snapDistY else { continue }
 
@@ -128,8 +129,9 @@ enum PetWindowPerchScanner {
             if win.windowId == windowId {
                 let r = win.appKitRect
                 let topY = r.maxY
-                let vf = screen?.visibleFrame ?? OasisDesktopPetPanel.nearestScreen(for: CGPoint(x: r.midX, y: topY))?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-                guard topY <= vf.maxY - metrics.charSize * 0.55, topY >= vf.minY + 40 else { return nil }
+                let vf = OasisDesktopPetPanel.nearestScreen(for: CGPoint(x: r.midX, y: topY))?.visibleFrame ?? screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+                let minHeadClearance = max(metrics.charSize + 18.0, size.height - metrics.bottomMargin - 6.0)
+                guard topY <= vf.maxY - minHeadClearance, topY >= vf.minY + 40 else { return nil }
                 let band = CGRect(x: r.minX + 24, y: topY - 12, width: max(40, r.width - 48), height: 16)
                 if isTopBandOccluded(band: band, by: frontOccluders) { return nil }
                 let railMinX = max(vf.minX - metrics.visualInsetX, r.minX - metrics.visualInsetX + 12)
@@ -242,6 +244,7 @@ extension OasisDesktopPetPanel {
         edgeTuckReason = reason
         edgePeekSpring.snap(to: 1.0)
         edgePeekSpring.target = isHovered ? 1.0 : 0.0
+        panel?.setFrameOrigin(edgeTuckBaseOrigin)
         if !silent && state.showSpeechBubble {
             speakQuip(state.isChinese ? "躲在屏幕边偷偷看你 👀" : "Peeking from the edge~ 👀", durationSec: 2.2, now: CFAbsoluteTimeGetCurrent())
         }
@@ -289,9 +292,10 @@ extension OasisDesktopPetPanel {
 
     // MARK: Autonomous Low-Frequency Roam (35-65s, 80-220pt, 0% CPU between walks)
 
-    func cancelAutoRoamWorkItem() {
+    func cancelAutoRoamWorkItem(resetDeadline: Bool = false) {
         autoRoamWorkItem?.cancel()
         autoRoamWorkItem = nil
+        if resetDeadline { autoRoamNextFireAt = 0 }
     }
 
     func scheduleAutoRoamWorkItem() {
@@ -301,7 +305,12 @@ extension OasisDesktopPetPanel {
               state.mood == "idle", !isAutoSleeping, !isEdgeTucked, !isHovered, !isDraggingPanel else {
             return
         }
-        let delay = Double.random(in: 35.0...65.0)
+        let now = CFAbsoluteTimeGetCurrent()
+        // Preserve pending deadline across transient 2s IdleBeat micro-gestures so IdleBeat never starves Roam!
+        if autoRoamNextFireAt <= now + 1.0 {
+            autoRoamNextFireAt = now + Double.random(in: 35.0...65.0)
+        }
+        let delay = max(2.0, autoRoamNextFireAt - now)
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.autoRoamWorkItem = nil
@@ -313,6 +322,7 @@ extension OasisDesktopPetPanel {
 
     private func fireAutoRoam() {
         let now = CFAbsoluteTimeGetCurrent()
+        autoRoamNextFireAt = now + Double.random(in: 35.0...65.0)
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
               state.autonomousRoam, !state.zenMode,
               state.mood == "idle", !isAutoSleeping, !isEdgeTucked, !isHovered, !isDraggingPanel,
@@ -383,8 +393,10 @@ extension OasisDesktopPetPanel {
 
         let isAntigravity = bid.contains("antigravity") || name.contains("antigravity")
         if isAntigravity {
-            // Tuck gently into edge peek while coding inside Antigravity (never overrides manual state)
+            // Tuck gently into edge peek while coding inside Antigravity (cancel locomotion so springs never fight!)
             if !isEdgeTucked {
+                physicsState.cancelLocomotion()
+                panel.ignoresMouseEvents = false
                 let center = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
                 let vf = Self.nearestScreen(for: center)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
                 let side = abs(panel.frame.minX - vf.minX) < abs(vf.maxX - panel.frame.maxX) ? -1 : 1
@@ -392,11 +404,13 @@ extension OasisDesktopPetPanel {
                 activateEdgeTuck(side: side, y: panel.frame.minY, vf: vf, size: panel.frame.size, reason: .smartPresence, silent: true)
             }
         } else if isEdgeTucked && edgeTuckReason == .smartPresence {
-            // User switched to browser / chat / docs -> slide smoothly back into full view to watch AI progress!
-            let restore = smartPresenceSavedOrigin ?? edgeTuckBaseOrigin
+            // User switched to browser / chat / docs -> slide smoothly back into full view (clamped to live displays!)
+            let rawRestore = smartPresenceSavedOrigin ?? edgeTuckBaseOrigin
             smartPresenceSavedOrigin = nil
             clearEdgeTuck()
-            panel.setFrameOrigin(restore)
+            let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
+            let clamped = Self.clampAndSnap(origin: rawRestore, size: panel.frame.size, metrics: metrics)
+            panel.setFrameOrigin(clamped)
             renderCurrentFrame()
             reconcileTimers()
         }

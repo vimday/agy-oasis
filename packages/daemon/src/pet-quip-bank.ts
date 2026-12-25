@@ -210,16 +210,38 @@ const BANK: Readonly<Record<BuiltinDesktopPetCharacter, CategoryMap>> = {
 
 const SPLIT_CACHE = new Map<string, readonly string[]>();
 
-function pickCustomQuips(quips: OasisPetQuips | undefined, category: PetQuipCategory): readonly string[] | null {
+const CUSTOM_NEUTRAL_QUIPS: Readonly<Record<'idle' | 'working' | 'waiting' | 'happy' | 'error' | 'click' | 'dance' | 'bondUp', LocalePair>> = {
+  idle: ['Right here beside you! ♥|Ready whenever you are.|Keeping watch on the code.|Quiet desk vibes~', '我就在你旁边陪着你！♥|随时待命出发～|安静帮你盯着代码进度|今天的桌面氛围真舒服～'],
+  working: ['Full speed ahead!|Crunching through tasks~|In the flow right now!|Working steadily!', '正在全力推进中！|专心处理任务中～|进入高效心流状态啦！|稳步推进每一个细节！'],
+  waiting: ['Your turn! Ready when you are.|Waiting for your signal~|Standing by for confirmation!', '轮到你啦！随时准备出发|正在等待你的确认信号～|乖乖待命等你拍板！'],
+  happy: ['All green! Nicely done! ♥|Clean finish! Hooray!|Awesome work! ♥', '全绿通关！做得太漂亮啦！♥|干净利落收工！好耶！|太棒啦为你点赞！♥'],
+  error: ['Oops—spot an error!|Don’t worry, let’s fix it!|Checking what went wrong…', '哎呀发现一点小报错！|别慌，咱们一起修好它！|正在排查哪里卡住了…'],
+  click: ['Hehe! Pat received! ♥|Always cheering for you!|Happy to be on your desk! ♥', '嘿嘿！摸摸收到啦！♥|一直都在为你加油哦！|能陪在你桌面上真开心！♥'],
+  dance: ['Victory celebration dance! ♪|Four-beat happy groove! ♥', '欢庆胜利四拍舞！♪|开心扭动庆祝通关！♥'],
+  bondUp: ['Bond Lv.Up! Best coding buddy! ♥|Friendship level increased! ♥', '羁绊升级啦！最佳编程搭档！♥|我们的默契又更进一步！♥'],
+};
+
+function customCategoryKey(category: PetQuipCategory): 'idle' | 'working' | 'waiting' | 'happy' | 'error' | 'click' | 'dance' | 'bondUp' {
+  if (category === 'dance') return 'dance';
+  if (category === 'bondUp') return 'bondUp';
+  if (category === 'done' || category === 'streak' || category === 'errorRecovery' || category === 'focusMilestone') return 'happy';
+  if (category === 'waiting' || category === 'bumpOffer') return 'waiting';
+  if (category === 'error') return 'error';
+  if (category.startsWith('tool_') || category === 'codingFlow' || category === 'fastSpeed') return 'working';
+  if (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle') return 'click';
+  return 'idle';
+}
+
+function pickCustomQuips(quips: OasisPetQuips | undefined, category: PetQuipCategory, isZh: boolean): readonly string[] | null {
   if (!quips) return null;
-  let list: readonly string[] | undefined;
-  if (category === 'done' || category === 'streak' || category === 'errorRecovery' || category === 'focusMilestone' || category === 'dance' || category === 'bondUp') list = quips.happy;
-  else if (category === 'waiting' || category === 'bumpOffer') list = quips.waiting;
-  else if (category === 'error') list = quips.error;
-  else if (category.startsWith('tool_') || category === 'codingFlow' || category === 'fastSpeed') list = quips.working;
-  else if (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle') list = quips.click;
-  else if (category === 'spontaneous' || category === 'idleWake' || category === 'morning' || category === 'lateNight') list = quips.idle;
-  return list && list.length > 0 ? list : null;
+  const key = customCategoryKey(category);
+  const mappedKey = key === 'dance' || key === 'bondUp' ? 'happy' : key;
+  if (isZh && quips.zh) {
+    const zhList = quips.zh[category] ?? quips.zh[key] ?? quips.zh[mappedKey];
+    if (zhList && zhList.length > 0) return zhList;
+  }
+  const enList = quips[mappedKey as keyof Omit<OasisPetQuips, 'zh'>];
+  return Array.isArray(enList) && enList.length > 0 ? enList : null;
 }
 
 export function getPetQuipPool(
@@ -229,9 +251,19 @@ export function getPetQuipPool(
   humorPct = 75,
   customQuips?: OasisPetQuips,
 ): readonly string[] {
-  const customHit = pickCustomQuips(customQuips, category);
+  const customHit = pickCustomQuips(customQuips, category, isZh);
   if (customHit) return customHit;
-  const charKey: BuiltinDesktopPetCharacter = isBuiltinDesktopPetCharacter(character) ? character : 'pup';
+  if (!isBuiltinDesktopPetCharacter(character)) {
+    const cKey = customCategoryKey(category);
+    const cacheKey = `custom:${cKey}:${isZh ? 'z' : 'e'}`;
+    const hit = SPLIT_CACHE.get(cacheKey);
+    if (hit) return hit;
+    const pair = CUSTOM_NEUTRAL_QUIPS[cKey];
+    const list = (isZh ? pair[1] : pair[0]).split('|').map((s) => s.trim()).filter(Boolean);
+    SPLIT_CACHE.set(cacheKey, list);
+    return list;
+  }
+  const charKey: BuiltinDesktopPetCharacter = character;
   if (charKey === 'tars') {
     const tiered = getTarsHumorQuipPool(resolveTarsHumorTier(humorPct), category, isZh);
     if (tiered) return tiered;

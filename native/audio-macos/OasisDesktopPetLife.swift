@@ -354,6 +354,15 @@ enum PetLifeQuips {
     ]
 
     static func next(character: String, isChinese: Bool, counter: Int) -> String {
+        if let customLine = PetAtlasCache.customQuip(character: character, category: "idle", isChinese: isChinese, counter: counter) {
+            return customLine
+        }
+        if PetAtlasCache.isCustomCharacter(character) {
+            let neutral = isChinese
+                ? ["我就在你旁边陪着你！♥", "随时待命出发～", "安静帮你盯着代码进度", "今天的桌面氛围真舒服～"]
+                : ["Right here beside you! ♥", "Ready whenever you are.", "Keeping watch on the code.", "Quiet desk vibes~"]
+            return neutral[abs(counter) % neutral.count]
+        }
         let bank = (isChinese ? zh : en)[character] ?? (isChinese ? zh["pup"]! : en["pup"]!)
         return bank[abs(counter) % max(1, bank.count)]
     }
@@ -372,22 +381,29 @@ extension OasisDesktopPetPanel {
     }
 
     func wantCalmBreathNow(_ now: CFAbsoluteTime) -> Bool {
-        guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return false }
+        guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
+              panel.occlusionState.contains(.visible) else { return false }
         let mood = effectiveMoodNow(now)
         if mood == "sleep" || isAutoSleeping { return false }
-        if mood != "idle" { return true }
+        if mood == "working" || mood == "reading" || mood == "waiting" { return true }
+        // Cap static error/happy calm breathing after 18s so a stalled daemon cannot spin 30fps forever
+        if mood != "idle" { return (now - idleAwakeSince) < 18.0 }
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         return isHovered || lifeState.hasActiveGesture(now: now) || (!lowPower && (now - idleAwakeSince) < 42.0)
     }
 
     func computeDesiredDisplayState(_ now: CFAbsoluteTime) -> (active: Bool, highRate: Bool) {
-        guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return (false, false) }
+        guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible else { return (false, false) }
+        let occluded = !panel.occlusionState.contains(.visible)
+        if occluded && !physicsState.isActive(now: now) && !isEdgePeekSliding() {
+            return (false, false)
+        }
         let mood = effectiveMoodNow(now)
         // High-rate (60-120Hz ProMotion): active physics, morphs, speech lip-sync, tricks, bursts, hover, or edge-peek slide
         if now < burstUntil || now < morphUntil || speechEngine.isActive(now: now)
             || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
             || isEdgePeekSliding()
-            || mood == "working" || mood == "reading" || mood == "waiting" {
+            || (!occluded && (mood == "working" || mood == "reading" || mood == "waiting")) {
             return (true, true)
         }
         // Calm-rate (24-30Hz) or high-rate proximity gaze / multi-frame awake loop: settles cleanly to 0.0% CPU when idle
@@ -445,6 +461,12 @@ extension OasisDesktopPetPanel {
             if CFAbsoluteTimeGetCurrent() >= self.bubbleUntil {
                 self.bubbleUntil = 0
                 self.activeQuip = nil
+                if self.isEdgeTucked && !self.isHovered {
+                    let now = CFAbsoluteTimeGetCurrent()
+                    let curMood = self.effectiveMoodNow(now)
+                    let stillUrgent = curMood == "waiting" || curMood == "error" || now < self.edgeAutoStepOutUntil
+                    if !stillUrgent { self.edgePeekSpring.target = 0.0 }
+                }
                 self.renderCurrentFrame()
                 self.reconcileTimers()
             }

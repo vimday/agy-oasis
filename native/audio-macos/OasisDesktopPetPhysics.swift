@@ -47,6 +47,8 @@ struct PetPhysicsStepResult {
 
 enum PetPhysicsQuips {
     static func pickup(_ char: String, zh: Bool) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "drag", isChinese: zh, counter: 0) { return q }
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "起飞啦！抱紧我～" : "Wheee! Hold tight!" }
         switch char {
         case "whale":  return zh ? "啊呀被捞起来啦！🫧" : "Scooped out of the sea! 🫧"
         case "tars":   return zh ? "抓举高度正常，库珀。◈" : "Lift altitude nominal, Cooper. ◈"
@@ -58,6 +60,7 @@ enum PetPhysicsQuips {
     }
 
     static func dizzy(_ char: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!" }
         switch char {
         case "whale":  return zh ? "漩涡里转晕啦～吐泡泡…" : "Whirlpool dizzy… bubbles!"
         case "tars":   return zh ? "离心机超速！幽默度 10%…" : "Centrifuge overload! Dizzy…"
@@ -69,6 +72,8 @@ enum PetPhysicsQuips {
     }
 
     static func rub(_ char: String, zh: Bool) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: 1) { return q }
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "摸摸好舒服～♥" : "Soft pats feel great~ ♥" }
         switch char {
         case "whale":  return zh ? "摸摸鲸鱼鳍～开心冒泡！🫧" : "Patting the fin~ bubbly purr! 🫧"
         case "tars":   return zh ? "钛金外壳抛光完成。◈" : "Titanium chassis polish nominal. ◈"
@@ -80,6 +85,7 @@ enum PetPhysicsQuips {
     }
 
     static func treat(_ char: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "啊呜！接住小零食啦！♥" : "Nom! Caught the treat! ♥" }
         switch char {
         case "whale":  return zh ? "啊呜！香喷喷白米饭！🍚" : "Yum! Steaming white rice! 🍚"
         case "tars":   return zh ? "幽默度 → 100%！*闪灯* ◈" : "Humor → 100%! *cue light* ◈"
@@ -91,6 +97,7 @@ enum PetPhysicsQuips {
     }
 
     static func spin(_ char: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "360° 开心转圈圈！♥" : "360° happy twirl! ♥" }
         switch char {
         case "whale":  return zh ? "360° 蓝鲸跃浪旋舞！🫧" : "360° tidal whale breach! 🫧"
         case "tars":   return zh ? "永恒号风车全速旋转！◈" : "Endurance pinwheel engaged! ◈"
@@ -102,6 +109,7 @@ enum PetPhysicsQuips {
     }
 
     static func stroll(_ char: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "桌面散步巡逻出发！🐾" : "Taking a little desk stroll! 🐾" }
         switch char {
         case "whale":  return zh ? "碧海巡游出发啦～ 🫧" : "Buoyant desktop swim~ 🫧"
         case "tars":   return zh ? "风车巡逻模式开启。◈" : "Pinwheel patrol engaged. ◈"
@@ -113,6 +121,7 @@ enum PetPhysicsQuips {
     }
 
     static func chase(_ char: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "追逐模式！来抓你的光标！🐾" : "Chase mode! Catch that cursor! 🐾" }
         switch char {
         case "whale":  return zh ? "大肥鱼甩尾追光标来啦！🫧" : "Whale chase! Try to dodge! 🫧"
         case "tars":   return zh ? "锁定光标拦截向量！◈" : "Cursor intercept vector locked! ◈"
@@ -124,6 +133,7 @@ enum PetPhysicsQuips {
     }
 
     static func chaseCatch(_ char: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "抓到鼠标啦！好耶！♥" : "Gotcha! Tag, you're it! ♥" }
         switch char {
         case "whale":  return zh ? "抓到啦！奖励一碗白米饭 🍚" : "Caught it! Rice bowl please! 🍚"
         case "tars":   return zh ? "光标对接完成！完美！◈" : "Cursor docking complete! ◈"
@@ -938,6 +948,8 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "stroll":
+            clearEdgeTuck()
+            clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
                 physicsState.triggerStroll(origin: origin, size: size, now: now)
                 fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 42.0, count: 3, prism: false, now: now)
@@ -946,6 +958,8 @@ extension OasisDesktopPetPanel {
                 reconcileTimers()
             }
         case "chase":
+            clearEdgeTuck()
+            clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
                 setPanelIgnoresMouseEvents(true)
                 physicsState.triggerChase(origin: origin, size: size, now: now)
@@ -971,6 +985,10 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "hologram_morph":
+            if PetAtlasCache.isCustomCharacter(state.character) {
+                handleQuickPlay("spin_flourish")
+                return
+            }
             let pool: [String] = {
                 switch state.character {
                 case "joi":   return ["billboard", "cyber", "rain", "noir", "coat", "sync"]
@@ -999,7 +1017,7 @@ extension OasisDesktopPetPanel {
         cancelDoubleClickWorkItem()
         clearEdgeTuck()
         clearWindowPerch()
-        cancelAutoRoamWorkItem()
+        cancelAutoRoamWorkItem(resetDeadline: true)
         isHovered = false
         fxState.clearHover()
         isDraggingPanel = true

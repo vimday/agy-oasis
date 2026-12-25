@@ -271,6 +271,9 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     if (inApp) {
       const cur = ctx.settings.getConfig();
       const activeChar = chosenChar ?? cur.desktopPet.character;
+      if (String(activeChar).startsWith('custom:')) {
+        return emitError(io, flags, 'Custom sprite-sheet companions run in the floating desktop companion and cannot be bound as vector Composer Stage packs.');
+      }
       sensoryPatch.entityMode = cur.sensory.entityMode === 'hybrid' ? 'hybrid' : 'companion';
       sensoryPatch.activeEntityPackId = `vector:${activeChar}`;
     }

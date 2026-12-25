@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { crc32 } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
 import { loadWorkspaceModule, makeTempDir, rmTempDir } from './_helpers.mjs';
 import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
 
@@ -388,5 +388,136 @@ describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades'
         assert.ok(anim && anim.frames >= 4, `${id}.${st} has >= 4 frames`);
       }
     }
+  });
+
+  it('hardens ZIP store bombs, pre-validation grid OOM, 4-bit palette PNGs, and WebP->PNG re-import cleanup', (t) => {
+    const tmp = makeTempDir('oasis-pet-hardening-');
+    t.after(() => rmTempDir(tmp));
+    const root = path.join(tmp, 'pet-art');
+
+    // 1. Pre-validation cols/rows OOM must fail immediately before allocating arrays
+    const png = makeGridPng(8, 7, 16, 16);
+    assert.throws(() => store.importCustomPetFromBuffers(root, {
+      filename: 'oom.png', atlasBuffer: png,
+      manifestJson: JSON.stringify({ id: 'oom-pet', name: 'OOM', cols: 1, rows: 100_000_000 }),
+    }), /Invalid sprite grid/);
+
+    // 2. ZIP store entry with mismatched compSize != uncompSize (ZIP bomb bypass) must fail
+    const badZip = makeStoredZip([{ name: 'sheet.png', data: Buffer.alloc(64, 0x41) }]);
+    const cdSig = badZip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    assert.ok(cdSig > 0);
+    badZip.writeUInt32LE(0, cdSig + 24);
+    assert.throws(() => store.extractSafeZipFiles(badZip), /store size mismatch/i);
+
+    // 3. 4-bit indexed palette PNG decodes accurately
+    const w = 4, h = 2;
+    const plte = Buffer.from([255, 0, 0, 0, 255, 0]);
+    const rawRows = Buffer.from([0, 0x01, 0x10, 0, 0x10, 0x01]);
+    const makeChunk = (type, data) => {
+      const hBuf = Buffer.alloc(8); hBuf.writeUInt32BE(data.length, 0); hBuf.write(type, 4, 4, 'ascii');
+      const crc = crc32(data, crc32(hBuf.subarray(4, 8))) >>> 0;
+      const cBuf = Buffer.alloc(4); cBuf.writeUInt32BE(crc, 0);
+      return Buffer.concat([hBuf, data, cBuf]);
+    };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 4; ihdr[9] = 3;
+    const png4 = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      makeChunk('IHDR', ihdr), makeChunk('PLTE', plte), makeChunk('IDAT', deflateSync(rawRows)), makeChunk('IEND', Buffer.alloc(0)),
+    ]);
+    const dec4 = store.decodePngRgba(png4);
+    assert.equal(dec4.width, 4);
+    assert.equal(dec4.rgba[0], 255);
+    assert.equal(dec4.rgba[5], 255);
+
+    // 4. Re-importing WebP -> PNG removes stale atlas.webp and WebP summary points previewUrl to atlasUrl
+    const webpBuf = fs.readFileSync(path.join(process.cwd(), 'plugin/assets/pet/pup/atlas.webp'));
+    store.importCustomPetFromBuffers(root, { filename: 'switchy.webp', atlasBuffer: webpBuf }, { id: 'switchy', cols: 8, rows: 8 });
+    const webpSum = petAssetsMod.loadCustomDesktopPetSummaries({ oasisHome: tmp }).find((p) => p.id === 'switchy');
+    assert.ok(webpSum && webpSum.previewUrl === webpSum.atlasUrl, 'WebP custom pet without preview.png uses atlasUrl for CSS crop');
+    petAssetsMod.clearDesktopPetArtCache();
+    store.importCustomPetFromBuffers(root, { filename: 'switchy.png', atlasBuffer: png }, { id: 'switchy' });
+    assert.equal(fs.existsSync(path.join(root, 'switchy', 'atlas.webp')), false, 'stale atlas.webp removed on PNG re-import');
+    const pngFile = petAssetsMod.loadCustomDesktopPetFile('switchy', 'atlas', { oasisHome: tmp });
+    assert.equal(pngFile?.ext, 'png', 'serves new PNG atlas after WebP->PNG re-import');
+  });
+
+  it('syncs bilingual EN / zh-CN / zh-TW companion dialogue strictly to Antigravity host language and custom quips.zh', async (t) => {
+    const tmp = makeTempDir('oasis-pet-bilingual-');
+    t.after(() => rmTempDir(tmp));
+    const oasisHome = path.join(tmp, 'oasis');
+    const paths = protocol.getOasisPaths({ ...process.env, HOME: tmp, AGY_OASIS_HOME: oasisHome });
+    const db = new store.OasisDb({ dbPath: paths.dbPath });
+    t.after(() => db.close());
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+
+    const png = makeGridPng(8, 7, 16, 16);
+    store.importCustomPetFromBuffers(path.join(oasisHome, 'pet-art'), {
+      filename: 'mochi.png', atlasBuffer: png,
+      manifestJson: JSON.stringify({
+        id: 'mochi-cat', name: 'Mochi Cat', zhName: '麻薯猫', cols: 8, rows: 7,
+        quips: { idle: ['Purring in English!'], zh: { idle: ['正在用中文呼噜呼噜～'] } },
+      }),
+    });
+    store.importCustomPetFromBuffers(path.join(oasisHome, 'pet-art'), { filename: 'plain.png', atlasBuffer: png }, { id: 'plain-bot' });
+
+    let hostLang = 'zh-CN';
+    const updates = [];
+    const fakeAudio = {
+      isAvailable: () => true, isScreenMirrored: () => false, setPetEnabled: () => {},
+      hidePet: () => {}, playNotes: () => {}, sendPetEvent: async () => true,
+      sendPetUpdate: async (p) => { updates.push(p); return true; },
+    };
+    const fakeHooks = { getLiveSessions: () => [] };
+    settings.updateConfig({ locale: { locale: 'auto' }, desktopPet: { enabled: true, character: 'custom:mochi-cat' } });
+    const sync = petSyncMod.createDesktopPetSync({
+      settings, db, paths, audioBridge: fakeAudio, hookReceiver: fakeHooks,
+      getHostAppearance: () => ({ isDark: true, vars: {}, lang: hostLang }),
+      env: { LANG: 'en_US.UTF-8' },
+    });
+    t.after(() => sync.close());
+
+    const flushTick = () => new Promise((r) => setImmediate(r));
+    sync.sync('appearance');
+    await flushTick();
+    assert.equal(updates.at(-1).locale, 'zh-CN');
+    assert.equal(updates.at(-1).statusLabel, '待机');
+    assert.equal(sync.pickChatQuip(), '正在用中文呼噜呼噜～');
+
+    hostLang = 'en';
+    sync.sync('appearance');
+    await flushTick();
+    assert.equal(updates.at(-1).locale, 'en');
+    assert.equal(updates.at(-1).statusLabel, 'Idle');
+    assert.equal(sync.pickChatQuip(), 'Purring in English!');
+
+    hostLang = 'zh-TW';
+    sync.sync('appearance');
+    await flushTick();
+    assert.equal(updates.at(-1).locale, 'zh-TW');
+    assert.equal(updates.at(-1).statusLabel, '待機');
+
+    settings.updateConfig({ desktopPet: { character: 'custom:plain-bot' } });
+    hostLang = 'zh-CN';
+    const plainZh = sync.pickChatQuip();
+    assert.ok(!plainZh.includes('小白') && /[\u4e00-\u9fff]/.test(plainZh), `Expected neutral Chinese quip, got: ${plainZh}`);
+    hostLang = 'en';
+    const plainEn = sync.pickChatQuip();
+    assert.ok(!/woof|maltese/i.test(plainEn) && !/[\u4e00-\u9fff]/.test(plainEn), `Expected neutral English quip, got: ${plainEn}`);
+  });
+
+  it('retains PetBondLedger dirty flag on transient SQLITE_BUSY and ignores prototype pollution keys', () => {
+    let calls = 0, saved = null;
+    const flaky = {
+      getSetting: () => ({ version: 1, byCharacter: { __proto__: { xp: 999, interactions: 99 }, joi: { xp: 10, interactions: 2 } }, firstSeenDate: '2026-12-20', activeDays: 1, lastActiveDate: '2026-12-20', humorPct: 75 }),
+      setSetting: (_k, v) => { calls++; if (calls === 1) throw new Error('SQLITE_BUSY'); saved = v; },
+    };
+    const ledger = new petBondMod.PetBondLedger({ storage: flaky, debounceMs: 5000 });
+    ledger.record('joi', 'poke');
+    ledger.flush();
+    assert.equal(saved, null);
+    ledger.flush();
+    assert.ok(saved && saved.byCharacter.joi.xp === 12);
+    assert.equal(Object.prototype.hasOwnProperty.call(saved.byCharacter, '__proto__'), false);
+    ledger.close();
   });
 });

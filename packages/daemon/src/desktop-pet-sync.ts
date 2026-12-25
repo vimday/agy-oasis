@@ -1,4 +1,4 @@
-import { resolveEffectiveLocale } from '@agy-oasis/i18n';
+import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n';
 import { parseCustomPetSlug, type DesktopPetCharacter, type MarketSnapshot, type OasisConfig, type OasisPaths, type OasisPetQuips } from '@agy-oasis/protocol';
 import type { SettingsStore } from '@agy-oasis/store';
 import type { FocusChronometer, TelemetryAggregator } from '@agy-oasis/telemetry';
@@ -88,8 +88,10 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   const resolveLocaleAndVisible = (cfg: OasisConfig) => {
     const pet = cfg.desktopPet, mirrored = deps.audioBridge.isScreenMirrored();
     const visible = pet.enabled && !(pet.autoHideOnMirror && mirrored), host = deps.getHostAppearance?.() ?? null;
-    const locale = resolveEffectiveLocale(cfg.locale.locale, host?.lang || deps.env?.LC_ALL || deps.env?.LANG || 'en');
-    return { pet, mirrored, visible, host, locale, isZh: locale.toLowerCase().startsWith('zh') };
+    const locale = resolveEffectiveLocale(cfg.locale.locale, host?.lang || 'en');
+    const isZh = locale === 'zh-CN' || locale === 'zh-TW';
+    const localizeQuip = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
+    return { pet, mirrored, visible, host, locale, isZh, localizeQuip };
   };
 
   const playMicroFoley = (cfg: OasisConfig, mirrored: boolean, foley?: PetFoleyKind): void => {
@@ -109,12 +111,13 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   const sendMindEvent = (visible: boolean, ev: PetMindEventOut | null, extra?: Record<string, unknown>): void => {
     if (!ev || !visible || !deps.audioBridge.isAvailable()) return;
-    playMicroFoley(deps.settings.getConfig(), deps.audioBridge.isScreenMirrored(), ev.foley);
-    void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: ev.quip, durationMs: ev.durationMs, ...mindExtra(ev), ...extra }).catch(() => {});
+    const cfg = deps.settings.getConfig(), { localizeQuip } = resolveLocaleAndVisible(cfg);
+    playMicroFoley(cfg, deps.audioBridge.isScreenMirrored(), ev.foley);
+    void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: localizeQuip(ev.quip), durationMs: ev.durationMs, ...mindExtra(ev), ...extra }).catch(() => {});
   };
 
   const buildPayload = (overrideSession?: LiveSessionTrack | null) => {
-    const cfg = deps.settings.getConfig(), { pet, mirrored, visible, host, locale, isZh } = resolveLocaleAndVisible(cfg);
+    const cfg = deps.settings.getConfig(), { pet, mirrored, visible, host, locale, isZh, localizeQuip } = resolveLocaleAndVisible(cfg);
     if (!visible) return { visible: false, payload: { visible: false, mirrored, autoHideOnMirror: pet.autoHideOnMirror } as Record<string, unknown> };
     const isDark = cfg.theme.enabled && cfg.theme.params.mode !== 'auto'
       ? cfg.theme.params.mode === 'dark' : host ? host.isDark : cfg.theme.params.baseL < 0.5;
@@ -135,7 +138,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         satellites: buildPetSatellites({ liveSessions, externalWorkers: deps.getExternalWorkers?.() ?? [], primaryConversationId: activeSession?.conversationId ?? null, isSubagent: (id) => Boolean(deps.aggregator?.isSubagent(id)) }),
         x: pet.x !== null && Number.isFinite(pet.x) ? Math.round(pet.x) : null,
         y: pet.y !== null && Number.isFinite(pet.y) ? Math.round(pet.y) : null,
-        mood, statusLabel: STATUS_LABELS[isZh ? 'zh' : 'en'][mood],
+        mood, statusLabel: localizeQuip(STATUS_LABELS[isZh ? 'zh' : 'en'][mood]),
         conversationId: activeSession?.conversationId ?? null,
         toolName, tps, ctxPct, locale, isDark, accentHex: resolveAccentHex(cfg, host, isDark),
         bondLevel: bondEntry.level, humorPct: bond.getHumorPct(),
@@ -246,7 +249,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const prevMood = lastMoodByConv.get(convId) ?? 'idle';
       touchMap(lastMoodByConv, convId, nextMood);
 
-      const { pet, visible, isZh, locale } = resolveLocaleAndVisible(cfg);
+      const { pet, visible, isZh, locale, localizeQuip } = resolveLocaleAndVisible(cfg);
       if (envelope.hookEventName !== 'Stop') doneEmittedForConv.delete(convId);
       const rawTool = (envelope.toolCall?.name ?? envelope.toolName ?? session.lastToolName ?? '').trim();
       const termReason = String((envelope as { terminationReason?: unknown; reason?: unknown }).terminationReason ?? (envelope as { reason?: unknown }).reason ?? '');
@@ -262,7 +265,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const sendEvent = (eventPayload: Record<string, unknown>, foley?: PetFoleyKind): void => {
         if (!visible || !deps.audioBridge.isAvailable()) return;
         playMicroFoley(cfg, deps.audioBridge.isScreenMirrored(), foley);
-        void deps.audioBridge.sendPetEvent(eventPayload).catch(() => {});
+        const out = typeof eventPayload.quip === 'string' ? { ...eventPayload, quip: localizeQuip(eventPayload.quip) } : eventPayload;
+        void deps.audioBridge.sendPetEvent(out).catch(() => {});
       };
 
       if (envelope.hookEventName === 'PreToolUse') {
@@ -312,7 +316,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     },
 
     recordPlayEvent(kind: string, humorPct?: number): PetBondSummary {
-      const cfg = deps.settings.getConfig(), { pet, visible, isZh } = resolveLocaleAndVisible(cfg);
+      const cfg = deps.settings.getConfig();
+      if (closed) return bond.getSummary(cfg.desktopPet.character);
+      const { pet, visible, isZh } = resolveLocaleAndVisible(cfg);
       if (typeof humorPct === 'number') bond.setHumorPct(humorPct);
       else if (kind === 'trick' && pet.character === 'tars') bond.stepHumorPct(1);
       const bk = mapPlayEventToBondKind(kind);
@@ -321,9 +327,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     },
 
     pickChatQuip(): string {
-      const cfg = deps.settings.getConfig(), { pet, isZh, locale } = resolveLocaleAndVisible(cfg);
+      const cfg = deps.settings.getConfig(), { pet, isZh, locale, localizeQuip } = resolveLocaleAndVisible(cfg);
       const mkt = pet.showMarketTicker ? classifyPetMarketRegime(deps.getMarketSnapshot?.()?.items) : null;
-      return mind.onChat(pet.character, isZh, mkt?.regime ?? null, bond.getHumorPct(), buildQuipContext(cfg, locale, null), customQuipsFor(pet.character)).quip;
+      return localizeQuip(mind.onChat(pet.character, isZh, mkt?.regime ?? null, bond.getHumorPct(), buildQuipContext(cfg, locale, null), customQuipsFor(pet.character)).quip);
     },
 
     getBondSummary(character?: DesktopPetCharacter): PetBondSummary {

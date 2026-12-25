@@ -165,6 +165,10 @@ final class DisplayTickDriver {
         CVDisplayLinkSetCurrentCGDisplay(dl, CGDirectDisplayID(num.uint32Value))
     }
 
+    func matches(highRate: Bool) -> Bool {
+        isHighRate == (highRate && !ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
     func setActive(_ active: Bool, highRate: Bool) {
         let lowPow = ProcessInfo.processInfo.isLowPowerModeEnabled
         let targetHigh = highRate && !lowPow

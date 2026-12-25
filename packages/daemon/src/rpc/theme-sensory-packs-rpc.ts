@@ -213,8 +213,9 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     const slug = char ? parseCustomPetSlug(char) : null;
     if (slug) {
       const atlas = loadCustomDesktopPetFile(slug, 'atlas', deps.paths);
-      const preview = loadCustomDesktopPetFile(slug, 'preview', deps.paths) ?? atlas;
-      return { ok: true, char, ...(atlas ? { atlas: atlas.dataUri } : {}), ...(preview ? { preview: preview.dataUri } : {}) };
+      const preview = loadCustomDesktopPetFile(slug, 'preview', deps.paths);
+      const distinctPreview = preview && (!atlas || preview.hash !== atlas.hash) ? preview : null;
+      return { ok: true, char, ...(atlas ? { atlas: atlas.dataUri } : {}), ...(distinctPreview ? { preview: distinctPreview.dataUri } : {}) };
     }
     if (char && isDesktopPetCharacterId(char)) {
       const atlas = includeAtlas ? loadDesktopPetArtAsset(char, deps.baseDir, deps.paths, 'atlas') : null;
@@ -224,7 +225,9 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   });
   registerTypedRpc(registry, 'pet.importCustom', ({ fileName, dataBase64, id, name, zhName, physics, blendMode }) => {
     try {
-      const bytes = Buffer.from(dataBase64, 'base64');
+      const cleanB64 = dataBase64.replace(/^data:[^,]*;base64,/i, '').trim();
+      if (!cleanB64 || !/^[A-Za-z0-9+/=\s]+$/.test(cleanB64)) return { ok: false, error: 'Invalid base64 image payload' };
+      const bytes = Buffer.from(cleanB64, 'base64');
       const root = join(deps.paths.oasisHome, 'pet-art');
       const opts = {
         ...(id ? { id } : {}), ...(name ? { name } : {}), ...(zhName ? { zhName } : {}),

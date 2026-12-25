@@ -29,6 +29,7 @@ struct PetTrickSnapshot {
 
 enum PetTrickQuips {
     static func signatureMenuTitle(character: String, zh: Bool) -> String {
+        if PetAtlasCache.isCustomCharacter(character) { return zh ? "招牌欢庆互动 ✦" : "Signature Happy Play ✦" }
         switch character {
         case "tars":   return zh ? "调整 TARS 幽默度 (0–100%) ◈" : "Dial TARS Humor (0–100%) ◈"
         case "rocky":  return zh ? "碰个拳挑战！Fist My Bump 👊" : "Fist My Bump! Challenge 👊"
@@ -50,6 +51,8 @@ enum PetTrickQuips {
     }
 
     static func dance(_ char: String, zh: Bool) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "dance", isChinese: zh, counter: 0) { return q }
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "欢庆胜利四拍舞！♪" : "Victory celebration dance! ♪" }
         switch char {
         case "whale":  return zh ? "深海泡泡四拍华尔兹！🫧♪" : "Deep-ocean bubble waltz! 🫧♪"
         case "tars":   return zh ? "永恒号四拍风车机械舞！◈♪" : "Endurance 4-beat pinwheel boogie! ◈♪"
@@ -61,6 +64,8 @@ enum PetTrickQuips {
     }
 
     static func headPat(_ char: String, zh: Bool) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: 0) { return q }
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "摸摸头好舒服～♥" : "Soft head pat~ ♥" }
         switch char {
         case "whale":  return zh ? "蓝鲸呆毛开心翘起～🫧" : "Whale ahoge bouncing~ 🫧"
         case "tars":   return zh ? "顶部钛壳轻拍，指标正常 ◈" : "Top chassis brushed. Nominal ◈"
@@ -72,6 +77,8 @@ enum PetTrickQuips {
     }
 
     static func bellyTickle(_ char: String, zh: Bool) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: 2) { return q }
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "嘿嘿有点痒呀！♥" : "Hehe! That tickles! ♥" }
         switch char {
         case "whale":  return zh ? "刚干完白米饭别戳肚皮啦 🍚" : "No poking after rice! 🫧"
         case "tars":   return zh ? "下段液压怕痒？否定……好吧一点点 ◈" : "Actuator ticklish? …Slightly ◈"
@@ -83,6 +90,7 @@ enum PetTrickQuips {
     }
 
     static func scroll(_ char: String, zh: Bool, humorPct: Int) -> String {
+        if PetAtlasCache.isCustomCharacter(char) { return zh ? "咻——轻盈蹦跶一下！♥" : "Boing! Happy little hop! ♥" }
         switch char {
         case "tars":   return tarsHumor(humorPct, zh: zh)
         case "whale":  return zh ? "咕噜咕噜～掀起小浪花！🫧" : "Splash! Rolling tidal bubbles! 🫧"
@@ -230,6 +238,15 @@ struct PetTrickState {
                 humorPct: nil
             )
         default:
+            if PetAtlasCache.isCustomCharacter(character) {
+                activeKind = .none
+                startedAt = now
+                duration = 1.6
+                let q = PetAtlasCache.customQuip(character: character, category: "happy", isChinese: zh, counter: pupTrickCount)
+                    ?? (zh ? "开心互动！继续加油！♥" : "Happy play! Let’s keep going! ♥")
+                pupTrickCount += 1
+                return PetTrickLaunch(quip: q, triggerSpin: true, triggerTreat: false, cameoPose: nil, cameoDuration: 0, runJoiRunway: false, humorPct: nil)
+            }
             pupTrickCount += 1
             fetchDir = -fetchDir
             activeKind = .pupBiscuitFetch

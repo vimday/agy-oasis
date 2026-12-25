@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { CUSTOM_PET_MAX_ATLAS_BYTES, isValidCustomPetSlug } from '@agy-oasis/protocol';
+import { isValidCustomPetSlug } from '@agy-oasis/protocol';
 import {
   importCustomPetFromBuffers, importCustomPetFromPath, importCustomPetFromZipBuffer, removeCustomPet,
   type CustomPetImportOptions,
@@ -10,7 +10,8 @@ import {
 } from './pet-assets.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
-const MAX_IMPORT_JSON_BYTES = Math.ceil(CUSTOM_PET_MAX_ATLAS_BYTES * 1.4) + 512 * 1024;
+const MAX_IMPORT_JSON_BYTES = Math.ceil(12 * 1024 * 1024 * 1.4) + 512 * 1024;
+const BASE64_BODY_RE = /^[A-Za-z0-9+/=\s]+$/;
 
 function parseImportOptions(raw: unknown): CustomPetImportOptions {
   if (!raw || typeof raw !== 'object') return {};
@@ -56,7 +57,11 @@ export async function handleCustomPetRoutes(
       if (typeof body.sourcePath === 'string' && body.sourcePath.trim()) {
         imported = importCustomPetFromPath(petArtRoot, body.sourcePath.trim(), opts);
       } else if (rawB64) {
-        const cleanB64 = rawB64.replace(/^data:[^;]+;base64,/, '');
+        const cleanB64 = rawB64.replace(/^data:[^,]*;base64,/i, '').trim();
+        if (!cleanB64 || !BASE64_BODY_RE.test(cleanB64)) {
+          sendJson(res, 400, { ok: false, error: 'Invalid base64 image payload' });
+          return true;
+        }
         const buf = Buffer.from(cleanB64, 'base64');
         const rawName = (typeof body.filename === 'string' && body.filename.trim() ? body.filename
           : typeof body.fileName === 'string' && body.fileName.trim() ? body.fileName : 'custom.png').trim();
@@ -107,7 +112,7 @@ export async function handleCustomPetRoutes(
     }
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
-    sendJson(res, 200, { ok: true, id: slug });
+    sendJson(res, 200, { ok: true, id: slug, removed: slug });
     return true;
   }
 

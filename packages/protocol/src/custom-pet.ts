@@ -116,4 +116,5 @@ export interface CustomDesktopPetSummary {
   readonly atlasUrl: string;
   readonly previewUrl: string;
   readonly states: Readonly<Record<string, OasisPetStateAnim>>;
+  readonly quips?: OasisPetQuips;
 }

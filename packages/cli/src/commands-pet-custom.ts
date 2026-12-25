@@ -59,7 +59,7 @@ export async function cmdPetCustomAction(
         ...(opts.physics ? { physics: opts.physics } : {}),
         ...(opts.blend ? { blendMode: opts.blend } : {}),
       });
-      await notifySettingsChange(io, '/api/settings', {});
+      await notifySettingsChange(io, '/api/settings/reload', {});
       const chromakeyApplied = res.manifest.chromakeyApplied === 'magenta';
       if (flags.has('--json')) {
         io.stdout(JSON.stringify({
@@ -93,6 +93,7 @@ export async function cmdPetCustomAction(
       ctx.settings.updateConfig({ desktopPet: { character: 'pup' } });
       await notifySettingsChange(io, '/api/settings', { desktopPet: { character: 'pup' } });
     }
+    await notifySettingsChange(io, '/api/settings/reload', {});
   } finally {
     ctx.db.close();
   }

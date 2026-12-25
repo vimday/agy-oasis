@@ -1,4 +1,6 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
+import { toZhTw } from '@agy-oasis/i18n/studio';
+import type { OasisPetQuips, OasisPetSourceFormat } from '@agy-oasis/protocol/browser';
 import {
   getVectorCompanionQuipPool,
   type VectorCompanionId,
@@ -145,18 +147,66 @@ function shuffle(n: number, avoid: number): number[] {
   return a;
 }
 
-export function pickStudioQuip(character: VectorCompanionId, category: StudioQuipCategory, isZh: boolean): string {
-  const extraEntry = (EXTRA[character] as Record<string, readonly [string, string] | undefined>)?.[category];
-  const pool = extraEntry
-    ? extraEntry[isZh ? 1 : 0].split('|')
-    : getVectorCompanionQuipPool(character, category === 'poke1' ? 'poke' : (category as VectorCompanionMood), isZh ? 'zh-CN' : 'en');
-  if (pool.length <= 1) return pool[0] ?? '';
-  const key = `${character}:${isZh ? 'z' : 'e'}:${category}`;
+const CUSTOM_STUDIO_FALLBACK: Readonly<Record<'idle' | 'working' | 'waiting' | 'happy' | 'error' | 'click' | 'dance', readonly [string, string]>> = {
+  idle: ['Right here beside you! ♥|Ready whenever you are.', '我就在你旁边陪着你！♥|随时待命出发～'],
+  working: ['Working steadily!|In the flow right now!', '正在全力推进中！|进入高效心流状态啦！'],
+  waiting: ['Your turn! Ready when you are.', '轮到你啦！等你确认信号～'],
+  happy: ['All green! Nicely done! ♥|Awesome work!', '全绿通关！做得真棒！♥|漂亮收工！'],
+  error: ['Oops—let’s check this error!', '哎呀发现小报错，咱们一起修！'],
+  click: ['Hehe! Pat received! ♥|Always cheering for you!', '嘿嘿！摸摸收到啦！♥|一直都在为你加油哦！'],
+  dance: ['Victory celebration dance! ♪', '欢庆胜利四拍舞！♪'],
+};
+
+function customStudioPool(category: StudioQuipCategory, isZh: boolean, quips?: OasisPetQuips): readonly string[] {
+  const bucket: keyof typeof CUSTOM_STUDIO_FALLBACK = category === 'dance' ? 'dance'
+    : (category === 'complete' || category === 'fastSpeed' || category === 'treat') ? 'happy'
+    : category === 'waiting' ? 'waiting'
+    : category === 'error' ? 'error'
+    : (category === 'working' || category === 'reading' || category === 'multiAgent') ? 'working'
+    : (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle' || category === 'rub') ? 'click'
+    : 'idle';
+  if (quips) {
+    const mapped = bucket === 'dance' ? 'happy' : bucket;
+    if (isZh && quips.zh) {
+      const zhList = quips.zh[category] ?? quips.zh[bucket] ?? quips.zh[mapped];
+      if (zhList?.length) return zhList;
+    }
+    const enList = quips[mapped as keyof Omit<OasisPetQuips, 'zh'>];
+    if (Array.isArray(enList) && enList.length) return enList;
+  }
+  return CUSTOM_STUDIO_FALLBACK[bucket][isZh ? 1 : 0].split('|');
+}
+
+export function pickStudioQuip(
+  character: VectorCompanionId,
+  category: StudioQuipCategory,
+  isZh: boolean,
+  opts?: { locale?: string; custom?: boolean; customQuips?: OasisPetQuips },
+): string {
+  const pool = opts?.custom
+    ? customStudioPool(category, isZh, opts.customQuips)
+    : (() => {
+        const extraEntry = (EXTRA[character] as Record<string, readonly [string, string] | undefined>)?.[category];
+        return extraEntry
+          ? extraEntry[isZh ? 1 : 0].split('|')
+          : getVectorCompanionQuipPool(character, category === 'poke1' ? 'poke' : (category as VectorCompanionMood), isZh ? 'zh-CN' : 'en');
+      })();
+  const fmt = (s: string) => (opts?.locale === 'zh-TW' ? toZhTw(s) : s);
+  if (pool.length <= 1) return fmt(pool[0] ?? '');
+  const key = `${opts?.custom ? 'custom' : character}:${isZh ? 'z' : 'e'}:${category}`;
   let b = bags.get(key);
   if (!b || b.order.length !== pool.length) { b = { order: shuffle(pool.length, -1), cursor: 0, last: -1 }; bags.set(key, b); }
   if (b.cursor >= b.order.length) { b.order = shuffle(pool.length, b.last); b.cursor = 0; }
   const idx = b.order[b.cursor++]!; b.last = idx;
-  return pool[idx] ?? pool[0] ?? '';
+  return fmt(pool[idx] ?? pool[0] ?? '');
+}
+
+export function formatSourceFormatLabel(fmt: OasisPetSourceFormat, locale: string): string {
+  if (fmt === 'confirmo-8x7') return 'Confirmo 8×7';
+  if (fmt === 'codex-8x9') return 'Codex 8×9';
+  if (fmt === 'codex-8x11') return 'Codex 8×11';
+  if (fmt === 'oasis-8x8') return 'Oasis 8×8';
+  return locale === 'zh-TW' ? '自訂圖集' : locale === 'zh-CN' ? '自定义图集' : 'Custom Atlas';
 }
 
 export function resolvePokeTierCategory(streak: number): StudioQuipCategory {

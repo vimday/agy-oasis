@@ -354,6 +354,13 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
             aR = sampleAtlasCell(texA, s, uv + float2( px.x, 0.0), u.atlasRect).a;
             aU = sampleAtlasCell(texA, s, uv + float2(0.0, -px.y), u.atlasRect).a;
             aD = sampleAtlasCell(texA, s, uv + float2(0.0,  px.y), u.atlasRect).a;
+            float fbRim = clamp(u.atlasControl.x, 0.0, 1.0);
+            if (fbRim > 0.004) {
+                aL = mix(aL, sampleAtlasCell(texA, s, uv + float2(-px.x, 0.0), u.nextAtlasRect).a, fbRim);
+                aR = mix(aR, sampleAtlasCell(texA, s, uv + float2( px.x, 0.0), u.nextAtlasRect).a, fbRim);
+                aU = mix(aU, sampleAtlasCell(texA, s, uv + float2(0.0, -px.y), u.nextAtlasRect).a, fbRim);
+                aD = mix(aD, sampleAtlasCell(texA, s, uv + float2(0.0,  px.y), u.nextAtlasRect).a, fbRim);
+            }
         } else {
             float2 px = float2(1.0 / max(1.0, float(texA.get_width())),
                                1.0 / max(1.0, float(texA.get_height()))) * 2.4;

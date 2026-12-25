@@ -1,18 +1,20 @@
+import { toZhTw } from '@agy-oasis/i18n/studio';
 import type { DesktopPetCharacter } from '@agy-oasis/protocol/browser';
 import { useRef, useState } from 'preact/hooks';
 import { useStudioApi } from '../studio-context.js';
 
 export interface PetCustomAtlasPanelProps {
   isZh: boolean;
+  locale?: string;
   onImported: (characterId: DesktopPetCharacter) => void;
 }
 
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
-function readFileAsBase64(file: File): Promise<string> {
+function readFileAsBase64(file: File, errLabel: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.onerror = () => reject(new Error(errLabel));
     reader.onload = () => {
       const raw = typeof reader.result === 'string' ? reader.result : '';
       const idx = raw.indexOf(',');
@@ -22,35 +24,49 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
-export function PetCustomAtlasPanel({ isZh, onImported }: PetCustomAtlasPanelProps) {
+function localizeImportError(raw: string, isZh: boolean, fmtZh: (s: string) => string): string {
+  if (!isZh) return raw;
+  if (/exceeds .*limit|too large/i.test(raw)) return fmtZh('文件体积超出上限（单图 ≤ 8 MB，ZIP ≤ 12 MB）');
+  if (/Invalid or oversized sprite sheet/i.test(raw)) return fmtZh('图集格式无效或尺寸超过 4096px（仅支持 PNG / WebP）');
+  if (/No PNG\/WebP sprite sheet/i.test(raw)) return fmtZh('ZIP 包内未找到 PNG 或 WebP 精灵图集');
+  if (/limit reached/i.test(raw)) return fmtZh('自定义伴侣数量已达上限（50 个）');
+  if (/symlink|Unsafe ZIP/i.test(raw)) return fmtZh('已拦截不安全的压缩包路径或符号链接');
+  if (/grid|frame size/i.test(raw)) return fmtZh('精灵网格行列或单帧尺寸超出安全范围');
+  return raw;
+}
+
+export function PetCustomAtlasPanel({ isZh, locale = isZh ? 'zh-CN' : 'en', onImported }: PetCustomAtlasPanelProps) {
   const api = useStudioApi();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null);
+  const zh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
 
   if (typeof api.importCustomPet !== 'function') return null;
 
   const handleFile = async (file: File | null | undefined) => {
     if (!file || busy) return;
     if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
-      setMsg({ text: isZh ? '文件大小需在 12 MB 以内（PNG / WebP / ZIP）' : 'File must be under 12 MB (PNG / WebP / ZIP).', err: true });
+      setMsg({ text: isZh ? zh('文件大小需在 12 MB 以内（PNG / WebP / ZIP）') : 'File must be under 12 MB (PNG / WebP / ZIP).', err: true });
       return;
     }
     setBusy(true);
     setMsg(null);
     try {
-      const dataBase64 = await readFileAsBase64(file);
+      const dataBase64 = await readFileAsBase64(file, isZh ? zh('文件读取失败') : 'Failed to read file');
       const res = await api.importCustomPet!({ fileName: file.name, dataBase64 });
       if (!res.ok || !res.characterId) {
-        setMsg({ text: res.error || (isZh ? '导入失败，请确认图集格式' : 'Import failed — unsupported atlas format.'), err: true });
+        const fallback = isZh ? zh('导入失败，请确认图集格式') : 'Import failed — unsupported atlas format.';
+        setMsg({ text: res.error ? localizeImportError(res.error, isZh, zh) : fallback, err: true });
         return;
       }
-      const keyNote = res.chromakeyApplied ? (isZh ? ' · 已自动去除品红背景并去紫边' : ' · #FF00FF chromakey & de-spill applied') : '';
-      setMsg({ text: `${isZh ? '已导入' : 'Imported'} ${res.manifest?.name ?? res.characterId}${keyNote}` });
+      const keyNote = res.chromakeyApplied ? (isZh ? zh(' · 已自动去除品红背景并去紫边') : ' · #FF00FF chromakey & de-spill applied') : '';
+      setMsg({ text: `${isZh ? zh('已导入') : 'Imported'} ${res.manifest?.name ?? res.characterId}${keyNote}` });
       onImported(res.characterId as DesktopPetCharacter);
     } catch (err) {
-      setMsg({ text: err instanceof Error ? err.message : String(err), err: true });
+      const text = err instanceof Error ? err.message : String(err);
+      setMsg({ text: localizeImportError(text, isZh, zh), err: true });
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -70,8 +86,8 @@ export function PetCustomAtlasPanel({ isZh, onImported }: PetCustomAtlasPanelPro
       }}
     >
       <div class="oasis-pet-import-copy">
-        <strong>{isZh ? '导入自定义精灵图集（Confirmo / Codex）' : 'Import Custom Sprite Atlas (Confirmo / Codex)'}</strong>
-        <span>{isZh ? '拖拽 8×7 品红抠图 PNG/WebP、Codex 8×9/8×11 或 ZIP 压缩包到此处' : 'Drop an 8×7 Confirmo PNG/WebP, Codex 8×9/8×11, or ZIP bundle'}</span>
+        <strong>{isZh ? zh('导入自定义精灵图集（Confirmo / Codex）') : 'Import Custom Sprite Atlas (Confirmo / Codex)'}</strong>
+        <span>{isZh ? zh('拖拽 8×7 品红抠图 PNG/WebP、Codex 8×9/8×11 或 ZIP 压缩包到此处') : 'Drop an 8×7 Confirmo PNG/WebP, Codex 8×9/8×11, or ZIP bundle'}</span>
       </div>
       <input
         ref={inputRef}
@@ -81,7 +97,7 @@ export function PetCustomAtlasPanel({ isZh, onImported }: PetCustomAtlasPanelPro
         onChange={(e) => void handleFile(e.currentTarget.files?.[0])}
       />
       <button type="button" class="oasis-btn sm" disabled={busy} onClick={() => inputRef.current?.click()}>
-        {busy ? (isZh ? '导入中…' : 'Importing…') : (isZh ? '选择图集' : 'Import Atlas')}
+        {busy ? (isZh ? zh('导入中…') : 'Importing…') : (isZh ? zh('选择图集') : 'Import Atlas')}
       </button>
       {msg && <span class="oasis-pet-import-msg" data-err={msg.err ? '1' : '0'}>{msg.text}</span>}
     </div>

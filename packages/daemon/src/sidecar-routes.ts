@@ -12,7 +12,7 @@ import type { HookReceiver } from './hook-receiver.js';
 import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { MarketBridge } from './market-bridge.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
-import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from './pet-assets.js';
+import { isDesktopPetCharacterId, loadDesktopPetArtAsset, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from './pet-assets.js';
 import { handleCustomPetRoutes } from './pet-custom-routes.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
 import {
@@ -145,7 +145,9 @@ export async function handleAuthenticatedRoute(
     const charParam = (url.searchParams.get('char') ?? '').trim().toLowerCase();
     if (charParam && isDesktopPetCharacterId(charParam)) {
       const poses = ctx.baseDir ? loadDesktopPetCharPoseUris(charParam, ctx.baseDir, ctx.paths) : {};
-      sendJson(res, 200, { ok: true, char: charParam, poses });
+      const wantAtlas = url.searchParams.get('includeAtlas') === '1' || url.searchParams.get('includeAtlas') === 'true';
+      const atlas = wantAtlas && ctx.baseDir ? loadDesktopPetArtAsset(charParam, ctx.baseDir, ctx.paths, 'atlas') : null;
+      sendJson(res, 200, { ok: true, char: charParam, poses, ...(atlas ? { atlas: atlas.dataUri } : {}) });
       return;
     }
     const uris = ctx.baseDir ? loadDesktopPetArtUris(ctx.baseDir, ctx.paths) : {};

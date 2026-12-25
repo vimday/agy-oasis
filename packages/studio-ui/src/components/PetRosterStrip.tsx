@@ -1,3 +1,4 @@
+import { toZhTw } from '@agy-oasis/i18n/studio';
 import type { DesktopPetCharacter } from '@agy-oasis/protocol/browser';
 import {
   VECTOR_COMPANION_IDS,
@@ -7,6 +8,7 @@ import {
 import type { TranslatorFn } from '../App.js';
 import type { StudioCustomPetEntry } from '../types.js';
 import { PET_CHAR_KEYS } from './pet-card-helpers.js';
+import { formatSourceFormatLabel } from './pet-quips-studio.js';
 import { PetSpecimenVisual } from './PetSpecimenVisual.js';
 
 export interface PetRosterStripProps {
@@ -14,8 +16,10 @@ export interface PetRosterStripProps {
   activeStagePack: string | null | undefined;
   isDark: boolean;
   isZh: boolean;
+  locale?: string;
   petArt?: Readonly<Record<string, string>>;
   customPets?: readonly StudioCustomPetEntry[];
+  customResolvedArt?: Readonly<Record<string, { atlas?: string; preview?: string }>>;
   subFor: (id: VectorCompanionId) => string;
   onSelect: (character: DesktopPetCharacter) => void;
   onDeleteCustom?: (id: string) => void;
@@ -23,8 +27,10 @@ export interface PetRosterStripProps {
 }
 
 export function PetRosterStrip({
-  selectedCharacter, activeStagePack, isDark, isZh, petArt, customPets, subFor, onSelect, onDeleteCustom, t,
+  selectedCharacter, activeStagePack, isDark, isZh, locale = isZh ? 'zh-CN' : 'en',
+  petArt, customPets, customResolvedArt, subFor, onSelect, onDeleteCustom, t,
 }: PetRosterStripProps) {
+  const fmtZh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
   return (
     <div class="oasis-pet-roster" role="group" aria-label={t('oasis.pet.title')}>
       {VECTOR_COMPANION_IDS.map((id) => {
@@ -44,14 +50,21 @@ export function PetRosterStrip({
       })}
       {(customPets ?? []).map((entry) => {
         const selected = selectedCharacter === entry.characterId;
-        const label = (isZh && entry.zhName) ? entry.zhName : entry.name;
+        const label = (isZh && entry.zhName) ? fmtZh(entry.zhName) : entry.name;
+        const resolved = customResolvedArt?.[entry.characterId];
+        const hasDedicatedPreview = entry.previewUrl !== entry.atlasUrl && entry.previewUrl.includes('/preview.');
+        const resolvedAtlas = resolved?.atlas ?? entry.atlasUrl;
+        const resolvedPreview = resolved?.preview ?? (hasDedicatedPreview ? entry.previewUrl : resolvedAtlas);
         const previewSheet = {
-          url: entry.atlasUrl,
+          url: resolvedAtlas,
           cols: entry.cols,
           rows: entry.rows,
           row: entry.states.idle?.row ?? 0,
+          startCol: entry.states.idle?.startCol ?? 0,
           frames: 1,
           fps: 1,
+          frameWidth: entry.frameWidth,
+          frameHeight: entry.frameHeight,
           loop: 'loop' as const,
           blendMode: entry.blendMode,
         };
@@ -63,16 +76,16 @@ export function PetRosterStrip({
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(entry.characterId); } }}>
             {onDeleteCustom && (
               <button type="button" class="oasis-pet-custom-del"
-                aria-label={isZh ? `移除 ${label}` : `Remove ${label}`}
+                aria-label={isZh ? fmtZh(`移除 ${label}`) : `Remove ${label}`}
                 onClick={(e) => { e.stopPropagation(); onDeleteCustom(entry.id); }}>
                 ×
               </button>
             )}
             <span class="oasis-pet-custom-badge">{`${entry.cols}×${entry.rows}`}</span>
             <PetSpecimenVisual id="pup" mood="idle" isDark={isDark} size={64}
-              artUri={entry.previewUrl} spriteSheet={entry.previewUrl.includes('/preview.') ? null : previewSheet} rosterClean />
+              artUri={resolvedPreview} spriteSheet={hasDedicatedPreview && resolved?.preview !== undefined ? null : (hasDedicatedPreview && !resolved ? null : previewSheet)} rosterClean />
             <span class="oasis-pet-name">{label}</span>
-            <span class="oasis-pet-sub">{entry.sourceFormat}</span>
+            <span class="oasis-pet-sub">{formatSourceFormatLabel(entry.sourceFormat, locale)}</span>
           </div>
         );
       })}

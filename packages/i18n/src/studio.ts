@@ -18,8 +18,9 @@ import { ZH_TW_OASIS } from './catalogs/zh-TW.js';
 import type { OasisMessageKey } from './catalogs/keys.js';
 import { resolveEffectiveLocale } from './plurals.js';
 import { LANGUAGE_LABELS, SUPPORTED_LOCALES, type LocaleId, type TranslationParams } from './types.js';
+import { toZhTw } from './zh-tw.js';
 
-export { LANGUAGE_LABELS, SUPPORTED_LOCALES, resolveEffectiveLocale };
+export { LANGUAGE_LABELS, SUPPORTED_LOCALES, resolveEffectiveLocale, toZhTw };
 export type { LocaleId, OasisMessageKey, TranslationParams };
 
 const OASIS_ONLY: Readonly<Record<LocaleId, Readonly<Record<OasisMessageKey, string>>>> = {
