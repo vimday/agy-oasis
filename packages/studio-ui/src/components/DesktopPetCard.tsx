@@ -174,10 +174,11 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     lastPoseRef.current = { char: character, pose: activePoseKey, url: activeArtUri };
   }, [character, activePoseKey, activeArtUri]);
 
+  const customId = customEntry?.characterId ?? '';
   useEffect(() => {
     const cat = previewMood === 'idle' && liveCtxCat && Math.random() < 0.45 ? liveCtxCat : previewMood;
-    setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customEntry), customQuips: customEntry?.quips }));
-  }, [rawChar, character, customEntry, previewMood, isZh, locale]);
+    setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customId), customQuips: customEntry?.quips }));
+  }, [rawChar, character, customId, previewMood, isZh, locale]);
 
   const isCombo = tapCount >= 3 && (tapCount === 3 || tapCount === 6 || tapCount >= 10 || tapCount % 3 === 0);
   const quip = quipText;
@@ -190,8 +191,8 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     if (microPlay.consumeSuppressClick() || tricks.catchRockyBump()) return;
     const now = Date.now(), nextTap = now - lastTapAtRef.current <= 3500 ? tapCount + 1 : 1;
     lastTapAtRef.current = now;
-    if (nextTap === 5) { setTapCount(nextTap); tricks.triggerSignatureTrick(); return; }
-    const combo = nextTap >= 3 && (nextTap === 3 || nextTap === 6 || nextTap >= 10 || nextTap % 3 === 0);
+    if (nextTap >= 5) { setTapCount(0); tricks.triggerSignatureTrick(); return; }
+    const combo = nextTap >= 3;
     const { u, v } = microPlay.getClickCoords(e);
     const hitZone = !customEntry && nextTap < 3 ? classifyStudioPetZone(character, u, v) : 'body';
     const microQuip = !customEntry && nextTap < 3 ? pickStudioMicroZoneQuip(character, hitZone, isZh, locale, tricks.tarsHumorPct) : null;
@@ -199,13 +200,19 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     tricks.recordPokeXp(zoneCat === 'bellyTickle' ? 3 : 2);
     setTapCount(nextTap); setQuipText(microQuip ?? pickStudioQuip(character, zoneCat, isZh, quipOpts));
     livingFx.triggerPokeFx(nextTap);
-    if (hitZone === 'earL' || hitZone === 'earR' || hitZone === 'slabL' || hitZone === 'slabR') microPlay.triggerMicroReaction('earFlick', 380);
-    else if (hitZone === 'noseBoop' || hitZone === 'plushie' || hitZone === 'ahoge' || hitZone === 'oled') microPlay.triggerMicroReaction('boop', 340);
-    if (hitZone === 'head' || hitZone === 'noseBoop' || hitZone === 'plushie') microPlay.triggerWarmSquint(1550);
+    let ranZoneMicro = false;
+    if (!combo) {
+      if (hitZone === 'earL' || hitZone === 'earR' || hitZone === 'slabL' || hitZone === 'slabR') { microPlay.triggerMicroReaction('earFlick', 380); ranZoneMicro = true; }
+      else if (hitZone === 'tail') { microPlay.triggerMicroReaction('tailWag', 440); ranZoneMicro = true; }
+      else if (hitZone === 'claw' || hitZone === 'carapace') { microPlay.triggerMicroReaction('clawTap', 380); ranZoneMicro = true; }
+      else if (hitZone === 'hem') { microPlay.triggerMicroReaction('hemSwish', 460); ranZoneMicro = true; }
+      else if (hitZone === 'noseBoop' || hitZone === 'plushie' || hitZone === 'ahoge' || hitZone === 'oled') { microPlay.triggerMicroReaction('boop', 340); ranZoneMicro = true; }
+    }
+    if (combo || hitZone === 'head' || hitZone === 'noseBoop' || hitZone === 'plushie') microPlay.triggerWarmSquint(1550);
     setHopping(false); setPokeFlash(combo);
     if (hopTimerRef.current) clearTimeout(hopTimerRef.current);
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    hopTimerRef.current = setTimeout(() => { setHopping(true); hopTimerRef.current = setTimeout(() => { hopTimerRef.current = null; setHopping(false); }, 560); }, 16);
+    if (combo || !ranZoneMicro) hopTimerRef.current = setTimeout(() => { setHopping(true); hopTimerRef.current = setTimeout(() => { hopTimerRef.current = null; setHopping(false); }, 560); }, 16);
     if (combo) flashTimerRef.current = setTimeout(() => { flashTimerRef.current = null; setPokeFlash(false); }, 720);
     if (canChime) playPreviewChime(character, combo, snapshot.sensory?.volume ?? 0.45, combo ? 0 : Math.min(7, (nextTap - 1) * 2));
   };
@@ -220,7 +227,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
       <div class="oasis-card-head">
         <h3>
           {t('oasis.pet.title')}
-          <span class="oasis-pet-bond-pill" data-lv={tricks.bondLevel}
+          <span class="oasis-pet-bond-pill" data-lv={tricks.bondLevel} data-lv-up={tricks.bondLevelUp ? '1' : undefined}
             title={snapshot.desktopPetBond?.activeDays ? `${snapshot.desktopPetBond.activeDays}${isZh ? '天' : 'd'}` : undefined}>
             {`♥ Lv.${tricks.bondLevel}`}{!customEntry && character === 'tars' ? ` · ${tricks.tarsHumorPct}%` : ''}
           </span>
@@ -245,6 +252,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
           data-speaking={speech.active ? character : '0'}
           data-micro={microPlay.microReaction !== 'none' ? microPlay.microReaction : undefined}
           aria-label={`${activeName} · ${quip}`}
+          onPointerEnter={microPlay.onPointerEnter}
           onPointerDown={microPlay.onPointerDown}
           onPointerMove={(e) => { livingFx.onPointerMove(e); microPlay.onPointerMoveHold(e); }}
           onPointerUp={microPlay.onPointerUp} onPointerCancel={microPlay.onPointerCancel}

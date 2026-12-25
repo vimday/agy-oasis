@@ -58,18 +58,24 @@ function verifyBuild() {
   const sidecar = json(join(plugin, 'sidecars/oasis/sidecar.json'));
   check(manifest.name === 'agy-oasis' && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) &&
     manifest.version === version && sidecar.env?.AGY_OASIS_VERSION === version, 'Inconsistent release version or plugin name.');
+  const requireUniversal = process.env.AGY_OASIS_REQUIRE_UNIVERSAL === '1' || process.argv.includes('--universal');
+  let allUniversal = true;
   for (const name of native) {
     const binary = join(plugin, name);
     const arch = process.arch === 'arm64' ? 'arm64' : 'x86_64';
     const slices = execFileSync('/usr/bin/lipo', ['-archs', binary], { encoding: 'utf8' }).trim().split(/\s+/);
     check(slices.includes(arch), name + ' does not contain ' + arch);
+    const hasBoth = slices.includes('arm64') && slices.includes('x86_64');
+    if (requireUniversal) check(hasBoth, name + ' must be universal (arm64 + x86_64), got: ' + slices.join(' '));
+    allUniversal = allUniversal && hasBoth;
     fs.accessSync(binary, fs.constants.X_OK);
     execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--all-architectures', binary]);
     const probe = JSON.parse(execFileSync(binary, ['--probe'], { encoding: 'utf8', timeout: 5000 }));
     check(probe.ok === true && probe.version === version, 'Native probe or version mismatch: ' + name);
   }
   const suffix = process.argv.includes('--rc') ? '-rc' : '';
-  return 'agy-oasis-' + version + suffix + '-darwin-' + process.arch;
+  const archLabel = (process.argv.includes('--universal') && allUniversal) ? 'universal' : process.arch;
+  return 'agy-oasis-' + version + suffix + '-darwin-' + archLabel;
 }
 
 function assemble(directory) {

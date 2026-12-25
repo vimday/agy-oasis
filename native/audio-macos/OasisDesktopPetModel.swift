@@ -311,7 +311,7 @@ struct DesktopPetEvent {
         let cameo = (obj["cameo"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0.lowercased(), maxLen: 20) }
         let challenge = (obj["challenge"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 20) }
         let hop = (obj["hop"] as? Bool) == true
-        let cadence = DesktopPetState.parseFiniteDouble(obj["cadence"]).map { Int(max(0.0, min(3.0, $0)).rounded()) } ?? 0
+        let cadence = DesktopPetState.parseFiniteDouble(obj["cadence"]).map { Int(max(0.0, min(12.0, $0)).rounded()) } ?? 0
         let conversationId = (obj["conversationId"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 128) }
         return DesktopPetEvent(
             kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct,
@@ -345,7 +345,7 @@ struct PetLayoutMetrics {
         let opticalScale: CGFloat = character == "joi" ? 1.34 : (character == "whale" ? 1.22 : 1.0)
         let effChar = floor((baseChar * opticalScale) / 2.0) * 2.0
         let sidePad: CGFloat = 64.0
-        let proxR: CGFloat = 28.0
+        let proxR: CGFloat = 34.0
         let bottomPad: CGFloat = 56.0
         let panelW = max(basePanelW, effChar + sidePad * 2.0)
         let panelH = effChar + headroom + bottomPad
@@ -393,6 +393,13 @@ struct PetRenderSnapshot {
     let lifePose: PetLifePose
     let skeleton: PetSkeletonUniforms
     let tarsReaction: PetTarsReactionState
+    let tarsSlabRig: PetTarsSlabSpringState?
+    let frameDt: Float
+    let flowEnergy: Float
+    let flowBeatSign: Float
+    let walkStridePhase: Float
+    let tarsSaluteProgress: Float
+    let tarsWindmillProgress: Float
     let whaleTailBoost: Float
     let atlasSlice: PetAtlasFrameSlice?
     let hoveredSatellite: DesktopPetSatellite?

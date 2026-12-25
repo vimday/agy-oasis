@@ -48,6 +48,19 @@ function checkConsistency() {
     }
     if (!matched) mismatches.push(`${file}: version pattern not found`);
   }
+  const lockPath = path.join(ROOT, 'package-lock.json');
+  if (fs.existsSync(lockPath)) {
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    if (lock.version !== expected) mismatches.push(`package-lock.json: ${lock.version} !== ${expected}`);
+    if (lock.packages?.['']?.version && lock.packages[''].version !== expected) {
+      mismatches.push(`package-lock.json[""]: ${lock.packages[''].version} !== ${expected}`);
+    }
+    for (const [k, entry] of Object.entries(lock.packages ?? {})) {
+      if (/^packages\/[^/]+$/.test(k) && entry && typeof entry === 'object' && entry.version !== expected) {
+        mismatches.push(`package-lock.json[${k}]: ${entry.version} !== ${expected}`);
+      }
+    }
+  }
   return { version: expected, mismatches };
 }
 
@@ -77,7 +90,7 @@ function bumpTo(nextVersion) {
     lock.version = nextVersion;
     if (lock.packages?.['']) lock.packages[''].version = nextVersion;
     for (const [k, entry] of Object.entries(lock.packages ?? {})) {
-      if (k.startsWith('packages/') && entry && typeof entry === 'object') entry.version = nextVersion;
+      if (/^packages\/[^/]+$/.test(k) && entry && typeof entry === 'object') entry.version = nextVersion;
     }
     fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n', 'utf8');
   }

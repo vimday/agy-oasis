@@ -32,6 +32,9 @@ struct PetPhysicsPose {
     var treatY: CGFloat = 16
     var shadowScale: CGFloat = 1.0
     var shadowAlphaScale: CGFloat = 1.0
+    var dragAccelX: Float = 0
+    var flowEnergy: Float = 0
+    var flowBeatSign: Float = 1.0
 
     static let neutral = PetPhysicsPose()
 }
@@ -40,6 +43,8 @@ struct PetPhysicsStepResult {
     var movedOrigin: CGPoint? = nil
     var settledOrigin: CGPoint? = nil
     var impactSide: Int = 0         // -1 left wall, 1 right wall, 2 floor, 3 ceiling
+    var landingImpact: Float = 0    // 0..1 when fling settles into grounded landing
+    var landingDirX: Float = 0      // -1..+1 horizontal momentum direction at landing
     var caughtTreat = false
     var emitTrail = false
     var caughtCursor = false
@@ -54,6 +59,7 @@ struct PetPhysicsState {
     private(set) var isDragging = false
     private var dragSamples: [DragSample] = []
     private var dragVx: Double = 0
+    private var dragAx: Double = 0
     private var lastTrailAt: CFAbsoluteTime = 0
     private var lastPickupQuipAt: CFAbsoluteTime = 0
 
@@ -69,10 +75,14 @@ struct PetPhysicsState {
     private var liftSpring = Spring1D(omega: 18.0, zeta: 0.72)
     private var pendSpring = Spring1D(omega: 13.0, zeta: 0.56)
     private var squashSpring = Spring1D(value: 1.0, target: 1.0, omega: 20.0, zeta: 0.62)
-    private var warmthSpring = Spring1D.smooth(duration: 0.85, initial: 0)
+    private var warmthSpring = Spring1D.smooth(duration: 0.56, initial: 0)
     private var squeezeSpring = Spring1D.smooth(duration: 0.32, initial: 0)
+    private var flowEnergySpring = Spring1D.smooth(duration: 0.32, initial: 0)
+    private var lastCadenceAt: CFAbsoluteTime = 0
+    private var flowBeatSign: Float = 1.0
     private(set) var isSqueezing = false
     private var dizzyRecoveryPending = false
+    private(set) var walkStridePhase: Float = 0
 
     // Smooth WWDC18 momentum glide state (zero violent wall-bounce pinball!)
     private(set) var isFlinging = false
@@ -124,10 +134,11 @@ struct PetPhysicsState {
     func isDancingNow(now: CFAbsoluteTime) -> Bool { danceDuration > 0 && now < danceStartedAt + danceDuration }
 
     mutating func reset() {
-        isDragging = false; dragSamples.removeAll(); dragVx = 0
+        isDragging = false; dragSamples.removeAll(); dragVx = 0; dragAx = 0
         lastShakeDir = 0; reversalTimes.removeAll(); dizzyUntil = 0
         liftSpring.snap(to: 0); pendSpring.snap(to: 0); squashSpring.snap(to: 1.0); warmthSpring.snap(to: 0)
-        squeezeSpring.snap(to: 0); isSqueezing = false; dizzyRecoveryPending = false
+        squeezeSpring.snap(to: 0); flowEnergySpring.snap(to: 0); lastCadenceAt = 0; flowBeatSign = 1.0
+        isSqueezing = false; dizzyRecoveryPending = false; walkStridePhase = 0
         isFlinging = false; flingVx = 0; flingVy = 0
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
@@ -156,8 +167,8 @@ struct PetPhysicsState {
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
         if danceDuration > 0 && now < danceStartedAt + danceDuration { return true }
-        if !liftSpring.isSettled || !pendSpring.isSettled || !squashSpring.isSettled || !warmthSpring.isSettled || !squeezeSpring.isSettled { return true }
-        if warmthSpring.value > 0.015 || squeezeSpring.value > 0.015 || isSqueezing || dizzyRecoveryPending { return true }
+        if !liftSpring.isSettled || !pendSpring.isSettled || !squashSpring.isSettled || !warmthSpring.isSettled || !squeezeSpring.isSettled || !flowEnergySpring.isSettled { return true }
+        if warmthSpring.value > 0.015 || squeezeSpring.value > 0.015 || flowEnergySpring.value > 0.015 || isSqueezing || dizzyRecoveryPending { return true }
         return false
     }
 
@@ -168,9 +179,9 @@ struct PetPhysicsState {
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
         isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0
         dragSamples = [DragSample(x: Double(pointer.x), y: Double(pointer.y), t: now)]
-        dragVx = 0
+        dragVx = 0; dragAx = 0
         lastShakeX = Double(pointer.x); lastShakeDir = 0; reversalTimes.removeAll()
-        squashSpring.impulse(2.6)
+        squashSpring.impulse(-1.35) // 50ms grasp anticipation compression before lift!
         let shouldQuip = (now - lastPickupQuipAt) > 8.0
         if shouldQuip { lastPickupQuipAt = now }
         return shouldQuip
@@ -182,7 +193,9 @@ struct PetPhysicsState {
             let dt = max(0.004, now - prev.t)
             let instVx = (px - prev.x) / dt
             let alpha = 1.0 - exp(-dt / 0.045)
+            let prevVx = dragVx
             dragVx = max(-2800.0, min(2800.0, dragVx + (instVx - dragVx) * alpha))
+            dragAx = max(-9000.0, min(9000.0, (dragVx - prevVx) / dt))
 
             // Shake-to-dizzy horizontal reversal check
             let sdx = px - lastShakeX
@@ -221,11 +234,11 @@ struct PetPhysicsState {
     mutating func cancelDrag() {
         isDragging = false
         dragSamples.removeAll()
-        dragVx = 0
+        dragVx = 0; dragAx = 0
     }
 
-    /// Returns `true` if release speed crossed intentional flick threshold (>=650 pt/s) and entered smooth WWDC18 momentum glide.
-    mutating func endDrag(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) -> Bool {
+    /// Returns fling status plus normalized release speed & horizontal momentum direction for landing whip-back.
+    mutating func endDrag(origin: CGPoint, size: NSSize, character: String = "pup", now: CFAbsoluteTime) -> (flung: Bool, impactNorm: Float, dirX: Float) {
         isDragging = false
         var vx = 0.0, vy = 0.0
         if let last = dragSamples.last, (now - last.t) <= 0.095, let first = dragSamples.first {
@@ -235,12 +248,13 @@ struct PetPhysicsState {
                 vy = (last.y - first.y) / span
             }
         }
+        let prevDragVx = dragVx
         dragSamples.removeAll()
-        dragVx = 0
+        dragVx = 0; dragAx = 0
 
         let speed = hypot(vx, vy)
+        let dirX: Float = Float(max(-1.0, min(1.0, (abs(vx) > 20 ? vx : prevDragVx) / 420.0)))
         if speed >= 650.0 {
-            // Bounded gentle momentum glide (never violent wall-to-wall pinball!)
             let clamped = min(1150.0, speed * 0.62)
             let scale = clamped / speed
             flingVx = vx * scale
@@ -249,15 +263,16 @@ struct PetPhysicsState {
             panelY = Double(origin.y)
             panelSize = size
             isFlinging = true
-            return true
+            return (true, 1.0, dirX)
         }
-        // Silky grounded landing squash
-        squashSpring.impulse(-2.8)
-        return false
+        let impactNorm = Float(max(0.38, min(1.0, speed / 580.0)))
+        let massMul: Float = character == "tars" ? 0.35 : (character == "joi" ? 0.48 : (character == "rocky" ? 0.52 : (character == "whale" ? 1.08 : 1.0)))
+        squashSpring.impulse(-2.25 * massMul * impactNorm)
+        return (false, impactNorm, dirX)
     }
 
     mutating func recordHover(nx: Double, ny: Double, now: CFAbsoluteTime, nyRange: ClosedRange<Double> = (-0.98)...(0.28)) -> (emitParticle: Bool, affectionBurst: Bool) {
-        if (now - lastRubAt) > 0.65 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
+        if (now - lastRubAt) > 0.72 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
         guard abs(nx) <= 0.80, nyRange.contains(ny) else { return (false, false) }
         if !hasRubAnchor {
             hasRubAnchor = true
@@ -266,12 +281,14 @@ struct PetPhysicsState {
             return (false, false)
         }
         let dx = nx - lastRubX
-        guard abs(dx) >= 0.12 else { return (false, false) }
+        guard abs(dx) >= 0.055 else { return (false, false) }
         let dir = dx > 0 ? 1 : -1
+        // Dual-input accumulation: gentle single-direction strokes AND playful back-and-forth reversals!
+        warmthSpring.target = min(1.0, warmthSpring.target + Float(min(0.14, abs(dx) * 0.42)))
         if lastRubDir != 0 && dir != lastRubDir {
             rubReversals += 1
-            warmthSpring.target = min(1.0, warmthSpring.target + 0.24)
-            pendSpring.impulse(Float(dir) * 0.45)
+            warmthSpring.target = min(1.0, warmthSpring.target + 0.18)
+            pendSpring.impulse(Float(dir) * 0.42)
         }
         lastRubAt = now
         lastRubDir = dir
@@ -279,50 +296,40 @@ struct PetPhysicsState {
 
         var emitParticle = false
         var affectionBurst = false
-        if warmthSpring.value >= 0.55 && (now - lastRubParticleAt) >= 0.42 {
+        if warmthSpring.value >= 0.48 && (now - lastRubParticleAt) >= 0.42 {
             lastRubParticleAt = now
             emitParticle = true
         }
-        if rubReversals >= 5 && (now - lastRubBurstAt) >= 4.0 {
+        if (rubReversals >= 4 || warmthSpring.value >= 0.88) && (now - lastRubBurstAt) >= 4.0 {
             lastRubBurstAt = now
             rubReversals = 2
             warmthSpring.target = 1.0
-            squashSpring.impulse(-1.8)
+            squashSpring.impulse(-1.6)
             affectionBurst = true
         }
         return (emitParticle, affectionBurst)
     }
 
     mutating func triggerSpin(now: CFAbsoluteTime) {
-        // Grounded 2.5D flourish (anticipation dip -> elastic hop -> cosine pseudo-turn; never upside-down JPEG tumbling!)
-        spinStartedAt = now
-        spinDuration = 0.76
-        squashSpring.impulse(-2.4)
+        spinStartedAt = now; spinDuration = 0.76; squashSpring.impulse(-2.4)
     }
 
     mutating func triggerDance(now: CFAbsoluteTime) {
-        danceStartedAt = now
-        danceDuration = 1.68
-        squashSpring.impulse(-2.6)
+        danceStartedAt = now; danceDuration = 1.68; squashSpring.impulse(-2.6)
     }
 
     mutating func triggerTickle(now: CFAbsoluteTime) {
-        tickleUntil = max(tickleUntil, now + 0.52)
-        squashSpring.impulse(-3.2)
+        tickleUntil = max(tickleUntil, now + 0.52); squashSpring.impulse(-3.2)
     }
 
     mutating func triggerScrollImpulse(now: CFAbsoluteTime) {
         guard !isDragging && !isFlinging else { return }
-        bongoDir = -bongoDir
-        bongoUntil = max(bongoUntil, now + 0.26)
-        squashSpring.impulse(-2.1)
-        pendSpring.impulse(Float(bongoDir) * 0.42)
+        bongoDir = -bongoDir; bongoUntil = max(bongoUntil, now + 0.26)
+        squashSpring.impulse(-2.1); pendSpring.impulse(Float(bongoDir) * 0.42)
     }
 
     mutating func triggerTossTreat(now: CFAbsoluteTime) {
-        treatStartedAt = now
-        treatDuration = 0.78
-        treatCaught = false
+        treatStartedAt = now; treatDuration = 0.78; treatCaught = false
     }
 
     mutating func triggerPressImpulse() {
@@ -331,18 +338,25 @@ struct PetPhysicsState {
     }
 
     mutating func setLongSqueeze(_ active: Bool) {
-        isSqueezing = active
-        squeezeSpring.target = active ? 1.0 : 0.0
+        isSqueezing = active; squeezeSpring.target = active ? 1.0 : 0.0
         if !active { squashSpring.impulse(1.6) }
     }
 
-    mutating func triggerCadenceImpulse(cadence: Int, hop: Bool, now: CFAbsoluteTime) {
+    mutating func triggerCadenceImpulse(cadence: Int, hop: Bool, character: String = "pup", now: CFAbsoluteTime) {
         guard !isDragging && !isFlinging else { return }
         bongoDir = -bongoDir
-        let amp = hop ? 2.5 : (cadence >= 3 ? 2.1 : (cadence == 2 ? 1.6 : 1.1))
+        flowBeatSign = Float(bongoDir)
+        lastCadenceAt = now
+        let norm = Float(max(0.22, min(1.0, Double(max(1, cadence)) / 9.0)))
+        flowEnergySpring.target = max(flowEnergySpring.target, hop ? 0.92 : norm)
         bongoUntil = max(bongoUntil, now + (hop ? 0.34 : 0.24))
-        squashSpring.impulse(-Float(amp))
-        pendSpring.impulse(Float(bongoDir) * Float(hop ? 0.42 : (0.18 + Double(cadence) * 0.08)))
+        // Material-honest typing resonance: no rubber squash on photorealistic Joi or rigid Rocky/TARS!
+        let softChar = (character != "joi" && character != "rocky" && character != "tars")
+        if softChar {
+            let amp = hop ? 2.2 : (1.0 + Double(norm) * 1.1)
+            squashSpring.impulse(-Float(amp))
+            pendSpring.impulse(flowBeatSign * Float(hop ? 0.38 : (0.16 + Double(norm) * 0.20)))
+        }
     }
 
     mutating func triggerBongoImpulse(now: CFAbsoluteTime) {
@@ -403,13 +417,6 @@ struct PetPhysicsState {
         let fdt = Float(stepDt)
         lastMoveDeltaX = 0
 
-        // Smooth decay of head-pet warmth when pointer stops stroking
-        if !isDragging && (now - lastRubAt) > 0.65 {
-            warmthSpring.target = 0.0
-        }
-        warmthSpring.step(dt: fdt)
-        squeezeSpring.target = isSqueezing ? 1.0 : 0.0
-        squeezeSpring.step(dt: fdt)
         if dizzyRecoveryPending && dizzyUntil > 0 && now >= dizzyUntil {
             dizzyRecoveryPending = false
             result.dizzyRecovered = true
@@ -434,6 +441,16 @@ struct PetPhysicsState {
         pendSpring.target = targetAngle
         squashSpring.target = isDragging ? 1.04 : (1.0 - 0.032 * warmthSpring.value)
 
+        // Asymmetric warmth decay (snappy 0.56s purr attack, cozy 1.35s afterglow decay when cursor stops)
+        if !isDragging && (now - lastRubAt) > 0.72 { warmthSpring.target = 0 }
+        warmthSpring.omega = warmthSpring.target < warmthSpring.value ? 4.65 : 11.2
+        warmthSpring.step(dt: fdt)
+        squeezeSpring.target = isSqueezing ? 1.0 : 0.0
+        squeezeSpring.step(dt: fdt)
+        if now > lastCadenceAt + 0.65 { flowEnergySpring.target = 0 }
+        flowEnergySpring.omega = flowEnergySpring.target < flowEnergySpring.value ? 4.8 : 18.0
+        flowEnergySpring.step(dt: fdt)
+        if !isDragging { dragAx *= exp(-stepDt * 10.0); if abs(dragAx) < 1.0 { dragAx = 0 } }
         liftSpring.step(dt: fdt)
         pendSpring.step(dt: fdt)
         squashSpring.step(dt: fdt)
@@ -457,8 +474,12 @@ struct PetPhysicsState {
             else if panelY > maxY { panelY = maxY; flingVy = -abs(flingVy) * 0.18; squashSpring.impulse(-2.2); result.impactSide = 3 }
 
             if hypot(flingVx, flingVy) < 14.0 {
+                let lastDirX = Float(max(-1.0, min(1.0, flingVx / 40.0)))
                 isFlinging = false; flingVx = 0; flingVy = 0
-                squashSpring.impulse(-2.4)
+                let massMul: Float = character == "tars" ? 0.38 : (character == "joi" ? 0.50 : (character == "rocky" ? 0.55 : 1.0))
+                squashSpring.impulse(-2.2 * massMul)
+                result.landingImpact = 0.72
+                result.landingDirX = lastDirX
                 let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
                 result.settledOrigin = snapped
             } else {
@@ -543,6 +564,10 @@ struct PetPhysicsState {
                 if abs(chaseVx) > 8.0 { walkDirectionX = chaseVx >= 0 ? 1.0 : -1.0 }
                 result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
             }
+        }
+
+        if isWalking && abs(lastMoveDeltaX) > 0.01 {
+            walkStridePhase += Float(abs(lastMoveDeltaX) / 14.0)
         }
 
         // Treat leap catch beat
@@ -707,6 +732,9 @@ struct PetPhysicsState {
         let liftFrac = max(0.0, min(1.0, (-Double(out.dy)) / 7.0))
         out.shadowScale = isFlinging ? 0.82 : CGFloat(1.0 - 0.28 * liftFrac)
         out.shadowAlphaScale = isFlinging ? 0.55 : CGFloat(1.0 - 0.48 * liftFrac)
+        out.dragAccelX = Float(max(-14.0, min(14.0, dragAx / 550.0)))
+        out.flowEnergy = Float(max(0.0, min(1.0, flowEnergySpring.value)))
+        out.flowBeatSign = flowBeatSign
         return out
     }
 

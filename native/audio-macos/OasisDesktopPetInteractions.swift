@@ -158,12 +158,39 @@ extension OasisDesktopPetPanel {
         isAutoSleeping = false
         idleAwakeSince = now
         cancelSleepWorkItem()
+        if state.character != "rocky" && state.character != "tars" {
+            skeletonRig.impulseBone(.tail, dY: 0.014)
+            skeletonRig.impulseBone(.earL, dAngle: 0.14)
+            skeletonRig.impulseBone(.earR, dAngle: -0.14)
+        } else if state.character == "tars" {
+            tarsSlabRig.impulseSlab(0, dRoll: -0.09, dY: 0.008)
+            tarsSlabRig.impulseSlab(3, dRoll: 0.09, dY: 0.008)
+        }
         if physicsState.beginDrag(pointer: pointer, now: now) {
             quipCounter += 1
             showInteractiveQuip(PetPhysicsQuips.pickup(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.0)
         }
         renderCurrentFrame()
         reconcileTimers()
+    }
+
+    func triggerLandingChoreography(impact: Float, dirX: Float, now: CFAbsoluteTime) {
+        let clamped = max(0.25, min(1.0, impact.isFinite ? impact : 0.5))
+        let dir = max(-1.0, min(1.0, dirX.isFinite ? dirX : 0))
+        choreographer.triggerLanding(intensity: clamped, dirX: dir, now: now)
+        let isRigid = (state.character == "rocky" || state.character == "tars")
+        if !isRigid {
+            skeletonRig.impulseBone(.earL, dAngle: (0.16 - dir * 0.12) * clamped)
+            skeletonRig.impulseBone(.earR, dAngle: (-0.16 - dir * 0.12) * clamped)
+            skeletonRig.impulseBone(.tail, dAngle: -dir * 0.24 * clamped, dY: 0.012 * clamped)
+        } else if state.character == "tars" {
+            tarsSlabRig.impulseSlab(0, dPitch: -0.10 * clamped, dY: 0.010 * clamped)
+            tarsSlabRig.impulseSlab(1, dY: 0.006 * clamped)
+            tarsSlabRig.impulseSlab(2, dY: 0.006 * clamped)
+            tarsSlabRig.impulseSlab(3, dPitch: -0.10 * clamped, dY: 0.010 * clamped)
+        }
+        fxState.spawnLandingPuff(character: state.character, intensity: Double(clamped), now: now)
+        PetHaptics.perform(.alignment)
     }
 
     func handleDragMoved(pointer: CGPoint) {
@@ -207,6 +234,9 @@ extension OasisDesktopPetPanel {
             let ox: Double = step.impactSide == -1 ? 10.0 : (step.impactSide == 1 ? 54.0 : 32.0)
             let oy: Double = step.impactSide == 2 ? 54.0 : (step.impactSide == 3 ? 10.0 : 32.0)
             fxState.spawnImpactBurst(character: state.character, originX: ox, originY: oy, count: 3, prism: step.impactSide == 2, now: now)
+        }
+        if step.landingImpact > 0.05 {
+            triggerLandingChoreography(impact: step.landingImpact, dirX: step.landingDirX, now: now)
         }
         if step.dizzyRecovered {
             quipCounter += 1
@@ -321,6 +351,14 @@ extension OasisDesktopPetPanel {
             if launch.triggerSpin { physicsState.triggerSpin(now: now) }
             if launch.triggerTreat { physicsState.triggerTossTreat(now: now) }
             if let cameo = launch.cameoPose { fxState.setCameo(pose: cameo, now: now, duration: launch.cameoDuration) }
+            if state.character == "tars" {
+                if launch.humorPct == 100 {
+                    tarsWindmillStartedAt = now
+                    tarsSaluteStartedAt = 0
+                } else {
+                    tarsSaluteStartedAt = now
+                }
+            }
             if launch.runJoiRunway {
                 let curated = ["cyber", "noir", "sync", "coat"].shuffled().prefix(1)
                 scheduleNonMutatingMorph(picks: ["rain"] + Array(curated), stepMs: 880)
@@ -404,13 +442,17 @@ extension OasisDesktopPetPanel {
                 return true
             }
         }
-        let flung = physicsState.endDrag(origin: origin, size: size, now: CFAbsoluteTimeGetCurrent())
-        if !flung, let ptr = pointer, trySnapToWindowPerch(origin: origin, size: size, pointer: ptr) {
-            return true
+        let now = CFAbsoluteTimeGetCurrent()
+        let end = physicsState.endDrag(origin: origin, size: size, character: state.character, now: now)
+        if !end.flung {
+            triggerLandingChoreography(impact: end.impactNorm, dirX: end.dirX, now: now)
+            if let ptr = pointer, trySnapToWindowPerch(origin: origin, size: size, pointer: ptr) {
+                return true
+            }
         }
         reconcileTimers()
         renderCurrentFrame()
-        return flung
+        return end.flung
     }
 
     func persistDragOrigin(_ origin: CGPoint) {
@@ -433,6 +475,20 @@ extension OasisDesktopPetPanel {
         tarsSlabImpulseR *= decay; if abs(tarsSlabImpulseR) < 0.004 { tarsSlabImpulseR = 0 }
         tarsOledPing *= fastDecay; if tarsOledPing < 0.004 { tarsOledPing = 0 }
         tarsScrollTilt *= decay; if abs(tarsScrollTilt) < 0.004 { tarsScrollTilt = 0 }
+        if tarsSaluteStartedAt > 0 {
+            let sp = Float((now - tarsSaluteStartedAt) / 0.82)
+            if sp >= 1.0 { tarsSaluteStartedAt = 0; tarsSaluteProgress = 0 }
+            else { tarsSaluteProgress = max(0, sp) }
+        } else {
+            tarsSaluteProgress = 0
+        }
+        if tarsWindmillStartedAt > 0 {
+            let wp = Float((now - tarsWindmillStartedAt) / 1.22)
+            if wp >= 1.0 { tarsWindmillStartedAt = 0; tarsWindmillProgress = 0 }
+            else { tarsWindmillProgress = max(0, wp) }
+        } else {
+            tarsWindmillProgress = 0
+        }
 
         let reactKind = choreographer.activeReactionKind(now: now)
         let reactProg = choreographer.activeReactionProgress(now: now)
@@ -535,15 +591,16 @@ extension OasisDesktopPetPanel {
         cancelPokeFallbackWorkItem()
         pokeStreak = (now - lastPokeAt <= 3.5) ? (pokeStreak + 1) : 1
         lastPokeAt = now
-        if pokeStreak == 5 {
+        if pokeStreak >= 5 {
+            pokeStreak = 0
             PetHaptics.perform(.levelChange)
             handleQuickPlay("signature_trick")
             return
         }
-        let isCombo = pokeStreak >= 3 && (pokeStreak == 3 || pokeStreak == 6 || pokeStreak >= 10 || pokeStreak % 3 == 0)
-        if pokeStreak >= 10 || pokeStreak == 6 {
-            PetHaptics.perform(.levelChange)
-        } else if pokeStreak >= 3 {
+        // Monotonic 4-tier escalation: Tap 1 (1.0) -> Tap 2 (1.18) -> Tap 3-4 (1.32 happy celebrate) -> Tap 5 (signature_trick climax)
+        let isCombo = pokeStreak >= 3
+        let tierEnergy: Float = pokeStreak == 1 ? 1.0 : (pokeStreak == 2 ? 1.18 : 1.32)
+        if isCombo {
             PetHaptics.perform(.generic)
         } else {
             PetHaptics.perform(.alignment)
@@ -556,60 +613,69 @@ extension OasisDesktopPetPanel {
 
         if isCombo {
             physicsState.triggerBongoImpulse(now: now)
-            choreographer.triggerReaction(.celebrate, now: now)
-            if state.character == "tars" { tarsOledPing = 1.0 }
+            headPatSquintUntil = max(headPatSquintUntil, now + 1.45)
+            choreographer.triggerReaction(.celebrate, now: now, energy: tierEnergy)
+            if state.character == "tars" {
+                tarsOledPing = 1.0
+                tarsSlabRig.impulseSlab(0, dRoll: -0.14, dY: -0.014)
+                tarsSlabRig.impulseSlab(3, dRoll: 0.14, dY: -0.014)
+            }
         } else {
             switch hitZone {
             case .noseBoop:
                 physicsState.triggerPressImpulse()
                 headPatSquintUntil = max(headPatSquintUntil, now + 0.95)
-                choreographer.triggerReaction(.noseBoop, now: now)
+                choreographer.triggerReaction(.noseBoop, now: now, energy: tierEnergy)
             case .earL:
                 physicsState.triggerPressImpulse()
-                choreographer.triggerReaction(.earFlickL, now: now)
+                choreographer.triggerReaction(.earFlickL, now: now, energy: tierEnergy)
             case .earR:
                 physicsState.triggerPressImpulse()
-                choreographer.triggerReaction(.earFlickR, now: now)
+                choreographer.triggerReaction(.earFlickR, now: now, energy: tierEnergy)
             case .tail:
                 physicsState.triggerTickle(now: now)
-                choreographer.triggerReaction(.tailTug, now: now)
+                choreographer.triggerReaction(.tailTug, now: now, energy: tierEnergy)
             case .ahoge:
                 physicsState.triggerBongoImpulse(now: now)
-                choreographer.triggerReaction(.poke, now: now)
+                choreographer.triggerReaction(.poke, now: now, energy: tierEnergy)
             case .plushie:
                 physicsState.triggerPressImpulse()
                 headPatSquintUntil = max(headPatSquintUntil, now + 1.1)
-                choreographer.triggerReaction(.plushSqueeze, now: now)
+                choreographer.triggerReaction(.plushSqueeze, now: now, energy: tierEnergy)
             case .claw:
                 physicsState.triggerBongoImpulse(now: now)
-                choreographer.triggerReaction(.clawTap, now: now)
+                choreographer.triggerReaction(.clawTap, now: now, energy: tierEnergy)
             case .carapace:
                 physicsState.triggerPressImpulse()
-                choreographer.triggerReaction(.carapaceChime, now: now)
+                choreographer.triggerReaction(.carapaceChime, now: now, energy: tierEnergy)
             case .oled:
                 physicsState.triggerPressImpulse()
                 tarsOledPing = 1.0
-                choreographer.triggerReaction(.poke, now: now, duration: 1.1)
+                tarsSlabRig.impulseSlab(1, dPitch: -0.08)
+                tarsSlabRig.impulseSlab(2, dPitch: -0.08)
+                choreographer.triggerReaction(.poke, now: now, duration: 1.1, energy: tierEnergy)
             case .slabL:
                 physicsState.triggerPressImpulse()
                 tarsSlabImpulseL = 1.0
-                choreographer.triggerReaction(.earFlickL, now: now, duration: 1.0)
+                tarsSlabRig.impulseSlab(0, dPitch: 0.22, dYaw: -0.16)
+                choreographer.triggerReaction(.earFlickL, now: now, duration: 1.0, energy: tierEnergy)
             case .slabR:
                 physicsState.triggerPressImpulse()
                 tarsSlabImpulseR = 1.0
-                choreographer.triggerReaction(.earFlickR, now: now, duration: 1.0)
+                tarsSlabRig.impulseSlab(3, dPitch: 0.22, dYaw: 0.16)
+                choreographer.triggerReaction(.earFlickR, now: now, duration: 1.0, energy: tierEnergy)
             case .hem:
                 physicsState.triggerPressImpulse()
-                choreographer.triggerReaction(.hemSwish, now: now)
+                choreographer.triggerReaction(.hemSwish, now: now, energy: tierEnergy)
             case .head:
                 headPatSquintUntil = max(headPatSquintUntil, now + 2.15)
-                choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
+                choreographer.triggerReaction(.headPat, now: now, duration: 2.35, energy: tierEnergy)
             case .belly:
                 physicsState.triggerTickle(now: now)
-                choreographer.triggerReaction(.bellyTickle, now: now, duration: 1.85)
+                choreographer.triggerReaction(.bellyTickle, now: now, duration: 1.85, energy: tierEnergy)
             case .body:
                 physicsState.triggerBongoImpulse(now: now)
-                choreographer.triggerReaction(.poke, now: now)
+                choreographer.triggerReaction(.poke, now: now, energy: tierEnergy)
             }
         }
 
@@ -660,7 +726,15 @@ extension OasisDesktopPetPanel {
             humorOut = pct
             tarsScrollTilt = up ? 1.0 : -1.0
             tarsOledPing = 0.8
-            if pct == 100 { physicsState.triggerSpin(now: now) }
+            if pct == 100 {
+                tarsWindmillStartedAt = now
+                tarsSaluteStartedAt = 0
+                physicsState.triggerSpin(now: now)
+            } else {
+                tarsSaluteStartedAt = now
+            }
+            tarsSlabRig.impulseSlab(0, dPitch: up ? -0.14 : 0.14)
+            tarsSlabRig.impulseSlab(3, dPitch: up ? 0.14 : -0.14)
         } else {
             physicsState.triggerScrollImpulse(now: now)
             choreographer.triggerReaction(up ? .scrollUp : .scrollDown, now: now, duration: 1.15)

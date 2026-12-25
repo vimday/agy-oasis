@@ -336,17 +336,12 @@ enum PetTrickRenderer {
         ctx.saveGState()
         switch tr.kind {
         case .joiRainRunway:
-            // Widened holographic light cone behind Joi
-            let a = CGFloat(sin(p * .pi) * (isDark ? 0.30 : 0.20))
-            let cone = CGMutablePath()
-            cone.move(to: CGPoint(x: 20, y: 58))
-            cone.addLine(to: CGPoint(x: 44, y: 58))
-            cone.addLine(to: CGPoint(x: 56, y: 6))
-            cone.addLine(to: CGPoint(x: 8, y: 6))
-            cone.closeSubpath()
-            ctx.addPath(cone)
-            ctx.setFillColor(rgba(56, 189, 248, a))
-            ctx.fillPath()
+            // Warm cinematic ambient night bokeh halo behind Joi (strictly no hologram cone/puck!)
+            let a = CGFloat(sin(p * .pi) * (isDark ? 0.24 : 0.16))
+            let warm = rgba(251, 207, 152, a)
+            if let grad = CGGradient(colorsSpace: petRgbSpace, colors: [warm, withAlpha(warm, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+                ctx.drawRadialGradient(grad, startCenter: CGPoint(x: 32, y: 26), startRadius: 2, endCenter: CGPoint(x: 32, y: 26), endRadius: 25, options: [])
+            }
         case .goldenTennisCatch:
             // Warm sunbeam halo during Besties Huddle
             let a = CGFloat(sin(p * .pi) * (isDark ? 0.34 : 0.24))

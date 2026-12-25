@@ -266,10 +266,11 @@ export function getPetQuipPool(
   }
   const charKey: BuiltinDesktopPetCharacter = character;
   if (isMicroQuipCategory(category)) {
-    const mKey = `micro:${charKey}:${category}:${isZh ? 'z' : 'e'}`;
+    const tierKey = charKey === 'tars' && humorPct <= 10 ? ':0' : '';
+    const mKey = `micro:${charKey}:${category}:${isZh ? 'z' : 'e'}${tierKey}`;
     const mHit = SPLIT_CACHE.get(mKey);
     if (mHit) return mHit;
-    const mList = getMicroZoneQuipPool(charKey, category, isZh);
+    const mList = getMicroZoneQuipPool(charKey, category, isZh, humorPct);
     SPLIT_CACHE.set(mKey, mList);
     return mList;
   }

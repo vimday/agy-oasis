@@ -16,9 +16,9 @@ export function isMicroQuipCategory(cat: string): cat is PetMicroQuipCategory {
 }
 
 const DEFAULT_MICRO: Readonly<Record<PetMicroQuipCategory, LocalePair>> = {
-  noseBoop: ['Boop! Right on the tiny nose~ ♥|Soft nose boop detected! ♥|Hehe—boop recharge complete! ♥', '啵！戳到小白鼻尖啦～♥|鼻头软软的，再点一下！♥|嘻嘻，鼻尖贴贴充电中！♥'],
+  noseBoop: ['Boop! Right on the tiny nose~ ♥|Soft nose boop detected! ♥|Hehe—boop recharge complete! ♥', '啵！戳到小鼻尖啦～♥|鼻头软软的，再点一下！♥|嘻嘻，鼻尖贴贴充电中！♥'],
   earFlick: ['Ear twitch! Caught you~ ♥|Hey, my ears are ticklish! ♥|Ear radar locked onto cursor! ♥', '耳朵抖抖！捕捉到你啦～♥|别弹耳朵，会害羞的！♥|竖耳雷达已对准你的光标！♥'],
-  tailTug: ['Tail wagging at warp speed! ★|Hey—hands off the fluffy tail~ ★|Tail generator at 100%! ★', '尾巴摇出残影啦！★|哎呀别拽小尾巴～呼呼！★|摇尾巴发电机满功率运转！★'],
+  tailTug: ['Tail wagging at warp speed! ♥|Hey—hands off the fluffy tail~ ♥|Tail generator at 100%! ♥', '尾巴摇出残影啦！♥|哎呀别拽小尾巴～呼呼！♥|摇尾巴发电机满功率运转！♥'],
   ahoge: ['Ahoge boing! Inspiration full bars! 🫧|Boing~ don’t flick my antenna! 🫧|Ahoge caught a bright idea! ✦', '呆毛弹弹！灵感信号满格啦！🫧|啵嘤～别拨弄我的天线呆毛！🫧|呆毛接收到一条好主意！✦'],
   plushSqueeze: ['Squeak~ chubby whale plushie hug! 🫧|Soft plushie squeeze—bubble pop! 🫧|Plushie approves your architecture! 🫧', '啾咪～小肥鱼被捏出小泡泡！🫧|软乎乎的蓝鲸抱枕，给你捏一下～🫧|大肥鱼说今天写代码很顺利！🫧'],
   clawTap: ['Claw high-five! Amaze, friend! ♪|Tap-tap! Five-claw ack! ♪|Amaze bump! Full speed ahead! ♬', '击爪成功！太棒了，朋友！♪|笃笃！五爪工程确认！♪|绝妙的碰爪！继续推进！♬'],
@@ -30,9 +30,13 @@ const DEFAULT_MICRO: Readonly<Record<PetMicroQuipCategory, LocalePair>> = {
 };
 
 const CHAR_OVERRIDES: Partial<Record<BuiltinDesktopPetCharacter, Partial<Record<PetMicroQuipCategory, LocalePair>>>> = {
+  pup: {
+    noseBoop: ['Boop! Right on the tiny nose~ ♥|Soft nose boop detected! ♥|Hehe—boop recharge complete! ♥', '啵！戳到小白鼻尖啦～♥|鼻头软软的，再点一下！♥|嘻嘻，鼻尖贴贴充电中！♥'],
+  },
   golden: {
     noseBoop: ['Boop! Right on the golden snoot~ ★|Snoot tickles—boop again! ★|Golden boop accepted! ★', '啵！戳到小金毛鼻头啦～★|鼻尖痒痒的，再戳一下！★|嘿嘿～鼻头贴贴成功！★'],
     earFlick: ['Floppy ear flicked~ wiggle! ★|Hey, those ears tickle~ ★|Golden ear radar locked on! ★', '大耳朵被弹了一下～甩甩！★|别揪垂耳啦，痒痒的～★|耳朵雷达锁定你啦！★'],
+    tailTug: ['Tail wagging at warp speed! ★|Hey—hands off the fluffy tail~ ★|Golden tail generator at 100%! ★', '大尾巴摇出残影啦！★|哎呀别拽小金毛尾巴～★|摇尾巴发电机满功率运转！★'],
     squeeze: ['Cozy golden cuddle—eyes happily closed~ ★|Warm hug delivered! You’ve got this! ★', '靠在你手心里眯眼打呼噜～★|温暖的大金毛抱抱，辛苦啦！★'],
   },
   whale: {
@@ -54,7 +58,14 @@ export function getMicroZoneQuipPool(
   character: BuiltinDesktopPetCharacter,
   category: PetMicroQuipCategory,
   isZh: boolean,
+  humorPct = 75,
 ): readonly string[] {
+  if (character === 'tars' && humorPct <= 10 && (category === 'oledTap' || category === 'slabTap' || category === 'squeeze')) {
+    const raw = isZh
+      ? '遥测显示正常。幽默度：0%。◈|外侧钛板校准完成。◈|结构压力测试通过。◈'
+      : 'Telemetry nominal. Humor: 0%. ◈|Outer slab deflection calibrated. ◈|Structural pressure test: nominal. ◈';
+    return raw.split('|').map((s) => s.trim()).filter(Boolean);
+  }
   const pair = CHAR_OVERRIDES[character]?.[category] ?? DEFAULT_MICRO[category];
   return (isZh ? pair[1] : pair[0]).split('|').map((s) => s.trim()).filter(Boolean);
 }

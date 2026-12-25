@@ -44,11 +44,16 @@ final class OasisDesktopPetPanel: NSObject {
     var tarsSlabImpulseR: Float = 0
     var tarsOledPing: Float = 0
     var tarsScrollTilt: Float = 0
+    var tarsSaluteStartedAt: CFAbsoluteTime = 0
+    var tarsWindmillStartedAt: CFAbsoluteTime = 0
+    var tarsSaluteProgress: Float = 0
+    var tarsWindmillProgress: Float = 0
     var lastTarsReaction: PetTarsReactionState = .neutral
     var lastWhaleTailBoost: Float = 0
     var hasActiveTarsReaction: Bool {
-        abs(tarsSlabImpulseL) > 0.008 || abs(tarsSlabImpulseR) > 0.008 || tarsOledPing > 0.008 || abs(tarsScrollTilt) > 0.008
+        abs(tarsSlabImpulseL) > 0.008 || abs(tarsSlabImpulseR) > 0.008 || tarsOledPing > 0.008 || abs(tarsScrollTilt) > 0.008 || tarsSaluteProgress > 0.004 || tarsWindmillProgress > 0.004
     }
+    var hasPendingSingleClick: Bool { singleClickWorkItem != nil }
     var fxState = PetFXState()
     var physicsState = PetPhysicsState()
     var trickState = PetTrickState()
@@ -56,9 +61,13 @@ final class OasisDesktopPetPanel: NSObject {
     let speechEngine = PetSpeechEngine()
     let lifeState = PetLifeState()
     let skeletonRig = PetSkeletonRigState()
+    let tarsSlabRig = PetTarsSlabSpringState()
     let choreographer = PetRigChoreographer()
     let passthrough = PetMousePassthroughController()
     var forceIgnoreMouseEvents = false
+    var hoverPillGraceUntil: CFAbsoluteTime = 0
+    var edgePeekLeaveGraceUntil: CFAbsoluteTime = 0
+    private var lastFrameDt: Float = 0.016
     private var lastLifePose: PetLifePose = .neutral
     private var lastSkeletonUniforms: PetSkeletonUniforms = .neutral
     var headPatSquintUntil: CFAbsoluteTime = 0
@@ -80,7 +89,7 @@ final class OasisDesktopPetPanel: NSObject {
     var edgeTuckReason: PetEdgeTuckReason = .none
     var edgeTuckSide: Int = 1 // -1 left edge, 1 right edge
     var edgeTuckBaseOrigin: CGPoint = .zero
-    var edgePeekSpring = Spring1D.smooth(duration: 0.44, initial: 1.0)
+    var edgePeekSpring = Spring1D.perceptual(duration: 0.40, bounce: 0.12, initial: 1.0)
     var edgeAutoStepOutUntil: CFAbsoluteTime = 0
     var edgeStepOutWorkItem: DispatchWorkItem?
     var smartPresenceSavedOrigin: CGPoint? = nil
@@ -252,14 +261,18 @@ final class OasisDesktopPetPanel: NSObject {
         speechEngine.clear()
         lifeState.reset()
         skeletonRig.reset()
+        tarsSlabRig.reset()
         choreographer.reset()
         actionMachine.reset()
         lastLifePose = .neutral
         lastSkeletonUniforms = .neutral
         tarsSlabImpulseL = 0; tarsSlabImpulseR = 0; tarsOledPing = 0; tarsScrollTilt = 0
+        tarsSaluteStartedAt = 0; tarsWindmillStartedAt = 0; tarsSaluteProgress = 0; tarsWindmillProgress = 0
         lastTarsReaction = .neutral
         lastWhaleTailBoost = 0
         headPatSquintUntil = 0
+        hoverPillGraceUntil = 0
+        edgePeekLeaveGraceUntil = 0
         fxState.reset()
         physicsState.reset()
         trickState.clearActive()
@@ -375,15 +388,19 @@ final class OasisDesktopPetPanel: NSObject {
             speechEngine.clear()
             lifeState.reset()
             skeletonRig.reset()
+            tarsSlabRig.reset()
             choreographer.reset()
             actionMachine.reset()
             lastLifePose = .neutral
             lastSkeletonUniforms = .neutral
             cancelLongPressWorkItem()
             tarsSlabImpulseL = 0; tarsSlabImpulseR = 0; tarsOledPing = 0; tarsScrollTilt = 0
+            tarsSaluteStartedAt = 0; tarsWindmillStartedAt = 0; tarsSaluteProgress = 0; tarsWindmillProgress = 0
             lastTarsReaction = .neutral
             lastWhaleTailBoost = 0
             headPatSquintUntil = 0
+            hoverPillGraceUntil = 0
+            edgePeekLeaveGraceUntil = 0
             forceIgnoreMouseEvents = false
             cancelMorphShowItems()
         } else if prev.style != resolved.style {
@@ -424,6 +441,7 @@ final class OasisDesktopPetPanel: NSObject {
         }
 
         if moodChanged {
+            choreographer.triggerMoodTransition(from: prev.mood, to: resolved.mood, temperament: resolved.temperament, now: now)
             if resolved.mood == "happy" || resolved.mood == "error" {
                 burstUntil = max(burstUntil, now + 2.5)
                 burstMoodOverride = nil
@@ -508,7 +526,7 @@ final class OasisDesktopPetPanel: NSObject {
             fxState.setCameo(pose: "waiting", now: now, duration: max(4.8, durSec - 0.2))
         }
         if ev.hop || ev.cadence > 0 || ev.kind == "cadence" {
-            physicsState.triggerCadenceImpulse(cadence: max(1, ev.cadence), hop: ev.hop, now: now)
+            physicsState.triggerCadenceImpulse(cadence: max(1, ev.cadence), hop: ev.hop, character: state.character, now: now)
             if ev.kind == "cadence" {
                 renderCurrentFrame()
                 reconcileTimers()
@@ -583,6 +601,7 @@ final class OasisDesktopPetPanel: NSObject {
             return
         }
         let now = CFAbsoluteTimeGetCurrent()
+        lastFrameDt = Float(max(0.001, min(0.05, dt)))
         phase += dt
 
         // Verify proximity/hover hasn't stranded if panel moved under cursor
@@ -635,6 +654,11 @@ final class OasisDesktopPetPanel: NSObject {
         let activePokeProg: Float = (pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration)
             ? Float((now - pokeStartedAt) / pokeDuration)
             : 0.0
+        let defPose = DesktopPetState.defaultPose(for: state.character)
+        let isHeroPose = (basePose == defPose || basePose == "talk" || basePose == "blink")
+        let hasBlinkSprite = isHeroPose && (state.character == "pup" || state.character == "golden" || state.character == "whale" || state.character == "joi")
+        let hasTalkSprite = isHeroPose && (state.character != "tars")
+        let edgeShyDir: Float = (isEdgeTucked && edgePeekSpring.value < 0.72) ? (Float(-edgeTuckSide) * Float(1.0 - edgePeekSpring.value)) : 0.0
         let choreoTargets = choreographer.computeTargets(input: PetChoreographyInput(
             now: now,
             phase: phase,
@@ -651,6 +675,7 @@ final class OasisDesktopPetPanel: NSObject {
             reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
             gazeX: lastLifePose.gazeX,
             gazeY: lastLifePose.gazeY,
+            torsoGazeX: lastLifePose.torsoGazeX,
             dragAngle: Float(physPoseNow.angle),
             warmth: Float(effWarmth),
             squeezeHold: Float(physPoseNow.squeezeHold),
@@ -659,14 +684,21 @@ final class OasisDesktopPetPanel: NSObject {
             speechActive: speechNow.active,
             speechAmp: Float(speechNow.amplitude),
             speechPhase: Float(phase * 3.8 + Double(max(0, speechNow.beatIndex)) * 0.7),
-            pokeProgress: activePokeProg
+            pokeProgress: activePokeProg,
+            flowEnergy: physPoseNow.flowEnergy,
+            flowBeatSign: physPoseNow.flowBeatSign,
+            whaleTailBoost: lastWhaleTailBoost,
+            hasTalkSprite: hasTalkSprite,
+            hasBlinkSprite: hasBlinkSprite,
+            edgeShyDir: edgeShyDir
         ))
         lastSkeletonUniforms = skeletonRig.step(
             dt: dt,
             character: state.character,
             poseKey: basePose,
             targets: choreoTargets,
-            isDragging: physicsState.isDragging
+            isDragging: physicsState.isDragging,
+            panelAccelX: physPoseNow.dragAccelX
         )
         stepMicroReactions(dt: dt, now: now, physPose: physPoseNow)
         _ = actionMachine.advance(
@@ -768,6 +800,7 @@ final class OasisDesktopPetPanel: NSObject {
                 hasCameo: fxState.activeCameoPose(now: now) != nil,
                 reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             )
+        let physNow = physicsState.pose(now: now, phase: phase, character: state.character)
         let snap = PetRenderSnapshot(
             state: state,
             effectiveMood: mood,
@@ -788,12 +821,19 @@ final class OasisDesktopPetPanel: NSObject {
             curiosityProgress: fxState.curiosityProgress(now: now),
             surpriseHaloProgress: fxState.surpriseHaloProgress(now: now),
             fxParticles: fxState.particles,
-            physicsPose: physicsState.pose(now: now, phase: phase, character: state.character),
+            physicsPose: physNow,
             trick: trickState.snapshot(now: now),
             speech: speechEngine.sample(now: now),
             lifePose: lastLifePose,
             skeleton: lastSkeletonUniforms,
             tarsReaction: lastTarsReaction,
+            tarsSlabRig: state.character == "tars" ? tarsSlabRig : nil,
+            frameDt: lastFrameDt,
+            flowEnergy: physNow.flowEnergy,
+            flowBeatSign: physNow.flowBeatSign,
+            walkStridePhase: physicsState.walkStridePhase,
+            tarsSaluteProgress: tarsSaluteProgress,
+            tarsWindmillProgress: tarsWindmillProgress,
             whaleTailBoost: lastWhaleTailBoost,
             atlasSlice: atlasSlice,
             hoveredSatellite: hoveredSatellite,
@@ -904,6 +944,8 @@ final class OasisDesktopPetPanel: NSObject {
         // Outer pass-by NEVER wakes an auto-sleeping or Zen-sleeping pet (strict 0.0% sleep CPU guarantee!)
         let now = CFAbsoluteTimeGetCurrent()
         if (isAutoSleeping || effectiveMoodNow(now) == "sleep") && !directHover { return }
+        // P0: Prevent 125Hz Metal redraw storm when cursor sweeps empty transparent panel margin (weight == 0)
+        if !directHover && weight <= 0.01 && !isHovered && !isProximityTracked { return }
         let prevHovered = isHovered
         isHovered = directHover
         isProximityTracked = weight > 0.01 || directHover
@@ -916,8 +958,9 @@ final class OasisDesktopPetPanel: NSObject {
                 isAutoSleeping = false
                 idleAwakeSince = now
                 cancelSleepWorkItem()
+                edgePeekLeaveGraceUntil = 0
                 if isEdgeTucked { edgePeekSpring.target = 1.0 }
-                if (now - lastHoverGreetAt) >= 18.0
+                if (now - lastHoverGreetAt) >= 10.0
                     && state.temperament != "quiet"
                     && effectiveMoodNow(now) != "sleep"
                     && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -929,8 +972,17 @@ final class OasisDesktopPetPanel: NSObject {
             }
             handleHoverRub(nx: nx, ny: ny)
         } else {
-            if prevHovered { physicsState.clearHover() }
-            if isEdgeTucked { edgePeekSpring.target = 0.0 }
+            if prevHovered {
+                physicsState.clearHover()
+                if isEdgeTucked { edgePeekLeaveGraceUntil = now + 0.22 }
+            }
+            if isEdgeTucked {
+                let curMood = effectiveMoodNow(now)
+                let wantShyHalf = weight > 0.45 && curMood != "sleep" && !isAutoSleeping
+                let urgentStepOut = curMood == "waiting" || curMood == "error" || now < edgeAutoStepOutUntil
+                let wantFull = urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil || now < edgePeekLeaveGraceUntil
+                edgePeekSpring.target = wantFull ? 1.0 : (wantShyHalf ? 0.42 : 0.0)
+            }
         }
         if !displayDriver.isRunning || directHover != prevHovered {
             renderCurrentFrame()
@@ -999,64 +1051,6 @@ final class OasisDesktopPetPanel: NSObject {
 
     func setPanelOriginForPhysics(_ origin: CGPoint) {
         panel?.setFrameOrigin(origin)
-    }
-
-    func setPanelIgnoresMouseEvents(_ ignore: Bool) {
-        forceIgnoreMouseEvents = ignore
-        if ignore {
-            panel?.ignoresMouseEvents = true
-            isHovered = false
-            fxState.clearHover()
-            physicsState.clearHover()
-        } else {
-            refreshMousePassthroughNow()
-        }
-    }
-
-    @discardableResult
-    private func applyPassthroughFlag(for screenPoint: CGPoint) -> (inPanel: Bool, local: CGPoint, target: PetHitTarget, externalDrag: Bool) {
-        guard state.effectiveVisible, let panel, panel.isVisible, let canvas else {
-            return (false, .zero, .none, false)
-        }
-        if passthrough.globalMonitorVerified {
-            canvas.setHoverZoneEnabled(false)
-        }
-        let pointerHeld = isDraggingPanel || canvas.hasActivePointerCapture
-        let externalDrag = (NSEvent.pressedMouseButtons != 0) && !pointerHeld
-        if forceIgnoreMouseEvents {
-            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
-            return (false, .zero, .none, externalDrag)
-        }
-        if !panel.frame.contains(screenPoint) {
-            let wantIgnore = passthrough.globalMonitorVerified && !pointerHeld
-            if panel.ignoresMouseEvents != wantIgnore { panel.ignoresMouseEvents = wantIgnore }
-            return (false, .zero, .none, externalDrag)
-        }
-        let winPt = panel.convertPoint(fromScreen: screenPoint)
-        let local = canvas.convert(winPt, from: nil)
-        let target = canvas.hitTarget(at: local)
-        let wantCapture = !externalDrag && (pointerHeld || target.isInteractive)
-        let wantIgnore = passthrough.globalMonitorVerified && !wantCapture
-        if panel.ignoresMouseEvents != wantIgnore {
-            panel.ignoresMouseEvents = wantIgnore
-        }
-        return (true, local, target, externalDrag)
-    }
-
-    func refreshMousePassthroughNow() {
-        _ = applyPassthroughFlag(for: NSEvent.mouseLocation)
-    }
-
-    func syncCursorPassthrough(screenPoint: CGPoint) {
-        guard state.effectiveVisible, let panel, panel.isVisible, let canvas else { return }
-        let res = applyPassthroughFlag(for: screenPoint)
-        if !res.inPanel {
-            if !isDraggingPanel && !canvas.hasActivePointerCapture && (isHovered || isProximityTracked || hoveredSatellite != nil) {
-                handleProximityExited()
-            }
-            return
-        }
-        canvas.updateProximity(localPoint: res.local, target: res.target, externalDragActive: res.externalDrag)
     }
 
     func currentPanelOriginForPhysics() -> CGPoint? {

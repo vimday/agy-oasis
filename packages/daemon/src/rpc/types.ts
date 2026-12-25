@@ -67,6 +67,8 @@ export interface DaemonRpcDeps {
   onBroadcastStage: () => void;
   onDispatchMood: (mood: string, caption?: string) => void;
   onPetPlayEvent?: (kind: string, humorPct?: number) => void;
+  onTypingCadence?: (keystrokes: number) => void;
+  onCustomPetDeleted?: (character: string) => void;
   pickPetChatQuip?: () => string;
   hubActiveCascades?: ReadonlyMap<string, string | null>;
   setHubActiveCascade?: (targetId: string, cascadeId: string | null) => void;

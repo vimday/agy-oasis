@@ -236,19 +236,24 @@ export class HookReceiver {
   ingestBatchLines(lines: readonly string[]): number {
     if (lines.length === 0) return 0;
     const telemetry = this.opts.settings.getConfig().telemetry;
-    let ingested = 0;
-    let lastEvent: HookIngestEvent | null = null;
-    this.opts.db.transaction(() => {
-      for (const line of lines) {
-        const rec = this.ingestRawLine(line, true, telemetry);
-        if (rec) {
-          ingested += 1;
-          if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && rec.envelope.tsMs === rec.session.updatedAt) {
-            lastEvent = rec;
+    const prevSessions = new Map(this.sessions), prevIngested = this.ingestedCount;
+    let ingested = 0, lastEvent: HookIngestEvent | null = null;
+    try {
+      this.opts.db.transaction(() => {
+        for (const line of lines) {
+          const rec = this.ingestRawLine(line, true, telemetry);
+          if (rec) {
+            ingested += 1;
+            if (telemetry.enabled && sessionVisible(rec.session.source, telemetry) && rec.envelope.tsMs === rec.session.updatedAt) lastEvent = rec;
           }
         }
-      }
-    });
+      });
+    } catch (err) {
+      this.sessions.clear();
+      for (const [k, v] of prevSessions) this.sessions.set(k, v);
+      this.ingestedCount = prevIngested;
+      throw err;
+    }
     if (lastEvent) {
       if (this.opts.onBatchDrained) this.opts.onBatchDrained(ingested, lastEvent);
       else this.opts.onEvent?.(lastEvent);

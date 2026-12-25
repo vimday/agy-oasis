@@ -174,8 +174,8 @@ export class PetBondLedger {
   private touchActiveDay(): void {
     const today = dateKey(this.now());
     if (!this.firstSeenDate) this.firstSeenDate = today;
-    if (this.lastActiveDate && this.lastActiveDate !== today) this.activeDays = Math.min(36500, this.activeDays + 1);
-    this.lastActiveDate = today;
+    if (this.lastActiveDate && today > this.lastActiveDate) this.activeDays = Math.min(36500, this.activeDays + 1);
+    if (!this.lastActiveDate || today >= this.lastActiveDate) this.lastActiveDate = today;
   }
 
   private schedulePersist(): void {
@@ -206,11 +206,13 @@ export class PetBondLedger {
     try {
       this.storage.setSetting(PET_BOND_SETTING_KEY, payload, this.now());
       this.dirty = false;
-    } catch { /* keep dirty=true so next flush retries after transient SQLITE_BUSY */ }
+    } catch { this.schedulePersist(); }
   }
 
   pruneCharacter(character: string): void {
-    if (this.xpMap.delete(character) || this.countMap.delete(character)) this.schedulePersist();
+    const d1 = this.xpMap.delete(character);
+    const d2 = this.countMap.delete(character);
+    if (d1 || d2) this.schedulePersist();
   }
 
   record(character: DesktopPetCharacter, kind: PetBondEventKind): PetBondAwardResult {

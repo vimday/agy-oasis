@@ -73,7 +73,8 @@ jobs:
           & $cc -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS native/hook-probe/agy-oasis-hook.c -o $exe
           if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
           $probe = & $exe --probe
-          if ($probe -notmatch '"ok":true') { throw "Unexpected --probe output: $probe" }
+          $pkgVer = node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version"
+          if ($probe -notmatch '"ok":true' -or $probe -notmatch ('"version":"' + [regex]::Escape($pkgVer) + '"')) { throw "Unexpected --probe output: $probe" }
 
       - name: Build macOS AudioCompanion
         if: runner.os == 'macOS'
@@ -95,7 +96,7 @@ jobs:
         shell: bash
         run: |
           node scripts/package-release.mjs --platform universal --out-dir dist/release
-          npm run package:macos
+          AGY_OASIS_REQUIRE_UNIVERSAL=1 node scripts/package-macos.mjs --universal
           cp dist/agy-oasis-*.zip dist/agy-oasis-*.zip.sha256 dist/release/
 
       - name: Upload release artifacts
@@ -142,9 +143,13 @@ jobs:
           const ver = process.argv[2];
           const text = fs.readFileSync('CHANGELOG.md', 'utf8');
           const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const re = new RegExp(`^##\\s+v?${escaped}\\b[^\\n]*\\n([\\s\\S]*?)(?=^##\\s+|$(?!\\n))`, 'm');
+          const re = new RegExp(`^##\\s+v?${escaped}\\b[^\\n]*\\n([\\s\\S]*?)(?=^##\\s+v?\\d+\\.\\d+\\.\\d+\\b|$(?!\\n))`, 'm');
           const m = re.exec(text);
-          const body = (m ? m[1] : text.replace(/^#\s+[^\n]+\n/, '')).trim();
+          const body = (m?.[1] ?? '').trim();
+          if (!body) {
+            console.error(`CHANGELOG.md is missing a non-empty section for version ${ver}`);
+            process.exit(1);
+          }
           const installBlock = [
             '',
             '---',

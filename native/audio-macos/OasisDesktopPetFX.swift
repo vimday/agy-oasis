@@ -202,6 +202,36 @@ struct PetFXState {
         if prism { surpriseHaloStartedAt = now; surpriseHaloUntil = now + 0.72 }
     }
 
+    mutating func spawnLandingPuff(character: String, intensity: Double, now: CFAbsoluteTime) {
+        let count = intensity >= 0.72 ? 3 : 2
+        for idx in 0..<count {
+            let side: Double = (idx % 2 == 0) ? -1.0 : 1.0
+            let col: (CGFloat, CGFloat, CGFloat)
+            let kind: PetParticleKind
+            switch character {
+            case "whale":  col = (56, 189, 248); kind = .bubble
+            case "rocky":  col = (250, 191, 36); kind = .shard
+            case "tars":   col = (143, 214, 250); kind = .prism
+            case "joi":    col = (252, 214, 166); kind = .bokeh
+            default:       col = (252, 222, 143); kind = .sparkle
+            }
+            if particles.count >= 24 { particles.removeFirst() }
+            particles.append(PetParticle(
+                x: 32.0 + side * randRange(4.0, 9.0),
+                y: randRange(53.0, 57.5),
+                vx: side * randRange(13.0, 23.0) * max(0.55, intensity),
+                vy: -randRange(4.0, 10.5) * max(0.55, intensity),
+                age: 0,
+                life: randRange(0.42, 0.66),
+                size: randRange(2.0, 3.2),
+                rot: randRange(-0.4, 0.4),
+                kind: kind,
+                r: col.0, g: col.1, b: col.2
+            ))
+        }
+        if intensity >= 0.78 { surpriseHaloStartedAt = now; surpriseHaloUntil = now + 0.55 }
+    }
+
     mutating func spawnRubParticle(character: String, now: CFAbsoluteTime) {
         spawnCharacterParticle(character: character, originX: 32.0, originY: character == "joi" ? 42.0 : 16.0, prism: character == "joi")
     }

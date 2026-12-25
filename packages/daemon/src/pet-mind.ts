@@ -145,7 +145,7 @@ export class PetMind {
     const line = this.pickLine(character, 'bondUp', isZh, humorPct, undefined, customQuips);
     const tagged = line.includes(`Lv.${level}`) ? line : `♥ Lv.${level} · ${line}`;
     this.markFired('bondUp', 0, this.now());
-    return { kind: 'dance', category: 'bondUp', quip: tagged.slice(0, 64), durationMs: 3200, stageMood: 'happy' };
+    return { kind: 'dance', category: 'bondUp', quip: tagged.slice(0, 64), durationMs: 3200, stageMood: 'happy', urgent: true, foley: 'done' };
   }
 
   onHook(input: PetMindHookInput): PetMindEventOut | null {
@@ -323,6 +323,7 @@ export class PetMind {
   reset(): void {
     this.cooldowns.clear(); this.hadErrorByConv.clear(); this.taskStartedAtByConv.clear(); this.highCtxArmed.clear(); this.bag.clear(); this.cadence.reset();
     this.lastSpeechAt = 0; this.lastHookSpeechAt = 0; this.nextSpontaneousAt = 0; this.lastToolFamily = null; this.lastToolQuipAt = 0;
-    this.lastHydrationKey = ''; this.idleSinceMs = null; this.pokeStreak = 0; this.completionStreak = 0; this.lastCompletionAt = 0; this.toolBurstTimes = [];
+    this.lastHydrationKey = ''; this.lastMorningDate = ''; this.lastFocusGoalDate = ''; this.idleSinceMs = null;
+    this.pokeStreak = 0; this.lastPokeAt = 0; this.completionStreak = 0; this.lastCompletionAt = 0; this.toolBurstTimes = []; this.quotaLowArmed = true;
   }
 }

@@ -100,6 +100,7 @@ export async function withCreateFileRoutePause<T>(
         probeStarted = false;
         resolve('timeout');
       }, Math.max(200, opts.pauseTimeoutMs ?? DEFAULT_PAUSE_TIMEOUT_MS));
+      timer.unref?.();
 
       unsubscribe = client.onEvent((event) => {
         if (event.method !== 'Debugger.paused' || !probeStarted || handled) return;
@@ -115,11 +116,16 @@ export async function withCreateFileRoutePause<T>(
           timer = null;
         }
         void (async () => {
+          let evalTimer: ReturnType<typeof setTimeout> | null = null;
           try {
-            value = await onPaused(topFrame);
+            value = await Promise.race([
+              onPaused(topFrame),
+              new Promise<never>((_, rej) => { evalTimer = setTimeout(() => rej(new Error('paused_handler_timeout')), 4000); evalTimer.unref?.(); }),
+            ]);
           } catch (e) {
             err = e;
           } finally {
+            if (evalTimer) clearTimeout(evalTimer);
             if (breakpointId) {
               const id = breakpointId;
               breakpointId = '';
@@ -157,7 +163,10 @@ export async function withCreateFileRoutePause<T>(
       } catch {}
     }
     if (breakpointId) await client.send('Debugger.removeBreakpoint', { breakpointId }).catch(() => {});
-    if (debuggerEnabled) await client.send('Debugger.disable').catch(() => {});
+    if (debuggerEnabled) {
+      await client.send('Debugger.resume').catch(() => {});
+      await client.send('Debugger.disable').catch(() => {});
+    }
     await client.send('Runtime.releaseObjectGroup', { objectGroup }).catch(() => {});
   }
 }

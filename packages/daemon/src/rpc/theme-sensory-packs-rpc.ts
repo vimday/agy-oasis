@@ -126,9 +126,10 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
       deps.setHubActiveCascade?.(ctx.targetId, cid);
       deps.onBroadcastStage();
     } else if (event === 'typing' && payload) {
+      const keys = Number(payload.keystrokes ?? 1) || 1;
+      deps.onTypingCadence?.(keys);
       const { enabled, focusChronometer } = deps.settings.getConfig().telemetry;
       if (!enabled || !focusChronometer) return { ok: true };
-      const keys = Number(payload.keystrokes ?? 1) || 1;
       const chars = Number(payload.typedChars ?? keys) || keys;
       deps.focusChronometer.recordTypingBatch(keys, chars);
     } else if (event === 'mood' && typeof payload?.mood === 'string') {
@@ -250,6 +251,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     if (deps.settings.getConfig().desktopPet.character === `custom:${slug}`) {
       deps.settings.updateConfig({ desktopPet: { character: 'pup' } });
     }
+    deps.onCustomPetDeleted?.(`custom:${slug}`);
     clearDesktopPetArtCache(); deps.onStateChanged(); deps.onBroadcastStage();
     return { ok: true, removed: slug };
   });

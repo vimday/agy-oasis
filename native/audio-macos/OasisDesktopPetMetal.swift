@@ -50,6 +50,7 @@ struct PetMetalDrawParams {
     let tailKey: String?
     let tailAngleRad: Float
     let tailTipBend: Float
+    let tailHeaveY: Float
     let blendT: Float
     let blinkBlend: Float
     let talkBlend: Float
@@ -95,6 +96,13 @@ struct PetMetalDrawParams {
     let poseKey: String
     let skeleton: PetSkeletonUniforms
     let tarsReaction: PetTarsReactionState
+    let tarsSlabRig: PetTarsSlabSpringState?
+    let frameDt: Float
+    let flowEnergy: Float
+    let flowBeatSign: Float
+    let tarsSaluteProgress: Float
+    let tarsWindmillProgress: Float
+    let rigWeight: Float
 }
 
 private let kPetMetalShaderSource = """
@@ -282,6 +290,15 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
                 float wave = sin(phase * 1.45) * 0.008 * u.blinkAux.w;
                 p.y -= wave * rig.g;
                 p.x += wave * 0.45 * rig.g;
+            } else if (!hasRig) {
+                float clawMask = smoothstep(0.68, 0.80, charUV.x)
+                               * smoothstep(0.32, 0.42, charUV.y)
+                               * (1.0 - smoothstep(0.56, 0.66, charUV.y)) * pinKeep * 0.65;
+                if (clawMask > 0.005) {
+                    float wave = sin(phase * 1.45) * 0.0065 * u.blinkAux.w;
+                    p.y -= wave * clawMask;
+                    p.x += wave * 0.40 * clawMask;
+                }
             }
         } else if (mode == 5) {
             // TARS (5) fallback for non-front skins (front chassis uses 3D 4-slab pipeline in OasisDesktopPetMetalRig.swift)
@@ -379,18 +396,21 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
     bool hasRig = (!isAtlas && u.atlasControl.w > 0.5);
     float2 uv = in.uv;
 
-    // P1: True per-pixel 2.5D Spatial Depth Parallax (hero rig.png OR universal foot-pinned silhouette fallback for outfits/working!)
-    if (hasRig) {
-        float4 rigF = texRigMask.sample(rigS, in.rawUV);
-        float depthBias = (rigF.r - 0.50) * (1.0 - rigF.a);
-        float2 dOff = u.gazeTilt.xy * float2(0.012, 0.0075) * depthBias;
-        uv = clamp(uv - dOff, float2(0.001), float2(0.999));
-    } else if (!isAtlas) {
+    // P1: True per-pixel 2.5D Spatial Depth Parallax (smoothly crossfaded between hero rig.png & universal fallback!)
+    if (!isAtlas) {
+        float rigW = clamp(u.atlasControl.w, 0.0, 1.0);
         float groundPin = smoothstep(0.82, 0.95, in.rawUV.y);
         float headTorso = exp(-0.5 * (pow((in.rawUV.x - 0.50) / 0.26, 2.0) + pow((in.rawUV.y - 0.34) / 0.28, 2.0)));
         float depthScale = (mode == 4 || mode == 5) ? 0.34 : 0.76;
-        float depthBias = (headTorso - 0.35) * (1.0 - groundPin) * depthScale;
-        float2 dOff = u.gazeTilt.xy * float2(0.010, 0.0062) * depthBias;
+        float fallbackBias = (headTorso - 0.35) * (1.0 - groundPin) * depthScale;
+        float2 fallbackOff = u.gazeTilt.xy * float2(0.010, 0.0062) * fallbackBias;
+        float2 dOff = fallbackOff;
+        if (rigW > 0.01) {
+            float4 rigF = texRigMask.sample(rigS, in.rawUV);
+            float rigBias = (rigF.r - 0.50) * (1.0 - rigF.a);
+            float2 rigOff = u.gazeTilt.xy * float2(0.012, 0.0075) * rigBias;
+            dOff = mix(fallbackOff, rigOff, rigW);
+        }
         uv = clamp(uv - dOff, float2(0.001), float2(0.999));
     }
 
@@ -747,7 +767,10 @@ final class PetMetalRenderer {
         if params.tarsArticulated && !params.isAtlas, let tarsPipeline {
             let slabs = PetTarsArticulator.buildSortedSlabs(
                 params: params, viewportRect: vpRect,
-                isWalking: params.isWalking, isHappyBurst: params.isHappyBurst, isWorking: params.isWorkingMood
+                isWalking: params.isWalking, isHappyBurst: params.isHappyBurst, isWorking: params.isWorkingMood,
+                springState: params.tarsSlabRig, dt: params.frameDt,
+                flowEnergy: params.flowEnergy, flowBeatSign: params.flowBeatSign,
+                saluteProgress: params.tarsSaluteProgress, windmillProgress: params.tarsWindmillProgress
             )
             enc.setRenderPipelineState(tarsPipeline)
             enc.setFragmentTexture(texA, index: 0)
@@ -779,7 +802,7 @@ final class PetMetalRenderer {
                 tailWave: SIMD4<Float>(0.515, 0.585, params.tailAngleRad, params.tailTipBend),
                 gazeAndDim: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp * 0.78, params.sleepDim),
                 rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity),
-                tintAlpha: SIMD4<Float>(params.flipScale < 0 ? 1.0 : 0.0, params.baseAlpha, effBreath * 0.004 * sin(params.breathPhase), 0.0)
+                tintAlpha: SIMD4<Float>(params.flipScale < 0 ? 1.0 : 0.0, params.baseAlpha, effBreath * 0.004 * sin(params.breathPhase), params.tailHeaveY)
             )
             enc.setRenderPipelineState(tailPipeline)
             enc.setVertexBytes(&tu, length: MemoryLayout<PetTailLayerUniforms>.stride, index: 0)
@@ -789,6 +812,7 @@ final class PetMetalRenderer {
         }
 
         // 2C. P1 + P2 + P4 + v2.5.0 8-Bone Skinning: 24x32 Material-Honest Mesh
+        let effRigWeight: Float = hasRig ? max(0.0, min(1.0, params.rigWeight.isFinite ? params.rigWeight : 1.0)) : 0.0
         var u = PetMetalSpriteUniforms(
             viewportRect: vpRect,
             rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
@@ -802,7 +826,7 @@ final class PetMetalRenderer {
             mechParams: SIMD4<Float>(params.slabStepPhase, params.oledState, params.oledHumorNorm, params.oledCuePulse),
             atlasRect: params.atlasRect,
             nextAtlasRect: params.nextAtlasRect,
-            atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipScale, params.isAtlas ? 1.0 : 0.0, hasRig ? 1.0 : 0.0)
+            atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipScale, params.isAtlas ? 1.0 : 0.0, effRigWeight)
         )
         var skelUniform = params.isAtlas ? PetSkeletonUniforms.neutral : params.skeleton
 

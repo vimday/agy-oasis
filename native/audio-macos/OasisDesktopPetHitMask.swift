@@ -74,7 +74,14 @@ struct PetAlphaHitMask {
 }
 
 enum PetAlphaHitMaskCache {
-    private static var cache: [ObjectIdentifier: PetAlphaHitMask] = [:]
+    private struct CacheKey: Hashable {
+        let assetKey: String
+        let imageId: ObjectIdentifier
+        let width: Int
+        let height: Int
+    }
+
+    private static var cache: [CacheKey: PetAlphaHitMask] = [:]
     private static let maxEntries = 44
     private static let alphaThreshold: UInt8 = 20
 
@@ -82,8 +89,8 @@ enum PetAlphaHitMaskCache {
         cache.removeAll(keepingCapacity: false)
     }
 
-    static func mask(for image: CGImage) -> PetAlphaHitMask? {
-        let key = ObjectIdentifier(image)
+    static func mask(for image: CGImage, assetKey: String = "") -> PetAlphaHitMask? {
+        let key = CacheKey(assetKey: assetKey, imageId: ObjectIdentifier(image), width: image.width, height: image.height)
         let now = CFAbsoluteTimeGetCurrent()
         if var existing = cache[key] {
             existing.lastUsedAt = now
@@ -194,17 +201,43 @@ enum PetAlphaHitMaskCache {
         // Verify uvBounds tight around top-left quadrant
         guard mask.uvBounds.minX < 0.12 && mask.uvBounds.maxX < 0.50 else { return false }
         guard mask.uvBounds.minY < 0.12 && mask.uvBounds.maxY < 0.50 else { return false }
-        // Verify AppKit Y-up mapping via PetLiveHitGeometry
+        // Verify AppKit Y-up mapping via PetLiveHitGeometry (identity, flipX, transform, atlasRect & tailImage)
         let geo = PetLiveHitGeometry(
-            character: "pup", primaryImage: cgImg, tailImage: nil, tailAngleRad: 0,
+            character: "pup", primaryKey: "test/tl", primaryImage: cgImg,
+            tailKey: nil, tailImage: nil, tailAngleRad: 0, tailTipBend: 0,
             atlasRect: SIMD4<Float>(0, 0, 1, 1), dxNorm: 0, dyNorm: 0, angleRad: 0,
-            scaleX: 1, scaleY: 1, pivotV: 0.94, flipScale: 1
+            scaleX: 1, scaleY: 1, pivotV: 0.94, flipScale: 1, tarsExtraWidth: 0
         )
         let spriteRect = CGRect(x: 50, y: 50, width: 100, height: 100)
         // Top-left in AppKit Y-up is (x = 50+25 = 75, y = 150-25 = 125)
         guard geo.hitCharacterUV(localPoint: CGPoint(x: 75, y: 125), spriteRect: spriteRect) != nil else { return false }
         // Bottom-left in AppKit Y-up is (x = 75, y = 75) -> transparent!
         guard geo.hitCharacterUV(localPoint: CGPoint(x: 75, y: 75), spriteRect: spriteRect) == nil else { return false }
+        // Horizontal flipX (-1): opaque top-left now mirrors to top-right (x = 125, y = 125)
+        let geoFlip = PetLiveHitGeometry(
+            character: "pup", primaryKey: "test/tl", primaryImage: cgImg,
+            tailKey: nil, tailImage: nil, tailAngleRad: 0, tailTipBend: 0,
+            atlasRect: SIMD4<Float>(0, 0, 1, 1), dxNorm: 0.10, dyNorm: 0, angleRad: 0,
+            scaleX: 1, scaleY: 1, pivotV: 0.94, flipScale: -1, tarsExtraWidth: 0
+        )
+        guard geoFlip.hitCharacterUV(localPoint: CGPoint(x: 135, y: 125), spriteRect: spriteRect) != nil else { return false }
+        guard geoFlip.hitCharacterUV(localPoint: CGPoint(x: 75, y: 125), spriteRect: spriteRect) == nil else { return false }
+        // Sub-rect atlasRect targeting top-left quadrant (0..0.5, 0..0.5) makes center (0.5, 0.5) hit (0.25, 0.25)
+        let geoAtlas = PetLiveHitGeometry(
+            character: "custom:t", primaryKey: "test/atlas", primaryImage: cgImg,
+            tailKey: nil, tailImage: nil, tailAngleRad: 0, tailTipBend: 0,
+            atlasRect: SIMD4<Float>(0.0, 0.0, 0.5, 0.5), dxNorm: 0, dyNorm: 0, angleRad: 0,
+            scaleX: 1, scaleY: 1, pivotV: 0.95, flipScale: 1, tarsExtraWidth: 0
+        )
+        guard geoAtlas.hitCharacterUV(localPoint: CGPoint(x: 100, y: 100), spriteRect: spriteRect) != nil else { return false }
+        // Tail image hit test (opaque top-left as tail layer when primary is nil-hit on right)
+        let geoTail = PetLiveHitGeometry(
+            character: "whale", primaryKey: "test/tl", primaryImage: cgImg,
+            tailKey: "test/tail", tailImage: cgImg, tailAngleRad: 0.0, tailTipBend: 0.0,
+            atlasRect: SIMD4<Float>(0, 0, 1, 1), dxNorm: 0, dyNorm: 0, angleRad: 0,
+            scaleX: 1, scaleY: 1, pivotV: 0.94, flipScale: 1, tarsExtraWidth: 0
+        )
+        guard geoTail.hitCharacterUV(localPoint: CGPoint(x: 75, y: 125), spriteRect: spriteRect) != nil else { return false }
         // Rounded capsule corner check
         let pill = CGRect(x: 0, y: 0, width: 100, height: 24)
         guard roundedRectContains(pill, point: CGPoint(x: 50, y: 12), cornerRadius: 12) else { return false }
@@ -215,9 +248,12 @@ enum PetAlphaHitMaskCache {
 
 struct PetLiveHitGeometry {
     let character: String
+    let primaryKey: String
     let primaryImage: CGImage?
+    let tailKey: String?
     let tailImage: CGImage?
     let tailAngleRad: Float
+    let tailTipBend: Float
     let atlasRect: SIMD4<Float>
     let dxNorm: Float
     let dyNorm: Float
@@ -226,11 +262,13 @@ struct PetLiveHitGeometry {
     let scaleY: Float
     let pivotV: Float
     let flipScale: Float
+    let tarsExtraWidth: Float
 
     static let empty = PetLiveHitGeometry(
-        character: "pup", primaryImage: nil, tailImage: nil, tailAngleRad: 0,
+        character: "pup", primaryKey: "", primaryImage: nil,
+        tailKey: nil, tailImage: nil, tailAngleRad: 0, tailTipBend: 0,
         atlasRect: SIMD4<Float>(0, 0, 1, 1), dxNorm: 0, dyNorm: 0, angleRad: 0,
-        scaleX: 1, scaleY: 1, pivotV: 0.94, flipScale: 1
+        scaleX: 1, scaleY: 1, pivotV: 0.94, flipScale: 1, tarsExtraWidth: 0
     )
 
     /// Exact analytical inverse of `petSoftBodyVertex` rigid transform + pixel-alpha silhouette hit test.
@@ -260,8 +298,7 @@ struct PetLiveHitGeometry {
         let u = flipX ? (1.0 - uRaw) : uRaw
         let v = vRaw
 
-        guard let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage) else {
-            // Vector-only fallback before first sprite loads: tight visual interior, never inflated outward
+        guard let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) else {
             let insetX: Double = character == "joi" ? 0.30 : (character == "whale" ? 0.22 : 0.14)
             guard u >= insetX && u <= (1.0 - insetX) && v >= 0.08 && v <= 0.96 else { return nil }
             return (u, v)
@@ -269,15 +306,25 @@ struct PetLiveHitGeometry {
         if mask.hit(u: u, v: v, atlasRect: atlasRect) {
             return (u, v)
         }
-        // Whale 2-layer split (`body_main` + animated `tail_back`)
-        if let tailImage, let tailMask = PetAlphaHitMaskCache.mask(for: tailImage) {
+        // TARS 3D 4-slab splay forgiveness during happy/windmill/drag/slabImpulse (exact outer slab bounds)
+        if character == "tars" && tarsExtraWidth > 0.005 {
+            let b = mask.uvBounds
+            let pad = Double(tarsExtraWidth)
+            if u >= Double(b.minX) - pad && u <= Double(b.maxX) + pad && v >= Double(b.minY) - 0.02 && v <= Double(b.maxY) + 0.02 {
+                return (u, v)
+            }
+        }
+        // Whale 2-layer split (`body_main` + animated `tail_back` in pre-flip UV space with quadratic tip bend)
+        if let tailImage, let tailMask = PetAlphaHitMaskCache.mask(for: tailImage, assetKey: tailKey ?? "whale/tail_back") {
             let pivotTU = 0.515, pivotTV = 0.585
-            let tdx = u - pivotTU, tdy = v - pivotTV
-            let tAng = -Double(tailAngleRad)
+            let tdx = uRaw - pivotTU, tdy = vRaw - pivotTV
+            let distFrac = min(1.0, hypot(tdx, tdy) / 0.28)
+            let tAng = -(Double(tailAngleRad) + Double(tailTipBend) * distFrac * distFrac)
             let tca = cos(tAng), tsa = sin(tAng)
-            let tu = pivotTU + tdx * tca - tdy * tsa
-            let tv = pivotTV + tdx * tsa + tdy * tca
-            if tailMask.hit(u: tu, v: tv) {
+            let tuRaw = pivotTU + tdx * tca - tdy * tsa
+            let tvRaw = pivotTV + tdx * tsa + tdy * tca
+            let tu = flipX ? (1.0 - tuRaw) : tuRaw
+            if tailMask.hit(u: tu, v: tvRaw) {
                 return (u, v)
             }
         }
@@ -288,10 +335,13 @@ struct PetLiveHitGeometry {
     func visibleCharacterRect(spriteRect: CGRect) -> CGRect {
         guard spriteRect.width > 1, spriteRect.height > 1 else { return spriteRect }
         var uv: CGRect
-        if let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage) {
+        if let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) {
             uv = mask.uvBoundsForAtlas(atlasRect)
-            if let tailImage, let tailMask = PetAlphaHitMaskCache.mask(for: tailImage) {
+            if let tailImage, let tailMask = PetAlphaHitMaskCache.mask(for: tailImage, assetKey: tailKey ?? "whale/tail_back") {
                 uv = uv.union(tailMask.uvBounds)
+            }
+            if character == "tars" && tarsExtraWidth > 0.005 {
+                uv = uv.insetBy(dx: -CGFloat(tarsExtraWidth), dy: 0)
             }
         } else {
             let insetX: CGFloat = character == "joi" ? 0.30 : (character == "whale" ? 0.22 : 0.14)
@@ -342,5 +392,95 @@ final class PetMousePassthroughController {
 
     deinit {
         stop()
+    }
+}
+
+// MARK: - OasisDesktopPetPanel Dynamic Click-Through & Corridor Hover Bridge
+
+extension OasisDesktopPetPanel {
+    func setPanelIgnoresMouseEvents(_ ignore: Bool) {
+        forceIgnoreMouseEvents = ignore
+        if ignore {
+            panel?.ignoresMouseEvents = true
+            isHovered = false
+            fxState.clearHover()
+            physicsState.clearHover()
+        } else {
+            refreshMousePassthroughNow()
+        }
+    }
+
+    @discardableResult
+    func applyPassthroughFlag(for screenPoint: CGPoint) -> (inPanel: Bool, local: CGPoint, target: PetHitTarget, externalDrag: Bool, inPillCorridor: Bool) {
+        guard state.effectiveVisible, let panel, panel.isVisible, let canvas else {
+            return (false, .zero, .none, false, false)
+        }
+        if passthrough.globalMonitorVerified {
+            canvas.setHoverZoneEnabled(false)
+        }
+        let buttons = NSEvent.pressedMouseButtons
+        if buttons == 0 && canvas.hasActivePointerCapture && !isDraggingPanel {
+            canvas.cancelActiveDrag()
+            cancelLongPressWorkItem()
+        }
+        let pointerHeld = isDraggingPanel || canvas.hasActivePointerCapture
+        let isRightOrCtrl = ((buttons & 2) != 0) || NSEvent.modifierFlags.contains(.control)
+        let externalDrag = ((buttons & 1) != 0) && !isRightOrCtrl && !pointerHeld
+
+        if forceIgnoreMouseEvents {
+            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            return (false, .zero, .none, externalDrag, false)
+        }
+        if !panel.frame.contains(screenPoint) {
+            let wantIgnore = passthrough.globalMonitorVerified && !pointerHeld
+            if panel.ignoresMouseEvents != wantIgnore { panel.ignoresMouseEvents = wantIgnore }
+            return (false, .zero, .none, externalDrag, false)
+        }
+        let winPt = panel.convertPoint(fromScreen: screenPoint)
+        let local = canvas.convert(winPt, from: nil)
+        let target = canvas.hitTarget(at: local)
+
+        let now = CFAbsoluteTimeGetCurrent()
+        // Keep hover telemetry pill reachable across the narrow transparent gap between head and pill
+        // while still keeping `panel.ignoresMouseEvents = true` in that gap!
+        let inCorridor = !target.isInteractive && !externalDrag && isHovered && canvas.isInHoverPillCorridor(local)
+        // Brief (~200ms) double-click hold inside visible bounding box so Click 1 squash never drops Click 2
+        let holdDblClick = !target.isInteractive && !externalDrag && hasPendingSingleClick && canvas.isNearVisibleSilhouette(local, margin: 5.0)
+        let wantCapture = !externalDrag && (pointerHeld || target.isInteractive || holdDblClick)
+        let wantIgnore = passthrough.globalMonitorVerified && !wantCapture
+        if panel.ignoresMouseEvents != wantIgnore {
+            panel.ignoresMouseEvents = wantIgnore
+        }
+        if !target.isInteractive && !inCorridor && !pointerHeld && isHovered && now > hoverPillGraceUntil {
+            // Stationary-cursor hover recovery when pet moved/tucked out from under pointer
+            isHovered = false
+            hoveredSatellite = nil
+            physicsState.clearHover()
+        }
+        return (true, local, target, externalDrag, inCorridor)
+    }
+
+    func refreshMousePassthroughNow() {
+        _ = applyPassthroughFlag(for: NSEvent.mouseLocation)
+    }
+
+    func syncCursorPassthrough(screenPoint: CGPoint) {
+        guard state.effectiveVisible, let panel, panel.isVisible, let canvas else { return }
+        let res = applyPassthroughFlag(for: screenPoint)
+        if !res.inPanel {
+            if !isDraggingPanel && !canvas.hasActivePointerCapture && (isHovered || isProximityTracked || hoveredSatellite != nil) {
+                handleProximityExited()
+            }
+            return
+        }
+        if res.target.isInteractive {
+            hoverPillGraceUntil = CFAbsoluteTimeGetCurrent() + 0.24
+        }
+        canvas.updateProximity(
+            localPoint: res.local,
+            target: res.target,
+            externalDragActive: res.externalDrag,
+            keepPillHover: res.inPillCorridor
+        )
     }
 }

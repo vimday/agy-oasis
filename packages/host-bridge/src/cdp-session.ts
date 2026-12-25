@@ -103,6 +103,7 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
 
     const handleClose = () => {
       this.closed = true;
+      this.listeners.clear();
       for (const [id, entry] of this.pending) {
         clearTimeout(entry.timer);
         entry.reject(new Error('CDP socket closed'));
@@ -148,16 +149,14 @@ export class CdpSession implements CdpEvalSender, ScopeBridgeClient {
         },
         { once: true },
       );
-      ws.addEventListener(
-        'error',
-        () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          reject(new Error(`CDP connect failed: ${endpoint}`));
-        },
-        { once: true },
-      );
+      const failConnect = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error(`CDP connect failed: ${endpoint}`));
+      };
+      ws.addEventListener('error', failConnect, { once: true });
+      ws.addEventListener('close', failConnect, { once: true });
     });
   }
 

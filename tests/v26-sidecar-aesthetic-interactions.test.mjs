@@ -292,6 +292,6 @@ test('v2.6 Aesthetics & Studio/Swift Silky Micro-Interactions parity guards', as
   assert.match(canvasSrc, /guard hitTarget\(at: local\)\.isInteractive else \{ return nil \}/);
   const petSrc = readText('native/audio-macos/OasisDesktopPet.swift');
   assert.match(petSrc, /let passthrough = PetMousePassthroughController\(\)/);
-  assert.match(petSrc, /func syncCursorPassthrough\(screenPoint: CGPoint\)/);
-  assert.match(petSrc, /NSEvent\.pressedMouseButtons != 0/);
+  assert.match(hitMaskSrc, /func syncCursorPassthrough\(screenPoint: CGPoint\)/);
+  assert.match(hitMaskSrc, /NSEvent\.pressedMouseButtons/);
 });

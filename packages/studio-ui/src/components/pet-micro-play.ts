@@ -6,7 +6,9 @@ import {
   pickStudioDizzyQuip, pickStudioDizzyRecoverQuip, pickStudioLongSqueezeQuip, pickStudioWheelQuip,
 } from './pet-quips-micro-studio.js';
 
-export type StudioMicroReaction = 'none' | 'boop' | 'earFlick' | 'squeeze' | 'dizzyRecover' | 'wheel';
+export type StudioMicroReaction =
+  | 'none' | 'press' | 'land' | 'boop' | 'earFlick' | 'tailWag' | 'clawTap' | 'hemSwish'
+  | 'squeeze' | 'dizzyRecover' | 'wheelUp' | 'wheelDown' | 'hoverGreet';
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -49,7 +51,10 @@ export function usePetMicroPlay(opts: {
   const pointerDownRef = useRef(false);
   const squeezingRef = useRef(false);
   const suppressClickRef = useRef(false);
+  const dragMovedRef = useRef(false);
+  const dragStartXRef = useRef(0);
   const lastWheelAtRef = useRef(0);
+  const lastGreetAtRef = useRef(0);
   const shakeRef = useRef({ lastX: 0, lastDir: 0, times: [] as number[], lastDizzyAt: 0 });
 
   const clearTimer = (slot: { current: ReturnType<typeof setTimeout> | null }) => {
@@ -62,9 +67,11 @@ export function usePetMicroPlay(opts: {
 
   useEffect(() => {
     clearTimer(pressTimerRef); clearTimer(reactTimerRef); clearTimer(squintTimerRef); clearTimer(dizzyTimerRef);
-    pointerDownRef.current = false; squeezingRef.current = false; suppressClickRef.current = false;
+    pointerDownRef.current = false; squeezingRef.current = false; suppressClickRef.current = false; dragMovedRef.current = false;
+    specimenRef.current?.style.setProperty('--pet-drag-x', '0px');
+    specimenRef.current?.style.setProperty('--pet-drag-rot', '0deg');
     setWarmSquint(false); setMicroReaction('none'); setDizzyActive(false);
-  }, [character]);
+  }, [character, specimenRef]);
 
   // Natural non-periodic blinking (3.2-6.4s interval, 130ms blink, 15% double-blink; zero work when hidden/sleep)
   useEffect(() => {
@@ -117,14 +124,25 @@ export function usePetMicroPlay(opts: {
     }, 12);
   }, []);
 
+  const onPointerEnter = useCallback(() => {
+    if (displayMood === 'sleep' || reducedMotion()) return;
+    const now = Date.now();
+    if (now - lastGreetAtRef.current < 12000) return;
+    lastGreetAtRef.current = now;
+    triggerMicroReaction('hoverGreet', 520);
+  }, [displayMood, triggerMicroReaction]);
+
   const onPointerDown = useCallback((e: PointerEvent) => {
     if (e.button !== 0) return;
     pointerDownRef.current = true;
     squeezingRef.current = false;
     suppressClickRef.current = false;
+    dragMovedRef.current = false;
+    dragStartXRef.current = e.clientX;
     shakeRef.current.lastX = e.clientX;
     shakeRef.current.lastDir = 0;
     shakeRef.current.times = [];
+    if (!reducedMotion()) setMicroReaction('press');
     clearTimer(pressTimerRef);
     pressTimerRef.current = setTimeout(() => {
       pressTimerRef.current = null;
@@ -143,6 +161,17 @@ export function usePetMicroPlay(opts: {
 
   const onPointerMoveHold = useCallback((e: PointerEvent) => {
     if (!pointerDownRef.current) return;
+    const totalDx = e.clientX - dragStartXRef.current;
+    if (Math.abs(totalDx) >= 6) {
+      dragMovedRef.current = true;
+      clearTimer(pressTimerRef);
+      if (specimenRef.current && !reducedMotion()) {
+        const clampedX = Math.max(-7, Math.min(7, totalDx * 0.14));
+        const clampedRot = Math.max(-5.5, Math.min(5.5, totalDx * 0.11));
+        specimenRef.current.style.setProperty('--pet-drag-x', `${clampedX.toFixed(2)}px`);
+        specimenRef.current.style.setProperty('--pet-drag-rot', `${clampedRot.toFixed(2)}deg`);
+      }
+    }
     const sk = shakeRef.current, dx = e.clientX - sk.lastX;
     if (Math.abs(dx) < 10) return;
     clearTimer(pressTimerRef);
@@ -156,6 +185,7 @@ export function usePetMicroPlay(opts: {
         sk.lastDizzyAt = now; sk.times = [];
         suppressClickRef.current = true;
         squeezingRef.current = false;
+        dragMovedRef.current = false;
         setDizzyActive(true);
         setMicroReaction('none');
         spawnBurst(5, character, true);
@@ -173,18 +203,31 @@ export function usePetMicroPlay(opts: {
       }
     }
     sk.lastDir = dir;
-  }, [canChime, character, isZh, locale, setQuipText, spawnBurst, triggerMicroReaction, volume]);
+  }, [canChime, character, isZh, locale, setQuipText, spawnBurst, specimenRef, triggerMicroReaction, volume]);
 
   const endPress = useCallback(() => {
+    const wasDown = pointerDownRef.current;
     pointerDownRef.current = false;
     clearTimer(pressTimerRef);
+    if (specimenRef.current) {
+      specimenRef.current.style.setProperty('--pet-drag-x', '0px');
+      specimenRef.current.style.setProperty('--pet-drag-rot', '0deg');
+    }
     if (squeezingRef.current) {
       squeezingRef.current = false;
+      dragMovedRef.current = false;
       triggerWarmSquint(1100);
       triggerMicroReaction('boop', 360);
       if (canChime) playPreviewChime(character, false, volume * 0.7, 7);
+    } else if (dragMovedRef.current) {
+      dragMovedRef.current = false;
+      suppressClickRef.current = true;
+      triggerMicroReaction('land', 420);
+      if (canChime) playPreviewChime(character, false, volume * 0.62, 2);
+    } else if (wasDown) {
+      setMicroReaction((prev) => (prev === 'press' ? 'none' : prev));
     }
-  }, [canChime, character, triggerMicroReaction, triggerWarmSquint, volume]);
+  }, [canChime, character, specimenRef, triggerMicroReaction, triggerWarmSquint, volume]);
 
   const consumeSuppressClick = useCallback((): boolean => {
     if (!suppressClickRef.current) return false;
@@ -203,7 +246,7 @@ export function usePetMicroPlay(opts: {
       stepTarsHumor(up ? 1 : -1);
       return;
     }
-    triggerMicroReaction('wheel', 380);
+    triggerMicroReaction(up ? 'wheelUp' : 'wheelDown', 400);
     spawnBurst(2, character, character === 'joi');
     setQuipText(pickStudioWheelQuip(character, up, isZh, locale));
     if (canChime) playPreviewChime(character, false, volume * 0.72, up ? 5 : -3);
@@ -223,6 +266,7 @@ export function usePetMicroPlay(opts: {
     showBlink: Boolean((blinkNow || warmSquint || rubbing) && !custom && !hasSpriteSheet && hasBlinkArt && displayMood !== 'sleep'),
     microReaction,
     dizzyActive,
+    onPointerEnter,
     onPointerDown,
     onPointerMoveHold,
     onPointerUp: endPress,

@@ -66,25 +66,41 @@ export function usePetSignatureTricks(opts: {
   const api = useStudioApi();
   const [activeTrick, setActiveTrick] = useState<StudioPetTrickKind>('none');
   const [tarsHumorPct, setTarsHumorPct] = useState<number>(() => serverBond?.humorPct ?? 75);
-  const [localXpMap, setLocalXpMap] = useState<Partial<Record<string, number>>>({});
+  const [localDeltaMap, setLocalDeltaMap] = useState<Partial<Record<string, number>>>({});
+  const [bondLevelUp, setBondLevelUp] = useState(false);
   const trickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const joiStepRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lvUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevServerXpRef = useRef<Partial<Record<string, number>>>({});
+  const prevBondRef = useRef<{ char: string; lv: number }>({ char: String(rawChar), lv: 1 });
   const pupCountRef = useRef(0);
   const whaleCountRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     if (trickTimerRef.current) { clearTimeout(trickTimerRef.current); trickTimerRef.current = null; }
     if (joiStepRef.current) { clearTimeout(joiStepRef.current); joiStepRef.current = null; }
+    if (lvUpTimerRef.current) { clearTimeout(lvUpTimerRef.current); lvUpTimerRef.current = null; }
   }, []);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
-  useEffect(() => { clearTimers(); setActiveTrick('none'); }, [rawChar, clearTimers]);
+  useEffect(() => { clearTimers(); setActiveTrick('none'); setBondLevelUp(false); }, [rawChar, clearTimers]);
   useEffect(() => {
     if (typeof serverBond?.humorPct === 'number') setTarsHumorPct(serverBond.humorPct);
   }, [serverBond?.humorPct]);
 
+  const serverXp = serverBond?.byCharacter?.[rawChar]?.xp ?? 0;
+  useEffect(() => {
+    const prev = prevServerXpRef.current[rawChar] ?? 0;
+    if (serverXp !== prev) {
+      prevServerXpRef.current[rawChar] = serverXp;
+      if (serverXp > prev) {
+        setLocalDeltaMap((m) => (m[rawChar] ? { ...m, [rawChar]: 0 } : m));
+      }
+    }
+  }, [rawChar, serverXp]);
+
   const addLocalXp = useCallback((delta: number) => {
-    setLocalXpMap((prev) => ({ ...prev, [rawChar]: (prev[rawChar] ?? 0) + delta }));
+    setLocalDeltaMap((prev) => ({ ...prev, [rawChar]: (prev[rawChar] ?? 0) + delta }));
   }, [rawChar]);
 
   const setTimedTrick = useCallback((kind: StudioPetTrickKind, ms: number) => {
@@ -180,22 +196,35 @@ export function usePetSignatureTricks(opts: {
     const curIdx = TARS_HUMOR_STEPS.indexOf(tarsHumorPct as (typeof TARS_HUMOR_STEPS)[number]);
     const nextIdx = Math.max(0, Math.min(TARS_HUMOR_STEPS.length - 1, (curIdx >= 0 ? curIdx : 2) + delta));
     const nextPct = TARS_HUMOR_STEPS[nextIdx]!;
+    const quip = tarsHumorQuip(nextPct, isZh, locale);
     setTarsHumorPct(nextPct);
+    addLocalXp(1);
     setTimedTrick('tars-dial', 2200);
-    setQuipText(tarsHumorQuip(nextPct, isZh, locale));
+    setQuipText(quip);
     if (nextPct === 100) { triggerSpin(); showCameo('endurance', 1400); }
     spawnBurst(nextPct === 100 ? 5 : 2, 'tars', nextPct >= 90);
     if (canChime) playSignatureSound('tars', nextPct === 100 ? 'dance' : 'trick', volume);
-  }, [canChime, character, clearPokeTimers, isCustom, isZh, locale, setQuipText, setTimedTrick, showCameo, spawnBurst, tarsHumorPct, triggerSpin, volume]);
+    sendNativePetPlay(api, nativeLive, 'trick', { humorPct: nextPct, quip });
+  }, [addLocalXp, api, canChime, character, clearPokeTimers, isCustom, isZh, locale, nativeLive, setQuipText, setTimedTrick, showCameo, spawnBurst, tarsHumorPct, triggerSpin, volume]);
 
-  const serverXp = serverBond?.byCharacter?.[rawChar]?.xp ?? 0;
-  const totalXp = Math.max(serverXp, localXpMap[rawChar] ?? 0);
+  const totalXp = serverXp + (localDeltaMap[rawChar] ?? 0);
   const bondLevel = Math.max(serverBond?.byCharacter?.[rawChar]?.level ?? 1, resolveBondLevel(totalXp));
+  useEffect(() => {
+    const prev = prevBondRef.current;
+    if (prev.char === String(rawChar) && bondLevel > prev.lv) {
+      setBondLevelUp(true);
+      if (lvUpTimerRef.current) clearTimeout(lvUpTimerRef.current);
+      lvUpTimerRef.current = setTimeout(() => { lvUpTimerRef.current = null; setBondLevelUp(false); }, 1400);
+      (lvUpTimerRef.current as unknown as { unref?: () => void }).unref?.();
+    }
+    prevBondRef.current = { char: String(rawChar), lv: bondLevel };
+  }, [rawChar, bondLevel]);
 
   return {
     activeTrick,
     tarsHumorPct,
     bondLevel,
+    bondLevelUp,
     isRockyChallenge: character === 'rocky' && activeTrick === 'rocky-challenge',
     triggerSignatureTrick,
     catchRockyBump,

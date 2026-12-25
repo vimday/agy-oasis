@@ -121,8 +121,9 @@ export class OasisDb {
 
   transaction<T>(fn: () => T): T {
     if (this.txDepth > 0) {
-      const sp = `oasis_sp_${this.txDepth++}`;
+      const sp = `oasis_sp_${this.txDepth}`;
       this.db.exec(`SAVEPOINT ${sp}`);
+      this.txDepth++;
       try { const res = fn(); this.db.exec(`RELEASE SAVEPOINT ${sp}`); return res; }
       catch (err) { try { this.db.exec(`ROLLBACK TO SAVEPOINT ${sp}; RELEASE SAVEPOINT ${sp}`); } catch {} throw err; }
       finally { this.txDepth--; }

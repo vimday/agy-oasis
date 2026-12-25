@@ -89,8 +89,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   syncPowerProxy({ power, settings });
   const startupProxyKey = proxyConfigFingerprint(settings.getConfig().proxy, getProxyPasswordVersion(power));
   let hasWebdavPassword = false, hasProxyPassword = false;
-  void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; }).catch(() => {});
-  void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); }).catch(() => {});
+  void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; scheduleBroadcastDiff(); }).catch(() => {});
+  void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); scheduleBroadcastDiff(); }).catch(() => {});
   const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
   const fxCache = new ExchangeRateCache({ db }), marketBridge = createMarketBridge({ db, settings, power });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
@@ -109,7 +109,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   let hostAppearance: HostAppearanceReport | null = null, hostAppearanceKey = '', currentMood = 'idle', closing = false;
   let clientWorkspaceRoots: string[] = [], recentOfficeFiles: string[] = [];
   let serverInfo: ServerInfo | null = null, targetManager: TargetManager | null = null;
-  let stageTimer: ReturnType<typeof setTimeout> | null = null, initScanTimer: ReturnType<typeof setTimeout> | null = null, bootstrapTimer: ReturnType<typeof setTimeout> | null = null;
+  let stageTimer: ReturnType<typeof setTimeout> | null = null, initScanTimer: ReturnType<typeof setTimeout> | null = null, bootstrapTimer: ReturnType<typeof setTimeout> | null = null, restartTimer: ReturnType<typeof setTimeout> | null = null;
   let bgTimer: ReturnType<typeof setInterval> | null = null, walTimer: ReturnType<typeof setInterval> | null = null;
 
   const preloadJsPaths = [env.ANTIGRAVITY_APP_DATA_DIR && join(env.ANTIGRAVITY_APP_DATA_DIR, 'lib/node_modules/sidecar_sdk/preload.js'), join(homedir(), '.gemini/antigravity/lib/node_modules/sidecar_sdk/preload.js')];
@@ -137,7 +137,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const updateService = new OasisUpdateService({ db, env, fetchFn: updateFetch, onChange: () => scheduleBroadcastDiff() });
   const applyUpdate = (uOpts: { version?: string } = {}) => applyPluginUpdate({
     paths, env, updateService, fetchFn: updateFetch, expectedVersion: uOpts.version,
-    scheduleRestart: () => { setTimeout(() => void close().finally(() => process.exit(0)), 650).unref?.(); },
+    scheduleRestart: () => { restartTimer = setTimeout(() => { restartTimer = null; void close().finally(() => process.exit(0)); }, 650); restartTimer.unref?.(); },
   });
 
   let supersededHandled = false;
@@ -207,7 +207,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   desktopPetSync = createDesktopPetSync({
     settings, db, paths, audioBridge, hookReceiver, aggregator, focusChronometer, getWorkspaceRoots,
     getExternalWorkers: () => power.externalAgents.orchestrator.listWorkers(), getQuotaRemaining5h: () => quotaService.getLatest()?.primary5h?.remainingFraction ?? null,
-    getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, onBondChanged: () => scheduleBroadcastDiff(), env,
+    getMarketSnapshot: () => { const c = settings.getConfig(); return marketBridge.getLatest(c.telemetry, c.desktopPet); }, getHostAppearance: () => hostAppearance, onBondChanged: () => scheduleBroadcastDiff(), env,
     onFocusHost: (cid) => { sseHub.broadcastEvent('host.focus', { conversationId: cid ?? null }); void focusHostConversation(targetManager, hubActiveCascades, cid, diagnostics); },
     onDiagnostics: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
@@ -226,7 +226,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     setHasProxyPassword: (h) => { hasProxyPassword = h; },
     getTargetManager: () => targetManager, getServerInfo: () => serverInfo, getWorkspaceRoots,
     getCurrentMood: () => currentMood, setCurrentMood: (m) => { currentMood = m; },
-    onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood, onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
+    onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood,
+    onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onTypingCadence: (n) => { desktopPetSync?.recordTypingCadence(n); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
     hubActiveCascades, setHubActiveCascade: (targetId, cid) => { hubActiveCascades.set(targetId, cid); },
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
@@ -256,8 +257,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const close = (): Promise<void> => closeTask ??= teardown();
   async function teardown(): Promise<void> {
     closing = true;
-    for (const t of [stageTimer, initScanTimer, bootstrapTimer]) if (t) clearTimeout(t);
-    stageTimer = initScanTimer = bootstrapTimer = null;
+    for (const t of [stageTimer, initScanTimer, bootstrapTimer, restartTimer]) if (t) clearTimeout(t);
+    stageTimer = initScanTimer = bootstrapTimer = restartTimer = null;
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
     if (walTimer) { clearInterval(walTimer); walTimer = null; }
     officeHandles.clear(); sseHub.close();
@@ -280,7 +281,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       toolExecutor, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
-      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
+      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, onCustomPetDeleted: (c) => { desktopPetSync?.pruneBondCharacter(c); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
       close, proxyProbe,
     },

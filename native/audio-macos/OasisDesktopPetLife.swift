@@ -31,6 +31,7 @@ struct PetLifePose {
     let lagX: Float
     let gazeX: Float
     let gazeY: Float
+    let torsoGazeX: Float
     let talkBlend: Float
     let blinkBlend: Float
     let gesture: PetIdleGestureKind
@@ -39,7 +40,7 @@ struct PetLifePose {
 
     static let neutral = PetLifePose(
         dx: 0, dy: 0, angle: 0, scaleX: 1, scaleY: 1, shadowScale: 1,
-        breathPhase: 0, breathEnv: 0, swayX: 0, lagX: 0, gazeX: 0, gazeY: 0, talkBlend: 0, blinkBlend: 0,
+        breathPhase: 0, breathEnv: 0, swayX: 0, lagX: 0, gazeX: 0, gazeY: 0, torsoGazeX: 0, talkBlend: 0, blinkBlend: 0,
         gesture: .none, gestureProgress: 0, isHovered: false
     )
 }
@@ -47,8 +48,9 @@ struct PetLifePose {
 final class PetLifeState {
     private var lifePhase: Double = 0
     private var breathEnvSpring = Spring1D.smooth(duration: 0.65, initial: 0)
-    private var gazeXSpring = Spring1D.smooth(duration: 0.36, initial: 0)
-    private var gazeYSpring = Spring1D.smooth(duration: 0.36, initial: 0)
+    private var gazeXSpring = Spring1D.smooth(duration: 0.24, initial: 0)
+    private var gazeYSpring = Spring1D.smooth(duration: 0.26, initial: 0)
+    private var torsoGazeXSpring = Spring1D.smooth(duration: 0.44, initial: 0)
     private var hoverLiftSpring = Spring1D.smooth(duration: 0.34, initial: 0)
     private var swaySpring = Spring1D(omega: 11.0, zeta: 0.64)
     private var lagSpring = Spring1D(omega: 8.0, zeta: 0.54)
@@ -68,7 +70,7 @@ final class PetLifeState {
         gesture = .none; gestureStart = 0; gestureDuration = 0
         nextBlinkAt = 0; blinkStartedAt = 0; blinkDoublePending = false
         breathEnvSpring.snap(to: 0)
-        gazeXSpring.snap(to: 0); gazeYSpring.snap(to: 0)
+        gazeXSpring.snap(to: 0); gazeYSpring.snap(to: 0); torsoGazeXSpring.snap(to: 0)
         hoverLiftSpring.snap(to: 0)
         swaySpring.snap(to: 0); lagSpring.snap(to: 0)
         talkBlendSpring.snap(to: 0)
@@ -80,7 +82,7 @@ final class PetLifeState {
     }
 
     func isSettling() -> Bool {
-        !gazeXSpring.isSettled || !gazeYSpring.isSettled || !hoverLiftSpring.isSettled
+        !gazeXSpring.isSettled || !gazeYSpring.isSettled || !torsoGazeXSpring.isSettled || !hoverLiftSpring.isSettled
             || !swaySpring.isSettled || !lagSpring.isSettled
             || !talkBlendSpring.isSettled || !squintSpring.isSettled || !breathEnvSpring.isSettled
             || breathEnvSpring.value > 0.008
@@ -124,11 +126,16 @@ final class PetLifeState {
         breathEnvSpring.step(dt: fdt)
 
         let trackGaze = (isHovered || isProximityTracked) && !suppressed && !reduceMotion
-        gazeXSpring.target = trackGaze ? Float(hoverX) : 0.0
-        gazeYSpring.target = trackGaze ? Float(hoverY) : 0.0
+        // Center-face dead zone (radius 0.06) prevents trackpad micro-tremors from jittering gaze!
+        let radial = hypot(hoverX, hoverY)
+        let dzGain: Double = radial <= 0.06 ? 0.0 : min(1.0, (radial - 0.06) / 0.14)
+        gazeXSpring.target = trackGaze ? Float(hoverX * dzGain) : 0.0
+        gazeYSpring.target = trackGaze ? Float(hoverY * dzGain) : 0.0
+        torsoGazeXSpring.target = trackGaze ? Float(hoverX * dzGain) : 0.0
         hoverLiftSpring.target = (isHovered && !suppressed && !reduceMotion) ? 1.0 : 0.0
         gazeXSpring.step(dt: fdt)
         gazeYSpring.step(dt: fdt)
+        torsoGazeXSpring.step(dt: fdt)
         hoverLiftSpring.step(dt: fdt)
 
         talkBlendSpring.target = wantTalkSprite ? 1.0 : 0.0
@@ -270,7 +277,7 @@ final class PetLifeState {
             dx: dx, dy: dy, angle: angle, scaleX: sx, scaleY: sy, shadowScale: shadowScale,
             breathPhase: Float(lifePhase * w), breathEnv: envF,
             swayX: swaySpring.value, lagX: lagSpring.value,
-            gazeX: gazeXSpring.value, gazeY: gazeYSpring.value,
+            gazeX: gazeXSpring.value, gazeY: gazeYSpring.value, torsoGazeX: torsoGazeXSpring.value,
             talkBlend: talkBlendSpring.value, blinkBlend: blinkBlend,
             gesture: gesture, gestureProgress: gProg, isHovered: isHovered
         )
@@ -407,12 +414,12 @@ extension OasisDesktopPetPanel {
             || isEdgePeekSliding() {
             return (true, true)
         }
-        // Calm-rate (24-30Hz) or interactive hover/proximity gaze: settles cleanly to 0.0% CPU when idle
+        // Calm-rate (24-30Hz) or interactive hover: outer-proximity-only gaze stays calm 30Hz (zero 120Hz outer burn!)
         let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
         let awakeAtlas = actionMachine.isMultiFrameActive && wantCalmBreathNow(now)
         if wantCalmBreathNow(now) || lifeState.isSettling() || choreographer.isReactionActive(now: now)
-            || skeletonRig.isSettling() || recentProx || awakeAtlas {
-            return (true, isHovered || recentProx)
+            || skeletonRig.isSettling() || tarsSlabRig.isSettling() || recentProx || awakeAtlas {
+            return (true, isHovered)
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
         return (false, false)

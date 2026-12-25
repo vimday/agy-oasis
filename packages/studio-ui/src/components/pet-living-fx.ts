@@ -62,7 +62,7 @@ export function usePetLivingFx(opts: {
   const strollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cameoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
+  const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, warmth: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
   const moveRafRef = useRef<number | null>(null);
   const pendingMoveRef = useRef<{ x: number; y: number } | null>(null);
   const lastBeatAtRef = useRef(0);
@@ -221,12 +221,19 @@ export function usePetLivingFx(opts: {
         if (Math.abs(dx) >= 0.045) {
           const dir = dx > 0 ? 1 : -1;
           rt.stroke += Math.abs(dx);
-          if (rt.lastDir !== 0 && dir !== rt.lastDir) rt.reversals += 1;
+          rt.warmth = Math.min(1, rt.warmth + Math.min(0.16, Math.abs(dx) * 0.45));
+          if (rt.lastDir !== 0 && dir !== rt.lastDir) { rt.reversals += 1; rt.warmth = Math.min(1, rt.warmth + 0.16); }
           rt.lastDir = dir;
-          if (rt.reversals >= 2 || rt.stroke >= 1.15) {
+          el.style.setProperty('--pet-warmth', rt.warmth.toFixed(2));
+          if (rt.reversals >= 2 || rt.stroke >= 1.15 || rt.warmth >= 0.65) {
             setRubbing(true);
             if (rubClearRef.current) clearTimeout(rubClearRef.current);
-            rubClearRef.current = setTimeout(() => { rubClearRef.current = null; setRubbing(false); }, 820);
+            rubClearRef.current = setTimeout(() => {
+              rubClearRef.current = null;
+              rt.warmth = 0;
+              specimenRef.current?.style.setProperty('--pet-warmth', '0');
+              setRubbing(false);
+            }, 960);
             (rubClearRef.current as unknown as { unref?: () => void }).unref?.();
             if (now - rt.lastBurstAt >= 420) { rt.lastBurstAt = now; spawnBurst(2, character, character === 'joi'); }
             if (now - rt.lastQuipAt >= 1900) { rt.lastQuipAt = now; onRubRef.current?.(); }
@@ -246,11 +253,13 @@ export function usePetLivingFx(opts: {
     pendingMoveRef.current = null;
     const el = specimenRef.current;
     if (!el) return;
-    el.style.removeProperty('--pet-lx');
-    el.style.removeProperty('--pet-ly');
-    el.style.removeProperty('--pet-rot');
+    el.style.setProperty('--pet-lx', '0px');
+    el.style.setProperty('--pet-ly', '0px');
+    el.style.setProperty('--pet-rot', '0deg');
+    el.style.setProperty('--pet-warmth', '0');
     rubTrackRef.current.reversals = 0;
     rubTrackRef.current.stroke = 0;
+    rubTrackRef.current.warmth = 0;
     rubTrackRef.current.lastDir = 0;
     setRubbing(false);
   }, [specimenRef]);

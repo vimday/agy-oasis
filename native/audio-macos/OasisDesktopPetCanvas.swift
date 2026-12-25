@@ -208,13 +208,35 @@ final class PetCanvasView: NSView {
         return .none
     }
 
+    var visibleCharacterWidth: CGFloat {
+        let r = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        return r.width > 12 ? r.width : metrics.charSize
+    }
+
+    func isInHoverPillCorridor(_ local: CGPoint) -> Bool {
+        guard let pr = pillLayer.hitRect else { return false }
+        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        guard visR.width > 4, visR.height > 4, pr.minY >= visR.maxY - 12 else { return false }
+        let left = max(min(visR.minX, pr.minX), pr.minX - 4)
+        let right = min(max(visR.maxX, pr.maxX), pr.maxX + 4)
+        guard right > left else { return false }
+        let corridor = CGRect(x: left, y: visR.maxY - 6, width: right - left, height: (pr.minY - visR.maxY) + 12)
+        return corridor.contains(local)
+    }
+
+    func isNearVisibleSilhouette(_ local: CGPoint, margin: CGFloat) -> Bool {
+        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        guard visR.width > 4, visR.height > 4 else { return false }
+        return visR.insetBy(dx: -margin, dy: -margin).contains(local)
+    }
+
     func updateProximityPoint(_ windowPoint: NSPoint) {
         let local = convert(windowPoint, from: nil)
         let externalDrag = (NSEvent.pressedMouseButtons != 0) && !hasActivePointerCapture
-        updateProximity(localPoint: local, target: hitTarget(at: local), externalDragActive: externalDrag)
+        updateProximity(localPoint: local, target: hitTarget(at: local), externalDragActive: externalDrag, keepPillHover: false)
     }
 
-    func updateProximity(localPoint local: CGPoint, target: PetHitTarget, externalDragActive: Bool) {
+    func updateProximity(localPoint local: CGPoint, target: PetHitTarget, externalDragActive: Bool, keepPillHover: Bool = false) {
         let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
         guard visR.width > 0, visR.height > 0 else { return }
         let sat: DesktopPetSatellite? = {
@@ -222,7 +244,7 @@ final class PetCanvasView: NSView {
             return nil
         }()
         controller?.handleSatelliteHovered(sat)
-        let directHover = target.isInteractive && !externalDragActive
+        let directHover = (target.isInteractive || keepPillHover) && !externalDragActive
         let dxOut = max(visR.minX - local.x, 0, local.x - visR.maxX)
         let dyOut = max(visR.minY - local.y, 0, local.y - visR.maxY)
         let edgeDist = hypot(dxOut, dyOut)
@@ -485,11 +507,15 @@ final class PetCanvasView: NSView {
                 let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
                 let slice = snap.atlasSlice
                 let fallbackImg = slice?.image ?? PetArtCache.image(for: ch, pose: activePose)
+                let fallbackKey = slice?.bundleKey ?? "\(ch)/\(activePose)"
                 liveHitGeometry = PetLiveHitGeometry(
                     character: ch,
+                    primaryKey: fallbackKey,
                     primaryImage: fallbackImg,
+                    tailKey: nil,
                     tailImage: nil,
                     tailAngleRad: 0,
+                    tailTipBend: 0,
                     atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
                     dxNorm: 0,
                     dyNorm: 0,
@@ -497,7 +523,8 @@ final class PetCanvasView: NSView {
                     scaleX: 1,
                     scaleY: 1,
                     pivotV: 0.94,
-                    flipScale: slice?.flipScale ?? 1.0
+                    flipScale: slice?.flipScale ?? 1.0,
+                    tarsExtraWidth: 0
                 )
                 if fallbackCtx == nil { fallbackCtx = makeBitmapContext(pxW: pxW, pxH: pxH) }
                 if let ctx = fallbackCtx {
@@ -552,11 +579,13 @@ final class PetCanvasView: NSView {
         var talkBlend: Float = 0.0
         var rigImg: CGImage? = nil
         var rigKey: String? = nil
+        var rigWeight: Float = 0.0
         var tailImg: CGImage? = nil
         var tailKey: String? = nil
         let defPose = DesktopPetState.defaultPose(for: ch)
         let isMorphing = snap.morphProgress < 0.999
         let isHeroPose = (activePose == defPose || activePose == "talk" || activePose == "blink")
+        let prevIsHero = (snap.previousPoseKey == defPose || snap.previousPoseKey == "talk" || snap.previousPoseKey == "blink")
 
         if let slice {
             primaryImg = slice.image
@@ -606,11 +635,20 @@ final class PetCanvasView: NSView {
                 blinkKey = "\(ch)/blink"
                 blinkBlend = snap.lifePose.blinkBlend
             }
-            // P1: Linear RGBA8 Rig & 2.5D Depth Map (`rig.png`) on aligned hero pose (zero misplaced ear/hair masks on desk poses!)
-            if isHeroPose && !isMorphing,
+            // P1: Linear RGBA8 Rig & 2.5D Depth Map (`rig.png`) smoothly crossfaded across hero morphs (zero 1-frame snap!)
+            if (isHeroPose || (isMorphing && prevIsHero)),
                let ri = PetArtCache.image(for: ch, pose: "rig", allowFallback: false) {
                 rigImg = ri
                 rigKey = "\(ch)/rig"
+                if !isMorphing {
+                    rigWeight = 1.0
+                } else if isHeroPose && prevIsHero {
+                    rigWeight = 1.0
+                } else if isHeroPose {
+                    rigWeight = Float(snap.morphProgress)
+                } else {
+                    rigWeight = Float(1.0 - snap.morphProgress)
+                }
             }
         }
 
@@ -625,9 +663,16 @@ final class PetCanvasView: NSView {
             guard v.isFinite else { return Float(fallback) }
             return Float(max(lo, min(hi, v)))
         }
-        let pokeHop: CGFloat = snap.pokeProgress > 0.001
-            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 5.0 : 3.2))
-            : 0
+        let pokeHop: CGFloat = {
+            let p = snap.pokeProgress
+            guard p > 0.001 && p < 0.999 else { return 0 }
+            let charAmp: Double = ch == "tars" ? 0.0 : (ch == "joi" ? 0.35 : (ch == "rocky" ? 0.62 : 1.0))
+            guard charAmp > 0.01 else { return 0 }
+            let curve: Double = p < 0.28
+                ? sin((p / 0.28) * .pi * 0.5)
+                : pow(max(0.0, cos(((p - 0.28) / 0.72) * .pi * 0.5)), 1.4)
+            return -CGFloat(curve * (snap.comboBoost ? 5.0 : 3.2) * charAmp)
+        }()
         let totalDx = fx.dx + phys.dx + lp.dx + spm.dx
         let totalDy = fx.dy + phys.dy + lp.dy + spm.dy + pokeHop
         let totalAngle = fx.angle + phys.angle + lp.angle + spm.angle
@@ -678,9 +723,10 @@ final class PetCanvasView: NSView {
         // Solid 100% opaque resting sleep (gentle -8% evening lamp dim, zero ghost transparency!)
         let sleepDim: Float = (snap.effectiveMood == "sleep") ? 0.92 : 1.0
 
-        // TARS 3D Articulated 4-Slab + Live Local-Space OLED (strictly gated on canonical front chassis, never atlas/case!)
+        // TARS 3D Articulated 4-Slab + Live Local-Space OLED (stays 3D across idle <-> endurance <-> talk morphs!)
         let tarsFront = ch == "tars" && slice == nil && (activePose == "idle" || activePose == "endurance" || activePose == "talk")
-        let tarsArticulated = tarsFront && !isMorphing
+        let prevTarsFront = (snap.previousPoseKey == "idle" || snap.previousPoseKey == "endurance" || snap.previousPoseKey == "talk")
+        let tarsArticulated = tarsFront && (!isMorphing || prevTarsFront)
         let oledState: Float = !tarsFront ? 0.0 : (snap.effectiveMood == "error" ? 2.0 : 1.0)
         let oledHumorNorm: Float = {
             if snap.effectiveMood == "working" || snap.effectiveMood == "reading" {
@@ -708,6 +754,9 @@ final class PetCanvasView: NSView {
         let tailTipBend: Float = tailImg != nil
             ? (cos(lp.breathPhase * 1.15) * 0.048 * tailAmp * tailDrive + whaleBoost * 0.08)
             : 0.0
+        let tailHeaveY: Float = tailImg != nil
+            ? (sin(lp.breathPhase * 2.30) * 0.0085 * tailAmp * tailDrive)
+            : 0.0
 
         let params = PetMetalDrawParams(
             character: ch,
@@ -725,6 +774,7 @@ final class PetCanvasView: NSView {
             tailKey: tailKey,
             tailAngleRad: tailAngleRad.isFinite ? tailAngleRad : 0,
             tailTipBend: tailTipBend.isFinite ? tailTipBend : 0,
+            tailHeaveY: tailHeaveY.isFinite ? tailHeaveY : 0,
             blendT: blendT.isFinite ? max(0, min(1, blendT)) : 0,
             blinkBlend: blinkBlend.isFinite ? max(0, min(1, blinkBlend)) : 0,
             talkBlend: talkBlend.isFinite ? max(0, min(1, talkBlend)) : 0,
@@ -747,7 +797,7 @@ final class PetCanvasView: NSView {
             ventPulse: ventPulse.isFinite ? ventPulse : 0,
             rimRGB: rimRGB,
             rimIntensity: rimIntensity,
-            slabStepPhase: lp.breathPhase.isFinite ? lp.breathPhase * 0.9 : 0,
+            slabStepPhase: snap.isWalking ? snap.walkStridePhase : (lp.breathPhase.isFinite ? lp.breathPhase * 0.9 : 0),
             oledState: oledState,
             oledHumorNorm: oledHumorNorm,
             oledCuePulse: oledCuePulse,
@@ -769,24 +819,36 @@ final class PetCanvasView: NSView {
             effectiveMood: snap.effectiveMood,
             poseKey: activePose,
             skeleton: snap.skeleton,
-            tarsReaction: snap.tarsReaction
+            tarsReaction: snap.tarsReaction,
+            tarsSlabRig: snap.tarsSlabRig,
+            frameDt: snap.frameDt,
+            flowEnergy: snap.flowEnergy,
+            flowBeatSign: snap.flowBeatSign,
+            tarsSaluteProgress: snap.tarsSaluteProgress,
+            tarsWindmillProgress: snap.tarsWindmillProgress,
+            rigWeight: rigWeight
         )
+        let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
         let dynPivotV: Float = slice != nil ? 0.95 : max(0.24, min(0.95, snap.skeleton.header.w.isFinite ? snap.skeleton.header.w : 0.95))
         liveHitGeometry = PetLiveHitGeometry(
             character: ch,
+            primaryKey: primaryKey,
             primaryImage: primaryImg,
+            tailKey: tailKey,
             tailImage: tailImg,
             tailAngleRad: tailAngleRad.isFinite ? tailAngleRad : 0,
+            tailTipBend: tailTipBend.isFinite ? tailTipBend : 0,
             atlasRect: params.atlasRect,
             dxNorm: params.dxNorm,
             dyNorm: params.dyNorm,
             angleRad: params.angleRad,
             scaleX: params.scaleX,
             scaleY: params.scaleY,
-            pivotV: dynPivotV,
-            flipScale: params.flipScale
+            pivotV: tarsArticulated ? 0.94 : dynPivotV,
+            flipScale: params.flipScale,
+            tarsExtraWidth: tarsArticulated ? (snap.tarsSlabRig?.lastMaxExtraWidth ?? 0) : 0
         )
-        return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
+        return rendered
     }
 
     private func resolvePillContent(snap: PetRenderSnapshot, isDark: Bool) -> PetPillContent? {

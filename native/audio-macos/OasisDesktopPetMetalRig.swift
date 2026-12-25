@@ -232,14 +232,14 @@ vertex TailVSOut petTailLayerVertex(uint vid [[vertex_id]],
     bool flipX = (u.tintAlpha.x > 0.5);
     float2 charUV = float2(flipX ? (1.0 - uv.x) : uv.x, uv.y);
 
-    // Rotate smoothly around hidden hip pivot behind navy skirt + subtle quadratic tip lag
+    // Rotate smoothly around hidden hip pivot behind navy skirt + quadratic S-wave tip lag & subtle figure-8 heave
     float2 tp = u.tailWave.xy;
     float2 relT = uv - tp;
     float distFrac = clamp(length(relT) / 0.28, 0.0, 1.0);
     float angT = u.tailWave.z + u.tailWave.w * distFrac * distFrac;
     float ct = cos(angT), st = sin(angT);
     float2 p = tp + float2(relT.x * ct - relT.y * st, relT.x * st + relT.y * ct);
-    p.y -= u.tintAlpha.z;
+    p.y -= u.tintAlpha.z + u.tintAlpha.w * distFrac * distFrac;
 
     // Match main body grounded transform + 2.5D tilt
     float2 piv = u.scalePivot.zw;
@@ -392,6 +392,76 @@ final class PetRigTextureCache {
     }
 }
 
+/// Analytical Spring1D temporal solver for TARS's 4 independent titanium slabs (eliminates 1-frame snaps across states!).
+final class PetTarsSlabSpringState {
+    struct SlabSprings {
+        var pitchX: Spring1D
+        var yawY: Spring1D
+        var rollZ: Spring1D
+        var dx: Spring1D
+        var dy: Spring1D
+        var dz: Spring1D
+
+        init(omega: Float, zeta: Float, initDz: Float) {
+            pitchX = Spring1D(omega: omega, zeta: zeta)
+            yawY = Spring1D(omega: omega, zeta: zeta)
+            rollZ = Spring1D(omega: omega, zeta: zeta)
+            dx = Spring1D(omega: omega, zeta: zeta)
+            dy = Spring1D(omega: omega, zeta: zeta)
+            dz = Spring1D(value: initDz, target: initDz, omega: omega, zeta: zeta)
+        }
+
+        mutating func step(pitch: Float, yaw: Float, roll: Float, tx: Float, ty: Float, tz: Float, dt: Float) {
+            pitchX.target = pitch; yawY.target = yaw; rollZ.target = roll
+            dx.target = tx; dy.target = ty; dz.target = tz
+            pitchX.step(dt: dt); yawY.step(dt: dt); rollZ.step(dt: dt)
+            dx.step(dt: dt); dy.step(dt: dt); dz.step(dt: dt)
+        }
+
+        mutating func snap(dzVal: Float) {
+            pitchX.snap(to: 0); yawY.snap(to: 0); rollZ.snap(to: 0)
+            dx.snap(to: 0); dy.snap(to: 0); dz.snap(to: dzVal)
+        }
+
+        var isSettled: Bool {
+            pitchX.isSettled && yawY.isSettled && rollZ.isSettled && dx.isSettled && dy.isSettled && dz.isSettled
+        }
+    }
+
+    var slabs: [SlabSprings]
+    var pivotY = Spring1D(value: 0.49, target: 0.49, omega: 14.0, zeta: 0.80)
+    var lastMaxExtraWidth: Float = 0
+
+    init() {
+        slabs = [
+            SlabSprings(omega: 15.2, zeta: 0.72, initDz: -0.008),
+            SlabSprings(omega: 14.0, zeta: 0.78, initDz: 0.016),
+            SlabSprings(omega: 14.0, zeta: 0.78, initDz: 0.016),
+            SlabSprings(omega: 15.2, zeta: 0.72, initDz: -0.008),
+        ]
+    }
+
+    func reset() {
+        for i in 0..<4 { slabs[i].snap(dzVal: (i == 1 || i == 2) ? 0.016 : -0.008) }
+        pivotY.snap(to: 0.49)
+        lastMaxExtraWidth = 0
+    }
+
+    func impulseSlab(_ idx: Int, dPitch: Float = 0, dYaw: Float = 0, dRoll: Float = 0, dY: Float = 0) {
+        guard idx >= 0 && idx < slabs.count else { return }
+        if dPitch.isFinite { slabs[idx].pitchX.impulse(dPitch) }
+        if dYaw.isFinite { slabs[idx].yawY.impulse(dYaw) }
+        if dRoll.isFinite { slabs[idx].rollZ.impulse(dRoll) }
+        if dY.isFinite { slabs[idx].dy.impulse(dY) }
+    }
+
+    func isSettling() -> Bool {
+        if !pivotY.isSettled { return true }
+        for s in slabs where !s.isSettled { return true }
+        return false
+    }
+}
+
 /// Computes CPU back-to-front Z-sorted 3D kinematic uniforms for TARS's 4 independent brushed-titanium slabs.
 enum PetTarsArticulator {
     // Exact measured vertical slab seams on 640x640 tars/idle.webp & tars/endurance.webp
@@ -414,7 +484,13 @@ enum PetTarsArticulator {
         viewportRect: SIMD4<Float>,
         isWalking: Bool,
         isHappyBurst: Bool,
-        isWorking: Bool
+        isWorking: Bool,
+        springState: PetTarsSlabSpringState? = nil,
+        dt: Float = 0.016,
+        flowEnergy: Float = 0,
+        flowBeatSign: Float = 1,
+        saluteProgress: Float = 0,
+        windmillProgress: Float = 0
     ) -> [PetTarsSlabUniforms] {
         let bounds = (params.poseKey == "endurance") ? slabBoundsEndurance : slabBoundsIdle
         let phase = params.slabStepPhase
@@ -426,22 +502,28 @@ enum PetTarsArticulator {
         let dizzy = tr.dizzyIntensity
         let sqHold = tr.squeezeHold
 
+        var targetPivotY: Float = params.isDragging ? 0.24 : (isHappyBurst || windmillProgress > 0.01 ? 0.52 : 0.49)
+        if let ss = springState {
+            ss.pivotY.target = targetPivotY
+            ss.pivotY.step(dt: dt)
+            targetPivotY = ss.pivotY.value
+        }
+
         var items: [(zOrder: Float, uniform: PetTarsSlabUniforms)] = []
         items.reserveCapacity(4)
+        var maxExtraW: Float = 0
 
         for i in 0..<4 {
             let b = bounds[i]
             let isInner = (i == 1 || i == 2)
             let sideSign: Float = (i < 2) ? -1.0 : 1.0
 
-            // Inner pair protrudes subtly forward as monolith core (matches baked AO depth); outer pair steps independently
             var pitchX: Float = gazePitch
-            var yawY: Float = gazeYaw
+            var yawY: Float = gazeYaw * (isInner ? 1.08 : 0.85) // Inner core subtle parallax lead
             var rollZ: Float = 0.0
             var dx: Float = 0.0
             var dy: Float = 0.0
             var dz: Float = isInner ? 0.016 : -0.008
-            var pivotY: Float = 0.49
             var effOledState = params.oledState
             var effCuePulse = params.oledCuePulse
 
@@ -450,44 +532,57 @@ enum PetTarsArticulator {
                 if isInner { dz += 0.012 * tr.oledPing; pitchX -= 0.04 * tr.oledPing }
             }
             if i == 0 && tr.slabImpulseL > 0.01 {
-                pitchX += 0.18 * tr.slabImpulseL
-                yawY -= 0.14 * tr.slabImpulseL
-                dz += 0.020 * tr.slabImpulseL
+                pitchX += 0.18 * tr.slabImpulseL; yawY -= 0.14 * tr.slabImpulseL; dz += 0.020 * tr.slabImpulseL
             }
             if i == 3 && tr.slabImpulseR > 0.01 {
-                pitchX += 0.18 * tr.slabImpulseR
-                yawY += 0.14 * tr.slabImpulseR
-                dz += 0.020 * tr.slabImpulseR
+                pitchX += 0.18 * tr.slabImpulseR; yawY += 0.14 * tr.slabImpulseR; dz += 0.020 * tr.slabImpulseR
+            }
+            if flowEnergy > 0.02 {
+                if !isInner {
+                    pitchX += flowBeatSign * sideSign * 0.042 * flowEnergy
+                    dy -= 0.005 * flowEnergy
+                } else {
+                    effCuePulse = max(effCuePulse, 0.55 * flowEnergy)
+                }
+            }
+            if saluteProgress > 0.01 && saluteProgress < 0.99 {
+                let sEnv = sin(saluteProgress * .pi)
+                if i == 3 {
+                    pitchX += 0.22 * sEnv; dy -= 0.016 * sEnv; dz += 0.014 * sEnv
+                }
+                if isInner { effCuePulse = max(effCuePulse, 0.90 * sEnv) }
+            }
+            if windmillProgress > 0.01 && windmillProgress < 0.99 {
+                let wEnv = sin(windmillProgress * .pi)
+                let spin = sin(windmillProgress * .pi * 2.0)
+                if !isInner {
+                    rollZ += sideSign * 0.26 * wEnv
+                    pitchX += sideSign * 0.18 * spin * wEnv
+                    dx += sideSign * 0.026 * wEnv
+                    dy -= 0.020 * wEnv
+                } else {
+                    dz += 0.016 * wEnv
+                    effCuePulse = max(effCuePulse, 0.95 * wEnv)
+                }
             }
             if sqHold > 0.02 {
-                if !isInner {
-                    dx -= sideSign * 0.012 * sqHold
-                    yawY -= sideSign * 0.085 * sqHold
-                } else {
-                    dy += 0.006 * sqHold
-                    effCuePulse = max(effCuePulse, 0.85 * sqHold)
-                }
+                if !isInner { dx -= sideSign * 0.012 * sqHold; yawY -= sideSign * 0.085 * sqHold }
+                else { dy += 0.006 * sqHold; effCuePulse = max(effCuePulse, 0.85 * sqHold) }
             }
             if abs(tr.scrollTilt) > 0.01 {
-                if !isInner {
-                    pitchX += tr.scrollTilt * sideSign * 0.11
-                    dy -= tr.scrollTilt * 0.008
-                } else {
-                    effCuePulse = max(effCuePulse, 0.78)
-                }
+                if !isInner { pitchX += tr.scrollTilt * sideSign * 0.11; dy -= tr.scrollTilt * 0.008 }
+                else { effCuePulse = max(effCuePulse, 0.78) }
             }
             if tr.dominoProgress > 0.005 && tr.dominoProgress < 0.995 {
                 let dPhase = tr.dominoProgress * 1.6 - Float(i) * 0.18
                 if dPhase > 0 && dPhase < 1 {
                     let w = sin(dPhase * .pi)
-                    dy -= 0.016 * w
-                    pitchX += 0.09 * w
+                    dy -= 0.016 * w; pitchX += 0.09 * w
                 }
             }
             if dizzy > 0.02 {
                 let jitter = sin(params.timeSec * 11.5 + Float(i) * 1.1) * dizzy
-                rollZ += jitter * 0.065
-                pitchX += cos(params.timeSec * 9.5 + Float(i)) * 0.07 * dizzy
+                rollZ += jitter * 0.065; pitchX += cos(params.timeSec * 9.5 + Float(i)) * 0.07 * dizzy
                 effOledState = 2.0
             } else if tr.dizzyRecoverProgress > 0.01 && tr.dizzyRecoverProgress < 0.99 {
                 let sweep = sin(tr.dizzyRecoverProgress * .pi)
@@ -496,99 +591,81 @@ enum PetTarsArticulator {
             }
 
             if params.isDragging {
-                // Suspended monolith: outer slabs dangle slightly below core & swing gently with drag angle
                 let dangle = sin(params.timeSec * 4.4 + sideSign * 0.6) * 0.045
-                pivotY = 0.24
-                if !isInner {
-                    rollZ += sideSign * 0.055 + params.angleRad * 0.28 + dangle
-                    dy += 0.014
-                } else {
-                    pitchX += 0.045
-                }
+                if !isInner { rollZ += sideSign * 0.055 + params.angleRad * 0.28 + dangle; dy += 0.014 }
+                else { pitchX += 0.045 }
             } else if isHappyBurst {
-                // Restrained, silky Interstellar V-cheer / pinwheel flourish (inner core stays unified so OLED never splits!)
                 let flourish = sin(params.timeSec * 3.8) * 0.5 + 0.5
                 if !isInner {
                     rollZ += sideSign * (0.16 + 0.08 * flourish)
                     pitchX += sideSign * 0.07 * sin(params.timeSec * 4.2)
                     dx += sideSign * 0.022 * (0.6 + 0.4 * flourish)
                     dy -= 0.022 * (0.6 + 0.4 * flourish)
-                    pivotY = 0.52
                 } else {
-                    dy -= 0.014 * flourish
-                    dz += 0.010 * flourish
+                    dy -= 0.014 * flourish; dz += 0.010 * flourish
                 }
             } else if isWalking {
-                // Authentic 2+2 Interstellar crutch walk: outer pair (0 & 3) pivots together vs locked inner core (1 & 2)!
-                let strideWave = sin(phase * 1.9)
-                let liftWave = max(0.0, cos(phase * 1.9))
+                // Stride-locked 2+2 Interstellar crutch walk!
+                let strideWave = sin(phase)
+                let liftWave = max(0.0, cos(phase))
                 if !isInner {
-                    pitchX += strideWave * 0.14
-                    dy -= liftWave * 0.016
-                    dz += strideWave * 0.016
+                    pitchX += strideWave * 0.15; dy -= liftWave * 0.017; dz += strideWave * 0.016
                 } else {
-                    pitchX -= strideWave * 0.07
-                    dy -= max(0.0, -cos(phase * 1.9)) * 0.010
-                    dz -= strideWave * 0.010
+                    pitchX -= strideWave * 0.075; dy -= max(0.0, -cos(phase)) * 0.010; dz -= strideWave * 0.010
                 }
             } else if params.effectiveMood == "error" {
                 let alert = sin(params.timeSec * 4.2) * env
-                if !isInner {
-                    rollZ += sideSign * 0.045 * alert
-                    pitchX += alert * 0.035
-                } else {
-                    yawY += alert * 0.055
-                }
+                if !isInner { rollZ += sideSign * 0.045 * alert; pitchX += alert * 0.035 }
+                else { yawY += alert * 0.055 }
             } else if params.effectiveMood == "waiting" {
                 let beckon = max(0.0, sin(params.timeSec * 1.9)) * env
-                if !isInner {
-                    dy -= 0.009 * beckon
-                    yawY += sideSign * (0.045 + 0.035 * beckon)
-                    rollZ += sideSign * 0.032 * beckon
-                } else {
-                    pitchX += 0.035 * env
-                }
+                if !isInner { dy -= 0.009 * beckon; yawY += sideSign * (0.045 + 0.035 * beckon); rollZ += sideSign * 0.032 * beckon }
+                else { pitchX += 0.035 * env }
             } else if isWorking {
-                // Calm hydraulic precision calibration during long AI turns (smooth, visibly alive, low amplitude)
                 let cal = sin(phase * 1.15) * env
                 let scan = sin(phase * 0.55) * env
-                if !isInner {
-                    dy += cal * 0.011 * sideSign
-                    pitchX += cal * 0.048 * sideSign
-                    yawY += sideSign * 0.030 * scan
-                } else {
-                    dy -= abs(cal) * 0.0045
-                    yawY += scan * 0.045
-                }
+                if !isInner { dy += cal * 0.011 * sideSign; pitchX += cal * 0.048 * sideSign; yawY += sideSign * 0.030 * scan }
+                else { dy -= abs(cal) * 0.0045; yawY += scan * 0.045 }
             } else {
-                // Calm living idle poise with gentle hydraulic micro-calibration
                 let calm = sin(phase * 0.78) * env
                 let shift = sin(phase * 0.42) * env
                 dy += (isInner ? -0.0040 : 0.0065) * calm
-                if !isInner {
-                    yawY += sideSign * (0.038 * calm + 0.025 * shift)
-                    pitchX += sideSign * 0.024 * shift
-                } else {
-                    yawY += 0.030 * shift
-                }
+                if !isInner { yawY += sideSign * (0.038 * calm + 0.025 * shift); pitchX += sideSign * 0.024 * shift }
+                else { yawY += 0.030 * shift }
+            }
+
+            let fPitch: Float, fYaw: Float, fRoll: Float, fDx: Float, fDy: Float, fDz: Float
+            if let ss = springState {
+                ss.slabs[i].step(pitch: pitchX, yaw: yawY, roll: rollZ, tx: dx, ty: dy, tz: dz, dt: dt)
+                fPitch = ss.slabs[i].pitchX.value
+                fYaw = ss.slabs[i].yawY.value
+                fRoll = ss.slabs[i].rollZ.value
+                fDx = ss.slabs[i].dx.value
+                fDy = ss.slabs[i].dy.value
+                fDz = ss.slabs[i].dz.value
+            } else {
+                fPitch = pitchX; fYaw = yawY; fRoll = rollZ; fDx = dx; fDy = dy; fDz = dz
+            }
+            if !isInner {
+                maxExtraW = max(maxExtraW, abs(fDx) + abs(fRoll) * 0.24)
             }
 
             let u = PetTarsSlabUniforms(
                 viewportRect: viewportRect,
                 slabUV: SIMD4<Float>(b.u0, b.u1, 0.024, 0.946),
-                rotAndPivot: SIMD4<Float>(pitchX, yawY, rollZ, pivotY),
-                offsetDepth: SIMD4<Float>(dx, dy, dz, halfThick),
+                rotAndPivot: SIMD4<Float>(fPitch, fYaw, fRoll, targetPivotY),
+                offsetDepth: SIMD4<Float>(fDx, fDy, fDz, halfThick),
                 globalRigid: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
                 oledParams: SIMD4<Float>(effOledState, params.oledHumorNorm, effCuePulse, params.timeSec),
                 styleParams: SIMD4<Float>(params.sleepDim, params.baseAlpha, Float(i), params.isDark ? 1.0 : 0.0),
                 rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity)
             )
-            // Back-to-front sort key (incorporates yaw depth contribution from slab center X)
             let centerX = 0.5 * (b.u0 + b.u1) - 0.5
-            let zOrder = dz - centerX * sin(yawY)
+            let zOrder = fDz - centerX * sin(fYaw)
             items.append((zOrder: zOrder, uniform: u))
         }
 
+        springState?.lastMaxExtraWidth = min(0.10, maxExtraW)
         items.sort { $0.zOrder < $1.zOrder }
         return items.map { $0.uniform }
     }

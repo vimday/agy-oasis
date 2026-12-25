@@ -15,7 +15,7 @@ import Foundation
 //   releasing its backing surface (0 fps, 0% CPU) whenever hidden.
 // - Line-delimited JSON over stdin/stdout and optional AF_UNIX SOCK_STREAM (`--socket`).
 
-private let companionVersion = "2.6.0"
+private let companionVersion = "2.7.0"
 
 // MARK: - 1. Native CoreAudio Grand Piano Sampler
 

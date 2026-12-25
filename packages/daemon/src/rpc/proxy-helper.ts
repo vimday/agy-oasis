@@ -43,11 +43,12 @@ export function buildAuthenticatedProxyUrl(cfg: ProxyConfig, password = ''): str
 }
 
 export async function loadVaultProxyPassword(power: PowerServices): Promise<string> {
+  const versionBefore = passwordVersions.get(power) ?? 0;
   try {
     const buf = await power.vault.read(PROXY_PASSWORD_VAULT_TARGET);
     const pw = buf ? buf.toString('utf8') : '';
-    cachedPasswords.set(power, pw);
-    return pw;
+    if ((passwordVersions.get(power) ?? 0) === versionBefore) cachedPasswords.set(power, pw);
+    return cachedPasswords.get(power) ?? pw;
   } catch {
     return cachedPasswords.get(power) ?? '';
   }

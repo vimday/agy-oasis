@@ -107,6 +107,7 @@ export async function handleCustomPetRoutes(
       return true;
     }
     clearDesktopPetArtCache();
+    ctx.onCustomPetDeleted?.(`custom:${slug}`);
     if (ctx.settings.getConfig().desktopPet.character === `custom:${slug}`) {
       ctx.settings.updateConfig({ desktopPet: { character: 'pup', style: 'auto' } });
     }

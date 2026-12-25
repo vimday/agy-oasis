@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.6.0 Sidecar Resilience · 2026 Tahoe Aesthetics · Silky Multi-Zone Companions</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.7.0 Pixel-Exact Click-Through · 120fps Dynamic Companion Motion · Full-Stack Hardening</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·

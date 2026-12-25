@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import simd
@@ -30,6 +31,11 @@ enum PetBodyReactionKind: Equatable {
     case scrollDown
     case startle
     case celebrate
+    case landSettle
+    case focusLeanIn
+    case expectantPerk
+    case triumphRebound
+    case concernRecoil
     case idleLook
     case idleStretch
     case idleWave
@@ -51,6 +57,7 @@ struct PetChoreographyInput {
     let reduceMotion: Bool
     let gazeX: Float
     let gazeY: Float
+    let torsoGazeX: Float
     let dragAngle: Float
     let warmth: Float
     let squeezeHold: Float
@@ -60,6 +67,12 @@ struct PetChoreographyInput {
     let speechAmp: Float
     let speechPhase: Float
     let pokeProgress: Float
+    let flowEnergy: Float
+    let flowBeatSign: Float
+    let whaleTailBoost: Float
+    let hasTalkSprite: Bool
+    let hasBlinkSprite: Bool
+    let edgeShyDir: Float
 }
 
 final class PetRigChoreographer {
@@ -67,12 +80,14 @@ final class PetRigChoreographer {
     private var reactionStart: CFAbsoluteTime = 0
     private var reactionDuration: Double = 0
     private var reactionSign: Float = 1.0
+    private var reactionEnergy: Float = 1.0
     private var lastIdlePhrase: PetBodyReactionKind = .none
 
     func reset() {
         reaction = .none
         reactionStart = 0
         reactionDuration = 0
+        reactionEnergy = 1.0
     }
 
     func isReactionActive(now: CFAbsoluteTime) -> Bool {
@@ -88,32 +103,82 @@ final class PetRigChoreographer {
         return Float(max(0.0, min(1.0, (now - reactionStart) / reactionDuration)))
     }
 
-    func triggerReaction(_ kind: PetBodyReactionKind, now: CFAbsoluteTime, duration: Double? = nil) {
+    func triggerReaction(_ kind: PetBodyReactionKind, now: CFAbsoluteTime, duration: Double? = nil, energy: Float = 1.0, sign: Float? = nil) {
         reaction = kind
         reactionStart = now
-        reactionSign = Bool.random() ? 1.0 : -1.0
+        reactionSign = sign ?? (Bool.random() ? 1.0 : -1.0)
+        reactionEnergy = max(0.55, min(1.45, energy.isFinite ? energy : 1.0))
         switch kind {
         case .headPat:       reactionDuration = duration ?? 2.35
         case .bellyTickle:   reactionDuration = duration ?? 1.85
-        case .poke:          reactionDuration = duration ?? 1.45
-        case .noseBoop:      reactionDuration = duration ?? 1.15
-        case .earFlickL, .earFlickR: reactionDuration = duration ?? 1.25
-        case .tailTug:       reactionDuration = duration ?? 1.55
-        case .plushSqueeze:  reactionDuration = duration ?? 1.35
-        case .carapaceChime: reactionDuration = duration ?? 1.65
-        case .clawTap:       reactionDuration = duration ?? 1.40
-        case .hemSwish:      reactionDuration = duration ?? 1.75
-        case .longSqueeze:   reactionDuration = duration ?? 1.50
+        case .poke:          reactionDuration = duration ?? 1.25
+        case .noseBoop:      reactionDuration = duration ?? 1.05
+        case .earFlickL, .earFlickR: reactionDuration = duration ?? 1.10
+        case .tailTug:       reactionDuration = duration ?? 1.45
+        case .plushSqueeze:  reactionDuration = duration ?? 1.25
+        case .carapaceChime: reactionDuration = duration ?? 1.55
+        case .clawTap:       reactionDuration = duration ?? 1.25
+        case .hemSwish:      reactionDuration = duration ?? 1.65
+        case .longSqueeze:   reactionDuration = duration ?? 1.40
         case .dizzyRecover:  reactionDuration = duration ?? 0.95
-        case .hoverGreet:    reactionDuration = duration ?? 0.95
-        case .scrollUp, .scrollDown: reactionDuration = duration ?? 1.15
-        case .startle:       reactionDuration = duration ?? 1.75
-        case .celebrate:     reactionDuration = duration ?? 2.60
+        case .hoverGreet:    reactionDuration = duration ?? 0.90
+        case .scrollUp, .scrollDown: reactionDuration = duration ?? 1.05
+        case .startle:       reactionDuration = duration ?? 1.55
+        case .celebrate:     reactionDuration = duration ?? 2.40
+        case .landSettle:    reactionDuration = duration ?? 0.58
+        case .focusLeanIn:   reactionDuration = duration ?? 0.62
+        case .expectantPerk: reactionDuration = duration ?? 0.72
+        case .triumphRebound: reactionDuration = duration ?? 0.85
+        case .concernRecoil: reactionDuration = duration ?? 0.76
         case .idleLook:      reactionDuration = duration ?? 3.40
         case .idleStretch:   reactionDuration = duration ?? 3.60
         case .idleWave:      reactionDuration = duration ?? 3.10
         case .none:          reactionDuration = 0
         }
+    }
+
+    func triggerLanding(intensity: Float, dirX: Float, now: CFAbsoluteTime) {
+        let s: Float = abs(dirX) > 0.05 ? (dirX > 0 ? 1.0 : -1.0) : (Bool.random() ? 1.0 : -1.0)
+        triggerReaction(.landSettle, now: now, duration: 0.58, energy: max(0.65, min(1.35, 0.70 + intensity * 0.65)), sign: s)
+    }
+
+    func triggerMoodTransition(from prevMood: String, to nextMood: String, temperament: String, now: CFAbsoluteTime) {
+        guard prevMood != nextMood, temperament != "quiet",
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        if nextMood == "error" {
+            triggerReaction(.concernRecoil, now: now)
+        } else if nextMood == "waiting" {
+            triggerReaction(.expectantPerk, now: now)
+        } else if nextMood == "happy" && (prevMood == "working" || prevMood == "reading") {
+            triggerReaction(.triumphRebound, now: now)
+        } else if (nextMood == "working" || nextMood == "reading") && (prevMood == "idle" || prevMood == "sleep") {
+            triggerReaction(.focusLeanIn, now: now)
+        }
+    }
+
+    /// Two-phase Disney anticipation (-0.28 wind-up) -> rapid elastic peak (+1.0) -> damped overshoot settle (exact 0 at p=1).
+    private static func anticipationPeakSettle(_ p: Float, antEnd: Float = 0.14, peakAt: Float = 0.34) -> Float {
+        if p <= 0 || p >= 1 { return 0 }
+        if p < antEnd {
+            return -0.28 * sin((p / antEnd) * .pi)
+        } else if p < peakAt {
+            let u = (p - antEnd) / max(0.01, peakAt - antEnd)
+            return -0.28 + 1.28 * sin(u * .pi * 0.5)
+        } else {
+            let u = (p - peakAt) / max(0.01, 1.0 - peakAt)
+            let fade = 1.0 - u * u * u
+            return cos(u * .pi * 1.5) * exp(-2.8 * u) * fade
+        }
+    }
+
+    /// Crisp fast attack (0.18) + graceful eased follow-through (0.82), exact 0 at endpoints.
+    private static func crispAttackSettle(_ p: Float, attack: Float = 0.18) -> Float {
+        if p <= 0 || p >= 1 { return 0 }
+        if p < attack {
+            return sin((p / attack) * .pi * 0.5)
+        }
+        let u = (p - attack) / max(0.01, 1.0 - attack)
+        return pow(max(0, cos(u * .pi * 0.5)), 1.45)
     }
 
     /// Triggers a calm, dignified, slow articulated idle phrase (head look, soft stretch, or subtle wave/ear perk).
@@ -159,17 +224,21 @@ final class PetRigChoreographer {
         let breathWave = sin(t * slowFreq) * env
         let lagWave = sin(t * slowFreq - 0.85) * env
 
-        // Pelvis subtle grounded weight shift & spine counter-poise
+        // Pelvis subtle grounded weight shift + delayed torso gaze follow (head leads, shoulders follow!)
+        let torsoLag = input.torsoGazeX * (isJoi ? 0.022 : 0.032) * tempMul
         out.bones[0].dx += weightShift * (isJoi ? 0.0042 : 0.0068) * amp
         out.bones[0].angle += weightShift * (isJoi ? 0.012 : 0.020) * amp
-        out.bones[1].angle += (-weightShift * 0.012 + breathWave * 0.008) * amp
+        out.bones[1].angle += (-weightShift * 0.012 + breathWave * 0.008) * amp + torsoLag
         out.bones[1].dy -= breathWave * (isJoi ? 0.0030 : 0.0052) * amp
 
-        // Head attentive gaze tracking + slow living poise
+        // Head attentive gaze tracking + shy edge-peek inward curiosity tilt
         let gazeHeadAng = input.gazeX * (isJoi ? 0.068 : 0.095) * tempMul
         let gazeHeadDy = input.gazeY * (isJoi ? 0.0045 : 0.0075) * tempMul
-        out.bones[2].angle += gazeHeadAng + sin(t * slowFreq * 0.41 + 0.7) * (isJoi ? 0.024 : 0.036) * env * amp
+        out.bones[2].angle += gazeHeadAng + input.edgeShyDir * (isJoi ? 0.048 : 0.088) * amp + sin(t * slowFreq * 0.41 + 0.7) * (isJoi ? 0.024 : 0.036) * env * amp
         out.bones[2].dy += gazeHeadDy
+        if abs(input.edgeShyDir) > 0.05 && isDog {
+            out.bones[input.edgeShyDir > 0 ? 3 : 4].angle += 0.11 * abs(input.edgeShyDir) * tempMul
+        }
 
         // Secondary organic follow-through on ears / ahoge / hair / tail / claw
         if isDog {
@@ -178,23 +247,47 @@ final class PetRigChoreographer {
             out.bones[3].angle += earLWave - gazeHeadAng * 0.35
             out.bones[4].angle += earRWave - gazeHeadAng * 0.35
             if ch == "golden" {
-                // Slow, warm, content Golden tail sway
                 out.bones[7].angle += sin(t * 2.15) * 0.105 * env * tempMul
             }
         } else if isWhale {
             out.bones[3].angle += sin(t * 1.95 - 0.4) * 0.095 * env * tempMul // Springy ahoge
             out.bones[4].angle += lagWave * 0.045 * tempMul                   // Silky hair curtain
             out.bones[6].dy -= breathWave * 0.0055 * tempMul                  // Cuddly plushie bob
-            out.bones[7].angle += sin(t * 1.45) * 0.088 * env * tempMul       // Working/outfit lower tail wave
+            // Route interactive whaleTailBoost into bones[7] so working/outfits/hoodie/r1 keep lively tail kicks!
+            out.bones[7].angle += (sin(t * 1.45) * 0.088 * env + input.whaleTailBoost * 0.16) * tempMul
         } else if isJoi {
             out.bones[3].angle += lagWave * 0.036 * tempMul                   // Feather-light L bob tip
             out.bones[4].angle += sin(t * slowFreq - 1.1) * 0.036 * env * tempMul
             out.bones[7].dx += sin(t * 0.95) * 0.0052 * env * tempMul         // Cinema coat-hem breeze
             out.bones[7].angle += sin(t * 0.95 - 0.5) * 0.024 * env * tempMul
         } else if isRocky {
-            // Rigid carapace micro-poise + gentle inquiring outer claw
+            // Rigid carapace micro-poise + gentle inquiring outer claw + grounded left counter-poise
             out.bones[1].angle += sin(t * 1.05) * 0.022 * env * tempMul + input.gazeX * 0.032 * tempMul
+            out.bones[4].angle -= sin(t * 1.55 + 0.8) * 0.038 * env * tempMul
             out.bones[6].angle += sin(t * 1.55) * 0.068 * env * tempMul
+        }
+
+        // 1B. Character-Differentiated Typing-Flow Resonance (zero rubber squash on Joi/Rocky/TARS!)
+        if input.flowEnergy > 0.02 && !input.isDragging {
+            let fe = min(1.0, input.flowEnergy)
+            let bs = input.flowBeatSign
+            if isDog {
+                out.bones[2].dy += fe * 0.0045 * tempMul
+                out.bones[2].angle += bs * fe * 0.042 * tempMul
+                out.bones[3].angle += bs * fe * 0.095 * tempMul
+                out.bones[4].angle -= bs * fe * 0.095 * tempMul
+                if ch == "golden" { out.bones[7].angle += sin(t * (2.6 + fe * 2.0)) * (0.11 + 0.08 * fe) * tempMul }
+            } else if isWhale {
+                out.bones[3].angle += bs * fe * 0.135 * tempMul
+                out.bones[7].angle += sin(t * (2.2 + fe * 1.5)) * 0.12 * fe * tempMul
+            } else if isRocky {
+                out.bones[6].angle += bs * fe * 0.11 * tempMul
+                out.bones[4].angle -= bs * fe * 0.06 * tempMul
+            } else if isJoi {
+                // Serene micro-nod & whisper-soft coat hem shimmer (zero cartoonish bounce!)
+                out.bones[2].angle += bs * fe * 0.018 * tempMul
+                out.bones[7].dx += bs * fe * 0.006 * tempMul
+            }
         }
 
         // 2. Mood-Specific Calm Continuous Choreography (Zero Frozen Working/Reading/Waiting/Happy/Error!)
@@ -289,23 +382,30 @@ final class PetRigChoreographer {
             break
         }
 
-        // 3. Hover-Rub Cozy Warmth (Continuous Head-Pat Lean-In & Soft Flattened Ears!)
+        // 3. Progressive 3-Stage S-Curve Petting Purr-Melt (Notice -> Slowing Purr -> Bliss Peak)
         if input.warmth > 0.02 && !input.isDragging {
-            let w = min(1.0, input.warmth)
-            let purr = sin(t * 3.6) * w
-            out.bones[2].dy += 0.0085 * w * amp
-            out.bones[2].angle += purr * (isJoi ? 0.045 : 0.068) * amp
-            out.bones[1].dy += 0.0045 * w * amp
+            let rw = min(1.0, input.warmth)
+            let w = rw * rw * (3.0 - 2.0 * rw) // Smoothstep S-curve
+            let petBoost: Float = input.hasBlinkSprite ? 1.0 : 1.15 // Procedural warmth compensation on outfits
+            let purrFreq: Float = 3.8 - 1.4 * w // Purr slows & deepens from 3.8Hz -> 2.4Hz as pet melts!
+            let purr = sin(t * purrFreq) * w
+            let meltDy = (0.0045 * w + 0.0095 * w * w) * petBoost
+            out.bones[2].dy += meltDy * amp
+            out.bones[2].angle += (purr * (isJoi ? 0.042 : 0.068) + input.gazeX * 0.035 * (1.0 - w * 0.5)) * amp
+            out.bones[1].dy += 0.0055 * w * w * amp * petBoost
             if isDog {
-                // Content folded ears + happy warm tail wag!
-                out.bones[3].angle -= 0.145 * w * tempMul
-                out.bones[4].angle += 0.145 * w * tempMul
-                if ch == "golden" { out.bones[7].angle += sin(t * 5.6) * 0.18 * w * tempMul }
+                out.bones[3].angle -= (0.08 * w + 0.10 * w * w) * tempMul * petBoost
+                out.bones[4].angle += (0.08 * w + 0.10 * w * w) * tempMul * petBoost
+                if ch == "golden" { out.bones[7].angle += sin(t * (4.2 + 2.4 * w)) * (0.12 + 0.13 * w) * w * tempMul }
             } else if isWhale {
-                out.bones[3].angle += purr * 0.09 * tempMul
+                out.bones[3].angle += purr * 0.09 * tempMul * (1.0 - 0.35 * w)
                 out.bones[4].angle += purr * 0.05 * tempMul
+                out.bones[7].angle += sin(t * 1.8) * 0.12 * w * tempMul
             } else if isRocky {
-                out.bones[6].angle += (0.06 + purr * 0.07) * w * tempMul
+                out.bones[6].angle += (0.06 + purr * 0.075) * w * tempMul
+            } else if isJoi {
+                out.bones[3].angle += purr * 0.032 * tempMul
+                out.bones[4].angle += purr * 0.032 * tempMul
             }
         }
 
@@ -346,9 +446,10 @@ final class PetRigChoreographer {
             }
         }
 
-        // 4. Expressive Conversational Talk Accent (Head Nod + Hand/Ear/Claw Rhythm!)
+        // 4. Expressive Conversational Talk Accent (boosted subtly on outfits without texTalk!)
         if input.speechActive && input.speechAmp > 0.02 {
-            let sa = min(1.0, input.speechAmp)
+            let talkComp: Float = input.hasTalkSprite ? 1.0 : (isJoi ? 1.10 : 1.20)
+            let sa = min(1.0, input.speechAmp) * talkComp
             let cad = sin(input.speechPhase * 1.45)
             out.bones[2].dy += sa * (isJoi ? 0.0042 : 0.0072) * amp
             out.bones[2].angle += cad * sa * (isJoi ? 0.036 : 0.056) * amp
@@ -377,219 +478,276 @@ final class PetRigChoreographer {
             out.bones[7].dy += (isJoi ? 0.008 : 0.014)
         }
 
-        // 6. Discrete Zone-Specific & Punctuated Idle Phrases (Slow, Smooth Bell-Envelope!)
+        // 6. Discrete Zone-Specific, Landing, Mood-Transition & Idle Phrases (Asymmetric Disney Envelopes!)
         if reaction != .none && reactionDuration > 0 && input.now < reactionStart + reactionDuration && !input.isDragging {
             let prog = Float(max(0.0, min(1.0, (input.now - reactionStart) / reactionDuration)))
             let bell = sin(prog * .pi)
             let smoothBell = bell * bell * (3.0 - 2.0 * bell)
+            let antPeak = Self.anticipationPeakSettle(prog)
+            let crisp = Self.crispAttackSettle(prog)
             let s = reactionSign
+            let eAmp = amp * reactionEnergy
+            let eTemp = tempMul * reactionEnergy
 
             switch reaction {
             case .headPat:
-                // Cozy head dip into your palm, soft ear fold, warm gentle sway
                 let nod = sin(prog * .pi * 2.0) * smoothBell
-                out.bones[2].dy += 0.012 * smoothBell * amp
-                out.bones[2].angle += (0.055 * s * smoothBell + 0.032 * nod) * amp
-                out.bones[1].dy += 0.005 * smoothBell * amp
+                out.bones[2].dy += 0.012 * crisp * eAmp
+                out.bones[2].angle += (0.055 * s * crisp + 0.032 * nod) * eAmp
+                out.bones[1].dy += 0.005 * crisp * eAmp
                 if isDog {
-                    out.bones[3].angle -= 0.165 * smoothBell * tempMul
-                    out.bones[4].angle += 0.165 * smoothBell * tempMul
-                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.20 * smoothBell * tempMul }
+                    out.bones[3].angle -= 0.165 * crisp * eTemp
+                    out.bones[4].angle += 0.165 * crisp * eTemp
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.21 * crisp * eTemp }
                 } else if isWhale {
-                    out.bones[3].angle += 0.11 * smoothBell * tempMul
+                    out.bones[3].angle += 0.11 * crisp * eTemp
                 } else if isRocky {
-                    out.bones[6].angle += 0.12 * smoothBell * tempMul
+                    out.bones[6].angle += 0.12 * crisp * eTemp
                 }
 
             case .bellyTickle:
-                // Playful curled torso giggle, bouncing ears, lively paw/foot wiggle
-                let giggle = sin(prog * .pi * 4.0) * smoothBell
-                out.bones[1].angle += giggle * (isJoi ? 0.042 : 0.088) * amp
-                out.bones[1].dy += 0.009 * smoothBell * amp
-                out.bones[2].angle -= giggle * (isJoi ? 0.045 : 0.082) * amp
+                let giggle = sin(prog * .pi * 4.0) * crisp
+                out.bones[1].angle += giggle * (isJoi ? 0.042 : 0.088) * eAmp
+                out.bones[1].dy += 0.009 * crisp * eAmp
+                out.bones[2].angle -= giggle * (isJoi ? 0.045 : 0.082) * eAmp
                 if isDog {
-                    out.bones[3].angle += giggle * 0.135 * tempMul
-                    out.bones[4].angle -= giggle * 0.135 * tempMul
-                    out.bones[5].angle -= abs(giggle) * 0.065 * tempMul
-                    out.bones[6].angle += abs(giggle) * 0.065 * tempMul
-                    out.bones[7].angle += giggle * 0.18 * tempMul
+                    out.bones[3].angle += giggle * 0.135 * eTemp
+                    out.bones[4].angle -= giggle * 0.135 * eTemp
+                    out.bones[5].angle -= abs(giggle) * 0.065 * eTemp
+                    out.bones[6].angle += abs(giggle) * 0.065 * eTemp
+                    out.bones[7].angle += giggle * 0.19 * eTemp
                 } else if isWhale {
-                    out.bones[3].angle += giggle * 0.15 * tempMul
-                    out.bones[6].dy -= abs(giggle) * 0.012 * tempMul
+                    out.bones[3].angle += giggle * 0.15 * eTemp
+                    out.bones[6].dy -= abs(giggle) * 0.012 * eTemp
                 } else if isRocky {
-                    out.bones[6].angle += giggle * 0.15 * tempMul
+                    out.bones[6].angle += giggle * 0.15 * eTemp
                 }
 
             case .poke:
-                // Friendly attentive perk + graceful micro-nod
-                let nod = sin(prog * .pi * 2.0) * smoothBell
-                out.bones[1].dy -= 0.008 * smoothBell * amp
-                out.bones[2].angle += (0.068 * s * smoothBell + 0.032 * nod) * amp
+                // Two-phase anticipation dip -> snappy friendly perk & damped rebound!
+                out.bones[1].dy -= 0.009 * antPeak * eAmp
+                out.bones[2].angle += 0.078 * s * antPeak * eAmp
                 if isDog {
-                    out.bones[3].angle += 0.125 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.105 * smoothBell * tempMul
-                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 4.0) * 0.16 * smoothBell * tempMul }
+                    out.bones[3].angle += 0.140 * antPeak * eTemp
+                    out.bones[4].angle -= 0.118 * antPeak * eTemp
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 4.0) * 0.18 * crisp * eTemp }
                 } else if isWhale {
-                    out.bones[3].angle += 0.14 * smoothBell * tempMul
+                    out.bones[3].angle += 0.165 * antPeak * eTemp
                 } else if isRocky {
-                    out.bones[6].angle += 0.15 * smoothBell * tempMul
+                    out.bones[6].angle += 0.165 * antPeak * eTemp
                 }
 
             case .noseBoop:
-                // Snappy cute nose-scrunch dip + delighted rebound + twin ear perk
-                let scrunch = sin(min(1.0, prog * 2.2) * .pi)
-                out.bones[2].dy += (0.011 * scrunch - 0.006 * smoothBell) * amp
-                out.bones[2].angle += 0.062 * s * smoothBell * amp
+                out.bones[2].dy -= 0.010 * antPeak * eAmp
+                out.bones[2].angle += 0.068 * s * antPeak * eAmp
                 if isDog {
-                    out.bones[3].angle += 0.175 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.175 * smoothBell * tempMul
-                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.19 * smoothBell * tempMul }
+                    out.bones[3].angle += 0.185 * antPeak * eTemp
+                    out.bones[4].angle -= 0.185 * antPeak * eTemp
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.20 * crisp * eTemp }
                 }
 
             case .earFlickL:
-                let flick = sin(prog * .pi * 3.0) * smoothBell
-                out.bones[2].angle += 0.068 * smoothBell * amp // Curious head tilt away
-                out.bones[3].angle += (0.20 * smoothBell + flick * 0.12) * tempMul
-                out.bones[4].angle -= 0.045 * smoothBell * tempMul
+                let flick = sin(prog * .pi * 3.0) * crisp
+                out.bones[2].angle += 0.068 * crisp * eAmp
+                out.bones[3].angle += (0.21 * crisp + flick * 0.13) * eTemp
+                out.bones[4].angle -= 0.045 * crisp * eTemp
 
             case .earFlickR:
-                let flick = sin(prog * .pi * 3.0) * smoothBell
-                out.bones[2].angle -= 0.068 * smoothBell * amp
-                out.bones[4].angle -= (0.20 * smoothBell + flick * 0.12) * tempMul
-                out.bones[3].angle += 0.045 * smoothBell * tempMul
+                let flick = sin(prog * .pi * 3.0) * crisp
+                out.bones[2].angle -= 0.068 * crisp * eAmp
+                out.bones[4].angle -= (0.21 * crisp + flick * 0.13) * eTemp
+                out.bones[3].angle += 0.045 * crisp * eTemp
 
             case .tailTug:
-                let wag = sin(prog * .pi * 6.0) * smoothBell
-                out.bones[1].dy -= 0.008 * smoothBell * amp
-                out.bones[2].angle -= 0.075 * smoothBell * amp // Look back playfully!
-                out.bones[7].angle += wag * 0.28 * tempMul
+                let wag = sin(prog * .pi * 6.0) * crisp
+                out.bones[1].dy -= 0.008 * crisp * eAmp
+                out.bones[2].angle -= 0.075 * crisp * eAmp
+                out.bones[7].angle += wag * 0.30 * eTemp
                 if isDog {
-                    out.bones[3].angle += 0.11 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.11 * smoothBell * tempMul
+                    out.bones[3].angle += 0.115 * crisp * eTemp
+                    out.bones[4].angle -= 0.115 * crisp * eTemp
                 }
 
             case .plushSqueeze:
-                let sq = sin(prog * .pi * 2.0) * smoothBell
-                out.bones[1].dy += 0.008 * smoothBell * amp
-                out.bones[2].angle += 0.055 * s * smoothBell * amp
-                out.bones[6].dy -= (0.014 * smoothBell + 0.008 * abs(sq)) * tempMul
-                out.bones[3].angle += 0.16 * smoothBell * tempMul
+                let sq = sin(prog * .pi * 2.0) * crisp
+                out.bones[1].dy += 0.008 * crisp * eAmp
+                out.bones[2].angle += 0.055 * s * crisp * eAmp
+                out.bones[6].dy -= (0.015 * crisp + 0.008 * abs(sq)) * eTemp
+                out.bones[3].angle += 0.175 * antPeak * eTemp
 
             case .carapaceChime:
-                let hum = sin(prog * .pi * 4.0) * smoothBell
-                out.bones[1].angle += hum * 0.032 * tempMul
-                out.bones[6].angle += (0.09 + hum * 0.08) * tempMul
+                let hum = sin(prog * .pi * 4.0) * crisp
+                out.bones[1].angle += hum * 0.032 * eTemp
+                out.bones[4].angle -= hum * 0.055 * eTemp
+                out.bones[6].angle += (0.10 + hum * 0.09) * eTemp
 
             case .clawTap:
-                let hi5 = sin(prog * .pi * 3.0) * smoothBell
-                out.bones[1].angle -= 0.025 * smoothBell * tempMul
-                out.bones[6].angle += (0.16 + hi5 * 0.14) * tempMul
-                out.bones[6].dy -= 0.011 * smoothBell * tempMul
+                out.bones[1].angle -= 0.028 * antPeak * eTemp
+                out.bones[4].angle -= 0.055 * crisp * eTemp
+                out.bones[6].angle += 0.22 * antPeak * eTemp
+                out.bones[6].dy -= 0.013 * antPeak * eTemp
 
             case .hemSwish:
-                let breeze = sin(prog * .pi * 2.0) * smoothBell
-                out.bones[7].dx += 0.016 * s * smoothBell * tempMul
-                out.bones[7].angle += (0.055 * s + 0.030 * breeze) * smoothBell * tempMul
-                out.bones[3].angle += 0.055 * s * smoothBell * tempMul
-                out.bones[4].angle += 0.055 * s * smoothBell * tempMul
+                let breeze = sin(prog * .pi * 2.0) * crisp
+                out.bones[7].dx += 0.017 * s * crisp * eTemp
+                out.bones[7].angle += (0.058 * s + 0.032 * breeze) * crisp * eTemp
+                out.bones[3].angle += 0.058 * s * crisp * eTemp
+                out.bones[4].angle += 0.058 * s * crisp * eTemp
 
             case .longSqueeze:
-                // Affectionate elastic post-cuddle un-squish & contented nod
-                out.bones[1].dy -= 0.009 * smoothBell * amp
-                out.bones[2].angle += 0.050 * s * smoothBell * amp
+                out.bones[1].dy -= 0.010 * antPeak * eAmp
+                out.bones[2].angle += 0.054 * s * crisp * eAmp
                 if isDog {
-                    out.bones[3].angle += 0.10 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.10 * smoothBell * tempMul
+                    out.bones[3].angle += 0.12 * antPeak * eTemp
+                    out.bones[4].angle -= 0.12 * antPeak * eTemp
                 }
 
             case .dizzyRecover:
-                // Playful wet-dog shake-off / composed poise reset!
-                let shake = sin(prog * .pi * 6.0) * smoothBell
+                let shake = sin(prog * .pi * 6.0) * crisp
                 if isJoi {
-                    out.bones[2].angle += 0.042 * sin(prog * .pi * 2.0) * smoothBell
+                    out.bones[2].angle += 0.042 * sin(prog * .pi * 2.0) * crisp
                     out.bones[3].angle += 0.05 * shake
                     out.bones[4].angle += 0.05 * shake
                 } else {
-                    out.bones[2].angle += shake * 0.13 * amp
-                    out.bones[1].angle -= shake * 0.045 * amp
-                    out.bones[3].angle += shake * 0.22 * tempMul
-                    out.bones[4].angle += shake * 0.22 * tempMul
-                    if ch == "golden" || isWhale { out.bones[7].angle += shake * 0.20 * tempMul }
-                    if isRocky { out.bones[6].angle += (0.12 + shake * 0.12) * tempMul }
+                    out.bones[2].angle += shake * 0.13 * eAmp
+                    out.bones[1].angle -= shake * 0.045 * eAmp
+                    out.bones[3].angle += shake * 0.22 * eTemp
+                    out.bones[4].angle += shake * 0.22 * eTemp
+                    if ch == "golden" || isWhale { out.bones[7].angle += shake * 0.21 * eTemp }
+                    if isRocky { out.bones[6].angle += (0.12 + shake * 0.12) * eTemp }
                 }
 
             case .hoverGreet:
-                // Subtle silent visual acknowledgment when cursor lands (zero spam!)
-                out.bones[2].angle += 0.045 * s * smoothBell * amp
+                out.bones[2].angle += 0.048 * s * crisp * eAmp
                 if isDog {
-                    out.bones[3].angle += 0.095 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.070 * smoothBell * tempMul
+                    out.bones[3].angle += 0.105 * crisp * eTemp
+                    out.bones[4].angle -= 0.075 * crisp * eTemp
                 } else if isWhale {
-                    out.bones[3].angle += 0.115 * smoothBell * tempMul
+                    out.bones[3].angle += 0.125 * crisp * eTemp
                 } else if isRocky {
-                    out.bones[6].angle += 0.085 * smoothBell * tempMul
+                    out.bones[6].angle += 0.095 * crisp * eTemp
                 } else if isJoi {
-                    out.bones[3].angle += 0.032 * s * smoothBell * tempMul
+                    out.bones[3].angle += 0.034 * s * crisp * eTemp
                 }
 
             case .scrollUp:
-                out.bones[1].dy -= 0.011 * smoothBell * amp
-                out.bones[2].dy -= 0.006 * smoothBell * amp
+                out.bones[1].dy -= 0.012 * antPeak * eAmp
+                out.bones[2].dy -= 0.006 * antPeak * eAmp
                 if isDog {
-                    out.bones[3].angle += 0.145 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.145 * smoothBell * tempMul
+                    out.bones[3].angle += 0.155 * antPeak * eTemp
+                    out.bones[4].angle -= 0.155 * antPeak * eTemp
                 } else if isWhale {
-                    out.bones[3].angle += 0.15 * smoothBell * tempMul
-                    out.bones[7].angle += 0.11 * smoothBell * tempMul
+                    out.bones[3].angle += 0.165 * antPeak * eTemp
+                    out.bones[7].angle += 0.12 * crisp * eTemp
                 } else if isJoi {
-                    out.bones[3].angle += 0.06 * smoothBell * tempMul
-                    out.bones[4].angle -= 0.06 * smoothBell * tempMul
-                    out.bones[7].dx += 0.010 * smoothBell * tempMul
+                    out.bones[3].angle += 0.06 * crisp * eTemp
+                    out.bones[4].angle -= 0.06 * crisp * eTemp
+                    out.bones[7].dx += 0.011 * crisp * eTemp
                 } else if isRocky {
-                    out.bones[6].angle += 0.14 * smoothBell * tempMul
+                    out.bones[6].angle += 0.15 * antPeak * eTemp
                 }
 
             case .scrollDown:
-                out.bones[1].dy += 0.010 * smoothBell * amp
-                out.bones[2].angle += 0.055 * s * smoothBell * amp
+                out.bones[1].dy += 0.010 * crisp * eAmp
+                out.bones[2].angle += 0.055 * s * crisp * eAmp
                 if isDog {
-                    out.bones[3].angle -= 0.11 * smoothBell * tempMul
-                    out.bones[4].angle += 0.11 * smoothBell * tempMul
-                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 4.0) * 0.18 * smoothBell * tempMul }
+                    out.bones[3].angle -= 0.115 * crisp * eTemp
+                    out.bones[4].angle += 0.115 * crisp * eTemp
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 4.0) * 0.18 * crisp * eTemp }
                 } else if isWhale {
-                    out.bones[7].angle -= 0.18 * smoothBell * tempMul
+                    out.bones[7].angle -= 0.19 * crisp * eTemp
                 } else if isJoi {
-                    out.bones[7].dx -= 0.010 * smoothBell * tempMul
+                    out.bones[7].dx -= 0.011 * crisp * eTemp
                 } else if isRocky {
-                    out.bones[1].angle += 0.030 * smoothBell * tempMul
+                    out.bones[1].angle += 0.030 * crisp * eTemp
                 }
 
             case .startle:
-                // Crisp gentle recoil then slow relieved settle
-                let recoil = sin(min(1.0, prog * 2.4) * .pi)
-                out.bones[1].dy -= 0.010 * recoil * amp
-                out.bones[2].angle += sin(prog * .pi * 3.0) * 0.075 * smoothBell * amp
+                out.bones[1].dy -= 0.010 * crisp * eAmp
+                out.bones[2].angle += sin(prog * .pi * 3.0) * 0.075 * crisp * eAmp
                 if isDog {
-                    out.bones[3].angle -= 0.13 * smoothBell * tempMul
-                    out.bones[4].angle += 0.13 * smoothBell * tempMul
+                    out.bones[3].angle -= 0.135 * crisp * eTemp
+                    out.bones[4].angle += 0.135 * crisp * eTemp
                 }
 
             case .celebrate:
-                // Graceful celebratory double-nod + joyful ear/tail/claw flourish
-                let sway = sin(prog * .pi * 3.0) * smoothBell
-                out.bones[1].dy -= 0.011 * smoothBell * amp
-                out.bones[1].angle += sway * 0.045 * amp
-                out.bones[2].angle += sway * 0.065 * amp
+                let sway = sin(prog * .pi * 3.0) * crisp
+                out.bones[1].dy -= 0.012 * antPeak * eAmp
+                out.bones[1].angle += sway * 0.048 * eAmp
+                out.bones[2].angle += sway * 0.070 * eAmp
                 if isDog {
-                    out.bones[3].angle += (0.11 + sway * 0.08) * smoothBell * tempMul
-                    out.bones[4].angle += (-0.11 + sway * 0.08) * smoothBell * tempMul
-                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 6.0) * 0.21 * smoothBell * tempMul }
+                    out.bones[3].angle += (0.12 + sway * 0.085) * crisp * eTemp
+                    out.bones[4].angle += (-0.12 + sway * 0.085) * crisp * eTemp
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 6.0) * 0.22 * crisp * eTemp }
                 } else if isRocky {
-                    out.bones[6].angle += (0.12 + sway * 0.11) * smoothBell * tempMul
+                    out.bones[6].angle += (0.14 + sway * 0.12) * crisp * eTemp
+                    out.bones[4].angle -= (0.06 + sway * 0.06) * crisp * eTemp
                 } else if isWhale {
-                    out.bones[3].angle += 0.13 * smoothBell * tempMul
-                    out.bones[7].angle += sway * 0.16 * tempMul
+                    out.bones[3].angle += 0.15 * antPeak * eTemp
+                    out.bones[7].angle += sway * 0.18 * eTemp
                 }
+
+            case .landSettle:
+                // Weighty drop landing cushion + directional ear/hair/hem/tail whip-back settle!
+                let settle = Self.anticipationPeakSettle(prog, antEnd: 0.22, peakAt: 0.48)
+                let whip = sin(prog * .pi * 2.0) * (1.0 - prog)
+                out.bones[0].dy += (isRocky ? 0.004 : 0.009) * crisp * eAmp
+                out.bones[1].dy += (isRocky ? 0.005 : 0.011) * crisp * eAmp
+                out.bones[2].angle += s * 0.058 * whip * eAmp
+                if isDog {
+                    out.bones[3].angle += (s * 0.16 * whip - 0.08 * settle) * eTemp
+                    out.bones[4].angle += (s * 0.16 * whip + 0.08 * settle) * eTemp
+                    if ch == "golden" { out.bones[7].angle += -s * 0.20 * whip * eTemp }
+                } else if isWhale {
+                    out.bones[3].angle += (s * 0.20 * whip + 0.14 * settle) * eTemp
+                    out.bones[7].angle += -s * 0.18 * whip * eTemp
+                } else if isJoi {
+                    out.bones[7].dx += s * 0.015 * whip * eTemp
+                    out.bones[3].angle += s * 0.055 * whip * eTemp
+                    out.bones[4].angle += s * 0.055 * whip * eTemp
+                } else if isRocky {
+                    out.bones[4].angle -= 0.07 * crisp * eTemp
+                    out.bones[6].angle += 0.09 * crisp * eTemp
+                }
+
+            case .focusLeanIn:
+                // Crisp settle-in when AI starts working/reading
+                out.bones[1].dy += 0.005 * crisp * amp
+                out.bones[2].angle += 0.038 * s * crisp * amp
+                if isDog { out.bones[3].angle += 0.09 * crisp * tempMul; out.bones[4].angle -= 0.09 * crisp * tempMul }
+                else if isWhale { out.bones[3].angle += 0.11 * crisp * tempMul }
+                else if isRocky { out.bones[6].angle += 0.08 * crisp * tempMul }
+
+            case .expectantPerk:
+                // Curious head-cock overshoot when waiting for user approval
+                out.bones[2].angle += 0.105 * antPeak * amp
+                if isDog { out.bones[3].angle += 0.14 * antPeak * tempMul; out.bones[4].angle -= 0.05 * crisp * tempMul }
+                else if isWhale { out.bones[3].angle += 0.13 * antPeak * tempMul }
+                else if isRocky { out.bones[6].angle += 0.14 * antPeak * tempMul }
+
+            case .triumphRebound:
+                // Buoyant completion rebound after working/reading -> happy
+                out.bones[1].dy -= 0.011 * antPeak * amp
+                out.bones[2].angle += 0.068 * s * antPeak * amp
+                if isDog {
+                    out.bones[3].angle += 0.15 * antPeak * tempMul
+                    out.bones[4].angle -= 0.15 * antPeak * tempMul
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.21 * crisp * tempMul }
+                } else if isWhale {
+                    out.bones[3].angle += 0.16 * antPeak * tempMul
+                    out.bones[7].angle += 0.15 * antPeak * tempMul
+                } else if isRocky {
+                    out.bones[6].angle += 0.17 * antPeak * tempMul
+                    out.bones[4].angle -= 0.07 * crisp * tempMul
+                }
+
+            case .concernRecoil:
+                // Crisp recoil -> damped sympathetic head-shake & soft ear droop on error
+                let shake = sin(prog * .pi * 3.0) * crisp
+                out.bones[1].dy += 0.007 * crisp * amp
+                out.bones[2].angle += shake * 0.072 * amp
+                if isDog { out.bones[3].angle -= 0.13 * crisp * tempMul; out.bones[4].angle += 0.13 * crisp * tempMul }
+                else if isWhale { out.bones[3].angle -= 0.15 * crisp * tempMul }
 
             case .idleLook:
                 // Slow, contemplative look to one side, brief gentle pause, return gracefully

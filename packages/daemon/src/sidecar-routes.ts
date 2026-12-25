@@ -59,6 +59,7 @@ export interface SidecarRouteContext {
   scheduleBroadcastDiff: () => void;
   broadcastStage: () => void;
   onPetPlayEvent?: (kind: string, humorPct?: number) => void;
+  onCustomPetDeleted?: (character: string) => void;
   pickPetChatQuip?: () => string;
   setClientWorkspaces: (uris: string[]) => void;
   close: () => Promise<void>;

@@ -1,13 +1,12 @@
-import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n';
 import { parseCustomPetSlug, type DesktopPetCharacter, type MarketSnapshot, type OasisConfig, type OasisPaths, type OasisPetQuips } from '@agy-oasis/protocol';
 import type { SettingsStore } from '@agy-oasis/store';
 import type { FocusChronometer, TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import {
-  CANCEL_STOP_RE, PetActionEventSchema, STATUS_LABELS, buildPetChimeNotes, buildPetFoleyNotes, buildPetSatellites,
-  canPlayPetAudio, formatTopMarketDelta, mapActionToBondKind, mapPlayEventToBondKind, parsePetConfigActionPatch,
-  pickLiveSession, readRoundedMetrics, resolveAccentHex, resolveDesktopPetMood, touchMap, touchSet,
-  type DesktopPetMood, type ExternalWorkerLike, type PetFoleyKind,
+  PetActionEventSchema, STATUS_LABELS, buildPetChimeNotes, buildPetFoleyNotes, buildPetSatellites,
+  canPlayPetAudio, formatPetMindExtra, formatTopMarketDelta, isDoneStopEnvelope, mapActionToBondKind, mapPlayEventToBondKind,
+  parsePetConfigActionPatch, pickLiveSession, readRoundedMetrics, resolveAccentHex, resolveDesktopPetMood,
+  resolvePetLocaleAndVisibility, touchMap, touchSet, type DesktopPetMood, type ExternalWorkerLike, type PetFoleyKind,
 } from './desktop-pet-helpers.js';
 import type { HookIngestEvent, HookReceiver, LiveSessionTrack } from './hook-receiver.js';
 import { loadCustomPetQuips } from './pet-assets.js';
@@ -46,6 +45,8 @@ export interface DesktopPetSync {
   tickAmbient: () => void;
   resetAndResync: () => void;
   onHookEvent: (record: HookIngestEvent | null | undefined) => void;
+  recordTypingCadence: (keystrokes: number) => void;
+  pruneBondCharacter: (character: string) => void;
   handleAction: (msg: Record<string, unknown>) => void;
   recordPlayEvent: (kind: string, humorPct?: number) => PetBondSummary;
   pickChatQuip: () => string;
@@ -60,6 +61,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   let closed = false, flushInFlight = false, flushDirty = false, flushSeq = 0, respawnRetries = 0;
   let timer: ReturnType<typeof setTimeout> | null = null, resyncTimer: ReturnType<typeof setTimeout> | null = null;
   let lastSentKey: string | null = null, pendingOverride: LiveSessionTrack | null | undefined, lastFoleyAt = 0;
+  let suppressDanceActionUntil = 0, lastTypingCadenceAt = 0, lastToolBurstAt = 0;
   const lastMoodByConv = new Map<string, DesktopPetMood>(), lastToolByConv = new Map<string, string>();
   const doneEmittedForConv = new Set<string>(), mind = new PetMind(), bond = new PetBondLedger({ storage: deps.db }), gitBranch = new GitBranchCache();
 
@@ -81,19 +83,13 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     const res = bond.record(char, kind);
     deps.onBondChanged?.();
     if (!res.leveledUp) return false;
-    if (emitLevelUp) sendMindEvent(visible, mind.onBondUp(char, isZh, res.level, bond.getHumorPct()));
+    if (emitLevelUp) { suppressDanceActionUntil = Date.now() + 1800; sendMindEvent(visible, mind.onBondUp(char, isZh, res.level, bond.getHumorPct(), customQuipsFor(char))); }
     schedule('coalesced');
     return true;
   };
 
-  const resolveLocaleAndVisible = (cfg: OasisConfig) => {
-    const pet = cfg.desktopPet, mirrored = deps.audioBridge.isScreenMirrored();
-    const visible = pet.enabled && !(pet.autoHideOnMirror && mirrored), host = deps.getHostAppearance?.() ?? null;
-    const locale = resolveEffectiveLocale(cfg.locale.locale, host?.lang || 'en');
-    const isZh = locale === 'zh-CN' || locale === 'zh-TW';
-    const localizeQuip = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
-    return { pet, mirrored, visible, host, locale, isZh, localizeQuip };
-  };
+  const resolveLocaleAndVisible = (cfg: OasisConfig) =>
+    resolvePetLocaleAndVisibility(cfg, deps.audioBridge.isScreenMirrored(), deps.getHostAppearance?.() ?? null);
 
   const playMicroFoley = (cfg: OasisConfig, mirrored: boolean, foley?: PetFoleyKind): void => {
     if (!foley || !canPlayPetAudio(cfg, mirrored, true)) return;
@@ -103,18 +99,11 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     deps.audioBridge.playNotes(buildPetFoleyNotes(cfg.desktopPet.character, foley, cfg.sensory.volume), Math.min(0.42, cfg.sensory.volume * 0.6), { allowWhenAudioDisabled: true });
   };
 
-  const mindExtra = (ev: PetMindEventOut | null): Record<string, unknown> => !ev ? {} : {
-    ...(ev.passive ? { passive: true } : {}), ...(ev.urgent ? { urgent: true } : {}),
-    ...(typeof ev.taskDurationSec === 'number' ? { taskDurationSec: ev.taskDurationSec } : {}),
-    ...(ev.cameo ? { cameo: ev.cameo } : {}), ...(ev.challenge ? { challenge: ev.challenge } : {}),
-    ...(ev.hop ? { hop: true } : {}), ...(typeof ev.cadence === 'number' ? { cadence: ev.cadence } : {}),
-  };
-
   const sendMindEvent = (visible: boolean, ev: PetMindEventOut | null, extra?: Record<string, unknown>): void => {
     if (!ev || !visible || !deps.audioBridge.isAvailable()) return;
     const cfg = deps.settings.getConfig(), { localizeQuip } = resolveLocaleAndVisible(cfg);
     playMicroFoley(cfg, deps.audioBridge.isScreenMirrored(), ev.foley);
-    void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: localizeQuip(ev.quip), durationMs: ev.durationMs, ...mindExtra(ev), ...extra }).catch(() => {});
+    void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: localizeQuip(ev.quip), durationMs: ev.durationMs, ...formatPetMindExtra(ev), ...extra }).catch(() => {});
   };
 
   const buildPayload = (overrideSession?: LiveSessionTrack | null) => {
@@ -200,7 +189,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       if (closed || !deps.audioBridge.isAvailable() || !isChildRunning()) return;
       const cfg = deps.settings.getConfig();
       const { pet, visible, isZh, locale } = resolveLocaleAndVisible(cfg);
-      if (!visible || !pet.showSpeechBubble) return;
+      if (!visible) return;
       const liveSessions = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
       const activeSession = pickLiveSession(liveSessions, deps.aggregator);
       const mood = resolveDesktopPetMood(activeSession?.orbMode, activeSession?.updatedAt);
@@ -217,8 +206,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         humorPct: bond.getHumorPct(), marketRegime: mktInfo?.regime ?? null, marketBigMoveKey: mktInfo?.bigMoveKey ?? null,
         context: buildQuipContext(cfg, locale, tps), customQuips: customQuipsFor(pet.character),
       });
-      if (ev?.category === 'focusMilestone') awardBond(pet.character, 'focusMilestone', visible, isZh, false);
-      sendMindEvent(visible, ev);
+      if (ev?.category === 'focusMilestone') awardBond(pet.character, 'focusMilestone', visible, isZh, pet.showSpeechBubble);
+      if (pet.showSpeechBubble) sendMindEvent(visible, ev);
     },
 
     resetAndResync(): void {
@@ -228,10 +217,20 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       if (respawnRetries >= MAX_RESPAWN_RETRIES) return;
       const delayMs = 500 * (2 ** respawnRetries);
       respawnRetries += 1;
+      if (respawnRetries >= MAX_RESPAWN_RETRIES) lastRespawnResetAt = Date.now();
       if (resyncTimer !== null) clearTimeout(resyncTimer);
       resyncTimer = setTimeout(() => { resyncTimer = null; if (!closed && deps.settings.getConfig().desktopPet.enabled) flush(); }, delayMs);
       resyncTimer.unref?.();
     },
+
+    recordTypingCadence(keystrokes: number): void {
+      if (closed || !deps.audioBridge.isAvailable() || !isChildRunning()) return;
+      const now = Date.now(), cfg = deps.settings.getConfig(), { pet, visible } = resolveLocaleAndVisible(cfg);
+      if (now - lastTypingCadenceAt < 280 || !visible || cfg.scene === 'zen' || pet.temperament === 'quiet') return;
+      lastTypingCadenceAt = now;
+      void deps.audioBridge.sendPetEvent({ kind: 'cadence', cadence: Math.max(1, Math.min(12, Math.round(keystrokes))), durationMs: 650 }).catch(() => {});
+    },
+    pruneBondCharacter(character: string): void { bond.pruneCharacter(character); },
 
     onHookEvent(record): void {
       if (closed || !record) return;
@@ -244,9 +243,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const { pet, visible, isZh, locale, localizeQuip } = resolveLocaleAndVisible(cfg);
       if (envelope.hookEventName !== 'Stop') doneEmittedForConv.delete(convId);
       const rawTool = (envelope.toolCall?.name ?? envelope.toolName ?? session.lastToolName ?? '').trim();
-      const termReason = String((envelope as { terminationReason?: unknown; reason?: unknown }).terminationReason ?? (envelope as { reason?: unknown }).reason ?? '');
-      const canceledStop = Boolean(termReason && CANCEL_STOP_RE.test(termReason));
-      const isDoneStop = envelope.hookEventName === 'Stop' && !canceledStop && nextMood !== 'error' && nextMood !== 'waiting' && nextMood !== 'idle' && !doneEmittedForConv.has(convId);
+      const isDoneStop = isDoneStopEnvelope(envelope as Record<string, unknown>, prevMood, nextMood, doneEmittedForConv.has(convId));
       const { tps } = readRoundedMetrics(cfg, session, deps.aggregator);
       const mindEv = mind.onHook({
         character: pet.character, temperament: pet.temperament, isZh, scene: cfg.scene, conversationId: convId,
@@ -263,28 +260,32 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       if (envelope.hookEventName === 'PreToolUse') {
         if (rawTool && rawTool !== (lastToolByConv.get(convId) ?? '')) {
           touchMap(lastToolByConv, convId, rawTool);
-          sendEvent({ kind: 'tool', label: rawTool.slice(0, 48), durationMs: mindEv?.durationMs ?? 2200, ...mindExtra(mindEv), ...(mindEv?.quip ? { quip: mindEv.quip } : {}) });
+          sendEvent({ kind: 'tool', label: rawTool.slice(0, 48), durationMs: mindEv?.durationMs ?? 2200, ...formatPetMindExtra(mindEv), ...(mindEv?.quip ? { quip: mindEv.quip } : {}) });
         } else if (mindEv) sendMindEvent(visible, mindEv);
+        else if (Date.now() - lastToolBurstAt >= 350 && cfg.scene !== 'zen' && pet.temperament !== 'quiet') { lastToolBurstAt = Date.now(); sendEvent({ kind: 'cadence', cadence: 3, durationMs: 650 }); }
         return;
       }
       if (nextMood === 'error' && prevMood !== 'error') {
         const quip = formatPetActionSummary({ kind: 'error', isZh, toolName: rawTool, errorText: session.lastError, sessionTitle });
-        sendEvent({ kind: 'error', label: (session.lastError || 'Error').slice(0, 64), durationMs: Math.max(3600, mindEv?.durationMs ?? 3600), urgent: true, conversationId: convId, ...mindExtra(mindEv), quip }, mindEv?.foley ?? 'error');
+        sendEvent({ kind: 'error', label: (session.lastError || 'Error').slice(0, 64), durationMs: Math.max(3600, mindEv?.durationMs ?? 3600), urgent: true, conversationId: convId, ...formatPetMindExtra(mindEv), quip }, mindEv?.foley ?? 'error');
         return;
       }
       if (nextMood === 'waiting' && prevMood !== 'waiting') {
         const quip = formatPetActionSummary({ kind: 'waiting', isZh, toolName: rawTool, sessionTitle });
-        sendEvent({ kind: 'waiting', durationMs: Math.max(4200, mindEv?.durationMs ?? 4200), urgent: true, conversationId: convId, ...mindExtra(mindEv), quip }, mindEv?.foley ?? 'waiting');
+        sendEvent({ kind: 'waiting', durationMs: Math.max(4200, mindEv?.durationMs ?? 4200), urgent: true, conversationId: convId, ...formatPetMindExtra(mindEv), quip }, mindEv?.foley ?? 'waiting');
         return;
       }
       if ((nextMood === 'happy' && prevMood !== 'happy') || isDoneStop) {
         touchSet(doneEmittedForConv, convId); lastToolByConv.delete(convId);
-        awardBond(pet.character, mindEv?.category === 'streak' ? 'streak' : mindEv?.category === 'errorRecovery' ? 'errorRecovery' : 'taskDone', visible, isZh, false);
-        const longDone = (mindEv?.taskDurationSec ?? 0) >= 12;
-        const quip = longDone ? formatPetActionSummary({ kind: 'done', isZh, toolName: rawTool, sessionTitle, taskDurationSec: mindEv?.taskDurationSec }) : mindEv?.quip;
-        sendEvent({ kind: mindEv?.kind === 'dance' ? 'dance' : 'done', durationMs: longDone ? 4200 : (mindEv?.durationMs ?? 2600), conversationId: convId, ...(longDone ? { urgent: true } : {}), ...mindExtra(mindEv), ...(quip ? { quip } : {}) }, mindEv?.foley);
+        if (awardBond(pet.character, mindEv?.category === 'streak' ? 'streak' : mindEv?.category === 'errorRecovery' ? 'errorRecovery' : 'taskDone', visible, isZh, true)) return;
+        const durSec = mindEv?.taskDurationSec ?? 0, longDone = durSec >= 20;
+        const preserveSpecial = mindEv?.category === 'streak' || mindEv?.category === 'errorRecovery' || Boolean(mindEv?.cameo);
+        const quip = longDone && !preserveSpecial ? formatPetActionSummary({ kind: 'done', isZh, toolName: rawTool, sessionTitle, taskDurationSec: durSec }) : mindEv?.quip;
+        const evKind = (mindEv?.kind === 'dance' || (durSec >= 120 && cfg.scene !== 'zen')) ? 'dance' : 'done';
+        sendEvent({ kind: evKind, durationMs: longDone ? 4200 : (mindEv?.durationMs ?? 2600), conversationId: convId, ...(longDone ? { urgent: true } : {}), ...formatPetMindExtra(mindEv), ...(quip ? { quip } : {}) }, mindEv?.foley);
         return;
       }
+      if (mindEv?.category === 'errorRecovery') awardBond(pet.character, 'errorRecovery', visible, isZh, true);
       if (mindEv) sendMindEvent(visible, mindEv);
     },
 
@@ -303,7 +304,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         if (canPlayPetAudio(cfg, mirrored, false)) {
           deps.audioBridge.playNotes(buildPetChimeNotes(pet.character, d.motif ?? 'poke', Boolean(d.combo), cfg.sensory.volume, { streak: d.streak, zone: d.zone }), Math.min(0.45, cfg.sensory.volume), { allowWhenAudioDisabled: true });
         }
-        const leveledUp = awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, !d.chimeOnly);
+        if (d.chimeOnly && d.motif === 'dance' && Date.now() < suppressDanceActionUntil) return;
+        const leveledUp = awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, true);
         if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone, bond.getHumorPct(), customQuipsFor(pet.character)));
       }
     },
@@ -315,7 +317,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       if (typeof humorPct === 'number') bond.setHumorPct(humorPct);
       else if (kind === 'trick' && pet.character === 'tars') bond.stepHumorPct(1);
       const bk = mapPlayEventToBondKind(kind);
-      if (bk) awardBond(pet.character, bk, visible, isZh, false);
+      if (bk) awardBond(pet.character, bk, visible, isZh, true);
       return bond.getSummary(pet.character);
     },
 

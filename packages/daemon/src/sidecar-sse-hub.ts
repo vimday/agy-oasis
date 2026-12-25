@@ -154,7 +154,7 @@ export class SidecarSseHub {
   private writeSafe(client: ServerResponse, chunk: string): void {
     if (client.writableEnded || client.destroyed || client.writableLength > MAX_BACKPRESSURE_BYTES) {
       if (client.writableLength > MAX_BACKPRESSURE_BYTES) {
-        this.onDiagnostic?.('warn', 'SSE_BACKPRESSURE_DROP', 'Dropped lagging SSE client exceeding 1 MiB buffer');
+        this.onDiagnostic?.('warn', 'SSE_BACKPRESSURE_DROP', 'Dropped lagging SSE client exceeding 256 KiB buffer');
       }
       this.dropClient(client);
       return;

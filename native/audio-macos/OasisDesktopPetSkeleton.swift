@@ -129,6 +129,20 @@ private struct Affine2D {
 enum PetSkeletonAnatomy {
     static func restBones(character: String, poseKey: String, isDragging: Bool) -> [PetBoneRest] {
         let isDesk = (poseKey == "working" || poseKey == "working_b") && (character == "pup" || character == "golden")
+        let isDuo = (poseKey == "duo") && (character == "pup" || character == "golden")
+        if isDuo {
+            // Safe side-by-side duo pose: gentle unified torso sway, zero single-center ear stretching!
+            return [
+                PetBoneRest(parent: -1, pivot: .init(0.50, 0.84), center: .init(0.50, 0.72), radius: .init(0.36, 0.22), strength: 0.42, pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.50, 0.62), center: .init(0.50, 0.48), radius: .init(0.36, 0.24), strength: 0.56, pinRelax: 0),
+                PetBoneRest(parent: 1,  pivot: .init(0.50, 0.46), center: .init(0.50, 0.34), radius: .init(0.28, 0.18), strength: 0.0,  pinRelax: 0),
+                PetBoneRest(parent: 2,  pivot: .init(0.30, 0.22), center: .init(0.30, 0.22), radius: .init(0.10, 0.10), strength: 0.0,  pinRelax: 0),
+                PetBoneRest(parent: 2,  pivot: .init(0.70, 0.22), center: .init(0.70, 0.22), radius: .init(0.10, 0.10), strength: 0.0,  pinRelax: 0),
+                PetBoneRest(parent: 1,  pivot: .init(0.30, 0.55), center: .init(0.30, 0.55), radius: .init(0.10, 0.10), strength: 0.0,  pinRelax: 0),
+                PetBoneRest(parent: 1,  pivot: .init(0.70, 0.55), center: .init(0.70, 0.55), radius: .init(0.10, 0.10), strength: 0.0,  pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.50, 0.80), center: .init(0.50, 0.86), radius: .init(0.30, 0.12), strength: isDragging ? 0.72 : 0.0, pinRelax: isDragging ? 1.0 : 0),
+            ]
+        }
         switch character {
         case "pup":
             if isDesk {
@@ -206,7 +220,7 @@ enum PetSkeletonAnatomy {
                 // Carapace uses spine(1); head(2) stays 0 so rocky stone stays rigid (never rubbery!)
                 PetBoneRest(parent: 1,  pivot: .init(0.498, 0.408), center: .init(0.495, 0.405), radius: .init(0.12, 0.10), strength: 0.0,  pinRelax: 0),
                 PetBoneRest(parent: 0,  pivot: .init(0.440, 0.270), center: .init(0.430, 0.240), radius: .init(0.075, 0.070), strength: isHero ? 0.55 : 0.35, pinRelax: 0),
-                PetBoneRest(parent: 0,  pivot: .init(0.320, 0.540), center: .init(0.140, 0.560), radius: .init(0.12, 0.08), strength: isDragging ? 0.85 : 0.0, pinRelax: isDragging ? 1.0 : 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.320, 0.540), center: .init(0.140, 0.560), radius: .init(0.095, 0.075), strength: isDragging ? 0.85 : (isHero ? 0.50 : 0.32), pinRelax: isDragging ? 1.0 : 0.45),
                 PetBoneRest(parent: 0,  pivot: .init(0.380, 0.580), center: .init(0.310, 0.820), radius: .init(0.11, 0.14), strength: isDragging ? 0.88 : 0.0, pinRelax: isDragging ? 1.0 : 0),
                 // Isolated front-right waving claw tip (strictly outside planted rear-right leg!)
                 PetBoneRest(parent: 0,  pivot: .init(0.805, 0.525), center: .init(0.888, 0.455), radius: .init(0.090, 0.112), strength: isHero ? 1.00 : 0.65, pinRelax: 0.85),
@@ -277,6 +291,18 @@ final class PetSkeletonRigState {
             dy.snap(to: 0)
         }
 
+        mutating func impulse(dAngle: Float = 0, dX: Float = 0, dY: Float = 0) {
+            if dAngle.isFinite && abs(dAngle) > 0.0001 { angle.impulse(dAngle) }
+            if dX.isFinite && abs(dX) > 0.0001 { dx.impulse(dX) }
+            if dY.isFinite && abs(dY) > 0.0001 { dy.impulse(dY) }
+        }
+
+        mutating func reconfigure(omega: Float, zeta: Float) {
+            angle.omega = omega; angle.zeta = zeta
+            dx.omega = omega; dx.zeta = zeta
+            dy.omega = omega; dy.zeta = zeta
+        }
+
         var isSettled: Bool {
             angle.isSettled && dx.isSettled && dy.isSettled
         }
@@ -287,52 +313,115 @@ final class PetSkeletonRigState {
     }
 
     private var bones: [BoneSprings]
+    private var prevAngleVel: [Float] = Array(repeating: 0, count: 8)
+    private var currentRest: [PetBoneRest] = []
+    private var restBlending = false
+    private var configuredChar = ""
     private var strengthSpring = Spring1D.smooth(duration: 0.35, initial: 0)
     private var dragSpring = Spring1D.smooth(duration: 0.24, initial: 0)
     private var pivotVSpring = Spring1D.smooth(duration: 0.24, initial: 0.95)
     private(set) var lastUniforms: PetSkeletonUniforms = .neutral
 
+    private static func springProfile(for character: String) -> [(Float, Float)] {
+        switch character {
+        case "golden": // Warm velvet-floppy ears & rich wagging tail
+            return [(9.0, 0.82), (10.0, 0.78), (10.8, 0.74), (10.5, 0.48), (10.2, 0.50), (11.5, 0.66), (11.5, 0.66), (11.8, 0.50)]
+        case "whale":  // Buoyant body + crisp 2-3 cycle springy ahoge + fluid tail
+            return [(9.2, 0.80), (10.4, 0.76), (11.5, 0.72), (16.5, 0.42), (9.8, 0.56), (12.0, 0.64), (12.0, 0.62), (10.2, 0.52)]
+        case "rocky":  // Heavy volcanic basalt carapace + snappy hydraulic claws
+            return [(8.5, 0.88), (9.2, 0.86), (11.0, 0.78), (13.0, 0.72), (15.5, 0.68), (15.0, 0.70), (15.5, 0.68), (12.0, 0.74)]
+        case "joi":    // Dignified cinematic poise + silky bob tips & wool coat hem
+            return [(7.8, 0.88), (8.6, 0.86), (9.6, 0.82), (11.2, 0.64), (11.0, 0.64), (11.5, 0.78), (11.5, 0.78), (8.2, 0.62)]
+        case "tars":
+            return [(11.5, 0.86), (11.5, 0.86), (12.0, 0.84), (13.0, 0.82), (13.0, 0.82), (13.0, 0.82), (13.0, 0.82), (12.0, 0.80)]
+        default:       // Pup: fluffy, light, perky bouncing ears
+            return [(10.0, 0.80), (11.2, 0.75), (12.8, 0.70), (14.5, 0.54), (13.8, 0.56), (13.0, 0.64), (13.0, 0.64), (12.5, 0.52)]
+        }
+    }
+
     init() {
-        // Graded natural frequencies: torso heavy/slow -> head graceful -> ears/tail lively follow-through!
-        bones = [
-            BoneSprings(omega: 9.5,  zeta: 0.82), // 0: pelvis
-            BoneSprings(omega: 10.5, zeta: 0.78), // 1: spine
-            BoneSprings(omega: 11.5, zeta: 0.74), // 2: head
-            BoneSprings(omega: 13.5, zeta: 0.58), // 3: earL / hairL (organic follow-through)
-            BoneSprings(omega: 13.0, zeta: 0.58), // 4: earR / hairR
-            BoneSprings(omega: 12.5, zeta: 0.66), // 5: armL
-            BoneSprings(omega: 12.5, zeta: 0.64), // 6: armR / clawR
-            BoneSprings(omega: 11.0, zeta: 0.56), // 7: tail / hem / legsDangle
-        ]
+        bones = Self.springProfile(for: "pup").map { BoneSprings(omega: $0.0, zeta: $0.1) }
     }
 
     func reset() {
-        for i in 0..<bones.count { bones[i].snapNeutral() }
+        for i in 0..<bones.count { bones[i].snapNeutral(); prevAngleVel[i] = 0 }
+        currentRest.removeAll()
+        restBlending = false
+        configuredChar = ""
         strengthSpring.snap(to: 0)
         dragSpring.snap(to: 0)
         pivotVSpring.snap(to: 0.95)
         lastUniforms = .neutral
     }
 
+    func impulseBone(_ slot: PetBoneSlot, dAngle: Float = 0, dX: Float = 0, dY: Float = 0) {
+        let idx = slot.rawValue
+        guard idx >= 0 && idx < bones.count else { return }
+        bones[idx].impulse(dAngle: dAngle, dX: dX, dY: dY)
+    }
+
     func isSettling() -> Bool {
-        if !strengthSpring.isSettled || !dragSpring.isSettled || !pivotVSpring.isSettled { return true }
+        if restBlending || !strengthSpring.isSettled || !dragSpring.isSettled || !pivotVSpring.isSettled { return true }
         for b in bones {
             if !b.isSettled { return true }
         }
         return false
     }
 
-    /// Steps all 8 bone springs analytically and solves 2D hierarchical FK into the 400-byte GPU struct.
+    private func blendRest(toward target: [PetBoneRest], fdt: Float) -> [PetBoneRest] {
+        guard currentRest.count == target.count else {
+            currentRest = target
+            restBlending = false
+            return currentRest
+        }
+        let alpha = 1.0 - exp(-fdt * 18.0)
+        var stillDiff = false
+        for i in 0..<target.count {
+            let a = currentRest[i], b = target[i]
+            let dp = simd_length(b.pivot - a.pivot)
+            let dc = simd_length(b.center - a.center)
+            let dr = simd_length(b.radius - a.radius)
+            let ds = abs(b.strength - a.strength)
+            let dpin = abs(b.pinRelax - a.pinRelax)
+            if max(max(dp, dc), max(dr, max(ds, dpin))) < 0.0006 {
+                currentRest[i] = b
+            } else {
+                stillDiff = true
+                currentRest[i] = PetBoneRest(
+                    parent: b.parent,
+                    pivot: a.pivot + (b.pivot - a.pivot) * alpha,
+                    center: a.center + (b.center - a.center) * alpha,
+                    radius: a.radius + (b.radius - a.radius) * alpha,
+                    strength: a.strength + (b.strength - a.strength) * alpha,
+                    pinRelax: a.pinRelax + (b.pinRelax - a.pinRelax) * alpha
+                )
+            }
+        }
+        restBlending = stillDiff
+        return currentRest
+    }
+
+    /// Steps all 8 bone springs analytically with parent-velocity inertial coupling & smooth rest blending.
     @discardableResult
     func step(
         dt: Double,
         character: String,
         poseKey: String,
         targets: PetSkeletonTargets,
-        isDragging: Bool
+        isDragging: Bool,
+        panelAccelX: Float = 0
     ) -> PetSkeletonUniforms {
         let fdt = Float(max(0.001, min(0.05, dt)))
-        let rest = PetSkeletonAnatomy.restBones(character: character, poseKey: poseKey, isDragging: isDragging)
+        if configuredChar != character {
+            configuredChar = character
+            let prof = Self.springProfile(for: character)
+            for i in 0..<min(bones.count, prof.count) {
+                bones[i].reconfigure(omega: prof[i].0, zeta: prof[i].1)
+            }
+            currentRest.removeAll()
+        }
+        let targetRest = PetSkeletonAnatomy.restBones(character: character, poseKey: poseKey, isDragging: isDragging)
+        let rest = blendRest(toward: targetRest, fdt: fdt)
 
         strengthSpring.target = max(0, min(1, targets.rigStrength.isFinite ? targets.rigStrength : 0))
         dragSpring.target = max(0, min(1, targets.dragFactor.isFinite ? targets.dragFactor : 0))
@@ -341,13 +430,30 @@ final class PetSkeletonRigState {
         dragSpring.step(dt: fdt)
         pivotVSpring.step(dt: fdt)
 
+        let kEarInert: Float = character == "whale" ? 0.32 : (character == "golden" ? 0.28 : (character == "joi" ? 0.14 : (character == "rocky" ? 0.0 : 0.22)))
+        let kTailInert: Float = character == "rocky" ? 0.0 : (character == "joi" ? 0.18 : 0.26)
+        let clampedPanelAcc = max(-14.0, min(14.0, panelAccelX.isFinite ? panelAccelX : 0))
+
         var world: [Affine2D] = Array(repeating: .identity, count: 8)
         var out = PetSkeletonUniforms.neutral
         out.header = SIMD4<Float>(8.0, strengthSpring.value, dragSpring.value, pivotVSpring.value)
 
         for i in 0..<8 {
+            // Parent-to-child inertial acceleration kick (Live2D/Spine secondary pendulum lag; dead-zoned for 0% settle!)
+            if i == 3 || i == 4 {
+                let headAcc = max(-22.0, min(22.0, (bones[2].angle.velocity - prevAngleVel[2]) / fdt))
+                let kick = (abs(headAcc) > 0.08 ? -headAcc * kEarInert * fdt : 0) + (abs(clampedPanelAcc) > 0.2 ? clampedPanelAcc * 0.035 * kEarInert * fdt : 0)
+                if abs(kick) > 0.0004 { bones[i].angle.impulse(kick) }
+            } else if i == 7 {
+                let pelvAcc = max(-22.0, min(22.0, (bones[0].angle.velocity - prevAngleVel[0]) / fdt))
+                let kick = (abs(pelvAcc) > 0.08 ? -pelvAcc * kTailInert * fdt : 0) - (abs(clampedPanelAcc) > 0.2 ? clampedPanelAcc * 0.045 * kTailInert * fdt : 0)
+                if abs(kick) > 0.0004 { bones[i].angle.impulse(kick) }
+            }
+
             let tgt = i < targets.bones.count ? targets.bones[i] : .zero
+            let prevV = bones[i].angle.velocity
             bones[i].step(target: tgt, dt: fdt)
+            prevAngleVel[i] = prevV
             let p = bones[i].pose
             let r = rest[i]
             let local = Affine2D.local(pivot: r.pivot, angle: p.angle, dx: p.dx, dy: p.dy)

@@ -107,6 +107,13 @@ export function buildPetChimeNotes(
         [clampMidi(root + 7 + lift), Math.max(18, vel - 12), 48, 220],
       ];
     }
+    if (zone === 'tailTug') {
+      return [
+        [clampMidi(root + 4 + lift), Math.max(20, vel - 8), 0, 115],
+        [clampMidi(root + 9 + lift), Math.max(20, vel - 10), 42, 165],
+        [clampMidi(root + 12 + lift), Math.max(18, vel - 12), 86, 220],
+      ];
+    }
     if (zone === 'plushSqueeze') {
       return [
         [clampMidi(root + lift), Math.max(20, vel - 8), 0, 150],

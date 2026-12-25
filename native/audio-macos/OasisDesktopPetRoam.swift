@@ -257,13 +257,14 @@ extension OasisDesktopPetPanel {
         let now = CFAbsoluteTimeGetCurrent()
         let curMood = effectiveMoodNow(now)
         let urgentStepOut = curMood == "waiting" || curMood == "error" || now < edgeAutoStepOutUntil
-        let wantFull = isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil
+        let wantFull = isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil || now < edgePeekLeaveGraceUntil
         let wantShyHalf = !wantFull && isProximityTracked && proximityWeight > 0.45 && curMood != "sleep" && !isAutoSleeping
         edgePeekSpring.target = wantFull ? 1.0 : (wantShyHalf ? 0.42 : 0.0)
         guard !edgePeekSpring.isSettled else { return }
         edgePeekSpring.step(dt: Float(dt))
         let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
-        let tuckShift = metrics.charSize * 0.56 * CGFloat(1.0 - edgePeekSpring.value)
+        let visW = canvas?.visibleCharacterWidth ?? metrics.charSize
+        let tuckShift = max(metrics.charSize * 0.38, min(metrics.charSize * 0.56, visW * 0.62)) * CGFloat(1.0 - edgePeekSpring.value)
         let x = edgeTuckBaseOrigin.x + CGFloat(edgeTuckSide) * tuckShift
         panel.setFrameOrigin(CGPoint(x: round(x * 2.0) * 0.5, y: edgeTuckBaseOrigin.y))
     }

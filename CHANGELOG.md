@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.7.0 (2026-12-25)
+
+## English
+
+### Full-Stack Engineering Hardening, Pixel-Exact Click-Through & 120fps Dynamic Companion Motion Upgrade
+- **Visual Fidelity & Pixel-Exact Silhouette Click-Through (`OasisDesktopPetHitMask.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPet.swift`, `plugin/assets/pet/*`):**
+  - Rebuilt 21 misrendered companion sprites across `golden`, `pup`, `whale`, `rocky`, and `tars` with visual QA verification so every working, reading, waiting, sleep, and error pose matches canonical artwork.
+  - Replaced rectangular panel hit-testing with a cached `128×128` 1px-dilated silhouette alpha mask (`PetAlphaHitMaskCache` with ABA-safe `CacheKey`), exact inverse rigid/tail/atlas UV transform (`PetLiveHitGeometry` including pre-flip Whale tail tip-bend and TARS 4-slab splay forgiveness), rounded-capsule SDF pill hit-test, and dynamic WindowServer `NSPanel.ignoresMouseEvents` toggling (`PetMousePassthroughController`).
+  - Added a transparent hover-to-pill corridor bridge (`isInHoverPillCorridor`) so hovering up to the telemetry pill never vanishes mid-gap while remaining 100% click-through, a ~200ms double-click hold (`isNearVisibleSilhouette`), right-click/Ctrl-click exclusion, stranded pointer recovery, and deterministic `--probe` `hitMaskSelfTest`.
+- **120fps Dynamic Companion Motion Engine & Studio WebUI Parity (`OasisDesktopPetSkeleton.swift`, `OasisDesktopPetRigChoreography.swift`, `OasisDesktopPetMetalRig.swift`, `OasisDesktopPetMetal.swift`, `OasisDesktopPetPhysics.swift`, `OasisDesktopPetInteractions.swift`, `OasisDesktopPetLife.swift`, `OasisDesktopPetRoam.swift`, `pet-micro-play.ts`, `pet-living-fx.ts`, `pet-tricks-studio.ts`, `DesktopPetCard.tsx`, `styles-pet.ts`):**
+  - Added per-character spring physics profiles, parent-to-child acceleration inertial coupling, smooth rest-pose blending, scruff-pickup whip + velocity-scaled landing choreography (`landSettle`, landing puff particles, ear/tail/hem whip-back, TARS hydraulic lock), 3-stage S-curve petting purr-melt (`3.8 → 2.4 Hz`) with 1.35s cozy afterglow, and mood-transition anticipations (`focusLeanIn`, `expectantPerk`, `triumphRebound`, `concernRecoil`).
+  - Upgraded TARS to full 4-slab analytical springs (`PetTarsSlabSpringState`) with stride-locked 2+2 walk, outer-slab humor salute, and 100% Endurance Windmill Flourish; added Whale figure-8 tail heave (`tailHeaveY`), Rocky non-hero claw wave fallback, smooth `rigWeight` morph crossfades, center-face gaze dead-zone with delayed torso follow (`torsoGazeX`), live typing/tool-burst flow resonance across all 6 companions (zero rubber squash on Joi/Rocky/TARS), monotonic 4-tier click escalation (`1 → 2 → 3–4 → 5`), P0 125Hz empty-margin Metal redraw prevention, and silhouette-scaled Edge Peek tuck depth with 220ms leave grace.
+  - Synced Studio WebUI with `0ms` press anticipation, hold-drag tilt + landing squash, directional `wheelUp`/`wheelDown`, full anatomical zone animations (`tailWag`/`clawTap`/`hemSwish`), continuous `--pet-warmth` melt with smooth pointer-leave recovery, TARS wheel daemon sync, and celebratory `Lv.` up pill glow.
+- **Daemon, Store, Host-Bridge & Release Pipeline Hardening (`desktop-pet-sync.ts`, `desktop-pet-helpers.ts`, `pet-bond.ts`, `pet-mind.ts`, `hook-receiver.ts`, `oasis-db.ts`, `sidecar-server.ts`, `sidecar-routes.ts`, `launcher-updater.ts`, `scope-pause.ts`, `cdp-session.ts`, `bump-version.mjs`, `package-release.mjs`, `package-macos.mjs`, `release.yml`):**
+  - Fixed inverted `Stop` hook `isDoneStop` celebration detection (`isDoneStopEnvelope`), enabled bond level-up ceremonies with native `dance` echo suppression, fixed crash-loop respawn window reset, wired typing cadence & custom-pet bond cleanup, protected `PetBondLedger` against clock rollback and transient `SQLITE_BUSY`, added transactional memory rollback in `HookReceiver.ingestBatchLines` and safe `SAVEPOINT` depth tracking in `OasisDb`, hardened CDP/scope-pause/macOS relaunch teardown, and fixed `release.yml` bilingual changelog lookahead, universal macOS `--universal` packaging, `package-lock.json` nested workspace version sync, and platform binary validation.
+
+## 简体中文
+
+### 全栈工程查漏补缺、像素级精准点击穿透与 120fps 桌面伴侣动态交互全面升级
+- **全阵容立绘精修与像素级轮廓点击穿透（`OasisDesktopPetHitMask.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPet.swift`、`plugin/assets/pet/*`）：**
+  - 重绘修复 21 张偏离官方形象的立绘（覆盖小金毛、小白、蓝鲸娘、Rocky 与 TARS 的工作/阅读/等待/休眠/报错姿态），通过自动化视觉质检确保全状态画风一致。
+  - 将桌面伴侣由矩形点击框全面升级为 `128×128` 1px 膨胀缓存透明通道轮廓遮罩（`PetAlphaHitMaskCache` + ABA 安全 `CacheKey`）、精确逆向刚体/摆尾/图集 UV 映射（`PetLiveHitGeometry`，含蓝鲸双层尾弯曲与 TARS 外板展翼宽容度）、圆角胶囊 SDF 气泡命中检测及事件驱动动态 WindowServer `NSPanel.ignoresMouseEvents` 切换（`PetMousePassthroughController`）。
+  - 新增角色头顶到悬浮气泡的 **透明走廊桥接（`isInHoverPillCorridor`）**（保持空白处 100% 穿透的同时防止上移悬停胶囊中途消失）、约 `200ms` 双击缓冲保护（`isNearVisibleSilhouette`）、右键/Ctrl 点击防误判、异常指针状态自愈，以及 `--probe` 确定性 `hitMaskSelfTest` 自检。
+- **120fps 动态伴侣肢体引擎与 Studio 展台全量对齐（`OasisDesktopPetSkeleton.swift`、`OasisDesktopPetRigChoreography.swift`、`OasisDesktopPetMetalRig.swift`、`OasisDesktopPetMetal.swift`、`OasisDesktopPetPhysics.swift`、`OasisDesktopPetInteractions.swift`、`OasisDesktopPetLife.swift`、`OasisDesktopPetRoam.swift`、`pet-micro-play.ts`、`pet-living-fx.ts`、`pet-tricks-studio.ts`、`DesktopPetCard.tsx`、`styles-pet.ts`）：**
+  - 引入按角色分化的物理弹簧阻尼曲线、父子骨骼加速度惯性耦合、静态骨架平滑插值、拎起甩尾与速度感知落地缓冲编排（`landSettle`、落地微尘粒子、耳/尾/衣摆回弹、TARS 液压锁止）、三段式 S 曲线抚摸呼噜融化（`3.8 → 2.4 Hz` + `1.35s` 温暖余韵）与情绪切换预备微动作（`focusLeanIn` / `expectantPerk` / `triumphRebound` / `concernRecoil`）。
+  - 升级 TARS 为全 4 块钛金板解析弹簧系统（`PetTarsSlabSpringState`），支持步幅锁帧 2+2 剪刀步、外板幽默敬礼与 100% 永恒号风车展翼；补齐蓝鲸娘 8 字尾鳍浮沉（`tailHeaveY`）、Rocky 非默认装挥爪回退、`rigWeight` 跨态平滑渐变、面部中心视线死区与滞后躯干跟随（`torsoGazeX`）、全 6 伴侣材质诚实型打字/工具心流共鸣（Joi/Rocky/TARS 零果冻拉伸）、单调 4 阶点击升级（`1 → 2 → 3–4 → 5`）、修复空边缘 125Hz Metal 误重绘风暴，以及按实际可见轮廓宽度缩放的 Edge Peek 探头深度与 220ms 离场缓冲。
+  - 同步升级 Studio 展台：补齐 `0ms` 按压预备形变、按住拖拽倾角与松手落地缓冲、方向感知 `wheelUp`/`wheelDown`、全解剖分区动效（`tailWag`/`clawTap`/`hemSwish`）、连续 `--pet-warmth` 温暖融化与丝滑离场复位、TARS 滚轮同步守护进程，以及升级 `Lv.` 徽章光晕动效。
+- **守护进程、存储、宿主桥接与发布流水线加固（`desktop-pet-sync.ts`、`desktop-pet-helpers.ts`、`pet-bond.ts`、`pet-mind.ts`、`hook-receiver.ts`、`oasis-db.ts`、`sidecar-server.ts`、`sidecar-routes.ts`、`launcher-updater.ts`、`scope-pause.ts`、`cdp-session.ts`、`bump-version.mjs`、`package-release.mjs`、`package-macos.mjs`、`release.yml`）：**
+  - 修复 `Stop` Hook `isDoneStop` 判断倒置导致任务完成庆祝与亲密度升级漏触发的问题（`isDoneStopEnvelope`），开启亲密度升级仪式并消除原生 `dance` 反向双倍加分，修复伴侣崩溃重拉计数重置、打字心流桥接与删除自定义伴侣时清理亲密度记录；加固 `PetBondLedger` 防时钟回拨与 `SQLITE_BUSY` 自动重试，为 `HookReceiver.ingestBatchLines` 补齐数据库事务回滚时的内存快照恢复，修复 `OasisDb` 嵌套 `SAVEPOINT` 深度计数、CDP/ScopePause/macOS 重启清理链路，并修复 `release.yml` 中英双语 Release Notes 截取正则、macOS `--universal` 通用二进制打包校验、`package-lock.json` 嵌套依赖版本同步与发布包平台二进制校验。
+
+---
+
 ## 2.6.0 (2026-12-25)
 
 ## English

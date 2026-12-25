@@ -1,3 +1,4 @@
+import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n';
 import { z } from 'zod';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
@@ -156,7 +157,9 @@ export function mapActionToBondKind(motif?: PetChimeMotif, zone?: PetClickZone):
   if (motif === 'trick') return 'trick';
   if (motif === 'dance') return 'dance';
   if (motif === 'scroll' || motif === 'scrollUp' || motif === 'scrollDown') return 'scroll';
-  if (zone === 'head' || zone === 'noseBoop' || zone === 'earFlick' || zone === 'ahoge' || zone === 'squeeze') return 'headPat';
+  if (motif === 'squeeze' || zone === 'squeeze') return 'rub';
+  if (motif === 'recover') return 'poke';
+  if (zone === 'head' || zone === 'noseBoop' || zone === 'earFlick' || zone === 'ahoge') return 'headPat';
   if (zone === 'belly' || zone === 'tailTug' || zone === 'plushSqueeze') return 'bellyTickle';
   return 'poke';
 }
@@ -166,6 +169,41 @@ export function mapPlayEventToBondKind(kind: string): PetBondEventKind | null {
     poke: 'poke', treat: 'treat', spin: 'spin', stroll: 'stroll', chase: 'chase', trick: 'trick', dance: 'dance', chat: 'poke',
   };
   return m[kind] ?? null;
+}
+
+export function formatPetMindExtra(ev: {
+  passive?: boolean; urgent?: boolean; taskDurationSec?: number;
+  cameo?: string; challenge?: string; hop?: boolean; cadence?: number;
+} | null): Record<string, unknown> {
+  if (!ev) return {};
+  return {
+    ...(ev.passive ? { passive: true } : {}), ...(ev.urgent ? { urgent: true } : {}),
+    ...(typeof ev.taskDurationSec === 'number' ? { taskDurationSec: ev.taskDurationSec } : {}),
+    ...(ev.cameo ? { cameo: ev.cameo } : {}), ...(ev.challenge ? { challenge: ev.challenge } : {}),
+    ...(ev.hop ? { hop: true } : {}), ...(typeof ev.cadence === 'number' ? { cadence: ev.cadence } : {}),
+  };
+}
+
+export function resolvePetLocaleAndVisibility<H extends { lang?: string } | null>(cfg: OasisConfig, mirrored: boolean, host: H) {
+  const pet = cfg.desktopPet;
+  const visible = pet.enabled && !(pet.autoHideOnMirror && mirrored);
+  const locale = resolveEffectiveLocale(cfg.locale.locale, host?.lang || 'en');
+  const isZh = locale === 'zh-CN' || locale === 'zh-TW';
+  const localizeQuip = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
+  return { pet, mirrored, visible, host, locale, isZh, localizeQuip };
+}
+
+export function isDoneStopEnvelope(
+  envelope: { hookEventName?: string; continuationActive?: unknown; terminationReason?: unknown; reason?: unknown },
+  prevMood: DesktopPetMood,
+  nextMood: DesktopPetMood,
+  alreadyEmitted: boolean,
+): boolean {
+  if (envelope.hookEventName !== 'Stop' || alreadyEmitted) return false;
+  const termReason = String(envelope.terminationReason ?? envelope.reason ?? '');
+  if (termReason && CANCEL_STOP_RE.test(termReason)) return false;
+  if (Boolean(envelope.continuationActive)) return false;
+  return prevMood !== 'idle' && nextMood !== 'error' && nextMood !== 'waiting';
 }
 
 export function parsePetConfigActionPatch(d: z.infer<typeof PetActionEventSchema>): Record<string, unknown> | null {

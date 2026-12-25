@@ -48,8 +48,19 @@ export function isSafeBundlePath(relPath) {
   );
 }
 
+const VALID_PLATFORMS = new Set(['universal', 'darwin', 'linux', 'win32']);
+const PLATFORM_REQUIRED_BINS = {
+  universal: [],
+  darwin: ['bin/agy-oasis-hook', 'bin/OasisAudioCompanion'],
+  linux: ['bin/agy-oasis-hook'],
+  win32: ['bin/agy-oasis-hook.exe'],
+};
+
 export function collectReleaseBundle(pluginDir = DEFAULT_PLUGIN_DIR, opts = {}) {
   const platform = opts.platform || 'universal';
+  if (!VALID_PLATFORMS.has(platform)) {
+    throw new Error(`Invalid release platform "${platform}" (expected universal|darwin|linux|win32)`);
+  }
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8'));
   const sidecar = JSON.parse(fs.readFileSync(path.join(pluginDir, 'sidecars', 'oasis', 'sidecar.json'), 'utf8'));
   const version = String(manifest.version || '').trim();
@@ -86,7 +97,7 @@ export function collectReleaseBundle(pluginDir = DEFAULT_PLUGIN_DIR, opts = {}) 
   walk(pluginDir);
 
   const present = new Set(files.map((f) => f.path));
-  for (const req of REQUIRED_FILES) {
+  for (const req of [...REQUIRED_FILES, ...(PLATFORM_REQUIRED_BINS[platform] ?? [])]) {
     if (!present.has(req)) throw new Error(`Missing required release file: ${req}`);
   }
 

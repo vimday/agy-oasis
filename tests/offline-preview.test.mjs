@@ -6,8 +6,9 @@ import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
 import { TestElement } from './_studio-dom.mjs';
 
 const html = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--stdout'], {
-  cwd: ROOT, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
+  cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
 });
+assert.ok(Buffer.byteLength(html, 'utf8') <= 5.5 * 1024 * 1024, `offline preview exceeded 5.5 MiB soft budget (${Buffer.byteLength(html, 'utf8')} bytes)`);
 
 function demo(t, language) {
   assert.match(html, /<html lang="en">/);
