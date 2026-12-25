@@ -6,5 +6,5 @@
 - Quick Controls (`Alt+Shift+O`) offers mode switching, sound, quota and page links. Restore a customized preset in Modes. Manage host colors in Appearance. Host recoloring and translation are opt-in.
 - Export terminal themes only when requested via `agy-oasis theme cli-sync`. Select a theme with `/theme` in `agy`. Use `agy-oasis theme cli-stop` to pause updates without removing files.
 - Use `oasis-atelier` for themes, modes, typing music, packs, reactive rules, daily recaps or external workers. Use `branch-session` to fork from an earlier turn.
-- Toggle or switch the Desktop Robot (`pup`, `golden`, `whale`, `rocky`, `joi`, `tars`) in Modes or via `agy-oasis pet [on|off|pup|golden|whale|rocky|joi|tars|stroll|chase|trick|dance] [--size sm|md|lg|xl] [--market|--no-market] [--price-only]`.
+- Toggle or switch the Desktop Robot (`pup`, `golden`, `whale`, `rocky`, `joi`, `tars`) in Modes or via `agy-oasis pet [on|off|pup|golden|whale|rocky|joi|tars|stroll|chase|trick|dance|chat] [--size sm|md|lg|xl] [--market|--no-market] [--price-only]`.
 - Keep local Oasis state in `~/.gemini/oasis/` or `$AGY_OASIS_HOME`. Never edit `~/.gemini/config/config.json` or patch `app.asar`.

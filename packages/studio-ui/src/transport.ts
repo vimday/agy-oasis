@@ -108,13 +108,15 @@ export interface SpreadsheetPreviewResult {
 }
 
 export interface StudioPetEventPayload {
-  kind: 'poke' | 'speech' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance';
+  kind: 'poke' | 'speech' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance' | 'chat';
   quip?: string;
   durationMs?: number;
   humorPct?: number;
 }
 
 export interface StudioTransport {
+  /** True when routed over CDP-RPC inside Antigravity Host DOM (relative Sidecar HTTP paths unavailable). */
+  readonly isRpcTransport?: boolean;
   /** A shared host queue projects pending stage edits and rollback into external snapshots. */
   readonly hostManagedStageWrites?: boolean;
   getSnapshot(): Promise<StudioSnapshot>;
@@ -216,6 +218,7 @@ export function createStudioApiProxy(getTransport: () => StudioTransport): Studi
   return new Proxy({} as StudioTransport, {
     get(_target, prop) {
       if (prop === 'then' || typeof prop === 'symbol') return undefined;
+      if (prop === 'isRpcTransport') return getTransport().isRpcTransport;
       if (prop === 'hostManagedStageWrites') return getTransport().hostManagedStageWrites;
       return (...args: unknown[]) => {
         const transport = getTransport();

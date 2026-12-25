@@ -39,22 +39,24 @@ extension PetVectorRenderer {
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 28.0) * 1.4) : 0
         let tilt: CGFloat = happy ? CGFloat(sin(t * 6.2) * 0.045) : (snap.isAnimating && mood == "working" ? CGFloat(sin(t * 3.8) * 0.025) : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
+        let lp = snap.lifePose
+        let spm = PetSpeechFX.motionOffset(character: "whale", speech: snap.speech)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne && !phys.isSpinning) ? CGFloat(sin(t * 2.1) * 0.022) : 0
         let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = morphPop * phys.scaleX * (1.0 + breath) * spinScale
-        let sy = morphPop * phys.scaleY * (1.0 - breath) * spinScale
+        let sx = morphPop * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
+        let sy = morphPop * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
         let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx, y: pivotY + hopY + fx.dy + phys.dy)
-        ctx.rotate(by: tilt + fx.angle + phys.angle)
+        ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hopY + fx.dy + phys.dy + lp.dy + spm.dy)
+        ctx.rotate(by: tilt + fx.angle + phys.angle + lp.angle + spm.angle)
         if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let drawRect = CGRect(x: 2.0, y: 1.5, width: 60.0, height: 60.0)
         let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.92 : 1.0
-        if let sprite = PetArtCache.image(for: "whale", pose: snap.poseKey) {
+        let renderPose = PetSpeechEngine.resolvedRenderPose(character: "whale", basePose: snap.poseKey, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
+        if let sprite = PetArtCache.image(for: "whale", pose: renderPose) {
             if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, prevKey != snap.poseKey,
                let prevSprite = PetArtCache.image(for: "whale", pose: prevKey) {
                 drawUprightImage(in: ctx, image: prevSprite, rect: drawRect, alpha: baseAlpha * CGFloat(1.0 - snap.morphProgress))
@@ -154,22 +156,24 @@ extension PetVectorRenderer {
         let shakeX: CGFloat = (snap.isAnimating && mood == "error" && !isPoke) ? CGFloat(sin(t * 30.0) * 1.5) : 0
         let tilt: CGFloat = happy ? CGFloat(sin(t * 6.5) * 0.04) : (mood == "reading" ? 0.045 : 0)
         let fx = PetFXRenderer.motionOffset(snap: snap)
+        let lp = snap.lifePose
+        let spm = PetSpeechFX.motionOffset(character: "tars", speech: snap.speech)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.045 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let breath = (snap.isAnimating && mood != "sleep" && !phys.isDragging && !phys.isAirborne && !phys.isSpinning) ? CGFloat(sin(t * 2.0) * 0.015) : 0
         let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = morphPop * phys.scaleX * (1.0 + breath) * spinScale
-        let sy = morphPop * phys.scaleY * (1.0 - breath) * spinScale
+        let sx = morphPop * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
+        let sy = morphPop * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
         let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx, y: pivotY + hopY + fx.dy + phys.dy)
-        ctx.rotate(by: tilt + fx.angle + phys.angle)
+        ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hopY + fx.dy + phys.dy + lp.dy + spm.dy)
+        ctx.rotate(by: tilt + fx.angle + phys.angle + lp.angle + spm.angle)
         if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let drawRect = CGRect(x: 3.0, y: 2.0, width: 58.0, height: 58.0)
         let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.90 : 1.0
-        if let sprite = PetArtCache.image(for: "tars", pose: snap.poseKey) {
+        let renderPose = PetSpeechEngine.resolvedRenderPose(character: "tars", basePose: snap.poseKey, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
+        if let sprite = PetArtCache.image(for: "tars", pose: renderPose) {
             if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, prevKey != snap.poseKey,
                let prevSprite = PetArtCache.image(for: "tars", pose: prevKey) {
                 drawUprightImage(in: ctx, image: prevSprite, rect: drawRect, alpha: baseAlpha * CGFloat(1.0 - snap.morphProgress))

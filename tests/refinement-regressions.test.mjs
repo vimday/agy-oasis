@@ -256,6 +256,74 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
         body: JSON.stringify({ method: 'preview.localHtmlRegister', params: { filePath: outsideHtml, workspaceRoot: wsOutside } }),
       });
       assert.equal(rpcEscape.status, 400, 'caller-supplied workspaceRoot must never widen LocalHtmlPreviewJail containment');
+
+      // L1: packs.reload must never resurrect a disabled rules pack in RulesEngine
+      const createRulePack = await fetch(`${baseUrl}/api/rpc`, {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({
+          method: 'packs.create',
+          params: {
+            pack: {
+              schemaVersion: 1,
+              kind: 'rules',
+              meta: { id: 'l1-disabled-rules', name: 'L1 Test Rules', version: '1.0.0' },
+              rules: [{
+                id: 'r1', name: 'L1 Rule', enabled: true, cooldownMs: 3000,
+                when: { event: 'Stop' }, then: [{ type: 'setMood', mood: 'celebrating', durationMs: 2400 }],
+              }],
+            },
+          },
+        }),
+      });
+      assert.equal(createRulePack.status, 200);
+      const toggleOff = await fetch(`${baseUrl}/api/rpc`, {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({ method: 'packs.toggle', params: { id: 'l1-disabled-rules', enabled: false } }),
+      });
+      assert.equal(toggleOff.status, 200);
+      const reloadPacks = await fetch(`${baseUrl}/api/rpc`, {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({ method: 'packs.reload', params: {} }),
+      });
+      assert.equal(reloadPacks.status, 200);
+      const snapJson = await (await fetch(`${baseUrl}/api/rpc`, {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({ method: 'studio.getSnapshot', params: {} }),
+      })).json();
+      const l1Summary = (snapJson.data ?? snapJson).packs.find((p) => p.id === 'l1-disabled-rules');
+      assert.ok(l1Summary && l1Summary.enabled === false, 'packs.reload must preserve disabled state on rules packs');
+
+      // F1/v2.0.2: studio.getPetArt returns talk pose data URI over RPC (incl. pet-art/<char>/talk.webp)
+      const whaleDir = path.join(tmp, 'oasis', 'pet-art', 'whale');
+      fs.mkdirSync(whaleDir, { recursive: true });
+      fs.copyFileSync(path.join(ROOT, 'plugin', 'assets', 'pet', 'whale', 'talk.webp'), path.join(whaleDir, 'talk.webp'));
+      const whaleArt = await (await fetch(`${baseUrl}/api/rpc`, {
+        method: 'POST', headers: auth,
+        body: JSON.stringify({ method: 'studio.getPetArt', params: { char: 'whale' } }),
+      })).json();
+      const whalePoses = (whaleArt.data ?? whaleArt).poses;
+      assert.ok(whalePoses?.talk?.startsWith('data:image/webp;base64,'), 'studio.getPetArt must expose talk pose');
+
+      // F3–F5: StageRpcTransport forwards saveCustomCss name, avoids clobbering omitted account fields, rejects :0 preview URLs
+      const rpcCalls = [];
+      const rpcTransport = stageUi.createStageRpcTransport({
+        bridge: {
+          rpc: async (method, params) => {
+            rpcCalls.push({ method, params });
+            if (method === 'preview.localHtmlRegister') return { url: 'http://127.0.0.1:0/preview/bad', token: 'bad' };
+            return { ok: true };
+          },
+        },
+        getState: () => ({}),
+      });
+      assert.equal(rpcTransport.isRpcTransport, true);
+      await rpcTransport.saveCustomCss('custom-1', '.a{}', 'Custom One');
+      assert.deepEqual(rpcCalls.at(-1), { method: 'theme.saveCustomCss', params: { id: 'custom-1', css: '.a{}', name: 'Custom One' } });
+      await rpcTransport.updateAccountConfig({ autoSwitchThresholdPct: 12 });
+      assert.deepEqual(rpcCalls.at(-1), { method: 'settings.patch', params: { accounts: { autoSwitchThresholdPct: 12 } } });
+      const badPreview = await rpcTransport.registerLocalHtml('/tmp/a.html');
+      assert.equal(badPreview.ok, false);
+      assert.equal(badPreview.url, undefined);
     } finally {
       await running.close();
       rmTempDir(tmp);

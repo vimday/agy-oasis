@@ -1,6 +1,7 @@
 import {
   renderVectorCompanionDataUri,
   renderVectorCompanionPhotoLayers,
+  type PetSpeechFrame,
   type VectorCompanionId,
   type VectorCompanionMood,
 } from '@agy-oasis/sensory-engine';
@@ -17,6 +18,9 @@ export interface PetSpecimenVisualProps {
   isDark: boolean;
   size: number;
   artUri?: string;
+  talkArtUri?: string;
+  showTalk?: boolean;
+  speech?: PetSpeechFrame;
   prevArtUri?: string;
   morph?: 'none' | 'scan' | 'pop';
   morphKey?: number;
@@ -31,7 +35,7 @@ export interface PetSpecimenVisualProps {
 }
 
 export function PetSpecimenVisual({
-  id, mood, isDark, size, artUri, prevArtUri,
+  id, mood, isDark, size, artUri, talkArtUri, showTalk = false, speech, prevArtUri,
   morph = 'none', morphKey = 0, phase = 0,
   rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
   activeTrick = 'none', tarsHumorPct = 75,
@@ -56,9 +60,13 @@ export function PetSpecimenVisual({
   }
 
   if (layers) {
+    const talking = Boolean(!rosterClean && speech?.active);
+    const amp = talking ? speech!.amplitude : 0;
+    const talkReady = Boolean(talking && showTalk && talkArtUri && morph === 'none');
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
-        style={{ width: `${size}px`, height: `${size}px` }}>
+        data-talk={talking ? '1' : '0'}
+        style={{ width: `${size}px`, height: `${size}px`, '--talk-amp': amp.toFixed(3) }}>
         {surpriseHalo && <span class="oasis-pet-prism-halo" aria-hidden="true" />}
         {id === 'joi' && surpriseHalo && <span class="oasis-pet-ripple" aria-hidden="true" />}
         <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />
@@ -68,9 +76,21 @@ export function PetSpecimenVisual({
         {artUri && (
           <img key={morph !== 'none' ? `in-${morphKey}` : 'cur'}
             class={`oasis-pet-layer photo${morph !== 'none' ? ' morph-in' : ''}`}
+            style={talkReady ? { opacity: 0 } : undefined}
             src={artUri} alt="" width={size} height={size} draggable={false} />
         )}
+        {!rosterClean && talkArtUri && morph === 'none' && (
+          <img class="oasis-pet-layer photo talk" src={talkArtUri} alt="" width={size} height={size} draggable={false}
+            style={{ opacity: talkReady ? 1 : 0 }} />
+        )}
         {id === 'joi' && mood !== 'sleep' && <span class="oasis-pet-holo-fx" aria-hidden="true" />}
+        {talking && id === 'joi' && <span class="oasis-pet-voice-ring joi" aria-hidden="true" />}
+        {talking && id === 'rocky' && <span class="oasis-pet-voice-ring rocky" aria-hidden="true" />}
+        {talking && id === 'tars' && (
+          <span class="oasis-pet-voice-eq" aria-hidden="true">
+            {speech!.eqBars.map((v, i) => <span key={i} style={{ transform: `scaleY(${v.toFixed(2)})` }} />)}
+          </span>
+        )}
         {morph === 'scan' && <span key={`beam-${morphKey}`} class="oasis-pet-scanbeam" aria-hidden="true" />}
         <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
         {mood === 'error' && !rosterClean && (

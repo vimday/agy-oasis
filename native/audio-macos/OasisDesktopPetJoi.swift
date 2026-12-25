@@ -212,20 +212,23 @@ extension PetVectorRenderer {
 
         // 3. Full-Body / Slender Blade Runner 2049 Multi-Persona Joi Hologram + 420ms Bottom-Up Scan-Wipe Morph
         let fx = PetFXRenderer.motionOffset(snap: snap)
+        let lp = snap.lifePose
+        let spm = PetSpeechFX.motionOffset(character: "joi", speech: snap.speech)
         let phys = snap.physicsPose
         let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = fx.scale * phys.scaleX * spinScale
-        let sy = fx.scale * phys.scaleY * spinScale
+        let sx = fx.scale * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
+        let sy = fx.scale * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
         let pivotY: CGFloat = phys.isSpinning ? 29.0 : (phys.isDragging ? 18.0 : 52.5)
         ctx.saveGState()
-        ctx.translateBy(x: 32.0 + fx.dx + phys.dx, y: pivotY + hoverY + fx.dy + phys.dy)
-        ctx.rotate(by: leanAngle + fx.angle + phys.angle)
+        ctx.translateBy(x: 32.0 + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hoverY + fx.dy + phys.dy + lp.dy + spm.dy)
+        ctx.rotate(by: leanAngle + fx.angle + phys.angle + lp.angle + spm.angle)
         if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let imgRect = CGRect(x: 1.0, y: 0.0, width: 62.0, height: 56.0)
         let activePose = persona.isEmpty ? "billboard" : persona
-        if let sprite = PetArtCache.image(for: "joi", pose: activePose) {
+        let renderPose = PetSpeechEngine.resolvedRenderPose(character: "joi", basePose: activePose, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
+        if let sprite = PetArtCache.image(for: "joi", pose: renderPose) {
             let glitchActive = activePose == "error" && !isPoke && snap.isAnimating && (t.truncatingRemainder(dividingBy: 1.25) < 0.12)
             let isMorphing = snap.morphProgress < 0.999
             if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,

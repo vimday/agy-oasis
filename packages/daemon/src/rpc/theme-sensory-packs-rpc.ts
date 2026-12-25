@@ -134,13 +134,19 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   // 5. Packs (6 RPCs)
+  const syncEnabledRulesPacks = (): void => {
+    deps.rulesEngine.setPacks(
+      deps.packs.getValidPacks<RulesPack>('rules').filter((p) => deps.packs.isPackEnabled(p.meta.id)),
+    );
+  };
+
   registerTypedRpc(registry, 'packs.list', ({ kind }) => ({
     packs: deps.packs.listSummaries(kind),
   }));
 
   registerTypedRpc(registry, 'packs.reload', () => {
     const list = deps.packs.reloadIfChanged();
-    deps.rulesEngine.setPacks(deps.packs.getValidPacks<RulesPack>('rules'));
+    syncEnabledRulesPacks();
     deps.onStateChanged();
     deps.onBroadcastStage();
     return { count: list.length };
@@ -148,9 +154,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'packs.create', ({ pack }) => {
     const saved = deps.packs.savePack(pack);
-    if (saved.pack.kind === 'rules') {
-      deps.rulesEngine.setPacks(deps.packs.getValidPacks<RulesPack>('rules'));
-    }
+    if (saved.pack.kind === 'rules') syncEnabledRulesPacks();
     deps.onStateChanged();
     deps.onBroadcastStage();
     return (
@@ -168,9 +172,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'packs.toggle', ({ id, enabled }) => {
     deps.packs.togglePack(id, enabled);
-    deps.rulesEngine.setPacks(
-      deps.packs.getValidPacks<RulesPack>('rules').filter((p) => deps.packs.isPackEnabled(p.meta.id)),
-    );
+    syncEnabledRulesPacks();
     deps.onStateChanged();
     deps.onBroadcastStage();
     return { ok: true, id, enabled };
@@ -178,9 +180,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   registerTypedRpc(registry, 'packs.delete', ({ kind, id }) => {
     const ok = deps.packs.deletePack(kind, id);
-    if (kind === 'rules') {
-      deps.rulesEngine.setPacks(deps.packs.getValidPacks<RulesPack>('rules'));
-    }
+    if (kind === 'rules') syncEnabledRulesPacks();
     deps.onStateChanged();
     deps.onBroadcastStage();
     return { ok };
@@ -212,7 +212,8 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   });
   registerTypedRpc(registry, 'pet.event', async ({ kind, quip, durationMs, humorPct }) => {
     const cleanQuip = typeof quip === 'string' ? quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';
-    if (kind === 'speech' && !cleanQuip) return { ok: false, handled: false, error: 'quip text is required' };
+    const finalQuip = cleanQuip || (kind === 'chat' ? (deps.pickPetChatQuip?.() ?? '') : '');
+    if (kind === 'speech' && !finalQuip) return { ok: false, handled: false, error: 'quip text is required' };
     const cfg = deps.settings.getConfig();
     if (!deps.audioBridge.isAvailable() || !cfg.desktopPet.enabled) {
       return {
@@ -221,15 +222,15 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
         error: !deps.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled',
       };
     }
-    const dur = Math.max(600, Math.min(6000, Math.round(durationMs ?? 2800)));
+    const dur = Math.max(600, Math.min(6000, Math.round(durationMs ?? (kind === 'chat' ? 4800 : 2800))));
     deps.onPetPlayEvent?.(kind, humorPct);
     const handled = await deps.audioBridge.sendPetEvent({
       kind,
-      ...(cleanQuip ? { quip: cleanQuip } : {}),
+      ...(finalQuip ? { quip: finalQuip } : {}),
       ...(typeof humorPct === 'number' ? { humorPct } : {}),
       durationMs: dur,
     });
-    return { ok: true, handled, kind, ...(cleanQuip ? { quip: cleanQuip } : {}) };
+    return { ok: true, handled, kind, ...(finalQuip ? { quip: finalQuip } : {}) };
   });
   registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.packs) }));
   registerTypedRpc(registry, 'rules.save', ({ rules }) => {

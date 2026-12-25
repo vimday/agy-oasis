@@ -18,7 +18,7 @@ export function packValues(reference, translated, locale, kind = 'Oasis') {
 
 const SEP = '\x1f';
 
-function findUnusedAsciiTokens(str) {
+function findUnusedPackTokens(str) {
   const used = new Set();
   for (let i = 0; i < str.length; i++) used.add(str.charCodeAt(i));
   const toks = [];
@@ -26,24 +26,28 @@ function findUnusedAsciiTokens(str) {
     if (c === 0x22 || c === 0x5c || c === 0x27) continue; // skip " \ '
     if (!used.has(c)) toks.push(String.fromCharCode(c));
   }
+  // Unused 2-byte UTF-8 IPA Extension symbols (U+0250..U+02AF) for high-gain multi-byte locales
+  for (let c = 0x0250; c <= 0x02af; c++) {
+    if (!used.has(c)) toks.push(String.fromCharCode(c));
+  }
   return toks;
 }
 
-/** Lossless build-time dictionary packer using unused 1-byte printable ASCII tokens; asserts bit-exact roundtrip. */
+/** Lossless build-time dictionary packer using unused 1/2-byte UTF-8 tokens; asserts bit-exact roundtrip. */
 function packLosslessString(raw) {
   if (typeof raw !== 'string' || raw.length < 400) return { data: raw, dict: '' };
-  const tokens = findUnusedAsciiTokens(raw);
+  const tokens = findUnusedPackTokens(raw);
   if (tokens.length === 0) return { data: raw, dict: '' };
   let cur = raw;
   const entries = [];
   for (const tok of tokens) {
-    if (entries.length >= 44) break;
+    if (entries.length >= 64) break;
+    const tokBytes = Buffer.byteLength(tok, 'utf8');
     const freq = new Map();
     const parts = cur.split(SEP);
     for (const seg of parts) {
       if (seg.length < 3) continue;
-      // Candidate lengths 3..14 (covers CJK/Thai/Cyrillic words & common phrases cleanly)
-      const maxL = Math.min(14, seg.length);
+      const maxL = Math.min(16, seg.length);
       for (let len = 3; len <= maxL; len++) {
         for (let i = 0; i <= seg.length - len; i++) {
           const sub = seg.slice(i, i + len);
@@ -57,11 +61,10 @@ function packLosslessString(raw) {
     for (const [sub, count] of freq) {
       if (count < 3) continue;
       const bLen = Buffer.byteLength(sub, 'utf8');
-      if (bLen <= 2) continue;
-      // Exact non-overlapping count
+      if (bLen <= tokBytes + 1) continue;
       const realCount = cur.split(sub).length - 1;
       if (realCount < 3) continue;
-      const gain = (bLen - 1) * realCount - (bLen + 2);
+      const gain = (bLen - tokBytes) * realCount - (bLen + tokBytes + 1);
       if (gain > bestGain) { bestGain = gain; bestSub = sub; }
     }
     if (!bestSub) break;

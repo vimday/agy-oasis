@@ -226,7 +226,7 @@ export const CoreRpcSchemaMap = {
   },
   'pet.event': {
     params: z.object({
-      kind: z.enum(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat', 'dance']),
+      kind: z.enum(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat', 'dance', 'chat']),
       quip: z.string().max(120).optional(),
       durationMs: z.number().int().min(400).max(8000).optional(),
       humorPct: z.number().int().min(0).max(100).optional(),

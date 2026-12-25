@@ -1,5 +1,6 @@
 import type { DesktopPetStyleId, VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useStudioApi } from '../studio-context.js';
 import type { DesktopPetBondState } from '../types.js';
 import { playSignatureSound, sendNativePetPlay } from './pet-card-helpers.js';
 import { pickStudioQuip } from './pet-quips-studio.js';
@@ -54,6 +55,7 @@ export function usePetSignatureTricks(opts: {
     character, isZh, nativeLive, canChime, volume, serverBond,
     setQuipText, showCameo, spawnBurst, triggerSpin, triggerTreat, clearPokeTimers,
   } = opts;
+  const api = useStudioApi();
   const [activeTrick, setActiveTrick] = useState<StudioPetTrickKind>('none');
   const [tarsHumorPct, setTarsHumorPct] = useState<number>(() => serverBond?.humorPct ?? 75);
   const [localXpMap, setLocalXpMap] = useState<Partial<Record<VectorCompanionId, number>>>({});
@@ -130,9 +132,9 @@ export function usePetSignatureTricks(opts: {
     }
     spawnBurst(burst, character, prism);
     if (canChime) playSignatureSound(character, soundKind, volume);
-    sendNativePetPlay(nativeLive, 'trick', payload);
+    sendNativePetPlay(api, nativeLive, 'trick', payload);
   }, [
-    addLocalXp, canChime, character, clearPokeTimers, isZh, nativeLive,
+    addLocalXp, api, canChime, character, clearPokeTimers, isZh, nativeLive,
     setQuipText, setTimedTrick, showCameo, spawnBurst, tarsHumorPct, triggerSpin, triggerTreat, volume,
   ]);
 
@@ -145,9 +147,9 @@ export function usePetSignatureTricks(opts: {
     setQuipText(isZh ? '超绝碰拳！太棒了！♬👊' : 'Fist my bump! AMAZE! ♬👊');
     spawnBurst(8, 'rocky', true);
     if (canChime) playSignatureSound('rocky', 'bump', volume);
-    sendNativePetPlay(nativeLive, 'poke', { quip: isZh ? '超绝碰拳！太棒了！♬👊' : 'Fist my bump! AMAZE! ♬👊' });
+    sendNativePetPlay(api, nativeLive, 'poke', { quip: isZh ? '超绝碰拳！太棒了！♬👊' : 'Fist my bump! AMAZE! ♬👊' });
     return true;
-  }, [activeTrick, addLocalXp, canChime, character, clearPokeTimers, isZh, nativeLive, setQuipText, setTimedTrick, showCameo, spawnBurst, volume]);
+  }, [activeTrick, addLocalXp, api, canChime, character, clearPokeTimers, isZh, nativeLive, setQuipText, setTimedTrick, showCameo, spawnBurst, volume]);
 
   const triggerDance = useCallback(() => {
     clearPokeTimers();
@@ -156,8 +158,8 @@ export function usePetSignatureTricks(opts: {
     setQuipText(pickStudioQuip(character, 'dance', isZh));
     spawnBurst(6, character, true);
     if (canChime) playSignatureSound(character, 'dance', volume);
-    sendNativePetPlay(nativeLive, 'dance');
-  }, [addLocalXp, canChime, character, clearPokeTimers, isZh, nativeLive, setQuipText, setTimedTrick, spawnBurst, volume]);
+    sendNativePetPlay(api, nativeLive, 'dance');
+  }, [addLocalXp, api, canChime, character, clearPokeTimers, isZh, nativeLive, setQuipText, setTimedTrick, spawnBurst, volume]);
 
   const serverXp = serverBond?.byCharacter?.[character]?.xp ?? 0;
   const totalXp = Math.max(serverXp, localXpMap[character] ?? 0);

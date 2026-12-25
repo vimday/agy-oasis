@@ -42,6 +42,7 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     ctx.getState().git?.repoRoot || ctx.getState().activeConversation?.workspacePath || '/';
 
   return {
+    isRpcTransport: true,
     hostManagedStageWrites: typeof ctx.syncPartial === 'function',
     async getSnapshot(): Promise<StudioSnapshot> {
       const snap = await rpc<StudioSnapshot>('studio.getSnapshot', {});
@@ -84,7 +85,7 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       const res = await rpc<{ themes?: Array<{ id: string; name: string }>; css?: string }>('theme.listCustomCss', { id: themeId });
       return { ok: true, themeId, css: res?.css ?? ctx.getState().customCss ?? '', themes: (res?.themes ?? []).map((t) => ({ id: t.id, name: t.name })) };
     },
-    saveCustomCss: (themeId, css) => mutate('theme.saveCustomCss', { id: themeId, css }),
+    saveCustomCss: (themeId, css, name) => mutate('theme.saveCustomCss', { id: themeId, css, ...(name !== undefined ? { name } : {}) }),
     async resetCustomCss(themeId) {
       const read = () => rpc<{ css?: string; builtin?: boolean }>('theme.listCustomCss', { id: themeId });
       // Older daemons silently ignore reset and would write the empty CSS verbatim.
@@ -98,8 +99,14 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
 
     togglePack: (id, enabled) => mutate('packs.toggle', { id, enabled }),
     async importPrismPet(sourcePath?: string) {
-      const res = await mutate<{ id?: string }>('packs.importPrismpet', { sourceDir: sourcePath?.trim() || lastPrismpetDir || '.' });
-      return { ok: true, packId: res?.id ?? 'prismpet', speciesCount: 1, propsImported: 0, totalSpritesCopied: 0 };
+      const res = await mutate<{ id?: string; speciesCount?: number; propsImported?: number; totalSpritesCopied?: number }>('packs.importPrismpet', { sourceDir: sourcePath?.trim() || lastPrismpetDir || '.' });
+      return {
+        ok: true,
+        packId: res?.id ?? 'prismpet',
+        speciesCount: typeof res?.speciesCount === 'number' ? res.speciesCount : 1,
+        propsImported: typeof res?.propsImported === 'number' ? res.propsImported : 0,
+        totalSpritesCopied: typeof res?.totalSpritesCopied === 'number' ? res.totalSpritesCopied : 0,
+      };
     },
     listRules: async () => ({ ok: true, rules: (await rpc<{ rules?: RuleEntry[] }>('rules.list', {}))?.rules ?? [] }),
     saveRules: (rules) => mutate('rules.save', { rules }),
@@ -109,12 +116,23 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     switchAccount: (id) => mutate<{ ok?: boolean; deferred?: boolean; message?: string; error?: string }>('accounts.switch', { accountId: id }),
     deleteAccount: (id) => mutate('accounts.remove', { accountId: id }),
     async updateAccountConfig(cfg) {
-      const res = await mutate('accounts.setAutoSwitch', {
-        enabled: Boolean(cfg.autoSwitchEnabled),
-        ...(cfg.autoSwitchThresholdPct !== undefined ? { thresholdPct: Math.max(1, Math.min(50, Math.round(cfg.autoSwitchThresholdPct))) } : {}),
-      });
-      if (cfg.cooldownSec !== undefined) await mutate('settings.patch', { accounts: { cooldownSec: cfg.cooldownSec } });
-      return res;
+      if (cfg.autoSwitchEnabled !== undefined) {
+        const res = await mutate('accounts.setAutoSwitch', {
+          enabled: Boolean(cfg.autoSwitchEnabled),
+          ...(cfg.autoSwitchThresholdPct !== undefined
+            ? { thresholdPct: Math.max(1, Math.min(50, Math.round(cfg.autoSwitchThresholdPct))) }
+            : {}),
+        });
+        if (cfg.cooldownSec !== undefined) {
+          await mutate('settings.patch', { accounts: { cooldownSec: Math.max(30, Math.round(cfg.cooldownSec)) } });
+        }
+        return res;
+      }
+      const patch: Record<string, unknown> = {};
+      if (cfg.autoSwitchThresholdPct !== undefined) patch.autoSwitchThresholdPct = Math.max(1, Math.min(50, Math.round(cfg.autoSwitchThresholdPct)));
+      if (cfg.cooldownSec !== undefined) patch.cooldownSec = Math.max(30, Math.round(cfg.cooldownSec));
+      if (!Object.keys(patch).length) return { ok: true };
+      return mutate('settings.patch', { accounts: patch });
     },
 
     saveProxy: (proxy) => mutate('proxy.setConfig', parseProxyPatch(proxy)),
@@ -194,7 +212,11 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       const r = await rpc<{ paragraphs?: string[]; sizeBytes?: number }>('preview.officeOpen', { filePath, workspaceRoot: workspaceRoot() });
       return { ok: true, textPreview: Array.isArray(r.paragraphs) ? r.paragraphs.join('\n\n') : '', sizeBytes: Number(r.sizeBytes ?? 0) };
     },
-    async registerLocalHtml(filePath: string) { const r = await rpc<{ url?: string; token?: string }>('preview.localHtmlRegister', { filePath, workspaceRoot: workspaceRoot() }); return { ok: Boolean(r?.url), url: r?.url, token: r?.token }; },
+    async registerLocalHtml(filePath: string) {
+      const r = await rpc<{ url?: string; token?: string }>('preview.localHtmlRegister', { filePath, workspaceRoot: workspaceRoot() });
+      const valid = Boolean(r?.url && !/127\.0\.0\.1:0\b/.test(r.url));
+      return { ok: valid, url: valid ? r?.url : undefined, token: valid ? r?.token : undefined };
+    },
     revokeHtmlPreview: (token) => rpc<{ ok: boolean }>('preview.localHtmlRevoke', { token }),
     refreshQuota: async () => ({ ok: true, quota: await mutate('telemetry.getQuota', { forceRefresh: true }) }),
     getVersionInfo: () => rpc<StudioVersionInfo>('system.getVersionInfo', {}),

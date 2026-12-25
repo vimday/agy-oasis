@@ -71,8 +71,8 @@ const emitError = (io: CliIo, flags: Set<string>, message: string): number => {
 
 async function dispatchLivePetEvent(
   env: NodeJS.ProcessEnv,
-  body: { kind: 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance'; quip?: string; durationMs?: number },
-): Promise<{ ok: boolean; handled?: boolean; error?: string }> {
+  body: { kind: 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance' | 'chat'; quip?: string; durationMs?: number },
+): Promise<{ ok: boolean; handled?: boolean; quip?: string; error?: string }> {
   const live = readLiveServerInfo(env);
   if (!live) return { ok: false, error: 'Oasis Sidecar is not running. Start Antigravity first.' };
   try {
@@ -83,9 +83,9 @@ async function dispatchLivePetEvent(
       signal: AbortSignal.timeout(2000),
       redirect: 'error',
     });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; handled?: boolean; error?: string };
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; handled?: boolean; quip?: string; error?: string };
     if (!res.ok || data.ok !== true) return { ok: false, error: data.error || `HTTP ${res.status}` };
-    return { ok: true, handled: Boolean(data.handled) };
+    return { ok: true, handled: Boolean(data.handled), ...(typeof data.quip === 'string' ? { quip: data.quip } : {}) };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -113,20 +113,22 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     return emitError(io, flags, 'Cannot combine "status" with extra arguments or mutation flags.');
   }
 
-  const livePlayActions = new Set(['say', 'poke', 'stroll', 'chase', 'trick', 'dance', 'spin', 'treat']);
+  const livePlayActions = new Set(['say', 'poke', 'stroll', 'chase', 'trick', 'dance', 'spin', 'treat', 'chat']);
   if (target && livePlayActions.has(target)) {
     if (hasMutationFlag) return emitError(io, flags, `Cannot combine "${target}" with --style, --size, --anchor, or --in-app.`);
     const quip = extra.join(' ').replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64);
     if (target === 'say' && !quip) return emitError(io, flags, 'Pass a message to display, e.g. agy-oasis pet say "Amaze!"');
-    if (target !== 'say' && extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
-    const kind = (target === 'say' ? 'speech' : target) as 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance';
+    if (target !== 'say' && target !== 'chat' && extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
+    const kind = (target === 'say' ? 'speech' : target) as 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance' | 'chat';
     const sent = await dispatchLivePetEvent(env, { kind, ...(quip ? { quip } : {}) });
     if (!sent.ok) return emitError(io, flags, sent.error || 'Failed to send desktop pet event.');
+    const spoken = sent.quip || quip;
     if (flags.has('--json')) {
-      io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(quip ? { quip } : {}) }) + '\n');
+      io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(spoken ? { quip: spoken } : {}) }) + '\n');
     } else {
       const actionLabels: Record<string, string> = {
-        say: `Oasis desktop pet says: "${quip}"`,
+        say: `Oasis desktop pet says: "${spoken}"`,
+        chat: spoken ? `Oasis desktop pet says: "${spoken}"` : 'Oasis desktop pet shared a random thought!',
         poke: 'Poked Oasis desktop pet!',
         stroll: 'Oasis desktop pet started strolling!',
         chase: 'Oasis desktop pet is chasing your cursor!',
@@ -214,7 +216,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       if (extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
       const charParsed = DesktopPetCharacterSchema.safeParse(target);
       if (!charParsed.success) {
-        return emitError(io, flags, `Invalid pet option "${target}". Use: status | on | off | character | style | size | anchor | say | poke | stroll | chase | trick | dance | spin | treat | ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
+        return emitError(io, flags, `Invalid pet option "${target}". Use: status | on | off | character | style | size | anchor | say | chat | poke | stroll | chase | trick | dance | spin | treat | ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
       }
       chosenChar = charParsed.data;
       desktopPetPatch.character = charParsed.data;

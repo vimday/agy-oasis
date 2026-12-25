@@ -408,15 +408,20 @@ final class OasisDesktopPetPanel: NSObject {
     var canvas: PetCanvasView?
     var state = DesktopPetState()
 
-    private var frameTimer: DispatchSourceTimer?
-    private var sleepWorkItem: DispatchWorkItem?
-    private var bubbleWorkItem: DispatchWorkItem?
+    var frameTimer: DispatchSourceTimer?
+    var activeFrameIntervalUs: Int = 0
+    var idleBeatWorkItem: DispatchWorkItem?
+    var sleepWorkItem: DispatchWorkItem?
+    var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
     private var doubleClickWorkItem: DispatchWorkItem?
     private var pokeFallbackWorkItem: DispatchWorkItem?
     var fxState = PetFXState()
     var physicsState = PetPhysicsState()
     var trickState = PetTrickState()
+    let speechEngine = PetSpeechEngine()
+    let lifeState = PetLifeState()
+    private var lastLifePose: PetLifePose = .neutral
     var morphOverrideStyle: String? = nil
     private var lastScrollAt: CFAbsoluteTime = 0
     var morphShowItems: [DispatchWorkItem] = []
@@ -431,10 +436,10 @@ final class OasisDesktopPetPanel: NSObject {
 
     var screenAsleep = false
     var isAutoSleeping = false
-    private var isHovered = false
+    var isHovered = false
     var isDraggingPanel = false
     private var phase: Double = 0.0
-    private var lastTickAt: CFAbsoluteTime = 0
+    var lastTickAt: CFAbsoluteTime = 0
     var burstUntil: CFAbsoluteTime = 0
     var bubbleUntil: CFAbsoluteTime = 0
     private var pokeStartedAt: CFAbsoluteTime = 0
@@ -444,13 +449,13 @@ final class OasisDesktopPetPanel: NSObject {
     private var comboActive = false
     var activeQuip: String? = nil
     var burstMoodOverride: String? = nil
-    private var quipCounter = 0
+    var quipCounter = 0
     private var lastRenderedChar = ""
     private var lastRenderedPoseKey = ""
     private var morphFromPoseKey: String? = nil
     private var morphStartedAt: CFAbsoluteTime = 0
     private var morphDuration: CFAbsoluteTime = 0
-    private var morphUntil: CFAbsoluteTime = 0
+    var morphUntil: CFAbsoluteTime = 0
     var morphShowEpoch: Int = 0
 
     private override init() { super.init() }
@@ -563,12 +568,16 @@ final class OasisDesktopPetPanel: NSObject {
 
     func hideAndRelease() {
         stopFrameTimer()
+        cancelIdleBeatWorkItem()
         cancelSleepWorkItem()
         cancelBubbleWorkItem()
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         cancelPokeFallbackWorkItem()
         cancelMorphShowItems()
+        speechEngine.clear()
+        lifeState.reset()
+        lastLifePose = .neutral
         fxState.reset()
         physicsState.reset()
         trickState.clearActive()
@@ -646,6 +655,9 @@ final class OasisDesktopPetPanel: NSObject {
             fxState.reset()
             physicsState.reset()
             trickState.clearActive()
+            speechEngine.clear()
+            lifeState.reset()
+            lastLifePose = .neutral
             panel.ignoresMouseEvents = false
             cancelMorphShowItems()
         } else if prev.style != resolved.style {
@@ -696,10 +708,13 @@ final class OasisDesktopPetPanel: NSObject {
         if state.showSpeechBubble, let resolvedQuip, !resolvedQuip.isEmpty {
             activeQuip = resolvedQuip
             bubbleUntil = max(bubbleUntil, now + durSec)
+            speechEngine.begin(text: resolvedQuip, character: state.character, bubbleDurationSec: durSec, now: now)
         }
 
         if let hp = ev.humorPct { trickState.setTarsHumor(hp) }
         switch ev.kind {
+        case "chat":
+            triggerChatQuip(customQuip: ev.quip, durationSec: max(3.6, durSec)); return
         case "stroll":
             handleQuickPlay("stroll", customQuip: ev.quip, durationSec: durSec); return
         case "chase":
@@ -753,106 +768,13 @@ final class OasisDesktopPetPanel: NSObject {
         reconcileTimers()
     }
 
-    private func effectiveMoodNow(_ now: CFAbsoluteTime) -> String {
-        if now < burstUntil, let override = burstMoodOverride {
-            return override
-        }
-        if state.mood == "idle" && isAutoSleeping {
-            return "sleep"
-        }
+    func effectiveMoodNow(_ now: CFAbsoluteTime) -> String {
+        if now < burstUntil, let override = burstMoodOverride { return override }
+        if state.mood == "idle" && isAutoSleeping { return "sleep" }
         return state.mood
     }
 
-    private func shouldRunAnimationTimer(_ now: CFAbsoluteTime) -> Bool {
-        guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return false }
-        if now < burstUntil || now < morphUntil || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now) { return true }
-        let mood = effectiveMoodNow(now)
-        return mood == "working" || mood == "reading" || mood == "waiting"
-    }
-
-    func reconcileTimers() {
-        let now = CFAbsoluteTimeGetCurrent()
-        if shouldRunAnimationTimer(now) {
-            cancelSleepWorkItem()
-            cancelBubbleWorkItem()
-            startFrameTimerIfNeeded()
-        } else {
-            stopFrameTimer()
-            if activeQuip != nil && bubbleUntil > now {
-                scheduleBubbleWorkItem(until: bubbleUntil)
-            } else {
-                cancelBubbleWorkItem()
-            }
-            if state.effectiveVisible && !screenAsleep && panel?.isVisible == true
-                && state.mood == "idle" && !isAutoSleeping && !isHovered && activeQuip == nil {
-                scheduleSleepWorkItem()
-            } else {
-                cancelSleepWorkItem()
-            }
-        }
-    }
-
-    private func startFrameTimerIfNeeded() {
-        guard frameTimer == nil else { return }
-        lastTickAt = CFAbsoluteTimeGetCurrent()
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        // 24fps (41.67ms) with 8ms coalescing leeway for Apple Silicon power efficiency.
-        timer.schedule(deadline: .now() + .microseconds(41_667), repeating: .microseconds(41_667), leeway: .milliseconds(8))
-        timer.setEventHandler { [weak self] in self?.onAnimationTick() }
-        frameTimer = timer
-        timer.resume()
-    }
-
-    private func stopFrameTimer() {
-        frameTimer?.cancel()
-        frameTimer = nil
-    }
-
-    private func scheduleBubbleWorkItem(until deadline: CFAbsoluteTime) {
-        cancelBubbleWorkItem()
-        let delay = max(0.05, deadline - CFAbsoluteTimeGetCurrent())
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.bubbleWorkItem = nil
-            if CFAbsoluteTimeGetCurrent() >= self.bubbleUntil {
-                self.bubbleUntil = 0
-                self.activeQuip = nil
-                self.renderCurrentFrame()
-                self.reconcileTimers()
-            }
-        }
-        bubbleWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    func cancelBubbleWorkItem() {
-        bubbleWorkItem?.cancel()
-        bubbleWorkItem = nil
-    }
-
-    private func scheduleSleepWorkItem() {
-        guard sleepWorkItem == nil else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.sleepWorkItem = nil
-            let now = CFAbsoluteTimeGetCurrent()
-            guard self.state.effectiveVisible, !self.screenAsleep,
-                  self.panel?.isVisible == true, self.state.mood == "idle",
-                  !self.isHovered, now >= self.burstUntil, now >= self.bubbleUntil else { return }
-            self.isAutoSleeping = true
-            self.renderCurrentFrame()
-            self.reconcileTimers()
-        }
-        sleepWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(90), execute: work)
-    }
-
-    func cancelSleepWorkItem() {
-        sleepWorkItem?.cancel()
-        sleepWorkItem = nil
-    }
-
-    private func onAnimationTick() {
+    func onAnimationTick() {
         guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else {
             stopFrameTimer()
             return
@@ -865,14 +787,24 @@ final class OasisDesktopPetPanel: NSObject {
         let hadFX = fxState.hasActiveEffects(now: now)
         let hadPhys = physicsState.isActive(now: now)
         let hadTrick = trickState.isActive(now: now)
+        let hadSpeech = speechEngine.isActive(now: now)
+        let hadGesture = lifeState.hasActiveGesture(now: now)
         let curMood = effectiveMoodNow(now)
-        let allowCuriosity = curMood != "sleep" && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isStrolling && !physicsState.isChasing && !hadTrick && (curMood != "idle" || isHovered || (now - idleAwakeSince) < 12.0)
+        let allowCuriosity = curMood != "sleep" && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isStrolling && !physicsState.isChasing && !hadTrick && (curMood != "idle" || isHovered)
         fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
         let physStep = physicsState.tick(dt: dt, now: now, character: state.character)
         applyPhysicsStep(physStep, now: now)
         let trickExpired = trickState.tick(now: now)
+        let lifeSuppressed = physicsState.isDragging || physicsState.isFlinging || hadPhys || hadTrick
+        lastLifePose = lifeState.tick(
+            dt: dt, now: now, character: state.character, mood: curMood,
+            isHovered: isHovered, hoverX: fxState.hoverX, hoverY: fxState.hoverY, isAnimating: true, suppressed: lifeSuppressed
+        )
 
-        var settled = (hadFX && !fxState.hasActiveEffects(now: now)) || (hadPhys && !physicsState.isActive(now: now)) || (hadTrick && trickExpired)
+        let desiredNow = computeDesiredFrameIntervalUs(now)
+        var settled = (hadFX && !fxState.hasActiveEffects(now: now)) || (hadPhys && !physicsState.isActive(now: now))
+            || (hadTrick && trickExpired) || (hadSpeech && !speechEngine.isActive(now: now))
+            || (hadGesture && !lifeState.hasActiveGesture(now: now)) || (desiredNow != activeFrameIntervalUs)
         if burstUntil > 0 && now >= burstUntil {
             burstUntil = 0
             pokeDuration = 0
@@ -967,7 +899,9 @@ final class OasisDesktopPetPanel: NSObject {
             surpriseHaloProgress: fxState.surpriseHaloProgress(now: now),
             fxParticles: fxState.particles,
             physicsPose: physicsState.pose(now: now, phase: animating ? phase : 0.0, character: state.character),
-            trick: trickState.snapshot(now: now)
+            trick: trickState.snapshot(now: now),
+            speech: speechEngine.sample(now: now),
+            lifePose: animating ? lastLifePose : .neutral
         )
         canvas.commitFrame(snap)
     }
@@ -1080,7 +1014,7 @@ final class OasisDesktopPetPanel: NSObject {
         fxState.setCameo(pose: "xenonite", now: now, duration: 1.5)
         fxState.spawnImpactBurst(character: "rocky", originX: 32.0, originY: 26.0, count: 8, prism: true, now: now)
         isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
-        if state.showSpeechBubble { activeQuip = quip; bubbleUntil = max(bubbleUntil, now + 2.8) }
+        if state.showSpeechBubble { speakQuip(quip, durationSec: 2.8, now: now) }
         burstMoodOverride = "happy"; burstUntil = max(burstUntil, now + 2.8)
         emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "bump"])
         renderCurrentFrame()
@@ -1104,8 +1038,7 @@ final class OasisDesktopPetPanel: NSObject {
         }
         fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 24.0, count: 3, prism: state.character == "joi", now: now)
         if state.showSpeechBubble {
-            activeQuip = PetTrickQuips.scroll(state.character, zh: state.isChinese, humorPct: trickState.tarsHumorPct)
-            bubbleUntil = max(bubbleUntil, now + 2.0)
+            speakQuip(PetTrickQuips.scroll(state.character, zh: state.isChinese, humorPct: trickState.tarsHumorPct), durationSec: 2.0, now: now)
         }
         var act: [String: Any] = ["action": "poke", "combo": false, "streak": 1, "chimeOnly": true, "motif": "scroll"]
         if let hp = humorOut { act["humorPct"] = hp }
@@ -1168,7 +1101,9 @@ final class OasisDesktopPetPanel: NSObject {
                 self.pokeFallbackWorkItem = nil
                 self.activeQuip = fallbackText
                 self.bubbleUntil = max(self.bubbleUntil, CFAbsoluteTimeGetCurrent() + (isCombo ? 3.0 : 2.5))
+                self.speechEngine.begin(text: fallbackText, character: self.state.character, bubbleDurationSec: isCombo ? 3.0 : 2.5, now: CFAbsoluteTimeGetCurrent())
                 self.renderCurrentFrame()
+                self.reconcileTimers()
             }
             pokeFallbackWorkItem = work
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(60), execute: work)

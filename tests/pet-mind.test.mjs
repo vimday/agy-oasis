@@ -224,13 +224,21 @@ test('PetMind spontaneous & market-aware quips, formatPetMarketItems barePrice, 
   // Big market move fast-track fires marketDown quip
   const bigEv = mind.onTelemetryTick({ ...base, marketRegime: 'marketDown', marketBigMoveKey: 'BTC-USD:marketDown' });
   assert.equal(bigEv?.category, 'marketDown');
-  assert.equal(bigEv?.durationMs, 3400);
+  assert.equal(bigEv?.durationMs, 5000);
 
-  // After quiet interval without marketRegime -> spontaneous in-character quip
-  now += 200_000;
+  // Scheduled spontaneous deadline fires reliably after quiet interval without starvation
+  now += 65_000;
+  mind.onTelemetryTick({ ...base, marketRegime: null, marketBigMoveKey: null });
+  now += 45_000;
   const spEv = mind.onTelemetryTick({ ...base, marketRegime: null, marketBigMoveKey: null });
   assert.equal(spEv?.category, 'spontaneous');
   assert.equal(spEv?.kind, 'speech');
+  assert.equal(spEv?.durationMs, 4800);
+
+  // Explicit onChat picks fresh in-character spontaneous quip immediately
+  const chatEv = mind.onChat('whale', true, null);
+  assert.equal(chatEv.category, 'spontaneous');
+  assert.ok(chatEv.quip.length > 0 && chatEv.quip.length <= 64);
 
   // Zen mode stays silent even on big market moves
   now += 500_000;

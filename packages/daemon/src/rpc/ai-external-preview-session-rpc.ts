@@ -247,9 +247,10 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
 
   registerTypedRpc(registry, 'preview.localHtmlRegister', ({ filePath }) => {
     // Strictly validate against server-known workspace roots (never trust caller-supplied workspaceRoot).
-    const reg = deps.htmlJail.register(filePath, { allowedRoots: deps.getWorkspaceRoots() });
     const info = deps.getServerInfo();
-    const origin = info ? `http://${info.host}:${info.port}` : 'http://127.0.0.1:0';
+    if (!info || !info.port) throw new Error('Sidecar HTTP server is not listening');
+    const reg = deps.htmlJail.register(filePath, { allowedRoots: deps.getWorkspaceRoots() });
+    const origin = `http://${info.host}:${info.port}`;
     return { url: `${origin}${reg.urlPath}`, token: reg.token, expiresAt: Date.now() + 30 * 60 * 1000 };
   });
 

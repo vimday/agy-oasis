@@ -258,14 +258,15 @@ export async function handleConfigAndThemeRoutes(
 
   if (req.method === 'POST' && url.pathname === '/api/pet/event') {
     const body = await readJsonBody(req);
-    const allowedKinds = new Set(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat', 'dance']);
+    const allowedKinds = new Set(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat', 'dance', 'chat']);
     if (body.kind !== undefined && (typeof body.kind !== 'string' || !allowedKinds.has(body.kind))) {
       sendJson(res, 400, { ok: false, error: `invalid pet event kind "${String(body.kind)}"` });
       return true;
     }
     const kind = typeof body.kind === 'string' ? body.kind : 'speech';
     const rawQuip = typeof body.quip === 'string' ? body.quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';
-    if (kind === 'speech' && !rawQuip) {
+    const finalQuip = rawQuip || (kind === 'chat' ? (ctx.pickPetChatQuip?.() ?? '') : '');
+    if (kind === 'speech' && !finalQuip) {
       sendJson(res, 400, { ok: false, error: 'quip text is required' });
       return true;
     }
@@ -274,7 +275,7 @@ export async function handleConfigAndThemeRoutes(
       sendJson(res, 409, { ok: false, error: !ctx.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled' });
       return true;
     }
-    const rawDur = typeof body.durationMs === 'number' && Number.isFinite(body.durationMs) ? body.durationMs : 2800;
+    const rawDur = typeof body.durationMs === 'number' && Number.isFinite(body.durationMs) ? body.durationMs : (kind === 'chat' ? 4800 : 2800);
     const durationMs = Math.max(600, Math.min(6000, Math.round(rawDur)));
     const humorPct = typeof body.humorPct === 'number' && Number.isFinite(body.humorPct)
       ? Math.max(0, Math.min(100, Math.round(body.humorPct)))
@@ -282,11 +283,11 @@ export async function handleConfigAndThemeRoutes(
     ctx.onPetPlayEvent?.(kind, humorPct);
     const handled = await ctx.audioBridge.sendPetEvent({
       kind,
-      ...(rawQuip ? { quip: rawQuip } : {}),
+      ...(finalQuip ? { quip: finalQuip } : {}),
       ...(humorPct !== undefined ? { humorPct } : {}),
       durationMs,
     });
-    sendJson(res, 200, { ok: true, handled, kind, ...(rawQuip ? { quip: rawQuip } : {}) });
+    sendJson(res, 200, { ok: true, handled, kind, ...(finalQuip ? { quip: finalQuip } : {}) });
     return true;
   }
 

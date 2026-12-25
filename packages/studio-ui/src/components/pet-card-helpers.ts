@@ -5,7 +5,9 @@ import {
 } from '@agy-oasis/protocol/browser';
 import { getVectorCompanionChime, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { postApi, studioApi, studioFetch } from '../api-client.js';
+import { studioFetch } from '../api-client.js';
+import { useStudioApi } from '../studio-context.js';
+import type { StudioTransport } from '../transport.js';
 
 export const PET_DEFAULT_CFG: DesktopPetConfig = {
   enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
@@ -52,17 +54,16 @@ export function formatStudioPetMarketPreview(
 }
 
 export function sendNativePetPlay(
+  api: StudioTransport,
   enabled: boolean,
-  kind: 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance',
+  kind: 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance' | 'chat',
   extra?: { quip?: string; durationMs?: number; humorPct?: number },
 ): void {
   if (!enabled) return;
   const payload = { kind, ...(extra ?? {}) };
-  if (typeof studioApi.sendPetEvent === 'function') {
-    void studioApi.sendPetEvent(payload).catch(() => {});
-    return;
+  if (typeof api.sendPetEvent === 'function') {
+    void api.sendPetEvent(payload).catch(() => {});
   }
-  void postApi('/api/pet/event', payload).catch(() => {});
 }
 
 let previewAudioCtx: AudioContext | null = null;
@@ -126,8 +127,12 @@ export function playSignatureSound(id: VectorCompanionId, variant: 'poke' | 'tri
   playSynthNotes(id, notes, volume);
 }
 
-function isDirectSidecarHttp(): boolean {
-  if (studioApi.hostManagedStageWrites === true) return false;
+function isRpcMode(api: StudioTransport): boolean {
+  return api.isRpcTransport === true || api.hostManagedStageWrites === true;
+}
+
+function isDirectSidecarHttp(api: StudioTransport): boolean {
+  if (isRpcMode(api)) return false;
   if (typeof window === 'undefined') return true;
   return /^https?:$/i.test(window.location.protocol);
 }
@@ -146,17 +151,19 @@ function buildHttpPoseUrl(char: VectorCompanionId, pose: string, token: string):
  * and falls back to a one-time cached RPC (`studio.getPetArt`) or `/api/pet-art` bridge fetch on Hub/blob frames.
  */
 export function useResolvedPetArt(raw?: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {
+  const api = useStudioApi();
+  const rpcMode = isRpcMode(api);
   const rawKey = raw ? Object.entries(raw).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join('|') : '';
   const needsBridgeFetch = Boolean(
-    raw && Object.values(raw).some((v) => typeof v === 'string' && v.startsWith('/pet-art/')) && !isDirectSidecarHttp(),
+    raw && Object.values(raw).some((v) => typeof v === 'string' && v.startsWith('/pet-art/')) && !isDirectSidecarHttp(api),
   );
   const [bridged, setBridged] = useState<Readonly<Record<string, string>> | null>(() => (rawKey && cachedArtKey === rawKey ? cachedArtUris : null));
   useEffect(() => {
     if (!needsBridgeFetch || !rawKey) return;
     if (cachedArtKey === rawKey && cachedArtUris) { setBridged(cachedArtUris); return; }
     let cancelled = false;
-    const req = studioApi.hostManagedStageWrites === true
-      ? studioApi.callRpc<{ uris?: Record<string, string> }>('studio.getPetArt', {}).then((r) => (r.ok ? r.data ?? null : null))
+    const req = rpcMode
+      ? api.callRpc<{ uris?: Record<string, string> }>('studio.getPetArt', {}).then((r) => (r.ok ? r.data ?? null : null))
       : studioFetch('/api/pet-art').then((r) => (r.ok ? r.json() as Promise<{ uris?: Record<string, string> }> : null));
     void req
       .then((d) => {
@@ -167,7 +174,7 @@ export function useResolvedPetArt(raw?: Readonly<Record<string, string>>): Reado
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [needsBridgeFetch, rawKey]);
+  }, [api, needsBridgeFetch, rawKey, rpcMode]);
   return needsBridgeFetch ? (bridged ?? undefined) : raw;
 }
 
@@ -178,11 +185,13 @@ export function useResolvedPetPoses(
   character: VectorCompanionId,
   manifest?: Readonly<Record<string, Readonly<Record<string, string>>>>,
 ): Readonly<Record<string, string>> | undefined {
+  const api = useStudioApi();
+  const rpcMode = isRpcMode(api);
   const rawChar = manifest?.[character];
   const entries = useMemo(() => (rawChar ? Object.entries(rawChar).sort(([a], [b]) => a.localeCompare(b)) : []), [rawChar]);
   const stamp = entries.map(([k, v]) => `${k}:${v.startsWith('data:') ? v.length : v}`).join('|');
   const inlineData = entries.length > 0 && entries.every(([, v]) => v.startsWith('data:'));
-  const directHttp = !inlineData && entries.length > 0 && isDirectSidecarHttp();
+  const directHttp = !inlineData && entries.length > 0 && isDirectSidecarHttp(api);
   const needsFetch = !inlineData && !directHttp && entries.length > 0;
 
   const httpUrls = useMemo(() => {
@@ -202,8 +211,8 @@ export function useResolvedPetPoses(
     const hit = cachedPosesByChar.get(character);
     if (hit && hit.stamp === stamp) { setFetched({ char: character, stamp, poses: hit.poses }); return; }
     let cancelled = false;
-    const req = studioApi.hostManagedStageWrites === true
-      ? studioApi.callRpc<{ poses?: Record<string, string> }>('studio.getPetArt', { char: character }).then((r) => (r.ok ? r.data ?? null : null))
+    const req = rpcMode
+      ? api.callRpc<{ poses?: Record<string, string> }>('studio.getPetArt', { char: character }).then((r) => (r.ok ? r.data ?? null : null))
       : studioFetch(`/api/pet-art?char=${encodeURIComponent(character)}`).then((r) => (r.ok ? r.json() as Promise<{ poses?: Record<string, string> }> : null));
     void req
       .then((d) => {
@@ -213,7 +222,7 @@ export function useResolvedPetPoses(
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [character, needsFetch, stamp]);
+  }, [api, character, needsFetch, rpcMode, stamp]);
 
   if (inlineData) return rawChar;
   if (directHttp) return httpUrls;

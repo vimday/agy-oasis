@@ -102,12 +102,31 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       const defPose = id === 'joi' ? 'billboard' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
-    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 12);
-    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 12);
-    assert.equal(Object.keys(bundledPoses.whale ?? {}).length, 10);
-    assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 9);
-    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 8);
-    assert.equal(Object.keys(bundledPoses.tars ?? {}).length, 9);
+    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 13);
+    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 13);
+    assert.equal(Object.keys(bundledPoses.whale ?? {}).length, 11);
+    assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 10);
+    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 9);
+    assert.equal(Object.keys(bundledPoses.tars ?? {}).length, 10);
+    for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+      assert.ok(bundledPoses[id]?.talk, `${id} has pixel-locked talk.webp sprite`);
+    }
+    // Text-to-syllable lip-sync cadence engine + Whale inverted polarity + alt-skin lock
+    const enTl = sensory.buildSpeechTimeline('Fist my bump! Amaze, Cooper.', 'rocky', 3000);
+    assert.ok(enTl.beats.length >= 5 && enTl.totalMs <= 3000);
+    const zhTl = sensory.buildSpeechTimeline('热腾腾的白米饭来啦！', 'whale', 3000);
+    assert.ok(zhTl.beats.length >= 7);
+    const openFr = sensory.sampleSpeechFrame(zhTl, zhTl.beats[0].startMs + 20);
+    const closedFr = sensory.sampleSpeechFrame(zhTl, zhTl.beats[0].openEndMs + 10);
+    assert.equal(openFr.active, true);
+    assert.equal(openFr.mouthOpen, true);
+    assert.equal(closedFr.mouthOpen, false);
+    assert.equal(sensory.shouldShowTalkSprite('pup', 'idle', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('pup', 'royal', openFr), false);
+    assert.equal(sensory.shouldShowTalkSprite('whale', 'idle', openFr), false);
+    assert.equal(sensory.shouldShowTalkSprite('whale', 'idle', closedFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'billboard', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'cyber', openFr), false);
     // Multi-pose mapping parity across all 6 characters, skins & 8 BR2049 Joi personas
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', true), 'working_b');
@@ -268,6 +287,11 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
 
     const bad = await run('pet', 'invalid-char');
     assert.equal(bad.code, 1);
+
+    // `pet chat` must pass entry.ts choice validation (reaches live sidecar check, never "Invalid pet option")
+    const chatNoDaemon = await run('pet', 'chat', '--json');
+    assert.equal(chatNoDaemon.code, 1);
+    assert.ok(chatNoDaemon.out.includes('Sidecar is not running'), `expected sidecar check, got: ${chatNoDaemon.out}${chatNoDaemon.err}`);
 
     // Full documented 2-arg subcommands: on <char>, character <id>, size <sz>, anchor <pos>, say validation
     const r4 = await run('pet', 'on', 'joi', '--style', 'rain', '--json');
@@ -628,5 +652,45 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     renderCard({ ...baseSnapshot, desktopPet: { ...baseSnapshot.desktopPet, showMarketTicker: false } });
     assert.equal(host.all((el) => el.getAttribute('class') === 'oasis-pet-market-pill').length, 0);
     assert.ok(host.all((el) => el.getAttribute('data-disabled') === '1').length >= 1);
+
+    // Full Oasis (/oasis) RPC transport resolves /pet-art/ via studio.getPetArt RPC instead of relative HTTP URLs (F1 regression guard)
+    const rpcCalls = [];
+    const sentPlay = [];
+    const fakeRpcTransport = {
+      ...studio.studioApi,
+      isRpcTransport: true,
+      hostManagedStageWrites: true,
+      async callRpc(method, params) {
+        rpcCalls.push({ method, params });
+        if (method === 'studio.getPetArt' && params?.char) {
+          return { ok: true, data: { poses: { idle: 'data:image/webp;base64,IDLE', talk: 'data:image/webp;base64,TALK' } } };
+        }
+        return { ok: true, data: { uris: { pup: 'data:image/webp;base64,PUP', tars: 'data:image/webp;base64,TARS' } } };
+      },
+      async sendPetEvent(payload) { sentPlay.push(payload); return { ok: true, handled: true }; },
+    };
+    const rpcHost = new TestElement('div');
+    studio.render(
+      studio.h(studio.StudioTransportContext.Provider, { value: fakeRpcTransport },
+        studio.h(studio.DesktopPetCard, {
+          snapshot: {
+            ...baseSnapshot,
+            desktopPetArt: { pup: '/pet-art/pup/idle.webp?v=aaaaaaaaaaaa', tars: '/pet-art/tars/idle.webp?v=bbbbbbbbbbbb' },
+            desktopPetPoses: { tars: { idle: 'bbbbbbbbbbbb.w', talk: 'cccccccccccc.w' } },
+          },
+          isDark: true, onSensoryChange: () => {}, onPetChange: () => {}, t: (k) => tr.tOasis(k),
+        }),
+      ),
+      rpcHost,
+    );
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(rpcCalls.some((c) => c.method === 'studio.getPetArt' && !c.params?.char), 'Full Oasis fetches roster art via studio.getPetArt RPC');
+    assert.ok(rpcCalls.some((c) => c.method === 'studio.getPetArt' && c.params?.char === 'tars'), 'Full Oasis fetches poses via studio.getPetArt RPC');
+    const imgs = rpcHost.all((el) => el.tagName === 'img');
+    assert.equal(imgs.some((img) => (img.getAttribute('src') ?? '').startsWith('/pet-art/')), false, 'Full Oasis never emits raw /pet-art/ URLs');
+    const chatBtn = rpcHost.all((el) => el.tagName === 'button' && el.textContent.includes('聊一句'))[0];
+    assert.ok(chatBtn, 'renders Chat button');
+    await chatBtn.fire('click');
+    assert.ok(sentPlay.some((p) => p.kind === 'chat' && typeof p.quip === 'string'), 'Full Oasis Chat routes over RPC sendPetEvent');
   });
 });

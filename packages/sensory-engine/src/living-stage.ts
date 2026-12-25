@@ -27,14 +27,10 @@ export class LivingStageEngine {
   private readonly play = new StagePlayTracker();
   private state: LivingStageState | null = null;
   private stageWidth = 600; private stageHeight = 96; private gazeX = 0; private blinking = false;
-  private socialTimer: ReturnType<typeof setTimeout> | null = null;
-  private blinkTimer: ReturnType<typeof setTimeout> | null = null;
-  private blinkRestoreTimer: ReturnType<typeof setTimeout> | null = null;
-  private bubbleTimer: ReturnType<typeof setTimeout> | null = null;
-  private pawTimer: ReturnType<typeof setInterval> | null = null;
-  private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
-  private suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
-  private dragCleanup: (() => void) | null = null;
+  private socialTimer: ReturnType<typeof setTimeout> | null = null; private blinkTimer: ReturnType<typeof setTimeout> | null = null;
+  private blinkRestoreTimer: ReturnType<typeof setTimeout> | null = null; private bubbleTimer: ReturnType<typeof setTimeout> | null = null;
+  private pawTimer: ReturnType<typeof setInterval> | null = null; private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private suppressClickTimer: ReturnType<typeof setTimeout> | null = null; private dragCleanup: (() => void) | null = null;
   private suppressNextClick = false; private sceneSeq = 0; private disposed = false;
   private hookMood: VectorCompanionMood | null = null; private pokeCount = 0; private vectorPhase = 0;
   private tempOverrides: Record<number, { xPct: number; flip: boolean }> = {};
@@ -280,7 +276,9 @@ export class LivingStageEngine {
       this.bubbleEl.setAttribute('data-align', xPct > 72 ? 'right' : xPct < 28 ? 'left' : 'center');
     }
     this.bubbleEl.textContent = text; this.bubbleEl.setAttribute('data-open', '1');
-    this.bubbleTimer = setTimeout(() => { this.bubbleTimer = null; this.bubbleEl.setAttribute('data-open', '0'); }, durationMs);
+    const sp = this.state ? resolveStageSquad(this.state)[idx] : undefined;
+    if (sp && isVectorCompanionId(sp)) this.play.startSpeech(this.actorEls[idx], sp, text, durationMs, this.state?.desktopPetPoses?.[sp]?.talk);
+    this.bubbleTimer = setTimeout(() => { this.bubbleTimer = null; this.bubbleEl.setAttribute('data-open', '0'); this.play.stopSpeech(); }, durationMs);
   }
 
   private syncBackgroundTimers(s: LivingStageState): void {
@@ -308,6 +306,10 @@ export class LivingStageEngine {
       this.blinkTimer = setTimeout(() => {
         this.blinkTimer = null; if (!this.state || this.doc.hidden) return;
         this.blinking = true; this.renderActorAt(0, this.state, this.poses[0] ?? 'idle');
+        if (this.state.status === 'idle' && this.fsm.priority === 0 && this.sceneSeq % 2 === 0) {
+          const lead = resolveStageSquad(this.state)[0];
+          if (lead && isVectorCompanionId(lead)) { const b = this.play.idleMicroBeat(lead); this.playActorAnim(0, b.anim); spawnStageEmote(this.doc, this.actorEls[0], b.emote); }
+        }
         if (this.blinkRestoreTimer !== null) clearTimeout(this.blinkRestoreTimer);
         this.blinkRestoreTimer = setTimeout(() => {
           this.blinkRestoreTimer = null; this.blinking = false;
@@ -340,7 +342,7 @@ export class LivingStageEngine {
   private clearTimers(): void {
     for (const id of [this.socialTimer, this.blinkTimer, this.blinkRestoreTimer, this.bubbleTimer, this.typingResetTimer, this.suppressClickTimer]) if (id !== null) clearTimeout(id);
     if (this.pawTimer !== null) clearInterval(this.pawTimer);
-    this.matrix.stop();
+    this.matrix.stop(); this.play.stopSpeech();
     this.socialTimer = this.blinkTimer = this.blinkRestoreTimer = this.bubbleTimer = this.typingResetTimer = this.suppressClickTimer = null;
     this.pawTimer = null; this.blinking = false; this.bubbleEl.setAttribute('data-open', '0');
   }

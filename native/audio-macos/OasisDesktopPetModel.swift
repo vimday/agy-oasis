@@ -335,6 +335,8 @@ struct PetRenderSnapshot {
     let fxParticles: [PetParticle]
     let physicsPose: PetPhysicsPose
     let trick: PetTrickSnapshot
+    let speech: PetSpeechFrame
+    let lifePose: PetLifePose
 }
 
 // MARK: - Right-Click Native NSMenu Extension
@@ -464,6 +466,7 @@ extension OasisDesktopPetPanel {
         let playItem = NSMenuItem(title: zh ? "✦ 快速互动" : "✦ Quick Play", action: nil, keyEquivalent: "")
         let playSub = NSMenu(title: "Quick Play")
         let plays: [(id: String, title: String)] = [
+            ("chat", zh ? "💬 闲聊一句" : "💬 Chat / Random Quip"),
             ("signature_trick", PetTrickQuips.signatureMenuTitle(character: state.character, zh: zh)),
             ("dance", zh ? "四拍欢庆舞 ♪" : "Celebration Dance ♪"),
             ("toss_treat", zh ? "投喂零食 / 白米饭 / 棱镜" : "Toss Treat / Rice / Prism"),
@@ -584,6 +587,7 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuQuickPlay(_ sender: NSMenuItem) {
         guard let actionId = sender.representedObject as? String else { return }
+        if actionId == "chat" { triggerChatQuip(); return }
         handleQuickPlay(actionId)
     }
 

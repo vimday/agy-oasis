@@ -18,7 +18,7 @@ export const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 export type PetClickZone = 'head' | 'belly' | 'body';
-export type PetChimeMotif = 'poke' | 'trick' | 'dance' | 'bump' | 'scroll';
+export type PetChimeMotif = 'poke' | 'trick' | 'dance' | 'bump' | 'scroll' | 'chat';
 
 export const PetActionEventSchema = z.object({
   event: z.literal('pet.action'),
@@ -37,7 +37,7 @@ export const PetActionEventSchema = z.object({
   combo: z.boolean().optional(),
   chimeOnly: z.boolean().optional(),
   zone: z.enum(['head', 'belly', 'body']).optional(),
-  motif: z.enum(['poke', 'trick', 'dance', 'bump', 'scroll']).optional(),
+  motif: z.enum(['poke', 'trick', 'dance', 'bump', 'scroll', 'chat']).optional(),
   humorPct: z.number().int().min(0).max(100).optional(),
   streak: z.number().int().min(1).max(999).optional(),
   x: z.number().finite().min(-32768).max(32768).optional(),
@@ -93,9 +93,9 @@ export function buildPetChimeNotes(
     const chord = character === 'rocky' ? [64, 71, 76, 83, 90] : [...(TRICK_MOTIFS[character] ?? POKE_MOTIFS.pup)];
     return chord.map((midi, i) => [midi, Math.max(28, vel + 8 - i * 2), i < 3 ? 0 : (i - 2) * 34, 420]);
   }
-  if (motif === 'scroll') {
+  if (motif === 'scroll' || motif === 'chat') {
     const base = (POKE_MOTIFS[character] ?? POKE_MOTIFS.pup)[0] ?? 74;
-    return [[base, Math.max(22, vel - 8), 0, 150], [base + 7, Math.max(20, vel - 12), 40, 190]];
+    return [[base, Math.max(20, vel - 10), 0, 145], [base + (motif === 'chat' ? 4 : 7), Math.max(18, vel - 14), 45, 190]];
   }
   const src = motif === 'dance' ? DANCE_MOTIFS[character] : motif === 'trick' ? TRICK_MOTIFS[character] : POKE_MOTIFS[character];
   const seq = src ?? POKE_MOTIFS.pup;
@@ -161,7 +161,7 @@ export function mapActionToBondKind(motif?: PetChimeMotif, zone?: PetClickZone):
 
 export function mapPlayEventToBondKind(kind: string): PetBondEventKind | null {
   const m: Record<string, PetBondEventKind> = {
-    poke: 'poke', treat: 'treat', spin: 'spin', stroll: 'stroll', chase: 'chase', trick: 'trick', dance: 'dance',
+    poke: 'poke', treat: 'treat', spin: 'spin', stroll: 'stroll', chase: 'chase', trick: 'trick', dance: 'dance', chat: 'poke',
   };
   return m[kind] ?? null;
 }

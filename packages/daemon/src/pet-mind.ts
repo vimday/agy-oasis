@@ -116,18 +116,11 @@ export class PetMind {
   private readonly cooldowns = new Map<string, number>();
   private readonly hadErrorByConv = new Map<string, number>();
   private readonly highCtxArmed = new Map<string, number>(); // 0=unfired, 1=fired80, 2=fired92
-  private lastSpeechAt = 0;
-  private lastToolFamily: ToolFamily | null = null;
-  private lastToolQuipAt = 0;
-  private lastMorningDate = '';
-  private lastFocusGoalDate = '';
-  private idleSinceMs: number | null = null;
-  private pokeStreak = 0;
-  private lastPokeAt = 0;
-  private completionStreak = 0;
-  private lastCompletionAt = 0;
-  private toolBurstTimes: number[] = [];
-  private quotaLowArmed = true;
+  private lastSpeechAt = 0; private lastHookSpeechAt = 0; private nextSpontaneousAt = 0;
+  private lastToolFamily: ToolFamily | null = null; private lastToolQuipAt = 0;
+  private lastMorningDate = ''; private lastFocusGoalDate = ''; private idleSinceMs: number | null = null;
+  private pokeStreak = 0; private lastPokeAt = 0; private completionStreak = 0; private lastCompletionAt = 0;
+  private toolBurstTimes: number[] = []; private quotaLowArmed = true;
 
   constructor(opts: PetMindOptions = {}) {
     this.now = opts.nowMs ?? (() => Date.now());
@@ -140,16 +133,23 @@ export class PetMind {
     return (pool[this.bag.next(`${character}:${isZh ? 'z' : 'e'}:${category}`, pool.length)] ?? pool[0] ?? '').slice(0, 64);
   }
   private canFire(key: string, _cooldownMs: number, nowMs: number): boolean { return nowMs >= (this.cooldowns.get(key) ?? 0); }
-  private markFired(key: string, cooldownMs: number, nowMs: number): void {
+  private markFired(key: string, cooldownMs: number, nowMs: number, isHook = false): void {
     this.cooldowns.set(key, nowMs + cooldownMs); this.lastSpeechAt = nowMs;
+    if (isHook) this.lastHookSpeechAt = nowMs;
     if (this.cooldowns.size > 128) { const k = this.cooldowns.keys().next().value; if (k !== undefined) this.cooldowns.delete(k); }
   }
   private emit(
     character: DesktopPetCharacter, isZh: boolean, category: PetQuipCategory, kind: PetMindEventOut['kind'],
-    durationMs: number, cooldownKey: string, cooldownMs: number, stageMood?: PetMindEventOut['stageMood'],
+    durationMs: number, cooldownKey: string, cooldownMs: number, stageMood?: PetMindEventOut['stageMood'], isHook = false,
   ): PetMindEventOut {
-    this.markFired(cooldownKey, cooldownMs, this.now());
+    this.markFired(cooldownKey, cooldownMs, this.now(), isHook);
     return { kind, category, quip: this.pickLine(character, category, isZh), durationMs, ...(stageMood ? { stageMood } : {}) };
+  }
+
+  onChat(character: DesktopPetCharacter, isZh: boolean, marketRegime?: 'marketUp' | 'marketDown' | 'marketCalm' | null): PetMindEventOut {
+    const useMkt = Boolean(marketRegime && this.rng() < 0.25);
+    const cat: PetQuipCategory = useMkt ? marketRegime! : 'spontaneous';
+    return this.emit(character, isZh, cat, 'speech', 4800, 'chat', 0);
   }
 
   onPoke(character: DesktopPetCharacter, isZh: boolean, incomingStreak?: number, zone?: PetClickZone): PetMindEventOut {
@@ -258,7 +258,7 @@ export class PetMind {
       const famKey = `tool:${family}`;
       if ((familyChanged || globalReady) && this.canFire(famKey, 12_000, nowMs) && nowMs - this.lastToolQuipAt >= 6000) {
         this.lastToolFamily = family; this.lastToolQuipAt = nowMs;
-        return this.emit(character, isZh, TOOL_CATEGORY[family], 'tool', 2200, famKey, 12_000, family === 'search' ? 'reading' : 'working');
+        return this.emit(character, isZh, TOOL_CATEGORY[family], 'tool', 2400, famKey, 12_000, family === 'search' ? 'reading' : 'working', true);
       }
     }
     return null;
@@ -316,23 +316,26 @@ export class PetMind {
     }
 
     // Big market move fast-track (only when pet ticker enabled & live quotes moved meaningfully)
-    if (input.marketRegime && input.marketBigMoveKey && nowMs - this.lastSpeechAt >= 120_000
-      && this.canFire(`mkt:${input.marketBigMoveKey}`, 900_000, nowMs)) {
-      return this.emit(input.character, input.isZh, input.marketRegime, 'speech', 3400, `mkt:${input.marketBigMoveKey}`, 900_000);
+    if (input.marketRegime && input.marketBigMoveKey && nowMs - this.lastSpeechAt >= 45_000
+      && this.canFire(`mkt:${input.marketBigMoveKey}`, 600_000, nowMs)) {
+      return this.emit(input.character, input.isZh, input.marketRegime, 'speech', 5000, `mkt:${input.marketBigMoveKey}`, 600_000);
     }
 
-    // Lively yet unobtrusive sentient spontaneous musings (3-5m idle, 4.5-7m working; optional market blend)
-    if (input.mood === 'idle' || input.mood === 'working') {
+    // Lively, deterministic spontaneous musings (first beat ~28-42s, then 55-95s idle / 75-120s active)
+    if (input.mood === 'idle' || input.mood === 'working' || input.mood === 'reading') {
       const idle = input.mood === 'idle';
-      const quietMin = idle ? 120_000 : 150_000;
-      const prob = idle ? 0.28 : 0.22;
-      if (nowMs - this.lastSpeechAt >= quietMin && this.canFire('spontaneous', 180_000, nowMs) && this.rng() < prob) {
-        const useMkt = Boolean(input.marketRegime && this.canFire('marketQuip', 420_000, nowMs) && this.rng() < 0.36);
+      if (this.nextSpontaneousAt === 0) {
+        this.nextSpontaneousAt = nowMs + 28_000 + Math.floor(this.rng() * 14_000);
+      }
+      const hookQuietOk = nowMs - this.lastHookSpeechAt >= (idle ? 18_000 : 28_000);
+      const speechQuietOk = nowMs - this.lastSpeechAt >= (idle ? 30_000 : 42_000);
+      if (nowMs >= this.nextSpontaneousAt && hookQuietOk && speechQuietOk) {
+        const useMkt = Boolean(input.marketRegime && this.canFire('marketQuip', 240_000, nowMs) && this.rng() < 0.32);
         const cat: PetQuipCategory = useMkt ? input.marketRegime! : 'spontaneous';
         const cdKey = useMkt ? 'marketQuip' : 'spontaneous';
-        const cdMs = useMkt ? (420_000 + Math.floor(this.rng() * 240_000))
-          : (idle ? 180_000 + Math.floor(this.rng() * 120_000) : 270_000 + Math.floor(this.rng() * 150_000));
-        return this.emit(input.character, input.isZh, cat, 'speech', 3400, cdKey, cdMs);
+        const nextGap = idle ? (55_000 + Math.floor(this.rng() * 40_000)) : (75_000 + Math.floor(this.rng() * 45_000));
+        this.nextSpontaneousAt = nowMs + nextGap;
+        return this.emit(input.character, input.isZh, cat, 'speech', 4800, cdKey, useMkt ? 240_000 : 45_000);
       }
     }
 
@@ -341,7 +344,7 @@ export class PetMind {
 
   reset(): void {
     this.cooldowns.clear(); this.hadErrorByConv.clear(); this.highCtxArmed.clear(); this.bag.clear();
-    this.lastSpeechAt = 0; this.lastToolFamily = null; this.lastToolQuipAt = 0;
+    this.lastSpeechAt = 0; this.lastHookSpeechAt = 0; this.nextSpontaneousAt = 0; this.lastToolFamily = null; this.lastToolQuipAt = 0;
     this.idleSinceMs = null; this.pokeStreak = 0; this.completionStreak = 0; this.lastCompletionAt = 0; this.toolBurstTimes = [];
   }
 }

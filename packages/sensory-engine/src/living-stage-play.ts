@@ -1,4 +1,7 @@
 import {
+  buildSpeechTimeline, sampleSpeechFrame, shouldShowTalkSprite,
+} from './pet-lip-sync.js';
+import {
   getVectorCompanionChime, getVectorCompanionComboQuip, getVectorCompanionEmote, getVectorCompanionQuip,
   type VectorCompanionId,
 } from './vector-companions.js';
@@ -6,11 +9,13 @@ import {
 export const STAGE_PLAY_CSS = `
 @keyframes oasisDance{0%,100%{transform:none}18%{transform:translate(-5px,-10px) rotate(-7deg)}42%{transform:translate(5px,-11px) rotate(7deg)}66%{transform:translate(-4px,-9px) rotate(-5deg)}84%{transform:translate(4px,-6px) rotate(4deg)}}
 @keyframes oasisStartle{0%,100%{transform:none}25%{transform:translateY(-6px) rotate(-6deg)}55%{transform:translateY(-3px) rotate(6deg)}80%{transform:translateY(-1px) rotate(-3deg)}}
+@keyframes oasisSpeakNod{0%,100%{transform:none}40%{transform:translateY(-2.4px) scale(.988,1.022)}75%{transform:translateY(-.6px) rotate(1.4deg)}}
 @keyframes oasisLsEmote{0%{opacity:0;transform:translate(-50%,2px) scale(.65)}24%{opacity:1;transform:translate(-50%,-10px) scale(1.08)}100%{opacity:0;transform:translate(-50%,-24px) scale(.9)}}
 .oasis-anim-dance{animation:oasisDance 1.35s cubic-bezier(.22,1,.36,1)}
 .oasis-anim-startle{animation:oasisStartle .46s cubic-bezier(.22,1,.36,1)}
+.oasis-ls-actor[data-speaking="1"] .oasis-ls-hop{animation:oasisSpeakNod .26s ease-in-out infinite}
 .oasis-ls-emote{position:absolute;left:50%;top:-6px;z-index:5;pointer-events:none;font-size:13px;line-height:1;font-weight:700;text-shadow:0 1px 5px rgba(0,0,0,.35);animation:oasisLsEmote .64s cubic-bezier(.16,1,.3,1) forwards}
-@media (prefers-reduced-motion:reduce){.oasis-anim-dance,.oasis-anim-startle,.oasis-ls-emote{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.oasis-anim-dance,.oasis-anim-startle,.oasis-ls-emote,.oasis-ls-actor[data-speaking="1"] .oasis-ls-hop{animation:none!important}}
 `;
 
 const ZONE_Q: Record<VectorCompanionId, readonly [string, string, string, string]> = {
@@ -74,6 +79,50 @@ export class StagePlayTracker {
   private rubRev = 0;
   private lastRubAt = 0;
   private lastRubEmitAt = 0;
+  private speechTimer: ReturnType<typeof setInterval> | null = null;
+  private speechActor: HTMLElement | null = null;
+  private speechBaseHref: string | null = null;
+
+  stopSpeech(): void {
+    if (this.speechTimer !== null) { clearInterval(this.speechTimer); this.speechTimer = null; }
+    if (this.speechActor) {
+      this.speechActor.removeAttribute('data-speaking');
+      if (this.speechBaseHref) {
+        const img = this.speechActor.querySelector('svg image');
+        if (img) img.setAttribute('href', this.speechBaseHref);
+      }
+      this.speechActor = null; this.speechBaseHref = null;
+    }
+  }
+
+  startSpeech(actor: HTMLElement | undefined, id: VectorCompanionId, text: string, durationMs: number, talkHref?: string): void {
+    this.stopSpeech();
+    if (!actor || !text.trim()) return;
+    const timeline = buildSpeechTimeline(text, id, Math.min(2800, Math.round(durationMs * 0.85)));
+    if (timeline.totalMs <= 0) return;
+    const svgImg = actor.querySelector('svg image');
+    const baseHref = svgImg?.getAttribute('href') || null;
+    const defPose = id === 'joi' ? 'billboard' : 'idle';
+    this.speechActor = actor;
+    this.speechBaseHref = baseHref;
+    actor.setAttribute('data-speaking', '1');
+    const t0 = Date.now();
+    this.speechTimer = setInterval(() => {
+      const elapsed = Date.now() - t0;
+      if (elapsed >= timeline.totalMs) { this.stopSpeech(); return; }
+      if (svgImg && talkHref && baseHref) {
+        const frame = sampleSpeechFrame(timeline, elapsed);
+        svgImg.setAttribute('href', shouldShowTalkSprite(id, defPose, frame) ? talkHref : baseHref);
+      }
+    }, 65);
+    (this.speechTimer as unknown as { unref?: () => void }).unref?.();
+  }
+
+  idleMicroBeat(id: VectorCompanionId): { anim: string; emote: string } {
+    return id === 'joi' ? { anim: 'oasis-anim-levitate', emote: '✦' }
+      : id === 'tars' || id === 'rocky' ? { anim: 'oasis-anim-shimmy', emote: id === 'rocky' ? '♪' : '◈' }
+      : { anim: 'oasis-anim-hop', emote: id === 'whale' ? '🫧' : id === 'golden' ? '★' : '♥' };
+  }
 
   clickReaction(id: VectorCompanionId, pokeCount: number, zone: StageClickZone, locale?: string) {
     const isZh = typeof locale === 'string' && /^zh\b/i.test(locale), combo = pokeCount % 5 === 0;

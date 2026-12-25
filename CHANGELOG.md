@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.0.2 (2026-12-25)
+
+## English
+
+### Full Oasis (`/oasis`) Companion Rendering Fix & Full-Stack Self-Audit
+- **Fixed Broken Companion Images & Play Buttons in Full Oasis (`/oasis`) (`F1`):** Added `isRpcTransport` to `StudioTransport`, tagged `StageRpcTransport` with `isRpcTransport: true`, and updated `pet-card-helpers.ts`, `pet-tricks-studio.ts`, and `DesktopPetCard.tsx` to read `useStudioApi()` from `StudioTransportContext` instead of the module-level HTTP `studioApi`. Full Oasis inside Antigravity now resolves all 6 companion thumbnails, hero poses, and play events cleanly over `studio.getPetArt` / `pet.event` CDP-RPC with zero broken `/pet-art/` image requests.
+- **Full-Stack Audit Hardening (`F2`–`F6`, `L1`):**
+  - Guarded relative pack preview URLs on RPC transport (`AtelierPacksCard.tsx`).
+  - Preserved `saveCustomCss` display names, prevented partial `updateAccountConfig` edits from clobbering `autoSwitchEnabled` while retaining `accounts.setAutoSwitch`, forwarded real PrismPet import counts, and rejected `:0` port preview URLs in `StageRpcTransport` & `preview.localHtmlRegister`.
+  - Synced enabled rules packs consistently across `packs.reload`, `packs.create`, `packs.toggle`, and `packs.delete` so disabled rules packs stay disabled.
+  - Extended lossless browser catalog compression (`scripts/browser-catalogs.mjs`) with bit-exact roundtrip verification, reclaiming `~18 KB` from `stage-ui.js` (`1269 KB <= 1280 KB`).
+
+### Real Lip-Sync Speaking Animation Across All 6 Companions (`66` 4K WebP Sprites)
+- **6 Pixel-Locked Speaking Frames (`plugin/assets/pet/{pup,golden,whale,rocky,joi,tars}/talk.webp`):** Added a dedicated speaking frame for every companion with `0.00px` body registration error (verified over 3 rounds of visual QA, `9.4–9.8/10`):
+  - **Maltese (`pup`) & Golden (`golden`):** Open rosy Moonlab chibi mouth + tongue tucked naturally beneath the preserved `:3` upper lip.
+  - **Blue Whale Girl (`whale`):** Seamless tapered closed-mouth anime smile (inverted lip-sync polarity against her open-smile `idle` sprite for crisp Live2D open/close speech).
+  - **Joi (`joi`):** Natural softly parted lips with painterly lip catchlight and zero face distortion.
+  - **Rocky (`rocky`):** Recessed molten-gold Eridian acoustic glow across all 3 carapace vent rows (`21` individual ports) + floating harmonic wave arcs.
+  - **TARS (`tars`):** Sleek 11-bar micro-segmented Interstellar cyan OLED speech waveform behind authentic diagonal glass reflection + lit amber Cue Light.
+- **Syllable-Cadenced Lip-Sync Engine (`pet-lip-sync.ts` + `OasisDesktopPetSpeech.swift`):** Synchronizes mouth articulation, rhythmic speaking head nods, and character-specific voice FX (TARS live 5-bar OLED EQ, Rocky acoustic arcs, Joi Emanator carrier rings, Whale voice bubbles, Pup/Golden comic accents) across macOS floating `NSPanel`, Studio WebUI, and Composer Stage — cleanly pausing on punctuation and respecting non-default costumes.
+
+### Living Idle Body Language & Lively Spontaneous Dialogue (`chat` Trigger)
+- **Adaptive Zero-Idle-CPU Living Engine (`OasisDesktopPetLife.swift`):** Eliminated the static-standing idle feel with a 3-tier adaptive life loop: calm `12fps` breathing & spring hover gaze (`45s`), then `0fps` event-driven idle micro-beats every `5.5–9.2s` spanning **16 character-unique body-language gestures** (ear perks, tail wags, whale fin/bubble breaths, Rocky carapace checks & antenna waves, Joi holo-shimmer breeze & poses, TARS Cue Light winks & OLED scans, plus rare safe out-and-back mini-strolls), dropping automatically to `0.0%` CPU sleep after `300s` idle (`90s` Low Power Mode, `180s` user away, occluded window, or screen mirroring).
+- **Reliable Spontaneous Quips & Interactive `Chat` Action:** Decoupled hook speech cooldowns from spontaneous banter (`28–42s` initial idle beat, `55–95s` idle / `75–120s` active), enabled spontaneous thoughts during `reading` mood, extended readability to `4.8s`, and added a first-class **`chat` (`💬 聊一句` / `💬 Chat`)** action across Studio WebUI (clickable speech bubble + Chat chip), macOS Right-Click menu, `POST /api/pet/event`, `pet.event` RPC, and `agy-oasis pet chat`.
+
+## 简体中文
+
+### 修复 Full Oasis（`/oasis`）伴侣裂图 & 全栈深度自查加固
+- **修复 Full Oasis（`/oasis`）伴侣缩略图与主预览裂图（`F1`）：** 在 `StudioTransport` 显式标记 `isRpcTransport`，让 `pet-card-helpers.ts`、`pet-tricks-studio.ts` 与 `DesktopPetCard.tsx` 统一从 `StudioTransportContext` 读取当前传输层；在 Antigravity 宿主内打开 Full Oasis 时，全部 6 位伴侣头像、多姿态展台与互动按钮均通过 `studio.getPetArt` / `pet.event` CDP-RPC 正常加载与触发，彻底告别 `/pet-art/` 相对路径裂图。
+- **全栈审计修补（`F2`–`F6`、`L1`）：** 保护 RPC 模式下扩展包相对预览图路径；补齐 `saveCustomCss` 名称透传、修复 `updateAccountConfig` 局部保存覆盖开关、透传 PrismPet 真实导入计数、拦截 `:0` 端口本地 HTML 预览地址；统一 `packs.reload`/`create`/`toggle`/`delete` 规则包启用状态同步，防止已禁用规则复活；扩展无损词典压缩（`scripts/browser-catalogs.mjs`）并内建逐字节往返校验，为 `stage-ui.js` 释放约 `18 KB` 体积余量。
+
+### 全 6 位桌面伴侣「说话嘴巴会动」真实口型同步（全套升级至 `66` 张 4K WebP）
+- **6 张零位移口型/发声帧（`plugin/assets/pet/*/talk.webp`）：** 经 3 轮高清像素级视觉验收（`9.4–9.8/10`），零身体偏移、零拼接缝：
+  - **小白（`pup`）与小金毛（`golden`）：** 完整保留原版韩国 Moonlab `:3` 上唇线条，下方自然张开粉嫩小嘴与小舌头，无闪烁腮红。
+  - **DeepSeek 蓝鲸娘（`whale`）：** 精准贴合上唇平面的细尖闭合微笑帧（与自带微笑张嘴的 `idle` 帧采用反向极性切换，实现丝滑 Live2D 说话开合）。
+  - **Joi（`joi`）：** 自然轻启红唇与柔光高光，保留全部瓷肌写实质感。
+  - **石头 Rocky（`rocky`）：** 全身左/中/右三列共 `21` 枚火山岩深凹气孔透出熔金琥珀声波微光，并伴随厄里迪亚音符弧线。
+  - **TARS（`tars`）：** 原生斜角玻璃反光下的 11 柱细格《星际穿越》军工青色 OLED 声波屏 + 暖琥珀提示灯实时点亮。
+- **音节节奏口型同步引擎（`pet-lip-sync.ts` + `OasisDesktopPetSpeech.swift`）：** 按中英文字符与标点停顿自动驱动口型开合、说话微点头与各角色专属发声特效，横跨 macOS 悬浮桌宠、Studio 展台与输入框舞台全端一致，换装皮肤时智能保真不串帧。
+
+### 告别站桩！自适应零耗电肢体语言引擎 & 灵动随机台词 + `Chat` 闲聊
+- **三层自适应生命节律引擎（`OasisDesktopPetLife.swift`）：** 彻底解决待机“一动不动”的问题——活跃期 `12fps` 自然呼吸与鼠标悬停视线轻追（`45s`）；随后转入 `0fps` 定时微动作节拍（每 `5.5–9.2s` 唤醒一次），囊括 **16 种角色专属肢体语言**（抖耳摇尾、鲸鱼摆尾吐泡、Rocky 检视甲壳与挥爪、Joi 全息流光微风、TARS 眨提示灯与扫屏、以及偶尔原地往返小踱步），静置 `300s` / 低电量 `90s` / 离席 `180s` / 遮挡或投屏时自动沉睡回 `0.0%` CPU。
+- **随机台词彻底复活 + 新增「聊一句（`chat`）」入口：** 解耦 Hook 播报与闲聊冷却（首个闲聊 `28–42s` 即可自然冒出，待机 `55–95s`、活跃 `75–120s` 稳定触发），开放 `reading` 态随口聊，气泡停留延长至 `4.8s`；Studio 展台新增可点击气泡与 **`💬 聊一句`** 按钮，macOS 右键菜单与 CLI 同步支持 **`agy-oasis pet chat`**。
+
+---
+
 ## 2.0.1 (2026-12-25)
 
 ## English

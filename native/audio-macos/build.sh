@@ -17,6 +17,8 @@ PET_LAYOUT_SRC="${SCRIPT_DIR}/OasisDesktopPetLayout.swift"
 PET_RENDER_SRC="${SCRIPT_DIR}/OasisDesktopPetRenderers.swift"
 PET_JOI_SRC="${SCRIPT_DIR}/OasisDesktopPetJoi.swift"
 PET_TARS_WHALE_SRC="${SCRIPT_DIR}/OasisDesktopPetTarsWhale.swift"
+PET_SPEECH_SRC="${SCRIPT_DIR}/OasisDesktopPetSpeech.swift"
+PET_LIFE_SRC="${SCRIPT_DIR}/OasisDesktopPetLife.swift"
 DIST_DIR="${SCRIPT_DIR}/dist"
 BIN="${DIST_DIR}/OasisAudioCompanion"
 
@@ -46,6 +48,8 @@ build_one() {
     "${PET_RENDER_SRC}" \
     "${PET_JOI_SRC}" \
     "${PET_TARS_WHALE_SRC}" \
+    "${PET_SPEECH_SRC}" \
+    "${PET_LIFE_SRC}" \
     -o "${out}"
 }
 if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then
@@ -93,7 +97,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.0.1"
+assert probe["version"] == "2.0.2"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
 assert isinstance(probe["activeDisplayCount"], int) and probe["activeDisplayCount"] >= 1
@@ -126,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.0.1"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.0.2"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"
@@ -249,7 +253,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
                 "locale": "zh-CN",
             })
             assert r_vis["ok"] is True and r_vis["visible"] is True, r_vis
-            for play_kind in ["trick", "dance", "spin"]:
+            for play_kind in ["chat", "trick", "dance", "spin"]:
                 r_pl = send_cmd({"id": f"gui-{ch}-{play_kind}", "cmd": "pet.event", "kind": play_kind, "durationMs": 800})
                 assert r_pl["ok"] is True and r_pl["handled"] is True, r_pl
             time.sleep(0.08)

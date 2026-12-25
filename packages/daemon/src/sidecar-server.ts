@@ -226,7 +226,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     setHasProxyPassword: (h) => { hasProxyPassword = h; },
     getTargetManager: () => targetManager, getServerInfo: () => serverInfo, getWorkspaceRoots,
     getCurrentMood: () => currentMood, setCurrentMood: (m) => { currentMood = m; },
-    onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood, onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); },
+    onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood, onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
     hubActiveCascades, setHubActiveCascade: (targetId, cid) => { hubActiveCascades.set(targetId, cid); },
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
@@ -280,7 +280,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       toolExecutor, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
-      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); },
+      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); }, pickPetChatQuip: () => desktopPetSync?.pickChatQuip() ?? '',
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
       close, proxyProbe,
     },

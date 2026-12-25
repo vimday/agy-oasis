@@ -72,7 +72,7 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
           {snapshot.packs.map((p) => (
             <label key={p.id} class="oasis-item oasis-pref-row">
               <div class="oasis-row" style={{ flex: 1, flexWrap: 'nowrap' }}>
-                {p.previewAssetUrl && (
+                {p.previewAssetUrl && (p.previewAssetUrl.startsWith('data:') || !studioApi.isRpcTransport) && (
                   <span class="oasis-sprite-stage oasis-pack-thumb">
                     <img
                       src={p.previewAssetUrl.startsWith('data:') ? p.previewAssetUrl : buildAuthedUrl(p.previewAssetUrl)}

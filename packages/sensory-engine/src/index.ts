@@ -25,6 +25,7 @@ export * from './progress-orb.js';
 export * from './beams.js';
 export * from './builtin-companions.js';
 export * from './pet-pose-map.js';
+export * from './pet-lip-sync.js';
 export * from './vector-companions.js';
 export * from './living-stage-physics.js';
 export * from './dot-matrix-screen.js';

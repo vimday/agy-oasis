@@ -189,6 +189,7 @@ struct PetPhysicsState {
     private var strollStartedAt: CFAbsoluteTime = 0
     private var strollUntil: CFAbsoluteTime = 0
     private var strollDir: Double = -1.0
+    private var strollReturnHomeX: Double? = nil
     private var lastStrollTrailAt: CFAbsoluteTime = 0
     private(set) var isChasing = false
     private var chaseUntil: CFAbsoluteTime = 0
@@ -212,7 +213,7 @@ struct PetPhysicsState {
 
     mutating func cancelLocomotion() {
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; strollUntil = 0
+        isStrolling = false; strollUntil = 0; strollReturnHomeX = nil
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
     }
 
@@ -399,8 +400,23 @@ struct PetPhysicsState {
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
+        strollReturnHomeX = nil
         strollStartedAt = now
         strollUntil = now + 3.8
+        lastStrollTrailAt = now
+        isStrolling = true
+    }
+
+    mutating func startAutoMiniStroll(origin: CGPoint, size: NSSize, character: String, now: CFAbsoluteTime) {
+        guard !isDragging && !isFlinging && !isChasing && !isStrolling else { return }
+        panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
+        let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
+        let roomLeft = panelX - Double(vf.minX + 16)
+        let roomRight = Double(vf.maxX - size.width - 16) - panelX
+        strollDir = (roomLeft >= roomRight) ? -1.0 : 1.0
+        strollReturnHomeX = panelX
+        strollStartedAt = now
+        strollUntil = now + 2.4
         lastStrollTrailAt = now
         isStrolling = true
     }
@@ -489,30 +505,43 @@ struct PetPhysicsState {
             }
         }
 
-        // Bounded Desktop Stroll (3.8s, zero idle CPU after settle)
+        // Bounded Desktop Stroll (3.8s manual, or 2.4s gentle out-and-back auto mini-stroll)
         if isStrolling {
-            let speed: Double = {
-                switch character {
-                case "pup": return 132.0
-                case "tars": return 124.0
-                case "golden": return 116.0
-                case "whale": return 112.0
-                case "joi": return 104.0
-                default: return 96.0
+            let stepDt = min(0.05, max(0.004, dt))
+            if let homeX = strollReturnHomeX {
+                let elapsed = now - strollStartedAt
+                let dir = elapsed < 1.2 ? strollDir : -strollDir
+                panelX += dir * 42.0 * stepDt
+                let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
+                panelX = max(Double(vf.minX + 12), min(Double(vf.maxX - panelSize.width - 12), panelX))
+                if now >= strollUntil {
+                    panelX = homeX; isStrolling = false; strollUntil = 0; strollReturnHomeX = nil
                 }
-            }()
-            panelX += strollDir * speed * min(0.05, max(0.004, dt))
-            let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
-            let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
-            if panelX <= minX { panelX = minX; strollDir = 1.0; squashVel += 3.0 }
-            else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashVel += 3.0 }
-            if (now - lastStrollTrailAt) >= 0.28 { lastStrollTrailAt = now; result.emitTrail = true }
-            if now >= strollUntil {
-                isStrolling = false; strollUntil = 0
-                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
-                result.settledOrigin = snapped
-            } else {
                 result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+            } else {
+                let speed: Double = {
+                    switch character {
+                    case "pup": return 132.0
+                    case "tars": return 124.0
+                    case "golden": return 116.0
+                    case "whale": return 112.0
+                    case "joi": return 104.0
+                    default: return 96.0
+                    }
+                }()
+                panelX += strollDir * speed * stepDt
+                let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
+                let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
+                if panelX <= minX { panelX = minX; strollDir = 1.0; squashVel += 3.0 }
+                else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashVel += 3.0 }
+                if (now - lastStrollTrailAt) >= 0.28 { lastStrollTrailAt = now; result.emitTrail = true }
+                if now >= strollUntil {
+                    isStrolling = false; strollUntil = 0
+                    let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
+                    result.settledOrigin = snapped
+                } else {
+                    result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+                }
             }
         }
 
@@ -743,8 +772,7 @@ extension OasisDesktopPetPanel {
         idleAwakeSince = now
         cancelSleepWorkItem()
         if state.showSpeechBubble {
-            activeQuip = text
-            bubbleUntil = max(bubbleUntil, now + duration)
+            speakQuip(text, durationSec: duration, now: now)
         }
         if let mood {
             burstMoodOverride = mood

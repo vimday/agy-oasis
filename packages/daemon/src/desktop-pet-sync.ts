@@ -42,6 +42,7 @@ export interface DesktopPetSync {
   onHookEvent: (record: HookIngestEvent | null | undefined) => void;
   handleAction: (msg: Record<string, unknown>) => void;
   recordPlayEvent: (kind: string, humorPct?: number) => PetBondSummary;
+  pickChatQuip: () => string;
   getBondSummary: (character?: DesktopPetCharacter) => PetBondSummary;
   close: () => void;
 }
@@ -50,20 +51,11 @@ const TELEMETRY_COALESCE_MS = 120;
 const MAX_RESPAWN_RETRIES = 3;
 
 export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
-  let closed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let resyncTimer: ReturnType<typeof setTimeout> | null = null;
-  let lastSentKey: string | null = null;
-  let flushInFlight = false;
-  let flushDirty = false;
-  let pendingOverride: LiveSessionTrack | null | undefined;
-  let flushSeq = 0;
-  let respawnRetries = 0;
-  const lastMoodByConv = new Map<string, DesktopPetMood>();
-  const lastToolByConv = new Map<string, string>();
-  const doneEmittedForConv = new Set<string>();
-  const mind = new PetMind();
-  const bond = new PetBondLedger();
+  let closed = false, flushInFlight = false, flushDirty = false, flushSeq = 0, respawnRetries = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null, resyncTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastSentKey: string | null = null, pendingOverride: LiveSessionTrack | null | undefined;
+  const lastMoodByConv = new Map<string, DesktopPetMood>(), lastToolByConv = new Map<string, string>();
+  const doneEmittedForConv = new Set<string>(), mind = new PetMind(), bond = new PetBondLedger();
 
   const awardBond = (char: DesktopPetCharacter, kind: PetBondEventKind, visible: boolean, isZh: boolean, emitLevelUp = true): void => {
     const res = bond.record(char, kind);
@@ -195,7 +187,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     },
 
     tickAmbient(): void {
-      if (closed || !deps.audioBridge.isAvailable()) return;
+      if (closed || !deps.audioBridge.isAvailable() || !isChildRunning()) return;
       const cfg = deps.settings.getConfig();
       const { pet, visible, isZh } = resolveLocaleAndVisible(cfg);
       if (!visible || !pet.showSpeechBubble) return;
@@ -330,6 +322,13 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const bk = mapPlayEventToBondKind(kind);
       if (bk) awardBond(pet.character, bk, visible, isZh, false);
       return bond.getSummary(pet.character);
+    },
+
+    pickChatQuip(): string {
+      const cfg = deps.settings.getConfig();
+      const { pet, isZh } = resolveLocaleAndVisible(cfg);
+      const mkt = pet.showMarketTicker ? classifyPetMarketRegime(deps.getMarketSnapshot?.()?.items) : null;
+      return mind.onChat(pet.character, isZh, mkt?.regime ?? null).quip;
     },
 
     getBondSummary(character?: DesktopPetCharacter): PetBondSummary {
