@@ -34,6 +34,53 @@ struct DesktopPetSatellite: Equatable {
     }
 }
 
+extension OasisDesktopPetPanel {
+    // A larger, keyboard-accessible target for the same sessions as the
+    // floating dots. Capture each ID now, since tasks can finish mid-menu.
+    func buildActivityMenu() -> NSMenu? {
+        let zh = state.isChinese
+        let tw = state.isTraditionalChinese
+        var rows = state.satellites
+        if let id = state.conversationId, !id.isEmpty,
+           !["idle", "sleep"].contains(state.mood),
+           !rows.contains(where: { $0.conversationId == id }) {
+            let status = ["waiting", "error", "happy"].contains(state.mood) ? state.mood : "running"
+            let rawTool = (state.toolName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = rawTool.isEmpty ? (tw ? "目前工作階段" : zh ? "当前会话" : "Current session") : rawTool
+            rows.insert(.init(id: "main", label: label, status: status, kind: "session", conversationId: id), at: 0)
+        }
+        guard !rows.isEmpty else { return nil }
+        let menu = NSMenu(title: tw ? "目前活動 (\(rows.count))" : zh ? "当前活动 (\(rows.count))" : "Activity (\(rows.count))")
+        menu.delegate = self
+        let groups = [
+            ("waiting", tw ? "等待確認" : zh ? "等你确认" : "Needs input", "questionmark.circle"),
+            ("error", tw ? "發生錯誤" : zh ? "出错" : "Error", "exclamationmark.triangle"),
+            ("happy", tw ? "已完成" : zh ? "已完成" : "Ready", "checkmark.circle"),
+            ("running", tw ? "執行中" : zh ? "进行中" : "Running", "play.circle")
+        ]
+        var addedIds = Set<String>()
+        for (status, label, symbol) in groups {
+            for row in rows where row.status == status {
+                addedIds.insert(row.id)
+                let title = "\(label) · \(row.label)"
+                let item = menu.addItem(withTitle: title, action: #selector(menuFocusHost(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = row.conversationId
+                item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+            }
+        }
+        // Fallback so non-canonical statuses never produce a silent empty submenu
+        for row in rows where !addedIds.contains(row.id) {
+            let label = tw ? "執行中" : zh ? "进行中" : "Running"
+            let item = menu.addItem(withTitle: "\(label) · \(row.label)", action: #selector(menuFocusHost(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = row.conversationId
+            item.image = NSImage(systemSymbolName: "play.circle", accessibilityDescription: label)
+        }
+        return menu
+    }
+}
+
 final class PetSatelliteLayer: CALayer {
     private struct DotNode {
         let satellite: DesktopPetSatellite

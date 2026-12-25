@@ -133,7 +133,7 @@ struct BoneTransformGPU {
 
 struct SkeletonUniforms {
     float4 header;              // x: boneCount, y: rigStrength, z: dragFactor, w: pivotV
-    BoneTransformGPU bones[8];
+    BoneTransformGPU bones[10]; // Eight upper-body joints plus two optional foot contacts
 };
 
 struct ShadowUniforms {
@@ -270,7 +270,7 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
             } else if (!hasRig) {
                 float faceDist = length(float2((charUV.x - 0.50) / 0.15, (charUV.y - 0.20) / 0.14));
                 float faceProtect = smoothstep(0.85, 1.35, faceDist);
-                float hemZone = smoothstep(0.48, 0.66, charUV.y) * pinKeep;
+                float hemZone = smoothstep(0.48, 0.60, charUV.y) * (1.0 - smoothstep(0.62, 0.74, charUV.y)) * pinKeep;
                 float hairOuter = smoothstep(0.12, 0.24, abs(charUV.x - 0.50)) * (1.0 - smoothstep(0.32, 0.46, charUV.y));
                 float joiFallback = clamp(hemZone * 0.72 + hairOuter * 0.58, 0.0, 0.75) * faceProtect;
                 if (joiFallback > 0.005) {
@@ -306,14 +306,14 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
             p.y += hyd;
         }
 
-        // v2.5.0 GPU 8-Bone Normalized Linear Blend Skinning (sum W_i == 1.0 -> mathematically zero tearing!)
+        // The header omits both foot contacts once the last step has settled.
         if (skel.header.x > 0.5 && skel.header.y > 0.002) {
             float dragRelax = clamp(skel.header.z, 0.0, 1.0);
             float skelPin = mix(pinKeep, 1.0, dragRelax * 0.92);
             float2 q = charUV;
             float2 accum = float2(0.0);
             float wSum = 0.0;
-            int nBones = min(8, int(round(skel.header.x)));
+            int nBones = min(10, int(round(skel.header.x)));
             for (int bi = 0; bi < nBones; bi++) {
                 BoneTransformGPU b = skel.bones[bi];
                 float strength = b.row0.w;
@@ -461,13 +461,15 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         }
 
         // P2 Slot 3: Natural Eye Blink & Head-Pet Warm Squint (`texBlink`) — masked above eyeSplitV so lip-sync & Whale tail stay untouched!
+        // Crisp mid-band curve on Pup/Golden prevents brief dot+crescent overlap during eye swaps.
         float blink = clamp(u.blinkAux.x, 0.0, 1.0);
         if (blink > 0.004) {
             float4 colBlink = texBlink.sample(s, uv);
             float eyeMask = (talk > 0.01 || t > 0.01 || mode == 2)
                 ? (1.0 - smoothstep(u.blinkAux.y - 0.025, u.blinkAux.y + 0.025, in.rawUV.y))
                 : 1.0;
-            col = mix(col, colBlink, smoothstep(0.0, 1.0, blink) * eyeMask);
+            float blinkCurve = (mode == 0 || mode == 1) ? smoothstep(0.18, 0.82, blink) : smoothstep(0.0, 1.0, blink);
+            col = mix(col, colBlink, blinkCurve * eyeMask);
         }
     }
 
@@ -811,7 +813,7 @@ final class PetMetalRenderer {
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 8 * 8 * 6)
         }
 
-        // 2C. P1 + P2 + P4 + v2.5.0 8-Bone Skinning: 24x32 Material-Honest Mesh
+        // 2C. 24x32 skinned mesh
         let effRigWeight: Float = hasRig ? max(0.0, min(1.0, params.rigWeight.isFinite ? params.rigWeight : 1.0)) : 0.0
         var u = PetMetalSpriteUniforms(
             viewportRect: vpRect,

@@ -4,7 +4,21 @@ import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
 export type StudioMicroZone =
   | 'noseBoop' | 'earL' | 'earR' | 'tail' | 'ahoge' | 'plushie'
   | 'claw' | 'carapace' | 'oled' | 'slabL' | 'slabR' | 'hem'
-  | 'head' | 'belly' | 'body';
+  | 'head' | 'belly' | 'body' | 'paw';
+
+const STAGE_HINT: Record<VectorCompanionId, readonly [string, string]> = {
+  pup: ['Move to either side and tap a paw, or stroke my head', '移到两侧点爪击掌，来回摸摸头'],
+  golden: ['Tap a paw, stroke my head or flick my tail', '点爪击掌，摸摸头或拨拨尾巴'],
+  whale: ['Tap my waving hand or flick my tail', '戳戳挥动的手，或拨拨鲸尾'],
+  rocky: ['Tap my claw or rub my shell', '点爪碰拳，来回摸摸背甲'],
+  joi: ['Move past my face or brush the coat hem', '在脸旁移动光标，或轻点衣摆'],
+  tars: ['Tap either side or scroll to tune humor', '点两侧的钛板，用滚轮调整幽默度'],
+};
+
+export function stageHint(character: VectorCompanionId, isZh: boolean, locale: string) {
+  const text = STAGE_HINT[character][isZh ? 1 : 0];
+  return locale === 'zh-TW' ? toZhTw(text) : text;
+}
 
 let microSeq = 0;
 function pick(pool: readonly string[], locale?: string): string {
@@ -12,16 +26,18 @@ function pick(pool: readonly string[], locale?: string): string {
   return locale === 'zh-TW' ? toZhTw(s) : s;
 }
 
-export function classifyStudioPetZone(character: VectorCompanionId, u: number, v: number): StudioMicroZone {
+export function classifyStudioPetZone(character: VectorCompanionId, u: number, v: number, articulated = false): StudioMicroZone {
   const cu = Math.max(0, Math.min(1, u)), cv = Math.max(0, Math.min(1, v));
   if (character === 'pup') {
+    if (articulated && cv > 0.33 && cv < 0.74 && (cu < 0.29 || cu > 0.70)) return 'paw';
     if (cv < 0.27 && cu < 0.42) return 'earL';
     if (cv < 0.30 && cu > 0.62) return 'earR';
     if (cu >= 0.38 && cu <= 0.60 && cv >= 0.31 && cv <= 0.45) return 'noseBoop';
     if (cv < 0.48) return 'head';
-    return cv >= 0.72 ? 'tail' : cv >= 0.56 ? 'belly' : 'body';
+    return !articulated && cv >= 0.72 ? 'tail' : cv >= 0.56 ? 'belly' : 'body';
   }
   if (character === 'golden') {
+    if (articulated && ((cu < 0.24 && cv >= 0.30 && cv < 0.63) || (cu > 0.68 && cv >= 0.47 && cv <= 0.74))) return 'paw';
     if (cu < 0.26 && cv >= 0.68) return 'tail';
     if (cv < 0.28 && cu < 0.38) return 'earL';
     if (cv >= 0.20 && cv <= 0.42 && cu > 0.68) return 'earR';
@@ -29,6 +45,7 @@ export function classifyStudioPetZone(character: VectorCompanionId, u: number, v
     return cv < 0.50 ? 'head' : cv >= 0.58 ? 'belly' : 'body';
   }
   if (character === 'whale') {
+    if (articulated && cu >= 0.21 && cu <= 0.36 && cv >= 0.19 && cv <= 0.35) return 'paw';
     if (cv < 0.14 && cu >= 0.30 && cu <= 0.56) return 'ahoge';
     if (cu >= 0.54 && cv >= 0.46 && cv <= 0.76) return 'tail';
     if (cu >= 0.34 && cu <= 0.56 && cv >= 0.32 && cv <= 0.50) return 'plushie';
@@ -60,6 +77,7 @@ export function studioRubMaxNy(character: VectorCompanionId): number {
 export function pickStudioMicroZoneQuip(
   character: VectorCompanionId, zone: StudioMicroZone, isZh: boolean, locale?: string, humorPct = 75,
 ): string | null {
+  if (zone === 'paw') return pick(isZh ? ['击掌成功！再来一次 ✦', '啪！接住啦 ♥'] : ['High five! Again? ✦', 'Got it! ♥'], locale);
   if (zone === 'noseBoop') {
     return character === 'golden'
       ? pick(isZh ? ['啵！戳到小金毛鼻头啦～★', '鼻尖痒痒的，再戳一下！★'] : ['Boop! Right on the golden snoot~ ★', 'Snoot tickles—boop again! ★'], locale)

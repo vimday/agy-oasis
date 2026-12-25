@@ -78,7 +78,7 @@ export const PET_STAGE_STYLES = `
   background: radial-gradient(ellipse, rgba(0, 0, 0, 0.48) 0%, transparent 72%);
 }
 .oasis-pet-specimen[data-hop]:not([data-hop="0"]) .oasis-pet-plinth::before { transform: translateX(-50%) scaleX(0.74); opacity: 0.55; }
-@keyframes oasis-pet-hop { 0%{transform:translateY(0) scale(1,1)} 22%{transform:translateY(2px) scale(1.06,.94)} 52%{transform:translateY(-13px) scale(.96,1.05)} 80%{transform:translateY(1px) scale(1.03,.97)} 100%{transform:translateY(0) scale(1,1)} }
+@keyframes oasis-pet-hop { 0%{transform:translateY(0)} 22%{transform:translateY(2px)} 52%{transform:translateY(-13px)} 80%{transform:translateY(1px)} 100%{transform:translateY(0)} }
 @keyframes oasis-pet-shimmy { 0%,100%{transform:translateY(0) rotate(0)} 25%{transform:translateY(-6px) rotate(-8deg)} 55%{transform:translateY(-9px) rotate(8deg)} 80%{transform:translateY(-2px) rotate(-4deg)} }
 @keyframes oasis-pet-levitate { 0%,100%{transform:translateY(0) scale(1)} 45%{transform:translateY(-12px) scale(1.04)} 75%{transform:translateY(-5px) scale(.99)} }
 @keyframes oasis-pet-emote-rise { 0%{opacity:0;transform:translateY(6px) scale(.7)} 25%{opacity:1;transform:translateY(-4px) scale(1.1)} 100%{opacity:0;transform:translateY(-20px) scale(.95)} }

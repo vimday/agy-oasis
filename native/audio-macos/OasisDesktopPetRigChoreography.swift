@@ -52,7 +52,10 @@ struct PetChoreographyInput {
     let isProximityTracked: Bool
     let isDragging: Bool
     let isWalking: Bool
+    let walkStridePhase: Float
+    let walkDirectionX: Float
     let isDancing: Bool
+    let danceProgress: Float
     let isAtlas: Bool
     let reduceMotion: Bool
     let gazeX: Float
@@ -82,8 +85,16 @@ final class PetRigChoreographer {
     private var reactionSign: Float = 1.0
     private var reactionEnergy: Float = 1.0
     private var lastIdlePhrase: PetBodyReactionKind = .none
+    private var lastPhase: Double?
+    private var purrPhase: Float = 0
+    private var wagPhase: Float = 0
+    private var flowPhase: Float = 0
 
     func reset() {
+        lastPhase = nil
+        purrPhase = 0
+        wagPhase = 0
+        flowPhase = 0
         reaction = .none
         reactionStart = 0
         reactionDuration = 0
@@ -156,19 +167,15 @@ final class PetRigChoreographer {
         }
     }
 
-    /// Two-phase Disney anticipation (-0.28 wind-up) -> rapid elastic peak (+1.0) -> damped overshoot settle (exact 0 at p=1).
+    /// Match position and velocity at wind-up, peak, overshoot and rest.
     private static func anticipationPeakSettle(_ p: Float, antEnd: Float = 0.14, peakAt: Float = 0.34) -> Float {
         if p <= 0 || p >= 1 { return 0 }
-        if p < antEnd {
-            return -0.28 * sin((p / antEnd) * .pi)
-        } else if p < peakAt {
-            let u = (p - antEnd) / max(0.01, peakAt - antEnd)
-            return -0.28 + 1.28 * sin(u * .pi * 0.5)
-        } else {
-            let u = (p - peakAt) / max(0.01, 1.0 - peakAt)
-            let fade = 1.0 - u * u * u
-            return cos(u * .pi * 1.5) * exp(-2.8 * u) * fade
-        }
+        func ease(_ u: Float) -> Float { u * u * (3 - 2 * u) }
+        if p < antEnd { return -0.28 * ease(p / antEnd) }
+        if p < peakAt { return -0.28 + 1.28 * ease((p - antEnd) / (peakAt - antEnd)) }
+        let u = (p - peakAt) / (1 - peakAt)
+        if u < 0.60 { return 1 - 1.09 * ease(u / 0.60) }
+        return -0.09 * (1 - ease((u - 0.60) / 0.40))
     }
 
     /// Crisp fast attack (0.18) + graceful eased follow-through (0.82), exact 0 at endpoints.
@@ -192,8 +199,122 @@ final class PetRigChoreographer {
         triggerReaction(pick, now: now)
     }
 
+    // The walk oscillator advances with distance, the four-beat dance with the
+    // existing panel physics. A reversal changes reach, never the planted foot.
+    private static func applySteps(_ input: PetChoreographyInput, amplitude: Float, to out: inout PetSkeletonTargets) {
+        guard !input.isDragging, input.isWalking || input.isDancing else { return }
+        let dancing = input.isDancing
+        let p = min(1, max(0, input.danceProgress))
+        let phase = dancing ? p * 4 * .pi : input.walkStridePhase
+        let env = amplitude * (dancing ? max(0, sin(p * .pi)) : 1)
+        let cycle = sin(phase)
+        let side = cycle * env
+        let trail = sin(phase - 0.66) * env
+        let lift: Float
+        let reach: Float
+        switch input.character {
+        case "pup", "golden":
+            out.bones[1].angle -= 0.040 * side
+            out.bones[2].angle += 0.065 * trail
+            out.bones[3].angle += 0.095 * trail
+            out.bones[4].angle -= 0.095 * trail
+            guard input.poseKey == "idle" || input.poseKey == "blink" || input.poseKey == "talk" else { return }
+            if input.character == "golden" {
+                // The seated drawing already has its left paw raised.
+                out.bones[5].angle += (dancing ? 0.158 : 0.098) * side
+                out.bones[5].dy -= 0.012 * max(0, side)
+                out.bones[6].dy -= 0.018 * max(0, -side)
+                out.bones[7].angle -= 0.202 * trail
+                return
+            }
+            lift = 0.030
+            reach = 0.016
+            let left = max(0, -side)
+            let right = max(0, side)
+            let swing: Float = dancing ? 0.13 : 0.071
+            let raise: Float = dancing ? 0.029 : 0.016
+            out.bones[5].angle += swing * left
+            out.bones[6].angle -= swing * right
+            out.bones[5].dy -= raise * left
+            out.bones[6].dy -= raise * right
+        case "whale":
+            lift = 0.044
+            reach = 0.020
+            out.bones[1].angle -= 0.037 * side
+            out.bones[2].angle += 0.063 * trail
+            out.bones[3].angle += 0.18 * trail
+            out.bones[4].angle -= 0.076 * trail
+            out.bones[5].angle += (dancing ? 0.236 : 0.114) * side
+            out.bones[5].dy -= (dancing ? 0.022 : 0.010) * abs(side)
+            out.bones[6].dy -= 0.011 * max(0, -side)
+        case "rocky":
+            lift = 0.052
+            reach = 0.028
+            out.bones[1].angle -= 0.035 * side
+            out.bones[3].angle += 0.068 * trail
+            out.bones[6].angle -= (dancing ? 0.194 : 0.098) * side
+            out.bones[6].dy -= (dancing ? 0.039 : 0.018) * max(0, side)
+        case "joi":
+            // The crossed ankles of the dresses leave less room for a stride.
+            let close = input.poseKey != "coat" && input.poseKey != "cyber"
+            lift = close ? 0.019 : 0.032
+            reach = close ? 0.006 : 0.018
+            out.bones[0].dx += 0.008 * side
+            out.bones[1].angle -= 0.036 * side
+            out.bones[2].angle += 0.042 * trail
+            out.bones[5].dy -= 0.012 * max(0, side)
+            out.bones[7].dx -= (dancing ? 0.019 : 0.010) * trail
+        default:
+            return
+        }
+        let direction: Float = input.walkDirectionX < 0 ? -1 : 1
+        let swing = -cos(phase) * reach * env * (dancing ? 0.65 : direction)
+        // The squared positive half-cycle has zero velocity at heel strike.
+        let rise = lift * cycle * cycle * env
+        out.step = (.init(swing, cycle > 0 ? -rise : 0), .init(-swing, cycle < 0 ? -rise : 0))
+    }
+
+    private static func greet(_ input: PetChoreographyInput, progress: Float, beats: Float, envelope: Float, to out: inout PetSkeletonTargets) {
+        let sweep = sin(progress * .pi * beats) * envelope
+        switch input.character {
+        case "pup", "golden":
+            guard input.poseKey == "idle" || input.poseKey == "blink" || input.poseKey == "talk" else { return }
+            if input.character == "golden" {
+                out.bones[5].angle += 0.135 * sweep
+                out.bones[5].dx += 0.011 * sweep
+                out.bones[5].dy -= 0.012 * envelope
+                out.bones[7].angle += 0.180 * sweep
+            } else {
+                out.bones[6].angle -= 0.084 * envelope + 0.072 * sweep
+                out.bones[6].dx += 0.011 * envelope
+                out.bones[6].dy -= 0.026 * envelope + 0.009 * sweep
+            }
+        case "whale" where input.poseKey != "working":
+            // Turn about the cuff while the other hand gathers the plush toy.
+            out.bones[5].angle += 0.255 * sweep - 0.040 * envelope
+            out.bones[5].dx += 0.018 * sweep
+            out.bones[5].dy -= 0.018 * envelope
+            out.bones[6].dy -= 0.012 * envelope
+            out.bones[3].angle += 0.12 * envelope
+        case "rocky":
+            // Negative rotation raises the right claw in top-left artwork space.
+            out.bones[6].angle += 0.138 * sweep - 0.096 * envelope
+            out.bones[6].dy -= 0.024 * envelope
+            out.bones[6].dx += 0.010 * sweep
+        case "joi":
+            out.bones[5].angle += (input.poseKey == "rain" ? 0.116 : 0.046) * envelope
+            out.bones[5].dy -= 0.014 * envelope
+            out.bones[2].dy += 0.006 * envelope
+            out.bones[7].dx += 0.012 * sweep
+        default:
+            break
+        }
+    }
+
     func computeTargets(input: PetChoreographyInput) -> PetSkeletonTargets {
         var out = PetSkeletonTargets()
+        let dt = Float(max(0, min(0.05, input.phase - (lastPhase ?? input.phase))))
+        lastPhase = input.phase
         if input.isAtlas || input.reduceMotion || input.mood == "sleep" {
             out.rigStrength = 0.0
             out.dragFactor = 0.0
@@ -217,6 +338,7 @@ final class PetRigChoreographer {
         out.rigStrength = 1.0
         out.dragFactor = input.isDragging ? 1.0 : 0.0
         out.pivotV = input.isDragging ? 0.26 : 0.95
+        Self.applySteps(input, amplitude: tempMul, to: &out)
 
         // 1. Slow Continuous Living Baseline (3.8–5.2s calm breathing & weight shift — zero jitter!)
         let slowFreq: Float = isJoi ? 1.18 : (isWhale ? 1.32 : (isRocky ? 1.25 : 1.48))
@@ -271,15 +393,19 @@ final class PetRigChoreographer {
         if input.flowEnergy > 0.02 && !input.isDragging {
             let fe = min(1.0, input.flowEnergy)
             let bs = input.flowBeatSign
+            // Integrate changes in angular speed. Multiplying uptime by a changing
+            // rate jumps between unrelated poses after a long session.
+            let rate: Float = isWhale ? 2.2 + 1.5 * fe : 2.6 + 2.0 * fe
+            flowPhase = (flowPhase + dt * rate).truncatingRemainder(dividingBy: 2 * .pi)
             if isDog {
                 out.bones[2].dy += fe * 0.0045 * tempMul
                 out.bones[2].angle += bs * fe * 0.042 * tempMul
                 out.bones[3].angle += bs * fe * 0.095 * tempMul
                 out.bones[4].angle -= bs * fe * 0.095 * tempMul
-                if ch == "golden" { out.bones[7].angle += sin(t * (2.6 + fe * 2.0)) * (0.11 + 0.08 * fe) * tempMul }
+                if ch == "golden" { out.bones[7].angle += sin(flowPhase) * 0.19 * fe * tempMul }
             } else if isWhale {
                 out.bones[3].angle += bs * fe * 0.135 * tempMul
-                out.bones[7].angle += sin(t * (2.2 + fe * 1.5)) * 0.12 * fe * tempMul
+                out.bones[7].angle += sin(flowPhase) * 0.12 * fe * tempMul
             } else if isRocky {
                 out.bones[6].angle += bs * fe * 0.11 * tempMul
                 out.bones[4].angle -= bs * fe * 0.06 * tempMul
@@ -304,8 +430,16 @@ final class PetRigChoreographer {
                 out.bones[4].angle -= workBeat * 0.055 * tempMul
                 if ch == "golden" { out.bones[7].angle += sin(t * 3.0) * 0.11 * tempMul }
             } else if isWhale {
-                out.bones[3].angle += sin(t * 3.1) * 0.11 * tempMul
-                out.bones[7].angle += sin(t * 2.1) * 0.115 * tempMul
+                out.bones[3].angle += sin(t * 3.1) * 0.11 * env * tempMul
+                out.bones[7].angle += sin(t * 2.1) * 0.115 * env * tempMul
+                if input.poseKey == "working" {
+                    let tap = sin(t * 8.2) * env * tempMul
+                    out.bones[5].dy -= 0.017 * max(0, tap)
+                    out.bones[6].dy -= 0.017 * max(0, -tap)
+                }
+            } else if isJoi && input.poseKey == "rain" {
+                out.bones[5].angle += slowFocus * 0.094 * tempMul
+                out.bones[5].dy -= workBeat * 0.008 * tempMul
             } else if isRocky {
                 // Rhythmic basalt engineering drum on outer front-right claw
                 out.bones[6].angle += sin(t * 3.2) * 0.095 * tempMul
@@ -355,13 +489,16 @@ final class PetRigChoreographer {
                     out.bones[5].angle -= 0.052 * joyUp * tempMul
                     out.bones[6].angle += 0.052 * joyUp * tempMul
                 }
-                if ch == "golden" { out.bones[7].angle += sin(t * 5.2) * 0.175 * tempMul }
+                if ch == "golden" { out.bones[7].angle += sin(t * 5.2) * 0.175 * env * tempMul }
             } else if isWhale {
                 out.bones[3].angle += (0.09 + joy * 0.09) * tempMul
                 out.bones[6].dy -= joyUp * 0.010 * tempMul
-                out.bones[7].angle += sin(t * 3.4) * 0.15 * tempMul
+                out.bones[7].angle += sin(t * 3.4) * 0.15 * env * tempMul
             } else if isRocky {
-                out.bones[6].angle += (0.10 + joy * 0.095) * tempMul
+                out.bones[5].angle += (0.068 * env + joy * 0.11) * tempMul
+                out.bones[6].angle -= (0.068 * env - joy * 0.11) * tempMul
+                out.bones[5].dy -= 0.020 * max(0, joy) * tempMul
+                out.bones[6].dy -= 0.020 * max(0, -joy) * tempMul
             }
 
         case "error":
@@ -387,16 +524,17 @@ final class PetRigChoreographer {
             let rw = min(1.0, input.warmth)
             let w = rw * rw * (3.0 - 2.0 * rw) // Smoothstep S-curve
             let petBoost: Float = input.hasBlinkSprite ? 1.0 : 1.15 // Procedural warmth compensation on outfits
-            let purrFreq: Float = 3.8 - 1.4 * w // Purr slows & deepens from 3.8Hz -> 2.4Hz as pet melts!
-            let purr = sin(t * purrFreq) * w
+            purrPhase = (purrPhase + dt * (3.8 - 1.4 * w)).truncatingRemainder(dividingBy: 2 * .pi)
+            wagPhase = (wagPhase + dt * (4.2 + 2.4 * w)).truncatingRemainder(dividingBy: 2 * .pi)
+            let purr = sin(purrPhase) * w
             let meltDy = (0.0045 * w + 0.0095 * w * w) * petBoost
             out.bones[2].dy += meltDy * amp
-            out.bones[2].angle += (purr * (isJoi ? 0.042 : 0.068) + input.gazeX * 0.035 * (1.0 - w * 0.5)) * amp
+            out.bones[2].angle += (purr * (isJoi ? 0.042 : 0.068) + input.gazeX * 0.035 * w * (1.0 - w * 0.5)) * amp
             out.bones[1].dy += 0.0055 * w * w * amp * petBoost
             if isDog {
                 out.bones[3].angle -= (0.08 * w + 0.10 * w * w) * tempMul * petBoost
                 out.bones[4].angle += (0.08 * w + 0.10 * w * w) * tempMul * petBoost
-                if ch == "golden" { out.bones[7].angle += sin(t * (4.2 + 2.4 * w)) * (0.12 + 0.13 * w) * w * tempMul }
+                if ch == "golden" { out.bones[7].angle += sin(wagPhase) * (0.12 + 0.13 * w) * w * tempMul }
             } else if isWhale {
                 out.bones[3].angle += purr * 0.09 * tempMul * (1.0 - 0.35 * w)
                 out.bones[4].angle += purr * 0.05 * tempMul
@@ -501,8 +639,13 @@ final class PetRigChoreographer {
                     if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.21 * crisp * eTemp }
                 } else if isWhale {
                     out.bones[3].angle += 0.11 * crisp * eTemp
+                    out.bones[5].angle -= 0.114 * crisp * eTemp
+                    out.bones[6].dy -= 0.009 * crisp * eTemp
                 } else if isRocky {
                     out.bones[6].angle += 0.12 * crisp * eTemp
+                } else if isJoi {
+                    out.bones[5].dy -= 0.012 * crisp * eTemp
+                    out.bones[7].dx -= 0.010 * s * nod * eTemp
                 }
 
             case .bellyTickle:
@@ -579,18 +722,19 @@ final class PetRigChoreographer {
                 let hum = sin(prog * .pi * 4.0) * crisp
                 out.bones[1].angle += hum * 0.032 * eTemp
                 out.bones[4].angle -= hum * 0.055 * eTemp
-                out.bones[6].angle += (0.10 + hum * 0.09) * eTemp
+                out.bones[6].angle += (0.10 * crisp + hum * 0.09) * eTemp
 
             case .clawTap:
                 out.bones[1].angle -= 0.028 * antPeak * eTemp
                 out.bones[4].angle -= 0.055 * crisp * eTemp
-                out.bones[6].angle += 0.22 * antPeak * eTemp
-                out.bones[6].dy -= 0.013 * antPeak * eTemp
+                out.bones[6].angle -= 0.162 * antPeak * eTemp
+                out.bones[6].dy -= 0.028 * antPeak * eTemp
+                out.bones[6].dx += 0.016 * antPeak * eTemp
 
             case .hemSwish:
                 let breeze = sin(prog * .pi * 2.0) * crisp
                 out.bones[7].dx += 0.017 * s * crisp * eTemp
-                out.bones[7].angle += (0.058 * s + 0.032 * breeze) * crisp * eTemp
+                out.bones[7].angle -= (0.058 * s + 0.032 * breeze) * crisp * eTemp
                 out.bones[3].angle += 0.058 * s * crisp * eTemp
                 out.bones[4].angle += 0.058 * s * crisp * eTemp
 
@@ -614,20 +758,15 @@ final class PetRigChoreographer {
                     out.bones[3].angle += shake * 0.22 * eTemp
                     out.bones[4].angle += shake * 0.22 * eTemp
                     if ch == "golden" || isWhale { out.bones[7].angle += shake * 0.21 * eTemp }
-                    if isRocky { out.bones[6].angle += (0.12 + shake * 0.12) * eTemp }
+                    if isRocky { out.bones[6].angle += (0.12 * crisp + shake * 0.12) * eTemp }
                 }
 
             case .hoverGreet:
                 out.bones[2].angle += 0.048 * s * crisp * eAmp
+                Self.greet(input, progress: prog, beats: 2.6, envelope: crisp * eTemp, to: &out)
                 if isDog {
                     out.bones[3].angle += 0.105 * crisp * eTemp
                     out.bones[4].angle -= 0.075 * crisp * eTemp
-                } else if isWhale {
-                    out.bones[3].angle += 0.125 * crisp * eTemp
-                } else if isRocky {
-                    out.bones[6].angle += 0.095 * crisp * eTemp
-                } else if isJoi {
-                    out.bones[3].angle += 0.034 * s * crisp * eTemp
                 }
 
             case .scrollUp:
@@ -788,17 +927,10 @@ final class PetRigChoreographer {
                 // Slow friendly hello / ear-perk / tail-wag / claw-wave
                 let wave = sin(prog * .pi * 3.0) * smoothBell
                 out.bones[2].angle += 0.055 * s * smoothBell * amp
+                Self.greet(input, progress: prog, beats: 4.5, envelope: smoothBell * tempMul, to: &out)
                 if isDog {
-                    out.bones[3].angle += (0.095 + wave * 0.075) * tempMul
-                    out.bones[4].angle += (-0.065 + wave * 0.055) * tempMul
-                    if ch == "pup" { out.bones[6].angle += (0.052 + wave * 0.042) * tempMul }
-                    if ch == "golden" { out.bones[7].angle += wave * 0.21 * tempMul }
-                } else if isWhale {
-                    out.bones[3].angle += (0.08 + wave * 0.09) * tempMul
-                    out.bones[6].dy -= 0.009 * smoothBell * tempMul
-                    out.bones[7].angle += wave * 0.14 * tempMul
-                } else if isRocky {
-                    out.bones[6].angle += (0.08 + wave * 0.12) * tempMul
+                    out.bones[3].angle += (0.095 * smoothBell + wave * 0.075) * tempMul
+                    out.bones[4].angle += (-0.065 * smoothBell + wave * 0.055) * tempMul
                 }
 
             case .none:
@@ -809,6 +941,18 @@ final class PetRigChoreographer {
             reactionDuration = 0
         }
 
+        if isDog && input.poseKey == "working_b" {
+            // The resting paws already meet the keyboard. Alternate small
+            // lifts, letting each spring settle onto the keys between beats.
+            let beat = Float(sin(input.phase * 7.8 + 0.26 * sin(input.phase * 1.9)))
+            let lift: Float = input.mood == "working" && !input.isDragging ? 0.022 * min(1, tempMul) : 0
+            out.bones[5] = PetBonePoseTarget(dy: -lift * max(0, beat))
+            out.bones[6] = PetBonePoseTarget(dy: -lift * max(0, -beat))
+        }
+        if isRocky && (input.poseKey == "working" || input.poseKey == "reading") {
+            out.bones[6].angle = max(-0.042, min(0.042, out.bones[6].angle))
+            out.bones[6].dy = max(-0.012, min(0.012, out.bones[6].dy))
+        }
         return out
     }
 }

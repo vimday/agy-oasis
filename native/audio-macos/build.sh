@@ -10,6 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
 PET_MODEL_SRC="${SCRIPT_DIR}/OasisDesktopPetModel.swift"
 PET_PHYSICS_SRC="${SCRIPT_DIR}/OasisDesktopPetPhysics.swift"
+PET_TOUCH_SRC="${SCRIPT_DIR}/OasisDesktopPetTouch.swift"
 PET_INTERACTIONS_SRC="${SCRIPT_DIR}/OasisDesktopPetInteractions.swift"
 PET_TRICKS_SRC="${SCRIPT_DIR}/OasisDesktopPetTricks.swift"
 PET_FX_SRC="${SCRIPT_DIR}/OasisDesktopPetFX.swift"
@@ -56,6 +57,7 @@ build_one() {
     "${SRC}" \
     "${PET_MODEL_SRC}" \
     "${PET_PHYSICS_SRC}" \
+    "${PET_TOUCH_SRC}" \
     "${PET_INTERACTIONS_SRC}" \
     "${PET_TRICKS_SRC}" \
     "${PET_FX_SRC}" \

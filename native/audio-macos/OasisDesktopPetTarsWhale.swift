@@ -42,15 +42,13 @@ extension PetVectorRenderer {
         let lp = snap.lifePose
         let spm = PetSpeechFX.motionOffset(character: "whale", speech: snap.speech)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = morphPop * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
-        let sy = morphPop * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
+        let artScale = PetVectorRenderer.artScale(morphPop, phys, lp, spm)
         let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hopY + fx.dy + phys.dy + lp.dy + spm.dy)
         ctx.rotate(by: tilt + fx.angle + phys.angle + lp.angle + spm.angle)
-        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let drawRect = CGRect(x: 2.0, y: 1.5, width: 60.0, height: 60.0)
@@ -159,15 +157,13 @@ extension PetVectorRenderer {
         let lp = snap.lifePose
         let spm = PetSpeechFX.motionOffset(character: "tars", speech: snap.speech)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.045 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = morphPop * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
-        let sy = morphPop * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
+        let artScale = PetVectorRenderer.artScale(morphPop, phys, lp, spm)
         let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hopY + fx.dy + phys.dy + lp.dy + spm.dy)
         ctx.rotate(by: tilt + fx.angle + phys.angle + lp.angle + spm.angle)
-        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let drawRect = CGRect(x: 3.0, y: 2.0, width: 58.0, height: 58.0)

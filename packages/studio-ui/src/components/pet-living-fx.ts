@@ -65,6 +65,7 @@ export function usePetLivingFx(opts: {
   const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, warmth: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
   const moveRafRef = useRef<number | null>(null);
   const pendingMoveRef = useRef<{ x: number; y: number } | null>(null);
+  const pointer = useRef({ x: 0, y: 0, warmth: 0, over: false });
   const lastBeatAtRef = useRef(0);
   const onBeatRef = useRef(onSpontaneousBeat);
   onBeatRef.current = onSpontaneousBeat;
@@ -104,7 +105,7 @@ export function usePetLivingFx(opts: {
     clearSlots();
   }, [clearCuriosity, clearSlots]);
 
-  const spawnBurst = useCallback((count: number, charId: VectorCompanionId, prism = false) => {
+  const spawnBurst = useCallback((count: number, charId: VectorCompanionId, prism = false, origin?: { u: number; v: number }) => {
     if (reducedMotionPreferred()) return;
     const glyphs = CHAR_GLYPHS[charId] ?? CHAR_GLYPHS.pup;
     const batch: PetFxParticle[] = [];
@@ -116,8 +117,8 @@ export function usePetLivingFx(opts: {
         id,
         glyph: glyphs[Math.floor(Math.random() * glyphs.length)]!,
         tone: prism ? 'prism' : TONES[Math.floor(Math.random() * 3)]!,
-        xPct: 26 + Math.random() * 48,
-        yPct: 16 + Math.random() * 38,
+        xPct: origin ? origin.u * 100 + Math.cos(angle) * 6 : 26 + Math.random() * 48,
+        yPct: origin ? origin.v * 100 + Math.sin(angle) * 6 : 16 + Math.random() * 38,
         dx: Math.round(Math.cos(angle) * dist),
         dy: Math.round(-12 - Math.abs(Math.sin(angle)) * 18 - Math.random() * 10),
         scale: Number((0.78 + Math.random() * 0.48).toFixed(2)),
@@ -146,9 +147,9 @@ export function usePetLivingFx(opts: {
     showCameo(styles[Math.floor(Math.random() * styles.length)]!, durationMs);
   }, [showCameo]);
 
-  const triggerPokeFx = useCallback((streak: number) => {
+  const triggerPokeFx = useCallback((streak: number, origin: { u: number; v: number }) => {
     const isRare = streak >= 6 || streak % 3 === 0 || Math.random() < 0.16;
-    spawnBurst(isRare ? 6 : 3, character, isRare);
+    spawnBurst(isRare ? 6 : 3, character, isRare, origin);
     if ((isRare || character === 'joi') && !reducedMotionPreferred()) {
       setSurpriseHalo(false);
       scheduleOne(haloTimerRef, () => {
@@ -197,21 +198,25 @@ export function usePetLivingFx(opts: {
     }, 16);
   }, [character, scheduleIn, scheduleOne, spawnBurst]);
 
-  const onPointerMove = useCallback((e: PointerEvent) => {
+  const suppressRubRef = useRef(false);
+  const onPointerMove = useCallback((e: PointerEvent, suppressRub = false) => {
     if (!specimenRef.current || reducedMotionPreferred()) return;
+    suppressRubRef.current = suppressRub;
     pendingMoveRef.current = { x: e.clientX, y: e.clientY };
     const applyMove = () => {
       moveRafRef.current = null;
       const pt = pendingMoveRef.current;
       const el = specimenRef.current;
       if (!pt || !el) return;
-      const r = el.getBoundingClientRect();
+      const r = (el.querySelector?.('.oasis-pet-composite') ?? el).getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
       const nx = Math.max(-1, Math.min(1, ((pt.x - r.left) / r.width) * 2 - 1));
       const ny = Math.max(-1, Math.min(1, ((pt.y - r.top) / r.height) * 2 - 1));
+      Object.assign(pointer.current, { x: nx, y: ny, over: true });
       el.style.setProperty('--pet-lx', `${(nx * 3.5).toFixed(2)}px`);
       el.style.setProperty('--pet-ly', `${(ny * 2.5).toFixed(2)}px`);
       el.style.setProperty('--pet-rot', `${(nx * 3.0).toFixed(2)}deg`);
+      if (suppressRubRef.current) return;
       const rt = rubTrackRef.current;
       const now = Date.now();
       if (ny <= studioRubMaxNy(character) && mood !== 'sleep') {
@@ -225,17 +230,18 @@ export function usePetLivingFx(opts: {
           if (rt.lastDir !== 0 && dir !== rt.lastDir) { rt.reversals += 1; rt.warmth = Math.min(1, rt.warmth + 0.16); }
           rt.lastDir = dir;
           el.style.setProperty('--pet-warmth', rt.warmth.toFixed(2));
+          pointer.current.warmth = rt.warmth;
+          scheduleOne(rubClearRef, () => {
+            rt.warmth = pointer.current.warmth = 0;
+            specimenRef.current?.style.setProperty('--pet-warmth', '0');
+            setRubbing(false);
+          }, 960);
           if (rt.reversals >= 2 || rt.stroke >= 1.15 || rt.warmth >= 0.65) {
             setRubbing(true);
-            if (rubClearRef.current) clearTimeout(rubClearRef.current);
-            rubClearRef.current = setTimeout(() => {
-              rubClearRef.current = null;
-              rt.warmth = 0;
-              specimenRef.current?.style.setProperty('--pet-warmth', '0');
-              setRubbing(false);
-            }, 960);
-            (rubClearRef.current as unknown as { unref?: () => void }).unref?.();
-            if (now - rt.lastBurstAt >= 420) { rt.lastBurstAt = now; spawnBurst(2, character, character === 'joi'); }
+            if (now - rt.lastBurstAt >= 420) {
+              rt.lastBurstAt = now;
+              spawnBurst(2, character, character === 'joi', { u: (nx + 1) / 2, v: (ny + 1) / 2 });
+            }
             if (now - rt.lastQuipAt >= 1900) { rt.lastQuipAt = now; onRubRef.current?.(); }
           }
         }
@@ -246,11 +252,12 @@ export function usePetLivingFx(opts: {
     } else {
       applyMove();
     }
-  }, [character, mood, spawnBurst, specimenRef]);
+  }, [character, mood, spawnBurst, specimenRef, scheduleOne]);
 
   const onPointerLeave = useCallback(() => {
     if (moveRafRef.current !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(moveRafRef.current); moveRafRef.current = null; }
     pendingMoveRef.current = null;
+    Object.assign(pointer.current, { x: 0, y: 0, warmth: 0, over: false });
     const el = specimenRef.current;
     if (!el) return;
     el.style.setProperty('--pet-lx', '0px');
@@ -261,13 +268,15 @@ export function usePetLivingFx(opts: {
     rubTrackRef.current.stroke = 0;
     rubTrackRef.current.warmth = 0;
     rubTrackRef.current.lastDir = 0;
+    rubTrackRef.current.windowAt = 0;
     setRubbing(false);
   }, [specimenRef]);
 
   useEffect(() => {
     setCameoStyle(null); setRubbing(false); setSpinning(false); setTreatActive(false); setStrolling(false); setSurpriseHalo(false);
     clearSlots();
-  }, [character, clearSlots]);
+    onPointerLeave();
+  }, [character, clearSlots, onPointerLeave]);
 
   // Bounded stochastic autonomous curiosity beats (strictly zero work when sleeping or hidden)
   useEffect(() => {
@@ -305,7 +314,7 @@ export function usePetLivingFx(opts: {
   }, [character, mood, clearCuriosity, flashCameo, scheduleIn, spawnBurst]);
 
   return {
-    particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive, strolling,
+    particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive, strolling, pointer: pointer.current,
     triggerPokeFx, triggerSpin, triggerTreat, triggerStroll, showCameo, spawnBurst, onPointerMove, onPointerLeave,
   };
 }

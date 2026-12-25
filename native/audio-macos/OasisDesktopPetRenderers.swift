@@ -37,6 +37,16 @@ enum PetArtCache {
         image(for: id, pose: DesktopPetState.defaultPose(for: id))
     }
 
+    // The joint coordinates and expression overlays only match the shipped art.
+    static func isBundled(_ id: String, pose: String) -> Bool {
+        guard image(for: id, pose: pose) != nil, let path = entries["\(id)/\(pose)"]?.path else { return false }
+        return path.hasSuffix("/assets/pet/\(id)/\(pose).webp")
+    }
+
+    static func usesBuiltInDog(_ id: String) -> Bool {
+        (id == "pup" || id == "golden") && isBundled(id, pose: "idle")
+    }
+
     static func image(for character: String, pose: String, allowFallback: Bool = true) -> CGImage? {
         guard !pose.isEmpty else { return nil }
         let key = allowFallback ? "\(character)/\(pose)" : "\(character)/\(pose)#exact"
@@ -135,6 +145,15 @@ enum PetArtCache {
 }
 
 enum PetVectorRenderer {
+    // Compose speech, breath and impact without changing the aspect ratio.
+    // Contact and weight shifts belong to the rig.
+    static func artScale(_ scale: CGFloat, _ phys: PetPhysicsPose, _ life: PetLifePose, _ speech: PetSpeechMotion) -> CGFloat {
+        let x = scale * phys.scaleX * life.scaleX * speech.scaleX
+        let y = scale * phys.scaleY * life.scaleY * speech.scaleY
+        guard x.isFinite, y.isFinite, x > 0, y > 0 else { return 1 }
+        return min(1.045, max(0.955, sqrt(x * y)))
+    }
+
 
     static func drawCharacter(in ctx: CGContext, rect: CGRect, snap: PetRenderSnapshot, isDark: Bool) {
         ctx.saveGState()
@@ -252,15 +271,13 @@ enum PetVectorRenderer {
         let lp = snap.lifePose
         let spm = PetSpeechFX.motionOffset(character: isGolden ? "golden" : "pup", speech: snap.speech)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.055 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = morphPop * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
-        let sy = morphPop * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
+        let artScale = PetVectorRenderer.artScale(morphPop, phys, lp, spm)
         let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + hopY + fx.dy + phys.dy + lp.dy + spm.dy)
         ctx.rotate(by: tilt + fx.angle + phys.angle + lp.angle + spm.angle)
-        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let spriteId = isGolden ? "golden" : "pup"
@@ -351,15 +368,13 @@ enum PetVectorRenderer {
         let lp = snap.lifePose
         let spm = PetSpeechFX.motionOffset(character: "rocky", speech: snap.speech)
         let morphPop: CGFloat = (snap.morphProgress < 0.999 ? CGFloat(1.0 + 0.05 * sin(snap.morphProgress * .pi)) : 1.0) * fx.scale
-        let spinScale: CGFloat = phys.isSpinning ? 0.86 : 1.0
-        let sx = morphPop * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
-        let sy = morphPop * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
+        let artScale = PetVectorRenderer.artScale(morphPop, phys, lp, spm)
         let pivotY: CGFloat = phys.isSpinning ? 32.0 : (phys.isDragging ? 18.0 : 54.0)
 
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + shakeX + fx.dx + phys.dx + lp.dx + spm.dx, y: pivotY + bobY + fx.dy + phys.dy + lp.dy + spm.dy)
         ctx.rotate(by: tilt + fx.angle + phys.angle + lp.angle + spm.angle)
-        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let drawRect = CGRect(x: 3.0, y: 3.0, width: 58.0, height: 58.0)

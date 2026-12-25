@@ -500,6 +500,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(playedNotes.length, 2);
     assert.equal(playedNotes[1].notes.length, 4);
     assert.equal(playedNotes[1].opts?.allowWhenAudioDisabled, true);
+    assert.equal(sentEvents.at(-1).kind, 'speech', 'a local click must not be echoed back as another generic poke');
 
     // Bond level-up celebration (dance) must not be stomped by a trailing onPoke on the same click
     let lvEvents = null;

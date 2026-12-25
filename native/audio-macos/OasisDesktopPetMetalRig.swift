@@ -63,6 +63,7 @@ vertex TarsVSOut petTarsSlabVertex(uint vid [[vertex_id]],
     float u0 = u.slabUV.x, u1 = u.slabUV.y;
     float v0 = u.slabUV.z, v1 = u.slabUV.w;
     float cx = 0.5 * (u0 + u1);
+    int slab = int(round(u.styleParams.z));
     float hw = 0.5 * (u1 - u0);
     float cy = u.rotAndPivot.w;
     float ht = u.offsetDepth.w; // half thickness in sprite UV units (~0.022)
@@ -98,6 +99,18 @@ vertex TarsVSOut petTarsSlabVertex(uint vid [[vertex_id]],
         lp = float3((q.x * 2.0 - 1.0) * hw, v1 - cy, mix(ht, -ht, q.y));
         nrm = float3(0.0, 1.0, 0.0);
         texUV = float2(mix(u0, u1, q.x), v1 - 0.004);
+    }
+
+    // Both central panels carry a single display. Their shared edge must land
+    // on the same pixel after perspective projection, even at maximum yaw.
+    if (slab == 1 || slab == 2) {
+        float hingeX = (slab == 1) ? u1 : u0;
+        lp.x += cx - hingeX;
+        cx = hingeX;
+        if ((slab == 1 && face == 2) || (slab == 2 && face == 1)) {
+            lp.x = 0.0;
+            lp.z = ht; // degenerate interior bevel, so it cannot cover the OLED
+        }
     }
 
     // 3D rotation Rx(pitch) * Ry(yaw) * Rz(roll) around slab hinge pivot
@@ -464,19 +477,31 @@ final class PetTarsSlabSpringState {
 
 /// Computes CPU back-to-front Z-sorted 3D kinematic uniforms for TARS's 4 independent brushed-titanium slabs.
 enum PetTarsArticulator {
-    // Exact measured vertical slab seams on 640x640 tars/idle.webp & tars/endurance.webp
+    // Bound the combined output, including spring overshoot, without a hard
+    // stop when a salute, shake and the outer-panel flourish overlap.
+    static func hingeAngle(_ value: Float, limit: Float) -> Float {
+        guard value.isFinite else { return 0 }
+        let knee = limit * 0.72
+        if abs(value) <= knee { return value }
+        let span = limit - knee
+        let bounded = knee + span * tanh((abs(value) - knee) / span)
+        return value < 0 ? -bounded : bounded
+    }
+
+    // Anchor the outer bevels to the opaque columns of each 640 px texture.
+    // Extruding from transparent padding leaves a detached line during yaw.
     static let slabBoundsIdle: [(u0: Float, u1: Float)] = [
-        (0.228, 0.364), // Slab 0: outer left
+        (149.0 / 640.0, 0.364), // Slab 0: outer left
         (0.364, 0.498), // Slab 1: inner left (OLED left half)
         (0.498, 0.634), // Slab 2: inner right (OLED right half + Cue Light)
-        (0.634, 0.772), // Slab 3: outer right
+        (0.634, 490.0 / 640.0), // Slab 3: outer right
     ]
 
     static let slabBoundsEndurance: [(u0: Float, u1: Float)] = [
-        (0.232, 0.383), // Slab 0: outer left
+        (148.0 / 640.0, 0.383), // Slab 0: outer left
         (0.383, 0.520), // Slab 1: inner left
         (0.520, 0.648), // Slab 2: inner right
-        (0.648, 0.776), // Slab 3: outer right
+        (0.648, 492.0 / 640.0), // Slab 3: outer right
     ]
 
     static func buildSortedSlabs(
@@ -516,6 +541,7 @@ enum PetTarsArticulator {
         for i in 0..<4 {
             let b = bounds[i]
             let isInner = (i == 1 || i == 2)
+            let phaseIndex: Float = isInner ? 1.5 : Float(i)
             let sideSign: Float = (i < 2) ? -1.0 : 1.0
 
             var pitchX: Float = gazePitch
@@ -574,15 +600,15 @@ enum PetTarsArticulator {
                 else { effCuePulse = max(effCuePulse, 0.78) }
             }
             if tr.dominoProgress > 0.005 && tr.dominoProgress < 0.995 {
-                let dPhase = tr.dominoProgress * 1.6 - Float(i) * 0.18
+                let dPhase = tr.dominoProgress * 1.6 - phaseIndex * 0.18
                 if dPhase > 0 && dPhase < 1 {
                     let w = sin(dPhase * .pi)
                     dy -= 0.016 * w; pitchX += 0.09 * w
                 }
             }
             if dizzy > 0.02 {
-                let jitter = sin(params.timeSec * 11.5 + Float(i) * 1.1) * dizzy
-                rollZ += jitter * 0.065; pitchX += cos(params.timeSec * 9.5 + Float(i)) * 0.07 * dizzy
+                let jitter = sin(params.timeSec * 11.5 + phaseIndex * 1.1) * dizzy
+                rollZ += jitter * 0.065; pitchX += cos(params.timeSec * 9.5 + phaseIndex) * 0.07 * dizzy
                 effOledState = 2.0
             } else if tr.dizzyRecoverProgress > 0.01 && tr.dizzyRecoverProgress < 0.99 {
                 let sweep = sin(tr.dizzyRecoverProgress * .pi)
@@ -634,18 +660,21 @@ enum PetTarsArticulator {
                 else { yawY += 0.030 * shift }
             }
 
-            let fPitch: Float, fYaw: Float, fRoll: Float, fDx: Float, fDy: Float, fDz: Float
+            let fDx: Float, fDy: Float, fDz: Float
             if let ss = springState {
                 ss.slabs[i].step(pitch: pitchX, yaw: yawY, roll: rollZ, tx: dx, ty: dy, tz: dz, dt: dt)
-                fPitch = ss.slabs[i].pitchX.value
-                fYaw = ss.slabs[i].yawY.value
-                fRoll = ss.slabs[i].rollZ.value
+                pitchX = ss.slabs[i].pitchX.value
+                yawY = ss.slabs[i].yawY.value
+                rollZ = ss.slabs[i].rollZ.value
                 fDx = ss.slabs[i].dx.value
                 fDy = ss.slabs[i].dy.value
                 fDz = ss.slabs[i].dz.value
             } else {
-                fPitch = pitchX; fYaw = yawY; fRoll = rollZ; fDx = dx; fDy = dy; fDz = dz
+                fDx = dx; fDy = dy; fDz = dz
             }
+            let fPitch = hingeAngle(pitchX, limit: 0.26)
+            let fYaw = hingeAngle(yawY, limit: 0.22)
+            let fRoll = hingeAngle(rollZ, limit: isInner ? 0.065 : 0.20)
             if !isInner {
                 maxExtraW = max(maxExtraW, abs(fDx) + abs(fRoll) * 0.24)
             }

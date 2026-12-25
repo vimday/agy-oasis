@@ -246,6 +246,60 @@ enum PetAlphaHitMaskCache {
     }
 }
 
+extension PetSkeletonUniforms {
+    @inline(__always)
+    private func bone(at index: Int) -> PetBoneTransformGPU {
+        switch index {
+        case 0: return b0
+        case 1: return b1
+        case 2: return b2
+        case 3: return b3
+        case 4: return b4
+        case 5: return b5
+        case 6: return b6
+        case 7: return b7
+        case 8: return footL
+        default: return footR
+        }
+    }
+
+    // Evaluate the skinned displacement of a mesh vertex from the actual Metal
+    // buffer with zero heap allocation and finite-guarded bone count.
+    func displacement(at uv: SIMD2<Float>, pin: Float = 0) -> SIMD2<Float> {
+        guard header.x.isFinite && header.y.isFinite && header.z.isFinite else { return .zero }
+        let count = max(0, min(10, Int(header.x.rounded())))
+        guard count > 0, header.y > 0.001 else { return .zero }
+        var sum: Float = 0
+        var delta = SIMD2<Float>.zero
+        for i in 0..<count {
+            let b = bone(at: i)
+            guard b.row0.w > 0.001 else { continue }
+            let d = (uv - SIMD2(b.capsule.x, b.capsule.y)) * SIMD2(b.capsule.z, b.capsule.w)
+            let r2 = simd_length_squared(d)
+            guard r2 < 3.2 else { continue }
+            let w = exp(-1.65 * r2) * b.row0.w * (1 - pin * (1 - header.z * 0.92) * (1 - b.row1.w))
+            let p = SIMD4<Float>(uv.x, uv.y, 1, 0)
+            delta += (SIMD2(simd_dot(b.row0, p), simd_dot(b.row1, p)) - uv) * w
+            sum += w
+        }
+        return delta * min(1, header.y) / (sum + max(0.14, 1 - sum))
+    }
+
+    // Invert the smooth local warp at one cursor position. The ground mask
+    // uses the shader's analytic fallback so this requires no GPU readback.
+    func sourcePoint(for point: SIMD2<Float>) -> SIMD2<Float> {
+        guard header.x.isFinite && header.y.isFinite && header.x > 0 && header.y > 0.002 else { return point }
+        var q = point
+        for _ in 0..<4 {
+            let k = max(0, min(1, (q.y - 0.84) / 0.12))
+            let next = point - displacement(at: q, pin: k * k * (3 - 2 * k))
+            if simd_distance_squared(next, q) < 1e-7 { return next }
+            q = next
+        }
+        return q
+    }
+}
+
 struct PetLiveHitGeometry {
     let character: String
     let primaryKey: String
@@ -263,6 +317,7 @@ struct PetLiveHitGeometry {
     let pivotV: Float
     let flipScale: Float
     let tarsExtraWidth: Float
+    var skeleton: PetSkeletonUniforms = .neutral
 
     static let empty = PetLiveHitGeometry(
         character: "pup", primaryKey: "", primaryImage: nil,
@@ -295,8 +350,8 @@ struct PetLiveHitGeometry {
         let uRaw = pivX + rotX / effScaleX
         let vRaw = pivY + rotY / effScaleY
         guard uRaw >= 0.0, uRaw <= 1.0, vRaw >= 0.0, vRaw <= 1.0 else { return nil }
-        let u = flipX ? (1.0 - uRaw) : uRaw
-        let v = vRaw
+        let source = skeleton.sourcePoint(for: SIMD2(Float(flipX ? 1 - uRaw : uRaw), Float(vRaw)))
+        let u = Double(source.x), v = Double(source.y)
 
         guard let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) else {
             let insetX: Double = character == "joi" ? 0.30 : (character == "whale" ? 0.22 : 0.14)
@@ -378,7 +433,9 @@ final class PetMousePassthroughController {
             }
             onMove(NSEvent.mouseLocation)
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { event in
+        // Local monitors run before the view's mouseUp. The view refreshes the
+        // passthrough flag after release, including when a drag ends off-panel.
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask.subtracting(.leftMouseUp)) { event in
             onMove(NSEvent.mouseLocation)
             return event
         }
@@ -419,9 +476,8 @@ extension OasisDesktopPetPanel {
             canvas.setHoverZoneEnabled(false)
         }
         let buttons = NSEvent.pressedMouseButtons
-        if buttons == 0 && canvas.hasActivePointerCapture && !isDraggingPanel {
-            canvas.cancelActiveDrag()
-            cancelLongPressWorkItem()
+        if (buttons & 1) == 0 && canvas.hasActivePointerCapture {
+            canvas.scheduleCaptureRecovery()
         }
         let pointerHeld = isDraggingPanel || canvas.hasActivePointerCapture
         let isRightOrCtrl = ((buttons & 2) != 0) || NSEvent.modifierFlags.contains(.control)

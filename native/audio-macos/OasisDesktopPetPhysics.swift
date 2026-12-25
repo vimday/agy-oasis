@@ -7,9 +7,9 @@ import Foundation
 // - Grab pickup lift spring + ground shadow separation + damped pendulum sway while dragging.
 // - Shake-to-dizzy detector (>= 4 rapid horizontal reversals in 0.70s) + damped wobble.
 // - Ballistic throw / inertia fling across NSScreen.visibleFrame with wall/floor restitution bounce
-//   and volume-preserving impact squash-and-stretch (scaleX = 1 / scaleY).
+//   and a short, aspect-preserving rebound.
 // - Hover-only continuous head-pat / rubbing gesture with escalating purr sway & affection burst.
-// - Quick Play flourishes: Toss Treat parabolic catch & eased 360-degree Spin Flourish.
+// - Quick Play flourishes: Toss Treat parabolic catch and grounded hop.
 // - Strictly zero-idle-CPU: isActive(now:) returns false immediately upon settle.
 
 struct PetPhysicsPose {
@@ -132,6 +132,13 @@ struct PetPhysicsState {
 
     var isWalking: Bool { isStrolling || isChasing || isRoaming }
     func isDancingNow(now: CFAbsoluteTime) -> Bool { danceDuration > 0 && now < danceStartedAt + danceDuration }
+    func danceProgress(now: CFAbsoluteTime) -> Float {
+        guard isDancingNow(now: now) else { return 0 }
+        return Float(max(0, min(1, (now - danceStartedAt) / danceDuration)))
+    }
+    func isCatchingTreat(now: CFAbsoluteTime) -> Bool {
+        treatDuration > 0 && now < treatStartedAt + treatDuration
+    }
 
     mutating func reset() {
         isDragging = false; dragSamples.removeAll(); dragVx = 0; dragAx = 0
@@ -254,7 +261,7 @@ struct PetPhysicsState {
 
         let speed = hypot(vx, vy)
         let dirX: Float = Float(max(-1.0, min(1.0, (abs(vx) > 20 ? vx : prevDragVx) / 420.0)))
-        if speed >= 650.0 {
+        if speed >= 650.0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let clamped = min(1150.0, speed * 0.62)
             let scale = clamped / speed
             flingVx = vx * scale
@@ -596,7 +603,6 @@ struct PetPhysicsState {
         var angle = Double(pendSpring.value)
         var dx = 0.0, dy = 0.0
         var sy = Double(squashSpring.value) - Double(out.squeezeHold) * (character == "joi" ? 0.024 : 0.058)
-        var extraScaleX = 1.0 + Double(out.squeezeHold) * (character == "joi" ? 0.014 : 0.048)
 
         if isDragging {
             angle += sin(phase * 6.5) * 0.025
@@ -605,29 +611,26 @@ struct PetPhysicsState {
             let dur = max(0.1, strollUntil - strollStartedAt)
             let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
             let env = sin(p * Double.pi)
-            let elapsed = max(0.0, now - strollStartedAt)
+            let stride = Double(walkStridePhase)
             switch character {
             case "whale":
-                dy -= sin(elapsed * 4.4) * 2.8 * env
-                angle += cos(elapsed * 4.4) * 0.045 * env
+                dy -= sin(stride) * 2.8 * env
+                angle += cos(stride) * 0.045 * env
             case "tars":
                 // Dignified Endurance alternating stride tilt (never upside-down ceiling fan!)
-                let step = sin(elapsed * 5.2)
+                let step = sin(stride)
                 dy -= abs(step) * 2.4 * env
                 angle += step * 0.13 * env
             case "joi":
-                dy -= (1.8 + sin(elapsed * 3.4) * 0.9) * env
+                dy -= (0.6 + sin(stride) * 0.5) * env
             case "rocky":
-                dy -= abs(sin(elapsed * 9.5)) * 2.1 * env
-                angle += sin(elapsed * 9.5) * 0.055 * env
+                angle += sin(stride) * 0.028 * env
             default:
-                let freq = character == "pup" ? 9.2 : 7.6
-                dy -= abs(sin(elapsed * freq)) * (character == "pup" ? 2.6 : 3.4) * env
-                angle += sin(elapsed * freq) * 0.055 * env
+                angle += sin(stride) * 0.024 * env
             }
         }
         if isChasing {
-            dy -= abs(sin(phase * 8.5)) * (character == "joi" ? 1.5 : 2.6)
+            dy -= abs(sin(Double(walkStridePhase))) * (character == "joi" ? 0.5 : 1.0)
         }
         if now < bongoUntil {
             let rem = max(0.0, (bongoUntil - now) / 0.26)
@@ -684,7 +687,7 @@ struct PetPhysicsState {
         if spinDuration > 0 && now < spinStartedAt + spinDuration {
             let p = max(0.0, min(1.0, (now - spinStartedAt) / spinDuration))
             if p < 0.14 {
-                let a = sin((p / 0.14) * Double.pi * 0.5)
+                let a = sin((p / 0.14) * Double.pi)
                 sy *= 1.0 - 0.10 * a
                 dy += 1.2 * a
             } else {
@@ -692,8 +695,6 @@ struct PetPhysicsState {
                 let hop = sin(fp * Double.pi)
                 dy -= hop * 5.2
                 angle += sin(fp * Double.pi * 2.0) * 0.12 * hop
-                // Subtle 2.5D pseudo-turn cosine dip (clamped >= 0.72 so portrait stays crisp & recognizable)
-                extraScaleX = 1.0 - 0.24 * sin(fp * Double.pi)
                 sy *= 1.0 + 0.06 * hop
             }
         }
@@ -711,7 +712,7 @@ struct PetPhysicsState {
                 if p > 0.36 && p < 0.66 {
                     let lp = (p - 0.36) / 0.30
                     dy -= sin(lp * Double.pi * 0.5) * 6.5
-                    sy *= 1.0 + sin(lp * Double.pi * 0.5) * 0.09
+                    sy *= 1.0 + sin(lp * Double.pi) * 0.09
                 } else if p >= 0.66 {
                     let lp = (p - 0.66) / 0.34
                     dy -= cos(lp * Double.pi * 0.5) * 6.5
@@ -722,13 +723,12 @@ struct PetPhysicsState {
             }
         }
 
-        let clampedSy = max(0.86, min(1.16, sy))
-        let invSx = pow(clampedSy, -0.82) * extraScaleX
+        let rebound = CGFloat(1 + 0.024 * tanh((sy - 1) * 6))
         out.dx = CGFloat(dx)
         out.dy = CGFloat(dy - Double(out.liftY))
         out.angle = CGFloat(angle)
-        out.scaleY = CGFloat(clampedSy)
-        out.scaleX = CGFloat(max(0.68, min(1.18, invSx)))
+        out.scaleY = rebound
+        out.scaleX = rebound
         let liftFrac = max(0.0, min(1.0, (-Double(out.dy)) / 7.0))
         out.shadowScale = isFlinging ? 0.82 : CGFloat(1.0 - 0.28 * liftFrac)
         out.shadowAlphaScale = isFlinging ? 0.55 : CGFloat(1.0 - 0.48 * liftFrac)

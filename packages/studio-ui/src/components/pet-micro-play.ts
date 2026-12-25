@@ -8,7 +8,7 @@ import {
 
 export type StudioMicroReaction =
   | 'none' | 'press' | 'land' | 'boop' | 'earFlick' | 'tailWag' | 'clawTap' | 'hemSwish'
-  | 'squeeze' | 'dizzyRecover' | 'wheelUp' | 'wheelDown' | 'hoverGreet';
+  | 'squeeze' | 'dizzyRecover' | 'wheelUp' | 'wheelDown' | 'hoverGreet' | 'highFive';
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -40,6 +40,7 @@ export function usePetMicroPlay(opts: {
   const [blinkNow, setBlinkNow] = useState(false);
   const [warmSquint, setWarmSquint] = useState(false);
   const [microReaction, setMicroReaction] = useState<StudioMicroReaction>('none');
+  const [reactionSeq, setReactionSeq] = useState(0);
   const [dizzyActive, setDizzyActive] = useState(false);
 
   const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -49,6 +50,8 @@ export function usePetMicroPlay(opts: {
   const blinkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blinkHoldRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerDownRef = useRef(false);
+  const capturedIdRef = useRef<number | null>(null);
+  const hitSide = useRef(1);
   const squeezingRef = useRef(false);
   const suppressClickRef = useRef(false);
   const dragMovedRef = useRef(false);
@@ -67,7 +70,7 @@ export function usePetMicroPlay(opts: {
 
   useEffect(() => {
     clearTimer(pressTimerRef); clearTimer(reactTimerRef); clearTimer(squintTimerRef); clearTimer(dizzyTimerRef);
-    pointerDownRef.current = false; squeezingRef.current = false; suppressClickRef.current = false; dragMovedRef.current = false;
+    pointerDownRef.current = false; capturedIdRef.current = null; squeezingRef.current = false; suppressClickRef.current = false; dragMovedRef.current = false;
     specimenRef.current?.style.setProperty('--pet-drag-x', '0px');
     specimenRef.current?.style.setProperty('--pet-drag-rot', '0deg');
     setWarmSquint(false); setMicroReaction('none'); setDizzyActive(false);
@@ -118,6 +121,7 @@ export function usePetMicroPlay(opts: {
     clearTimer(reactTimerRef);
     setMicroReaction('none');
     reactTimerRef.current = setTimeout(() => {
+      setReactionSeq((n) => n + 1);
       setMicroReaction(kind);
       reactTimerRef.current = setTimeout(() => { reactTimerRef.current = null; setMicroReaction('none'); }, ms);
       (reactTimerRef.current as unknown as { unref?: () => void }).unref?.();
@@ -133,7 +137,12 @@ export function usePetMicroPlay(opts: {
   }, [displayMood, triggerMicroReaction]);
 
   const onPointerDown = useCallback((e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.isPrimary === false) return;
+    clearTimer(reactTimerRef);
+    try {
+      specimenRef.current?.setPointerCapture?.(e.pointerId);
+      capturedIdRef.current = e.pointerId;
+    } catch { capturedIdRef.current = null; }
     pointerDownRef.current = true;
     squeezingRef.current = false;
     suppressClickRef.current = false;
@@ -142,13 +151,14 @@ export function usePetMicroPlay(opts: {
     shakeRef.current.lastX = e.clientX;
     shakeRef.current.lastDir = 0;
     shakeRef.current.times = [];
-    if (!reducedMotion()) setMicroReaction('press');
+    if (!reducedMotion()) { setReactionSeq((n) => n + 1); setMicroReaction('press'); }
     clearTimer(pressTimerRef);
     pressTimerRef.current = setTimeout(() => {
       pressTimerRef.current = null;
       if (!pointerDownRef.current) return;
       squeezingRef.current = true;
       suppressClickRef.current = true;
+      setReactionSeq((n) => n + 1);
       setMicroReaction('squeeze');
       setWarmSquint(true);
       recordPokeXp(3);
@@ -157,7 +167,7 @@ export function usePetMicroPlay(opts: {
       if (canChime) playPreviewChime(character, false, volume * 0.78, 4);
     }, 380);
     (pressTimerRef.current as unknown as { unref?: () => void }).unref?.();
-  }, [canChime, character, isZh, locale, recordPokeXp, setQuipText, spawnBurst, volume]);
+  }, [canChime, character, isZh, locale, recordPokeXp, setQuipText, spawnBurst, specimenRef, volume]);
 
   const onPointerMoveHold = useCallback((e: PointerEvent) => {
     if (!pointerDownRef.current) return;
@@ -209,6 +219,11 @@ export function usePetMicroPlay(opts: {
     const wasDown = pointerDownRef.current;
     pointerDownRef.current = false;
     clearTimer(pressTimerRef);
+    if (capturedIdRef.current !== null) {
+      const pid = capturedIdRef.current;
+      capturedIdRef.current = null;
+      try { specimenRef.current?.releasePointerCapture?.(pid); } catch {}
+    }
     if (specimenRef.current) {
       specimenRef.current.style.setProperty('--pet-drag-x', '0px');
       specimenRef.current.style.setProperty('--pet-drag-rot', '0deg');
@@ -253,19 +268,26 @@ export function usePetMicroPlay(opts: {
   }, [canChime, character, custom, isZh, locale, setQuipText, spawnBurst, stepTarsHumor, triggerMicroReaction, volume]);
 
   const getClickCoords = useCallback((e?: MouseEvent): { u: number; v: number } => {
-    if (!e || !specimenRef.current) return { u: 0.5, v: 0.5 };
-    const r = specimenRef.current.getBoundingClientRect();
+    if (!e || e.detail === 0 || !specimenRef.current) return { u: 0.5, v: 0.5 };
+    const el = specimenRef.current;
+    const r = (el.querySelector?.('.oasis-pet-composite') ?? el).getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return { u: 0.5, v: 0.5 };
+    hitSide.current = e.clientX - r.left < r.width * 0.5 ? -1 : 1;
     return {
       u: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
       v: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
     };
   }, [specimenRef]);
 
+  const isPointerDown = useCallback(() => pointerDownRef.current, []);
+
   return {
     showBlink: Boolean((blinkNow || warmSquint || rubbing) && !custom && !hasSpriteSheet && hasBlinkArt && displayMood !== 'sleep'),
     microReaction,
+    reactionSeq,
+    side: hitSide.current,
     dizzyActive,
+    isPointerDown,
     onPointerEnter,
     onPointerDown,
     onPointerMoveHold,

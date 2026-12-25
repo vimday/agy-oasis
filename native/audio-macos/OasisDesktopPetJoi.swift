@@ -172,11 +172,7 @@ extension PetVectorRenderer {
 
         // 2. Full-height grounded cinematic portrait (100% solid opaque; zero Emanator puck, zero scanlines!)
         let leanAngle: CGFloat = (mood == "reading") ? 0.032 : 0
-        let spinScale: CGFloat = phys.isSpinning ? 0.88 : 1.0
-        let rawSx = fx.scale * phys.scaleX * lp.scaleX * spm.scaleX * spinScale
-        let rawSy = fx.scale * phys.scaleY * lp.scaleY * spm.scaleY * spinScale
-        let sx = rawSx.isFinite ? max(0.65, min(1.30, rawSx)) : 1.0
-        let sy = rawSy.isFinite ? max(0.75, min(1.30, rawSy)) : 1.0
+        let artScale = PetVectorRenderer.artScale(fx.scale, phys, lp, spm)
         let rawDx = fx.dx + phys.dx + lp.dx + spm.dx
         let rawDy = hopY + fx.dy + phys.dy + lp.dy + spm.dy
         let rawAng = leanAngle + fx.angle + phys.angle + lp.angle + spm.angle
@@ -188,7 +184,7 @@ extension PetVectorRenderer {
         ctx.saveGState()
         ctx.translateBy(x: 32.0 + safeDx, y: pivotY + safeDy)
         ctx.rotate(by: safeAng)
-        if abs(sx - 1.0) > 0.001 || abs(sy - 1.0) > 0.001 { ctx.scaleBy(x: sx, y: sy) }
+        if abs(artScale - 1) > 0.001 { ctx.scaleBy(x: artScale, y: artScale) }
         ctx.translateBy(x: -32.0, y: -pivotY)
 
         let imgRect = CGRect(x: 1.0, y: 0.4, width: 62.0, height: 61.2)

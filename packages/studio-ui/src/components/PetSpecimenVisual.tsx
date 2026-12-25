@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { StudioPetSpriteSheet } from '../types.js';
 import type { PetFxParticle } from './pet-living-fx.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
+import type { StageMotionInput } from './pet-stage-motion.js';
+import { PetStageRig } from './PetStageRig.js';
 
 const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈' };
 const TARS_GAUGE_STEPS = [0, 60, 75, 90, 100] as const;
@@ -114,13 +116,14 @@ export interface PetSpecimenVisualProps {
   treatActive?: boolean;
   activeTrick?: StudioPetTrickKind;
   tarsHumorPct?: number;
+  motion?: StageMotionInput;
 }
 
 export function PetSpecimenVisual({
   id, mood, isDark, size, artUri, spriteSheet, blinkArtUri, showBlink = false, talkArtUri, showTalk = false, speech, dizzyActive = false, prevArtUri,
   morph = 'none', morphKey = 0, phase = 0,
   rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
-  activeTrick = 'none', tarsHumorPct = 75,
+  activeTrick = 'none', tarsHumorPct = 75, motion,
 }: PetSpecimenVisualProps) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const liveSheet = spriteSheet && spriteSheet.url !== brokenUrl ? spriteSheet : null;
@@ -175,15 +178,23 @@ export function PetSpecimenVisual({
               <img key="cur"
                 class={`oasis-pet-layer photo${morph !== 'none' ? ' morph-in' : ''}`}
                 style={talkReady || blinkReady ? { opacity: 0 } : undefined}
+                crossOrigin={artUri.startsWith('data:') ? undefined : 'anonymous'}
                 src={artUri} alt="" width={size} height={size} draggable={false} />
             )}
             {!rosterClean && blinkArtUri && morph === 'none' && (
-              <img class="oasis-pet-layer photo blink" src={blinkArtUri} alt="" width={size} height={size} draggable={false}
+              <img class="oasis-pet-layer photo blink"
+                crossOrigin={blinkArtUri.startsWith('data:') ? undefined : 'anonymous'}
+                src={blinkArtUri} alt="" width={size} height={size} draggable={false}
                 style={{ opacity: blinkReady ? 1 : 0 }} />
             )}
             {!rosterClean && talkArtUri && morph === 'none' && (
-              <img class="oasis-pet-layer photo talk" src={talkArtUri} alt="" width={size} height={size} draggable={false}
+              <img class="oasis-pet-layer photo talk"
+                crossOrigin={talkArtUri.startsWith('data:') ? undefined : 'anonymous'}
+                src={talkArtUri} alt="" width={size} height={size} draggable={false}
                 style={{ opacity: talkReady ? 1 : 0 }} />
+            )}
+            {!rosterClean && artUri && motion && mood !== 'sleep' && (
+              <PetStageRig id={id} input={motion} blink={blinkReady} talk={talkReady} active={morph === 'none'} />
             )}
           </>
         )}

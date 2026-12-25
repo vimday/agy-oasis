@@ -53,6 +53,11 @@ struct DesktopPetState: Equatable {
         locale.lowercased().hasPrefix("zh")
     }
 
+    var isTraditionalChinese: Bool {
+        let l = locale.lowercased()
+        return l.hasPrefix("zh-tw") || l.hasPrefix("zh-hk") || l.hasPrefix("zh-hant")
+    }
+
     static func parse(_ obj: [String: Any], fallback: DesktopPetState = DesktopPetState()) -> DesktopPetState {
         var s = fallback
         if let v = obj["visible"] as? Bool { s.visible = v }
@@ -411,7 +416,13 @@ struct PetRenderSnapshot {
 extension OasisDesktopPetPanel {
     func buildContextMenu() -> NSMenu {
         let zh = state.isChinese
-        let menu = NSMenu(title: zh ? "绿洲桌面伴侣" : "Oasis Desktop Pet")
+        let menu = NSMenu(title: zh ? (state.isTraditionalChinese ? "綠洲桌面伴侶" : "绿洲桌面伴侣") : "Oasis Desktop Pet")
+        menu.delegate = self
+        if let activity = buildActivityMenu() {
+            let item = menu.addItem(withTitle: activity.title, action: nil, keyEquivalent: "")
+            item.submenu = activity
+            menu.addItem(.separator())
+        }
 
         let chars: [(id: String, title: String)] = [
             ("pup", zh ? "线条小狗 · 小白" : "Maltese (Line Pup)"),
@@ -541,6 +552,12 @@ extension OasisDesktopPetPanel {
         menu.addItem(.separator())
         let playItem = NSMenuItem(title: zh ? "✦ 快速互动" : "✦ Quick Play", action: nil, keyEquivalent: "")
         let playSub = NSMenu(title: "Quick Play")
+        let dog = state.style == "auto" && PetArtCache.usesBuiltInDog(state.character)
+        if dog && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            playSub.addItem(withTitle: zh ? "待机时点爪击掌 · 拖爪挥手" : "When idle, tap a paw or drag it to wave", action: nil, keyEquivalent: "")
+        }
+        playSub.addItem(withTitle: zh ? "长按后滑动揉一揉 · 拖身体移动" : "Hold and rub · Drag the body to move", action: nil, keyEquivalent: "")
+        playSub.addItem(.separator())
         let plays: [(id: String, title: String)] = [
             ("chat", zh ? "💬 闲聊一句" : "💬 Chat / Random Quip"),
             ("signature_trick", PetTrickQuips.signatureMenuTitle(character: state.character, zh: zh)),
@@ -738,9 +755,11 @@ extension OasisDesktopPetPanel {
         emitPetAction(["action": "setAlwaysOnTop", "alwaysOnTop": top])
     }
 
-    @objc private func menuFocusHost(_ sender: NSMenuItem) {
+    @objc func menuFocusHost(_ sender: NSMenuItem) {
         activateHostApplication()
-        emitPetAction(["action": "focusHost"])
+        var payload: [String: Any] = ["action": "focusHost"]
+        if let id = sender.representedObject as? String { payload["conversationId"] = id }
+        emitPetAction(payload)
     }
 
     @objc private func menuHidePet(_ sender: NSMenuItem) {

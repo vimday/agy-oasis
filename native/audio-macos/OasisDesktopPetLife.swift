@@ -385,7 +385,7 @@ extension OasisDesktopPetPanel {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
               panel.occlusionState.contains(.visible) else { return false }
         let mood = effectiveMoodNow(now)
-        if mood == "sleep" || isAutoSleeping { return false }
+        if mood == "sleep" || isAutoSleeping || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return false }
         if mood == "working" || mood == "reading" || mood == "waiting" { return true }
         // Cap static error/happy calm breathing after 14s so a stalled daemon cannot spin forever
         if mood != "idle" { return (now - idleAwakeSince) < 14.0 }
@@ -407,8 +407,10 @@ extension OasisDesktopPetPanel {
             default: return true
             }
         }()
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if now < burstUntil || now < morphUntil || now < headPatSquintUntil || activeDirectReaction
             || hasActiveTarsReaction || longPressActive
+            || (!reduceMotion && (touch.isSettling || touch.isHighFive(now)))
             || speechEngine.isActive(now: now)
             || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
             || isEdgePeekSliding() {
@@ -418,7 +420,8 @@ extension OasisDesktopPetPanel {
         let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
         let awakeAtlas = actionMachine.isMultiFrameActive && wantCalmBreathNow(now)
         if wantCalmBreathNow(now) || lifeState.isSettling() || choreographer.isReactionActive(now: now)
-            || skeletonRig.isSettling() || tarsSlabRig.isSettling() || recentProx || awakeAtlas {
+            || skeletonRig.isSettling() || (tarsSlabRig.isSettling() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            || recentProx || awakeAtlas {
             return (true, isHovered)
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
@@ -428,9 +431,26 @@ extension OasisDesktopPetPanel {
     func reconcileTimers() {
         let now = CFAbsoluteTimeGetCurrent()
         let desired = computeDesiredDisplayState(now)
-        if desired.active {
+        // Breathing can be running for 28 seconds. It must not postpone the first greeting.
+        // Occluded panels must never arm repeating wakeup timers (occlusionObserver wakes on reveal).
+        let panelVisibleNow = panel?.isVisible == true && panel?.occlusionState.contains(.visible) == true
+        let interactiveBusy = now < burstUntil || now < morphUntil || longPressActive
+            || touch.isHighFive(now) || speechEngine.isActive(now: now)
+            || physicsState.isActive(now: now) || trickState.isActive(now: now)
+        let idle = state.effectiveVisible && !screenAsleep && panelVisibleNow
+            && state.mood == "idle" && !isAutoSleeping && !isHovered && !isDraggingPanel
+        if idle && !interactiveBusy && !isEdgeTucked && !state.zenMode && state.temperament != "quiet"
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            scheduleIdleBeatWorkItem()
+        } else {
             cancelIdleBeatWorkItem()
+        }
+        if idle && !interactiveBusy && state.autonomousRoam && !physicsState.isWalking && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            scheduleAutoRoamWorkItem()
+        } else {
             cancelAutoRoamWorkItem()
+        }
+        if desired.active {
             cancelBubbleWorkItem()
             displayDriver.setActive(true, highRate: desired.highRate)
             if state.mood == "idle" && !isAutoSleeping && !isHovered && now >= burstUntil
@@ -445,13 +465,9 @@ extension OasisDesktopPetPanel {
             if wasRunning { renderCurrentFrame() }
             if activeQuip != nil && bubbleUntil > now { scheduleBubbleWorkItem(until: bubbleUntil) }
             else { cancelBubbleWorkItem() }
-            if state.effectiveVisible && !screenAsleep && panel?.isVisible == true && state.mood == "idle" && !isAutoSleeping && !isHovered {
-                scheduleIdleBeatWorkItem()
-                scheduleAutoRoamWorkItem()
+            if idle {
                 if activeQuip == nil { scheduleSleepWorkItem() } else { cancelSleepWorkItem() }
             } else {
-                cancelIdleBeatWorkItem()
-                cancelAutoRoamWorkItem()
                 cancelSleepWorkItem()
             }
         }
@@ -528,6 +544,8 @@ extension OasisDesktopPetPanel {
         let delay: Double
         if lowPower {
             delay = Double.random(in: 30.0...45.0)
+        } else if pendingGreeting && awaySec < 45 {
+            delay = 1.8
         } else if awaySec < 45.0 {
             delay = (state.temperament == "playful") ? Double.random(in: 5.0...9.0) : Double.random(in: 8.0...14.0)
         } else {
@@ -550,8 +568,16 @@ extension OasisDesktopPetPanel {
     private func fireIdleBeat() {
         let now = CFAbsoluteTimeGetCurrent()
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
-              state.mood == "idle", !isAutoSleeping, !isDraggingPanel, state.temperament != "quiet" else { return }
-        if !panel.occlusionState.contains(.visible) {
+              state.mood == "idle", !isAutoSleeping, !isDraggingPanel, !isHovered, !isEdgeTucked,
+              !state.zenMode, state.temperament != "quiet",
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard panel.occlusionState.contains(.visible) else {
+            // Do not reschedule while occluded — occlusionObserver calls reconcileTimers() when uncovered.
+            return
+        }
+        if now < burstUntil || physicsState.isActive(now: now)
+            || trickState.isActive(now: now) || speechEngine.isActive(now: now)
+            || choreographer.isReactionActive(now: now) || touch.isHighFive(now) {
             scheduleIdleBeatWorkItem()
             return
         }
@@ -562,8 +588,14 @@ extension OasisDesktopPetPanel {
             reconcileTimers()
             return
         }
-        choreographer.triggerCalmIdlePhrase(character: state.character, now: now)
-        _ = lifeState.triggerGesture(character: state.character, now: now)
+        if pendingGreeting {
+            pendingGreeting = false
+            choreographer.triggerReaction(.idleWave, now: now, duration: 2.05)
+            if state.character == "tars" { tarsSaluteStartedAt = now }
+        } else {
+            choreographer.triggerCalmIdlePhrase(character: state.character, now: now)
+            _ = lifeState.triggerGesture(character: state.character, now: now)
+        }
         renderCurrentFrame()
         reconcileTimers()
     }

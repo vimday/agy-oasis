@@ -68,12 +68,14 @@ final class PetCanvasView: NSView {
     private var metrics = PetLayoutMetrics.forSize("md")
     private let hoverZone = PetHoverZoneView(frame: .zero)
     private var liveHitGeometry = PetLiveHitGeometry.empty
+    private var pressedPart: (u: Double, v: Double, paw: Float)?
 
     private(set) var isDragging = false
     private var didDrag = false
     private var mouseDownOnPill = false
     private var mouseDownPillRect: CGRect? = nil
     private var mouseDownSatellite: DesktopPetSatellite? = nil
+    private var captureRecovery: DispatchWorkItem?
     private var dragStartScreen = CGPoint.zero
     private var panelStartOrigin = CGPoint.zero
 
@@ -173,8 +175,7 @@ final class PetCanvasView: NSView {
     }
 
     func releaseSurface() {
-        isDragging = false; didDrag = false
-        mouseDownOnPill = false; mouseDownPillRect = nil; mouseDownSatellite = nil
+        cancelActiveDrag()
         liveHitGeometry = .empty
         backCtx = nil; frontCtx = nil; fallbackCtx = nil
         cachedBackKey = ""
@@ -208,14 +209,18 @@ final class PetCanvasView: NSView {
         return .none
     }
 
+    private var petVisibleRect: CGRect {
+        liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+    }
+
     var visibleCharacterWidth: CGFloat {
-        let r = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        let r = petVisibleRect
         return r.width > 12 ? r.width : metrics.charSize
     }
 
     func isInHoverPillCorridor(_ local: CGPoint) -> Bool {
         guard let pr = pillLayer.hitRect else { return false }
-        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        let visR = petVisibleRect
         guard visR.width > 4, visR.height > 4, pr.minY >= visR.maxY - 12 else { return false }
         let left = max(min(visR.minX, pr.minX), pr.minX - 4)
         let right = min(max(visR.maxX, pr.maxX), pr.maxX + 4)
@@ -225,7 +230,7 @@ final class PetCanvasView: NSView {
     }
 
     func isNearVisibleSilhouette(_ local: CGPoint, margin: CGFloat) -> Bool {
-        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        let visR = petVisibleRect
         guard visR.width > 4, visR.height > 4 else { return false }
         return visR.insetBy(dx: -margin, dy: -margin).contains(local)
     }
@@ -237,6 +242,7 @@ final class PetCanvasView: NSView {
     }
 
     func updateProximity(localPoint local: CGPoint, target: PetHitTarget, externalDragActive: Bool, keepPillHover: Bool = false) {
+        // Keep gaze coordinates anchored to the resting silhouette as the paw reaches.
         let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
         guard visR.width > 0, visR.height > 0 else { return }
         let sat: DesktopPetSatellite? = {
@@ -264,6 +270,11 @@ final class PetCanvasView: NSView {
         controller?.syncCursorPassthrough(screenPoint: NSEvent.mouseLocation)
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        guard let event else { return false }
+        return hitTarget(at: convert(event.locationInWindow, from: nil)).isInteractive
+    }
+
     override func mouseDown(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
         let target = hitTarget(at: local)
@@ -273,6 +284,7 @@ final class PetCanvasView: NSView {
             return
         }
         guard let win = window else { return }
+        if hasActivePointerCapture { cancelOperation(nil) }
         switch target {
         case .satellite(let sat):
             mouseDownSatellite = sat
@@ -290,8 +302,14 @@ final class PetCanvasView: NSView {
             mouseDownOnPill = false; mouseDownPillRect = nil
             isDragging = true
             didDrag = false
-            dragStartScreen = NSEvent.mouseLocation
+            dragStartScreen = win.convertPoint(toScreen: event.locationInWindow)
             panelStartOrigin = win.frame.origin
+            let id = liveHitGeometry.character
+            let canPlay = liveHitGeometry.primaryKey == "\(id)/idle" && PetArtCache.usesBuiltInDog(id)
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let paw: Float = canPlay ? PetTouchState.pawSide(character: id, u: u, v: v) : 0
+            pressedPart = (u, v, paw)
+            controller?.touch.highFive(side: paw, now: CFAbsoluteTimeGetCurrent())
             controller?.handleCharacterMouseDown(u: u, v: v)
         case .none:
             return
@@ -300,9 +318,23 @@ final class PetCanvasView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard isDragging, let win = window else { return }
-        let cur = NSEvent.mouseLocation
+        let cur = win.convertPoint(toScreen: event.locationInWindow)
         let dx = cur.x - dragStartScreen.x
         let dy = cur.y - dragStartScreen.y
+        if !didDrag, let controller, let part = pressedPart, part.paw != 0, !controller.longPressActive,
+           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+           controller.touch.heldLift != nil || hypot(dx, dy) >= 4 {
+            if controller.touch.heldLift == nil {
+                controller.cancelLongPressWorkItem()
+                PetHaptics.perform(.alignment)
+            }
+            controller.touch.guidePaw(side: part.paw, dx: dx, dy: dy, size: metrics.charSize)
+            return
+        }
+        if !didDrag, let controller, controller.longPressActive {
+            controller.touch.rub(dx: dx, dy: dy, size: metrics.charSize)
+            return
+        }
         if !didDrag && hypot(dx, dy) >= 4.0 {
             didDrag = true
             controller?.cancelLongPressWorkItem()
@@ -315,7 +347,29 @@ final class PetCanvasView: NSView {
         controller?.handleDragMoved(pointer: cur)
     }
 
+    // A display tick can see the button released before AppKit dispatches
+    // mouseUp. Only abandon a capture that still exists after that event.
+    func scheduleCaptureRecovery() {
+        guard captureRecovery == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.captureRecovery = nil
+            if self.hasActivePointerCapture && NSEvent.pressedMouseButtons & 1 == 0 {
+                self.cancelOperation(nil)
+            }
+        }
+        captureRecovery = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(100), execute: item)
+    }
+
+    private func cancelPendingCaptureRecovery() {
+        captureRecovery?.cancel()
+        captureRecovery = nil
+    }
+
     func cancelActiveDrag() {
+        pressedPart = nil
+        cancelPendingCaptureRecovery()
         isDragging = false
         didDrag = false
         mouseDownOnPill = false
@@ -323,16 +377,21 @@ final class PetCanvasView: NSView {
         mouseDownSatellite = nil
     }
 
+    var pillHitRect: CGRect? { pillLayer.hitRect }
+
     override func cancelOperation(_ sender: Any?) {
+        let wasDragging = didDrag
+        cancelActiveDrag()
+        controller?.touch.cancelHighFive()
         controller?.cancelLongPressWorkItem()
-        if isDragging {
-            cancelActiveDrag()
-            controller?.handleDragCancelled()
-        }
+        if wasDragging { controller?.handleDragCancelled() }
         controller?.refreshMousePassthroughNow()
+        controller?.reconcileTimers()
     }
 
     override func mouseUp(with event: NSEvent) {
+        defer { pressedPart = nil }
+        cancelPendingCaptureRecovery()
         defer { controller?.refreshMousePassthroughNow() }
         if let sat = mouseDownSatellite {
             mouseDownSatellite = nil
@@ -354,10 +413,16 @@ final class PetCanvasView: NSView {
         }
         guard isDragging else { return }
         isDragging = false
+        if let controller, controller.touch.heldLift != nil {
+            controller.touch.release()
+            PetHaptics.perform(.generic)
+            controller.reconcileTimers()
+            return
+        }
         if didDrag {
             didDrag = false
             if let win = window {
-                let releasePointer = NSEvent.mouseLocation
+                let releasePointer = win.convertPoint(toScreen: event.locationInWindow)
                 let rawOrigin = win.frame.origin
                 let handled = controller?.handleDragFinished(origin: rawOrigin, size: win.frame.size, pointer: releasePointer) ?? false
                 if !handled {
@@ -375,24 +440,21 @@ final class PetCanvasView: NSView {
             return
         }
         if event.clickCount >= 3 {
+            controller?.touch.cancelHighFive()
             controller?.cancelLongPressWorkItem()
             controller?.cancelSingleClickWorkItem()
             controller?.cancelDoubleClickWorkItem()
             controller?.handleQuickPlay("signature_trick")
         } else if event.clickCount == 2 {
+            controller?.touch.cancelHighFive()
             controller?.cancelLongPressWorkItem()
             controller?.cancelSingleClickWorkItem()
             controller?.scheduleDoubleClick()
         } else if event.clickCount == 1 {
             if controller?.tryCatchRockyBumpNow() == true { return }
-            let local = convert(event.locationInWindow, from: nil)
-            if let uv = liveHitGeometry.hitCharacterUV(localPoint: local, spriteRect: metrics.characterRect) {
-                controller?.scheduleSingleClick(u: uv.u, v: uv.v)
-            } else {
-                let r = metrics.characterRect
-                let u = r.width > 0 ? max(0.0, min(1.0, Double((local.x - r.minX) / r.width))) : 0.5
-                let v = r.height > 0 ? max(0.0, min(1.0, Double((r.maxY - local.y) / r.height))) : 0.5
-                controller?.scheduleSingleClick(u: u, v: v)
+            // The paw, ear or nose may have moved away from the pointer since the press.
+            if let part = pressedPart {
+                controller?.scheduleSingleClick(u: part.u, v: part.v, paw: part.paw)
             }
         }
     }
@@ -546,6 +608,7 @@ final class PetCanvasView: NSView {
 
             let satVisible = window?.occlusionState.contains(.visible) ?? true
             let allowSatPulse = satVisible && snap.effectiveMood != "sleep" && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             satelliteLayer.sync(
                 satellites: snap.state.satellites,
                 metrics: metrics,
@@ -584,7 +647,9 @@ final class PetCanvasView: NSView {
         var tailKey: String? = nil
         let defPose = DesktopPetState.defaultPose(for: ch)
         let isMorphing = snap.morphProgress < 0.999
-        let isHeroPose = (activePose == defPose || activePose == "talk" || activePose == "blink")
+        let bundled = slice == nil && PetArtCache.isBundled(ch, pose: activePose)
+        let isHeroPose = bundled && (activePose == defPose || activePose == "talk" || activePose == "blink")
+        let typing = bundled && activePose == "working_b" && (ch == "pup" || ch == "golden")
         let prevIsHero = (snap.previousPoseKey == defPose || snap.previousPoseKey == "talk" || snap.previousPoseKey == "blink")
 
         if let slice {
@@ -592,7 +657,7 @@ final class PetCanvasView: NSView {
             primaryKey = slice.bundleKey
         } else {
             // Whale 2-layer split (`body_main.webp` + fluid `tail_back.webp`) on default idle hero pose
-            let useWhaleSplit = (ch == "whale" && activePose == "idle" && !isMorphing)
+            let useWhaleSplit = (bundled && ch == "whale" && activePose == "idle" && !isMorphing)
             let resolvedBaseImg: CGImage?
             let resolvedBaseKey: String
             if useWhaleSplit,
@@ -655,7 +720,10 @@ final class PetCanvasView: NSView {
         mr.updateGeometry(bounds: bounds, scale: scale)
 
         let fx = PetFXRenderer.motionOffset(snap: snap)
-        let lp = snap.lifePose
+        // The monitor, furniture and thought bubble are part of this painting.
+        // Only the face and wrist joints move, even while a quip is playing.
+        let fixedDesk = typing && !snap.physicsPose.isDragging
+        let lp: PetLifePose = fixedDesk || (!bundled && slice == nil) ? .neutral : snap.lifePose
         let phys = snap.physicsPose
         let spm = PetSpeechFX.motionOffset(character: ch, speech: snap.speech)
 
@@ -676,8 +744,7 @@ final class PetCanvasView: NSView {
         let totalDx = fx.dx + phys.dx + lp.dx + spm.dx
         let totalDy = fx.dy + phys.dy + lp.dy + spm.dy + pokeHop
         let totalAngle = fx.angle + phys.angle + lp.angle + spm.angle
-        let sx = safe(fx.scale * phys.scaleX * lp.scaleX * spm.scaleX, 0.72, 1.16, fallback: 1.0)
-        let sy = safe(fx.scale * phys.scaleY * lp.scaleY * spm.scaleY, 0.86, 1.14, fallback: 1.0)
+        let artScale = PetVectorRenderer.artScale(fx.scale, phys, lp, spm)
 
         let tintRGB: SIMD3<Float> = {
             switch ch {
@@ -724,7 +791,7 @@ final class PetCanvasView: NSView {
         let sleepDim: Float = (snap.effectiveMood == "sleep") ? 0.92 : 1.0
 
         // TARS 3D Articulated 4-Slab + Live Local-Space OLED (stays 3D across idle <-> endurance <-> talk morphs!)
-        let tarsFront = ch == "tars" && slice == nil && (activePose == "idle" || activePose == "endurance" || activePose == "talk")
+        let tarsFront = ch == "tars" && bundled && (activePose == "idle" || activePose == "endurance" || activePose == "talk")
         let prevTarsFront = (snap.previousPoseKey == "idle" || snap.previousPoseKey == "endurance" || snap.previousPoseKey == "talk")
         let tarsArticulated = tarsFront && (!isMorphing || prevTarsFront)
         let oledState: Float = !tarsFront ? 0.0 : (snap.effectiveMood == "error" ? 2.0 : 1.0)
@@ -780,12 +847,12 @@ final class PetCanvasView: NSView {
             talkBlend: talkBlend.isFinite ? max(0, min(1, talkBlend)) : 0,
             sleepDim: sleepDim,
             timeSec: snap.phase.isFinite ? Float(snap.phase) : 0,
-            dxNorm: safe(totalDx / 64.0, -0.45, 0.45),
-            dyNorm: safe(totalDy / 64.0, -0.45, 0.45),
-            angleRad: safe(totalAngle, -0.65, 0.65),
+            dxNorm: fixedDesk ? 0 : safe(totalDx / 64.0, -0.45, 0.45),
+            dyNorm: fixedDesk ? 0 : safe(totalDy / 64.0, -0.45, 0.45),
+            angleRad: fixedDesk ? 0 : safe(totalAngle, -0.65, 0.65),
             uniformScale: 1.0,
-            scaleX: sx,
-            scaleY: sy,
+            scaleX: fixedDesk ? 1 : Float(artScale),
+            scaleY: fixedDesk ? 1 : Float(artScale),
             breathPhase: lp.breathPhase.isFinite ? lp.breathPhase : 0,
             breathEnv: lp.breathEnv.isFinite ? max(0, min(1, lp.breathEnv)) : 0,
             swayX: lp.swayX.isFinite ? max(-0.10, min(0.10, lp.swayX)) : 0,
@@ -813,12 +880,12 @@ final class PetCanvasView: NSView {
             physicsModeOverride: slice?.physicsMode,
             tarsArticulated: tarsArticulated,
             isWalking: snap.isWalking,
-            isHappyBurst: snap.effectiveMood == "happy" || snap.pokeProgress > 0.001,
+            isHappyBurst: !snap.isWalking && (snap.effectiveMood == "happy" || snap.pokeProgress > 0.001),
             isWorkingMood: snap.effectiveMood == "working" || snap.effectiveMood == "reading" || snap.effectiveMood == "waiting",
             isDragging: snap.physicsPose.isDragging,
             effectiveMood: snap.effectiveMood,
             poseKey: activePose,
-            skeleton: snap.skeleton,
+            skeleton: bundled ? snap.skeleton : .neutral,
             tarsReaction: snap.tarsReaction,
             tarsSlabRig: snap.tarsSlabRig,
             frameDt: snap.frameDt,
@@ -829,7 +896,7 @@ final class PetCanvasView: NSView {
             rigWeight: rigWeight
         )
         let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
-        let dynPivotV: Float = slice != nil ? 0.95 : max(0.24, min(0.95, snap.skeleton.header.w.isFinite ? snap.skeleton.header.w : 0.95))
+        let dynPivotV: Float = max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))
         liveHitGeometry = PetLiveHitGeometry(
             character: ch,
             primaryKey: primaryKey,
@@ -846,7 +913,8 @@ final class PetCanvasView: NSView {
             scaleY: params.scaleY,
             pivotV: tarsArticulated ? 0.94 : dynPivotV,
             flipScale: params.flipScale,
-            tarsExtraWidth: tarsArticulated ? (snap.tarsSlabRig?.lastMaxExtraWidth ?? 0) : 0
+            tarsExtraWidth: tarsArticulated ? (snap.tarsSlabRig?.lastMaxExtraWidth ?? 0) : 0,
+            skeleton: rendered && !tarsArticulated ? params.skeleton : .neutral
         )
         return rendered
     }

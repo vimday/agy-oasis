@@ -306,7 +306,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         }
         if (d.chimeOnly && d.motif === 'dance' && Date.now() < suppressDanceActionUntil) return;
         const leveledUp = awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, true);
-        if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone, bond.getHumorPct(), customQuipsFor(pet.character)));
+        // Native has already started the hit-zone gesture. A second generic poke would replace it.
+        if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone, bond.getHumorPct(), customQuipsFor(pet.character)), { kind: 'speech' });
       }
     },
 

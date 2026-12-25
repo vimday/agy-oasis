@@ -331,7 +331,7 @@ extension OasisDesktopPetPanel {
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
                 physicsState.triggerStroll(origin: origin, size: size, now: now)
                 fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 42.0, count: 3, prism: false, now: now)
-                showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4, mood: "working")
+                showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
                 renderCurrentFrame()
                 reconcileTimers()
             }
@@ -494,32 +494,50 @@ extension OasisDesktopPetPanel {
         let reactProg = choreographer.activeReactionProgress(now: now)
         let env: Float = reactProg > 0 ? sin(reactProg * .pi) : 0
 
-        if state.character == "tars" {
+        if state.character == "tars", !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let dominoActive = (reactKind == .celebrate || reactKind == .hoverGreet || reactKind == .carapaceChime)
+            let reach = state.mood == "idle" && state.temperament != "quiet" && !longPressActive
+                ? lastLifePose.gazeX * 0.32 : 0
             lastTarsReaction = PetTarsReactionState(
-                slabImpulseL: tarsSlabImpulseL,
-                slabImpulseR: tarsSlabImpulseR,
+                slabImpulseL: max(tarsSlabImpulseL, -touch.horizontal, -reach),
+                slabImpulseR: max(tarsSlabImpulseR, touch.horizontal, reach),
                 oledPing: tarsOledPing,
                 dizzyIntensity: Float(physPose.dizzyIntensity),
                 dizzyRecoverProgress: reactKind == .dizzyRecover ? reactProg : 0,
                 squeezeHold: Float(physPose.squeezeHold),
-                scrollTilt: tarsScrollTilt,
+                scrollTilt: tarsScrollTilt + touch.vertical * 0.8,
                 dominoProgress: dominoActive ? reactProg : 0
             )
         } else {
             lastTarsReaction = .neutral
         }
 
-        if state.character == "whale" {
+        if state.character == "whale", !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let target: Float
             switch reactKind {
-            case .tailTug:      lastWhaleTailBoost = sin(reactProg * .pi * 3.0) * env * 1.15
-            case .bellyTickle:  lastWhaleTailBoost = sin(reactProg * .pi * 4.0) * env * 0.85
-            case .plushSqueeze: lastWhaleTailBoost = sin(reactProg * .pi * 2.0) * env * 0.65
-            case .scrollDown:   lastWhaleTailBoost = -sin(reactProg * .pi * 2.0) * env * 0.90
-            case .scrollUp:     lastWhaleTailBoost = sin(reactProg * .pi * 2.0) * env * 0.55
-            case .dizzyRecover: lastWhaleTailBoost = sin(reactProg * .pi * 5.0) * (1.0 - reactProg) * 0.95
-            default:            lastWhaleTailBoost = 0
+            case .tailTug:      target = sin(reactProg * .pi * 3.0) * env * 1.15
+            case .bellyTickle:  target = sin(reactProg * .pi * 4.0) * env * 0.85
+            case .plushSqueeze: target = sin(reactProg * .pi * 2.0) * env * 0.65
+            case .scrollDown:   target = -sin(reactProg * .pi * 2.0) * env * 0.90
+            case .scrollUp:     target = sin(reactProg * .pi * 2.0) * env * 0.55
+            case .dizzyRecover: target = sin(reactProg * .pi * 5.0) * (1.0 - reactProg) * 0.95
+            default:            target = 0
             }
+            // The default tail has its own Metal pass. Its breath clock pauses during
+            // locomotion, so drive the fluke with the same stride and beat as the body.
+            let drive: Float
+            if physicsState.isDancingNow(now: now) {
+                let p = physicsState.danceProgress(now: now)
+                drive = sin(4 * .pi * p - 0.52) * sin(.pi * p) * 0.96
+            } else if physicsState.isWalking {
+                drive = sin(physicsState.walkStridePhase - 0.52) * 0.63
+            } else {
+                drive = 0
+            }
+            let gain: Float = state.temperament == "quiet" ? 0.48 : 1
+            let goal = max(-1.15, min(1.15, target + drive)) * gain
+            lastWhaleTailBoost += (goal - lastWhaleTailBoost) * Float(1 - exp(-dt * 21))
+            if goal == 0 && abs(lastWhaleTailBoost) < 0.001 { lastWhaleTailBoost = 0 }
         } else {
             lastWhaleTailBoost = 0
         }
@@ -528,7 +546,17 @@ extension OasisDesktopPetPanel {
     func handleAnatomicalMouseDown(u: Double, v: Double) {
         guard state.effectiveVisible else { return }
         cancelLongPressWorkItem()
+        if physicsState.isWalking || physicsState.isFlinging {
+            physicsState.cancelLocomotion()
+            setPanelIgnoresMouseEvents(false)
+        }
+        isAutoSleeping = false
+        idleAwakeSince = CFAbsoluteTimeGetCurrent()
+        cancelSleepWorkItem()
         physicsState.triggerPressImpulse()
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !touch.isHighFive(idleAwakeSince) {
+            respondToContact(u: u, v: v)
+        }
         PetHaptics.perform(.alignment)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.state.effectiveVisible, !self.isDraggingPanel else { return }
@@ -557,7 +585,30 @@ extension OasisDesktopPetPanel {
         reconcileTimers()
     }
 
+    // Give the touched joint a small initial velocity on the very first
+    // frame. Defer the actual command until tap, hold and drag are resolved.
+    private func respondToContact(u: Double, v: Double) {
+        let side: Float = u < 0.5 ? -1 : 1
+        let zone = PetAnatomicalZones.classify(character: state.character, u: u, v: v)
+        if state.character == "tars" {
+            if zone == .oled { tarsOledPing = 1 }
+            else if side < 0 { tarsSlabImpulseL = 0.55 }
+            else { tarsSlabImpulseR = 0.55 }
+            return
+        }
+        switch zone {
+        case .earL, .ahoge: skeletonRig.impulseBone(.earL, dAngle: -2.2)
+        case .earR: skeletonRig.impulseBone(.earR, dAngle: 2.2)
+        case .head, .noseBoop: skeletonRig.impulseBone(.head, dAngle: side * 0.75, dY: 0.28)
+        case .claw, .plushie: skeletonRig.impulseBone(.armR, dAngle: -1.5, dY: -0.28)
+        case .hem: skeletonRig.impulseBone(.tail, dX: side * 0.30)
+        case .tail: skeletonRig.impulseBone(.tail, dAngle: -side * 2.1)
+        default: skeletonRig.impulseBone(.spine, dAngle: side * 0.65, dY: 0.20)
+        }
+    }
+
     func cancelLongPressWorkItem() {
+        touch.release()
         longPressWorkItem?.cancel()
         longPressWorkItem = nil
         if longPressActive {
@@ -567,6 +618,7 @@ extension OasisDesktopPetPanel {
     }
 
     func consumeLongPressRelease() -> Bool {
+        touch.release()
         longPressWorkItem?.cancel()
         longPressWorkItem = nil
         guard longPressActive else { return false }
@@ -582,13 +634,25 @@ extension OasisDesktopPetPanel {
         return true
     }
 
-    func handleAnatomicalSingleClick(u: Double, v: Double) {
+    func handleAnatomicalSingleClick(u: Double, v: Double, paw: Float = 0) {
         guard state.effectiveVisible else { return }
         let now = CFAbsoluteTimeGetCurrent()
         isAutoSleeping = false
         idleAwakeSince = now
         cancelSleepWorkItem()
         cancelPokeFallbackWorkItem()
+        if paw != 0 {
+            headPatSquintUntil = now + 0.54
+            PetHaptics.perform(.levelChange)
+            if state.showSpeechBubble {
+                let line = state.isTraditionalChinese ? "擊掌！換隻爪？" : state.isChinese ? "击掌！换只爪？" : "High five! Other paw?"
+                speakQuip(line, durationSec: 1.8, now: now)
+            }
+            emitPetAction(["action": "poke", "chimeOnly": true, "streak": 2, "motif": "bump"])
+            renderCurrentFrame()
+            reconcileTimers()
+            return
+        }
         pokeStreak = (now - lastPokeAt <= 3.5) ? (pokeStreak + 1) : 1
         lastPokeAt = now
         if pokeStreak >= 5 {
