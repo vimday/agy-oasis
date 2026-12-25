@@ -258,7 +258,7 @@ extension OasisDesktopPetPanel {
         let curMood = effectiveMoodNow(now)
         let urgentStepOut = curMood == "waiting" || curMood == "error" || now < edgeAutoStepOutUntil
         let wantFull = isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil
-        let wantShyHalf = !wantFull && isProximityTracked && proximityWeight > 0.25 && curMood != "sleep" && !isAutoSleeping
+        let wantShyHalf = !wantFull && isProximityTracked && proximityWeight > 0.45 && curMood != "sleep" && !isAutoSleeping
         edgePeekSpring.target = wantFull ? 1.0 : (wantShyHalf ? 0.42 : 0.0)
         guard !edgePeekSpring.isSettled else { return }
         edgePeekSpring.step(dt: Float(dt))
@@ -398,7 +398,8 @@ extension OasisDesktopPetPanel {
             // Tuck gently into edge peek while coding inside Antigravity (cancel locomotion so springs never fight!)
             if !isEdgeTucked {
                 physicsState.cancelLocomotion()
-                panel.ignoresMouseEvents = false
+                forceIgnoreMouseEvents = false
+                refreshMousePassthroughNow()
                 let center = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
                 let vf = Self.nearestScreen(for: center)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
                 let side = abs(panel.frame.minX - vf.minX) < abs(vf.maxX - panel.frame.maxX) ? -1 : 1

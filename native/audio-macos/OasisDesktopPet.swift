@@ -57,6 +57,8 @@ final class OasisDesktopPetPanel: NSObject {
     let lifeState = PetLifeState()
     let skeletonRig = PetSkeletonRigState()
     let choreographer = PetRigChoreographer()
+    let passthrough = PetMousePassthroughController()
+    var forceIgnoreMouseEvents = false
     private var lastLifePose: PetLifePose = .neutral
     private var lastSkeletonUniforms: PetSkeletonUniforms = .neutral
     var headPatSquintUntil: CFAbsoluteTime = 0
@@ -265,7 +267,9 @@ final class OasisDesktopPetPanel: NSObject {
         clearWindowPerch()
         smartPresenceSavedOrigin = nil
         hoveredSatellite = nil
-        panel?.ignoresMouseEvents = false
+        passthrough.stop()
+        forceIgnoreMouseEvents = false
+        panel?.ignoresMouseEvents = true
         isHovered = false
         isProximityTracked = false
         proximityWeight = 0
@@ -287,6 +291,7 @@ final class OasisDesktopPetPanel: NSObject {
             panel.orderOut(nil)
         }
         canvas?.releaseSurface()
+        PetAlphaHitMaskCache.releaseAll()
         PetArtCache.releaseAll()
         PetAtlasCache.releaseAll()
     }
@@ -333,7 +338,7 @@ final class OasisDesktopPetPanel: NSObject {
                 clearWindowPerch()
             }
             physicsState.cancelLocomotion()
-            panel.ignoresMouseEvents = false
+            forceIgnoreMouseEvents = false
             let oldSize = wasHidden ? nil : panel.frame.size
             let curOrigin = wasHidden ? nil : panel.frame.origin
             let origin = resolveOrigin(for: resolved, size: metrics.panelSize, metrics: metrics, currentOrigin: curOrigin, previousSize: oldSize, preferredScreen: panel.screen)
@@ -379,7 +384,7 @@ final class OasisDesktopPetPanel: NSObject {
             lastTarsReaction = .neutral
             lastWhaleTailBoost = 0
             headPatSquintUntil = 0
-            panel.ignoresMouseEvents = false
+            forceIgnoreMouseEvents = false
             cancelMorphShowItems()
         } else if prev.style != resolved.style {
             cancelMorphShowItems()
@@ -442,6 +447,10 @@ final class OasisDesktopPetPanel: NSObject {
         if !panel.isVisible || (resolved.alwaysOnTop && !panel.isOnActiveSpace) {
             panel.orderFrontRegardless()
         }
+        passthrough.start { [weak self] screenPt in
+            self?.syncCursorPassthrough(screenPoint: screenPt)
+        }
+        refreshMousePassthroughNow()
         reconcileTimers()
     }
 
@@ -791,6 +800,12 @@ final class OasisDesktopPetPanel: NSObject {
             isWalking: physicsState.isWalking
         )
         canvas.commitFrame(snap)
+        if panel.isVisible {
+            let mouse = NSEvent.mouseLocation
+            if panel.frame.contains(mouse) || !panel.ignoresMouseEvents {
+                refreshMousePassthroughNow()
+            }
+        }
     }
 
     func handleBackingOrAppearanceChanged() {
@@ -815,6 +830,7 @@ final class OasisDesktopPetPanel: NSObject {
         p.hasShadow = false
         p.level = state.alwaysOnTop ? .floating : .normal
         p.hidesOnDeactivate = false
+        p.acceptsMouseMovedEvents = true
         p.ignoresMouseEvents = false
         p.isMovable = false
         p.isMovableByWindowBackground = false
@@ -914,10 +930,7 @@ final class OasisDesktopPetPanel: NSObject {
             handleHoverRub(nx: nx, ny: ny)
         } else {
             if prevHovered { physicsState.clearHover() }
-            if isEdgeTucked {
-                let wantHalf = weight > 0.25 && effectiveMoodNow(now) != "sleep" && !isAutoSleeping
-                edgePeekSpring.target = wantHalf ? 0.42 : 0.0
-            }
+            if isEdgeTucked { edgePeekSpring.target = 0.0 }
         }
         if !displayDriver.isRunning || directHover != prevHovered {
             renderCurrentFrame()
@@ -989,12 +1002,61 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     func setPanelIgnoresMouseEvents(_ ignore: Bool) {
-        panel?.ignoresMouseEvents = ignore
+        forceIgnoreMouseEvents = ignore
         if ignore {
+            panel?.ignoresMouseEvents = true
             isHovered = false
             fxState.clearHover()
             physicsState.clearHover()
+        } else {
+            refreshMousePassthroughNow()
         }
+    }
+
+    @discardableResult
+    private func applyPassthroughFlag(for screenPoint: CGPoint) -> (inPanel: Bool, local: CGPoint, target: PetHitTarget, externalDrag: Bool) {
+        guard state.effectiveVisible, let panel, panel.isVisible, let canvas else {
+            return (false, .zero, .none, false)
+        }
+        if passthrough.globalMonitorVerified {
+            canvas.setHoverZoneEnabled(false)
+        }
+        let pointerHeld = isDraggingPanel || canvas.hasActivePointerCapture
+        let externalDrag = (NSEvent.pressedMouseButtons != 0) && !pointerHeld
+        if forceIgnoreMouseEvents {
+            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            return (false, .zero, .none, externalDrag)
+        }
+        if !panel.frame.contains(screenPoint) {
+            let wantIgnore = passthrough.globalMonitorVerified && !pointerHeld
+            if panel.ignoresMouseEvents != wantIgnore { panel.ignoresMouseEvents = wantIgnore }
+            return (false, .zero, .none, externalDrag)
+        }
+        let winPt = panel.convertPoint(fromScreen: screenPoint)
+        let local = canvas.convert(winPt, from: nil)
+        let target = canvas.hitTarget(at: local)
+        let wantCapture = !externalDrag && (pointerHeld || target.isInteractive)
+        let wantIgnore = passthrough.globalMonitorVerified && !wantCapture
+        if panel.ignoresMouseEvents != wantIgnore {
+            panel.ignoresMouseEvents = wantIgnore
+        }
+        return (true, local, target, externalDrag)
+    }
+
+    func refreshMousePassthroughNow() {
+        _ = applyPassthroughFlag(for: NSEvent.mouseLocation)
+    }
+
+    func syncCursorPassthrough(screenPoint: CGPoint) {
+        guard state.effectiveVisible, let panel, panel.isVisible, let canvas else { return }
+        let res = applyPassthroughFlag(for: screenPoint)
+        if !res.inPanel {
+            if !isDraggingPanel && !canvas.hasActivePointerCapture && (isHovered || isProximityTracked || hoveredSatellite != nil) {
+                handleProximityExited()
+            }
+            return
+        }
+        canvas.updateProximity(localPoint: res.local, target: res.target, externalDragActive: res.externalDrag)
     }
 
     func currentPanelOriginForPhysics() -> CGPoint? {

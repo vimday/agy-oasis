@@ -408,13 +408,14 @@ final class PetPillLayer: CALayer {
 
         // Compute anchor position (bottom-center of pill, floating smoothly above characterRect)
         let tailExtra: CGFloat = pill.kind == .speech ? 4.0 : 0.0
-        let pillH = max(21.0, targetSize.height - tailExtra - 2.0)
+        let pillH = max(21.0, targetSize.height - tailExtra - 4.0)
+        let pillW = max(36.0, targetSize.width - 4.0)
         let pillY = min(viewBounds.height - pillH - 3.0, metrics.characterRect.maxY + 7.0)
         let anchorPos = CGPoint(x: round(viewBounds.midX * scale) / scale, y: round((pillY - tailExtra - 1.0) * scale) / scale)
         hitRect = CGRect(
-            x: anchorPos.x - targetSize.width * 0.5,
+            x: anchorPos.x - pillW * 0.5,
             y: pillY,
-            width: targetSize.width,
+            width: pillW,
             height: pillH
         )
 

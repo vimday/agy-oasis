@@ -30,6 +30,7 @@ PET_ZONES_SRC="${SCRIPT_DIR}/OasisDesktopPetZones.swift"
 PET_ATLAS_SRC="${SCRIPT_DIR}/OasisDesktopPetAtlas.swift"
 PET_ROAM_SRC="${SCRIPT_DIR}/OasisDesktopPetRoam.swift"
 PET_SAT_SRC="${SCRIPT_DIR}/OasisDesktopPetSatellites.swift"
+PET_HITMASK_SRC="${SCRIPT_DIR}/OasisDesktopPetHitMask.swift"
 DIST_DIR="${SCRIPT_DIR}/dist"
 BIN="${DIST_DIR}/OasisAudioCompanion"
 
@@ -75,6 +76,7 @@ build_one() {
     "${PET_ATLAS_SRC}" \
     "${PET_ROAM_SRC}" \
     "${PET_SAT_SRC}" \
+    "${PET_HITMASK_SRC}" \
     -o "${out}"
 }
 if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then
@@ -123,6 +125,7 @@ bin_path = sys.argv[1]
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
 assert probe["version"] == "2.6.0"
+assert probe["hitMaskSelfTest"] is True, f"hitMaskSelfTest failed: {probe}"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
 assert isinstance(probe["activeDisplayCount"], int) and probe["activeDisplayCount"] >= 1

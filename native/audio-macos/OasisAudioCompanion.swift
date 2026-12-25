@@ -757,6 +757,7 @@ enum OasisAudioCompanionMain {
             var out: [String: Any] = [
                 "ok": true, "version": companionVersion,
                 "soundBankAvailable": NativePianoSampler.shared.canLoadSystemGrandPianoSoundBank(),
+                "hitMaskSelfTest": PetAlphaHitMaskCache.runSelfTest(),
             ]
             out.merge(queryScreenMirrorDict()) { _, new in new }
             writeStdoutLine(out)

@@ -75,7 +75,7 @@ final class PetSatelliteLayer: CALayer {
 
     func hitTestSatellite(at localPoint: CGPoint) -> DesktopPetSatellite? {
         var best: (sat: DesktopPetSatellite, d2: CGFloat)? = nil
-        let hitRadius: CGFloat = 11.5
+        let hitRadius: CGFloat = 8.5
         let maxD2 = hitRadius * hitRadius
         for n in nodes {
             let dx = localPoint.x - n.center.x

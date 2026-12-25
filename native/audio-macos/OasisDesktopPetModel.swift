@@ -340,15 +340,16 @@ struct PetLayoutMetrics {
         case "xl": baseChar = 176; basePanelW = 316; headroom = 74; pillFont = 12.0
         default:   baseChar = 104; basePanelW = 236; headroom = 62; pillFont = 10.5
         }
-        // Optical height compensation for tall full-body figures (Joi & Blue Whale Girl)
-        // plus a 56–70pt click-through proximity gaze skirt around the visual figure.
+        // Optical height compensation for tall full-body figures (Joi & Blue Whale Girl).
+        // Panel retains pill/FX headroom; pixel-exact alpha hit-mask + dynamic click-through keeps transparent margins 100% pass-through.
         let opticalScale: CGFloat = character == "joi" ? 1.34 : (character == "whale" ? 1.22 : 1.0)
         let effChar = floor((baseChar * opticalScale) / 2.0) * 2.0
-        let proxR: CGFloat = 64.0
+        let sidePad: CGFloat = 64.0
+        let proxR: CGFloat = 28.0
         let bottomPad: CGFloat = 56.0
-        let panelW = max(basePanelW, effChar + proxR * 2.0)
+        let panelW = max(basePanelW, effChar + sidePad * 2.0)
         let panelH = effChar + headroom + bottomPad
-        let hitInsetX: CGFloat = character == "joi" ? floor(effChar * 0.18) : -4.0
+        let hitInsetX: CGFloat = character == "joi" ? floor(effChar * 0.30) : (character == "whale" ? floor(effChar * 0.22) : floor(effChar * 0.12))
         return PetLayoutMetrics(
             panelSize: NSSize(width: panelW, height: panelH),
             charSize: effChar, pillFontSize: pillFont, hitInsetX: hitInsetX,
@@ -360,7 +361,7 @@ struct PetLayoutMetrics {
         CGRect(x: floor((panelSize.width - charSize) / 2.0), y: bottomMargin, width: charSize, height: charSize)
     }
 
-    var characterHitRect: CGRect { characterRect.insetBy(dx: hitInsetX, dy: -4.0) }
+    var characterHitRect: CGRect { characterRect.insetBy(dx: hitInsetX, dy: floor(charSize * 0.06)) }
     var proximityRect: CGRect { CGRect(origin: .zero, size: panelSize) }
     var visualInsetX: CGFloat { max(0, characterRect.minX - 6.0) }
     var visualInsetBottom: CGFloat { max(0, bottomMargin - 6.0) }

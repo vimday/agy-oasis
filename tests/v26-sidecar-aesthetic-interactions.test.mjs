@@ -277,4 +277,21 @@ test('v2.6 Aesthetics & Studio/Swift Silky Micro-Interactions parity guards', as
   assert.match(readText('native/audio-macos/OasisDesktopPetRoam.swift'), /wantShyHalf \? 0\.42 : 0\.0/);
   assert.match(readText('native/audio-macos/OasisDesktopPetInteractions.swift'), /func handleAnatomicalSingleClick/);
   assert.match(readText('native/audio-macos/OasisDesktopPetInteractions.swift'), /func consumeLongPressRelease/);
+
+  // Pixel-exact visual silhouette hit-testing & dynamic WindowServer click-through invariants
+  assert.match(readText('native/audio-macos/build.sh'), /OasisDesktopPetHitMask\.swift/);
+  assert.match(readText('native/audio-macos/build.sh'), /probe\["hitMaskSelfTest"\] is True/);
+  const hitMaskSrc = readText('native/audio-macos/OasisDesktopPetHitMask.swift');
+  assert.match(hitMaskSrc, /enum PetAlphaHitMaskCache/);
+  assert.match(hitMaskSrc, /final class PetMousePassthroughController/);
+  assert.match(hitMaskSrc, /static func roundedRectContains/);
+  assert.match(hitMaskSrc, /static func runSelfTest\(\) -> Bool/);
+  const canvasSrc = readText('native/audio-macos/OasisDesktopPetCanvas.swift');
+  assert.match(canvasSrc, /func hitTarget\(at local: CGPoint\) -> PetHitTarget/);
+  assert.match(canvasSrc, /guard hitTarget\(at: local\)\.isInteractive else \{ return \}/);
+  assert.match(canvasSrc, /guard hitTarget\(at: local\)\.isInteractive else \{ return nil \}/);
+  const petSrc = readText('native/audio-macos/OasisDesktopPet.swift');
+  assert.match(petSrc, /let passthrough = PetMousePassthroughController\(\)/);
+  assert.match(petSrc, /func syncCursorPassthrough\(screenPoint: CGPoint\)/);
+  assert.match(petSrc, /NSEvent\.pressedMouseButtons != 0/);
 });

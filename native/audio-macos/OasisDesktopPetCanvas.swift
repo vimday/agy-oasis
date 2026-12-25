@@ -17,12 +17,22 @@ final class PetPanel: NSPanel {
 private final class PetHoverZoneView: NSView {
     weak var delegateView: PetCanvasView?
     private var trackingArea: NSTrackingArea?
+    var trackingEnabled = true {
+        didSet {
+            guard trackingEnabled != oldValue else { return }
+            updateTrackingAreas()
+        }
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        if let existing = trackingArea { removeTrackingArea(existing) }
+        if let existing = trackingArea {
+            removeTrackingArea(existing)
+            trackingArea = nil
+        }
+        guard trackingEnabled else { return }
         let area = NSTrackingArea(
             rect: .zero,
             options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
@@ -57,6 +67,7 @@ final class PetCanvasView: NSView {
     private var bitmapPxH = 0
     private var metrics = PetLayoutMetrics.forSize("md")
     private let hoverZone = PetHoverZoneView(frame: .zero)
+    private var liveHitGeometry = PetLiveHitGeometry.empty
 
     private(set) var isDragging = false
     private var didDrag = false
@@ -65,6 +76,10 @@ final class PetCanvasView: NSView {
     private var mouseDownSatellite: DesktopPetSatellite? = nil
     private var dragStartScreen = CGPoint.zero
     private var panelStartOrigin = CGPoint.zero
+
+    var hasActivePointerCapture: Bool {
+        isDragging || mouseDownOnPill || mouseDownSatellite != nil
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -143,7 +158,14 @@ final class PetCanvasView: NSView {
         syncHoverZoneFrame()
     }
 
+    func setHoverZoneEnabled(_ enabled: Bool) {
+        hoverZone.trackingEnabled = enabled
+        hoverZone.isHidden = !enabled
+        if enabled { syncHoverZoneFrame() }
+    }
+
     private func syncHoverZoneFrame() {
+        guard hoverZone.trackingEnabled else { return }
         let target = metrics.proximityRect
         if hoverZone.frame != target {
             hoverZone.frame = target
@@ -153,6 +175,7 @@ final class PetCanvasView: NSView {
     func releaseSurface() {
         isDragging = false; didDrag = false
         mouseDownOnPill = false; mouseDownPillRect = nil; mouseDownSatellite = nil
+        liveHitGeometry = .empty
         backCtx = nil; frontCtx = nil; fallbackCtx = nil
         cachedBackKey = ""
         bitmapPxW = 0; bitmapPxH = 0
@@ -165,67 +188,92 @@ final class PetCanvasView: NSView {
         satelliteLayer.resetImmediately()
         pillLayer.resetImmediately()
         metalRenderer?.releaseAll()
-        hoverZone.frame = metrics.proximityRect
+        if hoverZone.trackingEnabled { hoverZone.frame = metrics.proximityRect }
     }
 
     func clearProximity() { controller?.handleProximityExited() }
 
+    /// Single source of truth for pixel-exact visible hit-testing (satellites, visible rounded pill, opaque character silhouette).
+    func hitTarget(at local: CGPoint) -> PetHitTarget {
+        if let sat = satelliteLayer.hitTestSatellite(at: local) {
+            return .satellite(sat)
+        }
+        if let pillRect = pillLayer.hitRect,
+           PetAlphaHitMaskCache.roundedRectContains(pillRect, point: local, cornerRadius: min(12.5, pillRect.height * 0.5)) {
+            return .pill(pillRect)
+        }
+        if let uv = liveHitGeometry.hitCharacterUV(localPoint: local, spriteRect: metrics.characterRect) {
+            return .character(u: uv.u, v: uv.v)
+        }
+        return .none
+    }
+
     func updateProximityPoint(_ windowPoint: NSPoint) {
         let local = convert(windowPoint, from: nil)
-        let r = metrics.characterRect
-        guard r.width > 0, r.height > 0 else { return }
-        let sat = satelliteLayer.hitTestSatellite(at: local)
+        let externalDrag = (NSEvent.pressedMouseButtons != 0) && !hasActivePointerCapture
+        updateProximity(localPoint: local, target: hitTarget(at: local), externalDragActive: externalDrag)
+    }
+
+    func updateProximity(localPoint local: CGPoint, target: PetHitTarget, externalDragActive: Bool) {
+        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        guard visR.width > 0, visR.height > 0 else { return }
+        let sat: DesktopPetSatellite? = {
+            if !externalDragActive, case .satellite(let s) = target { return s }
+            return nil
+        }()
         controller?.handleSatelliteHovered(sat)
-        let directHover = metrics.characterHitRect.contains(local)
-            || sat != nil
-            || (pillLayer.hitRect?.contains(local) ?? false)
-        let dxOut = max(r.minX - local.x, 0, local.x - r.maxX)
-        let dyOut = max(r.minY - local.y, 0, local.y - r.maxY)
+        let directHover = target.isInteractive && !externalDragActive
+        let dxOut = max(visR.minX - local.x, 0, local.x - visR.maxX)
+        let dyOut = max(visR.minY - local.y, 0, local.y - visR.maxY)
         let edgeDist = hypot(dxOut, dyOut)
         let u = max(0.0, min(1.0, Double(edgeDist / max(1.0, metrics.proximityRadius))))
-        let falloff = 1.0 - (u * u * (3.0 - 2.0 * u))
-        let rawNx = max(-1.0, min(1.0, Double((local.x - r.midX) / (r.width * 0.5))))
-        let rawNy = max(-1.0, min(1.0, Double((r.midY - local.y) / (r.height * 0.5))))
+        let falloff = externalDragActive ? 0.0 : (1.0 - (u * u * (3.0 - 2.0 * u)))
+        let rawNx = max(-1.0, min(1.0, Double((local.x - visR.midX) / max(16.0, visR.width * 0.5))))
+        let rawNy = max(-1.0, min(1.0, Double((visR.midY - local.y) / max(16.0, visR.height * 0.5))))
         controller?.handleProximityMoved(nx: rawNx * falloff, ny: rawNy * falloff, weight: falloff, directHover: directHover)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        if satelliteLayer.hitTestSatellite(at: local) != nil { return self }
-        if metrics.characterHitRect.contains(local) { return self }
-        if let pillRect = pillLayer.hitRect, pillRect.contains(local) { return self }
-        return nil
+        return hitTarget(at: local).isInteractive ? self : nil
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        controller?.syncCursorPassthrough(screenPoint: NSEvent.mouseLocation)
     }
 
     override func mouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        let target = hitTarget(at: local)
+        guard target.isInteractive else { return }
         if event.modifierFlags.contains(.control) {
             super.mouseDown(with: event)
             return
         }
         guard let win = window else { return }
-        let local = convert(event.locationInWindow, from: nil)
-        if let sat = satelliteLayer.hitTestSatellite(at: local) {
+        switch target {
+        case .satellite(let sat):
             mouseDownSatellite = sat
             mouseDownOnPill = false; mouseDownPillRect = nil
             isDragging = false; didDrag = false
             return
-        }
-        mouseDownSatellite = nil
-        if let pillRect = pillLayer.hitRect, pillRect.contains(local) {
+        case .pill(let pillRect):
+            mouseDownSatellite = nil
             mouseDownOnPill = true
             mouseDownPillRect = pillRect
             isDragging = false; didDrag = false
             return
+        case .character(let u, let v):
+            mouseDownSatellite = nil
+            mouseDownOnPill = false; mouseDownPillRect = nil
+            isDragging = true
+            didDrag = false
+            dragStartScreen = NSEvent.mouseLocation
+            panelStartOrigin = win.frame.origin
+            controller?.handleCharacterMouseDown(u: u, v: v)
+        case .none:
+            return
         }
-        mouseDownOnPill = false; mouseDownPillRect = nil
-        isDragging = true
-        didDrag = false
-        dragStartScreen = NSEvent.mouseLocation
-        panelStartOrigin = win.frame.origin
-        let r = metrics.characterRect
-        let u = r.width > 0 ? max(0.0, min(1.0, Double((local.x - r.minX) / r.width))) : 0.5
-        let v = r.height > 0 ? max(0.0, min(1.0, Double((r.maxY - local.y) / r.height))) : 0.5
-        controller?.handleCharacterMouseDown(u: u, v: v)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -259,9 +307,11 @@ final class PetCanvasView: NSView {
             cancelActiveDrag()
             controller?.handleDragCancelled()
         }
+        controller?.refreshMousePassthroughNow()
     }
 
     override func mouseUp(with event: NSEvent) {
+        defer { controller?.refreshMousePassthroughNow() }
         if let sat = mouseDownSatellite {
             mouseDownSatellite = nil
             let local = convert(event.locationInWindow, from: nil)
@@ -314,14 +364,20 @@ final class PetCanvasView: NSView {
         } else if event.clickCount == 1 {
             if controller?.tryCatchRockyBumpNow() == true { return }
             let local = convert(event.locationInWindow, from: nil)
-            let r = metrics.characterRect
-            let u = r.width > 0 ? max(0.0, min(1.0, Double((local.x - r.minX) / r.width))) : 0.5
-            let v = r.height > 0 ? max(0.0, min(1.0, Double((r.maxY - local.y) / r.height))) : 0.5
-            controller?.scheduleSingleClick(u: u, v: v)
+            if let uv = liveHitGeometry.hitCharacterUV(localPoint: local, spriteRect: metrics.characterRect) {
+                controller?.scheduleSingleClick(u: uv.u, v: uv.v)
+            } else {
+                let r = metrics.characterRect
+                let u = r.width > 0 ? max(0.0, min(1.0, Double((local.x - r.minX) / r.width))) : 0.5
+                let v = r.height > 0 ? max(0.0, min(1.0, Double((r.maxY - local.y) / r.height))) : 0.5
+                controller?.scheduleSingleClick(u: u, v: v)
+            }
         }
     }
 
     override func scrollWheel(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        guard hitTarget(at: local).isInteractive else { return }
         guard event.momentumPhase == [] else { return }
         let dy = Double(event.scrollingDeltaY)
         guard abs(dy) >= 2.0 else { return }
@@ -329,7 +385,9 @@ final class PetCanvasView: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        controller?.buildContextMenu()
+        let local = convert(event.locationInWindow, from: nil)
+        guard hitTarget(at: local).isInteractive else { return nil }
+        return controller?.buildContextMenu()
     }
 
     private func makeBitmapContext(pxW: Int, pxH: Int) -> CGContext? {
@@ -423,6 +481,24 @@ final class PetCanvasView: NSView {
                     CATransaction.commit()
                 }
             } else {
+                let ch = snap.state.character
+                let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
+                let slice = snap.atlasSlice
+                let fallbackImg = slice?.image ?? PetArtCache.image(for: ch, pose: activePose)
+                liveHitGeometry = PetLiveHitGeometry(
+                    character: ch,
+                    primaryImage: fallbackImg,
+                    tailImage: nil,
+                    tailAngleRad: 0,
+                    atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
+                    dxNorm: 0,
+                    dyNorm: 0,
+                    angleRad: 0,
+                    scaleX: 1,
+                    scaleY: 1,
+                    pivotV: 0.94,
+                    flipScale: slice?.flipScale ?? 1.0
+                )
                 if fallbackCtx == nil { fallbackCtx = makeBitmapContext(pxW: pxW, pxH: pxH) }
                 if let ctx = fallbackCtx {
                     ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
@@ -694,6 +770,21 @@ final class PetCanvasView: NSView {
             poseKey: activePose,
             skeleton: snap.skeleton,
             tarsReaction: snap.tarsReaction
+        )
+        let dynPivotV: Float = slice != nil ? 0.95 : max(0.24, min(0.95, snap.skeleton.header.w.isFinite ? snap.skeleton.header.w : 0.95))
+        liveHitGeometry = PetLiveHitGeometry(
+            character: ch,
+            primaryImage: primaryImg,
+            tailImage: tailImg,
+            tailAngleRad: tailAngleRad.isFinite ? tailAngleRad : 0,
+            atlasRect: params.atlasRect,
+            dxNorm: params.dxNorm,
+            dyNorm: params.dyNorm,
+            angleRad: params.angleRad,
+            scaleX: params.scaleX,
+            scaleY: params.scaleY,
+            pivotV: dynPivotV,
+            flipScale: params.flipScale
         )
         return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
     }
