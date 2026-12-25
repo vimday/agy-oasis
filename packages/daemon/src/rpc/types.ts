@@ -66,6 +66,7 @@ export interface DaemonRpcDeps {
   onStateChanged: () => void;
   onBroadcastStage: () => void;
   onDispatchMood: (mood: string, caption?: string) => void;
+  onPetPlayEvent?: (kind: string, humorPct?: number) => void;
   hubActiveCascades?: ReadonlyMap<string, string | null>;
   setHubActiveCascade?: (targetId: string, cascadeId: string | null) => void;
   setHostAppearance?: (appearance: HostAppearanceReport) => void;

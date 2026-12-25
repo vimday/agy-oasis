@@ -93,7 +93,6 @@ enum PetArtCache {
         let userRoot = URL(fileURLWithPath: oasisHome).appendingPathComponent("pet-art")
         appendFormats(userRoot.appendingPathComponent(character), stem: pose, to: &urls)
         appendFormats(userRoot, stem: character, to: &urls)
-        if pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
 
         let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath()
         let binDir = exe.deletingLastPathComponent()
@@ -103,6 +102,9 @@ enum PetArtCache {
         ]
         for root in roots {
             appendFormats(root.appendingPathComponent(character), stem: pose, to: &urls)
+        }
+        if pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
+        for root in roots {
             if pose != defPose { appendFormats(root.appendingPathComponent(character), stem: defPose, to: &urls) }
             appendFormats(root, stem: character, to: &urls)
         }
@@ -141,6 +143,7 @@ enum PetVectorRenderer {
         ctx.setLineJoin(.round)
 
         PetFXRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
+        PetTrickRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
         switch snap.state.character {
         case "whale":  drawWhale(in: ctx, snap: snap, isDark: isDark)
         case "rocky":  drawRocky(in: ctx, snap: snap, isDark: isDark)
@@ -149,6 +152,7 @@ enum PetVectorRenderer {
         case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
         default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
         }
+        PetTrickRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
         PetFXRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
         ctx.restoreGState()
     }

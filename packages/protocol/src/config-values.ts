@@ -205,8 +205,24 @@ export const DESKTOP_PET_STYLES = [
 ] as const;
 export type DesktopPetStyle = (typeof DESKTOP_PET_STYLES)[number];
 
-export const DESKTOP_PET_SIZES = ['sm', 'md', 'lg'] as const;
+export const DESKTOP_PET_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
 export type DesktopPetSize = (typeof DESKTOP_PET_SIZES)[number];
 
 export const DESKTOP_PET_ANCHORS = ['bottomRight', 'bottomLeft', 'topRight', 'custom'] as const;
 export type DesktopPetAnchor = (typeof DESKTOP_PET_ANCHORS)[number];
+
+export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<DesktopPetCharacter, readonly DesktopPetStyle[]>> = {
+  pup: ['auto', 'royal', 'knight', 'holiday', 'duo'],
+  golden: ['auto', 'royal', 'knight', 'holiday', 'duo'],
+  whale: ['auto', 'sailor', 'hoodie', 'r1', 'plush'],
+  rocky: ['auto', 'basalt', 'xenonite', 'eva'],
+  joi: ['auto', 'billboard', 'cyber', 'rain', 'noir', 'domestic', 'coat', 'sync', 'glitch'],
+  tars: ['auto', 'tars', 'case', 'endurance'],
+};
+
+export function isDesktopPetStyleValidForCharacter(
+  character: DesktopPetCharacter,
+  style: DesktopPetStyle,
+): boolean {
+  return DESKTOP_PET_STYLES_BY_CHARACTER[character].includes(style);
+}

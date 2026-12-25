@@ -320,6 +320,7 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'L',
+  'oasis.pet.sizeXl': 'XL',
   'oasis.pet.anchor': 'Konum',
   'oasis.pet.anchorBR': 'Sağ Alt',
   'oasis.pet.anchorBL': 'Sol Alt',
@@ -327,5 +328,7 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': 'Her Zaman Üstte',
   'oasis.pet.speechBubble': 'Durum Balonları',
   'oasis.pet.clickSound': 'Tıklama Sesi',
+  'oasis.pet.marketTicker': 'Piyasa Bandı',
+  'oasis.pet.marketPriceOnly': 'Sadece Fiyat',
   'oasis.pet.macOnlyHint': 'Yüzen masaüstü penceresi macOS gerektirir; sahne tüm platformlarda çalışır.',
 });

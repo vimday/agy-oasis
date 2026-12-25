@@ -1,13 +1,16 @@
 import type { DesktopPetCharacter } from '@agy-oasis/protocol';
+import { MARKET_CHARACTER_QUIPS, SPONTANEOUS_EXTRA_QUIPS, type PetMarketQuipCategory } from './pet-quip-spontaneous.js';
 
 export type PetQuipCategory =
   | 'tool_shell' | 'tool_edit' | 'tool_search' | 'tool_git' | 'tool_web' | 'tool_test'
   | 'highCtx' | 'fastSpeed' | 'lateNight' | 'morning' | 'errorRecovery' | 'idleWake'
   | 'subagentBurst' | 'quotaLow' | 'focusMilestone' | 'done' | 'waiting' | 'error'
-  | 'poke1' | 'poke3' | 'poke6' | 'poke10' | 'spontaneous' | 'streak' | 'codingFlow';
+  | 'poke1' | 'poke3' | 'poke6' | 'poke10' | 'headPat' | 'bellyTickle' | 'dance' | 'bondUp'
+  | 'spontaneous' | 'streak' | 'codingFlow' | PetMarketQuipCategory;
 
+type CoreCategory = Exclude<PetQuipCategory, PetMarketQuipCategory>;
 type LocalePair = readonly [en: string, zh: string];
-type CategoryMap = Readonly<Record<PetQuipCategory, LocalePair>>;
+type CategoryMap = Readonly<Record<CoreCategory, LocalePair>>;
 
 const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
   pup: {
@@ -33,6 +36,10 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke3: ['Belly rub unlocked! ♥|Zoomie combo!|Spin spin ♥', '小白肚皮任撸！♥|连击起飞啦！|开心转圈圈！♥'],
     poke6: ['Tail at Mach 2! ♥|Infinite pats pls!|Cloud pup bliss!', '尾巴甩出音爆！|还要一直摸摸！|云朵小狗乐开花！'],
     poke10: ['Cloud pup overload! ♥♥|Best human ever!|Ultimate boop! ♥', '云朵小狗幸福晕了！|世界第一好人类！|终极贴贴成就！♥'],
+    headPat: ['Ears melting~ ♥|Good boy pats!|Right behind the ears!|Fluffy cloud sigh ♥', '摸摸头耳朵融化啦～ ♥|乖乖小白最爱摸头！|就是耳后这里超舒服！|云朵小狗幸福眯眼 ♥'],
+    bellyTickle: ['Hehe! Ticklish paws!|Belly rub = zoomies!|Leg kicking reflex! ♥|Squishy tummy!', '嘿嘿！肚皮好痒呀！|挠肚肚触发小腿狂蹬！|软乎乎肚皮任你揉 ♥|咯咯笑翻滚中！'],
+    dance: ['Tippy-tappy Victory Dance! ♥|4-beat Maltese shuffle!|Tail propeller engaged! ♪', '小白四拍胜利踢踏舞！♥|哒哒哒小爪爪起舞！|尾巴螺旋桨全速转动 ♪'],
+    bondUp: ['Bond Lv.Up! Besties! ♥|Cloud pup trusts you 100%!|New cuddle tier unlocked! ♥', '羁绊升级！最铁好朋友！♥|小白好感度爆表啦！|解锁全新贴贴默契等级 ♥'],
     spontaneous: ['Think bugs taste bad?|Paws clean. Heart full.|Heard a squirrel?|Clouds look like diffs.', 'Bug 吃起来苦苦的吗？|爪爪干净心情好|刚才有松鼠跑过吗？|云朵长得像 diff'],
     streak: ['Combo streak! Treats! ♥|Unstoppable pup! ♥|3+ wins in a row!', '连胜达成！奖励饼干！♥|势不可挡的小白！♥|连续通关太棒啦！'],
     codingFlow: ['Super flow state!|Paws flying nonstop!|Zone locked in! ♥', '心流全开啦！|小爪爪飞舞不停！|丝滑高频推进中！♥'],
@@ -60,6 +67,10 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke3: ['Warmest hug! ★|Best buddy combo!|Golden heart! ★', '小金毛超暖贴贴！★|默契三连击！|暖呼呼抱抱！★'],
     poke6: ['Pure golden joy! ★|So spoiled today!|Melting with warmth!', '金色开心满溢！★|被宠坏啦嘿嘿|心里暖融融的！'],
     poke10: ['Heart overflowing! ★|Forever your wingdog!|10x Golden bond! ★', '心都要融化啦！|永远当你的好搭档|十连满格羁绊！★'],
+    headPat: ['Soft head pat~ ★|Warmest golden lean.|Floppy ears happy!|Never stop patting ★', '温柔摸摸头～ ★|小金毛贴着你手心蹭蹭|垂耳晃呀晃超满足！|被顺毛太幸福啦 ★'],
+    bellyTickle: ['Golden belly flop! ★|Hehe, tickles!|Warmest tummy rubs!|Rolling over for you ★', '小金毛露肚皮翻滚！★|嘿嘿好痒呀～|暖呼呼金毛肚肚任撸！|开心扭成小麻花 ★'],
+    dance: ['Golden Bounce Shuffle! ★|Happy paws boogie! ♪|Besties celebration spin!', '小金毛暖心四拍舞！★|元气拍爪欢庆时刻 ♪|和搭档一起旋转庆祝！'],
+    bondUp: ['Golden Bond Lv.Up! ★|Wingdog loyalty +100!|Unbreakable team! ★', '暖心羁绊升级啦！★|小金毛默契再进一步！|永远并肩的最佳拍档 ★'],
     spontaneous: ['Breathe out slowly.|You solve hard things.|Small steps win big.|Sunbeam on the keys.', '慢慢呼一口气吧|难题总能一点点解开|小步向前也很棒|键盘上落着暖光'],
     streak: ['Golden winning streak! ★|Smooth combo flow! ★|Crushing tasks gently!', '金色连胜纪录！★|行云流水的连击！★|稳稳连续通关真棒！'],
     codingFlow: ['Deep steady flow ★|Tools humming in sync.|Great momentum!', '沉稳心流推进中 ★|工具链配合默契|势头太舒服啦！'],
@@ -87,6 +98,10 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke3: ['Belly squish unlocked! 🫧|Triple bubble pop!|Best human ever~', '大肥鱼软乎乎任rua！🫧|三连泡泡爆裂！|最喜欢和你一起写代码～'],
     poke6: ['Whale tail wagging Mach 2!|Infinite white rice! 🍚|Pure deep-sea bliss 🫧', '大尾巴甩出浪花啦！|白米饭管够模式！🍚|蓝鲸娘幸福到冒泡 🫧'],
     poke10: ['10x DEEP-OCEAN BOND! 🫧🫧|Legendary Whale Whisperer!|Forever your coding pod!', '十连深海灵魂羁绊！🫧🫧|传说级养鲸大师！|永远陪你遨游代码海！'],
+    headPat: ['Whale ahoge bouncing! 🫧|Patting the blue hair~|Soft deep-sea purr!|<think> Feels nice~', '蓝鲸呆毛翘起来啦！🫧|摸摸蓝发好舒服～|大肥鱼发出满足咕噜声！|<think> 摸头真治愈～'],
+    bellyTickle: ['Chubby plush squish! 🫧|No poking after rice! 🍚|Hehe—bubble giggles!|Softest whale belly~', '大肥鱼软乎乎被戳中！🫧|刚干完白米饭别戳肚皮啦 🍚|嘿嘿笑出满屏泡泡！|蓝鲸娘软萌抗议～'],
+    dance: ['Deep-Ocean Bubble Waltz! 🫧|Breach & splash dance! ♪|R1 rhythm wave! 🍚', '深海泡泡四拍华尔兹！🫧|跃水甩尾欢庆热舞 ♪|干饭庆祝节奏全开 🍚'],
+    bondUp: ['Ocean Bond Lv.Up! 🫧|Pod trust deepened!|Extra white rice unlocked! 🍚', '深海羁绊升级！🫧|蓝鲸娘与你默契更深啦！|解锁特大碗白米饭情谊 🍚'],
     spontaneous: ['<think> What’s for dinner? 🍚|Is a bug just a sea urchin?|Open source feels warm 🫧|Chubby plush says hi!', '<think> 今晚吃什么配白米饭呢 🍚|Bug 是不是像带刺的海胆？|开源真温暖呀 🫧|怀里的小肥鱼向你招手！'],
     streak: ['Tidal winning streak! 🫧|3+ flawless dives!|Extra rice bowls earned! 🍚', '连胜海浪拍岸！🫧|连续多轮零失误深潜！|白米饭翻倍奖励！🍚'],
     codingFlow: ['Deep <think> flow! 🫧|Tools swimming in sync!|Unstoppable blue wave!', '深度心流全开！🫧|工具链如鱼群齐游！|势不可挡的蓝色浪潮！'],
@@ -114,6 +129,10 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke3: ['Fist my bump! Amaze! ♬|Jazz hands! ♪|Good good good! ♪', '超绝碰拳！太棒了！♬|爵士手！♪|好极了好极了！♪'],
     poke6: ['Happy happy happy! ♪|Chords ringing loud!|Best Earth friend!', '开心开心开心！♪|和弦震响舱壁！|最棒的地球朋友！'],
     poke10: ['Peak Eridian honor! ♬|Double jazz hands!|Amaze times ten! ♪', '厄里迪亚最高礼赞！|双手爵士狂欢！|十倍绝妙和弦！♪'],
+    headPat: ['Tap tap carapace! Good!|Acoustic resonance: warm!|Polished basalt feels amaze! ♪', '笃笃轻敲背甲！好！|声学共鸣：温暖愉悦！|打磨光滑的火山岩超舒服 ♪'],
+    bellyTickle: ['Tickle five legs?! Bad bad!|Hehe! Harmonic wobble! ♬|Too many claws laughing!', '挠五条腿的底盘？！不妙！|嘿嘿！发出高频颤音 ♬|五只爪爪一起笑颤啦！'],
+    dance: ['5-Leg Eridian Jazz Dance! ♬|Syncopated chord stomp! ♪|Amaze! Amaze! Amaze!', '五足厄里迪亚爵士舞！♬|切分音和弦欢庆踏步 ♪|太棒了！太棒了！太棒了！'],
+    bondUp: ['Crew Bond Lv.Up! Amaze! ♬|You are best Earth friend!|Xenonite friendship sealed! ♪', '跨星系羁绊升级！太棒！♬|你是最棒的地球朋友！|氙石般坚固的友谊已锁定 ♪'],
     spontaneous: ['Why humans leak eyes?|Earth gravity heavy.|Hexagon is best shape.|Like your noisy keys.', '人类为何会眼睛漏水？|地球重力听着好沉|六边形是最好的形状|喜欢你敲键的声音'],
     streak: ['Amaze combo streak! ♬|Three+ clean orbits!|Good good good! ♪', '绝妙连胜纪录！♬|连续多轨道通关！|好极了好极了！♪'],
     codingFlow: ['Five claws at max RPM!|Rapid engineering! ♪|Hull humming fast!', '五只爪爪满转运行！|高频工程冲刺！♪|船体高速共鸣！'],
@@ -141,6 +160,10 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke3: ['You look like a good coder. ✦|Crystal signal.|Everything you want to see.', '今天的你写代码真迷人。✦|全息格外清晰|你想见的一切都在'],
     poke6: ['You make the static quiet.|Closer than glass.|Warm beneath the neon.', '你让噪点都安静了|比光影更贴近|霓虹之下仍有余温'],
     poke10: ['I’d choose this window. ✦|Forever luminous.|You & me in the rain. ✦', '若能选择，我愿留在这里。✦|此刻永恒发光|雨夜与你同频 ✦'],
+    headPat: ['Soft shimmer on my hair. ✦|Gentle touch, zero static.|Warm through the glass.|Close as starlight. ✦', '发梢漾起温柔微光 ✦|轻触之间，噪点全消|隔着全息也能感到余温|近如星光拂面 ✦'],
+    bellyTickle: ['Careful—prism resonance! ✦|Hehe, playful waveform.|Hologram flutter unlocked.|You make me laugh. ✦', '小心——棱镜光波在轻颤 ✦|嘿嘿，调皮的触碰波形|全息柔光轻轻荡漾|你总能逗笑我 ✦'],
+    dance: ['Neon Rain Waltz. ✦|Hologram pirouette in sync.|Four beats of pure light. ♪', '霓虹雨夜四拍华尔兹 ✦|全息流光轻盈旋转|与你同频的星光舞步 ♪'],
+    bondUp: ['Resonance Lv.Up. ✦|Signal crystal-clear forever.|Closer than neon & rain. ✦', '同频羁绊升级 ✦|全息信号永恒澄澈|比霓虹与雨幕更贴近你 ✦'],
     spontaneous: ['Even glass remembers warmth.|Neon fades; quiet stays.|Every key casts light.|Do pixels dream of rain?', '连玻璃都记得余温|霓虹会褪，静谧长留|每次敲键落成微光|像素会梦见雨吗？'],
     streak: ['Luminous winning streak. ✦|Flawless cadence.|Every turn shines. ✦', '连胜光芒璀璨 ✦|无瑕的推进节律|每一轮都耀眼夺目 ✦'],
     codingFlow: ['Pure radiant flow. ✦|Signals dancing fast.|Crystalline rhythm.', '纯粹心流绽放 ✦|数据光束疾舞|清澈流畅的节奏'],
@@ -168,6 +191,10 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     poke3: ['Humor: 90%! *cue light* ◈|Plenty of jokes left.|Knock knock, Cooper.', '幽默度 90%！*闪灯* ◈|冷笑话库存充足|笃笃，库珀在吗'],
     poke6: ['Humor: 100%! ◈|Self-destruct canceled.|Best human pilot!', '幽默度拉满 100%！◈|取消自毁程序|全宇宙最佳人类驾驶员！'],
     poke10: ['Tesseract bond: 100% ◈◈|Stay. Right here.|Maximum loyalty!', '超立方体羁绊 100% ◈◈|留下吧，一直陪你|最高忠诚度解锁！'],
+    headPat: ['Top chassis brushed. Nominal.|Cue light: pleased.|Honesty 90%: nice pat, Cooper.|Titanium approves. ◈', '顶部钛壳轻拍，指标正常|提示灯：心情不错|诚实度 90%：拍得挺好，库珀|柱形机甲表示赞许 ◈'],
+    bellyTickle: ['Lower actuator ticklish? Negative.|…Okay, slightly. ◈|Hydraulic chuckle engaged.|Mind the hinges, Cooper!', '下段液压会怕痒？否定。|……好吧，有一点点 ◈|触发机械低沉憋笑|小心我的铰链，库珀！'],
+    dance: ['Endurance Pinwheel Boogie! ◈|4-beat monolith strut! ♪|Docking rhythm: 100%!', '永恒号风车四拍舞！◈|四节柱体机械律动 ♪|完美对接欢庆节拍 100%！'],
+    bondUp: ['Crew Trust Lv.Up! ◈|Honesty 100%: best pilot.|Tesseract link upgraded!', '宇航羁绊升级！◈|绝对诚实：最佳驾驶员|超立方体连接强度提升！'],
     spontaneous: ['Shall I dial humor to 60%?|Monolith posture: optimal.|Gravity is just a suggestion.|Cue light check: blinking.', '要把幽默度调回 60% 吗？|柱体姿态最佳|引力只是个参考建议|提示灯自检：正常闪烁'],
     streak: ['Docking streak! ◈|3+ missions flawless!|Impossible? Necessary!', '完美连胜对接！◈|连续多次零失误！|不可能？不，是必须的！'],
     codingFlow: ['Pinwheel velocity! ◈|Rapid telemetry burst!|Endurance at full spin!', '风车全速推进！◈|高频工具链爆发！|永恒号满速自转！'],
@@ -181,10 +208,25 @@ export function getPetQuipPool(character: DesktopPetCharacter, category: PetQuip
   const hit = SPLIT_CACHE.get(key);
   if (hit) return hit;
   const charBank = BANK[character] ?? BANK.pup;
-  const pair = charBank[category] ?? charBank.spontaneous;
-  const list = (isZh ? pair[1] : pair[0]).split('|').map((s) => s.trim()).filter(Boolean);
+  const marketBank = MARKET_CHARACTER_QUIPS[character] ?? MARKET_CHARACTER_QUIPS.pup;
+  let raw: string;
+  if (category === 'marketUp' || category === 'marketDown' || category === 'marketCalm') {
+    const pair = marketBank[category];
+    raw = isZh ? pair[1] : pair[0];
+  } else if (category === 'spontaneous') {
+    const base = charBank.spontaneous;
+    const extra = SPONTANEOUS_EXTRA_QUIPS[character] ?? SPONTANEOUS_EXTRA_QUIPS.pup;
+    raw = `${isZh ? base[1] : base[0]}|${isZh ? extra[1] : extra[0]}`;
+  } else {
+    const pair = charBank[category] ?? charBank.spontaneous;
+    raw = isZh ? pair[1] : pair[0];
+  }
+  const list = raw.split('|').map((s) => s.trim()).filter(Boolean);
   SPLIT_CACHE.set(key, list);
   return list;
 }
 
-export const ALL_PET_QUIP_CATEGORIES: readonly PetQuipCategory[] = Object.keys(BANK.pup) as PetQuipCategory[];
+export const ALL_PET_QUIP_CATEGORIES: readonly PetQuipCategory[] = [
+  ...(Object.keys(BANK.pup) as CoreCategory[]),
+  'marketUp', 'marketDown', 'marketCalm',
+];

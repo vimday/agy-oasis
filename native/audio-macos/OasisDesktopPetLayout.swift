@@ -49,7 +49,7 @@ extension OasisDesktopPetPanel {
                 self.state = next
                 self.hideAndRelease()
             } else if let panel = self.panel, panel.isVisible, !self.isDraggingPanel {
-                let metrics = PetLayoutMetrics.forSize(next.size)
+                let metrics = PetLayoutMetrics.forSize(next.size, character: next.character)
                 let clamped = self.resolveOrigin(for: next, size: metrics.panelSize, currentOrigin: panel.frame.origin, previousSize: panel.frame.size, preferredScreen: panel.screen)
                 panel.setFrameOrigin(clamped)
                 if next.anchor == "custom" {
@@ -162,5 +162,113 @@ extension OasisDesktopPetPanel {
         } else {
             _ = app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
         }
+    }
+}
+
+// MARK: - Ambient Market Ticker Pill Layout & Styling (Unified Glass Aesthetic, 0.0% Idle CPU)
+
+enum PetPillKind {
+    case speech
+    case telemetry
+    case market
+}
+
+struct PetPillContent {
+    let kind: PetPillKind
+    let text: String
+    let marketText: NSAttributedString?
+    let leadDir: String
+}
+
+enum PetMarketPillLayout {
+    static func trendNSColor(dir: String, isChinese: Bool, isDark: Bool, alpha: CGFloat = 1.0) -> NSColor {
+        let green = isDark
+            ? NSColor(srgbRed: 0.29, green: 0.87, blue: 0.50, alpha: alpha)
+            : NSColor(srgbRed: 0.086, green: 0.639, blue: 0.29, alpha: alpha)
+        let red = isDark
+            ? NSColor(srgbRed: 0.973, green: 0.443, blue: 0.443, alpha: alpha)
+            : NSColor(srgbRed: 0.863, green: 0.149, blue: 0.149, alpha: alpha)
+        let flat = isDark
+            ? NSColor(srgbRed: 0.58, green: 0.639, blue: 0.722, alpha: alpha)
+            : NSColor(srgbRed: 0.392, green: 0.455, blue: 0.545, alpha: alpha)
+        if dir == "up" { return isChinese ? red : green }
+        if dir == "down" { return isChinese ? green : red }
+        return flat
+    }
+
+    static func buildMarketAttributedString(
+        items: [DesktopPetMarketItem],
+        priceOnly: Bool,
+        size: String,
+        isChinese: Bool,
+        isDark: Bool,
+        font: NSFont,
+        fg: NSColor,
+        maxTextW: CGFloat
+    ) -> (attr: NSAttributedString, leadDir: String)? {
+        guard !items.isEmpty else { return nil }
+        let leadDir = items[0].dir
+        let mutedFg = fg.withAlphaComponent(isDark ? 0.62 : 0.60)
+        let sepFg = fg.withAlphaComponent(isDark ? 0.40 : 0.38)
+        let pStyle = NSMutableParagraphStyle()
+        pStyle.lineBreakMode = .byTruncatingTail
+        pStyle.alignment = .left
+
+        let makePriceOnly = { (count: Int) -> NSAttributedString in
+            let out = NSMutableAttributedString()
+            for (idx, item) in items.prefix(count).enumerated() {
+                if idx > 0 {
+                    out.append(NSAttributedString(string: " · ", attributes: [.font: font, .foregroundColor: sepFg, .paragraphStyle: pStyle]))
+                }
+                out.append(NSAttributedString(string: item.barePrice, attributes: [.font: font, .foregroundColor: fg, .paragraphStyle: pStyle]))
+            }
+            return out
+        }
+
+        if priceOnly {
+            let maxCount = min(items.count, size == "sm" ? 2 : 3)
+            for count in stride(from: maxCount, through: 1, by: -1) {
+                let candidate = makePriceOnly(count)
+                if ceil(candidate.size().width) <= maxTextW || count == 1 {
+                    return (candidate, leadDir)
+                }
+            }
+            return (makePriceOnly(1), leadDir)
+        }
+
+        let makeStandard = { (count: Int, showDelta: Bool) -> NSAttributedString in
+            let out = NSMutableAttributedString()
+            for (idx, item) in items.prefix(count).enumerated() {
+                if idx > 0 {
+                    out.append(NSAttributedString(string: " · ", attributes: [.font: font, .foregroundColor: sepFg, .paragraphStyle: pStyle]))
+                }
+                if !item.label.isEmpty {
+                    out.append(NSAttributedString(string: item.label + " ", attributes: [.font: font, .foregroundColor: mutedFg, .paragraphStyle: pStyle]))
+                }
+                out.append(NSAttributedString(string: item.price, attributes: [.font: font, .foregroundColor: fg, .paragraphStyle: pStyle]))
+                if showDelta && !item.delta.isEmpty {
+                    let dc = trendNSColor(dir: item.dir, isChinese: isChinese, isDark: isDark, alpha: 0.94)
+                    out.append(NSAttributedString(string: " " + item.delta, attributes: [.font: font, .foregroundColor: dc, .paragraphStyle: pStyle]))
+                }
+            }
+            return out
+        }
+
+        var plans: [(Int, Bool)] = []
+        let wide = size == "lg" || size == "xl"
+        if size == "xl" && items.count >= 3 { plans.append((3, true)) }
+        if wide && items.count >= 3 { plans.append((3, false)) }
+        if wide && items.count >= 2 { plans.append((2, true)) }
+        if items.count >= 2 { plans.append((2, false)) }
+        plans.append((1, true))
+        plans.append((1, false))
+
+        for (count, showDelta) in plans {
+            let candidate = makeStandard(count, showDelta)
+            if ceil(candidate.size().width) <= maxTextW {
+                return (candidate, leadDir)
+            }
+        }
+        return (makeStandard(1, false), leadDir)
     }
 }

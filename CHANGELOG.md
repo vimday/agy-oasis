@@ -1,5 +1,67 @@
 # Changelog
 
+## 2.0.1 (2026-12-25)
+
+## English
+
+### Interactive Playfulness, 6 Signature Toys & Full-Body Optical Sizing
+- **6 Distinct Signature Toys (`OasisDesktopPetTricks.swift` + Studio WebUI Parity):**
+  - **TARS (`tars`):** Tactile 5-step **Humor Dial** (`0% → 60% → 75% → 90% → 100%`) with glowing 4-bar micro-OLED gauge, pulsing amber Cue Light, and `100%` Endurance pinwheel flourish.
+  - **Rocky (`rocky`):** Interactive **3.5s Fist-My-Bump (`👊`)** sonar challenge — tap the companion while the golden ring pulses to land a green shockwave burst, Xenonite cameo, and Eridian chord!
+  - **Blue Whale Girl (`whale`):** Blowhole bubble fountain + steaming white rice feast (`🫧🍚`) with splashdown & plushie/R1 cameo.
+  - **Joi (`joi`):** Face-safe rooftop neon rain curtain + non-mutating 2-step hologram runway showcase.
+  - **Maltese (`pup`) & Golden (`golden`):** Ballistic dog-bone fetch with lateral zoomie dash (`pup`) and bouncing tennis ball catch + Besties Duo huddle (`golden`).
+- **4-Beat Celebration Dance (`dance`), Multi-Zone Tactile Clicks, Scroll Gestures & Session Bond (`Lv.1..Lv.5`):**
+  - Added character-unique 4-beat `dance` choreography (Studio `♪ Dance` chip, Right-Click menu, `agy-oasis pet dance`, and automatic celebration on 3× streaks, error recovery, focus milestones, and bond level-ups).
+  - Added top-head pat (`headPat`), bottom-belly tickle (`bellyTickle`), fixed native macOS hover head-rubbing, added inertia-filtered macOS scroll-wheel gestures (zero focus stealing), and a non-punitive in-memory Session Bond (`♥ Lv.1..Lv.5`).
+  - Upgraded the Composer Stage with solo double-click signature tricks, head/belly clicks, hover head-rubs, completion-streak dances, and error startles.
+- **New `XL` Size Tier & Optical Scale Compensation for Full-Body Companions (`joi` & `whale`):**
+  - Added `xl` (`176pt` base) across Protocol (`sm | md | lg | xl`), macOS `NSPanel`, Right-Click menu, Studio UI, CLI, and all 13 locales.
+  - Applied **optical height compensation** for slender full-body humanoid silhouettes (**Joi `1.34×`** up to `234pt` with slimmed click-through side hit-rect; **Blue Whale Girl `1.22×`** up to `214pt`) so 4K facial expressions and outfits read crisply on Retina displays without enlarging compact chibis (`pup` / `golden` / `rocky` / `tars`), plus proportional Studio hero preview sizing (`162px` / `146px` / `124px`).
+
+### Seamless Desktop Companion Market Ticker & Rich In-Character Random Quips
+- **Unified Glass Market Ticker (Default OFF + Stealth Price-Only Mode):**
+  - Opt-in `desktopPet.showMarketTicker` (default `false`) renders live stock/A-share/HK/crypto quotes directly inside the companion's existing floating glass micro-pill (`Speech > Hover Telemetry > Ambient Market`, zero extra boxes, `0.0%` idle CPU) with locale-aware CN red-up/green-down vs EN green-up/red-down tinting.
+  - Optional `desktopPet.marketPriceOnly` (default `false`, accessible in Studio, Right-Click `Market Ticker`, and `agy-oasis pet --market --price-only`) hides symbol labels, currency signs, and percentage deltas — leaving only calm tabular prices + a single `5pt` directional dot.
+  - Decoupled market polling so enabling the desktop pet ticker fetches quotes without turning on the composer footer ticker.
+- **Rich In-Character Spontaneous & Market-Aware Dialogue (`pet-quip-spontaneous.ts`):**
+  - Expanded all 6 companions to **20 unique bilingual spontaneous quips each** (`96` new EN+ZH pairs) with lively idle (`3–5 min`) and active (`4.5–7 min`) pacing, plus **90 market-regime lines** (`marketUp` / `marketDown` / `marketCalm` with big-move fast-track and strict Zen silence) housed daemon-side at `0 KB` browser cost.
+
+### Comprehensive v2.0.0 Self-Audit & Reliability Fixes (21 Verified Fixes)
+- **Windows CI Warm-Snapshot Regression (`CI-0`):** Raised `pet-assets.ts` `fileCache` cap `64 → 192`, added `2s` TTL `snapshotAssetCache`, cached `resolveAssetsDir`, and eliminated redundant `getConfig()` calls inside warm `buildStudioSnapshot()` (guaranteed `1` call/snapshot, `< 2ms` median).
+- **Full Oasis CDP-RPC & Native Fixes:** Wired typed `pet.event` RPC so Studio play buttons work over CDP-RPC (`Full Oasis /oasis`) as well as HTTP; fixed double-click vs triple-click timer race; fixed `chimeOnly` double-speech; fixed explicit base style locking (`sailor` / `basalt` / `tars`); fixed multi-display `chase` teleport & top-edge clamping; fixed custom single-pose `pet-art/<char>/<pose>` preserving sibling bundled poses; centralized anchor `x/y` clearing & incompatible `style` reset in `SettingsStore`; fixed CLI `stroll`/`chase`/`trick`/`dance` human output & HTTP `400` validation; fixed `sensory.screenMirrored` & per-Hub `sentVectorPoseByTm` cache isolation; fixed `pawTimer` stale closure; and fixed `useResolvedPetPoses` flash on character switch.
+
+## 简体中文
+
+### 桌面伴侣趣味互动全面升级、六大招牌互动道具与全身形象光学尺寸适配
+- **六大专属招牌互动道具（macOS 原生 `OasisDesktopPetTricks.swift` + Studio 展台全同步）：**
+  - **TARS（`tars`）：** 5 档 **幽默度旋钮（Humor Dial）**（`0% → 60% → 75% → 90% → 100%`），顶部 4 格微距 OLED 能量条与暖琥珀提示灯实时联动，拨至 `100%` 触发永恒号风车起飞。
+  - **石头 Rocky（`rocky`）：** **3.5 秒交互式「碰个拳！」挑战（`👊`）**——金色声呐环脉动期间轻点 Rocky 即可成功接拳，爆发翠绿声波震荡、氙石晶甲彩蛋与厄里迪亚和弦。
+  - **DeepSeek 蓝鲸娘（`whale`）：** 鲸鱼气孔泡泡喷泉 + 热腾腾白米饭干饭盛宴（`🫧🍚`），伴随飞溅水花与大肥鱼本体 / R1 星光披风彩蛋。
+  - **Joi（`joi`）：** 避脸霓虹雨幕 + 两段式无副作用全息走秀切装。
+  - **小白（`pup`）与小金毛（`golden`）：** 抛物线小骨头冲刺叼回（`pup`）与弹跳网球稳稳接球 + 双狗贴贴彩蛋（`golden`）。
+- **四拍欢庆舞（`dance`）、多区触感点击、滚轮手势与会话亲密度（`Lv.1..Lv.5`）：**
+  - 新增 6 位角色专属四拍欢庆舞（支持 Studio `♪ 跳舞` 按钮、右键菜单、`agy-oasis pet dance`，以及三连胜、报错修复、专注达标与亲密度升级时自动欢庆）。
+  - 区分摸头（`headPat`）与挠肚皮（`bellyTickle`），修复 macOS 原生悬停摸头揉搓，新增带惯性过滤的滚轮手势（绝不抢焦点）与非惩罚性内存会话亲密度（`♥ Lv.1..Lv.5`）。
+  - 输入框舞台同步支持双击绝技、摸头/挠肚皮、悬停揉头、连胜欢庆舞与报错惊跳。
+- **全新 `XL（特大）` 型号 + 全身形象光学放大补偿（`joi` 与 `whale`）：**
+  - 全链路新增 **`xl`（特大）** 尺寸档位（覆盖协议、macOS 原生 `NSPanel`、右键菜单、Studio 设置面板、CLI `agy-oasis pet size xl` 与全部 13 国语言）。
+  - 针对修长全身形象加入 **Retina 光学高度补偿**：**Joi 自动 `1.34×`**（`XL` 可达 `234pt`，同步收窄两侧透明点击区实现无感穿透）与 **蓝鲸娘自动 `1.22×`**（`XL` 可达 `214pt`），让 4K 面部表情与服饰细节一目了然，同时保持小白 / 小金毛 / Rocky / TARS 尺寸克制平衡；Studio 预览展台同步采用 `162px / 146px / 124px` 光学比例。
+
+### 桌面伴侣无感融合实时行情与拟真随机台词库
+- **浑然一体的毛玻璃桌面行情（默认关闭 + 极简「仅显示价格」隐私模式）：**
+  - 勾选 **桌面行情**（`desktopPet.showMarketTicker`，默认 `false`）后，实时股票 / A 股 / 港股 / 加密货币行情将直接融入伴侣原有的悬浮毛玻璃微胶囊中（严格遵循 **台词 > 悬停遥测 > 桌面行情** 单一承载优先级，零多余边框、静置 `0.0%` CPU），自动适配中文红涨绿跌与英文绿涨红跌。
+  - 可选开启 **仅显示价格**（`desktopPet.marketPriceOnly`，默认 `false`，支持 Studio、右键「桌面行情」子菜单与 `agy-oasis pet --market --price-only`），彻底隐藏标的名称、货币符号与涨跌幅，仅留静谧等宽数字与一枚 `5pt` 微点。
+  - 行情拉取与底部状态栏彻底解耦，仅开桌宠行情不会擅自打开输入框底部行情条。
+- **贴合人设的随机自言自语与行情随口聊（`pet-quip-spontaneous.ts`）：**
+  - 为全部 6 位伴侣扩充至 **每人 20 条不重样中英双语随机台词**（新增 96 组），闲置 `3–5 分钟`、工作中 `4.5–7 分钟` 灵动低噪冒出；开启桌面行情后更解锁 **90 组行情状态台词**（涨 / 跌 / 横盘三态 + 大幅波动即时提醒，Zen 模式严格静默），全量置于后台进程，**浏览器包零字节增量**。
+
+### 全栈深度自查与 21 项鲁棒性修复
+- **修复 Windows CI 热快照耗时回归（`CI-0`）：** 将 `pet-assets.ts` 缓存上限提升至 `192`、增加 `2s` 快照资产清单缓存并缓存资产目录路径；消除 `buildStudioSnapshot()` 内部多余的 `getConfig()` 调用（严格保证每次热快照仅 `1` 次读取、中位耗时 `< 2ms`）。
+- **全链路修补：** 打通 Full Oasis（`/oasis`）CDP-RPC `pet.event` 通道；修复双击与三击定时竞争、修复 `chimeOnly` 重复弹窗气泡、修复显式基础造型锁定（`sailor` / `basalt` / `tars`）、修复多屏 `chase` 瞬移与顶边越界、修复用户单姿态覆盖丢失内置同级姿态（`#19`）、在 `SettingsStore` 统一清理非 custom 锚点坐标并重置不兼容造型、补齐 CLI 动作人文输出与 HTTP `400` 校验、修复 `sensory.screenMirrored` 与多 Hub 姿态缓存隔离、修复 `pawTimer` 闭包与角色切换闪烁。
+
+---
+
 ## 2.0.0 (2026-12-25)
 
 ## English

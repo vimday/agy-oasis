@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import type { DesktopPetCharacter, OasisPaths } from '@agy-oasis/protocol';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
+const MAX_FILE_CACHE_ENTRIES = 192;
+const SNAPSHOT_ASSET_TTL_MS = 2_000;
 const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'];
 const POSE_NAME_RE = /^[a-z][a-z0-9_]{1,19}$/;
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
@@ -22,15 +24,36 @@ interface FileCacheEntry {
   readonly entry: PetArtEntry | null;
 }
 
+interface SnapshotAssetCacheEntry {
+  readonly expiresAt: number;
+  readonly urls: Readonly<Record<string, string>>;
+  readonly manifest: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
 const fileCache = new Map<string, FileCacheEntry>();
+const resolvedDirCache = new Map<string, string | null>();
+const snapshotAssetCache = new Map<string, SnapshotAssetCacheEntry>();
+
+export function clearDesktopPetArtCache(): void {
+  fileCache.clear();
+  resolvedDirCache.clear();
+  snapshotAssetCache.clear();
+}
 
 function resolveAssetsDir(baseDir: string): string | null {
+  if (resolvedDirCache.has(baseDir)) return resolvedDirCache.get(baseDir) ?? null;
   const candidates = [
     join(baseDir, '../../assets/pet'),
     join(baseDir, '../../../plugin/assets/pet'),
     join(baseDir, '../assets/pet'),
   ];
-  return candidates.find((p) => existsSync(p)) ?? null;
+  const found = candidates.find((p) => existsSync(p)) ?? null;
+  if (resolvedDirCache.size >= 32) {
+    const oldest = resolvedDirCache.keys().next().value;
+    if (oldest !== undefined) resolvedDirCache.delete(oldest);
+  }
+  resolvedDirCache.set(baseDir, found);
+  return found;
 }
 
 function detectImageFormat(buf: Buffer): { ext: 'webp' | 'png'; mime: 'image/webp' | 'image/png' } | null {
@@ -66,7 +89,7 @@ function readCachedImage(filePath: string): PetArtEntry | null {
           hash: createHash('sha256').update(buffer).digest('hex').slice(0, 12),
         }
       : null;
-    if (fileCache.size >= 64) {
+    if (fileCache.size >= MAX_FILE_CACHE_ENTRIES) {
       const oldest = fileCache.keys().next().value;
       if (oldest !== undefined) fileCache.delete(oldest);
     }
@@ -102,7 +125,8 @@ export function loadDesktopPetArtAsset(
 ): PetArtEntry | null {
   const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
   const defPose = defaultPoseFor(id);
-  const userDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
+  const rawUserDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
+  const userDir = rawUserDir && existsSync(rawUserDir) ? rawUserDir : '';
   if (userDir) {
     if (safePose) {
       const customPose = readFirstImage(join(userDir, id), safePose);
@@ -110,15 +134,17 @@ export function loadDesktopPetArtAsset(
     }
     const customFlat = readFirstImage(userDir, id);
     if (customFlat) return customFlat;
-    const customDef = readFirstImage(join(userDir, id), defPose);
-    if (customDef) return customDef;
   }
   const bundledDir = resolveAssetsDir(baseDir);
-  if (!bundledDir) return null;
-  if (safePose) {
+  if (bundledDir && safePose) {
     const poseAsset = readFirstImage(join(bundledDir, id), safePose);
     if (poseAsset) return poseAsset;
   }
+  if (userDir) {
+    const customDef = readFirstImage(join(userDir, id), defPose);
+    if (customDef) return customDef;
+  }
+  if (!bundledDir) return null;
   return readFirstImage(join(bundledDir, id), defPose) ?? readFirstImage(bundledDir, id);
 }
 
@@ -170,6 +196,41 @@ export function loadDesktopPetCharPoseUris(
   return out;
 }
 
+function getSnapshotAssetBundle(
+  baseDir: string,
+  paths?: Pick<OasisPaths, 'oasisHome'>,
+): SnapshotAssetCacheEntry {
+  const key = `${baseDir}\0${paths?.oasisHome ?? ''}`;
+  const now = Date.now();
+  const hit = snapshotAssetCache.get(key);
+  if (hit && hit.expiresAt > now) return hit;
+
+  const urls: Record<string, string> = {};
+  const manifest: Record<string, Record<string, string>> = {};
+  for (const id of CHARACTERS) {
+    const defPose = defaultPoseFor(id);
+    const map: Record<string, string> = {};
+    let defAsset: PetArtEntry | null = null;
+    for (const pose of listAvailablePoses(id, baseDir, paths)) {
+      const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
+      if (asset) {
+        map[pose] = `${asset.hash}.${asset.ext === 'webp' ? 'w' : 'p'}`;
+        if (pose === defPose) defAsset = asset;
+      }
+    }
+    if (!defAsset) defAsset = loadDesktopPetArtAsset(id, baseDir, paths, defPose);
+    if (defAsset) urls[id] = `/pet-art/${id}/${defPose}.${defAsset.ext}?v=${defAsset.hash}`;
+    if (Object.keys(map).length) manifest[id] = map;
+  }
+  const entry: SnapshotAssetCacheEntry = { expiresAt: now + SNAPSHOT_ASSET_TTL_MS, urls, manifest };
+  if (snapshotAssetCache.size >= 32) {
+    const oldest = snapshotAssetCache.keys().next().value;
+    if (oldest !== undefined) snapshotAssetCache.delete(oldest);
+  }
+  snapshotAssetCache.set(key, entry);
+  return entry;
+}
+
 /**
  * Returns lightweight versioned HTTP URLs (`/pet-art/<id>/<pose>.<ext>?v=<hash>`) for default poses.
  */
@@ -177,13 +238,7 @@ export function loadDesktopPetArtUrls(
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
 ): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const id of CHARACTERS) {
-    const pose = defaultPoseFor(id);
-    const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
-    if (asset) out[id] = `/pet-art/${id}/${pose}.${asset.ext}?v=${asset.hash}`;
-  }
-  return out;
+  return getSnapshotAssetBundle(baseDir, paths).urls;
 }
 
 /**
@@ -194,14 +249,5 @@ export function loadDesktopPetPoseManifest(
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
-  const out: Record<string, Record<string, string>> = {};
-  for (const id of CHARACTERS) {
-    const map: Record<string, string> = {};
-    for (const pose of listAvailablePoses(id, baseDir, paths)) {
-      const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
-      if (asset) map[pose] = `${asset.hash}.${asset.ext === 'webp' ? 'w' : 'p'}`;
-    }
-    if (Object.keys(map).length) out[id] = map;
-  }
-  return out;
+  return getSnapshotAssetBundle(baseDir, paths).manifest;
 }

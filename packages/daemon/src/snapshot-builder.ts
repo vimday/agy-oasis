@@ -7,7 +7,7 @@ import {
 import type { PowerServices } from '@agy-oasis/power-services';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import { listCustomCssThemeIds } from '@agy-oasis/theme-engine/node.js';
-import type { AcousticVoice, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
+import type { AcousticVoice, DesktopPetBondState, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { HookReceiver } from './hook-receiver.js';
 import { loadDesktopPetArtUrls, loadDesktopPetPoseManifest } from './pet-assets.js';
@@ -32,6 +32,7 @@ export interface SnapshotBuilderDeps {
   getProxyPendingRelaunch?: (cfg?: OasisConfig) => boolean;
   getHasWebdavPassword?: () => boolean; getHasProxyPassword?: () => boolean;
   getUpdateState?: () => UpdateServiceState | null;
+  getPetBond?: (cfg?: OasisConfig) => DesktopPetBondState | undefined;
   recentOfficeFiles?: readonly string[]; startedAtMs: number; baseDir: string;
 }
 
@@ -69,7 +70,7 @@ export function buildStudioModePatch(
       perimeterRing: cfg.theme.perimeterRingEnabled,
       desktopRelay: cfg.sensory.desktopRelay,
       nativeAudioAvailable: Boolean(audioBridge?.isAvailable() && audioBridge?.isSoundBankAvailable()),
-      screenMirrored: Boolean((cfg.sensory.autoMuteOnMirror || cfg.desktopPet.autoHideOnMirror) && audioBridge?.isScreenMirrored()),
+      screenMirrored: Boolean(cfg.sensory.autoMuteOnMirror && audioBridge?.isScreenMirrored()),
     },
   };
 }
@@ -131,6 +132,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   });
 
   const packs = buildSnapshotPacks(deps.packs);
+  const petBond = deps.getPetBond?.(cfg);
 
   return {
     ...buildStudioModePatch(cfg, deps.audioBridge),
@@ -145,10 +147,13 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     marketTickerEnabled: cfg.telemetry.marketTickerEnabled !== false,
     hudShowMarketTicker: cfg.telemetry.hudShowMarketTicker !== false,
     marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],
-    market: telemetryEnabled && cfg.telemetry.marketTickerEnabled ? deps.getMarketSnapshot?.(cfg) ?? { updatedAt: 0, items: [] } : { updatedAt: 0, items: [] },
+    market: ((telemetryEnabled && cfg.telemetry.marketTickerEnabled) || cfg.desktopPet.showMarketTicker)
+      ? deps.getMarketSnapshot?.(cfg) ?? { updatedAt: 0, items: [] }
+      : { updatedAt: 0, items: [] },
     activeOrbState: mapOrbState(primaryMode),
     desktopPetArt: loadDesktopPetArtUrls(deps.baseDir, deps.paths),
     desktopPetPoses: loadDesktopPetPoseManifest(deps.baseDir, deps.paths),
+    ...(petBond ? { desktopPetBond: petBond } : {}),
     prismpetDefaultDir: null,
     sessions,
     quota: buildSnapshotQuota(cfg, telemetryEnabled, quotaSnap),

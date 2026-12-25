@@ -6,8 +6,10 @@ import {
 } from '@agy-oasis/sensory-engine';
 import { useMemo } from 'preact/hooks';
 import type { PetFxParticle } from './pet-living-fx.js';
+import type { StudioPetTrickKind } from './pet-tricks-studio.js';
 
 const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈' };
+const TARS_GAUGE_STEPS = [0, 60, 75, 90, 100] as const;
 
 export interface PetSpecimenVisualProps {
   id: VectorCompanionId;
@@ -24,12 +26,15 @@ export interface PetSpecimenVisualProps {
   particles?: readonly PetFxParticle[];
   surpriseHalo?: boolean;
   treatActive?: boolean;
+  activeTrick?: StudioPetTrickKind;
+  tarsHumorPct?: number;
 }
 
 export function PetSpecimenVisual({
   id, mood, isDark, size, artUri, prevArtUri,
   morph = 'none', morphKey = 0, phase = 0,
   rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
+  activeTrick = 'none', tarsHumorPct = 75,
 }: PetSpecimenVisualProps) {
   const skipJoiPuck = rosterClean && id === 'joi' && Boolean(artUri);
   const layers = useMemo(
@@ -72,6 +77,18 @@ export function PetSpecimenVisual({
           <span class="oasis-pet-dizzy-halo" aria-hidden="true"><span>✦</span><span>★</span></span>
         )}
         {treatActive && <span class="oasis-pet-treat" aria-hidden="true">{TREAT_GLYPHS[id]}</span>}
+        {!rosterClean && activeTrick === 'tars-dial' && (
+          <span class="oasis-pet-tars-dial" data-high={tarsHumorPct >= 90 ? '1' : '0'} aria-hidden="true">
+            {TARS_GAUGE_STEPS.map((step) => (
+              <span key={step} class="oasis-pet-tars-seg" data-lit={tarsHumorPct > 0 && step <= tarsHumorPct ? '1' : '0'} />
+            ))}
+            <span class="oasis-pet-tars-cue" />
+          </span>
+        )}
+        {!rosterClean && (activeTrick === 'rocky-challenge' || activeTrick === 'rocky-bump') && (
+          <span class={`oasis-pet-rocky-ring${activeTrick === 'rocky-bump' ? ' success' : ''}`} aria-hidden="true" />
+        )}
+        {!rosterClean && activeTrick === 'joi-rain' && <span class="oasis-pet-rain-curtain" aria-hidden="true" />}
         {particles && particles.length > 0 && (
           <span class="oasis-pet-fx-layer" aria-hidden="true">
             {particles.map((p) => (

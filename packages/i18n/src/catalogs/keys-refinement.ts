@@ -317,6 +317,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'L',
+  'oasis.pet.sizeXl': 'XL',
   'oasis.pet.anchor': 'Position',
   'oasis.pet.anchorBR': 'Bottom Right',
   'oasis.pet.anchorBL': 'Bottom Left',
@@ -324,5 +325,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.pet.alwaysOnTop': 'Always on Top',
   'oasis.pet.speechBubble': 'Status Quips',
   'oasis.pet.clickSound': 'Click Chime',
+  'oasis.pet.marketTicker': 'Market Ticker',
+  'oasis.pet.marketPriceOnly': 'Price Only',
   'oasis.pet.macOnlyHint': 'Floating desktop window requires macOS; composer stage works on all platforms.',
 } as const);

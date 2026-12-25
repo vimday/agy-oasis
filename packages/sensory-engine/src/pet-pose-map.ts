@@ -50,19 +50,19 @@ export function resolveCompanionPoseKey(
   }
   if (id === 'whale') {
     if (m === 'sleep' || m === 'error') return m;
-    if (style && style !== 'auto' && style !== 'sailor' && WHALE_STYLE_IDS.includes(style)) return style;
+    if (style && style !== 'auto' && WHALE_STYLE_IDS.includes(style)) return style === 'sailor' ? 'idle' : style;
     if (m === 'working' || m === 'reading' || m === 'waiting' || m === 'happy') return m;
     return 'idle';
   }
   if (id === 'rocky') {
     if (m === 'sleep' || m === 'error') return m;
-    if (style && style !== 'auto' && style !== 'basalt' && ROCKY_STYLE_IDS.includes(style)) return style;
+    if (style && style !== 'auto' && ROCKY_STYLE_IDS.includes(style)) return style === 'basalt' ? 'idle' : style;
     if (m === 'working' || m === 'reading' || m === 'waiting' || m === 'happy') return m;
     return 'idle';
   }
   if (id === 'tars') {
     if (m === 'sleep' || m === 'error') return m;
-    if (style && style !== 'auto' && style !== 'tars' && TARS_STYLE_IDS.includes(style)) return style;
+    if (style && style !== 'auto' && TARS_STYLE_IDS.includes(style)) return style === 'tars' ? 'idle' : style;
     if (m === 'working' || m === 'reading' || m === 'waiting' || m === 'happy') return m;
     return 'idle';
   }

@@ -210,6 +210,27 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     }
     return { ok: true, uris: loadDesktopPetArtUris(deps.baseDir, deps.paths) };
   });
+  registerTypedRpc(registry, 'pet.event', async ({ kind, quip, durationMs, humorPct }) => {
+    const cleanQuip = typeof quip === 'string' ? quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';
+    if (kind === 'speech' && !cleanQuip) return { ok: false, handled: false, error: 'quip text is required' };
+    const cfg = deps.settings.getConfig();
+    if (!deps.audioBridge.isAvailable() || !cfg.desktopPet.enabled) {
+      return {
+        ok: false,
+        handled: false,
+        error: !deps.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled',
+      };
+    }
+    const dur = Math.max(600, Math.min(6000, Math.round(durationMs ?? 2800)));
+    deps.onPetPlayEvent?.(kind, humorPct);
+    const handled = await deps.audioBridge.sendPetEvent({
+      kind,
+      ...(cleanQuip ? { quip: cleanQuip } : {}),
+      ...(typeof humorPct === 'number' ? { humorPct } : {}),
+      durationMs: dur,
+    });
+    return { ok: true, handled, kind, ...(cleanQuip ? { quip: cleanQuip } : {}) };
+  });
   registerTypedRpc(registry, 'rules.list', () => ({ rules: listStudioRules(deps.packs) }));
   registerTypedRpc(registry, 'rules.save', ({ rules }) => {
     const res = saveStudioRules(deps.packs, deps.rulesEngine, rules);

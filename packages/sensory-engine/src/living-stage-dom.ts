@@ -5,6 +5,7 @@ import type { DotMatrixChannel } from './dot-matrix-screen.js';
 import { isExtraStageMode } from './interactive-stages.js';
 import { buildCrownSvgElement, buildInstrumentSvg, buildMilestonePropSvg } from './living-stage-archetypes.js';
 import { computeAdaptiveActorSize, resolveCrownPose, resolveMilestoneTier } from './living-stage-physics.js';
+import { STAGE_PLAY_CSS } from './living-stage-play.js';
 import type { ProgressOrbEngine } from './progress-orb.js';
 import type {
   CompanionPose,
@@ -102,7 +103,7 @@ export const LIVING_STAGE_CSS = `
 .oasis-anim-levitate{animation:oasisLevitate .66s cubic-bezier(.22,1,.36,1)}
 .oasis-anim-highfive{animation:oasisHighFive .68s cubic-bezier(.22,1,.36,1)}
 @media (prefers-reduced-motion:reduce){.oasis-ls-actor,.oasis-ls-sprite,.oasis-ls-bubble{transition:none!important}.oasis-anim-hop,.oasis-anim-shimmy,.oasis-anim-levitate,.oasis-anim-highfive{animation:none!important}}
-`;
+` + STAGE_PLAY_CSS;
 
 export function resolveStageSquad(s: LivingStageState): string[] {
   if (s.entityMode === 'off') return [];
@@ -173,7 +174,9 @@ export function renderActorContents(
   const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
   const colorSig = vectorId ? '' : `${s.accentHex}|${s.accentRgb?.join(',') ?? ''}`;
   const poseKey = vectorId ? resolveCompanionPoseKey(vectorId, effMood, s.desktopPetStyle ?? 'auto', (phase & 1) === 1) : '';
-  const artUri = vectorId ? (poseKey ? (s.desktopPetPoses?.[vectorId]?.[poseKey] ?? s.desktopPetArt?.[vectorId]) : undefined) : undefined;
+  const standbyJoi = vectorId === 'joi' && effMood === 'sleep' ? (s.desktopPetStyle && s.desktopPetStyle !== 'auto' ? (s.desktopPetStyle === 'glitch' ? 'error' : s.desktopPetStyle) : 'billboard') : '';
+  const artKey = poseKey || standbyJoi;
+  const artUri = vectorId && artKey ? (s.desktopPetPoses?.[vectorId]?.[artKey] ?? s.desktopPetArt?.[vectorId]) : undefined;
   const artSig = artUri ? `${poseKey}:${artUri.length}:${artUri.slice(-16)}` : `${poseKey}:0`;
   const gazeSig = vectorId ? '' : `${Math.round(gazeX * 10)}|${blinking ? 1 : 0}`;
   const phaseSig = vectorId && (effMood === 'working' || effMood === 'reading') ? phase : 0;
@@ -312,38 +315,26 @@ export function resolveStageTopFootY(s: LivingStageState): number {
 }
 
 export function createActorElement(
-  doc: Document,
-  idx: number,
+  doc: Document, idx: number,
   handlers: {
-    onClick: () => void;
-    onDblClick: () => void;
+    onClick: (e?: MouseEvent) => void; onDblClick: () => void;
     onPointerDown: (e: PointerEvent, actor: HTMLDivElement) => void;
+    onPointerMove?: (e: PointerEvent, actor: HTMLDivElement) => void;
   },
 ): HTMLDivElement {
   const actor = doc.createElement('div');
-  actor.className = 'oasis-ls-actor';
-  actor.setAttribute('data-idx', String(idx));
-  actor.setAttribute('role', 'button');
-  actor.setAttribute('tabindex', '0');
-  const facing = doc.createElement('div');
-  facing.className = 'oasis-ls-facing';
-  const hop = doc.createElement('div');
-  hop.className = 'oasis-ls-hop';
+  actor.className = 'oasis-ls-actor'; actor.setAttribute('data-idx', String(idx));
+  actor.setAttribute('role', 'button'); actor.setAttribute('tabindex', '0');
+  const facing = doc.createElement('div'); facing.className = 'oasis-ls-facing';
+  const hop = doc.createElement('div'); hop.className = 'oasis-ls-hop';
   for (const cls of ['oasis-ls-visual', 'oasis-ls-crown', 'oasis-ls-prop']) {
-    const node = doc.createElement('div');
-    node.className = cls;
-    hop.appendChild(node);
+    const node = doc.createElement('div'); node.className = cls; hop.appendChild(node);
   }
-  facing.appendChild(hop);
-  actor.appendChild(facing);
-  actor.addEventListener('click', (e) => { e.stopPropagation(); handlers.onClick(); });
+  facing.appendChild(hop); actor.appendChild(facing);
+  actor.addEventListener('click', (e) => { e.stopPropagation(); handlers.onClick(e); });
   actor.addEventListener('dblclick', (e) => { e.stopPropagation(); handlers.onDblClick(); });
-  actor.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    e.stopPropagation();
-    handlers.onClick();
-  });
+  actor.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handlers.onClick(); } });
   actor.addEventListener('pointerdown', (e) => handlers.onPointerDown(e, actor));
+  if (handlers.onPointerMove) actor.addEventListener('pointermove', (e) => handlers.onPointerMove?.(e, actor), { passive: true });
   return actor;
 }

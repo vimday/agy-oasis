@@ -1,0 +1,495 @@
+import AppKit
+import CoreGraphics
+import Foundation
+
+// OasisDesktopPetTricks.swift
+// 6 Character-Signature Interactive Toys + Celebration Dance quips + Micro-VFX Renderers for macOS OasisDesktopPet.
+// Strictly bounded duration state machines (<= 3.5s) -> 0.0% idle CPU after settle.
+
+enum PetTrickKind: UInt8 {
+    case none
+    case tarsHumorDial
+    case rockyFistBumpChallenge
+    case rockyFistBumpSuccess
+    case whaleBubbleFeast
+    case joiRainRunway
+    case pupBiscuitFetch
+    case goldenTennisCatch
+}
+
+struct PetTrickSnapshot {
+    let kind: PetTrickKind
+    let progress: Double
+    let humorPct: Int
+    let fetchDir: CGFloat
+    let rockyChallengeActive: Bool
+
+    static let idle = PetTrickSnapshot(kind: .none, progress: 0, humorPct: 75, fetchDir: 1.0, rockyChallengeActive: false)
+}
+
+enum PetTrickQuips {
+    static func signatureMenuTitle(character: String, zh: Bool) -> String {
+        switch character {
+        case "tars":   return zh ? "调整 TARS 幽默度 (0–100%) ◈" : "Dial TARS Humor (0–100%) ◈"
+        case "rocky":  return zh ? "碰个拳挑战！Fist My Bump 👊" : "Fist My Bump! Challenge 👊"
+        case "whale":  return zh ? "泡泡喷泉 & 热腾腾白米饭 🫧🍚" : "Bubble Fountain & Rice 🫧🍚"
+        case "joi":    return zh ? "霓虹雨幕全息换装秀 ✦" : "Neon Rain Hologram Runway ✦"
+        case "golden": return zh ? "接网球 & 双狗贴贴 🎾" : "Tennis Catch & Besties Duo 🎾"
+        default:       return zh ? "接骨头冲刺巡游 🦴" : "Biscuit Fetch Zoomie 🦴"
+        }
+    }
+
+    static func tarsHumor(_ pct: Int, zh: Bool) -> String {
+        switch pct {
+        case 0:   return zh ? "幽默度 0%：绝对诚实模式。" : "Humor 0%: Absolute honesty."
+        case 60:  return zh ? "幽默度 60%：敲敲，库珀。" : "Humor 60%: Knock knock, Cooper."
+        case 75:  return zh ? "幽默度 75%：我有笑话提示灯 ◈" : "Humor 75%: Cue light ready ◈"
+        case 90:  return zh ? "幽默度 90%：引力只是建议 ◈" : "Humor 90%: Gravity is optional ◈"
+        default:  return zh ? "幽默度 100%！永恒号风车起飞！◈" : "Humor 100%! Pinwheel engaged! ◈"
+        }
+    }
+
+    static func dance(_ char: String, zh: Bool) -> String {
+        switch char {
+        case "whale":  return zh ? "深海泡泡四拍华尔兹！🫧♪" : "Deep-ocean bubble waltz! 🫧♪"
+        case "tars":   return zh ? "永恒号四拍风车机械舞！◈♪" : "Endurance 4-beat pinwheel boogie! ◈♪"
+        case "joi":    return zh ? "霓虹雨夜全息华尔兹 ✦♪" : "Neon rain hologram waltz ✦♪"
+        case "rocky":  return zh ? "五足厄里迪亚爵士舞！♬♪" : "5-leg Eridian jazz dance! ♬♪"
+        case "golden": return zh ? "小金毛暖心四拍欢庆舞！★♪" : "Golden happy bounce shuffle! ★♪"
+        default:       return zh ? "小白四拍胜利踢踏舞！♥♪" : "Tippy-tappy Maltese shuffle! ♥♪"
+        }
+    }
+
+    static func headPat(_ char: String, zh: Bool) -> String {
+        switch char {
+        case "whale":  return zh ? "蓝鲸呆毛开心翘起～🫧" : "Whale ahoge bouncing~ 🫧"
+        case "tars":   return zh ? "顶部钛壳轻拍，指标正常 ◈" : "Top chassis brushed. Nominal ◈"
+        case "joi":    return zh ? "发梢漾起温柔微光 ✦" : "Soft shimmer on my hair ✦"
+        case "rocky":  return zh ? "笃笃轻敲火山岩背甲！♪" : "Tap tap carapace! Warm! ♪"
+        case "golden": return zh ? "摸摸头垂耳融化啦～★" : "Soft head pat~ floppy ears ★"
+        default:       return zh ? "摸摸头耳朵融化啦～♥" : "Right behind the ears~ ♥"
+        }
+    }
+
+    static func bellyTickle(_ char: String, zh: Bool) -> String {
+        switch char {
+        case "whale":  return zh ? "刚干完白米饭别戳肚皮啦 🍚" : "No poking after rice! 🫧"
+        case "tars":   return zh ? "下段液压怕痒？否定……好吧一点点 ◈" : "Actuator ticklish? …Slightly ◈"
+        case "joi":    return zh ? "小心——棱镜光波在轻颤 ✦" : "Careful—prism resonance! ✦"
+        case "rocky":  return zh ? "挠五条腿底盘？！发出高频颤音 ♬" : "Tickle five legs?! Harmonic wobble ♬"
+        case "golden": return zh ? "小金毛露肚皮开心打滚！★" : "Golden belly flop! Tickles! ★"
+        default:       return zh ? "嘿嘿肚皮好痒，小腿狂蹬！♥" : "Hehe! Ticklish paws kicking! ♥"
+        }
+    }
+
+    static func scroll(_ char: String, zh: Bool, humorPct: Int) -> String {
+        switch char {
+        case "tars":   return tarsHumor(humorPct, zh: zh)
+        case "whale":  return zh ? "咕噜咕噜～掀起小浪花！🫧" : "Splash! Rolling tidal bubbles! 🫧"
+        case "rocky":  return zh ? "声呐滑音共鸣！太棒了！♬" : "Acoustic glissando! Amaze! ♬"
+        case "joi":    return zh ? "全息波纹轻轻荡漾… ✦" : "Hologram phase ripple… ✦"
+        case "golden": return zh ? "摇摇尾巴蹦跶一下！★" : "Bouncy golden tail wag! ★"
+        default:       return zh ? "咻——小白弹跳小碎步！♥" : "Boing! Happy cloud hop! ♥"
+        }
+    }
+}
+
+struct PetTrickLaunch {
+    let quip: String
+    let triggerSpin: Bool
+    let triggerTreat: Bool
+    let cameoPose: String?
+    let cameoDuration: Double
+    let runJoiRunway: Bool
+    let humorPct: Int?
+}
+
+struct PetTrickState {
+    private static let tarsSteps = [0, 60, 75, 90, 100]
+
+    private(set) var activeKind: PetTrickKind = .none
+    private(set) var startedAt: CFAbsoluteTime = 0
+    private(set) var duration: CFAbsoluteTime = 0
+    private(set) var tarsHumorPct: Int = 75
+    private(set) var pupTrickCount: Int = 0
+    private(set) var whaleTrickCount: Int = 0
+    private(set) var fetchDir: CGFloat = 1.0
+
+    mutating func clearActive() {
+        activeKind = .none
+        startedAt = 0
+        duration = 0
+    }
+
+    func isActive(now: CFAbsoluteTime) -> Bool {
+        activeKind != .none && duration > 0 && now < startedAt + duration
+    }
+
+    func isRockyChallengeActive(now: CFAbsoluteTime) -> Bool {
+        activeKind == .rockyFistBumpChallenge && duration > 0 && now < startedAt + duration
+    }
+
+    @discardableResult
+    mutating func tick(now: CFAbsoluteTime) -> Bool {
+        if activeKind != .none && now >= startedAt + duration {
+            activeKind = .none
+            duration = 0
+            return true
+        }
+        return false
+    }
+
+    mutating func setTarsHumor(_ pct: Int) {
+        let clamped = max(0, min(100, pct))
+        var nearest = Self.tarsSteps[0]
+        var best = abs(clamped - nearest)
+        for s in Self.tarsSteps {
+            let d = abs(clamped - s)
+            if d < best { best = d; nearest = s }
+        }
+        tarsHumorPct = nearest
+    }
+
+    mutating func stepTarsHumor(delta: Int = 1, now: CFAbsoluteTime) -> Int {
+        let idx = Self.tarsSteps.firstIndex(of: tarsHumorPct) ?? 2
+        let count = Self.tarsSteps.count
+        let nextIdx = (idx + (delta >= 0 ? 1 : (count - 1))) % count
+        tarsHumorPct = Self.tarsSteps[nextIdx]
+        activeKind = .tarsHumorDial
+        startedAt = now
+        duration = 2.2
+        return tarsHumorPct
+    }
+
+    mutating func startSignatureTrick(character: String, now: CFAbsoluteTime, zh: Bool) -> PetTrickLaunch {
+        switch character {
+        case "tars":
+            let pct = stepTarsHumor(delta: 1, now: now)
+            return PetTrickLaunch(
+                quip: PetTrickQuips.tarsHumor(pct, zh: zh),
+                triggerSpin: pct == 100,
+                triggerTreat: false,
+                cameoPose: pct == 100 ? "endurance" : nil,
+                cameoDuration: 1.5,
+                runJoiRunway: false,
+                humorPct: pct
+            )
+        case "rocky":
+            activeKind = .rockyFistBumpChallenge
+            startedAt = now
+            duration = 3.5
+            return PetTrickLaunch(
+                quip: zh ? "碰个拳！快点我！👊" : "Fist my bump! Tap me! 👊",
+                triggerSpin: false,
+                triggerTreat: false,
+                cameoPose: "waiting",
+                cameoDuration: 3.4,
+                runJoiRunway: false,
+                humorPct: nil
+            )
+        case "whale":
+            whaleTrickCount += 1
+            activeKind = .whaleBubbleFeast
+            startedAt = now
+            duration = 2.6
+            let cameo = (whaleTrickCount % 2 == 0) ? "r1" : "plush"
+            return PetTrickLaunch(
+                quip: zh ? "泡泡喷泉！开吃热腾腾白米饭！🫧🍚" : "Bubble fountain & steaming rice! 🫧🍚",
+                triggerSpin: false,
+                triggerTreat: true,
+                cameoPose: cameo,
+                cameoDuration: 1.65,
+                runJoiRunway: false,
+                humorPct: nil
+            )
+        case "joi":
+            activeKind = .joiRainRunway
+            startedAt = now
+            duration = 2.5
+            return PetTrickLaunch(
+                quip: zh ? "霓虹雨幕亮起——为你换装 ✦" : "Neon rain curtain—runway sync ✦",
+                triggerSpin: false,
+                triggerTreat: false,
+                cameoPose: nil,
+                cameoDuration: 0,
+                runJoiRunway: true,
+                humorPct: nil
+            )
+        case "golden":
+            fetchDir = -fetchDir
+            activeKind = .goldenTennisCatch
+            startedAt = now
+            duration = 2.2
+            return PetTrickLaunch(
+                quip: zh ? "稳稳接住网球！双狗贴贴！🎾★" : "Tennis catch! Besties huddle! 🎾★",
+                triggerSpin: false,
+                triggerTreat: false,
+                cameoPose: "duo",
+                cameoDuration: 1.85,
+                runJoiRunway: false,
+                humorPct: nil
+            )
+        default:
+            pupTrickCount += 1
+            fetchDir = -fetchDir
+            activeKind = .pupBiscuitFetch
+            startedAt = now
+            duration = 2.0
+            let showDuo = (pupTrickCount % 3 == 0)
+            return PetTrickLaunch(
+                quip: showDuo
+                    ? (zh ? "叼回骨头啦！和小金毛贴贴！🦴♥" : "Bone fetched! Besties cameo! 🦴♥")
+                    : (zh ? "咻——叼住小骨头冲刺回来！🦴♥" : "Zoomie biscuit fetch! Got it! 🦴♥"),
+                triggerSpin: false,
+                triggerTreat: false,
+                cameoPose: showDuo ? "duo" : nil,
+                cameoDuration: 1.6,
+                runJoiRunway: false,
+                humorPct: nil
+            )
+        }
+    }
+
+    mutating func catchRockyBump(now: CFAbsoluteTime, zh: Bool) -> String {
+        activeKind = .rockyFistBumpSuccess
+        startedAt = now
+        duration = 1.15
+        return zh ? "超绝碰拳！太棒了！♬👊" : "Fist my bump! AMAZE! ♬👊"
+    }
+
+    func snapshot(now: CFAbsoluteTime) -> PetTrickSnapshot {
+        guard isActive(now: now) else {
+            return PetTrickSnapshot(kind: .none, progress: 0, humorPct: tarsHumorPct, fetchDir: fetchDir, rockyChallengeActive: false)
+        }
+        let p = max(0.0, min(1.0, (now - startedAt) / max(0.1, duration)))
+        return PetTrickSnapshot(
+            kind: activeKind,
+            progress: p,
+            humorPct: tarsHumorPct,
+            fetchDir: fetchDir,
+            rockyChallengeActive: activeKind == .rockyFistBumpChallenge
+        )
+    }
+}
+
+enum PetTrickRenderer {
+    static func motionOffset(snap: PetRenderSnapshot) -> (dx: CGFloat, dy: CGFloat, angle: CGFloat) {
+        let tr = snap.trick
+        guard tr.kind != .none else { return (0, 0, 0) }
+        let p = tr.progress
+        switch tr.kind {
+        case .pupBiscuitFetch:
+            // Lateral zoomie dash out & snap back with triumphant hop
+            let wave = sin(p * .pi * 2.0) * exp(-p * 0.45)
+            let dx = tr.fetchDir * CGFloat(wave * 7.5)
+            let dy = -CGFloat(abs(sin(p * .pi * 3.0)) * 3.8)
+            return (dx, dy, tr.fetchDir * CGFloat(wave * 0.14))
+        case .goldenTennisCatch:
+            let hop = p > 0.35 && p < 0.78 ? sin(((p - 0.35) / 0.43) * .pi) : 0
+            return (tr.fetchDir * CGFloat(sin(p * .pi) * 3.0), -CGFloat(hop * 6.5), CGFloat(sin(p * .pi * 2.0) * 0.06))
+        case .whaleBubbleFeast:
+            let breach = p > 0.25 && p < 0.80 ? sin(((p - 0.25) / 0.55) * .pi) : 0
+            return (0, -CGFloat(breach * 6.2), CGFloat(sin(p * .pi * 2.0) * 0.09))
+        case .rockyFistBumpChallenge:
+            let pulse = sin(p * .pi * 12.0)
+            return (CGFloat(pulse * 0.9), -CGFloat(abs(pulse) * 1.4), CGFloat(pulse * 0.05))
+        case .rockyFistBumpSuccess:
+            let pop = sin(p * .pi)
+            return (0, -CGFloat(pop * 5.2), CGFloat(sin(p * .pi * 4.0) * 0.08 * (1.0 - p)))
+        case .tarsHumorDial:
+            let nod = sin(p * .pi * 2.0) * (1.0 - p)
+            return (0, -CGFloat(abs(nod) * 1.8), CGFloat(nod * 0.05))
+        case .joiRainRunway:
+            return (0, -CGFloat(sin(p * .pi) * 2.0), 0)
+        case .none:
+            return (0, 0, 0)
+        }
+    }
+
+    static func drawBack(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
+        let tr = snap.trick
+        guard tr.kind != .none else { return }
+        let p = tr.progress
+        ctx.saveGState()
+        switch tr.kind {
+        case .joiRainRunway:
+            // Widened holographic light cone behind Joi
+            let a = CGFloat(sin(p * .pi) * (isDark ? 0.30 : 0.20))
+            let cone = CGMutablePath()
+            cone.move(to: CGPoint(x: 20, y: 58))
+            cone.addLine(to: CGPoint(x: 44, y: 58))
+            cone.addLine(to: CGPoint(x: 56, y: 6))
+            cone.addLine(to: CGPoint(x: 8, y: 6))
+            cone.closeSubpath()
+            ctx.addPath(cone)
+            ctx.setFillColor(rgba(56, 189, 248, a))
+            ctx.fillPath()
+        case .goldenTennisCatch:
+            // Warm sunbeam halo during Besties Huddle
+            let a = CGFloat(sin(p * .pi) * (isDark ? 0.34 : 0.24))
+            ctx.setFillColor(rgba(251, 191, 36, a))
+            ctx.fillEllipse(in: CGRect(x: 8, y: 10, width: 48, height: 48))
+        case .whaleBubbleFeast:
+            // Turquoise splashdown ripple ring at baseline
+            if p > 0.55 {
+                let rp = (p - 0.55) / 0.45
+                let rx = CGFloat(10.0 + rp * 20.0)
+                let ry = CGFloat(2.2 + rp * 3.8)
+                let a = CGFloat((1.0 - rp) * 0.78)
+                ctx.setStrokeColor(rgba(56, 189, 248, a))
+                ctx.setLineWidth(1.4)
+                ctx.strokeEllipse(in: CGRect(x: 32 - rx, y: 56 - ry, width: rx * 2, height: ry * 2))
+            }
+        case .pupBiscuitFetch:
+            // Crisp comic speedlines behind lateral dash
+            let a = CGFloat(sin(p * .pi) * (isDark ? 0.52 : 0.36))
+            ctx.setStrokeColor(rgba(244, 114, 182, a))
+            ctx.setLineWidth(1.2)
+            for y in [22.0, 32.0, 42.0] as [CGFloat] {
+                let x0: CGFloat = tr.fetchDir > 0 ? 5.0 : 59.0
+                let x1: CGFloat = x0 + tr.fetchDir * 10.0
+                ctx.beginPath(); ctx.move(to: CGPoint(x: x0, y: y)); ctx.addLine(to: CGPoint(x: x1, y: y)); ctx.strokePath()
+            }
+        default:
+            break
+        }
+        ctx.restoreGState()
+    }
+
+    static func drawFront(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
+        let tr = snap.trick
+        guard tr.kind != .none else { return }
+        let p = tr.progress
+        ctx.saveGState()
+        switch tr.kind {
+        case .tarsHumorDial:
+            // Micro-OLED 5-segment gauge bar + pulsing amber Cue Light
+            let fade = CGFloat(min(1.0, p * 5.0) * min(1.0, (1.0 - p) * 5.0))
+            let barRect = CGRect(x: 15, y: 5.5, width: 34, height: 5.2)
+            ctx.setFillColor(rgba(15, 23, 42, 0.84 * fade))
+            ctx.fill(barRect)
+            ctx.setStrokeColor(rgba(56, 189, 248, 0.72 * fade)); ctx.setLineWidth(0.7)
+            ctx.stroke(barRect)
+            let steps = [0, 60, 75, 90, 100]
+            let lit = steps.filter { $0 <= tr.humorPct && tr.humorPct > 0 }.count
+            for i in 0..<5 {
+                let segRect = CGRect(x: 17.0 + CGFloat(i) * 6.2, y: 6.9, width: 4.8, height: 2.4)
+                let col: CGColor = i < lit
+                    ? (tr.humorPct >= 90 ? rgba(245, 158, 11, 0.96 * fade) : rgba(56, 189, 248, 0.95 * fade))
+                    : rgba(148, 163, 184, 0.25 * fade)
+                ctx.setFillColor(col)
+                ctx.fill(segRect)
+            }
+            // Blinking amber cue light on top-right edge
+            let blink = CGFloat(0.45 + 0.55 * abs(sin(p * .pi * 8.0))) * fade
+            ctx.setFillColor(rgba(251, 191, 36, blink))
+            ctx.fillEllipse(in: CGRect(x: 51.0, y: 6.1, width: 4.0, height: 4.0))
+
+        case .rockyFistBumpChallenge:
+            // Pulsing amber sonar target rings inviting user click
+            for ring in 0..<2 {
+                let rp = (p * 3.0 + Double(ring) * 0.5).truncatingRemainder(dividingBy: 1.0)
+                let rad = CGFloat(11.0 + rp * 17.0)
+                let a = CGFloat((1.0 - rp) * (isDark ? 0.82 : 0.70))
+                ctx.setStrokeColor(rgba(251, 191, 36, a))
+                ctx.setLineWidth(1.5)
+                ctx.strokeEllipse(in: CGRect(x: 32 - rad, y: 32 - rad, width: rad * 2, height: rad * 2))
+            }
+            PetVectorRenderer.drawVectorNote(in: ctx, x: 50, y: 12 - CGFloat(sin(p * .pi * 6.0) * 2.0), color: rgba(52, 211, 153, 0.92))
+
+        case .rockyFistBumpSuccess:
+            // Emerald + amber dual acoustic shockwave
+            for ring in 0..<2 {
+                let rp = max(0.0, min(1.0, p - Double(ring) * 0.14))
+                let rad = CGFloat(8.0 + rp * 24.0)
+                let a = CGFloat((1.0 - rp) * 0.92)
+                ctx.setStrokeColor(ring == 0 ? rgba(52, 211, 153, a) : rgba(251, 191, 36, a))
+                ctx.setLineWidth(2.0 * CGFloat(1.0 - rp * 0.4))
+                ctx.strokeEllipse(in: CGRect(x: 32 - rad, y: 30 - rad, width: rad * 2, height: rad * 2))
+            }
+
+        case .whaleBubbleFeast:
+            // Twin arcing blowhole bubble fountain + warm rice steam wisps
+            for i in 0..<4 {
+                let side: CGFloat = (i % 2 == 0) ? -1.0 : 1.0
+                let bp = (p * 1.6 + Double(i) * 0.22).truncatingRemainder(dividingBy: 1.0)
+                let bx = 32.0 + side * CGFloat(bp * 16.0)
+                let by = 18.0 - CGFloat(sin(bp * .pi) * 12.0) + CGFloat(bp * 6.0)
+                let a = CGFloat((1.0 - bp) * 0.88)
+                PetVectorRenderer.drawGlassBubble(in: ctx, cx: bx, cy: by, r: CGFloat(2.0 + bp * 1.6), stroke: rgba(105, 183, 255, a))
+            }
+            // Steaming wisps rising gently
+            let sa = CGFloat(sin(p * .pi) * 0.65)
+            ctx.setStrokeColor(rgba(255, 255, 255, sa)); ctx.setLineWidth(1.0)
+            for s in [-3.0, 0.0, 3.0] as [CGFloat] {
+                let sy = CGFloat(26.0 - p * 12.0)
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: 32 + s, y: sy + 4))
+                ctx.addQuadCurve(to: CGPoint(x: 32 + s, y: sy - 2), control: CGPoint(x: 32 + s + 2.2, y: sy + 1))
+                ctx.strokePath()
+            }
+
+        case .joiRainRunway:
+            // Face-safe diagonal rooftop rain streaks on left & right wings (never occluding center portrait)
+            let fade = CGFloat(sin(p * .pi))
+            let lanes: [CGFloat] = [7.0, 12.5, 16.5, 47.5, 51.5, 57.0]
+            ctx.setLineWidth(1.05)
+            for (idx, lx) in lanes.enumerated() {
+                let dropP = (p * 2.8 + Double(idx) * 0.19).truncatingRemainder(dividingBy: 1.0)
+                let yTop = CGFloat(4.0 + dropP * 44.0)
+                let col = (idx % 2 == 0) ? rgba(56, 189, 248, 0.82 * fade) : rgba(244, 114, 182, 0.72 * fade)
+                ctx.setStrokeColor(col)
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: lx, y: yTop))
+                ctx.addLine(to: CGPoint(x: lx - 2.2, y: yTop + 6.5))
+                ctx.strokePath()
+                if dropP > 0.82 {
+                    PetVectorRenderer.drawSparkle(in: ctx, cx: lx - 2.0, cy: 55.5, r: 1.6, color: col)
+                }
+            }
+
+        case .pupBiscuitFetch:
+            // Ballistic vector dog bone flying into Pup's catch
+            if p < 0.72 {
+                let tp = p / 0.72
+                let bx = CGFloat(tr.fetchDir > 0 ? (8.0 + tp * 26.0) : (56.0 - tp * 26.0))
+                let by = CGFloat(18.0 - sin(tp * .pi) * 12.0 + tp * 14.0)
+                ctx.saveGState()
+                ctx.translateBy(x: bx, y: by)
+                ctx.rotate(by: CGFloat(tp * .pi * 3.0))
+                ctx.setFillColor(rgba(255, 248, 225, 0.96))
+                ctx.setStrokeColor(rgba(120, 82, 48, 0.88)); ctx.setLineWidth(0.75)
+                ctx.fill(CGRect(x: -3.2, y: -1.1, width: 6.4, height: 2.2))
+                for ex in [-3.4, 3.4] as [CGFloat] {
+                    for ey in [-1.1, 1.1] as [CGFloat] {
+                        ctx.fillEllipse(in: CGRect(x: ex - 1.2, y: ey - 1.2, width: 2.4, height: 2.4))
+                    }
+                }
+                ctx.restoreGState()
+            }
+
+        case .goldenTennisCatch:
+            // Bouncing neon-lime tennis ball with crisp curved white seam
+            if p < 0.75 {
+                let tp = p / 0.75
+                let bx = CGFloat(tr.fetchDir > 0 ? (6.0 + tp * 28.0) : (58.0 - tp * 28.0))
+                let bounce = abs(sin(tp * .pi * 2.0))
+                let by = CGFloat(52.0 - bounce * 26.0)
+                let ballRect = CGRect(x: bx - 3.2, y: by - 3.2, width: 6.4, height: 6.4)
+                ctx.setFillColor(rgba(190, 242, 100, 0.98))
+                ctx.fillEllipse(in: ballRect)
+                ctx.setStrokeColor(rgba(255, 255, 255, 0.92)); ctx.setLineWidth(0.85)
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: bx - 2.0, y: by - 2.2))
+                ctx.addQuadCurve(to: CGPoint(x: bx - 2.0, y: by + 2.2), control: CGPoint(x: bx + 0.6, y: by))
+                ctx.strokePath()
+                ctx.setStrokeColor(rgba(63, 98, 18, 0.75)); ctx.setLineWidth(0.65)
+                ctx.strokeEllipse(in: ballRect)
+            }
+
+        case .none:
+            break
+        }
+        ctx.restoreGState()
+    }
+}

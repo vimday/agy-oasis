@@ -168,6 +168,7 @@ struct PetPhysicsState {
     private var flingVy: Double = 0
 
     // Hover head-rub state
+    private var hasRubAnchor = false
     private var lastRubX: Double = 0
     private var lastRubDir: Int = 0
     private var rubReversals: Int = 0
@@ -181,6 +182,9 @@ struct PetPhysicsState {
     private var treatStartedAt: CFAbsoluteTime = 0
     private var treatDuration: CFAbsoluteTime = 0
     private var treatCaught = false
+    private var danceStartedAt: CFAbsoluteTime = 0
+    private var danceDuration: CFAbsoluteTime = 0
+    private var tickleUntil: CFAbsoluteTime = 0
     private(set) var isStrolling = false
     private var strollStartedAt: CFAbsoluteTime = 0
     private var strollUntil: CFAbsoluteTime = 0
@@ -190,6 +194,7 @@ struct PetPhysicsState {
     private var chaseUntil: CFAbsoluteTime = 0
     private var chaseVx: Double = 0
     private var chaseVy: Double = 0
+    private var chaseScreenFrame: CGRect = .zero
     private var bongoUntil: CFAbsoluteTime = 0
 
     mutating func reset() {
@@ -197,22 +202,30 @@ struct PetPhysicsState {
         lastShakeDir = 0; reversalTimes.removeAll(); dizzyUntil = 0
         liftY = 0; liftVel = 0; pendAngle = 0; pendVel = 0; squashY = 1.0; squashVel = 0
         isFlinging = false; flingVx = 0; flingVy = 0
-        rubReversals = 0; lastRubDir = 0; lastRubAt = 0
+        hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
+        danceDuration = 0; tickleUntil = 0
         isStrolling = false; strollUntil = 0
-        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
         bongoUntil = 0
     }
 
+    mutating func cancelLocomotion() {
+        isFlinging = false; flingVx = 0; flingVy = 0
+        isStrolling = false; strollUntil = 0
+        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
+    }
+
     mutating func clearHover() {
-        rubReversals = 0; lastRubDir = 0; lastRubAt = 0
+        hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
     }
 
     func isActive(now: CFAbsoluteTime) -> Bool {
         if isDragging || isFlinging || isStrolling || isChasing { return true }
-        if now < dizzyUntil || now < bongoUntil { return true }
+        if now < dizzyUntil || now < bongoUntil || now < tickleUntil { return true }
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
+        if danceDuration > 0 && now < danceStartedAt + danceDuration { return true }
         if rubReversals >= 2 && (now - lastRubAt) < 0.48 { return true }
         if liftY > 0.08 || abs(liftVel) > 0.25 { return true }
         if abs(pendAngle) > 0.008 || abs(pendVel) > 0.04 { return true }
@@ -313,18 +326,21 @@ struct PetPhysicsState {
     }
 
     mutating func recordHover(nx: Double, ny: Double, now: CFAbsoluteTime) -> (emitParticle: Bool, affectionBurst: Bool) {
-        if (now - lastRubAt) > 0.45 { rubReversals = 0; lastRubDir = 0 }
-        guard abs(nx) <= 0.74, ny >= -0.98, ny <= 0.16 else { return (false, false) }
-        if lastRubDir == 0 && rubReversals == 0 {
-            lastRubX = nx; lastRubAt = now; return (false, false)
+        if (now - lastRubAt) > 0.45 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
+        guard abs(nx) <= 0.76, ny >= -0.98, ny <= 0.24 else { return (false, false) }
+        if !hasRubAnchor {
+            hasRubAnchor = true
+            lastRubX = nx
+            lastRubAt = now
+            return (false, false)
         }
         let dx = nx - lastRubX
         guard abs(dx) >= 0.14 else { return (false, false) }
         let dir = dx > 0 ? 1 : -1
         if lastRubDir != 0 && dir != lastRubDir {
             rubReversals += 1
-            lastRubAt = now
         }
+        lastRubAt = now
         lastRubDir = dir
         lastRubX = nx
 
@@ -346,6 +362,23 @@ struct PetPhysicsState {
         spinStartedAt = now
         spinDuration = 0.68
         squashVel += 3.8
+    }
+
+    mutating func triggerDance(now: CFAbsoluteTime) {
+        danceStartedAt = now
+        danceDuration = 1.68
+        squashVel += 4.2
+    }
+
+    mutating func triggerTickle(now: CFAbsoluteTime) {
+        tickleUntil = max(tickleUntil, now + 0.48)
+        squashVel -= 4.2
+    }
+
+    mutating func triggerScrollImpulse(now: CFAbsoluteTime) {
+        guard !isDragging && !isFlinging else { return }
+        bongoUntil = max(bongoUntil, now + 0.26)
+        squashVel += 3.2
     }
 
     mutating func triggerTossTreat(now: CFAbsoluteTime) {
@@ -376,6 +409,7 @@ struct PetPhysicsState {
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
+        chaseScreenFrame = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         chaseVx = 0; chaseVy = 0
         chaseUntil = now + 5.5
         lastStrollTrailAt = now
@@ -383,7 +417,7 @@ struct PetPhysicsState {
     }
 
     mutating func cancelChase() {
-        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
     }
 
     mutating func tick(dt: Double, now: CFAbsoluteTime, character: String) -> PetPhysicsStepResult {
@@ -482,24 +516,29 @@ struct PetPhysicsState {
             }
         }
 
-        // Bounded Playful Cursor Chase (5.5s max; samples mouseLocation strictly inside active tick)
+        // Bounded Playful Cursor Chase (5.5s max; clamped to current display so multi-monitor never teleports)
         if isChasing {
             let stepDt = min(0.05, max(0.004, dt))
             let mouse = NSEvent.mouseLocation
-            let cx = panelX + Double(panelSize.width) * 0.5
-            let cy = panelY + Double(panelSize.height) * 0.35
-            let dxM = Double(mouse.x) - cx
-            let dyM = Double(mouse.y) - cy
+            let vf = chaseScreenFrame.width > 0
+                ? chaseScreenFrame
+                : Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
+            let minX = Double(vf.minX), maxX = max(minX, Double(vf.maxX - panelSize.width))
+            let minY = Double(vf.minY), maxY = max(minY, Double(vf.maxY - panelSize.height))
+            let targetX = max(minX, min(maxX, Double(mouse.x) - Double(panelSize.width) * 0.5))
+            let targetY = max(minY, min(maxY, Double(mouse.y) - Double(panelSize.height) * 0.35))
+            let dxM = targetX - panelX
+            let dyM = targetY - panelY
             let dist = hypot(dxM, dyM)
-            if dist <= 48.0 {
-                isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+            if dist <= 40.0 {
+                isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
                 squashVel += 5.2
                 result.caughtCursor = true
                 result.chaseEnded = true
                 let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
                 result.settledOrigin = snapped
             } else if now >= chaseUntil {
-                isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+                isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
                 result.chaseEnded = true
                 let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
                 result.settledOrigin = snapped
@@ -510,10 +549,8 @@ struct PetPhysicsState {
                 let blend = 1.0 - exp(-stepDt * 6.5)
                 chaseVx += (tx - chaseVx) * blend
                 chaseVy += (ty - chaseVy) * blend
-                panelX += chaseVx * stepDt
-                panelY += chaseVy * stepDt
-                let bounded = OasisDesktopPetPanel.boundDuringDrag(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: mouse)
-                panelX = Double(bounded.x); panelY = Double(bounded.y)
+                panelX = max(minX, min(maxX, panelX + chaseVx * stepDt))
+                panelY = max(minY, min(maxY, panelY + chaseVy * stepDt))
                 if (now - lastStrollTrailAt) >= 0.24 { lastStrollTrailAt = now; result.emitTrail = true }
                 result.movedOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
             }
@@ -527,7 +564,8 @@ struct PetPhysicsState {
         }
         if treatDuration > 0 && now >= treatStartedAt + treatDuration { treatDuration = 0 }
         if spinDuration > 0 && now >= spinStartedAt + spinDuration { spinDuration = 0 }
-        if rubReversals > 0 && (now - lastRubAt) > 0.48 { rubReversals = 0; lastRubDir = 0 }
+        if danceDuration > 0 && now >= danceStartedAt + danceDuration { danceDuration = 0 }
+        if rubReversals > 0 && (now - lastRubAt) > 0.48 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
 
         return result
     }
@@ -597,6 +635,52 @@ struct PetPhysicsState {
             angle += sin(phase * 14.0) * 0.072
             sy *= 0.96 + abs(sin(phase * 14.0)) * 0.035
         }
+        // Belly-tickle giggle wiggle
+        if now < tickleUntil {
+            let rem = max(0.0, (tickleUntil - now) / 0.48)
+            angle += sin(rem * Double.pi * 6.0) * 0.14 * rem
+            sy *= 1.0 - sin(rem * Double.pi) * 0.11
+        }
+        // 4-Beat Character-Unique Celebration Dance
+        if danceDuration > 0 && now < danceStartedAt + danceDuration {
+            let p = max(0.0, min(1.0, (now - danceStartedAt) / danceDuration))
+            let beat = p * 4.0
+            let frac = beat.truncatingRemainder(dividingBy: 1.0)
+            let hop = sin(frac * Double.pi)
+            let env = sin(p * Double.pi)
+            switch character {
+            case "whale":
+                dx += sin(beat * Double.pi) * 4.8 * env
+                dy -= (2.0 + hop * 4.5) * env
+                angle += cos(beat * Double.pi) * 0.13 * env
+            case "tars":
+                if beat >= 2.0 && beat < 3.0 {
+                    out.isSpinning = true
+                    angle += (beat - 2.0) * Double.pi * 2.0
+                    dy -= hop * 4.2
+                } else {
+                    dx += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * sin(frac * Double.pi) * 3.5
+                    dy -= hop * 3.2
+                    angle += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * sin(frac * Double.pi) * 0.14
+                }
+            case "joi":
+                dx += sin(beat * Double.pi) * 3.2 * env
+                dy -= (2.4 + sin(beat * Double.pi * 2.0) * 1.4) * env
+                angle += sin(beat * Double.pi) * 0.08 * env
+            case "rocky":
+                dy -= hop * 4.8
+                angle += (Int(beat) % 2 == 0 ? 1.0 : -1.0) * hop * 0.16
+                sy *= 1.0 + (hop - 0.5) * 0.10
+            case "golden":
+                dx += sin(beat * Double.pi) * 4.0 * env
+                dy -= hop * 5.8
+                angle += sin(beat * Double.pi) * 0.12
+            default:
+                dx += sin(beat * Double.pi * 2.0) * 3.6 * env
+                dy -= abs(sin(beat * Double.pi * 2.0)) * 5.2
+                angle += sin(beat * Double.pi * 2.0) * 0.13
+            }
+        }
         // Spin flourish (smooth eased 360-degree spin + hop; pivots around center with safe scale)
         if spinDuration > 0 && now < spinStartedAt + spinDuration {
             let p = max(0.0, min(1.0, (now - spinStartedAt) / spinDuration))
@@ -650,6 +734,7 @@ extension OasisDesktopPetPanel {
         morphShowEpoch &+= 1
         for item in morphShowItems { item.cancel() }
         morphShowItems.removeAll()
+        morphOverrideStyle = nil
     }
 
     private func showInteractiveQuip(_ text: String, duration: Double, mood: String? = nil) {
@@ -703,7 +788,7 @@ extension OasisDesktopPetPanel {
         if res.affectionBurst {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 18.0, count: 4, prism: state.character == "joi", now: now)
             showInteractiveQuip(PetPhysicsQuips.rub(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
-            emitPetAction(["action": "poke", "combo": false, "streak": 2])
+            emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "zone": "head"])
             reconcileTimers()
         }
     }
@@ -717,8 +802,10 @@ extension OasisDesktopPetPanel {
         }
         if step.caughtTreat {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 20.0, count: 5, prism: true, now: now)
-            showInteractiveQuip(PetPhysicsQuips.treat(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
-            emitPetAction(["action": "poke", "combo": true, "streak": 3])
+            if !trickState.isActive(now: now) {
+                showInteractiveQuip(PetPhysicsQuips.treat(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
+            }
+            emitPetAction(["action": "poke", "combo": true, "streak": 3, "chimeOnly": true])
         }
         if step.emitTrail {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 44.0, count: 1, prism: false, now: now)
@@ -726,7 +813,7 @@ extension OasisDesktopPetPanel {
         if step.caughtCursor {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 7, prism: true, now: now)
             showInteractiveQuip(PetPhysicsQuips.chaseCatch(state.character, zh: state.isChinese), duration: 2.6, mood: "happy")
-            emitPetAction(["action": "poke", "combo": true, "streak": 6])
+            emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"])
         }
         if step.chaseEnded {
             setPanelIgnoresMouseEvents(false)
@@ -737,31 +824,66 @@ extension OasisDesktopPetPanel {
         }
     }
 
-    func handleQuickPlay(_ actionId: String) {
+    private func scheduleNonMutatingMorph(picks: [String], stepMs: Int = 480) {
+        let epoch = morphShowEpoch
+        for (idx, st) in picks.enumerated() {
+            let w = DispatchWorkItem { [weak self] in
+                guard let self, self.morphShowEpoch == epoch, self.state.effectiveVisible else { return }
+                self.morphOverrideStyle = st
+                self.fxState.spawnImpactBurst(character: self.state.character, originX: 32.0, originY: 30.0, count: 3, prism: true, now: CFAbsoluteTimeGetCurrent())
+                self.renderCurrentFrame()
+                self.reconcileTimers()
+            }
+            morphShowItems.append(w)
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(idx * stepMs), execute: w)
+        }
+        let restore = DispatchWorkItem { [weak self] in
+            guard let self, self.morphShowEpoch == epoch, self.state.effectiveVisible else { return }
+            self.morphOverrideStyle = nil
+            self.renderCurrentFrame()
+            self.reconcileTimers()
+        }
+        morphShowItems.append(restore)
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(picks.count * stepMs + 220), execute: restore)
+    }
+
+    func handleQuickPlay(_ actionId: String, customQuip: String? = nil, durationSec: Double? = nil) {
         guard state.effectiveVisible else { return }
         let now = CFAbsoluteTimeGetCurrent()
+        isAutoSleeping = false
+        idleAwakeSince = now
+        cancelSleepWorkItem()
         cancelMorphShowItems()
         if actionId != "chase" && physicsState.isChasing {
             physicsState.cancelChase()
             setPanelIgnoresMouseEvents(false)
         }
+        let dur = durationSec ?? 2.6
         switch actionId {
         case "toss_treat":
             physicsState.triggerTossTreat(now: now)
+            if let q = customQuip, !q.isEmpty { showInteractiveQuip(q, duration: dur, mood: "happy") }
             renderCurrentFrame()
             reconcileTimers()
         case "spin_flourish":
             physicsState.triggerSpin(now: now)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 28.0, count: 5, prism: true, now: now)
-            showInteractiveQuip(PetPhysicsQuips.spin(state.character, zh: state.isChinese), duration: 2.2, mood: "happy")
-            emitPetAction(["action": "poke", "combo": false, "streak": 2])
+            showInteractiveQuip(customQuip ?? PetPhysicsQuips.spin(state.character, zh: state.isChinese), duration: durationSec ?? 2.2, mood: "happy")
+            emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true])
+            renderCurrentFrame()
+            reconcileTimers()
+        case "dance":
+            physicsState.triggerDance(now: now)
+            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 6, prism: true, now: now)
+            showInteractiveQuip(customQuip ?? PetTrickQuips.dance(state.character, zh: state.isChinese), duration: durationSec ?? 2.8, mood: "happy")
+            emitPetAction(["action": "poke", "combo": true, "streak": 4, "chimeOnly": true, "motif": "dance"])
             renderCurrentFrame()
             reconcileTimers()
         case "stroll":
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
                 physicsState.triggerStroll(origin: origin, size: size, now: now)
                 fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 42.0, count: 3, prism: false, now: now)
-                showInteractiveQuip(PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: 2.4, mood: "working")
+                showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4, mood: "working")
                 renderCurrentFrame()
                 reconcileTimers()
             }
@@ -770,38 +892,26 @@ extension OasisDesktopPetPanel {
                 setPanelIgnoresMouseEvents(true)
                 physicsState.triggerChase(origin: origin, size: size, now: now)
                 fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 28.0, count: 4, prism: true, now: now)
-                showInteractiveQuip(PetPhysicsQuips.chase(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
+                showInteractiveQuip(customQuip ?? PetPhysicsQuips.chase(state.character, zh: state.isChinese), duration: durationSec ?? 2.4, mood: "happy")
                 renderCurrentFrame()
                 reconcileTimers()
             }
         case "signature_trick":
-            switch state.character {
-            case "joi":
-                handleQuickPlay("hologram_morph")
-            case "tars":
-                physicsState.triggerSpin(now: now)
-                fxState.spawnImpactBurst(character: "tars", originX: 32.0, originY: 24.0, count: 6, prism: true, now: now)
-                showInteractiveQuip(PetPhysicsQuips.treat("tars", zh: state.isChinese), duration: 2.6, mood: "happy")
-                emitPetAction(["action": "poke", "combo": true, "streak": 6])
-                renderCurrentFrame(); reconcileTimers()
-            case "whale":
-                physicsState.triggerSpin(now: now)
-                physicsState.triggerTossTreat(now: now)
-                fxState.spawnImpactBurst(character: "whale", originX: 32.0, originY: 24.0, count: 7, prism: true, now: now)
-                showInteractiveQuip(PetPhysicsQuips.treat("whale", zh: state.isChinese), duration: 2.6, mood: "happy")
-                emitPetAction(["action": "poke", "combo": true, "streak": 6])
-                renderCurrentFrame(); reconcileTimers()
-            case "rocky":
-                physicsState.triggerSpin(now: now)
-                fxState.spawnImpactBurst(character: "rocky", originX: 32.0, originY: 24.0, count: 6, prism: true, now: now)
-                showInteractiveQuip(PetQuipBook.comboQuip(character: "rocky", isChinese: state.isChinese), duration: 2.6, mood: "happy")
-                emitPetAction(["action": "poke", "combo": true, "streak": 6])
-                renderCurrentFrame(); reconcileTimers()
-            default:
-                physicsState.triggerTossTreat(now: now)
-                fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 5, prism: true, now: now)
-                renderCurrentFrame(); reconcileTimers()
+            let launch = trickState.startSignatureTrick(character: state.character, now: now, zh: state.isChinese)
+            if launch.triggerSpin { physicsState.triggerSpin(now: now) }
+            if launch.triggerTreat { physicsState.triggerTossTreat(now: now) }
+            if let cameo = launch.cameoPose { fxState.setCameo(pose: cameo, now: now, duration: launch.cameoDuration) }
+            if launch.runJoiRunway {
+                let curated = ["cyber", "noir", "sync", "domestic"].shuffled().prefix(1)
+                scheduleNonMutatingMorph(picks: ["rain"] + Array(curated), stepMs: 880)
             }
+            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 24.0, count: 6, prism: true, now: now)
+            showInteractiveQuip(customQuip ?? launch.quip, duration: max(dur, state.character == "rocky" ? 3.4 : 2.6), mood: state.character == "rocky" ? "waiting" : "happy")
+            var act: [String: Any] = ["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"]
+            if let hp = launch.humorPct { act["humorPct"] = hp }
+            emitPetAction(act)
+            renderCurrentFrame()
+            reconcileTimers()
         case "hologram_morph":
             let pool: [String] = {
                 switch state.character {
@@ -813,33 +923,12 @@ extension OasisDesktopPetPanel {
                 }
             }()
             guard !pool.isEmpty else { handleQuickPlay("spin_flourish"); return }
-            let epoch = morphShowEpoch
-            let origStyle = state.style
-            let picks = Array(pool.shuffled().prefix(3))
-            for (idx, st) in picks.enumerated() {
-                let w = DispatchWorkItem { [weak self] in
-                    guard let self, self.morphShowEpoch == epoch, self.state.effectiveVisible else { return }
-                    self.state.style = st
-                    self.fxState.spawnImpactBurst(character: self.state.character, originX: 32.0, originY: 30.0, count: 3, prism: true, now: CFAbsoluteTimeGetCurrent())
-                    self.renderCurrentFrame()
-                    self.reconcileTimers()
-                }
-                morphShowItems.append(w)
-                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(idx * 480), execute: w)
-            }
-            let restore = DispatchWorkItem { [weak self] in
-                guard let self, self.morphShowEpoch == epoch, self.state.effectiveVisible else { return }
-                self.state.style = origStyle
-                self.renderCurrentFrame()
-                self.reconcileTimers()
-            }
-            morphShowItems.append(restore)
-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(picks.count * 480 + 180), execute: restore)
-            emitPetAction(["action": "poke", "combo": true, "streak": 6])
+            scheduleNonMutatingMorph(picks: Array(pool.shuffled().prefix(3)), stepMs: 480)
+            emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"])
         case "amaze_chord":
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 6, prism: true, now: now)
-            showInteractiveQuip(PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese), duration: 2.6, mood: "happy")
-            emitPetAction(["action": "poke", "combo": true, "streak": 10])
+            showInteractiveQuip(customQuip ?? PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese), duration: dur, mood: "happy")
+            emitPetAction(["action": "poke", "combo": true, "streak": 10, "chimeOnly": true, "motif": "bump"])
             renderCurrentFrame()
             reconcileTimers()
         default:
@@ -849,6 +938,7 @@ extension OasisDesktopPetPanel {
 
     func handleDragStarted(pointer: CGPoint) {
         cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
         isDraggingPanel = true
         beginPhysicsDrag(pointer: pointer)
     }

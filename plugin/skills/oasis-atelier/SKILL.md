@@ -35,7 +35,7 @@ Oasis includes six multi-pose desktop companions — **Maltese** (`pup`, 线条�
 
 - Run `agy-oasis pet status` to inspect current companion settings.
 - Run `agy-oasis pet on [pup|golden|whale|rocky|joi|tars]` or `agy-oasis pet off` to toggle the floating desktop companion.
-- Run `agy-oasis pet character <id>`, `agy-oasis pet style <id>`, `agy-oasis pet size <sm|md|lg>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, `agy-oasis pet stroll|chase|trick`, or `agy-oasis pet say "<text>"` to configure or play live.
+- Run `agy-oasis pet character <id>`, `agy-oasis pet style <id>`, `agy-oasis pet size <sm|md|lg|xl>`, `agy-oasis pet anchor <bottomRight|bottomLeft|topRight>`, `agy-oasis pet stroll|chase|trick|dance`, `agy-oasis pet --market [--price-only]` (opt-in ambient market ticker inside the companion's glass pill, default off), or `agy-oasis pet say "<text>"` to configure or play live. Full-body companions (`joi`, `whale`) automatically receive optical Retina height scaling so details stay crisp.
 - Configure everything visually inside **Modes → Desktop Robot & Companions**, including one-click **Sync to Composer Stage**.
 
 ## Themes

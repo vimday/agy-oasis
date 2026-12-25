@@ -107,6 +107,13 @@ export interface SpreadsheetPreviewResult {
   error?: string;
 }
 
+export interface StudioPetEventPayload {
+  kind: 'poke' | 'speech' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance';
+  quip?: string;
+  durationMs?: number;
+  humorPct?: number;
+}
+
 export interface StudioTransport {
   /** A shared host queue projects pending stage edits and rollback into external snapshots. */
   readonly hostManagedStageWrites?: boolean;
@@ -199,6 +206,7 @@ export interface StudioTransport {
   checkUpdate(opts?: { channel?: 'stable' | 'beta'; force?: boolean }): Promise<StudioVersionInfo>;
   applyUpdate?(opts?: { version?: string }): Promise<{ ok: boolean; status?: string; targetVersion?: string; message?: string; error?: string }>;
   relaunch(): Promise<{ ok: boolean; scheduled?: boolean; reason?: string }>;
+  sendPetEvent?(payload: StudioPetEventPayload): Promise<{ ok: boolean; handled?: boolean; kind?: string; quip?: string; error?: string }>;
   callRpc<T = unknown>(method: string, params?: Record<string, unknown>): Promise<{ ok: boolean; data?: T; error?: { message?: string } }>;
   openFullOasis(section?: string): Promise<{ ok: boolean; data?: { ok?: boolean; opened?: boolean; targetId?: string | null; reason?: string } }>;
   compact(conversationId?: string): Promise<unknown>;

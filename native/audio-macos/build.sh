@@ -10,6 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
 PET_MODEL_SRC="${SCRIPT_DIR}/OasisDesktopPetModel.swift"
 PET_PHYSICS_SRC="${SCRIPT_DIR}/OasisDesktopPetPhysics.swift"
+PET_TRICKS_SRC="${SCRIPT_DIR}/OasisDesktopPetTricks.swift"
 PET_FX_SRC="${SCRIPT_DIR}/OasisDesktopPetFX.swift"
 PET_SRC="${SCRIPT_DIR}/OasisDesktopPet.swift"
 PET_LAYOUT_SRC="${SCRIPT_DIR}/OasisDesktopPetLayout.swift"
@@ -38,6 +39,7 @@ build_one() {
     "${SRC}" \
     "${PET_MODEL_SRC}" \
     "${PET_PHYSICS_SRC}" \
+    "${PET_TRICKS_SRC}" \
     "${PET_FX_SRC}" \
     "${PET_SRC}" \
     "${PET_LAYOUT_SRC}" \
@@ -91,7 +93,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.0.0"
+assert probe["version"] == "2.0.1"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
 assert isinstance(probe["activeDisplayCount"], int) and probe["activeDisplayCount"] >= 1
@@ -106,15 +108,25 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
         stderr=subprocess.PIPE,
     )
 
+    emitted_events = []
+
     def send_cmd(obj):
         proc.stdin.write((json.dumps(obj) + "\n").encode("utf-8"))
         proc.stdin.flush()
-        line = proc.stdout.readline().decode("utf-8")
-        assert line, "companion exited unexpectedly"
-        return json.loads(line)
+        target_id = obj.get("id")
+        while True:
+            line = proc.stdout.readline().decode("utf-8")
+            assert line, "companion exited unexpectedly"
+            msg = json.loads(line)
+            if "event" in msg and "id" not in msg:
+                emitted_events.append(msg)
+                continue
+            if target_id is None or msg.get("id") == target_id:
+                return msg
+            emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.0.0"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.0.1"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"
@@ -187,6 +199,66 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
 
     r_relay_huge = send_cmd({"id": "relay-huge-3c", "cmd": "relay", "visible": False, "ctxPct": 1e30})
     assert r_relay_huge == {"cmd": "relay", "id": "relay-huge-3c", "ok": True, "visible": False}, r_relay_huge
+
+    # Verify all 6 companions + bondLevel + humorPct + all play event kinds cleanly handle hidden state
+    for idx, ch in enumerate(["pup", "golden", "whale", "rocky", "joi", "tars"]):
+        r_ch = send_cmd({
+            "id": f"pet-char-{idx}",
+            "cmd": "pet.update",
+            "visible": False,
+            "character": ch,
+            "style": "auto",
+            "bondLevel": (idx % 5) + 1,
+            "humorPct": 90 if ch == "tars" else 75,
+            "mood": "idle",
+        })
+        assert r_ch == {"cmd": "pet.update", "id": f"pet-char-{idx}", "ok": True, "visible": False}, r_ch
+
+    for ev_kind in ["poke", "speech", "tool", "waiting", "error", "done", "treat", "spin", "stroll", "chase", "trick", "dance"]:
+        r_ev = send_cmd({
+            "id": f"pet-ev-{ev_kind}",
+            "cmd": "pet.event",
+            "kind": ev_kind,
+            "quip": f"Smoke {ev_kind}",
+            "durationMs": 1200,
+        })
+        assert r_ev == {"cmd": "pet.event", "handled": False, "id": f"pet-ev-{ev_kind}", "ok": True}, r_ev
+
+    # Opt-in live GUI panel smoke test (AGY_OASIS_PET_GUI_SMOKE=1) on interactive macOS desktop
+    if os.environ.get("AGY_OASIS_PET_GUI_SMOKE") == "1":
+        for ch in ["pup", "golden", "whale", "rocky", "joi", "tars"]:
+            r_vis = send_cmd({
+                "id": f"gui-vis-{ch}",
+                "cmd": "pet.update",
+                "visible": True,
+                "mirrored": False,
+                "autoHideOnMirror": False,
+                "character": ch,
+                "style": "auto",
+                "size": "xl" if ch in ("joi", "whale") else "md",
+                "anchor": "bottomRight",
+                "mood": "idle",
+                "bondLevel": 3,
+                "humorPct": 75,
+                "showMarketTicker": ch == "whale" or ch == "tars",
+                "marketPriceOnly": ch == "tars",
+                "marketItems": [
+                    {"symbol": "SSE", "label": "上证", "price": "3,604", "barePrice": "3,604", "delta": "+0.42%", "dir": "up"},
+                    {"symbol": "BTC", "label": "BTC", "price": "$97.4k", "barePrice": "97.4k", "delta": "-0.85%", "dir": "down"},
+                ],
+                "locale": "zh-CN",
+            })
+            assert r_vis["ok"] is True and r_vis["visible"] is True, r_vis
+            for play_kind in ["trick", "dance", "spin"]:
+                r_pl = send_cmd({"id": f"gui-{ch}-{play_kind}", "cmd": "pet.event", "kind": play_kind, "durationMs": 800})
+                assert r_pl["ok"] is True and r_pl["handled"] is True, r_pl
+            time.sleep(0.08)
+        r_gui_hide = send_cmd({"id": "gui-hide-end", "cmd": "pet.hide"})
+        assert r_gui_hide == {"cmd": "pet.hide", "id": "gui-hide-end", "ok": True, "visible": False}, r_gui_hide
+        # Verify emitted pet.action events carry chimeOnly=True & trick/dance motifs
+        assert any(e.get("event") == "pet.action" and e.get("motif") == "trick" and e.get("chimeOnly") is True for e in emitted_events), emitted_events
+        assert any(e.get("event") == "pet.action" and e.get("motif") == "dance" and e.get("chimeOnly") is True for e in emitted_events), emitted_events
+        assert any(e.get("event") == "pet.action" and isinstance(e.get("humorPct"), int) for e in emitted_events), emitted_events
 
     r_pet_hide = send_cmd({"id": "pet-hide-4", "cmd": "pet.hide"})
     assert r_pet_hide == {"cmd": "pet.hide", "id": "pet-hide-4", "ok": True, "visible": False}, r_pet_hide

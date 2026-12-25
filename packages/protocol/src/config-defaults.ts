@@ -229,6 +229,8 @@ function createBaseOasisConfig(): OasisConfig {
       autoHideOnMirror: true,
       showSpeechBubble: true,
       clickSound: true,
+      showMarketTicker: false,
+      marketPriceOnly: false,
     },
     enabledPackIds: {},
   };

@@ -1,0 +1,176 @@
+import type { DesktopPetStyleId, VectorCompanionId } from '@agy-oasis/sensory-engine';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import type { DesktopPetBondState } from '../types.js';
+import { playSignatureSound, sendNativePetPlay } from './pet-card-helpers.js';
+import { pickStudioQuip } from './pet-quips-studio.js';
+
+export type StudioPetTrickKind =
+  | 'none'
+  | 'tars-dial'
+  | 'rocky-challenge'
+  | 'rocky-bump'
+  | 'whale-feast'
+  | 'joi-rain'
+  | 'pup-fetch'
+  | 'golden-catch'
+  | 'dance';
+
+const TARS_HUMOR_STEPS = [0, 60, 75, 90, 100] as const;
+const BOND_LEVELS = [0, 12, 30, 60, 100] as const;
+
+const TARS_QUIPS: Readonly<Record<number, readonly [string, string]>> = {
+  0: ['Humor 0%: Absolute honesty.', '幽默度 0%：绝对诚实模式。'],
+  60: ['Humor 60%: Knock knock, Cooper.', '幽默度 60%：敲敲，库珀。'],
+  75: ['Humor 75%: Cue light ready ◈', '幽默度 75%：我有笑话提示灯 ◈'],
+  90: ['Humor 90%: Gravity is optional ◈', '幽默度 90%：引力只是建议 ◈'],
+  100: ['Humor 100%! Pinwheel engaged! ◈', '幽默度 100%！永恒号风车起飞！◈'],
+};
+
+export function tarsHumorQuip(pct: number, isZh: boolean): string {
+  return (TARS_QUIPS[pct] ?? TARS_QUIPS[100]!)[isZh ? 1 : 0];
+}
+
+export function resolveBondLevel(xp: number): number {
+  let lv = 1;
+  for (let i = 1; i < BOND_LEVELS.length; i += 1) if (xp >= BOND_LEVELS[i]!) lv = i + 1;
+  return lv;
+}
+
+export function usePetSignatureTricks(opts: {
+  character: VectorCompanionId;
+  isZh: boolean;
+  nativeLive: boolean;
+  canChime: boolean;
+  volume: number;
+  serverBond?: DesktopPetBondState;
+  setQuipText: (text: string) => void;
+  showCameo: (style: DesktopPetStyleId, durationMs?: number) => void;
+  spawnBurst: (count: number, charId: VectorCompanionId, prism?: boolean) => void;
+  triggerSpin: () => void;
+  triggerTreat: () => void;
+  clearPokeTimers: () => void;
+}) {
+  const {
+    character, isZh, nativeLive, canChime, volume, serverBond,
+    setQuipText, showCameo, spawnBurst, triggerSpin, triggerTreat, clearPokeTimers,
+  } = opts;
+  const [activeTrick, setActiveTrick] = useState<StudioPetTrickKind>('none');
+  const [tarsHumorPct, setTarsHumorPct] = useState<number>(() => serverBond?.humorPct ?? 75);
+  const [localXpMap, setLocalXpMap] = useState<Partial<Record<VectorCompanionId, number>>>({});
+  const trickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const joiStepRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pupCountRef = useRef(0);
+  const whaleCountRef = useRef(0);
+
+  const clearTimers = useCallback(() => {
+    if (trickTimerRef.current) { clearTimeout(trickTimerRef.current); trickTimerRef.current = null; }
+    if (joiStepRef.current) { clearTimeout(joiStepRef.current); joiStepRef.current = null; }
+  }, []);
+
+  useEffect(() => () => clearTimers(), [clearTimers]);
+  useEffect(() => { clearTimers(); setActiveTrick('none'); }, [character, clearTimers]);
+  useEffect(() => {
+    if (typeof serverBond?.humorPct === 'number') setTarsHumorPct(serverBond.humorPct);
+  }, [serverBond?.humorPct]);
+
+  const addLocalXp = useCallback((delta: number) => {
+    setLocalXpMap((prev) => ({ ...prev, [character]: (prev[character] ?? 0) + delta }));
+  }, [character]);
+
+  const setTimedTrick = useCallback((kind: StudioPetTrickKind, ms: number) => {
+    clearTimers();
+    setActiveTrick(kind);
+    trickTimerRef.current = setTimeout(() => { trickTimerRef.current = null; setActiveTrick('none'); }, ms);
+    (trickTimerRef.current as unknown as { unref?: () => void }).unref?.();
+  }, [clearTimers]);
+
+  const triggerSignatureTrick = useCallback(() => {
+    clearPokeTimers();
+    addLocalXp(5);
+    let burst = 5, prism = true, soundKind: 'trick' | 'dance' = 'trick';
+    let payload: { humorPct?: number } | undefined;
+    if (character === 'tars') {
+      const idx = TARS_HUMOR_STEPS.indexOf(tarsHumorPct as (typeof TARS_HUMOR_STEPS)[number]);
+      const nextPct = TARS_HUMOR_STEPS[((idx >= 0 ? idx : 2) + 1) % TARS_HUMOR_STEPS.length]!;
+      setTarsHumorPct(nextPct);
+      setTimedTrick('tars-dial', 2200);
+      setQuipText(tarsHumorQuip(nextPct, isZh));
+      if (nextPct === 100) { triggerSpin(); showCameo('endurance', 1500); soundKind = 'dance'; }
+      burst = nextPct === 100 ? 6 : 3; prism = nextPct >= 90; payload = { humorPct: nextPct };
+    } else if (character === 'rocky') {
+      setTimedTrick('rocky-challenge', 3500);
+      setQuipText(isZh ? '碰个拳！快点我！👊' : 'Fist my bump! Tap me! 👊');
+      burst = 4; prism = false;
+    } else if (character === 'whale') {
+      whaleCountRef.current += 1;
+      setTimedTrick('whale-feast', 2400); triggerTreat();
+      showCameo(whaleCountRef.current % 2 === 0 ? 'r1' : 'plush', 1650);
+      setQuipText(isZh ? '泡泡喷泉！开吃热腾腾白米饭！🫧🍚' : 'Bubble fountain & steaming rice! 🫧🍚');
+      burst = 6;
+    } else if (character === 'joi') {
+      setTimedTrick('joi-rain', 2400); showCameo('rain', 1050);
+      const curated: readonly DesktopPetStyleId[] = ['cyber', 'noir', 'sync', 'domestic'];
+      const pick = curated[Math.floor(Math.random() * curated.length)]!;
+      joiStepRef.current = setTimeout(() => { joiStepRef.current = null; showCameo(pick, 1250); }, 1050);
+      (joiStepRef.current as unknown as { unref?: () => void }).unref?.();
+      setQuipText(isZh ? '霓虹雨幕亮起——为你换装 ✦' : 'Neon rain curtain—runway sync ✦');
+      burst = 6;
+    } else if (character === 'golden') {
+      setTimedTrick('golden-catch', 2100); triggerTreat(); showCameo('duo', 1800);
+      setQuipText(isZh ? '稳稳接住网球！双狗贴贴！🎾★' : 'Tennis catch! Besties huddle! 🎾★');
+      burst = 6;
+    } else {
+      pupCountRef.current += 1;
+      const duo = pupCountRef.current % 3 === 0;
+      setTimedTrick('pup-fetch', 1950); triggerTreat();
+      if (duo) showCameo('duo', 1600);
+      setQuipText(duo
+        ? (isZh ? '叼回骨头啦！和小金毛贴贴！🦴♥' : 'Bone fetched! Besties cameo! 🦴♥')
+        : (isZh ? '咻——叼住小骨头冲刺回来！🦴♥' : 'Zoomie biscuit fetch! Got it! 🦴♥'));
+    }
+    spawnBurst(burst, character, prism);
+    if (canChime) playSignatureSound(character, soundKind, volume);
+    sendNativePetPlay(nativeLive, 'trick', payload);
+  }, [
+    addLocalXp, canChime, character, clearPokeTimers, isZh, nativeLive,
+    setQuipText, setTimedTrick, showCameo, spawnBurst, tarsHumorPct, triggerSpin, triggerTreat, volume,
+  ]);
+
+  const catchRockyBump = useCallback((): boolean => {
+    if (character !== 'rocky' || activeTrick !== 'rocky-challenge') return false;
+    clearPokeTimers();
+    addLocalXp(6);
+    setTimedTrick('rocky-bump', 1200);
+    showCameo('xenonite', 1500);
+    setQuipText(isZh ? '超绝碰拳！太棒了！♬👊' : 'Fist my bump! AMAZE! ♬👊');
+    spawnBurst(8, 'rocky', true);
+    if (canChime) playSignatureSound('rocky', 'bump', volume);
+    sendNativePetPlay(nativeLive, 'poke', { quip: isZh ? '超绝碰拳！太棒了！♬👊' : 'Fist my bump! AMAZE! ♬👊' });
+    return true;
+  }, [activeTrick, addLocalXp, canChime, character, clearPokeTimers, isZh, nativeLive, setQuipText, setTimedTrick, showCameo, spawnBurst, volume]);
+
+  const triggerDance = useCallback(() => {
+    clearPokeTimers();
+    addLocalXp(5);
+    setTimedTrick('dance', 1750);
+    setQuipText(pickStudioQuip(character, 'dance', isZh));
+    spawnBurst(6, character, true);
+    if (canChime) playSignatureSound(character, 'dance', volume);
+    sendNativePetPlay(nativeLive, 'dance');
+  }, [addLocalXp, canChime, character, clearPokeTimers, isZh, nativeLive, setQuipText, setTimedTrick, spawnBurst, volume]);
+
+  const serverXp = serverBond?.byCharacter?.[character]?.xp ?? 0;
+  const totalXp = Math.max(serverXp, localXpMap[character] ?? 0);
+  const bondLevel = Math.max(serverBond?.byCharacter?.[character]?.level ?? 1, resolveBondLevel(totalXp));
+
+  return {
+    activeTrick,
+    tarsHumorPct,
+    bondLevel,
+    isRockyChallenge: character === 'rocky' && activeTrick === 'rocky-challenge',
+    triggerSignatureTrick,
+    catchRockyBump,
+    triggerDance,
+    recordPokeXp: (delta = 2) => addLocalXp(delta),
+  };
+}

@@ -10,9 +10,8 @@ export function usePetSurpriseMontage(opts: {
   currentStyle: DesktopPetStyleId;
   onCommitStyle: (style: DesktopPetStyleId) => void;
   onPlayChime?: (combo: boolean) => void;
-  onRockyPlay?: () => void;
 }) {
-  const { character, currentStyle, onCommitStyle, onPlayChime, onRockyPlay } = opts;
+  const { character, currentStyle, onCommitStyle, onPlayChime } = opts;
   const [montageStyle, setMontageStyle] = useState<DesktopPetStyleId | null>(null);
   const [rolling, setRolling] = useState(false);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -28,10 +27,7 @@ export function usePetSurpriseMontage(opts: {
 
   const triggerSurprise = useCallback(() => {
     const all = getStyleIdsForCompanion(character).filter((s) => s !== 'auto');
-    if (all.length === 0) {
-      onRockyPlay?.();
-      return;
-    }
+    if (all.length === 0) return;
     cancelMontage();
     const candidates = all.filter((s) => s !== currentStyle);
     const pool = candidates.length > 0 ? candidates : all;
@@ -57,7 +53,7 @@ export function usePetSurpriseMontage(opts: {
       onPlayChime?.(true);
       onCommitStyle(target);
     }, stepMs * 2);
-  }, [character, currentStyle, cancelMontage, onCommitStyle, onPlayChime, onRockyPlay]);
+  }, [character, currentStyle, cancelMontage, onCommitStyle, onPlayChime]);
 
   return { montageStyle, rolling, triggerSurprise, cancelMontage };
 }

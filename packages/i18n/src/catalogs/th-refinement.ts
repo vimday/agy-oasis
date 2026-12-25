@@ -321,6 +321,7 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'L',
+  'oasis.pet.sizeXl': 'XL',
   'oasis.pet.anchor': 'ตำแหน่ง',
   'oasis.pet.anchorBR': 'ล่างขวา',
   'oasis.pet.anchorBL': 'ล่างซ้าย',
@@ -328,5 +329,7 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': 'ลอยทับหน้าต่างเสมอ',
   'oasis.pet.speechBubble': 'ข้อความสถานะ',
   'oasis.pet.clickSound': 'เสียงคลิก',
+  'oasis.pet.marketTicker': 'แถบราคา',
+  'oasis.pet.marketPriceOnly': 'เฉพาะราคา',
   'oasis.pet.macOnlyHint': 'หน้าต่างลอยรองรับเฉพาะ macOS ส่วนเวทีแชตใช้งานได้ทุกแพลตฟอร์ม',
 });

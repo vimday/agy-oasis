@@ -103,8 +103,9 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   });
 
   registerTypedRpc(registry, 'telemetry.getMarket', async ({ forceRefresh }) => {
-    const t = deps.settings.getConfig().telemetry;
-    if (!t.enabled || !t.marketTickerEnabled || !deps.marketBridge) return { updatedAt: 0, items: [] };
+    const cfg = deps.settings.getConfig();
+    const needMarket = (cfg.telemetry.enabled && cfg.telemetry.marketTickerEnabled) || cfg.desktopPet.showMarketTicker;
+    if (!needMarket || !deps.marketBridge) return { updatedAt: 0, items: [] };
     const snap = forceRefresh ? await deps.marketBridge.refreshIfNeeded(true) : deps.marketBridge.getLatest();
     if (forceRefresh) {
       deps.onStateChanged();

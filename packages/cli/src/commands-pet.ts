@@ -71,7 +71,7 @@ const emitError = (io: CliIo, flags: Set<string>, message: string): number => {
 
 async function dispatchLivePetEvent(
   env: NodeJS.ProcessEnv,
-  body: { kind: 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat'; quip?: string; durationMs?: number },
+  body: { kind: 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance'; quip?: string; durationMs?: number },
 ): Promise<{ ok: boolean; handled?: boolean; error?: string }> {
   const live = readLiveServerInfo(env);
   if (!live) return { ok: false, error: 'Oasis Sidecar is not running. Start Antigravity first.' };
@@ -100,25 +100,42 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
   const { target, extra } = parsed;
   let { size, style, anchor } = parsed;
   const inApp = flags.has('--in-app');
-  const hasMutationFlag = Boolean(size || style || anchor || inApp);
+  const marketOn = flags.has('--market');
+  const marketOff = flags.has('--no-market');
+  const priceOnlyOn = flags.has('--price-only');
+  const priceOnlyOff = flags.has('--no-price-only');
+  if (marketOn && marketOff) return emitError(io, flags, 'Cannot combine --market with --no-market.');
+  if (priceOnlyOn && priceOnlyOff) return emitError(io, flags, 'Cannot combine --price-only with --no-price-only.');
+  const hasMutationFlag = Boolean(size || style || anchor || inApp || marketOn || marketOff || priceOnlyOn || priceOnlyOff);
   const isMac = process.platform === 'darwin';
 
   if (target === 'status' && (hasMutationFlag || extra.length > 0)) {
     return emitError(io, flags, 'Cannot combine "status" with extra arguments or mutation flags.');
   }
 
-  if (target === 'say' || target === 'poke' || target === 'stroll' || target === 'chase' || target === 'trick') {
-    if (hasMutationFlag) return emitError(io, flags, `Cannot combine "${target}" with --size, --anchor, or --in-app.`);
+  const livePlayActions = new Set(['say', 'poke', 'stroll', 'chase', 'trick', 'dance', 'spin', 'treat']);
+  if (target && livePlayActions.has(target)) {
+    if (hasMutationFlag) return emitError(io, flags, `Cannot combine "${target}" with --style, --size, --anchor, or --in-app.`);
     const quip = extra.join(' ').replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64);
     if (target === 'say' && !quip) return emitError(io, flags, 'Pass a message to display, e.g. agy-oasis pet say "Amaze!"');
     if (target !== 'say' && extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
-    const kind = target === 'say' ? 'speech' : target;
+    const kind = (target === 'say' ? 'speech' : target) as 'speech' | 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance';
     const sent = await dispatchLivePetEvent(env, { kind, ...(quip ? { quip } : {}) });
     if (!sent.ok) return emitError(io, flags, sent.error || 'Failed to send desktop pet event.');
     if (flags.has('--json')) {
       io.stdout(JSON.stringify({ ok: true, kind: target, handled: sent.handled, ...(quip ? { quip } : {}) }) + '\n');
     } else {
-      io.stdout(formatLine(target === 'poke' ? 'Poked Oasis desktop pet!' : `Oasis desktop pet says: "${quip}"`, io, width));
+      const actionLabels: Record<string, string> = {
+        say: `Oasis desktop pet says: "${quip}"`,
+        poke: 'Poked Oasis desktop pet!',
+        stroll: 'Oasis desktop pet started strolling!',
+        chase: 'Oasis desktop pet is chasing your cursor!',
+        trick: 'Triggered Oasis desktop pet signature trick!',
+        dance: 'Oasis desktop pet started a celebration dance!',
+        spin: 'Oasis desktop pet did a happy spin!',
+        treat: 'Tossed a treat to Oasis desktop pet!',
+      };
+      io.stdout(formatLine(actionLabels[target] ?? `Triggered Oasis desktop pet (${target})!`, io, width));
     }
     return 0;
   }
@@ -141,16 +158,17 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       } else if (io.terminal?.isTTY) {
         const lines = [
           `Companion    ${pet.character}`,
-          ...(pet.character !== 'rocky' || pet.style !== 'auto' ? [`Style        ${pet.style}`] : []),
+          `Style        ${pet.style}`,
           `Floating     ${pet.enabled ? 'On' : 'Off'}${isMac ? '' : ' (macOS only)'}`,
           `Size         ${pet.size}`,
           `Anchor       ${pet.anchor}`,
+          `Market       ${pet.showMarketTicker ? (pet.marketPriceOnly ? 'On (Price only)' : 'On') : 'Off'}`,
           `Composer     ${inAppActive ? `Active (vector:${pet.character})` : cfg.sensory.activeEntityPackId ?? cfg.sensory.entityMode}`,
         ];
         io.stdout(fitHelp(lines.join('\n'), width) + '\n');
       } else {
         io.stdout(
-          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} inApp=${inAppActive}\n`,
+          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} showMarketTicker=${pet.showMarketTicker} marketPriceOnly=${pet.marketPriceOnly} inApp=${inAppActive}\n`,
         );
       }
       return 0;
@@ -196,7 +214,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
       if (extra.length > 0) return emitError(io, flags, `Unexpected argument: ${extra[0]}`);
       const charParsed = DesktopPetCharacterSchema.safeParse(target);
       if (!charParsed.success) {
-        return emitError(io, flags, `Invalid pet option "${target}". Use: status | on | off | character | size | anchor | say | poke | ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
+        return emitError(io, flags, `Invalid pet option "${target}". Use: status | on | off | character | style | size | anchor | say | poke | stroll | chase | trick | dance | spin | treat | ${DESKTOP_PET_CHARACTERS.join(' | ')}`);
       }
       chosenChar = charParsed.data;
       desktopPetPatch.character = charParsed.data;
@@ -204,6 +222,10 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
 
     if (size) desktopPetPatch.size = size;
     if (style) desktopPetPatch.style = style;
+    if (marketOn) desktopPetPatch.showMarketTicker = true;
+    if (marketOff) desktopPetPatch.showMarketTicker = false;
+    if (priceOnlyOn) desktopPetPatch.marketPriceOnly = true;
+    if (priceOnlyOff) desktopPetPatch.marketPriceOnly = false;
     if (anchor) {
       desktopPetPatch.anchor = anchor as DesktopPetAnchor;
       desktopPetPatch.x = null;

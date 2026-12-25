@@ -164,15 +164,32 @@ final class PetCanvasView: NSView {
         }
         if event.clickCount >= 3 {
             controller?.cancelSingleClickWorkItem()
+            controller?.cancelDoubleClickWorkItem()
             controller?.handleQuickPlay("signature_trick")
         } else if event.clickCount == 2 {
-            controller?.handleDoubleClick()
+            controller?.cancelSingleClickWorkItem()
+            controller?.scheduleDoubleClick()
         } else if event.clickCount == 1 {
+            if controller?.tryCatchRockyBumpNow() == true { return }
             let local = convert(event.locationInWindow, from: nil)
             let r = metrics.characterRect
-            let headTap = r.height > 0 && local.y >= r.minY + r.height * 0.62
-            controller?.scheduleSingleClick(isHeadZone: headTap)
+            let zone: String
+            if r.height > 0 && local.y >= r.minY + r.height * 0.59 {
+                zone = "head"
+            } else if r.height > 0 && local.y <= r.minY + r.height * 0.44 {
+                zone = "belly"
+            } else {
+                zone = "body"
+            }
+            controller?.scheduleSingleClick(zone: zone)
         }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard event.momentumPhase == [] else { return }
+        let dy = Double(event.scrollingDeltaY)
+        guard abs(dy) >= 2.0 else { return }
+        controller?.handleScrollWheel(deltaY: dy)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -205,10 +222,10 @@ final class PetCanvasView: NSView {
             // 1. Character artwork inside characterRect on 64x64 grid
             PetVectorRenderer.drawCharacter(in: ctx, rect: metrics.characterRect, snap: snap, isDark: isDark)
 
-            // 2. Floating micro-pill (speech/quip burst OR live hover telemetry)
-            let pillSpec = resolvePillContent(snap: snap)
+            // 2. Floating micro-pill (speech > hover telemetry > ambient market ticker)
+            let pillSpec = resolvePillContent(snap: snap, isDark: isDark)
             if let pill = pillSpec {
-                visiblePillRect = drawMicroPill(in: ctx, text: pill.text, isSpeech: pill.isSpeech, snap: snap, isDark: isDark)
+                visiblePillRect = drawMicroPill(in: ctx, pill: pill, snap: snap, isDark: isDark)
             } else {
                 visiblePillRect = nil
             }
@@ -220,55 +237,74 @@ final class PetCanvasView: NSView {
         }
     }
 
-    private func resolvePillContent(snap: PetRenderSnapshot) -> (text: String, isSpeech: Bool)? {
+    private func resolvePillContent(snap: PetRenderSnapshot, isDark: Bool) -> PetPillContent? {
         if let quip = snap.activeQuip, !quip.isEmpty, snap.state.showSpeechBubble {
-            return (quip, true)
+            return PetPillContent(kind: .speech, text: quip, marketText: nil, leadDir: "flat")
         }
-        guard snap.isHovered else { return nil }
-        var parts: [String] = []
-        if (snap.effectiveMood == "working" || snap.effectiveMood == "reading"),
-           let tool = snap.state.toolName, !tool.isEmpty {
-            parts.append(tool)
-        } else if snap.effectiveMood != snap.state.mood {
-            parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
-        } else if let label = snap.state.statusLabel, !label.isEmpty {
-            parts.append(label)
-        } else {
-            parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
+        if snap.isHovered {
+            var parts: [String] = []
+            if (snap.effectiveMood == "working" || snap.effectiveMood == "reading"),
+               let tool = snap.state.toolName, !tool.isEmpty {
+                parts.append(tool)
+            } else if snap.effectiveMood != snap.state.mood {
+                parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
+            } else if let label = snap.state.statusLabel, !label.isEmpty {
+                parts.append(label)
+            } else {
+                parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
+            }
+            if let tps = snap.state.tps, tps > 0.5 { parts.append("\(Int(tps.rounded())) t/s") }
+            if let pct = snap.state.ctxPct { parts.append("\(pct)%") }
+            if snap.state.character == "tars" { parts.append("H:\(snap.trick.humorPct)%") }
+            if snap.state.bondLevel > 1 { parts.append("♥ Lv.\(snap.state.bondLevel)") }
+            return PetPillContent(kind: .telemetry, text: parts.joined(separator: " · "), marketText: nil, leadDir: "flat")
         }
-        if let tps = snap.state.tps, tps > 0.5 {
-            parts.append("\(Int(tps.rounded())) t/s")
+        if snap.state.showMarketTicker && !snap.state.marketItems.isEmpty {
+            let fg = isDark
+                ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.93, alpha: 1.0)
+                : NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+            let font = NSFont.monospacedDigitSystemFont(ofSize: metrics.pillFontSize, weight: .medium)
+            let maxTextW = max(40.0, max(64.0, bounds.width - 8.0) - 32.0)
+            if let built = PetMarketPillLayout.buildMarketAttributedString(
+                items: snap.state.marketItems,
+                priceOnly: snap.state.marketPriceOnly,
+                size: snap.state.size,
+                isChinese: snap.state.isChinese,
+                isDark: isDark,
+                font: font,
+                fg: fg,
+                maxTextW: maxTextW
+            ) {
+                return PetPillContent(kind: .market, text: built.attr.string, marketText: built.attr, leadDir: built.leadDir)
+            }
         }
-        if let pct = snap.state.ctxPct {
-            parts.append("\(pct)%")
-        }
-        return (parts.joined(separator: " · "), false)
+        return nil
     }
 
     private func drawMicroPill(
-        in ctx: CGContext, text: String, isSpeech: Bool, snap: PetRenderSnapshot, isDark: Bool
+        in ctx: CGContext, pill: PetPillContent, snap: PetRenderSnapshot, isDark: Bool
     ) -> CGRect {
+        let isSpeech = pill.kind == .speech
+        let isMarket = pill.kind == .market
         let fg = isDark
             ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.93, alpha: 1.0)
             : NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
         let bg = isDark
-            ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: 0.93)
-            : NSColor(srgbRed: 0.98, green: 0.98, blue: 0.97, alpha: 0.96)
+            ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: isMarket ? 0.86 : 0.93)
+            : NSColor(srgbRed: 0.98, green: 0.98, blue: 0.97, alpha: isMarket ? 0.90 : 0.96)
         let border = isDark
-            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.16)
-            : NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: 0.13)
+            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: isMarket ? 0.13 : 0.16)
+            : NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: isMarket ? 0.10 : 0.13)
 
         let pStyle = NSMutableParagraphStyle()
         pStyle.lineBreakMode = isSpeech ? .byWordWrapping : .byTruncatingTail
         pStyle.alignment = .left
 
         let font = NSFont.monospacedDigitSystemFont(ofSize: metrics.pillFontSize, weight: .medium)
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: fg,
-            .paragraphStyle: pStyle,
-        ]
-        let attrText = NSAttributedString(string: text, attributes: attrs)
+        let attrText = pill.marketText ?? NSAttributedString(
+            string: pill.text,
+            attributes: [.font: font, .foregroundColor: fg, .paragraphStyle: pStyle]
+        )
         let singleLineH = ceil(font.ascender - font.descender + font.leading)
         let dotAreaW: CGFloat = 14.0
         let padH: CGFloat = 9.0
@@ -322,9 +358,19 @@ final class PetCanvasView: NSView {
             tail.fill()
         }
 
-        // Mood/character indicator dot
-        let dotCG = moodAccentCGColor(snap.effectiveMood, accentHex: snap.state.accentHex)
-        let dotColor = NSColor(cgColor: dotCG) ?? NSColor.systemTeal
+        // Mood/character or subtle market trend indicator dot
+        let dotColor: NSColor
+        if isMarket {
+            dotColor = PetMarketPillLayout.trendNSColor(
+                dir: pill.leadDir,
+                isChinese: snap.state.isChinese,
+                isDark: isDark,
+                alpha: snap.state.marketPriceOnly ? 0.78 : 0.92
+            )
+        } else {
+            let dotCG = moodAccentCGColor(snap.effectiveMood, accentHex: snap.state.accentHex)
+            dotColor = NSColor(cgColor: dotCG) ?? NSColor.systemTeal
+        }
         let dotY = pillRect.midY
         dotColor.withAlphaComponent(0.26).setFill()
         NSBezierPath(ovalIn: CGRect(x: pillRect.minX + 6.5, y: dotY - 4.5, width: 9.0, height: 9.0)).fill()
@@ -366,9 +412,13 @@ final class OasisDesktopPetPanel: NSObject {
     private var sleepWorkItem: DispatchWorkItem?
     private var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
+    private var doubleClickWorkItem: DispatchWorkItem?
     private var pokeFallbackWorkItem: DispatchWorkItem?
     var fxState = PetFXState()
     var physicsState = PetPhysicsState()
+    var trickState = PetTrickState()
+    var morphOverrideStyle: String? = nil
+    private var lastScrollAt: CFAbsoluteTime = 0
     var morphShowItems: [DispatchWorkItem] = []
     var idleAwakeSince: CFAbsoluteTime = 0
     var screenSleepObserver: NSObjectProtocol?
@@ -432,6 +482,8 @@ final class OasisDesktopPetPanel: NSObject {
             next.y = ov.y
             next.alwaysOnTop = ov.alwaysOnTop
             next.showSpeechBubble = ov.showSpeechBubble
+            next.showMarketTicker = ov.showMarketTicker
+            next.marketPriceOnly = ov.marketPriceOnly
         }
         latestParsedState = next
         needsDrain = true
@@ -514,10 +566,12 @@ final class OasisDesktopPetPanel: NSObject {
         cancelSleepWorkItem()
         cancelBubbleWorkItem()
         cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
         cancelPokeFallbackWorkItem()
         cancelMorphShowItems()
         fxState.reset()
         physicsState.reset()
+        trickState.clearActive()
         panel?.ignoresMouseEvents = false
         isHovered = false
         isDraggingPanel = false
@@ -566,16 +620,19 @@ final class OasisDesktopPetPanel: NSObject {
         guard let panel, let canvas else { return }
 
         panel.level = resolved.alwaysOnTop ? .floating : .normal
-        let metrics = PetLayoutMetrics.forSize(resolved.size)
+        let metrics = PetLayoutMetrics.forSize(resolved.size, character: resolved.character)
+        let frameSizeChanged = panel.frame.size != metrics.panelSize
 
-        if !isDraggingPanel && (wasHidden || sizeChanged || anchorChanged) {
+        if !isDraggingPanel && (wasHidden || sizeChanged || frameSizeChanged || anchorChanged) {
+            physicsState.cancelLocomotion()
+            panel.ignoresMouseEvents = false
             let oldSize = wasHidden ? nil : panel.frame.size
             let curOrigin = wasHidden ? nil : panel.frame.origin
             let origin = resolveOrigin(for: resolved, size: metrics.panelSize, currentOrigin: curOrigin, previousSize: oldSize, preferredScreen: panel.screen)
             panel.setFrame(NSRect(origin: origin, size: metrics.panelSize), display: false)
             canvas.frame = NSRect(origin: .zero, size: metrics.panelSize)
             canvas.updateMetrics(metrics)
-            if resolved.anchor == "custom" && sizeChanged {
+            if resolved.anchor == "custom" && (sizeChanged || frameSizeChanged) {
                 let rx = Double(origin.x.rounded()), ry = Double(origin.y.rounded())
                 if resolved.x != rx || resolved.y != ry {
                     state.x = rx; state.y = ry
@@ -584,9 +641,11 @@ final class OasisDesktopPetPanel: NSObject {
             }
         }
 
+        if let hp = resolved.humorPct { trickState.setTarsHumor(hp) }
         if prev.character != resolved.character {
             fxState.reset()
             physicsState.reset()
+            trickState.clearActive()
             panel.ignoresMouseEvents = false
             cancelMorphShowItems()
         } else if prev.style != resolved.style {
@@ -639,17 +698,20 @@ final class OasisDesktopPetPanel: NSObject {
             bubbleUntil = max(bubbleUntil, now + durSec)
         }
 
+        if let hp = ev.humorPct { trickState.setTarsHumor(hp) }
         switch ev.kind {
         case "stroll":
-            handleQuickPlay("stroll"); return
+            handleQuickPlay("stroll", customQuip: ev.quip, durationSec: durSec); return
         case "chase":
-            handleQuickPlay("chase"); return
+            handleQuickPlay("chase", customQuip: ev.quip, durationSec: durSec); return
         case "trick":
-            handleQuickPlay("signature_trick"); return
+            handleQuickPlay("signature_trick", customQuip: ev.quip, durationSec: durSec); return
         case "spin":
-            handleQuickPlay("spin_flourish"); return
+            handleQuickPlay("spin_flourish", customQuip: ev.quip, durationSec: durSec); return
         case "treat":
-            handleQuickPlay("toss_treat"); return
+            handleQuickPlay("toss_treat", customQuip: ev.quip, durationSec: durSec); return
+        case "dance":
+            handleQuickPlay("dance", customQuip: ev.quip, durationSec: durSec); return
         case "poke":
             pokeStartedAt = now
             pokeDuration = min(0.65, durSec)
@@ -703,7 +765,7 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func shouldRunAnimationTimer(_ now: CFAbsoluteTime) -> Bool {
         guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else { return false }
-        if now < burstUntil || now < morphUntil || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) { return true }
+        if now < burstUntil || now < morphUntil || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now) { return true }
         let mood = effectiveMoodNow(now)
         return mood == "working" || mood == "reading" || mood == "waiting"
     }
@@ -802,13 +864,15 @@ final class OasisDesktopPetPanel: NSObject {
 
         let hadFX = fxState.hasActiveEffects(now: now)
         let hadPhys = physicsState.isActive(now: now)
+        let hadTrick = trickState.isActive(now: now)
         let curMood = effectiveMoodNow(now)
-        let allowCuriosity = curMood != "sleep" && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isStrolling && !physicsState.isChasing && (curMood != "idle" || isHovered || (now - idleAwakeSince) < 12.0)
+        let allowCuriosity = curMood != "sleep" && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isStrolling && !physicsState.isChasing && !hadTrick && (curMood != "idle" || isHovered || (now - idleAwakeSince) < 12.0)
         fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
         let physStep = physicsState.tick(dt: dt, now: now, character: state.character)
         applyPhysicsStep(physStep, now: now)
+        let trickExpired = trickState.tick(now: now)
 
-        var settled = (hadFX && !fxState.hasActiveEffects(now: now)) || (hadPhys && !physicsState.isActive(now: now))
+        var settled = (hadFX && !fxState.hasActiveEffects(now: now)) || (hadPhys && !physicsState.isActive(now: now)) || (hadTrick && trickExpired)
         if burstUntil > 0 && now >= burstUntil {
             burstUntil = 0
             pokeDuration = 0
@@ -836,7 +900,8 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     private func trackPoseTransition(mood: String, altFrame: Bool, now: CFAbsoluteTime) -> String {
-        let basePose = DesktopPetState.resolvePoseKey(character: state.character, mood: mood, style: state.style, altFrame: altFrame)
+        let activeStyle = morphOverrideStyle ?? state.style
+        let basePose = DesktopPetState.resolvePoseKey(character: state.character, mood: mood, style: activeStyle, altFrame: altFrame)
         let nextPose = (mood != "sleep" && mood != "error") ? (fxState.activeCameoPose(now: now) ?? basePose) : basePose
         if lastRenderedChar != state.character {
             lastRenderedChar = state.character
@@ -901,7 +966,8 @@ final class OasisDesktopPetPanel: NSObject {
             curiosityProgress: fxState.curiosityProgress(now: now),
             surpriseHaloProgress: fxState.surpriseHaloProgress(now: now),
             fxParticles: fxState.particles,
-            physicsPose: physicsState.pose(now: now, phase: animating ? phase : 0.0, character: state.character)
+            physicsPose: physicsState.pose(now: now, phase: animating ? phase : 0.0, character: state.character),
+            trick: trickState.snapshot(now: now)
         )
         canvas.commitFrame(snap)
     }
@@ -915,7 +981,7 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func ensurePanelCreated() {
         guard panel == nil else { return }
-        let metrics = PetLayoutMetrics.forSize(state.size)
+        let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
         let p = PetPanel(
             contentRect: NSRect(origin: .zero, size: metrics.panelSize),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -973,20 +1039,79 @@ final class OasisDesktopPetPanel: NSObject {
         singleClickWorkItem = nil
     }
 
+    func cancelDoubleClickWorkItem() {
+        doubleClickWorkItem?.cancel()
+        doubleClickWorkItem = nil
+    }
+
     private func cancelPokeFallbackWorkItem() {
         pokeFallbackWorkItem?.cancel()
         pokeFallbackWorkItem = nil
     }
 
-    func scheduleSingleClick(isHeadZone: Bool = false) {
+    func scheduleSingleClick(zone: String = "body") {
         cancelSingleClickWorkItem()
         let delay = min(0.24, max(0.14, NSEvent.doubleClickInterval * 0.55))
         let work = DispatchWorkItem { [weak self] in
             self?.singleClickWorkItem = nil
-            self?.handleSingleClick(isHeadZone: isHeadZone)
+            self?.handleSingleClick(zone: zone)
         }
         singleClickWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    func scheduleDoubleClick() {
+        cancelDoubleClickWorkItem()
+        let delay = min(0.24, max(0.14, NSEvent.doubleClickInterval * 0.55))
+        let work = DispatchWorkItem { [weak self] in
+            self?.doubleClickWorkItem = nil
+            self?.handleDoubleClick()
+        }
+        doubleClickWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    func tryCatchRockyBumpNow() -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        guard state.effectiveVisible, state.character == "rocky", trickState.isRockyChallengeActive(now: now) else { return false }
+        cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
+        let quip = trickState.catchRockyBump(now: now, zh: state.isChinese)
+        fxState.setCameo(pose: "xenonite", now: now, duration: 1.5)
+        fxState.spawnImpactBurst(character: "rocky", originX: 32.0, originY: 26.0, count: 8, prism: true, now: now)
+        isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
+        if state.showSpeechBubble { activeQuip = quip; bubbleUntil = max(bubbleUntil, now + 2.8) }
+        burstMoodOverride = "happy"; burstUntil = max(burstUntil, now + 2.8)
+        emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "bump"])
+        renderCurrentFrame()
+        reconcileTimers()
+        return true
+    }
+
+    func handleScrollWheel(deltaY: Double) {
+        guard state.effectiveVisible, !physicsState.isDragging, !physicsState.isFlinging else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        guard (now - lastScrollAt) >= 0.22 else { return }
+        lastScrollAt = now
+        isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
+        var humorOut: Int? = nil
+        if state.character == "tars" {
+            let pct = trickState.stepTarsHumor(delta: deltaY > 0 ? 1 : -1, now: now)
+            humorOut = pct
+            if pct == 100 { physicsState.triggerSpin(now: now) }
+        } else {
+            physicsState.triggerScrollImpulse(now: now)
+        }
+        fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 24.0, count: 3, prism: state.character == "joi", now: now)
+        if state.showSpeechBubble {
+            activeQuip = PetTrickQuips.scroll(state.character, zh: state.isChinese, humorPct: trickState.tarsHumorPct)
+            bubbleUntil = max(bubbleUntil, now + 2.0)
+        }
+        var act: [String: Any] = ["action": "poke", "combo": false, "streak": 1, "chimeOnly": true, "motif": "scroll"]
+        if let hp = humorOut { act["humorPct"] = hp }
+        emitPetAction(act)
+        renderCurrentFrame()
+        reconcileTimers()
     }
 
     func setPanelOriginForPhysics(_ origin: CGPoint) {
@@ -1008,7 +1133,7 @@ final class OasisDesktopPetPanel: NSObject {
         panel?.frame.size
     }
 
-    func handleSingleClick(isHeadZone: Bool = false) {
+    func handleSingleClick(zone: String = "body") {
         guard state.effectiveVisible else { return }
         let now = CFAbsoluteTimeGetCurrent()
         isAutoSleeping = false
@@ -1024,7 +1149,8 @@ final class OasisDesktopPetPanel: NSObject {
         let isCombo = pokeStreak >= 3 && (pokeStreak == 3 || pokeStreak == 6 || pokeStreak >= 10 || pokeStreak % 3 == 0)
         quipCounter += 1
         pokeStartedAt = now
-        pokeDuration = isCombo ? 0.78 : (isHeadZone ? 0.48 : 0.60)
+        pokeDuration = isCombo ? 0.78 : (zone == "head" ? 0.48 : 0.60)
+        if zone == "belly" { physicsState.triggerTickle(now: now) }
         comboActive = isCombo
         burstMoodOverride = "happy"
         burstUntil = now + (isCombo ? 3.0 : 2.5)
@@ -1032,9 +1158,11 @@ final class OasisDesktopPetPanel: NSObject {
         if state.showSpeechBubble {
             let fallbackText = isCombo
                 ? PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese)
-                : (isHeadZone
-                    ? PetPhysicsQuips.rub(state.character, zh: state.isChinese)
-                    : PetQuipBook.nextPokeQuip(character: state.character, isChinese: state.isChinese, counter: quipCounter))
+                : (zone == "head"
+                    ? PetTrickQuips.headPat(state.character, zh: state.isChinese)
+                    : (zone == "belly"
+                        ? PetTrickQuips.bellyTickle(state.character, zh: state.isChinese)
+                        : PetQuipBook.nextPokeQuip(character: state.character, isChinese: state.isChinese, counter: quipCounter)))
             let work = DispatchWorkItem { [weak self] in
                 guard let self, self.state.effectiveVisible, self.state.showSpeechBubble else { return }
                 self.pokeFallbackWorkItem = nil
@@ -1047,11 +1175,12 @@ final class OasisDesktopPetPanel: NSObject {
         }
         renderCurrentFrame()
         reconcileTimers()
-        emitPetAction(["action": "poke", "combo": isCombo, "streak": pokeStreak])
+        emitPetAction(["action": "poke", "combo": isCombo, "streak": pokeStreak, "zone": zone])
     }
 
     func handleDoubleClick() {
         cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
         guard state.effectiveVisible else { return }
         activateHostApplication()
         emitPetAction(["action": "focusHost"])

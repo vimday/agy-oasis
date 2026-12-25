@@ -62,6 +62,7 @@ export function usePetLivingFx(opts: {
   const haloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cameoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rubTrackRef = useRef({ lastNx: 0, lastDir: 0, reversals: 0, stroke: 0, windowAt: 0, lastBurstAt: 0, lastQuipAt: 0 });
+  const lastBeatAtRef = useRef(0);
   const onBeatRef = useRef(onSpontaneousBeat);
   onBeatRef.current = onSpontaneousBeat;
   const onRubRef = useRef(onRubBeat);
@@ -125,12 +126,18 @@ export function usePetLivingFx(opts: {
     }, 980);
   }, [scheduleIn]);
 
-  const flashCameo = useCallback((charId: VectorCompanionId, durationMs = 1350) => {
-    const styles = getStyleIdsForCompanion(charId).filter((s) => s !== 'auto' && s !== 'glitch');
-    if (styles.length === 0) return;
-    setCameoStyle(styles[Math.floor(Math.random() * styles.length)]!);
+  const showCameo = useCallback((style: DesktopPetStyleId, durationMs = 1350) => {
+    setCameoStyle(style);
     scheduleOne(cameoTimerRef, () => setCameoStyle(null), durationMs);
   }, [scheduleOne]);
+
+  const flashCameo = useCallback((charId: VectorCompanionId, durationMs = 1350) => {
+    const styles = getStyleIdsForCompanion(charId).filter(
+      (s) => s !== 'auto' && s !== 'glitch' && s !== 'sailor' && s !== 'basalt' && s !== 'tars',
+    );
+    if (styles.length === 0) return;
+    showCameo(styles[Math.floor(Math.random() * styles.length)]!, durationMs);
+  }, [showCameo]);
 
   const triggerPokeFx = useCallback((streak: number) => {
     const isRare = streak >= 6 || streak % 3 === 0 || Math.random() < 0.16;
@@ -263,7 +270,8 @@ export function usePetLivingFx(opts: {
             setCuriosity('sparkle');
             spawnBurst(4, character, true);
             flashCameo(character, 1350);
-            onBeatRef.current?.();
+            const now = Date.now();
+            if (now - lastBeatAtRef.current >= 25_000) { lastBeatAtRef.current = now; onBeatRef.current?.(); }
             scheduleIn(curiosityTimersRef.current, () => setCuriosity('none'), 1100);
           }
         }
@@ -276,6 +284,6 @@ export function usePetLivingFx(opts: {
 
   return {
     particles, curiosity, surpriseHalo, cameoStyle, rubbing, spinning, treatActive, strolling,
-    triggerPokeFx, triggerSpin, triggerTreat, triggerStroll, onPointerMove, onPointerLeave,
+    triggerPokeFx, triggerSpin, triggerTreat, triggerStroll, showCameo, spawnBurst, onPointerMove, onPointerLeave,
   };
 }

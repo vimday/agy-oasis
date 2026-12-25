@@ -321,6 +321,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.sizeSm': '小',
   'oasis.pet.sizeMd': '中',
   'oasis.pet.sizeLg': '大',
+  'oasis.pet.sizeXl': '特大',
   'oasis.pet.anchor': '停靠位置',
   'oasis.pet.anchorBR': '右下',
   'oasis.pet.anchorBL': '左下',
@@ -328,5 +329,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.alwaysOnTop': '置顶悬浮',
   'oasis.pet.speechBubble': '状态趣味气泡',
   'oasis.pet.clickSound': '互动轻音',
+  'oasis.pet.marketTicker': '桌面行情',
+  'oasis.pet.marketPriceOnly': '仅显示价格',
   'oasis.pet.macOnlyHint': '桌面悬浮窗需 macOS 支持；输入框舞台伙伴全平台可用。',
 });

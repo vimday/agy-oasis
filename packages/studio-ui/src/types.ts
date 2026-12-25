@@ -77,21 +77,8 @@ export interface RequestLogItem {
   anomalies: Array<'cache-drop' | 'model-switch' | 'compaction' | '429-retry'>;
 }
 
-export interface HeatmapDay {
-  date: string;
-  turns: number;
-  focusMinutes: number;
-  level: 0 | 1 | 2 | 3 | 4;
-}
-
-export interface FocusChronometer {
-  todayMinutes: number;
-  dailyGoalMinutes: number;
-  streakDays: number;
-  terrariumStage: number;
-  terrariumLabel: string;
-  completedTasks: number;
-}
+export interface HeatmapDay { date: string; turns: number; focusMinutes: number; level: 0 | 1 | 2 | 3 | 4; }
+export interface FocusChronometer { todayMinutes: number; dailyGoalMinutes: number; streakDays: number; terrariumStage: number; terrariumLabel: string; completedTasks: number; }
 
 export interface ThemeParams {
   applyToHost?: boolean;
@@ -258,11 +245,9 @@ export interface DiagnosticHealth {
   updateCheckedAt?: number;
 }
 
-export interface HostAppearanceState {
-  isDark: boolean;
-  vars: Record<string, string>;
-  lang?: string;
-}
+export interface DesktopPetBondEntry { readonly xp: number; readonly level: number; readonly nextLevelXp: number | null; readonly interactions: number; }
+export interface DesktopPetBondState { readonly activeCharacter: DesktopPetConfig['character']; readonly level: number; readonly xp: number; readonly nextLevelXp: number | null; readonly interactions: number; readonly humorPct: number; readonly byCharacter: Readonly<Record<DesktopPetConfig['character'], DesktopPetBondEntry>>; }
+export interface HostAppearanceState { isDark: boolean; vars: Record<string, string>; lang?: string; }
 
 export interface StudioSnapshot {
   telemetryEnabled?: boolean;
@@ -287,6 +272,7 @@ export interface StudioSnapshot {
   desktopPetAvailable?: boolean;
   desktopPetArt?: Readonly<Record<string, string>>;
   desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  desktopPetBond?: DesktopPetBondState;
   prismpetDefaultDir?: string | null;
   sessions: StudioSessionItem[];
   quota: QuotaSnapshot;

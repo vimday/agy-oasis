@@ -320,6 +320,7 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.sizeSm': 'P',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'G',
+  'oasis.pet.sizeXl': 'XG',
   'oasis.pet.anchor': 'Posição',
   'oasis.pet.anchorBR': 'Inferior direito',
   'oasis.pet.anchorBL': 'Inferior esquerdo',
@@ -327,5 +328,7 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.alwaysOnTop': 'Sempre no topo',
   'oasis.pet.speechBubble': 'Frases de status',
   'oasis.pet.clickSound': 'Som de clique',
+  'oasis.pet.marketTicker': 'Ticker de mercado',
+  'oasis.pet.marketPriceOnly': 'Apenas preço',
   'oasis.pet.macOnlyHint': 'A janela flutuante requer macOS; o palco funciona em todas as plataformas.',
 });

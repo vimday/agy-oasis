@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { describe, it } from 'node:test';
 import { loadWorkspaceModule, makeTempDir, rmTempDir } from './_helpers.mjs';
+import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
 
 const [protocol, store, sensory, daemon, cli, i18n] = await Promise.all([
   loadWorkspaceModule('protocol'),
@@ -25,12 +27,14 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(parsed.desktopPet.style, 'auto');
     assert.equal(parsed.desktopPet.size, 'md');
     assert.equal(parsed.desktopPet.anchor, 'bottomRight');
+    assert.equal(parsed.desktopPet.showMarketTicker, false);
+    assert.equal(parsed.desktopPet.marketPriceOnly, false);
 
-    const custom = { ...created, desktopPet: { ...created.desktopPet, enabled: true, character: 'rocky', style: 'rain', size: 'lg' } };
+    const custom = { ...created, desktopPet: { ...created.desktopPet, enabled: true, character: 'rocky', style: 'xenonite', size: 'lg' } };
     const afterScene = protocol.applyScenePreset(custom, 'zen');
     assert.equal(afterScene.desktopPet.enabled, true);
     assert.equal(afterScene.desktopPet.character, 'rocky');
-    assert.equal(afterScene.desktopPet.style, 'rain');
+    assert.equal(afterScene.desktopPet.style, 'xenonite');
     assert.equal(afterScene.desktopPet.size, 'lg');
 
     const tmp = makeTempDir('oasis-pet-store-');
@@ -39,13 +43,23 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const db = new store.OasisDb({ dbPath: paths.dbPath });
     t.after(() => db.close());
     const settings = new store.SettingsStore({ db, configPath: paths.configPath });
-    settings.updateConfig({ desktopPet: { enabled: true, character: 'joi' } });
-    settings.updateConfig({ desktopPet: { size: 'sm' } });
-    const cfg = settings.getConfig();
+    settings.updateConfig({ desktopPet: { enabled: true, character: 'joi', style: 'rain', anchor: 'custom', x: 500, y: 240 } });
+    // Switching character resets incompatible style to 'auto'
+    settings.updateConfig({ desktopPet: { character: 'pup', size: 'sm' } });
+    let cfg = settings.getConfig();
     assert.equal(cfg.desktopPet.enabled, true);
-    assert.equal(cfg.desktopPet.character, 'joi');
+    assert.equal(cfg.desktopPet.character, 'pup');
+    assert.equal(cfg.desktopPet.style, 'auto');
     assert.equal(cfg.desktopPet.size, 'sm');
     assert.equal(cfg.desktopPet.alwaysOnTop, true);
+    // Compatible style ('royal') survives switching pup -> golden, and non-custom anchor clears x/y
+    settings.updateConfig({ desktopPet: { style: 'royal' } });
+    settings.updateConfig({ desktopPet: { character: 'golden', anchor: 'topRight' } });
+    cfg = settings.getConfig();
+    assert.equal(cfg.desktopPet.style, 'royal');
+    assert.equal(cfg.desktopPet.anchor, 'topRight');
+    assert.equal(cfg.desktopPet.x, null);
+    assert.equal(cfg.desktopPet.y, null);
   });
 
   it('renders all 6 companions across all 7 moods and polarities with unique defs IDs & bilingual quips', () => {
@@ -110,12 +124,15 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'hoodie', false), 'hoodie');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'r1', false), 'r1');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'plush', false), 'plush');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'working', 'sailor', false), 'idle');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'sleep', 'plush', false), 'sleep');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'reading', 'auto', false), 'reading');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'waiting', 'auto', false), 'waiting');
+    assert.equal(sensory.resolveCompanionPoseKey('rocky', 'working', 'basalt', false), 'idle');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'idle', 'xenonite', false), 'xenonite');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'idle', 'eva', false), 'eva');
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'auto', false), 'idle');
+    assert.equal(sensory.resolveCompanionPoseKey('tars', 'working', 'tars', false), 'idle');
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'waiting', 'auto', false), 'waiting');
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'case', false), 'case');
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'endurance', false), 'endurance');
@@ -279,9 +296,13 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(r5.code, 0, r5.err);
     assert.equal(JSON.parse(r5.out).desktopPet.character, 'pup');
 
-    const r6 = await run('pet', 'size', 'sm', '--json');
+    const r6 = await run('pet', 'size', 'xl', '--json');
     assert.equal(r6.code, 0, r6.err);
-    assert.equal(JSON.parse(r6.out).desktopPet.size, 'sm');
+    assert.equal(JSON.parse(r6.out).desktopPet.size, 'xl');
+
+    const r6b = await run('pet', 'size', 'sm', '--json');
+    assert.equal(r6b.code, 0, r6b.err);
+    assert.equal(JSON.parse(r6b.out).desktopPet.size, 'sm');
 
     const r7 = await run('pet', 'anchor', 'bottomLeft', '--json');
     assert.equal(r7.code, 0, r7.err);
@@ -294,7 +315,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     // Completions include --size and --anchor value lists
     const compZsh = await run('completion', 'zsh');
     assert.equal(compZsh.code, 0);
-    assert.match(compZsh.out, /pet:--size\) compadd -- sm md lg/);
+    assert.match(compZsh.out, /pet:--size\) compadd -- sm md lg xl/);
     assert.match(compZsh.out, /pet:--anchor\) compadd -- bottomRight bottomLeft topRight/);
 
     for (const loc of i18n.SUPPORTED_LOCALES) {
@@ -306,7 +327,18 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       assert.ok(tr.tOasis('oasis.pet.rocky').length > 0, `${loc} missing oasis.pet.rocky`);
       assert.ok(tr.tOasis('oasis.pet.joi').length > 0, `${loc} missing oasis.pet.joi`);
       assert.ok(tr.tOasis('oasis.pet.tars').length > 0, `${loc} missing oasis.pet.tars`);
+      assert.ok(tr.tOasis('oasis.pet.marketTicker').length > 0, `${loc} missing oasis.pet.marketTicker`);
+      assert.ok(tr.tOasis('oasis.pet.marketPriceOnly').length > 0, `${loc} missing oasis.pet.marketPriceOnly`);
+      assert.ok(tr.tOasis('oasis.pet.sizeXl').length > 0, `${loc} missing oasis.pet.sizeXl`);
     }
+    const rMkt = await run('pet', '--market', '--price-only', '--json');
+    assert.equal(rMkt.code, 0, rMkt.err);
+    assert.equal(JSON.parse(rMkt.out).desktopPet.showMarketTicker, true);
+    assert.equal(JSON.parse(rMkt.out).desktopPet.marketPriceOnly, true);
+    const rMktOff = await run('pet', '--no-market', '--no-price-only', '--json');
+    assert.equal(rMktOff.code, 0, rMktOff.err);
+    assert.equal(JSON.parse(rMktOff.out).desktopPet.showMarketTicker, false);
+    assert.equal(JSON.parse(rMktOff.out).desktopPet.marketPriceOnly, false);
     const rWhale = await run('pet', 'whale', '--style', 'plush', '--json');
     assert.equal(rWhale.code, 0, rWhale.err);
     assert.equal(JSON.parse(rWhale.out).desktopPet.character, 'whale');
@@ -400,15 +432,23 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     sync.onHookEvent({ session: { conversationId: 'main', orbMode: 'idle', updatedAt: Date.now() }, envelope: { hookEventName: 'Stop', conversationId: 'main', terminationReason: 'USER_CANCELED' } });
     assert.equal(sentEvents.filter((e) => e.kind === 'done').length, 0);
 
-    // Reverse setAnchor, setShowSpeechBubble, and character-specific poke combo chime without nativeAudioBridge
+    // Reverse setAnchor, setShowSpeechBubble, market toggles, chimeOnly dedupe, and poke combo chime without nativeAudioBridge
     sync.handleAction({ event: 'pet.action', action: 'setAnchor', anchor: 'topRight' });
     sync.handleAction({ event: 'pet.action', action: 'setShowSpeechBubble', showSpeechBubble: false });
+    sync.handleAction({ event: 'pet.action', action: 'setShowMarketTicker', showMarketTicker: true });
+    sync.handleAction({ event: 'pet.action', action: 'setMarketPriceOnly', marketPriceOnly: true });
     assert.equal(settings.getConfig().desktopPet.anchor, 'topRight');
     assert.equal(settings.getConfig().desktopPet.showSpeechBubble, false);
-    sync.handleAction({ event: 'pet.action', action: 'poke', combo: true });
+    assert.equal(settings.getConfig().desktopPet.showMarketTicker, true);
+    assert.equal(settings.getConfig().desktopPet.marketPriceOnly, true);
+    const evBeforeChime = sentEvents.length;
+    sync.handleAction({ event: 'pet.action', action: 'poke', chimeOnly: true, motif: 'trick' });
     assert.equal(playedNotes.length, 1);
-    assert.equal(playedNotes[0].notes.length, 4);
-    assert.equal(playedNotes[0].opts?.allowWhenAudioDisabled, true);
+    assert.equal(sentEvents.length, evBeforeChime, 'chimeOnly must not emit duplicate speech event');
+    sync.handleAction({ event: 'pet.action', action: 'poke', combo: true });
+    assert.equal(playedNotes.length, 2);
+    assert.equal(playedNotes[1].notes.length, 4);
+    assert.equal(playedNotes[1].opts?.allowWhenAudioDisabled, true);
 
     // 4. Vector companions: CSS exempts data-vector from horizontal flip, double shadow, and raster filter; chimes & combo quips unique per character
     assert.match(sensory.LIVING_STAGE_CSS, /\.oasis-ls-actor\[data-vector\] \.oasis-ls-facing\{transform:none\}/);
@@ -503,5 +543,90 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     });
     assert.equal(protoTry.status, 200);
     assert.equal(({}).polluted, undefined);
+
+    // POST /api/pet/event rejects unknown kind with 400 and disabled pet with 409
+    const badKindRes = await fetch(`${base}/api/pet/event`, {
+      method: 'POST',
+      headers: { 'X-Sidecar-Token': tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'explode' }),
+    });
+    assert.equal(badKindRes.status, 400);
+    const disabledRes = await fetch(`${base}/api/pet/event`, {
+      method: 'POST',
+      headers: { 'X-Sidecar-Token': tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'dance' }),
+    });
+    assert.equal(disabledRes.status, 409);
+
+    // Custom single-pose user override preserves bundled sibling poses (#19) & warm asset manifest is fast (CI-0)
+    const customTmp = makeTempDir('oasis-pet-custom-art-');
+    t.after(() => rmTempDir(customTmp));
+    const customPaths = protocol.getOasisPaths({ ...process.env, HOME: customTmp, AGY_OASIS_HOME: path.join(customTmp, 'oasis') });
+    fs.mkdirSync(path.join(customPaths.oasisHome, 'pet-art', 'pup'), { recursive: true });
+    fs.copyFileSync(
+      path.join(process.cwd(), 'plugin', 'assets', 'pet', 'pup', 'idle.webp'),
+      path.join(customPaths.oasisHome, 'pet-art', 'pup', 'idle.webp'),
+    );
+    const mergedPoses = petAssetsMod.loadDesktopPetPoseManifest(path.join(process.cwd(), 'packages/daemon/src'), customPaths);
+    assert.ok(mergedPoses.pup?.idle, 'custom idle pose present');
+    assert.ok(mergedPoses.pup?.working, 'bundled sibling working pose preserved');
+    const warmSamples = [];
+    for (let i = 0; i < 7; i++) {
+      const t0 = performance.now();
+      petAssetsMod.loadDesktopPetPoseManifest(path.join(process.cwd(), 'packages/daemon/src'), customPaths);
+      warmSamples.push(performance.now() - t0);
+    }
+    warmSamples.sort((a, b) => a - b);
+    assert.ok(warmSamples[3] < 2.0, `Warm pose manifest median should be <2ms, got ${warmSamples[3].toFixed(3)}ms`);
+  });
+
+  it('renders DesktopPetCard with 6 companions, bond badge, Dance chip, and unified market ticker preview', async (t) => {
+    const restoreDoc = installDocument();
+    t.after(restoreDoc);
+    const studio = await loadStudio();
+    const tr = studio.createOasisI18n('zh-CN');
+    const host = new TestElement('div');
+    const baseSnapshot = {
+      scene: 'studio',
+      language: 'zh-CN',
+      muted: true,
+      voice: 'off',
+      sensory: { entityMode: 'off', volume: 0.4, screenMirrored: false },
+      desktopPetAvailable: true,
+      desktopPetBond: { activeCharacter: 'tars', level: 3, xp: 42, nextLevelXp: 60, interactions: 9, humorPct: 90, byCharacter: { tars: { xp: 42, level: 3, nextLevelXp: 60, interactions: 9 } } },
+      market: {
+        enabled: true,
+        items: [
+          { symbol: '000001.SS', label: 'SSE', name: 'SSE', kind: 'index', currency: 'CNY', price: 3604.2, changePct: 1.24 },
+          { symbol: 'BTC-USD', label: 'BTC', name: 'BTC', kind: 'crypto', currency: 'USD', price: 96420, changePct: -0.85 },
+        ],
+      },
+      desktopPet: { ...protocol.createDefaultOasisConfig('studio').desktopPet, enabled: true, character: 'tars', showMarketTicker: true, marketPriceOnly: false },
+    };
+    const renderCard = (snap) => {
+      studio.render(studio.h(studio.DesktopPetCard, {
+        snapshot: snap, isDark: true, onSensoryChange: () => {}, onPetChange: () => {}, t: (k) => tr.tOasis(k),
+      }), host);
+    };
+    renderCard(baseSnapshot);
+    const htmlText = host.textContent;
+    assert.ok(htmlText.includes('♥ Lv.3 · 90%'), 'shows bond badge + TARS humor %');
+    assert.ok(htmlText.includes('♪'), 'shows Dance play chip');
+    const mktPill = host.all((el) => el.getAttribute('class') === 'oasis-pet-market-pill')[0];
+    assert.ok(mktPill, 'renders unified market ticker preview pill when enabled');
+    assert.ok(mktPill.textContent.includes('上证') || mktPill.textContent.includes('SSE'));
+
+    // Price-only stealth mode hides symbol names and currency prefixes
+    renderCard({ ...baseSnapshot, desktopPet: { ...baseSnapshot.desktopPet, marketPriceOnly: true } });
+    const stealthPill = host.all((el) => el.getAttribute('class') === 'oasis-pet-market-pill')[0];
+    assert.ok(stealthPill);
+    assert.equal(stealthPill.textContent.includes('上证'), false);
+    assert.equal(stealthPill.textContent.includes('BTC'), false);
+    assert.equal(stealthPill.textContent.includes('$'), false);
+
+    // Off by default hides the pill and marks marketPriceOnly switch disabled
+    renderCard({ ...baseSnapshot, desktopPet: { ...baseSnapshot.desktopPet, showMarketTicker: false } });
+    assert.equal(host.all((el) => el.getAttribute('class') === 'oasis-pet-market-pill').length, 0);
+    assert.ok(host.all((el) => el.getAttribute('data-disabled') === '1').length >= 1);
   });
 });

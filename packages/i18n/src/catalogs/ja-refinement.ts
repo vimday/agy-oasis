@@ -321,6 +321,7 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': '小',
   'oasis.pet.sizeMd': '中',
   'oasis.pet.sizeLg': '大',
+  'oasis.pet.sizeXl': '特大',
   'oasis.pet.anchor': '配置位置',
   'oasis.pet.anchorBR': '右下',
   'oasis.pet.anchorBL': '左下',
@@ -328,5 +329,7 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': '常に最前面',
   'oasis.pet.speechBubble': 'ステータス吹き出し',
   'oasis.pet.clickSound': 'クリック音',
+  'oasis.pet.marketTicker': 'マーケット表示',
+  'oasis.pet.marketPriceOnly': '価格のみ',
   'oasis.pet.macOnlyHint': 'デスクトップ浮動表示は macOS 専用です。入力ステージは全OS対応。',
 });

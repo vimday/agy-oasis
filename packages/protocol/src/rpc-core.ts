@@ -224,6 +224,21 @@ export const CoreRpcSchemaMap = {
       poses: z.record(z.string(), z.string()).optional(),
     }),
   },
+  'pet.event': {
+    params: z.object({
+      kind: z.enum(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat', 'dance']),
+      quip: z.string().max(120).optional(),
+      durationMs: z.number().int().min(400).max(8000).optional(),
+      humorPct: z.number().int().min(0).max(100).optional(),
+    }),
+    result: z.object({
+      ok: z.boolean(),
+      handled: z.boolean().optional(),
+      kind: z.string().optional(),
+      quip: z.string().optional(),
+      error: z.string().optional(),
+    }),
+  },
   'rules.list': {
     params: EmptyParamsSchema,
     result: z.object({ rules: z.array(z.unknown()) }),

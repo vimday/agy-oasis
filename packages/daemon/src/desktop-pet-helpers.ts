@@ -6,6 +6,7 @@ import {
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
 import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
 import type { LiveSessionTrack } from './hook-receiver.js';
+import type { PetBondEventKind } from './pet-bond.js';
 import type { HostAppearanceReport } from './rpc/types.js';
 import { isSessionActive } from './session-state.js';
 
@@ -16,11 +17,14 @@ export const MAX_TRACKED_CONVS = 256;
 export const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
+export type PetClickZone = 'head' | 'belly' | 'body';
+export type PetChimeMotif = 'poke' | 'trick' | 'dance' | 'bump' | 'scroll';
+
 export const PetActionEventSchema = z.object({
   event: z.literal('pet.action'),
   action: z.enum([
     'setCharacter', 'setStyle', 'setSize', 'setAnchor', 'setAlwaysOnTop',
-    'setShowSpeechBubble', 'moved', 'hide', 'poke', 'focusHost',
+    'setShowSpeechBubble', 'setShowMarketTicker', 'setMarketPriceOnly', 'moved', 'hide', 'poke', 'focusHost',
   ]),
   character: DesktopPetCharacterSchema.optional(),
   style: DesktopPetStyleSchema.optional(),
@@ -28,7 +32,13 @@ export const PetActionEventSchema = z.object({
   anchor: DesktopPetAnchorSchema.optional(),
   alwaysOnTop: z.boolean().optional(),
   showSpeechBubble: z.boolean().optional(),
+  showMarketTicker: z.boolean().optional(),
+  marketPriceOnly: z.boolean().optional(),
   combo: z.boolean().optional(),
+  chimeOnly: z.boolean().optional(),
+  zone: z.enum(['head', 'belly', 'body']).optional(),
+  motif: z.enum(['poke', 'trick', 'dance', 'bump', 'scroll']).optional(),
+  humorPct: z.number().int().min(0).max(100).optional(),
   streak: z.number().int().min(1).max(999).optional(),
   x: z.number().finite().min(-32768).max(32768).optional(),
   y: z.number().finite().min(-32768).max(32768).optional(),
@@ -53,6 +63,49 @@ export const POKE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]
   joi: [81, 88, 95],     // A5-E6-B6 airy celesta shimmer
   tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
 };
+
+export const TRICK_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
+  pup: [74, 78, 81, 86],
+  golden: [72, 76, 79, 84],
+  whale: [64, 68, 71, 76, 83],
+  rocky: [76, 83, 88, 95],
+  joi: [81, 85, 88, 93, 95],
+  tars: [69, 74, 76, 81],
+};
+
+export const DANCE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
+  pup: [74, 78, 81, 86, 81, 86],
+  golden: [72, 76, 79, 84, 79, 84],
+  whale: [64, 71, 76, 78, 83, 88],
+  rocky: [76, 83, 90, 88, 95, 90],
+  joi: [76, 81, 88, 92, 95, 100],
+  tars: [69, 74, 79, 81, 86, 81],
+};
+
+export function buildPetChimeNotes(
+  character: DesktopPetCharacter,
+  motif: PetChimeMotif,
+  combo: boolean,
+  volume: number,
+): Array<[number, number, number, number]> {
+  const vel = Math.max(24, Math.min(76, Math.round(58 * volume)));
+  if (motif === 'bump') {
+    const chord = character === 'rocky' ? [64, 71, 76, 83, 90] : [...(TRICK_MOTIFS[character] ?? POKE_MOTIFS.pup)];
+    return chord.map((midi, i) => [midi, Math.max(28, vel + 8 - i * 2), i < 3 ? 0 : (i - 2) * 34, 420]);
+  }
+  if (motif === 'scroll') {
+    const base = (POKE_MOTIFS[character] ?? POKE_MOTIFS.pup)[0] ?? 74;
+    return [[base, Math.max(22, vel - 8), 0, 150], [base + 7, Math.max(20, vel - 12), 40, 190]];
+  }
+  const src = motif === 'dance' ? DANCE_MOTIFS[character] : motif === 'trick' ? TRICK_MOTIFS[character] : POKE_MOTIFS[character];
+  const seq = src ?? POKE_MOTIFS.pup;
+  const stepMs = motif === 'dance' ? 92 : motif === 'trick' ? 62 : 52;
+  const notes: Array<[number, number, number, number]> = seq.map((midi, i) => [
+    midi, Math.max(20, vel - i * 3), i * stepMs, 260 + i * 32,
+  ]);
+  if (combo) notes.push([Math.min(104, (seq[0] ?? 74) + 12), Math.min(80, vel + 6), seq.length * stepMs + 10, 380]);
+  return notes;
+}
 
 export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined, updatedAt?: number): DesktopPetMood {
   if ((mode === 'error' || mode === 'done') && typeof updatedAt === 'number' && Date.now() - updatedAt > TERMINAL_STALE_MS) {
@@ -96,6 +149,35 @@ export function readRoundedMetrics(cfg: OasisConfig, session: LiveSessionTrack |
     ? Math.max(0, Math.min(100, Math.round(metric.context.usagePct)))
     : null;
   return { tps, ctxPct };
+}
+
+export function mapActionToBondKind(motif?: PetChimeMotif, zone?: PetClickZone): PetBondEventKind {
+  if (motif === 'bump') return 'fistBump';
+  if (motif === 'trick') return 'trick';
+  if (motif === 'dance') return 'dance';
+  if (motif === 'scroll') return 'scroll';
+  return zone === 'head' ? 'headPat' : zone === 'belly' ? 'bellyTickle' : 'poke';
+}
+
+export function mapPlayEventToBondKind(kind: string): PetBondEventKind | null {
+  const m: Record<string, PetBondEventKind> = {
+    poke: 'poke', treat: 'treat', spin: 'spin', stroll: 'stroll', chase: 'chase', trick: 'trick', dance: 'dance',
+  };
+  return m[kind] ?? null;
+}
+
+export function parsePetConfigActionPatch(d: z.infer<typeof PetActionEventSchema>): Record<string, unknown> | null {
+  if (d.action === 'setCharacter') { const r = DesktopPetCharacterSchema.safeParse(d.character ?? d.value); return r.success ? { character: r.data } : null; }
+  if (d.action === 'setStyle') { const r = DesktopPetStyleSchema.safeParse(d.style ?? d.value); return r.success ? { style: r.data } : null; }
+  if (d.action === 'setSize') { const r = DesktopPetSizeSchema.safeParse(d.size ?? d.value); return r.success ? { size: r.data } : null; }
+  if (d.action === 'setAnchor') { const r = DesktopPetAnchorSchema.safeParse(d.anchor ?? d.value); return r.success && r.data !== 'custom' ? { anchor: r.data, x: null, y: null } : null; }
+  if (d.action === 'setAlwaysOnTop') { const r = z.boolean().safeParse(d.alwaysOnTop ?? d.value); return r.success ? { alwaysOnTop: r.data } : null; }
+  if (d.action === 'setShowSpeechBubble') { const r = z.boolean().safeParse(d.showSpeechBubble ?? d.value); return r.success ? { showSpeechBubble: r.data } : null; }
+  if (d.action === 'setShowMarketTicker') { const r = z.boolean().safeParse(d.showMarketTicker ?? d.value); return r.success ? { showMarketTicker: r.data } : null; }
+  if (d.action === 'setMarketPriceOnly') { const r = z.boolean().safeParse(d.marketPriceOnly ?? d.value); return r.success ? { marketPriceOnly: r.data } : null; }
+  if (d.action === 'moved') { const r = MovedCoordsSchema.safeParse({ x: d.x, y: d.y }); return r.success ? { anchor: 'custom', x: Math.round(r.data.x), y: Math.round(r.data.y) } : null; }
+  if (d.action === 'hide') return { enabled: false };
+  return null;
 }
 
 export function touchSet(set: Set<string>, val: string): void {

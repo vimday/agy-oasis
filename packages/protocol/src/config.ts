@@ -226,6 +226,8 @@ export const DesktopPetConfigSchema = z.object({
   autoHideOnMirror: z.boolean().default(true),
   showSpeechBubble: z.boolean().default(true),
   clickSound: z.boolean().default(true),
+  showMarketTicker: z.boolean().default(false),
+  marketPriceOnly: z.boolean().default(false),
 });
 export type DesktopPetConfig = z.infer<typeof DesktopPetConfigSchema>;
 

@@ -4,6 +4,8 @@ import { loadWorkspaceModule } from './_helpers.mjs';
 
 const { classifyToolFamily, PetMind, QuipShuffleBag } = await loadWorkspaceModule('daemon', 'pet-mind');
 const { ALL_PET_QUIP_CATEGORIES, getPetQuipPool } = await loadWorkspaceModule('daemon', 'pet-quip-bank');
+const { PetBondLedger, bondLevelForXp } = await loadWorkspaceModule('daemon', 'pet-bond');
+const { classifyPetMarketRegime, formatPetMarketItems } = await loadWorkspaceModule('daemon', 'pet-quip-spontaneous');
 
 function makeLcg(seed = 42) {
   let s = seed >>> 0;
@@ -13,16 +15,22 @@ function makeLcg(seed = 42) {
   };
 }
 
-test('pet-quip-bank has complete EN+ZH pools within Swift 64-char limit across all 4 companions', () => {
-  const chars = ['pup', 'golden', 'rocky', 'joi'];
+test('pet-quip-bank has complete EN+ZH pools within 64-char limit across all 6 companions (incl. 20 spontaneous + 15 market)', () => {
+  const chars = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'];
+  const colorLeakRe = /\b(red|green)\b|红盘|绿盘|大红|大绿/i;
   for (const ch of chars) {
     for (const cat of ALL_PET_QUIP_CATEGORIES) {
       for (const isZh of [false, true]) {
         const pool = getPetQuipPool(ch, cat, isZh);
-        assert.ok(pool.length >= 2, `Expected >=2 lines for ${ch}/${cat}/${isZh ? 'zh' : 'en'}`);
+        const minLen = cat === 'spontaneous' ? 20 : cat.startsWith('market') ? 5 : 2;
+        assert.ok(pool.length >= minLen, `Expected >=${minLen} lines for ${ch}/${cat}/${isZh ? 'zh' : 'en'}, got ${pool.length}`);
+        assert.equal(new Set(pool).size, pool.length, `Duplicate quip in ${ch}/${cat}/${isZh ? 'zh' : 'en'}`);
         for (const line of pool) {
           assert.ok(line.trim().length > 0, `Empty quip in ${ch}/${cat}`);
           assert.ok(line.length <= 64, `Quip exceeds 64 chars (${line.length}): ${line}`);
+          if (cat.startsWith('market')) {
+            assert.equal(colorLeakRe.test(line), false, `Market quip should avoid red/green wording: ${line}`);
+          }
         }
       }
     }
@@ -66,24 +74,47 @@ test('PetMind fires error -> errorRecovery, escalating poke tiers, and suppresse
   assert.equal(errEv?.category, 'error');
   assert.equal(errEv?.kind, 'error');
 
-  // Recovery on next successful tool/done
+  // Recovery on next successful tool/done -> dance in Studio, done in Zen
   now += 5000;
   const recEv = mind.onHook({
     character: 'rocky', isZh: false, scene: 'studio', conversationId: 'c1',
     hookEventName: 'Stop', prevMood: 'error', nextMood: 'happy', toolName: '', isDoneStop: true, tps: 60,
   });
   assert.equal(recEv?.category, 'errorRecovery');
-  assert.equal(recEv?.kind, 'done');
+  assert.equal(recEv?.kind, 'dance');
 
-  // Escalating poke tiers 1 / 3 / 6 / 10
-  const p1 = mind.onPoke('joi', true, 1);
-  const p3 = mind.onPoke('joi', true, 3);
+  now += 25_000;
+  mind.onHook({
+    character: 'rocky', isZh: false, scene: 'zen', conversationId: 'c-zen',
+    hookEventName: 'PostToolUse', prevMood: 'working', nextMood: 'error', toolName: 'run_command', isDoneStop: false, tps: null,
+  });
+  now += 5000;
+  const zenRec = mind.onHook({
+    character: 'rocky', isZh: false, scene: 'zen', conversationId: 'c-zen',
+    hookEventName: 'Stop', prevMood: 'error', nextMood: 'happy', toolName: '', isDoneStop: true, tps: 60,
+  });
+  assert.equal(zenRec?.category, 'errorRecovery');
+  assert.equal(zenRec?.kind, 'done');
+
+  // Zone-aware single pokes (head -> headPat, belly -> bellyTickle) & escalating streaks 1 / 3 / 6 / 10
+  const pHead = mind.onPoke('pup', false, 1, 'head');
+  const pBelly = mind.onPoke('whale', true, 1, 'belly');
+  const p1 = mind.onPoke('joi', true, 1, 'body');
+  const p3 = mind.onPoke('joi', true, 3, 'head');
   const p6 = mind.onPoke('joi', true, 6);
   const p10 = mind.onPoke('joi', true, 10);
+  assert.equal(pHead.category, 'headPat');
+  assert.equal(pBelly.category, 'bellyTickle');
   assert.equal(p1.category, 'poke1');
   assert.equal(p3.category, 'poke3');
   assert.equal(p6.category, 'poke6');
   assert.equal(p10.category, 'poke10');
+
+  // Bond level-up celebration
+  const bondEv = mind.onBondUp('tars', false, 3);
+  assert.equal(bondEv.kind, 'dance');
+  assert.equal(bondEv.category, 'bondUp');
+  assert.ok(bondEv.quip.includes('Lv.3'));
 
   // Zen mode suppresses tool chatter and telemetry banter
   now += 25_000;
@@ -137,4 +168,95 @@ test('PetMind telemetry triggers highCtx hysteresis, quotaLow, fastSpeed, subage
   now += 5000;
   const nightEv = mind.onTelemetryTick({ ...base, ctxPct: 84, quota5hRemaining: 0.15, tps: 60, activeSubagents: 0, todayFocusMinutes: 60 });
   assert.equal(nightEv?.category, 'lateNight');
+});
+
+test('PetBondLedger tracks non-punitive Lv.1..Lv.5 progression and TARS humor steps', () => {
+  assert.deepEqual(bondLevelForXp(0), { level: 1, nextLevelXp: 12 });
+  assert.deepEqual(bondLevelForXp(12), { level: 2, nextLevelXp: 30 });
+  assert.deepEqual(bondLevelForXp(100), { level: 5, nextLevelXp: null });
+
+  const ledger = new PetBondLedger();
+  assert.equal(ledger.getHumorPct(), 75);
+  assert.equal(ledger.stepHumorPct(1), 90);
+  assert.equal(ledger.stepHumorPct(1), 100);
+  assert.equal(ledger.stepHumorPct(1), 0);
+  assert.equal(ledger.setHumorPct(62), 60);
+
+  let leveled = false;
+  for (let i = 0; i < 3; i++) {
+    const r = ledger.record('rocky', 'fistBump'); // +6 each -> 6, 12 (Lv.2), 18
+    if (r.leveledUp) leveled = true;
+  }
+  assert.equal(leveled, true);
+  const summary = ledger.getSummary('rocky');
+  assert.equal(summary.level, 2);
+  assert.equal(summary.xp, 18);
+  assert.equal(summary.interactions, 3);
+  assert.equal(summary.byCharacter.pup.level, 1);
+});
+
+test('PetMind spontaneous & market-aware quips, formatPetMarketItems barePrice, and classifyPetMarketRegime', () => {
+  const quotes = [
+    { symbol: '000001.SS', label: 'SSE', name: 'SSE', kind: 'index', currency: 'CNY', price: 3604.2, changePct: 2.35 },
+    { symbol: 'BTC-USD', label: 'BTC', name: 'BTC', kind: 'crypto', currency: 'USD', price: 96420, changePct: -4.12 },
+  ];
+  const formatted = formatPetMarketItems(quotes, 'zh-CN', 3);
+  assert.equal(formatted.length, 2);
+  assert.equal(formatted[0].dir, 'up');
+  assert.equal(formatted[1].dir, 'down');
+  assert.equal(/[$¥€£]/.test(formatted[1].barePrice), false, `barePrice must strip currency symbol: ${formatted[1].barePrice}`);
+  assert.equal(formatted[1].barePrice.includes('BTC'), false);
+
+  const downRegime = classifyPetMarketRegime(quotes);
+  assert.equal(downRegime?.regime, 'marketDown');
+  assert.equal(downRegime?.bigMoveKey, 'BTC-USD:marketDown');
+
+  const calmRegime = classifyPetMarketRegime([{ symbol: '000001.SS', label: 'SSE', kind: 'index', currency: 'CNY', price: 3600, changePct: 0.12 }]);
+  assert.equal(calmRegime?.regime, 'marketCalm');
+  assert.equal(calmRegime?.bigMoveKey, null);
+
+  let now = new Date('2026-12-25T15:00:00').getTime();
+  const mind = new PetMind({ nowMs: () => now, rng: () => 0.05 });
+  const base = {
+    character: 'whale', isZh: true, scene: 'studio', visible: true, conversationId: 'c3',
+    mood: 'idle', tps: null, ctxPct: 20, quota5hRemaining: 0.9, activeSubagents: 0, todayFocusMinutes: 5, dailyGoalMinutes: 60,
+  };
+  // Big market move fast-track fires marketDown quip
+  const bigEv = mind.onTelemetryTick({ ...base, marketRegime: 'marketDown', marketBigMoveKey: 'BTC-USD:marketDown' });
+  assert.equal(bigEv?.category, 'marketDown');
+  assert.equal(bigEv?.durationMs, 3400);
+
+  // After quiet interval without marketRegime -> spontaneous in-character quip
+  now += 200_000;
+  const spEv = mind.onTelemetryTick({ ...base, marketRegime: null, marketBigMoveKey: null });
+  assert.equal(spEv?.category, 'spontaneous');
+  assert.equal(spEv?.kind, 'speech');
+
+  // Zen mode stays silent even on big market moves
+  now += 500_000;
+  const zenMkt = mind.onTelemetryTick({ ...base, scene: 'zen', marketRegime: 'marketUp', marketBigMoveKey: '000001.SS:marketUp' });
+  assert.equal(zenMkt, null);
+
+  // Streak (3 completions) -> dance, rapid coding flow (5 tools) -> codingFlow
+  const mind2 = new PetMind({ nowMs: () => now, rng: makeLcg(7) });
+  for (let i = 1; i <= 3; i++) {
+    now += 10_000;
+    const ev = mind2.onHook({
+      character: 'pup', isZh: false, scene: 'studio', conversationId: `s-${i}`,
+      hookEventName: 'Stop', prevMood: 'working', nextMood: 'happy', toolName: '', isDoneStop: true, tps: 50,
+    });
+    if (i === 3) {
+      assert.equal(ev?.category, 'streak');
+      assert.equal(ev?.kind, 'dance');
+    }
+  }
+  let flowEv = null;
+  for (let i = 0; i < 5; i++) {
+    now += 1000;
+    flowEv = mind2.onHook({
+      character: 'pup', isZh: false, scene: 'studio', conversationId: 'flow',
+      hookEventName: 'PreToolUse', prevMood: 'working', nextMood: 'working', toolName: 'apply_edits', isDoneStop: false, tps: null,
+    });
+  }
+  assert.equal(flowEv?.category, 'codingFlow');
 });

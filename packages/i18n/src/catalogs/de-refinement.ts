@@ -320,6 +320,7 @@ export const DE_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'L',
+  'oasis.pet.sizeXl': 'XL',
   'oasis.pet.anchor': 'Position',
   'oasis.pet.anchorBR': 'Unten rechts',
   'oasis.pet.anchorBL': 'Unten links',
@@ -327,5 +328,7 @@ export const DE_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': 'Immer im Vordergrund',
   'oasis.pet.speechBubble': 'Status-Sprüche',
   'oasis.pet.clickSound': 'Klick-Ton',
+  'oasis.pet.marketTicker': 'Marktticker',
+  'oasis.pet.marketPriceOnly': 'Nur Preis',
   'oasis.pet.macOnlyHint': 'Schwebendes Desktop-Fenster erfordert macOS; Eingabebühne überall verfügbar.',
 });

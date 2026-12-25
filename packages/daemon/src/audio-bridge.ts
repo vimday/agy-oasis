@@ -307,7 +307,7 @@ export class NativeAudioCompanionBridge {
     if (!this.petEnabled || !this.hasRunningChild()) return false;
     const kind = typeof payload.kind === 'string' ? payload.kind : 'speech';
     const res = await this.request({ ...payload, cmd: 'pet.event', kind }, 1500, { allowWhenAudioDisabled: true });
-    return res?.ok === true;
+    return res?.ok === true && res?.handled === true;
   }
 
   hidePet(): void {

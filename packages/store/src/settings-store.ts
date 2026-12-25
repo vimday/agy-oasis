@@ -3,6 +3,7 @@ import {
   applyScenePreset,
   createDefaultOasisConfig,
   getOasisPaths,
+  isDesktopPetStyleValidForCharacter,
   OasisConfigPatchSchema,
   OasisConfigSchema,
   ScenePresetSchema,
@@ -189,13 +190,32 @@ export class SettingsStore {
       nextTheme.applyToHost = false;
     }
 
+    const nextDesktopPet = mergeSection(current.desktopPet, patch.desktopPet);
+    if (
+      patch.desktopPet?.anchor
+      && patch.desktopPet.anchor !== 'custom'
+      && patch.desktopPet.x === undefined
+      && patch.desktopPet.y === undefined
+    ) {
+      nextDesktopPet.x = null;
+      nextDesktopPet.y = null;
+    }
+    if (
+      patch.desktopPet?.character
+      && patch.desktopPet.character !== current.desktopPet.character
+      && patch.desktopPet.style === undefined
+      && !isDesktopPetStyleValidForCharacter(nextDesktopPet.character, nextDesktopPet.style)
+    ) {
+      nextDesktopPet.style = 'auto';
+    }
+
     const next: OasisConfig = {
       ...current,
       ...(patch.scene ? { scene: patch.scene } : {}),
       locale: mergeSection(current.locale, patch.locale),
       theme: nextTheme,
       sensory: mergeSection(current.sensory, patch.sensory),
-      desktopPet: mergeSection(current.desktopPet, patch.desktopPet),
+      desktopPet: nextDesktopPet,
       telemetry: mergeSection(current.telemetry, patch.telemetry),
       composer: mergeSection(current.composer, patch.composer),
       accounts: mergeSection(current.accounts, patch.accounts),

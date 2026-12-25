@@ -321,6 +321,7 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'L',
+  'oasis.pet.sizeXl': 'XL',
   'oasis.pet.anchor': 'Позиция',
   'oasis.pet.anchorBR': 'Снизу справа',
   'oasis.pet.anchorBL': 'Снизу слева',
@@ -328,5 +329,7 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': 'Поверх всех окон',
   'oasis.pet.speechBubble': 'Реплики статуса',
   'oasis.pet.clickSound': 'Звук клика',
+  'oasis.pet.marketTicker': 'Котировки',
+  'oasis.pet.marketPriceOnly': 'Только цена',
   'oasis.pet.macOnlyHint': 'Плавающее окно доступно на macOS; сцена ввода работает везде.',
 });

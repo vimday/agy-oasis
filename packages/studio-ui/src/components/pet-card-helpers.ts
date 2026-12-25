@@ -1,5 +1,8 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
-import type { DesktopPetAnchor, DesktopPetConfig, DesktopPetSize } from '@agy-oasis/protocol/browser';
+import {
+  formatMarketDeltaPct, formatMarketPrice, marketDisplayLabel, quoteDirection,
+  type DesktopPetAnchor, type DesktopPetConfig, type DesktopPetSize, type MarketQuote,
+} from '@agy-oasis/protocol/browser';
 import { getVectorCompanionChime, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { postApi, studioApi, studioFetch } from '../api-client.js';
@@ -7,25 +10,59 @@ import { postApi, studioApi, studioFetch } from '../api-client.js';
 export const PET_DEFAULT_CFG: DesktopPetConfig = {
   enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
   x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
-  showSpeechBubble: true, clickSound: true,
+  showSpeechBubble: true, clickSound: true, showMarketTicker: false, marketPriceOnly: false,
 };
 export const PET_CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
   pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', whale: 'oasis.pet.whale', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi', tars: 'oasis.pet.tars',
 };
 export const PET_MOODS: readonly VectorCompanionMood[] = ['idle', 'working', 'reading', 'waiting', 'complete', 'error', 'sleep'];
 export const PET_SIZES: ReadonlyArray<{ id: DesktopPetSize; key: OasisMessageKey }> = [
-  { id: 'sm', key: 'oasis.pet.sizeSm' }, { id: 'md', key: 'oasis.pet.sizeMd' }, { id: 'lg', key: 'oasis.pet.sizeLg' },
+  { id: 'sm', key: 'oasis.pet.sizeSm' }, { id: 'md', key: 'oasis.pet.sizeMd' }, { id: 'lg', key: 'oasis.pet.sizeLg' }, { id: 'xl', key: 'oasis.pet.sizeXl' },
 ];
 export const PET_ANCHORS: ReadonlyArray<{ id: Exclude<DesktopPetAnchor, 'custom'>; key: OasisMessageKey }> = [
   { id: 'bottomRight', key: 'oasis.pet.anchorBR' }, { id: 'bottomLeft', key: 'oasis.pet.anchorBL' }, { id: 'topRight', key: 'oasis.pet.anchorTR' },
 ];
-export const PET_SWITCHES: ReadonlyArray<readonly ['alwaysOnTop' | 'showSpeechBubble' | 'clickSound', OasisMessageKey]> = [
-  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'], ['showSpeechBubble', 'oasis.pet.speechBubble'], ['clickSound', 'oasis.pet.clickSound'],
+export const PET_SWITCHES: ReadonlyArray<readonly ['alwaysOnTop' | 'showSpeechBubble' | 'clickSound' | 'showMarketTicker' | 'marketPriceOnly', OasisMessageKey]> = [
+  ['alwaysOnTop', 'oasis.pet.alwaysOnTop'],
+  ['showSpeechBubble', 'oasis.pet.speechBubble'],
+  ['clickSound', 'oasis.pet.clickSound'],
+  ['showMarketTicker', 'oasis.pet.marketTicker'],
+  ['marketPriceOnly', 'oasis.pet.marketPriceOnly'],
 ];
 
-export function sendNativePetPlay(enabled: boolean, kind: 'stroll' | 'chase' | 'trick' | 'spin' | 'treat'): void {
+export interface StudioPetMarketPillItem {
+  readonly label: string;
+  readonly price: string;
+  readonly delta: string;
+  readonly dir: 'up' | 'down' | 'flat';
+}
+
+export function formatStudioPetMarketPreview(
+  items: readonly MarketQuote[] | undefined,
+  locale: string,
+  priceOnly: boolean,
+): StudioPetMarketPillItem[] {
+  if (!items || !items.length) return [];
+  return items.slice(0, 2).map((q) => ({
+    label: priceOnly ? '' : marketDisplayLabel(q, locale),
+    price: formatMarketPrice(q.price, priceOnly ? '' : q.currency, true),
+    delta: priceOnly ? '' : formatMarketDeltaPct(q.changePct),
+    dir: quoteDirection(q.changePct),
+  }));
+}
+
+export function sendNativePetPlay(
+  enabled: boolean,
+  kind: 'poke' | 'stroll' | 'chase' | 'trick' | 'spin' | 'treat' | 'dance',
+  extra?: { quip?: string; durationMs?: number; humorPct?: number },
+): void {
   if (!enabled) return;
-  void postApi('/api/pet/event', { kind }).catch(() => {});
+  const payload = { kind, ...(extra ?? {}) };
+  if (typeof studioApi.sendPetEvent === 'function') {
+    void studioApi.sendPetEvent(payload).catch(() => {});
+    return;
+  }
+  void postApi('/api/pet/event', payload).catch(() => {});
 }
 
 let previewAudioCtx: AudioContext | null = null;
@@ -39,7 +76,11 @@ export function suspendPreviewAudio(): void {
   if (previewAudioCtx?.state === 'running') void previewAudioCtx.suspend().catch(() => {});
 }
 
-export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: number): void {
+function playSynthNotes(
+  id: VectorCompanionId,
+  notes: ReadonlyArray<{ midi: number; delayMs?: number; durationMs?: number; vel?: number }>,
+  volume: number,
+): void {
   if (typeof window === 'undefined') return;
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return;
@@ -47,15 +88,12 @@ export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: 
     previewAudioCtx ??= new Ctx();
     const ctx = previewAudioCtx;
     const schedule = () => {
-      const notes = getVectorCompanionChime(id, combo);
-      const t0 = ctx.currentTime + 0.01;
-      const vol = Math.max(0.03, Math.min(0.14, volume * 0.16));
+      const t0 = ctx.currentTime + 0.01, vol = Math.max(0.03, Math.min(0.14, volume * 0.16));
       let maxEndMs = 260;
       for (const n of notes) {
         const delayMs = n.delayMs ?? 0, durMs = n.durationMs ?? 240;
         if (delayMs + durMs > maxEndMs) maxEndMs = delayMs + durMs;
-        const osc = ctx.createOscillator(), g = ctx.createGain();
-        const start = t0 + delayMs / 1000, dur = durMs / 1000;
+        const osc = ctx.createOscillator(), g = ctx.createGain(), start = t0 + delayMs / 1000, dur = durMs / 1000;
         osc.type = id === 'joi' || id === 'whale' ? 'sine' : 'triangle';
         osc.frequency.value = 440 * Math.pow(2, (n.midi - 69) / 12);
         g.gain.setValueAtTime(0.0001, start);
@@ -71,6 +109,21 @@ export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: 
     if (ctx.state === 'suspended') void ctx.resume().then(schedule).catch(() => {});
     else schedule();
   } catch {}
+}
+
+export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: number): void {
+  playSynthNotes(id, getVectorCompanionChime(id, combo), volume);
+}
+
+export function playSignatureSound(id: VectorCompanionId, variant: 'poke' | 'trick' | 'dance' | 'bump', volume: number): void {
+  if (variant === 'poke' || variant === 'trick') { playPreviewChime(id, variant === 'trick', volume); return; }
+  const base = getVectorCompanionChime(id, true);
+  const notes = variant === 'bump'
+    ? (id === 'rocky' ? [64, 71, 76, 83].map((midi, i) => ({ midi, delayMs: i < 3 ? 0 : 36, durationMs: 380, vel: 0.7 })) : base)
+    : [...base, ...base.slice(0, 2).map((n) => ({ midi: Math.min(104, n.midi + 7), vel: 0.62 }))].map((n, i) => ({
+        midi: n.midi, delayMs: i * 86, durationMs: 260, vel: n.vel ?? 0.55,
+      }));
+  playSynthNotes(id, notes, volume);
 }
 
 function isDirectSidecarHttp(): boolean {
@@ -139,15 +192,15 @@ export function useResolvedPetPoses(
     return out;
   }, [character, directHttp, entries]);
 
-  const [fetched, setFetched] = useState<Readonly<Record<string, string>> | null>(() => {
+  const [fetched, setFetched] = useState<{ char: VectorCompanionId; stamp: string; poses: Readonly<Record<string, string>> } | null>(() => {
     const hit = cachedPosesByChar.get(character);
-    return hit && hit.stamp === stamp ? hit.poses : null;
+    return hit && hit.stamp === stamp ? { char: character, stamp, poses: hit.poses } : null;
   });
 
   useEffect(() => {
     if (!needsFetch || !stamp) return;
     const hit = cachedPosesByChar.get(character);
-    if (hit && hit.stamp === stamp) { setFetched(hit.poses); return; }
+    if (hit && hit.stamp === stamp) { setFetched({ char: character, stamp, poses: hit.poses }); return; }
     let cancelled = false;
     const req = studioApi.hostManagedStageWrites === true
       ? studioApi.callRpc<{ poses?: Record<string, string> }>('studio.getPetArt', { char: character }).then((r) => (r.ok ? r.data ?? null : null))
@@ -156,7 +209,7 @@ export function useResolvedPetPoses(
       .then((d) => {
         if (cancelled || !d?.poses) return;
         cachedPosesByChar.set(character, { stamp, poses: d.poses });
-        setFetched(d.poses);
+        setFetched({ char: character, stamp, poses: d.poses });
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -164,5 +217,5 @@ export function useResolvedPetPoses(
 
   if (inlineData) return rawChar;
   if (directHttp) return httpUrls;
-  return fetched ?? undefined;
+  return fetched && fetched.char === character && fetched.stamp === stamp ? fetched.poses : undefined;
 }

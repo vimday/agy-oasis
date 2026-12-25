@@ -6,7 +6,7 @@ import Foundation
 // Bounded stochastic living-motion & micro-VFX engine for macOS OasisDesktopPet.
 // - Fixed-cap particle pool (<= 10 value structs) — zero heap churn per frame.
 // - Autonomous curiosity beats (glanceTilt, miniHop, sparklePuff, ambientDrift, rareFlourish)
-//   gated strictly so they never defeat the 15s auto-sleep 0.0% idle CPU invariant.
+//   gated strictly so they never defeat the 90s auto-sleep 0.0% idle CPU invariant.
 
 enum PetParticleKind: UInt8 {
     case sparkle
@@ -191,6 +191,12 @@ struct PetFXState {
         cameoUntil = now + duration
     }
 
+    mutating func setCameo(pose: String, now: CFAbsoluteTime, duration: CFAbsoluteTime = 1.45) {
+        guard !pose.isEmpty else { return }
+        cameoPose = pose
+        cameoUntil = max(cameoUntil, now + duration)
+    }
+
     mutating func spawnImpactBurst(character: String, originX: Double, originY: Double, count: Int, prism: Bool = false, now: CFAbsoluteTime) {
         for _ in 0..<count { spawnCharacterParticle(character: character, originX: originX, originY: originY, prism: prism) }
         if prism { surpriseHaloStartedAt = now; surpriseHaloUntil = now + 0.72 }
@@ -218,10 +224,10 @@ struct PetFXState {
 
     mutating func spawnEventBurst(character: String, kind: String, now: CFAbsoluteTime) {
         switch kind {
-        case "done":
-            for _ in 0..<4 { spawnCharacterParticle(character: character, originX: 32.0, originY: 20.0, prism: true) }
+        case "done", "dance":
+            for _ in 0..<5 { spawnCharacterParticle(character: character, originX: 32.0, originY: 20.0, prism: true) }
             surpriseHaloStartedAt = now
-            surpriseHaloUntil = now + 0.72
+            surpriseHaloUntil = now + 0.78
         case "speech", "waiting":
             for _ in 0..<2 { spawnCharacterParticle(character: character, originX: 32.0, originY: 22.0, prism: false) }
         default:
@@ -316,7 +322,8 @@ enum PetFXRenderer {
                 break
             }
         }
-        return (dx, dy, angle, scale)
+        let tr = PetTrickRenderer.motionOffset(snap: snap)
+        return (dx + tr.dx, dy + tr.dy, angle + tr.angle, scale)
     }
 
     static func drawBack(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {

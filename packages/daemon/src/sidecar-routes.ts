@@ -56,6 +56,7 @@ export interface SidecarRouteContext {
   buildHealth?: () => StudioSnapshot['health'];
   scheduleBroadcastDiff: () => void;
   broadcastStage: () => void;
+  onPetPlayEvent?: (kind: string, humorPct?: number) => void;
   setClientWorkspaces: (uris: string[]) => void;
   close: () => Promise<void>;
   proxyProbe?: (url: string) => Promise<{ ok: boolean; latencyMs?: number; error?: string }>;

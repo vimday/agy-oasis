@@ -15,6 +15,7 @@ export async function loadStudio() {
         "export * from './packages/studio-ui/src/navigation.ts';",
         "export { studioRecap } from './packages/studio-ui/src/components/recap.ts';",
         "export { presetPatch } from './packages/studio-ui/src/components/AtelierTab.tsx';",
+        "export { DesktopPetCard } from './packages/studio-ui/src/components/DesktopPetCard.tsx';",
         "export { createOasisI18n, SUPPORTED_LOCALES } from '@agy-oasis/i18n';",
       ].join('\n') },
       bundle: true, platform: 'browser', format: 'esm', outfile, tsconfig: path.join(ROOT, 'tsconfig.base.json'),

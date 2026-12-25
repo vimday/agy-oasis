@@ -258,8 +258,12 @@ export async function handleConfigAndThemeRoutes(
 
   if (req.method === 'POST' && url.pathname === '/api/pet/event') {
     const body = await readJsonBody(req);
-    const allowedKinds = new Set(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat']);
-    const kind = typeof body.kind === 'string' && allowedKinds.has(body.kind) ? body.kind : 'speech';
+    const allowedKinds = new Set(['poke', 'speech', 'stroll', 'chase', 'trick', 'spin', 'treat', 'dance']);
+    if (body.kind !== undefined && (typeof body.kind !== 'string' || !allowedKinds.has(body.kind))) {
+      sendJson(res, 400, { ok: false, error: `invalid pet event kind "${String(body.kind)}"` });
+      return true;
+    }
+    const kind = typeof body.kind === 'string' ? body.kind : 'speech';
     const rawQuip = typeof body.quip === 'string' ? body.quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';
     if (kind === 'speech' && !rawQuip) {
       sendJson(res, 400, { ok: false, error: 'quip text is required' });
@@ -272,7 +276,16 @@ export async function handleConfigAndThemeRoutes(
     }
     const rawDur = typeof body.durationMs === 'number' && Number.isFinite(body.durationMs) ? body.durationMs : 2800;
     const durationMs = Math.max(600, Math.min(6000, Math.round(rawDur)));
-    const handled = await ctx.audioBridge.sendPetEvent({ kind, ...(rawQuip ? { quip: rawQuip } : {}), durationMs });
+    const humorPct = typeof body.humorPct === 'number' && Number.isFinite(body.humorPct)
+      ? Math.max(0, Math.min(100, Math.round(body.humorPct)))
+      : undefined;
+    ctx.onPetPlayEvent?.(kind, humorPct);
+    const handled = await ctx.audioBridge.sendPetEvent({
+      kind,
+      ...(rawQuip ? { quip: rawQuip } : {}),
+      ...(humorPct !== undefined ? { humorPct } : {}),
+      durationMs,
+    });
     sendJson(res, 200, { ok: true, handled, kind, ...(rawQuip ? { quip: rawQuip } : {}) });
     return true;
   }

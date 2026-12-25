@@ -320,6 +320,7 @@ export const FR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': 'P',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'G',
+  'oasis.pet.sizeXl': 'XG',
   'oasis.pet.anchor': 'Position',
   'oasis.pet.anchorBR': 'Bas droite',
   'oasis.pet.anchorBL': 'Bas gauche',
@@ -327,5 +328,7 @@ export const FR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': 'Toujours au-dessus',
   'oasis.pet.speechBubble': 'Bulles de statut',
   'oasis.pet.clickSound': 'Son au clic',
+  'oasis.pet.marketTicker': 'Cours en direct',
+  'oasis.pet.marketPriceOnly': 'Prix seul',
   'oasis.pet.macOnlyHint': 'La fenêtre flottante nécessite macOS ; la scène fonctionne partout.',
 });

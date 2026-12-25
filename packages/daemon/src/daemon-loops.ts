@@ -135,11 +135,12 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
     if (telemetry.enabled && deps.fxCache?.isStale()) {
       void deps.fxCache.refresh().catch(() => {});
     }
-    if (telemetry.enabled && telemetry.marketTickerEnabled && deps.marketBridge && !marketInFlight) {
+    const needMarket = (telemetry.enabled && telemetry.marketTickerEnabled) || Boolean(desktopPet?.showMarketTicker);
+    if (needMarket && deps.marketBridge && !marketInFlight) {
       marketInFlight = true;
-      const prevMarketAt = deps.marketBridge.getLatest(telemetry).updatedAt;
+      const prevMarketAt = deps.marketBridge.getLatest(telemetry, desktopPet).updatedAt;
       void deps.marketBridge
-        .refreshIfNeeded(false, telemetry)
+        .refreshIfNeeded(false, telemetry, desktopPet)
         .then((m) => { if (!deps.isClosing?.() && m.updatedAt !== prevMarketAt) deps.onTick(); })
         .catch((err) => {
           deps.diagnostics?.record('warn', 'daemon', 'MARKET_REFRESH_ERROR', err instanceof Error ? err.message : String(err));
@@ -185,18 +186,21 @@ export function scheduleInitialTelemetryScan(deps: {
   diagnostics: DiagnosticsRing; isClosing: () => boolean; onDiff: () => void; onStage: () => void;
 }): ReturnType<typeof setTimeout> {
   const timer = setTimeout(() => {
-    const telemetry = deps.settings.getConfig().telemetry;
-    if (deps.isClosing() || !telemetry.enabled) return;
-    try {
-      deps.aggregator.scanIncremental({ sources: telemetry });
-      if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
-    } catch (err) {
-      deps.diagnostics.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
+    const cfg = deps.settings.getConfig();
+    const { telemetry, desktopPet } = cfg;
+    if (deps.isClosing()) return;
+    if (telemetry.enabled) {
+      try {
+        deps.aggregator.scanIncremental({ sources: telemetry });
+        if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
+      } catch (err) {
+        deps.diagnostics.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
+      }
+      void deps.quotaService.refreshIfNeeded().then(() => { if (!deps.isClosing()) { deps.onDiff(); deps.onStage(); } }).catch(() => {});
+      if (deps.fxCache.isStale()) void deps.fxCache.refresh().then(() => { if (!deps.isClosing()) deps.onDiff(); }).catch(() => {});
     }
-    void deps.quotaService.refreshIfNeeded().then(() => { if (!deps.isClosing()) { deps.onDiff(); deps.onStage(); } }).catch(() => {});
-    if (deps.fxCache.isStale()) void deps.fxCache.refresh().then(() => { if (!deps.isClosing()) deps.onDiff(); }).catch(() => {});
-    if (telemetry.marketTickerEnabled) {
-      void deps.marketBridge.refreshIfNeeded().then(() => { if (!deps.isClosing()) { deps.onDiff(); deps.onStage(); } }).catch(() => {});
+    if ((telemetry.enabled && telemetry.marketTickerEnabled) || desktopPet.showMarketTicker) {
+      void deps.marketBridge.refreshIfNeeded(false, telemetry, desktopPet).then(() => { if (!deps.isClosing()) { deps.onDiff(); deps.onStage(); } }).catch(() => {});
     }
     deps.onDiff();
     deps.onStage();

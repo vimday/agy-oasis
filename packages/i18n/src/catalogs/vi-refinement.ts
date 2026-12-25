@@ -320,6 +320,7 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': 'S',
   'oasis.pet.sizeMd': 'M',
   'oasis.pet.sizeLg': 'L',
+  'oasis.pet.sizeXl': 'XL',
   'oasis.pet.anchor': 'Vị trí',
   'oasis.pet.anchorBR': 'Dưới phải',
   'oasis.pet.anchorBL': 'Dưới trái',
@@ -327,5 +328,7 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': 'Luôn ở trên cùng',
   'oasis.pet.speechBubble': 'Bong bóng trạng thái',
   'oasis.pet.clickSound': 'Âm thanh chạm',
+  'oasis.pet.marketTicker': 'Bảng giá',
+  'oasis.pet.marketPriceOnly': 'Chỉ hiện giá',
   'oasis.pet.macOnlyHint': 'Cửa sổ nổi cần macOS; sân khấu nhập hoạt động trên mọi nền tảng.',
 });

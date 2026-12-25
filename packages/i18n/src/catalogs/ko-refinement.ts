@@ -321,6 +321,7 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.sizeSm': '소',
   'oasis.pet.sizeMd': '중',
   'oasis.pet.sizeLg': '대',
+  'oasis.pet.sizeXl': '특대',
   'oasis.pet.anchor': '위치',
   'oasis.pet.anchorBR': '우측 하단',
   'oasis.pet.anchorBL': '좌측 하단',
@@ -328,5 +329,7 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.alwaysOnTop': '항상 위',
   'oasis.pet.speechBubble': '상태 말풍선',
   'oasis.pet.clickSound': '클릭 효과음',
+  'oasis.pet.marketTicker': '시세 표시',
+  'oasis.pet.marketPriceOnly': '가격만 표시',
   'oasis.pet.macOnlyHint': '데스크톱 플로팅 창은 macOS 전용이며 입력 스테이지는 모든 OS에서 작동합니다.',
 });

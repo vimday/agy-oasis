@@ -125,10 +125,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     buildStudioSnapshot({
       paths, db, settings, packs, rulesEngine, hookReceiver, aggregator, focusChronometer, fxCache, power, audioBridge, env,
       getTargetManager: () => targetManager, getQuotaSnapshot: () => quotaService.getLatest(),
-      getMarketSnapshot: (c?: OasisConfig) => marketBridge.getLatest(c?.telemetry), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
+      getMarketSnapshot: (c?: OasisConfig) => marketBridge.getLatest(c?.telemetry, c?.desktopPet), getHostAppearance: () => hostAppearance, getWorkspaceRoots,
       getProxyPendingRelaunch: (c?: OasisConfig) => proxyConfigFingerprint((c ?? settings.getConfig()).proxy, getProxyPasswordVersion(power)) !== startupProxyKey,
       getHasWebdavPassword: () => hasWebdavPassword, getHasProxyPassword: () => hasProxyPassword,
-      getUpdateState: () => updateService.getState(), recentOfficeFiles, startedAtMs, baseDir,
+      getUpdateState: () => updateService.getState(), getPetBond: (c?: OasisConfig) => desktopPetSync?.getBondSummary(c?.desktopPet.character), recentOfficeFiles, startedAtMs, baseDir,
     });
 
   const sseHub = new SidecarSseHub(buildSnapshot, (lvl, code, msg, meta) => diagnostics.record(lvl, 'sse', code, msg, { meta }));
@@ -179,7 +179,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     focusChronometer.setDailyGoalMinutes(cfg.telemetry.dailyGoalMinutes);
     audioBridge.syncPlayback(cfg.sensory); audioBridge.setPetEnabled(cfg.desktopPet.enabled);
     if (sseHub.size) broadcastDiff({ ...buildStudioModePatch(cfg, audioBridge), ...buildStudioThemePatch(cfg, paths) });
-    if (cfg.telemetry.enabled && cfg.telemetry.marketTickerEnabled && marketBridge.getLatest().items.length === 0) void marketBridge.refreshIfNeeded().then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); }).catch(() => {});
+    if (((cfg.telemetry.enabled && cfg.telemetry.marketTickerEnabled) || cfg.desktopPet.showMarketTicker) && marketBridge.getLatest(cfg.telemetry, cfg.desktopPet).items.length === 0) void marketBridge.refreshIfNeeded(false, cfg.telemetry, cfg.desktopPet).then(() => { scheduleBroadcastDiff(); scheduleBroadcastStage(); desktopPetSync?.sync('telemetry'); }).catch(() => {});
     scheduleBroadcastStage('settings'); desktopPetSync?.sync('settings');
   });
 
@@ -208,7 +208,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   desktopPetSync = createDesktopPetSync({
     settings, audioBridge, hookReceiver, aggregator, focusChronometer,
     getQuotaRemaining5h: () => quotaService.getLatest()?.primary5h?.remainingFraction ?? null,
-    getHostAppearance: () => hostAppearance, env,
+    getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, onBondChanged: () => scheduleBroadcastDiff(), env,
     onDiagnostics: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
 
@@ -226,7 +226,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     setHasProxyPassword: (h) => { hasProxyPassword = h; },
     getTargetManager: () => targetManager, getServerInfo: () => serverInfo, getWorkspaceRoots,
     getCurrentMood: () => currentMood, setCurrentMood: (m) => { currentMood = m; },
-    onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood,
+    onStateChanged: scheduleBroadcastDiff, onBroadcastStage: () => scheduleBroadcastStage(), onDispatchMood: dispatchMood, onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); },
     hubActiveCascades, setHubActiveCascade: (targetId, cid) => { hubActiveCascades.set(targetId, cid); },
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
@@ -280,7 +280,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       toolExecutor, htmlJail, updateService, applyUpdate, diagnostics, getDiagnosticsGauges, getServerInfo: () => serverInfo, getWorkspaceRoots, startedAtMs,
       setHasProxyPassword: (h) => { hasProxyPassword = h; },
       attachSseClient: (r, w) => sseHub.attach(r, w),
-      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(),
+      buildSnapshot, buildHealth, scheduleBroadcastDiff, broadcastStage: () => scheduleBroadcastStage(), onPetPlayEvent: (k, h) => { desktopPetSync?.recordPlayEvent(k, h); },
       setClientWorkspaces: (uris) => { clientWorkspaceRoots = uris.map(uriToFsPath).filter((p) => Boolean(p && existsSync(p))); },
       close, proxyProbe,
     },

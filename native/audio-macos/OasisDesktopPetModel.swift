@@ -4,15 +4,27 @@ import Foundation
 
 // MARK: - 1. State & Protocol Models
 
+struct DesktopPetMarketItem: Equatable {
+    let symbol: String
+    let label: String
+    let price: String
+    let barePrice: String
+    let delta: String
+    let dir: String // "up" | "down" | "flat"
+}
+
 struct DesktopPetState: Equatable {
     var visible = false
     var mirrored = false
     var autoHideOnMirror = true
     var character = "pup"        // "pup" | "golden" | "whale" | "rocky" | "joi" | "tars"
     var style = "auto"           // "auto" | persona / outfit / chassis skin per character
-    var size = "md"              // "sm" | "md" | "lg"
+    var size = "md"              // "sm" | "md" | "lg" | "xl"
     var alwaysOnTop = true
     var showSpeechBubble = true
+    var showMarketTicker = false
+    var marketPriceOnly = false
+    var marketItems: [DesktopPetMarketItem] = []
     var anchor = "bottomRight"   // "bottomRight" | "bottomLeft" | "topRight" | "custom"
     var x: Double? = nil
     var y: Double? = nil
@@ -24,6 +36,8 @@ struct DesktopPetState: Equatable {
     var locale = "en"
     var isDark: Bool? = nil
     var accentHex: String? = nil
+    var bondLevel = 1
+    var humorPct: Int? = nil
 
     var effectiveVisible: Bool {
         visible && !(mirrored && autoHideOnMirror)
@@ -50,11 +64,29 @@ struct DesktopPetState: Equatable {
             "tars", "case", "endurance"].contains(st) {
             s.style = st
         }
-        if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg"].contains(sz) {
+        if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg", "xl"].contains(sz) {
             s.size = sz
         }
         if let top = obj["alwaysOnTop"] as? Bool { s.alwaysOnTop = top }
         if let sb = obj["showSpeechBubble"] as? Bool { s.showSpeechBubble = sb }
+        if let smt = obj["showMarketTicker"] as? Bool { s.showMarketTicker = smt }
+        if let mpo = obj["marketPriceOnly"] as? Bool { s.marketPriceOnly = mpo }
+        if obj["marketItems"] is NSNull {
+            s.marketItems = []
+        } else if let rawItems = obj["marketItems"] as? [[String: Any]] {
+            var parsedItems: [DesktopPetMarketItem] = []
+            for raw in rawItems.prefix(3) {
+                guard let price = (raw["price"] as? String).flatMap({ sanitizeSingleLine($0, maxLen: 16) }) else { continue }
+                let barePrice = (raw["barePrice"] as? String).flatMap({ sanitizeSingleLine($0, maxLen: 16) }) ?? price
+                let symbol = (raw["symbol"] as? String).flatMap({ sanitizeSingleLine($0, maxLen: 18) }) ?? ""
+                let label = (raw["label"] as? String).flatMap({ sanitizeSingleLine($0, maxLen: 12) }) ?? symbol
+                let delta = (raw["delta"] as? String).flatMap({ sanitizeSingleLine($0, maxLen: 10) }) ?? ""
+                let rawDir = (raw["dir"] as? String)?.lowercased() ?? "flat"
+                let dir = (rawDir == "up" || rawDir == "down") ? rawDir : "flat"
+                parsedItems.append(DesktopPetMarketItem(symbol: symbol, label: label, price: price, barePrice: barePrice, delta: delta, dir: dir))
+            }
+            s.marketItems = parsedItems
+        }
         if let anc = obj["anchor"] as? String {
             switch anc {
             case "bottomRight", "bottomLeft", "topRight", "custom": s.anchor = anc
@@ -107,6 +139,12 @@ struct DesktopPetState: Equatable {
         } else if let hex = obj["accentHex"] as? String, !hex.isEmpty {
             s.accentHex = String(hex.prefix(16))
         }
+        if let bl = parseFiniteDouble(obj["bondLevel"]) {
+            s.bondLevel = Int(max(1.0, min(5.0, bl)).rounded())
+        }
+        if let hp = parseFiniteDouble(obj["humorPct"]) {
+            s.humorPct = Int(max(0.0, min(100.0, hp)).rounded())
+        }
         return s
     }
 
@@ -124,6 +162,17 @@ struct DesktopPetState: Equatable {
 
     static func defaultPose(for character: String) -> String {
         character == "joi" ? "billboard" : "idle"
+    }
+
+    static func isStyleValid(_ style: String, for character: String) -> Bool {
+        if style == "auto" { return true }
+        switch character {
+        case "joi":   return ["billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch"].contains(style)
+        case "whale": return ["sailor", "hoodie", "r1", "plush"].contains(style)
+        case "rocky": return ["basalt", "xenonite", "eva"].contains(style)
+        case "tars":  return ["tars", "case", "endurance"].contains(style)
+        default:      return ["royal", "knight", "holiday", "duo"].contains(style)
+        }
     }
 
     static func resolvePoseKey(character: String, mood: String, style: String, altFrame: Bool) -> String {
@@ -144,6 +193,7 @@ struct DesktopPetState: Equatable {
         if character == "whale" {
             if mood == "sleep" { return "sleep" }
             if mood == "error" { return "error" }
+            if style == "sailor" { return "idle" }
             if ["hoodie", "r1", "plush"].contains(style) { return style }
             switch mood {
             case "working", "reading", "waiting", "happy": return mood
@@ -153,6 +203,7 @@ struct DesktopPetState: Equatable {
         if character == "rocky" {
             if mood == "sleep" { return "sleep" }
             if mood == "error" { return "error" }
+            if style == "basalt" { return "idle" }
             if ["xenonite", "eva"].contains(style) { return style }
             switch mood {
             case "working", "reading", "waiting", "happy": return mood
@@ -162,6 +213,7 @@ struct DesktopPetState: Equatable {
         if character == "tars" {
             if mood == "sleep" { return "sleep" }
             if mood == "error" { return "error" }
+            if style == "tars" { return "idle" }
             if ["case", "endurance"].contains(style) { return style }
             switch mood {
             case "working", "reading", "waiting", "happy": return mood
@@ -208,10 +260,11 @@ struct DesktopPetState: Equatable {
 }
 
 struct DesktopPetEvent {
-    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech"
+    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech" | "stroll" | "chase" | "trick" | "spin" | "treat" | "dance"
     let label: String?
     let quip: String?
     let durationMs: Int
+    let humorPct: Int?
 
     static func parse(_ obj: [String: Any]) -> DesktopPetEvent {
         let kind = (obj["kind"] as? String)?.lowercased() ?? "poke"
@@ -223,7 +276,8 @@ struct DesktopPetEvent {
         } else {
             rawDur = 2500
         }
-        return DesktopPetEvent(kind: kind, label: label, quip: quip, durationMs: rawDur)
+        let humorPct = DesktopPetState.parseFiniteDouble(obj["humorPct"]).map { Int(max(0.0, min(100.0, $0)).rounded()) }
+        return DesktopPetEvent(kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct)
     }
 }
 
@@ -231,20 +285,34 @@ struct PetLayoutMetrics {
     let panelSize: NSSize
     let charSize: CGFloat
     let pillFontSize: CGFloat
+    let hitInsetX: CGFloat
 
-    static func forSize(_ size: String) -> PetLayoutMetrics {
+    static func forSize(_ size: String, character: String = "pup") -> PetLayoutMetrics {
+        let baseChar: CGFloat
+        let basePanelW: CGFloat
+        let headroom: CGFloat
+        let pillFont: CGFloat
         switch size {
-        case "sm": return PetLayoutMetrics(panelSize: NSSize(width: 204, height: 132), charSize: 80, pillFontSize: 10.0)
-        case "lg": return PetLayoutMetrics(panelSize: NSSize(width: 276, height: 204), charSize: 136, pillFontSize: 11.5)
-        default:   return PetLayoutMetrics(panelSize: NSSize(width: 236, height: 164), charSize: 104, pillFontSize: 10.5)
+        case "sm": baseChar = 80;  basePanelW = 204; headroom = 52; pillFont = 10.0
+        case "lg": baseChar = 136; basePanelW = 276; headroom = 68; pillFont = 11.5
+        case "xl": baseChar = 176; basePanelW = 316; headroom = 74; pillFont = 12.0
+        default:   baseChar = 104; basePanelW = 236; headroom = 60; pillFont = 10.5
         }
+        // Optical height compensation for tall full-body figures (Joi & Blue Whale Girl)
+        // so facial expression & costume details read crisply on Retina displays.
+        let opticalScale: CGFloat = character == "joi" ? 1.34 : (character == "whale" ? 1.22 : 1.0)
+        let effChar = floor((baseChar * opticalScale) / 2.0) * 2.0
+        let panelW = max(basePanelW, effChar + 92.0)
+        let panelH = effChar + headroom
+        let hitInsetX: CGFloat = character == "joi" ? floor(effChar * 0.18) : -4.0
+        return PetLayoutMetrics(panelSize: NSSize(width: panelW, height: panelH), charSize: effChar, pillFontSize: pillFont, hitInsetX: hitInsetX)
     }
 
     var characterRect: CGRect {
         CGRect(x: floor((panelSize.width - charSize) / 2.0), y: 6.0, width: charSize, height: charSize)
     }
 
-    var characterHitRect: CGRect { characterRect.insetBy(dx: -4.0, dy: -4.0) }
+    var characterHitRect: CGRect { characterRect.insetBy(dx: hitInsetX, dy: -4.0) }
 }
 
 struct PetRenderSnapshot {
@@ -266,6 +334,7 @@ struct PetRenderSnapshot {
     let surpriseHaloProgress: Double
     let fxParticles: [PetParticle]
     let physicsPose: PetPhysicsPose
+    let trick: PetTrickSnapshot
 }
 
 // MARK: - Right-Click Native NSMenu Extension
@@ -395,11 +464,12 @@ extension OasisDesktopPetPanel {
         let playItem = NSMenuItem(title: zh ? "✦ 快速互动" : "✦ Quick Play", action: nil, keyEquivalent: "")
         let playSub = NSMenu(title: "Quick Play")
         let plays: [(id: String, title: String)] = [
+            ("signature_trick", PetTrickQuips.signatureMenuTitle(character: state.character, zh: zh)),
+            ("dance", zh ? "四拍欢庆舞 ♪" : "Celebration Dance ♪"),
             ("toss_treat", zh ? "投喂零食 / 白米饭 / 棱镜" : "Toss Treat / Rice / Prism"),
             ("spin_flourish", zh ? "开心转圈圈 (360°)" : "Spin Flourish (360°)"),
             ("stroll", zh ? "桌面漫步巡逻 🐾" : "Desktop Stroll 🐾"),
             ("chase", zh ? "追逐鼠标光标 🎯" : "Playful Cursor Chase 🎯"),
-            ("signature_trick", zh ? "触发招牌绝技 ✨" : "Signature Trick ✨"),
             ("hologram_morph", zh ? "随机变装秀" : "Surprise Morph Show"),
             ("amaze_chord", zh ? "演奏专属和弦 ♪" : "Play Chime Chord ♪"),
         ]
@@ -412,7 +482,7 @@ extension OasisDesktopPetPanel {
         menu.addItem(playItem)
 
         menu.addItem(.separator())
-        for sz in [("sm", zh ? "尺寸: S (小)" : "Size: S"), ("md", zh ? "尺寸: M (中)" : "Size: M"), ("lg", zh ? "尺寸: L (大)" : "Size: L")] {
+        for sz in [("sm", zh ? "尺寸: S (小)" : "Size: S"), ("md", zh ? "尺寸: M (中)" : "Size: M"), ("lg", zh ? "尺寸: L (大)" : "Size: L"), ("xl", zh ? "尺寸: XL (特大)" : "Size: XL")] {
             let mi = NSMenuItem(title: sz.1, action: #selector(menuSelectSize(_:)), keyEquivalent: "")
             mi.target = self; mi.representedObject = sz.0; mi.state = (state.size == sz.0) ? .on : .off
             menu.addItem(mi)
@@ -432,6 +502,18 @@ extension OasisDesktopPetPanel {
         let bubbleItem = NSMenuItem(title: zh ? "状态气泡" : "Speech Bubbles", action: #selector(menuToggleSpeechBubble(_:)), keyEquivalent: "")
         bubbleItem.target = self; bubbleItem.state = state.showSpeechBubble ? .on : .off
         menu.addItem(bubbleItem)
+
+        let marketItem = NSMenuItem(title: zh ? "桌面行情" : "Market Ticker", action: nil, keyEquivalent: "")
+        let marketSub = NSMenu(title: "Market Ticker")
+        let showMarketMi = NSMenuItem(title: zh ? "显示行情" : "Show Ticker", action: #selector(menuToggleMarketTicker(_:)), keyEquivalent: "")
+        showMarketMi.target = self; showMarketMi.state = state.showMarketTicker ? .on : .off
+        marketSub.addItem(showMarketMi)
+        let priceOnlyMi = NSMenuItem(title: zh ? "仅显示价格" : "Price Only", action: #selector(menuToggleMarketPriceOnly(_:)), keyEquivalent: "")
+        priceOnlyMi.target = self; priceOnlyMi.state = state.marketPriceOnly ? .on : .off
+        priceOnlyMi.isEnabled = state.showMarketTicker
+        marketSub.addItem(priceOnlyMi)
+        marketItem.submenu = marketSub
+        menu.addItem(marketItem)
 
         let topItem = NSMenuItem(title: zh ? "始终置顶" : "Always on Top", action: #selector(menuToggleAlwaysOnTop(_:)), keyEquivalent: "")
         topItem.target = self; topItem.state = state.alwaysOnTop ? .on : .off
@@ -463,10 +545,27 @@ extension OasisDesktopPetPanel {
         emitPetAction(["action": "setShowSpeechBubble", "showSpeechBubble": show])
     }
 
+    @objc private func menuToggleMarketTicker(_ sender: NSMenuItem) {
+        let show = !state.showMarketTicker
+        let next = syncLockedState { $0.showMarketTicker = show }
+        applyOnMain(next)
+        emitPetAction(["action": "setShowMarketTicker", "showMarketTicker": show])
+    }
+
+    @objc private func menuToggleMarketPriceOnly(_ sender: NSMenuItem) {
+        let only = !state.marketPriceOnly
+        let next = syncLockedState { $0.marketPriceOnly = only }
+        applyOnMain(next)
+        emitPetAction(["action": "setMarketPriceOnly", "marketPriceOnly": only])
+    }
+
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) else { return }
         activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
-        let next = syncLockedState { $0.character = id }
+        let next = syncLockedState {
+            $0.character = id
+            if !DesktopPetState.isStyleValid($0.style, for: id) { $0.style = "auto" }
+        }
         applyOnMain(next)
         emitPetAction(["action": "setCharacter", "character": id])
     }
@@ -489,7 +588,7 @@ extension OasisDesktopPetPanel {
     }
 
     @objc private func menuSelectSize(_ sender: NSMenuItem) {
-        guard let sz = sender.representedObject as? String, ["sm", "md", "lg"].contains(sz) else { return }
+        guard let sz = sender.representedObject as? String, ["sm", "md", "lg", "xl"].contains(sz) else { return }
         let next = syncLockedState { $0.size = sz }
         applyOnMain(next)
         emitPetAction(["action": "setSize", "size": sz])
