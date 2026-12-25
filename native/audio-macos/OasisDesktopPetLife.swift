@@ -110,7 +110,7 @@ final class PetLifeState {
         isHovered: Bool, isProximityTracked: Bool, hoverX: Double, hoverY: Double,
         wantBreath: Bool, suppressed: Bool,
         externalImpulseX: Float = 0, wantTalkSprite: Bool = false, warmth: Double = 0,
-        temperament: String = "calm"
+        temperament: String = "calm", allowBlinkWhileSuppressed: Bool = false
     ) -> PetLifePose {
         let fdt = Float(max(0.001, min(0.05, dt)))
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -143,7 +143,7 @@ final class PetLifeState {
 
         // Non-periodic natural eye blink (3.2..6.8s, 55ms close / 35ms hold / 85ms open, 18% double-blink)
         var naturalBlink: Float = 0.0
-        if organicEyes && mood != "sleep" && !suppressed && !reduceMotion {
+        if organicEyes && mood != "sleep" && (!suppressed || allowBlinkWhileSuppressed) && !reduceMotion {
             if nextBlinkAt == 0 {
                 nextBlinkAt = now + Double.random(in: 2.6...5.4)
             }
@@ -393,8 +393,15 @@ extension OasisDesktopPetPanel {
             return (false, false)
         }
         // High-rate (60-120Hz ProMotion): direct interaction, physics, morphs, lip-sync, tricks, bursts, or edge-peek slide
-        // Steady working/reading/waiting drops to calm 30Hz (50-70% lower GPU burn during long AI turns!).
-        if now < burstUntil || now < morphUntil || speechEngine.isActive(now: now)
+        // Steady working/reading/waiting and calm idle phrases drop to calm 30Hz (50-70% lower GPU burn!).
+        let activeDirectReaction: Bool = {
+            switch choreographer.activeReactionKind(now: now) {
+            case .headPat, .bellyTickle, .poke, .startle, .celebrate: return true
+            default: return false
+            }
+        }()
+        if now < burstUntil || now < morphUntil || now < headPatSquintUntil || activeDirectReaction
+            || speechEngine.isActive(now: now)
             || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
             || isEdgePeekSliding() {
             return (true, true)
@@ -402,7 +409,8 @@ extension OasisDesktopPetPanel {
         // Calm-rate (24-30Hz) or interactive hover/proximity gaze: settles cleanly to 0.0% CPU when idle
         let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
         let awakeAtlas = actionMachine.isMultiFrameActive && wantCalmBreathNow(now)
-        if wantCalmBreathNow(now) || lifeState.isSettling() || recentProx || awakeAtlas {
+        if wantCalmBreathNow(now) || lifeState.isSettling() || choreographer.isReactionActive(now: now)
+            || skeletonRig.isSettling() || recentProx || awakeAtlas {
             return (true, isHovered || recentProx)
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
@@ -474,8 +482,9 @@ extension OasisDesktopPetPanel {
         bubbleWorkItem = nil
     }
 
-    func scheduleSleepWorkItem() {
+    func scheduleSleepWorkItem(delayOverrideSec: Double? = nil) {
         guard sleepWorkItem == nil else { return }
+        let sleepCutoff = ProcessInfo.processInfo.isLowPowerModeEnabled ? 90.0 : 240.0
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.sleepWorkItem = nil
@@ -483,13 +492,19 @@ extension OasisDesktopPetPanel {
             guard self.state.effectiveVisible, !self.screenAsleep,
                   self.panel?.isVisible == true, self.state.mood == "idle",
                   !self.isHovered, now >= self.burstUntil, now >= self.bubbleUntil else { return }
+            // Only auto-sleep when the user is genuinely away from keyboard/mouse (fixes premature sleep while working!)
+            let awaySec = Self.safeSecondsSinceLastInput()
+            if awaySec < sleepCutoff {
+                self.scheduleSleepWorkItem(delayOverrideSec: max(15.0, sleepCutoff - awaySec))
+                return
+            }
             self.isAutoSleeping = true
             self.renderCurrentFrame()
             self.reconcileTimers()
         }
         sleepWorkItem = work
-        let sleepDelaySec = ProcessInfo.processInfo.isLowPowerModeEnabled ? 90 : 240
-        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(sleepDelaySec), execute: work)
+        let delaySec = delayOverrideSec ?? sleepCutoff
+        DispatchQueue.main.asyncAfter(deadline: .now() + delaySec, execute: work)
     }
 
     func cancelSleepWorkItem() {
@@ -500,11 +515,16 @@ extension OasisDesktopPetPanel {
     func scheduleIdleBeatWorkItem() {
         guard idleBeatWorkItem == nil, state.temperament != "quiet" else { return }
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        // Calm, dignified in-place micro-beats (never unprompted window sliding!)
+        let awaySec = Self.safeSecondsSinceLastInput()
+        // Active-desk punctuated articulated phrases (slow & calm, zero continuous idle GPU burn!)
         let delay: Double
-        if lowPower { delay = Double.random(in: 30.0...45.0) }
-        else if state.temperament == "playful" { delay = Double.random(in: 14.0...26.0) }
-        else { delay = Double.random(in: 22.0...38.0) }
+        if lowPower {
+            delay = Double.random(in: 30.0...45.0)
+        } else if awaySec < 45.0 {
+            delay = (state.temperament == "playful") ? Double.random(in: 5.0...9.0) : Double.random(in: 8.0...14.0)
+        } else {
+            delay = (state.temperament == "playful") ? Double.random(in: 16.0...26.0) : Double.random(in: 24.0...38.0)
+        }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.idleBeatWorkItem = nil
@@ -534,6 +554,7 @@ extension OasisDesktopPetPanel {
             reconcileTimers()
             return
         }
+        choreographer.triggerCalmIdlePhrase(character: state.character, now: now)
         _ = lifeState.triggerGesture(character: state.character, now: now)
         renderCurrentFrame()
         reconcileTimers()
@@ -554,6 +575,7 @@ extension OasisDesktopPetPanel {
             bubbleUntil = max(bubbleUntil, now + max(2.4, durationSec))
         }
         speechEngine.begin(text: text, character: state.character, bubbleDurationSec: max(2.4, durationSec), now: now)
+        choreographer.triggerReaction(.poke, now: now, duration: 2.0)
         _ = lifeState.triggerGesture(character: state.character, now: now)
         emitPetAction(["action": "poke", "chimeOnly": true, "motif": "chat"])
         renderCurrentFrame()

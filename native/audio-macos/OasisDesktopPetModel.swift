@@ -390,6 +390,7 @@ struct PetRenderSnapshot {
     let trick: PetTrickSnapshot
     let speech: PetSpeechFrame
     let lifePose: PetLifePose
+    let skeleton: PetSkeletonUniforms
     let atlasSlice: PetAtlasFrameSlice?
     let hoveredSatellite: DesktopPetSatellite?
     let isWalking: Bool

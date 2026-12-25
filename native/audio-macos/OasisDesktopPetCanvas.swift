@@ -615,14 +615,15 @@ final class PetCanvasView: NSView {
                 : Float(0.18 + 0.14 * sin(snap.phase * 1.4))
         )
 
-        // Whale 2-layer tail wave: restrained +-4.2 deg calm idle, +-7.2 deg happy/poke, silky double-harmonic fluid bend
-        let tailAmp: Float = (snap.effectiveMood == "happy" || snap.pokeProgress > 0.001) ? 1.55 : 1.0
+        // Whale 2-layer tail wave: restrained +-4.8 deg calm idle, +-8.2 deg head-pat/happy/poke, silky double-harmonic bend
+        let tailAmp: Float = (snap.effectiveMood == "happy" || snap.pokeProgress > 0.001 || snap.physicsPose.warmth > 0.25) ? 1.65 : 1.10
+        let tailDrive = max(lp.breathEnv, Float(snap.physicsPose.warmth), snap.pokeProgress > 0.001 ? 1.0 : 0.0)
         let tailAngleRad: Float = tailImg != nil
-            ? (sin(lp.breathPhase * 1.15) * 0.068 * tailAmp * lp.breathEnv
-                + sin(lp.breathPhase * 2.30 - 0.5) * 0.016 * tailAmp * lp.breathEnv
-                + lp.lagX * 0.45)
+            ? (sin(lp.breathPhase * 1.15) * 0.078 * tailAmp * tailDrive
+                + sin(lp.breathPhase * 2.30 - 0.5) * 0.018 * tailAmp * tailDrive
+                + lp.lagX * 0.52)
             : 0.0
-        let tailTipBend: Float = tailImg != nil ? (cos(lp.breathPhase * 1.15) * 0.042 * tailAmp * lp.breathEnv) : 0.0
+        let tailTipBend: Float = tailImg != nil ? (cos(lp.breathPhase * 1.15) * 0.048 * tailAmp * tailDrive) : 0.0
 
         let params = PetMetalDrawParams(
             character: ch,
@@ -679,7 +680,11 @@ final class PetCanvasView: NSView {
             tarsArticulated: tarsArticulated,
             isWalking: snap.isWalking,
             isHappyBurst: snap.effectiveMood == "happy" || snap.pokeProgress > 0.001,
-            isWorkingMood: snap.effectiveMood == "working" || snap.effectiveMood == "reading" || snap.effectiveMood == "waiting"
+            isWorkingMood: snap.effectiveMood == "working" || snap.effectiveMood == "reading" || snap.effectiveMood == "waiting",
+            isDragging: snap.physicsPose.isDragging,
+            effectiveMood: snap.effectiveMood,
+            poseKey: activePose,
+            skeleton: snap.skeleton
         )
         return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
     }

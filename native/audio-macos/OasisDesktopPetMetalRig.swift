@@ -394,12 +394,19 @@ final class PetRigTextureCache {
 
 /// Computes CPU back-to-front Z-sorted 3D kinematic uniforms for TARS's 4 independent brushed-titanium slabs.
 enum PetTarsArticulator {
-    // Exact measured vertical slab seams on 640x640 tars/idle.webp (zero perspective distortion)
-    static let slabBounds: [(u0: Float, u1: Float)] = [
+    // Exact measured vertical slab seams on 640x640 tars/idle.webp & tars/endurance.webp
+    static let slabBoundsIdle: [(u0: Float, u1: Float)] = [
         (0.228, 0.364), // Slab 0: outer left
         (0.364, 0.498), // Slab 1: inner left (OLED left half)
         (0.498, 0.634), // Slab 2: inner right (OLED right half + Cue Light)
         (0.634, 0.772), // Slab 3: outer right
+    ]
+
+    static let slabBoundsEndurance: [(u0: Float, u1: Float)] = [
+        (0.232, 0.383), // Slab 0: outer left
+        (0.383, 0.520), // Slab 1: inner left
+        (0.520, 0.648), // Slab 2: inner right
+        (0.648, 0.776), // Slab 3: outer right
     ]
 
     static func buildSortedSlabs(
@@ -409,17 +416,18 @@ enum PetTarsArticulator {
         isHappyBurst: Bool,
         isWorking: Bool
     ) -> [PetTarsSlabUniforms] {
+        let bounds = (params.poseKey == "endurance") ? slabBoundsEndurance : slabBoundsIdle
         let phase = params.slabStepPhase
         let env = params.breathEnv
-        let gazeYaw = params.gazeX * 0.13
-        let gazePitch = params.gazeY * 0.06
+        let gazeYaw = params.gazeX * 0.14
+        let gazePitch = params.gazeY * 0.065
         let halfThick: Float = 0.022
 
         var items: [(zOrder: Float, uniform: PetTarsSlabUniforms)] = []
         items.reserveCapacity(4)
 
         for i in 0..<4 {
-            let b = slabBounds[i]
+            let b = bounds[i]
             let isInner = (i == 1 || i == 2)
             let sideSign: Float = (i < 2) ? -1.0 : 1.0
 
@@ -432,7 +440,17 @@ enum PetTarsArticulator {
             var dz: Float = isInner ? 0.016 : -0.008
             var pivotY: Float = 0.49
 
-            if isHappyBurst {
+            if params.isDragging {
+                // Suspended monolith: outer slabs dangle slightly below core & swing gently with drag angle
+                let dangle = sin(params.timeSec * 4.4 + sideSign * 0.6) * 0.045
+                pivotY = 0.24
+                if !isInner {
+                    rollZ += sideSign * 0.055 + params.angleRad * 0.28 + dangle
+                    dy += 0.014
+                } else {
+                    pitchX += 0.045
+                }
+            } else if isHappyBurst {
                 // Restrained, silky Interstellar V-cheer / pinwheel flourish (inner core stays unified so OLED never splits!)
                 let flourish = sin(params.timeSec * 3.8) * 0.5 + 0.5
                 if !isInner {
@@ -458,21 +476,45 @@ enum PetTarsArticulator {
                     dy -= max(0.0, -cos(phase * 1.9)) * 0.010
                     dz -= strideWave * 0.010
                 }
-            } else if isWorking {
-                // Calm hydraulic precision calibration during long AI turns (<= 2pt peripheral displacement)
-                let cal = sin(phase * 0.85) * env
+            } else if params.effectiveMood == "error" {
+                let alert = sin(params.timeSec * 4.2) * env
                 if !isInner {
-                    dy += cal * 0.0065
-                    pitchX += cal * 0.032
+                    rollZ += sideSign * 0.045 * alert
+                    pitchX += alert * 0.035
                 } else {
-                    dy -= cal * 0.0035
+                    yawY += alert * 0.055
+                }
+            } else if params.effectiveMood == "waiting" {
+                let beckon = max(0.0, sin(params.timeSec * 1.9)) * env
+                if !isInner {
+                    dy -= 0.009 * beckon
+                    yawY += sideSign * (0.045 + 0.035 * beckon)
+                    rollZ += sideSign * 0.032 * beckon
+                } else {
+                    pitchX += 0.035 * env
+                }
+            } else if isWorking {
+                // Calm hydraulic precision calibration during long AI turns (smooth, visibly alive, low amplitude)
+                let cal = sin(phase * 1.15) * env
+                let scan = sin(phase * 0.55) * env
+                if !isInner {
+                    dy += cal * 0.011 * sideSign
+                    pitchX += cal * 0.048 * sideSign
+                    yawY += sideSign * 0.030 * scan
+                } else {
+                    dy -= abs(cal) * 0.0045
+                    yawY += scan * 0.045
                 }
             } else {
-                // Quiet idle micro-poise
-                let calm = sin(phase * 0.72) * env
-                dy += (isInner ? -0.0025 : 0.0040) * calm
+                // Calm living idle poise with gentle hydraulic micro-calibration
+                let calm = sin(phase * 0.78) * env
+                let shift = sin(phase * 0.42) * env
+                dy += (isInner ? -0.0040 : 0.0065) * calm
                 if !isInner {
-                    yawY += sideSign * 0.025 * calm
+                    yawY += sideSign * (0.038 * calm + 0.025 * shift)
+                    pitchX += sideSign * 0.024 * shift
+                } else {
+                    yawY += 0.030 * shift
                 }
             }
 

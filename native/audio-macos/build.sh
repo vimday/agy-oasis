@@ -24,6 +24,8 @@ PET_LIFE_SRC="${SCRIPT_DIR}/OasisDesktopPetLife.swift"
 PET_DISPLAY_SRC="${SCRIPT_DIR}/OasisDesktopPetDisplayLink.swift"
 PET_METAL_SRC="${SCRIPT_DIR}/OasisDesktopPetMetal.swift"
 PET_METAL_RIG_SRC="${SCRIPT_DIR}/OasisDesktopPetMetalRig.swift"
+PET_SKELETON_SRC="${SCRIPT_DIR}/OasisDesktopPetSkeleton.swift"
+PET_CHOREO_SRC="${SCRIPT_DIR}/OasisDesktopPetRigChoreography.swift"
 PET_ATLAS_SRC="${SCRIPT_DIR}/OasisDesktopPetAtlas.swift"
 PET_ROAM_SRC="${SCRIPT_DIR}/OasisDesktopPetRoam.swift"
 PET_SAT_SRC="${SCRIPT_DIR}/OasisDesktopPetSatellites.swift"
@@ -66,6 +68,8 @@ build_one() {
     "${PET_DISPLAY_SRC}" \
     "${PET_METAL_SRC}" \
     "${PET_METAL_RIG_SRC}" \
+    "${PET_SKELETON_SRC}" \
+    "${PET_CHOREO_SRC}" \
     "${PET_ATLAS_SRC}" \
     "${PET_ROAM_SRC}" \
     "${PET_SAT_SRC}" \
@@ -116,7 +120,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.4.0"
+assert probe["version"] == "2.5.0"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
 assert isinstance(probe["activeDisplayCount"], int) and probe["activeDisplayCount"] >= 1
@@ -149,7 +153,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.4.0"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.5.0"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"

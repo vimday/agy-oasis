@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.5.0 (2026-12-25)
+
+## English
+
+### Articulated Living Skeleton Engine — Slow, Silky 120fps Multi-Bone Body Language & Rig Calibration
+- **GPU 2D 8-Bone Hierarchical Skeletal Skinning (`OasisDesktopPetSkeleton.swift`, `OasisDesktopPetMetal.swift`):**
+  - Upgraded the procedural Metal soft-body mesh from `16×24` to **`24×32` (`4,608` verts)** and bound a zero-ABI-break 400-byte **`PetSkeletonUniforms`** buffer at Vertex `[[buffer(1)]]` (`8` hierarchical 2D bones: `pelvis`, `spine`, `head/neck`, `earL/hairL`, `earR/hairR`, `armL`, `armR/clawR`, `tail/hem/legsDangle`) solved via per-bone analytical `Spring1D` chains and normalized Gaussian capsule Linear Blend Skinning (`∑W_i = 1.0`, zero tearing, 100% Retina 640px HD fidelity, Motion Ownership Mutex respected for external Confirmo/Codex atlases).
+  - **Dynamic Scruff Drag Pivot (`scalePivot.w` `0.95 → 0.26`)**: Picking up and dragging any companion now smoothly shifts the suspension pivot from feet to top scruff/shoulders while releasing ground-pin constraints so limbs, feet, ears, hair, and tails genuinely dangle and swing with velocity pendulum lag—and eye blinking stays alive while dragged.
+- **Slow, Low-Amplitude Articulated Body-Language Choreographer (`OasisDesktopPetRigChoreography.swift`, `OasisDesktopPet.swift`, `OasisDesktopPetInteractions.swift`):**
+  - Restored genuinely alive, graceful, peripheral-calm body language across **all 12 states and all 6 built-in companions** (`working` rhythmic focus cadence, `reading` gentle scan, `waiting` inquisitive head-tilt & beckon, `happy` buoyant double-nod, `error` restrained worried head-shake & ear droop, `talk` syllable-coupled head nod & gesture accent, plus slow `idleLook` / `idleStretch` / `idleWave` phrases).
+  - **Distinct Zone-Specific Touch Responses (`headPat` / `bellyTickle` / `poke`)**: Head-pat clicks and hover rubs now keep the hero pose live so warm `^ ^` smiling eye squint (`texBlink`), folded ears, wagging tail, and lip-sync (`texTalk`) shine seamlessly instead of being cancelled by an abrupt pose swap; belly tickles curl the torso with kicking paws/ears; body pokes trigger a friendly attentive perk & nod.
+  - **TARS 3D Articulator Calibration (`OasisDesktopPetMetalRig.swift`)**: Added exact per-pose `slabBoundsEndurance` (`0.383 / 0.520 / 0.648`) alongside `slabBoundsIdle`, plus suspended outer-slab drag dangle, beckoning `waiting` posture, alert `error` stance, and smoother hydraulic `working` calibration.
+- **Pixel-Calibrated `rig.png` Maps (`scripts/rebuild-pet-rigs.mjs`, `plugin/assets/pet/*/rig.png`):**
+  - Fixed all 5 pixel-level rig alignment defects: moved `joi/rig.png` breeze strictly to coat hem `v[.42,.60]` (eliminating knee/boot sway and collar bleed), isolated `rocky/rig.png` outer waving claw + added **3-point multi-depth ground pins** (`v=.49/.59/.92`), cleared `whale/rig.png` overlap off her raised waving hand, expanded `pup`/`golden` clipped right ears, and **activated Golden Retriever's protruding tail wag** (`u[.06,.19] v[.73,.87]`).
+- **Active-Desk Presence & Premature Auto-Sleep Fix (`OasisDesktopPetLife.swift`, `styles-pet.ts`):**
+  - Fixed `scheduleSleepWorkItem` to verify `CGEventSource.secondsSinceLastEventType` before auto-sleeping—companions no longer fall asleep after 4 minutes while you are actively working at your desk; while active (`awaySec < 45s`), calm punctuated `2.6–3.8s` articulated phrases fire every `8–14s` (`5–9s` playful) and settle cleanly back to **`0.0%` CPU/GPU** once `skeletonRig.isSettling()` completes.
+  - Extended calm non-idle CSS life parity (`working`, `reading`, `waiting`, `complete`, `error`) to Studio preview (`styles-pet.ts`).
+
+## 简体中文
+
+### 灵动骨骼肢体互动引擎 — 低幅慢节奏 120fps 多骨骼肢体语言与全阵容权重精校
+- **Metal 3.0 8 骨骼层级 2D 蒙皮引擎（`OasisDesktopPetSkeleton.swift`、`OasisDesktopPetMetal.swift`）：**
+  - 将软体网格由 `16×24` 升级为 **`24×32`（`4,608` 顶点）**，在 Vertex `[[buffer(1)]]` 绑定零破坏 400 字节 **`PetSkeletonUniforms`**（`8` 根层级骨骼：骨盆、脊柱、颈部/头部、左耳/左发、右耳/右发、左肢、右肢/Rocky 挥手爪、尾巴/衣摆/悬空双腿），每根骨骼由解析闭式 `Spring1D` 驱动，采用归一化高斯胶囊线性混合蒙皮（`∑W_i = 1.0`），彻底杜绝画面撕裂并保持 100% 640px 满锐度（外部社区图集继续严格遵守运动所有权互斥）。
+  - **拎起拖拽动态后颈支点（`scalePivot.w` `0.95 → 0.26`）**：抓起拖拽时支点从脚底平滑切至后颈/肩部并释放脚底锁定，四肢、双脚、耳朵与尾巴随水平速度自然下垂摆动，且拖拽期间保持自然眨眼不再僵直。
+- **克制丝滑的全阵容肢体编排器（`OasisDesktopPetRigChoreography.swift`、`OasisDesktopPet.swift`、`OasisDesktopPetInteractions.swift`）：**
+  - 为 **全部 6 位伴侣 × 12 种状态** 补齐低幅慢节奏、丝滑不眼花的真实肢体语言（`working` 专注微律动、`reading` 缓缓扫视阅读、`waiting` 歪头招手、`happy` 轻快双点头与摆尾、`error` 克制担忧摇头垂耳、`talk` 随说话音节颔首与手势点缀，以及待机期间缓慢优雅的 `idleLook` 东张西望 / `idleStretch` 伸懒腰 / `idleWave` 轻挥打招呼）。
+  - **分区域差异化触碰反馈（`headPat` / `bellyTickle` / `poke`）**：摸头点击与悬停抚摸不再粗暴切走 hero 姿态——头部轻贴掌心、双耳温柔后折、`^ ^` 暖心弯弯笑眼（`texBlink`）、摆尾与口型同步（`texTalk`）完整保留；挠肚皮触发蜷身轻笑与脚爪晃动；轻点身体则灵巧抬头轻点回应。
+  - **TARS 3D 四板精校（`OasisDesktopPetMetalRig.swift`）**：为 `endurance.webp` 补齐精确缝隙 `slabBoundsEndurance`（`0.383 / 0.520 / 0.648`），新增拖拽外板下垂、`waiting` 探头招手、`error` 警示与更灵动的 `working` 液压校准。
+- **像素级 `rig.png` 全量重校准（`scripts/rebuild-pet-rigs.mjs`、`plugin/assets/pet/*/rig.png`）：**
+  - 一举修复 5 处实测像素偏差：`joi/rig.png` 微风严格锁回风衣下摆 `v[.42,.60]`（彻底消除膝盖/长靴晃动与衣领溢染）；`rocky/rig.png` 仅保留外侧挥手爪尖并补齐 **三点不同深度脚底接地钉**（`v=.49/.59/.92`）；`whale/rig.png` 避让举起的手掌与水手袖；补全 `pup`/`golden` 被截断的右耳下半段，并 **首次激活小金毛身后小尾巴 120fps 真实摆动**（`u[.06,.19] v[.73,.87]`）。
+- **桌前活跃感知与防误休眠修复（`OasisDesktopPetLife.swift`、`styles-pet.ts`）：**
+  - 修复 `scheduleSleepWorkItem` 未检测键鼠活跃度导致工作 4 分钟就误入睡的 Bug——仅当用户真正离开键鼠达到休眠阈值（`240s` / 低电量 `90s`）才自动入睡；桌前活跃期间（`awaySec < 45s`）每 `8–14s`（`playful` `5–9s`）播放一段 `2.6–3.8s` 的缓慢舒展肢体小动作，待 `skeletonRig.isSettling()` 平滑归位后立刻回归 **`0.0%` CPU/GPU**。
+  - 同步补齐 Studio 展台在 `working`/`reading`/`waiting`/`complete`/`error` 下的柔和呼吸与微摆动效（`styles-pet.ts`）。
+
+---
+
 ## 2.4.0 (2026-12-25)
 
 ## English

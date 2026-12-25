@@ -165,8 +165,11 @@ extension OasisDesktopPetPanel {
         }
         if res.affectionBurst {
             PetHaptics.perform(.generic)
+            headPatSquintUntil = max(headPatSquintUntil, now + 2.3)
+            choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 18.0, count: 4, prism: state.character == "joi", now: now)
-            showInteractiveQuip(PetPhysicsQuips.rub(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
+            // Keep hero pose so warm smiling eye squint (`texBlink`), folded ears & lip-sync stay seamlessly active!
+            showInteractiveQuip(PetPhysicsQuips.rub(state.character, zh: state.isChinese), duration: 2.4, mood: nil)
             emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "zone": "head"])
             reconcileTimers()
         }

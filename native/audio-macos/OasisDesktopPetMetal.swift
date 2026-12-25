@@ -90,6 +90,10 @@ struct PetMetalDrawParams {
     let isWalking: Bool
     let isHappyBurst: Bool
     let isWorkingMood: Bool
+    let isDragging: Bool
+    let effectiveMood: String
+    let poseKey: String
+    let skeleton: PetSkeletonUniforms
 }
 
 private let kPetMetalShaderSource = """
@@ -112,6 +116,17 @@ struct SpriteUniforms {
     float4 atlasControl;
 };
 
+struct BoneTransformGPU {
+    float4 row0;    // (m00, m01, tx, weightStrength)
+    float4 row1;    // (m10, m11, ty, pinRelax)
+    float4 capsule; // (cx, cy, invRx, invRy)
+};
+
+struct SkeletonUniforms {
+    float4 header;              // x: boneCount, y: rigStrength, z: dragFactor, w: pivotV
+    BoneTransformGPU bones[8];
+};
+
 struct ShadowUniforms {
     float4 centerNDC;
     float4 colorAlpha;
@@ -128,8 +143,8 @@ struct ShadowVSOut {
     float2 local;
 };
 
-constant uint kCols = 16;
-constant uint kRows = 24;
+constant uint kCols = 24;
+constant uint kRows = 32;
 constant float2 kQuad[6] = {
     float2(0.0, 0.0), float2(1.0, 0.0), float2(0.0, 1.0),
     float2(1.0, 0.0), float2(1.0, 1.0), float2(0.0, 1.0)
@@ -156,6 +171,7 @@ fragment float4 petShadowFragment(ShadowVSOut in [[stage_in]],
 
 vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
                                constant SpriteUniforms& u [[buffer(0)]],
+                               constant SkeletonUniforms& skel [[buffer(1)]],
                                texture2d<float> texRigMask [[texture(0)]]) {
     constexpr sampler rigSamp(coord::normalized, address::clamp_to_edge, filter::linear);
 
@@ -270,6 +286,35 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
             // TARS (5) fallback for non-front skins (front chassis uses 3D 4-slab pipeline in OasisDesktopPetMetalRig.swift)
             float hyd = sin(u.mechParams.x) * 0.004 * bAmp * pinKeep;
             p.y += hyd;
+        }
+
+        // v2.5.0 GPU 8-Bone Normalized Linear Blend Skinning (sum W_i == 1.0 -> mathematically zero tearing!)
+        if (skel.header.x > 0.5 && skel.header.y > 0.002) {
+            float dragRelax = clamp(skel.header.z, 0.0, 1.0);
+            float skelPin = mix(pinKeep, 1.0, dragRelax * 0.92);
+            float2 q = charUV;
+            float2 accum = float2(0.0);
+            float wSum = 0.0;
+            int nBones = min(8, int(round(skel.header.x)));
+            for (int bi = 0; bi < nBones; bi++) {
+                BoneTransformGPU b = skel.bones[bi];
+                float strength = b.row0.w;
+                if (strength <= 0.001) continue;
+                float2 d = (q - b.capsule.xy) * b.capsule.zw;
+                float r2 = dot(d, d);
+                if (r2 >= 3.2) continue;
+                float wi = exp(-1.65 * r2) * strength;
+                float bonePin = mix(skelPin, 1.0, clamp(b.row1.w, 0.0, 1.0));
+                wi *= bonePin;
+                float2 bp = float2(b.row0.x * q.x + b.row0.y * q.y + b.row0.z,
+                                   b.row1.x * q.x + b.row1.y * q.y + b.row1.z);
+                accum += bp * wi;
+                wSum += wi;
+            }
+            float baseW = max(0.14, 1.0 - wSum);
+            float2 skinnedChar = (accum + q * baseW) / (wSum + baseW);
+            float2 deltaChar = (skinnedChar - q) * clamp(skel.header.y, 0.0, 1.0);
+            p += float2(flipX ? -deltaChar.x : deltaChar.x, deltaChar.y);
         }
     }
 
@@ -721,13 +766,15 @@ final class PetMetalRenderer {
         let effBreath = prof.breathAmp * params.breathEnv
         let effSecondary = prof.secondary * params.breathEnv
 
+        let dynPivotV: Float = params.isAtlas ? 0.95 : max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))
+
         // 2B. P3 Whale 2-Layer Fluid Back-Tail Pass (renders behind body_main.webp with zero skirt tearing!)
         if !params.isAtlas, let tailImg = params.tailImage, let tailKey = params.tailKey,
            let tailPipeline, let texTail = textureFor(key: tailKey, image: tailImg) {
             var tu = PetTailLayerUniforms(
                 viewportRect: vpRect,
                 rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
-                scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, 0.95),
+                scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, dynPivotV),
                 tailWave: SIMD4<Float>(0.515, 0.585, params.tailAngleRad, params.tailTipBend),
                 gazeAndDim: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp * 0.78, params.sleepDim),
                 rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity),
@@ -740,11 +787,11 @@ final class PetMetalRenderer {
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 8 * 8 * 6)
         }
 
-        // 2C. P1 + P2 + P4: 16x24 Material-Honest Mesh (4-Slot Composer + Linear Rig/Depth Mask + Atlas Mutex)
+        // 2C. P1 + P2 + P4 + v2.5.0 8-Bone Skinning: 24x32 Material-Honest Mesh
         var u = PetMetalSpriteUniforms(
             viewportRect: vpRect,
             rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
-            scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, 0.95),
+            scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, dynPivotV),
             softBody: SIMD4<Float>(params.breathPhase, effBreath, params.swayX, params.lagX),
             gazeTilt: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp, effMode),
             morphParams: SIMD4<Float>(params.blendT, params.sleepDim, params.talkBlend, params.timeSec),
@@ -756,9 +803,11 @@ final class PetMetalRenderer {
             nextAtlasRect: params.nextAtlasRect,
             atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipScale, params.isAtlas ? 1.0 : 0.0, hasRig ? 1.0 : 0.0)
         )
+        var skelUniform = params.isAtlas ? PetSkeletonUniforms.neutral : params.skeleton
 
         enc.setRenderPipelineState(spritePipeline)
         enc.setVertexBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
+        enc.setVertexBytes(&skelUniform, length: MemoryLayout<PetSkeletonUniforms>.stride, index: 1)
         enc.setVertexTexture(texRig, index: 0)
         enc.setFragmentBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
         enc.setFragmentTexture(texA, index: 0)
@@ -766,7 +815,7 @@ final class PetMetalRenderer {
         enc.setFragmentTexture(texBlink, index: 2)
         enc.setFragmentTexture(texTalk, index: 3)
         enc.setFragmentTexture(texRig, index: 4)
-        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 16 * 24 * 6)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 24 * 32 * 6)
         enc.endEncoding()
 
         cmd.present(drawable)

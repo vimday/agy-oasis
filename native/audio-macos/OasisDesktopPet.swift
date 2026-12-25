@@ -43,7 +43,11 @@ final class OasisDesktopPetPanel: NSObject {
     var actionMachine = PetActionMachine()
     let speechEngine = PetSpeechEngine()
     let lifeState = PetLifeState()
+    let skeletonRig = PetSkeletonRigState()
+    let choreographer = PetRigChoreographer()
     private var lastLifePose: PetLifePose = .neutral
+    private var lastSkeletonUniforms: PetSkeletonUniforms = .neutral
+    var headPatSquintUntil: CFAbsoluteTime = 0
     var morphOverrideStyle: String? = nil
     private var lastScrollAt: CFAbsoluteTime = 0
     var morphShowItems: [DispatchWorkItem] = []
@@ -232,8 +236,12 @@ final class OasisDesktopPetPanel: NSObject {
         cancelMorphShowItems()
         speechEngine.clear()
         lifeState.reset()
+        skeletonRig.reset()
+        choreographer.reset()
         actionMachine.reset()
         lastLifePose = .neutral
+        lastSkeletonUniforms = .neutral
+        headPatSquintUntil = 0
         fxState.reset()
         physicsState.reset()
         trickState.clearActive()
@@ -345,8 +353,12 @@ final class OasisDesktopPetPanel: NSObject {
             trickState.clearActive()
             speechEngine.clear()
             lifeState.reset()
+            skeletonRig.reset()
+            choreographer.reset()
             actionMachine.reset()
             lastLifePose = .neutral
+            lastSkeletonUniforms = .neutral
+            headPatSquintUntil = 0
             panel.ignoresMouseEvents = false
             cancelMorphShowItems()
         } else if prev.style != resolved.style {
@@ -493,18 +505,19 @@ final class OasisDesktopPetPanel: NSObject {
             pokeStartedAt = now
             pokeDuration = min(0.65, durSec)
             comboActive = false
-            burstMoodOverride = "happy"
-            burstUntil = max(burstUntil, now + durSec)
+            choreographer.triggerReaction(.poke, now: now, duration: min(1.8, durSec))
         case "done":
             pokeStartedAt = now
             pokeDuration = 0.55
             comboActive = false
             burstMoodOverride = "happy"
             burstUntil = max(burstUntil, now + durSec)
+            choreographer.triggerReaction(.celebrate, now: now, duration: min(2.8, durSec))
         case "error":
             comboActive = false
             burstMoodOverride = "error"
             burstUntil = max(burstUntil, now + durSec)
+            choreographer.triggerReaction(.startle, now: now, duration: 1.8)
         case "waiting":
             comboActive = false
             burstMoodOverride = "waiting"
@@ -572,7 +585,10 @@ final class OasisDesktopPetPanel: NSObject {
         // Slot 4 decouples lip-sync from pose morphs so speaking never cuts out during transitions!
         let wantTalk = PetSpeechEngine.shouldShowTalkSprite(character: state.character, basePose: basePose, speech: speechNow)
         let physPoseNow = physicsState.pose(now: now, phase: phase, character: state.character)
-        // Single-Owner Motion Arbitration: suppress Life gestures during ANY locomotion, drag, dance, trick, or external atlas!
+        let headPatSquint: Double = (now < headPatSquintUntil) ? 0.85 : 0.0
+        let effWarmth = max(physPoseNow.warmth, headPatSquint)
+        // Single-Owner Motion Arbitration: suppress Life gestures during locomotion/dance/trick/atlas,
+        // while keeping eyes blinking & articulated limbs dangling smoothly during drag!
         let lifeSuppressed = isAtlasActive || physicsState.isDragging || physicsState.isFlinging
             || physicsState.isWalking || physicsState.isDancingNow(now: now) || trickState.isActive(now: now)
 
@@ -583,8 +599,43 @@ final class OasisDesktopPetPanel: NSObject {
             wantBreath: wantCalmBreathNow(now), suppressed: lifeSuppressed,
             externalImpulseX: Float(physPoseNow.angle * 0.25),
             wantTalkSprite: wantTalk,
-            warmth: physPoseNow.warmth,
-            temperament: state.temperament
+            warmth: effWarmth,
+            temperament: state.temperament,
+            allowBlinkWhileSuppressed: physicsState.isDragging
+        )
+        let activePokeProg: Float = (pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration)
+            ? Float((now - pokeStartedAt) / pokeDuration)
+            : 0.0
+        let choreoTargets = choreographer.computeTargets(input: PetChoreographyInput(
+            now: now,
+            phase: phase,
+            character: state.character,
+            poseKey: basePose,
+            mood: curMood,
+            temperament: state.temperament,
+            isHovered: isHovered,
+            isProximityTracked: isProximityTracked,
+            isDragging: physicsState.isDragging,
+            isWalking: physicsState.isWalking,
+            isDancing: physicsState.isDancingNow(now: now),
+            isAtlas: isAtlasActive,
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            gazeX: lastLifePose.gazeX,
+            gazeY: lastLifePose.gazeY,
+            dragAngle: Float(physPoseNow.angle),
+            warmth: Float(effWarmth),
+            breathEnv: max(lastLifePose.breathEnv, choreographer.isReactionActive(now: now) ? 1.0 : 0.0),
+            speechActive: speechNow.active,
+            speechAmp: Float(speechNow.amplitude),
+            speechPhase: Float(phase * 3.8 + Double(max(0, speechNow.beatIndex)) * 0.7),
+            pokeProgress: activePokeProg
+        ))
+        lastSkeletonUniforms = skeletonRig.step(
+            dt: dt,
+            character: state.character,
+            poseKey: basePose,
+            targets: choreoTargets,
+            isDragging: physicsState.isDragging
         )
         _ = actionMachine.advance(
             dt: dt,
@@ -709,6 +760,7 @@ final class OasisDesktopPetPanel: NSObject {
             trick: trickState.snapshot(now: now),
             speech: speechEngine.sample(now: now),
             lifePose: lastLifePose,
+            skeleton: lastSkeletonUniforms,
             atlasSlice: atlasSlice,
             hoveredSatellite: hoveredSatellite,
             isWalking: physicsState.isWalking
@@ -961,13 +1013,27 @@ final class OasisDesktopPetPanel: NSObject {
         quipCounter += 1
         pokeStartedAt = now
         pokeDuration = isCombo ? 0.72 : (zone == "head" ? 0.46 : 0.56)
-        if zone == "belly" { physicsState.triggerTickle(now: now) }
-        else { physicsState.triggerBongoImpulse(now: now) }
+        if zone == "belly" {
+            physicsState.triggerTickle(now: now)
+            choreographer.triggerReaction(.bellyTickle, now: now, duration: 1.85)
+        } else if zone == "head" {
+            // Cozy head-pat keeps hero pose alive so warm `^ ^` smiling squint (`texBlink`), ears & lip-sync shine!
+            headPatSquintUntil = max(headPatSquintUntil, now + 2.15)
+            choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
+        } else {
+            physicsState.triggerBongoImpulse(now: now)
+            choreographer.triggerReaction(isCombo ? .celebrate : .poke, now: now)
+        }
         comboActive = isCombo
-        burstMoodOverride = "happy"
-        burstUntil = now + (isCombo ? 3.0 : 2.5)
         if isCombo {
+            burstMoodOverride = "happy"
+            burstUntil = now + 3.0
             fxState.spawnPokeBurst(character: state.character, streak: pokeStreak, now: now)
+        } else if zone != "head" {
+            // Keep hero rig/blink/talk live on single gentle tap while still running lively articulated reaction!
+            burstUntil = max(burstUntil, now + 1.85)
+        } else {
+            burstUntil = max(burstUntil, now + 2.25)
         }
         if state.showSpeechBubble {
             let fallbackText = isCombo
