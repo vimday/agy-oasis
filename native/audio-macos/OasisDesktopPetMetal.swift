@@ -6,22 +6,27 @@ import QuartzCore
 import simd
 
 // OasisDesktopPetMetal.swift
-// Native macOS GPU 60-120fps Live2D-style 2.5D Soft-Body Mesh Renderer (zero third-party deps, zero .metallib).
-// - Procedural 16x20 triangle grid (640 tris, <0.08ms/frame) with grounded feet anchor (v=1.0 locked).
-// - Character-calibrated organic chest breathing, second-order upper head/hair/ahoge pendulum lag,
-//   2.5D cursor perspective tilt & face parallax, and smooth GPU dual-texture crossfade (lip-sync + pose + Joi scan-wipe).
-// - Universal arm64 + x86_64 .shared staging -> .private mipmapped MTLTexture cache (<=16 entries).
-// - Premultiplied .bgra8Unorm + sRGB colorspace for zero dark edge halos; automatic CG fallback on headless VMs.
+// Native macOS GPU 60-120fps Material-Honest 2.5D Soft-Body & Segmented Rigid Mesh Renderer (MSL 3.0, zero .metallib).
+// - Procedural 16x24 triangle grid (768 tris, <0.09ms/frame) with per-character material physics:
+//   * pup (0) & golden (1): bouncy organic squash/stretch (golden 25% calmer & deeper breath)
+//   * whale (2): buoyant breath + independent tail-fin wave + top ahoge crown spring (Track 1 exact UVs)
+//   * joi (3): realistic restrained chest breath + hair/hem breeze + cinematic soft-focus crossfade + grounded shadow (zero holo/scanlines)
+//   * rocky (4): zero rubber stretch + rigid basalt carapace rock + 5-leg pressure micro-step + warm vent resonance
+//   * tars (5): zero rubber stretch + 4-slab vertical hydraulic step + live chest OLED bars & amber Cue Light (Track 1 exact UVs)
+// - 3-texture slot composition (`texA`, `texB` lip-sync/morph, `texBlink` natural blink & head-pet squint)
+// - 4-neighbor interior Ambient Rim Light (5-9% warm/accent key, premultiplied-alpha safe, zero exterior halo).
 
 struct PetMetalSpriteUniforms {
     var viewportRect: SIMD4<Float>     // (minX, minY, width, height) in NDC [-1, 1]
     var rigidTransform: SIMD4<Float>   // (dx, dy, angleRad, uniformScale) in sprite [0,1] space
     var scalePivot: SIMD4<Float>       // (scaleX, scaleY, pivotU, pivotV)
     var softBody: SIMD4<Float>         // (breathPhase, breathAmp, swayX, lagX)
-    var gazeTilt: SIMD4<Float>         // (gazeX, gazeY, perspStrength, rigidMode [0=soft,1=rigid])
-    var morphParams: SIMD4<Float>      // (blendT, wipeMode [0=fade,1=holoWipe], glitchAmt, timeSec)
+    var gazeTilt: SIMD4<Float>         // (gazeX, gazeY, perspStrength, charMode: 0=pup..5=tars)
+    var morphParams: SIMD4<Float>      // (blendT, sleepDim [0.92..1.0], unused, timeSec)
     var fxTint: SIMD4<Float>           // (tintR, tintG, tintB, baseAlpha)
-    var shimmerParams: SIMD4<Float>    // (shimmerPos, shimmerAlpha, ventPulse, buoyancyAmp)
+    var blinkAux: SIMD4<Float>         // (blinkBlend, eyeMouthSplitV, ventPulse, secondaryAmp)
+    var rimParams: SIMD4<Float>        // (rimR, rimG, rimB, rimIntensity [0.05..0.09])
+    var mechParams: SIMD4<Float>       // (slabStepPhase, oledActive [0=off,1=live,2=err], oledHumorNorm, oledCuePulse)
 }
 
 struct PetMetalShadowUniforms {
@@ -35,12 +40,14 @@ struct PetMetalDrawParams {
     let primaryKey: String
     let secondaryImage: CGImage?
     let secondaryKey: String?
-    let blendT: Float                  // 0 = primary, 1 = secondary (or morph target)
-    let wipeMode: Float                // 0 = smooth crossfade, 1 = Joi bottom-up holo scan-wipe
-    let glitchAmt: Float
+    let blinkImage: CGImage?
+    let blinkKey: String?
+    let blendT: Float
+    let blinkBlend: Float
+    let sleepDim: Float
     let timeSec: Float
-    let dxNorm: Float                  // horizontal shift in sprite-width fractions
-    let dyNorm: Float                  // vertical shift in sprite-height fractions (+down)
+    let dxNorm: Float
+    let dyNorm: Float
     let angleRad: Float
     let uniformScale: Float
     let scaleX: Float
@@ -53,9 +60,13 @@ struct PetMetalDrawParams {
     let gazeY: Float
     let tintRGB: SIMD3<Float>
     let baseAlpha: Float
-    let shimmerPos: Float
-    let shimmerAlpha: Float
     let ventPulse: Float
+    let rimRGB: SIMD3<Float>
+    let rimIntensity: Float
+    let slabStepPhase: Float
+    let oledState: Float               // 0=off, 1=live, 2=error
+    let oledHumorNorm: Float
+    let oledCuePulse: Float
     let shadowScale: Float
     let shadowAlpha: Float
     let showShadow: Bool
@@ -74,7 +85,9 @@ struct SpriteUniforms {
     float4 gazeTilt;
     float4 morphParams;
     float4 fxTint;
-    float4 shimmerParams;
+    float4 blinkAux;
+    float4 rimParams;
+    float4 mechParams;
 };
 
 struct ShadowUniforms {
@@ -94,7 +107,7 @@ struct ShadowVSOut {
 };
 
 constant uint kCols = 16;
-constant uint kRows = 20;
+constant uint kRows = 24;
 constant float2 kQuad[6] = {
     float2(0.0, 0.0), float2(1.0, 0.0), float2(0.0, 1.0),
     float2(1.0, 0.0), float2(1.0, 1.0), float2(0.0, 1.0)
@@ -126,38 +139,110 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
     float2 g = float2(float(cell % kCols), float(cell / kCols)) + kQuad[corner];
     float2 uv = g / float2(float(kCols), float(kRows));
 
-    // Grounded stiffness weight: 0.0 at planted feet (v>=0.96), 1.0 at upper body/head (v<=0.20)
+    int mode = int(round(u.gazeTilt.w)); // 0=pup, 1=golden, 2=whale, 3=joi, 4=rocky, 5=tars
+    bool isRigid = (mode == 4 || mode == 5);
     float w = 1.0 - smoothstep(0.20, 0.96, uv.y);
     float wTop = 1.0 - smoothstep(0.05, 0.56, uv.y);
     wTop *= wTop;
 
-    float rigid = clamp(u.gazeTilt.w, 0.0, 1.0);
-    float soft = 1.0 - rigid;
     float2 p = uv;
+    float phase = u.softBody.x;
+    float bAmp = u.softBody.y;
+    float breath = sin(phase) + 0.24 * sin(phase * 2.0 - 0.6);
 
-    // 1. Organic chest radial breathing (Gaussian centered at v=0.55)
-    float dv = (uv.y - 0.55) / 0.19;
-    float du = (uv.x - 0.50) / 0.34;
-    float chest = exp(-0.5 * (dv * dv + du * du));
-    float breath = sin(u.softBody.x) + 0.24 * sin(u.softBody.x * 2.0 - 0.6);
-    p.x += (uv.x - 0.50) * u.softBody.y * 0.036 * chest * breath * soft;
-    p.y -= u.softBody.y * 0.014 * w * breath * soft;
+    if (mode == 0 || mode == 1) {
+        // PUP (0) & GOLDEN (1): expressive soft-body; golden is calmer & deeper
+        float rx = (mode == 1) ? 0.38 : 0.34;
+        float ry = (mode == 1) ? 0.21 : 0.19;
+        float dv = (uv.y - 0.55) / ry;
+        float du = (uv.x - 0.50) / rx;
+        float chest = exp(-0.5 * (dv * dv + du * du));
+        p.x += (uv.x - 0.50) * bAmp * 0.036 * chest * breath;
+        p.y -= bAmp * 0.014 * w * breath;
+        float bendX = u.softBody.z * w + u.softBody.w * wTop;
+        p.x += bendX;
+        p.y += 0.32 * bendX * bendX * w;
+    } else if (mode == 2) {
+        // WHALE (2): buoyant chest breath + Track 1 exact tail-fin wave & ahoge crown spring
+        float dv = (uv.y - 0.52) / 0.20;
+        float du = (uv.x - 0.50) / 0.34;
+        float chest = exp(-0.5 * (dv * dv + du * du));
+        p.x += (uv.x - 0.50) * bAmp * 0.028 * chest * breath;
+        p.y -= bAmp * 0.011 * w * breath;
+        float wave = sin(phase * 0.85 + uv.y * 3.0) * u.blinkAux.w * w;
+        float bendX = u.softBody.z * w + u.softBody.w * wTop * 0.82 + wave;
+        p.x += bendX;
+        p.y += 0.26 * bendX * bendX * w;
+        // Tail fin (u=0.48..0.77, v=0.45..0.64, anchored at skirt root u=0.50)
+        float wTail = smoothstep(0.49, 0.72, uv.x)
+                    * smoothstep(0.42, 0.50, uv.y)
+                    * (1.0 - smoothstep(0.60, 0.68, uv.y));
+        float tailOsc = sin(phase * 1.45 + uv.x * 5.0) * 0.020 * u.blinkAux.w;
+        p.x += tailOsc * 0.45 * wTail;
+        p.y += tailOsc * wTail;
+        // Top ahoge crest (u=0.39..0.46, v=0.02..0.08, crown pivot 0.406, 0.072)
+        float wAhoge = (1.0 - smoothstep(0.02, 0.11, uv.y))
+                     * exp(-pow((uv.x - 0.425) / 0.065, 2.0));
+        float ahogeOsc = sin(phase * 2.25 - 0.7) * 0.012 * u.blinkAux.w;
+        p.x += (u.softBody.w * 1.55 + ahogeOsc) * wAhoge;
+        p.y -= abs(u.softBody.w) * 0.28 * wAhoge;
+    } else if (mode == 3) {
+        // JOI (3): realistic human chest breath + whisper-soft hair/coat-hem breeze (ZERO rubber squash)
+        float dv = (uv.y - 0.36) / 0.13;
+        float du = (uv.x - 0.50) / 0.19;
+        float chest = exp(-0.5 * (dv * dv + du * du));
+        p.x += (uv.x - 0.50) * bAmp * 0.016 * chest * breath;
+        p.y -= bAmp * 0.005 * w * breath;
+        float wHair = (1.0 - smoothstep(0.06, 0.28, uv.y)) * smoothstep(0.06, 0.20, abs(uv.x - 0.50));
+        float wHem  = smoothstep(0.56, 0.84, uv.y) * (1.0 - smoothstep(0.86, 0.94, uv.y));
+        float hairBreeze = sin(phase * 0.75 + uv.y * 2.8) * 0.007 * u.blinkAux.w + u.softBody.w * 0.55;
+        float hemBreeze  = sin(phase * 0.68 - uv.y * 2.2) * 0.008 * u.blinkAux.w + u.softBody.w * 0.35;
+        p.x += u.softBody.z * 0.55 * w + hairBreeze * wHair + hemBreeze * wHem;
+    } else if (mode == 4) {
+        // ROCKY (4): zero rubber stretch + rigid carapace rock around (0.498, 0.408) + 5-leg weight shift
+        float wShell = 1.0 - smoothstep(0.46, 0.62, uv.y);
+        float rockAng = sin(phase * 0.85) * 0.022 * bAmp + u.gazeTilt.x * 0.030;
+        float2 cPiv = float2(0.498, 0.408);
+        float2 cr = p - cPiv;
+        float caR = cos(rockAng), saR = sin(rockAng);
+        float2 rotated = cPiv + float2(cr.x * caR - cr.y * saR, cr.x * saR + cr.y * caR);
+        p = mix(p, rotated, wShell);
+        p.x += sin(phase * 0.85) * 0.006 * bAmp * wShell;
+        float wLegs = smoothstep(0.54, 0.72, uv.y) * (1.0 - smoothstep(0.92, 0.99, uv.y));
+        float legT = clamp((uv.x - 0.06) / 0.88, 0.0, 1.0);
+        float legPhase = floor(legT * 5.0) * 1.256637;
+        float legPress = sin(phase * 1.70 + legPhase) * 0.005 * bAmp;
+        float tiltLoad = (uv.x - 0.50) * rockAng * 0.20;
+        p.y += (legPress + tiltLoad) * wLegs;
+    } else if (mode == 5) {
+        // TARS (5): zero rubber stretch + 4-slab vertical hydraulic offsets at exact Track 1 columns (u=0.233..0.766)
+        float slabU = clamp((uv.x - 0.233) / 0.533, 0.0, 0.999);
+        float s0 = 1.0 - smoothstep(0.235, 0.265, slabU);
+        float s1 = smoothstep(0.235, 0.265, slabU) * (1.0 - smoothstep(0.485, 0.515, slabU));
+        float s2 = smoothstep(0.485, 0.515, slabU) * (1.0 - smoothstep(0.735, 0.765, slabU));
+        float s3 = smoothstep(0.735, 0.765, slabU);
+        float hydPhase = u.mechParams.x;
+        float stepOuter = sin(hydPhase) * 0.0080 * bAmp;
+        float stepInner = -sin(hydPhase) * 0.0055 * bAmp;
+        float leanStep = u.gazeTilt.x * 0.0055;
+        float slabDy = s0 * (stepOuter - leanStep)
+                     + s1 * (stepInner - leanStep * 0.33)
+                     + s2 * (stepInner + leanStep * 0.33)
+                     + s3 * (stepOuter + leanStep);
+        p.y += slabDy * (1.0 - smoothstep(0.95, 1.0, uv.y) * 0.25);
+    }
 
-    // 2. Live2D second-order spring sway + upper follow-through lag + Whale buoyant wave
-    float wave = sin(u.softBody.x * 0.85 + uv.y * 3.2) * u.shimmerParams.w * w;
-    float bendX = (u.softBody.z * w + u.softBody.w * wTop + wave) * soft;
-    p.x += bendX;
-    p.y += 0.32 * bendX * bendX * w;
-
-    // 3. Grounded volume-preserving squash/stretch + rigid rotation around pivot
+    // Grounded transform: rigid chars convert squash scaleY into mechanical vertical press (zero rubber!)
     float2 piv = u.scalePivot.zw;
-    float2 rel = (p - piv) * u.scalePivot.xy;
-    float ang = u.rigidTransform.z + u.softBody.z * 0.20 * rigid;
+    float2 effScale = isRigid ? float2(1.0, 1.0) : u.scalePivot.xy;
+    float rigidTapDy = isRigid ? (1.0 - u.scalePivot.y) * 0.13 : 0.0;
+    float2 rel = (p - piv) * effScale;
+    float ang = u.rigidTransform.z + (isRigid ? u.softBody.z * 0.18 : 0.0);
     float ca = cos(ang), sa = sin(ang);
     rel = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca) * u.rigidTransform.w;
-    p = piv + rel + u.rigidTransform.xy;
+    p = piv + rel + u.rigidTransform.xy + float2(0.0, rigidTapDy);
 
-    // 4. Subtle 2.5D cursor perspective tilt (grounded via w; top leans toward cursor when gazeY < 0)
+    // 2.5D cursor perspective tilt (top leans toward cursor when gazeY < 0)
     float zTilt = ((uv.x - 0.5) * u.gazeTilt.x - (0.55 - uv.y) * u.gazeTilt.y) * u.gazeTilt.z * w;
     float persp = 1.0 / clamp(1.0 - zTilt, 0.91, 1.11);
     p = float2(0.5, 0.94) + (p - float2(0.5, 0.94)) * persp;
@@ -168,8 +253,8 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
         u.viewportRect.y + (1.0 - p.y) * u.viewportRect.w,
         0.0, 1.0
     );
-    // Subtle Live2D face parallax shift (safe via clamp_to_zero sampler)
-    out.uv = uv - u.gazeTilt.xy * float2(0.011, 0.007) * wTop * (1.0 - 0.65 * rigid);
+    float parallaxMul = isRigid ? 0.25 : 1.0;
+    out.uv = uv - u.gazeTilt.xy * float2(0.011, 0.007) * wTop * parallaxMul;
     out.rawUV = uv;
     return out;
 }
@@ -177,52 +262,102 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
 fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
                                     constant SpriteUniforms& u [[buffer(0)]],
                                     texture2d<float> texA [[texture(0)]],
-                                    texture2d<float> texB [[texture(1)]]) {
+                                    texture2d<float> texB [[texture(1)]],
+                                    texture2d<float> texBlink [[texture(2)]]) {
     constexpr sampler s(coord::normalized, address::clamp_to_zero,
                         filter::linear, mip_filter::linear, max_anisotropy(4));
 
+    int mode = int(round(u.gazeTilt.w));
     float2 uv = in.uv;
-    float glitch = u.morphParams.z;
+    float t = clamp(u.morphParams.x, 0.0, 1.0);
     float4 colA, colB;
-    if (glitch > 0.005) {
-        float band = step(0.86, fract(sin(floor(in.rawUV.y * 18.0) * 12.9898 + floor(u.morphParams.w * 18.0)) * 43758.5453));
-        float dx = band * glitch * 0.022 * ((fract(in.rawUV.y * 9.0) > 0.5) ? 1.0 : -1.0);
-        float4 cMid = texA.sample(s, uv + float2(dx, 0.0));
-        float4 cR = texA.sample(s, uv + float2(dx + 0.007 * glitch, 0.0));
-        float4 cB = texA.sample(s, uv + float2(dx - 0.007 * glitch, 0.0));
-        colA = float4(cR.r, cMid.g, cB.b, max(cMid.a, max(cR.a, cB.a) * 0.85));
-        colB = texB.sample(s, uv + float2(dx, 0.0));
+
+    if (mode == 3 && t > 0.005 && t < 0.995) {
+        // Joi cinematic soft-focus optical dissolve (ZERO laser bar / ZERO scanlines!)
+        float bell = sin(t * 3.14159265);
+        float2 px = float2(1.4 / max(1.0, float(texA.get_width())),
+                           1.4 / max(1.0, float(texA.get_height()))) * bell;
+        colA = mix(texA.sample(s, uv),
+                   0.5 * (texA.sample(s, uv + float2(px.x, 0.0)) + texA.sample(s, uv - float2(px.x, 0.0))),
+                   0.24 * bell);
+        colB = mix(texB.sample(s, uv),
+                   0.5 * (texB.sample(s, uv + float2(0.0, px.y)) + texB.sample(s, uv - float2(0.0, px.y))),
+                   0.24 * bell);
     } else {
         colA = texA.sample(s, uv);
         colB = texB.sample(s, uv);
     }
 
-    float4 col;
-    float t = clamp(u.morphParams.x, 0.0, 1.0);
-    if (u.morphParams.y < 0.5) {
-        col = mix(colA, colB, smoothstep(0.0, 1.0, t));
-    } else {
-        float splitV = 1.0 - t;
-        float mask = smoothstep(splitV - 0.032, splitV + 0.032, in.rawUV.y);
-        col = mix(colA, colB, mask);
-        float beam = exp(-pow((in.rawUV.y - splitV) / 0.020, 2.0)) * sin(t * 3.14159265) * max(colA.a, colB.a);
-        col.rgb = min(float3(1.0), col.rgb + u.fxTint.rgb * beam * 0.85 + float3(0.92, 0.98, 1.0) * beam * 0.45);
+    float4 col = mix(colA, colB, smoothstep(0.0, 1.0, t));
+    if (mode == 3 && t > 0.005 && t < 0.995) {
+        float bell = sin(t * 3.14159265);
+        col.rgb = min(float3(col.a), col.rgb + float3(0.035 * bell * col.a));
     }
 
-    // Joi face-safe diagonal hologram shimmer
-    if (u.shimmerParams.y > 0.001 && col.a > 0.01) {
-        float2 faceD = (in.rawUV - float2(0.50, 0.16)) / float2(0.14, 0.13);
-        float faceMask = smoothstep(0.85, 1.25, dot(faceD, faceD));
-        float diag = abs((in.rawUV.x - in.rawUV.y * 0.22) - u.shimmerParams.x);
-        float sheen = exp(-pow(diag / 0.055, 2.0)) * u.shimmerParams.y * faceMask * col.a;
-        col.rgb = min(float3(1.0), col.rgb + float3(0.88, 0.96, 1.0) * sheen);
+    // 3rd texture slot: natural eye blink & head-pet warm squint (composes independently above lip-sync texB)
+    float blink = clamp(u.blinkAux.x, 0.0, 1.0);
+    if (blink > 0.004) {
+        float4 colBlink = texBlink.sample(s, uv);
+        float eyeMask = (t > 0.01)
+            ? (1.0 - smoothstep(u.blinkAux.y - 0.03, u.blinkAux.y + 0.03, in.rawUV.y))
+            : 1.0;
+        col = mix(col, colBlink, smoothstep(0.0, 1.0, blink) * eyeMask);
     }
 
-    // Subtle mechanical/carapace luminance pulse for TARS/Rocky (zero rubbery stretch)
-    if (u.shimmerParams.z > 0.001 && col.a > 0.01) {
-        col.rgb = min(float3(1.0), col.rgb + u.fxTint.rgb * (u.shimmerParams.z * 0.10 * col.a));
+    // 4-neighbor alpha interior Ambient Rim Light (5-9%, premultiplied-safe, zero exterior halo)
+    if (u.rimParams.a > 0.002 && col.a > 0.04) {
+        float2 px = float2(1.0 / max(1.0, float(texA.get_width())),
+                           1.0 / max(1.0, float(texA.get_height()))) * 2.4;
+        float aL = (t < 0.5 ? texA : texB).sample(s, uv + float2(-px.x, 0.0)).a;
+        float aR = (t < 0.5 ? texA : texB).sample(s, uv + float2( px.x, 0.0)).a;
+        float aU = (t < 0.5 ? texA : texB).sample(s, uv + float2(0.0, -px.y)).a;
+        float aD = (t < 0.5 ? texA : texB).sample(s, uv + float2(0.0,  px.y)).a;
+        float minN = min(min(aL, aR), min(aU, aD));
+        float avgN = 0.25 * (aL + aR + aU + aD);
+        float edge = clamp((col.a - avgN) * 1.45 + (col.a - minN) * 0.45, 0.0, 1.0);
+        float upEdge = clamp(col.a - aU, 0.0, 1.0) * 0.35;
+        float topBias = mix(1.0, 0.28, smoothstep(0.55, 0.94, in.rawUV.y));
+        float morphFade = 1.0 - 0.5 * sin(t * 3.14159265);
+        float rim = smoothstep(0.06, 0.72, edge + upEdge) * topBias * morphFade * col.a;
+        col.rgb = min(float3(col.a), col.rgb + u.rimParams.rgb * (u.rimParams.a * rim));
     }
 
+    // Rocky carapace warm internal acoustic glow (zero rubber stretch)
+    if (mode == 4 && u.blinkAux.z > 0.001 && col.a > 0.01) {
+        col.rgb = min(float3(col.a), col.rgb + u.fxTint.rgb * (u.blinkAux.z * 0.08 * col.a));
+    }
+
+    // TARS live chest OLED 5-bar humor/telemetry gauge & amber Cue Light at Track 1 exact UVs
+    // OLED active: u=[0.394..0.555], v=[0.181..0.242]; Cue LED center: (0.5914, 0.2133)
+    if (mode == 5 && u.mechParams.y > 0.5 && col.a > 0.5) {
+        float2 oUV = (in.rawUV - float2(0.394, 0.181)) / float2(0.161, 0.061);
+        if (oUV.x >= 0.0 && oUV.x <= 1.0 && oUV.y >= 0.0 && oUV.y <= 1.0) {
+            float segF = oUV.x * 5.0;
+            float segIdx = floor(segF);
+            float segLocal = fract(segF);
+            float inBar = step(0.16, segLocal) * step(segLocal, 0.84)
+                        * step(0.20, oUV.y) * step(oUV.y, 0.80);
+            bool isErr = u.mechParams.y > 1.5;
+            float lit = isErr ? 1.0 : step(segIdx + 0.5, u.mechParams.z * 5.0 + 0.01);
+            float scan = isErr
+                ? (0.55 + 0.45 * sin(u.morphParams.w * 9.0))
+                : (0.76 + 0.24 * sin(u.morphParams.w * 4.2 - segIdx * 0.9));
+            float3 activeCol = isErr ? float3(0.97, 0.34, 0.34) : float3(0.36, 0.85, 1.00);
+            float3 oledCol = mix(float3(0.06, 0.13, 0.19), activeCol * scan, lit);
+            col.rgb = mix(col.rgb, min(float3(col.a), oledCol * col.a), inBar * 0.88);
+        }
+        float cueD = length((in.rawUV - float2(0.5914, 0.2133)) / float2(0.020, 0.020));
+        if (cueD < 1.8 && u.mechParams.w > 0.01) {
+            float core = exp(-cueD * cueD * 3.8) * u.mechParams.w;
+            float halo = exp(-cueD * cueD * 1.1) * 0.35 * u.mechParams.w;
+            float3 cueCol = (u.mechParams.y > 1.5) ? float3(0.98, 0.36, 0.32) : float3(1.00, 0.74, 0.20);
+            col.rgb = min(float3(col.a), col.rgb + cueCol * (core + halo) * col.a);
+        }
+    }
+
+    // Subtle night-lamp luminance dim for solid resting sleep (keeps alpha 100% opaque!)
+    float dim = clamp(u.morphParams.y, 0.75, 1.0);
+    col.rgb *= dim;
     return col * u.fxTint.a;
 }
 """
@@ -239,7 +374,7 @@ final class PetMetalRenderer {
     private var spritePipeline: MTLRenderPipelineState?
     private var shadowPipeline: MTLRenderPipelineState?
     private var textures: [String: TexEntry] = [:]
-    private let maxCachedTextures = 16
+    private let maxCachedTextures = 24
 
     let metalLayer: CAMetalLayer
     var isReady: Bool { spritePipeline != nil && shadowPipeline != nil }
@@ -263,7 +398,7 @@ final class PetMetalRenderer {
         layer.maximumDrawableCount = 3
         metalLayer = layer
 
-        // Compile MSL 3.0 shaders asynchronously off the main thread so first-frame display has 0ms stall
+        // Compile MSL 3.0 shaders asynchronously off the main thread (0ms first-frame hitch)
         let opts = MTLCompileOptions()
         opts.languageVersion = .version3_0
         if #available(macOS 15.0, *) {
@@ -368,14 +503,14 @@ final class PetMetalRenderer {
         return tex
     }
 
-    private func profile(for character: String) -> (breathAmp: Float, persp: Float, rigid: Float, buoyancy: Float) {
+    private func profile(for character: String) -> (mode: Float, breathAmp: Float, persp: Float, secondary: Float, splitV: Float) {
         switch character {
-        case "whale":  return (1.10, 0.068, 0.0, 0.012)
-        case "joi":    return (0.42, 0.075, 0.0, 0.005)
-        case "rocky":  return (0.00, 0.048, 1.0, 0.000)
-        case "tars":   return (0.00, 0.056, 1.0, 0.000)
-        case "golden": return (0.95, 0.058, 0.0, 0.000)
-        default:       return (1.00, 0.060, 0.0, 0.000)
+        case "golden": return (1.0, 1.18, 0.058, 0.000, 0.430)
+        case "whale":  return (2.0, 1.05, 0.068, 0.014, 0.210)
+        case "joi":    return (3.0, 0.55, 0.072, 0.009, 0.145)
+        case "rocky":  return (4.0, 0.85, 0.048, 0.000, 0.500)
+        case "tars":   return (5.0, 0.80, 0.054, 0.000, 0.500)
+        default:       return (0.0, 1.00, 0.060, 0.000, 0.405)
         }
     }
 
@@ -391,6 +526,13 @@ final class PetMetalRenderer {
         } else {
             texB = texA
         }
+        let texBlink: MTLTexture
+        if let bImg = params.blinkImage, let bKey = params.blinkKey,
+           let loaded = textureFor(key: bKey, image: bImg) {
+            texBlink = loaded
+        } else {
+            texBlink = texA
+        }
 
         guard let drawable = metalLayer.nextDrawable(),
               let cmd = queue.makeCommandBuffer() else { return false }
@@ -405,12 +547,14 @@ final class PetMetalRenderer {
         let w = Float(viewBounds.width)
         let h = Float(viewBounds.height)
 
-        // 1. Soft grounded contact shadow beneath spriteRect
+        // 1. Soft grounded contact shadow beneath ALL companions (including grounded photorealistic Joi!)
         if params.showShadow && params.shadowAlpha > 0.005 {
             let cx = Float(spriteRect.midX) / w * 2.0 - 1.0 + params.dxNorm * (Float(spriteRect.width) / w * 2.0)
-            let baseY = Float(spriteRect.minY + spriteRect.height * 0.055) / h * 2.0 - 1.0
-            let rx = (Float(spriteRect.width) * 0.34 * params.shadowScale) / w * 2.0
-            let ry = (Float(spriteRect.height) * 0.045 * params.shadowScale) / h * 2.0
+            let baseY = Float(spriteRect.minY + spriteRect.height * (params.character == "joi" ? 0.042 : 0.055)) / h * 2.0 - 1.0
+            let rxFrac: Float = params.character == "joi" ? 0.21 : 0.34
+            let ryFrac: Float = params.character == "joi" ? 0.032 : 0.045
+            let rx = (Float(spriteRect.width) * rxFrac * params.shadowScale) / w * 2.0
+            let ry = (Float(spriteRect.height) * ryFrac * params.shadowScale) / h * 2.0
             let shadowRGB: SIMD3<Float> = params.isDark ? SIMD3<Float>(0.02, 0.03, 0.06) : SIMD3<Float>(0.08, 0.10, 0.16)
             var su = PetMetalShadowUniforms(
                 centerNDC: SIMD4<Float>(cx, baseY, rx, ry),
@@ -422,24 +566,26 @@ final class PetMetalRenderer {
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
         }
 
-        // 2. 16x20 soft-body character mesh
+        // 2. 16x24 Material-Honest character mesh
         let prof = profile(for: params.character)
         let minX = Float(spriteRect.minX) / w * 2.0 - 1.0
         let minY = Float(spriteRect.minY) / h * 2.0 - 1.0
         let rw = Float(spriteRect.width) / w * 2.0
         let rh = Float(spriteRect.height) / h * 2.0
         let effBreath = prof.breathAmp * params.breathEnv
-        let effBuoyancy = prof.buoyancy * params.breathEnv
+        let effSecondary = prof.secondary * params.breathEnv
 
         var u = PetMetalSpriteUniforms(
             viewportRect: SIMD4<Float>(minX, minY, rw, rh),
             rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
-            scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, 0.94),
+            scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, 0.95),
             softBody: SIMD4<Float>(params.breathPhase, effBreath, params.swayX, params.lagX),
-            gazeTilt: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp, prof.rigid),
-            morphParams: SIMD4<Float>(params.blendT, params.wipeMode, params.glitchAmt, params.timeSec),
+            gazeTilt: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp, prof.mode),
+            morphParams: SIMD4<Float>(params.blendT, params.sleepDim, 0.0, params.timeSec),
             fxTint: SIMD4<Float>(params.tintRGB.x, params.tintRGB.y, params.tintRGB.z, params.baseAlpha),
-            shimmerParams: SIMD4<Float>(params.shimmerPos, params.shimmerAlpha, params.ventPulse, effBuoyancy)
+            blinkAux: SIMD4<Float>(params.blinkBlend, prof.splitV, params.ventPulse, effSecondary),
+            rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity),
+            mechParams: SIMD4<Float>(params.slabStepPhase, params.oledState, params.oledHumorNorm, params.oledCuePulse)
         )
 
         enc.setRenderPipelineState(spritePipeline)
@@ -447,7 +593,8 @@ final class PetMetalRenderer {
         enc.setFragmentBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
         enc.setFragmentTexture(texA, index: 0)
         enc.setFragmentTexture(texB, index: 1)
-        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 16 * 20 * 6)
+        enc.setFragmentTexture(texBlink, index: 2)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 16 * 24 * 6)
         enc.endEncoding()
 
         cmd.present(drawable)

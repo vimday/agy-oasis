@@ -1,6 +1,46 @@
+import type { DesktopPetCharacter } from '@agy-oasis/protocol';
 import type { PetQuipCategory } from './pet-quip-bank.js';
 
 export type ToolFamily = 'test' | 'git' | 'web' | 'edit' | 'search' | 'shell';
+export type FlowCadenceTier = 'calm' | 'steady' | 'flow';
+
+export interface FlowCadenceSample {
+  readonly cadence: number;
+  readonly tier: FlowCadenceTier;
+}
+
+/** 2-second sliding cadence estimator for typing/tool-flow resonance. */
+export class FlowCadenceTracker {
+  private readonly windowMs: number;
+  private stamps: number[] = [];
+
+  constructor(windowMs = 2000) {
+    this.windowMs = Math.max(500, windowMs);
+  }
+
+  record(nowMs: number): FlowCadenceSample {
+    const cutoff = nowMs - this.windowMs;
+    this.stamps = this.stamps.filter((t) => t >= cutoff);
+    this.stamps.push(nowMs);
+    if (this.stamps.length > 48) this.stamps = this.stamps.slice(-48);
+    const rate = (this.stamps.length / this.windowMs) * 1000;
+    const cadence = Math.max(1, Math.min(12, Math.round(rate * 2)));
+    const tier: FlowCadenceTier = rate >= 2.5 ? 'flow' : rate >= 1.25 ? 'steady' : 'calm';
+    return { cadence, tier };
+  }
+
+  reset(): void {
+    this.stamps = [];
+  }
+}
+
+export function cameoStyleFor(character: DesktopPetCharacter): string {
+  if (character === 'pup' || character === 'golden') return 'duo';
+  if (character === 'tars') return 'case';
+  if (character === 'rocky') return 'eva';
+  if (character === 'whale') return 'r1';
+  return 'rain';
+}
 
 function shuffledIndices(n: number, avoidFirst: number, rng: () => number): number[] {
   const arr = Array.from({ length: n }, (_, i) => i);

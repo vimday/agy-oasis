@@ -23,13 +23,13 @@ const ZONE_Q: Record<VectorCompanionId, readonly [string, string, string, string
   golden: ['Soft head pat~ ★', '温柔摸摸头～ ★', 'Golden belly flop! ★', '小金毛露肚皮！★'],
   whale: ['Ahoge bouncing~ 🫧', '呆毛翘起来啦～ 🫧', 'Not after rice! 🍚', '刚干饭别戳肚皮 🍚'],
   rocky: ['Tap carapace! ♪', '轻敲背甲！♪', 'Five-leg tickle! ♬', '挠五条腿啦！♬'],
-  joi: ['Soft shimmer ✦', '发梢微光轻颤 ✦', 'Prism flutter ✦', '棱镜柔光荡漾 ✦'],
+  joi: ['Warm hand on my hair ✦', '轻抚发梢好温柔 ✦', 'Careful—tickles! ✦', '小心——有点痒呢 ✦'],
   tars: ['Chassis nominal ◈', '钛壳轻拍正常 ◈', 'Slightly ticklish ◈', '液压有点怕痒 ◈'],
 };
 const TRICK_Q: Record<Exclude<VectorCompanionId, 'tars'>, readonly [string, string, string, string]> = {
   rocky: ['oasis-anim-dance', '👊', 'Fist my bump! Amaze! ♬', '超绝碰拳！太棒了！♬'],
   whale: ['oasis-anim-dance', '🍚', 'Bubble fountain & rice! 🫧', '泡泡喷泉 & 白米饭！🫧'],
-  joi: ['oasis-anim-levitate', '✦', 'Neon rain sync ✦', '霓虹雨幕同频 ✦'],
+  joi: ['oasis-anim-levitate', '✦', 'Evening rain walk ✦', '雨夜同行 ✦'],
   pup: ['oasis-anim-dance', '🦴', 'Biscuit fetch! ♥', '叼骨头冲刺！♥'],
   golden: ['oasis-anim-dance', '🎾', 'Tennis catch! ★', '稳稳接网球！★'],
 };
@@ -102,7 +102,7 @@ export class StagePlayTracker {
     if (timeline.totalMs <= 0) return;
     const svgImg = actor.querySelector('svg image');
     const baseHref = svgImg?.getAttribute('href') || null;
-    const defPose = id === 'joi' ? 'billboard' : 'idle';
+    const defPose = id === 'joi' ? 'coat' : 'idle';
     this.speechActor = actor;
     this.speechBaseHref = baseHref;
     actor.setAttribute('data-speaking', '1');

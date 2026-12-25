@@ -174,7 +174,7 @@ export function renderActorContents(
   const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
   const colorSig = vectorId ? '' : `${s.accentHex}|${s.accentRgb?.join(',') ?? ''}`;
   const poseKey = vectorId ? resolveCompanionPoseKey(vectorId, effMood, s.desktopPetStyle ?? 'auto', (phase & 1) === 1) : '';
-  const standbyJoi = vectorId === 'joi' && effMood === 'sleep' ? (s.desktopPetStyle && s.desktopPetStyle !== 'auto' ? (s.desktopPetStyle === 'glitch' ? 'error' : s.desktopPetStyle) : 'billboard') : '';
+  const standbyJoi = vectorId === 'joi' && effMood === 'sleep' ? (s.desktopPetStyle && s.desktopPetStyle !== 'auto' ? (s.desktopPetStyle === 'glitch' ? 'error' : s.desktopPetStyle) : 'coat') : '';
   const artKey = poseKey || standbyJoi;
   const artUri = vectorId && artKey ? (s.desktopPetPoses?.[vectorId]?.[artKey] ?? s.desktopPetArt?.[vectorId]) : undefined;
   const artSig = artUri ? `${poseKey}:${artUri.length}:${artUri.slice(-16)}` : `${poseKey}:0`;

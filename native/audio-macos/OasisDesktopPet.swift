@@ -53,15 +53,24 @@ final class OasisDesktopPetPanel: NSObject {
     var screenParamObserver: NSObjectProtocol?
     var appResignObserver: NSObjectProtocol?
 
-    // Shy Edge Peek-a-Boo state (0 = tucked behind screen bezel, 1 = stepped out into view)
+    // Shy Edge Peek-a-Boo 2.0 state (0 = tucked behind screen bezel with ±9° peek tilt, 1 = stepped out into view)
     var isEdgeTucked = false
     private var edgeTuckSide: Int = 1 // -1 left edge, 1 right edge
     private var edgeTuckBaseOrigin: CGPoint = .zero
     private var edgePeekSpring = Spring1D.smooth(duration: 0.44, initial: 1.0)
+    private var edgeAutoStepOutUntil: CFAbsoluteTime = 0
+    private var edgeStepOutWorkItem: DispatchWorkItem?
+    private var workSessionStartedAt: CFAbsoluteTime = 0
+    private var lastWorkDurationSec: Double = 0
+    private var lastWorkEndedAt: CFAbsoluteTime = 0
+    private var hasAppliedInitialState = false
 
     var screenAsleep = false
     var isAutoSleeping = false
     var isHovered = false
+    var isProximityTracked = false
+    var proximityWeight: Double = 0
+    var lastProximityMoveAt: CFAbsoluteTime = 0
     var isDraggingPanel = false
     private var phase: Double = 0.0
     var burstUntil: CFAbsoluteTime = 0
@@ -201,14 +210,51 @@ final class OasisDesktopPetPanel: NSObject {
         return snapshot
     }
 
-    // MARK: Shy Edge Peek-a-Boo Helpers
+    // MARK: Shy Edge Peek-a-Boo 2.0 Helpers
+
+    var currentEdgePeekTiltRad: CGFloat {
+        guard isEdgeTucked, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return 0 }
+        return CGFloat(-edgeTuckSide) * (9.0 * .pi / 180.0) * CGFloat(1.0 - edgePeekSpring.value)
+    }
 
     func isEdgePeekSliding() -> Bool {
         isEdgeTucked && !edgePeekSpring.isSettled
     }
 
+    func cancelEdgeStepOutWorkItem() {
+        edgeStepOutWorkItem?.cancel()
+        edgeStepOutWorkItem = nil
+    }
+
+    private func triggerEdgeAutoStepOut(now: CFAbsoluteTime, durationSec: Double = 8.0) {
+        guard isEdgeTucked else { return }
+        edgeAutoStepOutUntil = max(edgeAutoStepOutUntil, now + durationSec)
+        edgePeekSpring.target = 1.0
+        scheduleEdgeStepOutRetuck(at: edgeAutoStepOutUntil)
+    }
+
+    private func scheduleEdgeStepOutRetuck(at deadline: CFAbsoluteTime) {
+        cancelEdgeStepOutWorkItem()
+        let delay = max(0.2, deadline - CFAbsoluteTimeGetCurrent())
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.edgeStepOutWorkItem = nil
+            if self.isEdgeTucked {
+                let now = CFAbsoluteTimeGetCurrent()
+                let curMood = self.effectiveMoodNow(now)
+                let stillUrgent = curMood == "waiting" || curMood == "error" || now < self.edgeAutoStepOutUntil
+                self.edgePeekSpring.target = (self.isHovered || stillUrgent || self.speechEngine.isActive(now: now) || self.activeQuip != nil) ? 1.0 : 0.0
+                self.reconcileTimers()
+            }
+        }
+        edgeStepOutWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     func clearEdgeTuck() {
         isEdgeTucked = false
+        edgeAutoStepOutUntil = 0
+        cancelEdgeStepOutWorkItem()
         edgePeekSpring.snap(to: 1.0)
     }
 
@@ -219,6 +265,7 @@ final class OasisDesktopPetPanel: NSObject {
             clearEdgeTuck()
             panel.setFrameOrigin(fullOrigin)
             persistDragOrigin(fullOrigin)
+            PetHaptics.perform(.alignment)
             if state.showSpeechBubble {
                 speakQuip(state.isChinese ? "我出来啦～继续一起写代码！" : "Stepping back out! Ready!", durationSec: 2.2, now: CFAbsoluteTimeGetCurrent())
             }
@@ -231,12 +278,16 @@ final class OasisDesktopPetPanel: NSObject {
         let distLeft = abs(panel.frame.minX - vf.minX)
         let distRight = abs(vf.maxX - panel.frame.maxX)
         let side = (distLeft < distRight) ? -1 : 1
+        PetHaptics.perform(.alignment)
         activateEdgeTuck(side: side, y: panel.frame.minY, vf: vf, size: panel.frame.size)
     }
 
     func activateEdgeTuck(side: Int, y: CGFloat, vf: CGRect, size: NSSize) {
-        let clampedY = max(vf.minY + 12, min(vf.maxY - size.height - 12, y))
-        let baseX = side < 0 ? vf.minX : (vf.maxX - size.width)
+        let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
+        let minY = vf.minY - metrics.visualInsetBottom + 10
+        let maxY = max(minY, vf.maxY - size.height - 10)
+        let clampedY = max(minY, min(maxY, y))
+        let baseX = side < 0 ? (vf.minX - metrics.visualInsetX) : (vf.maxX - size.width + metrics.visualInsetX)
         edgeTuckSide = side
         edgeTuckBaseOrigin = CGPoint(x: floor(baseX), y: floor(clampedY))
         isEdgeTucked = true
@@ -251,7 +302,10 @@ final class OasisDesktopPetPanel: NSObject {
 
     private func applyEdgePeekStep(dt: Double) {
         guard isEdgeTucked, let panel, !isDraggingPanel else { return }
-        edgePeekSpring.target = (isHovered || speechEngine.isActive(now: CFAbsoluteTimeGetCurrent()) || activeQuip != nil) ? 1.0 : 0.0
+        let now = CFAbsoluteTimeGetCurrent()
+        let curMood = effectiveMoodNow(now)
+        let urgentStepOut = curMood == "waiting" || curMood == "error" || now < edgeAutoStepOutUntil
+        edgePeekSpring.target = (isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil) ? 1.0 : 0.0
         guard !edgePeekSpring.isSettled else { return }
         edgePeekSpring.step(dt: Float(dt))
         let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
@@ -280,6 +334,9 @@ final class OasisDesktopPetPanel: NSObject {
         clearEdgeTuck()
         panel?.ignoresMouseEvents = false
         isHovered = false
+        isProximityTracked = false
+        proximityWeight = 0
+        lastProximityMoveAt = 0
         isDraggingPanel = false
         isAutoSleeping = false
         burstUntil = 0
@@ -340,7 +397,7 @@ final class OasisDesktopPetPanel: NSObject {
             panel.ignoresMouseEvents = false
             let oldSize = wasHidden ? nil : panel.frame.size
             let curOrigin = wasHidden ? nil : panel.frame.origin
-            let origin = resolveOrigin(for: resolved, size: metrics.panelSize, currentOrigin: curOrigin, previousSize: oldSize, preferredScreen: panel.screen)
+            let origin = resolveOrigin(for: resolved, size: metrics.panelSize, metrics: metrics, currentOrigin: curOrigin, previousSize: oldSize, preferredScreen: panel.screen)
             panel.setFrame(NSRect(origin: origin, size: metrics.panelSize), display: false)
             canvas.frame = NSRect(origin: .zero, size: metrics.panelSize)
             canvas.updateMetrics(metrics)
@@ -377,12 +434,39 @@ final class OasisDesktopPetPanel: NSObject {
             cancelSleepWorkItem()
         }
 
+        if hasAppliedInitialState && resolved.bondLevel > prev.bondLevel {
+            PetHaptics.perform(.levelChange)
+        }
+        hasAppliedInitialState = true
+
+        let now = CFAbsoluteTimeGetCurrent()
+        let wasWorking = prev.mood == "working" || prev.mood == "reading"
+        let isWorking = resolved.mood == "working" || resolved.mood == "reading"
+        if isWorking && !wasWorking {
+            if workSessionStartedAt == 0 { workSessionStartedAt = now }
+        } else if !isWorking && wasWorking && workSessionStartedAt > 0 {
+            lastWorkDurationSec = now - workSessionStartedAt
+            lastWorkEndedAt = now
+            workSessionStartedAt = 0
+        }
+
         if moodChanged {
             if resolved.mood == "happy" || resolved.mood == "error" {
-                burstUntil = max(burstUntil, CFAbsoluteTimeGetCurrent() + 2.5)
+                burstUntil = max(burstUntil, now + 2.5)
                 burstMoodOverride = nil
             } else if resolved.mood == "idle" {
                 isAutoSleeping = false
+            }
+            if isEdgeTucked {
+                if resolved.mood == "waiting" || resolved.mood == "error" {
+                    triggerEdgeAutoStepOut(now: now, durationSec: 8.0)
+                } else if resolved.mood == "happy" {
+                    let activeW = workSessionStartedAt > 0 ? (now - workSessionStartedAt) : 0
+                    let recentW = (now - lastWorkEndedAt) <= 3.0 ? lastWorkDurationSec : 0
+                    if max(activeW, recentW) >= 20.0 {
+                        triggerEdgeAutoStepOut(now: now, durationSec: 8.0)
+                    }
+                }
             }
         }
 
@@ -428,6 +512,31 @@ final class OasisDesktopPetPanel: NSObject {
         }
 
         if let hp = ev.humorPct { trickState.setTarsHumor(hp) }
+        if let cameo = ev.cameo, !cameo.isEmpty {
+            fxState.setCameo(pose: cameo, now: now, duration: max(2.2, min(3.2, durSec)))
+        }
+        if ev.urgent || ev.kind == "waiting" || ev.kind == "error" || (ev.kind == "done" && (ev.taskDurationSec ?? 0) >= 20) {
+            triggerEdgeAutoStepOut(now: now, durationSec: 8.0)
+        }
+        if ev.kind == "done" && isEdgeTucked {
+            let activeW = workSessionStartedAt > 0 ? (now - workSessionStartedAt) : 0
+            let recentW = (now - lastWorkEndedAt) <= 3.0 ? lastWorkDurationSec : 0
+            if max(activeW, recentW) >= 20.0 {
+                triggerEdgeAutoStepOut(now: now, durationSec: 8.0)
+            }
+        }
+        if ev.challenge == "fistBump" && state.character == "rocky" {
+            trickState.startRockyBumpOffer(now: now, durationSec: max(5.0, durSec))
+            fxState.setCameo(pose: "waiting", now: now, duration: max(4.8, durSec - 0.2))
+        }
+        if ev.hop || ev.cadence > 0 || ev.kind == "cadence" {
+            physicsState.triggerCadenceImpulse(cadence: max(1, ev.cadence), hop: ev.hop, now: now)
+            if ev.kind == "cadence" {
+                renderCurrentFrame()
+                reconcileTimers()
+                return
+            }
+        }
         switch ev.kind {
         case "chat":
             triggerChatQuip(customQuip: ev.quip, durationSec: max(3.6, durSec)); return
@@ -497,11 +606,13 @@ final class OasisDesktopPetPanel: NSObject {
         let now = CFAbsoluteTimeGetCurrent()
         phase += dt
 
-        // Verify hover hasn't stranded if panel moved under cursor
-        if isHovered, let panel, !isDraggingPanel {
+        // Verify proximity/hover hasn't stranded if panel moved under cursor
+        if (isHovered || isProximityTracked), let panel, !isDraggingPanel {
             let mouse = NSEvent.mouseLocation
-            if !panel.frame.insetBy(dx: -8, dy: -8).contains(mouse) {
+            if !panel.frame.insetBy(dx: -6, dy: -6).contains(mouse) {
                 isHovered = false
+                isProximityTracked = false
+                proximityWeight = 0
                 fxState.clearHover()
                 physicsState.clearHover()
             }
@@ -524,10 +635,12 @@ final class OasisDesktopPetPanel: NSObject {
 
         lastLifePose = lifeState.tick(
             dt: dt, now: now, character: state.character, mood: curMood,
-            isHovered: isHovered, hoverX: fxState.hoverX, hoverY: fxState.hoverY,
+            isHovered: isHovered, isProximityTracked: isProximityTracked,
+            hoverX: fxState.hoverX, hoverY: fxState.hoverY,
             wantBreath: wantCalmBreathNow(now), suppressed: lifeSuppressed,
             externalImpulseX: Float(physPoseNow.angle * 0.25),
-            wantTalkSprite: wantTalk
+            wantTalkSprite: wantTalk,
+            warmth: physPoseNow.warmth
         )
 
         if burstUntil > 0 && now >= burstUntil {
@@ -605,6 +718,8 @@ final class OasisDesktopPetPanel: NSObject {
             pokeProgress: pokeProgress,
             comboBoost: comboActive && pokeProgress > 0,
             isHovered: isHovered,
+            proximityWeight: proximityWeight,
+            edgePeekTiltRad: currentEdgePeekTiltRad,
             activeQuip: now < bubbleUntil ? activeQuip : nil,
             hoverX: fxState.hoverX,
             hoverY: fxState.hoverY,
@@ -658,32 +773,71 @@ final class OasisDesktopPetPanel: NSObject {
         installDisplaySleepObserversIfNeeded()
     }
 
-    // MARK: Mouse Interactions & Reverse Action Events
+    // MARK: Mouse Interactions, Proximity Gaze & Reverse Action Events
 
-    func handleHoverChanged(_ hovered: Bool) {
-        guard state.effectiveVisible, panel?.isVisible == true else { return }
-        guard isHovered != hovered else { return }
-        isHovered = hovered
-        if hovered {
-            isAutoSleeping = false
-            idleAwakeSince = CFAbsoluteTimeGetCurrent()
-            cancelSleepWorkItem()
-            if isEdgeTucked { edgePeekSpring.target = 1.0 }
-        } else {
-            fxState.clearHover()
-            physicsState.clearHover()
-            if isEdgeTucked { edgePeekSpring.target = 0.0 }
-        }
+    func handleCharacterMouseDown() {
+        guard state.effectiveVisible else { return }
+        physicsState.triggerPressImpulse()
+        PetHaptics.perform(.alignment)
         renderCurrentFrame()
         reconcileTimers()
     }
 
-    func handleHoverMoved(nx: Double, ny: Double) {
-        guard state.effectiveVisible, panel?.isVisible == true, isHovered else { return }
+    func handlePillClick() {
+        cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
+        guard state.effectiveVisible else { return }
+        edgeAutoStepOutUntil = 0
+        cancelEdgeStepOutWorkItem()
+        if isEdgeTucked && !isHovered { edgePeekSpring.target = 0.0 }
+        PetHaptics.perform(.alignment)
+        activateHostApplication()
+        var payload: [String: Any] = ["action": "focusHost"]
+        if let cid = state.conversationId, !cid.isEmpty { payload["conversationId"] = cid }
+        emitPetAction(payload)
+        reconcileTimers()
+    }
+
+    func handleProximityExited() {
+        guard isHovered || isProximityTracked else { return }
+        isHovered = false
+        isProximityTracked = false
+        proximityWeight = 0
+        fxState.clearHover()
+        physicsState.clearHover()
+        if isEdgeTucked { edgePeekSpring.target = 0.0 }
+        renderCurrentFrame()
+        reconcileTimers()
+    }
+
+    func handleProximityMoved(nx: Double, ny: Double, weight: Double, directHover: Bool) {
+        guard state.effectiveVisible, panel?.isVisible == true else { return }
+        // Outer pass-by NEVER wakes an auto-sleeping pet (strict 0.0% sleep CPU guarantee!)
+        if isAutoSleeping && !directHover { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        let prevHovered = isHovered
+        isHovered = directHover
+        isProximityTracked = weight > 0.01 || directHover
+        proximityWeight = weight
+        lastProximityMoveAt = now
         fxState.hoverX = nx
         fxState.hoverY = ny
-        handleHoverRub(nx: nx, ny: ny)
-        if !displayDriver.isRunning { reconcileTimers() }
+        if directHover {
+            if !prevHovered {
+                isAutoSleeping = false
+                idleAwakeSince = now
+                cancelSleepWorkItem()
+                if isEdgeTucked { edgePeekSpring.target = 1.0 }
+            }
+            handleHoverRub(nx: nx, ny: ny)
+        } else if prevHovered {
+            physicsState.clearHover()
+            if isEdgeTucked { edgePeekSpring.target = 0.0 }
+        }
+        if !displayDriver.isRunning || directHover != prevHovered {
+            renderCurrentFrame()
+            reconcileTimers()
+        }
     }
 
     func cancelSingleClickWorkItem() {
@@ -728,6 +882,7 @@ final class OasisDesktopPetPanel: NSObject {
         guard state.effectiveVisible, state.character == "rocky", trickState.isRockyChallengeActive(now: now) else { return false }
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
+        PetHaptics.perform(.generic)
         let quip = trickState.catchRockyBump(now: now, zh: state.isChinese)
         fxState.setCameo(pose: "xenonite", now: now, duration: 1.5)
         fxState.spawnImpactBurst(character: "rocky", originX: 32.0, originY: 26.0, count: 6, prism: true, now: now)
@@ -748,7 +903,9 @@ final class OasisDesktopPetPanel: NSObject {
         isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
         var humorOut: Int? = nil
         if state.character == "tars" {
+            let prevPct = trickState.tarsHumorPct
             let pct = trickState.stepTarsHumor(delta: deltaY > 0 ? 1 : -1, now: now)
+            if pct != prevPct { PetHaptics.perform(.levelChange) }
             humorOut = pct
             if pct == 100 { physicsState.triggerSpin(now: now) }
         } else {
@@ -779,7 +936,8 @@ final class OasisDesktopPetPanel: NSObject {
 
     func currentPanelOriginForPhysics() -> CGPoint? {
         guard let panel else { return nil }
-        return OasisDesktopPetPanel.clampAndSnap(origin: panel.frame.origin, size: panel.frame.size, snapEdges: false)
+        let m = PetLayoutMetrics.forSize(state.size, character: state.character)
+        return OasisDesktopPetPanel.clampAndSnap(origin: panel.frame.origin, size: panel.frame.size, metrics: m, snapEdges: false)
     }
 
     func currentPanelSizeForPhysics() -> NSSize? {
@@ -839,7 +997,9 @@ final class OasisDesktopPetPanel: NSObject {
         cancelDoubleClickWorkItem()
         guard state.effectiveVisible else { return }
         activateHostApplication()
-        emitPetAction(["action": "focusHost"])
+        var payload: [String: Any] = ["action": "focusHost"]
+        if let cid = state.conversationId, !cid.isEmpty { payload["conversationId"] = cid }
+        emitPetAction(payload)
     }
 
     func emitPetAction(_ fields: [String: Any]) {

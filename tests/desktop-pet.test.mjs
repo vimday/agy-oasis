@@ -15,6 +15,7 @@ const [protocol, store, sensory, daemon, cli, i18n] = await Promise.all([
   loadWorkspaceModule('i18n'),
 ]);
 const petSyncMod = await loadWorkspaceModule('daemon', 'desktop-pet-sync');
+const petHelpersMod = await loadWorkspaceModule('daemon', 'desktop-pet-helpers');
 const petAssetsMod = await loadWorkspaceModule('daemon', 'pet-assets');
 
 describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
@@ -99,18 +100,27 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const bundledPoses = petAssetsMod.loadDesktopPetPoseManifest(path.join(process.cwd(), 'packages/daemon/src'));
     for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
       assert.ok(bundledArt[id]?.startsWith('data:image/webp;base64,'), `${id} bundled WebP data URI`);
-      const defPose = id === 'joi' ? 'billboard' : 'idle';
+      const defPose = id === 'joi' ? 'coat' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
-    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 13);
-    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 13);
-    assert.equal(Object.keys(bundledPoses.whale ?? {}).length, 11);
+    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 14);
+    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 14);
+    assert.equal(Object.keys(bundledPoses.whale ?? {}).length, 12);
     assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 10);
-    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 8);
+    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 9);
     assert.equal(Object.keys(bundledPoses.tars ?? {}).length, 10);
     for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
       assert.ok(bundledPoses[id]?.talk, `${id} has pixel-locked talk.webp sprite`);
     }
+    for (const id of ['pup', 'golden', 'whale', 'joi']) {
+      assert.ok(bundledPoses[id]?.blink, `${id} has pixel-locked blink.webp sprite`);
+    }
+    // Joi de-hologrammed WebUI layers: grounded soft shadow, zero Emanator puck or scanlines
+    const joiLayers = sensory.renderVectorCompanionPhotoLayers('joi', 'idle', true, 0);
+    const joiBackSvg = decodeURIComponent(joiLayers.backUri.slice('data:image/svg+xml;charset=utf-8,'.length));
+    const joiFrontSvg = decodeURIComponent(joiLayers.frontUri.slice('data:image/svg+xml;charset=utf-8,'.length));
+    assert.equal(joiBackSvg.includes('M19,55.5'), false, 'Joi back layer must not render Emanator puck');
+    assert.equal(joiFrontSvg.includes('M17,46.6'), false, 'Joi front layer must not render hologram scanlines');
     // Text-to-syllable lip-sync cadence engine + Whale inverted polarity + alt-skin lock
     const enTl = sensory.buildSpeechTimeline('Fist my bump! Amaze, Cooper.', 'rocky', 3000);
     assert.ok(enTl.beats.length >= 5 && enTl.totalMs <= 3000);
@@ -125,7 +135,8 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.shouldShowTalkSprite('pup', 'royal', openFr), false);
     assert.equal(sensory.shouldShowTalkSprite('whale', 'idle', openFr), false);
     assert.equal(sensory.shouldShowTalkSprite('whale', 'idle', closedFr), true);
-    assert.equal(sensory.shouldShowTalkSprite('joi', 'billboard', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'coat', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'billboard', openFr), false);
     assert.equal(sensory.shouldShowTalkSprite('joi', 'cyber', openFr), false);
     // Multi-pose mapping parity across all 6 characters, skins & 8 BR2049 Joi personas
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
@@ -156,8 +167,8 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'case', false), 'case');
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'idle', 'endurance', false), 'endurance');
     assert.equal(sensory.resolveCompanionPoseKey('tars', 'sleep', 'case', false), 'sleep');
-    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'auto', false), 'billboard');
-    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'royal', false), 'billboard');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'auto', false), 'coat');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'royal', false), 'coat');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'working', 'auto', false), 'rain');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'reading', 'auto', false), 'noir');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'waiting', 'auto', false), 'coat');
@@ -167,7 +178,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'coat', false), 'coat');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'sync', false), 'sync');
     assert.equal(sensory.resolveCompanionPoseKey('joi', 'idle', 'cyber', false), 'cyber');
-    assert.equal(sensory.resolveCompanionPoseKey('joi', 'sleep', 'billboard', false), 'billboard');
+    assert.equal(sensory.resolveCompanionPoseKey('joi', 'sleep', 'billboard', false), 'coat');
   });
 
   it('syncs live Antigravity states to desktop pet with dedupe, rising-edge bursts, and reverse action persistence', async (t) => {
@@ -203,6 +214,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       updatedAt: Date.now(),
     }];
 
+    const focusedConvs = [];
     const sync = petSyncMod.createDesktopPetSync({
       settings,
       audioBridge: fakeBridge,
@@ -217,6 +229,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
         }],
       },
       getHostAppearance: () => ({ isDark: true, lang: 'zh-CN', vars: { '--accent': '#7aa2f7' } }),
+      onFocusHost: (cid) => { focusedConvs.push(cid ?? null); },
     });
     t.after(() => sync.close());
 
@@ -226,8 +239,21 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(updates[0].visible, true);
     assert.equal(updates[0].character, 'rocky');
     assert.equal(updates[0].mood, 'working');
+    assert.equal(updates[0].conversationId, 'conv-1');
     assert.equal(updates[0].tps, 142);
     assert.equal(updates[0].ctxPct, 42);
+
+    // Reverse focusHost action forwards conversationId cleanly
+    sync.handleAction({ event: 'pet.action', action: 'focusHost', conversationId: 'conv-1' });
+    assert.deepEqual(focusedConvs, ['conv-1']);
+
+    // Micro-Foley gates strictly honor mute, Zen scene, and velocity-scaled quiet notes
+    const zenCfg = protocol.applyScenePreset(settings.getConfig(), 'zen');
+    assert.equal(petHelpersMod.canPlayPetAudio(zenCfg, false, true), false, 'Zen suppresses passive Micro-Foley');
+    assert.equal(petHelpersMod.canPlayPetAudio({ ...settings.getConfig(), sensory: { ...settings.getConfig().sensory, muted: false, volume: 0.6 } }, true, true), false, 'Screen mirroring suppresses Micro-Foley');
+    const rockyFoley = petHelpersMod.buildPetFoleyNotes('rocky', 'done', 0.6);
+    assert.equal(rockyFoley.length, 3, 'Rocky emits 3-note Eridian harmonic chord');
+    assert.ok(rockyFoley.every(([, vel]) => vel >= 14 && vel <= 40), 'Micro-Foley keeps attenuation in MIDI velocity');
 
     // Identical state should dedupe (0 extra IPC frames)
     sync.sync('appearance');
@@ -530,7 +556,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const snapRes = await fetch(`${base}/api/snapshot`, { headers: { 'X-Sidecar-Token': tok } });
     assert.equal(snapRes.status, 200);
     const snap = await snapRes.json();
-    assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\/billboard\.webp\?v=[0-9a-f]{12}$/);
+    assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\/coat\.webp\?v=[0-9a-f]{12}$/);
     assert.ok(snap.desktopPetPoses?.joi?.rain?.endsWith('.w'));
 
     // Public versioned WebP pose asset returns image/webp + immutable cache + ETag 304

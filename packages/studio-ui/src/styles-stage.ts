@@ -237,7 +237,7 @@ export const STAGE_STYLES = `
 .oasis-pet-composite[data-char="joi"] .oasis-pet-layer.photo { inset: 0; width: 100%; height: 100%; }
 .oasis-pet-composite[data-char="joi"][data-mood="complete"] .oasis-pet-layer.photo { filter: brightness(1.04) saturate(1.06); }
 .oasis-pet-composite[data-char="joi"][data-mood="error"] .oasis-pet-layer.photo { filter: contrast(1.03) saturate(1.04); }
-.oasis-pet-composite[data-char="joi"][data-mood="sleep"] .oasis-pet-layer.photo { opacity: .62; transform: translateY(2%) scale(.98); filter: saturate(.86) brightness(.96); }
+.oasis-pet-composite[data-char="joi"][data-mood="sleep"] .oasis-pet-layer.photo { opacity: 1; filter: brightness(.92) saturate(.94); }
 .oasis-pet-composite:is([data-char="rocky"], [data-char="tars"])[data-mood="sleep"] .oasis-pet-layer.photo { opacity: .9; }
 .oasis-pet-emote {
   position: absolute; top: 0; right: 8px; z-index: 2; pointer-events: none;

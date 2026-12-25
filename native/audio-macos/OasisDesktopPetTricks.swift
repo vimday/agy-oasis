@@ -33,7 +33,7 @@ enum PetTrickQuips {
         case "tars":   return zh ? "调整 TARS 幽默度 (0–100%) ◈" : "Dial TARS Humor (0–100%) ◈"
         case "rocky":  return zh ? "碰个拳挑战！Fist My Bump 👊" : "Fist My Bump! Challenge 👊"
         case "whale":  return zh ? "泡泡喷泉 & 热腾腾白米饭 🫧🍚" : "Bubble Fountain & Rice 🫧🍚"
-        case "joi":    return zh ? "霓虹雨幕全息换装秀 ✦" : "Neon Rain Hologram Runway ✦"
+        case "joi":    return zh ? "雨夜同行 · 电影氛围光 ✦" : "Ambient Rain & Coat Walk ✦"
         case "golden": return zh ? "接网球 & 双狗贴贴 🎾" : "Tennis Catch & Besties Duo 🎾"
         default:       return zh ? "接骨头冲刺巡游 🦴" : "Biscuit Fetch Zoomie 🦴"
         }
@@ -53,7 +53,7 @@ enum PetTrickQuips {
         switch char {
         case "whale":  return zh ? "深海泡泡四拍华尔兹！🫧♪" : "Deep-ocean bubble waltz! 🫧♪"
         case "tars":   return zh ? "永恒号四拍风车机械舞！◈♪" : "Endurance 4-beat pinwheel boogie! ◈♪"
-        case "joi":    return zh ? "霓虹雨夜全息华尔兹 ✦♪" : "Neon rain hologram waltz ✦♪"
+        case "joi":    return zh ? "雨夜微光四拍华尔兹 ✦♪" : "Midnight rain waltz ✦♪"
         case "rocky":  return zh ? "五足厄里迪亚爵士舞！♬♪" : "5-leg Eridian jazz dance! ♬♪"
         case "golden": return zh ? "小金毛暖心四拍欢庆舞！★♪" : "Golden happy bounce shuffle! ★♪"
         default:       return zh ? "小白四拍胜利踢踏舞！♥♪" : "Tippy-tappy Maltese shuffle! ♥♪"
@@ -75,7 +75,7 @@ enum PetTrickQuips {
         switch char {
         case "whale":  return zh ? "刚干完白米饭别戳肚皮啦 🍚" : "No poking after rice! 🫧"
         case "tars":   return zh ? "下段液压怕痒？否定……好吧一点点 ◈" : "Actuator ticklish? …Slightly ◈"
-        case "joi":    return zh ? "小心——棱镜光波在轻颤 ✦" : "Careful—prism resonance! ✦"
+        case "joi":    return zh ? "别闹啦，衣领都要被你揉皱了 ✦" : "Careful—you’ll ruffle my coat ✦"
         case "rocky":  return zh ? "挠五条腿底盘？！发出高频颤音 ♬" : "Tickle five legs?! Harmonic wobble ♬"
         case "golden": return zh ? "小金毛露肚皮开心打滚！★" : "Golden belly flop! Tickles! ★"
         default:       return zh ? "嘿嘿肚皮好痒，小腿狂蹬！♥" : "Hehe! Ticklish paws kicking! ♥"
@@ -87,7 +87,7 @@ enum PetTrickQuips {
         case "tars":   return tarsHumor(humorPct, zh: zh)
         case "whale":  return zh ? "咕噜咕噜～掀起小浪花！🫧" : "Splash! Rolling tidal bubbles! 🫧"
         case "rocky":  return zh ? "声呐滑音共鸣！太棒了！♬" : "Acoustic glissando! Amaze! ♬"
-        case "joi":    return zh ? "全息波纹轻轻荡漾… ✦" : "Hologram phase ripple… ✦"
+        case "joi":    return zh ? "微风轻轻拂过发梢… ✦" : "Soft breeze through my hair… ✦"
         case "golden": return zh ? "摇摇尾巴蹦跶一下！★" : "Bouncy golden tail wag! ★"
         default:       return zh ? "咻——小白弹跳小碎步！♥" : "Boing! Happy cloud hop! ♥"
         }
@@ -207,7 +207,7 @@ struct PetTrickState {
             startedAt = now
             duration = 2.5
             return PetTrickLaunch(
-                quip: zh ? "霓虹雨幕亮起——为你换装 ✦" : "Neon rain curtain—runway sync ✦",
+                quip: zh ? "窗外细雨落下——陪你换身心情 ✦" : "Soft city rain—a quiet change of mood ✦",
                 triggerSpin: false,
                 triggerTreat: false,
                 cameoPose: nil,
@@ -248,6 +248,12 @@ struct PetTrickState {
                 humorPct: nil
             )
         }
+    }
+
+    mutating func startRockyBumpOffer(now: CFAbsoluteTime, durationSec: Double = 6.5) {
+        activeKind = .rockyFistBumpChallenge
+        startedAt = now
+        duration = max(3.5, min(7.0, durationSec))
     }
 
     mutating func catchRockyBump(now: CFAbsoluteTime, zh: Bool) -> String {

@@ -315,7 +315,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.golden': '小金毛',
   'oasis.pet.whale': '蓝鲸娘 · 大肥鱼',
   'oasis.pet.rocky': '石头 · Rocky',
-  'oasis.pet.joi': '全息伴侣',
+  'oasis.pet.joi': '光影伴侣',
   'oasis.pet.tars': 'TARS · 机甲',
   'oasis.pet.size': '尺寸',
   'oasis.pet.sizeSm': '小',

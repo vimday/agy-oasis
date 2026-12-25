@@ -115,7 +115,7 @@ export function usePetSignatureTricks(opts: {
       const pick = curated[Math.floor(Math.random() * curated.length)]!;
       joiStepRef.current = setTimeout(() => { joiStepRef.current = null; showCameo(pick, 1250); }, 1050);
       (joiStepRef.current as unknown as { unref?: () => void }).unref?.();
-      setQuipText(isZh ? '霓虹雨幕亮起——为你换装 ✦' : 'Neon rain curtain—runway sync ✦');
+      setQuipText(isZh ? '雨夜同行——为你换一身装束 ✦' : 'Evening rain walk—soft wardrobe change ✦');
       burst = 6;
     } else if (character === 'golden') {
       setTimedTrick('golden-catch', 2100); triggerTreat(); showCameo('duo', 1800);

@@ -11,6 +11,7 @@ import simd
 final class PetPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 private final class PetHoverZoneView: NSView {
@@ -32,9 +33,9 @@ private final class PetHoverZoneView: NSView {
         trackingArea = area
     }
 
-    override func mouseEntered(with event: NSEvent) { delegateView?.setHovered(true) }
-    override func mouseMoved(with event: NSEvent) { delegateView?.updateHoverPoint(event.locationInWindow) }
-    override func mouseExited(with event: NSEvent) { delegateView?.setHovered(false) }
+    override func mouseEntered(with event: NSEvent) { delegateView?.updateProximityPoint(event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { delegateView?.updateProximityPoint(event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { delegateView?.clearProximity() }
 }
 
 final class PetCanvasView: NSView {
@@ -58,6 +59,8 @@ final class PetCanvasView: NSView {
 
     private(set) var isDragging = false
     private var didDrag = false
+    private var mouseDownOnPill = false
+    private var mouseDownPillRect: CGRect? = nil
     private var dragStartScreen = CGPoint.zero
     private var panelStartOrigin = CGPoint.zero
 
@@ -136,7 +139,7 @@ final class PetCanvasView: NSView {
     }
 
     private func syncHoverZoneFrame() {
-        let target = pillLayer.hitRect.map { metrics.characterHitRect.union($0.insetBy(dx: -2, dy: -2)) } ?? metrics.characterHitRect
+        let target = metrics.proximityRect
         if hoverZone.frame != target {
             hoverZone.frame = target
         }
@@ -144,6 +147,7 @@ final class PetCanvasView: NSView {
 
     func releaseSurface() {
         isDragging = false; didDrag = false
+        mouseDownOnPill = false; mouseDownPillRect = nil
         backCtx = nil; frontCtx = nil; fallbackCtx = nil
         cachedBackKey = ""
         bitmapPxW = 0; bitmapPxH = 0
@@ -155,18 +159,25 @@ final class PetCanvasView: NSView {
         CATransaction.commit()
         pillLayer.resetImmediately()
         metalRenderer?.releaseAll()
-        hoverZone.frame = metrics.characterHitRect
+        hoverZone.frame = metrics.proximityRect
     }
 
-    func setHovered(_ hovered: Bool) { controller?.handleHoverChanged(hovered) }
+    func clearProximity() { controller?.handleProximityExited() }
 
-    func updateHoverPoint(_ windowPoint: NSPoint) {
+    func updateProximityPoint(_ windowPoint: NSPoint) {
         let local = convert(windowPoint, from: nil)
         let r = metrics.characterRect
         guard r.width > 0, r.height > 0 else { return }
-        let nx = max(-1.0, min(1.0, Double((local.x - r.midX) / (r.width * 0.5))))
-        let ny = max(-1.0, min(1.0, Double((r.midY - local.y) / (r.height * 0.5))))
-        controller?.handleHoverMoved(nx: nx, ny: ny)
+        let directHover = metrics.characterHitRect.contains(local)
+            || (pillLayer.hitRect?.contains(local) ?? false)
+        let dxOut = max(r.minX - local.x, 0, local.x - r.maxX)
+        let dyOut = max(r.minY - local.y, 0, local.y - r.maxY)
+        let edgeDist = hypot(dxOut, dyOut)
+        let u = max(0.0, min(1.0, Double(edgeDist / max(1.0, metrics.proximityRadius))))
+        let falloff = 1.0 - (u * u * (3.0 - 2.0 * u))
+        let rawNx = max(-1.0, min(1.0, Double((local.x - r.midX) / (r.width * 0.5))))
+        let rawNy = max(-1.0, min(1.0, Double((r.midY - local.y) / (r.height * 0.5))))
+        controller?.handleProximityMoved(nx: rawNx * falloff, ny: rawNy * falloff, weight: falloff, directHover: directHover)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -182,10 +193,19 @@ final class PetCanvasView: NSView {
             return
         }
         guard let win = window else { return }
+        let local = convert(event.locationInWindow, from: nil)
+        if let pillRect = pillLayer.hitRect, pillRect.contains(local) {
+            mouseDownOnPill = true
+            mouseDownPillRect = pillRect
+            isDragging = false; didDrag = false
+            return
+        }
+        mouseDownOnPill = false; mouseDownPillRect = nil
         isDragging = true
         didDrag = false
         dragStartScreen = NSEvent.mouseLocation
         panelStartOrigin = win.frame.origin
+        controller?.handleCharacterMouseDown()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -199,7 +219,7 @@ final class PetCanvasView: NSView {
         }
         guard didDrag else { return }
         let rawOrigin = CGPoint(x: panelStartOrigin.x + dx, y: panelStartOrigin.y + dy)
-        let bounded = OasisDesktopPetPanel.boundDuringDrag(origin: rawOrigin, size: win.frame.size, pointer: cur)
+        let bounded = OasisDesktopPetPanel.boundDuringDrag(origin: rawOrigin, size: win.frame.size, metrics: metrics, pointer: cur)
         win.setFrameOrigin(bounded)
         controller?.handleDragMoved(pointer: cur)
     }
@@ -207,6 +227,8 @@ final class PetCanvasView: NSView {
     func cancelActiveDrag() {
         isDragging = false
         didDrag = false
+        mouseDownOnPill = false
+        mouseDownPillRect = nil
     }
 
     override func cancelOperation(_ sender: Any?) {
@@ -217,15 +239,29 @@ final class PetCanvasView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if mouseDownOnPill {
+            let hitTarget = (pillLayer.hitRect ?? mouseDownPillRect)?.insetBy(dx: -4, dy: -4)
+            mouseDownOnPill = false
+            mouseDownPillRect = nil
+            let local = convert(event.locationInWindow, from: nil)
+            if let hitTarget, hitTarget.contains(local) {
+                controller?.handlePillClick()
+            }
+            return
+        }
         guard isDragging else { return }
         isDragging = false
         if didDrag {
             didDrag = false
             if let win = window {
                 let releasePointer = NSEvent.mouseLocation
-                let handled = controller?.handleDragFinished(origin: win.frame.origin, size: win.frame.size, pointer: releasePointer) ?? false
+                let rawOrigin = win.frame.origin
+                let handled = controller?.handleDragFinished(origin: rawOrigin, size: win.frame.size, pointer: releasePointer) ?? false
                 if !handled {
-                    let snapped = OasisDesktopPetPanel.clampAndSnap(origin: win.frame.origin, size: win.frame.size, pointer: releasePointer, snapEdges: true)
+                    let snapped = OasisDesktopPetPanel.clampAndSnap(origin: rawOrigin, size: win.frame.size, metrics: metrics, pointer: releasePointer, snapEdges: true)
+                    if abs(snapped.x - rawOrigin.x) > 0.5 || abs(snapped.y - rawOrigin.y) > 0.5 {
+                        PetHaptics.perform(.alignment)
+                    }
                     win.setFrameOrigin(snapped)
                     controller?.persistDragOrigin(snapped)
                 }
@@ -304,25 +340,20 @@ final class PetCanvasView: NSView {
                 let dynamicBack = snap.physicsPose.warmth > 0.04
                     || (snap.surpriseHaloProgress > 0.001 && snap.surpriseHaloProgress < 0.999)
                     || snap.trick.kind != .none
-                let needsBack = snap.state.character == "joi" || dynamicBack
-                if needsBack {
-                    let staticKey = dynamicBack ? "" : "\(snap.state.character)|\(snap.poseKey)|\(snap.effectiveMood)|\(isDark)|\(pxW)x\(pxH)"
-                    if dynamicBack || staticKey != cachedBackKey {
-                        if backCtx == nil { backCtx = makeBitmapContext(pxW: pxW, pxH: pxH) }
-                        if let ctx = backCtx {
-                            ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
-                            ctx.saveGState()
-                            ctx.scaleBy(x: scale, y: scale)
-                            PetVectorRenderer.drawMetalBackFX(in: ctx, rect: metrics.characterRect, snap: snap, isDark: isDark)
-                            ctx.restoreGState()
-                            CATransaction.begin()
-                            CATransaction.setDisableActions(true)
-                            backFXLayer.frame = bounds
-                            backFXLayer.contentsScale = scale
-                            backFXLayer.contents = ctx.makeImage()
-                            CATransaction.commit()
-                            cachedBackKey = staticKey
-                        }
+                if dynamicBack {
+                    if backCtx == nil { backCtx = makeBitmapContext(pxW: pxW, pxH: pxH) }
+                    if let ctx = backCtx {
+                        ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
+                        ctx.saveGState()
+                        ctx.scaleBy(x: scale, y: scale)
+                        PetVectorRenderer.drawMetalBackFX(in: ctx, rect: metrics.characterRect, snap: snap, isDark: isDark)
+                        ctx.restoreGState()
+                        CATransaction.begin()
+                        CATransaction.setDisableActions(true)
+                        backFXLayer.frame = bounds
+                        backFXLayer.contentsScale = scale
+                        backFXLayer.contents = ctx.makeImage()
+                        CATransaction.commit()
                     }
                 } else if backFXLayer.contents != nil {
                     cachedBackKey = ""
@@ -398,8 +429,8 @@ final class PetCanvasView: NSView {
         var secondaryImg: CGImage? = nil
         var secondaryKey: String? = nil
         var blendT: Float = 0.0
-        var wipeMode: Float = 0.0
 
+        let defPose = DesktopPetState.defaultPose(for: ch)
         let isMorphing = snap.morphProgress < 0.999
         if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
            let prevImg = PetArtCache.image(for: ch, pose: prevPose) {
@@ -408,16 +439,27 @@ final class PetCanvasView: NSView {
             secondaryImg = baseImg
             secondaryKey = "\(ch)/\(activePose)"
             blendT = Float(snap.morphProgress)
-            wipeMode = ch == "joi" ? 1.0 : 0.0
         } else {
             primaryImg = baseImg
             primaryKey = "\(ch)/\(activePose)"
-            if snap.lifePose.talkBlend > 0.005, activePose == DesktopPetState.defaultPose(for: ch),
-               let talkImg = PetArtCache.image(for: ch, pose: "talk") {
+            if snap.lifePose.talkBlend > 0.005, activePose == defPose,
+               let talkImg = PetArtCache.image(for: ch, pose: "talk", allowFallback: false) {
                 secondaryImg = talkImg
                 secondaryKey = "\(ch)/talk"
                 blendT = snap.lifePose.talkBlend
-                wipeMode = 0.0
+            }
+        }
+
+        // 3rd texture slot: pixel-locked natural blink / head-pet squint (NEVER falls back to idle!)
+        var blinkImg: CGImage? = nil
+        var blinkKey: String? = nil
+        var blinkBlend: Float = 0.0
+        if !isMorphing && activePose == defPose && snap.lifePose.blinkBlend > 0.004
+            && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi") {
+            if let bi = PetArtCache.image(for: ch, pose: "blink", allowFallback: false) {
+                blinkImg = bi
+                blinkKey = "\(ch)/blink"
+                blinkBlend = snap.lifePose.blinkBlend
             }
         }
 
@@ -441,28 +483,50 @@ final class PetCanvasView: NSView {
 
         let tintRGB: SIMD3<Float> = {
             switch ch {
-            case "joi":   return SIMD3<Float>(0.22, 0.74, 0.97)
-            case "whale": return SIMD3<Float>(0.30, 0.42, 1.00)
+            case "joi":   return SIMD3<Float>(0.98, 0.82, 0.64)
+            case "whale": return SIMD3<Float>(0.30, 0.48, 1.00)
             case "rocky": return SIMD3<Float>(0.98, 0.72, 0.20)
             case "tars":  return SIMD3<Float>(0.38, 0.80, 0.98)
             default:      return SIMD3<Float>(1.00, 0.86, 0.68)
             }
         }()
-        let glitchAmt: Float = (ch == "joi" && activePose == "error" && snap.isAnimating && snap.phase.truncatingRemainder(dividingBy: 1.25) < 0.14) ? 0.85 : 0.0
-        let shimmerPos = Float((snap.phase * 0.24).truncatingRemainder(dividingBy: 1.8) - 0.4)
-        let shimmerAlpha: Float = (ch == "joi" && snap.effectiveMood != "sleep" && snap.isAnimating) ? (isDark ? 0.24 : 0.16) : 0.0
-        let ventPulse: Float = (ch == "rocky" || ch == "tars") && snap.isAnimating
+        // Ambient Rim Light: warm studio light in Light Mode, accent-tinted cinematic key in Dark Mode
+        let rimRGB: SIMD3<Float> = {
+            if !isDark { return SIMD3<Float>(1.00, 0.96, 0.89) }
+            if let hex = snap.state.accentHex, let c = cgColor(hex: hex), let comps = c.components, comps.count >= 3 {
+                let r = Float(comps[0]), g = Float(comps[1]), b = Float(comps[2])
+                return SIMD3<Float>(r * 0.70 + 0.30, g * 0.70 + 0.30, b * 0.70 + 0.30)
+            }
+            return tintRGB * 0.70 + SIMD3<Float>(0.30, 0.30, 0.30)
+        }()
+        let rimIntensity: Float = {
+            if isDark {
+                return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.088 : 0.074
+            }
+            return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.068 : 0.055
+        }()
+
+        let ventPulse: Float = (ch == "rocky") && snap.isAnimating
             ? Float(0.5 + 0.5 * sin(snap.phase * 2.2)) * lp.breathEnv
             : 0.0
-        let baseAlpha: Float = (ch == "joi" && snap.effectiveMood == "sleep") ? (isDark ? 0.70 : 0.62) : 1.0
+        // Solid 100% opaque resting sleep (gentle -8% evening lamp dim, zero ghost transparency!)
+        let sleepDim: Float = (snap.effectiveMood == "sleep") ? 0.92 : 1.0
 
-        let spriteRect: CGRect
-        if ch == "joi" {
-            let r = metrics.characterRect
-            spriteRect = CGRect(x: r.minX + r.width * 0.015, y: r.minY + r.height * 0.085, width: r.width * 0.97, height: r.height * 0.905)
-        } else {
-            spriteRect = metrics.characterRect
-        }
+        // TARS live chest OLED gauge & amber Cue Light (on front-facing chassis skins)
+        let tarsFront = ch == "tars" && (activePose == "idle" || activePose == "case" || activePose == "endurance" || activePose == "talk")
+        let oledState: Float = !tarsFront ? 0.0 : (snap.effectiveMood == "error" ? 2.0 : 1.0)
+        let oledHumorNorm: Float = {
+            if snap.effectiveMood == "working" || snap.effectiveMood == "reading" {
+                let speedFrac = Float(min(1.0, max(0.25, (snap.state.tps ?? 45.0) / 120.0)))
+                return speedFrac
+            }
+            return Float(max(0, min(100, snap.trick.humorPct))) / 100.0
+        }()
+        let oledCuePulse: Float = !tarsFront ? 0.0 : (
+            snap.effectiveMood == "error" || snap.effectiveMood == "waiting" || snap.speech.active || snap.trick.kind == .tarsHumorDial
+                ? Float(0.65 + 0.35 * sin(snap.phase * 5.2))
+                : Float(0.18 + 0.14 * sin(snap.phase * 1.4))
+        )
 
         let params = PetMetalDrawParams(
             character: ch,
@@ -470,9 +534,11 @@ final class PetCanvasView: NSView {
             primaryKey: primaryKey,
             secondaryImage: secondaryImg,
             secondaryKey: secondaryKey,
+            blinkImage: blinkImg,
+            blinkKey: blinkKey,
             blendT: blendT.isFinite ? max(0, min(1, blendT)) : 0,
-            wipeMode: wipeMode,
-            glitchAmt: glitchAmt,
+            blinkBlend: blinkBlend.isFinite ? max(0, min(1, blinkBlend)) : 0,
+            sleepDim: sleepDim,
             timeSec: snap.phase.isFinite ? Float(snap.phase) : 0,
             dxNorm: safe(totalDx / 64.0, -0.45, 0.45),
             dyNorm: safe(totalDy / 64.0, -0.45, 0.45),
@@ -487,16 +553,20 @@ final class PetCanvasView: NSView {
             gazeX: lp.gazeX.isFinite ? max(-1, min(1, lp.gazeX)) : 0,
             gazeY: lp.gazeY.isFinite ? max(-1, min(1, lp.gazeY)) : 0,
             tintRGB: tintRGB,
-            baseAlpha: baseAlpha,
-            shimmerPos: shimmerPos.isFinite ? shimmerPos : 0,
-            shimmerAlpha: shimmerAlpha,
+            baseAlpha: 1.0,
             ventPulse: ventPulse.isFinite ? ventPulse : 0,
+            rimRGB: rimRGB,
+            rimIntensity: rimIntensity,
+            slabStepPhase: lp.breathPhase.isFinite ? lp.breathPhase * 0.9 : 0,
+            oledState: oledState,
+            oledHumorNorm: oledHumorNorm,
+            oledCuePulse: oledCuePulse,
             shadowScale: safe(min(phys.shadowScale, lp.shadowScale), 0.55, 1.35, fallback: 1.0),
-            shadowAlpha: safe((isDark ? 0.32 : 0.15) * phys.shadowAlphaScale, 0.0, 0.55, fallback: 0.2),
-            showShadow: ch != "joi",
+            shadowAlpha: safe((isDark ? 0.34 : 0.16) * phys.shadowAlphaScale, 0.0, 0.55, fallback: 0.2),
+            showShadow: true,
             isDark: isDark
         )
-        return mr.render(params: params, viewBounds: bounds, spriteRect: spriteRect)
+        return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
     }
 
     private func resolvePillContent(snap: PetRenderSnapshot, isDark: Bool) -> PetPillContent? {

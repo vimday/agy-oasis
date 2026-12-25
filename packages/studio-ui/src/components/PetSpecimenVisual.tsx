@@ -22,7 +22,7 @@ export interface PetSpecimenVisualProps {
   showTalk?: boolean;
   speech?: PetSpeechFrame;
   prevArtUri?: string;
-  morph?: 'none' | 'scan' | 'pop';
+  morph?: 'none' | 'fade' | 'pop';
   morphKey?: number;
   phase?: number;
   rosterClean?: boolean;
@@ -40,18 +40,18 @@ export function PetSpecimenVisual({
   rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
   activeTrick = 'none', tarsHumorPct = 75,
 }: PetSpecimenVisualProps) {
-  const skipJoiPuck = rosterClean && id === 'joi' && Boolean(artUri);
+  const isJoiRosterPortrait = rosterClean && id === 'joi' && Boolean(artUri);
   const effPhase = mood === 'working' && (id === 'pup' || id === 'golden') ? phase : 0;
   const layers = useMemo(
-    () => (skipJoiPuck ? null : (artUri || (id === 'joi' && mood === 'sleep') ? renderVectorCompanionPhotoLayers(id, mood, isDark, effPhase) : null)),
-    [skipJoiPuck, id, mood, isDark, effPhase, artUri],
+    () => (isJoiRosterPortrait ? null : (artUri ? renderVectorCompanionPhotoLayers(id, mood, isDark, effPhase) : null)),
+    [isJoiRosterPortrait, id, mood, isDark, effPhase, artUri],
   );
   const fallbackUri = useMemo(
-    () => (layers || skipJoiPuck ? '' : renderVectorCompanionDataUri(id, mood, isDark, undefined, effPhase)),
-    [layers, skipJoiPuck, id, mood, isDark, effPhase],
+    () => (layers || isJoiRosterPortrait ? '' : renderVectorCompanionDataUri(id, mood, isDark, undefined, effPhase)),
+    [layers, isJoiRosterPortrait, id, mood, isDark, effPhase],
   );
 
-  if (skipJoiPuck && artUri) {
+  if (isJoiRosterPortrait && artUri) {
     return (
       <span class="oasis-pet-composite oasis-pet-roster-portrait" data-char={id} data-mood={mood}
         style={{ width: `${size}px`, height: `${size}px` }}>
@@ -69,9 +69,8 @@ export function PetSpecimenVisual({
         data-talk={talking ? '1' : '0'}
         style={{ width: `${size}px`, height: `${size}px`, '--talk-amp': amp.toFixed(3) }}>
         {surpriseHalo && <span class="oasis-pet-prism-halo" aria-hidden="true" />}
-        {id === 'joi' && surpriseHalo && <span class="oasis-pet-ripple" aria-hidden="true" />}
         <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />
-        {morph === 'scan' && prevArtUri && (
+        {morph === 'fade' && prevArtUri && (
           <img key={`out-${morphKey}`} class="oasis-pet-layer photo morph-out" src={prevArtUri} alt="" width={size} height={size} draggable={false} />
         )}
         {artUri && (
@@ -84,17 +83,14 @@ export function PetSpecimenVisual({
           <img class="oasis-pet-layer photo talk" src={talkArtUri} alt="" width={size} height={size} draggable={false}
             style={{ opacity: talkReady ? 1 : 0 }} />
         )}
-        {id === 'joi' && mood !== 'sleep' && <span class="oasis-pet-holo-fx" aria-hidden="true" />}
-        {talking && id === 'joi' && <span class="oasis-pet-voice-ring joi" aria-hidden="true" />}
         {talking && id === 'rocky' && <span class="oasis-pet-voice-ring rocky" aria-hidden="true" />}
         {talking && id === 'tars' && (
           <span class="oasis-pet-voice-eq" aria-hidden="true">
             {speech!.eqBars.map((v, i) => <span key={i} style={{ transform: `scaleY(${v.toFixed(2)})` }} />)}
           </span>
         )}
-        {morph === 'scan' && <span key={`beam-${morphKey}`} class="oasis-pet-scanbeam" aria-hidden="true" />}
         <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
-        {mood === 'error' && !rosterClean && (
+        {mood === 'error' && !rosterClean && id !== 'joi' && (
           <span class="oasis-pet-dizzy-halo" aria-hidden="true"><span>✦</span><span>★</span></span>
         )}
         {treatActive && <span class="oasis-pet-treat" aria-hidden="true">{TREAT_GLYPHS[id]}</span>}

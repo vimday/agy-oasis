@@ -51,7 +51,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const [previewMood, setPreviewMood] = useState<VectorCompanionMood>('idle');
   const [hoverStyle, setHoverStyle] = useState<DesktopPetStyleId | null>(null);
   const [altFrame, setAltFrame] = useState(false);
-  const [morphState, setMorphState] = useState<{ mode: 'none' | 'scan' | 'pop'; prevUrl?: string; key: number }>({ mode: 'none', key: 0 });
+  const [morphState, setMorphState] = useState<{ mode: 'none' | 'fade' | 'pop'; prevUrl?: string; key: number }>({ mode: 'none', key: 0 });
   const [tapCount, setTapCount] = useState(0);
   const [pokeFlash, setPokeFlash] = useState(false);
   const [hopping, setHopping] = useState(false);
@@ -143,17 +143,17 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
 
   const activePoseKey = resolveCompanionPoseKey(character, displayMood, activeStyle, altFrame);
   const standbyJoiKey = character === 'joi' && displayMood === 'sleep'
-    ? (activeStyle !== 'auto' && getStyleIdsForCompanion('joi').includes(activeStyle) ? (activeStyle === 'glitch' ? 'error' : activeStyle) : 'billboard') : '';
+    ? (activeStyle !== 'auto' && getStyleIdsForCompanion('joi').includes(activeStyle) ? (activeStyle === 'glitch' ? 'error' : activeStyle) : 'coat') : '';
   const activeArtUri = activePoseKey ? (charPoses?.[activePoseKey] ?? petArt?.[character]) : (standbyJoiKey ? (charPoses?.[standbyJoiKey] ?? petArt?.joi) : undefined);
   const { speech, showTalk } = usePetSpeechCadence(quipText, quipSeq, character, activePoseKey);
   useEffect(() => {
     const prev = lastPoseRef.current;
     const isPawSwap = (prev.pose === 'working' && activePoseKey === 'working_b') || (prev.pose === 'working_b' && activePoseKey === 'working');
     if (prev.char === character && prev.pose && prev.pose !== activePoseKey && !isPawSwap && activeArtUri && prev.url && prev.url !== activeArtUri) {
-      const mode = character === 'joi' ? 'scan' : 'pop';
+      const mode = character === 'joi' ? 'fade' : 'pop';
       setMorphState((s) => ({ mode, prevUrl: prev.url, key: s.key + 1 }));
       if (morphTimerRef.current) clearTimeout(morphTimerRef.current);
-      morphTimerRef.current = setTimeout(() => { morphTimerRef.current = null; setMorphState((s) => ({ ...s, mode: 'none', prevUrl: undefined })); }, mode === 'scan' ? 430 : 270);
+      morphTimerRef.current = setTimeout(() => { morphTimerRef.current = null; setMorphState((s) => ({ ...s, mode: 'none', prevUrl: undefined })); }, mode === 'fade' ? 320 : 270);
     } else if (prev.char !== character) {
       setMorphState((s) => ({ ...s, mode: 'none', prevUrl: undefined }));
       setHoverStyle(null);

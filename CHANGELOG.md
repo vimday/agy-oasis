@@ -1,5 +1,55 @@
 # Changelog
 
+## 2.1.0 (2026-12-25)
+
+## English
+
+### Material-Honest Living Companions & Joi Grounded Cinema Realism (`69` 4K WebP Sprites)
+- **Joi Grounded Cinematic Transformation (Native macOS Swift + Studio/Stage WebUI + 9 Regenerated Sprites):**
+  - Removed the hologram Emanator puck, projection cone, scanlines, laser-wipe transition, periodic shimmer sweep, ghost sleep translucency, and hologram jargon across both macOS native (`OasisDesktopPetJoi.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPetSpeech.swift`, `OasisDesktopPetFX.swift`, `OasisDesktopPetTricks.swift`) and WebUI (`companion-joi.ts`, `PetSpecimenVisual.tsx`, `styles-pet.ts`, `vector-companions.ts`).
+  - Restored 100% solid, grounded footwear across all 7 Joi outfits (`coat`, `rain` with translucent unmixed clear PVC vinyl, `noir`, `sync` with sheer pearl-lavender drape, `billboard`, live-action photorealistic `cyber`, and scanline-free concerned `error`), promoted **`coat`** as Joi's default pose, added pixel-locked `joi/talk.webp` and `joi/blink.webp` locked to `coat.webp`, and replaced laser wipe with cinematic soft-focus optical crossfade + real grounded floor shadow.
+- **Natural Non-Periodic Blinking, Head-Pet Squint & 4 Pixel-Locked `blink.webp` Frames (`69` Total Sprites):**
+  - Added pixel-locked `blink.webp` frames for all 4 organic companions (`joi`, `whale`, `pup`, `golden`) plus alpha de-fringing on `pup/idle.webp`, rendered through a dedicated 3rd Metal 3.0 texture slot (`texBlink [[texture(2)]]`) cleanly above lip-sync (`texB`) via `PetArtCache.image(..., allowFallback: false)`.
+  - Added coprime-period natural blinking (`3.2–6.8s` asymmetric close/open with 18% double-blink) and progressive head-pet warmth squint (`warmth > 0.30`) in `OasisDesktopPetLife.swift`.
+- **Metal 3.0 `16×24` Material-Honest Per-Character Physics & Ambient Rim Light (`OasisDesktopPetMetal.swift`):**
+  - **Whale (`whale`)**: Dedicated UV-weighted tail-fin wave + bouncing top ahoge crown spring.
+  - **TARS (`tars`)**: 4-slab vertical hydraulic mechanical offsets (`u = 0.233..0.766`), live chest OLED bar telemetry + amber Cue Light, red `ERR` alert mode, and 5-tier humor-modulated personality quip bank (`pet-quip-tars.ts`, `0 / 60 / 75 / 90 / 100%`).
+  - **Rocky (`rocky`)**: Rigid basalt carapace micro-weight-shift + 5-leg pressure rock (zero rubber stretch) + automatic Fist-My-Bump invitation on 3-streak completions & error recovery.
+  - **Golden (`golden`)**: 25% calmer, deeper breathing cadence (`w=1.80`) + 50-minute warm tea/hydration check-in.
+  - **Ambient Rim Light**: Interior 4-neighbor alpha contour light (`5–9%`, premultiplied-alpha clamped) blending portraits naturally into light and dark macOS wallpapers.
+- **0ms Tactile Press, macOS Force Touch Haptics, 64pt Proximity Gaze & Edge Peek 2.0:**
+  - Immediate `mouseDown` press compression (`0ms` tactile feedback) paired with `NSHapticFeedbackManager` Force Touch haptics (`.alignment` press/edge snap/pill click, `.levelChange` TARS humor dial & guarded bond level-up, `.generic` Rocky fist-bump & warmth peak).
+  - Click-through `64pt` Proximity Gaze (`PetPanel.constrainFrameRect` + visual-bounds clamping + C1 smoothstep falloff) that turns smoothly as the cursor passes near while still settling to strict **`0.0%` idle CPU/GPU**.
+  - **Edge Peek 2.0**: Shy `±9°` peek tilt linked to `(1 - edgePeekSpring)`, automatic step-out on `waiting`, `error`, or long-task `done` (`>= 20s`), and one-click pill activation bringing Antigravity forward and focusing the exact `conversationId` (`host.focus` SSE + `focusHostConversation`).
+- **Velocity-Scaled Micro-Foley, Flow Cadence & Zero-CPU Friend Cameos:**
+  - Added restrained character acoustic signatures (`buildPetFoleyNotes`, velocity-attenuated `14..40` MIDI avoiding sticky `outputVolume` bleed, strictly honoring mute, screen-mirroring, and Zen silence), `FlowCadenceTracker` (`2s` sliding window + `PreInvocation` hop), and zero-CPU Friend Cameos (`duo` / `case` / `eva` / `r1` / `rain`) on daily focus milestones and 5-streaks.
+  - Removing Joi hologram DOM/CSS reclaimed `~5 KB` from `stage-ui.js` (`1264.3 KB <= 1280 KB`) while keeping every TS file `<= 349 LOC` and every Swift file `<= 1014 LOC`.
+
+## 简体中文
+
+### 一物一物理灵动伴侣引擎 & Joi 真实电影级重塑（`69` 张 4K WebP 立绘）
+- **Joi「去底座 + 去全息化 → 真实电影级伴侣」全面重塑（macOS Swift 原生 + Studio/Stage WebUI + 9 张全新立绘）：**
+  - 双端彻底移除 Emanator 投影圆盘、光锥、扫描横线、激光切装、周期白光扫屏、休眠半透明虚化与全息机械台词，改用真实落地柔影、电影柔焦景深溶图与实体夜灯休眠态。
+  - 全部 7 套 Joi 造型（`coat`、`rain` 透明雨衣物理去色溢、`noir` 旗袍、`sync` 轻纱礼服、`billboard`、真人电影写实 `cyber`、无条纹关切 `error`）补全 100% 完整接地鞋履；默认常驻装升级为 **`coat` 黑衣风衣**，并配套重制与 `coat` 像素零位移锁定的 `talk.webp` 与 `blink.webp`。
+- **自然互质眨眼、摸头眯眼与 4 角色像素锁定 `blink.webp`（全阵容 `69` 张 4K WebP）：**
+  - 为 4 位有机角色（`joi`、`whale`、`pup`、`golden`）新增像素零位移 `blink.webp` 闭眼帧，并精细清理 `pup/idle.webp` 轮廓边缘灰边；通过 Metal 3.0 独立第三纹理槽位（`texBlink [[texture(2)]]` + `allowFallback: false`）与口型同步互不冲突地自然叠加。
+  - 新增与呼吸周期互质的自然眨眼时钟（`3.2–6.8s` 快闭柔睁 + `18%` 双连眨）与摸头渐进暖意微笑眯眼（`warmth > 0.30`）。
+- **Metal 3.0 `16×24` 一角一物理分区着色器与壁纸环境边缘光（`OasisDesktopPetMetal.swift`）：**
+  - **蓝鲸娘（`whale`）**：独立尾鳍柔和摆波与头顶呆毛弹簧（UV 精准分区）。
+  - **TARS（`tars`）**：四柱独立垂直液压机械错位（`u = 0.233..0.766`）、胸口常驻微型实时 OLED 遥测条与琥珀提示灯、红光 `ERR` 告警，以及 5 档幽默度真正驱动全套台词人格（`pet-quip-tars.ts`，`0% / 60% / 75% / 90% / 100%`）。
+  - **石头 Rocky（`rocky`）**：火山岩刚体壳体微倾 + 五足交替压重（零橡胶拉伸），并在三连全绿或报错修复后主动发起「碰个拳」挑战邀请。
+  - **小金毛（`golden`）**：比小白舒缓 25% 的深沉呼吸节律（`w=1.80`）+ 每专注 50 分钟端茶补水温润提醒。
+  - **Ambient Rim Light**：4 邻域内部 Alpha 轮廓环境光（`5–9%`，预乘 Alpha 钳位零外晕），消除贴纸抠图感，自然融入深浅 macOS 壁纸。
+- **0ms 按压触感、Force Touch 触控板震动、64pt 近场无感视线与 Edge Peek 2.0：**
+  - `mouseDown` 当帧 0ms 实体按压形变 + `NSHapticFeedbackManager` 原生触控板震动（按压/吸附 `.alignment`、TARS 棘轮拨档与升级 `.levelChange`、碰拳与满温摸头 `.generic`）。
+  - `64pt` 全穿透近场视线追踪（`PetPanel.constrainFrameRect` + 视觉边界贴边钳位 + C1 smoothstep 距离衰减），光标路过即自然轻转回望，停驻或离开后自动回落 **`0.0%` CPU/GPU**。
+  - **Edge Peek 2.0**：靠边隐藏时叠加 `±9°` 歪头偷看视角；`waiting` / `error` / 长任务 `done`（`>= 20s`）自动探出提醒；点击气泡一键置前 Antigravity 并直达对应 `conversationId` 会话。
+- **速度衰减材质微音效（Micro-Foley）、打字心流共鸣与零功耗好友串门彩蛋：**
+  - 基于现有 `OasisAudioCompanion` 通过 MIDI 力度（`14..40`）实现克制的角色声学签名（绝不污染打字钢琴主音量，严格遵守静音/投屏/Zen 静默），新增 2 秒滑动心流节律追踪（`FlowCadenceTracker` + `PreInvocation` 轻跃），以及专注达标/五连胜触发的零功耗好友串门彩蛋（`duo` / `case` / `eva` / `r1` / `rain`）。
+  - 剥离 Joi 全息 DOM/CSS 后 `stage-ui.js` 反向瘦身约 `5 KB`（`1264.3 KB <= 1280 KB`），全仓 TS 最高 `349 LOC`、Swift 最高 `1014 LOC`。
+
+---
+
 ## 2.0.3 (2026-12-25)
 
 ## English

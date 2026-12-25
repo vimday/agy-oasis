@@ -13,6 +13,7 @@ import { createPowerServices, type CredentialVault } from '@agy-oasis/power-serv
 import { ExchangeRateCache, FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 import { NativeAudioCompanionBridge } from './audio-bridge.js';
+import { focusHostConversation } from './desktop-pet-helpers.js';
 import { createDesktopPetSync, type DesktopPetSync } from './desktop-pet-sync.js';
 import { buildDaemonDiagnosticsGauges, DiagnosticsRing } from './diagnostics-ring.js';
 import { isSessionActive } from './session-state.js';
@@ -209,6 +210,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     settings, audioBridge, hookReceiver, aggregator, focusChronometer,
     getQuotaRemaining5h: () => quotaService.getLatest()?.primary5h?.remainingFraction ?? null,
     getMarketSnapshot: () => marketBridge.getLatest(), getHostAppearance: () => hostAppearance, onBondChanged: () => scheduleBroadcastDiff(), env,
+    onFocusHost: (cid) => { sseHub.broadcastEvent('host.focus', { conversationId: cid ?? null }); void focusHostConversation(targetManager, hubActiveCascades, cid, diagnostics); },
     onDiagnostics: (lvl, code, msg) => diagnostics.record(lvl, 'audio', code, msg),
   });
 

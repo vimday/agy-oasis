@@ -154,7 +154,7 @@ export function shouldShowTalkSprite(
   speech: PetSpeechFrame,
 ): boolean {
   if (!speech.active) return false;
-  const defPose = character === 'joi' ? 'billboard' : 'idle';
+  const defPose = character === 'joi' ? 'coat' : 'idle';
   if (basePoseKey !== defPose) return false;
   // Whale's `idle.webp` already has an open smile, so `talk.webp` is the closed-mouth frame.
   return character === 'whale' ? !speech.mouthOpen : speech.mouthOpen;

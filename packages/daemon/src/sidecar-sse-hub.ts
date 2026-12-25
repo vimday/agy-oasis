@@ -115,6 +115,12 @@ export class SidecarSseHub {
     }
   }
 
+  broadcastEvent(type: string, payload: Record<string, unknown>): void {
+    if (this.closed || this.clients.size === 0) return;
+    const chunk = `data: ${JSON.stringify({ type, payload })}\n\n`;
+    for (const client of [...this.clients]) this.writeSafe(client, chunk);
+  }
+
   scheduleDiff(): void {
     if (this.closed || this.clients.size === 0 || this.diffTimer !== null) return;
     this.diffTimer = setTimeout(() => {

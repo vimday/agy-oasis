@@ -114,7 +114,7 @@ export function isDesktopPetPoseName(pose: string): boolean {
 }
 
 function defaultPoseFor(id: DesktopPetCharacter): string {
-  return id === 'joi' ? 'billboard' : 'idle';
+  return id === 'joi' ? 'coat' : 'idle';
 }
 
 export function loadDesktopPetArtAsset(

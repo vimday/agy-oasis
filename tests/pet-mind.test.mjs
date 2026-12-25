@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadWorkspaceModule } from './_helpers.mjs';
 
-const { classifyToolFamily, PetMind, QuipShuffleBag } = await loadWorkspaceModule('daemon', 'pet-mind');
+const { classifyToolFamily, FlowCadenceTracker, PetMind, QuipShuffleBag } = await loadWorkspaceModule('daemon', 'pet-mind');
 const { ALL_PET_QUIP_CATEGORIES, getPetQuipPool } = await loadWorkspaceModule('daemon', 'pet-quip-bank');
 const { PetBondLedger, bondLevelForXp } = await loadWorkspaceModule('daemon', 'pet-bond');
 const { classifyPetMarketRegime, formatPetMarketItems } = await loadWorkspaceModule('daemon', 'pet-quip-spontaneous');
@@ -22,7 +22,7 @@ test('pet-quip-bank has complete EN+ZH pools within 64-char limit across all 6 c
     for (const cat of ALL_PET_QUIP_CATEGORIES) {
       for (const isZh of [false, true]) {
         const pool = getPetQuipPool(ch, cat, isZh);
-        const minLen = cat === 'spontaneous' ? 20 : cat.startsWith('market') ? 5 : 2;
+        const minLen = cat === 'spontaneous' ? 20 : cat.startsWith('market') ? 5 : cat === 'bumpOffer' ? 1 : 2;
         assert.ok(pool.length >= minLen, `Expected >=${minLen} lines for ${ch}/${cat}/${isZh ? 'zh' : 'en'}, got ${pool.length}`);
         assert.equal(new Set(pool).size, pool.length, `Duplicate quip in ${ch}/${cat}/${isZh ? 'zh' : 'en'}`);
         for (const line of pool) {
@@ -30,6 +30,9 @@ test('pet-quip-bank has complete EN+ZH pools within 64-char limit across all 6 c
           assert.ok(line.length <= 64, `Quip exceeds 64 chars (${line.length}): ${line}`);
           if (cat.startsWith('market')) {
             assert.equal(colorLeakRe.test(line), false, `Market quip should avoid red/green wording: ${line}`);
+          }
+          if (ch === 'joi') {
+            assert.equal(/emanator|hologram|投影盘|全息/i.test(line), false, `Joi quip must stay realistic (no hologram jargon): ${line}`);
           }
         }
       }
@@ -279,4 +282,78 @@ test('PetMind spontaneous & market-aware quips, formatPetMarketItems barePrice, 
     });
   }
   assert.equal(flowEv?.category, 'codingFlow');
+});
+
+test('v2.1.0 PetMind: TARS 5-tier humor, FlowCadence + PreInvocation hop, Edge Peek urgent >=20s, Rocky auto-bump, Cameos & Golden hydration', () => {
+  // 1. TARS 5-tier humor modulation produces distinct EN/ZH personality lines per tier
+  const tiers = [0, 60, 75, 90, 100];
+  for (const isZh of [false, true]) {
+    const firstLines = tiers.map((pct) => getPetQuipPool('tars', 'done', isZh, pct)[0]);
+    assert.equal(new Set(firstLines).size, 5, `TARS done quips must differ across all 5 tiers (${isZh ? 'zh' : 'en'})`);
+    for (const pct of tiers) {
+      for (const cat of ['done', 'error', 'poke1', 'spontaneous']) {
+        const pool = getPetQuipPool('tars', cat, isZh, pct);
+        assert.ok(pool.length >= 2 && pool.every((l) => l.length > 0 && l.length <= 64));
+      }
+    }
+  }
+
+  // 2. FlowCadenceTracker 2s sliding window scales from calm -> steady -> flow
+  const tracker = new FlowCadenceTracker(2000);
+  const s1 = tracker.record(10_000);
+  assert.equal(s1.tier, 'calm');
+  for (let i = 1; i <= 5; i++) tracker.record(10_000 + i * 220);
+  const sFlow = tracker.record(11_300);
+  assert.equal(sFlow.tier, 'flow');
+  assert.ok(sFlow.cadence >= 5);
+
+  // 3. PreInvocation triggers Enter-hop, long-task (>=20s) done sets urgent=true + taskDurationSec
+  let now = new Date('2026-12-25T14:00:00').getTime();
+  const mind = new PetMind({ nowMs: () => now, rng: makeLcg(11) });
+  const hopEv = mind.onHook({
+    character: 'rocky', isZh: false, scene: 'studio', conversationId: 'long-1',
+    hookEventName: 'PreInvocation', prevMood: 'idle', nextMood: 'working', toolName: '', isDoneStop: false, tps: null,
+  });
+  assert.equal(hopEv?.hop, true);
+  assert.equal(hopEv?.quip, '');
+  now += 25_000;
+  const doneEv = mind.onHook({
+    character: 'rocky', isZh: false, scene: 'studio', conversationId: 'long-1',
+    hookEventName: 'Stop', prevMood: 'working', nextMood: 'happy', toolName: '', isDoneStop: true, tps: 80,
+  });
+  assert.equal(doneEv?.urgent, true);
+  assert.ok((doneEv?.taskDurationSec ?? 0) >= 25);
+
+  // 4. Rocky auto-offers fistBump challenge on errorRecovery & 3-streak
+  now += 5000;
+  const errEv = mind.onHook({
+    character: 'rocky', isZh: false, scene: 'studio', conversationId: 'r-err',
+    hookEventName: 'PostToolUse', prevMood: 'working', nextMood: 'error', toolName: 'run_command', isDoneStop: false, tps: null,
+  });
+  assert.equal(errEv?.urgent, true);
+  now += 5000;
+  const recEv = mind.onHook({
+    character: 'rocky', isZh: false, scene: 'studio', conversationId: 'r-err',
+    hookEventName: 'Stop', prevMood: 'error', nextMood: 'happy', toolName: '', isDoneStop: true, tps: 50,
+  });
+  assert.equal(recEv?.challenge, 'fistBump');
+  assert.equal(recEv?.foley, 'bumpOffer');
+
+  // 5. Golden 50-minute hydration check-in & daily focus milestone Friend Cameo ('duo' / 'case')
+  const gMind = new PetMind({ nowMs: () => now, rng: makeLcg(5) });
+  const hydEv = gMind.onTelemetryTick({
+    character: 'golden', isZh: true, scene: 'studio', visible: true, conversationId: 'g1',
+    mood: 'idle', tps: null, ctxPct: 20, quota5hRemaining: 0.9, activeSubagents: 0, todayFocusMinutes: 50, dailyGoalMinutes: 90,
+  });
+  assert.equal(hydEv?.category, 'hydration');
+  assert.equal(hydEv?.foley, 'hydration');
+
+  const tMind = new PetMind({ nowMs: () => now, rng: makeLcg(5) });
+  const cameoEv = tMind.onTelemetryTick({
+    character: 'tars', isZh: false, scene: 'studio', visible: true, conversationId: 't1',
+    mood: 'idle', tps: null, ctxPct: 20, quota5hRemaining: 0.9, activeSubagents: 0, todayFocusMinutes: 60, dailyGoalMinutes: 60, humorPct: 100,
+  });
+  assert.equal(cameoEv?.category, 'focusMilestone');
+  assert.equal(cameoEv?.cameo, 'case');
+  assert.equal(cameoEv?.foley, 'cameo');
 });

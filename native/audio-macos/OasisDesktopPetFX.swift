@@ -310,7 +310,7 @@ enum PetFXRenderer {
             }
         }
         let tr = PetTrickRenderer.motionOffset(snap: snap)
-        return (dx + tr.dx, dy + tr.dy, angle + tr.angle, scale)
+        return (dx + tr.dx, dy + tr.dy, angle + tr.angle + snap.edgePeekTiltRad, scale)
     }
 
     static func drawBack(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
@@ -318,21 +318,12 @@ enum PetFXRenderer {
         guard hp > 0.001 && hp < 0.999 else { return }
         ctx.saveGState()
         if snap.state.character == "joi" {
-            for i in 0..<2 {
-                let delay = Double(i) * 0.15
-                let p = max(0.0, min(1.0, (hp - delay) / (1.0 - delay)))
-                guard p > 0.01 && p < 0.999 else { continue }
-                let ryPos = CGFloat(52.0 - p * 20.0)
-                let rx = CGFloat(8.0 + p * 19.0)
-                let ry = CGFloat(2.0 + p * 3.6)
-                let a = CGFloat(sin(p * .pi) * (isDark ? 0.62 : 0.48))
-                ctx.setStrokeColor(i == 0 ? rgba(56, 189, 248, a) : rgba(244, 114, 182, a))
-                ctx.setLineWidth(1.35 * CGFloat(1.0 - p * 0.45))
-                ctx.strokeEllipse(in: CGRect(x: 32.0 - rx, y: ryPos - ry, width: rx * 2.0, height: ry * 2.0))
+            // Warm cinematic film bokeh glow behind Joi (zero sci-fi rings or laser line)
+            let a = CGFloat(sin(hp * .pi) * (isDark ? 0.26 : 0.16))
+            let warm = rgba(251, 207, 152, a)
+            if let g = CGGradient(colorsSpace: petRgbSpace, colors: [warm, withAlpha(warm, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+                ctx.drawRadialGradient(g, startCenter: CGPoint(x: 32, y: 26), startRadius: 2, endCenter: CGPoint(x: 32, y: 26), endRadius: CGFloat(18.0 + hp * 10.0), options: [])
             }
-            let fa = CGFloat(sin(hp * .pi) * (isDark ? 0.46 : 0.30))
-            ctx.setStrokeColor(rgba(186, 230, 253, fa)); ctx.setLineWidth(0.9)
-            ctx.beginPath(); ctx.move(to: CGPoint(x: 5.0, y: 31.0)); ctx.addLine(to: CGPoint(x: 59.0, y: 31.0)); ctx.strokePath()
         } else {
             let radius = CGFloat(14.0 + hp * 16.0)
             let alpha = CGFloat(sin(hp * .pi) * (isDark ? 0.56 : 0.44))
@@ -347,7 +338,7 @@ enum PetFXRenderer {
 
     static func drawFront(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
         let phys = snap.physicsPose
-        let showDizzy = phys.dizzyIntensity > 0.04 || (snap.effectiveMood == "error" && snap.isAnimating)
+        let showDizzy = phys.dizzyIntensity > 0.04 || (snap.effectiveMood == "error" && snap.isAnimating && snap.state.character != "joi")
         guard !snap.fxParticles.isEmpty || showDizzy || phys.treatVisible else { return }
         ctx.saveGState()
         if showDizzy {

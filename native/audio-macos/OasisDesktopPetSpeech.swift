@@ -227,27 +227,26 @@ enum PetSpeechFX {
 
         switch ch {
         case "tars":
-            // Live 5-bar cyan micro-OLED voice equalizer + glowing amber Cue Light
+            // Live 5-bar cyan micro-OLED voice equalizer + glowing amber Cue Light (Track 1 exact UVs)
             let frontPose = snap.poseKey == "idle" || snap.poseKey == "case" || snap.poseKey == "endurance" || snap.poseKey == "talk"
-            let box = frontPose ? CGRect(x: 24.4, y: 12.6, width: 10.6, height: 4.8) : CGRect(x: 46.5, y: 13.0, width: 11.6, height: 5.8)
+            let box = frontPose ? CGRect(x: 25.0, y: 11.4, width: 10.6, height: 4.2) : CGRect(x: 46.5, y: 13.0, width: 11.6, height: 5.8)
             ctx.saveGState()
-            let bg = CGPath(roundedRect: box, cornerWidth: 1.4, cornerHeight: 1.4, transform: nil)
+            let bg = CGPath(roundedRect: box, cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
             ctx.addPath(bg); ctx.setFillColor(rgba(10, 18, 30, 0.86)); ctx.fillPath()
             ctx.addPath(bg); ctx.setStrokeColor(rgba(56, 189, 248, 0.65 * a + 0.25)); ctx.setLineWidth(0.55); ctx.strokePath()
             let barW: CGFloat = (box.width - 3.0) / 5.0
             for (idx, level) in sp.eqBars.prefix(5).enumerated() {
-                let bh = max(0.8, (box.height - 1.6) * level)
+                let bh = max(0.8, (box.height - 1.4) * level)
                 let bx = box.minX + 1.5 + CGFloat(idx) * barW
-                let by = box.maxY - 0.8 - bh
+                let by = box.maxY - 0.7 - bh
                 ctx.setFillColor(rgba(56, 189, 248, 0.92))
                 ctx.fill(CGRect(x: bx + 0.25, y: by, width: max(0.7, barW - 0.55), height: bh))
             }
-            // Cue Light amber bloom
-            let cueCenter = frontPose ? CGPoint(x: 37.6, y: 14.8) : CGPoint(x: 56.2, y: 11.2)
+            let cueCenter = frontPose ? CGPoint(x: 37.85, y: 13.65) : CGPoint(x: 56.2, y: 11.2)
             ctx.setFillColor(rgba(245, 158, 11, 0.34 * a))
-            ctx.fillEllipse(in: CGRect(x: cueCenter.x - 3.6, y: cueCenter.y - 3.6, width: 7.2, height: 7.2))
+            ctx.fillEllipse(in: CGRect(x: cueCenter.x - 3.2, y: cueCenter.y - 3.2, width: 6.4, height: 6.4))
             ctx.setFillColor(rgba(251, 191, 36, 0.65 + 0.35 * a))
-            ctx.fillEllipse(in: CGRect(x: cueCenter.x - 1.35, y: cueCenter.y - 1.35, width: 2.7, height: 2.7))
+            ctx.fillEllipse(in: CGRect(x: cueCenter.x - 1.2, y: cueCenter.y - 1.2, width: 2.4, height: 2.4))
             ctx.restoreGState()
 
         case "rocky":
@@ -270,19 +269,8 @@ enum PetSpeechFX {
             ctx.restoreGState()
 
         case "joi":
-            // BR2049 Emanator carrier-wave voice modulation rings rising gently from base (face-safe)
-            ctx.saveGState()
-            let cyan = rgba(56, 189, 248, 0.68 * a)
-            let mag = rgba(244, 114, 182, 0.62 * a)
-            let rx = 14.5 + a * 5.2
-            let ry = 2.6 + a * 0.9
-            let y1 = 53.0 - a * 4.5
-            ctx.setStrokeColor(cyan); ctx.setLineWidth(1.05)
-            ctx.strokeEllipse(in: CGRect(x: 32.0 - rx, y: y1 - ry, width: rx * 2, height: ry * 2))
-            let rx2 = 10.5 + a * 3.6
-            ctx.setStrokeColor(mag); ctx.setLineWidth(0.85)
-            ctx.strokeEllipse(in: CGRect(x: 32.0 - rx2, y: y1 - 3.2 - ry * 0.7, width: rx2 * 2, height: ry * 1.4))
-            ctx.restoreGState()
+            // Realistic subtle speaking warmth — no neon hologram rings at her feet!
+            break
 
         case "whale":
             // Rising glossy glass voice bubbles beside cheek on open syllables

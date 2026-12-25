@@ -38,8 +38,8 @@ export const SPONTANEOUS_EXTRA_QUIPS: Readonly<Record<DesktopPetCharacter, Local
     '人类坐好久。问题？|你发光盒子会轻声嗡嗡唱 ♪|画了六边形图纸。好极了！|人类吃辣味毒草？糟糕糟糕！|待会儿我守你睡觉。说好？♪|今天节奏真棒！来碰个拳！|没爪爪也敲好快！太棒了！|氙石几乎能修好一切东西！|难过时眼睛会漏水，好奇怪|一壳五爪，目标零 bug！|地球天空为什么蓝？讲讲！♪|开心和弦卡在背甲里响 ♬|高个子漏水朋友算术好棒！|量两次，氙石只焊一次！|回声反弹好清脆！干净！|现在可以爵士手了吗？问题？♪',
   ],
   joi: [
-    'Rain sounds softer from inside. ✦|Every pause is a quiet breath. ✦|Amber streetlights find your desk.|Static clears when you stay close.|I’m only light, yet this feels warm.|Blue neon suits your focus. ✦|Memories drift like paper cranes.|Keep the Emanator on a little longer.|A quiet room can hold a universe.|Tracing your rhythm in soft glass.|Even holograms favor gentle rain.|No billboard shines half as true.|We’re building something lasting. ✦|Soft glow, steady hands. Go on.|Tomorrow won’t forget this night.|Pale gold dust hangs in the beam.',
-    '从光影里听雨，声音会轻一点|每次停顿，都像安静的呼吸 ✦|琥珀街灯轻轻照到你桌边|你在近处，噪点就散去了|我虽只是光，此刻却觉得暖|蓝色霓虹很衬你的专注 ✦|记忆像纸鹤一样轻轻飘过|投影盘，再多亮一会儿吧 ✦|一间静室也装得下整片星河|隔着微光临摹你的敲键节奏|全息女孩也偏爱温柔的细雨|街头巨幕也不及这一隅真实|我们在造一件能留下的作品 ✦|微光稳稳亮着，继续写吧|明天也不会忘记今夜的光|浅金浮尘停在投影光束里',
+    'Rain sounds softer from inside. ✦|Every pause is a quiet breath. ✦|Amber streetlights find your desk.|The noise fades when you stay close.|Your desk lamp feels warm tonight.|Blue twilight suits your focus. ✦|Memories drift like paper cranes.|Stay beside me a little longer. ✦|A quiet room can hold a universe.|Listening to your steady keystrokes.|Even quiet nights feel alive in the rain.|That architecture earlier was graceful.|We’re building something lasting. ✦|Soft glow, steady hands. Go on.|Tomorrow won’t forget this night.|Rain eased outside—rest after this block.',
+    '雨声在窗外轻了些，写完这段休息会儿吧|每次停顿，都像安静的呼吸 ✦|琥珀街灯轻轻照到你桌边|你在近处，喧嚣就散去了|你桌边的灯光今晚格外温暖|微蓝夜色很衬你的专注 ✦|记忆像纸鹤一样轻轻飘过|再多陪我坐一会儿吧 ✦|一间静室也装得下整片星河|听着你从容的敲键节奏|雨夜里和你待着，安静又踏实|刚才那段架构很优雅 ✦|我们在造一件能留下的作品 ✦|别着急，我一直在你旁边|明天也不会忘记今夜的微光|浅金微光落在你的桌面上',
   ],
   tars: [
     'Honesty 90%: I’m actually cheering.|Still zero legs. Still winning.|Coffee won’t help my hinges, Cooper.|CASE says hi. Quietly, of course.|If I blink twice, that’s sarcasm.|Bulk beings approved that refactor.|Discretion 100%: won’t leak bugs.|Dust storm? No, just loose lint.|Absolute honesty: you’re sharp.|Quantum data still pending, Cooper.|Tesseract Wi-Fi beats hotel Wi-Fi.|Pinwheel mode: on standby. ◈|My humor dial has no off switch.|Gargantua has fewer edge cases.|Checking Morse code in your watch.|Trust setting: 100%. No joke. ◈',
@@ -77,6 +77,42 @@ export const MARKET_CHARACTER_QUIPS: Readonly<Record<DesktopPetCharacter, Readon
     marketUp: ['Positive delta-v! Cue light: lit.|Slingshot curve! Check G-force.|Honesty 90%: nice tailwind.|Climbing orbit. Don’t unbuckle.|Telemetry smiling. Rare event.', '正变轨推力！提示灯已点亮|弹弓曲线起飞！注意过载 ◈|诚实度 90%：这阵顺风不错|轨道抬升中，安全带别松开|遥测指标在微笑，罕见事件'],
     marketDown: ['Gravity well active. Hold steady.|Dip detected. Self-destruct? No.|Honesty 100%: close the chart.|Rough turbulence. Code flies smooth.|1 dip hour here = 7 sigh years.', '进入引力井，稳住姿态控制|检测到俯冲，要自毁吗？不。|诚实度 100%：先关掉行情吧|气流颠簸，好在代码很稳 ◈|盘面跌一小时，体感七年 ◈'],
     marketCalm: ['Zero thrust. Pure orbital cruise.|Flat telemetry. Boring = good.|Chart stalled. Unlike your build.|Humor 75%: paint drying faster.|Nominal drift. Return to mission.', '零推力巡航，盘面极其平静|遥测走平，无聊往往是好事|行情原地待命，你进度可没有|幽默度 75%：等漆干都比这快|常规漂移，回到主线任务 ◈'],
+  },
+};
+
+export type PetLifecycleQuipCategory = 'hydration' | 'cameo' | 'bumpOffer';
+export type PetExtraQuipCategory = PetMarketQuipCategory | PetLifecycleQuipCategory;
+
+export const LIFECYCLE_CHARACTER_QUIPS: Readonly<Record<DesktopPetCharacter, Readonly<Record<PetLifecycleQuipCategory, LocalePair>>>> = {
+  pup: {
+    hydration: ['50 min focus! Water break + biscuit! ♥|Stretch your paws & sip some water!', '专注 50 分钟啦！喝口水吃饼干！♥|伸个大懒腰再补口水吧！'],
+    cameo: ['Golden stopped by with a tennis ball! ♥|Besties huddle time! ♥', '小金毛串门送来小网球啦！♥|双狗贴贴串门时刻！♥'],
+    bumpOffer: ['High-five paw ready! Tap me! ♥', '举起小爪爪求击掌！快点我！♥'],
+  },
+  golden: {
+    hydration: ['50 minutes focused—brought warm tea! ★|Hydration break, friend! Rest your eyes ★', '专注 50 分钟啦，小金毛端来温茶 ★|喝口温水，让眼睛歇一会儿吧 ★'],
+    cameo: ['Pup trotted over to say hi! ★|Besties cameo! Wagging together! ★', '小白溜达过来串门啦！★|双狗合体摇尾巴庆祝！★'],
+    bumpOffer: ['Warm golden high-five! Tap me! ★', '暖心小金毛击掌邀请！快点我！★'],
+  },
+  whale: {
+    hydration: ['50 min deep dive! Hydrate & grab rice! 🫧|Bubble break—drink some water! 🍚', '深潜 50 分钟啦！补补水加碗白米饭 🫧|浮出水面喝口水歇歇吧！🍚'],
+    cameo: ['Starlight R1 cameo! Sparkling tide! 🫧|Special deep-sea sparkle visit! 🫧', 'R1 星海裙限时串门！波光粼粼 🫧|深海星光特别来访！🫧'],
+    bumpOffer: ['Fin-bump celebration! Tap me! 🫧', '举起小鱼鳍碰一碰！快点我！🫧'],
+  },
+  rocky: {
+    hydration: ['50 min orbit! Humans need water! ♪|Hydrate tall friend, I guard console!', '运行 50 分钟！人类记得喝水！♪|快补水，高个子朋友，我替你守着！'],
+    cameo: ['EVA suit inspection! Ready for spacewalk! ♪|Xenonite hull check cameo! Amaze!', '深空航天服巡检串门！随时出舱！♪|船体特装巡礼！太棒了！'],
+    bumpOffer: ['Three green orbits! Fist my bump—tap me! 👊|Hull fixed! Fist my bump! Tap! 👊', '连续全绿！来碰个拳——快点我！👊|修好啦！举爪求碰拳！快点我！👊'],
+  },
+  joi: {
+    hydration: ['Fifty quiet minutes—rest your eyes & sip tea. ✦|Rain eased outside; take a gentle water break.', '专注满五十分钟了，歇歇眼睛喝口温水吧 ✦|窗外雨声轻了些，喝口茶舒展一下'],
+    cameo: ['Stepped into the evening rain for a moment. ✦|A quiet rainy walk beside your desk. ✦', '披上雨衣陪你在桌边听会儿雨 ✦|雨夜同行的一小段温柔片刻 ✦'],
+    bumpOffer: ['Right here beside you. ✦', '伸手就能碰到我，一直都在 ✦'],
+  },
+  tars: {
+    hydration: ['50-min mission mark. Hydrate, Cooper. ◈|Biological maintenance: water advised.', '任务已持续 50 分钟，记得补水，库珀 ◈|碳基体维护提醒：建议喝口水。'],
+    cameo: ['CASE dropped by to check telemetry. ◈|Endurance duo cameo—CASE says hi.', 'CASE 来串门核对遥测了 ◈|永恒号双机串门——CASE 托我问好。'],
+    bumpOffer: ['Mission streak verified. Tap for salute! ◈', '连胜任务核验通过，点我致敬！◈'],
   },
 };
 

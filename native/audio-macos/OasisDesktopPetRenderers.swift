@@ -37,9 +37,9 @@ enum PetArtCache {
         image(for: id, pose: DesktopPetState.defaultPose(for: id))
     }
 
-    static func image(for character: String, pose: String) -> CGImage? {
+    static func image(for character: String, pose: String, allowFallback: Bool = true) -> CGImage? {
         guard !pose.isEmpty else { return nil }
-        let key = "\(character)/\(pose)"
+        let key = allowFallback ? "\(character)/\(pose)" : "\(character)/\(pose)#exact"
         let now = CFAbsoluteTimeGetCurrent()
         if var existing = entries[key] {
             existing.lastUsedAt = now
@@ -47,7 +47,7 @@ enum PetArtCache {
                 entries[key] = existing
                 return existing.image
             }
-            if let resolved = resolveExistingCandidate(for: character, pose: pose),
+            if let resolved = resolveExistingCandidate(for: character, pose: pose, allowFallback: allowFallback),
                resolved.url.path == existing.path,
                resolved.mtime == existing.mtime,
                resolved.size == existing.size {
@@ -58,7 +58,7 @@ enum PetArtCache {
             entries.removeValue(forKey: key)
         }
         if let retryAt = missRetryAfter[key], now < retryAt { return nil }
-        for url in candidateURLs(for: character, pose: pose) {
+        for url in candidateURLs(for: character, pose: pose, allowFallback: allowFallback) {
             if let meta = statRegularImage(at: url), let img = loadSafeImage(at: url) {
                 if entries.count >= maxEntries, let victim = entries.min(by: { $0.value.lastUsedAt < $1.value.lastUsedAt })?.key {
                     entries.removeValue(forKey: victim)
@@ -72,8 +72,8 @@ enum PetArtCache {
         return nil
     }
 
-    private static func resolveExistingCandidate(for character: String, pose: String) -> (url: URL, mtime: TimeInterval, size: UInt64)? {
-        for url in candidateURLs(for: character, pose: pose) {
+    private static func resolveExistingCandidate(for character: String, pose: String, allowFallback: Bool) -> (url: URL, mtime: TimeInterval, size: UInt64)? {
+        for url in candidateURLs(for: character, pose: pose, allowFallback: allowFallback) {
             if let meta = statRegularImage(at: url) { return (url, meta.mtime, meta.size) }
         }
         return nil
@@ -84,7 +84,7 @@ enum PetArtCache {
         urls.append(baseDir.appendingPathComponent("\(stem).png").standardizedFileURL)
     }
 
-    private static func candidateURLs(for character: String, pose: String) -> [URL] {
+    private static func candidateURLs(for character: String, pose: String, allowFallback: Bool) -> [URL] {
         var urls: [URL] = []
         let defPose = DesktopPetState.defaultPose(for: character)
         let env = ProcessInfo.processInfo.environment
@@ -92,7 +92,7 @@ enum PetArtCache {
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".gemini/oasis").path
         let userRoot = URL(fileURLWithPath: oasisHome).appendingPathComponent("pet-art")
         appendFormats(userRoot.appendingPathComponent(character), stem: pose, to: &urls)
-        appendFormats(userRoot, stem: character, to: &urls)
+        if allowFallback { appendFormats(userRoot, stem: character, to: &urls) }
 
         let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath()
         let binDir = exe.deletingLastPathComponent()
@@ -103,10 +103,12 @@ enum PetArtCache {
         for root in roots {
             appendFormats(root.appendingPathComponent(character), stem: pose, to: &urls)
         }
-        if pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
-        for root in roots {
-            if pose != defPose { appendFormats(root.appendingPathComponent(character), stem: defPose, to: &urls) }
-            appendFormats(root, stem: character, to: &urls)
+        if allowFallback {
+            if pose != defPose { appendFormats(userRoot.appendingPathComponent(character), stem: defPose, to: &urls) }
+            for root in roots {
+                if pose != defPose { appendFormats(root.appendingPathComponent(character), stem: defPose, to: &urls) }
+                appendFormats(root, stem: character, to: &urls)
+            }
         }
         return urls
     }
@@ -168,15 +170,12 @@ enum PetVectorRenderer {
         ctx.setLineJoin(.round)
 
         if snap.physicsPose.warmth > 0.04 {
-            let wa = snap.physicsPose.warmth * (isDark ? 0.34 : 0.24)
-            let warmCol = snap.state.character == "joi" ? rgba(244, 114, 182, wa)
+            let wa = snap.physicsPose.warmth * (isDark ? 0.32 : 0.22)
+            let warmCol = snap.state.character == "joi" ? rgba(251, 207, 152, wa)
                 : (snap.state.character == "whale" ? rgba(56, 189, 248, wa) : rgba(251, 191, 36, wa))
             if let g = CGGradient(colorsSpace: petRgbSpace, colors: [warmCol, withAlpha(warmCol, 0.0)] as CFArray, locations: [0.0, 1.0]) {
-                ctx.drawRadialGradient(g, startCenter: CGPoint(x: 32, y: 30), startRadius: 2, endCenter: CGPoint(x: 32, y: 30), endRadius: 28, options: [])
+                ctx.drawRadialGradient(g, startCenter: CGPoint(x: 32, y: 30), startRadius: 2, endCenter: CGPoint(x: 32, y: 30), endRadius: 26, options: [])
             }
-        }
-        if snap.state.character == "joi" {
-            drawJoiEmanatorBackdrop(in: ctx, snap: snap, isDark: isDark)
         }
         PetFXRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
         PetTrickRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)

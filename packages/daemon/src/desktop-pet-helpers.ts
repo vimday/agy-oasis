@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
   DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema,
   type DesktopPetCharacter, type OasisConfig, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
 import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
+import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
+import { resolveHubTargetId } from './open-studio.js';
 import type { PetBondEventKind } from './pet-bond.js';
 import type { HostAppearanceReport } from './rpc/types.js';
 import { isSessionActive } from './session-state.js';
@@ -19,6 +22,7 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 export type PetClickZone = 'head' | 'belly' | 'body';
 export type PetChimeMotif = 'poke' | 'trick' | 'dance' | 'bump' | 'scroll' | 'chat';
+export type PetFoleyKind = 'done' | 'error' | 'waiting' | 'bumpOffer' | 'cameo' | 'hydration';
 
 export const PetActionEventSchema = z.object({
   event: z.literal('pet.action'),
@@ -40,6 +44,7 @@ export const PetActionEventSchema = z.object({
   motif: z.enum(['poke', 'trick', 'dance', 'bump', 'scroll', 'chat']).optional(),
   humorPct: z.number().int().min(0).max(100).optional(),
   streak: z.number().int().min(1).max(999).optional(),
+  conversationId: z.string().max(128).optional(),
   x: z.number().finite().min(-32768).max(32768).optional(),
   y: z.number().finite().min(-32768).max(32768).optional(),
   value: z.unknown().optional(),
@@ -105,6 +110,64 @@ export function buildPetChimeNotes(
   ]);
   if (combo) notes.push([Math.min(104, (seq[0] ?? 74) + 12), Math.min(80, vel + 6), seq.length * stepMs + 10, 380]);
   return notes;
+}
+
+/** Strict audio gate for click chimes & Micro-Foley (honors mute, screen-mirroring, and Zen silence). */
+export function canPlayPetAudio(cfg: OasisConfig, mirrored: boolean, respectZen = true): boolean {
+  if (!cfg.desktopPet.clickSound || cfg.sensory.muted || cfg.sensory.volume <= 0) return false;
+  if (cfg.sensory.autoMuteOnMirror && mirrored) return false;
+  if (respectZen && cfg.scene === 'zen') return false;
+  return true;
+}
+
+/**
+ * Velocity-attenuated Micro-Foley signatures (40%+ quieter than typing piano).
+ * Keeps gain in MIDI velocity (14..42) to avoid stomping NativePianoSampler's sticky outputVolume.
+ */
+export function buildPetFoleyNotes(
+  character: DesktopPetCharacter,
+  kind: PetFoleyKind,
+  volume: number,
+): Array<[number, number, number, number]> {
+  const baseVel = Math.max(14, Math.min(40, Math.round(32 * Math.max(0.15, Math.min(1, volume)))));
+  if (character === 'rocky') {
+    const chord = kind === 'error' ? [62, 66, 69] : kind === 'bumpOffer' ? [64, 71, 76, 83] : [64, 71, 76];
+    return chord.map((m, i) => [m, Math.max(14, baseVel - i * 3), i === 0 ? 0 : i * 28, 220]);
+  }
+  if (character === 'tars') {
+    const pair = kind === 'error' ? [64, 62] : kind === 'waiting' ? [69, 76] : [69, 74, 81];
+    return pair.map((m, i) => [m, Math.max(14, baseVel - i * 3), i * 36, 125]);
+  }
+  if (character === 'joi') {
+    const pair = kind === 'error' ? [74, 72] : [76, 83];
+    return pair.map((m, i) => [m, Math.max(14, baseVel - 4 - i * 2), i * 52, 230]);
+  }
+  if (character === 'whale') {
+    const pair = kind === 'error' ? [64, 61] : [64, 71];
+    return pair.map((m, i) => [m, Math.max(14, baseVel - 3 - i * 2), i * 44, 185]);
+  }
+  const root = character === 'golden' ? 72 : 74;
+  const seq = kind === 'error' ? [root, root - 2] : kind === 'hydration' ? [root, root + 4, root + 7] : [root, root + 7];
+  return seq.map((m, i) => [m, Math.max(14, baseVel - 2 - i * 2), i * 42, 165]);
+}
+
+export async function focusHostConversation(
+  targetManager: TargetManager | null,
+  hubActiveCascades: ReadonlyMap<string, string | null>,
+  conversationId?: string,
+  diagnostics?: DiagnosticsRing,
+): Promise<boolean> {
+  if (!targetManager) return false;
+  const targetId = resolveHubTargetId(targetManager, undefined, conversationId, hubActiveCascades);
+  if (!targetId) return false;
+  const ok = await targetManager.bringToFront(targetId).catch(() => false);
+  if (conversationId) {
+    const safeCid = JSON.stringify(conversationId);
+    const expr = `(() => { try { window.dispatchEvent(new CustomEvent('oasis:focus-conversation', { detail: { conversationId: ${safeCid} } })); return true; } catch { return false; } })()`;
+    await targetManager.evaluateTarget(targetId, expr, { timeoutMs: 1500 }).catch(() => false);
+  }
+  if (!ok) diagnostics?.record('info', 'cdp', 'PET_FOCUS_HOST_NOOP', 'Antigravity host window could not be focused via CDP');
+  return Boolean(ok);
 }
 
 export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined, updatedAt?: number): DesktopPetMood {

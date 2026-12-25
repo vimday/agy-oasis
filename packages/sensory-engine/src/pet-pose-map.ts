@@ -23,13 +23,12 @@ export function getStyleIdsForCompanion(id: VectorCompanionId): readonly Desktop
 }
 
 export function defaultPoseForCompanion(id: VectorCompanionId): string {
-  return id === 'joi' ? 'billboard' : 'idle';
+  return id === 'joi' ? 'coat' : 'idle';
 }
 
 /**
  * Resolves the canonical sprite pose key for a companion given its active mood,
- * optional style override (Joi 5 personas; Moonlab official costumes), and alternating frame flag.
- * Returns `''` when the sprite should dissolve cleanly (e.g., Joi Emanator standby sleep).
+ * optional style override (Joi cinematic wardrobe; Moonlab official costumes), and alternating frame flag.
  */
 export function resolveCompanionPoseKey(
   id: VectorCompanionId,
@@ -39,7 +38,7 @@ export function resolveCompanionPoseKey(
 ): string {
   const m = mood === 'complete' ? 'happy' : mood;
   if (id === 'joi') {
-    if (m === 'sleep') return 'billboard';
+    if (m === 'sleep') return 'coat';
     if (m === 'error') return 'error';
     if ((style as string) === 'domestic') return 'sync';
     if (style && style !== 'auto' && JOI_STYLE_IDS.includes(style)) return style === 'glitch' ? 'error' : style;
@@ -47,7 +46,7 @@ export function resolveCompanionPoseKey(
     if (m === 'waiting') return 'coat';
     if (m === 'reading') return 'noir';
     if (m === 'happy') return 'sync';
-    return 'billboard';
+    return 'coat';
   }
   if (id === 'whale') {
     if (m === 'sleep' || m === 'error') return m;
@@ -83,13 +82,13 @@ export function resolvePetStyleLabel(style: DesktopPetStyleId, locale?: string):
   const isZh = typeof locale === 'string' && /^zh\b/i.test(locale.trim());
   const isTw = typeof locale === 'string' && /^zh-(tw|hk|mo)\b/i.test(locale.trim());
   if (style === 'auto') return isTw ? '自動多態' : isZh ? '自动多态' : 'Auto';
-  if (style === 'billboard') return isTw ? '巨幕全息' : isZh ? '巨幕全息' : 'Billboard';
-  if (style === 'cyber') return isTw ? '霓虹幻夢' : isZh ? '棱镜幻梦' : 'Cyber';
+  if (style === 'billboard') return isTw ? '霓虹夜幕' : isZh ? '霓虹夜幕' : 'Billboard';
+  if (style === 'cyber') return isTw ? '霓虹風衣' : isZh ? '霓虹风衣' : 'Cyber';
   if (style === 'rain') return isTw ? '雨夜雨衣' : isZh ? '雨夜雨衣' : 'Rain';
   if (style === 'noir') return isTw ? '暗夜旗袍' : isZh ? '暗夜旗袍' : 'Noir';
-  if (style === 'coat') return isTw ? '黑衣大衣' : isZh ? '黑衣风衣' : 'Coat';
-  if (style === 'sync') return isTw ? '霓虹同頻' : isZh ? '霓虹同频' : 'Sync';
-  if (style === 'glitch') return isTw ? '信號裂隙' : isZh ? '信号裂隙' : 'Glitch';
+  if (style === 'coat') return isTw ? '黑衣風衣' : isZh ? '黑衣风衣' : 'Coat';
+  if (style === 'sync') return isTw ? '暮色禮服' : isZh ? '暮色礼服' : 'Sync';
+  if (style === 'glitch') return isTw ? '關切神態' : isZh ? '关切神态' : 'Concerned';
   if (style === 'royal') return isTw ? '國王王座' : isZh ? '国王王座' : 'Royal';
   if (style === 'knight') return isTw ? '勇敢騎士' : isZh ? '勇敢骑士' : 'Knight';
   if (style === 'holiday') return isTw ? '聖誕圍巾' : isZh ? '圣诞围巾' : 'Holiday';

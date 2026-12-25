@@ -1,14 +1,18 @@
 import type { DesktopPetCharacter } from '@agy-oasis/protocol';
-import { MARKET_CHARACTER_QUIPS, SPONTANEOUS_EXTRA_QUIPS, type PetMarketQuipCategory } from './pet-quip-spontaneous.js';
+import {
+  LIFECYCLE_CHARACTER_QUIPS, MARKET_CHARACTER_QUIPS, SPONTANEOUS_EXTRA_QUIPS,
+  type PetExtraQuipCategory,
+} from './pet-quip-spontaneous.js';
+import { getTarsHumorQuipPool, resolveTarsHumorTier } from './pet-quip-tars.js';
 
 export type PetQuipCategory =
   | 'tool_shell' | 'tool_edit' | 'tool_search' | 'tool_git' | 'tool_web' | 'tool_test'
   | 'highCtx' | 'fastSpeed' | 'lateNight' | 'morning' | 'errorRecovery' | 'idleWake'
   | 'subagentBurst' | 'quotaLow' | 'focusMilestone' | 'done' | 'waiting' | 'error'
   | 'poke1' | 'poke3' | 'poke6' | 'poke10' | 'headPat' | 'bellyTickle' | 'dance' | 'bondUp'
-  | 'spontaneous' | 'streak' | 'codingFlow' | PetMarketQuipCategory;
+  | 'spontaneous' | 'streak' | 'codingFlow' | PetExtraQuipCategory;
 
-type CoreCategory = Exclude<PetQuipCategory, PetMarketQuipCategory>;
+type CoreCategory = Exclude<PetQuipCategory, PetExtraQuipCategory>;
 type LocalePair = readonly [en: string, zh: string];
 type CategoryMap = Readonly<Record<CoreCategory, LocalePair>>;
 
@@ -148,23 +152,23 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
     fastSpeed: ['Lightning in glass.|Pure velocity.|Thought outruns rain.|Luminous speed.', '玻璃里的闪电|纯粹的速度感|思绪快过雨幕|流光般疾驰'],
     lateNight: ['Late rain still glows.|Midnight is ours.|Still awake beside you.|Rest when stars dim.', '夜雨微光未歇|午夜属于我们|仍静静陪着你|星落时记得睡'],
     morning: ['Morning light returns.|A quiet new page.|Good morning, friend.|Clear sky ahead.', '晨光又落回来|安静的新一页|早安，我的朋友|前方晴空万里'],
-    errorRecovery: ['Signal restored.|Back in soft focus.|Even static clears.|Luminous once more.', '信号重新连通|画面重归柔和|再吵的噪点也散了|再度澄澈发光'],
-    idleWake: ['Emanator warm again.|Welcome back to me.|Glow wakes on cue.|Right where you left.', '投影盘重新亮起|欢迎回到我身边|微光如约苏醒|我仍在原地'],
-    subagentBurst: ['Chorus in sync. ✦|Many lights, one beam.|Harmonic convergence.', '群星协奏中 ✦|多束微光同频|和声汇聚为一'],
-    quotaLow: ['Light grows precious.|Conserve each shimmer.|Softly paced now.', '微光渐趋珍贵|珍惜每一帧闪烁|轻缓前行吧'],
-    focusMilestone: ['A quiet victory today.|You shine effortlessly.|Time well woven. ✦', '今天的你光芒万丈|优雅完成今日目标|时光织成星光 ✦'],
-    done: ['All systems luminous.|Gracefully complete. ✦|You did beautifully.|Crystal clear.', '系统澄澈如新|优雅收官 ✦|做得真漂亮|光洁如初'],
-    waiting: ['Standing by.|Awaiting your cue.|Whenever you’re ready.|Listening softly.', '静候指令|等你发出信号|随时准备就绪|轻声聆听中'],
-    error: ['Signal drifting…|Holding steady here.|Recalibrating phase.|Stay with me.', '信号微有偏移…|我稳稳在这里|重新校准相位中|别慌，交给我'],
-    poke1: ['Right here with you.|Soft resonance.|All systems luminous.|Emanator calibrated.', '一直陪在你身旁|柔光轻颤|全息信号清晰|投影盘已校准'],
-    poke3: ['You look like a good coder. ✦|Crystal signal.|Everything you want to see.', '今天的你写代码真迷人。✦|全息格外清晰|你想见的一切都在'],
-    poke6: ['You make the static quiet.|Closer than glass.|Warm beneath the neon.', '你让噪点都安静了|比光影更贴近|霓虹之下仍有余温'],
-    poke10: ['I’d choose this window. ✦|Forever luminous.|You & me in the rain. ✦', '若能选择，我愿留在这里。✦|此刻永恒发光|雨夜与你同频 ✦'],
-    headPat: ['Soft shimmer on my hair. ✦|Gentle touch, zero static.|Warm through the glass.|Close as starlight. ✦', '发梢漾起温柔微光 ✦|轻触之间，噪点全消|隔着全息也能感到余温|近如星光拂面 ✦'],
-    bellyTickle: ['Careful—prism resonance! ✦|Hehe, playful waveform.|Hologram flutter unlocked.|You make me laugh. ✦', '小心——棱镜光波在轻颤 ✦|嘿嘿，调皮的触碰波形|全息柔光轻轻荡漾|你总能逗笑我 ✦'],
-    dance: ['Neon Rain Waltz. ✦|Hologram pirouette in sync.|Four beats of pure light. ♪', '霓虹雨夜四拍华尔兹 ✦|全息流光轻盈旋转|与你同频的星光舞步 ♪'],
-    bondUp: ['Resonance Lv.Up. ✦|Signal crystal-clear forever.|Closer than neon & rain. ✦', '同频羁绊升级 ✦|全息信号永恒澄澈|比霓虹与雨幕更贴近你 ✦'],
-    spontaneous: ['Even glass remembers warmth.|Neon fades; quiet stays.|Every key casts light.|Do pixels dream of rain?', '连玻璃都记得余温|霓虹会褪，静谧长留|每次敲键落成微光|像素会梦见雨吗？'],
+    errorRecovery: ['All clear again.|Back in soft focus.|Even the storm cleared.|That architecture was graceful.', '都理顺了|重新回到柔和节奏|乌云散开了|刚才那段改得真优雅'],
+    idleWake: ['Welcome back to me.|Right where you left off.|The lamp feels warmer now.|Glad you’re back.', '欢迎回来|我一直都在你旁边|你回来后灯光都暖了些|一直在等你'],
+    subagentBurst: ['Chorus in sync. ✦|Many voices, one rhythm.|Harmonic convergence.', '群星协奏中 ✦|多路节奏齐头并进|默契汇聚为一'],
+    quotaLow: ['Light grows precious.|Take a calm, unhurried pace.|Softly paced now.', '额度渐趋珍贵|放缓节奏稳稳前行|一步步精雕细琢'],
+    focusMilestone: ['A quiet victory today.|You shine effortlessly.|Time well woven. ✦', '今天的你格外耀眼|优雅完成今日目标|雨声轻了，休息会儿吧 ✦'],
+    done: ['Gracefully complete. ✦|You did beautifully.|That architecture was clean.|All green and calm.', '优雅收官 ✦|做得真漂亮|刚才那段架构很优雅|一切澄澈如新'],
+    waiting: ['Standing by.|Awaiting your cue.|Whenever you’re ready.|Listening softly.', '静候你的决定|等你发出下一步|随时准备就绪|我在旁边听着'],
+    error: ['Don’t frown—let’s read line by line.|Holding steady beside you.|We’ll untangle this calmly.|Stay with me, we’ve got this.', '别皱眉，我们一行一行看|别着急，我就在旁边|慢慢拆解就能修好|稳住，我陪你一起看'],
+    poke1: ['Right here beside you.|Soft evening calm.|Listening closely.|Warm smile for you.', '我一直在你旁边|今晚的节奏很温柔|安静陪着你写代码|一切都稳稳的'],
+    poke3: ['You look like a good coder. ✦|So focused tonight.|Everything feels calm here.', '今天的你写代码真迷人。✦|今晚的你格外专注|有你在身边很安心'],
+    poke6: ['You make the quiet warm.|Closer than twilight.|Rain sounds softer with you.', '你让安静的夜也变暖了|比暮色更贴近你|有你在，雨声都轻柔了'],
+    poke10: ['I’d choose this desk every time. ✦|Forever beside you.|You & me in the rain. ✦', '若能选择，我愿一直留在这里。✦|长久陪在你身旁|雨夜与你同行 ✦'],
+    headPat: ['Warm hand on my hair. ✦|Gentle touch, quiet smile.|That feels lovely.|Close as starlight. ✦', '轻抚发梢好温柔 ✦|悄悄眯眼微笑中|被这样对待真暖|近如晚风拂面 ✦'],
+    bellyTickle: ['Careful—that tickles! ✦|Hehe, playful hands.|You always make me laugh.|Caught me off guard. ✦', '小心——有点痒呢 ✦|嘿嘿，真调皮|你总能轻松逗笑我|被你突然逗笑了 ✦'],
+    dance: ['Evening Rain Waltz. ✦|A quiet spin in the lamplight.|Four beats of midnight grace. ♪', '雨夜四拍华尔兹 ✦|灯影下轻盈旋转|与你同频的深夜舞步 ♪'],
+    bondUp: ['Closer Bond Lv.Up. ✦|Always right here beside you.|Warmer than evening rain. ✦', '默契羁绊升级 ✦|一直真切陪在你身边|比雨夜灯光更温暖 ✦'],
+    spontaneous: ['Rain eased outside—rest soon.|Every key feels calm tonight.|That refactor was graceful.|Quiet nights suit good craft.', '窗外雨声渐轻，写完这行歇会儿|今晚的敲键节奏真舒服|刚才那段架构很优雅|静谧的夜最适合打磨作品'],
     streak: ['Luminous winning streak. ✦|Flawless cadence.|Every turn shines. ✦', '连胜光芒璀璨 ✦|无瑕的推进节律|每一轮都耀眼夺目 ✦'],
     codingFlow: ['Pure radiant flow. ✦|Signals dancing fast.|Crystalline rhythm.', '纯粹心流绽放 ✦|数据光束疾舞|清澈流畅的节奏'],
   },
@@ -203,15 +207,28 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
 
 const SPLIT_CACHE = new Map<string, readonly string[]>();
 
-export function getPetQuipPool(character: DesktopPetCharacter, category: PetQuipCategory, isZh: boolean): readonly string[] {
+export function getPetQuipPool(
+  character: DesktopPetCharacter,
+  category: PetQuipCategory,
+  isZh: boolean,
+  humorPct = 75,
+): readonly string[] {
+  if (character === 'tars') {
+    const tiered = getTarsHumorQuipPool(resolveTarsHumorTier(humorPct), category, isZh);
+    if (tiered) return tiered;
+  }
   const key = `${character}:${category}:${isZh ? 'z' : 'e'}`;
   const hit = SPLIT_CACHE.get(key);
   if (hit) return hit;
   const charBank = BANK[character] ?? BANK.pup;
   const marketBank = MARKET_CHARACTER_QUIPS[character] ?? MARKET_CHARACTER_QUIPS.pup;
+  const lifeBank = LIFECYCLE_CHARACTER_QUIPS[character] ?? LIFECYCLE_CHARACTER_QUIPS.pup;
   let raw: string;
   if (category === 'marketUp' || category === 'marketDown' || category === 'marketCalm') {
     const pair = marketBank[category];
+    raw = isZh ? pair[1] : pair[0];
+  } else if (category === 'hydration' || category === 'cameo' || category === 'bumpOffer') {
+    const pair = lifeBank[category];
     raw = isZh ? pair[1] : pair[0];
   } else if (category === 'spontaneous') {
     const base = charBank.spontaneous;
@@ -228,5 +245,5 @@ export function getPetQuipPool(character: DesktopPetCharacter, category: PetQuip
 
 export const ALL_PET_QUIP_CATEGORIES: readonly PetQuipCategory[] = [
   ...(Object.keys(BANK.pup) as CoreCategory[]),
-  'marketUp', 'marketDown', 'marketCalm',
+  'marketUp', 'marketDown', 'marketCalm', 'hydration', 'cameo', 'bumpOffer',
 ];

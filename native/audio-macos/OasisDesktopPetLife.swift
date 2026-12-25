@@ -32,13 +32,14 @@ struct PetLifePose {
     let gazeX: Float
     let gazeY: Float
     let talkBlend: Float
+    let blinkBlend: Float
     let gesture: PetIdleGestureKind
     let gestureProgress: Double
     let isHovered: Bool
 
     static let neutral = PetLifePose(
         dx: 0, dy: 0, angle: 0, scaleX: 1, scaleY: 1, shadowScale: 1,
-        breathPhase: 0, breathEnv: 0, swayX: 0, lagX: 0, gazeX: 0, gazeY: 0, talkBlend: 0,
+        breathPhase: 0, breathEnv: 0, swayX: 0, lagX: 0, gazeX: 0, gazeY: 0, talkBlend: 0, blinkBlend: 0,
         gesture: .none, gestureProgress: 0, isHovered: false
     )
 }
@@ -52,6 +53,11 @@ final class PetLifeState {
     private var swaySpring = Spring1D(omega: 11.0, zeta: 0.64)
     private var lagSpring = Spring1D(omega: 8.0, zeta: 0.54)
     private var talkBlendSpring = Spring1D.snappy(duration: 0.11, bounce: 0.0, initial: 0)
+    private var squintSpring = Spring1D.smooth(duration: 0.22, initial: 0)
+
+    private var nextBlinkAt: CFAbsoluteTime = 0
+    private var blinkStartedAt: CFAbsoluteTime = 0
+    private var blinkDoublePending = false
 
     private var gesture: PetIdleGestureKind = .none
     private var gestureStart: CFAbsoluteTime = 0
@@ -60,11 +66,13 @@ final class PetLifeState {
 
     func reset() {
         gesture = .none; gestureStart = 0; gestureDuration = 0
+        nextBlinkAt = 0; blinkStartedAt = 0; blinkDoublePending = false
         breathEnvSpring.snap(to: 0)
         gazeXSpring.snap(to: 0); gazeYSpring.snap(to: 0)
         hoverLiftSpring.snap(to: 0)
         swaySpring.snap(to: 0); lagSpring.snap(to: 0)
         talkBlendSpring.snap(to: 0)
+        squintSpring.snap(to: 0)
     }
 
     func hasActiveGesture(now: CFAbsoluteTime) -> Bool {
@@ -74,7 +82,7 @@ final class PetLifeState {
     func isSettling() -> Bool {
         !gazeXSpring.isSettled || !gazeYSpring.isSettled || !hoverLiftSpring.isSettled
             || !swaySpring.isSettled || !lagSpring.isSettled
-            || !talkBlendSpring.isSettled || !breathEnvSpring.isSettled
+            || !talkBlendSpring.isSettled || !squintSpring.isSettled || !breathEnvSpring.isSettled
             || breathEnvSpring.value > 0.008
     }
 
@@ -83,7 +91,7 @@ final class PetLifeState {
         switch character {
         case "whale":  pool = [.oceanFloat, .bubbleExhale, .ahogeBounce]
         case "rocky":  pool = [.carapaceTap, .legShift, .harmonicPulse]
-        case "joi":    pool = [.holoBreeze, .headTurn, .emanatorPulse]
+        case "joi":    pool = [.holoBreeze, .headTurn]
         case "tars":   pool = [.oledTicker, .slabLean, .cueWink]
         case "golden": pool = [.earPerk, .tailWag, .playBow]
         default:       pool = [.earPerk, .tailWag, .playBow, .sniffGlance]
@@ -99,9 +107,9 @@ final class PetLifeState {
 
     func tick(
         dt: Double, now: CFAbsoluteTime, character: String, mood: String,
-        isHovered: Bool, hoverX: Double, hoverY: Double,
+        isHovered: Bool, isProximityTracked: Bool, hoverX: Double, hoverY: Double,
         wantBreath: Bool, suppressed: Bool,
-        externalImpulseX: Float = 0, wantTalkSprite: Bool = false
+        externalImpulseX: Float = 0, wantTalkSprite: Bool = false, warmth: Double = 0
     ) -> PetLifePose {
         let fdt = Float(max(0.001, min(0.05, dt)))
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -112,8 +120,9 @@ final class PetLifeState {
         breathEnvSpring.target = (wantBreath && mood != "sleep" && !suppressed && !reduceMotion) ? 1.0 : 0.0
         breathEnvSpring.step(dt: fdt)
 
-        gazeXSpring.target = (isHovered && !suppressed && !reduceMotion) ? Float(hoverX) : 0.0
-        gazeYSpring.target = (isHovered && !suppressed && !reduceMotion) ? Float(hoverY) : 0.0
+        let trackGaze = (isHovered || isProximityTracked) && !suppressed && !reduceMotion
+        gazeXSpring.target = trackGaze ? Float(hoverX) : 0.0
+        gazeYSpring.target = trackGaze ? Float(hoverY) : 0.0
         hoverLiftSpring.target = (isHovered && !suppressed && !reduceMotion) ? 1.0 : 0.0
         gazeXSpring.step(dt: fdt)
         gazeYSpring.step(dt: fdt)
@@ -122,6 +131,41 @@ final class PetLifeState {
         talkBlendSpring.target = wantTalkSprite ? 1.0 : 0.0
         talkBlendSpring.step(dt: fdt)
 
+        let organicEyes = (character == "pup" || character == "golden" || character == "whale" || character == "joi")
+        let targetSquint: Float = (organicEyes && warmth > 0.30 && mood != "sleep" && !reduceMotion)
+            ? Float(min(1.0, (warmth - 0.30) / 0.45))
+            : 0.0
+        squintSpring.target = targetSquint
+        squintSpring.step(dt: fdt)
+
+        // Non-periodic natural eye blink (3.2..6.8s, 55ms close / 35ms hold / 85ms open, 18% double-blink)
+        var naturalBlink: Float = 0.0
+        if organicEyes && mood != "sleep" && !suppressed && !reduceMotion {
+            if nextBlinkAt == 0 {
+                nextBlinkAt = now + Double.random(in: 2.6...5.4)
+            }
+            if blinkStartedAt == 0 && now >= nextBlinkAt {
+                blinkStartedAt = now
+                blinkDoublePending = !blinkDoublePending && Double.random(in: 0...1) < 0.18
+            }
+            if blinkStartedAt > 0 {
+                let e = now - blinkStartedAt
+                if e < 0.055 {
+                    naturalBlink = Float(sin((e / 0.055) * (.pi * 0.5)))
+                } else if e < 0.090 {
+                    naturalBlink = 1.0
+                } else if e < 0.175 {
+                    naturalBlink = Float(cos(((e - 0.090) / 0.085) * (.pi * 0.5)))
+                } else {
+                    blinkStartedAt = 0
+                    nextBlinkAt = now + (blinkDoublePending ? 0.17 : Double.random(in: 3.2...6.8))
+                }
+            }
+        } else {
+            blinkStartedAt = 0
+        }
+        let blinkBlend = max(naturalBlink, squintSpring.value)
+
         if gesture != .none && now >= gestureStart + gestureDuration {
             gesture = .none; gestureDuration = 0
         }
@@ -129,7 +173,7 @@ final class PetLifeState {
         let w: Double
         switch character {
         case "pup":    w = 2.40
-        case "golden": w = 1.95
+        case "golden": w = 1.80
         case "whale":  w = 1.42
         case "rocky":  w = 1.80
         case "joi":    w = 1.28
@@ -234,7 +278,7 @@ final class PetLifeState {
             breathPhase: Float(lifePhase * w), breathEnv: envF,
             swayX: swaySpring.value, lagX: lagSpring.value,
             gazeX: gazeXSpring.value, gazeY: gazeYSpring.value,
-            talkBlend: talkBlendSpring.value,
+            talkBlend: talkBlendSpring.value, blinkBlend: blinkBlend,
             gesture: gesture, gestureProgress: gProg, isHovered: isHovered
         )
     }
@@ -263,16 +307,8 @@ enum PetLifeRenderer {
             PetVectorRenderer.drawVectorNote(in: ctx, x: 46.5, y: 18.0 - p * 5.5, color: col)
             ctx.restoreGState()
         case .emanatorPulse, .holoBreeze:
-            let cyan = rgba(56, 189, 248, 0.58 * a)
-            let mag = rgba(244, 114, 182, 0.48 * a)
-            let y = 52.0 - p * 15.0
-            let rx = 13.0 + p * 6.0
-            ctx.saveGState()
-            ctx.setStrokeColor(cyan); ctx.setLineWidth(1.0)
-            ctx.strokeEllipse(in: CGRect(x: 32 - rx, y: y - 2.3, width: rx * 2, height: 4.6))
-            ctx.setStrokeColor(mag); ctx.setLineWidth(0.75)
-            ctx.strokeEllipse(in: CGRect(x: 32 - rx * 0.72, y: y - 3.8, width: rx * 1.44, height: 3.2))
-            ctx.restoreGState()
+            // Pure breeze motion handled cleanly by Metal hair/hem sway (zero sci-fi hologram rings!)
+            break
         case .cueWink, .oledTicker:
             let blink = lp.gesture == .cueWink ? CGFloat(abs(sin(lp.gestureProgress * .pi * 2.0))) * a : a
             ctx.saveGState()
@@ -305,7 +341,7 @@ enum PetLifeQuips {
         "golden": ["Saving the sunny spot for you. ★", "Hydration check? I brought tea.", "Drop your shoulders just a bit.", "Always got a tennis ball ready. 🎾", "Proud of your quiet effort too. ★"],
         "whale": ["<think> Hmm… rice or noodles? 🍚", "Open weights, wide ocean. 🫧", "Not fat—high-capacity cache!", "My ahoge twitches at clean code.", "Just counted 404 tiny bubbles. 🫧"],
         "rocky": ["Human sit still long. Question?", "Your light-box sings faint hum. ♪", "Xenonite fixes almost everything.", "One shell, five legs, zero bugs!", "Time for jazz hands? Question? ♪"],
-        "joi": ["Rain sounds softer from inside. ✦", "I’m only light, yet this feels warm.", "No billboard shines half as true.", "We’re building something lasting. ✦", "Soft glow, steady hands. Go on."],
+        "joi": ["Rain sounds softer from inside. ✦", "Take a quiet breath—I’m here.", "That last refactor felt effortless.", "We’re building something lasting. ✦", "Warm light, steady hands. Go on."],
         "tars": ["Honesty 90%: I’m actually cheering.", "Still zero legs. Still winning.", "If I blink twice, that’s sarcasm. ◈", "Tesseract Wi-Fi beats hotel Wi-Fi.", "Trust setting: 100%. No joke. ◈"],
     ]
     private static let zh: [String: [String]] = [
@@ -313,7 +349,7 @@ enum PetLifeQuips {
         "golden": ["把最暖的晒太阳位留给你 ★", "记得喝口温水，茶帮你端着呢", "肩膀稍微放松下来一点吧", "口袋随时备着小网球哦 🎾", "默默坚持的小努力也很了不起 ★"],
         "whale": ["<think> 嗯…配什么下饭呢 🍚", "权重开源，大海宽广 🫧", "才不胖，这叫高容量缓存！", "看到好代码，呆毛会翘起来 🫧", "刚才数了 404 个小泡泡…哎？"],
         "rocky": ["人类坐好久。问题？", "你发光盒子会轻声嗡嗡唱 ♪", "氙石几乎能修好一切东西！", "一壳五爪，目标零 bug！", "现在可以爵士手了吗？问题？♪"],
-        "joi": ["从光影里听雨，声音会轻一点", "我虽只是光，此刻却觉得暖", "街头巨幕也不及这一隅真实", "我们在造一件能留下的作品 ✦", "微光稳稳亮着，继续写吧"],
+        "joi": ["雨声在窗外轻了些，歇会儿吧", "不着急，我一直在你旁边", "刚才那段架构写得很优雅", "我们在造一件能留下的作品 ✦", "微光稳稳亮着，继续写吧"],
         "tars": ["诚实度 90%：我其实在加油 ◈", "依然没腿，依然在赢。", "闪两次提示灯，表示在说冷笑话", "超立方体信号比酒店 Wi-Fi 稳", "信任度 100%，不开玩笑。◈"],
     ]
 
@@ -354,9 +390,10 @@ extension OasisDesktopPetPanel {
             || mood == "working" || mood == "reading" || mood == "waiting" {
             return (true, true)
         }
-        // Calm-rate (30-60Hz): breathing, hover gaze, gestures, or any analytical spring smoothly settling to rest
-        if wantCalmBreathNow(now) || lifeState.isSettling() {
-            return (true, isHovered)
+        // Calm-rate (24-30Hz) or high-rate proximity gaze: settles cleanly to 0.0% CPU even if cursor parks in outer ring
+        let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
+        if wantCalmBreathNow(now) || lifeState.isSettling() || recentProx {
+            return (true, isHovered || recentProx)
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
         return (false, false)

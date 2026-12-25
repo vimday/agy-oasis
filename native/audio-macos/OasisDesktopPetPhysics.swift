@@ -50,7 +50,7 @@ enum PetPhysicsQuips {
         switch char {
         case "whale":  return zh ? "啊呀被捞起来啦！🫧" : "Scooped out of the sea! 🫧"
         case "tars":   return zh ? "抓举高度正常，库珀。◈" : "Lift altitude nominal, Cooper. ◈"
-        case "joi":    return zh ? "投影盘随行中 ✦" : "Emanator tether active. ✦"
+        case "joi":    return zh ? "抓稳我，带我去哪儿？✦" : "Where are we heading? ✦"
         case "rocky":  return zh ? "失重状态！太棒了！" : "Zero-G! Amaze!"
         case "golden": return zh ? "飞高高啦！抱紧我～" : "Airborne buddy!"
         default:       return zh ? "起飞啦！抱紧小白～" : "Wheee! Hold tight!"
@@ -61,7 +61,7 @@ enum PetPhysicsQuips {
         switch char {
         case "whale":  return zh ? "漩涡里转晕啦～吐泡泡…" : "Whirlpool dizzy… bubbles!"
         case "tars":   return zh ? "离心机超速！幽默度 10%…" : "Centrifuge overload! Dizzy…"
-        case "joi":    return zh ? "全息相位旋转中… ✦" : "Emanator phase spinning… ✦"
+        case "joi":    return zh ? "慢一点，头有点晕了… ✦" : "Easy—the room is spinning… ✦"
         case "rocky":  return zh ? "旋转！一点也不绝妙！" : "Spin! Not amaze!"
         case "golden": return zh ? "哎呀晃晕啦～转圈圈…" : "Whoa, dizzy tail spin!"
         default:       return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!"
@@ -72,7 +72,7 @@ enum PetPhysicsQuips {
         switch char {
         case "whale":  return zh ? "摸摸鲸鱼鳍～开心冒泡！🫧" : "Patting the fin~ bubbly purr! 🫧"
         case "tars":   return zh ? "钛金外壳抛光完成。◈" : "Titanium chassis polish nominal. ◈"
-        case "joi":    return zh ? "触感模拟…好温暖。✦" : "Tactile sync… so warm. ✦"
+        case "joi":    return zh ? "手心好暖…再多留一会儿 ✦" : "Your hand is warm… stay a moment ✦"
         case "rocky":  return zh ? "声波共振好舒服！♪" : "Resonance feels amaze! ♪"
         case "golden": return zh ? "耳朵要融化啦～★" : "Melting from ear rubs~ ★"
         default:       return zh ? "呼噜呼噜～再摸摸！♥" : "Purr purr~ more pets! ♥"
@@ -83,7 +83,7 @@ enum PetPhysicsQuips {
         switch char {
         case "whale":  return zh ? "啊呜！香喷喷白米饭！🍚" : "Yum! Steaming white rice! 🍚"
         case "tars":   return zh ? "幽默度 → 100%！*闪灯* ◈" : "Humor → 100%! *cue light* ◈"
-        case "joi":    return zh ? "捕获光棱脉冲！✦" : "Captured light prism! ✦"
+        case "joi":    return zh ? "谢谢你的小礼物 ✦" : "Thank you—how thoughtful ✦"
         case "rocky":  return zh ? "绝妙的能量块！♪" : "Amaze energy snack! ♪"
         case "golden": return zh ? "稳稳接住小零食！★" : "Nice catch! Yum! ★"
         default:       return zh ? "啊呜！接住骨头啦！♥" : "Nom! Caught the treat! ♥"
@@ -94,7 +94,7 @@ enum PetPhysicsQuips {
         switch char {
         case "whale":  return zh ? "360° 蓝鲸跃浪旋舞！🫧" : "360° tidal whale breach! 🫧"
         case "tars":   return zh ? "永恒号风车全速旋转！◈" : "Endurance pinwheel engaged! ◈"
-        case "joi":    return zh ? "全息 360° 折射！✦" : "360° hologram refraction! ✦"
+        case "joi":    return zh ? "轻轻转个身给你看 ✦" : "A gentle twirl for you ✦"
         case "rocky":  return zh ? "厄里迪亚旋转舞！♬" : "Eridian spin dance! ♬"
         case "golden": return zh ? "看我原地转圈圈！★" : "Watch me spin! ★"
         default:       return zh ? "转圈圈开心起飞！♥" : "Happy spinny zoomies! ♥"
@@ -393,6 +393,20 @@ struct PetPhysicsState {
         treatStartedAt = now
         treatDuration = 0.78
         treatCaught = false
+    }
+
+    mutating func triggerPressImpulse() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        squashSpring.impulse(-1.1)
+    }
+
+    mutating func triggerCadenceImpulse(cadence: Int, hop: Bool, now: CFAbsoluteTime) {
+        guard !isDragging && !isFlinging else { return }
+        bongoDir = -bongoDir
+        let amp = hop ? 2.5 : (cadence >= 3 ? 2.1 : (cadence == 2 ? 1.6 : 1.1))
+        bongoUntil = max(bongoUntil, now + (hop ? 0.34 : 0.24))
+        squashSpring.impulse(-Float(amp))
+        pendSpring.impulse(Float(bongoDir) * Float(hop ? 0.42 : (0.18 + Double(cadence) * 0.08)))
     }
 
     mutating func triggerBongoImpulse(now: CFAbsoluteTime) {
@@ -771,6 +785,7 @@ extension OasisDesktopPetPanel {
             reconcileTimers()
         }
         if res.affectionBurst {
+            PetHaptics.perform(.generic)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 18.0, count: 4, prism: state.character == "joi", now: now)
             showInteractiveQuip(PetPhysicsQuips.rub(state.character, zh: state.isChinese), duration: 2.4, mood: "happy")
             emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "zone": "head"])
@@ -952,11 +967,13 @@ extension OasisDesktopPetPanel {
             let hasRightNeighbor = screens.contains { $0 != screen && abs($0.frame.minX - screen.frame.maxX) < 8 }
             if !hasLeftNeighbor && ptr.x <= vf.minX + 6.0 {
                 physicsState.cancelDrag()
+                PetHaptics.perform(.alignment)
                 activateEdgeTuck(side: -1, y: origin.y, vf: vf, size: size)
                 return true
             }
             if !hasRightNeighbor && ptr.x >= vf.maxX - 6.0 {
                 physicsState.cancelDrag()
+                PetHaptics.perform(.alignment)
                 activateEdgeTuck(side: 1, y: origin.y, vf: vf, size: size)
                 return true
             }

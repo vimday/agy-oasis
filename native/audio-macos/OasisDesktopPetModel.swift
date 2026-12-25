@@ -38,6 +38,7 @@ struct DesktopPetState: Equatable {
     var accentHex: String? = nil
     var bondLevel = 1
     var humorPct: Int? = nil
+    var conversationId: String? = nil
 
     var effectiveVisible: Bool {
         visible && !(mirrored && autoHideOnMirror)
@@ -145,6 +146,11 @@ struct DesktopPetState: Equatable {
         if let hp = parseFiniteDouble(obj["humorPct"]) {
             s.humorPct = Int(max(0.0, min(100.0, hp)).rounded())
         }
+        if obj["conversationId"] is NSNull {
+            s.conversationId = nil
+        } else if let cid = obj["conversationId"] as? String {
+            s.conversationId = sanitizeSingleLine(cid, maxLen: 128)
+        }
         return s
     }
 
@@ -161,13 +167,13 @@ struct DesktopPetState: Equatable {
     }
 
     static func defaultPose(for character: String) -> String {
-        character == "joi" ? "billboard" : "idle"
+        character == "joi" ? "coat" : "idle"
     }
 
     static func isStyleValid(_ style: String, for character: String) -> Bool {
         if style == "auto" { return true }
         switch character {
-        case "joi":   return ["billboard", "cyber", "rain", "noir", "coat", "sync", "glitch"].contains(style)
+        case "joi":   return ["coat", "rain", "noir", "sync", "cyber", "billboard", "glitch"].contains(style)
         case "whale": return ["sailor", "hoodie", "r1", "plush"].contains(style)
         case "rocky": return ["basalt", "xenonite", "eva"].contains(style)
         case "tars":  return ["tars", "case", "endurance"].contains(style)
@@ -177,10 +183,10 @@ struct DesktopPetState: Equatable {
 
     static func resolvePoseKey(character: String, mood: String, style: String, altFrame: Bool) -> String {
         if character == "joi" {
-            if mood == "sleep" { return "billboard" }
+            if mood == "sleep" { return "coat" }
             if mood == "error" { return "error" }
             if style == "domestic" { return "sync" }
-            if ["billboard", "cyber", "rain", "noir", "coat", "sync", "glitch"].contains(style) {
+            if ["coat", "rain", "noir", "sync", "cyber", "billboard", "glitch"].contains(style) {
                 return style == "glitch" ? "error" : style
             }
             switch mood {
@@ -188,7 +194,7 @@ struct DesktopPetState: Equatable {
             case "waiting": return "coat"
             case "reading": return "noir"
             case "happy":   return "sync"
-            default:        return "billboard"
+            default:        return "coat"
             }
         }
         if character == "whale" {
@@ -261,12 +267,18 @@ struct DesktopPetState: Equatable {
 }
 
 struct DesktopPetEvent {
-    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech" | "stroll" | "chase" | "trick" | "spin" | "treat" | "dance" | "chat"
+    let kind: String      // "poke" | "tool" | "done" | "waiting" | "error" | "speech" | "stroll" | "chase" | "trick" | "spin" | "treat" | "dance" | "chat" | "cadence"
     let label: String?
     let quip: String?
     let durationMs: Int
     let humorPct: Int?
     let passive: Bool
+    let urgent: Bool
+    let taskDurationSec: Int?
+    let cameo: String?
+    let challenge: String?
+    let hop: Bool
+    let cadence: Int
 
     static func parse(_ obj: [String: Any]) -> DesktopPetEvent {
         let kind = (obj["kind"] as? String)?.lowercased() ?? "poke"
@@ -274,13 +286,23 @@ struct DesktopPetEvent {
         let quip = (obj["quip"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 64) }
         let rawDur: Int
         if let d = DesktopPetState.parseFiniteDouble(obj["durationMs"]) {
-            rawDur = Int(max(600.0, min(6000.0, d)).rounded())
+            rawDur = Int(max(240.0, min(7000.0, d)).rounded())
         } else {
             rawDur = 2500
         }
         let humorPct = DesktopPetState.parseFiniteDouble(obj["humorPct"]).map { Int(max(0.0, min(100.0, $0)).rounded()) }
         let passive = (obj["passive"] as? Bool) == true
-        return DesktopPetEvent(kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct, passive: passive)
+        let urgent = (obj["urgent"] as? Bool) == true
+        let taskDurationSec = DesktopPetState.parseFiniteDouble(obj["taskDurationSec"]).map { Int(max(0.0, min(86400.0, $0)).rounded()) }
+        let cameo = (obj["cameo"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0.lowercased(), maxLen: 20) }
+        let challenge = (obj["challenge"] as? String).flatMap { DesktopPetState.sanitizeSingleLine($0, maxLen: 20) }
+        let hop = (obj["hop"] as? Bool) == true
+        let cadence = DesktopPetState.parseFiniteDouble(obj["cadence"]).map { Int(max(0.0, min(3.0, $0)).rounded()) } ?? 0
+        return DesktopPetEvent(
+            kind: kind, label: label, quip: quip, durationMs: rawDur, humorPct: humorPct,
+            passive: passive, urgent: urgent, taskDurationSec: taskDurationSec,
+            cameo: cameo, challenge: challenge, hop: hop, cadence: cadence
+        )
     }
 }
 
@@ -289,6 +311,8 @@ struct PetLayoutMetrics {
     let charSize: CGFloat
     let pillFontSize: CGFloat
     let hitInsetX: CGFloat
+    let proximityRadius: CGFloat
+    let bottomMargin: CGFloat
 
     static func forSize(_ size: String, character: String = "pup") -> PetLayoutMetrics {
         let baseChar: CGFloat
@@ -296,26 +320,35 @@ struct PetLayoutMetrics {
         let headroom: CGFloat
         let pillFont: CGFloat
         switch size {
-        case "sm": baseChar = 80;  basePanelW = 204; headroom = 52; pillFont = 10.0
+        case "sm": baseChar = 80;  basePanelW = 208; headroom = 60; pillFont = 10.0
         case "lg": baseChar = 136; basePanelW = 276; headroom = 68; pillFont = 11.5
         case "xl": baseChar = 176; basePanelW = 316; headroom = 74; pillFont = 12.0
-        default:   baseChar = 104; basePanelW = 236; headroom = 60; pillFont = 10.5
+        default:   baseChar = 104; basePanelW = 236; headroom = 62; pillFont = 10.5
         }
         // Optical height compensation for tall full-body figures (Joi & Blue Whale Girl)
-        // so facial expression & costume details read crisply on Retina displays.
+        // plus a 56–70pt click-through proximity gaze skirt around the visual figure.
         let opticalScale: CGFloat = character == "joi" ? 1.34 : (character == "whale" ? 1.22 : 1.0)
         let effChar = floor((baseChar * opticalScale) / 2.0) * 2.0
-        let panelW = max(basePanelW, effChar + 92.0)
-        let panelH = effChar + headroom
+        let proxR: CGFloat = 64.0
+        let bottomPad: CGFloat = 56.0
+        let panelW = max(basePanelW, effChar + proxR * 2.0)
+        let panelH = effChar + headroom + bottomPad
         let hitInsetX: CGFloat = character == "joi" ? floor(effChar * 0.18) : -4.0
-        return PetLayoutMetrics(panelSize: NSSize(width: panelW, height: panelH), charSize: effChar, pillFontSize: pillFont, hitInsetX: hitInsetX)
+        return PetLayoutMetrics(
+            panelSize: NSSize(width: panelW, height: panelH),
+            charSize: effChar, pillFontSize: pillFont, hitInsetX: hitInsetX,
+            proximityRadius: proxR, bottomMargin: bottomPad
+        )
     }
 
     var characterRect: CGRect {
-        CGRect(x: floor((panelSize.width - charSize) / 2.0), y: 6.0, width: charSize, height: charSize)
+        CGRect(x: floor((panelSize.width - charSize) / 2.0), y: bottomMargin, width: charSize, height: charSize)
     }
 
     var characterHitRect: CGRect { characterRect.insetBy(dx: hitInsetX, dy: -4.0) }
+    var proximityRect: CGRect { CGRect(origin: .zero, size: panelSize) }
+    var visualInsetX: CGFloat { max(0, characterRect.minX - 6.0) }
+    var visualInsetBottom: CGFloat { max(0, bottomMargin - 6.0) }
 }
 
 struct PetRenderSnapshot {
@@ -323,12 +356,14 @@ struct PetRenderSnapshot {
     let effectiveMood: String
     let poseKey: String
     let previousPoseKey: String?
-    let morphProgress: Double // 0...1 during scan-wipe / pop-bounce morph, 1.0 when settled
+    let morphProgress: Double
     let phase: Double
     let isAnimating: Bool
-    let pokeProgress: Double  // 0...1 while poke hop is active, 0 otherwise
+    let pokeProgress: Double
     let comboBoost: Bool
     let isHovered: Bool
+    let proximityWeight: Double
+    let edgePeekTiltRad: CGFloat
     let activeQuip: String?
     let hoverX: Double
     let hoverY: Double
@@ -354,7 +389,7 @@ extension OasisDesktopPetPanel {
             ("golden", zh ? "线条小狗 · 小金毛" : "Golden (Line Pup)"),
             ("whale", zh ? "蓝鲸娘 · 蓝色大肥鱼" : "Blue Whale · DeepSeek"),
             ("rocky", zh ? "石头 · Rocky" : "Rocky · Eridian"),
-            ("joi", zh ? "Joi · 全息伴侣" : "Joi · Hologram"),
+            ("joi", zh ? "Joi · 光影伴侣" : "Joi · Companion"),
             ("tars", zh ? "TARS · 星际穿越" : "TARS · Interstellar"),
         ]
         for item in chars {
@@ -365,17 +400,17 @@ extension OasisDesktopPetPanel {
 
         if state.character == "joi" {
             menu.addItem(.separator())
-            let styleItem = NSMenuItem(title: zh ? "Joi 全息形象" : "Joi Persona", action: nil, keyEquivalent: "")
-            let styleSub = NSMenu(title: "Joi Persona")
+            let styleItem = NSMenuItem(title: zh ? "Joi 穿搭造型" : "Joi Outfit", action: nil, keyEquivalent: "")
+            let styleSub = NSMenu(title: "Joi Outfit")
             let styles: [(id: String, title: String)] = [
                 ("auto", zh ? "自动换装 (跟随状态)" : "Auto (Mood-Synced)"),
-                ("billboard", zh ? "巨幕全息 (霓虹粉)" : "Billboard Hologram"),
-                ("cyber", zh ? "棱镜幻梦 (霓虹赛博)" : "Cyber Neon"),
-                ("rain", zh ? "雨夜透明黄雨衣" : "Clear PVC Raincoat"),
-                ("noir", zh ? "暗夜黑发旗袍" : "Noir Cheongsam"),
-                ("coat", zh ? "黑衣风衣 (旋翼车)" : "Spinner Black Coat"),
-                ("sync", zh ? "霓虹同频 (Bibi 酒吧)" : "Bibi's Hologram Sync"),
-                ("glitch", zh ? "信号裂隙 (冻结)" : "Emanator Freeze"),
+                ("coat", zh ? "风衣长靴 (默认)" : "Wool Coat (Default)"),
+                ("rain", zh ? "雨夜透明雨衣" : "Clear PVC Raincoat"),
+                ("noir", zh ? "暗夜丝绒旗袍" : "Noir Cheongsam"),
+                ("sync", zh ? "丝绸晚礼 (流光)" : "Pearl Silk Gown"),
+                ("cyber", zh ? "午夜霓虹风衣" : "Cyber Editorial"),
+                ("billboard", zh ? "霓虹夜幕装" : "Neon Billboard"),
+                ("glitch", zh ? "柔光关切神态" : "Concerned Pose"),
             ]
             for st in styles {
                 let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")

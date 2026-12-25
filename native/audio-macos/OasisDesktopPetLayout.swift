@@ -3,8 +3,20 @@ import CoreGraphics
 import Foundation
 
 // OasisDesktopPetLayout.swift
-// Multi-display layout, screen sleep/wake/space observers, clamping, edge snapping, and host activation
-// extracted from OasisDesktopPet.swift to preserve <= 1200 LOC Swift modularity.
+// Multi-display layout, Force Touch haptics, screen sleep/wake/space observers, visual-bounds clamping,
+// edge snapping, and host activation.
+
+enum PetHaptics {
+    private static var lastFiredAt: CFAbsoluteTime = 0
+
+    static func perform(_ pattern: NSHapticFeedbackManager.FeedbackPattern, minInterval: CFAbsoluteTime = 0.035) {
+        guard Thread.isMainThread else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        guard (now - lastFiredAt) >= minInterval else { return }
+        lastFiredAt = now
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
+    }
+}
 
 extension OasisDesktopPetPanel {
     func installDisplaySleepObserversIfNeeded() {
@@ -52,7 +64,7 @@ extension OasisDesktopPetPanel {
                 self.hideAndRelease()
             } else if let panel = self.panel, panel.isVisible, !self.isDraggingPanel {
                 let metrics = PetLayoutMetrics.forSize(next.size, character: next.character)
-                let clamped = self.resolveOrigin(for: next, size: metrics.panelSize, currentOrigin: panel.frame.origin, previousSize: panel.frame.size, preferredScreen: panel.screen)
+                let clamped = self.resolveOrigin(for: next, size: metrics.panelSize, metrics: metrics, currentOrigin: panel.frame.origin, previousSize: panel.frame.size, preferredScreen: panel.screen)
                 panel.setFrameOrigin(clamped)
                 if next.anchor == "custom" {
                     let rx = Double(clamped.x.rounded()), ry = Double(clamped.y.rounded())
@@ -78,8 +90,9 @@ extension OasisDesktopPetPanel {
     }
 
     func resolveOrigin(
-        for st: DesktopPetState, size: NSSize, currentOrigin: CGPoint?, previousSize: NSSize? = nil, preferredScreen: NSScreen? = nil
+        for st: DesktopPetState, size: NSSize, metrics: PetLayoutMetrics? = nil, currentOrigin: CGPoint?, previousSize: NSSize? = nil, preferredScreen: NSScreen? = nil
     ) -> CGPoint {
+        let m = metrics ?? PetLayoutMetrics.forSize(st.size, character: st.character)
         if st.anchor == "custom" {
             let explicitCoords = (st.x != nil && st.y != nil) ? CGPoint(x: st.x!, y: st.y!) : nil
             let base: CGPoint?
@@ -92,25 +105,27 @@ extension OasisDesktopPetPanel {
                 base = currentOrigin
             }
             if let base {
-                return Self.clampAndSnap(origin: base, size: size, pointer: nil, snapEdges: false)
+                return Self.clampAndSnap(origin: base, size: size, metrics: m, pointer: nil, snapEdges: false)
             }
         }
         guard let screen = preferredScreen ?? NSScreen.screens.first ?? NSScreen.main else {
             return CGPoint(x: 120, y: 80)
         }
         let vf = screen.visibleFrame
+        let ix = m.visualInsetX
+        let ib = m.visualInsetBottom
         switch st.anchor {
         case "bottomLeft":
-            return CGPoint(x: floor(vf.minX + 12), y: floor(vf.minY + 14))
+            return CGPoint(x: floor(vf.minX - ix + 12), y: floor(vf.minY - ib + 10))
         case "topRight":
-            return CGPoint(x: floor(vf.maxX - size.width - 12), y: floor(vf.maxY - size.height - 12))
+            return CGPoint(x: floor(vf.maxX - size.width + ix - 12), y: floor(vf.maxY - size.height - 10))
         default: // bottomRight
-            return CGPoint(x: floor(vf.maxX - size.width - 12), y: floor(vf.minY + 14))
+            return CGPoint(x: floor(vf.maxX - size.width + ix - 12), y: floor(vf.minY - ib + 10))
         }
     }
 
-    static func boundDuringDrag(origin: CGPoint, size: NSSize, pointer: CGPoint) -> CGPoint {
-        clampAndSnap(origin: origin, size: size, pointer: pointer, snapEdges: false)
+    static func boundDuringDrag(origin: CGPoint, size: NSSize, metrics: PetLayoutMetrics? = nil, pointer: CGPoint) -> CGPoint {
+        clampAndSnap(origin: origin, size: size, metrics: metrics, pointer: pointer, snapEdges: false)
     }
 
     static func nearestScreen(for probe: CGPoint) -> NSScreen? {
@@ -121,15 +136,21 @@ extension OasisDesktopPetPanel {
         } ?? screens[0]
     }
 
-    static func clampAndSnap(origin: CGPoint, size: NSSize, pointer: CGPoint? = nil, snapEdges: Bool = true) -> CGPoint {
+    static func clampAndSnap(
+        origin: CGPoint, size: NSSize, metrics: PetLayoutMetrics? = nil, pointer: CGPoint? = nil, snapEdges: Bool = true
+    ) -> CGPoint {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return CGPoint(x: 120, y: 80) }
         let probe = pointer ?? CGPoint(x: origin.x + size.width / 2.0, y: origin.y + size.height / 2.0)
         guard let targetScreen = nearestScreen(for: probe) else { return CGPoint(x: 120, y: 80) }
 
         let vf = targetScreen.visibleFrame
-        let minX = vf.minX, maxX = max(vf.minX, vf.maxX - size.width)
-        let minY = vf.minY, maxY = max(vf.minY, vf.maxY - size.height)
+        let ix = metrics?.visualInsetX ?? 0
+        let ib = metrics?.visualInsetBottom ?? 0
+        let minX = vf.minX - ix
+        let maxX = max(minX, vf.maxX - size.width + ix)
+        let minY = vf.minY - ib
+        let maxY = max(minY, vf.maxY - size.height)
 
         var x = min(maxX, max(minX, origin.x))
         var y = min(maxY, max(minY, origin.y))

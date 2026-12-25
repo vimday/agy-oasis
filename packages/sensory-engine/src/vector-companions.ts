@@ -34,7 +34,7 @@ export const VECTOR_COMPANION_META: Readonly<Record<VectorCompanionId, VectorCom
   golden: { id: 'golden', name: 'Golden', zhName: '线条小狗 · 小金毛', subtitle: 'Golden Retriever', zhSubtitle: '小金毛 · 官方画风', accentHex: '#E2A44D', emote: '★' },
   whale: { id: 'whale', name: 'DeepWhale', zhName: '蓝鲸娘 · 大肥鱼', subtitle: 'DeepSeek Whale Girl', zhSubtitle: '蓝色大肥鱼 · 拟人娘', accentHex: '#4D6BFE', emote: '🫧' },
   rocky: { id: 'rocky', name: 'Rocky', zhName: '石头 · Rocky', subtitle: 'Eridian Engineer', zhSubtitle: '挽救计划·写实石头', accentHex: '#7D9B76', emote: '♪' },
-  joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 全息伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
+  joi: { id: 'joi', name: 'Joi', zhName: 'Joi · 光影伴侣', subtitle: 'Blade Runner 2049', zhSubtitle: '银翼杀手 2049', accentHex: '#F472B6', emote: '✦' },
   tars: { id: 'tars', name: 'TARS', zhName: 'TARS · 柱形机甲', subtitle: 'Endurance Monolith', zhSubtitle: '星际穿越 · 钛金矩阵', accentHex: '#38BDF8', emote: '◈' },
 });
 
@@ -60,8 +60,8 @@ const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = {
     '笃笃待命|好极了！|厄里迪亚就绪|随时开工;和弦共振中…|氙石工具就位！|检修船体！|计算完全吻合！;声呐扫描中…|问题？|回声定位清晰|有意思！;碰个拳？|有个问题！|轮到你了朋友|等待指令;太棒了！太棒了！|好极了好极了！|爵士手！♪|欢呼和弦！;糟糕糟糕！|非绝妙！|检查异常！|紧急校准中！;你看着，我睡了|石堆静眠中|低频微鸣…|休眠中;太棒了！|碰个拳？|好极了好极了！|爵士手！♪|计算吻合！',
   ],
   joi: [
-    'You look lonely. I can fix that.|Everything you want to see.|Right here with you.|Signal luminous.;Synced at light speed.|Tracing data streams…|Working beside you.|Flowing.;Reading closely…|Scanning manuscript.|Tracing every line.|Index locked.;Standing by.|Awaiting your cue.|Whenever you are ready.|Listening.;All systems luminous.|Gracefully complete.|You did beautifully.|Crystal clear.;Signal split.|Emanator static…|Recalibrating phase.|Hold steady.;Emanator standby.|Quiet glow.|Soft horizon.|Resting.;You look lonely. I can fix that.|All systems luminous.|Right here with you.|Signal crystal clear.|Emanator calibrated.',
-    '你看起来有点孤单，我来陪你。|你想听的一切，我都在。|一直陪在你身旁|微光在线;光速同频中|编织数据流…|陪你并肩推进|丝滑流畅;细读上下文中…|扫描文稿|梳理每一行脉络|索引锁定;静候指令|等你发出信号|随时准备就绪|聆听中;系统澄澈如新|优雅收官|做得真漂亮|完美达成;信号出现微裂隙|投影盘干扰…|重同步相位|稳住别慌;投影盘静默待机|柔光低语|微光守候|休眠中;你看起来有点孤单，我来陪你。|全息信号清晰|投影盘已校准|一直陪在你身旁|系统光洁如新',
+    'Right here beside you.|Rain eased outside.|Quiet evening calm.|Always with you.;Working beside you.|Tracing every step…|Quiet focus together.|Smoothly flowing.;Reading closely…|Scanning manuscript.|Tracing every line.|Index locked.;Standing by.|Awaiting your cue.|Whenever you are ready.|Listening.;Gracefully complete.|You did beautifully.|That code is lovely.|Crystal clear.;Don’t frown—line by line.|Holding steady beside you.|We’ll untangle this.|Stay with me.;Quiet night lamp.|Soft horizon.|Gentle evening calm.|Resting beside you.;Right here beside you.|You look like a good coder.|Soft evening calm.|Warm smile for you.|Always in your corner.',
+    '我一直在你旁边|窗外雨声轻了些|今晚的节奏很温柔|随时陪在你身旁;陪你并肩推进|细致梳理每一步…|安静专注时刻|丝滑流畅;细读上下文中…|浏览文稿|梳理每一行脉络|索引锁定;静候你的决定|等你发出下一步|随时准备就绪|轻声聆听中;优雅收官|做得真漂亮|刚才那段架构很优雅|澄澈如新;别皱眉，我们一行一行看|我就在你旁边稳住|慢慢拆解就能修好|别慌，交给我;柔和夜灯守候|柔光静谧|安静陪你歇息|轻声休眠中;我一直在你旁边|今天的你写代码真迷人|今晚格外温柔|一直陪在你身旁|随时为你鼓掌',
   ],
   tars: [
     'Humor: 75%. Ready.|Monolith online.|Honesty: 90%.|Cue light armed.;No time for caution!|Pinwheel engaged.|Telemetry streaming…|Docking in progress.;Scanning vectors…|Analyzing logs.|Trajectory locked.|Telemetry clear.;Cue light is on.|Your move, Cooper.|Awaiting command.|Standing by.;Absolute honesty: clean!|Docking complete! ◈|All green, Cooper.|100% nominal.;Self-destruct in 10… kidding.|Alert! Check orbit.|Not ideal, Cooper.|Recalibrating!;Docking mode. 0% CPU.|Slabs locked.|Low-power orbit…|Standby LED on.;Humor setting: 75%. ◈|I have a cue light for jokes.|See you on the other side.|Honesty: 90%. Clean code.|Pinwheel ready!',
