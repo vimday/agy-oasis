@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { OasisPaths } from '@agy-oasis/protocol';
 import {
@@ -7,7 +8,7 @@ import {
 } from './pet-assets.js';
 
 const fileMtimeCache = new Map<string, { mtimeMs: number; content: string }>();
-const studioHtmlCache = new Map<string, { key: string; html: string }>();
+const studioHtmlCache = new Map<string, { key: string; html: Buffer; gzip: Buffer }>();
 
 export function readMtimeCachedFile(
   candidates: Array<string | undefined>,
@@ -37,6 +38,7 @@ export function servePublicStudioAsset(
     searchParams?: URLSearchParams;
     studioBundlePath?: string;
     preloadJs: string;
+    preloadJsPaths?: Array<string | undefined>;
     language: string;
     initialTheme?: { scheme?: 'dark' | 'light'; bg?: string; fg?: string };
     getInitialTheme?: () => { scheme?: 'dark' | 'light'; bg?: string; fg?: string } | undefined;
@@ -82,8 +84,10 @@ export function servePublicStudioAsset(
   if (method !== 'GET') return false;
   const assetHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   if (pathname === '/preload.js') {
-    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8' });
-    res.end(opts.preloadJs);
+    const livePreload = opts.preloadJsPaths?.length ? readMtimeCachedFile(opts.preloadJsPaths).content : '';
+    const body = Buffer.from(livePreload || opts.preloadJs, 'utf8');
+    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(body.length) });
+    res.end(body);
     return true;
   }
   const bundleCandidates = [
@@ -93,9 +97,11 @@ export function servePublicStudioAsset(
     join(opts.baseDir, '../../../dist/plugin/dist/studio-ui.js'),
   ];
   if (pathname === '/studio-ui.js') {
-    const bundle =
-      readMtimeCachedFile(bundleCandidates).content || 'console.info("Oasis Studio bundle not built yet.");';
-    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8' });
+    const bundle = Buffer.from(
+      readMtimeCachedFile(bundleCandidates).content || 'console.info("Oasis Studio bundle not built yet.");',
+      'utf8',
+    );
+    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'application/javascript; charset=utf-8', 'Content-Length': String(bundle.length) });
     res.end(bundle);
     return true;
   }
@@ -104,24 +110,32 @@ export function servePublicStudioAsset(
     const theme = opts.getInitialTheme ? opts.getInitialTheme() : opts.initialTheme;
     const themeKey = `${theme?.scheme ?? ''}|${theme?.bg ?? ''}|${theme?.fg ?? ''}`;
     const cacheKey = `${resolved.path}:${resolved.mtimeMs}:${opts.language}:${themeKey}`;
-    const cached = studioHtmlCache.get(opts.language);
-    let html: string;
-    if (cached && cached.key === cacheKey) {
-      html = cached.html;
-    } else {
-      html = opts.renderShellHtml({
+    let entry = studioHtmlCache.get(opts.language);
+    if (!entry || entry.key !== cacheKey) {
+      const rendered = opts.renderShellHtml({
         language: opts.language,
         initialScheme: theme?.scheme,
         initialBg: theme?.bg,
         initialFg: theme?.fg,
         ...(resolved.content ? { inlineScript: resolved.content } : { scriptSrc: '/studio-ui.js' }),
       });
-      studioHtmlCache.set(opts.language, { key: cacheKey, html });
+      const html = Buffer.from(rendered, 'utf8');
+      entry = { key: cacheKey, html, gzip: gzipSync(html, { level: 6 }) };
+      studioHtmlCache.set(opts.language, entry);
     }
+    const acceptEnc = String(opts.req?.headers['accept-encoding'] ?? '');
+    const useGzip = /\bgzip\b/i.test(acceptEnc);
+    const body = useGzip ? entry.gzip : entry.html;
     // Intentionally omit blocking CSP header so Antigravity SafeContentFrame inline sandbox bridge
     // and inlined OasisStudio IIFE execute cleanly on plugin:// and blob: origins without 401 CORS.
-    res.writeHead(200, { ...assetHeaders, 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(html);
+    res.writeHead(200, {
+      ...assetHeaders,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': String(body.length),
+      Vary: 'Accept-Encoding',
+      ...(useGzip ? { 'Content-Encoding': 'gzip' } : {}),
+    });
+    res.end(body);
     return true;
   }
   return false;

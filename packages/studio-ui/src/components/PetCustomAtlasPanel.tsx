@@ -86,8 +86,8 @@ export function PetCustomAtlasPanel({ isZh, locale = isZh ? 'zh-CN' : 'en', onIm
       }}
     >
       <div class="oasis-pet-import-copy">
-        <strong>{isZh ? zh('导入自定义精灵图集（Confirmo / Codex）') : 'Import Custom Sprite Atlas (Confirmo / Codex)'}</strong>
-        <span>{isZh ? zh('拖拽 8×7 品红抠图 PNG/WebP、Codex 8×9/8×11 或 ZIP 压缩包到此处') : 'Drop an 8×7 Confirmo PNG/WebP, Codex 8×9/8×11, or ZIP bundle'}</span>
+        <strong>{isZh ? zh('导入自定义图集（Confirmo / Codex）') : 'Custom Sprite Atlas (Confirmo / Codex)'}</strong>
+        <span>{isZh ? zh('拖拽 8×7 PNG/WebP 或 ZIP 至此，自动去品红抠图') : 'Drop 8×7 PNG/WebP or ZIP here · auto #FF00FF chromakey'}</span>
       </div>
       <input
         ref={inputRef}

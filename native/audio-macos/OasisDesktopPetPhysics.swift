@@ -24,6 +24,7 @@ struct PetPhysicsPose {
     var isRubbing = false
     var isSpinning = false
     var warmth: CGFloat = 0
+    var squeezeHold: CGFloat = 0
     var dizzyIntensity: CGFloat = 0
     var treatVisible = false
     var treatAlpha: CGFloat = 1.0
@@ -43,6 +44,7 @@ struct PetPhysicsStepResult {
     var emitTrail = false
     var caughtCursor = false
     var chaseEnded = false
+    var dizzyRecovered = false
 }
 
 struct PetPhysicsState {
@@ -68,6 +70,9 @@ struct PetPhysicsState {
     private var pendSpring = Spring1D(omega: 13.0, zeta: 0.56)
     private var squashSpring = Spring1D(value: 1.0, target: 1.0, omega: 20.0, zeta: 0.62)
     private var warmthSpring = Spring1D.smooth(duration: 0.85, initial: 0)
+    private var squeezeSpring = Spring1D.smooth(duration: 0.32, initial: 0)
+    private(set) var isSqueezing = false
+    private var dizzyRecoveryPending = false
 
     // Smooth WWDC18 momentum glide state (zero violent wall-bounce pinball!)
     private(set) var isFlinging = false
@@ -122,6 +127,7 @@ struct PetPhysicsState {
         isDragging = false; dragSamples.removeAll(); dragVx = 0
         lastShakeDir = 0; reversalTimes.removeAll(); dizzyUntil = 0
         liftSpring.snap(to: 0); pendSpring.snap(to: 0); squashSpring.snap(to: 1.0); warmthSpring.snap(to: 0)
+        squeezeSpring.snap(to: 0); isSqueezing = false; dizzyRecoveryPending = false
         isFlinging = false; flingVx = 0; flingVy = 0
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
@@ -150,8 +156,8 @@ struct PetPhysicsState {
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
         if danceDuration > 0 && now < danceStartedAt + danceDuration { return true }
-        if !liftSpring.isSettled || !pendSpring.isSettled || !squashSpring.isSettled || !warmthSpring.isSettled { return true }
-        if warmthSpring.value > 0.015 { return true }
+        if !liftSpring.isSettled || !pendSpring.isSettled || !squashSpring.isSettled || !warmthSpring.isSettled || !squeezeSpring.isSettled { return true }
+        if warmthSpring.value > 0.015 || squeezeSpring.value > 0.015 || isSqueezing || dizzyRecoveryPending { return true }
         return false
     }
 
@@ -200,6 +206,7 @@ struct PetPhysicsState {
             reversalTimes.removeAll()
             dizzyStartedAt = now
             dizzyUntil = now + 2.4
+            dizzyRecoveryPending = true
             lastDizzyAt = now
             triggeredDizzy = true
         }
@@ -249,9 +256,9 @@ struct PetPhysicsState {
         return false
     }
 
-    mutating func recordHover(nx: Double, ny: Double, now: CFAbsoluteTime) -> (emitParticle: Bool, affectionBurst: Bool) {
+    mutating func recordHover(nx: Double, ny: Double, now: CFAbsoluteTime, nyRange: ClosedRange<Double> = (-0.98)...(0.28)) -> (emitParticle: Bool, affectionBurst: Bool) {
         if (now - lastRubAt) > 0.65 { rubReversals = 0; lastRubDir = 0; hasRubAnchor = false }
-        guard abs(nx) <= 0.78, ny >= -0.98, ny <= 0.28 else { return (false, false) }
+        guard abs(nx) <= 0.80, nyRange.contains(ny) else { return (false, false) }
         if !hasRubAnchor {
             hasRubAnchor = true
             lastRubX = nx
@@ -321,6 +328,12 @@ struct PetPhysicsState {
     mutating func triggerPressImpulse() {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         squashSpring.impulse(-1.1)
+    }
+
+    mutating func setLongSqueeze(_ active: Bool) {
+        isSqueezing = active
+        squeezeSpring.target = active ? 1.0 : 0.0
+        if !active { squashSpring.impulse(1.6) }
     }
 
     mutating func triggerCadenceImpulse(cadence: Int, hop: Bool, now: CFAbsoluteTime) {
@@ -395,6 +408,13 @@ struct PetPhysicsState {
             warmthSpring.target = 0.0
         }
         warmthSpring.step(dt: fdt)
+        squeezeSpring.target = isSqueezing ? 1.0 : 0.0
+        squeezeSpring.step(dt: fdt)
+        if dizzyRecoveryPending && dizzyUntil > 0 && now >= dizzyUntil {
+            dizzyRecoveryPending = false
+            result.dizzyRecovered = true
+            squashSpring.impulse(1.8)
+        }
 
         liftSpring.target = isDragging ? (character == "joi" ? 2.6 : 4.2) : 0.0
         var targetAngle: Float = isDragging ? Float(max(-0.28, min(0.28, dragVx * 0.00028))) : 0.0
@@ -545,12 +565,13 @@ struct PetPhysicsState {
         out.isAirborne = isFlinging
         out.liftY = CGFloat(max(0, liftSpring.value))
         out.warmth = CGFloat(max(0, min(1, warmthSpring.value)))
-        out.isRubbing = out.warmth > 0.22 && !isDragging && !isFlinging
+        out.squeezeHold = CGFloat(max(0, min(1, squeezeSpring.value)))
+        out.isRubbing = (out.warmth > 0.22 || out.squeezeHold > 0.15) && !isDragging && !isFlinging
 
         var angle = Double(pendSpring.value)
         var dx = 0.0, dy = 0.0
-        var sy = Double(squashSpring.value)
-        var extraScaleX = 1.0
+        var sy = Double(squashSpring.value) - Double(out.squeezeHold) * (character == "joi" ? 0.024 : 0.058)
+        var extraScaleX = 1.0 + Double(out.squeezeHold) * (character == "joi" ? 0.014 : 0.048)
 
         if isDragging {
             angle += sin(phase * 6.5) * 0.025

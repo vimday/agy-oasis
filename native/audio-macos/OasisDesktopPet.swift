@@ -36,7 +36,19 @@ final class OasisDesktopPetPanel: NSObject {
     var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
     private var doubleClickWorkItem: DispatchWorkItem?
-    private var pokeFallbackWorkItem: DispatchWorkItem?
+    var pokeFallbackWorkItem: DispatchWorkItem?
+    var longPressWorkItem: DispatchWorkItem?
+    var longPressActive = false
+    var lastHoverGreetAt: CFAbsoluteTime = 0
+    var tarsSlabImpulseL: Float = 0
+    var tarsSlabImpulseR: Float = 0
+    var tarsOledPing: Float = 0
+    var tarsScrollTilt: Float = 0
+    var lastTarsReaction: PetTarsReactionState = .neutral
+    var lastWhaleTailBoost: Float = 0
+    var hasActiveTarsReaction: Bool {
+        abs(tarsSlabImpulseL) > 0.008 || abs(tarsSlabImpulseR) > 0.008 || tarsOledPing > 0.008 || abs(tarsScrollTilt) > 0.008
+    }
     var fxState = PetFXState()
     var physicsState = PetPhysicsState()
     var trickState = PetTrickState()
@@ -49,7 +61,7 @@ final class OasisDesktopPetPanel: NSObject {
     private var lastSkeletonUniforms: PetSkeletonUniforms = .neutral
     var headPatSquintUntil: CFAbsoluteTime = 0
     var morphOverrideStyle: String? = nil
-    private var lastScrollAt: CFAbsoluteTime = 0
+    var lastScrollAt: CFAbsoluteTime = 0
     var morphShowItems: [DispatchWorkItem] = []
     var idleAwakeSince: CFAbsoluteTime = 0
     var screenSleepObserver: NSObjectProtocol?
@@ -87,11 +99,11 @@ final class OasisDesktopPetPanel: NSObject {
     private var phase: Double = 0.0
     var burstUntil: CFAbsoluteTime = 0
     var bubbleUntil: CFAbsoluteTime = 0
-    private var pokeStartedAt: CFAbsoluteTime = 0
-    private var pokeDuration: CFAbsoluteTime = 0
-    private var lastPokeAt: CFAbsoluteTime = 0
-    private var pokeStreak = 0
-    private var comboActive = false
+    var pokeStartedAt: CFAbsoluteTime = 0
+    var pokeDuration: CFAbsoluteTime = 0
+    var lastPokeAt: CFAbsoluteTime = 0
+    var pokeStreak = 0
+    var comboActive = false
     var activeQuip: String? = nil
     var activeBubbleConversationId: String? = nil
     var burstMoodOverride: String? = nil
@@ -233,6 +245,7 @@ final class OasisDesktopPetPanel: NSObject {
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         cancelPokeFallbackWorkItem()
+        cancelLongPressWorkItem()
         cancelMorphShowItems()
         speechEngine.clear()
         lifeState.reset()
@@ -241,6 +254,9 @@ final class OasisDesktopPetPanel: NSObject {
         actionMachine.reset()
         lastLifePose = .neutral
         lastSkeletonUniforms = .neutral
+        tarsSlabImpulseL = 0; tarsSlabImpulseR = 0; tarsOledPing = 0; tarsScrollTilt = 0
+        lastTarsReaction = .neutral
+        lastWhaleTailBoost = 0
         headPatSquintUntil = 0
         fxState.reset()
         physicsState.reset()
@@ -358,6 +374,10 @@ final class OasisDesktopPetPanel: NSObject {
             actionMachine.reset()
             lastLifePose = .neutral
             lastSkeletonUniforms = .neutral
+            cancelLongPressWorkItem()
+            tarsSlabImpulseL = 0; tarsSlabImpulseR = 0; tarsOledPing = 0; tarsScrollTilt = 0
+            lastTarsReaction = .neutral
+            lastWhaleTailBoost = 0
             headPatSquintUntil = 0
             panel.ignoresMouseEvents = false
             cancelMorphShowItems()
@@ -586,7 +606,7 @@ final class OasisDesktopPetPanel: NSObject {
         let wantTalk = PetSpeechEngine.shouldShowTalkSprite(character: state.character, basePose: basePose, speech: speechNow)
         let physPoseNow = physicsState.pose(now: now, phase: phase, character: state.character)
         let headPatSquint: Double = (now < headPatSquintUntil) ? 0.85 : 0.0
-        let effWarmth = max(physPoseNow.warmth, headPatSquint)
+        let effWarmth = max(physPoseNow.warmth, max(headPatSquint, Double(physPoseNow.squeezeHold) * 0.92))
         // Single-Owner Motion Arbitration: suppress Life gestures during locomotion/dance/trick/atlas,
         // while keeping eyes blinking & articulated limbs dangling smoothly during drag!
         let lifeSuppressed = isAtlasActive || physicsState.isDragging || physicsState.isFlinging
@@ -624,6 +644,8 @@ final class OasisDesktopPetPanel: NSObject {
             gazeY: lastLifePose.gazeY,
             dragAngle: Float(physPoseNow.angle),
             warmth: Float(effWarmth),
+            squeezeHold: Float(physPoseNow.squeezeHold),
+            dizzyIntensity: Float(physPoseNow.dizzyIntensity),
             breathEnv: max(lastLifePose.breathEnv, choreographer.isReactionActive(now: now) ? 1.0 : 0.0),
             speechActive: speechNow.active,
             speechAmp: Float(speechNow.amplitude),
@@ -637,6 +659,7 @@ final class OasisDesktopPetPanel: NSObject {
             targets: choreoTargets,
             isDragging: physicsState.isDragging
         )
+        stepMicroReactions(dt: dt, now: now, physPose: physPoseNow)
         _ = actionMachine.advance(
             dt: dt,
             character: state.character,
@@ -761,6 +784,8 @@ final class OasisDesktopPetPanel: NSObject {
             speech: speechEngine.sample(now: now),
             lifePose: lastLifePose,
             skeleton: lastSkeletonUniforms,
+            tarsReaction: lastTarsReaction,
+            whaleTailBoost: lastWhaleTailBoost,
             atlasSlice: atlasSlice,
             hoveredSatellite: hoveredSatellite,
             isWalking: physicsState.isWalking
@@ -808,12 +833,8 @@ final class OasisDesktopPetPanel: NSObject {
 
     // MARK: Mouse Interactions, Proximity Gaze & Reverse Action Events
 
-    func handleCharacterMouseDown() {
-        guard state.effectiveVisible else { return }
-        physicsState.triggerPressImpulse()
-        PetHaptics.perform(.alignment)
-        renderCurrentFrame()
-        reconcileTimers()
+    func handleCharacterMouseDown(u: Double = 0.5, v: Double = 0.5) {
+        handleAnatomicalMouseDown(u: u, v: v)
     }
 
     func handlePillClick() {
@@ -880,11 +901,23 @@ final class OasisDesktopPetPanel: NSObject {
                 idleAwakeSince = now
                 cancelSleepWorkItem()
                 if isEdgeTucked { edgePeekSpring.target = 1.0 }
+                if (now - lastHoverGreetAt) >= 18.0
+                    && state.temperament != "quiet"
+                    && effectiveMoodNow(now) != "sleep"
+                    && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                    && !choreographer.isReactionActive(now: now) {
+                    lastHoverGreetAt = now
+                    choreographer.triggerReaction(.hoverGreet, now: now, duration: 0.95)
+                    if state.character == "tars" { tarsOledPing = max(tarsOledPing, 0.55) }
+                }
             }
             handleHoverRub(nx: nx, ny: ny)
-        } else if prevHovered {
-            physicsState.clearHover()
-            if isEdgeTucked { edgePeekSpring.target = 0.0 }
+        } else {
+            if prevHovered { physicsState.clearHover() }
+            if isEdgeTucked {
+                let wantHalf = weight > 0.25 && effectiveMoodNow(now) != "sleep" && !isAutoSleeping
+                edgePeekSpring.target = wantHalf ? 0.42 : 0.0
+            }
         }
         if !displayDriver.isRunning || directHover != prevHovered {
             renderCurrentFrame()
@@ -902,17 +935,17 @@ final class OasisDesktopPetPanel: NSObject {
         doubleClickWorkItem = nil
     }
 
-    private func cancelPokeFallbackWorkItem() {
+    func cancelPokeFallbackWorkItem() {
         pokeFallbackWorkItem?.cancel()
         pokeFallbackWorkItem = nil
     }
 
-    func scheduleSingleClick(zone: String = "body") {
+    func scheduleSingleClick(u: Double = 0.5, v: Double = 0.5) {
         cancelSingleClickWorkItem()
         let delay = min(0.24, max(0.14, NSEvent.doubleClickInterval * 0.55))
         let work = DispatchWorkItem { [weak self] in
             self?.singleClickWorkItem = nil
-            self?.handleSingleClick(zone: zone)
+            self?.handleAnatomicalSingleClick(u: u, v: v)
         }
         singleClickWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
@@ -948,29 +981,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     func handleScrollWheel(deltaY: Double) {
-        guard state.effectiveVisible, !physicsState.isDragging, !physicsState.isFlinging else { return }
-        let now = CFAbsoluteTimeGetCurrent()
-        guard (now - lastScrollAt) >= 0.22 else { return }
-        lastScrollAt = now
-        isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
-        var humorOut: Int? = nil
-        if state.character == "tars" {
-            let prevPct = trickState.tarsHumorPct
-            let pct = trickState.stepTarsHumor(delta: deltaY > 0 ? 1 : -1, now: now)
-            if pct != prevPct { PetHaptics.perform(.levelChange) }
-            humorOut = pct
-            if pct == 100 { physicsState.triggerSpin(now: now) }
-        } else {
-            physicsState.triggerScrollImpulse(now: now)
-        }
-        if state.showSpeechBubble {
-            speakQuip(PetTrickQuips.scroll(state.character, zh: state.isChinese, humorPct: trickState.tarsHumorPct), durationSec: 2.0, now: now)
-        }
-        var act: [String: Any] = ["action": "poke", "combo": false, "streak": 1, "chimeOnly": true, "motif": "scroll"]
-        if let hp = humorOut { act["humorPct"] = hp }
-        emitPetAction(act)
-        renderCurrentFrame()
-        reconcileTimers()
+        handleDirectionalScrollWheel(deltaY: deltaY)
     }
 
     func setPanelOriginForPhysics(_ origin: CGPoint) {
@@ -997,65 +1008,8 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     func handleSingleClick(zone: String = "body") {
-        guard state.effectiveVisible else { return }
-        let now = CFAbsoluteTimeGetCurrent()
-        isAutoSleeping = false
-        idleAwakeSince = now
-        cancelSleepWorkItem()
-        cancelPokeFallbackWorkItem()
-        pokeStreak = (now - lastPokeAt <= 3.5) ? (pokeStreak + 1) : 1
-        lastPokeAt = now
-        if pokeStreak == 5 {
-            handleQuickPlay("signature_trick")
-            return
-        }
-        let isCombo = pokeStreak >= 3 && (pokeStreak == 3 || pokeStreak == 6 || pokeStreak >= 10 || pokeStreak % 3 == 0)
-        quipCounter += 1
-        pokeStartedAt = now
-        pokeDuration = isCombo ? 0.72 : (zone == "head" ? 0.46 : 0.56)
-        if zone == "belly" {
-            physicsState.triggerTickle(now: now)
-            choreographer.triggerReaction(.bellyTickle, now: now, duration: 1.85)
-        } else if zone == "head" {
-            // Cozy head-pat keeps hero pose alive so warm `^ ^` smiling squint (`texBlink`), ears & lip-sync shine!
-            headPatSquintUntil = max(headPatSquintUntil, now + 2.15)
-            choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
-        } else {
-            physicsState.triggerBongoImpulse(now: now)
-            choreographer.triggerReaction(isCombo ? .celebrate : .poke, now: now)
-        }
-        comboActive = isCombo
-        if isCombo {
-            burstMoodOverride = "happy"
-            burstUntil = now + 3.0
-            fxState.spawnPokeBurst(character: state.character, streak: pokeStreak, now: now)
-        } else if zone != "head" {
-            // Keep hero rig/blink/talk live on single gentle tap while still running lively articulated reaction!
-            burstUntil = max(burstUntil, now + 1.85)
-        } else {
-            burstUntil = max(burstUntil, now + 2.25)
-        }
-        if state.showSpeechBubble {
-            let fallbackText = isCombo
-                ? PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese)
-                : (zone == "head"
-                    ? PetTrickQuips.headPat(state.character, zh: state.isChinese)
-                    : (zone == "belly"
-                        ? PetTrickQuips.bellyTickle(state.character, zh: state.isChinese)
-                        : PetQuipBook.nextPokeQuip(character: state.character, isChinese: state.isChinese, counter: quipCounter)))
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, self.state.effectiveVisible, self.state.showSpeechBubble else { return }
-                self.pokeFallbackWorkItem = nil
-                self.speakQuip(fallbackText, durationSec: isCombo ? 3.0 : 2.5, now: CFAbsoluteTimeGetCurrent())
-                self.renderCurrentFrame()
-                self.reconcileTimers()
-            }
-            pokeFallbackWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(80), execute: work)
-        }
-        renderCurrentFrame()
-        reconcileTimers()
-        emitPetAction(["action": "poke", "combo": isCombo, "streak": pokeStreak, "zone": zone])
+        let v = zone == "head" ? 0.20 : (zone == "belly" ? 0.72 : 0.48)
+        handleAnatomicalSingleClick(u: 0.5, v: v)
     }
 
     func handleDoubleClick() {

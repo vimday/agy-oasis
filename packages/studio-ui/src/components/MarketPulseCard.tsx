@@ -33,14 +33,21 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [settledEmpty, setSettledEmpty] = useState(false);
   const mountedRef = useRef(true);
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
   useEffect(() => () => { mountedRef.current = false; }, []);
+  useEffect(() => {
+    if (snapshot.market?.items?.length || snapshot.market?.updatedAt) { setSettledEmpty(false); return; }
+    const timer = setTimeout(() => { if (mountedRef.current) setSettledEmpty(true); }, 5_000);
+    return () => clearTimeout(timer);
+  }, [snapshot.market?.items?.length, snapshot.market?.updatedAt]);
 
   if (snapshot.telemetryEnabled === false || snapshot.marketTickerEnabled === false) return null;
 
   const locale = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null);
+  const isCn = locale === 'zh-CN' || locale === 'zh-TW';
   const symbols = normalizeMarketSymbols(snapshot.marketTickerSymbols?.length ? snapshot.marketTickerSymbols : DEFAULT_MARKET_SYMBOLS);
   const items = snapshot.market?.items ?? [];
   const updated = snapshot.market?.updatedAt
@@ -62,6 +69,7 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
       inFlightRef.current = false;
       if (mountedRef.current) {
         setBusy(false);
+        setSettledEmpty(true);
         if (queuedRef.current) { queuedRef.current = false; void refresh(); }
       }
     }
@@ -129,7 +137,7 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
       </div>
 
       {items.length > 0 ? (
-        <div class="oasis-market-grid">
+        <div class="oasis-market-grid" data-cn={isCn ? '1' : '0'}>
           {items.map((q, idx) => {
             const rawDir = quoteDirection(q.changePct);
             const dir = rawDir === 'down' ? 'dn' : rawDir;
@@ -159,7 +167,12 @@ export function MarketPulseCard({ snapshot, onLocalPatch, onStatus, t }: Props) 
           })}
         </div>
       ) : (
-        <div class="oasis-empty-box">{t('oasis.market.empty', 'Fetching live quotes…')}</div>
+        <div class="oasis-empty-box oasis-between">
+          <span>{(settledEmpty || snapshot.market?.updatedAt) ? t('oasis.studio.unavailable', 'Quotes unavailable — check network or retry') : t('oasis.market.empty', 'Fetching live quotes…')}</span>
+          {(settledEmpty || snapshot.market?.updatedAt) && (
+            <button type="button" class="oasis-btn sm" disabled={busy} onClick={() => void refresh()}>{t('oasis.action.refresh', 'Retry')}</button>
+          )}
+        </div>
       )}
 
       {editing && (

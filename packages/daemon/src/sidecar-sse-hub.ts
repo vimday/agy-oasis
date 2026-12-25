@@ -3,7 +3,7 @@ import type { DiagnosticLevel } from '@agy-oasis/protocol';
 import type { StudioSnapshot } from '@agy-oasis/studio-ui';
 
 const MAX_SSE_CLIENTS = 32;
-const MAX_BACKPRESSURE_BYTES = 1_048_576;
+const MAX_BACKPRESSURE_BYTES = 262_144;
 const HEARTBEAT_MS = 20_000;
 const DIFF_COALESCE_MS = 120;
 
@@ -67,9 +67,11 @@ export class SidecarSseHub {
       }
     }
 
+    req.socket?.setNoDelay?.(true);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
       Connection: 'keep-alive',
     });
 

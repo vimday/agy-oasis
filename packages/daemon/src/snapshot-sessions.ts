@@ -11,17 +11,24 @@ export function mapOrbState(mode: ProgressOrbMode): OrbState {
   return mode;
 }
 
+const MAX_DONE_SUBAGENTS_PER_SESSION = 16;
+
 function mergeSessionSubagents(
   conversationId: string,
   children: readonly OverviewSubagent[],
   allWorkers: readonly StoredExternalWorker[],
-): SubagentNode[] {
-  const nodes: SubagentNode[] = [];
+): { subagents: SubagentNode[]; doneSubagentCount: number } {
+  const active: SubagentNode[] = [];
+  const done: SubagentNode[] = [];
   const seen = new Set<string>();
+  const push = (node: SubagentNode) => {
+    if (node.status === 'done') done.push(node);
+    else active.push(node);
+  };
   for (const child of children) {
     if (seen.has(child.id)) continue;
     seen.add(child.id);
-    nodes.push({
+    push({
       id: child.id,
       label: child.name,
       kind: 'internal',
@@ -33,7 +40,7 @@ function mergeSessionSubagents(
   for (const w of allWorkers) {
     if (w.ownerConversationId !== conversationId || seen.has(w.workerId)) continue;
     seen.add(w.workerId);
-    nodes.push({
+    push({
       id: w.workerId,
       label: w.label || w.backend,
       kind: w.backend === 'codex' || w.backend === 'claude' || w.backend === 'companion' ? w.backend : 'api',
@@ -41,7 +48,10 @@ function mergeSessionSubagents(
       stepCount: 1,
     });
   }
-  return nodes;
+  return {
+    subagents: [...active, ...done.slice(0, MAX_DONE_SUBAGENTS_PER_SESSION)],
+    doneSubagentCount: done.length,
+  };
 }
 
 export function buildStudioSessions(opts: {
@@ -100,7 +110,7 @@ export function buildStudioSessions(opts: {
       costUsd: m?.estimatedCostUsd ?? 0,
       costStatus: !m || (m.unpricedRequests ?? 0) >= m.turnCount ? 'unknown' : m.unpricedRequests ? 'partial' : 'known',
       updatedAt: updated(conversationId),
-      subagents: mergeSessionSubagents(conversationId, children.get(conversationId) ?? [], allWorkers),
+      ...mergeSessionSubagents(conversationId, children.get(conversationId) ?? [], allWorkers),
     };
   });
   const primary = sessions.find((s) => s.orbState !== 'idle');

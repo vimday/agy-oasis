@@ -257,7 +257,9 @@ extension OasisDesktopPetPanel {
         let now = CFAbsoluteTimeGetCurrent()
         let curMood = effectiveMoodNow(now)
         let urgentStepOut = curMood == "waiting" || curMood == "error" || now < edgeAutoStepOutUntil
-        edgePeekSpring.target = (isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil) ? 1.0 : 0.0
+        let wantFull = isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil
+        let wantShyHalf = !wantFull && isProximityTracked && proximityWeight > 0.25 && curMood != "sleep" && !isAutoSleeping
+        edgePeekSpring.target = wantFull ? 1.0 : (wantShyHalf ? 0.42 : 0.0)
         guard !edgePeekSpring.isSettled else { return }
         edgePeekSpring.step(dt: Float(dt))
         let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)

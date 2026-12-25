@@ -42,7 +42,10 @@ export function PetRosterStrip({
             data-active={String(selected)} data-staged={mountedOnStage ? '1' : '0'}
             aria-pressed={selected} style={{ '--pet-accent': meta.accentHex }}
             onClick={() => onSelect(id)}>
-            <PetSpecimenVisual id={id} mood="idle" isDark={isDark} size={64} artUri={petArt?.[id]} rosterClean />
+            {mountedOnStage && <span class="oasis-pet-stage-tag">{isZh ? fmtZh('舞台') : 'Stage'}</span>}
+            <span class="oasis-pet-medallion">
+              <PetSpecimenVisual id={id} mood="idle" isDark={isDark} size={64} artUri={petArt?.[id]} rosterClean />
+            </span>
             <span class="oasis-pet-name">{t(PET_CHAR_KEYS[id])}</span>
             <span class="oasis-pet-sub">{subFor(id)}</span>
           </button>

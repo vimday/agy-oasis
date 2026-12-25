@@ -15,6 +15,19 @@ enum PetBodyReactionKind: Equatable {
     case headPat
     case bellyTickle
     case poke
+    case noseBoop
+    case earFlickL
+    case earFlickR
+    case tailTug
+    case plushSqueeze
+    case carapaceChime
+    case clawTap
+    case hemSwish
+    case longSqueeze
+    case dizzyRecover
+    case hoverGreet
+    case scrollUp
+    case scrollDown
     case startle
     case celebrate
     case idleLook
@@ -40,6 +53,8 @@ struct PetChoreographyInput {
     let gazeY: Float
     let dragAngle: Float
     let warmth: Float
+    let squeezeHold: Float
+    let dizzyIntensity: Float
     let breathEnv: Float
     let speechActive: Bool
     let speechAmp: Float
@@ -68,20 +83,36 @@ final class PetRigChoreographer {
         isReactionActive(now: now) ? reaction : .none
     }
 
+    func activeReactionProgress(now: CFAbsoluteTime) -> Float {
+        guard isReactionActive(now: now), reactionDuration > 0 else { return 0 }
+        return Float(max(0.0, min(1.0, (now - reactionStart) / reactionDuration)))
+    }
+
     func triggerReaction(_ kind: PetBodyReactionKind, now: CFAbsoluteTime, duration: Double? = nil) {
         reaction = kind
         reactionStart = now
         reactionSign = Bool.random() ? 1.0 : -1.0
         switch kind {
-        case .headPat:     reactionDuration = duration ?? 2.35
-        case .bellyTickle: reactionDuration = duration ?? 1.85
-        case .poke:        reactionDuration = duration ?? 1.45
-        case .startle:     reactionDuration = duration ?? 1.75
-        case .celebrate:   reactionDuration = duration ?? 2.60
-        case .idleLook:    reactionDuration = duration ?? 3.40
-        case .idleStretch: reactionDuration = duration ?? 3.60
-        case .idleWave:    reactionDuration = duration ?? 3.10
-        case .none:        reactionDuration = 0
+        case .headPat:       reactionDuration = duration ?? 2.35
+        case .bellyTickle:   reactionDuration = duration ?? 1.85
+        case .poke:          reactionDuration = duration ?? 1.45
+        case .noseBoop:      reactionDuration = duration ?? 1.15
+        case .earFlickL, .earFlickR: reactionDuration = duration ?? 1.25
+        case .tailTug:       reactionDuration = duration ?? 1.55
+        case .plushSqueeze:  reactionDuration = duration ?? 1.35
+        case .carapaceChime: reactionDuration = duration ?? 1.65
+        case .clawTap:       reactionDuration = duration ?? 1.40
+        case .hemSwish:      reactionDuration = duration ?? 1.75
+        case .longSqueeze:   reactionDuration = duration ?? 1.50
+        case .dizzyRecover:  reactionDuration = duration ?? 0.95
+        case .hoverGreet:    reactionDuration = duration ?? 0.95
+        case .scrollUp, .scrollDown: reactionDuration = duration ?? 1.15
+        case .startle:       reactionDuration = duration ?? 1.75
+        case .celebrate:     reactionDuration = duration ?? 2.60
+        case .idleLook:      reactionDuration = duration ?? 3.40
+        case .idleStretch:   reactionDuration = duration ?? 3.60
+        case .idleWave:      reactionDuration = duration ?? 3.10
+        case .none:          reactionDuration = 0
         }
     }
 
@@ -278,6 +309,43 @@ final class PetRigChoreographer {
             }
         }
 
+        // 3B. Tactile Long-Press Cuddle / Squeeze Hold (cozy cushion + ear fold + gentle purr!)
+        if input.squeezeHold > 0.02 && !input.isDragging {
+            let sq = min(1.0, input.squeezeHold)
+            let breathe = sin(t * 2.8) * sq
+            out.bones[1].dy += (isJoi ? 0.005 : 0.011) * sq * amp
+            out.bones[2].dy += (isJoi ? 0.006 : 0.012) * sq * amp
+            out.bones[2].angle += breathe * (isJoi ? 0.036 : 0.055) * amp
+            if isDog {
+                out.bones[3].angle -= 0.18 * sq * tempMul
+                out.bones[4].angle += 0.18 * sq * tempMul
+                if ch == "golden" { out.bones[7].angle += sin(t * 6.2) * 0.19 * sq * tempMul }
+            } else if isWhale {
+                out.bones[3].angle -= 0.08 * sq * tempMul
+                out.bones[6].dy -= 0.010 * sq * tempMul
+            } else if isRocky {
+                out.bones[6].angle += (0.08 + breathe * 0.05) * sq * tempMul
+            }
+        }
+
+        // 3C. Articulated Drag-Shake Dizzy Counter-Lag (head/ears wobble out-of-phase!)
+        if input.dizzyIntensity > 0.02 {
+            let dz = min(1.0, input.dizzyIntensity)
+            let sw = sin(t * 8.4) * dz
+            let lag = sin(t * 8.4 - 1.1) * dz
+            out.bones[2].angle += sw * (isJoi ? 0.065 : 0.115) * amp
+            out.bones[1].angle -= sw * 0.035 * amp
+            if isDog {
+                out.bones[3].angle += lag * 0.16 * tempMul
+                out.bones[4].angle += lag * 0.16 * tempMul
+            } else if isWhale {
+                out.bones[3].angle += lag * 0.19 * tempMul
+                out.bones[4].angle += lag * 0.09 * tempMul
+            } else if isRocky {
+                out.bones[6].angle += lag * 0.13 * tempMul
+            }
+        }
+
         // 4. Expressive Conversational Talk Accent (Head Nod + Hand/Ear/Claw Rhythm!)
         if input.speechActive && input.speechAmp > 0.02 {
             let sa = min(1.0, input.speechAmp)
@@ -365,6 +433,135 @@ final class PetRigChoreographer {
                     out.bones[3].angle += 0.14 * smoothBell * tempMul
                 } else if isRocky {
                     out.bones[6].angle += 0.15 * smoothBell * tempMul
+                }
+
+            case .noseBoop:
+                // Snappy cute nose-scrunch dip + delighted rebound + twin ear perk
+                let scrunch = sin(min(1.0, prog * 2.2) * .pi)
+                out.bones[2].dy += (0.011 * scrunch - 0.006 * smoothBell) * amp
+                out.bones[2].angle += 0.062 * s * smoothBell * amp
+                if isDog {
+                    out.bones[3].angle += 0.175 * smoothBell * tempMul
+                    out.bones[4].angle -= 0.175 * smoothBell * tempMul
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 5.0) * 0.19 * smoothBell * tempMul }
+                }
+
+            case .earFlickL:
+                let flick = sin(prog * .pi * 3.0) * smoothBell
+                out.bones[2].angle += 0.068 * smoothBell * amp // Curious head tilt away
+                out.bones[3].angle += (0.20 * smoothBell + flick * 0.12) * tempMul
+                out.bones[4].angle -= 0.045 * smoothBell * tempMul
+
+            case .earFlickR:
+                let flick = sin(prog * .pi * 3.0) * smoothBell
+                out.bones[2].angle -= 0.068 * smoothBell * amp
+                out.bones[4].angle -= (0.20 * smoothBell + flick * 0.12) * tempMul
+                out.bones[3].angle += 0.045 * smoothBell * tempMul
+
+            case .tailTug:
+                let wag = sin(prog * .pi * 6.0) * smoothBell
+                out.bones[1].dy -= 0.008 * smoothBell * amp
+                out.bones[2].angle -= 0.075 * smoothBell * amp // Look back playfully!
+                out.bones[7].angle += wag * 0.28 * tempMul
+                if isDog {
+                    out.bones[3].angle += 0.11 * smoothBell * tempMul
+                    out.bones[4].angle -= 0.11 * smoothBell * tempMul
+                }
+
+            case .plushSqueeze:
+                let sq = sin(prog * .pi * 2.0) * smoothBell
+                out.bones[1].dy += 0.008 * smoothBell * amp
+                out.bones[2].angle += 0.055 * s * smoothBell * amp
+                out.bones[6].dy -= (0.014 * smoothBell + 0.008 * abs(sq)) * tempMul
+                out.bones[3].angle += 0.16 * smoothBell * tempMul
+
+            case .carapaceChime:
+                let hum = sin(prog * .pi * 4.0) * smoothBell
+                out.bones[1].angle += hum * 0.032 * tempMul
+                out.bones[6].angle += (0.09 + hum * 0.08) * tempMul
+
+            case .clawTap:
+                let hi5 = sin(prog * .pi * 3.0) * smoothBell
+                out.bones[1].angle -= 0.025 * smoothBell * tempMul
+                out.bones[6].angle += (0.16 + hi5 * 0.14) * tempMul
+                out.bones[6].dy -= 0.011 * smoothBell * tempMul
+
+            case .hemSwish:
+                let breeze = sin(prog * .pi * 2.0) * smoothBell
+                out.bones[7].dx += 0.016 * s * smoothBell * tempMul
+                out.bones[7].angle += (0.055 * s + 0.030 * breeze) * smoothBell * tempMul
+                out.bones[3].angle += 0.055 * s * smoothBell * tempMul
+                out.bones[4].angle += 0.055 * s * smoothBell * tempMul
+
+            case .longSqueeze:
+                // Affectionate elastic post-cuddle un-squish & contented nod
+                out.bones[1].dy -= 0.009 * smoothBell * amp
+                out.bones[2].angle += 0.050 * s * smoothBell * amp
+                if isDog {
+                    out.bones[3].angle += 0.10 * smoothBell * tempMul
+                    out.bones[4].angle -= 0.10 * smoothBell * tempMul
+                }
+
+            case .dizzyRecover:
+                // Playful wet-dog shake-off / composed poise reset!
+                let shake = sin(prog * .pi * 6.0) * smoothBell
+                if isJoi {
+                    out.bones[2].angle += 0.042 * sin(prog * .pi * 2.0) * smoothBell
+                    out.bones[3].angle += 0.05 * shake
+                    out.bones[4].angle += 0.05 * shake
+                } else {
+                    out.bones[2].angle += shake * 0.13 * amp
+                    out.bones[1].angle -= shake * 0.045 * amp
+                    out.bones[3].angle += shake * 0.22 * tempMul
+                    out.bones[4].angle += shake * 0.22 * tempMul
+                    if ch == "golden" || isWhale { out.bones[7].angle += shake * 0.20 * tempMul }
+                    if isRocky { out.bones[6].angle += (0.12 + shake * 0.12) * tempMul }
+                }
+
+            case .hoverGreet:
+                // Subtle silent visual acknowledgment when cursor lands (zero spam!)
+                out.bones[2].angle += 0.045 * s * smoothBell * amp
+                if isDog {
+                    out.bones[3].angle += 0.095 * smoothBell * tempMul
+                    out.bones[4].angle -= 0.070 * smoothBell * tempMul
+                } else if isWhale {
+                    out.bones[3].angle += 0.115 * smoothBell * tempMul
+                } else if isRocky {
+                    out.bones[6].angle += 0.085 * smoothBell * tempMul
+                } else if isJoi {
+                    out.bones[3].angle += 0.032 * s * smoothBell * tempMul
+                }
+
+            case .scrollUp:
+                out.bones[1].dy -= 0.011 * smoothBell * amp
+                out.bones[2].dy -= 0.006 * smoothBell * amp
+                if isDog {
+                    out.bones[3].angle += 0.145 * smoothBell * tempMul
+                    out.bones[4].angle -= 0.145 * smoothBell * tempMul
+                } else if isWhale {
+                    out.bones[3].angle += 0.15 * smoothBell * tempMul
+                    out.bones[7].angle += 0.11 * smoothBell * tempMul
+                } else if isJoi {
+                    out.bones[3].angle += 0.06 * smoothBell * tempMul
+                    out.bones[4].angle -= 0.06 * smoothBell * tempMul
+                    out.bones[7].dx += 0.010 * smoothBell * tempMul
+                } else if isRocky {
+                    out.bones[6].angle += 0.14 * smoothBell * tempMul
+                }
+
+            case .scrollDown:
+                out.bones[1].dy += 0.010 * smoothBell * amp
+                out.bones[2].angle += 0.055 * s * smoothBell * amp
+                if isDog {
+                    out.bones[3].angle -= 0.11 * smoothBell * tempMul
+                    out.bones[4].angle += 0.11 * smoothBell * tempMul
+                    if ch == "golden" { out.bones[7].angle += sin(prog * .pi * 4.0) * 0.18 * smoothBell * tempMul }
+                } else if isWhale {
+                    out.bones[7].angle -= 0.18 * smoothBell * tempMul
+                } else if isJoi {
+                    out.bones[7].dx -= 0.010 * smoothBell * tempMul
+                } else if isRocky {
+                    out.bones[1].angle += 0.030 * smoothBell * tempMul
                 }
 
             case .startle:

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { DiagnosticCategorySchema, OASIS_PROTOCOL_VERSION, type OasisPaths, type ServerInfo } from '@agy-oasis/protocol';
@@ -135,7 +136,23 @@ export async function handleAuthenticatedRoute(
   }
 
   if (req.method === 'GET' && url.pathname === '/api/snapshot') {
-    sendJson(res, 200, ctx.buildSnapshot());
+    const body = JSON.stringify(ctx.buildSnapshot());
+    const etag = `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
+    const inm = typeof req.headers?.['if-none-match'] === 'string' ? req.headers['if-none-match'] : '';
+    const hdrs = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      ETag: etag,
+    };
+    if (inm && inm.split(',').some((tag) => tag.trim() === etag)) {
+      res.writeHead(304, hdrs);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { ...hdrs, 'Content-Length': String(Buffer.byteLength(body, 'utf8')) });
+    res.end(body);
     return;
   }
 

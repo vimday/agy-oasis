@@ -52,8 +52,9 @@ export const QUOTA_STYLES = `
   .oasis-quota-row { font-size: 11px; }
   .oasis-pace { font-size: 11px; padding: 6px 8px; column-gap: 4px; }
 }
-@container quota (max-width: 220px) {
-  .oasis-gauge { width: 62px; }
-  .oasis-quota-top strong { font-size: 16px; }
+@container quota (max-width: 255px) {
+  .oasis-instrument { flex-direction: column; align-items: stretch; gap: 10px; }
+  .oasis-gauge { width: 88px; margin-inline: auto; }
+  .oasis-quota-top strong { font-size: 18px; }
 }
 `;

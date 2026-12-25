@@ -97,9 +97,12 @@ export interface PetSpecimenVisualProps {
   size: number;
   artUri?: string;
   spriteSheet?: StudioPetSpriteSheet | null;
+  blinkArtUri?: string;
+  showBlink?: boolean;
   talkArtUri?: string;
   showTalk?: boolean;
   speech?: PetSpeechFrame;
+  dizzyActive?: boolean;
   prevArtUri?: string;
   morph?: 'none' | 'fade' | 'pop';
   morphKey?: number;
@@ -114,7 +117,7 @@ export interface PetSpecimenVisualProps {
 }
 
 export function PetSpecimenVisual({
-  id, mood, isDark, size, artUri, spriteSheet, talkArtUri, showTalk = false, speech, prevArtUri,
+  id, mood, isDark, size, artUri, spriteSheet, blinkArtUri, showBlink = false, talkArtUri, showTalk = false, speech, dizzyActive = false, prevArtUri,
   morph = 'none', morphKey = 0, phase = 0,
   rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
   activeTrick = 'none', tarsHumorPct = 75,
@@ -154,6 +157,7 @@ export function PetSpecimenVisual({
     const talking = Boolean(!rosterClean && speech?.active);
     const amp = talking ? speech!.amplitude : 0;
     const talkReady = Boolean(talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
+    const blinkReady = Boolean(!rosterClean && showBlink && !talkReady && blinkArtUri && morph === 'none' && !liveSheet);
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
         data-talk={talking ? '1' : '0'} data-atlas={liveSheet ? '1' : undefined}
@@ -170,8 +174,12 @@ export function PetSpecimenVisual({
             {artUri && (
               <img key="cur"
                 class={`oasis-pet-layer photo${morph !== 'none' ? ' morph-in' : ''}`}
-                style={talkReady ? { opacity: 0 } : undefined}
+                style={talkReady || blinkReady ? { opacity: 0 } : undefined}
                 src={artUri} alt="" width={size} height={size} draggable={false} />
+            )}
+            {!rosterClean && blinkArtUri && morph === 'none' && (
+              <img class="oasis-pet-layer photo blink" src={blinkArtUri} alt="" width={size} height={size} draggable={false}
+                style={{ opacity: blinkReady ? 1 : 0 }} />
             )}
             {!rosterClean && talkArtUri && morph === 'none' && (
               <img class="oasis-pet-layer photo talk" src={talkArtUri} alt="" width={size} height={size} draggable={false}
@@ -186,7 +194,7 @@ export function PetSpecimenVisual({
           </span>
         )}
         <img class="oasis-pet-layer front" src={layers.frontUri} alt="" width={size} height={size} draggable={false} />
-        {mood === 'error' && !rosterClean && id !== 'joi' && (
+        {(dizzyActive || (mood === 'error' && id !== 'joi')) && !rosterClean && (
           <span class="oasis-pet-dizzy-halo" aria-hidden="true"><span>✦</span><span>★</span></span>
         )}
         {treatActive && <span class="oasis-pet-treat" aria-hidden="true">{TREAT_GLYPHS[id]}</span>}

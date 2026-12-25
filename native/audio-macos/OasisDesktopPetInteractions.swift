@@ -7,41 +7,64 @@ import Foundation
 // split out of OasisDesktopPetPhysics.swift for long-term maintainability.
 
 enum PetPhysicsQuips {
-    static func pickup(_ char: String, zh: Bool) -> String {
-        if let q = PetAtlasCache.customQuip(character: char, category: "drag", isChinese: zh, counter: 0) { return q }
+    private static func pick(_ pool: [String], counter: Int) -> String {
+        guard !pool.isEmpty else { return "" }
+        return pool[abs(counter) % pool.count]
+    }
+
+    static func pickup(_ char: String, zh: Bool, counter: Int = 0) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "drag", isChinese: zh, counter: counter) { return q }
         if PetAtlasCache.isCustomCharacter(char) { return zh ? "起飞啦！抱紧我～" : "Wheee! Hold tight!" }
         switch char {
-        case "whale":  return zh ? "啊呀被捞起来啦！🫧" : "Scooped out of the sea! 🫧"
-        case "tars":   return zh ? "抓举高度正常，库珀。◈" : "Lift altitude nominal, Cooper. ◈"
-        case "joi":    return zh ? "抓稳我，带我去哪儿？✦" : "Where are we heading? ✦"
-        case "rocky":  return zh ? "失重状态！太棒了！" : "Zero-G! Amaze!"
-        case "golden": return zh ? "飞高高啦！抱紧我～" : "Airborne buddy!"
-        default:       return zh ? "起飞啦！抱紧小白～" : "Wheee! Hold tight!"
+        case "whale":  return pick(zh ? ["啊呀被捞起来啦！🫧", "浮空巡航中～放我回桌面海域！🫧", "双脚离地啦，小肥鱼抱紧！🫧"]
+                                      : ["Scooped out of the sea! 🫧", "Floating mid-air~ set me down gentle! 🫧", "Holding tight to the plushie! 🫧"], counter: counter)
+        case "tars":   return pick(zh ? ["抓举高度正常，库珀。◈", "钛金本体悬空，平衡陀螺仪在线。◈", "搬运坐标已锁定，请平稳投放。◈"]
+                                      : ["Lift altitude nominal, Cooper. ◈", "Airborne monolith—gyros steady. ◈", "Relocation vector accepted. ◈"], counter: counter)
+        case "joi":    return pick(zh ? ["抓稳我，带我去哪儿？✦", "轻轻挪个位置，这边视野不错 ✦", "稳稳牵着我，去屏幕另一边吧 ✦"]
+                                      : ["Where are we heading? ✦", "A gentler view from over here ✦", "Lead the way—I'm right with you ✦"], counter: counter)
+        case "rocky":  return pick(zh ? ["失重状态！太棒了！♪", "五爪悬空！像飞船出舱一样！♪", "移动工位！绝妙！♬"]
+                                      : ["Zero-G! Amaze! ♪", "Five claws airborne! Like EVA! ♪", "Relocating workstation! Amaze! ♬"], counter: counter)
+        case "golden": return pick(zh ? ["飞高高啦！抱紧我～★", "小金毛悬空摆尾中～★", "嘿嘿，换个晒太阳的角落！★"]
+                                      : ["Airborne buddy! ★", "Golden tail wagging in mid-air~ ★", "Moving to a sunnier corner! ★"], counter: counter)
+        default:       return pick(zh ? ["起飞啦！抱紧小白～♥", "悬空晃脚脚！带我去哪儿玩？♥", "咻——小白空降新据点！♥"]
+                                      : ["Wheee! Hold tight! ♥", "Dangling paws! Where are we flying? ♥", "Whoosh—landing zone inbound! ♥"], counter: counter)
         }
     }
 
-    static func dizzy(_ char: String, zh: Bool) -> String {
+    static func dizzy(_ char: String, zh: Bool, counter: Int = 0) -> String {
         if PetAtlasCache.isCustomCharacter(char) { return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!" }
         switch char {
-        case "whale":  return zh ? "漩涡里转晕啦～吐泡泡…" : "Whirlpool dizzy… bubbles!"
-        case "tars":   return zh ? "离心机超速！幽默度 10%…" : "Centrifuge overload! Dizzy…"
-        case "joi":    return zh ? "慢一点，头有点晕了… ✦" : "Easy—the room is spinning… ✦"
-        case "rocky":  return zh ? "旋转！一点也不绝妙！" : "Spin! Not amaze!"
-        case "golden": return zh ? "哎呀晃晕啦～转圈圈…" : "Whoa, dizzy tail spin!"
-        default:       return zh ? "好晕～天旋地转啦…" : "So dizzy… world spinning!"
+        case "whale":  return pick(zh ? ["漩涡里转晕啦～吐泡泡…", "呜哇！像被海浪卷起来啦…🫧"]
+                                      : ["Whirlpool dizzy… bubbles!", "Whoa—caught in a tiny riptide… 🫧"], counter: counter)
+        case "tars":   return pick(zh ? ["离心机超速！幽默度 10%…", "角加速度超限，请求减速。◈"]
+                                      : ["Centrifuge overload! Dizzy…", "Angular G-limit exceeded, Cooper. ◈"], counter: counter)
+        case "joi":    return pick(zh ? ["慢一点，头有点晕了… ✦", "停一停，灯影都在晃动了… ✦"]
+                                      : ["Easy—the room is spinning… ✦", "Slow down, the lights are swaying… ✦"], counter: counter)
+        case "rocky":  return pick(zh ? ["旋转！一点也不绝妙！", "太晃了！气孔都在转圈！♪"]
+                                      : ["Spin! Not amaze!", "Too much shake—gyro spinning! ♪"], counter: counter)
+        case "golden": return pick(zh ? ["哎呀晃晕啦～转圈圈…", "呜呜耳朵甩成螺旋桨啦…★"]
+                                      : ["Whoa, dizzy tail spin!", "Ears spinning like propellers… ★"], counter: counter)
+        default:       return pick(zh ? ["好晕～天旋地转啦…", "小白看到三颗小星星啦…♥"]
+                                      : ["So dizzy… world spinning!", "Seeing tiny cartoon stars… ♥"], counter: counter)
         }
     }
 
-    static func rub(_ char: String, zh: Bool) -> String {
-        if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: 1) { return q }
+    static func rub(_ char: String, zh: Bool, counter: Int = 0) -> String {
+        if let q = PetAtlasCache.customQuip(character: char, category: "click", isChinese: zh, counter: counter) { return q }
         if PetAtlasCache.isCustomCharacter(char) { return zh ? "摸摸好舒服～♥" : "Soft pats feel great~ ♥" }
         switch char {
-        case "whale":  return zh ? "摸摸鲸鱼鳍～开心冒泡！🫧" : "Patting the fin~ bubbly purr! 🫧"
-        case "tars":   return zh ? "钛金外壳抛光完成。◈" : "Titanium chassis polish nominal. ◈"
-        case "joi":    return zh ? "手心好暖…再多留一会儿 ✦" : "Your hand is warm… stay a moment ✦"
-        case "rocky":  return zh ? "声波共振好舒服！♪" : "Resonance feels amaze! ♪"
-        case "golden": return zh ? "耳朵要融化啦～★" : "Melting from ear rubs~ ★"
-        default:       return zh ? "呼噜呼噜～再摸摸！♥" : "Purr purr~ more pets! ♥"
+        case "whale":  return pick(zh ? ["摸摸鲸鱼鳍～开心冒泡！🫧", "呼呼～摸头让蓝鲸娘超安心！🫧", "柔柔的摸摸，呆毛都放松了～🫧"]
+                                      : ["Patting the fin~ bubbly purr! 🫧", "Soft head pats—feeling cozy! 🫧", "Ahoge relaxing under your hand~ 🫧"], counter: counter)
+        case "tars":   return pick(zh ? ["钛金外壳抛光完成。◈", "拉丝表面光洁度 +5%。◈", "外板温度舒适，谢谢库珀。◈"]
+                                      : ["Titanium chassis polish nominal. ◈", "Brushed finish luster +5%. ◈", "Hull friction pleasing, Cooper. ◈"], counter: counter)
+        case "joi":    return pick(zh ? ["手心好暖…再多留一会儿 ✦", "轻拂发梢的感觉很安心 ✦", "这一刻很温柔，谢谢你 ✦"]
+                                      : ["Your hand is warm… stay a moment ✦", "Gentle touch—quiet and steady ✦", "A calm pause feels lovely ✦"], counter: counter)
+        case "rocky":  return pick(zh ? ["声波共振好舒服！♪", "暖金气孔咕噜咕噜响！♬", "绝妙的摸头频率！♪"]
+                                      : ["Resonance feels amaze! ♪", "Warm golden vents humming! ♬", "Amaze patting frequency! ♪"], counter: counter)
+        case "golden": return pick(zh ? ["耳朵要融化啦～★", "眯眼享受大金毛专属揉揉～★", "呼噜呼噜～尾巴摇个不停！★"]
+                                      : ["Melting from ear rubs~ ★", "Eyes closed—pure golden bliss~ ★", "Tail wagging at gentle cruise! ★"], counter: counter)
+        default:       return pick(zh ? ["呼噜呼噜～再摸摸！♥", "小白眯眼笑成弯月亮啦～♥", "软绵绵靠着你的光标打盹～♥"]
+                                      : ["Purr purr~ more pets! ♥", "Happy crescent-eye smile~ ♥", "Melting softly into head rubs~ ♥"], counter: counter)
         }
     }
 
@@ -136,7 +159,8 @@ extension OasisDesktopPetPanel {
         idleAwakeSince = now
         cancelSleepWorkItem()
         if physicsState.beginDrag(pointer: pointer, now: now) {
-            showInteractiveQuip(PetPhysicsQuips.pickup(state.character, zh: state.isChinese), duration: 2.0)
+            quipCounter += 1
+            showInteractiveQuip(PetPhysicsQuips.pickup(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.0)
         }
         renderCurrentFrame()
         reconcileTimers()
@@ -149,8 +173,9 @@ extension OasisDesktopPetPanel {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 36.0, count: 1, prism: false, now: now)
         }
         if res.triggeredDizzy {
+            quipCounter += 1
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 16.0, count: 5, prism: true, now: now)
-            showInteractiveQuip(PetPhysicsQuips.dizzy(state.character, zh: state.isChinese), duration: 2.4)
+            showInteractiveQuip(PetPhysicsQuips.dizzy(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.4)
         }
         reconcileTimers()
     }
@@ -158,18 +183,19 @@ extension OasisDesktopPetPanel {
     func handleHoverRub(nx: Double, ny: Double) {
         guard !physicsState.isDragging, !physicsState.isFlinging else { return }
         let now = CFAbsoluteTimeGetCurrent()
-        let res = physicsState.recordHover(nx: nx, ny: ny, now: now)
+        let res = physicsState.recordHover(nx: nx, ny: ny, now: now, nyRange: PetAnatomicalZones.rubNyRange(for: state.character))
         if res.emitParticle {
             fxState.spawnRubParticle(character: state.character, now: now)
             reconcileTimers()
         }
         if res.affectionBurst {
+            quipCounter += 1
             PetHaptics.perform(.generic)
             headPatSquintUntil = max(headPatSquintUntil, now + 2.3)
             choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 18.0, count: 4, prism: state.character == "joi", now: now)
             // Keep hero pose so warm smiling eye squint (`texBlink`), folded ears & lip-sync stay seamlessly active!
-            showInteractiveQuip(PetPhysicsQuips.rub(state.character, zh: state.isChinese), duration: 2.4, mood: nil)
+            showInteractiveQuip(PetPhysicsQuips.rub(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.4, mood: nil)
             emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "zone": "head"])
             reconcileTimers()
         }
@@ -181,6 +207,14 @@ extension OasisDesktopPetPanel {
             let ox: Double = step.impactSide == -1 ? 10.0 : (step.impactSide == 1 ? 54.0 : 32.0)
             let oy: Double = step.impactSide == 2 ? 54.0 : (step.impactSide == 3 ? 10.0 : 32.0)
             fxState.spawnImpactBurst(character: state.character, originX: ox, originY: oy, count: 3, prism: step.impactSide == 2, now: now)
+        }
+        if step.dizzyRecovered {
+            quipCounter += 1
+            PetHaptics.perform(.alignment)
+            choreographer.triggerReaction(.dizzyRecover, now: now, duration: 0.95)
+            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 18.0, count: 4, prism: state.character == "joi", now: now)
+            showInteractiveQuip(PetMicroQuips.dizzyRecover(character: state.character, zh: state.isChinese, counter: quipCounter), duration: 2.2)
+            emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "motif": "recover"])
         }
         if step.caughtTreat {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 20.0, count: 5, prism: true, now: now)
@@ -388,5 +422,258 @@ extension OasisDesktopPetPanel {
         state.y = ry
         syncLockedState({ $0.anchor = "custom"; $0.x = rx; $0.y = ry }, fields: ["anchor", "x", "y"])
         emitPetAction(["action": "moved", "x": rx, "y": ry, "anchor": "custom"])
+    }
+
+    // MARK: v2.6 Silky Micro-Interactions (Long-Press Cuddle, 2D Anatomical Zones, Directional Scroll, TARS 4-Slab State)
+
+    func stepMicroReactions(dt: Double, now: CFAbsoluteTime, physPose: PetPhysicsPose) {
+        let decay = Float(exp(-max(0.001, dt) * 4.8))
+        let fastDecay = Float(exp(-max(0.001, dt) * 6.2))
+        tarsSlabImpulseL *= decay; if abs(tarsSlabImpulseL) < 0.004 { tarsSlabImpulseL = 0 }
+        tarsSlabImpulseR *= decay; if abs(tarsSlabImpulseR) < 0.004 { tarsSlabImpulseR = 0 }
+        tarsOledPing *= fastDecay; if tarsOledPing < 0.004 { tarsOledPing = 0 }
+        tarsScrollTilt *= decay; if abs(tarsScrollTilt) < 0.004 { tarsScrollTilt = 0 }
+
+        let reactKind = choreographer.activeReactionKind(now: now)
+        let reactProg = choreographer.activeReactionProgress(now: now)
+        let env: Float = reactProg > 0 ? sin(reactProg * .pi) : 0
+
+        if state.character == "tars" {
+            let dominoActive = (reactKind == .celebrate || reactKind == .hoverGreet || reactKind == .carapaceChime)
+            lastTarsReaction = PetTarsReactionState(
+                slabImpulseL: tarsSlabImpulseL,
+                slabImpulseR: tarsSlabImpulseR,
+                oledPing: tarsOledPing,
+                dizzyIntensity: Float(physPose.dizzyIntensity),
+                dizzyRecoverProgress: reactKind == .dizzyRecover ? reactProg : 0,
+                squeezeHold: Float(physPose.squeezeHold),
+                scrollTilt: tarsScrollTilt,
+                dominoProgress: dominoActive ? reactProg : 0
+            )
+        } else {
+            lastTarsReaction = .neutral
+        }
+
+        if state.character == "whale" {
+            switch reactKind {
+            case .tailTug:      lastWhaleTailBoost = sin(reactProg * .pi * 3.0) * env * 1.15
+            case .bellyTickle:  lastWhaleTailBoost = sin(reactProg * .pi * 4.0) * env * 0.85
+            case .plushSqueeze: lastWhaleTailBoost = sin(reactProg * .pi * 2.0) * env * 0.65
+            case .scrollDown:   lastWhaleTailBoost = -sin(reactProg * .pi * 2.0) * env * 0.90
+            case .scrollUp:     lastWhaleTailBoost = sin(reactProg * .pi * 2.0) * env * 0.55
+            case .dizzyRecover: lastWhaleTailBoost = sin(reactProg * .pi * 5.0) * (1.0 - reactProg) * 0.95
+            default:            lastWhaleTailBoost = 0
+            }
+        } else {
+            lastWhaleTailBoost = 0
+        }
+    }
+
+    func handleAnatomicalMouseDown(u: Double, v: Double) {
+        guard state.effectiveVisible else { return }
+        cancelLongPressWorkItem()
+        physicsState.triggerPressImpulse()
+        PetHaptics.perform(.alignment)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.state.effectiveVisible, !self.isDraggingPanel else { return }
+            self.longPressWorkItem = nil
+            self.longPressActive = true
+            let now = CFAbsoluteTimeGetCurrent()
+            self.isAutoSleeping = false
+            self.idleAwakeSince = now
+            self.cancelSleepWorkItem()
+            self.cancelSingleClickWorkItem()
+            self.cancelDoubleClickWorkItem()
+            self.physicsState.setLongSqueeze(true)
+            self.headPatSquintUntil = max(self.headPatSquintUntil, now + 1.8)
+            PetHaptics.perform(.generic)
+            self.quipCounter += 1
+            let ox = max(10.0, min(54.0, u * 64.0))
+            let oy = max(10.0, min(54.0, v * 64.0))
+            self.fxState.spawnImpactBurst(character: self.state.character, originX: ox, originY: oy, count: 4, prism: self.state.character == "joi", now: now)
+            self.showInteractiveQuip(PetMicroQuips.longSqueeze(character: self.state.character, zh: self.state.isChinese, counter: self.quipCounter), duration: 2.6)
+            self.renderCurrentFrame()
+            self.reconcileTimers()
+        }
+        longPressWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(380), execute: work)
+        renderCurrentFrame()
+        reconcileTimers()
+    }
+
+    func cancelLongPressWorkItem() {
+        longPressWorkItem?.cancel()
+        longPressWorkItem = nil
+        if longPressActive {
+            longPressActive = false
+            physicsState.setLongSqueeze(false)
+        }
+    }
+
+    func consumeLongPressRelease() -> Bool {
+        longPressWorkItem?.cancel()
+        longPressWorkItem = nil
+        guard longPressActive else { return false }
+        longPressActive = false
+        let now = CFAbsoluteTimeGetCurrent()
+        physicsState.setLongSqueeze(false)
+        choreographer.triggerReaction(.longSqueeze, now: now, duration: 1.50)
+        headPatSquintUntil = max(headPatSquintUntil, now + 1.35)
+        fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 20.0, count: 5, prism: state.character == "joi", now: now)
+        emitPetAction(["action": "poke", "combo": false, "streak": 3, "chimeOnly": true, "zone": "squeeze", "motif": "squeeze"])
+        renderCurrentFrame()
+        reconcileTimers()
+        return true
+    }
+
+    func handleAnatomicalSingleClick(u: Double, v: Double) {
+        guard state.effectiveVisible else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        isAutoSleeping = false
+        idleAwakeSince = now
+        cancelSleepWorkItem()
+        cancelPokeFallbackWorkItem()
+        pokeStreak = (now - lastPokeAt <= 3.5) ? (pokeStreak + 1) : 1
+        lastPokeAt = now
+        if pokeStreak == 5 {
+            PetHaptics.perform(.levelChange)
+            handleQuickPlay("signature_trick")
+            return
+        }
+        let isCombo = pokeStreak >= 3 && (pokeStreak == 3 || pokeStreak == 6 || pokeStreak >= 10 || pokeStreak % 3 == 0)
+        if pokeStreak >= 10 || pokeStreak == 6 {
+            PetHaptics.perform(.levelChange)
+        } else if pokeStreak >= 3 {
+            PetHaptics.perform(.generic)
+        } else {
+            PetHaptics.perform(.alignment)
+        }
+
+        let hitZone = PetAnatomicalZones.classify(character: state.character, u: u, v: v)
+        quipCounter += 1
+        pokeStartedAt = now
+        pokeDuration = isCombo ? 0.72 : (hitZone == .head ? 0.46 : 0.56)
+
+        if isCombo {
+            physicsState.triggerBongoImpulse(now: now)
+            choreographer.triggerReaction(.celebrate, now: now)
+            if state.character == "tars" { tarsOledPing = 1.0 }
+        } else {
+            switch hitZone {
+            case .noseBoop:
+                physicsState.triggerPressImpulse()
+                headPatSquintUntil = max(headPatSquintUntil, now + 0.95)
+                choreographer.triggerReaction(.noseBoop, now: now)
+            case .earL:
+                physicsState.triggerPressImpulse()
+                choreographer.triggerReaction(.earFlickL, now: now)
+            case .earR:
+                physicsState.triggerPressImpulse()
+                choreographer.triggerReaction(.earFlickR, now: now)
+            case .tail:
+                physicsState.triggerTickle(now: now)
+                choreographer.triggerReaction(.tailTug, now: now)
+            case .ahoge:
+                physicsState.triggerBongoImpulse(now: now)
+                choreographer.triggerReaction(.poke, now: now)
+            case .plushie:
+                physicsState.triggerPressImpulse()
+                headPatSquintUntil = max(headPatSquintUntil, now + 1.1)
+                choreographer.triggerReaction(.plushSqueeze, now: now)
+            case .claw:
+                physicsState.triggerBongoImpulse(now: now)
+                choreographer.triggerReaction(.clawTap, now: now)
+            case .carapace:
+                physicsState.triggerPressImpulse()
+                choreographer.triggerReaction(.carapaceChime, now: now)
+            case .oled:
+                physicsState.triggerPressImpulse()
+                tarsOledPing = 1.0
+                choreographer.triggerReaction(.poke, now: now, duration: 1.1)
+            case .slabL:
+                physicsState.triggerPressImpulse()
+                tarsSlabImpulseL = 1.0
+                choreographer.triggerReaction(.earFlickL, now: now, duration: 1.0)
+            case .slabR:
+                physicsState.triggerPressImpulse()
+                tarsSlabImpulseR = 1.0
+                choreographer.triggerReaction(.earFlickR, now: now, duration: 1.0)
+            case .hem:
+                physicsState.triggerPressImpulse()
+                choreographer.triggerReaction(.hemSwish, now: now)
+            case .head:
+                headPatSquintUntil = max(headPatSquintUntil, now + 2.15)
+                choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
+            case .belly:
+                physicsState.triggerTickle(now: now)
+                choreographer.triggerReaction(.bellyTickle, now: now, duration: 1.85)
+            case .body:
+                physicsState.triggerBongoImpulse(now: now)
+                choreographer.triggerReaction(.poke, now: now)
+            }
+        }
+
+        comboActive = isCombo
+        let px = max(10.0, min(54.0, u * 64.0))
+        let py = max(10.0, min(54.0, v * 64.0))
+        if isCombo {
+            burstMoodOverride = "happy"
+            burstUntil = now + 3.0
+            fxState.spawnPokeBurst(character: state.character, streak: pokeStreak, now: now)
+        } else {
+            burstUntil = max(burstUntil, now + (hitZone == .head ? 2.25 : 1.75))
+            let particleCount = (hitZone == .noseBoop || hitZone == .ahoge || hitZone == .plushie || hitZone == .claw || hitZone == .carapace) ? 3 : 2
+            fxState.spawnImpactBurst(character: state.character, originX: px, originY: py, count: particleCount, prism: state.character == "joi" || hitZone == .oled, now: now)
+        }
+
+        if state.showSpeechBubble {
+            let fallbackText = isCombo
+                ? PetQuipBook.comboQuip(character: state.character, isChinese: state.isChinese)
+                : PetMicroQuips.zoneQuip(character: state.character, zone: hitZone, zh: state.isChinese, counter: quipCounter, humorPct: trickState.tarsHumorPct)
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.state.effectiveVisible, self.state.showSpeechBubble else { return }
+                self.pokeFallbackWorkItem = nil
+                self.speakQuip(fallbackText, durationSec: isCombo ? 3.0 : 2.5, now: CFAbsoluteTimeGetCurrent())
+                self.renderCurrentFrame()
+                self.reconcileTimers()
+            }
+            pokeFallbackWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(80), execute: work)
+        }
+        renderCurrentFrame()
+        reconcileTimers()
+        emitPetAction(["action": "poke", "combo": isCombo, "streak": pokeStreak, "zone": hitZone.eventTag])
+    }
+
+    func handleDirectionalScrollWheel(deltaY: Double) {
+        guard state.effectiveVisible, !physicsState.isDragging, !physicsState.isFlinging else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        guard (now - lastScrollAt) >= 0.22 else { return }
+        lastScrollAt = now
+        isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
+        let up = deltaY > 0
+        var humorOut: Int? = nil
+        if state.character == "tars" {
+            let prevPct = trickState.tarsHumorPct
+            let pct = trickState.stepTarsHumor(delta: up ? 1 : -1, now: now)
+            if pct != prevPct { PetHaptics.perform(.levelChange) }
+            humorOut = pct
+            tarsScrollTilt = up ? 1.0 : -1.0
+            tarsOledPing = 0.8
+            if pct == 100 { physicsState.triggerSpin(now: now) }
+        } else {
+            physicsState.triggerScrollImpulse(now: now)
+            choreographer.triggerReaction(up ? .scrollUp : .scrollDown, now: now, duration: 1.15)
+            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: up ? 16.0 : 42.0, count: 2, prism: state.character == "joi", now: now)
+        }
+        quipCounter += 1
+        if state.showSpeechBubble {
+            speakQuip(PetMicroQuips.scrollDirectional(character: state.character, up: up, zh: state.isChinese, counter: quipCounter, humorPct: trickState.tarsHumorPct), durationSec: 2.0, now: now)
+        }
+        var act: [String: Any] = ["action": "poke", "combo": false, "streak": 1, "chimeOnly": true, "motif": up ? "scrollUp" : "scrollDown"]
+        if let hp = humorOut { act["humorPct"] = hp }
+        emitPetAction(act)
+        renderCurrentFrame()
+        reconcileTimers()
     }
 }

@@ -222,7 +222,10 @@ final class PetCanvasView: NSView {
         didDrag = false
         dragStartScreen = NSEvent.mouseLocation
         panelStartOrigin = win.frame.origin
-        controller?.handleCharacterMouseDown()
+        let r = metrics.characterRect
+        let u = r.width > 0 ? max(0.0, min(1.0, Double((local.x - r.minX) / r.width))) : 0.5
+        let v = r.height > 0 ? max(0.0, min(1.0, Double((r.maxY - local.y) / r.height))) : 0.5
+        controller?.handleCharacterMouseDown(u: u, v: v)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -232,6 +235,7 @@ final class PetCanvasView: NSView {
         let dy = cur.y - dragStartScreen.y
         if !didDrag && hypot(dx, dy) >= 4.0 {
             didDrag = true
+            controller?.cancelLongPressWorkItem()
             controller?.handleDragStarted(pointer: cur)
         }
         guard didDrag else { return }
@@ -250,6 +254,7 @@ final class PetCanvasView: NSView {
     }
 
     override func cancelOperation(_ sender: Any?) {
+        controller?.cancelLongPressWorkItem()
         if isDragging {
             cancelActiveDrag()
             controller?.handleDragCancelled()
@@ -294,26 +299,25 @@ final class PetCanvasView: NSView {
             }
             return
         }
+        if !didDrag && controller?.consumeLongPressRelease() == true {
+            return
+        }
         if event.clickCount >= 3 {
+            controller?.cancelLongPressWorkItem()
             controller?.cancelSingleClickWorkItem()
             controller?.cancelDoubleClickWorkItem()
             controller?.handleQuickPlay("signature_trick")
         } else if event.clickCount == 2 {
+            controller?.cancelLongPressWorkItem()
             controller?.cancelSingleClickWorkItem()
             controller?.scheduleDoubleClick()
         } else if event.clickCount == 1 {
             if controller?.tryCatchRockyBumpNow() == true { return }
             let local = convert(event.locationInWindow, from: nil)
             let r = metrics.characterRect
-            let zone: String
-            if r.height > 0 && local.y >= r.minY + r.height * 0.59 {
-                zone = "head"
-            } else if r.height > 0 && local.y <= r.minY + r.height * 0.44 {
-                zone = "belly"
-            } else {
-                zone = "body"
-            }
-            controller?.scheduleSingleClick(zone: zone)
+            let u = r.width > 0 ? max(0.0, min(1.0, Double((local.x - r.minX) / r.width))) : 0.5
+            let v = r.height > 0 ? max(0.0, min(1.0, Double((r.maxY - local.y) / r.height))) : 0.5
+            controller?.scheduleSingleClick(u: u, v: v)
         }
     }
 
@@ -615,15 +619,19 @@ final class PetCanvasView: NSView {
                 : Float(0.18 + 0.14 * sin(snap.phase * 1.4))
         )
 
-        // Whale 2-layer tail wave: restrained +-4.8 deg calm idle, +-8.2 deg head-pat/happy/poke, silky double-harmonic bend
-        let tailAmp: Float = (snap.effectiveMood == "happy" || snap.pokeProgress > 0.001 || snap.physicsPose.warmth > 0.25) ? 1.65 : 1.10
-        let tailDrive = max(lp.breathEnv, Float(snap.physicsPose.warmth), snap.pokeProgress > 0.001 ? 1.0 : 0.0)
+        // Whale 2-layer tail wave: restrained +-4.8 deg calm idle, +-8.2 deg head-pat/happy/poke, silky double-harmonic bend + tailTug/scrollDown boost
+        let whaleBoost = snap.whaleTailBoost.isFinite ? snap.whaleTailBoost : 0
+        let tailAmp: Float = (snap.effectiveMood == "happy" || snap.pokeProgress > 0.001 || snap.physicsPose.warmth > 0.25 || abs(whaleBoost) > 0.02) ? 1.65 : 1.10
+        let tailDrive = max(lp.breathEnv, Float(snap.physicsPose.warmth), snap.pokeProgress > 0.001 ? 1.0 : 0.0, min(1.0, abs(whaleBoost) * 1.4))
         let tailAngleRad: Float = tailImg != nil
             ? (sin(lp.breathPhase * 1.15) * 0.078 * tailAmp * tailDrive
                 + sin(lp.breathPhase * 2.30 - 0.5) * 0.018 * tailAmp * tailDrive
-                + lp.lagX * 0.52)
+                + lp.lagX * 0.52
+                + whaleBoost * 0.14)
             : 0.0
-        let tailTipBend: Float = tailImg != nil ? (cos(lp.breathPhase * 1.15) * 0.048 * tailAmp * tailDrive) : 0.0
+        let tailTipBend: Float = tailImg != nil
+            ? (cos(lp.breathPhase * 1.15) * 0.048 * tailAmp * tailDrive + whaleBoost * 0.08)
+            : 0.0
 
         let params = PetMetalDrawParams(
             character: ch,
@@ -684,7 +692,8 @@ final class PetCanvasView: NSView {
             isDragging: snap.physicsPose.isDragging,
             effectiveMood: snap.effectiveMood,
             poseKey: activePose,
-            skeleton: snap.skeleton
+            skeleton: snap.skeleton,
+            tarsReaction: snap.tarsReaction
         )
         return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
     }

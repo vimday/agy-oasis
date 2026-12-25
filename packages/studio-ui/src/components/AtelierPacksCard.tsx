@@ -22,14 +22,16 @@ export function AtelierPacksCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
     setReloading(true);
     try {
       const res = await studioApi.callRpc<{ count: number }>('packs.reload', {});
+      if (!mountedRef.current) return;
       if (!res.ok) throw new Error(res.error?.message ?? t('oasis.atelier.packReloadFailed'));
       const fresh = await studioApi.getSnapshot().catch(() => null);
+      if (!mountedRef.current) return;
       if (fresh) onLocalPatch({ packs: fresh.packs });
       onStatus(t('oasis.atelier.packsReloaded', 'Reloaded {n} pack(s)', { n: res.data?.count ?? fresh?.packs.length ?? snapshot.packs.length }));
     } catch (err) {
-      onStatus(err instanceof Error ? err.message : t('oasis.atelier.packReloadFailed', 'Pack reload failed'));
+      if (mountedRef.current) onStatus(err instanceof Error ? err.message : t('oasis.atelier.packReloadFailed', 'Pack reload failed'));
     } finally {
-      setReloading(false);
+      if (mountedRef.current) setReloading(false);
     }
   };
 

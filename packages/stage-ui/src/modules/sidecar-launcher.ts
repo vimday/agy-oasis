@@ -4,8 +4,22 @@ const SIDECAR_URL = 'sidecar://agy-oasis/oasis/';
 const DEFAULT_WAIT_MS = 220;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+async function waitForMatch<T>(find: () => T | null, maxWaitMs: number): Promise<T | null> {
+  const first = find();
+  if (first) return first;
+  const step = Math.max(20, Math.min(60, Math.floor(maxWaitMs / 4)));
+  const deadline = Date.now() + Math.max(step, maxWaitMs);
+  while (Date.now() < deadline) {
+    await sleep(step);
+    const hit = find();
+    if (hit) return hit;
+  }
+  return find();
+}
+
 function findOasisTabButton(doc: Document): HTMLElement | null {
-  return doc.querySelector('button[data-tab-id][title="Oasis"]') as HTMLElement | null;
+  return (doc.querySelector('button[data-tab-id][title="Oasis"]')
+    ?? doc.querySelector('button[data-tab-id*="agy-oasis"]')) as HTMLElement | null;
 }
 
 function findPluginsSubmenuOasis(doc: Document): HTMLElement | null {
@@ -85,11 +99,8 @@ async function openAntigravitySidecarPaneImpl(
 
   // 2. Native aux-sidebar flow: toggle -> Oasis tab -> Plugins card submenu -> "+" new-tab menu
   if (toggleBtn) {
-    if (!isExpanded) {
-      toggleBtn.click();
-      await sleep(waitMs);
-    }
-    const revealedTab = findOasisTabButton(doc);
+    if (!isExpanded) toggleBtn.click();
+    const revealedTab = await waitForMatch(() => findOasisTabButton(doc), waitMs * 3);
     if (revealedTab) {
       revealedTab.click();
       return { ok: true, method: 'aux-toggle-tab' };
@@ -97,8 +108,7 @@ async function openAntigravitySidecarPaneImpl(
     const pluginsCard = doc.querySelector('[data-testid="new-tab-card-extensions"]') as HTMLElement | null;
     if (pluginsCard) {
       pluginsCard.click();
-      await sleep(waitMs);
-      const pluginItem = findPluginsSubmenuOasis(doc);
+      const pluginItem = await waitForMatch(() => findPluginsSubmenuOasis(doc), waitMs * 3);
       if (pluginItem) {
         pluginItem.click();
         return { ok: true, method: 'plugins-card-submenu' };
@@ -107,8 +117,7 @@ async function openAntigravitySidecarPaneImpl(
     const newTabBtn = doc.querySelector('[data-testid="side-panel-new-tab-button"]') as HTMLElement | null;
     if (newTabBtn) {
       newTabBtn.click();
-      await sleep(waitMs);
-      const menuItem = findNewTabOasisItem(doc);
+      const menuItem = await waitForMatch(() => findNewTabOasisItem(doc), waitMs * 3);
       if (menuItem) {
         menuItem.click();
         return { ok: true, method: 'new-tab-menu' };

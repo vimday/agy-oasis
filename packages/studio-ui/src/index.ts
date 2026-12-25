@@ -167,14 +167,16 @@ export function renderStudioShellHtml(options: {
     html,body{margin:0;padding:0;min-height:100%;background:var(--background,#14161b);color:var(--foreground,#e5e8f0);font:12.5px/1.45 var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);}
     html[data-oasis-scheme="light"],html[data-oasis-scheme="light"] body{background:var(--background,#f8f9fb);color:var(--foreground,#111827);}
     @media (prefers-color-scheme:light){html:not([data-oasis-scheme="dark"]),html:not([data-oasis-scheme="dark"]) body{background:var(--background,#f8f9fb);color:var(--foreground,#111827);}}
-    .oasis-boot{display:flex;flex-direction:column;gap:10px;padding:20px 18px;}
-    .oasis-boot-brand{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;letter-spacing:-.02em;}
-    .oasis-boot-bar{height:8px;border-radius:4px;max-width:220px;background:linear-gradient(90deg,var(--secondary,rgba(128,128,128,.12)) 25%,var(--tertiary,rgba(128,128,128,.24)) 50%,var(--secondary,rgba(128,128,128,.12)) 75%);background-size:220% 100%;animation:oasis-boot-shimmer 1.35s ease-in-out infinite;}
+    .oasis-boot{display:flex;flex-direction:column;gap:14px;padding:14px 12px;max-width:680px;}
+    .oasis-boot-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--border,rgba(128,128,128,.16));}
+    .oasis-boot-brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:-.025em;}
+    .oasis-boot-card{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--border,rgba(128,128,128,.16));background:var(--card,rgba(128,128,128,.05));}
+    .oasis-boot-bar{height:9px;border-radius:5px;max-width:240px;background:linear-gradient(90deg,var(--secondary,rgba(128,128,128,.11)) 25%,var(--tertiary,rgba(128,128,128,.22)) 50%,var(--secondary,rgba(128,128,128,.11)) 75%);background-size:220% 100%;animation:oasis-boot-shimmer 1.35s ease-in-out infinite;}
     @keyframes oasis-boot-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
     @media (prefers-reduced-motion:reduce){.oasis-boot-bar{animation:none;background:var(--secondary,rgba(128,128,128,.16));}}
-    .oasis-boot-msg{font-size:12px;opacity:.68;}
-    .oasis-boot-msg[data-error="true"]{opacity:1;color:var(--error,#f07178);}
-    .oasis-boot-btn{display:none;align-self:flex-start;padding:5px 12px;border-radius:7px;border:1px solid var(--border,rgba(128,128,128,.3));background:transparent;color:inherit;cursor:pointer;font-size:12px;font-weight:500;}
+    .oasis-boot-msg{font-size:12px;opacity:.72;}
+    .oasis-boot-msg[data-error="true"]{opacity:1;color:var(--error,#f07178);padding:8px 11px;border-radius:9px;border:1px solid rgba(240,113,120,.32);background:rgba(240,113,120,.08);}
+    .oasis-boot-btn{display:none;align-self:flex-start;padding:6px 13px;border-radius:8px;border:1px solid var(--border,rgba(128,128,128,.3));background:transparent;color:inherit;cursor:pointer;font-size:12px;font-weight:500;}
     .oasis-boot-btn:hover{background:var(--secondary,rgba(128,128,128,.14));}
     .oasis-boot-btn:focus-visible{outline:2px solid var(--primary,#7aa2f7);outline-offset:2px;}
   </style>
@@ -182,11 +184,15 @@ export function renderStudioShellHtml(options: {
 <body>
   <div id="root">
     <div class="oasis-boot">
-      <div class="oasis-boot-brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="var(--primary,#7aa2f7)" stroke-width="1.8"/><path d="M7.5 13.5c2.2 1.6 6.8 1.6 9-1.5" stroke="var(--primary,#7aa2f7)" stroke-width="1.8" stroke-linecap="round"/></svg><span>Oasis</span></div>
-      <div class="oasis-boot-bar"></div>
-      <div class="oasis-boot-bar" style="max-width:140px;opacity:.6"></div>
-      <div id="oasis-boot-msg" class="oasis-boot-msg">${copy.connecting}</div>
-      <button id="oasis-boot-retry" class="oasis-boot-btn" type="button">${copy.retry}</button>
+      <div class="oasis-boot-head">
+        <div class="oasis-boot-brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="var(--primary,#7aa2f7)" stroke-width="1.8"/><path d="M7.5 13.5c2.2 1.6 6.8 1.6 9-1.5" stroke="var(--primary,#7aa2f7)" stroke-width="1.8" stroke-linecap="round"/></svg><span>Oasis</span></div>
+      </div>
+      <div class="oasis-boot-card">
+        <div class="oasis-boot-bar"></div>
+        <div class="oasis-boot-bar" style="max-width:150px;opacity:.6"></div>
+        <div id="oasis-boot-msg" class="oasis-boot-msg">${copy.connecting}</div>
+        <button id="oasis-boot-retry" class="oasis-boot-btn" type="button">${copy.retry}</button>
+      </div>
     </div>
   </div>
   ${scriptTag}

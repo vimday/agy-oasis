@@ -251,36 +251,39 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-custom-css summary { font-weight: 500; }
 .oasis-custom-css[open] summary { margin-bottom: 12px; }
 .oasis-custom-css textarea { min-height: 180px; }
-.oasis-market { gap: 12px; }
-.oasis-market-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }
+.oasis-market { gap: 10px; }
+.oasis-market-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr)); }
 .oasis-market-tile {
-  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 13px 15px;
-  border-radius: 11px; border: 1px solid transparent;
-  background: color-mix(in srgb, var(--oasis-fg) 3.2%, transparent); color: inherit; font: inherit;
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--oasis-b1) 80%, transparent);
+  background: color-mix(in srgb, var(--oasis-fg) 2.5%, transparent); color: inherit; font: inherit;
   cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
-  transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), transform 140ms var(--oasis-ease);
+  transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), transform 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
 }
-.oasis-market-tile:hover { background: color-mix(in srgb, var(--oasis-fg) 6%, transparent); transform: translateY(-1px); }
+.oasis-market-tile:hover { background: color-mix(in srgb, var(--oasis-fg) 5.5%, transparent); border-color: var(--oasis-b2); transform: translateY(-1px); }
 .oasis-market-tile[data-pin="1"] {
-  border-color: color-mix(in srgb, var(--oasis-accent) 28%, transparent);
-  background: color-mix(in srgb, var(--oasis-accent) 6.5%, transparent);
+  border-color: color-mix(in srgb, var(--oasis-accent) 40%, var(--oasis-b1));
+  background: color-mix(in srgb, var(--oasis-accent) 7.5%, transparent);
+  box-shadow: inset 2.5px 0 0 var(--oasis-accent);
 }
 .oasis-market-top, .oasis-market-bot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
 .oasis-market-name {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 12px; font-weight: 500; color: var(--oasis-fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11.5px; font-weight: 500; color: var(--oasis-fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .oasis-market-pin {
-  width: 11px; height: 11px; color: var(--oasis-accent); opacity: .88; flex-shrink: 0;
+  width: 11px; height: 11px; color: var(--oasis-accent); opacity: .92; flex-shrink: 0;
 }
-.oasis-market-code { font-size: 11px; color: var(--oasis-fg3); font-family: var(--oasis-mono); letter-spacing: .01em; margin-left: auto; flex-shrink: 0; white-space: nowrap; }
-.oasis-market-price { font-size: 16px; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; flex-shrink: 0; }
+.oasis-market-code { font-size: 10.5px; color: var(--oasis-fg3); font-family: var(--oasis-mono); letter-spacing: .01em; margin-left: auto; flex-shrink: 0; white-space: nowrap; }
+.oasis-market-price { font-size: 14.5px; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; flex-shrink: 0; }
 .oasis-market-chg {
-  font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; padding: 1.5px 7.5px; border-radius: 999px;
   border: 0; white-space: nowrap; flex-shrink: 0;
 }
 .oasis-market-chg[data-dir="up"] { color: var(--oasis-ok); background: color-mix(in srgb, var(--oasis-ok) 13%, transparent); }
 .oasis-market-chg[data-dir="dn"] { color: var(--oasis-err); background: color-mix(in srgb, var(--oasis-err) 13%, transparent); }
+.oasis-market-grid[data-cn="1"] .oasis-market-chg[data-dir="up"] { color: var(--oasis-err); background: color-mix(in srgb, var(--oasis-err) 13%, transparent); }
+.oasis-market-grid[data-cn="1"] .oasis-market-chg[data-dir="dn"] { color: var(--oasis-ok); background: color-mix(in srgb, var(--oasis-ok) 13%, transparent); }
 .oasis-market-chg[data-dir="flat"] { color: var(--oasis-fg3); background: color-mix(in srgb, var(--oasis-fg) 6%, transparent); }
 .oasis-market-edit { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--oasis-b1); }
 .oasis-market-chips { display: flex; flex-wrap: wrap; gap: 6px; }

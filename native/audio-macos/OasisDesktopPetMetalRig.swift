@@ -422,6 +422,9 @@ enum PetTarsArticulator {
         let gazeYaw = params.gazeX * 0.14
         let gazePitch = params.gazeY * 0.065
         let halfThick: Float = 0.022
+        let tr = params.tarsReaction
+        let dizzy = tr.dizzyIntensity
+        let sqHold = tr.squeezeHold
 
         var items: [(zOrder: Float, uniform: PetTarsSlabUniforms)] = []
         items.reserveCapacity(4)
@@ -439,6 +442,58 @@ enum PetTarsArticulator {
             var dy: Float = 0.0
             var dz: Float = isInner ? 0.016 : -0.008
             var pivotY: Float = 0.49
+            var effOledState = params.oledState
+            var effCuePulse = params.oledCuePulse
+
+            if tr.oledPing > 0.02 {
+                effCuePulse = max(effCuePulse, 0.72 + 0.28 * sin(params.timeSec * 14.0))
+                if isInner { dz += 0.012 * tr.oledPing; pitchX -= 0.04 * tr.oledPing }
+            }
+            if i == 0 && tr.slabImpulseL > 0.01 {
+                pitchX += 0.18 * tr.slabImpulseL
+                yawY -= 0.14 * tr.slabImpulseL
+                dz += 0.020 * tr.slabImpulseL
+            }
+            if i == 3 && tr.slabImpulseR > 0.01 {
+                pitchX += 0.18 * tr.slabImpulseR
+                yawY += 0.14 * tr.slabImpulseR
+                dz += 0.020 * tr.slabImpulseR
+            }
+            if sqHold > 0.02 {
+                if !isInner {
+                    dx -= sideSign * 0.012 * sqHold
+                    yawY -= sideSign * 0.085 * sqHold
+                } else {
+                    dy += 0.006 * sqHold
+                    effCuePulse = max(effCuePulse, 0.85 * sqHold)
+                }
+            }
+            if abs(tr.scrollTilt) > 0.01 {
+                if !isInner {
+                    pitchX += tr.scrollTilt * sideSign * 0.11
+                    dy -= tr.scrollTilt * 0.008
+                } else {
+                    effCuePulse = max(effCuePulse, 0.78)
+                }
+            }
+            if tr.dominoProgress > 0.005 && tr.dominoProgress < 0.995 {
+                let dPhase = tr.dominoProgress * 1.6 - Float(i) * 0.18
+                if dPhase > 0 && dPhase < 1 {
+                    let w = sin(dPhase * .pi)
+                    dy -= 0.016 * w
+                    pitchX += 0.09 * w
+                }
+            }
+            if dizzy > 0.02 {
+                let jitter = sin(params.timeSec * 11.5 + Float(i) * 1.1) * dizzy
+                rollZ += jitter * 0.065
+                pitchX += cos(params.timeSec * 9.5 + Float(i)) * 0.07 * dizzy
+                effOledState = 2.0
+            } else if tr.dizzyRecoverProgress > 0.01 && tr.dizzyRecoverProgress < 0.99 {
+                let sweep = sin(tr.dizzyRecoverProgress * .pi)
+                if !isInner { rollZ += sideSign * 0.06 * sweep; dy -= 0.010 * sweep }
+                effCuePulse = max(effCuePulse, 0.95 * sweep)
+            }
 
             if params.isDragging {
                 // Suspended monolith: outer slabs dangle slightly below core & swing gently with drag angle
@@ -524,7 +579,7 @@ enum PetTarsArticulator {
                 rotAndPivot: SIMD4<Float>(pitchX, yawY, rollZ, pivotY),
                 offsetDepth: SIMD4<Float>(dx, dy, dz, halfThick),
                 globalRigid: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
-                oledParams: SIMD4<Float>(params.oledState, params.oledHumorNorm, params.oledCuePulse, params.timeSec),
+                oledParams: SIMD4<Float>(effOledState, params.oledHumorNorm, effCuePulse, params.timeSec),
                 styleParams: SIMD4<Float>(params.sleepDim, params.baseAlpha, Float(i), params.isDark ? 1.0 : 0.0),
                 rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity)
             )

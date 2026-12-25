@@ -391,6 +391,8 @@ struct PetRenderSnapshot {
     let speech: PetSpeechFrame
     let lifePose: PetLifePose
     let skeleton: PetSkeletonUniforms
+    let tarsReaction: PetTarsReactionState
+    let whaleTailBoost: Float
     let atlasSlice: PetAtlasFrameSlice?
     let hoveredSatellite: DesktopPetSatellite?
     let isWalking: Bool

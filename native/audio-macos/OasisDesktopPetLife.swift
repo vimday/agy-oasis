@@ -396,11 +396,12 @@ extension OasisDesktopPetPanel {
         // Steady working/reading/waiting and calm idle phrases drop to calm 30Hz (50-70% lower GPU burn!).
         let activeDirectReaction: Bool = {
             switch choreographer.activeReactionKind(now: now) {
-            case .headPat, .bellyTickle, .poke, .startle, .celebrate: return true
-            default: return false
+            case .none, .idleLook, .idleStretch, .idleWave: return false
+            default: return true
             }
         }()
         if now < burstUntil || now < morphUntil || now < headPatSquintUntil || activeDirectReaction
+            || hasActiveTarsReaction || longPressActive
             || speechEngine.isActive(now: now)
             || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
             || isEdgePeekSliding() {

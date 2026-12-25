@@ -6,6 +6,7 @@ import {
 } from '@agy-oasis/sensory-engine';
 import type { RefObject } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { studioRubMaxNy } from './pet-quips-micro-studio.js';
 
 export type PetCuriosityKind = 'none' | 'glance' | 'hop' | 'sparkle';
 
@@ -213,7 +214,7 @@ export function usePetLivingFx(opts: {
       el.style.setProperty('--pet-rot', `${(nx * 3.0).toFixed(2)}deg`);
       const rt = rubTrackRef.current;
       const now = Date.now();
-      if (ny <= 0.16 && mood !== 'sleep') {
+      if (ny <= studioRubMaxNy(character) && mood !== 'sleep') {
         if (now - rt.windowAt > 950) { rt.reversals = 0; rt.stroke = 0; rt.windowAt = now; rt.lastDir = 0; rt.lastNx = nx; }
         const dx = nx - rt.lastNx;
         rt.lastNx = nx;

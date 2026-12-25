@@ -2,10 +2,10 @@
   "command": "node",
   "args": ["--max-old-space-size=256", "main.mjs"],
   "env": {
-    "AGY_OASIS_VERSION": "2.5.0",
+    "AGY_OASIS_VERSION": "2.6.0",
     "NODE_USE_ENV_PROXY": "0"
   },
-  "restart_policy": "always",
+  "restart_policy": "on-failure",
   "display_name": "Oasis",
   "description": "Check active sessions and quota resets, explore model usage, compare themes and tune the Stage piano.",
   "has_web_ui": true,

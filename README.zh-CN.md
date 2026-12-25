@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.5.0 灵动骨骼肢体互动引擎 · 120fps 低幅慢节奏多骨骼伴侣</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.6.0 Sidecar 零卡死加固 · 2026 Tahoe 液态玻璃审美 · 丝滑多区域灵动伴侣</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -99,7 +99,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **会话增强**：原生对话分支（Fork）、编辑重发弹窗、完整 Markdown 导出、`/compact` 快捷触发，以及 `/` 全站即时搜索。
   - **本地文件预览**：工作区沙箱内直接预览 `.xlsx` / `.csv` / `.tsv` / `.docx` 与本地 HTML 页面。
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
-  - **桌面机器人与六大灵动伴侣**：搭载 **Metal 3.0 灵动骨骼肢体互动引擎**（`24×32` GPU 8 骨骼归一化蒙皮 + 闭式解析 `Spring1D` + 像素精校线性 `.rgba8Unorm` `rig.png` + 长驻工作 **30Hz** / 互动 **120Hz ProMotion** / 静置 **`0.0%` CPU/GPU**），为全阵容 12 种状态提供低幅慢节奏丝滑肢体互动、拎起拖拽动态后颈悬垂摆动、分区域 `headPat`（暖心弯弯笑眼 + 垂耳贴手）/ `bellyTickle` / `poke` 差异化回应、**TARS 3D 四板薄盒体 + 胸口实时 OLED**、**蓝鲸娘 2 层独立摆尾**、**小金毛 120fps 真实摆尾**、**伴侣克制度三档（安静 / 温和 / 灵动）**、**后台任务可行动单行摘要气泡（点击直达对应会话）**，并 100% 兼容 **Confirmo（`8×7`）与 ChatGPT/Codex（`8×9`/`8×11`）** 社区图集导入、零权限窗口顶边停靠、Smart Presence 智能避让、多 Agent 轨道卫星点、SQLite 亲密度持久化、Edge Peek 2.0 与 Force Touch 震动。
+  - **桌面机器人与六大灵动伴侣**：搭载 **Metal 3.0 灵动骨骼肢体互动引擎**（`24×32` GPU 8 骨骼归一化蒙皮 + 闭式解析 `Spring1D` + 像素精校线性 `.rgba8Unorm` `rig.png` + 长驻工作 **30Hz** / 互动 **120Hz ProMotion** / 静置 **`0.0%` CPU/GPU**），为全阵容 12 种状态提供低幅慢节奏丝滑肢体互动、**全 6 位伴侣 2D 解剖学精细触碰区**（左右耳轻抖 / 啵鼻头 / 呆毛弹跳 / 捏大肥鱼抱枕 / 双层鲸尾甩浪 / 五爪击掌 / 背甲和弦 / 风衣下摆微风 / TARS 胸口 OLED 与左右外侧钛板独立偏转）、**380ms 长按揉抱**、**摇晕甩头回弹**、**方向感知滚轮微互动**、**屏边害羞半探头（`0.42`）**、**连击渐升音阶音效**、Studio 展台自然眨眼与触感对齐、**伴侣克制度三档（安静 / 温和 / 灵动）**、**后台任务可行动单行摘要气泡（点击直达对应会话）**，并 100% 兼容 **Confirmo（`8×7`）与 ChatGPT/Codex（`8×9`/`8×11`）** 社区图集导入、零权限窗口顶边停靠、Smart Presence 智能避让、多 Agent 轨道卫星点、SQLite 亲密度持久化、Edge Peek 2.0 与 Force Touch 震动。
   - **AI 工程效率护城河**：**配额燃烧速率与耗尽预测（Burn-Rate ETA）**（Studio 双环卡 + `Alt+Shift+O` 行内提示）、**缓存与上下文主动诊断 + 今日 Top-3 会话归因**（`/compact` 与 `branch-session` 建议），以及 **多代理统一指挥泳道**（待处理 / 执行中 / 近期完成）。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
   - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。

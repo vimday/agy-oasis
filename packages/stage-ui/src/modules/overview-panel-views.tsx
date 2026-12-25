@@ -28,7 +28,13 @@ ${SHADOW_POLARITY_CSS}
 .oasis-pill{padding:1.5px 6px;border-radius:5px;font-size:10.5px;background:var(--secondary,var(--oasis-ctrl-bg));color:var(--foreground,var(--oasis-fg))}
 .oasis-qrow{display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
 .oasis-qmeta{display:flex;justify-content:space-between;font-size:11px}
-.oasis-qtrack{position:relative;height:5px;border-radius:999px;background:var(--secondary,var(--oasis-ctrl-bg));overflow:visible}
+.oasis-ov-chev{width:12px;height:12px;transition:transform 140ms cubic-bezier(.22,1,.36,1);opacity:.72}
+.oasis-ov-tog[aria-expanded="true"] .oasis-ov-chev{transform:rotate(90deg)}
+.oasis-step-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;border:1.4px solid var(--oasis-muted);box-sizing:border-box}
+.oasis-step[data-st="done"] .oasis-step-dot{background:var(--oasis-ok-fg);border-color:transparent}
+.oasis-step[data-st="in_progress"] .oasis-step-dot{background:var(--primary,var(--oasis-accent));border-color:transparent;box-shadow:0 0 0 2.5px color-mix(in srgb,var(--primary,var(--oasis-accent)) 24%,transparent)}
+.oasis-step[data-st="failed"] .oasis-step-dot{background:var(--oasis-err-fg);border-color:transparent}
+.oasis-qtrack{position:relative;height:4px;border-radius:999px;background:color-mix(in srgb,var(--oasis-fg) 10%,transparent);box-shadow:inset 0 1px 1px rgba(0,0,0,.12);overflow:visible}
 .oasis-qfill{height:100%;border-radius:999px;background:var(--primary,var(--oasis-accent))}
 .oasis-qfill[data-low="1"]{background:var(--oasis-warn-fg)}
 .oasis-qpace{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--oasis-warn-fg)}
@@ -52,12 +58,12 @@ ${SHADOW_POLARITY_CSS}
 @media (prefers-reduced-motion:reduce){.oasis-pin{transition:none}}
 `;
 
-function statusMark(status: OverviewTaskState['steps'][number]['status']): string {
-  if (status === 'done') return '✓';
-  if (status === 'in_progress') return '◉';
-  if (status === 'failed') return '✕';
-  if (status === 'skipped') return '–';
-  return '○';
+function OvChevron() {
+  return (
+    <svg class="oasis-ov-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4.5 2.5 8 6l-3.5 3.5" />
+    </svg>
+  );
 }
 
 function localizeStatus(status: string, t: StageRuntimeContext['t']): string {
@@ -157,7 +163,7 @@ export function OverviewPanelView({
       <div class="oasis-ov-sec">
         <button type="button" class="oasis-ov-tog" aria-expanded={!collapsed.mission} onClick={() => onToggleSection('mission')}>
           <span>{t('oasis.overview.title')}</span>
-          <span>{collapsed.mission ? '▸' : '▾'}</span>
+          <OvChevron />
         </button>
         {!collapsed.mission && (
           <div class="oasis-ov-body">
@@ -183,7 +189,7 @@ export function OverviewPanelView({
               <div class="oasis-steps">
                 {overview.steps.map((step, i) => (
                   <div key={`${i}-${step.title}`} class="oasis-step" data-st={step.status}>
-                    <span>{statusMark(step.status)}</span>
+                    <span class="oasis-step-dot" aria-hidden="true" />
                     <span>{step.title}</span>
                   </div>
                 ))}
@@ -202,7 +208,7 @@ export function OverviewPanelView({
         <div class="oasis-ov-sec">
           <button type="button" class="oasis-ov-tog" aria-expanded={!collapsed.quota} onClick={() => onToggleSection('quota')}>
             <span>{t('oasis.telemetry.quota5h')} / {t('oasis.telemetry.quota7d')}</span>
-            <span>{collapsed.quota ? '▸' : '▾'}</span>
+            <OvChevron />
           </button>
           {!collapsed.quota && (
             <div class="oasis-ov-body">
@@ -226,7 +232,7 @@ export function OverviewPanelView({
         <div class="oasis-ov-sec">
           <button type="button" class="oasis-ov-tog" aria-expanded={!collapsed.agents} onClick={() => onToggleSection('agents')}>
             <span>{t('oasis.power.externalAgents')} ({agentCount})</span>
-            <span>{collapsed.agents ? '▸' : '▾'}</span>
+            <OvChevron />
           </button>
           {!collapsed.agents && (
             <div class="oasis-ov-body">

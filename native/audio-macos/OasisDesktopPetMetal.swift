@@ -94,6 +94,7 @@ struct PetMetalDrawParams {
     let effectiveMood: String
     let poseKey: String
     let skeleton: PetSkeletonUniforms
+    let tarsReaction: PetTarsReactionState
 }
 
 private let kPetMetalShaderSource = """

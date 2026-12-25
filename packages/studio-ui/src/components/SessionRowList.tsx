@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { SessionView } from './view-state.js';
 import { formatCompactTokens, formatCurrency } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
@@ -33,6 +33,7 @@ interface SessionRowListProps {
 
 export function SessionRowList({ sessions, requests, view, setView, inspect, currency, fxRates, localizeStatus, hostActions, t }: SessionRowListProps) {
   const { expandedId } = view;
+  const [openDoneIds, setOpenDoneIds] = useState<Record<string, boolean>>({});
   const selected = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!view.reveal || !selected.current) return;
@@ -123,9 +124,13 @@ export function SessionRowList({ sessions, requests, view, setView, inspect, cur
             {s.subagents.length > 0 && (
               <div class="oasis-session-agents">
                 {running.map(renderSub)}
-                {done.length > 0 && <details>
-                  <summary class="oasis-muted">{done.length} {t('oasis.session.doneSubagents')}</summary>
-                  {done.map(renderSub)}
+                {done.length > 0 && <details
+                  onToggle={(e) => {
+                    const isOpen = Boolean((e.currentTarget as HTMLDetailsElement).open);
+                    setOpenDoneIds((prev) => (prev[id] === isOpen ? prev : { ...prev, [id]: isOpen }));
+                  }}>
+                  <summary class="oasis-muted">{s.doneSubagentCount ?? done.length} {t('oasis.session.doneSubagents')}</summary>
+                  {openDoneIds[id] && done.map(renderSub)}
                 </details>}
               </div>
             )}

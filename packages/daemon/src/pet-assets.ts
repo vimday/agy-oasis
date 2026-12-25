@@ -9,8 +9,9 @@ import {
 import { listCustomPetManifests, readFileNoFollow, resolveConfinedPath } from '@agy-oasis/store';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
-const MAX_FILE_CACHE_ENTRIES = 192;
-const SNAPSHOT_ASSET_TTL_MS = 2_000;
+const MAX_FILE_CACHE_ENTRIES = 128;
+const MAX_FILE_CACHE_BYTES = 20 * 1024 * 1024;
+const SNAPSHOT_ASSET_TTL_MS = 15_000;
 const CHARACTERS: readonly BuiltinDesktopPetCharacter[] = DESKTOP_PET_CHARACTERS;
 const POSE_NAME_RE = /^[a-z][a-z0-9_]{1,19}$/;
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
@@ -36,13 +37,14 @@ interface SnapshotAssetCacheEntry {
 }
 
 const fileCache = new Map<string, FileCacheEntry>();
+let fileCacheBytes = 0;
 const resolvedDirCache = new Map<string, string | null>();
 const snapshotAssetCache = new Map<string, SnapshotAssetCacheEntry>();
 const builtinAtlasCache = new Map<string, { expiresAt: number; data: Readonly<Record<string, { atlasUrl: string; manifest: OasisPetManifest }>> }>();
 const customSummaryCache = new Map<string, { expiresAt: number; data: CustomDesktopPetSummary[] }>();
 
 export function clearDesktopPetArtCache(): void {
-  fileCache.clear(); resolvedDirCache.clear(); snapshotAssetCache.clear(); builtinAtlasCache.clear(); customSummaryCache.clear();
+  fileCache.clear(); fileCacheBytes = 0; resolvedDirCache.clear(); snapshotAssetCache.clear(); builtinAtlasCache.clear(); customSummaryCache.clear();
 }
 
 function resolveAssetsDir(baseDir: string): string | null {
@@ -66,34 +68,36 @@ function detectImageFormat(buf: Buffer): { ext: 'webp' | 'png'; mime: 'image/web
   return null;
 }
 
+function dropFileCache(filePath: string): void {
+  const old = fileCache.get(filePath);
+  if (old) { fileCacheBytes = Math.max(0, fileCacheBytes - old.size); fileCache.delete(filePath); }
+}
+
 function readCachedImage(filePath: string, maxBytes = MAX_PET_ART_BYTES): PetArtEntry | null {
   try {
     const st = lstatSync(filePath);
-    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > maxBytes) {
-      fileCache.delete(filePath);
-      return null;
-    }
+    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > maxBytes) { dropFileCache(filePath); return null; }
     const prev = fileCache.get(filePath);
     if (prev && prev.mtimeMs === st.mtimeMs && prev.size === st.size) return prev.entry;
+    dropFileCache(filePath);
     const buffer = readFileSync(filePath);
     const fmt = detectImageFormat(buffer);
-    const entry: PetArtEntry | null = fmt
-      ? {
-          buffer,
-          ext: fmt.ext,
-          mime: fmt.mime,
-          dataUri: `data:${fmt.mime};base64,${buffer.toString('base64')}`,
-          hash: createHash('sha256').update(buffer).digest('hex').slice(0, 12),
-        }
-      : null;
-    if (fileCache.size >= MAX_FILE_CACHE_ENTRIES) {
-      const oldest = fileCache.keys().next().value;
-      if (oldest !== undefined) fileCache.delete(oldest);
+    let cachedUri: string | undefined;
+    const entry: PetArtEntry | null = fmt ? {
+      buffer, ext: fmt.ext, mime: fmt.mime,
+      get dataUri() { return cachedUri ??= `data:${fmt.mime};base64,${buffer.toString('base64')}`; },
+      hash: createHash('sha256').update(buffer).digest('hex').slice(0, 12),
+    } : null;
+    while ((fileCache.size >= MAX_FILE_CACHE_ENTRIES || fileCacheBytes + st.size > MAX_FILE_CACHE_BYTES) && fileCache.size > 0) {
+      const oldestKey = fileCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      dropFileCache(oldestKey);
     }
     fileCache.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, entry });
+    fileCacheBytes += st.size;
     return entry;
   } catch {
-    fileCache.delete(filePath);
+    dropFileCache(filePath);
     return null;
   }
 }

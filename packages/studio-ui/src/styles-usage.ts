@@ -47,6 +47,7 @@ export const USAGE_STYLES = `
 }
 .oasis-heat-cell[data-level="3"] {
   background: color-mix(in srgb, var(--oasis-accent) 64%, var(--oasis-s1));
+  color: var(--oasis-accent-fg); font-weight: 600;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 48%, transparent);
 }
 .oasis-heat-cell[data-level="4"] {
@@ -92,9 +93,11 @@ export const USAGE_STYLES = `
 .oasis-export[open] summary::after { transform: translateY(1px) rotate(225deg); }
 .oasis-export[open] summary { background: var(--oasis-accent-soft); color: var(--oasis-accent); }
 .oasis-export > div {
-  position: absolute; inset-inline-end: 0; top: calc(100% + 5px); z-index: 1;
-  padding: 4px; width: max-content; max-width: min(190px, 82cqi); border-radius: var(--oasis-r-md);
-  border: 1px solid var(--oasis-b2); background: var(--oasis-s3); box-shadow: 0 8px 24px #0002;
+  position: absolute; inset-inline-end: 0; top: calc(100% + 5px); z-index: 2;
+  padding: 5px; width: max-content; max-width: min(190px, 82cqi); border-radius: var(--oasis-r-lg);
+  border: 1px solid var(--oasis-b2); background: var(--oasis-glass, var(--oasis-s3));
+  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--oasis-hi-edge), 0 10px 28px rgba(0, 0, 0, 0.2);
 }
 .oasis-export button { display: flex; width: 100%; justify-content: start; }
 .oasis-pagination { display: flex; gap: 12px; align-items: center; justify-content: space-between; }

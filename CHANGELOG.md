@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.6.0 (2026-12-25)
+
+## English
+
+### Sidecar Infinite-Spin Fix, Full-Stack Resilience Audit, 2026 Tahoe Aesthetic Upgrade & Silky Multi-Zone Companion Interactions
+- **Sidecar Infinite-Spin Root-Cause Fix & Resilience Hardening (`studio-stream.ts`, `api-client.ts`, `sidecar-server.ts`, `sidecar-http.ts`, `studio-asset-server.ts`, `sidecar-routes.ts`, `sidecar-sdk-routes.ts`, `snapshot-sessions.ts`, `pet-assets.ts`, `sidecar.json`):**
+  - **Root-cause fix for Sidecar spinning forever**: Antigravity's `plugin://` custom protocol iframe waits for `window.onload` before clearing the Sidecar loading spinner; opening an infinite `EventSource('/api/events')` during `DOMContentLoaded` kept the document loading indefinitely. `subscribeStudioStream` now treats `plugin:` alongside `blob:` as a finite conditional `ETag` (`If-None-Match` / `304 Not Modified`) polling origin, defers SSE attachment past `window.onload` on `http:`/`https:`, closes streams on `pagehide`, and falls back immediately on first SSE error.
+  - **Protocol & Transport Hardening**: Added `[sidecar] listening on 127.0.0.1:<port>` readiness log, `Accept-Encoding: gzip` cached HTML shell compression (`782 KB → ~180 KB`), `ETag`/`304` on `/api/snapshot`, `?token=` query auth on GET/HEAD, live mtime-cached `/preload.js`, `TCP_NODELAY` + `X-Accel-Buffering: no` + 256 KB SSE backpressure cap, `__ANTIGRAVITY_SIDECAR_CONFIG__.baseUrl` resolution, per-endpoint `AbortSignal.timeout`, and a 5s Studio connection recovery banner with Retry.
+  - **Memory & Snapshot Bounds**: Switched `sidecar.json` to `"restart_policy": "on-failure"` (preventing eviction ping-pong while keeping `--max-old-space-size=256`), made `pet-assets.ts` base64 URIs lazy with a `20 MiB` LRU eviction cap, capped `done` subagents per session payload to `16` with accurate `doneSubagentCount` + lazy `<details>` rendering, and replaced the slow `get-conversation-metadata` fallback with an O(1) live-session lookup.
+- **2026 Tahoe Liquid Glass & Editorial Minimalism Aesthetic Upgrade (`styles*.ts`, `DesktopPetCard.tsx`, `PetRosterStrip.tsx`, `overview-panel-views.tsx`, `scene-popover-styles.ts`):**
+  - Unified `--oasis-hi-edge` specular top highlights and `--oasis-glass` frosted surfaces across Light, Dark, and all 24 OKLCH themes; upgraded toggle switches to tactile `36×20px` Tahoe pills with press-stretch, disc slider thumbs, elevated active Full Oasis rail indicator with left accent pip, rounded Tahoe pill-segment tab bar for narrow Sidecar (`<= 749px`), structural boot shimmer skeleton, and AA-safe heatmap level-3 ink.
+  - Flattened nested 4-layer borders in `MissionLanesCard` and `CacheAdvisorCard` into clean hairline rows; tuned `MarketPulseCard` with pinned left accent bars and CN red-up/green-down parity; upgraded Overview Panel disclosures with rotating SVG chevrons and recessed 4px quota tracks; split `DesktopPetCard` into a dedicated calm Tahoe **Action Dock** (reserving the prism glow strictly for `✦ Surprise`) with unified companion roster medallions and clear `Stage` badges.
+- **Silky Multi-Zone Companion Interactions (`OasisDesktopPetZones.swift`, `OasisDesktopPet*.swift`, `pet-chime-foley.ts`, `pet-quip-micro.ts`, `pet-micro-play.ts`, `PetSpecimenVisual.tsx`):**
+  - **2D Calibrated Anatomical Hit-Zones across all 6 Companions**: Distinct low-amplitude 120fps reactions, particles, chimes, and rotating EN/ZH micro-quips for `pup`/`golden` (`earL`, `earR`, `noseBoop`, `tail`), `whale` (`ahoge`, `plushie` squeeze, 2-layer `tail` swish), `rocky` (`claw` high-five, `carapace` acoustic chime), `joi` (`head` hair brush, `hem` breeze swish), and `tars` (`oled` ping, independent left/right outer titanium `slabL`/`slabR` gimbal deflection).
+  - **Tactile Gestures & Haptics**: 380ms **Long-Press Cuddle** (`squeezeSpring` + warm smiling `texBlink` squint + elastic release pop), **Shake-to-Dizzy Elastic Recovery** (`dizzyRecover` head-shake + chime + particles), silent 18s-cooldown **Fresh Hover Greet**, directional **Scroll-Wheel Toys** (`scrollUp`/`scrollDown` + TARS 5-step humor dial), **Shy Edge Half-Peek (`0.42`)** on screen-bezel approach, escalating **Force Touch Haptics**, and **Streak Scale Pitch Ascent** in daemon chimes.
+  - **Studio WebUI Tactile Parity**: Added natural non-periodic `blink.webp` blinking + warm smile squints (`PetSpecimenVisual.tsx`), 2D anatomical click zones, 380ms long-press cuddle, pointer-hold wiggle-to-dizzy + recovery, wheel toys + TARS humor wheel control, character-calibrated hover-rub bounds, and streak-5 auto-trick parity.
+
+## 简体中文
+
+### Sidecar 无限转圈根因修复、全链路鲁棒性加固、2026 Tahoe 审美全面升级与丝滑多区域伴侣互动
+- **Sidecar 一直转圈根因修复与全栈容错加固（`studio-stream.ts`、`api-client.ts`、`sidecar-server.ts`、`sidecar-http.ts`、`studio-asset-server.ts`、`sidecar-routes.ts`、`snapshot-sessions.ts`、`pet-assets.ts`、`sidecar.json`）：**
+  - **彻底根除 Sidecar 无限转圈**：Antigravity 的 `plugin://` 协议 iframe 会等待 `window.onload` 才隐藏加载动画，而此前在 `DOMContentLoaded` 提前建立永不结束的 `EventSource('/api/events')` 会永久阻塞 `load` 事件。现将 `plugin:` 与 `blob:` 统一纳入有限条件 `ETag`（`If-None-Match` / `304 Not Modified`）轮询通道，在 `http:`/`https:` 下延迟至 `window.onload` 后再挂载 SSE，并在 `pagehide` 主动释放连接、首次报错秒级降级。
+  - **协议与传输加速**：新增 `[sidecar] listening on 127.0.0.1:<port>` 就绪信号、Studio HTML 壳体 `gzip` 内存缓存压缩（`782 KB → ~180 KB`）、`/api/snapshot` `ETag`/`304` 协商、`?token=` 查询参数鉴权、mtime 缓存 `/preload.js`、SSE `TCP_NODELAY` + 256 KB 背压护栏、`__ANTIGRAVITY_SIDECAR_CONFIG__.baseUrl` 自动对齐、全接口 `AbortSignal.timeout` 超时护栏，以及 5 秒连接停滞恢复条与一键重试。
+  - **内存与快照瘦身**：将 `sidecar.json` 升级为 `"restart_policy": "on-failure"`（保持 `--max-old-space-size=256` 同时杜绝反复驱逐重启）、`pet-assets.ts` 改为懒计算 base64 + `20 MiB` LRU 上限、单会话 `done` 子代理快照封顶 `16` 条（附带准确 `doneSubagentCount` 与懒渲染折叠列表）、`get-conversation-metadata` 回退改为 O(1) 实时会话查询。
+- **2026 Tahoe 液态玻璃与极简编辑美学全面升级（`styles*.ts`、`DesktopPetCard.tsx`、`PetRosterStrip.tsx`、`overview-panel-views.tsx`、`scene-popover-styles.ts`）：**
+  - 全站统一 `--oasis-hi-edge` 顶部镜面高光与 `--oasis-glass` 磨砂玻璃层级（全面覆盖浅色、深色与 24 套 OKLCH 主题）；升级 `36×20px` 触感胶囊开关与圆盘滑块、全屏左侧栏悬浮选中态与强调色竖点、窄 Sidecar（`<= 749px`）圆角分段导航栏、结构化骨架屏与 WCAG AA 热力图文字对比度。
+  - 去除 `MissionLanesCard` 与 `CacheAdvisorCard` 的四层嵌套边框改为细线分割，优化 `MarketPulseCard` 左色条与 A 股红涨绿跌一致配色，升级概览面板旋转 SVG 折叠箭头与 4px 凹槽进度轨；为 `DesktopPetCard` 拆分独立克制的 **互动操作坞（Action Dock）**（仅「✦ 随机盲盒」保留棱镜流光），统一六伴侣微光徽章底座与清晰的 `Stage` 标签。
+- **丝滑多区域伴侣微互动（`OasisDesktopPetZones.swift`、`OasisDesktopPet*.swift`、`pet-chime-foley.ts`、`pet-quip-micro.ts`、`pet-micro-play.ts`、`PetSpecimenVisual.tsx`）：**
+  - **全 6 位伴侣 2D 解剖学精细触碰区**：为小白/小金毛（左右耳轻抖、啵鼻头、摇尾巴）、蓝鲸娘（呆毛弹跳、捏怀中大肥鱼抱枕、双层鲸尾甩浪）、Rocky（五爪击掌、背甲和弦共鸣）、Joi（轻拂发梢、风衣下摆微风轻扬）与 TARS（胸口 OLED 自检闪灯、左右外侧钛金板独立液压偏转）分别打造低幅 120fps 动作、粒子、定制音效与多轮不重复中英双语微台词。
+  - **细腻触觉手势与边缘探头**：新增 380ms **长按揉抱（Long-Press Cuddle）**（软体蓄力挤压 + 弯弯笑眼 + 松手弹性回弹）、**摇晕后甩头清醒回弹（`dizzyRecover`）**、静默无打扰 **18 秒冷却首次悬停微致意（`hoverGreet`）**、方向感知 **滚轮微互动（`scrollUp`/`scrollDown` + TARS 5 档幽默度拨轮）**、贴近屏幕边缘时的 **害羞半探头（`0.42`）**、连击阶梯 **Force Touch 触感震动** 与 **连击渐升音阶音效**。
+  - **Studio 展台完整触感对齐**：在 Studio 展台同步引入 `blink.webp` 非周期自然眨眼与摸头/长按弯弯笑眼、2D 分区点击、长按揉抱、按住摇晃致晕与甩头恢复、滚轮互动与 TARS 滚轮调幽默度、按角色校准的抚摸区域及 5 连击自动招牌技。
+
+---
+
 ## 2.5.0 (2026-12-25)
 
 ## English

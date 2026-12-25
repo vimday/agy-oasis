@@ -112,10 +112,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   let stageTimer: ReturnType<typeof setTimeout> | null = null, initScanTimer: ReturnType<typeof setTimeout> | null = null, bootstrapTimer: ReturnType<typeof setTimeout> | null = null;
   let bgTimer: ReturnType<typeof setInterval> | null = null, walTimer: ReturnType<typeof setInterval> | null = null;
 
-  const preloadJs = readOptionalFile([
-    env.ANTIGRAVITY_APP_DATA_DIR && join(env.ANTIGRAVITY_APP_DATA_DIR, 'lib', 'node_modules', 'sidecar_sdk', 'preload.js'),
-    join(homedir(), '.gemini', 'antigravity', 'lib', 'node_modules', 'sidecar_sdk', 'preload.js'),
-  ]);
+  const preloadJsPaths = [env.ANTIGRAVITY_APP_DATA_DIR && join(env.ANTIGRAVITY_APP_DATA_DIR, 'lib/node_modules/sidecar_sdk/preload.js'), join(homedir(), '.gemini/antigravity/lib/node_modules/sidecar_sdk/preload.js')];
+  const preloadJs = readOptionalFile(preloadJsPaths);
 
   const getWorkspaceRoots = (): string[] => filterSafeWorkspaceRoots(
     opts.workspaceRoots?.length ? opts.workspaceRoots : clientWorkspaceRoots.length ? clientWorkspaceRoots : aggregator.listConversations().map((c) => c.workspacePath),
@@ -275,7 +273,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   }
 
   const server = createSidecarHttpServer({
-    token, desiredPort, baseDir, studioBundlePath: opts.studioBundlePath, preloadJs,
+    token, desiredPort, baseDir, studioBundlePath: opts.studioBundlePath, preloadJs, preloadJsPaths,
     settings, htmlJail, getHostAppearance: () => hostAppearance, officeHandler,
     routeContext: {
       env, paths, db, settings, packs, rulesEngine, power, rpcRegistry, audioBridge, hookReceiver, marketBridge, baseDir,
@@ -291,6 +289,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   // Only publish the registration once the HTTP server and hook receiver are ready.
   try {
     const boundPort = await listenLoopbackServer(server, desiredPort);
+    if (env.ANTIGRAVITY_SIDECAR_WEB_PORT) console.log(`[sidecar] listening on 127.0.0.1:${boundPort}`);
     if (opts.enableUdp !== false) await hookReceiver.start();
     else hookReceiver.drainSpool();
     serverInfo = writeServerInfo(paths, {

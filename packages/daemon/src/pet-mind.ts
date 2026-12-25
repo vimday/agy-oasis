@@ -133,8 +133,10 @@ export class PetMind {
     this.pokeStreak = typeof incomingStreak === 'number' && Number.isFinite(incomingStreak) && incomingStreak >= 1
       ? Math.round(incomingStreak) : (nowMs - this.lastPokeAt <= 3500 ? this.pokeStreak + 1 : 1);
     this.lastPokeAt = nowMs;
+    const zoneCat: PetQuipCategory = zone === 'head' ? 'headPat' : zone === 'belly' ? 'bellyTickle'
+      : (zone && zone !== 'body') ? zone : 'poke1';
     const cat: PetQuipCategory = this.pokeStreak >= 10 ? 'poke10' : this.pokeStreak >= 6 ? 'poke6'
-      : this.pokeStreak >= 3 ? 'poke3' : zone === 'head' ? 'headPat' : zone === 'belly' ? 'bellyTickle' : 'poke1';
+      : this.pokeStreak >= 3 ? 'poke3' : zoneCat;
     const dur = cat === 'poke10' ? 3400 : cat === 'poke6' ? 3000 : cat === 'poke3' ? 2800 : 2400;
     return this.emit(character, isZh, cat, 'poke', dur, 'poke', 0, 'happy', false, false, humorPct, undefined, undefined, customQuips);
   }

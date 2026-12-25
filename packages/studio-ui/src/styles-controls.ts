@@ -9,7 +9,7 @@ export const STUDIO_CONTROL_STYLES = `
   border: 1px solid var(--oasis-b1); background: var(--oasis-s2); color: var(--oasis-fg);
   padding: 5px 13px; border-radius: 8px; cursor: pointer;
   font: 500 12px/1.3 var(--oasis-font); min-height: 32px;
-  text-decoration: none;
+  text-decoration: none; box-shadow: var(--oasis-hi-edge);
   white-space: nowrap; overflow-wrap: normal;
   transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), transform 90ms var(--oasis-ease);
 }
@@ -42,8 +42,9 @@ export const STUDIO_CONTROL_STYLES = `
 
 .oasis-seg {
   display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; max-width: 100%;
-  background: color-mix(in srgb, var(--oasis-fg) 4%, var(--oasis-s0));
+  background: color-mix(in srgb, var(--oasis-fg) 4.5%, var(--oasis-s0));
   border: 1px solid color-mix(in srgb, var(--oasis-b1) 80%, transparent); border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .oasis-seg button {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;

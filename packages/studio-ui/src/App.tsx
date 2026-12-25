@@ -60,6 +60,7 @@ export function OasisApp({
   const positions = useRef(new Map<StudioPage, number>());
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [online, setOnline] = useState<boolean | null>(externalSnapshot ? true : null);
+  const [connectStalled, setConnectStalled] = useState(false);
   const [relaunching, setRelaunching] = useState(false);
   const [notice, setNotice] = useState('');
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,6 +111,12 @@ export function OasisApp({
   useEffect(() => () => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
   }, []);
+  useEffect(() => {
+    if (connected || full || externalSnapshot !== undefined) { setConnectStalled(false); return; }
+    const timer = setTimeout(() => { if (mountedRef.current && typeof document !== 'undefined') setConnectStalled(true); }, 5_000);
+    (timer as unknown as { unref?: () => void }).unref?.();
+    return () => clearTimeout(timer);
+  }, [connected, full, externalSnapshot]);
 
   const effectiveLang = resolveEffectiveLocale(snapshot.language, snapshot.hostAppearance?.lang ?? null);
   const i18n = useMemo(() => createStudioI18n(effectiveLang), [effectiveLang]);
@@ -239,6 +246,20 @@ export function OasisApp({
           <main class="oasis-main" ref={main} tabIndex={-1} aria-label={title} data-section={page}>
             <SearchTarget.Provider value={target}>
               <div class="oasis-page" key={page}>
+                {!connected && connectStalled && (
+                  <div class="oasis-recovery-banner" role="status">
+                    <div class="oasis-recovery-meta">
+                      <strong class="oasis-recovery-title">{t('oasis.studio.reconnecting', 'Reconnecting to sidecar…')}</strong>
+                      <span class="oasis-recovery-desc">{t('oasis.studio.unavailable', 'Waiting for Oasis daemon response')}</span>
+                    </div>
+                    <div class="oasis-recovery-actions">
+                      <button type="button" class="oasis-btn sm primary" onClick={() => {
+                        setConnectStalled(false);
+                        void studioApi.getSnapshot().then((s) => { if (mountedRef.current && s) { setSnapshot(s); setOnline(true); } }).catch(() => { if (mountedRef.current) { setOnline(false); setConnectStalled(true); } });
+                      }}>{t('oasis.action.refresh', 'Retry')}</button>
+                    </div>
+                  </div>
+                )}
                 {connected && snapshot.health.daemonPid > 0 && (!snapshot.health.cdpConnected || (snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false)) && (() => {
                   const diag = getPowerDiagLabels(effectiveLang);
                   const proxyOnly = snapshot.health.cdpConnected && snapshot.proxy.enabled && snapshot.proxy.hostEnvApplied === false;

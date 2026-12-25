@@ -7,6 +7,7 @@ import { STUDIO_CONTROL_STYLES, STUDIO_FOCUS_STYLES } from './styles-controls.js
 import { STUDIO_FULL_LAYOUT_STYLES } from './styles-full.js';
 import { STUDIO_PAGE_STYLES } from './styles-pages.js';
 import { PET_DYNAMIC_STYLES } from './styles-pet.js';
+import { PET_STAGE_STYLES } from './styles-pet-stage.js';
 import { STAGE_STYLES } from './styles-stage.js';
 import { V24_STYLES } from './styles-v24.js';
 
@@ -33,9 +34,11 @@ const STUDIO_BASE_STYLES = `
   --oasis-week: var(--oasis-theme-week, color-mix(in srgb, var(--oasis-accent) 62%, #6366f1));
   --oasis-warn: var(--warning, #a16207);
   --oasis-err: var(--error, #dc2626);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.035), 0 4px 14px -8px rgba(15, 23, 42, 0.07));
+  --oasis-hi-edge: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --oasis-glass: color-mix(in srgb, var(--oasis-s3) 86%, transparent);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px -10px rgba(15, 23, 42, 0.08));
   --oasis-seg-thumb-bg: #ffffff;
-  --oasis-seg-thumb-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 0.5px rgba(15, 23, 42, 0.05);
+  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.09), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
   --oasis-input-shadow: none;
 }
 
@@ -60,9 +63,11 @@ const STUDIO_BASE_STYLES = `
   --oasis-week: var(--oasis-theme-week, color-mix(in srgb, var(--oasis-accent) 62%, #b08df8));
   --oasis-warn: var(--warning, #e0a33b);
   --oasis-err: var(--error, #f07178);
-  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 2px 10px -4px rgba(0, 0, 0, 0.3));
+  --oasis-hi-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --oasis-glass: color-mix(in srgb, var(--oasis-s3) 86%, transparent);
+  --oasis-card-shadow: var(--oasis-theme-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 2px 12px -4px rgba(0, 0, 0, 0.34));
   --oasis-seg-thumb-bg: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s1));
-  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --oasis-seg-thumb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.28);
   --oasis-input-shadow: none;
 }
 
@@ -101,8 +106,9 @@ html, body {
   padding: 15px 16px;
   box-shadow: var(--oasis-card-shadow);
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
-  transition: border-color 140ms var(--oasis-ease);
+  transition: border-color 160ms var(--oasis-ease), box-shadow 160ms var(--oasis-ease);
 }
+.oasis-card:hover { border-color: color-mix(in srgb, var(--oasis-b2) 72%, var(--oasis-b1)); }
 .oasis-card.elevated { background: var(--oasis-s3); }
 .oasis-card-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -228,5 +234,5 @@ html, body {
 `;
 
 export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_CONTROL_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + QUOTA_STYLES + STAGE_STYLES
-  + PET_DYNAMIC_STYLES + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES + SCENE_PICKER_STYLES + STUDIO_FOCUS_STYLES + V24_STYLES;
+  + PET_STAGE_STYLES + PET_DYNAMIC_STYLES + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES + SCENE_PICKER_STYLES + STUDIO_FOCUS_STYLES + V24_STYLES;
 export const STUDIO_CSS = STUDIO_STYLES;

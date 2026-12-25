@@ -301,7 +301,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         const { pet, mirrored, visible, isZh } = resolveLocaleAndVisible(cfg);
         if (typeof d.humorPct === 'number') bond.setHumorPct(d.humorPct);
         if (canPlayPetAudio(cfg, mirrored, false)) {
-          deps.audioBridge.playNotes(buildPetChimeNotes(pet.character, d.motif ?? 'poke', Boolean(d.combo), cfg.sensory.volume), Math.min(0.45, cfg.sensory.volume), { allowWhenAudioDisabled: true });
+          deps.audioBridge.playNotes(buildPetChimeNotes(pet.character, d.motif ?? 'poke', Boolean(d.combo), cfg.sensory.volume, { streak: d.streak, zone: d.zone }), Math.min(0.45, cfg.sensory.volume), { allowWhenAudioDisabled: true });
         }
         const leveledUp = awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, !d.chimeOnly);
         if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone, bond.getHumorPct(), customQuipsFor(pet.character)));

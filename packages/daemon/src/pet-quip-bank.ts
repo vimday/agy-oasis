@@ -6,6 +6,7 @@ import {
   LIFECYCLE_CHARACTER_QUIPS, MARKET_CHARACTER_QUIPS, SPONTANEOUS_EXTRA_QUIPS,
   type PetExtraQuipCategory,
 } from './pet-quip-spontaneous.js';
+import { getMicroZoneQuipPool, isMicroQuipCategory, type PetMicroQuipCategory } from './pet-quip-micro.js';
 import { getTarsHumorQuipPool, resolveTarsHumorTier } from './pet-quip-tars.js';
 
 export type PetQuipCategory =
@@ -13,9 +14,9 @@ export type PetQuipCategory =
   | 'highCtx' | 'fastSpeed' | 'lateNight' | 'morning' | 'errorRecovery' | 'idleWake'
   | 'subagentBurst' | 'quotaLow' | 'focusMilestone' | 'done' | 'waiting' | 'error'
   | 'poke1' | 'poke3' | 'poke6' | 'poke10' | 'headPat' | 'bellyTickle' | 'dance' | 'bondUp'
-  | 'spontaneous' | 'streak' | 'codingFlow' | PetExtraQuipCategory;
+  | 'spontaneous' | 'streak' | 'codingFlow' | PetExtraQuipCategory | PetMicroQuipCategory;
 
-type CoreCategory = Exclude<PetQuipCategory, PetExtraQuipCategory>;
+type CoreCategory = Exclude<PetQuipCategory, PetExtraQuipCategory | PetMicroQuipCategory>;
 type LocalePair = readonly [en: string, zh: string];
 type CategoryMap = Readonly<Record<CoreCategory, LocalePair>>;
 
@@ -228,7 +229,7 @@ function customCategoryKey(category: PetQuipCategory): 'idle' | 'working' | 'wai
   if (category === 'waiting' || category === 'bumpOffer') return 'waiting';
   if (category === 'error') return 'error';
   if (category.startsWith('tool_') || category === 'codingFlow' || category === 'fastSpeed') return 'working';
-  if (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle') return 'click';
+  if (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle' || isMicroQuipCategory(category)) return 'click';
   return 'idle';
 }
 
@@ -264,6 +265,14 @@ export function getPetQuipPool(
     return list;
   }
   const charKey: BuiltinDesktopPetCharacter = character;
+  if (isMicroQuipCategory(category)) {
+    const mKey = `micro:${charKey}:${category}:${isZh ? 'z' : 'e'}`;
+    const mHit = SPLIT_CACHE.get(mKey);
+    if (mHit) return mHit;
+    const mList = getMicroZoneQuipPool(charKey, category, isZh);
+    SPLIT_CACHE.set(mKey, mList);
+    return mList;
+  }
   if (charKey === 'tars') {
     const tiered = getTarsHumorQuipPool(resolveTarsHumorTier(humorPct), category, isZh);
     if (tiered) return tiered;

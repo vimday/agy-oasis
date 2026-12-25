@@ -75,6 +75,8 @@ export function resolveStudioThemeState(
     '--oasis-theme-r-lg': studioRadius(12),
     '--oasis-theme-r-xl': studioRadius(14),
     '--oasis-seg-thumb-bg': isDark ? s.s3 : s.s4,
+    '--oasis-hi-edge': b.hi,
+    '--oasis-glass': `color-mix(in srgb, ${s.s4} 86%, transparent)`,
     /* Host/shadcn semantic aliases for shared subcomponents & scrollbars */
     '--sidebar': s.s0,
     '--background': s.s1,

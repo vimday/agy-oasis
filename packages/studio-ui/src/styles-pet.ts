@@ -30,7 +30,12 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-voice-eq span{width:2.5px;height:100%;border-radius:1px;background:#38bdf8;transform-origin:bottom;box-shadow:0 0 4px #38bdf8aa}
 .oasis-pet-quip{cursor:pointer}
 .oasis-pet-specimen:is([data-curiosity="hop"],[data-treat="1"]) .oasis-pet-plinth::before{transform:translateX(-50%) scaleX(.72);opacity:.48}
-@keyframes oasis-pet-rub{0%,100%{transform:rotate(-3.2deg) scale(1.03,.97)}50%{transform:rotate(3.2deg) scale(.98,1.025) translateY(-2px)}}
+@keyframes oasis-pet-rub{0%,100%{transform:translateY(1px) scale(1.022,.982) rotate(-.9deg)}50%{transform:translateY(0) scale(1.01,.992) rotate(.9deg)}}
+@keyframes oasis-pet-boop{0%,100%{transform:none}28%{transform:translateY(2px) scale(1.06,.94)}64%{transform:translateY(-5px) scale(.97,1.03)}}
+@keyframes oasis-pet-ear-flick{0%,100%{transform:none}30%{transform:rotate(-3.6deg) translateY(-2px)}68%{transform:rotate(2.2deg)}}
+@keyframes oasis-pet-squeeze{0%,100%{transform:translateY(2px) scale(1.055,.945)}50%{transform:translateY(2.5px) scale(1.068,.932)}}
+@keyframes oasis-pet-dizzy-recover{0%,100%{transform:none}18%{transform:rotate(-5.5deg)}38%{transform:rotate(5.5deg)}58%{transform:rotate(-3.5deg)}78%{transform:rotate(2.2deg) translateY(-3px)}}
+@keyframes oasis-pet-wheel-bob{0%,100%{transform:none}40%{transform:translateY(-6px) scale(.98,1.03)}75%{transform:translateY(1px) scale(1.02,.98)}}
 @keyframes oasis-pet-spin{0%,100%{transform:none}18%{transform:translateY(2px) scale(1.06,.94)}48%{transform:translateY(-10px) scale(.74,1.06) rotate(-4deg)}72%{transform:translateY(-4px) scale(1.04,.97) rotate(3deg)}}
 @keyframes oasis-pet-treat-catch{0%,28%,100%{transform:none}44%{transform:translateY(2px) scale(1.07,.93)}68%{transform:translateY(-13px) scale(.95,1.06)}88%{transform:translateY(1px) scale(1.04,.96)}}
 .oasis-pet-treat{position:absolute;left:50%;top:10%;z-index:6;pointer-events:none;font-size:15px;line-height:1;filter:drop-shadow(0 2px 5px #0005);animation:oasis-pet-treat-fly 680ms cubic-bezier(.2,.85,.3,1) forwards}
@@ -42,7 +47,7 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-styles{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:100%;padding-top:2px;border-top:1px dashed var(--oasis-b1);width:100%}
 .oasis-pet-styles button{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:2px 7.5px;border-radius:999px;border:1px solid var(--oasis-b1);background:color-mix(in srgb,var(--oasis-s1) 86%,transparent);color:var(--oasis-fg3);font:500 10.5px/1.2 var(--oasis-font);cursor:pointer;white-space:nowrap;transition:border-color 140ms var(--oasis-ease),color 140ms var(--oasis-ease),background-color 140ms var(--oasis-ease)}
 .oasis-pet-styles button:hover{color:var(--oasis-fg);border-color:var(--oasis-b2)}
-.oasis-pet-styles button[data-active="true"]{color:var(--oasis-fg);font-weight:600;border-color:color-mix(in srgb,#f472b6 52%,var(--oasis-b1));background:color-mix(in srgb,#f472b6 12%,var(--oasis-s1))}
+.oasis-pet-styles button[data-active="true"]{color:var(--oasis-fg);font-weight:600;border-color:color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 52%,var(--oasis-b1));background:color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 12%,var(--oasis-s1))}
 .oasis-pet-styles button:focus-visible{outline:none;box-shadow:var(--oasis-focus-ring)}
 .oasis-pet-style-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;background:#f472b6}
 .oasis-pet-style-dot[data-style="auto"]{background:linear-gradient(135deg,#38bdf8,#f472b6,#fde047)}
@@ -75,7 +80,12 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-specimen[data-curiosity="glance"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite{animation:oasis-pet-curiosity-glance 1.18s var(--oasis-ease)}
 .oasis-pet-specimen[data-curiosity="hop"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite{animation:oasis-pet-curiosity-hop 740ms var(--oasis-ease)}
 .oasis-pet-specimen[data-curiosity="sparkle"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite{animation:oasis-pet-curiosity-glow 920ms ease-in-out}
-.oasis-pet-specimen[data-rub="1"][data-hop="0"]:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite{animation:oasis-pet-rub 420ms ease-in-out infinite}
+.oasis-pet-specimen[data-rub="1"][data-hop="0"]:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite{animation:oasis-pet-rub 1.15s ease-in-out infinite;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 28%,transparent))}
+.oasis-pet-specimen[data-micro="boop"]>.oasis-pet-composite{animation:oasis-pet-boop 340ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="earFlick"]>.oasis-pet-composite{animation:oasis-pet-ear-flick 380ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="squeeze"]>.oasis-pet-composite{animation:oasis-pet-squeeze 920ms ease-in-out infinite;filter:drop-shadow(0 0 12px color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 34%,transparent))}
+.oasis-pet-specimen[data-micro="dizzyRecover"]>.oasis-pet-composite{animation:oasis-pet-dizzy-recover 660ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="wheel"]>.oasis-pet-composite{animation:oasis-pet-wheel-bob 380ms var(--oasis-ease)}
 .oasis-pet-specimen[data-spin="1"]>.oasis-pet-composite{transform-origin:center;animation:oasis-pet-spin 560ms var(--oasis-ease)}
 .oasis-pet-specimen[data-treat="1"]>.oasis-pet-composite{animation:oasis-pet-treat-catch 740ms var(--oasis-ease)}
 .oasis-pet-specimen[data-stroll="1"]>.oasis-pet-composite{animation:oasis-pet-stroll 2.35s ease-in-out}

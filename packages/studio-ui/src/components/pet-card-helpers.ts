@@ -110,8 +110,12 @@ function playSynthNotes(
   } catch {}
 }
 
-export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: number): void {
-  playSynthNotes(id, getVectorCompanionChime(id, combo), volume);
+export function playPreviewChime(id: VectorCompanionId, combo: boolean, volume: number, semitoneShift = 0): void {
+  const base = getVectorCompanionChime(id, combo);
+  const notes = semitoneShift
+    ? base.map((n) => ({ ...n, midi: Math.max(48, Math.min(104, n.midi + semitoneShift)) }))
+    : base;
+  playSynthNotes(id, notes, volume);
 }
 
 export function playSignatureSound(id: VectorCompanionId, variant: 'poke' | 'trick' | 'dance' | 'bump', volume: number): void {

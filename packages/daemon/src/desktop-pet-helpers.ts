@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
   DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, DesktopPetTemperamentSchema,
-  formatMarketDeltaPct, isBuiltinDesktopPetCharacter, marketDisplayLabel,
-  type BuiltinDesktopPetCharacter, type DesktopPetCharacter, type MarketQuote, type OasisConfig, type ProgressOrbMode,
+  formatMarketDeltaPct, marketDisplayLabel,
+  type MarketQuote, type OasisConfig, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
 import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
@@ -11,8 +11,17 @@ import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
 import { resolveHubTargetId } from './open-studio.js';
 import type { PetBondEventKind } from './pet-bond.js';
+import {
+  DANCE_MOTIFS, POKE_MOTIFS, TRICK_MOTIFS, buildPetChimeNotes, buildPetFoleyNotes, canPlayPetAudio,
+  type PetChimeMotif, type PetClickZone, type PetFoleyKind,
+} from './pet-chime-foley.js';
 import type { HostAppearanceReport } from './rpc/types.js';
 import { isSessionActive } from './session-state.js';
+
+export {
+  DANCE_MOTIFS, POKE_MOTIFS, TRICK_MOTIFS, buildPetChimeNotes, buildPetFoleyNotes, canPlayPetAudio,
+  type PetChimeMotif, type PetClickZone, type PetFoleyKind,
+};
 
 export type DesktopPetMood = 'idle' | 'working' | 'reading' | 'waiting' | 'happy' | 'error';
 
@@ -20,10 +29,6 @@ export const TERMINAL_STALE_MS = 15_000;
 export const MAX_TRACKED_CONVS = 256;
 export const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
-export type PetClickZone = 'head' | 'belly' | 'body';
-export type PetChimeMotif = 'poke' | 'trick' | 'dance' | 'bump' | 'scroll' | 'chat';
-export type PetFoleyKind = 'done' | 'error' | 'waiting' | 'bumpOffer' | 'cameo' | 'hydration';
 
 export interface ExternalWorkerLike {
   readonly id?: string;
@@ -60,8 +65,11 @@ export const PetActionEventSchema = z.object({
   smartPresence: z.boolean().optional(),
   combo: z.boolean().optional(),
   chimeOnly: z.boolean().optional(),
-  zone: z.enum(['head', 'belly', 'body']).optional(),
-  motif: z.enum(['poke', 'trick', 'dance', 'bump', 'scroll', 'chat']).optional(),
+  zone: z.enum([
+    'head', 'belly', 'body', 'noseBoop', 'earFlick', 'tailTug', 'ahoge',
+    'plushSqueeze', 'clawTap', 'carapaceChime', 'oledTap', 'slabTap', 'hemSwish', 'squeeze',
+  ]).optional(),
+  motif: z.enum(['poke', 'trick', 'dance', 'bump', 'scroll', 'scrollUp', 'scrollDown', 'squeeze', 'recover', 'chat']).optional(),
   humorPct: z.number().int().min(0).max(100).optional(),
   streak: z.number().int().min(1).max(999).optional(),
   conversationId: z.string().max(128).optional(),
@@ -79,100 +87,6 @@ export const STATUS_LABELS: Record<'en' | 'zh', Record<DesktopPetMood, string>> 
   en: { idle: 'Idle', working: 'Working', reading: 'Reading', waiting: 'Waiting', happy: 'Done', error: 'Error' },
   zh: { idle: '待机', working: '运行中', reading: '查阅中', waiting: '等待确认', happy: '已完成', error: '出错' },
 };
-
-export const POKE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
-  pup: [74, 78, 81],     // D5-F#5-A5 cheerful Maltese bounce
-  golden: [72, 76, 79],  // C5-E5-G5 warm gentle Retriever triad
-  whale: [64, 71, 78],   // E4-B4-F#5 crystalline deep-ocean Lydian chime
-  rocky: [76, 83, 90],   // E5-B5-F#6 crystalline Eridian fifth+ninth
-  joi: [81, 88, 95],     // A5-E6-B6 airy celesta shimmer
-  tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
-};
-
-export const TRICK_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
-  pup: [74, 78, 81, 86],
-  golden: [72, 76, 79, 84],
-  whale: [64, 68, 71, 76, 83],
-  rocky: [76, 83, 88, 95],
-  joi: [81, 85, 88, 93, 95],
-  tars: [69, 74, 76, 81],
-};
-
-export const DANCE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
-  pup: [74, 78, 81, 86, 81, 86],
-  golden: [72, 76, 79, 84, 79, 84],
-  whale: [64, 71, 76, 78, 83, 88],
-  rocky: [76, 83, 90, 88, 95, 90],
-  joi: [76, 81, 88, 92, 95, 100],
-  tars: [69, 74, 79, 81, 86, 81],
-};
-
-const builtinAudioKey = (character: DesktopPetCharacter): BuiltinDesktopPetCharacter =>
-  (isBuiltinDesktopPetCharacter(character) ? character : 'pup');
-
-export function buildPetChimeNotes(
-  character: DesktopPetCharacter,
-  motif: PetChimeMotif,
-  combo: boolean,
-  volume: number,
-): Array<[number, number, number, number]> {
-  const ch = builtinAudioKey(character);
-  const vel = Math.max(24, Math.min(76, Math.round(58 * volume)));
-  if (motif === 'bump') {
-    const chord = ch === 'rocky' ? [64, 71, 76, 83, 90] : [...TRICK_MOTIFS[ch]];
-    return chord.map((midi, i) => [midi, Math.max(28, vel + 8 - i * 2), i < 3 ? 0 : (i - 2) * 34, 420]);
-  }
-  if (motif === 'scroll' || motif === 'chat') {
-    const base = POKE_MOTIFS[ch][0] ?? 74;
-    return [[base, Math.max(20, vel - 10), 0, 145], [base + (motif === 'chat' ? 4 : 7), Math.max(18, vel - 14), 45, 190]];
-  }
-  const seq = motif === 'dance' ? DANCE_MOTIFS[ch] : motif === 'trick' ? TRICK_MOTIFS[ch] : POKE_MOTIFS[ch];
-  const stepMs = motif === 'dance' ? 92 : motif === 'trick' ? 62 : 52;
-  const notes: Array<[number, number, number, number]> = seq.map((midi, i) => [
-    midi, Math.max(20, vel - i * 3), i * stepMs, 260 + i * 32,
-  ]);
-  if (combo) notes.push([Math.min(104, (seq[0] ?? 74) + 12), Math.min(80, vel + 6), seq.length * stepMs + 10, 380]);
-  return notes;
-}
-
-/** Strict audio gate for click chimes & Micro-Foley (honors mute, screen-mirroring, and Zen silence). */
-export function canPlayPetAudio(cfg: OasisConfig, mirrored: boolean, respectZen = true): boolean {
-  if (!cfg.desktopPet.clickSound || cfg.sensory.muted || cfg.sensory.volume <= 0) return false;
-  if (cfg.sensory.autoMuteOnMirror && mirrored) return false;
-  if (respectZen && cfg.scene === 'zen') return false;
-  return true;
-}
-
-/**
- * Velocity-attenuated Micro-Foley signatures (40%+ quieter than typing piano).
- * Keeps gain in MIDI velocity (14..42) to avoid stomping NativePianoSampler's sticky outputVolume.
- */
-export function buildPetFoleyNotes(
-  character: DesktopPetCharacter,
-  kind: PetFoleyKind,
-  volume: number,
-): Array<[number, number, number, number]> {
-  const baseVel = Math.max(14, Math.min(40, Math.round(32 * Math.max(0.15, Math.min(1, volume)))));
-  if (character === 'rocky') {
-    const chord = kind === 'error' ? [62, 66, 69] : kind === 'bumpOffer' ? [64, 71, 76, 83] : [64, 71, 76];
-    return chord.map((m, i) => [m, Math.max(14, baseVel - i * 3), i === 0 ? 0 : i * 28, 220]);
-  }
-  if (character === 'tars') {
-    const pair = kind === 'error' ? [64, 62] : kind === 'waiting' ? [69, 76] : [69, 74, 81];
-    return pair.map((m, i) => [m, Math.max(14, baseVel - i * 3), i * 36, 125]);
-  }
-  if (character === 'joi') {
-    const pair = kind === 'error' ? [74, 72] : [76, 83];
-    return pair.map((m, i) => [m, Math.max(14, baseVel - 4 - i * 2), i * 52, 230]);
-  }
-  if (character === 'whale') {
-    const pair = kind === 'error' ? [64, 61] : [64, 71];
-    return pair.map((m, i) => [m, Math.max(14, baseVel - 3 - i * 2), i * 44, 185]);
-  }
-  const root = character === 'golden' ? 72 : 74;
-  const seq = kind === 'error' ? [root, root - 2] : kind === 'hydration' ? [root, root + 4, root + 7] : [root, root + 7];
-  return seq.map((m, i) => [m, Math.max(14, baseVel - 2 - i * 2), i * 42, 165]);
-}
 
 export async function focusHostConversation(
   targetManager: TargetManager | null,
@@ -241,8 +155,10 @@ export function mapActionToBondKind(motif?: PetChimeMotif, zone?: PetClickZone):
   if (motif === 'bump') return 'fistBump';
   if (motif === 'trick') return 'trick';
   if (motif === 'dance') return 'dance';
-  if (motif === 'scroll') return 'scroll';
-  return zone === 'head' ? 'headPat' : zone === 'belly' ? 'bellyTickle' : 'poke';
+  if (motif === 'scroll' || motif === 'scrollUp' || motif === 'scrollDown') return 'scroll';
+  if (zone === 'head' || zone === 'noseBoop' || zone === 'earFlick' || zone === 'ahoge' || zone === 'squeeze') return 'headPat';
+  if (zone === 'belly' || zone === 'tailTug' || zone === 'plushSqueeze') return 'bellyTickle';
+  return 'poke';
 }
 
 export function mapPlayEventToBondKind(kind: string): PetBondEventKind | null {

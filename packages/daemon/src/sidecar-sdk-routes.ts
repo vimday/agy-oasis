@@ -7,6 +7,7 @@ function execAgentApi(
   args: string[],
   env: NodeJS.ProcessEnv,
   projectId?: string,
+  timeoutMs = 15_000,
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
   const exe = env.ANTIGRAVITY_AGENTAPI_EXE;
   if (!exe) return Promise.resolve({ ok: false, error: 'ANTIGRAVITY_AGENTAPI_EXE not configured' });
@@ -18,7 +19,7 @@ function execAgentApi(
     execFile(
       exe,
       ['agentapi', ...args],
-      { encoding: 'utf8', env: childEnv, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 },
+      { encoding: 'utf8', env: childEnv, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 },
       (err, stdout, stderr) => {
         if (err) {
           resolve({ ok: false, error: (stderr || err.message || 'agentapi failed').trim() });
@@ -66,22 +67,22 @@ export async function handleSidecarSdkRoutes(
     ).trim();
 
     if (conversationId) {
-      const viaApi = await execAgentApi(['get-conversation-metadata', conversationId], ctx.env);
+      const viaApi = await execAgentApi(['get-conversation-metadata', conversationId], ctx.env, undefined, 3_000);
       if (viaApi.ok) {
         sendJson(res, 200, { ok: true, ...viaApi.data });
         return true;
       }
     }
 
-    const snap = ctx.buildSnapshot();
+    const live = ctx.hookReceiver.getLiveSessions();
     const matched = conversationId
-      ? snap.sessions.find((s) => s.conversationId === conversationId)
-      : snap.sessions[0];
+      ? live.find((s) => s.conversationId === conversationId)
+      : live[0];
 
     sendJson(res, 200, {
       ok: true,
       conversationId: matched?.conversationId ?? conversationId ?? null,
-      title: matched?.title ?? '',
+      title: '',
       model: matched?.model ?? '',
       stepCount: matched?.stepCount ?? 0,
       source: matched?.source ?? 'app',

@@ -9,7 +9,12 @@ import type { HostAppearanceReport } from './rpc/index.js';
 import { servePublicStudioAsset } from './sidecar-lifecycle.js';
 import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
-const SIDECAR_HOST_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost|(?:agy-)?oasis(?:[_-][a-z0-9_-]+)?|sidecar|plugin|[a-z0-9_-]+\.(?:sidecar|plugin|antigravity|antigravity\.local))(?::(\d{1,5}))?$/;
+const SIDECAR_HOST_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost|[a-z0-9][a-z0-9_-]{0,95}|[a-z0-9_-]+\.(?:sidecar|plugin|antigravity|antigravity\.local))(?::(\d{1,5}))?$/;
+
+function isPublicStudioPath(pathname: string): boolean {
+  return pathname === '/' || pathname === '/index.html' || pathname === '/preload.js'
+    || pathname === '/studio-ui.js' || pathname.startsWith('/pet-art/');
+}
 
 export function isAllowedLoopbackHost(hostHeader: string | undefined, expectedPort?: number): boolean {
   if (!hostHeader) return false;
@@ -56,6 +61,7 @@ export interface SidecarHttpDeps {
   baseDir: string;
   studioBundlePath?: string;
   preloadJs: string;
+  preloadJsPaths?: Array<string | undefined>;
   settings: SettingsStore;
   htmlJail: LocalHtmlPreviewJail;
   getHostAppearance: () => HostAppearanceReport | null;
@@ -69,49 +75,50 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
       if (deps.htmlJail.handleRequest(req, res, () => true)) return;
       const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
       const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
-      const rawTokenHdr = req.headers['x-sidecar-token'];
-      const headerToken = ((Array.isArray(rawTokenHdr) ? rawTokenHdr[0] : rawTokenHdr) ?? '').trim();
-      const hasValidHeaderToken = verifySidecarToken(headerToken, deps.token);
-      if ((hostHeader !== undefined || req.httpVersion) && !hasValidHeaderToken) {
+      let url: URL;
+      try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); }
+      catch { sendJson(res, 400, { ok: false, error: 'malformed url' }); return; }
+      const hasValidAuth = isAuthorized(req, url, deps.token);
+      if ((hostHeader !== undefined || req.httpVersion) && !hasValidAuth) {
         if (!isAllowedSidecarHost(hostHeader)) {
           deps.routeContext.diagnostics?.record('warn', 'daemon', 'HOST_REJECTED', `Rejected Host header: ${String(hostHeader ?? '').slice(0, 64)}`);
           return sendJson(res, 403, { ok: false, error: 'forbidden host' });
         }
       }
-      let url: URL;
-      try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); }
-      catch { sendJson(res, 400, { ok: false, error: 'malformed url' }); return; }
 
-      const cfg = deps.settings.getConfig();
-      const ap = deps.getHostAppearance();
-      const getInitialTheme = () => {
-        if (cfg.theme.applyToHost) {
-          const systemMode = cfg.theme.params.mode === 'auto' ? (ap?.isDark ? 'dark' : 'light') : cfg.theme.params.mode;
-          const { tokens } = compileFromThemeConfig(cfg.theme, { systemMode });
-          return { scheme: tokens.mode, bg: tokens.surfaces.s1, fg: tokens.inks.foreground };
-        }
-        if (!ap) return undefined;
-        return {
-          scheme: ap.isDark ? ('dark' as const) : ('light' as const),
-          bg: ap.vars?.['--background'],
-          fg: ap.vars?.['--foreground'],
+      if (isPublicStudioPath(url.pathname)) {
+        const cfg = deps.settings.getConfig();
+        const ap = deps.getHostAppearance();
+        const getInitialTheme = () => {
+          if (cfg.theme.applyToHost) {
+            const systemMode = cfg.theme.params.mode === 'auto' ? (ap?.isDark ? 'dark' : 'light') : cfg.theme.params.mode;
+            const { tokens } = compileFromThemeConfig(cfg.theme, { systemMode });
+            return { scheme: tokens.mode, bg: tokens.surfaces.s1, fg: tokens.inks.foreground };
+          }
+          if (!ap) return undefined;
+          return {
+            scheme: ap.isDark ? ('dark' as const) : ('light' as const),
+            bg: ap.vars?.['--background'],
+            fg: ap.vars?.['--foreground'],
+          };
         };
-      };
-      if (
-        servePublicStudioAsset(req.method, url.pathname, res, {
-          baseDir: deps.baseDir,
-          paths: deps.routeContext.paths,
-          req,
-          searchParams: url.searchParams,
-          studioBundlePath: deps.studioBundlePath,
-          preloadJs: deps.preloadJs,
-          language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),
-          getInitialTheme,
-          renderShellHtml: renderStudioShellHtml,
-        })
-      ) return;
+        if (
+          servePublicStudioAsset(req.method, url.pathname, res, {
+            baseDir: deps.baseDir,
+            paths: deps.routeContext.paths,
+            req,
+            searchParams: url.searchParams,
+            studioBundlePath: deps.studioBundlePath,
+            preloadJs: deps.preloadJs,
+            preloadJsPaths: deps.preloadJsPaths,
+            language: resolveEffectiveLocale(cfg.locale.locale, ap?.lang ?? 'en'),
+            getInitialTheme,
+            renderShellHtml: renderStudioShellHtml,
+          })
+        ) return;
+      }
 
-      if (!isAuthorized(req, url, deps.token)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!hasValidAuth) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
       if (url.pathname.startsWith('/office/')) {
         if (await deps.officeHandler(req, res, url)) return;
         return sendJson(res, 404, { ok: false, error: 'not found' });

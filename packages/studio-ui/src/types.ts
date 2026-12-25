@@ -49,6 +49,7 @@ export interface StudioSessionItem {
   costStatus?: 'known' | 'partial' | 'unknown';
   updatedAt: number;
   subagents: SubagentNode[];
+  doneSubagentCount?: number;
 }
 
 export interface QuotaBurnSummary { burnPctPerHour: number; etaMinutes: number | null; willLastUntilReset: boolean; }

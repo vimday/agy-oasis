@@ -100,22 +100,43 @@ export function extractSidecarToken(): string {
   } catch { return ''; }
 }
 
-export function buildAuthedUrl(path: string): string {
-  const token = extractSidecarToken();
-  if (!token) return path;
-  const sep = path.includes('?') ? '&' : '?';
-  return `${path}${sep}token=${encodeURIComponent(token)}`;
+export function resolveSidecarUrl(path: string): string {
+  if (/^https?:\/\//i.test(path) || typeof window === 'undefined') return path;
+  const baseUrl = window.__ANTIGRAVITY_SIDECAR_CONFIG__?.baseUrl;
+  if (typeof baseUrl === 'string' && /^https?:\/\//i.test(baseUrl.trim())) {
+    try { return new URL(path, baseUrl.trim()).toString(); } catch {}
+  }
+  return path;
 }
 
-export async function studioFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export function buildAuthedUrl(path: string): string {
+  const resolved = resolveSidecarUrl(path);
+  const token = extractSidecarToken();
+  if (!token) return resolved;
+  const sep = resolved.includes('?') ? '&' : '?';
+  return `${resolved}${sep}token=${encodeURIComponent(token)}`;
+}
+
+const DEFAULT_FETCH_TIMEOUT_MS = 12_000;
+
+function withTimeoutInit(init: RequestInit, timeoutMs: number): RequestInit {
+  if (init.signal || timeoutMs <= 0 || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+    return init;
+  }
+  try { return { ...init, signal: AbortSignal.timeout(timeoutMs) }; } catch { return init; }
+}
+
+export async function studioFetch(path: string, init: RequestInit = {}, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS): Promise<Response> {
+  const url = resolveSidecarUrl(path);
+  const reqInit = withTimeoutInit(init, timeoutMs);
   if (typeof window !== 'undefined' && typeof window.sidecar?.fetch === 'function') {
-    return window.sidecar.fetch(path, init);
+    return window.sidecar.fetch(url, reqInit);
   }
   const token = extractSidecarToken();
-  const headers = new Headers(init.headers ?? {});
+  const headers = new Headers(reqInit.headers ?? {});
   if (token) headers.set('X-Sidecar-Token', token);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(path, { ...init, headers });
+  if (reqInit.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  return fetch(url, { ...reqInit, headers });
 }
 
 async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
@@ -131,15 +152,26 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
 }
 
 export async function fetchStudioSnapshot(): Promise<StudioSnapshot> {
-  const res = await studioFetch('/api/snapshot');
+  const res = await studioFetch('/api/snapshot', {}, 8_000);
   if (!res.ok) throw new Error(await parseErrorMessage(res, `Snapshot fetch failed (${res.status})`));
   return (await res.json()) as StudioSnapshot;
 }
 
-export async function postApi<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<T> {
+export async function fetchStudioSnapshotConditional(etag?: string): Promise<
+  { unchanged: true; etag: string } | { unchanged: false; etag: string; snapshot: StudioSnapshot }
+> {
+  const init: RequestInit = etag ? { headers: { 'If-None-Match': etag } } : {};
+  const res = await studioFetch('/api/snapshot', init, 8_000);
+  const nextEtag = typeof res.headers?.get === 'function' ? (res.headers.get('etag') ?? etag ?? '') : (etag ?? '');
+  if (res.status === 304) return { unchanged: true, etag: nextEtag };
+  if (!res.ok) throw new Error(await parseErrorMessage(res, `Snapshot fetch failed (${res.status})`));
+  return { unchanged: false, etag: nextEtag, snapshot: (await res.json()) as StudioSnapshot };
+}
+
+export async function postApi<T = Record<string, unknown>>(path: string, body: unknown = {}, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS): Promise<T> {
   const res = await studioFetch(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
+  }, timeoutMs);
   if (!res.ok) throw new Error(await parseErrorMessage(res, `Request ${path} failed (${res.status})`));
   return (await res.json()) as T;
 }
@@ -200,16 +232,16 @@ export function createHttpStudioTransport(): StudioTransport {
       postApi('/api/proxy/probe', { url, ...opts }),
     detectSystemProxy: () => postApi('/api/rpc', { method: 'proxy.detectSystem', params: {} }),
 
-    runSync: (target) => postApi('/api/sync/run', { target }),
+    runSync: (target) => postApi('/api/sync/run', { target }, 60_000),
     setWebdavPassword: (password: string) => postApi('/api/sync/webdav-password', { password }),
-    previewWebdavRestore: () => postApi('/api/sync/webdav-preview', {}),
-    applyWebdavRestore: (token: string) => postApi('/api/sync/webdav-apply', { token }),
-    importUsage: (source?: string) => postApi('/api/sync/usage-import', source ? { source } : {}),
+    previewWebdavRestore: () => postApi('/api/sync/webdav-preview', {}, 30_000),
+    applyWebdavRestore: (token: string) => postApi('/api/sync/webdav-apply', { token }, 60_000),
+    importUsage: (source?: string) => postApi('/api/sync/usage-import', source ? { source } : {}, 30_000),
 
     saveAiProvider: (provider) => postApi('/api/ai/providers', provider),
     deleteAiProvider: (id: string) => deleteApi(`/api/ai/providers/${encodeURIComponent(id)}`),
     updateTranslators: (translators) => postApi('/api/settings', { translators }),
-    runExternalWorker: (backend: string, prompt: string, cwd?: string) => postApi('/api/external/run', { backend, prompt, cwd }),
+    runExternalWorker: (backend: string, prompt: string, cwd?: string) => postApi('/api/external/run', { backend, prompt, cwd }, 60_000),
     cancelExternalWorker: (workerId: string) => postApi('/api/external/cancel', { workerId }),
 
     listOfficeFiles: () => getApi('/office/list'),
@@ -229,7 +261,7 @@ export function createHttpStudioTransport(): StudioTransport {
     refreshQuota: () => postApi('/api/quota/refresh', {}),
     getVersionInfo: () => postApi<StudioVersionInfo>('/api/update/check', { force: false }),
     checkUpdate: (opts) => postApi<StudioVersionInfo>('/api/update/check', { force: true, ...(opts ?? {}) }),
-    applyUpdate: (opts) => postApi('/api/update/apply', opts ?? {}),
+    applyUpdate: (opts) => postApi('/api/update/apply', opts ?? {}, 90_000),
     relaunch: () => postApi('/api/relaunch', {}),
     sendPetEvent: (payload) => postApi('/api/pet/event', payload),
     importCustomPet: (payload) => postApi('/api/pet/custom/import', payload),

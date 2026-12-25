@@ -9,7 +9,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-pill-btn{position:relative;display:inline-flex;align-items:center;gap:3.5px;padding:0 5.5px;height:23px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--oasis-muted);font:inherit;font-size:11px;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;transition:background 140ms cubic-bezier(.2,.8,.2,1),color 140ms cubic-bezier(.2,.8,.2,1),border-color 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-pill-btn:hover{background:var(--oasis-ctrl-bg);border-color:var(--oasis-border-soft);color:var(--oasis-fg)}
 .oasis-pill-btn[data-open="1"],.oasis-pill-btn[data-active="1"]{background:color-mix(in srgb,var(--primary,var(--oasis-accent)) 13%,transparent);color:var(--primary,var(--oasis-accent));border-color:color-mix(in srgb,var(--primary,var(--oasis-accent)) 30%,transparent)}
-.oasis-pill-btn[data-warn="1"] .oasis-pct,.oasis-pill-btn[data-warn="1"] .oasis-hud-ico{color:var(--oasis-warn-fg);font-weight:620}
+.oasis-pill-btn[data-warn="1"] .oasis-pct,.oasis-pill-btn[data-warn="1"] .oasis-hud-ico{color:var(--oasis-warn-fg);font-weight:600}
 .oasis-hud-ico{flex-shrink:0;opacity:.86;transition:color .16s ease,opacity .16s ease}
 .oasis-pill-btn:hover .oasis-hud-ico{opacity:1}
 .oasis-icon-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;padding:0;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--oasis-muted);cursor:pointer;flex-shrink:0;transition:background 140ms cubic-bezier(.2,.8,.2,1),color 140ms cubic-bezier(.2,.8,.2,1),border-color 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
@@ -30,7 +30,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-cache-chip[data-tier="cold"]{color:var(--oasis-err-fg)}
 .oasis-mkt-pill{gap:3px;padding:0 4.5px}
 .oasis-mkt-lbl{opacity:.72;font-size:10px;letter-spacing:.01em}
-.oasis-mkt-val{color:var(--oasis-fg);font-weight:580;font-size:11px}
+.oasis-mkt-val{color:var(--oasis-fg);font-weight:600;font-size:11px}
 .oasis-mkt-delta{font-size:10px;font-weight:600}
 .oasis-mkt-up{color:var(--oasis-ok-fg)}
 .oasis-mkt-dn{color:var(--oasis-err-fg)}
@@ -40,12 +40,12 @@ ${SHADOW_POLARITY_CSS}
 .oasis-qwin{opacity:.68;font-size:10px}
 .oasis-qval{color:var(--oasis-fg);opacity:.92}
 .oasis-qsep{opacity:.38;margin:0 .5px}
-.oasis-qlow,.oasis-qlow .oasis-qval{color:var(--oasis-warn-fg);opacity:1;font-weight:620}
-.oasis-sub-pill{display:inline-flex;align-items:center;gap:4px;padding:0 5.5px;height:21px;border-radius:999px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:10px;font-weight:540;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;max-width:78px;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;transition:background 140ms cubic-bezier(.2,.8,.2,1),border-color 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
+.oasis-qlow,.oasis-qlow .oasis-qval{color:var(--oasis-warn-fg);opacity:1;font-weight:600}
+.oasis-sub-pill{display:inline-flex;align-items:center;gap:4px;padding:0 5.5px;height:21px;border-radius:999px;border:1px solid var(--oasis-border-soft);background:var(--oasis-ctrl-bg);color:var(--oasis-fg);font:inherit;font-size:10px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;max-width:78px;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;transition:background 140ms cubic-bezier(.2,.8,.2,1),border-color 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-sub-pill:hover{background:var(--oasis-ctrl-hover);border-color:var(--oasis-border)}
 .oasis-sub-dot{width:5px;height:5px;border-radius:50%;background:var(--oasis-ok-fg);flex-shrink:0}
 .oasis-sub-dot[data-wait="1"]{background:var(--oasis-warn-fg)}
-.oasis-compact-chip{padding:1px 5px;border-radius:5px;font-size:9.5px;font-weight:620;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;flex-shrink:0;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
+.oasis-compact-chip{padding:1px 5px;border-radius:5px;font-size:9.5px;font-weight:600;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;flex-shrink:0;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-compact-chip:hover{background:color-mix(in srgb,var(--oasis-warn-fg) 22%,transparent)}
 .oasis-hud-group[data-compact="1"]{gap:1.5px}
 .oasis-hud-group[data-compact="1"] .oasis-pill-btn{padding:0 3.5px;gap:2.5px;font-size:10.5px;letter-spacing:-.015em}
@@ -79,7 +79,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-bar-fill[data-warn="1"]{background:var(--oasis-warn-fg)}
 .oasis-spark{width:100%;height:28px;display:block;color:var(--oasis-accent);margin-top:2px}
 .oasis-meta{font-size:10.5px;color:var(--oasis-muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.oasis-compact-chip{padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:620;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
+.oasis-compact-chip{padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--oasis-warn-fg) 14%,transparent);color:var(--oasis-warn-fg);border:1px solid color-mix(in srgb,var(--oasis-warn-fg) 32%,transparent);cursor:pointer;transition:background 140ms cubic-bezier(.2,.8,.2,1),transform 140ms cubic-bezier(.2,.8,.2,1)}
 .oasis-compact-chip:hover{background:color-mix(in srgb,var(--oasis-warn-fg) 22%,transparent)}
 .oasis-compact-chip:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.oasis-ctx-pop,.oasis-ctx-pop *{transition:none!important;animation:none!important}}

@@ -174,6 +174,20 @@ export function usePetSignatureTricks(opts: {
     sendNativePetPlay(api, nativeLive, 'dance');
   }, [addLocalXp, api, canChime, character, clearPokeTimers, customQuips, isCustom, isZh, locale, nativeLive, setQuipText, setTimedTrick, spawnBurst, volume]);
 
+  const stepTarsHumor = useCallback((delta: 1 | -1) => {
+    if (isCustom || character !== 'tars') return;
+    clearPokeTimers();
+    const curIdx = TARS_HUMOR_STEPS.indexOf(tarsHumorPct as (typeof TARS_HUMOR_STEPS)[number]);
+    const nextIdx = Math.max(0, Math.min(TARS_HUMOR_STEPS.length - 1, (curIdx >= 0 ? curIdx : 2) + delta));
+    const nextPct = TARS_HUMOR_STEPS[nextIdx]!;
+    setTarsHumorPct(nextPct);
+    setTimedTrick('tars-dial', 2200);
+    setQuipText(tarsHumorQuip(nextPct, isZh, locale));
+    if (nextPct === 100) { triggerSpin(); showCameo('endurance', 1400); }
+    spawnBurst(nextPct === 100 ? 5 : 2, 'tars', nextPct >= 90);
+    if (canChime) playSignatureSound('tars', nextPct === 100 ? 'dance' : 'trick', volume);
+  }, [canChime, character, clearPokeTimers, isCustom, isZh, locale, setQuipText, setTimedTrick, showCameo, spawnBurst, tarsHumorPct, triggerSpin, volume]);
+
   const serverXp = serverBond?.byCharacter?.[rawChar]?.xp ?? 0;
   const totalXp = Math.max(serverXp, localXpMap[rawChar] ?? 0);
   const bondLevel = Math.max(serverBond?.byCharacter?.[rawChar]?.level ?? 1, resolveBondLevel(totalXp));
@@ -186,6 +200,7 @@ export function usePetSignatureTricks(opts: {
     triggerSignatureTrick,
     catchRockyBump,
     triggerDance,
+    stepTarsHumor,
     recordPokeXp: (delta = 2) => addLocalXp(delta),
   };
 }

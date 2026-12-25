@@ -14,8 +14,8 @@ ${SHADOW_POLARITY_CSS}
   position:fixed;z-index:${FLOATING_Z_INDEX.scenePopover};width:min(380px,100vw - 24px);
   padding:14px 15px 11px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;
   overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:14px;
-  background:color-mix(in srgb,var(--oasis-opaque-surface) 94%,transparent);
-  backdrop-filter:blur(20px) saturate(155%);-webkit-backdrop-filter:blur(20px) saturate(155%);
+  background:color-mix(in srgb,var(--oasis-opaque-surface) 88%,transparent);
+  backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);
   color:var(--oasis-fg);
   border:1px solid var(--oasis-border);box-shadow:var(--oasis-hi-edge),var(--oasis-shadow);
   font:12px/1.4 var(--oasis-font);font-variant-numeric:tabular-nums;
@@ -97,9 +97,9 @@ ${SCENE_PICKER_STYLES}
   background:color-mix(in srgb,var(--oasis-accent) 10%,var(--oasis-opaque-surface))
 }
 .oasis-quiet-tools [aria-pressed="true"] i{background:var(--oasis-accent);border-color:transparent}
-.oasis-quick-chips{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.oasis-quick-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .oasis-qchip{
-  display:inline-flex;align-items:center;gap:5px;flex:1 1 0;min-width:0;min-height:24px;padding:2px 8px;
+  display:inline-flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;min-height:24px;padding:2px 9px;
   border-radius:999px;font-size:11px;font-weight:500;color:var(--oasis-muted);
   background:var(--oasis-ctrl-bg);border:1px solid var(--oasis-border-soft);white-space:nowrap
 }
