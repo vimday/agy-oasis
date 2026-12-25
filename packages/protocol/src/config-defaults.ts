@@ -231,7 +231,7 @@ function createBaseOasisConfig(): OasisConfig {
       clickSound: true,
       showMarketTicker: false,
       marketPriceOnly: false,
-      autonomousRoam: true,
+      autonomousRoam: false,
       smartPresence: false,
     },
     enabledPackIds: {},

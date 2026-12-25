@@ -24,7 +24,7 @@ enum PetArtCache {
     private static var missRetryAfter: [String: CFAbsoluteTime] = [:]
     private static let maxBytes: UInt64 = 1024 * 1024
     private static let maxPixelDim = 1024
-    private static let maxEntries = 24
+    private static let maxEntries = 36
     private static let statIntervalSec: CFAbsoluteTime = 2.0
     private static let missBackoffSec: CFAbsoluteTime = 3.0
 

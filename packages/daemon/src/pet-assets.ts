@@ -148,13 +148,15 @@ export function loadDesktopPetArtAsset(
   return readFirstImage(join(bundledDir, id), defPose) ?? readFirstImage(bundledDir, id);
 }
 
+const NON_POSE_STEMS = new Set(['atlas', 'rig', 'body_main', 'tail_back']);
+
 function listAvailablePoses(id: BuiltinDesktopPetCharacter, baseDir: string, paths?: Pick<OasisPaths, 'oasisHome'>): string[] {
   const names = new Set<string>();
   const scan = (dir: string) => {
     try {
       for (const file of readdirSync(dir)) {
         const m = /^([a-z][a-z0-9_]{1,19})\.(?:webp|png)$/.exec(file);
-        if (m && m[1] !== 'atlas') names.add(m[1]!);
+        if (m && !NON_POSE_STEMS.has(m[1]!)) names.add(m[1]!);
       }
     } catch {}
   };

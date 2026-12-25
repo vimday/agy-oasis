@@ -293,18 +293,18 @@ enum PetFXRenderer {
             let s = sin(p * .pi)
             switch snap.curiosityKind {
             case .glanceTilt:
-                angle += CGFloat(sin(p * .pi * 2.0) * 0.075)
-                dy -= CGFloat(s * 0.9)
+                angle += CGFloat(sin(p * .pi * 2.0) * 0.042)
+                dy -= CGFloat(s * 0.55)
             case .miniHop:
-                dy -= CGFloat(s * 3.8)
-                scale = CGFloat(1.0 + s * 0.04)
+                dy -= CGFloat(s * 2.4)
+                scale = CGFloat(1.0 + s * 0.025)
             case .ambientDrift:
-                dx += CGFloat(sin(p * .pi * 2.0) * 1.2)
-                dy -= CGFloat(s * 1.6)
+                dx += CGFloat(sin(p * .pi * 2.0) * 0.75)
+                dy -= CGFloat(s * 1.0)
             case .rareFlourish:
-                dy -= CGFloat(s * 4.2)
-                angle += CGFloat(sin(p * .pi * 2.0) * 0.05)
-                scale = CGFloat(1.0 + s * 0.055)
+                dy -= CGFloat(s * 2.6)
+                angle += CGFloat(sin(p * .pi * 2.0) * 0.032)
+                scale = CGFloat(1.0 + s * 0.032)
             case .sparklePuff, .none:
                 break
             }

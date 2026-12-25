@@ -228,7 +228,7 @@ export const DesktopPetConfigSchema = z.object({
   clickSound: z.boolean().default(true),
   showMarketTicker: z.boolean().default(false),
   marketPriceOnly: z.boolean().default(false),
-  autonomousRoam: z.boolean().default(true),
+  autonomousRoam: z.boolean().default(false),
   smartPresence: z.boolean().default(false),
 });
 export type DesktopPetConfig = z.infer<typeof DesktopPetConfigSchema>;

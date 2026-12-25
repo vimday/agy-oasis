@@ -549,7 +549,10 @@ final class OasisDesktopPetPanel: NSObject {
         }
 
         let curMood = effectiveMoodNow(now)
-        let allowCuriosity = curMood != "sleep" && curMood != "idle" && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isStrolling && !physicsState.isChasing && !trickState.isActive(now: now)
+        let isAtlasActive = actionMachine.lastSlice != nil
+        let allowCuriosity = !isAtlasActive && curMood == "waiting"
+            && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isWalking
+            && !trickState.isActive(now: now)
         fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
         let physStep = physicsState.tick(dt: dt, now: now, character: state.character)
         applyPhysicsStep(physStep, now: now)
@@ -559,9 +562,12 @@ final class OasisDesktopPetPanel: NSObject {
         let speechNow = speechEngine.sample(now: now)
         let activeStyle = morphOverrideStyle ?? state.style
         let basePose = DesktopPetState.resolvePoseKey(character: state.character, mood: curMood, style: activeStyle, altFrame: false)
-        let wantTalk = (now >= morphUntil) && PetSpeechEngine.shouldShowTalkSprite(character: state.character, basePose: basePose, speech: speechNow)
+        // Slot 4 decouples lip-sync from pose morphs so speaking never cuts out during transitions!
+        let wantTalk = PetSpeechEngine.shouldShowTalkSprite(character: state.character, basePose: basePose, speech: speechNow)
         let physPoseNow = physicsState.pose(now: now, phase: phase, character: state.character)
-        let lifeSuppressed = physicsState.isDragging || physicsState.isFlinging || trickState.isActive(now: now)
+        // Single-Owner Motion Arbitration: suppress Life gestures during ANY locomotion, drag, dance, trick, or external atlas!
+        let lifeSuppressed = isAtlasActive || physicsState.isDragging || physicsState.isFlinging
+            || physicsState.isWalking || physicsState.isDancingNow(now: now) || trickState.isActive(now: now)
 
         lastLifePose = lifeState.tick(
             dt: dt, now: now, character: state.character, mood: curMood,
@@ -638,7 +644,8 @@ final class OasisDesktopPetPanel: NSObject {
         let now = CFAbsoluteTimeGetCurrent()
         let mood = effectiveMoodNow(now)
         let animating = displayDriver.isRunning
-        let altFrame = animating && ((Int(floor(phase / 0.36)) & 1) == 1)
+        // Calm, crisp 3.33 FPS Moonlab paw-tap cadence during active working (0.05px locked desk!)
+        let altFrame = animating && mood == "working" && ((Int(floor(phase / 0.30)) & 1) == 1)
         let poseKey = trackPoseTransition(mood: mood, altFrame: altFrame, now: now)
         let pokeProgress: Double
         if pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration {
@@ -653,21 +660,23 @@ final class OasisDesktopPetPanel: NSObject {
             morphProgress = 1.0
         }
         let activeStyle = morphOverrideStyle ?? state.style
-        let atlasSlice = actionMachine.advance(
-            dt: 0.0,
-            character: state.character,
-            style: activeStyle,
-            effectiveMood: mood,
-            isDragging: physicsState.isDragging,
-            isWalking: physicsState.isWalking,
-            walkDeltaX: 0.0,
-            walkDirX: physicsState.walkDirectionX,
-            isDancing: physicsState.isDancingNow(now: now),
-            isPoke: pokeProgress > 0,
-            isSleeping: mood == "sleep" || isAutoSleeping,
-            hasCameo: fxState.activeCameoPose(now: now) != nil,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        )
+        let atlasSlice: PetAtlasFrameSlice? = animating
+            ? actionMachine.lastSlice
+            : actionMachine.advance(
+                dt: 0.0,
+                character: state.character,
+                style: activeStyle,
+                effectiveMood: mood,
+                isDragging: physicsState.isDragging,
+                isWalking: physicsState.isWalking,
+                walkDeltaX: 0.0,
+                walkDirX: physicsState.walkDirectionX,
+                isDancing: physicsState.isDancingNow(now: now),
+                isPoke: pokeProgress > 0,
+                isSleeping: mood == "sleep" || isAutoSleeping,
+                hasCameo: fxState.activeCameoPose(now: now) != nil,
+                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            )
         let snap = PetRenderSnapshot(
             state: state,
             effectiveMood: mood,
@@ -693,7 +702,8 @@ final class OasisDesktopPetPanel: NSObject {
             speech: speechEngine.sample(now: now),
             lifePose: lastLifePose,
             atlasSlice: atlasSlice,
-            hoveredSatellite: hoveredSatellite
+            hoveredSatellite: hoveredSatellite,
+            isWalking: physicsState.isWalking
         )
         canvas.commitFrame(snap)
     }

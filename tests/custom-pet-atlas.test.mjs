@@ -371,22 +371,55 @@ describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades'
     assert.ok(host.textContent.includes('oasis.pet.smartPresence'), 'renders Smart Presence switch');
   });
 
-  it('ships valid 8x8 multi-frame WebP atlases & oasis-pet.json manifests for all 6 built-in companions', () => {
+  it('enforces v2.3.0 Living Companion HD asset quality gates, 256x256 linear rig.png maps, 2-layer Whale, and opt-in roam', () => {
+    const petRoot = path.join(process.cwd(), 'plugin/assets/pet');
     const atlases = petAssetsMod.loadBuiltinPetAtlases(path.join(process.cwd(), 'packages/daemon/src'));
-    const requiredStates = ['idle', 'walk', 'working', 'waiting', 'happy', 'error', 'sleep', 'drag'];
+    assert.equal(Object.keys(atlases).length, 0, 'built-in low-res atlas.webp sheets removed (custom:* still uses atlas engine)');
+    assert.equal(protocol.createDefaultOasisConfig().desktopPet.autonomousRoam, false, 'autonomousRoam defaults to opt-in false');
+    assert.equal(protocol.OasisConfigSchema.parse({}).desktopPet.autonomousRoam, false, 'schema autonomousRoam defaults to false');
+
+    const manifest = petAssetsMod.loadDesktopPetPoseManifest(path.join(process.cwd(), 'packages/daemon/src'));
     for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
-      const entry = atlases[id];
-      assert.ok(entry, `${id} built-in atlas loaded`);
-      assert.match(entry.atlasUrl, new RegExp(`^/pet-art/${id}/atlas\\.webp\\?v=[0-9a-f]{12}$`));
-      assert.equal(entry.manifest.cols, 8);
-      assert.equal(entry.manifest.rows, 8);
-      assert.equal(entry.manifest.frameWidth, 256);
-      assert.equal(entry.manifest.frameHeight, 256);
-      assert.equal(entry.manifest.blendMode, ['pup', 'golden', 'whale'].includes(id) ? 'crisp' : 'crossfade');
-      for (const st of requiredStates) {
-        const anim = entry.manifest.states[st];
-        assert.ok(anim && anim.frames >= 4, `${id}.${st} has >= 4 frames`);
+      assert.equal(fs.existsSync(path.join(petRoot, id, 'atlas.webp')), false, `${id}/atlas.webp removed`);
+      assert.equal(fs.existsSync(path.join(petRoot, id, 'oasis-pet.json')), false, `${id}/oasis-pet.json removed`);
+      for (const internal of ['rig', 'body_main', 'tail_back', 'atlas']) {
+        assert.equal(Object.prototype.hasOwnProperty.call(manifest[id] ?? {}, internal), false, `${id} pose manifest hides internal ${internal}`);
       }
+      // Verify 640x640 HD master WebP dimensions
+      const heroFile = id === 'joi' ? 'coat.webp' : 'idle.webp';
+      const heroDims = store.detectImageHeader(fs.readFileSync(path.join(petRoot, id, heroFile)));
+      assert.deepEqual(heroDims, { width: 640, height: 640, format: 'webp', hasAlpha: true }, `${id}/${heroFile} is 640x640 transparent WebP`);
+
+      // Verify 256x256 linear RGBA8 rig.png (R=2.5D depth, G=ear/hair/hem sway, B=breath, A=foot pin)
+      const rigDec = store.decodePngRgba(fs.readFileSync(path.join(petRoot, id, 'rig.png')));
+      assert.equal(rigDec.width, 256, `${id}/rig.png width=256`);
+      assert.equal(rigDec.height, 256, `${id}/rig.png height=256`);
+      let rMin = 255, rMax = 0, gMax = 0, aBottomMax = 0;
+      for (let y = 0; y < 256; y += 1) {
+        for (let x = 0; x < 256; x += 1) {
+          const o = (y * 256 + x) * 4;
+          const r = rigDec.rgba[o], g = rigDec.rgba[o + 1], a = rigDec.rgba[o + 3];
+          if (r < rMin) rMin = r;
+          if (r > rMax) rMax = r;
+          if (g > gMax) gMax = g;
+          if (y >= 242 && a > aBottomMax) aBottomMax = a;
+        }
+      }
+      assert.ok(rMax - rMin >= 40, `${id}/rig.png has valid 2.5D depth range (${rMin}..${rMax})`);
+      assert.ok(aBottomMax >= 220, `${id}/rig.png pins feet solidly to ground (bottom A=${aBottomMax})`);
+      if (id !== 'tars') assert.ok(gMax >= 140, `${id}/rig.png carries secondary ear/hair/hem sway weights (maxG=${gMax})`);
+    }
+
+    // Verify repaired 640x640 pixel-locked pairs, 2-layer Whale, and 5-limb Rocky poses
+    const mustBe640 = [
+      'pup/blink.webp', 'pup/talk.webp', 'pup/working.webp', 'pup/working_b.webp',
+      'golden/blink.webp', 'golden/working.webp', 'golden/working_b.webp',
+      'whale/blink.webp', 'whale/talk.webp', 'whale/body_main.webp', 'whale/tail_back.webp',
+      'joi/blink.webp', 'joi/talk.webp', 'rocky/working.webp', 'rocky/happy.webp',
+    ];
+    for (const rel of mustBe640) {
+      const dims = store.detectImageHeader(fs.readFileSync(path.join(petRoot, rel)));
+      assert.deepEqual(dims, { width: 640, height: 640, format: 'webp', hasAlpha: true }, `${rel} must be 640x640 transparent WebP`);
     }
   });
 
@@ -430,7 +463,7 @@ describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades'
     assert.equal(dec4.rgba[5], 255);
 
     // 4. Re-importing WebP -> PNG removes stale atlas.webp and WebP summary points previewUrl to atlasUrl
-    const webpBuf = fs.readFileSync(path.join(process.cwd(), 'plugin/assets/pet/pup/atlas.webp'));
+    const webpBuf = fs.readFileSync(path.join(process.cwd(), 'plugin/assets/pet/pup/idle.webp'));
     store.importCustomPetFromBuffers(root, { filename: 'switchy.webp', atlasBuffer: webpBuf }, { id: 'switchy', cols: 8, rows: 8 });
     const webpSum = petAssetsMod.loadCustomDesktopPetSummaries({ oasisHome: tmp }).find((p) => p.id === 'switchy');
     assert.ok(webpSum && webpSum.previewUrl === webpSum.atlasUrl, 'WebP custom pet without preview.png uses atlasUrl for CSS crop');

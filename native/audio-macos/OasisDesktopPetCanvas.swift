@@ -467,38 +467,70 @@ final class PetCanvasView: NSView {
         var blinkImg: CGImage? = nil
         var blinkKey: String? = nil
         var blinkBlend: Float = 0.0
+        var talkImg: CGImage? = nil
+        var talkKey: String? = nil
+        var talkBlend: Float = 0.0
+        var rigImg: CGImage? = nil
+        var rigKey: String? = nil
+        var tailImg: CGImage? = nil
+        var tailKey: String? = nil
+        let defPose = DesktopPetState.defaultPose(for: ch)
+        let isMorphing = snap.morphProgress < 0.999
+        let isHeroPose = (activePose == defPose || activePose == "talk" || activePose == "blink")
 
         if let slice {
             primaryImg = slice.image
             primaryKey = slice.bundleKey
         } else {
-            guard let baseImg = PetArtCache.image(for: ch, pose: activePose) else { return false }
-            let defPose = DesktopPetState.defaultPose(for: ch)
-            let isMorphing = snap.morphProgress < 0.999
+            // Whale 2-layer split (`body_main.webp` + fluid `tail_back.webp`) on default idle hero pose
+            let useWhaleSplit = (ch == "whale" && activePose == "idle" && !isMorphing)
+            let resolvedBaseImg: CGImage?
+            let resolvedBaseKey: String
+            if useWhaleSplit,
+               let bodyMain = PetArtCache.image(for: "whale", pose: "body_main", allowFallback: false),
+               let tailBack = PetArtCache.image(for: "whale", pose: "tail_back", allowFallback: false) {
+                resolvedBaseImg = bodyMain
+                resolvedBaseKey = "whale/body_main"
+                tailImg = tailBack
+                tailKey = "whale/tail_back"
+            } else {
+                resolvedBaseImg = PetArtCache.image(for: ch, pose: activePose)
+                resolvedBaseKey = "\(ch)/\(activePose)"
+            }
+            guard let baseImg = resolvedBaseImg else { return false }
+
             if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
                let prevImg = PetArtCache.image(for: ch, pose: prevPose) {
                 primaryImg = prevImg
                 primaryKey = "\(ch)/\(prevPose)"
                 secondaryImg = baseImg
-                secondaryKey = "\(ch)/\(activePose)"
+                secondaryKey = resolvedBaseKey
                 blendT = Float(snap.morphProgress)
             } else {
                 primaryImg = baseImg
-                primaryKey = "\(ch)/\(activePose)"
-                if snap.lifePose.talkBlend > 0.005, activePose == defPose,
-                   let talkImg = PetArtCache.image(for: ch, pose: "talk", allowFallback: false) {
-                    secondaryImg = talkImg
-                    secondaryKey = "\(ch)/talk"
-                    blendT = snap.lifePose.talkBlend
-                }
+                primaryKey = resolvedBaseKey
             }
-            if !isMorphing && activePose == defPose && snap.lifePose.blinkBlend > 0.004
-                && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi") {
-                if let bi = PetArtCache.image(for: ch, pose: "blink", allowFallback: false) {
-                    blinkImg = bi
-                    blinkKey = "\(ch)/blink"
-                    blinkBlend = snap.lifePose.blinkBlend
-                }
+
+            // P2 Slot 4: Independent lip-sync (`texTalk`) — composes cleanly alongside morphs & blinks!
+            if isHeroPose && snap.lifePose.talkBlend > 0.005,
+               let ti = PetArtCache.image(for: ch, pose: "talk", allowFallback: false) {
+                talkImg = ti
+                talkKey = "\(ch)/talk"
+                talkBlend = snap.lifePose.talkBlend
+            }
+            // P2 Slot 3: Natural eye blink & head-pet warm squint (`texBlink`)
+            if isHeroPose && snap.lifePose.blinkBlend > 0.004
+                && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi"),
+               let bi = PetArtCache.image(for: ch, pose: "blink", allowFallback: false) {
+                blinkImg = bi
+                blinkKey = "\(ch)/blink"
+                blinkBlend = snap.lifePose.blinkBlend
+            }
+            // P1: Linear RGBA8 Rig & 2.5D Depth Map (`rig.png`) on aligned hero pose (zero misplaced ear/hair masks on desk poses!)
+            if isHeroPose && !isMorphing,
+               let ri = PetArtCache.image(for: ch, pose: "rig", allowFallback: false) {
+                rigImg = ri
+                rigKey = "\(ch)/rig"
             }
         }
 
@@ -514,13 +546,13 @@ final class PetCanvasView: NSView {
             return Float(max(lo, min(hi, v)))
         }
         let pokeHop: CGFloat = snap.pokeProgress > 0.001
-            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 6.5 : 4.2))
+            ? -CGFloat(sin(snap.pokeProgress * .pi) * (snap.comboBoost ? 5.0 : 3.2))
             : 0
         let totalDx = fx.dx + phys.dx + lp.dx + spm.dx
         let totalDy = fx.dy + phys.dy + lp.dy + spm.dy + pokeHop
         let totalAngle = fx.angle + phys.angle + lp.angle + spm.angle
-        let sx = safe(fx.scale * phys.scaleX * lp.scaleX * spm.scaleX, 0.68, 1.20, fallback: 1.0)
-        let sy = safe(fx.scale * phys.scaleY * lp.scaleY * spm.scaleY, 0.84, 1.18, fallback: 1.0)
+        let sx = safe(fx.scale * phys.scaleX * lp.scaleX * spm.scaleX, 0.72, 1.16, fallback: 1.0)
+        let sy = safe(fx.scale * phys.scaleY * lp.scaleY * spm.scaleY, 0.86, 1.14, fallback: 1.0)
 
         let tintRGB: SIMD3<Float> = {
             switch ch {
@@ -547,14 +579,15 @@ final class PetCanvasView: NSView {
             return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.068 : 0.055
         }()
 
-        let ventPulse: Float = (ch == "rocky") && snap.isAnimating
-            ? Float(0.5 + 0.5 * sin(snap.phase * 2.2)) * lp.breathEnv
+        let ventPulse: Float = (ch == "rocky") && (snap.isAnimating || snap.speech.active)
+            ? Float(0.45 + 0.55 * sin(snap.phase * 2.4)) * max(lp.breathEnv, snap.speech.active ? 0.9 : 0.0)
             : 0.0
         // Solid 100% opaque resting sleep (gentle -8% evening lamp dim, zero ghost transparency!)
         let sleepDim: Float = (snap.effectiveMood == "sleep") ? 0.92 : 1.0
 
-        // TARS live chest OLED gauge & amber Cue Light (on front-facing chassis skins)
-        let tarsFront = ch == "tars" && (activePose == "idle" || activePose == "case" || activePose == "endurance" || activePose == "talk")
+        // TARS 3D Articulated 4-Slab + Live Local-Space OLED (strictly gated on canonical front chassis, never atlas/case!)
+        let tarsFront = ch == "tars" && slice == nil && (activePose == "idle" || activePose == "endurance" || activePose == "talk")
+        let tarsArticulated = tarsFront && !isMorphing
         let oledState: Float = !tarsFront ? 0.0 : (snap.effectiveMood == "error" ? 2.0 : 1.0)
         let oledHumorNorm: Float = {
             if snap.effectiveMood == "working" || snap.effectiveMood == "reading" {
@@ -569,6 +602,15 @@ final class PetCanvasView: NSView {
                 : Float(0.18 + 0.14 * sin(snap.phase * 1.4))
         )
 
+        // Whale 2-layer tail wave: restrained +-4.2 deg calm idle, +-7.2 deg happy/poke, silky double-harmonic fluid bend
+        let tailAmp: Float = (snap.effectiveMood == "happy" || snap.pokeProgress > 0.001) ? 1.55 : 1.0
+        let tailAngleRad: Float = tailImg != nil
+            ? (sin(lp.breathPhase * 1.15) * 0.068 * tailAmp * lp.breathEnv
+                + sin(lp.breathPhase * 2.30 - 0.5) * 0.016 * tailAmp * lp.breathEnv
+                + lp.lagX * 0.45)
+            : 0.0
+        let tailTipBend: Float = tailImg != nil ? (cos(lp.breathPhase * 1.15) * 0.042 * tailAmp * lp.breathEnv) : 0.0
+
         let params = PetMetalDrawParams(
             character: ch,
             primaryImage: primaryImg,
@@ -577,8 +619,17 @@ final class PetCanvasView: NSView {
             secondaryKey: secondaryKey,
             blinkImage: blinkImg,
             blinkKey: blinkKey,
+            talkImage: talkImg,
+            talkKey: talkKey,
+            rigImage: rigImg,
+            rigKey: rigKey,
+            tailImage: tailImg,
+            tailKey: tailKey,
+            tailAngleRad: tailAngleRad.isFinite ? tailAngleRad : 0,
+            tailTipBend: tailTipBend.isFinite ? tailTipBend : 0,
             blendT: blendT.isFinite ? max(0, min(1, blendT)) : 0,
             blinkBlend: blinkBlend.isFinite ? max(0, min(1, blinkBlend)) : 0,
+            talkBlend: talkBlend.isFinite ? max(0, min(1, talkBlend)) : 0,
             sleepDim: sleepDim,
             timeSec: snap.phase.isFinite ? Float(snap.phase) : 0,
             dxNorm: safe(totalDx / 64.0, -0.45, 0.45),
@@ -589,8 +640,8 @@ final class PetCanvasView: NSView {
             scaleY: sy,
             breathPhase: lp.breathPhase.isFinite ? lp.breathPhase : 0,
             breathEnv: lp.breathEnv.isFinite ? max(0, min(1, lp.breathEnv)) : 0,
-            swayX: lp.swayX.isFinite ? max(-0.12, min(0.12, lp.swayX)) : 0,
-            lagX: lp.lagX.isFinite ? max(-0.12, min(0.12, lp.lagX)) : 0,
+            swayX: lp.swayX.isFinite ? max(-0.10, min(0.10, lp.swayX)) : 0,
+            lagX: lp.lagX.isFinite ? max(-0.10, min(0.10, lp.lagX)) : 0,
             gazeX: lp.gazeX.isFinite ? max(-1, min(1, lp.gazeX)) : 0,
             gazeY: lp.gazeY.isFinite ? max(-1, min(1, lp.gazeY)) : 0,
             tintRGB: tintRGB,
@@ -609,9 +660,13 @@ final class PetCanvasView: NSView {
             atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
             nextAtlasRect: slice?.nextFrameRect ?? SIMD4<Float>(0, 0, 1, 1),
             atlasFrameBlend: slice?.frameBlend ?? 0.0,
-            flipX: slice?.flipX ?? false,
+            flipScale: slice?.flipScale ?? 1.0,
             isAtlas: slice != nil,
-            physicsModeOverride: slice?.physicsMode
+            physicsModeOverride: slice?.physicsMode,
+            tarsArticulated: tarsArticulated,
+            isWalking: snap.isWalking,
+            isHappyBurst: snap.effectiveMood == "happy" || snap.pokeProgress > 0.001,
+            isWorkingMood: snap.effectiveMood == "working" || snap.effectiveMood == "reading" || snap.effectiveMood == "waiting"
         )
         return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
     }

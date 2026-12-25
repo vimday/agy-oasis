@@ -6,15 +6,12 @@ import QuartzCore
 import simd
 
 // OasisDesktopPetMetal.swift
-// Native macOS GPU 60-120fps Material-Honest 2.5D Soft-Body & Segmented Rigid Mesh Renderer (MSL 3.0, zero .metallib).
-// - Procedural 16x24 triangle grid (768 tris, <0.09ms/frame) with per-character material physics:
-//   * pup (0) & golden (1): bouncy organic squash/stretch (golden 25% calmer & deeper breath)
-//   * whale (2): buoyant breath + independent tail-fin wave + top ahoge crown spring (Track 1 exact UVs)
-//   * joi (3): realistic restrained chest breath + hair/hem breeze + cinematic soft-focus crossfade + grounded shadow (zero holo/scanlines)
-//   * rocky (4): zero rubber stretch + rigid basalt carapace rock + 5-leg pressure micro-step + warm vent resonance
-//   * tars (5): zero rubber stretch + 4-slab vertical hydraulic step + live chest OLED bars & amber Cue Light (Track 1 exact UVs)
-// - 3-texture slot composition (`texA`, `texB` lip-sync/morph, `texBlink` natural blink & head-pet squint)
-// - 4-neighbor interior Ambient Rim Light (5-9% warm/accent key, premultiplied-alpha safe, zero exterior halo).
+// Living Companion Engine v3.0 — Native macOS GPU 60-120Hz Material-Honest 2.5D & Articulated Renderer (MSL 3.0, zero .metallib).
+// - 4 Composable Rendering Primitives:
+//   * P1: 640px Mipmapped HD Masters + Linear RGBA8 Rig/2.5D Depth Map (`rig.png`: R=depth, G=ears/hair/hem, B=calm breath, A=0px foot pin)
+//   * P2: 4-Slot Fragment Composer (`texA`, `texB` pose morph, `texBlink` natural blink/squint, `texTalk` lip-sync) — zero cancellation!
+//   * P3: Surgical Articulated / Multi-Layer Quads (TARS 4-slab 3D boxes + Whale 2-layer fluid back tail in OasisDesktopPetMetalRig.swift)
+//   * P4: Community Atlas Engine (`custom:*` Confirmo 8x7 & Codex 8x9/8x11) with strict Motion Ownership Mutex & 160ms state transition blend.
 
 struct PetMetalSpriteUniforms {
     var viewportRect: SIMD4<Float>     // (minX, minY, width, height) in NDC [-1, 1]
@@ -22,14 +19,14 @@ struct PetMetalSpriteUniforms {
     var scalePivot: SIMD4<Float>       // (scaleX, scaleY, pivotU, pivotV)
     var softBody: SIMD4<Float>         // (breathPhase, breathAmp, swayX, lagX)
     var gazeTilt: SIMD4<Float>         // (gazeX, gazeY, perspStrength, charMode: 0=pup..5=tars)
-    var morphParams: SIMD4<Float>      // (blendT, sleepDim [0.92..1.0], unused, timeSec)
+    var morphParams: SIMD4<Float>      // (blendT, sleepDim [0.92..1.0], talkBlend [0..1], timeSec)
     var fxTint: SIMD4<Float>           // (tintR, tintG, tintB, baseAlpha)
-    var blinkAux: SIMD4<Float>         // (blinkBlend, eyeMouthSplitV, ventPulse, secondaryAmp)
+    var blinkAux: SIMD4<Float>         // (blinkBlend, eyeSplitV, ventPulse, secondaryAmp)
     var rimParams: SIMD4<Float>        // (rimR, rimG, rimB, rimIntensity [0.05..0.09])
-    var mechParams: SIMD4<Float>       // (slabStepPhase, oledActive [0=off,1=live,2=err], oledHumorNorm, oledCuePulse)
+    var mechParams: SIMD4<Float>       // (slabStepPhase, oledActive [0/1/2], oledHumorNorm, oledCuePulse)
     var atlasRect: SIMD4<Float>        // (u0, v0, uW, vH) in normalized atlas space (0,0,1,1 for single sprite)
-    var nextAtlasRect: SIMD4<Float>    // next frame rect for smooth crossfade
-    var atlasControl: SIMD4<Float>     // (frameBlend, flipX [0|1], isAtlas [0|1], 0)
+    var nextAtlasRect: SIMD4<Float>    // next frame / transition target rect
+    var atlasControl: SIMD4<Float>     // (frameBlend, flipScale [-1..+1], isAtlas [0|1], hasRigMask [0|1])
 }
 
 struct PetMetalShadowUniforms {
@@ -45,8 +42,17 @@ struct PetMetalDrawParams {
     let secondaryKey: String?
     let blinkImage: CGImage?
     let blinkKey: String?
+    let talkImage: CGImage?
+    let talkKey: String?
+    let rigImage: CGImage?
+    let rigKey: String?
+    let tailImage: CGImage?
+    let tailKey: String?
+    let tailAngleRad: Float
+    let tailTipBend: Float
     let blendT: Float
     let blinkBlend: Float
+    let talkBlend: Float
     let sleepDim: Float
     let timeSec: Float
     let dxNorm: Float
@@ -77,9 +83,13 @@ struct PetMetalDrawParams {
     let atlasRect: SIMD4<Float>
     let nextAtlasRect: SIMD4<Float>
     let atlasFrameBlend: Float
-    let flipX: Bool
+    let flipScale: Float               // smooth damped horizontal mirror [-1..+1] (1 = normal, -1 = mirrored)
     let isAtlas: Bool
     let physicsModeOverride: Int?
+    let tarsArticulated: Bool
+    let isWalking: Bool
+    let isHappyBurst: Bool
+    let isWorkingMood: Bool
 }
 
 private let kPetMetalShaderSource = """
@@ -145,12 +155,20 @@ fragment float4 petShadowFragment(ShadowVSOut in [[stage_in]],
 }
 
 vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
-                               constant SpriteUniforms& u [[buffer(0)]]) {
+                               constant SpriteUniforms& u [[buffer(0)]],
+                               texture2d<float> texRigMask [[texture(0)]]) {
+    constexpr sampler rigSamp(coord::normalized, address::clamp_to_edge, filter::linear);
+
     uint cell = vid / 6;
     uint corner = vid % 6;
     float2 g = float2(float(cell % kCols), float(cell / kCols)) + kQuad[corner];
     float2 uv = g / float2(float(kCols), float(kRows));
-    bool flipX = (u.atlasControl.y > 0.5);
+
+    float flipScale = u.atlasControl.y;
+    bool flipX = (flipScale < 0.0);
+    float flipWidth = max(0.18, abs(flipScale));
+    bool isAtlas = (u.atlasControl.z > 0.5);
+    bool hasRig = (!isAtlas && u.atlasControl.w > 0.5);
     float2 charUV = float2(flipX ? (1.0 - uv.x) : uv.x, uv.y);
 
     int mode = int(round(u.gazeTilt.w)); // 0=pup, 1=golden, 2=whale, 3=joi, 4=rocky, 5=tars
@@ -162,103 +180,85 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
     float2 p = uv;
     float phase = u.softBody.x;
     float bAmp = u.softBody.y;
-    float breath = sin(phase) + 0.24 * sin(phase * 2.0 - 0.6);
+    float breath = sin(phase) + 0.20 * sin(phase * 2.0 - 0.55);
 
-    if (mode == 0 || mode == 1) {
-        // PUP (0) & GOLDEN (1): expressive soft-body; golden is calmer & deeper
-        float rx = (mode == 1) ? 0.38 : 0.34;
-        float ry = (mode == 1) ? 0.21 : 0.19;
-        float dv = (charUV.y - 0.55) / ry;
-        float du = (charUV.x - 0.50) / rx;
-        float chest = exp(-0.5 * (dv * dv + du * du));
-        p.x += (uv.x - 0.50) * bAmp * 0.036 * chest * breath;
-        p.y -= bAmp * 0.014 * w * breath;
-        float bendX = u.softBody.z * w + u.softBody.w * wTop;
-        p.x += bendX;
-        p.y += 0.32 * bendX * bendX * w;
-    } else if (mode == 2) {
-        // WHALE (2): buoyant chest breath + Track 1 exact tail-fin wave & ahoge crown spring
-        float dv = (charUV.y - 0.52) / 0.20;
-        float du = (charUV.x - 0.50) / 0.34;
-        float chest = exp(-0.5 * (dv * dv + du * du));
-        p.x += (uv.x - 0.50) * bAmp * 0.028 * chest * breath;
-        p.y -= bAmp * 0.011 * w * breath;
-        float wave = sin(phase * 0.85 + charUV.y * 3.0) * u.blinkAux.w * w;
-        float bendX = u.softBody.z * w + u.softBody.w * wTop * 0.82 + wave;
-        p.x += bendX;
-        p.y += 0.26 * bendX * bendX * w;
-        // Tail fin (charUV u=0.48..0.77, v=0.45..0.64, anchored at skirt root u=0.50)
-        float wTail = smoothstep(0.49, 0.72, charUV.x)
-                    * smoothstep(0.42, 0.50, charUV.y)
-                    * (1.0 - smoothstep(0.60, 0.68, charUV.y));
-        float tailOsc = sin(phase * 1.45 + charUV.x * 5.0) * 0.020 * u.blinkAux.w;
-        p.x += (flipX ? -1.0 : 1.0) * tailOsc * 0.45 * wTail;
-        p.y += tailOsc * wTail;
-        // Top ahoge crest (charUV u=0.39..0.46, v=0.02..0.08)
-        float wAhoge = (1.0 - smoothstep(0.02, 0.11, charUV.y))
-                     * exp(-pow((charUV.x - 0.425) / 0.065, 2.0));
-        float ahogeOsc = sin(phase * 2.25 - 0.7) * 0.012 * u.blinkAux.w;
-        p.x += (u.softBody.w * 1.55 + ahogeOsc) * wAhoge;
-        p.y -= abs(u.softBody.w) * 0.28 * wAhoge;
-    } else if (mode == 3) {
-        // JOI (3): realistic human chest breath + whisper-soft hair/coat-hem breeze (ZERO rubber squash)
-        float dv = (charUV.y - 0.36) / 0.13;
-        float du = (charUV.x - 0.50) / 0.19;
-        float chest = exp(-0.5 * (dv * dv + du * du));
-        p.x += (uv.x - 0.50) * bAmp * 0.016 * chest * breath;
-        p.y -= bAmp * 0.005 * w * breath;
-        float wHair = (1.0 - smoothstep(0.06, 0.28, charUV.y)) * smoothstep(0.06, 0.20, abs(charUV.x - 0.50));
-        float wHem  = smoothstep(0.56, 0.84, charUV.y) * (1.0 - smoothstep(0.86, 0.94, charUV.y));
-        float hairBreeze = sin(phase * 0.75 + charUV.y * 2.8) * 0.007 * u.blinkAux.w + u.softBody.w * 0.55;
-        float hemBreeze  = sin(phase * 0.68 - charUV.y * 2.2) * 0.008 * u.blinkAux.w + u.softBody.w * 0.35;
-        p.x += u.softBody.z * 0.55 * w + hairBreeze * wHair + hemBreeze * wHem;
-    } else if (mode == 4) {
-        // ROCKY (4): zero rubber stretch + rigid carapace rock + 5-leg weight shift
-        float wShell = 1.0 - smoothstep(0.46, 0.62, charUV.y);
-        float rockAng = sin(phase * 0.85) * 0.022 * bAmp + u.gazeTilt.x * 0.030;
-        float2 cPiv = float2(0.498, 0.408);
-        float2 cr = p - cPiv;
-        float caR = cos(rockAng), saR = sin(rockAng);
-        float2 rotated = cPiv + float2(cr.x * caR - cr.y * saR, cr.x * saR + cr.y * caR);
-        p = mix(p, rotated, wShell);
-        p.x += sin(phase * 0.85) * 0.006 * bAmp * wShell;
-        float wLegs = smoothstep(0.54, 0.72, charUV.y) * (1.0 - smoothstep(0.92, 0.99, charUV.y));
-        float legT = clamp((charUV.x - 0.06) / 0.88, 0.0, 1.0);
-        float legPhase = floor(legT * 5.0) * 1.256637;
-        float legPress = sin(phase * 1.70 + legPhase) * 0.005 * bAmp;
-        float tiltLoad = (uv.x - 0.50) * rockAng * 0.20;
-        p.y += (legPress + tiltLoad) * wLegs;
-    } else if (mode == 5) {
-        // TARS (5): zero rubber stretch + 4-slab vertical hydraulic offsets
-        float slabU = clamp((charUV.x - 0.233) / 0.533, 0.0, 0.999);
-        float s0 = 1.0 - smoothstep(0.235, 0.265, slabU);
-        float s1 = smoothstep(0.235, 0.265, slabU) * (1.0 - smoothstep(0.485, 0.515, slabU));
-        float s2 = smoothstep(0.485, 0.515, slabU) * (1.0 - smoothstep(0.735, 0.765, slabU));
-        float s3 = smoothstep(0.735, 0.765, slabU);
-        float hydPhase = u.mechParams.x;
-        float stepOuter = sin(hydPhase) * 0.0080 * bAmp;
-        float stepInner = -sin(hydPhase) * 0.0055 * bAmp;
-        float leanStep = u.gazeTilt.x * 0.0055;
-        float slabDy = s0 * (stepOuter - leanStep)
-                     + s1 * (stepInner - leanStep * 0.33)
-                     + s2 * (stepInner + leanStep * 0.33)
-                     + s3 * (stepOuter + leanStep);
-        p.y += slabDy * (1.0 - smoothstep(0.95, 1.0, charUV.y) * 0.25);
+    // Motion Ownership Mutex: external community atlases (`isAtlas == true`) skip all character soft-body warps!
+    if (!isAtlas) {
+        float4 rig = hasRig ? texRigMask.sample(rigSamp, charUV, level(0)) : float4(0.5, 0.0, 0.0, 0.0);
+        float pinKeep = hasRig ? (1.0 - rig.a) : w;
+        float breathW = hasRig ? rig.b : (exp(-0.5 * (pow((charUV.y - 0.54) / 0.20, 2.0) + pow((charUV.x - 0.50) / 0.34, 2.0))) * w);
+
+        if (mode == 0 || mode == 1) {
+            // PUP (0) & GOLDEN (1): restrained silky Moonlab breathing + independent animated ears via rig.g!
+            p.x += (uv.x - 0.50) * bAmp * 0.018 * breathW * breath * pinKeep;
+            p.y -= bAmp * 0.0065 * pinKeep * breath;
+            float bendX = (u.softBody.z * 0.65 * pinKeep + u.softBody.w * 0.60 * wTop * pinKeep);
+            p.x += bendX;
+            p.y += 0.18 * bendX * bendX * pinKeep;
+            if (hasRig && rig.g > 0.005) {
+                float earSide = (charUV.x < 0.50) ? -1.0 : 1.0;
+                float earWave = sin(phase * 1.32 + earSide * 0.58) * 0.012 * u.blinkAux.w;
+                float earFlop = u.softBody.w * 0.62 + earWave + u.gazeTilt.x * 0.008 * earSide;
+                float earPerk = (0.5 + 0.5 * sin(phase * 0.68 + earSide * 0.42)) * bAmp * 0.0085 + abs(u.softBody.w) * 0.22;
+                p.x += (flipX ? -1.0 : 1.0) * earFlop * rig.g;
+                p.y -= (earPerk + (mode == 1 ? -0.004 * sin(phase * 1.10) * u.blinkAux.w : 0.0)) * rig.g;
+            }
+        } else if (mode == 2) {
+            // WHALE (2): calm buoyant chest breath + silky ahoge & hair curtain via rig.g (tail rendered in 2-layer pass!)
+            p.x += (uv.x - 0.50) * bAmp * 0.014 * breathW * breath * pinKeep;
+            p.y -= bAmp * 0.0055 * pinKeep * breath;
+            float bendX = u.softBody.z * 0.58 * pinKeep + u.softBody.w * 0.50 * wTop * pinKeep;
+            p.x += bendX;
+            if (hasRig && rig.g > 0.005) {
+                float isAhoge = 1.0 - smoothstep(0.08, 0.13, charUV.y);
+                float flow = sin(phase * 0.92 + charUV.y * 3.2) * 0.0085 * u.blinkAux.w;
+                float ahogeBounce = sin(phase * 1.95 - 0.6) * 0.009 * u.blinkAux.w;
+                p.x += (u.softBody.w * mix(0.65, 1.25, isAhoge) + mix(flow, ahogeBounce, isAhoge)) * rig.g;
+                p.y -= abs(u.softBody.w) * 0.20 * isAhoge * rig.g;
+            }
+        } else if (mode == 3) {
+            // JOI (3): whisper-soft cinema chest breath + face-protected hair-tip & coat-hem breeze (ZERO rubber squash)
+            p.x += (uv.x - 0.50) * bAmp * 0.009 * breathW * breath * pinKeep;
+            p.y -= bAmp * 0.0035 * pinKeep * breath;
+            p.x += u.softBody.z * 0.38 * pinKeep;
+            if (hasRig && rig.g > 0.005) {
+                float breeze = sin(phase * 0.72 + charUV.y * 2.4) * 0.0055 * u.blinkAux.w + u.softBody.w * 0.34;
+                p.x += breeze * rig.g;
+            }
+        } else if (mode == 4) {
+            // ROCKY (4): zero rubber stretch + restrained rigid carapace poise + gentle waving front-right claw via rig.g
+            float wShell = (1.0 - smoothstep(0.46, 0.62, charUV.y)) * pinKeep;
+            float rockAng = sin(phase * 0.78) * 0.012 * bAmp + u.gazeTilt.x * 0.018;
+            float2 cPiv = float2(0.498, 0.408);
+            float2 cr = p - cPiv;
+            float caR = cos(rockAng), saR = sin(rockAng);
+            p = mix(p, cPiv + float2(cr.x * caR - cr.y * saR, cr.x * saR + cr.y * caR), wShell);
+            if (hasRig && rig.g > 0.005) {
+                float wave = sin(phase * 1.45) * 0.008 * u.blinkAux.w;
+                p.y -= wave * rig.g;
+                p.x += wave * 0.45 * rig.g;
+            }
+        } else if (mode == 5) {
+            // TARS (5) fallback for non-front skins (front chassis uses 3D 4-slab pipeline in OasisDesktopPetMetalRig.swift)
+            float hyd = sin(u.mechParams.x) * 0.004 * bAmp * pinKeep;
+            p.y += hyd;
+        }
     }
 
-    // Grounded transform: rigid chars convert squash scaleY into mechanical vertical press (zero rubber!)
+    // Grounded pivot transform + smooth horizontal flip squash during turns
     float2 piv = u.scalePivot.zw;
-    float2 effScale = isRigid ? float2(1.0, 1.0) : u.scalePivot.xy;
-    float rigidTapDy = isRigid ? (1.0 - u.scalePivot.y) * 0.13 : 0.0;
+    float2 effScale = isRigid ? float2(flipWidth, 1.0) : float2(u.scalePivot.x * flipWidth, u.scalePivot.y);
+    float rigidTapDy = isRigid ? (1.0 - u.scalePivot.y) * 0.09 : 0.0;
     float2 rel = (p - piv) * effScale;
-    float ang = u.rigidTransform.z + (isRigid ? u.softBody.z * 0.18 : 0.0);
+    float ang = u.rigidTransform.z + (isRigid ? u.softBody.z * 0.12 : 0.0);
     float ca = cos(ang), sa = sin(ang);
     rel = float2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca) * u.rigidTransform.w;
     p = piv + rel + u.rigidTransform.xy + float2(0.0, rigidTapDy);
 
-    // 2.5D cursor perspective tilt (top leans toward cursor when gazeY < 0)
-    float zTilt = ((uv.x - 0.5) * u.gazeTilt.x - (0.55 - uv.y) * u.gazeTilt.y) * u.gazeTilt.z * w;
-    float persp = 1.0 / clamp(1.0 - zTilt, 0.91, 1.11);
+    // Subtle 2.5D cursor perspective tilt (attenuated for external atlases)
+    float perspStrength = isAtlas ? (u.gazeTilt.z * 0.45) : (u.gazeTilt.z * 0.78);
+    float zTilt = ((uv.x - 0.5) * u.gazeTilt.x - (0.55 - uv.y) * u.gazeTilt.y) * perspStrength * w;
+    float persp = 1.0 / clamp(1.0 - zTilt, 0.93, 1.08);
     p = float2(0.5, 0.94) + (p - float2(0.5, 0.94)) * persp;
 
     VSOut out;
@@ -267,8 +267,9 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
         u.viewportRect.y + (1.0 - p.y) * u.viewportRect.w,
         0.0, 1.0
     );
-    float parallaxMul = isRigid ? 0.25 : 1.0;
-    float2 parallaxUV = uv - u.gazeTilt.xy * float2(0.011, 0.007) * wTop * parallaxMul;
+    // Vertex parallax fallback when no per-pixel depth map is bound
+    float parallaxMul = (isAtlas || hasRig) ? 0.0 : (isRigid ? 0.20 : 0.72);
+    float2 parallaxUV = uv - u.gazeTilt.xy * float2(0.009, 0.006) * wTop * parallaxMul;
     out.uv = float2(flipX ? (1.0 - parallaxUV.x) : parallaxUV.x, parallaxUV.y);
     out.rawUV = charUV;
     return out;
@@ -290,38 +291,53 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
                                     constant SpriteUniforms& u [[buffer(0)]],
                                     texture2d<float> texA [[texture(0)]],
                                     texture2d<float> texB [[texture(1)]],
-                                    texture2d<float> texBlink [[texture(2)]]) {
+                                    texture2d<float> texBlink [[texture(2)]],
+                                    texture2d<float> texTalk [[texture(3)]],
+                                    texture2d<float> texRigMask [[texture(4)]]) {
     constexpr sampler s(coord::normalized, address::clamp_to_zero,
                         filter::linear, mip_filter::linear, max_anisotropy(4));
+    constexpr sampler atlasS(coord::normalized, address::clamp_to_zero,
+                             filter::linear, mip_filter::none);
+    constexpr sampler rigS(coord::normalized, address::clamp_to_edge, filter::linear);
 
     int mode = int(round(u.gazeTilt.w));
     bool isAtlas = (u.atlasControl.z > 0.5);
+    bool hasRig = (!isAtlas && u.atlasControl.w > 0.5);
     float2 uv = in.uv;
+
+    // P1: True per-pixel 2.5D Spatial Depth Parallax (Apple Spatial Scenes style, zero foot drift!)
+    if (hasRig) {
+        float4 rigF = texRigMask.sample(rigS, in.rawUV);
+        float depthBias = (rigF.r - 0.50) * (1.0 - rigF.a);
+        float2 dOff = u.gazeTilt.xy * float2(0.012, 0.0075) * depthBias;
+        uv = clamp(uv - dOff, float2(0.001), float2(0.999));
+    }
+
     float t = clamp(u.morphParams.x, 0.0, 1.0);
     float4 col;
 
     if (isAtlas) {
-        float4 c0 = sampleAtlasCell(texA, s, uv, u.atlasRect);
+        float4 c0 = sampleAtlasCell(texA, atlasS, uv, u.atlasRect);
         float fb = clamp(u.atlasControl.x, 0.0, 1.0);
         if (fb > 0.004) {
-            float4 c1 = sampleAtlasCell(texA, s, uv, u.nextAtlasRect);
+            float4 c1 = sampleAtlasCell(texA, atlasS, uv, u.nextAtlasRect);
             col = mix(c0, c1, fb);
         } else {
             col = c0;
         }
     } else {
+        // P2 Slot 1 + 2: Primary pose <-> Morph target crossfade
         float4 colA, colB;
         if (mode == 3 && t > 0.005 && t < 0.995) {
-            // Joi cinematic soft-focus optical dissolve (ZERO laser bar / ZERO scanlines!)
             float bell = sin(t * 3.14159265);
-            float2 px = float2(1.4 / max(1.0, float(texA.get_width())),
-                               1.4 / max(1.0, float(texA.get_height()))) * bell;
+            float2 px = float2(1.2 / max(1.0, float(texA.get_width())),
+                               1.2 / max(1.0, float(texA.get_height()))) * bell;
             colA = mix(texA.sample(s, uv),
                        0.5 * (texA.sample(s, uv + float2(px.x, 0.0)) + texA.sample(s, uv - float2(px.x, 0.0))),
-                       0.24 * bell);
+                       0.20 * bell);
             colB = mix(texB.sample(s, uv),
                        0.5 * (texB.sample(s, uv + float2(0.0, px.y)) + texB.sample(s, uv - float2(0.0, px.y))),
-                       0.24 * bell);
+                       0.20 * bell);
         } else {
             colA = texA.sample(s, uv);
             colB = texB.sample(s, uv);
@@ -329,41 +345,52 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         col = mix(colA, colB, smoothstep(0.0, 1.0, t));
         if (mode == 3 && t > 0.005 && t < 0.995) {
             float bell = sin(t * 3.14159265);
-            col.rgb = min(float3(col.a), col.rgb + float3(0.035 * bell * col.a));
+            col.rgb = min(float3(col.a), col.rgb + float3(0.028 * bell * col.a));
         }
 
-        // 3rd texture slot: natural eye blink & head-pet warm squint (composes independently above lip-sync texB)
+        // P2 Slot 4: Independent Lip-Sync (`texTalk`) — composes cleanly alongside morphs & blinks!
+        // Masked above body/tail zone on Whale (mode 2) so 2-layer back tail never ghosts.
+        float talk = clamp(u.morphParams.z, 0.0, 1.0);
+        if (talk > 0.004) {
+            float4 colTalk = texTalk.sample(s, uv);
+            float mouthMask = (mode == 2)
+                ? (1.0 - smoothstep(0.32, 0.39, in.rawUV.y))
+                : 1.0;
+            col = mix(col, colTalk, smoothstep(0.0, 1.0, talk) * mouthMask);
+        }
+
+        // P2 Slot 3: Natural Eye Blink & Head-Pet Warm Squint (`texBlink`) — masked above eyeSplitV so lip-sync & Whale tail stay untouched!
         float blink = clamp(u.blinkAux.x, 0.0, 1.0);
         if (blink > 0.004) {
             float4 colBlink = texBlink.sample(s, uv);
-            float eyeMask = (t > 0.01)
-                ? (1.0 - smoothstep(u.blinkAux.y - 0.03, u.blinkAux.y + 0.03, in.rawUV.y))
+            float eyeMask = (talk > 0.01 || t > 0.01 || mode == 2)
+                ? (1.0 - smoothstep(u.blinkAux.y - 0.025, u.blinkAux.y + 0.025, in.rawUV.y))
                 : 1.0;
             col = mix(col, colBlink, smoothstep(0.0, 1.0, blink) * eyeMask);
         }
     }
 
-    // 4-neighbor alpha interior Ambient Rim Light (5-9%, premultiplied-safe, cell-clamped in atlas mode)
+    // 4-neighbor interior Ambient Rim Light (5-9%, premultiplied-safe)
     if (u.rimParams.a > 0.002 && col.a > 0.04) {
         float aL, aR, aU, aD;
         if (isAtlas) {
             float2 cellDim = float2(max(1.0, float(texA.get_width()) * u.atlasRect.z),
                                     max(1.0, float(texA.get_height()) * u.atlasRect.w));
-            float2 px = 2.0 / cellDim;
-            aL = sampleAtlasCell(texA, s, uv + float2(-px.x, 0.0), u.atlasRect).a;
-            aR = sampleAtlasCell(texA, s, uv + float2( px.x, 0.0), u.atlasRect).a;
-            aU = sampleAtlasCell(texA, s, uv + float2(0.0, -px.y), u.atlasRect).a;
-            aD = sampleAtlasCell(texA, s, uv + float2(0.0,  px.y), u.atlasRect).a;
+            float2 px = 1.8 / cellDim;
+            aL = sampleAtlasCell(texA, atlasS, uv + float2(-px.x, 0.0), u.atlasRect).a;
+            aR = sampleAtlasCell(texA, atlasS, uv + float2( px.x, 0.0), u.atlasRect).a;
+            aU = sampleAtlasCell(texA, atlasS, uv + float2(0.0, -px.y), u.atlasRect).a;
+            aD = sampleAtlasCell(texA, atlasS, uv + float2(0.0,  px.y), u.atlasRect).a;
             float fbRim = clamp(u.atlasControl.x, 0.0, 1.0);
             if (fbRim > 0.004) {
-                aL = mix(aL, sampleAtlasCell(texA, s, uv + float2(-px.x, 0.0), u.nextAtlasRect).a, fbRim);
-                aR = mix(aR, sampleAtlasCell(texA, s, uv + float2( px.x, 0.0), u.nextAtlasRect).a, fbRim);
-                aU = mix(aU, sampleAtlasCell(texA, s, uv + float2(0.0, -px.y), u.nextAtlasRect).a, fbRim);
-                aD = mix(aD, sampleAtlasCell(texA, s, uv + float2(0.0,  px.y), u.nextAtlasRect).a, fbRim);
+                aL = mix(aL, sampleAtlasCell(texA, atlasS, uv + float2(-px.x, 0.0), u.nextAtlasRect).a, fbRim);
+                aR = mix(aR, sampleAtlasCell(texA, atlasS, uv + float2( px.x, 0.0), u.nextAtlasRect).a, fbRim);
+                aU = mix(aU, sampleAtlasCell(texA, atlasS, uv + float2(0.0, -px.y), u.nextAtlasRect).a, fbRim);
+                aD = mix(aD, sampleAtlasCell(texA, atlasS, uv + float2(0.0,  px.y), u.nextAtlasRect).a, fbRim);
             }
         } else {
             float2 px = float2(1.0 / max(1.0, float(texA.get_width())),
-                               1.0 / max(1.0, float(texA.get_height()))) * 2.4;
+                               1.0 / max(1.0, float(texA.get_height()))) * 2.2;
             aL = (t < 0.5 ? texA : texB).sample(s, uv + float2(-px.x, 0.0)).a;
             aR = (t < 0.5 ? texA : texB).sample(s, uv + float2( px.x, 0.0)).a;
             aU = (t < 0.5 ? texA : texB).sample(s, uv + float2(0.0, -px.y)).a;
@@ -379,37 +406,14 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         col.rgb = min(float3(col.a), col.rgb + u.rimParams.rgb * (u.rimParams.a * rim));
     }
 
-    // Rocky carapace warm internal acoustic glow (zero rubber stretch)
-    if (mode == 4 && u.blinkAux.z > 0.001 && col.a > 0.01) {
-        col.rgb = min(float3(col.a), col.rgb + u.fxTint.rgb * (u.blinkAux.z * 0.08 * col.a));
-    }
-
-    // TARS live chest OLED 5-bar humor/telemetry gauge & amber Cue Light at Track 1 exact UVs
-    // OLED active: u=[0.394..0.555], v=[0.181..0.242]; Cue LED center: (0.5914, 0.2133)
-    if (mode == 5 && u.mechParams.y > 0.5 && col.a > 0.5) {
-        float2 oUV = (in.rawUV - float2(0.394, 0.181)) / float2(0.161, 0.061);
-        if (oUV.x >= 0.0 && oUV.x <= 1.0 && oUV.y >= 0.0 && oUV.y <= 1.0) {
-            float segF = oUV.x * 5.0;
-            float segIdx = floor(segF);
-            float segLocal = fract(segF);
-            float inBar = step(0.16, segLocal) * step(segLocal, 0.84)
-                        * step(0.20, oUV.y) * step(oUV.y, 0.80);
-            bool isErr = u.mechParams.y > 1.5;
-            float lit = isErr ? 1.0 : step(segIdx + 0.5, u.mechParams.z * 5.0 + 0.01);
-            float scan = isErr
-                ? (0.55 + 0.45 * sin(u.morphParams.w * 9.0))
-                : (0.76 + 0.24 * sin(u.morphParams.w * 4.2 - segIdx * 0.9));
-            float3 activeCol = isErr ? float3(0.97, 0.34, 0.34) : float3(0.36, 0.85, 1.00);
-            float3 oledCol = mix(float3(0.06, 0.13, 0.19), activeCol * scan, lit);
-            col.rgb = mix(col.rgb, min(float3(col.a), oledCol * col.a), inBar * 0.88);
-        }
-        float cueD = length((in.rawUV - float2(0.5914, 0.2133)) / float2(0.020, 0.020));
-        if (cueD < 1.8 && u.mechParams.w > 0.01) {
-            float core = exp(-cueD * cueD * 3.8) * u.mechParams.w;
-            float halo = exp(-cueD * cueD * 1.1) * 0.35 * u.mechParams.w;
-            float3 cueCol = (u.mechParams.y > 1.5) ? float3(0.98, 0.36, 0.32) : float3(1.00, 0.74, 0.20);
-            col.rgb = min(float3(col.a), col.rgb + cueCol * (core + halo) * col.a);
-        }
+    // Rocky pore-aligned warm molten-gold acoustic shimmer along lower pentagonal carapace rim
+    if (mode == 4 && !isAtlas && u.blinkAux.z > 0.001 && col.a > 0.15) {
+        float poreBand = smoothstep(0.31, 0.36, in.rawUV.y) * (1.0 - smoothstep(0.41, 0.46, in.rawUV.y))
+                       * smoothstep(0.24, 0.32, in.rawUV.x) * (1.0 - smoothstep(0.66, 0.74, in.rawUV.x));
+        float lum = dot(col.rgb / max(0.05, col.a), float3(0.299, 0.587, 0.114));
+        float darkCrevice = smoothstep(0.38, 0.10, lum);
+        float glow = (0.04 + 0.34 * poreBand * darkCrevice) * u.blinkAux.z * col.a;
+        col.rgb = min(float3(col.a), col.rgb + float3(1.0, 0.72, 0.22) * glow);
     }
 
     // Subtle night-lamp luminance dim for solid resting sleep (keeps alpha 100% opaque!)
@@ -428,11 +432,14 @@ final class PetMetalRenderer {
 
     private let device: MTLDevice
     private let queue: MTLCommandQueue
+    private let rigCache: PetRigTextureCache
     private var spritePipeline: MTLRenderPipelineState?
     private var shadowPipeline: MTLRenderPipelineState?
+    private var tarsPipeline: MTLRenderPipelineState?
+    private var tailPipeline: MTLRenderPipelineState?
     private var textures: [String: TexEntry] = [:]
     private var atlasTextures: [String: TexEntry] = [:]
-    private let maxCachedTextures = 24
+    private let maxCachedTextures = 36
     private let maxCachedAtlases = 4
 
     let metalLayer: CAMetalLayer
@@ -443,6 +450,7 @@ final class PetMetalRenderer {
               let q = dev.makeCommandQueue() else { return nil }
         device = dev
         queue = q
+        rigCache = PetRigTextureCache(device: dev, queue: q)
 
         let layer = CAMetalLayer()
         layer.device = dev
@@ -457,7 +465,7 @@ final class PetMetalRenderer {
         layer.maximumDrawableCount = 3
         metalLayer = layer
 
-        // Compile MSL 3.0 shaders asynchronously off the main thread (0ms first-frame hitch)
+        // Compile all 4 MSL 3.0 pipelines asynchronously off the main thread (0ms startup hitch)
         let opts = MTLCompileOptions()
         opts.languageVersion = .version3_0
         if #available(macOS 15.0, *) {
@@ -466,12 +474,17 @@ final class PetMetalRenderer {
         } else {
             opts.fastMathEnabled = true
         }
-        dev.makeLibrary(source: kPetMetalShaderSource, options: opts) { [weak self] lib, _ in
+        let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders
+        dev.makeLibrary(source: fullSource, options: opts) { [weak self] lib, _ in
             guard let self, let lib,
                   let vSprite = lib.makeFunction(name: "petSoftBodyVertex"),
                   let fSprite = lib.makeFunction(name: "petSoftBodyFragment"),
                   let vShadow = lib.makeFunction(name: "petShadowVertex"),
-                  let fShadow = lib.makeFunction(name: "petShadowFragment") else { return }
+                  let fShadow = lib.makeFunction(name: "petShadowFragment"),
+                  let vTars = lib.makeFunction(name: "petTarsSlabVertex"),
+                  let fTars = lib.makeFunction(name: "petTarsSlabFragment"),
+                  let vTail = lib.makeFunction(name: "petTailLayerVertex"),
+                  let fTail = lib.makeFunction(name: "petTailLayerFragment") else { return }
 
             func makePipe(v: MTLFunction, f: MTLFunction) -> MTLRenderPipelineState? {
                 let desc = MTLRenderPipelineDescriptor()
@@ -489,10 +502,14 @@ final class PetMetalRenderer {
 
             guard let sp = makePipe(v: vSprite, f: fSprite),
                   let sh = makePipe(v: vShadow, f: fShadow) else { return }
+            let tp = makePipe(v: vTars, f: fTars)
+            let tlp = makePipe(v: vTail, f: fTail)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.spritePipeline = sp
                 self.shadowPipeline = sh
+                self.tarsPipeline = tp
+                self.tailPipeline = tlp
                 onReady()
             }
         }
@@ -513,6 +530,7 @@ final class PetMetalRenderer {
     func releaseAll() {
         textures.removeAll(keepingCapacity: false)
         atlasTextures.removeAll(keepingCapacity: false)
+        rigCache.releaseAll()
     }
 
     private func textureFor(key: String, image: CGImage, isAtlas: Bool = false) -> MTLTexture? {
@@ -544,7 +562,6 @@ final class PetMetalRenderer {
         ctx.interpolationQuality = .high
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
 
-        // Atlas sheets disable cross-cell mipmaps to prevent neighbor-cell bleeding; half-texel inset in MSL keeps edges razor clean.
         let mipCount = isAtlas ? 1 : max(1, Int(floor(log2(Double(max(w, h))))) + 1)
         let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: mipCount > 1)
         td.mipmapLevelCount = mipCount
@@ -580,12 +597,12 @@ final class PetMetalRenderer {
 
     private func profile(for character: String) -> (mode: Float, breathAmp: Float, persp: Float, secondary: Float, splitV: Float) {
         switch character {
-        case "golden": return (1.0, 1.18, 0.058, 0.000, 0.430)
-        case "whale":  return (2.0, 1.05, 0.068, 0.014, 0.210)
-        case "joi":    return (3.0, 0.55, 0.072, 0.009, 0.145)
-        case "rocky":  return (4.0, 0.85, 0.048, 0.000, 0.500)
-        case "tars":   return (5.0, 0.80, 0.054, 0.000, 0.500)
-        default:       return (0.0, 1.00, 0.060, 0.000, 0.405)
+        case "golden": return (1.0, 0.85, 0.044, 0.85, 0.425)
+        case "whale":  return (2.0, 0.80, 0.052, 0.88, 0.280)
+        case "joi":    return (3.0, 0.52, 0.055, 0.72, 0.165)
+        case "rocky":  return (4.0, 0.65, 0.036, 0.75, 0.500)
+        case "tars":   return (5.0, 0.60, 0.042, 0.00, 0.500)
+        default:       return (0.0, 0.88, 0.046, 0.90, 0.405)
         }
     }
 
@@ -593,21 +610,19 @@ final class PetMetalRenderer {
     func render(params: PetMetalDrawParams, viewBounds: CGRect, spriteRect: CGRect) -> Bool {
         guard let spritePipeline, let shadowPipeline,
               viewBounds.width >= 4, viewBounds.height >= 4,
-              let texA = textureFor(key: params.primaryKey, image: params.primaryImage, isAtlas: params.isAtlas) else { return false }
-        let texB: MTLTexture
-        if !params.isAtlas, let secImg = params.secondaryImage, let secKey = params.secondaryKey,
-           let loaded = textureFor(key: secKey, image: secImg) {
-            texB = loaded
-        } else {
-            texB = texA
-        }
-        let texBlink: MTLTexture
-        if !params.isAtlas, let bImg = params.blinkImage, let bKey = params.blinkKey,
-           let loaded = textureFor(key: bKey, image: bImg) {
-            texBlink = loaded
-        } else {
-            texBlink = texA
-        }
+              let texA = textureFor(key: params.primaryKey, image: params.primaryImage, isAtlas: params.isAtlas),
+              let fallbackRig = rigCache.fallbackNeutral else { return false }
+
+        let texB = (!params.isAtlas && params.secondaryImage != nil && params.secondaryKey != nil)
+            ? (textureFor(key: params.secondaryKey!, image: params.secondaryImage!) ?? texA) : texA
+        let texBlink = (!params.isAtlas && params.blinkImage != nil && params.blinkKey != nil)
+            ? (textureFor(key: params.blinkKey!, image: params.blinkImage!) ?? texA) : texA
+        let texTalk = (!params.isAtlas && params.talkImage != nil && params.talkKey != nil)
+            ? (textureFor(key: params.talkKey!, image: params.talkImage!) ?? texA) : texA
+        let loadedRig: MTLTexture? = (!params.isAtlas && params.rigImage != nil && params.rigKey != nil)
+            ? rigCache.texture(for: params.rigKey!, image: params.rigImage!) : nil
+        let texRig = loadedRig ?? fallbackRig
+        let hasRig = (loadedRig != nil)
 
         guard let drawable = metalLayer.nextDrawable(),
               let cmd = queue.makeCommandBuffer() else { return false }
@@ -641,38 +656,81 @@ final class PetMetalRenderer {
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
         }
 
-        // 2. 16x24 Material-Honest character mesh
-        let prof = profile(for: params.character)
-        let effMode: Float = params.physicsModeOverride.map { Float($0) } ?? prof.mode
         let minX = Float(spriteRect.minX) / w * 2.0 - 1.0
         let minY = Float(spriteRect.minY) / h * 2.0 - 1.0
         let rw = Float(spriteRect.width) / w * 2.0
         let rh = Float(spriteRect.height) / h * 2.0
+        let vpRect = SIMD4<Float>(minX, minY, rw, rh)
+
+        // 2A. P3 TARS 3D Articulated 4-Slab Thin-Box Pipeline (exact vertical seams + local-space live OLED!)
+        if params.tarsArticulated && !params.isAtlas, let tarsPipeline {
+            let slabs = PetTarsArticulator.buildSortedSlabs(
+                params: params, viewportRect: vpRect,
+                isWalking: params.isWalking, isHappyBurst: params.isHappyBurst, isWorking: params.isWorkingMood
+            )
+            enc.setRenderPipelineState(tarsPipeline)
+            enc.setFragmentTexture(texA, index: 0)
+            for var su in slabs {
+                enc.setVertexBytes(&su, length: MemoryLayout<PetTarsSlabUniforms>.stride, index: 0)
+                enc.setFragmentBytes(&su, length: MemoryLayout<PetTarsSlabUniforms>.stride, index: 0)
+                enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 30)
+            }
+            enc.endEncoding()
+            cmd.present(drawable)
+            cmd.commit()
+            return true
+        }
+
+        let prof = profile(for: params.character)
+        let effMode: Float = params.physicsModeOverride.map { Float($0) } ?? prof.mode
         let effBreath = prof.breathAmp * params.breathEnv
         let effSecondary = prof.secondary * params.breathEnv
 
+        // 2B. P3 Whale 2-Layer Fluid Back-Tail Pass (renders behind body_main.webp with zero skirt tearing!)
+        if !params.isAtlas, let tailImg = params.tailImage, let tailKey = params.tailKey,
+           let tailPipeline, let texTail = textureFor(key: tailKey, image: tailImg) {
+            var tu = PetTailLayerUniforms(
+                viewportRect: vpRect,
+                rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
+                scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, 0.95),
+                tailWave: SIMD4<Float>(0.515, 0.585, params.tailAngleRad, params.tailTipBend),
+                gazeAndDim: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp * 0.78, params.sleepDim),
+                rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity),
+                tintAlpha: SIMD4<Float>(params.flipScale < 0 ? 1.0 : 0.0, params.baseAlpha, effBreath * 0.004 * sin(params.breathPhase), 0.0)
+            )
+            enc.setRenderPipelineState(tailPipeline)
+            enc.setVertexBytes(&tu, length: MemoryLayout<PetTailLayerUniforms>.stride, index: 0)
+            enc.setFragmentBytes(&tu, length: MemoryLayout<PetTailLayerUniforms>.stride, index: 0)
+            enc.setFragmentTexture(texTail, index: 0)
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 8 * 8 * 6)
+        }
+
+        // 2C. P1 + P2 + P4: 16x24 Material-Honest Mesh (4-Slot Composer + Linear Rig/Depth Mask + Atlas Mutex)
         var u = PetMetalSpriteUniforms(
-            viewportRect: SIMD4<Float>(minX, minY, rw, rh),
+            viewportRect: vpRect,
             rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
             scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, 0.95),
             softBody: SIMD4<Float>(params.breathPhase, effBreath, params.swayX, params.lagX),
             gazeTilt: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp, effMode),
-            morphParams: SIMD4<Float>(params.blendT, params.sleepDim, 0.0, params.timeSec),
+            morphParams: SIMD4<Float>(params.blendT, params.sleepDim, params.talkBlend, params.timeSec),
             fxTint: SIMD4<Float>(params.tintRGB.x, params.tintRGB.y, params.tintRGB.z, params.baseAlpha),
             blinkAux: SIMD4<Float>(params.blinkBlend, prof.splitV, params.ventPulse, effSecondary),
             rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity),
             mechParams: SIMD4<Float>(params.slabStepPhase, params.oledState, params.oledHumorNorm, params.oledCuePulse),
             atlasRect: params.atlasRect,
             nextAtlasRect: params.nextAtlasRect,
-            atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipX ? 1.0 : 0.0, params.isAtlas ? 1.0 : 0.0, 0.0)
+            atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipScale, params.isAtlas ? 1.0 : 0.0, hasRig ? 1.0 : 0.0)
         )
 
         enc.setRenderPipelineState(spritePipeline)
         enc.setVertexBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
+        enc.setVertexTexture(texRig, index: 0)
         enc.setFragmentBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
         enc.setFragmentTexture(texA, index: 0)
         enc.setFragmentTexture(texB, index: 1)
         enc.setFragmentTexture(texBlink, index: 2)
+        enc.setFragmentTexture(texTalk, index: 3)
+        enc.setFragmentTexture(texRig, index: 4)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 16 * 24 * 6)
         enc.endEncoding()
 

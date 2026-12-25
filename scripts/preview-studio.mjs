@@ -45,7 +45,7 @@ for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
   try {
     for (const file of (await readdir(dir)).sort()) {
       const m = /^([a-z][a-z0-9_]*)\.(webp|png)$/.exec(file);
-      if (!m || m[1] === 'atlas') continue;
+      if (!m || m[1] === 'atlas' || m[1] === 'rig' || m[1] === 'body_main' || m[1] === 'tail_back') continue;
       const buf = await readFile(path.join(dir, file));
       const mime = m[2] === 'webp' ? 'image/webp' : 'image/png';
       poses[m[1]] = `data:${mime};base64,${buf.toString('base64')}`;

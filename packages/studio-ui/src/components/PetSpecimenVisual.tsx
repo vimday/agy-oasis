@@ -156,7 +156,7 @@ export function PetSpecimenVisual({
     const talkReady = Boolean(talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
-        data-talk={talking ? '1' : '0'}
+        data-talk={talking ? '1' : '0'} data-atlas={liveSheet ? '1' : undefined}
         style={{ width: `${size}px`, height: `${size}px`, '--talk-amp': amp.toFixed(3) }}>
         {surpriseHalo && <span class="oasis-pet-prism-halo" aria-hidden="true" />}
         <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />

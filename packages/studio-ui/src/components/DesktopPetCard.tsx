@@ -146,7 +146,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const hasWorkingAlt = Boolean(charPoses?.working_b);
   useEffect(() => {
     if (displayMood !== 'working' || !hasWorkingAlt || activeSpriteSheet) { setAltFrame(false); return; }
-    const iv = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) setAltFrame((v) => !v); }, 360);
+    const iv = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) setAltFrame((v) => !v); }, 300);
     return () => clearInterval(iv);
   }, [displayMood, hasWorkingAlt, activeSpriteSheet]);
 

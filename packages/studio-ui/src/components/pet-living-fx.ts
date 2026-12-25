@@ -268,7 +268,7 @@ export function usePetLivingFx(opts: {
     let cancelled = false;
     const queueNext = () => {
       if (cancelled) return;
-      const delay = 14000 + Math.floor(Math.random() * 10000);
+      const delay = 22000 + Math.floor(Math.random() * 14000);
       scheduleIn(curiosityTimersRef.current, () => {
         if (cancelled) return;
         if (typeof document !== 'undefined' && !document.hidden) {

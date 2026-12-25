@@ -1,0 +1,498 @@
+import CoreGraphics
+import Foundation
+import Metal
+import QuartzCore
+import simd
+
+// OasisDesktopPetMetalRig.swift
+// Living Companion Engine v3.0 GPU Extensions (MSL 3.0, zero external SDKs):
+// 1. Raw-byte Linear RGBA8 Rig & 2.5D Depth Map loader (`rig.png`: R=depth, G=secondary sway/ears/hair/hem, B=breath, A=foot pin).
+// 2. TARS 3D Articulated 4-Slab Thin-Box Pipeline (exact measured seams u=0.364/0.498/0.634, procedural brushed-titanium bevels,
+//    CPU back-to-front Z-sorting, local-space live Metal OLED & amber Cue Light bound to inner core slabs 1 & 2).
+// 3. Whale 2-Layer Fluid Back-Tail Pipeline (`tail_back.webp` rotated behind `body_main.webp` around hip pivot with zero skirt tearing).
+
+struct PetTarsSlabUniforms {
+    var viewportRect: SIMD4<Float>     // (minX, minY, width, height) in NDC [-1, 1]
+    var slabUV: SIMD4<Float>           // (uMin, uMax, vMin, vMax) in source 640x640 texture
+    var rotAndPivot: SIMD4<Float>      // (pitchX, yawY, rollZ, pivotY)
+    var offsetDepth: SIMD4<Float>      // (dx, dy, dz, halfThickness)
+    var globalRigid: SIMD4<Float>      // (dxNorm, dyNorm, angleRad, uniformScale)
+    var oledParams: SIMD4<Float>       // (oledState [0/1/2], humorNorm, cuePulse, timeSec)
+    var styleParams: SIMD4<Float>      // (sleepDim, baseAlpha, slabIndex [0..3], isDark [0|1])
+    var rimParams: SIMD4<Float>        // (rimR, rimG, rimB, rimIntensity)
+}
+
+struct PetTailLayerUniforms {
+    var viewportRect: SIMD4<Float>     // (minX, minY, width, height) in NDC [-1, 1]
+    var rigidTransform: SIMD4<Float>   // (dxNorm, dyNorm, bodyAngleRad, uniformScale)
+    var scalePivot: SIMD4<Float>       // (scaleX, scaleY, pivotU, pivotV)
+    var tailWave: SIMD4<Float>         // (tailPivotU, tailPivotV, tailAngleRad, tipBend)
+    var gazeAndDim: SIMD4<Float>       // (gazeX, gazeY, perspStrength, sleepDim)
+    var rimParams: SIMD4<Float>        // (rimR, rimG, rimB, rimIntensity)
+    var tintAlpha: SIMD4<Float>        // (flipX [0|1], baseAlpha, breathLiftY, 0)
+}
+
+let kPetMetalRigExtraShaders = """
+struct TarsSlabUniforms {
+    float4 viewportRect;
+    float4 slabUV;
+    float4 rotAndPivot;
+    float4 offsetDepth;
+    float4 globalRigid;
+    float4 oledParams;
+    float4 styleParams;
+    float4 rimParams;
+};
+
+struct TarsVSOut {
+    float4 position [[position]];
+    float2 uv;
+    float2 localPos;
+    float faceShade;
+    float isFront;
+};
+
+// Unit 3D thin box (5 visible faces: front + left + right + top + bottom = 30 verts; back face hidden)
+// Encoded as faceIndex = vid / 6 (0=front, 1=left, 2=right, 3=top, 4=bottom), corner = vid % 6.
+vertex TarsVSOut petTarsSlabVertex(uint vid [[vertex_id]],
+                                   constant TarsSlabUniforms& u [[buffer(0)]]) {
+    uint face = vid / 6;
+    uint c = vid % 6;
+    float2 q = kQuad[c]; // [0..1]^2
+
+    float u0 = u.slabUV.x, u1 = u.slabUV.y;
+    float v0 = u.slabUV.z, v1 = u.slabUV.w;
+    float cx = 0.5 * (u0 + u1);
+    float hw = 0.5 * (u1 - u0);
+    float cy = u.rotAndPivot.w;
+    float ht = u.offsetDepth.w; // half thickness in sprite UV units (~0.022)
+
+    float3 lp;
+    float3 nrm;
+    float2 texUV;
+    float isFront = 0.0;
+
+    if (face == 0) {
+        // Front face (+Z)
+        lp = float3((q.x * 2.0 - 1.0) * hw, mix(v0, v1, q.y) - cy, ht);
+        nrm = float3(0.0, 0.0, 1.0);
+        texUV = float2(mix(u0, u1, q.x), mix(v0, v1, q.y));
+        isFront = 1.0;
+    } else if (face == 1) {
+        // Left bevel (-X)
+        lp = float3(-hw, mix(v0, v1, q.y) - cy, mix(-ht, ht, q.x));
+        nrm = float3(-1.0, 0.0, 0.0);
+        texUV = float2(u0 + 0.004, mix(v0, v1, q.y));
+    } else if (face == 2) {
+        // Right bevel (+X)
+        lp = float3(hw, mix(v0, v1, q.y) - cy, mix(ht, -ht, q.x));
+        nrm = float3(1.0, 0.0, 0.0);
+        texUV = float2(u1 - 0.004, mix(v0, v1, q.y));
+    } else if (face == 3) {
+        // Top bevel (-Y)
+        lp = float3((q.x * 2.0 - 1.0) * hw, v0 - cy, mix(-ht, ht, q.y));
+        nrm = float3(0.0, -1.0, 0.0);
+        texUV = float2(mix(u0, u1, q.x), v0 + 0.004);
+    } else {
+        // Bottom bevel (+Y)
+        lp = float3((q.x * 2.0 - 1.0) * hw, v1 - cy, mix(ht, -ht, q.y));
+        nrm = float3(0.0, 1.0, 0.0);
+        texUV = float2(mix(u0, u1, q.x), v1 - 0.004);
+    }
+
+    // 3D rotation Rx(pitch) * Ry(yaw) * Rz(roll) around slab hinge pivot
+    float px = u.rotAndPivot.x, py = u.rotAndPivot.y, pz = u.rotAndPivot.z;
+    float cxR = cos(px), sxR = sin(px);
+    float cyR = cos(py), syR = sin(py);
+    float czR = cos(pz), szR = sin(pz);
+
+    // Rz
+    float3 r1 = float3(lp.x * czR - lp.y * szR, lp.x * szR + lp.y * czR, lp.z);
+    float3 n1 = float3(nrm.x * czR - nrm.y * szR, nrm.x * szR + nrm.y * czR, nrm.z);
+    // Rx
+    float3 r2 = float3(r1.x, r1.y * cxR - r1.z * sxR, r1.y * sxR + r1.z * cxR);
+    float3 n2 = float3(n1.x, n1.y * cxR - n1.z * sxR, n1.y * sxR + n1.z * cxR);
+    // Ry
+    float3 r3 = float3(r2.x * cyR + r2.z * syR, r2.y, -r2.x * syR + r2.z * cyR);
+    float3 n3 = float3(n2.x * cyR + n2.z * syR, n2.y, -n2.x * syR + n2.z * cyR);
+
+    // Weak perspective projection around monolith center
+    float zTotal = r3.z + u.offsetDepth.z;
+    float persp = 1.0 / clamp(1.0 - zTotal * 0.62, 0.84, 1.20);
+    float2 p = float2(cx + u.offsetDepth.x, cy + u.offsetDepth.y) + r3.xy * persp;
+
+    // Global grounded panel transform
+    float2 piv = float2(0.50, 0.94);
+    float2 rel = p - piv;
+    float ga = u.globalRigid.z;
+    float cga = cos(ga), sga = sin(ga);
+    rel = float2(rel.x * cga - rel.y * sga, rel.x * sga + rel.y * cga) * u.globalRigid.w;
+    p = piv + rel + u.globalRigid.xy;
+
+    // Directional studio titanium key light from top-left-front
+    float3 lightDir = normalize(float3(-0.32, -0.45, 0.83));
+    float ndl = max(0.0, dot(normalize(n3), lightDir));
+    float shade = (isFront > 0.5) ? (0.86 + 0.16 * ndl) : (0.50 + 0.34 * ndl);
+
+    TarsVSOut out;
+    out.position = float4(
+        u.viewportRect.x + p.x * u.viewportRect.z,
+        u.viewportRect.y + (1.0 - p.y) * u.viewportRect.w,
+        0.0, 1.0
+    );
+    out.uv = texUV;
+    out.localPos = q;
+    out.faceShade = shade;
+    out.isFront = isFront;
+    return out;
+}
+
+fragment float4 petTarsSlabFragment(TarsVSOut in [[stage_in]],
+                                    constant TarsSlabUniforms& u [[buffer(0)]],
+                                    texture2d<float> texA [[texture(0)]]) {
+    constexpr sampler s(coord::normalized, address::clamp_to_zero,
+                        filter::linear, mip_filter::linear, max_anisotropy(4));
+    float4 col = texA.sample(s, in.uv);
+    if (in.isFront < 0.5) {
+        // Extruded titanium side bevel: use brushed metallic body tone even where outer UV tapers
+        float edgeAlpha = smoothstep(0.02, 0.15, col.a);
+        if (edgeAlpha < 0.05) discard_fragment();
+        float3 metal = mix(float3(0.30, 0.33, 0.37), col.rgb / max(0.05, col.a), 0.55) * in.faceShade;
+        float dim = clamp(u.styleParams.x, 0.75, 1.0);
+        return float4(metal * dim * edgeAlpha, edgeAlpha) * u.styleParams.y;
+    }
+
+    col.rgb *= in.faceShade;
+
+    // Local-space live chest OLED & amber Cue Light bound strictly to inner core slabs 1 & 2 (never bisected!)
+    int slabIdx = int(round(u.styleParams.z));
+    if ((slabIdx == 1 || slabIdx == 2) && u.oledParams.x > 0.5 && col.a > 0.5) {
+        float2 oUV = (in.uv - float2(0.394, 0.181)) / float2(0.161, 0.061);
+        if (oUV.x >= 0.0 && oUV.x <= 1.0 && oUV.y >= 0.0 && oUV.y <= 1.0) {
+            float segF = oUV.x * 5.0;
+            float segIdx = floor(segF);
+            float segLocal = fract(segF);
+            float inBar = step(0.16, segLocal) * step(segLocal, 0.84)
+                        * step(0.20, oUV.y) * step(oUV.y, 0.80);
+            bool isErr = u.oledParams.x > 1.5;
+            float lit = isErr ? 1.0 : step(segIdx + 0.5, u.oledParams.y * 5.0 + 0.01);
+            float scan = isErr
+                ? (0.55 + 0.45 * sin(u.oledParams.w * 7.5))
+                : (0.80 + 0.20 * sin(u.oledParams.w * 3.4 - segIdx * 0.85));
+            float3 activeCol = isErr ? float3(0.97, 0.34, 0.34) : float3(0.36, 0.85, 1.00);
+            float3 oledCol = mix(float3(0.05, 0.11, 0.17), activeCol * scan, lit);
+            col.rgb = mix(col.rgb, min(float3(col.a), oledCol * col.a), inBar * 0.88);
+        }
+        if (slabIdx == 2 && u.oledParams.z > 0.01) {
+            float cueD = length((in.uv - float2(0.5914, 0.2133)) / float2(0.020, 0.020));
+            if (cueD < 1.8) {
+                float core = exp(-cueD * cueD * 3.8) * u.oledParams.z;
+                float halo = exp(-cueD * cueD * 1.1) * 0.32 * u.oledParams.z;
+                float3 cueCol = (u.oledParams.x > 1.5) ? float3(0.98, 0.36, 0.32) : float3(1.00, 0.74, 0.20);
+                col.rgb = min(float3(col.a), col.rgb + cueCol * (core + halo) * col.a);
+            }
+        }
+    }
+
+    // Subtle metallic studio rim along outer slab edges
+    if (u.rimParams.a > 0.002 && col.a > 0.04) {
+        float edgeL = smoothstep(0.06, 0.0, in.localPos.x);
+        float edgeR = smoothstep(0.94, 1.0, in.localPos.x);
+        float edgeT = smoothstep(0.05, 0.0, in.localPos.y);
+        float rim = clamp(max(edgeT, max(edgeL * (slabIdx == 0 ? 1.0 : 0.35), edgeR * (slabIdx == 3 ? 1.0 : 0.35))), 0.0, 1.0) * col.a;
+        col.rgb = min(float3(col.a), col.rgb + u.rimParams.rgb * (u.rimParams.a * 0.85 * rim));
+    }
+
+    float dim = clamp(u.styleParams.x, 0.75, 1.0);
+    col.rgb *= dim;
+    return col * u.styleParams.y;
+}
+
+struct TailLayerUniforms {
+    float4 viewportRect;
+    float4 rigidTransform;
+    float4 scalePivot;
+    float4 tailWave;
+    float4 gazeAndDim;
+    float4 rimParams;
+    float4 tintAlpha;
+};
+
+struct TailVSOut {
+    float4 position [[position]];
+    float2 uv;
+};
+
+vertex TailVSOut petTailLayerVertex(uint vid [[vertex_id]],
+                                    constant TailLayerUniforms& u [[buffer(0)]]) {
+    uint cell = vid / 6;
+    uint corner = vid % 6;
+    float2 g = float2(float(cell % 8), float(cell / 8)) + kQuad[corner];
+    float2 uv = g / float2(8.0, 8.0);
+    bool flipX = (u.tintAlpha.x > 0.5);
+    float2 charUV = float2(flipX ? (1.0 - uv.x) : uv.x, uv.y);
+
+    // Rotate smoothly around hidden hip pivot behind navy skirt + subtle quadratic tip lag
+    float2 tp = u.tailWave.xy;
+    float2 relT = uv - tp;
+    float distFrac = clamp(length(relT) / 0.28, 0.0, 1.0);
+    float angT = u.tailWave.z + u.tailWave.w * distFrac * distFrac;
+    float ct = cos(angT), st = sin(angT);
+    float2 p = tp + float2(relT.x * ct - relT.y * st, relT.x * st + relT.y * ct);
+    p.y -= u.tintAlpha.z;
+
+    // Match main body grounded transform + 2.5D tilt
+    float2 piv = u.scalePivot.zw;
+    float2 rel = (p - piv) * u.scalePivot.xy;
+    float ba = u.rigidTransform.z;
+    float cb = cos(ba), sb = sin(ba);
+    rel = float2(rel.x * cb - rel.y * sb, rel.x * sb + rel.y * cb) * u.rigidTransform.w;
+    p = piv + rel + u.rigidTransform.xy;
+
+    float w = 1.0 - smoothstep(0.20, 0.96, uv.y);
+    float zTilt = ((uv.x - 0.5) * u.gazeAndDim.x - (0.55 - uv.y) * u.gazeAndDim.y) * u.gazeAndDim.z * w;
+    float persp = 1.0 / clamp(1.0 - zTilt, 0.91, 1.11);
+    p = float2(0.5, 0.94) + (p - float2(0.5, 0.94)) * persp;
+
+    TailVSOut out;
+    out.position = float4(
+        u.viewportRect.x + p.x * u.viewportRect.z,
+        u.viewportRect.y + (1.0 - p.y) * u.viewportRect.w,
+        0.0, 1.0
+    );
+    out.uv = charUV;
+    return out;
+}
+
+fragment float4 petTailLayerFragment(TailVSOut in [[stage_in]],
+                                     constant TailLayerUniforms& u [[buffer(0)]],
+                                     texture2d<float> texTail [[texture(0)]]) {
+    constexpr sampler s(coord::normalized, address::clamp_to_zero,
+                        filter::linear, mip_filter::linear, max_anisotropy(4));
+    float4 col = texTail.sample(s, in.uv);
+    if (col.a < 0.004) discard_fragment();
+    float dim = clamp(u.gazeAndDim.w, 0.75, 1.0);
+    col.rgb *= dim;
+    return col * u.tintAlpha.y;
+}
+"""
+
+/// Uploads raw unpremultiplied linear RGBA8 rig/depth maps without sRGB gamma or alpha premultiplication corruption.
+final class PetRigTextureCache {
+    private struct Entry {
+        let texture: MTLTexture
+        let imageId: ObjectIdentifier
+        var lastUsed: CFAbsoluteTime
+    }
+
+    private let device: MTLDevice
+    private let queue: MTLCommandQueue
+    private var cache: [String: Entry] = [:]
+    let fallbackNeutral: MTLTexture?
+
+    init(device: MTLDevice, queue: MTLCommandQueue) {
+        self.device = device
+        self.queue = queue
+        // Neutral 1x1 linear RGBA8 fallback: R=0.5 (flat depth), G=0 (no sway), B=0 (no breath), A=0 (unpinned)
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+        td.storageMode = .shared
+        td.usage = [.shaderRead]
+        if let tex = device.makeTexture(descriptor: td) {
+            var px: [UInt8] = [128, 0, 0, 0]
+            tex.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &px, bytesPerRow: 4)
+            fallbackNeutral = tex
+        } else {
+            fallbackNeutral = nil
+        }
+    }
+
+    func releaseAll() {
+        cache.removeAll(keepingCapacity: false)
+    }
+
+    func texture(for key: String, image: CGImage) -> MTLTexture? {
+        let now = CFAbsoluteTimeGetCurrent()
+        let imgId = ObjectIdentifier(image)
+        if var hit = cache[key], hit.imageId == imgId {
+            hit.lastUsed = now
+            cache[key] = hit
+            return hit.texture
+        }
+        let w = image.width, h = image.height
+        guard w > 0, h > 0, w <= 1024, h <= 1024,
+              image.bitsPerComponent == 8, image.bitsPerPixel == 32,
+              let providerData = image.dataProvider?.data as Data? else { return nil }
+        let srcBpr = image.bytesPerRow
+        let dstBpr = w * 4
+        guard srcBpr >= dstBpr, providerData.count >= srcBpr * h else { return nil }
+
+        let totalBytes = dstBpr * h
+        guard let staging = device.makeBuffer(length: totalBytes, options: .storageModeShared) else { return nil }
+        let dst = staging.contents().bindMemory(to: UInt8.self, capacity: totalBytes)
+        let byteOrder32Little = image.bitmapInfo.contains(.byteOrder32Little)
+        let alphaFirst = (image.alphaInfo == .first || image.alphaInfo == .premultipliedFirst || image.alphaInfo == .noneSkipFirst)
+
+        providerData.withUnsafeBytes { raw in
+            guard let src = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            if !byteOrder32Little && !alphaFirst && srcBpr == dstBpr {
+                memcpy(dst, src, totalBytes)
+                return
+            }
+            for y in 0..<h {
+                let sRow = src + y * srcBpr
+                let dRow = dst + y * dstBpr
+                if !byteOrder32Little && !alphaFirst {
+                    memcpy(dRow, sRow, dstBpr)
+                } else {
+                    for x in 0..<w {
+                        let so = x * 4, doff = x * 4
+                        if byteOrder32Little && alphaFirst {
+                            // BGRA -> RGBA
+                            dRow[doff]     = sRow[so + 2]
+                            dRow[doff + 1] = sRow[so + 1]
+                            dRow[doff + 2] = sRow[so]
+                            dRow[doff + 3] = sRow[so + 3]
+                        } else if !byteOrder32Little && alphaFirst {
+                            // ARGB -> RGBA
+                            dRow[doff]     = sRow[so + 1]
+                            dRow[doff + 1] = sRow[so + 2]
+                            dRow[doff + 2] = sRow[so + 3]
+                            dRow[doff + 3] = sRow[so]
+                        } else {
+                            // ABGR -> RGBA
+                            dRow[doff]     = sRow[so + 3]
+                            dRow[doff + 1] = sRow[so + 2]
+                            dRow[doff + 2] = sRow[so + 1]
+                            dRow[doff + 3] = sRow[so]
+                        }
+                    }
+                }
+            }
+        }
+
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false)
+        td.storageMode = .private
+        td.usage = [.shaderRead]
+        guard let tex = device.makeTexture(descriptor: td),
+              let cmd = queue.makeCommandBuffer(),
+              let blit = cmd.makeBlitCommandEncoder() else { return nil }
+        blit.copy(
+            from: staging, sourceOffset: 0, sourceBytesPerRow: dstBpr,
+            sourceBytesPerImage: totalBytes, sourceSize: MTLSize(width: w, height: h, depth: 1),
+            to: tex, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0)
+        )
+        blit.endEncoding()
+        cmd.commit()
+
+        if cache.count >= 8, let victim = cache.min(by: { $0.value.lastUsed < $1.value.lastUsed })?.key {
+            cache.removeValue(forKey: victim)
+        }
+        cache[key] = Entry(texture: tex, imageId: imgId, lastUsed: now)
+        return tex
+    }
+}
+
+/// Computes CPU back-to-front Z-sorted 3D kinematic uniforms for TARS's 4 independent brushed-titanium slabs.
+enum PetTarsArticulator {
+    // Exact measured vertical slab seams on 640x640 tars/idle.webp (zero perspective distortion)
+    static let slabBounds: [(u0: Float, u1: Float)] = [
+        (0.228, 0.364), // Slab 0: outer left
+        (0.364, 0.498), // Slab 1: inner left (OLED left half)
+        (0.498, 0.634), // Slab 2: inner right (OLED right half + Cue Light)
+        (0.634, 0.772), // Slab 3: outer right
+    ]
+
+    static func buildSortedSlabs(
+        params: PetMetalDrawParams,
+        viewportRect: SIMD4<Float>,
+        isWalking: Bool,
+        isHappyBurst: Bool,
+        isWorking: Bool
+    ) -> [PetTarsSlabUniforms] {
+        let phase = params.slabStepPhase
+        let env = params.breathEnv
+        let gazeYaw = params.gazeX * 0.13
+        let gazePitch = params.gazeY * 0.06
+        let halfThick: Float = 0.022
+
+        var items: [(zOrder: Float, uniform: PetTarsSlabUniforms)] = []
+        items.reserveCapacity(4)
+
+        for i in 0..<4 {
+            let b = slabBounds[i]
+            let isInner = (i == 1 || i == 2)
+            let sideSign: Float = (i < 2) ? -1.0 : 1.0
+
+            // Inner pair protrudes subtly forward as monolith core (matches baked AO depth); outer pair steps independently
+            var pitchX: Float = gazePitch
+            var yawY: Float = gazeYaw
+            var rollZ: Float = 0.0
+            var dx: Float = 0.0
+            var dy: Float = 0.0
+            var dz: Float = isInner ? 0.016 : -0.008
+            var pivotY: Float = 0.49
+
+            if isHappyBurst {
+                // Restrained, silky Interstellar V-cheer / pinwheel flourish (inner core stays unified so OLED never splits!)
+                let flourish = sin(params.timeSec * 3.8) * 0.5 + 0.5
+                if !isInner {
+                    rollZ += sideSign * (0.16 + 0.08 * flourish)
+                    pitchX += sideSign * 0.07 * sin(params.timeSec * 4.2)
+                    dx += sideSign * 0.022 * (0.6 + 0.4 * flourish)
+                    dy -= 0.022 * (0.6 + 0.4 * flourish)
+                    pivotY = 0.52
+                } else {
+                    dy -= 0.014 * flourish
+                    dz += 0.010 * flourish
+                }
+            } else if isWalking {
+                // Authentic 2+2 Interstellar crutch walk: outer pair (0 & 3) pivots together vs locked inner core (1 & 2)!
+                let strideWave = sin(phase * 1.9)
+                let liftWave = max(0.0, cos(phase * 1.9))
+                if !isInner {
+                    pitchX += strideWave * 0.14
+                    dy -= liftWave * 0.016
+                    dz += strideWave * 0.016
+                } else {
+                    pitchX -= strideWave * 0.07
+                    dy -= max(0.0, -cos(phase * 1.9)) * 0.010
+                    dz -= strideWave * 0.010
+                }
+            } else if isWorking {
+                // Calm hydraulic precision calibration during long AI turns (<= 2pt peripheral displacement)
+                let cal = sin(phase * 0.85) * env
+                if !isInner {
+                    dy += cal * 0.0065
+                    pitchX += cal * 0.032
+                } else {
+                    dy -= cal * 0.0035
+                }
+            } else {
+                // Quiet idle micro-poise
+                let calm = sin(phase * 0.72) * env
+                dy += (isInner ? -0.0025 : 0.0040) * calm
+                if !isInner {
+                    yawY += sideSign * 0.025 * calm
+                }
+            }
+
+            let u = PetTarsSlabUniforms(
+                viewportRect: viewportRect,
+                slabUV: SIMD4<Float>(b.u0, b.u1, 0.024, 0.946),
+                rotAndPivot: SIMD4<Float>(pitchX, yawY, rollZ, pivotY),
+                offsetDepth: SIMD4<Float>(dx, dy, dz, halfThick),
+                globalRigid: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
+                oledParams: SIMD4<Float>(params.oledState, params.oledHumorNorm, params.oledCuePulse, params.timeSec),
+                styleParams: SIMD4<Float>(params.sleepDim, params.baseAlpha, Float(i), params.isDark ? 1.0 : 0.0),
+                rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity)
+            )
+            // Back-to-front sort key (incorporates yaw depth contribution from slab center X)
+            let centerX = 0.5 * (b.u0 + b.u1) - 0.5
+            let zOrder = dz - centerX * sin(yawY)
+            items.append((zOrder: zOrder, uniform: u))
+        }
+
+        items.sort { $0.zOrder < $1.zOrder }
+        return items.map { $0.uniform }
+    }
+}

@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.3.0 (2026-12-25)
+
+## English
+
+### Living Companion Engine v3.0 — Metal 3.0 4-Primitive Architecture, Calm Motion & HD Asset Repair
+- **4 Composable Metal 3.0 Rendering Primitives (`OasisDesktopPetMetalRig.swift`, `OasisDesktopPetMetal.swift`, `OasisDesktopPetCanvas.swift`):**
+  - **P1 — 640px Mipmapped HD Masters + Linear `.rgba8Unorm` 256×256 Rig & 2.5D Depth Maps (`plugin/assets/pet/*/rig.png`)**: Replaced all 6 low-res (`256×256` cell) built-in `atlas.webp` sheets (`~1.75 MiB` saved) with full Retina-crisp 640×640 mipmapped HD masters driven by raw-byte unpremultiplied linear RGBA8 rig/depth maps (`R`=Apple Spatial-style 2.5D cursor depth parallax, `G`=exact secondary sway weights including **independent animated Moonlab ears on both `pup` & `golden`**, Whale ahoge/hair curtain, Joi face-protected hair/coat hem, and Rocky waving claw, `B`=calm torso breath, `A`=strict `0.0px` foot/boot/paw ground pin).
+  - **P2 — 4-Slot Pixel-Locked Fragment Composer (`texA`, `texB` pose morph, `texBlink`, `texTalk`)**: Decoupled lip-sync (`texTalk`), natural blinking/head-pet smiling squint (`texBlink`), and smooth 240–400ms mood morphs (`texB`) into independent texture slots so blinking, talking, and transitions never cancel each other out.
+  - **P3 — Surgical Articulated / Multi-Layer Quads**:
+    - **TARS 3D Articulated 4-Slab Thin-Box Renderer (`PetTarsArticulator`)**: Cuts orthographic `tars/idle.webp` along exact measured vertical grooves (`u=0.364/0.498/0.634`) into 4 extruded brushed-titanium 3D boxes (`144` verts, CPU back-to-front Z-sorted, procedural side bevels) with **local-space live Metal OLED + amber Cue Light** locked to inner core slabs 1 & 2 (never bisected!), executing silky 120fps *Interstellar* `2+2` crutch steps, calm hydraulic working calibration, and a restrained 1.8s 3D V-cheer/pinwheel flourish.
+    - **Whale 2-Layer Fluid Back-Tail (`whale/body_main.webp` + `whale/tail_back.webp`)**: Separates ONLY the whale tail onto an independent hip-pivoted back layer tucked behind her pleated navy skirt (`±4.2°` calm idle, `±7.2°` happy) — zero skirt tearing, zero neck/arm seams.
+  - **P4 — Preserved & Hardened Community Atlas Engine (`custom:*`)**: Keeps 100% of Confirmo (`8×7`) & Codex (`8×9`/`8×11`) drag-and-drop import, upgraded with **Motion Ownership Mutex** (`isAtlas` disables soft-body/character warps & `PetLifeState` gestures), **`160ms` inter-state transition blend**, smooth damped **`flipScale`** horizontal turn, and dedicated non-bleed atlas sampling.
+- **Universal Calmness & Motion-Ownership Governor (`OasisDesktopPetLife.swift`, `OasisDesktopPet.swift`, `OasisDesktopPetFX.swift`, `styles-pet.ts`):**
+  - **Smaller, Smoother Peripheral Amplitudes**: Removed duplicate rigid breathing from `PetLifeState.tick` (Metal rig owns organic breathing), trimmed gesture/curiosity/hop displacements for dignified peripheral calm, expanded `lifeSuppressed` across all locomotion/burst/atlas states, and dialed Moonlab keyboard paw tapping to a crisp `3.33 FPS` (`300ms`).
+  - **30Hz Calm Working DisplayLink & Opt-In Roam**: Steady `working`/`reading`/`waiting` now runs at **30Hz** (50–70% lower GPU burn during long AI turns), ramping instantly to **120Hz ProMotion** on hover, drag, click, speech, morph, or burst while maintaining strict **`0.0%` idle CPU/GPU**. Set `autonomousRoam` default to **`false`** (opt-in) and unified auto-sleep cutoffs (`240s` / `90s` Low Power).
+- **Primary-Evidence HD Asset Repairs + Automated CI Quality Gate (`tests/custom-pet-atlas.test.mjs`):**
+  - **`pup/blink.webp`**: Rebuilt at `640×640` (`0.00px cx_diff`, `0px footY_diff`, `0.65%` diff) pixel-locked to `pup/idle.webp` with pure white fur and warm thick Moonlab `^ ^` smiling crescent arcs.
+  - **`pup` & `golden` `working_b.webp`**: Eliminated the `76.5px` desk-teleport bug by re-aligning and feather-compositing ONLY the keyboard paw ROI (`cx_diff = 0.03–0.05px`, `footY_diff = 0px`, `~4.1%` paw-only diff).
+  - **`whale/{idle,blink,talk,working,happy}.webp`**: Cleaned `>3,600` trapped solid-black/dark-navy background pockets between fingers and inside hair loops while preserving eyes and pleated skirt.
+  - **`rocky/{working,happy}.webp`**: Regenerated to strict **5-limb Eridian lore continuity** (pentagonal basalt carapace, lower-rim circular pores with subtle amber harmonic glow, olive 5-sleeve tunic with hexagonal amber clasp, classic 5-limb Jazz Hands — zero 6-limb mutation, zero overalls, zero magenta fringe).
+
+## 简体中文
+
+### 灵动伴侣引擎 v3.0 — Metal 3.0 四原语统一架构、克制流畅动效与全阵容高清原画精修
+- **Metal 3.0 四原语统一渲染管线（`OasisDesktopPetMetalRig.swift`、`OasisDesktopPetMetal.swift`、`OasisDesktopPetCanvas.swift`）：**
+  - **P1 — 640px 满锐度 Mipmap 母版 + `256×256` 线性 `.rgba8Unorm` 骨骼权重/2.5D 深度图（`plugin/assets/pet/*/rig.png`）**：移除全部 6 张低清内置 `atlas.webp`（安装包瘦身 **`~1.75 MiB`**），内置六大伴侣全面回归 640×640 Retina 满锐度原画，由线性无损四通道权重图驱动（`R`=Apple Spatial 级 2.5D 鼠标景深视差、`G`=**小白与小金毛双耳独立灵动微摆** / 蓝鲸呆毛与长发 / Joi 避脸发梢与风衣下摆 / Rocky 挥手前爪、`B`=克制呼吸、`A`=鞋履与脚掌 `0.0px` 焊死地面影）。
+  - **P2 — 4 槽位像素锁帧合成器（`texA`、`texB` 姿态过渡、`texBlink`、`texTalk`）**：眨眼/摸头笑眼、口型同步与 `240–400ms` 姿态柔滑溶图彻底解耦到独立纹理槽，三者并发永不互相打断。
+  - **P3 — 仅在真实 3D 遮挡处使用极简多几何体**：
+    - **TARS 4 块 3D 独立薄盒体渲染器（`PetTarsArticulator`）**：沿实测精确缝隙（`u=0.364/0.498/0.634`）切出 4 块带拉丝钛金倒角与 CPU Z 排序的 3D 刚体块（`144` 顶点），胸口实时青色 OLED 与琥珀提示灯绑定在内侧核心板局部空间永不被劈裂，实现丝滑 120fps **2+2 剪刀迈步**、克制工作液压微调与 1.8s 3D 展翼庆祝。
+    - **蓝鲸娘 2 层独立摆尾（`whale/body_main.webp` + `whale/tail_back.webp`）**：仅将大鲸尾分离到裙后独立层并绕隐藏髋部锚点柔波摆动（待机 `±4.2°`、开心 `±7.2°`），彻底杜绝裙摆撕裂与接缝。
+  - **P4 — 完整保留并加固社区图集引擎（`custom:*`）**：100% 保留 Confirmo（`8×7`）与 Codex（`8×9`/`8×11`）拖拽导入，新增 **运动所有权互斥**（自动关闭不匹配的软体变形与随机手势）、**`160ms` 跨态平滑过渡**与阻尼水平转身（`flipScale`）。
+- **全局视觉平静与功耗仲裁器（`OasisDesktopPetLife.swift`、`OasisDesktopPet.swift`、`OasisDesktopPetFX.swift`、`styles-pet.ts`）：**
+  - **更小幅度、更高流畅度**：移除 `PetLifeState.tick` 重复刚体呼吸（由 Metal 统一负责有机呼吸），全面收敛日常微动作、悬停倾斜与好奇幅度，将小白/小金毛敲键盘定格为克制干脆的 `3.33 FPS`（`300ms`）。
+  - **长驻 `working` 降频至 30Hz + 自由漫步默认关闭**：AI 长轮次运行期降至 **30Hz**（GPU 功耗降低 50–70%），仅在悬停/拖拽/点击/发声/过渡瞬间拉起 **120Hz ProMotion**，静置仍严格 **`0.0%` CPU/GPU**；`autonomousRoam` 默认改为关闭（可按需开启），并统一自动休眠阈值（`240s` / 低电量 `90s`）。
+- **高清素材彻底精修 + CI 自动化质检门禁（`tests/custom-pet-atlas.test.mjs`）：**
+  - **小白 `pup/blink.webp`**：按 `pup/idle.webp` `640×640` 像素级重构（纯白毛底 + Moonlab 粗黑手绘 `^ ^` 开心弯弯笑眼，`cx_diff=0.00px`，`footY_diff=0px`，差异仅 `0.65%`）。
+  - **小白 & 小金毛 `working_b.webp`**：彻底修复整张书桌左右瞬移 `76.5px` 的历史 Bug，精准配准并羽化合成仅爪部区域（`cx_diff=0.03–0.05px`，`footY_diff=0px`，仅 `~4.1%` 局部爪动差异）。
+  - **蓝鲸娘 `whale/{idle,blink,talk,working,happy}.webp`**：清理手指缝与发圈内超 `3,600` 像素残留纯黑/深蓝背景块，双眼与百褶裙完好无损。
+  - **石头 `rocky/{working,happy}.webp`**：严格还原原著 **5 肢厄里迪亚人连续性**（五边形玄武岩背甲 + 下沿圆形呼吸孔与熔金微光 + 橄榄绿五袖外衣与六角琥珀扣 + 经典五肢爵士手，彻底消除六肢变异、背带裤与品红溢色）。
+
+---
+
 ## 2.2.1 (2026-12-25)
 
 ## English

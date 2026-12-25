@@ -24,7 +24,7 @@ struct DesktopPetState: Equatable {
     var showSpeechBubble = true
     var showMarketTicker = false
     var marketPriceOnly = false
-    var autonomousRoam = true
+    var autonomousRoam = false
     var smartPresence = false
     var zenMode = false
     var marketItems: [DesktopPetMarketItem] = []
@@ -231,13 +231,10 @@ struct DesktopPetState: Equatable {
         }
         if character == "tars" {
             if mood == "sleep" { return "sleep" }
-            if mood == "error" { return "error" }
             if style == "tars" { return "idle" }
             if ["case", "endurance"].contains(style) { return style }
-            switch mood {
-            case "working", "reading", "waiting", "happy": return mood
-            default: return "idle"
-            }
+            // Keep canonical orthographic 4-slab monolith for live Metal 3D articulation across idle/working/reading/waiting/happy/error
+            return "idle"
         }
         if mood == "sleep" { return "sleep" }
         if mood == "error" { return "error" }
@@ -389,6 +386,7 @@ struct PetRenderSnapshot {
     let lifePose: PetLifePose
     let atlasSlice: PetAtlasFrameSlice?
     let hoveredSatellite: DesktopPetSatellite?
+    let isWalking: Bool
 }
 
 // MARK: - Right-Click Native NSMenu Extension

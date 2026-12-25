@@ -139,8 +139,9 @@ struct PetAtlasFrameSlice {
     let image: CGImage
     let frameRect: SIMD4<Float>       // (u0, v0, uW, vH) in top-left normalized atlas UV
     let nextFrameRect: SIMD4<Float>   // (u0, v0, uW, vH)
-    let frameBlend: Float             // 0.0 for crisp, [0,1] for crossfade
+    let frameBlend: Float             // 0.0 for crisp, [0,1] for crossfade or state transition blend
     let flipX: Bool
+    let flipScale: Float              // smooth damped horizontal mirror [-1..+1] (no 0ms snap)
     let isCrisp: Bool
     let physicsMode: Int              // 0=pup, 1=golden, 2=whale, 3=joi, 4=rocky/rigid, 5=tars
     let stateKey: String
@@ -339,6 +340,10 @@ struct PetActionMachine {
     private var animCursor: Double = 0.0
     private var walkDistPx: Double = 0.0
     private var facingLeft = false
+    private var flipScaleCurrent: Float = 1.0
+    private var transitionFromRect: SIMD4<Float>? = nil
+    private var transitionElapsed: Double = 0.0
+    private let transitionDuration: Double = 0.16
     private(set) var lastSlice: PetAtlasFrameSlice? = nil
 
     mutating func reset() {
@@ -347,6 +352,9 @@ struct PetActionMachine {
         animCursor = 0.0
         walkDistPx = 0.0
         facingLeft = false
+        flipScaleCurrent = 1.0
+        transitionFromRect = nil
+        transitionElapsed = 0.0
         lastSlice = nil
     }
 
@@ -461,7 +469,13 @@ struct PetActionMachine {
             animCursor = 0.0
             walkDistPx = 0.0
             facingLeft = false
+            flipScaleCurrent = 1.0
+            transitionFromRect = nil
+            transitionElapsed = 0.0
         } else if activeStateKey != resolvedKey {
+            // Smooth 160ms inter-state transition blend instead of 0ms hard cut!
+            transitionFromRect = lastSlice?.frameRect
+            transitionElapsed = 0.0
             activeStateKey = resolvedKey
             animCursor = 0.0
             if resolvedKey != "walk" { walkDistPx = 0.0 }
@@ -517,14 +531,40 @@ struct PetActionMachine {
         } else {
             shouldFlipX = false
         }
+        let targetFlip: Float = shouldFlipX ? -1.0 : 1.0
+        if reduceMotion || safeDt <= 0 {
+            if abs(flipScaleCurrent) < 0.05 { flipScaleCurrent = targetFlip }
+            if reduceMotion { flipScaleCurrent = targetFlip }
+        } else {
+            let alpha = Float(1.0 - exp(-safeDt * 18.0))
+            flipScaleCurrent += (targetFlip - flipScaleCurrent) * alpha
+            if abs(targetFlip - flipScaleCurrent) < 0.01 { flipScaleCurrent = targetFlip }
+        }
+
+        // Apply 160ms inter-state crossfade blend when transitioning between rows
+        var outR0 = r0
+        var outR1 = r1
+        var outBlend = blend
+        if let fromRect = transitionFromRect, !reduceMotion {
+            transitionElapsed += safeDt
+            if transitionElapsed < transitionDuration {
+                let tt = Float(max(0.0, min(1.0, transitionElapsed / transitionDuration)))
+                outR0 = fromRect
+                outR1 = r0
+                outBlend = tt * tt * (3.0 - 2.0 * tt)
+            } else {
+                transitionFromRect = nil
+            }
+        }
 
         let slice = PetAtlasFrameSlice(
             bundleKey: bundle.key,
             image: bundle.image,
-            frameRect: r0,
-            nextFrameRect: r1,
-            frameBlend: blend,
-            flipX: shouldFlipX,
+            frameRect: outR0,
+            nextFrameRect: outR1,
+            frameBlend: outBlend,
+            flipX: flipScaleCurrent < 0,
+            flipScale: flipScaleCurrent,
             isCrisp: isCrisp,
             physicsMode: Self.physicsMode(character: character, manifestPhysics: bundle.manifest.physics),
             stateKey: resolvedKey,

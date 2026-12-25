@@ -43,7 +43,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
       enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
       x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
       showSpeechBubble: true, clickSound: true, showMarketTicker: false, marketPriceOnly: false,
-      autonomousRoam: true, smartPresence: false,
+      autonomousRoam: false, smartPresence: false,
     },
     desktopPetAvailable: typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent),
     prismpetDefaultDir: null,

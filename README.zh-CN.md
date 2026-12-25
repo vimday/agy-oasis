@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.2.1 混合 GPU 序列帧引擎 · 工程加固与双语伴侣同步</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.3.0 灵动伴侣引擎 v3.0 · Metal 3.0 2.5D 骨骼与 3D 关节伴侣</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -63,16 +63,16 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 > 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
-### 桌面机器人与六大灵动伴侣（Metal 3.0 混合序列帧引擎 + 开放 Confirmo / Codex 伴侣生态）
-内置 **60–120fps ProMotion Metal 3.0 混合 GPU 序列帧图集 + 物理弹簧引擎**（静置严格 **`0.0%` CPU/GPU**），将 **6 套内置 `2048×2048`（`8×8` POT）透明 WebP 序列图集（总计仅 `~1.75 MiB`）** 覆盖 **8 大真动作循环**（`idle`、步幅锁帧 `walk`、`working`、`waiting`、`happy`、`error`、`sleep` 与拎起悬空 **`drag`**）、**69 张 4K 独立服装/姿态立绘**与 **100% 开放社区图集导入**融为一体：
-- **线条小狗 · 小白（`pup`）与小金毛（`golden`）**：深度还原韩国 Moonlab 官方 GIF 表情包灵动律动（`crisp` 赛璐珞逐帧）——四爪蹦跳迈步（`walk`）、Bongo Cat 双爪狂敲键盘（`working`）、拎起四爪乱蹬（`drag`）、甩耳欢跳（`happy`）、蜷缩打呼（`sleep`）与开心弯弯笑眼 `^ ^`（`pup/blink.webp`），并保留 **14 款独立皮肤/姿态**与小金毛 50 分钟端茶补水提醒。
-- **DeepSeek 蓝鲸娘 · 蓝色大肥鱼（`whale`）**：`crisp` 动漫多帧循环 + Metal UV 独立摆尾与弹簧呆毛——飘逸蓝发摇尾 `idle`、轻盈浮游 `walk`、`<think>` 闪眼思考 `working`、晃脚惊呼 `drag` 与 **12 款独立造型/姿态**。
-- **石头 · Rocky（`rocky` · 《挽救计划》）**：`crossfade` 柔滑光学过渡 + 刚体壳体微倾——**五条石腿交替迈步（`walk`）**、氙石板运算（`working`）、经典双爪 **爵士手 Jazz Hands（`happy`）**、失重五爪乱挥（`drag`）、三连绿自动邀碰拳与 3 音厄里迪亚空灵和弦。
-- **Joi（`joi` · 《银翼杀手 2049》）**：严守去底座真实电影级定位（`crossfade` Apple Live Photo 顺滑短循环），黑衣风衣 `coat` + 完整落地黑靴 + 真实接触影 + 壁纸环境边缘光（**零全息底座/扫描线**），并保留全部 **9 套写实电影立绘与口型/眨眼帧**。
-- **TARS（`tars` · 《星际穿越》）**：`crossfade` + 四柱独立液压机械错位——复刻电影 **2+2 交替剪刀步（`walk`）**、胸口实时青色 **OLED 遥测（`working`）**、**风车星形旋转（`happy`）**、琥珀笑话提示灯（`drag`）与 **5 档幽默度（`0% / 60% / 75% / 90% / 100%`）** 全套人格词库。
-- **开放社区伴侣生态（原生兼容 Confirmo `8×7` & ChatGPT/Codex `8×9` / `8×11`）**：在 **模式 → 桌面机器人与伴侣** 直接拖拽导入 PNG / WebP / ZIP / 文件夹（或执行 `agy-oasis pet import <路径>`），自动完成 Confirmo `#FF00FF` 品红抠图与 2px 去紫边（原生透明图自动保留 Alpha）、自动解析 Codex `pet.json` 并落盘为统一 `oasis-pet.json`（`~/.gemini/oasis/pet-art/<slug>/`），即刻享有 Oasis 全套 Metal 3.0 物理、触控板震动、窗口停靠与 Hook 联动。
+### 桌面机器人与六大灵动伴侣（Metal 3.0 灵动伴侣引擎 v3.0 + 开放 Confirmo / Codex 社区生态）
+搭载 **Metal 3.0 灵动伴侣引擎 v3.0**（长驻工作 **30Hz** 低功耗 / 互动瞬间 **120Hz ProMotion** / 静置严格 **`0.0%` CPU/GPU**），以 **4 大可组合 GPU 原语** 统筹——**640px 满锐度 Mipmap 原画 + `256×256` 线性 `.rgba8Unorm` 2.5D 深度/权重图（`rig.png`）**、**4 槽位像素锁帧合成器（`Base`/`Morph`/`Blink`/`Talk`）**、**手术级 3D/2 层关节分离**与 **100% 开放社区图集导入**：
+- **线条小狗 · 小白（`pup`）与小金毛（`golden`）**：严格还原韩国 Moonlab 官方断线粗黑手绘高清原画，搭载 **`rig.png` 双耳独立 60–120fps 灵动微摆**、`0.05px` 书桌锁死双爪敲键盘（`3.33 FPS`）、纯白像素锁帧 `^ ^` 弯弯笑眼（`blink.webp`）、**14 款独立皮肤/姿态**与小金毛 50 分钟端茶补水提醒。
+- **DeepSeek 蓝鲸娘 · 蓝色大肥鱼（`whale`）**：采用 **2 层独立摆尾架构（`tail_back.webp` + `body_main.webp`）**，大鲸尾绕裙后隐藏髋点柔波摆动零撕裂，配合线性权重图驱动呆毛与发帘微风、2.5D 景深注视与 **12 套净边无黑点立绘造型**。
+- **石头 · Rocky（`rocky` · 《挽救计划》）**：严格保持全姿态 **5 肢厄里迪亚人原著连续性**（五边形玄武岩背甲、橄榄绿五袖外衣与六角琥珀扣、氙石板运算 `working`、经典五肢 **爵士手 Jazz Hands `happy`**、三连绿主动邀碰拳），背甲下沿呼吸孔随 3 音和弦脉动熔金微光。
+- **Joi（`joi` · 《银翼杀手 2049》）**：严守去底座真实电影级定位，默认黑衣风衣 `coat` + 完整落地黑靴 + 真实接触影 + **Apple Spatial 级 2.5D 景深回望与避脸发梢/衣摆微风** + 像素锁帧眨眼/口型 + 壁纸边缘光（**零全息底座与扫描线**），并保留全部 **9 套电影造型立绘**。
+- **TARS（`tars` · 《星际穿越》）**：升级为 **真 3D 4 块拉丝钛金独立薄盒体渲染器**（精确垂直缝隙、程序化金属侧倒角、CPU 深度排序），胸口实时青色 **OLED 遥测与琥珀提示灯**绑定内侧核心板局部空间永不被劈裂，丝滑 120fps 复刻 **2+2 剪刀迈步**、工作液压微调与 1.8s 3D 展翼庆祝，配合 **5 档幽默度人格词库（`0% / 60% / 75% / 90% / 100%`）** 与 **3 套机身皮肤**。
+- **开放社区伴侣生态（原生兼容 Confirmo `8×7` & ChatGPT/Codex `8×9` / `8×11`）**：在 **模式 → 桌面机器人与伴侣** 直接拖拽导入 PNG / WebP / ZIP / 文件夹（或执行 `agy-oasis pet import <路径>`），自动完成 Confirmo `#FF00FF` 品红抠图与 2px 去紫边、自动解析 Codex `pet.json`，内置运动所有权互斥、`160ms` 跨态平滑混合、阻尼水平转身与自定义双语 `quips.zh`，落盘至 `~/.gemini/oasis/pet-art/<slug>/` 即刻享有全套 Oasis 能力。
 
-搭载 **步幅锁帧自由漫步（`autonomousRoam`，每 `35–65s` 轻步零滑冰）**、**零录屏权限窗口顶边停靠（Perch）**、**Smart Presence 智能避让**（聚焦 Antigravity 自动靠边探头、切去浏览器/文档自动滑出）、**多 Agent / Subagent 轨道卫星光点（`1–4` 枚，点击气泡直达会话）**、**亲密度 `Lv.1..Lv.5` 与 TARS 幽默度 SQLite 持久化**、**零 LLM 语境插值台词**（Git 分支 / 专注时长 / TPS / 5h 配额 / 行情涨跌）、**Studio 展台与 Full Oasis 同步逐帧预览**、**Edge Peek 2.0**、**0ms 按压 + Force Touch 震动**、**64pt 无感视线**、**壁纸边缘光**、**心流共鸣**、**材质微音效**、**好友串门彩蛋**、可选毛玻璃行情与 **严格 `0.0%` 空闲 CPU/GPU**。
+搭载 **零录屏权限窗口顶边停靠（Perch）**、可选 **自由漫步（`autonomousRoam`，默认关闭防打扰）**、**Smart Presence 智能避让**、**多 Agent / Subagent 轨道卫星光点（`1–4` 枚，点击气泡直达会话）**、**亲密度 `Lv.1..Lv.5` 与 TARS 幽默度 SQLite 持久化**、**跟随 Antigravity 宿主语言（`en`/`zh-CN`/`zh-TW`）的零 LLM 语境插值台词**、**Edge Peek 2.0**、**0ms 按压 + Force Touch 震动**、**64pt 无感视线**、**壁纸边缘光**、**心流共鸣**、**材质微音效**、**好友串门彩蛋**、可选毛玻璃行情与 **严格 `0.0%` 空闲 CPU/GPU**。
 
 ![六款全动态多姿态桌面伴侣（线条小狗小白与小金毛、DeepSeek 蓝鲸娘/蓝色大肥鱼、挽救计划石头 Rocky、银翼杀手 2049 Joi、星际穿越 TARS）在深浅双极性下的实时状态全景图](./docs/assets/oasis-companions-gallery.png)
 

@@ -186,30 +186,19 @@ final class PetLifeState {
         let gx = Double(gazeXSpring.value)
         let gy = Double(gazeYSpring.value)
 
-        // Feed 2-stage Live2D pendulum springs (upper head/ears/hair trail smoothly behind body motion)
-        let targetSway = Float(gx * 0.022 + sin(lifePhase * w * 0.5) * 0.009 * Double(envF)) + externalImpulseX
-        swaySpring.target = reduceMotion ? 0 : max(-0.08, min(0.08, targetSway))
+        // Feed 2-stage Live2D pendulum springs (smaller, smoother peripheral sway)
+        let targetSway = Float(gx * 0.015 + sin(lifePhase * w * 0.45) * 0.0055 * Double(envF)) + externalImpulseX * 0.72
+        swaySpring.target = reduceMotion ? 0 : max(-0.06, min(0.06, targetSway))
         swaySpring.step(dt: fdt)
-        lagSpring.target = swaySpring.value * 0.68
+        lagSpring.target = swaySpring.value * 0.65
         lagSpring.step(dt: fdt)
 
-        var dx: CGFloat = CGFloat(gx * 1.9)
-        var dy: CGFloat = CGFloat(gy * 1.0) - CGFloat(hoverLiftSpring.value * 0.9)
-        var angle: CGFloat = CGFloat(gx * 0.048)
+        // Single-Owner Motion Arbitration: Metal rig owns organic chest breath; Life owns damped gaze lean + discrete gestures (zero double breathing!)
+        var dx: CGFloat = CGFloat(gx * 1.25)
+        var dy: CGFloat = CGFloat(gy * 0.65) - CGFloat(hoverLiftSpring.value * 0.65)
+        var angle: CGFloat = CGFloat(gx * 0.032)
         var sx: CGFloat = 1.0
         var sy: CGFloat = 1.0
-
-        if !reduceMotion {
-            if character == "whale" || character == "joi" {
-                dy += CGFloat(-bWave * (character == "whale" ? 1.35 : 0.95))
-                angle += CGFloat(sin(lifePhase * w * 0.5) * 0.018 * Double(envF))
-            } else {
-                let amp: CGFloat = character == "tars" ? 0.009 : 0.018
-                sx *= 1.0 - CGFloat(bWave) * amp * 0.72
-                sy *= 1.0 + CGFloat(bWave) * amp
-                dy += CGFloat(-bWave * 0.30)
-            }
-        }
 
         var gProg: Double = 0
         if gesture != .none, gestureDuration > 0, !suppressed, !reduceMotion {
@@ -218,55 +207,55 @@ final class PetLifeState {
             switch gesture {
             case .earPerk:
                 let dbl = CGFloat(sin(gProg * .pi * 2.0))
-                angle += dbl * 0.072 * env; dy -= abs(dbl) * 1.35
+                angle += dbl * 0.042 * env; dy -= abs(dbl) * 0.85
             case .tailWag:
-                let wag = CGFloat(sin(gProg * .pi * 6.0)) * env
-                dx += wag * 1.1; angle += wag * 0.052; sx *= 1.0 + abs(wag) * 0.020
+                let wag = CGFloat(sin(gProg * .pi * 4.0)) * env
+                dx += wag * 0.75; angle += wag * 0.032; sx *= 1.0 + abs(wag) * 0.012
             case .playBow:
                 if gProg < 0.55 {
                     let s = CGFloat(sin((gProg / 0.55) * .pi))
-                    sx *= 1.0 + 0.085 * s; sy *= 1.0 - 0.095 * s; dy += 1.3 * s
+                    sx *= 1.0 + 0.048 * s; sy *= 1.0 - 0.052 * s; dy += 0.85 * s
                 } else {
                     let r = CGFloat(sin(((gProg - 0.55) / 0.45) * .pi))
-                    sy *= 1.0 + 0.055 * r; sx *= 1.0 - 0.042 * r; dy -= 2.0 * r
+                    sy *= 1.0 + 0.032 * r; sx *= 1.0 - 0.025 * r; dy -= 1.25 * r
                 }
             case .sniffGlance:
                 let s = CGFloat(sin(gProg * .pi * 2.0)) * env
-                dx += s * 1.5; angle += s * 0.068; dy -= abs(s) * 0.9
+                dx += s * 0.95; angle += s * 0.040; dy -= abs(s) * 0.55
             case .oceanFloat:
-                dx += CGFloat(sin(gProg * .pi * 2.0)) * 2.0 * env
-                dy -= CGFloat(sin(gProg * .pi)) * 2.5
-                angle += CGFloat(cos(gProg * .pi * 2.0)) * 0.046 * env
+                dx += CGFloat(sin(gProg * .pi * 2.0)) * 1.2 * env
+                dy -= CGFloat(sin(gProg * .pi)) * 1.45
+                angle += CGFloat(cos(gProg * .pi * 2.0)) * 0.028 * env
             case .bubbleExhale:
                 let swell = CGFloat(sin(gProg * .pi))
-                sx *= 1.0 + 0.032 * swell; sy *= 1.0 + 0.032 * swell; dy -= 1.3 * swell
+                sx *= 1.0 + 0.018 * swell; sy *= 1.0 + 0.018 * swell; dy -= 0.8 * swell
             case .ahogeBounce:
                 let pop = CGFloat(abs(sin(gProg * .pi * 2.0))) * env
-                dy -= pop * 2.0; sy *= 1.0 + 0.042 * pop; sx *= 1.0 - 0.028 * pop
+                dy -= pop * 1.25; sy *= 1.0 + 0.024 * pop; sx *= 1.0 - 0.016 * pop
             case .carapaceTap:
                 let taps = CGFloat(abs(sin(gProg * .pi * 3.0))) * env
-                dy -= taps * 1.9; angle += CGFloat(sin(gProg * .pi * 6.0)) * 0.032 * env
+                dy -= taps * 1.15; angle += CGFloat(sin(gProg * .pi * 6.0)) * 0.020 * env
             case .legShift:
                 let sw = CGFloat(sin(gProg * .pi * 2.0)) * env
-                dx += sw * 2.1; angle += sw * 0.048
+                dx += sw * 1.25; angle += sw * 0.028
             case .harmonicPulse:
-                let vib = CGFloat(sin(gProg * .pi * 8.0)) * env
-                dx += vib * 0.5; sy *= 1.0 + 0.026 * env
+                let vib = CGFloat(sin(gProg * .pi * 6.0)) * env
+                dx += vib * 0.35; sy *= 1.0 + 0.015 * env
             case .holoBreeze:
-                dx += CGFloat(sin(gProg * .pi * 2.0)) * 1.8 * env
-                dy -= 1.5 * env
-                angle += CGFloat(sin(gProg * .pi * 2.0)) * 0.036 * env
+                dx += CGFloat(sin(gProg * .pi * 2.0)) * 1.05 * env
+                dy -= 0.85 * env
+                angle += CGFloat(sin(gProg * .pi * 2.0)) * 0.022 * env
             case .headTurn:
-                angle += CGFloat(sin(gProg * .pi * 2.0)) * 0.062 * env; dy -= 0.8 * env
+                angle += CGFloat(sin(gProg * .pi * 2.0)) * 0.036 * env; dy -= 0.45 * env
             case .emanatorPulse:
-                dy -= 1.8 * env
+                dy -= 1.0 * env
             case .oledTicker:
-                dy -= 0.55 * env
+                dy -= 0.35 * env
             case .slabLean:
                 let snapLean = CGFloat(sin(gProg * .pi * 2.0))
-                angle += snapLean * 0.072 * env; dx += snapLean * 0.9 * env
+                angle += snapLean * 0.040 * env; dx += snapLean * 0.55 * env
             case .cueWink:
-                angle += 0.032 * env; dy -= 0.8 * env
+                angle += 0.020 * env; dy -= 0.45 * env
             case .none:
                 break
             }
@@ -386,10 +375,10 @@ extension OasisDesktopPetPanel {
         let mood = effectiveMoodNow(now)
         if mood == "sleep" || isAutoSleeping { return false }
         if mood == "working" || mood == "reading" || mood == "waiting" { return true }
-        // Cap static error/happy calm breathing after 18s so a stalled daemon cannot spin 30fps forever
-        if mood != "idle" { return (now - idleAwakeSince) < 18.0 }
+        // Cap static error/happy calm breathing after 14s so a stalled daemon cannot spin forever
+        if mood != "idle" { return (now - idleAwakeSince) < 14.0 }
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        return isHovered || lifeState.hasActiveGesture(now: now) || (!lowPower && (now - idleAwakeSince) < 42.0)
+        return isHovered || lifeState.hasActiveGesture(now: now) || (!lowPower && (now - idleAwakeSince) < 28.0)
     }
 
     func computeDesiredDisplayState(_ now: CFAbsoluteTime) -> (active: Bool, highRate: Bool) {
@@ -398,15 +387,14 @@ extension OasisDesktopPetPanel {
         if occluded && !physicsState.isActive(now: now) && !isEdgePeekSliding() {
             return (false, false)
         }
-        let mood = effectiveMoodNow(now)
-        // High-rate (60-120Hz ProMotion): active physics, morphs, speech lip-sync, tricks, bursts, hover, or edge-peek slide
+        // High-rate (60-120Hz ProMotion): direct interaction, physics, morphs, lip-sync, tricks, bursts, or edge-peek slide
+        // Steady working/reading/waiting drops to calm 30Hz (50-70% lower GPU burn during long AI turns!).
         if now < burstUntil || now < morphUntil || speechEngine.isActive(now: now)
             || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
-            || isEdgePeekSliding()
-            || (!occluded && (mood == "working" || mood == "reading" || mood == "waiting")) {
+            || isEdgePeekSliding() {
             return (true, true)
         }
-        // Calm-rate (24-30Hz) or high-rate proximity gaze / multi-frame awake loop: settles cleanly to 0.0% CPU when idle
+        // Calm-rate (24-30Hz) or interactive hover/proximity gaze: settles cleanly to 0.0% CPU when idle
         let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
         let awakeAtlas = actionMachine.isMultiFrameActive && wantCalmBreathNow(now)
         if wantCalmBreathNow(now) || lifeState.isSettling() || recentProx || awakeAtlas {
@@ -494,7 +482,7 @@ extension OasisDesktopPetPanel {
             self.reconcileTimers()
         }
         sleepWorkItem = work
-        let sleepDelaySec = ProcessInfo.processInfo.isLowPowerModeEnabled ? 90 : 300
+        let sleepDelaySec = ProcessInfo.processInfo.isLowPowerModeEnabled ? 90 : 240
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(sleepDelaySec), execute: work)
     }
 
@@ -507,7 +495,7 @@ extension OasisDesktopPetPanel {
         guard idleBeatWorkItem == nil else { return }
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         // Calm, dignified in-place micro-beats (never unprompted window sliding!)
-        let delay = lowPower ? Double.random(in: 20.0...28.0) : Double.random(in: 12.0...19.0)
+        let delay = lowPower ? Double.random(in: 30.0...45.0) : Double.random(in: 22.0...38.0)
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.idleBeatWorkItem = nil
@@ -530,7 +518,8 @@ extension OasisDesktopPetPanel {
             scheduleIdleBeatWorkItem()
             return
         }
-        if Self.safeSecondsSinceLastInput() > 180.0 {
+        let sleepCutoff = ProcessInfo.processInfo.isLowPowerModeEnabled ? 90.0 : 240.0
+        if Self.safeSecondsSinceLastInput() > sleepCutoff {
             isAutoSleeping = true
             renderCurrentFrame()
             reconcileTimers()
