@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "id": "tars",
+  "name": "TARS",
+  "zhName": "TARS (星际穿越)",
+  "description": "Interstellar titanium monolith sprite atlas with 2+2 scissor walk, live OLED & pinwheel celebration.",
+  "sourceFormat": "oasis-8x8",
+  "atlas": "atlas.webp",
+  "cols": 8,
+  "rows": 8,
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "blendMode": "crossfade",
+  "physics": "rigid",
+  "chromakeyApplied": "none",
+  "states": {
+    "idle": {
+      "row": 0,
+      "frames": 6,
+      "startCol": 0,
+      "fps": 4,
+      "loop": true,
+      "mode": "pingpong",
+      "stridePx": 22
+    },
+    "walk": {
+      "row": 1,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 7,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 22
+    },
+    "working": {
+      "row": 2,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 7,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 22
+    },
+    "waiting": {
+      "row": 3,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 4,
+      "loop": true,
+      "mode": "pingpong",
+      "stridePx": 22
+    },
+    "happy": {
+      "row": 4,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 9,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 22
+    },
+    "error": {
+      "row": 5,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 7,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 22
+    },
+    "sleep": {
+      "row": 6,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 2,
+      "loop": true,
+      "mode": "pingpong",
+      "stridePx": 22
+    },
+    "drag": {
+      "row": 7,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 8,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 22
+    }
+  }
+}

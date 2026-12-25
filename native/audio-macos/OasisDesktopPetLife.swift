@@ -390,9 +390,10 @@ extension OasisDesktopPetPanel {
             || mood == "working" || mood == "reading" || mood == "waiting" {
             return (true, true)
         }
-        // Calm-rate (24-30Hz) or high-rate proximity gaze: settles cleanly to 0.0% CPU even if cursor parks in outer ring
+        // Calm-rate (24-30Hz) or high-rate proximity gaze / multi-frame awake loop: settles cleanly to 0.0% CPU when idle
         let recentProx = isProximityTracked && !isHovered && (now - lastProximityMoveAt) < 0.45
-        if wantCalmBreathNow(now) || lifeState.isSettling() || recentProx {
+        let awakeAtlas = actionMachine.isMultiFrameActive && wantCalmBreathNow(now)
+        if wantCalmBreathNow(now) || lifeState.isSettling() || recentProx || awakeAtlas {
             return (true, isHovered || recentProx)
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
@@ -404,6 +405,7 @@ extension OasisDesktopPetPanel {
         let desired = computeDesiredDisplayState(now)
         if desired.active {
             cancelIdleBeatWorkItem()
+            cancelAutoRoamWorkItem()
             cancelBubbleWorkItem()
             displayDriver.setActive(true, highRate: desired.highRate)
             if state.mood == "idle" && !isAutoSleeping && !isHovered && now >= burstUntil
@@ -420,9 +422,11 @@ extension OasisDesktopPetPanel {
             else { cancelBubbleWorkItem() }
             if state.effectiveVisible && !screenAsleep && panel?.isVisible == true && state.mood == "idle" && !isAutoSleeping && !isHovered {
                 scheduleIdleBeatWorkItem()
+                scheduleAutoRoamWorkItem()
                 if activeQuip == nil { scheduleSleepWorkItem() } else { cancelSleepWorkItem() }
             } else {
                 cancelIdleBeatWorkItem()
+                cancelAutoRoamWorkItem()
                 cancelSleepWorkItem()
             }
         }

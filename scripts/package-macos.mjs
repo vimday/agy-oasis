@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
 const check = (ok, reason) => { if (!ok) throw new Error(reason); };
 const native = ['bin/agy-oasis-hook', 'bin/OasisAudioCompanion'];
 const installers = ['scripts/install.sh', 'scripts/uninstall.sh', 'scripts/plugin-transaction.mjs'];
-const PET_ASSET_RE = /^assets\/pet\/(?:(?:pup|golden|whale|rocky|joi|tars)\.(?:png|webp)|(?:pup|golden|whale|rocky|joi|tars)\/[a-z][a-z0-9_]{1,19}\.(?:png|webp))$/;
+const PET_ASSET_RE = /^assets\/pet\/(?:(?:pup|golden|whale|rocky|joi|tars)\.(?:png|webp)|(?:pup|golden|whale|rocky|joi|tars)\/(?:[a-z][a-z0-9_]{1,19}\.(?:png|webp)|(?:atlas|oasis-pet)\.json))$/;
 const basePayload = [
   ...native, ...installers, 'scripts/install.ps1', 'scripts/uninstall.ps1', 'README.md', 'plugin.json',
   'assets/logo.svg', 'dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/ssh-remote-worker.mjs',

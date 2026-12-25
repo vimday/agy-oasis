@@ -146,13 +146,24 @@ enum PetVectorRenderer {
 
         PetFXRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
         PetTrickRenderer.drawBack(in: ctx, snap: snap, isDark: isDark)
-        switch snap.state.character {
-        case "whale":  drawWhale(in: ctx, snap: snap, isDark: isDark)
-        case "rocky":  drawRocky(in: ctx, snap: snap, isDark: isDark)
-        case "joi":    drawJoi(in: ctx, snap: snap, isDark: isDark)
-        case "tars":   drawTars(in: ctx, snap: snap, isDark: isDark)
-        case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
-        default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
+        if let slice = snap.atlasSlice, let cropped = slice.image.cropping(to: slice.pixelCropRect) {
+            drawGroundShadow(in: ctx, cx: 32, cy: 58.2, rx: 19.0 * snap.physicsPose.shadowScale, ry: 2.3, alpha: (isDark ? 0.34 : 0.16) * snap.physicsPose.shadowAlphaScale)
+            ctx.saveGState()
+            if slice.flipX {
+                ctx.translateBy(x: 64.0, y: 0.0)
+                ctx.scaleBy(x: -1.0, y: 1.0)
+            }
+            drawUprightImage(in: ctx, image: cropped, rect: CGRect(x: 4, y: 4, width: 56, height: 54))
+            ctx.restoreGState()
+        } else {
+            switch snap.state.character {
+            case "whale":  drawWhale(in: ctx, snap: snap, isDark: isDark)
+            case "rocky":  drawRocky(in: ctx, snap: snap, isDark: isDark)
+            case "joi":    drawJoi(in: ctx, snap: snap, isDark: isDark)
+            case "tars":   drawTars(in: ctx, snap: snap, isDark: isDark)
+            case "golden": drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: true)
+            default:       drawPup(in: ctx, snap: snap, isDark: isDark, isGolden: false)
+            }
         }
         PetTrickRenderer.drawFront(in: ctx, snap: snap, isDark: isDark)
         PetLifeRenderer.drawFrontOverlay(in: ctx, snap: snap, isDark: isDark)

@@ -1,8 +1,33 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const dir = fileURLToPath(new URL('../packages/i18n/src/catalogs', import.meta.url));
+const CACHE_PATH = fileURLToPath(new URL('../node_modules/.cache/oasis-pack-v2.json', import.meta.url));
+let diskCache = null;
+let diskCacheDirty = false;
+
+function loadPackCache() {
+  if (diskCache) return diskCache;
+  try {
+    diskCache = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8'));
+    if (!diskCache || typeof diskCache !== 'object') diskCache = {};
+  } catch {
+    diskCache = {};
+  }
+  return diskCache;
+}
+
+export function flushPackCache() {
+  if (!diskCacheDirty || !diskCache) return;
+  try {
+    fs.mkdirSync(path.dirname(CACHE_PATH), { recursive: true });
+    fs.writeFileSync(CACHE_PATH, JSON.stringify(diskCache));
+    diskCacheDirty = false;
+  } catch {}
+}
 
 // The browser bundles share one dictionary of message keys for both Oasis and
 // Host catalogs. Pack by name, never by a translator's insertion order.
@@ -26,29 +51,51 @@ function findUnusedPackTokens(str) {
     if (c === 0x22 || c === 0x5c || c === 0x27) continue; // skip " \ '
     if (!used.has(c)) toks.push(String.fromCharCode(c));
   }
-  // Unused 2-byte UTF-8 IPA Extension symbols (U+0250..U+02AF) for high-gain multi-byte locales
-  for (let c = 0x0250; c <= 0x02af; c++) {
-    if (!used.has(c)) toks.push(String.fromCharCode(c));
+  // Unused 2-byte UTF-8 Latin Extended-B + IPA + Greek ranges for high-gain packing
+  for (const [lo, hi] of [[0x0180, 0x02af], [0x0370, 0x03ff]]) {
+    for (let c = lo; c <= hi; c++) {
+      if (!used.has(c)) toks.push(String.fromCharCode(c));
+    }
   }
   return toks;
 }
 
 /** Lossless build-time dictionary packer using unused 1/2-byte UTF-8 tokens; asserts bit-exact roundtrip. */
-function packLosslessString(raw) {
+export function packLosslessString(raw, opts = {}) {
+  const maxEntries = opts.maxEntries ?? 220;
+  const maxLen = opts.maxLen ?? 24;
+  const minCount = opts.minCount ?? 2;
+  const minGain = opts.minGain ?? 3;
+  const splitSep = opts.splitSep ?? SEP;
   if (typeof raw !== 'string' || raw.length < 400) return { data: raw, dict: '' };
+  if (raw.includes(SEP) && splitSep !== SEP) return { data: raw, dict: '' };
+
+  const cache = loadPackCache();
+  const hashKey = createHash('sha256')
+    .update(`${maxEntries}:${maxLen}:${minCount}:${minGain}:${splitSep}\0${raw}`)
+    .digest('hex')
+    .slice(0, 24);
+  const cached = cache[hashKey];
+  if (cached && typeof cached.data === 'string' && typeof cached.dict === 'string') {
+    return cached;
+  }
+
   const tokens = findUnusedPackTokens(raw);
   if (tokens.length === 0) return { data: raw, dict: '' };
   let cur = raw;
   const entries = [];
   for (const tok of tokens) {
-    if (entries.length >= 64) break;
+    if (entries.length >= maxEntries) break;
     const tokBytes = Buffer.byteLength(tok, 'utf8');
     const freq = new Map();
-    const parts = cur.split(SEP);
+    const parts = splitSep ? cur.split(splitSep) : [cur];
+    const lens = splitSep
+      ? [3, 4, 5, 6, 8, 10, 12, 16, 20, 24]
+      : [4, 6, 8, 10, 12, 16, 20, 26];
     for (const seg of parts) {
       if (seg.length < 3) continue;
-      const maxL = Math.min(16, seg.length);
-      for (let len = 3; len <= maxL; len++) {
+      for (const len of lens) {
+        if (len > maxLen || len > seg.length) break;
         for (let i = 0; i <= seg.length - len; i++) {
           const sub = seg.slice(i, i + len);
           if (sub.includes(SEP)) continue;
@@ -57,13 +104,13 @@ function packLosslessString(raw) {
       }
     }
     let bestSub = '';
-    let bestGain = 10;
+    let bestGain = minGain;
     for (const [sub, count] of freq) {
-      if (count < 3) continue;
+      if (count < minCount) continue;
       const bLen = Buffer.byteLength(sub, 'utf8');
       if (bLen <= tokBytes + 1) continue;
       const realCount = cur.split(sub).length - 1;
-      if (realCount < 3) continue;
+      if (realCount < minCount) continue;
       const gain = (bLen - tokBytes) * realCount - (bLen + tokBytes + 1);
       if (gain > bestGain) { bestGain = gain; bestSub = sub; }
     }
@@ -77,7 +124,10 @@ function packLosslessString(raw) {
   let check = cur;
   for (let i = entries.length - 1; i >= 0; i--) check = check.split(entries[i][0]).join(entries[i].slice(1));
   if (check !== raw) throw new Error('Lossless catalog packer roundtrip mismatch');
-  return { data: cur, dict };
+  const out = { data: cur, dict };
+  cache[hashKey] = out;
+  diskCacheDirty = true;
+  return out;
 }
 
 function encodeCompact(reference, values) {
@@ -113,14 +163,23 @@ function buildPackedEnOasisModule(oasisCatalog) {
     const code = codeByPrefix.get(p);
     return code ? code + k.slice(p.length) : '!' + k;
   }).join(SEP);
-  const packedVals = entries.map(([, v]) => v).join(SEP);
+  const packedValsRaw = entries.map(([, v]) => v).join(SEP);
+  const packedKeysP = packLosslessString(packedKeys, { maxEntries: 120, maxLen: 20 });
+  const packedValsP = packLosslessString(packedValsRaw, { maxEntries: 180, maxLen: 24 });
+  const keysExpr = packedKeysP.dict
+    ? `__u(${JSON.stringify(packedKeysP.data)},${JSON.stringify(packedKeysP.dict)}).split('\\x1f')`
+    : `${JSON.stringify(packedKeysP.data)}.split('\\x1f')`;
+  const valsExpr = packedValsP.dict
+    ? `__u(${JSON.stringify(packedValsP.data)},${JSON.stringify(packedValsP.dict)}).split('\\x1f')`
+    : `${JSON.stringify(packedValsP.data)}.split('\\x1f')`;
   return [
+    "import { __u } from 'oasis:unpack';",
     "export { EN_HOST_MESSAGES } from './host-keys.js';",
     'export const EN_OASIS_MESSAGES = /* @__PURE__ */ (() => {',
     `  const p = ${JSON.stringify(prefixes.join(SEP))}.split('\\x1f');`,
     `  const c = ${JSON.stringify(CODES)};`,
-    `  const ks = ${JSON.stringify(packedKeys)}.split('\\x1f');`,
-    `  const vs = ${JSON.stringify(packedVals)}.split('\\x1f');`,
+    `  const ks = ${keysExpr};`,
+    `  const vs = ${valsExpr};`,
     '  const table = {};',
     '  for (let i = 0; i < ks.length; i++) {',
     '    const raw = ks[i];',
@@ -145,10 +204,15 @@ export async function browserCatalogs() {
   const hostEntries = Object.entries(catalogs.en.host);
   if (hostEntries.every(([k, v]) => k === v)) {
     const hostKeys = hostEntries.map(([k]) => k);
-    const hostExpr = hostKeys.every((k) => !k.includes(SEP))
-      ? `${JSON.stringify(hostKeys.join(SEP))}.split('\\x1f')`
-      : JSON.stringify(hostKeys);
+    let hostExpr = JSON.stringify(hostKeys);
+    if (hostKeys.every((k) => !k.includes(SEP))) {
+      const hp = packLosslessString(hostKeys.join(SEP), { maxEntries: 90, maxLen: 20 });
+      hostExpr = hp.dict
+        ? `__u(${JSON.stringify(hp.data)},${JSON.stringify(hp.dict)}).split('\\x1f')`
+        : `${JSON.stringify(hp.data)}.split('\\x1f')`;
+    }
     modules.set(path.join(dir, 'host-keys.ts'), [
+      "import { __u } from 'oasis:unpack';",
       'export const EN_HOST_MESSAGES = /* @__PURE__ */ (() => {',
       `  const keys = ${hostExpr};`,
       '  const table = {};',
@@ -161,8 +225,8 @@ export async function browserCatalogs() {
     if (locale === 'en' || locale === 'zh-TW') continue;
     const oasisRaw = encodeCompact(catalogs.en.oasis, packValues(catalogs.en.oasis, oasis, locale, 'Oasis'));
     const hostRaw = encodeCompact(catalogs.en.host, packValues(catalogs.en.host, host, locale, 'Host'));
-    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw) : { data: oasisRaw, dict: '' };
-    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw) : { data: hostRaw, dict: '' };
+    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw, { maxEntries: 240, maxLen: 24 }) : { data: oasisRaw, dict: '' };
+    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw, { maxEntries: 120, maxLen: 24 }) : { data: hostRaw, dict: '' };
     const name = locale.toUpperCase().replaceAll('-', '_');
     const oasisArgs = oasisPacked.dict ? `${JSON.stringify(oasisPacked.data)},${JSON.stringify(oasisPacked.dict)}` : JSON.stringify(oasisPacked.data);
     const hostArgs = hostPacked.dict ? `${JSON.stringify(hostPacked.data)},${JSON.stringify(hostPacked.dict)}` : JSON.stringify(hostPacked.data);
@@ -176,20 +240,30 @@ export async function browserCatalogs() {
       `export const ${name}_HOST = /* @__PURE__ */ expandHost(${hostArgs});`,
     ].join('\n'));
   }
+  flushPackCache();
   return {
     name: 'oasis-browser-catalogs',
     setup(builder) {
-      builder.onResolve({ filter: /^oasis:(?:host-)?messages$/ }, ({ path: p }) => ({ path: p, namespace: 'oasis' }));
+      builder.onResolve({ filter: /^oasis:(?:(?:host-)?messages|unpack)$/ }, ({ path: p }) => ({ path: p, namespace: 'oasis' }));
+      builder.onLoad({ filter: /^oasis:unpack$/, namespace: 'oasis' }, () => ({
+        resolveDir: dir,
+        contents: `
+          export function __u(raw, dict) {
+            if (!dict) return raw;
+            const d = dict.split('\\x1f');
+            let s = raw;
+            for (let i = d.length - 1; i >= 0; i--) s = s.replaceAll(d[i][0], d[i].slice(1));
+            return s;
+          }
+        `,
+      }));
       builder.onLoad({ filter: /^oasis:messages$/, namespace: 'oasis' }, () => ({
         resolveDir: dir,
         contents: `
+          import { __u } from 'oasis:unpack';
           import { EN_OASIS_MESSAGES } from './keys.js';
           export function fromRef(ref, keys, values, dict) {
-            let raw = values;
-            if (typeof raw === 'string' && dict) {
-              const d = dict.split('\\x1f');
-              for (let i = d.length - 1; i >= 0; i--) raw = raw.replaceAll(d[i][0], d[i].slice(1));
-            }
+            const raw = typeof values === 'string' && dict ? __u(values, dict) : values;
             const arr = typeof raw === 'string' ? raw.split('\\x1f') : raw;
             const table = {};
             for (let i = 0; i < keys.length; i++) {

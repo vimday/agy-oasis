@@ -2,7 +2,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { OasisPaths } from '@agy-oasis/protocol';
-import { isDesktopPetCharacterId, isDesktopPetPoseName, loadDesktopPetArtAsset } from './pet-assets.js';
+import {
+  isDesktopPetCharacterId, isDesktopPetPoseName, loadCustomDesktopPetFile, loadDesktopPetArtAsset, type PetArtEntry,
+} from './pet-assets.js';
 
 const fileMtimeCache = new Map<string, { mtimeMs: number; content: string }>();
 const studioHtmlCache = new Map<string, { key: string; html: string }>();
@@ -45,12 +47,7 @@ export function servePublicStudioAsset(
   },
 ): boolean {
   if (method !== 'GET' && method !== 'HEAD') return false;
-  const poseMatch = /^\/pet-art\/([a-z]+)\/([a-z][a-z0-9_]{1,19})\.(webp|png)$/.exec(pathname);
-  const flatMatch = poseMatch ? null : /^\/pet-art\/([a-z]+)\.(webp|png)$/.exec(pathname);
-  const charId = poseMatch?.[1] ?? flatMatch?.[1];
-  const poseId = poseMatch?.[2];
-  if (charId && isDesktopPetCharacterId(charId) && (!poseId || isDesktopPetPoseName(poseId))) {
-    const asset = loadDesktopPetArtAsset(charId, opts.baseDir, opts.paths, poseId);
+  const sendArt = (asset: PetArtEntry | null): boolean => {
     if (!asset) {
       res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
       res.end();
@@ -59,22 +56,28 @@ export function servePublicStudioAsset(
     const etag = `"${asset.hash}"`;
     const versioned = opts.searchParams?.get('v') === asset.hash;
     const headers: Record<string, string> = {
-      'Content-Type': asset.mime,
-      ETag: etag,
+      'Content-Type': asset.mime, ETag: etag,
       'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache',
-      'X-Content-Type-Options': 'nosniff',
-      'Cross-Origin-Resource-Policy': 'same-origin',
-      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer',
     };
     const inm = opts.req?.headers['if-none-match'];
     if (typeof inm === 'string' && inm.split(',').some((tag) => tag.trim() === etag)) {
-      res.writeHead(304, headers);
-      res.end();
-      return true;
+      res.writeHead(304, headers); res.end(); return true;
     }
     res.writeHead(200, { ...headers, 'Content-Length': String(asset.buffer.length) });
     res.end(method === 'HEAD' ? undefined : asset.buffer);
     return true;
+  };
+  const customMatch = /^\/pet-art\/custom\/([a-z0-9][a-z0-9_-]{0,47})\/(atlas|preview)\.(webp|png)$/.exec(pathname);
+  if (customMatch) {
+    return sendArt(loadCustomDesktopPetFile(customMatch[1]!, customMatch[2] as 'atlas' | 'preview', opts.paths));
+  }
+  const poseMatch = /^\/pet-art\/([a-z]+)\/([a-z][a-z0-9_]{1,19})\.(webp|png)$/.exec(pathname);
+  const flatMatch = poseMatch ? null : /^\/pet-art\/([a-z]+)\.(webp|png)$/.exec(pathname);
+  const charId = poseMatch?.[1] ?? flatMatch?.[1];
+  const poseId = poseMatch?.[2];
+  if (charId && isDesktopPetCharacterId(charId) && (!poseId || isDesktopPetPoseName(poseId))) {
+    return sendArt(loadDesktopPetArtAsset(charId, opts.baseDir, opts.paths, poseId));
   }
   if (method !== 'GET') return false;
   const assetHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };

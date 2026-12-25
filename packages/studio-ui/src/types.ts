@@ -1,4 +1,13 @@
 import type { DesktopPetConfig, MarketSnapshot, ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
+import type {
+  DesktopPetBondEntry, DesktopPetBondState, StudioCustomPetEntry, StudioCustomPetImportPayload,
+  StudioCustomPetImportResult, StudioPetAtlasInfo, StudioPetSpriteSheet,
+} from './pet-types.js';
+
+export type {
+  DesktopPetBondEntry, DesktopPetBondState, StudioCustomPetEntry, StudioCustomPetImportPayload,
+  StudioCustomPetImportResult, StudioPetAtlasInfo, StudioPetSpriteSheet,
+};
 
 export type ScenePreset = 'zen' | 'studio' | 'stage';
 export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
@@ -245,8 +254,6 @@ export interface DiagnosticHealth {
   updateCheckedAt?: number;
 }
 
-export interface DesktopPetBondEntry { readonly xp: number; readonly level: number; readonly nextLevelXp: number | null; readonly interactions: number; }
-export interface DesktopPetBondState { readonly activeCharacter: DesktopPetConfig['character']; readonly level: number; readonly xp: number; readonly nextLevelXp: number | null; readonly interactions: number; readonly humorPct: number; readonly byCharacter: Readonly<Record<DesktopPetConfig['character'], DesktopPetBondEntry>>; }
 export interface HostAppearanceState { isDark: boolean; vars: Record<string, string>; lang?: string; }
 
 export interface StudioSnapshot {
@@ -272,6 +279,8 @@ export interface StudioSnapshot {
   desktopPetAvailable?: boolean;
   desktopPetArt?: Readonly<Record<string, string>>;
   desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  desktopPetAtlases?: Readonly<Record<string, StudioPetAtlasInfo>>;
+  desktopPetCustom?: readonly StudioCustomPetEntry[];
   desktopPetBond?: DesktopPetBondState;
   prismpetDefaultDir?: string | null;
   sessions: StudioSessionItem[];

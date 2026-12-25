@@ -1,5 +1,7 @@
+import { join } from 'node:path';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
-import { isAudioSuppressed, OASIS_PROTOCOL_VERSION, type RulesPack } from '@agy-oasis/protocol';
+import { isAudioSuppressed, OASIS_PROTOCOL_VERSION, parseCustomPetSlug, type RulesPack } from '@agy-oasis/protocol';
+import { importCustomPetFromBuffers, importCustomPetFromZipBuffer, removeCustomPet } from '@agy-oasis/store';
 import {
   compileFromThemeConfig,
   listCustomCssThemes,
@@ -8,7 +10,10 @@ import {
 } from '@agy-oasis/theme-engine/node.js';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
 import { executeHostRelaunch } from '../daemon-relaunch.js';
-import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from '../pet-assets.js';
+import {
+  clearDesktopPetArtCache, isDesktopPetCharacterId, loadCustomDesktopPetFile,
+  loadDesktopPetArtAsset, loadDesktopPetArtUris, loadDesktopPetCharPoseUris,
+} from '../pet-assets.js';
 import { deleteStudioCss, saveStudioCss } from './custom-css.js';
 import { listStudioRules, saveStudioRules } from './rules-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
@@ -203,12 +208,47 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
 
   // 5b. Studio Snapshot, Rules & System Parity (5 V7.0 RPCs)
   registerTypedRpc(registry, 'studio.getSnapshot', () => deps.buildSnapshot?.() ?? {});
-  registerTypedRpc(registry, 'studio.getPetArt', ({ char }) => {
+  registerTypedRpc(registry, 'studio.getPetArt', ({ char, includeAtlas }) => {
     if (!deps.baseDir) return { ok: true, uris: {}, poses: {} };
+    const slug = char ? parseCustomPetSlug(char) : null;
+    if (slug) {
+      const atlas = loadCustomDesktopPetFile(slug, 'atlas', deps.paths);
+      const preview = loadCustomDesktopPetFile(slug, 'preview', deps.paths) ?? atlas;
+      return { ok: true, char, ...(atlas ? { atlas: atlas.dataUri } : {}), ...(preview ? { preview: preview.dataUri } : {}) };
+    }
     if (char && isDesktopPetCharacterId(char)) {
-      return { ok: true, char, poses: loadDesktopPetCharPoseUris(char, deps.baseDir, deps.paths) };
+      const atlas = includeAtlas ? loadDesktopPetArtAsset(char, deps.baseDir, deps.paths, 'atlas') : null;
+      return { ok: true, char, poses: loadDesktopPetCharPoseUris(char, deps.baseDir, deps.paths), ...(atlas ? { atlas: atlas.dataUri } : {}) };
     }
     return { ok: true, uris: loadDesktopPetArtUris(deps.baseDir, deps.paths) };
+  });
+  registerTypedRpc(registry, 'pet.importCustom', ({ fileName, dataBase64, id, name, zhName, physics, blendMode }) => {
+    try {
+      const bytes = Buffer.from(dataBase64, 'base64');
+      const root = join(deps.paths.oasisHome, 'pet-art');
+      const opts = {
+        ...(id ? { id } : {}), ...(name ? { name } : {}), ...(zhName ? { zhName } : {}),
+        ...(physics ? { physics } : {}), ...(blendMode ? { blendMode } : {}),
+      };
+      const isZip = fileName.toLowerCase().endsWith('.zip') || (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04);
+      const res = isZip
+        ? importCustomPetFromZipBuffer(root, fileName, bytes, opts)
+        : importCustomPetFromBuffers(root, { filename: fileName, atlasBuffer: bytes }, opts);
+      clearDesktopPetArtCache(); deps.onStateChanged(); deps.onBroadcastStage();
+      return { ok: true, characterId: res.characterId, manifest: res.manifest, chromakeyApplied: res.manifest.chromakeyApplied === 'magenta' };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  registerTypedRpc(registry, 'pet.deleteCustom', ({ id }) => {
+    const slug = parseCustomPetSlug(id) ?? id;
+    const removed = removeCustomPet(join(deps.paths.oasisHome, 'pet-art'), slug);
+    if (!removed) return { ok: false, error: `Custom companion "${slug}" not found` };
+    if (deps.settings.getConfig().desktopPet.character === `custom:${slug}`) {
+      deps.settings.updateConfig({ desktopPet: { character: 'pup' } });
+    }
+    clearDesktopPetArtCache(); deps.onStateChanged(); deps.onBroadcastStage();
+    return { ok: true, removed: slug };
   });
   registerTypedRpc(registry, 'pet.event', async ({ kind, quip, durationMs, humorPct }) => {
     const cleanQuip = typeof quip === 'string' ? quip.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 64) : '';

@@ -1,5 +1,55 @@
 # Changelog
 
+## 2.2.0 (2026-12-25)
+
+## English
+
+### Hybrid Metal 3.0 GPU Sprite-Sheet Engine & Open Community Atlas Ecosystem (`6` Built-in `8×8` Atlases)
+- **Metal 3.0 Hybrid GPU Sprite-Sheet + Spring Engine (`OasisDesktopPetAtlas.swift`, `OasisDesktopPetMetal.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPetRoam.swift`):**
+  - Upgraded the macOS desktop companion renderer from single-pose deformation to a full GPU sprite-sheet atlas engine (`frameRect`, `nextFrameRect`, `frameBlend`, `flipX`) residing in a single `MTLTexture`, supporting both **`crisp`** (`8–11 fps` cel-shaded/pixel playback for `pup`, `golden`, `whale`, and Confirmo/Codex community packs) and **`crossfade`** (smooth optical Live-Photo transitions for `joi`, `rocky`, and `tars`), while preserving 100% backward-compatible fallback to individual outfit skins + `blink.webp`/`talk.webp`, `0ms` tactile press, Force Touch Haptics, Ambient Rim Light, and lip-sync.
+  - Added a unified **8-state `PetActionMachine`** (`idle`, `walk`, `working`, `waiting`, `happy`, `error`, `sleep`, `drag`) with **stride-locked walking** (`floor(traveledPx / stridePx)` — zero foot-skating) and a dedicated suspended **`drag`** animation loop whenever picked up.
+  - Added **Autonomous Roam** (`autonomousRoam`, default on, restrained `35–65s` cadence, `80–220pt` steps along bottom/perch edge, auto-paused in Zen/sleep/occlusion), **Zero-Permission Window-Edge Perching** (`CGWindowListCopyWindowInfo` top-bar snapping with Force Touch `.alignment` haptic), and **Smart Presence** (`smartPresence`, opt-in auto Edge Peek tucking when Antigravity is focused and full emergence when you switch to browser/docs), while strictly preserving **`0.0%` idle/sleep/occluded CPU & GPU**.
+- **All 6 Built-in Companions Upgraded to True Multi-Frame `2048×2048` (`8×8` POT) Transparent WebP Atlases (`~1.75 MiB` total):**
+  - **Maltese (`pup`) & Golden (`golden`)**: Authentic Korean Moonlab GIF motion language across all 8 rows — bouncy 4-paw trot (`walk`), Bongo Cat rapid keyboard drumming (`working`), dangling kicked-paw lift (`drag`), joyful ear-flop jump (`happy`), curled breathing nap (`sleep`), plus upgraded joyful upward `^ ^` crescent smiling eyes (`pup/blink.webp`).
+  - **Blue Whale Girl (`whale`)**: Live2D-grade flowing blue hair & whale-tail idle, floaty walk, `<think>` starry working, lifted dangle `drag`, and bouncing ahoge `happy`.
+  - **Joi (`joi`)**: Grounded cinema `coat` with complete solid black knee-high boots and real contact shadow (zero hologram puck/cone/scanlines), rendered with smooth `crossfade` Live-Photo loops across all 8 moods.
+  - **Rocky (`rocky`)**: 5-leg Eridian gait (`walk`), xenonite engineering (`working`), iconic **Jazz Hands** celebration (`happy`), and zero-G 5-claw flail (`drag`).
+  - **TARS (`tars`)**: Authentic *Interstellar* **2+2 alternating scissor walk**, live cyan chest OLED `working`, **Interstellar pinwheel X/asterisk rotation (`happy`)**, and amber Cue Light `drag`.
+- **Open Community Ecosystem — Native Confirmo (`8×7`) & ChatGPT/Codex (`8×9` / `8×11`) Importer (`packages/store/src/{pet-image-codec.ts,custom-pet-importer.ts}`):**
+  - Drag-and-drop PNG/WebP/ZIP/folder import directly inside **Modes → Desktop Robot & Companions** (`PetCustomAtlasPanel.tsx`) or via CLI (`agy-oasis pet import <path> [--id <slug>] [--name ...]`, `agy-oasis pet list`, `agy-oasis pet remove <id>`).
+  - Automatic Confirmo `#FF00FF` magenta chromakey + 2px edge de-spill (preserving pre-keyed alpha sheets and protecting interior pixels), automatic `8×7` / `8×9` / `8×11` grid detection, unified `oasis-pet.json` format under `~/.gemini/oasis/pet-art/<slug>/`, and full `PackManager`-grade security guards (no symlinks, path traversal, built-in ID collision, or oversized files).
+- **Workflow Closures, Studio Live Atlas Playback & Bundle Slimming:**
+  - **SQLite Bond & Humor Persistence (`packages/daemon/src/pet-bond.ts`)**: Debounced (`5s` + shutdown flush) persistence to `oasis.db` (`desktop_pet_bond_v1`) preserving `Lv.1..Lv.5`, active companion days, and TARS humor tier across restarts and upgrades.
+  - **Multi-Agent Orbital Satellites (`OasisDesktopPetSatellites.swift` + `desktop-pet-sync.ts`)**: Renders `1–4` subtle orbiting GPU status dots (cyan running, pulsing amber approval, red error) beside the companion for concurrent sessions/subagents/external workers, with click-to-focus directly on the attention session.
+  - **Zero-LLM Context-Interpolated Quips (`GitBranchCache` + `pet-quip-spontaneous.ts`)**: Naturally weaves live Git branch, focus minutes, TPS, 5h quota headroom, and market deltas into character-authentic dialogue with zero external LLM calls.
+  - **Studio WebUI Live Sprite-Sheet Playback (`PetSpecimenVisual.tsx`)**: Renders smooth CSS sprite-sheet frame stepping for both built-in atlases and imported custom companions across Studio and Full Oasis (`/oasis`).
+  - **Stage Bundle Slimming**: Trimmed **`stage-ui.js`** by **`~81 KB`** to **`~1183 KB`** (nearly `100 KB` below the `1280 KB` gate) while keeping `studio-ui.js <= 810 KB`, all TS files `<= 350 LOC`, and all Swift files `<= 1060 LOC`.
+
+## 简体中文
+
+### Metal 3.0 混合序列帧图集引擎 & Confirmo / Codex 开放伴侣生态（`6` 套内置 `8×8` 全动态图集）
+- **Metal 3.0 混合 GPU 序列帧图集 + 物理弹簧引擎（`OasisDesktopPetAtlas.swift`、`OasisDesktopPetMetal.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPetRoam.swift`）：**
+  - macOS 桌面伴侣正式从「单张静态图微幅形变」跃迁为「真正动起来的混合动画引擎」：单张 `MTLTexture` GPU 图集 UV 切片（`frameRect`、`nextFrameRect`、`frameBlend`、`flipX`），同时支持 **`crisp`** 干脆赛璐珞逐帧（`8–11 fps`，适用于小白/小金毛/蓝鲸娘及 Confirmo/Codex 社区包）与 **`crossfade`** 柔滑光学溶帧（适用于 Joi/Rocky/TARS）；无图集或切换单张服装皮肤时无缝回退单图 + `blink.webp`/`talk.webp` 链路，并完整保留 0ms 按压、Force Touch 震动、壁纸边缘光与口型同步。
+  - 全新 **8 态统一动作状态机（`PetActionMachine`）** 完整覆盖 `idle` / `walk` / `working` / `waiting` / `happy` / `error` / `sleep` / **`drag`**，采用 **步幅锁帧（`floor(traveledPx / stridePx)`）** 彻底杜绝行走滑冰感，并补齐拎起拖拽专属悬空扑腾/惊呼循环。
+  - 新增 **自由漫步（`autonomousRoam`）**（默认开启但克制低频，每 `35–65s` 沿底边或停靠窗口边轻步 `80–220pt`，Zen/休眠/遮挡自动暂停）、**零录屏权限窗口顶边停靠（Perch）**（拖至任意可见窗口顶栏附近伴随 `.alignment` 轻震吸附停靠）与 **Smart Presence 智能避让**（聚焦 Antigravity 时自动靠边探头、切去浏览器/文档时完整滑出盯 AI 进度），静置/休眠/遮挡仍严格归零 **`0.0%` CPU/GPU**。
+- **全 6 位内置伴侣升级为真多帧 `2048×2048`（`8×8` POT）透明 WebP 序列图集（总计仅 `~1.75 MiB`）：**
+  - **小白（`pup`）& 小金毛（`golden`）**：深度还原韩国 Moonlab 线条小狗 GIF 表情包丝滑律动——四爪蹦跳迈步（`walk`）、Bongo Cat 双爪狂敲键盘（`working`）、拎起四爪乱蹬（`drag`）、甩耳欢跳（`happy`）与蜷缩打呼（`sleep`），并将小白摸头眯眼全面升级为开心弯弯笑眼 `^ ^`（`pup/blink.webp`）。
+  - **蓝鲸娘（`whale`）**：Live2D 级飘逸蓝发与大鲸尾摆动、`walk` 轻盈浮游、`<think>` 闪眼思考、`drag` 晃脚惊呼与呆毛立起欢呼。
+  - **Joi（`joi`）**：严守去底座真实电影级定位（黑衣风衣 `coat` + 完整落地黑靴 + 真实接触影，零全息底座/扫描线），采用 `crossfade` 柔滑 Apple Live Photo 质感循环。
+  - **石头 Rocky（`rocky`）**：五条石腿交替迈步（`walk`）、氙石板工程运算（`working`）、经典双爪「爵士手 Jazz Hands」（`happy`）与失重五爪乱挥（`drag`）。
+  - **TARS（`tars`）**：复刻《星际穿越》四板 **2+2 交替迈步（`walk`）**、青色胸口实时 OLED（`working`）、**风车星形旋转庆祝（`happy`）** 与琥珀笑话提示灯（`drag`）。
+- **开放社区生态：原生 100% 兼容 Confirmo（`8×7`）与 ChatGPT/Codex（`8×9` / `8×11`）精灵图集（`pet-image-codec.ts`、`custom-pet-importer.ts`）：**
+  - 支持在 **模式 → 桌面机器人与伴侣** 一键拖拽导入 PNG/WebP/ZIP/文件夹，或执行 `agy-oasis pet import <path>` / `list` / `remove`。
+  - 内置纯 Node 无外依赖品红自动抠图（`#FF00FF` Chromakey + 2px 边缘去紫边 De-spill，自带 Alpha 通道则完整保留并保护内部像素）、网格尺寸与行状态自动识别、统一 `oasis-pet.json` 格式（存于 `~/.gemini/oasis/pet-art/<slug>/`）以及严格路径防穿越/防符号链接/防内置角色覆盖安全校验。
+- **体验断层全面收口、Studio 展台同步动起来 & 产物大幅瘦身：**
+  - **亲密度与 TARS 幽默度 SQLite 持久化（`pet-bond.ts`）**：`5s` 防抖 + 退出冲刷落盘至 `oasis.db`（`desktop_pet_bond_v1`），重启升级不再清空 `Lv.1..Lv.5`、累计陪伴天数与幽默档位。
+  - **多 Agent / Subagent 轨道卫星点（`OasisDesktopPetSatellites.swift`）**：并发会话/子代理/外部 Worker 运行时在伴侣旁渲染 `1–4` 枚轻盈轨道光点（青色运行、琥珀待审、红色报错），点击气泡直达对应会话。
+  - **零 LLM 成本语境插值台词**：本地读取 Git 分支（`GitBranchCache`）、专注分钟数、实时 TPS、5h 配额与行情涨跌，自然融入角色专属人设台词。
+  - **Studio WebUI 同步序列帧播放（`PetSpecimenVisual.tsx`）**：展台预览与 Full Oasis（`/oasis`）同步支持内置 6 图集与自定义导入伴侣的逐帧播放。
+  - **`stage-ui.js` 主动瘦身 `~81 KB`**：打包体积降至 **`~1183 KB`**（距 `1280 KB` 上限留出近 `100 KB` 余量），全仓 TS `<= 350 LOC`、Swift `<= 1060 LOC`。
+
+---
+
 ## 2.1.0 (2026-12-25)
 
 ## English

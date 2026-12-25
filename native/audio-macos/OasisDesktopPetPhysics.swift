@@ -196,7 +196,17 @@ struct PetPhysicsState {
     private var chaseVx: Double = 0
     private var chaseVy: Double = 0
     private var chaseScreenFrame: CGRect = .zero
+    private(set) var isRoaming = false
+    private var roamStartX: Double = 0
+    private var roamTargetX: Double = 0
+    private var roamStartedAt: CFAbsoluteTime = 0
+    private var roamUntil: CFAbsoluteTime = 0
+    private(set) var lastMoveDeltaX: Double = 0
+    private(set) var walkDirectionX: Double = 1.0
     private var bongoUntil: CFAbsoluteTime = 0
+
+    var isWalking: Bool { isStrolling || isChasing || isRoaming }
+    func isDancingNow(now: CFAbsoluteTime) -> Bool { danceDuration > 0 && now < danceStartedAt + danceDuration }
 
     mutating func reset() {
         isDragging = false; dragSamples.removeAll(); dragVx = 0
@@ -208,6 +218,7 @@ struct PetPhysicsState {
         danceDuration = 0; tickleUntil = 0
         isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
+        isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0; walkDirectionX = 1.0
         bongoUntil = 0
     }
 
@@ -215,6 +226,7 @@ struct PetPhysicsState {
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
+        isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0
     }
 
     mutating func clearHover() {
@@ -223,7 +235,7 @@ struct PetPhysicsState {
     }
 
     func isActive(now: CFAbsoluteTime) -> Bool {
-        if isDragging || isFlinging || isStrolling || isChasing { return true }
+        if isDragging || isFlinging || isStrolling || isChasing || isRoaming { return true }
         if now < dizzyUntil || now < bongoUntil || now < tickleUntil { return true }
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
@@ -238,6 +250,7 @@ struct PetPhysicsState {
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
+        isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0
         dragSamples = [DragSample(x: Double(pointer.x), y: Double(pointer.y), t: now)]
         dragVx = 0
         lastShakeX = Double(pointer.x); lastShakeDir = 0; reversalTimes.removeAll()
@@ -420,18 +433,35 @@ struct PetPhysicsState {
     mutating func triggerStroll(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
         isFlinging = false; flingVx = 0; flingVy = 0
         isChasing = false; chaseUntil = 0
+        isRoaming = false; roamUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
+        walkDirectionX = strollDir
         strollStartedAt = now
         strollUntil = now + 3.4
         lastStrollTrailAt = now
         isStrolling = true
     }
 
+    mutating func triggerRoamWalk(origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime) {
+        isFlinging = false; flingVx = 0; flingVy = 0
+        isStrolling = false; strollUntil = 0
+        isChasing = false; chaseUntil = 0
+        panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
+        roamStartX = panelX
+        roamTargetX = Double(targetX)
+        walkDirectionX = roamTargetX >= roamStartX ? 1.0 : -1.0
+        roamStartedAt = now
+        roamUntil = now + max(0.8, duration)
+        lastMoveDeltaX = 0
+        isRoaming = true
+    }
+
     mutating func triggerChase(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
+        isRoaming = false; roamUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         chaseScreenFrame = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         chaseVx = 0; chaseVy = 0
@@ -448,6 +478,7 @@ struct PetPhysicsState {
         var result = PetPhysicsStepResult()
         let stepDt = min(0.05, max(0.002, dt))
         let fdt = Float(stepDt)
+        lastMoveDeltaX = 0
 
         // Smooth decay of head-pet warmth when pointer stops stroking
         if !isDragging && (now - lastRubAt) > 0.65 {
@@ -461,6 +492,10 @@ struct PetPhysicsState {
             let p = max(0.0, min(1.0, (now - strollStartedAt) / max(0.1, strollUntil - strollStartedAt)))
             let ease = Float(sin(p * Double.pi))
             targetAngle += Float(strollDir * 0.065) * ease
+        } else if isRoaming {
+            let p = max(0.0, min(1.0, (now - roamStartedAt) / max(0.1, roamUntil - roamStartedAt)))
+            let ease = Float(sin(p * Double.pi))
+            targetAngle += Float(walkDirectionX * 0.045) * ease
         } else if isChasing {
             targetAngle += Float(max(-0.18, min(0.18, chaseVx * 0.00048)))
         } else if warmthSpring.value > 0.02 {
@@ -503,6 +538,7 @@ struct PetPhysicsState {
 
         // Manual Desktop Stroll with smooth ease-in-out acceleration & gentle deceleration (zero abrupt stop!)
         if isStrolling {
+            let prevX = panelX
             let dur = max(0.1, strollUntil - strollStartedAt)
             let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
             let ease = sin(p * Double.pi) // 0 -> 1 -> 0 smooth speed bell!
@@ -512,6 +548,8 @@ struct PetPhysicsState {
             let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
             if panelX <= minX { panelX = minX; strollDir = 1.0; squashSpring.impulse(-1.8) }
             else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashSpring.impulse(-1.8) }
+            walkDirectionX = strollDir
+            lastMoveDeltaX = panelX - prevX
             if now >= strollUntil {
                 isStrolling = false; strollUntil = 0
                 let settled = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
@@ -521,8 +559,26 @@ struct PetPhysicsState {
             }
         }
 
+        // Autonomous gentle horizontal roam along current bottom/window rail (stride-locked)
+        if isRoaming {
+            let prevX = panelX
+            let dur = max(0.2, roamUntil - roamStartedAt)
+            let p = max(0.0, min(1.0, (now - roamStartedAt) / dur))
+            let smooth = p * p * (3.0 - 2.0 * p)
+            panelX = roamStartX + (roamTargetX - roamStartX) * smooth
+            lastMoveDeltaX = panelX - prevX
+            if now >= roamUntil {
+                isRoaming = false; roamUntil = 0
+                panelX = roamTargetX
+                result.settledOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
+            } else {
+                result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
+            }
+        }
+
         // Bounded Playful Cursor Chase with smooth arrival deceleration
         if isChasing {
+            let prevX = panelX
             let mouse = NSEvent.mouseLocation
             let vf = chaseScreenFrame.width > 0
                 ? chaseScreenFrame
@@ -553,6 +609,8 @@ struct PetPhysicsState {
                 chaseVy += (ty - chaseVy) * blend
                 panelX = max(minX, min(maxX, panelX + chaseVx * stepDt))
                 panelY = max(minY, min(maxY, panelY + chaseVy * stepDt))
+                lastMoveDeltaX = panelX - prevX
+                if abs(chaseVx) > 8.0 { walkDirectionX = chaseVx >= 0 ? 1.0 : -1.0 }
                 result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
             }
         }
@@ -940,6 +998,8 @@ extension OasisDesktopPetPanel {
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         clearEdgeTuck()
+        clearWindowPerch()
+        cancelAutoRoamWorkItem()
         isHovered = false
         fxState.clearHover()
         isDraggingPanel = true
@@ -979,6 +1039,9 @@ extension OasisDesktopPetPanel {
             }
         }
         let flung = physicsState.endDrag(origin: origin, size: size, now: CFAbsoluteTimeGetCurrent())
+        if !flung, let ptr = pointer, trySnapToWindowPerch(origin: origin, size: size, pointer: ptr) {
+            return true
+        }
         reconcileTimers()
         renderCurrentFrame()
         return flung

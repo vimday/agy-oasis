@@ -331,5 +331,7 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': '클릭 효과음',
   'oasis.pet.marketTicker': '시세 표시',
   'oasis.pet.marketPriceOnly': '가격만 표시',
+  'oasis.pet.autonomousRoam': '자율 산책',
+  'oasis.pet.smartPresence': '스마트 배려',
   'oasis.pet.macOnlyHint': '데스크톱 플로팅 창은 macOS 전용이며 입력 스테이지는 모든 OS에서 작동합니다.',
 });

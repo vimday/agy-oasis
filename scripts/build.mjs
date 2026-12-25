@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { browserCatalogs } from './browser-catalogs.mjs';
+import { browserCatalogs, flushPackCache, packLosslessString } from './browser-catalogs.mjs';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 14)) {
@@ -235,6 +235,7 @@ function createStaticCssMinifyPlugin() {
         const src = fs.readFileSync(a.path, 'utf8');
         if (!src.includes('`')) return undefined;
         let changed = false;
+        let usedUnpack = false;
         let out = '';
         let lastIndex = 0;
         for (const m of src.matchAll(STATIC_CSS_TPL_RE)) {
@@ -291,11 +292,21 @@ function createStaticCssMinifyPlugin() {
             continue;
           }
           const { code } = await esbuild.transform(m[2], { loader: 'css', minify: true, target: ['chrome126'] });
-          out += src.slice(lastIndex, m.index) + m[1] + JSON.stringify(code.trim());
+          const minCss = code.trim();
+          let expr = JSON.stringify(minCss);
+          if (minCss.length >= 3000) {
+            const packed = packLosslessString(minCss, { maxEntries: 96, maxLen: 26, minCount: 3, minGain: 12, splitSep: '' });
+            if (packed.dict && Buffer.byteLength(packed.data, 'utf8') + Buffer.byteLength(packed.dict, 'utf8') + 32 < Buffer.byteLength(minCss, 'utf8')) {
+              expr = `/* @__PURE__ */ __oasisCssU(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`;
+              usedUnpack = true;
+            }
+          }
+          out += src.slice(lastIndex, m.index) + m[1] + expr;
           lastIndex = m.index + m[0].length;
           changed = true;
         }
         let nextSrc = changed ? out + src.slice(lastIndex) : src;
+        if (usedUnpack) nextSrc = `import { __u as __oasisCssU } from 'oasis:unpack';\n${nextSrc}`;
         if (STATIC_GLSL_TPL_RE.test(nextSrc)) {
           STATIC_GLSL_TPL_RE.lastIndex = 0;
           let gOut = '';
@@ -404,6 +415,7 @@ async function runBuild({ isWatch = false } = {}) {
   const results = await Promise.all(
     BUILD_TARGETS.map((target) => buildTarget(target, nodeAlias, browserAlias, translations, cssMinify)),
   );
+  flushPackCache();
   const built = [];
   const missing = [];
   const metafiles = [];

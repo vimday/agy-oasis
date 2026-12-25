@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
   DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema,
-  type DesktopPetCharacter, type OasisConfig, type ProgressOrbMode,
+  formatMarketDeltaPct, isBuiltinDesktopPetCharacter, marketDisplayLabel,
+  type BuiltinDesktopPetCharacter, type DesktopPetCharacter, type MarketQuote, type OasisConfig, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
 import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
@@ -24,11 +25,27 @@ export type PetClickZone = 'head' | 'belly' | 'body';
 export type PetChimeMotif = 'poke' | 'trick' | 'dance' | 'bump' | 'scroll' | 'chat';
 export type PetFoleyKind = 'done' | 'error' | 'waiting' | 'bumpOffer' | 'cameo' | 'hydration';
 
+export interface ExternalWorkerLike {
+  readonly id?: string;
+  readonly target?: string;
+  readonly status?: string;
+  readonly ownerConversationId?: string;
+}
+
+export interface DesktopPetSatellite {
+  readonly id: string;
+  readonly label: string;
+  readonly status: 'running' | 'waiting' | 'error';
+  readonly kind: 'session' | 'subagent' | 'worker';
+  readonly conversationId?: string;
+}
+
 export const PetActionEventSchema = z.object({
   event: z.literal('pet.action'),
   action: z.enum([
     'setCharacter', 'setStyle', 'setSize', 'setAnchor', 'setAlwaysOnTop',
-    'setShowSpeechBubble', 'setShowMarketTicker', 'setMarketPriceOnly', 'moved', 'hide', 'poke', 'focusHost',
+    'setShowSpeechBubble', 'setShowMarketTicker', 'setMarketPriceOnly',
+    'setAutonomousRoam', 'setSmartPresence', 'moved', 'hide', 'poke', 'focusHost',
   ]),
   character: DesktopPetCharacterSchema.optional(),
   style: DesktopPetStyleSchema.optional(),
@@ -38,6 +55,8 @@ export const PetActionEventSchema = z.object({
   showSpeechBubble: z.boolean().optional(),
   showMarketTicker: z.boolean().optional(),
   marketPriceOnly: z.boolean().optional(),
+  autonomousRoam: z.boolean().optional(),
+  smartPresence: z.boolean().optional(),
   combo: z.boolean().optional(),
   chimeOnly: z.boolean().optional(),
   zone: z.enum(['head', 'belly', 'body']).optional(),
@@ -60,7 +79,7 @@ export const STATUS_LABELS: Record<'en' | 'zh', Record<DesktopPetMood, string>> 
   zh: { idle: '待机', working: '运行中', reading: '查阅中', waiting: '等待确认', happy: '已完成', error: '出错' },
 };
 
-export const POKE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
+export const POKE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
   pup: [74, 78, 81],     // D5-F#5-A5 cheerful Maltese bounce
   golden: [72, 76, 79],  // C5-E5-G5 warm gentle Retriever triad
   whale: [64, 71, 78],   // E4-B4-F#5 crystalline deep-ocean Lydian chime
@@ -69,7 +88,7 @@ export const POKE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]
   tars: [69, 74, 81],    // A4-D5-A5 Interstellar quartal organ triad
 };
 
-export const TRICK_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
+export const TRICK_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
   pup: [74, 78, 81, 86],
   golden: [72, 76, 79, 84],
   whale: [64, 68, 71, 76, 83],
@@ -78,7 +97,7 @@ export const TRICK_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[
   tars: [69, 74, 76, 81],
 };
 
-export const DANCE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[]>> = {
+export const DANCE_MOTIFS: Readonly<Record<BuiltinDesktopPetCharacter, readonly number[]>> = {
   pup: [74, 78, 81, 86, 81, 86],
   golden: [72, 76, 79, 84, 79, 84],
   whale: [64, 71, 76, 78, 83, 88],
@@ -87,23 +106,26 @@ export const DANCE_MOTIFS: Readonly<Record<DesktopPetCharacter, readonly number[
   tars: [69, 74, 79, 81, 86, 81],
 };
 
+const builtinAudioKey = (character: DesktopPetCharacter): BuiltinDesktopPetCharacter =>
+  (isBuiltinDesktopPetCharacter(character) ? character : 'pup');
+
 export function buildPetChimeNotes(
   character: DesktopPetCharacter,
   motif: PetChimeMotif,
   combo: boolean,
   volume: number,
 ): Array<[number, number, number, number]> {
+  const ch = builtinAudioKey(character);
   const vel = Math.max(24, Math.min(76, Math.round(58 * volume)));
   if (motif === 'bump') {
-    const chord = character === 'rocky' ? [64, 71, 76, 83, 90] : [...(TRICK_MOTIFS[character] ?? POKE_MOTIFS.pup)];
+    const chord = ch === 'rocky' ? [64, 71, 76, 83, 90] : [...TRICK_MOTIFS[ch]];
     return chord.map((midi, i) => [midi, Math.max(28, vel + 8 - i * 2), i < 3 ? 0 : (i - 2) * 34, 420]);
   }
   if (motif === 'scroll' || motif === 'chat') {
-    const base = (POKE_MOTIFS[character] ?? POKE_MOTIFS.pup)[0] ?? 74;
+    const base = POKE_MOTIFS[ch][0] ?? 74;
     return [[base, Math.max(20, vel - 10), 0, 145], [base + (motif === 'chat' ? 4 : 7), Math.max(18, vel - 14), 45, 190]];
   }
-  const src = motif === 'dance' ? DANCE_MOTIFS[character] : motif === 'trick' ? TRICK_MOTIFS[character] : POKE_MOTIFS[character];
-  const seq = src ?? POKE_MOTIFS.pup;
+  const seq = motif === 'dance' ? DANCE_MOTIFS[ch] : motif === 'trick' ? TRICK_MOTIFS[ch] : POKE_MOTIFS[ch];
   const stepMs = motif === 'dance' ? 92 : motif === 'trick' ? 62 : 52;
   const notes: Array<[number, number, number, number]> = seq.map((midi, i) => [
     midi, Math.max(20, vel - i * 3), i * stepMs, 260 + i * 32,
@@ -238,6 +260,8 @@ export function parsePetConfigActionPatch(d: z.infer<typeof PetActionEventSchema
   if (d.action === 'setShowSpeechBubble') { const r = z.boolean().safeParse(d.showSpeechBubble ?? d.value); return r.success ? { showSpeechBubble: r.data } : null; }
   if (d.action === 'setShowMarketTicker') { const r = z.boolean().safeParse(d.showMarketTicker ?? d.value); return r.success ? { showMarketTicker: r.data } : null; }
   if (d.action === 'setMarketPriceOnly') { const r = z.boolean().safeParse(d.marketPriceOnly ?? d.value); return r.success ? { marketPriceOnly: r.data } : null; }
+  if (d.action === 'setAutonomousRoam') { const r = z.boolean().safeParse(d.autonomousRoam ?? d.value); return r.success ? { autonomousRoam: r.data } : null; }
+  if (d.action === 'setSmartPresence') { const r = z.boolean().safeParse(d.smartPresence ?? d.value); return r.success ? { smartPresence: r.data } : null; }
   if (d.action === 'moved') { const r = MovedCoordsSchema.safeParse({ x: d.x, y: d.y }); return r.success ? { anchor: 'custom', x: Math.round(r.data.x), y: Math.round(r.data.y) } : null; }
   if (d.action === 'hide') return { enabled: false };
   return null;
@@ -251,4 +275,48 @@ export function touchSet(set: Set<string>, val: string): void {
 export function touchMap<V>(map: Map<string, V>, key: string, val: V): void {
   map.delete(key); map.set(key, val);
   if (map.size > MAX_TRACKED_CONVS) { const k = map.keys().next().value; if (k !== undefined) map.delete(k); }
+}
+
+const SAT_PRIORITY: Record<DesktopPetSatellite['status'], number> = { error: 3, waiting: 2, running: 1 };
+
+/** Builds up to 4 concurrent satellite status dots (other sessions, subagents & external workers), sorted error > waiting > running. */
+export function buildPetSatellites(opts: {
+  liveSessions: readonly LiveSessionTrack[];
+  externalWorkers?: readonly ExternalWorkerLike[];
+  primaryConversationId: string | null;
+  isSubagent?: (conversationId: string) => boolean;
+}): DesktopPetSatellite[] {
+  const out: DesktopPetSatellite[] = [];
+  for (const s of opts.liveSessions) {
+    if (opts.primaryConversationId && s.conversationId === opts.primaryConversationId) continue;
+    const mood = resolveDesktopPetMood(s.orbMode, s.updatedAt);
+    const status: DesktopPetSatellite['status'] | null =
+      mood === 'error' ? 'error' : mood === 'waiting' ? 'waiting' : (mood === 'working' || mood === 'reading') ? 'running' : null;
+    if (!status) continue;
+    const sub = Boolean(opts.isSubagent?.(s.conversationId));
+    const rawLabel = (s.lastToolName?.trim() || s.conversationId.slice(0, 12)).slice(0, 24);
+    out.push({ id: `s:${s.conversationId.slice(0, 32)}`, label: rawLabel, status, kind: sub ? 'subagent' : 'session', conversationId: s.conversationId });
+  }
+  for (const w of opts.externalWorkers ?? []) {
+    const st = String(w.status ?? '').toLowerCase();
+    const status: DesktopPetSatellite['status'] | null =
+      st === 'error' || st === 'failed' ? 'error'
+        : st === 'waiting' || st === 'blocked' || st === 'queued' ? 'waiting'
+          : st === 'running' || st === 'active' || st === 'working' ? 'running' : null;
+    if (!status) continue;
+    const id = String(w.id ?? w.target ?? out.length).slice(0, 32);
+    const label = String(w.target ?? w.id ?? 'Worker').slice(0, 24);
+    out.push({ id: `w:${id}`, label, status, kind: 'worker', ...(w.ownerConversationId ? { conversationId: w.ownerConversationId } : {}) });
+  }
+  out.sort((a, b) => SAT_PRIORITY[b.status] - SAT_PRIORITY[a.status]);
+  return out.slice(0, 4);
+}
+
+export function formatTopMarketDelta(items: readonly MarketQuote[] | undefined, locale: string): string | null {
+  if (!items?.length) return null;
+  const valid = items.filter((q) => typeof q.changePct === 'number' && Number.isFinite(q.changePct));
+  if (!valid.length) return null;
+  let top = valid[0]!;
+  for (const q of valid) if (Math.abs(q.changePct!) > Math.abs(top.changePct!)) top = q;
+  return `${marketDisplayLabel(top, locale).slice(0, 8)} ${formatMarketDeltaPct(top.changePct)}`.trim();
 }

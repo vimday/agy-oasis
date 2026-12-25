@@ -5,6 +5,8 @@ export * from './oasis-db-types.js';
 export * from './oasis-db.js';
 export * from './settings-store.js';
 export * from './prismpet-importer.js';
+export * from './pet-image-codec.js';
+export * from './custom-pet-importer.js';
 export * from './pack-manager.js';
 export * from './rules-engine.js';
 export type { StoredUsageGroup } from './oasis-db-usage.js';

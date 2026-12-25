@@ -330,5 +330,7 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'Âm thanh chạm',
   'oasis.pet.marketTicker': 'Bảng giá',
   'oasis.pet.marketPriceOnly': 'Chỉ hiện giá',
+  'oasis.pet.autonomousRoam': 'Tự do dạo bước',
+  'oasis.pet.smartPresence': 'Hiện diện thông minh',
   'oasis.pet.macOnlyHint': 'Cửa sổ nổi cần macOS; sân khấu nhập hoạt động trên mọi nền tảng.',
 });

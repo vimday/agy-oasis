@@ -331,5 +331,7 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'Звук клика',
   'oasis.pet.marketTicker': 'Котировки',
   'oasis.pet.marketPriceOnly': 'Только цена',
+  'oasis.pet.autonomousRoam': 'Свободная прогулка',
+  'oasis.pet.smartPresence': 'Умное присутствие',
   'oasis.pet.macOnlyHint': 'Плавающее окно доступно на macOS; сцена ввода работает везде.',
 });

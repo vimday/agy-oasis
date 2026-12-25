@@ -224,6 +224,8 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
     applyUpdate: (opts) => rpc<{ ok: boolean; status?: string; targetVersion?: string; message?: string; error?: string }>('runtime.applyUpdate', opts ?? {}),
     async relaunch() { const r = await rpc<{ ok?: boolean; message?: string; error?: string }>('system.relaunch', {}); return { ok: Boolean(r?.ok), scheduled: Boolean(r?.ok), reason: r?.error ?? r?.message }; },
     sendPetEvent: (payload) => rpc<{ ok: boolean; handled?: boolean; kind?: string; quip?: string; error?: string }>('pet.event', { ...payload }),
+    importCustomPet: (payload) => mutate('pet.importCustom', { ...payload }),
+    deleteCustomPet: (id) => mutate('pet.deleteCustom', { id }),
     async callRpc<T = unknown>(method: string, params: Record<string, unknown> = {}) {
       try { return { ok: true, data: await rpc<T>(method, params) }; } catch (err) { return { ok: false, error: { message: err instanceof Error ? err.message : String(err) } }; }
     },

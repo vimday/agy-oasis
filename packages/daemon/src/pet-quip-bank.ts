@@ -1,4 +1,7 @@
-import type { DesktopPetCharacter } from '@agy-oasis/protocol';
+import {
+  isBuiltinDesktopPetCharacter,
+  type BuiltinDesktopPetCharacter, type DesktopPetCharacter, type OasisPetQuips,
+} from '@agy-oasis/protocol';
 import {
   LIFECYCLE_CHARACTER_QUIPS, MARKET_CHARACTER_QUIPS, SPONTANEOUS_EXTRA_QUIPS,
   type PetExtraQuipCategory,
@@ -16,7 +19,7 @@ type CoreCategory = Exclude<PetQuipCategory, PetExtraQuipCategory>;
 type LocalePair = readonly [en: string, zh: string];
 type CategoryMap = Readonly<Record<CoreCategory, LocalePair>>;
 
-const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
+const BANK: Readonly<Record<BuiltinDesktopPetCharacter, CategoryMap>> = {
   pup: {
     tool_shell: ['Console go brrr!|Tap tap terminal!|Running magic!|Whoa, fast shell!', '终端飞起啦！|敲敲敲指令！|魔法运行中！|咻一下跑完！'],
     tool_edit: ['Paw-typing code!|Fresh lines! ♥|Snippet snack!|New shiny diff!', '小爪爪改代码！|新鲜代码出炉！|修补小能手！|闪亮新改动！'],
@@ -207,22 +210,38 @@ const BANK: Readonly<Record<DesktopPetCharacter, CategoryMap>> = {
 
 const SPLIT_CACHE = new Map<string, readonly string[]>();
 
+function pickCustomQuips(quips: OasisPetQuips | undefined, category: PetQuipCategory): readonly string[] | null {
+  if (!quips) return null;
+  let list: readonly string[] | undefined;
+  if (category === 'done' || category === 'streak' || category === 'errorRecovery' || category === 'focusMilestone' || category === 'dance' || category === 'bondUp') list = quips.happy;
+  else if (category === 'waiting' || category === 'bumpOffer') list = quips.waiting;
+  else if (category === 'error') list = quips.error;
+  else if (category.startsWith('tool_') || category === 'codingFlow' || category === 'fastSpeed') list = quips.working;
+  else if (category.startsWith('poke') || category === 'headPat' || category === 'bellyTickle') list = quips.click;
+  else if (category === 'spontaneous' || category === 'idleWake' || category === 'morning' || category === 'lateNight') list = quips.idle;
+  return list && list.length > 0 ? list : null;
+}
+
 export function getPetQuipPool(
   character: DesktopPetCharacter,
   category: PetQuipCategory,
   isZh: boolean,
   humorPct = 75,
+  customQuips?: OasisPetQuips,
 ): readonly string[] {
-  if (character === 'tars') {
+  const customHit = pickCustomQuips(customQuips, category);
+  if (customHit) return customHit;
+  const charKey: BuiltinDesktopPetCharacter = isBuiltinDesktopPetCharacter(character) ? character : 'pup';
+  if (charKey === 'tars') {
     const tiered = getTarsHumorQuipPool(resolveTarsHumorTier(humorPct), category, isZh);
     if (tiered) return tiered;
   }
-  const key = `${character}:${category}:${isZh ? 'z' : 'e'}`;
+  const key = `${charKey}:${category}:${isZh ? 'z' : 'e'}`;
   const hit = SPLIT_CACHE.get(key);
   if (hit) return hit;
-  const charBank = BANK[character] ?? BANK.pup;
-  const marketBank = MARKET_CHARACTER_QUIPS[character] ?? MARKET_CHARACTER_QUIPS.pup;
-  const lifeBank = LIFECYCLE_CHARACTER_QUIPS[character] ?? LIFECYCLE_CHARACTER_QUIPS.pup;
+  const charBank = BANK[charKey];
+  const marketBank = MARKET_CHARACTER_QUIPS[charKey];
+  const lifeBank = LIFECYCLE_CHARACTER_QUIPS[charKey];
   let raw: string;
   if (category === 'marketUp' || category === 'marketDown' || category === 'marketCalm') {
     const pair = marketBank[category];
@@ -232,7 +251,7 @@ export function getPetQuipPool(
     raw = isZh ? pair[1] : pair[0];
   } else if (category === 'spontaneous') {
     const base = charBank.spontaneous;
-    const extra = SPONTANEOUS_EXTRA_QUIPS[character] ?? SPONTANEOUS_EXTRA_QUIPS.pup;
+    const extra = SPONTANEOUS_EXTRA_QUIPS[charKey];
     raw = `${isZh ? base[1] : base[0]}|${isZh ? extra[1] : extra[0]}`;
   } else {
     const pair = charBank[category] ?? charBank.spontaneous;

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "id": "whale",
+  "name": "DeepWhale",
+  "zhName": "蓝鲸娘 (蓝色大肥鱼)",
+  "description": "DeepSeek Blue Whale anime sprite atlas with flowing tail, <think> working & buoy walk.",
+  "sourceFormat": "oasis-8x8",
+  "atlas": "atlas.webp",
+  "cols": 8,
+  "rows": 8,
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "blendMode": "crisp",
+  "physics": "anime",
+  "chromakeyApplied": "none",
+  "states": {
+    "idle": {
+      "row": 0,
+      "frames": 6,
+      "startCol": 0,
+      "fps": 6,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 20
+    },
+    "walk": {
+      "row": 1,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 9,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 20
+    },
+    "working": {
+      "row": 2,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 8,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 20
+    },
+    "waiting": {
+      "row": 3,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 5,
+      "loop": true,
+      "mode": "pingpong",
+      "stridePx": 20
+    },
+    "happy": {
+      "row": 4,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 10,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 20
+    },
+    "error": {
+      "row": 5,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 8,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 20
+    },
+    "sleep": {
+      "row": 6,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 3,
+      "loop": true,
+      "mode": "pingpong",
+      "stridePx": 20
+    },
+    "drag": {
+      "row": 7,
+      "frames": 4,
+      "startCol": 0,
+      "fps": 10,
+      "loop": true,
+      "mode": "loop",
+      "stridePx": 20
+    }
+  }
+}

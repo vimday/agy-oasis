@@ -1,18 +1,20 @@
 import type { OasisMessageKey } from '@agy-oasis/i18n';
 import {
   formatMarketDeltaPct, formatMarketPrice, marketDisplayLabel, quoteDirection,
-  type DesktopPetAnchor, type DesktopPetConfig, type DesktopPetSize, type MarketQuote,
+  type DesktopPetAnchor, type DesktopPetConfig, type DesktopPetSize, type MarketQuote, type OasisPetManifest,
 } from '@agy-oasis/protocol/browser';
 import { getVectorCompanionChime, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { studioFetch } from '../api-client.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioTransport } from '../transport.js';
+import type { StudioCustomPetEntry, StudioPetAtlasInfo, StudioPetSpriteSheet } from '../types.js';
 
 export const PET_DEFAULT_CFG: DesktopPetConfig = {
   enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
   x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
   showSpeechBubble: true, clickSound: true, showMarketTicker: false, marketPriceOnly: false,
+  autonomousRoam: true, smartPresence: false,
 };
 export const PET_CHAR_KEYS: Readonly<Record<VectorCompanionId, OasisMessageKey>> = {
   pup: 'oasis.pet.pup', golden: 'oasis.pet.golden', whale: 'oasis.pet.whale', rocky: 'oasis.pet.rocky', joi: 'oasis.pet.joi', tars: 'oasis.pet.tars',
@@ -24,10 +26,15 @@ export const PET_SIZES: ReadonlyArray<{ id: DesktopPetSize; key: OasisMessageKey
 export const PET_ANCHORS: ReadonlyArray<{ id: Exclude<DesktopPetAnchor, 'custom'>; key: OasisMessageKey }> = [
   { id: 'bottomRight', key: 'oasis.pet.anchorBR' }, { id: 'bottomLeft', key: 'oasis.pet.anchorBL' }, { id: 'topRight', key: 'oasis.pet.anchorTR' },
 ];
-export const PET_SWITCHES: ReadonlyArray<readonly ['alwaysOnTop' | 'showSpeechBubble' | 'clickSound' | 'showMarketTicker' | 'marketPriceOnly', OasisMessageKey]> = [
+export const PET_SWITCHES: ReadonlyArray<readonly [
+  'alwaysOnTop' | 'showSpeechBubble' | 'clickSound' | 'autonomousRoam' | 'smartPresence' | 'showMarketTicker' | 'marketPriceOnly',
+  OasisMessageKey,
+]> = [
   ['alwaysOnTop', 'oasis.pet.alwaysOnTop'],
   ['showSpeechBubble', 'oasis.pet.speechBubble'],
   ['clickSound', 'oasis.pet.clickSound'],
+  ['autonomousRoam', 'oasis.pet.autonomousRoam'],
+  ['smartPresence', 'oasis.pet.smartPresence'],
   ['showMarketTicker', 'oasis.pet.marketTicker'],
   ['marketPriceOnly', 'oasis.pet.marketPriceOnly'],
 ];
@@ -227,4 +234,75 @@ export function useResolvedPetPoses(
   if (inlineData) return rawChar;
   if (directHttp) return httpUrls;
   return fetched && fetched.char === character && fetched.stamp === stamp ? fetched.poses : undefined;
+}
+
+const cachedAtlasByChar = new Map<string, { urlKey: string; uri: string }>();
+
+export interface ResolvedPetAtlas {
+  readonly url: string;
+  readonly cols: number;
+  readonly rows: number;
+  readonly blendMode: OasisPetManifest['blendMode'];
+  readonly states: OasisPetManifest['states'];
+}
+
+export function useResolvedPetAtlas(
+  character: string,
+  builtinAtlases?: Readonly<Record<string, StudioPetAtlasInfo>>,
+  customPets?: readonly StudioCustomPetEntry[],
+): ResolvedPetAtlas | null {
+  const api = useStudioApi();
+  const rpcMode = isRpcMode(api);
+  const meta = useMemo(() => {
+    if (character.startsWith('custom:')) {
+      const c = customPets?.find((e) => e.characterId === character);
+      return c ? { rawUrl: c.atlasUrl, cols: c.cols, rows: c.rows, blendMode: c.blendMode, states: c.states } : null;
+    }
+    const b = builtinAtlases?.[character];
+    return b ? { rawUrl: b.atlasUrl, cols: b.manifest.cols, rows: b.manifest.rows, blendMode: b.manifest.blendMode, states: b.manifest.states } : null;
+  }, [character, builtinAtlases, customPets]);
+  const direct = Boolean(meta && (meta.rawUrl.startsWith('data:') || isDirectSidecarHttp(api)));
+  const needsFetch = Boolean(meta && !direct);
+  const [bridged, setBridged] = useState<{ key: string; uri: string } | null>(() => {
+    if (!meta) return null;
+    const hit = cachedAtlasByChar.get(character);
+    return hit && hit.urlKey === meta.rawUrl ? { key: meta.rawUrl, uri: hit.uri } : null;
+  });
+  useEffect(() => {
+    if (!needsFetch || !meta) return;
+    const hit = cachedAtlasByChar.get(character);
+    if (hit && hit.urlKey === meta.rawUrl) { setBridged({ key: meta.rawUrl, uri: hit.uri }); return; }
+    let cancelled = false;
+    const req = rpcMode
+      ? api.callRpc<{ atlas?: string }>('studio.getPetArt', { char: character, includeAtlas: true }).then((r) => (r.ok ? r.data?.atlas ?? null : null))
+      : studioFetch(`/api/pet-art?char=${encodeURIComponent(character)}`).then((r) => (r.ok ? r.json() as Promise<{ atlas?: string }> : null)).then((d) => d?.atlas ?? null);
+    void req.then((uri) => {
+      if (cancelled || !uri) return;
+      cachedAtlasByChar.set(character, { urlKey: meta.rawUrl, uri });
+      setBridged({ key: meta.rawUrl, uri });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [api, character, meta, needsFetch, rpcMode]);
+
+  if (!meta) return null;
+  const url = direct ? meta.rawUrl : (bridged && bridged.key === meta.rawUrl ? bridged.uri : '');
+  if (!url) return null;
+  return { url, cols: meta.cols, rows: meta.rows, blendMode: meta.blendMode, states: meta.states };
+}
+
+export function resolveStudioSpriteSheet(
+  atlas: ResolvedPetAtlas | null,
+  mood: VectorCompanionMood,
+  strolling: boolean,
+  dancing: boolean,
+): StudioPetSpriteSheet | null {
+  if (!atlas) return null;
+  const key = strolling ? 'walk' : dancing ? 'happy'
+    : mood === 'complete' ? 'happy' : mood === 'reading' ? 'working' : mood;
+  const st = atlas.states[key] ?? atlas.states.idle ?? Object.values(atlas.states)[0];
+  if (!st) return null;
+  return {
+    url: atlas.url, cols: atlas.cols, rows: atlas.rows,
+    row: st.row, frames: st.frames, fps: st.fps, loop: st.mode, blendMode: atlas.blendMode,
+  };
 }

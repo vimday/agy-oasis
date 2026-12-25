@@ -327,5 +327,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.pet.clickSound': 'Click Chime',
   'oasis.pet.marketTicker': 'Market Ticker',
   'oasis.pet.marketPriceOnly': 'Price Only',
+  'oasis.pet.autonomousRoam': 'Autonomous Roam',
+  'oasis.pet.smartPresence': 'Smart Presence',
   'oasis.pet.macOnlyHint': 'Floating desktop window requires macOS; composer stage works on all platforms.',
 } as const);

@@ -331,5 +331,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.pet.clickSound': '互动轻音',
   'oasis.pet.marketTicker': '桌面行情',
   'oasis.pet.marketPriceOnly': '仅显示价格',
+  'oasis.pet.autonomousRoam': '自由漫步',
+  'oasis.pet.smartPresence': '智能防打扰',
   'oasis.pet.macOnlyHint': '桌面悬浮窗需 macOS 支持；输入框舞台伙伴全平台可用。',
 });

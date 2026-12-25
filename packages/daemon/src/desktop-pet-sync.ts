@@ -1,17 +1,18 @@
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
-import type { DesktopPetCharacter, MarketSnapshot, OasisConfig } from '@agy-oasis/protocol';
+import { parseCustomPetSlug, type DesktopPetCharacter, type MarketSnapshot, type OasisConfig, type OasisPaths, type OasisPetQuips } from '@agy-oasis/protocol';
 import type { SettingsStore } from '@agy-oasis/store';
 import type { FocusChronometer, TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import {
-  CANCEL_STOP_RE, PetActionEventSchema, STATUS_LABELS, buildPetChimeNotes, buildPetFoleyNotes,
-  canPlayPetAudio, mapActionToBondKind, mapPlayEventToBondKind, parsePetConfigActionPatch, pickLiveSession,
-  readRoundedMetrics, resolveAccentHex, resolveDesktopPetMood, touchMap, touchSet,
-  type DesktopPetMood, type PetFoleyKind,
+  CANCEL_STOP_RE, PetActionEventSchema, STATUS_LABELS, buildPetChimeNotes, buildPetFoleyNotes, buildPetSatellites,
+  canPlayPetAudio, formatTopMarketDelta, mapActionToBondKind, mapPlayEventToBondKind, parsePetConfigActionPatch,
+  pickLiveSession, readRoundedMetrics, resolveAccentHex, resolveDesktopPetMood, touchMap, touchSet,
+  type DesktopPetMood, type ExternalWorkerLike, type PetFoleyKind,
 } from './desktop-pet-helpers.js';
 import type { HookIngestEvent, HookReceiver, LiveSessionTrack } from './hook-receiver.js';
-import { PetBondLedger, type PetBondEventKind, type PetBondSummary } from './pet-bond.js';
-import { PetMind, type PetMindEventOut } from './pet-mind.js';
+import { loadCustomPetQuips } from './pet-assets.js';
+import { PetBondLedger, type PetBondEventKind, type PetBondStorage, type PetBondSummary } from './pet-bond.js';
+import { GitBranchCache, PetMind, type PetMindEventOut, type PetQuipContext } from './pet-mind.js';
 import { classifyPetMarketRegime, formatPetMarketItems } from './pet-quip-spontaneous.js';
 import type { HostAppearanceReport } from './rpc/types.js';
 import { isSessionActive } from './session-state.js';
@@ -22,6 +23,8 @@ export type DesktopPetSyncReason = 'settings' | 'appearance' | 'mirror' | 'telem
 
 export interface DesktopPetSyncDeps {
   settings: SettingsStore;
+  db?: PetBondStorage;
+  paths?: Pick<OasisPaths, 'oasisHome'>;
   audioBridge: NativeAudioCompanionBridge;
   hookReceiver: HookReceiver;
   aggregator?: TelemetryAggregator;
@@ -29,6 +32,8 @@ export interface DesktopPetSyncDeps {
   getQuotaRemaining5h?: () => number | null;
   getMarketSnapshot?: () => MarketSnapshot | null;
   getHostAppearance?: () => HostAppearanceReport | null;
+  getWorkspaceRoots?: () => string[];
+  getExternalWorkers?: () => readonly ExternalWorkerLike[];
   onFocusHost?: (conversationId?: string) => void;
   onBondChanged?: () => void;
   env?: NodeJS.ProcessEnv;
@@ -55,7 +60,21 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   let timer: ReturnType<typeof setTimeout> | null = null, resyncTimer: ReturnType<typeof setTimeout> | null = null;
   let lastSentKey: string | null = null, pendingOverride: LiveSessionTrack | null | undefined, lastFoleyAt = 0;
   const lastMoodByConv = new Map<string, DesktopPetMood>(), lastToolByConv = new Map<string, string>();
-  const doneEmittedForConv = new Set<string>(), mind = new PetMind(), bond = new PetBondLedger();
+  const doneEmittedForConv = new Set<string>(), mind = new PetMind(), bond = new PetBondLedger({ storage: deps.db }), gitBranch = new GitBranchCache();
+
+  const customQuipsFor = (ch: DesktopPetCharacter): OasisPetQuips | undefined => {
+    const slug = parseCustomPetSlug(ch);
+    return slug ? loadCustomPetQuips(slug, deps.paths) : undefined;
+  };
+  const buildQuipContext = (cfg: OasisConfig, locale: string, tps: number | null): PetQuipContext => {
+    const q5 = deps.getQuotaRemaining5h?.() ?? null;
+    const focusMinutes = cfg.telemetry.enabled && cfg.telemetry.focusChronometer ? Math.round(deps.focusChronometer?.getJournalStats()?.activeMinutes ?? 0) : null;
+    return {
+      branch: gitBranch.get(deps.getWorkspaceRoots?.() ?? []), focusMinutes, tps,
+      quota5hPct: q5 !== null && Number.isFinite(q5) ? Math.round(q5 * 100) : null,
+      marketDelta: cfg.desktopPet.showMarketTicker ? formatTopMarketDelta(deps.getMarketSnapshot?.()?.items, locale) : null,
+    };
+  };
 
   const awardBond = (char: DesktopPetCharacter, kind: PetBondEventKind, visible: boolean, isZh: boolean, emitLevelUp = true): boolean => {
     const res = bond.record(char, kind);
@@ -67,10 +86,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   };
 
   const resolveLocaleAndVisible = (cfg: OasisConfig) => {
-    const pet = cfg.desktopPet;
-    const mirrored = deps.audioBridge.isScreenMirrored();
-    const visible = pet.enabled && !(pet.autoHideOnMirror && mirrored);
-    const host = deps.getHostAppearance?.() ?? null;
+    const pet = cfg.desktopPet, mirrored = deps.audioBridge.isScreenMirrored();
+    const visible = pet.enabled && !(pet.autoHideOnMirror && mirrored), host = deps.getHostAppearance?.() ?? null;
     const locale = resolveEffectiveLocale(cfg.locale.locale, host?.lang || deps.env?.LC_ALL || deps.env?.LANG || 'en');
     return { pet, mirrored, visible, host, locale, isZh: locale.toLowerCase().startsWith('zh') };
   };
@@ -92,26 +109,20 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   const sendMindEvent = (visible: boolean, ev: PetMindEventOut | null, extra?: Record<string, unknown>): void => {
     if (!ev || !visible || !deps.audioBridge.isAvailable()) return;
-    const cfg = deps.settings.getConfig();
-    playMicroFoley(cfg, deps.audioBridge.isScreenMirrored(), ev.foley);
+    playMicroFoley(deps.settings.getConfig(), deps.audioBridge.isScreenMirrored(), ev.foley);
     void deps.audioBridge.sendPetEvent({ kind: ev.kind, quip: ev.quip, durationMs: ev.durationMs, ...mindExtra(ev), ...extra }).catch(() => {});
   };
 
   const buildPayload = (overrideSession?: LiveSessionTrack | null) => {
-    const cfg = deps.settings.getConfig();
-    const { pet, mirrored, visible, host, locale, isZh } = resolveLocaleAndVisible(cfg);
-    if (!visible) {
-      return { visible: false, payload: { visible: false, mirrored, autoHideOnMirror: pet.autoHideOnMirror } as Record<string, unknown> };
-    }
+    const cfg = deps.settings.getConfig(), { pet, mirrored, visible, host, locale, isZh } = resolveLocaleAndVisible(cfg);
+    if (!visible) return { visible: false, payload: { visible: false, mirrored, autoHideOnMirror: pet.autoHideOnMirror } as Record<string, unknown> };
     const isDark = cfg.theme.enabled && cfg.theme.params.mode !== 'auto'
-      ? cfg.theme.params.mode === 'dark'
-      : host ? host.isDark : cfg.theme.params.baseL < 0.5;
+      ? cfg.theme.params.mode === 'dark' : host ? host.isDark : cfg.theme.params.baseL < 0.5;
     const liveSessions = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
     const activeSession = overrideSession ?? pickLiveSession(liveSessions, deps.aggregator);
     const mood = resolveDesktopPetMood(activeSession?.orbMode, activeSession?.updatedAt);
     const toolName = activeSession?.lastToolName?.trim() ? activeSession.lastToolName.trim().slice(0, 48) : null;
-    const { tps, ctxPct } = readRoundedMetrics(cfg, activeSession, deps.aggregator);
-    const bondEntry = bond.getEntry(pet.character);
+    const { tps, ctxPct } = readRoundedMetrics(cfg, activeSession, deps.aggregator), bondEntry = bond.getEntry(pet.character);
     const marketItems = pet.showMarketTicker ? formatPetMarketItems(deps.getMarketSnapshot?.()?.items, locale, 3) : [];
     return {
       visible: true,
@@ -119,7 +130,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         visible: true, mirrored, autoHideOnMirror: pet.autoHideOnMirror,
         character: pet.character, style: pet.style, size: pet.size, alwaysOnTop: pet.alwaysOnTop,
         showSpeechBubble: pet.showSpeechBubble, showMarketTicker: pet.showMarketTicker,
-        marketPriceOnly: pet.marketPriceOnly, marketItems, anchor: pet.anchor,
+        marketPriceOnly: pet.marketPriceOnly, autonomousRoam: pet.autonomousRoam, smartPresence: pet.smartPresence,
+        zenMode: cfg.scene === 'zen', marketItems, anchor: pet.anchor,
+        satellites: buildPetSatellites({ liveSessions, externalWorkers: deps.getExternalWorkers?.() ?? [], primaryConversationId: activeSession?.conversationId ?? null, isSubagent: (id) => Boolean(deps.aggregator?.isSubagent(id)) }),
         x: pet.x !== null && Number.isFinite(pet.x) ? Math.round(pet.x) : null,
         y: pet.y !== null && Number.isFinite(pet.y) ? Math.round(pet.y) : null,
         mood, statusLabel: STATUS_LABELS[isZh ? 'zh' : 'en'][mood],
@@ -171,17 +184,10 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
   return {
     sync(reason = 'telemetry'): void {
-      if (reason === 'settings' || reason === 'mirror') {
-        respawnRetries = 0;
-        lastSentKey = null;
-      } else if (reason === 'telemetry' && respawnRetries >= MAX_RESPAWN_RETRIES && !isChildRunning()) {
-        // Bounded 5-minute backoff self-heals after transient sleep/wake without hot-looping a failing binary
+      if (reason === 'settings' || reason === 'mirror') { respawnRetries = 0; lastSentKey = null; }
+      else if (reason === 'telemetry' && respawnRetries >= MAX_RESPAWN_RETRIES && !isChildRunning()) {
         const now = Date.now();
-        if (now - lastRespawnResetAt >= 300_000) {
-          lastRespawnResetAt = now;
-          respawnRetries = 0;
-          lastSentKey = null;
-        }
+        if (now - lastRespawnResetAt >= 300_000) { lastRespawnResetAt = now; respawnRetries = 0; lastSentKey = null; }
       }
       schedule(reason === 'telemetry' ? 'coalesced' : 'immediate');
     },
@@ -189,7 +195,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     tickAmbient(): void {
       if (closed || !deps.audioBridge.isAvailable() || !isChildRunning()) return;
       const cfg = deps.settings.getConfig();
-      const { pet, visible, isZh } = resolveLocaleAndVisible(cfg);
+      const { pet, visible, isZh, locale } = resolveLocaleAndVisible(cfg);
       if (!visible || !pet.showSpeechBubble) return;
       const liveSessions = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
       const activeSession = pickLiveSession(liveSessions, deps.aggregator);
@@ -205,6 +211,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         mood, tps, ctxPct, quota5hRemaining: deps.getQuotaRemaining5h?.() ?? null,
         activeSubagents, todayFocusMinutes, dailyGoalMinutes: cfg.telemetry.dailyGoalMinutes,
         humorPct: bond.getHumorPct(), marketRegime: mktInfo?.regime ?? null, marketBigMoveKey: mktInfo?.bigMoveKey ?? null,
+        context: buildQuipContext(cfg, locale, tps), customQuips: customQuipsFor(pet.character),
       });
       if (ev?.category === 'focusMilestone') awardBond(pet.character, 'focusMilestone', visible, isZh, false);
       sendMindEvent(visible, ev);
@@ -239,7 +246,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       const prevMood = lastMoodByConv.get(convId) ?? 'idle';
       touchMap(lastMoodByConv, convId, nextMood);
 
-      const { pet, visible, isZh } = resolveLocaleAndVisible(cfg);
+      const { pet, visible, isZh, locale } = resolveLocaleAndVisible(cfg);
       if (envelope.hookEventName !== 'Stop') doneEmittedForConv.delete(convId);
       const rawTool = (envelope.toolCall?.name ?? envelope.toolName ?? session.lastToolName ?? '').trim();
       const termReason = String((envelope as { terminationReason?: unknown; reason?: unknown }).terminationReason ?? (envelope as { reason?: unknown }).reason ?? '');
@@ -249,7 +256,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
 
       const mindEv = mind.onHook({
         character: pet.character, isZh, scene: cfg.scene, conversationId: convId,
-        hookEventName: envelope.hookEventName, prevMood, nextMood, toolName: rawTool, isDoneStop, tps, humorPct: bond.getHumorPct(),
+        hookEventName: envelope.hookEventName, prevMood, nextMood, toolName: rawTool, isDoneStop, tps,
+        humorPct: bond.getHumorPct(), context: buildQuipContext(cfg, locale, tps), customQuips: customQuipsFor(pet.character),
       });
       const sendEvent = (eventPayload: Record<string, unknown>, foley?: PetFoleyKind): void => {
         if (!visible || !deps.audioBridge.isAvailable()) return;
@@ -299,7 +307,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
           deps.audioBridge.playNotes(buildPetChimeNotes(pet.character, d.motif ?? 'poke', Boolean(d.combo), cfg.sensory.volume), Math.min(0.45, cfg.sensory.volume), { allowWhenAudioDisabled: true });
         }
         const leveledUp = awardBond(pet.character, mapActionToBondKind(d.motif, d.zone), visible, isZh, !d.chimeOnly);
-        if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone, bond.getHumorPct()));
+        if (!d.chimeOnly && !leveledUp) sendMindEvent(visible, mind.onPoke(pet.character, isZh, d.streak, d.zone, bond.getHumorPct(), customQuipsFor(pet.character)));
       }
     },
 
@@ -313,9 +321,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
     },
 
     pickChatQuip(): string {
-      const cfg = deps.settings.getConfig(), { pet, isZh } = resolveLocaleAndVisible(cfg);
+      const cfg = deps.settings.getConfig(), { pet, isZh, locale } = resolveLocaleAndVisible(cfg);
       const mkt = pet.showMarketTicker ? classifyPetMarketRegime(deps.getMarketSnapshot?.()?.items) : null;
-      return mind.onChat(pet.character, isZh, mkt?.regime ?? null, bond.getHumorPct()).quip;
+      return mind.onChat(pet.character, isZh, mkt?.regime ?? null, bond.getHumorPct(), buildQuipContext(cfg, locale, null), customQuipsFor(pet.character)).quip;
     },
 
     getBondSummary(character?: DesktopPetCharacter): PetBondSummary {
@@ -326,7 +334,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       closed = true; flushDirty = false; pendingOverride = undefined;
       if (timer !== null) { clearTimeout(timer); timer = null; }
       if (resyncTimer !== null) { clearTimeout(resyncTimer); resyncTimer = null; }
-      lastSentKey = null; lastMoodByConv.clear(); lastToolByConv.clear(); doneEmittedForConv.clear(); mind.reset(); bond.reset();
+      bond.close(); gitBranch.reset();
+      lastSentKey = null; lastMoodByConv.clear(); lastToolByConv.clear(); doneEmittedForConv.clear(); mind.reset();
       deps.audioBridge.hidePet();
     },
   };

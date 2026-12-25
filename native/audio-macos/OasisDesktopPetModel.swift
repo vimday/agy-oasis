@@ -24,7 +24,11 @@ struct DesktopPetState: Equatable {
     var showSpeechBubble = true
     var showMarketTicker = false
     var marketPriceOnly = false
+    var autonomousRoam = true
+    var smartPresence = false
+    var zenMode = false
     var marketItems: [DesktopPetMarketItem] = []
+    var satellites: [DesktopPetSatellite] = []
     var anchor = "bottomRight"   // "bottomRight" | "bottomLeft" | "topRight" | "custom"
     var x: Double? = nil
     var y: Double? = nil
@@ -54,7 +58,7 @@ struct DesktopPetState: Equatable {
         if let m = obj["mirrored"] as? Bool { s.mirrored = m }
         if let a = obj["autoHideOnMirror"] as? Bool { s.autoHideOnMirror = a }
         if let ch = (obj["character"] as? String)?.lowercased(),
-           ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(ch) {
+           (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(ch) || PetAtlasCache.isCustomCharacter(ch)) {
             s.character = ch
         }
         if let st = (obj["style"] as? String)?.lowercased(),
@@ -72,6 +76,14 @@ struct DesktopPetState: Equatable {
         if let sb = obj["showSpeechBubble"] as? Bool { s.showSpeechBubble = sb }
         if let smt = obj["showMarketTicker"] as? Bool { s.showMarketTicker = smt }
         if let mpo = obj["marketPriceOnly"] as? Bool { s.marketPriceOnly = mpo }
+        if let ar = obj["autonomousRoam"] as? Bool { s.autonomousRoam = ar }
+        if let sp = obj["smartPresence"] as? Bool { s.smartPresence = sp }
+        if let zm = obj["zenMode"] as? Bool { s.zenMode = zm }
+        if obj["satellites"] is NSNull {
+            s.satellites = []
+        } else if obj["satellites"] != nil {
+            s.satellites = DesktopPetSatellite.parseList(obj["satellites"])
+        }
         if obj["marketItems"] is NSNull {
             s.marketItems = []
         } else if let rawItems = obj["marketItems"] as? [[String: Any]] {
@@ -375,6 +387,8 @@ struct PetRenderSnapshot {
     let trick: PetTrickSnapshot
     let speech: PetSpeechFrame
     let lifePose: PetLifePose
+    let atlasSlice: PetAtlasFrameSlice?
+    let hoveredSatellite: DesktopPetSatellite?
 }
 
 // MARK: - Right-Click Native NSMenu Extension
@@ -396,6 +410,16 @@ extension OasisDesktopPetPanel {
             let mi = NSMenuItem(title: item.title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
             mi.target = self; mi.representedObject = item.id; mi.state = (state.character == item.id) ? .on : .off
             menu.addItem(mi)
+        }
+        let customCompanions = PetAtlasCache.listCustomCompanions()
+        if !customCompanions.isEmpty {
+            menu.addItem(.separator())
+            for custom in customCompanions {
+                let title = "✦ " + ((zh ? custom.zhName : nil) ?? custom.name)
+                let mi = NSMenuItem(title: title, action: #selector(menuSelectCharacter(_:)), keyEquivalent: "")
+                mi.target = self; mi.representedObject = custom.characterId; mi.state = (state.character == custom.characterId) ? .on : .off
+                menu.addItem(mi)
+            }
         }
 
         if state.character == "joi" {
@@ -563,6 +587,14 @@ extension OasisDesktopPetPanel {
         marketItem.submenu = marketSub
         menu.addItem(marketItem)
 
+        let roamItem = NSMenuItem(title: zh ? "自由漫步" : "Autonomous Roam", action: #selector(menuToggleAutonomousRoam(_:)), keyEquivalent: "")
+        roamItem.target = self; roamItem.state = state.autonomousRoam ? .on : .off
+        menu.addItem(roamItem)
+
+        let smartItem = NSMenuItem(title: zh ? "智能防打扰" : "Smart Presence", action: #selector(menuToggleSmartPresence(_:)), keyEquivalent: "")
+        smartItem.target = self; smartItem.state = state.smartPresence ? .on : .off
+        menu.addItem(smartItem)
+
         let topItem = NSMenuItem(title: zh ? "始终置顶" : "Always on Top", action: #selector(menuToggleAlwaysOnTop(_:)), keyEquivalent: "")
         topItem.target = self; topItem.state = state.alwaysOnTop ? .on : .off
         menu.addItem(topItem)
@@ -613,14 +645,30 @@ extension OasisDesktopPetPanel {
     }
 
     @objc private func menuSelectCharacter(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) else { return }
+        guard let id = sender.representedObject as? String,
+              (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(id) || PetAtlasCache.isCustomCharacter(id)) else { return }
         activeQuip = nil; bubbleUntil = 0; cancelBubbleWorkItem()
         let next = syncLockedState({
             $0.character = id
-            if !DesktopPetState.isStyleValid($0.style, for: id) { $0.style = "auto" }
+            if !DesktopPetState.isStyleValid($0.style, for: id) || PetAtlasCache.isCustomCharacter(id) { $0.style = "auto" }
         }, fields: ["character", "style"])
         applyOnMain(next)
         emitPetAction(["action": "setCharacter", "character": id])
+    }
+
+    @objc private func menuToggleAutonomousRoam(_ sender: NSMenuItem) {
+        let on = !state.autonomousRoam
+        let next = syncLockedState({ $0.autonomousRoam = on }, fields: ["autonomousRoam"])
+        applyOnMain(next)
+        emitPetAction(["action": "setAutonomousRoam", "autonomousRoam": on])
+    }
+
+    @objc private func menuToggleSmartPresence(_ sender: NSMenuItem) {
+        let on = !state.smartPresence
+        if !on && edgeTuckReason == .smartPresence { clearEdgeTuck() }
+        let next = syncLockedState({ $0.smartPresence = on }, fields: ["smartPresence"])
+        applyOnMain(next)
+        emitPetAction(["action": "setSmartPresence", "smartPresence": on])
     }
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {

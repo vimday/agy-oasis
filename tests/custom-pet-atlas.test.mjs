@@ -1,0 +1,391 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { crc32 } from 'node:zlib';
+import { loadWorkspaceModule, makeTempDir, rmTempDir } from './_helpers.mjs';
+import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
+
+const [protocol, store, daemon, cli] = await Promise.all([
+  loadWorkspaceModule('protocol'),
+  loadWorkspaceModule('store'),
+  loadWorkspaceModule('daemon'),
+  loadWorkspaceModule('cli'),
+]);
+const petSyncMod = await loadWorkspaceModule('daemon', 'desktop-pet-sync');
+const petHelpersMod = await loadWorkspaceModule('daemon', 'desktop-pet-helpers');
+const petAssetsMod = await loadWorkspaceModule('daemon', 'pet-assets');
+const petBondMod = await loadWorkspaceModule('daemon', 'pet-bond');
+const petMindHelpersMod = await loadWorkspaceModule('daemon', 'pet-mind-helpers');
+
+/** Builds a synthetic RGBA PNG with optional #FF00FF magenta background and drawn sprite blocks. */
+function makeGridPng(cols, rows, cellW, cellH, opts = {}) {
+  const w = cols * cellW;
+  const h = rows * cellH;
+  const rgba = Buffer.alloc(w * h * 4);
+  const bg = opts.bg ?? [255, 0, 255, 255];
+  for (let i = 0; i < w * h; i += 1) {
+    rgba[i * 4] = bg[0];
+    rgba[i * 4 + 1] = bg[1];
+    rgba[i * 4 + 2] = bg[2];
+    rgba[i * 4 + 3] = bg[3];
+  }
+  const activeCols = opts.activeCols ?? cols;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < activeCols; c += 1) {
+      const ox = c * cellW;
+      const oy = r * cellH;
+      for (let y = 4; y < cellH - 4; y += 1) {
+        for (let x = 4; x < cellW - 4; x += 1) {
+          const idx = ((oy + y) * w + (ox + x)) * 4;
+          const isEdge = x === 4 || y === 4 || x === cellW - 5 || y === cellH - 5;
+          // Border ring has slight magenta fringe to test de-spill; interior dot tests flood-fill protection
+          if (opts.interiorMagenta && x === Math.floor(cellW / 2) && y === Math.floor(cellH / 2)) {
+            rgba[idx] = 255; rgba[idx + 1] = 0; rgba[idx + 2] = 255; rgba[idx + 3] = 255;
+          } else if (isEdge && opts.magentaFringe) {
+            rgba[idx] = 220; rgba[idx + 1] = 90; rgba[idx + 2] = 220; rgba[idx + 3] = 255;
+          } else {
+            rgba[idx] = 80 + ((r * 25) % 150);
+            rgba[idx + 1] = 170;
+            rgba[idx + 2] = 230;
+            rgba[idx + 3] = 255;
+          }
+        }
+      }
+    }
+  }
+  return store.encodePngRgba(w, h, rgba);
+}
+
+/** Builds a valid uncompressed (method 0) ZIP archive in pure Node. */
+function makeStoredZip(entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const body = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8');
+    const crc = crc32(body) >>> 0;
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(body.length, 18);
+    local.writeUInt32LE(body.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    nameBuf.copy(local, 30);
+    locals.push(local, body);
+
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(body.length, 20);
+    central.writeUInt32LE(body.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    centrals.push(central);
+    offset += local.length + body.length;
+  }
+  const cdBuf = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cdBuf, eocd]);
+}
+
+describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades', () => {
+  it('imports Confirmo 8x7 PNG with exterior #FF00FF chromakey, de-spill & interior protection, and preserves pre-keyed alpha', (t) => {
+    const tmp = makeTempDir('oasis-confirmo-');
+    t.after(() => rmTempDir(tmp));
+    const root = path.join(tmp, 'pet-art');
+
+    const magentaPng = makeGridPng(8, 7, 24, 24, {
+      bg: [255, 0, 255, 255], activeCols: 6, magentaFringe: true, interiorMagenta: true,
+    });
+    const res = store.importCustomPetFromBuffers(root, { filename: 'mochi-cat.png', atlasBuffer: magentaPng });
+    assert.equal(res.ok, true);
+    assert.equal(res.characterId, 'custom:mochi-cat');
+    assert.equal(res.manifest.sourceFormat, 'confirmo-8x7');
+    assert.equal(res.manifest.cols, 8);
+    assert.equal(res.manifest.rows, 7);
+    assert.equal(res.manifest.chromakeyApplied, 'magenta');
+    assert.equal(res.manifest.states.idle?.row, 0);
+    assert.equal(res.manifest.states.idle?.frames, 6);
+    assert.equal(res.manifest.states.drag?.row, 6);
+    assert.ok(res.manifest.states.walk, 'walk state derived automatically');
+
+    const savedAtlas = fs.readFileSync(path.join(res.dir, res.manifest.atlas));
+    const decoded = store.decodePngRgba(savedAtlas);
+    // Corner pixel of cell (0,0) must be transparent (alpha = 0)
+    assert.equal(decoded.rgba[3], 0, 'exterior #FF00FF keyed to alpha=0');
+    // Interior magenta pixel inside sprite body must stay opaque (BFS protection)
+    const midIdx = (12 * decoded.width + 12) * 4;
+    assert.equal(decoded.rgba[midIdx + 3], 255, 'interior magenta dot preserved');
+    // Edge fringe pixel must have magenta spill suppressed
+    const edgeIdx = (4 * decoded.width + 4) * 4;
+    assert.ok(decoded.rgba[edgeIdx] <= 180 && decoded.rgba[edgeIdx + 2] <= 180, 'magenta fringe de-spilled');
+    assert.ok(fs.existsSync(path.join(res.dir, 'preview.png')));
+
+    // Pre-keyed transparent 8x7 PNG must NOT run chromakey
+    const alphaPng = makeGridPng(8, 7, 24, 24, { bg: [0, 0, 0, 0] });
+    const res2 = store.importCustomPetFromBuffers(root, { filename: 'clean-fox.png', atlasBuffer: alphaPng });
+    assert.equal(res2.manifest.chromakeyApplied, 'none');
+    assert.equal(store.listCustomPetManifests(root).length, 2);
+  });
+
+  it('imports Codex 8x9 folder & 8x11 ZIP archives and rejects symlinks, traversal & built-in collisions', (t) => {
+    const tmp = makeTempDir('oasis-codex-');
+    t.after(() => rmTempDir(tmp));
+    const root = path.join(tmp, 'pet-art');
+
+    // 1. Codex 8x9 folder with pet.json
+    const codexDir = path.join(tmp, 'astro-bot');
+    fs.mkdirSync(codexDir, { recursive: true });
+    fs.writeFileSync(path.join(codexDir, 'pet.json'), JSON.stringify({
+      id: 'astro-bot', displayName: 'Astro Bot', cols: 8, rows: 9, fps: 12, spritesheetPath: 'sheet.png',
+    }));
+    fs.writeFileSync(path.join(codexDir, 'sheet.png'), makeGridPng(8, 9, 20, 20, { bg: [0, 0, 0, 0] }));
+    const rFolder = store.importCustomPetFromPath(root, codexDir);
+    assert.equal(rFolder.manifest.sourceFormat, 'codex-8x9');
+    assert.equal(rFolder.manifest.name, 'Astro Bot');
+    assert.equal(rFolder.manifest.states.idle?.fps, 12);
+    assert.equal(rFolder.manifest.states.drag?.row, 4);
+
+    // 2. Codex 8x11 ZIP buffer
+    const zipBuf = makeStoredZip([
+      { name: 'pet.json', data: JSON.stringify({ id: 'pixel-owl', name: 'Pixel Owl', cols: 8, rows: 11, fps: 9 }) },
+      { name: 'owl.png', data: makeGridPng(8, 11, 16, 16, { bg: [0, 0, 0, 0] }) },
+    ]);
+    const rZip = store.importCustomPetFromZipBuffer(root, 'pixel-owl.zip', zipBuf);
+    assert.equal(rZip.manifest.sourceFormat, 'codex-8x11');
+    assert.equal(rZip.characterId, 'custom:pixel-owl');
+
+    // 3. Security rejections
+    const evilZip = makeStoredZip([{ name: '../escape.png', data: makeGridPng(8, 7, 16, 16) }]);
+    assert.throws(() => store.importCustomPetFromZipBuffer(root, 'evil.zip', evilZip), /unsafe|path|ZIP/i);
+
+    const linkPath = path.join(tmp, 'link.png');
+    fs.symlinkSync(path.join(codexDir, 'sheet.png'), linkPath);
+    assert.throws(() => store.importCustomPetFromPath(root, linkPath), /symlink/i);
+
+    assert.throws(() => store.importCustomPetFromBuffers(root, {
+      filename: 'joi.png', atlasBuffer: makeGridPng(8, 7, 16, 16),
+    }, { id: 'joi' }), /reserved|built-in|slug|invalid/i);
+
+    assert.throws(() => store.importCustomPetFromBuffers(root, {
+      filename: 'bad.png', atlasBuffer: Buffer.from('not-an-image'),
+    }), /invalid|oversized/i);
+  });
+
+  it('persists PetBondLedger XP, custom pets, activeDays and TARS humor to SQLite across restarts', (t) => {
+    const tmp = makeTempDir('oasis-bond-db-');
+    t.after(() => rmTempDir(tmp));
+    const db = new store.OasisDb({ dbPath: path.join(tmp, 'oasis.db') });
+    t.after(() => db.close());
+
+    let clock = Date.parse('2026-12-20T10:00:00Z');
+    const ledger1 = new petBondMod.PetBondLedger({ storage: db, debounceMs: 5000, nowMs: () => clock });
+    for (let i = 0; i < 6; i += 1) ledger1.record('joi', 'taskDone'); // 18 XP -> Lv.2
+    ledger1.record('custom:mochi', 'dance'); // 5 XP
+    ledger1.setHumorPct(90);
+    clock = Date.parse('2026-12-21T10:00:00Z');
+    ledger1.record('joi', 'poke'); // activeDays increments to 2
+    ledger1.close(); // immediate flush
+
+    const ledger2 = new petBondMod.PetBondLedger({ storage: db, debounceMs: 5000, nowMs: () => clock });
+    const joiSum = ledger2.getSummary('joi');
+    assert.equal(joiSum.level, 2);
+    assert.equal(joiSum.xp, 20);
+    assert.equal(joiSum.humorPct, 90);
+    assert.equal(joiSum.activeDays, 2);
+    assert.equal(joiSum.firstSeenDate, '2026-12-20');
+    assert.equal(ledger2.getEntry('custom:mochi').xp, 5);
+    ledger2.close();
+  });
+
+  it('reads Git branches via .git/HEAD without shell spawns and interpolates zero-LLM context quips safely', async (t) => {
+    const tmp = makeTempDir('oasis-githead-');
+    t.after(() => rmTempDir(tmp));
+    fs.mkdirSync(path.join(tmp, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.git', 'HEAD'), 'ref: refs/heads/feat/atlas-v22\n');
+
+    const cache = new petMindHelpersMod.GitBranchCache(30_000);
+    const branch = await cache.refresh([tmp]);
+    assert.equal(branch, 'feat/atlas-v22');
+    assert.equal(cache.get([tmp]), 'feat/atlas-v22');
+
+    // Worktree .git file pointer
+    const wt = path.join(tmp, 'wt');
+    const gitMeta = path.join(tmp, 'wt-meta');
+    fs.mkdirSync(wt, { recursive: true });
+    fs.mkdirSync(gitMeta, { recursive: true });
+    fs.writeFileSync(path.join(gitMeta, 'HEAD'), 'abcdef1234567890abcdef1234567890abcdef12\n');
+    fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${gitMeta}\n`);
+    const detached = await cache.refresh([wt]);
+    assert.equal(detached, 'abcdef1');
+
+    const line = petMindHelpersMod.interpolateContextQuip(
+      'Clean commit!', 'tool_git', false,
+      { branch: 'feat/atlas-v22', tps: 132, quota5hPct: 18, focusMinutes: 55, marketDelta: 'BTC +4.2%' },
+      () => 0.1,
+    );
+    assert.match(line, /feat\/atlas-v22/);
+    assert.ok(line.length <= 64);
+    assert.ok(!/\{[a-z]+\}/i.test(line));
+
+    // Missing context falls back cleanly without placeholder leakage
+    const fallback = petMindHelpersMod.interpolateContextQuip('All green!', 'tool_git', false, {}, () => 0.1);
+    assert.equal(fallback, 'All green!');
+  });
+
+  it('builds priority-sorted multi-agent satellites (max 4, error > waiting > running) and emits them in pet.update', (t) => {
+    const now = Date.now();
+    const sats = petHelpersMod.buildPetSatellites({
+      primaryConversationId: 'conv-main',
+      isSubagent: (id) => id.startsWith('sub-'),
+      liveSessions: [
+        { conversationId: 'conv-main', orbMode: 'working', lastToolName: 'edit', updatedAt: now },
+        { conversationId: 'sub-run', orbMode: 'working', lastToolName: 'search', updatedAt: now },
+        { conversationId: 'sub-wait', orbMode: 'breathing', lastToolName: 'approve', updatedAt: now },
+        { conversationId: 'conv-err', orbMode: 'error', lastToolName: 'build', updatedAt: now },
+      ],
+      externalWorkers: [
+        { id: 'w1', target: 'codex', status: 'running', ownerConversationId: 'conv-main' },
+        { id: 'w2', target: 'claude', status: 'waiting', ownerConversationId: 'conv-w2' },
+      ],
+    });
+    assert.equal(sats.length, 4);
+    assert.equal(sats[0].status, 'error');
+    assert.equal(sats[1].status, 'waiting');
+    assert.equal(sats[2].status, 'waiting');
+    assert.equal(sats[3].status, 'running');
+    assert.ok(sats.every((s) => s.id !== 's:conv-main'));
+
+    const tmp = makeTempDir('oasis-petsync-v22-');
+    t.after(() => rmTempDir(tmp));
+    const paths = protocol.getOasisPaths({ ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis') });
+    const db = new store.OasisDb({ dbPath: paths.dbPath });
+    t.after(() => db.close());
+    const settings = new store.SettingsStore({ db, configPath: paths.configPath });
+    settings.updateConfig({ desktopPet: { enabled: true, autonomousRoam: true, smartPresence: true } });
+
+    const updates = [];
+    const fakeAudio = {
+      isAvailable: () => true, isScreenMirrored: () => false, setPetEnabled: () => {},
+      hidePet: () => {}, playNotes: () => {}, sendPetEvent: async () => true,
+      sendPetUpdate: async (p) => { updates.push(p); return true; },
+    };
+    const fakeHooks = {
+      getLiveSessions: () => [
+        { conversationId: 'c1', orbMode: 'working', lastToolName: 'edit', updatedAt: Date.now() },
+        { conversationId: 'c2', orbMode: 'breathing', lastToolName: 'confirm', updatedAt: Date.now() },
+      ],
+    };
+    const sync = petSyncMod.createDesktopPetSync({
+      settings, db, paths, audioBridge: fakeAudio, hookReceiver: fakeHooks,
+      getExternalWorkers: () => [{ id: 'wk1', target: 'codex', status: 'running' }],
+    });
+    t.after(() => sync.close());
+    sync.sync('settings');
+    assert.ok(updates.length >= 1);
+    const last = updates.at(-1);
+    assert.equal(last.autonomousRoam, true);
+    assert.equal(last.smartPresence, true);
+    assert.equal(last.zenMode, false);
+    assert.equal(last.satellites.length, 2);
+    assert.equal(last.satellites[0].status, 'waiting');
+
+    sync.handleAction({ event: 'pet.action', action: 'setAutonomousRoam', autonomousRoam: false });
+    sync.handleAction({ event: 'pet.action', action: 'setSmartPresence', smartPresence: false });
+    assert.equal(settings.getConfig().desktopPet.autonomousRoam, false);
+    assert.equal(settings.getConfig().desktopPet.smartPresence, false);
+  });
+
+  it('supports CLI pet import/list/remove and --roam / --smart-presence flags plus Studio sprite-sheet playback', async (t) => {
+    const tmp = makeTempDir('oasis-cli-custom-pet-');
+    t.after(() => rmTempDir(tmp));
+    const env = { ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis') };
+    const sheetPath = path.join(tmp, 'boba-pup.png');
+    fs.writeFileSync(sheetPath, makeGridPng(8, 7, 24, 24, { bg: [255, 0, 255, 255] }));
+
+    const run = async (argv) => {
+      let out = '', err = '';
+      const code = await cli.runCli(argv, { stdout: (s) => { out += s; }, stderr: (s) => { err += s; }, env });
+      return { code, out, err };
+    };
+
+    const imp = await run(['pet', 'import', sheetPath, '--json']);
+    assert.equal(imp.code, 0, imp.err);
+    const impJson = JSON.parse(imp.out);
+    assert.equal(impJson.characterId, 'custom:boba-pup');
+    assert.equal(impJson.chromakeyApplied, true);
+
+    const listed = await run(['pet', 'list', '--json']);
+    assert.equal(listed.code, 0, listed.err);
+    assert.equal(JSON.parse(listed.out).items.length, 1);
+
+    const act = await run(['pet', 'custom:boba-pup', '--no-roam', '--smart-presence', '--json']);
+    assert.equal(act.code, 0, act.err);
+    const actJson = JSON.parse(act.out);
+    assert.equal(actJson.desktopPet.character, 'custom:boba-pup');
+    assert.equal(actJson.desktopPet.autonomousRoam, false);
+    assert.equal(actJson.desktopPet.smartPresence, true);
+
+    const rem = await run(['pet', 'remove', 'boba-pup', '--json']);
+    assert.equal(rem.code, 0, rem.err);
+    const afterStatus = await run(['pet', 'status', '--json']);
+    assert.equal(JSON.parse(afterStatus.out).desktopPet.character, 'pup', 'removing active custom pet falls back to pup');
+
+    // Studio UI DesktopPetCard renders animated .oasis-pet-sheet & custom roster entry
+    const restoreDom = installDocument();
+    const studio = await loadStudio();
+    const snap = studio.createDefaultSnapshot();
+    snap.desktopPet = { ...snap.desktopPet, enabled: true, character: 'custom:boba-pup' };
+    snap.desktopPetCustom = [{
+      id: 'boba-pup', characterId: 'custom:boba-pup', name: 'Boba Pup', sourceFormat: 'confirmo-8x7',
+      cols: 8, rows: 7, frameWidth: 24, frameHeight: 24, blendMode: 'crisp', physics: 'chibi',
+      atlasUrl: 'data:image/png;base64,iVBORw0KGgo=', previewUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      states: { idle: { row: 0, frames: 6, startCol: 0, fps: 10, loop: true, mode: 'loop', stridePx: 18 } },
+    }];
+    const host = new TestElement('div');
+    t.after(() => { studio.render(null, host); restoreDom(); });
+    studio.render(studio.h(studio.DesktopPetCard, {
+      snapshot: snap, isDark: true, onSensoryChange: () => {}, onPetChange: () => {}, t: (k) => k,
+    }), host);
+    assert.ok(host.all((el) => (el.getAttribute('class') ?? '').includes('oasis-pet-sheet')).length >= 1, 'renders CSS sprite-sheet stage layer');
+    assert.ok(host.textContent.includes('Boba Pup'), 'renders imported custom companion in roster');
+    assert.ok(host.textContent.includes('8×7'), 'shows Confirmo grid badge');
+    assert.ok(host.textContent.includes('oasis.pet.autonomousRoam'), 'renders Autonomous Roam switch');
+    assert.ok(host.textContent.includes('oasis.pet.smartPresence'), 'renders Smart Presence switch');
+  });
+
+  it('ships valid 8x8 multi-frame WebP atlases & oasis-pet.json manifests for all 6 built-in companions', () => {
+    const atlases = petAssetsMod.loadBuiltinPetAtlases(path.join(process.cwd(), 'packages/daemon/src'));
+    const requiredStates = ['idle', 'walk', 'working', 'waiting', 'happy', 'error', 'sleep', 'drag'];
+    for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+      const entry = atlases[id];
+      assert.ok(entry, `${id} built-in atlas loaded`);
+      assert.match(entry.atlasUrl, new RegExp(`^/pet-art/${id}/atlas\\.webp\\?v=[0-9a-f]{12}$`));
+      assert.equal(entry.manifest.cols, 8);
+      assert.equal(entry.manifest.rows, 8);
+      assert.equal(entry.manifest.frameWidth, 256);
+      assert.equal(entry.manifest.frameHeight, 256);
+      assert.equal(entry.manifest.blendMode, ['pup', 'golden', 'whale'].includes(id) ? 'crisp' : 'crossfade');
+      for (const st of requiredStates) {
+        const anim = entry.manifest.states[st];
+        assert.ok(anim && anim.frames >= 4, `${id}.${st} has >= 4 frames`);
+      }
+    }
+  });
+});

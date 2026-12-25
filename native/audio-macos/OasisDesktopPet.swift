@@ -30,6 +30,7 @@ final class OasisDesktopPetPanel: NSObject {
     }
 
     var idleBeatWorkItem: DispatchWorkItem?
+    var autoRoamWorkItem: DispatchWorkItem?
     var sleepWorkItem: DispatchWorkItem?
     var bubbleWorkItem: DispatchWorkItem?
     private var singleClickWorkItem: DispatchWorkItem?
@@ -38,6 +39,7 @@ final class OasisDesktopPetPanel: NSObject {
     var fxState = PetFXState()
     var physicsState = PetPhysicsState()
     var trickState = PetTrickState()
+    var actionMachine = PetActionMachine()
     let speechEngine = PetSpeechEngine()
     let lifeState = PetLifeState()
     private var lastLifePose: PetLifePose = .neutral
@@ -50,16 +52,21 @@ final class OasisDesktopPetPanel: NSObject {
     var systemWakeObserver: NSObjectProtocol?
     var sessionActiveObserver: NSObjectProtocol?
     var spaceChangeObserver: NSObjectProtocol?
+    var workspaceActivateObserver: NSObjectProtocol?
     var screenParamObserver: NSObjectProtocol?
     var appResignObserver: NSObjectProtocol?
 
-    // Shy Edge Peek-a-Boo 2.0 state (0 = tucked behind screen bezel with ±9° peek tilt, 1 = stepped out into view)
+    // Shy Edge Peek-a-Boo 2.0, Window-Edge Perching, Smart Presence & Satellites
     var isEdgeTucked = false
-    private var edgeTuckSide: Int = 1 // -1 left edge, 1 right edge
-    private var edgeTuckBaseOrigin: CGPoint = .zero
-    private var edgePeekSpring = Spring1D.smooth(duration: 0.44, initial: 1.0)
-    private var edgeAutoStepOutUntil: CFAbsoluteTime = 0
-    private var edgeStepOutWorkItem: DispatchWorkItem?
+    var edgeTuckReason: PetEdgeTuckReason = .none
+    var edgeTuckSide: Int = 1 // -1 left edge, 1 right edge
+    var edgeTuckBaseOrigin: CGPoint = .zero
+    var edgePeekSpring = Spring1D.smooth(duration: 0.44, initial: 1.0)
+    var edgeAutoStepOutUntil: CFAbsoluteTime = 0
+    var edgeStepOutWorkItem: DispatchWorkItem?
+    var smartPresenceSavedOrigin: CGPoint? = nil
+    var perchedWindowId: CGWindowID? = nil
+    var hoveredSatellite: DesktopPetSatellite? = nil
     private var workSessionStartedAt: CFAbsoluteTime = 0
     private var lastWorkDurationSec: Double = 0
     private var lastWorkEndedAt: CFAbsoluteTime = 0
@@ -122,6 +129,8 @@ final class OasisDesktopPetPanel: NSObject {
         if guarded("showSpeechBubble") { next.showSpeechBubble = ov.showSpeechBubble }
         if guarded("showMarketTicker") { next.showMarketTicker = ov.showMarketTicker }
         if guarded("marketPriceOnly") { next.marketPriceOnly = ov.marketPriceOnly }
+        if guarded("autonomousRoam") { next.autonomousRoam = ov.autonomousRoam }
+        if guarded("smartPresence") { next.smartPresence = ov.smartPresence }
         localOverrideDeadlines = localOverrideDeadlines.filter { $0.value > now }
 
         latestParsedState = next
@@ -198,7 +207,7 @@ final class OasisDesktopPetPanel: NSObject {
             let until = CFAbsoluteTimeGetCurrent() + 0.65
             localOverrideState = latestParsedState
             let targetFields = fields.isEmpty
-                ? ["visible", "character", "style", "size", "anchor", "x", "y", "alwaysOnTop", "showSpeechBubble", "showMarketTicker", "marketPriceOnly"]
+                ? ["visible", "character", "style", "size", "anchor", "x", "y", "alwaysOnTop", "showSpeechBubble", "showMarketTicker", "marketPriceOnly", "autonomousRoam", "smartPresence"]
                 : fields
             for f in targetFields { localOverrideDeadlines[f] = until }
         } else {
@@ -210,115 +219,12 @@ final class OasisDesktopPetPanel: NSObject {
         return snapshot
     }
 
-    // MARK: Shy Edge Peek-a-Boo 2.0 Helpers
-
-    var currentEdgePeekTiltRad: CGFloat {
-        guard isEdgeTucked, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return 0 }
-        return CGFloat(-edgeTuckSide) * (9.0 * .pi / 180.0) * CGFloat(1.0 - edgePeekSpring.value)
-    }
-
-    func isEdgePeekSliding() -> Bool {
-        isEdgeTucked && !edgePeekSpring.isSettled
-    }
-
-    func cancelEdgeStepOutWorkItem() {
-        edgeStepOutWorkItem?.cancel()
-        edgeStepOutWorkItem = nil
-    }
-
-    private func triggerEdgeAutoStepOut(now: CFAbsoluteTime, durationSec: Double = 8.0) {
-        guard isEdgeTucked else { return }
-        edgeAutoStepOutUntil = max(edgeAutoStepOutUntil, now + durationSec)
-        edgePeekSpring.target = 1.0
-        scheduleEdgeStepOutRetuck(at: edgeAutoStepOutUntil)
-    }
-
-    private func scheduleEdgeStepOutRetuck(at deadline: CFAbsoluteTime) {
-        cancelEdgeStepOutWorkItem()
-        let delay = max(0.2, deadline - CFAbsoluteTimeGetCurrent())
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.edgeStepOutWorkItem = nil
-            if self.isEdgeTucked {
-                let now = CFAbsoluteTimeGetCurrent()
-                let curMood = self.effectiveMoodNow(now)
-                let stillUrgent = curMood == "waiting" || curMood == "error" || now < self.edgeAutoStepOutUntil
-                self.edgePeekSpring.target = (self.isHovered || stillUrgent || self.speechEngine.isActive(now: now) || self.activeQuip != nil) ? 1.0 : 0.0
-                self.reconcileTimers()
-            }
-        }
-        edgeStepOutWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    func clearEdgeTuck() {
-        isEdgeTucked = false
-        edgeAutoStepOutUntil = 0
-        cancelEdgeStepOutWorkItem()
-        edgePeekSpring.snap(to: 1.0)
-    }
-
-    func toggleEdgePeekMode() {
-        guard let panel, state.effectiveVisible else { return }
-        if isEdgeTucked {
-            let fullOrigin = edgeTuckBaseOrigin
-            clearEdgeTuck()
-            panel.setFrameOrigin(fullOrigin)
-            persistDragOrigin(fullOrigin)
-            PetHaptics.perform(.alignment)
-            if state.showSpeechBubble {
-                speakQuip(state.isChinese ? "我出来啦～继续一起写代码！" : "Stepping back out! Ready!", durationSec: 2.2, now: CFAbsoluteTimeGetCurrent())
-            }
-            renderCurrentFrame()
-            reconcileTimers()
-            return
-        }
-        let center = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
-        let vf = Self.nearestScreen(for: center)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        let distLeft = abs(panel.frame.minX - vf.minX)
-        let distRight = abs(vf.maxX - panel.frame.maxX)
-        let side = (distLeft < distRight) ? -1 : 1
-        PetHaptics.perform(.alignment)
-        activateEdgeTuck(side: side, y: panel.frame.minY, vf: vf, size: panel.frame.size)
-    }
-
-    func activateEdgeTuck(side: Int, y: CGFloat, vf: CGRect, size: NSSize) {
-        let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
-        let minY = vf.minY - metrics.visualInsetBottom + 10
-        let maxY = max(minY, vf.maxY - size.height - 10)
-        let clampedY = max(minY, min(maxY, y))
-        let baseX = side < 0 ? (vf.minX - metrics.visualInsetX) : (vf.maxX - size.width + metrics.visualInsetX)
-        edgeTuckSide = side
-        edgeTuckBaseOrigin = CGPoint(x: floor(baseX), y: floor(clampedY))
-        isEdgeTucked = true
-        edgePeekSpring.snap(to: 1.0)
-        edgePeekSpring.target = isHovered ? 1.0 : 0.0
-        if state.showSpeechBubble {
-            speakQuip(state.isChinese ? "躲在屏幕边偷偷看你 👀" : "Peeking from the edge~ 👀", durationSec: 2.2, now: CFAbsoluteTimeGetCurrent())
-        }
-        renderCurrentFrame()
-        reconcileTimers()
-    }
-
-    private func applyEdgePeekStep(dt: Double) {
-        guard isEdgeTucked, let panel, !isDraggingPanel else { return }
-        let now = CFAbsoluteTimeGetCurrent()
-        let curMood = effectiveMoodNow(now)
-        let urgentStepOut = curMood == "waiting" || curMood == "error" || now < edgeAutoStepOutUntil
-        edgePeekSpring.target = (isHovered || urgentStepOut || speechEngine.isActive(now: now) || activeQuip != nil) ? 1.0 : 0.0
-        guard !edgePeekSpring.isSettled else { return }
-        edgePeekSpring.step(dt: Float(dt))
-        let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
-        let tuckShift = metrics.charSize * 0.56 * CGFloat(1.0 - edgePeekSpring.value)
-        let x = edgeTuckBaseOrigin.x + CGFloat(edgeTuckSide) * tuckShift
-        panel.setFrameOrigin(CGPoint(x: round(x * 2.0) * 0.5, y: edgeTuckBaseOrigin.y))
-    }
-
     // MARK: Main-Thread Lifecycle & Zero-Idle DisplayLink Management
 
     func hideAndRelease() {
         displayDriver.detach()
         cancelIdleBeatWorkItem()
+        cancelAutoRoamWorkItem()
         cancelSleepWorkItem()
         cancelBubbleWorkItem()
         cancelSingleClickWorkItem()
@@ -327,11 +233,15 @@ final class OasisDesktopPetPanel: NSObject {
         cancelMorphShowItems()
         speechEngine.clear()
         lifeState.reset()
+        actionMachine.reset()
         lastLifePose = .neutral
         fxState.reset()
         physicsState.reset()
         trickState.clearActive()
         clearEdgeTuck()
+        clearWindowPerch()
+        smartPresenceSavedOrigin = nil
+        hoveredSatellite = nil
         panel?.ignoresMouseEvents = false
         isHovered = false
         isProximityTracked = false
@@ -354,6 +264,7 @@ final class OasisDesktopPetPanel: NSObject {
         }
         canvas?.releaseSurface()
         PetArtCache.releaseAll()
+        PetAtlasCache.releaseAll()
     }
 
     func applyOnMain(_ next: DesktopPetState) {
@@ -420,11 +331,21 @@ final class OasisDesktopPetPanel: NSObject {
             trickState.clearActive()
             speechEngine.clear()
             lifeState.reset()
+            actionMachine.reset()
             lastLifePose = .neutral
             panel.ignoresMouseEvents = false
             cancelMorphShowItems()
         } else if prev.style != resolved.style {
             cancelMorphShowItems()
+        }
+        if !resolved.smartPresence && edgeTuckReason == .smartPresence {
+            let restore = smartPresenceSavedOrigin ?? edgeTuckBaseOrigin
+            smartPresenceSavedOrigin = nil
+            clearEdgeTuck()
+            panel.setFrameOrigin(restore)
+        }
+        if !resolved.satellites.contains(where: { $0.id == hoveredSatellite?.id }) {
+            hoveredSatellite = nil
         }
         if wasHidden || moodChanged || prev.character != resolved.character {
             idleAwakeSince = CFAbsoluteTimeGetCurrent()
@@ -642,6 +563,21 @@ final class OasisDesktopPetPanel: NSObject {
             wantTalkSprite: wantTalk,
             warmth: physPoseNow.warmth
         )
+        _ = actionMachine.advance(
+            dt: dt,
+            character: state.character,
+            style: activeStyle,
+            effectiveMood: curMood,
+            isDragging: physicsState.isDragging,
+            isWalking: physicsState.isWalking,
+            walkDeltaX: physicsState.lastMoveDeltaX,
+            walkDirX: physicsState.walkDirectionX,
+            isDancing: physicsState.isDancingNow(now: now),
+            isPoke: pokeDuration > 0 && now < pokeStartedAt + pokeDuration,
+            isSleeping: curMood == "sleep" || isAutoSleeping,
+            hasCameo: fxState.activeCameoPose(now: now) != nil,
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
 
         if burstUntil > 0 && now >= burstUntil {
             burstUntil = 0; pokeDuration = 0; comboActive = false; burstMoodOverride = nil
@@ -707,6 +643,22 @@ final class OasisDesktopPetPanel: NSObject {
         } else {
             morphProgress = 1.0
         }
+        let activeStyle = morphOverrideStyle ?? state.style
+        let atlasSlice = actionMachine.advance(
+            dt: 0.0,
+            character: state.character,
+            style: activeStyle,
+            effectiveMood: mood,
+            isDragging: physicsState.isDragging,
+            isWalking: physicsState.isWalking,
+            walkDeltaX: 0.0,
+            walkDirX: physicsState.walkDirectionX,
+            isDancing: physicsState.isDancingNow(now: now),
+            isPoke: pokeProgress > 0,
+            isSleeping: mood == "sleep" || isAutoSleeping,
+            hasCameo: fxState.activeCameoPose(now: now) != nil,
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
         let snap = PetRenderSnapshot(
             state: state,
             effectiveMood: mood,
@@ -730,7 +682,9 @@ final class OasisDesktopPetPanel: NSObject {
             physicsPose: physicsState.pose(now: now, phase: phase, character: state.character),
             trick: trickState.snapshot(now: now),
             speech: speechEngine.sample(now: now),
-            lifePose: lastLifePose
+            lifePose: lastLifePose,
+            atlasSlice: atlasSlice,
+            hoveredSatellite: hoveredSatellite
         )
         canvas.commitFrame(snap)
     }
@@ -798,8 +752,26 @@ final class OasisDesktopPetPanel: NSObject {
         reconcileTimers()
     }
 
+    func handleSatelliteHovered(_ sat: DesktopPetSatellite?) {
+        if hoveredSatellite?.id == sat?.id { return }
+        hoveredSatellite = sat
+        renderCurrentFrame()
+    }
+
+    func handleSatelliteClick(_ sat: DesktopPetSatellite) {
+        cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
+        guard state.effectiveVisible else { return }
+        PetHaptics.perform(.alignment)
+        activateHostApplication()
+        var payload: [String: Any] = ["action": "focusHost"]
+        if let cid = sat.conversationId, !cid.isEmpty { payload["conversationId"] = cid }
+        emitPetAction(payload)
+    }
+
     func handleProximityExited() {
-        guard isHovered || isProximityTracked else { return }
+        guard isHovered || isProximityTracked || hoveredSatellite != nil else { return }
+        hoveredSatellite = nil
         isHovered = false
         isProximityTracked = false
         proximityWeight = 0

@@ -194,7 +194,32 @@ export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
 export const DESKTOP_PET_CHARACTERS = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'] as const;
-export type DesktopPetCharacter = (typeof DESKTOP_PET_CHARACTERS)[number];
+export type BuiltinDesktopPetCharacter = (typeof DESKTOP_PET_CHARACTERS)[number];
+export type CustomDesktopPetCharacter = `custom:${string}`;
+export type DesktopPetCharacter = BuiltinDesktopPetCharacter | CustomDesktopPetCharacter;
+
+export const CUSTOM_PET_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+export const CUSTOM_PET_CHARACTER_RE = /^custom:[a-z0-9][a-z0-9_-]{0,47}$/;
+const WIN_RESERVED_PET_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const BUILTIN_PET_SET: ReadonlySet<string> = new Set(DESKTOP_PET_CHARACTERS);
+
+export function isBuiltinDesktopPetCharacter(id: string): id is BuiltinDesktopPetCharacter {
+  return BUILTIN_PET_SET.has(id);
+}
+
+export function isValidCustomPetSlug(slug: string): boolean {
+  return CUSTOM_PET_SLUG_RE.test(slug) && !BUILTIN_PET_SET.has(slug) && !WIN_RESERVED_PET_RE.test(slug);
+}
+
+export function parseCustomPetSlug(id: string): string | null {
+  if (!CUSTOM_PET_CHARACTER_RE.test(id)) return null;
+  const slug = id.slice(7);
+  return isValidCustomPetSlug(slug) ? slug : null;
+}
+
+export function isCustomDesktopPetCharacter(id: string): id is CustomDesktopPetCharacter {
+  return parseCustomPetSlug(id) !== null;
+}
 
 export const DESKTOP_PET_STYLES = [
   'auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch',
@@ -211,7 +236,7 @@ export type DesktopPetSize = (typeof DESKTOP_PET_SIZES)[number];
 export const DESKTOP_PET_ANCHORS = ['bottomRight', 'bottomLeft', 'topRight', 'custom'] as const;
 export type DesktopPetAnchor = (typeof DESKTOP_PET_ANCHORS)[number];
 
-export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<DesktopPetCharacter, readonly DesktopPetStyle[]>> = {
+export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<BuiltinDesktopPetCharacter, readonly DesktopPetStyle[]>> = {
   pup: ['auto', 'royal', 'knight', 'holiday', 'duo'],
   golden: ['auto', 'royal', 'knight', 'holiday', 'duo'],
   whale: ['auto', 'sailor', 'hoodie', 'r1', 'plush'],
@@ -224,5 +249,7 @@ export function isDesktopPetStyleValidForCharacter(
   character: DesktopPetCharacter,
   style: DesktopPetStyle,
 ): boolean {
-  return DESKTOP_PET_STYLES_BY_CHARACTER[character].includes(style);
+  return isBuiltinDesktopPetCharacter(character)
+    ? DESKTOP_PET_STYLES_BY_CHARACTER[character].includes(style)
+    : style === 'auto';
 }

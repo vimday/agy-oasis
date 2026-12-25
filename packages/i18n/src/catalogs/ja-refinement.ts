@@ -331,5 +331,7 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'クリック音',
   'oasis.pet.marketTicker': 'マーケット表示',
   'oasis.pet.marketPriceOnly': '価格のみ',
+  'oasis.pet.autonomousRoam': '自律お散歩',
+  'oasis.pet.smartPresence': 'スマート退避',
   'oasis.pet.macOnlyHint': 'デスクトップ浮動表示は macOS 専用です。入力ステージは全OS対応。',
 });

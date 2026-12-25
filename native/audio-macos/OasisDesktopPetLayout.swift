@@ -51,6 +51,12 @@ extension OasisDesktopPetPanel {
                 self.applyOnMain(self.state)
             }
         }
+        workspaceActivateObserver = nc.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            self?.handleWorkspaceAppActivated(app)
+        }
         screenParamObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in

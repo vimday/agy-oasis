@@ -330,5 +330,7 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'Tıklama Sesi',
   'oasis.pet.marketTicker': 'Piyasa Bandı',
   'oasis.pet.marketPriceOnly': 'Sadece Fiyat',
+  'oasis.pet.autonomousRoam': 'Özerk Gezinti',
+  'oasis.pet.smartPresence': 'Akıllı Varlık',
   'oasis.pet.macOnlyHint': 'Yüzen masaüstü penceresi macOS gerektirir; sahne tüm platformlarda çalışır.',
 });

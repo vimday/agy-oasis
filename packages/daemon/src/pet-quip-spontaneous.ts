@@ -1,6 +1,6 @@
 import {
   formatMarketDeltaPct, formatMarketPrice, marketDisplayLabel, quoteDirection,
-  type DesktopPetCharacter, type MarketQuote,
+  type BuiltinDesktopPetCharacter, type MarketQuote,
 } from '@agy-oasis/protocol';
 
 export type PetMarketQuipCategory = 'marketUp' | 'marketDown' | 'marketCalm';
@@ -20,7 +20,7 @@ export interface PetMarketRegimeInfo {
   readonly bigMoveKey: string | null;
 }
 
-export const SPONTANEOUS_EXTRA_QUIPS: Readonly<Record<DesktopPetCharacter, LocalePair>> = {
+export const SPONTANEOUS_EXTRA_QUIPS: Readonly<Record<BuiltinDesktopPetCharacter, LocalePair>> = {
   pup: [
     'Saved a biscuit in my cheek. ♥|Wait—is that my tail moving?|Golden promised me a walk later.|Typing fast = ears go flap-flap.|If I sit loaf-mode, do I count?|Sniffed the screen. Smells smart.|Ten-minute nap or twenty? Tough.|My paw slipped. Blame the rug.|Two treats for one tiny bug?|Just heard a snack bag crinkle.|Best spot? Right by your wrist.|Borked at a sunbeam. I won.|Fluff level: legally a cloud.|One head pat = +10 courage. ♥|Why does the cursor run from me?|Stretch first, zoomies second.',
     '腮帮里藏了半块小饼干 ♥|咦，刚才那是谁的尾巴在晃？|小金毛说待会儿带我去遛弯！|敲太快的话耳朵会啪嗒飞起来|团成小棉花糖也算在打工吗？|嗅了嗅屏幕，闻起来好聪明！|午睡十分钟还是二十分钟呢…|爪子打滑了，都是地毯的错！|一个小小 bug 能换两块饼干吗？|刚才好像听到零食袋哗啦响！|最暖的位置就在你手腕旁边 ♥|对着阳光汪了一声，我赢啦！|今日蓬松度：合法云朵级|摸一下头，勇气加十点 ♥|光标为什么总是躲着小白跑呀？|先伸个大懒腰，再原地冲刺！',
@@ -47,7 +47,7 @@ export const SPONTANEOUS_EXTRA_QUIPS: Readonly<Record<DesktopPetCharacter, Local
   ],
 };
 
-export const MARKET_CHARACTER_QUIPS: Readonly<Record<DesktopPetCharacter, Readonly<Record<PetMarketQuipCategory, LocalePair>>>> = {
+export const MARKET_CHARACTER_QUIPS: Readonly<Record<BuiltinDesktopPetCharacter, Readonly<Record<PetMarketQuipCategory, LocalePair>>>> = {
   pup: {
     marketUp: ['Chart jumped! Extra zoomies! ♥|Tail up! Mood sunny like charts.|Ooh, shiny climb! Biscuit vibes!|Golden says stay humble & wag.|Tall curve! Can I chase the tip?', '曲线跳高啦！开心原地起飞！|尾巴翘高高，行情暖洋洋！|哇往上蹦啦，像闻到小饼干！|小金毛说稳住摇尾巴就好 ♥|好高的线呀，小白想追线头！'],
     marketDown: ['Dippy curve… belly rub time? ♥|Charts tripped. I’ll boop back.|Downhill slide! Still best pups.|Hiding treats till rain passes.|Code stays loyal. Unlike charts.', '曲线滑坡啦…来揉揉肚皮吧|行情打了个滑，小白呼呼吹吹|坐滑梯啦！照样是最乖小狗|先藏好小饼干，等晴天再看～|还是代码最听话，比行情乖！'],
@@ -83,7 +83,7 @@ export const MARKET_CHARACTER_QUIPS: Readonly<Record<DesktopPetCharacter, Readon
 export type PetLifecycleQuipCategory = 'hydration' | 'cameo' | 'bumpOffer';
 export type PetExtraQuipCategory = PetMarketQuipCategory | PetLifecycleQuipCategory;
 
-export const LIFECYCLE_CHARACTER_QUIPS: Readonly<Record<DesktopPetCharacter, Readonly<Record<PetLifecycleQuipCategory, LocalePair>>>> = {
+export const LIFECYCLE_CHARACTER_QUIPS: Readonly<Record<BuiltinDesktopPetCharacter, Readonly<Record<PetLifecycleQuipCategory, LocalePair>>>> = {
   pup: {
     hydration: ['50 min focus! Water break + biscuit! ♥|Stretch your paws & sip some water!', '专注 50 分钟啦！喝口水吃饼干！♥|伸个大懒腰再补口水吧！'],
     cameo: ['Golden stopped by with a tennis ball! ♥|Besties huddle time! ♥', '小金毛串门送来小网球啦！♥|双狗贴贴串门时刻！♥'],

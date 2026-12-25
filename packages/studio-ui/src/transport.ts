@@ -13,6 +13,8 @@ import type {
   ProxyProbeOutcome,
   RuleEntry,
   ScenePreset,
+  StudioCustomPetImportPayload,
+  StudioCustomPetImportResult,
   StudioSectionId,
   StudioSnapshot,
   ThemeParams,
@@ -209,6 +211,8 @@ export interface StudioTransport {
   applyUpdate?(opts?: { version?: string }): Promise<{ ok: boolean; status?: string; targetVersion?: string; message?: string; error?: string }>;
   relaunch(): Promise<{ ok: boolean; scheduled?: boolean; reason?: string }>;
   sendPetEvent?(payload: StudioPetEventPayload): Promise<{ ok: boolean; handled?: boolean; kind?: string; quip?: string; error?: string }>;
+  importCustomPet?(payload: StudioCustomPetImportPayload): Promise<StudioCustomPetImportResult>;
+  deleteCustomPet?(id: string): Promise<{ ok: boolean; removed?: string; error?: string }>;
   callRpc<T = unknown>(method: string, params?: Record<string, unknown>): Promise<{ ok: boolean; data?: T; error?: { message?: string } }>;
   openFullOasis(section?: string): Promise<{ ok: boolean; data?: { ok?: boolean; opened?: boolean; targetId?: string | null; reason?: string } }>;
   compact(conversationId?: string): Promise<unknown>;

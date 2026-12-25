@@ -15,6 +15,7 @@ import {
 } from '@agy-oasis/protocol';
 import { readLiveServerInfo } from '@agy-oasis/daemon';
 import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
+import { cmdPetCustomAction, type CustomPetCliFlags } from './commands-pet-custom.js';
 import { fitHelp } from './usage.js';
 
 const CLI_PET_ANCHORS = ['bottomRight', 'bottomLeft', 'topRight'] as const;
@@ -26,31 +27,48 @@ interface ParsedPetArgs {
   size?: DesktopPetSize;
   style?: DesktopPetStyle;
   anchor?: CliPetAnchor;
+  custom: CustomPetCliFlags;
   error?: string;
 }
 
 const isCliPetAnchor = (value: string): value is CliPetAnchor => (CLI_PET_ANCHORS as readonly string[]).includes(value);
 
 function parsePetArgs(args: readonly string[]): ParsedPetArgs {
-  const out: ParsedPetArgs = { extra: [] };
+  const out: ParsedPetArgs = { extra: [], custom: {} };
   for (let i = 0; i < args.length; i++) {
     const token = args[i]!;
     if (token === '--size' || token.startsWith('--size=')) {
       const raw = token === '--size' ? (args[++i] ?? '') : token.slice('--size='.length);
       const parsed = DesktopPetSizeSchema.safeParse(raw);
-      if (!parsed.success) return { extra: [], error: `Invalid size "${raw}". Choose: ${DESKTOP_PET_SIZES.join(' | ')}` };
+      if (!parsed.success) return { extra: [], custom: {}, error: `Invalid size "${raw}". Choose: ${DESKTOP_PET_SIZES.join(' | ')}` };
       out.size = parsed.data;
     } else if (token === '--style' || token.startsWith('--style=')) {
       const raw = token === '--style' ? (args[++i] ?? '') : token.slice('--style='.length);
       const parsed = DesktopPetStyleSchema.safeParse(raw);
-      if (!parsed.success) return { extra: [], error: `Invalid style "${raw}". Choose: ${DESKTOP_PET_STYLES.join(' | ')}` };
+      if (!parsed.success) return { extra: [], custom: {}, error: `Invalid style "${raw}". Choose: ${DESKTOP_PET_STYLES.join(' | ')}` };
       out.style = parsed.data;
     } else if (token === '--anchor' || token.startsWith('--anchor=')) {
       const raw = token === '--anchor' ? (args[++i] ?? '') : token.slice('--anchor='.length);
       if (!isCliPetAnchor(raw)) {
-        return { extra: [], error: `Invalid anchor "${raw}". Choose: ${CLI_PET_ANCHORS.join(' | ')}` };
+        return { extra: [], custom: {}, error: `Invalid anchor "${raw}". Choose: ${CLI_PET_ANCHORS.join(' | ')}` };
       }
       out.anchor = raw;
+    } else if (token === '--id' || token.startsWith('--id=')) {
+      out.custom.id = token === '--id' ? (args[++i] ?? '') : token.slice('--id='.length);
+    } else if (token === '--name' || token.startsWith('--name=')) {
+      out.custom.name = token === '--name' ? (args[++i] ?? '') : token.slice('--name='.length);
+    } else if (token === '--physics' || token.startsWith('--physics=')) {
+      const raw = token === '--physics' ? (args[++i] ?? '') : token.slice('--physics='.length);
+      if (raw !== 'chibi' && raw !== 'anime' && raw !== 'realistic' && raw !== 'rigid') {
+        return { extra: [], custom: {}, error: `Invalid physics "${raw}". Choose: chibi | anime | realistic | rigid` };
+      }
+      out.custom.physics = raw;
+    } else if (token === '--blend' || token.startsWith('--blend=')) {
+      const raw = token === '--blend' ? (args[++i] ?? '') : token.slice('--blend='.length);
+      if (raw !== 'crisp' && raw !== 'crossfade') {
+        return { extra: [], custom: {}, error: `Invalid blend "${raw}". Choose: crisp | crossfade` };
+      }
+      out.custom.blend = raw;
     } else if (!out.target) {
       out.target = token;
     } else {
@@ -104,10 +122,21 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
   const marketOff = flags.has('--no-market');
   const priceOnlyOn = flags.has('--price-only');
   const priceOnlyOff = flags.has('--no-price-only');
+  const roamOn = flags.has('--roam');
+  const roamOff = flags.has('--no-roam');
+  const smartOn = flags.has('--smart-presence');
+  const smartOff = flags.has('--no-smart-presence');
   if (marketOn && marketOff) return emitError(io, flags, 'Cannot combine --market with --no-market.');
   if (priceOnlyOn && priceOnlyOff) return emitError(io, flags, 'Cannot combine --price-only with --no-price-only.');
-  const hasMutationFlag = Boolean(size || style || anchor || inApp || marketOn || marketOff || priceOnlyOn || priceOnlyOff);
+  if (roamOn && roamOff) return emitError(io, flags, 'Cannot combine --roam with --no-roam.');
+  if (smartOn && smartOff) return emitError(io, flags, 'Cannot combine --smart-presence with --no-smart-presence.');
+  const hasMutationFlag = Boolean(size || style || anchor || inApp || marketOn || marketOff || priceOnlyOn || priceOnlyOff || roamOn || roamOff || smartOn || smartOff);
   const isMac = process.platform === 'darwin';
+
+  if (target === 'import' || target === 'list' || target === 'remove') {
+    if (hasMutationFlag) return emitError(io, flags, `Cannot combine "${target}" with companion settings flags.`);
+    return cmdPetCustomAction(target, extra, flags, parsed.custom, io, width);
+  }
 
   if (target === 'status' && (hasMutationFlag || extra.length > 0)) {
     return emitError(io, flags, 'Cannot combine "status" with extra arguments or mutation flags.');
@@ -164,13 +193,15 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
           `Floating     ${pet.enabled ? 'On' : 'Off'}${isMac ? '' : ' (macOS only)'}`,
           `Size         ${pet.size}`,
           `Anchor       ${pet.anchor}`,
+          `Roam         ${pet.autonomousRoam ? 'On' : 'Off'}`,
+          `Smart Pres.  ${pet.smartPresence ? 'On' : 'Off'}`,
           `Market       ${pet.showMarketTicker ? (pet.marketPriceOnly ? 'On (Price only)' : 'On') : 'Off'}`,
           `Composer     ${inAppActive ? `Active (vector:${pet.character})` : cfg.sensory.activeEntityPackId ?? cfg.sensory.entityMode}`,
         ];
         io.stdout(fitHelp(lines.join('\n'), width) + '\n');
       } else {
         io.stdout(
-          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} showMarketTicker=${pet.showMarketTicker} marketPriceOnly=${pet.marketPriceOnly} inApp=${inAppActive}\n`,
+          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} autonomousRoam=${pet.autonomousRoam} smartPresence=${pet.smartPresence} showMarketTicker=${pet.showMarketTicker} marketPriceOnly=${pet.marketPriceOnly} inApp=${inAppActive}\n`,
         );
       }
       return 0;
@@ -228,6 +259,10 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
     if (marketOff) desktopPetPatch.showMarketTicker = false;
     if (priceOnlyOn) desktopPetPatch.marketPriceOnly = true;
     if (priceOnlyOff) desktopPetPatch.marketPriceOnly = false;
+    if (roamOn) desktopPetPatch.autonomousRoam = true;
+    if (roamOff) desktopPetPatch.autonomousRoam = false;
+    if (smartOn) desktopPetPatch.smartPresence = true;
+    if (smartOff) desktopPetPatch.smartPresence = false;
     if (anchor) {
       desktopPetPatch.anchor = anchor as DesktopPetAnchor;
       desktopPetPatch.x = null;

@@ -8,6 +8,8 @@ import {
   DESKTOP_PET_CHARACTERS,
   DESKTOP_PET_SIZES,
   DESKTOP_PET_STYLES,
+  isCustomDesktopPetCharacter,
+  type CustomDesktopPetCharacter,
   ENTITY_MODES,
   HARMONIC_SCALES,
   INSTRUMENT_ARCHETYPES,
@@ -47,7 +49,16 @@ export const PianoMelodyLoopModeSchema = z.enum(PIANO_MELODY_LOOP_MODES);
 export const AiProtocolSchema = z.enum(AI_PROTOCOLS);
 export const ProxyModeSchema = z.enum(PROXY_MODES);
 export const UpdateChannelSchema = z.enum(UPDATE_CHANNELS);
-export const DesktopPetCharacterSchema = z.enum(DESKTOP_PET_CHARACTERS);
+export const BuiltinDesktopPetCharacterSchema = z.enum(DESKTOP_PET_CHARACTERS);
+export const CustomDesktopPetCharacterSchema = z
+  .string()
+  .refine(isCustomDesktopPetCharacter, {
+    message: 'Invalid custom desktop pet character (expected custom:<id>)',
+  }) as z.ZodType<CustomDesktopPetCharacter>;
+export const DesktopPetCharacterSchema = z.union([
+  BuiltinDesktopPetCharacterSchema,
+  CustomDesktopPetCharacterSchema,
+]);
 export const DesktopPetStyleSchema = z.enum(DESKTOP_PET_STYLES);
 export const DesktopPetSizeSchema = z.enum(DESKTOP_PET_SIZES);
 export const DesktopPetAnchorSchema = z.enum(DESKTOP_PET_ANCHORS);

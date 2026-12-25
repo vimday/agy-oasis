@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  DesktopPetCharacterSchema,
   OasisConfigPatchSchema,
   OasisConfigSchema,
   OklchThemeParamsSchema,
@@ -216,13 +217,37 @@ export const CoreRpcSchemaMap = {
     result: z.record(z.string(), z.unknown()),
   },
   'studio.getPetArt': {
-    params: z.object({ char: z.enum(['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']).optional() }).default({}),
+    params: z.object({ char: DesktopPetCharacterSchema.optional(), includeAtlas: z.boolean().optional() }).default({}),
     result: z.object({
       ok: z.boolean(),
       char: z.string().optional(),
       uris: z.record(z.string(), z.string()).optional(),
       poses: z.record(z.string(), z.string()).optional(),
+      atlas: z.string().optional(),
+      preview: z.string().optional(),
     }),
+  },
+  'pet.importCustom': {
+    params: z.object({
+      fileName: z.string().min(1).max(200),
+      dataBase64: z.string().min(8).max(16_000_000),
+      id: z.string().max(40).optional(),
+      name: z.string().max(64).optional(),
+      zhName: z.string().max(64).optional(),
+      physics: z.enum(['chibi', 'anime', 'realistic', 'rigid']).optional(),
+      blendMode: z.enum(['crisp', 'crossfade']).optional(),
+    }),
+    result: z.object({
+      ok: z.boolean(),
+      characterId: z.string().optional(),
+      manifest: z.unknown().optional(),
+      chromakeyApplied: z.boolean().optional(),
+      error: z.string().optional(),
+    }),
+  },
+  'pet.deleteCustom': {
+    params: z.object({ id: z.string().min(1).max(48) }),
+    result: z.object({ ok: z.boolean(), removed: z.string().optional(), error: z.string().optional() }),
   },
   'pet.event': {
     params: z.object({

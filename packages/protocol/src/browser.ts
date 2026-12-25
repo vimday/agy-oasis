@@ -13,4 +13,5 @@ export type * from './telemetry.js';
 export type * from './market.js';
 export type * from './diagnostics.js';
 export type * from './packs.js';
+export type * from './custom-pet.js';
 export type * from './rpc.js';

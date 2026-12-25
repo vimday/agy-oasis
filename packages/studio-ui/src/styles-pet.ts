@@ -107,5 +107,18 @@ export const PET_DYNAMIC_STYLES = `
 @keyframes oasis-pet-halo{0%{opacity:.9;transform:scale(.76)}100%{opacity:0;transform:scale(1.24)}}
 @keyframes oasis-joi-pulse{0%,100%{opacity:.35}50%{opacity:.85}}
 @keyframes oasis-joi-rain{0%{background-position:0 0}100%{background-position:-14px 48px}}
+.oasis-pet-sheet{position:absolute;inset:0;width:100%;height:100%;background-repeat:no-repeat;pointer-events:none;image-rendering:auto;z-index:2}
+.oasis-pet-sheet[data-blend="crisp"]{image-rendering:-webkit-optimize-contrast}
+.oasis-pet-choice{position:relative}
+.oasis-pet-custom-badge{position:absolute;top:5px;right:6px;padding:1px 5px;border-radius:999px;font:600 9px/1.3 var(--oasis-mono);color:var(--oasis-fg3);background:color-mix(in srgb,var(--oasis-s2) 86%,transparent);border:1px solid var(--oasis-b1)}
+.oasis-pet-custom-del{position:absolute;top:4px;left:5px;width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--oasis-b1);background:var(--oasis-s1);color:var(--oasis-fg3);font:600 11px/1 var(--oasis-font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;opacity:.75;transition:opacity 120ms,color 120ms,border-color 120ms}
+.oasis-pet-custom-del:hover{opacity:1;color:#ef4444;border-color:#ef444466}
+.oasis-pet-import{margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed var(--oasis-b2);background:color-mix(in srgb,var(--oasis-s1) 70%,transparent);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;transition:border-color 140ms,background-color 140ms}
+.oasis-pet-import[data-drag="1"]{border-color:var(--oasis-accent);background:color-mix(in srgb,var(--oasis-accent) 10%,var(--oasis-s1))}
+.oasis-pet-import-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.oasis-pet-import-copy strong{font:600 11.5px/1.3 var(--oasis-font);color:var(--oasis-fg)}
+.oasis-pet-import-copy span{font:400 10.5px/1.35 var(--oasis-font);color:var(--oasis-fg3)}
+.oasis-pet-import-msg{width:100%;font:500 10.5px/1.35 var(--oasis-font);color:var(--oasis-fg2)}
+.oasis-pet-import-msg[data-err="1"]{color:#ef4444}
 @media(prefers-reduced-motion:reduce){.oasis-pet-specimen *{animation:none!important;transition:none!important}}
 `;

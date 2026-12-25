@@ -43,6 +43,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
       enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
       x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
       showSpeechBubble: true, clickSound: true, showMarketTicker: false, marketPriceOnly: false,
+      autonomousRoam: true, smartPresence: false,
     },
     desktopPetAvailable: typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent),
     prismpetDefaultDir: null,
@@ -231,6 +232,8 @@ export function createHttpStudioTransport(): StudioTransport {
     applyUpdate: (opts) => postApi('/api/update/apply', opts ?? {}),
     relaunch: () => postApi('/api/relaunch', {}),
     sendPetEvent: (payload) => postApi('/api/pet/event', payload),
+    importCustomPet: (payload) => postApi('/api/pet/custom/import', payload),
+    deleteCustomPet: (id) => deleteApi(`/api/pet/custom/${encodeURIComponent(id)}`),
     callRpc: <T = unknown>(method: string, params: Record<string, unknown> = {}) =>
       postApi<{ ok: boolean; data?: T; error?: { message?: string } }>('/api/rpc', { method, params }),
     openFullOasis: (section?: string) =>

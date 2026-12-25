@@ -13,6 +13,7 @@ import type { LocalHtmlPreviewJail } from './local-html-jail.js';
 import type { MarketBridge } from './market-bridge.js';
 import type { OasisToolExecutor } from './mcp-tools.js';
 import { isDesktopPetCharacterId, loadDesktopPetArtUris, loadDesktopPetCharPoseUris } from './pet-assets.js';
+import { handleCustomPetRoutes } from './pet-custom-routes.js';
 import { syncPowerProxy } from './rpc/accounts-proxy-sync-rpc.js';
 import {
   parseProxyBodyInput,
@@ -137,6 +138,8 @@ export async function handleAuthenticatedRoute(
     sendJson(res, 200, ctx.buildSnapshot());
     return;
   }
+
+  if (await handleCustomPetRoutes(req, res, url, ctx)) return;
 
   if (req.method === 'GET' && url.pathname === '/api/pet-art') {
     const charParam = (url.searchParams.get('char') ?? '').trim().toLowerCase();

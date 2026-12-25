@@ -1,12 +1,17 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DesktopPetCharacter, OasisPaths } from '@agy-oasis/protocol';
+import {
+  CUSTOM_PET_MAX_ATLAS_BYTES, CUSTOM_PET_MAX_MANIFEST_BYTES, DESKTOP_PET_CHARACTERS,
+  OasisPetManifestSchema, isBuiltinDesktopPetCharacter, isValidCustomPetSlug,
+  type BuiltinDesktopPetCharacter, type CustomDesktopPetSummary, type OasisPaths, type OasisPetManifest, type OasisPetQuips,
+} from '@agy-oasis/protocol';
+import { listCustomPetManifests, resolveConfinedPath } from '@agy-oasis/store';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
 const MAX_FILE_CACHE_ENTRIES = 192;
 const SNAPSHOT_ASSET_TTL_MS = 2_000;
-const CHARACTERS: readonly DesktopPetCharacter[] = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'];
+const CHARACTERS: readonly BuiltinDesktopPetCharacter[] = DESKTOP_PET_CHARACTERS;
 const POSE_NAME_RE = /^[a-z][a-z0-9_]{1,19}$/;
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
@@ -69,10 +74,10 @@ function detectImageFormat(buf: Buffer): { ext: 'webp' | 'png'; mime: 'image/web
   return null;
 }
 
-function readCachedImage(filePath: string): PetArtEntry | null {
+function readCachedImage(filePath: string, maxBytes = MAX_PET_ART_BYTES): PetArtEntry | null {
   try {
     const st = lstatSync(filePath);
-    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_PET_ART_BYTES) {
+    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > maxBytes) {
       fileCache.delete(filePath);
       return null;
     }
@@ -101,43 +106,46 @@ function readCachedImage(filePath: string): PetArtEntry | null {
   }
 }
 
-function readFirstImage(dir: string, stem: string): PetArtEntry | null {
-  return readCachedImage(join(dir, `${stem}.webp`)) ?? readCachedImage(join(dir, `${stem}.png`));
+function readFirstImage(dir: string, stem: string, maxBytes = MAX_PET_ART_BYTES): PetArtEntry | null {
+  return readCachedImage(join(dir, `${stem}.webp`), maxBytes) ?? readCachedImage(join(dir, `${stem}.png`), maxBytes);
 }
 
-export function isDesktopPetCharacterId(id: string): id is DesktopPetCharacter {
-  return (CHARACTERS as readonly string[]).includes(id);
+export function isDesktopPetCharacterId(id: string): id is BuiltinDesktopPetCharacter {
+  return isBuiltinDesktopPetCharacter(id);
 }
 
 export function isDesktopPetPoseName(pose: string): boolean {
   return POSE_NAME_RE.test(pose);
 }
 
-function defaultPoseFor(id: DesktopPetCharacter): string {
+function defaultPoseFor(id: BuiltinDesktopPetCharacter): string {
   return id === 'joi' ? 'coat' : 'idle';
 }
 
 export function loadDesktopPetArtAsset(
-  id: DesktopPetCharacter,
+  id: BuiltinDesktopPetCharacter,
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
   pose?: string,
 ): PetArtEntry | null {
   const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
+  const cap = safePose === 'atlas' ? CUSTOM_PET_MAX_ATLAS_BYTES : MAX_PET_ART_BYTES;
   const defPose = defaultPoseFor(id);
   const rawUserDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
   const userDir = rawUserDir && existsSync(rawUserDir) ? rawUserDir : '';
   if (userDir) {
     if (safePose) {
-      const customPose = readFirstImage(join(userDir, id), safePose);
+      const customPose = readFirstImage(join(userDir, id), safePose, cap);
       if (customPose) return customPose;
     }
-    const customFlat = readFirstImage(userDir, id);
-    if (customFlat) return customFlat;
+    if (!safePose) {
+      const customFlat = readFirstImage(userDir, id);
+      if (customFlat) return customFlat;
+    }
   }
   const bundledDir = resolveAssetsDir(baseDir);
   if (bundledDir && safePose) {
-    const poseAsset = readFirstImage(join(bundledDir, id), safePose);
+    const poseAsset = readFirstImage(join(bundledDir, id), safePose, cap);
     if (poseAsset) return poseAsset;
   }
   if (userDir) {
@@ -148,13 +156,13 @@ export function loadDesktopPetArtAsset(
   return readFirstImage(join(bundledDir, id), defPose) ?? readFirstImage(bundledDir, id);
 }
 
-function listAvailablePoses(id: DesktopPetCharacter, baseDir: string, paths?: Pick<OasisPaths, 'oasisHome'>): string[] {
+function listAvailablePoses(id: BuiltinDesktopPetCharacter, baseDir: string, paths?: Pick<OasisPaths, 'oasisHome'>): string[] {
   const names = new Set<string>();
   const scan = (dir: string) => {
     try {
       for (const file of readdirSync(dir)) {
         const m = /^([a-z][a-z0-9_]{1,19})\.(?:webp|png)$/.exec(file);
-        if (m) names.add(m[1]!);
+        if (m && m[1] !== 'atlas') names.add(m[1]!);
       }
     } catch {}
   };
@@ -165,26 +173,8 @@ function listAvailablePoses(id: DesktopPetCharacter, baseDir: string, paths?: Pi
   return [...names].sort();
 }
 
-/**
- * Loads default pose URIs (`data:image/webp|png;base64,...`) for all 6 companions.
- */
-export function loadDesktopPetArtUris(
-  baseDir: string,
-  paths?: Pick<OasisPaths, 'oasisHome'>,
-): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const id of CHARACTERS) {
-    const asset = loadDesktopPetArtAsset(id, baseDir, paths);
-    if (asset) out[id] = asset.dataUri;
-  }
-  return out;
-}
-
-/**
- * Loads all pose data URIs for a single character (used by `/api/pet-art?char=<id>` and CDP Stage).
- */
 export function loadDesktopPetCharPoseUris(
-  id: DesktopPetCharacter,
+  id: BuiltinDesktopPetCharacter,
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
 ): Readonly<Record<string, string>> {
@@ -241,13 +231,105 @@ export function loadDesktopPetArtUrls(
   return getSnapshotAssetBundle(baseDir, paths).urls;
 }
 
-/**
- * Returns compact pose manifest (`{ [char]: { [pose]: "<hash>.w|p" } }`, <800 B total)
- * so SSE snapshots advertise every dynamic pose with zero binary payload bloat.
- */
+export function loadDesktopPetArtUris(
+  baseDir: string,
+  paths?: Pick<OasisPaths, 'oasisHome'>,
+): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const id of CHARACTERS) {
+    const asset = loadDesktopPetArtAsset(id, baseDir, paths);
+    if (asset) out[id] = asset.dataUri;
+  }
+  return out;
+}
+
 export function loadDesktopPetPoseManifest(
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
 ): Readonly<Record<string, Readonly<Record<string, string>>>> {
   return getSnapshotAssetBundle(baseDir, paths).manifest;
+}
+
+export function loadBuiltinPetAtlases(
+  baseDir: string,
+  paths?: Pick<OasisPaths, 'oasisHome'>,
+): Readonly<Record<string, { atlasUrl: string; manifest: OasisPetManifest }>> {
+  const out: Record<string, { atlasUrl: string; manifest: OasisPetManifest }> = {};
+  const bundledDir = resolveAssetsDir(baseDir);
+  for (const id of CHARACTERS) {
+    const dirs = [paths?.oasisHome ? join(paths.oasisHome, 'pet-art', id) : '', bundledDir ? join(bundledDir, id) : ''].filter(Boolean);
+    for (const dir of dirs) {
+      const mPath = join(dir, 'oasis-pet.json');
+      if (!existsSync(mPath)) continue;
+      try {
+        const st = lstatSync(mPath);
+        if (!st.isFile() || st.isSymbolicLink() || st.size > CUSTOM_PET_MAX_MANIFEST_BYTES) continue;
+        const parsed = OasisPetManifestSchema.safeParse(JSON.parse(readFileSync(mPath, 'utf8')));
+        if (!parsed.success) continue;
+        const img = readCachedImage(join(dir, parsed.data.atlas), CUSTOM_PET_MAX_ATLAS_BYTES);
+        if (!img) continue;
+        out[id] = { atlasUrl: `/pet-art/${id}/atlas.${img.ext}?v=${img.hash}`, manifest: parsed.data };
+        break;
+      } catch { /* ignore invalid atlas */ }
+    }
+  }
+  return out;
+}
+
+export function loadCustomDesktopPetFile(
+  slug: string,
+  kind: 'atlas' | 'preview',
+  paths?: Pick<OasisPaths, 'oasisHome'>,
+): PetArtEntry | null {
+  if (!paths?.oasisHome || !isValidCustomPetSlug(slug)) return null;
+  const root = join(paths.oasisHome, 'pet-art');
+  try {
+    const dir = resolveConfinedPath(root, slug, { mustExist: true, allowSymlink: false });
+    if (kind === 'preview') {
+      const prev = readFirstImage(dir, 'preview', MAX_PET_ART_BYTES);
+      if (prev) return prev;
+    }
+    return readFirstImage(dir, 'atlas', CUSTOM_PET_MAX_ATLAS_BYTES);
+  } catch {
+    return null;
+  }
+}
+
+export function loadCustomDesktopPetSummaries(paths?: Pick<OasisPaths, 'oasisHome'>): CustomDesktopPetSummary[] {
+  if (!paths?.oasisHome) return [];
+  const root = join(paths.oasisHome, 'pet-art');
+  const manifests = listCustomPetManifests(root);
+  const out: CustomDesktopPetSummary[] = [];
+  for (const m of manifests) {
+    const atlas = loadCustomDesktopPetFile(m.id, 'atlas', paths);
+    if (!atlas) continue;
+    const preview = loadCustomDesktopPetFile(m.id, 'preview', paths) ?? atlas;
+    out.push({
+      id: m.id,
+      characterId: `custom:${m.id}`,
+      name: m.name,
+      ...(m.zhName ? { zhName: m.zhName } : {}),
+      ...(m.description ? { description: m.description } : {}),
+      sourceFormat: m.sourceFormat,
+      cols: m.cols,
+      rows: m.rows,
+      frameWidth: m.frameWidth,
+      frameHeight: m.frameHeight,
+      blendMode: m.blendMode,
+      physics: m.physics,
+      atlasUrl: `/pet-art/custom/${m.id}/atlas.${atlas.ext}?v=${atlas.hash}`,
+      previewUrl: `/pet-art/custom/${m.id}/preview.${preview.ext}?v=${preview.hash}`,
+      states: m.states,
+    });
+  }
+  return out;
+}
+
+export function loadCustomPetQuips(slug: string, paths?: Pick<OasisPaths, 'oasisHome'>): OasisPetQuips | undefined {
+  if (!paths?.oasisHome || !isValidCustomPetSlug(slug)) return undefined;
+  try {
+    const dir = resolveConfinedPath(join(paths.oasisHome, 'pet-art'), slug, { mustExist: true, allowSymlink: false });
+    const parsed = OasisPetManifestSchema.safeParse(JSON.parse(readFileSync(join(dir, 'oasis-pet.json'), 'utf8')));
+    return parsed.success ? parsed.data.quips : undefined;
+  } catch { return undefined; }
 }

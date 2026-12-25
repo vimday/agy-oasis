@@ -330,5 +330,7 @@ export const ES_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'Sonido al tocar',
   'oasis.pet.marketTicker': 'Ticker de mercado',
   'oasis.pet.marketPriceOnly': 'Solo precio',
+  'oasis.pet.autonomousRoam': 'Paseo autónomo',
+  'oasis.pet.smartPresence': 'Presencia inteligente',
   'oasis.pet.macOnlyHint': 'La ventana flotante requiere macOS; el escenario funciona en todas las plataformas.',
 });

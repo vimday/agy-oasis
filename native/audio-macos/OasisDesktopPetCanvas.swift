@@ -44,6 +44,7 @@ final class PetCanvasView: NSView {
     private let backFXLayer = CALayer()
     private let frontFXLayer = CALayer()
     private let fallbackSpriteLayer = CALayer()
+    private let satelliteLayer = PetSatelliteLayer()
     private let pillLayer = PetPillLayer()
     private var metalRenderer: PetMetalRenderer?
     private var metalInitAttempted = false
@@ -61,6 +62,7 @@ final class PetCanvasView: NSView {
     private var didDrag = false
     private var mouseDownOnPill = false
     private var mouseDownPillRect: CGRect? = nil
+    private var mouseDownSatellite: DesktopPetSatellite? = nil
     private var dragStartScreen = CGPoint.zero
     private var panelStartOrigin = CGPoint.zero
 
@@ -82,6 +84,7 @@ final class PetCanvasView: NSView {
         backFXLayer.zPosition = 0
         fallbackSpriteLayer.zPosition = 1
         frontFXLayer.zPosition = 2
+        satelliteLayer.zPosition = 2.5
         pillLayer.zPosition = 3
 
         for l in [backFXLayer, fallbackSpriteLayer, frontFXLayer] {
@@ -89,6 +92,7 @@ final class PetCanvasView: NSView {
             l.isOpaque = false
             root.addSublayer(l)
         }
+        root.addSublayer(satelliteLayer)
         root.addSublayer(pillLayer)
 
         hoverZone.delegateView = self
@@ -119,6 +123,7 @@ final class PetCanvasView: NSView {
         backFXLayer.frame = bounds
         fallbackSpriteLayer.frame = bounds
         frontFXLayer.frame = bounds
+        satelliteLayer.frame = bounds
         CATransaction.commit()
         metalRenderer?.updateGeometry(bounds: bounds, scale: scale)
     }
@@ -147,7 +152,7 @@ final class PetCanvasView: NSView {
 
     func releaseSurface() {
         isDragging = false; didDrag = false
-        mouseDownOnPill = false; mouseDownPillRect = nil
+        mouseDownOnPill = false; mouseDownPillRect = nil; mouseDownSatellite = nil
         backCtx = nil; frontCtx = nil; fallbackCtx = nil
         cachedBackKey = ""
         bitmapPxW = 0; bitmapPxH = 0
@@ -157,6 +162,7 @@ final class PetCanvasView: NSView {
         frontFXLayer.contents = nil
         fallbackSpriteLayer.contents = nil
         CATransaction.commit()
+        satelliteLayer.resetImmediately()
         pillLayer.resetImmediately()
         metalRenderer?.releaseAll()
         hoverZone.frame = metrics.proximityRect
@@ -168,7 +174,10 @@ final class PetCanvasView: NSView {
         let local = convert(windowPoint, from: nil)
         let r = metrics.characterRect
         guard r.width > 0, r.height > 0 else { return }
+        let sat = satelliteLayer.hitTestSatellite(at: local)
+        controller?.handleSatelliteHovered(sat)
         let directHover = metrics.characterHitRect.contains(local)
+            || sat != nil
             || (pillLayer.hitRect?.contains(local) ?? false)
         let dxOut = max(r.minX - local.x, 0, local.x - r.maxX)
         let dyOut = max(r.minY - local.y, 0, local.y - r.maxY)
@@ -182,6 +191,7 @@ final class PetCanvasView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
+        if satelliteLayer.hitTestSatellite(at: local) != nil { return self }
         if metrics.characterHitRect.contains(local) { return self }
         if let pillRect = pillLayer.hitRect, pillRect.contains(local) { return self }
         return nil
@@ -194,6 +204,13 @@ final class PetCanvasView: NSView {
         }
         guard let win = window else { return }
         let local = convert(event.locationInWindow, from: nil)
+        if let sat = satelliteLayer.hitTestSatellite(at: local) {
+            mouseDownSatellite = sat
+            mouseDownOnPill = false; mouseDownPillRect = nil
+            isDragging = false; didDrag = false
+            return
+        }
+        mouseDownSatellite = nil
         if let pillRect = pillLayer.hitRect, pillRect.contains(local) {
             mouseDownOnPill = true
             mouseDownPillRect = pillRect
@@ -229,6 +246,7 @@ final class PetCanvasView: NSView {
         didDrag = false
         mouseDownOnPill = false
         mouseDownPillRect = nil
+        mouseDownSatellite = nil
     }
 
     override func cancelOperation(_ sender: Any?) {
@@ -239,6 +257,14 @@ final class PetCanvasView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let sat = mouseDownSatellite {
+            mouseDownSatellite = nil
+            let local = convert(event.locationInWindow, from: nil)
+            if satelliteLayer.hitTestSatellite(at: local)?.id == sat.id {
+                controller?.handleSatelliteClick(sat)
+            }
+            return
+        }
         if mouseDownOnPill {
             let hitTarget = (pillLayer.hitRect ?? mouseDownPillRect)?.insetBy(dx: -4, dy: -4)
             mouseDownOnPill = false
@@ -410,6 +436,13 @@ final class PetCanvasView: NSView {
                 }
             }
 
+            satelliteLayer.sync(
+                satellites: snap.state.satellites,
+                metrics: metrics,
+                viewBounds: bounds,
+                isDark: isDark,
+                hoveredId: snap.hoveredSatellite?.id
+            )
             let pillSpec = resolvePillContent(snap: snap, isDark: isDark)
             pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark)
             syncHoverZoneFrame()
@@ -420,48 +453,52 @@ final class PetCanvasView: NSView {
         guard let mr = ensureMetalRendererIfAvailable(), mr.isReady else { return false }
         let ch = snap.state.character
         let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
-        guard let baseImg = PetArtCache.image(for: ch, pose: activePose) else { return false }
-
-        mr.updateGeometry(bounds: bounds, scale: scale)
+        let slice = snap.atlasSlice
 
         let primaryImg: CGImage
         let primaryKey: String
         var secondaryImg: CGImage? = nil
         var secondaryKey: String? = nil
         var blendT: Float = 0.0
-
-        let defPose = DesktopPetState.defaultPose(for: ch)
-        let isMorphing = snap.morphProgress < 0.999
-        if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
-           let prevImg = PetArtCache.image(for: ch, pose: prevPose) {
-            primaryImg = prevImg
-            primaryKey = "\(ch)/\(prevPose)"
-            secondaryImg = baseImg
-            secondaryKey = "\(ch)/\(activePose)"
-            blendT = Float(snap.morphProgress)
-        } else {
-            primaryImg = baseImg
-            primaryKey = "\(ch)/\(activePose)"
-            if snap.lifePose.talkBlend > 0.005, activePose == defPose,
-               let talkImg = PetArtCache.image(for: ch, pose: "talk", allowFallback: false) {
-                secondaryImg = talkImg
-                secondaryKey = "\(ch)/talk"
-                blendT = snap.lifePose.talkBlend
-            }
-        }
-
-        // 3rd texture slot: pixel-locked natural blink / head-pet squint (NEVER falls back to idle!)
         var blinkImg: CGImage? = nil
         var blinkKey: String? = nil
         var blinkBlend: Float = 0.0
-        if !isMorphing && activePose == defPose && snap.lifePose.blinkBlend > 0.004
-            && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi") {
-            if let bi = PetArtCache.image(for: ch, pose: "blink", allowFallback: false) {
-                blinkImg = bi
-                blinkKey = "\(ch)/blink"
-                blinkBlend = snap.lifePose.blinkBlend
+
+        if let slice {
+            primaryImg = slice.image
+            primaryKey = slice.bundleKey
+        } else {
+            guard let baseImg = PetArtCache.image(for: ch, pose: activePose) else { return false }
+            let defPose = DesktopPetState.defaultPose(for: ch)
+            let isMorphing = snap.morphProgress < 0.999
+            if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
+               let prevImg = PetArtCache.image(for: ch, pose: prevPose) {
+                primaryImg = prevImg
+                primaryKey = "\(ch)/\(prevPose)"
+                secondaryImg = baseImg
+                secondaryKey = "\(ch)/\(activePose)"
+                blendT = Float(snap.morphProgress)
+            } else {
+                primaryImg = baseImg
+                primaryKey = "\(ch)/\(activePose)"
+                if snap.lifePose.talkBlend > 0.005, activePose == defPose,
+                   let talkImg = PetArtCache.image(for: ch, pose: "talk", allowFallback: false) {
+                    secondaryImg = talkImg
+                    secondaryKey = "\(ch)/talk"
+                    blendT = snap.lifePose.talkBlend
+                }
+            }
+            if !isMorphing && activePose == defPose && snap.lifePose.blinkBlend > 0.004
+                && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi") {
+                if let bi = PetArtCache.image(for: ch, pose: "blink", allowFallback: false) {
+                    blinkImg = bi
+                    blinkKey = "\(ch)/blink"
+                    blinkBlend = snap.lifePose.blinkBlend
+                }
             }
         }
+
+        mr.updateGeometry(bounds: bounds, scale: scale)
 
         let fx = PetFXRenderer.motionOffset(snap: snap)
         let lp = snap.lifePose
@@ -564,12 +601,26 @@ final class PetCanvasView: NSView {
             shadowScale: safe(min(phys.shadowScale, lp.shadowScale), 0.55, 1.35, fallback: 1.0),
             shadowAlpha: safe((isDark ? 0.34 : 0.16) * phys.shadowAlphaScale, 0.0, 0.55, fallback: 0.2),
             showShadow: true,
-            isDark: isDark
+            isDark: isDark,
+            atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
+            nextAtlasRect: slice?.nextFrameRect ?? SIMD4<Float>(0, 0, 1, 1),
+            atlasFrameBlend: slice?.frameBlend ?? 0.0,
+            flipX: slice?.flipX ?? false,
+            isAtlas: slice != nil,
+            physicsModeOverride: slice?.physicsMode
         )
         return mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
     }
 
     private func resolvePillContent(snap: PetRenderSnapshot, isDark: Bool) -> PetPillContent? {
+        if let sat = snap.hoveredSatellite {
+            return PetPillContent(
+                kind: .telemetry,
+                text: PetSatelliteLayer.summaryText(hovered: sat, all: snap.state.satellites, isChinese: snap.state.isChinese),
+                marketText: nil,
+                leadDir: "flat"
+            )
+        }
         if let quip = snap.activeQuip, !quip.isEmpty, snap.state.showSpeechBubble {
             return PetPillContent(kind: .speech, text: quip, marketText: nil, leadDir: "flat")
         }

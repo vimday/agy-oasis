@@ -331,5 +331,7 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'เสียงคลิก',
   'oasis.pet.marketTicker': 'แถบราคา',
   'oasis.pet.marketPriceOnly': 'เฉพาะราคา',
+  'oasis.pet.autonomousRoam': 'เดินเล่นอัตโนมัติ',
+  'oasis.pet.smartPresence': 'ซ่อนอัจฉริยะ',
   'oasis.pet.macOnlyHint': 'หน้าต่างลอยรองรับเฉพาะ macOS ส่วนเวทีแชตใช้งานได้ทุกแพลตฟอร์ม',
 });

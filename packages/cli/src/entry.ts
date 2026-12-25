@@ -41,7 +41,8 @@ export async function runCli(
     const option = token.split('=', 1)[0];
     if (
       option === '--days' || option === '--source' || option === '--by' ||
-      option === '--channel' || option === '--size' || option === '--style' || option === '--anchor'
+      option === '--channel' || option === '--size' || option === '--style' || option === '--anchor' ||
+      option === '--id' || option === '--name' || option === '--physics' || option === '--blend'
     ) {
       if (values.has(option)) duplicate = option;
       flags.add(option);
@@ -90,7 +91,7 @@ export async function runCli(
   }
   const maxArgs = cmd === 'pet' ? (rest[0] === 'say' ? 32 : 2) : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
   if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
-  if (command.choices && rest.length && !command.choices.includes(rest[0])) {
+  if (command.choices && rest.length && !command.choices.includes(rest[0]) && !(cmd === 'pet' && rest[0]!.startsWith('custom:'))) {
     return invalid(`Invalid ${cmd} option: ${rest[0]}`);
   }
   if (duplicate) return invalid(`Pass ${duplicate} only once.`);

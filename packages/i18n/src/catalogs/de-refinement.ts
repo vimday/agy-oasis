@@ -330,5 +330,7 @@ export const DE_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.pet.clickSound': 'Klick-Ton',
   'oasis.pet.marketTicker': 'Marktticker',
   'oasis.pet.marketPriceOnly': 'Nur Preis',
+  'oasis.pet.autonomousRoam': 'Freies Umhergehen',
+  'oasis.pet.smartPresence': 'Smarte Präsenz',
   'oasis.pet.macOnlyHint': 'Schwebendes Desktop-Fenster erfordert macOS; Eingabebühne überall verfügbar.',
 });

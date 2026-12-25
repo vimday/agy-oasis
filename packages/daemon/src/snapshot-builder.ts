@@ -10,7 +10,9 @@ import { listCustomCssThemeIds } from '@agy-oasis/theme-engine/node.js';
 import type { AcousticVoice, DesktopPetBondState, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import type { HookReceiver } from './hook-receiver.js';
-import { loadDesktopPetArtUrls, loadDesktopPetPoseManifest } from './pet-assets.js';
+import {
+  loadBuiltinPetAtlases, loadCustomDesktopPetSummaries, loadDesktopPetArtUrls, loadDesktopPetPoseManifest,
+} from './pet-assets.js';
 import { listStudioRules } from './rpc/rules-helper.js';
 import {
   buildDaemonHealth, buildSnapshotPacks, buildSnapshotProxy, buildSnapshotQuota,
@@ -153,6 +155,8 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     activeOrbState: mapOrbState(primaryMode),
     desktopPetArt: loadDesktopPetArtUrls(deps.baseDir, deps.paths),
     desktopPetPoses: loadDesktopPetPoseManifest(deps.baseDir, deps.paths),
+    desktopPetAtlases: loadBuiltinPetAtlases(deps.baseDir, deps.paths),
+    desktopPetCustom: loadCustomDesktopPetSummaries(deps.paths),
     ...(petBond ? { desktopPetBond: petBond } : {}),
     prismpetDefaultDir: null,
     sessions,
