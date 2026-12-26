@@ -48,7 +48,8 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
   }
   if (id === 'whale') {
     if (variant === 'chibi') {
-      const foot = below(437, 565), r = split(282, 309);
+      const tailExcl = 1 - smooth(355, 425, x) * smooth(336, 420, y) * (1 - smooth(505, 575, y));
+      const foot = below(437, 565) * tailExcl, r = split(284, 308);
       return [
         top(252, 348) * right(147, 234) * cap(307, 258, 181),
         top(45, 100) * cap(296, 71, 66), 0,
@@ -58,10 +59,11 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
         foot * (1 - r), foot * r, 0, 0, below(237, 312) * top(411, 515),
       ];
     }
-    const thigh = below(321, 441) * right(0, 215) * left(386, 627);
+    const tailCut = 1 - 0.65 * smooth(336, 405, x) * (1 - smooth(405, 455, y));
+    const thigh = below(321, 441) * right(0, 215) * left(345, 440) * tailCut;
     const knee = below(398, 492);
-    const channel = 276 + 8 * below(432, 520);
-    const half = 29 - 17 * below(464, 552);
+    const channel = 268 + 8 * below(432, 520);
+    const half = 24 - 14 * below(464, 552);
     const r = thigh * split(channel - half, channel + half), l = thigh - r;
     return [
       top(147, 247) * right(175, 237) * cap(270, 155, 156), top(32, 71) * cap(266, 49, 38), 0,
@@ -88,12 +90,13 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
     if (pointing) sleeveL = below(66, 109) * top(161, 232) * right(293, 372) * left(422, 518) * cap(309, 188, 147);
     if (clasped) sleeveL = below(146, 244) * top(289, 364) * cap(319, 240, 112);
     const sleeveR = clasped ? 0 : sleeve * right(rain ? 299 : 284, rain ? 403 : 389) * left(442, 581);
+    const headX = rain ? 350 : variant === 'sync' ? 332 : pointing ? 310 : clasped ? 319 : 323;
     const hem = (clasped ? below(271, 361) : below(193, 298)) * (clasped || variant === 'sync' ? top(436, 554) : top(352, 448));
     return armWeights([
-      top(93, 169) * cap(323, 104, 110) * (pointing ? left(333, 386) : 1),
-      below(94, 141) * top(182, 256) * cap(323, 161, 110), 0, sleeveL, sleeveR,
-      hem * left(336, 390) * (draped ? right(268, 311) : 1) * cap(337, 253, 151),
-      0, 0, 0, 0, shoulder * left(291, 337), shoulder * right(310, 366),
+      top(93, 169) * cap(headX, 104, 110) * (pointing ? left(333, 386) : 1),
+      below(94, 141) * top(182, 256) * cap(headX, 161, 110), 0, sleeveL, sleeveR,
+      hem * cap(headX, 253, 165),
+      0, 0, 0, 0, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
     ], x, y, variant);
   }
   // Vertical hinges are continuous with the center display. Each outer
@@ -128,7 +131,8 @@ export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: 
       vertices.set([x, y, ...weightAt(id, x, y, variant)], i * STRIDE);
       if (row === grid || col === grid) continue;
       // The transparent strip between the whale's shoes has no surface.
-      if (id === 'whale' && !variant && y >= 504 && x >= 272 && x < 296) continue;
+      if (id === 'whale' && !variant && y >= 488 && x >= 260 && x < 284) continue;
+      if (id === 'whale' && variant === 'chibi' && y >= 492 && x >= 288 && x < 304) continue;
       const b = i + width;
       indices.set([i, i + 1, b, i + 1, b + 1, b], next);
       next += 6;
@@ -189,10 +193,11 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     rotation(0, 301, 304, limit(j.tilt * 0.25, 2), 0, nod * 0.20);
     rotation(4, 524, 304, limit(j.claw * 0.40, 6));
   } else if (id === 'joi') {
+    const headX = variant === 'rain' ? 350 : variant === 'sync' ? 332 : variant === 'billboard' ? 310 : variant === 'noir' ? 319 : 323;
     const settle = motion.landing * 3.5;
     const roll = (j.tilt - 6 * j.stride) * 0.55 + j.breath - 1.45 * balance;
-    rotation(0, 323, 104, limit(roll, 4), motion.x * 3.4 - 2.3 * balance, nod * 0.1 - 2.9 * motion.look - balance * balance + settle);
-    rotation(1, 323, 175, 1.3 * balance, -2.6 * balance, -2.5 * balance * balance + settle);
+    rotation(0, headX, 104, limit(roll, 4), motion.x * 3.4 - 2.3 * balance, nod * 0.1 - 2.9 * motion.look - balance * balance + settle);
+    rotation(1, headX, 175, 1.3 * balance, -2.6 * balance, -2.5 * balance * balance + settle);
   } else {
     rotation(0, 320, 572, limit(j.tilt * 0.29 + (j.slabR + j.slabL) * 0.10, 2.6), 0, nod * 0.19);
     const hinge = (slot: number, x: number, angle: number) => {

@@ -350,7 +350,7 @@ final class PetLocalClip {
         guard snap.state.character == "joi", snap.poseKey == "hologram", canvas.controller?.isJoiPortrait == true,
               !snap.isWalking, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             if checkedPortrait {
-                let fade = snap.state.style == "auto" && snap.effectiveMood != "error"
+                let fade = snap.effectiveMood != "error"
                     && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
                 closingPortrait?.close(animated: false)
                 closingPortrait = fade ? portrait : nil

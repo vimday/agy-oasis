@@ -3,7 +3,23 @@ import type { StageWalk } from './pet-stage-walk.js';
 
 export function greetingArt(id: string, pose: string, art?: Record<string, string>) {
   if (id === 'whale' && pose === 'chibi') return art?.greet_chibi;
+  if (id === 'joi' && pose !== 'coat' && art?.['greet_' + pose]) return art['greet_' + pose];
   if (pose === (id === 'joi' ? 'coat' : 'idle')) return art?.greet;
+}
+
+export function poseWalkArt(id: string, pose: string, art?: Record<string, string>) {
+  if (id === 'whale' && pose !== 'idle') return pose === 'chibi' ? art?.walk_chibi : undefined;
+  if (id === 'joi' && pose !== 'coat' && art?.['walk_' + pose]) return art['walk_' + pose];
+  return art?.walk;
+}
+
+export function poseExprArt(id: string, pose: string, kind: 'blink' | 'talk', art?: Record<string, string>) {
+  if (pose === (id === 'joi' ? 'coat' : 'idle')) return art?.[kind];
+  return art?.[kind + '_' + pose];
+}
+
+export function joiSleepBlink(sleepPose: string, hasOrigCoat: boolean, art?: Record<string, string>) {
+  return sleepPose === 'coat' ? (hasOrigCoat ? art?.blink : undefined) : art?.['blink_' + sleepPose];
 }
 
 // Only the selected look can answer. Keep the same sequence object across

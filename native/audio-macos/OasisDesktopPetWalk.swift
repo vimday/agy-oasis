@@ -6,8 +6,15 @@ extension PetWalkClip {
     // the first weight transfer and the return to the painted idle stance.
     func dragLoop(_ character: String) -> Range<Int> {
         switch (character, frameCount) {
+        case ("pup", 72): return 14..<38
         case ("pup", 48): return 17..<37
-        case ("rocky", 72): return 33..<55
+        case ("golden", 72): return 22..<44
+        case ("whale", 72): return clipKey.hasPrefix("walk_chibi/") ? 21..<46 : 19..<59
+        case ("rocky", 72): return 23..<46
+        case ("joi", 72):
+            if clipKey.hasPrefix("walk_cyber/") { return 31..<56 }
+            if clipKey.hasPrefix("walk_billboard/") { return 24..<58 }
+            return 14..<54
         case ("joi", 117): return 46..<79
         default: return 0..<frameCount
         }
@@ -90,7 +97,7 @@ struct PetGaitClock {
     static func available(_ character: String) -> Bool {
         switch character {
         case "whale", "tars": return true
-        case "pup", "joi", "rocky": return PetWalkClip.load(character) != nil
+        case "pup", "golden", "joi", "rocky": return PetWalkClip.load(character) != nil
         default: return PetAtlasCache.isCustomCharacter(character)
         }
     }
@@ -105,13 +112,13 @@ struct PetGaitClock {
         if character == "whale" || character == "tars" {
             guard PetArtCache.isBundled(character, pose: pose) else { return false }
         }
-        return start(character)
+        return start(character, pose: pose)
     }
 
-    mutating func start(_ character: String) -> Bool {
+    mutating func start(_ character: String, pose: String = "") -> Bool {
         guard Self.available(character) else { return false }
         repeatWhileGuided = false
-        clip = PetWalkClip.load(character)
+        clip = PetWalkClip.load(character, pose: pose)
         dragTime = nil
         if clip != nil {
             clipTime = 0
@@ -142,7 +149,7 @@ struct PetGaitClock {
 
     static func facesViewer(_ character: String) -> Bool {
         switch character {
-        case "joi", "whale", "pup", "tars": return true
+        case "joi", "whale", "pup", "golden", "tars": return true
         default: return false
         }
     }
@@ -407,12 +414,12 @@ enum PetWalkProfile: String {
         w.feetX = .init((1 - weight) * travel, 0, weight * travel, 0)
         w.feetY = .init(0, -(1 - weight) * lift, 0, -weight * lift)
         w.bodyX.x = 7 * (1 - travel)
-        w.bodyY = .init(0, -6 * (1 - load), 0, small ? 0 : 11 * weight * load)
+        w.bodyY = .init(0, -6 * (1 - load), 0, 0)
         if small {
             let tail = smooth(351, 445, x) * smooth(336, 429, y) * (1 - smooth(500, 580, y))
                 * (1 - smooth(532, 632, x))
-            w.feetX *= 1 - 0.58 * tail
-            w.feetY *= 1 - 0.58 * tail
+            w.feetX *= 1 - 0.94 * tail
+            w.feetY *= 1 - 0.94 * tail
             w.turn(372, 464, trail: -0.105 * tail)
         }
         // Let the knee catch the hem first. Both shoes keep their painted

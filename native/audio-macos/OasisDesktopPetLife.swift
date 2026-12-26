@@ -423,7 +423,8 @@ extension OasisDesktopPetPanel {
         if wantCalmBreathNow(now) || lifeState.isSettling() || choreographer.isReactionActive(now: now)
             || skeletonRig.isSettling() || (tarsSlabRig.isSettling() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             || recentProx || awakeAtlas {
-            return (true, isHovered)
+            // Keep photorealistic Joi at smooth 60-120Hz while awake/settling (still drops to 0.0% idle once settled).
+            return (true, isHovered || state.character == "joi")
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
         return (false, false)

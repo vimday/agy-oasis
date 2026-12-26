@@ -34,8 +34,7 @@ export function petWalkIssue(
   paths: Pick<OasisPaths, 'oasisHome'>,
 ): string | undefined {
   if (kind !== 'stroll' && kind !== 'chase') return;
-  if (id === 'golden') return 'Golden stays seated. Tap a paw to high-five instead.';
-  if (baseDir && (id === 'pup' || id === 'joi' || id === 'rocky') && !loadDesktopPetArtAsset(id, baseDir, paths, 'walk')) {
+  if (baseDir && (id === 'pup' || id === 'golden' || id === 'joi' || id === 'rocky') && !loadDesktopPetArtAsset(id, baseDir, paths, 'walk')) {
     return `Add a walk.png or walk.webp sheet under pet-art/${id}/ to enable walking.`;
   }
   if (kind === 'chase' && id !== 'rocky' && !id.startsWith('custom:')) {

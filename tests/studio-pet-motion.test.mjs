@@ -283,7 +283,7 @@ test('a stationary tap propagates from shoulder through elbow to wrist, with no 
   assert.ok(m.handAge > 0.39, 'the wrist finishes its response even when the initial tap is over');
 });
 
-test('only pup, Joi and Rocky can use a sheet, and never synthesize a walk without one', async () => {
+test('sheet walkers never synthesize a walk without a valid sheet, and TARS never uses one', async () => {
   const { stageTransforms } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
   for (const id of ['pup', 'golden', 'rocky', 'joi']) {
     assert.equal(walkSheet(id, { naturalWidth: 640, naturalHeight: 640 }), undefined);
@@ -297,12 +297,17 @@ test('only pup, Joi and Rocky can use a sheet, and never synthesize a walk witho
     assert.ok(rows.slice(6 * 6, 10 * 6).every(value => value === 0), id + ' has stationary leg joints');
   }
   assert.equal(walkSheet('golden', { naturalWidth: 192, naturalHeight: 192 }), undefined);
+  assert.ok(walkSheet('golden', { naturalWidth: 2880, naturalHeight: 2560 }));
+  assert.ok(walkSheet('whale', { naturalWidth: 2880, naturalHeight: 2560 }));
+  assert.equal(walkSheet('tars', { naturalWidth: 2880, naturalHeight: 2560 }), undefined);
   assert.equal(walkSheet('pup', { naturalWidth: 408, naturalHeight: 305 }), undefined);
   assert.equal(walkSheet('rocky', { naturalWidth: 4800, naturalHeight: 4800 }), undefined);
   assert.equal(walkSheet('joi', { naturalWidth: 90, naturalHeight: 90 }), undefined);
   assert.equal(walkSheet('joi', { naturalWidth: 3078, naturalHeight: 3078 }), undefined);
   assert.ok(walkSheet('joi', { naturalWidth: 3072, naturalHeight: 3072 }));
-  assert.equal(createStageWalk('golden', undefined, { id: 'golden' }).canWalk, false);
+  assert.ok(walkSheet('joi', { naturalWidth: 3168, naturalHeight: 2816 }));
+  assert.equal(createStageWalk('golden', undefined, { id: 'golden' }).canWalk, true);
+  assert.equal(createStageWalk('tars', undefined, { id: 'tars' }).sheet, undefined);
 });
 
 test('every decoded walk frame needs visible content and a transparent background', () => {
@@ -323,11 +328,16 @@ test('every decoded walk frame needs visible content and a transparent backgroun
 
 test('calibrated walking takes play every authored frame at 24 fps on both 60 and 120 Hz displays', async () => {
   const { detectImageHeader } = await loadWorkspaceModule('store');
-  for (const [id, frames] of [['pup', 48], ['joi', 117], ['rocky', 72]]) {
-    const { width, height } = detectImageHeader(portrait(id, 'walk'));
-    const sheet = walkSheet(id, { naturalWidth: width, naturalHeight: height });
-    assert.ok(sheet?.fit, id);
-    assert.deepEqual([sheet.frames, sheet.cell, sheet.fps], [frames, id === 'joi' ? 280 : 320, 24]);
+  for (const [id, pose, frames, cell] of [
+    ['pup', 'walk', 72, 320], ['golden', 'walk', 72, 320], ['whale', 'walk', 72, 320],
+    ['whale', 'walk_chibi', 72, 320], ['rocky', 'walk', 72, 320],
+    ['joi', 'walk', 72, 352], ['joi', 'walk_cyber', 72, 352], ['joi', 'walk_billboard', 72, 352],
+  ]) {
+    const { width, height } = detectImageHeader(portrait(id, pose));
+    const variant = pose.includes('_') ? pose.slice(5) : undefined;
+    const sheet = walkSheet(id, { naturalWidth: width, naturalHeight: height }, variant);
+    assert.ok(sheet?.fit, id + '/' + pose);
+    assert.deepEqual([sheet.frames, sheet.cell, sheet.fps], [frames, cell, 24]);
     for (const hz of [60, 120]) {
       const w = createStageWalk(id, undefined, sheet);
       fitStageWalk(w, 800);
@@ -432,14 +442,16 @@ test('whale and TARS lift alternating supports without a jump at either contact'
 
 test('drag loops the middle strides and releases through the last frame at 60 and 120 Hz', async () => {
   const { detectImageHeader } = await loadWorkspaceModule('store');
-  for (const id of ['pup', 'rocky', 'joi']) {
+  for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi']) {
     const { width, height } = detectImageHeader(portrait(id, 'walk'));
     const sheet = walkSheet(id, { naturalWidth: width, naturalHeight: height });
     const { loopStart, loopEnd } = sheet.fit;
     assert.ok(loopStart >= 0 && loopEnd <= sheet.frames && loopEnd > loopStart);
-    if (id === 'joi') assert.deepEqual([loopStart, loopEnd], [46, 79]);
-    if (id === 'pup') assert.deepEqual([loopStart, loopEnd], [17, 37]);
-    if (id === 'rocky') assert.deepEqual([loopStart, loopEnd], [33, 55]);
+    if (id === 'joi') assert.deepEqual([loopStart, loopEnd], [14, 54]);
+    if (id === 'pup') assert.deepEqual([loopStart, loopEnd], [14, 38]);
+    if (id === 'golden') assert.deepEqual([loopStart, loopEnd], [22, 44]);
+    if (id === 'whale') assert.deepEqual([loopStart, loopEnd], [19, 59]);
+    if (id === 'rocky') assert.deepEqual([loopStart, loopEnd], [23, 46]);
     for (const hz of [60, 120]) {
       const w = createStageWalk(id, id === 'joi' ? 'rain' : undefined, sheet);
       fitStageWalk(w, 420);

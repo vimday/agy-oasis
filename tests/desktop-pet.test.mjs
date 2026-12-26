@@ -114,19 +114,21 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       const defPose = id === 'joi' ? 'coat' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
-    for (const [id, count] of Object.entries({ pup: 14, golden: 14, whale: 13, rocky: 10, joi: 9, tars: 10 })) {
-      const { walk, wake, greet, greet_chibi, ...portraits } = bundledPoses[id];
-      assert.equal(Object.keys(portraits).length, count, id + ' portraits');
-      for (const [name, token] of Object.entries({ greet, greet_chibi })) {
+    for (const [id, count] of Object.entries({ pup: 14, golden: 14, whale: 15, rocky: 10, joi: 19, tars: 10 })) {
+      const poses = bundledPoses[id];
+      const portraits = Object.keys(poses).filter(k => k !== 'walk' && k !== 'wake' && k !== 'greet' && !k.startsWith('walk_') && !k.startsWith('greet_'));
+      assert.equal(portraits.length, count, id + ' portraits');
+      for (const name of ['greet', 'greet_chibi']) {
+        const token = poses[name];
         if (fs.existsSync(path.join('plugin/assets/pet', id, name + '.webp'))) {
           assert.ok(name !== 'greet_chibi' || id === 'whale');
           assert.match(token, /^[0-9a-f]{12}\.w$/, id + '/' + name);
         } else assert.equal(token, undefined);
       }
-      if (['pup', 'rocky', 'joi'].includes(id)) assert.match(walk, /^[0-9a-f]{12}\.w$/);
-      else assert.equal(walk, undefined);
-      if (['pup', 'golden'].includes(id)) assert.match(wake, /^[0-9a-f]{12}\.w$/);
-      else assert.equal(wake, undefined);
+      if (['pup', 'golden', 'whale', 'rocky', 'joi'].includes(id)) assert.match(poses.walk, /^[0-9a-f]{12}\.w$/);
+      else assert.equal(poses.walk, undefined);
+      if (['pup', 'golden'].includes(id)) assert.match(poses.wake, /^[0-9a-f]{12}\.w$/);
+      else assert.equal(poses.wake, undefined);
     }
     assert.match(bundledPoses.whale.chibi, /^[0-9a-f]{12}\.w$/);
     for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
@@ -156,8 +158,11 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.shouldShowTalkSprite('whale', 'idle', openFr), false);
     assert.equal(sensory.shouldShowTalkSprite('whale', 'idle', closedFr), true);
     assert.equal(sensory.shouldShowTalkSprite('joi', 'coat', openFr), true);
-    assert.equal(sensory.shouldShowTalkSprite('joi', 'billboard', openFr), false);
-    assert.equal(sensory.shouldShowTalkSprite('joi', 'cyber', openFr), false);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'billboard', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'cyber', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('joi', 'error', openFr), false);
+    assert.equal(sensory.shouldShowTalkSprite('whale', 'chibi', openFr), true);
+    assert.equal(sensory.shouldShowTalkSprite('whale', 'chibi', closedFr), false);
     // Multi-pose mapping parity across all 6 characters, skins & 8 BR2049 Joi personas
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', false), 'working');
     assert.equal(sensory.resolveCompanionPoseKey('pup', 'working', 'auto', true), 'working_b');
@@ -677,20 +682,26 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(original.ext, 'webp');
     assert.equal(load('joi').ext, 'webp');
     assert.equal(load('rocky').ext, 'webp');
+    assert.equal(load('golden').ext, 'webp');
+    assert.equal(load('whale').ext, 'webp');
+    assert.equal(petAssetsMod.loadDesktopPetArtAsset('whale', base, paths, 'walk_chibi').ext, 'webp');
     assert.equal(petAssetsMod.loadDesktopPetArtAsset('pup', base, paths, 'wake').ext, 'webp');
     assert.equal(petAssetsMod.loadDesktopPetArtAsset('whale', base, paths, 'wake'), null);
     const replacement = testWalkPng(4, 3);
     const clip = testWalkPng(6, 6);
+    const clip98 = testWalkPng(9, 8);
     for (const id of ['pup', 'joi', 'whale', 'golden', 'tars']) {
       fs.mkdirSync(path.join(root, id), { recursive: true });
-      fs.writeFileSync(path.join(root, id, 'walk.png'), id === 'pup' ? replacement : clip);
+      fs.writeFileSync(path.join(root, id, 'walk.png'), id === 'pup' ? replacement : id === 'golden' || id === 'whale' ? clip98 : clip);
     }
     assert.deepEqual(load('pup').buffer, replacement, 'user PNG takes priority over bundled WebP');
     assert.deepEqual(load('joi').buffer, clip);
-    for (const id of ['whale', 'golden', 'tars']) assert.equal(load(id), null);
+    assert.deepEqual(load('golden').buffer, clip98);
+    assert.deepEqual(load('whale').buffer, clip98);
+    assert.equal(load('tars'), null);
     const poses = petAssetsMod.loadDesktopPetPoseManifest(base, paths);
     assert.match(poses.pup.walk, /^[0-9a-f]{12}\.p$/);
-    assert.equal(poses.golden.walk, undefined);
+    assert.match(poses.golden.walk, /^[0-9a-f]{12}\.p$/);
     assert.equal(petAssetsMod.loadDesktopPetCharPoseUris('joi', base, paths, false).walk, undefined);
     fs.unlinkSync(path.join(root, 'pup/walk.png'));
     fs.writeFileSync(path.join(root, 'pup/idle.png'), clip);
@@ -741,15 +752,17 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\/coat\.webp\?v=[0-9a-f]{12}$/);
     assert.ok(snap.desktopPetPoses?.joi?.rain?.endsWith('.w'));
     assert.ok(snap.desktopPetPoses.joi.walk.endsWith('.p'));
-    assert.equal(snap.desktopPetPoses.golden.walk, undefined);
-    assert.equal(snap.desktopPetPoses.joi.greet, undefined);
-    assert.equal(snap.desktopPetPoses.whale.greet_chibi, undefined);
+    assert.equal(snap.desktopPetPoses.golden.walk, undefined, '6x6 PNG rejected for 9x8 golden override');
+    assert.equal(snap.desktopPetPoses.joi.greet, undefined, 'user coat override hides bundled greet');
+    assert.equal(snap.desktopPetPoses.whale.greet_chibi, undefined, 'user chibi override hides bundled greet_chibi');
     assert.equal((await fetch(base + '/pet-art/joi/greet.webp')).status, 404);
     assert.equal((await fetch(base + '/pet-art/whale/greet_chibi.webp')).status, 404);
     const walkIssue = (event, id) => petHelpersMod.petWalkIssue(event, id, path.join(process.cwd(), 'packages/daemon/src'), protocol.getOasisPaths(env));
-    assert.match(walkIssue('stroll', 'golden'), /seated/);
-    assert.match(walkIssue('chase', 'golden'), /seated/);
+    assert.match(walkIssue('stroll', 'golden'), /walk\.png/);
+    assert.match(walkIssue('chase', 'golden'), /walk\.png/);
     assert.equal(walkIssue('poke', 'golden'), undefined);
+    assert.equal(petHelpersMod.petWalkIssue('stroll', 'golden', path.join(process.cwd(), 'packages/daemon/src'), { oasisHome: path.join(tmp, 'clean') }), undefined);
+    assert.match(petHelpersMod.petWalkIssue('chase', 'golden', path.join(process.cwd(), 'packages/daemon/src'), { oasisHome: path.join(tmp, 'clean') }), /forward/);
     assert.match(walkIssue('stroll', 'rocky'), /walk\.png/);
     assert.equal(walkIssue('stroll', 'joi'), undefined);
     assert.match(walkIssue('chase', 'joi'), /forward/);

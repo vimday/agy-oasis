@@ -302,11 +302,11 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
                 float breeze = sin(phase * 0.72 + charUV.y * 2.4) * 0.0055 * u.blinkAux.w + u.softBody.w * 0.34;
                 p.x += breeze * rig.g;
             } else if (!hasRig) {
-                float faceDist = length(float2((charUV.x - 0.50) / 0.15, (charUV.y - 0.20) / 0.14));
+                float faceDist = length(float2((charUV.x - 0.50) / 0.14, (charUV.y - 0.095) / 0.095));
                 float faceProtect = smoothstep(0.85, 1.35, faceDist);
-                float hemZone = smoothstep(0.48, 0.60, charUV.y) * (1.0 - smoothstep(0.62, 0.74, charUV.y)) * pinKeep;
-                float hairOuter = smoothstep(0.12, 0.24, abs(charUV.x - 0.50)) * (1.0 - smoothstep(0.32, 0.46, charUV.y));
-                float joiFallback = clamp(hemZone * 0.72 + hairOuter * 0.58, 0.0, 0.75) * faceProtect;
+                float hemZone = smoothstep(0.46, 0.56, charUV.y) * (1.0 - smoothstep(0.68, 0.80, charUV.y)) * pinKeep;
+                float hairOuter = smoothstep(0.08, 0.16, abs(charUV.x - 0.50)) * (1.0 - smoothstep(0.15, 0.24, charUV.y));
+                float joiFallback = clamp(hemZone * 0.72 + hairOuter * 0.52, 0.0, 0.75) * faceProtect;
                 if (joiFallback > 0.005) {
                     float breeze = sin(phase * 0.72 + charUV.y * 2.4) * 0.0046 * u.blinkAux.w + u.softBody.w * 0.24;
                     p.x += breeze * joiFallback;
@@ -547,10 +547,18 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         } else {
             float2 px = float2(1.0 / max(1.0, float(texA.get_width())),
                                1.0 / max(1.0, float(texA.get_height()))) * 2.2;
-            aL = (t < 0.5 ? texA : texB).sample(s, uv + float2(-px.x, 0.0)).a;
-            aR = (t < 0.5 ? texA : texB).sample(s, uv + float2( px.x, 0.0)).a;
-            aU = (t < 0.5 ? texA : texB).sample(s, uv + float2(0.0, -px.y)).a;
-            aD = (t < 0.5 ? texA : texB).sample(s, uv + float2(0.0,  px.y)).a;
+            float sm = smoothstep(0.0, 1.0, t);
+            if (sm > 0.005 && sm < 0.995) {
+                aL = mix(texA.sample(s, uv + float2(-px.x, 0.0)).a, texB.sample(s, uv + float2(-px.x, 0.0)).a, sm);
+                aR = mix(texA.sample(s, uv + float2( px.x, 0.0)).a, texB.sample(s, uv + float2( px.x, 0.0)).a, sm);
+                aU = mix(texA.sample(s, uv + float2(0.0, -px.y)).a, texB.sample(s, uv + float2(0.0, -px.y)).a, sm);
+                aD = mix(texA.sample(s, uv + float2(0.0,  px.y)).a, texB.sample(s, uv + float2(0.0,  px.y)).a, sm);
+            } else {
+                aL = (sm < 0.5 ? texA : texB).sample(s, uv + float2(-px.x, 0.0)).a;
+                aR = (sm < 0.5 ? texA : texB).sample(s, uv + float2( px.x, 0.0)).a;
+                aU = (sm < 0.5 ? texA : texB).sample(s, uv + float2(0.0, -px.y)).a;
+                aD = (sm < 0.5 ? texA : texB).sample(s, uv + float2(0.0,  px.y)).a;
+            }
         }
         float minN = min(min(aL, aR), min(aU, aD));
         float avgN = 0.25 * (aL + aR + aU + aD);
@@ -882,7 +890,7 @@ final class PetMetalRenderer {
         // 2B. P3 Whale 2-Layer Fluid Back-Tail Pass (renders behind body_main.webp with zero skirt tearing!)
         if !params.isAtlas, let tailImg = params.tailImage, let tailKey = params.tailKey,
            let tailPipeline, let texTail = textureFor(key: tailKey, image: tailImg) {
-            let hipShift = walk.map { $0.profile.weights(at: SIMD2(0.515, 0.585), right: nil).offset($0.pose) } ?? .zero
+            let hipShift = walk.map { $0.profile.weights(at: SIMD2(0.428, 0.547), right: nil).offset($0.pose) } ?? .zero
             let tailDx = params.dxNorm + hipShift.x * (params.flipScale < 0 ? -1.0 : 1.0)
             let tailDy = params.dyNorm + hipShift.y
             var tu = PetTailLayerUniforms(

@@ -7,7 +7,7 @@ import {
   type BuiltinDesktopPetCharacter, type CustomDesktopPetSummary, type OasisPaths, type OasisPetManifest, type OasisPetQuips,
 } from '@agy-oasis/protocol';
 import { listCustomPetManifests, readFileNoFollow, resolveConfinedPath } from '@agy-oasis/store';
-import { isBundledPetMotion, loadBundledPetMotion, loadPetWalkSheet } from './pet-walk-art.js';
+import { isBundledPetMotion, isPetWalkPose, loadBundledPetMotion, loadPetWalkSheet } from './pet-walk-art.js';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
 const MAX_FILE_CACHE_ENTRIES = 128;
@@ -126,8 +126,8 @@ export function loadDesktopPetArtAsset(
   pose?: string,
 ): PetArtEntry | null {
   const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
-  if (isBundledPetMotion(safePose)) return loadBundledPetMotion(id, safePose, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
-  if (safePose === 'walk') return loadPetWalkSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
+  if (isBundledPetMotion(safePose)) return loadBundledPetMotion(id, safePose!, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
+  if (isPetWalkPose(safePose)) return loadPetWalkSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage, safePose);
   const cap = safePose === 'atlas' ? CUSTOM_PET_MAX_ATLAS_BYTES : MAX_PET_ART_BYTES;
   const defPose = defaultPoseFor(id);
   const rawUserDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
@@ -163,7 +163,7 @@ function listAvailablePoses(id: BuiltinDesktopPetCharacter, baseDir: string, pat
     try {
       for (const file of readdirSync(dir)) {
         const m = /^([a-z][a-z0-9_]{1,19})\.(?:webp|png)$/.exec(file);
-        if (m && !NON_POSE_STEMS.has(m[1]!)) names.add(m[1]!);
+        if (m && !NON_POSE_STEMS.has(m[1]!) && !m[1]!.startsWith('rig_')) names.add(m[1]!);
       }
     } catch {}
   };
@@ -182,7 +182,7 @@ export function loadDesktopPetCharPoseUris(
 ): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const pose of listAvailablePoses(id, baseDir, paths)) {
-    if (!includeMotion && (pose === 'walk' || isBundledPetMotion(pose))) continue;
+    if (!includeMotion && (isPetWalkPose(pose) || isBundledPetMotion(pose))) continue;
     const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
     if (asset) out[pose] = asset.dataUri;
   }

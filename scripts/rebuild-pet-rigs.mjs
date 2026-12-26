@@ -154,7 +154,47 @@ const SPECS = {
   },
 };
 
-for (const [id, evalFn] of Object.entries(SPECS)) {
+function makeJoiOutfitRig(headU, torsoU, hemLo, hemMid, hemHi, hemSpanL, hemSpanR) {
+  return (u, v) => {
+    const a = smoothstep(0.90, 0.97, v);
+    const r = clamp01(
+      0.46
+      + 0.38 * gauss(u, v, headU, 0.095, 0.09, 0.08)
+      + 0.24 * gauss(u, v, torsoU, 0.285, 0.13, 0.14)
+      + 0.12 * gauss(u, v, torsoU, hemMid, 0.14, 0.14) * (1 - a),
+    );
+    const hemBand = smoothstep(hemLo, hemLo + 0.09, v) * (1 - smoothstep(hemHi - 0.032, hemHi, v));
+    const hemSides = ellipse(u, v, torsoU - hemSpanL, hemMid, 0.072, 0.105, 1.35)
+      + ellipse(u, v, torsoU + hemSpanR, hemMid, 0.068, 0.105, 1.35);
+    const hairTips = Math.max(
+      ellipse(u, v, headU - 0.056, 0.128, 0.020, 0.030, 1.4),
+      ellipse(u, v, headU + 0.056, 0.128, 0.020, 0.030, 1.4),
+    ) * (1 - smoothstep(0.148, 0.162, v)) * 0.78;
+    const g = clamp01(Math.max(clamp01(hemSides) * hemBand * 0.86, hairTips));
+    const b = clamp01(gauss(u, v, torsoU, 0.275, 0.095, 0.085) * (1 - a));
+    return [r, g, b, a];
+  };
+}
+
+const EXTRA_RIGS = {
+  'joi/rig_rain.png': makeJoiOutfitRig(0.548, 0.540, 0.44, 0.555, 0.67, 0.082, 0.080),
+  'joi/rig_noir.png': makeJoiOutfitRig(0.499, 0.499, 0.52, 0.655, 0.77, 0.068, 0.068),
+  'joi/rig_sync.png': makeJoiOutfitRig(0.519, 0.523, 0.52, 0.665, 0.79, 0.092, 0.092),
+  'joi/rig_billboard.png': makeJoiOutfitRig(0.484, 0.496, 0.43, 0.535, 0.64, 0.074, 0.070),
+  'joi/rig_cyber.png': makeJoiOutfitRig(0.509, 0.509, 0.41, 0.520, 0.62, 0.070, 0.062),
+  'whale/rig_chibi.png'(u, v) {
+    const a = smoothstep(0.86, 0.94, v);
+    const r = clamp01(0.46 + 0.40 * gauss(u, v, 0.480, 0.305, 0.18, 0.15) + 0.22 * gauss(u, v, 0.475, 0.560, 0.16, 0.15) * (1 - a));
+    const ahoge = ellipse(u, v, 0.462, 0.088, 0.056, 0.052, 1.3);
+    const tail = ellipse(u, v, 0.700, 0.665, 0.135, 0.115, 1.4) * smoothstep(0.54, 0.61, u) * (1 - a);
+    const hairR = ellipse(u, v, 0.645, 0.435, 0.068, 0.105, 1.5);
+    const g = clamp01(Math.max(ahoge * 0.96, tail * 0.92, hairR * 0.78));
+    const b = clamp01(gauss(u, v, 0.475, 0.555, 0.13, 0.10) * (1 - a));
+    return [r, g, b, a];
+  },
+};
+
+function writeRig(relPath, evalFn) {
   const rgba = Buffer.alloc(SIZE * SIZE * 4);
   let rMin = 255, rMax = 0, gMax = 0, aBottomMax = 0;
   for (let y = 0; y < SIZE; y++) {
@@ -174,8 +214,11 @@ for (const [id, evalFn] of Object.entries(SPECS)) {
       if (y >= 242 && A > aBottomMax) aBottomMax = A;
     }
   }
-  const outPath = path.join(PET_DIR, id, 'rig.png');
+  const outPath = path.join(PET_DIR, relPath);
   const png = encodePngRgba(SIZE, SIZE, rgba);
   fs.writeFileSync(outPath, png);
-  console.log(`${id}/rig.png -> ${png.length} B | R:${rMin}..${rMax} (span=${rMax - rMin}) | maxG:${gMax} | bottomA:${aBottomMax}`);
+  console.log(`${relPath} -> ${png.length} B | R:${rMin}..${rMax} (span=${rMax - rMin}) | maxG:${gMax} | bottomA:${aBottomMax}`);
 }
+
+for (const [id, evalFn] of Object.entries(SPECS)) writeRig(`${id}/rig.png`, evalFn);
+for (const [relPath, evalFn] of Object.entries(EXTRA_RIGS)) writeRig(relPath, evalFn);

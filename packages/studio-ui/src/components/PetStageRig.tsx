@@ -62,12 +62,12 @@ export function PetStageRig(props: Props) {
       }
       const elapsed = previous ? (now - previous) / 1000 : 0;
       const settled = isStageMotionSettled(motion, input) && !blinking && !talking;
-      const minInterval = typing ? 1 / 30 : settled ? 1 / 20 : 0;
+      const minInterval = typing ? 1 / 30 : settled ? 1 / 60 : 0;
       if (!previous || elapsed >= minInterval) {
         previous = now;
         advanceStageMotion(motion, input, elapsed);
-        const blinkImg = (!typing && !variant && blinking) ? host.querySelector<HTMLImageElement>('img.blink') : null;
-        const talkImg = (!typing && !variant && talking) ? host.querySelector<HTMLImageElement>('img.talk') : null;
+        const blinkImg = (!typing && blinking) ? host.querySelector<HTMLImageElement>('img.blink') : null;
+        const talkImg = (!typing && talking) ? host.querySelector<HTMLImageElement>('img.talk') : null;
         const expression = talkImg ?? blinkImg;
         const source = expression?.complete && expression.naturalWidth === 640 && expression.naturalHeight === 640 ? expression : idle;
         if (!renderer?.paint(source, motion)) { pause(true); return; }

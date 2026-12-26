@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.10.0 (2026-12-26)
+
+## English
+
+### Flagship 24fps Companion Motion Upgrade, Full-Outfit Joi Smoothness & Pixel-Locked Multi-Outfit Expressions
+- **Upgraded 24fps Recorded Walks & Greetings Across the Entire Roster (`plugin/assets/pet/*`, `OasisDesktopPetWalkClip.swift`, `OasisDesktopPetWalk.swift`, `pet-pose-map.ts`, `pet-walk-art.ts`, `pet-greeting.ts`):**
+  - **Maltese (`pup/walk.webp` & `pup/wake.webp`):** Re-recorded a 72-frame (`9×8`, 320 px, 24 fps) Moonlab walk with upright ears on 72/72 frames (zero ear droop, pure monochrome white + broken black ink, seamless loop `14..38`) and rebuilt `pup/wake.webp` with clean pillow/quilt fade and zero double-outline ghosting on frames `33–34`.
+  - **Golden Retriever (`golden/walk.webp`):** Added a brand-new 72-frame (`9×8`, 320 px, 24 fps, loop `22..44`) recorded Moonlab walk in flat warm tan with intact red collar—Golden now walks smoothly on both macOS desktop and Studio.
+  - **Blue Whale Girl (`whale/walk.webp`, `whale/walk_chibi.webp`, `whale/greet_chibi.webp`):** Added recorded 72-frame (`9×8`, 320 px, 24 fps) walks for both Sailor (`19..59`) and Chibi (`21..46`) styles with natural arm swing, alternating knees, and locked plushie placement; re-recorded `whale/greet_chibi.webp` to eliminate mid-wave plushie hand-swap teleporting, while keeping non-sheet outfits (`hoodie`, `r1`, `plush`) on the smooth procedural gait without snapping to Sailor.
+  - **Rocky (`rocky/walk.webp`):** Upgraded to a lively 72-frame (`9×8`, 320 px, 24 fps, loop `23..46`) pentapod walk with all five basalt legs actively cycling and unified centered `1.125×` framing.
+  - **TARS (`tars/greet.webp`):** Re-recorded a crisp 72-frame symmetric V-tilt outer-slab mechanical salute with a clean matte-black chest OLED (zero cyan glare streak).
+  - **Joi (`joi/walk*.webp`, `joi/greet*.webp`):** Upgraded `joi/walk.webp` to razor-sharp `352 px` (`3168×2816`, `9×8=72f @ 24 fps`, loop `14..54`), added `joi/greet.webp`, and added dedicated `352 px` walks & `256 px` greetings for Cyber (`walk_cyber.webp` loop `31..56`, `greet_cyber.webp`) and Billboard (`walk_billboard.webp` loop `24..58`, `greet_billboard.webp`).
+- **Full-Outfit Pixel-Locked Blink, Lip-Sync & Calibrated 2.5D Rig Maps (`plugin/assets/pet/{joi,whale}/*`, `OasisDesktopPetSpeech.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPet.swift`, `pet-lip-sync.ts`, `scripts/rebuild-pet-rigs.mjs`):**
+  - Added 12 pixel-locked expression sprites (`blink_{rain,noir,sync,billboard,cyber}.webp`, `talk_{rain,noir,sync,billboard,cyber}.webp`, `whale/blink_chibi.webp`, `whale/talk_chibi.webp`) and 6 calibrated RGBA8 2.5D rig maps (`joi/rig_{rain,noir,sync,billboard,cyber}.png`, `whale/rig_chibi.png`).
+  - Wired per-outfit `blink_<pose>`, `talk_<pose>` (with accurate non-inverted polarity for `whale/chibi` and all Joi outfits), and `rig_<pose>` across both macOS Metal and Studio WebUI, gating blink/talk cleanly during cross-outfit morphs and keeping Joi in her chosen outfit during sleep (`blink_<pose>`).
+- **Silky Motion Engine Polish (`OasisDesktopPetSkeleton.swift`, `OasisDesktopPetSleeves.swift`, `OasisDesktopPetMetal.swift`, `OasisDesktopPetLife.swift`, `OasisDesktopPetLocalClip.swift`, `DesktopPetCard.tsx`, `PetStageRig.tsx`, `pet-stage-rig.ts`, `joi-cutout.ts`, `styles-pet.ts`):**
+  - Calibrated per-outfit Joi skeleton bones (`faceX`/`torsoX`/`hemY`, fixing `rain` cheek warp and `billboard` alignment), harmonized Joi springs (`10.2–13.0`), retuned sleeve drives from robotic `omega=36` to graceful `13.5–16.5 (zeta=0.84)`, fixed Metal Ambient Rim Light `t=0.5` morph pop via smooth texture blending, shifted Whale `tail_back` hip sampling to the true pelvis anchor, upgraded Joi active awake cadence to full `60–120 Hz` (still `0.0%` CPU/GPU at idle/sleep/occluded), and added smooth fade-out on manual hologram exit.
+  - Upgraded Studio WebUI: kept `<PetStageRig>` mounted across outfit morphs (zero WebGL teardown flash), prevented CSS micro-animation collision when WebGL rig is active, raised settled rig cadence to smooth `60 fps`, and upgraded `joi-cutout.ts` to a WebGL2 GPU packed-alpha shader with automatic Canvas 2D fallback.
+
+## 简体中文
+
+### 全阵容 24fps 动作丝滑升级、Joi 全穿搭交互打磨与逐像素多造型表情
+- **全员 24fps 实录步行与问候全面升级（`plugin/assets/pet/*`、`OasisDesktopPetWalkClip.swift`、`OasisDesktopPetWalk.swift`、`pet-pose-map.ts`、`pet-walk-art.ts`、`pet-greeting.ts`）：**
+  - **小白（`pup/walk.webp` 与 `pup/wake.webp`）：** 全新重制 72 帧（`9×8`，320 px，24 fps）Moonlab 步行，72/72 帧双耳全程直立零下垂、纯黑白断线笔触无粉肉垫、丝滑循环区间 `14..38`；重绘 `pup/wake.webp` 消除第 `33–34` 帧双轮廓灰影，枕被自然收拢。
+  - **小金毛（`golden/walk.webp`）：** 新增 72 帧（`9×8`，320 px，24 fps，循环 `22..44`）Moonlab 实录步行，保留扁平暖棕底色与完整红项圈，macOS 桌面与 Studio 展台均可流畅行走。
+  - **蓝鲸娘（`whale/walk.webp`、`whale/walk_chibi.webp`、`whale/greet_chibi.webp`）：** 为水手服（`19..59`）与 Q 版（`21..46`）新增 72 帧（`9×8`，320 px，24 fps）实录步行，自然垂臂摆动、真双膝交替迈步、玩偶稳固锁定在右侧；重制 `whale/greet_chibi.webp` 根除挥手时玩偶左右瞬移；卫衣/R1/玩偶等其他穿搭步行时保持当前服装走程序步态，不再切回水手服。
+  - **Rocky（`rocky/walk.webp`）：** 升级为五条火山岩足全员积极交替迈步的 72 帧（`9×8`，320 px，24 fps，循环 `23..46`）步态，并统一采用中心对齐 `1.125×` 构图基准。
+  - **TARS（`tars/greet.webp`）：** 重制 72 帧对称外侧钛金板 V 字倾角敬礼，胸口纯哑光黑 OLED 零斜向青色眩光。
+  - **Joi（`joi/walk*.webp`、`joi/greet*.webp`）：** 将黑风衣步行 `joi/walk.webp` 升级为 `352 px` 高清画幅（`3168×2816`，`9×8=72f @ 24 fps`，循环 `14..54`），新增 `joi/greet.webp`，并为霓虹风衣（`walk_cyber.webp` 循环 `31..56`、`greet_cyber.webp`）与霓虹夜幕（`walk_billboard.webp` 循环 `24..58`、`greet_billboard.webp`）新增专属 352 px 步行与 256 px 问候片段。
+- **全穿搭逐像素眨眼、口型同步与校准 2.5D 权重图（`plugin/assets/pet/{joi,whale}/*`、`OasisDesktopPetSpeech.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPet.swift`、`pet-lip-sync.ts`、`scripts/rebuild-pet-rigs.mjs`）：**
+  - 新增 12 张逐像素锁定表情差分（`joi/blink_{rain,noir,sync,billboard,cyber}.webp`、`joi/talk_{rain,noir,sync,billboard,cyber}.webp`、`whale/blink_chibi.webp`、`whale/talk_chibi.webp`）与 6 张校准 RGBA8 权重图（`joi/rig_{rain,noir,sync,billboard,cyber}.png`、`whale/rig_chibi.png`）。
+  - macOS Metal 与 Studio WebUI 双端打通多穿搭 `blink_<pose>`、`talk_<pose>`（精确区分蓝鲸娘标准版与 Q 版的口型极性）及 `rig_<pose>`，并在跨造型溶图期间隔离眼口叠加，休眠态直接以当前穿搭闭眼（`blink_<pose>`）不再回跳黑风衣。
+- **双端丝滑运动引擎精调（`OasisDesktopPetSkeleton.swift`、`OasisDesktopPetSleeves.swift`、`OasisDesktopPetMetal.swift`、`OasisDesktopPetLife.swift`、`OasisDesktopPetLocalClip.swift`、`DesktopPetCard.tsx`、`PetStageRig.tsx`、`pet-stage-rig.ts`、`joi-cutout.ts`、`styles-pet.ts`）：**
+  - 按每套 Joi 穿搭校准骨架 `faceX`/`torsoX`/`hemY`（根除 `rain` 脸颊牵扯与 `billboard` 偏移），调和 Joi 弹簧刚度（`10.2–13.0`）与衣袖阻尼（由生硬的 `omega=36` 调柔至 `13.5–16.5, zeta=0.84`），修复 Metal 边缘光在 `t=0.5` 处的溶图跳变，将蓝鲸娘后层鲸尾采样点归位至真实骨盆，提升 Joi 清醒互动态至满血 `60–120 Hz`（静息/休眠/遮挡仍严守 `0.0%` CPU/GPU），并为手动退出全息投影补齐平滑淡出。
+  - Studio 展台跨换装保持 `<PetStageRig>` 持久挂载（消除 WebGL 重建闪烁），消除 WebGL 骨架与 CSS 微动效叠加冲突，将稳态骨架帧率提升至丝滑 `60 fps`，并将 `joi-cutout.ts` 升级为 WebGL2 GPU 打包 Alpha 着色器（自动保留 Canvas 2D 回退）。
+
+---
+
 ## 2.9.0 (2026-12-26)
 
 ## English

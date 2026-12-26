@@ -1,6 +1,6 @@
 # 步行、唤醒与问候 · Walk, wake and greet
 
-macOS 上直接拖身体换位。移动时连续迈步，暂停或松手后收步。小白、Joi、蓝鲸娘（含 Q 版）和 TARS 朝向镜头，Rocky 跟随左右方向，小金毛保持坐姿。Joi 七套穿搭共用黑风衣正面步行，结束后恢复所选造型和手势。拖动[全息人像](#joi-本地视频)时保持原貌。
+macOS 上直接拖身体换位。移动时连续迈步，暂停或松手后收步。小白、小金毛、Joi、蓝鲸娘（含 Q 版）和 TARS 朝向镜头，Rocky 跟随左右方向。Joi 黑风衣、霓虹风衣（`cyber`）与霓虹夜幕（`billboard`）各有专属 `352 px` 步行与 `256 px` 问候图集，其余穿搭共用黑风衣步行并在结束后恢复所选造型和手势；蓝鲸娘水手服与 Q 版各有专属步行图集，其余穿搭保持当前造型走程序步态。拖动[全息人像](#joi-本地视频)时保持原貌。
 
 待机时轻点头或身体可触发问候，Rocky 也可点背甲，蓝鲸娘可点玩偶。问候只在有配套图集的内置造型上播放。耳朵、爪子等保留单独的触碰反馈。
 
@@ -12,15 +12,15 @@ macOS 上直接拖身体换位。移动时连续迈步，暂停或松手后收�
 
 | 文件（相对 `plugin/assets/pet/`） | 列 × 行 | 单格边长 | 帧数 | 帧率 | 时长 |
 | --- | --- | --- | --- | --- | --- |
-| `pup/walk.webp` | 8 × 6 | 320 px | 48 | 24 fps | 2 秒 |
-| `joi/walk.webp` | 13 × 9 | 280 px | 117 | 24 fps | 4.875 秒 |
+| `pup/walk.webp`、`golden/walk.webp`、`whale/walk.webp`、`whale/walk_chibi.webp` | 9 × 8 | 320 px | 72 | 24 fps | 3 秒 |
 | `rocky/walk.webp` | 9 × 8 | 320 px | 72 | 24 fps | 匀速时 3 秒 |
+| `joi/walk.webp`、`joi/walk_cyber.webp`、`joi/walk_billboard.webp` | 9 × 8 | 352 px | 72 | 24 fps | 3 秒 |
 | `pup/wake.webp`、`golden/wake.webp` | 6 × 6 | 320 px | 36 | 15 fps | 2.4 秒 |
-| `pup`、`golden`、`rocky`、`whale`、`tars` 下的 `greet.webp` 及 `whale/greet_chibi.webp` | 9 × 8 | 256 px | 72 | 24 fps | 3 秒 |
+| 全六位伴侣 `greet.webp`、`whale/greet_chibi.webp` 及 `joi/greet_{cyber,billboard}.webp` | 9 × 8 | 256 px | 72 | 24 fps | 3 秒 |
 
-持续拖动只重复中段脚步，避免反复起步和停顿。按从零开始的帧号计算，Joi 循环第 46–78 帧（33 帧，1.375 秒），小白循环第 17–36 帧，Rocky 循环第 33–54 帧。两套唤醒动作可从[小白](../scripts/draw-pup-wake.mjs)和[小金毛](../scripts/draw-golden-wake.mjs)的绘制脚本重建。
+持续拖动只重复中段脚步，避免反复起步和停顿。按从零开始的帧号计算：小白循环 `14..37` 帧、小金毛循环 `22..43` 帧、蓝鲸娘循环 `19..58` 帧（Q 版 `21..45` 帧）、Rocky 循环 `23..45` 帧、Joi 黑风衣循环 `14..53` 帧（`cyber` `31..55`、`billboard` `24..57`）。两套唤醒动作可从[小白](../scripts/draw-pup-wake.mjs)和[小金毛](../scripts/draw-golden-wake.mjs)的绘制脚本重建。
 
-替换小白、Joi 或 Rocky 的默认原画时，请同时提供匹配的 `walk.png` 或 `walk.webp`。缺少配套动作仍可拖动换位。社区图集在 macOS 上可用 `walk` 行或成对的 `walkleft`、`walkright` 行启用拖动步行。
+替换小白、小金毛、蓝鲸娘、Joi 或 Rocky 的默认原画时，请同时提供匹配的 `walk.png` 或 `walk.webp`。缺少配套动作仍可拖动换位。社区图集在 macOS 上可用 `walk` 行或成对的 `walkleft`、`walkright` 行启用拖动步行。
 
 ## 本地导入
 

@@ -11,7 +11,7 @@ struct PetWalkClip {
         let fps: Double
 
         init?(_ character: String, action: String, width: Int, height: Int) {
-            if action == "greet" || action == "greet_chibi" {
+            if action.hasPrefix("greet") {
                 guard width == 2304, height == 2048 else { return nil }
                 columns = 9; rows = 8; fps = 24
                 return
@@ -23,14 +23,17 @@ struct PetWalkClip {
             }
             // Exact frame sizes distinguish the longer takes from imported strips.
             switch (character, width, height) {
+            case ("pup", 2880, 2560), ("golden", 2880, 2560), ("whale", 2880, 2560),
+                 ("rocky", 2880, 2560), ("joi", 2880, 2560): columns = 9; rows = 8; fps = 24; return
+            case ("joi", 3168, 2816): columns = 9; rows = 8; fps = 24; return
             case ("pup", 2560, 1920): columns = 8; rows = 6; fps = 24; return
-            case ("rocky", 2880, 2560): columns = 9; rows = 8; fps = 24; return
             case ("joi", 3640, 2520): columns = 13; rows = 9; fps = 24; return
             case ("joi", 3200, 2560): columns = 10; rows = 8; fps = 24; return
             default: break
             }
             switch character {
             case "pup": columns = 4; rows = 3; fps = 12
+            case "golden", "whale": columns = 9; rows = 8; fps = 24
             case "joi", "rocky": columns = 6; rows = 6; fps = 24
             default: return nil
             }
@@ -63,8 +66,21 @@ struct PetWalkClip {
 
     private static var store = Store()
 
-    static func load(_ character: String) -> PetWalkClip? {
-        store.load(character, now: ProcessInfo.processInfo.systemUptime)
+    private static let joiVariants: Set<String> = ["rain", "noir", "sync", "billboard", "cyber"]
+    var clipKey: String { key }
+
+    static func load(_ character: String, pose: String = "") -> PetWalkClip? {
+        let now = ProcessInfo.processInfo.systemUptime
+        if character == "whale" && !pose.isEmpty && pose != "idle" {
+            if pose == "chibi", PetArtCache.isBundled("whale", pose: "chibi"),
+               let chibi = store.load("whale", now: now, action: "walk_chibi") { return chibi }
+            return nil
+        }
+        if character == "joi" && joiVariants.contains(pose) && PetArtCache.isBundled("joi", pose: pose),
+           let variant = store.load("joi", now: now, action: "walk_\(pose)") {
+            return variant
+        }
+        return store.load(character, now: now)
     }
 
     static func waking(_ character: String) -> PetWalkClip? {
@@ -75,9 +91,11 @@ struct PetWalkClip {
     static func greeting(_ character: String, pose: String) -> PetWalkClip? {
         let base = DesktopPetState.defaultPose(for: character)
         let chibi = character == "whale" && pose == "chibi"
-        guard (pose == base || chibi), PetArtCache.isBundled(character, pose: pose),
+        let joiVar = character == "joi" && joiVariants.contains(pose)
+        guard (pose == base || chibi || joiVar), PetArtCache.isBundled(character, pose: pose),
               PetArtCache.isBundled(character, pose: base) else { return nil }
-        return store.load(character, now: ProcessInfo.processInfo.systemUptime, action: chibi ? "greet_chibi" : "greet")
+        let action = chibi ? "greet_chibi" : joiVar ? "greet_\(pose)" : "greet"
+        return store.load(character, now: ProcessInfo.processInfo.systemUptime, action: action)
     }
 
     static func releaseAll() { store = Store() }
@@ -121,10 +139,13 @@ struct PetWalkClip {
 
         mutating func load(_ character: String, now: TimeInterval, action: String = "walk") -> PetWalkClip? {
             switch action {
-            case "walk" where ["pup", "joi", "rocky"].contains(character),
+            case "walk" where ["pup", "golden", "whale", "joi", "rocky"].contains(character),
+                 "walk_chibi" where character == "whale",
                  "wake" where ["pup", "golden"].contains(character),
                  "greet" where ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(character),
                  "greet_chibi" where character == "whale": break
+            case _ where character == "joi" && action.hasPrefix("walk_") && PetWalkClip.joiVariants.contains(String(action.dropFirst(5))): break
+            case _ where character == "joi" && action.hasPrefix("greet_") && PetWalkClip.joiVariants.contains(String(action.dropFirst(6))): break
             default: return nil
             }
             let cacheKey = action + "/" + character
@@ -241,15 +262,18 @@ struct PetClipFit {
     static func framing(_ slice: PetAtlasFrameSlice?) -> Self {
         // Greetings keep a 1/16 guard on each side for waving paws and ears.
         if slice?.isGreeting == true { return Self(scale: 1.125, x: 0, y: 0) }
-        guard let slice, slice.bundleKey.hasPrefix("walk/") else { return .identity }
+        guard let slice, slice.bundleKey.hasPrefix("walk") else { return .identity }
         let sign = slice.flipScale
+        if slice.image.width == 3168 && slice.image.height == 2816 && slice.pixelCropRect.width == 352 {
+            return Self(scale: 1.125, x: 0, y: 0)
+        }
         if slice.image.width == 3640 && slice.image.height == 2520 && slice.pixelCropRect.width == 280 {
             return Self(scale: 1.065, x: sign * -1 / 320, y: -3 / 320)
         }
         guard slice.pixelCropRect.width == 320 else { return .identity }
         switch (slice.image.width, slice.image.height) {
         case (2560, 1920): return Self(scale: 1.02, x: 0, y: -3 / 320)
-        case (2880, 2560): return Self(scale: 1.21, x: sign * -2 / 320, y: -31 / 320)
+        case (2880, 2560): return Self(scale: 1.125, x: 0, y: 0)
         case (3200, 2560): return Self(scale: 1.065, x: sign * -1 / 320, y: -3 / 320)
         default: return .identity
         }
@@ -259,10 +283,10 @@ struct PetClipFit {
 }
 
 extension PetAtlasFrameSlice {
-    var isGreeting: Bool { bundleKey.hasPrefix("greet/") || bundleKey.hasPrefix("greet_chibi/") }
-    var isRecorded: Bool { isGreeting || bundleKey.hasPrefix("walk/") || bundleKey.hasPrefix("wake/") }
+    var isGreeting: Bool { bundleKey.hasPrefix("greet") }
+    var isRecorded: Bool { isGreeting || bundleKey.hasPrefix("walk") || bundleKey.hasPrefix("wake/") }
 }
 
 extension PetWalkClip {
-    var stride: Double? { action == "walk" && frameCount == 72 ? 0.84 : nil }
+    var stride: Double? { action == "walk" && key.contains("/rocky/") && frameCount == 72 ? 0.84 : nil }
 }

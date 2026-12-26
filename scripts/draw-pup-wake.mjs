@@ -8,8 +8,6 @@ const { createCanvas, Path2D, loadImage } = createRequire(import.meta.url)('@nap
 const side = 320;
 const sheet = createCanvas(6 * side, 6 * side);
 const c = sheet.getContext('2d');
-const scratchB = createCanvas(side, side);
-const ctxB = scratchB.getContext('2d');
 const ink = '#161513';
 const white = '#fff';
 const blanket = '#add8eb';
@@ -30,21 +28,25 @@ function ease(start, end, t) {
 }
 function pillow(down) {
   if (down >= 1) return;
+  const alpha = 1 - ease(0.05, 0.72, down);
+  if (alpha <= 0.02) return;
   c.save();
-  c.translate(0, 145 * down);
-  c.globalAlpha = 1 - ease(0.2, 1, down);
+  c.translate(0, 128 * down);
+  c.globalAlpha = alpha;
   path('M65 408 Q24 325 56 248 C33 196 66 199 95 214 Q206 162 334 208 C394 180 504 177 564 199 Q613 180 588 226 Q622 290 599 394 Q614 442 568 421 L99 429 Q42 460 65 408Z', 10, white);
   path('M145 311 Q177 313 209 341 M158 358 Q182 348 205 355 M505 298 Q476 300 443 332 M494 347 Q464 338 445 344', 7, null, '#cecece');
   c.restore();
 }
 function quilt(down, tuck) {
   if (down >= 1) return;
+  const alpha = 1 - ease(0.32, 0.78, down);
+  if (alpha <= 0.02) return;
   c.save();
-  // Fold the quilt downward toward the resting floor line (y=610) instead of translating past the cell clip boundary.
+  // Fold the quilt cleanly toward the resting floor line without leaving a grey translucent bar.
   c.translate(0, 610);
-  c.scale(1, Math.max(0.06, 1 - 0.88 * down));
+  c.scale(1, Math.max(0.18, 1 - 0.72 * down));
   c.translate(0, -610);
-  c.globalAlpha = 1 - ease(0.46, 0.92, down);
+  c.globalAlpha = alpha;
   const top = 'M32 465 C61 449 75 460 107 445 Q198 398 253 ' + (421 + tuck)
     + ' C310 ' + (379 + tuck) + ' 370 ' + (427 + tuck) + ' 428 413 Q491 395 549 421 Q588 433 608 442';
   path(top + ' L611 605 Q611 610 600 610 H45 Q28 610 28 586 L28 473Z', 0, blanket);
@@ -143,8 +145,8 @@ function drawPose(poseT) {
   const rub = e(4, 8) - e(16, 21);
   const wave = Math.sin((poseT - 8) * Math.PI / 2.4);
   const nod = 6 * (e(0, 3) - e(3, 6)) + rub * (4 + wave * 4) - 9 * (e(21, 29) - e(29, 34));
-  const off = e(17, 28), body = e(3, 21) * 0.3 + 0.7 * rise;
-  pillow(e(15, 26));
+  const off = e(16, 24), body = e(3, 21) * 0.3 + 0.7 * rise;
+  pillow(e(14, 21));
   const shoulder = 409 - body * 86 + nod;
   c.save();
   c.translate(320, 0);
@@ -170,30 +172,23 @@ function drawPose(poseT) {
 }
 function draw(t) {
   if (t === 0 || t >= 35) { c.drawImage(t === 0 ? sleep : idle, 0, 0, 640, 640); return; }
+  if (t === 34) {
+    // Subtle crisp elastic settle directly on the canonical idle artwork (zero double-outline halo).
+    c.save();
+    c.translate(320, 608);
+    c.scale(1.014, 0.986);
+    c.translate(-320, -608);
+    c.drawImage(idle, 0, 0, 640, 640);
+    c.restore();
+    return;
+  }
   drawPose(Math.min(33, t));
 }
-ctxB.drawImage(idle, 0, 0, side, side);
-const idleData = ctxB.getImageData(0, 0, side, side).data;
 for (let n = 0; n < 36; n++) {
   const ox = (n % 6) * side, oy = Math.floor(n / 6) * side;
-  const blend = n === 33 ? 0.40 : n === 34 ? 0.78 : 0;
   c.save(); c.translate(ox, oy);
   c.beginPath(); c.rect(0, 0, side, side); c.clip();
   c.scale(side / 640, side / 640);
   draw(n); c.restore();
-  if (blend > 0) {
-    const imgA = c.getImageData(ox, oy, side, side);
-    const d = imgA.data;
-    const inv = 1 - blend;
-    for (let i = 0; i < d.length; i += 4) {
-      const aA = d[i + 3] * inv, aB = idleData[i + 3] * blend, a = aA + aB;
-      if (a < 0.5) { d[i] = d[i + 1] = d[i + 2] = d[i + 3] = 0; continue; }
-      d[i] = Math.round((d[i] * aA + idleData[i] * aB) / a);
-      d[i + 1] = Math.round((d[i + 1] * aA + idleData[i + 1] * aB) / a);
-      d[i + 2] = Math.round((d[i + 2] * aA + idleData[i + 2] * aB) / a);
-      d[i + 3] = Math.min(255, Math.round(a));
-    }
-    c.putImageData(imgA, ox, oy);
-  }
 }
 process.stdout.write(sheet.toBuffer('image/png'));

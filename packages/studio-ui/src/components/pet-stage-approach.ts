@@ -1,6 +1,6 @@
 const clamp = (t: number) => Math.max(0, Math.min(t, 1));
 const ease = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
-const STEP_TIME = { whale: 0.335, tars: 0.44 };
+const STEP_TIME = { whale: 0.46, tars: 0.44 };
 const LEAD = 0.17, SETTLE = 0.32, HOLD = 2.1, RETURN = 1.75;
 export const ZOOM = 0.105;
 

@@ -14,8 +14,8 @@ const BRAKE_RATE = 5.8;
 
 export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet) {
   const [size, bodyRadius, floorInset] = PROFILE[id];
-  const sheet = art?.id === id && (id === 'pup' || id === 'rocky' || id === 'joi') ? art : undefined;
-  const front = id === 'whale' || id === 'tars' ? createApproach(id) : undefined;
+  const sheet = art?.id === id && id !== 'tars' ? art : undefined;
+  const front = !sheet && (id === 'whale' || id === 'tars') ? createApproach(id) : undefined;
   const crossing = id === 'rocky' && sheet?.fit;
   const cycle = size * (crossing ? 0.84 : 0.56);
   return {

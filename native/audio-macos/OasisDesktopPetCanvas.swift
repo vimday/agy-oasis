@@ -765,31 +765,36 @@ final class PetCanvasView: NSView {
                 primaryKey = resolvedBaseKey
             }
 
-            // P2 Slot 4: Independent lip-sync (`texTalk`) — composes cleanly alongside morphs & blinks!
-            if isHeroPose && snap.lifePose.talkBlend > 0.005,
-               let ti = PetArtCache.image(for: ch, pose: "talk", allowFallback: false) {
+            // P2 Slot 4: Independent lip-sync (`texTalk`) — supports default hero poses + per-outfit talk_<pose>!
+            let talkPoseName = isHeroPose ? "talk" : "talk_\(activePose)"
+            if bundled && !isMorphing && snap.lifePose.talkBlend > 0.005,
+               let ti = PetArtCache.image(for: ch, pose: talkPoseName, allowFallback: false) {
                 talkImg = ti
-                talkKey = "\(ch)/talk"
+                talkKey = "\(ch)/\(talkPoseName)"
                 talkBlend = snap.lifePose.talkBlend
             }
-            // P2 Slot 3: Natural eye blink & head-pet warm squint (`texBlink`)
-            if isHeroPose && snap.lifePose.blinkBlend > 0.004
+            // P2 Slot 3: Natural eye blink & head-pet warm squint (`texBlink`) — supports per-outfit blink_<pose>!
+            let blinkPoseName = isHeroPose ? "blink" : "blink_\(activePose)"
+            if bundled && !isMorphing && snap.lifePose.blinkBlend > 0.004
                 && (ch == "pup" || ch == "golden" || ch == "whale" || ch == "joi"),
-               let bi = PetArtCache.image(for: ch, pose: "blink", allowFallback: false) {
+               let bi = PetArtCache.image(for: ch, pose: blinkPoseName, allowFallback: false) {
                 blinkImg = bi
-                blinkKey = "\(ch)/blink"
+                blinkKey = "\(ch)/\(blinkPoseName)"
                 blinkBlend = snap.lifePose.blinkBlend
             }
-            // P1: Linear RGBA8 Rig & 2.5D Depth Map (`rig.png`) smoothly crossfaded across hero morphs (zero 1-frame snap!)
-            if (isHeroPose || (isMorphing && prevIsHero)),
-               let ri = PetArtCache.image(for: ch, pose: "rig", allowFallback: false) {
+            // P1: Linear RGBA8 Rig & 2.5D Depth Map (`rig.png` or calibrated `rig_<pose>.png`)
+            let curRigPose = isHeroPose ? "rig" : "rig_\(activePose)"
+            let prevPoseVal = snap.previousPoseKey ?? ""
+            let prevRigPose = prevIsHero ? "rig" : (prevPoseVal.isEmpty ? "" : "rig_\(prevPoseVal)")
+            let curRig = bundled ? PetArtCache.image(for: ch, pose: curRigPose, allowFallback: false) : nil
+            let prevRig = (isMorphing && !prevRigPose.isEmpty)
+                ? PetArtCache.image(for: ch, pose: prevRigPose, allowFallback: false) : nil
+            if let ri = curRig ?? prevRig {
                 rigImg = ri
-                rigKey = "\(ch)/rig"
-                if !isMorphing {
+                rigKey = "\(ch)/\(curRig != nil ? curRigPose : prevRigPose)"
+                if !isMorphing || (curRig != nil && prevRig != nil) {
                     rigWeight = 1.0
-                } else if isHeroPose && prevIsHero {
-                    rigWeight = 1.0
-                } else if isHeroPose {
+                } else if curRig != nil {
                     rigWeight = Float(snap.morphProgress)
                 } else {
                     rigWeight = Float(1.0 - snap.morphProgress)
@@ -817,7 +822,7 @@ final class PetCanvasView: NSView {
         let pokeHop: CGFloat = {
             let p = snap.pokeProgress
             guard p > 0.001 && p < 0.999 else { return 0 }
-            let charAmp: Double = ch == "tars" ? 0.0 : (ch == "joi" ? 0.35 : (ch == "rocky" ? 0.62 : 1.0))
+            let charAmp: Double = ch == "tars" ? 0.0 : (ch == "joi" ? 0.52 : (ch == "rocky" ? 0.62 : 1.0))
             guard charAmp > 0.01 else { return 0 }
             let curve: Double = p < 0.28
                 ? sin((p / 0.28) * .pi * 0.5)

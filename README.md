@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.9.0 Living Greetings &amp; Drag-to-Walk · Local Joi Hologram · Full-Stack Hardening</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.10.0 Flagship 24fps Companion Motion · Full-Outfit Joi Smoothness &amp; Multi-Outfit Expressions</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -68,9 +68,9 @@ The six built-in companions use the original portraits with localized Metal join
 
 **Gestures to try (macOS floating companion & Studio preview)**
 
-- **Say hello.** Tap the head or body of an idle Maltese, Golden, Whale (including Chibi), Rocky or TARS in its default look. Try Rocky’s shell or Whale’s plush, too. Replacement portraits keep their regular touch responses.
+- **Say hello.** Tap the head or body of any of the six built-in companions (Maltese, Golden, Blue Whale including Chibi, Rocky, Joi in Coat/Cyber/Billboard, or TARS) while idle to trigger a 24 fps greeting. Try Rocky’s shell or Whale’s plush, too. Replacement portraits keep their regular touch responses.
 - **High-five and pet.** In either dog’s built-in idle pose, tap a paw to raise it (on macOS, drag the raised paw to wave). On all six companions, hold for about 0.4 seconds before sliding to rub, then release to settle.
-- **Drag to move.** On macOS, drag the body to move the window. Steps continue while you move and settle when you pause or release. Maltese, Joi, Whale and TARS face the camera. Rocky turns with the drag. Golden stays seated. Community packs need a `walk` row or both `walkleft` and `walkright` rows to animate during a drag.
+- **Drag to move.** On macOS, drag the body to move the window. Steps continue while you move and settle when you pause or release. Maltese, Golden, Joi, Whale and TARS face the camera, and Rocky turns with the drag. Community packs need a `walk` row or both `walkleft` and `walkright` rows to animate during a drag.
 - **Come closer.** On macOS, `Option`-click a forward walker or choose Quick Play → Come Closer to approach in place. `Option`-drag to guide consecutive steps. Click the task status pill for the list of active tasks, with requests for input first.
 - **Try different gestures.** All seven Joi outfits retain their own hand interactions. Tap the open palm in the raincoat or the pointing hand in the billboard outfit. Under Whale Outfit, choose Chibi Whale and tap the waving hand or the hand holding the plush. On macOS, you can also drag a hand to guide it.
 - **Walk in Studio.** Drag a forward walker, click the ground or press Space to approach. Use the arrow keys to walk Rocky and `Home` to recenter. Press `Esc` to stop. See [motion sheets and local overrides](./docs/pet-walk.md).
@@ -79,10 +79,10 @@ The six built-in companions use the original portraits with localized Metal join
 
 **Characters and looks**
 
-- **Maltese (`pup`) and Golden Retriever (`golden`)** keep the broken ink strokes and smiling eyes of the Moonlab portraits. Maltese switches to a 48-frame walk with alternating steps, swinging paws and a smile, then returns to the selected outfit. Golden stays seated and can wave or high-five. During work, the paws type in turn while the desk and monitor stay fixed.
-- **Blue Whale Girl (`whale` · 蓝鲸娘 / 蓝色大肥鱼)**: DeepSeek community icon (`#4D6BFE` sapphire blue) featuring a **2-layer hip-pivoted fluid back tail (`tail_back.webp` + `body_main.webp`)** that sways cleanly behind her pleated navy skirt with zero tearing, linear rig-driven ahoge & hair curtain breeze, 2.5D depth gaze, and an optional **Chibi Whale** look (`chibi`).
-- **Rocky (`rocky`)** walks sideways on five limbs. Tap a claw or the shell, or try a fist bump while Rocky waits.
-- **Joi (`joi`)** keeps individual hand gestures for seven outfits. They share a front-facing black-coat walk with 117 frames (13 × 9). Long drags loop the middle steps before Joi comes to rest in the selected look. Older 10 × 8 and 6 × 6 sheets still work. Dragging the transparent Hologram portrait moves it without switching outfits.
+- **Maltese (`pup`) and Golden Retriever (`golden`)** keep the broken ink strokes, pure Moonlab palette, and smiling eyes of the original portraits. Both feature 72-frame (`9×8`, 320 px, 24 fps) recorded walks—with Maltese keeping upright ears across all 72 frames—plus 15 fps sleep-to-wake sequences. During work, the paws type in turn while the desk and monitor stay fixed.
+- **Blue Whale Girl (`whale` · 蓝鲸娘 / 蓝色大肥鱼)**: DeepSeek community icon (`#4D6BFE` sapphire blue) featuring 72-frame (`9×8`, 320 px, 24 fps) recorded walks for both **Sailor** and **Chibi Whale** looks (with plushie locked cleanly in place), a **2-layer hip-pivoted fluid back tail (`tail_back.webp` + `body_main.webp`)**, calibrated Chibi 2.5D rig + pixel-locked blink/talk expressions, and smooth procedural walks for extra outfits (`hoodie`, `r1`, `plush`).
+- **Rocky (`rocky`)** walks sideways on five actively cycling basalt limbs (`9×8`, 72 frames, 24 fps). Tap a claw or the shell, or try a fist bump while Rocky waits.
+- **Joi (`joi`)** pairs per-outfit calibrated 2.5D rigs, pixel-locked blink & lip-sync expressions, and outfit-preserving sleep across all six looks (`coat`, `rain`, `noir`, `sync`, `billboard`, `cyber`), with razor-sharp `352 px` 72-frame recorded walks and `256 px` greetings for Coat, Cyber, and Billboard (plus graceful damped sleeves and 60–120 Hz Metal fluidity). Dragging the transparent Hologram portrait moves it without switching outfits.
 - **TARS (`tars`)** walks on four articulated slabs. Try tapping the side panels or chest display. Choose from three chassis skins and five humor levels.
 - **Open Community Companion Ecosystem (Confirmo `8×7` & ChatGPT/Codex `8×9` / `8×11`)**: Drag-and-drop any PNG, WebP, ZIP, or folder right into **Modes → Desktop Robot & Companions** (or run `agy-oasis pet import <path>`). Automatically handles Confirmo `#FF00FF` magenta chromakey + 2px edge de-spill (preserving pre-keyed alpha), parses Codex `pet.json` grids, enforces Motion Ownership Mutex + `160ms` smooth state blending + damped horizontal turns, writes unified `oasis-pet.json` packs to `~/.gemini/oasis/pet-art/<slug>/`, and unlocks Oasis Haptics, Edge Peek, Bilingual `quips.zh`, and Hook sync.
 

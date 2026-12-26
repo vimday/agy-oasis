@@ -159,8 +159,8 @@ export function PetSpecimenVisual({
     const talking = Boolean(!rosterClean && speech?.active);
     const amp = talking ? speech!.amplitude : 0;
     const variant = stageVariant(id, poseKey);
-    const talkReady = Boolean(!variant && talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
-    const blinkReady = Boolean(!variant && !rosterClean && showBlink && !talkReady && blinkArtUri && morph === 'none' && !liveSheet);
+    const talkReady = Boolean(talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
+    const blinkReady = Boolean(!rosterClean && showBlink && !talkReady && blinkArtUri && morph === 'none' && !liveSheet);
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
         data-talk={talking ? '1' : '0'} data-atlas={liveSheet ? '1' : undefined}

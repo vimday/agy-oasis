@@ -24,11 +24,23 @@ export function getStyleIdsForCompanion(id: VectorCompanionId): readonly Desktop
 
 // Camera offsets are calibrated on a 320-unit plane, independent of cell size. Legacy
 // 4×3 and 6×6 sheets (including locally imported clips) retain their timing.
-export function companionTake(id: string, width: number, height: number) {
+export function companionTake(id: string, width: number, height: number, pose?: string) {
+  if (id === 'pup' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 14, loopEnd: 38, scale: 1.125, dx: 0, dy: 0 };
   if (id === 'pup' && width === 2560 && height === 1920) return { cols: 8, rows: 6, loopStart: 17, loopEnd: 37, scale: 1.02, dx: 0, dy: -3 };
+  if (id === 'golden' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 22, loopEnd: 44, scale: 1.125, dx: 0, dy: 0 };
+  if (id === 'whale' && width === 2880 && height === 2560) {
+    return pose === 'chibi'
+      ? { cols: 9, rows: 8, loopStart: 21, loopEnd: 46, scale: 1.125, dx: 0, dy: 0 }
+      : { cols: 9, rows: 8, loopStart: 19, loopEnd: 59, scale: 1.125, dx: 0, dy: 0 };
+  }
+  if (id === 'joi' && width === 3168 && height === 2816) {
+    if (pose === 'cyber') return { cols: 9, rows: 8, loopStart: 31, loopEnd: 56, scale: 1.125, dx: 0, dy: 0 };
+    if (pose === 'billboard') return { cols: 9, rows: 8, loopStart: 24, loopEnd: 58, scale: 1.125, dx: 0, dy: 0 };
+    return { cols: 9, rows: 8, loopStart: 14, loopEnd: 54, scale: 1.125, dx: 0, dy: 0 };
+  }
   if (id === 'joi' && width === 3640 && height === 2520) return { cols: 13, rows: 9, loopStart: 46, loopEnd: 79, scale: 1.065, dx: -1, dy: -3 };
   if (id === 'joi' && width === 3200 && height === 2560) return { cols: 10, rows: 8, loopStart: 0, loopEnd: 80, scale: 1.065, dx: -1, dy: -3 };
-  if (id === 'rocky' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 33, loopEnd: 55, scale: 1.21, dx: -2, dy: -31 };
+  if (id === 'rocky' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 23, loopEnd: 46, scale: 1.125, dx: 0, dy: 0 };
 }
 
 export function defaultPoseForCompanion(id: VectorCompanionId): string {

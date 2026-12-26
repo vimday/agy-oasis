@@ -365,8 +365,8 @@ struct PetPhysicsState {
         pendSpring.impulse(Float(bongoDir) * 0.34)
     }
 
-    mutating func triggerStroll(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
-        guard !isDragging, gait.start(character) else { return }
+    mutating func triggerStroll(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime, pose: String = "") {
+        guard !isDragging, gait.start(character, pose: pose) else { return }
         dragWalk = nil
         isFlinging = false; flingVx = 0; flingVy = 0
         isChasing = false; chaseUntil = 0
@@ -380,8 +380,8 @@ struct PetPhysicsState {
         isStrolling = true
     }
 
-    mutating func triggerRoamWalk(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime) {
-        guard !isDragging, gait.start(character) else { return }
+    mutating func triggerRoamWalk(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime, pose: String = "") {
+        guard !isDragging, gait.start(character, pose: pose) else { return }
         dragWalk = nil
         guideVelocity = nil
         isFlinging = false; flingVx = 0; flingVy = 0
@@ -397,9 +397,9 @@ struct PetPhysicsState {
         isRoaming = true
     }
 
-    mutating func guide(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, now: CFAbsoluteTime) {
+    mutating func guide(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, now: CFAbsoluteTime, pose: String = "") {
         if !isRoaming || guideVelocity == nil {
-            triggerRoamWalk(character: character, origin: origin, size: size, targetX: targetX, duration: 1, now: now)
+            triggerRoamWalk(character: character, origin: origin, size: size, targetX: targetX, duration: 1, now: now, pose: pose)
             guideVelocity = 0
         }
         roamTargetX = targetX

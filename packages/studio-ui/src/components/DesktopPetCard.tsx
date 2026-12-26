@@ -9,9 +9,8 @@ import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import type { EntityMode, StudioSnapshot } from '../types.js';
 import {
-  PET_CHAR_KEYS, PET_DEFAULT_CFG,
-  formatStudioPetMarketPreview, playPreviewChime, resolveStudioSpriteSheet, sendNativePetPlay,
-  suspendPreviewAudio, useResolvedCustomRosterArt, useResolvedPetArt, useResolvedPetAtlas, useResolvedPetPoses,
+  PET_CHAR_KEYS, PET_DEFAULT_CFG, formatStudioPetMarketPreview, playPreviewChime, resolveStudioSpriteSheet,
+  sendNativePetPlay, suspendPreviewAudio, useResolvedCustomRosterArt, useResolvedPetArt, useResolvedPetAtlas, useResolvedPetPoses,
 } from './pet-card-helpers.js';
 import { usePetLivingFx } from './pet-living-fx.js';
 import { usePetMicroPlay } from './pet-micro-play.js';
@@ -24,12 +23,9 @@ import { PetMarketPreview } from './PetMarketPreview.js';
 import { useJoiProjection } from './JoiProjection.js';
 import { PetMoodPicker } from './PetMoodPicker.js';
 import { PetActionClip } from './PetWake.js';
-import { greetingArt, useGreeting } from './pet-greeting.js';
+import { greetingArt, joiSleepBlink, poseExprArt, poseWalkArt, useGreeting } from './pet-greeting.js';
 import { PetWalkStage } from './PetWalkStage.js';
-import {
-  PET_PLAY_LABELS, PET_ZH_TW_SUBS, detectLiveStudioContext,
-  formatSourceFormatLabel, pickStudioQuip, resolvePokeTierCategory,
-} from './pet-quips-studio.js';
+import { PET_PLAY_LABELS, PET_ZH_TW_SUBS, detectLiveStudioContext, formatSourceFormatLabel, pickStudioQuip, resolvePokeTierCategory } from './pet-quips-studio.js';
 import { usePetSpeechCadence } from './pet-speech-hook.js';
 import { usePetSurpriseMontage } from './pet-surprise-fx.js';
 import { usePetSignatureTricks } from './pet-tricks-studio.js';
@@ -145,14 +141,16 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const fixed = character === 'joi' && activeStyle !== 'auto' && styleIds.includes(activeStyle);
   const joi = character === 'joi' && !customEntry, hologram = joi && activeStyle === 'hologram' && displayMood !== 'error';
   const projected = hologram && !!charPoses?.hologram;
-  const closeEyes = !projected && character === 'joi' && resting && !!charPoses?.blink && usesOriginalJoiEyes(snapshot.desktopPetPoses?.joi);
-  const restingPose = projected ? 'hologram' : closeEyes ? 'coat' : resolveCompanionPoseKey(character, fixed ? 'idle' : displayMood, activeStyle, working !== 'none');
-  const sheet = useWalkSheet(character, customEntry ? undefined : charPoses?.walk);
+  const sleepPose = resolveCompanionPoseKey(character, 'idle', activeStyle, false);
+  const sleepBlink = !projected && character === 'joi' && resting ? joiSleepBlink(sleepPose, usesOriginalJoiEyes(snapshot.desktopPetPoses?.joi), charPoses) : undefined;
+  const restingPose = projected ? 'hologram' : sleepBlink ? sleepPose : resolveCompanionPoseKey(character, fixed ? 'idle' : displayMood, activeStyle, working !== 'none');
+  const sheet = useWalkSheet(character, customEntry ? undefined : poseWalkArt(character, restingPose, charPoses), restingPose);
   const { walk, activePoseKey: basePose, rigEnabled, stageEnabled: enabledWalk } = useStageWalk(character, restingPose,
     !customEntry && !activeSpriteSheet && !resting, snapshot.desktopPetPoses?.[character], charPoses, sheet);
+  const poseBlink = poseExprArt(character, basePose, 'blink', charPoses), poseTalk = poseExprArt(character, basePose, 'talk', charPoses);
   const microPlay = usePetMicroPlay({
     character, displayMood: resting ? 'sleep' : displayMood, custom: Boolean(customEntry), hasSpriteSheet: Boolean(activeSpriteSheet),
-    hasBlinkArt: Boolean(charPoses?.blink && (basePose === (character === 'joi' ? 'coat' : 'idle'))),
+    hasBlinkArt: Boolean(poseBlink),
     rubbing: livingFx.rubbing, isZh, locale, canChime, volume: snapshot.sensory?.volume ?? 0.45,
     specimenRef: focusRef, setQuipText, spawnBurst: livingFx.spawnBurst,
     stepTarsHumor: tricks.stepTarsHumor, recordPokeXp: tricks.recordPokeXp,
@@ -171,7 +169,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     : projection.blocked ? (isZh ? zh('静态投影') : 'Still projection') : projection.cutout ? (isZh ? zh('轻点听她说话') : 'Tap to hear her speak')
     : projection.available ? (isZh ? zh('轻点播放投影') : 'Tap to play projection') : rigEnabled ? stageHint(character, isZh, locale) : isZh ? zh('轻点互动，长按抱抱') : 'Tap to play or hold to cuddle';
   const activeArtUri = customEntry ? (activeAtlas?.previewUri ?? customResolvedArt[rawChar]?.preview ?? customEntry.previewUrl)
-    : closeEyes && !wake ? charPoses?.blink : charPoses?.[activePoseKey] ?? petArt?.[character];
+    : sleepBlink && !wake ? sleepBlink : charPoses?.[activePoseKey] ?? petArt?.[character];
   const portrait = usePortraitFade(rawChar, activeArtUri, preview.reduced || !!wake || !!activeSpriteSheet);
   const { speech, showTalk } = usePetSpeechCadence(quipText, resting ? 0 : quipSeq, character, activePoseKey);
   const canGreet = displayMood === 'idle' && !resting && !preview.reduced && !customEntry && !activeSpriteSheet && !livingFx.rubbing && !livingFx.strolling && tricks.activeTrick === 'none';
@@ -283,10 +281,10 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
             {greet.take && <PetActionClip greeting sequence={greet.take} done={greet.stop} size={walk.size} />}
             {wake && <PetActionClip sequence={wake} done={preview.endWake} size={customEntry ? 124 : walk.size} />}
             <PetSpecimenVisual id={character} mood={displayMood} isDark={isDark} size={customEntry ? 124 : walk.size} {...portrait}
-              spriteSheet={activeSpriteSheet} blinkArtUri={charPoses?.blink} showBlink={!projected && !projection.cutout && microPlay.showBlink}
-              motion={!projection.cutout && !greet.take && !wake && (rigEnabled || typing) && portrait.morph === 'none' ? { typing, walk: rigEnabled || walk.sheet ? walk : undefined, pointer: livingFx.pointer, reaction: microPlay.microReaction, reactionSeq: microPlay.reactionSeq, side: microPlay.side, hitHigh: microPlay.hitHigh,
+              spriteSheet={activeSpriteSheet} blinkArtUri={poseBlink} showBlink={!projected && !projection.cutout && microPlay.showBlink}
+              motion={!projection.cutout && !greet.take && !wake && (rigEnabled || typing) ? { typing, walk: rigEnabled || walk.sheet ? walk : undefined, pointer: livingFx.pointer, reaction: microPlay.microReaction, reactionSeq: microPlay.reactionSeq, side: microPlay.side, hitHigh: microPlay.hitHigh,
                 quiet: !!wake || previewMood === 'idle' && preview.justWoke, strolling: livingFx.strolling, trick: tricks.activeTrick, speechAmp: speech.active ? speech.amplitude : 0 } : undefined}
-              talkArtUri={charPoses?.talk} showTalk={!projected && !projection.cutout && showTalk} speech={speech} dizzyActive={microPlay.dizzyActive}
+              talkArtUri={poseTalk} showTalk={!projected && !projection.cutout && showTalk} speech={speech} dizzyActive={microPlay.dizzyActive}
               poseKey={activePoseKey}
               phase={displayMood === 'working' || displayMood === 'reading' ? tapCount : 0}
               particles={livingFx.particles} surpriseHalo={livingFx.surpriseHalo} treatActive={livingFx.treatActive}

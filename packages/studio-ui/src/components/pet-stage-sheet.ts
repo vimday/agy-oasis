@@ -3,11 +3,12 @@ import { companionTake, type VectorCompanionId } from '@agy-oasis/sensory-engine
 
 export function walkLayout(id: VectorCompanionId) {
   if (id === 'pup') return { cols: 4, rows: 3, fps: 12 };
+  if (id === 'golden' || id === 'whale') return { cols: 9, rows: 8, fps: 24 };
   if (id === 'joi' || id === 'rocky') return { cols: 6, rows: 6, fps: 24 };
 }
 
-export function walkSheet(id: VectorCompanionId, image: HTMLImageElement) {
-  const fit = companionTake(id, image.naturalWidth, image.naturalHeight);
+export function walkSheet(id: VectorCompanionId, image: HTMLImageElement, pose?: string) {
+  const fit = companionTake(id, image.naturalWidth, image.naturalHeight, pose);
   const layout = fit ? { ...fit, fps: 24 } : walkLayout(id);
   if (!layout) return;
   const { cols, rows, fps } = layout;
@@ -53,22 +54,22 @@ function verifySheet(sheet: WalkSheet) {
 
 // Decode only the selected character. An unavailable or corrupt sheet leaves
 // its normal interactive portrait in place and never exposes a broken control.
-export function useWalkSheet(id: VectorCompanionId, uri?: string) {
+export function useWalkSheet(id: VectorCompanionId, uri?: string, pose?: string) {
   const [loaded, setLoaded] = useState<{ uri: string; sheet: WalkSheet }>();
   useEffect(() => {
     setLoaded(undefined);
     if (!uri || !walkLayout(id) || typeof Image === 'undefined') return;
     if (!uri.startsWith('data:image/webp;base64,') && !uri.startsWith('data:image/png;base64,')
-      && !uri.startsWith('/pet-art/' + id + '/walk.')) return;
+      && !uri.startsWith('/pet-art/' + id + '/walk')) return;
     let alive = true;
     const image = new Image();
     image.onload = () => {
-      const sheet = walkSheet(id, image);
+      const sheet = walkSheet(id, image, pose);
       if (alive && sheet && verifySheet(sheet)) setLoaded({ uri, sheet });
     };
     image.src = uri;
     return () => { alive = false; image.onload = null; };
-  }, [id, uri]);
+  }, [id, uri, pose]);
   return loaded?.sheet.id === id && loaded.uri === uri ? loaded.sheet : undefined;
 }
 

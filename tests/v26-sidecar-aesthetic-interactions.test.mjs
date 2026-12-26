@@ -264,7 +264,7 @@ test('v2.6 Aesthetics & Studio/Swift Silky Micro-Interactions parity guards', as
   assert.match(stylesPet, /@keyframes oasis-pet-squeeze/);
   assert.match(stylesPet, /@keyframes oasis-pet-dizzy-recover/);
   assert.match(readText('packages/studio-ui/src/components/DesktopPetCard.tsx'), /class="oasis-pet-actions"/);
-  assert.match(readText('packages/studio-ui/src/components/DesktopPetCard.tsx'), /blinkArtUri=\{charPoses\?\.blink\}/);
+  assert.match(readText('packages/studio-ui/src/components/DesktopPetCard.tsx'), /blinkArtUri=\{poseBlink\}/);
   assert.match(readText('packages/studio-ui/src/components/PetSpecimenVisual.tsx'), /oasis-pet-layer photo blink/);
   assert.match(readText('packages/stage-ui/src/modules/overview-panel-views.tsx'), /function OvChevron/);
 

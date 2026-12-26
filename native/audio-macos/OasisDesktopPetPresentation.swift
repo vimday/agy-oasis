@@ -259,8 +259,16 @@ extension OasisDesktopPetPanel {
             return presentation.wake != nil ? DesktopPetState.defaultPose(for: state.character)
                 : DesktopPetState.resolvePoseKey(character: state.character, mood: "idle", style: activeStyle, altFrame: false)
         }
-        if mood == "sleep", state.character == "joi", PetArtCache.isBundled("joi", pose: "coat"),
-           PetArtCache.isBundled("joi", pose: "blink") { return "blink" }
+        if mood == "sleep", state.character == "joi" {
+            let base = DesktopPetState.resolvePoseKey(character: "joi", mood: "idle", style: activeStyle, altFrame: false)
+            if base != "coat", PetArtCache.isBundled("joi", pose: base), PetArtCache.isBundled("joi", pose: "blink_\(base)") {
+                return "blink_\(base)"
+            }
+            if base == "coat", PetArtCache.isBundled("joi", pose: "coat"), PetArtCache.isBundled("joi", pose: "blink") {
+                return "blink"
+            }
+            return base
+        }
         // A frame sequence owns the entire silhouette. Keep resolving the
         // current outfit underneath it so a stop returns directly to that pose.
         if (physicsState.isWalking || physicsState.gait.amount > 0),

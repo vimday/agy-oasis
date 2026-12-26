@@ -342,7 +342,7 @@ extension OasisDesktopPetPanel {
             clearEdgeTuck()
             clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
-                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now)
+                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now, pose: bodyPoseForTouch)
                 if !PetGaitClock.facesViewer(state.character) || customQuip != nil {
                     showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
                 }
@@ -423,7 +423,7 @@ extension OasisDesktopPetPanel {
         touch.cancelHighFive()
         if PetGaitClock.facesViewer(state.character), let panel {
             physicsState.triggerRoamWalk(character: state.character, origin: panel.frame.origin, size: panel.frame.size,
-                                         targetX: panel.frame.minX, duration: 1, now: CFAbsoluteTimeGetCurrent())
+                                         targetX: panel.frame.minX, duration: 1, now: CFAbsoluteTimeGetCurrent(), pose: bodyPoseForTouch)
         }
         isAutoSleeping = false
         idleAwakeSince = CFAbsoluteTimeGetCurrent()
@@ -445,7 +445,7 @@ extension OasisDesktopPetPanel {
         guard physicsState.isRoaming || abs(target - panel.frame.minX) >= 4 else { return }
         clearEdgeTuck()
         clearWindowPerch()
-        physicsState.guide(character: state.character, origin: panel.frame.origin, size: panel.frame.size, targetX: target, now: CFAbsoluteTimeGetCurrent())
+        physicsState.guide(character: state.character, origin: panel.frame.origin, size: panel.frame.size, targetX: target, now: CFAbsoluteTimeGetCurrent(), pose: bodyPoseForTouch)
         reconcileTimers()
     }
 

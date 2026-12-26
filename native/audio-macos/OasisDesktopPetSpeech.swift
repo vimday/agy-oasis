@@ -169,18 +169,27 @@ final class PetSpeechEngine {
         return PetSpeechFrame(active: true, mouthOpen: mouthOpen, amplitude: amp, stress: b.stress, beatIndex: idx, eqBars: bars)
     }
 
-    static func shouldShowTalkSprite(character: String, basePose: String, speech: PetSpeechFrame) -> Bool {
-        guard speech.active else { return false }
+    private static let joiTalkPoses: Set<String> = ["coat", "rain", "noir", "sync", "billboard", "cyber"]
+
+    static func talkPoseName(character: String, basePose: String) -> String? {
         let defPose = DesktopPetState.defaultPose(for: character)
-        guard basePose == defPose else { return false }
-        // Whale's `idle.webp` already has an open smile; `talk.webp` is the closed-mouth consonant frame.
-        return character == "whale" ? !speech.mouthOpen : speech.mouthOpen
+        if basePose == defPose { return "talk" }
+        if character == "joi" && joiTalkPoses.contains(basePose) { return "talk_\(basePose)" }
+        if character == "whale" && basePose == "chibi" { return "talk_chibi" }
+        return nil
+    }
+
+    static func shouldShowTalkSprite(character: String, basePose: String, speech: PetSpeechFrame) -> Bool {
+        guard speech.active, talkPoseName(character: character, basePose: basePose) != nil else { return false }
+        // Whale's `idle.webp` already has an open smile (`talk.webp` is closed-mouth); `chibi.webp` is closed (`talk_chibi.webp` is open).
+        return (character == "whale" && basePose == "idle") ? !speech.mouthOpen : speech.mouthOpen
     }
 
     static func resolvedRenderPose(character: String, basePose: String, speech: PetSpeechFrame, isMorphing: Bool) -> String {
         guard !isMorphing, shouldShowTalkSprite(character: character, basePose: basePose, speech: speech),
-              PetArtCache.image(for: character, pose: "talk") != nil else { return basePose }
-        return "talk"
+              let talkPose = talkPoseName(character: character, basePose: basePose),
+              PetArtCache.image(for: character, pose: talkPose, allowFallback: false) != nil else { return basePose }
+        return talkPose
     }
 
     private static func countWordBeats(_ word: String) -> Int {

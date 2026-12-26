@@ -125,13 +125,12 @@ export function usePetMicroPlay(opts: {
   const triggerMicroReaction = useCallback((kind: StudioMicroReaction, ms = 420) => {
     if (reducedMotion() && kind !== 'none') return;
     clearTimer(reactTimerRef);
-    setMicroReaction('none');
-    reactTimerRef.current = setTimeout(() => {
-      setReactionSeq((n) => n + 1);
-      setMicroReaction(kind);
+    setReactionSeq((n) => n + 1);
+    setMicroReaction(kind);
+    if (kind !== 'none') {
       reactTimerRef.current = setTimeout(() => { reactTimerRef.current = null; setMicroReaction('none'); }, ms);
       (reactTimerRef.current as unknown as { unref?: () => void }).unref?.();
-    }, 12);
+    }
   }, []);
 
   const onPointerEnter = useCallback(() => {

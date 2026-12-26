@@ -5,10 +5,10 @@ import simd
 // the upper arm, the relaxed hand trails both. A new input can interrupt any
 // stage without snapping the joint angles or restarting the other arm.
 struct PetArmDrive {
-    private var lift = Spring1D(omega: 36, zeta: 1)
-    private var bend = Spring1D(omega: 32, zeta: 1)
-    private var wrist = Spring1D(omega: 26, zeta: 1)
-    private var guide = Spring1D(omega: 34, zeta: 1)
+    private var lift = Spring1D(omega: 16.5, zeta: 0.84)
+    private var bend = Spring1D(omega: 15.0, zeta: 0.84)
+    private var wrist = Spring1D(omega: 13.5, zeta: 0.82)
+    private var guide = Spring1D(omega: 15.5, zeta: 0.84)
     var settled: Bool { lift.isSettled && bend.isSettled && wrist.isSettled && guide.isSettled }
 
     mutating func step(_ target: SIMD2<Float>, dt: Float) -> SIMD4<Float> {

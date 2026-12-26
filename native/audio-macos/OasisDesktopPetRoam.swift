@@ -343,7 +343,7 @@ extension OasisDesktopPetPanel {
         let cur = panel.frame.origin
         let size = panel.frame.size
         if PetGaitClock.facesViewer(state.character) {
-            physicsState.triggerStroll(character: state.character, origin: cur, size: size, now: now)
+            physicsState.triggerStroll(character: state.character, origin: cur, size: size, now: now, pose: bodyPoseForTouch)
             reconcileTimers()
             return
         }
@@ -384,7 +384,7 @@ extension OasisDesktopPetPanel {
         let duration = PetGaitClock.duration(distance: actualDist, width: metrics.charSize, character: state.character)
         let startOrigin = CGPoint(x: cur.x, y: walkY)
         if abs(walkY - cur.y) > 0.5 { panel.setFrameOrigin(startOrigin) }
-        physicsState.triggerRoamWalk(character: state.character, origin: startOrigin, size: size, targetX: targetX, duration: duration, now: now)
+        physicsState.triggerRoamWalk(character: state.character, origin: startOrigin, size: size, targetX: targetX, duration: duration, now: now, pose: bodyPoseForTouch)
         renderCurrentFrame()
         reconcileTimers()
     }

@@ -172,10 +172,16 @@ enum PetSkeletonAnatomy {
             return (.init(0.395, 0.872), .init(0.496, 0.855), .init(0.070, 0.190))
         case ("whale", "hoodie"):
             return (.init(0.431, 0.875), .init(0.530, 0.875), .init(0.068, 0.185))
-        case ("joi", "coat"), ("joi", "cyber"):
+        case ("joi", "coat"), ("joi", "cyber"), ("joi", "error"):
             return (.init(0.389, 0.890), .init(0.529, 0.888), .init(0.075, 0.204))
-        case ("joi", "rain"), ("joi", "noir"), ("joi", "sync"):
-            return (.init(0.501, 0.915), .init(0.558, 0.907), .init(0.049, 0.130))
+        case ("joi", "rain"):
+            return (.init(0.501, 0.915), .init(0.562, 0.907), .init(0.049, 0.130))
+        case ("joi", "noir"):
+            return (.init(0.455, 0.915), .init(0.545, 0.915), .init(0.048, 0.128))
+        case ("joi", "sync"):
+            return (.init(0.439, 0.915), .init(0.572, 0.912), .init(0.056, 0.130))
+        case ("joi", "billboard"):
+            return (.init(0.422, 0.905), .init(0.558, 0.905), .init(0.062, 0.160))
         case ("rocky", "idle"), ("rocky", "waiting"):
             return (.init(0.118, 0.579), .init(0.313, 0.862), .init(0.134, 0.167))
         case ("rocky", "eva"):
@@ -404,24 +410,41 @@ enum PetSkeletonAnatomy {
 
         case "joi":
             let longDress = (poseKey == "noir" || poseKey == "sync")
-            let hemY: Float = longDress ? 0.690 : 0.520
-            let rain = poseKey == "rain"
-            let face: SIMD2<Float> = .init(rain ? 0.539 : (poseKey == "sync" ? 0.524 : 0.508), 0.095)
+            let hemY: Float = longDress ? 0.665 : (poseKey == "rain" ? 0.555 : 0.520)
+            let faceX: Float = {
+                switch poseKey {
+                case "rain": return 0.548
+                case "sync": return 0.519
+                case "billboard": return 0.484
+                case "noir": return 0.499
+                default: return 0.508
+                }
+            }()
+            let torsoX: Float = {
+                switch poseKey {
+                case "rain": return 0.540
+                case "sync": return 0.523
+                case "billboard": return 0.496
+                case "noir": return 0.499
+                default: return 0.506
+                }
+            }()
+            let face = SIMD2<Float>(faceX, 0.095)
             let arms = joiArms(poseKey)
             return [
-                PetBoneRest(parent: -1, pivot: .init(0.508, 0.520), center: .init(0.506, 0.420), radius: .init(0.14, 0.16), strength: 0.44, pinRelax: 0),
-                PetBoneRest(parent: 0,  pivot: .init(0.508, 0.355), center: .init(0.506, 0.265), radius: .init(0.13, 0.13), strength: 0.68, pinRelax: 0),
-                // Rigid photorealistic head pivoted cleanly at exact neck (.507, .168)
+                PetBoneRest(parent: -1, pivot: .init(torsoX, 0.520), center: .init(torsoX, 0.420), radius: .init(0.14, 0.16), strength: 0.48, pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(torsoX, 0.355), center: .init(torsoX, 0.265), radius: .init(0.13, 0.13), strength: 0.72, pinRelax: 0),
+                // Rigid photorealistic head pivoted cleanly at each outfit's true neck
                 PetBoneRest(parent: 1,  pivot: face + .init(0, 0.073), center: face, radius: .init(0.097, 0.088), strength: 2.72, pinRelax: 0),
-                // Tiny outer bob-hair tips (zero overlap on face or fur collar!)
-                PetBoneRest(parent: 2,  pivot: .init(0.468, 0.088), center: .init(0.456, 0.128), radius: .init(0.020, 0.030), strength: 0.80, pinRelax: 0),
-                PetBoneRest(parent: 2,  pivot: .init(0.546, 0.088), center: .init(0.558, 0.128), radius: .init(0.020, 0.030), strength: 0.80, pinRelax: 0),
+                // Outer bob-hair tips anchored strictly outside each outfit's face
+                PetBoneRest(parent: 2,  pivot: .init(faceX - 0.044, 0.088), center: .init(faceX - 0.056, 0.128), radius: .init(0.020, 0.030), strength: 0.80, pinRelax: 0),
+                PetBoneRest(parent: 2,  pivot: .init(faceX + 0.044, 0.088), center: .init(faceX + 0.056, 0.128), radius: .init(0.020, 0.030), strength: 0.80, pinRelax: 0),
                 arms.0, arms.1,
                 // Coat/dress hem breeze when grounded (zero boot warp!), smooth leg trail when dragged!
-                PetBoneRest(parent: 0,  pivot: isDragging ? .init(0.506, 0.600) : .init(0.506, hemY - 0.12),
-                            center: isDragging ? .init(0.480, 0.785) : .init(0.506, hemY),
-                            radius: isDragging ? .init(0.15, 0.17) : .init(0.125, 0.085),
-                            strength: isDragging ? 0.82 : 0.78, pinRelax: isDragging ? 1.0 : 0.0),
+                PetBoneRest(parent: 0,  pivot: isDragging ? .init(torsoX, 0.600) : .init(torsoX, hemY - 0.12),
+                            center: isDragging ? .init(torsoX - 0.02, 0.785) : .init(torsoX, hemY),
+                            radius: isDragging ? .init(0.15, 0.17) : .init(0.13, 0.092),
+                            strength: isDragging ? 0.82 : 0.80, pinRelax: isDragging ? 1.0 : 0.0),
             ]
 
         default: // TARS non-front fallback skins ("case", "sleep") & custom non-atlas
@@ -533,8 +556,8 @@ final class PetSkeletonRigState {
             return [(9.2, 0.80), (10.4, 0.76), (11.5, 0.72), (16.5, 0.42), (9.8, 0.56), (12.0, 0.64), (12.0, 0.62), (10.2, 0.52)]
         case "rocky":  // Heavy volcanic basalt carapace + snappy hydraulic claws
             return [(8.5, 0.88), (9.2, 0.86), (11.0, 0.78), (13.0, 0.72), (15.5, 0.68), (15.0, 0.70), (15.5, 0.68), (12.0, 0.74)]
-        case "joi":    // Dignified cinematic poise + silky bob tips & wool coat hem
-            return [(7.8, 0.88), (8.6, 0.86), (9.6, 0.82), (11.2, 0.64), (11.0, 0.64), (11.5, 0.78), (11.5, 0.78), (8.2, 0.62)]
+        case "joi":    // Graceful cinematic poise harmonized with fluid sleeves & coat/dress hem
+            return [(10.2, 0.82), (11.0, 0.80), (12.2, 0.76), (12.6, 0.62), (12.4, 0.62), (13.0, 0.74), (13.0, 0.74), (9.6, 0.64)]
         case "tars":
             return [(11.5, 0.86), (11.5, 0.86), (12.0, 0.84), (13.0, 0.82), (13.0, 0.82), (13.0, 0.82), (13.0, 0.82), (12.0, 0.80)]
         default:       // Pup: fluffy, light, perky bouncing ears
@@ -695,14 +718,20 @@ final class PetSkeletonRigState {
         var world: [Affine2D] = Array(repeating: .identity, count: 8)
         var out = PetSkeletonUniforms.neutral
         let sleeves = character == "joi" && targets.rigStrength > 0 ? poseKey : ""
-        if sleeves != sleevePose {
-            sleevePose = sleeves
+        if !sleeves.isEmpty && !sleevePose.isEmpty && sleeves != sleevePose {
             armL = PetArmDrive()
             armR = PetArmDrive()
         }
         if !sleeves.isEmpty {
+            sleevePose = sleeves
             out.reachL = armL.step(targets.reachL, dt: fdt)
             out.reachR = armR.step(targets.reachR, dt: fdt)
+        } else if !armL.settled || !armR.settled {
+            // Smoothly relax raised arms back to neutral instead of snapping on pause.
+            out.reachL = armL.step(.zero, dt: fdt)
+            out.reachR = armR.step(.zero, dt: fdt)
+        } else {
+            sleevePose = ""
         }
         // TARS uses rigid metal slabs. Its non-front paints must stay rigid too.
         out.header = SIMD4<Float>(8.0, character == "tars" ? 0 : strengthSpring.value, dragSpring.value, pivotVSpring.value)

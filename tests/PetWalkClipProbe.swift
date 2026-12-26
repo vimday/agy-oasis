@@ -175,7 +175,10 @@ enum PetWalkClipProbe {
             try! handle.truncate(atOffset: 16 * 1024 * 1024 + 1)
             try! handle.close()
         }
-        for id in ["golden", "whale", "tars", "custom:pup", "../pup"] { precondition(PetWalkClip.load(id) == nil) }
+        for id in ["golden", "whale"] { precondition(PetWalkClip.load(id) != nil) }
+        precondition(PetWalkClip.load("whale", pose: "chibi") != nil)
+        precondition(PetWalkClip.load("whale", pose: "hoodie") == nil)
+        for id in ["tars", "custom:pup", "../pup"] { precondition(PetWalkClip.load(id) == nil) }
         PetWalkClip.releaseAll()
     }
 }

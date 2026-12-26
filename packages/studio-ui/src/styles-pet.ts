@@ -99,19 +99,21 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-specimen[data-curiosity="glance"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-curiosity-glance 1.18s var(--oasis-ease)}
 .oasis-pet-specimen[data-curiosity="hop"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-curiosity-hop 740ms var(--oasis-ease)}
 .oasis-pet-specimen[data-curiosity="sparkle"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-curiosity-glow 920ms ease-in-out}
-.oasis-pet-specimen[data-rub="1"][data-hop="0"]:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite{animation:oasis-pet-rub 1.15s ease-in-out infinite;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 28%,transparent))}
-.oasis-pet-specimen[data-micro="press"]>.oasis-pet-composite{animation:oasis-pet-press 95ms cubic-bezier(.2,1,.3,1) forwards}
-.oasis-pet-specimen[data-micro="land"]>.oasis-pet-composite{animation:oasis-pet-land 420ms cubic-bezier(.22,1,.36,1)}
-.oasis-pet-specimen[data-micro="boop"]>.oasis-pet-composite{animation:oasis-pet-boop 340ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="earFlick"]>.oasis-pet-composite{animation:oasis-pet-ear-flick 380ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="tailWag"]>.oasis-pet-composite{animation:oasis-pet-tail-wag 440ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="clawTap"]>.oasis-pet-composite{animation:oasis-pet-claw-tap 380ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="hemSwish"]>.oasis-pet-composite{animation:oasis-pet-hem-swish 460ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="squeeze"]>.oasis-pet-composite{animation:oasis-pet-squeeze 920ms ease-in-out infinite;filter:drop-shadow(0 0 12px color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 34%,transparent))}
-.oasis-pet-specimen[data-micro="dizzyRecover"]>.oasis-pet-composite{animation:oasis-pet-dizzy-recover 660ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="wheelUp"]>.oasis-pet-composite{animation:oasis-pet-wheel-up 400ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="wheelDown"]>.oasis-pet-composite{animation:oasis-pet-wheel-down 400ms var(--oasis-ease)}
-.oasis-pet-specimen[data-micro="hoverGreet"]>.oasis-pet-composite{animation:oasis-pet-hover-greet 520ms cubic-bezier(.22,1,.36,1)}
+.oasis-pet-specimen[data-rub="1"][data-hop="0"]:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 28%,transparent))}
+.oasis-pet-specimen[data-rub="1"][data-hop="0"]:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-rub 1.15s ease-in-out infinite}
+.oasis-pet-specimen[data-micro="press"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-press 95ms cubic-bezier(.2,1,.3,1) forwards}
+.oasis-pet-specimen[data-micro="land"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-land 420ms cubic-bezier(.22,1,.36,1)}
+.oasis-pet-specimen[data-micro="boop"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-boop 340ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="earFlick"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-ear-flick 380ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="tailWag"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-tail-wag 440ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="clawTap"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-claw-tap 380ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="hemSwish"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-hem-swish 460ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="squeeze"]>.oasis-pet-composite{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--pet-accent,var(--oasis-accent)) 34%,transparent))}
+.oasis-pet-specimen[data-micro="squeeze"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-squeeze 920ms ease-in-out infinite}
+.oasis-pet-specimen[data-micro="dizzyRecover"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-dizzy-recover 660ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="wheelUp"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-wheel-up 400ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="wheelDown"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-wheel-down 400ms var(--oasis-ease)}
+.oasis-pet-specimen[data-micro="hoverGreet"]>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-hover-greet 520ms cubic-bezier(.22,1,.36,1)}
 .oasis-pet-specimen[data-spin="1"]>.oasis-pet-composite{transform-origin:center;animation:oasis-pet-spin 560ms var(--oasis-ease)}
 .oasis-pet-specimen[data-treat="1"]>.oasis-pet-composite{animation:oasis-pet-treat-catch 740ms var(--oasis-ease)}
 .oasis-pet-specimen[data-stroll="1"]>.oasis-pet-composite{animation:oasis-pet-stroll 2.35s ease-in-out}

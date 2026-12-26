@@ -8,20 +8,31 @@ import type { PetArtEntry } from './pet-assets.js';
 type ReadImage = (path: string, maxBytes: number, rootDir: string) => PetArtEntry | null;
 const MAX_SHEET_BYTES = 16 * 1024 * 1024;
 
-type BundledMotion = 'wake' | 'greet' | 'greet_chibi';
-export function isBundledPetMotion(pose?: string): pose is BundledMotion {
-  return pose === 'wake' || pose === 'greet' || pose === 'greet_chibi';
+const JOI_VARIANT_POSES = new Set(['rain', 'noir', 'sync', 'billboard', 'cyber']);
+
+export function isBundledPetMotion(pose?: string): boolean {
+  if (!pose) return false;
+  if (pose === 'wake' || pose === 'greet' || pose === 'greet_chibi') return true;
+  return pose.startsWith('greet_') && JOI_VARIANT_POSES.has(pose.slice(6));
+}
+
+export function isPetWalkPose(pose?: string): boolean {
+  if (!pose) return false;
+  if (pose === 'walk' || pose === 'walk_chibi') return true;
+  return pose.startsWith('walk_') && JOI_VARIANT_POSES.has(pose.slice(5));
 }
 
 // Matched takes start and end on the original portrait. Never substitute
 // the default pose for a missing sheet or play it over a replacement actor.
 export function loadBundledPetMotion(
-  id: BuiltinDesktopPetCharacter, action: BundledMotion, home: string | undefined, bundled: string | null, readImage: ReadImage,
+  id: BuiltinDesktopPetCharacter, action: string, home: string | undefined, bundled: string | null, readImage: ReadImage,
 ) {
   if (!bundled || (action === 'wake' && id !== 'pup' && id !== 'golden')) return null;
   if (action === 'greet_chibi' && id !== 'whale') return null;
+  const joiVariant = action.startsWith('greet_') && action !== 'greet_chibi' ? action.slice(6) : '';
+  if (joiVariant && (id !== 'joi' || !JOI_VARIANT_POSES.has(joiVariant))) return null;
   const base = id === 'joi' ? 'coat' : 'idle';
-  const portraits = action === 'wake' ? [base, 'sleep'] : action === 'greet_chibi' ? [base, 'chibi'] : [base];
+  const portraits = action === 'wake' ? [base, 'sleep'] : action === 'greet_chibi' ? [base, 'chibi'] : joiVariant ? [base, joiVariant] : [base];
   if (home) {
     const dir = join(home, 'pet-art');
     const replaced = [id, ...portraits.map(pose => join(id, pose))].some(stem =>
@@ -62,8 +73,13 @@ export function loadPetWalkSheet(
   home: string | undefined,
   bundled: string | null,
   readImage: ReadImage,
+  pose = 'walk',
 ): PetArtEntry | null {
-  if (id !== 'pup' && id !== 'joi' && id !== 'rocky') return null;
+  if (id === 'tars') return null;
+  if (pose === 'walk_chibi' && id !== 'whale') return null;
+  const variant = pose.startsWith('walk_') ? pose.slice(5) : '';
+  if (variant && variant !== 'chibi' && (id !== 'joi' || !JOI_VARIANT_POSES.has(variant))) return null;
+  const basePose = variant || (id === 'joi' ? 'coat' : 'idle');
   for (const [root, dir] of [[home, 'pet-art'], [bundled, '']] as const) {
     if (!root) continue;
     if (dir) {
@@ -71,21 +87,21 @@ export function loadPetWalkSheet(
       // must never silently put the bundled character in its place.
       try { resolveConfinedPath(root, dir, { mustExist: true }); } catch { continue; }
       const has = (stem: string) => ['webp', 'png'].some(ext => existsSync(join(root, dir, stem + '.' + ext)));
-      if (!has(join(id, 'walk'))) {
-        if (has(id) || has(join(id, id === 'joi' ? 'coat' : 'idle')) || existsSync(join(root, dir, id, 'oasis-pet.json'))) return null;
+      if (!has(join(id, pose))) {
+        if (has(id) || has(join(id, basePose)) || has(join(id, id === 'joi' ? 'coat' : 'idle')) || existsSync(join(root, dir, id, 'oasis-pet.json'))) return null;
         continue;
       }
     }
     for (const ext of ['webp', 'png'] as const) {
       try {
-        const path = resolveConfinedPath(root, join(dir, id, 'walk.' + ext), { mustExist: true });
+        const path = resolveConfinedPath(root, join(dir, id, pose + '.' + ext), { mustExist: true });
         if (dir && lstatSync(path).nlink !== 1) continue;
         const asset = readImage(path, MAX_SHEET_BYTES, root);
         if (!asset || asset.ext !== ext) continue;
         const info = detectImageHeader(asset.buffer);
         if (!info) continue;
-        const { cols, rows } = companionTake(id, info.width, info.height)
-          ?? (id === 'pup' ? { cols: 4, rows: 3 } : { cols: 6, rows: 6 });
+        const { cols, rows } = companionTake(id, info.width, info.height, variant || undefined)
+          ?? (id === 'pup' ? { cols: 4, rows: 3 } : id === 'golden' || id === 'whale' ? { cols: 9, rows: 8 } : { cols: 6, rows: 6 });
         if (info.width % cols) continue;
         const cell = info.width / cols;
         if (cell < 16 || cell > 512 || cell !== info.height / rows) continue;

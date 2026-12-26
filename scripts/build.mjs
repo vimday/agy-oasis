@@ -294,8 +294,8 @@ function createStaticCssMinifyPlugin() {
           const { code } = await esbuild.transform(m[2], { loader: 'css', minify: true, target: ['chrome126'] });
           const minCss = code.trim();
           let expr = JSON.stringify(minCss);
-          if (minCss.length >= 1400) {
-            const packed = packLosslessString(minCss, { maxEntries: 128, maxLen: 26, minCount: 3, minGain: 12, splitSep: '' });
+          if (minCss.length >= 800) {
+            const packed = packLosslessString(minCss, { maxEntries: 220, maxLen: 26, minCount: 2, minGain: 6, splitSep: '' });
             if (packed.dict && Buffer.byteLength(packed.data, 'utf8') + Buffer.byteLength(packed.dict, 'utf8') + 32 < Buffer.byteLength(minCss, 'utf8')) {
               expr = `/* @__PURE__ */ __oasisCssU(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`;
               usedUnpack = true;

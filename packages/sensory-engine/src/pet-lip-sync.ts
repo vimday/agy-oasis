@@ -147,7 +147,9 @@ export function sampleSpeechFrame(timeline: PetSpeechTimeline | null, elapsedMs:
   };
 }
 
-/** Returns whether to show the companion's pixel-locked `talk` sprite on its base pose. */
+const JOI_TALK_POSES = new Set(['coat', 'rain', 'noir', 'sync', 'billboard', 'cyber']);
+
+/** Returns whether to show the companion's pixel-locked `talk` (or `talk_<pose>`) sprite. */
 export function shouldShowTalkSprite(
   character: VectorCompanionId,
   basePoseKey: string,
@@ -155,7 +157,10 @@ export function shouldShowTalkSprite(
 ): boolean {
   if (!speech.active) return false;
   const defPose = character === 'joi' ? 'coat' : 'idle';
-  if (basePoseKey !== defPose) return false;
-  // Whale's `idle.webp` already has an open smile, so `talk.webp` is the closed-mouth frame.
-  return character === 'whale' ? !speech.mouthOpen : speech.mouthOpen;
+  const supported = basePoseKey === defPose
+    || (character === 'joi' && JOI_TALK_POSES.has(basePoseKey))
+    || (character === 'whale' && basePoseKey === 'chibi');
+  if (!supported) return false;
+  // Whale's `idle.webp` already has an open smile (`talk.webp` is closed-mouth); `chibi.webp` is closed (`talk_chibi.webp` is open).
+  return (character === 'whale' && basePoseKey === 'idle') ? !speech.mouthOpen : speech.mouthOpen;
 }

@@ -148,7 +148,7 @@ enum PetPresentationProbe {
             precondition(presentation.wake == nil && !presentation.waking(20))
         }
         for (actor, pose) in [("pup","idle"), ("golden","idle"), ("whale","idle"), ("whale","chibi"),
-                              ("rocky","idle"), ("tars","idle")] {
+                              ("rocky","idle"), ("joi","coat"), ("joi","cyber"), ("joi","billboard"), ("tars","idle")] {
             let greeting = PetWalkClip.greeting(actor, pose: pose)!
             precondition(greeting.frameCount == 72 && greeting.duration == 3 && greeting.stride == nil)
             var performance = PetPresentation()
@@ -167,12 +167,16 @@ enum PetPresentationProbe {
             precondition(PetWalkClip.greeting(actor, pose: "working") == nil)
         }
         precondition(PetMetalRenderer.verifyShaderLibraryCompiles(), "Metal 3.0 shader library failed to compile")
-        for (id, frames) in [("rocky", 72), ("joi", 117), ("pup", 48)] {
-            let clip = PetWalkClip.load(id)!
+        for (id, pose, frames, loop) in [
+            ("pup", "", 72, 14..<38), ("golden", "", 72, 22..<44), ("whale", "", 72, 19..<59),
+            ("whale", "chibi", 72, 21..<46), ("rocky", "", 72, 23..<46),
+            ("joi", "coat", 72, 14..<54), ("joi", "cyber", 72, 31..<56), ("joi", "billboard", 72, 24..<58),
+        ] {
+            let clip = PetWalkClip.load(id, pose: pose)!
             let frame = clip.slice(progress: 0, flip: false)
-            precondition(clip.fps == 24 && clip.frameCount == frames && frame.isRecorded)
+            precondition(clip.fps == 24 && clip.frameCount == frames && clip.dragLoop(id) == loop && frame.isRecorded)
             let fit = PetClipFit.framing(frame)
-            precondition(fit.scale > 1 && abs(fit.groundedY) < 0.03)
+            precondition(fit.scale > 1 && abs(fit.y) < 0.03 && abs(fit.groundedY) < 0.07)
             let last = clip.slice(progress: 1, flip: true)
             precondition(last.pixelCropRect.maxY == CGFloat(last.image.height))
             precondition(PetClipFit.framing(last).x == -fit.x)
