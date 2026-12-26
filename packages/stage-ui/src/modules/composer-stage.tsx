@@ -6,7 +6,7 @@ import {
 } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
-import { awaitingSound } from '../state-helpers.js';
+import { awaitingSound, resolveStageBandTelemetry } from '../state-helpers.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
 import { STAGE_OVERLAY_CSS, isStageVisualSuppressed, needsAnyStageVisual } from './composer-stage-styles.js';
@@ -149,6 +149,7 @@ export function createComposerStageModule(
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 
+    const bandTel = resolveStageBandTelemetry(s);
     pianoEngine?.updateConfig({
       mode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
       themeSlug: effectiveThemeSlug,
@@ -160,6 +161,8 @@ export function createComposerStageModule(
       aiWorking: isWorking,
       orbMode,
       locale: ctx.getLocale?.() ?? s.config.locale.locale,
+      activeWorkers: bandTel.activeWorkers,
+      tokensPerSec: bandTel.tokensPerSec,
     });
 
     const wantBeam = s.config.theme.borderBeamEnabled && !visSuppressed;

@@ -42,7 +42,7 @@ fi
 echo "[hook-probe] Running --probe, depth-safety, SOCK_STREAM, SOCK_DGRAM, udp.port, spool, and latency tests..."
 
 PROBE_OUT="$("${BIN}" --probe)"
-if [[ "${PROBE_OUT}" != '{"ok":true,"version":"2.11.0"}' ]]; then
+if [[ "${PROBE_OUT}" != '{"ok":true,"version":"2.12.0"}' ]]; then
   echo "[hook-probe] FAIL: unexpected --probe output: ${PROBE_OUT}" >&2
   exit 1
 fi

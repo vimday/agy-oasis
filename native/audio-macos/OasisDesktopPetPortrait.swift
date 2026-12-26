@@ -36,9 +36,11 @@ final class PetPortraitPlayback {
         }
         let duration = try await asset.load(.duration).seconds
         let (size, transform, traits, fps) = try await track.load(.naturalSize, .preferredTransform, .mediaCharacteristics, .nominalFrameRate)
-        guard duration >= 0.5, duration <= 12, traits.contains(.containsAlphaChannel),
+        let dim = CGRect(origin: .zero, size: size).applying(transform).size
+        let w = abs(dim.width), h = abs(dim.height), aspect = h > 0 ? w / h : 0
+        guard duration >= 0.5, duration <= 16, traits.contains(.containsAlphaChannel),
               fps.isFinite, fps >= 1, fps <= 120,
-              CGRect(origin: .zero, size: size).applying(transform).size == CGSize(width: 640, height: 640) else {
+              w >= 320, w <= 1280, h >= 320, h <= 720, aspect >= 0.8, aspect <= 2.0 else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return asset

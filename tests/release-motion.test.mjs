@@ -264,3 +264,83 @@ test('OasisMotionClock setTarget and stale IntersectionObserver re-observe preve
   fn(100);
   assert.equal(ticks, 1);
 });
+
+test('Vibe Band dynamically scales 4->10 musicians for concurrent windows and scales tempo with token rate', async () => {
+  const { resolveStageBandTelemetry } = await loadWorkspaceModule('stage-ui', 'state-helpers');
+  const band = new BandPhysics();
+  assert.equal(band.activeCount, 4);
+  assert.equal(band.members.filter((m) => m.enter === 1).length, 4);
+
+  // Single worker stays 4; 2 -> 5, 4 -> 7, 7+ -> clamped to 10
+  band.setLiveTelemetry(1, 20);
+  assert.equal(band.activeCount, 4);
+  band.setLiveTelemetry(2, 45);
+  assert.equal(band.activeCount, 5);
+  band.setLiveTelemetry(14, 160);
+  assert.equal(band.activeCount, 10);
+  band.setAiWorking(true, 'working');
+  for (let i = 0; i < 40; i++) band.step(28);
+  assert.ok(band.members.every((m) => m.enter > 0.95), 'all 10 musicians fade in cleanly');
+  const fastTempo = band.tempoMul;
+  const phaseFastStart = band.phase;
+  for (let i = 0; i < 10; i++) band.step(28);
+  const fastDelta = band.phase - phaseFastStart;
+
+  // Compare tempo & phase velocity against slower token rate
+  band.setLiveTelemetry(10, 15);
+  for (let i = 0; i < 80; i++) band.step(28);
+  const slowTempo = band.tempoMul;
+  const phaseSlowStart = band.phase;
+  for (let i = 0; i < 10; i++) band.step(28);
+  const slowDelta = band.phase - phaseSlowStart;
+  assert.ok(fastTempo > slowTempo * 1.35, `expected fast tempo (${fastTempo}) > 1.35x slow (${slowTempo})`);
+  assert.ok(fastDelta > slowDelta * 1.25, `expected faster phase progress (${fastDelta} vs ${slowDelta})`);
+
+  // Pointer hits & full 10-member canvas render (0 roundRect, 0 clip)
+  const hit = band.triggerPointer(0.92);
+  assert.equal(hit.role, 'vocal');
+  let roundRects = 0, clips = 0;
+  const { context, labels } = drawingSurface();
+  context.roundRect = () => { roundRects++; };
+  context.clip = () => { clips++; };
+  drawBandStage(context, 620, BAND_HEIGHT, 18, band, true);
+  assert.equal(roundRects, 0);
+  assert.equal(clips, 0);
+  assert.ok(labels.some((l) => l.text.includes('10x') && l.text.includes('15t/s')));
+
+  // Shrink cleanly back to 4 when concurrent workers finish
+  band.setAiWorking(false, 'idle');
+  band.setLiveTelemetry(0, 0);
+  assert.equal(band.activeCount, 4);
+  for (let i = 0; i < 60; i++) band.step(28);
+  assert.equal(band.members.slice(4).every((m) => m.enter === 0), true);
+  assert.equal(band.tempoMul, 1);
+
+  // Deduplicated multi-window telemetry resolver (external worker mirrored in overview.subagents must not double-count)
+  const tel = resolveStageBandTelemetry({
+    telemetry: {
+      activeSubagentCount: 1,
+      conversations: [
+        { conversationId: 'c1', isActive: true, avgDecodeTps: 68 },
+        { conversationId: 'c2', isActive: true, avgDecodeTps: 52 },
+        { conversationId: 'c3', isActive: false, avgDecodeTps: 10 },
+      ],
+    },
+    sidebarStates: { c2: { state: 'running' }, c4: { state: 'running' }, c5: { state: 'idle' } },
+    activeConversation: { conversationId: 'c1', isActive: true, avgDecodeTps: 68 },
+    overview: { subagents: [{ id: 'sa1', status: 'running' }, { id: 'ext:w1', status: 'running' }] },
+    externalWorkers: [{ id: 'w1', status: 'running' }, { id: 'w2', status: 'running' }, { id: 'w3', status: 'done' }],
+    speedHistory: [95],
+  });
+  // Unique conversations: c1, c2, c4 (3) + unique extra running: sa1, ext:w1, ext:w2 (3) = 6
+  assert.equal(tel.activeWorkers, 6);
+  assert.equal(tel.tokensPerSec, 120);
+
+  // Idle state & NaN inputs must return 0 workers and 0 tokensPerSec (never leak stale speedHistory)
+  const idleTel = resolveStageBandTelemetry({
+    telemetry: { activeSubagentCount: Number.NaN, conversations: [] },
+    activeConversation: { conversationId: 'c1', isActive: false, avgDecodeTps: Number.NaN },
+    speedHistory: [140],
+  });
+  assert.deepEqual(idleTel, { activeWorkers: 0, tokensPerSec: 0 });
+});

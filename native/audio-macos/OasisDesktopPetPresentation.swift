@@ -272,11 +272,16 @@ extension OasisDesktopPetPanel {
         // A frame sequence owns the entire silhouette. Keep resolving the
         // current outfit underneath it so a stop returns directly to that pose.
         if (physicsState.isWalking || physicsState.gait.amount > 0),
-           state.character == "whale" || state.character == "tars" {
+           state.character == "whale" || state.character == "tars" || state.character == "joi" {
+            if state.character == "joi", !bodyPoseForTouch.isEmpty,
+               PetGaitClock.canWalk("joi", pose: bodyPoseForTouch) {
+                return bodyPoseForTouch
+            }
             let pose = DesktopPetState.resolvePoseKey(character: state.character,
-                mood: "idle", style: activeStyle, altFrame: false)
+                mood: state.character == "joi" ? mood : "idle", style: activeStyle, altFrame: false)
             if PetWalkProfile(character: state.character, pose: pose) != nil
-                || (state.character == "tars" && pose == "endurance") { return pose }
+                || (state.character == "tars" && pose == "endurance")
+                || (state.character == "joi" && PetWalkClip.load("joi", pose: pose) != nil) { return pose }
             return DesktopPetState.defaultPose(for: state.character)
         }
         let pinned = (state.character == "joi" && activeStyle != "auto") || activeStyle == "chibi"

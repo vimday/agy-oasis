@@ -2,7 +2,7 @@
   "command": "node",
   "args": ["--max-old-space-size=256", "main.mjs"],
   "env": {
-    "AGY_OASIS_VERSION": "2.11.0",
+    "AGY_OASIS_VERSION": "2.12.0",
     "NODE_USE_ENV_PROXY": "0"
   },
   "restart_policy": "on-failure",

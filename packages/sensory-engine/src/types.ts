@@ -141,4 +141,6 @@ export interface PianoRenderConfig {
   aiWorking?: boolean;
   orbMode?: string;
   locale?: string;
+  activeWorkers?: number;
+  tokensPerSec?: number;
 }

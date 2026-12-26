@@ -68,6 +68,7 @@ final class PetCanvasView: NSView {
     private var metrics = PetLayoutMetrics.forSize("md")
     private let hoverZone = PetHoverZoneView(frame: .zero)
     private var liveHitGeometry = PetLiveHitGeometry.empty
+    private var liveSpriteRect: CGRect = .zero
     private var pressedPart: (u: Double, v: Double, paw: Float)?
     private var guidingWalk = false
 
@@ -178,6 +179,7 @@ final class PetCanvasView: NSView {
     func releaseSurface() {
         cancelActiveDrag()
         liveHitGeometry = .empty
+        liveSpriteRect = .zero
         backCtx = nil; frontCtx = nil; fallbackCtx = nil
         cachedBackKey = ""
         bitmapPxW = 0; bitmapPxH = 0
@@ -197,6 +199,27 @@ final class PetCanvasView: NSView {
 
     func clearProximity() { controller?.handleProximityExited() }
 
+    private var currentSpriteRect: CGRect {
+        liveSpriteRect.width > 4 && liveSpriteRect.height > 4 ? liveSpriteRect : metrics.characterRect
+    }
+
+    private func resolveSpriteRect(for snap: PetRenderSnapshot) -> CGRect {
+        guard snap.atlasSlice == nil, snap.state.character == "joi", snap.poseKey == "hologram",
+              snap.morphProgress >= 0.999 || snap.previousPoseKey == nil || snap.previousPoseKey == "hologram",
+              let img = PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false),
+              img.width > 0, img.height > 0 else {
+            return metrics.characterRect
+        }
+        let aspect = CGFloat(img.width) / CGFloat(img.height)
+        guard aspect > 1.15 else { return metrics.characterRect }
+        let maxW = min(max(metrics.charSize, bounds.width - 12.0), floor(metrics.charSize * 1.66))
+        let targetH = min(metrics.charSize, floor(maxW / aspect))
+        let targetW = min(maxW, floor(targetH * aspect))
+        let x = floor((bounds.width - targetW) * 0.5)
+        let y = floor(metrics.characterRect.minY + max(0.0, (metrics.characterRect.height - targetH) * 0.36))
+        return CGRect(x: x, y: y, width: targetW, height: targetH)
+    }
+
     /// Single source of truth for pixel-exact visible hit-testing (satellites, visible rounded pill, opaque character silhouette).
     func hitTarget(at local: CGPoint) -> PetHitTarget {
         if let sat = satelliteLayer.hitTestSatellite(at: local) {
@@ -206,14 +229,14 @@ final class PetCanvasView: NSView {
            PetAlphaHitMaskCache.roundedRectContains(pillRect, point: local, cornerRadius: min(12.5, pillRect.height * 0.5)) {
             return .pill(pillRect)
         }
-        if let uv = liveHitGeometry.hitCharacterUV(localPoint: local, spriteRect: metrics.characterRect) {
+        if let uv = liveHitGeometry.hitCharacterUV(localPoint: local, spriteRect: currentSpriteRect) {
             return .character(u: uv.u, v: uv.v)
         }
         return .none
     }
 
     private var petVisibleRect: CGRect {
-        liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        liveHitGeometry.visibleCharacterRect(spriteRect: currentSpriteRect)
     }
 
     var visibleCharacterWidth: CGFloat {
@@ -246,7 +269,7 @@ final class PetCanvasView: NSView {
 
     func updateProximity(localPoint local: CGPoint, target: PetHitTarget, externalDragActive: Bool, keepPillHover: Bool = false) {
         // Keep gaze coordinates anchored to the resting silhouette as the paw reaches.
-        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: metrics.characterRect)
+        let visR = liveHitGeometry.visibleCharacterRect(spriteRect: currentSpriteRect)
         guard visR.width > 0, visR.height > 0 else { return }
         let sat: DesktopPetSatellite? = {
             if !externalDragActive, case .satellite(let s) = target { return s }
@@ -566,7 +589,9 @@ final class PetCanvasView: NSView {
     }
 
     func commitFrame(_ snap: PetRenderSnapshot) {
-        controller?.localClip.sync(snap, on: self, rect: metrics.characterRect)
+        let spriteRect = resolveSpriteRect(for: snap)
+        liveSpriteRect = spriteRect
+        controller?.localClip.sync(snap, on: self, rect: spriteRect)
         guard bounds.width >= 8, bounds.height >= 8 else { return }
         autoreleasepool {
             let scale = min(3.0, max(1.0, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0))
@@ -577,7 +602,7 @@ final class PetCanvasView: NSView {
             let isDark = snap.state.isDark
                 ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
 
-            let usedMetal = renderMetalSpriteIfPossible(snap: snap, scale: scale, isDark: isDark)
+            let usedMetal = renderMetalSpriteIfPossible(snap: snap, spriteRect: spriteRect, scale: scale, isDark: isDark)
             metalRenderer?.metalLayer.isHidden = !usedMetal
             if usedMetal {
                 if fallbackSpriteLayer.contents != nil {
@@ -673,7 +698,7 @@ final class PetCanvasView: NSView {
                     ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
                     ctx.saveGState()
                     ctx.scaleBy(x: scale, y: scale)
-                    PetVectorRenderer.drawCharacter(in: ctx, rect: metrics.characterRect, snap: snap, isDark: isDark)
+                    PetVectorRenderer.drawCharacter(in: ctx, rect: spriteRect, snap: snap, isDark: isDark)
                     ctx.restoreGState()
                     CATransaction.begin()
                     CATransaction.setDisableActions(true)
@@ -698,12 +723,12 @@ final class PetCanvasView: NSView {
                 allowPulse: allowSatPulse
             )
             let pillSpec = resolvePillContent(snap: snap, isDark: isDark)
-            pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark)
+            pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark, spriteTopY: spriteRect.maxY)
             syncHoverZoneFrame()
         }
     }
 
-    private func renderMetalSpriteIfPossible(snap: PetRenderSnapshot, scale: CGFloat, isDark: Bool) -> Bool {
+    private func renderMetalSpriteIfPossible(snap: PetRenderSnapshot, spriteRect: CGRect, scale: CGFloat, isDark: Bool) -> Bool {
         guard let mr = ensureMetalRendererIfAvailable(), mr.isReady else { return false }
         let ch = snap.state.character
         let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
@@ -993,7 +1018,7 @@ final class PetCanvasView: NSView {
             rigWeight: rigWeight,
             projectsLight: ch == "joi" && snap.state.style == "hologram" && !portrait && (bundled || recordedWalk)
         )
-        let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
+        let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: spriteRect)
         let dynPivotV: Float = max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))
         liveHitGeometry = PetLiveHitGeometry(
             character: ch,

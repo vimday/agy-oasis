@@ -1,19 +1,17 @@
-// Encode 640×640 straight RGBA frames at 30 fps as a local HEVC-with-alpha pet clip.
+// Encode straight RGBA frames at 30 fps as a local HEVC-with-alpha pet clip (640×640 default, or --size WxH up to 1280×720).
 // macOS 13+, Xcode Command Line Tools. The optional AAC track must match the video within a frame.
-// swift -target "$(uname -m)-apple-macosx13.0" scripts/encode-pet-clip.swift frames.rgba output.mov [voice.m4a]
+// swift -target "$(uname -m)-apple-macosx13.0" scripts/encode-pet-clip.swift [--size WxH] frames.rgba output.mov [voice.m4a]
 import AVFoundation
 import Accelerate
 import VideoToolbox
 
-private let side = 640
-private let frameBytes = side * side * 4
 private let fps: CMTimeScale = 30
 private struct Failure: LocalizedError {
     let errorDescription: String?
     init(_ description: String) { errorDescription = description }
 }
 
-private func pixelBuffer(_ frame: Data, in pool: CVPixelBufferPool) throws -> CVPixelBuffer {
+private func pixelBuffer(_ frame: Data, width: Int, height: Int, in pool: CVPixelBufferPool) throws -> CVPixelBuffer {
     var created: CVPixelBuffer?
     guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &created) == kCVReturnSuccess,
           let buffer = created, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess
@@ -21,12 +19,11 @@ private func pixelBuffer(_ frame: Data, in pool: CVPixelBufferPool) throws -> CV
     defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
     CVBufferSetAttachment(buffer, kCVImageBufferAlphaChannelModeKey,
                           kCVImageBufferAlphaChannelMode_StraightAlpha, .shouldPropagate)
-    let size = vImagePixelCount(side)
     let status = frame.withUnsafeBytes { bytes -> vImage_Error in
         var rgba = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes.baseAddress),
-                                 height: size, width: size, rowBytes: side * 4)
+                                 height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width * 4)
         var bgra = vImage_Buffer(data: CVPixelBufferGetBaseAddress(buffer),
-                                 height: size, width: size, rowBytes: CVPixelBufferGetBytesPerRow(buffer))
+                                 height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: CVPixelBufferGetBytesPerRow(buffer))
         return vImagePermuteChannels_ARGB8888(&rgba, &bgra, [2, 1, 0, 3], vImage_Flags(kvImageNoFlags))
     }
     guard status == kvImageNoError else { throw Failure("Frame conversion failed.") }
@@ -69,23 +66,24 @@ private func requireRegularFile(_ url: URL, label: String) throws {
     }
 }
 
-private func encode(_ rgba: URL, to output: URL, voiceURL: URL?) async throws {
+private func encode(_ rgba: URL, width: Int, height: Int, to output: URL, voiceURL: URL?) async throws {
     try requireRegularFile(rgba, label: "Input RGBA file")
     if let voiceURL { try requireRegularFile(voiceURL, label: "Voice audio file") }
+    let frameBytes = width * height * 4
     let file = try FileHandle(forReadingFrom: rgba)
     defer { try? file.close() }
     let bytes = try file.seekToEnd()
     try file.seek(toOffset: 0)
     let frames = Int64(bytes / UInt64(frameBytes))
-    guard (15...360).contains(frames), bytes % UInt64(frameBytes) == 0 else {
-        throw Failure("Input must contain 15–360 complete 640×640 RGBA frames (0.5–12 s at 30 fps).")
+    guard (15...450).contains(frames), bytes % UInt64(frameBytes) == 0 else {
+        throw Failure("Input must contain 15–450 complete \(width)×\(height) RGBA frames (0.5–15 s at 30 fps).")
     }
     let duration = CMTime(value: frames, timescale: fps)
     let writer = try AVAssetWriter(outputURL: output, fileType: .mov)
     let settings: [String: Any] = [
-        AVVideoCodecKey: AVVideoCodecType.hevcWithAlpha, AVVideoWidthKey: side, AVVideoHeightKey: side,
+        AVVideoCodecKey: AVVideoCodecType.hevcWithAlpha, AVVideoWidthKey: width, AVVideoHeightKey: height,
         AVVideoCompressionPropertiesKey: [
-            AVVideoAverageBitRateKey: 5_500_000, AVVideoExpectedSourceFrameRateKey: fps,
+            AVVideoAverageBitRateKey: width > 720 ? 6_500_000 : 5_500_000, AVVideoExpectedSourceFrameRateKey: fps,
             AVVideoMaxKeyFrameIntervalKey: fps, AVVideoAllowFrameReorderingKey: false,
             kVTCompressionPropertyKey_TargetQualityForAlpha as String: 1.0,
             kVTCompressionPropertyKey_AlphaChannelMode as String: kVTAlphaChannelMode_StraightAlpha
@@ -101,7 +99,7 @@ private func encode(_ rgba: URL, to output: URL, voiceURL: URL?) async throws {
     }
     let video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
     let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
-        kCVPixelBufferWidthKey as String: side, kCVPixelBufferHeightKey as String: side,
+        kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
         kCVPixelBufferIOSurfacePropertiesKey as String: [:]
     ])
@@ -134,7 +132,7 @@ private func encode(_ rgba: URL, to output: URL, voiceURL: URL?) async throws {
                     throw Failure("Truncated RGBA stream.")
                 }
                 let time = CMTime(value: index, timescale: fps)
-                guard adaptor.append(try pixelBuffer(frame, in: pool), withPresentationTime: time) else {
+                guard adaptor.append(try pixelBuffer(frame, width: width, height: height, in: pool), withPresentationTime: time) else {
                     throw writer.error ?? Failure("Cannot encode frame \(index).")
                 }
             }
@@ -162,20 +160,36 @@ private func encode(_ rgba: URL, to output: URL, voiceURL: URL?) async throws {
 }
 
 do {
-    let args = CommandLine.arguments
-    guard (3...4).contains(args.count), args[2].lowercased().hasSuffix(".mov") else {
-        throw Failure("Usage: swift scripts/encode-pet-clip.swift frames.rgba output.mov [voice.m4a]")
+    var width = 640, height = 640
+    var pos: [String] = []
+    var i = 1
+    let argv = CommandLine.arguments
+    while i < argv.count {
+        if argv[i] == "--size" {
+            guard i + 1 < argv.count else { throw Failure("--size requires a WxH value.") }
+            let parts = argv[i + 1].lowercased().split(separator: "x").compactMap { Int($0) }
+            let aspect = parts.count == 2 && parts[1] > 0 ? Double(parts[0]) / Double(parts[1]) : 0
+            guard parts.count == 2, (320...1280).contains(parts[0]), (320...720).contains(parts[1]),
+                  parts[0] % 2 == 0, parts[1] % 2 == 0, (0.8...2.0).contains(aspect) else {
+                throw Failure("--size must be even WxH in 320..1280 × 320..720 with aspect 0.8..2.0.")
+            }
+            width = parts[0]; height = parts[1]; i += 2; continue
+        }
+        pos.append(argv[i]); i += 1
     }
-    let destination = URL(fileURLWithPath: args[2])
+    guard (2...3).contains(pos.count), pos[1].lowercased().hasSuffix(".mov") else {
+        throw Failure("Usage: swift scripts/encode-pet-clip.swift [--size WxH] frames.rgba output.mov [voice.m4a]")
+    }
+    let destination = URL(fileURLWithPath: pos[1])
     guard (try? FileManager.default.attributesOfItem(atPath: destination.path)) == nil else {
         throw Failure("Output already exists. Choose a new .mov file.")
     }
     let temp = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).mov")
     defer { try? FileManager.default.removeItem(at: temp) }
-    try await encode(URL(fileURLWithPath: args[1]), to: temp,
-                     voiceURL: args.count == 4 ? URL(fileURLWithPath: args[3]) : nil)
+    try await encode(URL(fileURLWithPath: pos[0]), width: width, height: height, to: temp,
+                     voiceURL: pos.count == 3 ? URL(fileURLWithPath: pos[2]) : nil)
     try FileManager.default.moveItem(at: temp, to: destination)
-    print("Verified \(destination.lastPathComponent) · HEVC with alpha\(args.count == 4 ? " + AAC" : "")")
+    print("Verified \(destination.lastPathComponent) · \(width)×\(height) HEVC with alpha\(pos.count == 3 ? " + AAC" : "")")
 } catch {
     let details = [error.localizedDescription, (error as NSError).localizedFailureReason].compactMap { $0 }
     FileHandle.standardError.write(Data((details.joined(separator: " ") + "\n").utf8))

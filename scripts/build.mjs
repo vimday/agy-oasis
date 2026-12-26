@@ -226,7 +226,7 @@ function stageNativeBinaries() {
 
 /** Minifies static (no `${`) CSS and GLSL shader template literals across browser UI modules. */
 function createStaticCssMinifyPlugin() {
-  const STATIC_CSS_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*(?:CSS|STYLES?)[A-Z0-9_]*\s*=\s*)`([^`\\]*)`/g;
+  const STATIC_CSS_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*(?:CSS|STYLES?)\b\s*=\s*)`([^`\\]*)`/g;
   const STATIC_GLSL_TPL_RE = /((?:export\s+)?const\s+[A-Z0-9_]*FRAG_SRC\s*=\s*)`([^`\\$]*)`/g;
   return {
     name: 'agy-oasis-minify-static-css',
@@ -240,18 +240,21 @@ function createStaticCssMinifyPlugin() {
         let lastIndex = 0;
         for (const m of src.matchAll(STATIC_CSS_TPL_RE)) {
           if (m[2].includes('${')) {
-            // Safe two-tier minifier for interpolated CSS templates: mask balanced ${...}, run esbuild CSS minify, fallback to safe compaction.
+            // Safe two-tier minifier for interpolated CSS templates: mask balanced ${...}, run esbuild CSS minify, fallback on masked only.
             let body = m[2];
             const exprs = [];
-            let masked = '';
+            let masked = '', safeInterp = true;
             for (let i = 0; i < body.length; i++) {
               if (body[i] === '$' && body[i + 1] === '{') {
                 let depth = 1, j = i + 2;
                 while (j < body.length && depth > 0) {
-                  if (body[j] === '{') depth++;
-                  else if (body[j] === '}') depth--;
+                  const ch = body[j];
+                  if (ch === "'" || ch === '"' || ch === '/' || ch === '\\') { safeInterp = false; break; }
+                  if (ch === '{') depth++;
+                  else if (ch === '}') depth--;
                   j++;
                 }
+                if (!safeInterp || depth !== 0) { safeInterp = false; break; }
                 const idx = exprs.length;
                 exprs.push(body.slice(i, j));
                 masked += `__OASIS_E${idx}__`;
@@ -260,32 +263,55 @@ function createStaticCssMinifyPlugin() {
                 masked += body[i];
               }
             }
+            if (!safeInterp) continue;
             let compacted = null;
             try {
               const { code } = await esbuild.transform(masked, { loader: 'css', minify: true, target: ['chrome126'] });
-              let restored = code.trim();
-              let ok = !restored.includes('`') && !restored.includes('\\');
-              for (let k = 0; ok && k < exprs.length; k++) {
-                const tok = `__OASIS_E${k}__`;
-                const first = restored.indexOf(tok);
-                if (first < 0 || restored.indexOf(tok, first + 1) >= 0) { ok = false; break; }
-                restored = restored.replace(tok, () => exprs[k]);
-              }
-              if (ok) compacted = restored;
+              const trimmed = code.trim();
+              if (!trimmed.includes('`') && !trimmed.includes('\\')) compacted = trimmed;
             } catch {}
             if (!compacted) {
-              compacted = m[2]
+              compacted = masked
                 .replace(/\/\*[\s\S]*?\*\//g, '')
                 .replace(/[ \t]*\r?\n[ \t]*/g, ' ')
                 .replace(/\s*([{}:;,])\s*/g, '$1')
                 .replace(/;}/g, '}')
                 .replace(/:\s*/g, ':')
                 .trim();
-              // Restore required spaces around + / - inside calc() and media `and (` / `not (`
               compacted = compacted.replace(/(\b(?:and|or|not))\(/g, '$1 (').replace(/\)(\b(?:and|or)\b)/g, ') $1');
             }
-            if (compacted.length < m[2].length) {
-              out += src.slice(lastIndex, m.index) + m[1] + '`' + compacted + '`';
+            // Verify every placeholder survived exactly once before restoring/packing.
+            let tokensOk = true;
+            for (let k = 0; k < exprs.length; k++) {
+              const tok = `__OASIS_E${k}__`;
+              const first = compacted.indexOf(tok);
+              if (first < 0 || compacted.indexOf(tok, first + 1) >= 0) { tokensOk = false; break; }
+            }
+            if (!tokensOk) continue;
+            const restored = exprs.reduce((acc, ex, k) => acc.replace(`__OASIS_E${k}__`, () => ex), compacted);
+            if (restored.length < m[2].length || restored.length >= 1200) {
+              const parts = [];
+              let packedAny = false;
+              const emitStatic = (chunk) => {
+                if (!chunk) return;
+                if (chunk.length >= 800) {
+                  const packed = packLosslessString(chunk, { maxEntries: 220, maxLen: 26, minCount: 2, minGain: 6, splitSep: '' });
+                  if (packed.dict && Buffer.byteLength(packed.data, 'utf8') + Buffer.byteLength(packed.dict, 'utf8') + 32 < Buffer.byteLength(chunk, 'utf8')) {
+                    parts.push(`/* @__PURE__ */ __oasisCssU(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`);
+                    usedUnpack = true; packedAny = true;
+                    return;
+                  }
+                }
+                parts.push(JSON.stringify(chunk));
+              };
+              const chunks = compacted.split(/__OASIS_E(\d+)__/);
+              for (let c = 0; c < chunks.length; c++) {
+                if (c % 2 === 0) emitStatic(chunks[c]);
+                else parts.push(`(${exprs[Number(chunks[c])].slice(2, -1)})`);
+              }
+              if (packedAny && parts.length > 0 && parts[0].startsWith('(')) parts.unshift('""');
+              const replacement = packedAny ? parts.join('+') : '`' + restored + '`';
+              out += src.slice(lastIndex, m.index) + m[1] + replacement;
               lastIndex = m.index + m[0].length;
               changed = true;
             }

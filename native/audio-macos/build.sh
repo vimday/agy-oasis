@@ -140,7 +140,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.11.0"
+assert probe["version"] == "2.12.0"
 assert probe["hitMaskSelfTest"] is True, f"hitMaskSelfTest failed: {probe}"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.11.0"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.12.0"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"

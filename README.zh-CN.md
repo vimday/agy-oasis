@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.11.0 全阵容伴侣丝滑切换 · 全息 Joi 电影级溶图与零硬切过渡引擎</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.12.0 Joi 全穿搭丝滑步行 · 宽屏电影全息与编程乐队 4→10 动态变频</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -61,7 +61,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ![v1.2 六款旗舰无边框实时舞台实景：Vibe Band 编程乐队、光学焦散织机、金缮流金裂纹、共振单摆、克拉尼沙图与折纸波纹](./docs/assets/oasis-stages-gallery.png)
 
-> 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
+> 全部 20 款动效引擎：`band`（编程乐队 + 黑客代码雨：默认 4 人，多窗口并发自动扩编至最多 10 人并随实时 Token 速率变频）· `caustic`（光学焦散织机 Caustic Loom）· `kintsugi`（金缮流金裂纹 Kintsugi Seam）· `murmur`（暮光椋鸟群舞 Starling Murmuration）· `pendulum`（共振单摆 Pendulum Wave）· `chladni`（克拉尼沙图 Chladni Sand）· `origami`（折纸波纹 Kinetic Origami）· `celestial`（开普勒星轨引力交响）· `koi`（水墨锦鲤池）· `ferro`（64 节点铁磁流体波 + 李萨如示波器）· `arcade`（可玩霓虹微街机）· `piano`（3D 双重擒纵毛毡钢琴）· `melodyhop` · `duel`（暗影对决）· `cyberrun`（矢量奔跑者）· `spacewalk` · `cyberpunk` · `spectrum` · `pulse` · `off`。
 
 ### 桌面机器人与六大灵动伴侣（Metal 3.0 灵动伴侣引擎 v3.0 + 开放 Confirmo / Codex 社区生态）
 六款内置伴侣保留原画，互动时由 Metal 驱动局部关节。动作幅度随角色和造型调整。macOS 会根据显示器和电源状态调节刷新频率，开启「减少动态效果」后使用静态姿势。
@@ -82,7 +82,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 - **线条小狗 · 小白（`pup`）与小金毛（`golden`）** 保留 Moonlab 原画的断线笔触、纯净配色与笑眼。两位均配备 72 帧（`9×8`，320 px，24 fps）实录步行（小白全程 72 帧双耳直立零下垂）与 15 fps 唤醒动画；工作时双爪交替敲键，书桌和显示器保持固定。
 - **DeepSeek 蓝鲸娘 · 蓝色大肥鱼（`whale`）**：水手服与 Q 版双造型均配备 72 帧（`9×8`，320 px，24 fps）实录步行与玩偶防瞬移问候，保留 **2 层独立摆尾架构（`tail_back.webp` + `body_main.webp`）**、Q 版专属 2.5D 权重图与逐像素眨眼/口型差分，卫衣等其余造型步行时保持原服装走流畅程序步态。
 - **Rocky（`rocky`）** 升级为五条火山岩足全员交替迈步的 72 帧（`9×8`，320 px，24 fps）横行步态。试试轻点前爪、背甲，或在等待时碰拳。
-- **Joi（`joi`）** 全六套穿搭均配备专属 2.5D 权重图、逐像素眨眼与口型同步、不切装休眠态及柔和衣袖阻尼（macOS 60–120 Hz 丝滑刷新），黑风衣、霓虹风衣与霓虹夜幕更内置 `352 px` 72 帧高清步行与 `256 px` 问候片段，其余穿搭共享黑风衣 352 px 步行并在收步后自然恢复原造型。拖动透明全息人像时保持原貌。
+- **Joi（`joi`）** 全六套穿搭均配备专属 2.5D 权重图、逐像素眨眼与口型同步、不切装休眠态及柔和衣袖阻尼（macOS 60–120 Hz 丝滑刷新）。全部 6 套站立穿搭均可在自身服装下丝滑走路：黑风衣、霓虹风衣与霓虹夜幕配备 `352 px` 72 帧高清实录步行与 `256 px` 问候，同步纱裙（Sync）、透明雨衣（Rain）与翡翠旗袍（Noir）配备 60–120 Hz Metal / WebGL 分腿程序化走步，拖拽绝不切回黑风衣。本地透明全息人像同时兼容方形与最高 `1280×720` 宽屏电影含声视口，拖动时保持原貌。
 - **TARS（`tars`）** 四块机身联动迈步，侧板和胸前屏幕可分别触碰。可选三款机身和五档幽默度。
 - **开放社区伴侣生态（原生兼容 Confirmo `8×7` & ChatGPT/Codex `8×9` / `8×11`）**：在 **模式 → 桌面机器人与伴侣** 直接拖拽导入 PNG / WebP / ZIP / 文件夹（或执行 `agy-oasis pet import <路径>`），自动完成 Confirmo `#FF00FF` 品红抠图与 2px 去紫边、自动解析 Codex `pet.json`，内置运动所有权互斥、`160ms` 跨态平滑混合、阻尼水平转身与自定义双语 `quips.zh`，落盘至 `~/.gemini/oasis/pet-art/<slug>/` 即刻享有全套 Oasis 能力。
 

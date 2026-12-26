@@ -10,8 +10,19 @@ export function footLift(phase: number) {
 
 export function animateGait(id: VectorCompanionId, m: StageMotion, j: Joints, rotate: Pivot, variant: StageVariant) {
   if (id === 'joi') upperBody(m, j, rotate, variant);
-  if (!m.pace || (id !== 'whale' && id !== 'tars')) return;
+  const joiMesh = id === 'joi' && (variant === 'sync' || variant === 'rain' || variant === 'noir');
+  if (!m.pace || (id !== 'whale' && id !== 'tars' && !joiMesh)) return;
   const liftL = footLift(m.step) * m.pace, liftR = footLift(m.step + Math.PI) * m.pace;
+  if (joiMesh) {
+    const cx = variant === 'rain' ? 346 : variant === 'noir' ? 320 : 340;
+    const liftAmp = variant === 'rain' ? 18 : 13;
+    for (const side of [0, 1]) {
+      const lift = side ? liftR : liftL, contact = side ? m.contactR : m.contactL, bend = side ? -lift : lift;
+      rotate(6 + side, cx + (side ? 16 : -16), 348, -1.1 * bend, 0, -4 * lift + contact * 0.3);
+      rotate(8 + side, cx + (side ? 14 : -14), 584, -0.7 * bend, 2.6 * bend, contact - liftAmp * lift);
+    }
+    return;
+  }
   if (variant === 'chibi') {
     rotate(6, 259, 578, -1.8 * liftL, 2 * liftL, m.contactL - 15 * liftL);
     rotate(7, 335, 578, 1.8 * liftR, -2 * liftR, m.contactR - 15 * liftR);

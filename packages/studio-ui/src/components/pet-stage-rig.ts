@@ -92,11 +92,21 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
     const sleeveR = clasped ? 0 : sleeve * right(rain ? 299 : 284, rain ? 403 : 389) * left(442, 581);
     const headX = rain ? 350 : variant === 'sync' ? 332 : pointing ? 310 : clasped ? 319 : 323;
     const hem = (clasped ? below(271, 361) : below(193, 298)) * (clasped || variant === 'sync' ? top(436, 554) : top(352, 448));
+    let legL = 0, legR = 0, shoeL = 0, shoeR = 0;
+    if (variant === 'sync' || variant === 'rain' || variant === 'noir') {
+      const ch = rain ? 346 : clasped ? 320 : 340;
+      const hipY = rain ? 330 : 340, cutY = rain ? 406 : clasped ? 514 : 544;
+      const leg = below(hipY, cutY + 28) * right(ch - 95, ch - 30) * left(ch + 30, ch + 95);
+      const knee = below(446, 530);
+      const half = 18 - 10 * below(cutY - 12, cutY + 34);
+      const r = leg * split(ch - half, ch + half), l = leg - r;
+      legL = l * (1 - knee); legR = r * (1 - knee); shoeL = l * knee; shoeR = r * knee;
+    }
     return armWeights([
       top(93, 169) * cap(headX, 104, 110) * (pointing ? left(333, 386) : 1),
       below(94, 141) * top(182, 256) * cap(headX, 161, 110), 0, sleeveL, sleeveR,
       hem * cap(headX, 253, 165),
-      0, 0, 0, 0, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
+      legL, legR, shoeL, shoeR, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
     ], x, y, variant);
   }
   // Vertical hinges are continuous with the center display. Each outer
@@ -130,9 +140,12 @@ export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: 
       const x = col * PORTRAIT_SIZE / grid, y = row * PORTRAIT_SIZE / grid;
       vertices.set([x, y, ...weightAt(id, x, y, variant)], i * STRIDE);
       if (row === grid || col === grid) continue;
-      // The transparent strip between the whale's shoes has no surface.
+      // The transparent strip between shoes has no surface.
       if (id === 'whale' && !variant && y >= 488 && x >= 260 && x < 284) continue;
       if (id === 'whale' && variant === 'chibi' && y >= 492 && x >= 288 && x < 304) continue;
+      if (id === 'joi' && variant === 'rain' && y >= 416 && x >= 340 && x < 352) continue;
+      if (id === 'joi' && variant === 'noir' && y >= 520 && x >= 312 && x < 328) continue;
+      if (id === 'joi' && variant === 'sync' && y >= 552 && x >= 336 && x < 344) continue;
       const b = i + width;
       indices.set([i, i + 1, b, i + 1, b + 1, b], next);
       next += 6;

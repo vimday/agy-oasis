@@ -54,8 +54,9 @@ function drawHoloTerminal(
 function drawMusician(
   ctx: CanvasRenderingContext2D, px: number, floorY: number, m: BandMember, s: BandState, isDark: boolean, cyan: string, azure: string, mint: string, gold: string, core: string,
 ): void {
-  const main = m.role === 'keys' ? mint : m.role === 'guitar' ? cyan : m.role === 'bass' ? azure : cyan;
-  const trim = m.role === 'drums' ? gold : m.role === 'keys' ? cyan : mint;
+  if (m.enter <= 0.02) return;
+  const main = m.role === 'keys' || m.role === 'violin' ? mint : m.role === 'bass' || m.role === 'dj' ? azure : m.role === 'sax' || m.role === 'perc' ? gold : cyan;
+  const trim = m.role === 'drums' || m.role === 'keytar' || m.role === 'vocal' ? gold : m.role === 'keys' || m.role === 'sax' ? cyan : mint;
   const p = s.phase, act = Math.max(m.play, s.energy * 0.45), by = floorY - m.jump;
   const headbang = Math.sin(p * 2.0 + m.x * 11) * (0.6 + m.bob * 2.8);
   const sway = Math.sin(p * 1.3 + m.x * 8) * (0.03 + act * 0.16);
@@ -66,6 +67,8 @@ function drawMusician(
   const ln = (x0: number, y0: number, x1: number, y1: number) => { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); };
   const st = (col: string, lw: number, fn: () => void) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); fn(); ctx.stroke(); };
 
+  ctx.save();
+  if (m.enter < 0.99) ctx.globalAlpha = m.enter;
   if (m.spot > 0.14) {
     const cone = ctx.createLinearGradient(px, 0, px, floorY);
     cone.addColorStop(0, rgba(main, m.spot * (isDark ? 0.14 : 0.09)));
@@ -74,7 +77,7 @@ function drawMusician(
     ctx.beginPath(); ctx.moveTo(px - 3, 0); ctx.lineTo(px + 3, 0); ctx.lineTo(px + 18, floorY); ctx.lineTo(px - 18, floorY); ctx.closePath(); ctx.fill();
   }
 
-  ctx.save(); ctx.translate(px, by); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.translate(px, by); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // Subtle dash speed-lines when swapping stage positions!
   if (swapping && Math.abs(m.dx) > 0.01) {
     const trail = m.dx > 0 ? 1 : -1;
@@ -102,8 +105,8 @@ function drawMusician(
     ctx.beginPath(); ctx.arc(hx, hy, 2.7, 0, Math.PI * 2); ctx.fill();
     st(rgba(core, 0.92), 1.3, () => ln(hx - 0.5 * dir, hy - 0.2, hx + 2.6 * dir, hy - 0.4));
     st(rgba(cyan, 0.72), 1.15, () => ctx.arc(hx, hy, 3.5, Math.PI * 1.0, Math.PI * 2.0));
-  } else if (m.role === 'guitar' || m.role === 'bass') {
-    const neckLen = m.role === 'bass' ? 12 : 10.4;
+  } else if (m.role === 'guitar' || m.role === 'bass' || m.role === 'keytar') {
+    const neckLen = m.role === 'bass' ? 12 : m.role === 'keytar' ? 9.5 : 10.4;
     if (m.role === 'bass') drawHoloTerminal(ctx, 7.6, -22, 11, 8, p + 1.5, act, cyan, mint);
     ctx.rotate(dir * (0.06 + m.play * 0.16) + sway + (swapping ? dir * 0.14 : 0));
     st(rgba(main, 0.94), 1.75, () => {
@@ -116,9 +119,9 @@ function drawMusician(
     const hx = dir * 0.6, hy = -19 + headbang * 0.75;
     ctx.beginPath(); ctx.arc(hx, hy, 2.7, 0, Math.PI * 2); ctx.fill();
     st(rgba(core, 0.92), 1.3, () => ln(hx - 1.1 * dir, hy - 0.2, hx + 2.5 * dir, hy - 0.4));
-    st(rgba(trim, 0.92), 2.9, () => ln(-dir * 4.2, -9.4, dir * 1.6, -11.4));
+    st(rgba(trim, 0.92), m.role === 'keytar' ? 3.2 : 2.9, () => ln(-dir * 4.2, -9.4, dir * (m.role === 'keytar' ? 3.2 : 1.6), -11.4));
     st(rgba(core, 0.92), 1.45, () => ln(-dir * 2.8, -10, dir * neckLen, -15 - rapid * 0.3));
-  } else {
+  } else if (m.role === 'drums') {
     st(rgba(main, 0.94), 1.75, () => {
       ln(-4, 0, -1.5, -6.8); ln(3, 0, 1.1, -6.8);
       ln(-0.2, -6.8, -0.2, -14.8 + headbang * 0.45);
@@ -137,6 +140,30 @@ function drawMusician(
       ln(5.2, -18.2 - m.play * 1.2, 12, -16.6 + m.play * 1.2);
     });
     st(rgba(mint, 0.5 + m.play * 0.42), 1.8, () => ctx.arc(0, -4.5, 4.1 + m.play * 0.45, 0, Math.PI * 2));
+  } else {
+    ctx.rotate(sway + (swapping ? dir * 0.12 : 0));
+    st(rgba(main, 0.94), 1.7, () => { ln(-4.2, 0, -0.8, -8); ln(4.2, 0, 0.8, -8); ln(0, -8, dir * 0.4, -15.6 + headbang * 0.4); });
+    const hx = dir * 0.4, hy = -18.6 + headbang * 0.72, ar = Math.abs(rapid), aa = Math.abs(rapidAlt);
+    ctx.beginPath(); ctx.arc(hx, hy, 2.65, 0, Math.PI * 2); ctx.fill();
+    st(rgba(core, 0.92), 1.25, () => ln(hx - dir, hy - 0.2, hx + 2.3 * dir, hy - 0.4));
+    if (m.role === 'sax') {
+      st(rgba(main, 0.92), 1.45, () => { ln(0, -14, dir * 4.8, -13.5); ln(0, -13.5, dir * 4.5, -10.2); });
+      st(rgba(gold, 0.92), 1.9, () => { ln(dir * 2.2, -17, dir * 6.4, -10.2); ln(dir * 6.4, -10.2, dir * 8.8, -12.6 - ar * 0.3); });
+    } else if (m.role === 'dj' || m.role === 'perc') {
+      const dj = m.role === 'dj';
+      if (dj) st(rgba(cyan, 0.76), 1.15, () => ctx.arc(hx, hy, 3.4, Math.PI, Math.PI * 2));
+      st(rgba(azure, 0.84), dj ? 1.6 : 1.25, () => { if (dj) ln(-7.5, -8.4, 7.5, -8.4); ln(dj ? -6.2 : -4.2, 0, dj ? -6.2 : -4.2, -8.6); ln(dj ? 6.2 : 4.2, 0, dj ? 6.2 : 4.2, -8.6); });
+      st(rgba(core, 0.9), 1.35, () => { ln(-0.4, -13.5, dj ? -4.5 : -5.2, (dj ? -9.2 : -10.2) - ar * (dj ? 0.4 : 0.8)); ln(0.4, -13.5, dj ? 4.5 : 5.2, (dj ? -9.2 : -10.2) - aa * (dj ? 0.4 : 0.8)); });
+      st(rgba(dj ? mint : trim, 0.84), dj ? 1.5 : 2.2, () => { ln(-6, -9.3, -2.2, -9.3); ln(2.2, -9.3, 6, -9.3); });
+    } else if (m.role === 'violin') {
+      st(rgba(main, 0.92), 1.45, () => { ln(0, -14, dir * 6.8, -15.4); ln(0, -13.8, -dir * 2.5 + rapid * 0.7, -11.4); });
+      st(rgba(gold, 0.9), 2.1, () => ln(dir * 1.4, -15.8, dir * 6.2, -14.6));
+      st(rgba(core, 0.9), 1.15, () => ln(-dir * 3.2 + rapid * 0.8, -10.2, dir * 7.8 + rapid * 0.6, -16.8));
+    } else {
+      st(rgba(main, 0.92), 1.45, () => { ln(0, -14, dir * 5.2, -16.8); ln(0, -13.6, -dir * 4.8, -18.2 - ar * 0.5); });
+      st(rgba(core, 0.82), 1.2, () => { ln(dir * 6.4, 0, dir * 6.4, -17.2); ln(dir * 5.2, -17.4, dir * 7.6, -17.4); });
+      if (act > 0.12) st(rgba(gold, 0.5 + act * 0.4), 1.1, () => ctx.arc(dir * 7.6, -17.4, 2.2 + m.play * 2.2, -0.7, 0.7));
+    }
   }
   ctx.restore();
 }
@@ -181,9 +208,11 @@ function drawInteractions(
 // Reserve the reply before it fades in. Keep the conversation in reading order even
 // while musicians swap positions, dropping the status line first on narrow panels.
 function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, pal: MelodyHopPalette): void {
-  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length)) return;
+  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length && s.activeCount <= 4)) return;
   const role = s.interaction.tag && s.interaction.kind !== 'none' ? s.interaction.tag : s.members[s.soloIdx]?.role.toUpperCase();
-  const status = [s.aiTag || 'OASIS', s.energy > 0.06 ? role : '', s.lastNoteLabel].filter(Boolean).join(' · ');
+  const crewTag = s.activeCount > 4 ? `${s.activeCount}x` : '';
+  const tpsTag = s.aiWorking && s.liveTps >= 1 ? `${Math.round(s.liveTps)}t/s` : '';
+  const status = [s.aiTag || 'OASIS', crewTag, tpsTag || (s.energy > 0.06 ? role : ''), s.lastNoteLabel].filter(Boolean).join(' · ');
   const measure = (line: string) => ctx.measureText?.(line)?.width ?? line.length * 6.5;
   const gap = 9;
   const ink = pal.hud;
@@ -191,7 +220,7 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
-  let showStatus = s.beats > 0 || Boolean(s.aiTag);
+  let showStatus = s.beats > 0 || Boolean(s.aiTag) || s.activeCount > 4;
   if (s.bubbles.length) {
     const statusWidth = measure(status);
     ctx.font = '550 10px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';

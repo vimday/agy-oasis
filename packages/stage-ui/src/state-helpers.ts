@@ -243,6 +243,38 @@ export function resolveStageEffectiveLocale(
   return resolveEffectiveLocale(configured, detectNativeHostLang(doc, { ignoreDomText: translateHostActive }));
 }
 
+export function resolveStageBandTelemetry(s: StageState): { activeWorkers: number; tokensPerSec: number } {
+  const ids = new Set<string>();
+  const extraIds = new Set<string>();
+  let totalTps = 0;
+  const finPos = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  for (const conv of s.telemetry?.conversations ?? []) {
+    if (!conv.isActive) continue;
+    ids.add(conv.conversationId);
+    totalTps += finPos(conv.avgDecodeTps);
+  }
+  for (const [cid, st] of Object.entries(s.sidebarStates ?? {})) {
+    if (st.state === 'running') ids.add(cid);
+  }
+  if (s.activeConversation?.isActive && s.activeConversation.conversationId) ids.add(s.activeConversation.conversationId);
+  for (const sa of s.overview?.subagents ?? []) {
+    if (sa.status !== 'running') continue;
+    const key = sa.id ? String(sa.id) : '';
+    if (key && !ids.has(key)) extraIds.add(key);
+  }
+  for (const w of s.externalWorkers ?? []) {
+    if (w.status !== 'running') continue;
+    const key = w.id ? `ext:${w.id}` : '';
+    if (key && !ids.has(w.id) && !extraIds.has(w.id) && !extraIds.has(key)) extraIds.add(key);
+  }
+  const telSubs = Math.round(finPos(s.telemetry?.activeSubagentCount));
+  const activeWorkers = Math.min(10, ids.size + Math.max(telSubs, extraIds.size));
+  if (activeWorkers <= 0) return { activeWorkers: 0, tokensPerSec: 0 };
+  const latestTps = s.speedHistory?.length ? finPos(s.speedHistory[s.speedHistory.length - 1]) : 0;
+  const activeConvTps = s.activeConversation?.isActive ? finPos(s.activeConversation.avgDecodeTps) : 0;
+  return { activeWorkers, tokensPerSec: Math.max(latestTps || activeConvTps, totalTps) };
+}
+
 export function syncHostThemeAndLocale(
   doc: Document,
   s: StageState,

@@ -89,7 +89,8 @@ enum PetWalkProbe {
                         precondition(oriented(a, b, c) && oriented(b, d, c), "Fold in \(id)/\(pose), \(x) \(y), \(frame)")
                     }
                 }
-                let toe = SIMD2<Float>(pose == "chibi" ? 266 : 244, 577) / 640
+                let toeX: Float = pose == "chibi" ? 266 : id == "joi" ? (pose == "rain" ? 324 : pose == "noir" ? 302 : 326) : 244
+                let toe = SIMD2<Float>(toeX, 577) / 640
                 let moved = toe + profile.weights(at: toe).offset(walk.pose)
                 precondition(simd_distance(walk.sourcePoint(for: moved, right: false), toe) < 0.002)
             }
@@ -269,11 +270,20 @@ enum PetWalkProbe {
             for (x, y) in zip(a, b) { precondition(abs(x - y) < 0.01, "Different gait at 120 Hz") }
         }
         geometry("whale", pose: "idle")
-        for style in ["coat", "cyber", "rain", "sync", "noir", "billboard", "glitch"] {
+        for pose in ["sync", "rain", "noir"] {
+            precondition(PetArtCache.isBundled("joi", pose: pose))
+            precondition(PetWalkClip.load("joi", pose: pose) == nil, "Joi \(pose) must never fall back to coat walk.webp")
+            geometry("joi", pose: pose)
+            for hz in [60, 120] { drag("joi", pose: pose, hz: hz) }
+        }
+        for style in ["coat", "cyber", "billboard", "glitch"] {
             let pose = DesktopPetState.resolvePoseKey(character: "joi", mood: "idle", style: style, altFrame: false)
             precondition(PetArtCache.isBundled("joi", pose: pose))
             precondition(PetWalk(character: "joi", poseKey: pose, phase: 1, direction: 0, amount: 1) == nil)
         }
+        var guardClock = PetGaitClock()
+        precondition(!guardClock.startDrag("joi", pose: "error"))
+        precondition(!guardClock.startDrag("joi", pose: "hologram"))
         let whale = DesktopPetState.parse(["character": "whale", "style": "chibi"])
         precondition(whale.style == "chibi" && PetArtCache.isBundled("whale", pose: "chibi"))
         geometry("whale", pose: whale.style)

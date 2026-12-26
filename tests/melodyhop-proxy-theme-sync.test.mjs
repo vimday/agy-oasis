@@ -543,7 +543,8 @@ describe('3. Unified Theme Sync across Host Main Page, Dashboard (/oasis), and S
 
     // 4. Vibe Coding Band (`band`): subtle OASIS Matrix code rain, 4 interactive teammates (pass/duet/wave/highfive), calm pacing, borderless draw & <=700ms 0-fps settle
     engine.updateConfig({ mode: 'band', isDark: true, accentHex: '#7898F0', muted: false });
-    assert.equal(engine.physics.band.members.length, 4);
+    assert.equal(engine.physics.band.activeCount, 4);
+    assert.equal(engine.physics.band.members.length, 10);
     assert.ok(engine.physics.band.rain.length >= 14, 'Band includes subtle OASIS Matrix code rain columns');
     const rainBefore = engine.physics.band.rain[0].y;
     for (let i = 0; i < 8; i++) {

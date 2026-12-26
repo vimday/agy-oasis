@@ -102,21 +102,31 @@ struct PetGaitClock {
         }
     }
 
-    mutating func startDrag(_ character: String, pose: String) -> Bool {
-        // An imported atlas may only have a pickup row. Never substitute
-        // a happy pose or a different character for a missing walk.
+    static func canWalk(_ character: String, pose: String, requireCustomManifest: Bool = false) -> Bool {
         if PetAtlasCache.isCustomCharacter(character) {
+            guard requireCustomManifest else { return true }
             guard let states = PetAtlasCache.bundle(for: character)?.manifest.states else { return false }
             return states["walk"] != nil || (states["walkleft"] != nil && states["walkright"] != nil)
         }
         if character == "whale" || character == "tars" {
-            guard PetArtCache.isBundled(character, pose: pose) else { return false }
+            let p = pose.isEmpty ? DesktopPetState.defaultPose(for: character) : pose
+            return PetArtCache.isBundled(character, pose: p)
         }
+        if character == "joi" && !pose.isEmpty && pose != "coat" {
+            let hasClip = PetWalkClip.load(character, pose: pose) != nil
+            let hasMesh = PetWalkProfile(character: character, pose: pose) != nil && PetArtCache.isBundled(character, pose: pose)
+            return hasClip || hasMesh
+        }
+        return available(character)
+    }
+
+    mutating func startDrag(_ character: String, pose: String) -> Bool {
+        guard Self.canWalk(character, pose: pose, requireCustomManifest: true) else { return false }
         return start(character, pose: pose)
     }
 
     mutating func start(_ character: String, pose: String = "") -> Bool {
-        guard Self.available(character) else { return false }
+        guard Self.canWalk(character, pose: pose) else { return false }
         repeatWhileGuided = false
         clip = PetWalkClip.load(character, pose: pose)
         dragTime = nil
@@ -157,6 +167,7 @@ struct PetGaitClock {
     static func stepTime(_ character: String, pose: String) -> Double {
         switch character {
         case "whale": return pose == "chibi" ? 0.42 : 0.48
+        case "joi": return 0.50
         default: return 0.54
         }
     }
@@ -257,7 +268,7 @@ struct PetGaitClock {
 
     static func stride(_ character: String) -> Double {
         switch character {
-        case "whale": return 0.16
+        case "whale", "joi": return 0.16
         case "rocky": return 0.54
         case "tars": return 0.32
         default: return 0.20
@@ -373,7 +384,7 @@ struct PetWalkPose {
 }
 
 enum PetWalkProfile: String {
-    case whale, chibi
+    case whale, chibi, joiSync, joiRain, joiNoir
 
     static let columns = 72
     static let rows = 96
@@ -382,16 +393,44 @@ enum PetWalkProfile: String {
         switch (character, pose) {
         case ("whale", "idle"): self = .whale
         case ("whale", "chibi"): self = .chibi
+        case ("joi", "sync"): self = .joiSync
+        case ("joi", "rain"): self = .joiRain
+        case ("joi", "noir"): self = .joiNoir
         default: return nil
         }
     }
 
+    var isJoi: Bool { self == .joiSync || self == .joiRain || self == .joiNoir }
+
     // Two independent contours below the hem keep the shoes separate.
-    var seamColumn: Int { self == .chibi ? 33 : 30 }
-    var splitStart: Float { self == .chibi ? 493 : 393 }
+    var seamColumn: Int {
+        switch self {
+        case .whale: return 30
+        case .chibi: return 33
+        case .joiSync: return 38
+        case .joiRain: return 39
+        case .joiNoir: return 36
+        }
+    }
+
+    var splitStart: Float {
+        switch self {
+        case .whale: return 393
+        case .chibi: return 493
+        case .joiSync: return 544
+        case .joiRain: return 406
+        case .joiNoir: return 514
+        }
+    }
 
     func seam(at y: Float) -> Float {
-        self == .chibi ? 297 : 264 + max(0, min(16, (y - 440) * 0.18))
+        switch self {
+        case .whale: return 264 + max(0, min(16, (y - 440) * 0.18))
+        case .chibi: return 297
+        case .joiSync: return 340
+        case .joiRain: return 346
+        case .joiNoir: return 320
+        }
     }
 
     func weights(at uv: SIMD2<Float>, right: Bool? = nil) -> PetWalkVertex {
@@ -402,6 +441,41 @@ enum PetWalkProfile: String {
         }
         var w = PetWalkVertex()
         w.source = .init(uv.x, uv.y, Float(seamColumn), 0)
+        if isJoi {
+            let split = seam(at: y)
+            let hip: Float = self == .joiRain ? 330 : 344
+            let travel = smooth(hip, 578, y)
+            let load = smooth(hip, 550, y)
+            let r = smooth(split - 58, split + 58, x)
+            let side = right ?? (x > split)
+            let weight = r + ((side ? 1 : 0) - r) * smooth(splitStart, splitStart + 62, y)
+            let lift = load * (self == .joiRain ? 26 : 19)
+            w.feetX = .init((1 - weight) * travel, 0, weight * travel, 0)
+            w.feetY = .init(0, -(1 - weight) * lift, 0, -weight * lift)
+            w.bodyX.x = 5.5 * (1 - travel)
+            w.bodyY = .init(0, -4.5 * (1 - load), 0, 0)
+            let knee: Float = 472
+            let fold = smooth(knee - 84, knee, y) * (1 - smooth(knee, 560, y))
+            let bend = (self == .joiRain ? -5.0 : -3.6) * fold
+            w.detailY.x = bend * (1 - r)
+            w.detailY.y = bend * r
+            let hemTop: Float = self == .joiRain ? 290 : 356
+            let hem = smooth(hemTop, hemTop + 72, y) * (1 - smooth(splitStart - 22, splitStart + 22, y))
+            let headX: Float = self == .joiRain ? 350 : self == .joiSync ? 332 : 319
+            w.detailX.z -= (self == .joiSync ? 5.5 : 4.0) * hem
+            w.turn(headX, hemTop + 20, sway: -(self == .joiSync ? 0.032 : 0.022) * hem)
+            let upper = 1 - smooth(150, 290, y)
+            w.bodyX.x -= 3.2 * upper
+            w.detailX.w += 3.5 * upper
+            w.turn(headX, 140, sway: -0.014 * upper, trail: 0.012 * upper)
+            if self != .joiNoir {
+                let lArm = smooth(170, 235, x) * (1 - smooth(272, 312, x)) * smooth(145, 200, y) * (1 - smooth(310, 365, y))
+                let rArm = smooth(368, 405, x) * (1 - smooth(438, 480, x)) * smooth(145, 200, y) * (1 - smooth(310, 365, y))
+                w.turn(headX - 48, 150, swing: -0.052 * lArm, trail: -0.028 * lArm)
+                w.turn(headX + 52, 150, swing: 0.052 * rArm, trail: 0.028 * rArm)
+            }
+            return w
+        }
         let small = self == .chibi
         let split: Float = small ? 297 : 264
         let hip: Float = small ? 435 : 344

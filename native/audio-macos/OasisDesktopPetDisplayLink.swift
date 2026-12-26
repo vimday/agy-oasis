@@ -358,7 +358,8 @@ final class PetPillLayer: CALayer {
         metrics: PetLayoutMetrics,
         viewBounds: CGRect,
         scale: CGFloat,
-        isDark: Bool
+        isDark: Bool,
+        spriteTopY: CGFloat? = nil
     ) {
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard let pill else {
@@ -410,7 +411,8 @@ final class PetPillLayer: CALayer {
         let tailExtra: CGFloat = pill.kind == .speech ? 4.0 : 0.0
         let pillH = max(21.0, targetSize.height - tailExtra - 4.0)
         let pillW = max(36.0, targetSize.width - 4.0)
-        let pillY = min(viewBounds.height - pillH - 3.0, metrics.characterRect.maxY + 7.0)
+        let topAnchor = spriteTopY ?? metrics.characterRect.maxY
+        let pillY = min(viewBounds.height - pillH - 3.0, topAnchor + 7.0)
         let anchorPos = CGPoint(x: round(viewBounds.midX * scale) / scale, y: round((pillY - tailExtra - 1.0) * scale) / scale)
         hitRect = CGRect(
             x: anchorPos.x - pillW * 0.5,

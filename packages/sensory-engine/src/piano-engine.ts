@@ -214,16 +214,20 @@ export class PianoVisualizerEngine {
     if (this.activeCanvasHeight() !== prevHeight && this.canvas) this.syncSize(this.widthCss, this.padX);
     if (mode !== prev.mode || (muted && !prev.muted)) this.stopMotion();
     if (mode === 'off' || muted) return this.drawIfDirty();
+    if (mode === 'band' && (mode !== prev.mode || next.activeWorkers !== undefined || next.tokensPerSec !== undefined)) {
+      this.physics.band.setLiveTelemetry(this.config.activeWorkers, this.config.tokensPerSec);
+    }
     if (mode === 'cyberrun' || mode === 'melodyhop' || mode === 'band' || mode === 'duel' || isExtraStageMode(mode)) {
-      const active = Boolean(aiWorking);
+      const active = Boolean(aiWorking) || (mode === 'band' && (this.config.activeWorkers ?? 0) > 0);
       const game = isExtraStageMode(mode) ? this.physics.extras[mode] : this.physics[mode];
-      if (game.aiWorking !== active || prev.orbMode !== orbMode) game.setAiWorking(active, orbMode);
+      const wasWorking = game.aiWorking;
+      if (wasWorking !== active || prev.orbMode !== orbMode) game.setAiWorking(active, orbMode);
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (active && (!this.animating || !this.clock.isSubscriberActive(this.subId))) {
         this.animating = false; this.physics.lastPulseAt = nowMs; this.wakeAndDraw(nowMs); return;
       }
       if (active && !this.clock.isRunning()) this.clock.wake(this.subId);
-      if (!active && prev.aiWorking) this.physics.lastPulseAt = nowMs;
+      if (!active && wasWorking) this.physics.lastPulseAt = nowMs;
     }
     if (!this.animating) this.drawIfDirty(false);
   }
@@ -329,6 +333,6 @@ export class PianoVisualizerEngine {
     if (this.config.mode === 'off' || this.config.muted) return 'blank';
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
     const palKey = this.config.paletteOverride?.chassis ?? this.config.themeSlug;
-    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}`;
+    return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}|${this.config.activeWorkers ?? 0}|${Math.round(this.config.tokensPerSec ?? 0)}`;
   }
 }

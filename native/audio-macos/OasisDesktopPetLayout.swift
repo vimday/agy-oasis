@@ -127,7 +127,13 @@ extension OasisDesktopPetPanel {
             return CGPoint(x: 120, y: 80)
         }
         let vf = screen.visibleFrame
-        let ix = m.visualInsetX
+        let isWidescreenHologram: Bool = {
+            guard st.character == "joi", (st.style == "hologram" || isJoiPortrait),
+                  let img = PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false),
+                  img.height > 0 else { return false }
+            return CGFloat(img.width) / CGFloat(img.height) > 1.15
+        }()
+        let ix = isWidescreenHologram ? 6.0 : m.visualInsetX
         let ib = m.visualInsetBottom
         switch st.anchor {
         case "bottomLeft":

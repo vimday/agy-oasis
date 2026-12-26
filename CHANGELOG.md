@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.12.0 (2026-12-27)
+
+## English
+
+### Joi All-Outfit Smooth Walking, Widescreen Cinema Hologram Support & Dynamic 4→10 Vibe Band Tempo
+- **Joi Non-Coat Drag-to-Walk Fix & Full Multi-Outfit Walking (`OasisDesktopPetWalk.swift`, `OasisDesktopPetWalkClip.swift`, `OasisDesktopPetPresentation.swift`, `OasisDesktopPetLocalClip.swift`, `pet-greeting.ts`, `pet-stage-approach.ts`, `pet-stage-walk.ts`, `pet-stage-rig.ts`, `pet-stage-gait.ts`):**
+  - Fixed the bug where dragging Joi in `Sync`, `Rain`, or `Noir` outfits fell back to black `Coat` (`walk.webp`): `PetWalkClip.load` and `poseWalkArt` now strictly require an outfit-matched sheet and never substitute black Coat, and `PetGaitClock.canWalk` + `canWalkCurrentLook` guard `error`/`hologram` across drag, stroll, roam, and Option-click.
+  - Added calibrated procedural front-facing runway walking (`PetWalkProfile` `.joiSync`, `.joiRain`, `.joiNoir` on macOS Metal 72×96 GPU mesh + WebGL split-leg rig & gait in Studio) with zero folded triangles across all 60/120 Hz frames and pinned active-walk pose so session mood shifts never freeze a stride mid-drag. All 6 standing Joi outfits (`coat`/`cyber`/`billboard` via 24 fps sheets; `sync`/`rain`/`noir` via 60–120 Hz GPU mesh) now walk smoothly in their own outfit.
+- **Widescreen Local Cinema Hologram Support (`OasisDesktopPetPortrait.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPetLayout.swift`, `OasisDesktopPetDisplayLink.swift`, `OasisDesktopPetRenderers.swift`, `scripts/encode-pet-clip.swift`):**
+  - Extended local transparent portrait clips and `encode-pet-clip.swift` (`--size WxH`) to support widescreen 16:9 cinema viewports up to `1280×720` (`aspect ∈ [0.8, 2.0]`, `0.5–16s` duration) alongside existing `640×640` clips, with synchronized widescreen sprite layout, pixel-exact hit-testing, snug pill positioning (`spriteTopY`), and anchor edge-inset awareness so widescreen clips never overhang screen edges.
+- **Dynamic 4→10 Vibe Band Crew & Token-Rate Tempo (`packages/sensory-engine/src/{types.ts,band-quips.ts,band-physics.ts,band-renderer.ts,piano-engine.ts}`, `packages/stage-ui/src/{state-helpers.ts,modules/composer-stage.tsx}`):**
+  - Expanded Vibe Band from a fixed 4-piece quartet to a dynamic **4–10 musician** crew (`keys`, `guitar`, `bass`, `drums`, plus guest `keytar`, `sax`, `dj`, `violin`, `perc`, `vocal`) that scales automatically as concurrent Antigravity windows, subagents, and external workers run in parallel (`resolveStageBandTelemetry` with ID deduplication & NaN guards), smoothly fading musicians in/out with zero `roundRect`/`clip` calls and settling cleanly to `0 FPS` when idle.
+  - Added smooth token-rate (`tps`) EMA tempo scaling (`bandTempoMul`, `0.76×–2.6×`) driving stage phase, AI jam cadence, and Matrix rain velocity in lockstep with live generation speed, displaying compact `6x · 118t/s` telemetry in the HUD.
+- **Bundle Efficiency & Regression Suite (`scripts/build.mjs`, `tests/PetWalkProbe.swift`, `tests/studio-pet-motion.test.mjs`, `tests/release-motion.test.mjs`):**
+  - Extended `scripts/build.mjs` lossless `__oasisCssU` chunk packing to interpolated CSS template literals, trimming `stage-ui.js` by `~21 KB` (`1259.9 KB / 1280 KB`) with zero runtime or style change.
+  - Added macOS Metal geometry & 60/120 Hz drag probes for `joi/{sync,rain,noir}`, non-fallback walk tests across Swift and Studio, and dynamic 4→10 Band crew + token-rate tempo + deduplicated telemetry tests.
+
+## 简体中文
+
+### Joi 全穿搭丝滑步行、宽屏电影全息支持与编程乐队 4→10 动态扩容随速律动
+- **修复 Joi 非黑风衣拖动切装 Bug 并支持全穿搭丝滑步行（`OasisDesktopPetWalk.swift`、`OasisDesktopPetWalkClip.swift`、`OasisDesktopPetPresentation.swift`、`OasisDesktopPetLocalClip.swift`、`pet-greeting.ts`、`pet-stage-approach.ts`、`pet-stage-walk.ts`、`pet-stage-rig.ts`、`pet-stage-gait.ts`）：**
+  - 修复在 `Sync`、`Rain`、`Noir` 穿搭下拖动走路时意外切回黑色 `Coat`（`walk.webp`）的问题：`PetWalkClip.load` 与 `poseWalkArt` 严格按当前穿搭匹配图集，绝不回退黑风衣；`PetGaitClock.canWalk` 与 `canWalkCurrentLook` 同步覆盖拖拽、漫步与 Option 引导，并对 `error` / `hologram` 态安全拦截。
+  - 为 `Joi Sync`、`Joi Rain`、`Joi Noir` 新增标定级 60/120 Hz 程序化正面走步引擎（macOS Metal 72×96 分腿网格 + Studio WebGL 分腿骨架），全帧零三角形翻折，并在行走期间锁定当前穿搭，避免会话状态变化中途卡步。至此 Joi 全部 6 套站立穿搭均可在自身服装下丝滑走路。
+- **宽屏电影级本地全息投影支持（`OasisDesktopPetPortrait.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPetLayout.swift`、`OasisDesktopPetDisplayLink.swift`、`OasisDesktopPetRenderers.swift`、`scripts/encode-pet-clip.swift`）：**
+  - 扩展本地透明人像视频解码与 `encode-pet-clip.swift`（新增 `--size WxH`）以原生支持高达 `1280×720`（纵横比 `0.8–2.0`、最长 `16s` 含音轨）的 16:9 宽屏全息视口，同步升级宽屏布局、像素级点击命中、胶囊紧贴顶边定位（`spriteTopY`）与屏幕锚点防裁切保护，完整兼容既有 `640×640` 片段。
+- **编程乐队（Vibe Band）4→10 动态加人与 Token 速率变速（`packages/sensory-engine/src/{types.ts,band-quips.ts,band-physics.ts,band-renderer.ts,piano-engine.ts}`、`packages/stage-ui/src/{state-helpers.ts,modules/composer-stage.tsx}`）：**
+  - 默认保持 4 人经典编制（键盘、吉他、贝斯、鼓手），当检测到多个并发工作窗口、子代理或外部 Worker 同时运行时，自动平滑扩编至最多 **10 人全编制**（依次加入肩背合成器、萨克斯、DJ 打碟台、小提琴、打击乐与主唱），并发结束后优雅退场并归零至 `0 FPS` 零空闲消耗，继续严格保持 `0 roundRect / 0 clip`。
+  - 节奏与代码雨速度随实时生成速率（`tps`）平滑变频（`0.76×–2.6×`），并在状态栏紧凑展示 `6x · 118t/s` 实时编制与速率。
+- **构建体积优化与全链路回归测试（`scripts/build.mjs`、`tests/PetWalkProbe.swift`、`tests/studio-pet-motion.test.mjs`、`tests/release-motion.test.mjs`）：**
+  - 扩展 `scripts/build.mjs` 无损 `__oasisCssU` 分块压缩至含插值的 CSS 模板，为 `stage-ui.js` 净瘦身约 `21 KB`（`1259.9 KB / 1280 KB`）。
+  - 补齐 `joi/{sync,rain,noir}` 的 Metal 零翻折与 60/120 Hz 拖拽探针、双端防黑风衣回退单测，以及乐队 4→10 动态编制、TPS 变频与多窗口去重遥测回归测试。
+
+---
+
 ## 2.11.0 (2026-12-27)
 
 ## English

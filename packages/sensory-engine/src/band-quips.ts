@@ -3,14 +3,32 @@
  * for Vibe Coding Band (`band`), automatically matching Antigravity's active UI language.
  */
 export const BAND_HEIGHT = 56;
-export type BandRole = 'keys' | 'guitar' | 'bass' | 'drums';
+export const BAND_MIN_MEMBERS = 4;
+export const BAND_MAX_MEMBERS = 10;
+export type BandRole = 'keys' | 'guitar' | 'bass' | 'drums' | 'keytar' | 'sax' | 'dj' | 'violin' | 'perc' | 'vocal';
 export type BandAction = 'solo' | 'encore';
 export type BandPose = 'play' | 'toss' | 'catch' | 'duet' | 'highfive' | 'swap';
 export type BandInteractionKind = 'none' | 'pass' | 'duet' | 'swap' | 'wave' | 'highfive';
 export type BandGlyph = '0x' | '</>' | '=>' | '{}' | '♪' | '♫' | '✦';
 
+export const BAND_CAST: readonly [BandRole, readonly [number, number]][] = [
+  ['keys', [64, 71]], ['guitar', [76, 83]], ['bass', [52, 59]], ['drums', [69, 74]],
+  ['keytar', [71, 78]], ['sax', [67, 74]], ['dj', [55, 62]], ['violin', [79, 86]], ['perc', [62, 69]], ['vocal', [72, 79]],
+];
+
+export function bandSlotX(index: number, count: number): number {
+  const n = Math.max(BAND_MIN_MEMBERS, Math.min(BAND_MAX_MEMBERS, count));
+  if (n === 4) return 0.19 + index * 0.18;
+  return 0.085 + (index / Math.max(1, n - 1)) * 0.785;
+}
+
+export function bandTempoMul(tps: number): number {
+  if (!Number.isFinite(tps) || tps <= 0) return 1;
+  return Math.max(0.76, Math.min(2.6, 0.72 + Math.pow(tps / 42, 0.68) * 0.62));
+}
+
 export interface BandMember {
-  role: BandRole; x: number; dx: number; targetDx: number; facing: -1 | 1;
+  role: BandRole; x: number; dx: number; targetDx: number; facing: -1 | 1; enter: number;
   pose: BandPose; poseMs: number; bob: number; play: number; jump: number; vy: number; spot: number; waveDelayMs: number;
 }
 export interface MatrixDrop { x: number; y: number; speed: number; len: number; seed: number; bright: number; }
@@ -23,6 +41,9 @@ export interface BandPointerResult { action: BandAction; role: BandRole; midi: n
 
 export interface BandState {
   readonly members: readonly BandMember[];
+  readonly activeCount: number;
+  readonly liveTps: number;
+  readonly tempoMul: number;
   readonly rain: readonly MatrixDrop[];
   readonly eq: Float32Array;
   readonly packet: BandPacket | null;

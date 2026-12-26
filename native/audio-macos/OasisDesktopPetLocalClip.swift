@@ -439,7 +439,11 @@ extension OasisDesktopPetPanel {
         return state.style == "hologram" && PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false) != nil
     }
 
-    var canWalkCurrentLook: Bool { !isJoiPortrait && PetGaitClock.available(state.character) }
+    var canWalkCurrentLook: Bool {
+        guard !isJoiPortrait else { return false }
+        let pose = bodyPoseForTouch.isEmpty ? DesktopPetState.defaultPose(for: state.character) : bodyPoseForTouch
+        return PetGaitClock.canWalk(state.character, pose: pose)
+    }
 
     fileprivate var canPresentJoiClip: Bool {
         state.character == "joi" && state.effectiveVisible && !screenAsleep && panel?.isVisible == true

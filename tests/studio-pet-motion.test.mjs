@@ -492,7 +492,7 @@ test('drag loops the middle strides and releases through the last frame at 60 an
 });
 
 test('front-facing rigs keep alternating contacts during a drag and settle before resuming', () => {
-  for (const [id, pose] of [['whale', 'idle'], ['whale', 'chibi'], ['tars', 'idle']]) {
+  for (const [id, pose] of [['whale', 'idle'], ['whale', 'chibi'], ['tars', 'idle'], ['joi', 'sync'], ['joi', 'rain'], ['joi', 'noir']]) {
     for (const hz of [60, 120]) {
       const w = createStageWalk(id, pose);
       let previous = 0, previousContact = [0, 0];
@@ -731,7 +731,9 @@ test('wardrobe buttons select each rig, keep a chosen Joi pose on mood changes a
     assert.equal(snapshot.desktopPet.style, style);
     assert.ok(host.by('data-pose', pose), pose);
     const ground = host.all(el => el.getAttribute('class') === 'oasis-pet-ground');
-    if (snapshot.desktopPet.character === 'whale') assert.match(ground[0].getAttribute('aria-keyshortcuts'), /Space Home Escape/);
+    const canMeshWalk = snapshot.desktopPet.character === 'whale'
+      || (snapshot.desktopPet.character === 'joi' && (pose === 'sync' || pose === 'rain' || pose === 'noir'));
+    if (canMeshWalk) assert.match(ground[0].getAttribute('aria-keyshortcuts'), /Space Home Escape/);
     else assert.equal(ground.length, 0);
   };
   render();
@@ -746,6 +748,24 @@ test('wardrobe buttons select each rig, keep a chosen Joi pose on mood changes a
   assert.equal(host.by('class', 'oasis-pet-actions').childNodes.length, 4, 'front portraits offer approach without a duplicate chase button');
   await select('chibi', 'chibi');
   await select('auto', 'idle');
+});
+
+test('Joi non-coat poses never fall back to black coat walk.webp and mesh-walk sync/rain/noir', async () => {
+  const { poseWalkArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
+  const art = { walk: 'coat.walk', walk_cyber: 'cyber.walk', walk_billboard: 'bb.walk' };
+  assert.equal(poseWalkArt('joi', 'coat', art), 'coat.walk');
+  assert.equal(poseWalkArt('joi', 'cyber', art), 'cyber.walk');
+  assert.equal(poseWalkArt('joi', 'billboard', art), 'bb.walk');
+  for (const pose of ['sync', 'rain', 'noir', 'error', 'hologram']) {
+    assert.equal(poseWalkArt('joi', pose, art), undefined, `Joi ${pose} must not fall back to coat walk`);
+  }
+  for (const pose of ['sync', 'rain', 'noir']) {
+    const w = createStageWalk('joi', pose);
+    assert.equal(w.canWalk, true);
+    assert.ok(w.front, `Joi ${pose} should use front procedural walk`);
+  }
+  assert.equal(createStageWalk('joi', 'hologram').canWalk, false);
+  assert.equal(createStageWalk('joi', 'error').canWalk, false);
 });
 
 test('whale and TARS approach the camera in three steps, pause near the viewer and return without sliding sideways', () => {

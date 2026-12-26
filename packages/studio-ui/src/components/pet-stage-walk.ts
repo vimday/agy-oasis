@@ -15,7 +15,8 @@ const BRAKE_RATE = 5.8;
 export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet) {
   const [size, bodyRadius, floorInset] = PROFILE[id];
   const sheet = art?.id === id && id !== 'tars' ? art : undefined;
-  const front = !sheet && (id === 'whale' || id === 'tars') ? createApproach(id) : undefined;
+  const joiMesh = id === 'joi' && (pose === 'sync' || pose === 'rain' || pose === 'noir');
+  const front = !sheet && (id === 'whale' || id === 'tars' || joiMesh) ? createApproach(id) : undefined;
   const crossing = id === 'rocky' && sheet?.fit;
   const cycle = size * (crossing ? 0.84 : 0.56);
   return {
@@ -34,14 +35,14 @@ type Portraits = Readonly<Record<string, string>> | undefined;
 
 export function useStageWalk(id: VectorCompanionId, pose: string, enabled: boolean, tokens: Portraits, art: Portraits, sheet?: WalkSheet) {
   const [moving, setMoving] = useState(false);
-  const chibi = pose === 'chibi';
+  const walkPose = pose === 'chibi' ? 'chibi' : (id === 'joi' && (pose === 'sync' || pose === 'rain' || pose === 'noir') ? pose : undefined);
   // A system mood update can change the resting outfit mid-drag. Keep the
   // clock and captured pointer until the user actually changes locomotion.
   const walk = useMemo(() => {
-    const next = createStageWalk(id, chibi ? 'chibi' : undefined, sheet);
+    const next = createStageWalk(id, walkPose, sheet);
     next.onMoving = setMoving;
     return next;
-  }, [id, chibi, sheet]);
+  }, [id, walkPose, sheet]);
   const changeLook = enabled && !!art?.idle && !!art[pose] && canUseWalkingLook(id, pose, tokens);
   const activePoseKey = changeLook && moving && walk.moving ? 'idle' : pose;
   const rigEnabled = enabled && !!art?.[activePoseKey] && hasStageRig(id, tokens?.[activePoseKey], activePoseKey);
