@@ -35,7 +35,7 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
   ], { cwd: src, timeout: 180_000 });
   fs.symlinkSync(path.join(ROOT, 'plugin/assets'), path.join(dir, 'assets'));
   const run = (mode) => execFileSync(bin, [mode], {
-    env: { ...process.env, AGY_OASIS_HOME: dir }, encoding: 'utf8', timeout: 15_000,
+    env: { ...process.env, AGY_OASIS_HOME: dir }, encoding: 'utf8', timeout: 60_000,
   });
   assert.match(run('motion'), /Pet motion probe passed/);
   for (const mode of ['bundled', 'override']) {

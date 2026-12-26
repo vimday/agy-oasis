@@ -87,12 +87,12 @@ export class StagePlayTracker {
   private rubRev = 0;
   private lastRubAt = 0;
   private lastRubEmitAt = 0;
-  private speechTimer: ReturnType<typeof setInterval> | null = null;
+  private speechTimer: ReturnType<typeof setTimeout> | null = null;
   private speechActor: HTMLElement | null = null;
   private restoreMouth?: () => void;
 
   stopSpeech(): void {
-    if (this.speechTimer !== null) { clearInterval(this.speechTimer); this.speechTimer = null; }
+    if (this.speechTimer !== null) { clearTimeout(this.speechTimer); this.speechTimer = null; }
     this.speechActor?.removeAttribute('data-speaking');
     this.restoreMouth?.();
     this.restoreMouth = undefined;
@@ -122,11 +122,17 @@ export class StagePlayTracker {
     if (mouth) this.restoreMouth = () => mouth(false);
     actor.setAttribute('data-speaking', '1');
     const t0 = Date.now();
-    this.speechTimer = setInterval(() => {
+    const step = () => {
+      this.speechTimer = null;
       const elapsed = Date.now() - t0;
       if (elapsed >= timeline.totalMs) { this.stopSpeech(); return; }
       if (mouth && pose) mouth(shouldShowTalkSprite(id, pose, sampleSpeechFrame(timeline, elapsed)));
-    }, 65);
+      if (this.speechActor === actor) {
+        this.speechTimer = setTimeout(step, 65);
+        (this.speechTimer as unknown as { unref?: () => void }).unref?.();
+      }
+    };
+    this.speechTimer = setTimeout(step, 65);
     (this.speechTimer as unknown as { unref?: () => void }).unref?.();
   }
 
