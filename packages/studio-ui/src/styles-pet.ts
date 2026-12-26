@@ -11,10 +11,10 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-stage .oasis-pet-specimen[data-stroll="1"]>.oasis-pet-composite[data-rig="1"]{animation:oasis-pet-stroll 2.35s ease-in-out}
 .oasis-pet-stage .oasis-pet-specimen[data-trick="pup-fetch"]>.oasis-pet-composite[data-rig="1"]{animation:oasis-pet-dash 1.85s ease-in-out}
 .oasis-pet-stage .oasis-pet-specimen[data-trick="dance"]>.oasis-pet-composite[data-rig="1"]{animation:oasis-pet-dance 1.65s ease-in-out}
-.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-out{animation:oasis-pet-fade-out 300ms ease-in-out both}
-.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-in{animation:oasis-pet-fade-in 300ms ease-in-out both}
-@keyframes oasis-pet-fade-out{0%{opacity:1}100%{opacity:0}}
-@keyframes oasis-pet-fade-in{0%{opacity:0}100%{opacity:1}}
+.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-out{animation:oasis-pet-fade-out 320ms cubic-bezier(.22,1,.36,1) both}
+.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-in{animation:oasis-pet-fade-in 320ms cubic-bezier(.22,1,.36,1) both}
+@keyframes oasis-pet-fade-out{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.975)}}
+@keyframes oasis-pet-fade-in{0%{opacity:0;transform:scale(.975)}100%{opacity:1;transform:scale(1)}}
 .oasis-pet-stage .oasis-pet-specimen[data-mood="idle"] .oasis-pet-composite[data-morph="none"] .oasis-pet-layer.photo{transform-origin:center bottom;animation:oasis-pet-breathe 4.0s ease-in-out infinite}
 .oasis-pet-stage .oasis-pet-specimen[data-mood="working"] .oasis-pet-composite[data-morph="none"] .oasis-pet-layer.photo{transform-origin:center bottom;animation:oasis-pet-work-sway 2.8s ease-in-out infinite}
 .oasis-pet-stage .oasis-pet-specimen[data-mood="reading"] .oasis-pet-composite[data-morph="none"] .oasis-pet-layer.photo{transform-origin:center bottom;animation:oasis-pet-read-scan 4.4s ease-in-out infinite}
@@ -94,8 +94,8 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-surprise-btn[data-rolling="1"]{background:linear-gradient(135deg,color-mix(in srgb,var(--pet-accent,#f472b6) 24%,var(--oasis-s1)),color-mix(in srgb,#38bdf8 20%,var(--oasis-s1)))!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--pet-accent,#f472b6) 36%,transparent)}
 .oasis-pet-roster-portrait{border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1px #f472b638,0 4px 12px #0002;background:radial-gradient(circle at 50% 38%,#f472b633,#38bdf81a 58%,transparent 84%)}
 .oasis-pet-layer.photo.roster-joi{inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;transform:scale(1.88);transform-origin:50% 6%;mask-image:linear-gradient(to bottom,#000 78%,transparent)}
-.oasis-pet-specimen>.oasis-pet-composite{transition:transform 320ms cubic-bezier(.22,1,.36,1),filter 260ms ease;transform:translate(calc(var(--pet-lx,0px) + var(--pet-drag-x,0px)),calc(var(--pet-ly,0px) + var(--pet-warmth,0)*2.4px)) rotate(calc(var(--pet-rot,0deg) + var(--pet-drag-rot,0deg)))}
-.oasis-pet-specimen:hover:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite{transition:transform 115ms var(--oasis-ease),filter 220ms ease}
+.oasis-pet-specimen>.oasis-pet-composite{transition:transform 320ms cubic-bezier(.22,1,.36,1),width 320ms cubic-bezier(.22,1,.36,1),height 320ms cubic-bezier(.22,1,.36,1),filter 260ms ease;transform:translate(calc(var(--pet-lx,0px) + var(--pet-drag-x,0px)),calc(var(--pet-ly,0px) + var(--pet-warmth,0)*2.4px)) rotate(calc(var(--pet-rot,0deg) + var(--pet-drag-rot,0deg)))}
+.oasis-pet-specimen:hover:not([data-spin="1"],[data-treat="1"])>.oasis-pet-composite{transition:transform 115ms var(--oasis-ease),width 320ms cubic-bezier(.22,1,.36,1),height 320ms cubic-bezier(.22,1,.36,1),filter 220ms ease}
 .oasis-pet-specimen[data-curiosity="glance"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-curiosity-glance 1.18s var(--oasis-ease)}
 .oasis-pet-specimen[data-curiosity="hop"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-curiosity-hop 740ms var(--oasis-ease)}
 .oasis-pet-specimen[data-curiosity="sparkle"][data-hop="0"]:not([data-spin="1"],[data-treat="1"],[data-rub="1"])>.oasis-pet-composite:not([data-rig="1"]){animation:oasis-pet-curiosity-glow 920ms ease-in-out}

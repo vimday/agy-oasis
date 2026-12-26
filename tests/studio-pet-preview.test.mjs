@@ -348,3 +348,45 @@ test('a greeting stays with its drawing, and changing mood cancels it without re
   await step(5000);
   assert.equal(frames.length, 72);
 });
+
+test('switching companions crossfades smoothly through usePortraitFade while respecting reduced motion', async t => {
+  const savedImg = globalThis.Image;
+  const savedWin = globalThis.window;
+  const listeners = new Set();
+  const media = { matches: false, addEventListener: (_, fn) => listeners.add(fn), removeEventListener: (_, fn) => listeners.delete(fn) };
+  const pendingLoads = [];
+  globalThis.window = { matchMedia: () => media };
+  globalThis.Image = class {
+    set src(uri) { this.uri = uri; pendingLoads.push(this); }
+  };
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 50000 });
+  const { snapshot, render, byClass } = await fixture(t);
+  t.after(() => {
+    t.mock.timers.reset();
+    if (savedImg === undefined) delete globalThis.Image; else globalThis.Image = savedImg;
+    if (savedWin === undefined) delete globalThis.window; else globalThis.window = savedWin;
+  });
+  const joiCoat = 'data:image/webp;base64,' + original('joi', 'coat').toString('base64');
+  const tarsIdle = 'data:image/webp;base64,' + original('tars', 'idle').toString('base64');
+  render({
+    desktopPet: { ...snapshot.desktopPet, character: 'joi', style: 'coat' },
+    desktopPetPoses: { ...snapshot.desktopPetPoses, joi: { coat: joiCoat }, tars: { idle: tarsIdle } },
+  });
+  assert.equal(byClass('composite').getAttribute('data-morph'), 'hold');
+  assert.equal(pendingLoads.length, 1);
+  pendingLoads.pop().onload();
+  await new Promise(setImmediate);
+  assert.equal(byClass('composite').getAttribute('data-morph'), 'fade');
+  assert.ok(byClass('composite').all(el => (el.getAttribute('class') ?? '').includes('morph-out')).length === 1);
+  t.mock.timers.tick(320);
+  await new Promise(setImmediate);
+  assert.equal(byClass('composite').getAttribute('data-morph'), 'none');
+
+  media.matches = true;
+  listeners.forEach(fn => fn());
+  await new Promise(setImmediate);
+  render({ desktopPet: { ...snapshot.desktopPet, character: 'tars', style: 'auto' } });
+  await new Promise(setImmediate);
+  assert.equal(byClass('composite').getAttribute('data-morph'), 'none');
+  assert.equal(pendingLoads.length, 0);
+});

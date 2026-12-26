@@ -111,12 +111,13 @@ export function usePetPreview(actor: string, mode?: string) {
   };
 }
 
-// Keep the last decoded portrait on screen while its replacement loads.
+// Keep the last decoded portrait on screen while its replacement loads —
+// across moods, outfits, and companion switches alike.
 // A superseded request cannot flash an out-of-date pose or retain a timer.
 export function usePortraitFade(actor: string, uri: string | undefined, instant: boolean) {
   const [shown, setShown] = useState({ actor, uri });
   const [ready, setReady] = useState<string>();
-  const change = !instant && typeof Image !== 'undefined' && actor === shown.actor && !!uri && !!shown.uri && shown.uri !== uri;
+  const change = !instant && typeof Image !== 'undefined' && !!uri && !!shown.uri && shown.uri !== uri;
   useLayoutEffect(() => {
     if (!change || !uri) {
       setShown(s => s.actor === actor && s.uri === uri ? s : { actor, uri });
@@ -127,7 +128,7 @@ export function usePortraitFade(actor: string, uri: string | undefined, instant:
     const image = new Image();
     image.onload = () => {
       setReady(uri);
-      timer = setTimeout(() => setShown({ actor, uri }), 300);
+      timer = setTimeout(() => setShown({ actor, uri }), 320);
     };
     image.onerror = () => setShown({ actor, uri });
     image.src = uri;

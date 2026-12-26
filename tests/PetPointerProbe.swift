@@ -248,6 +248,19 @@ enum PetPointerProbe {
         let menu = controller.buildActivityMenu()
         check(menu?.items.compactMap { $0.representedObject as? String } == ["input-id", "error-id", "main"],
               "Activity menu lost a session or misordered the entries")
+        if bundled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            // Verify cross-character morphing arms a smooth GPU crossfade and settles cleanly to 0% idle CPU.
+            var switchState = controller.state
+            switchState.character = "tars"
+            switchState.style = "auto"
+            switchState.mood = "idle"
+            controller.applyOnMain(switchState)
+            let beforeMorph = CFAbsoluteTimeGetCurrent()
+            check(controller.morphUntil > beforeMorph + 0.15, "Cross-character switch should arm a smooth morph")
+            wait(0.45)
+            controller.onAnimationTick(dt: 0.016)
+            check(controller.morphUntil == 0, "Cross-character morph should settle back to idle after completion")
+        }
         print("Pet pointer probe passed")
     }
 }

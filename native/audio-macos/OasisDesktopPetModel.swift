@@ -378,6 +378,7 @@ struct PetRenderSnapshot {
     let state: DesktopPetState
     let effectiveMood: String
     let poseKey: String
+    let previousCharacter: String?
     let previousPoseKey: String?
     let morphProgress: Double
     let phase: Double

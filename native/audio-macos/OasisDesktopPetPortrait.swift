@@ -22,6 +22,7 @@ final class PetPortraitPlayback {
     private(set) var available = true
     private(set) var speaking = false
     var holdingReply: Bool { speaking || rewinding }
+    var isDisplayed: Bool { available && (container?.opacity ?? 0) > 0.001 }
 
     init(_ files: (idle: URL, talk: URL), on canvas: PetCanvasView) {
         self.files = files
@@ -153,8 +154,18 @@ final class PetPortraitPlayback {
         return true
     }
 
+    func shiftFrame(by delta: CGPoint) {
+        guard delta != .zero, let container else { return }
+        frame.origin.x += delta.x
+        frame.origin.y += delta.y
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        container.frame = frame
+        CATransaction.commit()
+    }
+
     private func showReadyLayer() {
-        guard visible, let container, let idle, let talk, idle.isReadyForDisplay else { return }
+        guard available, visible, let container, let idle, let talk, idle.isReadyForDisplay else { return }
         if container.opacity == 0 { canvas?.setProjection(container, visible: true, animated: true) }
         // Don't start the soundtrack during an initial asynchronous decode.
         let readyToSpeak = speaking && !rewinding
@@ -169,7 +180,7 @@ final class PetPortraitPlayback {
         if talking {
             // Park the idle take on its matching contact while hidden.
             DispatchQueue.main.asyncAfter(deadline: .now() + PetCanvasView.projectionFade) { [weak self] in
-                guard let self, self.speaking, !self.rewinding else { return }
+                guard let self, self.available, self.speaking, !self.rewinding else { return }
                 self.idle?.player?.pause()
                 self.idle?.player?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             }
@@ -182,17 +193,19 @@ final class PetPortraitPlayback {
         guard !rewinding, let player = talk?.player else { return }
         rewinding = true
         player.pause()
-        if visible { idle?.player?.play() }
+        if available && visible { idle?.player?.play() }
         showReadyLayer()
         // Keep the last speaking frame through the fade, then prime replay.
         DispatchQueue.main.asyncAfter(deadline: .now() + PetCanvasView.projectionFade) { [weak self] in
-            self?.talk?.player?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            guard let self, self.available else { return }
+            self.talk?.player?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                 DispatchQueue.main.async {
-                    self?.rewinding = false
-                    self?.showReadyLayer()
+                    guard let self, self.available else { return }
+                    self.rewinding = false
+                    self.showReadyLayer()
                     // The display clock may be completely stopped. A deferred
                     // outfit change resumes only after the last word and fade.
-                    if let owner = self?.canvas?.controller, owner.presentation.autoPortrait.showing {
+                    if let owner = self.canvas?.controller, owner.presentation.autoPortrait.showing {
                         owner.renderCurrentFrame()
                         owner.reconcileTimers()
                     }
@@ -215,6 +228,7 @@ final class PetPortraitPlayback {
         closeWork?.cancel()
         closeWork = nil
         available = false
+        visible = false
         speaking = false
         loading?.cancel()
         loading = nil

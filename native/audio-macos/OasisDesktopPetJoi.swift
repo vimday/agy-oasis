@@ -196,8 +196,9 @@ extension PetVectorRenderer {
         let renderPose = PetSpeechEngine.resolvedRenderPose(character: "joi", basePose: activePose, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
         if let sprite = PetArtCache.image(for: "joi", pose: renderPose) {
             let isMorphing = snap.morphProgress < 0.999
-            if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
-               let prevSprite = PetArtCache.image(for: "joi", pose: prevPose) {
+            let prevChar = snap.previousCharacter ?? "joi"
+            if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, (prevChar != "joi" || prevPose != activePose),
+               let prevSprite = PetArtCache.image(for: prevChar, pose: prevPose) {
                 // Smooth cinematic optical crossfade (zero laser scan-wipe!)
                 let m = CGFloat(snap.morphProgress)
                 let smoothM = m * m * (3.0 - 2.0 * m)

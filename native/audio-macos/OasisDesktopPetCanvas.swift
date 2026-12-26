@@ -546,7 +546,7 @@ final class PetCanvasView: NSView {
         CATransaction.commit()
     }
 
-    static let projectionFade = 0.18
+    static let projectionFade = 0.30
 
     static func fadeProjection(_ layer: CALayer, visible: Bool, animated: Bool) {
         let old = layer.presentation()?.opacity ?? layer.opacity
@@ -727,10 +727,12 @@ final class PetCanvasView: NSView {
         var tailKey: String? = nil
         let defPose = DesktopPetState.defaultPose(for: ch)
         let isMorphing = snap.morphProgress < 0.999
+        let prevChar = snap.previousCharacter ?? ch
+        let isCrossCharMorph = isMorphing && prevChar != ch
         let bundled = slice == nil && PetArtCache.isBundled(ch, pose: activePose)
         let isHeroPose = bundled && (activePose == defPose || activePose == "talk" || activePose == "blink")
         let typing = bundled && activePose == "working_b" && (ch == "pup" || ch == "golden")
-        let prevIsHero = (snap.previousPoseKey == defPose || snap.previousPoseKey == "talk" || snap.previousPoseKey == "blink")
+        let prevIsHero = !isCrossCharMorph && (snap.previousPoseKey == defPose || snap.previousPoseKey == "talk" || snap.previousPoseKey == "blink")
 
         if let slice {
             primaryImg = slice.image
@@ -753,10 +755,10 @@ final class PetCanvasView: NSView {
             }
             guard let baseImg = resolvedBaseImg else { return false }
 
-            if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, prevPose != activePose,
-               let prevImg = PetArtCache.image(for: ch, pose: prevPose) {
+            if isMorphing, let prevPose = snap.previousPoseKey, !prevPose.isEmpty, (isCrossCharMorph || prevPose != activePose),
+               let prevImg = PetArtCache.image(for: prevChar, pose: prevPose) {
                 primaryImg = prevImg
-                primaryKey = "\(ch)/\(prevPose)"
+                primaryKey = "\(prevChar)/\(prevPose)"
                 secondaryImg = baseImg
                 secondaryKey = resolvedBaseKey
                 blendT = Float(snap.morphProgress)
@@ -783,11 +785,12 @@ final class PetCanvasView: NSView {
                 blinkBlend = snap.lifePose.blinkBlend
             }
             // P1: Linear RGBA8 Rig & 2.5D Depth Map (`rig.png` or calibrated `rig_<pose>.png`)
+            // Keep rig disabled during cross-character morphs so incoming rig weights never warp the outgoing sprite.
             let curRigPose = isHeroPose ? "rig" : "rig_\(activePose)"
             let prevPoseVal = snap.previousPoseKey ?? ""
             let prevRigPose = prevIsHero ? "rig" : (prevPoseVal.isEmpty ? "" : "rig_\(prevPoseVal)")
-            let curRig = bundled ? PetArtCache.image(for: ch, pose: curRigPose, allowFallback: false) : nil
-            let prevRig = (isMorphing && !prevRigPose.isEmpty)
+            let curRig = (bundled && !isCrossCharMorph) ? PetArtCache.image(for: ch, pose: curRigPose, allowFallback: false) : nil
+            let prevRig = (isMorphing && !isCrossCharMorph && !prevRigPose.isEmpty)
                 ? PetArtCache.image(for: ch, pose: prevRigPose, allowFallback: false) : nil
             if let ri = curRig ?? prevRig {
                 rigImg = ri
@@ -878,10 +881,10 @@ final class PetCanvasView: NSView {
         // Solid 100% opaque resting sleep (gentle -8% evening lamp dim, zero ghost transparency!)
         let sleepDim: Float = (snap.effectiveMood == "sleep") ? 0.92 : 1.0
 
-        // TARS 3D Articulated 4-Slab + Live Local-Space OLED (stays 3D across idle <-> endurance <-> talk morphs!)
+        // TARS 3D Articulated 4-Slab + Live Local-Space OLED (fall back to sprite shader during cross-skin/cross-char morphs for silky GPU crossfade!)
         let tarsFront = ch == "tars" && bundled && (activePose == "idle" || activePose == "endurance" || activePose == "talk")
-        let prevTarsFront = (snap.previousPoseKey == "idle" || snap.previousPoseKey == "endurance" || snap.previousPoseKey == "talk")
-        let tarsArticulated = tarsFront && (!isMorphing || prevTarsFront)
+        let prevSameTarsPose = !isCrossCharMorph && snap.previousPoseKey == activePose
+        let tarsArticulated = tarsFront && (!isMorphing || prevSameTarsPose)
         let oledState: Float = !tarsFront ? 0.0 : (snap.effectiveMood == "error" ? 2.0 : 1.0)
         let oledHumorNorm: Float = {
             if snap.effectiveMood == "working" || snap.effectiveMood == "reading" {
@@ -916,6 +919,7 @@ final class PetCanvasView: NSView {
         let walkAmount = bundled ? snap.walkAmount * (isMorphing ? blendT * blendT : 1) : 0
         let depth = (bundled || recordedWalk) && !fixedDesk ? phys.approach : 0
         let free: Float = recordedWalk || portrait ? 0 : 1 - walkAmount
+        let morphScale: Float = isCrossCharMorph ? (1.0 - 0.026 * sin(blendT * .pi)) : 1.0
         let params = PetMetalDrawParams(
             character: ch,
             primaryImage: primaryImg,
@@ -941,7 +945,7 @@ final class PetCanvasView: NSView {
             dxNorm: fixedDesk ? 0 : free * safe(totalDx / 64.0, -0.45, 0.45) + fit.x,
             dyNorm: fixedDesk ? 0 : free * safe(totalDy / 64.0, -0.45, 0.45) + PetGaitClock.planeDrop * depth + fit.groundedY,
             angleRad: fixedDesk ? 0 : free * safe(totalAngle, -0.65, 0.65),
-            uniformScale: fit.scale * (1 + depth * PetGaitClock.scaleChange),
+            uniformScale: fit.scale * (1 + depth * PetGaitClock.scaleChange) * morphScale,
             scaleX: fixedDesk ? 1 : 1 + free * (Float(artScale) - 1),
             scaleY: fixedDesk ? 1 : 1 + free * (Float(artScale) - 1),
             breathPhase: lp.breathPhase.isFinite ? lp.breathPhase : 0,

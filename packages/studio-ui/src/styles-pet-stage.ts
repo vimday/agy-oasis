@@ -60,7 +60,7 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-runway[data-sheet][data-walking="1"] .oasis-pet-composite { visibility: hidden; opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .oasis-pet-runway[data-sheet] :is(.oasis-pet-composite, .oasis-pet-walk-sheet) {
-    transition: opacity 120ms ease-in-out, visibility 120ms, scale 550ms ease-out;
+    transition: opacity 180ms ease-in-out, visibility 180ms, scale 550ms ease-out;
   }
   .oasis-pet-runway[data-sheet] .oasis-pet-walk-sheet { transition-property: opacity, visibility; }
   .oasis-pet-runway[data-sheet="pup"][data-walking="0"] .oasis-pet-plinth { transition: scale 550ms ease-out; }
@@ -120,7 +120,7 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-walk-tip kbd + kbd { margin-inline-end: 3px; }
 .oasis-pet-card[data-character="whale"] { --pet-hero: 146px; }
 .oasis-pet-card[data-character="joi"] { --pet-hero: 162px; }
-.oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { position: relative; z-index: 1; display: block; width: var(--pet-hero, 124px); height: var(--pet-hero, 124px); transform-origin: center bottom; }
+.oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { position: relative; z-index: 1; display: block; width: var(--pet-hero, 124px); height: var(--pet-hero, 124px); transform-origin: center bottom; transition: width 320ms cubic-bezier(.22,1,.36,1), height 320ms cubic-bezier(.22,1,.36,1); }
 .oasis-pet-specimen[data-hop="pup"] > :is(img, .oasis-pet-composite), .oasis-pet-specimen[data-hop="golden"] > :is(img, .oasis-pet-composite), .oasis-pet-specimen[data-hop="whale"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-hop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-specimen[data-hop="rocky"] > :is(img, .oasis-pet-composite), .oasis-pet-specimen[data-hop="tars"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-shimmy 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 .oasis-pet-specimen[data-hop="joi"] > :is(img, .oasis-pet-composite) { animation: oasis-pet-levitate 560ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -165,7 +165,7 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-cutout-src { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .oasis-pet-film, .oasis-pet-cutout {
   position: absolute; top: 4px; left: 50%; translate: -50% 0; width: var(--projection-size); height: var(--projection-size);
-  z-index: 3; object-fit: cover; pointer-events: none; opacity: 0; transition: opacity 180ms ease-in-out;
+  z-index: 3; object-fit: cover; pointer-events: none; opacity: 0; transition: opacity 300ms cubic-bezier(.22,1,.36,1);
 }
 .oasis-pet-film {
   mask-image: radial-gradient(circle closest-side, #000 80%, transparent);
@@ -175,7 +175,8 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-cutout { translate: calc(-50% + var(--pet-drag-x,0px)) 0; }
 .oasis-pet-specimen:has(.oasis-pet-cutout) { transform: none; }
 .oasis-pet-card[data-projection="film"] .oasis-pet-composite {
-  transition: opacity 180ms ease-in-out; filter: drop-shadow(0 3px 9px #c64cbb36);
+  transition: opacity 300ms cubic-bezier(.22,1,.36,1), width 320ms cubic-bezier(.22,1,.36,1), height 320ms cubic-bezier(.22,1,.36,1);
+  filter: drop-shadow(0 3px 9px #c64cbb36);
 }
 .oasis-pet-card[data-projection="film"] .oasis-pet-layer:not(.photo),
 .oasis-pet-card[data-projection="film"] .oasis-pet-runway:not([data-walking="1"]) .oasis-pet-plinth { visibility: hidden; }

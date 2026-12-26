@@ -148,9 +148,22 @@ enum PetLocalClipProbe {
         controller.renderCurrentFrame()
         waitFor { layers().first?.player?.rate == 1 }
         let resumed = layers()[0]
+        // Trigger talk -> switch character immediately mid-returnToIdle to verify no stale callback hides Metal/fallback layers!
+        click(point)
+        waitFor { layers().last?.opacity == 1 && layers().last?.player?.rate == 1 }
+        controller.stopJoiClip() // begins returnToIdle() async seek/fade
+        state.character = "pup"
+        state.style = "auto"
+        controller.applyOnMain(state)
+        precondition(!controller.isPlayingJoiClip && !controller.localClip.hasMovingPortrait && resumed.player?.rate == 0)
+        waitFor { layers().isEmpty && resumed.player == nil }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.38))
+        let baseLayers = (canvas.layer?.sublayers ?? []).filter { $0.zPosition == 1 }
+        precondition(!baseLayers.isEmpty && baseLayers.allSatisfy { $0.opacity == 1 }, "Dissolve race left base companion layers invisible")
+        state.character = "joi"
         state.style = "coat"
         controller.applyOnMain(state)
-        precondition(layers().isEmpty && resumed.player == nil)
+        precondition(layers().isEmpty)
         // The automatic visit uses the actual local pair, without writing a
         // preference. Simulate the parked window's deadline deterministically.
         state.style = "auto"

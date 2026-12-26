@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.10.0 全阵容 24fps 丝滑升级 · Joi 全穿搭互动与逐像素多造型表情</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.11.0 全阵容伴侣丝滑切换 · 全息 Joi 电影级溶图与零硬切过渡引擎</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·

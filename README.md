@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.10.0 Flagship 24fps Companion Motion · Full-Outfit Joi Smoothness &amp; Multi-Outfit Expressions</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.11.0 Silky Cross-Companion Transitions · Cinema-Grade Hologram Dissolves &amp; Zero-Snap Switching</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·

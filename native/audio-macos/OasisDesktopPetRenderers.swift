@@ -296,8 +296,9 @@ enum PetVectorRenderer {
         let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.92 : 1.0
         let renderPose = PetSpeechEngine.resolvedRenderPose(character: spriteId, basePose: snap.poseKey, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
         if let sprite = PetArtCache.image(for: spriteId, pose: renderPose) {
-            if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, prevKey != snap.poseKey,
-               let prevSprite = PetArtCache.image(for: spriteId, pose: prevKey) {
+            let prevChar = snap.previousCharacter ?? spriteId
+            if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, (prevChar != spriteId || prevKey != snap.poseKey),
+               let prevSprite = PetArtCache.image(for: prevChar, pose: prevKey) {
                 drawUprightImage(in: ctx, image: prevSprite, rect: drawRect, alpha: baseAlpha * CGFloat(1.0 - snap.morphProgress))
                 drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha * CGFloat(snap.morphProgress))
             } else {
@@ -392,8 +393,9 @@ enum PetVectorRenderer {
         let baseAlpha: CGFloat = (mood == "sleep" && !isPoke) ? 0.90 : 1.0
         let renderPose = PetSpeechEngine.resolvedRenderPose(character: "rocky", basePose: snap.poseKey, speech: snap.speech, isMorphing: snap.morphProgress < 0.999)
         if let sprite = PetArtCache.image(for: "rocky", pose: renderPose) {
-            if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, prevKey != snap.poseKey,
-               let prevSprite = PetArtCache.image(for: "rocky", pose: prevKey) {
+            let prevChar = snap.previousCharacter ?? "rocky"
+            if snap.morphProgress < 0.999, let prevKey = snap.previousPoseKey, (prevChar != "rocky" || prevKey != snap.poseKey),
+               let prevSprite = PetArtCache.image(for: prevChar, pose: prevKey) {
                 drawUprightImage(in: ctx, image: prevSprite, rect: drawRect, alpha: baseAlpha * CGFloat(1.0 - snap.morphProgress))
                 drawUprightImage(in: ctx, image: sprite, rect: drawRect, alpha: baseAlpha * CGFloat(snap.morphProgress))
             } else {

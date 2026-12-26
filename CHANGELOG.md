@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.11.0 (2026-12-27)
+
+## English
+
+### Silky Cross-Companion Transitions, Cinema-Grade Hologram Dissolves & Race-Hardened Portrait Playback
+- **Cross-Companion GPU Morphing on macOS (`OasisDesktopPet.swift`, `OasisDesktopPetModel.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPetJoi.swift`, `OasisDesktopPetRenderers.swift`, `OasisDesktopPetTarsWhale.swift`):**
+  - Replaced 0ms hard cuts when switching between companions (`pup` ↔ `golden` ↔ `whale` ↔ `rocky` ↔ `joi` ↔ `tars`) with a smooth `0.38s` Metal GPU crossfade (`previousCharacter` + `previousPoseKey`) and a subtle optical scale breath (`0.974–1.0`), settling cleanly back to `0.0%` idle CPU/GPU.
+  - Fixed TARS 3D articulated 4-slab transitions (`tarsArticulated`): switching TARS skins (`tars` ↔ `case` ↔ `endurance`) or switching into/out of TARS now runs cleanly through the Metal sprite crossfade shader instead of snapping, and disabled cross-character rig warping (`!isCrossCharMorph`) so outgoing silhouettes are never distorted by incoming rig maps.
+  - Updated all CPU fallback renderers (`drawPup`, `drawRocky`, `drawWhale`, `drawTars`, `drawJoi`) to preserve cross-character crossfades seamlessly.
+- **Cinema-Grade Hologram Joi Dissolves & Race Hardening (`OasisDesktopPetPortrait.swift`, `OasisDesktopPetLocalClip.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPet.swift`):**
+  - Added `PetLocalClip.dismissAnimated(originShift:)` so switching away from an active Hologram Joi portrait (to another Joi outfit or another companion) smoothly cross-dissolves the paused projection frame out over `0.30s` (`projectionFade`) while keeping its screen coordinates pixel-locked across panel size changes, rather than blinking off in 1 frame.
+  - Eliminated a critical dissolve race in `PetPortraitPlayback`: gated `showReadyLayer()` and `returnToIdle()` async completions on `available`, added `isDisplayed` gating so pre-decode switches fall through to Metal's normal crossfade cleanly, and cleared `closingPortrait` immediately if macOS Reduce Motion is toggled mid-dissolve.
+- **Silky Studio WebUI Companion & Hologram Transitions (`packages/studio-ui/src/components/{pet-preview.ts,joi-cutout.ts}`, `packages/studio-ui/src/{styles-pet.ts,styles-pet-stage.ts}`):**
+  - Extended `usePortraitFade` to crossfade smoothly across companion switches (not only same-actor outfit/mood changes) over `320ms cubic-bezier(0.22, 1, 0.36, 1)` with synchronized `width`/`height` hero-size gliding and optical scale settle, while fully honoring `prefers-reduced-motion: reduce`.
+  - Raised Studio hologram cutout idle↔talk GPU smoothstep handoff to `220ms`, hologram mount/unmount transitions to `300ms`, and walk-sheet handoffs to `180ms`.
+- **Regression Coverage (`tests/PetLocalClipProbe.swift`, `tests/PetPointerProbe.swift`, `tests/studio-pet-preview.test.mjs`):**
+  - Added macOS GUI probes covering cross-character morph arming & idle settle plus mid-`returnToIdle()` `joi/hologram → pup` dissolve race safety, alongside Studio cross-companion `usePortraitFade` + reduced-motion tests.
+
+## 简体中文
+
+### 全阵容伴侣丝滑切换、全息 Joi 电影级溶图与播放器竞态加固
+- **macOS 跨角色 Metal GPU 丝滑切换（`OasisDesktopPet.swift`、`OasisDesktopPetModel.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPetJoi.swift`、`OasisDesktopPetRenderers.swift`、`OasisDesktopPetTarsWhale.swift`）：**
+  - 彻底消除在 6 位伴侣之间切换（`小白` ↔ `小金毛` ↔ `蓝鲸娘` ↔ `Rocky` ↔ `Joi` ↔ `TARS`）时的 0ms 生硬闪切，升级为 `0.38s` Metal GPU 平滑溶图（`previousCharacter` + `previousPoseKey`）配合克制的光学呼吸微缩放（`0.974–1.0`），完成后自动归零至 `0.0%` 静息 CPU/GPU。
+  - 修复 TARS 3D 四柱切换硬跳（`tarsArticulated`）：TARS 换肤（`tars` ↔ `case` ↔ `endurance`）与跨角色切入/切出均经由 Metal 精灵溶图管线平滑过渡，并在跨角色过渡期隔离 `rig.png` 权重映射（`!isCrossCharMorph`），杜绝新角色骨架错位牵扯旧轮廓。
+  - 同步升级全部 CPU 回退渲染器（`drawPup`、`drawRocky`、`drawWhale`、`drawTars`、`drawJoi`），确保无 Metal 环境同样具备平滑跨角色溶图。
+- **全息 Joi 电影级丝滑出入场与竞态加固（`OasisDesktopPetPortrait.swift`、`OasisDesktopPetLocalClip.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPet.swift`）：**
+  - 新增 `PetLocalClip.dismissAnimated(originShift:)`：当用户从运行中的全息 Joi 切往其他穿搭或其他伴侣时，在 `0.30s`（`projectionFade`）内平滑溶出，并在面板尺寸变化时自动补偿屏幕坐标（`originShift`），彻底消除 1 帧突兀消失或水平位移。
+  - 根除 `PetPortraitPlayback` 溶出期异步竞态：`showReadyLayer()` 与 `returnToIdle()` 回调严格校验 `available`，引入 `isDisplayed` 精准判定仅在投影已呈像时走视频溶出（未解码完成则自然回落至 Metal 溶图），并在中途开启系统「减弱动态效果」时立即回收 `closingPortrait`。
+- **Studio 展台跨伴侣与全息丝滑过渡（`packages/studio-ui/src/components/{pet-preview.ts,joi-cutout.ts}`、`packages/studio-ui/src/{styles-pet.ts,styles-pet-stage.ts}`）：**
+  - 升级 `usePortraitFade` 支持跨伴侣平滑预加载溶图（`320ms cubic-bezier(0.22, 1, 0.36, 1)`），同步联动 `width`/`height` 展台尺寸平滑缩放与微光学落位，并完整遵循 `prefers-reduced-motion: reduce`。
+  - 将 Studio 全息抠像待机↔说话 GPU 溶图窗口调优至 `220ms`、全息入场/退场过渡提升至 `300ms`、步行图集切换过渡提升至 `180ms`。
+- **回归测试覆盖（`tests/PetLocalClipProbe.swift`、`tests/PetPointerProbe.swift`、`tests/studio-pet-preview.test.mjs`）：**
+  - 新增 macOS GUI 跨角色溶图与静息归零探针、`returnToIdle()` 中途切角色的底图层不透明竞态回归测试，以及 Studio 跨角色 `usePortraitFade` 与减弱动态效果单测。
+
+---
+
 ## 2.10.0 (2026-12-26)
 
 ## English

@@ -137,6 +137,26 @@ final class PetLocalClip {
         stop()
     }
 
+    /// Smoothly dissolve a displayed transparent portrait when switching outfit or character.
+    /// Returns true only when an on-screen live portrait layer is handling the animated cross-dissolve.
+    @discardableResult
+    func dismissAnimated(originShift: CGPoint = .zero) -> Bool {
+        validation?.cancel()
+        validation = nil
+        checkedAutomatic = false
+        automaticReady = false
+        let fade = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let dissolving = fade && portrait?.isDisplayed == true
+        closingPortrait?.close(animated: false)
+        if dissolving { portrait?.shiftFrame(by: originShift) }
+        closingPortrait = dissolving ? portrait : nil
+        portrait?.close(animated: dissolving)
+        portrait = nil
+        checkedPortrait = false
+        stop()
+        return dissolving
+    }
+
     // Check both alpha tracks without starting either player. Invalid, missing
     // or legacy material must never independently trigger an automatic visit.
     func canOfferPortrait(_ owner: OasisDesktopPetPanel) -> Bool {
@@ -349,9 +369,13 @@ final class PetLocalClip {
         }
         guard snap.state.character == "joi", snap.poseKey == "hologram", canvas.controller?.isJoiPortrait == true,
               !snap.isWalking, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if reduce, closingPortrait != nil {
+                closingPortrait?.close(animated: false)
+                closingPortrait = nil
+            }
             if checkedPortrait {
-                let fade = snap.effectiveMood != "error"
-                    && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                let fade = snap.effectiveMood != "error" && !reduce && portrait?.isDisplayed == true
                 closingPortrait?.close(animated: false)
                 closingPortrait = fade ? portrait : nil
                 portrait?.close(animated: fade)

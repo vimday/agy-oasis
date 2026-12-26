@@ -138,6 +138,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     var quipCounter = 0
     private var lastRenderedChar = ""
     private var lastRenderedPoseKey = ""
+    private var morphFromChar: String? = nil
     private var morphFromPoseKey: String? = nil
     private var morphStartedAt: CFAbsoluteTime = 0
     private var morphDuration: CFAbsoluteTime = 0
@@ -319,6 +320,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         presentation.reset()
         lastRenderedChar = ""
         lastRenderedPoseKey = ""
+        morphFromChar = nil
         morphFromPoseKey = nil
         morphUntil = 0
         if let panel, panel.isVisible {
@@ -367,6 +369,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         let metrics = PetLayoutMetrics.forSize(resolved.size, character: resolved.character)
         let frameSizeChanged = panel.frame.size != metrics.panelSize
 
+        let oldPanelOrigin = panel.frame.origin
         if !isDraggingPanel && (wasHidden || sizeChanged || frameSizeChanged || anchorChanged) {
             if anchorChanged || sizeChanged || frameSizeChanged {
                 clearEdgeTuck()
@@ -400,7 +403,12 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             speechEngine.clear()
         }
         if prev.character != resolved.character || prev.style != resolved.style {
-            localClip.shutdown()
+            let shift = CGPoint(x: oldPanelOrigin.x - panel.frame.origin.x, y: oldPanelOrigin.y - panel.frame.origin.y)
+            if localClip.dismissAnimated(originShift: shift) {
+                lastRenderedChar = resolved.character
+                lastRenderedPoseKey = ""
+                morphFromChar = nil; morphFromPoseKey = nil; morphUntil = 0
+            }
             if isJoiPortrait { physicsState.cancelLocomotion() }
         }
         if prev.character != resolved.character {
@@ -781,7 +789,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             bubbleUntil = 0; activeQuip = nil; activeBubbleConversationId = nil
         }
         if morphUntil > 0 && now >= morphUntil {
-            morphUntil = 0; morphFromPoseKey = nil
+            morphUntil = 0; morphFromChar = nil; morphFromPoseKey = nil
         }
 
         renderCurrentFrame()
@@ -797,21 +805,33 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
     private func trackPoseTransition(mood: String, now: CFAbsoluteTime) -> String {
         let nextPose = bodyPose(mood: mood, now: now)
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if lastRenderedChar != state.character {
+            if !lastRenderedChar.isEmpty && !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty && !reduce {
+                morphFromChar = lastRenderedChar
+                morphFromPoseKey = lastRenderedPoseKey
+                morphStartedAt = now
+                morphDuration = 0.38
+                morphUntil = now + morphDuration
+            } else {
+                morphFromChar = nil
+                morphFromPoseKey = nil
+                morphUntil = 0
+            }
             lastRenderedChar = state.character
             lastRenderedPoseKey = nextPose
-            morphFromPoseKey = nil
-            morphUntil = 0
             return nextPose
         }
         if lastRenderedPoseKey != nextPose {
-            if !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            if !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty && !reduce {
+                morphFromChar = state.character
                 morphFromPoseKey = lastRenderedPoseKey
                 morphStartedAt = now
                 let resting = lastRenderedPoseKey == "sleep" || nextPose == "sleep" || presentation.waking(now)
                 morphDuration = resting ? 0.88 : (state.character == "joi" ? 0.40 : 0.36)
                 morphUntil = now + morphDuration
             } else {
+                morphFromChar = nil
                 morphFromPoseKey = nil
                 morphUntil = 0
             }
@@ -866,6 +886,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             state: state,
             effectiveMood: mood,
             poseKey: poseKey,
+            previousCharacter: morphProgress < 0.999 ? morphFromChar : nil,
             previousPoseKey: morphProgress < 0.999 ? morphFromPoseKey : nil,
             morphProgress: morphProgress,
             phase: reduced ? 0 : phase,
