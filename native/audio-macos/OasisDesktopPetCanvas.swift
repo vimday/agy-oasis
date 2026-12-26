@@ -186,6 +186,8 @@ final class PetCanvasView: NSView {
         backFXLayer.contents = nil
         frontFXLayer.contents = nil
         fallbackSpriteLayer.contents = nil
+        fallbackSpriteLayer.opacity = 1
+        metalRenderer?.metalLayer.opacity = 1
         CATransaction.commit()
         satelliteLayer.resetImmediately()
         pillLayer.resetImmediately()
@@ -311,7 +313,7 @@ final class PetCanvasView: NSView {
                 return
             }
             guidingWalk = event.modifierFlags.contains(.option) && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                && PetGaitClock.available(liveHitGeometry.character)
+                && controller?.canWalkCurrentLook == true
             if guidingWalk {
                 controller?.beginWalkGuide()
                 return
@@ -475,6 +477,13 @@ final class PetCanvasView: NSView {
         if !didDrag && controller?.consumeLongPressRelease() == true {
             return
         }
+        if let controller, controller.localClip.hasMovingPortrait, controller.playJoiProjection() {
+            // A tap speaks immediately. A second tap is absorbed by the
+            // current phrase instead of scheduling a costume change.
+            controller.cancelLongPressWorkItem()
+            controller.reconcileTimers()
+            return
+        }
         if event.clickCount >= 3 {
             controller?.touch.cancelHighFive()
             controller?.cancelLongPressWorkItem()
@@ -526,7 +535,38 @@ final class PetCanvasView: NSView {
         }
     }
 
+    // Fade the two sprite backends together. The player layer sits between
+    // them and the foreground effects, leaving pill and hit testing intact.
+    func setProjection(_ movie: CALayer, visible: Bool, animated: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in [movie, fallbackSpriteLayer, metalRenderer?.metalLayer].compactMap({ $0 }) {
+            Self.fadeProjection(layer, visible: (layer === movie) == visible, animated: animated)
+        }
+        CATransaction.commit()
+    }
+
+    static let projectionFade = 0.18
+
+    static func fadeProjection(_ layer: CALayer, visible: Bool, animated: Bool) {
+        let old = layer.presentation()?.opacity ?? layer.opacity
+        layer.removeAnimation(forKey: "projection")
+        layer.opacity = visible ? 1 : 0
+        guard animated else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = old
+        fade.toValue = layer.opacity
+        // In an opaque region the desktop contribution is (1-A) × (1-B).
+        // Mirroring these curves keeps it below 1/255 over the whole fade.
+        fade.timingFunction = visible
+            ? CAMediaTimingFunction(controlPoints: 0.2, 1, 0.5, 1)
+            : CAMediaTimingFunction(controlPoints: 0.5, 0, 0.8, 0)
+        fade.duration = projectionFade
+        layer.add(fade, forKey: "projection")
+    }
+
     func commitFrame(_ snap: PetRenderSnapshot) {
+        controller?.localClip.sync(snap, on: self, rect: metrics.characterRect)
         guard bounds.width >= 8, bounds.height >= 8 else { return }
         autoreleasepool {
             let scale = min(3.0, max(1.0, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0))
@@ -605,7 +645,8 @@ final class PetCanvasView: NSView {
                 let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
                 let slice = snap.atlasSlice
                 let fit = PetClipFit.framing(slice)
-                let clipSize: Float = slice?.isRecorded == true ? (ch == "joi" ? 62 : 58) * fit.scale : 64
+                let stillSize: Float = ch == "joi" && activePose == "hologram" ? 62 : 64
+                let clipSize: Float = slice?.isRecorded == true ? (ch == "joi" ? 62 : 58) * fit.scale : stillSize
                 let fallbackImg = slice?.image ?? PetArtCache.image(for: ch, pose: activePose)
                 let fallbackKey = slice?.bundleKey ?? "\(ch)/\(activePose)"
                 liveHitGeometry = PetLiveHitGeometry(
@@ -763,7 +804,8 @@ final class PetCanvasView: NSView {
         // Only the face and wrist joints move, even while a quip is playing.
         let fixedDesk = typing && !snap.physicsPose.isDragging
         let recordedWalk = slice?.isRecorded == true
-        let fit = PetClipFit.framing(slice)
+        let portrait = slice == nil && ch == "joi" && activePose == "hologram"
+        let fit = portrait ? PetClipFit(scale: 62 / 64, x: 0, y: 0) : PetClipFit.framing(slice)
         let lp: PetLifePose = fixedDesk || recordedWalk || (!bundled && slice == nil) ? .neutral : snap.lifePose
         let phys = snap.physicsPose
         let spm = PetSpeechFX.motionOffset(character: ch, speech: snap.speech)
@@ -868,7 +910,7 @@ final class PetCanvasView: NSView {
 
         let walkAmount = bundled ? snap.walkAmount * (isMorphing ? blendT * blendT : 1) : 0
         let depth = (bundled || recordedWalk) && !fixedDesk ? phys.approach : 0
-        let free: Float = recordedWalk ? 0 : 1 - walkAmount
+        let free: Float = recordedWalk || portrait ? 0 : 1 - walkAmount
         let params = PetMetalDrawParams(
             character: ch,
             primaryImage: primaryImg,
@@ -916,7 +958,7 @@ final class PetCanvasView: NSView {
             oledCuePulse: oledCuePulse,
             shadowScale: safe(min(phys.shadowScale, lp.shadowScale), 0.55, 1.35, fallback: 1.0),
             shadowAlpha: safe((isDark ? 0.34 : 0.16) * phys.shadowAlphaScale, 0.0, 0.55, fallback: 0.2),
-            showShadow: true,
+            showShadow: !portrait,
             isDark: isDark,
             atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
             nextAtlasRect: slice?.nextFrameRect ?? SIMD4<Float>(0, 0, 1, 1),
@@ -939,7 +981,8 @@ final class PetCanvasView: NSView {
             flowBeatSign: snap.flowBeatSign,
             tarsSaluteProgress: snap.tarsSaluteProgress,
             tarsWindmillProgress: snap.tarsWindmillProgress,
-            rigWeight: rigWeight
+            rigWeight: rigWeight,
+            projectsLight: ch == "joi" && snap.state.style == "hologram" && !portrait && (bundled || recordedWalk)
         )
         let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: metrics.characterRect)
         let dynPivotV: Float = max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))

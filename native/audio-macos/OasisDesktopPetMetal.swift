@@ -27,6 +27,7 @@ struct PetMetalSpriteUniforms {
     var atlasRect: SIMD4<Float>        // (u0, v0, uW, vH) in normalized atlas space (0,0,1,1 for single sprite)
     var nextAtlasRect: SIMD4<Float>    // next frame / transition target rect
     var walk: PetWalkPose
+    var projection: SIMD4<Float>       // tint RGB and mix for the opt-in projection look
     var atlasControl: SIMD4<Float>     // (frameBlend, flipScale [-1..+1], isAtlas [0|1], hasRigMask [0|1])
 }
 
@@ -114,6 +115,7 @@ struct PetMetalDrawParams {
     let tarsSaluteProgress: Float
     let tarsWindmillProgress: Float
     let rigWeight: Float
+    var projectsLight: Bool = false
 }
 
 private let kPetMetalShaderSource = """
@@ -134,6 +136,7 @@ struct SpriteUniforms {
     float4 atlasRect;
     float4 nextAtlasRect;
     float4 feet, body, detail;
+    float4 projection;
     float4 atlasControl;
 };
 
@@ -569,6 +572,17 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         col.rgb = min(float3(col.a), col.rgb + float3(1.0, 0.72, 0.22) * glow);
     }
 
+    // Colour the existing silhouette only. Keep eyes, hands, and all
+    // sampling coordinates intact, including when the walk sheet takes over.
+    if (u.projection.w > 0.0) {
+        float luminance = dot(col.rgb, float3(0.24, 0.65, 0.11));
+        float v = smoothstep(0.05, 0.94, in.rawUV.y);
+        float3 ink = mix(u.projection.rgb, float3(0.18, 0.22, 0.90), v);
+        float3 light = ink * col.a * 0.32 + luminance * float3(1.20, 0.69, 1.10);
+        col.rgb = min(float3(col.a), mix(col.rgb, light, u.projection.w));
+        col *= 1.0 - 0.38 * smoothstep(0.58, 0.97, in.rawUV.y);
+    }
+
     // Subtle night-lamp luminance dim for solid resting sleep (keeps alpha 100% opaque!)
     float dim = clamp(u.morphParams.y, 0.75, 1.0);
     col.rgb *= dim;
@@ -912,6 +926,7 @@ final class PetMetalRenderer {
             atlasRect: params.atlasRect,
             nextAtlasRect: params.nextAtlasRect,
             walk: dense ? walk?.pose ?? PetWalkPose() : PetWalkPose(),
+            projection: SIMD4<Float>(0.84, 0.12, 0.85, params.projectsLight ? 0.80 : 0),
             atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipScale, params.isAtlas ? 1.0 : 0.0, effRigWeight)
         )
         var skelUniform = params.isAtlas ? PetSkeletonUniforms.neutral : params.skeleton

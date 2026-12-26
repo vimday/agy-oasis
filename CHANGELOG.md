@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.9.0 (2026-12-26)
+
+## English
+
+### 24fps Companion Greetings, Drag-to-Walk Loops, Local Private Joi Hologram Projection & Pre-Release Audit Hardening
+- **Bundled 24fps Greeting Clips & Upgraded 117-Frame Joi Walk (`OasisDesktopPetWalkClip.swift`, `OasisDesktopPetWalk.swift`, `OasisDesktopPetPresentation.swift`, `pet-greeting.ts`, `pet-stage-sheet.ts`, `plugin/assets/pet/*/greet*.webp`, `plugin/assets/pet/joi/walk.webp`):**
+  - Added bundled 24fps greeting takes across all companions (`pup/greet.webp`, `golden/greet.webp`, `rocky/greet.webp`, `tars/greet.webp`, `whale/greet.webp`, and `whale/greet_chibi.webp`), synchronized across macOS Metal and Studio WebUI (`112.5%` / `-6.25%` calibrated framing with zero shrink pop).
+  - Upgraded Joi's recorded walk loop to a smooth 117-frame `13×9` sheet (`joi/walk.webp`) with seamless turnaround/loop seams, removed all detached boot artifacts and green-screen bounce across `joi/walk.webp` and `whale/greet*.webp`, and introduced direct **drag-to-walk** desktop repositioning (`PetDragWalk`) plus horizontal drag-to-walk in Studio (`PetWalkStage.tsx`).
+- **Local Private Joi Transparent Video Projection & Offline Full-Motion Preview (`OasisDesktopPetLocalClip.swift`, `OasisDesktopPetPortrait.swift`, `JoiProjection.tsx`, `joi-cutout.ts`, `PetMarketPreview.tsx`, `scripts/encode-pet-clip.swift`, `scripts/preview-studio.mjs`, `docs/pet-walk.md`):**
+  - Added optional local-only video projection for Joi supporting native transparent HEVC-with-alpha (`*.mov`) and Chromium-friendly packed-alpha H.264 (`*.mp4`), kept strictly private on disk (never bundled or uploaded), paired with `scripts/encode-pet-clip.swift` for local clip encoding and macOS auto-portrait playback.
+  - Added `PetMarketPreview.tsx` for clean companion market preview rendering and `--full-motion` offline Studio preview support (`scripts/preview-studio.mjs`).
+- **Pre-Release Engineering & Audit Hardening (`OasisDesktopPet*.swift`, `JoiProjection.tsx`, `joi-cutout.ts`, `DesktopPetCard.tsx`, `PetWake.tsx`, `PetWalkStage.tsx`, `pet-walk-art.ts`, `scripts/encode-pet-clip.swift`, `scripts/build.mjs`, `tests/studio-joi-cutout.test.mjs`):**
+  - Hardened macOS local clip playback: replaced modal `NSAlert.runModal()` in the `.accessory` daemon with non-blocking companion error quips, added 64 MB clip size caps, `0o700` `pet-local/` directory permission enforcement, screen-bound & aspect-ratio validation, immediate `closingPortrait` teardown, `occluded`/`mirrored` pause & mute gating, finite `1–120 fps` validation, cancellable portrait close transitions, and `localClip.playing` sleep deferral.
+  - Hardened native motion & presentation invariants: gated shake-to-dizzy strictly to lifted drags (skipping Joi portrait and Reduce Motion), reset fallback/Metal layer opacity in `releaseSurface()`, marked active greetings in `isAtlasActive`, widened Reduce Motion observation to all visible companions, suppressed occluded auto-portrait timers, and rejected symlinks & out-of-range frame counts in `encode-pet-clip.swift`.
+  - Hardened Studio UI & daemon edges: added full `try/catch` + scratch canvas cleanup in `joi-cutout.ts` (with unit regression coverage), localized `JoiProjection.tsx` including `zh-TW`, replaced `hidden` cutout `<video>` with visually-hidden framing to prevent Chromium decode suspension, aligned Joi video audio gating with daemon `canPlayPetAudio`, paused hidden stage rigs during greets/wakes, added `PetWalkStage` cleanup `onMoving(false)`, fixed `PetWake` sequence phase reset & 1200ms cold decode timeout, guarded short buffers in `isAnimatedWebp`, and tuned lossless CSS packing in `scripts/build.mjs` to keep `stage-ui.js` cleanly within budget.
+
+## 简体中文
+
+### 24fps 全员打招呼片段、拖拽步行循环、本地私密 Joi 透明影像与发版前深度审计加固
+- **全阵容内置 24fps 打招呼动画与 117 帧 Joi 步行升级（`OasisDesktopPetWalkClip.swift`、`OasisDesktopPetWalk.swift`、`OasisDesktopPetPresentation.swift`、`pet-greeting.ts`、`pet-stage-sheet.ts`、`plugin/assets/pet/*/greet*.webp`、`plugin/assets/pet/joi/walk.webp`）：**
+  - 新增全员 24fps 内置打招呼片段（`pup/greet.webp`、`golden/greet.webp`、`rocky/greet.webp`、`tars/greet.webp`、`whale/greet.webp` 与 `whale/greet_chibi.webp`），macOS Metal 与 Studio 展台统一 `112.5%` / `-6.25%` 构图基准，零缩放跳变。
+  - 将 Joi 步行循环升级为更顺滑的 117 帧 `13×9` 图集（`joi/walk.webp`），彻底清除靴底游离噪点及 `joi/walk.webp`、`whale/greet*.webp` 边缘绿幕反光，并新增桌面直接**拖拽带路步行（`PetDragWalk`）**与 Studio 横向拖拽试走（`PetWalkStage.tsx`）。
+- **本地私密 Joi 透明视频投影与全动效离线预览（`OasisDesktopPetLocalClip.swift`、`OasisDesktopPetPortrait.swift`、`JoiProjection.tsx`、`joi-cutout.ts`、`PetMarketPreview.tsx`、`scripts/encode-pet-clip.swift`、`scripts/preview-studio.mjs`、`docs/pet-walk.md`）：**
+  - 为 Joi 新增可选的纯本地视频投影通道，支持 macOS 原生透明通道 HEVC（`*.mov`）与 Chromium 友好的打包 Alpha H.264（`*.mp4`），所有私密影像仅保存在本机（绝不随插件打包或上传），并配套 `scripts/encode-pet-clip.swift` 本地转码脚本与桌面自动定时呈现。
+  - 拆分独立的伴侣行情预览组件 `PetMarketPreview.tsx`，并为离线预览脚本 `scripts/preview-studio.mjs` 新增 `--full-motion` 全动效模式。
+- **发版前全栈审计与工程加固（`OasisDesktopPet*.swift`、`JoiProjection.tsx`、`joi-cutout.ts`、`DesktopPetCard.tsx`、`PetWake.tsx`、`PetWalkStage.tsx`、`pet-walk-art.ts`、`scripts/encode-pet-clip.swift`、`scripts/build.mjs`、`tests/studio-joi-cutout.test.mjs`）：**
+  - 加固 macOS 本地影像管线：用非阻塞伴侣错误气泡替换 `.accessory` 后台进程中的模态 `NSAlert.runModal()`，补齐 64 MB 体积上限、`pet-local/` 目录 `0o700` 权限收敛、屏幕边界与宽高比校验、`closingPortrait` 立即回收、遮挡/投屏自动暂停与静音、有限 `1–120 fps` 帧率校验、可取消的退场定时以及播放期间禁止自动休眠。
+  - 加固原生动作与呈现不变量：将晃动眩晕严格限制在拎起态（并跳过 Joi 影像与 Reduce Motion），在 `releaseSurface()` 复位图层不透明度，将打招呼纳入 `isAtlasActive`，将 Reduce Motion 监听扩展至全部可见角色，遮挡态停用自动影像计时，并在 `encode-pet-clip.swift` 拒绝符号链接与越界帧数。
+  - 加固 Studio UI 与守护进程边界：为 `joi-cutout.ts` 补齐 `try/catch` 异常兜底与离屏画布显存释放（附回归单测），为 `JoiProjection.tsx` 接入全量 `locale`/`zh-TW` 本地化、改用 1×1 视觉隐藏替代 `hidden` 防止 Chromium 挂起视频解码、将 Joi 音量门控与守护进程 `canPlayPetAudio` 对齐、打招呼/唤醒期间暂停底层隐藏骨架、补齐 `PetWalkStage` 卸载清理回调、`PetWake` 序列复位与 1200ms 冷解码超时、`isAnimatedWebp` 短缓冲区防护，并优化 `scripts/build.mjs` 无损 CSS 压缩阈值以保持 `stage-ui.js` 充裕预算空间。
+
+---
+
 ## 2.8.0 (2026-12-26)
 
 ## English

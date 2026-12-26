@@ -5,34 +5,6 @@ import Foundation
 // Dragging, momentum, touch and play share a single display tick.
 // PetGaitClock handles walking and playback of the optional frame sequences.
 
-struct PetPhysicsPose {
-    var dx: CGFloat = 0
-    var dy: CGFloat = 0
-    var liftY: CGFloat = 0
-    var angle: CGFloat = 0
-    var scaleX: CGFloat = 1.0
-    var scaleY: CGFloat = 1.0
-    var isDragging = false
-    var isAirborne = false
-    var isRubbing = false
-    var isSpinning = false
-    var warmth: CGFloat = 0
-    var squeezeHold: CGFloat = 0
-    var dizzyIntensity: CGFloat = 0
-    var treatVisible = false
-    var treatAlpha: CGFloat = 1.0
-    var treatX: CGFloat = 32
-    var treatY: CGFloat = 16
-    var shadowScale: CGFloat = 1.0
-    var shadowAlphaScale: CGFloat = 1.0
-    var approach: Float = 0
-    var dragAccelX: Float = 0
-    var flowEnergy: Float = 0
-    var flowBeatSign: Float = 1.0
-
-    static let neutral = PetPhysicsPose()
-}
-
 struct PetPhysicsStepResult {
     var movedOrigin: CGPoint? = nil
     var settledOrigin: CGPoint? = nil
@@ -50,6 +22,8 @@ struct PetPhysicsState {
 
     // Drag & pickup state
     private(set) var isDragging = false
+    private var dragWalk: PetDragWalk?
+    private(set) var isLifted = false
     private var dragSamples: [DragSample] = []
     private var dragVx: Double = 0
     private var dragAx: Double = 0
@@ -126,7 +100,7 @@ struct PetPhysicsState {
     private(set) var walkDirectionX: Double = 1.0
     private var bongoUntil: CFAbsoluteTime = 0
 
-    var isWalking: Bool { isStrolling || isChasing || isRoaming }
+    var isWalking: Bool { isStrolling || isChasing || isRoaming || dragWalk?.active == true }
     func isDancingNow(now: CFAbsoluteTime) -> Bool { danceDuration > 0 && now < danceStartedAt + danceDuration }
     func danceProgress(now: CFAbsoluteTime) -> Float {
         guard isDancingNow(now: now) else { return 0 }
@@ -137,7 +111,7 @@ struct PetPhysicsState {
     }
 
     mutating func reset() {
-        isDragging = false; dragSamples.removeAll(); dragVx = 0; dragAx = 0
+        cancelDrag()
         lastShakeDir = 0; reversalTimes.removeAll(); dizzyUntil = 0
         liftSpring.snap(to: 0); pendSpring.snap(to: 0); squashSpring.snap(to: 1.0); warmthSpring.snap(to: 0)
         squeezeSpring.snap(to: 0); flowEnergySpring.snap(to: 0); lastCadenceAt = 0; flowBeatSign = 1.0
@@ -153,6 +127,7 @@ struct PetPhysicsState {
     }
 
     mutating func cancelLocomotion() {
+        if dragWalk != nil { dragWalk = nil; gait = PetGaitClock() }
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
@@ -175,22 +150,33 @@ struct PetPhysicsState {
         return false
     }
 
-    mutating func beginDrag(pointer: CGPoint, now: CFAbsoluteTime) -> Bool {
+    mutating func beginDrag(pointer: CGPoint, origin: CGPoint, character: String, pose: String,
+                            wakeEnd: Double, reduceMotion: Bool, now: CFAbsoluteTime) -> Bool {
+        cancelLocomotion()
         isDragging = true
-        isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; strollUntil = 0
-        isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0
-        isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0
+        gait = PetGaitClock()
+        if !reduceMotion && gait.startDrag(character, pose: pose) {
+            dragWalk = PetDragWalk(origin: origin, wakeEnd: wakeEnd)
+            liftSpring.snap(to: 0)
+            pendSpring.snap(to: 0)
+            squashSpring.snap(to: 1)
+            clearHover()
+            warmthSpring.snap(to: 0)
+        }
         dragSamples = [DragSample(x: Double(pointer.x), y: Double(pointer.y), t: now)]
         dragVx = 0; dragAx = 0
         lastShakeX = Double(pointer.x); lastShakeDir = 0; reversalTimes.removeAll()
+        isLifted = dragWalk == nil && !reduceMotion && now >= wakeEnd
+        guard isLifted else { return false }
         squashSpring.impulse(-1.35) // 50ms grasp anticipation compression before lift!
         let shouldQuip = (now - lastPickupQuipAt) > 8.0
         if shouldQuip { lastPickupQuipAt = now }
         return shouldQuip
     }
 
-    mutating func updateDrag(pointer: CGPoint, now: CFAbsoluteTime) -> (triggeredDizzy: Bool, emitTrail: Bool) {
+    mutating func updateDrag(pointer: CGPoint, origin: CGPoint, now: CFAbsoluteTime) -> (triggeredDizzy: Bool, emitTrail: Bool) {
+        dragWalk?.sample(origin: origin, now: now)
+        if let dragWalk { walkDirectionX = dragWalk.facing }
         let px = Double(pointer.x), py = Double(pointer.y)
         if let prev = dragSamples.last {
             let dt = max(0.004, now - prev.t)
@@ -200,15 +186,14 @@ struct PetPhysicsState {
             dragVx = max(-2800.0, min(2800.0, dragVx + (instVx - dragVx) * alpha))
             dragAx = max(-9000.0, min(9000.0, (dragVx - prevVx) / dt))
 
-            // Shake-to-dizzy horizontal reversal check
-            let sdx = px - lastShakeX
-            if abs(sdx) >= 6.0 {
-                let dir = sdx > 0 ? 1 : -1
-                if lastShakeDir != 0 && dir != lastShakeDir && abs(instVx) >= 360.0 {
-                    reversalTimes.append(now)
+            // Shake-to-dizzy horizontal reversal check (only when physically lifted, never during planted drag-walk)
+            if isLifted {
+                let sdx = px - lastShakeX
+                if abs(sdx) >= 6.0 {
+                    let dir = sdx > 0 ? 1 : -1
+                    if lastShakeDir != 0 && dir != lastShakeDir && abs(instVx) >= 360.0 { reversalTimes.append(now) }
+                    lastShakeDir = dir; lastShakeX = px
                 }
-                lastShakeDir = dir
-                lastShakeX = px
             }
         }
         dragSamples.append(DragSample(x: px, y: py, t: now))
@@ -218,7 +203,7 @@ struct PetPhysicsState {
         reversalTimes.removeAll { now - $0 > 0.70 }
 
         var triggeredDizzy = false
-        if reversalTimes.count >= 4 && (now - lastDizzyAt) > 3.0 {
+        if isLifted && reversalTimes.count >= 4 && (now - lastDizzyAt) > 3.0 {
             reversalTimes.removeAll()
             dizzyStartedAt = now
             dizzyUntil = now + 2.4
@@ -227,7 +212,7 @@ struct PetPhysicsState {
             triggeredDizzy = true
         }
         var emitTrail = false
-        if abs(dragVx) > 260.0 && (now - lastTrailAt) >= 0.12 {
+        if isLifted && abs(dragVx) > 260.0 && (now - lastTrailAt) >= 0.12 {
             lastTrailAt = now
             emitTrail = true
         }
@@ -235,6 +220,8 @@ struct PetPhysicsState {
     }
 
     mutating func cancelDrag() {
+        if dragWalk != nil { dragWalk = nil; gait = PetGaitClock() }
+        isLifted = false
         isDragging = false
         dragSamples.removeAll()
         dragVx = 0; dragAx = 0
@@ -243,6 +230,14 @@ struct PetPhysicsState {
     /// Returns fling status plus normalized release speed & horizontal momentum direction for landing whip-back.
     mutating func endDrag(origin: CGPoint, size: NSSize, character: String = "pup", now: CFAbsoluteTime) -> (flung: Bool, impactNorm: Float, dirX: Float) {
         isDragging = false
+        if !isLifted {
+            // A planted actor should not slide past the pointer on release.
+            if dragWalk?.active != true { dragWalk = nil; gait = PetGaitClock() }
+            dragSamples.removeAll()
+            dragVx = 0; dragAx = 0
+            return (false, 0, 0)
+        }
+        isLifted = false
         var vx = 0.0, vy = 0.0
         if let last = dragSamples.last, (now - last.t) <= 0.095, let first = dragSamples.first {
             let span = last.t - first.t
@@ -371,7 +366,8 @@ struct PetPhysicsState {
     }
 
     mutating func triggerStroll(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
-        guard gait.start(character) else { return }
+        guard !isDragging, gait.start(character) else { return }
+        dragWalk = nil
         isFlinging = false; flingVx = 0; flingVy = 0
         isChasing = false; chaseUntil = 0
         isRoaming = false; roamUntil = 0
@@ -385,7 +381,8 @@ struct PetPhysicsState {
     }
 
     mutating func triggerRoamWalk(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime) {
-        guard gait.start(character) else { return }
+        guard !isDragging, gait.start(character) else { return }
+        dragWalk = nil
         guideVelocity = nil
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
@@ -409,7 +406,8 @@ struct PetPhysicsState {
     }
 
     mutating func triggerChase(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
-        guard !PetGaitClock.facesViewer(character), gait.start(character) else { return }
+        guard !isDragging, !PetGaitClock.facesViewer(character), gait.start(character) else { return }
+        dragWalk = nil
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isRoaming = false; roamUntil = 0
@@ -439,13 +437,13 @@ struct PetPhysicsState {
             squashSpring.impulse(1.8)
         }
 
-        liftSpring.target = isDragging ? (character == "joi" ? 2.6 : 4.2) : 0.0
-        var targetAngle: Float = isDragging ? Float(max(-0.28, min(0.28, dragVx * 0.00028))) : 0.0
+        liftSpring.target = isLifted ? (character == "joi" ? 2.6 : 4.2) : 0.0
+        var targetAngle: Float = isLifted ? Float(max(-0.28, min(0.28, dragVx * 0.00028))) : 0.0
         if !isWalking && warmthSpring.value > 0.02 {
             targetAngle += Float(sin(now * 5.6)) * 0.055 * warmthSpring.value
         }
         pendSpring.target = targetAngle
-        squashSpring.target = isDragging ? 1.04 : (1.0 - 0.032 * warmthSpring.value)
+        squashSpring.target = isLifted ? 1.04 : (1.0 - 0.032 * warmthSpring.value)
 
         // Asymmetric warmth decay (snappy 0.56s purr attack, cozy 1.35s afterglow decay when cursor stops)
         if !isDragging && (now - lastRubAt) > 0.72 { warmthSpring.target = 0 }
@@ -592,7 +590,10 @@ struct PetPhysicsState {
             }
         }
 
-        if !approaching {
+        if let moved = dragWalk?.tick(now: now, held: isDragging, gait: &gait, character: character, pose: pose) {
+            lastMoveDeltaX = moved
+            if !isDragging && !isWalking { dragWalk = nil; gait = PetGaitClock() }
+        } else if !approaching {
             gait.advance(dt: stepDt, now: now, walking: walking, distance: hypot(lastMoveDeltaX, panelY - previousY),
                          facing: walkDirectionX, stride: stride)
         }
@@ -612,6 +613,7 @@ struct PetPhysicsState {
     }
 
     func pose(now: CFAbsoluteTime, phase: Double, character: String = "pup") -> PetPhysicsPose {
+        if dragWalk != nil || (isDragging && !isLifted) { return .neutral }
         var out = PetPhysicsPose()
         out.approach = gait.proximity
         out.isDragging = isDragging

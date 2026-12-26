@@ -26,7 +26,7 @@ export function usePetSurpriseMontage(opts: {
   useEffect(() => () => cancelMontage(), [character, cancelMontage]);
 
   const triggerSurprise = useCallback(() => {
-    const all = getStyleIdsForCompanion(character).filter((s) => s !== 'auto');
+    const all = getStyleIdsForCompanion(character).filter((s) => s !== 'auto' && s !== 'hologram');
     if (all.length === 0) return;
     cancelMontage();
     const candidates = all.filter((s) => s !== currentStyle);

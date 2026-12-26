@@ -16,12 +16,14 @@ enum PetPointerProbe {
             PetPresentationProbe.run()
             PetHandProbe.run()
             PetAtlasTurnProbe.run()
+            PetLocalClipProbe.storage()
             print("Pet motion probe passed")
             return
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         app.finishLaunching()
+        PetPresentationProbe.verifyJoiMenu()
         let controller = OasisDesktopPetPanel.shared
         let layout = PetLayoutMetrics.forSize("md")
         let rect = NSRect(origin: .zero, size: layout.panelSize)
@@ -37,6 +39,12 @@ enum PetPointerProbe {
         controller.renderCurrentFrame()
         controller.passthrough.start { point in controller.syncCursorPassthrough(screenPoint: point) }
         defer { controller.hideAndRelease() }
+        if CommandLine.arguments.last == "video" {
+            PetLocalClipProbe.playback(controller)
+            precondition(actions.isEmpty, "Clip selection or playback reached the daemon")
+            print("Pet local clip probe passed")
+            return
+        }
 
         // In-process events only. The system button state is already up by the time
         // AppKit's local monitor sees mouseUp, just as it is here.
@@ -53,6 +61,23 @@ enum PetPointerProbe {
             exit(1)
         }
         func wait(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+
+        if let mode = CommandLine.arguments.last, mode == "transparent" || mode == "invalid-portrait" {
+            PetLocalClipProbe.transparent(controller, invalid: mode == "invalid-portrait") { point in
+                app.sendEvent(event(.leftMouseDown, at: point))
+                app.sendEvent(event(.leftMouseUp, at: point))
+            }
+            print("Pet transparent portrait probe passed")
+            return
+        }
+        if CommandLine.arguments.last == "projection" {
+            PetLocalClipProbe.projection(controller) { point in
+                app.sendEvent(event(.leftMouseDown, at: point))
+                app.sendEvent(event(.leftMouseUp, at: point))
+            }
+            print("Pet projection probe passed")
+            return
+        }
 
         let bundled = CommandLine.arguments.last == "bundled"
         check(PetArtCache.usesBuiltInDog("pup") == bundled, "Wrong artwork path in pointer probe")
@@ -120,6 +145,27 @@ enum PetPointerProbe {
             check(!controller.physicsState.isWalking, "Press did not interrupt walking")
             canvas.cancelOperation(nil)
 
+            // Direct relocation: cross the slop threshold, move the actual
+            // non-activating panel and walk without Option or a pickup pose.
+            if let vf = window.screen?.visibleFrame {
+                window.setFrameOrigin(CGPoint(x: vf.midX - rect.width / 2, y: vf.midY - rect.height / 2))
+            }
+            controller.renderCurrentFrame()
+            let beforeDrag = window.frame.origin
+            app.sendEvent(event(.leftMouseDown))
+            app.sendEvent(event(.leftMouseDragged, at: CGPoint(x: nose.x + 2, y: nose.y)))
+            check(!controller.isDraggingPanel && window.frame.origin == beforeDrag, "Pointer jitter moved the panel")
+            app.sendEvent(event(.leftMouseDragged, at: target))
+            check(controller.isDraggingPanel && window.frame.origin != beforeDrag && controller.physicsState.isWalking
+                && !controller.physicsState.isLifted && controller.physicsState.walkFrame?.stateKey == "walk",
+                "Ordinary panel movement did not enter walking")
+            app.sendEvent(event(.leftMouseUp))
+            check(!canvas.hasActivePointerCapture && !controller.hasPendingSingleClick && !controller.isDraggingPanel
+                && !controller.physicsState.isFlinging && controller.physicsState.isWalking,
+                "Releasing a walking pet flung it, triggered a click or interrupted the landing")
+            controller.physicsState.reset()
+            controller.renderCurrentFrame()
+
             if bundled {
                 // The nose moves down to the blanket. Passing over it must
                 // leave the dog asleep. Two clicks consume just one wake.
@@ -139,6 +185,13 @@ enum PetPointerProbe {
                 app.sendEvent(event(.leftMouseUp, at: pillow))
                 check(!controller.hasPendingSingleClick && !canvas.hasActivePointerCapture
                     && controller.presentation.wakeStart == started, "Second contact replayed or interrupted wake")
+                app.sendEvent(event(.leftMouseDown, at: pillow))
+                app.sendEvent(event(.leftMouseDragged, at: CGPoint(x: pillow.x + 24, y: pillow.y)))
+                check(controller.isDraggingPanel && controller.presentation.wake != nil
+                    && controller.presentation.wakeStart == started && !controller.physicsState.isWalking,
+                    "Moving the bed interrupted the wake sequence")
+                canvas.cancelOperation(nil)
+                check(!controller.isDraggingPanel && !controller.physicsState.isWalking, "Drag remained active after cancel")
                 controller.state.mood = "idle"
                 controller.presentation.reset()
                 controller.renderCurrentFrame()

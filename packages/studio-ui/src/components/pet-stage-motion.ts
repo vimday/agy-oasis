@@ -48,6 +48,28 @@ export function hasStageRig(id: VectorCompanionId, token?: string, pose?: string
   return (!pose || pose === idle) && matchesArt(token, PORTRAITS[id]);
 }
 
+// These outfits have no compatible joint map. Switch to a verified walking
+// portrait for the gesture only, never when either image is a replacement.
+const STATIONARY_LOOKS: Record<'whale' | 'tars', Record<string, [string, string]>> = {
+  whale: {
+    hoodie: ['dedabb471c9c', 'Fbq4Tt0yNvzRhH5z'], plush: ['9b7fd3e7f4f2', 'l9S0S0EGP6wNkM60'],
+    r1: ['45772198cd62', 'qGT7FPhijAOOnR8z'], reading: ['fc01b3ba2b1a', 'TBAcNH83Gcmtbzzx'],
+    working: ['5d66e9db33b9', '1pg544E2yk1cYsac'], waiting: ['f6d668d2d1f3', 'k+SjCs2AXJI8PKkZ'],
+    error: ['2827ac4749c1', 'Mrn6FGhORgIm3txN'], happy: ['bc01052dd2a6', 'bdvxRnq+tKndVGPb'],
+  },
+  tars: {
+    case: ['fb9e9eb540d0', 'FLuJFqtpATgbwEii'], endurance: ['532691ff9426', 'o9YQ7HC+ZZBSaUyk'],
+    reading: ['746f0fb06895', '65//3IgJSNqxta2t'], working: ['661fb38f5ae7', 'CZgAf9j+n438/9/t'],
+    waiting: ['58db5a84287e', '27a1tnfHXtsa237t'], error: ['a8ed3254d44a', 'lMOqXUlpZVQm8bKD'],
+    happy: ['8dd958a1fd94', 'X4fCYRQL2vZVK4WV'],
+  },
+};
+
+export function canUseWalkingLook(id: VectorCompanionId, pose: string, art?: Readonly<Record<string, string>>) {
+  if ((id !== 'whale' && id !== 'tars') || !art || !Object.hasOwn(STATIONARY_LOOKS[id], pose)) return false;
+  return matchesArt(art[pose], STATIONARY_LOOKS[id][pose]!) && hasStageRig(id, art.idle);
+}
+
 // Prefer an explicit replacement for either working portrait. Only apply the
 // keyboard geometry to the original two-paws-at-the-desk illustration.
 export function keyboardPortrait(id: VectorCompanionId, art?: Readonly<Record<string, string>>) {

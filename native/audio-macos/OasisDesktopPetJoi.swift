@@ -152,6 +152,10 @@ extension PetVectorRenderer {
     static func drawJoi(in ctx: CGContext, snap: PetRenderSnapshot, isDark: Bool) {
         let mood = snap.effectiveMood
         let persona = snap.poseKey
+        if persona == "hologram", let sprite = PetArtCache.image(for: "joi", pose: persona, allowFallback: false) {
+            drawUprightImage(in: ctx, image: sprite, rect: CGRect(x: 1, y: 1, width: 62, height: 62), alpha: 1)
+            return
+        }
         let t = snap.phase
         let isPoke = snap.pokeProgress > 0.001
         let happy = mood == "happy" || isPoke

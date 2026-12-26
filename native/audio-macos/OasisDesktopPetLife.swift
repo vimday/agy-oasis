@@ -382,6 +382,7 @@ extension OasisDesktopPetPanel {
     }
 
     func wantCalmBreathNow(_ now: CFAbsoluteTime) -> Bool {
+        if localClip.hasMovingPortrait { return false }
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
               panel.occlusionState.contains(.visible) else { return false }
         let mood = effectiveMoodNow(now)
@@ -408,7 +409,7 @@ extension OasisDesktopPetPanel {
             }
         }()
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if presentation.waking(now) || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil))
+        if presentation.waking(now) || presentation.greetingActive(now) || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil))
             || activeDirectReaction || hasActiveTarsReaction || longPressActive
             || (!reduceMotion && (touch.isSettling || touch.isHighFive(now)))
             || speechEngine.isActive(now: now)
@@ -434,12 +435,12 @@ extension OasisDesktopPetPanel {
         // Breathing can be running for 28 seconds. It must not postpone the first greeting.
         // Occluded panels must never arm repeating wakeup timers (occlusionObserver wakes on reveal).
         let panelVisibleNow = panel?.isVisible == true && panel?.occlusionState.contains(.visible) == true
-        let interactiveBusy = presentation.waking(now) || now < burstUntil || now < morphUntil || longPressActive
+        let interactiveBusy = presentation.waking(now) || presentation.greetingActive(now) || localClip.playing || now < burstUntil || now < morphUntil || longPressActive
             || touch.isHighFive(now) || speechEngine.isActive(now: now)
             || physicsState.isActive(now: now) || trickState.isActive(now: now)
         let idle = state.effectiveVisible && !screenAsleep && panelVisibleNow
             && state.mood == "idle" && !isAutoSleeping && !isHovered && !isDraggingPanel
-        if idle && !interactiveBusy && !isEdgeTucked && !state.zenMode && state.temperament != "quiet"
+        if idle && !localClip.hasMovingPortrait && !interactiveBusy && !isEdgeTucked && !state.zenMode && state.temperament != "quiet"
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             scheduleIdleBeatWorkItem()
         } else {
@@ -453,7 +454,7 @@ extension OasisDesktopPetPanel {
         if desired.active {
             cancelBubbleWorkItem()
             displayDriver.setActive(true, highRate: desired.highRate)
-            if state.mood == "idle" && !isAutoSleeping && !isHovered && now >= burstUntil
+            if state.mood == "idle" && !isAutoSleeping && !isHovered && !localClip.playing && now >= burstUntil
                 && !speechEngine.isActive(now: now) && !physicsState.isActive(now: now) && !trickState.isActive(now: now) {
                 scheduleSleepWorkItem()
             } else {
@@ -515,7 +516,7 @@ extension OasisDesktopPetPanel {
             let now = CFAbsoluteTimeGetCurrent()
             guard self.state.effectiveVisible, !self.screenAsleep,
                   self.panel?.isVisible == true, self.state.mood == "idle",
-                  !self.isHovered, now >= self.burstUntil, now >= self.bubbleUntil else { return }
+                  !self.isHovered, !self.localClip.playing, now >= self.burstUntil, now >= self.bubbleUntil else { return }
             // Only auto-sleep when the user is genuinely away from keyboard/mouse (fixes premature sleep while working!)
             let awaySec = Self.safeSecondsSinceLastInput()
             if awaySec < sleepCutoff {

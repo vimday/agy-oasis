@@ -115,18 +115,145 @@ enum PetWalkProbe {
         physics.triggerRoamWalk(character: "pup", origin: .zero, size: layout.panelSize, targetX: 120, duration: 1, now: 6)
         physics.holdWalkGuide(true)
         _ = physics.tick(dt: 1 / Double(hz), now: 8.26, character: "pup", charSize: layout.charSize)
-        precondition(physics.walkFrame?.pixelCropRect == unique[6])
+        // The drag repeats frames 17..<37, then plays the original outro.
+        precondition(physics.walkFrame?.pixelCropRect == unique[34])
         physics.holdWalkGuide(false)
-        _ = physics.tick(dt: 1 / Double(hz), now: 9.97, character: "pup", charSize: layout.charSize)
+        _ = physics.tick(dt: 1 / Double(hz), now: 8.82, character: "pup", charSize: layout.charSize)
         precondition(physics.walkFrame?.pixelCropRect == unique.last)
-        _ = physics.tick(dt: 1 / Double(hz), now: 10, character: "pup", charSize: layout.charSize)
+        _ = physics.tick(dt: 1 / Double(hz), now: 8.84, character: "pup", charSize: layout.charSize)
         precondition(!physics.isWalking && physics.walkFrame == nil)
         return unique
+    }
+
+    private static func drag(_ id: String, pose: String, hz: Int) {
+        var pet = PetPhysicsState()
+        let dt = 1 / Double(hz)
+        func move(_ x: Double, _ y: Double, at time: Double) {
+            let point = CGPoint(x: x, y: y)
+            _ = pet.updateDrag(pointer: point, origin: point, now: time)
+        }
+        func tick(_ now: Double) {
+            let result = pet.tick(dt: dt, now: now, character: id, charSize: 160, pose: pose)
+            precondition(result.movedOrigin == nil && result.settledOrigin == nil)
+        }
+        _ = pet.beginDrag(pointer: .zero, origin: .zero, character: id, pose: pose,
+                          wakeEnd: 0, reduceMotion: false, now: 0)
+        move(4, 0, at: 0.1)
+        precondition(pet.isDragging && !pet.isWalking && !pet.isLifted)
+        let clip = pet.gait.clip
+        let loop = clip?.dragLoop(id)
+        var frames = Set<Int>()
+        var peaks = 0
+        var previous: Float = 0
+        // Coalesced pointer callbacks at 15 Hz must sustain a multi-cycle
+        // drag at both refresh rates without repeatedly turning or lifting.
+        for i in 0..<(10 * hz) {
+            let time = 1 + Double(i) * dt
+            if i % (hz / 15) == 0 { move(-10 - (time - 1) * 52, 0, at: time) }
+            tick(time)
+            let body = pet.pose(now: time, phase: time, character: id)
+            precondition(pet.isWalking && body.angle == 0 && body.liftY == 0 && body.dragAccelX == 0)
+            if let loop, let frame = pet.walkFrame {
+                let r = frame.pixelCropRect
+                let index = Int(r.minY / r.height) * (frame.image.width / Int(r.width)) + Int(r.minX / r.width)
+                precondition(frame.flipX == (id == "rocky"))
+                if i >= 5 * hz { frames.insert(index); precondition(loop.contains(index), "Replayed intro or outro") }
+            } else {
+                precondition(pet.gait.direction == 0 && (i < hz || pet.gait.amount > 0.99))
+                if pet.gait.phase < previous { peaks += 1 }
+                previous = pet.gait.phase
+            }
+        }
+        if let loop { precondition(frames == Set(loop)) } else { precondition(peaks >= 8) }
+        // A small reversal is jitter, a sustained one changes heading.
+        move(-524, 1, at: 11)
+        precondition(pet.walkDirectionX < 0)
+        move(-490, 1, at: 11.03)
+        precondition(pet.walkDirectionX > 0 && pet.walkFrame?.flipX != true)
+        for i in 1...(5 * hz) { tick(11.03 + Double(i) * dt) }
+        precondition(pet.isDragging && !pet.isWalking && pet.walkFrame == nil && pet.gait.amount == 0,
+                     "\(id) didn't settle at \(hz) Hz, walk \(pet.isWalking) amount \(pet.gait.amount)")
+        move(-490, 40, at: 17)
+        tick(17)
+        precondition(pet.isWalking)
+        move(-420, 75, at: 17.02)
+        let release = pet.endDrag(origin: .zero, size: .zero, character: id, now: 17.02)
+        precondition(!release.flung && !pet.isDragging && !pet.isFlinging && release.impactNorm == 0)
+        for i in 1...(5 * hz) { tick(17.02 + Double(i) * dt) }
+        precondition(!pet.isActive(now: 23) && pet.walkFrame == nil && pet.gait.clip == nil)
+    }
+
+    private static func shortRunwayDrag() {
+        var pet = PetPhysicsState()
+        _ = pet.beginDrag(pointer: .zero, origin: .zero, character: "joi", pose: "coat",
+                          wakeEnd: 0, reduceMotion: false, now: 0)
+        _ = pet.updateDrag(pointer: .zero, origin: CGPoint(x: 14, y: 0), now: 0)
+        let clip = pet.gait.clip!
+        precondition(clip.frameCount == 117 && clip.dragLoop("joi") == 46..<79)
+        _ = pet.endDrag(origin: .zero, size: .zero, character: "joi", now: 0.01)
+        func frame(at index: Int) -> CGRect? {
+            _ = pet.tick(dt: 1 / clip.fps, now: (Double(index) + 0.5) / clip.fps, character: "joi", charSize: 160)
+            return pet.walkFrame?.pixelCropRect
+        }
+        for index in 0..<84 {
+            let target = Double(index < 46 ? index : index + 33)
+            precondition(frame(at: index) == clip.slice(progress: (target + 0.5) / 117, flip: false).pixelCropRect)
+        }
+        precondition(frame(at: 84) == nil)
+        // A standalone stroll still plays the complete performance.
+        pet.triggerStroll(character: "joi", origin: .zero, size: .zero, now: 0)
+        precondition(frame(at: 90) == clip.slice(progress: 90.5 / 117, flip: false).pixelCropRect)
+        precondition(frame(at: 117) == nil)
+    }
+
+    private static func resumeAtContact(_ id: String) {
+        var pet = PetPhysicsState()
+        let pose = DesktopPetState.defaultPose(for: id)
+        _ = pet.beginDrag(pointer: .zero, origin: .zero, character: id, pose: pose,
+                          wakeEnd: 0, reduceMotion: false, now: 0)
+        func step(_ t: Double, _ x: CGFloat) {
+            _ = pet.updateDrag(pointer: .zero, origin: CGPoint(x: x, y: 0), now: t)
+            _ = pet.tick(dt: 1 / 120, now: t, character: id, charSize: 160, pose: pose)
+        }
+        let contact = PetGaitClock.stepTime(id, pose: pose)
+        step(0, 8)
+        step(0.2, 30)
+        step(contact + 0.09, 30)
+        let planted = pet.gait
+        precondition(abs(planted.phase - .pi) < 0.001 && abs(planted.amount - 0.5) < 0.001)
+        step(contact + 0.09 + 1 / 120, 35)
+        precondition(abs(pet.gait.phase - planted.phase) < 0.07 && abs(pet.gait.amount - planted.amount) < 0.10)
+    }
+
+    private static func dragGuards() {
+        var pet = PetPhysicsState()
+        for (id, reduced, wakeEnd) in [("golden", false, 0.0), ("pup", true, 0.0), ("pup", false, 2.4),
+                                       ("custom:no-walk", false, 0.0)] {
+            _ = pet.beginDrag(pointer: .zero, origin: .zero, character: id, pose: "idle",
+                              wakeEnd: wakeEnd, reduceMotion: reduced, now: 0)
+            _ = pet.updateDrag(pointer: .zero, origin: CGPoint(x: 42, y: 0), now: 0.1)
+            precondition(!pet.isWalking && pet.walkFrame == nil)
+            if wakeEnd > 0 {
+                _ = pet.updateDrag(pointer: .zero, origin: CGPoint(x: 77, y: 2), now: 2.5)
+                precondition(pet.isWalking)
+            }
+            pet.cancelDrag()
+            precondition(!pet.isDragging && !pet.isWalking && !pet.isLifted && pet.walkFrame == nil)
+        }
     }
 
     static func run() {
         precondition(MemoryLayout<PetWalkPose>.stride == 48 && MemoryLayout<PetWalkVertex>.stride == 112)
         precondition(puppy(hz: 60) == puppy(hz: 120))
+        for hz in [60, 120] {
+            for id in ["pup", "rocky", "joi", "whale", "tars"] {
+                drag(id, pose: DesktopPetState.defaultPose(for: id), hz: hz)
+            }
+            drag("whale", pose: "chibi", hz: hz)
+        }
+        shortRunwayDrag()
+        for id in ["tars", "whale"] { resumeAtContact(id) }
+        dragGuards()
         for id in ["golden", "rocky", "joi"] {
             precondition(PetWalkProfile(character: id, pose: "idle") == nil)
             if id != "golden" && PetWalkClip.load(id) != nil { continue }

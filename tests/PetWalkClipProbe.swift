@@ -24,6 +24,7 @@ enum PetWalkClipProbe {
         let rows = id == "pup" ? 3 : 6
         precondition(clip.frameCount == columns * rows && clip.fps == (id == "pup" ? 12 : 24))
         precondition(clip.duration == (id == "pup" ? 1 : 1.5))
+        precondition(clip.dragLoop(id) == 0..<clip.frameCount)
         let initial = clip.slice(progress: 0, flip: false)
         precondition(initial.bundleKey.hasPrefix("walk/\(id)/") && initial.physicsMode == 4)
         for i in 0..<(columns * rows) {
@@ -48,6 +49,34 @@ enum PetWalkClipProbe {
         }
     }
 
+    private static func communityDrag(_ home: URL) {
+        defer { PetAtlasCache.releaseAll() }
+        for (slug, rows) in [("carry", ["idle", "drag"]), ("single", ["idle", "drag", "walk"]),
+                             ("two-way", ["idle", "drag", "walkLeft", "walkRight"])] {
+            let folder = home.appendingPathComponent("pet-art/" + slug)
+            try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let states = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1, ["row": $0, "frames": 4]) })
+            let manifest: [String: Any] = ["atlas": "sheet.png", "cols": 4, "rows": rows.count, "states": states,
+                                           "frameWidth": 32, "frameHeight": 32, "stridePx": 12]
+            try! JSONSerialization.data(withJSONObject: manifest).write(to: folder.appendingPathComponent("oasis-pet.json"))
+            write(folder.appendingPathComponent("sheet.png"), rows: rows.count)
+            let id = "custom:" + slug
+            var pet = PetPhysicsState()
+            var machine = PetActionMachine()
+            _ = pet.beginDrag(pointer: .zero, origin: .zero, character: id, pose: "idle",
+                              wakeEnd: 0, reduceMotion: false, now: 0)
+            _ = pet.updateDrag(pointer: .zero, origin: CGPoint(x: -12, y: 0), now: 0.01)
+            _ = pet.tick(dt: 0.01, now: 0.01, character: id, charSize: 160)
+            let frame = machine.advance(dt: 0.01, character: id, style: "auto", effectiveMood: "idle",
+                isDragging: pet.isLifted, isWalking: pet.isWalking, walkDeltaX: pet.lastMoveDeltaX,
+                walkDirX: pet.walkDirectionX, isDancing: false, isPoke: false, isSleeping: false,
+                hasCameo: false, reduceMotion: false)!
+            precondition(frame.stateKey == (slug == "carry" ? "drag" : "walk"))
+            precondition(frame.pixelCropRect.minY == (slug == "carry" ? 32 : 64))
+            precondition(frame.flipX == (slug == "single"))
+        }
+    }
+
     private static func playback(_ user: URL) {
         // Install only inside this test's own temporary home.
         let previous = ProcessInfo.processInfo.environment["AGY_OASIS_HOME"]
@@ -57,6 +86,7 @@ enum PetWalkClipProbe {
             if let previous { setenv("AGY_OASIS_HOME", previous, 1) } else { unsetenv("AGY_OASIS_HOME") }
             PetWalkClip.releaseAll()
         }
+        communityDrag(user)
         let size = CGSize(width: 160, height: 180)
         for id in ["joi", "rocky"] {
             let file = user.appendingPathComponent("pet-art/\(id)/walk.png")

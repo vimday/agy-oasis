@@ -296,3 +296,55 @@ test('broken portrait loads and canvas drawImage faults recover cleanly without 
   assert.equal(byClass('wake'), undefined);
   assert.equal(mood(), 'idle');
 });
+
+test('a greeting stays with its drawing, and changing mood cancels it without replaying', async t => {
+  const { greetingArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
+  const art = { greet: 'normal', greet_chibi: 'tiny' };
+  assert.equal(greetingArt('whale', 'chibi', art), 'tiny');
+  assert.equal(greetingArt('whale', 'chibi', { greet: 'wrong' }), undefined);
+  assert.equal(greetingArt('joi', 'coat', art), 'normal');
+  for (const pose of ['working', 'sleep', 'hologram', 'rain']) assert.equal(greetingArt('joi', pose, art), undefined);
+  const saved = new Map(['Image', 'requestAnimationFrame', 'cancelAnimationFrame'].map(k => [k, globalThis[k]]));
+  const originalContext = TestElement.prototype.getContext;
+  const pending = new Map(), frames = [];
+  let index = 0;
+  globalThis.Image = class {
+    naturalWidth = 2304;
+    naturalHeight = 2048;
+    complete = true;
+    set src(value) { queueMicrotask(() => this.onload?.()); }
+  };
+  globalThis.requestAnimationFrame = fn => { pending.set(++index, fn); return index; };
+  globalThis.cancelAnimationFrame = key => pending.delete(key);
+  TestElement.prototype.getContext = function(kind) {
+    if (kind !== '2d') return null;
+    this.dataset ??= {};
+    return { clearRect() {}, drawImage(_, x, y, w, h) { if (w === 256 && h === 256) frames.push((9 * y + x) / 256); } };
+  };
+  const step = async ms => {
+    const callbacks = [...pending.values()];
+    pending.clear();
+    for (const fn of callbacks) fn(ms);
+    await new Promise(setImmediate);
+  };
+  const { snapshot, render, byClass, pet, choose } = await fixture(t);
+  t.after(async () => {
+    await step(8000);
+    TestElement.prototype.getContext = originalContext;
+    for (const [k, value] of saved) if (value === undefined) delete globalThis[k]; else globalThis[k] = value;
+  });
+  const poses = { ...snapshot.desktopPetPoses.pup, greet: 'data:image/webp;base64,' + original('pup', 'greet').toString('base64') };
+  render({ desktopPetPoses: { pup: poses } });
+  await pet().fire('click', { detail: 1 });
+  await step(0);
+  assert.ok(byClass('greet'));
+  for (let i = 0; i <= 185; i++) await step(i * 1000 / 60);
+  assert.deepEqual(frames, Array.from({ length: 72 }, (_, i) => i));
+  assert.ok(!byClass('greet'));
+  await pet().fire('click', { detail: 1 });
+  assert.ok(byClass('greet'));
+  await choose('sleep');
+  assert.ok(!byClass('greet'));
+  await step(5000);
+  assert.equal(frames.length, 72);
+});

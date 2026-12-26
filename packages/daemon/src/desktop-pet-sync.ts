@@ -1,4 +1,4 @@
-import { parseCustomPetSlug, type DesktopPetCharacter, type MarketSnapshot, type OasisConfig, type OasisPaths, type OasisPetQuips } from '@agy-oasis/protocol';
+import { isDesktopPetStyleValidForCharacter, parseCustomPetSlug, type DesktopPetCharacter, type MarketSnapshot, type OasisConfig, type OasisPaths, type OasisPetQuips } from '@agy-oasis/protocol';
 import type { SettingsStore } from '@agy-oasis/store';
 import type { FocusChronometer, TelemetryAggregator } from '@agy-oasis/telemetry';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
@@ -121,7 +121,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       visible: true,
       payload: {
         visible: true, mirrored, autoHideOnMirror: pet.autoHideOnMirror,
-        character: pet.character, style: pet.style, size: pet.size, alwaysOnTop: pet.alwaysOnTop,
+        character: pet.character, style: isDesktopPetStyleValidForCharacter(pet.character, pet.style) ? pet.style : 'auto',
+        clipVolume: canPlayPetAudio(cfg, mirrored, false) ? Math.max(0, Math.min(1, cfg.sensory.volume)) : 0,
+        size: pet.size, alwaysOnTop: pet.alwaysOnTop,
         showSpeechBubble: pet.showSpeechBubble, showMarketTicker: pet.showMarketTicker,
         marketPriceOnly: pet.marketPriceOnly, autonomousRoam: pet.autonomousRoam, smartPresence: pet.smartPresence, temperament: pet.temperament,
         zenMode: cfg.scene === 'zen', marketItems, anchor: pet.anchor,
@@ -295,6 +297,8 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
       if (!parsed.success) return;
       const d = parsed.data;
       const cfgPatch = parsePetConfigActionPatch(d);
+      // A menu can still be open on the previous companion when Studio switches characters.
+      if (cfgPatch?.style && !isDesktopPetStyleValidForCharacter(deps.settings.getConfig().desktopPet.character, cfgPatch.style)) return;
       if (cfgPatch) { deps.settings.updateConfig({ desktopPet: cfgPatch }); return; }
       if (d.action === 'focusHost') { deps.onFocusHost?.(d.conversationId); return; }
       if (d.action === 'poke') {

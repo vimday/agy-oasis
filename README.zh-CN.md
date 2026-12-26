@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.7.0 像素级精准点击穿透 · 120fps 动态伴侣引擎 · 全栈工程加固</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.9.0 灵动问候与拖动步行 · Joi 本地全息投影 · 全栈工程加固</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -68,12 +68,12 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 **试试这些手势（macOS 桌面伴侣 & Studio 预览）**
 
-- **靠近与轻点**：把指针移到角色身边，再点不同部位——试试小白的耳朵、金毛的尾巴、蓝鲸娘的玩偶、Rocky 的前爪、Joi 的衣摆和 TARS 的侧板。
-- **击掌与揉动**：两只小狗使用内置默认待机造型时，点哪只爪就抬哪只（macOS 桌面端还可拖着爪子挥手）；所有内置角色均可按住约 0.4 秒再滑动揉动，松开后自然回位。
-- **移动与查看任务**：在 macOS 桌面端直接拖身体即可挪位置；存在多项并行任务时，轻点状态胶囊（或右键打开「快速互动 / 当前活动」）即可展开任务菜单，待确认任务置顶，点击直达对应会话。
-- **专用步行造型**　在 macOS 上按住 `⌥ Option` 轻点小白或 Joi，或选择「快速互动 → 向我走近」。拖动时连续迈步，松手走完当前一轮，轻点可以打断。正面角色的窗口保持原位。直接拖身体仍可挪位置。
-- **试试不同的手势**　Joi 七套造型都保留各自的手部互动。试试轻点雨衣造型的手心，或拖动霓虹造型指向前方的手。选取「蓝鲸娘造型 → Q 版蓝鲸娘」后，轻点挥动的小手或抱玩偶的手。macOS 上还可以拖动手掌。
-- **在 Studio 试走**　拖动小白或 Joi、点击地面或按空格，让角色朝镜头走近。Rocky 用左右键行走，按 `Home` 回中，按 `Esc` 停步。三套步行都已内置，也可以[导入自己的片段](./docs/pet-walk.md)。
+- **轻点问候**　小白、小金毛、蓝鲸娘（含 Q 版）、Rocky 和 TARS 使用默认待机造型时，轻点头部或身体可触发问候。也可以点 Rocky 的背甲或蓝鲸娘的玩偶。自定义原画沿用普通触碰反馈。
+- **击掌与揉动**　两只小狗使用默认待机造型时，点哪只爪就抬哪只。macOS 上还可拖着爪子挥手。六位伴侣都可以按住约 0.4 秒后滑动轻揉。
+- **拖动换位**　在 macOS 上直接拖身体，窗口移动时角色自动迈步，持续拖动会连续走，暂停或松手后收步。小白、Joi、蓝鲸娘和 TARS 朝向镜头，Rocky 跟随左右方向，小金毛保持坐姿。社区角色需要 `walk` 或成对的 `walkleft`、`walkright` 动作行才能跟着走。
+- **原地走近**　按住 `⌥ Option` 轻点正面角色，或选择「快速互动 → 向我走近」。按住 `⌥ Option` 拖动可持续引导。查看并行任务时，点状态胶囊展开列表，待确认任务置顶。
+- **试试不同的手势**　轻点 Joi 雨衣造型的手心，或试试霓虹造型指向前方的手。切换到「Q 版蓝鲸娘」，点挥动的小手或抱玩偶的手。macOS 上还可以拖动手掌。
+- **在 Studio 试走**　拖动角色、点地面或按空格，让正面角色走近。Rocky 用左右键行走，按 `Home` 回中，按 `Esc` 停步。详见[动作图集与本地导入](./docs/pet-walk.md)。
 - **试试唤醒**　在 Studio 选「休眠」，再点角色。小白揉眼、掀被起身，小金毛抬头揉眼后坐好。连点不会打断动作，醒来后至少 15 秒才会再次自动入睡。
 - **跟随系统**　Studio 默认手动预览。开启「跟随系统」后，普通状态稳定约 650 毫秒才切换造型，每个造型至少保留 1.8 秒。待确认和错误优先显示，任务信息实时更新。
 
@@ -81,14 +81,22 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 - **线条小狗 · 小白（`pup`）与小金毛（`golden`）** 保留 Moonlab 原画的断线笔触和笑眼。小白步行时切换到一组 48 帧的连续动作，抬脚、摆爪和表情一起变化，停步后恢复原造型。小金毛始终坐着，可以击掌和挥爪。工作时双爪交替敲键，书桌和显示器保持固定。
 - **DeepSeek 蓝鲸娘 · 蓝色大肥鱼（`whale`）**：采用 **2 层独立摆尾架构（`tail_back.webp` + `body_main.webp`）**，大鲸尾绕裙后隐藏髋点柔波摆动零撕裂，配合线性权重图驱动呆毛与发帘微风、2.5D 景深注视与 **可选的 Q 版蓝鲸娘**（`chibi`）。
-- **石头 · Rocky（`rocky` · 《挽救计划》）**：严格保持全姿态 **5 肢厄里迪亚人原著连续性**（五边形玄武岩背甲、橄榄绿五袖外衣与六角琥珀扣、氙石板运算 `working`、经典五肢 **爵士手 Jazz Hands `happy`**、三连绿主动邀碰拳），背甲下沿呼吸孔随 3 音和弦脉动熔金微光。
-- **Joi（`joi` · 《银翼杀手 2049》）**：严守去底座真实电影级定位，默认黑衣风衣 `coat` + 完整落地黑靴 + 真实接触影 + **Apple Spatial 级 2.5D 景深回望与避脸发梢/衣摆微风** + 像素锁帧眨眼/口型 + 壁纸边缘光（**零全息底座与扫描线**），共七套可选造型，另有眨眼与说话帧。所有造型共用黑风衣正面步行动作，播放结束后恢复当前造型。
-- **TARS（`tars` · 《星际穿越》）**：升级为 **真 3D 4 块拉丝钛金独立薄盒体渲染器**（精确垂直缝隙、程序化金属侧倒角、CPU 深度排序），胸口实时青色 **OLED 遥测与琥珀提示灯**绑定内侧核心板局部空间永不被劈裂，丝滑 120fps 复刻 **2+2 剪刀迈步**、工作液压微调与 1.8s 3D 展翼庆祝，配合 **5 档幽默度人格词库（`0% / 60% / 75% / 90% / 100%`）** 与 **3 套机身皮肤**。
+- **Rocky（`rocky`）** 用五肢向左右移动。试试轻点前爪、背甲，或在等待时碰拳。
+- **Joi（`joi`）** 七套穿搭保留各自手势，共用黑风衣正面步行动作（13 × 9，共 117 帧）。连续拖动只循环中段脚步，收步后恢复所选穿搭。兼容旧版 10 × 8 与 6 × 6 图集。拖动透明全息人像时保持原貌。
+- **TARS（`tars`）** 四块机身联动迈步，侧板和胸前屏幕可分别触碰。可选三款机身和五档幽默度。
 - **开放社区伴侣生态（原生兼容 Confirmo `8×7` & ChatGPT/Codex `8×9` / `8×11`）**：在 **模式 → 桌面机器人与伴侣** 直接拖拽导入 PNG / WebP / ZIP / 文件夹（或执行 `agy-oasis pet import <路径>`），自动完成 Confirmo `#FF00FF` 品红抠图与 2px 去紫边、自动解析 Codex `pet.json`，内置运动所有权互斥、`160ms` 跨态平滑混合、阻尼水平转身与自定义双语 `quips.zh`，落盘至 `~/.gemini/oasis/pet-art/<slug>/` 即刻享有全套 Oasis 能力。
 
-搭载 **零录屏权限窗口顶边停靠（Perch）**、可选 **自由漫步（`autonomousRoam`，默认关闭防打扰）**、**Smart Presence 智能避让**、**多 Agent / Subagent 轨道卫星光点（`1–4` 枚，点击气泡直达会话）**、**亲密度 `Lv.1..Lv.5` 与 TARS 幽默度 SQLite 持久化**、**跟随 Antigravity 宿主语言（`en`/`zh-CN`/`zh-TW`）的零 LLM 语境插值台词**、**Edge Peek 2.0**、**0ms 按压 + Force Touch 震动**、**64pt 无感视线**、**壁纸边缘光**、**心流共鸣**、**材质微音效**、**好友串门彩蛋**、可选毛玻璃行情与 **严格 `0.0%` 空闲 CPU/GPU**。
+搭载 **零录屏权限窗口顶边停靠（Perch）**、可选 **自由漫步（`autonomousRoam`，默认关闭防打扰）**、**Smart Presence 智能避让**、**多 Agent / Subagent 轨道卫星光点（`1–4` 枚，点击气泡直达会话）**、**亲密度 `Lv.1..Lv.5` 与 TARS 幽默度 SQLite 持久化**、**跟随 Antigravity 宿主语言（`en`/`zh-CN`/`zh-TW`）的零 LLM 语境插值台词**、**Edge Peek 2.0**、**0ms 按压 + Force Touch 震动**、**64pt 无感视线**、**壁纸边缘光**、**心流共鸣**、**材质微音效**、**好友串门彩蛋**、可选毛玻璃行情与 **全息人像隐藏时自动暂停**。
 
-![六款全动态多姿态桌面伴侣（线条小狗小白与小金毛、DeepSeek 蓝鲸娘/蓝色大肥鱼、挽救计划石头 Rocky、银翼杀手 2049 Joi、星际穿越 TARS）在深浅双极性下的实时状态全景图](./docs/assets/oasis-companions-gallery.png)
+**Joi 本地视频**
+
+配好本地透明头像和两段视频后，用 `agy-oasis pet on joi --style auto` 启用自动换装。「等待中」持续 2.5 秒后，全息人像会出现并留到等待结束。待机满 45 秒后，人像会停留约 12 秒，同一段待机只出现一次。Joi 只在轻点后说话。Zen 模式、休眠、错误或开启「减少动态效果」时不会自动出现。
+
+想固定「全息投影」，可用 `agy-oasis pet on joi --style hologram`。macOS 上使用 `hologram.webp` 和两段透明 HEVC 视频 `joi-idle.mov`、`joi-talk.mov`。手动模式仍兼容旧版单个 MP4。详见[素材位置与编码示例](./docs/pet-walk.md#joi-本地视频)。
+
+在 Studio 先选「全息投影」，点「选择本地视频」，同时选中 `idle.mp4` 和 `talk.mp4`。切回「自动多态」会保留本次选片。macOS 右键菜单「Joi 本地视频 → 选择视频…」可单独播放本机 MP4、MOV、M4V。菜单只在 `$AGY_OASIS_HOME/pet-local/joi.path` 记录路径，取消关联保留原文件。视频留在本机，开源包和 `--full-motion` 离线预览均不附带私人影片或原声。
+
+![六位桌面伴侣在浅色和深色背景下的不同姿态](./docs/assets/oasis-companions-gallery.png)
 
 ![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
@@ -113,7 +121,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
   - **会话增强**：原生对话分支（Fork）、编辑重发弹窗、完整 Markdown 导出、`/compact` 快捷触发，以及 `/` 全站即时搜索。
   - **本地文件预览**：工作区沙箱内直接预览 `.xlsx` / `.csv` / `.tsv` / `.docx` 与本地 HTML 页面。
   - **多账号、代理与外部 Agent 编排**：系统钥匙串加密多账号库与配额低谷自动切换；支持 HTTP `CONNECT` / `socks5` / `socks5h` 流式代理；WebDAV 与用量同步；思考/标题翻译、意图预测与提示词润色；原生调度 Codex、Claude Code 与自定义 API Worker。
-  - **桌面机器人与六大灵动伴侣**：搭载 **Metal 3.0 灵动骨骼肢体互动引擎**（`24×32` GPU 8 骨骼归一化蒙皮 + 闭式解析 `Spring1D` + 像素精校线性 `.rgba8Unorm` `rig.png` + 长驻工作 **30Hz** / 互动 **120Hz ProMotion** / 静置 **`0.0%` CPU/GPU**），为全阵容 12 种状态提供低幅慢节奏丝滑肢体互动、**全 6 位伴侣 2D 解剖学精细触碰区**（左右耳轻抖 / 啵鼻头 / 呆毛弹跳 / 捏大肥鱼抱枕 / 双层鲸尾甩浪 / 五爪击掌 / 背甲和弦 / 风衣下摆微风 / TARS 胸口 OLED 与左右外侧钛板独立偏转）、**380ms 长按揉抱**、**摇晕甩头回弹**、**方向感知滚轮微互动**、**屏边害羞半探头（`0.42`）**、**连击渐升音阶音效**、Studio 展台自然眨眼与触感对齐、**伴侣克制度三档（安静 / 温和 / 灵动）**、**后台任务可行动单行摘要气泡（点击直达对应会话）**，并 100% 兼容 **Confirmo（`8×7`）与 ChatGPT/Codex（`8×9`/`8×11`）** 社区图集导入、零权限窗口顶边停靠、Smart Presence 智能避让、多 Agent 轨道卫星点、SQLite 亲密度持久化、Edge Peek 2.0 与 Force Touch 震动。
+  - **桌面机器人与六大灵动伴侣**：搭载 **Metal 3.0 灵动骨骼肢体互动引擎**（`24×32` GPU 8 骨骼归一化蒙皮 + 闭式解析 `Spring1D` + 像素精校线性 `.rgba8Unorm` `rig.png` + 长驻工作 **30Hz** / 互动 **120Hz ProMotion** / 全息人像隐藏时暂停播放），支持 **拖动换位自动迈步** 与 **24fps 问候/唤醒片段**，为全阵容 12 种状态提供低幅慢节奏丝滑肢体互动、**全 6 位伴侣 2D 解剖学精细触碰区**（左右耳轻抖 / 啵鼻头 / 呆毛弹跳 / 捏大肥鱼抱枕 / 双层鲸尾甩浪 / 五爪击掌 / 背甲和弦 / 风衣下摆微风 / TARS 胸口 OLED 与左右外侧钛板独立偏转）、**380ms 长按揉抱**、**摇晕甩头回弹**、**方向感知滚轮微互动**、**屏边害羞半探头（`0.42`）**、**连击渐升音阶音效**、Studio 展台自然眨眼与触感对齐、**伴侣克制度三档（安静 / 温和 / 灵动）**、**后台任务可行动单行摘要气泡（点击直达对应会话）**，并 100% 兼容 **Confirmo（`8×7`）与 ChatGPT/Codex（`8×9`/`8×11`）** 社区图集导入、零权限窗口顶边停靠、Smart Presence 智能避让、多 Agent 轨道卫星点、SQLite 亲密度持久化、Edge Peek 2.0 与 Force Touch 震动。
   - **AI 工程效率护城河**：**配额燃烧速率与耗尽预测（Burn-Rate ETA）**（Studio 双环卡 + `Alt+Shift+O` 行内提示）、**缓存与上下文主动诊断 + 今日 Top-3 会话归因**（`/compact` 与 `branch-session` 建议），以及 **多代理统一指挥泳道**（待处理 / 执行中 / 近期完成）。
   - **开放扩展包与自动化规则**：热重载 `entity` / `sound` / `theme` / `scene` / `rules` 扩展包，内置 Nyx、Moss、Kanso、Lantern、Bonsai 像素伙伴，支持冷却与静默时段规则。
   - **应用内与 CLI 热更新体系**：完整 SemVer 2.0 版本管理，支持 `Stable` / `Beta` 双通道、代理路由、归档与逐文件 SHA-256 校验、同卷原子替换失败自动回滚及 Sidecar 平滑重启，可在 **系统健康 → 版本与更新** 或终端 `agy-oasis update` 一键升级。
@@ -150,9 +158,9 @@ Antigravity App / agy CLI
 - **绝不篡改宿主与回环安全加固**：永不修补 `app.asar`，永不读写 `~/.gemini/config/config.json`；所有插件数据隔离在 `~/.gemini/oasis/`（POSIX 下 `0o600`/`0o700` 权限）；Sidecar 严守 `Host` 白名单防 DNS 重绑定（仅放行本地回环与 `sidecar://agy-oasis`），文件预览采用 `O_NONBLOCK` 与 inode 一致性防符号链接逃逸校验，WebDAV 同步校验十六进制快照指纹。
 - **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束按需懒创建并在关闭/重开或 Auto-Zen 切换后自动重建健康画布；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
 - **严苛代码规范**：
-  - 全仓 **467** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
-  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**（当前最高 **349 LOC**）、macOS Swift 源文件 **≤ 1200 LOC**（当前最高 **1078 LOC**），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js` `~1189 KB < 1280 KB`、`studio-ui.js` `~806 KB < 960 KB`）并由构建期元文件纯净门禁永久守护。
-  - **528 项自动化测试**（`528/528` 全过）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
+  - 全仓 **496** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
+  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**、macOS Swift 源文件 **≤ 1200 LOC**（共 **31** 个 Swift 模块），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js < 1280 KB`、`studio-ui.js < 960 KB`）并由构建期元文件纯净门禁永久守护。
+  - **600+ 项自动化测试**（含实机 AppKit 指针捕获探针与 Metal 3.0 全量着色器同步编译自检）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
 
@@ -166,6 +174,8 @@ cd agy-oasis
 npm ci
 npm run preview:studio
 # 用浏览器直接打开 dist/studio-preview.html
+# 加入内置问候动画，生成 dist/studio-preview-full.html
+npm run preview:studio -- --full-motion
 ```
 
 ---

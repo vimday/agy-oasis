@@ -1,28 +1,53 @@
 import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
-import { approach, backToRest, createApproach, stepApproach } from './pet-stage-approach.js';
+import { useMemo, useState } from 'preact/hooks';
+import { approach, backToRest, createApproach, landApproach, stepApproach } from './pet-stage-approach.js';
+import { canUseWalkingLook, hasStageRig } from './pet-stage-motion.js';
 import type { WalkSheet } from './pet-stage-sheet.js';
 
-// Portrait size and clickable silhouette radius in CSS pixels.
-const PROFILE: Record<VectorCompanionId, [number, number]> = {
-  pup: [158, 58], golden: [158, 70], whale: [198, 58],
-  rocky: [158, 78], joi: [216, 46], tars: [174, 51],
+// The ground shadow sits at the painted sole, not at the bottom of its
+// transparent square. All three measurements are in stage CSS pixels.
+const PROFILE: Record<VectorCompanionId, [size: number, radius: number, floorInset: number]> = {
+  pup: [158, 58, 4], golden: [158, 70, 0], whale: [198, 58, 10],
+  rocky: [158, 78, 0], joi: [216, 46, 1], tars: [174, 51, 8],
 };
+const BRAKE_RATE = 5.8;
 
 export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet) {
-  const [size, bodyRadius] = PROFILE[id];
+  const [size, bodyRadius, floorInset] = PROFILE[id];
   const sheet = art?.id === id && (id === 'pup' || id === 'rocky' || id === 'joi') ? art : undefined;
   const front = id === 'whale' || id === 'tars' ? createApproach(id) : undefined;
   const crossing = id === 'rocky' && sheet?.fit;
   const cycle = size * (crossing ? 0.84 : 0.56);
   return {
-    id, radius: pose === 'chibi' ? 68 : crossing ? 92 : bodyRadius, size,
-    sheet, front, canWalk: !!(sheet || front), forward: id !== 'rocky', elapsed: 0, dragging: false,
+    id, radius: pose === 'chibi' ? 68 : crossing ? 92 : bodyRadius, size, floorInset,
+    footCenter: id === 'whale' ? (pose === 'chibi' ? -7 : -15) : 0,
+    sheet, front, canWalk: !!(sheet || front), forward: id !== 'rocky', elapsed: 0,
+    dragging: false, guideLeft: Infinity, dragTake: false,
     cycle, cruise: cycle / (sheet ? sheet.frames / sheet.fps : 1.5), bound: 0, offset: 0, velocity: 0,
     goal: 0, facing: 0, phase: 0, weight: 0, landing: 0, moving: false,
-    queue: [] as number[], wake: null as (() => void) | null,
+    queue: [] as number[], wake: null as (() => void) | null, onMoving: null as ((moving: boolean) => void) | null,
   };
 }
 export type StageWalk = ReturnType<typeof createStageWalk>;
+
+type Portraits = Readonly<Record<string, string>> | undefined;
+
+export function useStageWalk(id: VectorCompanionId, pose: string, enabled: boolean, tokens: Portraits, art: Portraits, sheet?: WalkSheet) {
+  const [moving, setMoving] = useState(false);
+  const chibi = pose === 'chibi';
+  // A system mood update can change the resting outfit mid-drag. Keep the
+  // clock and captured pointer until the user actually changes locomotion.
+  const walk = useMemo(() => {
+    const next = createStageWalk(id, chibi ? 'chibi' : undefined, sheet);
+    next.onMoving = setMoving;
+    return next;
+  }, [id, chibi, sheet]);
+  const changeLook = enabled && !!art?.idle && !!art[pose] && canUseWalkingLook(id, pose, tokens);
+  const activePoseKey = changeLook && moving && walk.moving ? 'idle' : pose;
+  const rigEnabled = enabled && !!art?.[activePoseKey] && hasStageRig(id, tokens?.[activePoseKey], activePoseKey);
+  const stageEnabled = enabled && (rigEnabled || changeLook || !!sheet);
+  return { walk, activePoseKey, rigEnabled, stageEnabled };
+}
 
 function confine(w: StageWalk, x: number) {
   return Math.min(w.bound, Math.max(-w.bound, x));
@@ -47,6 +72,8 @@ function syncApproach(w: StageWalk) {
 export function walkTo(w: StageWalk, x: number, instant = false) {
   if (!w.canWalk) return;
   w.queue.length = 0;
+  w.dragTake = false;
+  if (instant || (w.forward && x === 0)) w.dragging = false;
   if (w.front) {
     if (x === 0) backToRest(w.front, instant);
     else approach(w.front, instant);
@@ -57,7 +84,7 @@ export function walkTo(w: StageWalk, x: number, instant = false) {
   if (instant || (w.forward && x === 0)) {
     w.goal = w.offset = confine(w, x);
     w.elapsed = w.velocity = w.facing = 0;
-    w.moving = w.dragging = false;
+    w.moving = false;
     return;
   }
   if (!w.moving) w.elapsed = 0;
@@ -66,6 +93,60 @@ export function walkTo(w: StageWalk, x: number, instant = false) {
     if (!w.moving) w.facing = Math.sign(w.goal - w.offset);
   }
   w.moving = w.forward || w.goal !== w.offset || w.velocity !== 0;
+}
+
+export function guideStageWalk(w: StageWalk, target: number) {
+  if (!w.canWalk) return;
+  if (!w.moving) walkTo(w, w.forward ? 1 : target);
+  if (!w.forward) {
+    w.goal = confine(w, target);
+    if (!w.facing) w.facing = 1;
+  }
+  w.queue.length = 0;
+  w.dragging = true;
+  w.guideLeft = 0.14; // Allow short gaps in mouse or touch input.
+  if (w.sheet?.fit) {
+    if (!w.dragTake) w.elapsed %= w.sheet.frames / w.sheet.fps;
+    w.dragTake = w.moving = true;
+  }
+}
+
+// A pause keeps ownership of the pointer so moving again resumes the same
+// gesture. Decelerate to the next contact without chasing the old destination.
+export function releaseStageWalk(w: StageWalk, paused = false) {
+  if (!w.dragging) return;
+  w.dragging = paused;
+  w.guideLeft = 0;
+  if (!w.moving) return;
+  if (w.front) landApproach(w.front);
+  else if (!w.forward) {
+    const stop = w.velocity * Math.abs(w.velocity) / (2 * w.cruise * BRAKE_RATE);
+    const gap = w.goal - w.offset;
+    w.goal = confine(w, w.offset + (gap * stop >= 0 && Math.abs(gap) < Math.abs(stop) ? gap : stop));
+  }
+}
+
+// Enter and leave the recording at its neutral poses. During a sustained
+// drag, repeat only the middle strides and carry fractional frame time
+// through the splice so 60 and 120 Hz displays play the same contacts.
+function stepRecording(w: StageWalk, elapsed: number, guided: boolean) {
+  const sheet = w.sheet!;
+  const duration = sheet.frames / sheet.fps;
+  const end = (Math.floor((w.elapsed + 1e-8) / duration) + 1) * duration;
+  const prev = w.elapsed;
+  w.elapsed += elapsed;
+  const fit = sheet.fit;
+  if (!guided && w.dragTake && fit && w.id === 'joi' && fit.loopStart > 0) {
+    // A short drag can land directly at the matching contact in the outro.
+    const entry = fit.loopStart / sheet.fps;
+    if (prev < entry && w.elapsed >= entry - 1e-8) w.elapsed += (fit.loopEnd - fit.loopStart) / sheet.fps;
+  }
+  if (guided && w.dragTake && fit) {
+    const cut = fit.loopEnd / sheet.fps;
+    if (prev < cut && w.elapsed >= cut - 1e-8) w.elapsed = Math.max(0, w.elapsed - (fit.loopEnd - fit.loopStart) / sheet.fps);
+    else if (w.elapsed >= duration - 1e-8) w.elapsed = Math.max(0, w.elapsed - duration);
+  }
+  if (!guided && w.elapsed >= end - 1e-8) w.moving = w.dragTake = false;
 }
 
 export function patrolStage(w: StageWalk) {
@@ -79,41 +160,45 @@ export function patrolStage(w: StageWalk) {
 }
 
 export function stepStageWalk(w: StageWalk, elapsed: number) {
+  let remaining = Math.min(0.1, Math.max(0, elapsed));
+  if (w.dragging && w.guideLeft > 0) {
+    w.guideLeft -= remaining;
+    if (w.guideLeft <= 0) releaseStageWalk(w, true);
+  }
+  const guided = w.dragging && w.guideLeft > 0;
   if (w.front) {
-    stepApproach(w.front, elapsed);
+    stepApproach(w.front, elapsed, guided);
+    if (guided && !w.front.stepping) approach(w.front, false);
     syncApproach(w);
     return;
   }
   if (!w.sheet || !w.moving) return;
-  let remaining = Math.min(0.1, Math.max(0, elapsed));
-  if (w.forward) {
-    // Finish the cycle already on screen at release, including after a long
-    // drag. Keep the clock continuous so the zoom does not restart each lap.
-    const duration = w.sheet.frames / w.sheet.fps;
-    const end = (Math.floor((w.elapsed + 1e-8) / duration) + 1) * duration;
-    w.elapsed += remaining;
-    if (!w.dragging && w.elapsed >= end - 1e-8) w.moving = false;
-    return;
-  }
+  if (w.forward) return stepRecording(w, remaining, guided);
+  const dtRecording = remaining;
   // Side-view footage is mirrored only once the horizontal velocity reverses.
   while (w.moving && remaining > 0.000001) {
     const dt = Math.min(remaining, 1 / 120);
     remaining -= dt;
     const gap = w.goal - w.offset;
-    const acceleration = w.cruise * 5.8;
+    const acceleration = w.cruise * BRAKE_RATE;
     const desired = Math.sign(gap) * Math.min(w.cruise, Math.sqrt(2 * acceleration * Math.abs(gap)));
     w.velocity += Math.max(-acceleration * dt, Math.min(acceleration * dt, desired - w.velocity));
     const next = confine(w, w.offset + w.velocity * dt);
     const previous = w.offset;
-    if (Math.abs(w.velocity) > 0.01) w.facing = Math.sign(w.velocity);
+    // A vertical drag can contain small horizontal jitter. Wait for a
+    // deliberate reversal before reflecting the entire silhouette.
+    const turn = !w.dragTake || gap * w.facing < -6;
+    if (turn && Math.abs(w.velocity) > w.cruise * 0.1) w.facing = Math.sign(w.velocity);
     if (Math.abs(gap) < 0.04 || gap * (w.goal - next) <= 0) {
       w.offset = w.goal;
       w.velocity = 0;
       if (w.queue.length) w.goal = w.queue.shift()!;
-      else w.moving = false;
+      else if (!w.dragTake) w.moving = false;
+      else break;
     } else w.offset = next;
-    w.elapsed += Math.min(dt, Math.abs(w.offset - previous) / w.cruise);
+    if (!w.dragTake) w.elapsed += Math.min(dt, Math.abs(w.offset - previous) / w.cruise);
   }
+  if (w.dragTake) stepRecording(w, dtRecording, guided);
 }
 
 export function stageHop(w: StageWalk) {

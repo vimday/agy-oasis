@@ -8,19 +8,36 @@ import type { PetArtEntry } from './pet-assets.js';
 type ReadImage = (path: string, maxBytes: number, rootDir: string) => PetArtEntry | null;
 const MAX_SHEET_BYTES = 16 * 1024 * 1024;
 
-// Only pair an authored wake animation with its actual sleep and idle
-// portraits. Never use the normal missing-pose fallback for a filmstrip.
-export function loadPetWakeSheet(id: BuiltinDesktopPetCharacter, home: string | undefined, bundled: string | null, readImage: ReadImage) {
-  if (!bundled || (id !== 'pup' && id !== 'golden')) return null;
+type BundledMotion = 'wake' | 'greet' | 'greet_chibi';
+export function isBundledPetMotion(pose?: string): pose is BundledMotion {
+  return pose === 'wake' || pose === 'greet' || pose === 'greet_chibi';
+}
+
+// Matched takes start and end on the original portrait. Never substitute
+// the default pose for a missing sheet or play it over a replacement actor.
+export function loadBundledPetMotion(
+  id: BuiltinDesktopPetCharacter, action: BundledMotion, home: string | undefined, bundled: string | null, readImage: ReadImage,
+) {
+  if (!bundled || (action === 'wake' && id !== 'pup' && id !== 'golden')) return null;
+  if (action === 'greet_chibi' && id !== 'whale') return null;
+  const base = id === 'joi' ? 'coat' : 'idle';
+  const portraits = action === 'wake' ? [base, 'sleep'] : action === 'greet_chibi' ? [base, 'chibi'] : [base];
   if (home) {
     const dir = join(home, 'pet-art');
-    const customized = [id, join(id, 'sleep'), join(id, 'idle'), join(id, 'oasis-pet')].some(stem =>
-      ['webp', 'png', 'json'].some(ext => existsSync(join(dir, stem + '.' + ext))));
-    if (customized) return null;
+    const replaced = [id, ...portraits.map(pose => join(id, pose))].some(stem =>
+      ['webp', 'png'].some(ext => existsSync(join(dir, stem + '.' + ext))));
+    if (replaced || existsSync(join(dir, id, 'oasis-pet.json'))) return null;
   }
-  const asset = readImage(join(bundled, id, 'wake.webp'), 1024 * 1024, bundled);
-  const header = asset && detectImageHeader(asset.buffer);
-  return header?.width === 1920 && header.height === 1920 && header.hasAlpha ? asset : null;
+  if (portraits.some(pose => !readImage(join(bundled, id, pose + '.webp'), 1024 * 1024, bundled))) return null;
+  const wake = action === 'wake';
+  const asset = readImage(join(bundled, id, action + '.webp'), (wake ? 1024 : 1536) * 1024, bundled);
+  if (!asset || asset.ext !== 'webp' || isAnimatedWebp(asset.buffer)) return null;
+  const header = detectImageHeader(asset.buffer);
+  return header?.hasAlpha && header.width === (wake ? 1920 : 2304) && header.height === (wake ? 1920 : 2048) ? asset : null;
+}
+
+function isAnimatedWebp(buf: Buffer): boolean {
+  return buf.length >= 21 && buf.toString('ascii', 12, 16) === 'VP8X' && Boolean(buf[20]! & 2);
 }
 
 function scanPngChunks(buf: Buffer): { hasTrns: boolean; animated: boolean } {
@@ -72,7 +89,7 @@ export function loadPetWalkSheet(
         if (info.width % cols) continue;
         const cell = info.width / cols;
         if (cell < 16 || cell > 512 || cell !== info.height / rows) continue;
-        if (ext === 'webp' && (!info.hasAlpha || (asset.buffer.toString('ascii', 12, 16) === 'VP8X' && (asset.buffer[20]! & 2)))) continue;
+        if (ext === 'webp' && (!info.hasAlpha || isAnimatedWebp(asset.buffer))) continue;
         if (ext === 'png') {
           if (asset.buffer[24]! > 8) continue;
           const png = scanPngChunks(asset.buffer);

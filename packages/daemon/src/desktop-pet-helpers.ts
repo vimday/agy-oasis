@@ -4,7 +4,7 @@ import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
   DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, DesktopPetTemperamentSchema,
   formatMarketDeltaPct, marketDisplayLabel,
-  type MarketQuote, type OasisConfig, type OasisPaths, type ProgressOrbMode,
+  type DesktopPetConfig, type MarketQuote, type OasisConfig, type OasisPaths, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
 import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
@@ -223,7 +223,7 @@ export function isDoneStopEnvelope(
   return prevMood !== 'idle' && nextMood !== 'error' && nextMood !== 'waiting';
 }
 
-export function parsePetConfigActionPatch(d: z.infer<typeof PetActionEventSchema>): Record<string, unknown> | null {
+export function parsePetConfigActionPatch(d: z.infer<typeof PetActionEventSchema>): Partial<DesktopPetConfig> | null {
   if (d.action === 'setCharacter') { const r = DesktopPetCharacterSchema.safeParse(d.character ?? d.value); return r.success ? { character: r.data } : null; }
   if (d.action === 'setStyle') { const r = DesktopPetStyleSchema.safeParse(d.style ?? d.value); return r.success ? { style: r.data } : null; }
   if (d.action === 'setSize') { const r = DesktopPetSizeSchema.safeParse(d.size ?? d.value); return r.success ? { size: r.data } : null; }

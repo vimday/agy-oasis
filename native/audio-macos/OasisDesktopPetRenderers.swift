@@ -174,7 +174,7 @@ enum PetVectorRenderer {
             }
             let cell: CGRect
             switch slice.isRecorded ? snap.state.character : "" {
-            case "pup", "golden", "rocky": cell = CGRect(x: 3, y: 3, width: 58, height: 58)
+            case "pup", "golden", "rocky", "whale", "tars": cell = CGRect(x: 3, y: 3, width: 58, height: 58)
             case "joi": cell = CGRect(x: 1, y: 1, width: 62, height: 62)
             default: cell = CGRect(x: 4, y: 4, width: 56, height: 54)
             }

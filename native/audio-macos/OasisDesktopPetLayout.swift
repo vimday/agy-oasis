@@ -22,6 +22,13 @@ extension OasisDesktopPetPanel {
     func installDisplaySleepObserversIfNeeded() {
         guard screenSleepObserver == nil else { return }
         let nc = NSWorkspace.shared.notificationCenter
+        motionPreferenceObserver = nc.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.state.effectiveVisible else { return }
+            self.renderCurrentFrame()
+            self.reconcileTimers()
+        }
         screenSleepObserver = nc.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in

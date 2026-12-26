@@ -141,7 +141,7 @@ export function usePetLivingFx(opts: {
 
   const flashCameo = useCallback((charId: VectorCompanionId, durationMs = 1350) => {
     const styles = getStyleIdsForCompanion(charId).filter(
-      (s) => s !== 'auto' && s !== 'glitch' && s !== 'sailor' && s !== 'basalt' && s !== 'tars',
+      (s) => s !== 'auto' && s !== 'hologram' && s !== 'glitch' && s !== 'sailor' && s !== 'basalt' && s !== 'tars',
     );
     if (styles.length === 0) return;
     showCameo(styles[Math.floor(Math.random() * styles.length)]!, durationMs);

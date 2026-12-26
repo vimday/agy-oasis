@@ -139,7 +139,7 @@ extension OasisDesktopPetPanel {
         morphOverrideStyle = nil
     }
 
-    private func showInteractiveQuip(_ text: String, duration: Double, mood: String? = nil) {
+    func showInteractiveQuip(_ text: String, duration: Double, mood: String? = nil) {
         let now = CFAbsoluteTimeGetCurrent()
         isAutoSleeping = false
         idleAwakeSince = now
@@ -158,15 +158,19 @@ extension OasisDesktopPetPanel {
         isAutoSleeping = false
         idleAwakeSince = now
         cancelSleepWorkItem()
-        if state.character != "rocky" && state.character != "tars" {
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let shouldQuip = physicsState.beginDrag(
+            pointer: pointer, origin: panel?.frame.origin ?? pointer, character: state.character,
+            pose: bodyPoseForTouch, wakeEnd: presentation.wakeEnd, reduceMotion: reduced || isJoiPortrait, now: now)
+        if physicsState.isLifted && state.character != "rocky" && state.character != "tars" {
             skeletonRig.impulseBone(.tail, dY: 0.014)
             skeletonRig.impulseBone(.earL, dAngle: 0.14)
             skeletonRig.impulseBone(.earR, dAngle: -0.14)
-        } else if state.character == "tars" {
+        } else if physicsState.isLifted && state.character == "tars" {
             tarsSlabRig.impulseSlab(0, dRoll: -0.09, dY: 0.008)
             tarsSlabRig.impulseSlab(3, dRoll: 0.09, dY: 0.008)
         }
-        if physicsState.beginDrag(pointer: pointer, now: now) {
+        if shouldQuip {
             quipCounter += 1
             showInteractiveQuip(PetPhysicsQuips.pickup(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.0)
         }
@@ -195,11 +199,11 @@ extension OasisDesktopPetPanel {
 
     func handleDragMoved(pointer: CGPoint) {
         let now = CFAbsoluteTimeGetCurrent()
-        let res = physicsState.updateDrag(pointer: pointer, now: now)
+        let res = physicsState.updateDrag(pointer: pointer, origin: panel?.frame.origin ?? pointer, now: now)
         if res.emitTrail {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 36.0, count: 1, prism: false, now: now)
         }
-        if res.triggeredDizzy {
+        if res.triggeredDizzy && !isJoiPortrait && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             quipCounter += 1
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 16.0, count: 5, prism: true, now: now)
             showInteractiveQuip(PetPhysicsQuips.dizzy(state.character, zh: state.isChinese, counter: quipCounter), duration: 2.4)
@@ -293,10 +297,11 @@ extension OasisDesktopPetPanel {
     func handleQuickPlay(_ requested: String, customQuip: String? = nil, durationSec: Double? = nil) {
         guard state.effectiveVisible else { return }
         let front = PetGaitClock.facesViewer(state.character)
+        presentation.greeting = nil
         let actionId = requested == "chase" && front ? "stroll" : requested
         if actionId == "stroll" || actionId == "chase" {
-            guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                  PetGaitClock.available(state.character) else { return }
+            guard !isDraggingPanel, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                  canWalkCurrentLook else { return }
         }
         let now = CFAbsoluteTimeGetCurrent()
         if wakeOnContact(now), presentation.waking(now) {
@@ -408,7 +413,7 @@ extension OasisDesktopPetPanel {
     }
 
     func beginWalkGuide() {
-        guard PetGaitClock.available(state.character) else { return }
+        guard canWalkCurrentLook else { return }
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         cancelLongPressWorkItem()
@@ -451,7 +456,8 @@ extension OasisDesktopPetPanel {
     }
 
     func handleDragStarted(pointer: CGPoint) {
-        if presentation.wake != nil { presentation.wake = nil; presentation.wakeEnd = 0 }
+        if isPlayingJoiClip { stopJoiClip() }
+        presentation.greeting = nil
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         clearEdgeTuck()
@@ -498,7 +504,11 @@ extension OasisDesktopPetPanel {
         let now = CFAbsoluteTimeGetCurrent()
         let end = physicsState.endDrag(origin: origin, size: size, character: state.character, now: now)
         if !end.flung {
-            triggerLandingChoreography(impact: end.impactNorm, dirX: end.dirX, now: now)
+            if end.impactNorm > 0 {
+                triggerLandingChoreography(impact: end.impactNorm, dirX: end.dirX, now: now)
+            } else {
+                PetHaptics.perform(.alignment)
+            }
             if let ptr = pointer, trySnapToWindowPerch(origin: origin, size: size, pointer: ptr) {
                 return true
             }
@@ -606,6 +616,7 @@ extension OasisDesktopPetPanel {
         isAutoSleeping = false
         idleAwakeSince = CFAbsoluteTimeGetCurrent()
         cancelSleepWorkItem()
+        if localClip.hasMovingPortrait { return }
         if !touch.isHighFive(idleAwakeSince) { physicsState.triggerPressImpulse() }
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !touch.isHighFive(idleAwakeSince) {
             respondToContact(u: u, v: v)
@@ -700,7 +711,9 @@ extension OasisDesktopPetPanel {
         idleAwakeSince = now
         cancelSleepWorkItem()
         cancelPokeFallbackWorkItem()
+        if bodyPoseForTouch == "hologram", !presentation.waking(now), playJoiProjection() { return }
         if paw != 0 {
+            presentation.greeting = nil
             headPatSquintUntil = now + 0.54
             PetHaptics.perform(.levelChange)
             if state.showSpeechBubble {
@@ -741,7 +754,11 @@ extension OasisDesktopPetPanel {
         pokeStartedAt = now
         pokeDuration = isCombo ? 0.72 : (hitZone == .head ? 0.46 : 0.56)
 
-        if isCombo {
+        let greeting = !isCombo && beginGreeting(hitZone, now: now)
+        if !greeting { presentation.greeting = nil }
+        if greeting {
+            pokeDuration = 0
+        } else if isCombo {
             physicsState.triggerBongoImpulse(now: now)
             headPatSquintUntil = max(headPatSquintUntil, now + 1.45)
             choreographer.triggerReaction(.celebrate, now: now, energy: tierEnergy)
@@ -816,7 +833,7 @@ extension OasisDesktopPetPanel {
             burstMoodOverride = "happy"
             burstUntil = now + 3.0
             fxState.spawnPokeBurst(character: state.character, streak: pokeStreak, now: now)
-        } else {
+        } else if !greeting {
             burstUntil = max(burstUntil, now + (hitZone == .head ? 2.25 : 1.75))
             let particleCount = (hitZone == .noseBoop || hitZone == .ahoge || hitZone == .plushie || hitZone == .claw || hitZone == .carapace) ? 3 : 2
             fxState.spawnImpactBurst(character: state.character, originX: px, originY: py, count: particleCount, prism: state.character == "joi" || hitZone == .oled, now: now)

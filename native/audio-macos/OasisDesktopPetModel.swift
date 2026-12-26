@@ -19,6 +19,7 @@ struct DesktopPetState: Equatable {
     var autoHideOnMirror = true
     var character = "pup"        // "pup" | "golden" | "whale" | "rocky" | "joi" | "tars"
     var style = "auto"           // "auto" | persona / outfit / chassis skin per character
+    var clipVolume: Double = 0
     var size = "md"              // "sm" | "md" | "lg" | "xl"
     var alwaysOnTop = true
     var showSpeechBubble = true
@@ -67,14 +68,13 @@ struct DesktopPetState: Equatable {
            (["pup", "golden", "whale", "rocky", "joi", "tars"].contains(ch) || PetAtlasCache.isCustomCharacter(ch)) {
             s.character = ch
         }
-        if let st = (obj["style"] as? String)?.lowercased(),
-           ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch",
-            "royal", "knight", "holiday", "duo",
-            "sailor", "hoodie", "r1", "plush", "chibi",
-            "basalt", "xenonite", "eva",
-            "tars", "case", "endurance"].contains(st) {
-            s.style = st
+        if let raw = (obj["style"] as? String)?.lowercased() {
+            let style = raw == "domestic" ? "sync" : raw
+            if isStyleValid(style, for: s.character) { s.style = style }
         }
+        if !isStyleValid(s.style, for: s.character) { s.style = "auto" }
+        // Older helpers may omit audio policy. Never retain a previous unmuted volume.
+        s.clipVolume = min(1, max(0, parseFiniteDouble(obj["clipVolume"]) ?? 0))
         if let sz = (obj["size"] as? String)?.lowercased(), ["sm", "md", "lg", "xl"].contains(sz) {
             s.size = sz
         }
@@ -194,11 +194,12 @@ struct DesktopPetState: Equatable {
     static func isStyleValid(_ style: String, for character: String) -> Bool {
         if style == "auto" { return true }
         switch character {
-        case "joi":   return ["coat", "rain", "noir", "sync", "cyber", "billboard", "glitch"].contains(style)
+        case "joi":   return ["coat", "rain", "noir", "sync", "cyber", "billboard", "glitch", "hologram"].contains(style)
         case "whale": return ["sailor", "hoodie", "r1", "plush", "chibi"].contains(style)
         case "rocky": return ["basalt", "xenonite", "eva"].contains(style)
         case "tars":  return ["tars", "case", "endurance"].contains(style)
-        default:      return ["royal", "knight", "holiday", "duo"].contains(style)
+        case "pup", "golden": return ["royal", "knight", "holiday", "duo"].contains(style)
+        default: return false
         }
     }
 
@@ -206,8 +207,9 @@ struct DesktopPetState: Equatable {
         if character == "joi" {
             if mood == "sleep" { return "coat" }
             if mood == "error" { return "error" }
+            if style == "hologram" { return "coat" }
             if style == "domestic" { return "sync" }
-            if ["coat", "rain", "noir", "sync", "cyber", "billboard", "glitch"].contains(style) {
+            if style != "auto" && isStyleValid(style, for: character) {
                 return style == "glitch" ? "error" : style
             }
             switch mood {
@@ -457,6 +459,7 @@ extension OasisDesktopPetPanel {
             let styles: [(id: String, title: String)] = [
                 ("auto", zh ? "自动换装 (跟随状态)" : "Auto (Mood-Synced)"),
                 ("coat", zh ? "风衣长靴 (默认)" : "Wool Coat (Default)"),
+                ("hologram", zh ? "全息投影" : "Hologram"),
                 ("rain", zh ? "雨夜透明雨衣" : "Clear PVC Raincoat"),
                 ("noir", zh ? "暗夜丝绒旗袍" : "Noir Cheongsam"),
                 ("sync", zh ? "丝绸晚礼 (流光)" : "Pearl Silk Gown"),
@@ -471,6 +474,7 @@ extension OasisDesktopPetPanel {
             }
             styleItem.submenu = styleSub
             menu.addItem(styleItem)
+            menu.addItem(joiClipMenuItem())
         } else if state.character == "pup" || state.character == "golden" {
             menu.addItem(.separator())
             let styleItem = NSMenuItem(title: zh ? "线条小狗官方造型" : "Moonlab Official Look", action: nil, keyEquivalent: "")
@@ -564,7 +568,7 @@ extension OasisDesktopPetPanel {
             playSub.addItem(withTitle: zh ? "待机时点爪击掌 · 拖爪挥手" : "When idle, tap a paw or drag it to wave", action: nil, keyEquivalent: "")
         }
         playSub.addItem(withTitle: zh ? "长按后滑动揉一揉 · 拖身体移动" : "Hold and rub · Drag the body to move", action: nil, keyEquivalent: "")
-        let canWalk = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && PetGaitClock.available(state.character)
+        let canWalk = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && canWalkCurrentLook
         if canWalk {
             let hint = PetGaitClock.facesViewer(state.character)
                 ? (zh ? "按住 ⌥ 轻点，让伴侣走近" : "Option-click to come closer")
@@ -743,15 +747,41 @@ extension OasisDesktopPetPanel {
 
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
-              ["auto", "billboard", "cyber", "rain", "noir", "coat", "sync", "glitch",
-               "royal", "knight", "holiday", "duo",
-               "sailor", "hoodie", "r1", "plush", "chibi",
-               "basalt", "xenonite", "eva",
-               "tars", "case", "endurance"].contains(st) else { return }
+              DesktopPetState.isStyleValid(st, for: state.character) else { return }
         let next = syncLockedState({ $0.style = st }, fields: ["style"])
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])
     }
+
+    private func joiClipMenuItem() -> NSMenuItem {
+        let title = clipText("Joi Local Video", "Joi 本地视频", "Joi 本機影片")
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let clips = NSMenu(title: title)
+        clips.autoenablesItems = false
+        func add(_ label: String, _ selector: Selector, enabled: Bool = true) {
+            let command = clips.addItem(withTitle: label, action: selector, keyEquivalent: "")
+            command.target = self
+            command.isEnabled = enabled
+        }
+        let selected = hasJoiClip
+        add(clipText("Choose Video…", "选择视频…", "選擇影片…"), #selector(menuChooseJoiClip(_:)))
+        clips.addItem(.separator())
+        add(clipText("Play", "播放", "播放"), #selector(menuPlayJoiClip(_:)), enabled: selected)
+        add(clipText("Play Muted", "静音播放", "靜音播放"), #selector(menuPlayJoiClipMuted(_:)), enabled: selected)
+        add(clipText("Stop", "停止播放", "停止播放"), #selector(menuStopJoiClip(_:)), enabled: isPlayingJoiClip)
+        if hasCustomJoiClip {
+            clips.addItem(.separator())
+            add(clipText("Unlink Video", "取消视频关联", "取消影片連結"), #selector(menuForgetJoiClip(_:)))
+        }
+        item.submenu = clips
+        return item
+    }
+
+    @objc private func menuChooseJoiClip(_ sender: NSMenuItem) { chooseJoiClip() }
+    @objc private func menuPlayJoiClip(_ sender: NSMenuItem) { playJoiClip() }
+    @objc private func menuPlayJoiClipMuted(_ sender: NSMenuItem) { playJoiClipMuted() }
+    @objc private func menuStopJoiClip(_ sender: NSMenuItem) { stopJoiClip() }
+    @objc private func menuForgetJoiClip(_ sender: NSMenuItem) { if state.character == "joi" { forgetJoiClip() } }
 
     @objc private func menuQuickPlay(_ sender: NSMenuItem) {
         guard let actionId = sender.representedObject as? String else { return }

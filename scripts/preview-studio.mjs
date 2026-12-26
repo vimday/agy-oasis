@@ -39,6 +39,9 @@ const { outputFiles } = await build({
 const code = outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
 const previewPetArt = {};
 const previewPetPoses = {};
+// The portable preview uses the ordinary tap response. Keep optional
+// greeting sheets in the local full preview, outside the 8 MiB transport.
+const fullMotion = process.argv.includes('--full-motion');
 for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
   const poses = {};
   const dir = path.join('plugin/assets/pet', id);
@@ -46,6 +49,9 @@ for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
     for (const file of (await readdir(dir)).sort()) {
       const m = /^([a-z][a-z0-9_]*)\.(webp|png)$/.exec(file);
       if (!m || m[1] === 'atlas' || m[1] === 'rig' || m[1] === 'body_main' || m[1] === 'tail_back') continue;
+      if (m[1] === 'greet' || m[1] === 'greet_chibi') {
+        if (!fullMotion || m[2] !== 'webp' || (m[1] === 'greet_chibi' && id !== 'whale')) continue;
+      }
       const buf = await readFile(path.join(dir, file));
       const mime = m[2] === 'webp' ? 'image/webp' : 'image/png';
       poses[m[1]] = `data:${mime};base64,${buf.toString('base64')}`;
@@ -53,7 +59,7 @@ for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
   } catch {}
   if (Object.keys(poses).length) {
     previewPetPoses[id] = poses;
-    previewPetArt[id] = poses.idle ?? poses.billboard ?? Object.values(poses)[0];
+    previewPetArt[id] = poses.idle ?? poses.coat ?? poses.billboard;
   } else {
     try {
       const buf = await readFile(path.join('plugin/assets/pet', `${id}.png`));
@@ -66,7 +72,7 @@ const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Oasis · Interactive Preview</title>
 <style>
 body { margin:0; background:#0c1314; }
@@ -90,6 +96,7 @@ if (process.argv.includes('--stdout')) {
   process.stdout.write(html);
 } else {
   await mkdir('dist', { recursive: true });
-  await writeFile('dist/studio-preview.html', html);
-  console.log('Wrote dist/studio-preview.html (offline sample data)');
+  const output = fullMotion ? 'dist/studio-preview-full.html' : 'dist/studio-preview.html';
+  await writeFile(output, html);
+  console.log(`Wrote ${output} (offline sample data)`);
 }

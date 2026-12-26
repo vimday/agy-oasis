@@ -7,7 +7,7 @@ import {
   type BuiltinDesktopPetCharacter, type CustomDesktopPetSummary, type OasisPaths, type OasisPetManifest, type OasisPetQuips,
 } from '@agy-oasis/protocol';
 import { listCustomPetManifests, readFileNoFollow, resolveConfinedPath } from '@agy-oasis/store';
-import { loadPetWalkSheet, loadPetWakeSheet } from './pet-walk-art.js';
+import { isBundledPetMotion, loadBundledPetMotion, loadPetWalkSheet } from './pet-walk-art.js';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
 const MAX_FILE_CACHE_ENTRIES = 128;
@@ -126,7 +126,7 @@ export function loadDesktopPetArtAsset(
   pose?: string,
 ): PetArtEntry | null {
   const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
-  if (safePose === 'wake') return loadPetWakeSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
+  if (isBundledPetMotion(safePose)) return loadBundledPetMotion(id, safePose, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
   if (safePose === 'walk') return loadPetWalkSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
   const cap = safePose === 'atlas' ? CUSTOM_PET_MAX_ATLAS_BYTES : MAX_PET_ART_BYTES;
   const defPose = defaultPoseFor(id);
@@ -178,11 +178,11 @@ export function loadDesktopPetCharPoseUris(
   id: BuiltinDesktopPetCharacter,
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
-  includeWalk = true,
+  includeMotion = true,
 ): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const pose of listAvailablePoses(id, baseDir, paths)) {
-    if (!includeWalk && (pose === 'walk' || pose === 'wake')) continue;
+    if (!includeMotion && (pose === 'walk' || isBundledPetMotion(pose))) continue;
     const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
     if (asset) out[pose] = asset.dataUri;
   }

@@ -1,0 +1,183 @@
+// Encode 640×640 straight RGBA frames at 30 fps as a local HEVC-with-alpha pet clip.
+// macOS 13+, Xcode Command Line Tools. The optional AAC track must match the video within a frame.
+// swift -target "$(uname -m)-apple-macosx13.0" scripts/encode-pet-clip.swift frames.rgba output.mov [voice.m4a]
+import AVFoundation
+import Accelerate
+import VideoToolbox
+
+private let side = 640
+private let frameBytes = side * side * 4
+private let fps: CMTimeScale = 30
+private struct Failure: LocalizedError {
+    let errorDescription: String?
+    init(_ description: String) { errorDescription = description }
+}
+
+private func pixelBuffer(_ frame: Data, in pool: CVPixelBufferPool) throws -> CVPixelBuffer {
+    var created: CVPixelBuffer?
+    guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &created) == kCVReturnSuccess,
+          let buffer = created, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess
+    else { throw Failure("Could not allocate a BGRA frame.") }
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    CVBufferSetAttachment(buffer, kCVImageBufferAlphaChannelModeKey,
+                          kCVImageBufferAlphaChannelMode_StraightAlpha, .shouldPropagate)
+    let size = vImagePixelCount(side)
+    let status = frame.withUnsafeBytes { bytes -> vImage_Error in
+        var rgba = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes.baseAddress),
+                                 height: size, width: size, rowBytes: side * 4)
+        var bgra = vImage_Buffer(data: CVPixelBufferGetBaseAddress(buffer),
+                                 height: size, width: size, rowBytes: CVPixelBufferGetBytesPerRow(buffer))
+        return vImagePermuteChannels_ARGB8888(&rgba, &bgra, [2, 1, 0, 3], vImage_Flags(kvImageNoFlags))
+    }
+    guard status == kvImageNoError else { throw Failure("Frame conversion failed.") }
+    return buffer
+}
+
+// Pass AAC packets and their presentation times through unmodified.
+private struct Voice {
+    let reader: AVAssetReader
+    let source: AVAssetReaderTrackOutput
+    let input: AVAssetWriterInput
+
+    init(_ url: URL, duration: CMTime, writer: AVAssetWriter) async throws {
+        let asset = AVURLAsset(url: url, options: [
+            AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue,
+            AVURLAssetShouldSupportAliasDataReferencesKey: false
+        ])
+        guard let track = try await asset.loadTracks(withMediaType: .audio).first,
+              let format = try await track.load(.formatDescriptions).first,
+              CMFormatDescriptionGetMediaSubType(format) == kAudioFormatMPEG4AAC
+        else { throw Failure("Expected an AAC track in the voice file.") }
+        let range = try await track.load(.timeRange)
+        guard abs(range.start.seconds) < 1.0 / Double(fps),
+              abs(range.duration.seconds - duration.seconds) <= 1.0 / Double(fps)
+        else { throw Failure("Pad or trim the audio to \(duration.seconds) s before encoding.") }
+        reader = try AVAssetReader(asset: asset)
+        source = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: format)
+        guard reader.canAdd(source), writer.canAdd(input) else { throw Failure("Cannot pass through AAC.") }
+        reader.add(source)
+        writer.add(input)
+        guard reader.startReading() else { throw reader.error ?? Failure("Cannot read AAC.") }
+    }
+}
+
+private func requireRegularFile(_ url: URL, label: String) throws {
+    guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+          attrs[.type] as? FileAttributeType == .typeRegular else {
+        throw Failure("\(label) must be a readable regular file (symlinks are not allowed).")
+    }
+}
+
+private func encode(_ rgba: URL, to output: URL, voiceURL: URL?) async throws {
+    try requireRegularFile(rgba, label: "Input RGBA file")
+    if let voiceURL { try requireRegularFile(voiceURL, label: "Voice audio file") }
+    let file = try FileHandle(forReadingFrom: rgba)
+    defer { try? file.close() }
+    let bytes = try file.seekToEnd()
+    try file.seek(toOffset: 0)
+    let frames = Int64(bytes / UInt64(frameBytes))
+    guard (15...360).contains(frames), bytes % UInt64(frameBytes) == 0 else {
+        throw Failure("Input must contain 15–360 complete 640×640 RGBA frames (0.5–12 s at 30 fps).")
+    }
+    let duration = CMTime(value: frames, timescale: fps)
+    let writer = try AVAssetWriter(outputURL: output, fileType: .mov)
+    let settings: [String: Any] = [
+        AVVideoCodecKey: AVVideoCodecType.hevcWithAlpha, AVVideoWidthKey: side, AVVideoHeightKey: side,
+        AVVideoCompressionPropertiesKey: [
+            AVVideoAverageBitRateKey: 5_500_000, AVVideoExpectedSourceFrameRateKey: fps,
+            AVVideoMaxKeyFrameIntervalKey: fps, AVVideoAllowFrameReorderingKey: false,
+            kVTCompressionPropertyKey_TargetQualityForAlpha as String: 1.0,
+            kVTCompressionPropertyKey_AlphaChannelMode as String: kVTAlphaChannelMode_StraightAlpha
+        ] as [String: Any],
+        AVVideoColorPropertiesKey: [
+            AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+            AVVideoTransferFunctionKey: kCVImageBufferTransferFunction_sRGB,
+            AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2
+        ]
+    ]
+    guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
+        throw Failure("HEVC with alpha is unavailable.")
+    }
+    let video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
+        kCVPixelBufferWidthKey as String: side, kCVPixelBufferHeightKey as String: side,
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+    ])
+    guard writer.canAdd(video) else { throw Failure("Cannot add video track.") }
+    writer.add(video)
+    var voice: Voice?
+    if let voiceURL { voice = try await Voice(voiceURL, duration: duration, writer: writer) }
+    guard writer.startWriting() else { throw writer.error ?? Failure("Cannot start writing.") }
+    writer.startSession(atSourceTime: .zero)
+    guard let pool = adaptor.pixelBufferPool else { throw Failure("No video buffer pool.") }
+    // Feed both tracks so neither blocks while the writer interleaves them.
+    var index: Int64 = 0
+    var deadline = Date().addingTimeInterval(15)
+    while index < frames || voice != nil {
+        guard writer.status == .writing else { throw writer.error ?? Failure("Encoding stopped.") }
+        var advanced = false
+        if let audio = voice, audio.input.isReadyForMoreMediaData {
+            if let sample = audio.source.copyNextSampleBuffer() {
+                guard audio.input.append(sample) else { throw writer.error ?? Failure("Cannot append AAC.") }
+            } else {
+                guard audio.reader.status == .completed else { throw audio.reader.error ?? Failure("AAC read failed.") }
+                audio.input.markAsFinished()
+                voice = nil
+            }
+            advanced = true
+        }
+        if index < frames && video.isReadyForMoreMediaData {
+            try autoreleasepool {
+                guard let frame = try file.read(upToCount: frameBytes), frame.count == frameBytes else {
+                    throw Failure("Truncated RGBA stream.")
+                }
+                let time = CMTime(value: index, timescale: fps)
+                guard adaptor.append(try pixelBuffer(frame, in: pool), withPresentationTime: time) else {
+                    throw writer.error ?? Failure("Cannot encode frame \(index).")
+                }
+            }
+            index += 1
+            if index == frames { video.markAsFinished() }
+            advanced = true
+        }
+        if advanced { deadline = Date().addingTimeInterval(15) }
+        else if Date() > deadline { throw Failure("Encoder stalled.") }
+        else { try await Task.sleep(nanoseconds: 2_000_000) }
+    }
+    writer.endSession(atSourceTime: duration)
+    await writer.finishWriting()
+    guard writer.status == .completed else { throw writer.error ?? Failure("Failed to finish.") }
+    let result = AVURLAsset(url: output)
+    guard let track = try await result.loadTracks(withMediaType: .video).first,
+          try await track.load(.mediaCharacteristics).contains(.containsAlphaChannel),
+          abs(try await track.load(.timeRange).duration.seconds - duration.seconds) < 0.001
+    else { throw Failure("Missing alpha channel or incorrect video duration.") }
+    if voiceURL != nil {
+        guard let audio = try await result.loadTracks(withMediaType: .audio).first,
+              abs(try await audio.load(.timeRange).duration.seconds - duration.seconds) <= 1.0 / Double(fps)
+        else { throw Failure("Missing audio or mismatched audio duration.") }
+    }
+}
+
+do {
+    let args = CommandLine.arguments
+    guard (3...4).contains(args.count), args[2].lowercased().hasSuffix(".mov") else {
+        throw Failure("Usage: swift scripts/encode-pet-clip.swift frames.rgba output.mov [voice.m4a]")
+    }
+    let destination = URL(fileURLWithPath: args[2])
+    guard (try? FileManager.default.attributesOfItem(atPath: destination.path)) == nil else {
+        throw Failure("Output already exists. Choose a new .mov file.")
+    }
+    let temp = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).mov")
+    defer { try? FileManager.default.removeItem(at: temp) }
+    try await encode(URL(fileURLWithPath: args[1]), to: temp,
+                     voiceURL: args.count == 4 ? URL(fileURLWithPath: args[3]) : nil)
+    try FileManager.default.moveItem(at: temp, to: destination)
+    print("Verified \(destination.lastPathComponent) · HEVC with alpha\(args.count == 4 ? " + AAC" : "")")
+} catch {
+    let details = [error.localizedDescription, (error as NSError).localizedFailureReason].compactMap { $0 }
+    FileHandle.standardError.write(Data((details.joined(separator: " ") + "\n").utf8))
+    exit(1)
+}

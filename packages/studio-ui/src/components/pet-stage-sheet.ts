@@ -19,7 +19,7 @@ export function walkSheet(id: VectorCompanionId, image: HTMLImageElement) {
 export type WalkSheet = NonNullable<ReturnType<typeof walkSheet>>;
 
 // Match the desktop renderer's per-frame silhouette check. Sampling once at
-// decode costs at most 240 × 192 pixels, including all 80 cells.
+// decode checks a small 24 × 24 alpha thumbnail of every cell.
 const SIDE = 24;
 export function validCells(sheet: WalkSheet, pixels: Uint8ClampedArray) {
   const width = SIDE * sheet.cols;

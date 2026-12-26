@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,13 +31,41 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
     path.join(ROOT, 'tests/PetTarsWalkProbe.swift'), path.join(ROOT, 'tests/PetAtlasTurnProbe.swift'),
     path.join(ROOT, 'tests/PetWalkProbe.swift'), path.join(ROOT, 'tests/PetWalkClipProbe.swift'),
     path.join(ROOT, 'tests/PetHandProbe.swift'), path.join(ROOT, 'tests/PetPresentationProbe.swift'),
+    path.join(ROOT, 'tests/PetLocalClipProbe.swift'),
     path.join(ROOT, 'tests/PetStrideProbe.swift'), path.join(ROOT, 'tests/PetPointerProbe.swift'), '-o', bin,
   ], { cwd: src, timeout: 180_000 });
   fs.symlinkSync(path.join(ROOT, 'plugin/assets'), path.join(dir, 'assets'));
   const run = (mode) => execFileSync(bin, [mode], {
-    env: { ...process.env, AGY_OASIS_HOME: dir }, encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, AGY_OASIS_HOME: ['projection', 'transparent', 'invalid-portrait'].includes(mode) ? path.join(dir, 'projection') : dir },
+    encoding: 'utf8', timeout: 60_000,
   });
   assert.match(run('motion'), /Pet motion probe passed/);
+  if (gui && spawnSync('ffmpeg', ['-version']).status === 0) {
+    await t.test('local video stays private, requires manual playback and stops with the pet', () => {
+      // In-process QA only. Exercise both audio settings with a silent track.
+      execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=black:size=160x120:rate=10',
+        '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono', '-t', '6', '-c:v', 'mpeg4', '-c:a', 'aac',
+        path.join(dir, 'silent test.mp4')], { timeout: 10_000 });
+      assert.match(run('video'), /Pet local clip probe passed/);
+      const home = path.join(dir, 'projection');
+      fs.mkdirSync(path.join(home, 'pet-art/joi'), { recursive: true });
+      fs.mkdirSync(path.join(home, 'pet-local'));
+      fs.copyFileSync(path.join(ROOT, 'plugin/assets/pet/joi/coat.webp'), path.join(home, 'pet-art/joi/hologram.webp'));
+      execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=black:size=1080x1080:rate=10',
+        '-t', '2', '-c:v', 'mpeg4', path.join(home, 'pet-local/joi-projection.mp4')], { timeout: 10_000 });
+      assert.match(run('projection'), /Pet projection probe passed/);
+      // An opaque video renamed .mov must never cover the desktop with a square.
+      const pair = ['joi-idle.mov', 'joi-talk.mov'];
+      for (const name of pair) fs.copyFileSync(path.join(home, 'pet-local/joi-projection.mp4'), path.join(home, 'pet-local', name));
+      assert.match(run('invalid-portrait'), /Pet transparent portrait probe passed/);
+      const fixture = process.env.AGY_OASIS_PET_ALPHA_FIXTURE;
+      if (fixture) {
+        for (const name of pair) fs.copyFileSync(path.join(fixture, name), path.join(home, 'pet-local', name));
+        fs.copyFileSync(path.join(fixture, 'hologram.webp'), path.join(home, 'pet-art/joi/hologram.webp'));
+        assert.match(run('transparent'), /Pet transparent portrait probe passed/);
+      }
+    });
+  }
   for (const mode of ['bundled', 'override']) {
     await t.test(`AppKit mouse events with ${mode} art`, { skip: !gui }, () => {
       if (mode === 'override') fs.symlinkSync(path.join(dir, 'assets/pet'), path.join(dir, 'pet-art'));

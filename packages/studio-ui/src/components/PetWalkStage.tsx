@@ -3,7 +3,9 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { toZhTw } from '@agy-oasis/i18n/studio';
 import { ZOOM } from './pet-stage-approach.js';
 import { sheetPainter } from './pet-stage-sheet.js';
-import { fitStageWalk, patrolStage, stageHop, stepStageWalk, walkTo, type StageWalk } from './pet-stage-walk.js';
+import {
+  fitStageWalk, guideStageWalk, patrolStage, releaseStageWalk, stageHop, stepStageWalk, walkTo, type StageWalk,
+} from './pet-stage-walk.js';
 
 interface Props {
   walk: StageWalk;
@@ -11,7 +13,7 @@ interface Props {
   patrol: boolean;
   hint: string;
   locale: string;
-  onWalkDrag?: () => void;
+  onWalkDrag: () => boolean;
   children: ComponentChildren;
 }
 
@@ -19,16 +21,21 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
   const label = (zh: string, en: string) => locale === 'zh-TW' ? toZhTw(zh) : locale === 'zh-CN' ? zh : en;
   const { front, forward, sheet } = walk;
   const playable = enabled && walk.canWalk;
-  const instruction = sheet && forward
-    ? label('拖动角色、点地面或按空格播放步行，Esc 键站定', 'Drag the character, click the ground or press Space to walk. Escape stops.')
-    : front
-    ? label('点地面或按空格走近你，Esc 键站定并回到原位', 'Click the ground or press Space to step closer. Escape returns to the original distance.')
-    : label('点地面或按左右键移动，Home 键回中，Esc 键停下', 'Click the ground or use the arrow keys to walk. Home returns to center. Escape stops.');
+  const instruction = forward
+    ? label('拖动角色、点地面或按空格走近你，Esc 键站定', 'Drag the character, click the ground or press Space to step closer. Escape stops.')
+    : label('拖动角色、点地面或按左右键移动，Home 键回中，Esc 键停下', 'Drag the character, click the ground or use the arrow keys to walk. Home returns to center. Escape stops.');
   const ref = useRef<HTMLDivElement>(null);
   const frames = useRef<HTMLCanvasElement>(null);
-  const press = useRef<PointerEvent | null>(null);
+  const press = useRef<{ id: number; x: number; offset: number; lastX: number; lastY: number } | null>(null);
   const windowRelease = useRef<(() => void) | null>(null);
-  const controls = useRef<{ go: (x: number) => void; patrol: () => void } | null>(null);
+  const controls = useRef<{
+    go: (x: number) => void; patrol: () => void; sync: () => void; reduced: () => boolean;
+  } | null>(null);
+  const clearPress = () => {
+    windowRelease.current?.();
+    windowRelease.current = null;
+    press.current = null;
+  };
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !playable || typeof requestAnimationFrame === 'undefined') return;
@@ -46,7 +53,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       if (front) {
         const zoom = front.depth * ZOOM;
         el.style.setProperty('--walk-scale', (1 + zoom).toFixed(5));
-        el.style.setProperty('--walk-drop', (zoom * walk.size * 0.45).toFixed(2) + 'px');
+        el.style.setProperty('--walk-drop', (zoom * (walk.size / 2 - 6 - walk.floorInset)).toFixed(2) + 'px');
       } else {
         el.style.setProperty('--walk-x', walk.offset.toFixed(2) + 'px');
         el.style.setProperty('--walk-goal', walk.goal.toFixed(2) + 'px');
@@ -57,6 +64,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       if (el.dataset.walking !== walking) {
         if (drawSheet && el.dataset.walking === '1') walk.wake?.();
         el.dataset.walking = walking;
+        walk.onMoving?.(walk.moving);
       }
       if (el.dataset.facing !== facing) el.dataset.facing = facing;
     };
@@ -68,7 +76,11 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     };
     const sync = () => {
       if (disposed) return;
-      if (media?.matches && (front?.active ?? walk.moving)) walkTo(walk, walk.goal, true);
+      if (media?.matches || document.hidden || !visible) {
+        clearPress();
+        if (media?.matches && (front?.active || walk.moving || walk.dragging)) walkTo(walk, walk.offset, true);
+        else releaseStageWalk(walk);
+      }
       if (visible && !document.hidden && (front?.active ?? walk.moving)) {
         if (!frame) frame = requestAnimationFrame(step);
       } else {
@@ -80,6 +92,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     controls.current = {
       go: x => { walkTo(walk, x, media?.matches); sync(); },
       patrol: () => { if (!media?.matches) { patrolStage(walk); sync(); } },
+      sync, reduced: () => !!media?.matches,
     };
     const resize = () => { if (!disposed) { fitStageWalk(walk, el.clientWidth); sync(); } };
     const dimensions = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
@@ -96,9 +109,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       disposed = true;
       dimensions?.disconnect();
       viewport?.disconnect();
-      windowRelease.current?.();
-      windowRelease.current = null;
-      press.current = null;
+      clearPress();
       delete el.dataset.walking;
       delete el.dataset.facing;
       controls.current = null;
@@ -106,6 +117,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       document.removeEventListener('visibilitychange', sync);
       if (frame) cancelAnimationFrame(frame);
       walkTo(walk, 0, true);
+      walk.onMoving?.(false);
       for (const key of ['x', 'goal', 'scale', 'drop', 'lift']) el.style.removeProperty('--walk-' + key);
     };
   }, [playable, walk]);
@@ -131,53 +143,60 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     event.preventDefault();
     event.stopPropagation();
     if (forward && event.repeat) return;
+    clearPress();
+    releaseStageWalk(walk);
     controls.current?.go(goal);
   };
   const onClick = (event: MouseEvent) => {
     const bounds = ref.current?.getBoundingClientRect();
     if (bounds) controls.current?.go(forward ? 1 : event.detail === 0 ? 0 : event.clientX - bounds.left - bounds.width / 2);
   };
-  const onRelease = (event: PointerEvent) => {
-    if (event.pointerId !== press.current?.pointerId) return;
-    windowRelease.current?.();
-    windowRelease.current = null;
-    press.current = null;
-    if (!walk.dragging) return;
-    walk.dragging = false;
-    if (!forward) controls.current?.go(walk.offset);
+  const onRelease = (event?: PointerEvent) => {
+    if (!press.current || (event && event.pointerId !== press.current.id)) return;
+    clearPress();
+    if (walk.dragging) {
+      releaseStageWalk(walk);
+      controls.current?.sync();
+    } else if (walk.moving && event?.type === 'pointerup') {
+      controls.current?.go(walk.offset + walk.velocity * 0.05);
+    }
   };
   const onPress = (event: PointerEvent) => {
+    if (!playable || !controls.current || controls.current.reduced()) return;
     if (event.button !== 0 || event.isPrimary === false || !(event.target as Element).closest('.oasis-pet-specimen')) return;
-    if (walk.moving) controls.current?.go(walk.offset + walk.velocity * 0.05);
-    if (sheet && playable) {
-      windowRelease.current?.();
-      press.current = event;
-      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-        const up = (ev: PointerEvent) => onRelease(ev);
-        window.addEventListener('pointerup', up);
-        window.addEventListener('pointercancel', up);
-        windowRelease.current = () => {
-          window.removeEventListener('pointerup', up);
-          window.removeEventListener('pointercancel', up);
-        };
-      }
+    onRelease();
+    const { pointerId: id, clientX: x, clientY: y } = event;
+    press.current = { id, x, offset: walk.offset, lastX: x, lastY: y };
+    if (typeof window.addEventListener === 'function') {
+      const blur = () => onRelease();
+      window.addEventListener('pointerup', onRelease);
+      window.addEventListener('pointercancel', onRelease);
+      window.addEventListener('blur', blur);
+      windowRelease.current = () => {
+        window.removeEventListener('pointerup', onRelease);
+        window.removeEventListener('pointercancel', onRelease);
+        window.removeEventListener('blur', blur);
+      };
     }
   };
   const onMove = (event: PointerEvent) => {
     const start = press.current;
-    if (!start || event.pointerId !== start.pointerId) return;
-    if (walk.dragging && typeof event.buttons === 'number' && (event.buttons & 1) === 0) { onRelease(event); return; }
-    const dx = event.clientX - start.clientX;
-    if (!walk.dragging && Math.hypot(dx, event.clientY - start.clientY) < 6) return;
-    const bounds = ref.current?.getBoundingClientRect();
-    if (!bounds || (forward && walk.dragging)) return;
-    if (!walk.dragging) { walk.dragging = true; onWalkDrag?.(); }
-    controls.current?.go(forward ? 1 : event.clientX - bounds.left - bounds.width / 2);
+    if (!start || event.pointerId !== start.id || !controls.current) return;
+    if (typeof event.buttons === 'number' && (event.buttons & 1) === 0) { onRelease(event); return; }
+    const dx = event.clientX - start.lastX, dy = event.clientY - start.lastY;
+    if (Math.hypot(dx, dy) < (walk.dragging ? 0.5 : 6)) return;
+    if (!walk.dragging && !onWalkDrag()) { clearPress(); return; }
+    start.lastX = event.clientX;
+    start.lastY = event.clientY;
+    // Preserve the grabbed point, even when the user takes hold of a claw.
+    guideStageWalk(walk, start.offset + event.clientX - start.x);
+    controls.current.sync();
   };
   return <>
     <div ref={ref} class="oasis-pet-runway" data-enabled={enabled ? '1' : '0'} data-front={forward ? '1' : '0'}
       data-sheet={playable && sheet ? walk.id : undefined}
-      style={{ '--walk-width': walk.radius * 2 + 'px' }} onKeyDown={onKeyDown}
+      style={{ '--walk-width': walk.radius * 2 + 'px', '--walk-inset': walk.floorInset + 'px', '--walk-center': walk.footCenter + 'px' }}
+      onKeyDown={onKeyDown}
       onPointerDown={onPress} onPointerMove={onMove} onPointerUp={onRelease} onPointerCancel={onRelease}
       onLostPointerCapture={onRelease}>
       {playable && <button type="button" class="oasis-pet-ground" aria-label={instruction}
@@ -193,8 +212,8 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     <span class="oasis-pet-gesture-hint">
       {hint}
       {playable && <span class="oasis-pet-walk-tip" title={instruction}>
-        {forward ? <><kbd>{label('空格', 'Space')}</kbd>{sheet ? label('或拖动角色步行', 'or drag to walk') : label('或点地面靠近', 'or click the ground to step closer')}</>
-          : <><kbd>←</kbd><kbd>→</kbd>{label('或拖动角色步行', 'or drag to walk')}</>}
+        {forward ? <kbd>{label('空格', 'Space')}</kbd> : <><kbd>←</kbd><kbd>→</kbd></>}
+        {label('或拖动角色步行', 'or drag to walk')}
       </span>}
     </span>
   </>;

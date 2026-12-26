@@ -222,7 +222,7 @@ export function isCustomDesktopPetCharacter(id: string): id is CustomDesktopPetC
 }
 
 export const DESKTOP_PET_STYLES = [
-  'auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch',
+  'auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch', 'hologram',
   'royal', 'knight', 'holiday', 'duo',
   'sailor', 'hoodie', 'r1', 'plush', 'chibi',
   'basalt', 'xenonite', 'eva',
@@ -244,7 +244,7 @@ export const DESKTOP_PET_STYLES_BY_CHARACTER: Readonly<Record<BuiltinDesktopPetC
   golden: ['auto', 'royal', 'knight', 'holiday', 'duo'],
   whale: ['auto', 'sailor', 'hoodie', 'r1', 'plush', 'chibi'],
   rocky: ['auto', 'basalt', 'xenonite', 'eva'],
-  joi: ['auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch'],
+  joi: ['auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch', 'hologram'],
   tars: ['auto', 'tars', 'case', 'endurance'],
 };
 

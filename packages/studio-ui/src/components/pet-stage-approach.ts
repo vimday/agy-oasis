@@ -37,7 +37,7 @@ export function backToRest(a: Approach, reduced: boolean) {
   }
   if (a.stepping) {
     // Finish the current footfall. Do not reverse a heel in the air.
-    a.count = Math.min(a.count, Math.max(0, Math.ceil((a.elapsed - LEAD) / a.stepTime)));
+    landApproach(a, 0);
     a.returning = true;
   } else {
     a.active = a.returning = true;
@@ -46,11 +46,16 @@ export function backToRest(a: Approach, reduced: boolean) {
   }
 }
 
+export function landApproach(a: Approach, minimum = 1) {
+  a.count = Math.min(a.count, Math.max(minimum, Math.ceil((a.elapsed - LEAD) / a.stepTime)));
+}
+
 // Keep the body centered. The camera closes in once per footfall, with
 // a gentle pause during weight transfer. A planted sole cancels the small
 // vertical displacement caused by the changing camera distance.
-export function stepApproach(a: Approach, elapsed: number) {
+export function stepApproach(a: Approach, elapsed: number, guided = false) {
   if (!a.active) return;
+  const canExtend = a.elapsed <= LEAD + a.count * a.stepTime;
   a.elapsed += Math.min(0.065, Math.max(0, elapsed));
   if (!a.stepping) {
     const t = (a.elapsed - (a.returning ? 0 : HOLD)) / RETURN;
@@ -58,13 +63,17 @@ export function stepApproach(a: Approach, elapsed: number) {
     if (t >= 1) a.active = false;
     return;
   }
-  const steps = Math.min(a.count, Math.max(0, (a.elapsed - LEAD) / a.stepTime));
+  // One continuous clock drives both legs. Let new footfalls use the full
+  // cadence at the closest plane without zooming in again on every lap.
+  const beat = Math.max(0, (a.elapsed - LEAD) / a.stepTime);
+  if (guided && !a.returning && canExtend && beat >= a.count) a.count++;
+  const steps = Math.min(a.count, beat);
   const index = Math.min(Math.max(0, a.count - 1), Math.floor(steps));
   const t = steps - index;
   const total = a.origin > 0.62 ? 2 : 3;
   const progress = 0.38 * t + 0.62 * ease(t);
   const delta = (a.target - a.origin) / total;
-  a.depth = a.origin + delta * (index + progress);
+  a.depth = a.origin + delta * Math.min(total, index + progress);
   const end = clamp((a.elapsed - LEAD - a.count * a.stepTime) / SETTLE);
   const lead = ease(a.elapsed / LEAD);
   const falloff = 1 - ease(end);
@@ -74,8 +83,8 @@ export function stepApproach(a: Approach, elapsed: number) {
   a.load = (0.91 * Math.sin(a.phase) + 0.24 * Math.cos(a.phase)) * a.weight;
   a.landing = Math.sin(Math.PI * end) * (1 - end);
   const pixelDrop = 288 * ZOOM * delta / (1 + ZOOM * a.depth) * falloff;
-  const support = -progress * pixelDrop;
-  const lifted = (index ? -(1 - ease(t)) : 0) * pixelDrop;
+  const support = index < total ? -progress * pixelDrop : 0;
+  const lifted = index > 0 && index <= total ? -(1 - ease(t)) * pixelDrop : 0;
   a.contactL = index % 2 ? support : lifted;
   a.contactR = index % 2 ? lifted : support;
   if (end >= 1) {

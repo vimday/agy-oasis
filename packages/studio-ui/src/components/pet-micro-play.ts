@@ -177,7 +177,9 @@ export function usePetMicroPlay(opts: {
   }, [canChime, character, isZh, locale, recordPokeXp, setQuipText, spawnBurst, specimenRef, volume]);
 
   const onPointerMoveHold = useCallback((e: PointerEvent) => {
-    if (!pointerDownRef.current) return;
+    // Once a long press has been recognised, sliding is a rub. Keep the
+    // portrait grounded and don't send the same stroke to the shake detector.
+    if (!pointerDownRef.current || squeezingRef.current || e.isPrimary === false) return;
     const totalDx = e.clientX - dragStartXRef.current;
     if (Math.hypot(totalDx, e.clientY - dragStartYRef.current) >= 6) {
       dragMovedRef.current = true;
@@ -287,19 +289,20 @@ export function usePetMicroPlay(opts: {
     };
   }, [specimenRef]);
 
-  const isPointerDown = useCallback(() => pointerDownRef.current, []);
+  const awaitingHold = useCallback(() => pointerDownRef.current && !squeezingRef.current, []);
 
-  const cancelHold = useCallback((suppressClick = false) => {
+  const claimWalk = useCallback(() => {
+    if (!pointerDownRef.current || squeezingRef.current) return false;
     pointerDownRef.current = false;
-    squeezingRef.current = false;
     dragMovedRef.current = false;
-    if (suppressClick) suppressClickRef.current = true;
+    suppressClickRef.current = true;
     clearTimer(pressTimerRef);
     if (specimenRef.current) {
       specimenRef.current.style.setProperty('--pet-drag-x', '0px');
       specimenRef.current.style.setProperty('--pet-drag-rot', '0deg');
     }
-    setMicroReaction((prev) => (prev === 'press' || prev === 'squeeze' ? 'none' : prev));
+    setMicroReaction((prev) => (prev === 'press' ? 'none' : prev));
+    return true;
   }, [specimenRef]);
 
   return {
@@ -309,8 +312,8 @@ export function usePetMicroPlay(opts: {
     side: hitSide.current,
     hitHigh: hitHigh.current,
     dizzyActive,
-    isPointerDown,
-    cancelHold,
+    awaitingHold,
+    claimWalk,
     onPointerEnter,
     onPointerDown,
     onPointerMoveHold,

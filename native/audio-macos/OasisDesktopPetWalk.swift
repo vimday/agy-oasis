@@ -1,6 +1,75 @@
 import Foundation
 import simd
 
+extension PetWalkClip {
+    // Repeat only matching contacts. The frames outside this range include
+    // the first weight transfer and the return to the painted idle stance.
+    func dragLoop(_ character: String) -> Range<Int> {
+        switch (character, frameCount) {
+        case ("pup", 48): return 17..<37
+        case ("rocky", 72): return 33..<55
+        case ("joi", 117): return 46..<79
+        default: return 0..<frameCount
+        }
+    }
+}
+
+// AppKit owns the origin while relocating the panel. Sample its actual
+// displacement (including screen bounds), then let the display clock play the
+// steps. One coalesced mouse event must never skip a whole stride.
+struct PetDragWalk {
+    private var anchor: CGPoint
+    private var extremeX: CGFloat
+    private var pendingDistance = 0.0
+    private var movedAt = -Double.infinity
+    private var startedAt: Double?
+    private let wakeEnd: Double
+    private(set) var facing = 1.0
+    var active: Bool { startedAt != nil }
+
+    init(origin: CGPoint, wakeEnd: Double) {
+        anchor = origin
+        extremeX = origin.x
+        self.wakeEnd = wakeEnd
+    }
+
+    mutating func sample(origin: CGPoint, now: Double) {
+        let distance = hypot(origin.x - anchor.x, origin.y - anchor.y)
+        guard now >= wakeEnd else {
+            anchor = origin
+            extremeX = origin.x
+            return
+        }
+        guard distance >= (active ? 1.5 : 6) else { return }
+        if !active {
+            startedAt = now
+            facing = origin.x < anchor.x ? -1 : 1
+            extremeX = origin.x
+        } else if (origin.x - extremeX) * facing < -8 {
+            // Turning needs deliberate travel. A shaky pointer or a vertical
+            // drag should not keep reflecting a lateral sprite.
+            facing = -facing
+            extremeX = origin.x
+        }
+        if (origin.x - extremeX) * facing > 0 { extremeX = origin.x }
+        pendingDistance += distance
+        anchor = origin
+        movedAt = now
+    }
+
+    mutating func tick(now: Double, held: Bool, gait: inout PetGaitClock, character: String, pose: String) -> Double {
+        guard let start = startedAt else { return 0 }
+        let moving = held && now - movedAt < 0.14
+        let elapsed = max(0, now - start)
+        let delta = pendingDistance * facing
+        pendingDistance = 0
+        if gait.followDrag(elapsed: elapsed, moving: moving, character: character, pose: pose) {
+            startedAt = nil
+        }
+        return delta
+    }
+}
+
 // One phase cycle is two steps. Measure the route in sprite widths so changing
 // the panel padding, optical scale or refresh rate does not change foot travel.
 struct PetGaitClock {
@@ -14,7 +83,8 @@ struct PetGaitClock {
     // replacement cannot splice a different character into the current take.
     private(set) var clip: PetWalkClip?
     private var clipTime = 0.0
-    private var playedUntil = 0.0
+    private var dragTime: Double?
+    private var nextContact = 0.0
     var repeatWhileGuided = false
 
     static func available(_ character: String) -> Bool {
@@ -25,13 +95,26 @@ struct PetGaitClock {
         }
     }
 
+    mutating func startDrag(_ character: String, pose: String) -> Bool {
+        // An imported atlas may only have a pickup row. Never substitute
+        // a happy pose or a different character for a missing walk.
+        if PetAtlasCache.isCustomCharacter(character) {
+            guard let states = PetAtlasCache.bundle(for: character)?.manifest.states else { return false }
+            return states["walk"] != nil || (states["walkleft"] != nil && states["walkright"] != nil)
+        }
+        if character == "whale" || character == "tars" {
+            guard PetArtCache.isBundled(character, pose: pose) else { return false }
+        }
+        return start(character)
+    }
+
     mutating func start(_ character: String) -> Bool {
         guard Self.available(character) else { return false }
         repeatWhileGuided = false
         clip = PetWalkClip.load(character)
+        dragTime = nil
         if clip != nil {
             clipTime = 0
-            playedUntil = 0
             cycles = 0
             ramp = 0
             direction = Self.facesViewer(character) ? 0 : 1
@@ -78,10 +161,11 @@ struct PetGaitClock {
             stepDuration = Self.stepTime(character, pose: pose)
         }
         let elapsed = max(0, now - start)
+        if repeatWhileGuided || dragTime != nil {
+            return followDrag(elapsed: elapsed, moving: repeatWhileGuided, character: character, pose: pose)
+        }
         if let clip {
-            // Finish the current cycle on release, even after a missed tick.
-            if repeatWhileGuided { playedUntil = floor(elapsed / clip.duration) * clip.duration }
-            clipTime = elapsed - playedUntil
+            clipTime = elapsed
             // The camera motion is already in a runway take. The drawn
             // pup has two contacts on one plane, so add a small depth cue.
             if character == "pup" && clip.frameCount == 12 {
@@ -108,6 +192,61 @@ struct PetGaitClock {
     }
 
     private var stepDuration = 0.0
+
+    // A drag is independent of stroll/roam and never writes back a target
+    // position. Release finishes the current take. A paused, still-held
+    // pointer can resume without rewinding a take already settling.
+    fileprivate mutating func followDrag(elapsed: Double, moving: Bool, character: String, pose: String) -> Bool {
+        let previous = dragTime ?? 0
+        let dt = max(0, elapsed - previous)
+        let first = dragTime == nil
+        dragTime = elapsed
+        if let clip {
+            let loop = clip.dragLoop(character)
+            let start = Double(loop.lowerBound) / clip.fps
+            let end = Double(loop.upperBound) / clip.fps
+            let period = Double(loop.count) / clip.fps
+            let t = first ? elapsed : clipTime + dt
+            if moving && clipTime < end && t >= end {
+                clipTime = start + (t - end).truncatingRemainder(dividingBy: period)
+            } else if moving && t >= clip.duration {
+                // The pointer resumed during the outro. Finish it before
+                // starting another take instead of cutting back mid-pose.
+                clipTime = t.truncatingRemainder(dividingBy: clip.duration)
+            } else if !moving && character == "joi" && clipTime < start && t >= start {
+                // The long runway take has matching contacts at 46 and 79.
+                // A short drag can land on the latter and settle immediately.
+                clipTime = t + period
+            } else {
+                clipTime = t
+            }
+            cycles = clipTime / clip.duration
+            if clipTime < clip.duration { return false }
+            clipTime = 0
+            cycles = 0
+            dragTime = nil
+            return true
+        }
+        // Imported pets drive their own walk row by panel distance.
+        guard Self.facesViewer(character) else { return !moving }
+        let step = Self.stepTime(character, pose: pose)
+        direction = 0
+        // A brief pause can end while the planted foot is still settling.
+        // Resume from that exact contact and blend strength without a jump.
+        if first { nextContact = step; cycles = 0; ramp = 0 }
+        let travel = moving ? dt : min(dt, max(0, nextContact - previous))
+        cycles = (cycles + travel / (2 * step)).truncatingRemainder(dividingBy: 1)
+        if moving {
+            let beat = cycles * 2
+            nextContact = elapsed + (floor(beat) + 1 - beat) * step
+        }
+        ramp = max(0, min(1, ramp + travel / 0.14) - (dt - travel) / 0.18)
+        if elapsed < nextContact + 0.18 { return false }
+        dragTime = nil
+        cycles = 0
+        ramp = 0
+        return true
+    }
 
     static func stride(_ character: String) -> Double {
         switch character {
@@ -193,11 +332,13 @@ struct PetWalkPose {
         let leading = index != 1
         let swing = ease(0.08, 0.55, t) * (1 - ease(0.55, 0.94, t))
         let knee = ease(0.01, 0.44, t) * (1 - ease(0.44, 0.88, t))
-        let toe = ease(0.13, 0.82, step) - ease(2.13, 2.86, step)
+        // Return the swinging shoe to its own lane before planting. This
+        // keeps the support foot fixed through the seam of a repeated stride.
+        let toe = leading ? swing : 0
         feet = .init(5 * toe, leading ? swing : 0, leading ? 0 : -3 * knee, leading ? 0 : swing)
         let load = sin((step + 0.13) * .pi)
         let roll = 0.5 * (1 - cos(t * 2 * .pi))
-        let sweep = -cos((step - 0.04) * .pi) * ease(0, 0.42, step) * (1 - ease(2.36, 3, step))
+        let sweep = -cos((step - 0.04) * .pi)
         body = .init(load, roll, sweep, amount)
         detail = .init(leading ? knee : 0, leading ? 0 : knee, sin((step - 0.09) * .pi), 0)
         feet *= amount

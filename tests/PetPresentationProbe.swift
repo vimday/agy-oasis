@@ -1,7 +1,91 @@
-import Foundation
+import AppKit
 
 enum PetPresentationProbe {
+    static func verifyJoiMenu() {
+        let owner = OasisDesktopPetPanel.shared
+        let initial = owner.state
+        defer {
+            owner.state = owner.syncLockedState({ $0 = initial }, fields: ["character", "style"], guardLocal: false)
+        }
+        precondition(owner.buildContextMenu().item(withTitle: "Joi Local Video") == nil)
+        owner.state = owner.syncLockedState({ $0.character = "joi" }, fields: ["character"])
+        let menu = owner.buildContextMenu()
+        let outfits = menu.item(withTitle: "Joi Outfit")!.submenu!
+        let index = outfits.indexOfItem(withTitle: "Hologram")
+        precondition(index >= 0)
+        outfits.performActionForItem(at: index)
+        precondition(owner.state.style == "hologram")
+        let clips = menu.item(withTitle: "Joi Local Video")!.submenu!
+        precondition(clips.item(withTitle: "Choose Video…")?.target === owner)
+        precondition(clips.item(withTitle: "Play")?.isEnabled == owner.hasJoiClip)
+        precondition(clips.item(withTitle: "Play Muted")?.isEnabled == owner.hasJoiClip)
+        precondition(clips.item(withTitle: "Stop")?.isEnabled == false)
+        precondition((clips.item(withTitle: "Unlink Video") != nil) == owner.hasCustomJoiClip)
+        owner.state.locale = "zh-TW"
+        let localized = owner.buildContextMenu()
+        precondition(localized.item(withTitle: "Joi 本機影片")?.submenu?.item(withTitle: "選擇影片…") != nil)
+        precondition(localized.item(withTitle: "Joi 穿搭造型")?.submenu?.item(withTitle: "全息投影")?.state == .on)
+    }
+
+    private static func automaticPortrait() {
+        var clock = PetAutoPortraitClock()
+        func show(_ mood: String, _ time: Double, ready: Bool = true, enabled: Bool = true,
+                  occupied: Bool = false, speaking: Bool = false) -> Bool {
+            clock.update(mood, at: time, enabled: enabled, ready: ready, occupied: occupied, speaking: speaking)
+            return clock.showing
+        }
+        precondition(!show("waiting", 0) && clock.deadline == 2.5)
+        precondition(!show("waiting", 2.49))
+        precondition(!show("working", 2.499) && clock.deadline == nil)
+        // Only a fresh contiguous 2.5 s request can enter, even if the
+        // existing on-screen outfit has not caught up to the raw status.
+        precondition(!show("waiting", 3) && !show("waiting", 5.49))
+        precondition(!show("waiting", 5.5, occupied: true) && clock.deadline == nil)
+        precondition(show("waiting", 6) && clock.deadline == nil)
+        precondition(show("reading", 8) && clock.deadline == 8.75)
+        precondition(show("waiting", 8.6) && clock.deadline == nil)
+        precondition(show("working", 23) && show("reading", 23.4))
+        precondition(show("reading", 23.75, speaking: true) && clock.deadline == nil)
+        precondition(!show("reading", 24))
+        precondition(!show("idle", 35) && clock.deadline == 80)
+        precondition(!show("idle", 79.99))
+        precondition(show("idle", 80) && clock.deadline == 92)
+        precondition(show("idle", 91.99))
+        precondition(show("idle", 92, occupied: true))
+        precondition(!show("idle", 92.8) && clock.deadline == nil)
+        precondition(!show("idle", 900) && clock.deadline == nil)
+        precondition(!show("working", 910))
+        precondition(!show("idle", 920) && show("idle", 965))
+        precondition(show("waiting", 966) && show("waiting", 990))
+        precondition(!show("error", 991, speaking: true))
+        precondition(!show("waiting", 992) && show("waiting", 995))
+        precondition(!show("sleep", 996, speaking: true))
+        precondition(!show("waiting", 998, ready: false) && !show("waiting", 1020, ready: false))
+        precondition(!show("waiting", 1030, enabled: false) && clock.deadline == nil)
+        precondition(!show("waiting", 1050) && clock.deadline == 1052.5)
+        precondition(show("waiting", 1052.5) && !show("waiting", 1053, enabled: false))
+        precondition(!show("waiting", 1060, ready: false) && show("waiting", 1062.5))
+        precondition(!show("waiting", 1063, ready: false))
+    }
+
     static func run() {
+        automaticPortrait()
+        let joi = DesktopPetState.parse(["character": "joi", "style": "hologram"])
+        precondition(joi.style == "hologram")
+        let audible = DesktopPetState.parse(["clipVolume": 0.38], fallback: joi)
+        precondition(audible.clipVolume == 0.38)
+        precondition(DesktopPetState.parse([:], fallback: audible).clipVolume == 0)
+        precondition(DesktopPetState.parse(["clipVolume": true], fallback: audible).clipVolume == 0)
+        precondition(DesktopPetState.parse(["clipVolume": Double.nan], fallback: audible).clipVolume == 0)
+        precondition(DesktopPetState.parse(["clipVolume": 4.0]).clipVolume == 1)
+        precondition(DesktopPetState.parse(["clipVolume": -1.0]).clipVolume == 0)
+        for mood in ["idle", "working", "reading", "waiting", "happy", "sleep", "error"] {
+            let pose = DesktopPetState.resolvePoseKey(character: joi.character, mood: mood, style: joi.style, altFrame: false)
+            precondition(pose == (mood == "error" ? "error" : "coat"))
+        }
+        precondition(DesktopPetState.parse(["character": "golden"], fallback: joi).style == "auto")
+        precondition(DesktopPetState.parse(["character": "whale", "style": "hologram"]).style == "auto")
+
         var scene = PetSceneClock()
         scene.update("idle", at: 0)
         scene.update("working", at: 0.1)
@@ -63,8 +147,27 @@ enum PetPresentationProbe {
             presentation.startWake(20, reduced: true)
             precondition(presentation.wake == nil && !presentation.waking(20))
         }
+        for (actor, pose) in [("pup","idle"), ("golden","idle"), ("whale","idle"), ("whale","chibi"),
+                              ("rocky","idle"), ("tars","idle")] {
+            let greeting = PetWalkClip.greeting(actor, pose: pose)!
+            precondition(greeting.frameCount == 72 && greeting.duration == 3 && greeting.stride == nil)
+            var performance = PetPresentation()
+            performance.greeting = (greeting, pose, 1)
+            for n in 0..<72 {
+                let frame = performance.greetingFrame(1 + (Double(n) + 0.25) / 24, pose: pose, allowed: true)!
+                precondition(frame.isGreeting && frame.isRecorded && frame.frameBlend == 0)
+                precondition(frame.pixelCropRect.origin == CGPoint(x: n % 9 * 256, y: n / 9 * 256))
+            }
+            precondition(performance.greetingFrame(4, pose: pose, allowed: true) == nil)
+            performance.greeting = (greeting, pose, 6)
+            precondition(performance.greetingFrame(6.4, pose: pose, allowed: false) == nil)
+            precondition(performance.greetingFrame(6.6, pose: pose, allowed: true) == nil)
+            performance.greeting = (greeting, pose, 7)
+            precondition(performance.greetingFrame(8, pose: "working", allowed: true) == nil)
+            precondition(PetWalkClip.greeting(actor, pose: "working") == nil)
+        }
         precondition(PetMetalRenderer.verifyShaderLibraryCompiles(), "Metal 3.0 shader library failed to compile")
-        for (id, frames) in [("rocky", 72), ("joi", 80), ("pup", 48)] {
+        for (id, frames) in [("rocky", 72), ("joi", 117), ("pup", 48)] {
             let clip = PetWalkClip.load(id)!
             let frame = clip.slice(progress: 0, flip: false)
             precondition(clip.fps == 24 && clip.frameCount == frames && frame.isRecorded)

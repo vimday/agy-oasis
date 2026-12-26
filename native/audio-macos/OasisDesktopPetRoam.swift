@@ -305,7 +305,7 @@ extension OasisDesktopPetPanel {
         guard autoRoamWorkItem == nil else { return }
         guard state.effectiveVisible, !screenAsleep,
               panel?.isVisible == true, panel?.occlusionState.contains(.visible) == true,
-              state.autonomousRoam, !state.zenMode, PetGaitClock.available(state.character),
+              state.autonomousRoam, !state.zenMode, canWalkCurrentLook,
               state.mood == "idle", !isAutoSleeping, !isEdgeTucked, !isHovered, !isDraggingPanel else {
             return
         }
@@ -328,7 +328,7 @@ extension OasisDesktopPetPanel {
         let now = CFAbsoluteTimeGetCurrent()
         autoRoamNextFireAt = now + Double.random(in: 35.0...65.0)
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
-              state.autonomousRoam, !state.zenMode, PetGaitClock.available(state.character),
+              state.autonomousRoam, !state.zenMode, canWalkCurrentLook,
               state.mood == "idle", !isAutoSleeping, !isEdgeTucked, !isHovered, !isDraggingPanel,
               !physicsState.isActive(now: now), !trickState.isActive(now: now),
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
@@ -12,7 +12,7 @@ const html = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--st
 });
 // Keep the original ceiling for the UI and portraits. Budget embedded
 // motion separately and verify the offline demo carries exactly one copy.
-test('the offline demo includes the full motion library within its own budget', () => {
+test('the portable offline demo includes walks and wake sequences within its original budget', () => {
   let clips = 0;
   for (const key of ['pup/walk', 'rocky/walk', 'joi/walk', 'pup/wake', 'golden/wake']) {
     const bytes = readFileSync(join(ROOT, 'plugin/assets/pet', key + '.webp'));
@@ -25,6 +25,24 @@ test('the offline demo includes the full motion library within its own budget', 
   assert.ok(total - clips <= 5.5 * 1024 * 1024, 'UI and portrait budget exceeded');
   assert.ok(clips <= 3.75 * 1024 * 1024, 'embedded movement budget exceeded');
   assert.ok(total < 8 * 1024 * 1024, 'offline demo must fit the 8 MiB preview transport');
+});
+
+test('the local full-motion preview embeds each optional greeting once, independent of the portable preview', () => {
+  const full = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--full-motion', '--stdout'], {
+    cwd: ROOT, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024,
+  });
+  assert.ok(full.includes("connect-src 'none'"));
+  assert.ok(!html.includes('"greet":"data:') && !html.includes('"greet_chibi":"data:'));
+  for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+    for (const name of ['greet', 'greet_chibi']) {
+      const path = join(ROOT, 'plugin/assets/pet', id, name + '.webp');
+      if (!existsSync(path)) continue;
+      const uri = 'data:image/webp;base64,' + readFileSync(path).toString('base64');
+      assert.ok(!html.includes(uri), id + '/' + name + ' must stay outside the portable preview');
+      assert.ok(full.includes('"' + name + '":"' + uri + '"'), id + '/' + name);
+      assert.equal(full.indexOf(uri), full.lastIndexOf(uri), id + '/' + name + ' must appear once');
+    }
+  }
 });
 
 function demo(t, language) {

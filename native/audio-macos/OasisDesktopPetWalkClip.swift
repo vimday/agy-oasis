@@ -11,6 +11,11 @@ struct PetWalkClip {
         let fps: Double
 
         init?(_ character: String, action: String, width: Int, height: Int) {
+            if action == "greet" || action == "greet_chibi" {
+                guard width == 2304, height == 2048 else { return nil }
+                columns = 9; rows = 8; fps = 24
+                return
+            }
             if action == "wake" {
                 guard character == "pup" || character == "golden", width == 1920, height == 1920 else { return nil }
                 columns = 6; rows = 6; fps = 15
@@ -20,6 +25,7 @@ struct PetWalkClip {
             switch (character, width, height) {
             case ("pup", 2560, 1920): columns = 8; rows = 6; fps = 24; return
             case ("rocky", 2880, 2560): columns = 9; rows = 8; fps = 24; return
+            case ("joi", 3640, 2520): columns = 13; rows = 9; fps = 24; return
             case ("joi", 3200, 2560): columns = 10; rows = 8; fps = 24; return
             default: break
             }
@@ -66,6 +72,14 @@ struct PetWalkClip {
         return store.load(character, now: ProcessInfo.processInfo.systemUptime, action: "wake")
     }
 
+    static func greeting(_ character: String, pose: String) -> PetWalkClip? {
+        let base = DesktopPetState.defaultPose(for: character)
+        let chibi = character == "whale" && pose == "chibi"
+        guard (pose == base || chibi), PetArtCache.isBundled(character, pose: pose),
+              PetArtCache.isBundled(character, pose: base) else { return nil }
+        return store.load(character, now: ProcessInfo.processInfo.systemUptime, action: chibi ? "greet_chibi" : "greet")
+    }
+
     static func releaseAll() { store = Store() }
 
     // Only known layouts can enter this cache. Cache misses as well as
@@ -106,8 +120,13 @@ struct PetWalkClip {
         }
 
         mutating func load(_ character: String, now: TimeInterval, action: String = "walk") -> PetWalkClip? {
-            guard action == "wake" ? ["pup", "golden"].contains(character)
-                  : action == "walk" && ["pup", "joi", "rocky"].contains(character) else { return nil }
+            switch action {
+            case "walk" where ["pup", "joi", "rocky"].contains(character),
+                 "wake" where ["pup", "golden"].contains(character),
+                 "greet" where ["pup", "golden", "whale", "rocky", "joi", "tars"].contains(character),
+                 "greet_chibi" where character == "whale": break
+            default: return nil
+            }
             let cacheKey = action + "/" + character
             if let hit = entries[cacheKey], now < hit.checkAfter { return hit.clip }
             let files = sources(for: character, action: action)
@@ -142,8 +161,8 @@ struct PetWalkClip {
             let user = userRoot.appendingPathComponent(character)
             let walks = paths(user.appendingPathComponent("walk"))
             var candidates = walks
-            if action == "wake" {
-                candidates = bundledRoots.map { $0.appendingPathComponent(character + "/wake.webp") }
+            if action != "walk" {
+                candidates = bundledRoots.map { $0.appendingPathComponent(character + "/" + action + ".webp") }
             } else if !walks.contains(where: { fm.fileExists(atPath: $0.path) }) {
                 // Both the legacy flat file and the per-character default
                 // painting take precedence over the supplied walking actor.
@@ -220,8 +239,14 @@ struct PetClipFit {
     static let identity = PetClipFit(scale: 1, x: 0, y: 0)
 
     static func framing(_ slice: PetAtlasFrameSlice?) -> Self {
-        guard let slice, slice.bundleKey.hasPrefix("walk/"), slice.pixelCropRect.width == 320 else { return .identity }
+        // Greetings keep a 1/16 guard on each side for waving paws and ears.
+        if slice?.isGreeting == true { return Self(scale: 1.125, x: 0, y: 0) }
+        guard let slice, slice.bundleKey.hasPrefix("walk/") else { return .identity }
         let sign = slice.flipScale
+        if slice.image.width == 3640 && slice.image.height == 2520 && slice.pixelCropRect.width == 280 {
+            return Self(scale: 1.065, x: sign * -1 / 320, y: -3 / 320)
+        }
+        guard slice.pixelCropRect.width == 320 else { return .identity }
         switch (slice.image.width, slice.image.height) {
         case (2560, 1920): return Self(scale: 1.02, x: 0, y: -3 / 320)
         case (2880, 2560): return Self(scale: 1.21, x: sign * -2 / 320, y: -31 / 320)
@@ -234,9 +259,10 @@ struct PetClipFit {
 }
 
 extension PetAtlasFrameSlice {
-    var isRecorded: Bool { bundleKey.hasPrefix("walk/") || bundleKey.hasPrefix("wake/") }
+    var isGreeting: Bool { bundleKey.hasPrefix("greet/") || bundleKey.hasPrefix("greet_chibi/") }
+    var isRecorded: Bool { isGreeting || bundleKey.hasPrefix("walk/") || bundleKey.hasPrefix("wake/") }
 }
 
 extension PetWalkClip {
-    var stride: Double? { frameCount == 72 ? 0.84 : nil }
+    var stride: Double? { action == "walk" && frameCount == 72 ? 0.84 : nil }
 }

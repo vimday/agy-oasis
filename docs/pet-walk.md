@@ -1,27 +1,32 @@
-# 步行和唤醒素材 · Walk and wake clips
+# 步行、唤醒与问候 · Walk, wake and greet
 
-小白和 Joi 朝镜头走近，Rocky 向左右行走，三套动作均随插件提供。Joi 七套造型共用黑风衣步行片段，停步后恢复当前造型。小金毛坐着挥爪或击掌，也可以拖动换位置。
+macOS 上直接拖身体换位。移动时连续迈步，暂停或松手后收步。小白、Joi、蓝鲸娘（含 Q 版）和 TARS 朝向镜头，Rocky 跟随左右方向，小金毛保持坐姿。Joi 七套穿搭共用黑风衣正面步行，结束后恢复所选造型和手势。拖动[全息人像](#joi-本地视频)时保持原貌。
+
+待机时轻点头或身体可触发问候，Rocky 也可点背甲，蓝鲸娘可点玩偶。问候只在有配套图集的内置造型上播放。耳朵、爪子等保留单独的触碰反馈。
 
 在 Studio 选「休眠」后轻点角色。小白揉眼、掀被、起身，小金毛抬头揉眼后坐好。其余角色缓慢过渡到清醒姿态。唤醒过程中连点不会重新开始。启用系统的减少动态效果设置会跳过起床动画。
 
 ## 内置素材
 
-每格 320 × 320 像素，从左到右、从上到下排列。动作图集只在播放时使用。
+以下均为静态透明 WebP 图集，每格为正方形，从左到右、从上到下排列。时长按完整播放一次计算。
 
-| 文件（相对 `plugin/assets/pet/`） | 列 × 行 | 帧数 | 帧率 | 每轮时长 |
-| --- | --- | --- | --- | --- |
-| `pup/walk.webp` | 8 × 6 | 48 | 24 fps | 2 秒 |
-| `joi/walk.webp` | 10 × 8 | 80 | 24 fps | 约 3.33 秒 |
-| `rocky/walk.webp` | 9 × 8 | 72 | 24 fps | 匀速时 3 秒 |
-| `pup/wake.webp`、`golden/wake.webp` | 各 6 × 6 | 各 36 | 15 fps | 2.4 秒 |
+| 文件（相对 `plugin/assets/pet/`） | 列 × 行 | 单格边长 | 帧数 | 帧率 | 时长 |
+| --- | --- | --- | --- | --- | --- |
+| `pup/walk.webp` | 8 × 6 | 320 px | 48 | 24 fps | 2 秒 |
+| `joi/walk.webp` | 13 × 9 | 280 px | 117 | 24 fps | 4.875 秒 |
+| `rocky/walk.webp` | 9 × 8 | 320 px | 72 | 24 fps | 匀速时 3 秒 |
+| `pup/wake.webp`、`golden/wake.webp` | 6 × 6 | 320 px | 36 | 15 fps | 2.4 秒 |
+| `pup`、`golden`、`rocky`、`whale`、`tars` 下的 `greet.webp` 及 `whale/greet_chibi.webp` | 9 × 8 | 256 px | 72 | 24 fps | 3 秒 |
 
-内置步行片段均在剪片时核对起步与收步的身高、脚底位置、轮廓及循环接缝。两套唤醒动作可从[小白](../scripts/draw-pup-wake.mjs)和[小金毛](../scripts/draw-golden-wake.mjs)的绘制脚本重建，所需工具和命令见脚本开头。
+持续拖动只重复中段脚步，避免反复起步和停顿。按从零开始的帧号计算，Joi 循环第 46–78 帧（33 帧，1.375 秒），小白循环第 17–36 帧，Rocky 循环第 33–54 帧。两套唤醒动作可从[小白](../scripts/draw-pup-wake.mjs)和[小金毛](../scripts/draw-golden-wake.mjs)的绘制脚本重建。
 
-**先看素材里的角色。** 播放时显示的是视频中抠出的完整主体，包含原片里的人脸、衣服和手势。导入器不会把别人的步态自动迁移到 Joi 身上。建议先制作与当前角色一致的全身片段，再导入。请使用自己有权使用的片段。视频、遮罩和本地步行图集都不需要提交到仓库。
+替换小白、Joi 或 Rocky 的默认原画时，请同时提供匹配的 `walk.png` 或 `walk.webp`。缺少配套动作仍可拖动换位。社区图集在 macOS 上可用 `walk` 行或成对的 `walkleft`、`walkright` 行启用拖动步行。
 
 ## 本地导入
 
-在仓库根目录运行，需要 Node、`ffmpeg` 和 `ffprobe`。使用 `--format webp` 还需 `cwebp`。下面的命令示范如何截取一个完整动作。请按实际落脚时间调整 `--start` 和 `--duration`，单位为秒。
+导入器保留视频中的完整主体，包括脸、衣服和手势。请选择自己有权使用、与角色外观一致的全身片段。视频、遮罩和本地图集无需提交到仓库。
+
+在仓库根目录运行，需要 Node、`ffmpeg` 和 `ffprobe`。使用 `--format webp` 还需 `cwebp`。请按实际落脚时间调整 `--start` 和 `--duration`，单位为秒。
 
 **Joi** 选取正面、固定机位、头顶和鞋跟都在画内的全身镜头。最好只有一个人，起落姿势接近站姿。macOS 上可以通过 Swift 和 Vision 在本地提取人像。
 
@@ -42,21 +47,82 @@ node scripts/import-pet-walk.mjs ./side.mov --mask ./side-matte.mov --in-place -
 
 ## 检查播放
 
-- 刷新 Studio 并选择对应角色。小白和 Joi 在预览里可直接拖动，松开时走完当前一轮。也可以点地面或按空格播放一次。Rocky 用左右键移动。按 `Esc` 停步。
-- macOS 桌面上按住 `⌥ Option` 点按小白或 Joi 可播放一轮，拖动可连续走。Rocky 由 `⌥ Option` 左右拖动带路。直接拖身体用于调整窗口位置。
+- 刷新 Studio 并选择角色。拖动正面角色、点地面或按空格可走近。Rocky 用左右键移动，按 `Home` 回中，按 `Esc` 停步。
+- macOS 桌面上按住 `⌥ Option` 轻点正面角色可原地走近，按住 `⌥ Option` 拖动可引导步行。试试持续拖动身体换位，观察循环与收步的衔接。
+- 离线预览运行 `npm run preview:studio`，打开 `dist/studio-preview.html` 可试走、唤醒和普通触碰。运行 `npm run preview:studio -- --full-motion` 生成含内置问候图集的 `dist/studio-preview-full.html`。
 - 在浅色和深色背景下核对起步、每次脚落地和收步。导入后的图集会作为本地 Studio 的角色资源提供。可移走自己导入的 `walk.png` 或 `walk.webp` 并刷新以还原。
 - 角色与原画不一致、背景闪烁、鞋尖缺失、步幅横向跳变时，请重新选择时间段或遮罩。本地导入器会将所选片段重采样为 1.5 秒，过长片段会明显加快。
+
+## Joi 本地视频
+
+配好透明头像和对应的待机、说话片段后，可在两种造型间切换。待机片段静音循环，轻点才播放一句话，连点不会从头重播。音量跟随宠物点击声音设置。
+
+- **自动换装**　执行 `agy-oasis pet on joi --style auto`。「等待中」持续 2.5 秒后，全息人像出现并留到等待结束。连续待机满 45 秒后，人像出现约 12 秒，同一段待机只出现一次。普通状态变化会让正在播放的台词说完。Zen 模式、休眠、错误或开启「减少动态效果」时不会自动出现。
+- **固定全息投影**　执行 `agy-oasis pet on joi --style hologram`，无需等待。开启「减少动态效果」时显示静帧。仅有旧版单个 MP4 时可用此模式播放。
+
+### macOS 桌面
+
+将以下三个文件放在 `$AGY_OASIS_HOME` 下（默认 `~/.gemini/oasis`）。拖动人像只移动窗口，保持全息造型。更换文件后重新选择该造型。
+
+| 本机文件 | 用途与规格 |
+| --- | --- |
+| `pet-art/joi/hologram.webp` | 与动画构图一致的透明静帧，建议 640 × 640。载入时和静态模式下显示。 |
+| `pet-local/joi-idle.mov` | 无声待机循环。640 × 640，带透明通道的 HEVC，0.5 至 12 秒。 |
+| `pet-local/joi-talk.mov` | 轻点后播放，视频规格同上，可带 AAC 原声。 |
+
+缺少配对 MOV 时，保留静帧并可沿用旧版 `pet-local/joi-projection.mp4`（1080 × 1080，最长 6 秒）。缺少静帧时使用默认风衣原画。右键「Joi 本地视频 → 选择视频…」可在独立窗口播放本机 MP4、MOV 或 M4V。此菜单只在 `pet-local/joi.path` 记录路径，不更换桌面动画。取消关联会保留原文件。
+
+### Studio 预览
+
+在「全息投影」下点「选择本地视频」，同时选中 `idle.mp4` 和 `talk.mp4`。每个文件都是 1280 × 640 的 H.264 视频，左半边是人物彩色画面，右半边是同步灰度蒙版（白色不透明，黑色透明）。Studio 会把两半合成一幅透明人像。只选一个普通视频时，轻点即可播放单片。
+
+Studio 已载入 `hologram.webp` 时，可切回「自动多态」并选择「等待中」或「待机」试播。两种造型之间切换会保留本次选片。更换到其他穿搭、角色或关闭页面时释放选片。
+
+请使用有权使用的本地素材。视频和路径留在本机，开源包和 `--full-motion` 离线预览均不附带私人影片或原声。
+
+### 从透明帧编码
+
+准备已经去背的 `idle.rgba`、`talk.rgba`（640 × 640，30 fps，逐帧排列的 8 位 RGBA，颜色未预乘透明度），以及与说话片段等长的 AAC 音轨 `talk.m4a`。两段使用相同构图，让待机首尾和说话起止时的脸部与手势尽量接近。以下命令在仓库根目录运行，将 `media` 换成本机素材目录。
+
+macOS 13 及以上可用 Xcode 命令行工具运行[透明视频编码器](../scripts/encode-pet-clip.swift)。音轨与画面时长相差不得超过一帧。脚本会检查成片的透明通道和时长，已有同名输出时会停止。
+
+```sh
+media="$HOME/Movies/joi"
+target="$(uname -m)-apple-macosx13.0"
+swift -target "$target" scripts/encode-pet-clip.swift "$media/idle.rgba" "$media/joi-idle.mov"
+swift -target "$target" scripts/encode-pet-clip.swift "$media/talk.rgba" "$media/joi-talk.mov" "$media/talk.m4a"
+```
+
+把生成的两个 MOV 和配套的静帧放到上表对应位置。Studio 使用同一批透明帧和原声，可用带 `libx264` 的 FFmpeg 打包。
+
+```sh
+pack='[0:v]split[c][a];[c]format=rgb24[left];[a]alphaextract,format=rgb24[right];[left][right]hstack[v]'
+ffmpeg -n -f rawvideo -pixel_format rgba -video_size 640x640 -framerate 30 -i "$media/idle.rgba" \
+  -filter_complex "$pack" -map '[v]' -c:v libx264 -crf 15 -pix_fmt yuv420p "$media/idle.mp4"
+ffmpeg -n -f rawvideo -pixel_format rgba -video_size 640x640 -framerate 30 -i "$media/talk.rgba" -i "$media/talk.m4a" \
+  -filter_complex "$pack" -map '[v]' -map 1:a:0 -c:v libx264 -crf 15 -pix_fmt yuv420p -c:a copy "$media/talk.mp4"
+```
+
+### Transparent Joi
+
+Choose `agy-oasis pet on joi --style auto` with a local transparent still and both clips. Hologram appears after 2.5 seconds of continuous Waiting and stays until the wait ends. After 45 seconds of continuous Idle, Hologram appears once for about 12 seconds. Tap to hear a reply. A routine status change lets the line finish. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
+
+On macOS, place a matching transparent still at `pet-art/joi/hologram.webp` and two 640 × 640 HEVC clips with alpha at `pet-local/joi-idle.mov` and `pet-local/joi-talk.mov` under `$AGY_OASIS_HOME` (default `~/.gemini/oasis`). Each clip must be 0.5–12 seconds long. Run `agy-oasis pet on joi --style hologram`. Drag to reposition the portrait. Tap to play the voice clip once, then return to the silent idle loop. Reduce Motion keeps the portrait still. The legacy `pet-local/joi-projection.mp4` (1080 × 1080, up to 6 seconds) still works with the matching still when the MOV pair is absent.
+
+In Studio, select Hologram and use **Choose local video** to select `idle.mp4` and `talk.mp4` together. Each H.264 frame is 1280 × 640 with straight RGB on the left and a white-on-black alpha matte on the right. The examples above encode both formats from 640 × 640 straight RGBA at 30 fps and a matching AAC voice track. With the local still loaded, switch back to Auto to try Waiting or Idle. Studio keeps the selection between Hologram and Auto and releases it when you choose another outfit, change companions or close the page. Private clips stay local.
 
 ## Local overrides
 
 From the repo root, run `node scripts/import-pet-walk.mjs --help`. Use a full-body take of the intended character. The clip replaces the complete walking silhouette, including the face and clothing. The importer does not transfer motion to a still portrait. When playback stops, the current outfit and hand interactions return. Images stay in the local pet art directory used by Studio and the macOS helper.
 
-For Joi, use a frontal take with both feet visible and the camera locked. For Rocky, choose a complete right-facing cycle. A synchronized white-on-black matte works for either. The optional `--in-place` flag removes linear horizontal travel while retaining the body's natural sway. The examples above require Node, FFmpeg and ffprobe. Vision requires Swift on macOS. Use `--vision` for a person or `--foreground` for a single isolated subject on macOS 14 or newer. All detected foreground objects are included, so use a matte in a busy scene. Transparent input needs no matte flag. No source audio is used.
+For Joi, use a frontal take with both feet visible and the camera locked. For Rocky, choose a complete right-facing cycle. A synchronized white-on-black matte works for either. The optional `--in-place` flag removes linear horizontal travel while retaining the body's natural sway. The walk import examples require Node, FFmpeg and ffprobe. Vision requires Swift on macOS. Use `--vision` for a person or `--foreground` for a single isolated subject on macOS 14 or newer. All detected foreground objects are included, so use a matte in a busy scene. Transparent input needs no matte flag. The walk importer discards source audio.
 
 | Character | Art under `$AGY_OASIS_HOME/pet-art` | Grid | Playback |
 | --- | --- | --- | --- |
 | Maltese | `pup/walk.webp` or `pup/walk.png` | 4 × 3 | 12 fps, 1 s |
-| Joi | `joi/walk.webp` or `joi/walk.png` | 6 × 6 | 24 fps, 1.5 s |
+| Joi | `joi/walk.webp` or `joi/walk.png` | 6 × 6 or legacy 10 × 8 (320 px cells) | 24 fps, 1.5 s or 3.33 s |
 | Rocky | `rocky/walk.webp` or `rocky/walk.png` | 6 × 6 | 24 fps at cruising speed, reversed by horizontal mirroring |
+
+The current Joi sheet is 3640 × 2520 (13 × 9, 117 frames at 24 fps). Sustained drags repeat frames 46–78 inclusive, counting from zero. The older layouts above keep their original timing.
 
 The default home is `~/.gemini/oasis`. Use one static transparent PNG or WebP with square cells in row-major order, up to 512 px per cell and 16 MiB per file. The video importer writes the 6 × 6 format only. [The optional 12-frame dog animation](../scripts/draw-pup-walk.mjs) is an example of a local override. The drawing tools are only needed when rebuilding the artwork.
