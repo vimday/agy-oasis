@@ -97,7 +97,7 @@ enum PetPhysicsQuips {
         switch char {
         case "whale":  return zh ? "碧海巡游出发啦～ 🫧" : "Buoyant desktop swim~ 🫧"
         case "tars":   return zh ? "风车巡逻模式开启。◈" : "Pinwheel patrol engaged. ◈"
-        case "joi":    return zh ? "踏着微光漫步屏幕旁 ✦" : "Gliding across neon light~ ✦"
+        case "joi":    return zh ? "我走近一点。" : "I'll come a little closer."
         case "rocky":  return zh ? "五爪巡检边界！笃笃！" : "Five-claw perimeter patrol! ♪"
         case "golden": return zh ? "悠闲散个步巡逻一下～🐾" : "Happy golden patrol~ 🐾"
         default:       return zh ? "桌面巡逻小碎步出发！🐾" : "Trotting around the desk! 🐾"
@@ -253,9 +253,6 @@ extension OasisDesktopPetPanel {
             }
             emitPetAction(["action": "poke", "combo": true, "streak": 3, "chimeOnly": true])
         }
-        if step.emitTrail {
-            fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 44.0, count: 1, prism: false, now: now)
-        }
         if step.caughtCursor {
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 7, prism: true, now: now)
             showInteractiveQuip(PetPhysicsQuips.chaseCatch(state.character, zh: state.isChinese), duration: 2.6, mood: "happy")
@@ -293,9 +290,19 @@ extension OasisDesktopPetPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(picks.count * stepMs + 220), execute: restore)
     }
 
-    func handleQuickPlay(_ actionId: String, customQuip: String? = nil, durationSec: Double? = nil) {
+    func handleQuickPlay(_ requested: String, customQuip: String? = nil, durationSec: Double? = nil) {
         guard state.effectiveVisible else { return }
+        let front = PetGaitClock.facesViewer(state.character)
+        let actionId = requested == "chase" && front ? "stroll" : requested
+        if actionId == "stroll" || actionId == "chase" {
+            guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                  PetGaitClock.available(state.character) else { return }
+        }
         let now = CFAbsoluteTimeGetCurrent()
+        if wakeOnContact(now), presentation.waking(now) {
+            presentation.deferredPlay = (actionId, customQuip, durationSec)
+            return
+        }
         isAutoSleeping = false
         idleAwakeSince = now
         cancelSleepWorkItem()
@@ -326,12 +333,14 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "stroll":
+            if PetGaitClock.facesViewer(state.character) && (physicsState.isStrolling || physicsState.isRoaming) { return }
             clearEdgeTuck()
             clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
-                physicsState.triggerStroll(origin: origin, size: size, now: now)
-                fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 42.0, count: 3, prism: false, now: now)
-                showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
+                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now)
+                if !PetGaitClock.facesViewer(state.character) || customQuip != nil {
+                    showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
+                }
                 renderCurrentFrame()
                 reconcileTimers()
             }
@@ -340,7 +349,7 @@ extension OasisDesktopPetPanel {
             clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
                 setPanelIgnoresMouseEvents(true)
-                physicsState.triggerChase(origin: origin, size: size, now: now)
+                physicsState.triggerChase(character: state.character, origin: origin, size: size, now: now)
                 fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 28.0, count: 4, prism: true, now: now)
                 showInteractiveQuip(customQuip ?? PetPhysicsQuips.chase(state.character, zh: state.isChinese), duration: durationSec ?? 2.4, mood: "happy")
                 renderCurrentFrame()
@@ -378,7 +387,7 @@ extension OasisDesktopPetPanel {
             let pool: [String] = {
                 switch state.character {
                 case "joi":   return ["billboard", "cyber", "rain", "noir", "coat", "sync"]
-                case "whale": return ["sailor", "hoodie", "r1", "plush"]
+                case "whale": return ["sailor", "hoodie", "r1", "plush", "chibi"]
                 case "rocky": return ["basalt", "xenonite", "eva"]
                 case "tars":  return ["tars", "case", "endurance"]
                 default:      return ["royal", "knight", "holiday", "duo"]
@@ -398,7 +407,51 @@ extension OasisDesktopPetPanel {
         }
     }
 
+    func beginWalkGuide() {
+        guard PetGaitClock.available(state.character) else { return }
+        cancelSingleClickWorkItem()
+        cancelDoubleClickWorkItem()
+        cancelLongPressWorkItem()
+        cancelAutoRoamWorkItem(resetDeadline: true)
+        if PetGaitClock.facesViewer(state.character) && (physicsState.isStrolling || physicsState.isRoaming) { return }
+        physicsState.cancelLocomotion()
+        touch.cancelHighFive()
+        if PetGaitClock.facesViewer(state.character), let panel {
+            physicsState.triggerRoamWalk(character: state.character, origin: panel.frame.origin, size: panel.frame.size,
+                                         targetX: panel.frame.minX, duration: 1, now: CFAbsoluteTimeGetCurrent())
+        }
+        isAutoSleeping = false
+        idleAwakeSince = CFAbsoluteTimeGetCurrent()
+        cancelSleepWorkItem()
+        reconcileTimers()
+    }
+
+    func guideWalk(to x: CGFloat) {
+        guard let panel, state.effectiveVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        if PetGaitClock.facesViewer(state.character) {
+            if physicsState.isRoaming { physicsState.holdWalkGuide(true) }
+            return
+        }
+        guard let frame = panel.screen?.visibleFrame else { return }
+        let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
+        let lower = frame.minX - metrics.visualInsetX
+        let upper = frame.maxX - panel.frame.width + metrics.visualInsetX
+        let target = max(lower, min(upper, x))
+        guard physicsState.isRoaming || abs(target - panel.frame.minX) >= 4 else { return }
+        clearEdgeTuck()
+        clearWindowPerch()
+        physicsState.guide(character: state.character, origin: panel.frame.origin, size: panel.frame.size, targetX: target, now: CFAbsoluteTimeGetCurrent())
+        reconcileTimers()
+    }
+
+    func endWalkGuide(cancelled: Bool) {
+        physicsState.holdWalkGuide(false)
+        if cancelled { physicsState.cancelLocomotion() }
+        reconcileTimers()
+    }
+
     func handleDragStarted(pointer: CGPoint) {
+        if presentation.wake != nil { presentation.wake = nil; presentation.wakeEnd = 0 }
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         clearEdgeTuck()
@@ -553,11 +606,17 @@ extension OasisDesktopPetPanel {
         isAutoSleeping = false
         idleAwakeSince = CFAbsoluteTimeGetCurrent()
         cancelSleepWorkItem()
-        physicsState.triggerPressImpulse()
+        if !touch.isHighFive(idleAwakeSince) { physicsState.triggerPressImpulse() }
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !touch.isHighFive(idleAwakeSince) {
             respondToContact(u: u, v: v)
         }
         PetHaptics.perform(.alignment)
+        // A held hand remains a hand gesture. Do not escalate to a full-body
+        // squeeze while the user pauses before moving their pointer.
+        if touch.isHighFive(idleAwakeSince) && state.character == "joi" {
+            reconcileTimers()
+            return
+        }
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.state.effectiveVisible, !self.isDraggingPanel else { return }
             self.longPressWorkItem = nil
@@ -645,7 +704,14 @@ extension OasisDesktopPetPanel {
             headPatSquintUntil = now + 0.54
             PetHaptics.perform(.levelChange)
             if state.showSpeechBubble {
-                let line = state.isTraditionalChinese ? "擊掌！換隻爪？" : state.isChinese ? "击掌！换只爪？" : "High five! Other paw?"
+                let line: String
+                if state.character == "joi" {
+                    line = state.isChinese || state.isTraditionalChinese ? "一起走走？" : "Walk with me?"
+                } else if state.character == "whale" {
+                    line = state.isTraditionalChinese ? "小鯨魚也來打招呼！" : state.isChinese ? "小鲸鱼也来打招呼！" : "A little whale says hi!"
+                } else {
+                    line = state.isTraditionalChinese ? "擊掌！換隻爪？" : state.isChinese ? "击掌！换只爪？" : "High five! Other paw?"
+                }
                 speakQuip(line, durationSec: 1.8, now: now)
             }
             emitPetAction(["action": "poke", "chimeOnly": true, "streak": 2, "motif": "bump"])
@@ -778,7 +844,7 @@ extension OasisDesktopPetPanel {
     func handleDirectionalScrollWheel(deltaY: Double) {
         guard state.effectiveVisible, !physicsState.isDragging, !physicsState.isFlinging else { return }
         let now = CFAbsoluteTimeGetCurrent()
-        guard (now - lastScrollAt) >= 0.22 else { return }
+        guard !wakeOnContact(now), (now - lastScrollAt) >= 0.22 else { return }
         lastScrollAt = now
         isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
         let up = deltaY > 0

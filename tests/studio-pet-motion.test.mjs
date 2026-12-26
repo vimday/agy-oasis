@@ -9,13 +9,19 @@ import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
 const { initialStageMotion, advanceStageMotion, stageJoints, hasStageRig, keyboardPortrait, isStageMotionSettled } =
   await loadWorkspaceModule('studio-ui', 'components/pet-stage-motion');
 const { classifyStudioPetZone } = await loadWorkspaceModule('studio-ui', 'components/pet-quips-micro-studio');
+const { createStageWalk, fitStageWalk, walkTo, stepStageWalk, patrolStage, stageHop } =
+  await loadWorkspaceModule('studio-ui', 'components/pet-stage-walk');
+const { walkSheet, sheetPainter, validCells } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-sheet');
+const { footLift } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-gait');
+const ids = ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars'];
+const variants = ['cyber', 'rain', 'noir', 'sync', 'billboard', 'error', 'chibi'];
 
 function portrait(id, pose = id === 'joi' ? 'coat' : 'idle') {
   return readFileSync(path.join(ROOT, 'plugin/assets/pet', id, pose + '.webp'));
 }
 
 test('only calibrated default art enters the mesh renderer, online and offline', () => {
-  for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+  for (const id of ids) {
     const art = portrait(id);
     const stamp = createHash('sha256').update(art).digest('hex').slice(0, 12) + '.w';
     assert.ok(hasStageRig(id, stamp), 'check pivots if changing the ' + id + ' portrait');
@@ -128,36 +134,66 @@ test('the actual card routes a paw tap through the portrait bounds and suppresse
   render(idle);
   render(idle); // Flush the initial caption effect before simulating the tap.
   assert.equal(host.all(el => el.getAttribute('class') === 'oasis-pet-rig').length, 1);
+  assert.equal(host.all(el => el.getAttribute('class') === 'oasis-pet-ground').length, 0);
+  assert.doesNotMatch(host.by('class', 'oasis-pet-actions').textContent, /Step closer|Stroll|Chase/);
   const pet = host.by('class', 'oasis-pet-specimen');
   pet.querySelector = () => ({ getBoundingClientRect: () => ({ left: 50, top: 50, width: 120, height: 120 }) });
   await pet.fire('click', { detail: 1, clientX: 152, clientY: 110 });
   assert.match(host.by('class', 'oasis-pet-quip').textContent, /High five|Got it/);
   render('data:image/webp;base64,' + portrait('pup', 'holiday').toString('base64'));
   assert.equal(host.all(el => el.getAttribute('class') === 'oasis-pet-rig').length, 0);
+  assert.equal(host.all(el => el.getAttribute('class') === 'oasis-pet-ground').length, 0);
 });
 
 test('the connected portrait mesh is identical at rest and never folds during gestures', async () => {
-  const { JOINTS, buildStageMesh, stageTransforms, PORTRAIT_SIZE } =
+  const { JOINTS, buildStageMesh, stageTransforms } =
     await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
   const stride = JOINTS + 2;
-  for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
+  for (const [id, variant] of [...ids.map(id => [id]), ...variants.map(v => [v === 'chibi' ? 'whale' : 'joi', v])]) {
     const rest = initialStageMotion();
-    assert.ok(stageTransforms(id, rest).every(value => value === 0), id + ' has a displaced rest pose');
-    const { vertices, indices } = buildStageMesh(id);
+    const transform = state => stageTransforms(id, state, undefined, false, variant);
+    assert.ok(transform(rest).every(value => value === 0), id + ' has a displaced rest pose');
+    const { vertices, indices } = buildStageMesh(id, false, variant);
     const projected = new Float32Array(vertices.length / stride * 2);
-    const area = PORTRAIT_SIZE ** 2 * 6 / indices.length;
+    // The ankle boundary follows the source silhouette, so each triangle
+    // is compared to its own original signed area.
+    const areas = new Float32Array(indices.length / 3);
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * stride, b = indices[i + 1] * stride, c = indices[i + 2] * stride;
+      const x = vertices[a], y = vertices[a + 1];
+      areas[i / 3] = (vertices[b] - x) * (vertices[c + 1] - y) - (vertices[b + 1] - y) * (vertices[c] - x);
+      assert.ok(areas[i / 3] > 0);
+    }
     const samples = [
       { time: 0.8 }, { time: 2.8, pace: 1, step: Math.PI / 2, dance: 1 },
       { time: 3, pace: 1, step: -Math.PI / 2, dance: 1 },
     ];
+    const walk = createStageWalk(id, variant);
+    if (walk.front) {
+      walkTo(walk, 1);
+      const motion = initialStageMotion();
+      for (let i = 0; i < 120; i++) {
+        stepStageWalk(walk, 1 / 60);
+        tick(motion, 1 / 60, { walk });
+        if (i % 5 === 2) samples.push({ ...motion });
+      }
+    }
     for (const side of [-1, 1]) {
+      for (let i = 0; i < 16; i++) {
+        samples.push({ time: 2.7, x: side * 0.7, facing: side, pace: 1, step: i * Math.PI / 8 });
+      }
       for (const action of ['earFlick', 'highFive', 'squeeze', 'tailWag', 'clawTap', 'hemSwish']) {
         samples.push({ time: 2.65, x: side, y: -0.7, side, action, age: 0.09,
           reachL: side < 0 ? 1.35 : 0, reachR: side > 0 ? 1.35 : 0, warmth: 0.94, press: action === 'squeeze' ? 1 : 0 });
       }
+      const tap = { ...initialStageMotion(), time: 2.2 };
+      for (let i = 0; i < 8; i++) {
+        tick(tap, 0.1, { side, reaction: i < 4 ? 'highFive' : 'none', hitHigh: variant === 'billboard' });
+        samples.push({ ...tap });
+      }
     }
     for (const sample of samples) {
-      const matrix = stageTransforms(id, { ...rest, ...sample });
+      const matrix = transform({ ...rest, ...sample });
       for (let v = 0, p = 0; v < vertices.length; v += stride) {
         const x = vertices[v], y = vertices[v + 1];
         let px = x, py = y;
@@ -174,11 +210,11 @@ test('the connected portrait mesh is identical at rest and never folds during ge
         const a = indices[i] * 2, b = indices[i + 1] * 2, c = indices[i + 2] * 2;
         const x = projected[a], y = projected[a + 1];
         const ratio = ((projected[b] - x) * (projected[c + 1] - y)
-          - (projected[b + 1] - y) * (projected[c] - x)) / area;
+          - (projected[b + 1] - y) * (projected[c] - x)) / areas[i / 3];
         min = Math.min(min, ratio);
         max = Math.max(max, ratio);
       }
-      assert.ok(min > 0.55 && max < 1.4, id + ' mesh area range ' + min + ' – ' + max);
+      assert.ok(min > 0.55 && max < 1.4, (variant ?? id) + ' mesh area range ' + min + ' – ' + max);
     }
   }
 });
@@ -201,4 +237,314 @@ test('stage motion settles cleanly to idle, restarts on reactionSeq, and respond
   assert.ok(s.age >= 0.19);
   advanceStageMotion(s, { ...idleInput, reaction: 'earFlick', reactionSeq: 2, side: -1 }, 1 / 60);
   assert.ok(s.age < 0.025, 'reactionSeq bump restarts reaction envelope cleanly');
+});
+
+test('a stationary tap propagates from shoulder through elbow to wrist, with no separation at the joints', async () => {
+  const { stageTransforms } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
+  const m = initialStageMotion();
+  const armAt = age => stageTransforms('joi', { ...m, handAge: age, handSide: 1 });
+  const angle = (rows, slot) => Math.atan2(rows[slot * 6 + 3], 1 + rows[slot * 6]);
+  const position = (rows, slot, x, y) => [x, y].map((v, axis) => {
+    const k = 6 * slot + 3 * axis;
+    return v + x * rows[k] + y * rows[k + 1] + rows[k + 2];
+  });
+  const early = armAt(0.035), peak = armAt(0.22);
+  assert.ok(angle(early, 4) < 0 && angle(early, 4) === angle(early, 13));
+  assert.ok(angle(peak, 13) < angle(peak, 4) && angle(peak, 15) < angle(peak, 13));
+  for (const age of [0.035, 0.13, 0.22, 0.4, 0.53, 0.72]) {
+    const rows = armAt(age);
+    for (const [a, b, x, y] of [[4, 13, 389, 226], [13, 15, 400, 318]]) {
+      const p = position(rows, a, x, y), q = position(rows, b, x, y);
+      assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.001);
+    }
+  }
+  assert.ok(armAt(0.85).every(value => value === 0));
+  tick(m, 0.25, { reaction: 'highFive', hitHigh: true, side: 1 });
+  const raised = stageTransforms('joi', m, undefined, false, 'billboard');
+  assert.ok(m.handHigh && Math.abs(angle(raised, 14)) > 0.06);
+  tick(m, 0.15);
+  assert.ok(m.handAge > 0.39, 'the wrist finishes its response even when the initial tap is over');
+});
+
+test('only pup, Joi and Rocky can use a sheet, and never synthesize a walk without one', async () => {
+  const { stageTransforms } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
+  for (const id of ['pup', 'golden', 'rocky', 'joi']) {
+    assert.equal(walkSheet(id, { naturalWidth: 640, naturalHeight: 640 }), undefined);
+    const w = createStageWalk(id);
+    fitStageWalk(w, 420);
+    walkTo(w, 80);
+    patrolStage(w);
+    stepStageWalk(w, 0.1);
+    assert.ok(!w.canWalk && !w.moving && !w.weight && !w.offset);
+    const rows = stageTransforms(id, { ...initialStageMotion(), step: 1.3, pace: 1 });
+    assert.ok(rows.slice(6 * 6, 10 * 6).every(value => value === 0), id + ' has stationary leg joints');
+  }
+  assert.equal(walkSheet('golden', { naturalWidth: 192, naturalHeight: 192 }), undefined);
+  assert.equal(walkSheet('pup', { naturalWidth: 408, naturalHeight: 305 }), undefined);
+  assert.equal(walkSheet('rocky', { naturalWidth: 4800, naturalHeight: 4800 }), undefined);
+  assert.equal(walkSheet('joi', { naturalWidth: 90, naturalHeight: 90 }), undefined);
+  assert.equal(walkSheet('joi', { naturalWidth: 3078, naturalHeight: 3078 }), undefined);
+  assert.ok(walkSheet('joi', { naturalWidth: 3072, naturalHeight: 3072 }));
+  assert.equal(createStageWalk('golden', undefined, { id: 'golden' }).canWalk, false);
+});
+
+test('every decoded walk frame needs visible content and a transparent background', () => {
+  const sheet = walkSheet('pup', { naturalWidth: 96, naturalHeight: 72 });
+  const pixels = new Uint8ClampedArray(96 * 72 * 4);
+  assert.equal(validCells(sheet, pixels), false);
+  pixels.fill(255);
+  assert.equal(validCells(sheet, pixels), false);
+  for (let y = 0; y < 72; y++) {
+    for (let x = 0; x < 96; x++) if (x % 24 < 5) pixels[(y * 96 + x) * 4 + 3] = 0;
+  }
+  assert.equal(validCells(sheet, pixels), true);
+  for (const alpha of [0, 255]) {
+    for (let y = 48; y < 72; y++) pixels.fill(alpha, (y * 96 + 72) * 4, (y + 1) * 96 * 4);
+    assert.equal(validCells(sheet, pixels), false, 'a single broken final cell rejects the full sheet');
+  }
+});
+
+test('calibrated walking takes play every 320 px frame at 24 fps on both 60 and 120 Hz displays', async () => {
+  const { detectImageHeader } = await loadWorkspaceModule('store');
+  for (const [id, frames] of [['pup', 48], ['joi', 80], ['rocky', 72]]) {
+    const { width, height } = detectImageHeader(portrait(id, 'walk'));
+    const sheet = walkSheet(id, { naturalWidth: width, naturalHeight: height });
+    assert.ok(sheet?.fit, id);
+    assert.deepEqual([sheet.frames, sheet.cell, sheet.fps], [frames, 320, 24]);
+    for (const hz of [60, 120]) {
+      const w = createStageWalk(id, undefined, sheet);
+      fitStageWalk(w, 800);
+      walkTo(w, 2 * w.cycle);
+      if (!w.forward) w.velocity = w.cruise; // Rocky's cadence tracks distance at cruising speed.
+      const seen = [];
+      const context = { clearRect() {}, drawImage(_, x, y) { seen.push((y * sheet.cols + x) / 320); } };
+      const draw = sheetPainter({ dataset: {}, getContext: () => context }, sheet);
+      for (let tick = 0; tick < frames * hz / 24; tick++) {
+        draw(w.elapsed);
+        stepStageWalk(w, 1 / hz);
+      }
+      assert.deepEqual(seen, Array.from({ length: frames }, (_, i) => i), id + ' at ' + hz + ' Hz');
+      if (w.forward) assert.equal(w.moving, false);
+      else assert.ok(Math.abs(w.offset - w.cycle) < 1e-7);
+    }
+  }
+});
+
+test('a single sheet plays exact square frames in row order, once when clicked and continuously while dragging', () => {
+  for (const [id, cols, rows, fps] of [['pup', 4, 3, 12], ['joi', 6, 6, 24], ['rocky', 6, 6, 24]]) {
+    const image = { naturalWidth: cols * 256, naturalHeight: rows * 256 };
+    const sheet = walkSheet(id, image);
+    assert.equal(sheet.fps, fps);
+    const crops = [];
+    const context = { clearRect() {}, drawImage(...args) { crops.push(args); } };
+    const draw = sheetPainter({ dataset: {}, getContext: () => context }, sheet);
+    for (let i = 0; i < cols * rows; i++) {
+      draw(i / fps);
+      draw((i + 0.5) / fps);
+      assert.deepEqual(crops[i], [image, i % cols * 256, Math.floor(i / cols) * 256, 256, 256, 0, 0, 256, 256]);
+    }
+    assert.equal(crops.length, cols * rows);
+    if (id === 'rocky') continue;
+    for (const variant of id === 'joi' ? [undefined, ...variants.slice(0, -1)] : [undefined]) {
+      const w = createStageWalk(id, variant, sheet);
+      walkTo(w, -81);
+      assert.ok(w.canWalk && w.moving && w.forward);
+      const duration = 120 * (cols * rows / fps);
+      for (let i = 0; i < duration; i++) {
+        assert.ok(w.moving && !w.offset && !w.facing && !w.weight);
+        stepStageWalk(w, 1 / 120);
+      }
+      assert.equal(w.moving, false);
+      patrolStage(w);
+      w.dragging = true;
+      for (let i = 0; i < duration + 20; i++) stepStageWalk(w, 1 / 120);
+      assert.ok(w.moving && w.elapsed > sheet.frames / fps, 'drag loops the frame number without resetting scale');
+      w.dragging = false;
+      for (let i = 20; i < duration; i++) {
+        assert.ok(w.moving, 'release keeps playing until the last frame of this cycle');
+        stepStageWalk(w, 1 / 120);
+      }
+      assert.ok(!w.moving && Math.abs(w.elapsed - 2 * sheet.frames / fps) < 1e-7);
+      walkTo(w, 1);
+      w.dragging = true;
+      walkTo(w, 0);
+      assert.ok(!w.dragging && !w.moving, 'explicit stop is immediate');
+      walkTo(w, 1, true);
+      assert.equal(w.moving, false, 'reduced motion never starts the clip');
+    }
+  }
+});
+
+test('Rocky moves a bounded side-view sheet, mirrors on reversal and brakes consistently at 60 and 120 Hz', () => {
+  const sheet = walkSheet('rocky', { naturalWidth: 1200, naturalHeight: 1200 });
+  const walk = createStageWalk('rocky', undefined, sheet), fast = createStageWalk('rocky', undefined, sheet);
+  for (const [w, fps] of [[walk, 60], [fast, 120]]) {
+    fitStageWalk(w, 420);
+    walkTo(w, 500);
+    assert.equal(w.goal + w.radius, 210);
+    assert.equal(w.offset, 0);
+    for (let i = 0; i < fps; i++) stepStageWalk(w, 1 / fps);
+    assert.ok(w.offset > 25 && w.offset < w.goal && w.facing === 1);
+    assert.ok(Math.abs(w.elapsed - w.offset / w.cruise) < 1e-7, 'cadence follows distance traveled');
+  }
+  assert.ok(Math.abs(walk.offset - fast.offset) < 0.0001);
+  const x = walk.offset;
+  walkTo(walk, -23);
+  stepStageWalk(walk, 1 / 60);
+  assert.ok(walk.offset > x && walk.facing === 1, 'mirror only after reversing');
+  for (let i = 0; i < 360; i++) stepStageWalk(walk, 1 / 60);
+  assert.ok(!walk.moving && walk.facing === -1);
+  assert.equal(walk.offset, -23);
+  patrolStage(walk);
+  for (let i = 0; i < 400; i++) stepStageWalk(walk, 1 / 60);
+  assert.equal(walk.offset, -23, 'a patrol returns to its own starting position');
+  assert.equal(walk.moving, false);
+  walkTo(walk, 83, true);
+  assert.ok(!walk.moving && !walk.weight && !walk.phase && walk.offset === 83, 'reduced motion moves instantly');
+  fitStageWalk(walk, 180);
+  assert.equal(walk.offset, walk.bound);
+});
+
+test('whale and TARS lift alternating supports without a jump at either contact', () => {
+  for (const start of [0, Math.PI]) assert.ok(Math.max(footLift(start - 0.001), footLift(start + 0.001)) < 0.00001);
+  for (let i = 1; i < 16; i++) {
+    assert.ok(footLift(Math.PI * i / 16) > 0 && footLift(Math.PI * (1 + i / 16)) === 0);
+  }
+  assert.equal(stageHop({ id: 'whale', phase: Math.PI / 2, weight: 1, landing: 0 }), -4.2);
+});
+
+test('Joi keeps linked shoulders and hips, rigid facial features and fingers, and planted boots', async () => {
+  const { buildStageMesh, stageTransforms, JOINTS } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
+  assert.equal(classifyStudioPetZone('joi', 0.43, 0.25, true), 'paw');
+  assert.equal(classifyStudioPetZone('joi', 0.63, 0.53, true), 'paw');
+  assert.equal(classifyStudioPetZone('joi', 0.40, 0.53, true, 'cyber'), 'paw');
+  assert.equal(classifyStudioPetZone('joi', 0.40, 0.53, true), 'hem');
+  const cyber = 'data:image/webp;base64,' + portrait('joi', 'cyber').toString('base64');
+  assert.ok(hasStageRig('joi', cyber, 'cyber'));
+  assert.ok(!hasStageRig('joi', cyber, 'coat') && !hasStageRig('joi', 'replacement.w', 'cyber'));
+  for (const variant of [undefined, 'cyber']) {
+    const { vertices } = buildStageMesh('joi', false, variant);
+    for (const phase of [0, 0.5, 1, 1.5]) {
+      const motion = { ...initialStageMotion(), time: 2.7, step: phase * Math.PI, pace: 1, facing: 1, x: 0.7 };
+      const rows = stageTransforms('joi', motion, undefined, false, variant);
+      const point = (x, y) => {
+        const vertex = (y / 8 * 81 + x / 8) * (2 + JOINTS);
+        return [x, y].map((v, axis) => {
+          for (let j = 0; j < JOINTS; j++) {
+            const k = j * 6 + axis * 3;
+            v += vertices[vertex + 2 + j] * (x * rows[k] + y * rows[k + 1] + rows[k + 2]);
+          }
+          return v;
+        });
+      };
+      const footL = point(240, 600), footR = point(336, 600);
+      assert.deepEqual(footL, [240, 600]);
+      assert.deepEqual(footR, [336, 600]);
+      if (phase % 1) {
+        assert.ok((point(320, 152)[0] - 320) * (point(320, 304)[0] - 320) < 0, 'shoulders counterbalance hips');
+      }
+      for (const [x, y, width] of [[312, 64, 24], [392, 336, 16], [232, 600, 24], [328, 600, 16]]) {
+        const a = point(x, y), b = point(x + width, y);
+        assert.ok(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1]) - width) < 0.1);
+      }
+    }
+  }
+});
+
+test('every Joi wardrobe pose and the chibi whale has an independent hand target and a verified source', () => {
+  const hands = { cyber: [256, 333], rain: [232, 169], noir: [320, 271], sync: [234, 327],
+    billboard: [397, 125], error: [302, 115], chibi: [183, 283] };
+  for (const pose of variants) {
+    const id = pose === 'chibi' ? 'whale' : 'joi';
+    const art = portrait(id, pose);
+    const stamp = createHash('sha256').update(art).digest('hex').slice(0, 12) + '.w';
+    assert.ok(hasStageRig(id, stamp, pose));
+    assert.ok(hasStageRig(id, 'data:image/webp;base64,' + art.toString('base64'), pose));
+    assert.equal(hasStageRig(id, 'different.w', pose), false);
+    assert.equal(hasStageRig(id, stamp, 'coat'), false);
+    const [x, y] = hands[pose];
+    assert.equal(classifyStudioPetZone(id, x / 640, y / 640, true, pose), 'paw', pose);
+  }
+  assert.equal(classifyStudioPetZone('whale', 0.75, 0.68, true, 'chibi'), 'tail');
+  assert.equal(classifyStudioPetZone('whale', 0.54, 0.57, true, 'chibi'), 'plushie');
+});
+
+test('wardrobe buttons select each rig, keep a chosen Joi pose on mood changes and restore the classic whale', async (t) => {
+  const restore = installDocument();
+  const studio = await loadStudio();
+  const host = new TestElement('div');
+  t.after(() => { studio.render(null, host); restore(); });
+  const snapshot = studio.createDefaultSnapshot();
+  const url = (id, pose) => 'data:image/webp;base64,' + portrait(id, pose).toString('base64');
+  const wardrobe = Object.fromEntries(['coat', ...variants.slice(0, -1)].map(pose => [pose, url('joi', pose)]));
+  snapshot.desktopPetPoses = { joi: wardrobe, whale: { idle: url('whale', 'idle'), chibi: url('whale', 'chibi') } };
+  snapshot.desktopPet = { ...snapshot.desktopPet, enabled: false, character: 'joi', style: 'auto', clickSound: false };
+  const render = (patch = {}) => {
+    snapshot.desktopPet = { ...snapshot.desktopPet, ...patch };
+    studio.render(studio.h(studio.DesktopPetCard, {
+      snapshot: { ...snapshot }, isDark: true, onSensoryChange() {}, onPetChange: render, t: k => k,
+    }), host);
+  };
+  const select = async (style, pose) => {
+    await host.by('data-style', style).parentNode.fire('click', {});
+    assert.equal(snapshot.desktopPet.style, style);
+    assert.ok(host.by('data-pose', pose), pose);
+    const ground = host.all(el => el.getAttribute('class') === 'oasis-pet-ground');
+    if (snapshot.desktopPet.character === 'whale') assert.match(ground[0].getAttribute('aria-keyshortcuts'), /Space Home Escape/);
+    else assert.equal(ground.length, 0);
+  };
+  render();
+  for (const pose of Object.keys(wardrobe)) await select(pose === 'error' ? 'glitch' : pose, pose);
+  await select('noir', 'noir');
+  const moods = host.by('class', 'oasis-pet-moods').childNodes;
+  await moods.at(-2).fire('click', {});
+  assert.ok(host.by('data-pose', 'noir'));
+  await moods[0].fire('click', {});
+  snapshot.desktopPetAvailable = true;
+  render({ character: 'whale', style: 'auto', enabled: true });
+  assert.equal(host.by('class', 'oasis-pet-actions').childNodes.length, 4, 'front portraits offer approach without a duplicate chase button');
+  await select('chibi', 'chibi');
+  await select('auto', 'idle');
+});
+
+test('whale and TARS approach the camera in three steps, pause near the viewer and return without sliding sideways', () => {
+  for (const id of ['whale', 'tars']) {
+    const samples = [];
+    for (const fps of [60, 120]) {
+      const walk = createStageWalk(id);
+      fitStageWalk(walk, 460);
+      walkTo(walk, 210);
+      let peak = 0, previous = 0, planted = false, held = 0;
+      for (let i = 1; i <= fps * 7; i++) {
+        stepStageWalk(walk, 1 / fps);
+        assert.equal(walk.offset, 0);
+        assert.equal(walk.facing, 0);
+        const { depth, look, stepping, phase, load } = walk.front;
+        assert.ok(Math.abs(depth - previous) < 0.04);
+        previous = depth;
+        if (i === fps / 10) assert.ok(look > 0.8 && depth === 0, 'look up before the first step');
+        if (i === fps / 2) samples.push([phase, depth, load]);
+        peak = Math.max(peak, depth);
+        if (!stepping && depth === 1) { held++; planted ||= phase === Math.PI * 3; }
+      }
+      assert.ok(peak === 1 && planted && held >= 2 * fps);
+      assert.ok(!walk.moving && !walk.front.active && walk.front.depth === 0);
+      patrolStage(walk);
+      for (let i = 0; i < fps * 0.4; i++) stepStageWalk(walk, 1 / fps);
+      const stopped = walk.front.phase;
+      walkTo(walk, 0);
+      for (let i = 0; i < fps * 3; i++) stepStageWalk(walk, 1 / fps);
+      assert.ok(walk.front.phase >= stopped && walk.front.phase < stopped + Math.PI);
+      assert.equal(walk.front.depth, 0);
+      walkTo(walk, 1, true);
+      assert.ok(!walk.moving && !walk.front.active && walk.front.depth === 1);
+      walkTo(walk, 0, true);
+      assert.equal(walk.front.depth, 0);
+      patrolStage(walk);
+      for (let i = 0; i < fps * 0.35; i++) stepStageWalk(walk, 1 / fps);
+      walkTo(walk, 0, true);
+      assert.ok(!walk.weight && !walk.phase && !walk.landing && !stageHop(walk));
+    }
+    assert.ok(samples[0].every((value, i) => Math.abs(value - samples[1][i]) < 1e-9));
+  }
 });

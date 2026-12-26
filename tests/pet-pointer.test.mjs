@@ -23,11 +23,16 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
   const src = path.join(ROOT, 'native/audio-macos');
   const sources = fs.readdirSync(src).filter((file) => /^OasisDesktopPet.*\.swift$/.test(file));
   const arch = process.arch === 'arm64' ? 'arm64' : 'x86_64';
+  // Each worker starts with an empty AppKit and Metal module cache. Keep
+  // cold compilation separate from the short executable timeouts below.
   execFileSync('swiftc', [
     '-target', `${arch}-apple-macos13.0`, '-whole-module-optimization', '-warnings-as-errors',
     '-module-cache-path', path.join(dir, 'modules'), ...sources,
+    path.join(ROOT, 'tests/PetTarsWalkProbe.swift'), path.join(ROOT, 'tests/PetAtlasTurnProbe.swift'),
+    path.join(ROOT, 'tests/PetWalkProbe.swift'), path.join(ROOT, 'tests/PetWalkClipProbe.swift'),
+    path.join(ROOT, 'tests/PetHandProbe.swift'), path.join(ROOT, 'tests/PetPresentationProbe.swift'),
     path.join(ROOT, 'tests/PetStrideProbe.swift'), path.join(ROOT, 'tests/PetPointerProbe.swift'), '-o', bin,
-  ], { cwd: src, timeout: 90_000 });
+  ], { cwd: src, timeout: 180_000 });
   fs.symlinkSync(path.join(ROOT, 'plugin/assets'), path.join(dir, 'assets'));
   const run = (mode) => execFileSync(bin, [mode], {
     env: { ...process.env, AGY_OASIS_HOME: dir }, encoding: 'utf8', timeout: 15_000,

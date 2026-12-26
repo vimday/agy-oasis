@@ -1,6 +1,7 @@
 import {
   buildSpeechTimeline, sampleSpeechFrame, shouldShowTalkSprite,
 } from './pet-lip-sync.js';
+import { defaultPoseForCompanion } from './pet-pose-map.js';
 import {
   getVectorCompanionChime, getVectorCompanionComboQuip, getVectorCompanionEmote, getVectorCompanionQuip,
   type VectorCompanionId,
@@ -57,6 +58,13 @@ export function buildHuddleOverrides(squadLen: number, leaderIdx: number, center
   return out;
 }
 
+export function playActorAnim(actor: HTMLElement | undefined, cls: string): void {
+  const hop = actor?.querySelector('.oasis-ls-hop') as HTMLElement | null;
+  if (!hop) return;
+  hop.classList.remove('oasis-anim-hop', 'oasis-anim-shimmy', 'oasis-anim-levitate', 'oasis-anim-highfive', 'oasis-anim-dance', 'oasis-anim-startle');
+  void hop.offsetWidth; hop.classList.add(cls);
+}
+
 export function spawnStageEmote(doc: Document, actor: HTMLElement | undefined, glyph: string): void {
   const hop = actor?.querySelector('.oasis-ls-hop');
   if (!hop || !glyph) return;
@@ -81,18 +89,14 @@ export class StagePlayTracker {
   private lastRubEmitAt = 0;
   private speechTimer: ReturnType<typeof setInterval> | null = null;
   private speechActor: HTMLElement | null = null;
-  private speechBaseHref: string | null = null;
+  private restoreMouth?: () => void;
 
   stopSpeech(): void {
     if (this.speechTimer !== null) { clearInterval(this.speechTimer); this.speechTimer = null; }
-    if (this.speechActor) {
-      this.speechActor.removeAttribute('data-speaking');
-      if (this.speechBaseHref) {
-        const img = this.speechActor.querySelector('svg image');
-        if (img) img.setAttribute('href', this.speechBaseHref);
-      }
-      this.speechActor = null; this.speechBaseHref = null;
-    }
+    this.speechActor?.removeAttribute('data-speaking');
+    this.restoreMouth?.();
+    this.restoreMouth = undefined;
+    this.speechActor = null;
   }
 
   startSpeech(actor: HTMLElement | undefined, id: VectorCompanionId, text: string, durationMs: number, talkHref?: string): void {
@@ -100,20 +104,28 @@ export class StagePlayTracker {
     if (!actor || !text.trim()) return;
     const timeline = buildSpeechTimeline(text, id, Math.min(2800, Math.round(durationMs * 0.85)));
     if (timeline.totalMs <= 0) return;
-    const svgImg = actor.querySelector('svg image');
-    const baseHref = svgImg?.getAttribute('href') || null;
-    const defPose = id === 'joi' ? 'coat' : 'idle';
+    const pose = actor.getAttribute('data-portrait');
+    const base = actor.querySelector('svg image')?.getAttribute('href');
+    // Continue across a redraw of the same portrait, but never overwrite a
+    // replacement costume, character or image when the old speech ends.
+    const mouth = base && talkHref && pose === defaultPoseForCompanion(id)
+      ? (open: boolean) => {
+          if (actor.getAttribute('data-vector') !== id || actor.getAttribute('data-portrait') !== pose) return;
+          const image = actor.querySelector('svg image');
+          if (!image) return;
+          const previous = image.getAttribute('href');
+          const next = open ? talkHref : base;
+          if ((previous === base || previous === talkHref) && previous !== next) image.setAttribute('href', next);
+        }
+      : undefined;
     this.speechActor = actor;
-    this.speechBaseHref = baseHref;
+    if (mouth) this.restoreMouth = () => mouth(false);
     actor.setAttribute('data-speaking', '1');
     const t0 = Date.now();
     this.speechTimer = setInterval(() => {
       const elapsed = Date.now() - t0;
       if (elapsed >= timeline.totalMs) { this.stopSpeech(); return; }
-      if (svgImg && talkHref && baseHref) {
-        const frame = sampleSpeechFrame(timeline, elapsed);
-        svgImg.setAttribute('href', shouldShowTalkSprite(id, defPose, frame) ? talkHref : baseHref);
-      }
+      if (mouth && pose) mouth(shouldShowTalkSprite(id, pose, sampleSpeechFrame(timeline, elapsed)));
     }, 65);
     (this.speechTimer as unknown as { unref?: () => void }).unref?.();
   }

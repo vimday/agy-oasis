@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { loadWorkspaceModule, ROOT } from './_helpers.mjs';
 import { TestElement } from './_studio-dom.mjs';
@@ -8,7 +10,22 @@ import { TestElement } from './_studio-dom.mjs';
 const html = execFileSync(process.execPath, ['scripts/preview-studio.mjs', '--stdout'], {
   cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
 });
-assert.ok(Buffer.byteLength(html, 'utf8') <= 5.5 * 1024 * 1024, `offline preview exceeded 5.5 MiB soft budget (${Buffer.byteLength(html, 'utf8')} bytes)`);
+// Keep the original ceiling for the UI and portraits. Budget embedded
+// motion separately and verify the offline demo carries exactly one copy.
+test('the offline demo includes the full motion library within its own budget', () => {
+  let clips = 0;
+  for (const key of ['pup/walk', 'rocky/walk', 'joi/walk', 'pup/wake', 'golden/wake']) {
+    const bytes = readFileSync(join(ROOT, 'plugin/assets/pet', key + '.webp'));
+    const uri = 'data:image/webp;base64,' + bytes.toString('base64');
+    const first = html.indexOf(uri);
+    assert.ok(first >= 0 && html.indexOf(uri, first + uri.length) === -1, key + ' must appear once');
+    clips += uri.length;
+  }
+  const total = Buffer.byteLength(html);
+  assert.ok(total - clips <= 5.5 * 1024 * 1024, 'UI and portrait budget exceeded');
+  assert.ok(clips <= 3.75 * 1024 * 1024, 'embedded movement budget exceeded');
+  assert.ok(total < 8 * 1024 * 1024, 'offline demo must fit the 8 MiB preview transport');
+});
 
 function demo(t, language) {
   assert.match(html, /<html lang="en">/);

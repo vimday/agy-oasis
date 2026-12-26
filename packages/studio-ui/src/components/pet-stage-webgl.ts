@@ -1,21 +1,23 @@
 import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
 import { buildStageMesh, JOINTS, PORTRAIT_SIZE, RIG_MARGIN, stageTransforms } from './pet-stage-rig.js';
-import type { StageMotion } from './pet-stage-motion.js';
+import type { StageMotion, StageVariant } from './pet-stage-motion.js';
 
 const EDGE = PORTRAIT_SIZE + RIG_MARGIN * 2;
 const VERTEX = `#version 300 es
 layout(location=0) in vec2 position;
 layout(location=1) in vec4 upper;
 layout(location=2) in vec4 lower;
-uniform vec3 delta[16];
+layout(location=3) in vec4 legs;
+layout(location=4) in vec4 arms;
+uniform vec3 delta[${JOINTS * 2}];
 out vec2 uv;
 out float motion;
 void main() {
   uv = position / ${PORTRAIT_SIZE}.0;
   vec3 p = vec3(position, 1.);
   vec2 v = position;
-  for (int i = 0; i < 8; i++) {
-    float weight = i < 4 ? upper[i] : lower[i - 4];
+  for (int i = 0; i < ${JOINTS}; i++) {
+    float weight = i < 4 ? upper[i] : i < 8 ? lower[i - 4] : i < 12 ? legs[i - 8] : arms[i - 12];
     v += vec2(dot(delta[2*i], p), dot(delta[2*i+1], p)) * weight;
   }
   motion = float(any(notEqual(v, position)));
@@ -33,7 +35,7 @@ void main() {
 
 // The original <img> remains available when GPU rendering is disabled, a
 // texture fails to load or a browser recycles the WebGL context.
-export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompanionId, typing = false) {
+export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompanionId, typing = false, variant?: StageVariant) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
   if (!gl || gl.isContextLost()) return null;
   const syncSize = () => {
@@ -47,6 +49,10 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
   };
   syncSize();
   gl.disable(gl.DITHER);
+  if (id === 'joi' || id === 'whale') {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  } else gl.disable(gl.BLEND);
   const program = gl.createProgram();
   if (!program) return null;
   const textures = new Map<string, WebGLTexture>();
@@ -74,12 +80,12 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
   }
   const delta = gl.getUniformLocation(program, 'delta[0]');
   gl.useProgram(program);
-  const mesh = buildStageMesh(id, typing);
+  const mesh = buildStageMesh(id, typing, variant);
   gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
   gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-  for (const [location, n, offset] of [[0, 2, 0], [1, 4, 2], [2, 4, 6]]) {
+  for (const [location, n, offset] of [[0, 2, 0], [1, 4, 2], [2, 4, 6], [3, 4, 10], [4, 4, 14]]) {
     gl.enableVertexAttribArray(location);
     gl.vertexAttribPointer(location, n, gl.FLOAT, false, (JOINTS + 2) * 4, offset * 4);
   }
@@ -133,7 +139,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
     }
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform3fv(delta, stageTransforms(id, motion, rows, typing));
+    gl.uniform3fv(delta, stageTransforms(id, motion, rows, typing, variant));
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
     return true;
   };

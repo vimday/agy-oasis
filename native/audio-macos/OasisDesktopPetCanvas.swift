@@ -69,6 +69,7 @@ final class PetCanvasView: NSView {
     private let hoverZone = PetHoverZoneView(frame: .zero)
     private var liveHitGeometry = PetLiveHitGeometry.empty
     private var pressedPart: (u: Double, v: Double, paw: Float)?
+    private var guidingWalk = false
 
     private(set) var isDragging = false
     private var didDrag = false
@@ -304,10 +305,30 @@ final class PetCanvasView: NSView {
             didDrag = false
             dragStartScreen = win.convertPoint(toScreen: event.locationInWindow)
             panelStartOrigin = win.frame.origin
+            if controller?.wakeOnContact(CFAbsoluteTimeGetCurrent()) == true {
+                pressedPart = nil
+                guidingWalk = false
+                return
+            }
+            guidingWalk = event.modifierFlags.contains(.option) && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                && PetGaitClock.available(liveHitGeometry.character)
+            if guidingWalk {
+                controller?.beginWalkGuide()
+                return
+            }
             let id = liveHitGeometry.character
-            let canPlay = liveHitGeometry.primaryKey == "\(id)/idle" && PetArtCache.usesBuiltInDog(id)
-                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            let paw: Float = canPlay ? PetTouchState.pawSide(character: id, u: u, v: v) : 0
+            let key = liveHitGeometry.primaryKey
+            var paw: Float = 0
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                if key == "\(id)/idle" && PetArtCache.usesBuiltInDog(id) {
+                    paw = PetTouchState.pawSide(character: id, u: u, v: v)
+                } else if id == "whale", key == "whale/chibi", PetArtCache.isBundled(id, pose: "chibi") {
+                    paw = PetTouchState.chibiHand(u: u, v: v)
+                } else if id == "joi", let pose = controller?.bodyPoseForTouch,
+                          key == "joi/\(pose)", PetArtCache.isBundled(id, pose: pose) {
+                    paw = PetTouchState.joiHand(pose: pose, u: u, v: v)
+                }
+            }
             pressedPart = (u, v, paw)
             controller?.touch.highFive(side: paw, now: CFAbsoluteTimeGetCurrent())
             controller?.handleCharacterMouseDown(u: u, v: v)
@@ -321,6 +342,10 @@ final class PetCanvasView: NSView {
         let cur = win.convertPoint(toScreen: event.locationInWindow)
         let dx = cur.x - dragStartScreen.x
         let dy = cur.y - dragStartScreen.y
+        if guidingWalk {
+            controller?.guideWalk(to: panelStartOrigin.x + dx)
+            return
+        }
         if !didDrag, let controller, let part = pressedPart, part.paw != 0, !controller.longPressActive,
            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
            controller.touch.heldLift != nil || hypot(dx, dy) >= 4 {
@@ -328,7 +353,8 @@ final class PetCanvasView: NSView {
                 controller.cancelLongPressWorkItem()
                 PetHaptics.perform(.alignment)
             }
-            controller.touch.guidePaw(side: part.paw, dx: dx, dy: dy, size: metrics.charSize)
+            controller.touch.guidePaw(side: part.paw, dx: dx, dy: dy, size: metrics.charSize,
+                                      articulated: liveHitGeometry.character == "joi")
             return
         }
         if !didDrag, let controller, controller.longPressActive {
@@ -368,6 +394,8 @@ final class PetCanvasView: NSView {
     }
 
     func cancelActiveDrag() {
+        let wasGuiding = guidingWalk
+        guidingWalk = false
         pressedPart = nil
         cancelPendingCaptureRecovery()
         isDragging = false
@@ -375,6 +403,7 @@ final class PetCanvasView: NSView {
         mouseDownOnPill = false
         mouseDownPillRect = nil
         mouseDownSatellite = nil
+        if wasGuiding { controller?.endWalkGuide(cancelled: true) }
     }
 
     var pillHitRect: CGRect? { pillLayer.hitRect }
@@ -413,6 +442,11 @@ final class PetCanvasView: NSView {
         }
         guard isDragging else { return }
         isDragging = false
+        if guidingWalk {
+            guidingWalk = false
+            controller?.endWalkGuide(cancelled: false)
+            return
+        }
         if let controller, controller.touch.heldLift != nil {
             controller.touch.release()
             PetHaptics.perform(.generic)
@@ -436,6 +470,8 @@ final class PetCanvasView: NSView {
             }
             return
         }
+        // A wake touch has no pressed body part. Dragging the panel still works.
+        guard pressedPart != nil else { return }
         if !didDrag && controller?.consumeLongPressRelease() == true {
             return
         }
@@ -568,6 +604,8 @@ final class PetCanvasView: NSView {
                 let ch = snap.state.character
                 let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
                 let slice = snap.atlasSlice
+                let fit = PetClipFit.framing(slice)
+                let clipSize: Float = slice?.isRecorded == true ? (ch == "joi" ? 62 : 58) * fit.scale : 64
                 let fallbackImg = slice?.image ?? PetArtCache.image(for: ch, pose: activePose)
                 let fallbackKey = slice?.bundleKey ?? "\(ch)/\(activePose)"
                 liveHitGeometry = PetLiveHitGeometry(
@@ -579,12 +617,13 @@ final class PetCanvasView: NSView {
                     tailAngleRad: 0,
                     tailTipBend: 0,
                     atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),
-                    dxNorm: 0,
-                    dyNorm: 0,
+                    dxNorm: fit.x * clipSize / (64 * fit.scale),
+                    dyNorm: fit.y * clipSize / (64 * fit.scale),
                     angleRad: 0,
                     scaleX: 1,
                     scaleY: 1,
-                    pivotV: 0.94,
+                    depthScale: clipSize / 64,
+                    pivotV: clipSize == 64 ? 0.94 : 0.5,
                     flipScale: slice?.flipScale ?? 1.0,
                     tarsExtraWidth: 0
                 )
@@ -723,7 +762,9 @@ final class PetCanvasView: NSView {
         // The monitor, furniture and thought bubble are part of this painting.
         // Only the face and wrist joints move, even while a quip is playing.
         let fixedDesk = typing && !snap.physicsPose.isDragging
-        let lp: PetLifePose = fixedDesk || (!bundled && slice == nil) ? .neutral : snap.lifePose
+        let recordedWalk = slice?.isRecorded == true
+        let fit = PetClipFit.framing(slice)
+        let lp: PetLifePose = fixedDesk || recordedWalk || (!bundled && slice == nil) ? .neutral : snap.lifePose
         let phys = snap.physicsPose
         let spm = PetSpeechFX.motionOffset(character: ch, speech: snap.speech)
 
@@ -825,6 +866,9 @@ final class PetCanvasView: NSView {
             ? (sin(lp.breathPhase * 2.30) * 0.0085 * tailAmp * tailDrive)
             : 0.0
 
+        let walkAmount = bundled ? snap.walkAmount * (isMorphing ? blendT * blendT : 1) : 0
+        let depth = (bundled || recordedWalk) && !fixedDesk ? phys.approach : 0
+        let free: Float = recordedWalk ? 0 : 1 - walkAmount
         let params = PetMetalDrawParams(
             character: ch,
             primaryImage: primaryImg,
@@ -847,12 +891,12 @@ final class PetCanvasView: NSView {
             talkBlend: talkBlend.isFinite ? max(0, min(1, talkBlend)) : 0,
             sleepDim: sleepDim,
             timeSec: snap.phase.isFinite ? Float(snap.phase) : 0,
-            dxNorm: fixedDesk ? 0 : safe(totalDx / 64.0, -0.45, 0.45),
-            dyNorm: fixedDesk ? 0 : safe(totalDy / 64.0, -0.45, 0.45),
-            angleRad: fixedDesk ? 0 : safe(totalAngle, -0.65, 0.65),
-            uniformScale: 1.0,
-            scaleX: fixedDesk ? 1 : Float(artScale),
-            scaleY: fixedDesk ? 1 : Float(artScale),
+            dxNorm: fixedDesk ? 0 : free * safe(totalDx / 64.0, -0.45, 0.45) + fit.x,
+            dyNorm: fixedDesk ? 0 : free * safe(totalDy / 64.0, -0.45, 0.45) + PetGaitClock.planeDrop * depth + fit.groundedY,
+            angleRad: fixedDesk ? 0 : free * safe(totalAngle, -0.65, 0.65),
+            uniformScale: fit.scale * (1 + depth * PetGaitClock.scaleChange),
+            scaleX: fixedDesk ? 1 : 1 + free * (Float(artScale) - 1),
+            scaleY: fixedDesk ? 1 : 1 + free * (Float(artScale) - 1),
             breathPhase: lp.breathPhase.isFinite ? lp.breathPhase : 0,
             breathEnv: lp.breathEnv.isFinite ? max(0, min(1, lp.breathEnv)) : 0,
             swayX: lp.swayX.isFinite ? max(-0.10, min(0.10, lp.swayX)) : 0,
@@ -865,6 +909,8 @@ final class PetCanvasView: NSView {
             rimRGB: rimRGB,
             rimIntensity: rimIntensity,
             slabStepPhase: snap.isWalking ? snap.walkStridePhase : (lp.breathPhase.isFinite ? lp.breathPhase * 0.9 : 0),
+            walkAmount: walkAmount,
+            walkDirection: snap.walkDirection,
             oledState: oledState,
             oledHumorNorm: oledHumorNorm,
             oledCuePulse: oledCuePulse,
@@ -911,10 +957,13 @@ final class PetCanvasView: NSView {
             angleRad: params.angleRad,
             scaleX: params.scaleX,
             scaleY: params.scaleY,
-            pivotV: tarsArticulated ? 0.94 : dynPivotV,
+            depthScale: params.uniformScale,
+            pivotV: tarsArticulated ? 0.94 : (slice != nil ? 0.95 : dynPivotV),
             flipScale: params.flipScale,
             tarsExtraWidth: tarsArticulated ? (snap.tarsSlabRig?.lastMaxExtraWidth ?? 0) : 0,
-            skeleton: rendered && !tarsArticulated ? params.skeleton : .neutral
+            skeleton: rendered && !tarsArticulated ? params.skeleton : .neutral,
+            walk: rendered ? params.walk : nil,
+            sleeves: rendered ? params.sleeves : .empty
         )
         return rendered
     }
@@ -933,11 +982,9 @@ final class PetCanvasView: NSView {
         }
         if snap.isHovered {
             var parts: [String] = []
-            if (snap.effectiveMood == "working" || snap.effectiveMood == "reading"),
+            if (snap.state.mood == "working" || snap.state.mood == "reading"),
                let tool = snap.state.toolName, !tool.isEmpty {
                 parts.append(tool)
-            } else if snap.effectiveMood != snap.state.mood {
-                parts.append(PetQuipBook.moodLabel(snap.effectiveMood, isChinese: snap.state.isChinese))
             } else if let label = snap.state.statusLabel, !label.isEmpty {
                 parts.append(label)
             } else {

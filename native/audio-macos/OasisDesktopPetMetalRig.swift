@@ -105,7 +105,12 @@ vertex TarsVSOut petTarsSlabVertex(uint vid [[vertex_id]],
     // on the same pixel after perspective projection, even at maximum yaw.
     if (slab == 1 || slab == 2) {
         float hingeX = (slab == 1) ? u1 : u0;
-        lp.x += cx - hingeX;
+        if (face == 0 || face >= 3) {
+            // Use the exact same endpoint for both OLED triangles.
+            lp.x = ((q.x == 0.0) ? u0 : u1) - hingeX;
+        } else {
+            lp.x += cx - hingeX;
+        }
         cx = hingeX;
         if ((slab == 1 && face == 2) || (slab == 2 && face == 1)) {
             lp.x = 0.0;
@@ -113,7 +118,7 @@ vertex TarsVSOut petTarsSlabVertex(uint vid [[vertex_id]],
         }
     }
 
-    // 3D rotation Rx(pitch) * Ry(yaw) * Rz(roll) around slab hinge pivot
+    // 3D rotation Ry(yaw) * Rx(pitch) * Rz(roll) around slab hinge pivot
     float px = u.rotAndPivot.x, py = u.rotAndPivot.y, pz = u.rotAndPivot.z;
     float cxR = cos(px), sxR = sin(px);
     float cyR = cos(py), syR = sin(py);
@@ -133,6 +138,13 @@ vertex TarsVSOut petTarsSlabVertex(uint vid [[vertex_id]],
     float zTotal = r3.z + u.offsetDepth.z;
     float persp = 1.0 / clamp(1.0 - zTotal * 0.62, 0.84, 1.20);
     float2 p = float2(cx + u.offsetDepth.x, cy + u.offsetDepth.y) + r3.xy * persp;
+    // The painter draws bevels after the front. Collapse back-facing bevels
+    // so the hidden edge cannot draw a second line over the brushed face.
+    float faceDistance = face <= 2 ? hw * ((slab == 1 || slab == 2) ? 2.0 : 1.0)
+                                  : (face == 3 ? cy - v0 : v1 - cy);
+    if (face != 0 && n3.z * (1.0 / 0.62 - u.offsetDepth.z) <= faceDistance) {
+        p = float2(cx, cy);
+    }
 
     // Global grounded panel transform
     float2 piv = float2(0.50, 0.94);
@@ -185,8 +197,10 @@ fragment float4 petTarsSlabFragment(TarsVSOut in [[stage_in]],
             float segF = oUV.x * 5.0;
             float segIdx = floor(segF);
             float segLocal = fract(segF);
-            float inBar = step(0.16, segLocal) * step(segLocal, 0.84)
-                        * step(0.20, oUV.y) * step(oUV.y, 0.80);
+            float2 aa = max(float2(0.001), 0.50 * fwidth(float2(segF, oUV.y)));
+            float2 dist = abs(float2(segLocal, oUV.y) - 0.5) - float2(0.34, 0.30);
+            float2 coverage = 1.0 - smoothstep(-aa, aa, dist);
+            float inBar = coverage.x * coverage.y;
             bool isErr = u.oledParams.x > 1.5;
             float lit = isErr ? 1.0 : step(segIdx + 0.5, u.oledParams.y * 5.0 + 0.01);
             float scan = isErr
@@ -475,6 +489,96 @@ final class PetTarsSlabSpringState {
     }
 }
 
+// For a side chase, each planted foot cancels half a cycle of panel travel.
+// At the camera the same hinge pitches forward over a stationary support.
+// Solve after spring dynamics so contact is independent of frame rate.
+struct PetTarsWalk {
+    let amount: Float
+    private let leftSwing: Bool
+    private let front: Bool
+    private let pitch: Float
+    private let stanceX: Float
+    private let swingX: Float
+    private let lift: Float
+    private let transfer: Float
+    private let endurance: Bool
+
+    init(phase: Float, direction: Float, amount: Float, endurance: Bool) {
+        self.amount = amount.isFinite ? min(1, max(0, amount)) : 0
+        self.endurance = endurance
+        front = direction == 0
+        let cycle = phase.isFinite ? phase / (2 * .pi) : 0
+        let p = 2 * (cycle - floor(cycle))
+        leftSwing = p < 1
+        let t = p - floor(p)
+        let halfStride = Float(PetGaitClock.stride("tars") * 0.5)
+        let travel = halfStride * (direction.isFinite ? min(1, max(-1, direction)) : 0)
+        stanceX = travel * (0.5 - t)
+        // Match both stance velocity and zero acceleration at each touchdown.
+        let forward = t * t * t * (10 + t * (-15 + t * 6))
+        swingX = travel * (2 * forward - 0.5 - t)
+        let arc = sin(.pi * t)
+        let raised = arc * arc
+        // The toe swings through after takeoff, then levels before touchdown.
+        pitch = front ? raised * (0.14 - 0.19 * cos(.pi * t)) : 0
+        lift = (front ? 0.065 : 0.097) * raised
+        transfer = (leftSwing ? 1 : -1) * (front ? 0.008 : 0.013) * raised
+    }
+
+    // Project the opaque foot contour, not the padded texture rectangle.
+    // Coordinates are (x from slab center, y from image top) in master pixels.
+    private func soleY(left: Bool, sine: Float, cosine: Float) -> Float {
+        func y(_ x: Float, _ v: Float) -> Float { (x * sine + v * cosine) / 640 }
+        if endurance {
+            return left ? max(y(-22, 599), y(-3, 599), y(42, 596))
+                        : max(y(-26, 585), y(-6, 584), y(32, 581))
+        }
+        return left ? max(y(-31, 592), y(41, 591)) : max(y(-42, 590), y(38, 589))
+    }
+
+    func apply(to slab: inout PetTarsSlabUniforms) {
+        guard amount > 0 else { return }
+        let index = Int(slab.styleParams.z)
+        let rotation: SIMD4<Float>
+        let offset: SIMD4<Float>
+        let depth = slab.offsetDepth.w
+        if index == 1 || index == 2 {
+            // Raise the chassis just clear of the pads. One carrier supports
+            // both halves of the screen, with no independent yaw or bounce.
+            rotation = .init(0, 0, 0, 0.49)
+            offset = .init(transfer, -0.034, 0.016, depth)
+        } else {
+            let left = index == 0
+            let swinging = left == leftSwing
+            let footX = swinging ? swingX : stanceX
+            let footY: Float = 0.944 - (swinging ? lift : 0)
+            // Endurance's painted soles are at different heights. Account
+            // for the low corner when a rigid slab rocks from heel to toe.
+            let sole: Float = endurance ? (left ? 598 : 583) : (left ? 591 : 588)
+            let hinge: Float = front ? 0.49 : 0.34
+            let reach = sole / 640 - hinge
+            let sinRoll = max(-1.0, min(1.0, (transfer - footX) / reach))
+            let roll = asin(sinRoll)
+            let cosRoll = cos(roll)
+            let tilt = swinging ? pitch : 0
+            let bottom = soleY(left: left, sine: sinRoll, cosine: cosRoll) - hinge * cosRoll
+            // Match the vertex shader's perspective at the lowest painted
+            // corner. Otherwise pitching toward the viewer elongates the toe.
+            let z = bottom * sin(tilt) + depth * (cos(tilt) - 1)
+            let projected = (bottom * cos(tilt) - depth * sin(tilt)) / max(0.15, 1 - 0.62 * z)
+            let dy = footY - hinge - projected
+            rotation = .init(tilt, 0, roll, hinge)
+            offset = .init(transfer, dy, -depth, depth)
+        }
+        let rest = 1 - amount
+        slab.rotAndPivot = slab.rotAndPivot * rest + rotation * amount
+        slab.offsetDepth = slab.offsetDepth * rest + offset * amount
+        slab.globalRigid.x *= rest
+        if !front { slab.globalRigid.y *= rest }
+        slab.globalRigid.z *= rest
+    }
+}
+
 /// Computes CPU back-to-front Z-sorted 3D kinematic uniforms for TARS's 4 independent brushed-titanium slabs.
 enum PetTarsArticulator {
     // Bound the combined output, including spring overshoot, without a hard
@@ -518,7 +622,9 @@ enum PetTarsArticulator {
         windmillProgress: Float = 0
     ) -> [PetTarsSlabUniforms] {
         let bounds = (params.poseKey == "endurance") ? slabBoundsEndurance : slabBoundsIdle
-        let phase = params.slabStepPhase
+        let walk = PetTarsWalk(phase: params.slabStepPhase, direction: params.walkDirection,
+                               amount: params.isDragging ? 0 : params.walkAmount, endurance: params.poseKey == "endurance")
+        let phase = isWalking || walk.amount > 0 ? params.breathPhase * 0.9 : params.slabStepPhase
         let env = params.breathEnv
         let gazeYaw = params.gazeX * 0.14
         let gazePitch = params.gazeY * 0.065
@@ -630,15 +736,6 @@ enum PetTarsArticulator {
                 } else {
                     dy -= 0.014 * flourish; dz += 0.010 * flourish
                 }
-            } else if isWalking {
-                // Stride-locked 2+2 Interstellar crutch walk!
-                let strideWave = sin(phase)
-                let liftWave = max(0.0, cos(phase))
-                if !isInner {
-                    pitchX += strideWave * 0.15; dy -= liftWave * 0.017; dz += strideWave * 0.016
-                } else {
-                    pitchX -= strideWave * 0.075; dy -= max(0.0, -cos(phase)) * 0.010; dz -= strideWave * 0.010
-                }
             } else if params.effectiveMood == "error" {
                 let alert = sin(params.timeSec * 4.2) * env
                 if !isInner { rollZ += sideSign * 0.045 * alert; pitchX += alert * 0.035 }
@@ -675,11 +772,7 @@ enum PetTarsArticulator {
             let fPitch = hingeAngle(pitchX, limit: 0.26)
             let fYaw = hingeAngle(yawY, limit: 0.22)
             let fRoll = hingeAngle(rollZ, limit: isInner ? 0.065 : 0.20)
-            if !isInner {
-                maxExtraW = max(maxExtraW, abs(fDx) + abs(fRoll) * 0.24)
-            }
-
-            let u = PetTarsSlabUniforms(
+            var u = PetTarsSlabUniforms(
                 viewportRect: viewportRect,
                 slabUV: SIMD4<Float>(b.u0, b.u1, 0.024, 0.946),
                 rotAndPivot: SIMD4<Float>(fPitch, fYaw, fRoll, targetPivotY),
@@ -689,8 +782,13 @@ enum PetTarsArticulator {
                 styleParams: SIMD4<Float>(params.sleepDim, params.baseAlpha, Float(i), params.isDark ? 1.0 : 0.0),
                 rimParams: SIMD4<Float>(params.rimRGB.x, params.rimRGB.y, params.rimRGB.z, params.rimIntensity)
             )
+            walk.apply(to: &u)
+            if !isInner {
+                let arm = max(u.rotAndPivot.w - u.slabUV.z, u.slabUV.w - u.rotAndPivot.w)
+                maxExtraW = max(maxExtraW, abs(u.offsetDepth.x) + abs(sin(u.rotAndPivot.z)) * arm)
+            }
             let centerX = 0.5 * (b.u0 + b.u1) - 0.5
-            let zOrder = fDz - centerX * sin(fYaw)
+            let zOrder = u.offsetDepth.z - centerX * sin(u.rotAndPivot.y)
             items.append((zOrder: zOrder, uniform: u))
         }
 

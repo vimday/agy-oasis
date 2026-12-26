@@ -10,6 +10,12 @@ enum PetPointerProbe {
     static func main() {
         if CommandLine.arguments.last == "motion" {
             PetStrideProbe.run()
+            PetTarsWalkProbe.run()
+            PetWalkProbe.run()
+            PetWalkClipProbe.run()
+            PetPresentationProbe.run()
+            PetHandProbe.run()
+            PetAtlasTurnProbe.run()
             print("Pet motion probe passed")
             return
         }
@@ -36,8 +42,8 @@ enum PetPointerProbe {
         // AppKit's local monitor sees mouseUp, just as it is here.
         let r = layout.characterRect
         let nose = CGPoint(x: r.midX, y: r.maxY - r.height * 0.38)
-        func event(_ type: NSEvent.EventType, at point: CGPoint = nose) -> NSEvent {
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+        func event(_ type: NSEvent.EventType, at point: CGPoint = nose, flags: NSEvent.ModifierFlags = []) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                               context: nil, eventNumber: 1, clickCount: 1, pressure: 0)!
         }
@@ -99,6 +105,87 @@ enum PetPointerProbe {
         check(!canvas.hasActivePointerCapture, "A missing mouseUp left the panel locked")
         wait(0.25)
         check(!controller.longPressActive && actions.count == 2, "A cancelled press triggered an action")
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let target = CGPoint(x: nose.x + 64, y: nose.y)
+            app.sendEvent(event(.leftMouseDown, flags: .option))
+            app.sendEvent(event(.leftMouseDragged, at: target))
+            check(controller.physicsState.isRoaming && window.frame.origin == origin, "Guide teleported the panel")
+            app.sendEvent(event(.leftMouseUp, at: target))
+            check(!canvas.hasActivePointerCapture && !controller.hasPendingSingleClick, "Guide became a click")
+            check(controller.physicsState.isWalking && !controller.physicsState.isDragging, "Guide ended on release")
+            check(controller.physicsState.walkFrame?.bundleKey.hasPrefix("walk/pup/") == true, "Guide ignored the walking clip")
+            controller.renderCurrentFrame()
+            check(canvas.acceptsFirstMouse(for: event(.leftMouseDown)), "Transparent atlas margin captured instead of the current frame")
+            app.sendEvent(event(.leftMouseDown))
+            check(!controller.physicsState.isWalking, "Press did not interrupt walking")
+            canvas.cancelOperation(nil)
+
+            if bundled {
+                // The nose moves down to the blanket. Passing over it must
+                // leave the dog asleep. Two clicks consume just one wake.
+                controller.presentation.reset()
+                controller.physicsState.reset()
+                controller.burstUntil = 0
+                controller.state.mood = "sleep"
+                controller.renderCurrentFrame()
+                controller.handleProximityMoved(nx: 0, ny: 0, weight: 1, directHover: true)
+                check(controller.bodyPoseForTouch == "sleep", "Hover woke a sleeping dog")
+                let pillow = CGPoint(x: r.midX, y: r.midY)
+                app.sendEvent(event(.leftMouseDown, at: pillow))
+                app.sendEvent(event(.leftMouseUp, at: pillow))
+                let started = controller.presentation.wakeStart
+                check(controller.presentation.wake != nil && started > 0, "First contact missed wake sequence")
+                app.sendEvent(event(.leftMouseDown, at: pillow))
+                app.sendEvent(event(.leftMouseUp, at: pillow))
+                check(!controller.hasPendingSingleClick && !canvas.hasActivePointerCapture
+                    && controller.presentation.wakeStart == started, "Second contact replayed or interrupted wake")
+                controller.state.mood = "idle"
+                controller.presentation.reset()
+                controller.renderCurrentFrame()
+            }
+
+            for id in ["golden", "joi", "rocky"] where !PetGaitClock.available(id) {
+                controller.state.character = id
+                controller.handleQuickPlay("stroll")
+                controller.handleQuickPlay("chase")
+                controller.beginWalkGuide()
+                controller.guideWalk(to: 120)
+                check(!controller.physicsState.isWalking && !window.ignoresMouseEvents,
+                      "Unavailable walking should leave \(id) interactive")
+            }
+
+            // Route the two contacts per look through the live, alpha-tested
+            // panel. A replacement portrait must still be draggable as a unit.
+            for (pose, left, right) in PetHandProbe.hands {
+                let id = pose == "chibi" ? "whale" : "joi"
+                let m = PetLayoutMetrics.forSize("md", character: id)
+                // Use the production character switch. Mutating state directly
+                // would carry the previous dog's impulses into the new rig.
+                var next = controller.state
+                next.character = id
+                next.style = pose == "error" ? "glitch" : pose
+                controller.applyOnMain(next)
+                wait(0.43)
+                controller.renderCurrentFrame()
+                for pixel in [left, right] {
+                    let point = CGPoint(x: m.characterRect.minX + m.charSize * CGFloat(pixel.x) / 640,
+                                        y: m.characterRect.maxY - m.charSize * CGFloat(pixel.y) / 640)
+                    let start = window.frame.origin
+                    app.sendEvent(event(.leftMouseDown, at: point))
+                    let expected: Float = bundled ? (pixel == left ? -1 : 1) : 0
+                    check(canvas.hasActivePointerCapture && controller.touch.paw == expected, "Missed \(pose) hand \(pixel)")
+                    if bundled {
+                        let moved = CGPoint(x: point.x + 12, y: point.y + 10)
+                        app.sendEvent(event(.leftMouseDragged, at: moved))
+                        check(controller.touch.heldLift != nil && window.frame.origin == start, "Lost \(pose) hand drag")
+                        app.sendEvent(event(.leftMouseUp, at: moved))
+                        check(controller.touch.heldLift == nil && !controller.hasPendingSingleClick, "Lost \(pose) release")
+                    } else {
+                        canvas.cancelOperation(nil)
+                    }
+                }
+            }
+        }
         controller.state.mood = "working"
         controller.state.conversationId = "main"
         controller.state.satellites = [

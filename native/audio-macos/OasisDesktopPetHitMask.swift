@@ -314,10 +314,13 @@ struct PetLiveHitGeometry {
     let angleRad: Float
     let scaleX: Float
     let scaleY: Float
+    var depthScale: Float = 1
     let pivotV: Float
     let flipScale: Float
     let tarsExtraWidth: Float
     var skeleton: PetSkeletonUniforms = .neutral
+    var walk: PetWalk? = nil
+    var sleeves = PetSleeveRig.empty
 
     static let empty = PetLiveHitGeometry(
         character: "pup", primaryKey: "", primaryImage: nil,
@@ -344,13 +347,56 @@ struct PetLiveHitGeometry {
         let ry = py - pivY - Double(dyNorm)
         let ang = -Double(angleRad)
         let ca = cos(ang), sa = sin(ang)
-        let rotX = rx * ca - ry * sa
-        let rotY = rx * sa + ry * ca
+        let safeDepth = depthScale.isFinite ? max(0.20, Double(depthScale)) : 1.0
+        let rotX = (rx * ca - ry * sa) / safeDepth
+        let rotY = (rx * sa + ry * ca) / safeDepth
 
         let uRaw = pivX + rotX / effScaleX
         let vRaw = pivY + rotY / effScaleY
         guard uRaw >= 0.0, uRaw <= 1.0, vRaw >= 0.0, vRaw <= 1.0 else { return nil }
-        let source = skeleton.sourcePoint(for: SIMD2(Float(flipX ? 1 - uRaw : uRaw), Float(vRaw)))
+        let rendered = SIMD2(Float(flipX ? 1 - uRaw : uRaw), Float(vRaw))
+        func unskin(_ point: SIMD2<Float>) -> SIMD2<Float> {
+            let free = 1 - (walk?.pose.body.w ?? 0)
+            return free == 0 ? point : point + (skeleton.sourcePoint(for: point) - point) * free
+        }
+        if !sleeves.arms.isEmpty, let primaryImage,
+           let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) {
+            let p = unskin(walk?.sourcePoint(for: rendered) ?? rendered) * 640
+            for arm in sleeves.arms.reversed() {
+                let q = arm.source(p)
+                if arm.lower.w < 0 {
+                    if simd_length(q - p) > 0.02 {
+                        let u = Double(q.x / 640), v = Double(q.y / 640)
+                        return mask.hit(u: u, v: v) ? (u, v) : nil
+                    }
+                    continue
+                }
+                let side = arm.local.w
+                if let cut = arm.edges(q), (q.x - cut.x) * side >= 0 {
+                    let u = Double(q.x / 640), v = Double(q.y / 640)
+                    if mask.hit(u: u, v: v) { return (u, v) }
+                }
+                // The former sleeve position is now either empty or garment.
+                if let cut = arm.edges(p), (p.x - cut.x) * side > 0 {
+                    if (p.x - cut.y) * side > 0 { return nil }
+                    return (Double((cut.x - 6 * side) / 640), Double(p.y / 640))
+                }
+            }
+        }
+        // Frontmost limb wins. When the two soles cross, a transparent pixel
+        // on one half of the mesh must still allow a press on the other.
+        if let walk, walk.profile.seamColumn > 0, rendered.y * 640 > walk.profile.splitStart - 48,
+           let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) {
+            for right in [true, false] {
+                let uv = unskin(walk.sourcePoint(for: rendered, right: right))
+                guard (uv.x * 640 >= walk.profile.seam(at: uv.y * 640)) == right else { continue }
+                if mask.hit(u: Double(uv.x), v: Double(uv.y), atlasRect: atlasRect) {
+                    return (Double(uv.x), Double(uv.y))
+                }
+            }
+            if tailImage == nil { return nil }
+        }
+        let source = unskin(walk?.sourcePoint(for: rendered) ?? rendered)
         let u = Double(source.x), v = Double(source.y)
 
         guard let primaryImage, let mask = PetAlphaHitMaskCache.mask(for: primaryImage, assetKey: primaryKey) else {
@@ -402,10 +448,16 @@ struct PetLiveHitGeometry {
             let insetX: CGFloat = character == "joi" ? 0.30 : (character == "whale" ? 0.22 : 0.14)
             uv = CGRect(x: insetX, y: 0.08, width: 1.0 - insetX * 2.0, height: 0.88)
         }
-        let uMin = flipScale < 0 ? (1.0 - uv.maxX) : uv.minX
+        let safeDepth = depthScale.isFinite ? CGFloat(max(0.20, depthScale)) : 1.0
+        let pivV = CGFloat(max(0.24, min(0.95, pivotV)))
+        let uMin0 = flipScale < 0 ? (1.0 - uv.maxX) : uv.minX
+        let uMin = 0.5 + (uMin0 - 0.5) * safeDepth
+        let uMax = 0.5 + (uMin0 + uv.width - 0.5) * safeDepth
+        let vMin = pivV + (uv.minY - pivV) * safeDepth
+        let vMax = pivV + (uv.maxY - pivV) * safeDepth
         let x = spriteRect.minX + (uMin + CGFloat(dxNorm)) * spriteRect.width
-        let y = spriteRect.maxY - (uv.maxY + CGFloat(dyNorm)) * spriteRect.height
-        return CGRect(x: x, y: y, width: uv.width * spriteRect.width, height: uv.height * spriteRect.height)
+        let y = spriteRect.maxY - (vMax + CGFloat(dyNorm)) * spriteRect.height
+        return CGRect(x: x, y: y, width: (uMax - uMin) * spriteRect.width, height: (vMax - vMin) * spriteRect.height)
     }
 }
 

@@ -4,13 +4,14 @@ import type { TargetManager } from '@agy-oasis/host-bridge';
 import {
   DesktopPetAnchorSchema, DesktopPetCharacterSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, DesktopPetTemperamentSchema,
   formatMarketDeltaPct, marketDisplayLabel,
-  type MarketQuote, type OasisConfig, type ProgressOrbMode,
+  type MarketQuote, type OasisConfig, type OasisPaths, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
 import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
 import { resolveHubTargetId } from './open-studio.js';
+import { loadDesktopPetArtAsset } from './pet-assets.js';
 import type { PetBondEventKind } from './pet-bond.js';
 import {
   DANCE_MOTIFS, POKE_MOTIFS, TRICK_MOTIFS, buildPetChimeNotes, buildPetFoleyNotes, canPlayPetAudio,
@@ -25,6 +26,22 @@ export {
 };
 
 export type DesktopPetMood = 'idle' | 'working' | 'reading' | 'waiting' | 'happy' | 'error';
+
+// HTTP, CLI and the host bridge should never award bond points for a walk
+// that has no matching artwork or would slide a front-facing portrait.
+export function petWalkIssue(
+  kind: string, id: OasisConfig['desktopPet']['character'], baseDir: string | undefined,
+  paths: Pick<OasisPaths, 'oasisHome'>,
+): string | undefined {
+  if (kind !== 'stroll' && kind !== 'chase') return;
+  if (id === 'golden') return 'Golden stays seated. Tap a paw to high-five instead.';
+  if (baseDir && (id === 'pup' || id === 'joi' || id === 'rocky') && !loadDesktopPetArtAsset(id, baseDir, paths, 'walk')) {
+    return `Add a walk.png or walk.webp sheet under pet-art/${id}/ to enable walking.`;
+  }
+  if (kind === 'chase' && id !== 'rocky' && !id.startsWith('custom:')) {
+    return 'This companion faces forward. Use stroll to bring it closer.';
+  }
+}
 
 export const TERMINAL_STALE_MS = 15_000;
 export const MAX_TRACKED_CONVS = 256;

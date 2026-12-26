@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.8.0 (2026-12-26)
+
+## English
+
+### Living Walk & Wake Choreography, 16-Joint Articulated WebGL2/Metal Rig, Whale Chibi Style & Audit Hardening
+- **Recorded 24fps Walk Clips, Sleep-to-Wake Animations & Whale Chibi Style (`OasisDesktopPetWalk.swift`, `OasisDesktopPetWalkClip.swift`, `OasisDesktopPetPresentation.swift`, `plugin/assets/pet/*`, `docs/pet-walk.md`, `scripts/import-pet-walk.mjs`):**
+  - Added bundled 24fps recorded walk takes for Maltese (`pup/walk.webp`, 48 frames), Joi (`joi/walk.webp`, 80 frames across all 7 outfits with zero hologram base), and Rocky (`rocky/walk.webp`, 72 lateral frames with mirrored reversal), plus 15fps sleep-to-wake sequences for Maltese (`pup/wake.webp`, floor-folded quilt & premultiplied-alpha seamless idle blend) and Golden Retriever (`golden/wake.webp`), and a new DeepSeek **Chibi** style (`whale/chibi.webp`) for Blue Whale Girl.
+  - Added `PetGaitClock` (stride-locked lateral pacing, 3-step frontal approach for Whale & TARS, `⌥ Option` click/drag desktop walk guide, and Space/arrow/drag runway controls in Studio) and `PetSceneClock` / `PetPresentation` (hysteresis mood debouncing so transient tool flickers stay calm while status pills and Activity menus stay live, plus non-interruptible wake sequences and 15s post-wake sleep cooldown).
+  - Shipped a local walk video importer (`scripts/import-pet-walk.mjs` + macOS Vision helper `scripts/pet-walk-vision.swift`) with strict confinement, protocol/format allowlists, per-cell desktop-scale alpha validation, and cross-platform atomic publish fallback.
+- **16-Joint Interactive Rig, Articulated Sleeves, Perspective TARS Walk & Composer Stage Stability (`OasisDesktopPetSleeves.swift`, `OasisDesktopPetMetalRig.swift`, `OasisDesktopPetTouch.swift`, `PetStageRig.tsx`, `PetWalkStage.tsx`, `PetWake.tsx`, `PetMoodPicker.tsx`, `pet-stage-*.ts`, `living-stage-portraits.ts`):**
+  - Expanded both macOS Metal and Studio WebGL2 rigs to 16 articulated joints with shoulder→elbow→wrist sleeve IK/FK across all 7 Joi outfits and Chibi Whale, hip-synchronized 2-layer Whale back-tail walk tracking, perspective bevel back-face culling and sole-height-locked 4-slab walk for TARS (`PetTarsWalk`), Jacobian Newton inverse pointer hit-testing on the 72×96 split-column walk mesh, and crisp directional atlas turns (`walkLeft`/`walkRight`).
+  - Stabilized Composer Stage portraits (`StagePortraits` debounce/dwell, `WeakMap` `renderedArt`, steady mounted `working_b`, lip-sync identity guard) and added manual-first Studio mood preview with 13-locale **Follow system** toggle (`PetMoodPicker.tsx`).
+- **Pre-Release Engineering & Audit Hardening (`OasisDesktopPet*.swift`, `pet-preview.ts`, `pet-walk-art.ts`, `pet-assets.ts`, `zh-tw.ts`, `tests/Pet*Probe.swift`):**
+  - Eliminated `Option`-drag style-change 120Hz infinite walk loops, Reduce Motion sleep-exit mood overwrite & DisplayLink spins, IPC wake duplicate bursts/chat deferral gaps, random-UUID ~125 MB GPU walk-texture retention, occluded auto-roam rescheduling, non-dog wake double-morph flicker, and fast-math/perspective numerical edge cases; added synchronous Metal 3.0 shader-library compile verification in `PetPresentationProbe`.
+  - Fixed Studio `usePortraitFade` `image.onerror` stall, `PetWake` `drawImage` fault soft-lock, `PetWalkStage` off-runway pointer release & micro-play drag conflict, daemon walk-sheet cache thrashing (`48 MiB` budget) & PNG `acTL`/`tRNS` chunk scanning, and `zh-TW` Simplified leaks (`懒/拨/摆`).
+
+## 简体中文
+
+### 24fps 步行与唤醒演出、16 关节 Metal/WebGL2 骨架、蓝鲸娘 Q 版造型与全链路审计加固
+- **内置 24fps 步行片段、休眠唤醒动画与蓝鲸娘 Q 版造型（`OasisDesktopPetWalk.swift`、`OasisDesktopPetWalkClip.swift`、`OasisDesktopPetPresentation.swift`、`plugin/assets/pet/*`、`docs/pet-walk.md`、`scripts/import-pet-walk.mjs`）：**
+  - 内置小白（`pup/walk.webp` 48 帧）、Joi（`joi/walk.webp` 80 帧，7 套造型共用黑风衣真实落地步行且零全息底座）与 Rocky（`rocky/walk.webp` 72 帧左右横行）三套 24fps 步行循环，新增小白与小金毛 15fps 起床动画（`pup/wake.webp` 沿地面自然折收被子并采用预乘 Alpha 线性插值无缝衔接待机、`golden/wake.webp`），并新增蓝鲸娘 **Q 版（`chibi`）**造型（`whale/chibi.webp`）。
+  - 新增 `PetGaitClock` 步态时钟（步幅锁帧横行、蓝鲸娘与 TARS 三步走近、macOS `⌥ Option` 点击/拖动带路及 Studio 空格/方向键/拖拽试走）与 `PetSceneClock` / `PetPresentation` 呈现时钟（对瞬时情绪抖动做防抖驻留而状态胶囊与活动菜单保持实时，唤醒过程防打断且带 15 秒休眠冷却）。
+  - 提供离线本地步行视频导入工具（`scripts/import-pet-walk.mjs` + macOS Vision 抠图辅助 `scripts/pet-walk-vision.swift`），内置路径约束、FFmpeg 协议/格式白名单、桌面尺寸逐格透明通道校验与跨平台安全落盘回退。
+- **16 关节互动骨架、Joi 关节袖口层、TARS 透视四板步态与 Composer 舞台防抖（`OasisDesktopPetSleeves.swift`、`OasisDesktopPetMetalRig.swift`、`OasisDesktopPetTouch.swift`、`PetStageRig.tsx`、`PetWalkStage.tsx`、`PetWake.tsx`、`PetMoodPicker.tsx`、`pet-stage-*.ts`、`living-stage-portraits.ts`）：**
+  - macOS Metal 与 Studio WebGL2 同步升级为 16 关节骨架与肩-肘-腕联动链路，覆盖 Joi 全部 7 套服装与蓝鲸娘 Q 版手部互动；蓝鲸娘双层鲸尾与步行髋部位移精准同步；TARS 新增透视背面剔除与鞋底高度锁定的四板步态（`PetTarsWalk`）；72×96 分列步行网格配套雅可比牛顿逆解命中检测，并升级社区图集方向行转身（`walkLeft`/`walkRight`）。
+  - 全面稳固输入框 Composer 舞台肖像（`StagePortraits` 650ms 防抖 / 1.8s 驻留、`WeakMap` 渲染追踪、`working_b` 零重挂与口型防覆写），Studio 展台新增手动优先预览与全 13 语言 **跟随系统（Follow system）** 切换（`PetMoodPicker.tsx`）。
+- **发版前深度审计与工程加固（`OasisDesktopPet*.swift`、`pet-preview.ts`、`pet-walk-art.ts`、`pet-assets.ts`、`zh-tw.ts`、`tests/Pet*Probe.swift`）：**
+  - 根除 `Option` 拖拽遇换装 120Hz 死循环、Reduce Motion 休眠切待确认被覆写回 `idle` 及 DisplayLink 空转、IPC 唤醒重复粒子与 `chat` 未延迟、步行图集随机 UUID 导致的约 125 MB 显存滞留、遮挡态漫步重调、非小狗唤醒双溶图闪烁及 fast-math/透视数值边界隐患；在 `PetPresentationProbe` 新增 Metal 3.0 全量着色器同步编译自检。
+  - 修复 Studio `usePortraitFade` 图片加载失败永久卡死、`PetWake` `drawImage` 异常软锁、`PetWalkStage` 拖出跑道释放漏收尾及与微交互手势冲突、守护进程大图集缓存抖动（提升至 48 MiB）与规范 PNG `acTL`/`tRNS` chunk 校验，并补全 `zh-TW` 繁化字符（`懒/拨/摆`）。
+
+---
+
 ## 2.7.0 (2026-12-25)
 
 ## English

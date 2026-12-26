@@ -52,8 +52,6 @@ struct PetChoreographyInput {
     let isProximityTracked: Bool
     let isDragging: Bool
     let isWalking: Bool
-    let walkStridePhase: Float
-    let walkDirectionX: Float
     let isDancing: Bool
     let danceProgress: Float
     let isAtlas: Bool
@@ -89,12 +87,14 @@ final class PetRigChoreographer {
     private var purrPhase: Float = 0
     private var wagPhase: Float = 0
     private var flowPhase: Float = 0
+    private var dragTrail: Float = 0
 
     func reset() {
         lastPhase = nil
         purrPhase = 0
         wagPhase = 0
         flowPhase = 0
+        dragTrail = 0
         reaction = .none
         reactionStart = 0
         reactionDuration = 0
@@ -199,14 +199,13 @@ final class PetRigChoreographer {
         triggerReaction(pick, now: now)
     }
 
-    // The walk oscillator advances with distance, the four-beat dance with the
-    // existing panel physics. A reversal changes reach, never the planted foot.
-    private static func applySteps(_ input: PetChoreographyInput, amplitude: Float, to out: inout PetSkeletonTargets) {
-        guard !input.isDragging, input.isWalking || input.isDancing else { return }
-        let dancing = input.isDancing
+    // Only dance uses spring-driven foot accents. Walking uses PetWalkPose
+    // directly so an ankle spring cannot lag behind a grounded contact.
+    private static func applyDance(_ input: PetChoreographyInput, amplitude: Float, to out: inout PetSkeletonTargets) {
+        guard !input.isDragging, !input.isWalking, input.isDancing else { return }
         let p = min(1, max(0, input.danceProgress))
-        let phase = dancing ? p * 4 * .pi : input.walkStridePhase
-        let env = amplitude * (dancing ? max(0, sin(p * .pi)) : 1)
+        let phase = p * 4 * .pi
+        let env = amplitude * max(0, sin(p * .pi))
         let cycle = sin(phase)
         let side = cycle * env
         let trail = sin(phase - 0.66) * env
@@ -221,7 +220,7 @@ final class PetRigChoreographer {
             guard input.poseKey == "idle" || input.poseKey == "blink" || input.poseKey == "talk" else { return }
             if input.character == "golden" {
                 // The seated drawing already has its left paw raised.
-                out.bones[5].angle += (dancing ? 0.158 : 0.098) * side
+                out.bones[5].angle += 0.158 * side
                 out.bones[5].dy -= 0.012 * max(0, side)
                 out.bones[6].dy -= 0.018 * max(0, -side)
                 out.bones[7].angle -= 0.202 * trail
@@ -231,29 +230,30 @@ final class PetRigChoreographer {
             reach = 0.016
             let left = max(0, -side)
             let right = max(0, side)
-            let swing: Float = dancing ? 0.13 : 0.071
-            let raise: Float = dancing ? 0.029 : 0.016
+            let swing: Float = 0.13
+            let raise: Float = 0.029
             out.bones[5].angle += swing * left
             out.bones[6].angle -= swing * right
             out.bones[5].dy -= raise * left
             out.bones[6].dy -= raise * right
         case "whale":
-            lift = 0.044
-            reach = 0.020
+            let small = input.poseKey == "chibi"
+            lift = small ? 0.026 : 0.044
+            reach = small ? 0.012 : 0.020
             out.bones[1].angle -= 0.037 * side
             out.bones[2].angle += 0.063 * trail
             out.bones[3].angle += 0.18 * trail
             out.bones[4].angle -= 0.076 * trail
-            out.bones[5].angle += (dancing ? 0.236 : 0.114) * side
-            out.bones[5].dy -= (dancing ? 0.022 : 0.010) * abs(side)
+            out.bones[5].angle += (small ? 0.15 : 0.236) * side
+            out.bones[5].dy -= (small ? 0.013 : 0.022) * abs(side)
             out.bones[6].dy -= 0.011 * max(0, -side)
         case "rocky":
             lift = 0.052
             reach = 0.028
             out.bones[1].angle -= 0.035 * side
             out.bones[3].angle += 0.068 * trail
-            out.bones[6].angle -= (dancing ? 0.194 : 0.098) * side
-            out.bones[6].dy -= (dancing ? 0.039 : 0.018) * max(0, side)
+            out.bones[6].angle -= 0.194 * side
+            out.bones[6].dy -= 0.039 * max(0, side)
         case "joi":
             // The crossed ankles of the dresses leave less room for a stride.
             let close = input.poseKey != "coat" && input.poseKey != "cyber"
@@ -263,12 +263,11 @@ final class PetRigChoreographer {
             out.bones[1].angle -= 0.036 * side
             out.bones[2].angle += 0.042 * trail
             out.bones[5].dy -= 0.012 * max(0, side)
-            out.bones[7].dx -= (dancing ? 0.019 : 0.010) * trail
+            out.bones[7].dx -= 0.019 * trail
         default:
             return
         }
-        let direction: Float = input.walkDirectionX < 0 ? -1 : 1
-        let swing = -cos(phase) * reach * env * (dancing ? 0.65 : direction)
+        let swing = -cos(phase) * reach * env * 0.65
         // The squared positive half-cycle has zero velocity at heel strike.
         let rise = lift * cycle * cycle * env
         out.step = (.init(swing, cycle > 0 ? -rise : 0), .init(-swing, cycle < 0 ? -rise : 0))
@@ -304,6 +303,8 @@ final class PetRigChoreographer {
         case "joi":
             out.bones[5].angle += (input.poseKey == "rain" ? 0.116 : 0.046) * envelope
             out.bones[5].dy -= 0.014 * envelope
+            out.bones[6].angle -= 0.059 * envelope + 0.024 * sweep
+            out.bones[6].dy -= 0.012 * envelope
             out.bones[2].dy += 0.006 * envelope
             out.bones[7].dx += 0.012 * sweep
         default:
@@ -315,6 +316,7 @@ final class PetRigChoreographer {
         var out = PetSkeletonTargets()
         let dt = Float(max(0, min(0.05, input.phase - (lastPhase ?? input.phase))))
         lastPhase = input.phase
+        if !input.isDragging || input.reduceMotion || input.mood == "sleep" || input.isAtlas { dragTrail = 0 }
         if input.isAtlas || input.reduceMotion || input.mood == "sleep" {
             out.rigStrength = 0.0
             out.dragFactor = 0.0
@@ -338,7 +340,7 @@ final class PetRigChoreographer {
         out.rigStrength = 1.0
         out.dragFactor = input.isDragging ? 1.0 : 0.0
         out.pivotV = input.isDragging ? 0.26 : 0.95
-        Self.applySteps(input, amplitude: tempMul, to: &out)
+        Self.applyDance(input, amplitude: tempMul, to: &out)
 
         // 1. Slow Continuous Living Baseline (3.8–5.2s calm breathing & weight shift — zero jitter!)
         let slowFreq: Float = isJoi ? 1.18 : (isWhale ? 1.32 : (isRocky ? 1.25 : 1.48))
@@ -601,8 +603,46 @@ final class PetRigChoreographer {
             }
         }
 
-        // 5. Scruff-Suspended Drag Dangle (Gravity-Hanging Limbs, Feet, Ears & Tail!)
-        if input.isDragging {
+        // 5. While suspended, the paws follow the change of direction first.
+        // The feet and ears catch up, then settle when the pointer stops.
+        let hero = input.poseKey == "idle" || input.poseKey == "talk" || input.poseKey == "blink"
+        if input.isDragging && (hero && (isDog || isWhale || isRocky) || (isWhale && input.poseKey == "chibi")) {
+            let swing = max(-0.32, min(0.32, input.dragAngle))
+            dragTrail += (swing - dragTrail) * (1 - exp(-11 * dt))
+            let lag = dragTrail
+            let change = swing - lag
+            if isRocky {
+                // Keep the carapace rigid. The front leg hangs lower than
+                // the far contact, with the free claw turned slightly inward.
+                out.bones[4].angle -= 0.16 * lag
+                out.bones[5].angle += 0.32 * lag
+                out.bones[6].angle += 0.067 - 0.24 * change
+                out.bones[6].dy += 0.009
+            } else {
+                out.bones[1].angle += 0.13 * swing
+                out.bones[2].angle -= 0.22 * swing
+                if isDog {
+                    let raised = ch == "golden"
+                    out.bones[3].angle += -0.076 + 0.34 * lag
+                    out.bones[4].angle += 0.076 + 0.34 * lag
+                    out.bones[5].angle += raised ? -0.034 - 0.24 * swing : 0.044 + 0.26 * swing
+                    out.bones[6].angle += -0.044 + 0.24 * swing
+                    out.bones[5].dy -= 0.023 * change
+                    out.bones[6].dy += 0.023 * change
+                    out.bones[7].angle += raised ? -0.49 * lag : 0.10 * lag
+                } else {
+                    out.bones[3].angle -= 0.45 * lag
+                    out.bones[4].angle += 0.29 * lag
+                    out.bones[5].angle -= 0.045 + 0.20 * swing
+                    out.bones[6].dy -= 0.009 + 0.012 * abs(change)
+                    out.bones[7].angle += (input.poseKey == "chibi" ? -0.39 : 0.16) * lag
+                }
+                if ch == "pup" || isWhale {
+                    let dx = (isWhale ? -0.031 : -0.023) * lag
+                    out.step = (.init(dx, 0.008 - 0.026 * change), .init(dx, 0.008 + 0.026 * change))
+                }
+            }
+        } else if input.isDragging {
             let swing = max(-0.35, min(0.35, input.dragAngle))
             let dangleWave = sin(t * 4.8) * 0.055
             out.bones[1].angle += swing * 0.22

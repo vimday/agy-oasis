@@ -1,5 +1,6 @@
 import { BUILTIN_COMPANION_IDS, buildBuiltinCompanionSvg } from './builtin-companions.js';
-import { resolveCompanionPoseKey, type DesktopPetStyleId } from './pet-pose-map.js';
+import type { DesktopPetStyleId } from './pet-pose-map.js';
+import { resolveStagePortrait, type StagePortraits } from './living-stage-portraits.js';
 import { VECTOR_COMPANION_META, buildVectorCompanionSvg, isVectorCompanionId, type VectorCompanionMood } from './vector-companions.js';
 import type { DotMatrixChannel } from './dot-matrix-screen.js';
 import { isExtraStageMode } from './interactive-stages.js';
@@ -149,11 +150,15 @@ function resolveEntityPackSpriteUri(
   return set ? set[pose] || set.idle || '' : '';
 }
 
+// Keep full data URIs out of DOM attributes without conflating same-length
+// replacement images that happen to share an encoded suffix.
+const renderedArt = new WeakMap<HTMLDivElement, string>();
+
 export function renderActorContents(
   doc: Document, actor: HTMLDivElement, idx: number, id: string, totalSquad: number,
   stageWidth: number, s: LivingStageState, pose: CompanionPose, gazeX: number, blinking: boolean,
   miniOrb?: MiniOrbMount | null, matrix?: { frame: number; channel: DotMatrixChannel; typing: boolean } | null,
-  hookMood?: VectorCompanionMood | null, phase = 0,
+  hookMood?: VectorCompanionMood | null, phase = 0, portraits?: StagePortraits, interacting = false,
 ): void {
   const px = computeAdaptiveActorSize(s.petScale, stageWidth, totalSquad, s.formation, idx === 0);
   const visualHost = actor.querySelector('.oasis-ls-visual') as HTMLDivElement | null;
@@ -168,20 +173,18 @@ export function renderActorContents(
   const knownCompanion = Boolean(vectorId) || BUILTIN_COMPANION_IDS.includes(id as typeof BUILTIN_COMPANION_IDS[number]);
   const useMiniOrb = idx === 0 && !usePackSprite && s.instrumentArchetype === 'progress-orb' && (s.entityMode === 'instrument' || (s.entityMode === 'hybrid' && !knownCompanion)) && Boolean(miniOrb);
 
-  const effMood: VectorCompanionMood = pose === 'sleep' ? 'sleep' : (hookMood ?? s.status);
+  const { key: poseKey, artUri, effMood, displayPose } = resolveStagePortrait(idx, vectorId, s, pose, hookMood, portraits, interacting);
   const milestone: MilestoneAccessoryId =
     idx === 0 && !s.muted && stageWidth >= 480 ? resolveMilestoneTier(s.dailyPrompts, Boolean(s.isLateNight)) : 'none';
-  const mSig = matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
+  const mSig = !vectorId && matrix && s.instrumentArchetype === 'dot-matrix' ? `${matrix.channel}:${matrix.frame}:${matrix.typing ? 1 : 0}` : '';
   const colorSig = vectorId ? '' : `${s.accentHex}|${s.accentRgb?.join(',') ?? ''}`;
-  const poseKey = vectorId ? resolveCompanionPoseKey(vectorId, effMood, s.desktopPetStyle ?? 'auto', (phase & 1) === 1) : '';
-  const standbyJoi = vectorId === 'joi' && effMood === 'sleep' ? (s.desktopPetStyle && s.desktopPetStyle !== 'auto' ? (s.desktopPetStyle === 'glitch' ? 'error' : s.desktopPetStyle) : 'coat') : '';
-  const artKey = poseKey || standbyJoi;
-  const artUri = vectorId && artKey ? (s.desktopPetPoses?.[vectorId]?.[artKey] ?? s.desktopPetArt?.[vectorId]) : undefined;
-  const artSig = artUri ? `${poseKey}:${artUri.length}:${artUri.slice(-16)}` : `${poseKey}:0`;
+  const artSig = artUri ? poseKey : '';
   const gazeSig = vectorId ? '' : `${Math.round(gazeX * 10)}|${blinking ? 1 : 0}`;
-  const phaseSig = vectorId && (effMood === 'working' || effMood === 'reading') ? phase : 0;
-  const renderSig = `${id}|${pose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${s.orbMode ?? ''}|${Math.round(s.contextPct)}|${gazeSig}|${phaseSig}|${artSig}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
+  const phaseSig = vectorId && !artUri && (effMood === 'working' || effMood === 'reading') ? phase : 0;
+  const renderSig = `${id}|${displayPose}|${px}|${s.entityMode}|${s.instrumentArchetype}|${s.origamiForm ?? 'cat'}|${s.spriteTier}|${s.isDark ? 1 : 0}|${colorSig}|${effMood}|${vectorId ? '' : s.orbMode ?? ''}|${vectorId ? 0 : Math.round(s.contextPct)}|${gazeSig}|${phaseSig}|${artSig}|${usePackSprite ? spriteUri.slice(0, 48) + spriteUri.length : ''}|${useMiniOrb ? 'orb' : ''}|${milestone}|${s.terrariumProps ? 1 : 0}|${s.crowns ? 1 : 0}|${s.milestoneTheme}|${mSig}`;
 
+  if (artUri && actor.getAttribute('data-portrait') !== poseKey) actor.setAttribute('data-portrait', poseKey);
+  else if (!artUri) { actor.removeAttribute('data-portrait'); renderedArt.delete(actor); }
   if (useMiniOrb && miniOrb) {
     if (miniOrb.canvas.parentElement === visualHost && actor.getAttribute('data-render-sig') === renderSig) return;
     if (miniOrb.canvas.parentElement !== visualHost) {
@@ -196,7 +199,8 @@ export function renderActorContents(
     actor.setAttribute('aria-label', 'Oasis Progress Orb');
     actor.setAttribute('data-render-sig', renderSig);
   } else {
-    if (actor.getAttribute('data-render-sig') === renderSig) return;
+    if (actor.getAttribute('data-render-sig') === renderSig && renderedArt.get(actor) === artUri) return;
+    if (artUri) renderedArt.set(actor, artUri);
     actor.setAttribute('data-render-sig', renderSig);
     if (idx === 0 && miniOrb?.attached) { miniOrb.engine.detach(); miniOrb.attached = false; }
     visualHost.replaceChildren();
@@ -204,7 +208,7 @@ export function renderActorContents(
       actor.setAttribute('data-vector', vectorId);
       const vm = VECTOR_COMPANION_META[vectorId];
       actor.setAttribute('aria-label', typeof s.locale === 'string' && /^zh\b/i.test(s.locale) ? vm.zhName : vm.name);
-      const svg = buildVectorCompanionSvg(doc, { id: vectorId, mood: effMood, pose, sizePx: px, isDark: s.isDark, gazeX, blinking, phase, artUri });
+      const svg = buildVectorCompanionSvg(doc, { id: vectorId, mood: effMood, pose: displayPose, sizePx: px, isDark: s.isDark, gazeX, blinking, phase, artUri });
       svg.setAttribute('class', 'oasis-ls-sprite');
       visualHost.appendChild(svg);
     } else {

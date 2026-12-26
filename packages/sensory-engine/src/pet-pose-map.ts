@@ -3,13 +3,13 @@ import type { VectorCompanionId, VectorCompanionMood } from './companion-vector-
 export type DesktopPetStyleId =
   | 'auto' | 'billboard' | 'cyber' | 'rain' | 'noir' | 'coat' | 'sync' | 'glitch'
   | 'royal' | 'knight' | 'holiday' | 'duo'
-  | 'sailor' | 'hoodie' | 'r1' | 'plush'
+  | 'sailor' | 'hoodie' | 'r1' | 'plush' | 'chibi'
   | 'basalt' | 'xenonite' | 'eva'
   | 'tars' | 'case' | 'endurance';
 
 export const JOI_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'billboard', 'cyber', 'rain', 'noir', 'coat', 'sync', 'glitch']);
 export const MOONLAB_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'royal', 'knight', 'holiday', 'duo']);
-export const WHALE_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'sailor', 'hoodie', 'r1', 'plush']);
+export const WHALE_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'sailor', 'hoodie', 'r1', 'plush', 'chibi']);
 export const ROCKY_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'basalt', 'xenonite', 'eva']);
 export const TARS_STYLE_IDS: readonly DesktopPetStyleId[] = Object.freeze(['auto', 'tars', 'case', 'endurance']);
 
@@ -20,6 +20,14 @@ export function getStyleIdsForCompanion(id: VectorCompanionId): readonly Desktop
   if (id === 'tars') return TARS_STYLE_IDS;
   if (id === 'pup' || id === 'golden') return MOONLAB_STYLE_IDS;
   return [];
+}
+
+// The three studio takes have calibrated framing and 320 px cells. Legacy
+// 4×3 and 6×6 sheets (including locally imported clips) retain their timing.
+export function companionTake(id: string, width: number, height: number) {
+  if (id === 'pup' && width === 2560 && height === 1920) return { cols: 8, rows: 6, scale: 1.02, dx: 0, dy: -3 };
+  if (id === 'joi' && width === 3200 && height === 2560) return { cols: 10, rows: 8, scale: 1.065, dx: -1, dy: -3 };
+  if (id === 'rocky' && width === 2880 && height === 2560) return { cols: 9, rows: 8, scale: 1.21, dx: -2, dy: -31 };
 }
 
 export function defaultPoseForCompanion(id: VectorCompanionId): string {
@@ -97,6 +105,7 @@ export function resolvePetStyleLabel(style: DesktopPetStyleId, locale?: string):
   if (style === 'hoodie') return isTw ? '大肥魚衛衣' : isZh ? '大肥鱼卫衣' : 'Hoodie';
   if (style === 'r1') return isTw ? 'R1 星海裙' : isZh ? 'R1 星海裙' : 'R1 Star';
   if (style === 'plush') return isTw ? '純萌大肥魚' : isZh ? '纯萌大肥鱼' : 'Whale';
+  if (style === 'chibi') return isTw ? 'Q 版藍鯨娘' : isZh ? 'Q 版蓝鲸娘' : 'Chibi Whale';
   if (style === 'basalt') return isTw ? '火山岩原版' : isZh ? '火山岩原版' : 'Basalt';
   if (style === 'xenonite') return isTw ? '氙石晶甲' : isZh ? '氙石晶甲' : 'Xenonite';
   if (style === 'eva') return isTw ? '深空航天服' : isZh ? '深空航天服' : 'EVA Suit';

@@ -141,7 +141,7 @@ struct PetAtlasFrameSlice {
     let nextFrameRect: SIMD4<Float>   // (u0, v0, uW, vH)
     let frameBlend: Float             // 0.0 for crisp, [0,1] for crossfade or state transition blend
     let flipX: Bool
-    let flipScale: Float              // smooth damped horizontal mirror [-1..+1] (no 0ms snap)
+    let flipScale: Float              // +1 original, -1 reflected at full width
     let isCrisp: Bool
     let physicsMode: Int              // 0=pup, 1=golden, 2=whale, 3=joi, 4=rocky/rigid, 5=tars
     let stateKey: String
@@ -340,7 +340,6 @@ struct PetActionMachine {
     private var animCursor: Double = 0.0
     private var walkDistPx: Double = 0.0
     private var facingLeft = false
-    private var flipScaleCurrent: Float = 1.0
     private var transitionFromRect: SIMD4<Float>? = nil
     private var transitionElapsed: Double = 0.0
     private let transitionDuration: Double = 0.16
@@ -352,7 +351,6 @@ struct PetActionMachine {
         animCursor = 0.0
         walkDistPx = 0.0
         facingLeft = false
-        flipScaleCurrent = 1.0
         transitionFromRect = nil
         transitionElapsed = 0.0
         lastSlice = nil
@@ -458,22 +456,29 @@ struct PetActionMachine {
             wanted = "idle"
         }
 
-        guard let (resolvedKey, anim) = Self.resolveState(wanted, in: bundle.manifest.states) else {
+        return frame(in: bundle, character: character, wanted: wanted, dt: dt,
+                     walkDeltaX: walkDeltaX, walkDirX: walkDirX, reduceMotion: reduceMotion)
+    }
+
+    mutating func frame(in bundle: PetAtlasBundle, character: String, wanted: String, dt: Double,
+                        walkDeltaX: Double, walkDirX: Double, reduceMotion: Bool) -> PetAtlasFrameSlice? {
+        if lastCharacter != character {
+            reset()
+            lastCharacter = character
+        }
+        let previousFacing = facingLeft
+        if wanted == "walk" && abs(walkDirX) > 0.01 { facingLeft = walkDirX < 0 }
+        // Codex imports expose walk + walkLeft. The manifest parser folds
+        // state names to lowercase. Keep a single distance cursor across rows.
+        let states = bundle.manifest.states
+        let directional = wanted == "walk" ? states[facingLeft ? "walkleft" : "walkright"] : nil
+        let selection = directional.map { ("walk", $0) } ?? Self.resolveState(wanted, in: states)
+        guard let (resolvedKey, anim) = selection else {
             lastSlice = nil
             return nil
         }
-
-        if lastCharacter != character {
-            lastCharacter = character
-            activeStateKey = resolvedKey
-            animCursor = 0.0
-            walkDistPx = 0.0
-            facingLeft = false
-            flipScaleCurrent = 1.0
-            transitionFromRect = nil
-            transitionElapsed = 0.0
-        } else if activeStateKey != resolvedKey {
-            // Smooth 160ms inter-state transition blend instead of 0ms hard cut!
+        let turning = resolvedKey == "walk" && activeStateKey == "walk" && facingLeft != previousFacing
+        if activeStateKey != resolvedKey {
             transitionFromRect = lastSlice?.frameRect
             transitionElapsed = 0.0
             activeStateKey = resolvedKey
@@ -486,11 +491,10 @@ struct PetActionMachine {
         if reduceMotion {
             pos = 0.0
         } else if resolvedKey == "walk" {
-            if abs(walkDirX) > 0.01 { facingLeft = (walkDirX < 0) }
             let moved = abs(walkDeltaX)
             if moved > 0.01 {
                 walkDistPx += moved
-            } else if isWalking {
+            } else if wanted == "walk" {
                 walkDistPx += safeDt * anim.stridePx * anim.fps
             }
             pos = walkDistPx / max(4.0, anim.stridePx)
@@ -525,20 +529,16 @@ struct PetActionMachine {
         let shouldFlipX: Bool
         if let explicitFlip = anim.flipX {
             shouldFlipX = explicitFlip
-        } else if resolvedKey == "walk" {
+        } else if resolvedKey == "walk" && directional == nil {
             let nativeFacesLeft = (bundle.manifest.facing == "left")
             shouldFlipX = (facingLeft != nativeFacesLeft)
         } else {
             shouldFlipX = false
         }
-        let targetFlip: Float = shouldFlipX ? -1.0 : 1.0
-        if reduceMotion || safeDt <= 0 {
-            if abs(flipScaleCurrent) < 0.05 { flipScaleCurrent = targetFlip }
-            if reduceMotion { flipScaleCurrent = targetFlip }
-        } else {
-            let alpha = Float(1.0 - exp(-safeDt * 18.0))
-            flipScaleCurrent += (targetFlip - flipScaleCurrent) * alpha
-            if abs(targetFlip - flipScaleCurrent) < 0.01 { flipScaleCurrent = targetFlip }
+        // Both texture samples share one orientation in Metal. A turn must
+        // discard any previous-row transition or the old frame flips too.
+        if turning || reduceMotion || lastSlice?.flipX != shouldFlipX {
+            transitionFromRect = nil
         }
 
         // Apply 160ms inter-state crossfade blend when transitioning between rows
@@ -563,8 +563,8 @@ struct PetActionMachine {
             frameRect: outR0,
             nextFrameRect: outR1,
             frameBlend: outBlend,
-            flipX: flipScaleCurrent < 0,
-            flipScale: flipScaleCurrent,
+            flipX: shouldFlipX,
+            flipScale: shouldFlipX ? -1 : 1,
             isCrisp: isCrisp,
             physicsMode: Self.physicsMode(character: character, manifestPhysics: bundle.manifest.physics),
             stateKey: resolvedKey,

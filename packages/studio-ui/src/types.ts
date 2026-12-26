@@ -281,6 +281,7 @@ export interface StudioSnapshot {
   activeOrbState: OrbState;
   sensory?: SensoryState;
   desktopPet?: DesktopPetConfig;
+  desktopPetMood?: 'idle' | 'working' | 'reading' | 'waiting' | 'happy' | 'error' | 'sleep';
   desktopPetAvailable?: boolean;
   desktopPetArt?: Readonly<Record<string, string>>;
   desktopPetPoses?: Readonly<Record<string, Readonly<Record<string, string>>>>;

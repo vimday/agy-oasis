@@ -116,6 +116,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
     var screenAsleep = false
     var isAutoSleeping = false
+    var presentation = PetPresentation()
     var isHovered = false
     var isProximityTracked = false
     var proximityWeight: Double = 0
@@ -315,6 +316,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         activeQuip = nil
         activeBubbleConversationId = nil
         burstMoodOverride = nil
+        presentation.reset()
         lastRenderedChar = ""
         lastRenderedPoseKey = ""
         morphFromPoseKey = nil
@@ -325,6 +327,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         canvas?.releaseSurface()
         PetAlphaHitMaskCache.releaseAll()
         PetArtCache.releaseAll()
+        PetWalkClip.releaseAll()
         PetAtlasCache.releaseAll()
     }
 
@@ -457,10 +460,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         if wasHidden || prev.character != resolved.character {
             pendingGreeting = true
         }
-        if resolved.mood != "idle" {
-            isAutoSleeping = false
-            cancelSleepWorkItem()
-        }
+        if resolved.mood != "idle" { cancelSleepWorkItem() }
 
         if hasAppliedInitialState && resolved.bondLevel > prev.bondLevel {
             PetHaptics.perform(.levelChange)
@@ -479,12 +479,9 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         }
 
         if moodChanged {
-            choreographer.triggerMoodTransition(from: prev.mood, to: resolved.mood, temperament: resolved.temperament, now: now)
             if resolved.mood == "happy" || resolved.mood == "error" {
                 burstUntil = max(burstUntil, now + 2.5)
                 burstMoodOverride = nil
-            } else if resolved.mood == "idle" {
-                isAutoSleeping = false
             }
             if isEdgeTucked {
                 if resolved.mood == "waiting" || resolved.mood == "error" {
@@ -514,12 +511,26 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         guard state.effectiveVisible, !screenAsleep, let panel else { return }
         // Passive ambient spontaneous banter from daemon NEVER wakes a sleeping, occluded, or away pet (P0-1)!
         if ev.passive {
-            if isAutoSleeping || !panel.occlusionState.contains(.visible) || Self.safeSecondsSinceLastInput() > 120.0 {
+            if isAutoSleeping || presentation.clock.visible == "sleep" || presentation.waking(CFAbsoluteTimeGetCurrent())
+                || !panel.occlusionState.contains(.visible) || Self.safeSecondsSinceLastInput() > 120.0 {
                 return
             }
         }
         let now = CFAbsoluteTimeGetCurrent()
         let durSec = Double(ev.durationMs) / 1000.0
+        if !ev.passive && ["poke", "chat", "stroll", "chase", "trick", "spin", "treat", "dance"].contains(ev.kind) {
+            if wakeOnContact(now), presentation.waking(now) {
+                if ev.kind == "poke" { return }
+                let mapped: String = switch ev.kind {
+                case "trick": "signature_trick"
+                case "spin": "spin_flourish"
+                case "treat": "toss_treat"
+                default: ev.kind
+                }
+                presentation.deferredPlay = (mapped, ev.quip, ev.kind == "chat" ? max(3.6, durSec) : durSec)
+                return
+            }
+        }
         cancelPokeFallbackWorkItem()
         isAutoSleeping = false
         idleAwakeSince = now
@@ -629,12 +640,6 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         reconcileTimers()
     }
 
-    func effectiveMoodNow(_ now: CFAbsoluteTime) -> String {
-        if now < burstUntil, let override = burstMoodOverride { return override }
-        if state.mood == "idle" && isAutoSleeping { return "sleep" }
-        return state.mood
-    }
-
     func onAnimationTick(dt: Double) {
         guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true else {
             stopFrameTimer()
@@ -657,12 +662,13 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         }
 
         let curMood = effectiveMoodNow(now)
-        let isAtlasActive = actionMachine.lastSlice != nil
+        let isAtlasActive = actionMachine.lastSlice != nil || physicsState.walkFrame != nil || presentation.wake != nil
         let allowCuriosity = !isAtlasActive && curMood == "waiting"
             && !physicsState.isDragging && !physicsState.isFlinging && !physicsState.isWalking
             && !trickState.isActive(now: now)
         fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
-        let physStep = physicsState.tick(dt: dt, now: now, character: state.character)
+        let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
+        let physStep = physicsState.tick(dt: dt, now: now, character: state.character, charSize: metrics.charSize, pose: lastRenderedPoseKey)
         applyPhysicsStep(physStep, now: now)
         applyEdgePeekStep(dt: dt)
         _ = trickState.tick(now: now)
@@ -689,7 +695,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             wantTalkSprite: wantTalk,
             warmth: effWarmth,
             temperament: state.temperament,
-            allowBlinkWhileSuppressed: physicsState.isDragging
+            allowBlinkWhileSuppressed: physicsState.isDragging || physicsState.isWalking
         )
         let activePokeProg: Float = (pokeDuration > 0 && now >= pokeStartedAt && now < pokeStartedAt + pokeDuration)
             ? Float((now - pokeStartedAt) / pokeDuration)
@@ -710,8 +716,6 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             isProximityTracked: isProximityTracked,
             isDragging: physicsState.isDragging,
             isWalking: physicsState.isWalking,
-            walkStridePhase: physicsState.walkStridePhase,
-            walkDirectionX: Float(physicsState.walkDirectionX),
             isDancing: physicsState.isDancingNow(now: now),
             danceProgress: physicsState.danceProgress(now: now),
             isAtlas: isAtlasActive,
@@ -757,7 +761,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             walkDirX: physicsState.walkDirectionX,
             isDancing: physicsState.isDancingNow(now: now),
             isPoke: pokeDuration > 0 && now < pokeStartedAt + pokeDuration,
-            isSleeping: curMood == "sleep" || isAutoSleeping,
+            isSleeping: effectiveMoodNow(now) == "sleep",
             hasCameo: fxState.activeCameoPose(now: now) != nil,
             reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         )
@@ -781,10 +785,29 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
     // Art and joint coordinates must always select the same pose. Leave the desk
     // behind when walking, including during a working session.
+    var bodyPoseForTouch: String { lastRenderedPoseKey }
+
     private func bodyPose(mood: String, now: CFAbsoluteTime) -> String {
         let activeStyle = morphOverrideStyle ?? state.style
-        if mood != "sleep", mood != "error", let cameo = fxState.activeCameoPose(now: now) { return cameo }
-        let performing = physicsState.isWalking || physicsState.isDancingNow(now: now)
+        if presentation.waking(now) {
+            return presentation.wake != nil ? DesktopPetState.defaultPose(for: state.character)
+                : DesktopPetState.resolvePoseKey(character: state.character, mood: "idle", style: activeStyle, altFrame: false)
+        }
+        if mood == "sleep", state.character == "joi", PetArtCache.isBundled("joi", pose: "coat"),
+           PetArtCache.isBundled("joi", pose: "blink") { return "blink" }
+        // A frame sequence owns the entire silhouette. Keep resolving the
+        // current outfit underneath it so a stop returns directly to that pose.
+        if (physicsState.isWalking || physicsState.gait.amount > 0),
+           state.character == "whale" || state.character == "tars" {
+            let pose = DesktopPetState.resolvePoseKey(character: state.character,
+                mood: "idle", style: activeStyle, altFrame: false)
+            if PetWalkProfile(character: state.character, pose: pose) != nil
+                || (state.character == "tars" && pose == "endurance") { return pose }
+            return DesktopPetState.defaultPose(for: state.character)
+        }
+        let pinned = (state.character == "joi" && activeStyle != "auto") || activeStyle == "chibi"
+        if !pinned, mood != "sleep", mood != "error", let cameo = fxState.activeCameoPose(now: now) { return cameo }
+        let performing = physicsState.isDancingNow(now: now)
             || physicsState.isCatchingTreat(now: now)
         if performing && activeStyle == "auto" && mood != "sleep" && mood != "error"
             && !PetAtlasCache.isCustomCharacter(state.character) {
@@ -808,10 +831,11 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             return nextPose
         }
         if lastRenderedPoseKey != nextPose {
-            if !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty {
+            if !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 morphFromPoseKey = lastRenderedPoseKey
                 morphStartedAt = now
-                morphDuration = (state.character == "joi") ? 0.40 : 0.24
+                let resting = lastRenderedPoseKey == "sleep" || nextPose == "sleep" || presentation.waking(now)
+                morphDuration = resting ? 0.88 : (state.character == "joi" ? 0.40 : 0.36)
                 morphUntil = now + morphDuration
             } else {
                 morphFromPoseKey = nil
@@ -825,8 +849,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     func renderCurrentFrame() {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible, let canvas else { return }
         let now = CFAbsoluteTimeGetCurrent()
-        let mood = effectiveMoodNow(now)
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let mood = displayMood(now, reduced: reduced)
         let animating = displayDriver.isRunning && !reduced
         let poseKey = trackPoseTransition(mood: mood, now: now)
         let pokeProgress: Double
@@ -842,7 +866,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             morphProgress = 1.0
         }
         let activeStyle = morphOverrideStyle ?? state.style
-        let atlasSlice: PetAtlasFrameSlice? = animating
+        let communitySlice: PetAtlasFrameSlice? = animating
             ? actionMachine.lastSlice
             : actionMachine.advance(
                 dt: 0.0,
@@ -855,10 +879,11 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
                 walkDirX: physicsState.walkDirectionX,
                 isDancing: physicsState.isDancingNow(now: now),
                 isPoke: pokeProgress > 0,
-                isSleeping: mood == "sleep" || isAutoSleeping,
+                isSleeping: effectiveMoodNow(now) == "sleep",
                 hasCameo: fxState.activeCameoPose(now: now) != nil,
                 reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             )
+        let atlasSlice = communitySlice ?? (reduced ? nil : presentation.wakeFrame(now) ?? physicsState.walkFrame)
         let physNow = reduced ? PetPhysicsPose.neutral : physicsState.pose(now: now, phase: phase, character: state.character)
         let snap = PetRenderSnapshot(
             state: state,
@@ -891,12 +916,14 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             flowEnergy: physNow.flowEnergy,
             flowBeatSign: physNow.flowBeatSign,
             walkStridePhase: reduced ? 0 : physicsState.walkStridePhase,
+            walkAmount: reduced ? 0 : physicsState.gait.amount,
+            walkDirection: physicsState.gait.direction,
             tarsSaluteProgress: reduced ? 0 : tarsSaluteProgress,
             tarsWindmillProgress: reduced ? 0 : tarsWindmillProgress,
             whaleTailBoost: reduced ? 0 : lastWhaleTailBoost,
             atlasSlice: atlasSlice,
             hoveredSatellite: hoveredSatellite,
-            isWalking: !reduced && physicsState.isWalking
+            isWalking: !reduced && (physicsState.isWalking || physicsState.gait.amount > 0)
         )
         canvas.commitFrame(snap)
         if panel.isVisible {
@@ -1018,7 +1045,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         guard state.effectiveVisible, panel?.isVisible == true else { return }
         // Outer pass-by NEVER wakes an auto-sleeping or Zen-sleeping pet (strict 0.0% sleep CPU guarantee!)
         let now = CFAbsoluteTimeGetCurrent()
-        if (isAutoSleeping || effectiveMoodNow(now) == "sleep") && !directHover { return }
+        // Crossing the pillow is not a request to get up.
+        if isAutoSleeping || effectiveMoodNow(now) == "sleep" || presentation.waking(now) { return }
         // P0: Prevent 125Hz Metal redraw storm when cursor sweeps empty transparent panel margin (weight == 0)
         if !directHover && weight <= 0.01 && !isHovered && !isProximityTracked { return }
         let prevHovered = isHovered
@@ -1030,7 +1058,6 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         fxState.hoverY = ny
         if directHover {
             if !prevHovered {
-                isAutoSleeping = false
                 idleAwakeSince = now
                 cancelSleepWorkItem()
                 edgePeekLeaveGraceUntil = 0

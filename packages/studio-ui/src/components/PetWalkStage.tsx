@@ -1,0 +1,201 @@
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { toZhTw } from '@agy-oasis/i18n/studio';
+import { ZOOM } from './pet-stage-approach.js';
+import { sheetPainter } from './pet-stage-sheet.js';
+import { fitStageWalk, patrolStage, stageHop, stepStageWalk, walkTo, type StageWalk } from './pet-stage-walk.js';
+
+interface Props {
+  walk: StageWalk;
+  enabled: boolean;
+  patrol: boolean;
+  hint: string;
+  locale: string;
+  onWalkDrag?: () => void;
+  children: ComponentChildren;
+}
+
+export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, children }: Props) {
+  const label = (zh: string, en: string) => locale === 'zh-TW' ? toZhTw(zh) : locale === 'zh-CN' ? zh : en;
+  const { front, forward, sheet } = walk;
+  const playable = enabled && walk.canWalk;
+  const instruction = sheet && forward
+    ? label('拖动角色、点地面或按空格播放步行，Esc 键站定', 'Drag the character, click the ground or press Space to walk. Escape stops.')
+    : front
+    ? label('点地面或按空格走近你，Esc 键站定并回到原位', 'Click the ground or press Space to step closer. Escape returns to the original distance.')
+    : label('点地面或按左右键移动，Home 键回中，Esc 键停下', 'Click the ground or use the arrow keys to walk. Home returns to center. Escape stops.');
+  const ref = useRef<HTMLDivElement>(null);
+  const frames = useRef<HTMLCanvasElement>(null);
+  const press = useRef<PointerEvent | null>(null);
+  const windowRelease = useRef<(() => void) | null>(null);
+  const controls = useRef<{ go: (x: number) => void; patrol: () => void } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !playable || typeof requestAnimationFrame === 'undefined') return;
+    const drawSheet = sheet && frames.current ? sheetPainter(frames.current, sheet) : undefined;
+    if (sheet && !drawSheet) return;
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let frame = 0, previous = 0;
+    let visible = true, disposed = false;
+    const show = () => {
+      if (drawSheet && walk.moving) drawSheet(walk.elapsed);
+      if (walk.id === 'pup' && !sheet?.fit) {
+        const t = walk.moving ? Math.min(1, walk.elapsed) : 0;
+        el.style.setProperty('--walk-scale', (1 + 0.03 * t * t * (3 - 2 * t)).toFixed(5));
+      }
+      if (front) {
+        const zoom = front.depth * ZOOM;
+        el.style.setProperty('--walk-scale', (1 + zoom).toFixed(5));
+        el.style.setProperty('--walk-drop', (zoom * walk.size * 0.45).toFixed(2) + 'px');
+      } else {
+        el.style.setProperty('--walk-x', walk.offset.toFixed(2) + 'px');
+        el.style.setProperty('--walk-goal', walk.goal.toFixed(2) + 'px');
+      }
+      el.style.setProperty('--walk-lift', stageHop(walk).toFixed(2) + 'px');
+      const walking = walk.moving ? '1' : '0';
+      const facing = forward ? 'front' : walk.facing > 0.03 ? 'right' : walk.facing < -0.03 ? 'left' : 'center';
+      if (el.dataset.walking !== walking) {
+        if (drawSheet && el.dataset.walking === '1') walk.wake?.();
+        el.dataset.walking = walking;
+      }
+      if (el.dataset.facing !== facing) el.dataset.facing = facing;
+    };
+    const step = (now: number) => {
+      if (previous) stepStageWalk(walk, (now - previous) / 1000);
+      show();
+      frame = (front?.active ?? walk.moving) ? requestAnimationFrame(step) : 0;
+      previous = frame ? now : 0;
+    };
+    const sync = () => {
+      if (disposed) return;
+      if (media?.matches && (front?.active ?? walk.moving)) walkTo(walk, walk.goal, true);
+      if (visible && !document.hidden && (front?.active ?? walk.moving)) {
+        if (!frame) frame = requestAnimationFrame(step);
+      } else {
+        if (frame) cancelAnimationFrame(frame);
+        frame = previous = 0;
+      }
+      show();
+    };
+    controls.current = {
+      go: x => { walkTo(walk, x, media?.matches); sync(); },
+      patrol: () => { if (!media?.matches) { patrolStage(walk); sync(); } },
+    };
+    const resize = () => { if (!disposed) { fitStageWalk(walk, el.clientWidth); sync(); } };
+    const dimensions = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    const viewport = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
+      visible = !!entry?.isIntersecting;
+      sync();
+    });
+    dimensions?.observe(el);
+    viewport?.observe(el);
+    resize();
+    media?.addEventListener?.('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      disposed = true;
+      dimensions?.disconnect();
+      viewport?.disconnect();
+      windowRelease.current?.();
+      windowRelease.current = null;
+      press.current = null;
+      delete el.dataset.walking;
+      delete el.dataset.facing;
+      controls.current = null;
+      media?.removeEventListener?.('change', sync);
+      document.removeEventListener('visibilitychange', sync);
+      if (frame) cancelAnimationFrame(frame);
+      walkTo(walk, 0, true);
+      for (const key of ['x', 'goal', 'scale', 'drop', 'lift']) el.style.removeProperty('--walk-' + key);
+    };
+  }, [playable, walk]);
+
+  useLayoutEffect(() => {
+    if (patrol) controls.current?.patrol();
+  }, [patrol]);
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!playable || event.altKey || event.metaKey || event.ctrlKey) return;
+    let goal = walk.goal;
+    if (forward) {
+      if (event.key === ' ') goal = 1;
+      else if (event.key === 'Escape' || event.key === 'Home') goal = 0;
+      else return;
+    } else switch (event.key) {
+      case 'ArrowLeft': goal = Math.min(goal, walk.offset) - walk.cycle * 1.5; break;
+      case 'ArrowRight': goal = Math.max(goal, walk.offset) + walk.cycle * 1.5; break;
+      case 'Home': goal = 0; break;
+      case 'Escape': goal = walk.offset + walk.velocity * 0.07; break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (forward && event.repeat) return;
+    controls.current?.go(goal);
+  };
+  const onClick = (event: MouseEvent) => {
+    const bounds = ref.current?.getBoundingClientRect();
+    if (bounds) controls.current?.go(forward ? 1 : event.detail === 0 ? 0 : event.clientX - bounds.left - bounds.width / 2);
+  };
+  const onRelease = (event: PointerEvent) => {
+    if (event.pointerId !== press.current?.pointerId) return;
+    windowRelease.current?.();
+    windowRelease.current = null;
+    press.current = null;
+    if (!walk.dragging) return;
+    walk.dragging = false;
+    if (!forward) controls.current?.go(walk.offset);
+  };
+  const onPress = (event: PointerEvent) => {
+    if (event.button !== 0 || event.isPrimary === false || !(event.target as Element).closest('.oasis-pet-specimen')) return;
+    if (walk.moving) controls.current?.go(walk.offset + walk.velocity * 0.05);
+    if (sheet && playable) {
+      windowRelease.current?.();
+      press.current = event;
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        const up = (ev: PointerEvent) => onRelease(ev);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+        windowRelease.current = () => {
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+        };
+      }
+    }
+  };
+  const onMove = (event: PointerEvent) => {
+    const start = press.current;
+    if (!start || event.pointerId !== start.pointerId) return;
+    if (walk.dragging && typeof event.buttons === 'number' && (event.buttons & 1) === 0) { onRelease(event); return; }
+    const dx = event.clientX - start.clientX;
+    if (!walk.dragging && Math.hypot(dx, event.clientY - start.clientY) < 6) return;
+    const bounds = ref.current?.getBoundingClientRect();
+    if (!bounds || (forward && walk.dragging)) return;
+    if (!walk.dragging) { walk.dragging = true; onWalkDrag?.(); }
+    controls.current?.go(forward ? 1 : event.clientX - bounds.left - bounds.width / 2);
+  };
+  return <>
+    <div ref={ref} class="oasis-pet-runway" data-enabled={enabled ? '1' : '0'} data-front={forward ? '1' : '0'}
+      data-sheet={playable && sheet ? walk.id : undefined}
+      style={{ '--walk-width': walk.radius * 2 + 'px' }} onKeyDown={onKeyDown}
+      onPointerDown={onPress} onPointerMove={onMove} onPointerUp={onRelease} onPointerCancel={onRelease}
+      onLostPointerCapture={onRelease}>
+      {playable && <button type="button" class="oasis-pet-ground" aria-label={instruction}
+        aria-keyshortcuts={forward ? 'Space Home Escape' : 'ArrowLeft ArrowRight Home Escape'} onClick={onClick}>
+        {!forward && <span class="oasis-pet-route" aria-hidden="true" />}
+        {!forward && <span class="oasis-pet-destination" aria-hidden="true" />}
+      </button>}
+      {children}
+      {playable && sheet && <canvas ref={frames} class="oasis-pet-walk-sheet" aria-hidden="true"
+        style={{ width: walk.size + 'px', height: walk.size + 'px', transform: sheet.fit
+          ? 'translate(' + sheet.fit.dx / 3.2 + '%, ' + sheet.fit.dy / 3.2 + '%) scale(' + sheet.fit.scale + ')' : undefined }} />}
+    </div>
+    <span class="oasis-pet-gesture-hint">
+      {hint}
+      {playable && <span class="oasis-pet-walk-tip" title={instruction}>
+        {forward ? <><kbd>{label('空格', 'Space')}</kbd>{sheet ? label('或拖动角色步行', 'or drag to walk') : label('或点地面靠近', 'or click the ground to step closer')}</>
+          : <><kbd>←</kbd><kbd>→</kbd>{label('或拖动角色步行', 'or drag to walk')}</>}
+      </span>}
+    </span>
+  </>;
+}

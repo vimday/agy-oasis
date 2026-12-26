@@ -18,6 +18,17 @@ const petSyncMod = await loadWorkspaceModule('daemon', 'desktop-pet-sync');
 const petHelpersMod = await loadWorkspaceModule('daemon', 'desktop-pet-helpers');
 const petAssetsMod = await loadWorkspaceModule('daemon', 'pet-assets');
 
+function testWalkPng(cols, rows, cell = 32) {
+  const w = cols * cell, h = rows * cell;
+  const pixels = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (x % cell >= cell / 4 && x % cell < cell * 0.75) pixels[(y * w + x) * 4 + 3] = 255;
+    }
+  }
+  return store.encodePngRgba(w, h, pixels);
+}
+
 describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
   it('validates top-level desktopPet config defaults, scene preservation, and partial SettingsStore merge', (t) => {
     const parsed = protocol.OasisConfigSchema.parse({});
@@ -103,12 +114,15 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       const defPose = id === 'joi' ? 'coat' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
-    assert.equal(Object.keys(bundledPoses.pup ?? {}).length, 14);
-    assert.equal(Object.keys(bundledPoses.golden ?? {}).length, 14);
-    assert.equal(Object.keys(bundledPoses.whale ?? {}).length, 12);
-    assert.equal(Object.keys(bundledPoses.rocky ?? {}).length, 10);
-    assert.equal(Object.keys(bundledPoses.joi ?? {}).length, 9);
-    assert.equal(Object.keys(bundledPoses.tars ?? {}).length, 10);
+    for (const [id, count] of Object.entries({ pup: 14, golden: 14, whale: 13, rocky: 10, joi: 9, tars: 10 })) {
+      const { walk, wake, ...portraits } = bundledPoses[id];
+      assert.equal(Object.keys(portraits).length, count, id + ' portraits');
+      if (['pup', 'rocky', 'joi'].includes(id)) assert.match(walk, /^[0-9a-f]{12}\.w$/);
+      else assert.equal(walk, undefined);
+      if (['pup', 'golden'].includes(id)) assert.match(wake, /^[0-9a-f]{12}\.w$/);
+      else assert.equal(wake, undefined);
+    }
+    assert.match(bundledPoses.whale.chibi, /^[0-9a-f]{12}\.w$/);
     for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
       assert.ok(bundledPoses[id]?.talk, `${id} has pixel-locked talk.webp sprite`);
     }
@@ -154,6 +168,15 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'hoodie', false), 'hoodie');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'r1', false), 'r1');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'idle', 'plush', false), 'plush');
+    assert.deepEqual(sensory.getStyleIdsForCompanion('whale'), protocol.DESKTOP_PET_STYLES_BY_CHARACTER.whale);
+    assert.equal(protocol.isDesktopPetStyleValidForCharacter('whale', 'chibi'), true);
+    assert.equal(protocol.isDesktopPetStyleValidForCharacter('pup', 'chibi'), false);
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'working', 'chibi'), 'chibi');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'sleep', 'chibi'), 'sleep');
+    assert.equal(sensory.resolveCompanionPoseKey('whale', 'error', 'chibi'), 'error');
+    assert.equal(sensory.resolvePetStyleLabel('chibi', 'zh-CN'), 'Q 版蓝鲸娘');
+    assert.equal(sensory.resolvePetStyleLabel('chibi', 'zh-TW'), 'Q 版藍鯨娘');
+    assert.equal(sensory.resolvePetStyleLabel('chibi', 'en'), 'Chibi Whale');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'working', 'sailor', false), 'idle');
     assert.equal(sensory.resolveCompanionPoseKey('whale', 'sleep', 'plush', false), 'sleep');
     assert.equal(sensory.resolveCompanionPoseKey('rocky', 'reading', 'auto', false), 'reading');
@@ -393,6 +416,9 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.equal(rWhale.code, 0, rWhale.err);
     assert.equal(JSON.parse(rWhale.out).desktopPet.character, 'whale');
     assert.equal(JSON.parse(rWhale.out).desktopPet.style, 'plush');
+    const rChibi = await run('pet', 'whale', '--style', 'chibi', '--json');
+    assert.equal(rChibi.code, 0, rChibi.err);
+    assert.equal(JSON.parse(rChibi.out).desktopPet.style, 'chibi');
     const rTars = await run('pet', 'tars', '--style', 'endurance', '--json');
     assert.equal(rTars.code, 0, rTars.err);
     assert.equal(JSON.parse(rTars.out).desktopPet.character, 'tars');
@@ -535,17 +561,67 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     assert.ok(sensory.getVectorCompanionComboQuip('joi', 'en').includes('✦'));
   });
 
+  it('confines walk sheets to three allowlisted characters and never substitutes a portrait', (t) => {
+    const tmp = makeTempDir('oasis-walk-assets-');
+    t.after(() => rmTempDir(tmp));
+    const paths = { oasisHome: path.join(tmp, 'oasis') };
+    const base = path.join(process.cwd(), 'packages/daemon/src');
+    const root = path.join(paths.oasisHome, 'pet-art');
+    const load = id => petAssetsMod.loadDesktopPetArtAsset(id, base, paths, 'walk');
+    const original = load('pup');
+    assert.equal(original.ext, 'webp');
+    assert.equal(load('joi').ext, 'webp');
+    assert.equal(load('rocky').ext, 'webp');
+    assert.equal(petAssetsMod.loadDesktopPetArtAsset('pup', base, paths, 'wake').ext, 'webp');
+    assert.equal(petAssetsMod.loadDesktopPetArtAsset('whale', base, paths, 'wake'), null);
+    const replacement = testWalkPng(4, 3);
+    const clip = testWalkPng(6, 6);
+    for (const id of ['pup', 'joi', 'whale', 'golden', 'tars']) {
+      fs.mkdirSync(path.join(root, id), { recursive: true });
+      fs.writeFileSync(path.join(root, id, 'walk.png'), id === 'pup' ? replacement : clip);
+    }
+    assert.deepEqual(load('pup').buffer, replacement, 'user PNG takes priority over bundled WebP');
+    assert.deepEqual(load('joi').buffer, clip);
+    for (const id of ['whale', 'golden', 'tars']) assert.equal(load(id), null);
+    const poses = petAssetsMod.loadDesktopPetPoseManifest(base, paths);
+    assert.match(poses.pup.walk, /^[0-9a-f]{12}\.p$/);
+    assert.equal(poses.golden.walk, undefined);
+    assert.equal(petAssetsMod.loadDesktopPetCharPoseUris('joi', base, paths, false).walk, undefined);
+    fs.unlinkSync(path.join(root, 'pup/walk.png'));
+    fs.writeFileSync(path.join(root, 'pup/idle.png'), clip);
+    assert.equal(load('pup'), null, 'replacement actor must have its own sheet');
+    assert.equal(petAssetsMod.loadDesktopPetArtAsset('pup', base, paths, 'wake'), null);
+    assert.equal(petAssetsMod.loadDesktopPetCharPoseUris('golden', base, paths, false).wake, undefined);
+    fs.writeFileSync(path.join(root, 'pup/walk.png'), testWalkPng(4, 3, 15));
+    assert.equal(load('pup'), null, 'a broken replacement cannot bring back the bundled actor');
+    fs.writeFileSync(path.join(root, 'joi/walk.png'), replacement);
+    assert.equal(load('joi'), null, 'wrong frame aspect rejected');
+    if (process.platform !== 'win32') {
+      fs.mkdirSync(path.join(tmp, 'other'));
+      fs.writeFileSync(path.join(tmp, 'other/walk.png'), clip);
+      fs.symlinkSync(path.join(tmp, 'other'), path.join(root, 'rocky'));
+      assert.equal(load('rocky'), null, 'a symlinked character directory is not a resource root');
+      fs.symlinkSync(path.join(tmp, 'other/walk.png'), path.join(root, 'joi/walk.webp'));
+      assert.equal(load('joi'), null);
+      fs.renameSync(root, root + '-real');
+      fs.symlinkSync(root + '-real', root);
+      assert.equal(load('pup').hash, original.hash, 'the user asset root may not be redirected');
+    }
+  });
+
   it('serves immutable cached /pet-art/:char/:pose.webp with ETag 304, /api/pet-art?char= fallback, and rejects NaN / invalid preset in routes', async (t) => {
     const tmp = makeTempDir('oasis-pet-http-');
     t.after(() => rmTempDir(tmp));
     const petArtDir = path.join(tmp, 'oasis', 'pet-art');
-    for (const [id, poses] of [['pup', ['idle', 'working', 'working_b']], ['golden', ['idle']], ['rocky', ['idle', 'happy']], ['joi', ['billboard', 'rain', 'noir', 'coat', 'sync', 'cyber', 'error']]]) {
+    for (const [id, poses] of [['pup', ['idle', 'working', 'working_b']], ['golden', ['idle']], ['whale', ['idle', 'chibi']], ['rocky', ['idle', 'happy']], ['joi', ['billboard', 'rain', 'noir', 'coat', 'sync', 'cyber', 'error']]]) {
       const charDir = path.join(petArtDir, id);
       fs.mkdirSync(charDir, { recursive: true });
       for (const pose of poses) {
         fs.copyFileSync(path.join(process.cwd(), 'plugin', 'assets', 'pet', id, `${pose}.webp`), path.join(charDir, `${pose}.webp`));
       }
     }
+    const walkSheet = testWalkPng(6, 6);
+    for (const id of ['joi', 'golden']) fs.writeFileSync(path.join(petArtDir, id, 'walk.png'), walkSheet);
     const env = { ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis'), AGY_OASIS_SKIP_QUOTA_EXEC: '1' };
     const tok = 'pet-http-test-token-1234';
     const running = await daemon.startSidecarDaemon({
@@ -559,6 +635,24 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const snap = await snapRes.json();
     assert.match(snap.desktopPetArt?.joi ?? '', /^\/pet-art\/joi\/coat\.webp\?v=[0-9a-f]{12}$/);
     assert.ok(snap.desktopPetPoses?.joi?.rain?.endsWith('.w'));
+    assert.ok(snap.desktopPetPoses.joi.walk.endsWith('.p'));
+    assert.equal(snap.desktopPetPoses.golden.walk, undefined);
+    const walkIssue = (event, id) => petHelpersMod.petWalkIssue(event, id, path.join(process.cwd(), 'packages/daemon/src'), protocol.getOasisPaths(env));
+    assert.match(walkIssue('stroll', 'golden'), /seated/);
+    assert.match(walkIssue('chase', 'golden'), /seated/);
+    assert.equal(walkIssue('poke', 'golden'), undefined);
+    assert.match(walkIssue('stroll', 'rocky'), /walk\.png/);
+    assert.equal(walkIssue('stroll', 'joi'), undefined);
+    assert.match(walkIssue('chase', 'joi'), /forward/);
+    assert.match(walkIssue('stroll', 'pup'), /walk\.png/, 'the replacement pup needs matching frames');
+    assert.equal(walkIssue('stroll', 'whale'), undefined);
+    assert.equal(walkIssue('chase', 'custom:bear'), undefined);
+    const walkUrl = '/pet-art/joi/walk.png?v=' + snap.desktopPetPoses.joi.walk.slice(0, 12);
+    const clip = await fetch(base + walkUrl);
+    assert.equal(clip.headers.get('content-type'), 'image/png');
+    assert.match(clip.headers.get('cache-control'), /immutable/);
+    assert.deepEqual(Buffer.from(await clip.arrayBuffer()), walkSheet);
+    for (const id of ['rocky', 'golden']) assert.equal((await fetch(base + '/pet-art/' + id + '/walk.png')).status, 404);
 
     // Public versioned WebP pose asset returns image/webp + immutable cache + ETag 304
     const webpRes = await fetch(`${base}${snap.desktopPetArt.joi}`);
@@ -577,6 +671,11 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const rainRes = await fetch(`${base}/pet-art/joi/rain.webp`);
     assert.equal(rainRes.status, 200);
     assert.equal(rainRes.headers.get('content-type'), 'image/webp');
+    const chibi = await fetch(`${base}/pet-art/whale/chibi.webp`);
+    assert.equal(chibi.status, 200);
+    assert.equal(chibi.headers.get('content-type'), 'image/webp');
+    assert.deepEqual(Buffer.from(await chibi.arrayBuffer()),
+      fs.readFileSync(path.join(process.cwd(), 'plugin/assets/pet/whale/chibi.webp')));
 
     // Authenticated /api/pet-art and /api/pet-art?char=joi return inline WebP data URIs
     const artRes = await fetch(`${base}/api/pet-art`, { headers: { 'X-Sidecar-Token': tok } });
@@ -589,6 +688,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
     const joiPosesRes = await fetch(`${base}/api/pet-art?char=joi`, { headers: { 'X-Sidecar-Token': tok } });
     assert.equal(joiPosesRes.status, 200);
     const joiPosesJson = await joiPosesRes.json();
+    assert.equal(joiPosesJson.poses.walk, 'data:image/png;base64,' + walkSheet.toString('base64'));
     for (const p of ['billboard', 'rain', 'noir', 'coat', 'sync', 'cyber', 'error']) {
       assert.ok(joiPosesJson.poses?.[p]?.startsWith('data:image/webp;base64,'), `joi pose ${p}`);
     }

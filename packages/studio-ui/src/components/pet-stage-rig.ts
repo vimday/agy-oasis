@@ -1,9 +1,11 @@
 import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
-import { stageJoints, type StageMotion } from './pet-stage-motion.js';
+import { stageJoints, type StageMotion, type StageVariant } from './pet-stage-motion.js';
+import { animateGait } from './pet-stage-gait.js';
+import { armWeights, bearing } from './pet-stage-arms.js';
 
 export const PORTRAIT_SIZE = 640;
 export const RIG_MARGIN = 64;
-export const JOINTS = 8;
+export const JOINTS = 16;
 const STRIDE = 2 + JOINTS;
 const limit = (x: number, cap: number) => Math.max(-cap, Math.min(cap, x));
 function smooth(from: number, to: number, x: number) {
@@ -13,8 +15,9 @@ function smooth(from: number, to: number, x: number) {
 
 // Each vertex keeps its original UV for the lifetime of the portrait. Smooth
 // attachment zones surround rigid interiors. Never cut, trace or fill the art.
-// Slots: head, left and right ear, left and right hand, tail, two feet.
-function weights(id: VectorCompanionId, x: number, y: number): number[] {
+// Slots 0–5 control expression, arms and tail. Slots 6–11 carry the
+// individual supports, knee joints and shoulders. Slots 12–15 are elbows and wrists.
+function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVariant): number[] {
   const left = (full: number, off: number) => smooth(off, full, x);
   const right = (off: number, full: number) => smooth(off, full, x);
   const top = (full: number, off: number) => smooth(off, full, y);
@@ -22,14 +25,14 @@ function weights(id: VectorCompanionId, x: number, y: number): number[] {
   // Cap the lever arm outside the limb, including transparent margins where
   // an unbounded rotation would otherwise pull distant triangles inside out.
   const cap = (cx: number, cy: number, radius: number) => Math.min(1, radius / Math.hypot(x - cx, y - cy));
+  const split = (start: number, end: number) => Math.min(1, Math.max(0, (x - start) / (end - start)));
   if (id === 'pup') {
     const paw = below(290, 391) * top(447, 597);
-    const foot = below(427, 570);
     return [
       top(278, 478), top(85, 172) * left(206, 276) * cap(220, 121, 99),
       top(140, 211) * right(364, 470) * cap(451, 144, 108),
       paw * left(140, 275) * cap(166, 357, 113), paw * right(357, 486) * cap(468, 355, 113), 0,
-      foot * left(258, 375), foot * right(258, 375),
+      0, 0, 0, 0, below(240, 338) * top(405, 544),
     ];
   }
   if (id === 'golden') {
@@ -40,26 +43,64 @@ function weights(id: VectorCompanionId, x: number, y: number): number[] {
       below(154, 223) * top(335, 417) * left(108, 211) * cap(145, 330, 132),
       below(316, 421) * top(467, 572) * right(346, 470) * cap(438, 395, 110),
       below(395, 475) * left(80, 156) * cap(114, 520, 80),
+      0, 0, 0, 0, below(290, 393) * top(436, 565),
     ];
   }
   if (id === 'whale') {
+    if (variant === 'chibi') {
+      const foot = below(437, 565), r = split(282, 309);
+      return [
+        top(252, 348) * right(147, 234) * cap(307, 258, 181),
+        top(45, 100) * cap(296, 71, 66), 0,
+        below(177, 252) * top(306, 379) * left(201, 281) * cap(202, 316, 84),
+        below(277, 361) * top(401, 458) * right(222, 312) * left(362, 446),
+        below(331, 411) * right(351, 438) * top(490, 562) * cap(387, 479, 144),
+        foot * (1 - r), foot * r, 0, 0, below(237, 312) * top(411, 515),
+      ];
+    }
+    const thigh = below(321, 441) * right(0, 215) * left(386, 627);
+    const knee = below(398, 492);
+    const channel = 276 + 8 * below(432, 520);
+    const half = 29 - 17 * below(464, 552);
+    const r = thigh * split(channel - half, channel + half), l = thigh - r;
     return [
       top(147, 247) * right(175, 237) * cap(270, 155, 156), top(32, 71) * cap(266, 49, 38), 0,
       top(166, 223) * left(187, 239) * below(98, 144) * cap(191, 189, 69), 0,
       below(226, 335) * top(407, 500) * right(316, 418) * cap(342, 374, 169),
+      l * (1 - knee), r * (1 - knee), l * knee, r * knee, below(140, 197) * top(325, 422),
     ];
   }
   if (id === 'rocky') {
-    // Anchor the planted front and rear feet around the rigid shell.
     return [
       right(115, 227) * left(385, 487) * top(322, 473),
       0, 0, 0, right(493, 553) * below(164, 232) * top(321, 424) * cap(524, 304, 110),
     ];
   }
-  if (id === 'joi') return [top(93, 169) * cap(323, 104, 110), 0, 0, 0, 0, below(228, 343) * top(384, 461) * cap(337, 253, 168)];
+  if (id === 'joi') {
+    const draped = variant === 'sync' || variant === 'cyber';
+    const rain = variant === 'rain', pointing = variant === 'billboard';
+    const clasped = variant === 'noir', chin = variant === 'error';
+    const shoulder = below(95, 149) * top(163, 227);
+    const sleeve = below(113, 199) * top(354, 459);
+    let sleeveL = below(chin ? 82 : 100, chin ? 124 : 151) * top(218, 284) * left(301, 355) * cap(255, 224, 103);
+    if (draped) sleeveL = sleeve * left(264, 365) * right(89, 222);
+    if (rain) sleeveL = below(62, 159) * top(198, 281) * right(133, 228) * left(251, 329) * cap(281, 221, 100);
+    if (pointing) sleeveL = below(66, 109) * top(161, 232) * right(293, 372) * left(422, 518) * cap(309, 188, 147);
+    if (clasped) sleeveL = below(146, 244) * top(289, 364) * cap(319, 240, 112);
+    const sleeveR = clasped ? 0 : sleeve * right(rain ? 299 : 284, rain ? 403 : 389) * left(442, 581);
+    const hem = (clasped ? below(271, 361) : below(193, 298)) * (clasped || variant === 'sync' ? top(436, 554) : top(352, 448));
+    return armWeights([
+      top(93, 169) * cap(323, 104, 110) * (pointing ? left(333, 386) : 1),
+      below(94, 141) * top(182, 256) * cap(323, 161, 110), 0, sleeveL, sleeveR,
+      hem * left(336, 390) * (draped ? right(268, 311) : 1) * cap(337, 253, 151),
+      0, 0, 0, 0, shoulder * left(291, 337), shoulder * right(310, 366),
+    ], x, y, variant);
+  }
   // Vertical hinges are continuous with the center display. Each outer
   // panel turns in depth under orthographic projection, without bending.
-  return [1, 0, 0, x < 232 ? 1 : 0, x > 408 ? 1 : 0];
+  const core = below(172, 363);
+  return [1, 0, 0, x < 232 ? 1 : 0, x > 408 ? 1 : 0, 0,
+    x < 232 ? 1 : 0, x > 408 ? 1 : 0, x >= 232 && x < 320 ? core : 0, x >= 320 && x <= 408 ? core : 0];
 }
 
 function typingWeights(id: VectorCompanionId, x: number, y: number) {
@@ -73,7 +114,7 @@ function typingWeights(id: VectorCompanionId, x: number, y: number) {
   return [0, 0, 0, wrist * left, wrist * right];
 }
 
-export function buildStageMesh(id: VectorCompanionId, typing = false) {
+export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: StageVariant) {
   const grid = typing ? 160 : 80;
   const weightAt = typing ? typingWeights : weights;
   const width = grid + 1;
@@ -84,18 +125,21 @@ export function buildStageMesh(id: VectorCompanionId, typing = false) {
     for (let col = 0; col <= grid; col++) {
       const i = row * width + col;
       const x = col * PORTRAIT_SIZE / grid, y = row * PORTRAIT_SIZE / grid;
-      vertices.set([x, y, ...weightAt(id, x, y)], i * STRIDE);
+      vertices.set([x, y, ...weightAt(id, x, y, variant)], i * STRIDE);
       if (row === grid || col === grid) continue;
-      indices.set([i, i + 1, i + width, i + 1, i + width + 1, i + width], next);
+      // The transparent strip between the whale's shoes has no surface.
+      if (id === 'whale' && !variant && y >= 504 && x >= 272 && x < 296) continue;
+      const b = i + width;
+      indices.set([i, i + 1, b, i + 1, b + 1, b], next);
       next += 6;
     }
   }
-  return { vertices, indices };
+  return { vertices, indices: indices.subarray(0, next) };
 }
 
 // Two rows of an affine displacement per joint. At rest all rows are zero,
 // so every pixel samples its own source position. Rotations never scale a limb.
-export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out = new Float32Array(JOINTS * 6), typing = false) {
+export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out = new Float32Array(JOINTS * 6), typing = false, variant?: StageVariant) {
   const rotation = (slot: number, x: number, y: number, deg: number, dx = 0, dy = 0) => {
     const a = deg * Math.PI / 180;
     const c = Math.cos(a) - 1, s = Math.sin(a);
@@ -113,9 +157,11 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
   }
   const j = stageJoints(motion);
   const nod = limit(j.bob, 22);
+  const balance = bearing(motion);
   if (id === 'pup' || id === 'golden') {
     const golden = id === 'golden';
-    rotation(0, 315, 320, limit(j.tilt * 0.38, 3), motion.x * 4, nod * 0.39);
+    rotation(0, 315, 320, limit(j.tilt * 0.33 + 0.5 * balance, 3), motion.x * 4 + 3 * balance, nod * 0.39 - 3 * motion.look);
+    rotation(10, 306, 395, 0, 5 * balance, -2 * motion.look + motion.landing * 4);
     rotation(1, golden ? 207 : 220, 121, limit(j.earL * 0.37, 7));
     rotation(2, 451, golden ? 195 : 144, limit(j.earR * 0.37, 7));
     if (golden) {
@@ -125,11 +171,17 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     } else {
       rotation(3, 166, 357, limit(j.pawL * 0.084, 9));
       rotation(4, 468, 355, limit(j.pawR * 0.084, 9));
-      rotation(6, 222, 512, j.stride * 2, 0, -j.liftFootL * 0.23);
-      rotation(7, 400, 512, j.stride * 2, 0, -j.liftFootR * 0.23);
     }
+  } else if (id === 'whale' && variant === 'chibi') {
+    rotation(0, 307, 258, limit(j.tilt * 0.3, 2.4), motion.x * 2 + 2 * balance, nod * 0.19 - 2 * motion.look);
+    rotation(10, 301, 354, 0, 3 * balance, 2 * motion.landing);
+    rotation(1, 296, 71, limit(j.earL * 0.36 + nod * 0.24, 6.8));
+    rotation(3, 202, 316, limit(j.raisedPaw * 0.4, 8));
+    rotation(4, 328, 391, limit(j.pawR * 0.025, 3), 0, -3.2 * motion.reachR);
+    rotation(5, 387, 479, limit(j.tail * 0.45, 7));
   } else if (id === 'whale') {
-    rotation(0, 270, 155, limit(j.tilt * 0.35, 2.8), motion.x * 2, nod * 0.15);
+    rotation(0, 270, 155, limit(j.tilt * 0.29, 2.4), motion.x * 2 + 1.05 * balance, nod * 0.15 - 2 * motion.look);
+    rotation(10, 274, 260, 0, 3 * balance, 2 * motion.landing);
     rotation(1, 266, 49, limit(j.earL * 0.5 + nod * 0.25, 8));
     rotation(3, 191, 189, limit(j.raisedPaw * 0.32, 7));
     rotation(5, 342, 374, limit(j.tail * 0.41, 7));
@@ -137,8 +189,10 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     rotation(0, 301, 304, limit(j.tilt * 0.25, 2), 0, nod * 0.20);
     rotation(4, 524, 304, limit(j.claw * 0.40, 6));
   } else if (id === 'joi') {
-    rotation(0, 323, 104, limit(j.tilt * 0.55 + j.breath, 4), motion.x * 1.2, nod * 0.07);
-    rotation(5, 337, 253, limit(j.breeze * 0.16, 1.9));
+    const settle = motion.landing * 3.5;
+    const roll = (j.tilt - 6 * j.stride) * 0.55 + j.breath - 1.45 * balance;
+    rotation(0, 323, 104, limit(roll, 4), motion.x * 3.4 - 2.3 * balance, nod * 0.1 - 2.9 * motion.look - balance * balance + settle);
+    rotation(1, 323, 175, 1.3 * balance, -2.6 * balance, -2.5 * balance * balance + settle);
   } else {
     rotation(0, 320, 572, limit(j.tilt * 0.29 + (j.slabR + j.slabL) * 0.10, 2.6), 0, nod * 0.19);
     const hinge = (slot: number, x: number, angle: number) => {
@@ -149,5 +203,6 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     hinge(3, 232, j.slabL);
     hinge(4, 408, j.slabR);
   }
+  animateGait(id, motion, j, rotation, variant);
   return out;
 }

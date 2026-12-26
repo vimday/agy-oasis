@@ -2,34 +2,34 @@ import Foundation
 import simd
 
 enum PetStrideProbe {
-    private static func input(_ character: String, at t: Double, walk: Float? = nil, dance: Float? = nil,
+    static func input(_ character: String, at t: Double, walk: Float? = nil, dance: Float? = nil,
                               warmth: Float = 0, reduce: Bool = false, atlas: Bool = false, mood: String = "idle",
-                              pose: String? = nil) -> PetChoreographyInput {
+                              pose: String? = nil, drag: Float? = nil) -> PetChoreographyInput {
         PetChoreographyInput(
             now: t, phase: t, character: character, poseKey: pose ?? (character == "joi" ? "coat" : "idle"),
-            mood: mood, temperament: "calm", isHovered: false, isProximityTracked: false, isDragging: false,
-            isWalking: walk != nil, walkStridePhase: walk ?? 0, walkDirectionX: 1,
+            mood: mood, temperament: "calm", isHovered: false, isProximityTracked: false, isDragging: drag != nil,
+            isWalking: walk != nil,
             isDancing: dance != nil, danceProgress: dance ?? 0, isAtlas: atlas, reduceMotion: reduce,
-            gazeX: 0, gazeY: 0, torsoGazeX: 0, dragAngle: 0, warmth: warmth, squeezeHold: 0,
+            gazeX: 0, gazeY: 0, torsoGazeX: 0, dragAngle: drag ?? 0, warmth: warmth, squeezeHold: 0,
             dizzyIntensity: 0, breathEnv: 0, speechActive: false, speechAmp: 0, speechPhase: 0,
             pokeProgress: 0, flowEnergy: 0, flowBeatSign: 0, whaleTailBoost: 0, hasTalkSprite: true,
             hasBlinkSprite: true, edgeShyDir: 0
         )
     }
 
-    private static func walkCycle(_ character: String, hz: Int) -> SIMD2<Float> {
+    private static func danceCycle(_ character: String, hz: Int) -> SIMD2<Float> {
         let director = PetRigChoreographer()
         let rig = PetSkeletonRigState()
         let dt = 1 / Double(hz)
         var peak = SIMD2<Float>.zero
         for frame in 1...(hz * 4) {
             let t = dt * Double(frame)
-            let walking = t <= 2
-            let state = input(character, at: t, walk: walking ? Float(t) * 2 * .pi : nil)
+            let dancing = t <= 2
+            let state = input(character, at: t, dance: dancing ? Float(t) * 0.5 : nil)
             let targets = director.computeTargets(input: state)
             let u = rig.step(dt: dt, character: character, poseKey: state.poseKey, targets: targets, isDragging: false)
             if frame == 1 { precondition(u.footL.row0.w < 0.4) }
-            if walking {
+            if dancing {
                 precondition(u.header.x == 10 && u.footL.row1.z <= 0 && u.footR.row1.z <= 0)
                 let a = SIMD2(u.footL.capsule.x, u.footL.capsule.y)
                 let b = SIMD2(u.footR.capsule.x, u.footR.capsule.y)
@@ -37,7 +37,7 @@ enum PetStrideProbe {
                 let right = -u.displacement(at: b, pin: 1).y
                 peak = simd_max(peak, SIMD2(left, right))
                 if frame == hz * 5 / 4 { precondition(left > 0.020 && right < 0.004) }
-                if frame == hz * 7 / 4 { precondition(right > 0.020 && left < 0.004) }
+                if frame == hz * 3 / 4 { precondition(right > 0.020 && left < 0.004) }
             } else if frame == hz * 2 + 1 {
                 precondition(u.footL.row0.w > 0.9)
             }
@@ -114,6 +114,54 @@ enum PetStrideProbe {
         precondition(!touch.isSettling)
     }
 
+    // Distances in master pixels. Keep the eye line (or Rocky's shell)
+    // intact while the palm visibly swings relative to its own joint.
+    private static func joints() {
+        typealias P = SIMD2<Float>
+        let marks: [(String, String, P, P, P, P)] = [
+            ("whale", "idle", .init(255, 115), .init(291, 113), .init(178, 156), .init(211, 243)),
+            ("whale", "chibi", .init(268, 229), .init(349, 218), .init(187, 287), .init(222, 363))
+        ]
+        for (name, pose, a, b, hand, hinge) in marks {
+            var low = P(repeating: .infinity), high = -low
+            for i in 0...36 {
+                let walk = PetWalk(character: name, poseKey: pose, phase: Float(i) * .pi / 12,
+                                   direction: 0, amount: 1)!
+                func shift(_ p: P) -> P { walk.profile.weights(at: p / 640).offset(walk.pose) * 640 }
+                precondition(abs(simd_distance(a, b) - simd_distance(a + shift(a), b + shift(b))) < 0.06)
+                let relative = shift(hand) - shift(hinge)
+                low = simd_min(low, relative)
+                high = simd_max(high, relative)
+            }
+            precondition((10...34).contains(simd_length(high - low)), "Arm travel outside range for \(name) \(pose)")
+        }
+    }
+
+    private static func suspended(_ character: String, pose: String = "idle") {
+        let director = PetRigChoreographer()
+        let rig = PetSkeletonRigState()
+        let feet = character == "pup" || character == "whale"
+        var paused = SIMD2<Float>.zero
+        for frame in 0...315 {
+            let angle: Float = frame < 32 ? 0.28 : (frame < 64 ? -0.28 : 0)
+            let drag: Float? = frame < 174 ? angle : nil
+            let state = input(character, at: 1 + Double(frame) / 60, pose: pose, drag: drag)
+            let targets = director.computeTargets(input: state)
+            let u = rig.step(dt: 1.0 / 60, character: character, poseKey: pose, targets: targets, isDragging: state.isDragging)
+            if frame == 32 && feet {
+                // The wrist is already reversing, but the hanging feet
+                // should still be trailing the previous direction.
+                precondition(u.header.x == 10 && targets.step!.left.x < 0)
+                precondition(targets.step!.left.y > targets.step!.right.y)
+            }
+            let arm = character == "rocky" ? u.b6 : u.b5
+            let hand = u.displacement(at: .init(arm.capsule.x, arm.capsule.y))
+            if frame == 145 { paused = hand }
+            if frame == 173 { precondition(simd_distance(hand, paused) < 0.001, "Hand still swinging after a pause") }
+        }
+        precondition(!rig.isSettling() && rig.lastUniforms.header.x == 8)
+    }
+
     private static func highFive(_ character: String, side: Float, hz: Int) -> Float {
         let rig = PetSkeletonRigState()
         var touch = PetTouchState()
@@ -123,6 +171,7 @@ enum PetStrideProbe {
             let state = input(character, at: 1 + Double(frame) / Double(hz))
             var targets = PetSkeletonTargets()
             touch.step(dt: 1 / Float(hz), input: state, targets: &targets)
+            if frame == 0 { precondition(targets.bones[side < 0 ? 5 : 6].dy == 0) }
             let u = rig.step(dt: 1 / Double(hz), character: character, poseKey: "idle", targets: targets, isDragging: false)
             let wrist = side < 0 ? u.b5 : u.b6
             let pt = SIMD2(wrist.capsule.x, wrist.capsule.y)
@@ -168,6 +217,8 @@ enum PetStrideProbe {
                 }
                 touch.release()
                 var targets = PetSkeletonTargets()
+                touch.step(dt: 1.0 / 60, input: input(character, at: 2), targets: &targets)
+                precondition(targets.bones[2].angle == 0, "Paw release triggered a face rub")
                 for _ in 0..<120 { touch.step(dt: 1.0 / 60, input: input(character, at: 3), targets: &targets) }
                 precondition(!touch.isSettling)
             }
@@ -198,10 +249,13 @@ enum PetStrideProbe {
     }
 
     static func run() {
-        precondition(MemoryLayout<PetSkeletonUniforms>.stride == 496)
+        precondition(MemoryLayout<PetSkeletonUniforms>.stride == 528)
+        joints()
+        for ch in ["pup", "golden", "whale", "rocky"] { suspended(ch) }
+        suspended("whale", pose: "chibi")
         for ch in ["pup", "whale", "rocky", "joi"] {
-            let a = walkCycle(ch, hz: 60)
-            let b = walkCycle(ch, hz: 120)
+            let a = danceCycle(ch, hz: 60)
+            let b = danceCycle(ch, hz: 120)
             precondition(simd_length(a - b) < 0.002)
             let director = PetRigChoreographer()
             let beat1 = director.computeTargets(input: input(ch, at: 0.63, dance: 0.375))
@@ -216,6 +270,7 @@ enum PetStrideProbe {
         gesture("whale", kind: .hoverGreet, hand: .init(7.0 / 24, 7.0 / 32), minimum: 0.020)
         gesture("rocky", kind: .clawTap, hand: .init(22.0 / 24, 13.0 / 32), minimum: 0.030)
         gesture("joi", kind: .hoverGreet, hand: .init(10.0 / 24, 8.0 / 32), minimum: 0.008)
+        gesture("joi", kind: .hoverGreet, hand: .init(15.0 / 24, 16.0 / 32), minimum: 0.010)
         strongRub("pup", landmarks: [.init(0.37, 0.348), .init(0.556, 0.356), .init(0.46, 0.407)])
         strongRub("golden", landmarks: [.init(0.412, 0.348), .init(0.590, 0.383), .init(0.492, 0.435)])
         strongRub("rocky", landmarks: [.init(0.41, 0.46), .init(0.578, 0.46), .init(0.512, 0.334)])

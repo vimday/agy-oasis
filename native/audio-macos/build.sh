@@ -11,6 +11,10 @@ SRC="${SCRIPT_DIR}/OasisAudioCompanion.swift"
 PET_MODEL_SRC="${SCRIPT_DIR}/OasisDesktopPetModel.swift"
 PET_PHYSICS_SRC="${SCRIPT_DIR}/OasisDesktopPetPhysics.swift"
 PET_TOUCH_SRC="${SCRIPT_DIR}/OasisDesktopPetTouch.swift"
+PET_WALK_SRC="${SCRIPT_DIR}/OasisDesktopPetWalk.swift"
+PET_PRESENTATION_SRC="${SCRIPT_DIR}/OasisDesktopPetPresentation.swift"
+PET_WALK_CLIP_SRC="${SCRIPT_DIR}/OasisDesktopPetWalkClip.swift"
+PET_SLEEVES_SRC="${SCRIPT_DIR}/OasisDesktopPetSleeves.swift"
 PET_INTERACTIONS_SRC="${SCRIPT_DIR}/OasisDesktopPetInteractions.swift"
 PET_TRICKS_SRC="${SCRIPT_DIR}/OasisDesktopPetTricks.swift"
 PET_FX_SRC="${SCRIPT_DIR}/OasisDesktopPetFX.swift"
@@ -58,6 +62,10 @@ build_one() {
     "${PET_MODEL_SRC}" \
     "${PET_PHYSICS_SRC}" \
     "${PET_TOUCH_SRC}" \
+    "${PET_WALK_SRC}" \
+    "${PET_WALK_CLIP_SRC}" \
+    "${PET_PRESENTATION_SRC}" \
+    "${PET_SLEEVES_SRC}" \
     "${PET_INTERACTIONS_SRC}" \
     "${PET_TRICKS_SRC}" \
     "${PET_FX_SRC}" \
@@ -126,7 +134,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.7.0"
+assert probe["version"] == "2.8.0"
 assert probe["hitMaskSelfTest"] is True, f"hitMaskSelfTest failed: {probe}"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
@@ -160,7 +168,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.7.0"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.8.0"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"

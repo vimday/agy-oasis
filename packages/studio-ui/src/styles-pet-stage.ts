@@ -38,7 +38,78 @@ export const PET_STAGE_STYLES = `
   transition: transform 140ms var(--oasis-ease);
 }
 .oasis-pet-specimen:hover { transform: translateY(-2px); }
+.oasis-pet-specimen[data-resting="1"] { transform: none; }
 .oasis-pet-specimen:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); border-color: var(--oasis-accent); }
+.oasis-pet-runway { display: contents; }
+.oasis-pet-runway[data-enabled="1"] {
+  position: relative; isolation: isolate; display: flex; justify-content: center; width: min(100%, 460px);
+  overflow: clip; overflow-clip-margin: 12px;
+  --floor-ink: color-mix(in srgb, var(--pet-accent) 55%, var(--oasis-fg2));
+}
+.oasis-pet-runway[data-enabled="1"] .oasis-pet-specimen {
+  width: var(--walk-width); translate: var(--walk-x, 0px) 0; padding-inline: 0; transform: none;
+}
+.oasis-pet-runway[data-enabled="1"] .oasis-pet-composite { pointer-events: none; translate: 0 var(--walk-lift, 0px); }
+.oasis-pet-walk-sheet {
+  position: absolute; left: 50%; top: 5px; display: none; pointer-events: none;
+  translate: calc(-50% + var(--walk-x, 0px)) 0; scale: var(--walk-scale, 1);
+}
+.oasis-pet-runway[data-sheet][data-walking="1"] .oasis-pet-walk-sheet { display: block; }
+.oasis-pet-runway[data-sheet][data-walking="1"] .oasis-pet-composite { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .oasis-pet-runway[data-sheet="pup"][data-walking="0"] :is(.oasis-pet-composite, .oasis-pet-plinth) {
+    transition: scale 550ms ease-out;
+  }
+}
+.oasis-pet-runway[data-sheet="rocky"][data-facing="left"] .oasis-pet-walk-sheet { scale: -1 1; }
+.oasis-pet-runway[data-enabled="1"][data-front="1"] .oasis-pet-composite {
+  transform-origin: 50% 50%; scale: var(--walk-scale, 1);
+}
+.oasis-pet-runway[data-enabled="1"][data-front="1"] .oasis-pet-composite[data-rig="1"] { transform: none; }
+.oasis-pet-runway[data-front="1"] .oasis-pet-plinth { translate: 0 var(--walk-drop, 0px); scale: var(--walk-scale, 1); }
+.oasis-pet-runway[data-front="1"] .oasis-pet-ground::before {
+  translate: 0 var(--walk-drop, 0px); height: 16px; bottom: 10px;
+  background: radial-gradient(ellipse, currentColor 0%, transparent 68%); opacity: .15;
+}
+.oasis-pet-runway[data-front="1"] .oasis-pet-ground:is(:hover,:focus-visible)::before { opacity: .3; }
+.oasis-pet-runway[data-front="1"] .oasis-pet-ground::after { display: none; }
+.oasis-pet-runway[data-front="1"] + .oasis-pet-gesture-hint kbd { padding: 0 5px; }
+.oasis-pet-runway[data-enabled="1"] .oasis-pet-layer.back { visibility: hidden; }
+.oasis-pet-runway[data-enabled="1"] .oasis-pet-specimen[data-stroll="1"] > .oasis-pet-composite { animation: none !important; }
+.oasis-pet-runway[data-enabled="1"] .oasis-pet-plinth { background: none; pointer-events: none; top: -9px; }
+.oasis-pet-runway[data-enabled="1"] .oasis-pet-plinth::before { width: calc(var(--walk-width) * .9); height: 11px; top: -6px; }
+.oasis-pet-ground {
+  appearance: none; position: absolute; inset: 12% 0 0; padding: 0; border: none; border-radius: 14px;
+  cursor: pointer; color: var(--floor-ink); background: transparent;
+}
+.oasis-pet-runway .oasis-pet-ground:focus-visible { outline: 1px dashed currentColor; outline-offset: 2px; box-shadow: none; }
+.oasis-pet-ground::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 18px; height: 1px; opacity: .48;
+  background: linear-gradient(90deg, transparent, currentColor 28%, currentColor 72%, transparent);
+}
+.oasis-pet-ground::after {
+  content: ""; position: absolute; inset: auto 5% 15px; height: 7px; opacity: .65;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.6px) left center / 6.25% 100% repeat-x;
+}
+.oasis-pet-ground:is(:hover,:focus-visible)::before { opacity: .87; }
+.oasis-pet-runway[data-walking="1"] .oasis-pet-route {
+  position: absolute; left: calc(50% + min(var(--walk-x), var(--walk-goal)));
+  right: calc(50% - max(var(--walk-x), var(--walk-goal))); bottom: 18px;
+  height: 1px; background: currentColor; opacity: .85; pointer-events: none;
+}
+.oasis-pet-destination {
+  position: absolute; bottom: 13px; left: 50%; translate: calc(var(--walk-goal, 0px) - 50%) 0;
+  width: 17px; height: 10px; border: 1.5px solid currentColor; border-radius: 50%;
+  background: color-mix(in srgb, currentColor 26%, transparent); opacity: 0; pointer-events: none;
+}
+.oasis-pet-runway[data-walking="1"] .oasis-pet-destination { opacity: 1; }
+.oasis-pet-stage .oasis-pet-gesture-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 14px; }
+.oasis-pet-walk-tip { display: inline-flex; align-items: center; gap: 3px; }
+.oasis-pet-walk-tip kbd {
+  display: inline-grid; place-items: center; min-width: 17px; height: 15px; border: 1px solid var(--oasis-b2);
+  border-radius: 4px; font: inherit; color: var(--oasis-fg); background: var(--oasis-s1);
+}
+.oasis-pet-walk-tip kbd + kbd { margin-inline-end: 3px; }
 .oasis-pet-card[data-character="whale"] { --pet-hero: 146px; }
 .oasis-pet-card[data-character="joi"] { --pet-hero: 162px; }
 .oasis-pet-specimen > img, .oasis-pet-specimen > .oasis-pet-composite { position: relative; z-index: 1; display: block; width: var(--pet-hero, 124px); height: var(--pet-hero, 124px); transform-origin: center bottom; }
@@ -82,7 +153,29 @@ export const PET_STAGE_STYLES = `
 @keyframes oasis-pet-shimmy { 0%,100%{transform:translateY(0) rotate(0)} 25%{transform:translateY(-6px) rotate(-8deg)} 55%{transform:translateY(-9px) rotate(8deg)} 80%{transform:translateY(-2px) rotate(-4deg)} }
 @keyframes oasis-pet-levitate { 0%,100%{transform:translateY(0) scale(1)} 45%{transform:translateY(-12px) scale(1.04)} 75%{transform:translateY(-5px) scale(.99)} }
 @keyframes oasis-pet-emote-rise { 0%{opacity:0;transform:translateY(6px) scale(.7)} 25%{opacity:1;transform:translateY(-4px) scale(1.1)} 100%{opacity:0;transform:translateY(-20px) scale(.95)} }
-.oasis-pet-moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.oasis-pet-wake {
+  position: absolute; top: 5px; left: 50%; translate: -50% 0; z-index: 3; pointer-events: none;
+}
+.oasis-pet-wake > * { position: absolute; inset: 2%; width: 96%; height: 96%; object-fit: contain; }
+.oasis-pet-card[data-character="joi"] .oasis-pet-wake > * { inset: 0; width: 100%; height: 100%; }
+.oasis-pet-wake:not([data-phase="soft"]) ~ :is(img,.oasis-pet-composite) { visibility: hidden; }
+.oasis-pet-wake[data-phase="soft"] img { animation: oasis-pet-fade-out 720ms ease-in-out both; }
+.oasis-pet-wake[data-phase="soft"][data-sleep-art="1"] ~ :is(img,.oasis-pet-composite) { animation: oasis-pet-open-eyes 920ms ease-in-out both !important; }
+.oasis-pet-wake ~ .oasis-pet-composite .oasis-pet-layer.photo { animation: none !important; }
+@keyframes oasis-pet-open-eyes {
+  0% { opacity: 0; transform: translateY(4px); filter: brightness(.75); }
+  72% { opacity: 1; transform: translateY(-1px); filter: brightness(1); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+.oasis-pet-preview-controls, .oasis-pet-moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.oasis-pet-preview-controls { gap: 6px; }
+.oasis-pet-follow {
+  background: transparent; min-height: 24px; padding: 2px 8px; border-radius: 999px;
+  font: 500 11px/1.2 var(--oasis-font); color: var(--oasis-fg2); cursor: pointer; border: 1px dashed var(--oasis-b2);
+}
+.oasis-pet-follow[aria-pressed="true"] { border-style: solid; color: var(--oasis-fg); background: var(--oasis-s2); }
+.oasis-pet-follow:hover { border-color: var(--pet-accent); }
+.oasis-pet-follow:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); }
 .oasis-pet-moods button {
   display: inline-flex; align-items: center; gap: 5px;
   min-height: 24px; padding: 2px 8.5px; border-radius: 999px;

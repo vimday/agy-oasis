@@ -9,6 +9,7 @@ import type { TargetManager } from '@agy-oasis/host-bridge';
 import { listCustomCssThemeIds } from '@agy-oasis/theme-engine/node.js';
 import type { AcousticVoice, DesktopPetBondState, HostAppearanceState, StudioSnapshot } from '@agy-oasis/studio-ui';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
+import { pickLiveSession, resolveDesktopPetMood } from './desktop-pet-helpers.js';
 import type { HookReceiver } from './hook-receiver.js';
 import {
   loadBuiltinPetAtlases, loadCustomDesktopPetSummaries, loadDesktopPetArtUrls, loadDesktopPetPoseManifest,
@@ -125,6 +126,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const allWorkers = telemetryEnabled ? deps.db.listExternalWorkers() : [];
   const recentOfficeFiles = deps.recentOfficeFiles ? [...deps.recentOfficeFiles].slice(0, 12) : [];
 
+  const petSession = pickLiveSession(liveSessions, deps.aggregator);
   const { primaryMode, sessions } = buildStudioSessions({
     paths: deps.paths,
     liveSessions,
@@ -153,6 +155,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
       ? deps.getMarketSnapshot?.(cfg) ?? { updatedAt: 0, items: [] }
       : { updatedAt: 0, items: [] },
     activeOrbState: mapOrbState(primaryMode),
+    desktopPetMood: resolveDesktopPetMood(petSession?.orbMode, petSession?.updatedAt),
     desktopPetArt: loadDesktopPetArtUrls(deps.baseDir, deps.paths),
     desktopPetPoses: loadDesktopPetPoseManifest(deps.baseDir, deps.paths),
     desktopPetAtlases: loadBuiltinPetAtlases(deps.baseDir, deps.paths),

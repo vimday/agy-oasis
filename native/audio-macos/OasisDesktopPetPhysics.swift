@@ -2,15 +2,8 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-// OasisDesktopPetPhysics.swift
-// ChatGPT/Apple-Fluid-grade tactile interaction physics for macOS OasisDesktopPet:
-// - Grab pickup lift spring + ground shadow separation + damped pendulum sway while dragging.
-// - Shake-to-dizzy detector (>= 4 rapid horizontal reversals in 0.70s) + damped wobble.
-// - Ballistic throw / inertia fling across NSScreen.visibleFrame with wall/floor restitution bounce
-//   and a short, aspect-preserving rebound.
-// - Hover-only continuous head-pat / rubbing gesture with escalating purr sway & affection burst.
-// - Quick Play flourishes: Toss Treat parabolic catch and grounded hop.
-// - Strictly zero-idle-CPU: isActive(now:) returns false immediately upon settle.
+// Dragging, momentum, touch and play share a single display tick.
+// PetGaitClock handles walking and playback of the optional frame sequences.
 
 struct PetPhysicsPose {
     var dx: CGFloat = 0
@@ -32,6 +25,7 @@ struct PetPhysicsPose {
     var treatY: CGFloat = 16
     var shadowScale: CGFloat = 1.0
     var shadowAlphaScale: CGFloat = 1.0
+    var approach: Float = 0
     var dragAccelX: Float = 0
     var flowEnergy: Float = 0
     var flowBeatSign: Float = 1.0
@@ -46,7 +40,6 @@ struct PetPhysicsStepResult {
     var landingImpact: Float = 0    // 0..1 when fling settles into grounded landing
     var landingDirX: Float = 0      // -1..+1 horizontal momentum direction at landing
     var caughtTreat = false
-    var emitTrail = false
     var caughtCursor = false
     var chaseEnded = false
     var dizzyRecovered = false
@@ -82,7 +75,10 @@ struct PetPhysicsState {
     private var flowBeatSign: Float = 1.0
     private(set) var isSqueezing = false
     private var dizzyRecoveryPending = false
-    private(set) var walkStridePhase: Float = 0
+    private(set) var gait = PetGaitClock()
+    var walkStridePhase: Float { gait.phase }
+    mutating func holdWalkGuide(_ held: Bool) { gait.repeatWhileGuided = held }
+    var walkFrame: PetAtlasFrameSlice? { isWalking ? gait.frame(facing: walkDirectionX) : nil }
 
     // Smooth WWDC18 momentum glide state (zero violent wall-bounce pinball!)
     private(set) var isFlinging = false
@@ -115,7 +111,6 @@ struct PetPhysicsState {
     private var strollStartedAt: CFAbsoluteTime = 0
     private var strollUntil: CFAbsoluteTime = 0
     private var strollDir: Double = -1.0
-    private var lastStrollTrailAt: CFAbsoluteTime = 0
     private(set) var isChasing = false
     private var chaseUntil: CFAbsoluteTime = 0
     private var chaseVx: Double = 0
@@ -126,6 +121,7 @@ struct PetPhysicsState {
     private var roamTargetX: Double = 0
     private var roamStartedAt: CFAbsoluteTime = 0
     private var roamUntil: CFAbsoluteTime = 0
+    private var guideVelocity: Double?
     private(set) var lastMoveDeltaX: Double = 0
     private(set) var walkDirectionX: Double = 1.0
     private var bongoUntil: CFAbsoluteTime = 0
@@ -145,7 +141,7 @@ struct PetPhysicsState {
         lastShakeDir = 0; reversalTimes.removeAll(); dizzyUntil = 0
         liftSpring.snap(to: 0); pendSpring.snap(to: 0); squashSpring.snap(to: 1.0); warmthSpring.snap(to: 0)
         squeezeSpring.snap(to: 0); flowEnergySpring.snap(to: 0); lastCadenceAt = 0; flowBeatSign = 1.0
-        isSqueezing = false; dizzyRecoveryPending = false; walkStridePhase = 0
+        isSqueezing = false; dizzyRecoveryPending = false; gait = PetGaitClock()
         isFlinging = false; flingVx = 0; flingVy = 0
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
@@ -160,7 +156,7 @@ struct PetPhysicsState {
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
-        isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0
+        isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0; gait.repeatWhileGuided = false
     }
 
     mutating func clearHover() {
@@ -169,7 +165,7 @@ struct PetPhysicsState {
     }
 
     func isActive(now: CFAbsoluteTime) -> Bool {
-        if isDragging || isFlinging || isStrolling || isChasing || isRoaming { return true }
+        if isDragging || isFlinging || isWalking || gait.amount > 0 || gait.proximity > 0 { return true }
         if now < dizzyUntil || now < bongoUntil || now < tickleUntil { return true }
         if spinDuration > 0 && now < spinStartedAt + spinDuration { return true }
         if treatDuration > 0 && now < treatStartedAt + treatDuration { return true }
@@ -374,7 +370,8 @@ struct PetPhysicsState {
         pendSpring.impulse(Float(bongoDir) * 0.34)
     }
 
-    mutating func triggerStroll(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
+    mutating func triggerStroll(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
+        guard gait.start(character) else { return }
         isFlinging = false; flingVx = 0; flingVy = 0
         isChasing = false; chaseUntil = 0
         isRoaming = false; roamUntil = 0
@@ -383,12 +380,13 @@ struct PetPhysicsState {
         strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
         walkDirectionX = strollDir
         strollStartedAt = now
-        strollUntil = now + 3.4
-        lastStrollTrailAt = now
+        strollUntil = now + 4.8
         isStrolling = true
     }
 
-    mutating func triggerRoamWalk(origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime) {
+    mutating func triggerRoamWalk(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime) {
+        guard gait.start(character) else { return }
+        guideVelocity = nil
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isChasing = false; chaseUntil = 0
@@ -402,7 +400,16 @@ struct PetPhysicsState {
         isRoaming = true
     }
 
-    mutating func triggerChase(origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
+    mutating func guide(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, now: CFAbsoluteTime) {
+        if !isRoaming || guideVelocity == nil {
+            triggerRoamWalk(character: character, origin: origin, size: size, targetX: targetX, duration: 1, now: now)
+            guideVelocity = 0
+        }
+        roamTargetX = targetX
+    }
+
+    mutating func triggerChase(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime) {
+        guard !PetGaitClock.facesViewer(character), gait.start(character) else { return }
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; strollUntil = 0
         isRoaming = false; roamUntil = 0
@@ -410,7 +417,6 @@ struct PetPhysicsState {
         chaseScreenFrame = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))
         chaseVx = 0; chaseVy = 0
         chaseUntil = now + 5.0
-        lastStrollTrailAt = now
         isChasing = true
     }
 
@@ -418,10 +424,13 @@ struct PetPhysicsState {
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
     }
 
-    mutating func tick(dt: Double, now: CFAbsoluteTime, character: String) -> PetPhysicsStepResult {
+    mutating func tick(dt: Double, now: CFAbsoluteTime, character: String, charSize: CGFloat, pose: String = "idle") -> PetPhysicsStepResult {
         var result = PetPhysicsStepResult()
         let stepDt = min(0.05, max(0.002, dt))
         let fdt = Float(stepDt)
+        let previousY = panelY
+        let walking = isWalking
+        let stride = (gait.clip?.stride ?? PetGaitClock.stride(character)) * charSize
         lastMoveDeltaX = 0
 
         if dizzyRecoveryPending && dizzyUntil > 0 && now >= dizzyUntil {
@@ -432,17 +441,7 @@ struct PetPhysicsState {
 
         liftSpring.target = isDragging ? (character == "joi" ? 2.6 : 4.2) : 0.0
         var targetAngle: Float = isDragging ? Float(max(-0.28, min(0.28, dragVx * 0.00028))) : 0.0
-        if isStrolling {
-            let p = max(0.0, min(1.0, (now - strollStartedAt) / max(0.1, strollUntil - strollStartedAt)))
-            let ease = Float(sin(p * Double.pi))
-            targetAngle += Float(strollDir * 0.065) * ease
-        } else if isRoaming {
-            let p = max(0.0, min(1.0, (now - roamStartedAt) / max(0.1, roamUntil - roamStartedAt)))
-            let ease = Float(sin(p * Double.pi))
-            targetAngle += Float(walkDirectionX * 0.045) * ease
-        } else if isChasing {
-            targetAngle += Float(max(-0.18, min(0.18, chaseVx * 0.00048)))
-        } else if warmthSpring.value > 0.02 {
+        if !isWalking && warmthSpring.value > 0.02 {
             targetAngle += Float(sin(now * 5.6)) * 0.055 * warmthSpring.value
         }
         pendSpring.target = targetAngle
@@ -494,16 +493,26 @@ struct PetPhysicsState {
             }
         }
 
-        // Manual Desktop Stroll with smooth ease-in-out acceleration & gentle deceleration (zero abrupt stop!)
-        if isStrolling {
+        let approaching = (isStrolling || isRoaming) && PetGaitClock.facesViewer(character)
+        if approaching {
+            let start = isStrolling ? strollStartedAt : roamStartedAt
+            if gait.approach(now: now, start: start, character: character, pose: pose) {
+                isStrolling = false
+                isRoaming = false
+                guideVelocity = nil
+            }
+        }
+
+        if isStrolling && !approaching {
             let prevX = panelX
             let dur = max(0.1, strollUntil - strollStartedAt)
             let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
             let ease = sin(p * Double.pi) // 0 -> 1 -> 0 smooth speed bell!
-            let baseSpeed: Double = (character == "pup" || character == "tars") ? 118.0 : 98.0
+            let baseSpeed = gait.speedLimit(stride, fallback: stride * 1.75)
             panelX += strollDir * baseSpeed * ease * stepDt
             let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
-            let minX = Double(vf.minX + 12), maxX = max(minX, Double(vf.maxX - panelSize.width - 12))
+            let inset = (panelSize.width - charSize) / 2 - 6
+            let minX = vf.minX - inset, maxX = max(minX, vf.maxX - panelSize.width + inset)
             if panelX <= minX { panelX = minX; strollDir = 1.0; squashSpring.impulse(-1.8) }
             else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashSpring.impulse(-1.8) }
             walkDirectionX = strollDir
@@ -517,15 +526,26 @@ struct PetPhysicsState {
             }
         }
 
-        // Autonomous gentle horizontal roam along current bottom/window rail (stride-locked)
-        if isRoaming {
+        if isRoaming && !approaching {
             let prevX = panelX
-            let dur = max(0.2, roamUntil - roamStartedAt)
-            let p = max(0.0, min(1.0, (now - roamStartedAt) / dur))
-            let smooth = p * p * (3.0 - 2.0 * p)
-            panelX = roamStartX + (roamTargetX - roamStartX) * smooth
+            let arrived: Bool
+            if let velocity = guideVelocity {
+                let remaining = roamTargetX - panelX
+                let limit = gait.speedLimit(stride, fallback: stride * 1.52)
+                let desired = max(-limit, min(limit, remaining * 8))
+                let speed = velocity + (desired - velocity) * (1 - exp(-stepDt * 19))
+                guideVelocity = speed
+                panelX += speed * stepDt
+                if abs(speed) > 0.2 { walkDirectionX = speed < 0 ? -1 : 1 }
+                arrived = abs(remaining) < 0.3 && abs(speed) < 3
+            } else {
+                let dur = max(0.2, roamUntil - roamStartedAt)
+                let p = max(0.0, min(1.0, (now - roamStartedAt) / dur))
+                panelX = roamStartX + (roamTargetX - roamStartX) * p * p * (3 - 2 * p)
+                arrived = now >= roamUntil
+            }
             lastMoveDeltaX = panelX - prevX
-            if now >= roamUntil {
+            if arrived {
                 isRoaming = false; roamUntil = 0
                 panelX = roamTargetX
                 result.settledOrigin = CGPoint(x: floor(panelX), y: floor(panelY))
@@ -534,7 +554,6 @@ struct PetPhysicsState {
             }
         }
 
-        // Bounded Playful Cursor Chase with smooth arrival deceleration
         if isChasing {
             let prevX = panelX
             let mouse = NSEvent.mouseLocation
@@ -559,7 +578,7 @@ struct PetPhysicsState {
                 result.chaseEnded = true
                 result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
             } else {
-                let desiredSpeed = min(340.0, max(70.0, dist * 1.45))
+                let desiredSpeed = min(gait.speedLimit(stride, fallback: 340), max(70.0, dist * 1.45))
                 let tx = (dxM / dist) * desiredSpeed
                 let ty = (dyM / dist) * desiredSpeed
                 let blend = 1.0 - exp(-stepDt * 7.5)
@@ -573,8 +592,9 @@ struct PetPhysicsState {
             }
         }
 
-        if isWalking && abs(lastMoveDeltaX) > 0.01 {
-            walkStridePhase += Float(abs(lastMoveDeltaX) / 14.0)
+        if !approaching {
+            gait.advance(dt: stepDt, now: now, walking: walking, distance: hypot(lastMoveDeltaX, panelY - previousY),
+                         facing: walkDirectionX, stride: stride)
         }
 
         // Treat leap catch beat
@@ -593,6 +613,7 @@ struct PetPhysicsState {
 
     func pose(now: CFAbsoluteTime, phase: Double, character: String = "pup") -> PetPhysicsPose {
         var out = PetPhysicsPose()
+        out.approach = gait.proximity
         out.isDragging = isDragging
         out.isAirborne = isFlinging
         out.liftY = CGFloat(max(0, liftSpring.value))
@@ -606,31 +627,6 @@ struct PetPhysicsState {
 
         if isDragging {
             angle += sin(phase * 6.5) * 0.025
-        }
-        if isStrolling {
-            let dur = max(0.1, strollUntil - strollStartedAt)
-            let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
-            let env = sin(p * Double.pi)
-            let stride = Double(walkStridePhase)
-            switch character {
-            case "whale":
-                dy -= sin(stride) * 2.8 * env
-                angle += cos(stride) * 0.045 * env
-            case "tars":
-                // Dignified Endurance alternating stride tilt (never upside-down ceiling fan!)
-                let step = sin(stride)
-                dy -= abs(step) * 2.4 * env
-                angle += step * 0.13 * env
-            case "joi":
-                dy -= (0.6 + sin(stride) * 0.5) * env
-            case "rocky":
-                angle += sin(stride) * 0.028 * env
-            default:
-                angle += sin(stride) * 0.024 * env
-            }
-        }
-        if isChasing {
-            dy -= abs(sin(Double(walkStridePhase))) * (character == "joi" ? 0.5 : 1.0)
         }
         if now < bongoUntil {
             let rem = max(0.0, (bongoUntil - now) / 0.26)

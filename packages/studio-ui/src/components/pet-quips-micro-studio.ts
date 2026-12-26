@@ -11,7 +11,7 @@ const STAGE_HINT: Record<VectorCompanionId, readonly [string, string]> = {
   golden: ['Tap a paw, stroke my head or flick my tail', '点爪击掌，摸摸头或拨拨尾巴'],
   whale: ['Tap my waving hand or flick my tail', '戳戳挥动的手，或拨拨鲸尾'],
   rocky: ['Tap my claw or rub my shell', '点爪碰拳，来回摸摸背甲'],
-  joi: ['Move past my face or brush the coat hem', '在脸旁移动光标，或轻点衣摆'],
+  joi: ['Tap my hands or brush the hem', '轻碰双手，或拨动衣摆'],
   tars: ['Tap either side or scroll to tune humor', '点两侧的钛板，用滚轮调整幽默度'],
 };
 
@@ -26,7 +26,7 @@ function pick(pool: readonly string[], locale?: string): string {
   return locale === 'zh-TW' ? toZhTw(s) : s;
 }
 
-export function classifyStudioPetZone(character: VectorCompanionId, u: number, v: number, articulated = false): StudioMicroZone {
+export function classifyStudioPetZone(character: VectorCompanionId, u: number, v: number, articulated = false, pose?: string): StudioMicroZone {
   const cu = Math.max(0, Math.min(1, u)), cv = Math.max(0, Math.min(1, v));
   if (character === 'pup') {
     if (articulated && cv > 0.33 && cv < 0.74 && (cu < 0.29 || cu > 0.70)) return 'paw';
@@ -45,6 +45,13 @@ export function classifyStudioPetZone(character: VectorCompanionId, u: number, v
     return cv < 0.50 ? 'head' : cv >= 0.58 ? 'belly' : 'body';
   }
   if (character === 'whale') {
+    if (articulated && pose === 'chibi') {
+      if (cu >= 0.21 && cu <= 0.34 && cv >= 0.37 && cv <= 0.52) return 'paw';
+      if (cu >= 0.63 && cv >= 0.60 && cv <= 0.81) return 'tail';
+      if (cu >= 0.43 && cu <= 0.66 && cv >= 0.47 && cv <= 0.67) return 'plushie';
+      if (cu >= 0.37 && cu <= 0.58 && cv <= 0.15) return 'ahoge';
+      return cv < 0.45 ? 'head' : cv > 0.65 ? 'belly' : 'body';
+    }
     if (articulated && cu >= 0.21 && cu <= 0.36 && cv >= 0.19 && cv <= 0.35) return 'paw';
     if (cv < 0.14 && cu >= 0.30 && cu <= 0.56) return 'ahoge';
     if (cu >= 0.54 && cv >= 0.46 && cv <= 0.76) return 'tail';
@@ -56,7 +63,14 @@ export function classifyStudioPetZone(character: VectorCompanionId, u: number, v
     if (cv >= 0.24 && cv <= 0.54 && cu >= 0.26 && cu <= 0.74) return 'carapace';
     return cv < 0.36 ? 'head' : 'body';
   }
-  if (character === 'joi') return cv < 0.21 ? 'head' : cv >= 0.46 ? 'hem' : 'body';
+  if (character === 'joi') {
+    const near = (x: number, y: number, w = 40, h = 38) => Math.abs(cu * 640 - x) < w && Math.abs(cv * 640 - y) < h;
+    const leftHand = pose === 'cyber' ? near(256, 338) : pose === 'sync' ? near(236, 328)
+      : pose === 'noir' ? near(319, 270, 49) : pose === 'billboard' ? near(392, 126)
+      : pose === 'rain' ? near(227, 171) : pose === 'error' ? near(298, 117, 31, 27) : near(279, 153, 34);
+    if (articulated && (leftHand || (pose !== 'noir' && near(pose === 'sync' ? 432 : 406, 334)))) return 'paw';
+    return cv < 0.21 ? 'head' : cv >= 0.46 ? 'hem' : 'body';
+  }
   if (character === 'tars') {
     if (cu >= 0.36 && cu <= 0.64 && cv >= 0.14 && cv <= 0.31) return 'oled';
     if (cu < 0.364) return 'slabL';
@@ -77,6 +91,7 @@ export function studioRubMaxNy(character: VectorCompanionId): number {
 export function pickStudioMicroZoneQuip(
   character: VectorCompanionId, zone: StudioMicroZone, isZh: boolean, locale?: string, humorPct = 75,
 ): string | null {
+  if (zone === 'paw' && character === 'joi') return pick(isZh ? ['你的手好暖。', '我在呢。'] : ['Your hand feels warm.', 'Right here.'], locale);
   if (zone === 'paw') return pick(isZh ? ['击掌成功！再来一次 ✦', '啪！接住啦 ♥'] : ['High five! Again? ✦', 'Got it! ♥'], locale);
   if (zone === 'noseBoop') {
     return character === 'golden'

@@ -41,6 +41,7 @@ export function resolveBondLevel(xp: number): number {
 }
 
 export function usePetSignatureTricks(opts: {
+  resting?: boolean;
   character: VectorCompanionId;
   rawChar?: DesktopPetCharacter;
   customQuips?: OasisPetQuips;
@@ -83,7 +84,7 @@ export function usePetSignatureTricks(opts: {
   }, []);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
-  useEffect(() => { clearTimers(); setActiveTrick('none'); setBondLevelUp(false); }, [rawChar, clearTimers]);
+  useEffect(() => { clearTimers(); setActiveTrick('none'); setBondLevelUp(false); }, [rawChar, clearTimers, opts.resting]);
   useEffect(() => {
     if (typeof serverBond?.humorPct === 'number') setTarsHumorPct(serverBond.humorPct);
   }, [serverBond?.humorPct]);

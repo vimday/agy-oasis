@@ -276,7 +276,7 @@ export function usePetLivingFx(opts: {
     setCameoStyle(null); setRubbing(false); setSpinning(false); setTreatActive(false); setStrolling(false); setSurpriseHalo(false);
     clearSlots();
     onPointerLeave();
-  }, [character, clearSlots, onPointerLeave]);
+  }, [character, clearSlots, onPointerLeave, mood === 'sleep']);
 
   // Bounded stochastic autonomous curiosity beats (strictly zero work when sleeping or hidden)
   useEffect(() => {

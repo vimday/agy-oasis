@@ -11,12 +11,10 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-stage .oasis-pet-specimen[data-stroll="1"]>.oasis-pet-composite[data-rig="1"]{animation:oasis-pet-stroll 2.35s ease-in-out}
 .oasis-pet-stage .oasis-pet-specimen[data-trick="pup-fetch"]>.oasis-pet-composite[data-rig="1"]{animation:oasis-pet-dash 1.85s ease-in-out}
 .oasis-pet-stage .oasis-pet-specimen[data-trick="dance"]>.oasis-pet-composite[data-rig="1"]{animation:oasis-pet-dance 1.65s ease-in-out}
-.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-out{animation:oasis-pet-fade-out 310ms var(--oasis-ease) forwards}
-.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-in{animation:oasis-pet-fade-in 310ms var(--oasis-ease) forwards}
-.oasis-pet-composite[data-morph="pop"] .oasis-pet-layer.photo.morph-in{animation:oasis-pet-pop-in 260ms var(--oasis-ease)}
-@keyframes oasis-pet-fade-out{0%{opacity:1;filter:blur(0)}100%{opacity:0;filter:blur(2px)}}
-@keyframes oasis-pet-fade-in{0%{opacity:0;filter:blur(2px)}100%{opacity:1;filter:none}}
-@keyframes oasis-pet-pop-in{0%{transform:translateY(2px);opacity:.75}55%{transform:translateY(-2px);opacity:1}100%{transform:none;opacity:1}}
+.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-out{animation:oasis-pet-fade-out 300ms ease-in-out both}
+.oasis-pet-composite[data-morph="fade"] .oasis-pet-layer.photo.morph-in{animation:oasis-pet-fade-in 300ms ease-in-out both}
+@keyframes oasis-pet-fade-out{0%{opacity:1}100%{opacity:0}}
+@keyframes oasis-pet-fade-in{0%{opacity:0}100%{opacity:1}}
 .oasis-pet-stage .oasis-pet-specimen[data-mood="idle"] .oasis-pet-composite[data-morph="none"] .oasis-pet-layer.photo{transform-origin:center bottom;animation:oasis-pet-breathe 4.0s ease-in-out infinite}
 .oasis-pet-stage .oasis-pet-specimen[data-mood="working"] .oasis-pet-composite[data-morph="none"] .oasis-pet-layer.photo{transform-origin:center bottom;animation:oasis-pet-work-sway 2.8s ease-in-out infinite}
 .oasis-pet-stage .oasis-pet-specimen[data-mood="reading"] .oasis-pet-composite[data-morph="none"] .oasis-pet-layer.photo{transform-origin:center bottom;animation:oasis-pet-read-scan 4.4s ease-in-out infinite}
@@ -76,6 +74,7 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-style-dot[data-style="coat"]{background:linear-gradient(135deg,#334155,#38bdf8)}
 .oasis-pet-style-dot[data-style="sync"]{background:linear-gradient(135deg,#38bdf8,#f472b6)}
 .oasis-pet-style-dot[data-style="cyber"]{background:linear-gradient(135deg,#00d4ff,#b829ff)}
+.oasis-pet-style-dot[data-style="chibi"]{width:8px;height:8px;background:radial-gradient(circle at 32% 28%,#f0f9ff 12%,#7dd3fc 37%,#2563eb 94%)}
 .oasis-pet-style-dot[data-style="glitch"]{background:#38bdf8}
 .oasis-pet-style-dot[data-style="royal"]{background:#f59e0b}
 .oasis-pet-style-dot[data-style="knight"]{background:#94a3b8}

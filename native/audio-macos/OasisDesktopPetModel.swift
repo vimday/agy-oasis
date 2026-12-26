@@ -70,7 +70,7 @@ struct DesktopPetState: Equatable {
         if let st = (obj["style"] as? String)?.lowercased(),
            ["auto", "billboard", "cyber", "rain", "noir", "domestic", "coat", "sync", "glitch",
             "royal", "knight", "holiday", "duo",
-            "sailor", "hoodie", "r1", "plush",
+            "sailor", "hoodie", "r1", "plush", "chibi",
             "basalt", "xenonite", "eva",
             "tars", "case", "endurance"].contains(st) {
             s.style = st
@@ -195,7 +195,7 @@ struct DesktopPetState: Equatable {
         if style == "auto" { return true }
         switch character {
         case "joi":   return ["coat", "rain", "noir", "sync", "cyber", "billboard", "glitch"].contains(style)
-        case "whale": return ["sailor", "hoodie", "r1", "plush"].contains(style)
+        case "whale": return ["sailor", "hoodie", "r1", "plush", "chibi"].contains(style)
         case "rocky": return ["basalt", "xenonite", "eva"].contains(style)
         case "tars":  return ["tars", "case", "endurance"].contains(style)
         default:      return ["royal", "knight", "holiday", "duo"].contains(style)
@@ -222,7 +222,7 @@ struct DesktopPetState: Equatable {
             if mood == "sleep" { return "sleep" }
             if mood == "error" { return "error" }
             if style == "sailor" { return "idle" }
-            if ["hoodie", "r1", "plush"].contains(style) { return style }
+            if ["hoodie", "r1", "plush", "chibi"].contains(style) { return style }
             switch mood {
             case "working", "reading", "waiting", "happy": return mood
             default: return "idle"
@@ -403,6 +403,8 @@ struct PetRenderSnapshot {
     let flowEnergy: Float
     let flowBeatSign: Float
     let walkStridePhase: Float
+    let walkAmount: Float
+    let walkDirection: Float
     let tarsSaluteProgress: Float
     let tarsWindmillProgress: Float
     let whaleTailBoost: Float
@@ -498,12 +500,13 @@ extension OasisDesktopPetPanel {
                 ("sailor", zh ? "深海蓝白水手服" : "DeepSeek Sailor"),
                 ("hoodie", zh ? "软糯鲸鱼连帽衫" : "Cozy Whale Hoodie"),
                 ("r1", zh ? "R1 星光推理披风" : "R1 Starlight Sage"),
+                ("chibi", state.isTraditionalChinese ? "Q 版藍鯨娘" : zh ? "Q 版蓝鲸娘" : "Chibi Whale"),
                 ("plush", zh ? "蓝色大肥鱼本体" : "Chubby Whale Mascot"),
             ]
             for st in styles {
                 let mi = NSMenuItem(title: st.title, action: #selector(menuSelectStyle(_:)), keyEquivalent: "")
                 mi.target = self; mi.representedObject = st.id
-                let active = (state.style == st.id) || (st.id == "auto" && !["sailor", "hoodie", "r1", "plush"].contains(state.style))
+                let active = (state.style == st.id) || (st.id == "auto" && !["sailor", "hoodie", "r1", "plush", "chibi"].contains(state.style))
                 mi.state = active ? .on : .off
                 styleSub.addItem(mi)
             }
@@ -553,10 +556,21 @@ extension OasisDesktopPetPanel {
         let playItem = NSMenuItem(title: zh ? "✦ 快速互动" : "✦ Quick Play", action: nil, keyEquivalent: "")
         let playSub = NSMenu(title: "Quick Play")
         let dog = state.style == "auto" && PetArtCache.usesBuiltInDog(state.character)
+        if (state.character == "joi" || (state.character == "whale" && state.style == "chibi"))
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            playSub.addItem(withTitle: zh ? "轻点手掌打招呼 · 拖动手掌引导动作" : "Tap a hand to greet · Drag it to guide the gesture", action: nil, keyEquivalent: "")
+        }
         if dog && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             playSub.addItem(withTitle: zh ? "待机时点爪击掌 · 拖爪挥手" : "When idle, tap a paw or drag it to wave", action: nil, keyEquivalent: "")
         }
         playSub.addItem(withTitle: zh ? "长按后滑动揉一揉 · 拖身体移动" : "Hold and rub · Drag the body to move", action: nil, keyEquivalent: "")
+        let canWalk = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && PetGaitClock.available(state.character)
+        if canWalk {
+            let hint = PetGaitClock.facesViewer(state.character)
+                ? (zh ? "按住 ⌥ 轻点，让伴侣走近" : "Option-click to come closer")
+                : (zh ? "按住 ⌥ 左右拖动，带伴侣散步" : "Option-drag sideways to lead a walk")
+            playSub.addItem(withTitle: hint, action: nil, keyEquivalent: "")
+        }
         playSub.addItem(.separator())
         let plays: [(id: String, title: String)] = [
             ("chat", zh ? "💬 闲聊一句" : "💬 Chat / Random Quip"),
@@ -564,12 +578,16 @@ extension OasisDesktopPetPanel {
             ("dance", zh ? "四拍欢庆舞 ♪" : "Celebration Dance ♪"),
             ("toss_treat", zh ? "投喂零食 / 白米饭 / 棱镜" : "Toss Treat / Rice / Prism"),
             ("spin_flourish", zh ? "元气轻跃 ✦" : "Playful Flourish ✦"),
-            ("stroll", zh ? "桌面漫步巡逻 🐾" : "Desktop Stroll 🐾"),
+            ("stroll", PetGaitClock.facesViewer(state.character)
+                ? (zh ? "向我走近" : "Come Closer")
+                : (zh ? "桌面漫步巡逻 🐾" : "Desktop Stroll 🐾")),
             ("chase", zh ? "追逐鼠标光标 🎯" : "Playful Cursor Chase 🎯"),
             ("hologram_morph", zh ? "随机变装秀" : "Surprise Morph Show"),
             ("amaze_chord", zh ? "演奏专属和弦 ♪" : "Play Chime Chord ♪"),
         ]
         for pl in plays {
+            if pl.id == "stroll" && !canWalk { continue }
+            if pl.id == "chase" && (!canWalk || PetGaitClock.facesViewer(state.character)) { continue }
             let mi = NSMenuItem(title: pl.title, action: #selector(menuQuickPlay(_:)), keyEquivalent: "")
             mi.target = self; mi.representedObject = pl.id
             playSub.addItem(mi)
@@ -621,7 +639,7 @@ extension OasisDesktopPetPanel {
 
         let roamItem = NSMenuItem(title: zh ? "自由漫步" : "Autonomous Roam", action: #selector(menuToggleAutonomousRoam(_:)), keyEquivalent: "")
         roamItem.target = self; roamItem.state = state.autonomousRoam ? .on : .off
-        menu.addItem(roamItem)
+        if canWalk { menu.addItem(roamItem) }
 
         let smartItem = NSMenuItem(title: zh ? "智能防打扰" : "Smart Presence", action: #selector(menuToggleSmartPresence(_:)), keyEquivalent: "")
         smartItem.target = self; smartItem.state = state.smartPresence ? .on : .off
@@ -727,7 +745,7 @@ extension OasisDesktopPetPanel {
         guard let st = sender.representedObject as? String,
               ["auto", "billboard", "cyber", "rain", "noir", "coat", "sync", "glitch",
                "royal", "knight", "holiday", "duo",
-               "sailor", "hoodie", "r1", "plush",
+               "sailor", "hoodie", "r1", "plush", "chibi",
                "basalt", "xenonite", "eva",
                "tars", "case", "endurance"].contains(st) else { return }
         let next = syncLockedState({ $0.style = st }, fields: ["style"])

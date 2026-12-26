@@ -1,6 +1,7 @@
 import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
 import type { StudioMicroReaction } from './pet-micro-play.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
+import type { StageWalk } from './pet-stage-walk.js';
 
 // The pivots belong to these specific 640×640 portraits. Never apply them
 // to a user's replacement artwork, even if it has the same file name.
@@ -12,13 +13,39 @@ const PORTRAITS: Record<VectorCompanionId, [string, string]> = {
   joi: ['fe969ca0927c', 'd0XqaImhUf75++99'], tars: ['28d47813c024', '8q931ydTkwkF/7k6'],
 };
 
-function matchesArt(token: string | undefined, [hash, sample]: [string, string]): boolean {
-  const prefix = 'data:image/webp;base64,';
-  return token === hash + '.w' || !!(token?.startsWith(prefix) && token.startsWith(sample, prefix.length + 256));
+const WARDROBE = {
+  cyber: ['a29ab268f004', 'PkVS+/+rnnUWW3Tx'], rain: ['47ed970795a3', '/sfNJcd55lpuqS0R'],
+  billboard: ['a27e0b3e0f69', '4KaIxWh0aBbHxRh+'], noir: ['a4865fcad10d', '2N/2z5AdrXqO45zY'],
+  sync: ['7de793521fb1', 'RBQUC9h7PQrF7nGK'], error: ['1efdac58e675', 'MXNda70tov8TYHHb'],
+  chibi: ['afbc42050865', 'gVwHEWX5oAXa1UMH'],
+} satisfies Record<string, [string, string]>;
+export type StageVariant = keyof typeof WARDROBE | undefined;
+
+export function stageVariant(id: VectorCompanionId, pose?: string): StageVariant {
+  if (id === 'whale' && pose === 'chibi') return pose;
+  if (id === 'joi' && pose && pose !== 'chibi' && Object.hasOwn(WARDROBE, pose)) return pose as StageVariant;
 }
 
-export function hasStageRig(id: VectorCompanionId, token?: string): boolean {
-  return matchesArt(token, PORTRAITS[id]);
+function matchesArt(token: string | undefined, [hash, sample]: [string, string], offset = 256): boolean {
+  const prefix = 'data:image/webp;base64,';
+  return token === hash + '.w' || !!(token?.startsWith(prefix) && token.startsWith(sample, prefix.length + offset));
+}
+
+export function usesOriginalJoiEyes(art?: Readonly<Record<string, string>>) {
+  return matchesArt(art?.coat, PORTRAITS.joi) && matchesArt(art?.blink, ['557bca75b503', 'z31EgTuRAonBbFco'], 12288);
+}
+
+export function usesOriginalDog(id: VectorCompanionId, art?: Readonly<Record<string, string>>) {
+  if (id !== 'pup' && id !== 'golden') return false;
+  return matchesArt(art?.idle, PORTRAITS[id]) && matchesArt(art?.sleep, id === 'pup'
+    ? ['b248eb5cd42b', 'xXe02rZtmPx/erbO'] : ['63fd02ee5464', 'pFkpPUniAQjhXj14']);
+}
+
+export function hasStageRig(id: VectorCompanionId, token?: string, pose?: string): boolean {
+  const variant = stageVariant(id, pose);
+  if (variant) return matchesArt(token, WARDROBE[variant]);
+  const idle = id === 'joi' ? 'coat' : 'idle';
+  return (!pose || pose === idle) && matchesArt(token, PORTRAITS[id]);
 }
 
 // Prefer an explicit replacement for either working portrait. Only apply the
@@ -40,11 +67,14 @@ export interface StagePointer {
 }
 
 export interface StageMotionInput {
+  quiet?: boolean;
   typing: boolean;
+  walk?: StageWalk;
   pointer: StagePointer;
   reaction: StudioMicroReaction;
   reactionSeq?: number;
   side: number;
+  hitHigh?: boolean;
   strolling: boolean;
   trick: StudioPetTrickKind;
   speechAmp?: number;
@@ -53,17 +83,18 @@ export interface StageMotionInput {
 export function initialStageMotion() {
   return {
     time: 0, x: 0, y: 0, warmth: 0, press: 0, reachL: 0, reachR: 0, step: 0, pace: 0, dance: 0, speech: 0,
-    action: 'none' as StudioMicroReaction, age: 0, side: 1, seq: 0,
+    action: 'none' as StudioMicroReaction, age: 0, side: 1, seq: 0, facing: 0, landing: 0,
+    load: 0, look: 0, contactL: 0, contactR: 0, handAge: 1, handSide: 0, handHigh: false,
   };
 }
 
 export type StageMotion = ReturnType<typeof initialStageMotion>;
 
 export function isStageMotionSettled(s: StageMotion, input: StageMotionInput): boolean {
-  if (input.typing || input.pointer.over || input.reaction !== 'none' || input.trick !== 'none' || input.strolling) {
+  if (input.typing || input.pointer.over || input.reaction !== 'none' || input.trick !== 'none' || input.strolling || input.walk?.moving) {
     return false;
   }
-  if ((input.speechAmp ?? 0) > 0.015 || s.time < 2.0) return false;
+  if ((input.speechAmp ?? 0) > 0.015 || s.time < 2.0 || s.handAge < 0.82) return false;
   return s.press < 0.008 && s.warmth < 0.008 && Math.abs(s.x) < 0.006 && Math.abs(s.y) < 0.006
     && s.pace < 0.006 && s.dance < 0.006 && (s.reachL + s.reachR) < 0.006 && s.speech < 0.008;
 }
@@ -78,31 +109,54 @@ function ease(t: number) {
 export function advanceStageMotion(s: StageMotion, input: StageMotionInput, elapsed: number) {
   const dt = Math.min(0.06, Math.max(0, elapsed));
   const damp = (current: number, target: number, speed: number) => current + (target - current) * -Math.expm1(-dt * speed);
-  const { pointer, reaction, trick } = input;
+  const { pointer, reaction, trick, walk } = input;
   s.time += dt;
   const seqChanged = typeof input.reactionSeq === 'number' && input.reactionSeq !== s.seq;
   if (reaction !== s.action || seqChanged) {
     s.age = 0;
     s.action = reaction;
     s.side = input.side;
+    if (reaction === 'highFive') {
+      s.handAge = 0;
+      s.handSide = input.side;
+      s.handHigh = input.hitHigh ?? pointer.y < -0.37;
+    }
     if (typeof input.reactionSeq === 'number') s.seq = input.reactionSeq;
   }
   s.age += dt;
+  s.handAge += dt;
   const down = reaction === 'press' || reaction === 'squeeze';
   const dance = trick === 'dance';
-  const walking = input.strolling || trick === 'pup-fetch' || dance;
+  const walking = (walk?.front && walk.moving) || trick === 'pup-fetch' || dance;
   const looking = pointer.over && !walking;
-  s.x = damp(s.x, looking ? pointer.x : 0, 13);
+  s.x = damp(s.x, looking ? pointer.x : walk?.moving ? walk.facing * walk.weight * 0.7 : 0, 13);
   s.y = damp(s.y, looking ? pointer.y : 0, 13);
   s.press = damp(s.press, down ? 1 : 0, down ? 30 : 11);
   s.warmth = damp(s.warmth, pointer.warmth, 7);
-  s.pace = damp(s.pace, walking ? 1 : 0, 13);
   s.dance = damp(s.dance, dance ? 1 : 0, 13);
   s.speech = damp(s.speech, Math.max(0, Math.min(1, input.speechAmp ?? 0)), 18);
-  s.step += dt * 2 * Math.PI * (trick === 'pup-fetch' ? 3.3 : dance ? 2.8 : 1.85) * s.pace;
+  if (walk?.moving) {
+    s.pace = walk.weight;
+    s.step = walk.phase;
+    s.facing = walk.facing;
+    s.landing = walk.landing;
+    s.load = walk.front?.load ?? 0;
+    s.look = walk.front?.look ?? 0;
+    s.contactL = walk.front?.contactL ?? 0;
+    s.contactR = walk.front?.contactR ?? 0;
+  } else {
+    s.load = damp(s.load, 0, 18);
+    s.look = damp(s.look, 0, 18);
+    s.contactL = damp(s.contactL, 0, 18);
+    s.contactR = damp(s.contactR, 0, 18);
+    s.facing = damp(s.facing, 0, 18);
+    s.landing = damp(s.landing, 0, 18);
+    s.pace = damp(s.pace, walking ? 1 : 0, 13);
+    s.step += dt * 2 * Math.PI * (trick === 'pup-fetch' ? 3.3 : 2.8) * s.pace;
+  }
   const reach = (dir: number) => {
     const highFive = reaction === 'highFive' && s.side === dir;
-    const side = ease((dir * pointer.x - 0.14) / 0.55);
+    const side = walk?.id === 'joi' ? ease((dir * pointer.x - 0.02) / 0.18) : ease((dir * pointer.x - 0.14) / 0.55);
     const height = Math.max(0.1, Math.min(1.24, 0.94 - pointer.y * 1.13));
     const target = looking ? Math.max(side * height, pressTarget(s.press, dir, s.x)) : 0;
     return highFive ? 1.35 : target;
@@ -128,7 +182,7 @@ export function stageJoints(s: StageMotion) {
   const perk = flick('earFlick', 0.38);
   const tilt = 6 * x + 4 * warmth * Math.sin(t * 13) + 6 * stride + 4 * flick('dizzyRecover', 0.34);
   const breath = Math.sin(t * 2.1);
-  const bob = y * 14 + press * 14 + nod * 14 + warmth * 8 - bounce * 13 - breath * 5 - s.speech * 6;
+  const bob = y * 14 + press * 14 + nod * 14 + warmth * 8 - bounce * 13 - breath * 5 - s.speech * 6 + s.landing * 12;
   const ears = -3 * breath + 10 * Math.cos(step - 0.55) * pace - 10 * press - 8 * warmth;
   const liftL = Math.max(hello, s.reachL, dance * (0.65 - 0.32 * Math.sin(step)));
   const liftR = Math.max(s.reachR, dance * (0.65 + 0.32 * Math.sin(step)));

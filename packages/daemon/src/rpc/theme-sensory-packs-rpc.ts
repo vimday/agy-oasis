@@ -9,6 +9,7 @@ import {
   loadThemeCss,
 } from '@agy-oasis/theme-engine/node.js';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import { petWalkIssue } from '../desktop-pet-helpers.js';
 import { executeHostRelaunch } from '../daemon-relaunch.js';
 import {
   clearDesktopPetArtCache, isDesktopPetCharacterId, loadCustomDesktopPetFile,
@@ -267,6 +268,8 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
         error: !deps.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled',
       };
     }
+    const issue = petWalkIssue(kind, cfg.desktopPet.character, deps.baseDir, deps.paths);
+    if (issue) return { ok: false, handled: false, error: issue };
     const dur = Math.max(600, Math.min(6000, Math.round(durationMs ?? (kind === 'chat' ? 4800 : 2800))));
     deps.onPetPlayEvent?.(kind, humorPct);
     const handled = await deps.audioBridge.sendPetEvent({

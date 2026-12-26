@@ -7,10 +7,11 @@ import {
   type BuiltinDesktopPetCharacter, type CustomDesktopPetSummary, type OasisPaths, type OasisPetManifest, type OasisPetQuips,
 } from '@agy-oasis/protocol';
 import { listCustomPetManifests, readFileNoFollow, resolveConfinedPath } from '@agy-oasis/store';
+import { loadPetWalkSheet, loadPetWakeSheet } from './pet-walk-art.js';
 
 const MAX_PET_ART_BYTES = 1024 * 1024;
 const MAX_FILE_CACHE_ENTRIES = 128;
-const MAX_FILE_CACHE_BYTES = 20 * 1024 * 1024;
+const MAX_FILE_CACHE_BYTES = 48 * 1024 * 1024;
 const SNAPSHOT_ASSET_TTL_MS = 15_000;
 const CHARACTERS: readonly BuiltinDesktopPetCharacter[] = DESKTOP_PET_CHARACTERS;
 const POSE_NAME_RE = /^[a-z][a-z0-9_]{1,19}$/;
@@ -73,14 +74,14 @@ function dropFileCache(filePath: string): void {
   if (old) { fileCacheBytes = Math.max(0, fileCacheBytes - old.size); fileCache.delete(filePath); }
 }
 
-function readCachedImage(filePath: string, maxBytes = MAX_PET_ART_BYTES): PetArtEntry | null {
+function readCachedImage(filePath: string, maxBytes = MAX_PET_ART_BYTES, rootDir?: string): PetArtEntry | null {
   try {
     const st = lstatSync(filePath);
     if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > maxBytes) { dropFileCache(filePath); return null; }
     const prev = fileCache.get(filePath);
     if (prev && prev.mtimeMs === st.mtimeMs && prev.size === st.size) return prev.entry;
     dropFileCache(filePath);
-    const buffer = readFileSync(filePath);
+    const buffer = rootDir ? readFileNoFollow(filePath, { maxBytes, rootDir }) : readFileSync(filePath);
     const fmt = detectImageFormat(buffer);
     let cachedUri: string | undefined;
     const entry: PetArtEntry | null = fmt ? {
@@ -125,6 +126,8 @@ export function loadDesktopPetArtAsset(
   pose?: string,
 ): PetArtEntry | null {
   const safePose = pose && isDesktopPetPoseName(pose) ? pose : undefined;
+  if (safePose === 'wake') return loadPetWakeSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
+  if (safePose === 'walk') return loadPetWalkSheet(id, paths?.oasisHome, resolveAssetsDir(baseDir), readCachedImage);
   const cap = safePose === 'atlas' ? CUSTOM_PET_MAX_ATLAS_BYTES : MAX_PET_ART_BYTES;
   const defPose = defaultPoseFor(id);
   const rawUserDir = paths?.oasisHome ? join(paths.oasisHome, 'pet-art') : '';
@@ -175,9 +178,11 @@ export function loadDesktopPetCharPoseUris(
   id: BuiltinDesktopPetCharacter,
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,
+  includeWalk = true,
 ): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const pose of listAvailablePoses(id, baseDir, paths)) {
+    if (!includeWalk && (pose === 'walk' || pose === 'wake')) continue;
     const asset = loadDesktopPetArtAsset(id, baseDir, paths, pose);
     if (asset) out[pose] = asset.dataUri;
   }
@@ -219,9 +224,6 @@ function getSnapshotAssetBundle(
   return entry;
 }
 
-/**
- * Returns lightweight versioned HTTP URLs (`/pet-art/<id>/<pose>.<ext>?v=<hash>`) for default poses.
- */
 export function loadDesktopPetArtUrls(
   baseDir: string,
   paths?: Pick<OasisPaths, 'oasisHome'>,

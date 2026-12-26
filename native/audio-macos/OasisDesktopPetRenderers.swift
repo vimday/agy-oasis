@@ -172,7 +172,18 @@ enum PetVectorRenderer {
                 ctx.translateBy(x: 64.0, y: 0.0)
                 ctx.scaleBy(x: -1.0, y: 1.0)
             }
-            drawUprightImage(in: ctx, image: cropped, rect: CGRect(x: 4, y: 4, width: 56, height: 54))
+            let cell: CGRect
+            switch slice.isRecorded ? snap.state.character : "" {
+            case "pup", "golden", "rocky": cell = CGRect(x: 3, y: 3, width: 58, height: 58)
+            case "joi": cell = CGRect(x: 1, y: 1, width: 62, height: 62)
+            default: cell = CGRect(x: 4, y: 4, width: 56, height: 54)
+            }
+            let fit = PetClipFit.framing(slice)
+            let mid = CGFloat(1 - fit.scale) * 0.5
+            let rect = CGRect(x: cell.minX + cell.width * (mid + CGFloat(fit.x * slice.flipScale)),
+                              y: cell.minY + cell.height * (mid + CGFloat(fit.y)),
+                              width: cell.width * CGFloat(fit.scale), height: cell.height * CGFloat(fit.scale))
+            drawUprightImage(in: ctx, image: cropped, rect: rect)
             ctx.restoreGState()
         } else {
             switch snap.state.character {
@@ -191,7 +202,7 @@ enum PetVectorRenderer {
         ctx.restoreGState()
     }
 
-    /// Back vector layer for Metal-composited mode (Joi Emanator puck + warm petting aura + back trick rings).
+    /// Back vector layer for Metal-composited mode (warm petting aura + back trick rings).
     static func drawMetalBackFX(in ctx: CGContext, rect: CGRect, snap: PetRenderSnapshot, isDark: Bool) {
         ctx.saveGState()
         ctx.translateBy(x: rect.minX, y: rect.minY + rect.height)

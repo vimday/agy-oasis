@@ -42,6 +42,10 @@ struct PetSkeletonUniforms {
     var b7: PetBoneTransformGPU
     var footL: PetBoneTransformGPU
     var footR: PetBoneTransformGPU
+    // Appended after the Metal vertex buffer prefix. Foreground joints are
+    // passed to the fragment stage only for the calibrated paintings.
+    var reachL = SIMD4<Float>.zero
+    var reachR = SIMD4<Float>.zero
 
     static let neutral = PetSkeletonUniforms(
         header: SIMD4<Float>(0, 0, 0, 0.95),
@@ -84,6 +88,8 @@ struct PetBonePoseTarget {
 struct PetSkeletonTargets {
     var bones: [PetBonePoseTarget] = Array(repeating: .zero, count: 8)
     var step: (left: SIMD2<Float>, right: SIMD2<Float>)?
+    var reachL = SIMD2<Float>.zero
+    var reachR = SIMD2<Float>.zero
     var rigStrength: Float = 1.0
     var dragFactor: Float = 0.0
     var pivotV: Float = 0.95
@@ -160,6 +166,8 @@ enum PetSkeletonAnatomy {
         switch (character, poseKey) {
         case ("pup", "idle"), ("pup", "blink"), ("pup", "talk"):
             return (.init(0.342, 0.890), .init(0.655, 0.890), .init(0.150, 0.134))
+        case ("whale", "chibi"):
+            return (.init(0.405, 0.893), .init(0.522, 0.893), .init(0.071, 0.128))
         case ("whale", "idle"), ("whale", "r1"), ("whale", "reading"):
             return (.init(0.395, 0.872), .init(0.496, 0.855), .init(0.070, 0.190))
         case ("whale", "hoodie"):
@@ -224,6 +232,44 @@ enum PetSkeletonAnatomy {
         return [root, spine, head, inactive, inactive, inactive, inactive, inactive]
     }
 
+    // Position each sleeve on its own painting. The pivot is at the elbow for
+    // a raised hand, and at the shoulder for a hanging arm.
+    private static func joiArms(_ pose: String) -> (PetBoneRest, PetBoneRest) {
+        func sleeve(_ x: Float, _ shoulder: Float) -> PetBoneRest {
+            PetBoneRest(parent: 1, pivot: .init(shoulder, 0.208), center: .init(x, 0.486),
+                        radius: .init(0.085, 0.186), strength: 1.68, pinRelax: 0)
+        }
+        let right = sleeve(0.624, 0.588)
+        switch pose {
+        case "rain":
+            let palm = PetBoneRest(parent: 1, pivot: .init(0.445, 0.354), center: .init(0.365, 0.278),
+                                   radius: .init(0.104, 0.099), strength: 2.14, pinRelax: 0)
+            return (palm, sleeve(0.650, 0.632))
+        case "billboard":
+            // Keep the upper-left falloff below the jaw even at full reach.
+            let pointer = PetBoneRest(parent: 1, pivot: .init(0.477, 0.293), center: .init(0.616, 0.206),
+                                      radius: .init(0.082, 0.071), strength: 2.52, pinRelax: 0)
+            return (pointer, sleeve(0.606, 0.541))
+        case "cyber":
+            return (sleeve(0.400, 0.420), right)
+        case "sync":
+            return (sleeve(0.370, 0.443), sleeve(0.674, 0.595))
+        case "noir":
+            // The two clasped hands share one transform over both sets of fingers.
+            let pair = PetBoneRest(parent: 1, pivot: .init(0.5, 0.353), center: .init(0.5, 0.416),
+                                   radius: .init(0.111, 0.077), strength: 1.45, pinRelax: 0)
+            return (pair, pair)
+        case "error":
+            let chin = PetBoneRest(parent: 2, pivot: .init(0.490, 0.153), center: .init(0.461, 0.199),
+                                   radius: .init(0.057, 0.081), strength: 1.72, pinRelax: 0)
+            return (chin, right)
+        default:
+            let lapel = PetBoneRest(parent: 1, pivot: .init(0.391, 0.342), center: .init(0.439, 0.249),
+                                    radius: .init(0.068, 0.091), strength: 1.42, pinRelax: 0)
+            return (lapel, right)
+        }
+    }
+
     static func restBones(character: String, poseKey: String, isDragging: Bool) -> [PetBoneRest] {
         let isDefaultPose = poseKey == "idle" || poseKey == "talk" || poseKey == "blink"
         if !isDefaultPose && (character == "pup" || character == "golden") {
@@ -257,6 +303,18 @@ enum PetSkeletonAnatomy {
                 PetBoneRest(parent: 0,  pivot: .init(0.170, 0.810), center: .init(0.125, 0.802), radius: .init(0.097, 0.095), strength: 1.40, pinRelax: 0.90),
             ]
 
+        case "whale" where poseKey == "chibi":
+            // This painting has its own proportions and the tail is integral.
+            return [
+                PetBoneRest(parent: -1, pivot: .init(0.467, 0.786), center: .init(0.464, 0.700), radius: .init(0.197, 0.136), strength: 0.56, pinRelax: 0),
+                PetBoneRest(parent: 0, pivot: .init(0.464, 0.636), center: .init(0.470, 0.559), radius: .init(0.233, 0.164), strength: 0.78, pinRelax: 0),
+                PetBoneRest(parent: 1, pivot: .init(0.484, 0.459), center: .init(0.478, 0.318), radius: .init(0.267, 0.230), strength: 4.45, pinRelax: 0),
+                PetBoneRest(parent: 2, pivot: .init(0.464, 0.126), center: .init(0.475, 0.067), radius: .init(0.134, 0.094), strength: 2.34, pinRelax: 0),
+                PetBoneRest(parent: 1, pivot: .init(0.644, 0.357), center: .init(0.728, 0.552), radius: .init(0.110, 0.136), strength: 1.40, pinRelax: 0),
+                PetBoneRest(parent: 1, pivot: .init(0.348, 0.565), center: .init(0.289, 0.451), radius: .init(0.091, 0.103), strength: 2.51, pinRelax: 0),
+                PetBoneRest(parent: 1, pivot: .init(0.624, 0.608), center: .init(0.552, 0.567), radius: .init(0.133, 0.101), strength: 2.42, pinRelax: 0),
+                PetBoneRest(parent: 0, pivot: .init(0.581, 0.725), center: .init(0.729, 0.720), radius: .init(0.151, 0.122), strength: 1.69, pinRelax: 0),
+            ]
         case "whale" where poseKey == "plush":
             // The plush is a full whale. Its face occupies the lower-left body,
             // and the top ornament is a fountain with its own flexible stem.
@@ -349,7 +407,7 @@ enum PetSkeletonAnatomy {
             let hemY: Float = longDress ? 0.690 : 0.520
             let rain = poseKey == "rain"
             let face: SIMD2<Float> = .init(rain ? 0.539 : (poseKey == "sync" ? 0.524 : 0.508), 0.095)
-            let handRaised = rain || poseKey == "coat" || poseKey == "blink" || poseKey == "talk"
+            let arms = joiArms(poseKey)
             return [
                 PetBoneRest(parent: -1, pivot: .init(0.508, 0.520), center: .init(0.506, 0.420), radius: .init(0.14, 0.16), strength: 0.44, pinRelax: 0),
                 PetBoneRest(parent: 0,  pivot: .init(0.508, 0.355), center: .init(0.506, 0.265), radius: .init(0.13, 0.13), strength: 0.68, pinRelax: 0),
@@ -358,11 +416,7 @@ enum PetSkeletonAnatomy {
                 // Tiny outer bob-hair tips (zero overlap on face or fur collar!)
                 PetBoneRest(parent: 2,  pivot: .init(0.468, 0.088), center: .init(0.456, 0.128), radius: .init(0.020, 0.030), strength: 0.80, pinRelax: 0),
                 PetBoneRest(parent: 2,  pivot: .init(0.546, 0.088), center: .init(0.558, 0.128), radius: .init(0.020, 0.030), strength: 0.80, pinRelax: 0),
-                // Raised palm in rain, hand on lapel in coat. Do not pull clasped fingers apart.
-                PetBoneRest(parent: 1, pivot: rain ? .init(0.446, 0.354) : .init(0.391, 0.342),
-                            center: rain ? .init(0.365, 0.278) : .init(0.439, 0.249),
-                            radius: .init(0.068, 0.091), strength: handRaised ? 1.42 : 0, pinRelax: 0),
-                PetBoneRest(parent: 1,  pivot: .init(0.595, 0.205), center: .init(0.615, 0.380), radius: .init(0.04, 0.12), strength: 0.0, pinRelax: 0),
+                arms.0, arms.1,
                 // Coat/dress hem breeze when grounded (zero boot warp!), smooth leg trail when dragged!
                 PetBoneRest(parent: 0,  pivot: isDragging ? .init(0.506, 0.600) : .init(0.506, hemY - 0.12),
                             center: isDragging ? .init(0.480, 0.785) : .init(0.506, hemY),
@@ -462,6 +516,9 @@ final class PetSkeletonRigState {
     private var configuredChar = ""
     private var strengthSpring = Spring1D.smooth(duration: 0.35, initial: 0)
     private var dragSpring = Spring1D.smooth(duration: 0.24, initial: 0)
+    private var armL = PetArmDrive()
+    private var armR = PetArmDrive()
+    private var sleevePose = ""
     private var stepWeight = Spring1D.smooth(duration: 0.18)
     private var footL = PetFootContact()
     private var footR = PetFootContact()
@@ -495,6 +552,9 @@ final class PetSkeletonRigState {
         restBlending = false
         usingDesk = false
         configuredChar = ""
+        sleevePose = ""
+        armL = PetArmDrive()
+        armR = PetArmDrive()
         strengthSpring.snap(to: 0)
         dragSpring.snap(to: 0)
         clearContacts()
@@ -509,6 +569,7 @@ final class PetSkeletonRigState {
     }
 
     func isSettling() -> Bool {
+        if !armL.settled || !armR.settled { return true }
         if !stepWeight.isSettled || !footL.settled || !footR.settled { return true }
         if restBlending || !strengthSpring.isSettled || !dragSpring.isSettled || !pivotVSpring.isSettled { return true }
         for b in bones {
@@ -599,6 +660,7 @@ final class PetSkeletonRigState {
     ) -> PetSkeletonUniforms {
         let fdt = Float(max(0.001, min(0.05, dt)))
         let isDog = character == "pup" || character == "golden"
+        let largeHead = isDog || (character == "whale" && poseKey == "chibi")
         let desk = isDog && poseKey == "working_b"
         if desk != usingDesk {
             // The panel crossfades these paintings. Do not interpolate a
@@ -632,6 +694,16 @@ final class PetSkeletonRigState {
 
         var world: [Affine2D] = Array(repeating: .identity, count: 8)
         var out = PetSkeletonUniforms.neutral
+        let sleeves = character == "joi" && targets.rigStrength > 0 ? poseKey : ""
+        if sleeves != sleevePose {
+            sleevePose = sleeves
+            armL = PetArmDrive()
+            armR = PetArmDrive()
+        }
+        if !sleeves.isEmpty {
+            out.reachL = armL.step(targets.reachL, dt: fdt)
+            out.reachR = armR.step(targets.reachR, dt: fdt)
+        }
         // TARS uses rigid metal slabs. Its non-front paints must stay rigid too.
         out.header = SIMD4<Float>(8.0, character == "tars" ? 0 : strengthSpring.value, dragSpring.value, pivotVSpring.value)
 
@@ -653,24 +725,23 @@ final class PetSkeletonRigState {
             prevAngleVel[i] = prevV
             let p = bones[i].pose
             let r = rest[i]
-            let dogEar = isDog && r.parent == PetBoneSlot.head.rawValue
-            let dogHead = isDog && i == PetBoneSlot.head.rawValue
-            let angle = dogEar ? 0.145 * tanh(p.angle / 0.145) : p.angle
+            let followsHead = (largeHead || character == "joi") && r.parent == PetBoneSlot.head.rawValue
+            let angle = followsHead ? 0.145 * tanh(p.angle / 0.145) : p.angle
             var local = Affine2D.local(pivot: r.pivot, angle: angle, dx: p.dx, dy: p.dy)
-            // The entire ear travels with the skull. Clamping its world-space
-            // shift independently pins the ear tip in place during a head turn.
-            if dogEar { local = local.limitingReach(r, limit: 0.16) }
+            // Ears, hair and the fingertips touching Joi's chin travel with
+            // the head. Limit only their motion relative to it.
+            if followsHead { local = local.limitingReach(r, limit: 0.16) }
             var w = (r.parent >= 0 && r.parent < i) ? (world[r.parent] * local) : local
-            if r.strength > 0 && !dogEar {
+            if r.strength > 0 && !followsHead {
                 let limit: Float
                 switch i {
-                case PetBoneSlot.head.rawValue: limit = isDog ? 0.14 : 0.18
+                case PetBoneSlot.head.rawValue: limit = largeHead ? 0.14 : 0.18
                 case PetBoneSlot.earL.rawValue, PetBoneSlot.earR.rawValue: limit = 0.25
                 case PetBoneSlot.armL.rawValue, PetBoneSlot.armR.rawValue: limit = desk ? 0.74 : 0.35
                 default: limit = 0.28
                 }
                 w = w.limitingReach(r, limit: limit)
-                if dogHead { w = w.limitingRoll(about: r.center, limit: 0.125) }
+                if largeHead && i == PetBoneSlot.head.rawValue { w = w.limitingRoll(about: r.center, limit: 0.125) }
                 if character == "rocky" && i == PetBoneSlot.armR.rawValue {
                     w = w.limitingRoll(about: r.center, limit: 0.20)
                 }

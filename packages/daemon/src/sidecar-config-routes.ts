@@ -8,6 +8,7 @@ import {
 import { PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
+import { petWalkIssue } from './desktop-pet-helpers.js';
 import { clearDesktopPetArtCache } from './pet-assets.js';
 import { deleteStudioCss, saveStudioCss } from './rpc/custom-css.js';
 import { syncPowerProxyWithPassword } from './rpc/proxy-helper.js';
@@ -275,6 +276,11 @@ export async function handleConfigAndThemeRoutes(
     const cfg = ctx.settings.getConfig();
     if (!ctx.audioBridge.isAvailable() || !cfg.desktopPet.enabled) {
       sendJson(res, 409, { ok: false, error: !ctx.audioBridge.isAvailable() ? 'floating desktop pet requires macOS companion' : 'desktop pet is disabled' });
+      return true;
+    }
+    const issue = petWalkIssue(kind, cfg.desktopPet.character, ctx.baseDir, ctx.paths);
+    if (issue) {
+      sendJson(res, 409, { ok: false, handled: false, error: issue });
       return true;
     }
     const rawDur = typeof body.durationMs === 'number' && Number.isFinite(body.durationMs) ? body.durationMs : (kind === 'chat' ? 4800 : 2800);

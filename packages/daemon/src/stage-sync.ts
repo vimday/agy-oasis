@@ -45,7 +45,7 @@ function loadActiveVectorPoses(
   if (!packId.startsWith('vector:')) return null;
   const ch = packId.slice(7);
   if (!isDesktopPetCharacterId(ch)) return null;
-  const poses = loadDesktopPetCharPoseUris(ch, baseDir, paths);
+  const poses = loadDesktopPetCharPoseUris(ch, baseDir, paths, false);
   return Object.keys(poses).length ? { [ch]: poses } : null;
 }
 

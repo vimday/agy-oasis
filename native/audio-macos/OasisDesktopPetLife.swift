@@ -408,8 +408,8 @@ extension OasisDesktopPetPanel {
             }
         }()
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if now < burstUntil || now < morphUntil || now < headPatSquintUntil || activeDirectReaction
-            || hasActiveTarsReaction || longPressActive
+        if presentation.waking(now) || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil))
+            || activeDirectReaction || hasActiveTarsReaction || longPressActive
             || (!reduceMotion && (touch.isSettling || touch.isHighFive(now)))
             || speechEngine.isActive(now: now)
             || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
@@ -434,7 +434,7 @@ extension OasisDesktopPetPanel {
         // Breathing can be running for 28 seconds. It must not postpone the first greeting.
         // Occluded panels must never arm repeating wakeup timers (occlusionObserver wakes on reveal).
         let panelVisibleNow = panel?.isVisible == true && panel?.occlusionState.contains(.visible) == true
-        let interactiveBusy = now < burstUntil || now < morphUntil || longPressActive
+        let interactiveBusy = presentation.waking(now) || now < burstUntil || now < morphUntil || longPressActive
             || touch.isHighFive(now) || speechEngine.isActive(now: now)
             || physicsState.isActive(now: now) || trickState.isActive(now: now)
         let idle = state.effectiveVisible && !screenAsleep && panelVisibleNow

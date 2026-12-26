@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { StudioPetSpriteSheet } from '../types.js';
 import type { PetFxParticle } from './pet-living-fx.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
-import type { StageMotionInput } from './pet-stage-motion.js';
+import { stageVariant, type StageMotionInput } from './pet-stage-motion.js';
 import { PetStageRig } from './PetStageRig.js';
 
 const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈' };
@@ -106,8 +106,7 @@ export interface PetSpecimenVisualProps {
   speech?: PetSpeechFrame;
   dizzyActive?: boolean;
   prevArtUri?: string;
-  morph?: 'none' | 'fade' | 'pop';
-  morphKey?: number;
+  morph?: 'none' | 'fade' | 'hold';
   phase?: number;
   rosterClean?: boolean;
   poseKey?: string;
@@ -121,7 +120,7 @@ export interface PetSpecimenVisualProps {
 
 export function PetSpecimenVisual({
   id, mood, isDark, size, artUri, spriteSheet, blinkArtUri, showBlink = false, talkArtUri, showTalk = false, speech, dizzyActive = false, prevArtUri,
-  morph = 'none', morphKey = 0, phase = 0,
+  morph = 'none', phase = 0,
   rosterClean = false, poseKey, particles, surpriseHalo = false, treatActive = false,
   activeTrick = 'none', tarsHumorPct = 75, motion,
 }: PetSpecimenVisualProps) {
@@ -159,8 +158,9 @@ export function PetSpecimenVisual({
   if (layers) {
     const talking = Boolean(!rosterClean && speech?.active);
     const amp = talking ? speech!.amplitude : 0;
-    const talkReady = Boolean(talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
-    const blinkReady = Boolean(!rosterClean && showBlink && !talkReady && blinkArtUri && morph === 'none' && !liveSheet);
+    const variant = stageVariant(id, poseKey);
+    const talkReady = Boolean(!variant && talking && showTalk && talkArtUri && morph === 'none' && !liveSheet);
+    const blinkReady = Boolean(!variant && !rosterClean && showBlink && !talkReady && blinkArtUri && morph === 'none' && !liveSheet);
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood} data-pose={poseKey || undefined} data-morph={morph}
         data-talk={talking ? '1' : '0'} data-atlas={liveSheet ? '1' : undefined}
@@ -172,7 +172,7 @@ export function PetSpecimenVisual({
         ) : (
           <>
             {morph === 'fade' && prevArtUri && (
-              <img key={`out-${morphKey}`} class="oasis-pet-layer photo morph-out" src={prevArtUri} alt="" width={size} height={size} draggable={false} />
+              <img key="out" class="oasis-pet-layer photo morph-out" src={prevArtUri} alt="" width={size} height={size} draggable={false} />
             )}
             {artUri && (
               <img key="cur"
@@ -194,7 +194,7 @@ export function PetSpecimenVisual({
                 style={{ opacity: talkReady ? 1 : 0 }} />
             )}
             {!rosterClean && artUri && motion && mood !== 'sleep' && (
-              <PetStageRig id={id} input={motion} blink={blinkReady} talk={talkReady} active={morph === 'none'} />
+              <PetStageRig id={id} input={motion} blink={blinkReady} talk={talkReady} active={morph === 'none'} variant={variant} />
             )}
           </>
         )}

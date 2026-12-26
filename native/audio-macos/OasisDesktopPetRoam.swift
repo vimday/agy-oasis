@@ -303,8 +303,9 @@ extension OasisDesktopPetPanel {
 
     func scheduleAutoRoamWorkItem() {
         guard autoRoamWorkItem == nil else { return }
-        guard state.effectiveVisible, !screenAsleep, panel?.isVisible == true,
-              state.autonomousRoam, !state.zenMode,
+        guard state.effectiveVisible, !screenAsleep,
+              panel?.isVisible == true, panel?.occlusionState.contains(.visible) == true,
+              state.autonomousRoam, !state.zenMode, PetGaitClock.available(state.character),
               state.mood == "idle", !isAutoSleeping, !isEdgeTucked, !isHovered, !isDraggingPanel else {
             return
         }
@@ -327,12 +328,12 @@ extension OasisDesktopPetPanel {
         let now = CFAbsoluteTimeGetCurrent()
         autoRoamNextFireAt = now + Double.random(in: 35.0...65.0)
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible,
-              state.autonomousRoam, !state.zenMode,
+              state.autonomousRoam, !state.zenMode, PetGaitClock.available(state.character),
               state.mood == "idle", !isAutoSleeping, !isEdgeTucked, !isHovered, !isDraggingPanel,
               !physicsState.isActive(now: now), !trickState.isActive(now: now),
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard panel.occlusionState.contains(.visible) else { return }
         if ProcessInfo.processInfo.isLowPowerModeEnabled
-            || !panel.occlusionState.contains(.visible)
             || Self.safeSecondsSinceLastInput() > 120.0 {
             scheduleAutoRoamWorkItem()
             return
@@ -341,6 +342,11 @@ extension OasisDesktopPetPanel {
         let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
         let cur = panel.frame.origin
         let size = panel.frame.size
+        if PetGaitClock.facesViewer(state.character) {
+            physicsState.triggerStroll(character: state.character, origin: cur, size: size, now: now)
+            reconcileTimers()
+            return
+        }
         var railMinX: CGFloat
         var railMaxX: CGFloat
         var walkY = cur.y
@@ -375,11 +381,10 @@ extension OasisDesktopPetPanel {
             scheduleAutoRoamWorkItem()
             return
         }
-        let speed: Double = (state.character == "joi" || state.character == "tars") ? 58.0 : 72.0
-        let duration = max(1.2, min(4.2, Double(actualDist) / speed))
+        let duration = PetGaitClock.duration(distance: actualDist, width: metrics.charSize, character: state.character)
         let startOrigin = CGPoint(x: cur.x, y: walkY)
         if abs(walkY - cur.y) > 0.5 { panel.setFrameOrigin(startOrigin) }
-        physicsState.triggerRoamWalk(origin: startOrigin, size: size, targetX: targetX, duration: duration, now: now)
+        physicsState.triggerRoamWalk(character: state.character, origin: startOrigin, size: size, targetX: targetX, duration: duration, now: now)
         renderCurrentFrame()
         reconcileTimers()
     }

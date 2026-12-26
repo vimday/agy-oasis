@@ -26,6 +26,7 @@ struct PetMetalSpriteUniforms {
     var mechParams: SIMD4<Float>       // (slabStepPhase, oledActive [0/1/2], oledHumorNorm, oledCuePulse)
     var atlasRect: SIMD4<Float>        // (u0, v0, uW, vH) in normalized atlas space (0,0,1,1 for single sprite)
     var nextAtlasRect: SIMD4<Float>    // next frame / transition target rect
+    var walk: PetWalkPose
     var atlasControl: SIMD4<Float>     // (frameBlend, flipScale [-1..+1], isAtlas [0|1], hasRigMask [0|1])
 }
 
@@ -74,6 +75,16 @@ struct PetMetalDrawParams {
     let rimRGB: SIMD3<Float>
     let rimIntensity: Float
     let slabStepPhase: Float
+    let walkAmount: Float
+    let walkDirection: Float
+    var walk: PetWalk? {
+        PetWalk(character: character, poseKey: poseKey, phase: slabStepPhase, direction: walkDirection,
+                amount: walkAmount)
+    }
+    var sleeves: PetSleeveRig {
+        guard character == "joi", !isAtlas, secondaryImage == nil, primaryKey == "joi/\(poseKey)" else { return .empty }
+        return PetSleeveRig(pose: poseKey, skeleton: skeleton)
+    }
     let oledState: Float               // 0=off, 1=live, 2=error
     let oledHumorNorm: Float
     let oledCuePulse: Float
@@ -84,7 +95,7 @@ struct PetMetalDrawParams {
     let atlasRect: SIMD4<Float>
     let nextAtlasRect: SIMD4<Float>
     let atlasFrameBlend: Float
-    let flipScale: Float               // smooth damped horizontal mirror [-1..+1] (1 = normal, -1 = mirrored)
+    let flipScale: Float               // full-width horizontal mirror (1 = normal, -1 = mirrored)
     let isAtlas: Bool
     let physicsModeOverride: Int?
     let tarsArticulated: Bool
@@ -122,7 +133,13 @@ struct SpriteUniforms {
     float4 mechParams;
     float4 atlasRect;
     float4 nextAtlasRect;
+    float4 feet, body, detail;
     float4 atlasControl;
+};
+
+struct WalkVertex {
+    float4 source;
+    float4 feetX, feetY, bodyX, bodyY, detailX, detailY;
 };
 
 struct BoneTransformGPU {
@@ -181,14 +198,28 @@ fragment float4 petShadowFragment(ShadowVSOut in [[stage_in]],
 vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
                                constant SpriteUniforms& u [[buffer(0)]],
                                constant SkeletonUniforms& skel [[buffer(1)]],
+                               const device WalkVertex* walk [[buffer(3)]],
                                texture2d<float> texRigMask [[texture(0)]]) {
     constexpr sampler rigSamp(coord::normalized, address::clamp_to_edge, filter::linear);
 
     uint cell = vid / 6;
     uint corner = vid % 6;
-    float2 g = float2(float(cell % kCols), float(cell / kCols)) + kQuad[corner];
-    float2 uv = g / float2(float(kCols), float(kRows));
+    bool stepping = u.body.w > 0.0;
+    uint cols = stepping ? \(PetWalkProfile.columns) : kCols;
+    uint rows = stepping ? \(PetWalkProfile.rows) : kRows;
+    float2 g = float2(float(cell % cols), float(cell / cols)) + kQuad[corner];
+    float2 uv = g / float2(float(cols), float(rows));
 
+    uint node = 0;
+    if (stepping) {
+        // Column-major order draws the whole back leg before the front leg.
+        // Alternating by row would interleave shins when their heights differ.
+        uint split = uint(walk[0].source.z);
+        uint column = cell / rows;
+        g = float2(float(column), float(cell % rows)) + kQuad[corner];
+        node = uint(g.y) * (cols + 2) + uint(g.x) + uint(column >= split);
+        uv = walk[node].source.xy;
+    }
     float flipScale = u.atlasControl.y;
     bool flipX = (flipScale < 0.0);
     float flipWidth = max(0.18, abs(flipScale));
@@ -208,7 +239,7 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
     float breath = sin(phase) + 0.20 * sin(phase * 2.0 - 0.55);
 
     // Motion Ownership Mutex: external community atlases (`isAtlas == true`) skip all character soft-body warps!
-    if (!isAtlas) {
+    if (!isAtlas && u.body.w < 1.0) {
         float4 rig = hasRig ? texRigMask.sample(rigSamp, charUV, level(0)) : float4(0.5, 0.0, 0.0, 0.0);
         // Universal foot/shoe grounding guard so non-hero outfits & working poses never lift off their shadow!
         float pinKeep = hasRig ? (1.0 - rig.a) : (1.0 - smoothstep(0.84, 0.96, charUV.y));
@@ -336,7 +367,14 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
         }
     }
 
-    // Grounded pivot transform + smooth horizontal flip squash during turns
+    if (stepping) {
+        WalkVertex v = walk[node];
+        float x = dot(v.feetX, u.feet) + dot(v.bodyX, u.body) + dot(v.detailX, u.detail);
+        float y = dot(v.feetY, u.feet) + dot(v.bodyY, u.body) + dot(v.detailY, u.detail);
+        p = mix(p, uv, u.body.w) + float2(x, y) / 640.0;
+    }
+
+    // Grounded pivot transform. Atlas turns preserve the authored width.
     float2 piv = u.scalePivot.zw;
     float2 effScale = isRigid ? float2(flipWidth, 1.0) : float2(u.scalePivot.x * flipWidth, u.scalePivot.y);
     float rigidTapDy = isRigid ? (1.0 - u.scalePivot.y) * 0.09 : 0.0;
@@ -378,7 +416,11 @@ static inline float4 sampleAtlasCell(texture2d<float> tex, sampler s, float2 loc
     return tex.sample(s, cUV);
 }
 
+\(petSleeveShader)
+
 fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
+                                    constant Sleeve* sleeves [[buffer(1)]],
+                                    constant uint& sleeveCount [[buffer(2)]],
                                     constant SpriteUniforms& u [[buffer(0)]],
                                     texture2d<float> texA [[texture(0)]],
                                     texture2d<float> texB [[texture(1)]],
@@ -473,6 +515,14 @@ fragment float4 petSoftBodyFragment(VSOut in [[stage_in]],
         }
     }
 
+    if (sleeveCount > 0) {
+        float2 pos = uv * 640.0;
+        float lod = max(0.0, log2(max(1e-6, max(length(dfdx(pos)), length(dfdy(pos))))) - 0.17);
+        for (uint i = 0; i < sleeveCount; i++) {
+            col = composeSleeve(col, pos, sleeves[i], texA, lod);
+        }
+    }
+
     // 4-neighbor interior Ambient Rim Light (5-9%, premultiplied-safe)
     if (u.rimParams.a > 0.002 && col.a > 0.04) {
         float aL, aR, aU, aD;
@@ -542,6 +592,7 @@ final class PetMetalRenderer {
     private var tailPipeline: MTLRenderPipelineState?
     private var textures: [String: TexEntry] = [:]
     private var atlasTextures: [String: TexEntry] = [:]
+    private var walkGrid: (profile: PetWalkProfile, buffer: MTLBuffer)?
     private let maxCachedTextures = 36
     private let maxCachedAtlases = 4
 
@@ -569,14 +620,7 @@ final class PetMetalRenderer {
         metalLayer = layer
 
         // Compile all 4 MSL 3.0 pipelines asynchronously off the main thread (0ms startup hitch)
-        let opts = MTLCompileOptions()
-        opts.languageVersion = .version3_0
-        if #available(macOS 15.0, *) {
-            opts.mathMode = .fast
-            opts.mathFloatingPointFunctions = .fast
-        } else {
-            opts.fastMathEnabled = true
-        }
+        let opts = Self.makeCompileOptions()
         let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders
         dev.makeLibrary(source: fullSource, options: opts) { [weak self] lib, _ in
             guard let self, let lib,
@@ -630,10 +674,34 @@ final class PetMetalRenderer {
         CATransaction.commit()
     }
 
+    private static func makeCompileOptions() -> MTLCompileOptions {
+        let opts = MTLCompileOptions()
+        opts.languageVersion = .version3_0
+        if #available(macOS 15.0, *) {
+            opts.mathMode = .fast
+            opts.mathFloatingPointFunctions = .fast
+        } else {
+            opts.fastMathEnabled = true
+        }
+        return opts
+    }
+
+    static func verifyShaderLibraryCompiles() -> Bool {
+        guard let dev = MTLCreateSystemDefaultDevice() else { return true }
+        let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders
+        guard let lib = try? dev.makeLibrary(source: fullSource, options: makeCompileOptions()) else { return false }
+        let fns = [
+            "petSoftBodyVertex", "petSoftBodyFragment", "petShadowVertex", "petShadowFragment",
+            "petTarsSlabVertex", "petTarsSlabFragment", "petTailLayerVertex", "petTailLayerFragment",
+        ]
+        return fns.allSatisfy { lib.makeFunction(name: $0) != nil }
+    }
+
     func releaseAll() {
         textures.removeAll(keepingCapacity: false)
         atlasTextures.removeAll(keepingCapacity: false)
         rigCache.releaseAll()
+        walkGrid = nil
     }
 
     private func textureFor(key: String, image: CGImage, isAtlas: Bool = false) -> MTLTexture? {
@@ -743,10 +811,12 @@ final class PetMetalRenderer {
         // 1. Soft grounded contact shadow beneath ALL companions (including grounded photorealistic Joi!)
         if params.showShadow && params.shadowAlpha > 0.005 {
             let cx = Float(spriteRect.midX) / w * 2.0 - 1.0 + params.dxNorm * (Float(spriteRect.width) / w * 2.0)
-            let baseY = Float(spriteRect.minY + spriteRect.height * (params.character == "joi" ? 0.042 : 0.055)) / h * 2.0 - 1.0
+            let cameraScale = params.isAtlas ? 1 : params.uniformScale
+            let plane = (params.character == "joi" ? 0.042 : 0.055) - Double((cameraScale - 1) * PetGaitClock.planeDrop / PetGaitClock.scaleChange)
+            let baseY = Float(spriteRect.minY + spriteRect.height * plane) / h * 2.0 - 1.0
             let rxFrac: Float = params.character == "joi" ? 0.21 : 0.34
             let ryFrac: Float = params.character == "joi" ? 0.032 : 0.045
-            let rx = (Float(spriteRect.width) * rxFrac * params.shadowScale) / w * 2.0
+            let rx = (Float(spriteRect.width) * rxFrac * params.shadowScale * cameraScale) / w * 2.0
             let ry = (Float(spriteRect.height) * ryFrac * params.shadowScale) / h * 2.0
             let shadowRGB: SIMD3<Float> = params.isDark ? SIMD3<Float>(0.02, 0.03, 0.06) : SIMD3<Float>(0.08, 0.10, 0.16)
             var su = PetMetalShadowUniforms(
@@ -793,13 +863,17 @@ final class PetMetalRenderer {
         let effSecondary = prof.secondary * params.breathEnv
 
         let dynPivotV: Float = params.isAtlas ? 0.95 : max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))
+        let walk = params.walk
 
         // 2B. P3 Whale 2-Layer Fluid Back-Tail Pass (renders behind body_main.webp with zero skirt tearing!)
         if !params.isAtlas, let tailImg = params.tailImage, let tailKey = params.tailKey,
            let tailPipeline, let texTail = textureFor(key: tailKey, image: tailImg) {
+            let hipShift = walk.map { $0.profile.weights(at: SIMD2(0.515, 0.585), right: nil).offset($0.pose) } ?? .zero
+            let tailDx = params.dxNorm + hipShift.x * (params.flipScale < 0 ? -1.0 : 1.0)
+            let tailDy = params.dyNorm + hipShift.y
             var tu = PetTailLayerUniforms(
                 viewportRect: vpRect,
-                rigidTransform: SIMD4<Float>(params.dxNorm, params.dyNorm, params.angleRad, params.uniformScale),
+                rigidTransform: SIMD4<Float>(tailDx, tailDy, params.angleRad, params.uniformScale),
                 scalePivot: SIMD4<Float>(params.scaleX, params.scaleY, 0.50, dynPivotV),
                 tailWave: SIMD4<Float>(0.515, 0.585, params.tailAngleRad, params.tailTipBend),
                 gazeAndDim: SIMD4<Float>(params.gazeX, params.gazeY, prof.persp * 0.78, params.sleepDim),
@@ -813,7 +887,16 @@ final class PetMetalRenderer {
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 8 * 8 * 6)
         }
 
-        // 2C. 24x32 skinned mesh
+        // Cache one immutable set of joint weights. Resting pets and community
+        // sheets keep the small mesh and never allocate the denser grid.
+        if let profile = walk?.profile, walkGrid?.profile != profile {
+            walkGrid = profile.vertices().withUnsafeBytes { bytes in
+                guard let ptr = bytes.baseAddress,
+                      let buffer = device.makeBuffer(bytes: ptr, length: bytes.count, options: .storageModeShared) else { return nil }
+                return (profile, buffer)
+            }
+        }
+        let dense = walk != nil && walkGrid != nil
         let effRigWeight: Float = hasRig ? max(0.0, min(1.0, params.rigWeight.isFinite ? params.rigWeight : 1.0)) : 0.0
         var u = PetMetalSpriteUniforms(
             viewportRect: vpRect,
@@ -828,6 +911,7 @@ final class PetMetalRenderer {
             mechParams: SIMD4<Float>(params.slabStepPhase, params.oledState, params.oledHumorNorm, params.oledCuePulse),
             atlasRect: params.atlasRect,
             nextAtlasRect: params.nextAtlasRect,
+            walk: dense ? walk?.pose ?? PetWalkPose() : PetWalkPose(),
             atlasControl: SIMD4<Float>(params.atlasFrameBlend, params.flipScale, params.isAtlas ? 1.0 : 0.0, effRigWeight)
         )
         var skelUniform = params.isAtlas ? PetSkeletonUniforms.neutral : params.skeleton
@@ -835,14 +919,34 @@ final class PetMetalRenderer {
         enc.setRenderPipelineState(spritePipeline)
         enc.setVertexBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
         enc.setVertexBytes(&skelUniform, length: MemoryLayout<PetSkeletonUniforms>.stride, index: 1)
+        if dense, let grid = walkGrid {
+            enc.setVertexBuffer(grid.buffer, offset: 0, index: 3)
+        } else {
+            var empty = PetWalkVertex()
+            enc.setVertexBytes(&empty, length: MemoryLayout<PetWalkVertex>.stride, index: 3)
+        }
         enc.setVertexTexture(texRig, index: 0)
         enc.setFragmentBytes(&u, length: MemoryLayout<PetMetalSpriteUniforms>.stride, index: 0)
+        let sleeves = params.sleeves
+        var count = UInt32(sleeves.arms.count)
+        enc.setFragmentBytes(&count, length: MemoryLayout<UInt32>.stride, index: 2)
+        if count > 0 {
+            var layers = [SIMD4<Float>]()
+            layers.reserveCapacity(Int(count) * (PetSleeve.capacity + 4))
+            for arm in sleeves.arms { arm.append(to: &layers) }
+            layers.withUnsafeBytes { bytes in
+                enc.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+            }
+        } else {
+            // No per-frame arrays or textures on idle frames.
+            enc.setFragmentBytes(&skelUniform, length: MemoryLayout<PetSkeletonUniforms>.stride, index: 1)
+        }
         enc.setFragmentTexture(texA, index: 0)
         enc.setFragmentTexture(texB, index: 1)
         enc.setFragmentTexture(texBlink, index: 2)
         enc.setFragmentTexture(texTalk, index: 3)
         enc.setFragmentTexture(texRig, index: 4)
-        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 24 * 32 * 6)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: dense ? PetWalkProfile.columns * PetWalkProfile.rows * 6 : 24 * 32 * 6)
         enc.endEncoding()
 
         cmd.present(drawable)
