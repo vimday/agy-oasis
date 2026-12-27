@@ -477,7 +477,9 @@ describe('Track 3: Daemon Security, Reliability, Hot-Path Perf & 350-LOC Refacto
           resolve();
         });
       });
-      await new Promise((r) => setTimeout(r, 60));
+      for (let i = 0; i < 40 && !receivedByB.includes('conv-takeover-ok'); i++) {
+        await new Promise((r) => setTimeout(r, 15));
+      }
       assert.ok(receivedByB.includes('conv-takeover-ok'));
 
       await recvB.close();

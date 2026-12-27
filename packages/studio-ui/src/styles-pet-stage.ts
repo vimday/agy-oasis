@@ -23,8 +23,7 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-quip {
   position: relative; max-width: min(100%, 340px); padding: 5.5px 14px; border-radius: 999px; margin-bottom: 1px;
   border: 1px solid color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-b1));
-  background: var(--oasis-glass, color-mix(in srgb, var(--oasis-s1) 88%, transparent));
-  backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%);
+  background: color-mix(in srgb, var(--oasis-s2) 94%, var(--oasis-s0));
   color: var(--oasis-fg2); font-size: 11.5px; font-weight: 500; line-height: 1.35; letter-spacing: 0.005em; text-align: center;
   box-shadow: var(--oasis-hi-edge), 0 3px 12px rgba(0, 0, 0, 0.08);
   transition: border-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), transform 110ms var(--oasis-ease);

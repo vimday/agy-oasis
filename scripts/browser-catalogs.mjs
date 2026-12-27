@@ -248,14 +248,18 @@ async function buildPackedLabelModules(locales) {
       '}',
     ].join('\n'));
   }
-  const darkPath = path.join(ROOT_DIR, 'packages/sensory-engine/src/piano-palettes-dark.ts');
-  if (fs.existsSync(darkPath)) {
+  for (const [rel, sym] of [
+    ['packages/sensory-engine/src/piano-palettes-dark.ts', 'DARK_PIANO_PALETTES'],
+    ['packages/sensory-engine/src/piano-palettes-light.ts', 'LIGHT_PIANO_PALETTES'],
+  ]) {
+    const palPath = path.join(ROOT_DIR, rel);
+    if (!fs.existsSync(palPath)) continue;
     const res = await build({
-      entryPoints: [darkPath], bundle: true, write: false,
+      entryPoints: [palPath], bundle: true, write: false,
       format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
     });
     const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
-    const pal = mod.DARK_PIANO_PALETTES;
+    const pal = mod[sym];
     if (pal && typeof pal === 'object') {
       const slugs = Object.keys(pal);
       const fields = Object.keys(pal[slugs[0]]);
@@ -266,9 +270,9 @@ async function buildPackedLabelModules(locales) {
         const valsExpr = packed.dict
           ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f')`
           : `${JSON.stringify(packed.data)}.split('\\x1f')`;
-        out.set(darkPath, [
+        out.set(palPath, [
           "import { __u } from 'oasis:unpack';",
-          'export const DARK_PIANO_PALETTES = /* @__PURE__ */ (() => {',
+          `export const ${sym} = /* @__PURE__ */ (() => {`,
           `  const S = ${JSON.stringify(slugs)}, F = ${JSON.stringify(fields)}, V = ${valsExpr};`,
           '  const o = {}; const n = F.length;',
           '  for (let i = 0; i < S.length; i++) {',
@@ -387,7 +391,7 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-dark)\.ts$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light))\.ts$/ }, ({ path: file }) => {
         if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
       });
     },

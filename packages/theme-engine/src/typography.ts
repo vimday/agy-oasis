@@ -27,7 +27,7 @@ export const DEFAULT_MONO_FALLBACKS: readonly string[] = Object.freeze([
 ]);
 
 export const DEFAULT_ITALIC_FALLBACKS: readonly string[] = Object.freeze([
-  'Maple Mono NF CN', 'Maple Mono', 'JetBrains Mono', 'SF Mono', 'ui-monospace', 'monospace',
+  'Maple Mono NF CN', 'Maple Mono', 'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', 'SF Mono', 'Menlo', 'Consolas', 'ui-monospace', 'monospace',
 ]);
 
 export const TYPOGRAPHY_PRESETS: readonly TypographyPreset[] = Object.freeze([
@@ -284,9 +284,9 @@ const KEYWORD_ITALIC_SEL =
 const PROSE_ITALIC_SEL =
   `:is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="conversation-view"],[data-testid="step-plan"],[data-testid*="thought"],.markdown-body,.prose) :is(em,i${NO_ICO}:not([aria-hidden="true"]),blockquote,blockquote p,.italic,[style*="font-style: italic"],[style*="font-style:italic"])${NO_ICO}`;
 // Claude-Code-style selective calligraphic cursive: `Worked for 17s`, thought/tool disclosure headers,
-// and their expanded inner step/reasoning rows only — leaves external conversation prose & UI chrome native.
+// expanded step/tool/subagent rows, live step checklist, and live focus status bar — leaves outer prose & UI chrome native.
 const THOUGHT_CURSIVE_SEL =
-  `:is([data-oasis-cursive="1"],[data-oasis-cursive="1"] :where(${NO_SVG}:not(pre):not(pre *)),[data-testid*="thought"],[data-testid*="thinking"],[data-testid*="reasoning"],[data-testid*="worked"],[data-testid*="tool-call"],[data-testid*="step-group"],[data-testid*="subagent-message"])${NO_SVG}`;
+  `:is([data-oasis-cursive="1"],[data-oasis-cursive="1"] *${NO_SVG}:not(pre):not(pre *),[data-testid="step-plan"],[data-testid="step-plan"] *${NO_SVG},[data-testid*="thought"],[data-testid*="thinking"],[data-testid*="reasoning"],[data-testid*="worked"],[data-testid*="working"],[data-testid*="tool-call"],[data-testid*="step-group"],[data-testid*="subagent-message"],[data-testid*="agent-message"])${NO_SVG}`;
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
@@ -320,10 +320,11 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;${featDecl}}`,
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
-  if (opts.italicComments !== false && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
+  if (opts.italicComments !== false) {
+    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl}}`);
+    rules.push(`${rootSel} [data-oasis-cursive="1"] pre{font-family:var(--oasis-mono)!important;font-style:normal!important}`);
     rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);
     rules.push(`${rootSel} ${PROSE_ITALIC_SEL}{${italicDecl}}`);
-    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl}}`);
   }
   if (opts.italicKeywords && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
     rules.push(`${rootSel} ${KEYWORD_ITALIC_SEL}{${italicDecl}}`);

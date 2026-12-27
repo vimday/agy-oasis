@@ -11,7 +11,7 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
     if (sub === 'status') {
       const th = ctx.settings.getConfig().theme;
       const p = th.params;
-      const disc = discoverLocalTypography({ homeDir: env.HOME });
+      const disc = discoverLocalTypography({ homeDir: env.HOME || env.USERPROFILE });
       const out = {
         applyTypographyToHost: Boolean(th.applyTypographyToHost),
         applyToHost: th.applyToHost,
@@ -40,7 +40,7 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
       return 0;
     }
     if (sub === 'import-ghostty' || sub === 'import') {
-      const disc = discoverLocalTypography({ homeDir: env.HOME, bypassCache: true });
+      const disc = discoverLocalTypography({ homeDir: env.HOME || env.USERPROFILE, bypassCache: true });
       const rec = disc.recommended;
       if (!rec) {
         io.stderr('No Ghostty or Neovim font configuration found in ~/.config/ghostty or ~/.config/nvim.\n');

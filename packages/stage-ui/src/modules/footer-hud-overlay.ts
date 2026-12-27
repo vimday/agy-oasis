@@ -201,10 +201,12 @@ export function createFooterHostDock(): FooterHostDock {
         if (typeof RoCtor === 'function') {
           ro = new RoCtor((entries) => {
             if (isOverlay) {
+              // Align overlay geometry synchronously pre-paint (0-frame lag during sidebar slides); rAF-batch React layout re-render.
+              if (!align(ctx)) return;
               if (typeof requestAnimationFrame === 'function') {
                 if (roRaf !== null) return;
-                roRaf = requestAnimationFrame(() => { roRaf = null; if (align(ctx)) onResize(); });
-              } else if (align(ctx)) onResize();
+                roRaf = requestAnimationFrame(() => { roRaf = null; onResize(); });
+              } else onResize();
               return;
             }
             const w = entries[0]?.contentRect?.width ?? toolbar.getBoundingClientRect().width;

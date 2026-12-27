@@ -121,7 +121,7 @@ export const PET_DYNAMIC_STYLES = `
 .oasis-pet-specimen[data-dance]:not([data-dance="0"])>.oasis-pet-composite{animation:oasis-pet-dance 1.65s ease-in-out}
 .oasis-pet-bond-pill{display:inline-flex;align-items:center;gap:3px;margin-inline-start:8px;padding:1.5px 7px;border-radius:999px;font:600 10.5px/1.3 var(--oasis-mono);letter-spacing:.01em;color:var(--oasis-fg2);background:color-mix(in srgb,var(--oasis-accent) 10%,var(--oasis-s1));border:1px solid color-mix(in srgb,var(--oasis-accent) 28%,var(--oasis-b1));vertical-align:middle}
 .oasis-pet-bond-pill[data-lv-up="1"]{animation:oasis-pet-bond-up 1.1s cubic-bezier(.22,1,.36,1);border-color:color-mix(in srgb,var(--oasis-accent) 64%,var(--oasis-b1));color:var(--oasis-fg)}
-.oasis-pet-market-pill{--m-up:var(--oasis-ok);--m-dn:var(--oasis-err);display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:500 10.5px/1.3 var(--oasis-mono);font-variant-numeric:tabular-nums;color:var(--oasis-fg);background:color-mix(in srgb,var(--oasis-s1) 86%,transparent);border:1px solid var(--oasis-b1);backdrop-filter:blur(8px)}
+.oasis-pet-market-pill{--m-up:var(--oasis-ok);--m-dn:var(--oasis-err);display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:500 10.5px/1.3 var(--oasis-mono);font-variant-numeric:tabular-nums;color:var(--oasis-fg);background:color-mix(in srgb,var(--oasis-s2) 94%,var(--oasis-s0));border:1px solid var(--oasis-b1)}
 .oasis-pet-market-pill[data-cn="1"]{--m-up:var(--oasis-err);--m-dn:var(--oasis-ok)}
 .oasis-pet-market-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;background:#94a3b8}
 .oasis-pet-market-pill[data-dir="up"] .oasis-pet-market-dot{background:var(--m-up)}

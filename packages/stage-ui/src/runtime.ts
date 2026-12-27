@@ -303,14 +303,15 @@ export class StageRuntime {
     for (const mod of this.modules) if (this.mounted.has(mod.id)) { try { mod.update(this.runtimeCtx); } catch {} }
   };
 
+  private flushCardResize(): void {
+    if (this.disposed) return;
+    const live = this.anchors.findComposerCard();
+    if (live) for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }
+  }
+
   private scheduleResizeNotify(): void {
     if (this.resizeRaf !== null || typeof requestAnimationFrame !== 'function') return;
-    this.resizeRaf = requestAnimationFrame(() => {
-      this.resizeRaf = null;
-      if (this.disposed) return;
-      const live = this.anchors.findComposerCard();
-      if (live) for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }
-    });
+    this.resizeRaf = requestAnimationFrame(() => { this.resizeRaf = null; this.flushCardResize(); });
   }
 
   private ensureCardResizeObserver(): void {
@@ -319,7 +320,8 @@ export class StageRuntime {
     const parent = card.parentElement;
     if (this.cardRO && this.observedCard === card && this.observedParent === parent) return;
     this.cardRO?.disconnect(); this.observedCard = card; this.observedParent = parent;
-    this.cardRO = new ResizeObserver(() => this.scheduleResizeNotify());
+    // ResizeObserver already runs once per frame post-layout and pre-paint: flush synchronously for 0-frame overlay lock.
+    this.cardRO = new ResizeObserver(() => this.flushCardResize());
     this.cardRO.observe(card);
     if (parent) this.cardRO.observe(parent);
   }

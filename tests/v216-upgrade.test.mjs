@@ -341,6 +341,8 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     assert.ok(codeOnly.includes('OasisGhosttyMono'));
     assert.ok(codeOnly.includes('OasisGhosttyItalic'));
     assert.ok(codeOnly.includes('[data-oasis-cursive="1"]'));
+    assert.ok(codeOnly.includes('[data-oasis-cursive="1"] pre{font-family:var(--oasis-mono)!important;font-style:normal!important}'), 'Expanded pre terminal logs must reset to upright monospace with ligatures');
+    assert.ok(codeOnly.includes('[data-testid="step-plan"]'), 'Live step checklist card must share calligraphic cursive styling');
   });
 
   it('v2.20.0 token-reactive perimeter prism, queued-message footer HUD, and selective thought cursive tagger', async () => {
@@ -367,15 +369,22 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     class MockEl {
       constructor(tag, attrs = {}, text = '') {
         this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = new Map(Object.entries(attrs));
-        this.children = []; this.parentElement = null; this.isConnected = true; this.textContent = text;
+        this.children = []; this.parentElement = null; this.isConnected = true; this._text = text;
         this.style = { display: '', top: '', left: '', width: '', height: '', position: '' };
         this.scrollTop = 0; this.scrollLeft = 0; this._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
       }
+      get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+      set textContent(v) { this._text = String(v ?? ''); }
       get childElementCount() { return this.children.length; }
       get nextElementSibling() {
         if (!this.parentElement) return null;
         const i = this.parentElement.children.indexOf(this);
         return i >= 0 ? (this.parentElement.children[i + 1] ?? null) : null;
+      }
+      get previousElementSibling() {
+        if (!this.parentElement) return null;
+        const i = this.parentElement.children.indexOf(this);
+        return i > 0 ? (this.parentElement.children[i - 1] ?? null) : null;
       }
       appendChild(c) { c.parentElement = this; this.children.push(c); return c; }
       remove() {
@@ -465,15 +474,81 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       assert.equal(dock.handle.host.style.top, '240px');
       dock.clear(() => {});
 
-      // 3. Claude-Code selective cursive tagger marks Worked-for + expanded steps, NEVER outer prose or user bubble
+      // 3. Claude-Code selective cursive tagger marks Worked-for + ALL expanded rows + Started + Message from + live step checklist + live Probing focus bar, NEVER outer prose or collapsed sibling!
+      const headerWrap = view.appendChild(new MockEl('div'));
+      const headerInner = headerWrap.appendChild(new MockEl('div'));
+      const worked18 = headerInner.appendChild(new MockEl('button', {}, 'Worked for 18m'));
+      const exploredRow = view.appendChild(new MockEl('div'));
+      exploredRow.appendChild(new MockEl('svg'));
+      exploredRow.appendChild(new MockEl('span', {}, 'Explored files, ran commands, edited files'));
+      const startedRow = view.appendChild(new MockEl('div'));
+      startedRow.appendChild(new MockEl('span', {}, 'Started '));
+      const startedIco = startedRow.appendChild(new MockEl('span'));
+      startedIco.appendChild(new MockEl('svg'));
+      startedRow.appendChild(new MockEl('span', {}, 'Hologram v8.5 Armpit & Stability Visual Auditor'));
+      const finishedRow = view.appendChild(new MockEl('button', {}, 'Validate dist plugin and run full test suite finished'));
+      const plainProse = view.appendChild(new MockEl('div', {}, '正在等待视觉 QA 审核与全量测试结果返回。'));
+      const mdProse = view.appendChild(new MockEl('div', { class: 'markdown-body' }, '已完成 Worked for 展开子树的精准连笔规则升级。'));
+      const msgFromRow = view.appendChild(new MockEl('div'));
+      msgFromRow.appendChild(new MockEl('span', {}, 'Message from Hologram v8.5 Armpit & Stability Visual Auditor (research)'));
+      msgFromRow.appendChild(new MockEl('svg'));
+      const liveChecklist = view.appendChild(new MockEl('div'));
+      for (const item of ['Verify cursive tree build and probe Joi masks', 'Build Hologram Joi v8.6 with smooth left arch', 'Run visual QA on Joi v8.6 and cursive tree']) {
+        const li = liveChecklist.appendChild(new MockEl('div'));
+        li.appendChild(new MockEl('svg'));
+        li.appendChild(new MockEl('span', {}, item));
+      }
+      const focusRow = view.appendChild(new MockEl('div'));
+      focusRow.appendChild(new MockEl('span', {}, 'Probing Joi underarm masks and testing cursive build '));
+      focusRow.appendChild(new MockEl('span', {}, '51s'));
+      focusRow.appendChild(new MockEl('svg'));
+      const thinkingPlain = view.appendChild(new MockEl('div', {}, 'Thinking...'));
+      const workingPlain = view.appendChild(new MockEl('span', {}, 'Working on compositor stability'));
+      const subagentsPlain = view.appendChild(new MockEl('div', {}, '3 subagents running'));
+      const collapsedWorked = view.appendChild(new MockEl('button', { 'aria-expanded': 'false' }, 'Worked for 1m'));
+      const afterCollapsedProse = view.appendChild(new MockEl('div', {}, '另一段外部中文正文。'));
+
       stageUi.syncThoughtCursiveMarkers(doc, true);
       assert.equal(workedBtn.getAttribute('data-oasis-cursive'), '1');
       assert.equal(stepsPanel.getAttribute('data-oasis-cursive'), '1');
+      assert.equal(worked18.getAttribute('data-oasis-cursive'), '1');
+      assert.equal(exploredRow.getAttribute('data-oasis-cursive'), '1', 'Flat sibling Explored row under Worked-for must get cursive');
+      assert.equal(startedRow.getAttribute('data-oasis-cursive'), '1', 'Started ✓ subagent row must get cursive');
+      assert.equal(finishedRow.getAttribute('data-oasis-cursive'), '1', 'Validate ... finished row must get cursive');
+      assert.equal(msgFromRow.getAttribute('data-oasis-cursive'), '1', 'Message from subagent row must get cursive');
+      assert.equal(liveChecklist.getAttribute('data-oasis-cursive'), '1', 'Live step checklist card must get cursive');
+      assert.equal(focusRow.getAttribute('data-oasis-cursive'), '1', 'Live Probing ... 51s focus row must get cursive');
+      assert.equal(thinkingPlain.getAttribute('data-oasis-cursive'), '1', 'Plain Thinking... label must get cursive');
+      assert.equal(workingPlain.getAttribute('data-oasis-cursive'), '1', 'Plain Working status label must get cursive');
+      assert.equal(subagentsPlain.getAttribute('data-oasis-cursive'), '1', 'Plain subagents running counter must get cursive');
+      assert.equal(plainProse.getAttribute('data-oasis-cursive'), null, 'Plain outer Chinese prose after steps must stay native');
+      assert.equal(mdProse.getAttribute('data-oasis-cursive'), null, 'Markdown outer prose mentioning Worked for must stay native');
+      assert.equal(collapsedWorked.getAttribute('data-oasis-cursive'), '1');
+      assert.equal(afterCollapsedProse.getAttribute('data-oasis-cursive'), null, 'Collapsed Worked-for must NEVER mark following outer prose');
       assert.equal(outerProse.getAttribute('data-oasis-cursive'), null);
       assert.equal(userBubble.getAttribute('data-oasis-cursive'), null);
       stageUi.syncThoughtCursiveMarkers(doc, false);
       assert.equal(workedBtn.getAttribute('data-oasis-cursive'), null);
       assert.equal(stepsPanel.getAttribute('data-oasis-cursive'), null);
+      assert.equal(exploredRow.getAttribute('data-oasis-cursive'), null);
+      assert.equal(liveChecklist.getAttribute('data-oasis-cursive'), null);
+      assert.equal(focusRow.getAttribute('data-oasis-cursive'), null);
+      assert.equal(thinkingPlain.getAttribute('data-oasis-cursive'), null);
+      assert.equal(workingPlain.getAttribute('data-oasis-cursive'), null);
+
+      // 4. Out-of-the-box zero-dependency resilience: empty fonts & missing home dir never crash and keep cross-platform fallbacks
+      const bareCss = themeEngine.compileStandaloneTypographyCss({});
+      assert.ok(bareCss.includes("'Cascadia Code'") && bareCss.includes("'SF Mono'") && bareCss.includes("'Consolas'"));
+      assert.ok(bareCss.includes('[data-oasis-cursive="1"]'), 'Fresh machines without custom fonts still render clean italic activity rows');
+      const freshDisc = themeNode.discoverLocalTypography({ homeDir: '/nonexistent-fresh-oasis-home', bypassCache: true });
+      assert.equal(freshDisc.recommended, null);
+      assert.deepEqual(freshDisc.installedCodingFonts, []);
+
+      // 5. Sidepanel flicker elimination: zero backdrop-filter in sidecar & pet stage, stable sidecar top-nav layout
+      const studioUi = await loadWorkspaceModule('studio-ui', 'index');
+      assert.ok(studioUi.STUDIO_CSS.includes('.oasis-shell[data-layout="sidecar"] :is(.oasis-header,.oasis-matches,.oasis-toast-bar){backdrop-filter:none!important'));
+      assert.ok(!studioUi.STUDIO_CSS.includes('backdrop-filter: blur(14px)'), 'Pet quip pill must not trigger WebContentsView backdrop-filter realloc');
+      assert.ok(!studioUi.STUDIO_CSS.includes('backdrop-filter:blur(8px)'), 'Pet market pill must not trigger WebContentsView backdrop-filter realloc');
     } finally {
       globalThis.HTMLElement = prevHTMLElement;
     }

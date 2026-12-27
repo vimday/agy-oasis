@@ -176,24 +176,24 @@ export function PianoPlayground({
         );
       },
     });
+    let lastW = 0, resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    const commitResize = (w: number) => { setNarrow(w < 400); piano.syncSize(w); piano.drawIfDirty(); };
     const onResize = () => {
-      if (!wrap.clientWidth) return;
-      setNarrow(wrap.clientWidth < 400);
-      piano.syncSize(wrap.clientWidth);
-      // Resizing a canvas clears its pixels, even when the motion clock sleeps.
-      piano.drawIfDirty();
+      const w = wrap.clientWidth;
+      if (!w || w === lastW) return;
+      const first = lastW === 0; lastW = w;
+      if (first || typeof setTimeout !== 'function') { commitResize(w); return; }
+      if (canvasRef.current) canvasRef.current.style.width = `${w}px`;
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { resizeTimer = null; commitResize(lastW); }, 90);
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
-    ro?.observe(wrap);
-    onResize();
+    ro?.observe(wrap); onResize();
     return () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (activeTimerRef.current) clearTimeout(activeTimerRef.current);
-      ro?.disconnect();
-      piano.detach();
-      audio.dispose();
-      clock.dispose();
-      pianoRef.current = null;
-      audioRef.current = null;
+      ro?.disconnect(); piano.detach(); audio.dispose(); clock.dispose();
+      pianoRef.current = null; audioRef.current = null;
     };
   }, [expanded]);
 

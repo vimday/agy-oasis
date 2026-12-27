@@ -25,6 +25,8 @@ export function createComposerStageModule(
   let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
   let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '';
   let lastCardW = 0, lastCardH = 0, lastCardR = 16, lastUserKeyAt = 0;
+  let canvasResizeTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearCanvasResizeTimer = () => { if (canvasResizeTimer !== null) { clearTimeout(canvasResizeTimer); canvasResizeTimer = null; } };
 
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
@@ -52,6 +54,7 @@ export function createComposerStageModule(
   };
 
   const teardownStageDom = () => {
+    clearCanvasResizeTimer();
     inputCtrl.dispose();
     unbindPianoPointer?.(); unbindPianoPointer = null;
     pianoEngine?.detach(); pianoEngine = null;
@@ -103,8 +106,22 @@ export function createComposerStageModule(
       const padX = Math.max(18, Math.round(r + 4));
       mountHandle.host.style.width = `${w}px`; mountHandle.host.style.height = `${h}px`;
       mountHandle.host.style.setProperty('--oasis-piano-pad', `${padX}px`);
-      if (w !== prevW || prevW === 0) { pianoEngine?.syncSize(w, padX); pianoEngine?.drawIfDirty(true); }
-      ringCtrl?.resize(w + 4, h + 4, r + 1, true); livingStage?.resize(w, h); syncBeamCanvasGeometry();
+      ringCtrl?.resize(w + 4, h + 4, r + 1, true); livingStage?.resize(w, h);
+      const commitCanvases = () => {
+        if (w !== prevW || prevW === 0) { pianoEngine?.syncSize(lastCardW, Math.max(18, Math.round(lastCardR + 4))); pianoEngine?.drawIfDirty(true); }
+        syncBeamCanvasGeometry();
+      };
+      // During live sidebar/sidepanel width slides (prevW > 0), keep CSS compositor-scaled sizes synced at 0 frame lag
+      // and defer WebGL/2D backing-store reallocation until motion settles to avoid macOS IOSurface flashes.
+      if (prevW === 0 || typeof setTimeout !== 'function') {
+        clearCanvasResizeTimer();
+        commitCanvases();
+      } else {
+        if (pianoCanvas) pianoCanvas.style.width = `${w}px`;
+        if (beamCanvas && beamEngine) { const p = beamEngine.getPadPx(); beamCanvas.style.width = `${w + p * 2}px`; beamCanvas.style.height = `${h + p * 2}px`; }
+        clearCanvasResizeTimer();
+        canvasResizeTimer = setTimeout(() => { canvasResizeTimer = null; commitCanvases(); }, 96);
+      }
     }
     if (posMoved || sizeChanged || checkYield) syncYieldState(card, ctx);
   };

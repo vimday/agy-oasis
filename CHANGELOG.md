@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.21.0 (2026-12-27)
+
+## English
+
+### Complete Agent-Activity Calligraphic Cursive Tree, Zero-Flicker Sidepanel `Toggle Sidebar (⌘B)`, Spotless Hologram Joi v8.6 & Out-of-the-Box Zero-Dependency Hardening
+- **Complete Agent-Activity Calligraphic Cursive Tree (`thought-cursive.ts`, `typography.ts`):**
+  - Expanded selective Claude-Code-style calligraphic cursive (`OasisGhosttyItalic` -> `MapleMono-NF-CN-Italic`) across ALL agent-activity chrome: `Worked for ...`, `Thinking...`, `Working...`, `Message from ...`, **every expanded child row** (`Explored files... >`, `Started ✓ ...`, `Ran ... · Exited with code ... >`, `... finished v`), standalone subagent/status rows (`3 subagents running`, `Message from ...`), live step checklist cards (`[data-testid="step-plan"]` and unlabeled icon checklists), and live working focus bars (`Probing ... 51s >`).
+  - Reset expanded `<pre>` terminal output blocks (`[data-oasis-cursive="1"] pre`) to crisp upright monospace with live joined programming ligatures (`≤`, `⇒`, `≢`) while keeping outer assistant prose, inline code pills, user bubbles, composer, review bar, and sidebar strictly native upright sans-serif.
+- **Zero-Flicker Sidepanel + `Toggle Sidebar (⌘B)` Compositor Stabilization (`runtime.ts`, `composer-stage.tsx`, `footer-hud-overlay.ts`, `styles-full.ts`, `styles-pet-stage.ts`, `styles-pet.ts`, `pet-stage-webgl.ts`, `PianoPlayground.tsx`):**
+  - Switched composer-stage and footer-HUD `ResizeObserver` alignment from 1-frame-lagged `requestAnimationFrame` to synchronous pre-paint positioning (0-frame lag during sidebar slides) and debounced WebGL border-beam & 2D Vibe Band canvas backing-store reallocations (`96ms` settle while CSS-scaling smoothly) to eliminate macOS `IOSurface` swaps & `CALayer` compositor drops when the composer resizes beside an open Sidepanel.
+  - Removed all `backdrop-filter` GPU render passes inside the `agy-oasis` Sidepanel (`[data-layout="sidecar"]`, `.oasis-pet-quip`, `.oasis-pet-market-pill`), locked Sidecar to a stable single-column top-nav grid (eliminating violent 750px Left-Rail ↔ Top-Nav snaps), quantized Studio `PetStageRig` WebGL2 backing-store allocations into `128px` buckets, and debounced `PianoPlayground` canvas resize reallocations.
+- **Spotless, Zero-Flicker Hologram Joi v8.6 (`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`):**
+  - Eliminated BOTH remaining left-underarm artifacts while preserving zero-binary-morphology cinema stability: fused temporally-stabilized `mp`/`mf` via a face-tracked partition-of-unity blend (zero upper-left shoulder cavity, zero horizontal arm seam, organic rounded left armpit arch, vivid solid blue hair tips `α >= 0.75`) and smoothly extruded each frame's stabilized left-hollow corridor downward to erase the stationary background rooftop parapet (`α = 0.000` across all 90 idle + 174 talk frames on both Dark & Light backgrounds).
+  - Preserved `0.000` right V-cleft clarity, crisp 1px forearm/finger AA (`0` magenta halo on Light desktop), and silky temporal flow (`joi-idle.mov` 2.3 MB, `joi-talk.mov` 5.5 MB, `hologram.webp` 51 KB).
+- **Out-of-the-Box Cross-Machine Zero-Dependency Resilience (`install.sh`, `install.ps1`, `font-discovery.ts`, `typography.ts`, `commands-theme.ts`, `piano-palettes-light.ts`, `browser-catalogs.mjs`):**
+  - Both `install.sh` and `install.ps1` now auto-detect prebuilt `dist/plugin` bundles when `node_modules` is absent on fresh machines; `discoverLocalTypography()` fails safely to empty defaults if `$HOME`, Ghostty, Neovim, or font dirs are missing/unreadable (`HOME || USERPROFILE`); `DEFAULT_ITALIC_FALLBACKS` includes cross-platform `Cascadia Code`/`SF Mono`/`Menlo`/`Consolas` so machines without custom coding fonts degrade seamlessly with zero crashes; extracted and losslessly packed `LIGHT_PIANO_PALETTES` (`stage-ui.js <= 1276 KB`, `studio-ui.js <= 906 KB`).
+
+## 简体中文
+
+### 全量 Agent 工作轨迹连笔艺术字、Sidepanel 展开态 `Toggle Sidebar (⌘B)` 合成器稳态防闪、零瑕疵全息 Joi v8.6 与跨机器零依赖开箱即用加固
+- **全量 Agent 工作轨迹精准连笔艺术字（`thought-cursive.ts`、`typography.ts`）：**
+  - 将 Claude Code 风格精准连笔斜体（`OasisGhosttyItalic` -> `MapleMono-NF-CN-Italic`）完整覆盖到 `Worked for ...`、`Thinking...`、`Working...`、`Message from ...`、展开后的**全部子步骤行**（`Explored ... >`、`Started ✓ ...`、`Ran ... >`、`... finished v`）、独立状态行（`3 subagents running` 等）、任务进度清单卡片以及底部工作态状态行（如 `Probing ... 51s >`）。
+  - 展开树内的 `<pre>` 终端日志重置为直立等宽与清晰编程连体符（`≤`、`⇒`、`≢`），同时严格保护外层对话正文、行内代码胶囊、用户气泡、输入框、改动审核条与侧边栏维持原生无衬线字体。
+- **根治开启 `agy-oasis` Sidepanel 时 `Toggle Sidebar (⌘B)` 闪烁与过渡不自然（`runtime.ts`、`composer-stage.tsx`、`footer-hud-overlay.ts`、`styles-full.ts`、`styles-pet-stage.ts`、`styles-pet.ts`、`pet-stage-webgl.ts`、`PianoPlayground.tsx`）：**
+  - 主窗口将输入框舞台与底部 HUD 的 `ResizeObserver` 对齐由延迟 1 帧的 `requestAnimationFrame` 改为绘制前同步零延迟锁定，并在侧栏滑动宽度变化期间用 CSS 平滑缩放画布、将 WebGL 流光与 2D 乐队画布的底层显存重建延迟 `96ms` 防抖合并，消除 macOS `IOSurface` 频繁重建引发的跨窗掉帧与闪烁。
+  - Sidepanel（`WebContentsView`）内部彻底移除全部 `backdrop-filter` 离屏模糊渲染通道（`[data-layout="sidecar"]`、台词胶囊、行情胶囊），锁定 Sidecar 为稳定顶部导航布局（杜绝跨越 750px 时左栏/顶栏剧烈跳变），将 Studio `PetStageRig` WebGL2 缓冲按 `128px` 分档量化避免随宽度微调重建显存，并对 `PianoPlayground` 画布缩放做 `90ms` 防抖。
+- **零瑕疵、零闪烁原片级全息投影 Joi v8.6（`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`）：**
+  - 采用追踪人脸偏移的单一互补混合（partition-of-unity）融合双通道时域稳态遮罩，彻底消除侧身左臂空洞与过渡细缝、保留自然圆润的腋下拱顶与饱和蓝发梢；并将每帧稳态腋下空洞走廊平滑向下外推，在 90 帧待机与 174 帧说话全片中完全清除背景屋顶矮墙（暗/浅双底左右腋下均为纯透明 `0.000`），手臂指尖 1px 利落无紫边。
+- **跨机器零依赖开箱即用加固（`install.sh`、`install.ps1`、`font-discovery.ts`、`typography.ts`、`commands-theme.ts`、`piano-palettes-light.ts`、`browser-catalogs.mjs`）：**
+  - `install.sh` / `install.ps1` 在新机器无 `node_modules` 时自动识别预编译 `dist/plugin` 直接安装；`discoverLocalTypography()` 增加全量异常兜底并兼容 Windows `USERPROFILE`，无 Ghostty/Neovim/Maple/FiraCode 字体或无私有视频时自动优雅降级为跨平台系统等宽斜体与内置全息片段，绝不崩溃；拆分无损打包亮色钢琴配色（`stage-ui.js <= 1276 KB`，`studio-ui.js <= 906 KB`）。
+
 ## 2.20.0 (2026-12-27)
 
 ## English

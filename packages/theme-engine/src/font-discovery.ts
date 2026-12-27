@@ -171,13 +171,33 @@ function statStamp(p: string): string {
   }
 }
 
+const EMPTY_FONT_DISCOVERY: FontDiscoveryResult = {
+  ghostty: { found: false, path: null, families: [], italicFamily: null, features: [], fontThicken: false, fontSizePx: null },
+  nvim: { found: false, paths: [], guifont: null, italicComments: false, italicKeywords: false },
+  recommended: null,
+  installedCodingFonts: [],
+};
+
 export function discoverLocalTypography(opts: {
   homeDir?: string;
   platform?: NodeJS.Platform;
   extraFontDirs?: readonly string[];
   bypassCache?: boolean;
 } = {}): FontDiscoveryResult {
-  const home = opts.homeDir ?? os.homedir();
+  try {
+    return discoverLocalTypographyImpl(opts);
+  } catch {
+    return EMPTY_FONT_DISCOVERY;
+  }
+}
+
+function discoverLocalTypographyImpl(opts: {
+  homeDir?: string;
+  platform?: NodeJS.Platform;
+  extraFontDirs?: readonly string[];
+  bypassCache?: boolean;
+}): FontDiscoveryResult {
+  const home = opts.homeDir || os.homedir();
   const platform = opts.platform ?? process.platform;
   const ghosttyCandidates = [
     path.join(home, '.config', 'ghostty', 'config'),

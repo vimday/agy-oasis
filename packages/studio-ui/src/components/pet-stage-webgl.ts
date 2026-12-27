@@ -42,7 +42,9 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
     const cssW = canvas.clientWidth || canvas.parentElement?.clientWidth || 0;
     if (cssW <= 0 && canvas.width > 0) return;
     const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
-    const target = cssW > 0 ? Math.min(EDGE, Math.max(256, Math.round(cssW * dpr))) : EDGE;
+    // Quantize to 128px buckets so Sidepanel width slides never reallocate WebGL2 IOSurfaces mid-transition.
+    const raw = cssW > 0 ? Math.ceil((cssW * dpr) / 128) * 128 : EDGE;
+    const target = Math.min(EDGE, Math.max(384, raw));
     if (canvas.width !== target || canvas.height !== target) {
       canvas.width = canvas.height = target;
     }

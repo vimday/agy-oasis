@@ -41,10 +41,18 @@ echo "[agy-oasis] Using Node runtime: ${NODE_BIN} ($("${NODE_BIN}" -v))"
 
 if [[ "${AGY_OASIS_SKIP_BUILD:-0}" != "1" ]]; then
   if [[ ! -d "${REPO_ROOT}/node_modules/esbuild" || ! -f "${REPO_ROOT}/node_modules/typescript/bin/tsc" ]]; then
-    echo "[agy-oasis] Error: workspace dependencies missing in ${REPO_ROOT}/node_modules." >&2
-    echo "[agy-oasis] Run 'npm install' in ${REPO_ROOT} first (or set AGY_OASIS_SKIP_BUILD=1 if dist/plugin is prebuilt)." >&2
-    exit 1
+    if [[ -f "${REPO_ROOT}/dist/plugin/plugin.json" && -f "${REPO_ROOT}/dist/plugin/dist/stage-ui.js" && -f "${REPO_ROOT}/dist/plugin/dist/studio-ui.js" && -f "${REPO_ROOT}/dist/plugin/dist/agy-oasis.mjs" && -f "${REPO_ROOT}/dist/plugin/sidecars/oasis/main.mjs" ]]; then
+      echo "[agy-oasis] Using prebuilt dist/plugin bundle (no node_modules required)."
+      AGY_OASIS_SKIP_BUILD=1
+    else
+      echo "[agy-oasis] Error: workspace dependencies missing in ${REPO_ROOT}/node_modules." >&2
+      echo "[agy-oasis] Run 'npm install' in ${REPO_ROOT} first (or use a prebuilt release bundle)." >&2
+      exit 1
+    fi
   fi
+fi
+
+if [[ "${AGY_OASIS_SKIP_BUILD:-0}" != "1" ]]; then
   if [[ -f "${REPO_ROOT}/native/hook-probe/build.sh" ]] && (command -v cc >/dev/null 2>&1 || command -v clang >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1); then
     echo "[agy-oasis] Building native C hook probe..."
     (cd "${REPO_ROOT}" && bash native/hook-probe/build.sh >/dev/null) || echo "[agy-oasis] Warning: native C hook build skipped."
