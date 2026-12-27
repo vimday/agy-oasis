@@ -29,6 +29,7 @@ export function resolveStudioThemeState(
     italicComments: theme.italicComments,
     italicKeywords: theme.italicKeywords,
     fontThicken: theme.fontThicken,
+    applyMonoToUi: theme.applyMonoToUi,
   } : {};
   const typoVars = theme && (theme.applyToHost || theme.applyTypographyToHost || hasCustomTypography(typoOpts))
     ? resolveTypographyVars(typoOpts)

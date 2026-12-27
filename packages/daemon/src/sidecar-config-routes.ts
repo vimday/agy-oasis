@@ -227,6 +227,7 @@ export async function handleConfigAndThemeRoutes(
           if (typeof body.italicComments === 'boolean') p.italicComments = body.italicComments;
           if (typeof body.italicKeywords === 'boolean') p.italicKeywords = body.italicKeywords;
           if (typeof body.fontThicken === 'boolean') p.fontThicken = body.fontThicken;
+          if (typeof body.applyMonoToUi === 'boolean') p.applyMonoToUi = body.applyMonoToUi;
           return ctx.settings.updateConfig({
             theme: {
               ...(typeof body.applyToHost === 'boolean' ? { applyToHost: body.applyToHost } : {}),

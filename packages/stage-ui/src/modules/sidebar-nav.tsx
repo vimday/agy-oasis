@@ -62,7 +62,7 @@ export function createSidebarNavModule(): StageHostModule {
   let navMount: ShadowMountHandle | null = null;
   let commandMount: ShadowMountHandle | null = null;
 
-  const paint = (ctx: StageRuntimeContext) => {
+  const paintNav = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
     const isDark = ctx.isDark();
     const status = resolveAmbientStatus(s);
@@ -118,7 +118,10 @@ export function createSidebarNavModule(): StageHostModule {
       navMount.dispose();
       navMount = null;
     }
+  };
 
+  const paintTitlebar = (ctx: StageRuntimeContext) => {
+    const isDark = ctx.isDark();
     // 2. A single command launcher next to [data-testid="toggle-overview-panel"]
     const toggleBtn = ctx.doc.querySelector('[data-testid="toggle-overview-panel"]') as HTMLElement | null;
     const tbParent = toggleBtn?.parentElement ?? null;
@@ -156,6 +159,8 @@ export function createSidebarNavModule(): StageHostModule {
     }
   };
 
+  const paint = (ctx: StageRuntimeContext) => { paintNav(ctx); paintTitlebar(ctx); };
+
   const onRemountCheck = (ctx: StageRuntimeContext) => {
     const navTarget = findSidebarNavInsertion(ctx.doc);
     const navOk = navTarget
@@ -165,8 +170,8 @@ export function createSidebarNavModule(): StageHostModule {
     const cmdOk = tbParent
       ? Boolean(commandMount?.host.isConnected && commandMount.host.parentElement === tbParent)
       : !commandMount;
-    if (navOk && cmdOk) return;
-    paint(ctx);
+    if (!navOk) paintNav(ctx);
+    if (!cmdOk) paintTitlebar(ctx);
   };
 
   return {

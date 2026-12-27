@@ -18,24 +18,12 @@ export { isStageVisualSuppressed };
 export function createComposerStageModule(
   registerPreviewer?: (ctrl: MelodyPreviewController | null) => void,
 ): StageHostModule {
-  let mountHandle: ShadowMountHandle | null = null;
-  let shellEl: HTMLDivElement | null = null;
-  let observedCard: HTMLElement | null = null;
-  let positionedHost: HTMLElement | null = null;
-  let beamCanvas: HTMLCanvasElement | null = null;
-  let beamAttached = false;
-  let lastDomRunning = false;
-  let pianoCanvas: HTMLCanvasElement | null = null;
-  let pianoEngine: PianoVisualizerEngine | null = null;
-  let unbindPianoPointer: (() => void) | null = null;
-  let audioEngine: OasisAudioEngine | null = null;
-  let beamEngine: WebGLBorderBeamEngine | null = null;
-  let ringCtrl: PerimeterRingController | null = null;
-  let livingStage: LivingStageEngine | null = null;
-  let lastCtx: StageRuntimeContext | null = null;
-  let leftMarginPx = 0;
-  let rightMarginPx = 0;
-  let lastAlignKey = '';
+  let mountHandle: ShadowMountHandle | null = null, shellEl: HTMLDivElement | null = null, observedCard: HTMLElement | null = null;
+  let positionedHost: HTMLElement | null = null, beamCanvas: HTMLCanvasElement | null = null, beamAttached = false, lastDomRunning = false;
+  let pianoCanvas: HTMLCanvasElement | null = null, pianoEngine: PianoVisualizerEngine | null = null, unbindPianoPointer: (() => void) | null = null;
+  let audioEngine: OasisAudioEngine | null = null, beamEngine: WebGLBorderBeamEngine | null = null;
+  let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
+  let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '';
   let lastCardW = 0, lastCardH = 0, lastCardR = 16, lastUserKeyAt = 0;
 
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
@@ -73,64 +61,52 @@ export function createComposerStageModule(
     ringCtrl?.dispose(); ringCtrl = null;
     releasePosHost(positionedHost); positionedHost = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
-    lastAlignKey = ''; lastCardW = 0; lastCardH = 0;
+    lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0;
     mountHandle?.dispose(); mountHandle = null;
   };
 
   const syncBeamCanvasGeometry = () => {
     if (!beamEngine || !beamCanvas || !lastCardW || !lastCardH) return;
-    const pad = beamEngine.getPadPx();
-    beamCanvas.style.top = `${-pad}px`;
-    beamCanvas.style.left = `${-pad}px`;
-    beamCanvas.style.width = `${lastCardW + pad * 2}px`;
-    beamCanvas.style.height = `${lastCardH + pad * 2}px`;
+    const pad = beamEngine.getPadPx(), st = beamCanvas.style;
+    st.top = st.left = `${-pad}px`; st.width = `${lastCardW + pad * 2}px`; st.height = `${lastCardH + pad * 2}px`;
     beamEngine.update({ width: lastCardW, height: lastCardH, radius: lastCardR });
   };
 
   const alignOverlayToCard = (card: HTMLElement, ctx: StageRuntimeContext, checkYield = false) => {
     if (!mountHandle) return;
     const parent = ctx.anchors.findUnclippedOverlayHost(card);
-    if (ctx.win.getComputedStyle(parent).position === 'static') {
-      if (positionedHost && positionedHost !== parent) { releasePosHost(positionedHost); positionedHost = null; }
-      if (!parent.hasAttribute?.('data-oasis-pos-prev')) parent.setAttribute?.('data-oasis-pos-prev', parent.style.position || '');
-      positionedHost = parent;
-      parent.style.position = 'relative';
+    if (mountHandle.host.parentElement !== parent) {
+      if (ctx.win.getComputedStyle(parent).position === 'static') {
+        if (positionedHost && positionedHost !== parent) { releasePosHost(positionedHost); positionedHost = null; }
+        if (!parent.hasAttribute?.('data-oasis-pos-prev')) parent.setAttribute?.('data-oasis-pos-prev', parent.style.position || '');
+        positionedHost = parent; parent.style.position = 'relative';
+      }
+      parent.appendChild(mountHandle.host); lastPosKey = ''; lastSizeKey = '';
     }
-    if (mountHandle.host.parentElement !== parent) { parent.appendChild(mountHandle.host); lastAlignKey = ''; }
-
     const cr = card.getBoundingClientRect();
+    if (cr.width <= 0 || cr.height <= 0) return;
     const cb = (mountHandle.host.offsetParent as HTMLElement | null) ?? parent;
-    const cbr = cb.getBoundingClientRect();
-    const cbcs = ctx.win.getComputedStyle(cb);
+    const cbr = cb.getBoundingClientRect(), cbcs = ctx.win.getComputedStyle(cb);
     const top = Math.round(cr.top - cbr.top - (parseFloat(cbcs.borderTopWidth) || 0) + (cb.scrollTop || 0));
     const left = Math.round(cr.left - cbr.left - (parseFloat(cbcs.borderLeftWidth) || 0) + (cb.scrollLeft || 0));
     const w = Math.max(160, Math.round(cr.width || card.offsetWidth || 600));
     const h = Math.max(40, Math.round(cr.height || card.offsetHeight || 96));
     const r = Math.max(8, parseFloat(ctx.win.getComputedStyle(card).borderTopLeftRadius) || 16);
-
-    leftMarginPx = Math.max(0, Math.round(cr.left));
-    rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
-    lastCardW = w; lastCardH = h; lastCardR = r;
-
+    leftMarginPx = Math.max(0, Math.round(cr.left)); rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
+    const prevW = lastCardW; lastCardW = w; lastCardH = h; lastCardR = r;
     const dpr = Math.min(3, ctx.win.devicePixelRatio || 1);
-    const alignKey = `${top}|${left}|${w}|${h}|${r}|${dpr}`;
-    const moved = alignKey !== lastAlignKey;
-    if (moved) {
-      lastAlignKey = alignKey;
+    const posKey = `${top}|${left}`, sizeKey = `${w}|${h}|${r}|${dpr}`;
+    const posMoved = posKey !== lastPosKey, sizeChanged = sizeKey !== lastSizeKey;
+    if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; }
+    if (sizeChanged) {
+      lastSizeKey = sizeKey;
       const padX = Math.max(18, Math.round(r + 4));
-      mountHandle.host.style.top = `${top}px`;
-      mountHandle.host.style.left = `${left}px`;
-      mountHandle.host.style.width = `${w}px`;
-      mountHandle.host.style.height = `${h}px`;
+      mountHandle.host.style.width = `${w}px`; mountHandle.host.style.height = `${h}px`;
       mountHandle.host.style.setProperty('--oasis-piano-pad', `${padX}px`);
-
-      pianoEngine?.syncSize(w, padX);
-      pianoEngine?.drawIfDirty(true);
-      ringCtrl?.resize(w + 4, h + 4, r + 1, true);
-      livingStage?.resize(w, h);
-      syncBeamCanvasGeometry();
+      if (w !== prevW || prevW === 0) { pianoEngine?.syncSize(w, padX); pianoEngine?.drawIfDirty(true); }
+      ringCtrl?.resize(w + 4, h + 4, r + 1, true); livingStage?.resize(w, h); syncBeamCanvasGeometry();
     }
-    if (moved || checkYield) syncYieldState(card, ctx);
+    if (posMoved || sizeChanged || checkYield) syncYieldState(card, ctx);
   };
 
   const syncEngines = (ctx: StageRuntimeContext) => {
@@ -299,13 +275,17 @@ export function createComposerStageModule(
 
   const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean, checkYield = false) => {
     lastCtx = ctx;
-    if (!card) { teardownStageDom(); return; }
+    if (!card) {
+      if (observedCard?.isConnected && mountHandle?.host.isConnected) return;
+      teardownStageDom();
+      return;
+    }
     if (!mountHandle || !mountHandle.host.isConnected) { teardownStageDom(); lastCtx = ctx; mountDom(ctx); return; }
     if (card !== observedCard || !observedCard?.isConnected) {
       observedCard = card;
       pianoEngine?.setObserveTarget(card);
       beamEngine?.setObserveTarget(card);
-      lastAlignKey = '';
+      lastPosKey = ''; lastSizeKey = '';
       alignOverlayToCard(card, ctx, true);
       syncEngines(ctx);
       return;

@@ -44,6 +44,7 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
   const italicComments = theme.italicComments !== false;
   const italicKeywords = Boolean(theme.italicKeywords);
   const fontThicken = Boolean(theme.fontThicken);
+  const applyMonoToUi = Boolean(theme.applyMonoToUi);
   const features = theme.fontFeatures ?? 'calt, liga';
   const parsedFeatures = useMemo(() => parseOpenTypeFeatures(features, ligatures), [features, ligatures]);
   const previewVars = useMemo(() => resolveTypographyVars({
@@ -55,7 +56,8 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
     italicComments,
     italicKeywords,
     fontThicken,
-  }), [monoDraft, italicDraft, theme.codeFontSizePx, ligatures, features, italicComments, italicKeywords, fontThicken]);
+    applyMonoToUi,
+  }), [monoDraft, italicDraft, theme.codeFontSizePx, ligatures, features, italicComments, italicKeywords, fontThicken, applyMonoToUi]);
 
   const hostApplied = Boolean(theme.applyToHost || theme.applyTypographyToHost);
   const rec = discovery?.recommended ?? null;
@@ -173,6 +175,10 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
 
       <div class="oasis-typo-toggles">
         <label class="oasis-switch"><input type="checkbox" checked={ligatures} onChange={(e) => onChange({ ligatures: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Ligatures', '编程连笔')}</span></label>
+        <label class="oasis-switch" title={L('Apply this ligature & cursive font stack to Antigravity chat prose, step checklists, and tool rows', '将当前连笔字体同步应用到 Antigravity 对话正文、步骤清单与工具行')}>
+          <input type="checkbox" checked={applyMonoToUi} onChange={(e) => onChange({ applyMonoToUi: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} />
+          <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Chat & UI Pages', '会话与界面正文')}</span>
+        </label>
         <label class="oasis-switch"><input type="checkbox" checked={italicComments} onChange={(e) => onChange({ italicComments: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Italic Comments', '斜体注释')}</span></label>
         <label class="oasis-switch"><input type="checkbox" checked={italicKeywords} onChange={(e) => onChange({ italicKeywords: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Italic Keywords', '斜体关键字')}</span></label>
         <label class="oasis-switch"><input type="checkbox" checked={fontThicken} onChange={(e) => onChange({ fontThicken: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Optical Thicken', 'Retina 光学加粗')}</span></label>

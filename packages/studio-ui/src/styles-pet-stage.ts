@@ -9,27 +9,27 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-stage {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   padding: 18px 14px 14px; border-radius: 15px;
-  border: 1px solid color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 20%, var(--oasis-b1));
-  background: radial-gradient(ellipse 58% 62% at 50% 42%, color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 12%, transparent), transparent 72%),
+  border: 1px solid color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-b1));
+  background: radial-gradient(ellipse 58% 62% at 50% 42%, color-mix(in srgb, var(--oasis-accent) 9%, transparent), transparent 72%),
     linear-gradient(180deg, color-mix(in srgb, var(--oasis-fg) 1.5%, var(--oasis-s1)) 0%, var(--oasis-s0) 100%);
   box-shadow: var(--oasis-hi-edge), inset 0 -1px 8px rgba(0, 0, 0, 0.04);
 }
 [data-oasis-scheme="dark"] .oasis-pet-stage {
-  border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 24%, var(--oasis-b1));
-  background: radial-gradient(ellipse 60% 64% at 50% 40%, color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 18%, transparent), transparent 70%),
+  border-color: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-b1));
+  background: radial-gradient(ellipse 60% 64% at 50% 40%, color-mix(in srgb, var(--oasis-accent) 13%, transparent), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--oasis-s2) 52%, var(--oasis-s0)) 0%, var(--oasis-s0) 100%);
   box-shadow: var(--oasis-hi-edge), inset 0 4px 18px rgba(0, 0, 0, 0.44);
 }
 .oasis-pet-quip {
   position: relative; max-width: min(100%, 340px); padding: 5.5px 14px; border-radius: 999px; margin-bottom: 1px;
-  border: 1px solid color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 28%, var(--oasis-b1));
+  border: 1px solid color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-b1));
   background: var(--oasis-glass, color-mix(in srgb, var(--oasis-s1) 88%, transparent));
   backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%);
   color: var(--oasis-fg2); font-size: 11.5px; font-weight: 500; line-height: 1.35; letter-spacing: 0.005em; text-align: center;
   box-shadow: var(--oasis-hi-edge), 0 3px 12px rgba(0, 0, 0, 0.08);
   transition: border-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), transform 110ms var(--oasis-ease);
 }
-.oasis-pet-quip:hover { color: var(--oasis-fg); border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 46%, var(--oasis-b1)); }
+.oasis-pet-quip:hover { color: var(--oasis-fg); border-color: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-b1)); }
 .oasis-pet-quip:active { transform: scale(0.98); }
 .oasis-pet-specimen {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -44,7 +44,7 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-runway[data-enabled="1"] {
   position: relative; isolation: isolate; display: flex; justify-content: center; width: min(100%, 460px);
   overflow: clip; overflow-clip-margin: 12px;
-  --floor-ink: color-mix(in srgb, var(--pet-accent) 55%, var(--oasis-fg2));
+  --floor-ink: color-mix(in srgb, var(--oasis-accent) 52%, var(--oasis-fg2));
 }
 .oasis-pet-runway[data-enabled="1"] .oasis-pet-specimen {
   width: var(--walk-width); translate: var(--walk-x, 0px) 0; padding-inline: 0; transform: none;
@@ -139,12 +139,12 @@ export const PET_STAGE_STYLES = `
   animation: oasis-pet-emote-rise 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .oasis-pet-quip[data-combo="1"] {
-  border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 62%, var(--oasis-b1));
+  border-color: color-mix(in srgb, var(--oasis-accent) 58%, var(--oasis-b1));
   color: var(--oasis-fg);
 }
 .oasis-pet-plinth {
   width: 104px; height: 1px; margin-top: 2px;
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--pet-accent, var(--oasis-b2)) 40%, var(--oasis-b2)) 30%, color-mix(in srgb, var(--pet-accent, var(--oasis-b2)) 40%, var(--oasis-b2)) 70%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-b2)) 30%, color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-b2)) 70%, transparent 100%);
   position: relative;
 }
 .oasis-pet-plinth::before {
@@ -242,7 +242,7 @@ export const PET_STAGE_STYLES = `
   font: 500 11px/1.2 var(--oasis-font); color: var(--oasis-fg2); cursor: pointer; border: 1px dashed var(--oasis-b2);
 }
 .oasis-pet-follow[aria-pressed="true"] { border-style: solid; color: var(--oasis-fg); background: var(--oasis-s2); }
-.oasis-pet-follow:hover { border-color: var(--pet-accent); }
+.oasis-pet-follow:hover { border-color: var(--oasis-accent); }
 .oasis-pet-follow:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); }
 .oasis-pet-moods button {
   display: inline-flex; align-items: center; gap: 5px;
@@ -254,8 +254,8 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-moods button:hover { color: var(--oasis-fg); border-color: var(--oasis-b2); }
 .oasis-pet-moods button[data-active="true"] {
   color: var(--oasis-fg); font-weight: 600;
-  border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 45%, var(--oasis-b1));
-  background: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 11%, var(--oasis-s1));
+  border-color: color-mix(in srgb, var(--oasis-accent) 46%, var(--oasis-b1));
+  background: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s1));
 }
 .oasis-pet-moods button:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); }
 .oasis-pet-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--oasis-fg3); }
@@ -277,7 +277,7 @@ export const PET_STAGE_STYLES = `
   box-shadow: var(--oasis-hi-edge);
   transition: border-color 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), transform 90ms var(--oasis-ease);
 }
-.oasis-pet-action-btn:not(:disabled):hover { color: var(--oasis-fg); background: var(--oasis-s2); border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 42%, var(--oasis-b1)); }
+.oasis-pet-action-btn:not(:disabled):hover { color: var(--oasis-fg); background: var(--oasis-s2); border-color: color-mix(in srgb, var(--oasis-accent) 42%, var(--oasis-b1)); }
 .oasis-pet-action-btn:not(:disabled):active { transform: scale(0.97); }
 .oasis-pet-action-btn:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .oasis-pet-action-btn:focus-visible { outline: none; box-shadow: var(--oasis-focus-ring); }
@@ -288,20 +288,20 @@ export const PET_STAGE_STYLES = `
   background: color-mix(in srgb, var(--oasis-fg) 2.2%, transparent); border-color: var(--oasis-b1);
   transition: transform 150ms var(--oasis-ease), border-color 150ms var(--oasis-ease), background-color 150ms var(--oasis-ease), box-shadow 150ms var(--oasis-ease);
 }
-.oasis-pet-choice:hover { transform: translateY(-1.5px); border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 38%, var(--oasis-b1)); }
+.oasis-pet-choice:hover { transform: translateY(-1.5px); border-color: color-mix(in srgb, var(--oasis-accent) 38%, var(--oasis-b1)); }
 .oasis-pet-choice::before {
   content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%;
   background: color-mix(in srgb, var(--oasis-fg) 14%, transparent);
   transition: background-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease);
 }
 .oasis-pet-choice[data-active="true"] {
-  border-color: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 52%, transparent);
-  background: color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 9%, transparent);
-  box-shadow: var(--oasis-hi-edge), 0 0 0 1px color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 28%, transparent);
+  border-color: color-mix(in srgb, var(--oasis-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--oasis-accent) 9%, transparent);
+  box-shadow: var(--oasis-hi-edge), 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 28%, transparent);
 }
 .oasis-pet-choice[data-active="true"]::before {
-  background: var(--pet-accent, var(--oasis-accent));
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 24%, transparent);
+  background: var(--oasis-accent);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oasis-accent) 24%, transparent);
 }
 .oasis-pet-choice[data-staged="1"]:not([data-active="true"])::before {
   background: var(--oasis-ok);
@@ -315,7 +315,7 @@ export const PET_STAGE_STYLES = `
 }
 .oasis-pet-medallion {
   display: inline-flex; align-items: center; justify-content: center; padding: 3px; border-radius: 14px;
-  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--pet-accent, var(--oasis-accent)) 13%, transparent), transparent 76%);
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--oasis-accent) 11%, transparent), transparent 76%);
 }
 .oasis-pet-choice > img, .oasis-pet-choice > .oasis-pet-composite, .oasis-pet-medallion > :is(img, .oasis-pet-composite) { display: block; width: 64px; height: 64px; }
 .oasis-pet-name { font-size: 12px; font-weight: 600; color: var(--oasis-fg); line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

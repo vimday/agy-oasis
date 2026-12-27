@@ -92,21 +92,21 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
     const sleeveR = clasped ? 0 : sleeve * right(rain ? 299 : 284, rain ? 403 : 389) * left(442, 581);
     const headX = rain ? 350 : variant === 'sync' ? 332 : pointing ? 310 : clasped ? 319 : 323;
     const hem = (clasped ? below(271, 361) : below(193, 298)) * (clasped || variant === 'sync' ? top(436, 554) : top(352, 448));
-    let legL = 0, legR = 0, shoeL = 0, shoeR = 0;
+    let shoeL = 0, shoeR = 0;
     if (variant === 'sync' || variant === 'rain' || variant === 'noir') {
-      // Confine alternating heel/boot stride strictly below the dress/coat hem so fabric & hips never warp!
+      // Calibrate alternating stride strictly below each outfit's garment hem so dress/thighs stay warp-free.
       const ch = rain ? 346 : clasped ? 320 : 340;
-      const hemCut = rain ? 430 : clasped ? 498 : 522;
-      const foot = below(hemCut, 578) * right(ch - 82, ch - 22) * left(ch + 22, ch + 82);
+      const hemCut = rain ? 452 : clasped ? 488 : 496;
+      const foot = below(hemCut, 602) * right(ch - 82, ch - 22) * left(ch + 22, ch + 82);
       const half = 16 - 8 * below(hemCut, hemCut + 40);
-      const r = foot * split(ch - half, ch + half), l = foot - r;
-      shoeL = l; shoeR = r;
+      const r = foot * split(ch - half, ch + half);
+      shoeL = foot - r; shoeR = r;
     }
     return armWeights([
       top(93, 169) * cap(headX, 104, 110) * (pointing ? left(333, 386) : 1),
       below(94, 141) * top(182, 256) * cap(headX, 161, 110), 0, sleeveL, sleeveR,
       hem * cap(headX, 253, 165),
-      legL, legR, shoeL, shoeR, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
+      0, 0, shoeL, shoeR, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
     ], x, y, variant);
   }
   // Four independent rigid titanium monolith slabs (exact seams 232 / 320 / 408).
@@ -170,9 +170,9 @@ export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: 
       // The transparent strip between shoes has no surface.
       if (id === 'whale' && !variant && y >= 488 && x >= 260 && x < 284) continue;
       if (id === 'whale' && variant === 'chibi' && y >= 492 && x >= 288 && x < 304) continue;
-      if (id === 'joi' && variant === 'rain' && y >= 416 && x >= 340 && x < 352) continue;
-      if (id === 'joi' && variant === 'noir' && y >= 520 && x >= 312 && x < 328) continue;
-      if (id === 'joi' && variant === 'sync' && y >= 552 && x >= 336 && x < 344) continue;
+      if (id === 'joi' && variant === 'rain' && y >= 408 && x >= 340 && x < 352) continue;
+      if (id === 'joi' && variant === 'noir' && y >= 512 && x >= 312 && x < 328) continue;
+      if (id === 'joi' && variant === 'sync' && y >= 544 && x >= 336 && x < 344) continue;
       const b = i + width;
       indices.set([i, i + 1, b, i + 1, b + 1, b], next);
       next += 6;
@@ -234,10 +234,11 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     rotation(4, 426, 373, limit(j.claw * 0.40, 6));
   } else if (id === 'joi') {
     const headX = variant === 'rain' ? 350 : variant === 'sync' ? 332 : variant === 'billboard' ? 310 : variant === 'noir' ? 319 : 323;
-    const settle = motion.landing * 3.5;
-    const roll = (j.tilt - 6 * j.stride) * 0.55 + j.breath - 1.45 * balance;
-    rotation(0, headX, 104, limit(roll, 4), motion.x * 3.4 - 2.3 * balance, nod * 0.1 - 2.9 * motion.look - balance * balance + settle);
-    rotation(1, headX, 175, 1.3 * balance, -2.6 * balance, -2.5 * balance * balance + settle);
+    const settle = motion.landing * 4.2;
+    const walkBoost = variant === 'sync' || variant === 'rain' || variant === 'noir' ? 1 + motion.pace * 0.45 : 1;
+    const roll = (j.tilt - 6 * j.stride) * 0.55 + j.breath - 1.35 * walkBoost * balance;
+    rotation(0, headX, 104, limit(roll, 4.6), motion.x * 3.4 - 2.4 * walkBoost * balance, nod * 0.1 - 3.6 * motion.look - 1.8 * balance * balance + settle);
+    rotation(1, headX, 175, 1.45 * walkBoost * balance, -2.6 * walkBoost * balance, -3.4 * balance * balance + settle);
   } else {
     rotation(0, 320, 572, limit(j.tilt * 0.29 + (j.slabR + j.slabL) * 0.10, 2.6), 0, nod * 0.19);
     const hingeScale = 1 - motion.dance;

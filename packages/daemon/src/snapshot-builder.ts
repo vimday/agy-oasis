@@ -105,6 +105,7 @@ export function buildStudioThemePatch(
       italicComments: p.italicComments !== false,
       italicKeywords: Boolean(p.italicKeywords),
       fontThicken: Boolean(p.fontThicken),
+      applyMonoToUi: Boolean(p.applyMonoToUi),
       customCssTheme: cfg.theme.customCssThemeId ?? p.customCssThemeId ?? 'default',
       customCssThemes,
     },

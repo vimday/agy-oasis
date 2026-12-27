@@ -54,6 +54,7 @@ export const OklchThemeParamsSchema = z.object({
   italicComments: z.boolean().default(true),
   italicKeywords: z.boolean().default(false),
   fontThicken: z.boolean().default(false),
+  applyMonoToUi: z.boolean().default(false),
   customCssThemeId: z.string().max(80).nullable().default(null),
 });
 export type OklchThemeParams = z.infer<typeof OklchThemeParamsSchema>;

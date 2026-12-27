@@ -80,8 +80,9 @@ export function alignFooterOverlayHost(
   win: Window,
 ): ToolbarFreeSlot | null {
   const slot = measureToolbarFreeSlot(toolbar);
-  if (!slot || slot.width < 36) {
-    if (host.style.display !== 'none') host.style.display = 'none';
+  if (!slot) return null;
+  if (slot.width < 36) {
+    if (slot.toolbarW >= 160 && host.style.display !== 'none') host.style.display = 'none';
     return slot;
   }
   const cb = (host.offsetParent as HTMLElement | null) ?? parent;
@@ -153,7 +154,8 @@ export function createFooterHostDock(): FooterHostDock {
         const expectedParent = isOverlay ? ovHost : toolbar;
         if (expectedParent && handle.host.parentElement === expectedParent) return 'unchanged';
       }
-      const useOv = Boolean(ovHost && ovHost !== toolbar && !toolbar.contains?.(ovHost) && (toolbar.getBoundingClientRect?.().width ?? 0) > 0);
+      const keepOverlay = Boolean(handle && handle.host.isConnected && isOverlay && observedToolbar === toolbar && ovHost && handle.host.parentElement === ovHost);
+      const useOv = keepOverlay || Boolean(ovHost && ovHost !== toolbar && !toolbar.contains?.(ovHost) && (toolbar.getBoundingClientRect?.().width ?? 0) > 0);
       const parent = useOv ? ovHost! : toolbar;
       const needMount = !handle || !handle.host.isConnected || handle.host.parentElement !== parent || isOverlay !== useOv || observedToolbar !== toolbar;
       if (remountOnly && !needMount) return 'unchanged';

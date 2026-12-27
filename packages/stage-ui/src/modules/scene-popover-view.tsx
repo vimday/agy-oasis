@@ -63,6 +63,7 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
       </header>
 
       <ScenePicker scene={scene} t={t} isDark={isDark} actual={adjusted ? sound : undefined} suppressed={suppressed}
+        artTheme={theme.applyToHost && state.compiledTheme?.tokens ? { bg0: state.compiledTheme.tokens.surfaces.s2, bg1: state.compiledTheme.tokens.surfaces.s1, well: state.compiledTheme.tokens.surfaces.s0, ink: state.compiledTheme.tokens.inks.foreground, mut: state.compiledTheme.tokens.inks.mutedForeground, ac: state.compiledTheme.tokens.accent.primary } : undefined}
         onChange={(id) => { if (ctx.getState().config.scene !== id) ctx.setScene(id); }} />
       <ScenePopoverQuick state={state} ctx={ctx} onOpenPage={open} />
       {telemetry.enabled

@@ -207,9 +207,9 @@ fragment float4 petHologramFragment(HoloVSOut in [[stage_in]],
     coreRGB *= cropMask;
     combinedA *= cropMask;
 
-    // 8-tap radial volumetric BR2049 dual-tone neon airglow bloom (extends smoothly into +14% quad pad!)
+    // 8-tap radial volumetric BR2049 dual-tone neon airglow bloom (tight radius keeps carved armpits crisp!)
     float bloomA = 0.0;
-    float r1 = 0.022, r2 = 0.044;
+    float r1 = 0.013, r2 = 0.025;
     const float2 dirs[8] = {
         float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1),
         float2(0.707, 0.707), float2(-0.707, 0.707), float2(0.707, -0.707), float2(-0.707, -0.707)
@@ -217,8 +217,8 @@ fragment float4 petHologramFragment(HoloVSOut in [[stage_in]],
     for (int i = 0; i < 8; i++) {
         float2 o1 = sampleUV + dirs[i] * r1;
         float2 o2 = sampleUV + dirs[i] * r2;
-        bloomA += sampleHoloBlended(texIdle, texTalk, s, o1, crossT, pIdle, pTalk).a * 0.085;
-        bloomA += sampleHoloBlended(texIdle, texTalk, s, o2, crossT, pIdle, pTalk).a * 0.045;
+        bloomA += sampleHoloBlended(texIdle, texTalk, s, o1, crossT, pIdle, pTalk).a * 0.078;
+        bloomA += sampleHoloBlended(texIdle, texTalk, s, o2, crossT, pIdle, pTalk).a * 0.036;
     }
     bloomA *= clamp(smoothstep(-0.04, 0.08, uv.x) * (1.0 - smoothstep(0.86, 0.99, uv.y)), 0.0, 1.0);
 
@@ -266,11 +266,11 @@ fragment float4 petHologramFragment(HoloVSOut in [[stage_in]],
     float rimGain = (isDark > 0.5 ? 0.24 : 0.14) + hoverW * 0.08 + cuddle * 0.10 + speechAmp * 0.06;
     coreRGB += holoGlowColor * (edgeGrad * rimGain);
 
-    // Outer soft volumetric airglow halo (strictly outside core silhouette so face stays crisp)
-    float outerMask = max(0.0, bloomA * (1.0 - combinedA * 0.85));
-    float bloomGain = (isDark > 0.5 ? 0.36 : 0.19) + hoverW * 0.08 + cuddle * 0.10 + ringEnergy * 0.18;
+    // Outer soft volumetric airglow halo (strictly outside core silhouette; clean & crisp on light themes)
+    float outerMask = max(0.0, bloomA * (1.0 - combinedA * 0.92));
+    float bloomGain = (isDark > 0.5 ? 0.30 : 0.11) + hoverW * 0.07 + cuddle * 0.09 + ringEnergy * 0.16;
     float3 bloomRGB = holoGlowColor * (outerMask * bloomGain);
-    float bloomAlpha = clamp(outerMask * bloomGain * (isDark > 0.5 ? 0.68 : 0.46), 0.0, 0.52);
+    float bloomAlpha = clamp(outerMask * bloomGain * (isDark > 0.5 ? 0.54 : 0.24), 0.0, 0.42);
 
     // Compose premultiplied core + outer airglow halo
     float3 outRGB = coreRGB + bloomRGB * (1.0 - combinedA * 0.75);

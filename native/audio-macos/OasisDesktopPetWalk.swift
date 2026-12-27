@@ -156,8 +156,8 @@ struct PetGaitClock {
     private var relaxAt = 0.0
     private var restProximity: Float = 0
 
-    static let scaleChange: Float = 0.083
-    static let planeDrop: Float = 0.032
+    static let scaleChange: Float = 0.105
+    static let planeDrop: Float = 0.042
 
     static func facesViewer(_ character: String) -> Bool {
         switch character {
@@ -169,7 +169,7 @@ struct PetGaitClock {
     static func stepTime(_ character: String, pose: String) -> Double {
         switch character {
         case "whale": return pose == "chibi" ? 0.42 : 0.48
-        case "joi": return 0.50
+        case "joi": return 0.48
         default: return 0.54
         }
     }
@@ -352,7 +352,7 @@ struct PetWalkPose {
         // Return the swinging shoe to its own lane before planting. This
         // keeps the support foot fixed through the seam of a repeated stride.
         let toe = leading ? swing : 0
-        feet = .init(5 * toe, leading ? swing : 0, leading ? 0 : -3 * knee, leading ? 0 : swing)
+        feet = .init(8.5 * toe, leading ? swing : 0, leading ? 0 : -6.2 * knee, leading ? 0 : swing)
         let load = sin((step + 0.13) * .pi)
         let roll = 0.5 * (1 - cos(t * 2 * .pi))
         let sweep = -cos((step - 0.04) * .pi)
@@ -416,9 +416,9 @@ enum PetWalkProfile: String {
         switch self {
         case .whale: return 393
         case .chibi: return 493
-        case .joiSync: return 544
+        case .joiSync: return 536
         case .joiRain: return 406
-        case .joiNoir: return 514
+        case .joiNoir: return 510
         }
     }
 
@@ -441,45 +441,59 @@ enum PetWalkProfile: String {
         var w = PetWalkVertex()
         w.source = .init(uv.x, uv.y, Float(seamColumn), 0)
         if isJoi {
-            // Keep Joi's face, sleeves, hands, and full dress/raincoat silhouette 100% distortion-free!
-            // Confine alternating heel/boot stride strictly below the hem line so fabric & torso never warp like taffy.
+            // Natural, expressive runway locomotion calibrated to exact 640px garment hems:
+            // rain PVC hem y=412, noir qipao hem y=512 (R slit knee y=435), sync sheer hem y=524..548.
             let split = seam(at: y)
-            let hemCut: Float = self == .joiRain ? 430 : self == .joiNoir ? 498 : 522
-            let travel = smooth(hemCut, 586, y)
-            let load = smooth(hemCut, 574, y)
-            let r = smooth(split - 44, split + 44, x)
+            let hemCut: Float = self == .joiRain ? 408 : self == .joiNoir ? 488 : 504
+            let travel = smooth(hemCut - 18, 606, y)
+            let load = smooth(hemCut - 22, 604, y)
+            let r = smooth(split - 48, split + 48, x)
             let side = right ?? (x > split)
             let weight = r + ((side ? 1 : 0) - r) * smooth(splitStart, splitStart + 44, y)
-            let lift = load * (self == .joiRain ? 17.5 : self == .joiNoir ? 14.5 : 13.8)
-            w.feetX = .init((1 - weight) * travel, 0, weight * travel, 0)
+            let lift = load * (self == .joiRain ? 25.5 : self == .joiNoir ? 22.0 : 20.5)
+            w.feetX = .init((1 - weight) * travel * 1.18, 0, weight * travel * 1.18, 0)
             w.feetY = .init(0, -(1 - weight) * lift, 0, -weight * lift)
-            // Subtle knee-lead depth cue confined below the hem (zero dress/fabric taffy!)
-            let kneeY: Float = self == .joiRain ? 462 : self == .joiNoir ? 524 : 548
-            let kneeBand = smooth(hemCut - 10, kneeY, y) * (1 - smooth(kneeY, 594, y))
-            let kneeLift: Float = (self == .joiRain ? -4.2 : -2.4) * kneeBand
-            let rKnee = smooth(split - 38, split + 38, x)
+            // Anatomically placed knee-lead depth cue below each garment's real hem line
+            let kneeY: Float = self == .joiRain ? 448 : self == .joiNoir ? 522 : 542
+            let kneeBand = smooth(hemCut - 24, kneeY, y) * (1 - smooth(kneeY, 602, y))
+            let kneeLift: Float = (self == .joiRain ? -7.2 : self == .joiNoir ? -4.4 : -3.4) * kneeBand
+            let rKnee = smooth(split - 42, split + 42, x)
             w.detailY.x = kneeLift * (1 - rKnee)
             w.detailY.y = kneeLift * rKnee
-            // Poised runway hip weight-transfer, subtle vertical cadence & fluid hem inertia
-            let headX: Float = self == .joiRain ? 350 : self == .joiSync ? 332 : 319
-            w.bodyX.x = 4.2 * (1 - travel)
-            w.bodyY = .init(0, -4.0 * (1 - load), 0, 0)
-            let hemTop: Float = self == .joiRain ? 310 : 374
-            let hem = smooth(hemTop, hemTop + 68, y) * (1 - smooth(hemCut - 14, hemCut + 20, y))
-            w.detailX.z -= (self == .joiSync ? 3.8 : 2.8) * hem
-            w.turn(headX, hemTop + 20, sway: -(self == .joiSync ? 0.020 : 0.015) * hem,
-                   trail: -(self == .joiSync ? 0.014 : 0.010) * hem)
             if self == .joiNoir {
-                // Keep clasped waist hands coherent with subtle opposing counter-poise while stepping
+                // Highlight viewer-right leg slit knee (x=330..378, y=410..480) cleanly advancing on right stride
+                let slitKnee = smooth(322, 344, x) * (1 - smooth(372, 396, x))
+                    * smooth(388, 434, y) * (1 - smooth(456, 504, y))
+                w.detailY.y -= 5.2 * slitKnee
+            }
+            // Expressive runway hip weight-transfer, graceful vertical cadence & fluid garment hem billow
+            let headX: Float = self == .joiRain ? 350 : self == .joiSync ? 332 : 319
+            let hipSway: Float = self == .joiNoir ? 8.4 : self == .joiSync ? 7.8 : 7.6
+            let stepBounce: Float = self == .joiRain ? -6.8 : -6.2
+            w.bodyX.x = hipSway * (1 - travel)
+            w.bodyY = .init(0, stepBounce * (1 - load), 0, 0)
+            let hemTop: Float = self == .joiRain ? 300 : self == .joiSync ? 280 : 368
+            let hem = smooth(hemTop, hemTop + 68, y) * (1 - smooth(hemCut - 20, hemCut + 28, y))
+            w.detailX.z -= (self == .joiSync ? 8.2 : self == .joiRain ? 6.4 : 5.6) * hem
+            w.turn(headX, hemTop + 20, sway: -(self == .joiSync ? 0.032 : self == .joiRain ? 0.026 : 0.022) * hem,
+                   trail: -(self == .joiSync ? 0.024 : self == .joiRain ? 0.018 : 0.015) * hem)
+            if self == .joiSync {
+                // Gossamer outer side ribbons (x<270 or x>394, y=250..495) float gracefully with each step
+                let ribbon = smooth(54, 114, abs(x - 334)) * smooth(245, 320, y) * (1 - smooth(450, 520, y))
+                w.bodyY.z += 4.6 * ribbon
+                w.detailX.z -= 3.6 * ribbon
+            }
+            if self == .joiNoir {
+                // Keep clasped waist hands coherent with poised opposing counter-sway while walking
                 let clasp = smooth(256, 286, x) * (1 - smooth(354, 384, x))
                     * smooth(218, 248, y) * (1 - smooth(286, 314, y))
-                w.turn(319, 236, swing: 0.024 * clasp, trail: -0.016 * clasp)
-                w.bodyY.z -= 2.4 * clasp
+                w.turn(319, 236, swing: 0.048 * clasp, trail: -0.030 * clasp)
+                w.bodyY.z -= 4.4 * clasp
             }
             let upper = 1 - smooth(150, 290, y)
-            w.bodyX.x -= 2.2 * upper
-            w.detailX.w += 2.4 * upper
-            w.turn(headX, 140, sway: -0.012 * upper, trail: 0.010 * upper)
+            w.bodyX.x -= 4.2 * upper
+            w.detailX.w += 4.2 * upper
+            w.turn(headX, 136, sway: -0.022 * upper, trail: 0.017 * upper)
             return w
         }
         let small = self == .chibi

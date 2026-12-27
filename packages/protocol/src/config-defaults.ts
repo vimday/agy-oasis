@@ -31,6 +31,7 @@ export function createDefaultOklchThemeParams(): OklchThemeParams {
     italicComments: true,
     italicKeywords: false,
     fontThicken: false,
+    applyMonoToUi: false,
     customCssThemeId: null,
   };
 }

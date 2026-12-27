@@ -282,6 +282,59 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     assert.equal(cfg.theme.params.italicComments, true);
     assert.equal(cfg.theme.params.italicKeywords, false);
     assert.equal(cfg.theme.params.fontThicken, false);
+    assert.equal(cfg.theme.params.applyMonoToUi, false);
+  });
+
+  it('v2.19.0 holistic default theme cohesion, sidebar s0 shell parity, and whole-page UI ligatures', () => {
+    // 1. Default atelier theme emits harmonized OKLCH syntax tokens + full Antigravity chrome + s0 outer shell
+    const atelierCfg = protocol.OasisConfigSchema.parse({ theme: { applyToHost: true, preset: 'atelier' } });
+    for (const systemMode of ['dark', 'light']) {
+      const compiled = themeEngine.compileFromThemeConfig(atelierCfg.theme, { systemMode });
+      assert.ok(compiled.tokens.syntax?.keyword && compiled.tokens.syntax?.fn && compiled.tokens.syntax?.string);
+      assert.ok(compiled.css.includes('--oasis-syn-keyword:'), `${systemMode} atelier must emit --oasis-syn-*`);
+      assert.ok(compiled.css.includes('[data-testid="pane-titlebar-toolbar"]'), 'Must style titlebar');
+      assert.ok(compiled.css.includes('[data-testid="aux-pane-tab-bar"]'), 'Must style aux tab bar');
+      assert.ok(compiled.css.includes('[data-testid="review-changes-bar"]'), 'Must style review changes bar');
+      // Outer shell & html/body unified on --oasis-s0 (matching sidebar) so Cmd+B never flashes s1 behind sidebar
+      assert.ok(compiled.css.includes('.agy-shell:not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important'));
+      assert.ok(compiled.css.includes(':not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside)'));
+      // No non-zero letter-spacing breaking HarfBuzz ligatures in conversation prose
+      assert.ok(!compiled.css.includes('letter-spacing:.003em'));
+    }
+
+    // 2. applyMonoToUi applies configured ligature & cursive stack across entire Antigravity chat & UI page
+    const uiLigCfg = protocol.OasisConfigSchema.parse({
+      theme: {
+        applyToHost: true,
+        preset: 'inkslate',
+        params: {
+          monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
+          italicFontFamily: 'Maple Mono NF CN',
+          ligatures: true,
+          fontFeatures: 'calt, liga',
+          italicComments: true,
+          italicKeywords: true,
+          fontThicken: true,
+          applyMonoToUi: true,
+        },
+      },
+    });
+    const compiledUi = themeEngine.compileFromThemeConfig(uiLigCfg.theme, { systemMode: 'dark' });
+    assert.ok(compiledUi.css.includes("--oasis-font:'OasisGhosttyMono'"), 'applyMonoToUi must route --oasis-font through OasisGhosttyMono');
+    assert.ok(compiledUi.css.includes('--font-sans:'), 'applyMonoToUi must override --font-sans');
+    assert.ok(compiledUi.css.includes('--vscode-font-family:'), 'applyMonoToUi must override --vscode-font-family');
+    assert.ok(compiledUi.css.includes('[data-testid="conversation-view"]'), 'applyMonoToUi must cover main conversation view');
+    assert.ok(compiledUi.css.includes(':not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)'), 'Must exclude icons');
+    assert.ok(compiledUi.css.includes("local('MapleMono-NF-CN-Italic')"), 'Must map exact macOS Maple Mono PS italic name');
+
+    // 3. When applyMonoToUi is false (default) and fontFamily is empty, UI prose is NOT forced to monospace
+    const codeOnly = themeEngine.compileStandaloneTypographyCss({
+      monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
+      italicFontFamily: 'Maple Mono NF CN',
+      applyMonoToUi: false,
+    });
+    assert.ok(!codeOnly.includes('--font-sans:'), 'Default code-only mode must preserve native UI sans font');
+    assert.ok(codeOnly.includes('OasisGhosttyMono'));
   });
 
   it('routes agy-oasis theme font CLI subcommands cleanly', async () => {

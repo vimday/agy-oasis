@@ -25,6 +25,7 @@ export interface ThemeParams {
   italicComments?: boolean;
   italicKeywords?: boolean;
   fontThicken?: boolean;
+  applyMonoToUi?: boolean;
   customCssTheme: string;
   customCssThemes: string[];
 }

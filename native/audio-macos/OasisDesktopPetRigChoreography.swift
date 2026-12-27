@@ -257,15 +257,15 @@ final class PetRigChoreographer {
             out.bones[6].angle -= 0.194 * side
             out.bones[6].dy -= 0.039 * max(0, side)
         case "joi":
-            // The crossed ankles of the dresses leave less room for a stride.
-            let close = input.poseKey != "coat" && input.poseKey != "cyber"
-            lift = close ? 0.019 : 0.032
-            reach = close ? 0.006 : 0.018
-            out.bones[0].dx += 0.008 * side
-            out.bones[1].angle -= 0.036 * side
-            out.bones[2].angle += 0.042 * trail
-            out.bones[5].dy -= 0.012 * max(0, side)
-            out.bones[7].dx -= 0.019 * trail
+            // Expressive runway cadence across all Joi outfits
+            let close = input.poseKey != "coat" && input.poseKey != "cyber" && input.poseKey != "rain"
+            lift = close ? 0.032 : 0.044
+            reach = close ? 0.012 : 0.024
+            out.bones[0].dx += 0.014 * side
+            out.bones[1].angle -= 0.052 * side
+            out.bones[2].angle += 0.058 * trail
+            out.bones[5].dy -= 0.018 * max(0, side)
+            out.bones[7].dx -= 0.034 * trail
         default:
             return
         }
@@ -409,11 +409,11 @@ final class PetRigChoreographer {
                 let wAmt = min(1.0, input.walkAmount) * tempMul
                 let sw = cos(input.walkPhase - 0.25) * wAmt
                 if input.poseKey == "sync" {
-                    out.reachL += SIMD2(0.24 * wAmt + 0.28 * sw, 0.26 * sw)
-                    out.reachR += SIMD2(0.24 * wAmt - 0.28 * sw, -0.26 * sw)
+                    out.reachL += SIMD2(0.42 * wAmt + 0.48 * sw, 0.44 * sw)
+                    out.reachR += SIMD2(0.42 * wAmt - 0.48 * sw, -0.44 * sw)
                 } else if input.poseKey == "rain" {
-                    out.reachL += SIMD2(0.18 * wAmt + 0.22 * sw, 0.20 * sw)
-                    out.reachR += SIMD2(0.26 * wAmt - 0.30 * sw, -0.26 * sw)
+                    out.reachL += SIMD2(0.32 * wAmt + 0.36 * sw, 0.34 * sw)
+                    out.reachR += SIMD2(0.44 * wAmt - 0.52 * sw, -0.46 * sw)
                 }
             }
         } else if isRocky {

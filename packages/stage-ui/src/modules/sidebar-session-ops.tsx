@@ -170,13 +170,11 @@ export function createSidebarSessionOpsModule(): StageHostModule {
       const { stepEl, bubbleEl, actionsHost, outsideFallback } = targets[i];
       const existingBar = actionsHost.querySelector(`[${TURN_BAR_ATTR}="1"]`) as HTMLElement | null;
       if (existingBar) {
-        // Refresh localized titles when the user switches language.
         const editBtn = existingBar.querySelector('button[data-oasis-op="edit"]') as HTMLButtonElement | null;
         const forkBtn = existingBar.querySelector('button[data-oasis-op="fork"]') as HTMLButtonElement | null;
-        const editTitle = ctx.t('oasis.session.editResendTitle');
-        const forkTitle = ctx.t('oasis.session.forkTitle');
-        if (editBtn) { editBtn.title = editTitle; editBtn.setAttribute('aria-label', editTitle); }
-        if (forkBtn) { forkBtn.title = forkTitle; forkBtn.setAttribute('aria-label', forkTitle); }
+        const editTitle = ctx.t('oasis.session.editResendTitle'), forkTitle = ctx.t('oasis.session.forkTitle');
+        if (editBtn && editBtn.title !== editTitle) { editBtn.title = editTitle; editBtn.setAttribute('aria-label', editTitle); }
+        if (forkBtn && forkBtn.title !== forkTitle) { forkBtn.title = forkTitle; forkBtn.setAttribute('aria-label', forkTitle); }
         continue;
       }
       const turnNumber = i + 1;

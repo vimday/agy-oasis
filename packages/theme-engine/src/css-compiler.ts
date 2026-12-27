@@ -50,6 +50,15 @@ function resolveBubbleBackground(tokens: GeneratedThemeTokens, tint?: string | n
   return tokens.interactions.bubbleBg;
 }
 
+const INKSLATE_SYN_DARK = {
+  comment: '#70849c', keyword: '#c084fc', string: '#6ee7b7', number: '#ffb454',
+  fn: '#22d3ee', type: '#7dd3fc', property: '#ff6b9d', punct: '#8796a8',
+} as const;
+const INKSLATE_SYN_LIGHT = {
+  comment: '#64748b', keyword: '#7c3aed', string: '#059669', number: '#b45309',
+  fn: '#0e7490', type: '#0284c7', property: '#be185d', punct: '#475569',
+} as const;
+
 function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileThemeOptions): string[] {
   const { surfaces: s, borders: b, interactions: i, inks, accent, status, radii, typography, piano, beamOrb } = tokens;
   const bubbleBg = resolveBubbleBackground(tokens, options.userBubbleTint);
@@ -60,6 +69,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
   const isDark = tokens.mode === 'dark';
   const codeBg = isDark ? `color-mix(in srgb, ${s.s0} 72%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 58%, ${s.s2})`;
+  const syn = options.themeId === 'inkslate' ? (isDark ? INKSLATE_SYN_DARK : INKSLATE_SYN_LIGHT) : tokens.syntax;
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,
@@ -75,6 +85,9 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
     ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
     ['--oasis-code-bg', codeBg],
+    ['--oasis-syn-comment', syn.comment], ['--oasis-syn-keyword', syn.keyword], ['--oasis-syn-string', syn.string],
+    ['--oasis-syn-number', syn.number], ['--oasis-syn-fn', syn.fn], ['--oasis-syn-type', syn.type],
+    ['--oasis-syn-property', syn.property], ['--oasis-syn-punct', syn.punct],
     ['--oasis-scroll', i.scroll], ['--oasis-scroll-hover', i.scrollHover],
     ['--oasis-r-sm', radii.sm], ['--oasis-r-md', radii.md], ['--oasis-r-lg', radii.lg], ['--oasis-r-xl', radii.xl],
     ['--oasis-theme-r-sm', radii.sm], ['--oasis-theme-r-md', radii.md], ['--oasis-theme-r-lg', radii.lg], ['--oasis-theme-r-xl', radii.xl],
@@ -93,20 +106,29 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['color-scheme', tokens.mode],
     ['--nux-radius-md', radii.md], ['--nux-radius-lg', radii.lg], ['--nux-radius-xl', radii.xl], ['--nux-radius-2xl', radii.xxl],
     ['--sidebar', os0], ['--sidebar-foreground', inks.sidebarForeground], ['--sidebar-muted', V('oasis-hover')],
-    ['--sidebar-secondary', os2], ['--sidebar-accent', accent.accent], ['--sidebar-border', ob1],
+    ['--sidebar-secondary', os2], ['--sidebar-accent', accent.accent], ['--sidebar-accent-foreground', accent.accentForeground],
+    ['--sidebar-primary', accent.primary], ['--sidebar-primary-foreground', accent.primaryForeground],
+    ['--sidebar-border', ob1], ['--sidebar-ring', accent.ring],
     ['--background', os1], ['--content', os1], ['--shell', os1], ['--body-background', os1],
+    ['--bg-primary', os1], ['--bg-secondary', os0], ['--bg-tertiary', os2],
+    ['--surface-0', os0], ['--surface-1', os1], ['--surface-2', os2], ['--surface-3', os3], ['--surface-4', os4],
     ['--foreground', inks.foreground], ['--secondary-foreground', inks.secondaryForeground],
     ['--muted-foreground', inks.mutedForeground], ['--placeholder', inks.placeholder],
+    ['--text-primary', fg], ['--text-secondary', V('secondary-foreground')], ['--text-muted', V('muted-foreground')],
     ['--card', os2], ['--card-foreground', fg], ['--card-border', ob2],
     ['--popover', os4], ['--popover-foreground', fg], ['--border', ob1], ['--input', ob2],
+    ['--border-subtle', ob1], ['--border-default', ob2],
     ['--primary', accent.primary], ['--primary-foreground', accent.primaryForeground], ['--link', accent.link],
     ['--ring', accent.ring], ['--accent', accent.accent], ['--accent-foreground', accent.accentForeground],
     ['--secondary', accent.secondary], ['--muted', accent.muted],
+    ['--destructive', status.error], ['--destructive-foreground', accent.primaryForeground],
     ['--error', status.error], ['--warning', status.warning], ['--success', status.success],
     ['--color-background', os1], ['--color-foreground', fg], ['--color-sidebar', os0],
     ['--color-sidebar-foreground', sfg], ['--color-sidebar-muted', V('oasis-hover')], ['--color-sidebar-secondary', os2],
+    ['--color-sidebar-accent', V('accent')], ['--color-sidebar-border', ob1], ['--color-sidebar-primary', V('primary')],
     ['--color-card', os2], ['--color-card-foreground', fg], ['--color-card-border', ob2],
-    ['--color-popover', os4], ['--color-popover-foreground', fg], ['--color-border', ob1],
+    ['--color-popover', os4], ['--color-popover-foreground', fg], ['--color-border', ob1], ['--color-input', ob2],
+    ['--color-ring', V('ring')], ['--color-destructive', V('error')],
     ['--color-muted', V('muted')], ['--color-muted-foreground', V('muted-foreground')],
     ['--color-secondary', V('secondary')], ['--color-secondary-foreground', V('secondary-foreground')],
     ['--color-accent', V('accent')], ['--color-accent-foreground', V('accent-foreground')],
@@ -114,11 +136,20 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--glass', os4], ['--glass-border', ob2], ['--onyx-frame', os0], ['--onyx-well', os1],
     ['--onyx-raised', os2], ['--onyx-selected', os2], ['--onyx-hover', V('oasis-hover')], ['--onyx-key', os2],
     ['--shell-canvas', os0], ['--card-edge', ob2], ['--sash-line', ob1], ['--rt-color-dark', os4], ['--rt-color-white', fg],
-    ['--sdk-color-surface', os2], ['--sdk-color-canvas', os0], ['--sdk-toolbar-bg', os2],
+    ['--shiki-foreground', fg], ['--shiki-background', V('oasis-code-bg')],
+    ['--sdk-color-surface', os2], ['--sdk-color-canvas', os0], ['--sdk-toolbar-bg', os0],
     ['--sdk-sidebar-bg', os0], ['--sdk-primary', V('primary')], ['--sdk-border', ob1],
-    ['--vscode-foreground', fg], ['--vscode-editor-background', os1], ['--vscode-editor-foreground', fg],
-    ['--vscode-editorGutter-background', os1], ['--vscode-sideBar-background', os0], ['--vscode-sideBar-foreground', sfg],
-    ['--vscode-panel-background', os1], ['--vscode-titleBar-activeBackground', os0], ['--vscode-titleBar-activeForeground', fg],
+    ['--vscode-foreground', fg], ['--vscode-focusBorder', V('primary')], ['--vscode-editor-background', os1], ['--vscode-editor-foreground', fg],
+    ['--vscode-editorGutter-background', os1], ['--vscode-sideBar-background', os0], ['--vscode-sideBar-foreground', sfg], ['--vscode-sideBar-border', ob1],
+    ['--vscode-sideBarSectionHeader-background', os0], ['--vscode-activityBar-background', os0], ['--vscode-activityBar-foreground', fg], ['--vscode-activityBar-border', ob1],
+    ['--vscode-editorGroupHeader-tabsBackground', os0], ['--vscode-editorGroupHeader-tabsBorder', ob1],
+    ['--vscode-tab-activeBackground', os1], ['--vscode-tab-inactiveBackground', os0], ['--vscode-tab-activeForeground', fg], ['--vscode-tab-inactiveForeground', V('muted-foreground')], ['--vscode-tab-border', ob1],
+    ['--vscode-statusBar-background', os0], ['--vscode-statusBar-foreground', V('secondary-foreground')], ['--vscode-statusBar-border', ob1],
+    ['--vscode-panel-background', os1], ['--vscode-panel-border', ob1], ['--vscode-panelTitle-activeBorder', V('primary')],
+    ['--vscode-terminal-background', os0], ['--vscode-terminal-foreground', fg],
+    ['--vscode-titleBar-activeBackground', os0], ['--vscode-titleBar-activeForeground', fg], ['--vscode-titleBar-border', ob1],
+    ['--vscode-list-hoverBackground', V('oasis-hover')], ['--vscode-list-activeSelectionBackground', os2], ['--vscode-list-activeSelectionForeground', fg],
+    ['--vscode-button-background', V('primary')], ['--vscode-button-foreground', V('primary-foreground')],
     ['--vscode-editorWidget-background', os4], ['--vscode-editorWidget-foreground', fg], ['--vscode-editorWidget-border', ob2],
     ['--vscode-editorHoverWidget-background', os4], ['--vscode-editorHoverWidget-foreground', fg], ['--vscode-editorHoverWidget-border', ob2],
     ['--vscode-menu-background', os4], ['--vscode-menu-foreground', fg],
@@ -131,21 +162,29 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 }
 
 const THEME_BASE_CSS = `
-__R__ :is(.agy-sheet,.agy-shell,.agy-inset-shell):not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
-__R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important}
+__R__:not([data-has-browser-hole="true"]),__R__ .agy-shell:not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is(.agy-sheet,.agy-inset-shell,[data-testid="side-panel-body"],[data-testid="aux-pane"],[data-testid="overview-panel"]):not([data-has-browser-hole="true"]){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is(header,[data-testid="pane-titlebar-toolbar"],[data-testid="aux-pane-tab-bar"],[data-testid="side-panel-header"],[data-testid="aux-pane-header"],[data-testid="conversation-header"],.agy-titlebar):not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important}
+__R__ :is([data-testid="aux-pane-tab-bar"],.agy-tab-bar) [role="tab"][aria-selected="true"]{background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important}
+__R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important;border-color:var(--oasis-b1)!important}
 __R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>:is([role="separator"],[data-panel-resize-handle-id]){background-color:var(--oasis-b1)!important}
 __R__ [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}
 __R__ .bg-background{background-color:var(--oasis-s1)!important;color:var(--foreground)!important}
 __R__ .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}
 __R__ .bg-popover{background-color:var(--oasis-s4)!important;color:var(--foreground)!important}
-__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:var(--oasis-s4)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-shadow-float)!important}
+__R__ .bg-muted{background-color:var(--muted)!important}
+__R__ .bg-secondary{background-color:var(--secondary)!important}
+__R__ .bg-input{background-color:var(--oasis-s3)!important}
+__R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-b1)!important}
+__R__ :is([data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar){background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi)!important}
+__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:var(--oasis-s4)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-shadow-float)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}
 __R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
 __R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
 __R__ :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
 __R__ .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}
 __R__ .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 36%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 1.5px color-mix(in srgb,var(--primary) 11%,transparent),var(--oasis-card-shadow)!important}
-__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.72;letter-spacing:.003em}
+__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.72}
 __R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) a{color:var(--link)!important;text-decoration-color:color-mix(in srgb,var(--link) 36%,transparent)}
 __R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{border-left:2px solid color-mix(in srgb,var(--primary) 42%,var(--oasis-b2))!important;color:var(--secondary-foreground)!important}
 __R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) hr{border-color:var(--oasis-b1)!important}
@@ -168,26 +207,15 @@ __R__[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-si
 __R__[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"]){background-color:var(--oasis-s2)!important;border:1px solid var(--oasis-b2)!important;border-radius:var(--oasis-r-lg)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
 `;
 
-const INKSLATE_SYNTAX_DARK = `
-__R__ :is(.hljs-comment,.hljs-doctag,.token.comment,.cm-comment){color:#70849c!important}
-__R__ :is(.hljs-keyword,.hljs-selector-tag,.token.keyword,.cm-keyword){color:#c084fc!important}
-__R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:#6ee7b7!important}
-__R__ :is(.hljs-number,.hljs-literal,.hljs-built_in,.token.number,.token.boolean,.cm-number){color:#ffb454!important}
-__R__ :is(.hljs-title.function_,.hljs-function,.token.function,.cm-def){color:#22d3ee!important}
-__R__ :is(.hljs-type,.hljs-title.class_,.token.class-name,.cm-type){color:#7dd3fc!important}
-__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.property,.token.parameter,.cm-property){color:#ff6b9d!important}
-__R__ :is(.hljs-operator,.hljs-punctuation,.token.operator,.token.punctuation){color:#8796a8!important}
-`;
-
-const INKSLATE_SYNTAX_LIGHT = `
-__R__ :is(.hljs-comment,.hljs-doctag,.token.comment,.cm-comment){color:#64748b!important}
-__R__ :is(.hljs-keyword,.hljs-selector-tag,.token.keyword,.cm-keyword){color:#7c3aed!important}
-__R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:#059669!important}
-__R__ :is(.hljs-number,.hljs-literal,.hljs-built_in,.token.number,.token.boolean,.cm-number){color:#b45309!important}
-__R__ :is(.hljs-title.function_,.hljs-function,.token.function,.cm-def){color:#0e7490!important}
-__R__ :is(.hljs-type,.hljs-title.class_,.token.class-name,.cm-type){color:#0284c7!important}
-__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.property,.token.parameter,.cm-property){color:#be185d!important}
-__R__ :is(.hljs-operator,.hljs-punctuation,.token.operator,.token.punctuation){color:#475569!important}
+const THEME_SYNTAX_CSS = `
+__R__ :is(.hljs-comment,.hljs-doctag,.token.comment,.cm-comment){color:var(--oasis-syn-comment)!important}
+__R__ :is(.hljs-keyword,.hljs-selector-tag,.token.keyword,.cm-keyword){color:var(--oasis-syn-keyword)!important}
+__R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:var(--oasis-syn-string)!important}
+__R__ :is(.hljs-number,.hljs-literal,.hljs-built_in,.token.number,.token.boolean,.cm-number){color:var(--oasis-syn-number)!important}
+__R__ :is(.hljs-title.function_,.hljs-function,.token.function,.cm-def){color:var(--oasis-syn-fn)!important}
+__R__ :is(.hljs-type,.hljs-title.class_,.token.class-name,.cm-type){color:var(--oasis-syn-type)!important}
+__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.property,.token.parameter,.cm-property){color:var(--oasis-syn-property)!important}
+__R__ :is(.hljs-operator,.hljs-punctuation,.token.operator,.token.punctuation){color:var(--oasis-syn-punct)!important}
 `;
 
 export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileThemeOptions = {}): string {
@@ -210,7 +238,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const R = rootSel;
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
-    `${R}>body:not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
+    `${R}>body:not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
     THEME_BASE_CSS.replaceAll('__R__', R),
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
@@ -222,11 +250,10 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
       italicComments: options.italicComments,
       italicKeywords: options.italicKeywords,
       fontThicken: options.fontThicken,
+      applyMonoToUi: options.applyMonoToUi,
     }),
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
-    safeId === 'inkslate'
-      ? (tokens.mode === 'dark' ? INKSLATE_SYNTAX_DARK : INKSLATE_SYNTAX_LIGHT).replaceAll('__R__', R)
-      : '',
+    THEME_SYNTAX_CSS.replaceAll('__R__', R),
     options.compactLayout
       ? `${R}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row){padding-top:4px!important;padding-bottom:4px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"],.agy-user-bubble){padding:7px 12px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"]) :is(p,li){line-height:1.54}`
       : '',

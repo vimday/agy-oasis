@@ -156,6 +156,17 @@ export interface ContrastReport {
   primaryForegroundOnPrimary: number;
 }
 
+export interface SyntaxTokens {
+  comment: string;
+  keyword: string;
+  string: string;
+  number: string;
+  fn: string;
+  type: string;
+  property: string;
+  punct: string;
+}
+
 export interface GeneratedThemeTokens {
   mode: ThemeMode;
   surfaces: SurfaceElevationTokens;
@@ -164,6 +175,7 @@ export interface GeneratedThemeTokens {
   inks: InkTokens;
   accent: AccentTokens;
   status: StatusTokens;
+  syntax: SyntaxTokens;
   radii: RadiusTokens;
   typography: TypographyScaleTokens;
   piano: PianoChassisTokens;
@@ -236,6 +248,8 @@ export interface CompileThemeOptions {
   italicKeywords?: boolean;
   /** Optical stroke thickening for macOS Retina monospace clarity (Ghostty `font-thicken`). */
   fontThicken?: boolean;
+  /** Apply the configured ligature/cursive coding font stack across Antigravity chat & UI prose as well. */
+  applyMonoToUi?: boolean;
   /** Optional base font size in pixels (11..20). */
   fontSizePx?: number;
   /** Optional font weight multiplier override (0.85..1.25). */

@@ -53,45 +53,45 @@ export const STUDIO_PAGE_STYLES = `
   --ink: var(--oasis-fg); --meter: var(--oasis-warn);
 }
 [data-native="false"] .oasis-focus {
-  --lake: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
-  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-s0));
-  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s1));
-  --focus-sky-2: color-mix(in srgb, var(--oasis-warn) 18%, var(--oasis-s1));
-  --focus-sky-3: color-mix(in srgb, var(--oasis-warn) 32%, var(--oasis-s1));
-  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s1));
-  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 38%, var(--oasis-s0));
-  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 56%, var(--oasis-s0));
-  --focus-far: color-mix(in srgb, var(--oasis-accent) 28%, var(--oasis-s1));
-  --focus-mid: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-s0));
-  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 58%, var(--oasis-s0));
-  --focus-bank: color-mix(in srgb, var(--oasis-accent) 75%, var(--oasis-fg) 25%);
-  --focus-island: color-mix(in srgb, var(--oasis-accent) 49%, var(--oasis-fg) 51%);
-  --focus-crown: color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-fg) 66%);
+  --lake: color-mix(in srgb, var(--oasis-accent) 9%, var(--oasis-s0));
+  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-s0));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s1));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-week, var(--oasis-accent)) 14%, var(--oasis-s1));
+  --focus-sky-3: color-mix(in srgb, var(--oasis-week, var(--oasis-accent)) 22%, var(--oasis-s1));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s1));
+  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 32%, var(--oasis-s0));
+  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 48%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-accent) 38%, var(--oasis-s0));
+  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 52%, var(--oasis-s0));
+  --focus-bank: color-mix(in srgb, var(--oasis-accent) 68%, var(--oasis-fg) 32%);
+  --focus-island: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-fg) 56%);
+  --focus-crown: color-mix(in srgb, var(--oasis-accent) 30%, var(--oasis-fg) 70%);
   --focus-snow: color-mix(in srgb, var(--oasis-s1) 88%, var(--oasis-accent) 12%);
-  --focus-haze: color-mix(in srgb, var(--oasis-warn) 42%, var(--oasis-s1));
-  --focus-glow: color-mix(in srgb, var(--oasis-warn) 26%, #ffffff);
-  --focus-sun: color-mix(in srgb, var(--oasis-warn) 18%, #ffffff);
+  --focus-haze: color-mix(in srgb, var(--oasis-week, var(--oasis-accent)) 32%, var(--oasis-s1));
+  --focus-glow: color-mix(in srgb, var(--oasis-accent) 22%, #ffffff);
+  --focus-sun: color-mix(in srgb, var(--oasis-accent) 14%, #ffffff);
 }
 [data-native="false"][data-oasis-scheme="dark"] .oasis-focus {
-  --lake: color-mix(in srgb, var(--oasis-accent) 14%, var(--oasis-s0));
-  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 14%, var(--oasis-s0));
-  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 28%, var(--oasis-s0));
-  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 42%, var(--oasis-s2));
-  --focus-sky-3: color-mix(in srgb, var(--oasis-warn) 46%, var(--oasis-s2));
-  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 46%, var(--oasis-s2));
-  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-s0));
-  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
-  --focus-far: color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-s1));
-  --focus-mid: color-mix(in srgb, var(--oasis-accent) 28%, var(--oasis-s0));
-  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 20%, var(--oasis-s0));
-  --focus-bank: color-mix(in srgb, var(--oasis-accent) 14%, #060b0d);
-  --focus-island: color-mix(in srgb, var(--oasis-accent) 9%, #04080a);
-  --focus-crown: color-mix(in srgb, var(--oasis-accent) 12%, #050a0c);
-  --focus-snow: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-fg));
-  --focus-haze: color-mix(in srgb, var(--oasis-accent) 68%, #ffffff);
-  --focus-glow: color-mix(in srgb, var(--oasis-warn) 28%, #ffffff);
-  --focus-sun: color-mix(in srgb, var(--oasis-warn) 18%, #ffffff);
-  --focus-aurora: color-mix(in srgb, var(--oasis-accent) 82%, #ffffff);
+  --lake: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
+  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s0));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 32%, var(--oasis-s2));
+  --focus-sky-3: color-mix(in srgb, var(--oasis-week, var(--oasis-accent)) 34%, var(--oasis-s2));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 38%, var(--oasis-s2));
+  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s0));
+  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-accent) 30%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-s0));
+  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s0));
+  --focus-bank: color-mix(in srgb, var(--oasis-accent) 12%, #060b0d);
+  --focus-island: color-mix(in srgb, var(--oasis-accent) 8%, #04080a);
+  --focus-crown: color-mix(in srgb, var(--oasis-accent) 10%, #050a0c);
+  --focus-snow: color-mix(in srgb, var(--oasis-accent) 40%, var(--oasis-fg));
+  --focus-haze: color-mix(in srgb, var(--oasis-accent) 56%, #ffffff);
+  --focus-glow: color-mix(in srgb, var(--oasis-week, var(--oasis-accent)) 28%, #ffffff);
+  --focus-sun: color-mix(in srgb, var(--oasis-accent) 18%, #ffffff);
+  --focus-aurora: color-mix(in srgb, var(--oasis-accent) 78%, #ffffff);
 }
 .oasis-landscape, .oasis-focus::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
 .oasis-focus::after {

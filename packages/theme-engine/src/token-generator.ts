@@ -13,7 +13,8 @@ import type {
   GeneratedThemeTokens,
   OklchColor,
   OklchThemeSeed,
-  PianoChassisTokens
+  PianoChassisTokens,
+  SyntaxTokens
 } from './types.js';
 
 function shiftHueWarmth(baseHue: number, warmth: number): number {
@@ -70,6 +71,33 @@ function buildBeamOrbPalette(
     orbHalo: oklchToHex({ l: isDark ? 0.68 : 0.62, c: cMid * 0.8, h: normalizeHue(accentH + 34) }),
     orbAccent: stop2,
     waitingAmber: oklchToHex({ l: isDark ? 0.78 : 0.62, c: 0.155, h: 75 })
+  };
+}
+
+function buildSyntaxTokens(
+  mode: 'light' | 'dark',
+  refBg: string,
+  surfH: number,
+  surfC: number,
+  accentH: number,
+  accentC: number,
+  primaryHex: string,
+): SyntaxTokens {
+  const isDark = mode === 'dark';
+  const pref: 'lighter' | 'darker' = isDark ? 'lighter' : 'darker';
+  const L = isDark ? 0.76 : 0.45;
+  const C = clamp(accentC * 0.96, 0.085, 0.145);
+  const pick = (h: number, cMul = 1, lOff = 0, minCr = 4.7) =>
+    solveContrastOklch(refBg, { l: clamp(L + lOff, 0.34, 0.84), c: clamp(C * cMul, 0.055, 0.16), h: normalizeHue(h) }, minCr, pref);
+  return {
+    comment: solveContrastOklch(refBg, { l: isDark ? 0.59 : 0.51, c: clamp(surfC * 1.1 + 0.012, 0.012, 0.032), h: surfH }, 3.8, pref),
+    keyword: pick(accentH + 54, 1.04, 0.01),
+    string: pick(156, 0.94, 0.02),
+    number: pick(68, 0.98, 0.02),
+    fn: primaryHex,
+    type: pick(accentH - 28, 0.94, 0.03),
+    property: pick(accentH + 128, 0.96, -0.01),
+    punct: solveContrastOklch(refBg, { l: isDark ? 0.67 : 0.44, c: clamp(surfC * 0.95 + 0.008, 0.008, 0.024), h: surfH }, 4.5, pref),
   };
 }
 
@@ -222,6 +250,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
       ring: oklchToRgba(primaryOklch, 0.34)
     },
     status: { error, warning, success },
+    syntax: buildSyntaxTokens(seed.mode, s1, surfH, surfC, accentH, accentC, primary),
     radii: { sm: roundPx(6), md: roundPx(10), lg: roundPx(14), xl: roundPx(16), xxl: roundPx(20) },
     typography: {
       baseWeight: roundWeight(400),

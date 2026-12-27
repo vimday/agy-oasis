@@ -22,13 +22,14 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
         italicComments: p.italicComments,
         italicKeywords: p.italicKeywords,
         fontThicken: p.fontThicken,
+        applyMonoToUi: Boolean(p.applyMonoToUi),
         detected: disc.recommended,
       };
       if (flags.has('--json')) {
         io.stdout(JSON.stringify(out, null, 2) + '\n');
       } else {
         const lines = [
-          `Host fonts  ${th.applyToHost ? 'On (with host theme)' : th.applyTypographyToHost ? 'On (typography only)' : 'Off'}`,
+          `Host fonts  ${th.applyToHost ? 'On (with host theme)' : th.applyTypographyToHost ? 'On (typography only)' : 'Off'}${p.applyMonoToUi ? ' · Chat & UI ligatures On' : ''}`,
           `Monospace   ${p.monoFontFamily || '(host default)'}`,
           `Italic      ${p.italicFontFamily || '(inherit)'} · comments=${p.italicComments ? 'on' : 'off'} keywords=${p.italicKeywords ? 'on' : 'off'}`,
           `Features    ${p.fontFeatures || 'calt, liga'} · ligatures=${p.ligatures ? 'on' : 'off'} thicken=${p.fontThicken ? 'on' : 'off'}`,
@@ -69,10 +70,20 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
         : `Oasis host typography ${applyTypographyToHost ? 'enabled' : 'disabled'}\n`);
       return 0;
     }
+    if (sub === 'ui-on' || sub === 'ui-off') {
+      const applyMonoToUi = sub === 'ui-on';
+      const patch = { applyMonoToUi, ...(applyMonoToUi ? { applyTypographyToHost: true } : {}) };
+      ctx.settings.updateConfig({ theme: { ...(applyMonoToUi ? { applyTypographyToHost: true } : {}), params: { applyMonoToUi } } });
+      await notifySettingsChange(io, '/api/theme', patch);
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, ...patch }) + '\n'
+        : `Oasis Chat & UI ligature typography ${applyMonoToUi ? 'enabled' : 'disabled'}\n`);
+      return 0;
+    }
     if (sub === 'reset') {
       const native = TYPOGRAPHY_PRESETS[0]!;
       const patch = {
         applyTypographyToHost: false,
+        applyMonoToUi: false,
         monoFontFamily: native.monoFontFamily,
         italicFontFamily: native.italicFontFamily,
         fontFeatures: native.fontFeatures,

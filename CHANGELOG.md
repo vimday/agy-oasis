@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.19.0 (2026-12-27)
+
+## English
+
+### Holistic Unified Default Theme, Surgical Hologram Joi v8.3 Matte Cleanup, Upgraded Non-Default Joi Walks, Zero-Flicker `Toggle Sidebar (⌘B)` & Whole-Page Antigravity Ligature Typography
+- **Holistic Unified Default Theme Across the Entire Antigravity App (`types.ts`, `token-generator.ts`, `css-compiler.ts`, `styles-pet.ts`, `styles-pet-stage.ts`, `styles-pages.ts`, `scene-art.ts`, `ScenePicker.tsx`, `StageControlsTab.tsx`, `scene-popover-view.tsx`, `perimeter-ring.ts`):**
+  - **OKLCH-Harmonized Syntax Tokens for All 27 Presets (Including Default `Atelier`)**: Added `buildSyntaxTokens()` computing 8 WCAG-checked syntax colors (`comment`, `keyword`, `string`, `number`, `fn`, `type`, `property`, `punct`) derived from each preset's `surfaceHue`/`accentHue` so code blocks harmonize seamlessly with every theme (while preserving `inkslate`'s exact Ghostty/Neovim palette).
+  - **Full Antigravity Window Chrome Coverage**: Styled titlebars (`header`, `[data-testid="pane-titlebar-toolbar"]`), aux/sidecar tab bars & active tabs, side panels, overview panel, muted/secondary cards, review/changes bars (`[data-testid="review-changes-bar"]`), `--surface-0..4`, `--shiki-*`, and full `--vscode-*` workbench variables.
+  - **Zero Visual Clashes in Studio & Mode Cards**: Replaced structural hot-pink `#f472b6` accents on Studio pet stage, quip pill, active mood/style chips, Surprise button, roster selection, bond pill, and market pill with `var(--oasis-accent)` / `var(--oasis-week)`, harmonized Focus sky stops, added `'inkslate'` fallback to Perimeter Ring, and wired dynamic `SceneArtTheme` into `Zen`/`Studio`/`Stage` mode cards so illustrations mirror the active theme's exact surfaces and accent in both Dark & Light modes.
+- **Surgical Hologram Joi v8.3 Underarm/Chin Matte Cleanup (`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`, `OasisDesktopPetHologram.swift`):**
+  - Rebuilt 640×640 HEVC-with-alpha clips (`joi-idle.mov` 2.30 MB, `joi-talk.mov` 5.51 MB) and `hologram.webp` (47.9 KB) with bottom-connected left-underarm hollow carving, apex chimney smoothing, seamless dilated hole-fill (eliminating wrist pinholes and shoulder dips), V-cleft purple-fog removal, crisp chin/front-hair edges (zero vertical stalactites), Hollywood VFX inward-bleed edge color decontamination (zero magenta forearm/finger collar), lush light-BG hair opacity (`0` dropouts), and zero floating bokeh specks; tightened Metal volumetric `bloomA` radius and Light-mode alpha so real-time airglow never refills carved armpits.
+- **Upgraded Non-Default Joi Walking Animations (`OasisDesktopPetWalk.swift`, `OasisDesktopPetRigChoreography.swift`, `pet-stage-gait.ts`, `pet-stage-arms.ts`, `pet-stage-rig.ts`, `pet-stage-walk.ts`):**
+  - Increased procedural gait amplitude, alternating boot/heel/sandal lift, vertical cadence bounce, poised hip sway, billowing coat/ribbon inertia, and opposing sleeve/arm swing across `rain`, `noir`, and `sync` in both macOS Native Metal and Studio WebGL while passing all 25 strict zero-fold connected-mesh invariants.
+- **Zero-Flicker `Toggle Sidebar (⌘B)` Hardening (`css-compiler.ts`, `composer-stage.tsx`, `footer-hud-overlay.ts`, `sidebar-nav.tsx`, `sidebar-session-ops.tsx`):**
+  - Aligned `html`, `body`, and `.agy-shell` on `var(--oasis-s0)` (matching `aside.bg-sidebar`) and excluded `.agy-shell`/`.agy-sheet`/`.bg-sidebar` from `.surface-opaque` popover styling so collapsing or expanding the sidebar never flashes mismatched backdrop tones.
+  - Separated horizontal position updates (`posKey`) from size updates (`sizeKey`) in `composer-stage.tsx` so shifting the centered composer never triggers unnecessary band-canvas/ring/living-stage resizes, guarded transient disconnect frames against violent teardown, stopped `footer-hud-overlay.ts` from flipping overlay→inline during zero-width transition frames, decoupled `sidebar-nav.tsx` nav mounting from top-titlebar repaints, and made turn action-bar title updates strictly idempotent.
+- **Whole-Page Antigravity Ligature & Cursive Typography (`config.ts`, `config-defaults.ts`, `typography.ts`, `css-compiler.ts`, `AtelierTypographyCard.tsx`, `commands-theme.ts`, `studio-theme.ts`, `sidecar-config-routes.ts`, `snapshot-builder.ts`, `stage-rpc-patches.ts`):**
+  - Added the `applyMonoToUi` (`Chat & UI Pages` / `会话与界面正文`, CLI `agy-oasis theme font ui-on|ui-off`) setting routing Antigravity's main conversation prose, step checklists, tool rows, review bar, composer, and sidebar through the composite `OasisGhosttyMono` ligature & cursive font stack with `letter-spacing: 0 !important` and `calt`/`liga` enabled while excluding `.codicon` and `svg` icons; added exact macOS `MapleMono-NF-CN-*` PostScript weight locals and wrapped `UI_LIGATURE_SURFACES` inside `:where(...)` so cursive italic comments, keywords, and quotes always win CSS cascade.
+
+## 简体中文
+
+### 默认主题全域一体化、全息投影 Joi v8.3 腋下精修、非默认 Joi 行走升级、`Toggle Sidebar (⌘B)` 闪烁彻底根治与主对话页全域连笔字体
+- **默认主题全域一体化与 Studio 配色统一（`types.ts`、`token-generator.ts`、`css-compiler.ts`、`styles-pet.ts`、`styles-pet-stage.ts`、`styles-pages.ts`、`scene-art.ts`、`ScenePicker.tsx`、`StageControlsTab.tsx`、`scene-popover-view.tsx`、`perimeter-ring.ts`）：**
+  - **全 27 套预设（含默认 `Atelier`）OKLCH 协调代码语法配色**：新增 `buildSyntaxTokens()` 按每套主题的底色/强调色相自动求解 8 组 WCAG 达标语法色（注释/关键字/字符串/数字/函数/类型/属性/符号），同时保留 `inkslate` 原生 Ghostty/Neovim 语法色。
+  - **Antigravity 整窗框架全覆盖**：统一覆盖顶栏、右侧边栏标签栏及激活标签、侧边面板、概览面板、改动审核条（`review-changes-bar`）、次级卡片及完整 `--vscode-*` / `--shiki-*` 变量。
+  - **消除 Studio 视觉割裂与热粉冲突**：全面移除桌宠舞台、台词胶囊、状态/造型激活标签、惊喜按钮、角色卡与亲密度/行情条的硬编码热粉 `#f472b6`，统一改为随主题响应的 `var(--oasis-accent)` / `var(--oasis-week)`；同时让 `Zen` / `Studio` / `Stage` 模式插画卡片实时跟随当前主题明暗与强调色。
+- **全息投影 Joi v8.3 腋下/下颌边缘手术级精修（`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`、`OasisDesktopPetHologram.swift`）：**
+  - 重编 640×640 透明 HEVC 视频与静帧（`joi-idle.mov` 2.30 MB、`joi-talk.mov` 5.51 MB、`hologram.webp` 47.9 KB）：采用底部连通左腋空洞精雕、穹顶 4px 尖刺平滑、无缝外扩内洞修复（彻底根治手腕针孔与左肩淡圈）、右 V 型腋下紫雾清除、下颌/前发竖向锯齿清理、电影 VFX 内色外扩边缘去污（彻底消除小臂/手指紫红毛边）、浅色背景蓝发饱满不透底且零悬浮光斑；同时收敛 Metal 实时空气辉光半径与浅色模式透明度，避免二次回填腋下。
+- **非默认 Joi 造型步行动画全面增强（`OasisDesktopPetWalk.swift`、`OasisDesktopPetRigChoreography.swift`、`pet-stage-gait.ts`、`pet-stage-arms.ts`、`pet-stage-rig.ts`、`pet-stage-walk.ts`）：**
+  - 在 macOS 原生 Metal 与 Studio WebGL 双端同步提升 `rain`、`noir`、`sync` 行走步幅、交替抬脚/抬靴高度、纵向步态起伏、髋部摇曳、透明风衣/丝带飘逸惯性与反向摆臂幅度，并通过全部 25 项连接网格零翻折校验。
+- **`Toggle Sidebar (⌘B)` 残余闪烁彻底根治（`css-compiler.ts`、`composer-stage.tsx`、`footer-hud-overlay.ts`、`sidebar-nav.tsx`、`sidebar-session-ops.tsx`）：**
+  - 将 `html`、`body` 与 `.agy-shell` 统一至 `var(--oasis-s0)`（与侧边栏完全一致），并将 `.agy-shell`/`.agy-sheet`/`.bg-sidebar` 移出浮层 `.surface-opaque` 选择器，杜绝侧栏切换时的底色闪烁。
+  - 在 `composer-stage.tsx` 拆分位置（`posKey`）与尺寸（`sizeKey`）变更，水平平移时零画布重设/零重绘，并对瞬态失联帧防误销毁；修复 `footer-hud-overlay.ts` 零宽过渡帧误切回内联挂载导致的抖动；解耦侧栏导航与顶栏重绘；对用户消息操作栏属性写入做严格幂等防护。
+- **Antigravity 主对话页全域连笔与手写斜体（`config.ts`、`config-defaults.ts`、`typography.ts`、`css-compiler.ts`、`AtelierTypographyCard.tsx`、`commands-theme.ts`、`studio-theme.ts`、`sidecar-config-routes.ts`、`snapshot-builder.ts`、`stage-rpc-patches.ts`）：**
+  - 新增「会话与界面正文（`applyMonoToUi`，CLI 支持 `agy-oasis theme font ui-on|ui-off`）」开关，将配置好的 Ghostty/Neovim `OasisGhosttyMono` 连笔与手写斜体字体同步应用至 Antigravity 对话正文、步骤清单、工具行、审核条、输入框与侧栏（强制 `letter-spacing: 0` 开启真 `calt`/`liga` 连笔并严格保护 `.codicon` 与 `svg` 图标）；补齐 macOS `MapleMono-NF-CN-*` 精确 PostScript 字重映射并将 UI 规则包裹在零优先级 `:where(...)` 内确保斜体注释、关键字与引用始终胜出。
+
 ## 2.18.1 (2026-12-27)
 
 ## English

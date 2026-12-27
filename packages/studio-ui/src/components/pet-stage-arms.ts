@@ -72,9 +72,9 @@ export function upperBody(m: StageMotion, j: ReturnType<typeof stageJoints>, rot
   const right = (1 - raised) * reachR;
   const tap = (delay: number) => ease((m.handAge - delay) / 0.15) * (1 - ease((m.handAge - delay - 0.21) / 0.43));
   if (variant === 'noir') {
-    // The two hands are clasped. Keep their grip intact.
+    // The two hands are clasped. Keep their grip intact while adding poised runway counter-sway.
     const meet = 0.45 * Math.max(left, right) + 0.55 * tap(0.04);
-    rotate(3, 319, 240, 1.7 * (right - left) - swing, -1.7 * hip, -7 * meet - swing);
+    rotate(3, 319, 240, 1.7 * (right - left) - 1.75 * swing, -2.15 * hip, -7 * meet - 1.55 * swing);
   } else for (let i = 0; i < 2; i++) {
     const arm = chain(variant, i);
     const sign = i === 0 ? 1 : -1;
@@ -83,20 +83,22 @@ export function upperBody(m: StageMotion, j: ReturnType<typeof stageJoints>, rot
     const signal = (delay: number) => 0.47 * reach + (active ? 0.53 * tap(delay) : 0);
     const shoulder = signal(0), elbow = signal(0.045);
     const wrist = signal(0.105) + (active ? 0.35 * Math.sin((m.handAge - 0.11) * 23) * tap(0.13) : 0);
-    const walkSwing = (variant === 'sync' || variant === 'rain' ? 1.15 : 0.75) * swing;
+    const walkSwing = (variant === 'sync' ? 2.25 : variant === 'rain' ? 1.15 : variant === 'billboard' ? 0.8 : 1.25) * swing;
     const drift = 0.24 * Math.sin(m.time * 2.1) + walkSwing;
-    if (i === 0 && variant === 'rain') bend(rotate, i, arm, shoulder + drift * 0.85, 5.5 * elbow + drift, 5.2 * wrist + 0.5 * walkSwing);
+    if (i === 0 && variant === 'rain') bend(rotate, i, arm, shoulder + drift * 0.62, 5.5 * elbow + drift * 0.65, 5.2 * wrist + 0.45 * walkSwing);
     else if (i === 0 && variant === 'billboard') bend(rotate, i, arm, -0.7 * shoulder, -3.6 * elbow - drift, -4.5 * wrist);
     else if (i === 0 && variant === 'error') bend(rotate, i, arm, 0.4 * shoulder, -2.2 * elbow - drift, -2.5 * wrist);
     else if (i === 0 && !variant) bend(rotate, i, arm, 1.2 * shoulder + drift, -4 * elbow - drift, -4 * wrist);
     else {
-      const range = variant === 'sync' ? 0.69 : 0.88;
-      bend(rotate, i, arm, sign * (1.7 * shoulder * range + 0.95 * m.pace) + drift,
-        sign * (3.5 * elbow * range + 0.85 * m.pace) + 1.25 * drift, sign * 5.3 * wrist * range + 0.4 * walkSwing);
+      const range = variant === 'sync' ? 0.88 : 0.92;
+      const paceLift = variant === 'rain' || variant === 'billboard' ? 0.45 : 1.25;
+      bend(rotate, i, arm, sign * (1.7 * shoulder * range + paceLift * m.pace) + drift,
+        sign * (3.5 * elbow * range + paceLift * 0.85 * m.pace) + 1.05 * drift, sign * 5.3 * wrist * range + 0.48 * walkSwing);
     }
   }
   const breeze = (j.breeze - 6 * j.stride) * 0.17;
-  rotate(5, 323, 291, breeze - 1.2 * hip, 5.2 * hip, -2 * hip * hip + 2.4 * m.landing);
-  rotate(10, 0, 0, 0, -1.8 * hip, -3.2 * left - 1.7 * swing);
-  rotate(11, 0, 0, 0, -1.8 * hip, -3.2 * right + 1.7 * swing);
+  const hemMul = variant === 'sync' ? 1.24 : variant === 'rain' ? 1.04 : variant === 'noir' ? 1.08 : 1.0;
+  rotate(5, 323, 291, breeze - 1.75 * hemMul * hip, 7.0 * hemMul * hip, -3.2 * hip * hip + 3.2 * m.landing);
+  rotate(10, 0, 0, 0, -2.2 * hip, -2.9 * left - 2.4 * swing);
+  rotate(11, 0, 0, 0, -2.2 * hip, -2.9 * right + 2.4 * swing);
 }

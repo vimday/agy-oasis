@@ -248,5 +248,7 @@ export function stepStageWalk(w: StageWalk, elapsed: number) {
 
 export function stageHop(w: StageWalk) {
   const beat = Math.sin(w.phase);
-  return w.id === 'whale' ? -4.2 * beat * beat * w.weight + w.landing * 1.4 : 0;
+  if (w.id === 'whale') return -4.2 * beat * beat * w.weight + w.landing * 1.4;
+  if (w.id === 'joi' && w.front) return -4.8 * beat * beat * w.weight + w.landing * 1.8;
+  return 0;
 }

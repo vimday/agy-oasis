@@ -2,7 +2,7 @@ import type { OasisMessageKey } from '@agy-oasis/i18n';
 import { SCENE_PRESET_PATCHES, SCENE_PRESETS, type ScenePreset } from '@agy-oasis/protocol/browser';
 import type { AcousticVoice, StudioSnapshot } from '../types.js';
 import { IconVolume } from './Icons.js';
-import { sceneArt } from './scene-art.js';
+import { sceneArt, type SceneArtTheme } from './scene-art.js';
 
 const scenes = SCENE_PRESETS;
 type Props = {
@@ -12,6 +12,7 @@ type Props = {
   isDark?: boolean;
   actual?: string;
   suppressed?: boolean;
+  artTheme?: SceneArtTheme;
 };
 
 // A track, level or companion selection survives switching modes. Only flag settings
@@ -44,7 +45,7 @@ function move(e: KeyboardEvent, index: number) {
   group?.querySelectorAll<HTMLButtonElement>('button')[targets[e.key]]?.focus();
 }
 
-export function ScenePicker({ scene, t, onChange, isDark = true, actual, suppressed }: Props) {
+export function ScenePicker({ scene, t, onChange, isDark = true, actual, suppressed, artTheme }: Props) {
   const artScheme = isDark ? 'dark' : 'light';
   return (
     <div class="oasis-scene-picker" role="group" aria-label={t('oasis.scene')}>
@@ -56,7 +57,7 @@ export function ScenePicker({ scene, t, onChange, isDark = true, actual, suppres
         return (
           <button type="button" key={id} data-scene={id} aria-pressed={selected} title={hint}
             onKeyDown={(e) => move(e, i)} onClick={() => { if (!selected) onChange(id); }}>
-            <img class="oasis-mode-art" src={sceneArt(id, artScheme)} width="320" height="150" alt="" draggable={false} />
+            <img class="oasis-mode-art" src={sceneArt(id, artScheme, artTheme)} width="320" height="150" alt="" draggable={false} />
             <span class="oasis-mode-copy">
               <span class="oasis-mode-label">
                 <span class="oasis-mode-title">
