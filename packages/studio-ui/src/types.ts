@@ -1,12 +1,13 @@
-import type { DesktopPetConfig, MarketSnapshot, ThemePresetId, UsageSummary } from '@agy-oasis/protocol/browser';
+import type { DesktopPetConfig, MarketSnapshot, UsageSummary } from '@agy-oasis/protocol/browser';
 import type {
   DesktopPetBondEntry, DesktopPetBondState, StudioCustomPetEntry, StudioCustomPetImportPayload,
   StudioCustomPetImportResult, StudioPetAtlasInfo, StudioPetSpriteSheet,
 } from './pet-types.js';
+import type { FontDiscoverySnapshot, ThemeParams } from './theme-types.js';
 
 export type {
-  DesktopPetBondEntry, DesktopPetBondState, StudioCustomPetEntry, StudioCustomPetImportPayload,
-  StudioCustomPetImportResult, StudioPetAtlasInfo, StudioPetSpriteSheet,
+  DesktopPetBondEntry, DesktopPetBondState, FontDiscoverySnapshot, StudioCustomPetEntry, StudioCustomPetImportPayload,
+  StudioCustomPetImportResult, StudioPetAtlasInfo, StudioPetSpriteSheet, ThemeParams,
 };
 
 export type ScenePreset = 'zen' | 'studio' | 'stage';
@@ -93,25 +94,6 @@ export interface RequestLogItem {
 
 export interface HeatmapDay { date: string; turns: number; focusMinutes: number; level: 0 | 1 | 2 | 3 | 4; }
 export interface FocusChronometer { todayMinutes: number; dailyGoalMinutes: number; streakDays: number; terrariumStage: number; terrariumLabel: string; completedTasks: number; }
-
-export interface ThemeParams {
-  applyToHost?: boolean;
-  enabled?: boolean;
-  mode?: 'auto' | 'light' | 'dark';
-  preset: ThemePresetId;
-  hue: number;
-  chroma: number;
-  lightness: number;
-  stepDeltaL?: number;
-  circadianWarmth?: boolean;
-  contrast: number;
-  surfaceHue?: number;
-  surfaceChroma?: number;
-  warmth?: number;
-  radiusScale?: number;
-  customCssTheme: string;
-  customCssThemes: string[];
-}
 
 export interface SensoryState {
   volume: number;

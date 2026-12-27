@@ -5,7 +5,7 @@ import type {
   StudioSnapshot,
   StudioTransport,
   StudioVersionInfo,
-} from '@agy-oasis/studio-ui';
+} from '@agy-oasis/studio-ui/embedded';
 import { SCENE_DEFAULTS, writeStageSettings } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
 import {
@@ -80,6 +80,7 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       const cfgPatch = buildThemeConfigPatch(patch);
       return stage(cfgPatch as OasisConfigPatch, 'settings.patch', cfgPatch);
     },
+    discoverFonts: () => rpc('theme.discoverFonts', {}),
     async getCustomCss(id?: string) {
       const themeId = id || ctx.getState().config.theme.customCssThemeId || 'default';
       const res = await rpc<{ themes?: Array<{ id: string; name: string }>; css?: string }>('theme.listCustomCss', { id: themeId });

@@ -9,7 +9,8 @@ import {
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 import { detectDefaultPrismPetAssetsDir, PackManager } from '@agy-oasis/store';
-import { PRESET_SEEDS, getPresetMeta, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { PRESET_SEEDS, getPresetMeta, getThemePreset, listThemePresets, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { cmdThemeFont } from './commands-theme.js';
 import { exportCliThemes, refreshCliTheme } from './theme-sync.js';
 import { notifySettingsChange, openSettingsContext, setMuted, type CliIo } from './cli-context.js';
 import { sceneGuide, sceneHelp } from './scene-guide.js';
@@ -232,6 +233,9 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       }
       return 0;
     }
+    if (target === 'font' || target === 'fonts') {
+      return cmdThemeFont(args.slice(1), flags, io);
+    }
     if (target === 'cli-sync' || target === 'cli-stop') {
       return exportCliThemes(io, ctx.paths.cliDataDir, ctx.settings.getConfig().theme, target, flags.has('--json'));
     }
@@ -255,19 +259,21 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;
+    const meta = getThemePreset(presetId);
     const seed = PRESET_SEEDS[presetId];
+    const mode = meta.adaptive ? 'auto' : seed.mode;
     const next = ctx.settings.updateConfig({
       theme: {
         preset: presetId,
         params: {
-          mode: seed.mode, baseL: seed.baseL, stepDeltaL: seed.stepDeltaL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
+          mode, baseL: seed.baseL, stepDeltaL: seed.stepDeltaL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
           surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
         },
       },
     });
     refreshCliTheme(io, ctx.paths.cliDataDir, next.theme);
     await notifySettingsChange(io, '/api/theme', {
-      preset: presetId, mode: seed.mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
+      preset: presetId, mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
       surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
     });
     const { preset, applyToHost } = next.theme;

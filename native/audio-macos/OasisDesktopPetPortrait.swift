@@ -1,34 +1,90 @@
 import AppKit
 import AVFoundation
+import CoreVideo
 
-/// A private transparent portrait has its own clock. No frame extraction,
-/// display link, or polling is needed while AVFoundation loops the idle take.
+/// Zero-copy Metal frame feeder for Blade Runner 2049 transparent Hologram Joi clips.
+/// Replaces dual `AVPlayerLayer` stacking with `AVPlayerItemVideoOutput` -> `CVMetalTextureCache`:
+///   * Zero Z-fighting or layer clipping (`metalLayer` at zPosition = 1 renders all volumetric optics)
+///   * Dynamically re-attaches video output across every `AVPlayerLooper` replica item
+///   * Retains last valid CVPixelBuffer across loop seams & seeks (zero blank flash)
+///   * Frame-gated audio start + 35ms click-free volume ramp + playback-stall watchdog
 final class PetPortraitPlayback {
     private let files: (idle: URL, talk: URL)
     private weak var canvas: PetCanvasView?
     private var loading: Task<Void, Never>?
-    private var container: CALayer?
     private var looper: AVPlayerLooper?
-    private var idle: AVPlayerLayer?
-    private var talk: AVPlayerLayer?
+    private(set) var idlePlayer: AVQueuePlayer?
+    private(set) var talkPlayer: AVPlayer?
+    private var idleOutput: AVPlayerItemVideoOutput?
+    private var talkOutput: AVPlayerItemVideoOutput?
+    private var idleItemStatusObs: NSKeyValueObservation?
     private var observations: [NSKeyValueObservation] = []
-    private var endObserver: NSObjectProtocol?
-    private var failureObserver: NSObjectProtocol?
-    private var closeWork: DispatchWorkItem?
+    private var notifObservers: [NSObjectProtocol] = []
+    private var audioRampTimer: DispatchSourceTimer?
+
+    private var lastIdleBuffer: CVPixelBuffer?
+    private var lastTalkBuffer: CVPixelBuffer?
+    private var idleIsPremul = true
+    private var talkIsPremul = true
+    private var talkAwaitingFirstFrame = false
+    private var talkStartedAt: CFAbsoluteTime = 0
+    private var pendingSpeakAfterRewind = false
     private var rewinding = false
+    private var sleepFading = false
     private var visible = false
-    private var frame = CGRect.zero
     private var volume: Float = 0
-    private var hoverNx: CGFloat = 0
-    private var hoverNy: CGFloat = 0
-    private var hoverWeight: CGFloat = 0
+    private var appliedAudioVolume: Float = 0
+    private var lastRenderAt: CFAbsoluteTime = 0
+    private var animTime: Float = 0
+    private var idleParked = false
+
+    // Analytical closed-form springs & volumetric VFX channels
+    private var revealAlpha: Float = 0
+    private var revealTarget: Float = 1
+    private var crossfadeT: Float = 0
+    private var focusSweep: Float = 0
+    private var hoverNxSpring = Spring1D.perceptual(duration: 0.24, bounce: 0.0, initial: 0)
+    private var hoverNySpring = Spring1D.perceptual(duration: 0.24, bounce: 0.0, initial: 0)
+    private var hoverWSpring = Spring1D.perceptual(duration: 0.28, bounce: 0.0, initial: 0)
+    private var scaleSpring = Spring1D.perceptual(duration: 0.26, bounce: 0.14, initial: 1.0)
+    private var cuddleSpring = Spring1D.perceptual(duration: 0.34, bounce: 0.0, initial: 0)
+    private var pressSpring = Spring1D.perceptual(duration: 0.14, bounce: 0.0, initial: 0)
     private var directHover = false
     private var pressActive = false
     private var cuddleActive = false
+    private var glitchStrength: Float = 0
+    private var glitchDir: Float = 1
+    private var tapU: Float = 0.5
+    private var tapV: Float = 0.5
+    private var tapProgress: Float = 0
+    private var tapStrength: Float = 0
+    private var flourishProgress: Float = 0
+
     private(set) var available = true
     private(set) var speaking = false
-    var holdingReply: Bool { speaking || rewinding }
-    var isDisplayed: Bool { available && (container?.opacity ?? 0) > 0.001 }
+    var holdingReply: Bool { speaking || rewinding || crossfadeT > 0.02 }
+    var isReady: Bool { available && lastIdleBuffer != nil }
+    var isDisplayed: Bool { available && lastIdleBuffer != nil && revealAlpha > 0.01 }
+    var isSleepFading: Bool { sleepFading }
+    var isSleepFadeDone: Bool { sleepFading && revealAlpha <= 0.01 }
+
+    var isInteractiveResting: Bool {
+        hoverWSpring.target <= 0.005 && !directHover && !cuddleActive && !pressActive
+            && abs(hoverNxSpring.value) < 0.005 && abs(hoverNySpring.value) < 0.005
+    }
+
+    /// High-rate (60-120Hz) only during active cursor tilt, crossfade, reveal, ripple, glitch, or flourish;
+    /// calm 30Hz (exact match to 30fps HEVC video) while quietly idling or speaking.
+    var needsHighRate: Bool {
+        guard available && visible else { return false }
+        if revealAlpha < 0.99 && revealTarget > 0.5 { return true }
+        if sleepFading && revealAlpha > 0.01 { return true }
+        if crossfadeT > 0.005 && crossfadeT < 0.995 { return true }
+        if focusSweep > 0.005 || glitchStrength > 0.01 || tapProgress > 0.005 || flourishProgress > 0.005 { return true }
+        if directHover || pressActive || cuddleActive { return true }
+        return !hoverNxSpring.isSettled || !hoverNySpring.isSettled || !hoverWSpring.isSettled
+            || !scaleSpring.isSettled || !cuddleSpring.isSettled || !pressSpring.isSettled
+    }
 
     init(_ files: (idle: URL, talk: URL), on canvas: PetCanvasView) {
         self.files = files
@@ -52,348 +108,261 @@ final class PetPortraitPlayback {
         return asset
     }
 
+    private static func makeVideoOutput() -> AVPlayerItemVideoOutput {
+        AVPlayerItemVideoOutput(pixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
+            kCVPixelBufferMetalCompatibilityKey as String: true,
+        ])
+    }
+
     func update(rect: CGRect, state: DesktopPetState, visible: Bool) {
+        _ = rect
         guard available else { return }
-        let next = rect.insetBy(dx: rect.width / 64, dy: rect.height / 64)
-        if frame != next {
-            frame = next
-            resize()
-        }
         let gain = Float(state.zenMode || state.mirrored ? 0 : state.clipVolume)
-        if volume != gain {
+        if abs(volume - gain) > 0.001 {
             volume = gain
-            setVolume()
+            if speaking && !talkAwaitingFirstFrame && !rewinding {
+                rampTalkAudio(to: gain, durationMs: 35)
+            } else if gain == 0 {
+                cancelAudioRamp()
+                appliedAudioVolume = 0
+                talkPlayer?.volume = 0
+                talkPlayer?.isMuted = true
+            }
         }
-        guard self.visible != visible else { return }
-        self.visible = visible
-        if !visible {
-            resetInteractiveTransform(animated: false)
-            returnToIdle()
-            idle?.player?.pause()
-        } else if let idle {
-            idle.player?.play()
-        } else if loading == nil {
-            let files = self.files
-            loading = Task { @MainActor [weak self] in
-                do {
-                    let idle = try await Self.load(files.idle)
-                    let talk = try await Self.load(files.talk)
-                    guard !Task.isCancelled else { return }
-                    self?.install(idle: idle, talk: talk)
-                } catch {
-                    if !Task.isCancelled { self?.failed() }
+
+        if visible && sleepFading {
+            sleepFading = false
+            revealTarget = 1.0
+        }
+
+        if self.visible != visible {
+            self.visible = visible
+            if !visible {
+                resetInteractiveTransform(animated: false)
+                returnToIdle(immediate: true)
+                idlePlayer?.pause()
+            } else if let idlePlayer {
+                if !speaking && !sleepFading { idlePlayer.play() }
+                canvas?.controller?.reconcileTimers()
+            } else if loading == nil {
+                let files = self.files
+                loading = Task { @MainActor [weak self] in
+                    do {
+                        let idle = try await Self.load(files.idle)
+                        let talk = try await Self.load(files.talk)
+                        guard !Task.isCancelled else { return }
+                        self?.install(idle: idle, talk: talk)
+                    } catch {
+                        if !Task.isCancelled { self?.failed() }
+                    }
                 }
             }
+        } else if visible, !speaking, !sleepFading, let idlePlayer, idlePlayer.timeControlStatus == .paused {
+            // Recover automatically if macOS Space-switch or AVFoundation silently paused playback.
+            idleParked = false
+            idlePlayer.play()
+            canvas?.controller?.reconcileTimers()
+        }
+    }
+
+    func beginSleepFade() {
+        guard available else { return }
+        sleepFading = true
+        revealTarget = 0.0
+        resetInteractiveTransform(animated: false)
+        returnToIdle(immediate: false)
+        canvas?.controller?.reconcileTimers()
+    }
+
+    private func attachIdleOutput(to item: AVPlayerItem?) {
+        idleItemStatusObs = nil
+        guard let item else { idleOutput = nil; return }
+        if let existing = item.outputs.compactMap({ $0 as? AVPlayerItemVideoOutput }).first {
+            idleOutput = existing
+        } else {
+            let out = Self.makeVideoOutput()
+            item.add(out)
+            idleOutput = out
+        }
+        idleItemStatusObs = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            if item.status == .failed { DispatchQueue.main.async { self?.failed() } }
         }
     }
 
     private func install(idle idleAsset: AVURLAsset, talk talkAsset: AVURLAsset) {
         loading = nil
-        guard let root = canvas?.layer else { close(); return }
-        let group = CALayer()
-        group.opacity = 0
-        group.zPosition = 1.5
-        container = group
+        guard available, canvas != nil else { close(); return }
+
         let loop = AVQueuePlayer()
-        let single = AVPlayer(playerItem: AVPlayerItem(asset: talkAsset))
-        let resting = AVPlayerLayer(player: loop)
-        let reply = AVPlayerLayer(player: single)
-        for layer in [resting, reply] {
-            layer.isOpaque = false
-            layer.backgroundColor = CGColor.clear
-            layer.videoGravity = .resizeAspect
-            layer.player?.allowsExternalPlayback = false
-            layer.player?.isMuted = true
-            layer.player?.volume = 0
-            group.addSublayer(layer)
-        }
-        reply.opacity = 0
-        idle = resting
-        talk = reply
-        resize()
-        root.addSublayer(group)
+        loop.allowsExternalPlayback = false
+        loop.automaticallyWaitsToMinimizeStalling = false
+        loop.isMuted = true
+        loop.volume = 0
+
+        let talkItem = AVPlayerItem(asset: talkAsset)
+        let tOut = Self.makeVideoOutput()
+        talkItem.add(tOut)
+        let single = AVPlayer(playerItem: talkItem)
+        single.allowsExternalPlayback = false
+        single.automaticallyWaitsToMinimizeStalling = false
+        single.isMuted = true
+        single.volume = 0
+
+        idlePlayer = loop
+        talkPlayer = single
+        talkOutput = tOut
         looper = AVPlayerLooper(player: loop, templateItem: AVPlayerItem(asset: idleAsset))
-        setVolume()
-        for layer in [resting, reply] {
-            observations.append(layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
-                if layer.isReadyForDisplay { DispatchQueue.main.async { self?.showReadyLayer() } }
+
+        observations.append(loop.observe(\.currentItem, options: [.initial, .new]) { [weak self] player, _ in
+            let item = player.currentItem
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.available, self.idlePlayer === player else { return }
+                self.attachIdleOutput(to: item)
+            }
+        })
+        observations.append(talkItem.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            if item.status == .failed { DispatchQueue.main.async { self?.failed() } }
+        })
+        if let looper {
+            observations.append(looper.observe(\.status, options: [.initial, .new]) { [weak self] lp, _ in
+                if lp.status == .failed { DispatchQueue.main.async { self?.failed() } }
             })
-            if let item = layer.player?.currentItem {
-                observations.append(item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
-                    if item.status == .failed { DispatchQueue.main.async { self?.failed() } }
-                })
+        }
+
+        let nc = NotificationCenter.default
+        notifObservers.append(nc.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: talkItem, queue: .main) { [weak self] _ in
+            self?.returnToIdle(immediate: false)
+        })
+        notifObservers.append(nc.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: talkItem, queue: .main) { [weak self] _ in
+            self?.failed()
+        })
+        notifObservers.append(nc.addObserver(forName: .AVPlayerItemPlaybackStalled, object: nil, queue: .main) { [weak self] note in
+            guard let self, self.available, self.visible, !self.sleepFading else { return }
+            guard let stalledItem = note.object as? AVPlayerItem else { return }
+            if stalledItem === self.idlePlayer?.currentItem, !self.speaking {
+                self.idlePlayer?.play()
+            } else if stalledItem === self.talkPlayer?.currentItem, self.speaking, !self.rewinding {
+                self.talkPlayer?.play()
+            }
+        })
+
+        if visible && !sleepFading {
+            loop.play()
+        }
+        canvas?.controller?.renderCurrentFrame()
+        canvas?.controller?.reconcileTimers()
+    }
+
+    private func cancelAudioRamp() {
+        audioRampTimer?.cancel()
+        audioRampTimer = nil
+    }
+
+    private func rampTalkAudio(to target: Float, durationMs: Int, onDone: (() -> Void)? = nil) {
+        cancelAudioRamp()
+        guard let talkPlayer else { onDone?(); return }
+        let clamped = max(0, min(1, target))
+        if durationMs <= 4 || abs(clamped - appliedAudioVolume) < 0.005 {
+            appliedAudioVolume = clamped
+            talkPlayer.volume = clamped
+            talkPlayer.isMuted = clamped <= 0.001
+            onDone?()
+            return
+        }
+        if clamped > 0.001 { talkPlayer.isMuted = false }
+        let start = appliedAudioVolume
+        let steps = max(3, min(10, durationMs / 6))
+        let stepNs = max(4_000_000, (durationMs * 1_000_000) / steps)
+        var tick = 0
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now(), repeating: .nanoseconds(stepNs))
+        t.setEventHandler { [weak self, weak talkPlayer] in
+            guard let self, let talkPlayer else { t.cancel(); onDone?(); return }
+            tick += 1
+            let frac = min(1.0, Float(tick) / Float(steps))
+            let val = start + (clamped - start) * frac
+            self.appliedAudioVolume = val
+            talkPlayer.volume = val
+            if tick >= steps {
+                talkPlayer.isMuted = clamped <= 0.001
+                self.cancelAudioRamp()
+                onDone?()
             }
         }
-        if let looper {
-            observations.append(looper.observe(\.status, options: [.initial, .new]) { [weak self] loop, _ in
-                if loop.status == .failed { DispatchQueue.main.async { self?.failed() } }
-            })
-        }
-        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
-                                                            object: single.currentItem, queue: .main) { [weak self] _ in
-            self?.returnToIdle()
-        }
-        failureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime,
-                                                                object: single.currentItem, queue: .main) { [weak self] _ in
-            self?.failed()
-        }
-        if visible { loop.play() }
+        audioRampTimer = t
+        t.resume()
     }
 
-    private func setVolume() {
-        talk?.player?.volume = volume
-        talk?.player?.isMuted = volume == 0
-    }
-
-    private func resize() {
-        guard let container else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        container.bounds = CGRect(origin: .zero, size: frame.size)
-        container.position = CGPoint(x: frame.midX, y: frame.midY)
-        idle?.frame = container.bounds
-        talk?.frame = container.bounds
-        CATransaction.commit()
+    private func startTalkPlayback() {
+        guard available, visible, let talkPlayer else { return }
+        talkAwaitingFirstFrame = true
+        talkStartedAt = CFAbsoluteTimeGetCurrent()
+        focusSweep = 0.001
+        cancelAudioRamp()
+        appliedAudioVolume = 0
+        talkPlayer.isMuted = true
+        talkPlayer.volume = 0
+        talkPlayer.play()
+        canvas?.controller?.reconcileTimers()
     }
 
     func speak() -> Bool {
-        guard available, visible else { return false }
+        guard available, visible, !sleepFading else { return false }
         if speaking { return true }
         speaking = true
-        showReadyLayer()
+        if rewinding {
+            pendingSpeakAfterRewind = true
+            return true
+        }
+        startTalkPlayback()
         return true
     }
 
-    func shiftFrame(by delta: CGPoint) {
-        guard delta != .zero, let container else { return }
-        frame.origin.x += delta.x
-        frame.origin.y += delta.y
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        container.position = CGPoint(x: frame.midX, y: frame.midY)
-        CATransaction.commit()
-    }
-
-    // MARK: - Interactive Cinema 2.5D Parallax, Tactile Press/Cuddle & BR2049 Phase Glitch
-
-    private func computeInteractiveTransform() -> CATransform3D {
-        guard available, visible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            return CATransform3DIdentity
-        }
-        let w = max(0, min(1, hoverWeight))
-        let active = w > 0.005 || directHover || cuddleActive || pressActive
-        guard active else { return CATransform3DIdentity }
-        let nx = max(-1, min(1, hoverNx))
-        let ny = max(-1, min(1, hoverNy))
-        var t = CATransform3DIdentity
-        t.m34 = -1.0 / 640.0
-        let yaw = nx * 0.112 * w
-        let pitch = -ny * 0.070 * w + (cuddleActive ? 0.032 : 0)
-        let tx = nx * 2.6 * w
-        let ty = -ny * 1.6 * w + (cuddleActive ? 1.8 : 0)
-        let scale: CGFloat = 1.0 + (directHover ? 0.024 : 0.010 * w) + (cuddleActive ? 0.030 : 0) - (pressActive ? 0.014 : 0)
-        t = CATransform3DTranslate(t, tx, ty, 0)
-        t = CATransform3DRotate(t, yaw, 0, 1, 0)
-        t = CATransform3DRotate(t, pitch, 1, 0, 0)
-        t = CATransform3DScale(t, scale, scale, 1)
-        return t
-    }
-
-    private func applyInteractiveTransform(spring: Bool, duration: CFTimeInterval = 0.14) {
-        guard let container else { return }
-        let target = computeInteractiveTransform()
-        let current = container.presentation()?.transform ?? container.transform
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        container.removeAnimation(forKey: "holoTransform")
-        container.transform = target
-        CATransaction.commit()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        if spring {
-            let anim = CASpringAnimation(keyPath: "transform")
-            anim.fromValue = NSValue(caTransform3D: current)
-            anim.toValue = NSValue(caTransform3D: target)
-            anim.mass = 1.0
-            anim.stiffness = 190
-            anim.damping = 21
-            anim.duration = min(0.42, anim.settlingDuration)
-            container.add(anim, forKey: "holoTransform")
-        } else if duration > 0.01 {
-            let anim = CABasicAnimation(keyPath: "transform")
-            anim.fromValue = NSValue(caTransform3D: current)
-            anim.toValue = NSValue(caTransform3D: target)
-            anim.duration = duration
-            anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            container.add(anim, forKey: "holoTransform")
-        }
-    }
-
-    func resetInteractiveTransform(animated: Bool) {
-        let hadState = hoverWeight > 0.005 || directHover || cuddleActive || pressActive
-        hoverNx = 0; hoverNy = 0; hoverWeight = 0; directHover = false; cuddleActive = false; pressActive = false
-        guard let container else { return }
-        guard hadState || !CATransform3DEqualToTransform(container.transform, CATransform3DIdentity) else { return }
-        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            applyInteractiveTransform(spring: true)
-        } else {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            container.removeAnimation(forKey: "holoTransform")
-            container.removeAnimation(forKey: "holoSubPulse")
-            container.removeAnimation(forKey: "holoFlicker")
-            container.transform = CATransform3DIdentity
-            container.sublayerTransform = CATransform3DIdentity
-            CATransaction.commit()
-        }
-    }
-
-    func setHover(nx: Double, ny: Double, weight: Double, directHover: Bool) {
-        guard available, visible else { return }
-        let clampedW = CGFloat(weight.isFinite ? max(0, min(1, weight)) : 0)
-        let clampedX = CGFloat(nx.isFinite ? max(-1, min(1, nx)) : 0)
-        let clampedY = CGFloat(ny.isFinite ? max(-1, min(1, ny)) : 0)
-        if clampedW <= 0.005 && !directHover && !cuddleActive && !pressActive {
-            resetInteractiveTransform(animated: true)
-            return
-        }
-        let changed = abs(clampedX - hoverNx) > 0.008 || abs(clampedY - hoverNy) > 0.008
-            || abs(clampedW - hoverWeight) > 0.008 || directHover != self.directHover
-        guard changed else { return }
-        let hoveredChanged = directHover != self.directHover
-        hoverNx = clampedX; hoverNy = clampedY; hoverWeight = clampedW; self.directHover = directHover
-        applyInteractiveTransform(spring: hoveredChanged, duration: 0.08)
-    }
-
-    func setPress(_ active: Bool) {
-        guard pressActive != active else { return }
-        pressActive = active
-        applyInteractiveTransform(spring: !active, duration: 0.06)
-    }
-
-    func setCuddle(_ active: Bool) {
-        guard cuddleActive != active else { return }
-        cuddleActive = active
-        applyInteractiveTransform(spring: true)
-    }
-
-    func pulseTap(u: Double, v: Double, fingertip: Bool) {
-        guard available, visible, let container, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let dx: CGFloat = CGFloat(max(-1, min(1, (u - 0.5) * 2.0))) * (fingertip ? 3.2 : 1.8)
-        let dy: CGFloat = CGFloat(max(-1, min(1, (0.5 - v) * 2.0))) * (fingertip ? 2.4 : 1.4)
-        let peakScale: CGFloat = fingertip ? 1.044 : 1.028
-        var peak = CATransform3DIdentity
-        peak.m34 = -1.0 / 640.0
-        peak = CATransform3DTranslate(peak, dx, dy, 0)
-        peak = CATransform3DScale(peak, peakScale, peakScale, 1)
-        let settle = CATransform3DMakeScale(0.993, 0.993, 1)
-        let anim = CAKeyframeAnimation(keyPath: "sublayerTransform")
-        anim.values = [
-            NSValue(caTransform3D: CATransform3DIdentity),
-            NSValue(caTransform3D: peak),
-            NSValue(caTransform3D: settle),
-            NSValue(caTransform3D: CATransform3DIdentity),
-        ]
-        anim.keyTimes = [0, 0.34, 0.72, 1.0]
-        anim.duration = fingertip ? 0.30 : 0.24
-        anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        container.removeAnimation(forKey: "holoSubPulse")
-        container.add(anim, forKey: "holoSubPulse")
-    }
-
-    func triggerPhaseGlitch(up: Bool, strength: CGFloat = 1.0) {
-        guard available, visible, let container, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let s = max(0.5, min(1.5, strength))
-        let dir: CGFloat = up ? 1.0 : -1.0
-        let t1 = CATransform3DMakeTranslation(dir * 5.2 * s, 0.8 * s, 0)
-        let t2 = CATransform3DMakeTranslation(-dir * 3.6 * s, -0.6 * s, 0)
-        let t3 = CATransform3DMakeTranslation(dir * 1.8 * s, 0.3 * s, 0)
-        let shift = CAKeyframeAnimation(keyPath: "sublayerTransform")
-        shift.values = [
-            NSValue(caTransform3D: CATransform3DIdentity),
-            NSValue(caTransform3D: t1),
-            NSValue(caTransform3D: t2),
-            NSValue(caTransform3D: t3),
-            NSValue(caTransform3D: CATransform3DIdentity),
-        ]
-        shift.keyTimes = [0, 0.22, 0.48, 0.76, 1.0]
-        shift.duration = 0.17
-        container.removeAnimation(forKey: "holoSubPulse")
-        container.add(shift, forKey: "holoSubPulse")
-
-        let flicker = CAKeyframeAnimation(keyPath: "opacity")
-        flicker.values = [Float(1.0), Float(0.72), Float(0.96), Float(0.79), Float(1.0)]
-        flicker.keyTimes = [0, 0.20, 0.46, 0.74, 1.0]
-        flicker.duration = 0.17
-        container.removeAnimation(forKey: "holoFlicker")
-        container.add(flicker, forKey: "holoFlicker")
-    }
-
-    func triggerFlourish() {
-        guard available, visible, let container, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        func tilt(_ yaw: CGFloat, _ y: CGFloat, _ sc: CGFloat) -> NSValue {
-            var t = CATransform3DIdentity
-            t.m34 = -1.0 / 620.0
-            t = CATransform3DTranslate(t, 0, y, 0)
-            t = CATransform3DRotate(t, yaw, 0, 1, 0)
-            t = CATransform3DScale(t, sc, sc, 1)
-            return NSValue(caTransform3D: t)
-        }
-        let wave = CAKeyframeAnimation(keyPath: "sublayerTransform")
-        wave.values = [
-            NSValue(caTransform3D: CATransform3DIdentity),
-            tilt(0.095, 3.8, 1.036),
-            tilt(-0.080, 2.2, 1.024),
-            tilt(0.032, 0.8, 1.008),
-            NSValue(caTransform3D: CATransform3DIdentity),
-        ]
-        wave.keyTimes = [0, 0.28, 0.58, 0.82, 1.0]
-        wave.duration = 0.46
-        wave.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        container.removeAnimation(forKey: "holoSubPulse")
-        container.add(wave, forKey: "holoSubPulse")
-    }
-
-    private func showReadyLayer() {
-        guard available, visible, let container, let idle, let talk, idle.isReadyForDisplay else { return }
-        if container.opacity == 0 { canvas?.setProjection(container, visible: true, animated: true) }
-        // Don't start the soundtrack during an initial asynchronous decode.
-        let readyToSpeak = speaking && !rewinding
-        if readyToSpeak && talk.player?.timeControlStatus == .paused { talk.player?.play() }
-        let talking = readyToSpeak && talk.isReadyForDisplay
-        guard talking != (talk.opacity == 1) else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        PetCanvasView.fadeProjection(idle, visible: !talking, animated: true)
-        PetCanvasView.fadeProjection(talk, visible: talking, animated: true)
-        CATransaction.commit()
-        if talking {
-            // Park the idle take on its matching contact while hidden.
-            DispatchQueue.main.asyncAfter(deadline: .now() + PetCanvasView.projectionFade) { [weak self] in
-                guard let self, self.available, self.speaking, !self.rewinding else { return }
-                self.idle?.player?.pause()
-                self.idle?.player?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-            }
-        }
-    }
-
-    func returnToIdle() {
+    func returnToIdle(immediate: Bool = false) {
+        pendingSpeakAfterRewind = false
         guard speaking else { return }
         speaking = false
-        guard !rewinding, let player = talk?.player else { return }
+        talkAwaitingFirstFrame = false
+        if available && visible && !sleepFading {
+            idleParked = false
+            idlePlayer?.play()
+        }
+        if immediate {
+            cancelAudioRamp()
+            appliedAudioVolume = 0
+            talkPlayer?.volume = 0
+            talkPlayer?.isMuted = true
+            talkPlayer?.pause()
+            crossfadeT = 0
+            rewindTalkItem()
+            return
+        }
+        focusSweep = 0.001
+        rampTalkAudio(to: 0, durationMs: 35) { [weak self] in
+            guard let self, self.available, !self.speaking else { return }
+            self.talkPlayer?.pause()
+            self.rewindTalkItem()
+        }
+        canvas?.controller?.reconcileTimers()
+    }
+
+    private func rewindTalkItem() {
+        guard !rewinding, talkPlayer != nil else { return }
         rewinding = true
-        player.pause()
-        if available && visible { idle?.player?.play() }
-        showReadyLayer()
-        // Keep the last speaking frame through the fade, then prime replay.
-        DispatchQueue.main.asyncAfter(deadline: .now() + PetCanvasView.projectionFade) { [weak self] in
-            guard let self, self.available else { return }
-            self.talk?.player?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+        let delay: Double = visible ? 0.24 : 0.01
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.available, let player = self.talkPlayer else { return }
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                 DispatchQueue.main.async {
                     guard let self, self.available else { return }
                     self.rewinding = false
-                    self.showReadyLayer()
-                    // The display clock may be completely stopped. A deferred
-                    // outfit change resumes only after the last word and fade.
+                    if self.pendingSpeakAfterRewind && self.visible && !self.sleepFading {
+                        self.pendingSpeakAfterRewind = false
+                        self.speaking = true
+                        self.startTalkPlayback()
+                        return
+                    }
                     if let owner = self.canvas?.controller, owner.presentation.autoPortrait.showing {
                         owner.renderCurrentFrame()
                         owner.reconcileTimers()
@@ -403,10 +372,248 @@ final class PetPortraitPlayback {
         }
     }
 
+    private func pollVideoBuffers(now: CFAbsoluteTime) {
+        if let out = idleOutput, let player = idlePlayer {
+            let t = out.itemTime(forHostTime: now)
+            if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t),
+               let pb = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) {
+                lastIdleBuffer = pb
+                idleIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
+            } else if lastIdleBuffer == nil {
+                let ct = player.currentTime()
+                if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct),
+                   let pb = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil) {
+                    lastIdleBuffer = pb
+                    idleIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
+                }
+            }
+        }
+        if let out = talkOutput, let player = talkPlayer {
+            let t = out.itemTime(forHostTime: now)
+            var gotTalkFrame = false
+            if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t),
+               let pb = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) {
+                lastTalkBuffer = pb
+                talkIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
+                gotTalkFrame = true
+            } else if lastTalkBuffer == nil && (speaking || crossfadeT > 0.01) {
+                let ct = player.currentTime()
+                if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct),
+                   let pb = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil) {
+                    lastTalkBuffer = pb
+                    talkIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
+                    gotTalkFrame = true
+                }
+            }
+            if speaking && talkAwaitingFirstFrame && !rewinding {
+                let waited = now - talkStartedAt
+                if gotTalkFrame || (lastTalkBuffer != nil && waited >= 0.04) || waited >= 0.14 {
+                    talkAwaitingFirstFrame = false
+                    if volume > 0.001 {
+                        rampTalkAudio(to: volume, durationMs: 35)
+                    }
+                }
+            }
+        }
+    }
+
+    func sampleFrame(at now: CFAbsoluteTime, isDark: Bool, mood: String, speechAmp: Float) -> PetHologramFrame? {
+        guard available else { return nil }
+        let dt: Float = lastRenderAt > 0 ? Float(max(0.001, min(0.05, now - lastRenderAt))) : 0.016
+        lastRenderAt = now
+        animTime += dt
+
+        pollVideoBuffers(now: now)
+        guard let idleBuf = lastIdleBuffer else { return nil }
+
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // Smooth appear / sleep dissolve
+        let revealRate: Float = sleepFading ? (1.0 / 0.38) : (1.0 / 0.28)
+        if reduced {
+            revealAlpha = revealTarget
+        } else if revealAlpha < revealTarget {
+            revealAlpha = min(revealTarget, revealAlpha + dt * revealRate)
+        } else if revealAlpha > revealTarget {
+            revealAlpha = max(revealTarget, revealAlpha - dt * revealRate)
+        }
+
+        // Smooth premultiplied GPU crossfade idle <-> talk (0.22s)
+        let talkReady = speaking && !rewinding && !talkAwaitingFirstFrame && lastTalkBuffer != nil
+        let targetCross: Float = talkReady ? 1.0 : 0.0
+        let crossRate: Float = 1.0 / 0.22
+        if crossfadeT < targetCross {
+            crossfadeT = min(targetCross, crossfadeT + dt * crossRate)
+        } else if crossfadeT > targetCross {
+            crossfadeT = max(targetCross, crossfadeT - dt * crossRate)
+        }
+        if crossfadeT >= 0.995 && speaking && !idleParked {
+            idleParked = true
+            idlePlayer?.pause()
+            idlePlayer?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+        } else if crossfadeT < 0.995 && idleParked && visible && !sleepFading {
+            idleParked = false
+            idlePlayer?.play()
+        }
+
+        // Optical refocus sweep (180ms), glitch decay, tap ripple & flourish
+        if focusSweep > 0 {
+            focusSweep += dt / 0.22
+            if focusSweep >= 1.0 { focusSweep = 0 }
+        }
+        if glitchStrength > 0 {
+            glitchStrength *= exp(-dt * 9.5)
+            if glitchStrength < 0.006 { glitchStrength = 0 }
+        }
+        if tapProgress > 0 {
+            tapProgress += dt / 0.42
+            if tapProgress >= 1.0 { tapProgress = 0; tapStrength = 0 }
+        }
+        if flourishProgress > 0 {
+            flourishProgress += dt / 0.52
+            if flourishProgress >= 1.0 { flourishProgress = 0 }
+        }
+
+        // Step analytical springs (strictly finite)
+        hoverNxSpring.step(dt: dt)
+        hoverNySpring.step(dt: dt)
+        hoverWSpring.step(dt: dt)
+        scaleSpring.step(dt: dt)
+        cuddleSpring.step(dt: dt)
+        pressSpring.step(dt: dt)
+
+        let w = reduced ? Float(0) : max(0, min(1, hoverWSpring.value))
+        let nx = reduced ? Float(0) : max(-1, min(1, hoverNxSpring.value))
+        let ny = reduced ? Float(0) : max(-1, min(1, hoverNySpring.value))
+        let cuddle = reduced ? Float(0) : max(0, min(1, cuddleSpring.value))
+        let press = reduced ? Float(0) : max(0, min(1, pressSpring.value))
+        let flourishYaw: Float = flourishProgress > 0 ? (sin(flourishProgress * .pi * 2.0) * sin(flourishProgress * .pi) * 0.14) : 0
+        let flourishLift: Float = flourishProgress > 0 ? (-sin(flourishProgress * .pi) * 0.022) : 0
+        let flourishScale: Float = flourishProgress > 0 ? (sin(flourishProgress * .pi) * 0.032) : 0
+
+        let yawRad = nx * 0.145 * w + flourishYaw
+        let pitchRad = -ny * 0.088 * w + cuddle * 0.035
+        let dxNorm = nx * 0.016 * w
+        let dyNorm = -ny * 0.010 * w - cuddle * 0.012 + flourishLift
+        let effScale = (reduced ? Float(1.0) : scaleSpring.value) + flourishScale + cuddle * 0.024 - press * 0.018
+        let moodCode: Float = {
+            switch mood {
+            case "working", "reading": return 1.0
+            case "waiting":            return 2.0
+            case "error":              return 3.0
+            case "happy":              return 4.0
+            default:                   return 0.0
+            }
+        }()
+
+        return PetHologramFrame(
+            idleBuffer: idleBuf,
+            talkBuffer: lastTalkBuffer,
+            isPremulIdle: idleIsPremul,
+            isPremulTalk: talkIsPremul,
+            crossfadeT: crossfadeT,
+            focusSweep: focusSweep,
+            revealAlpha: revealAlpha,
+            sleepDim: mood == "sleep" ? 0.88 : 1.0,
+            yawRad: yawRad.isFinite ? yawRad : 0,
+            pitchRad: pitchRad.isFinite ? pitchRad : 0,
+            dxNorm: dxNorm.isFinite ? dxNorm : 0,
+            dyNorm: dyNorm.isFinite ? dyNorm : 0,
+            scale: effScale.isFinite ? max(0.85, min(1.15, effScale)) : 1.0,
+            pressDip: press * 0.012,
+            glitchStrength: glitchStrength,
+            glitchDir: glitchDir,
+            tapU: tapU,
+            tapV: tapV,
+            tapProgress: tapProgress,
+            tapStrength: tapStrength,
+            cuddleWarmth: cuddle,
+            hoverWeight: w,
+            speechAmp: max(0, min(1, speechAmp)),
+            timeSec: animTime,
+            moodCode: moodCode,
+            isDark: isDark
+        )
+    }
+
+    // MARK: - Interactive Cinema 2.5D Parallax, Tactile Press/Cuddle, Ripple & BR2049 Phase Glitch
+
+    func resetInteractiveTransform(animated: Bool) {
+        directHover = false
+        cuddleActive = false
+        pressActive = false
+        hoverNxSpring.target = 0
+        hoverNySpring.target = 0
+        hoverWSpring.target = 0
+        scaleSpring.target = 1.0
+        cuddleSpring.target = 0
+        pressSpring.target = 0
+        if !animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            hoverNxSpring.snap(to: 0)
+            hoverNySpring.snap(to: 0)
+            hoverWSpring.snap(to: 0)
+            scaleSpring.snap(to: 1.0)
+            cuddleSpring.snap(to: 0)
+            pressSpring.snap(to: 0)
+        }
+    }
+
+    func setHover(nx: Double, ny: Double, weight: Double, directHover: Bool) {
+        guard available, visible else { return }
+        let cw = Float(weight.isFinite ? max(0, min(1, weight)) : 0)
+        let cx = Float(nx.isFinite ? max(-1, min(1, nx)) : 0)
+        let cy = Float(ny.isFinite ? max(-1, min(1, ny)) : 0)
+        if cw <= 0.005 && !directHover && !cuddleActive && !pressActive {
+            resetInteractiveTransform(animated: true)
+            return
+        }
+        self.directHover = directHover
+        hoverNxSpring.target = cx
+        hoverNySpring.target = cy
+        hoverWSpring.target = cw
+        scaleSpring.target = 1.0 + (directHover ? 0.022 : 0.008 * cw)
+    }
+
+    func setPress(_ active: Bool) {
+        guard pressActive != active else { return }
+        pressActive = active
+        pressSpring.target = active ? 1.0 : 0.0
+    }
+
+    func setCuddle(_ active: Bool) {
+        guard cuddleActive != active else { return }
+        cuddleActive = active
+        cuddleSpring.target = active ? 1.0 : 0.0
+    }
+
+    func pulseTap(u: Double, v: Double, fingertip: Bool) {
+        guard available, visible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        tapU = Float(max(0.05, min(0.95, u.isFinite ? u : 0.5)))
+        tapV = Float(max(0.05, min(0.95, v.isFinite ? v : 0.5)))
+        tapProgress = 0.001
+        tapStrength = fingertip ? 1.20 : 0.80
+        scaleSpring.impulse(fingertip ? 0.42 : 0.24)
+        canvas?.controller?.reconcileTimers()
+    }
+
+    func triggerPhaseGlitch(up: Bool, strength: CGFloat = 1.0) {
+        guard available, visible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        glitchStrength = max(glitchStrength, Float(max(0.55, min(1.45, strength))))
+        glitchDir = up ? 1.0 : -1.0
+        canvas?.controller?.reconcileTimers()
+    }
+
+    func triggerFlourish() {
+        guard available, visible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        flourishProgress = 0.001
+        focusSweep = 0.001
+        glitchStrength = max(glitchStrength, 0.42)
+        glitchDir = 1.0
+        canvas?.controller?.reconcileTimers()
+    }
+
     private func failed() {
         guard available else { return }
         close()
-        // A file may have been replaced since the initial metadata check.
         if let owner = canvas?.controller, owner.presentation.autoPortrait.showing {
             owner.renderCurrentFrame()
             owner.reconcileTimers()
@@ -414,52 +621,33 @@ final class PetPortraitPlayback {
     }
 
     func close(animated: Bool = false) {
-        closeWork?.cancel()
-        closeWork = nil
+        _ = animated
+        cancelAudioRamp()
         resetInteractiveTransform(animated: false)
         available = false
         visible = false
         speaking = false
+        pendingSpeakAfterRewind = false
+        rewinding = false
+        sleepFading = false
+        talkAwaitingFirstFrame = false
         loading?.cancel()
         loading = nil
+        idleItemStatusObs = nil
         observations.removeAll()
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = nil
-        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
-        failureObserver = nil
+        for obs in notifObservers { NotificationCenter.default.removeObserver(obs) }
+        notifObservers.removeAll()
         looper?.disableLooping()
         looper = nil
-        let idleLayer = idle, talkLayer = talk, group = container
-        idleLayer?.player?.pause()
-        talkLayer?.player?.pause()
-        rewinding = false
-        let teardown = {
-            (idleLayer?.player as? AVQueuePlayer)?.removeAllItems()
-            talkLayer?.player?.replaceCurrentItem(with: nil)
-            idleLayer?.player = nil
-            talkLayer?.player = nil
-            group?.removeFromSuperlayer()
-        }
-        if let group {
-            canvas?.setProjection(group, visible: false, animated: animated)
-            if animated {
-                // Retain the paused frame until it has dissolved into the
-                // ordinary portrait, but allow immediate teardown if interrupted.
-                let work = DispatchWorkItem { [weak self] in
-                    self?.closeWork = nil
-                    teardown()
-                    self?.idle = nil
-                    self?.talk = nil
-                    self?.container = nil
-                }
-                closeWork = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + PetCanvasView.projectionFade, execute: work)
-                return
-            }
-            teardown()
-        }
-        idle = nil
-        talk = nil
-        container = nil
+        idlePlayer?.pause()
+        idlePlayer?.removeAllItems()
+        idlePlayer = nil
+        talkPlayer?.pause()
+        talkPlayer?.replaceCurrentItem(with: nil)
+        talkPlayer = nil
+        idleOutput = nil
+        talkOutput = nil
+        lastIdleBuffer = nil
+        lastTalkBuffer = nil
     }
 }

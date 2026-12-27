@@ -222,6 +222,20 @@ export interface CompileThemeOptions {
   fontFamily?: string;
   /** Optional monospace font stack override. */
   monoFontFamily?: string;
+  /** Optional cursive/italic font stack override for comments & keywords (Ghostty/Neovim style). */
+  italicFontFamily?: string;
+  /** Optional code block font size in pixels (10..24). */
+  codeFontSizePx?: number;
+  /** Enable programming ligatures (`calt`/`liga`). Defaults to true. */
+  ligatures?: boolean;
+  /** OpenType feature tag list (e.g. `calt, liga, ss01`). */
+  fontFeatures?: string;
+  /** Render syntax comments & docstrings in cursive italic font. */
+  italicComments?: boolean;
+  /** Render syntax keywords in cursive italic font (Neovim ChadRC style). */
+  italicKeywords?: boolean;
+  /** Optical stroke thickening for macOS Retina monospace clarity (Ghostty `font-thicken`). */
+  fontThicken?: boolean;
   /** Optional base font size in pixels (11..20). */
   fontSizePx?: number;
   /** Optional font weight multiplier override (0.85..1.25). */

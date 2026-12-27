@@ -75,6 +75,27 @@ export {
   hashCss
 } from './css-compiler.js';
 export type { AppliedThemeHandle, ThemeMountOptions } from './css-compiler.js';
+export {
+  applyTypographyToDocument,
+  clearTypographyFromDocument,
+  syncStandaloneTypography,
+} from './dom-applier.js';
+export type { AppliedTypographyHandle } from './dom-applier.js';
+
+export {
+  DEFAULT_ITALIC_FALLBACKS,
+  DEFAULT_MONO_FALLBACKS,
+  TYPOGRAPHY_PRESETS,
+  buildSafeFontStack,
+  compileStandaloneTypographyCss,
+  compileTypographyRules,
+  hasCustomTypography,
+  parseOpenTypeFeatures,
+  resolveTypographyVars,
+  sanitizeFontName,
+  typographyOptionsFromParams,
+} from './typography.js';
+export type { TypographyOptions, TypographyPreset } from './typography.js';
 
 export { detectNativeHostIsDark, parseColorIsDark } from './polarity.js';
 

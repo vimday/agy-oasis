@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TranslatorFn } from '../App.js';
-import { buildAuthedUrl } from '../api-client.js';
+import { buildAuthedUrl } from '../sidecar-url.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconSync } from './Icons.js';

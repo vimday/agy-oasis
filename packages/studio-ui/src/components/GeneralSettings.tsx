@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { createStudioI18n, LANGUAGE_LABELS, resolveEffectiveLocale, SUPPORTED_LOCALES } from '@agy-oasis/i18n/studio';
 import type { TranslatorFn } from '../App.js';
-import { CURRENCIES } from '../api-client.js';
+import { CURRENCIES } from '../default-snapshot.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioSnapshot } from '../types.js';
 import { IconDownload, IconUpload } from './Icons.js';

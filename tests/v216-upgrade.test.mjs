@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { loadWorkspaceModule } from './_helpers.mjs';
+
+const themeEngine = await loadWorkspaceModule('theme-engine', 'index');
+const themeNode = await loadWorkspaceModule('theme-engine', 'node');
+const bandPhysicsMod = await loadWorkspaceModule('sensory-engine', 'band-physics');
+const bandQuipsMod = await loadWorkspaceModule('sensory-engine', 'band-quips');
+const protocol = await loadWorkspaceModule('protocol', 'index');
+
+describe('v2.16.0 Vibe Band interactive choreography & token-speed musical groove', () => {
+  it('assigns musical glyphs to musicians and never stamps 0x on the drummer', () => {
+    for (let q = 0; q < 24; q++) {
+      assert.notEqual(bandQuipsMod.bandRoleGlyph('drums', q, false), '0x');
+      assert.notEqual(bandQuipsMod.bandRoleGlyph('guitar', q, false), '0x');
+      assert.notEqual(bandQuipsMod.bandRoleGlyph('bass', q, false), '0x');
+      assert.notEqual(bandQuipsMod.bandRoleGlyph('sax', q, false), '0x');
+    }
+    const keysGlyphs = Array.from({ length: 12 }, (_, q) => bandQuipsMod.bandRoleGlyph('keys', q, false));
+    assert.ok(keysGlyphs.includes('</>') || keysGlyphs.includes('{}') || keysGlyphs.includes('=>'));
+  });
+
+  it('scales tempo tiers & generative Dmaj9 groove chords with live token speed', () => {
+    assert.equal(bandQuipsMod.bandTempoTier(0, false), 0);
+    assert.equal(bandQuipsMod.bandTempoTier(15, true), 1);
+    assert.equal(bandQuipsMod.bandTempoTier(65, true), 2);
+    assert.equal(bandQuipsMod.bandTempoTier(180, true), 3);
+
+    const band = new bandPhysicsMod.BandPhysics();
+    band.setAiWorking(true, 'working');
+    band.setLiveTelemetry(3, 180, true);
+    assert.equal(band.activeCount, 6);
+    assert.equal(band.members[5].enter, 1, 'snap mode prevents stuck half-entered ghosts');
+    let beat = null;
+    for (let i = 0; i < 40 && !beat; i++) {
+      band.step(28);
+      beat = band.consumeBeat();
+    }
+    assert.ok(beat, 'active AI streaming emits generative band groove beats');
+    assert.equal(beat.tier, 3);
+    assert.ok(beat.midi >= 36 && beat.midi <= 96 && beat.intensity > 0);
+  });
+
+  it('supports hover spotlight, role-specific solo clicks, glide sweep, and full reset', () => {
+    const band = new bandPhysicsMod.BandPhysics();
+    const drummerX = band.members[3].x;
+    assert.equal(band.setHover(drummerX), true);
+    assert.equal(band.hoverIdx, 3);
+    const clickRes = band.triggerPointer(drummerX, 1000, false);
+    assert.equal(clickRes.action, 'solo');
+    assert.equal(clickRes.role, 'drums');
+    assert.ok(clickRes.midi >= 36 && typeof clickRes.bonusMidi === 'number', 'clicking drummer fires crisp rim+fill chord');
+    assert.equal(band.interaction.kind, 'wave', 'clicking drummer triggers cascading crowd wave');
+    const glideRes = band.triggerPointer(band.members[0].x, 1040, true);
+    assert.equal(glideRes.action, 'glide');
+    assert.equal(glideRes.role, 'keys');
+    const beatsBeforeReset = band.beats;
+    band.reset();
+    assert.equal(band.hoverIdx, -1);
+    assert.equal(band.energy, 0);
+    assert.equal(band.beats, beatsBeforeReset, 'band beat counter persists across idle rests');
+    assert.equal(band.lastNoteLabel, '');
+  });
+});
+
+describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine', () => {
+  it('refines Atelier Light & Atmospheric Inkslate Dark with WCAG AAA body & calibrated dark muted ink', () => {
+    const preset = themeEngine.getThemePreset('atelier');
+    assert.equal(preset.adaptive, true);
+    const lightTokens = themeEngine.generateThemeTokens(preset.seeds.light);
+    const darkTokens = themeEngine.generateThemeTokens(preset.seeds.dark);
+
+    assert.ok(lightTokens.contrastReport.foregroundOnS1 >= 7.0, `Atelier Light AAA: ${lightTokens.contrastReport.foregroundOnS1}`);
+    assert.ok(darkTokens.contrastReport.foregroundOnS1 >= 7.0, `Atelier Dark AAA: ${darkTokens.contrastReport.foregroundOnS1}`);
+    assert.ok(lightTokens.contrastReport.primaryOnS1 >= 4.5, `Atelier Light accent AA: ${lightTokens.contrastReport.primaryOnS1}`);
+    assert.ok(darkTokens.contrastReport.primaryOnS1 >= 4.5, `Atelier Dark accent AA: ${darkTokens.contrastReport.primaryOnS1}`);
+    assert.ok(darkTokens.contrastReport.mutedOnS1 >= 4.5 && darkTokens.contrastReport.mutedOnS1 <= 7.8,
+      `Atelier Dark muted calibrated: ${darkTokens.contrastReport.mutedOnS1}`);
+    // Cool-dark piano chassis stays inkslate rather than muddy brown
+    const wood = themeEngine.hexToOklch(darkTokens.piano.woodFrame);
+    assert.ok(wood.h > 180 && wood.h < 290, `Dark Atelier woodFrame hue stays cool inkslate (got ${wood.h.toFixed(1)})`);
+  });
+
+  it('sanitizes OpenType features and emits Ghostty/Neovim cursive italic & ligature CSS safely', () => {
+    const clean = themeEngine.parseOpenTypeFeatures('calt, liga, ss01, ;}body{display:none}, zero=1, -dlig', true);
+    assert.ok(clean.featureSettings.includes('"calt" 1'));
+    assert.ok(clean.featureSettings.includes('"ss01" 1'));
+    assert.ok(clean.featureSettings.includes('"zero" 1'));
+    assert.ok(clean.featureSettings.includes('"dlig" 0'));
+    assert.ok(!clean.featureSettings.includes('display'));
+    assert.ok(!clean.featureSettings.includes('{'));
+
+    const off = themeEngine.parseOpenTypeFeatures('calt, liga', false);
+    assert.equal(off.variantLigatures, 'none');
+    assert.ok(off.featureSettings.includes('"calt" 0') && off.featureSettings.includes('"liga" 0'));
+
+    const css = themeEngine.compileStandaloneTypographyCss({
+      monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
+      italicFontFamily: 'Maple Mono NF CN',
+      ligatures: true,
+      fontFeatures: 'calt, liga',
+      italicComments: true,
+      italicKeywords: true,
+      fontThicken: true,
+    });
+    assert.ok(css.includes('html[data-oasis-typography="1"]'));
+    assert.ok(css.includes("'FiraCode Nerd Font Mono', 'Maple Mono NF CN'"));
+    assert.ok(css.includes('--oasis-font-italic:\'Maple Mono NF CN\''));
+    assert.ok(css.includes('.hljs-comment'));
+    assert.ok(css.includes('.hljs-keyword'));
+    assert.ok(css.includes(':not(.codicon)'));
+    assert.ok(css.includes('subpixel-antialiased'));
+  });
+
+  it('discovers Ghostty + Neovim typography and installed coding fonts purely via read-only fs', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-fonts-'));
+    try {
+      const ghosttyDir = path.join(tmp, '.config', 'ghostty');
+      const nvimDir = path.join(tmp, '.config', 'nvim', 'lua');
+      const fontDir = path.join(tmp, 'Fonts');
+      fs.mkdirSync(ghosttyDir, { recursive: true });
+      fs.mkdirSync(nvimDir, { recursive: true });
+      fs.mkdirSync(fontDir, { recursive: true });
+      fs.writeFileSync(path.join(ghosttyDir, 'config'), [
+        '# user config',
+        'font-family = FiraCode Nerd Font Mono',
+        'font-family-italic = Maple Mono NF CN',
+        'font-family = Maple Mono NF CN',
+        'font-size = 19',
+        'font-thicken = true',
+        'font-feature = calt',
+        'font-feature = liga',
+      ].join('\n'));
+      fs.writeFileSync(path.join(nvimDir, 'chadrc.lua'), `
+        hl_override = {
+          Comment = { italic = true },
+          ["@keyword"] = { italic = true },
+        }
+      `);
+      fs.writeFileSync(path.join(fontDir, 'FiraCodeNerdFontMono-Regular.ttf'), '');
+      fs.writeFileSync(path.join(fontDir, 'MapleMono-NF-CN-Italic.ttf'), '');
+
+      const disc = themeNode.discoverLocalTypography({
+        homeDir: tmp,
+        platform: 'linux',
+        extraFontDirs: [fontDir],
+        bypassCache: true,
+      });
+      assert.equal(disc.ghostty.found, true);
+      assert.deepEqual(disc.ghostty.families, ['FiraCode Nerd Font Mono', 'Maple Mono NF CN']);
+      assert.equal(disc.ghostty.italicFamily, 'Maple Mono NF CN');
+      assert.equal(disc.ghostty.fontThicken, true);
+      assert.equal(disc.nvim.found, true);
+      assert.equal(disc.nvim.italicComments, true);
+      assert.equal(disc.nvim.italicKeywords, true);
+      assert.equal(disc.recommended?.source, 'ghostty+nvim');
+      assert.equal(disc.recommended?.monoFontFamily, 'FiraCode Nerd Font Mono, Maple Mono NF CN');
+      assert.equal(disc.recommended?.italicFontFamily, 'Maple Mono NF CN');
+      assert.ok(disc.installedCodingFonts.includes('FiraCode Nerd Font Mono'));
+      assert.ok(disc.installedCodingFonts.includes('Maple Mono NF CN'));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('parses backward-compatible typography config defaults cleanly', () => {
+    const cfg = protocol.OasisConfigSchema.parse({});
+    assert.equal(cfg.theme.applyToHost, false);
+    assert.equal(cfg.theme.applyTypographyToHost, false);
+    assert.equal(cfg.theme.params.ligatures, true);
+    assert.equal(cfg.theme.params.fontFeatures, 'calt, liga');
+    assert.equal(cfg.theme.params.italicComments, true);
+    assert.equal(cfg.theme.params.italicKeywords, false);
+    assert.equal(cfg.theme.params.fontThicken, false);
+  });
+
+  it('routes agy-oasis theme font CLI subcommands cleanly', async () => {
+    const cli = await loadWorkspaceModule('cli', 'entry');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-cli-font-'));
+    try {
+      let out = '';
+      let err = '';
+      const code = await cli.runCli(['theme', 'font', 'status', '--json'], {
+        stdout: (s) => { out += s; },
+        stderr: (s) => { err += s; },
+        env: { ...process.env, HOME: tmp, AGY_OASIS_HOME: path.join(tmp, 'oasis') },
+      });
+      assert.equal(code, 0, err);
+      const parsed = JSON.parse(out);
+      assert.equal(parsed.applyTypographyToHost, false);
+      assert.equal(parsed.ligatures, true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

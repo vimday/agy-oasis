@@ -147,18 +147,23 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     }
   }, [src, active, blocked, volume]);
 
+  const scheduleFx = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      fxTimers.current = fxTimers.current.filter(t => t !== id);
+      fn();
+    }, ms);
+    fxTimers.current.push(id);
+  };
   const firePulse = () => {
     if (reduced) return;
     setPulsing(true);
-    const id = setTimeout(() => setPulsing(false), 280);
-    fxTimers.current.push(id);
+    scheduleFx(() => setPulsing(false), 280);
   };
   const glitch = () => {
     if (!active || moving || blocked) return false;
     if (!reduced) {
       setGlitching(true);
-      const id = setTimeout(() => setGlitching(false), 180);
-      fxTimers.current.push(id);
+      scheduleFx(() => setGlitching(false), 180);
     }
     onSparkle?.();
     onCaption?.(isZh ? zh('全息频率已重新校准 · 光束锁定 ✦') : 'Emanator frequency locked · phase aligned ✦');

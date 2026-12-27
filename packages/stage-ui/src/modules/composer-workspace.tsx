@@ -125,9 +125,15 @@ export function createComposerWorkspaceModule(
     const branch = (s.git?.branch || '').trim();
     const cleanGhost = ghostText.trim();
     const wantBar = Boolean(card?.parentElement && ((s.config.telemetry.hudShowGitBar && branch) || cleanGhost));
+    const hadBar = Boolean(mountHandle?.host.isConnected);
     if (!wantBar || !card?.parentElement) {
       if (menuOpen) ctx.floating.close('gitBranchMenu');
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; barBtnEl = null; }
+      if (hadBar) {
+        ctx.refreshModule?.('composerStage');
+        ctx.refreshModule?.('footerHud');
+        ctx.refreshModule?.('scenePopover');
+      }
       return;
     }
     if (!unregFloating) {
@@ -138,15 +144,22 @@ export function createComposerWorkspaceModule(
         onClose: closeMenuDom,
       });
     }
+    let mountedFresh = false;
     if (!mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== card.parentElement) {
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
       mountHandle = ctx.anchors.mountShadowHost('composer-workspace', card.parentElement, {
         css: WORKSPACE_CSS,
         insertBefore: card.nextSibling,
       });
+      mountedFresh = true;
     }
     applyShadowScheme(mountHandle.host, ctx.isDark());
     const git = s.config.telemetry.hudShowGitBar && branch ? (s.git ?? null) : null;
+    if (mountedFresh && !hadBar) {
+      ctx.refreshModule?.('composerStage');
+      ctx.refreshModule?.('footerHud');
+      ctx.refreshModule?.('scenePopover');
+    }
 
     render(
       <div>

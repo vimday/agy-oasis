@@ -1,7 +1,7 @@
 import { isAudioSuppressed, type ConversationMetrics, type PianoMode, type ScenePreset } from '@agy-oasis/protocol';
 import { THEME_PRESETS } from '@agy-oasis/theme-engine';
 import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
-import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui';
+import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui/embedded';
 import { isStageVisualSuppressed } from './composer-stage.js';
 import { navigateToConversation } from '../host-fiber.js';
 import { awaitingSound, buildPresetThemePatch } from '../state-helpers.js';

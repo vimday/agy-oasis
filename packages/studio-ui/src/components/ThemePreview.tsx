@@ -119,8 +119,9 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
           <span style={{ background: s.s2, borderColor: borders.b1 }}>{name}</span>
           <div>
             <OasisMark size={20} />
-            <code style={{ background: s.s0, borderColor: borders.b1 }}>
+            <code style={{ background: s.s0, borderColor: borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
               <span style={{ color: accent.link }}>$ </span>agy-oasis theme {command}
+              <span style={{ color: inks.mutedForeground, fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' }}>{' // => ok'}</span>
             </code>
           </div>
         </div>

@@ -111,3 +111,69 @@ export function applyThemeToDocument(
     }
   };
 }
+
+const OASIS_TYPO_STYLE_ATTR = 'data-oasis-typography-style';
+const OASIS_TYPO_STYLE_SELECTOR = `style[${OASIS_TYPO_STYLE_ATTR}="1"]`;
+
+export function clearTypographyFromDocument(doc?: Document | null): void {
+  const d = doc ?? (typeof document !== 'undefined' ? document : null);
+  if (!d) return;
+  const styles = typeof d.querySelectorAll === 'function'
+    ? d.querySelectorAll(OASIS_TYPO_STYLE_SELECTOR)
+    : (typeof d.querySelector === 'function' ? [d.querySelector(OASIS_TYPO_STYLE_SELECTOR)].filter(Boolean) : []);
+  for (let i = 0; i < styles.length; i++) {
+    const el = styles[i];
+    if (el?.parentNode) el.parentNode.removeChild(el);
+  }
+  d.documentElement?.removeAttribute?.('data-oasis-typography');
+}
+
+export interface AppliedTypographyHandle {
+  update(next: string): void;
+  dispose(): void;
+}
+
+export function applyTypographyToDocument(doc: Document, css: string): AppliedTypographyHandle {
+  const html = doc.documentElement;
+  const head = doc.head ?? html;
+  let styleEl = doc.querySelector(OASIS_TYPO_STYLE_SELECTOR) as HTMLStyleElement | null;
+  if (!styleEl) {
+    styleEl = doc.createElement('style');
+    styleEl.setAttribute(OASIS_TYPO_STYLE_ATTR, '1');
+    head.appendChild(styleEl);
+  }
+  html.setAttribute('data-oasis-typography', '1');
+  styleEl.textContent = css;
+  return {
+    update(next: string): void {
+      if (!styleEl) return;
+      html.setAttribute('data-oasis-typography', '1');
+      styleEl.textContent = next;
+    },
+    dispose(): void {
+      if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+      styleEl = null;
+      clearTypographyFromDocument(doc);
+    },
+  };
+}
+
+export function syncStandaloneTypography(
+  doc: Document,
+  active: boolean,
+  css: string,
+  prev: { handle: AppliedTypographyHandle | null; hash: string },
+): { handle: AppliedTypographyHandle | null; hash: string } {
+  if (!active || !css) {
+    if (prev.handle) prev.handle.dispose();
+    else if (prev.hash) clearTypographyFromDocument(doc);
+    return { handle: null, hash: '' };
+  }
+  const h = hashCss(css);
+  if (prev.handle && prev.hash === h) return prev;
+  if (prev.handle) {
+    prev.handle.update(css);
+    return { handle: prev.handle, hash: h };
+  }
+  return { handle: applyTypographyToDocument(doc, css), hash: h };
+}

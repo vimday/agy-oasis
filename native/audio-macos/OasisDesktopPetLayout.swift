@@ -45,6 +45,7 @@ extension OasisDesktopPetPanel {
             if !self.drainLatestStateOnMainIfNeeded() && self.state.visible {
                 self.applyOnMain(self.state)
             }
+            self.scheduleSpaceOcclusionRecheck()
         }
         screenWakeObserver = nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main, using: wakeRestore)
         systemWakeObserver = nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: wakeRestore)
@@ -57,6 +58,14 @@ extension OasisDesktopPetPanel {
                 if !panel.isVisible || (self.state.alwaysOnTop && !panel.isOnActiveSpace) {
                     panel.orderFrontRegardless()
                 }
+                let occ = !panel.occlusionState.contains(.visible)
+                self.localClip.occluded = occ
+                self.occludedSince = occ ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
+                if self.state.character == "joi" {
+                    self.renderCurrentFrame()
+                    self.reconcileTimers()
+                }
+                self.scheduleSpaceOcclusionRecheck()
             } else {
                 self.applyOnMain(self.state)
             }
@@ -105,6 +114,21 @@ extension OasisDesktopPetPanel {
             self.canvas?.cancelActiveDrag()
             self.handleDragCancelled()
         }
+    }
+
+    func scheduleSpaceOcclusionRecheck() {
+        spaceRecheckWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.state.effectiveVisible, !self.screenAsleep, let panel = self.panel, panel.isVisible else { return }
+            self.spaceRecheckWorkItem = nil
+            let occ = !panel.occlusionState.contains(.visible)
+            self.localClip.occluded = occ
+            self.occludedSince = occ ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
+            if self.state.character == "joi" { self.renderCurrentFrame() }
+            self.reconcileTimers()
+        }
+        spaceRecheckWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: work)
     }
 
     func resolveOrigin(

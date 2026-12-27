@@ -131,7 +131,7 @@ export function createFooterHudModule(): StageHostModule {
       ? (s.market?.items?.[0] ?? null) : null;
     const layout = resolveFooterHudLayout({
       toolbarW: dock.toolbarW,
-      availW: dock.isOverlay ? dock.availW : undefined,
+      availW: dock.isOverlay && dock.availW !== undefined ? Math.max(0, dock.availW - 44) : undefined,
       hasCtx: Boolean(s.config.telemetry.hudShowCtx),
       hasCache: Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier),
       hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),

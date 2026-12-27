@@ -1,4 +1,4 @@
-import { IconMute, IconPane, IconSpark, IconVolume, sceneArt, STUDIO_PAGE_ICONS } from '@agy-oasis/studio-ui';
+import { IconMute, IconPane, IconSpark, IconVolume, sceneArt, STUDIO_PAGE_ICONS } from '@agy-oasis/studio-ui/embedded';
 import { getPresetMeta } from '@agy-oasis/theme-engine';
 import { FLOATING_Z_INDEX } from '../floating-layer.js';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';

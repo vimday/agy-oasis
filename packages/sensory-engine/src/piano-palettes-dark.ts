@@ -3,16 +3,16 @@ import type { PianoPalette } from './types.js';
 /** Dark theme architectural frosted keybed palettes (16 curated dark themes). */
 export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
   atelier: {
-    chassis: 'rgba(18,21,24,0.88)', cheekTop: 'rgba(28,32,36,0.94)', cheekBot: 'rgba(12,15,18,0.96)',
-    rail: 'rgba(100,176,205,0.18)', pinDot: 'rgba(204,186,144,0.74)',
-    felt: 'rgba(100,176,205,0.34)', stringLine: '164,196,210',
-    restTop: '#D4D9DD', restMid: '#DEE3E7', restBot: '#E6EAEF', restLip: '#959FA6',
-    pressTop: '#8A9CA6', pressMid: '#9CAEB8', pressBot: '#AEBEC8', pressLip: '#6B7C86',
-    sideShadow: '6,10,14',
-    blackRestTop: '#161A1E', blackRestMid: '#20252A', blackRestBot: '#101316', blackCrown: '#2C333A',
-    blackPressTop: '#2B4B5B', blackPressMid: '#396378', blackPressBot: '#1B313C', blackPressCrown: '#64B0CD',
-    hammerShank: 'rgba(164,158,142,0.74)', hammerRim: 'rgba(12,15,18,0.76)', hammerFelt: '#E6EBF0', hammerCore: '#64B0CD',
-    noteInk: '146,198,218',
+    chassis: 'rgba(16,22,32,0.90)', cheekTop: 'rgba(24,33,48,0.95)', cheekBot: 'rgba(11,15,23,0.96)',
+    rail: 'rgba(91,184,217,0.20)', pinDot: 'rgba(206,188,146,0.76)',
+    felt: 'rgba(91,184,217,0.36)', stringLine: '162,202,222',
+    restTop: '#D4DBE2', restMid: '#DFE5EC', restBot: '#E8EDF3', restLip: '#93A0AE',
+    pressTop: '#889EAE', pressMid: '#9AB0C0', pressBot: '#ACC0D0', pressLip: '#697E8E',
+    sideShadow: '6,10,16',
+    blackRestTop: '#141B26', blackRestMid: '#1D2736', blackRestBot: '#0E131C', blackCrown: '#2A374C',
+    blackPressTop: '#244A60', blackPressMid: '#31627E', blackPressBot: '#163142', blackPressCrown: '#5BB8D9',
+    hammerShank: 'rgba(164,162,148,0.74)', hammerRim: 'rgba(11,15,23,0.78)', hammerFelt: '#E8EFF5', hammerCore: '#5BB8D9',
+    noteInk: '138,200,224',
   },
   moss: {
     chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',

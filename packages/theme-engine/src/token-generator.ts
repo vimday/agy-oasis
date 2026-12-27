@@ -31,9 +31,12 @@ function buildPianoTokens(
   accentC: number
 ): PianoChassisTokens {
   const isDark = mode === 'dark';
+  const coolDarkWood = isDark && surfH > 130 && surfH < 300;
+  const woodH = coolDarkWood ? surfH : normalizeHue(surfH * 0.5 + 32);
+  const bevelH = coolDarkWood ? surfH : normalizeHue(surfH * 0.5 + 36);
   return {
-    woodFrame: oklchToHex({ l: isDark ? 0.155 : 0.23, c: Math.max(0.012, surfC * 0.9), h: normalizeHue(surfH * 0.5 + 32) }),
-    woodBevel: oklchToHex({ l: isDark ? 0.24 : 0.34, c: Math.max(0.014, surfC), h: normalizeHue(surfH * 0.5 + 36) }),
+    woodFrame: oklchToHex({ l: isDark ? 0.155 : 0.23, c: Math.max(0.012, surfC * 0.9), h: woodH }),
+    woodBevel: oklchToHex({ l: isDark ? 0.24 : 0.34, c: Math.max(0.014, surfC), h: bevelH }),
     feltCrimson: oklchToHex({ l: isDark ? 0.41 : 0.44, c: 0.155, h: 20 }),
     whiteKeyTop: oklchToHex({ l: isDark ? 0.945 : 0.985, c: 0.008, h: 82 }),
     whiteKeyFace: oklchToHex({ l: isDark ? 0.875 : 0.935, c: 0.011, h: 80 }),
@@ -92,9 +95,9 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
 
   const s0 = oklchToHex({ l: lS0, c: surfC * 1.08, h: surfH });
   const s1 = oklchToHex({ l: lS1, c: surfC, h: surfH });
-  const s2 = oklchToHex({ l: lS2, c: surfC * 0.86, h: surfH });
-  const s3 = oklchToHex({ l: lS3, c: surfC * 0.72, h: surfH });
-  const s4 = oklchToHex({ l: lS4, c: surfC * 0.6, h: surfH });
+  const s2 = oklchToHex({ l: lS2, c: surfC * (isDark ? 0.94 : 0.86), h: surfH });
+  const s3 = oklchToHex({ l: lS3, c: surfC * (isDark ? 0.88 : 0.72), h: surfH });
+  const s4 = oklchToHex({ l: lS4, c: surfC * (isDark ? 0.82 : 0.6), h: surfH });
 
   const inkPref: 'lighter' | 'darker' = isDark ? 'lighter' : 'darker';
   const aaaTarget = clamp(7.2 * (0.94 + contrast * 0.06), 7.0, 10.5);
@@ -114,7 +117,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   );
   const mutedForeground = solveContrastOklch(
     s1,
-    { l: isDark ? 0.755 : 0.48, c: surfC * 0.85, h: surfH },
+    { l: isDark ? 0.645 : 0.48, c: surfC * 0.85, h: surfH },
     aaTarget,
     inkPref
   );

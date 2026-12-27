@@ -1,4 +1,4 @@
-import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui';
+import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui/embedded';
 import { detectNativeHostLang } from '../shadow-theme.js';
 import { awaitingSound } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
@@ -45,6 +45,7 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     customCssThemes: base?.customCssThemes ?? ['default'],
     customCssTheme: theme.customCssThemeId ?? p.customCssThemeId ?? base?.customCssTheme ?? 'default',
     applyToHost: theme.applyToHost,
+    applyTypographyToHost: Boolean(theme.applyTypographyToHost),
     enabled: theme.enabled,
     mode: p.mode,
     preset: theme.preset,
@@ -58,6 +59,15 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     surfaceChroma: p.surfaceChroma,
     warmth: p.warmth,
     radiusScale: p.radiusScale,
+    fontFamily: p.fontFamily ?? '',
+    monoFontFamily: p.monoFontFamily ?? '',
+    italicFontFamily: p.italicFontFamily ?? '',
+    codeFontSizePx: p.codeFontSizePx ?? 0,
+    ligatures: p.ligatures !== false,
+    fontFeatures: p.fontFeatures ?? 'calt, liga',
+    italicComments: p.italicComments !== false,
+    italicKeywords: Boolean(p.italicKeywords),
+    fontThicken: Boolean(p.fontThicken),
   };
 }
 

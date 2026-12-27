@@ -23,6 +23,14 @@ export function createDefaultOklchThemeParams(): OklchThemeParams {
     compactLayout: false,
     userBubbleTint: true,
     fontFamily: '',
+    monoFontFamily: '',
+    italicFontFamily: '',
+    codeFontSizePx: 0,
+    ligatures: true,
+    fontFeatures: 'calt, liga',
+    italicComments: true,
+    italicKeywords: false,
+    fontThicken: false,
     customCssThemeId: null,
   };
 }
@@ -95,6 +103,7 @@ function createBaseOasisConfig(): OasisConfig {
     theme: {
       enabled: false,
       applyToHost: false,
+      applyTypographyToHost: false,
       preset: 'atelier',
       params: createDefaultOklchThemeParams(),
       borderBeamEnabled: false,

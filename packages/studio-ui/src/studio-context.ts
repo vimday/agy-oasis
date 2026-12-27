@@ -1,14 +1,21 @@
 import { createContext } from 'preact';
 import { useContext, useLayoutEffect } from 'preact/hooks';
-import { getStudioTransport } from './api-client.js';
 import type { SearchFeature } from './navigation.js';
 import type { StudioTransport } from './transport.js';
+
+let defaultTransportGetter: (() => StudioTransport) | null = null;
+export function registerDefaultStudioTransport(getter: () => StudioTransport): void {
+  defaultTransportGetter = getter;
+}
 
 // Delayed writes must go back to the same host, even if another Studio has mounted.
 export const StudioTransportContext = createContext<StudioTransport | undefined>(undefined);
 
 export function useStudioApi(): StudioTransport {
-  return useContext(StudioTransportContext) ?? getStudioTransport();
+  const ctx = useContext(StudioTransportContext);
+  if (ctx) return ctx;
+  if (defaultTransportGetter) return defaultTransportGetter();
+  throw new Error('StudioTransportContext missing');
 }
 
 // Delivered once per explicit search. No persistent state or global listeners.

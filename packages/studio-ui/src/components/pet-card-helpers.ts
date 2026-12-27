@@ -5,7 +5,7 @@ import {
 } from '@agy-oasis/protocol/browser';
 import { getVectorCompanionChime, type VectorCompanionId, type VectorCompanionMood } from '@agy-oasis/sensory-engine';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { studioFetch } from '../api-client.js';
+import { studioFetch } from '../sidecar-url.js';
 import { useStudioApi } from '../studio-context.js';
 import type { StudioTransport } from '../transport.js';
 import type { StudioCustomPetEntry, StudioPetAtlasInfo, StudioPetSpriteSheet } from '../types.js';

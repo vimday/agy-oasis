@@ -114,7 +114,7 @@ export class NativeAudioCompanionBridge {
 
   private updateMuteState(mirrored = this.screenMirrored): void {
     this.screenMirrored = mirrored;
-    const mute = this.playback && isAudioSuppressed(this.playback, mirrored);
+    const mute = this.playback && (isAudioSuppressed(this.playback, mirrored) || this.playback.acousticEngine !== 'native-grand');
     if (mute && !this.muted) this.send({ cmd: 'stopAudio' });
     this.muted = Boolean(mute);
   }

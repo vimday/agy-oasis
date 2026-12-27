@@ -2,6 +2,9 @@ import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-app
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
 import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, solveContrastOklch } from './oklch.js';
 import { seedFromOklchParams } from './presets.js';
+import {
+  buildSafeFontStack, compileTypographyRules, DEFAULT_MONO_FALLBACKS, typographyOptionsFromParams,
+} from './typography.js';
 import type {
   CompileThemeOptions,
   GeneratedThemeTokens,
@@ -12,9 +15,6 @@ import type {
 
 export { applyThemeToDocument, clearThemeFromDocument, hashCss };
 export type { AppliedThemeHandle, ThemeMountOptions };
-
-const DEFAULT_MONO_STACK =
-  "'JetBrains Mono', 'SF Mono', SFMono-Regular, Menlo, Monaco, Consolas, ui-monospace, monospace";
 
 function sanitizeCssValue(raw: string): string {
   return raw.replace(/[\r\n{};<>]/g, '').trim();
@@ -53,12 +53,13 @@ function resolveBubbleBackground(tokens: GeneratedThemeTokens, tint?: string | n
 function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileThemeOptions): string[] {
   const { surfaces: s, borders: b, interactions: i, inks, accent, status, radii, typography, piano, beamOrb } = tokens;
   const bubbleBg = resolveBubbleBackground(tokens, options.userBubbleTint);
-  const monoFont = options.monoFontFamily ? sanitizeCssValue(options.monoFontFamily) : DEFAULT_MONO_STACK;
+  const monoFont = buildSafeFontStack(options.monoFontFamily, DEFAULT_MONO_FALLBACKS);
   const weightScale = options.fontWeightScale ? clamp(options.fontWeightScale, 0.85, 1.25) : 1;
   const baseWeight = clamp(Math.round((typography.baseWeight * weightScale) / 50) * 50, 300, 800);
   const mediumWeight = clamp(Math.round((typography.mediumWeight * weightScale) / 50) * 50, 300, 800);
 
   const isDark = tokens.mode === 'dark';
+  const codeBg = isDark ? `color-mix(in srgb, ${s.s0} 72%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 58%, ${s.s2})`;
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,
@@ -73,6 +74,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--oasis-hover', i.hover], ['--oasis-hover-solid', i.hoverSolid], ['--oasis-menu-hover', i.menuHover],
     ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
     ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
+    ['--oasis-code-bg', codeBg],
     ['--oasis-scroll', i.scroll], ['--oasis-scroll-hover', i.scrollHover],
     ['--oasis-r-sm', radii.sm], ['--oasis-r-md', radii.md], ['--oasis-r-lg', radii.lg], ['--oasis-r-xl', radii.xl],
     ['--oasis-theme-r-sm', radii.sm], ['--oasis-theme-r-md', radii.md], ['--oasis-theme-r-lg', radii.lg], ['--oasis-theme-r-xl', radii.xl],
@@ -128,6 +130,44 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
   return [...plain.map(([k, v]) => `${k}:${v};`), ...imp.map(([k, v]) => `${k}:${v}!important;`)];
 }
 
+const THEME_BASE_CSS = `
+__R__ :is(.agy-sheet,.agy-shell,.agy-inset-shell):not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important}
+__R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>div:nth-child(2):not([data-sash-handle]){background:var(--oasis-b1)!important;width:1px!important}
+__R__ [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}
+__R__ .bg-background{background-color:var(--oasis-s1)!important;color:var(--foreground)!important}
+__R__ .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}
+__R__ .bg-popover{background-color:var(--oasis-s4)!important;color:var(--foreground)!important}
+__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:var(--oasis-s4)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-shadow-float)!important}
+__R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}
+__R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
+__R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
+__R__ :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
+__R__ .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}
+__R__ .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 42%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 2.5px color-mix(in srgb,var(--primary) 13%,transparent),var(--oasis-card-shadow)!important}
+__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.7;letter-spacing:.004em}
+__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) a{color:var(--link)!important;text-decoration-color:color-mix(in srgb,var(--link) 38%,transparent)}
+__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{border-left:2.5px solid color-mix(in srgb,var(--primary) 45%,var(--oasis-b2))!important;color:var(--secondary-foreground)!important}
+__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) hr{border-color:var(--oasis-b1)!important}
+__R__ :is(pre,pre>div:is(.border,.bg-muted),.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-code-bg,var(--oasis-s2))!important;box-shadow:var(--oasis-hi)!important}
+__R__ :is(.agy-md-table,.md-table-host) :is(th,thead){background-color:color-mix(in srgb,var(--foreground) 3.5%,var(--oasis-s2))!important;border-color:var(--oasis-b1)!important}
+__R__ :is(.agy-md-table,.md-table-host) td{border-color:var(--oasis-b1)!important}
+__R__ :not(pre)>code{background-color:var(--oasis-pill-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b1)!important;border-radius:var(--oasis-r-sm)!important;padding:1px 5px!important}
+__R__ ::-webkit-scrollbar{width:6px;height:6px}
+__R__ ::-webkit-scrollbar-track{background:transparent}
+__R__ ::-webkit-scrollbar-thumb{background:var(--oasis-scroll);border-radius:999px}
+__R__ ::-webkit-scrollbar-thumb:hover{background:var(--oasis-scroll-hover)}
+__R__ ::selection{background:color-mix(in srgb,var(--primary) 24%,transparent)}
+`;
+
+const THEME_CARDS_CSS = `
+__R__[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row,[data-testid="conversation-row-history"]){--oasis-row-bg:var(--oasis-s0);border-radius:var(--oasis-r-md)!important;color:var(--muted-foreground)!important}
+__R__[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row):hover:not([data-selected="true"]){--oasis-row-bg:var(--oasis-hover-solid);background-color:var(--oasis-hover)!important;color:var(--foreground)!important}
+__R__[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row)[data-selected="true"]{--oasis-row-bg:var(--oasis-s2);background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi),inset 0 0 0 1px var(--oasis-b2),var(--oasis-card-shadow)!important;color:var(--foreground)!important;font-weight:var(--oasis-weight-medium)!important}
+__R__[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row) .agy-row-actions{background:linear-gradient(90deg,transparent,var(--oasis-row-bg,var(--oasis-s0)) 32%,var(--oasis-row-bg,var(--oasis-s0)))!important}
+__R__[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"]){background-color:var(--oasis-s2)!important;border:1px solid var(--oasis-b2)!important;border-radius:var(--oasis-r-lg)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
+`;
+
 export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileThemeOptions = {}): string {
   const safeId = options.themeId ? sanitizeCssValue(options.themeId).replace(/"/g, '') : '';
   const rootSel = safeId ? `html[data-oasis-theme="${safeId}"]` : 'html[data-oasis-theme]';
@@ -149,40 +189,22 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
     `${R}>body:not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
-    `${R} :is(.agy-sheet,.agy-shell,.agy-inset-shell):not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}`,
-    `${R} .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important}`,
-    `${R} :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>div:nth-child(2):not([data-sash-handle]){background:var(--oasis-b1)!important;width:1px!important}`,
-    `${R} [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}`,
-    `${R} .bg-background{background-color:var(--oasis-s1)!important;color:var(--foreground)!important}`,
-    `${R} .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}`,
-    `${R} .bg-popover{background-color:var(--oasis-s4)!important;color:var(--foreground)!important}`,
-    `${R} :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:var(--oasis-s4)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-shadow-float)!important}`,
-    `${R} :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}`,
-    `${R} [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}`,
-    `${R} .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}`,
-    `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
-    `${R} .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}`,
-    `${R} .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 42%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 2.5px color-mix(in srgb,var(--primary) 13%,transparent),var(--oasis-card-shadow)!important}`,
-    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.7;letter-spacing:.004em}`,
-    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) a{color:var(--link)!important;text-decoration-color:color-mix(in srgb,var(--link) 38%,transparent)}`,
-    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{border-left:2.5px solid color-mix(in srgb,var(--primary) 45%,var(--oasis-b2))!important;color:var(--secondary-foreground)!important}`,
-    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) hr{border-color:var(--oasis-b1)!important}`,
-    `${R} :is(pre,code,.code-block){font-family:var(--oasis-mono)!important}`,
-    `${R} :is(pre,pre>div:is(.border,.bg-muted),.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi)!important}`,
-    `${R} :is(.agy-md-table,.md-table-host) :is(th,thead){background-color:color-mix(in srgb,var(--foreground) 3.5%,var(--oasis-s2))!important;border-color:var(--oasis-b1)!important}`,
-    `${R} :is(.agy-md-table,.md-table-host) td{border-color:var(--oasis-b1)!important}`,
-    `${R} :not(pre)>code{background-color:var(--oasis-pill-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b1)!important;border-radius:var(--oasis-r-sm)!important;padding:1px 5px!important}`,
-    options.deepCards === false ? '' : [
-      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row,[data-testid="conversation-row-history"]){--oasis-row-bg:var(--oasis-s0);border-radius:var(--oasis-r-md)!important;color:var(--muted-foreground)!important}`,
-      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row):hover:not([data-selected="true"]){--oasis-row-bg:var(--oasis-hover-solid);background-color:var(--oasis-hover)!important;color:var(--foreground)!important}`,
-      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row)[data-selected="true"]{--oasis-row-bg:var(--oasis-s2);background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi),inset 0 0 0 1px var(--oasis-b2),var(--oasis-card-shadow)!important;color:var(--foreground)!important;font-weight:var(--oasis-weight-medium)!important}`,
-      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row) .agy-row-actions{background:linear-gradient(90deg,transparent,var(--oasis-row-bg,var(--oasis-s0)) 32%,var(--oasis-row-bg,var(--oasis-s0)))!important}`,
-      `${R}[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"]){background-color:var(--oasis-s2)!important;border:1px solid var(--oasis-b2)!important;border-radius:var(--oasis-r-lg)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
-    ].join('\n'),
+    THEME_BASE_CSS.replaceAll('__R__', R),
+    compileTypographyRules(R, {
+      fontFamily: options.fontFamily,
+      monoFontFamily: options.monoFontFamily,
+      italicFontFamily: options.italicFontFamily,
+      codeFontSizePx: options.codeFontSizePx,
+      ligatures: options.ligatures,
+      fontFeatures: options.fontFeatures,
+      italicComments: options.italicComments,
+      italicKeywords: options.italicKeywords,
+      fontThicken: options.fontThicken,
+    }),
+    options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     options.compactLayout
       ? `${R}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row){padding-top:4px!important;padding-bottom:4px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"],.agy-user-bubble){padding:7px 12px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"]) :is(p,li){line-height:1.54}`
       : '',
-    `${R} ::-webkit-scrollbar{width:6px;height:6px}\n${R} ::-webkit-scrollbar-track{background:transparent}\n${R} ::-webkit-scrollbar-thumb{background:var(--oasis-scroll);border-radius:999px}\n${R} ::-webkit-scrollbar-thumb:hover{background:var(--oasis-scroll-hover)}\n${R} ::selection{background:color-mix(in srgb,var(--primary) 24%,transparent)}`,
   ];
 
   if (options.customCss && options.customCss.trim()) {
@@ -217,7 +239,7 @@ export function compileFromThemeConfig(
     deepCards: options.deepCards ?? true,
     compactLayout: config.params.compactLayout,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,
-    fontFamily: config.params.fontFamily || undefined,
+    ...typographyOptionsFromParams(config.params),
     customCss: options.customCss
   });
   return { ...compiled, seed };

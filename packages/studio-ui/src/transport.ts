@@ -2,6 +2,7 @@ import type { DiagnosticCategory, DiagnosticsSnapshot } from '@agy-oasis/protoco
 import type {
   AcousticVoice,
   EntityMode,
+  FontDiscoverySnapshot,
   HarmonicScaleId,
   InstrumentArchetype,
   OrigamiForm,
@@ -139,12 +140,14 @@ export interface StudioTransport {
     patch: Partial<ThemeParams> & {
       mode?: 'auto' | 'light' | 'dark';
       applyToHost?: boolean;
+      applyTypographyToHost?: boolean;
       enabled?: boolean;
       borderBeamEnabled?: boolean;
       perimeterRingEnabled?: boolean;
       resetToNative?: boolean;
     },
   ): Promise<unknown>;
+  discoverFonts?(): Promise<FontDiscoverySnapshot>;
   getCustomCss(id?: string): Promise<{ ok: boolean; themeId: string; css: string; themes: Array<{ id: string; name: string }> }>;
   saveCustomCss(themeId: string, css: string, name?: string): Promise<unknown>;
   resetCustomCss(themeId: string): Promise<{ ok: boolean; css?: string }>;

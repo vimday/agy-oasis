@@ -41,7 +41,9 @@ struct PetLocalClipChoice {
                   let size = attrs[.size] as? NSNumber else { return "0:0" }
             return "\(Int64((mtime.timeIntervalSince1970 * 1000).rounded())):\(size.uint64Value)"
         }
-        return "\(stamp(files.idle))|\(stamp(files.talk))"
+        let artUrl = directory.deletingLastPathComponent().appendingPathComponent("pet-art/joi/hologram.webp")
+        let artStamp = type(artUrl) == .typeRegular ? stamp(artUrl) : "none"
+        return "\(stamp(files.idle))|\(stamp(files.talk))|\(artStamp)"
     }
     private var filesManager: FileManager { files }
 
@@ -101,14 +103,21 @@ final class PetLocalClip {
     let choice = PetLocalClipChoice()
     private var checkedPortrait = false
     private var portraitSignature: String?
+    private var pendingPortraitSig: String?
+    private var pendingPortraitSince: CFAbsoluteTime = 0
     private var lastPortraitStatAt: CFAbsoluteTime = 0
     private var checkedAutomatic = false
     private var automaticReady = false
     private var validation: Task<Void, Never>?
     var occluded = false
     private var portrait: PetPortraitPlayback?
-    private var closingPortrait: PetPortraitPlayback?
     var hasMovingPortrait: Bool { portrait?.available == true }
+    var isPortraitDisplayed: Bool { portrait?.isDisplayed == true }
+    var isPortraitLoadingOrActive: Bool { portrait?.available == true && !occluded }
+    var hologramNeedsHighRate: Bool { portrait?.needsHighRate == true }
+    var portraitIdlePlayer: AVQueuePlayer? { portrait?.idlePlayer }
+    var portraitTalkPlayer: AVPlayer? { portrait?.talkPlayer }
+    var isPortraitInteractiveResting: Bool { portrait?.isInteractiveResting ?? true }
     var holdingReply: Bool { portrait?.holdingReply == true }
     private var picker: NSOpenPanel?
     private var pending: Task<Void, Never>?
@@ -125,6 +134,16 @@ final class PetLocalClip {
         case .project, .window: return true
         default: return portrait?.speaking == true
         }
+    }
+
+    func sampleHologramFrame(at now: CFAbsoluteTime, isDark: Bool, mood: String, speechAmp: Float) -> PetHologramFrame? {
+        guard let portrait, portrait.available, !occluded else { return nil }
+        let frame = portrait.sampleFrame(at: now, isDark: isDark, mood: mood, speechAmp: speechAmp)
+        if portrait.isSleepFadeDone {
+            shutdown()
+            return nil
+        }
+        return frame
     }
 
     func updatePortraitParallax(nx: Double, ny: Double, weight: Double, directHover: Bool) {
@@ -155,32 +174,30 @@ final class PetLocalClip {
         validation = nil
         checkedAutomatic = false
         automaticReady = false
-        closingPortrait?.close(animated: false)
-        closingPortrait = nil
+        pendingPortraitSig = nil
+        pendingPortraitSince = 0
         portrait?.close(animated: false)
         portrait = nil
         checkedPortrait = false
         stop()
     }
 
-    /// Smoothly dissolve a displayed transparent portrait when switching outfit or character.
-    /// Returns true only when an on-screen live portrait layer is handling the animated cross-dissolve.
+    /// Cleanly dismiss an active Metal hologram when switching outfit or character.
     @discardableResult
     func dismissAnimated(originShift: CGPoint = .zero) -> Bool {
+        _ = originShift
         validation?.cancel()
         validation = nil
         checkedAutomatic = false
         automaticReady = false
-        let fade = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let dissolving = fade && portrait?.isDisplayed == true
-        closingPortrait?.close(animated: false)
-        if dissolving { portrait?.shiftFrame(by: originShift) }
-        closingPortrait = dissolving ? portrait : nil
-        portrait?.close(animated: dissolving)
+        pendingPortraitSig = nil
+        pendingPortraitSince = 0
+        let wasDisplayed = portrait?.isDisplayed == true
+        portrait?.close(animated: false)
         portrait = nil
         checkedPortrait = false
         stop()
-        return dissolving
+        return wasDisplayed
     }
 
     // Check both alpha tracks without starting either player. Invalid, missing
@@ -389,49 +406,57 @@ final class PetLocalClip {
     }
 
     func sync(_ snap: PetRenderSnapshot, on canvas: PetCanvasView, rect: CGRect) {
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard snap.effectiveMood != "sleep" else {
-            if checkedPortrait || closingPortrait != nil || playing { shutdown() }
+            if let portrait, portrait.isDisplayed && !reduce && !occluded {
+                if !portrait.isSleepFading { portrait.beginSleepFade() }
+                if portrait.isSleepFadeDone { shutdown() }
+            } else if checkedPortrait || playing {
+                shutdown()
+            }
             return
         }
         guard snap.state.character == "joi", snap.poseKey == "hologram", canvas.controller?.isJoiPortrait == true,
-              !snap.isWalking, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            if reduce, closingPortrait != nil {
-                closingPortrait?.close(animated: false)
-                closingPortrait = nil
-            }
+              !snap.isWalking, !reduce else {
             if checkedPortrait {
-                let fade = snap.effectiveMood != "error" && !reduce && portrait?.isDisplayed == true
-                closingPortrait?.close(animated: false)
-                closingPortrait = fade ? portrait : nil
-                portrait?.close(animated: fade)
+                portrait?.close(animated: false)
                 portrait = nil
                 checkedPortrait = false
+                pendingPortraitSig = nil
+                pendingPortraitSince = 0
             }
             if request == .project { stop() }
             return
         }
-        // Resolve the pair once per appearance, and hot-reload seamlessly if local files change on disk.
+        // Resolve the pair once per appearance, and hot-reload safely (2-stat atomic debounce, deferred while speaking).
         let now = CFAbsoluteTimeGetCurrent()
-        if checkedPortrait, (now - lastPortraitStatAt) >= 2.5 {
+        if checkedPortrait, !holdingReply, (now - lastPortraitStatAt) >= 2.5 {
             lastPortraitStatAt = now
             let sig = choice.portraitSignature
             if sig != portraitSignature {
-                closingPortrait?.close(animated: false)
-                closingPortrait = nil
-                portrait?.close(animated: false)
-                portrait = nil
-                checkedPortrait = false
-                checkedAutomatic = false
-                automaticReady = false
+                if pendingPortraitSig == sig && (now - pendingPortraitSince) >= 0.8 {
+                    pendingPortraitSig = nil
+                    pendingPortraitSince = 0
+                    portrait?.close(animated: false)
+                    portrait = nil
+                    checkedPortrait = false
+                    checkedAutomatic = false
+                    automaticReady = false
+                } else if pendingPortraitSig != sig {
+                    pendingPortraitSig = sig
+                    pendingPortraitSince = now
+                }
+            } else {
+                pendingPortraitSig = nil
+                pendingPortraitSince = 0
             }
         }
         if !checkedPortrait {
             checkedPortrait = true
             lastPortraitStatAt = now
             portraitSignature = choice.portraitSignature
-            closingPortrait?.close(animated: false)
-            closingPortrait = nil
+            pendingPortraitSig = nil
+            pendingPortraitSince = 0
             if let files = choice.portrait { portrait = PetPortraitPlayback(files, on: canvas) }
         }
         if let portrait {

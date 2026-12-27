@@ -41,6 +41,7 @@
       "@agy-oasis/daemon": ["./packages/daemon/src/index.ts"],
       "@agy-oasis/daemon/*": ["./packages/daemon/src/*"],
       "@agy-oasis/studio-ui": ["./packages/studio-ui/src/index.ts"],
+      "@agy-oasis/studio-ui/embedded": ["./packages/studio-ui/src/embedded.ts"],
       "@agy-oasis/studio-ui/*": ["./packages/studio-ui/src/*"],
       "@agy-oasis/cli": ["./packages/cli/src/index.ts"],
       "@agy-oasis/cli/*": ["./packages/cli/src/*"]

@@ -117,6 +117,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
     var screenAsleep = false
     var isAutoSleeping = false
+    var occludedSince: CFAbsoluteTime = 0
+    var spaceRecheckWorkItem: DispatchWorkItem?
     var presentation = PetPresentation()
     let localClip = PetLocalClip()
     var isHovered = false
@@ -279,6 +281,9 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         cancelPokeFallbackWorkItem()
         cancelLongPressWorkItem()
         cancelMorphShowItems()
+        spaceRecheckWorkItem?.cancel()
+        spaceRecheckWorkItem = nil
+        occludedSince = 0
         speechEngine.clear()
         lifeState.reset()
         skeletonRig.reset()
@@ -360,7 +365,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         ensurePanelCreated()
         guard let panel, let canvas else { return }
 
-        if wasHidden {
+        if wasHidden || !displayDriver.isAttached {
             displayDriver.attach(to: canvas)
             displayDriver.updateDisplay(for: panel.screen)
         }
@@ -370,7 +375,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         let frameSizeChanged = panel.frame.size != metrics.panelSize
 
         let oldPanelOrigin = panel.frame.origin
-        if !isDraggingPanel && (wasHidden || sizeChanged || frameSizeChanged || anchorChanged) {
+        let holoStyleFlipped = resolved.character == "joi" && (prev.style == "hologram") != (resolved.style == "hologram")
+        if !isDraggingPanel && (wasHidden || sizeChanged || frameSizeChanged || anchorChanged || (holoStyleFlipped && resolved.anchor != "custom")) {
             if anchorChanged || sizeChanged || frameSizeChanged {
                 clearEdgeTuck()
                 clearWindowPerch()
@@ -677,6 +683,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
                 proximityWeight = 0
                 fxState.clearHover()
                 physicsState.clearHover()
+                localClip.updatePortraitParallax(nx: 0, ny: 0, weight: 0, directHover: false)
             }
         }
 
@@ -983,6 +990,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             guard let self, self.state.effectiveVisible, !self.screenAsleep, self.panel?.isVisible == true else { return }
             let occluded = self.panel?.occlusionState.contains(.visible) != true
             self.localClip.occluded = occluded
+            self.occludedSince = occluded ? (self.occludedSince > 0 ? self.occludedSince : CFAbsoluteTimeGetCurrent()) : 0
             if occluded && self.physicsState.continuousWalk {
                 self.physicsState.cancelLocomotion()
             }

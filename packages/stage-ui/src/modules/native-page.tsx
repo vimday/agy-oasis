@@ -6,7 +6,7 @@ import {
   type StudioSectionId,
   type StudioSnapshot,
   type StudioTransport,
-} from '@agy-oasis/studio-ui';
+} from '@agy-oasis/studio-ui/embedded';
 import { render } from 'preact';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { findHostRouter, navigateToConversation } from '../host-fiber.js';

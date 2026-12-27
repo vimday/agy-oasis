@@ -1,7 +1,6 @@
-import {
-  CURRENCY_CODES, CURRENCY_META, OASIS_PROTOCOL_VERSION, SCENE_PRESET_PATCHES,
-  type DiagnosticCategory,
-  type DiagnosticsSnapshot,
+import type {
+  DiagnosticCategory,
+  DiagnosticsSnapshot,
 } from '@agy-oasis/protocol/browser';
 import {
   createStudioApiProxy,
@@ -12,132 +11,16 @@ import {
   type StudioVersionInfo,
 } from './transport.js';
 import type { RuleEntry, ScenePreset, StudioSnapshot, ThemeParams } from './types.js';
-
-export const CURRENCIES = CURRENCY_CODES;
-
-export function createDefaultSnapshot(): StudioSnapshot {
-  return {
-    scene: 'studio',
-    muted: SCENE_PRESET_PATCHES.studio.sensory?.muted ?? true,
-    voice: 'felt',
-    currency: 'USD',
-    fxRates: Object.fromEntries(CURRENCIES.map((code) => [code, CURRENCY_META[code].fallback])),
-    language: 'auto',
-    translateHostUi: false,
-    hudShowCache: true,
-    hudShowExportMd: false,
-    hudShowCompactButton: false,
-    marketTickerEnabled: true,
-    hudShowMarketTicker: true,
-    marketTickerSymbols: ['SSE', 'BTC'],
-    market: { updatedAt: 0, items: [] },
-    activeOrbState: 'idle',
-    sensory: {
-      volume: 0.45, scale: 'Dmaj9', pianoMode: 'band', pianoTypingMode: 'melody',
-      pianoMelodyTrack: 'clair-de-lune', pianoMelodyLoop: 'repeat',
-      entityMode: 'instrument', instrumentArchetype: 'progress-orb', origamiForm: 'cat',
-      activeEntityPackId: null, borderBeam: false, perimeterRing: true,
-      desktopRelay: false, nativeAudioAvailable: false, screenMirrored: false,
-    },
-    desktopPet: {
-      enabled: false, character: 'pup', style: 'auto', size: 'md', anchor: 'bottomRight',
-      x: null, y: null, alwaysOnTop: true, autoHideOnMirror: true,
-      showSpeechBubble: true, clickSound: true, showMarketTicker: false, marketPriceOnly: false,
-      autonomousRoam: false, smartPresence: false, temperament: 'calm',
-    },
-    desktopPetAvailable: typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent),
-    prismpetDefaultDir: null,
-    sessions: [],
-    quota: {
-      accountLabel: 'unknown', planKind: 'unknown', fiveHourRemaining: null,
-      sevenDayRemaining: null, sevenDayPaceExpected: null, buckets: [], updatedAt: 0,
-    },
-    requests: [],
-    heatmap: [],
-    chronometer: {
-      todayMinutes: 0, dailyGoalMinutes: 120, streakDays: 0,
-      terrariumStage: 1, terrariumLabel: 'Sprouting Moss', completedTasks: 0,
-    },
-    theme: {
-      applyToHost: false, enabled: false, mode: 'auto',
-      preset: 'atelier', hue: 224, chroma: 0.086, lightness: 0.958, contrast: 1.02,
-      surfaceHue: 82, surfaceChroma: 0.005, warmth: 0.04, radiusScale: 1.0,
-      customCssTheme: 'default', customCssThemes: ['default'],
-    },
-    hostAppearance: null,
-    packs: [],
-    rules: [],
-    accounts: [],
-    accountsAutoSwitch: { enabled: false, thresholdPct: 10, cooldownMinutes: 2 },
-    proxy: { enabled: false, mode: 'system', host: '', port: 0, url: '', bypassList: 'localhost,127.0.0.1', runtimeStatus: 'direct' },
-    sync: {
-      sshHosts: [], wslBridgeActive: false, webdavEnabled: false, webdavUrl: '',
-      webdavUsername: '', hasWebdavPassword: false, usageSyncEnabled: false, usageSyncTarget: '',
-    },
-    ai: { defaultProviderId: null, thinkingTranslatorMode: 'free' },
-    aiProviders: [],
-    externalWorkers: [],
-    translators: { thinkingEnabled: false, titleEnabled: false, intentPredictEnabled: false, promptEnhanceEnabled: false },
-    preview: { officeEnabled: true, localHtmlEnabled: true, recentFiles: [] },
-    health: {
-      version: OASIS_PROTOCOL_VERSION, daemonPid: 0, uptimeSec: 0, cdpConnected: false, cdpHubs: 0,
-      scopeMode: 'degraded-sidecar-only', nativeHookAvailable: false, dbSizeKb: 0, spoolPending: 0,
-    },
-  };
-}
-
-export function extractSidecarToken(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const cfgToken = window.__ANTIGRAVITY_SIDECAR_CONFIG__?.token;
-    if (typeof cfgToken === 'string' && cfgToken.trim()) return cfgToken.trim();
-    const preloadSearch = window.__ANTIGRAVITY_SIDECAR_SEARCH__;
-    if (typeof preloadSearch === 'string' && preloadSearch) {
-      const fromPreload = new URLSearchParams(preloadSearch).get('token');
-      if (fromPreload?.trim()) return fromPreload.trim();
-    }
-    return new URLSearchParams(window.location.search).get('token')?.trim() ?? '';
-  } catch { return ''; }
-}
-
-export function resolveSidecarUrl(path: string): string {
-  if (/^https?:\/\//i.test(path) || typeof window === 'undefined') return path;
-  const baseUrl = window.__ANTIGRAVITY_SIDECAR_CONFIG__?.baseUrl;
-  if (typeof baseUrl === 'string' && /^https?:\/\//i.test(baseUrl.trim())) {
-    try { return new URL(path, baseUrl.trim()).toString(); } catch {}
-  }
-  return path;
-}
-
-export function buildAuthedUrl(path: string): string {
-  const resolved = resolveSidecarUrl(path);
-  const token = extractSidecarToken();
-  if (!token) return resolved;
-  const sep = resolved.includes('?') ? '&' : '?';
-  return `${resolved}${sep}token=${encodeURIComponent(token)}`;
-}
-
-const DEFAULT_FETCH_TIMEOUT_MS = 12_000;
-
-function withTimeoutInit(init: RequestInit, timeoutMs: number): RequestInit {
-  if (init.signal || timeoutMs <= 0 || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
-    return init;
-  }
-  try { return { ...init, signal: AbortSignal.timeout(timeoutMs) }; } catch { return init; }
-}
-
-export async function studioFetch(path: string, init: RequestInit = {}, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS): Promise<Response> {
-  const url = resolveSidecarUrl(path);
-  const reqInit = withTimeoutInit(init, timeoutMs);
-  if (typeof window !== 'undefined' && typeof window.sidecar?.fetch === 'function') {
-    return window.sidecar.fetch(url, reqInit);
-  }
-  const token = extractSidecarToken();
-  const headers = new Headers(reqInit.headers ?? {});
-  if (token) headers.set('X-Sidecar-Token', token);
-  if (reqInit.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(url, { ...reqInit, headers });
-}
+import {
+  DEFAULT_FETCH_TIMEOUT_MS,
+  buildAuthedUrl,
+  extractSidecarToken,
+  resolveSidecarUrl,
+  studioFetch,
+} from './sidecar-url.js';
+import { registerDefaultStudioTransport } from './studio-context.js';
+export { CURRENCIES, createDefaultSnapshot } from './default-snapshot.js';
+export { buildAuthedUrl, extractSidecarToken, resolveSidecarUrl, studioFetch };
 
 async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
   const text = await res.text().catch(() => '');
@@ -210,8 +93,9 @@ export function createHttpStudioTransport(): StudioTransport {
     updateSettings: (patch: Record<string, unknown>) => postApi('/api/settings', patch),
     pushWorkspaces: (uris: string[]) => postApi('/api/workspaces', { uris }),
 
-    updateTheme: (patch: Partial<ThemeParams> & { mode?: 'auto' | 'light' | 'dark'; applyToHost?: boolean; enabled?: boolean; borderBeamEnabled?: boolean; perimeterRingEnabled?: boolean; resetToNative?: boolean }) =>
+    updateTheme: (patch: Partial<ThemeParams> & { mode?: 'auto' | 'light' | 'dark'; applyToHost?: boolean; applyTypographyToHost?: boolean; enabled?: boolean; borderBeamEnabled?: boolean; perimeterRingEnabled?: boolean; resetToNative?: boolean }) =>
       postApi('/api/theme', patch),
+    discoverFonts: () => getApi('/api/fonts'),
     getCustomCss: (id?: string) => getApi(id ? `/api/theme/css?id=${encodeURIComponent(id)}` : '/api/theme/css'),
     saveCustomCss: (themeId: string, css: string, name?: string) => postApi('/api/theme/css', { themeId, css, name }),
     resetCustomCss: (themeId: string) => postApi('/api/theme/css', { themeId, reset: true }),
@@ -289,6 +173,8 @@ export function setStudioTransport(transport: StudioTransport): void {
 export function getStudioTransport(): StudioTransport {
   return activeTransport;
 }
+
+registerDefaultStudioTransport(getStudioTransport);
 
 export const studioApi: StudioTransport = createStudioApiProxy(getStudioTransport);
 

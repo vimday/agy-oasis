@@ -1,4 +1,4 @@
-import { clamp, hexToOklch, normalizeHue, solveContrastOklch } from '@agy-oasis/theme-engine';
+import { clamp, hasCustomTypography, hexToOklch, normalizeHue, resolveTypographyVars, solveContrastOklch } from '@agy-oasis/theme-engine';
 import { resolvePreviewTokens } from './host-theme-detect.js';
 import type { ThemeParams } from './types.js';
 
@@ -19,12 +19,26 @@ export function resolveStudioThemeState(
   theme: ThemeParams | undefined,
   nativeHostDark: boolean,
 ): StudioThemeState {
+  const typoOpts = theme ? {
+    fontFamily: theme.fontFamily,
+    monoFontFamily: theme.monoFontFamily,
+    italicFontFamily: theme.italicFontFamily,
+    codeFontSizePx: theme.codeFontSizePx,
+    ligatures: theme.ligatures,
+    fontFeatures: theme.fontFeatures,
+    italicComments: theme.italicComments,
+    italicKeywords: theme.italicKeywords,
+    fontThicken: theme.fontThicken,
+  } : {};
+  const typoVars = theme && (theme.applyToHost || theme.applyTypographyToHost || hasCustomTypography(typoOpts))
+    ? resolveTypographyVars(typoOpts)
+    : {};
   if (!theme?.applyToHost) {
     return {
       isDark: nativeHostDark,
       applyToHost: false,
       preset: theme?.preset ?? 'atelier',
-      vars: {},
+      vars: typoVars,
     };
   }
   const tokens = resolvePreviewTokens(theme, nativeHostDark);
@@ -91,6 +105,7 @@ export function resolveStudioThemeState(
     '--success': status.success,
     '--warning': status.warning,
     '--error': status.error,
+    ...typoVars,
   };
   return { isDark, applyToHost: true, preset: theme.preset, vars };
 }

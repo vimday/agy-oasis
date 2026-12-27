@@ -144,15 +144,17 @@ export class LivingStageEngine {
     this.actorEls.length = 0; this.element.remove();
   }
 
+  private lastSquadSig = '';
   private syncActors(s: LivingStageState): void {
-    const squad = resolveStageSquad(s);
+    const squad = resolveStageSquad(s), sig = squad.join('|');
     this.portraits.clearFrom(squad.length);
-    if (squad.length === 0) {
-      if (this.miniOrb?.attached) { this.miniOrb.engine.detach(); this.miniOrb.attached = false; }
+    if (squad.length === 0 || sig !== this.lastSquadSig) {
+      if (this.miniOrb?.attached && squad[0] !== 'progress-orb') { this.miniOrb.engine.detach(); this.miniOrb.attached = false; }
       this.dragCleanup?.(); this.dragCleanup = null;
       this.fsm.reset(); this.tempOverrides = {}; this.hookMood = null; this.play.stopSpeech();
       if (this.bubbleTimer !== null) { clearTimeout(this.bubbleTimer); this.bubbleTimer = null; }
       this.bubbleEl.setAttribute('data-open', '0');
+      this.lastSquadSig = sig;
     }
     while (this.actorEls.length > squad.length) this.actorEls.pop()?.remove();
     while (this.actorEls.length < squad.length) {
@@ -333,10 +335,7 @@ export class LivingStageEngine {
         this.poses[0] = 'idle'; playActorAnim(this.actorEls[0], 'oasis-anim-highfive'); playActorAnim(this.actorEls[idxB], 'oasis-anim-highfive');
         this.callbacks.onPulse?.({ kind: 'petStep', xRatio: xB / 100, intensity: 0.72 });
       }, 760);
-    }, 2600, () => {
-      this.tempOverrides = {};
-      if (this.state) { this.poses[0] = 'idle'; this.layoutActors(this.state); this.syncBackgroundTimers(this.state); }
-    });
+    }, 2600, () => { this.tempOverrides = {}; if (this.state) { this.poses[0] = 'idle'; this.layoutActors(this.state); this.syncBackgroundTimers(this.state); } });
   }
 
   private readonly onVisibilityChange = (): void => { if (this.doc.hidden) this.clearTimers(); else if (this.state) { this.syncActors(this.state); this.syncBackgroundTimers(this.state); } };

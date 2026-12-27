@@ -1,6 +1,6 @@
 import { DESKTOP_PET_TEMPERAMENTS, type DesktopPetTemperament } from '@agy-oasis/protocol/browser';
 import { MELODY_TRACK_IDS, MELODY_TRACKS } from '@agy-oasis/sensory-engine';
-import { PIANO_MODES } from '@agy-oasis/studio-ui';
+import { PIANO_MODES } from '@agy-oasis/studio-ui/embedded';
 import type { StageRuntimeContext, StageState } from '../types.js';
 
 function isZhLocale(state: StageState, ctx: StageRuntimeContext): { zh: boolean; tw: boolean } {

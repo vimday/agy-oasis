@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.15.0 旗舰自适应双极主题「静域青石」· 零侵入输入框加固与完整生产力套件</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.16.0 Metal 3.0 体积光全息 Joi · Token 速率互动乐队 · 静域青石主题与 Ghostty/Neovim 字体连笔引擎</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -72,7 +72,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 - **击掌与揉动**　两只小狗使用默认待机造型时，点哪只爪就抬哪只。macOS 上还可拖着爪子挥手。六位伴侣都可以按住约 0.4 秒后滑动轻揉。
 - **拖动换位**　在 macOS 上直接拖身体，窗口移动时角色自动迈步，持续拖动会连续走，暂停或松手后收步。小白、小金毛、Joi、蓝鲸娘和 TARS 朝向镜头，Rocky 跟随左右方向。社区角色需要 `walk` 或成对的 `walkleft`、`walkright` 动作行才能跟着走。
 - **持续循环步行**　按住 `⌥ Option` 轻点正面角色，或选择「快速互动 → 开始/停止持续步行」（Studio 点「🐾 持续步行 / ⏹ 停止步行」），角色将保持平滑连续循环迈步直至你手动停步、松手或切态。按住 `⌥ Option` 拖动可持续引导。查看并行任务时，点状态胶囊展开列表，待确认任务置顶。
-- **高互动全息投影 Joi（`v2.14.0`）**　光标靠近本地透明全息 Joi 即触发 GPU **2.5D 透视视差与微倾凝视**；分别轻点她伸出的**指尖**、半透明**霓虹蓝发**或**侧颜**，可触发分区 Force Touch 震动、`frontFXLayer` 青粉全息粒子火花与同步中英双语《银翼杀手 2049》台词气泡（播放原声时绝不打断台词）；长按 `380 ms` 触发温柔贴近抱抱；滚轮触发 `170 ms` 电影级 **Emanator 相位闪烁校准**；并实时响应 Antigravity `done` / `waiting` / `error` 状态（Studio 展台同步支持 2.5D 视差与相位闪烁）。
+- **Metal 3.0 电影级体积光全息 Joi（`v2.16.0`）**　通过零拷贝 `AVPlayerItemVideoOutput` → `CVMetalTextureCache` 直接在 `metalLayer` 渲染《银翼杀手 2049》粉紫/霓虹青双色空气辉光、边缘有机雾化消散、零闪黑 GPU `idle ↔ talk` 溶图、RGB 切片错位相位闪烁与指尖光场折射涟漪，支持切换桌面空间自动恢复与 30 Hz 低功耗运行（遮挡/休眠严守 `0.0%` CPU/GPU）；悬停触发 2.5D 透视凝视、轻点指尖/蓝发/侧颜触发双语原片互动、长按 `380 ms` 温柔贴近、滚轮相位校准、双击直达 Antigravity。
 - **试试不同的手势**　Joi 全部七套造型均保留独立手部互动：轻点雨衣造型的手心，或试试霓虹夜幕指向前方的手。切换到「Q 版蓝鲸娘」，点挥动的小手或抱玩偶的手。macOS 上还可以拖动手掌。
 - **在 Studio 试走**　拖动角色、点地面或按空格，让正面角色走近。Rocky 用左右键行走，按 `Home` 回中，按 `Esc` 停步。详见[动作图集与本地导入](./docs/pet-walk.md)。
 - **试试唤醒**　在 Studio 选「休眠」，再点角色。小白揉眼、掀被起身，小金毛抬头揉眼后坐好。连点不会打断动作，醒来后至少 15 秒才会再次自动入睡。
@@ -101,8 +101,8 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
-### 25 套 OKLCH 感知主题与自适应双极旗舰「静域青石 · Atelier」
-全新默认旗舰 **静域青石（`atelier`）** 自带独立精调的浅色（温润石灰石 `#F3F1ED` × 矿石青 `#0F6781`）与深色（阳极氧化曜石石墨 `#121518` × 澄澈峡湾青 `#64B0CD`）双极母版，在 `mode: 'auto'` 下随宿主极性无缝切换并同步贯通钢琴、光环、WebGL 光束与 Swarm 子窗口；全库涵盖 10 套浅色（含静域青石 `atelier`、朱印和纸 `washi`、暖灰洞石 `travertine`、青花冷瓷 `porcelain`、宇治茶笺 `matcha`、初樱和纸 `sakura`）与 15 套深色（含勃艮第绒 `bordeaux`、冷钛银幕 `titanium`、曜碳朱砂 `carbon`、黛青古铜 `verdigris`、Rose Pine、Dracula、Tokyo Night、Catppuccin、Nord、星际漫步与赛博朋克）高定配色，支持 OKLCH 四维精调、主题对比、自定义 CSS 与 `agy` 终端同步——默认**完全不侵入宿主原生外观**，开启即生效。
+### 25 套 OKLCH 感知主题、双极旗舰「静域青石 · Atelier」与 Ghostty / Neovim 字体连笔引擎
+旗舰默认主题 **静域青石（`atelier`）** 自带独立精调的浅色（画廊石灰石 `#F4F2EE` × 矿石青 `#0F6781`）与深色（曜蓝墨石 Atmospheric Inkslate Obsidian × 澄澈冰川青 `#5BB8D9`）双极母版，在 `mode: 'auto'` 下随宿主极性无缝切换并贯通钢琴、光环、WebGL 光束与 Swarm 子窗口；搭配全新 **Ghostty / Neovim 字体与编程连笔引擎**（纯只读自动识别 `~/.config/ghostty/config` 与 Neovim 配置、Studio / `agy-oasis theme font import-ghostty` 一键导入、`FiraCode Nerd Font Mono + Maple Mono NF CN` 手写斜体注释与 CJK 回退、OpenType `calt`/`liga`/`zero`/`ss01` 芯片、Retina 光学加粗，并支持独立于配色将字体连笔应用到 Antigravity App）。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
 ![Oasis 外观工坊实景：建筑层级 OKLCH 色卡、曜碳朱砂预览、WCAG AAA 对比度标识与 OKLCH 滑块](./docs/assets/oasis-appearance.png)
 

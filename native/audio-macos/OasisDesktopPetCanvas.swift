@@ -211,7 +211,20 @@ final class PetCanvasView: NSView {
             return metrics.characterRect
         }
         let aspect = CGFloat(img.width) / CGFloat(img.height)
-        guard aspect > 1.15 else { return metrics.characterRect }
+        if aspect <= 1.15 {
+            guard controller?.localClip.hasMovingPortrait == true,
+                  let mask = PetAlphaHitMaskCache.mask(for: img, assetKey: "joi/hologram"),
+                  mask.uvBounds.height < 0.74 else {
+                return metrics.characterRect
+            }
+            // Square-padded BR2049 hologram clips carry ~22% top and ~14% bottom padding:
+            // give an optical ~1.16x fill within the panel bounds so she has cinematic presence.
+            let maxSide = min(floor(metrics.charSize * 1.16), bounds.width - 8.0, bounds.height - 28.0)
+            let side = max(metrics.charSize, maxSide)
+            let x = floor((bounds.width - side) * 0.5)
+            let y = floor(max(4.0, metrics.characterRect.minY - (side - metrics.charSize) * 0.28))
+            return CGRect(x: x, y: y, width: side, height: side)
+        }
         let maxW = min(max(metrics.charSize, bounds.width - 12.0), floor(metrics.charSize * 1.66))
         let targetH = min(metrics.charSize, floor(maxW / aspect))
         let targetW = min(maxW, floor(targetH * aspect))
@@ -500,11 +513,23 @@ final class PetCanvasView: NSView {
         if !didDrag && controller?.consumeLongPressRelease() == true {
             return
         }
-        if let controller, controller.localClip.hasMovingPortrait,
-           controller.handleHologramPortraitTap(u: part.u, v: part.v) {
-            // A tap speaks immediately with zone-aware fingertip/hair resonance.
-            // A second tap triggers prism pulse without interrupting the active phrase.
-            return
+        if let controller, controller.localClip.hasMovingPortrait {
+            if event.clickCount >= 3 {
+                controller.cancelLongPressWorkItem()
+                controller.cancelSingleClickWorkItem()
+                controller.cancelDoubleClickWorkItem()
+                controller.handleQuickPlay("signature_trick")
+                return
+            }
+            if event.clickCount == 2 {
+                controller.cancelLongPressWorkItem()
+                controller.cancelSingleClickWorkItem()
+                controller.scheduleDoubleClick()
+                return
+            }
+            if controller.handleHologramPortraitTap(u: part.u, v: part.v) {
+                return
+            }
         }
         if event.clickCount >= 3 {
             controller?.touch.cancelHighFive()
@@ -720,7 +745,17 @@ final class PetCanvasView: NSView {
                 allowPulse: allowSatPulse
             )
             let pillSpec = resolvePillContent(snap: snap, isDark: isDark)
-            pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark, spriteTopY: spriteRect.maxY)
+            let isHoloAnchor = snap.state.character == "joi" && snap.poseKey == "hologram"
+            let pillAnchorTopY: CGFloat = {
+                if isHoloAnchor {
+                    let visTop = petVisibleRect.maxY
+                    if visTop.isFinite && visTop > spriteRect.minY + 24 {
+                        return min(spriteRect.maxY, visTop + 6.0)
+                    }
+                }
+                return spriteRect.maxY
+            }()
+            pillLayer.sync(pill: pillSpec, snap: snap, metrics: metrics, viewBounds: bounds, scale: scale, isDark: isDark, spriteTopY: pillAnchorTopY)
             syncHoverZoneFrame()
         }
     }
@@ -730,6 +765,42 @@ final class PetCanvasView: NSView {
         let ch = snap.state.character
         let activePose = snap.poseKey.isEmpty ? DesktopPetState.defaultPose(for: ch) : snap.poseKey
         let slice = snap.atlasSlice
+
+        // Zero-copy Metal 3.0 Volumetric Hologram path for Blade Runner 2049 Joi clips.
+        if slice == nil && ch == "joi" && activePose == "hologram",
+           mr.isHologramReady,
+           let holoFrame = controller?.localClip.sampleHologramFrame(
+               at: CFAbsoluteTimeGetCurrent(),
+               isDark: isDark,
+               mood: snap.effectiveMood,
+               speechAmp: snap.speech.active ? Float(snap.speech.amplitude) : 0.0
+           ) {
+            mr.updateGeometry(bounds: bounds, scale: scale)
+            let rendered = mr.renderHologram(frame: holoFrame, viewBounds: bounds, spriteRect: spriteRect)
+            if rendered {
+                let maskImg = PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false)
+                liveHitGeometry = PetLiveHitGeometry(
+                    character: "joi",
+                    primaryKey: "joi/hologram",
+                    primaryImage: maskImg,
+                    tailKey: nil,
+                    tailImage: nil,
+                    tailAngleRad: 0,
+                    tailTipBend: 0,
+                    atlasRect: SIMD4<Float>(0, 0, 1, 1),
+                    dxNorm: holoFrame.dxNorm,
+                    dyNorm: holoFrame.dyNorm + holoFrame.pressDip,
+                    angleRad: 0,
+                    scaleX: holoFrame.scale,
+                    scaleY: holoFrame.scale,
+                    depthScale: 1.0,
+                    pivotV: 0.50,
+                    flipScale: 1.0,
+                    tarsExtraWidth: 0
+                )
+                return true
+            }
+        }
 
         let primaryImg: CGImage
         let primaryKey: String

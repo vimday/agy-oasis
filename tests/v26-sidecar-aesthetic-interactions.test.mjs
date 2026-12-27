@@ -197,8 +197,9 @@ test('v2.6 Resilience: done subagents capped to <=16 with accurate doneSubagentC
   assert.ok(sidecarJson.args.includes('--max-old-space-size=256'));
   assert.match(readText('packages/daemon/src/sidecar-server.ts'), /\[sidecar\] listening on 127\.0\.0\.1:/);
   assert.match(readText('packages/daemon/src/pet-assets.ts'), /MAX_FILE_CACHE_BYTES/);
-  assert.match(readText('packages/studio-ui/src/api-client.ts'), /__ANTIGRAVITY_SIDECAR_CONFIG__/);
-  assert.match(readText('packages/studio-ui/src/api-client.ts'), /AbortSignal\.timeout/);
+  assert.match(readText('packages/studio-ui/src/sidecar-url.ts'), /__ANTIGRAVITY_SIDECAR_CONFIG__/);
+  assert.match(readText('packages/studio-ui/src/sidecar-url.ts'), /AbortSignal\.timeout/);
+  assert.match(readText('packages/studio-ui/src/api-client.ts'), /from '\.\/sidecar-url\.js'/);
 });
 
 test('v2.6 Daemon Chimes, Micro-Quips & Protocol Schema support all anatomical zones, streak pitch ascent, and motifs', async () => {

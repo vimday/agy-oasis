@@ -185,7 +185,7 @@ export function useStageWrites(
         Object.assign(q.settled, done, desktopPet ? { desktopPet } : {});
       } catch (err) {
         rollback(q, before, fields(action));
-        if (typeof action !== 'string' || !q.scene) {
+        if (typeof action !== 'string' || !q.scene || unchanged(before, q.scene)) {
           q.error = err instanceof Error ? err.message : t('oasis.stage.stageUpdateFailed');
         }
       } finally {

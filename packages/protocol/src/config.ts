@@ -46,6 +46,14 @@ export const OklchThemeParamsSchema = z.object({
   compactLayout: z.boolean().default(false),
   userBubbleTint: z.boolean().default(true),
   fontFamily: z.string().max(160).default(''),
+  monoFontFamily: z.string().max(180).default(''),
+  italicFontFamily: z.string().max(180).default(''),
+  codeFontSizePx: z.number().min(0).max(24).default(0),
+  ligatures: z.boolean().default(true),
+  fontFeatures: z.string().max(120).default('calt, liga'),
+  italicComments: z.boolean().default(true),
+  italicKeywords: z.boolean().default(false),
+  fontThicken: z.boolean().default(false),
   customCssThemeId: z.string().max(80).nullable().default(null),
 });
 export type OklchThemeParams = z.infer<typeof OklchThemeParamsSchema>;
@@ -53,6 +61,7 @@ export type OklchThemeParams = z.infer<typeof OklchThemeParamsSchema>;
 export const ThemeConfigSchema = z.object({
   enabled: z.boolean().default(false),
   applyToHost: z.boolean().default(false),
+  applyTypographyToHost: z.boolean().default(false),
   preset: ThemePresetIdSchema.default('atelier'),
   params: OklchThemeParamsSchema.default({}),
   borderBeamEnabled: z.boolean().default(false),

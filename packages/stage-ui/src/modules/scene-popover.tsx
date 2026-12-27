@@ -143,7 +143,22 @@ export function createScenePopoverModule(
       });
       registerCtrl({ toggle, isOpen: () => open });
     },
-    update(ctx) { lastCtx = ctx; if (open) { paint(ctx); syncTicker(); } },
+    update(ctx) {
+      lastCtx = ctx;
+      if (!open) return;
+      if (lastAnchor?.isConnected) {
+        pos = clampPopoverPosition({
+          anchorRect: lastAnchor.getBoundingClientRect(),
+          width: 380,
+          estimatedHeight: 424,
+          align: 'right',
+          preferAbove: true,
+          win: ctx.win,
+        });
+      }
+      paint(ctx);
+      syncTicker();
+    },
     dispose() {
       stopTicker();
       unregFloating?.();

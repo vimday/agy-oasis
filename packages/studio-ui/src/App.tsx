@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createStudioI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n/studio';
 import { oklchToRgb, type ThemePresetId } from '@agy-oasis/theme-engine';
-import { createDefaultSnapshot, getStudioTransport } from './api-client.js';
+import { createDefaultSnapshot } from './default-snapshot.js';
 import { defaultRequests, defaultSessions, requiresAttention, type RequestView, type SessionView } from './components/view-state.js';
 import { AppearanceSession } from './components/AppearanceSession.js';
 import { AtelierTab } from './components/AtelierTab.js';
@@ -18,8 +18,21 @@ import type { StudioHostActions, StudioTransport } from './transport.js';
 import type { StudioSectionId, StudioSnapshot, ThemeParams } from './types.js';
 import { SearchTarget, StudioTransportContext } from './studio-context.js';
 import { detectHostDarkMode } from './host-theme-detect.js';
-import { resolveStudioThemeState } from './studio-theme.js';
-import { useSidecarHostSync } from './useSidecarHostSync.js';
+import { resolveStudioThemeState, type StudioThemeState } from './studio-theme.js';
+
+export interface SidecarHostSyncOptions {
+  enabled: boolean;
+  transport: StudioTransport;
+  effectiveLang: string;
+  hostAppearance: StudioSnapshot['hostAppearance'];
+  studioTheme?: StudioThemeState;
+  onPatch: (patch: Partial<StudioSnapshot>) => void;
+  onConnected: (live: boolean) => void;
+  onWorkspaces: (uris: string[]) => void;
+}
+
+const noopHostSync = (opts: SidecarHostSyncOptions): boolean =>
+  typeof opts.hostAppearance?.isDark === 'boolean' ? opts.hostAppearance.isDark : detectHostDarkMode();
 
 export type TranslatorFn = (key: OasisMessageKey, fallback?: string, params?: Record<string, string | number>) => string;
 
@@ -31,9 +44,10 @@ export interface OasisAppProps {
   connected?: boolean;
   hostActions?: StudioHostActions;
   transport?: StudioTransport;
+  useHostSync?: (opts: SidecarHostSyncOptions) => boolean;
 }
 
-export function OasisApp({
+export function OasisEmbeddedApp({
   layoutMode = 'sidecar',
   initialSection,
   navigationKey,
@@ -41,8 +55,9 @@ export function OasisApp({
   connected: hostConnected,
   hostActions,
   transport,
+  useHostSync = noopHostSync,
 }: OasisAppProps = {}) {
-  const studioApi = transport ?? getStudioTransport();
+  const studioApi = transport!;
 
   const [page, setPage] = useState(() => resolvePage(initialSection));
   const [source, setSource] = useState(externalSnapshot);
@@ -141,7 +156,7 @@ export function OasisApp({
     () => resolveStudioThemeState(activeTheme, initialNativeDark),
     [activeTheme, initialNativeDark],
   );
-  const nativeDark = useSidecarHostSync({
+  const nativeDark = useHostSync({
     enabled: !full && externalSnapshot === undefined,
     transport: studioApi,
     effectiveLang,
@@ -309,4 +324,4 @@ export function OasisApp({
   );
 }
 
-export const OasisStudioApp = OasisApp;
+export type { OasisAppProps as OasisEmbeddedAppProps };

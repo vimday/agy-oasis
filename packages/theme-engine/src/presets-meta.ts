@@ -32,10 +32,10 @@ function makePreset(
 export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
   makePreset(
     'atelier', 'Atelier', '静域青石',
-    'Adaptive museum limestone & obsidian-graphite with unclipped mineral fjord accents.',
+    'Adaptive gallery limestone & atmospheric inkslate obsidian with unclipped mineral fjord accents.',
     'light', 'atelier-fjord',
     { surfaceHue: 82, surfaceChroma: 0.005, baseL: 0.958, stepDeltaL: 0.025, accentHue: 224, accentChroma: 0.086, warmth: 0.04, contrast: 1.02 },
-    { surfaceHue: 246, surfaceChroma: 0.007, baseL: 0.194, stepDeltaL: 0.030, accentHue: 224, accentChroma: 0.086, warmth: 0.0, contrast: 1.02 },
+    { surfaceHue: 246, surfaceChroma: 0.0125, baseL: 0.190, stepDeltaL: 0.031, accentHue: 224, accentChroma: 0.098, warmth: -0.02, contrast: 1.02 },
   ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',
     { surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026, accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0 }),

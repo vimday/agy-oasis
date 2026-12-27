@@ -1,0 +1,113 @@
+import { discoverLocalTypography } from '@agy-oasis/theme-engine/node.js';
+import { TYPOGRAPHY_PRESETS } from '@agy-oasis/theme-engine';
+import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
+import { fitHelp } from './usage.js';
+
+export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
+  const env = io.env ?? process.env;
+  const sub = args[0] ?? 'status';
+  const ctx = openSettingsContext(env);
+  try {
+    if (sub === 'status') {
+      const th = ctx.settings.getConfig().theme;
+      const p = th.params;
+      const disc = discoverLocalTypography({ homeDir: env.HOME });
+      const out = {
+        applyTypographyToHost: Boolean(th.applyTypographyToHost),
+        applyToHost: th.applyToHost,
+        monoFontFamily: p.monoFontFamily,
+        italicFontFamily: p.italicFontFamily,
+        ligatures: p.ligatures,
+        fontFeatures: p.fontFeatures,
+        italicComments: p.italicComments,
+        italicKeywords: p.italicKeywords,
+        fontThicken: p.fontThicken,
+        detected: disc.recommended,
+      };
+      if (flags.has('--json')) {
+        io.stdout(JSON.stringify(out, null, 2) + '\n');
+      } else {
+        const lines = [
+          `Host fonts  ${th.applyToHost ? 'On (with host theme)' : th.applyTypographyToHost ? 'On (typography only)' : 'Off'}`,
+          `Monospace   ${p.monoFontFamily || '(host default)'}`,
+          `Italic      ${p.italicFontFamily || '(inherit)'} · comments=${p.italicComments ? 'on' : 'off'} keywords=${p.italicKeywords ? 'on' : 'off'}`,
+          `Features    ${p.fontFeatures || 'calt, liga'} · ligatures=${p.ligatures ? 'on' : 'off'} thicken=${p.fontThicken ? 'on' : 'off'}`,
+          ...(disc.recommended ? [`Detected    ${disc.recommended.source}: ${disc.recommended.monoFontFamily}`] : []),
+        ];
+        io.stdout(fitHelp(lines.join('\n'), io.terminal?.columns || 80) + '\n');
+      }
+      return 0;
+    }
+    if (sub === 'import-ghostty' || sub === 'import') {
+      const disc = discoverLocalTypography({ homeDir: env.HOME, bypassCache: true });
+      const rec = disc.recommended;
+      if (!rec) {
+        io.stderr('No Ghostty or Neovim font configuration found in ~/.config/ghostty or ~/.config/nvim.\n');
+        return 1;
+      }
+      const patch = {
+        applyTypographyToHost: true,
+        monoFontFamily: rec.monoFontFamily,
+        italicFontFamily: rec.italicFontFamily,
+        fontFeatures: rec.fontFeatures,
+        ligatures: rec.ligatures,
+        italicComments: rec.italicComments,
+        italicKeywords: rec.italicKeywords,
+        fontThicken: rec.fontThicken,
+      };
+      ctx.settings.updateConfig({ theme: { applyTypographyToHost: true, params: { ...patch } } });
+      await notifySettingsChange(io, '/api/theme', patch);
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, source: rec.source, ...patch }) + '\n'
+        : `Imported ${rec.source} typography (${rec.monoFontFamily}) and enabled host fonts.\n`);
+      return 0;
+    }
+    if (sub === 'host-on' || sub === 'host-off') {
+      const applyTypographyToHost = sub === 'host-on';
+      ctx.settings.updateConfig({ theme: { applyTypographyToHost } });
+      await notifySettingsChange(io, '/api/theme', { applyTypographyToHost });
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, applyTypographyToHost }) + '\n'
+        : `Oasis host typography ${applyTypographyToHost ? 'enabled' : 'disabled'}\n`);
+      return 0;
+    }
+    if (sub === 'reset') {
+      const native = TYPOGRAPHY_PRESETS[0]!;
+      const patch = {
+        applyTypographyToHost: false,
+        monoFontFamily: native.monoFontFamily,
+        italicFontFamily: native.italicFontFamily,
+        fontFeatures: native.fontFeatures,
+        ligatures: native.ligatures,
+        italicComments: native.italicComments,
+        italicKeywords: native.italicKeywords,
+        fontThicken: native.fontThicken,
+      };
+      ctx.settings.updateConfig({ theme: { applyTypographyToHost: false, params: { ...patch } } });
+      await notifySettingsChange(io, '/api/theme', patch);
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, reset: true }) + '\n' : 'Oasis typography reset to host default\n');
+      return 0;
+    }
+    const presetTarget = sub === 'preset' ? args[1] : sub;
+    const preset = TYPOGRAPHY_PRESETS.find((p) => p.id === presetTarget);
+    if (!preset) {
+      io.stderr(`Unknown font option "${sub}". Use: status | import-ghostty | host-on | host-off | reset | ${TYPOGRAPHY_PRESETS.map((p) => p.id).join(' | ')}\n`);
+      return 1;
+    }
+    const patch = {
+      applyTypographyToHost: preset.id !== 'native',
+      monoFontFamily: preset.monoFontFamily,
+      italicFontFamily: preset.italicFontFamily,
+      fontFeatures: preset.fontFeatures,
+      ligatures: preset.ligatures,
+      italicComments: preset.italicComments,
+      italicKeywords: preset.italicKeywords,
+      fontThicken: preset.fontThicken,
+    };
+    ctx.settings.updateConfig({ theme: { applyTypographyToHost: patch.applyTypographyToHost, params: { ...patch } } });
+    await notifySettingsChange(io, '/api/theme', patch);
+    io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, preset: preset.id, ...patch }) + '\n'
+      : `Oasis typography preset set to ${preset.name} (${preset.monoFontFamily || 'host native'})\n`);
+    return 0;
+  } finally {
+    ctx.db.close();
+  }
+}

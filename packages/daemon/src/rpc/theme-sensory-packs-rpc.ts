@@ -4,6 +4,7 @@ import { isAudioSuppressed, OASIS_PROTOCOL_VERSION, parseCustomPetSlug, type Rul
 import { importCustomPetFromBuffers, importCustomPetFromZipBuffer, removeCustomPet } from '@agy-oasis/store';
 import {
   compileFromThemeConfig,
+  discoverLocalTypography,
   listCustomCssThemes,
   listThemePresets,
   loadThemeCss,
@@ -32,6 +33,11 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   registerTypedRpc(registry, 'theme.listPresets', () => ({
     presets: listThemePresets().map((p) => ({ ...p }) as Record<string, unknown>),
   }));
+
+  registerTypedRpc(registry, 'theme.discoverFonts', () => ({
+    ok: true,
+    ...discoverLocalTypography(),
+  }) as Record<string, unknown>);
 
   registerTypedRpc(registry, 'theme.listCustomCss', ({ id } = {}) => {
     const loaded = id ? loadThemeCss(deps.paths.themePacksDir, id) : null;

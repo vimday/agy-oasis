@@ -1,6 +1,6 @@
 import { Component, render, type ComponentChildren } from 'preact';
 import { createStudioI18n, resolveEffectiveLocale } from '@agy-oasis/i18n/studio';
-import { OasisStudioApp } from './App.js';
+import { OasisStudioApp } from './sidecar-app.js';
 import { copyStudioText } from './clipboard.js';
 
 interface BoundaryState {

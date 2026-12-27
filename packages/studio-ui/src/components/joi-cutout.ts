@@ -76,16 +76,17 @@ export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk
   let source: HTMLVideoElement | undefined, start = 0, stopped = false;
   let last: ImageData | undefined, from: ImageData | undefined;
 
+  const isValidDim = (w: number, h: number) => h >= 320 && h <= 720 && w === h * 2;
   const observe = (movie: HTMLVideoElement) => {
     const draw = (now: number) => {
       if (stopped) return;
-      if (movie.videoWidth !== 1280 || movie.videoHeight !== 640) { fail(); return; }
+      if (!isValidDim(movie.videoWidth, movie.videoHeight)) { fail(); return; }
       if (movie !== (talk.paused ? idle : talk)) {
         id = movie.requestVideoFrameCallback(draw);
         return;
       }
       if (movie !== source) {
-        if (gpu && source && source.videoWidth === 1280) { try { gpu.uploadPrev(source); } catch {} }
+        if (gpu && source && isValidDim(source.videoWidth, source.videoHeight)) { try { gpu.uploadPrev(source); } catch {} }
         start = now;
         source = movie;
         from = last;

@@ -228,10 +228,23 @@ export function createComposerStageInputController(opts: {
     doc.addEventListener('focusout', focusListener, { passive: true, capture: true });
   };
 
+  let lastPreviewScene = '';
+  let lastPreviewPianoMode = '';
+
   return {
     melody,
     sync(ctx, s, visSuppressed, audioMuted) {
       lastCtx = ctx;
+      const curScene = s.config.scene;
+      const curPianoMode = s.config.sensory.pianoMode;
+      if (
+        melody.isPreviewing() &&
+        (audioMuted || visSuppressed || (lastPreviewScene && curScene !== lastPreviewScene) || (lastPreviewPianoMode && curPianoMode !== lastPreviewPianoMode))
+      ) {
+        stopPreview();
+      }
+      lastPreviewScene = curScene;
+      lastPreviewPianoMode = curPianoMode;
       melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'nocturne');
       melody.setLoopMode(s.config.sensory.pianoMelodyLoop ?? 'repeat');
       const wantKeys =

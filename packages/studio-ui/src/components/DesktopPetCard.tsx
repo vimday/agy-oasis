@@ -143,7 +143,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     ? keyboardPortrait(character, snapshot.desktopPetPoses?.[character]) : 'none';
   const typing = working === 'animated';
   const fixed = character === 'joi' && activeStyle !== 'auto' && styleIds.includes(activeStyle);
-  const joi = character === 'joi' && !customEntry, hologram = joi && activeStyle === 'hologram' && displayMood !== 'error';
+  const joi = character === 'joi' && !customEntry, hologram = joi && activeStyle === 'hologram';
   const projected = hologram && !!charPoses?.hologram;
   const sleepPose = resolveCompanionPoseKey(character, 'idle', activeStyle, false);
   const sleepBlink = !projected && character === 'joi' && resting ? joiSleepBlink(sleepPose, usesOriginalJoiEyes(snapshot.desktopPetPoses?.joi), charPoses) : undefined;

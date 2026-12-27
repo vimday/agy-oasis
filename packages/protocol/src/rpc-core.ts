@@ -117,6 +117,10 @@ export const CoreRpcSchemaMap = {
     params: EmptyParamsSchema,
     result: z.object({ presets: z.array(GenericRecordSchema) }),
   },
+  'theme.discoverFonts': {
+    params: EmptyParamsSchema,
+    result: GenericRecordSchema,
+  },
   'theme.listCustomCss': {
     params: z.object({ id: PackIdSchema.optional() }).default({}),
     result: z.object({

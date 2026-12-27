@@ -454,6 +454,13 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "hologram_morph":
+            if localClip.hasMovingPortrait || (state.character == "joi" && (morphOverrideStyle ?? state.style) == "hologram") {
+                localClip.triggerPortraitFlourish()
+                localClip.triggerPortraitGlitch(up: true, strength: 1.05)
+                fxState.spawnImpactBurst(character: "joi", originX: 36.0, originY: 28.0, count: 6, prism: true, now: now)
+                showInteractiveQuip(customQuip ?? hologramCaption(zone: "glitch", firstPlay: false, counter: quipCounter), duration: durationSec ?? 2.4, mood: nil)
+                renderCurrentFrame(); reconcileTimers(); return
+            }
             if PetAtlasCache.isCustomCharacter(state.character) {
                 handleQuickPlay("spin_flourish")
                 return

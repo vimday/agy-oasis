@@ -5,7 +5,7 @@ import {
   PAD_X, PIANO_CANVAS_HEIGHT, type PianoKeyHit,
   draw3DPiano, drawHorizonPulse, drawRippleSpectrum, hexToRgb, hitTestPianoKey,
 } from './piano-renderer.js';
-import { BAND_HEIGHT, type BandAction, drawBandStage } from './band-renderer.js';
+import { BAND_HEIGHT, type BandAction, type BandBeatEvent, drawBandStage } from './band-renderer.js';
 import { type CyberRunAction, drawCyberRunStage } from './cyberrun-renderer.js';
 import { DUEL_HEIGHT, type DuelAction, drawDuelStage } from './duel-renderer.js';
 import { EXTRA_STAGE_IDS, isExtraStageMode } from './interactive-stages.js';
@@ -22,6 +22,7 @@ export {
 export interface PianoPointerOptions {
   onKeyStrike?: (hit: PianoKeyHit, pulse: VisualizerPulseEvent) => void;
   onRunnerAction?: (action: CyberRunAction | MelodyHopAction | BandAction | DuelAction | string, xRatio: number, midi?: number, bonusMidi?: number) => void;
+  onBandBeat?: (beat: BandBeatEvent) => void;
   onDragEnd?: () => void;
 }
 
@@ -35,7 +36,7 @@ export class PianoVisualizerEngine {
     mode: 'off', themeSlug: 'obsidian', isDark: true, accentHex: '#8972E6', contextPct: 0, muted: false,
   };
   private widthCss = 400; private padX = PAD_X; private lastStaticSig = ''; private animating = false; private lastPhysicsAt = 0;
-  private unsub: (() => void) | null = null; private unbindPointer: (() => void) | null = null;
+  private unsub: (() => void) | null = null; private unbindPointer: (() => void) | null = null; private onBandBeat?: (beat: BandBeatEvent) => void;
 
   constructor(clock: OasisMotionClock, id = 'oasis-piano-visualizer') { this.clock = clock; this.subId = id; }
 
@@ -83,6 +84,7 @@ export class PianoVisualizerEngine {
 
   bindInteractivePointer(opts: PianoPointerOptions = {}): () => void {
     this.unbindPointer?.();
+    this.onBandBeat = opts.onBandBeat;
     const canvas = this.canvas;
     if (!canvas) return () => {};
 
@@ -138,9 +140,13 @@ export class PianoVisualizerEngine {
           this.wakeAndDraw(nowMs);
           opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
         } else if (this.config.mode === 'band' || this.config.mode === 'duel') {
-          const hit = this.config.mode === 'band' ? this.physics.band.triggerPointer(xRatio, nowMs) : this.physics.duel.triggerPointer(xRatio, nowMs);
+          const hit = this.config.mode === 'band' ? this.physics.band.triggerPointer(xRatio, nowMs, false) : this.physics.duel.triggerPointer(xRatio, nowMs);
           this.wakeAndDraw(nowMs);
           opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
+          if (this.config.mode === 'band') {
+            activeGlidePointerId = e.pointerId; lastGlideSlot = 'memberIdx' in hit ? (hit.memberIdx ?? -1) : -1;
+            try { canvas.setPointerCapture?.(e.pointerId); } catch {}
+          }
         } else {
           const action = this.physics.cyberrun.triggerPointer(xRatio, nowMs);
           this.wakeAndDraw(nowMs);
@@ -158,21 +164,29 @@ export class PianoVisualizerEngine {
     };
 
     const onMove = (e: PointerEvent) => {
-      if (activeGlidePointerId !== null && e.pointerId === activeGlidePointerId && this.config.mode === 'melodyhop' && !this.config.muted) {
+      const m = this.config.mode;
+      if (activeGlidePointerId !== null && e.pointerId === activeGlidePointerId && (m === 'melodyhop' || m === 'band') && !this.config.muted) {
         const xRatio = toXRatio(e);
         if (xRatio === null) return;
-        const slot = Math.min(8, Math.floor(xRatio * 9));
+        const slots = m === 'band' ? this.physics.band.activeCount : 9;
+        const slot = Math.min(slots - 1, Math.floor(xRatio * slots));
         if (slot === lastGlideSlot) return;
         lastGlideSlot = slot;
         const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
         this.physics.markUserPulse(nowMs);
-        const hit = this.physics.melodyhop.triggerPointer(xRatio, nowMs, true);
+        const hit = m === 'band' ? this.physics.band.triggerPointer(xRatio, nowMs, true) : this.physics.melodyhop.triggerPointer(xRatio, nowMs, true);
         this.wakeAndDraw(nowMs);
         opts.onRunnerAction?.(hit.action, hit.xRatio, hit.midi, hit.bonusMidi);
         return;
       }
+      if (m === 'band' && !this.config.muted && activeGlidePointerId === null) {
+        const xr = toXRatio(e);
+        if (xr !== null && this.physics.band.setHover(xr)) this.wakeAndDraw(typeof performance !== 'undefined' ? performance.now() : Date.now());
+        return;
+      }
       if (activePointerId !== null && e.pointerId === activePointerId) strikeFromEvent(e, 0.84);
     };
+    const onLeave = () => { if (this.config.mode === 'band' && this.physics.band.setHover(null)) this.wakeAndDraw(typeof performance !== 'undefined' ? performance.now() : Date.now()); };
 
     const onEnd = (e: PointerEvent) => {
       if (activeGlidePointerId !== null && e.pointerId === activeGlidePointerId) {
@@ -184,7 +198,7 @@ export class PianoVisualizerEngine {
       opts.onDragEnd?.();
     };
 
-    const events = [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onEnd], ['pointercancel', onEnd], ['lostpointercapture', onEnd]] as const;
+    const events = [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onEnd], ['pointercancel', onEnd], ['lostpointercapture', onEnd], ['pointerleave', onLeave]] as const;
     for (const [ev, fn] of events) canvas.addEventListener(ev, fn);
     const unbind = () => {
       for (const [ev, fn] of events) canvas.removeEventListener(ev, fn);
@@ -215,7 +229,8 @@ export class PianoVisualizerEngine {
     if (mode !== prev.mode || (muted && !prev.muted)) this.stopMotion();
     if (mode === 'off' || muted) return this.drawIfDirty();
     if (mode === 'band' && (mode !== prev.mode || next.activeWorkers !== undefined || next.tokensPerSec !== undefined)) {
-      this.physics.band.setLiveTelemetry(this.config.activeWorkers, this.config.tokensPerSec);
+      const animatedChange = this.physics.band.setLiveTelemetry(this.config.activeWorkers, this.config.tokensPerSec, mode !== prev.mode);
+      if (animatedChange && !this.animating) this.wakeAndDraw(typeof performance !== 'undefined' ? performance.now() : Date.now());
     }
     if (mode === 'cyberrun' || mode === 'melodyhop' || mode === 'band' || mode === 'duel' || isExtraStageMode(mode)) {
       const active = Boolean(aiWorking) || (mode === 'band' && (this.config.activeWorkers ?? 0) > 0);
@@ -311,20 +326,16 @@ export class PianoVisualizerEngine {
       this.lastPhysicsAt = nowMs;
       if (this.physics.lastPulseAt > nowMs || nowMs - this.physics.lastPulseAt > 60_000) this.physics.lastPulseAt = nowMs;
       elapsed = Math.max(24, Math.min(64, Number.isFinite(dtMs) ? dtMs : 28));
-    } else if (elapsed < 0) {
-      this.lastPhysicsAt = nowMs; return true;
-    }
+    } else if (elapsed < 0) { this.lastPhysicsAt = nowMs; return true; }
     const cap = this.clock.getFpsCap();
-    const minStepMs = cap > 0 ? Math.max(8, Math.floor((1000 / cap) * 0.72)) : 24;
-    if (elapsed >= minStepMs) {
+    if (elapsed >= (cap > 0 ? Math.max(8, Math.floor((1000 / cap) * 0.72)) : 24)) {
       this.lastPhysicsAt = nowMs;
       try {
         const res = this.physics.step(elapsed, this.config.mode, nowMs);
+        if (this.config.mode === 'band') { const beat = this.physics.band.consumeBeat(); if (beat) this.onBandBeat?.(beat); }
         this.drawFrame();
         if (res.settled) { this.animating = false; this.lastPhysicsAt = 0; return false; }
-      } catch {
-        this.animating = false; this.lastPhysicsAt = 0; return false;
-      }
+      } catch { this.animating = false; this.lastPhysicsAt = 0; return false; }
     }
     return true;
   }

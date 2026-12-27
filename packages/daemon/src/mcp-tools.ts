@@ -142,7 +142,9 @@ export class OasisToolExecutor {
     }
     let cfg = this.deps.settings.applyScenePreset(parsedScene.data);
     if (typeof args.muted === 'boolean') {
-      cfg = this.deps.settings.updateConfig({ sensory: { muted: args.muted } });
+      const patch: { muted: boolean; acousticEngine?: 'felt' } = { muted: args.muted };
+      if (!args.muted && cfg.sensory.acousticEngine === 'off') patch.acousticEngine = 'felt';
+      cfg = this.deps.settings.updateConfig({ sensory: patch });
     }
     this.deps.onConfigChanged?.();
     const packs = this.deps.packs.listSummaries();

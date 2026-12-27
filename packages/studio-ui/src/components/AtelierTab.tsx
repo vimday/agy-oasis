@@ -6,6 +6,7 @@ import { resolvePreviewSeed } from '../host-theme-detect.js';
 import type { StudioTransport } from '../transport.js';
 import type { StudioSnapshot, ThemeParams } from '../types.js';
 import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
+import { AtelierTypographyCard } from './AtelierTypographyCard.js';
 import { ThemePreview, ThemeSwatch } from './ThemePreview.js';
 import { paletteOf, useAppearanceSession, type Palette } from './AppearanceSession.js';
 
@@ -322,6 +323,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           </div>
         </div>
       </section>
+      <AtelierTypographyCard theme={active} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
+        onChange={(patch) => change(patch)} onStatus={onStatus} t={t} />
       <details class="oasis-card oasis-custom-css" open={editor.open} onToggle={(e) => {
         const open = e.currentTarget.open;
         setEditor((prev) => prev.open === open ? prev : { ...prev, open });

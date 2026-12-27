@@ -608,10 +608,12 @@ final class PetMetalRenderer {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let rigCache: PetRigTextureCache
+    private let hologramPass: PetHologramMetalPass
     private var spritePipeline: MTLRenderPipelineState?
     private var shadowPipeline: MTLRenderPipelineState?
     private var tarsPipeline: MTLRenderPipelineState?
     private var tailPipeline: MTLRenderPipelineState?
+    private var hologramPipeline: MTLRenderPipelineState?
     private var textures: [String: TexEntry] = [:]
     private var atlasTextures: [String: TexEntry] = [:]
     private var walkGrid: (profile: PetWalkProfile, buffer: MTLBuffer)?
@@ -620,6 +622,7 @@ final class PetMetalRenderer {
 
     let metalLayer: CAMetalLayer
     var isReady: Bool { spritePipeline != nil && shadowPipeline != nil }
+    var isHologramReady: Bool { hologramPipeline != nil }
 
     init?(onReady: @escaping () -> Void = {}) {
         guard let dev = MTLCreateSystemDefaultDevice(),
@@ -627,6 +630,7 @@ final class PetMetalRenderer {
         device = dev
         queue = q
         rigCache = PetRigTextureCache(device: dev, queue: q)
+        hologramPass = PetHologramMetalPass(device: dev)
 
         let layer = CAMetalLayer()
         layer.device = dev
@@ -641,9 +645,9 @@ final class PetMetalRenderer {
         layer.maximumDrawableCount = 3
         metalLayer = layer
 
-        // Compile all 4 MSL 3.0 pipelines asynchronously off the main thread (0ms startup hitch)
+        // Compile all 5 MSL 3.0 pipelines asynchronously off the main thread (0ms startup hitch)
         let opts = Self.makeCompileOptions()
-        let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders
+        let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders + "\n" + kPetHologramShaderSource
         dev.makeLibrary(source: fullSource, options: opts) { [weak self] lib, _ in
             guard let self, let lib,
                   let vSprite = lib.makeFunction(name: "petSoftBodyVertex"),
@@ -653,7 +657,9 @@ final class PetMetalRenderer {
                   let vTars = lib.makeFunction(name: "petTarsSlabVertex"),
                   let fTars = lib.makeFunction(name: "petTarsSlabFragment"),
                   let vTail = lib.makeFunction(name: "petTailLayerVertex"),
-                  let fTail = lib.makeFunction(name: "petTailLayerFragment") else { return }
+                  let fTail = lib.makeFunction(name: "petTailLayerFragment"),
+                  let vHolo = lib.makeFunction(name: "petHologramVertex"),
+                  let fHolo = lib.makeFunction(name: "petHologramFragment") else { return }
 
             func makePipe(v: MTLFunction, f: MTLFunction) -> MTLRenderPipelineState? {
                 let desc = MTLRenderPipelineDescriptor()
@@ -673,12 +679,14 @@ final class PetMetalRenderer {
                   let sh = makePipe(v: vShadow, f: fShadow) else { return }
             let tp = makePipe(v: vTars, f: fTars)
             let tlp = makePipe(v: vTail, f: fTail)
+            let hp = makePipe(v: vHolo, f: fHolo)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.spritePipeline = sp
                 self.shadowPipeline = sh
                 self.tarsPipeline = tp
                 self.tailPipeline = tlp
+                self.hologramPipeline = hp
                 onReady()
             }
         }
@@ -710,19 +718,30 @@ final class PetMetalRenderer {
 
     static func verifyShaderLibraryCompiles() -> Bool {
         guard let dev = MTLCreateSystemDefaultDevice() else { return true }
-        let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders
+        let fullSource = kPetMetalShaderSource + "\n" + kPetMetalRigExtraShaders + "\n" + kPetHologramShaderSource
         guard let lib = try? dev.makeLibrary(source: fullSource, options: makeCompileOptions()) else { return false }
         let fns = [
             "petSoftBodyVertex", "petSoftBodyFragment", "petShadowVertex", "petShadowFragment",
             "petTarsSlabVertex", "petTarsSlabFragment", "petTailLayerVertex", "petTailLayerFragment",
+            "petHologramVertex", "petHologramFragment",
         ]
         return fns.allSatisfy { lib.makeFunction(name: $0) != nil }
+    }
+
+    @discardableResult
+    func renderHologram(frame: PetHologramFrame, viewBounds: CGRect, spriteRect: CGRect) -> Bool {
+        guard let hologramPipeline else { return false }
+        return hologramPass.render(
+            frame: frame, pipeline: hologramPipeline, commandQueue: queue,
+            metalLayer: metalLayer, viewBounds: viewBounds, spriteRect: spriteRect
+        )
     }
 
     func releaseAll() {
         textures.removeAll(keepingCapacity: false)
         atlasTextures.removeAll(keepingCapacity: false)
         rigCache.releaseAll()
+        hologramPass.flushCache()
         walkGrid = nil
     }
 

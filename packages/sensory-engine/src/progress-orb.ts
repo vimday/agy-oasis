@@ -100,14 +100,22 @@ export class ProgressOrbEngine {
       target: canvas,
       pauseOnBlur: true,
     });
-    if (this.shouldAnimate()) this.wake();
-    else this.snapToTarget();
+    if (this.shouldAnimate()) {
+      this.drawNow();
+      this.wake();
+    } else {
+      this.snapToTarget();
+    }
   }
 
   detach(): void {
     this.unsub?.();
     this.unsub = null;
     this.animating = false;
+    this.mode = 'idle';
+    this.t = 0;
+    this.tiltX = this.tiltY = this.targetX = this.targetY = 0;
+    for (let i = 0; i < this.particles.length; i++) this.particles[i] = orbParticleTarget('idle', i, 0);
     this.canvas = null;
     this.ctx = null;
   }
@@ -133,8 +141,10 @@ export class ProgressOrbEngine {
       this.targetX = 0;
       this.targetY = 0;
     }
-    if (prev !== mode || this.shouldAnimate()) this.wake();
-    else this.drawNow();
+    if (prev !== mode || this.shouldAnimate()) {
+      this.drawNow();
+      this.wake();
+    } else this.drawNow();
   }
 
   setHoverTilt(nx: number, ny: number): void {

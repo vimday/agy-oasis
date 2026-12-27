@@ -6,15 +6,51 @@ export const BAND_HEIGHT = 56;
 export const BAND_MIN_MEMBERS = 4;
 export const BAND_MAX_MEMBERS = 10;
 export type BandRole = 'keys' | 'guitar' | 'bass' | 'drums' | 'keytar' | 'sax' | 'dj' | 'violin' | 'perc' | 'vocal';
-export type BandAction = 'solo' | 'encore';
-export type BandPose = 'play' | 'toss' | 'catch' | 'duet' | 'highfive' | 'swap';
+export type BandAction = 'solo' | 'encore' | 'glide';
+export type BandPose = 'play' | 'toss' | 'catch' | 'duet' | 'highfive' | 'swap' | 'solo';
 export type BandInteractionKind = 'none' | 'pass' | 'duet' | 'swap' | 'wave' | 'highfive';
 export type BandGlyph = '0x' | '</>' | '=>' | '{}' | '♪' | '♫' | '✦';
+export type BandTempoTier = 0 | 1 | 2 | 3;
 
 export const BAND_CAST: readonly [BandRole, readonly [number, number]][] = [
   ['keys', [64, 71]], ['guitar', [76, 83]], ['bass', [52, 59]], ['drums', [69, 74]],
   ['keytar', [71, 78]], ['sax', [67, 74]], ['dj', [55, 62]], ['violin', [79, 86]], ['perc', [62, 69]], ['vocal', [72, 79]],
 ];
+
+const GROOVE_CHORDS: readonly (readonly number[])[] = [
+  [50, 57, 62, 66, 69, 73, 76], // Dmaj9
+  [47, 54, 59, 62, 66, 69, 74], // Bm9
+  [43, 50, 55, 59, 62, 66, 71], // Gmaj9
+  [45, 52, 57, 61, 64, 67, 73], // A13
+];
+const GROOVE_PATTERN = [0, 4, 2, 5, 1, 6, 3, 5, 0, 3, 4, 6, 2, 5, 4, 3] as const;
+
+export function bandTempoTier(tps: number, working: boolean): BandTempoTier {
+  if (!working || !Number.isFinite(tps) || tps <= 0) return 0;
+  return tps >= 150 ? 3 : tps >= 45 ? 2 : 1;
+}
+
+export function bandGrooveNote(
+  step: number, role: BandRole, tier: BandTempoTier,
+): { midi: number; bonusMidi?: number; durationMs: number; intensity: number } {
+  const chord = GROOVE_CHORDS[Math.floor(step / 16) % GROOVE_CHORDS.length]!;
+  const slot = GROOVE_PATTERN[step % GROOVE_PATTERN.length]!;
+  const isBass = role === 'bass' || role === 'dj';
+  const isHigh = role === 'guitar' || role === 'violin' || role === 'vocal' || role === 'keytar';
+  const baseIdx = isBass ? (step % 2 === 0 ? 0 : 1) : isHigh ? Math.min(chord.length - 1, 3 + (slot % 4)) : Math.min(chord.length - 1, 2 + (slot % 4));
+  const midi = chord[baseIdx]!;
+  const accent = step % 4 === 0;
+  const bonusMidi = tier >= 3 && accent ? chord[Math.min(chord.length - 1, baseIdx + 2)] : tier >= 2 && step % 8 === 0 ? chord[Math.min(chord.length - 1, baseIdx + 1)] : undefined;
+  const durationMs = tier >= 3 ? 280 : tier === 2 ? 380 : 520;
+  const intensity = (accent ? 0.36 : 0.25) + (tier >= 3 ? 0.08 : tier === 2 ? 0.04 : 0);
+  return { midi, bonusMidi, durationMs, intensity };
+}
+
+export function bandRoleGlyph(role: BandRole, seq: number, chord: boolean): BandGlyph {
+  if (role === 'keys') return (['</>', '{}', '=>'] as const)[seq % 3]!;
+  if (chord) return '♫';
+  return seq % 5 === 0 ? '✦' : seq % 2 === 0 ? '♪' : '♫';
+}
 
 export function bandSlotX(index: number, count: number): number {
   const n = Math.max(BAND_MIN_MEMBERS, Math.min(BAND_MAX_MEMBERS, count));
@@ -32,18 +68,21 @@ export interface BandMember {
   pose: BandPose; poseMs: number; bob: number; play: number; jump: number; vy: number; spot: number; waveDelayMs: number;
 }
 export interface MatrixDrop { x: number; y: number; speed: number; len: number; seed: number; bright: number; }
-export interface BandPacket { fromIdx: number; toIdx: number; progress: number; durationMs: number; label: '{}' | '0x' | '♪' | '=>'; }
+export interface BandPacket { fromIdx: number; toIdx: number; progress: number; durationMs: number; label: '{}' | '0x' | '♪' | '♫' | '=>'; }
 export interface BandInteraction { kind: BandInteractionKind; a: number; b: number; ageMs: number; maxMs: number; tag: string; }
 export interface BandBubble { memberIdx: number; text: string; delayMs: number; ageMs: number; maxMs: number; gold: boolean; }
 export interface BandNoteFx { x: number; y: number; vx: number; vy: number; glyph: BandGlyph; gold: boolean; age: number; maxMs: number; }
 export interface BandWaveFx { x: number; y: number; maxR: number; gold: boolean; age: number; maxMs: number; }
-export interface BandPointerResult { action: BandAction; role: BandRole; midi: number; bonusMidi?: number; xRatio: number; }
+export interface BandPointerResult { action: BandAction; role: BandRole; midi: number; bonusMidi?: number; xRatio: number; memberIdx?: number; }
+export interface BandBeatEvent { role: BandRole; midi: number; bonusMidi?: number; xRatio: number; intensity: number; durationMs: number; tier: BandTempoTier; }
 
 export interface BandState {
   readonly members: readonly BandMember[];
   readonly activeCount: number;
   readonly liveTps: number;
   readonly tempoMul: number;
+  readonly tempoTier: BandTempoTier;
+  readonly hoverIdx: number;
   readonly rain: readonly MatrixDrop[];
   readonly eq: Float32Array;
   readonly packet: BandPacket | null;
@@ -114,4 +153,46 @@ export function pickBandBanter(seed: number, zh = false, zhTw = false): readonly
 export function pickBandQuip(seed: number, zh = false, zhTw = false): string {
   const list = zhTw ? QUIPS_ZH_TW : zh ? QUIPS_ZH : QUIPS_EN;
   return list[Math.abs(seed) % list.length]!;
+}
+
+export function applyBandChoreo(
+  kind: 'pass' | 'duet' | 'swap' | 'wave' | 'highfive',
+  members: readonly BandMember[], n: number, aIdx: number, bIdx: number, seq: number,
+  waves: BandWaveFx[], pushWave: (list: BandWaveFx[], max: number, item: BandWaveFx) => void,
+): { interaction: BandInteraction; packet?: BandPacket; cooldownMs: number; banter: [number, number, boolean] | [number] } {
+  const ai = ((aIdx % n) + n) % n;
+  let bi = ((bIdx % n) + n) % n;
+  if (ai === bi) bi = (ai + 1) % n;
+  const a = members[ai]!, b = members[bi]!;
+  if (kind === 'pass') {
+    a.facing = b.x >= a.x ? 1 : -1; b.facing = a.x >= b.x ? 1 : -1; a.pose = 'toss'; a.poseMs = 260;
+    const label = (['{}', '♪', '=>', '♫'] as const)[seq % 4]!;
+    return { interaction: { kind: 'pass', a: ai, b: bi, ageMs: 0, maxMs: 420, tag: 'SYNC' }, packet: { fromIdx: ai, toIdx: bi, progress: 0, durationMs: 360, label }, cooldownMs: 680, banter: [ai, bi, false] };
+  }
+  if (kind === 'duet') {
+    const mid = (a.x + b.x) * 0.5, left = a.x <= b.x, sep = n > 6 ? 0.02 : 0.028;
+    a.targetDx = (mid + (left ? -sep : sep)) - a.x; b.targetDx = (mid + (left ? sep : -sep)) - b.x;
+    a.facing = left ? 1 : -1; b.facing = left ? -1 : 1; a.pose = b.pose = 'duet'; a.poseMs = b.poseMs = 560; a.bob = b.bob = 0.9; a.play = b.play = 0.95;
+    return { interaction: { kind: 'duet', a: ai, b: bi, ageMs: 0, maxMs: 560, tag: 'JAM' }, cooldownMs: 780, banter: [ai, bi, false] };
+  }
+  if (kind === 'swap') {
+    const oldAx = a.x + a.dx, oldBx = b.x + b.dx, tmpX = a.x;
+    a.x = b.x; b.x = tmpX; a.dx = oldAx - a.x; a.targetDx = 0; b.dx = oldBx - b.x; b.targetDx = 0;
+    a.facing = a.x >= oldAx ? 1 : -1; b.facing = b.x >= oldBx ? 1 : -1;
+    a.pose = b.pose = 'swap'; a.poseMs = b.poseMs = 520; a.vy = 2.8; b.vy = 1.5; a.bob = b.bob = 0.95; a.play = b.play = 0.9;
+    return { interaction: { kind: 'swap', a: ai, b: bi, ageMs: 0, maxMs: 540, tag: 'SWAP' }, cooldownMs: 820, banter: [ai, bi, false] };
+  }
+  if (kind === 'wave') {
+    const order = Array.from({ length: n }, (_, i) => i).sort((i, j) => members[j]!.x - members[i]!.x);
+    const stepMs = Math.max(42, Math.round(280 / n));
+    for (let k = 0; k < n; k++) { const m = members[order[k]!]!; m.waveDelayMs = k * stepMs; m.facing = k === 0 ? -1 : 1; }
+    return { interaction: { kind: 'wave', a: order[0]!, b: order[n - 1]!, ageMs: 0, maxMs: 480, tag: 'WAVE' }, cooldownMs: 720, banter: [order[0]!] };
+  }
+  const sorted = Array.from({ length: n }, (_, i) => i).sort((i, j) => members[i]!.x - members[j]!.x);
+  const pair = Math.min(n - 2, Math.max(0, aIdx % Math.max(1, n - 1))), la = sorted[pair]!, rb = sorted[pair + 1]!;
+  const ma = members[la]!, mb = members[rb]!, mid = (ma.x + mb.x) * 0.5;
+  ma.targetDx = (mid - 0.016) - ma.x; mb.targetDx = (mid + 0.016) - mb.x;
+  ma.facing = 1; mb.facing = -1; ma.pose = mb.pose = 'highfive'; ma.poseMs = mb.poseMs = 480; ma.vy = mb.vy = 2.0; ma.bob = mb.bob = 0.95;
+  pushWave(waves, 3, { x: mid, y: 20, maxR: 11, gold: true, age: 0, maxMs: 280 });
+  return { interaction: { kind: 'highfive', a: la, b: rb, ageMs: 0, maxMs: 500, tag: 'GG!' }, cooldownMs: 780, banter: [la, rb, true] };
 }

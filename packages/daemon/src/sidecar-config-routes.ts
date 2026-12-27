@@ -6,7 +6,7 @@ import {
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
 import { getThemePreset, PRESET_SEEDS } from '@agy-oasis/theme-engine';
-import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
+import { discoverLocalTypography, loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
 import { petWalkIssue } from './desktop-pet-helpers.js';
 import { clearDesktopPetArtCache } from './pet-assets.js';
@@ -190,6 +190,11 @@ export async function handleConfigAndThemeRoutes(
     return true;
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/fonts') {
+    sendJson(res, 200, { ok: true, ...discoverLocalTypography() });
+    return true;
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/theme') {
     const body = await readJsonBody(req);
     const preset = body.preset === undefined ? undefined : ThemePresetIdSchema.parse(body.preset);
@@ -213,9 +218,19 @@ export async function handleConfigAndThemeRoutes(
           if (isFiniteNum(body.warmth)) p.warmth = body.warmth;
           if (isFiniteNum(body.radiusScale)) p.radiusScale = body.radiusScale;
           if (typeof body.mode === 'string') p.mode = body.mode;
+          if (typeof body.fontFamily === 'string') p.fontFamily = body.fontFamily;
+          if (typeof body.monoFontFamily === 'string') p.monoFontFamily = body.monoFontFamily;
+          if (typeof body.italicFontFamily === 'string') p.italicFontFamily = body.italicFontFamily;
+          if (isFiniteNum(body.codeFontSizePx)) p.codeFontSizePx = body.codeFontSizePx;
+          if (typeof body.ligatures === 'boolean') p.ligatures = body.ligatures;
+          if (typeof body.fontFeatures === 'string') p.fontFeatures = body.fontFeatures;
+          if (typeof body.italicComments === 'boolean') p.italicComments = body.italicComments;
+          if (typeof body.italicKeywords === 'boolean') p.italicKeywords = body.italicKeywords;
+          if (typeof body.fontThicken === 'boolean') p.fontThicken = body.fontThicken;
           return ctx.settings.updateConfig({
             theme: {
               ...(typeof body.applyToHost === 'boolean' ? { applyToHost: body.applyToHost } : {}),
+              ...(typeof body.applyTypographyToHost === 'boolean' ? { applyTypographyToHost: body.applyTypographyToHost } : {}),
               ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
               ...(typeof body.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: body.borderBeamEnabled } : {}),
               ...(typeof body.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: body.perimeterRingEnabled } : {}),

@@ -113,13 +113,14 @@ export function createFooterHostDock(): FooterHostDock {
   let availW: number | undefined;
   let observedToolbar: HTMLElement | null = null;
   let isOverlay = false;
-  let positionedHost: { el: HTMLElement; prev: string } | null = null;
+  let positionedHost: HTMLElement | null = null;
   let ro: ResizeObserver | null = null;
 
   const releasePos = () => {
     if (!positionedHost) return;
-    if (!positionedHost.el.querySelector?.(':scope > [data-oasis-root="composer-stage"]')) {
-      positionedHost.el.style.position = positionedHost.prev;
+    if (!positionedHost.querySelector?.(':scope > [data-oasis-root="composer-stage"]')) {
+      const prev = positionedHost.getAttribute?.('data-oasis-pos-prev');
+      if (prev !== null && prev !== undefined) { positionedHost.style.position = prev; positionedHost.removeAttribute?.('data-oasis-pos-prev'); }
     }
     positionedHost = null;
   };
@@ -155,8 +156,9 @@ export function createFooterHostDock(): FooterHostDock {
         observedToolbar = toolbar; isOverlay = useOv; availW = undefined;
         if (useOv) {
           if (ctx.win.getComputedStyle?.(parent).position === 'static') {
-            if (positionedHost && positionedHost.el !== parent) releasePos();
-            if (!positionedHost) positionedHost = { el: parent, prev: parent.style.position };
+            if (positionedHost && positionedHost !== parent) releasePos();
+            if (!parent.hasAttribute?.('data-oasis-pos-prev')) parent.setAttribute?.('data-oasis-pos-prev', parent.style.position || '');
+            positionedHost = parent;
             parent.style.position = 'relative';
           }
           handle = ctx.anchors.mountShadowHost('footer-hud', parent, { css });
@@ -177,6 +179,7 @@ export function createFooterHostDock(): FooterHostDock {
           ro.observe(toolbar);
           if (useOv) {
             if (card) ro.observe(card);
+            if (parent !== card && parent !== toolbar) ro.observe(parent);
             for (let i = 0; i < (toolbar.children?.length ?? 0); i++) ro.observe(toolbar.children[i]!);
           }
         }

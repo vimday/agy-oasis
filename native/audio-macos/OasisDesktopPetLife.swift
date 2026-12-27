@@ -396,6 +396,13 @@ extension OasisDesktopPetPanel {
 
     func computeDesiredDisplayState(_ now: CFAbsoluteTime) -> (active: Bool, highRate: Bool) {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible else { return (false, false) }
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // Zero-copy Metal Hologram Joi: calm 30Hz matching 30fps HEVC video while resting/speaking,
+        // boosting to 60-120Hz only during hover tilt, crossfade, reveal, glitch, ripple or flourish;
+        // drops to strict 0.0% CPU/GPU whenever `localClip.occluded`, screen-asleep, or finished sleeping!
+        if localClip.isPortraitLoadingOrActive && !reduceMotion {
+            return (true, localClip.hologramNeedsHighRate)
+        }
         let occluded = !panel.occlusionState.contains(.visible)
         if occluded && (physicsState.continuousWalk || (!physicsState.isActive(now: now) && !isEdgePeekSliding())) {
             return (false, false)
@@ -408,7 +415,6 @@ extension OasisDesktopPetPanel {
             default: return true
             }
         }()
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let activePhysics = physicsState.isActive(now: now) && (!reduceMotion || physicsState.isDragging)
         if presentation.waking(now) || presentation.greetingActive(now) || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil))
             || activeDirectReaction || hasActiveTarsReaction || longPressActive

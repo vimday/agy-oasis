@@ -130,6 +130,7 @@ final class DisplayTickDriver {
     private var lastTimestamp: Double = 0
     private(set) var isRunning = false
     private(set) var isHighRate = false
+    var isAttached: Bool { modernLink != nil || legacyLink != nil }
 
     private struct LegacyState {
         var running = false

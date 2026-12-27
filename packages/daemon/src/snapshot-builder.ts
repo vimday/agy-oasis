@@ -51,11 +51,12 @@ export function mapVoice(engine: string): AcousticVoice {
 // Send a committed mode and its sound/effect settings together without reading usage tables.
 export function buildStudioModePatch(
   cfg: OasisConfig, audioBridge?: NativeAudioCompanionBridge,
-): Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'sensory' | 'desktopPet' | 'desktopPetAvailable'> {
+): Pick<StudioSnapshot, 'scene' | 'muted' | 'voice' | 'hudShowCache' | 'sensory' | 'desktopPet' | 'desktopPetAvailable'> {
   return {
     scene: cfg.scene,
     muted: cfg.sensory.muted,
     voice: mapVoice(cfg.sensory.acousticEngine),
+    hudShowCache: cfg.telemetry.hudShowCache,
     desktopPet: cfg.desktopPet,
     desktopPetAvailable: Boolean(audioBridge?.isAvailable()),
     sensory: {
@@ -89,10 +90,21 @@ export function buildStudioThemePatch(
   const p = cfg.theme.params;
   return {
     theme: {
-      applyToHost: cfg.theme.applyToHost, enabled: cfg.theme.enabled, mode: p.mode, preset: cfg.theme.preset,
+      applyToHost: cfg.theme.applyToHost,
+      applyTypographyToHost: Boolean(cfg.theme.applyTypographyToHost),
+      enabled: cfg.theme.enabled, mode: p.mode, preset: cfg.theme.preset,
       stepDeltaL: p.stepDeltaL, circadianWarmth: p.circadianWarmth, hue: p.accentHue, chroma: p.accentChroma,
       lightness: p.baseL, contrast: p.contrast, surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma,
       warmth: p.warmth, radiusScale: p.radiusScale,
+      fontFamily: p.fontFamily ?? '',
+      monoFontFamily: p.monoFontFamily ?? '',
+      italicFontFamily: p.italicFontFamily ?? '',
+      codeFontSizePx: p.codeFontSizePx ?? 0,
+      ligatures: p.ligatures !== false,
+      fontFeatures: p.fontFeatures ?? 'calt, liga',
+      italicComments: p.italicComments !== false,
+      italicKeywords: Boolean(p.italicKeywords),
+      fontThicken: Boolean(p.fontThicken),
       customCssTheme: cfg.theme.customCssThemeId ?? p.customCssThemeId ?? 'default',
       customCssThemes,
     },

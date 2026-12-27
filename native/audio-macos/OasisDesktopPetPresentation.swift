@@ -253,7 +253,7 @@ extension OasisDesktopPetPanel {
     func bodyPose(mood: String, now: CFAbsoluteTime) -> String {
         let activeStyle = morphOverrideStyle ?? state.style
         if activeStyle == "auto", presentation.autoPortrait.showing { return "hologram" }
-        if state.character == "joi", activeStyle == "hologram", mood != "error",
+        if state.character == "joi", activeStyle == "hologram",
            PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false) != nil { return "hologram" }
         if presentation.waking(now) {
             return presentation.wake != nil ? DesktopPetState.defaultPose(for: state.character)
@@ -345,8 +345,9 @@ extension OasisDesktopPetPanel {
         }
         var due = presentation.waking(now) ? presentation.wakeEnd : presentation.clock.deadline
         if state.character == "joi" {
+            let sustainedOccluded = localClip.occluded && (occludedSince == 0 || (now - occludedSince) >= 2.0)
             let enabled = state.style == "auto" && !reduced && !state.zenMode && !isAutoSleeping
-                && !localClip.occluded && !presentation.waking(now) && morphOverrideStyle == nil
+                && !sustainedOccluded && !presentation.waking(now) && morphOverrideStyle == nil
                 && presentation.clock.visible != "sleep"
             let occupied = isDraggingPanel || physicsState.isWalking || physicsState.gait.amount > 0
                 || physicsState.isFlinging || longPressActive || touch.isHighFive(now)

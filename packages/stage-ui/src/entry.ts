@@ -57,9 +57,9 @@ export function mountOasisStage(
   runtime.register(createCommandPaletteModule((ctrl) => runtime.registerCommandPaletteController(ctrl)));
   runtime.register(createNativePageModule((ctrl) => runtime.registerNativePageController(ctrl)));
   runtime.register(createSidebarNavModule());
+  runtime.register(createComposerWorkspaceModule((fn) => runtime.registerPromptEnhanceHandler(fn)));
   runtime.register(createComposerStageModule((ctrl) => runtime.registerMelodyPreviewer(ctrl)));
   runtime.register(createFooterHudModule());
-  runtime.register(createComposerWorkspaceModule((fn) => runtime.registerPromptEnhanceHandler(fn)));
   runtime.register(createOverviewPanelModule());
   runtime.register(createSidebarSessionOpsModule());
 
@@ -83,5 +83,3 @@ export function mountOasisStage(
   g.__OasisStage = handle;
   return handle;
 }
-
-export * from './index.js';

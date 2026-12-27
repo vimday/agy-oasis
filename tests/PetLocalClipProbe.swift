@@ -100,118 +100,147 @@ enum PetLocalClipProbe {
         // occlusion transition as the window observer without exposing UI.
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
+        controller.reconcileTimers()
         let canvas = controller.canvas!
-        func layers() -> [AVPlayerLayer] {
-            canvas.layer?.sublayers?.flatMap { $0.sublayers?.compactMap { $0 as? AVPlayerLayer } ?? [] } ?? []
+        func legacyLayers() -> [AVPlayerLayer] {
+            canvas.layer?.sublayers?.flatMap {
+                ($0 as? AVPlayerLayer).map { [$0] } ?? ($0.sublayers?.compactMap { $0 as? AVPlayerLayer } ?? [])
+            } ?? []
         }
         if invalid {
             waitFor { !controller.localClip.hasMovingPortrait }
-            precondition(!controller.playJoiProjection() && layers().isEmpty)
+            precondition(!controller.playJoiProjection() && legacyLayers().isEmpty)
             return
         }
-        waitFor { layers().first?.isReadyForDisplay == true && layers().first?.player?.rate == 1 }
-        let pair = layers()
-        let idle = pair[0], talk = pair[1]
-        let rect = PetLayoutMetrics.forSize(state.size, character: "joi").characterRect
-        precondition(idle.superlayer?.frame == rect.insetBy(dx: rect.width / 64, dy: rect.height / 64))
-        precondition(idle.frame == talk.frame && idle.mask == nil && talk.mask == nil && idle.superlayer?.mask == nil)
-        precondition(idle.player!.isMuted && idle.player!.volume == 0 && idle.player is AVQueuePlayer)
-        precondition(idle.opacity == 1 && talk.opacity == 0 && !controller.isPlayingJoiClip)
-        precondition(!controller.canWalkCurrentLook)
-        controller.localClip.occluded = true
-        controller.renderCurrentFrame()
-        precondition(idle.player?.rate == 0)
+        waitFor {
+            controller.localClip.isPortraitDisplayed
+                && controller.localClip.portraitIdlePlayer?.rate == 1
+        }
+        // Zero-copy Metal hologram renders directly on metalLayer (zero AVPlayerLayer sublayers!).
+        precondition(legacyLayers().isEmpty, "Transparent Hologram Joi must render in Metal without AVPlayerLayer sublayers")
+        let idle = controller.localClip.portraitIdlePlayer!
+        let talk = controller.localClip.portraitTalkPlayer!
+        precondition(idle.isMuted && idle.volume == 0 && !idle.allowsExternalPlayback)
+        precondition(!controller.isPlayingJoiClip && !controller.canWalkCurrentLook)
+
+        // Pinned Hologram stays in Hologram during error mood (no jarring eviction to error.webp).
+        state.mood = "error"
+        controller.applyOnMain(state)
         controller.localClip.occluded = false
         controller.renderCurrentFrame()
-        let initial = idle.player?.currentItem
-        waitFor { idle.player?.currentItem !== initial && idle.player?.rate == 1 }
+        precondition(controller.bodyPoseForTouch == "hologram" && controller.localClip.hasMovingPortrait)
+        state.mood = "idle"
+        controller.applyOnMain(state)
+        controller.localClip.occluded = false
+        controller.renderCurrentFrame()
+
+        // Occlusion pauses playback cleanly and reveal resumes seamlessly across loop replicas.
+        controller.localClip.occluded = true
+        controller.renderCurrentFrame()
+        controller.reconcileTimers()
+        precondition(idle.rate == 0)
+        controller.localClip.occluded = false
+        controller.renderCurrentFrame()
+        controller.reconcileTimers()
+        let initial = idle.currentItem
+        waitFor { idle.currentItem !== initial && idle.rate == 1 }
+
+        let rect = PetLayoutMetrics.forSize(state.size, character: "joi").characterRect
         let point = [0.50, 0.38, 0.30, 0.22, 0.55, 0.62].map {
             CGPoint(x: rect.minX + rect.width * $0, y: rect.midY)
         }.first { p in if case .character = canvas.hitTarget(at: p) { return true }; return false }!
         click(point)
-        waitFor { talk.isReadyForDisplay && talk.opacity == 1 && talk.player?.rate == 1 }
-        precondition(talk.player!.isMuted && talk.player!.volume == 0 && !talk.player!.allowsExternalPlayback)
-        waitFor { talk.player!.currentTime().seconds > 0.22 }
-        let before = talk.player!.currentTime().seconds
+        waitFor { controller.isPlayingJoiClip && talk.rate == 1 }
+        precondition(talk.isMuted && talk.volume == 0 && !talk.allowsExternalPlayback)
+        waitFor { talk.currentTime().seconds > 0.22 }
+        let before = talk.currentTime().seconds
         click(point)
-        precondition(controller.isPlayingJoiClip && talk.player!.currentTime().seconds >= before - 0.03)
-        // Verify 2.5D cursor parallax, Emanator phase glitch, and cuddle warmth reset cleanly without breaking frame or mask invariants.
+        precondition(controller.isPlayingJoiClip && talk.currentTime().seconds >= before - 0.03)
+
+        // Verify 2.5D cursor parallax, Emanator phase glitch, and cuddle warmth reset cleanly.
         controller.localClip.updatePortraitParallax(nx: 0.65, ny: -0.35, weight: 0.9, directHover: true)
         controller.localClip.triggerPortraitGlitch(up: true)
         controller.localClip.setPortraitCuddle(true)
         controller.localClip.setPortraitCuddle(false)
         controller.localClip.updatePortraitParallax(nx: 0, ny: 0, weight: 0, directHover: false)
-        precondition(idle.mask == nil && talk.mask == nil && idle.superlayer?.mask == nil)
-        precondition(CATransform3DEqualToTransform(idle.superlayer!.transform, CATransform3DIdentity))
-        precondition(idle.superlayer?.frame == rect.insetBy(dx: rect.width / 64, dy: rect.height / 64))
-        waitFor { !controller.isPlayingJoiClip && idle.opacity == 1 && idle.player?.rate == 1 }
-        // Tap in the middle of the return fade. Replay must not become
-        // stuck at the end of the old player item or drop the first word.
+        waitFor { controller.localClip.isPortraitInteractiveResting }
+        waitFor { !controller.isPlayingJoiClip && idle.rate == 1 }
+
+        // Tap in the middle of returnToIdle/rewind: must not stick at end or drop first word.
         click(point)
-        waitFor { talk.opacity == 1 && talk.player?.rate == 1 && talk.player!.currentTime().seconds < 0.45 }
+        waitFor { controller.isPlayingJoiClip && talk.rate == 1 && talk.currentTime().seconds < 0.45 }
         controller.handleDragStarted(pointer: .zero)
         precondition(!controller.isPlayingJoiClip && !controller.physicsState.isWalking && !controller.physicsState.isLifted)
-        precondition(idle.opacity == 1 && controller.bodyPoseForTouch == "hologram")
+        precondition(controller.bodyPoseForTouch == "hologram")
         controller.handleDragCancelled()
+
+        // Smooth sleep dissolve then clean shutdown (0% CPU/GPU).
         controller.isAutoSleeping = true
         controller.presentation.clock = PetSceneClock()
         controller.renderCurrentFrame()
-        precondition(layers().isEmpty && talk.player == nil && idle.player == nil)
+        controller.reconcileTimers()
+        waitFor { !controller.localClip.hasMovingPortrait && controller.localClip.portraitIdlePlayer == nil }
         controller.isAutoSleeping = false
         controller.presentation.clock = PetSceneClock()
         controller.renderCurrentFrame()
-        waitFor { layers().first?.player?.rate == 1 }
-        let resumed = layers()[0]
-        // Trigger talk -> switch character immediately mid-returnToIdle to verify no stale callback hides Metal/fallback layers!
+        controller.reconcileTimers()
+        waitFor { controller.localClip.isPortraitDisplayed && controller.localClip.portraitIdlePlayer?.rate == 1 }
+
+        // Trigger talk -> switch character immediately mid-returnToIdle to verify base layers stay visible!
         click(point)
-        waitFor { layers().last?.opacity == 1 && layers().last?.player?.rate == 1 }
-        controller.stopJoiClip() // begins returnToIdle() async seek/fade
+        waitFor { controller.isPlayingJoiClip && controller.localClip.portraitTalkPlayer?.rate == 1 }
+        controller.stopJoiClip()
         state.character = "pup"
         state.style = "auto"
         controller.applyOnMain(state)
-        precondition(!controller.isPlayingJoiClip && !controller.localClip.hasMovingPortrait && resumed.player?.rate == 0)
-        waitFor { layers().isEmpty && resumed.player == nil }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.38))
+        precondition(!controller.isPlayingJoiClip && !controller.localClip.hasMovingPortrait && controller.localClip.portraitIdlePlayer == nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.32))
         let baseLayers = (canvas.layer?.sublayers ?? []).filter { $0.zPosition == 1 }
-        precondition(!baseLayers.isEmpty && baseLayers.allSatisfy { $0.opacity == 1 }, "Dissolve race left base companion layers invisible")
+        precondition(!baseLayers.isEmpty && baseLayers.allSatisfy { $0.opacity == 1 }, "Switch race left base companion layers invisible")
+
         state.character = "joi"
         state.style = "coat"
         controller.applyOnMain(state)
-        precondition(layers().isEmpty)
-        // The automatic visit uses the actual local pair, without writing a
-        // preference. Simulate the parked window's deadline deterministically.
+        precondition(!controller.localClip.hasMovingPortrait)
+
+        // Automatic portrait visit uses the local pair without writing a preference.
         state.style = "auto"
         state.mood = "waiting"
         controller.applyOnMain(state)
+        controller.localClip.occluded = false
+        controller.renderCurrentFrame()
         waitFor { controller.presentation.autoPortrait.deadline != nil }
-        precondition(controller.bodyPoseForTouch != "hologram" && layers().isEmpty)
+        precondition(controller.bodyPoseForTouch != "hologram" && !controller.localClip.hasMovingPortrait)
         func eligible(_ mood: String, elapsed: Double) {
             controller.presentation.autoPortrait = PetAutoPortraitClock()
             controller.presentation.autoPortrait.update(mood, at: CFAbsoluteTimeGetCurrent() - elapsed,
                 enabled: true, ready: false, occupied: false, speaking: false)
             state.mood = mood
             controller.applyOnMain(state)
+            controller.localClip.occluded = false
+            controller.renderCurrentFrame()
+            controller.reconcileTimers()
         }
         eligible("waiting", elapsed: 2.6)
-        waitFor { layers().first?.isReadyForDisplay == true && layers().first?.player?.rate == 1 }
+        waitFor { controller.localClip.isPortraitDisplayed && controller.localClip.portraitIdlePlayer?.rate == 1 }
         precondition(controller.state.style == "auto" && controller.bodyPoseForTouch == "hologram")
-        precondition(layers()[0].player!.isMuted && layers()[1].player?.rate == 0 && !controller.isPlayingJoiClip)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.45))
+        precondition(controller.localClip.portraitIdlePlayer!.isMuted && controller.localClip.portraitTalkPlayer?.rate == 0 && !controller.isPlayingJoiClip)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         controller.renderCurrentFrame()
         click(point)
-        waitFor { layers().last?.opacity == 1 && layers().last?.player?.rate == 1 }
+        waitFor { controller.isPlayingJoiClip && controller.localClip.portraitTalkPlayer?.rate == 1 }
         controller.presentation.autoPortrait.update("working", at: CFAbsoluteTimeGetCurrent() - 1,
             enabled: true, ready: true, occupied: false, speaking: true)
         state.mood = "working"
         controller.applyOnMain(state)
         precondition(controller.isPlayingJoiClip && controller.bodyPoseForTouch == "hologram")
-        waitFor { layers().isEmpty && controller.canWalkCurrentLook && controller.bodyPoseForTouch != "hologram" }
+        waitFor { !controller.localClip.hasMovingPortrait && controller.canWalkCurrentLook && controller.bodyPoseForTouch != "hologram" }
         eligible("idle", elapsed: 46)
-        waitFor { layers().first?.player?.rate == 1 }
+        waitFor { controller.localClip.isPortraitDisplayed && controller.localClip.portraitIdlePlayer?.rate == 1 }
         precondition(!controller.isPlayingJoiClip && controller.presentation.autoPortrait.showing)
         state.zenMode = true
         controller.applyOnMain(state)
-        waitFor { layers().isEmpty }
+        waitFor { !controller.localClip.hasMovingPortrait }
         precondition(!controller.presentation.autoPortrait.showing && controller.canWalkCurrentLook)
     }
 

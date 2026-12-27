@@ -1,5 +1,5 @@
 import { normalizeMarketSymbols } from '@agy-oasis/protocol';
-import type { SpreadsheetPreviewResult, StudioSensoryPatch, ThemeParams } from '@agy-oasis/studio-ui';
+import type { SpreadsheetPreviewResult, StudioSensoryPatch, ThemeParams } from '@agy-oasis/studio-ui/embedded';
 
 const VALID_PROXY_SCHEMES = new Set(['http', 'https', 'socks5', 'socks5h']);
 const SENSORY_PASS_KEYS = [
@@ -154,9 +154,19 @@ export function buildThemeConfigPatch(
   if (typeof patch.warmth === 'number') params.warmth = patch.warmth;
   if (typeof patch.radiusScale === 'number') params.radiusScale = patch.radiusScale;
   if (typeof patch.mode === 'string') params.mode = patch.mode;
+  if (typeof patch.fontFamily === 'string') params.fontFamily = patch.fontFamily;
+  if (typeof patch.monoFontFamily === 'string') params.monoFontFamily = patch.monoFontFamily;
+  if (typeof patch.italicFontFamily === 'string') params.italicFontFamily = patch.italicFontFamily;
+  if (typeof patch.codeFontSizePx === 'number') params.codeFontSizePx = patch.codeFontSizePx;
+  if (typeof patch.ligatures === 'boolean') params.ligatures = patch.ligatures;
+  if (typeof patch.fontFeatures === 'string') params.fontFeatures = patch.fontFeatures;
+  if (typeof patch.italicComments === 'boolean') params.italicComments = patch.italicComments;
+  if (typeof patch.italicKeywords === 'boolean') params.italicKeywords = patch.italicKeywords;
+  if (typeof patch.fontThicken === 'boolean') params.fontThicken = patch.fontThicken;
   return {
     theme: {
       ...(typeof patch.applyToHost === 'boolean' ? { applyToHost: patch.applyToHost } : {}),
+      ...(typeof patch.applyTypographyToHost === 'boolean' ? { applyTypographyToHost: patch.applyTypographyToHost } : {}),
       ...(typeof patch.enabled === 'boolean' ? { enabled: patch.enabled } : {}),
       ...(typeof patch.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: patch.borderBeamEnabled } : {}),
       ...(typeof patch.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: patch.perimeterRingEnabled } : {}),

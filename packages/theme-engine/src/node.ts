@@ -25,3 +25,9 @@ export {
   themeCssFileStamp,
   upsertThemeCss
 } from './custom-css-store.js';
+export {
+  discoverLocalTypography,
+  parseGhosttyConfigText,
+  parseNvimConfigText,
+} from './font-discovery.js';
+export type { DiscoveredEditorTypography, FontDiscoveryResult } from './font-discovery.js';

@@ -94,11 +94,12 @@ const commands: Record<string, Command> = {
     ].join('\n'),
   },
   theme: {
-    group: 'Customize', description: 'List presets, change host theme, or sync agy CLI themes', argument: 'option', flags: json,
-    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', ...ThemePresetIdSchema.options],
+    group: 'Customize', description: 'List presets, change host theme/fonts, or sync agy CLI themes', argument: 'option [value]', flags: json,
+    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'font', ...ThemePresetIdSchema.options],
     details: [
       'Run theme list to see presets. Selecting one preserves your host setting.',
       'host-on applies the theme to Antigravity. host-off restores native styling.',
+      'font [status|import-ghostty|host-on|host-off|reset|<preset>] manages Ghostty/Neovim fonts & ligatures.',
       `cli-sync exports all ${ThemePresetIdSchema.options.length} presets and keeps Oasis Current in sync.`,
       'In agy, run /theme and choose Oasis Current or a fixed preset.',
       'cli-stop pauses updates and leaves your theme files in place.',

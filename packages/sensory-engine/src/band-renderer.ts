@@ -52,12 +52,12 @@ function drawHoloTerminal(
 }
 
 function drawMusician(
-  ctx: CanvasRenderingContext2D, px: number, floorY: number, m: BandMember, s: BandState, isDark: boolean, cyan: string, azure: string, mint: string, gold: string, core: string,
+  ctx: CanvasRenderingContext2D, px: number, floorY: number, m: BandMember, idx: number, s: BandState, isDark: boolean, cyan: string, azure: string, mint: string, gold: string, core: string,
 ): void {
   if (m.enter <= 0.02) return;
   const main = m.role === 'keys' || m.role === 'violin' ? mint : m.role === 'bass' || m.role === 'dj' ? azure : m.role === 'sax' || m.role === 'perc' ? gold : cyan;
   const trim = m.role === 'drums' || m.role === 'keytar' || m.role === 'vocal' ? gold : m.role === 'keys' || m.role === 'sax' ? cyan : mint;
-  const p = s.phase, act = Math.max(m.play, s.energy * 0.45), by = floorY - m.jump;
+  const p = s.phase, act = Math.max(m.play, s.energy * 0.45), by = floorY - m.jump, hovered = idx === s.hoverIdx;
   const headbang = Math.sin(p * 2.0 + m.x * 11) * (0.6 + m.bob * 2.8);
   const sway = Math.sin(p * 1.3 + m.x * 8) * (0.03 + act * 0.16);
   const rapid = Math.sin(p * 4.8 + m.x * 13) * (0.35 + m.play * 3.6);
@@ -69,12 +69,13 @@ function drawMusician(
 
   ctx.save();
   if (m.enter < 0.99) ctx.globalAlpha = m.enter;
-  if (m.spot > 0.14) {
+  if (m.spot > 0.14 || hovered) {
+    const spotAlpha = Math.max(m.spot, hovered ? 0.68 : 0);
     const cone = ctx.createLinearGradient(px, 0, px, floorY);
-    cone.addColorStop(0, rgba(main, m.spot * (isDark ? 0.14 : 0.09)));
+    cone.addColorStop(0, rgba(main, spotAlpha * (isDark ? 0.17 : 0.11)));
     cone.addColorStop(1, rgba(main, 0));
     ctx.fillStyle = cone;
-    ctx.beginPath(); ctx.moveTo(px - 3, 0); ctx.lineTo(px + 3, 0); ctx.lineTo(px + 18, floorY); ctx.lineTo(px - 18, floorY); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px - 3, 0); ctx.lineTo(px + 3, 0); ctx.lineTo(px + 19, floorY); ctx.lineTo(px - 19, floorY); ctx.closePath(); ctx.fill();
   }
 
   ctx.translate(px, by); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -83,8 +84,8 @@ function drawMusician(
     const trail = m.dx > 0 ? 1 : -1;
     st(rgba(cyan, 0.45), 1.1, () => { ln(trail * 6, -14, trail * 13, -14); ln(trail * 5, -9, trail * 11, -9); });
   }
-  ctx.fillStyle = rgba(main, 0.16 + m.spot * 0.16);
-  ctx.beginPath(); ctx.ellipse(0, 0.5, 9, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = rgba(main, 0.16 + m.spot * 0.18 + (hovered ? 0.16 : 0));
+  ctx.beginPath(); ctx.ellipse(0, 0.5, hovered ? 11 : 9, hovered ? 1.8 : 1.5, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = rgba(main, 0.94);
 
   if (m.role === 'keys') {
@@ -207,12 +208,13 @@ function drawInteractions(
 
 // Reserve the reply before it fades in. Keep the conversation in reading order even
 // while musicians swap positions, dropping the status line first on narrow panels.
-function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, pal: MelodyHopPalette): void {
-  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length && s.activeCount <= 4)) return;
-  const role = s.interaction.tag && s.interaction.kind !== 'none' ? s.interaction.tag : s.members[s.soloIdx]?.role.toUpperCase();
+function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number, s: BandState, pal: MelodyHopPalette, isDark: boolean): void {
+  if (width < 180 || (!s.beats && !s.aiTag && !s.bubbles.length && s.activeCount <= 4 && s.hoverIdx < 0)) return;
+  const hoverRole = s.hoverIdx >= 0 ? s.members[s.hoverIdx]?.role.toUpperCase() : undefined;
+  const role = hoverRole ?? (s.interaction.tag && s.interaction.kind !== 'none' ? s.interaction.tag : s.members[s.soloIdx]?.role.toUpperCase());
   const crewTag = s.activeCount > 4 ? `${s.activeCount}x` : '';
   const tpsTag = s.aiWorking && s.liveTps >= 1 ? `${Math.round(s.liveTps)}t/s` : '';
-  const status = [s.aiTag || 'OASIS', crewTag, tpsTag || (s.energy > 0.06 ? role : ''), s.lastNoteLabel].filter(Boolean).join(' · ');
+  const status = [s.aiTag || 'OASIS', crewTag, tpsTag || (s.energy > 0.06 || hoverRole ? role : ''), s.lastNoteLabel].filter(Boolean).join(' · ');
   const measure = (line: string) => ctx.measureText?.(line)?.width ?? line.length * 6.5;
   const gap = 9;
   const ink = pal.hud;
@@ -220,7 +222,7 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
-  let showStatus = s.beats > 0 || Boolean(s.aiTag) || s.activeCount > 4;
+  let showStatus = s.beats > 0 || Boolean(s.aiTag) || s.activeCount > 4 || Boolean(hoverRole);
   if (s.bubbles.length) {
     const statusWidth = measure(status);
     ctx.font = '550 10px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';
@@ -231,21 +233,24 @@ function drawCaptions(ctx: CanvasRenderingContext2D, pad: number, width: number,
     const anchor = s.bubbles.reduce((sum, b) => sum + s.members[b.memberIdx]!.x, 0) / Math.max(1, widths.length);
     let left = pad + Math.max(0, Math.min(free - total, anchor * width - total / 2));
     ctx.textAlign = 'left';
+    ctx.shadowColor = isDark ? 'rgba(8,12,18,0.82)' : 'rgba(255,255,255,0.85)';
+    ctx.shadowBlur = 4;
     for (let i = 0; i < s.bubbles.length; i++) {
       const b = s.bubbles[i]!;
       if (b.delayMs > 0) continue;
       if (total > free && s.bubbles[i + 1]?.delayMs === 0) continue;
       const p = b.ageMs / b.maxMs;
-      const alpha = Math.min(1, p / 0.12, (1 - p) / 0.22);
-      ctx.fillStyle = rgba(b.gold ? highlight : ink, alpha);
+      const alpha = Math.min(1, p / 0.1, (1 - p) / 0.18);
+      ctx.fillStyle = rgba(b.gold ? highlight : ink, Math.min(1, alpha * 0.96));
       ctx.fillText(b.text, left, 9, free);
       left += widths[i]! + gap;
     }
+    ctx.shadowBlur = 0;
   }
   if (showStatus) {
     ctx.font = '600 9px ui-monospace,SFMono-Regular,Menlo,monospace';
     ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(s.encoreFlash > 0.25 ? highlight : ink, 0.76 + s.energy * 0.16);
+    ctx.fillStyle = rgba(s.encoreFlash > 0.25 || hoverRole ? highlight : ink, 0.8 + s.energy * 0.16);
     ctx.fillText(status, pad + width, 9);
   }
   ctx.restore();
@@ -286,7 +291,7 @@ export function drawBandStage(
     ctx.beginPath(); ctx.moveTo(barX0 + i * barStep, floorY - 0.5); ctx.lineTo(barX0 + i * barStep, floorY - (1.8 + v * 8.2)); ctx.stroke();
   }
 
-  for (const m of s.members) drawMusician(ctx, padX + (m.x + m.dx) * uw, floorY, m, s, isDark, cyan, azure, mint, gold, ink);
+  for (let i = 0; i < s.members.length; i++) drawMusician(ctx, padX + (s.members[i]!.x + s.members[i]!.dx) * uw, floorY, s.members[i]!, i, s, isDark, cyan, azure, mint, gold, ink);
   drawInteractions(ctx, padX, uw, floorY, s, cyan, gold, ink);
 
   for (const wv of s.waves) {
@@ -304,7 +309,7 @@ export function drawBandStage(
   }
   ctx.restore();
 
-  drawCaptions(ctx, padX, uw, s, pal);
+  drawCaptions(ctx, padX, uw, s, pal, isDark);
 }
 
 export { BAND_HEIGHT };

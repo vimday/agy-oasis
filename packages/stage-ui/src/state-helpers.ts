@@ -10,11 +10,15 @@ import { isAudioSuppressed, SCENE_PRESET_PATCHES, type OasisConfig, type OasisCo
 import {
   PRESET_SEEDS,
   type AppliedThemeHandle,
+  type AppliedTypographyHandle,
   applyThemeToDocument,
   clearThemeFromDocument,
   compileFromThemeConfig,
+  compileStandaloneTypographyCss,
   detectNativeHostIsDark,
   getThemePreset,
+  syncStandaloneTypography,
+  typographyOptionsFromParams,
 } from '@agy-oasis/theme-engine';
 import { detectNativeHostLang } from './shadow-theme.js';
 import type { StageRuntimeContext, StageState } from './types.js';
@@ -139,9 +143,17 @@ function withoutEcho<T extends object>(incoming: T, confirmed: T, fields?: objec
   return next;
 }
 
+const settledSceneGuard = new WeakMap<StageRuntimeContext, { scene: ScenePreset; expiresAt: number }>();
+
 export function receiveHostConfig(ctx: StageRuntimeContext, config: OasisConfig): OasisConfig {
   const queue = writes.get(ctx);
-  if (!queue || config === queue.visible) return config;
+  if (!queue) {
+    const g = settledSceneGuard.get(ctx);
+    if (g && (config.scene === g.scene || Date.now() > g.expiresAt)) settledSceneGuard.delete(ctx);
+    else if (g) return ctx.getState().config;
+    return config;
+  }
+  if (config === queue.visible) return config;
   const { confirmed } = queue;
   const next = { ...config };
   for (const { patch } of queue.pending) {
@@ -191,7 +203,10 @@ export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigP
       return reply;
     } finally {
       const blocked = awaitingSound(ctx);
-      if (saved) queue.confirmed = applyConfigPatch(queue.confirmed, patch);
+      if (saved) {
+        queue.confirmed = applyConfigPatch(queue.confirmed, patch);
+        if (patch.scene) settledSceneGuard.set(ctx, { scene: patch.scene, expiresAt: Date.now() + 450 });
+      }
       queue.pending.shift();
       const active = writes.get(ctx) === queue;
       if (active && !queue.pending.length) writes.delete(ctx);
@@ -228,6 +243,8 @@ export async function applyStageSettings(ctx: StageRuntimeContext, change: Scene
 export interface HostThemeLocaleHandles {
   themeHandle: AppliedThemeHandle | null;
   lastThemeHash: string;
+  typographyHandle?: AppliedTypographyHandle | null;
+  lastTypoHash?: string;
   domTranslator: DomTranslator | null;
   themeKey?: string;
   customCss?: string | null;
@@ -314,28 +331,20 @@ export function syncHostThemeAndLocale(
     handles.lastThemeHash = handles.themeKey = '';
     handles.customCss = handles.compiled = null;
   }
+  const typoActive = !theme.applyToHost && Boolean(theme.applyTypographyToHost);
+  const typoRes = syncStandaloneTypography(doc, typoActive, typoActive ? compileStandaloneTypographyCss(typographyOptionsFromParams(theme.params)) : '', { handle: handles.typographyHandle ?? null, hash: handles.lastTypoHash ?? '' });
+  handles.typographyHandle = typoRes.handle; handles.lastTypoHash = typoRes.hash;
 
   const effectiveLocale = resolveStageEffectiveLocale(s.config.locale.locale, doc, win, Boolean(handles.domTranslator));
   i18n?.setLocale(effectiveLocale);
 
   const wantHostTranslate = Boolean(s.config.locale.translateHostUi) && effectiveLocale !== 'en';
   if (wantHostTranslate) {
-    if (!handles.domTranslator) {
-      handles.domTranslator = new DomTranslator({
-        document: doc,
-        root: doc.body ?? doc.documentElement,
-        locale: effectiveLocale,
-        customOverlay: parsedOverlay,
-      });
-    } else {
-      // DomTranslator already observes incremental DOM changes. apply() performs a full scan.
+    if (!handles.domTranslator) handles.domTranslator = new DomTranslator({ document: doc, root: doc.body ?? doc.documentElement, locale: effectiveLocale, customOverlay: parsedOverlay });
+    else {
       if (handles.domTranslator.locale !== effectiveLocale) handles.domTranslator.apply(effectiveLocale);
       if ((handles.overlay ?? null) !== parsedOverlay) handles.domTranslator.setCustomOverlay(parsedOverlay);
     }
     handles.overlay = parsedOverlay;
-  } else if (handles.domTranslator) {
-    handles.domTranslator.dispose();
-    handles.domTranslator = null;
-    handles.overlay = null;
-  }
+  } else if (handles.domTranslator) { handles.domTranslator.dispose(); handles.domTranslator = null; handles.overlay = null; }
 }
