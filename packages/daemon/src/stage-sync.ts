@@ -110,6 +110,7 @@ export interface StagePayloadDeps {
   aggregator: TelemetryAggregator; quotaService: OfficialQuotaService; marketBridge?: MarketBridge;
   focusChronometer: FocusChronometer; hookReceiver: HookReceiver; audioBridge: NativeAudioCompanionBridge;
   getWorkspaceRoots: () => string[];
+  getHostSystemMode?: () => 'dark' | 'light';
 }
 
 export async function collectStageSyncPayload(
@@ -236,7 +237,8 @@ async function dispatchStageSyncOnce(
   targetManager: TargetManager, deps: StagePayloadDeps, hubActiveCascades: ReadonlyMap<string, string | null>,
 ): Promise<void> {
   const cfg = deps.settings.getConfig();
-  void broadcastSwarmTheme(targetManager, deps.settings, deps.paths, cfg).catch(() => {});
+  const sysMode = deps.getHostSystemMode?.() ?? 'dark';
+  void broadcastSwarmTheme(targetManager, deps.settings, deps.paths, cfg, sysMode).catch(() => {});
   const hubIds = targetManager.getAttachedHubIds();
   const git = beginStageGitBatch(targetManager, deps.settings, hubActiveCascades);
   if (!hubIds.length) return;
@@ -269,6 +271,7 @@ async function dispatchStageSyncOnce(
 export function createCdpTargetManager(opts: {
   baseDir: string; paths: OasisPaths; rpcRegistry: RpcRegistry; power: PowerServices; settings: SettingsStore;
   diagnostics?: DiagnosticsRing; onHubAttached?: () => void; onTargetDetached?: (targetId: string) => void;
+  getHostSystemMode?: () => 'dark' | 'light';
 }): TargetManager {
   const stageCandidates = [
     join(opts.baseDir, '../../dist/stage-ui.js'),
@@ -292,7 +295,7 @@ export function createCdpTargetManager(opts: {
     buildSwarmInjectionSource: () => {
       const cfg = opts.settings.getConfig();
       const css = resolveActiveCustomCss(cfg.theme, opts.paths);
-      return buildSwarmInjectionSource(cfg, css);
+      return buildSwarmInjectionSource(cfg, css, opts.getHostSystemMode?.() ?? 'dark');
     },
     onDiagnostic: opts.diagnostics
       ? (evt) => opts.diagnostics!.record(evt.level, 'cdp', evt.code, evt.message, { meta: evt.meta })

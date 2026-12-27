@@ -21,6 +21,7 @@ export type LocaleCode = (typeof LOCALE_CODES)[number];
 export type LocalePreference = 'auto' | LocaleCode;
 
 export const THEME_PRESET_IDS = [
+  'atelier',
   'mist',
   'alabaster',
   'latte',

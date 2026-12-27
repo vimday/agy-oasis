@@ -81,12 +81,12 @@ function iridescentFromBase(baseHex: string, isDark: boolean, mood: PerimeterRin
   const rgb = parseHexRgb(baseHex);
   if (!rgb) return null;
   const [r, g, b] = rgb, [h0, s0] = rgbToHsl(rgb);
-  const sat = Math.max(0.42, Math.min(0.84, s0 || 0.56));
-  const shift = mood === 'working' ? 46 : mood === 'waiting' ? -28 : mood === 'typing' ? 32 : 24;
-  const c2 = hslToHex(h0 + shift, Math.min(0.86, sat * 1.05), isDark ? 0.74 : 0.46);
-  const c3 = hslToHex(h0 + shift * 2.25, Math.min(0.82, sat * 0.94), isDark ? 0.72 : 0.48);
-  const c4 = hslToHex(h0 - 38, Math.min(0.80, sat * 0.92), isDark ? 0.70 : 0.44);
-  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(0.88, sat * 1.05), 0.28);
+  const sat = Math.max(0.28, Math.min(0.84, s0 || 0.52));
+  const shift = mood === 'working' ? 42 : mood === 'waiting' ? -28 : mood === 'typing' ? 28 : 22;
+  const c2 = hslToHex(h0 + shift, Math.min(0.84, sat * 1.04), isDark ? 0.74 : 0.46);
+  const c3 = hslToHex(h0 + shift * 2.15, Math.min(0.80, sat * 0.94), isDark ? 0.72 : 0.48);
+  const c4 = hslToHex(h0 - 34, Math.min(0.78, sat * 0.92), isDark ? 0.70 : 0.44);
+  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(0.86, sat * 1.04), 0.28);
   return {
     c1: baseHex, c2, c3, c4, sheen: isDark ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.72)', comet: c2, cometCore,
     glow: `rgba(${r},${g},${b},${isDark ? (mood === 'working' ? 0.36 : 0.24) : 0.18})`,
@@ -96,17 +96,32 @@ function iridescentFromBase(baseHex: string, isDark: boolean, mood: PerimeterRin
 
 /**
  * Resolves a refined 4-stop theme-harmonized iridescent spectrum for the outer composer contour.
- * Decoupled from `ctx%` warning yellow so the border remains calm, varied, and jewel-like.
+ * When `beamStops` from the active OKLCH theme are supplied, preserves their exact perceptual harmony.
  */
 export function resolvePerimeterStops(
   themeSlug: string, isDark: boolean, _pct: number, accentHex?: string, mood: PerimeterRingMood = 'idle',
+  beamStops?: readonly [string, string, string, string],
 ): PerimeterRingStops {
+  if (beamStops && beamStops.length === 4) {
+    const rgb = parseHexRgb(beamStops[0]) ?? parseHexRgb(accentHex ?? '');
+    const [r, g, b] = rgb ?? (isDark ? [100, 176, 205] : [15, 103, 129]);
+    return {
+      c1: beamStops[0], c2: beamStops[1], c3: beamStops[2], c4: beamStops[3],
+      sheen: isDark ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.72)',
+      comet: beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
+      glow: `rgba(${r},${g},${b},${isDark ? (mood === 'working' ? 0.36 : 0.24) : 0.18})`,
+      track: isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)', tick: `rgba(${r},${g},${b},0)`,
+    };
+  }
   if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood); if (d) return d; }
-  const presets: Record<string, string> = { moss: '#3D8B66', alabaster: '#8A5E34', vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85' };
-  const base = presets[themeSlug] ?? (isDark ? '#7898F0' : '#2D7A5F');
+  const presets: Record<string, string> = {
+    atelier: isDark ? '#64B0CD' : '#0F6781', moss: '#3D8B66', alabaster: '#8A5E34',
+    vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
+  };
+  const base = presets[themeSlug] ?? (isDark ? '#64B0CD' : '#0F6781');
   return iridescentFromBase(base, isDark, mood) ?? {
-    c1: base, c2: '#A8B8FF', c3: '#74D8C6', c4: '#C79BF2', sheen: 'rgba(255,255,255,0.40)',
-    comet: '#A8B8FF', cometCore: isDark ? '#ffffff' : '#1e3a5f', glow: 'rgba(120,152,240,0.24)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',
+    c1: base, c2: '#8AB8ED', c3: '#5DB6B2', c4: '#B9B7EE', sheen: 'rgba(255,255,255,0.40)',
+    comet: '#8AB8ED', cometCore: isDark ? '#ffffff' : '#0F6781', glow: 'rgba(100,176,205,0.24)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',
   };
 }
 
@@ -140,7 +155,8 @@ export const PERIMETER_RING_CSS = `
 
 export interface PerimeterRingRenderState {
   pct: number; usedLabel?: string; limitLabel?: string; contextLabel?: string; themeSlug: string; isDark: boolean;
-  accentHex?: string; pianoActive?: boolean; spotlight?: boolean; mood?: PerimeterRingMood; phase?: number;
+  accentHex?: string; beamStops?: readonly [string, string, string, string];
+  pianoActive?: boolean; spotlight?: boolean; mood?: PerimeterRingMood; phase?: number;
 }
 
 /** Pure SVG DOM Iridescent Aurora Perimeter Ring (`0 fps` at rest, pure DOM nodes). */
@@ -258,7 +274,7 @@ export class PerimeterRingController {
     const mood: PerimeterRingMood = state.mood ?? 'idle';
     this.baseMood = mood;
     if (mood !== 'idle' && this.typingResetTimer !== null) { clearTimeout(this.typingResetTimer); this.typingResetTimer = null; }
-    const stops = resolvePerimeterStops(state.themeSlug, state.isDark, pct, state.accentHex, mood);
+    const stops = resolvePerimeterStops(state.themeSlug, state.isDark, pct, state.accentHex, mood, state.beamStops);
 
     this.stops[0].setAttribute('stop-color', stops.c1); this.stops[1].setAttribute('stop-color', stops.c2);
     this.stops[2].setAttribute('stop-color', stops.c3); this.stops[3].setAttribute('stop-color', stops.c4);

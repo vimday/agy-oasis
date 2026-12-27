@@ -60,8 +60,8 @@ export function createDefaultSnapshot(): StudioSnapshot {
     },
     theme: {
       applyToHost: false, enabled: false, mode: 'auto',
-      preset: 'mist', hue: 186, chroma: 0.095, lightness: 0.958, contrast: 1.0,
-      surfaceHue: 86, surfaceChroma: 0.011, warmth: 0.14, radiusScale: 1.0,
+      preset: 'atelier', hue: 224, chroma: 0.086, lightness: 0.958, contrast: 1.02,
+      surfaceHue: 82, surfaceChroma: 0.005, warmth: 0.04, radiusScale: 1.0,
       customCssTheme: 'default', customCssThemes: ['default'],
     },
     hostAppearance: null,

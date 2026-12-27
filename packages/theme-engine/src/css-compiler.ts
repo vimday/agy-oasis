@@ -1,6 +1,6 @@
 import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-applier.js';
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
-import { clamp, generateThemeTokens, hexToOklch, oklchToHex, parseHexColor } from './oklch.js';
+import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, solveContrastOklch } from './oklch.js';
 import { seedFromOklchParams } from './presets.js';
 import type {
   CompileThemeOptions,
@@ -37,10 +37,14 @@ function resolveBubbleBackground(tokens: GeneratedThemeTokens, tint?: string | n
     const strength = clamp(tint, 0, 1);
     const base = hexToOklch(tokens.interactions.bubbleBg);
     const accent = hexToOklch(tokens.accent.primary);
+    const radB = (base.h * Math.PI) / 180;
+    const radA = (accent.h * Math.PI) / 180;
+    const aMix = base.c * Math.cos(radB) * (1 - strength * 0.55) + accent.c * Math.cos(radA) * strength * 0.42;
+    const bMix = base.c * Math.sin(radB) * (1 - strength * 0.55) + accent.c * Math.sin(radA) * strength * 0.42;
     return oklchToHex({
-      l: base.l + (accent.l - base.l) * strength * 0.22,
-      c: clamp(base.c + accent.c * strength * 0.42, 0, 0.14),
-      h: accent.h
+      l: base.l + (accent.l - base.l) * strength * 0.18,
+      c: clamp(Math.hypot(aMix, bMix), 0, 0.12),
+      h: normalizeHue((Math.atan2(bMix, aMix) * 180) / Math.PI),
     });
   }
   return tokens.interactions.bubbleBg;
@@ -54,9 +58,18 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
   const baseWeight = clamp(Math.round((typography.baseWeight * weightScale) / 50) * 50, 300, 800);
   const mediumWeight = clamp(Math.round((typography.mediumWeight * weightScale) / 50) * 50, 300, 800);
 
+  const isDark = tokens.mode === 'dark';
+  const primaryOklch = hexToOklch(accent.primary);
+  const weekColor = solveContrastOklch(
+    isDark ? s.s2 : s.s1,
+    { l: isDark ? 0.74 : 0.48, c: clamp(primaryOklch.c * 0.92, 0.06, 0.17), h: normalizeHue(primaryOklch.h - 36) },
+    4.65,
+    isDark ? 'lighter' : 'darker',
+  );
+
   const plain: ReadonlyArray<readonly [string, string | number]> = [
     ['--oasis-s0', s.s0], ['--oasis-s1', s.s1], ['--oasis-s2', s.s2], ['--oasis-s3', s.s3], ['--oasis-s4', s.s4],
-    ['--oasis-b1', b.b1], ['--oasis-b2', b.b2], ['--oasis-hi', b.hi],
+    ['--oasis-b1', b.b1], ['--oasis-b2', b.b2], ['--oasis-hi', b.hi], ['--oasis-theme-week', weekColor],
     ['--oasis-hover', i.hover], ['--oasis-hover-solid', i.hoverSolid], ['--oasis-menu-hover', i.menuHover],
     ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
     ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
@@ -82,7 +95,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--background', os1], ['--content', os1], ['--shell', os1], ['--body-background', os1],
     ['--foreground', inks.foreground], ['--secondary-foreground', inks.secondaryForeground],
     ['--muted-foreground', inks.mutedForeground], ['--placeholder', inks.placeholder],
-    ['--card', os3], ['--card-foreground', fg], ['--card-border', ob2],
+    ['--card', os2], ['--card-foreground', fg], ['--card-border', ob2],
     ['--popover', os4], ['--popover-foreground', fg], ['--border', ob1], ['--input', ob2],
     ['--primary', accent.primary], ['--primary-foreground', accent.primaryForeground], ['--link', accent.link],
     ['--ring', accent.ring], ['--accent', accent.accent], ['--accent-foreground', accent.accentForeground],
@@ -148,13 +161,20 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     `${R} [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}`,
     `${R} .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}`,
     `${R} :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
-    `${R} .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,
+    `${R} .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}`,
+    `${R} .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 42%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 2.5px color-mix(in srgb,var(--primary) 13%,transparent),var(--oasis-card-shadow)!important}`,
     `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.7;letter-spacing:.004em}`,
+    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) a{color:var(--link)!important;text-decoration-color:color-mix(in srgb,var(--link) 38%,transparent)}`,
+    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{border-left:2.5px solid color-mix(in srgb,var(--primary) 45%,var(--oasis-b2))!important;color:var(--secondary-foreground)!important}`,
+    `${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) hr{border-color:var(--oasis-b1)!important}`,
     `${R} :is(pre,code,.code-block){font-family:var(--oasis-mono)!important}`,
     `${R} :is(pre,pre>div:is(.border,.bg-muted),.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi)!important}`,
+    `${R} :is(.agy-md-table,.md-table-host) :is(th,thead){background-color:color-mix(in srgb,var(--foreground) 3.5%,var(--oasis-s2))!important;border-color:var(--oasis-b1)!important}`,
+    `${R} :is(.agy-md-table,.md-table-host) td{border-color:var(--oasis-b1)!important}`,
     `${R} :not(pre)>code{background-color:var(--oasis-pill-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b1)!important;border-radius:var(--oasis-r-sm)!important;padding:1px 5px!important}`,
     options.deepCards === false ? '' : [
       `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row,[data-testid="conversation-row-history"]){--oasis-row-bg:var(--oasis-s0);border-radius:var(--oasis-r-md)!important;color:var(--muted-foreground)!important}`,
+      `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row):hover:not([data-selected="true"]){--oasis-row-bg:var(--oasis-hover-solid);background-color:var(--oasis-hover)!important;color:var(--foreground)!important}`,
       `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row)[data-selected="true"]{--oasis-row-bg:var(--oasis-s2);background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi),inset 0 0 0 1px var(--oasis-b2),var(--oasis-card-shadow)!important;color:var(--foreground)!important;font-weight:var(--oasis-weight-medium)!important}`,
       `${R}[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row) .agy-row-actions{background:linear-gradient(90deg,transparent,var(--oasis-row-bg,var(--oasis-s0)) 32%,var(--oasis-row-bg,var(--oasis-s0)))!important}`,
       `${R}[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"]){background-color:var(--oasis-s2)!important;border:1px solid var(--oasis-b2)!important;border-radius:var(--oasis-r-lg)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}`,

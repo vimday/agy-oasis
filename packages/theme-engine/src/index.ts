@@ -60,6 +60,7 @@ export {
   getThemePreset,
   isThemePresetId,
   listThemePresets,
+  resolvePresetSeedForMode,
   resolveSeedFromPreset,
   seedFromOklchParams
 } from './presets.js';

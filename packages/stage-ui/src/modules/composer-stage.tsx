@@ -61,7 +61,10 @@ export function createComposerStageModule(
     beamEngine?.detach(); beamEngine = null;
     livingStage?.dispose(); livingStage = null;
     ringCtrl?.dispose(); ringCtrl = null;
-    if (positionedHost) { positionedHost.el.style.position = positionedHost.prev; positionedHost = null; }
+    if (positionedHost) {
+      if (!positionedHost.el.querySelector?.(':scope > [data-oasis-root="footer-hud"]')) positionedHost.el.style.position = positionedHost.prev;
+      positionedHost = null;
+    }
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
     lastAlignKey = ''; lastCardW = 0; lastCardH = 0;
     mountHandle?.dispose(); mountHandle = null;
@@ -137,35 +140,25 @@ export function createComposerStageModule(
     const runnerInteractive = !visSuppressed && (s.config.sensory.pianoMode === 'melodyhop' || s.config.sensory.pianoMode === 'band' || s.config.sensory.pianoMode === 'duel' || s.config.sensory.pianoMode === 'cyberrun' || isExtraStageMode(s.config.sensory.pianoMode));
     const borderless = !visSuppressed && s.config.sensory.pianoMode !== 'off' && s.config.sensory.pianoMode !== 'piano';
     const orbMode = s.overview?.orbMode ?? s.activeConversation?.orbMode ?? (isWorking ? 'working' : 'idle');
-    const effectiveThemeSlug = s.config.theme.applyToHost ? s.config.theme.preset : (isDark ? 'obsidian' : 'alabaster');
+    const effectiveThemeSlug = s.config.theme.applyToHost ? s.config.theme.preset : 'atelier';
     pianoCanvas?.setAttribute('data-interactive', pianoInteractive ? '1' : runnerInteractive ? 'runner' : '0');
     pianoCanvas?.setAttribute('data-borderless', borderless ? '1' : '0');
 
     audioEngine?.updateConfig({
-      timbre: s.config.sensory.acousticEngine,
-      scale: s.config.sensory.harmonicScale,
-      volume: s.config.sensory.volume,
-      muted: audioMuted,
+      timbre: s.config.sensory.acousticEngine, scale: s.config.sensory.harmonicScale, volume: s.config.sensory.volume, muted: audioMuted,
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 
     const bandTel = resolveStageBandTelemetry(s);
     pianoEngine?.updateConfig({
-      mode: visSuppressed ? 'off' : s.config.sensory.pianoMode,
-      themeSlug: effectiveThemeSlug,
-      isDark,
-      accentHex,
-      paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark) : undefined,
-      contextPct: pct,
-      muted: visSuppressed,
-      aiWorking: isWorking,
-      orbMode,
-      locale: ctx.getLocale?.() ?? s.config.locale.locale,
-      activeWorkers: bandTel.activeWorkers,
-      tokensPerSec: bandTel.tokensPerSec,
+      mode: visSuppressed ? 'off' : s.config.sensory.pianoMode, themeSlug: effectiveThemeSlug, isDark, accentHex,
+      paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark, effectiveThemeSlug) : undefined,
+      contextPct: pct, muted: visSuppressed, aiWorking: isWorking, orbMode,
+      locale: ctx.getLocale?.() ?? s.config.locale.locale, activeWorkers: bandTel.activeWorkers, tokensPerSec: bandTel.tokensPerSec,
     });
 
     const wantBeam = s.config.theme.borderBeamEnabled && !visSuppressed;
+    const beamThemeStops = tokens ? tokens.beamOrb.stops.map((hx) => [...hexToRgbUnit(hx), 1] as const) : undefined;
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking ? '1' : '0');
     if (wantBeam && shellEl && observedCard) {
       if (!beamEngine) {
@@ -184,9 +177,8 @@ export function createComposerStageModule(
         syncBeamCanvasGeometry();
       }
       beamEngine.update({
-        active: isWorking, paletteKey: s.config.theme.borderBeamPalette,
-        quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
-        speedScale: s.config.theme.borderBeamSpeed, isDark, accentRgb: hexToRgbUnit(orbCoreHex),
+        active: isWorking, paletteKey: s.config.theme.borderBeamPalette, quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
+        speedScale: s.config.theme.borderBeamSpeed, isDark, accentRgb: hexToRgbUnit(orbCoreHex), themeStops: beamThemeStops,
       });
     } else if (beamEngine) {
       beamEngine.detach(); beamEngine = null; beamCanvasDirty = true;
@@ -199,7 +191,7 @@ export function createComposerStageModule(
         const max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
         const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
         const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, pianoActive: pianoInteractive, mood: ringMood });
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, mood: ringMood });
       }
     }
 

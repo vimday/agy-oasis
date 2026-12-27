@@ -300,6 +300,7 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'Оптический каустик',
   'oasis.stage.kintsugi': 'Шов кинцуги',
   'oasis.stage.murmur': 'Мурмурация скворцов',
+  'oasis.theme.atelier': 'Ателье Минерал',
   'oasis.theme.washi': 'Бумага васи',
   'oasis.theme.travertine': 'Травертин',
   'oasis.theme.bordeaux': 'Бордо',

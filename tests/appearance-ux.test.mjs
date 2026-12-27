@@ -105,12 +105,12 @@ test('clicking the current palette keeps tuning and undo restores customized col
   const hue = root.by('class', 'oasis-hue-range');
   hue.value = '245';
   await hue.fire('input');
-  await button(label('oasis.theme.mist')).fire('click');
+  await button(label('oasis.theme.atelier')).fire('click');
   assert.deepEqual(writes, []);
   await button(label('oasis.theme.vesper')).fire('click');
   assert.equal(writes[0].preset, 'vesper');
   await button(label('oasis.studio.undo')).fire('click');
-  assert.equal(writes[1].preset, 'mist');
+  assert.equal(writes[1].preset, 'atelier');
   assert.equal(writes[1].hue, 245);
   assert.equal(writes[1].applyToHost, undefined);
 });
@@ -132,13 +132,14 @@ test('built-in reset requires a second explicit action, and can be cancelled', a
   assert.equal(field('oasis.theme.customCss').value, '');
 });
 
-test('Appearance filters 24 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
+test('Appearance filters 25 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
   const writes = [];
   const { root } = mount(t, { updateTheme: async (patch) => writes.push(patch) });
   const cards = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card');
   const tabs = root.all((el) => el.getAttribute('role') === 'tab');
-  assert.equal(cards().length, 24);
+  assert.equal(cards().length, 25);
   assert.equal(tabs.length, 3);
+  assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.atelier'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.latte'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.solarized'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.sakura'))));
@@ -152,13 +153,13 @@ test('Appearance filters 24 presets by All/Light/Dark and hover/focus previews w
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.bordeaux'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.titanium'))));
   await tabs[1].fire('click');
-  assert.equal(cards().length, 9);
+  assert.equal(cards().length, 10);
   assert.ok(cards().every((el) => el.getAttribute('data-mode') === 'light'));
   await tabs[2].fire('click');
   assert.equal(cards().length, 15);
   assert.ok(cards().every((el) => el.getAttribute('data-mode') === 'dark'));
   await tabs[0].fire('click');
-  assert.equal(cards().length, 24);
+  assert.equal(cards().length, 25);
   const solarized = cards().find((el) => el.textContent.includes(label('oasis.theme.solarized')));
   await solarized.fire('mouseenter');
   assert.ok(root.textContent.includes('solarized'));
@@ -183,13 +184,13 @@ test('filter keys move focus and switching pages does not discard the current fi
   await cards()[0].fire('mouseenter');
   await tabs()[2].fire('keydown', { key: 'Home' });
   assert.equal(focused, 0);
-  assert.equal(cards().length, 24);
-  assert.match(root.by('class', 'oasis-workbench').textContent, /agy-oasis theme mist/);
+  assert.equal(cards().length, 25);
+  assert.match(root.by('class', 'oasis-workbench').textContent, /agy-oasis theme atelier/);
   await tabs()[0].fire('keydown', { key: 'ArrowRight' });
   await root.by('data-page', 'general').fire('click');
   await root.by('data-page', 'atelier').fire('click');
   assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
-  assert.equal(cards().length, 9);
+  assert.equal(cards().length, 10);
   assert.deepEqual(writes, []);
 });
 
@@ -202,7 +203,7 @@ test('hovering the current preset preserves tuned colors and disabling host styl
   await hue.fire('focusout');
   const sample = () => root.by('class', 'oasis-preview-composer').textContent;
   const tuned = sample();
-  await button(label('oasis.theme.mist')).fire('mouseenter');
+  await button(label('oasis.theme.atelier')).fire('mouseenter');
   assert.equal(sample(), tuned);
   await button(label('oasis.theme.vesper')).fire('mouseenter');
   assert.notEqual(sample(), tuned);
@@ -222,7 +223,7 @@ test('optimistic preset survives a round trip, failed writes never become undo t
   const { root, button } = mount(t, { updateTheme: (patch) => {
     calls.push(patch);
     if (patch.preset === 'vesper') return new Promise((_, fail) => { reject = fail; });
-    return { ok: !failUndo || patch.preset !== 'mist' };
+    return { ok: !failUndo || patch.preset !== 'atelier' };
   } });
   const active = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card' &&
     el.getAttribute('aria-pressed') === 'true')[0].textContent;
@@ -236,12 +237,12 @@ test('optimistic preset survives a round trip, failed writes never become undo t
   await wait(0);
   assert.equal(active(), label('oasis.theme.moss'));
   const undo = () => button(label('oasis.studio.undo'));
-  assert.ok(undo().textContent.includes(label('oasis.theme.mist')));
+  assert.ok(undo().textContent.includes(label('oasis.theme.atelier')));
   await undo().fire('click');
   assert.equal(active(), label('oasis.theme.moss'));
   failUndo = false;
   await undo().fire('click');
-  assert.equal(active(), label('oasis.theme.mist'));
+  assert.equal(active(), label('oasis.theme.atelier'));
   assert.equal(undo(), undefined);
 });
 

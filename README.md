@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.14.0 Interactive Hologram Joi · Full-Stack Hardening &amp; Complete Power Suite</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.15.0 Flagship Adaptive Atelier Theme · Zero-Mutation Composer Hardening &amp; Full Power Suite</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -30,7 +30,7 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ![Bespoke dual-polarity Braun & Teenage Engineering inspired Zen, Studio, and Stage instrument plates in Oasis](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **24 perceptual OKLCH themes**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **25 perceptual OKLCH themes** (led by adaptive dual-polarity **Atelier**), **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -101,10 +101,10 @@ In Studio, select Hologram and use **Choose local video** to pick either a singl
 
 ![Studio companion settings, outfits, Quick Play, Composer Stage sync and macOS floating options](./docs/assets/oasis-desktop-pet.png)
 
-### 24 Perceptual OKLCH Themes & Live Comparison
-Nine light palettes (including **Washi**, **Travertine**, **Porcelain**, and **Matcha**) and fifteen dark palettes (including **Bordeaux**, **Titanium**, **Carbon**, and **Verdigris**) engineered in **OKLCH** color space with live side-by-side comparison, custom CSS themes, and `agy` terminal sync — **strictly opt-in** so Antigravity's native light/dark styling is never overridden without your consent.
+### 25 Perceptual OKLCH Themes & Adaptive Flagship `Atelier`
+Led by **Atelier** (`atelier`, adaptive dual-polarity Light limestone `#F3F1ED` + mineral fjord `#0F6781` / Dark obsidian-graphite `#121518` + luminous fjord `#64B0CD`), spanning ten light-listed palettes (including **Atelier**, **Washi**, **Travertine**, **Porcelain**, and **Matcha**) and fifteen dark palettes (including **Bordeaux**, **Titanium**, **Carbon**, and **Verdigris**) engineered in **OKLCH** color space with APCA-calibrated dark inks, harmonized Piano / Perimeter Ring / WebGL Border Beam / Sidebar Beam tokens, live side-by-side comparison, custom CSS themes, and `agy` terminal sync — **strictly opt-in** so Antigravity's native light/dark styling is never overridden without your consent.
 
-![Oasis Appearance Studio showing 24 architectural OKLCH swatches, Carbon preview, WCAG AAA badge, and live OKLCH sliders](./docs/assets/oasis-appearance.png)
+![Oasis Appearance Studio showing architectural OKLCH swatches, Carbon preview, WCAG AAA badge, and live OKLCH sliders](./docs/assets/oasis-appearance.png)
 
 ### Local Focus Cards (`1600 × 840` PNG)
 Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset / Night** postcard generated 100% locally with zero conversation titles, prompts, or costs leaked.
@@ -170,7 +170,7 @@ Antigravity App / agy CLI
 
 ## Try Offline
 
-Preview the full interactive workspace, 24 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
+Preview the full interactive workspace, 25 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -229,12 +229,13 @@ Once installed, you no longer need to clone or rebuild manually for new releases
 | `Alt+Shift+E` (`⌥⇧E`) | Enhance current composer prompt |
 | `/` (inside Oasis) | Global instant search across settings, sessions, models, and themes |
 
-### Theme Presets (24 OKLCH Palettes)
+### Theme Presets (25 OKLCH Palettes)
 
-- **Light (9)**: `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
+- **Adaptive Dual-Polarity Flagship (Default)**: `atelier` (pairs curated Light & Dark OKLCH masters automatically under `mode: 'auto'`)
+- **Light (10)**: `atelier` · `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
 - **Dark (15)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-Export all 24 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
+Export all 25 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
 
 ---
 

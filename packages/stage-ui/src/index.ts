@@ -27,6 +27,7 @@ export { buildStageRecapMarkdown, copyDailyFocusRecap, isRealSessionTitle, resol
 export { createComposerStageModule, isStageVisualSuppressed } from './modules/composer-stage.js';
 export { createComposerStageInputController, type ComposerStageInputController, type MelodyPreviewController } from './modules/composer-stage-input.js';
 export { createFooterHudModule, computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount } from './modules/footer-hud.js';
+export { measureToolbarFreeSlot, alignFooterOverlayHost, type ToolbarFreeSlot } from './modules/footer-hud-overlay.js';
 export { createComposerWorkspaceModule } from './modules/composer-workspace.js';
 export { createOverviewPanelModule } from './modules/overview-panel.js';
 export { AutoAllowGuard, isDestructiveOrPermanentCard, type AutoAllowAuditEvent, type AutoAllowOptions } from './modules/auto-allow-guard.js';

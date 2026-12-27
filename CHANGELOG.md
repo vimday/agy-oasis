@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.15.0 (2026-12-27)
+
+## English
+
+### Composer Crash-Resilience Hardening & Flagship Adaptive Dual-Polarity `Atelier` Theme
+- **Composer Blank-Box & CDP Lifecycle Hardening (`footer-hud-overlay.ts`, `footer-hud.tsx`, `footer-hud-styles.ts`, `footer-hud-views.tsx`, `composer-stage.tsx`, `cdp-reload.ts`, `cdp-bridge.ts`, `scope-bridge.ts`, `native-page.tsx`):**
+  - **Zero-Mutation External Footer HUD Overlay**: Moved `footer-hud` out of Antigravity's React-owned `[data-testid="input-box-bottom-toolbar"]` onto `findUnclippedOverlayHost(card)` (`data-overlay="1"`), reading the toolbar free horizontal gap read-only via `measureToolbarFreeSlot()` + `availW` layout budgeting so Oasis never inserts or removes DOM nodes inside React's composer subtree (while preserving strict zero-layout-read `onRemountCheck` short-circuiting).
+  - **Main-Frame-Only CDP Context Reloads**: Captured `mainFrameId` from `Page.getFrameTree` and top-level `Page.frameNavigated` (`!frame.parentId`) in `cdp-reload.ts`, ignoring subframe `Runtime.executionContextCreated` events (such as Sidecar/preview iframes) that previously triggered redundant full Hub teardown & re-injection cycles.
+  - **Passive Startup Scope Probing**: Added `allowDebuggerPause` gating to `probeClosureScope()` and set `allowDebuggerPause: false` during automatic Hub attach/reload so Oasis no longer calls `Debugger.enable`, pauses the renderer main thread, or invokes host `createFileRoute('/__oasis_scope_probe')` on boot/reload.
+  - **Removed Live TanStack Router Mutation**: Removed `tryRegisterRouterRoute()` (`parent.addChildren`, `router.routeTree = null`, `router.update`) from `native-page.tsx`; Full Oasis renders cleanly as a fixed Shadow DOM overlay without mutating host router state.
+- **Flagship Adaptive Dual-Polarity Default Theme `Atelier` (静域青石) & Cross-Surface Cohesion (`config-values.ts`, `config.ts`, `config-defaults.ts`, `theme-engine/*`, `sensory-engine/*`, `stage-ui/*`, `studio-ui/*`, `daemon/*`, `i18n/*`):**
+  - **Adaptive Dual-Polarity Preset (`atelier`)**: Introduced **Atelier (静域青石)** as Oasis's flagship default preset (expanding the curated library to **25 perceptual OKLCH themes**: 10 Light-listed including adaptive `atelier` + 15 Dark), pairing curated **Light** limestone (`#F3F1ED`) + mineral fjord (`#0F6781`) with curated **Dark** anodized obsidian-graphite (`#121518`) + luminous fjord (`#64B0CD`). Follows Antigravity's Light/Dark polarity seamlessly under `mode: 'auto'` while preserving user OKLCH tuning deltas across polarity switches, keeping `applyToHost: false` strictly opt-in on fresh installs, and shipping diagonal Light/Dark split swatches in Studio plus complete translations across all **13 locales**.
+  - **OKLCH & APCA Engine Refinements**: Lifted dark-mode ink lightness (`fg L=0.925`, `fg2 L=0.825`, `muted L=0.755` for stronger APCA legibility), added anti-mud dark-polarity surface chroma clamping for single-polarity warm light presets under `mode: 'auto'`, tinted light shadows from the active surface hue, unified `--card: var(--oasis-s2)`, emitted `--oasis-theme-week`, and refined `.surface-composer-card:focus-within`, OKLab user bubbles, sidebar row hover fills, and prose markdown styling.
+  - **End-to-End Sensory & Swarm Cohesion**: Added curated Light & Dark Grand Piano palettes for `atelier`, fixed `pianoPaletteFromThemeTokens` polarity/cache alignment, wired `tokens.beamOrb.stops` into `PerimeterRingController`, `WebGLBorderBeamEngine` (`oasis` palette), and `SidebarBeamController` (`var(--oasis-beam-0..3)`), harmonized `--oasis-ring-7d` with `--oasis-theme-week`, lowered MelodyHop/Ring saturation floor (`0.36 → 0.28`) for refined mineral pigments, and synchronized live host `systemMode` to Swarm windows and Desktop Companion accent rims.
+
+## 简体中文
+
+### 输入框稳定性根因加固与自适应双极旗舰默认主题「静域青石 · Atelier」
+- **输入框空白崩溃隐患与 CDP 生命周期根因加固（`footer-hud-overlay.ts`、`footer-hud.tsx`、`footer-hud-styles.ts`、`footer-hud-views.tsx`、`composer-stage.tsx`、`cdp-reload.ts`、`cdp-bridge.ts`、`scope-bridge.ts`、`native-page.tsx`）：**
+  - **零侵入外置 Footer HUD 悬浮层**：将 `footer-hud` 移出 Antigravity React 管理的 `[data-testid="input-box-bottom-toolbar"]` 内部，改挂载至卡片外侧无裁剪容器 `findUnclippedOverlayHost(card)`（`data-overlay="1"`），通过纯只读 `measureToolbarFreeSlot()` 与 `availW` 预算精准贴合底栏空隙，彻底做到不对 React 输入框子树做任何 DOM 增删（并保持 `onRemountCheck` 零布局读取短路）。
+  - **CDP 仅监听主框架上下文重载**：通过 `Page.getFrameTree` 与顶层 `Page.frameNavigated` 记录 `mainFrameId`，忽略 Sidecar / 预览等子 iframe 的 `Runtime.executionContextCreated` 事件，消除子框架触发主窗口反复整包卸载重注。
+  - **冷启动/重载被动探测**：为 `probeClosureScope()` 新增 `allowDebuggerPause` 开关并在自动挂载与重载时设为 `false`，启动阶段不再开启 V8 `Debugger.enable`、不再暂停渲染主线程，也不再调用宿主 `createFileRoute('/__oasis_scope_probe')`。
+  - **移除宿主 TanStack Router 实时树改写**：移除 `native-page.tsx` 中的 `tryRegisterRouterRoute()`（`addChildren` / `routeTree = null` / `router.update`），Full Oasis 纯粹以固定 Shadow DOM 浮层呈现，零侵入宿主路由状态。
+- **自适应双极旗舰默认主题 `Atelier`（静域青石）与全链路色彩共鸣（`config-values.ts`、`config.ts`、`config-defaults.ts`、`theme-engine/*`、`sensory-engine/*`、`stage-ui/*`、`studio-ui/*`、`daemon/*`、`i18n/*`）：**
+  - **双极旗舰预设（`atelier`）**：推出 **静域青石（Atelier）** 作为全新旗舰默认主题（预设库扩充至 **25 套 OKLCH 感知主题**：10 套浅色含自适应双极 `atelier` + 15 套深色），精雕 **浅色·温润石灰石（`#F3F1ED`）× 矿石青（`#0F6781`）** 与 **深色·阳极氧化曜石石墨（`#121518`）× 澄澈峡湾青（`#64B0CD`）** 两套独立母版。`mode: 'auto'` 下随系统深浅色无缝切换且保留用户 OKLCH 微调增量，新装仍严守 `applyToHost: false` 零侵入原则；Studio 色卡新增双极对角斜切预览，并补全全部 **13 国语言** 本地化译名。
+  - **OKLCH 与 APCA 引擎精调**：提升深色墨阶亮度与 APCA 可读性（`fg L=0.925`、`fg2 L=0.825`、`muted L=0.755`），为单极暖浅色预设在自动深色模式下增加防浑浊色度护栏，浅色阴影改为跟随表面色相着色，统一 `--card: var(--oasis-s2)`、输出 `--oasis-theme-week`，并打磨输入框焦点光晕、OKLab 混色用户气泡、侧栏行悬停与 Markdown 排版细节。
+  - **全表面感官与 Swarm 色彩统一**：为 `atelier` 精配深浅双套钢琴色板并修复 `pianoPaletteFromThemeTokens` 极性与缓存键对齐；将主题 `beamOrb.stops` 贯通至 `PerimeterRingController`、`WebGLBorderBeamEngine`（`oasis` 色板）与 `SidebarBeamController`（`var(--oasis-beam-0..3)`）；7 天配额环 `--oasis-ring-7d` 同步消费 `--oasis-theme-week`；适度降低 MelodyHop/光环饱和度下限（`0.36 → 0.28`）以呈现克制的矿物质感，并同步宿主实时深浅极性至 Swarm 子窗口与桌面伴侣环境边缘光。
+
+---
+
 ## 2.14.0 (2026-12-27)
 
 ## English

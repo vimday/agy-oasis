@@ -1,0 +1,195 @@
+import type { ShadowMountHandle } from '../anchor-registry.js';
+import type { StageRuntimeContext } from '../types.js';
+
+export interface ToolbarFreeSlot {
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
+  readonly toolbarW: number;
+}
+
+/**
+ * Pure read-only measurement of the free horizontal gap inside Antigravity's
+ * composer bottom toolbar between its left controls and the right action group
+ * (`permissions-selector-trigger` / send button). Keeps React's composer DOM
+ * tree 100% untouched by letting `footer-hud` mount as an external overlay.
+ */
+export function measureToolbarFreeSlot(toolbar: HTMLElement): ToolbarFreeSlot | null {
+  if (typeof toolbar.getBoundingClientRect !== 'function') return null;
+  const tr = toolbar.getBoundingClientRect();
+  if (!Number.isFinite(tr.width) || !Number.isFinite(tr.height) || tr.width <= 0 || tr.height <= 0) return null;
+
+  let rightAnchor = typeof toolbar.querySelector === 'function'
+    ? (toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null)
+    : null;
+  while (rightAnchor?.parentElement && rightAnchor.parentElement !== toolbar) {
+    rightAnchor = rightAnchor.parentElement;
+  }
+
+  const rawKids = toolbar.children ? Array.from(toolbar.children) : [];
+  const children = rawKids.filter(
+    (el): el is HTMLElement =>
+      typeof el === 'object' && el !== null && typeof (el as HTMLElement).getBoundingClientRect === 'function' &&
+      !(el as Element).hasAttribute?.('data-oasis-root'),
+  );
+  if (!rightAnchor && children.length > 0) rightAnchor = children[children.length - 1] ?? null;
+
+  const anchorIdx = rightAnchor ? children.indexOf(rightAnchor as HTMLElement) : -1;
+  let rightEdge = tr.right - 8;
+  if (anchorIdx >= 0) {
+    let minRightLeft = Infinity;
+    for (let i = anchorIdx; i < children.length; i++) {
+      const r = children[i]!.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.left < minRightLeft) minRightLeft = r.left;
+    }
+    if (Number.isFinite(minRightLeft)) rightEdge = Math.min(rightEdge, minRightLeft - 6);
+  }
+
+  let leftEdge = tr.left + 8;
+  const leftLimit = anchorIdx >= 0 ? anchorIdx : children.length;
+  for (let i = 0; i < leftLimit; i++) {
+    const ch = children[i]!;
+    const cr = ch.getBoundingClientRect();
+    if (cr.width <= 0 || cr.height <= 0) continue;
+    const hasKids = (ch.childElementCount ?? ch.children?.length ?? 0) > 0;
+    if (!hasKids && !(ch.textContent || '').trim()) continue;
+    if (cr.right >= rightEdge - 4 && hasKids && typeof ch.querySelectorAll === 'function') {
+      const leaves = ch.querySelectorAll('button, [role="button"], a, input, select, [data-testid]');
+      let maxLeafRight = tr.left + 8;
+      for (let j = 0; j < leaves.length; j++) {
+        const lr = leaves[j]!.getBoundingClientRect();
+        if (lr.width > 0 && lr.height > 0 && lr.width < cr.width * 0.85 && lr.right < rightEdge - 2 && lr.right > maxLeafRight) {
+          maxLeafRight = lr.right;
+        }
+      }
+      if (maxLeafRight > leftEdge) leftEdge = maxLeafRight + 8;
+    } else if (cr.right < rightEdge + 2 && cr.right + 8 > leftEdge) {
+      leftEdge = cr.right + 8;
+    }
+  }
+
+  const width = Math.max(0, Math.floor(rightEdge - leftEdge));
+  return { top: tr.top, left: leftEdge, width, height: tr.height, toolbarW: Math.round(tr.width) };
+}
+
+export function alignFooterOverlayHost(
+  host: HTMLElement,
+  toolbar: HTMLElement,
+  parent: HTMLElement,
+  win: Window,
+): ToolbarFreeSlot | null {
+  const slot = measureToolbarFreeSlot(toolbar);
+  if (!slot || slot.width < 36) {
+    host.style.display = 'none';
+    return slot;
+  }
+  const cb = (host.offsetParent as HTMLElement | null) ?? parent;
+  const cbr = cb.getBoundingClientRect();
+  const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(cb) : null;
+  const top = Math.round(slot.top - cbr.top - (parseFloat(cs?.borderTopWidth || '0') || 0) + (cb.scrollTop || 0));
+  const left = Math.round(slot.left - cbr.left - (parseFloat(cs?.borderLeftWidth || '0') || 0) + (cb.scrollLeft || 0));
+  host.style.display = '';
+  host.style.top = `${top}px`;
+  host.style.left = `${left}px`;
+  host.style.width = `${slot.width}px`;
+  host.style.height = `${Math.round(slot.height)}px`;
+  return slot;
+}
+
+export interface FooterHostDock {
+  readonly handle: ShadowMountHandle | null;
+  readonly toolbarW: number;
+  readonly availW: number | undefined;
+  readonly isOverlay: boolean;
+  ensure: (ctx: StageRuntimeContext, toolbar: HTMLElement, css: string, remountOnly: boolean, onResize: () => void, unmount?: (container: HTMLDivElement) => void) => 'unchanged' | 'aligned' | 'mounted';
+  align: (ctx: StageRuntimeContext) => boolean;
+  clear: (unmount: (container: HTMLDivElement) => void) => void;
+}
+
+export function createFooterHostDock(): FooterHostDock {
+  let handle: ShadowMountHandle | null = null;
+  let toolbarW = 960;
+  let availW: number | undefined;
+  let observedToolbar: HTMLElement | null = null;
+  let isOverlay = false;
+  let positionedHost: { el: HTMLElement; prev: string } | null = null;
+  let ro: ResizeObserver | null = null;
+
+  const releasePos = () => {
+    if (!positionedHost) return;
+    if (!positionedHost.el.querySelector?.(':scope > [data-oasis-root="composer-stage"]')) {
+      positionedHost.el.style.position = positionedHost.prev;
+    }
+    positionedHost = null;
+  };
+
+  const align = (ctx: StageRuntimeContext): boolean => {
+    if (!isOverlay || !handle || !observedToolbar || !handle.host.parentElement) return false;
+    const prevA = availW, prevT = toolbarW;
+    const slot = alignFooterOverlayHost(handle.host, observedToolbar, handle.host.parentElement, ctx.win);
+    if (slot) { toolbarW = slot.toolbarW; availW = slot.width; }
+    return (prevA !== availW && Math.abs((prevA ?? 0) - (availW ?? 0)) >= 4) || Math.abs(prevT - toolbarW) >= 4;
+  };
+
+  return {
+    get handle() { return handle; },
+    get toolbarW() { return toolbarW; },
+    get availW() { return availW; },
+    get isOverlay() { return isOverlay; },
+    align,
+    ensure(ctx, toolbar, css, remountOnly, onResize, unmount) {
+      const card = typeof ctx.anchors.findComposerCard === 'function' ? ctx.anchors.findComposerCard() : null;
+      const ovHost = card && typeof ctx.anchors.findUnclippedOverlayHost === 'function' ? ctx.anchors.findUnclippedOverlayHost(card) : null;
+      if (remountOnly && handle && handle.host.isConnected && observedToolbar === toolbar) {
+        const expectedParent = isOverlay ? ovHost : toolbar;
+        if (expectedParent && handle.host.parentElement === expectedParent) return 'unchanged';
+      }
+      const useOv = Boolean(ovHost && ovHost !== toolbar && !toolbar.contains?.(ovHost) && (toolbar.getBoundingClientRect?.().width ?? 0) > 0);
+      const parent = useOv ? ovHost! : toolbar;
+      const needMount = !handle || !handle.host.isConnected || handle.host.parentElement !== parent || isOverlay !== useOv || observedToolbar !== toolbar;
+      if (remountOnly && !needMount) return 'unchanged';
+      if (needMount) {
+        ro?.disconnect(); ro = null;
+        if (handle) { unmount?.(handle.container); handle.dispose(); }
+        observedToolbar = toolbar; isOverlay = useOv; availW = undefined;
+        if (useOv) {
+          if (ctx.win.getComputedStyle?.(parent).position === 'static') {
+            if (positionedHost && positionedHost.el !== parent) releasePos();
+            if (!positionedHost) positionedHost = { el: parent, prev: parent.style.position };
+            parent.style.position = 'relative';
+          }
+          handle = ctx.anchors.mountShadowHost('footer-hud', parent, { css });
+          handle.host.setAttribute('data-overlay', '1');
+        } else {
+          releasePos();
+          let rightAnchor = toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null;
+          while (rightAnchor?.parentElement && rightAnchor.parentElement !== toolbar) rightAnchor = rightAnchor.parentElement;
+          handle = ctx.anchors.mountShadowHost('footer-hud', toolbar, { css, insertBefore: rightAnchor ?? toolbar.lastElementChild });
+        }
+        const RoCtor = (ctx.win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+        if (typeof RoCtor === 'function') {
+          ro = new RoCtor((entries) => {
+            if (isOverlay) { if (align(ctx)) onResize(); return; }
+            const w = entries[0]?.contentRect?.width ?? toolbar.getBoundingClientRect().width;
+            if (w > 0 && Math.abs(w - toolbarW) >= 4) { toolbarW = w; onResize(); }
+          });
+          ro.observe(toolbar);
+          if (useOv) {
+            if (card) ro.observe(card);
+            for (let i = 0; i < (toolbar.children?.length ?? 0); i++) ro.observe(toolbar.children[i]!);
+          }
+        }
+      }
+      if (isOverlay) align(ctx);
+      else { const w = toolbar.getBoundingClientRect?.().width; if (w && w > 0) toolbarW = w; }
+      return 'mounted';
+    },
+    clear(unmount) {
+      ro?.disconnect(); ro = null;
+      observedToolbar = null; isOverlay = false; availW = undefined;
+      releasePos();
+      if (handle) { unmount(handle.container); handle.dispose(); handle = null; }
+    },
+  };
+}

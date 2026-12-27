@@ -110,8 +110,8 @@ export function resolveMelodyHopPalette(isDark: boolean, accentHex?: string): Me
   if (cached) return cached;
 
   const rgb = parseHex(accentHex);
-  const [h0, s0] = rgb ? rgbToHsl(rgb) : [166, 0.56, 0.62];
-  const sat = Math.max(0.36, Math.min(0.84, s0 || 0.54));
+  const [h0, s0] = rgb ? rgbToHsl(rgb) : [206, 0.50, 0.58];
+  const sat = Math.max(0.28, Math.min(0.84, s0 || 0.50));
 
   const pal: MelodyHopPalette = isDark
     ? {

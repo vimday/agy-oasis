@@ -4,7 +4,7 @@ import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext } from '../types.js';
 
 export interface FooterHudLayoutInput {
-  toolbarW: number; hasCtx: boolean; hasCache: boolean; hasQuota5h: boolean; hasQuota7d: boolean;
+  toolbarW: number; availW?: number; hasCtx: boolean; hasCache: boolean; hasQuota5h: boolean; hasQuota7d: boolean;
   hasSpeed: boolean; hasMarket: boolean; hasMarketDelta: boolean;
   hasCompact: boolean; hasExport: boolean; hasSubagent: boolean;
 }
@@ -23,7 +23,9 @@ export interface FooterHudLayout {
  * only on genuinely narrow split-panes so the host model picker is never crushed to "Ge...".
  */
 export function resolveFooterHudLayout(input: FooterHudLayoutInput): FooterHudLayout {
-  const avail = Math.max(0, (input.toolbarW > 0 ? input.toolbarW : 960) - 385);
+  const avail = typeof input.availW === 'number' && Number.isFinite(input.availW) && input.availW >= 0
+    ? input.availW
+    : Math.max(0, (input.toolbarW > 0 ? input.toolbarW : 960) - 385);
   const hasQuota = input.hasQuota5h || input.hasQuota7d;
   const hasBothQuota = input.hasQuota5h && input.hasQuota7d;
   const full = (density: FooterHudDensity): FooterHudLayout => ({

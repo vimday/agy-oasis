@@ -23,7 +23,7 @@ export function resolveStudioThemeState(
     return {
       isDark: nativeHostDark,
       applyToHost: false,
-      preset: theme?.preset ?? 'mist',
+      preset: theme?.preset ?? 'atelier',
       vars: {},
     };
   }

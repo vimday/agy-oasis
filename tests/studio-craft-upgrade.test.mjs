@@ -63,8 +63,8 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.deepEqual(writes, [{ autoRelaunchHost: true }]);
   });
 
-  it('[P0 #2] all 24 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, specular bevel, crisp Studio radii, and harmonized --oasis-theme-week', () => {
-    assert.equal(themeEngine.THEME_PRESETS.length, 24);
+  it('[P0 #2] all 25 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, specular bevel, crisp Studio radii, and harmonized --oasis-theme-week', () => {
+    assert.equal(themeEngine.THEME_PRESETS.length, 25);
     for (const preset of themeEngine.THEME_PRESETS) {
       const tokens = themeEngine.generatePresetTokens(preset.id);
       const isDark = preset.mode === 'dark';
@@ -231,15 +231,17 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
 
   it('[P1 #7] Appearance craft: ThemeSwatch surface hierarchy, Light/Dark dividers in All view, preview-only hint, contrast slider + moz-thumb, sticky shadow', (t) => {
     const root = mountApp(t, 'atelier', {
-      theme: { ...createDefaultSnapshot().theme, applyToHost: false },
+      theme: { ...createDefaultSnapshot().theme, preset: 'mist', applyToHost: false },
     });
     // Quiet preview-only hint when !applyToHost
     const hint = root.by('class', 'oasis-preview-hint');
     assert.ok(hint, 'renders inline preview-only hint when applyToHost is off');
 
-    // Light/Dark section dividers in All view + 24 cards with clean textContent
+    // Light/Dark section dividers in All view + 25 cards with clean textContent
     const dividers = root.all((el) => el.getAttribute('class') === 'oasis-preset-group-label');
     assert.equal(dividers.length, 2, 'All view shows Light and Dark group dividers');
+    const atelierCard = root.by('data-preset', 'atelier');
+    assert.equal(atelierCard.textContent, tr('oasis.theme.atelier'));
     const firstCard = root.by('data-preset', 'mist');
     assert.equal(firstCard.textContent, tr('oasis.theme.mist'));
 

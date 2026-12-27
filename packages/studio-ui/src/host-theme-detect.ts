@@ -88,7 +88,7 @@ const defaultParams = createDefaultOklchThemeParams();
 
 // Use the same polarity, luminance adaptation and circadian curve as the host compiler.
 export function resolvePreviewSeed(theme: ThemeParams, isDark: boolean) {
-  const seed = getThemePreset(theme.preset ?? 'mist').seed;
+  const seed = getThemePreset(theme.preset ?? 'atelier').seed;
   return seedFromOklchParams({
     ...defaultParams, ...seed,
     mode: theme.mode ?? seed.mode,

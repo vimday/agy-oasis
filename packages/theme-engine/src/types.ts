@@ -177,8 +177,10 @@ export interface ThemePreset {
   zhName: string;
   description: string;
   mode: ThemeMode;
+  adaptive?: boolean;
   beamPaletteId: string;
   seed: OklchThemeSeed;
+  seeds?: Readonly<{ light: Readonly<OklchThemeSeed>; dark: Readonly<OklchThemeSeed> }>;
 }
 
 export interface ThemePresetPreviewSwatches {
@@ -199,9 +201,11 @@ export interface ThemePresetMeta {
   readonly zhName: string;
   readonly description: string;
   readonly mode: ThemeMode;
+  readonly adaptive?: boolean;
   readonly beamPaletteId: string;
   readonly seed: Readonly<OklchThemeSeed>;
   readonly preview: ThemePresetPreviewSwatches;
+  readonly previewDark?: ThemePresetPreviewSwatches;
   readonly contrastReport: Readonly<ContrastReport>;
 }
 

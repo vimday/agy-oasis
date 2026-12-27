@@ -332,7 +332,7 @@ export class PianoVisualizerEngine {
   private computeStaticSig(): string {
     if (this.config.mode === 'off' || this.config.muted) return 'blank';
     const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
-    const palKey = this.config.paletteOverride?.chassis ?? this.config.themeSlug;
+    const palKey = `${this.config.themeSlug}:${this.config.paletteOverride?.chassis ?? ''}:${this.config.paletteOverride?.hammerCore ?? ''}`;
     return `${this.widthCss}|${this.padX}|${dpr}|${this.config.mode}|${palKey}|${this.config.isDark ? 1 : 0}|${this.config.accentHex}|${this.config.aiWorking ? 1 : 0}|${this.config.orbMode ?? ''}|${this.config.activeWorkers ?? 0}|${Math.round(this.config.tokensPerSec ?? 0)}`;
   }
 }

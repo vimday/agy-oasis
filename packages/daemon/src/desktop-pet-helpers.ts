@@ -7,7 +7,7 @@ import {
   type DesktopPetConfig, type MarketQuote, type OasisConfig, type OasisPaths, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
-import { getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
+import { compileFromThemeConfig, getPresetMeta } from '@agy-oasis/theme-engine';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
 import { resolveHubTargetId } from './open-studio.js';
@@ -137,16 +137,13 @@ export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined, 
 }
 
 export function resolveAccentHex(cfg: OasisConfig, host: HostAppearanceReport | null, isDark: boolean): string {
-  if (cfg.theme.enabled) {
-    return oklchToHex({
-      l: isDark ? 0.72 : 0.52,
-      c: Math.max(0.05, Math.min(0.28, cfg.theme.params.accentChroma)),
-      h: cfg.theme.params.accentHue,
-    });
+  if (cfg.theme.applyToHost) {
+    return compileFromThemeConfig(cfg.theme, { systemMode: isDark ? 'dark' : 'light' }).tokens.accent.primary;
   }
   const hostPrimary = host?.vars?.['--primary'] ?? host?.vars?.['--accent'];
   if (typeof hostPrimary === 'string' && HEX_COLOR_RE.test(hostPrimary.trim())) return hostPrimary.trim();
-  return getPresetMeta(cfg.theme.preset).preview.primary;
+  const meta = getPresetMeta(cfg.theme.preset);
+  return (isDark && meta.previewDark ? meta.previewDark.primary : meta.preview.primary);
 }
 
 export function pickLiveSession(sessions: readonly LiveSessionTrack[], aggregator?: TelemetryAggregator): LiveSessionTrack | null {

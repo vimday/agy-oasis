@@ -31,7 +31,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-ok-fg:var(--success,#168052);
   --oasis-warn-fg:var(--warning,#a16207);
   --oasis-err-fg:var(--error,#dc2626);
-  --oasis-ring-7d:color-mix(in srgb,var(--oasis-accent) 62%,#6366f1);
+  --oasis-ring-7d:var(--oasis-theme-week,color-mix(in srgb,var(--oasis-accent) 62%,#6366f1));
   --oasis-unread-bg:var(--warning,#a16207);--oasis-unread-fg:#ffffff;
 }
 :host([data-oasis-scheme="dark"]){
@@ -55,7 +55,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-ok-fg:var(--success,#4cc38a);
   --oasis-warn-fg:var(--warning,#e0a33b);
   --oasis-err-fg:var(--error,#f07178);
-  --oasis-ring-7d:color-mix(in srgb,var(--oasis-accent) 62%,#b08df8);
+  --oasis-ring-7d:var(--oasis-theme-week,color-mix(in srgb,var(--oasis-accent) 62%,#b08df8));
   --oasis-unread-bg:var(--warning,#e0a33b);--oasis-unread-fg:#111521;
 }
 `;
@@ -236,7 +236,7 @@ export function parseCssColorToHex(raw: string): string | null {
 }
 
 export function resolveNativeAccentHex(doc: Document | null | undefined, win: Window | null | undefined, isDark: boolean): string {
-  const fallback = isDark ? '#6fd8b6' : '#0d6e5b';
+  const fallback = isDark ? '#64b0cd' : '#0f6781';
   if (!doc?.documentElement || typeof win?.getComputedStyle !== 'function') return fallback;
   const raw =
     doc.documentElement.style?.getPropertyValue?.('--primary')?.trim() ||

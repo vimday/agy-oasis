@@ -100,7 +100,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   const aaaTarget = clamp(7.2 * (0.94 + contrast * 0.06), 7.0, 10.5);
   const aaTarget = clamp(4.65 * (0.94 + contrast * 0.06), 4.55, 6.2);
 
-  const fgCandidate: OklchColor = { l: isDark ? 0.945 : 0.21, c: Math.min(surfC * 0.7, 0.012), h: surfH };
+  const fgCandidate: OklchColor = { l: isDark ? 0.925 : 0.21, c: Math.min(surfC * 0.7, 0.012), h: surfH };
   const foreground = solveContrastOklch(s3, { ...fgCandidate }, aaaTarget, inkPref);
   const finalFg = contrastRatio(foreground, s1) >= aaaTarget
     ? foreground
@@ -108,13 +108,13 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
 
   const secondaryForeground = solveContrastOklch(
     s1,
-    { l: isDark ? 0.84 : 0.35, c: surfC * 0.8, h: surfH },
+    { l: isDark ? 0.825 : 0.35, c: surfC * 0.8, h: surfH },
     Math.max(5.5, aaTarget),
     inkPref
   );
   const mutedForeground = solveContrastOklch(
     s1,
-    { l: isDark ? 0.69 : 0.48, c: surfC * 0.85, h: surfH },
+    { l: isDark ? 0.755 : 0.48, c: surfC * 0.85, h: surfH },
     aaTarget,
     inkPref
   );
@@ -188,14 +188,16 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
         c: surfC * 1.05,
         h: surfH
       }),
-      menuHover: oklchToHex({ l: isDark ? lS4 + 0.04 : lS0 + 0.01, c: surfC * 1.15, h: surfH }),
+      menuHover: oklchToHex({ l: isDark ? Math.min(0.36, lS4 + 0.035) : lS0 + 0.01, c: surfC * 1.15, h: surfH }),
       pillBg: oklchToRgba(borderInk, isDark ? 0.072 : 0.06),
       bubbleBg,
       bubbleBorder: 'color-mix(in srgb, var(--primary) 16%, var(--oasis-b2))',
-      cardShadow: isDark ? '0 2px 10px -4px rgba(0, 0, 0, 0.5)' : '0 2px 8px -4px rgba(28, 22, 14, 0.09)',
+      cardShadow: isDark
+        ? '0 2px 10px -4px rgba(0, 0, 0, 0.5)'
+        : `0 2px 8px -4px ${oklchToRgba({ l: 0.18, c: Math.min(surfC * 0.85, 0.014), h: surfH }, 0.09)}`,
       floatShadow: isDark
         ? '0 12px 30px -8px rgba(0, 0, 0, 0.66), 0 2px 8px -2px rgba(0, 0, 0, 0.42)'
-        : '0 12px 28px -8px rgba(28, 22, 14, 0.18), 0 2px 6px -1px rgba(28, 22, 14, 0.08)',
+        : `0 12px 28px -8px ${oklchToRgba({ l: 0.18, c: Math.min(surfC * 0.85, 0.014), h: surfH }, 0.17)}, 0 2px 6px -1px ${oklchToRgba({ l: 0.18, c: Math.min(surfC * 0.85, 0.014), h: surfH }, 0.07)}`,
       scroll: oklchToRgba(borderInk, isDark ? 0.2 : 0.19),
       scrollHover: oklchToRgba(borderInk, isDark ? 0.36 : 0.34)
     },

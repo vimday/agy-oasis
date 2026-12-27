@@ -31,31 +31,36 @@ export {
 let cachedPresetMetaList: readonly ThemePresetMeta[] | null = null;
 let cachedPresetMetaMap: Readonly<Record<ThemePresetId, ThemePresetMeta>> | null = null;
 
+function buildSwatchPreview(seed: OklchThemeSeed) {
+  const tokens = generateThemeTokens(seed);
+  return {
+    tokens,
+    preview: Object.freeze({
+      s0: tokens.surfaces.s0, s1: tokens.surfaces.s1, s2: tokens.surfaces.s2, s3: tokens.surfaces.s3, s4: tokens.surfaces.s4,
+      foreground: tokens.inks.foreground, mutedForeground: tokens.inks.mutedForeground,
+      primary: tokens.accent.primary, border: tokens.borders.b2,
+    }),
+  };
+}
+
 function buildPresetMetaCache(): readonly ThemePresetMeta[] {
   if (cachedPresetMetaList) return cachedPresetMetaList;
   const list = Object.freeze(
     THEME_PRESETS.map((preset) => {
-      const tokens = generateThemeTokens(preset.seed);
+      const { tokens, preview } = buildSwatchPreview(preset.seed);
+      const previewDark = preset.seeds?.dark ? buildSwatchPreview(preset.seeds.dark).preview : undefined;
       return Object.freeze({
         id: preset.id,
         name: preset.name,
         zhName: preset.zhName,
         description: preset.description,
         mode: preset.mode,
+        ...(preset.adaptive ? { adaptive: true } : {}),
         beamPaletteId: preset.beamPaletteId,
         seed: preset.seed,
-        preview: Object.freeze({
-          s0: tokens.surfaces.s0,
-          s1: tokens.surfaces.s1,
-          s2: tokens.surfaces.s2,
-          s3: tokens.surfaces.s3,
-          s4: tokens.surfaces.s4,
-          foreground: tokens.inks.foreground,
-          mutedForeground: tokens.inks.mutedForeground,
-          primary: tokens.accent.primary,
-          border: tokens.borders.b2
-        }),
-        contrastReport: Object.freeze({ ...tokens.contrastReport })
+        preview,
+        ...(previewDark ? { previewDark } : {}),
+        contrastReport: Object.freeze({ ...tokens.contrastReport }),
       });
     })
   );
@@ -74,7 +79,16 @@ export function getPresetMeta(
   const list = buildPresetMetaCache();
   if (id === undefined) return list;
   const map = cachedPresetMetaMap!;
-  return isThemePresetId(id) ? map[id] : map.mist;
+  return isThemePresetId(id) ? map[id] : map.atelier;
+}
+
+export function resolvePresetSeedForMode(
+  presetId: ThemePresetId | string,
+  mode: ThemeMode,
+): OklchThemeSeed {
+  const preset = getThemePreset(presetId);
+  const picked = preset.seeds?.[mode] ?? preset.seed;
+  return { ...picked };
 }
 
 export function resolveSeedFromPreset(
@@ -182,37 +196,68 @@ export function applyCircadianShift(
 
 /**
  * Converts `@agy-oasis/protocol` `OklchThemeParams` into a concrete `OklchThemeSeed`,
- * resolving `mode: 'auto'` (preferring live `systemMode`) and adapting `baseL` to the target polarity.
+ * resolving `mode: 'auto'` (preferring live `systemMode`), honoring hand-tuned dual-polarity
+ * seeds for adaptive presets while preserving user slider deltas, and guarding light-to-dark
+ * inversions against muddy warm-olive dark surfaces.
  */
 export function seedFromOklchParams(
   params: OklchThemeParams,
   options: { presetId?: ThemePresetId; systemMode?: ThemeMode; dateOrHour?: Date | number } = {}
 ): OklchThemeSeed {
-  const autoFallback: ThemeMode =
-    options.systemMode ?? (options.presetId ? getThemePreset(options.presetId).mode : 'light');
+  const preset = options.presetId ? getThemePreset(options.presetId) : null;
+  const autoFallback: ThemeMode = options.systemMode ?? (preset ? preset.mode : 'light');
   const resolvedMode: ThemeMode =
     params.mode === 'light' || params.mode === 'dark' ? params.mode : autoFallback;
 
-  let adaptedBaseL = params.baseL;
-  if (resolvedMode === 'dark' && adaptedBaseL > 0.45) {
-    adaptedBaseL = Number(clamp(0.185 + (1 - clamp(adaptedBaseL, 0.85, 0.99)) * 0.4, 0.14, 0.24).toFixed(4));
-  } else if (resolvedMode === 'light' && adaptedBaseL < 0.55) {
-    adaptedBaseL = Number(clamp(0.955 + (0.2 - clamp(adaptedBaseL, 0.1, 0.3)) * 0.15, 0.92, 0.975).toFixed(4));
-  }
+  const paramsLooksDark = params.baseL < 0.5;
+  const polarityFlipped = (resolvedMode === 'dark') !== paramsLooksDark;
 
-  const baseSeed: OklchThemeSeed = {
-    mode: resolvedMode,
-    surfaceHue: params.surfaceHue,
-    surfaceChroma: params.surfaceChroma,
-    baseL: adaptedBaseL,
-    stepDeltaL: params.stepDeltaL,
-    accentHue: params.accentHue,
-    accentChroma: params.accentChroma,
-    warmth: params.warmth,
-    contrast: params.contrast,
-    radiusScale: params.radiusScale,
-    fontWeightScale: params.fontWeightScale
-  };
+  let baseSeed: OklchThemeSeed;
+  if (preset?.seeds && polarityFlipped) {
+    const srcSeed = paramsLooksDark ? preset.seeds.dark : preset.seeds.light;
+    const dstSeed = preset.seeds[resolvedMode];
+    const dAccentH = ((params.accentHue - srcSeed.accentHue + 540) % 360) - 180;
+    const dAccentC = params.accentChroma - srcSeed.accentChroma;
+    const dContrast = params.contrast - srcSeed.contrast;
+    const dWarmth = params.warmth - srcSeed.warmth;
+    baseSeed = {
+      mode: resolvedMode,
+      surfaceHue: dstSeed.surfaceHue,
+      surfaceChroma: dstSeed.surfaceChroma,
+      baseL: dstSeed.baseL,
+      stepDeltaL: dstSeed.stepDeltaL,
+      accentHue: (((dstSeed.accentHue + dAccentH) % 360) + 360) % 360,
+      accentChroma: Number(clamp(dstSeed.accentChroma + dAccentC, 0.04, 0.24).toFixed(4)),
+      warmth: Number(clamp(dstSeed.warmth + dWarmth, -1, 1).toFixed(3)),
+      contrast: Number(clamp(dstSeed.contrast + dContrast, 0.7, 1.4).toFixed(3)),
+      radiusScale: params.radiusScale,
+      fontWeightScale: params.fontWeightScale,
+    };
+  } else {
+    let adaptedBaseL = params.baseL;
+    let adaptedSurfC = params.surfaceChroma;
+    let adaptedStep = params.stepDeltaL;
+    if (resolvedMode === 'dark' && adaptedBaseL > 0.45) {
+      adaptedBaseL = Number(clamp(0.185 + (1 - clamp(adaptedBaseL, 0.85, 0.99)) * 0.4, 0.14, 0.24).toFixed(4));
+      if (params.surfaceHue >= 68 && params.surfaceHue <= 118 && adaptedSurfC > 0.0055) adaptedSurfC = 0.0055;
+      adaptedStep = Math.max(adaptedStep, 0.030);
+    } else if (resolvedMode === 'light' && adaptedBaseL < 0.55) {
+      adaptedBaseL = Number(clamp(0.955 + (0.2 - clamp(adaptedBaseL, 0.1, 0.3)) * 0.15, 0.92, 0.975).toFixed(4));
+    }
+    baseSeed = {
+      mode: resolvedMode,
+      surfaceHue: params.surfaceHue,
+      surfaceChroma: adaptedSurfC,
+      baseL: adaptedBaseL,
+      stepDeltaL: adaptedStep,
+      accentHue: params.accentHue,
+      accentChroma: params.accentChroma,
+      warmth: params.warmth,
+      contrast: params.contrast,
+      radiusScale: params.radiusScale,
+      fontWeightScale: params.fontWeightScale,
+    };
+  }
 
   return params.circadianWarmth
     ? applyCircadianShift(baseSeed, options.dateOrHour ?? new Date(), 0.55)

@@ -225,9 +225,13 @@ export function resolveBeamColors(
   quotaTone?: QuotaTone,
   accentRgb: readonly [number, number, number] = [0.26, 0.52, 0.96],
   isDark = true,
+  themeStops?: readonly Rgba4[],
 ): readonly Rgba4[] {
   if (paletteKey === 'quota' && quotaTone && BEAM_QUOTA_PALETTES[quotaTone]) {
     return BEAM_QUOTA_PALETTES[quotaTone];
+  }
+  if (paletteKey === 'oasis' && themeStops && themeStops.length >= 2) {
+    return themeStops;
   }
   if (paletteKey === 'accent' || paletteKey === 'quota') {
     const [r, g, b] = accentRgb;

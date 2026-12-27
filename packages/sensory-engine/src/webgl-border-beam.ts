@@ -1,6 +1,6 @@
 import type { OasisMotionClock } from './motion-clock.js';
 import type { BeamPaletteKey, QuotaTone } from './types.js';
-import { BEAM_FRAG_SRC, BEAM_VERT_SRC, resolveBeamColors } from './webgl-border-beam-shaders.js';
+import { BEAM_FRAG_SRC, BEAM_VERT_SRC, resolveBeamColors, type Rgba4 } from './webgl-border-beam-shaders.js';
 
 export {
   BEAM_FRAG_SRC,
@@ -23,6 +23,7 @@ export interface BorderBeamConfig {
   thicknessScale?: number;
   isDark?: boolean;
   accentRgb?: readonly [number, number, number];
+  themeStops?: readonly Rgba4[];
 }
 
 interface BeamGlState {
@@ -184,7 +185,7 @@ export class WebGLBorderBeamEngine {
     gl.useProgram(prog);
     if (this.uniformsDirty || dpr !== this.lastDpr || reduced) {
       const isDark = Boolean(this.config.isDark);
-      const colors = resolveBeamColors(this.config.paletteKey, this.config.quotaTone, this.config.accentRgb, isDark);
+      const colors = resolveBeamColors(this.config.paletteKey, this.config.quotaTone, this.config.accentRgb, isDark, this.config.themeStops);
       const nextCount = Math.min(8, colors.length);
       for (let i = 0; i < nextCount; i++) {
         for (let c = 0; c < 4; c++) this.flatColors[i * 4 + c] = Math.fround(colors[i][c] ?? 1);

@@ -155,7 +155,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   const flushStageSync = (): void => {
     if (closing || !targetManager || !checkStillOwner()) return;
     void dispatchStageSyncToHubs(targetManager, {
-      paths, db, settings, packs, aggregator, quotaService, marketBridge, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots,
+      paths, db, settings, packs, aggregator, quotaService, marketBridge, focusChronometer, hookReceiver, audioBridge, getWorkspaceRoots, getHostSystemMode: () => (hostAppearance?.isDark ? 'dark' : 'light'),
     }, hubActiveCascades).catch((err) => {
       if (!closing) diagnostics.record('warn', 'daemon', 'STAGE_SYNC_ERROR', err instanceof Error ? err.message : String(err));
     });
@@ -232,7 +232,8 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     setHostAppearance: (next) => {
       const key = JSON.stringify(next);
       if (key === hostAppearanceKey) return;
-      hostAppearanceKey = key; hostAppearance = next; scheduleBroadcastDiff(); desktopPetSync?.sync('appearance');
+      const prevDark = hostAppearance?.isDark; hostAppearanceKey = key; hostAppearance = next;
+      scheduleBroadcastDiff(); desktopPetSync?.sync('appearance'); if (prevDark !== next.isDark) scheduleBroadcastStage();
     },
     onStudioOpen: (targetId, route, section) => openNativeOasisPage(targetManager, targetId, route, hubActiveCascades, section, diagnostics),
   });
@@ -308,7 +309,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   // Attach CDP Hub + Swarm targets with immediate full-state sync on Hub attach
   if (opts.enableCdp) {
     targetManager = createCdpTargetManager({
-      baseDir, paths, rpcRegistry, power, settings, diagnostics,
+      baseDir, paths, rpcRegistry, power, settings, diagnostics, getHostSystemMode: () => (hostAppearance?.isDark ? 'dark' : 'light'),
       onHubAttached: () => {
         markHostBootstrapReady({ paths, settings, env, cdpReady: true });
         scheduleBroadcastStage('attach');

@@ -14,6 +14,7 @@ import {
   clearThemeFromDocument,
   compileFromThemeConfig,
   detectNativeHostIsDark,
+  getThemePreset,
 } from '@agy-oasis/theme-engine';
 import { detectNativeHostLang } from './shadow-theme.js';
 import type { StageRuntimeContext, StageState } from './types.js';
@@ -21,12 +22,13 @@ import type { StageRuntimeContext, StageState } from './types.js';
 export const SCENE_DEFAULTS: Record<ScenePreset, OasisConfigPatch> = SCENE_PRESET_PATCHES;
 
 export function buildPresetThemePatch(preset: ThemePresetId): OasisConfigPatch {
-  const seed = PRESET_SEEDS[preset];
+  const meta = getThemePreset(preset);
+  const seed = PRESET_SEEDS[preset] ?? meta.seed;
   return {
     theme: {
       preset,
       params: {
-        mode: seed.mode,
+        mode: meta.adaptive ? 'auto' : seed.mode,
         baseL: seed.baseL,
         stepDeltaL: seed.stepDeltaL,
         accentHue: seed.accentHue,

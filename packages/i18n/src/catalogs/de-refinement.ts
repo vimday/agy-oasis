@@ -299,6 +299,7 @@ export const DE_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'Kaustik-Webstuhl',
   'oasis.stage.kintsugi': 'Kintsugi-Goldnaht',
   'oasis.stage.murmur': 'Starenschwarm',
+  'oasis.theme.atelier': 'Atelier Mineral',
   'oasis.theme.washi': 'Washi-Papier',
   'oasis.theme.travertine': 'Travertin',
   'oasis.theme.bordeaux': 'Bordeaux-Samt',

@@ -1,7 +1,7 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+  'atelier', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
@@ -16,14 +16,27 @@ function makePreset(
   mode: 'light' | 'dark',
   beamPaletteId: string,
   seed: PresetSeedInput,
+  darkCounterpart?: PresetSeedInput,
 ): ThemePreset {
+  const lightOrPrimary = Object.freeze({ mode, ...seed, radiusScale: 1.0, fontWeightScale: 1.0 });
+  const darkSeed = darkCounterpart
+    ? Object.freeze({ mode: 'dark' as const, ...darkCounterpart, radiusScale: 1.0, fontWeightScale: 1.0 })
+    : undefined;
   return Object.freeze({
     id, name, zhName, description, mode, beamPaletteId,
-    seed: Object.freeze({ mode, ...seed, radiusScale: 1.0, fontWeightScale: 1.0 }),
+    ...(darkSeed ? { adaptive: true, seeds: Object.freeze({ light: lightOrPrimary, dark: darkSeed }) } : {}),
+    seed: lightOrPrimary,
   });
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
+  makePreset(
+    'atelier', 'Atelier', '静域青石',
+    'Adaptive museum limestone & obsidian-graphite with unclipped mineral fjord accents.',
+    'light', 'atelier-fjord',
+    { surfaceHue: 82, surfaceChroma: 0.005, baseL: 0.958, stepDeltaL: 0.025, accentHue: 224, accentChroma: 0.086, warmth: 0.04, contrast: 1.02 },
+    { surfaceHue: 246, surfaceChroma: 0.007, baseL: 0.194, stepDeltaL: 0.030, accentHue: 224, accentChroma: 0.086, warmth: 0.0, contrast: 1.02 },
+  ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',
     { surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026, accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0 }),
   makePreset('alabaster', 'Alabaster', '暖白陶瓷', 'Warm ceramic studio paper with kiln-terracotta focal accents.', 'light', 'terracotta-warm',
@@ -83,7 +96,7 @@ export function isThemePresetId(id: unknown): id is ThemePresetId {
 }
 
 export function getThemePreset(id: ThemePresetId | string): ThemePreset {
-  return isThemePresetId(id) ? THEME_PRESET_MAP[id] : THEME_PRESET_MAP.mist;
+  return isThemePresetId(id) ? THEME_PRESET_MAP[id] : THEME_PRESET_MAP.atelier;
 }
 
 export function listThemePresets(): readonly ThemePreset[] {

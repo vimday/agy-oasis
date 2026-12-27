@@ -54,8 +54,8 @@ function setup(t) {
 
 test('recent navigation is bounded to three unique Studio page IDs, scoped to the window and cleared on disposal', async (t) => {
   const { open, key, ctx, root, mod, calls, options, current, input, search } = setup(t);
-  for (const page of ['live', 'sync', 'stats', 'atelier', 'sync']) {
-    open(page);
+  for (const [query, page] of [['live', 'live'], ['sync', 'sync'], ['stats', 'stats'], ['Appearance', 'atelier'], ['sync', 'sync']]) {
+    open(query);
     await key('Enter');
     assert.equal(calls.at(-1), page);
     assert.equal(root.childNodes.length, 0);

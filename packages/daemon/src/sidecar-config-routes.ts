@@ -5,7 +5,7 @@ import {
   ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
-import { PRESET_SEEDS } from '@agy-oasis/theme-engine';
+import { getThemePreset, PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import { loadThemeCss } from '@agy-oasis/theme-engine/node.js';
 import { refreshExportedTheme } from './cli-theme.js';
 import { petWalkIssue } from './desktop-pet-helpers.js';
@@ -199,7 +199,9 @@ export async function handleConfigAndThemeRoutes(
           const p: Record<string, unknown> = {};
           const curPreset = ctx.settings.getConfig().theme.preset;
           if (preset && preset !== curPreset && preset in PRESET_SEEDS) {
+            const meta = getThemePreset(preset);
             Object.assign(p, PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS]);
+            if (meta.adaptive) p.mode = 'auto';
           }
           if (isFiniteNum(body.hue)) p.accentHue = body.hue;
           if (isFiniteNum(body.surfaceHue)) p.surfaceHue = body.surfaceHue;

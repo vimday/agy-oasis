@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { generateThemeTokens, PRESET_SEEDS, getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { generateThemeTokens, getThemePreset, PRESET_SEEDS, getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import { resolvePreviewSeed } from '../host-theme-detect.js';
@@ -22,9 +22,10 @@ interface Props {
 
 type ThemePatch = Parameters<StudioTransport['updateTheme']>[0];
 export function presetPatch(preset: ThemePresetId): Palette {
-  const seed = PRESET_SEEDS[preset];
+  const meta = getThemePreset(preset);
+  const seed = PRESET_SEEDS[preset] ?? meta.seed;
   return {
-    preset, mode: seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
+    preset, mode: meta.adaptive ? 'auto' : seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
     contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
   };
 }
@@ -264,7 +265,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 ))}
               </div>
               <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
-                {visiblePresets.map(({ id, mode, preview }, idx) => {
+                {visiblePresets.map(({ id, mode, adaptive, preview, previewDark }, idx) => {
                   const name = t(`oasis.theme.${id}`);
                   const selected = theme.preset === id;
                   const showDivider = filter === 'all' && (idx === 0 || visiblePresets[idx - 1]?.mode !== mode);
@@ -275,8 +276,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                       </div>
                     )}
                     <button type="button" key={id} class="oasis-preset-card" aria-pressed={selected} disabled={applying}
-                      title={name + ' · ' + t(mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
-                      data-active={String(selected)} data-mode={mode} data-preset={id}
+                      title={name + ' · ' + t(adaptive ? 'oasis.power.auto' : mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
+                      data-active={String(selected)} data-mode={mode} data-adaptive={adaptive ? '1' : undefined} data-preset={id}
                       ref={(el) => { cards.current[id] = el; }}
                       onMouseEnter={() => setHoveredPreset(id)}
                       onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
@@ -286,7 +287,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                         setHoveredPreset(null);
                         if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
                       }}>
-                      <ThemeSwatch colors={preview} dark={mode === 'dark'} selected={selected} tokens={selected ? tokens : undefined} />
+                      <ThemeSwatch colors={preview} darkColors={previewDark} adaptive={adaptive} dark={mode === 'dark'} selected={selected} tokens={selected ? tokens : undefined} />
                       <span class="oasis-preset-label">{name}</span>
                     </button>
                   </>;

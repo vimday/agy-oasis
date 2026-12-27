@@ -56,6 +56,8 @@ export interface ScopeProbeOptions {
   pauseTimeoutMs?: number;
   batchSize?: number;
   forceRescan?: boolean;
+  /** Permit V8 Debugger pause + `createFileRoute` probe (off on passive Hub attach/reload). */
+  allowDebuggerPause?: boolean;
 }
 
 const FINGERPRINT_EXPRESSION = `(() => {
@@ -154,12 +156,13 @@ export async function probeClosureScope(
     };
   }
 
-  let names = sanitizeDeclaredNames(options.declaredNames);
-  if (fingerprint.hasCreateFileRoute && names.length === 0 && options.origin) {
+  const allowPause = options.allowDebuggerPause !== false;
+  let names = allowPause ? sanitizeDeclaredNames(options.declaredNames) : [];
+  if (allowPause && fingerprint.hasCreateFileRoute && names.length === 0 && options.origin) {
     names = await scanMainBundleDeclarations(options.origin, Boolean(options.forceRescan));
   }
 
-  if (fingerprint.hasCreateFileRoute && names.length > 0) {
+  if (allowPause && fingerprint.hasCreateFileRoute && names.length > 0) {
     const step = Math.max(250, options.batchSize ?? DEFAULT_BATCH_SIZE);
     const paused = await withCreateFileRoutePause(
       client,

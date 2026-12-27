@@ -4,21 +4,23 @@ import type { GeneratedThemeTokens, ThemePresetPreviewSwatches } from '@agy-oasi
 import { OasisMark } from './Icons.js';
 
 // Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
-// Preserves each preset's canonical Light/Dark polarity so Light gallery cards never flip dark under mode:"auto".
-export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected, tokens }: {
-  colors: ThemePresetPreviewSwatches; dark: boolean; selected?: boolean; tokens?: GeneratedThemeTokens;
+// Adaptive presets render a refined diagonal Light/Dark split preview showing both crafted polarities at once.
+export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark, adaptive, selected, tokens }: {
+  colors: ThemePresetPreviewSwatches; darkColors?: ThemePresetPreviewSwatches; dark: boolean; adaptive?: boolean; selected?: boolean; tokens?: GeneratedThemeTokens;
 }) {
-  const live = tokens && (tokens.mode === 'dark') === dark ? tokens : undefined;
-  const c = live?.surfaces ?? colors;
-  const primary = live?.accent.primary ?? colors.primary;
-  const ink = live?.inks.foreground ?? colors.foreground;
-  const borderOp = dark ? '.16' : '.16';
+  const live = tokens && (adaptive || (tokens.mode === 'dark') === dark) ? tokens : undefined;
+  const c = !adaptive && live ? live.surfaces : colors;
+  const primary = !adaptive && live ? live.accent.primary : colors.primary;
+  const ink = !adaptive && live ? live.inks.foreground : colors.foreground;
+  const d = adaptive && darkColors ? darkColors : null;
+  const borderOp = '.16';
   const barLow = dark ? '.22' : '.30';
   const barMid = dark ? '.32' : '.40';
   const barHi = dark ? '.42' : '.50';
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
       style={{ background: c.s1 }}>
+      {d && <defs><clipPath id="oasis-sw-dark"><polygon points="64,0 120,0 120,50 48,50" /></clipPath></defs>}
       <rect x="0" y="0" width="28" height="50" fill={c.s0} />
       <line x1="28" y1="0" x2="28" y2="50" stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
       <rect x="6" y="10" width="16" height="3.2" rx="1.6" fill={primary} />
@@ -35,6 +37,19 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, dark, selected, t
       <rect x="76" y="33" width="37" height="11" rx="3" fill={c.s3} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
       <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={ink} opacity={barMid} />
       <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
+      {d && <g clip-path="url(#oasis-sw-dark)">
+        <rect x="0" y="0" width="120" height="50" fill={d.s1} />
+        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={d.s2} stroke={d.foreground} stroke-opacity=".16" stroke-width=".75" />
+        <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={d.primary} />
+        <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
+        <circle cx="98" cy="14.7" r="2.2" fill={d.s4} stroke={d.foreground} stroke-opacity=".18" stroke-width=".5" />
+        <circle cx="105" cy="14.7" r="2.2" fill={d.primary} />
+        <rect x="35" y="33" width="37" height="11" rx="3" fill={d.s2} stroke={d.foreground} stroke-opacity=".16" stroke-width=".7" />
+        <rect x="76" y="33" width="37" height="11" rx="3" fill={d.s3} stroke={d.foreground} stroke-opacity=".16" stroke-width=".7" />
+        <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
+        <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={d.primary} opacity=".88" />
+        <line x1="64" y1="0" x2="48" y2="50" stroke={d.foreground} stroke-opacity=".22" stroke-width=".9" />
+      </g>}
       {selected && <g>
         <circle cx="14" cy="39" r="6.5" fill={ink} />
         <path d="m11 39 2.2 2.2 3.8-4.4" stroke={c.s0} stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />

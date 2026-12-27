@@ -103,30 +103,6 @@ export function createNativePageModule(
   let resizeListener: (() => void) | null = null;
   let layoutRO: ResizeObserver | null = null;
   let lastKnownTopPx = 0;
-  let routeRegistered = false;
-
-  const tryRegisterRouterRoute = (ctx: StageRuntimeContext) => {
-    if (routeRegistered) return;
-    const router = findHostRouter(ctx.doc);
-    const parent = router?.routesById?.['/manager-layout/manager-landing-layout'];
-    const RouteCtor = parent?.children?.[0]?.constructor;
-    const ReactGlobal = (globalThis as { React?: { createElement?: (...a: unknown[]) => unknown; useEffect?: (fn: () => void | (() => void), deps: unknown[]) => void } }).React;
-    if (!router || !parent || !RouteCtor || !ReactGlobal?.createElement) return;
-    try {
-      const OasisRouteBridge = () => {
-        ReactGlobal.useEffect?.(() => { if (!open) openPage('live', false); return () => { if (open) closePage(false); }; }, []);
-        return ReactGlobal.createElement!('div', { 'data-oasis-route-placeholder': '1', style: { width: '100%', height: '100%' } });
-      };
-      const existing = router.routesById?.['/manager-layout/manager-landing-layout/oasis'];
-      if (existing?.update) existing.update({ component: OasisRouteBridge });
-      else if (typeof parent.addChildren === 'function') {
-        parent.addChildren([...(parent.children ?? []), new RouteCtor({ getParentRoute: () => parent, path: '/oasis', component: OasisRouteBridge })]);
-        router.routeTree = null;
-        router.update?.({ routeTree: router.options?.routeTree });
-      }
-      routeRegistered = true;
-    } catch {}
-  };
 
   const syncHostInsets = (ctx: StageRuntimeContext) => {
     if (!mountHandle) return;
@@ -261,9 +237,6 @@ export function createNativePageModule(
       lastCtx.win.addEventListener('resize', resizeListener);
     }
     bindLayoutObserver(lastCtx);
-    if (syncUrl && routeRegistered && lastCtx.win.location?.pathname !== '/oasis') {
-      try { void findHostRouter(lastCtx.doc)?.navigate({ to: '/oasis' }); } catch {}
-    }
     lastUpdateSig = computeUpdateSig(lastCtx);
     fallbackSnapshot = buildFallbackSnapshot(lastCtx);
     memoBaseSnapshot = null;
@@ -311,12 +284,10 @@ export function createNativePageModule(
     mount(ctx) {
       lastCtx = ctx;
       registerCtrl({ open: (sec) => openPage(sec, true), close: closePage, isOpen: () => open });
-      tryRegisterRouterRoute(ctx);
       if (ctx.win.location?.pathname === '/oasis') openPage('live', false);
     },
     update(ctx) {
       lastCtx = ctx;
-      tryRegisterRouterRoute(ctx);
       if (!open) return;
       const previous = memoEffectiveSnapshot;
       const dark = ctx.isDark();
@@ -330,7 +301,6 @@ export function createNativePageModule(
     onRemountCheck(ctx) {
       lastCtx = ctx;
       if (ctx.win.location?.pathname === '/oasis' && !open) openPage('live', false);
-      else if (open && ctx.win.location?.pathname && ctx.win.location.pathname !== '/oasis' && routeRegistered) closePage(false);
       else if (open) syncHostInsets(ctx);
     },
     dispose() {

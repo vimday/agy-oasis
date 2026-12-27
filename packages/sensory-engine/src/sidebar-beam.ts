@@ -1,8 +1,14 @@
 import type { BeamPaletteKey, QuotaTone, SidebarBeamStyle } from './types.js';
 
 export const SIDEBAR_BEAM_PALETTES: Readonly<Record<BeamPaletteKey, readonly string[]>> = Object.freeze({
-  // Ready Player One OASIS signature: 2-tone Hologram Cyan <-> Astral Violet (restrained cosmic duality)
-  oasis: ['#22D3EE', '#38BDF8', '#A78BFA', '#818CF8', '#22D3EE'],
+  // Theme-harmonized OASIS signature: inherits active theme's OKLCH prism (--oasis-beam-0..3) with mineral fjord/astral fallback
+  oasis: [
+    'var(--oasis-beam-0,#22D3EE)',
+    'var(--oasis-beam-1,#38BDF8)',
+    'var(--oasis-beam-2,#A78BFA)',
+    'var(--oasis-beam-3,#818CF8)',
+    'var(--oasis-beam-0,#22D3EE)',
+  ],
   gemini: ['#4285F4', '#9B72CB', '#EB4335', '#FA8C33', '#FABC05', '#34A853'],
   aurora: ['#29E09E', '#26BDFA', '#7561FA', '#DB70FA'],
   amber: ['#D97706', '#F59E0B', '#FCD34D', '#F59E0B'],

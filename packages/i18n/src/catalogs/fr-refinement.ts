@@ -299,6 +299,7 @@ export const FR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.caustic': 'Métier Caustique',
   'oasis.stage.kintsugi': 'Suture Kintsugi',
   'oasis.stage.murmur': 'Murmuration d’Étourneaux',
+  'oasis.theme.atelier': 'Atelier Minéral',
   'oasis.theme.washi': 'Papier Washi',
   'oasis.theme.travertine': 'Travertin',
   'oasis.theme.bordeaux': 'Bordeaux Velours',

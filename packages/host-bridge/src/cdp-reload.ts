@@ -84,6 +84,8 @@ export interface BindTargetSessionOptions {
   origin: string;
   bindingName: string;
   debounceMs?: number;
+  getMainFrameId?: () => string | null;
+  onMainFrameId?: (frameId: string) => void;
   isStale: () => boolean;
   isCurrentAttached: () => boolean;
   onBindingCall: (contextId: number | undefined, payload: string) => void;
@@ -108,11 +110,18 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
     }
     if (!reloader || !opts.isCurrentAttached()) return;
     if (evt.method === 'Page.frameNavigated') {
-      const frame = evt.params?.frame as { parentId?: string } | undefined;
-      if (!frame?.parentId) reloader.trigger();
+      const frame = evt.params?.frame as { id?: string; parentId?: string } | undefined;
+      if (!frame?.parentId) {
+        if (typeof frame?.id === 'string' && frame.id) opts.onMainFrameId?.(frame.id);
+        reloader.trigger();
+      }
     } else if (evt.method === 'Runtime.executionContextCreated') {
-      const ctx = evt.params?.context as { auxData?: { isDefault?: boolean; type?: string } } | undefined;
-      if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default') reloader.trigger();
+      const ctx = evt.params?.context as { auxData?: { isDefault?: boolean; type?: string; frameId?: string } } | undefined;
+      const mainId = opts.getMainFrameId?.() ?? null;
+      const frameId = ctx?.auxData?.frameId;
+      if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default' && (!mainId || !frameId || frameId === mainId)) {
+        reloader.trigger();
+      }
     }
   });
   const unsubClose = opts.session.onClose(() => opts.onSessionClosed());

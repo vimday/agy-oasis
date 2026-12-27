@@ -225,6 +225,7 @@ export class TargetManager {
       this.inflightSessions.add(session);
 
       const activeSession = session;
+      let mainFrameId: string | null = null;
       unsubscribe = bindTargetSessionEvents({
         session: activeSession,
         targetId: target.id,
@@ -232,6 +233,8 @@ export class TargetManager {
         origin,
         bindingName: this.bindingName,
         debounceMs: this.opts.reloadDebounceMs,
+        getMainFrameId: () => mainFrameId,
+        onMainFrameId: (id) => { mainFrameId = id; },
         isStale: () => this.isStale(gen),
         isCurrentAttached: () => this.attached.get(target.id)?.session === activeSession,
         onBindingCall: (contextId, payloadStr) => {
@@ -242,7 +245,7 @@ export class TargetManager {
           if (this.isStale(gen) || !cur || cur.session !== activeSession || !cur.session.isOpen()) return;
           try {
             if (this.opts.enableScopeBridge !== false) {
-              cur.scopeStatus = await probeClosureScope(cur.session, { origin: cur.origin }).catch(() => cur.scopeStatus);
+              cur.scopeStatus = await probeClosureScope(cur.session, { origin: cur.origin, allowDebuggerPause: false }).catch(() => cur.scopeStatus);
             }
             if (this.isStale(gen) || this.attached.get(target.id) !== cur || !cur.session.isOpen()) return;
             const fresh = this.opts.buildHubInjectionSource({ origin: cur.origin, target: cur.target });
@@ -261,14 +264,24 @@ export class TargetManager {
       });
 
       // Only the trusted Antigravity hub receives the RPC binding; swarm renderers are theme-only.
-      await Promise.all([
-        activeSession.send('Runtime.enable'), activeSession.send('Page.enable'),
-        ...(kind === 'hub' ? [activeSession.send('Runtime.addBinding', { name: this.bindingName })] : []),
+      const [, , frameTreeRes] = await Promise.all([
+        activeSession.send('Runtime.enable'),
+        activeSession.send('Page.enable'),
+        ...(kind === 'hub'
+          ? [
+              activeSession.send('Page.getFrameTree', {}, 2000).catch(() => null),
+              activeSession.send('Runtime.addBinding', { name: this.bindingName }),
+            ]
+          : []),
       ]);
+      const rootFrameId = (frameTreeRes as { frameTree?: { frame?: { id?: string } } } | null)?.frameTree?.frame?.id;
+      if (typeof rootFrameId === 'string' && rootFrameId) mainFrameId = rootFrameId;
       if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
 
       let scopeStatus: ScopeBridgeResult | null = null;
-      if (kind === 'hub' && this.opts.enableScopeBridge !== false) scopeStatus = await probeClosureScope(activeSession, { origin });
+      if (kind === 'hub' && this.opts.enableScopeBridge !== false) {
+        scopeStatus = await probeClosureScope(activeSession, { origin, allowDebuggerPause: false });
+      }
       if (this.isStale(gen) || !activeSession.isOpen()) { unsubscribe(); activeSession.close(); return; }
 
       const source = kind === 'hub' ? this.opts.buildHubInjectionSource({ origin, target }) : this.opts.buildSwarmInjectionSource?.({ origin, target }) ?? '';

@@ -43,6 +43,18 @@ export const ARPEGGIO_SCALE_OFFSETS: readonly number[] = Object.freeze([0, 1, 2,
  * - Dark themes (`obsidian`, `moss`, `vesper`, `carbon`, `verdigris`, `bordeaux`, `titanium`, ...): smoked anodized trays, low-glare ivory keys, velvety ebony sharps.
  */
 export const LIGHT_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
+  atelier: {
+    chassis: 'rgba(233,231,228,0.88)', cheekTop: 'rgba(241,239,235,0.94)', cheekBot: 'rgba(212,209,204,0.94)',
+    rail: 'rgba(15,103,129,0.13)', pinDot: 'rgba(176,148,96,0.76)',
+    felt: 'rgba(15,103,129,0.28)', stringLine: '48,66,76',
+    restTop: '#FEFCFA', restMid: '#F8F6F2', restBot: '#EFECE6', restLip: '#D2CEC6',
+    pressTop: '#DAE4E8', pressMid: '#CAD8DF', pressBot: '#B9CBD4', pressLip: '#99B0BC',
+    sideShadow: '32,36,40',
+    blackRestTop: '#303438', blackRestMid: '#24282B', blackRestBot: '#1A1D20', blackCrown: '#40464C',
+    blackPressTop: '#1A4E60', blackPressMid: '#135D74', blackPressBot: '#0F3643', blackPressCrown: '#0F6781',
+    hammerShank: 'rgba(126,114,98,0.70)', hammerRim: 'rgba(34,38,42,0.44)', hammerFelt: '#FAF8F5', hammerCore: '#0F6781',
+    noteInk: '15,103,129',
+  },
   mist: {
     chassis: 'rgba(232,227,218,0.86)', cheekTop: 'rgba(220,214,204,0.92)', cheekBot: 'rgba(196,190,179,0.92)',
     rail: 'rgba(42,34,24,0.10)', pinDot: 'rgba(182,150,92,0.72)',
@@ -154,34 +166,33 @@ export const LIGHT_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Obje
 });
 
 export const PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
-  ...LIGHT_PIANO_PALETTES,
   ...DARK_PIANO_PALETTES,
+  ...LIGHT_PIANO_PALETTES,
 });
 
-const LIGHT_PIANO_THEMES = new Set([
-  'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
-]);
-
 export function resolvePianoPalette(themeSlug: string, isDark: boolean): PianoPalette {
-  const hit = PIANO_PALETTES[themeSlug];
-  if (hit) {
-    const slugIsLight = LIGHT_PIANO_THEMES.has(themeSlug);
-    if (slugIsLight === !isDark) return hit;
-  }
-  return isDark ? PIANO_PALETTES.obsidian : PIANO_PALETTES.mist;
+  const pool = isDark ? DARK_PIANO_PALETTES : LIGHT_PIANO_PALETTES;
+  return pool[themeSlug] ?? (isDark ? DARK_PIANO_PALETTES.obsidian : LIGHT_PIANO_PALETTES.mist);
 }
 
-export function pianoPaletteFromThemeTokens(tokens: PianoChassisTokens, isDark: boolean): PianoPalette {
-  const base = isDark ? PIANO_PALETTES.obsidian : PIANO_PALETTES.mist;
+export function pianoPaletteFromThemeTokens(
+  tokens: PianoChassisTokens,
+  isDark: boolean,
+  themeSlug?: string,
+): PianoPalette {
+  const pool = isDark ? DARK_PIANO_PALETTES : LIGHT_PIANO_PALETTES;
+  const curated = themeSlug ? pool[themeSlug] : undefined;
+  const base = curated ?? (isDark ? DARK_PIANO_PALETTES.obsidian : LIGHT_PIANO_PALETTES.mist);
   return {
     ...base,
-    felt: tokens.feltCrimson || base.felt,
+    felt: curated ? base.felt : (tokens.feltCrimson || base.felt),
     pinDot: tokens.brassPin || base.pinDot,
     restTop: tokens.whiteKeyTop || base.restTop,
     restMid: tokens.whiteKeyFace || base.restMid,
     restLip: tokens.whiteKeyEdge || base.restLip,
     blackRestTop: tokens.blackKeyTop || base.blackRestTop,
     blackRestMid: tokens.blackKeySide || base.blackRestMid,
+    hammerCore: curated ? base.hammerCore : (tokens.activeGlow || base.hammerCore),
   };
 }
 

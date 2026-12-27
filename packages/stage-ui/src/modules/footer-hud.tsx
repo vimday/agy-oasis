@@ -5,6 +5,7 @@ import { findHostOverviewProvider } from '../host-fiber.js';
 import { applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { CTX_POP_CSS, HUD_CSS } from './footer-hud-styles.js';
+import { createFooterHostDock } from './footer-hud-overlay.js';
 import { createFooterMarketController, FooterMarketPill } from './footer-market.js';
 import {
   CacheZapIcon, ContextBreakdownPopover, CtxLayersIcon, DualQuotaRing,
@@ -14,14 +15,12 @@ import {
 export { computePaceMarkerAngleRad, formatCompactResetWindow, formatQuotaCountdown, formatTokenCount, resolveCountdownUnits, resolveFooterHudLayout } from './footer-hud-views.js';
 
 export function createFooterHudModule(): StageHostModule {
-  let mountHandle: ShadowMountHandle | null = null;
+  const dock = createFooterHostDock();
   let popMount: ShadowMountHandle | null = null;
   let unregFloating: (() => void) | null = null;
   let ctxBtnEl: HTMLButtonElement | null = null;
   let cacheBtnEl: HTMLButtonElement | null = null;
   let quotaBtnEl: HTMLButtonElement | null = null;
-  let cachedToolbarW = 960;
-  let toolbarRo: ResizeObserver | null = null;
   let lastCtx: StageRuntimeContext | null = null;
   let breakdownOpen = false;
   let minuteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -37,7 +36,7 @@ export function createFooterHudModule(): StageHostModule {
     const q = state.config.telemetry.hudShowQuota ? state.quota ?? state.telemetry?.quota : null;
     const hasReset = Boolean(q?.primary5h?.resetTime || q?.primary7d?.resetTime);
     const visible = !ctx.doc.hidden && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus() !== false);
-    if (!hasReset || !visible || !mountHandle?.host.isConnected) { stopMinuteTicker(); return; }
+    if (!hasReset || !visible || !dock.handle?.host.isConnected) { stopMinuteTicker(); return; }
     if (minuteTimer !== null) return;
     minuteTimer = setTimeout(() => { minuteTimer = null; if (lastCtx) paint(lastCtx); }, 60_000);
   };
@@ -81,7 +80,7 @@ export function createFooterHudModule(): StageHostModule {
     applyShadowScheme(popMount.host, ctx.isDark());
     const s = ctx.getState();
     const conv = s.activeConversation;
-    const anchorRect = (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host))?.getBoundingClientRect() ?? null;
+    const anchorRect = (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl ?? dock.handle?.host))?.getBoundingClientRect() ?? null;
     const pos = clampPopoverPosition({ anchorRect, width: 296, estimatedHeight: 280, align: 'right', preferAbove: true, win: ctx.win });
 
     const popTps = (s.speedHistory?.length ? s.speedHistory[s.speedHistory.length - 1] : 0) || (conv?.avgDecodeTps ?? 0);
@@ -105,6 +104,7 @@ export function createFooterHudModule(): StageHostModule {
   };
 
   const paint = (ctx: StageRuntimeContext) => {
+    const mountHandle = dock.handle;
     if (!mountHandle) return;
     applyShadowScheme(mountHandle.host, ctx.isDark());
     const s = ctx.getState();
@@ -130,7 +130,8 @@ export function createFooterHudModule(): StageHostModule {
     const leadQuote = s.config.telemetry.marketTickerEnabled !== false && s.config.telemetry.hudShowMarketTicker !== false
       ? (s.market?.items?.[0] ?? null) : null;
     const layout = resolveFooterHudLayout({
-      toolbarW: cachedToolbarW,
+      toolbarW: dock.toolbarW,
+      availW: dock.isOverlay ? dock.availW : undefined,
       hasCtx: Boolean(s.config.telemetry.hudShowCtx),
       hasCache: Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier),
       hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),
@@ -282,41 +283,23 @@ export function createFooterHudModule(): StageHostModule {
   const ensureMounted = (ctx: StageRuntimeContext, remountOnly = false) => {
     const toolbar = ctx.anchors.findComposerBottomToolbar();
     if (!toolbar) {
-      toolbarRo?.disconnect(); toolbarRo = null;
       ctx.setRingSpotlight(false);
-      if (mountHandle) {
+      if (dock.handle) {
         ctx.floating.close('contextBreakdown'); marketCtrl.close(ctx);
-        render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null;
+        dock.clear((c) => render(null, c));
       }
       unbindFocus(ctx); return;
     }
-    const remounted = !mountHandle || !mountHandle.host.isConnected || mountHandle.host.parentElement !== toolbar;
-    if (remountOnly && !remounted) return;
     if (!unregFloating) {
       unregFloating = ctx.floating.register({
         id: 'contextBreakdown', getHost: () => popMount?.host ?? null,
-        getAnchor: () => (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null) ?? ctxBtnEl ?? cacheBtnEl ?? mountHandle?.host ?? null,
+        getAnchor: () => (activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : null) ?? ctxBtnEl ?? cacheBtnEl ?? dock.handle?.host ?? null,
         onClose: closeBreakdownPortal,
       });
     }
-    marketCtrl.ensureRegistered(ctx, () => mountHandle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
-    if (remounted) {
-      toolbarRo?.disconnect(); toolbarRo = null;
-      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
-      let rightAnchor = toolbar.querySelector('[data-testid="permissions-selector-trigger"]') as Element | null;
-      while (rightAnchor?.parentElement && rightAnchor.parentElement !== toolbar) rightAnchor = rightAnchor.parentElement;
-      mountHandle = ctx.anchors.mountShadowHost('footer-hud', toolbar, { css: HUD_CSS, insertBefore: rightAnchor ?? toolbar.lastElementChild });
-      const RoCtor = (ctx.win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
-      if (typeof RoCtor === 'function') {
-        toolbarRo = new RoCtor((entries) => {
-          const w = entries[0]?.contentRect?.width ?? toolbar.getBoundingClientRect().width;
-          if (w > 0 && Math.abs(w - cachedToolbarW) >= 4) { cachedToolbarW = w; if (lastCtx) paint(lastCtx); }
-        });
-        toolbarRo.observe(toolbar);
-      }
-    }
-    const measuredW = toolbar.getBoundingClientRect?.().width;
-    if (measuredW && measuredW > 0) cachedToolbarW = measuredW;
+    marketCtrl.ensureRegistered(ctx, () => dock.handle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
+    const status = dock.ensure(ctx, toolbar, HUD_CSS, remountOnly, () => { if (lastCtx) paint(lastCtx); }, (c) => render(null, c));
+    if (status === 'unchanged') return;
     bindFocus(ctx); paint(ctx);
   };
 
@@ -329,17 +312,12 @@ export function createFooterHudModule(): StageHostModule {
     mount(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
     update(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
     onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx, true); },
-    onCardResize(_card, ctx) {
-      const w = mountHandle?.host.parentElement?.getBoundingClientRect().width;
-      if (w && w > 0) cachedToolbarW = w;
-      paint(ctx);
-    },
+    onCardResize(_card, ctx) { dock.align(ctx); paint(ctx); },
     dispose() {
-      toolbarRo?.disconnect(); toolbarRo = null;
       lastCtx?.setRingSpotlight(false); unregFloating?.(); unregFloating = null;
       marketCtrl.dispose(); unbindFocus(lastCtx); breakdownOpen = false;
       if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
-      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
+      dock.clear((c) => render(null, c));
       ctxBtnEl = null; cacheBtnEl = null; quotaBtnEl = null; lastCtx = null;
     },
   };

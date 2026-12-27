@@ -122,14 +122,16 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(cfg.locale.translateHostUi, false);
       assert.equal(cfg.sensory.fpsCap, 0);
       assert.equal(cfg.sensory.muted, true);
-      // Mist-aligned OKLCH defaults
-      assert.equal(cfg.theme.params.surfaceHue, 86);
-      assert.equal(cfg.theme.params.surfaceChroma, 0.011);
+      // Atelier-aligned OKLCH defaults
+      assert.equal(cfg.theme.preset, 'atelier');
+      assert.equal(cfg.theme.params.surfaceHue, 82);
+      assert.equal(cfg.theme.params.surfaceChroma, 0.005);
       assert.equal(cfg.theme.params.baseL, 0.958);
-      assert.equal(cfg.theme.params.stepDeltaL, 0.026);
-      assert.equal(cfg.theme.params.accentHue, 186);
-      assert.equal(cfg.theme.params.accentChroma, 0.095);
-      assert.equal(cfg.theme.params.warmth, 0.14);
+      assert.equal(cfg.theme.params.stepDeltaL, 0.025);
+      assert.equal(cfg.theme.params.accentHue, 224);
+      assert.equal(cfg.theme.params.accentChroma, 0.086);
+      assert.equal(cfg.theme.params.warmth, 0.04);
+      assert.equal(cfg.theme.params.contrast, 1.02);
       // Curated Studio defaults
       assert.equal(cfg.theme.borderBeamEnabled, false);
       assert.equal(cfg.theme.sidebarBeamStyle, 'sweep');
@@ -209,11 +211,11 @@ describe('Suite 1: @agy-oasis/protocol — Hooks v2, Config, Paths & Open Packs'
       assert.equal(zen.telemetry.dailyGoalMinutes, 180);
     });
 
-    it('validates all 13 locales, 24 theme presets, 20 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
+    it('validates all 13 locales, 25 theme presets, 20 piano modes, 10 melody tracks, 16 currencies, origamiForm, loop mode & partial OKLCH patches', () => {
       assert.equal(protocol.LocaleCodeSchema.options.length, 13);
-      assert.equal(protocol.ThemePresetIdSchema.options.length, 24);
+      assert.equal(protocol.ThemePresetIdSchema.options.length, 25);
       assert.deepEqual(protocol.ThemePresetIdSchema.options, [
-        'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+        'atelier', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
         'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
         'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
       ]);

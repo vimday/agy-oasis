@@ -3,6 +3,9 @@ import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 
 export const HUD_CSS = `
 :host{display:inline-flex;align-items:center;gap:2px;margin-left:auto;margin-right:6px;min-width:0;max-width:100%;flex-shrink:1;overflow:hidden;font-family:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif)}
+:host([data-overlay="1"]){position:absolute;z-index:31;pointer-events:none;display:flex;align-items:center;justify-content:flex-end;margin:0;box-sizing:border-box;overflow:hidden}
+:host([data-overlay="1"]) .oasis-shadow-root{display:flex;align-items:center;justify-content:flex-end;max-width:100%;min-width:0;pointer-events:none}
+:host([data-overlay="1"]) .oasis-hud-group{pointer-events:auto}
 ${SHADOW_POLARITY_CSS}
 .oasis-hud-group{display:inline-flex;align-items:center;gap:2px;min-width:0;max-width:100%;overflow:hidden}
 .oasis-hud-group button:focus-visible{outline:2px solid color-mix(in srgb,var(--primary,var(--oasis-accent)) 64%,transparent);outline-offset:-2px}
