@@ -228,6 +228,7 @@ enum PetLocalClipProbe {
         precondition(!controller.isPlayingJoiClip && !controller.physicsState.isWalking && !controller.physicsState.isLifted)
         precondition(controller.bodyPoseForTouch == "hologram")
         controller.handleDragCancelled()
+        precondition(controller.isJoiPortrait && controller.state.style == "hologram")
 
         // Smooth sleep dissolve then clean shutdown (0% CPU/GPU).
         controller.isAutoSleeping = true
@@ -300,10 +301,95 @@ enum PetLocalClipProbe {
         controller.renderCurrentFrame()
         waitFor { controller.localClip.isPortraitDisplayed && controller.localClip.portraitIdlePlayer?.rate == 1 }
         precondition(!controller.isPlayingJoiClip && controller.presentation.autoPortrait.showing)
+        controller.handleQuickPlay("dance")
+        precondition(controller.state.style == "auto" && controller.presentationStyle == "coat")
+        precondition(!controller.presentation.autoPortrait.showing && !controller.localClip.hasMovingPortrait)
+        waitFor { !controller.physicsState.isDancingNow(now: CFAbsoluteTimeGetCurrent()) }
+        controller.renderCurrentFrame()
+        precondition(controller.presentationStyle == "auto" && !controller.isJoiPortrait)
+        eligible("idle", elapsed: 45.1)
+        waitFor { controller.localClip.isPortraitDisplayed }
         state.zenMode = true
         controller.applyOnMain(state)
         waitFor { !controller.localClip.hasMovingPortrait }
         precondition(!controller.presentation.autoPortrait.showing && controller.canWalkCurrentLook)
+
+        // Quick Play borrows a standing outfit without rewriting a pinned Hologram.
+        state.zenMode = false
+        state.style = "hologram"
+        state.mood = "idle"
+        controller.applyOnMain(state)
+        controller.localClip.occluded = false
+        controller.renderCurrentFrame()
+        waitFor { controller.localClip.isPortraitDisplayed }
+        precondition(controller.canOfferWalkMenu && !controller.canWalkCurrentLook)
+        controller.handleQuickPlay("hologram_morph")
+        precondition(controller.state.style == "hologram" && controller.presentationStyle != "hologram")
+        precondition(!controller.isJoiPortrait && !controller.localClip.hasMovingPortrait)
+        controller.presentation.standingLook?.until = 0
+        controller.renderCurrentFrame()
+        precondition(controller.isJoiPortrait && controller.presentation.standingLook == nil)
+        waitFor { controller.localClip.isPortraitDisplayed }
+        controller.handleQuickPlay("hologram_morph")
+        state.style = "rain"
+        controller.applyOnMain(state)
+        precondition(controller.presentation.standingLook == nil && controller.presentationStyle == "rain",
+                     "An explicit outfit selection must supersede Quick Play")
+
+        // Sleep art is never a gait source. Menu and drag must check the
+        // awake outfit, then leave the actual wake animation uninterrupted.
+        controller.burstUntil = 0
+        controller.isAutoSleeping = true
+        controller.presentation.clock = PetSceneClock()
+        controller.renderCurrentFrame()
+        precondition(controller.bodyPoseForTouch == "blink_rain" && controller.walkStartPose == "rain")
+        precondition(controller.canOfferWalkMenu)
+        controller.handleQuickPlay("stroll")
+        precondition(controller.presentation.deferredPlay?.action == "stroll" && !controller.physicsState.isWalking)
+        // The transparent probe window is occluded. Render the first frame
+        // after waking explicitly, just as revealing the panel does.
+        waitFor { !controller.presentation.waking(CFAbsoluteTimeGetCurrent()) }
+        controller.renderCurrentFrame()
+        waitFor { controller.physicsState.isWalking }
+        precondition(controller.state.style == "rain" && controller.presentation.standingLook == nil)
+        controller.handleQuickPlay("stroll")
+        waitFor { !controller.physicsState.isWalking && controller.physicsState.gait.amount == 0 }
+        controller.renderCurrentFrame()
+        precondition(controller.bodyPoseForTouch == "rain")
+
+        state.style = "hologram"
+        controller.applyOnMain(state)
+        controller.localClip.occluded = false
+        controller.renderCurrentFrame()
+        waitFor { controller.localClip.isPortraitDisplayed }
+        controller.handleQuickPlay("stroll")
+        precondition(controller.state.style == "hologram" && controller.presentationStyle == "coat")
+        precondition(!controller.localClip.hasMovingPortrait && controller.physicsState.isWalking)
+        controller.applyOnMain(state)
+        precondition(!controller.isJoiPortrait && controller.physicsState.isWalking,
+                     "An ordinary state refresh cannot take over a running walk")
+        controller.handleQuickPlay("stroll")
+        waitFor { !controller.physicsState.isWalking && controller.presentation.standingLook == nil }
+        precondition(controller.state.style == "hologram" && controller.isJoiPortrait)
+        waitFor { controller.localClip.isPortraitDisplayed }
+        controller.handleQuickPlay("stroll")
+        precondition(controller.physicsState.isWalking && controller.physicsState.gait.clip != nil)
+        state.style = "noir"
+        controller.applyOnMain(state)
+        precondition(!controller.physicsState.isWalking && controller.physicsState.gait.clip == nil)
+        precondition(controller.presentation.standingLook == nil && controller.bodyPoseForTouch == "noir",
+                     "A new user-selected outfit must release the previous walk immediately")
+
+        // Waiting auto-portrait is bounded (24s) so Joi never gets trapped indefinitely.
+        var clock = PetAutoPortraitClock()
+        clock.update("waiting", at: 100, enabled: true, ready: true, occupied: false, speaking: false)
+        clock.update("waiting", at: 102.6, enabled: true, ready: true, occupied: false, speaking: false)
+        precondition(clock.showing && clock.deadline == 126.6)
+        clock.update("waiting", at: 127.0, enabled: true, ready: true, occupied: true, speaking: false)
+        precondition(clock.showing && clock.deadline != nil, "Occupied exit must schedule a recheck deadline")
+        clock.update("waiting", at: 127.4, enabled: true, ready: true, occupied: false, speaking: false)
+        precondition(!clock.showing, "Auto waiting visit must automatically exit after 24s")
+        PetPresentationProbe.verifyInterruptedChase(controller)
     }
 
     static func playback(_ controller: OasisDesktopPetPanel) {

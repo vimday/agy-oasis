@@ -3,35 +3,8 @@ import { buildStageMesh, JOINTS, PORTRAIT_SIZE, RIG_MARGIN, stageTransforms } fr
 import type { StageMotion, StageVariant } from './pet-stage-motion.js';
 
 const EDGE = PORTRAIT_SIZE + RIG_MARGIN * 2;
-const VERTEX = `#version 300 es
-layout(location=0) in vec2 position;
-layout(location=1) in vec4 upper;
-layout(location=2) in vec4 lower;
-layout(location=3) in vec4 legs;
-layout(location=4) in vec4 arms;
-uniform vec3 delta[${JOINTS * 2}];
-out vec2 uv;
-out float motion;
-void main() {
-  uv = position / ${PORTRAIT_SIZE}.0;
-  vec3 p = vec3(position, 1.);
-  vec2 v = position;
-  for (int i = 0; i < ${JOINTS}; i++) {
-    float weight = i < 4 ? upper[i] : i < 8 ? lower[i - 4] : i < 12 ? legs[i - 8] : arms[i - 12];
-    v += vec2(dot(delta[2*i], p), dot(delta[2*i+1], p)) * weight;
-  }
-  motion = float(any(notEqual(v, position)));
-  gl_Position = vec4((v - ${PORTRAIT_SIZE / 2}.0) * vec2(1., -1.) / ${EDGE / 2}.0, 0., 1.);
-}`;
-const FRAGMENT = `#version 300 es
-precision highp float;
-uniform highp sampler2D portrait;
-in vec2 uv;
-in float motion;
-out vec4 pixel;
-void main() {
-  pixel = texture(portrait, clamp(uv, vec2(0.0), vec2(1.0)));
-}`;
+const VERTEX = `#version 300 es\nlayout(location=0) in vec2 position;layout(location=1) in vec4 upper;layout(location=2) in vec4 lower;layout(location=3) in vec4 legs;layout(location=4) in vec4 arms;uniform vec3 delta[${JOINTS * 2}];out vec2 uv;out float motion;void main(){uv=position/${PORTRAIT_SIZE}.0;vec3 p=vec3(position,1.);vec2 v=position;for(int i=0;i<${JOINTS};i++){float w=i<4?upper[i]:i<8?lower[i-4]:i<12?legs[i-8]:arms[i-12];v+=vec2(dot(delta[2*i],p),dot(delta[2*i+1],p))*w;}motion=float(any(notEqual(v,position)));gl_Position=vec4((v-${PORTRAIT_SIZE / 2}.0)*vec2(1.,-1.)/${EDGE / 2}.0,0.,1.);}`;
+const FRAGMENT = `#version 300 es\nprecision highp float;uniform highp sampler2D portrait;in vec2 uv;in float motion;out vec4 pixel;void main(){pixel=texture(portrait,clamp(uv,vec2(0.),vec2(1.)));}`;
 
 // Preact also runs cleanup before reusing a mounted canvas. Release the GPU
 // context only after the commit, when the canvas has actually left the DOM.

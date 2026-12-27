@@ -114,8 +114,10 @@ struct PetPhysicsState {
         bongoUntil = 0
     }
 
-    mutating func cancelLocomotion() {
-        if dragWalk != nil { dragWalk = nil; gait = PetGaitClock() }
+    mutating func cancelLocomotion(resetGait: Bool = false) {
+        // An outfit switch invalidates the old clip and approach scale even
+        // when a walk is already settling. Ordinary stops keep their easing.
+        if dragWalk != nil || resetGait { dragWalk = nil; gait = PetGaitClock() }
         isFlinging = false; flingVx = 0; flingVy = 0
         isStrolling = false; continuousWalk = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
@@ -377,7 +379,7 @@ struct PetPhysicsState {
         dragWalk = nil
         guideVelocity = nil
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0
         isChasing = false; chaseUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         roamStartX = panelX
@@ -401,7 +403,7 @@ struct PetPhysicsState {
         guard !isDragging, !PetGaitClock.facesViewer(character), gait.start(character) else { return }
         dragWalk = nil
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0
         isRoaming = false; roamUntil = 0
         panelX = Double(origin.x); panelY = Double(origin.y); panelSize = size
         chaseScreenFrame = Self.visibleFrameContaining(CGPoint(x: panelX + Double(size.width) * 0.5, y: panelY + Double(size.height) * 0.5))

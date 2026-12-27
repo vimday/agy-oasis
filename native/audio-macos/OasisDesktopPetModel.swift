@@ -569,8 +569,8 @@ extension OasisDesktopPetPanel {
             playSub.addItem(withTitle: zh ? "待机时点爪击掌 · 拖爪挥手" : "When idle, tap a paw or drag it to wave", action: nil, keyEquivalent: "")
         }
         playSub.addItem(withTitle: zh ? "长按后滑动揉一揉 · 拖身体移动" : "Hold and rub · Drag the body to move", action: nil, keyEquivalent: "")
-        let canWalk = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && canWalkCurrentLook
-        if canWalk {
+        let canWalk = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && canOfferWalkMenu
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && canWalkCurrentLook {
             let hint = PetGaitClock.facesViewer(state.character)
                 ? (zh ? "按住 ⌥ 轻点，让伴侣走近" : "Option-click to come closer")
                 : (zh ? "按住 ⌥ 左右拖动，带伴侣散步" : "Option-drag sideways to lead a walk")
@@ -595,7 +595,7 @@ extension OasisDesktopPetPanel {
         for pl in plays {
             if pl.id == "tars_pinwheel" && state.character != "tars" { continue }
             if pl.id == "stroll" && !canWalk { continue }
-            if pl.id == "chase" && (!canWalk || PetGaitClock.facesViewer(state.character)) { continue }
+            if pl.id == "chase" && (!canWalkCurrentLook || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || PetGaitClock.facesViewer(state.character)) { continue }
             let mi = NSMenuItem(title: pl.title, action: #selector(menuQuickPlay(_:)), keyEquivalent: "")
             mi.target = self; mi.representedObject = pl.id
             playSub.addItem(mi)
@@ -752,6 +752,10 @@ extension OasisDesktopPetPanel {
     @objc private func menuSelectStyle(_ sender: NSMenuItem) {
         guard let st = sender.representedObject as? String,
               DesktopPetState.isStyleValid(st, for: state.character) else { return }
+        presentation.standingLook = nil
+        presentation.deferredPlay = nil
+        cancelMorphShowItems()
+        if physicsState.isWalking { physicsState.cancelLocomotion(resetGait: true) }
         let next = syncLockedState({ $0.style = st }, fields: ["style"])
         applyOnMain(next)
         emitPetAction(["action": "setStyle", "style": st])

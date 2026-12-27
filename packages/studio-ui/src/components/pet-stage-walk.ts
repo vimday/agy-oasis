@@ -1,5 +1,5 @@
 import type { VectorCompanionId } from '@agy-oasis/sensory-engine';
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { approach, backToRest, createApproach, landApproach, stepApproach } from './pet-stage-approach.js';
 import { canUseWalkingLook, hasStageRig } from './pet-stage-motion.js';
 import type { WalkSheet } from './pet-stage-sheet.js';
@@ -15,8 +15,7 @@ const BRAKE_RATE = 5.8;
 export function createStageWalk(id: VectorCompanionId, pose?: string, art?: WalkSheet) {
   const [size, bodyRadius, floorInset] = PROFILE[id];
   const sheet = art?.id === id && id !== 'tars' ? art : undefined;
-  const joiMesh = id === 'joi' && (pose === 'sync' || pose === 'rain' || pose === 'noir');
-  const front = !sheet && (id === 'whale' || id === 'tars' || joiMesh) ? createApproach(id) : undefined;
+  const front = !sheet && (id === 'whale' || id === 'tars') ? createApproach(id) : undefined;
   const crossing = id === 'rocky' && sheet?.fit;
   const cycle = size * (crossing ? 0.84 : 0.56);
   return {
@@ -35,18 +34,24 @@ type Portraits = Readonly<Record<string, string>> | undefined;
 
 export function useStageWalk(id: VectorCompanionId, pose: string, enabled: boolean, tokens: Portraits, art: Portraits, sheet?: WalkSheet) {
   const [moving, setMoving] = useState(false);
-  const walkPose = pose === 'chibi' ? 'chibi' : (id === 'joi' && (pose === 'sync' || pose === 'rain' || pose === 'noir') ? pose : undefined);
-  // A system mood update can change the resting outfit mid-drag. Keep the
-  // clock and captured pointer until the user actually changes locomotion.
-  const walk = useMemo(() => {
+  const walkPose = pose === 'chibi' ? pose : undefined;
+  const candidate = useMemo(() => {
     const next = createStageWalk(id, walkPose, sheet);
     next.onMoving = setMoving;
     return next;
   }, [id, walkPose, sheet]);
+  // Finishing the capture on the same sheet matters even if a new mood
+  // supplies a different recording halfway through the gesture.
+  const captured = useRef(candidate);
+  const current = captured.current;
+  if (!enabled || current.id !== id || !(current.moving || current.dragging || current.continuous)) {
+    captured.current = candidate;
+  }
+  const walk = captured.current;
   const changeLook = enabled && !!art?.idle && !!art[pose] && canUseWalkingLook(id, pose, tokens);
   const activePoseKey = changeLook && moving && walk.moving ? 'idle' : pose;
   const rigEnabled = enabled && !!art?.[activePoseKey] && hasStageRig(id, tokens?.[activePoseKey], activePoseKey);
-  const stageEnabled = enabled && (rigEnabled || changeLook || !!sheet);
+  const stageEnabled = enabled && (rigEnabled || changeLook || !!walk.sheet);
   return { walk, activePoseKey, rigEnabled, stageEnabled };
 }
 
@@ -60,6 +65,7 @@ export function fitStageWalk(w: StageWalk, width: number) {
   w.offset = confine(w, w.offset);
   w.goal = confine(w, w.goal);
   w.queue = w.queue.map(x => confine(w, x));
+  if (w.continuous && !w.moving && w.bound > 4) startContinuousWalk(w);
 }
 
 function syncApproach(w: StageWalk) {
@@ -176,6 +182,12 @@ function stepRecording(w: StageWalk, elapsed: number, guided: boolean) {
   const fit = sheet.fit;
   const loopActive = guided || w.continuous;
   if (!loopActive && w.dragTake && fit && w.id === 'joi' && fit.loopStart > 0) {
+    if (sheet.frames === 72 && prev * sheet.fps < 10) {
+      // Unwind the pre-step weight shift only while both feet are down.
+      w.elapsed = Math.max(0, prev - elapsed);
+      if (w.elapsed < 1e-8) w.moving = w.dragTake = false;
+      return;
+    }
     // A short drag can land directly at the matching contact in the outro.
     const entry = fit.loopStart / sheet.fps;
     if (prev < entry && w.elapsed >= entry - 1e-8) w.elapsed += (fit.loopEnd - fit.loopStart) / sheet.fps;
@@ -252,6 +264,5 @@ export function stepStageWalk(w: StageWalk, elapsed: number) {
 export function stageHop(w: StageWalk) {
   const beat = Math.sin(w.phase);
   if (w.id === 'whale') return -4.2 * beat * beat * w.weight + w.landing * 1.4;
-  if (w.id === 'joi' && w.front) return -4.8 * beat * beat * w.weight + w.landing * 1.8;
   return 0;
 }

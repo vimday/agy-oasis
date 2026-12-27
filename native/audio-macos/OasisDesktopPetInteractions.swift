@@ -161,7 +161,7 @@ extension OasisDesktopPetPanel {
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let shouldQuip = physicsState.beginDrag(
             pointer: pointer, origin: panel?.frame.origin ?? pointer, character: state.character,
-            pose: bodyPoseForTouch, wakeEnd: presentation.wakeEnd, reduceMotion: reduced || isJoiPortrait, now: now)
+            pose: walkStartPose, wakeEnd: presentation.wakeEnd, reduceMotion: reduced || isJoiPortrait, now: now)
         if physicsState.isLifted && state.character != "rocky" && state.character != "tars" {
             skeletonRig.impulseBone(.tail, dY: 0.014)
             skeletonRig.impulseBone(.earL, dAngle: 0.14)
@@ -310,6 +310,16 @@ extension OasisDesktopPetPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(picks.count * stepMs + 220), execute: restore)
     }
 
+    /// Borrow a full-body pose for Quick Play. Only an explicit outfit selection
+    /// should change the user's preference, even when Hologram is pinned.
+    private func exitHologramToStandingLook(_ style: String, until: Double) {
+        guard state.character == "joi", isJoiPortrait || localClip.hasMovingPortrait || presentation.standingLook != nil else { return }
+        presentation.standingLook = (style, until)
+        presentation.autoPortrait.dismiss(mood: state.mood)
+        _ = localClip.dismissAnimated()
+        resetRenderedMorphState()
+    }
+
     func handleQuickPlay(_ requested: String, customQuip: String? = nil, durationSec: Double? = nil) {
         guard state.effectiveVisible else { return }
         let front = PetGaitClock.facesViewer(state.character)
@@ -317,7 +327,7 @@ extension OasisDesktopPetPanel {
         let actionId = requested == "chase" && front ? "stroll" : requested
         if actionId == "stroll" || actionId == "chase" {
             guard !isDraggingPanel, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                  canWalkCurrentLook else { return }
+                  actionId == "stroll" ? canOfferWalkMenu : canWalkCurrentLook else { return }
         }
         let now = CFAbsoluteTimeGetCurrent()
         if wakeOnContact(now), presentation.waking(now) {
@@ -374,13 +384,7 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "dance":
-            if localClip.hasMovingPortrait {
-                localClip.triggerPortraitFlourish()
-                fxState.spawnImpactBurst(character: "joi", originX: 34.0, originY: 24.0, count: 7, prism: true, now: now)
-                showInteractiveQuip(customQuip ?? hologramCaption(zone: "flourish", firstPlay: false, counter: quipCounter), duration: durationSec ?? 2.8, mood: nil)
-                if !isPlayingJoiClip { emitPetAction(["action": "poke", "combo": true, "streak": 4, "chimeOnly": true, "motif": "dance"]) }
-                renderCurrentFrame(); reconcileTimers(); return
-            }
+            exitHologramToStandingLook("coat", until: now + 1.68)
             if state.character == "tars" { tarsWindmillStartedAt = now }
             physicsState.triggerDance(now: now)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 6, prism: true, now: now)
@@ -399,7 +403,8 @@ extension OasisDesktopPetPanel {
             clearEdgeTuck()
             clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
-                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now, pose: bodyPoseForTouch, continuous: true)
+                exitHologramToStandingLook("coat", until: now)
+                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now, pose: walkStartPose, continuous: true)
                 if !PetGaitClock.facesViewer(state.character) || customQuip != nil {
                     showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
                 }
@@ -410,26 +415,16 @@ extension OasisDesktopPetPanel {
             clearEdgeTuck()
             clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
-                setPanelIgnoresMouseEvents(true)
                 physicsState.triggerChase(character: state.character, origin: origin, size: size, now: now)
+                guard physicsState.isChasing else { return }
+                setPanelIgnoresMouseEvents(true)
                 fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 28.0, count: 4, prism: true, now: now)
                 showInteractiveQuip(customQuip ?? PetPhysicsQuips.chase(state.character, zh: state.isChinese), duration: durationSec ?? 2.4, mood: "happy")
                 renderCurrentFrame()
                 reconcileTimers()
             }
         case "signature_trick":
-            if localClip.hasMovingPortrait {
-                localClip.triggerPortraitFlourish()
-                fxState.spawnImpactBurst(character: "joi", originX: 46.0, originY: 32.0, count: 7, prism: true, now: now)
-                PetHaptics.perform(.levelChange)
-                let wasSpeaking = isPlayingJoiClip
-                _ = playJoiProjection()
-                showInteractiveQuip(customQuip ?? hologramCaption(zone: "fingertip", firstPlay: !wasSpeaking, counter: quipCounter), duration: wasSpeaking ? 2.8 : 5.6, mood: nil)
-                if !wasSpeaking && state.clipVolume == 0 {
-                    emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"])
-                }
-                renderCurrentFrame(); reconcileTimers(); return
-            }
+            exitHologramToStandingLook("rain", until: now + 2.5)
             let launch = trickState.startSignatureTrick(character: state.character, now: now, zh: state.isChinese)
             if launch.triggerSpin { physicsState.triggerSpin(now: now) }
             if launch.triggerTreat { physicsState.triggerTossTreat(now: now) }
@@ -454,11 +449,12 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "hologram_morph":
-            if localClip.hasMovingPortrait || (state.character == "joi" && (morphOverrideStyle ?? state.style) == "hologram") {
-                localClip.triggerPortraitFlourish()
-                localClip.triggerPortraitGlitch(up: true, strength: 1.05)
-                fxState.spawnImpactBurst(character: "joi", originX: 36.0, originY: 28.0, count: 6, prism: true, now: now)
-                showInteractiveQuip(customQuip ?? hologramCaption(zone: "glitch", firstPlay: false, counter: quipCounter), duration: durationSec ?? 2.4, mood: nil)
+            if state.character == "joi" && (isJoiPortrait || localClip.hasMovingPortrait || presentation.standingLook != nil) {
+                let target = ["billboard", "cyber", "rain", "noir", "coat", "sync"].randomElement() ?? "coat"
+                exitHologramToStandingLook(target, until: now + (durationSec ?? 2.4))
+                fxState.spawnImpactBurst(character: "joi", originX: 32.0, originY: 28.0, count: 6, prism: true, now: now)
+                showInteractiveQuip(customQuip ?? (state.isChinese ? "换一身装束陪你 ✦" : "A fresh look for you ✦"), duration: durationSec ?? 2.4, mood: "happy")
+                emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"])
                 renderCurrentFrame(); reconcileTimers(); return
             }
             if PetAtlasCache.isCustomCharacter(state.character) {
@@ -500,7 +496,7 @@ extension OasisDesktopPetPanel {
         touch.cancelHighFive()
         if frontal {
             physicsState.triggerRoamWalk(character: state.character, origin: panel.frame.origin, size: panel.frame.size,
-                                         targetX: panel.frame.minX, duration: 1, now: CFAbsoluteTimeGetCurrent(), pose: bodyPoseForTouch)
+                                         targetX: panel.frame.minX, duration: 1, now: CFAbsoluteTimeGetCurrent(), pose: walkStartPose)
             guard physicsState.isRoaming else { return false }
         }
         isAutoSleeping = false
@@ -729,10 +725,23 @@ extension OasisDesktopPetPanel {
 
     @discardableResult
     func handleHologramPortraitTap(u: Double, v: Double) -> Bool {
-        guard state.effectiveVisible, localClip.hasMovingPortrait else { return false }
+        guard state.effectiveVisible, localClip.hasMovingPortrait, canProjectJoi else { return false }
+        let now = CFAbsoluteTimeGetCurrent()
+        let nextStreak = (now - lastPokeAt <= 3.5) ? (pokeStreak + 1) : 1
+        if nextStreak >= 4 {
+            pokeStreak = 0
+            lastPokeAt = now
+            cancelSingleClickWorkItem()
+            cancelDoubleClickWorkItem()
+            cancelLongPressWorkItem()
+            PetHaptics.perform(.levelChange)
+            handleQuickPlay("hologram_morph")
+            return true
+        }
         let wasSpeaking = isPlayingJoiClip
         guard playJoiProjection() else { return false }
-        let now = CFAbsoluteTimeGetCurrent()
+        pokeStreak = nextStreak
+        lastPokeAt = now
         isAutoSleeping = false
         idleAwakeSince = now
         cancelSleepWorkItem()

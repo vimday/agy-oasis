@@ -409,16 +409,22 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             speechEngine.clear()
         }
         if prev.character != resolved.character || prev.style != resolved.style {
+            presentation.standingLook = nil
+            presentation.deferredPlay = nil
             let shift = CGPoint(x: oldPanelOrigin.x - panel.frame.origin.x, y: oldPanelOrigin.y - panel.frame.origin.y)
+            if prev.style == "hologram" || presentation.autoPortrait.showing {
+                presentation.autoPortrait.dismiss(mood: resolved.mood)
+            }
             if localClip.dismissAnimated(originShift: shift) {
                 lastRenderedChar = resolved.character
                 lastRenderedPoseKey = ""
                 morphFromChar = nil; morphFromPoseKey = nil; morphUntil = 0
             }
-            if isJoiPortrait || physicsState.isWalking { physicsState.cancelLocomotion() }
+            physicsState.cancelLocomotion(resetGait: true)
         }
-        if (resolved.mood == "sleep" || resolved.zenMode) && physicsState.isWalking {
-            physicsState.cancelLocomotion()
+        if resolved.mood == "sleep" || resolved.zenMode {
+            presentation.deferredPlay = nil
+            if physicsState.isWalking { physicsState.cancelLocomotion() }
         }
         if prev.character != resolved.character {
             touch = PetTouchState()
@@ -700,7 +706,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         _ = trickState.tick(now: now)
 
         let speechNow = speechEngine.sample(now: now)
-        let activeStyle = morphOverrideStyle ?? state.style
+        let activeStyle = presentationStyle
         let basePose = bodyPose(mood: curMood, now: now)
         // Slot 4 decouples lip-sync from pose morphs so speaking never cuts out during transitions!
         let wantTalk = PetSpeechEngine.shouldShowTalkSprite(character: state.character, basePose: basePose, speech: speechNow)
@@ -818,6 +824,13 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     // behind when walking, including during a working session.
     var bodyPoseForTouch: String { lastRenderedPoseKey }
 
+    func resetRenderedMorphState() {
+        lastRenderedPoseKey = ""
+        morphFromChar = nil
+        morphFromPoseKey = nil
+        morphUntil = 0
+    }
+
     private func trackPoseTransition(mood: String, now: CFAbsoluteTime) -> String {
         let nextPose = bodyPose(mood: mood, now: now)
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -839,12 +852,19 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         }
         if lastRenderedPoseKey != nextPose {
             if !lastRenderedPoseKey.isEmpty && !nextPose.isEmpty && !reduce {
+                // A quick release can reverse the outfit change before the
+                // first foot leaves the ground. Keep the current mix.
+                let joi = state.character == "joi"
+                let reversing = joi && morphFromChar == state.character && morphFromPoseKey == nextPose
+                    && morphDuration > 0 && now < morphUntil
+                let fraction = reversing ? min(1, (morphUntil - now) / morphDuration) : 0
                 morphFromChar = state.character
                 morphFromPoseKey = lastRenderedPoseKey
-                morphStartedAt = now
                 let resting = lastRenderedPoseKey == "sleep" || nextPose == "sleep" || presentation.waking(now)
-                morphDuration = resting ? 0.88 : (state.character == "joi" ? 0.40 : 0.36)
-                morphUntil = now + morphDuration
+                let enteringWalk = joi && physicsState.walkFrame != nil
+                morphDuration = enteringWalk ? 0.16 : resting ? 0.88 : (joi ? 0.40 : 0.36)
+                morphStartedAt = now - fraction * morphDuration
+                morphUntil = morphStartedAt + morphDuration
             } else {
                 morphFromChar = nil
                 morphFromPoseKey = nil
@@ -857,6 +877,9 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
 
     func renderCurrentFrame() {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible, let canvas else { return }
+        // A cancelled chase never emits chaseEnded. Style, sleep, Zen and
+        // accessibility changes must still return the panel to hit testing.
+        if forceIgnoreMouseEvents && !physicsState.isChasing { setPanelIgnoresMouseEvents(false) }
         let now = CFAbsoluteTimeGetCurrent()
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let mood = displayMood(now, reduced: reduced)
@@ -874,7 +897,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         } else {
             morphProgress = 1.0
         }
-        let activeStyle = morphOverrideStyle ?? state.style
+        let activeStyle = presentationStyle
         let communitySlice: PetAtlasFrameSlice? = animating
             ? actionMachine.lastSlice
             : actionMachine.advance(
@@ -895,7 +918,12 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         let greeting = presentation.greetingFrame(now, pose: poseKey, allowed: !reduced && mood == "idle"
             && !isDraggingPanel && !physicsState.isWalking && !longPressActive && !touch.isHighFive(now)
             && !physicsState.isDancingNow(now: now) && communitySlice == nil)
-        let atlasSlice = communitySlice ?? (reduced ? nil : presentation.wakeFrame(now) ?? physicsState.walkFrame ?? greeting)
+        // Atlas cells bypass the normal portrait blend in both renderers.
+        // Dissolve into the matching standing portrait during the first four
+        // neutral frames, then join the recording on its running clock.
+        let changingLook = state.character == "joi" && morphProgress < 1 && morphFromPoseKey != poseKey
+        let walkFrame = changingLook ? nil : physicsState.walkFrame
+        let atlasSlice = communitySlice ?? (reduced ? nil : presentation.wakeFrame(now) ?? walkFrame ?? greeting)
         let physNow = reduced ? PetPhysicsPose.neutral : physicsState.pose(now: now, phase: phase, character: state.character)
         let snap = PetRenderSnapshot(
             state: state,

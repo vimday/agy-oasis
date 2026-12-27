@@ -1,6 +1,8 @@
 # 步行、唤醒与问候 · Walk, wake and greet
 
-macOS 上直接拖身体换位。移动时连续迈步，暂停或松手后收步。小白、小金毛、Joi、蓝鲸娘（含 Q 版）和 TARS 朝向镜头，Rocky 跟随左右方向。Joi 黑风衣、霓虹风衣（`cyber`）与霓虹夜幕（`billboard`）各有专属 `352 px` 步行与 `256 px` 问候图集，其余穿搭共用黑风衣步行并在结束后恢复所选造型和手势；蓝鲸娘水手服与 Q 版各有专属步行图集，其余穿搭保持当前造型走程序步态。拖动[全息人像](#joi-本地视频)时保持原貌。
+macOS 上直接拖身体换位。小白、小金毛、Joi、蓝鲸娘和 TARS 朝向镜头，Rocky 跟随左右方向。持续移动时循环迈步，暂停或松手后收步。蓝鲸娘水手服与 Q 版各有专属步行动作，其他内置造型行走时使用水手服。
+
+Joi 黑风衣、霓虹风衣（`cyber`）和霓虹夜幕（`billboard`）各有专属全身步行。透明雨衣（`rain`）、翡翠旗袍（`noir`）、同步纱裙（`sync`）和关切神态（`glitch`，对应 `error`）仅在走路时借用内置黑风衣。走路过程中系统状态变化不会从头重播。停步后，固定造型恢复原样，自动模式按当前状态选择造型。直接拖动[全息人像](#joi-本地视频)时保持原貌，主动选择步行可以临时切到全身。
 
 待机时轻点头或身体可触发问候，Rocky 也可点背甲，蓝鲸娘可点玩偶。问候只在有配套图集的内置造型上播放。耳朵、爪子等保留单独的触碰反馈。
 
@@ -18,7 +20,7 @@ macOS 上直接拖身体换位。移动时连续迈步，暂停或松手后收�
 | `pup/wake.webp`、`golden/wake.webp` | 6 × 6 | 320 px | 36 | 15 fps | 2.4 秒 |
 | 全六位伴侣 `greet.webp`、`whale/greet_chibi.webp` 及 `joi/greet_{cyber,billboard}.webp` | 9 × 8 | 256 px | 72 | 24 fps | 3 秒 |
 
-持续拖动只重复中段脚步，避免反复起步和停顿。按从零开始的帧号计算：小白循环 `14..37` 帧、小金毛循环 `22..43` 帧、蓝鲸娘循环 `19..58` 帧（Q 版 `21..45` 帧）、Rocky 循环 `23..45` 帧、Joi 黑风衣循环 `14..53` 帧（`cyber` `31..55`、`billboard` `24..57`）。两套唤醒动作可从[小白](../scripts/draw-pup-wake.mjs)和[小金毛](../scripts/draw-golden-wake.mjs)的绘制脚本重建。
+循环区间从 0 开始计数，以下帧号均含首尾。小白用 `14–37`，小金毛用 `22–43`，蓝鲸娘用 `19–58`（Q 版 `21–45`），Rocky 用 `18–53`。Joi 黑风衣用 `4–64`，霓虹风衣用 `5–67`，霓虹夜幕用 `4–68`。在 Joi 起步前的前十帧松手，会回到站姿。迈步后松手会播完这段动作。两套唤醒动作可从[小白](../scripts/draw-pup-wake.mjs)和[小金毛](../scripts/draw-golden-wake.mjs)的绘制脚本重建。
 
 替换小白、小金毛、蓝鲸娘、Joi 或 Rocky 的默认原画时，请同时提供匹配的 `walk.png` 或 `walk.webp`。缺少配套动作仍可拖动换位。社区图集在 macOS 上可用 `walk` 行或成对的 `walkleft`、`walkright` 行启用拖动步行。
 
@@ -57,7 +59,7 @@ node scripts/import-pet-walk.mjs ./side.mov --mask ./side-matte.mov --in-place -
 
 macOS 桌面伴侣默认使用随包的透明静帧和两段视频，无需另行准备素材。待机片段静音循环，轻点才播放一句话，连点不会从头重播。音量跟随宠物点击声音设置。
 
-- **自动换装**　执行 `agy-oasis pet on joi --style auto`。「等待中」持续 2.5 秒后，全息人像出现并留到等待结束。连续待机满 45 秒后，人像出现约 12 秒，同一段待机只出现一次。普通状态变化会让正在播放的台词说完。Zen 模式、休眠、错误或开启「减少动态效果」时不会自动出现。
+- **自动换装**　执行 `agy-oasis pet on joi --style auto`。「等待中」持续 2.5 秒后，全息人像出现约 24 秒（同一段连续等待只出现一次）。连续待机满 45 秒后，人像出现约 12 秒，同一段待机只出现一次。普通状态变化会让正在播放的台词说完，点击任意穿搭、快速互动、持续步行或连续轻点均可随时切出全息形态。Zen 模式、休眠、错误或开启「减少动态效果」时不会自动出现。
 - **固定全息投影**　执行 `agy-oasis pet on joi --style hologram`，无需等待。开启「减少动态效果」时显示静帧。仅有旧版单个 MP4 时可用此模式播放。
 
 ### macOS 桌面
@@ -109,7 +111,7 @@ ffmpeg -n -f rawvideo -pixel_format rgba -video_size 640x640 -framerate 30 -i "$
 
 ### Transparent Joi
 
-On macOS, run `agy-oasis pet on joi --style auto` to use the bundled portrait and clips. Hologram appears after 2.5 seconds of continuous Waiting and stays until the wait ends. After 45 seconds of continuous Idle, Hologram appears once for about 12 seconds. Tap to hear a reply. A routine status change lets the line finish. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
+On macOS, run `agy-oasis pet on joi --style auto` to use the bundled portrait and clips. Hologram appears once for about 24 seconds after 2.5 seconds of continuous Waiting, and once for about 12 seconds after 45 seconds of continuous Idle. Tap to hear a reply; choosing another outfit, Quick Play, Walk, or rapid taps exits cleanly back to a standing look. A routine status change lets the line finish. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
 
 The macOS plugin includes a transparent still and two 640 × 640 clips, a 3-second silent loop and a 5.8-second response with AAC audio. Run `agy-oasis pet on joi --style hologram`. Drag to reposition the portrait. Tap to play the voice clip once, then return to the silent idle loop. Reduce Motion keeps the portrait still. The legacy `pet-local/joi-projection.mp4` (1080 × 1080, up to 6 seconds) still works with the matching still when the MOV pair is absent.
 
@@ -131,6 +133,6 @@ For Joi, use a frontal take with both feet visible and the camera locked. For Ro
 | Joi | `joi/walk.webp` or `joi/walk.png` | 6 × 6 or legacy 10 × 8 (320 px cells) | 24 fps, 1.5 s or 3.33 s |
 | Rocky | `rocky/walk.webp` or `rocky/walk.png` | 6 × 6 | 24 fps at cruising speed, reversed by horizontal mirroring |
 
-The current Joi sheet is 3640 × 2520 (13 × 9, 117 frames at 24 fps). Sustained drags repeat frames 46–78 inclusive, counting from zero. The older layouts above keep their original timing.
+The bundled Joi walks use 3168 × 2816 sheets (9 × 8, 72 frames at 24 fps). The zero-based loop windows are 4–64 for Coat, 5–67 for Cyber and 4–68 for Billboard, inclusive. Rain, Noir, Sync and Concerned borrow the bundled Coat recording for motion only. Replacing a portrait or the default walk disables borrowing for that combination. The legacy 117-frame layout retains its original timing.
 
 The default home is `~/.gemini/oasis`. Use one static transparent PNG or WebP with square cells in row-major order, up to 512 px per cell and 16 MiB per file. The video importer writes the 6 × 6 format only. [The optional 12-frame dog animation](../scripts/draw-pup-walk.mjs) is an example of a local override. The drawing tools are only needed when rebuilding the artwork.

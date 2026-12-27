@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useState } from 'preact/hooks';
+import { canBorrowJoiWalk } from './pet-stage-motion.js';
 import type { StageWalk } from './pet-stage-walk.js';
 
 export function greetingArt(id: string, pose: string, art?: Record<string, string>) {
@@ -7,9 +8,14 @@ export function greetingArt(id: string, pose: string, art?: Record<string, strin
   if (pose === (id === 'joi' ? 'coat' : 'idle')) return art?.greet;
 }
 
-export function poseWalkArt(id: string, pose: string, art?: Record<string, string>) {
+export function poseWalkArt(id: string, pose: string, art?: Record<string, string>, tokens?: Readonly<Record<string, string>>) {
   if (id === 'whale' && pose !== 'idle') return pose === 'chibi' ? art?.walk_chibi : art?.walk;
-  if (id === 'joi' && pose !== 'coat') return art?.['walk_' + pose];
+  if (id === 'joi' && pose !== 'coat') {
+    const own = art?.['walk_' + pose];
+    if (own) return own;
+    if (!['rain', 'noir', 'sync', 'error', 'hologram'].includes(pose)) return;
+    if (!canBorrowJoiWalk(pose, tokens ?? art ?? {})) return;
+  }
   return art?.walk;
 }
 

@@ -19,35 +19,46 @@ export function localClips(files: File[]): Clips | undefined {
   if (idle && talk && files.length === 2) return { idle: URL.createObjectURL(idle), talk: URL.createObjectURL(talk) };
 }
 
-// Waiting lasts until the scene changes. Only one visit is allowed during
-// uninterrupted idle, even if the user takes over and later releases it.
+// Both idle (12s) and waiting (24s) visits are bounded and appear once per unbroken
+// spell so Auto never traps Joi in Hologram indefinitely or hijacks manual switches.
 function useAutoJoi(mood: string | undefined, busy: boolean, pressing: boolean, speaking: boolean) {
   const [scene, show] = useState<string>();
-  const visited = useRef(false);
+  const [visited, markVisit] = useState('');
+  const wasAuto = useRef(false);
   const hold = busy || (pressing && !scene);
   const allowed = !!mood && mood !== 'error';
-  const leaving = !!scene && mood !== 'waiting' && mood !== scene;
-  // A burst of working ↔ reading updates shares one departure deadline.
+  const seen = visited === mood;
+  const leaving = !!visited && !seen;
+  const dismiss = useCallback(() => {
+    wasAuto.current = false;
+    if (mood) markVisit(mood);
+    show(undefined);
+  }, [mood]);
   useLayoutEffect(() => {
+    if (!allowed) { markVisit(''); return; }
     if (!leaving) return;
-    const timer = setTimeout(() => show(undefined), 750);
+    // A burst of tools is one absence, even when a visit already ended.
+    // Rearm only after a stable departure, just like the desktop clock.
+    const timer = setTimeout(() => { markVisit(''); show(undefined); }, 750);
     return () => clearTimeout(timer);
-  }, [leaving]);
+  }, [allowed, leaving]);
   useLayoutEffect(() => {
-    if (scene !== 'idle') return;
-    visited.current = true;
-    const timer = setTimeout(() => show(undefined), 12000);
+    if (scene !== 'idle' && scene !== 'waiting') return;
+    wasAuto.current = true;
+    markVisit(scene);
+    const timer = setTimeout(() => show(undefined), scene === 'idle' ? 12000 : 24000);
     return () => clearTimeout(timer);
   }, [scene]);
-  useLayoutEffect(() => { visited.current = mood === 'idle' && scene === 'idle'; }, [mood]);
   useLayoutEffect(() => {
-    if (hold || !allowed) return show(undefined);
-    if ((scene || speaking) && mood === 'waiting') return show(mood);
-    if (visited.current || (mood !== 'idle' && mood !== 'waiting')) return;
+    if (hold || !allowed) { if (!speaking || !wasAuto.current) wasAuto.current = false; return show(undefined); }
+    if ((scene || (speaking && wasAuto.current && !seen)) && mood === 'waiting') return show(mood);
+    if ((mood !== 'idle' && mood !== 'waiting') || seen) return;
     const timer = setTimeout(() => show(mood), mood === 'waiting' ? 2500 : 45000);
     return () => clearTimeout(timer);
-  }, [mood, hold]);
-  return allowed && (speaking || (!!scene && !hold));
+  }, [mood, hold, allowed, seen]);
+  const active = allowed && ((speaking && wasAuto.current) || (!!scene && !hold));
+  if (!active) wasAuto.current = false;
+  return { active, dismiss };
 }
 
 interface Options {
@@ -74,7 +85,7 @@ const HOLO_WHISPERS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 // A local pair stays available when toggling between Hologram and Auto.
-export function useJoiProjection({ active, walking, volume, isZh, locale, selected, reduced, autoMood, busy, pressing, pointer, onCaption, onSparkle }: Options) {
+export function useJoiProjection({ active, walking: moving, volume, isZh, locale, selected, reduced, autoMood, busy, pressing, pointer, onCaption, onSparkle }: Options) {
   const zh = (s: string) => locale === 'zh-TW' ? toZhTw(s) : s;
   const video = useRef<HTMLVideoElement>(null);
   const idle = useRef<HTMLVideoElement>(null);
@@ -91,10 +102,13 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
   const [glitching, setGlitching] = useState(false);
   const clips = files ?? embeddedClips(globalThis as Parameters<typeof embeddedClips>[0]);
   const loop = clips?.idle, src = clips?.talk;
-  const automatic = useAutoJoi(loop && !reduced && error !== 'media' ? autoMood : undefined, busy || walking, pressing, playing);
+  const auto = useAutoJoi(loop && !reduced && error !== 'media' ? autoMood : undefined, busy || moving, pressing, playing);
+  const automatic = !moving && auto.active;
+  const prevSelected = useRef(selected);
   active ||= automatic;
-  const cutout = active && !!loop;
-  const moving = walking && !cutout;
+  // Keep selected video sources mounted, but suspend rendering and speech
+  // until the walk has finished its final contact.
+  const cutout = active && !!loop && !moving;
   const suspended = (cutout && reduced) || error === 'media';
   const blocked = suspended || (cutout && gpuLost);
   const visible = useRef(true);
@@ -102,6 +116,11 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     video.current?.pause();
     setPlaying(false);
   }, []);
+  const dismiss = useCallback((markAutoVisited = false) => {
+    stop();
+    idle.current?.pause();
+    if (markAutoVisited) auto.dismiss();
+  }, [stop, auto.dismiss]);
   const fail = useCallback(() => { setError('media'); stop(); idle.current?.pause(); }, [stop]);
   useLayoutEffect(() => () => {
     for (const id of fxTimers.current) clearTimeout(id);
@@ -109,9 +128,12 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     if (files) for (const url of Object.values(files)) URL.revokeObjectURL(url);
   }, [files]);
   useLayoutEffect(() => {
-    if (!selected) { select(undefined); setError(undefined); }
+    const prev = prevSelected.current;
+    prevSelected.current = selected;
+    if (!selected) { select(undefined); setError(undefined); dismiss(false); }
+    else if (prev === 'hologram' && selected !== 'hologram') dismiss(true);
     else retry.current?.();
-  }, [selected]);
+  }, [selected, dismiss]);
   useLayoutEffect(() => {
     const el = video.current, rest = idle.current, target = canvas.current;
     stop();
@@ -237,5 +259,5 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     {error === 'media' ? <span role="status">{isZh ? zh('无法播放，请检查 H.264 MP4 格式和尺寸。') : 'Check the H.264 MP4 format and dimensions.'}</span>
       : (error || !src) && <span role="status">{hint}</span>}
   </div>;
-  return { film, controls, play, stop, glitch, cutout, automatic, available: active && !!src, blocked: cutout && blocked };
+  return { film, controls, play, stop, dismiss, glitch, cutout, automatic, available: active && !!src && !moving, blocked: cutout && blocked };
 }

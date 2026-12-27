@@ -24,7 +24,7 @@ import { useJoiProjection } from './JoiProjection.js';
 import { PetMoodPicker } from './PetMoodPicker.js';
 import { PetActionClip } from './PetWake.js';
 import { greetingArt, joiSleepBlink, poseExprArt, poseWalkArt, useGreeting } from './pet-greeting.js';
-import { PetWalkStage } from './PetWalkStage.js';
+import { PetWalkStage, useWalkPatrol } from './PetWalkStage.js';
 import { PET_PLAY_LABELS, PET_ZH_TW_SUBS, detectLiveStudioContext, formatSourceFormatLabel, pickStudioQuip, resolvePokeTierCategory } from './pet-quips-studio.js';
 import { usePetSpeechCadence } from './pet-speech-hook.js';
 import { usePetSurpriseMontage } from './pet-surprise-fx.js';
@@ -35,11 +35,9 @@ import { PetRosterStrip } from './PetRosterStrip.js';
 import { PetSpecimenVisual } from './PetSpecimenVisual.js';
 
 export interface DesktopPetCardProps {
-  snapshot: StudioSnapshot;
-  isDark: boolean;
+  snapshot: StudioSnapshot; isDark: boolean;
   onSensoryChange: (patch: { entityMode?: EntityMode; activeEntityPackId?: string | null }) => void | Promise<void>;
-  onPetChange: (patch: Partial<DesktopPetConfig>) => void | Promise<void>;
-  t: TranslatorFn;
+  onPetChange: (patch: Partial<DesktopPetConfig>) => void | Promise<void>; t: TranslatorFn;
 }
 
 export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange, t }: DesktopPetCardProps) {
@@ -73,18 +71,12 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const cardRef = useRef<HTMLElement>(null);
   const focusRef = useRef<HTMLButtonElement>(null);
 
-  useSearchTarget('oasis.pet.title', () => {
-    focusRef.current?.focus?.({ preventScroll: true });
-    cardRef.current?.scrollIntoView?.({ block: 'start' });
-  });
-
-  useEffect(() => () => {
-    for (const r of [hopTimerRef, flashTimerRef]) { if (r.current) clearTimeout(r.current); }
-    suspendPreviewAudio();
-  }, []);
+  useSearchTarget('oasis.pet.title', () => { focusRef.current?.focus?.({ preventScroll: true }); cardRef.current?.scrollIntoView?.({ block: 'start' }); });
+  useEffect(() => () => { for (const r of [hopTimerRef, flashTimerRef]) if (r.current) clearTimeout(r.current); suspendPreviewAudio(); }, []);
   useEffect(() => { if (available && pet.enabled) setOptionsOpen(true); }, [available, pet.enabled]);
 
   const petArt = useResolvedPetArt(snapshot.desktopPetArt);
+  const tokens = snapshot.desktopPetPoses?.[character];
   const charPoses = useResolvedPetPoses(character, snapshot.desktopPetPoses);
   const activeAtlas = useResolvedPetAtlas(rawChar, snapshot.desktopPetAtlases, snapshot.desktopPetCustom);
   const customResolvedArt = useResolvedCustomRosterArt(snapshot.desktopPetCustom);
@@ -111,15 +103,8 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     spawnBurst: livingFx.spawnBurst, triggerSpin: livingFx.triggerSpin, triggerTreat: livingFx.triggerTreat, clearPokeTimers,
   });
   const displayMood: VectorCompanionMood = resting ? previewMood : tricks.isRockyChallenge ? 'waiting' : pokeFlash ? 'complete' : previewMood;
-  const [walkingLoop, setWalkingLoop] = useState(false);
-  useEffect(() => { setWalkingLoop(false); }, [rawChar, resting, pet.style]);
-  const runNavPlay = (kind: 'stroll' | 'chase') => {
-    clearPokeTimers();
-    if (kind === 'stroll' && !customEntry) { if (preview.reduced) { setWalkingLoop(false); return; } const next = !walkingLoop; setWalkingLoop(next); if (next) setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
-    else { livingFx.triggerStroll(); setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
-    if (canChime) playPreviewChime(character, kind === 'chase', (snapshot.sensory?.volume ?? 0.45) * (kind === 'chase' ? 0.85 : 0.78));
-    sendNativePetPlay(api, nativeLive, kind);
-  };
+  const { patrol: walkingLoop, change: setWalkingLoop, toggle: toggleWalk } = useWalkPatrol(
+    resting || preview.reduced ? '' : rawChar + '/' + (pet.style ?? 'auto'), nativeLive ? api : undefined);
   const handleChat = () => {
     clearPokeTimers(); const line = pickStudioQuip(character, 'spontaneous', isZh, quipOpts); setQuipText(line);
     livingFx.spawnBurst(2, character, character === 'joi');
@@ -140,7 +125,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const activeSpriteSheet = useMemo(() => (customEntry || activeStyle === 'auto') ? resolveStudioSpriteSheet(activeAtlas, displayMood, livingFx.strolling, tricks.activeTrick === 'dance') : null,
     [customEntry, activeStyle, activeAtlas, displayMood, livingFx.strolling, tricks.activeTrick]);
   const working = displayMood === 'working' && activeStyle === 'auto' && !customEntry && !activeSpriteSheet && !livingFx.strolling && tricks.activeTrick === 'none' && charPoses?.working_b
-    ? keyboardPortrait(character, snapshot.desktopPetPoses?.[character]) : 'none';
+    ? keyboardPortrait(character, tokens) : 'none';
   const typing = working === 'animated';
   const fixed = character === 'joi' && activeStyle !== 'auto' && styleIds.includes(activeStyle);
   const joi = character === 'joi' && !customEntry, hologram = joi && activeStyle === 'hologram';
@@ -148,9 +133,9 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const sleepPose = resolveCompanionPoseKey(character, 'idle', activeStyle, false);
   const sleepBlink = !projected && character === 'joi' && resting ? joiSleepBlink(sleepPose, usesOriginalJoiEyes(snapshot.desktopPetPoses?.joi), charPoses) : undefined;
   const restingPose = projected ? 'hologram' : sleepBlink ? sleepPose : resolveCompanionPoseKey(character, fixed ? 'idle' : displayMood, activeStyle, working !== 'none');
-  const sheet = useWalkSheet(character, customEntry ? undefined : poseWalkArt(character, restingPose, charPoses), restingPose);
+  const sheet = useWalkSheet(character, customEntry ? undefined : poseWalkArt(character, restingPose, charPoses, tokens), restingPose);
   const { walk, activePoseKey: basePose, rigEnabled, stageEnabled: enabledWalk } = useStageWalk(character, restingPose,
-    !customEntry && !activeSpriteSheet && !resting, snapshot.desktopPetPoses?.[character], charPoses, sheet);
+    !customEntry && !activeSpriteSheet && !resting, tokens, charPoses, sheet);
   const poseBlink = poseExprArt(character, basePose, 'blink', charPoses), poseTalk = poseExprArt(character, basePose, 'talk', charPoses);
   const microPlay = usePetMicroPlay({
     character, displayMood: resting ? 'sleep' : displayMood, custom: Boolean(customEntry), hasSpriteSheet: Boolean(activeSpriteSheet),
@@ -170,8 +155,26 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     pointer: livingFx.pointer, onCaption: setQuipText, onSparkle: () => livingFx.spawnBurst(5, 'joi', true),
   });
   const activePoseKey = projection.automatic ? 'hologram' : basePose;
-  const stageEnabled = enabledWalk && !projection.cutout;
-  const canNavigate = !resting && (customEntry || (stageEnabled && walk.canWalk));
+  const inHologram = !walk.moving && (hologram || projection.cutout);
+  const stageEnabled = enabledWalk && !preview.reduced;
+  const canWalk = stageEnabled && walk.canWalk;
+  const canNavigate = !resting && !preview.reduced && (customEntry || canWalk || inHologram);
+  const exitHologram = (nextStyle: DesktopPetStyleId) => {
+    projection.dismiss(true); setHoverStyle(null);
+    if (selectedStyle === 'hologram') void onPetChange({ style: nextStyle });
+  };
+  const runNavPlay = (kind: 'stroll' | 'chase') => {
+    clearPokeTimers();
+    if (kind === 'stroll' && !customEntry) {
+      if (!canWalk) return;
+      toggleWalk();
+      if (!walkingLoop) setQuipText(pickStudioQuip(character, kind, isZh, quipOpts));
+    } else {
+      livingFx.triggerStroll(); setQuipText(pickStudioQuip(character, kind, isZh, quipOpts));
+      sendNativePetPlay(api, nativeLive, kind);
+    }
+    if (canChime) playPreviewChime(character, kind === 'chase', (snapshot.sensory?.volume ?? 0.45) * (kind === 'chase' ? 0.85 : 0.78));
+  };
   const hint = wake ? (isZh ? zh('正在慢慢醒来…') : 'Waking up…') : resting ? (isZh ? zh('轻点唤醒') : 'Tap to wake')
     : projection.blocked ? (isZh ? zh('静态投影') : 'Still projection') : projection.cutout ? (isZh ? zh('轻点听她说话') : 'Tap to hear her speak')
     : projection.available ? (isZh ? zh('轻点播放投影') : 'Tap to play projection') : rigEnabled ? stageHint(character, isZh, locale) : isZh ? zh('轻点互动，长按抱抱') : 'Tap to play or hold to cuddle';
@@ -182,31 +185,26 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const resetPreview = () => { clearPokeTimers(); setTapCount(0); setHoverStyle(null); surprise.cancelMontage(); };
   if (displayMood === 'sleep') preview.sequence.current = {
     sleep: activeSpriteSheet ? undefined : activeArtUri,
-    clip: !customEntry && !activeSpriteSheet && usesOriginalDog(character, snapshot.desktopPetPoses?.[character]) ? charPoses?.wake : undefined,
+    clip: !customEntry && !activeSpriteSheet && usesOriginalDog(character, tokens) ? charPoses?.wake : undefined,
   };
-  const wakeFirst = () => {
-    if (!resting) return false;
-    if (!wake) resetPreview();
-    return preview.awaken();
-  };
+  const wakeFirst = () => { if (!resting) return false; if (!wake) resetPreview(); return preview.awaken(); };
   const customId = customEntry?.characterId ?? '';
   useEffect(() => {
     const cat = previewMood === 'idle' && liveCtxCat && Math.random() < 0.45 ? liveCtxCat : previewMood;
     setQuipText(pickStudioQuip(character, cat, isZh, { locale, custom: Boolean(customId), customQuips: customEntry?.quips }));
   }, [rawChar, character, customId, previewMood, isZh, locale]);
-
   const isCombo = tapCount >= 3 && (tapCount === 3 || tapCount === 6 || tapCount >= 10 || tapCount % 3 === 0);
   const quip = wake ? (isZh ? zh('唔…让我伸个懒腰。') : 'Just a moment to stretch…') : quipText;
-  const stageTargetId = `vector:${character}`;
-  const entityMode = snapshot.sensory?.entityMode ?? 'off';
+  const stageTargetId = `vector:${character}`, entityMode = snapshot.sensory?.entityMode ?? 'off';
   const activeStagePack = (entityMode === 'companion' || entityMode === 'hybrid') ? snapshot.sensory?.activeEntityPackId : null;
   const onStage = activeStagePack === stageTargetId;
 
   const handlePoke = (e?: MouseEvent) => {
     if (wakeFirst() || microPlay.consumeSuppressClick() || tricks.catchRockyBump()) return;
-    if (projection.play()) return;
     const now = Date.now(), nextTap = now - lastTapAtRef.current <= 3500 ? tapCount + 1 : 1;
     lastTapAtRef.current = now;
+    if (inHologram && nextTap >= 4) { setTapCount(0); exitHologram('rain'); tricks.triggerSignatureTrick(); return; }
+    if (projection.play()) { setTapCount(nextTap); return; }
     if (nextTap >= 5) { setTapCount(0); tricks.triggerSignatureTrick(); return; }
     const combo = nextTap >= 3;
     const { u, v } = microPlay.getClickCoords(e);
@@ -240,7 +238,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     else void onSensoryChange({ entityMode: entityMode === 'hybrid' ? 'hybrid' : 'companion', activeEntityPackId: stageTargetId });
   };
   return (
-    <section ref={cardRef} class="oasis-card oasis-pet-card" data-character={character} data-projection={projected || projection.cutout ? 'film' : hologram ? 'tint' : undefined}>
+    <section ref={cardRef} class="oasis-card oasis-pet-card" data-character={character} data-projection={inHologram ? projected || projection.cutout ? 'film' : 'tint' : undefined}>
       <div class="oasis-card-head">
         <h3>
           {t('oasis.pet.title')}
@@ -264,7 +262,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
         <button type="button" class="oasis-pet-quip" data-combo={isCombo ? '1' : '0'} aria-live="polite" onClick={resting ? wakeFirst : handleChat}>{quip}</button>
         <PetWalkStage walk={walk} enabled={stageEnabled} patrol={walkingLoop} hint={hint} locale={locale} onLoopChange={setWalkingLoop} onWalkDrag={() => {
           if (!microPlay.claimWalk()) return false;
-          setWalkingLoop(false); projection.stop(); greet.stop(); livingFx.onPointerLeave(); return true;
+          setWalkingLoop(false, true); projection.stop(); greet.stop(); livingFx.onPointerLeave(); return true;
         }}>
           <button ref={focusRef} type="button" class="oasis-pet-specimen" data-hop={hopping && !resting ? character : '0'} data-resting={resting ? '1' : '0'}
             data-typing={typing && portrait.morph === 'none' ? '1' : undefined}
@@ -279,7 +277,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
             onPointerMove={(e) => { if (resting || walk.dragging) return; livingFx.onPointerMove(e, microPlay.awaitingHold()); microPlay.onPointerMoveHold(e); }}
             onPointerUp={microPlay.onPointerUp} onPointerCancel={() => { livingFx.onPointerLeave(); microPlay.onPointerCancel(); }}
             onPointerLeave={() => { livingFx.onPointerLeave(); microPlay.onPointerCancel(); }}
-            onWheel={resting ? undefined : (e) => { if (projection.available && projection.glitch()) { e.preventDefault(); return; } microPlay.onWheel(e); }} onClick={handlePoke} onDblClick={resting || projection.available ? undefined : tricks.triggerSignatureTrick}>
+            onWheel={resting ? undefined : (e) => { if (projection.available && projection.glitch()) { e.preventDefault(); return; } microPlay.onWheel(e); }} onClick={handlePoke} onDblClick={resting ? undefined : () => { if (inHologram) { exitHologram('coat'); return; } tricks.triggerSignatureTrick(); }}>
             {hopping && <span key={tapCount} class="oasis-pet-emote" aria-hidden="true">{getVectorCompanionEmote(character)}</span>}
             {projection.film}
             {greet.take && <PetActionClip greeting sequence={greet.take} done={greet.stop} size={walk.size} />}
@@ -303,21 +301,22 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
           <div class="oasis-pet-styles" role="group" aria-label={activeName} onMouseLeave={() => setHoverStyle(null)}>
             {styleIds.map((st) => (
               <button key={st} type="button" disabled={!!wake} data-active={String(selectedStyle === st)} aria-pressed={selectedStyle === st}
-                onMouseEnter={() => { if (!resting) setHoverStyle(st); }}
-                onClick={() => { surprise.cancelMontage(); clearPokeTimers(); setTapCount(0); setHoverStyle(null); void onPetChange({ style: st }); }}>
+                onMouseEnter={() => { if (!resting && !walk.moving) setHoverStyle(st); }}
+                onClick={() => { projection.dismiss(st === 'auto'); surprise.cancelMontage(); clearPokeTimers(); setTapCount(0); setHoverStyle(null); void onPetChange({ style: st }); }}>
                 <span class="oasis-pet-style-dot" data-style={st} aria-hidden="true" />{resolvePetStyleLabel(st, locale)}
               </button>
             ))}
-            <button type="button" disabled={!!wake} class="oasis-pet-surprise-btn" data-rolling={surprise.rolling ? '1' : '0'} onClick={resting ? wakeFirst : surprise.triggerSurprise}>
+            <button type="button" disabled={!!wake} class="oasis-pet-surprise-btn" data-rolling={surprise.rolling ? '1' : '0'} onClick={() => { if (resting) { wakeFirst(); return; } if (inHologram) projection.dismiss(true); surprise.triggerSurprise(); }}>
               {isZh ? zh('✦ 随机盲盒') : '✦ Surprise'}
             </button>
           </div>
         )}
         <div class="oasis-pet-actions" role="group" aria-label={isZh ? zh('伴侣互动') : 'Companion actions'}>
-          <button type="button" class="oasis-pet-action-btn" onClick={resting ? wakeFirst : tricks.triggerSignatureTrick}>{customEntry ? (isZh ? zh('✦ 互动') : '✦ Play') : (isZh ? zh(PET_PLAY_LABELS[character][1]) : PET_PLAY_LABELS[character][0])}</button>
+          <button type="button" class="oasis-pet-action-btn" onClick={() => { if (resting) { wakeFirst(); return; } setWalkingLoop(false); if (inHologram) exitHologram('rain'); tricks.triggerSignatureTrick(); }}>{customEntry ? (isZh ? zh('✦ 互动') : '✦ Play') : (isZh ? zh(PET_PLAY_LABELS[character][1]) : PET_PLAY_LABELS[character][0])}</button>
           <button type="button" class="oasis-pet-action-btn" onClick={resting ? wakeFirst : handleChat}>{isZh ? zh('💬 聊一句') : '💬 Chat'}</button>
-          <button type="button" class="oasis-pet-action-btn" onClick={resting ? wakeFirst : tricks.triggerDance}>{isZh ? zh('♪ 欢庆舞') : '♪ Dance'}</button>
-          {canNavigate && <button type="button" class="oasis-pet-action-btn" data-active={walkingLoop ? '1' : '0'} aria-pressed={walkingLoop} onClick={() => runNavPlay('stroll')}>
+          <button type="button" class="oasis-pet-action-btn" onClick={() => { if (resting) { wakeFirst(); return; } setWalkingLoop(false); if (inHologram) exitHologram('coat'); tricks.triggerDance(); }}>{isZh ? zh('♪ 欢庆舞') : '♪ Dance'}</button>
+          {canNavigate && <button type="button" class="oasis-pet-action-btn" disabled={!customEntry && !canWalk}
+            data-active={walkingLoop ? '1' : '0'} aria-pressed={walkingLoop} onClick={() => runNavPlay('stroll')}>
             {walkingLoop ? (isZh ? zh('⏹ 停止步行') : '⏹ Stop Walk') : (isZh ? zh('🐾 持续步行') : '🐾 Walk')}</button>}
           {canNavigate && nativeLive && (customEntry || !walk.forward) && <button type="button" class="oasis-pet-action-btn" onClick={() => runNavPlay('chase')}>{isZh ? zh('🎯 追光标') : '🎯 Chase'}</button>}
         </div>

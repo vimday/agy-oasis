@@ -102,7 +102,8 @@ async function fixture(t, style = 'hologram') {
   snapshot.sensory = { ...snapshot.sensory, volume: .65 };
   snapshot.muted = false;
   const render = () => studio.render(studio.h(studio.DesktopPetCard, {
-    snapshot: { ...snapshot }, isDark: true, onSensoryChange() {}, onPetChange() {}, t: k => k,
+    snapshot: { ...snapshot }, isDark: true, onSensoryChange() {},
+    onPetChange(patch) { Object.assign(snapshot.desktopPet, patch); render(); }, t: k => k,
   }), host);
   render();
   await flush();
@@ -197,6 +198,12 @@ test('Auto waits for a stable scene, keeps a user-started line intact and appear
   await advance(95000);
   assert.equal(videos().length, 0);
   await mood('working');
+  await advance(749);
+  await mood('idle');
+  await advance(45000);
+  assert.equal(videos().length, 0, 'a brief busy flash cannot rearm a completed idle visit');
+  await mood('working');
+  await advance(750);
   await mood('idle');
   await advance(45000);
   const [visit] = videos();
@@ -221,6 +228,51 @@ test('Auto waits for a stable scene, keeps a user-started line intact and appear
   snapshot.desktopPet.style = 'coat';
   render();
   await advance(3000);
+  assert.equal(videos().length, 0);
+});
+
+test('Hologram exits cleanly to Auto mid-speech, auto-leaves waiting after 24s, and keeps Walk available', async t => {
+  const { snapshot, host, videos, tap, render, mood, flush } = await fixture(t, 'hologram');
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 200000 });
+  const advance = async ms => { t.mock.timers.tick(ms); await flush(); };
+  snapshot.desktopPetPoses = { joi: { hologram: 'data:image/webp;base64,AA==' } };
+  render();
+  await flush();
+  assert.equal(videos().length, 2);
+  // Walk button stays visible even while Joi is in Hologram so users can step out seamlessly.
+  const actions = host.by('class', 'oasis-pet-actions');
+  assert.ok(actions.childNodes.length >= 4, 'Walk button must stay available in Hologram');
+  await tap();
+  assert.equal(videos()[1].paused, false);
+  // Switching from Hologram -> Auto mid-speech must exit Hologram cleanly without hijacking Auto.
+  snapshot.desktopPet.style = 'auto';
+  render();
+  await flush();
+  assert.equal(videos().length, 0, 'Hologram -> Auto mid-speech must not stay trapped in Hologram');
+  // Auto waiting visit is bounded (24s) so Joi returns to standing outfits automatically.
+  await mood('waiting');
+  await advance(2500);
+  assert.equal(videos().length, 2, 'Auto enters Hologram after 2.5s of waiting');
+  await advance(22000);
+  await mood('working');
+  await advance(400);
+  await mood('waiting');
+  await advance(1599);
+  assert.equal(videos().length, 2, 'brief status changes keep the original 24s deadline');
+  await advance(1);
+  assert.equal(videos().length, 0, 'Auto waiting visit must automatically exit Hologram after 24s');
+  await mood('reading');
+  await advance(400);
+  await mood('waiting');
+  await advance(30000);
+  assert.equal(videos().length, 0, 'Same uninterrupted waiting spell must not loop back into Hologram');
+  // Four rapid taps while Hologram video is active exit cleanly instead of trapping clicks.
+  snapshot.desktopPet.style = 'hologram';
+  render();
+  await flush();
+  assert.equal(videos().length, 2);
+  for (let i = 0; i < 4; i++) { await tap(); await advance(150); }
+  assert.equal(snapshot.desktopPet.style, 'rain', '4 rapid taps on active Hologram must exit to a standing outfit');
   assert.equal(videos().length, 0);
 });
 

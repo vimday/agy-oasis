@@ -8,6 +8,7 @@ export function walkLayout(id: VectorCompanionId) {
 }
 
 export function walkSheet(id: VectorCompanionId, image: HTMLImageElement, pose?: string) {
+  if (image.naturalWidth * image.naturalHeight * 4 > 36 * 1024 * 1024) return;
   const fit = companionTake(id, image.naturalWidth, image.naturalHeight, pose);
   const layout = fit ? { ...fit, fps: 24 } : walkLayout(id);
   if (!layout) return;
@@ -52,25 +53,60 @@ function verifySheet(sheet: WalkSheet) {
   } catch { return false; }
 }
 
-// Decode only the selected character. An unavailable or corrupt sheet leaves
-// its normal interactive portrait in place and never exposes a broken control.
+const SHEET_CACHE = new Map<string, WalkSheet>();
+// Two full runway takes fit at once. Bound the decoded RGBA footprint
+// as well as the entry count, including during fast wardrobe changes.
+const decodedBytes = (sheet: WalkSheet) => sheet.cell ** 2 * sheet.frames * 4;
+function remember(key: string, sheet: WalkSheet) {
+  SHEET_CACHE.delete(key);
+  SHEET_CACHE.set(key, sheet);
+  let bytes = 0;
+  for (const entry of SHEET_CACHE.values()) bytes += decodedBytes(entry);
+  for (const [old, entry] of SHEET_CACHE) {
+    if (bytes <= 72 * 1024 * 1024 && SHEET_CACHE.size <= 16) break;
+    SHEET_CACHE.delete(old);
+    bytes -= decodedBytes(entry);
+  }
+}
+
+const isAllowedWalkUri = (id: VectorCompanionId, uri: string) =>
+  uri.startsWith('data:image/webp;base64,') || uri.startsWith('data:image/png;base64,')
+  || uri.startsWith('/pet-art/' + id + '/walk')
+  || new RegExp(`^https?://127\\.0\\.0\\.1:\\d+/pet-art/${id}/walk`).test(uri);
+
+// Decode only the selected character and reuse verified sheets across mood
+// changes so the Walk button never flickers or disappears mid-session.
 export function useWalkSheet(id: VectorCompanionId, uri?: string, pose?: string) {
-  const [loaded, setLoaded] = useState<{ uri: string; sheet: WalkSheet }>();
+  const variant = pose === 'cyber' || pose === 'billboard' || pose === 'chibi' ? pose : '';
+  const key = uri ? id + '|' + variant + '|' + uri : '';
+  const cached = key ? SHEET_CACHE.get(key) : undefined;
+  const [loaded, setLoaded] = useState<{ key: string; sheet: WalkSheet } | undefined>(() =>
+    cached ? { key, sheet: cached } : undefined);
   useEffect(() => {
+    if (!uri || !walkLayout(id) || typeof Image === 'undefined' || !isAllowedWalkUri(id, uri)) {
+      setLoaded(undefined);
+      return;
+    }
+    const hit = SHEET_CACHE.get(key);
+    if (hit) {
+      remember(key, hit);
+      setLoaded((prev) => (prev?.key === key ? prev : { key, sheet: hit }));
+      return;
+    }
     setLoaded(undefined);
-    if (!uri || !walkLayout(id) || typeof Image === 'undefined') return;
-    if (!uri.startsWith('data:image/webp;base64,') && !uri.startsWith('data:image/png;base64,')
-      && !uri.startsWith('/pet-art/' + id + '/walk')) return;
     let alive = true;
     const image = new Image();
     image.onload = () => {
-      const sheet = walkSheet(id, image, pose);
-      if (alive && sheet && verifySheet(sheet)) setLoaded({ uri, sheet });
+      const sheet = walkSheet(id, image, variant);
+      if (alive && sheet && verifySheet(sheet)) {
+        remember(key, sheet);
+        setLoaded({ key, sheet });
+      }
     };
     image.src = uri;
     return () => { alive = false; image.onload = null; };
-  }, [id, uri, pose]);
-  return loaded?.sheet.id === id && loaded.uri === uri ? loaded.sheet : undefined;
+  }, [id, uri, key, variant]);
+  return cached ?? (loaded?.key === key ? loaded.sheet : undefined);
 }
 
 // Integer source crops avoid adjacent frames bleeding into a scaled sprite.

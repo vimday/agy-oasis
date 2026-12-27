@@ -1085,7 +1085,7 @@ final class PetCanvasView: NSView {
             tarsSaluteProgress: snap.tarsSaluteProgress,
             tarsWindmillProgress: snap.tarsWindmillProgress,
             rigWeight: rigWeight,
-            projectsLight: ch == "joi" && snap.state.style == "hologram" && !portrait && (bundled || recordedWalk)
+            projectsLight: ch == "joi" && (controller?.presentationStyle ?? snap.state.style) == "hologram" && !portrait && (bundled || recordedWalk)
         )
         let rendered = mr.render(params: params, viewBounds: bounds, spriteRect: spriteRect)
         let dynPivotV: Float = max(0.24, min(0.95, params.skeleton.header.w.isFinite ? params.skeleton.header.w : 0.95))

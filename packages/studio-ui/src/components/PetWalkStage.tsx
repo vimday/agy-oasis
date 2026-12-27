@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { toZhTw } from '@agy-oasis/i18n/studio';
+import type { StudioTransport } from '../transport.js';
 import { ZOOM } from './pet-stage-approach.js';
 import { sheetPainter } from './pet-stage-sheet.js';
 import {
@@ -14,8 +15,46 @@ interface Props {
   hint: string;
   locale: string;
   onWalkDrag: () => boolean;
-  onLoopChange?: (looping: boolean) => void;
+  onLoopChange?: (looping: boolean, manual?: boolean) => void;
   children: ComponentChildren;
+}
+
+// The desktop accepts only a toggle. Pair an explicit stop with a confirmed
+// button start on the same companion and transport. Space and ground clicks
+// can also start a local preview, which has no desktop action to undo.
+export function useWalkPatrol(key: string, api?: StudioTransport) {
+  const [owner, setOwner] = useState('');
+  const patrol = !!key && owner === key;
+  const link = useMemo(() => ({ armed: false, active: false, wanted: false, busy: false, live: true }), [key, api]);
+  useLayoutEffect(() => () => { link.live = false; }, [link]);
+  useLayoutEffect(() => { if (!patrol) setOwner(''); }, [patrol]);
+
+  const mirror = async (on: boolean) => {
+    link.wanted = on;
+    if (link.busy || !api?.sendPetEvent) return;
+    link.busy = true;
+    try {
+      while (link.live && link.active !== link.wanted) {
+        const result = await api.sendPetEvent({ kind: 'stroll' });
+        if (!result.ok || !result.handled) break;
+        link.active = !link.active;
+      }
+    } catch { /* Keep local playback independent of an unavailable desktop. */ }
+    finally { link.busy = false; }
+  };
+  const change = (on: boolean, manual = false) => {
+    if (patrol && (on ? link.armed : manual && link.wanted)) void mirror(on);
+    link.armed = false;
+    setOwner(on ? key : '');
+  };
+  const toggle = () => {
+    if (patrol) change(false, true);
+    else {
+      link.armed = true;
+      setOwner(key);
+    }
+  };
+  return { patrol, change, toggle };
 }
 
 export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, onLoopChange, children }: Props) {
@@ -47,10 +86,10 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let frame = 0, previous = 0;
     let visible = true, disposed = false, lastLoop = false;
-    const reportLoop = () => {
+    const reportLoop = (manual = false) => {
       if (lastLoop !== walk.continuous) {
         lastLoop = walk.continuous;
-        onLoopChangeRef.current?.(walk.continuous);
+        onLoopChangeRef.current?.(walk.continuous, manual);
       }
     };
     const show = () => {
@@ -100,7 +139,12 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       show();
     };
     controls.current = {
-      go: x => { walkTo(walk, x, media?.matches); sync(); },
+      go: x => {
+        if (forward && sheet && walk.moving && x === 0) stopContinuousWalk(walk);
+        else walkTo(walk, x, media?.matches);
+        reportLoop(!media?.matches);
+        sync();
+      },
       startLoop: () => {
         if (media?.matches) { onLoopChangeRef.current?.(false); return; }
         if (!walk.continuous) startContinuousWalk(walk);
@@ -110,6 +154,7 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
         if (media?.matches) { onLoopChangeRef.current?.(false); return; }
         if (walk.continuous) stopContinuousWalk(walk);
         else startContinuousWalk(walk);
+        reportLoop(true);
         sync();
       },
       stopLoop: () => { if (walk.continuous) { stopContinuousWalk(walk); sync(); } },
@@ -139,23 +184,25 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       dimensions?.disconnect();
       viewport?.disconnect();
       clearPress();
-      delete el.dataset.walking;
+      el.dataset.walking = '0';
       delete el.dataset.facing;
       controls.current = null;
       media?.removeEventListener?.('change', sync);
       document.removeEventListener('visibilitychange', sync);
       if (frame) cancelAnimationFrame(frame);
       walkTo(walk, 0, true);
-      if (lastLoop) onLoopChangeRef.current?.(false);
       walk.onMoving?.(false);
       for (const key of ['x', 'goal', 'scale', 'drop', 'lift']) el.style.removeProperty('--walk-' + key);
     };
   }, [playable, walk]);
 
+  // A decoded recording or re-enabled stage can replace the controller.
+  // The parent owns the request across that handoff.
   useLayoutEffect(() => {
-    if (patrol) controls.current?.startLoop();
-    else controls.current?.stopLoop();
-  }, [patrol]);
+    if (!patrol) controls.current?.stopLoop();
+    else if (controls.current) controls.current.startLoop();
+    else if (playable) onLoopChangeRef.current?.(false);
+  }, [patrol, playable, walk]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (!playable || event.altKey || event.metaKey || event.ctrlKey) return;

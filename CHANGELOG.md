@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.21.2 (2026-12-28)
+
+## English
+
+### Joi Hologram Smooth Exit & Bounded Auto-Timeout, Plus Persistent `🐾 Walk` Across Concerned Pose & Mood Transitions
+- **Joi Hologram Exit & Bounded Auto-Portrait (`OasisDesktopPetPresentation.swift`, `OasisDesktopPet.swift`, `OasisDesktopPetInteractions.swift`, `OasisDesktopPetLocalClip.swift`, `JoiProjection.tsx`, `DesktopPetCard.tsx`):**
+  - Bounded `Auto` mode's `waiting` Hologram visit to `24s` (matching the single-visit-per-unbroken-spell `12s` `idle` budget, ignoring `< 750ms` status blips so brief flickers never reset the budget or trap Joi indefinitely in Hologram) and fixed the stranded-exit timer in `PetAutoPortraitClock` when `occupied` or `speaking` delays departure (`deadline = now + 0.35`).
+  - Eliminated the Studio `Hologram → Auto` mid-speech lockup (`wasAuto` guard + explicit `dismiss(markAutoVisited)` on both Studio and macOS `applyOnMain`) so switching out of Hologram never gets hijacked back into Hologram.
+  - Enabled effortless exit from Hologram on clicks and Quick Play: clicking any outfit pill, `✦ Surprise`, `✦ Rain`, `♪ Dance`, `🐾 Walk`, double-clicking in Studio, 4–5 rapid taps, or macOS Quick Play (`stroll`, `dance`, `signature_trick`, `hologram_morph`) now cleanly steps Joi into a full-body standing look (borrowing a standing pose during macOS Quick Play without overwriting a pinned Hologram preference, while explicit outfit changes immediately switch).
+- **Persistent `🐾 Walk` Availability Across Concerned Pose, Hologram & Mood Switches (`OasisDesktopPetWalk.swift`, `OasisDesktopPetModel.swift`, `pet-stage-sheet.ts`, `pet-stage-walk.ts`, `pet-stage-rig.ts`, `pet-stage-gait.ts`, `PetWalkStage.tsx`):**
+  - Kept full-body recordings for Coat, Cyber and Billboard and adjusted their loop boundaries. Rain, Noir, Sync and Concerned borrow the bundled Coat recording during walks. A short drag before toe-off settles back to standing. Changing system status keeps the current recording and playback time.
+  - Added a bounded `SHEET_CACHE` in `useWalkSheet` (keyed by companion + pose-relevant variant + URI, supporting loopback `/pet-art/` URLs) so routine mood transitions never wipe decoded walk sheets or flicker away `🐾 Walk`.
+  - Kept `🐾 Walk` visible and actionable even while Joi is in Hologram (both Studio and macOS Quick Play) and re-triggered `PetWalkStage` patrol handoff across `[patrol, playable, walk]` so starting a walk directly from Hologram seamlessly transitions into continuous coat walking.
+
+## 简体中文
+
+### 修复 Joi 全息投影退出卡死与自动超时问题，彻底解决 `🐾 持续步行` 偶发消失
+- **Joi 全息投影丝滑退出与自动限时回位（`OasisDesktopPetPresentation.swift`、`OasisDesktopPet.swift`、`OasisDesktopPetInteractions.swift`、`OasisDesktopPetLocalClip.swift`、`JoiProjection.tsx`、`DesktopPetCard.tsx`）：**
+  - 将「自动多态（Auto）」下 `waiting` 状态触发的全息投影改为单次限时 `24 秒`（与 `idle` 12 秒一致，同一段连续状态只出现一次，且忽略 `< 750ms` 短暂状态抖动，不再无限卡在全息态），并修复 `PetAutoPortraitClock` 因占用或说话延迟退出时丢失重试定时器（补齐 `0.35s` 重检）的隐患。
+  - 修复 Studio 从「全息投影」切回「自动多态」时若正值台词播放被锁回全息的循环（引入 `wasAuto` 标记并在双端显式调用 `dismiss`），点击任意穿搭、随机盲盒、雨夜特技、欢庆舞、持续步行、Studio 双击、连续轻点 4–5 次或 macOS 右键快速互动均可立刻流畅切出全息形态（macOS 固定全息下快速互动临时借用全身造型，结束后自动归位；显式切换穿搭立即生效）。
+- **彻底解决 `🐾 持续步行` 在关切神态、全息态与情绪切换时偶发消失（`OasisDesktopPetWalk.swift`、`OasisDesktopPetModel.swift`、`pet-stage-sheet.ts`、`pet-stage-walk.ts`、`pet-stage-rig.ts`、`pet-stage-gait.ts`、`PetWalkStage.tsx`）：**
+  - 调整黑风衣、霓虹风衣与霓虹夜幕的全身步行循环接点。雨衣、旗袍、纱裙和关切神态走路时临时借用内置黑风衣，收步后恢复。起步前松手会回到站姿，途中系统状态变化不会重置步态。
+  - 为 Studio `useWalkSheet` 增加有界缓存 `SHEET_CACHE`（按角色与有效变体建键，兼容本地回环 `/pet-art/` 地址），切换状态不再清空已解码步行图集，杜绝 `🐾 Walk` 按钮闪烁消失。
+  - 在全息投影态下继续保留并支持直接点击 `🐾 持续步行`（Studio 与 macOS 快捷菜单同步），修复 `PetWalkStage` 在退出全息/解码切换期间的循环接力（依赖 `[patrol, playable, walk]`），点一下即可平滑走出全息并进入持续步行。
+
 ## 2.21.1 (2026-12-28)
 
 ## English

@@ -94,16 +94,26 @@ struct PetSceneClock {
     }
 }
 
-/// Only real session state can request the portrait. A temporary smile,
-/// delayed outfit change, or refreshed waiting message never starts a new timer.
+/// Only real session state can request the portrait. Both idle (12s) and
+/// waiting (24s) visits are bounded and appear once per unbroken spell so
+/// Auto never traps Joi in Hologram indefinitely.
 struct PetAutoPortraitClock {
     private var source = ""
     private var since = 0.0
-    private var idleSeen = false
-    private var idleEnd: Double?
+    private var seenMood = ""
+    private var visitEnd: Double?
     private var departure: Double?
     private(set) var showing = false
     private(set) var deadline: Double?
+
+    mutating func dismiss(mood: String) {
+        showing = false
+        visitEnd = nil
+        departure = nil
+        deadline = nil
+        source = mood
+        seenMood = mood
+    }
 
     mutating func update(_ mood: String, at now: Double, enabled: Bool, ready: Bool,
                          occupied: Bool, speaking: Bool) {
@@ -115,48 +125,49 @@ struct PetAutoPortraitClock {
         if mood != source {
             source = mood
             since = now
-            idleSeen = false
+        }
+        // A brief detour through another status neither renews a visit nor
+        // rearms a dismissed one. Check elapsed time before changing moods
+        // in case the panel was quiet and the departure timer ran late.
+        if let away = departure, now >= away, !showing || (!occupied && !speaking) {
+            showing = false
+            visitEnd = nil
+            seenMood = ""
+            departure = nil
+        }
+        if showing && seenMood == "idle" && mood == "waiting", let end = visitEnd, now < end {
+            seenMood = mood
+            visitEnd = now + 24
+        }
+        if mood == seenMood {
+            departure = nil
+        } else if !seenMood.isEmpty && departure == nil {
+            departure = now + 0.75
         }
         guard ready else {
             showing = false
-            idleEnd = nil
-            departure = nil
+            visitEnd = nil
             return
         }
         if showing {
-            if mood == "waiting" {
-                // An idle visit can flow directly into a longer wait.
-                idleEnd = nil
-                departure = nil
-                return
-            }
-            if mood == "idle", let idleEnd {
-                idleSeen = true
-                departure = nil
-                if now < idleEnd { deadline = idleEnd; return }
-            } else {
-                // Ignore brief status flicker, including a stream of alternating
-                // work/read updates. Never keep moving the departure deadline.
-                if departure == nil { departure = now + 0.75 }
-                if let departure, now < departure { deadline = departure; return }
-            }
-            guard !occupied, !speaking else { return }
+            let end = min(visitEnd ?? now, departure ?? .infinity)
+            if now < end { deadline = end; return }
+            // Never drop the recheck timer when occupied/speaking delays exit.
+            guard !occupied, !speaking else { deadline = now + 0.35; return }
             showing = false
-            idleEnd = nil
-            departure = nil
+            visitEnd = nil
         }
-        guard mood == "waiting" || (mood == "idle" && !idleSeen) else { return }
+        guard (mood == "waiting" || mood == "idle"), seenMood != mood else { return }
         let due = since + (mood == "waiting" ? 2.5 : 45)
         guard now >= due else { deadline = due; return }
         // Finishing the current gesture will render again. Do not poll while
         // the user is holding the panel or a walk still owns the silhouette.
         guard !occupied else { return }
         showing = true
-        if mood == "idle" {
-            idleSeen = true
-            idleEnd = now + 12
-            deadline = idleEnd
-        }
+        seenMood = mood
+        departure = nil
+        visitEnd = now + (mood == "waiting" ? 24 : 12)
+        deadline = visitEnd
     }
 }
 
@@ -165,6 +176,7 @@ struct PetAutoPortraitClock {
 struct PetPresentation {
     var clock = PetSceneClock()
     var autoPortrait = PetAutoPortraitClock()
+    var standingLook: (style: String, until: Double)?
     var character = ""
     var wake: PetWalkClip?
     var wakeStart = 0.0
@@ -250,8 +262,10 @@ extension OasisDesktopPetPanel {
         return true
     }
 
+    var presentationStyle: String { morphOverrideStyle ?? presentation.standingLook?.style ?? state.style }
+
     func bodyPose(mood: String, now: CFAbsoluteTime) -> String {
-        let activeStyle = morphOverrideStyle ?? state.style
+        let activeStyle = presentationStyle
         if activeStyle == "auto", presentation.autoPortrait.showing { return "hologram" }
         if state.character == "joi", activeStyle == "hologram",
            PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false) != nil { return "hologram" }
@@ -269,19 +283,17 @@ extension OasisDesktopPetPanel {
             }
             return base
         }
-        // A frame sequence owns the entire silhouette. Keep resolving the
-        // current outfit underneath it so a stop returns directly to that pose.
+        // The captured recording owns the silhouette until the final
+        // contact. Never re-read a different sheet on a mood change.
+        if physicsState.isWalking, state.character == "joi", let clip = physicsState.gait.clip {
+            return clip.walkingPose
+        }
         if (physicsState.isWalking || physicsState.gait.amount > 0),
-           state.character == "whale" || state.character == "tars" || state.character == "joi" {
-            if state.character == "joi", !bodyPoseForTouch.isEmpty,
-               PetGaitClock.canWalk("joi", pose: bodyPoseForTouch) {
-                return bodyPoseForTouch
-            }
+           state.character == "whale" || state.character == "tars" {
             let pose = DesktopPetState.resolvePoseKey(character: state.character,
-                mood: state.character == "joi" ? mood : "idle", style: activeStyle, altFrame: false)
+                mood: "idle", style: activeStyle, altFrame: false)
             if PetWalkProfile(character: state.character, pose: pose) != nil
-                || (state.character == "tars" && pose == "endurance")
-                || (state.character == "joi" && PetWalkClip.load("joi", pose: pose) != nil) { return pose }
+                || (state.character == "tars" && pose == "endurance") { return pose }
             return DesktopPetState.defaultPose(for: state.character)
         }
         let pinned = (state.character == "joi" && activeStyle != "auto") || activeStyle == "chibi"
@@ -345,14 +357,24 @@ extension OasisDesktopPetPanel {
         }
         var due = presentation.waking(now) ? presentation.wakeEnd : presentation.clock.deadline
         if state.character == "joi" {
+            let performing = physicsState.isWalking || physicsState.gait.amount > 0 || isDraggingPanel
+                || physicsState.isDancingNow(now: now) || physicsState.isCatchingTreat(now: now)
+                || trickState.isActive(now: now) || morphOverrideStyle != nil
+            if let look = presentation.standingLook {
+                if now < look.until {
+                    due = min(due ?? look.until, look.until)
+                } else if !performing {
+                    presentation.standingLook = nil
+                }
+            }
             let sustainedOccluded = localClip.occluded && (occludedSince == 0 || (now - occludedSince) >= 2.0)
             let enabled = state.style == "auto" && !reduced && !state.zenMode && !isAutoSleeping
-                && !sustainedOccluded && !presentation.waking(now) && morphOverrideStyle == nil
+                && !sustainedOccluded && !presentation.waking(now)
                 && presentation.clock.visible != "sleep"
-            let occupied = isDraggingPanel || physicsState.isWalking || physicsState.gait.amount > 0
+            let occupied = performing || presentation.standingLook != nil
                 || physicsState.isFlinging || longPressActive || touch.isHighFive(now)
                 || canvas?.hasActivePointerCapture == true || hasPendingSingleClick
-                || trickState.isActive(now: now) || presentation.greetingActive(now) || presentation.clock.visible == "error"
+                || presentation.greetingActive(now) || presentation.clock.visible == "error"
             let ready = enabled && localClip.canOfferPortrait(self)
             presentation.autoPortrait.update(state.mood, at: now, enabled: enabled,
                 ready: ready, occupied: occupied, speaking: localClip.holdingReply)

@@ -92,6 +92,11 @@ enum PetWalkClipProbe {
             let file = user.appendingPathComponent("pet-art/\(id)/walk.png")
             try! FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             write(file, columns: 6, rows: 6)
+            if id == "joi" {
+                precondition(PetWalkClip.forMotion("joi", pose: "coat")?.frameCount == 36)
+                precondition(PetWalkClip.forMotion("joi", pose: "rain") == nil,
+                             "Do not borrow a user-supplied recording for another outfit")
+            }
             var pet = PetPhysicsState()
             pet.triggerRoamWalk(character: id, origin: .zero, size: size, targetX: -72, duration: 3, now: 0)
             precondition(pet.isWalking && pet.walkFrame!.flipX == (id == "rocky"))

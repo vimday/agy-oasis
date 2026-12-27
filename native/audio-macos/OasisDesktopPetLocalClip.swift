@@ -534,14 +534,26 @@ final class PetLocalClip {
 extension OasisDesktopPetPanel {
     var isJoiPortrait: Bool {
         guard state.character == "joi" else { return false }
-        if state.style == "auto" { return presentation.autoPortrait.showing }
-        return state.style == "hologram" && PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false) != nil
+        if presentationStyle == "auto" { return presentation.autoPortrait.showing }
+        return presentationStyle == "hologram" && PetArtCache.image(for: "joi", pose: "hologram", allowFallback: false) != nil
+    }
+
+    // A sleep sprite is a closed-eye overlay. Quick Play tests eligibility
+    // before waking, so use the same outfit that will be visible after wake.
+    var walkStartPose: String {
+        let pose = bodyPoseForTouch.isEmpty ? DesktopPetState.defaultPose(for: state.character) : bodyPoseForTouch
+        if state.character == "joi", pose == "blink" || pose.hasPrefix("blink_") {
+            return DesktopPetState.resolvePoseKey(character: "joi", mood: "idle", style: presentationStyle, altFrame: false)
+        }
+        return pose
     }
 
     var canWalkCurrentLook: Bool {
-        guard !isJoiPortrait else { return false }
-        let pose = bodyPoseForTouch.isEmpty ? DesktopPetState.defaultPose(for: state.character) : bodyPoseForTouch
-        return PetGaitClock.canWalk(state.character, pose: pose)
+        !isJoiPortrait && PetGaitClock.canWalk(state.character, pose: walkStartPose)
+    }
+
+    var canOfferWalkMenu: Bool {
+        canWalkCurrentLook || (state.character == "joi" && isJoiPortrait && PetGaitClock.available("joi"))
     }
 
     fileprivate var canPresentJoiClip: Bool {
@@ -562,7 +574,7 @@ extension OasisDesktopPetPanel {
         reconcileTimers()
     }
 
-    fileprivate var canProjectJoi: Bool {
+    var canProjectJoi: Bool {
         isJoiPortrait && bodyPoseForTouch == "hologram" && !isDraggingPanel && !physicsState.isWalking
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }

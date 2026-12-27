@@ -31,6 +31,12 @@ function matchesArt(token: string | undefined, [hash, sample]: [string, string],
   return token === hash + '.w' || !!(token?.startsWith(prefix) && token.startsWith(sample, prefix.length + offset));
 }
 
+// Borrow only the supplied recording, never an unrelated user walk.
+export function canBorrowJoiWalk(pose: string, tokens: Readonly<Record<string, string>>) {
+  return hasStageRig('joi', tokens.coat, 'coat') && (pose === 'hologram' || hasStageRig('joi', tokens[pose], pose))
+    && matchesArt(tokens.walk, ['247e4c0243d1', 'YZsc2rgunNZgzG5Y']);
+}
+
 export function usesOriginalJoiEyes(art?: Readonly<Record<string, string>>) {
   return matchesArt(art?.coat, PORTRAITS.joi) && matchesArt(art?.blink, ['557bca75b503', 'z31EgTuRAonBbFco'], 12288);
 }

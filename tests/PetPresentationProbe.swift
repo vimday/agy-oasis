@@ -1,6 +1,31 @@
 import AppKit
 
 enum PetPresentationProbe {
+    static func verifyInterruptedChase(_ owner: OasisDesktopPetPanel) {
+        var state = owner.state
+        state.character = "rocky"
+        state.style = "auto"
+        state.mood = "idle"
+        state.zenMode = false
+        owner.applyOnMain(state)
+        owner.handleQuickPlay("stroll")
+        precondition(owner.physicsState.continuousWalk)
+        for interruption in ["outfit", "zen", "sleep"] {
+            owner.handleQuickPlay("chase")
+            precondition(owner.physicsState.isChasing && owner.forceIgnoreMouseEvents && !owner.physicsState.continuousWalk)
+            switch interruption {
+            case "outfit": state.style = "basalt"
+            case "zen": state.zenMode = true
+            default: state.mood = "sleep"
+            }
+            owner.applyOnMain(state)
+            precondition(!owner.physicsState.isChasing && !owner.forceIgnoreMouseEvents,
+                         "Interrupted chase left the companion unclickable")
+            state.zenMode = false
+            owner.applyOnMain(state)
+        }
+    }
+
     static func verifyJoiMenu() {
         let owner = OasisDesktopPetPanel.shared
         let initial = owner.state
@@ -41,31 +66,49 @@ enum PetPresentationProbe {
         // existing on-screen outfit has not caught up to the raw status.
         precondition(!show("waiting", 3) && !show("waiting", 5.49))
         precondition(!show("waiting", 5.5, occupied: true) && clock.deadline == nil)
-        precondition(show("waiting", 6) && clock.deadline == nil)
+        precondition(show("waiting", 6) && clock.deadline == 30)
         precondition(show("reading", 8) && clock.deadline == 8.75)
-        precondition(show("waiting", 8.6) && clock.deadline == nil)
+        precondition(show("waiting", 8.6) && clock.deadline == 30)
         precondition(show("working", 23) && show("reading", 23.4))
-        precondition(show("reading", 23.75, speaking: true) && clock.deadline == nil)
+        precondition(show("reading", 23.75, speaking: true) && clock.deadline == 24.1)
         precondition(!show("reading", 24))
         precondition(!show("idle", 35) && clock.deadline == 80)
         precondition(!show("idle", 79.99))
         precondition(show("idle", 80) && clock.deadline == 92)
         precondition(show("idle", 91.99))
-        precondition(show("idle", 92, occupied: true))
+        precondition(show("idle", 92, occupied: true) && clock.deadline == 92.35)
         precondition(!show("idle", 92.8) && clock.deadline == nil)
         precondition(!show("idle", 900) && clock.deadline == nil)
         precondition(!show("working", 910))
         precondition(!show("idle", 920) && show("idle", 965))
-        precondition(show("waiting", 966) && show("waiting", 990))
-        precondition(!show("error", 991, speaking: true))
-        precondition(!show("waiting", 992) && show("waiting", 995))
-        precondition(!show("sleep", 996, speaking: true))
-        precondition(!show("waiting", 998, ready: false) && !show("waiting", 1020, ready: false))
-        precondition(!show("waiting", 1030, enabled: false) && clock.deadline == nil)
-        precondition(!show("waiting", 1050) && clock.deadline == 1052.5)
-        precondition(show("waiting", 1052.5) && !show("waiting", 1053, enabled: false))
-        precondition(!show("waiting", 1060, ready: false) && show("waiting", 1062.5))
-        precondition(!show("waiting", 1063, ready: false))
+        precondition(show("waiting", 966) && show("waiting", 989.9))
+        precondition(!show("waiting", 990) && !show("waiting", 1010), "Waiting auto-visit must exit after 24s and not loop")
+        precondition(!show("error", 1011, speaking: true))
+        precondition(!show("waiting", 1012) && show("waiting", 1015))
+        precondition(!show("sleep", 1016, speaking: true))
+        precondition(!show("waiting", 1018, ready: false) && !show("waiting", 1040, ready: false))
+        precondition(!show("waiting", 1050, enabled: false) && clock.deadline == nil)
+        precondition(!show("waiting", 1060) && clock.deadline == 1062.5)
+        precondition(show("waiting", 1062.5) && !show("waiting", 1063, enabled: false))
+        precondition(!show("waiting", 1070, ready: false) && show("waiting", 1072.5))
+        clock.dismiss(mood: "waiting")
+        precondition(!clock.showing && !show("waiting", 1076), "Explicit dismiss suppresses immediate re-entry on same mood")
+        precondition(!show("waiting", 1077, ready: false))
+        precondition(!show("working", 1078) && !show("waiting", 1078.25) && !show("waiting", 1090),
+                     "A short blip must not undo an explicit dismissal")
+        precondition(!show("working", 1091) && !show("waiting", 1100))
+        precondition(show("waiting", 1102.5) && clock.deadline == 1126.5)
+        for t in stride(from: 1103.0, through: 1126, by: 1) {
+            precondition(show("working", t) && show("waiting", t + 0.25))
+            precondition(clock.deadline == 1126.5, "Repeated waiting updates cannot renew a visit")
+        }
+        precondition(!show("waiting", 1126.5) && !show("idle", 1127))
+        precondition(!show("waiting", 1127.25) && !show("waiting", 1129.75))
+        precondition(!show("working", 1130) && !show("waiting", 1131) && show("waiting", 1133.5))
+        precondition(show("idle", 1134) && clock.deadline == 1134.75)
+        precondition(!show("idle", 1134.75) && clock.deadline == 1179,
+                     "A completed wait must schedule the next idle visit from actual idle onset")
+        precondition(show("idle", 1179) && clock.deadline == 1191)
     }
 
     static func run() {
@@ -170,7 +213,7 @@ enum PetPresentationProbe {
         for (id, pose, frames, loop) in [
             ("pup", "", 72, 14..<38), ("golden", "", 72, 22..<44), ("whale", "", 72, 19..<59),
             ("whale", "chibi", 72, 21..<46), ("rocky", "", 72, 18..<54),
-            ("joi", "coat", 72, 14..<54), ("joi", "cyber", 72, 14..<55), ("joi", "billboard", 72, 14..<58),
+            ("joi", "coat", 72, 4..<65), ("joi", "cyber", 72, 5..<68), ("joi", "billboard", 72, 4..<69),
         ] {
             let clip = PetWalkClip.load(id, pose: pose)!
             let frame = clip.slice(progress: 0, flip: false)

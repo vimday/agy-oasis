@@ -41,6 +41,7 @@ struct PetWalkClip {
     }
 
     private let action: String
+    private let bundled: Bool
     private let layout: Layout
     private let image: CGImage
     private let key: String
@@ -51,7 +52,7 @@ struct PetWalkClip {
 
     func slice(progress: Double, flip: Bool) -> PetAtlasFrameSlice {
         let t = progress.isNaN ? 0 : min(1, max(0, progress))
-        let frame = min(frameCount - 1, Int(t * Double(frameCount)))
+        let frame = min(frameCount - 1, Int(t * Double(frameCount) + 1e-7))
         let col = frame % layout.columns, row = frame / layout.columns
         let side = image.width / layout.columns
         let width = 1 / Float(layout.columns), height = 1 / Float(layout.rows)
@@ -84,6 +85,20 @@ struct PetWalkClip {
             return nil
         }
         return store.load(character, now: now)
+    }
+
+    // Only the walking actor changes. The stored outfit, greeting and other
+    // interactions still belong to the selected portrait.
+    static func forMotion(_ character: String, pose: String) -> PetWalkClip? {
+        if let own = load(character, pose: pose) { return own }
+        guard character == "joi", ["rain", "noir", "sync", "error"].contains(pose),
+              PetArtCache.isBundled("joi", pose: pose), PetArtCache.isBundled("joi", pose: "coat"),
+              let coat = load("joi"), coat.bundled else { return nil }
+        return coat
+    }
+
+    var walkingPose: String {
+        action.hasPrefix("walk_") ? String(action.dropFirst(5)) : "coat"
     }
 
     static func waking(_ character: String) -> PetWalkClip? {
@@ -163,7 +178,9 @@ struct PetWalkClip {
             var clip: PetWalkClip?
             for file in files {
                 if let (layout, image) = Self.decode(file, character: character, action: action) {
-                    clip = PetWalkClip(action: action, layout: layout, image: image, key: cacheKey + "/clip")
+                    let bundled = file.url.deletingLastPathComponent().standardizedFileURL.path !=
+                        userRoot.appendingPathComponent(character).standardizedFileURL.path
+                    clip = PetWalkClip(action: action, bundled: bundled, layout: layout, image: image, key: cacheKey + "/clip")
                     break
                 }
             }

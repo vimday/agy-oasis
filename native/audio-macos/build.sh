@@ -100,16 +100,23 @@ build_one() {
     -o "${out}"
 }
 if [[ "${AGY_OASIS_SINGLE_ARCH:-0}" != "1" ]] && command -v lipo >/dev/null 2>&1; then
-  TMP_ARM="${DIST_DIR}/.audio-arm64"
-  TMP_X86="${DIST_DIR}/.audio-x86_64"
+  OTHER_ARCH="x86_64"
+  [[ "${ARCH}" == "x86_64" ]] && OTHER_ARCH="arm64"
+  TMP_HOST="${DIST_DIR}/.audio-${ARCH}"
+  TMP_OTHER="${DIST_DIR}/.audio-${OTHER_ARCH}"
   echo "[audio-macos] Compiling universal OasisAudioCompanion + OasisDesktopPet (arm64 + x86_64)..."
-  if build_one arm64 "${TMP_ARM}" 2>/dev/null && build_one x86_64 "${TMP_X86}" 2>/dev/null; then
-    lipo -create "${TMP_ARM}" "${TMP_X86}" -output "${BIN}"
-    rm -f "${TMP_ARM}" "${TMP_X86}"
+  build_one "${ARCH}" "${TMP_HOST}"
+  if build_one "${OTHER_ARCH}" "${TMP_OTHER}" 2>"${DIST_DIR}/.audio-${OTHER_ARCH}.log"; then
+    lipo -create "${TMP_HOST}" "${TMP_OTHER}" -output "${BIN}"
+    rm -f "${TMP_HOST}" "${TMP_OTHER}" "${DIST_DIR}/.audio-${OTHER_ARCH}.log"
+  elif [[ "${AGY_OASIS_REQUIRE_UNIVERSAL:-0}" == "1" ]]; then
+    cat "${DIST_DIR}/.audio-${OTHER_ARCH}.log" >&2
+    rm -f "${TMP_HOST}" "${TMP_OTHER}" "${DIST_DIR}/.audio-${OTHER_ARCH}.log"
+    exit 1
   else
-    rm -f "${TMP_ARM}" "${TMP_X86}"
-    echo "[audio-macos] Universal build unavailable; compiling host arch ${ARCH}..."
-    build_one "${ARCH}" "${BIN}"
+    rm -f "${TMP_OTHER}" "${DIST_DIR}/.audio-${OTHER_ARCH}.log"
+    echo "[audio-macos] Secondary arch ${OTHER_ARCH} unavailable; using host arch ${ARCH}."
+    mv -f "${TMP_HOST}" "${BIN}"
   fi
 else
   echo "[audio-macos] Compiling OasisAudioCompanion.swift with swiftc (target ${ARCH}-apple-macos13.0)..."
@@ -144,7 +151,7 @@ bin_path = sys.argv[1]
 # 1. Verify --probe (soundBankAvailable is optional on headless macOS CI)
 probe = json.loads(subprocess.check_output([bin_path, "--probe"]).decode("utf-8"))
 assert probe["ok"] is True
-assert probe["version"] == "2.21.1"
+assert probe["version"] == "2.21.2"
 assert probe["hitMaskSelfTest"] is True, f"hitMaskSelfTest failed: {probe}"
 assert isinstance(probe["soundBankAvailable"], bool), f"bad soundBankAvailable: {probe}"
 assert isinstance(probe["mirrored"], bool)
@@ -178,7 +185,7 @@ with tempfile.TemporaryDirectory(prefix="oasis-audio-test-") as tmp:
             emitted_events.append(msg)
 
     r1 = send_cmd({"id": 1, "cmd": "ping"})
-    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.21.1"}, r1
+    assert r1 == {"cmd": "ping", "id": 1, "ok": True, "version": "2.21.2"}, r1
 
     r_probe = send_cmd({"id": "probe-1", "cmd": "probe"})
     assert r_probe["ok"] is True and r_probe["cmd"] == "probe" and r_probe["id"] == "probe-1"
