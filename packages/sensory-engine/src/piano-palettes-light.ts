@@ -41,6 +41,18 @@ export const LIGHT_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Obje
     hammerShank: 'rgba(100,118,136,0.72)', hammerRim: 'rgba(20,34,46,0.44)', hammerFelt: '#F8FBFD', hammerCore: '#006A74',
     noteInk: '0,106,116',
   },
+  nocturne: {
+    chassis: 'rgba(235,237,246,0.92)', cheekTop: 'rgba(244,245,251,0.96)', cheekBot: 'rgba(214,218,232,0.96)',
+    rail: 'rgba(102,62,184,0.16)', pinDot: 'rgba(181,47,88,0.74)',
+    felt: 'rgba(102,62,184,0.28)', stringLine: '62,56,104',
+    restTop: '#FDFDFF', restMid: '#F7F8FC', restBot: '#ECEEF7', restLip: '#C8CCE0',
+    pressTop: '#DFD9F2', pressMid: '#CFC6EA', pressBot: '#BEB2E2', pressLip: '#9989C8',
+    sideShadow: '28,26,52',
+    blackRestTop: '#2B2942', blackRestMid: '#1E1C32', blackRestBot: '#141224', blackCrown: '#3F3C5E',
+    blackPressTop: '#4F3094', blackPressMid: '#663EB8', blackPressBot: '#341E66', blackPressCrown: '#8B62DB',
+    hammerShank: 'rgba(114,108,148,0.72)', hammerRim: 'rgba(28,26,52,0.44)', hammerFelt: '#F9F9FD', hammerCore: '#663EB8',
+    noteInk: '102,62,184',
+  },
   mist: {
     chassis: 'rgba(232,227,218,0.86)', cheekTop: 'rgba(220,214,204,0.92)', cheekBot: 'rgba(196,190,179,0.92)',
     rail: 'rgba(42,34,24,0.10)', pinDot: 'rgba(182,150,92,0.72)',

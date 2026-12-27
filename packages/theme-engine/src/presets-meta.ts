@@ -1,7 +1,7 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'atelier', 'folio', 'inkslate', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+  'atelier', 'folio', 'inkslate', 'nocturne', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
@@ -50,6 +50,13 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     'light', 'inkslate-cyan',
     { surfaceHue: 238, surfaceChroma: 0.0065, baseL: 0.968, stepDeltaL: 0.021, accentHue: 206, accentChroma: 0.125, warmth: -0.06, contrast: 1.04 },
     { surfaceHue: 254, surfaceChroma: 0.0170, baseL: 0.204, stepDeltaL: 0.030, accentHue: 204, accentChroma: 0.138, warmth: -0.04, contrast: 1.04 },
+  ),
+  makePreset(
+    'nocturne', 'Nocturne', '星夜琉璃',
+    'Adaptive Ghostty & Neovim midnight-indigo obsidian glass with wisteria-orchid, coral-rose & frost-cyan syntax harmony, paired with porcelain-lavender daylight.',
+    'light', 'nocturne-orchid',
+    { surfaceHue: 278, surfaceChroma: 0.0105, baseL: 0.967, stepDeltaL: 0.021, accentHue: 294, accentChroma: 0.132, warmth: -0.02, contrast: 1.04 },
+    { surfaceHue: 276, surfaceChroma: 0.0220, baseL: 0.194, stepDeltaL: 0.029, accentHue: 296, accentChroma: 0.128, warmth: -0.04, contrast: 1.04 },
   ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',
     { surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026, accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0 }),

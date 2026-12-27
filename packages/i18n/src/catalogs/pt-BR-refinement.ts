@@ -302,6 +302,7 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.theme.atelier': 'Atelier Mineral',
   'oasis.theme.folio': 'Folio Tinta',
   'oasis.theme.inkslate': 'Ardósia Tinta',
+  'oasis.theme.nocturne': 'Noturno Cristal',
   'oasis.theme.washi': 'Papel Washi',
   'oasis.theme.travertine': 'Travertino',
   'oasis.theme.bordeaux': 'Bordô',

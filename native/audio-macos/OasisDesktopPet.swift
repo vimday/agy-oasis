@@ -15,6 +15,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     static let shared = OasisDesktopPetPanel()
 
     deinit {
+        removeDisplaySleepObservers()
         if let obs = occlusionObserver {
             NotificationCenter.default.removeObserver(obs)
             occlusionObserver = nil
@@ -336,6 +337,11 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         PetArtCache.releaseAll()
         PetWalkClip.releaseAll()
         PetAtlasCache.releaseAll()
+        // Detach workspace/display observers when explicitly hidden (`pet off`), while preserving
+        // wake/unmirror observers whenever the pet is only paused for display sleep or mirroring.
+        if !state.visible && !screenAsleep {
+            removeDisplaySleepObservers()
+        }
     }
 
     func applyOnMain(_ next: DesktopPetState) {

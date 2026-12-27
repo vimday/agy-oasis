@@ -302,6 +302,7 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.theme.atelier': 'Atelier Mineral',
   'oasis.theme.folio': 'Folio Mürekkep',
   'oasis.theme.inkslate': 'Mürekkep Kaya',
+  'oasis.theme.nocturne': 'Gece Camı',
   'oasis.theme.washi': 'Washi Kâğıdı',
   'oasis.theme.travertine': 'Traverten',
   'oasis.theme.bordeaux': 'Bordo',

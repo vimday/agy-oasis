@@ -255,7 +255,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     }
     const presetParsed = ThemePresetIdSchema.safeParse(target);
     if (!presetParsed.success) {
-      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | ${ThemePresetIdSchema.options.join(' | ')}\n`);
+      io.stderr(`Invalid theme "${target}". Use: list | host-on | host-off | cli-sync | cli-stop | font | ${ThemePresetIdSchema.options.join(' | ')}\n`);
       return 1;
     }
     const presetId = presetParsed.data as ThemePresetId;

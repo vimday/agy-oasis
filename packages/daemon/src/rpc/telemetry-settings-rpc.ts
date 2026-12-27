@@ -241,7 +241,7 @@ export function registerTelemetrySettingsGitRuntimeRpcs(registry: RpcRegistry, d
   registerTypedRpc(registry, 'git.switchBranch', async ({ workspacePath, branch }) => {
     const res = await switchWorkspaceBranch(workspacePath, branch);
     if (res.ok) deps.onBroadcastStage();
-    return { ok: res.ok };
+    return { ok: res.ok, ...(res.error ? { error: res.error } : {}) };
   });
   registerTypedRpc(registry, 'git.listWorktrees', async ({ workspacePath }) => {
     const res = await listWorkspaceBranches(workspacePath);

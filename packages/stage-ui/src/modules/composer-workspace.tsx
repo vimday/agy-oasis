@@ -249,16 +249,20 @@ export function createComposerWorkspaceModule(
     const ctx = lastCtx;
     if (!ctx || ctx.floating.hasAnyOpen() || ctx.isNativePageOpen()) return;
     if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!(e.target instanceof Element)) return;
+    const st = ctx.getState();
+    const wantPredict = Boolean(st.config.composer.intentPredictor || st.config.ai.intentPredictorEnabled);
+    if (!ghostText && !wantPredict) return;
+    if (!e.target.closest('[contenteditable="true"], textarea, [role="textbox"]')) return;
     const editor = ctx.anchors.findComposerEditor();
-    if (!editor || !(e.target instanceof Node) || !editor.contains(e.target)) return;
+    if (!editor || !editor.contains(e.target)) return;
 
     const popupOpen = Boolean(ctx.doc.querySelector('[role="listbox"]:not([data-oasis-root]), [role="menu"]:not([data-oasis-root]), [data-radix-popper-content-wrapper]'));
     if (ghostText && !popupOpen) {
       if (e.code === 'Tab' && !e.shiftKey) { e.preventDefault(); acceptGhost(ctx); return; }
       if (e.code === 'Escape') { e.preventDefault(); ghostText = ''; paint(ctx); return; }
     }
-    const st = ctx.getState();
-    if (!st.config.composer.intentPredictor && !st.config.ai.intentPredictorEnabled) return;
+    if (!wantPredict) return;
     if (predictTimer !== null) clearTimeout(predictTimer);
     const seq = ++predictSeq;
     predictTimer = setTimeout(async () => {

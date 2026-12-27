@@ -1,4 +1,5 @@
 import { memo } from 'preact/compat';
+import { useId } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { GeneratedThemeTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
@@ -13,6 +14,7 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   const primary = !adaptive && live ? live.accent.primary : colors.primary;
   const ink = !adaptive && live ? live.inks.foreground : colors.foreground;
   const d = adaptive && darkColors ? darkColors : null;
+  const clipId = `oasis-sw-dark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const borderOp = '.16';
   const barLow = dark ? '.22' : '.30';
   const barMid = dark ? '.32' : '.40';
@@ -20,7 +22,7 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
       style={{ background: c.s1 }}>
-      {d && <defs><clipPath id="oasis-sw-dark"><polygon points="64,0 120,0 120,50 48,50" /></clipPath></defs>}
+      {d && <defs><clipPath id={clipId}><polygon points="64,0 120,0 120,50 48,50" /></clipPath></defs>}
       <rect x="0" y="0" width="28" height="50" fill={c.s0} />
       <line x1="28" y1="0" x2="28" y2="50" stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
       <rect x="6" y="10" width="16" height="3.2" rx="1.6" fill={primary} />
@@ -37,7 +39,7 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
       <rect x="76" y="33" width="37" height="11" rx="3" fill={c.s3} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
       <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={ink} opacity={barMid} />
       <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
-      {d && <g clip-path="url(#oasis-sw-dark)">
+      {d && <g clip-path={`url(#${clipId})`}>
         <rect x="0" y="0" width="120" height="50" fill={d.s1} />
         <rect x="35" y="7" width="78" height="22" rx="3.5" fill={d.s2} stroke={d.foreground} stroke-opacity=".16" stroke-width=".75" />
         <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={d.primary} />

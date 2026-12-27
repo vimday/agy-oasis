@@ -303,6 +303,7 @@ export const RU_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.theme.atelier': 'Ателье Минерал',
   'oasis.theme.folio': 'Фолио Чернила',
   'oasis.theme.inkslate': 'Чернильный Сланец',
+  'oasis.theme.nocturne': 'Ноктюрн Стекло',
   'oasis.theme.washi': 'Бумага васи',
   'oasis.theme.travertine': 'Травертин',
   'oasis.theme.bordeaux': 'Бордо',

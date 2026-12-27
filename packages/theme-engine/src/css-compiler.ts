@@ -58,6 +58,14 @@ const INKSLATE_SYN_LIGHT = {
   comment: '#64748b', keyword: '#7c3aed', string: '#059669', number: '#b45309',
   fn: '#0e7490', type: '#0284c7', property: '#be185d', punct: '#475569',
 } as const;
+const NOCTURNE_SYN_DARK = {
+  comment: '#7b88a8', keyword: '#f284a2', string: '#7cd8b2', number: '#e5be7a',
+  fn: '#68d6ec', type: '#c29df7', property: '#92b4f8', punct: '#8e9fc0',
+} as const;
+const NOCTURNE_SYN_LIGHT = {
+  comment: '#596482', keyword: '#b52f58', string: '#177554', number: '#855209',
+  fn: '#0c6b8a', type: '#663eb8', property: '#2e52ad', punct: '#52607d',
+} as const;
 
 function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileThemeOptions): string[] {
   const { surfaces: s, borders: b, interactions: i, inks, accent, status, radii, typography, piano, beamOrb } = tokens;
@@ -69,7 +77,11 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
   const isDark = tokens.mode === 'dark';
   const codeBg = isDark ? `color-mix(in srgb, ${s.s0} 72%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 58%, ${s.s2})`;
-  const syn = options.themeId === 'inkslate' ? (isDark ? INKSLATE_SYN_DARK : INKSLATE_SYN_LIGHT) : tokens.syntax;
+  const syn = options.themeId === 'inkslate'
+    ? (isDark ? INKSLATE_SYN_DARK : INKSLATE_SYN_LIGHT)
+    : options.themeId === 'nocturne'
+      ? (isDark ? NOCTURNE_SYN_DARK : NOCTURNE_SYN_LIGHT)
+      : tokens.syntax;
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,

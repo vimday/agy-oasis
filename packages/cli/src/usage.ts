@@ -99,7 +99,7 @@ const commands: Record<string, Command> = {
     details: [
       'Run theme list to see presets. Selecting one preserves your host setting.',
       'host-on applies the theme to Antigravity. host-off restores native styling.',
-      'font [status|import-ghostty|host-on|host-off|reset|<preset>] manages Ghostty/Neovim fonts & ligatures.',
+      'font [status|import-ghostty|host-on|host-off|ui-on|ui-off|reset|<preset>] manages Ghostty/Neovim fonts & ligatures.',
       `cli-sync exports all ${ThemePresetIdSchema.options.length} presets and keeps Oasis Current in sync.`,
       'In agy, run /theme and choose Oasis Current or a fixed preset.',
       'cli-stop pauses updates and leaves your theme files in place.',

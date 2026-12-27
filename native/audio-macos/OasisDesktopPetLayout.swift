@@ -116,6 +116,23 @@ extension OasisDesktopPetPanel {
         }
     }
 
+    func removeDisplaySleepObservers() {
+        let ws = NSWorkspace.shared.notificationCenter
+        for obs in [motionPreferenceObserver, screenSleepObserver, screenWakeObserver, systemWakeObserver,
+                    sessionActiveObserver, spaceChangeObserver, workspaceActivateObserver] {
+            if let obs { ws.removeObserver(obs) }
+        }
+        motionPreferenceObserver = nil
+        screenSleepObserver = nil
+        screenWakeObserver = nil
+        systemWakeObserver = nil
+        sessionActiveObserver = nil
+        spaceChangeObserver = nil
+        workspaceActivateObserver = nil
+        if let obs = screenParamObserver { NotificationCenter.default.removeObserver(obs); screenParamObserver = nil }
+        if let obs = appResignObserver { NotificationCenter.default.removeObserver(obs); appResignObserver = nil }
+    }
+
     func scheduleSpaceOcclusionRecheck() {
         spaceRecheckWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in

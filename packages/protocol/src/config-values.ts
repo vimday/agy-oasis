@@ -24,6 +24,7 @@ export const THEME_PRESET_IDS = [
   'atelier',
   'folio',
   'inkslate',
+  'nocturne',
   'mist',
   'alabaster',
   'latte',

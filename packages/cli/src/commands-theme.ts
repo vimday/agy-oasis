@@ -100,7 +100,7 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
     const presetTarget = sub === 'preset' ? args[1] : sub;
     const preset = TYPOGRAPHY_PRESETS.find((p) => p.id === presetTarget);
     if (!preset) {
-      io.stderr(`Unknown font option "${sub}". Use: status | import-ghostty | host-on | host-off | reset | ${TYPOGRAPHY_PRESETS.map((p) => p.id).join(' | ')}\n`);
+      io.stderr(`Unknown font option "${sub}". Use: status | import-ghostty | host-on | host-off | ui-on | ui-off | reset | ${TYPOGRAPHY_PRESETS.map((p) => p.id).join(' | ')}\n`);
       return 1;
     }
     const patch = {

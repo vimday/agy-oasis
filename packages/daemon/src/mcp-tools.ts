@@ -170,7 +170,7 @@ export class OasisToolExecutor {
     }
     const saved = this.deps.packs.savePack(parsed.data as AnyPack);
     if (saved.pack.kind === 'rules') {
-      this.deps.rulesEngine.setPacks(this.deps.packs.getValidPacks<RulesPack>('rules'));
+      this.deps.rulesEngine.setPacks(this.deps.packs.getValidPacks<RulesPack>('rules').filter((p) => this.deps.packs.isPackEnabled(p.meta.id)));
     }
     this.deps.onConfigChanged?.();
     return okResult(`Saved ${saved.pack.kind} pack "${saved.pack.meta.id}" at ${saved.manifestPath}`, {
@@ -191,7 +191,7 @@ export class OasisToolExecutor {
       rules: Array.isArray(args.rules) ? args.rules : [],
     });
     const saved = this.deps.packs.savePack(rulesPack);
-    this.deps.rulesEngine.setPacks(this.deps.packs.getValidPacks<RulesPack>('rules'));
+    this.deps.rulesEngine.setPacks(this.deps.packs.getValidPacks<RulesPack>('rules').filter((p) => this.deps.packs.isPackEnabled(p.meta.id)));
     this.deps.onConfigChanged?.();
     return okResult(`Updated ${rulesPack.rules.length} reactive rule(s) in pack "${packId}".`, {
       ok: true,

@@ -38,8 +38,8 @@ Oasis includes Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (
 - Run `agy-oasis pet whale --style chibi` to select the Chibi Whale sailor with her blue plush toy. Use `agy-oasis pet whale --style auto` to restore mood-based outfits.
 - Drag the body on macOS to reposition. Steps continue during movement and settle on pause or release. Maltese, Whale, Joi and TARS face forward (`stroll`), Rocky moves sideways (`chase`), and Golden stays seated. Community packs need `walk` or both `walkleft` and `walkright` to walk during a drag.
 - Tap a sleeping dog to wake it or a paw to high-five while idle. Tap the head or body for a greeting on supported built-in looks, including Chibi Whale. Replacement portraits keep ordinary touch responses. Pair a custom Maltese, Joi or Rocky portrait with its own `pet-art/<id>/walk.png` or `walk.webp`.
-- Joi’s seven outfits share a 117-frame black-coat walk (13×9). Long drags loop the middle steps. Legacy 10×8 and 6×6 sheets still work. Use `agy-oasis pet on joi --style hologram` to select Hologram.
-- With a local transparent still and both clips, `agy-oasis pet on joi --style auto` shows Hologram after 2.5 seconds of continuous Waiting until the wait ends. After 45 seconds of continuous Idle, it appears once for about 12 seconds. Only a tap starts a reply. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
+- Joi’s Coat, Cyber and Billboard outfits have dedicated 72-frame walks (9×8, 352 px, 24 fps), while Rain, Noir, Sync and Concerned borrow the bundled Coat walk and restore on landing. Use `agy-oasis pet on joi --style hologram` to select Hologram.
+- With the bundled (or local) transparent still and clips, `agy-oasis pet on joi --style auto` shows Hologram once for about 24 seconds after 2.5 seconds of continuous Waiting, and once for about 12 seconds after 45 seconds of continuous Idle. Only a tap starts a reply; choosing another outfit, Quick Play, Walk, or rapid taps exits cleanly. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
 - For a transparent macOS portrait, put `pet-art/joi/hologram.webp` and two HEVC clips with alpha, `pet-local/joi-idle.mov` and `pet-local/joi-talk.mov` (640×640, 0.5–12 s each), under `$AGY_OASIS_HOME`. Drag to reposition without changing outfits. Tap for one reply, then resume the muted loop. Reduce Motion keeps the portrait still. With no MOV pair, the matching still and legacy `pet-local/joi-projection.mp4` (1080×1080, up to 6 s) still work.
 - In Studio, select Hologram and use **Choose local video** for a single movie or the pair `idle.mp4` and `talk.mp4` (1280×640 H.264, RGB on the left, grayscale alpha on the right). The temporary selection survives switching between Hologram and Auto. The separate macOS **Joi Local Video** menu remembers a local MP4, MOV or M4V path in `pet-local/joi.path`. Unlinking keeps the source. Keep private clips and soundtracks out of releases and offline previews, including `--full-motion`.
 - Run `agy-oasis pet import <path> [--id <slug>] [--name "<Name>"]`, `agy-oasis pet list`, or `agy-oasis pet remove <id>` to import or manage Confirmo, Codex/ChatGPT, or custom `oasis-pet.json` sprite atlases (PNG, WebP, ZIP, or folder).
@@ -51,8 +51,9 @@ Oasis includes Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.
 
-Use `agy-oasis theme <preset>` to choose one of 24 OKLCH palettes without changing the host switch.
+Use `agy-oasis theme <preset>` to choose one of 28 OKLCH palettes without changing the host switch.
 
+- Adaptive dual-polarity flagships (4) are `atelier`, `folio`, `inkslate` and `nocturne` (auto-pair curated Light & Dark masters under `mode: 'auto'`).
 - Light presets (9) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi` and `travertine`.
 - Dark presets (15) are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon`, `verdigris`, `bordeaux` and `titanium`.
 

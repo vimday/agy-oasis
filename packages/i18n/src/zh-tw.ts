@@ -108,8 +108,7 @@ const ZH_TW_PHRASES: readonly (readonly [string, string])[] = Object.freeze([
   ['仿佛', '彷彿'],
   ['发梢', '髮梢'],
   ['蓝发', '藍髮'],
-  ['头发', '頭髮'],
-  ['屏幕', '螢幕']
+  ['头发', '頭髮']
 ]);
 
 const ZH_TW_CHAR_MAP: Readonly<Record<string, string>> = Object.freeze({

@@ -67,9 +67,14 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const dbVersion = db.getMigrationVersion();
     const dbOk = dbVersion >= 1;
     const localBinDir = env.AGY_OASIS_BIN_DIR || join(userHome, '.local', 'bin');
-    const pathEntries = (env.PATH || '').split(process.platform === 'win32' ? ';' : ':');
-    const inPath = process.platform === 'win32' || pathEntries.includes(localBinDir);
-    const pathHint = inPath ? null : `Add ${localBinDir} to PATH (export PATH="$HOME/.local/bin:$PATH")`;
+    const pathEntries = (env.PATH || '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
+    const normPath = (p: string) => (process.platform === 'win32' ? p.replace(/[\\/]+$/, '').toLowerCase() : p.replace(/\/+$/, ''));
+    const inPath = pathEntries.some((entry) => normPath(entry) === normPath(localBinDir));
+    const pathHint = inPath
+      ? null
+      : process.platform === 'win32'
+        ? `Add ${localBinDir} to PATH (setx PATH "%PATH%;${localBinDir}")`
+        : `Add ${localBinDir} to PATH (export PATH="$HOME/.local/bin:$PATH")`;
     const hookName = process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook';
 
     const nativeHook = probeFirstBinary(
@@ -84,17 +89,19 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       ],
       ['--probe'],
     );
-    const audioComp = probeFirstBinary(
-      [
-        join(installedPluginBin, 'OasisAudioCompanion'),
-        join(here, '../bin', 'OasisAudioCompanion'),
-        join(here, '../../bin', 'OasisAudioCompanion'),
-        join(here, '../../native/audio-macos/dist', 'OasisAudioCompanion'),
-        join(process.cwd(), 'dist/plugin/bin', 'OasisAudioCompanion'),
-        join(process.cwd(), 'native/audio-macos/dist', 'OasisAudioCompanion'),
-      ],
-      ['--probe'],
-    );
+    const audioComp = process.platform === 'darwin'
+      ? probeFirstBinary(
+          [
+            join(installedPluginBin, 'OasisAudioCompanion'),
+            join(here, '../bin', 'OasisAudioCompanion'),
+            join(here, '../../bin', 'OasisAudioCompanion'),
+            join(here, '../../native/audio-macos/dist', 'OasisAudioCompanion'),
+            join(process.cwd(), 'dist/plugin/bin', 'OasisAudioCompanion'),
+            join(process.cwd(), 'native/audio-macos/dist', 'OasisAudioCompanion'),
+          ],
+          ['--probe'],
+        )
+      : { ok: false, path: null };
 
     const verbose = flags.has('--verbose') || flags.has('-V') || flags.has('-v');
     const diagnostics = verbose || flags.has('--json') ? await fetchLiveDiagnostics(live) : null;
@@ -107,7 +114,9 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       (rawQuota?.primary5h && bucketLive(rawQuota.primary5h)) || (rawQuota?.primary7d && bucketLive(rawQuota.primary7d)),
     );
     const cachedQuota = rawQuota && hasLiveBucket ? rawQuota : null;
-    const hooksSockReady = Boolean(live?.udsPath) || existsSync(paths.hooksSockPath);
+    const hooksSockReady = process.platform === 'win32'
+      ? Boolean(live)
+      : (Boolean(live?.udsPath) || existsSync(paths.hooksSockPath));
     const updateState = new OasisUpdateService({ db, env }).getState();
     const autoRelaunchPersisted = settings.getConfig().updates.autoRelaunchHost;
     const autoRelaunchVetoed = env.AGY_OASIS_NO_AUTO_RELAUNCH === '1';
@@ -169,7 +178,10 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
       io.stdout(`  SQLite Schema  : v${report.dbMigrationVersion} (${dbOk ? 'OK' : 'ERROR'})\n`);
       io.stdout(`  Plugin Install : ${pluginInstalled ? `installed [${installedPluginDir}]` : 'not installed (run agy-oasis install)'}\n`);
       io.stdout(`  Sidecar Daemon : ${live ? `LIVE on 127.0.0.1:${live.port} (pid ${live.pid})` : 'offline (CLI headless ready)'}\n`);
-      io.stdout(`  Hooks IPC      : ${hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent'} · spool.jsonl ${spoolBytes} B\n`);
+      const ipcLabel = process.platform === 'win32'
+        ? (hooksSockReady ? 'named pipe ready' : 'named pipe offline')
+        : (hooksSockReady ? 'hooks.sock ready' : 'hooks.sock absent');
+      io.stdout(`  Hooks IPC      : ${ipcLabel} · spool.jsonl ${spoolBytes} B\n`);
       io.stdout(`  CDP Debug Port : ${cdpPort ? `127.0.0.1:${cdpPort}` : 'unavailable (Sidecar-only mode)'}\n`);
       io.stdout(`  Auto-Relaunch  : ${autoRelaunchSource === 'vetoed' ? 'disabled (AGY_OASIS_NO_AUTO_RELAUNCH=1)' : autoRelaunchEffective ? `enabled (${autoRelaunchSource})` : 'disabled (opt-in — run "agy-oasis relaunch auto-on" to enable)'}\n`);
       if (recoveryHint) io.stdout(`  Recovery Hint  : ${recoveryHint}\n`);

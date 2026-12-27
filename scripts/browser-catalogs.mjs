@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 
 const dir = fileURLToPath(new URL('../packages/i18n/src/catalogs', import.meta.url));
 const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
-const CACHE_PATH = fileURLToPath(new URL('../node_modules/.cache/oasis-pack-v2.json', import.meta.url));
+const CACHE_PATH = fileURLToPath(new URL('../node_modules/.cache/oasis-pack-v3.json', import.meta.url));
 let diskCache = null;
 let diskCacheDirty = false;
 
@@ -52,8 +52,8 @@ function findUnusedPackTokens(str) {
     if (c === 0x22 || c === 0x5c || c === 0x27) continue; // skip " \ '
     if (!used.has(c)) toks.push(String.fromCharCode(c));
   }
-  // Unused 2-byte UTF-8 Latin Extended-B + IPA + Greek ranges for high-gain packing
-  for (const [lo, hi] of [[0x0180, 0x02af], [0x0370, 0x03ff]]) {
+  // Unused 2-byte UTF-8 Latin Extended-B + IPA + Greek + Cyrillic Supp/Armenian ranges for high-gain packing
+  for (const [lo, hi] of [[0x0180, 0x02af], [0x0370, 0x03ff], [0x0500, 0x058f]]) {
     for (let c = lo; c <= hi; c++) {
       if (!used.has(c)) toks.push(String.fromCharCode(c));
     }
@@ -91,10 +91,10 @@ export function packLosslessString(raw, opts = {}) {
     const freq = new Map();
     const parts = splitSep ? cur.split(splitSep) : [cur];
     const lens = splitSep
-      ? [3, 4, 5, 6, 8, 10, 12, 16, 20, 24]
+      ? [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24]
       : [4, 6, 8, 10, 12, 16, 20, 26];
     for (const seg of parts) {
-      if (seg.length < 3) continue;
+      if (seg.length < 2) continue;
       for (const len of lens) {
         if (len > maxLen || len > seg.length) break;
         for (let i = 0; i <= seg.length - len; i++) {
@@ -110,6 +110,7 @@ export function packLosslessString(raw, opts = {}) {
       if (count < minCount) continue;
       const bLen = Buffer.byteLength(sub, 'utf8');
       if (bLen <= tokBytes + 1) continue;
+      if ((bLen - tokBytes) * count - (bLen + tokBytes + 1) <= bestGain) continue;
       const realCount = cur.split(sub).length - 1;
       if (realCount < minCount) continue;
       const gain = (bLen - tokBytes) * realCount - (bLen + tokBytes + 1);
@@ -320,6 +321,60 @@ async function buildPackedLabelModules(locales) {
       }
     }
   }
+  for (const [rel, sym] of [
+    ['packages/sensory-engine/src/piano-repertoire-a.ts', 'REPERTOIRE_PART_A'],
+    ['packages/sensory-engine/src/piano-repertoire-b.ts', 'REPERTOIRE_PART_B'],
+  ]) {
+    const repPath = path.join(ROOT_DIR, rel);
+    if (!fs.existsSync(repPath)) continue;
+    const res = await build({
+      entryPoints: [repPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    const rep = mod[sym];
+    if (rep && typeof rep === 'object') {
+      const ids = Object.keys(rep);
+      const trackRows = [];
+      for (const id of ids) {
+        const t = rep[id];
+        const stepStrs = t.steps.map((s) => {
+          const base = `${s.n.join(',')}:${s.v}`;
+          const r = s.r !== undefined ? String(s.r) : '';
+          const d = s.d !== undefined ? String(s.d) : '';
+          const g = s.g !== undefined ? String(s.g) : '';
+          return (r || d || g) ? `${base}:${r}:${d}:${g}` : base;
+        });
+        trackRows.push([t.id, t.i18nKey, String(t.tonicBassMidi), String(t.previewStepCount), stepStrs.join(';')].join('|'));
+      }
+      const rawRep = trackRows.join(SEP);
+      if (!rawRep.includes('\x1e')) {
+        const packed = packLosslessString(rawRep, { maxEntries: 260, maxLen: 26 });
+        const expr = packed.dict
+          ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f')`
+          : `${JSON.stringify(packed.data)}.split('\\x1f')`;
+        out.set(repPath, [
+          "import { __u } from 'oasis:unpack';",
+          `export const ${sym} = /* @__PURE__ */ (() => {`,
+          `  const R = ${expr}; const o = {};`,
+          '  for (let i = 0; i < R.length; i++) {',
+          "    const [id, i18nKey, bass, prev, rawSteps] = R[i].split('|');",
+          "    const steps = Object.freeze(rawSteps.split(';').map((s) => {",
+          "      const p = s.split(':');",
+          "      const st = { n: p[0].split(',').map(Number), v: Number(p[1]) };",
+          '      if (p[2]) st.r = Number(p[2]);',
+          '      if (p[3]) st.d = Number(p[3]);',
+          '      if (p[4]) st.g = Number(p[4]);',
+          '      return st;',
+          '    }));',
+          '    o[id] = Object.freeze({ id, i18nKey, tonicBassMidi: Number(bass), previewStepCount: Number(prev), steps });',
+          '  }',
+          '  return Object.freeze(o);',
+          '})();',
+        ].join('\n'));
+      }
+    }
+  }
   return out;
 }
 
@@ -337,15 +392,43 @@ export async function browserCatalogs() {
   // The same host status patterns occur in every translation. Ship their
   // sources once, with no extra parser or decompressor in the renderer.
   const sources = [...new Set(Object.values(catalogs).flatMap(c => c.patterns.map(([source]) => source)))];
-  const patterns = Object.entries(catalogs).map(([locale, catalog]) => {
-    const rows = catalog.patterns.map(([source, ...rest]) =>
-      `[sources[${sources.indexOf(source)}],${rest.map(value => JSON.stringify(value)).join(',')}]`);
-    return `${JSON.stringify(locale)}:Object.freeze([${rows.join(',')}])`;
-  });
-  modules.set(path.join(dir, 'patterns.ts'), `
-    const sources = ${JSON.stringify(sources)};
-    export const LOCALE_PATTERNS = Object.freeze({${patterns.join(',')}});
-  `);
+  const patLocales = Object.keys(catalogs);
+  const patCanPack = !sources.some((s) => s.includes(SEP))
+    && patLocales.every((loc) => catalogs[loc].patterns.every(([, ...rest]) => rest.every((v) => v !== undefined)));
+  const patRows = patCanPack
+    ? patLocales.map((loc) =>
+      catalogs[loc].patterns.map(([source, ...rest]) => {
+        const enc = rest.map((v) => (typeof v === 'string' && !v.startsWith('\x1c') ? v : `\x1c${JSON.stringify(v)}`));
+        return `${sources.indexOf(source)}\x1e${enc.join('\x1e')}`;
+      }).join('\x1d'),
+    )
+    : [];
+  if (patCanPack && !patRows.some((r) => r.includes(SEP))) {
+    const srcP = packLosslessString(sources.join(SEP), { maxEntries: 120, maxLen: 24 });
+    const patP = packLosslessString(patRows.join(SEP), { maxEntries: 220, maxLen: 24 });
+    const srcExpr = srcP.dict ? `__u(${JSON.stringify(srcP.data)},${JSON.stringify(srcP.dict)}).split('\\x1f')` : `${JSON.stringify(srcP.data)}.split('\\x1f')`;
+    const patExpr = patP.dict ? `__u(${JSON.stringify(patP.data)},${JSON.stringify(patP.dict)}).split('\\x1f')` : `${JSON.stringify(patP.data)}.split('\\x1f')`;
+    modules.set(path.join(dir, 'patterns.ts'), [
+      "import { __u } from 'oasis:unpack';",
+      'export const LOCALE_PATTERNS = /* @__PURE__ */ (() => {',
+      `  const S = ${srcExpr}, L = ${JSON.stringify(patLocales)}, P = ${patExpr}, o = {};`,
+      '  for (let i = 0; i < L.length; i++) {',
+      "    o[L[i]] = Object.freeze(P[i] ? P[i].split('\\x1d').map((r) => { const a = r.split('\\x1e'); return [S[Number(a[0])], ...a.slice(1).map((x) => (x.charCodeAt(0) === 28 ? JSON.parse(x.slice(1)) : x))]; }) : []);",
+      '  }',
+      '  return Object.freeze(o);',
+      '})();',
+    ].join('\n'));
+  } else {
+    const patterns = Object.entries(catalogs).map(([locale, catalog]) => {
+      const rows = catalog.patterns.map(([source, ...rest]) =>
+        `[sources[${sources.indexOf(source)}],${rest.map(value => JSON.stringify(value)).join(',')}]`);
+      return `${JSON.stringify(locale)}:Object.freeze([${rows.join(',')}])`;
+    });
+    modules.set(path.join(dir, 'patterns.ts'), `
+      const sources = ${JSON.stringify(sources)};
+      export const LOCALE_PATTERNS = Object.freeze({${patterns.join(',')}});
+    `);
+  }
   const hostEntries = Object.entries(catalogs.en.host);
   if (hostEntries.every(([k, v]) => k === v)) {
     const hostKeys = hostEntries.map(([k]) => k);
@@ -370,8 +453,8 @@ export async function browserCatalogs() {
     if (locale === 'en' || locale === 'zh-TW') continue;
     const oasisRaw = encodeCompact(catalogs.en.oasis, packValues(catalogs.en.oasis, oasis, locale, 'Oasis'));
     const hostRaw = encodeCompact(catalogs.en.host, packValues(catalogs.en.host, host, locale, 'Host'));
-    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw, { maxEntries: 240, maxLen: 24 }) : { data: oasisRaw, dict: '' };
-    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw, { maxEntries: 120, maxLen: 24 }) : { data: hostRaw, dict: '' };
+    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw, { maxEntries: 380, maxLen: 24 }) : { data: oasisRaw, dict: '' };
+    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw, { maxEntries: 240, maxLen: 24 }) : { data: hostRaw, dict: '' };
     const name = locale.toUpperCase().replaceAll('-', '_');
     const oasisArgs = oasisPacked.dict ? `${JSON.stringify(oasisPacked.data)},${JSON.stringify(oasisPacked.dict)}` : JSON.stringify(oasisPacked.data);
     const hostArgs = hostPacked.dict ? `${JSON.stringify(hostPacked.data)},${JSON.stringify(hostPacked.dict)}` : JSON.stringify(hostPacked.data);
@@ -397,7 +480,7 @@ export async function browserCatalogs() {
             if (!dict) return raw;
             const d = dict.split('\\x1f');
             let s = raw;
-            for (let i = d.length - 1; i >= 0; i--) s = s.replaceAll(d[i][0], d[i].slice(1));
+            for (let i = d.length - 1; i >= 0; i--) s = s.split(d[i][0]).join(d[i].slice(1));
             return s;
           }
         `,
@@ -437,7 +520,7 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|pet-quips-data)\.ts$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[ab]|pet-quips-data)\.ts$/ }, ({ path: file }) => {
         if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
       });
     },

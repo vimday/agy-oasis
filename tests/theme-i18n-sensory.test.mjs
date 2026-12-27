@@ -144,10 +144,10 @@ function createMockDom() {
 
 describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-engine & PrismPet Importer', () => {
   describe('OKLCH 5-Tier Elevation & WCAG Contrast Verification', () => {
-    it('generates deterministic 5-tier elevation scales with WCAG AAA/AA contrast across all 27 curated presets', () => {
-      assert.equal(themeEngine.THEME_PRESETS.length, 27);
+    it('generates deterministic 5-tier elevation scales with WCAG AAA/AA contrast across all 28 curated presets', () => {
+      assert.equal(themeEngine.THEME_PRESETS.length, 28);
       const ids = themeEngine.THEME_PRESETS.map((p) => p.id);
-      assert.deepEqual(ids, ['atelier', 'folio', 'inkslate', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium']);
+      assert.deepEqual(ids, ['atelier', 'folio', 'inkslate', 'nocturne', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium']);
       assert.deepEqual(themeEngine.THEME_PRESET_IDS, ids);
 
       for (const preset of themeEngine.THEME_PRESETS) {
@@ -394,12 +394,13 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(store.load('custom').css.trim(), ':root { --oasis-custom: 2; }');
         assert.throws(() => store.upsert('con', '/* reserved */'));
 
-        // Authentic 27 preset metadata check
+        // Authentic 28 preset metadata check
         const metas = themeEngine.getPresetMeta();
-        assert.equal(metas.length, 27);
+        assert.equal(metas.length, 28);
         assert.equal(themeEngine.getPresetMeta('atelier').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('folio').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('inkslate').adaptive, true);
+        assert.equal(themeEngine.getPresetMeta('nocturne').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('moss').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('vesper').mode, 'dark');
         assert.equal(themeEngine.getPresetMeta('spacewalk').mode, 'dark');

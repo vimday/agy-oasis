@@ -299,6 +299,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.theme.atelier': 'Atelier',
   'oasis.theme.folio': 'Folio',
   'oasis.theme.inkslate': 'Inkslate',
+  'oasis.theme.nocturne': 'Nocturne',
   'oasis.theme.washi': 'Washi',
   'oasis.theme.travertine': 'Travertine',
   'oasis.theme.bordeaux': 'Bordeaux',

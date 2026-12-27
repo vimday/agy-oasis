@@ -95,16 +95,21 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       assert.ok(rgb.r > 0 && rgb.g > 0 && rgb.b > 0, `folio:${label} primary ${ft.accent.primary} unclipped`);
     }
 
-    // Dual-polarity Inkslate (Ghostty + Neovim blue-graphite Dark + glacial drafting Light + syntax token CSS)
-    const inkslate = themeEngine.getThemePreset('inkslate');
-    assert.equal(inkslate.adaptive, true);
-    for (const [label, seed] of [['light', inkslate.seeds.light], ['dark', inkslate.seeds.dark]]) {
-      const itok = themeEngine.generateThemeTokens(seed);
-      assert.ok(itok.contrastReport.foregroundOnS1 >= 7.0, `inkslate:${label} AAA`);
-      assert.ok(itok.contrastReport.primaryOnS1 >= 4.5, `inkslate:${label} accent AA`);
-      assert.ok(itok.contrastReport.mutedOnS1 >= 4.5 && itok.contrastReport.mutedOnS1 <= 7.8, `inkslate:${label} muted calibrated`);
-      const compiled = themeEngine.compileSeedToCss(seed, { themeId: 'inkslate' });
-      assert.ok(compiled.css.includes('.hljs-keyword'), `inkslate:${label} emits Ghostty/Neovim syntax tokens`);
+    // Dual-polarity Inkslate & Nocturne (Ghostty + Neovim dark glass + daylight polarities + curated syntax token CSS)
+    for (const id of ['inkslate', 'nocturne']) {
+      const p = themeEngine.getThemePreset(id);
+      assert.equal(p.adaptive, true, `${id} must be adaptive`);
+      for (const [label, seed] of [['light', p.seeds.light], ['dark', p.seeds.dark]]) {
+        const itok = themeEngine.generateThemeTokens(seed);
+        assert.ok(itok.contrastReport.foregroundOnS1 >= 7.0, `${id}:${label} AAA (${itok.contrastReport.foregroundOnS1})`);
+        assert.ok(itok.contrastReport.primaryOnS1 >= 4.5, `${id}:${label} accent AA (${itok.contrastReport.primaryOnS1})`);
+        assert.ok(itok.contrastReport.mutedOnS1 >= 4.5 && itok.contrastReport.mutedOnS1 <= 7.8, `${id}:${label} muted calibrated (${itok.contrastReport.mutedOnS1})`);
+        const compiled = themeEngine.compileSeedToCss(seed, { themeId: id });
+        assert.ok(compiled.css.includes('.hljs-keyword'), `${id}:${label} emits Ghostty/Neovim syntax tokens`);
+        if (id === 'nocturne') {
+          assert.ok(compiled.css.includes(label === 'dark' ? '#f284a2' : '#b52f58'), `nocturne:${label} emits coral-rose keyword token`);
+        }
+      }
     }
   });
 

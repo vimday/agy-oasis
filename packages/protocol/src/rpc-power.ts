@@ -303,7 +303,7 @@ export const PowerRpcSchemaMap = {
   },
   'git.switchBranch': {
     params: z.object({ workspacePath: z.string().min(1), branch: z.string().min(1) }),
-    result: OkResultSchema,
+    result: z.object({ ok: z.boolean(), error: z.string().optional() }),
   },
   'git.listWorktrees': {
     params: z.object({ workspacePath: z.string().min(1) }),

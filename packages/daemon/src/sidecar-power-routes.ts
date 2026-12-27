@@ -88,7 +88,7 @@ export async function handlePowerRoutes(
       return true;
     }
     const toggled = ctx.packs.togglePack(id, enabled);
-    ctx.rulesEngine.setPacks(ctx.packs.getValidPacks<RulesPack>('rules'));
+    ctx.rulesEngine.setPacks(ctx.packs.getValidPacks<RulesPack>('rules').filter((p) => ctx.packs.isPackEnabled(p.meta.id)));
     ctx.scheduleBroadcastDiff();
     ctx.broadcastStage();
     sendJson(res, 200, toggled);

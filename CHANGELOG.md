@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.22.0 (2026-12-28)
+
+## English
+
+### New Flagship Adaptive Theme `Nocturne` (Ghostty & Neovim Glass), +21 KB Bundle Headroom Reclamation & Holistic Final Engineering Hardening
+- **New 28th Flagship Adaptive Dual-Polarity Theme — `Nocturne` (`presets-meta.ts`, `config-values.ts`, `css-compiler.ts`, `piano-palettes-dark.ts`, `piano-palettes-light.ts`, `perimeter-ring.ts`, 13 i18n catalogs):**
+  - Crafted a 4th adaptive dual-polarity coding & research flagship inspired by the Ghostty + Neovim midnight-indigo glass aesthetic: deep velvet midnight-indigo surfaces (`H=276, C=0.0220, L=0.194`, `s0=#0C0E19` / `s1=#12141F`) with luminous royal-orchid focal accents (`#AC93EB`), curated Neovim syntax tokens (coral-rose keywords `#F284A2`, frost-cyan functions `#68D6EC`, seafoam-mint strings `#7CD8B2`, champagne-gold numbers `#E5BE7A`, periwinkle properties `#92B4F8`, indigo-slate italic comments `#7B88A8`), and a porcelain-lavender Daylight polarity (`H=278, C=0.0105, L=0.967`, `s0=#EAEBF4` / `s1=#F2F4FB`) with deep royal-iris accents (`#634BA0`), WCAG AAA body contrast (`14.71:1` Dark / `16.14:1` Light), bespoke dark/light 3D felt piano keybeds, harmonized perimeter ring, and full 13-locale names.
+- **Lossless Bundle Headroom Reclamation & Faster Cold Packing (`scripts/browser-catalogs.mjs`):**
+  - Losslessly packed `piano-repertoire-a.ts`, `piano-repertoire-b.ts`, and `LOCALE_PATTERNS` (preserving structured duration-replacement objects and switching `__u` to `$`-pattern-safe `split().join()` expansion) alongside expanded 2-char UTF-8 bigram dictionary packing (`oasis-pack-v3.json`) with mathematical bit-exact roundtrip verification and upper-bound frequency pruning, reclaiming **`> 21 KB`** in `stage-ui.js` (dropping from `1279.4 KB` down to `1258.9 / 1280 KB`) and `~8 KB` in `studio-ui.js` (`889.1 / 960 KB`).
+- **Holistic Engineering Hardening & Cross-Platform Gap Plugging:**
+  - **Disabled Rules Pack Filter Fix (`sidecar-power-routes.ts`, `rules-helper.ts`, `mcp-tools.ts`):** Filtered all 4 remaining rules-pack mutation paths through `packs.isPackEnabled(p.meta.id)` so toggling a rules pack off, saving Studio rules, or creating/updating packs via MCP never silently re-activates disabled rules packs.
+  - **Zero-Idle Hub CDP Payload Deduplication (`stage-sync.ts`):** Added per-target `lastStageExprByTm` caching (cleared on detach and re-injection) so 15s idle daemon ticks skip redundant `Runtime.evaluate` calls whenever the projected Stage payload is unchanged.
+  - **Cross-Platform Installer, Doctor & CI Reliability (`doctor.ts`, `install.sh`, `install.ps1`, `plugin-transaction.mjs`, `run-tests.mjs`):** Fixed Windows `PATH` hint & Named Pipe IPC reporting in `agy-oasis doctor` (and gated macOS-only `OasisAudioCompanion` probing to `darwin`), expanded Linux & Windows Antigravity `agy-node` discovery + PowerShell 5.1 stderr safety, enabled standalone `dist/plugin/scripts/install.*` self-install fallback, and raised macOS test-runner timeout to `240s` to eliminate `macos-15-intel` cold `swiftc` probe timeouts.
+  - **UI Perf, SVG & Native Swift Hygiene (`composer-workspace.tsx`, `ThemePreview.tsx`, `telemetry-settings-rpc.ts`, `OasisDesktopPetLayout.swift`, `OasisDesktopPet.swift`, `usage.ts`, `commands-theme.ts`, `commands-control.ts`, `zh-tw.ts`):** Eliminated global `keydown` forced layout reflows when intent prediction is idle, scoped adaptive swatch SVG `<clipPath>` IDs with `useId()`, propagated `git.switchBranch` error messages, detached macOS `NSWorkspace` / `NotificationCenter` observers cleanly on `pet off` (preserving wake/unmirror observers during display sleep or mirroring), removed duplicate `zh-tw.ts` entry, and aligned CLI help & `SKILL.md` / README docs to all 28 themes.
+
+## 简体中文
+
+### 新增 Ghostty / Neovim 琉璃双极旗舰主题「星夜琉璃 · Nocturne」、回收 21 KB 核心包余量与全仓最终工程加固
+- **新增第 28 套旗舰级明暗自适应主题「星夜琉璃 · Nocturne」（`presets-meta.ts`、`config-values.ts`、`css-compiler.ts`、`piano-palettes-{dark,light}.ts`、`perimeter-ring.ts` 与 13 国语言包）：**
+  - 灵感源自 Ghostty + Neovim 午夜靛蓝琉璃美学：深色模式采用深邃午夜靛黑高程基底（`H=276, C=0.0220, L=0.194`，`s0=#0C0E19` / `s1=#12141F`）搭配暮紫兰主强调色（`#AC93EB`）与专属精调代码语法色（珊瑚玫瑰关键字 `#F284A2`、冰青函数 `#68D6EC`、海雾薄荷字符串 `#7CD8B2`、香槟金数字 `#E5BE7A`、长春花蓝属性 `#92B4F8` 与蓝灰斜体注释 `#7B88A8`）；浅色模式采用瓷釉薰衣草宣纸基底（`H=278, C=0.0105, L=0.967`，`s0=#EAEBF4` / `s1=#F2F4FB`）配深鸢尾紫晶强调色（`#634BA0`），全极性正文满足 WCAG AAA（深色 `14.71:1` / 浅色 `16.14:1`）对比度，配套深浅双套 3D 钢琴键床、光环与 13 国语言译名。
+- **核心前端包无损瘦身与冷编译提速（`scripts/browser-catalogs.mjs`）：**
+  - 将 `piano-repertoire-a.ts`、`piano-repertoire-b.ts` 与 `LOCALE_PATTERNS`（完整保留结构化时长对象替换，并将 `__u` 升级为免疫 `$&` 特殊字符的 `split().join()` 展开）纳入构建期无损字典压缩，启用双字符 UTF-8 二元组打包与上界剪枝（全量数学无损回环校验），为 `stage-ui.js` 净回收 **`21+ KB`** 体积余量（由 `1279.4 KB` 降至 `1258.9 / 1280 KB`），`studio-ui.js` 同步瘦身至 `889.1 / 960 KB`。
+- **全仓最终工程审阅与查漏补缺加固：**
+  - **修复停用规则包被意外重激活（`sidecar-power-routes.ts`、`rules-helper.ts`、`mcp-tools.ts`）：** 为其余 4 处规则包变更路径补齐 `packs.isPackEnabled(...)` 过滤，关闭规则包、保存 Studio 规则或通过 MCP 创建/更新规则包不再错误激活已停用的规则包。
+  - **消除空闲 15 秒重复 CDP 注入（`stage-sync.ts`）：** 为每个 Hub 窗口维护按目标去重的 `lastStageExprByTm` 缓存（断连与重注入自动清理），空闲状态下负载未变化时彻底跳过多余 `Runtime.evaluate`。
+  - **跨平台安装、诊断与 macOS CI 防超时加固（`doctor.ts`、`install.sh`、`install.ps1`、`plugin-transaction.mjs`、`run-tests.mjs`）：** 修复 Windows 下 `agy-oasis doctor` 的 `PATH` 提示与 Named Pipe IPC 状态显示（并将 macOS 专属音频伴侣探针限定在 `darwin`），补全 Linux / Windows 的 `agy-node` 路径与 PowerShell 5.1 容错，支持从 `dist/plugin/scripts/` 直接独立安装，并将 macOS 测试运行器超时放宽至 `240s` 消除 Intel macOS CI 冷编译探针超时。
+  - **交互性能、SVG 唯一性与原生 Swift 观察器收口（`composer-workspace.tsx`、`ThemePreview.tsx`、`telemetry-settings-rpc.ts`、`OasisDesktopPetLayout.swift`、`OasisDesktopPet.swift`、`usage.ts`、`commands-theme.ts`、`commands-control.ts`、`zh-tw.ts`）：** 全局 `keydown` 提前短路杜绝无关按键触发布局回流，自适应主题卡片 `<clipPath>` 改用 `useId()` 防 ID 冲突，`git.switchBranch` 透传错误详情，`pet off` 时彻底卸载 9 组 `NSWorkspace`/`NotificationCenter` 观察器（保留息屏与镜像唤醒监听），清理 `zh-tw.ts` 重复词条并同步全部 28 套主题文档与 CLI 帮助。
+
 ## 2.21.2 (2026-12-28)
 
 ## English

@@ -303,6 +303,7 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.theme.atelier': 'อเทลิเยร์หินฟ้า',
   'oasis.theme.folio': 'โฟลิโอหมึกกระดาษ',
   'oasis.theme.inkslate': 'ศิลาหมึกคราม',
+  'oasis.theme.nocturne': 'รัตติกาลแก้ว',
   'oasis.theme.washi': 'กระดาษวาชิ',
   'oasis.theme.travertine': 'หินทราเวอร์ทีน',
   'oasis.theme.bordeaux': 'บอร์โดซ์',

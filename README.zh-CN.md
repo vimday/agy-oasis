@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.21.2 Joi 全息丝滑切出与 24s 自动回位 · 全形态持续步行 · 双侧栏零漂移稳态</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.22.0 新增「星夜琉璃 · Nocturne」Ghostty/Neovim 双极主题 · 24 KB 体积瘦身 · 全面工程加固</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -30,7 +30,7 @@
 
 ![Oasis 双极性 Braun / Teenage Engineering 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**27 套感知均匀 OKLCH 主题**（双极编程与科研旗舰 **静域青石 · Atelier**、**墨笺书房 · Folio** 与 **幽蓝墨境 · Inkslate** 领衔）、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**28 套感知均匀 OKLCH 主题**（双极编程与科研旗舰 **静域青石 · Atelier**、**墨笺书房 · Folio**、**幽蓝墨境 · Inkslate** 与 **星夜琉璃 · Nocturne** 领衔）、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |
@@ -101,8 +101,8 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
-### 27 套 OKLCH 感知主题、双极编程科研旗舰（`Atelier`、`Folio` & `Inkslate`）与 Ghostty / Neovim 真连笔引擎
-面向长时编程与学术科研打造的 **双极自适应旗舰三壁**——默认旗舰 **静域青石（`atelier`）**（画廊雪花石 `#F5F3F0` × 普鲁士靛蓝 `#415B99` / 建筑曜石黑灰 `#15171A` × 北欧雾蓝 `#8AA4DE`）、**墨笺书房（`folio`）**（典藏棉纸 `#F6F2EB` × 活字古铜 `#7E531F` / 零蓝光和墨炭 `#181613` × 缎面香槟古铜 `#C89B6A`）与全新 **幽蓝墨境（`inkslate`）**（深度复刻 Ghostty + Neovim 赛博墨蓝 `#0B1118 → #191E25` × `#00BAC8` 霓虹青及专属语法配色 / `#E8EDF1` 雾蓝宣纸 × `#006A74` 深青），在 `mode: 'auto'` 下随宿主极性无缝切换并贯通钢琴、光环、WebGL 光束与 Swarm 子窗口；搭配全链路 **Ghostty / Neovim 字体与编程连笔引擎**（零字距 `letter-spacing: 0` 根治 Chromium/HarfBuzz 连笔阻断，纯只读自动识别 `~/.config/ghostty/config` 与 Neovim 配置、Studio / `agy-oasis theme font import-ghostty` 一键导入、`FiraCode Nerd Font Mono + Maple Mono NF CN` 穿透代码块 / Monaco 编辑器 / 终端 / Studio 的真连笔与手写斜体注释、OpenType `calt`/`liga`/`zero`/`ss01` 芯片、Retina 光学加粗，并支持独立于配色将字体连笔应用到 Antigravity App）。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
+### 28 套 OKLCH 感知主题、双极编程科研旗舰（`Atelier`、`Folio`、`Inkslate` & `Nocturne`）与 Ghostty / Neovim 真连笔引擎
+面向长时编程与学术科研打造的 **双极自适应四旗舰**——默认旗舰 **静域青石（`atelier`）**（画廊雪花石 `#F5F3F0` × 普鲁士靛蓝 `#415B99` / 建筑曜石黑灰 `#15171A` × 北欧雾蓝 `#8AA4DE`）、**墨笺书房（`folio`）**（典藏棉纸 `#F6F2EB` × 活字古铜 `#7E531F` / 零蓝光和墨炭 `#181613` × 缎面香槟古铜 `#C89B6A`）、**幽蓝墨境（`inkslate`）**（Ghostty + Neovim 蓝灰墨石 `#0B1118 → #191E25` × `#00BAC8` 冰川青 / `#E8EDF1` 雾蓝宣纸 × `#006A74` 深青）与全新 **星夜琉璃（`nocturne`）**（致敬 Ghostty + Neovim 烟熏午夜蓝琉璃基底 × 暮紫兰 `#C29DF7`、珊瑚玫瑰关键字 `#F284A2`、冰青函数 `#68D6EC` 与薄荷绿字面量 `#7CD8B2` 语法和声 / 日间冷雾淡紫宣纸 × 深鸢尾紫晶 `#663EB8`），在 `mode: 'auto'` 下随宿主极性无缝切换并贯通钢琴、光环、WebGL 光束与 Swarm 子窗口；搭配全链路 **Ghostty / Neovim 字体与编程连笔引擎**（零字距 `letter-spacing: 0` 根治 Chromium/HarfBuzz 连笔阻断，纯只读自动识别 `~/.config/ghostty/config` 与 Neovim 配置、Studio / `agy-oasis theme font import-ghostty` 一键导入、`FiraCode Nerd Font Mono + Maple Mono NF CN` 穿透代码块 / Monaco 编辑器 / 终端 / Studio 的真连笔与手写斜体注释、OpenType `calt`/`liga`/`zero`/`ss01` 芯片、Retina 光学加粗，并支持独立于配色将字体连笔应用到 Antigravity App）。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
 ![Oasis 外观工坊实景：建筑层级 OKLCH 色卡、曜碳朱砂预览、WCAG AAA 对比度标识与 OKLCH 滑块](./docs/assets/oasis-appearance.png)
 
@@ -136,7 +136,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ## 审美设计理念
 
 1. **由外而内贴合 Antigravity 原生美学**：吸收 Braun / Teenage Engineering 工业仪器审美——Zen / Studio / Stage 三张双极性矢量仪器卡（浅色哑光陶瓷、深色阳极氧化石墨）、克制的单色侧栏状态图标、全浮层统一 Shadow DOM 材质与 5 标签自适应窄侧栏；默认严格跟随宿主语言与深浅色（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`），不擅自篡改宿主配色、不突兀出声。
-2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），全部 26 套预设经数学断言保障正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度（深色墨阶经 APCA 零光晕校准），开启宿主换色时同步覆盖主窗口与 Swarm 窗口并在关闭时彻底清理。
+2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），全部 28 套预设经数学断言保障正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度（深色墨阶经 APCA 零光晕校准），开启宿主换色时同步覆盖主窗口与 Swarm 窗口并在关闭时彻底清理。
 3. **无边框悬浮舞台**：所有输入框上方视觉动效采用柔边遮罩直接融入界面，摒弃厚重外框与冗余装饰渐变。
 4. **单一职责与零重复入口**：高频操作收口于 `Alt+Shift+O` 快捷面板与 `Alt+Shift+K` 命令面板，精细设置各归其位，拒绝同类开关满屏重复堆砌。
 
@@ -169,7 +169,7 @@ Antigravity App / agy CLI
 
 ## 离线试用
 
-无需安装插件，即可在浏览器中直接体验完整工作区、26 套主题、实时行情与快捷面板（需 Node.js ≥ 22.14.0）：
+无需安装插件，即可在浏览器中直接体验完整工作区、28 套主题、实时行情与快捷面板（需 Node.js ≥ 22.14.0）：
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -226,11 +226,11 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `Alt+Shift+E`（`⌥⇧E`） | 润色当前输入框提示词 |
 | `/`（在 Oasis 页面内） | 全站即时搜索设置、会话、模型与主题 |
 
-- **自适应双极编程与科研旗舰**：`atelier`（默认 · 静域青石，雪花石/曜石黑灰 × 靛蓝/雾蓝）· `folio`（墨笺书房，典藏棉纸/和墨炭 × 缎面香槟古铜）——`mode: 'auto'` 下自动匹配精调浅色与深色母版
-- **浅色与双极主题（11 套）**：`atelier` · `folio` · `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
+- **自适应双极编程与科研旗舰（4 套）**：`atelier`（默认 · 静域青石，雪花石/曜石黑灰 × 靛蓝/雾蓝）· `folio`（墨笺书房，典藏棉纸/和墨炭 × 缎面香槟古铜）· `inkslate`（幽蓝墨境，Ghostty/Neovim 蓝灰墨石 × 冰川青）· `nocturne`（星夜琉璃，Ghostty/Neovim 烟熏午夜蓝琉璃 × 暮紫兰与珊瑚玫瑰）——`mode: 'auto'` 下自动匹配精调浅色与深色母版
+- **浅色与双极主题（13 套）**：`atelier` · `folio` · `inkslate` · `nocturne` · `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
 - **深色主题（15 套）**：`moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-运行 `agy-oasis theme cli-sync` 可将全部 26 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
+运行 `agy-oasis theme cli-sync` 可将全部 28 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
 
 ---
 

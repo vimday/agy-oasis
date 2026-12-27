@@ -17,7 +17,11 @@ const state = resolve(customHome || join(home, '.gemini/oasis'));
 const bin = resolve(env.AGY_OASIS_BIN_DIR || join(home, '.local/bin'));
 const wrapper = join(bin, win ? 'agy-oasis.cmd' : 'agy-oasis');
 const cli = join(plugin, 'dist/agy-oasis.mjs');
-const source = resolve(import.meta.dirname, '../dist/plugin');
+const distCandidate = resolve(import.meta.dirname, '../dist/plugin');
+const standaloneCandidate = resolve(import.meta.dirname, '..');
+const source = !fs.existsSync(join(distCandidate, 'plugin.json')) && fs.existsSync(join(standaloneCandidate, 'plugin.json'))
+  ? standaloneCandidate
+  : distCandidate;
 const readJson = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
 const log = (s) => console.log('[agy-oasis] ' + s);
 

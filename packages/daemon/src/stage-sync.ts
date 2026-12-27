@@ -28,10 +28,17 @@ const activeCustomCssCache = new Map<string, { stamp: string; css: string }>();
 const lastSwarmThemeByTm = new WeakMap<TargetManager, string>();
 const baseDirByTm = new WeakMap<TargetManager, string>();
 const sentVectorPoseByTm = new WeakMap<TargetManager, Map<string, string>>();
+const lastStageExprByTm = new WeakMap<TargetManager, Map<string, string>>();
 
 function getSentPoseMap(tm: TargetManager): Map<string, string> {
   let map = sentVectorPoseByTm.get(tm);
   if (!map) { map = new Map(); sentVectorPoseByTm.set(tm, map); }
+  return map;
+}
+
+function getLastExprMap(tm: TargetManager): Map<string, string> {
+  let map = lastStageExprByTm.get(tm);
+  if (!map) { map = new Map(); lastStageExprByTm.set(tm, map); }
   return map;
 }
 
@@ -251,6 +258,7 @@ async function dispatchStageSyncOnce(
     byCascade.set(cid, list);
   }
   const sentPoseMap = getSentPoseMap(targetManager);
+  const lastExprMap = getLastExprMap(targetManager);
   const vecChar = cfg.sensory.activeEntityPackId?.startsWith('vector:') ? cfg.sensory.activeEntityPackId.slice(7) : '';
   const validVecChar = vecChar && isDesktopPetCharacterId(vecChar) ? vecChar : '';
   if (!validVecChar) sentPoseMap.clear();
@@ -262,9 +270,21 @@ async function dispatchStageSyncOnce(
     const groupNeedsPoses = Boolean(vectorPoses && ids.some((id) => sentPoseMap.get(id) !== validVecChar));
     if (groupNeedsPoses && vectorPoses) payload.desktopPetPoses = vectorPoses;
     const expr = buildStageSyncExpression(payload);
-    if (!hubActiveCascades.size && !groupNeedsPoses) return targetManager.broadcastEvaluate(expr, 'hub');
-    await Promise.allSettled(ids.map((id) => targetManager.evaluateTarget(id, expr)));
-    if (groupNeedsPoses && validVecChar) for (const id of ids) sentPoseMap.set(id, validVecChar);
+    const staleIds = groupNeedsPoses ? ids : ids.filter((id) => lastExprMap.get(id) !== expr);
+    if (!staleIds.length) return;
+    if (!hubActiveCascades.size && !groupNeedsPoses && staleIds.length === hubIds.length) {
+      await targetManager.broadcastEvaluate(expr, 'hub');
+      for (const id of staleIds) lastExprMap.set(id, expr);
+      return;
+    }
+    const results = await Promise.allSettled(staleIds.map((id) => targetManager.evaluateTarget(id, expr)));
+    for (let i = 0; i < staleIds.length; i++) {
+      const id = staleIds[i]!;
+      if (results[i]?.status === 'fulfilled') {
+        lastExprMap.set(id, expr);
+        if (groupNeedsPoses && validVecChar) sentPoseMap.set(id, validVecChar);
+      }
+    }
   }));
 }
 
@@ -284,6 +304,7 @@ export function createCdpTargetManager(opts: {
       const cfg = opts.settings.getConfig();
       const desktopPetPoses = loadActiveVectorPoses(cfg, opts.baseDir, opts.paths);
       const sentMap = getSentPoseMap(tm);
+      lastStageExprByTm.get(tm)?.delete(target.id);
       if (desktopPetPoses) sentMap.set(target.id, Object.keys(desktopPetPoses)[0]!);
       else sentMap.delete(target.id);
       return buildStageInjectionSource(readMtimeCachedFile(stageCandidates).content, {
@@ -303,6 +324,7 @@ export function createCdpTargetManager(opts: {
     onTargetAttached: (entry) => { if (entry.kind === 'hub') opts.onHubAttached?.(); },
     onTargetDetached: (id) => {
       sentVectorPoseByTm.get(tm)?.delete(id);
+      lastStageExprByTm.get(tm)?.delete(id);
       opts.onTargetDetached?.(id);
     },
   });

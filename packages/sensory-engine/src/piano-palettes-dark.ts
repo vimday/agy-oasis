@@ -1,6 +1,6 @@
 import type { PianoPalette } from './types.js';
 
-/** Dark theme architectural frosted keybed palettes (16 curated dark themes). */
+/** Dark theme architectural frosted keybed palettes (19 curated dark/adaptive themes). */
 export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
   atelier: {
     chassis: 'rgba(17,18,22,0.92)', cheekTop: 'rgba(25,27,34,0.96)', cheekBot: 'rgba(12,13,17,0.97)',
@@ -37,6 +37,18 @@ export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Objec
     blackPressTop: '#155E75', blackPressMid: '#0E7490', blackPressBot: '#0D3B4C', blackPressCrown: '#22D3EE',
     hammerShank: 'rgba(148,168,194,0.74)', hammerRim: 'rgba(11,15,22,0.82)', hammerFelt: '#E8F2FA', hammerCore: '#22D3EE',
     noteInk: '34,211,238',
+  },
+  nocturne: {
+    chassis: 'rgba(15,18,32,0.94)', cheekTop: 'rgba(24,29,48,0.97)', cheekBot: 'rgba(10,12,23,0.98)',
+    rail: 'rgba(194,157,247,0.24)', pinDot: 'rgba(242,132,162,0.82)',
+    felt: 'rgba(194,157,247,0.34)', stringLine: '146,180,248',
+    restTop: '#D6DAEB', restMid: '#E2E6F5', restBot: '#ECEFFB', restLip: '#8F96B5',
+    pressTop: '#9A8CC8', pressMid: '#ADA0DA', pressBot: '#C0B4E8', pressLip: '#7365A2',
+    sideShadow: '7,9,20',
+    blackRestTop: '#181C30', blackRestMid: '#232944', blackRestBot: '#101322', blackCrown: '#343D63',
+    blackPressTop: '#563D8A', blackPressMid: '#6D4FAD', blackPressBot: '#342457', blackPressCrown: '#C29DF7',
+    hammerShank: 'rgba(164,174,212,0.74)', hammerRim: 'rgba(14,16,30,0.82)', hammerFelt: '#EEF0FA', hammerCore: '#C29DF7',
+    noteInk: '194,157,247',
   },
   moss: {
     chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',

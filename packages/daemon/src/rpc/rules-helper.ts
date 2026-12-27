@@ -89,6 +89,6 @@ export function saveStudioRules(
     rules: [...retained, ...edits.filter((edit) => !previous.has(edit.id))],
   });
   packs.savePack(pack);
-  rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules'));
+  rulesEngine.setPacks(packs.getValidPacks<RulesPack>('rules').filter((p) => packs.isPackEnabled(p.meta.id)));
   return { ok: true, count: edits.length };
 }
