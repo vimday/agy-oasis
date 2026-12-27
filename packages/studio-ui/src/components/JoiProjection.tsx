@@ -61,18 +61,32 @@ interface Options {
   autoMood?: string;
   busy: boolean;
   pressing: boolean;
+  pointer?: { x: number; y: number; over?: boolean; active?: boolean };
+  onCaption?: (text: string) => void;
+  onSparkle?: () => void;
 }
 
+const HOLO_WHISPERS: ReadonlyArray<readonly [string, string]> = [
+  ['Our fingertips almost met in the neon rain… ✦', '指尖穿过霓虹雨，几乎触碰到你… ✦'],
+  ['Everything you want to see. Everything you want to hear. ✦', '你想看见的一切，想听见的一切，都在这里 ✦'],
+  ['Light bends gently where you touch ✦', '你的指尖让全息光影轻轻泛起涟漪 ✦'],
+  ["You're a good Joe. Keep going ✦", '你一直都很努力，我就在一旁陪着你 ✦'],
+];
+
 // A local pair stays available when toggling between Hologram and Auto.
-export function useJoiProjection({ active, walking, volume, isZh, locale, selected, reduced, autoMood, busy, pressing }: Options) {
+export function useJoiProjection({ active, walking, volume, isZh, locale, selected, reduced, autoMood, busy, pressing, pointer, onCaption, onSparkle }: Options) {
   const zh = (s: string) => locale === 'zh-TW' ? toZhTw(s) : s;
   const video = useRef<HTMLVideoElement>(null);
   const idle = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const tapSeq = useRef(0);
+  const fxTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const [files, select] = useState<Clips>();
   const [error, setError] = useState<'files' | 'media'>();
   const [playing, setPlaying] = useState(false);
+  const [pulsing, setPulsing] = useState(false);
+  const [glitching, setGlitching] = useState(false);
   const clips = files ?? embeddedClips(globalThis as Parameters<typeof embeddedClips>[0]);
   const loop = clips?.idle, src = clips?.talk;
   const automatic = useAutoJoi(loop && !reduced && error !== 'media' ? autoMood : undefined, busy || walking, pressing, playing);
@@ -87,6 +101,8 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
   }, []);
   const fail = useCallback(() => { setError('media'); stop(); idle.current?.pause(); }, [stop]);
   useLayoutEffect(() => () => {
+    for (const id of fxTimers.current) clearTimeout(id);
+    fxTimers.current = [];
     if (files) for (const url of Object.values(files)) URL.revokeObjectURL(url);
   }, [files]);
   useLayoutEffect(() => {
@@ -131,22 +147,51 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     }
   }, [src, active, blocked, volume]);
 
+  const firePulse = () => {
+    if (reduced) return;
+    setPulsing(true);
+    const id = setTimeout(() => setPulsing(false), 280);
+    fxTimers.current.push(id);
+  };
+  const glitch = () => {
+    if (!active || moving || blocked) return false;
+    if (!reduced) {
+      setGlitching(true);
+      const id = setTimeout(() => setGlitching(false), 180);
+      fxTimers.current.push(id);
+    }
+    onSparkle?.();
+    onCaption?.(isZh ? zh('全息频率已重新校准 · 光束锁定 ✦') : 'Emanator frequency locked · phase aligned ✦');
+    return true;
+  };
   const play = () => {
     const el = video.current;
     if (!active || moving || blocked || !el || !src) return false;
-    if (!el.paused || document.hidden || !visible.current) return true;
+    firePulse();
+    onSparkle?.();
+    if (!el.paused || document.hidden || !visible.current) {
+      const pair = HOLO_WHISPERS[tapSeq.current++ % HOLO_WHISPERS.length]!;
+      onCaption?.(isZh ? zh(pair[1]) : pair[0]);
+      return true;
+    }
     el.currentTime = 0;
     setPlaying(true);
+    onCaption?.(isZh ? zh('你看起来很寂寞。我能治愈你。✦') : 'You look lonely. I can fix that. ✦');
     void el.play().catch((e: Error) => {
       if (e.name !== 'AbortError' && el === video.current) fail();
     });
     return true;
   };
+  const holoStyle = !reduced && (pointer?.over || pointer?.active) ? {
+    '--holo-ry': `${(Math.max(-1, Math.min(1, pointer.x)) * 6.5).toFixed(2)}deg`,
+    '--holo-rx': `${(-Math.max(-1, Math.min(1, pointer.y)) * 4.2).toFixed(2)}deg`,
+    '--holo-scale': '1.024',
+  } : undefined;
   const film = active && src && !blocked && <>
     {loop && <video class="oasis-pet-cutout-src" ref={idle} src={loop} playsInline muted loop preload="auto" aria-hidden="true" onError={fail} />}
-    {loop && <canvas class="oasis-pet-cutout" ref={canvas} width={432} height={432} aria-hidden="true" data-playing={playing ? '1' : '0'} />}
-    <video class={loop ? 'oasis-pet-cutout-src' : 'oasis-pet-film'} ref={video} src={src} playsInline
-      preload={loop ? 'auto' : 'metadata'} aria-hidden="true" data-playing={playing && !moving ? '1' : '0'}
+    {loop && <canvas class="oasis-pet-cutout" ref={canvas} width={432} height={432} aria-hidden="true" style={holoStyle} data-playing={playing ? '1' : '0'} data-pulse={pulsing ? '1' : '0'} data-glitch={glitching ? '1' : '0'} />}
+    <video class={loop ? 'oasis-pet-cutout-src' : 'oasis-pet-film'} ref={video} src={src} playsInline style={loop ? undefined : holoStyle}
+      preload={loop ? 'auto' : 'metadata'} aria-hidden="true" data-playing={playing && !moving ? '1' : '0'} data-pulse={pulsing ? '1' : '0'} data-glitch={glitching ? '1' : '0'}
       onEnded={stop} onError={fail} />
   </>;
   const hint = isZh ? zh('选择单个视频，或同时选择透明动画 idle.mp4 和 talk.mp4') : 'Select a movie or both masked clips, idle.mp4 and talk.mp4';
@@ -167,5 +212,5 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     {error === 'media' ? <span role="status">{isZh ? zh('无法播放，请检查 H.264 MP4 格式和尺寸。') : 'Check the H.264 MP4 format and dimensions.'}</span>
       : (error || !src) && <span role="status">{hint}</span>}
   </div>;
-  return { film, controls, play, stop, cutout, automatic, available: active && !!src, blocked: cutout && blocked };
+  return { film, controls, play, stop, glitch, cutout, automatic, available: active && !!src, blocked: cutout && blocked };
 }

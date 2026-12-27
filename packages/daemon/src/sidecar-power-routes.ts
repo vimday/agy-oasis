@@ -200,7 +200,7 @@ export async function handlePowerRoutes(
       email: typeof body.email === 'string' ? body.email : undefined,
     });
     if (captured.ok && captured.account) {
-      ctx.settings.updateConfig({ accounts: { activeAccountId: captured.account.id } });
+      if (scope === 'local') ctx.settings.updateConfig({ accounts: { activeAccountId: captured.account.id } });
       ctx.scheduleBroadcastDiff();
     }
     sendJson(res, captured.ok ? 200 : 400, captured);

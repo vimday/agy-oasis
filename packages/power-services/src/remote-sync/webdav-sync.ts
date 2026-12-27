@@ -170,7 +170,7 @@ export class WebdavSyncService {
     }
   }
 
-  private resolveRemoteUrls(cfg: WebdavRemoteConfig, fingerprint: string): { dirUrl: string; snapshotUrl: string } {
+  private resolveDirUrl(cfg: WebdavRemoteConfig): string {
     let parsed: URL;
     try { parsed = new URL(cfg.baseUrl); } catch {
       throw createCodedError('WEBDAV_INVALID_URL', 'WebDAV base URL is invalid');
@@ -184,12 +184,36 @@ export class WebdavSyncService {
     if (segments.some((s) => s === '.' || s === '..' || /[\x00-\x1f\x7f\\]/.test(s))) {
       throw createCodedError('WEBDAV_INVALID_DIR', 'WebDAV remoteDir contains invalid path segments');
     }
+    const encodedDir = segments.map(encodeURIComponent).join('/');
+    return encodedDir ? `${base}/${encodedDir}` : base;
+  }
+
+  private resolveRemoteUrls(cfg: WebdavRemoteConfig, fingerprint: string): { dirUrl: string; snapshotUrl: string; latestUrl: string } {
     if (!/^[0-9a-f]{16,64}$/i.test(fingerprint)) {
       throw createCodedError('WEBDAV_INVALID_FINGERPRINT', 'WebDAV snapshot fingerprint must be hexadecimal');
     }
-    const encodedDir = segments.map(encodeURIComponent).join('/');
-    const dirUrl = encodedDir ? `${base}/${encodedDir}` : base;
-    return { dirUrl, snapshotUrl: `${dirUrl}/snapshot-${fingerprint.slice(0, 16).toLowerCase()}.json.gz` };
+    const dirUrl = this.resolveDirUrl(cfg);
+    return {
+      dirUrl,
+      snapshotUrl: `${dirUrl}/snapshot-${fingerprint.slice(0, 16).toLowerCase()}.json.gz`,
+      latestUrl: `${dirUrl}/latest.json`,
+    };
+  }
+
+  async discoverLatestFingerprint(cfg: WebdavRemoteConfig): Promise<string | null> {
+    const latestUrl = `${this.resolveDirUrl(cfg)}/latest.json`;
+    const auth = await this.authHeader(cfg.username);
+    const res = await this.fetchFn(latestUrl, { method: 'GET', headers: { Authorization: auth } }).catch(() => null);
+    if (!res || !res.ok) return null;
+    try {
+      const data = JSON.parse(Buffer.from(await res.arrayBuffer()).toString('utf8')) as { fingerprint?: unknown };
+      if (typeof data?.fingerprint === 'string' && /^[0-9a-f]{16,64}$/i.test(data.fingerprint)) {
+        return data.fingerprint.toLowerCase();
+      }
+    } catch {
+      // ignore malformed remote latest.json
+    }
+    return null;
   }
 
   async uploadSnapshot(
@@ -197,7 +221,7 @@ export class WebdavSyncService {
     content: WebdavSnapshotContent,
   ): Promise<{ fingerprint: string; deduplicated: boolean; url: string }> {
     const { bytes, fingerprint } = encodeWebdavSnapshot(content);
-    const { dirUrl, snapshotUrl: url } = this.resolveRemoteUrls(cfg, fingerprint);
+    const { dirUrl, snapshotUrl: url, latestUrl } = this.resolveRemoteUrls(cfg, fingerprint);
     const auth = await this.authHeader(cfg.username);
     const doPut = () => this.fetchFn(url, {
       method: 'PUT',
@@ -209,13 +233,18 @@ export class WebdavSyncService {
       await this.fetchFn(`${dirUrl}/`, { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {});
       res = await doPut();
     }
-    if (res.status === 412) {
-      return { fingerprint, deduplicated: true, url };
-    }
-    if (!res.ok) {
+    const deduplicated = res.status === 412;
+    if (!deduplicated && !res.ok) {
       throw createCodedError('WEBDAV_UPLOAD_FAILED', `WebDAV PUT failed with HTTP ${res.status}`, { status: res.status });
     }
-    return { fingerprint, deduplicated: false, url };
+    // Publish cross-machine latest pointer so other devices can discover & preview restore automatically.
+    const latestPayload = Buffer.from(JSON.stringify({ version: 1, fingerprint, updatedAtMs: Date.now() }), 'utf8');
+    await this.fetchFn(latestUrl, {
+      method: 'PUT',
+      headers: { Authorization: auth, 'Content-Type': 'application/json' },
+      body: latestPayload,
+    }).catch(() => {});
+    return { fingerprint, deduplicated, url };
   }
 
   async previewRestore(

@@ -627,15 +627,18 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             burstMoodOverride = "happy"
             burstUntil = max(burstUntil, now + durSec)
             choreographer.triggerReaction(.celebrate, now: now, duration: min(2.8, durSec))
+            if localClip.hasMovingPortrait { localClip.pulsePortraitTap(u: 0.76, v: 0.60, fingertip: true) }
         case "error":
             comboActive = false
             burstMoodOverride = "error"
             burstUntil = max(burstUntil, now + durSec)
             choreographer.triggerReaction(.startle, now: now, duration: 1.8)
+            if localClip.hasMovingPortrait { localClip.triggerPortraitGlitch(up: false, strength: 1.15) }
         case "waiting":
             comboActive = false
             burstMoodOverride = "waiting"
             burstUntil = max(burstUntil, now + durSec)
+            if localClip.hasMovingPortrait { localClip.pulsePortraitTap(u: 0.74, v: 0.58, fingertip: false) }
         case "tool":
             physicsState.triggerBongoImpulse(now: now)
             if state.mood == "idle" || state.mood == "sleep" {

@@ -216,12 +216,28 @@ extension OasisDesktopPetPanel {
         let now = CFAbsoluteTimeGetCurrent()
         let res = physicsState.recordHover(nx: nx, ny: ny, now: now, nyRange: PetAnatomicalZones.rubNyRange(for: state.character))
         if res.emitParticle {
-            fxState.spawnRubParticle(character: state.character, now: now)
+            if isJoiPortrait {
+                let ox = max(12.0, min(52.0, 32.0 + nx * 16.0))
+                let oy = max(10.0, min(50.0, 26.0 - ny * 12.0))
+                fxState.spawnImpactBurst(character: "joi", originX: ox, originY: oy, count: 1, prism: true, now: now)
+            } else {
+                fxState.spawnRubParticle(character: state.character, now: now)
+            }
             reconcileTimers()
         }
         if res.affectionBurst {
             quipCounter += 1
             PetHaptics.perform(.generic)
+            if localClip.hasMovingPortrait {
+                localClip.pulsePortraitTap(u: 0.45, v: 0.36, fingertip: false)
+                fxState.spawnImpactBurst(character: "joi", originX: 28.0, originY: 20.0, count: 5, prism: true, now: now)
+                let rubLine = hologramCaption(zone: "hair", firstPlay: false, counter: quipCounter)
+                showInteractiveQuip(rubLine, duration: 2.6, mood: nil)
+                if !isPlayingJoiClip { emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true, "zone": "head"]) }
+                renderCurrentFrame()
+                reconcileTimers()
+                return
+            }
             headPatSquintUntil = max(headPatSquintUntil, now + 2.3)
             choreographer.triggerReaction(.headPat, now: now, duration: 2.35)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 18.0, count: 4, prism: state.character == "joi", now: now)
@@ -319,11 +335,24 @@ extension OasisDesktopPetPanel {
         let dur = durationSec ?? 2.6
         switch actionId {
         case "toss_treat":
+            if localClip.hasMovingPortrait {
+                localClip.pulsePortraitTap(u: 0.78, v: 0.60, fingertip: true)
+                fxState.spawnImpactBurst(character: "joi", originX: 50.0, originY: 38.0, count: 5, prism: true, now: now)
+                showInteractiveQuip(customQuip ?? hologramCaption(zone: "fingertip", firstPlay: false, counter: quipCounter), duration: dur, mood: nil)
+                renderCurrentFrame(); reconcileTimers(); return
+            }
             physicsState.triggerTossTreat(now: now)
             if let q = customQuip, !q.isEmpty { showInteractiveQuip(q, duration: dur, mood: "happy") }
             renderCurrentFrame()
             reconcileTimers()
         case "spin_flourish":
+            if localClip.hasMovingPortrait {
+                localClip.triggerPortraitFlourish()
+                fxState.spawnImpactBurst(character: "joi", originX: 36.0, originY: 28.0, count: 6, prism: true, now: now)
+                showInteractiveQuip(customQuip ?? hologramCaption(zone: "flourish", firstPlay: false, counter: quipCounter), duration: durationSec ?? 2.4, mood: nil)
+                if !isPlayingJoiClip { emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true]) }
+                renderCurrentFrame(); reconcileTimers(); return
+            }
             if state.character == "tars" {
                 tarsWindmillStartedAt = now
                 tarsSaluteStartedAt = 0
@@ -345,6 +374,13 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "dance":
+            if localClip.hasMovingPortrait {
+                localClip.triggerPortraitFlourish()
+                fxState.spawnImpactBurst(character: "joi", originX: 34.0, originY: 24.0, count: 7, prism: true, now: now)
+                showInteractiveQuip(customQuip ?? hologramCaption(zone: "flourish", firstPlay: false, counter: quipCounter), duration: durationSec ?? 2.8, mood: nil)
+                if !isPlayingJoiClip { emitPetAction(["action": "poke", "combo": true, "streak": 4, "chimeOnly": true, "motif": "dance"]) }
+                renderCurrentFrame(); reconcileTimers(); return
+            }
             if state.character == "tars" { tarsWindmillStartedAt = now }
             physicsState.triggerDance(now: now)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 6, prism: true, now: now)
@@ -382,6 +418,18 @@ extension OasisDesktopPetPanel {
                 reconcileTimers()
             }
         case "signature_trick":
+            if localClip.hasMovingPortrait {
+                localClip.triggerPortraitFlourish()
+                fxState.spawnImpactBurst(character: "joi", originX: 46.0, originY: 32.0, count: 7, prism: true, now: now)
+                PetHaptics.perform(.levelChange)
+                let wasSpeaking = isPlayingJoiClip
+                _ = playJoiProjection()
+                showInteractiveQuip(customQuip ?? hologramCaption(zone: "fingertip", firstPlay: !wasSpeaking, counter: quipCounter), duration: wasSpeaking ? 2.8 : 5.6, mood: nil)
+                if !wasSpeaking && state.clipVolume == 0 {
+                    emitPetAction(["action": "poke", "combo": true, "streak": 6, "chimeOnly": true, "motif": "trick"])
+                }
+                renderCurrentFrame(); reconcileTimers(); return
+            }
             let launch = trickState.startSignatureTrick(character: state.character, now: now, zh: state.isChinese)
             if launch.triggerSpin { physicsState.triggerSpin(now: now) }
             if launch.triggerTreat { physicsState.triggerTossTreat(now: now) }
@@ -627,6 +675,79 @@ extension OasisDesktopPetPanel {
         }
     }
 
+    func hologramCaption(zone: String, firstPlay: Bool, counter: Int) -> String {
+        if firstPlay {
+            return clipText("You look lonely. I can fix that. ✦", "你看起来很寂寞。我能治愈你。✦", "你看起來很寂寞。我能治癒你。✦")
+        }
+        let pool: [(String, String, String)]
+        switch zone {
+        case "fingertip":
+            pool = [
+                ("Our fingertips almost met in the neon rain… ✦", "指尖穿过霓虹雨，几乎触碰到你… ✦", "指尖穿過霓虹雨，幾乎觸碰到你… ✦"),
+                ("Everything you want to see. Everything you want to hear. ✦", "你想看见的一切，想听见的一切，都在这里 ✦", "你想看見的一切，想聽見的一切，都在這裡 ✦"),
+                ("Close enough to feel the static between us ✦", "近得仿佛能感受到指尖的微光电流 ✦", "近得彷彿能感受到指尖的微光電流 ✦"),
+            ]
+        case "hair":
+            pool = [
+                ("Neon rain drifting right through my hair… ✦", "霓虹雨光正轻轻穿过蓝发… ✦", "霓虹雨光正輕輕穿過藍髮… ✦"),
+                ("Light bends gently where you touch ✦", "你的指尖让全息光影轻轻泛起涟漪 ✦", "你的指尖讓全息光影輕輕泛起漣漪 ✦"),
+            ]
+        case "cuddle":
+            pool = [
+                ("Stay right here… the rain can wait ✦", "就靠在我身边一会儿吧…外面的雨可以等等 ✦", "就靠在我身邊一會兒吧…外面的雨可以等等 ✦"),
+                ("Even light feels warm when you hold still ✦", "只要你靠近，连全息微光也会变得温暖 ✦", "只要你靠近，連全息微光也會變得溫暖 ✦"),
+            ]
+        case "glitch":
+            pool = [
+                ("Emanator frequency locked · phase aligned ✦", "全息频率已重新校准 · 光束锁定 ✦", "全息頻率已重新校準 · 光束鎖定 ✦"),
+                ("Recalibrating neon refraction · crystal clear ✦", "霓虹折射校准完成 · 投影清晰如初 ✦", "霓虹折射校準完成 · 投影清晰如初 ✦"),
+            ]
+        case "flourish":
+            pool = [
+                ("Neon rain falling softly around your desk ✦", "霓虹细雨正轻轻落在你的桌畔 ✦", "霓虹細雨正輕輕落在你的桌畔 ✦"),
+                ("A good Joe deserves a little neon magic ✦", "辛苦写代码的你，值得一点赛博微光 ✦", "辛苦寫程式的你，值得一點賽博微光 ✦"),
+            ]
+        default:
+            pool = [
+                ("You're a good Joe. Keep going ✦", "你一直都很努力，我就在一旁陪着你 ✦", "你一直都很努力，我就在一旁陪著你 ✦"),
+                ("Still right here beside your code ✦", "不管夜多深，我都在屏幕旁看着你 ✦", "不管夜多深，我都在螢幕旁看著你 ✦"),
+            ]
+        }
+        let item = pool[abs(counter) % pool.count]
+        return clipText(item.0, item.1, item.2)
+    }
+
+    @discardableResult
+    func handleHologramPortraitTap(u: Double, v: Double) -> Bool {
+        guard state.effectiveVisible, localClip.hasMovingPortrait else { return false }
+        let wasSpeaking = isPlayingJoiClip
+        guard playJoiProjection() else { return false }
+        let now = CFAbsoluteTimeGetCurrent()
+        isAutoSleeping = false
+        idleAwakeSince = now
+        cancelSleepWorkItem()
+        cancelLongPressWorkItem()
+        let isFingertip = u >= 0.56 && v >= 0.40
+        let zone = isFingertip ? "fingertip" : (v <= 0.46 && u < 0.60 ? "hair" : "face")
+        quipCounter += 1
+        PetHaptics.perform(isFingertip ? .levelChange : .alignment)
+        localClip.pulsePortraitTap(u: u, v: v, fingertip: isFingertip)
+        let ox = max(8.0, min(58.0, u * 64.0))
+        let oy = max(8.0, min(58.0, v * 64.0))
+        fxState.spawnImpactBurst(character: "joi", originX: ox, originY: oy, count: isFingertip ? 6 : 4, prism: true, now: now)
+        if state.showSpeechBubble {
+            let line = hologramCaption(zone: zone, firstPlay: !wasSpeaking, counter: quipCounter)
+            speakQuip(line, durationSec: wasSpeaking ? 2.6 : 5.6, now: now)
+        }
+        // Keep real movie dialogue completely unmasked by piano chimes; award silent bond XP when muted.
+        if state.clipVolume == 0 {
+            emitPetAction(["action": "poke", "combo": isFingertip, "streak": isFingertip ? 3 : 2, "chimeOnly": true, "zone": zone == "hair" ? "head" : "body"])
+        }
+        renderCurrentFrame()
+        reconcileTimers()
+        return true
+    }
+
     func handleAnatomicalMouseDown(u: Double, v: Double) {
         guard state.effectiveVisible else { return }
         cancelLongPressWorkItem()
@@ -637,7 +758,34 @@ extension OasisDesktopPetPanel {
         isAutoSleeping = false
         idleAwakeSince = CFAbsoluteTimeGetCurrent()
         cancelSleepWorkItem()
-        if localClip.hasMovingPortrait { return }
+        if localClip.hasMovingPortrait {
+            localClip.setPortraitPress(true)
+            PetHaptics.perform(.alignment)
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.state.effectiveVisible, !self.isDraggingPanel, self.localClip.hasMovingPortrait else { return }
+                self.longPressWorkItem = nil
+                self.longPressActive = true
+                let now = CFAbsoluteTimeGetCurrent()
+                self.isAutoSleeping = false; self.idleAwakeSince = now; self.cancelSleepWorkItem()
+                self.cancelSingleClickWorkItem(); self.cancelDoubleClickWorkItem()
+                self.localClip.setPortraitPress(false)
+                self.localClip.setPortraitCuddle(true)
+                PetHaptics.perform(.generic)
+                self.quipCounter += 1
+                let ox = max(10.0, min(56.0, u * 64.0))
+                let oy = max(10.0, min(56.0, v * 64.0))
+                self.fxState.spawnImpactBurst(character: "joi", originX: ox, originY: oy, count: 5, prism: true, now: now)
+                self.showInteractiveQuip(self.hologramCaption(zone: "cuddle", firstPlay: false, counter: self.quipCounter), duration: 3.0, mood: nil)
+                if !self.isPlayingJoiClip {
+                    self.emitPetAction(["action": "poke", "combo": false, "streak": 3, "chimeOnly": true, "zone": "squeeze", "motif": "squeeze"])
+                }
+                self.renderCurrentFrame()
+                self.reconcileTimers()
+            }
+            longPressWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(380), execute: work)
+            return
+        }
         if !touch.isHighFive(idleAwakeSince) { physicsState.triggerPressImpulse() }
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !touch.isHighFive(idleAwakeSince) {
             respondToContact(u: u, v: v)
@@ -700,6 +848,8 @@ extension OasisDesktopPetPanel {
 
     func cancelLongPressWorkItem() {
         touch.release()
+        localClip.setPortraitPress(false)
+        localClip.setPortraitCuddle(false)
         longPressWorkItem?.cancel()
         longPressWorkItem = nil
         if longPressActive {
@@ -710,10 +860,17 @@ extension OasisDesktopPetPanel {
 
     func consumeLongPressRelease() -> Bool {
         touch.release()
+        localClip.setPortraitPress(false)
         longPressWorkItem?.cancel()
         longPressWorkItem = nil
         guard longPressActive else { return false }
         longPressActive = false
+        if localClip.hasMovingPortrait {
+            localClip.setPortraitCuddle(false)
+            renderCurrentFrame()
+            reconcileTimers()
+            return true
+        }
         let now = CFAbsoluteTimeGetCurrent()
         physicsState.setLongSqueeze(false)
         choreographer.triggerReaction(.longSqueeze, now: now, duration: 1.50)
@@ -886,6 +1043,21 @@ extension OasisDesktopPetPanel {
         lastScrollAt = now
         isAutoSleeping = false; idleAwakeSince = now; cancelSleepWorkItem()
         let up = deltaY > 0
+        if localClip.hasMovingPortrait {
+            PetHaptics.perform(.alignment)
+            localClip.triggerPortraitGlitch(up: up)
+            fxState.spawnImpactBurst(character: "joi", originX: 34.0, originY: up ? 18.0 : 40.0, count: 4, prism: true, now: now)
+            quipCounter += 1
+            if state.showSpeechBubble {
+                speakQuip(hologramCaption(zone: "glitch", firstPlay: false, counter: quipCounter), durationSec: 2.4, now: now)
+            }
+            if !isPlayingJoiClip {
+                emitPetAction(["action": "poke", "combo": false, "streak": 1, "chimeOnly": true, "motif": up ? "scrollUp" : "scrollDown"])
+            }
+            renderCurrentFrame()
+            reconcileTimers()
+            return
+        }
         var humorOut: Int? = nil
         if state.character == "tars" {
             let prevPct = trickState.tarsHumorPct

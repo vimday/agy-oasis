@@ -90,6 +90,7 @@ export interface TranslateThinkingInput {
   text: string;
   targetLang: string;
   engine?: 'free' | 'ai';
+  transport?: 'google-gtx' | 'edge' | 'auto';
   provider?: LlmProviderConfig;
 }
 
@@ -231,7 +232,7 @@ export function createAiAssistService(options: {
 }): AiAssistService {
   const thinkingTask = new CachedAiTask<TranslateThinkingInput, string>({
     cache: options.translationCache ?? new LruCacheStore<string>(1000),
-    keyFn: (i) => sha256Hex(`think|${i.targetLang}|${i.engine ?? 'free'}|${i.provider?.model ?? ''}|${i.text}`),
+    keyFn: (i) => sha256Hex(`think|${i.targetLang}|${i.engine ?? 'free'}|${i.transport ?? 'auto'}|${i.provider?.model ?? ''}|${i.text}`),
     runFn: async (input, signal) => {
       const { masked, placeholders } = maskTechnicalMarkdown(input.text);
       const lang = resolveTargetLanguage(input.targetLang);
@@ -247,7 +248,7 @@ export function createAiAssistService(options: {
         });
         return restoreTechnicalMarkdown(res.text.trim(), placeholders);
       }
-      const free = await translateViaFreeEngine(masked, lang.lang, { fetchFn: options.fetchFn, signal });
+      const free = await translateViaFreeEngine(masked, lang.lang, { transport: input.transport, fetchFn: options.fetchFn, signal });
       return restoreTechnicalMarkdown(free.text, placeholders);
     },
   });

@@ -283,8 +283,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
         const target = e.target as HTMLElement | null;
         const link = target?.closest('a[href], [data-file-path]') as HTMLElement | null;
         if (!link || isOasisInternalNode(link)) return;
-        const filePath = link.getAttribute('data-file-path') || link.getAttribute('href') || '';
-        if (!OFFICE_FILE_RE.test(filePath)) return;
+        const filePath = (link.getAttribute('data-file-path') || link.getAttribute('href') || '').trim();
+        if (!filePath || /^(?:https?|mailto|javascript|data|tel):/i.test(filePath) || !OFFICE_FILE_RE.test(filePath)) return;
         e.preventDefault(); e.stopPropagation();
         void lastCtx.openOfficePreview(filePath);
       };
@@ -325,7 +325,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     shouldEnable,
     mount: syncAll,
     update: syncAll,
-    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); },
+    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); autoAllow?.scan(); },
     dispose() {
       stopSidebarObserver();
       rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();

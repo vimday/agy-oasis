@@ -135,6 +135,15 @@ enum PetLocalClipProbe {
         let before = talk.player!.currentTime().seconds
         click(point)
         precondition(controller.isPlayingJoiClip && talk.player!.currentTime().seconds >= before - 0.03)
+        // Verify 2.5D cursor parallax, Emanator phase glitch, and cuddle warmth reset cleanly without breaking frame or mask invariants.
+        controller.localClip.updatePortraitParallax(nx: 0.65, ny: -0.35, weight: 0.9, directHover: true)
+        controller.localClip.triggerPortraitGlitch(up: true)
+        controller.localClip.setPortraitCuddle(true)
+        controller.localClip.setPortraitCuddle(false)
+        controller.localClip.updatePortraitParallax(nx: 0, ny: 0, weight: 0, directHover: false)
+        precondition(idle.mask == nil && talk.mask == nil && idle.superlayer?.mask == nil)
+        precondition(CATransform3DEqualToTransform(idle.superlayer!.transform, CATransform3DIdentity))
+        precondition(idle.superlayer?.frame == rect.insetBy(dx: rect.width / 64, dy: rect.height / 64))
         waitFor { !controller.isPlayingJoiClip && idle.opacity == 1 && idle.player?.rate == 1 }
         // Tap in the middle of the return fade. Replay must not become
         // stuck at the end of the old player item or drop the first word.

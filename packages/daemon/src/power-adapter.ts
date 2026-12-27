@@ -104,6 +104,7 @@ export function createExternalAgentAdapter(
         prompt: String(args.prompt ?? ''),
         cwd: typeof args.cwd === 'string' && args.cwd ? args.cwd : process.cwd(),
         ownerConversationId: typeof args.conversationId === 'string' ? args.conversationId : undefined,
+        maxConcurrentWorkers: cfg.externalAgents.maxConcurrentWorkers,
       });
       return { ok: true, workerId: rec.workerId, status: rec.status, backend: rec.backendId, worker: rec };
     },

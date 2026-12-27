@@ -114,6 +114,13 @@ export class BoundedLineReader {
       if (line) this.onLine(line);
     }
   }
+
+  flush(): void {
+    const remaining = this.buf.trim();
+    this.buf = '';
+    this.droppingOversized = false;
+    if (remaining) this.onLine(remaining);
+  }
 }
 
 export function terminateChildProcess(

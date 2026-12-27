@@ -180,17 +180,27 @@ export class WakeupCoordinator {
       error: outcome.error ? redactSensitiveText(outcome.error).slice(0, 400) : undefined,
       updatedAtMs: ts,
     };
+    this.store.upsertWorker(updated);
+    const ownerId = sanitizeWakeConversationId(updated.ownerConversationId);
+    if (!ownerId) {
+      return {
+        record: updated,
+        wakeResult: { ok: false, code: 'no-owner', error: 'Worker has no owner conversationId' },
+      };
+    }
     const title = `${updated.role} (${updated.backendId}) ${updated.status}`;
     const body = updated.summary || updated.error || `Worker ${updated.workerId} finished with status ${updated.status}.`;
     const wakeResult = await sendAgentApiWakeup({
-      conversationId: updated.ownerConversationId,
+      conversationId: ownerId,
       title,
       content: `[worker:${updated.workerId} status=${updated.status}]\n${body}`,
       env: this.env,
       execFn: this.execFn,
     });
-    if (wakeResult.ok) updated.wokeOwnerAtMs = this.now();
-    this.store.upsertWorker(updated);
+    if (wakeResult.ok) {
+      updated.wokeOwnerAtMs = this.now();
+      this.store.upsertWorker(updated);
+    }
     return { record: updated, wakeResult };
   }
 
@@ -202,11 +212,15 @@ export class WakeupCoordinator {
       const reaped: ExternalWorkerRecord[] = [];
       for (const worker of running) {
         if (worker.pid !== undefined && !this.checkPidAlive(worker.pid)) {
-          const { record } = await this.completeWorker(worker.workerId, {
-            status: 'stale',
-            error: `Worker PID ${worker.pid} exited unexpectedly before reporting completion`,
-          });
-          reaped.push(record);
+          try {
+            const { record } = await this.completeWorker(worker.workerId, {
+              status: 'stale',
+              error: `Worker PID ${worker.pid} exited unexpectedly before reporting completion`,
+            });
+            reaped.push(record);
+          } catch {
+            // Keep reaping subsequent dead workers even if one row fails unexpectedly
+          }
         }
       }
       return reaped;

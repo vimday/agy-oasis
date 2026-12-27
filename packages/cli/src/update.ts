@@ -9,11 +9,13 @@ import {
 import { OasisDb, SettingsStore } from '@agy-oasis/store';
 import {
   applyPluginUpdate,
+  createOfflineProxyUpdateFetch,
   OasisUpdateService,
   readLiveServerInfo,
   type ApplyUpdateResult,
   type UpdateCheckSnapshot,
 } from '@agy-oasis/daemon';
+import { notifySettingsChange } from './cli-context.js';
 import type { CliIo } from './commands.js';
 
 function readChannelArg(args: string[]): { channel?: UpdateChannel; error?: string } {
@@ -125,10 +127,13 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
     const channel: UpdateChannel = explicitChannel ?? cfg.updates.channel;
     if (explicitChannel && explicitChannel !== cfg.updates.channel) {
       settings.updateConfig({ updates: { channel: explicitChannel } });
+      await notifySettingsChange(io, '/api/settings', { updateChannel: explicitChannel });
     }
 
     const live = readLiveServerInfo(env);
-    const updateService = new OasisUpdateService({ db, env });
+    const offlineProxy = live ? null : await createOfflineProxyUpdateFetch({ db, paths, settings, env });
+    try {
+    const updateService = new OasisUpdateService({ db, env, ...(offlineProxy ? { fetchFn: offlineProxy.fetchFn } : {}) });
     const remoteCheck = await trySidecarCheck(live, channel);
     const effectiveLang = cfg.locale.locale === 'auto' ? (env.LC_ALL || env.LANG || 'en') : cfg.locale.locale;
     const checked = remoteCheck ?? (await updateService.check({ force: true, channel, language: effectiveLang }));
@@ -197,6 +202,9 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
       io.stderr(`Update failed: ${applied.error ?? 'unknown error'}\n`);
     }
     return applied.ok ? 0 : 1;
+    } finally {
+      await offlineProxy?.close();
+    }
   } finally {
     db.close();
   }

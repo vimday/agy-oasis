@@ -42,7 +42,7 @@ export function createStudioI18n(locale: LocaleId = 'en'): StudioI18n {
       const k = key as OasisMessageKey;
       const raw = Object.hasOwn(table, k) ? table[k] : Object.hasOwn(EN_OASIS, k) ? EN_OASIS[k] : key;
       if (!params) return raw;
-      return raw.replace(/\{([a-zA-Z0-9_]+)\}/g, (m, name: string) =>
+      return raw.replace(/\{([a-zA-Z0-9_.-]+)\}/g, (m, name: string) =>
         Object.hasOwn(params, name) ? String(params[name]) : m,
       );
     },

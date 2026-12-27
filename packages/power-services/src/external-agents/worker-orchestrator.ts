@@ -32,6 +32,7 @@ export interface RunExternalWorkerOptions {
   ephemeral?: boolean;
   timeoutMs?: number;
   idleTimeoutMs?: number;
+  maxConcurrentWorkers?: number;
   onProgress?: (event: WorkerProgressEvent) => void;
 }
 
@@ -165,6 +166,10 @@ export class ExternalWorkerOrchestrator {
 
   runWorker(options: RunExternalWorkerOptions): ExternalWorkerRecord {
     if (!options.prompt.trim()) throw createCodedError('PROMPT_REQUIRED', 'Worker prompt is required');
+    const maxConcurrent = options.maxConcurrentWorkers;
+    if (typeof maxConcurrent === 'number' && maxConcurrent > 0 && this.inflight.size >= maxConcurrent) {
+      throw createCodedError('MAX_CONCURRENT_WORKERS', `Concurrent external worker limit (${maxConcurrent}) reached`);
+    }
     const { backend, modelFromTarget } = this.resolveBackend(options.target || options.backend);
     if (!backend) throw createCodedError('NO_BACKEND', 'No matching external worker backend is registered');
 

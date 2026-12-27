@@ -1,17 +1,6 @@
-import { detectHostProcessInfo, hostAutoRelaunchEnabled, readLiveServerInfo } from '@agy-oasis/daemon';
-import { scheduleRelaunch } from '@agy-oasis/host-bridge';
+import { executeOfflineHostRelaunch, hostAutoRelaunchEnabled, readLiveServerInfo } from '@agy-oasis/daemon';
 import type { OasisPathEnv } from '@agy-oasis/protocol';
 import { notifySettingsChange, openSettingsContext, type CliIo } from './cli-context.js';
-
-function buildLocalProxyUrl(proxy: { mode: string; host: string; port: number; username?: string }, password = ''): string | undefined {
-  if (proxy.mode !== 'http' && proxy.mode !== 'https' && proxy.mode !== 'socks5' && proxy.mode !== 'socks5h') return undefined;
-  const rawHost = proxy.host.trim();
-  if (!rawHost || proxy.port <= 0) return undefined;
-  const host = rawHost.includes(':') && !rawHost.startsWith('[') ? `[${rawHost}]` : rawHost;
-  const user = proxy.username?.trim() ?? '';
-  const auth = user ? `${encodeURIComponent(user)}${password ? `:${encodeURIComponent(password)}` : ''}@` : '';
-  return `${proxy.mode}://${auth}${host}:${proxy.port}`;
-}
 
 export async function cmdRelaunch(args: string[], flags: Set<string>, io: CliIo): Promise<number> {
   const env = (io.env ?? process.env) as OasisPathEnv & NodeJS.ProcessEnv;
@@ -72,26 +61,12 @@ export async function cmdRelaunch(args: string[], flags: Set<string>, io: CliIo)
   }
 
   const { paths, db, settings } = openSettingsContext(env);
-  let cfg;
+  let res;
   try {
-    cfg = settings.getConfig();
+    ({ result: res } = await executeOfflineHostRelaunch({ db, paths, settings, dryRun, env }));
   } finally {
     db.close();
   }
-  const proxyUrl = buildLocalProxyUrl(cfg.proxy);
-  const hostInfo = detectHostProcessInfo();
-  const res = scheduleRelaunch({
-    dataDir: paths.pluginDataDir,
-    appPath: hostInfo.appPath,
-    proxyUrl,
-    proxyBypassList: cfg.proxy.bypassList,
-    disableHttp2: cfg.proxy.disableHttp2,
-    restartExisting: true,
-    clearProxyEnv: !proxyUrl,
-    bypassBreaker: true,
-    dryRun,
-    env,
-  });
 
   if (flags.has('--json')) {
     io.stdout(JSON.stringify({ ok: res.scheduled, via: 'local', ...res }, null, 2) + '\n');

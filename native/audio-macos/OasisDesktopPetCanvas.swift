@@ -496,15 +496,14 @@ final class PetCanvasView: NSView {
             return
         }
         // A wake touch has no pressed body part. Dragging the panel still works.
-        guard pressedPart != nil else { return }
+        guard let part = pressedPart else { return }
         if !didDrag && controller?.consumeLongPressRelease() == true {
             return
         }
-        if let controller, controller.localClip.hasMovingPortrait, controller.playJoiProjection() {
-            // A tap speaks immediately. A second tap is absorbed by the
-            // current phrase instead of scheduling a costume change.
-            controller.cancelLongPressWorkItem()
-            controller.reconcileTimers()
+        if let controller, controller.localClip.hasMovingPortrait,
+           controller.handleHologramPortraitTap(u: part.u, v: part.v) {
+            // A tap speaks immediately with zone-aware fingertip/hair resonance.
+            // A second tap triggers prism pulse without interrupting the active phrase.
             return
         }
         if event.clickCount >= 3 {
@@ -521,9 +520,7 @@ final class PetCanvasView: NSView {
         } else if event.clickCount == 1 {
             if controller?.tryCatchRockyBumpNow() == true { return }
             // The paw, ear or nose may have moved away from the pointer since the press.
-            if let part = pressedPart {
-                controller?.scheduleSingleClick(u: part.u, v: part.v, paw: part.paw)
-            }
+            controller?.scheduleSingleClick(u: part.u, v: part.v, paw: part.paw)
         }
     }
 
@@ -620,7 +617,7 @@ final class PetCanvasView: NSView {
                         ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
                         ctx.saveGState()
                         ctx.scaleBy(x: scale, y: scale)
-                        PetVectorRenderer.drawMetalBackFX(in: ctx, rect: metrics.characterRect, snap: snap, isDark: isDark)
+                        PetVectorRenderer.drawMetalBackFX(in: ctx, rect: spriteRect, snap: snap, isDark: isDark)
                         ctx.restoreGState()
                         CATransaction.begin()
                         CATransaction.setDisableActions(true)
@@ -650,7 +647,7 @@ final class PetCanvasView: NSView {
                         ctx.clear(CGRect(x: 0, y: 0, width: CGFloat(pxW), height: CGFloat(pxH)))
                         ctx.saveGState()
                         ctx.scaleBy(x: scale, y: scale)
-                        PetVectorRenderer.drawMetalFrontFX(in: ctx, rect: metrics.characterRect, snap: snap, isDark: isDark)
+                        PetVectorRenderer.drawMetalFrontFX(in: ctx, rect: spriteRect, snap: snap, isDark: isDark)
                         ctx.restoreGState()
                         CATransaction.begin()
                         CATransaction.setDisableActions(true)

@@ -211,6 +211,8 @@ export function doesEnvMatchProxySpec(
     if (!norm) continue;
     try {
       const u = new URL(norm);
+      const wantProto = `${proxy.mode.toLowerCase()}:`;
+      if (u.protocol.toLowerCase() !== wantProto) continue;
       const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
       const defPort = u.protocol === 'https:' ? 443 : u.protocol.startsWith('socks5') ? 1080 : 80;
       const p = u.port ? Number(u.port) : defPort;

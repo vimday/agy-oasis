@@ -46,7 +46,7 @@ function readPendingSwitchAccountId(repo: object): string | null {
 
 export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType<typeof setInterval> {
   let lastMirrored = deps.audioBridge.isScreenMirrored();
-  let lastAutoSwitchAtMs = 0;
+  let lastAutoSwitchAtMs: number | undefined;
   let lastUsageSyncAtMs = 0;
   let quotaInFlight = false;
   let marketInFlight = false;

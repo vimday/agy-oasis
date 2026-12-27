@@ -115,7 +115,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   useEffect(() => { setWalkingLoop(false); }, [rawChar, resting, pet.style]);
   const runNavPlay = (kind: 'stroll' | 'chase') => {
     clearPokeTimers();
-    if (kind === 'stroll' && !customEntry) { const next = !walkingLoop; setWalkingLoop(next); if (next) setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
+    if (kind === 'stroll' && !customEntry) { if (preview.reduced) { setWalkingLoop(false); return; } const next = !walkingLoop; setWalkingLoop(next); if (next) setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
     else { livingFx.triggerStroll(); setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
     if (canChime) playPreviewChime(character, kind === 'chase', (snapshot.sensory?.volume ?? 0.45) * (kind === 'chase' ? 0.85 : 0.78));
     sendNativePetPlay(api, nativeLive, kind);
@@ -165,6 +165,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     selected: joi && (selectedStyle === 'hologram' || selectedStyle === 'auto') && selectedStyle, pressing: microPlay.awaitingHold(),
     autoMood: joi && selectedStyle === 'auto' && snapshot.scene !== 'zen' && !resting && !activeSpriteSheet && charPoses?.hologram ? previewMood : undefined,
     busy: activeStyle !== 'auto' || hopping || pokeFlash || livingFx.rubbing || livingFx.strolling || tricks.activeTrick !== 'none',
+    pointer: livingFx.pointer, onCaption: setQuipText, onSparkle: () => livingFx.spawnBurst(5, 'joi', true),
   });
   const activePoseKey = projection.automatic ? 'hologram' : basePose;
   const stageEnabled = enabledWalk && !projection.cutout;
@@ -278,7 +279,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
             onPointerMove={(e) => { if (resting || walk.dragging) return; livingFx.onPointerMove(e, microPlay.awaitingHold()); microPlay.onPointerMoveHold(e); }}
             onPointerUp={microPlay.onPointerUp} onPointerCancel={() => { livingFx.onPointerLeave(); microPlay.onPointerCancel(); }}
             onPointerLeave={() => { livingFx.onPointerLeave(); microPlay.onPointerCancel(); }}
-            onWheel={resting ? undefined : microPlay.onWheel} onClick={handlePoke} onDblClick={resting || projection.available ? undefined : tricks.triggerSignatureTrick}>
+            onWheel={resting ? undefined : (e) => { if (projection.available && projection.glitch()) { e.preventDefault(); return; } microPlay.onWheel(e); }} onClick={handlePoke} onDblClick={resting || projection.available ? undefined : tricks.triggerSignatureTrick}>
             {hopping && <span key={tapCount} class="oasis-pet-emote" aria-hidden="true">{getVectorCompanionEmote(character)}</span>}
             {projection.film}
             {greet.take && <PetActionClip greeting sequence={greet.take} done={greet.stop} size={walk.size} />}
@@ -325,7 +326,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
       <PetRosterStrip selectedCharacter={rawChar} activeStagePack={activeStagePack} isDark={isDark} isZh={isZh} locale={locale}
         petArt={petArt} customPets={snapshot.desktopPetCustom} customResolvedArt={customResolvedArt} subFor={subFor}
         onSelect={(nextChar) => { setTapCount(0); setPokeFlash(false); void onPetChange({ character: nextChar }); }}
-        onDeleteCustom={typeof api.deleteCustomPet === 'function' ? (slug) => { void api.deleteCustomPet!(slug).catch(() => {}); } : undefined}
+        onDeleteCustom={typeof api.deleteCustomPet === 'function' ? (slug) => { void api.deleteCustomPet!(slug).then((r) => { if (r && typeof r === 'object' && 'ok' in r && !r.ok) setQuipText((r as { error?: string }).error || (isZh ? zh('删除自定义伴侣失败') : 'Failed to remove companion')); }).catch(() => setQuipText(isZh ? zh('删除自定义伴侣失败') : 'Failed to remove companion')); } : undefined}
         t={t} />
 
       <PetCustomAtlasPanel isZh={isZh} locale={locale} onImported={(charId) => { void onPetChange({ character: charId }); }} />

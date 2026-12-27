@@ -202,20 +202,29 @@ export function buildSnapshotProxy(
 }
 
 export function buildSnapshotWorkers(allWorkers: readonly StoredExternalWorker[]): StudioSnapshot['externalWorkers'] {
-  return allWorkers.slice(0, 12).map((w) => ({
-    id: w.workerId,
-    target: w.label || w.backend,
-    kind: w.backend === 'codex' || w.backend === 'claude' || w.backend === 'companion' ? w.backend : 'api',
-    available: true,
-    activeCount: w.status === 'running' ? 1 : 0,
-    status: w.status,
-    summary: typeof w.result === 'string'
+  return allWorkers.slice(0, 12).map((w) => {
+    const meta = w.meta && typeof w.meta === 'object' ? (w.meta as { summary?: unknown; error?: unknown }) : undefined;
+    const summary = typeof w.result === 'string'
       ? w.result
-      : w.result && typeof w.result === 'object' && 'summary' in w.result
-        ? String((w.result as { summary?: unknown }).summary ?? '')
-        : undefined,
-    error: w.result && typeof w.result === 'object' && 'error' in w.result && (w.result as { error?: unknown }).error
+      : w.result && typeof w.result === 'object' && 'summary' in w.result && (w.result as { summary?: unknown }).summary
+        ? String((w.result as { summary?: unknown }).summary)
+        : typeof meta?.summary === 'string' && meta.summary
+          ? meta.summary
+          : undefined;
+    const error = w.result && typeof w.result === 'object' && 'error' in w.result && (w.result as { error?: unknown }).error
       ? String((w.result as { error?: unknown }).error)
-      : undefined,
-  }));
+      : typeof meta?.error === 'string' && meta.error
+        ? meta.error
+        : undefined;
+    return {
+      id: w.workerId,
+      target: w.label || w.backend,
+      kind: w.backend === 'codex' || w.backend === 'claude' || w.backend === 'companion' ? w.backend : 'api',
+      available: true,
+      activeCount: w.status === 'running' ? 1 : 0,
+      status: w.status,
+      summary,
+      error,
+    };
+  });
 }

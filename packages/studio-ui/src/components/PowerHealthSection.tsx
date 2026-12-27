@@ -42,6 +42,7 @@ export function PowerHealthSection({ snapshot, onLocalPatch, onStatus, t }: Powe
     phase === 'verifying' ? u.verifying :
     phase === 'installing' ? u.installing :
     phase === 'restarting' ? u.restarting :
+    installing ? u.downloading :
     phase === 'completed' ? u.updated : u.installNow;
 
   const handleCheckUpdates = async (nextChannel?: 'stable' | 'beta') => {

@@ -82,18 +82,20 @@ export function usePetMicroPlay(opts: {
     setWarmSquint(false); setMicroReaction('none'); setDizzyActive(false);
   }, [character, specimenRef, displayMood === 'sleep']);
 
-  // Natural non-periodic blinking (3.2-6.4s interval, 130ms blink, 15% double-blink; zero work when hidden/sleep)
+  // Natural non-periodic blinking (3.2-6.4s interval, 130ms blink, 15% double-blink; zero timer wakeups when hidden/sleep)
   useEffect(() => {
     clearTimer(blinkTimerRef); clearTimer(blinkHoldRef); setBlinkNow(false);
     if (custom || hasSpriteSheet || !hasBlinkArt || displayMood === 'sleep' || reducedMotion()) return;
     let cancelled = false;
     const arm = () => {
       if (cancelled) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      clearTimer(blinkTimerRef);
       const wait = 3200 + Math.floor(Math.random() * 3200);
       blinkTimerRef.current = setTimeout(() => {
         blinkTimerRef.current = null;
         if (cancelled) return;
-        if (typeof document !== 'undefined' && document.hidden) { arm(); return; }
+        if (typeof document !== 'undefined' && document.hidden) return;
         setBlinkNow(true);
         const dbl = Math.random() < 0.15;
         blinkHoldRef.current = setTimeout(() => {
@@ -111,8 +113,18 @@ export function usePetMicroPlay(opts: {
       }, wait);
       (blinkTimerRef.current as unknown as { unref?: () => void }).unref?.();
     };
+    const onVis = () => {
+      if (cancelled) return;
+      if (document.hidden) { clearTimer(blinkTimerRef); clearTimer(blinkHoldRef); setBlinkNow(false); }
+      else if (!blinkTimerRef.current && !blinkHoldRef.current) arm();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
     arm();
-    return () => { cancelled = true; clearTimer(blinkTimerRef); clearTimer(blinkHoldRef); };
+    return () => {
+      cancelled = true;
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+      clearTimer(blinkTimerRef); clearTimer(blinkHoldRef);
+    };
   }, [character, custom, displayMood, hasBlinkArt, hasSpriteSheet]);
 
   const triggerWarmSquint = useCallback((ms = 1400) => {

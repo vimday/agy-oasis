@@ -102,12 +102,12 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     controls.current = {
       go: x => { walkTo(walk, x, media?.matches); sync(); },
       startLoop: () => {
-        if (media?.matches) { reportLoop(); return; }
+        if (media?.matches) { onLoopChangeRef.current?.(false); return; }
         if (!walk.continuous) startContinuousWalk(walk);
         sync();
       },
       toggleLoop: () => {
-        if (media?.matches) { reportLoop(); return; }
+        if (media?.matches) { onLoopChangeRef.current?.(false); return; }
         if (walk.continuous) stopContinuousWalk(walk);
         else startContinuousWalk(walk);
         sync();

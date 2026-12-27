@@ -348,11 +348,13 @@ enum PetFXRenderer {
         guard hp > 0.001 && hp < 0.999 else { return }
         ctx.saveGState()
         if snap.state.character == "joi" {
-            // Warm cinematic film bokeh glow behind Joi (zero sci-fi rings or laser line)
-            let a = CGFloat(sin(hp * .pi) * (isDark ? 0.26 : 0.16))
-            let warm = rgba(251, 207, 152, a)
-            if let g = CGGradient(colorsSpace: petRgbSpace, colors: [warm, withAlpha(warm, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+            let a = CGFloat(sin(hp * .pi) * (isDark ? 0.28 : 0.18))
+            let glow = snap.poseKey == "hologram" ? rgba(232, 92, 214, a) : rgba(251, 207, 152, a)
+            if let g = CGGradient(colorsSpace: petRgbSpace, colors: [glow, withAlpha(glow, 0.0)] as CFArray, locations: [0.0, 1.0]) {
                 ctx.drawRadialGradient(g, startCenter: CGPoint(x: 32, y: 26), startRadius: 2, endCenter: CGPoint(x: 32, y: 26), endRadius: CGFloat(18.0 + hp * 10.0), options: [])
+            }
+            if snap.poseKey == "hologram", let g2 = CGGradient(colorsSpace: petRgbSpace, colors: [rgba(72, 198, 255, a * 0.72), rgba(72, 198, 255, 0.0)] as CFArray, locations: [0.0, 1.0]) {
+                ctx.drawRadialGradient(g2, startCenter: CGPoint(x: 42, y: 34), startRadius: 2, endCenter: CGPoint(x: 42, y: 34), endRadius: CGFloat(14.0 + hp * 8.0), options: [])
             }
         } else {
             let radius = CGFloat(14.0 + hp * 16.0)

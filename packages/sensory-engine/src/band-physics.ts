@@ -8,7 +8,7 @@ import type { VisualizerPulseEvent } from './types.js';
 import { formatMidiNoteLabel, inferLanternTag, pushCap } from './melodyhop-palette.js';
 import {
   BAND_CAST, BAND_MAX_MEMBERS, BAND_MIN_MEMBERS, bandSlotX, bandTempoMul,
-  createBandRain, isBandZhLocale, pickBandBanter, pickBandQuip,
+  createBandRain, isBandZhLocale, isBandZhTwLocale, pickBandBanter, pickBandQuip,
   type BandBubble, type BandGlyph, type BandInteraction, type BandMember, type BandNoteFx,
   type BandPacket, type BandPointerResult, type BandState, type BandWaveFx, type MatrixDrop,
 } from './band-quips.js';
@@ -32,12 +32,12 @@ export class BandPhysics implements BandState {
   phase = 0; energy = 0; encoreFlash = 0; soloIdx = 0; beats = 0; lastNoteLabel = ''; aiWorking = false; aiTag = '';
   readonly notes: BandNoteFx[] = [];
   readonly waves: BandWaveFx[] = [];
-  private seq = 0; private quipSeq = 0; private banterGate = 0; private bubbleCooldownMs = 0; private zh = false;
+  private seq = 0; private quipSeq = 0; private banterGate = 0; private bubbleCooldownMs = 0; private zh = false; private zhTw = false;
   private aiMood = 'idle'; private aiJamMs = 0; private tagMs = 0; private interactCooldownMs = 0; private smoothTps = 0;
 
   setLocale(locale?: string): void {
-    const nextZh = isBandZhLocale(locale);
-    if (nextZh !== this.zh) { this.zh = nextZh; this.bubbles.length = 0; this.bubbleCooldownMs = 0; }
+    const nextZh = isBandZhLocale(locale), nextTw = isBandZhTwLocale(locale);
+    if (nextZh !== this.zh || nextTw !== this.zhTw) { this.zh = nextZh; this.zhTw = nextTw; this.bubbles.length = 0; this.bubbleCooldownMs = 0; }
   }
 
   /** Scales crew size (4..10) for concurrent windows/agents and tracks live token speed (`tps`). */
@@ -240,7 +240,7 @@ export class BandPhysics implements BandState {
 
   private sayBanter(aIdx: number, bIdx: number, gold = false, force = false): void {
     if (!force && (this.bubbleCooldownMs > 0 || (++this.banterGate % 4 !== 0))) return;
-    const [call, reply] = pickBandBanter(this.quipSeq++, this.zh);
+    const [call, reply] = pickBandBanter(this.quipSeq++, this.zh, this.zhTw);
     this.bubbles.length = 0;
     this.bubbles.push({ memberIdx: aIdx, text: call, delayMs: 0, ageMs: 0, maxMs: 1850, gold }, { memberIdx: bIdx, text: reply, delayMs: 260, ageMs: 0, maxMs: 1850, gold: false });
     this.bubbleCooldownMs = 7600;
@@ -249,7 +249,7 @@ export class BandPhysics implements BandState {
   private saySolo(idx: number, gold: boolean, force = false): void {
     if (!force && (this.bubbleCooldownMs > 0 || (++this.banterGate % 4 !== 0))) return;
     this.bubbles.length = 0;
-    this.bubbles.push({ memberIdx: idx, text: pickBandQuip(this.quipSeq++, this.zh), delayMs: 0, ageMs: 0, maxMs: 1700, gold });
+    this.bubbles.push({ memberIdx: idx, text: pickBandQuip(this.quipSeq++, this.zh, this.zhTw), delayMs: 0, ageMs: 0, maxMs: 1700, gold });
     this.bubbleCooldownMs = 7600;
   }
 

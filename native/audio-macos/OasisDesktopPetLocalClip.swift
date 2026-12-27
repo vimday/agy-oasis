@@ -127,7 +127,19 @@ final class PetLocalClip {
         }
     }
 
+    func updatePortraitParallax(nx: Double, ny: Double, weight: Double, directHover: Bool) {
+        portrait?.setHover(nx: nx, ny: ny, weight: weight, directHover: directHover)
+    }
+
+    func setPortraitPress(_ active: Bool) { portrait?.setPress(active) }
+    func setPortraitCuddle(_ active: Bool) { portrait?.setCuddle(active) }
+    func pulsePortraitTap(u: Double, v: Double, fingertip: Bool) { portrait?.pulseTap(u: u, v: v, fingertip: fingertip) }
+    func triggerPortraitGlitch(up: Bool, strength: CGFloat = 1.0) { portrait?.triggerPhaseGlitch(up: up, strength: strength) }
+    func triggerPortraitFlourish() { portrait?.triggerFlourish() }
+
     func stop() {
+        portrait?.setPress(false)
+        portrait?.setCuddle(false)
         portrait?.returnToIdle()
         pending?.cancel()
         pending = nil

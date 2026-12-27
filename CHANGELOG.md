@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.14.0 (2026-12-27)
+
+## English
+
+### Interactive Cinema Hologram Joi & Comprehensive Full-Stack Hardening
+- **Interactive Hologram Joi (macOS Native + Studio WebUI — `OasisDesktopPetPortrait.swift`, `OasisDesktopPetLocalClip.swift`, `OasisDesktopPetInteractions.swift`, `OasisDesktopPetPointer.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPetFX.swift`, `OasisDesktopPet.swift`, `JoiProjection.tsx`, `DesktopPetCard.tsx`, `styles-pet-stage.ts`, `tests/PetLocalClipProbe.swift`):**
+  - Added GPU-accelerated **2.5D cursor perspective parallax & magnetic lean-in** (`CATransform3D` with `m34 = -1/640`, spring settle back to `CATransform3DIdentity` at rest for strict `0.0%` idle CPU/GPU, honoring Reduce Motion).
+  - Upgraded Hologram Joi taps to **zone-aware interaction** (outstretched fingertip resonance vs. translucent blue hair brush vs. face gaze) with Force Touch haptics, pixel-aligned cyan-magenta prism bursts on `frontFXLayer` mapped directly onto wide `spriteRect`, and synced bilingual (`en`/`zh-CN`/`zh-TW`) *Blade Runner 2049* captions — never interrupting active movie dialogue or masking her voice with chimes.
+  - Added **380 ms long-press intimate cuddle warmth**, **scroll-wheel 170 ms Emanator phase-glitch recalibration**, dedicated Hologram Quick Play flourishes (`signature_trick`, `dance`, `spin`, `treat`), and live Antigravity `done`/`waiting`/`error` aura & glitch reactions, mirrored with 2.5D cursor parallax & phase-glitch in Studio preview.
+- **Backend, Power-Services & Proxy Hardening (`wakeup-coordinator.ts`, `webdav-sync.ts`, `accounts-proxy-sync-rpc.ts`, `credential-vault.ts`, `snapshot-sections.ts`, `assist-tasks.ts`, `worker-orchestrator.ts`, `rpc-power.ts`, `sidecar-server.ts`, `daemon-loops.ts`, `proxy-redirect.ts`, `proxy-url.ts`, `process-limits.ts`):**
+  - **Dead-worker reconciler**: Persisted terminal `stale` state before owner wakeup and gracefully skipped wakeup when `ownerConversationId` is empty so orphaned Studio workers never wedge the reaping loop.
+  - **Cross-machine WebDAV restore**: Published a remote `latest.json` pointer on `uploadSnapshot` and added `discoverLatestFingerprint()` so secondary machines can preview and restore remote snapshots with zero prior upload.
+  - **macOS Keychain & Accounts**: Fixed `DarwinKeychainVault.read()` lossless UTF-8 hex decoding for non-ASCII and multiline secrets while preserving ASCII hex API keys; hardened `accounts.add` against vault write failures, stale `hasCredential`, and non-ASCII label collisions; stopped SSH-scoped capture/switch from mutating local `activeAccountId`; preserved persisted auto-switch cooldown across daemon restarts.
+  - **External Workers & AI Assist**: Surfaced `meta.summary`/`meta.error` in `buildSnapshotWorkers()`; enforced `externalAgents.maxConcurrentWorkers`; expanded `ExternalBackendIdSchema` for `backend::model` and companion mod IDs; added `BoundedLineReader.flush()` on worker process close; wired `thinkingTranslatorMode: 'free-edge'` through to Microsoft Edge translation transport first.
+  - **Proxy & Offline CLI Parity**: Forced manual redirect handling on hop-0 bypassed origins when a proxy is configured so external redirects never leak direct; enforced proxy protocol scheme matching in `doesEnvMatchProxySpec()`; routed `ExchangeRateCache` and offline `agy-oasis update` through the configured proxy; wired offline `agy-oasis relaunch` to load vault proxy passwords & execute deferred account switches; synced `agy-oasis update --channel` with live Sidecar.
+- **Frontend, CLI & i18n Fixes (`sidebar-session-ops.tsx`, `footer-market.tsx`, `DesktopPetCard.tsx`, `PetWalkStage.tsx`, `pet-micro-play.ts`, `PowerHealthSection.tsx`, `PowerAccountsProxySection.tsx`, `stage-rpc-patches.ts`, `entry.ts`, `usage.ts`, `completion.ts`, `commands-pet.ts`, `zh-tw.ts`, `band-quips.ts`, `studio.ts`):**
+  - Wired `autoAllow?.scan()` into `onRemountCheck`; prevented `OFFICE_FILE_RE` from intercepting `http(s)://`/`mailto:` links; fixed `footer-market` soft RPC error rollback; fixed `🐾 Walk` button stickiness under `prefers-reduced-motion`; paused hidden-tab Studio blink timers on `visibilitychange`; surfaced custom-pet delete errors; added pending guards on account switch/delete & immediate installing state label; preserved `circadianWarmth` in theme patches.
+  - Fixed `agy-oasis pet --temperament <quiet|calm|playful>` parsing/validation/completions/status output and enabled multi-word `agy-oasis pet chat <text>`.
+  - Closed Traditional Chinese (`zh-TW`) Simplified leaks across `zh-tw.ts` (30+ pet/UI chars & phrases) and Vibe Band (`band-quips.ts`), aligned Studio i18n dotted placeholder syntax, and refreshed `README.md` & `README.zh-CN.md` with complete feature highlights and CLI reference.
+
+## 简体中文
+
+### 电影级全息 Joi 互动升级与全栈查漏补缺加固
+- **全息投影 Joi 高互动体验（macOS 原生 + Studio 展台——`OasisDesktopPetPortrait.swift`、`OasisDesktopPetLocalClip.swift`、`OasisDesktopPetInteractions.swift`、`OasisDesktopPetPointer.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPetFX.swift`、`OasisDesktopPet.swift`、`JoiProjection.tsx`、`DesktopPetCard.tsx`、`styles-pet-stage.ts`、`tests/PetLocalClipProbe.swift`）：**
+  - 新增 GPU **2.5D 光标透视视差与微倾凝视**（`CATransform3D` 透视矩阵，离开后弹簧平滑归零至 `CATransform3DIdentity`，静息严守 `0.0%` CPU/GPU 并完整尊重减弱动态效果）。
+  - 升级全息 Joi **分区触控互动**（伸出的指尖共振 / 半透明蓝发轻拂 / 侧颜凝视），触发差异化 Force Touch 震动、精准对齐宽幅 `spriteRect` 的 `frontFXLayer` 青粉全息粒子火花与同步中英双语《银翼杀手 2049》台词（播放原声时绝不打断台词且不叠加钢琴音遮盖人声）。
+  - 新增 **380 ms 长按贴近抱抱**、**滚轮 170 ms Emanator 全息相位闪烁校准**、全息专属快速互动（招牌光雨 / 欢庆波纹 / 旋转 / 指尖光球）及 Antigravity `done`/`waiting`/`error` 实时状态联动，Studio 展台同步提供 2.5D 视差与滚轮闪烁。
+- **后端、Power Services 与代理全链路加固（`wakeup-coordinator.ts`、`webdav-sync.ts`、`accounts-proxy-sync-rpc.ts`、`credential-vault.ts`、`snapshot-sections.ts`、`assist-tasks.ts`、`worker-orchestrator.ts`、`rpc-power.ts`、`sidecar-server.ts`、`daemon-loops.ts`、`proxy-redirect.ts`、`proxy-url.ts`、`process-limits.ts`）：**
+  - **死进程回收器修复**：先落盘 `stale` 再唤醒拥有者，无 `ownerConversationId` 的 Studio Worker 退出时优雅跳过唤醒，彻底消除回收循环卡死。
+  - **WebDAV 跨机恢复打通**：上传快照时同步写入远端 `latest.json` 指针并新增 `discoverLatestFingerprint()`，新机器零预先上传即可直接预览并恢复云端快照。
+  - **macOS 钥匙串与多账号加固**：修复 `DarwinKeychainVault.read()` 对含非 ASCII 字符或换行符密钥的十六进制无损解码（同时完整保留纯 ASCII 十六进制 API 密钥）；修复 `accounts.add` 忽略写入失败、返回过期 `hasCredential` 及中文别名碰撞问题；防止 SSH 作用域捕获/切换污染本机 `activeAccountId`；修复重启后自动切号冷却归零问题。
+  - **外部 Agent 与 AI 助手完善**：修复 Studio 快照丢失外部 Worker `summary`/`error`；真正强制执行 `externalAgents.maxConcurrentWorkers` 并发上限；放行 `backend::model` 与 Companion Mod ID 校验；新增 `BoundedLineReader.flush()` 防止末行无换行符丢失；打通 `thinkingTranslatorMode: 'free-edge'` 优先走 Microsoft Edge 翻译通路。
+  - **代理与离线 CLI 对齐**：修复首跳旁路域名重定向至外网时绕过代理泄露的问题；`doesEnvMatchProxySpec()` 增加协议（`http` vs `socks5`）校验；`ExchangeRateCache` 与离线 `agy-oasis update` 均改走已配置代理；离线 `agy-oasis relaunch` 读取钥匙串代理密码并执行待切账号；`agy-oasis update --channel` 同步通知运行中 Sidecar。
+- **前端、CLI 与多语言收口（`sidebar-session-ops.tsx`、`footer-market.tsx`、`DesktopPetCard.tsx`、`PetWalkStage.tsx`、`pet-micro-play.ts`、`PowerHealthSection.tsx`、`PowerAccountsProxySection.tsx`、`stage-rpc-patches.ts`、`entry.ts`、`usage.ts`、`completion.ts`、`commands-pet.ts`、`zh-tw.ts`、`band-quips.ts`、`studio.ts`）：**
+  - 修复 `onRemountCheck` 漏扫 `autoAllow?.scan()`、`OFFICE_FILE_RE` 误拦截 `http(s)://`/`mailto:` 外链、`footer-market` 忽略 RPC 软错误、减弱动态效果下「持续步行」按钮卡死、隐藏标签页眨眼定时器空转、删除自定义伴侣吞错、账号切删按钮防连点、更新中即时状态文案与主题 `circadianWarmth` 字段保留。
+  - 修复 `agy-oasis pet --temperament` 命令不可达问题并补齐补全/状态输出，放行 `agy-oasis pet chat` 多词输入。
+  - 补全 `zh-tw.ts` 30+ 繁中缺失字词与 Vibe Band 繁中吐槽（零简中漏网），对齐 Studio i18n 占位符正则，并全面更新中英文 `README` 覆盖全部核心亮点与完整 CLI 参考。
+
+---
+
 ## 2.13.1 (2026-12-27)
 
 ## English

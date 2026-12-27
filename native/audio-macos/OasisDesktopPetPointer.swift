@@ -59,6 +59,7 @@ extension OasisDesktopPetPanel {
         proximityWeight = 0
         fxState.clearHover()
         physicsState.clearHover()
+        localClip.updatePortraitParallax(nx: 0, ny: 0, weight: 0, directHover: false)
         if isEdgeTucked { edgePeekSpring.target = 0.0 }
         renderCurrentFrame()
         reconcileTimers()
@@ -79,6 +80,9 @@ extension OasisDesktopPetPanel {
         lastProximityMoveAt = now
         fxState.hoverX = nx
         fxState.hoverY = ny
+        if localClip.hasMovingPortrait {
+            localClip.updatePortraitParallax(nx: nx, ny: ny, weight: weight, directHover: directHover)
+        }
         if directHover {
             if !prevHovered {
                 idleAwakeSince = now

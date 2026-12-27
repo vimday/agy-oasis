@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DataSourceKindSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
+import { DataSourceKindSchema, DesktopPetSizeSchema, DesktopPetStyleSchema, DesktopPetTemperamentSchema, OASIS_PROTOCOL_VERSION, UpdateChannelSchema } from '@agy-oasis/protocol';
 import {
   cmdDoctor,
   cmdInstallScript,
@@ -41,7 +41,7 @@ export async function runCli(
     const option = token.split('=', 1)[0];
     if (
       option === '--days' || option === '--source' || option === '--by' ||
-      option === '--channel' || option === '--size' || option === '--style' || option === '--anchor' ||
+      option === '--channel' || option === '--size' || option === '--style' || option === '--temperament' || option === '--anchor' ||
       option === '--id' || option === '--name' || option === '--physics' || option === '--blend'
     ) {
       if (values.has(option)) duplicate = option;
@@ -89,7 +89,7 @@ export async function runCli(
     if (cmd === 'doctor' && (flag === '-v' || flag === '-V')) continue;
     if (!command.flags.includes(flag)) return invalid(`Unknown option for ${cmd}: ${flag}`);
   }
-  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' ? 32 : 2) : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
+  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' || rest[0] === 'chat' ? 32 : 2) : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
   if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
   if (command.choices && rest.length && !command.choices.includes(rest[0]) && !(cmd === 'pet' && rest[0]!.startsWith('custom:'))) {
     return invalid(`Invalid ${cmd} option: ${rest[0]}`);
@@ -115,6 +115,9 @@ export async function runCli(
     }
     if (key === '--style' && !DesktopPetStyleSchema.safeParse(value).success) {
       return invalid(`Choose --style ${DesktopPetStyleSchema.options.join(', ')}.`);
+    }
+    if (key === '--temperament' && !DesktopPetTemperamentSchema.safeParse(value).success) {
+      return invalid(`Choose --temperament ${DesktopPetTemperamentSchema.options.join(', ')}.`);
     }
     if (key === '--anchor' && value !== 'bottomRight' && value !== 'bottomLeft' && value !== 'topRight') {
       return invalid('Choose --anchor bottomRight, bottomLeft, or topRight.');

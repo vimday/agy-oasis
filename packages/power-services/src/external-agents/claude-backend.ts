@@ -191,6 +191,7 @@ export class ClaudeCliBackend implements WorkerBackend {
           reject(err);
         });
         child.once('close', (code) => {
+          reader.flush();
           cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve({

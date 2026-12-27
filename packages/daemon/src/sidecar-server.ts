@@ -92,7 +92,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   void power.remoteSync.webdav.hasPassword().then((h) => { hasWebdavPassword = h; scheduleBroadcastDiff(); }).catch(() => {});
   void loadVaultProxyPassword(power).then((pw) => { hasProxyPassword = Boolean(pw); if (pw) syncPowerProxyWithPassword(power, settings, pw); scheduleBroadcastDiff(); }).catch(() => {});
   const quotaService = new OfficialQuotaService({ db, env }), aggregator = new TelemetryAggregator({ db, env }), safetyMonitor = new SafetyMonitor({ env });
-  const fxCache = new ExchangeRateCache({ db }), marketBridge = createMarketBridge({ db, settings, power });
+  const fxCache = new ExchangeRateCache({ db, fetcher: power.proxy.fetch as unknown as typeof fetch }), marketBridge = createMarketBridge({ db, settings, power });
   const focusChronometer = new FocusChronometer({ db, dailyGoalMinutes: settings.getConfig().telemetry.dailyGoalMinutes });
   const startedAtMs = Date.now(), diagnostics = new DiagnosticsRing(50, startedAtMs);
   const companionBin = [join(baseDir, '../../bin/OasisAudioCompanion'), join(baseDir, '../../../native/audio-macos/dist/OasisAudioCompanion')].find((p) => existsSync(p));

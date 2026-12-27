@@ -165,7 +165,30 @@ export const PET_STAGE_STYLES = `
 .oasis-pet-cutout-src { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .oasis-pet-film, .oasis-pet-cutout {
   position: absolute; top: 4px; left: 50%; translate: -50% 0; width: var(--projection-size); height: var(--projection-size);
-  z-index: 3; object-fit: cover; pointer-events: none; opacity: 0; transition: opacity 300ms cubic-bezier(.22,1,.36,1);
+  z-index: 3; object-fit: cover; pointer-events: none; opacity: 0;
+  transition: opacity 300ms cubic-bezier(.22,1,.36,1), transform 140ms cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oasis-pet-film, .oasis-pet-cutout {
+    transform: perspective(640px) rotateY(var(--holo-ry, 0deg)) rotateX(var(--holo-rx, 0deg)) scale(var(--holo-scale, 1));
+  }
+  .oasis-pet-film[data-pulse="1"], .oasis-pet-cutout[data-pulse="1"] {
+    animation: oasis-holo-pulse 280ms cubic-bezier(.22,1,.36,1);
+  }
+  .oasis-pet-film[data-glitch="1"], .oasis-pet-cutout[data-glitch="1"] {
+    animation: oasis-holo-glitch 180ms steps(4, end);
+  }
+}
+@keyframes oasis-holo-pulse {
+  0% { filter: drop-shadow(0 0 0px rgba(72, 198, 255, 0)); }
+  40% { filter: brightness(1.09) drop-shadow(0 0 12px rgba(232, 92, 214, 0.45)); }
+  100% { filter: drop-shadow(0 0 0px rgba(72, 198, 255, 0)); }
+}
+@keyframes oasis-holo-glitch {
+  0%, 100% { translate: -50% 0; opacity: 1; }
+  25% { translate: calc(-50% + 5px) 0; opacity: 0.74; filter: hue-rotate(14deg) saturate(1.2); }
+  55% { translate: calc(-50% - 4px) 0; opacity: 0.94; filter: hue-rotate(-10deg); }
+  80% { translate: calc(-50% + 2px) 0; opacity: 0.80; }
 }
 .oasis-pet-film {
   mask-image: radial-gradient(circle closest-side, #000 80%, transparent);

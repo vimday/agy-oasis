@@ -20,6 +20,7 @@ export function PowerAccountsProxySection({
 }: PowerAccountsProxySectionProps) {
   const studioApi = useStudioApi();
   const capture = usePendingAction();
+  const accountAction = usePendingAction();
   const accountConfig = usePendingAction();
   const [captureLabel, setCaptureLabel] = useState('');
   const [captureEmail, setCaptureEmail] = useState('');
@@ -129,16 +130,16 @@ export function PowerAccountsProxySection({
                     </div>
                     <div class="oasis-row">
                       {!a.active && (
-                        <button type="button" class="oasis-btn sm primary" onClick={() => void switchAccount(a.id, a.label)}>
+                        <button type="button" class="oasis-btn sm primary" disabled={accountAction.busy} onClick={() => void accountAction.run(() => switchAccount(a.id, a.label))}>
                           {t('oasis.power.switchAccount', 'Switch')}
                         </button>
                       )}
                       {confirmDeleteAcctId === a.id && (
-                        <button type="button" class="oasis-btn sm ghost" onClick={() => setConfirmDeleteAcctId(null)}>
+                        <button type="button" class="oasis-btn sm ghost" disabled={accountAction.busy} onClick={() => setConfirmDeleteAcctId(null)}>
                           {t('oasis.action.cancel', 'Cancel')}
                         </button>
                       )}
-                      <button type="button" class="oasis-btn sm danger" aria-label={`${t('oasis.action.delete', 'Delete')} ${a.label}`} onClick={() => void deleteAccount(a.id, a.label)}>
+                      <button type="button" class="oasis-btn sm danger" disabled={accountAction.busy} aria-label={`${t('oasis.action.delete', 'Delete')} ${a.label}`} onClick={() => void accountAction.run(() => deleteAccount(a.id, a.label))}>
                         {confirmDeleteAcctId === a.id ? t('oasis.action.confirmDelete', 'Confirm Delete') : <IconTrash size={11} />}
                       </button>
                     </div>

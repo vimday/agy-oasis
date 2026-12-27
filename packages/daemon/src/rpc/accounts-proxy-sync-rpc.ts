@@ -1,17 +1,8 @@
 import { estimateCost } from '@agy-oasis/telemetry';
-import {
-  CurrencyCodeSchema,
-  LocalePreferenceSchema,
-  ThemePresetIdSchema,
-} from '@agy-oasis/protocol';
+import { CurrencyCodeSchema, LocalePreferenceSchema, ThemePresetIdSchema } from '@agy-oasis/protocol';
 import { toProtocolAccountSummary } from '@agy-oasis/power-services';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
-import {
-  getCachedProxyPassword,
-  runProxyProbe,
-  saveVaultProxyPassword,
-  syncPowerProxyWithPassword,
-} from './proxy-helper.js';
+import { getCachedProxyPassword, runProxyProbe, saveVaultProxyPassword, syncPowerProxyWithPassword } from './proxy-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
 const VALID_PROXY_MODES = new Set(['direct', 'system', 'http', 'https', 'socks5', 'socks5h']);
@@ -73,14 +64,7 @@ function makeWebdavAdapter(deps: DaemonRpcDeps) {
   return {
     async readCurrent() {
       const cfg = deps.settings.getConfig();
-      return {
-        settings: {
-          scene: cfg.scene,
-          locale: cfg.locale.locale,
-          currency: cfg.telemetry.currency,
-          preset: cfg.theme.preset,
-        },
-      };
+      return { settings: { scene: cfg.scene, locale: cfg.locale.locale, currency: cfg.telemetry.currency, preset: cfg.theme.preset } };
     },
     async applySnapshot(content: { settings?: Record<string, string | number | boolean> }) {
       const s = content.settings;
@@ -109,9 +93,7 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     const scope = sshHost ? ({ sshHost } as const) : ('local' as const);
     const repo = deps.power.getAccountRepository(scope);
     const activeId = repo.getActive()?.id ?? deps.settings.getConfig().accounts.activeAccountId ?? '';
-    return {
-      accounts: repo.listPublic().map((a) => toProtocolAccountSummary(a, scope, activeId)),
-    };
+    return { accounts: repo.listPublic().map((a) => toProtocolAccountSummary(a, scope, activeId)) };
   });
 
   registerTypedRpc(registry, 'accounts.switch', async ({ accountId, sshHost }) => {
@@ -126,7 +108,7 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
       deps.onStateChanged();
       return { ok: true, deferred: true, message: 'Switch queued; relaunch required' };
     }
-    deps.settings.updateConfig({ accounts: { activeAccountId: accountId } });
+    if (!sshHost) deps.settings.updateConfig({ accounts: { activeAccountId: accountId } });
     deps.onStateChanged();
     return { ok: true, deferred: false, message: 'Active account updated' };
   });
@@ -134,10 +116,17 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
   registerTypedRpc(registry, 'accounts.add', async ({ label, email, secretPayload, sshHost }) => {
     const scope = sshHost ? ({ sshHost } as const) : ('local' as const);
     const repo = deps.power.getAccountRepository(scope);
-    const rec = repo.upsertAccount({ email: email || `${label.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@local.oasis`, alias: label });
-    await repo.storeCredential(rec.id, secretPayload);
+    const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+    const fallbackEmail = `${slug || `acct-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`}@local.oasis`;
+    const rec = repo.upsertAccount({ email: email?.trim() || fallbackEmail, alias: label });
+    const stored = await repo.storeCredential(rec.id, secretPayload);
+    if (!stored.ok) {
+      await repo.removeAccount(rec.id).catch(() => {});
+      throw Object.assign(new Error(stored.error || 'Failed to store credential'), { code: 'VAULT_WRITE_FAILED' });
+    }
+    const fresh = repo.listPublic().find((a) => a.id === rec.id) ?? { ...rec, hasCredential: true };
     deps.onStateChanged();
-    return toProtocolAccountSummary(rec, scope, '');
+    return toProtocolAccountSummary(fresh, scope, '');
   });
 
   registerTypedRpc(registry, 'accounts.captureCurrent', async ({ label, email, sshHost }) => {
@@ -145,7 +134,7 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     const repo = deps.power.getAccountRepository(scope);
     const captured = await repo.captureCurrentAccount({ label, email });
     if (captured.ok && captured.account) {
-      deps.settings.updateConfig({ accounts: { activeAccountId: captured.account.id } });
+      if (!sshHost) deps.settings.updateConfig({ accounts: { activeAccountId: captured.account.id } });
       deps.onStateChanged();
       return { ok: true, account: toProtocolAccountSummary(captured.account, scope, captured.account.id) };
     }
@@ -270,23 +259,17 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     return { ok: true, target, summary: `Discovered ${hosts.length} SSH host(s)`, details: { hosts } };
   });
 
-  registerTypedRpc(registry, 'sync.webdavPreview', async () => {
+  registerTypedRpc(registry, 'sync.webdavPreview', async (params) => {
     const cfg = deps.settings.getConfig().sync;
     if (!cfg.webdavUrl) return { ok: false, error: 'WebDAV URL not configured' };
-    const storedFp = deps.db.getSetting<string>('webdav.lastFingerprint');
+    const remoteCfg = { baseUrl: cfg.webdavUrl, username: cfg.webdavUsername };
+    const requestedFp = params?.fingerprint?.trim();
+    const remoteFp = requestedFp ? null : await deps.power.remoteSync.webdav.discoverLatestFingerprint(remoteCfg);
+    const storedFp = requestedFp || remoteFp || deps.db.getSetting<string>('webdav.lastFingerprint');
     if (!storedFp) return { ok: false, error: 'No prior WebDAV snapshot recorded yet; run Sync Now first.' };
-    const res = await deps.power.remoteSync.webdav.previewRestore(
-      { baseUrl: cfg.webdavUrl, username: cfg.webdavUsername },
-      storedFp,
-      makeWebdavAdapter(deps),
-    );
-    return {
-      ok: true,
-      previewToken: res.previewToken,
-      fingerprint: res.preview.fingerprint,
-      changedSettings: res.preview.changedSettings,
-      sections: res.preview.sections,
-    };
+    const res = await deps.power.remoteSync.webdav.previewRestore(remoteCfg, storedFp, makeWebdavAdapter(deps));
+    deps.db.setSetting('webdav.lastFingerprint', res.preview.fingerprint);
+    return { ok: true, previewToken: res.previewToken, fingerprint: res.preview.fingerprint, changedSettings: res.preview.changedSettings, sections: res.preview.sections };
   });
 
   registerTypedRpc(registry, 'sync.webdavApply', async ({ token }) => {

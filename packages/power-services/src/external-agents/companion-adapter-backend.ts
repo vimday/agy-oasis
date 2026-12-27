@@ -239,6 +239,7 @@ export class CompanionModAdapterBackend implements WorkerBackend {
         child.stderr?.on('data', (c: string) => stderrCollector.append(c));
         child.once('error', (err) => { cancelTerminate?.(); scoped.signal.removeEventListener('abort', onAbort); reject(err); });
         child.once('close', (code) => {
+          reader.flush();
           cancelTerminate?.();
           scoped.signal.removeEventListener('abort', onAbort);
           resolve({

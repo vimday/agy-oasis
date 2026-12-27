@@ -139,7 +139,7 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
 export function buildThemeConfigPatch(
   patch: Partial<ThemeParams> & {
     mode?: 'auto' | 'light' | 'dark'; applyToHost?: boolean; enabled?: boolean;
-    borderBeamEnabled?: boolean; perimeterRingEnabled?: boolean; resetToNative?: boolean;
+    borderBeamEnabled?: boolean; perimeterRingEnabled?: boolean; circadianWarmth?: boolean; resetToNative?: boolean;
   },
 ): Record<string, unknown> {
   if (patch.resetToNative === true) return { theme: { resetToNative: true } };
@@ -160,6 +160,7 @@ export function buildThemeConfigPatch(
       ...(typeof patch.enabled === 'boolean' ? { enabled: patch.enabled } : {}),
       ...(typeof patch.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: patch.borderBeamEnabled } : {}),
       ...(typeof patch.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: patch.perimeterRingEnabled } : {}),
+      ...(typeof patch.circadianWarmth === 'boolean' ? { circadianWarmth: patch.circadianWarmth } : {}),
       ...(typeof patch.preset === 'string' ? { preset: patch.preset } : {}),
       ...(typeof patch.customCssTheme === 'string' ? { customCssThemeId: patch.customCssTheme } : {}),
       ...(Object.keys(params).length ? { params } : {}),

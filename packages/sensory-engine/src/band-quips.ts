@@ -88,19 +88,30 @@ const BANTER_ZH = (
   '祖传屎山代码|先写个 TODO;玄学 Bug 复现|重启试试'
 ).split(';');
 
+const BANTER_ZH_TW = (
+  'CUDA OOM!|Batch 調小點;Loss = NaN|學習率砍半!;顯存又炸了|上 LoRA 吧;幻覺又犯了|加個 RAG!;' +
+  'KV Cache 滿了|快 /compact;梯度爆炸了|加 Grad Clip;獎勵駭客了|調大 KL 懲罰;過擬合警告|加 Dropout!;' +
+  'undefined is fn|any 救我!;借用檢查器哭了|clone() 一把梭;if err != nil|再寫一遍 err;GIL 鎖死了|換多進程吧;' +
+  'NullPointer|加個 != null;Segfault (core)|指標越界了!;忘加 WHERE!|準備刪庫跑路;pip 依賴地獄|上 uv 秒解;' +
+  '在我機器上能跑|發你電腦上線;能跑就別動|LGTM (沒看);需求又改了|加個中間層;git push -f?|住手啊喂!;' +
+  '祖傳屎山程式|先寫個 TODO;玄學 Bug 復現|重啟試試'
+).split(';');
+
 const QUIPS_EN = "NaN !== NaN;[object Object];Goroutine leak;Lifetime 'a?;Merge conflict!;Burning tokens;Alignment tax;Temp = 0.7;0xCAFEBABE;3AM hotfix".split(';');
 const QUIPS_ZH = "NaN !== NaN;[object Object];goroutine 泄漏;Lifetime 'a?;Merge 冲突!;Token 烧太快;对齐税太高;温度设 0.7;0xCAFEBABE;凌晨三点修 Bug".split(';');
+const QUIPS_ZH_TW = "NaN !== NaN;[object Object];goroutine 洩漏;Lifetime 'a?;Merge 衝突!;Token 燒太快;對齊稅太高;溫度設 0.7;0xCAFEBABE;凌晨三點修 Bug".split(';');
 
 export const isBandZhLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh\b/i.test(locale.trim());
+export const isBandZhTwLocale = (locale?: string): boolean => typeof locale === 'string' && /^zh-(?:tw|hk|mo|hant)\b/i.test(locale.trim());
 
-export function pickBandBanter(seed: number, zh = false): readonly [string, string] {
-  const list = zh ? BANTER_ZH : BANTER_EN;
+export function pickBandBanter(seed: number, zh = false, zhTw = false): readonly [string, string] {
+  const list = zhTw ? BANTER_ZH_TW : zh ? BANTER_ZH : BANTER_EN;
   const raw = list[Math.abs(seed) % list.length]!;
   const sep = raw.indexOf('|');
   return [raw.slice(0, sep), raw.slice(sep + 1)];
 }
 
-export function pickBandQuip(seed: number, zh = false): string {
-  const list = zh ? QUIPS_ZH : QUIPS_EN;
+export function pickBandQuip(seed: number, zh = false, zhTw = false): string {
+  const list = zhTw ? QUIPS_ZH_TW : zh ? QUIPS_ZH : QUIPS_EN;
   return list[Math.abs(seed) % list.length]!;
 }

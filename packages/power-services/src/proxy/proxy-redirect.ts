@@ -237,14 +237,15 @@ export async function runProxyFetchWithRedirects(params: {
   try {
     for (let hop = 0; ; hop += 1) {
       if (!activeProxy || shouldBypassProxy(currentUrl.hostname, bypass)) {
+        const forceManual = Boolean(activeProxy) && redirectMode !== 'manual';
         const directRes = await fetch(currentUrl.href, {
           method, headers, signal: scoped.signal,
-          redirect: hop === 0 ? redirectMode : 'manual',
+          redirect: forceManual || hop > 0 ? 'manual' : redirectMode,
           body: body ? (typeof body === 'string' ? body : Buffer.from(body)) : undefined,
         });
         const status = directRes.status;
         const location = isRedirectStatus(status) ? readLocationHeader(directRes.headers) : '';
-        if (hop > 0 && location && redirectMode !== 'manual') {
+        if ((forceManual || hop > 0) && location && redirectMode !== 'manual') {
           await directRes.body?.cancel().catch(() => {});
           if (redirectMode === 'error') throw createCodedError('PROXY_REDIRECT_DISALLOWED', `Redirect disallowed (HTTP ${status})`);
           if (hop >= maxRedirects) throw createCodedError('PROXY_TOO_MANY_REDIRECTS', `Proxied request exceeded ${maxRedirects} redirects`);

@@ -81,10 +81,12 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
 
   registerTypedRpc(registry, 'ai.translateThinking', async ({ text, targetLocale }, ctx) => {
     const llm = resolveDefaultLlm();
+    const mode = deps.settings.getConfig().ai.thinkingTranslatorMode;
     const res = await deps.power.aiAssist.translateThinking({
       text,
       targetLang: targetLocale,
-      engine: llm && deps.settings.getConfig().ai.thinkingTranslatorMode === 'llm' ? 'ai' : 'free',
+      engine: llm && mode === 'llm' ? 'ai' : 'free',
+      transport: mode === 'free-edge' ? 'edge' : 'google-gtx',
       provider: llm,
     }, ctx.signal);
     return { translated: res.text, cached: res.cached };
@@ -152,6 +154,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
       prompt,
       cwd: cwd || deps.getWorkspaceRoots()[0] || process.cwd(),
       ownerConversationId,
+      maxConcurrentWorkers: cfg.externalAgents.maxConcurrentWorkers,
     });
     deps.onStateChanged();
     deps.onBroadcastStage();

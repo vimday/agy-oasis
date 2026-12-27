@@ -39,7 +39,12 @@ export {
   createWslRelayAdapter,
   filterSafeWorkspaceRoots,
 } from './power-adapter.js';
-export { executeHostRelaunch, type HostRelaunchDeps } from './daemon-relaunch.js';
+export {
+  createOfflineProxyUpdateFetch,
+  executeHostRelaunch,
+  executeOfflineHostRelaunch,
+  type HostRelaunchDeps,
+} from './daemon-relaunch.js';
 export { resolveActiveCustomCss } from './stage-sync.js';
 export { isAllowedLoopbackHost, isAllowedSidecarHost } from './sidecar-http.js';
 export { createFullRpcRegistry, type DaemonRpcDeps, type OfficePreviewHandle } from './rpc/index.js';

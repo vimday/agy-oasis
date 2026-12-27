@@ -202,6 +202,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
           `Style        ${pet.style}`,
           `Floating     ${pet.enabled ? 'On' : 'Off'}${isMac ? '' : ' (macOS only)'}`,
           `Size         ${pet.size}`,
+          `Temperament  ${pet.temperament}`,
           `Anchor       ${pet.anchor}`,
           `Roam         ${pet.autonomousRoam ? 'On' : 'Off'}`,
           `Smart Pres.  ${pet.smartPresence ? 'On' : 'Off'}`,
@@ -211,7 +212,7 @@ export async function cmdPet(args: string[], flags: Set<string>, io: CliIo): Pro
         io.stdout(fitHelp(lines.join('\n'), width) + '\n');
       } else {
         io.stdout(
-          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} autonomousRoam=${pet.autonomousRoam} smartPresence=${pet.smartPresence} showMarketTicker=${pet.showMarketTicker} marketPriceOnly=${pet.marketPriceOnly} inApp=${inAppActive}\n`,
+          `enabled=${pet.enabled} character=${pet.character} style=${pet.style} size=${pet.size} temperament=${pet.temperament} anchor=${pet.anchor} alwaysOnTop=${pet.alwaysOnTop} autonomousRoam=${pet.autonomousRoam} smartPresence=${pet.smartPresence} showMarketTicker=${pet.showMarketTicker} marketPriceOnly=${pet.marketPriceOnly} inApp=${inAppActive}\n`,
         );
       }
       return 0;

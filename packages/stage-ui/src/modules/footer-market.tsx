@@ -148,7 +148,10 @@ export function createFooterMarketController(): FooterMarketController {
       const prevSymbols = [...cur.telemetry.marketTickerSymbols];
       ctx.syncPartial({ config: { ...cur, telemetry: { ...cur.telemetry, marketTickerSymbols: finalList } } });
       try {
-        await ctx.bridge.rpc('settings.patch', { telemetry: { marketTickerSymbols: finalList } });
+        const reply = await ctx.bridge.rpc<{ ok?: boolean; error?: string }>('settings.patch', { telemetry: { marketTickerSymbols: finalList } });
+        if (reply && typeof reply === 'object' && 'ok' in reply && reply.ok === false) {
+          throw new Error(reply.error || 'settings.patch rejected');
+        }
       } catch {
         if (!disposed) {
           const latest = ctx.getState().config;

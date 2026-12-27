@@ -36,7 +36,7 @@ export const HostAppearanceSchema = z.object({
 });
 export type HostAppearance = z.infer<typeof HostAppearanceSchema>;
 export const ExternalBackendIdSchema = z.string().min(1).max(120).refine(
-  (v) => v === 'codex' || v === 'claude' || v === 'custom-api' || v === 'companion' || /^api[-:][a-zA-Z0-9._-]+$/.test(v),
+  (v) => !v.includes('..') && /^(?:codex|claude|custom-api|companion|api[-:][a-zA-Z0-9._-]+|[a-zA-Z0-9][a-zA-Z0-9._-]{1,63})(?:::[a-zA-Z0-9._:/-]{1,64})?$/.test(v),
   'Invalid external agent backend',
 );
 
@@ -138,7 +138,7 @@ export const PowerRpcSchemaMap = {
       details: GenericRecordSchema.optional(),
     }),
   },
-  'sync.webdavPreview': { params: EmptyParamsSchema, result: GenericRecordSchema },
+  'sync.webdavPreview': { params: z.object({ fingerprint: z.string().regex(/^[0-9a-f]{16,64}$/i).optional() }).default({}), result: GenericRecordSchema },
   'sync.webdavApply': { params: z.object({ token: z.string().min(1) }), result: OkResultSchema },
   'sync.webdavPush': { params: EmptyParamsSchema, result: OkResultSchema },
   'sync.webdavSetPassword': {
