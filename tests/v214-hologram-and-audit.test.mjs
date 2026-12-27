@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { loadWorkspaceModule } from './_helpers.mjs';
 
 const { createStudioI18n, toZhTw } = await loadWorkspaceModule('i18n', 'studio');
@@ -25,7 +26,7 @@ const {
   WebdavSyncService,
 } = await loadWorkspaceModule('power-services');
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 test('v2.14: WakeupCoordinator reaps dead workers without ownerConversationId cleanly', async () => {
   const store = new InMemoryWakeupStore();
