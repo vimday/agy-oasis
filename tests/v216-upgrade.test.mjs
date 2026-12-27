@@ -131,17 +131,95 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       fontThicken: true,
     });
     assert.ok(css.includes('html[data-oasis-typography="1"]'));
+    assert.ok(css.includes("@font-face{font-family:'OasisGhosttyMono';font-style:normal;font-weight:400;"));
+    assert.ok(css.includes("@font-face{font-family:'OasisGhosttyMono';font-style:italic;font-weight:400;src:local('Maple Mono NF CN Italic'),local('MapleMono-NF-CN-Italic')"));
     assert.ok(css.includes('--vscode-editor-font-family:'));
     assert.ok(css.includes('.monaco-editor .view-lines'));
-    assert.ok(css.includes("'FiraCode Nerd Font Mono', 'Maple Mono NF CN'"));
+    assert.ok(css.includes("'OasisGhosttyMono', 'FiraCode Nerd Font Mono', 'Maple Mono NF CN'"));
     assert.ok(css.includes('--oasis-font-italic:\'Maple Mono NF CN\''));
+    assert.ok(css.includes(':where(:is(pre,code,'), 'Base code surfaces use :where() so italic rules always win cascade');
     assert.ok(css.includes('.hljs-comment'));
     assert.ok(css.includes('.hljs-keyword'));
+    assert.ok(css.includes('blockquote,blockquote p,.italic'));
     assert.ok(css.includes(':not(.codicon)'));
     assert.ok(css.includes('letter-spacing:0!important'), 'Must reset letter-spacing to 0 so HarfBuzz calt/liga ligatures never break inside inherited prose');
     assert.ok(css.includes('.monaco-editor .view-line'));
     assert.ok(css.includes('--monaco-monospace-font:'));
     assert.ok(css.includes('subpixel-antialiased'));
+  });
+
+  it('prevents Toggle Sidebar (Cmd+B) flicker: no positional sidebar-split width:1px rule, idempotent style writes, and sticky sidebar locale', async () => {
+    const stageUi = await loadWorkspaceModule('stage-ui', 'index');
+    const daemonInjector = await loadWorkspaceModule('daemon', 'stage-injector');
+
+    // 1. Compiled host theme CSS must NEVER target positional `>div:nth-child(2)` or crush split panes to width:1px
+    const cfg = protocol.OasisConfigSchema.parse({
+      theme: {
+        applyToHost: true,
+        preset: 'inkslate',
+        params: {
+          monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
+          italicFontFamily: 'Maple Mono NF CN',
+          italicComments: true,
+          italicKeywords: true,
+        },
+      },
+    });
+    const compiled = themeEngine.compileFromThemeConfig(cfg.theme, { systemMode: 'dark' });
+    assert.ok(!compiled.css.includes('>div:nth-child(2)'), 'Must never apply positional :nth-child(2) rule to sidebar-split/aux-pane-split');
+    assert.ok(!compiled.css.includes('width:1px!important'), 'Must never force width:1px!important on split children');
+    assert.ok(compiled.css.includes('[role="separator"],[data-panel-resize-handle-id]'));
+
+    // 2. applyThemeToDocument & applyTypographyToDocument must be strictly idempotent (zero redundant DOM writes)
+    let attrWrites = 0;
+    let textWrites = 0;
+    const attrs = new Map();
+    let cssText = '';
+    const styleEl = {
+      attrs: new Map(),
+      setAttribute(k, v) { this.attrs.set(k, v); },
+      get textContent() { return cssText; },
+      set textContent(v) { textWrites += 1; cssText = v; },
+      parentNode: { removeChild() {} },
+    };
+    const fakeDoc = {
+      documentElement: {
+        getAttribute: (k) => attrs.get(k) ?? null,
+        setAttribute: (k, v) => { attrWrites += 1; attrs.set(k, v); },
+        removeAttribute: (k) => { attrWrites += 1; attrs.delete(k); },
+      },
+      head: { appendChild() {} },
+      querySelector: () => styleEl,
+      querySelectorAll: () => [styleEl],
+      createElement: () => styleEl,
+    };
+    const handle = themeEngine.applyThemeToDocument(fakeDoc, compiled.css, { themeId: 'inkslate', scheme: 'dark' });
+    const writesAfterInit = { attrWrites, textWrites };
+    handle.update(compiled.css, { themeId: 'inkslate', scheme: 'dark' });
+    assert.equal(attrWrites, writesAfterInit.attrWrites, 'Repeated identical theme update must not mutate html attributes');
+    assert.equal(textWrites, writesAfterInit.textWrites, 'Repeated identical theme update must not rewrite style.textContent');
+
+    // 3. detectNativeHostLang remembers sidebar UI language when sidebar collapses (Cmd+B)
+    let sidebarOpen = true;
+    const langDoc = {
+      documentElement: { lang: 'en' },
+      querySelectorAll: () => (sidebarOpen ? [{ textContent: '新建会话' }, { textContent: '设置' }] : []),
+    };
+    assert.equal(stageUi.detectNativeHostLang(langDoc), 'zh-CN');
+    sidebarOpen = false;
+    assert.equal(stageUi.detectNativeHostLang(langDoc), 'zh-CN', 'Collapsing sidebar must not flip detected UI locale');
+
+    // 4. Swarm/IDE windows also receive standalone typography when applyTypographyToHost=true and applyToHost=false
+    const typoOnlyCfg = protocol.OasisConfigSchema.parse({
+      theme: {
+        applyToHost: false,
+        applyTypographyToHost: true,
+        params: { monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN', italicFontFamily: 'Maple Mono NF CN' },
+      },
+    });
+    const swarmSrc = daemonInjector.buildSwarmInjectionSource(typoOnlyCfg, '', 'dark');
+    assert.ok(swarmSrc.includes('data-oasis-typography'));
+    assert.ok(swarmSrc.includes('OasisGhosttyMono'));
   });
 
   it('discovers Ghostty + Neovim typography and installed coding fonts purely via read-only fs', () => {

@@ -133,7 +133,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 const THEME_BASE_CSS = `
 __R__ :is(.agy-sheet,.agy-shell,.agy-inset-shell):not([data-has-browser-hole="true"]){background:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
 __R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important}
-__R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>div:nth-child(2):not([data-sash-handle]){background:var(--oasis-b1)!important;width:1px!important}
+__R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>:is([role="separator"],[data-panel-resize-handle-id]){background-color:var(--oasis-b1)!important}
 __R__ [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}
 __R__ .bg-background{background-color:var(--oasis-s1)!important;color:var(--foreground)!important}
 __R__ .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}

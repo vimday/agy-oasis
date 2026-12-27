@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.18.1 (2026-12-27)
+
+## English
+
+### True Ghostty/Neovim Cursive Italics (`@font-face` Composite Family) & Zero-Flicker `Toggle Sidebar (⌘B)`
+- **True Ghostty + Neovim Calligraphic Cursive Italics & Ligatures in Antigravity (`typography.ts`, `stage-injector.ts`, `index.ts`):**
+  - **Composite `@font-face` Family (`OasisGhosttyMono`)**: Replicates Ghostty's `font-family` + `font-family-italic` pairing directly in Chromium by binding upright weights (`400–700`) to the user's primary monospace font (e.g. `FiraCode Nerd Font Mono`) and all italic weights (`300–700`) to their calligraphic cursive italic face (e.g. `Maple Mono NF CN Italic`), stopping Chromium from synthetically slanting upright FiraCode on Shiki, Monaco, CodeMirror, Prism, or inline italics.
+  - **Fixed CSS Specificity Inversion**: Wrapped `CODE_SURFACES` and `CODE_DESCENDANTS` inside `:where(...)` so the base code rule drops from `(0, 5, 2)` to `(0, 1, 1)` and never overrides comment/keyword/italic cursive rules.
+  - **Full Chat & Code Coverage**: Extended cursive italic styling to Highlight.js, Prism, Shiki, CodeMirror 6 (`.tok-comment` / `.tok-keyword`), Monaco `.mtki`, and Antigravity chat Markdown `<em>`, `<i>`, `.italic`, and `<blockquote>` (matching Neovim `@comment` / `@keyword` / `@markup.quote` and Ghostty recap italic styling) while preserving `.codicon` icons; also wired standalone `applyTypographyToHost` injection into Swarm/IDE/Monaco windows.
+- **Eliminated Whole-Page Flicker on `Toggle Sidebar (⌘B)` (`css-compiler.ts`, `dom-applier.ts`, `shadow-theme.ts`, `composer-stage.tsx`, `footer-hud.tsx`, `footer-hud-overlay.ts`, `composer-workspace.tsx`, `sidebar-beam.ts`, `native-page.tsx`):**
+  - **Removed Positional `:nth-child(2)` Split Layout Bomb**: Replaced `[data-testid="sidebar-split"] > div:nth-child(2):not([data-sash-handle]) { width: 1px !important }` (which momentarily matched the main Antigravity content pane during `⌘B` sidebar unmount/mount transitions and flashed the entire page) with a strictly semantic `[role="separator"], [data-panel-resize-handle-id]` background tint that never mutates pane width.
+  - **Zero-Thrash Resize & Style Updates**: Changed `composerStage.onCardResize` to pure geometry alignment (no per-frame full `syncEngines` or 3× `elementsFromPoint` layout reflows), coalesced `footer-hud-overlay` `ResizeObserver` callbacks via `requestAnimationFrame` with conditional repaints, made `dom-applier.ts`, `applyShadowScheme`, `composer-workspace`, and `SidebarBeamController` writes strictly idempotent, cached sidebar chrome language in `detectNativeHostLang` so collapsing the sidebar never flips locale, and re-bound `native-page` `ResizeObserver` when the sidebar remounts.
+
+## 简体中文
+
+### Ghostty / Neovim 真手写连笔斜体（`@font-face` 复合字体）与 `Toggle Sidebar (⌘B)` 整页闪烁根治
+- **Antigravity 内真实还原 Ghostty + Neovim 连体艺术字与编程连笔（`typography.ts`、`stage-injector.ts`、`index.ts`）：**
+  - **复合 `@font-face` 字体族（`OasisGhosttyMono`）**：在 Chromium 内精确复刻 Ghostty 的 `font-family` + `font-family-italic` 映射，将正体字重（`400–700`）绑定至主等宽字体（如 `FiraCode Nerd Font Mono`），将全部斜体字重（`300–700`）自动路由至真手写连笔斜体（如 `Maple Mono NF CN Italic`），彻底消除 FiraCode 缺失斜体字形时被 Chromium 强行倾斜伪造的问题。
+  - **修复 CSS 优先级倒挂**：将 `CODE_SURFACES` 与 `CODE_DESCENDANTS` 包裹进 `:where(...)`（优先级从 `(0, 5, 2)` 降至 `(0, 1, 1)`），不再覆盖注释、关键字与斜体连笔规则。
+  - **全场景代码与聊天斜体覆盖**：完整覆盖 Highlight.js、Prism、Shiki、CodeMirror 6（`.tok-comment` / `.tok-keyword`）、Monaco `.mtki` 以及 Antigravity 聊天与文档中的 Markdown `<em>`、`<i>`、`.italic`、`<blockquote>`（对齐 Neovim `@comment` / `@keyword` / `@markup.quote` 与 Ghostty recap 斜体连笔），严格保护 `.codicon` 图标；同时为 Swarm / IDE / Monaco 窗口补齐独立字体模式（`applyTypographyToHost`）注入。
+- **彻底消除 `Toggle Sidebar (⌘B)` 整页闪烁（`css-compiler.ts`、`dom-applier.ts`、`shadow-theme.ts`、`composer-stage.tsx`、`footer-hud.tsx`、`footer-hud-overlay.ts`、`composer-workspace.tsx`、`sidebar-beam.ts`、`native-page.tsx`）：**
+  - **移除误伤主内容区的 `:nth-child(2)` 布局规则**：彻底移除 `[data-testid="sidebar-split"] > div:nth-child(2):not([data-sash-handle]) { width: 1px !important }`（该规则在 `⌘B` 折叠/展开侧栏过渡帧会误命中整个主内容面板导致整页闪动），改为仅对语义分隔条 `[role="separator"], [data-panel-resize-handle-id]` 着色且永不篡改宽度。
+  - **零抖动缩放与幂等 DOM 同步**：将 `composerStage.onCardResize` 收敛为纯几何对齐（消除缩放帧上的全量引擎重同步与 3 次 `elementsFromPoint` 强制回流），以 `requestAnimationFrame` 合并 `footer-hud-overlay` 缩放回调并按需重绘，使 `dom-applier.ts`、`applyShadowScheme`、`composer-workspace` 与 `SidebarBeamController` 的属性/样式写入严格幂等，在 `detectNativeHostLang` 中记忆侧栏语言避免折叠侧栏误触语言切换，并在侧栏重建时同步重绑 `/oasis` 布局监听。
+
 ## 2.18.0 (2026-12-27)
 
 ## English

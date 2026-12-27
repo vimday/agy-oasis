@@ -81,19 +81,21 @@ export function alignFooterOverlayHost(
 ): ToolbarFreeSlot | null {
   const slot = measureToolbarFreeSlot(toolbar);
   if (!slot || slot.width < 36) {
-    host.style.display = 'none';
+    if (host.style.display !== 'none') host.style.display = 'none';
     return slot;
   }
   const cb = (host.offsetParent as HTMLElement | null) ?? parent;
   const cbr = cb.getBoundingClientRect();
   const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(cb) : null;
-  const top = Math.round(slot.top - cbr.top - (parseFloat(cs?.borderTopWidth || '0') || 0) + (cb.scrollTop || 0));
-  const left = Math.round(slot.left - cbr.left - (parseFloat(cs?.borderLeftWidth || '0') || 0) + (cb.scrollLeft || 0));
-  host.style.display = '';
-  host.style.top = `${top}px`;
-  host.style.left = `${left}px`;
-  host.style.width = `${slot.width}px`;
-  host.style.height = `${Math.round(slot.height)}px`;
+  const top = `${Math.round(slot.top - cbr.top - (parseFloat(cs?.borderTopWidth || '0') || 0) + (cb.scrollTop || 0))}px`;
+  const left = `${Math.round(slot.left - cbr.left - (parseFloat(cs?.borderLeftWidth || '0') || 0) + (cb.scrollLeft || 0))}px`;
+  const width = `${slot.width}px`;
+  const height = `${Math.round(slot.height)}px`;
+  if (host.style.display !== '') host.style.display = '';
+  if (host.style.top !== top) host.style.top = top;
+  if (host.style.left !== left) host.style.left = left;
+  if (host.style.width !== width) host.style.width = width;
+  if (host.style.height !== height) host.style.height = height;
   return slot;
 }
 
@@ -115,6 +117,11 @@ export function createFooterHostDock(): FooterHostDock {
   let isOverlay = false;
   let positionedHost: HTMLElement | null = null;
   let ro: ResizeObserver | null = null;
+  let roRaf: number | null = null;
+  const cancelRoRaf = () => {
+    if (roRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(roRaf);
+    roRaf = null;
+  };
 
   const releasePos = () => {
     if (!positionedHost) return;
@@ -151,6 +158,7 @@ export function createFooterHostDock(): FooterHostDock {
       const needMount = !handle || !handle.host.isConnected || handle.host.parentElement !== parent || isOverlay !== useOv || observedToolbar !== toolbar;
       if (remountOnly && !needMount) return 'unchanged';
       if (needMount) {
+        cancelRoRaf();
         ro?.disconnect(); ro = null;
         if (handle) { unmount?.(handle.container); handle.dispose(); }
         observedToolbar = toolbar; isOverlay = useOv; availW = undefined;
@@ -172,7 +180,13 @@ export function createFooterHostDock(): FooterHostDock {
         const RoCtor = (ctx.win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
         if (typeof RoCtor === 'function') {
           ro = new RoCtor((entries) => {
-            if (isOverlay) { if (align(ctx)) onResize(); return; }
+            if (isOverlay) {
+              if (typeof requestAnimationFrame === 'function') {
+                if (roRaf !== null) return;
+                roRaf = requestAnimationFrame(() => { roRaf = null; if (align(ctx)) onResize(); });
+              } else if (align(ctx)) onResize();
+              return;
+            }
             const w = entries[0]?.contentRect?.width ?? toolbar.getBoundingClientRect().width;
             if (w > 0 && Math.abs(w - toolbarW) >= 4) { toolbarW = w; onResize(); }
           });
@@ -189,6 +203,7 @@ export function createFooterHostDock(): FooterHostDock {
       return 'mounted';
     },
     clear(unmount) {
+      cancelRoRaf();
       ro?.disconnect(); ro = null;
       observedToolbar = null; isOverlay = false; availW = undefined;
       releasePos();

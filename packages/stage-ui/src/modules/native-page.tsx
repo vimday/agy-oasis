@@ -102,6 +102,7 @@ export function createNativePageModule(
   let keyListener: ((e: KeyboardEvent) => void) | null = null;
   let resizeListener: (() => void) | null = null;
   let layoutRO: ResizeObserver | null = null;
+  let observedSidebarEl: HTMLElement | null = null;
   let lastKnownTopPx = 0;
 
   const syncHostInsets = (ctx: StageRuntimeContext) => {
@@ -117,11 +118,12 @@ export function createNativePageModule(
   const bindLayoutObserver = (ctx: StageRuntimeContext) => {
     layoutRO?.disconnect();
     layoutRO = null;
+    observedSidebarEl = null;
     if (typeof ResizeObserver !== 'function') return;
     layoutRO = new ResizeObserver(() => { if (open && lastCtx) syncHostInsets(lastCtx); });
     if (ctx.doc.body) layoutRO.observe(ctx.doc.body);
     const sb = ctx.anchors.findSidebar();
-    if (sb) layoutRO.observe(sb);
+    if (sb) { observedSidebarEl = sb; layoutRO.observe(sb); }
     const sash = ctx.doc.querySelector('[data-testid="side-panel-sash"]');
     if (sash) layoutRO.observe(sash);
   };
@@ -301,7 +303,11 @@ export function createNativePageModule(
     onRemountCheck(ctx) {
       lastCtx = ctx;
       if (ctx.win.location?.pathname === '/oasis' && !open) openPage('live', false);
-      else if (open) syncHostInsets(ctx);
+      else if (open) {
+        const sb = ctx.anchors.findSidebar();
+        if (sb !== observedSidebarEl) bindLayoutObserver(ctx);
+        syncHostInsets(ctx);
+      }
     },
     dispose() {
       closePage(false);

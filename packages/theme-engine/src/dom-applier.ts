@@ -83,24 +83,30 @@ export function applyThemeToDocument(
     head.appendChild(styleEl);
   }
 
+  const setAttr = (k: string, v: string): void => {
+    if (typeof html.getAttribute !== 'function' || html.getAttribute(k) !== v) html.setAttribute(k, v);
+  };
+  const delAttr = (k: string): void => {
+    if (typeof html.getAttribute !== 'function' || html.getAttribute(k) !== null) html.removeAttribute(k);
+  };
   const syncAttrs = (nextOpts: ThemeMountOptions): void => {
-    html.setAttribute('data-oasis-theme', nextOpts.themeId || 'active');
-    if (nextOpts.scheme) html.setAttribute('data-oasis-scheme', nextOpts.scheme);
-    else html.removeAttribute('data-oasis-scheme');
-    if (nextOpts.deepCards !== false) html.setAttribute('data-oasis-cards', '1');
-    else html.removeAttribute('data-oasis-cards');
-    if (nextOpts.compactLayout) html.setAttribute('data-oasis-compact', '1');
-    else html.removeAttribute('data-oasis-compact');
+    setAttr('data-oasis-theme', nextOpts.themeId || 'active');
+    if (nextOpts.scheme) setAttr('data-oasis-scheme', nextOpts.scheme);
+    else delAttr('data-oasis-scheme');
+    if (nextOpts.deepCards !== false) setAttr('data-oasis-cards', '1');
+    else delAttr('data-oasis-cards');
+    if (nextOpts.compactLayout) setAttr('data-oasis-compact', '1');
+    else delAttr('data-oasis-compact');
   };
 
   syncAttrs(opts);
-  styleEl.textContent = css;
+  if (styleEl.textContent !== css) styleEl.textContent = css;
 
   return {
     update(nextCss: string, nextOpts: ThemeMountOptions = opts): void {
       if (!styleEl) return;
       syncAttrs(nextOpts);
-      styleEl.textContent = nextCss;
+      if (styleEl.textContent !== nextCss) styleEl.textContent = nextCss;
     },
     dispose(): void {
       if (styleEl && styleEl.parentNode) {
@@ -142,13 +148,17 @@ export function applyTypographyToDocument(doc: Document, css: string): AppliedTy
     styleEl.setAttribute(OASIS_TYPO_STYLE_ATTR, '1');
     head.appendChild(styleEl);
   }
-  html.setAttribute('data-oasis-typography', '1');
-  styleEl.textContent = css;
+  if (typeof html.getAttribute !== 'function' || html.getAttribute('data-oasis-typography') !== '1') {
+    html.setAttribute('data-oasis-typography', '1');
+  }
+  if (styleEl.textContent !== css) styleEl.textContent = css;
   return {
     update(next: string): void {
       if (!styleEl) return;
-      html.setAttribute('data-oasis-typography', '1');
-      styleEl.textContent = next;
+      if (typeof html.getAttribute !== 'function' || html.getAttribute('data-oasis-typography') !== '1') {
+        html.setAttribute('data-oasis-typography', '1');
+      }
+      if (styleEl.textContent !== next) styleEl.textContent = next;
     },
     dispose(): void {
       if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);

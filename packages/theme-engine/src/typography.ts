@@ -90,6 +90,76 @@ const GENERIC_FAMILIES = new Set([
 ]);
 const FEATURE_TOKEN_RE = /^([a-zA-Z0-9]{4})(?:\s*=\s*|\s+)?(0|1|on|off)?$/;
 const NEG_FEATURE_RE = /^-([a-zA-Z0-9]{4})$/;
+const GHOSTTY_COMPOSITE_FAMILY = 'OasisGhosttyMono';
+
+function firstNamedFamily(raw: string | undefined): string {
+  if (!raw) return '';
+  for (const part of raw.split(',')) {
+    const clean = sanitizeFontName(part);
+    if (clean && !GENERIC_FAMILIES.has(clean.toLowerCase())) return clean;
+  }
+  return '';
+}
+
+function localSrc(names: readonly string[]): string {
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  for (const n of names) {
+    const clean = sanitizeFontName(n);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parts.push(`local('${clean}')`);
+  }
+  return parts.join(',');
+}
+
+function monoWeightLocals(fam: string, weight: 400 | 500 | 600 | 700): string[] {
+  const isFiraNfm = /^firacode\s+nerd\s+font\s+mono$/i.test(fam);
+  const tag = weight === 400 ? 'Regular' : weight === 500 ? 'Medium' : weight === 600 ? 'SemiBold' : 'Bold';
+  const nfShort = weight === 400 ? 'Reg' : weight === 500 ? 'Med' : weight === 600 ? 'SemBd' : 'Bold';
+  const compact = fam.replace(/\s+/g, '');
+  const list: string[] = weight === 400 ? [fam, `${fam} Regular`] : [`${fam} ${tag}`];
+  if (isFiraNfm) {
+    list.push(`Fira Code ${tag} Nerd Font Complete Mono`, `FiraCodeNerdFontCompleteM-${tag}`, `FiraCodeNFM-${nfShort}`);
+  }
+  list.push(`${compact}-${tag}`);
+  if (weight !== 400) list.push(fam);
+  return list;
+}
+
+function italicWeightLocals(fam: string, weight: 300 | 400 | 500 | 600 | 700): string[] {
+  const tag = weight === 300 ? 'Light' : weight === 400 ? '' : weight === 500 ? 'Medium' : weight === 600 ? 'SemiBold' : 'Bold';
+  const dashed = fam.replace(/\s+/g, '-');
+  const compact = fam.replace(/\s+/g, '');
+  const mapleDash = fam.replace(/^Maple\s+Mono\b/i, 'MapleMono').replace(/\s+/g, '-');
+  const full = tag ? `${fam} ${tag} Italic` : `${fam} Italic`;
+  const ps = tag ? `${tag}Italic` : 'Italic';
+  const list = [full, `${mapleDash}-${ps}`, `${dashed}-${ps}`, `${compact}-${ps}`];
+  if (weight !== 400) list.push(`${fam} Italic`, `${mapleDash}-Italic`, `${compact}-Italic`);
+  return list;
+}
+
+/**
+ * Emits a Ghostty-compatible composite `@font-face` family (`OasisGhosttyMono`) that binds
+ * upright weights to the user's primary monospace font and ALL italic weights to their cursive
+ * italic face (e.g. `FiraCode Nerd Font Mono` upright + `Maple Mono NF CN Italic` cursive),
+ * so Chromium never synthesizes ugly slanted FiraCode on Shiki/Monaco/Prism/Markdown italics.
+ */
+export function buildGhosttyCompositeFontFace(opts: TypographyOptions): string {
+  const mono = firstNamedFamily(opts.monoFontFamily);
+  const italic = firstNamedFamily(opts.italicFontFamily) || (opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '');
+  if (!mono || !italic || (opts.italicComments === false && !opts.italicKeywords)) return '';
+  const faces: string[] = [];
+  for (const w of [400, 500, 600, 700] as const) {
+    faces.push(`@font-face{font-family:'${GHOSTTY_COMPOSITE_FAMILY}';font-style:normal;font-weight:${w};src:${localSrc(monoWeightLocals(mono, w))}}`);
+  }
+  for (const w of [300, 400, 500, 600, 700] as const) {
+    faces.push(`@font-face{font-family:'${GHOSTTY_COMPOSITE_FAMILY}';font-style:italic;font-weight:${w};src:${localSrc(italicWeightLocals(italic, w))}}`);
+  }
+  return faces.join('\n');
+}
 
 export function sanitizeFontName(raw: string): string {
   return raw.replace(/[\r\n{};<>\\"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 64);
@@ -206,25 +276,30 @@ export function resolveTypographyVars(opts: TypographyOptions): Record<string, s
 }
 
 const CODE_SURFACES =
-  ':is(pre,code,kbd,samp,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],[data-testid*="code"],[data-testid*="diff"],.shiki,.hljs,.prism-code,.cm-editor,.cm-content,.cm-line,.xterm,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .view-line,.monaco-diff-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"])';
+  ':where(:is(pre,code,kbd,samp,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],[data-testid*="code"],[data-testid*="diff"],.shiki,.hljs,.prism-code,.cm-editor,.cm-content,.cm-line,.xterm,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .view-line,.monaco-diff-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"]))';
 const CODE_DESCENDANTS =
-  ':is(pre,code,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],.shiki,.hljs,.prism-code,.cm-content,.cm-line,.monaco-editor .view-lines,.monaco-editor .view-line) :not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)';
+  ':where(pre,code,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],.shiki,.hljs,.prism-code,.cm-content,.cm-line,.monaco-editor .view-lines,.monaco-editor .view-line) :where(:not(.codicon):not([class*="codicon-"]):not(svg):not(svg *))';
 const COMMENT_ITALIC_SEL =
-  ':is(.hljs-comment,.hljs-doctag,.cm-comment,.mtki,.monaco-editor .mtki,.token.comment,.shiki span[style*="italic"],pre :is(em,i),code :is(em,i))';
-const KEYWORD_ITALIC_SEL = ':is(.hljs-keyword,.cm-keyword,.token.keyword)';
+  ':is(.hljs-comment,.hljs-doctag,.cm-comment,.tok-comment,.mtki,.monaco-editor .mtki,.token.comment,.token.prolog,.token.doctype,.shiki span[style*="italic"],[data-language] [class*="comment"],pre [class*="comment"],code [class*="comment"],pre :is(em,i,.italic,[style*="italic"]),code :is(em,i,.italic,[style*="italic"]))';
+const KEYWORD_ITALIC_SEL =
+  ':is(.hljs-keyword,.hljs-selector-tag,.cm-keyword,.tok-keyword,.token.keyword,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
+const PROSE_ITALIC_SEL =
+  ':is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="conversation-view"],[data-testid="step-plan"],[data-testid*="thought"],.markdown-body,.prose) :is(em,i:not(.codicon):not([class*="codicon-"]):not([aria-hidden="true"]),blockquote,blockquote p,.italic,[style*="font-style: italic"],[style*="font-style:italic"]):not(.codicon):not([class*="codicon-"])';
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
+  const fontFaceCss = buildGhosttyCompositeFontFace(opts);
+  const effectiveMono = fontFaceCss ? `'${GHOSTTY_COMPOSITE_FAMILY}', ${vars['--oasis-mono']}` : vars['--oasis-mono'];
   const varDecls = [
-    `--oasis-mono:${vars['--oasis-mono']};`,
-    `--font-mono:${vars['--oasis-mono']}!important;`,
-    `--font-code:${vars['--oasis-mono']}!important;`,
-    `--font-family-mono:${vars['--oasis-mono']}!important;`,
-    `--code-font-family:${vars['--oasis-mono']}!important;`,
-    `--editor-font-family:${vars['--oasis-mono']}!important;`,
-    `--monaco-monospace-font:${vars['--oasis-mono']}!important;`,
-    `--vscode-editor-font-family:${vars['--oasis-mono']}!important;`,
-    `--vscode-terminal-font-family:${vars['--oasis-mono']}!important;`,
+    `--oasis-mono:${effectiveMono};`,
+    `--font-mono:${effectiveMono}!important;`,
+    `--font-code:${effectiveMono}!important;`,
+    `--font-family-mono:${effectiveMono}!important;`,
+    `--code-font-family:${effectiveMono}!important;`,
+    `--editor-font-family:${effectiveMono}!important;`,
+    `--monaco-monospace-font:${effectiveMono}!important;`,
+    `--vscode-editor-font-family:${effectiveMono}!important;`,
+    `--vscode-terminal-font-family:${effectiveMono}!important;`,
     `--oasis-font-italic:${vars['--oasis-font-italic']};`,
     `--oasis-code-features:${vars['--oasis-code-features']};`,
     `--oasis-code-ligatures:${vars['--oasis-code-ligatures']};`,
@@ -233,24 +308,20 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
   const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;' : '';
+  const italicDecl = 'font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important';
   const rules: string[] = [
+    ...(fontFaceCss ? [fontFaceCss] : []),
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,
-    // letter-spacing: 0 !important is required so Chromium/HarfBuzz never disables calt/liga inside inherited prose (p/li).
+    // Low-specificity :where() lets italic comment/keyword/quote rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;text-rendering:optimizeLegibility;${thickenDecl}}`,
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
   if (opts.italicComments !== false && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
-    rules.push(
-      `${rootSel} ${COMMENT_ITALIC_SEL}{font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important}`,
-    );
-    rules.push(
-      `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{font-style:italic}`,
-    );
+    rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);
+    rules.push(`${rootSel} ${PROSE_ITALIC_SEL}{${italicDecl}}`);
   }
   if (opts.italicKeywords && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
-    rules.push(
-      `${rootSel} ${KEYWORD_ITALIC_SEL}{font-family:var(--oasis-font-italic)!important;font-style:italic!important;letter-spacing:0!important}`,
-    );
+    rules.push(`${rootSel} ${KEYWORD_ITALIC_SEL}{${italicDecl}}`);
   }
   return rules.join('\n');
 }

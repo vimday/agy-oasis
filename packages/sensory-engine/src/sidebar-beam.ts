@@ -203,8 +203,8 @@ export class SidebarBeamController {
       this.undecorateRow(row);
       return;
     }
-    row.setAttribute('data-oasis-sb-running', 'true');
-    row.setAttribute('data-oasis-sb-state', state);
+    if (row.getAttribute('data-oasis-sb-running') !== 'true') row.setAttribute('data-oasis-sb-running', 'true');
+    if (row.getAttribute('data-oasis-sb-state') !== state) row.setAttribute('data-oasis-sb-state', state);
     const existing = this.findDirectBeamLayer(row);
     if (!existing || !existing.querySelector('.oasis-sb-orbit-ring')) {
       existing?.remove();

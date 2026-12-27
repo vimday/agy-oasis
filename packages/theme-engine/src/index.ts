@@ -86,6 +86,7 @@ export {
   DEFAULT_ITALIC_FALLBACKS,
   DEFAULT_MONO_FALLBACKS,
   TYPOGRAPHY_PRESETS,
+  buildGhosttyCompositeFontFace,
   buildSafeFontStack,
   compileStandaloneTypographyCss,
   compileTypographyRules,

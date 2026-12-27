@@ -119,13 +119,15 @@ export function createComposerWorkspaceModule(
 
   const alignHostToCard = (host: HTMLElement, card: HTMLElement, win: Window) => {
     const cr = card.getBoundingClientRect?.();
-    if (!cr || cr.width <= 0 || cr.height <= 0) { host.style.display = 'none'; return; }
+    if (!cr || cr.width <= 0 || cr.height <= 0) { if (host.style.display !== 'none') host.style.display = 'none'; return; }
     const vh = win.innerHeight || 900;
-    const top = Math.min(Math.round(cr.bottom + 4), Math.max(8, vh - 30));
-    host.style.display = '';
-    host.style.left = `${Math.round(cr.left)}px`;
-    host.style.top = `${top}px`;
-    host.style.width = `${Math.max(160, Math.round(cr.width))}px`;
+    const top = `${Math.min(Math.round(cr.bottom + 4), Math.max(8, vh - 30))}px`;
+    const left = `${Math.round(cr.left)}px`;
+    const width = `${Math.max(160, Math.round(cr.width))}px`;
+    if (host.style.display !== '') host.style.display = '';
+    if (host.style.left !== left) host.style.left = left;
+    if (host.style.top !== top) host.style.top = top;
+    if (host.style.width !== width) host.style.width = width;
   };
 
   const paint = (ctx: StageRuntimeContext) => {

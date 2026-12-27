@@ -85,19 +85,14 @@ export interface NativeHostAppearance {
 const HOST_CHROME_EN = new Set(['new conversation', 'automations', 'plugins', 'customizations', 'inbox', 'settings']);
 const HOST_CHROME_ZH_CN = new Set(['新建会话', '自动化', '插件', '自定义', '收件箱', '设置']);
 const HOST_CHROME_ZH_TW = new Set(['新增對話', '自動化', '外掛', '自訂', '收件匣', '設定']);
+const cachedSidebarLang = new WeakMap<Document, LocaleId>();
 
-/**
- * Detects Antigravity's actual rendered UI language from real sidebar chrome labels first,
- * then `<html lang>`, defaulting cleanly to `'en'` (NEVER OS `navigator.language`).
- */
 export function detectNativeHostLang(
   doc?: Document | null,
   opts?: { ignoreDomText?: boolean },
 ): LocaleId {
   if (!opts?.ignoreDomText && doc && typeof doc.querySelectorAll === 'function') {
-    let enHits = 0;
-    let zhCnHits = 0;
-    let zhTwHits = 0;
+    let enHits = 0, zhCnHits = 0, zhTwHits = 0;
     const els = doc.querySelectorAll(
       '[data-testid="sidebar-navigation-items"] a, [data-testid="sidebar-navigation-items"] button, [role="navigation"] a, [role="navigation"] button, nav a, nav button',
     );
@@ -111,9 +106,13 @@ export function detectNativeHostLang(
       else if (HOST_CHROME_ZH_TW.has(raw)) zhTwHits += 1;
       else if (HOST_CHROME_ZH_CN.has(raw)) zhCnHits += 1;
     }
-    if (zhTwHits > 0 && zhTwHits >= zhCnHits && zhTwHits >= enHits) return 'zh-TW';
-    if (zhCnHits > 0 && zhCnHits >= enHits) return 'zh-CN';
-    if (enHits > 0) return 'en';
+    const hit: LocaleId | null =
+      zhTwHits > 0 && zhTwHits >= zhCnHits && zhTwHits >= enHits ? 'zh-TW'
+        : zhCnHits > 0 && zhCnHits >= enHits ? 'zh-CN'
+        : enHits > 0 ? 'en' : null;
+    if (hit) { cachedSidebarLang.set(doc, hit); return hit; }
+    const remembered = cachedSidebarLang.get(doc);
+    if (remembered) return remembered;
   }
   const htmlLang = typeof doc?.documentElement?.lang === 'string' ? doc.documentElement.lang.trim() : '';
   return htmlLang ? matchLocale(htmlLang) : 'en';
@@ -292,7 +291,8 @@ export function observeHostPolarity(doc: Document, win: Window, onChange: () => 
 
 export function applyShadowScheme(host: HTMLElement | null | undefined, isDark: boolean): void {
   if (!host) return;
-  host.setAttribute('data-oasis-scheme', isDark ? 'dark' : 'light');
+  const val = isDark ? 'dark' : 'light';
+  if (typeof host.getAttribute !== 'function' || host.getAttribute('data-oasis-scheme') !== val) host.setAttribute('data-oasis-scheme', val);
 }
 
 export function hexToRgb255(hex: string): [number, number, number] {

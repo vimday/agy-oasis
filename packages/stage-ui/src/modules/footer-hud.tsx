@@ -312,7 +312,7 @@ export function createFooterHudModule(): StageHostModule {
     mount(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
     update(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
     onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx, true); },
-    onCardResize(_card, ctx) { dock.align(ctx); paint(ctx); },
+    onCardResize(_card, ctx) { if (dock.align(ctx)) paint(ctx); },
     dispose() {
       lastCtx?.setRingSpotlight(false); unregFloating?.(); unregFloating = null;
       marketCtrl.dispose(); unbindFocus(lastCtx); breakdownOpen = false;

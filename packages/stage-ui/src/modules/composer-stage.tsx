@@ -319,7 +319,7 @@ export function createComposerStageModule(
     shouldEnable: needsAnyStageVisual,
     mount(ctx) { lastCtx = ctx; registerPreviewer?.(previewer); mountDom(ctx); },
     update(ctx) { syncCardMount(ctx.anchors.findComposerCard(), ctx, true); },
-    onCardResize(card, ctx) { syncCardMount(card, ctx, true, true); },
+    onCardResize(card, ctx) { syncCardMount(card, ctx, false, false); },
     onRemountCheck(ctx, meta) {
       lastCtx = ctx;
       const card = ctx.anchors.findComposerCard();

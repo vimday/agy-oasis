@@ -1,5 +1,7 @@
 import type { OasisConfig } from '@agy-oasis/protocol';
-import { compileFromThemeConfig } from '@agy-oasis/theme-engine/node.js';
+import {
+  compileFromThemeConfig, compileStandaloneTypographyCss, typographyOptionsFromParams,
+} from '@agy-oasis/theme-engine/node.js';
 
 export interface StageSyncPayload {
   config: OasisConfig;
@@ -149,21 +151,24 @@ export function buildSwarmInjectionSource(
   customCss = '',
   systemMode: 'dark' | 'light' = 'dark',
 ): string {
-  if (!config.theme.applyToHost) {
+  const standaloneTypo = !config.theme.applyToHost && Boolean(config.theme.applyTypographyToHost);
+  if (!config.theme.applyToHost && !standaloneTypo) {
     return `(function(){
   try { const n = document.getElementById('agy-oasis-swarm-theme'); if (n) n.remove(); } catch {}
   try {
     const h = document.documentElement;
-    if (h && typeof h.removeAttribute === 'function') { h.removeAttribute('data-oasis-theme'); h.removeAttribute('data-oasis-scheme'); h.removeAttribute('data-oasis-cards'); h.removeAttribute('data-oasis-compact'); }
+    if (h && typeof h.removeAttribute === 'function') { h.removeAttribute('data-oasis-theme'); h.removeAttribute('data-oasis-scheme'); h.removeAttribute('data-oasis-cards'); h.removeAttribute('data-oasis-compact'); h.removeAttribute('data-oasis-typography'); }
   } catch {}
   try { delete globalThis.__agyOasisTheme; } catch {}
 })();`;
   }
-  const compiled = compileFromThemeConfig(config.theme, { systemMode, customCss });
-  const fullCss = compiled.css;
+  const compiled = standaloneTypo ? null : compileFromThemeConfig(config.theme, { systemMode, customCss });
+  const fullCss = standaloneTypo
+    ? compileStandaloneTypographyCss(typographyOptionsFromParams(config.theme.params))
+    : compiled!.css;
   const preset = JSON.stringify(config.theme.preset);
-  const scheme = JSON.stringify(compiled.tokens.mode);
-  const compact = config.theme.params.compactLayout ? '1' : '';
+  const scheme = JSON.stringify(compiled ? compiled.tokens.mode : systemMode);
+  const compact = !standaloneTypo && config.theme.params.compactLayout ? '1' : '';
   return `(function(){
   const id = 'agy-oasis-swarm-theme';
   let el = document.getElementById(id);
@@ -173,20 +178,29 @@ export function buildSwarmInjectionSource(
     const host = document.head || document.documentElement;
     if (host) host.appendChild(el);
   }
-  el.textContent = ${JSON.stringify(fullCss)};
+  const nextCss = ${JSON.stringify(fullCss)};
+  if (el.textContent !== nextCss) el.textContent = nextCss;
   const h = document.documentElement;
   if (h && typeof h.setAttribute === 'function') {
-    h.setAttribute('data-oasis-theme', ${preset});
-    h.setAttribute('data-oasis-scheme', ${scheme});
-    h.setAttribute('data-oasis-cards', '1');
-    if (${JSON.stringify(compact)}) h.setAttribute('data-oasis-compact', '1');
-    else if (typeof h.removeAttribute === 'function') h.removeAttribute('data-oasis-compact');
+    const hasGet = typeof h.getAttribute === 'function';
+    const delA = (k) => { if (typeof h.removeAttribute === 'function' && (!hasGet || h.getAttribute(k) !== null)) h.removeAttribute(k); };
+    if (${JSON.stringify(standaloneTypo)}) {
+      delA('data-oasis-theme'); delA('data-oasis-scheme'); delA('data-oasis-cards'); delA('data-oasis-compact');
+      if (!hasGet || h.getAttribute('data-oasis-typography') !== '1') h.setAttribute('data-oasis-typography', '1');
+    } else {
+      delA('data-oasis-typography');
+      if (!hasGet || h.getAttribute('data-oasis-theme') !== ${preset}) h.setAttribute('data-oasis-theme', ${preset});
+      if (!hasGet || h.getAttribute('data-oasis-scheme') !== ${scheme}) h.setAttribute('data-oasis-scheme', ${scheme});
+      if (!hasGet || h.getAttribute('data-oasis-cards') !== '1') h.setAttribute('data-oasis-cards', '1');
+      if (${JSON.stringify(compact)}) { if (!hasGet || h.getAttribute('data-oasis-compact') !== '1') h.setAttribute('data-oasis-compact', '1'); }
+      else delA('data-oasis-compact');
+    }
   }
   globalThis.__agyOasisTheme = {
     dispose() {
       const n = document.getElementById(id); if (n) n.remove();
       const r = document.documentElement;
-      if (r && typeof r.removeAttribute === 'function') { r.removeAttribute('data-oasis-theme'); r.removeAttribute('data-oasis-scheme'); r.removeAttribute('data-oasis-cards'); r.removeAttribute('data-oasis-compact'); }
+      if (r && typeof r.removeAttribute === 'function') { r.removeAttribute('data-oasis-theme'); r.removeAttribute('data-oasis-scheme'); r.removeAttribute('data-oasis-cards'); r.removeAttribute('data-oasis-compact'); r.removeAttribute('data-oasis-typography'); }
     }
   };
 })();`;
