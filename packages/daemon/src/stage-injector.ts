@@ -41,22 +41,41 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
   if (!stageBundleCode.trim()) return '';
   const stateJson = JSON.stringify(initialState);
   return `(function(){
+  try { globalThis.__agyOasisDisposeRpc?.(); } catch {}
   if (globalThis.__OasisStage) {
     try { globalThis.__OasisStage.teardownAll && globalThis.__OasisStage.teardownAll(); } catch {}
     try { delete globalThis.__OasisStage; } catch {}
   }
   const pending = new Map();
   const chunkBufs = new Map();
+  // The renderer may survive reinjection, including delayed replies from the old bridge.
+  const generation = (globalThis.__agyOasisRpcGeneration || 0) + 1;
+  globalThis.__agyOasisRpcGeneration = generation;
   let seq = 1;
+  const disposeRpc = () => {
+    if (globalThis.__agyOasisDisposeRpc !== disposeRpc) return;
+    delete globalThis.__agyOasisDisposeRpc;
+    delete globalThis.__agyOasisReceive;
+    delete globalThis.__agyOasisReceiveChunk;
+    for (const entry of pending.values()) {
+      if (entry.timer != null && typeof clearTimeout === 'function') clearTimeout(entry.timer);
+      entry.reject(new Error('Oasis RPC bridge disposed'));
+    }
+    pending.clear();
+    chunkBufs.clear();
+  };
+  globalThis.__agyOasisDisposeRpc = disposeRpc;
   globalThis.__agyOasisReceive = (id, reply) => {
     const entry = pending.get(id);
     if (!entry) return;
     pending.delete(id);
-    if (entry.timer && typeof clearTimeout === 'function') clearTimeout(entry.timer);
+    chunkBufs.delete(id);
+    if (entry.timer != null && typeof clearTimeout === 'function') clearTimeout(entry.timer);
     if (reply && reply.ok === false) entry.reject(new Error(reply.error || 'RPC error'));
     else entry.resolve(reply && 'data' in reply ? reply.data : reply);
   };
   globalThis.__agyOasisReceiveChunk = (id, idx, total, chunk) => {
+    if (!pending.has(id)) return 'abort';
     if (idx < 0) {
       chunkBufs.delete(id);
       globalThis.__agyOasisReceive(id, { ok: false, error: 'Chunked reply aborted' });
@@ -86,11 +105,15 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
     return 25000;
   };
   const sendRpc = (method, params) => new Promise((resolve, reject) => {
+    if (globalThis.__agyOasisDisposeRpc !== disposeRpc) {
+      reject(new Error('Oasis RPC bridge disposed'));
+      return;
+    }
     if (typeof globalThis.__agyOasisHost !== 'function') {
       reject(new Error('Oasis host binding unavailable'));
       return;
     }
-    const id = seq++;
+    const id = generation + ':' + seq++;
     const timer = typeof setTimeout === 'function' ? setTimeout(() => {
       if (!pending.delete(id)) return;
       chunkBufs.delete(id);
@@ -100,7 +123,7 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
     try { globalThis.__agyOasisHost(JSON.stringify({ id, method, params: params || {} })); }
     catch (err) {
       pending.delete(id);
-      if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+      if (timer != null && typeof clearTimeout === 'function') clearTimeout(timer);
       reject(err);
     }
   });
@@ -114,6 +137,7 @@ export function buildStageInjectionSource(stageBundleCode: string, initialState:
   const bridge = {
     rpc: sendRpc,
     emit(payload) {
+      if (globalThis.__agyOasisDisposeRpc !== disposeRpc) return;
       const event = String(payload?.event || payload?.type || 'event');
       if (event === 'officePreviewPage' && payload && payload.data) {
         try { globalThis.__OasisStage?.sync?.({ officePreview: payload.data }); } catch {}

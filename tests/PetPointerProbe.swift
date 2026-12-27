@@ -132,6 +132,15 @@ enum PetPointerProbe {
         check(!controller.longPressActive && actions.count == 2, "A cancelled press triggered an action")
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let target = CGPoint(x: nose.x + 64, y: nose.y)
+            controller.physicsState.triggerStroll(character: "pup", origin: origin, size: rect.size,
+                                                 now: CFAbsoluteTimeGetCurrent(), continuous: true)
+            app.sendEvent(event(.leftMouseDown, flags: .option))
+            check(!canvas.hasActivePointerCapture, "Declined guide took ownership of a stroll")
+            app.sendEvent(event(.leftMouseDragged, at: target))
+            app.sendEvent(event(.leftMouseUp, at: target))
+            check(controller.physicsState.continuousWalk && controller.physicsState.gait.repeatWhileGuided
+                && controller.physicsState.isStrolling, "Declined guide stopped continuous walking")
+            controller.physicsState.reset()
             app.sendEvent(event(.leftMouseDown, flags: .option))
             app.sendEvent(event(.leftMouseDragged, at: target))
             check(controller.physicsState.isRoaming && window.frame.origin == origin, "Guide teleported the panel")
@@ -201,7 +210,7 @@ enum PetPointerProbe {
                 controller.state.character = id
                 controller.handleQuickPlay("stroll")
                 controller.handleQuickPlay("chase")
-                controller.beginWalkGuide()
+                check(!controller.beginWalkGuide(), "Guide accepted an unavailable look")
                 controller.guideWalk(to: 120)
                 check(!controller.physicsState.isWalking && !window.ignoresMouseEvents,
                       "Unavailable walking should leave \(id) interactive")

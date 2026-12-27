@@ -20,7 +20,7 @@ describe('Composer stability hardening & Atelier flagship dual-polarity theme', 
       onEvent(fn) { handlers.add(fn); return () => handlers.delete(fn); },
       onClose() { return () => {}; },
     };
-    let mainFrameId = 'main-frame-1';
+    let mainFrameId = null; // The initial Page.getFrameTree probe may time out.
     let reloads = 0;
     const unbind = cdpReload.bindTargetSessionEvents({
       session: fakeSession,
@@ -37,18 +37,32 @@ describe('Composer stability hardening & Atelier flagship dual-polarity theme', 
       onReload: async () => { reloads += 1; },
       onSessionClosed() {},
     });
+    const context = (frameId) => {
+      for (const h of handlers) {
+        h({ method: 'Runtime.executionContextCreated', params: { context: { auxData: { isDefault: true, type: 'default', frameId } } } });
+      }
+    };
     try {
+      context('sidecar');
       for (const h of handlers) {
-        h({ method: 'Runtime.executionContextCreated', params: { context: { auxData: { isDefault: true, type: 'default', frameId: 'subframe-99' } } } });
+        h({ method: 'Page.frameNavigated', params: { frame: { id: 'sidecar', parentId: 'main-frame-1' } } });
       }
       await new Promise((r) => setTimeout(r, 40));
-      assert.equal(reloads, 0, 'Subframe context creation must NOT trigger Hub reload');
+      assert.equal(reloads, 0, 'Sidecar must not reload a Hub with an unknown main frame');
+      for (const h of handlers) {
+        h({ method: 'Page.frameNavigated', params: { frame: { id: 'main-frame-1' } } });
+      }
+      assert.equal(mainFrameId, 'main-frame-1');
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal(reloads, 1, 'A top-level navigation must recover even after a probe timeout');
+      context('sidecar');
+      context(undefined);
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal(reloads, 1, 'Child and unidentified contexts must not reload the Hub');
 
-      for (const h of handlers) {
-        h({ method: 'Runtime.executionContextCreated', params: { context: { auxData: { isDefault: true, type: 'default', frameId: 'main-frame-1' } } } });
-      }
+      context(mainFrameId);
       await new Promise((r) => setTimeout(r, 40));
-      assert.equal(reloads, 1, 'Main-frame context creation must trigger Hub reload');
+      assert.equal(reloads, 2, 'Main-frame context creation must trigger Hub reload');
     } finally {
       unbind();
     }

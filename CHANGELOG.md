@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.21.1 (2026-12-28)
+
+## English
+
+### Dual-Sidebar Layout Stabilization, Balanced Agent-Activity Calligraphic Cursive, Joi WebGL2 Context Recovery & Metal GPU Frame-Gated Portrait Audio
+- **Dual-Sidebar & Sidepanel Stability Hardening (`host-layout.ts`, `cdp-reload.ts`, `stage-injector.ts`, `studio-stream.ts`, `sidecar-launcher.ts`, `composer-stage.tsx`, `composer-workspace.tsx`, `footer-hud-overlay.ts`, `footer-hud.tsx`, `native-page.tsx`, `anchor-registry.ts`, `overview-panel.tsx`):**
+  - Added `observeHostLayout` combining ancestor/split-pane `ResizeObserver` with layout-chain-only `transitionstart`/`transitionend`/`transitioncancel` tracking (`0` idle RAF) to eliminate composer Git bar drift (`110px → 0px`) and dual-sidebar toggle misalignment (`62/77 → 0/77`), while closing portaled `gitBranchMenu` on collapse.
+  - Restricted CDP reload triggers strictly to main-frame navigations and execution contexts (`!frame.parentId`), added monotonic `__agyOasisRpcGeneration` + `disposeRpc()` isolation, and added a `200ms` collapse grace window in `studio-stream.ts` to prevent transient split collapses from reconnecting framed Sidecars (`8 → 0`).
+  - Hardened `openAntigravitySidecarPane` with visibility/non-zero-rect filtering and mid-launch native close cancellation (`method: 'cancelled'`) so manual closes never reopen or trigger fallback toasts; chunked long Overview agent lists with `content-visibility: auto`.
+- **Balanced, Complete Agent-Activity Calligraphic Cursive (`thought-cursive.ts`, `typography.ts`, `overview-panel-views.tsx`, `AtelierTypographyCard.tsx`):**
+  - Scoped incremental `MutationObserver` updates strictly inside `[data-testid="conversation-view"]` (zero full-transcript rescans on telemetry or sidebar ticks) while fixing all real Antigravity DOM misses: `Thinking...` (`<em>`/`<i>`/`.italic`), multi-word `Message from <Role> (research)`, `Started [icon] <Subagent Role>`, `Explored files, ran commands, edited files`, single-text `Ran ...` / `... finished` summary buttons, multi-unit live focus clocks (`Diagnosing ... 19m 31s` with crisp upright clock), active step-plan items, and Overview active step / subagent working status.
+  - Preserved strictly upright typography on outer prose, headings, blockquotes, inline code, `<pre>` terminal blocks (with joined programming ligatures), filenames/arguments in split tool rows (`Read host-layout.ts`, `Ran npm test`), and completed/pending checklist items.
+- **Joi WebGL2 Recovery, Native Metal Frame-Gated Audio & Strict Prebuilt Bundle Verification (`joi-cutout.ts`, `JoiProjection.tsx`, `pet-stage-webgl.ts`, `OasisDesktopPetPortrait.swift`, `OasisDesktopPetHologram.swift`, `OasisDesktopPetCanvas.swift`, `OasisDesktopPetPresentation.swift`, `OasisDesktopPetWalk.swift`, `plugin-transaction.mjs`, `browser-catalogs.mjs`):**
+  - Separated recoverable GPU context loss (`webglcontextlost`/`webglcontextrestored`) from real media errors in Studio's Joi hologram renderer, eliminated 60fps `clientWidth` reflows, and deferred `WEBGL_lose_context` to detached canvases only.
+  - Replaced timer-based talk unmuting in macOS `PetPortraitPlayback` with a true Metal GPU command-buffer completion gate (`onTalkFrameRendered` inside `cmd.addCompletedHandler` + `replyGeneration` + 5s watchdog + `muteAndRewind()` + `deinit { close() }`), preventing early taps from releasing audio ahead of the first composited talk frame, alongside guarded frontal walks and smooth drag-walk outro resume.
+  - Tightened `plugin-transaction.mjs` to reject empty, blank, or missing `AGY_OASIS_VERSION` / `manifest.version` before stopping the Sidecar; losslessly packed `pet-quips-data.ts` (`stage-ui.js` `1277.9 / 1280 KB`, `studio-ui.js` `904.3 / 960 KB`) and aligned README / `docs/pet-walk.md` specs.
+
+## 简体中文
+
+### 双侧栏切换零漂移稳态加固、均衡精准的 Agent 活动连笔艺术字、Joi WebGL2 上下文无感恢复与 Metal GPU 首帧门控音画同步
+- **双侧栏与 Sidepanel 稳定性全面加固（`host-layout.ts`、`cdp-reload.ts`、`stage-injector.ts`、`studio-stream.ts`、`sidecar-launcher.ts`、`composer-stage.tsx`、`composer-workspace.tsx`、`footer-hud-overlay.ts`、`footer-hud.tsx`、`native-page.tsx`、`anchor-registry.ts`、`overview-panel.tsx`）：**
+  - 新增 `observeHostLayout` 同时跟踪布局祖先链/分栏 `ResizeObserver` 与自身布局链位置过渡事件（空闲严格零 RAF），彻底消除输入框 Git 栏偏移（`110px → 0px`）与双栏切换错位（`62/77 → 0/77`），并在收起时同步关闭分支菜单。
+  - 将 CDP 重载严格限定在主帧导航与主执行上下文（`!frame.parentId`），引入单调递增 `__agyOasisRpcGeneration` + `disposeRpc()` 隔离重注入 RPC，并在 `studio-stream.ts` 为内嵌 Sidecar 增加 `200ms` 短收缩缓冲，杜绝双栏动画触发额外重连（`8 次 → 0 次`）。
+  - 加固 `openAntigravitySidecarPane` 的可见性/零宽过滤与中途手动关闭取消逻辑（`cancelled`），杜绝手关后意外重开或误弹警告；Overview 长子代理列表分块并启用 `content-visibility: auto`。
+- **均衡且完整的 Agent 工作轨迹连笔艺术字（`thought-cursive.ts`、`typography.ts`、`overview-panel-views.tsx`、`AtelierTypographyCard.tsx`）：**
+  - 采用限定在 `[data-testid="conversation-view"]` 内的增量 `MutationObserver`（零整页重扫），并在保持正文、文件名、命令参数、代码块与普通清单直立清晰的前提下，完整补齐并放宽以下 Agent 活动行：`Thinking...`（含 `<em>`/`<i>`/`.italic`）、多词角色 `Message from ... (research)`、`Started` 及其角色名、`Explored files, ran commands, edited files`、单文本 `Ran ...` / `... finished` 摘要按钮、含组合时长（如 `19m 31s`）的实时焦点行（时钟保持直立）、步骤清单当前步骤以及 Overview 活跃状态与进行中子代理状态。
+- **Joi WebGL2 上下文恢复、原生 Metal 音画首帧门控与安装包版本严检（`joi-cutout.ts`、`JoiProjection.tsx`、`pet-stage-webgl.ts`、`OasisDesktopPetPortrait.swift`、`OasisDesktopPetHologram.swift`、`OasisDesktopPetCanvas.swift`、`OasisDesktopPetPresentation.swift`、`OasisDesktopPetWalk.swift`、`plugin-transaction.mjs`、`browser-catalogs.mjs`）：**
+  - 在 Studio 全息 Joi 预览中拆分可恢复的 GPU 上下文丢失（监听 `webglcontextrestored` 静默恢复）与真实媒体错误，消除 60fps `clientWidth` 布局回流，仅在画布脱离 DOM 后释放 WebGL 上下文。
+  - 将 macOS 原生 `PetPortraitPlayback` 的开声时机升级为真正的 Metal 命令缓冲区完成门控（`onTalkFrameRendered` 于 `cmd.addCompletedHandler` 触发 + `replyGeneration` + 5 秒防呆 + `muteAndRewind()` 先暂停再 seek + `deinit { close() }`），杜绝早期轻点时音频早于首帧画面出声，同时加固正面步行防误触与拖拽收步续接。
+  - 收紧 `plugin-transaction.mjs` 预构建版本一致性校验（拒绝空/缺失/空白版本号），无损打包 `pet-quips-data.ts`（`stage-ui.js` `1277.9 / 1280 KB`、`studio-ui.js` `904.3 / 960 KB`），并统一中英文 README 与 `docs/pet-walk.md` 说明。
+
 ## 2.21.0 (2026-12-27)
 
 ## English

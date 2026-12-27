@@ -52,6 +52,7 @@ struct PetHologramFrame {
     let timeSec: Float
     let moodCode: Float // 0=normal, 1=working/reading, 2=waiting, 3=error, 4=happy
     let isDark: Bool
+    let onTalkFrameRendered: (() -> Void)?
 }
 
 let kPetHologramShaderSource = """
@@ -375,9 +376,13 @@ final class PetHologramMetalPass {
         // Keep CVMetalTexture handles alive until GPU command buffer finishes.
         let keepIdle = idleBound.handle
         let keepTalk = talkBound?.handle
-        cmd.addCompletedHandler { _ in
+        let onTalk = talkBound == nil ? nil : frame.onTalkFrameRendered
+        cmd.addCompletedHandler { buffer in
             _ = keepIdle
             _ = keepTalk
+            if buffer.status == .completed, let onTalk {
+                DispatchQueue.main.async { onTalk() }
+            }
         }
         cmd.present(drawable)
         cmd.commit()

@@ -30,8 +30,8 @@ export function createComposerStageModule(
 
   const syncYieldState = (card: HTMLElement | null, ctx: StageRuntimeContext) => {
     if (!shellEl) return;
-    const yielded = Boolean(card && ctx.anchors.detectComposerTopObstruction(card));
-    shellEl.setAttribute('data-yielded', yielded ? '1' : '0');
+    const yielded = card && ctx.anchors.detectComposerTopObstruction(card) ? '1' : '0';
+    if (shellEl.getAttribute('data-yielded') !== yielded) shellEl.setAttribute('data-yielded', yielded);
   };
 
   const inputCtrl = createComposerStageInputController({
@@ -46,11 +46,10 @@ export function createComposerStageModule(
   });
 
   const releasePosHost = (el: HTMLElement | null) => {
-    if (!el) return;
-    if (!el.querySelector?.(':scope > [data-oasis-root="footer-hud"]')) {
-      const prev = el.getAttribute?.('data-oasis-pos-prev');
-      if (prev !== null && prev !== undefined) { el.style.position = prev; el.removeAttribute?.('data-oasis-pos-prev'); }
-    }
+    const prev = el?.getAttribute?.('data-oasis-pos-prev');
+    if (!el || prev == null || el.querySelector?.(':scope > [data-oasis-root="footer-hud"]')) return;
+    if (el.style.position === 'relative') el.style.position = prev;
+    el.removeAttribute?.('data-oasis-pos-prev');
   };
 
   const teardownStageDom = () => {
@@ -78,12 +77,14 @@ export function createComposerStageModule(
   const alignOverlayToCard = (card: HTMLElement, ctx: StageRuntimeContext, checkYield = false) => {
     if (!mountHandle) return;
     const parent = ctx.anchors.findUnclippedOverlayHost(card);
-    if (mountHandle.host.parentElement !== parent) {
-      if (ctx.win.getComputedStyle(parent).position === 'static') {
-        if (positionedHost && positionedHost !== parent) { releasePosHost(positionedHost); positionedHost = null; }
+    if (positionedHost !== parent) {
+      releasePosHost(positionedHost); positionedHost = parent;
+      if (parent !== ctx.doc.body && ctx.win.getComputedStyle(parent).position === 'static') {
         if (!parent.hasAttribute?.('data-oasis-pos-prev')) parent.setAttribute?.('data-oasis-pos-prev', parent.style.position || '');
-        positionedHost = parent; parent.style.position = 'relative';
+        parent.style.position = 'relative';
       }
+    }
+    if (mountHandle.host.parentElement !== parent) {
       parent.appendChild(mountHandle.host); lastPosKey = ''; lastSizeKey = '';
     }
     const cr = card.getBoundingClientRect();
@@ -96,10 +97,11 @@ export function createComposerStageModule(
     const h = Math.max(40, Math.round(cr.height || card.offsetHeight || 96));
     const r = Math.max(8, parseFloat(ctx.win.getComputedStyle(card).borderTopLeftRadius) || 16);
     leftMarginPx = Math.max(0, Math.round(cr.left)); rightMarginPx = Math.max(0, Math.round((ctx.win.innerWidth || 1280) - cr.right));
-    const prevW = lastCardW; lastCardW = w; lastCardH = h; lastCardR = r;
+    const initial = !lastCardW; lastCardW = w; lastCardH = h; lastCardR = r;
     const dpr = Math.min(3, ctx.win.devicePixelRatio || 1);
     const posKey = `${top}|${left}`, sizeKey = `${w}|${h}|${r}|${dpr}`;
     const posMoved = posKey !== lastPosKey, sizeChanged = sizeKey !== lastSizeKey;
+    if (checkYield || initial || (posMoved && !sizeChanged)) syncYieldState(card, ctx);
     if (posMoved) { lastPosKey = posKey; mountHandle.host.style.top = `${top}px`; mountHandle.host.style.left = `${left}px`; }
     if (sizeChanged) {
       lastSizeKey = sizeKey;
@@ -108,28 +110,29 @@ export function createComposerStageModule(
       mountHandle.host.style.setProperty('--oasis-piano-pad', `${padX}px`);
       ringCtrl?.resize(w + 4, h + 4, r + 1, true); livingStage?.resize(w, h);
       const commitCanvases = () => {
-        if (w !== prevW || prevW === 0) { pianoEngine?.syncSize(lastCardW, Math.max(18, Math.round(lastCardR + 4))); pianoEngine?.drawIfDirty(true); }
+        canvasResizeTimer = null;
+        if (!mountHandle?.host.isConnected || !card.isConnected) return;
+        if (!initial && !checkYield) syncYieldState(card, ctx);
+        // syncSize checks the backing store itself. A height-only event can follow an uncommitted width change.
+        pianoEngine?.syncSize(w, padX); pianoEngine?.drawIfDirty();
         syncBeamCanvasGeometry();
       };
-      // During live sidebar/sidepanel width slides (prevW > 0), keep CSS compositor-scaled sizes synced at 0 frame lag
-      // and defer WebGL/2D backing-store reallocation until motion settles to avoid macOS IOSurface flashes.
-      if (prevW === 0 || typeof setTimeout !== 'function') {
-        clearCanvasResizeTimer();
-        commitCanvases();
-      } else {
+      // Follow the card in CSS during a slide and allocate only the settled backing stores.
+      clearCanvasResizeTimer();
+      if (initial || typeof setTimeout !== 'function') commitCanvases();
+      else {
         if (pianoCanvas) pianoCanvas.style.width = `${w}px`;
         if (beamCanvas && beamEngine) { const p = beamEngine.getPadPx(); beamCanvas.style.width = `${w + p * 2}px`; beamCanvas.style.height = `${h + p * 2}px`; }
-        clearCanvasResizeTimer();
-        canvasResizeTimer = setTimeout(() => { canvasResizeTimer = null; commitCanvases(); }, 96);
+        canvasResizeTimer = setTimeout(commitCanvases, 96);
       }
     }
-    if (posMoved || sizeChanged || checkYield) syncYieldState(card, ctx);
   };
 
   const syncEngines = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
-    const visSuppressed = isStageVisualSuppressed(s);
-    const audioMuted = isAudioSuppressed(s.config.sensory, s.isScreenMirrored) || awaitingSound(ctx);
+    const parked = mountHandle?.host.style.display === 'none';
+    const visSuppressed = parked || isStageVisualSuppressed(s);
+    const audioMuted = parked || isAudioSuppressed(s.config.sensory, s.isScreenMirrored) || awaitingSound(ctx);
     const isDark = ctx.isDark();
     applyShadowScheme(mountHandle?.host, isDark);
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;
@@ -214,8 +217,7 @@ export function createComposerStageModule(
     inputCtrl.sync(ctx, s, visSuppressed, audioMuted, isWorking);
   };
 
-  const mountDom = (ctx: StageRuntimeContext) => {
-    const card = ctx.anchors.findComposerCard();
+  const mountDom = (ctx: StageRuntimeContext, card = ctx.anchors.findComposerCard()) => {
     if (!card) return;
     observedCard = card;
     const parent = ctx.anchors.findUnclippedOverlayHost(card);
@@ -293,11 +295,15 @@ export function createComposerStageModule(
   const syncCardMount = (card: HTMLElement | null, ctx: StageRuntimeContext, syncAll: boolean, checkYield = false) => {
     lastCtx = ctx;
     if (!card) {
-      if (observedCard?.isConnected && mountHandle?.host.isConnected) return;
-      teardownStageDom();
+      if (!observedCard?.isConnected || !mountHandle?.host.isConnected) teardownStageDom();
+      else if (mountHandle.host.style.display !== 'none') {
+        clearCanvasResizeTimer(); lastCardW = 0; lastSizeKey = '';
+        mountHandle.host.style.display = 'none'; syncEngines(ctx);
+      }
       return;
     }
-    if (!mountHandle || !mountHandle.host.isConnected) { teardownStageDom(); lastCtx = ctx; mountDom(ctx); return; }
+    if (!mountHandle?.host.isConnected) { teardownStageDom(); mountDom(ctx, card); return; }
+    if (mountHandle.host.style.display === 'none') { mountHandle.host.style.display = ''; syncAll = true; }
     if (card !== observedCard || !observedCard?.isConnected) {
       observedCard = card;
       pianoEngine?.setObserveTarget(card);
@@ -320,7 +326,7 @@ export function createComposerStageModule(
     onRemountCheck(ctx, meta) {
       lastCtx = ctx;
       const card = ctx.anchors.findComposerCard();
-      if (card && card === observedCard && mountHandle?.host.isConnected) {
+      if (card && card === observedCard && mountHandle?.host.isConnected && mountHandle.host.style.display !== 'none') {
         alignOverlayToCard(card, ctx, Boolean(meta?.obstructionChanged));
         if (resolveComposerLiveActivity(ctx, ctx.getState(), card).domRunning !== lastDomRunning) syncEngines(ctx);
         return;

@@ -1,3 +1,5 @@
+import { releaseDetachedContext } from './pet-stage-webgl.js';
+
 // Both halves of a video frame share one clock. The left is straight RGB,
 // the right is a grey matte. Blend premultiplied colours at the handoff so
 // a disappearing strand of hair never picks up the black matte background.
@@ -21,19 +23,24 @@ const FS = '#version 300 es\nprecision mediump float;in vec2 v;uniform sampler2D
 
 function createGlCutout(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-  if (!gl) return null;
+  if (!gl || gl.isContextLost()) return null;
   const sh = (type: number, src: string) => {
     const s = gl.createShader(type); if (!s) return null;
     gl.shaderSource(s, src); gl.compileShader(s);
     return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (gl.deleteShader(s), null);
   };
   const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS), p = gl.createProgram();
-  if (!vs || !fs || !p) return null;
+  if (!vs || !fs || !p) {
+    gl.deleteShader(vs); gl.deleteShader(fs); gl.deleteProgram(p);
+    return null;
+  }
   gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
   gl.deleteShader(vs); gl.deleteShader(fs);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { gl.deleteProgram(p); return null; }
   const mkTex = () => {
-    const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t);
+    const t = gl.createTexture();
+    if (!t) return null;
+    gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -41,6 +48,11 @@ function createGlCutout(canvas: HTMLCanvasElement) {
     return t;
   };
   const cur = mkTex(), prev = mkTex();
+  const dispose = () => {
+    gl.deleteTexture(cur); gl.deleteTexture(prev); gl.useProgram(null); gl.deleteProgram(p);
+    releaseDetachedContext(canvas, gl);
+  };
+  if (!cur || !prev) { dispose(); return null; }
   gl.useProgram(p);
   gl.uniform1i(gl.getUniformLocation(p, 'a'), 0);
   gl.uniform1i(gl.getUniformLocation(p, 'b'), 1);
@@ -60,19 +72,20 @@ function createGlCutout(canvas: HTMLCanvasElement) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (mix >= 1) hasPrev = false;
     },
-    dispose() { gl.deleteTexture(cur); gl.deleteTexture(prev); gl.deleteProgram(p); },
+    dispose,
   };
 }
 
-export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk: HTMLVideoElement, fail: () => void) {
-  if (!idle.requestVideoFrameCallback) { fail(); return; }
+export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk: HTMLVideoElement, fail: (reason: 'gpu' | 'media') => void) {
+  if (!idle.requestVideoFrameCallback) { fail('gpu'); return; }
   const gpu = typeof WebGL2RenderingContext !== 'undefined' ? createGlCutout(canvas) : null;
+  const out = gpu ? null : canvas.getContext('2d');
+  if (!gpu && !out) { fail('gpu'); return; }
   const side = canvas.width;
   const buffer = gpu ? null : document.createElement('canvas');
-  if (buffer) { buffer.width = side * 2; buffer.height = side; }
   const src = buffer?.getContext('2d', { willReadFrequently: true }) ?? null;
-  const out = gpu ? null : canvas.getContext('2d');
-  if (!gpu && (!src || !out)) { fail(); return; }
+  if (buffer && !src) { fail('gpu'); return; }
+  if (buffer) { buffer.width = side * 2; buffer.height = side; }
   let source: HTMLVideoElement | undefined, start = 0, stopped = false;
   let last: ImageData | undefined, from: ImageData | undefined;
 
@@ -80,7 +93,7 @@ export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk
   const observe = (movie: HTMLVideoElement) => {
     const draw = (now: number) => {
       if (stopped) return;
-      if (!isValidDim(movie.videoWidth, movie.videoHeight)) { fail(); return; }
+      if (!isValidDim(movie.videoWidth, movie.videoHeight)) { dispose(); fail('media'); return; }
       if (movie !== (talk.paused ? idle : talk)) {
         id = movie.requestVideoFrameCallback(draw);
         return;
@@ -106,7 +119,8 @@ export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk
           out!.putImageData(last, 0, 0, 0, 0, side, side);
         }
       } catch {
-        fail();
+        dispose();
+        fail('gpu');
         return;
       }
       if (!canvas.dataset.ready) canvas.dataset.ready = '1';
@@ -116,8 +130,11 @@ export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk
     return () => movie.cancelVideoFrameCallback(id);
   };
   const endIdle = observe(idle), endTalk = observe(talk);
-  return () => {
+  const lost = (e: Event) => { e.preventDefault(); dispose(); fail('gpu'); };
+  const dispose = () => {
+    if (stopped) return;
     stopped = true;
+    if (gpu) canvas.removeEventListener('webglcontextlost', lost);
     endIdle();
     endTalk();
     gpu?.dispose();
@@ -125,4 +142,6 @@ export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk
     last = from = undefined;
     delete canvas.dataset.ready;
   };
+  if (gpu) canvas.addEventListener('webglcontextlost', lost);
+  return dispose;
 }

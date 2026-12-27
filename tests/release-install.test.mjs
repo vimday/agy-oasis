@@ -37,9 +37,10 @@ function fixture(t) {
   }
   write(config, '{"theme":"mist","volume":0.25}');
   write(join(state, 'packs/keep'), 'user pack');
-  write(join(src, 'plugin.json'), '{"name":"agy-oasis"}');
+  write(join(src, 'plugin.json'), '{"name":"agy-oasis","version":"2.21.0"}');
   write(join(src, 'hooks.json'), '{"command":"node ./hooks/hook-fallback.mjs"}');
-  for (const json of ['sidecars/oasis/sidecar.json', 'mcp_config.json']) write(join(src, json), '{"command":"node"}');
+  write(join(src, 'sidecars/oasis/sidecar.json'), '{"command":"node","env":{"AGY_OASIS_VERSION":"2.21.0"}}');
+  write(join(src, 'mcp_config.json'), '{"command":"node"}');
   for (const file of ['hooks/hook-fallback.mjs', 'dist/studio-ui.js', 'dist/stage-ui.js', 'dist/mcp-server.mjs', 'sidecars/oasis/main.mjs']) {
     write(join(src, file), '// mock');
   }
@@ -83,9 +84,43 @@ function fixture(t) {
     assert.equal(result.error, undefined);
     if (fail) assert.ok(result.status > 0, 'expected install failure ' + fail + ': ' + result.stdout);
     else assert.equal(result.status, 0, result.stderr + result.stdout);
+    return result;
   };
   return { root, src, dest, state, bin, config, wrapper, version, marker, env, run };
 }
+
+test('prebuilt versions must be present and agree even without workspace metadata', (t) => {
+  const { root, src, dest, run, version, env, wrapper } = fixture(t);
+  delete env.AGY_OASIS_SKIP_BUILD;
+  write(join(dest, 'plugin.json'), '{"name":"agy-oasis","version":"2.19.0"}');
+  write(version, '// previous');
+  const manifest = join(src, 'plugin.json');
+  const sidecar = join(src, 'sidecars/oasis/sidecar.json');
+  const validManifest = text(manifest), validSidecar = text(sidecar);
+  const reject = (fail) => {
+    const result = run('install', { fail });
+    assert.match(result.stderr, /Prebuilt plugin version mismatch/, fail);
+    assert.equal(text(version), '// previous');
+    assert.equal(fs.existsSync(wrapper), false);
+  };
+  for (const value of ['2.20.0', '', null, undefined]) {
+    write(sidecar, JSON.stringify({ command: 'node', env: { AGY_OASIS_VERSION: value } }));
+    reject('invalid sidecar version ' + JSON.stringify(value));
+  }
+  write(sidecar, '{"command":"node"}');
+  write(manifest, '{"name":"agy-oasis"}');
+  reject('both versions missing');
+  write(sidecar, '{"command":"node","env":{"AGY_OASIS_VERSION":" "}}');
+  write(manifest, '{"name":"agy-oasis","version":" "}');
+  reject('both versions blank');
+  write(sidecar, validSidecar);
+  write(manifest, validManifest);
+  write(join(root, 'package.json'), '{"name":"agy-oasis","version":"2.22.0"}');
+  reject('stale workspace bundle');
+  write(join(root, 'package.json'), validManifest);
+  run('install');
+  assert.notEqual(text(version), '// previous');
+});
 
 test('repeat install preserves data, quotes CLI paths and never exports themes without a request', (t) => {
   const { run, config, version, wrapper, state, dest, marker, env } = fixture(t);

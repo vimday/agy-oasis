@@ -159,12 +159,14 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     specimenRef: focusRef, setQuipText, spawnBurst: livingFx.spawnBurst,
     stepTarsHumor: tricks.stepTarsHumor, recordPokeXp: tricks.recordPokeXp,
   });
+  const canGreet = displayMood === 'idle' && !resting && !preview.reduced && !customEntry && !activeSpriteSheet && !livingFx.rubbing && !livingFx.strolling && tricks.activeTrick === 'none';
+  const greet = useGreeting(walk, canGreet ? greetingArt(character, basePose, charPoses) : undefined);
   const projection = useJoiProjection({
     active: hologram && !resting, walking: walk.moving, isZh, locale, reduced: preview.reduced,
     volume: pet.clickSound && !snapshot.muted && !snapshot.sensory?.screenMirrored ? snapshot.sensory?.volume ?? 0.45 : 0,
     selected: joi && (selectedStyle === 'hologram' || selectedStyle === 'auto') && selectedStyle, pressing: microPlay.awaitingHold(),
     autoMood: joi && selectedStyle === 'auto' && snapshot.scene !== 'zen' && !resting && !activeSpriteSheet && charPoses?.hologram ? previewMood : undefined,
-    busy: activeStyle !== 'auto' || hopping || pokeFlash || livingFx.rubbing || livingFx.strolling || tricks.activeTrick !== 'none',
+    busy: !!greet.take || activeStyle !== 'auto' || hopping || pokeFlash || livingFx.rubbing || livingFx.strolling || tricks.activeTrick !== 'none',
     pointer: livingFx.pointer, onCaption: setQuipText, onSparkle: () => livingFx.spawnBurst(5, 'joi', true),
   });
   const activePoseKey = projection.automatic ? 'hologram' : basePose;
@@ -177,8 +179,6 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     : sleepBlink && !wake ? sleepBlink : charPoses?.[activePoseKey] ?? petArt?.[character];
   const portrait = usePortraitFade(rawChar, activeArtUri, preview.reduced || !!wake || !!activeSpriteSheet);
   const { speech, showTalk } = usePetSpeechCadence(quipText, resting ? 0 : quipSeq, character, activePoseKey);
-  const canGreet = displayMood === 'idle' && !resting && !preview.reduced && !customEntry && !activeSpriteSheet && !livingFx.rubbing && !livingFx.strolling && tricks.activeTrick === 'none';
-  const greet = useGreeting(walk, canGreet ? greetingArt(character, activePoseKey, charPoses) : undefined);
   const resetPreview = () => { clearPokeTimers(); setTapCount(0); setHoverStyle(null); surprise.cancelMontage(); };
   if (displayMood === 'sleep') preview.sequence.current = {
     sleep: activeSpriteSheet ? undefined : activeArtUri,

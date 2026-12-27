@@ -89,6 +89,47 @@ enum PetLocalClipProbe {
         precondition(!controller.isPlayingJoiClip && !controller.playJoiProjection())
     }
 
+    private static func renderGate(_ canvas: PetCanvasView, _ state: DesktopPetState) {
+        let silent = PetLocalClipChoice().portrait!.idle
+        var playback: PetPortraitPlayback? = PetPortraitPlayback((silent, silent), on: canvas)
+        let released = { [weak playback] in playback == nil }
+        var live = state
+        live.clipVolume = 0.6
+        playback!.update(rect: .zero, state: live, visible: true)
+        precondition(playback!.speak() && playback!.speak())
+        waitFor { playback!.talkPlayer?.status == .readyToPlay }
+        let talk = playback!.talkPlayer!
+        RunLoop.main.run(until: Date().addingTimeInterval(0.16))
+        precondition(talk.rate == 0 && talk.isMuted && talk.volume == 0, "Install must not start the talk clock")
+        func nextFrame() -> (() -> Void) {
+            var signal: (() -> Void)?
+            waitFor {
+                signal = playback!.sampleFrame(at: CFAbsoluteTimeGetCurrent(), isDark: true, mood: "idle", speechAmp: 0)?.onTalkFrameRendered
+                return signal != nil
+            }
+            return signal!
+        }
+        let stale = nextFrame()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.16))
+        precondition(talk.rate == 0 && talk.isMuted && talk.volume == 0, "Sampling alone is not a Metal render")
+        playback!.returnToIdle()
+        for _ in 0..<160 { _ = playback!.sampleFrame(at: CFAbsoluteTimeGetCurrent(), isDark: true, mood: "idle", speechAmp: 0) }
+        precondition(playback!.speak())
+        stale()
+        precondition(talk.rate == 0 && talk.isMuted, "A cancelled frame cannot start a replacement request")
+        nextFrame()()
+        waitFor { talk.currentTime().seconds >= 0.2 && !talk.isMuted && talk.volume > 0.5 }
+        playback!.returnToIdle()
+        precondition(playback!.speak())
+        precondition(talk.rate == 0 && talk.isMuted && talk.volume == 0, "Replay must stop a fading player before seek")
+        let replay = nextFrame()
+        precondition(talk.rate == 0 && talk.currentTime().seconds < 0.04, "Replay must wait at frame zero")
+        replay()
+        waitFor { talk.rate == 1 }
+        playback = nil
+        precondition(released() && talk.currentItem == nil, "Releasing playback must detach the player and callbacks")
+    }
+
     static func transparent(_ controller: OasisDesktopPetPanel, invalid: Bool, click: (CGPoint) -> Void) {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         var state = controller.state
@@ -107,11 +148,22 @@ enum PetLocalClipProbe {
                 ($0 as? AVPlayerLayer).map { [$0] } ?? ($0.sublayers?.compactMap { $0 as? AVPlayerLayer } ?? [])
             } ?? []
         }
+        // Before the first main-loop turn the still can already receive taps,
+        // but AVFoundation has not installed either player.
+        precondition(controller.localClip.portraitTalkPlayer == nil)
+        precondition(controller.playJoiProjection() && controller.isPlayingJoiClip)
         if invalid {
             waitFor { !controller.localClip.hasMovingPortrait }
-            precondition(!controller.playJoiProjection() && legacyLayers().isEmpty)
+            precondition(!controller.localClip.holdingReply && !controller.playJoiProjection() && legacyLayers().isEmpty)
             return
         }
+        controller.stopJoiClip()
+        precondition(!controller.localClip.holdingReply && !controller.isPlayingJoiClip)
+        precondition(controller.playJoiProjection() && controller.playJoiProjection())
+        waitFor { controller.localClip.portraitTalkPlayer?.rate == 1 && controller.localClip.portraitTalkFrameCount >= 2 }
+        controller.stopJoiClip()
+        waitFor { !controller.localClip.holdingReply }
+        renderGate(canvas, state)
         waitFor {
             controller.localClip.isPortraitDisplayed
                 && controller.localClip.portraitIdlePlayer?.rate == 1
@@ -238,7 +290,14 @@ enum PetLocalClipProbe {
         controller.applyOnMain(state)
         precondition(controller.isPlayingJoiClip && controller.bodyPoseForTouch == "hologram")
         waitFor { !controller.localClip.hasMovingPortrait && controller.canWalkCurrentLook && controller.bodyPoseForTouch != "hologram" }
-        eligible("idle", elapsed: 46)
+        // An idle visit becoming due during a gesture waits for its last frame.
+        controller.presentation.clock = PetSceneClock()
+        let greet = PetWalkClip.greeting("joi", pose: "coat")!
+        controller.presentation.greeting = (greet, "coat", CFAbsoluteTimeGetCurrent() - 2)
+        eligible("idle", elapsed: 45.1)
+        precondition(controller.presentation.greeting != nil && !controller.presentation.autoPortrait.showing)
+        waitFor { !controller.presentation.greetingActive(CFAbsoluteTimeGetCurrent()) }
+        controller.renderCurrentFrame()
         waitFor { controller.localClip.isPortraitDisplayed && controller.localClip.portraitIdlePlayer?.rate == 1 }
         precondition(!controller.isPlayingJoiClip && controller.presentation.autoPortrait.showing)
         state.zenMode = true

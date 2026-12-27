@@ -2,94 +2,92 @@ import { buildAuthedUrl, fetchStudioSnapshotConditional } from './api-client.js'
 import type { StudioSnapshot } from './types.js';
 
 /**
- * Streams live diffs via SSE on standard HTTP(S) origins (strictly deferred past `window.onload`
- * so Chromium never stalls the host iframe load indicator), and uses zero-waste ETag conditional
- * polling (`304 Not Modified`) on Antigravity `plugin://` and `blob:` origins where unclosed SSE
- * streams block `<iframe onLoad>` or leak upstream custom-protocol connections.
+ * Streams live diffs via SSE after window.onload. Use conditional polling on
+ * plugin:// and blob: origins where an unclosed stream blocks the host iframe.
  */
 export function subscribeStudioStream(
   onPatch: (patch: Partial<StudioSnapshot>) => void,
   onStatus?: (connected: boolean) => void,
 ): () => void {
   if (typeof window === 'undefined') return () => {};
+  const protocol = window.location?.protocol;
+  const pollOnly = typeof EventSource === 'undefined' || protocol === 'blob:' || protocol === 'plugin:';
   let es: EventSource | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let sseUpgradeTimer: ReturnType<typeof setTimeout> | null = null;
-  let loadFallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  let retryDelayMs = 1000;
-  let sseUpgradeDelayMs = 30_000;
-  let upgradingFromPolling = false;
-  let disposed = false;
-  let epoch = 0;
-  let lastEtag = '';
   let startup: ReturnType<typeof setTimeout> | undefined;
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let pending: AbortController | undefined;
+  let sseUpgradeTimer: ReturnType<typeof setTimeout> | undefined;
+  let sseUpgradeDelayMs = 30_000;
+  let lastEtag = '';
+  let disposed = false;
+  let loaded = document.readyState !== 'loading' && document.readyState !== 'interactive';
+  let framed = true;
+  try { framed = window.self !== window.top; } catch {}
+  const hasSize = () => window.innerWidth !== 0 && window.innerHeight !== 0;
+  let pageShown = true, inView = true, sized = hasSize();
+  let visible = sized;
+  let collapse: ReturnType<typeof setTimeout> | undefined;
+  const active = () => !disposed && loaded && pageShown && !document.hidden && visible;
 
-  const isFinitePollOrigin = () => {
-    const proto = window.location?.protocol;
-    return typeof EventSource === 'undefined' || proto === 'blob:' || proto === 'plugin:';
-  };
   const stopPolling = () => {
-    epoch++;
-    if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
-    if (sseUpgradeTimer !== null) { clearTimeout(sseUpgradeTimer); sseUpgradeTimer = null; }
+    clearInterval(pollTimer);
+    pollTimer = undefined;
+    clearTimeout(sseUpgradeTimer);
+    pending?.abort();
+    pending = undefined;
   };
   const closeSse = () => {
     clearTimeout(startup);
-    if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
-    if (es) { es.close(); es = null; }
+    es?.close();
+    es = null;
   };
 
-  const startPolling = (allowSseRecovery = true) => {
-    if (disposed || pollTimer !== null) return;
+  const startPolling = (allowSseRecovery: boolean) => {
+    if (!active() || pollTimer !== undefined) return;
     closeSse();
-    const generation = ++epoch;
-    let pending = false;
     const tick = () => {
-      if (disposed || document.hidden || pending) return;
-      pending = true;
-      void fetchStudioSnapshotConditional(lastEtag || undefined)
+      if (!active() || pending || !inView || !sized) return;
+      const request = pending = new AbortController();
+      void fetchStudioSnapshotConditional(lastEtag || undefined, request.signal)
         .then((res) => {
-          if (disposed || generation !== epoch) return;
+          if (request !== pending || !active()) return;
           lastEtag = res.etag;
           onStatus?.(true);
           if (!res.unchanged) onPatch(res.snapshot);
         })
         .catch(() => {
-          if (!disposed && generation === epoch) { lastEtag = ''; onStatus?.(false); }
+          if (request === pending && active()) { lastEtag = ''; onStatus?.(false); }
         })
-        .finally(() => { pending = false; });
+        .finally(() => { if (request === pending) pending = undefined; });
     };
+    pollTimer = setInterval(tick, pollOnly ? 2500 : 3000);
     tick();
-    pollTimer = setInterval(tick, isFinitePollOrigin() ? 2500 : 3000);
-    if (allowSseRecovery && !isFinitePollOrigin()) {
-      const waitMs = sseUpgradeDelayMs;
-      sseUpgradeDelayMs = Math.min(300_000, sseUpgradeDelayMs * 2);
+    if (allowSseRecovery) {
       sseUpgradeTimer = setTimeout(() => {
-        sseUpgradeTimer = null;
-        if (disposed || document.hidden) return;
-        upgradingFromPolling = true;
-        retryDelayMs = 1000; stopPolling(); connect();
-      }, waitMs);
+        stopPolling();
+        sync();
+      }, sseUpgradeDelayMs);
+      sseUpgradeDelayMs = Math.min(300_000, sseUpgradeDelayMs * 2);
     }
   };
 
-  const connect = () => {
-    if (disposed || document.hidden) return;
-    if (isFinitePollOrigin()) { startPolling(false); return; }
-    closeSse();
-    try { es = new EventSource(buildAuthedUrl('/api/events')); } catch { upgradingFromPolling = false; startPolling(true); return; }
-    if (es.readyState === 2) { upgradingFromPolling = false; startPolling(false); return; }
+  // Inactive sidecar tabs can be CSS-hidden while the document stays visible.
+  // Multiple lifecycle signals for the same transition must share one transport.
+  const sync = () => {
+    if (!active()) { closeSse(); stopPolling(); sseUpgradeDelayMs = 30_000; return; }
+    if (es || pollTimer !== undefined) return;
+    if (pollOnly) { startPolling(false); return; }
+    try { es = new EventSource(buildAuthedUrl('/api/events')); } catch { startPolling(true); return; }
+    if (es.readyState === 2) { startPolling(false); return; }
     const stream = es;
-    startup = setTimeout(() => { if (es === stream) { upgradingFromPolling = false; startPolling(true); } }, 3500);
+    startup = setTimeout(() => { if (es === stream) startPolling(true); }, 3500);
     es.onmessage = (evt) => {
-      if (es !== stream || disposed) return;
+      if (es !== stream || !active()) return;
       try {
         const msg = JSON.parse(evt.data) as { payload?: Partial<StudioSnapshot> };
         if (msg.payload) {
           clearTimeout(startup);
-          upgradingFromPolling = false;
-          retryDelayMs = 1000;
+          lastEtag = '';
           sseUpgradeDelayMs = 30_000;
           onStatus?.(true);
           onPatch(msg.payload);
@@ -99,49 +97,75 @@ export function subscribeStudioStream(
     es.onerror = () => {
       if (es !== stream) return;
       closeSse();
-      if (disposed || document.hidden) return;
-      // Fall back to finite polling immediately on SSE disruption rather than stalling 7s in Reconnecting.
-      upgradingFromPolling = false;
+      if (!active()) return;
       onStatus?.(false);
       startPolling(true);
     };
   };
 
-  const onVis = () => {
-    if (document.hidden) { closeSse(); stopPolling(); }
-    else { upgradingFromPolling = false; retryDelayMs = 1000; sseUpgradeDelayMs = 30_000; stopPolling(); connect(); }
+  // During a split animation the iframe can repeatedly report zero width
+  // and lose intersection. Keep the current transport across a short gap.
+  // A real page hide or disposal always closes it synchronously.
+  const syncVisibility = () => {
+    if (disposed) return;
+    const show = inView && sized;
+    if (!show && visible && framed && pageShown && !document.hidden && (es || pollTimer !== undefined)) {
+      collapse ??= setTimeout(() => {
+        collapse = undefined;
+        visible = inView && sized;
+        sync();
+      }, 200);
+      return;
+    }
+    clearTimeout(collapse);
+    collapse = undefined;
+    visible = show;
+    sync();
   };
-  const onPageHide = () => { closeSse(); stopPolling(); };
-
-  document.addEventListener('visibilitychange', onVis);
+  const onPageHide = () => { pageShown = false; syncVisibility(); };
+  const onPageShow = () => { pageShown = true; sized = hasSize(); syncVisibility(); };
+  const onResize = () => {
+    const next = hasSize();
+    if (sized === next) return;
+    sized = next;
+    syncVisibility();
+  };
+  const view = framed && typeof IntersectionObserver !== 'undefined' && document.documentElement
+    ? new IntersectionObserver((entries) => {
+      const last = entries.at(-1);
+      if (!last || inView === last.isIntersecting) return;
+      inView = last.isIntersecting;
+      syncVisibility();
+    }) : null;
+  view?.observe(document.documentElement);
+  document.addEventListener('visibilitychange', syncVisibility);
   window.addEventListener?.('pagehide', onPageHide);
+  window.addEventListener?.('pageshow', onPageShow);
+  window.addEventListener?.('resize', onResize);
 
-  const rs = typeof document !== 'undefined' ? document.readyState : undefined;
-  let onLoadListener: (() => void) | null = null;
-  if (rs === 'loading' || rs === 'interactive') {
-    // Let `window.onload` complete cleanly before opening any stream so Antigravity's
-    // host `<iframe onLoad>` spinner clears immediately instead of spinning indefinitely.
-    let started = false;
-    const kick = () => {
-      if (started || disposed) return;
-      started = true;
-      if (loadFallbackTimer !== null) { clearTimeout(loadFallbackTimer); loadFallbackTimer = null; }
-      if (onLoadListener) { window.removeEventListener?.('load', onLoadListener); onLoadListener = null; }
-      setTimeout(() => { if (!disposed) connect(); }, 0);
-    };
-    onLoadListener = kick;
-    window.addEventListener?.('load', kick, { once: true });
-    loadFallbackTimer = setTimeout(kick, 1200);
-  } else {
-    connect();
+  // Defer even on a visibility change during startup. Some hosts omit load.
+  let loadTimer: ReturnType<typeof setTimeout> | undefined;
+  const afterLoad = () => {
+    clearTimeout(loadTimer);
+    window.removeEventListener?.('load', afterLoad);
+    loadTimer = setTimeout(() => { loaded = true; sync(); }, 0);
+  };
+  if (loaded) sync();
+  else {
+    window.addEventListener?.('load', afterLoad, { once: true });
+    loadTimer = setTimeout(afterLoad, 1200);
   }
 
   return () => {
     disposed = true;
-    document.removeEventListener('visibilitychange', onVis);
+    clearTimeout(collapse);
+    view?.disconnect();
+    document.removeEventListener('visibilitychange', syncVisibility);
     window.removeEventListener?.('pagehide', onPageHide);
-    if (onLoadListener) { window.removeEventListener?.('load', onLoadListener); onLoadListener = null; }
-    if (loadFallbackTimer !== null) { clearTimeout(loadFallbackTimer); loadFallbackTimer = null; }
+    window.removeEventListener?.('pageshow', onPageShow);
+    window.removeEventListener?.('resize', onResize);
+    window.removeEventListener?.('load', afterLoad);
+    clearTimeout(loadTimer);
     closeSse();
     stopPolling();
   };

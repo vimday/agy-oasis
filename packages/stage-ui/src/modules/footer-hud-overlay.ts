@@ -80,11 +80,12 @@ export function alignFooterOverlayHost(
   win: Window,
 ): ToolbarFreeSlot | null {
   const slot = measureToolbarFreeSlot(toolbar);
-  if (!slot) return null;
-  if (slot.width < 36) {
-    if (slot.toolbarW >= 160 && host.style.display !== 'none') host.style.display = 'none';
+  if (!slot || slot.width < 36 || slot.toolbarW < 160) {
+    if (host.style.display !== 'none') host.style.display = 'none';
     return slot;
   }
+  // A hidden overlay has no offsetParent. Restore it before measuring the containing block.
+  if (host.style.display !== '') host.style.display = '';
   const cb = (host.offsetParent as HTMLElement | null) ?? parent;
   const cbr = cb.getBoundingClientRect();
   const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(cb) : null;
@@ -92,7 +93,6 @@ export function alignFooterOverlayHost(
   const left = `${Math.round(slot.left - cbr.left - (parseFloat(cs?.borderLeftWidth || '0') || 0) + (cb.scrollLeft || 0))}px`;
   const width = `${slot.width}px`;
   const height = `${Math.round(slot.height)}px`;
-  if (host.style.display !== '') host.style.display = '';
   if (host.style.top !== top) host.style.top = top;
   if (host.style.left !== left) host.style.left = left;
   if (host.style.width !== width) host.style.width = width;
@@ -106,7 +106,7 @@ export interface FooterHostDock {
   readonly availW: number | undefined;
   readonly isOverlay: boolean;
   ensure: (ctx: StageRuntimeContext, toolbar: HTMLElement, css: string, remountOnly: boolean, onResize: () => void, unmount?: (container: HTMLDivElement) => void) => 'unchanged' | 'aligned' | 'mounted';
-  align: (ctx: StageRuntimeContext) => boolean;
+  align: (ctx: StageRuntimeContext, cardVisible?: boolean) => boolean;
   clear: (unmount: (container: HTMLDivElement) => void) => void;
 }
 
@@ -115,31 +115,34 @@ export function createFooterHostDock(): FooterHostDock {
   let toolbarW = 960;
   let availW: number | undefined;
   let observedToolbar: HTMLElement | null = null;
-  let isOverlay = false;
+  let isOverlay = false, cardVisible = true;
   let positionedHost: HTMLElement | null = null;
   let lastHasTakeover = false;
   let ro: ResizeObserver | null = null;
-  let roRaf: number | null = null;
-  const cancelRoRaf = () => {
-    if (roRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(roRaf);
-    roRaf = null;
-  };
 
   const releasePos = () => {
     if (!positionedHost) return;
-    if (!positionedHost.querySelector?.(':scope > [data-oasis-root="composer-stage"]')) {
-      const prev = positionedHost.getAttribute?.('data-oasis-pos-prev');
-      if (prev !== null && prev !== undefined) { positionedHost.style.position = prev; positionedHost.removeAttribute?.('data-oasis-pos-prev'); }
+    const prev = positionedHost.getAttribute?.('data-oasis-pos-prev');
+    if (prev != null && !positionedHost.querySelector?.(':scope > [data-oasis-root="composer-stage"]')) {
+      if (positionedHost.style.position === 'relative') positionedHost.style.position = prev;
+      positionedHost.removeAttribute?.('data-oasis-pos-prev');
     }
     positionedHost = null;
   };
 
-  const align = (ctx: StageRuntimeContext): boolean => {
+  const align = (ctx: StageRuntimeContext, visible = cardVisible): boolean => {
     if (!isOverlay || !handle || !observedToolbar || !handle.host.parentElement) return false;
-    const prevA = availW, prevT = toolbarW;
+    cardVisible = visible;
+    if (!visible) {
+      if (handle.host.style.display === 'none') return false;
+      handle.host.style.display = 'none';
+      return true;
+    }
+    const prevA = availW, { display, left, top } = handle.host.style;
     const slot = alignFooterOverlayHost(handle.host, observedToolbar, handle.host.parentElement, ctx.win);
     if (slot) { toolbarW = slot.toolbarW; availW = slot.width; }
-    return (prevA !== availW && Math.abs((prevA ?? 0) - (availW ?? 0)) >= 4) || Math.abs(prevT - toolbarW) >= 4;
+    const style = handle.host.style;
+    return display !== style.display || (style.display !== 'none' && (prevA !== availW || left !== style.left || top !== style.top));
   };
 
   return {
@@ -167,8 +170,8 @@ export function createFooterHostDock(): FooterHostDock {
         if (expectedParent && handle.host.parentElement === expectedParent) {
           const takeoverMoved = hasTakeover || hasTakeover !== lastHasTakeover;
           lastHasTakeover = hasTakeover;
-          if (!takeoverMoved) return 'unchanged';
-          return isOverlay && align(ctx) ? 'aligned' : 'unchanged';
+          if (!takeoverMoved && cardVisible) return 'unchanged';
+          return isOverlay && align(ctx, cardVisible || Boolean(card)) ? 'aligned' : 'unchanged';
         }
       }
       lastHasTakeover = hasTakeover;
@@ -178,17 +181,16 @@ export function createFooterHostDock(): FooterHostDock {
       const needMount = !handle || !handle.host.isConnected || handle.host.parentElement !== parent || isOverlay !== useOv || observedToolbar !== toolbar;
       if (remountOnly && !needMount) return 'unchanged';
       if (needMount) {
-        cancelRoRaf();
         ro?.disconnect(); ro = null;
         if (handle) { unmount?.(handle.container); handle.dispose(); }
-        observedToolbar = toolbar; isOverlay = useOv; availW = undefined;
+        observedToolbar = toolbar; isOverlay = useOv; availW = undefined; cardVisible = true;
         if (useOv) {
-          if (ctx.win.getComputedStyle?.(parent).position === 'static') {
-            if (positionedHost && positionedHost !== parent) releasePos();
+          if (positionedHost && positionedHost !== parent) releasePos();
+          if (parent !== ctx.doc.body && ctx.win.getComputedStyle?.(parent).position === 'static') {
             if (!parent.hasAttribute?.('data-oasis-pos-prev')) parent.setAttribute?.('data-oasis-pos-prev', parent.style.position || '');
-            positionedHost = parent;
             parent.style.position = 'relative';
           }
+          positionedHost = parent;
           handle = ctx.anchors.mountShadowHost('footer-hud', parent, { css });
           handle.host.setAttribute('data-overlay', '1');
         } else {
@@ -199,19 +201,16 @@ export function createFooterHostDock(): FooterHostDock {
         }
         const RoCtor = (ctx.win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
         if (typeof RoCtor === 'function') {
-          ro = new RoCtor((entries) => {
+          const observer = new RoCtor(() => {
+            if (ro !== observer || !handle?.host.isConnected || toolbar.isConnected === false) return;
             if (isOverlay) {
-              // Align overlay geometry synchronously pre-paint (0-frame lag during sidebar slides); rAF-batch React layout re-render.
-              if (!align(ctx)) return;
-              if (typeof requestAnimationFrame === 'function') {
-                if (roRaf !== null) return;
-                roRaf = requestAnimationFrame(() => { roRaf = null; onResize(); });
-              } else onResize();
+              if (align(ctx)) onResize();
               return;
             }
-            const w = entries[0]?.contentRect?.width ?? toolbar.getBoundingClientRect().width;
-            if (w > 0 && Math.abs(w - toolbarW) >= 4) { toolbarW = w; onResize(); }
+            const w = Math.round(toolbar.getBoundingClientRect().width);
+            if (w > 0 && w !== toolbarW) { toolbarW = w; onResize(); }
           });
+          ro = observer;
           ro.observe(toolbar);
           if (useOv) {
             if (card) ro.observe(card);
@@ -220,12 +219,11 @@ export function createFooterHostDock(): FooterHostDock {
           }
         }
       }
-      if (isOverlay) align(ctx);
-      else { const w = toolbar.getBoundingClientRect?.().width; if (w && w > 0) toolbarW = w; }
+      if (isOverlay) align(ctx, cardVisible || Boolean(card));
+      else { const w = toolbar.getBoundingClientRect?.().width; if (w && w > 0) toolbarW = Math.round(w); }
       return 'mounted';
     },
     clear(unmount) {
-      cancelRoRaf();
       ro?.disconnect(); ro = null;
       observedToolbar = null; isOverlay = false; availW = undefined; lastHasTakeover = false;
       releasePos();

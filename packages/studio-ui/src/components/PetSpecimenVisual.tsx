@@ -194,7 +194,7 @@ export function PetSpecimenVisual({
                 style={{ opacity: talkReady ? 1 : 0 }} />
             )}
             {!rosterClean && artUri && motion && mood !== 'sleep' && (
-              <PetStageRig id={id} input={motion} blink={blinkReady} talk={talkReady} active={morph === 'none'} variant={variant} />
+              <PetStageRig id={id} size={size} input={motion} blink={blinkReady} talk={talkReady} active={morph === 'none'} variant={variant} />
             )}
           </>
         )}

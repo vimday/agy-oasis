@@ -164,7 +164,7 @@ final class PetLocalClip {
     var playing: Bool {
         switch request {
         case .project, .window: return true
-        default: return portrait?.speaking == true
+        default: return portrait?.replyRequested == true
         }
     }
 

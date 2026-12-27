@@ -133,7 +133,7 @@ export interface StageHostModule {
   update: (ctx: StageRuntimeContext) => void;
   dispose: () => void;
   onRemountCheck?: (ctx: StageRuntimeContext, meta?: { obstructionChanged?: boolean }) => void;
-  onCardResize?: (card: HTMLElement, ctx: StageRuntimeContext) => void;
+  onCardResize?: (card: HTMLElement | null, ctx: StageRuntimeContext) => void;
   onPulse?: (evt: VisualizerPulseEvent, ctx: StageRuntimeContext) => void;
   onTypingColumn?: (xRatio: number, ctx: StageRuntimeContext) => void;
   onHookMood?: (

@@ -92,7 +92,16 @@ function launcher() {
 
 function prepare(stage) {
   fs.cpSync(source, stage, { recursive: true });
-  if (readJson(join(stage, 'plugin.json')).name !== 'agy-oasis') throw new Error('Unexpected plugin manifest.');
+  const manifest = readJson(join(stage, 'plugin.json'));
+  if (manifest.name !== 'agy-oasis') throw new Error('Unexpected plugin manifest.');
+  const workspace = resolve(import.meta.dirname, '../package.json');
+  const pkg = fs.existsSync(workspace) ? readJson(workspace) : null;
+  const sidecarVersion = readJson(join(stage, 'sidecars/oasis/sidecar.json')).env?.AGY_OASIS_VERSION;
+  if (typeof manifest.version !== 'string' || !manifest.version.trim() ||
+      sidecarVersion !== manifest.version ||
+      (pkg?.name === manifest.name && pkg.version !== manifest.version)) {
+    throw new Error('Prebuilt plugin version mismatch. Rebuild dist/plugin or use a matching release bundle.');
+  }
   for (const name of ['dist/agy-oasis.mjs', 'dist/mcp-server.mjs', 'dist/stage-ui.js', 'dist/studio-ui.js',
     'sidecars/oasis/main.mjs', 'hooks/hook-fallback.mjs', 'scripts/plugin-transaction.mjs']) {
     const file = fs.statSync(join(stage, name));

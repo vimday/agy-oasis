@@ -32,10 +32,14 @@ export function buildAuthedUrl(path: string): string {
 export const DEFAULT_FETCH_TIMEOUT_MS = 12_000;
 
 function withTimeoutInit(init: RequestInit, timeoutMs: number): RequestInit {
-  if (init.signal || timeoutMs <= 0 || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+  if (timeoutMs <= 0 || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
     return init;
   }
-  try { return { ...init, signal: AbortSignal.timeout(timeoutMs) }; } catch { return init; }
+  try {
+    if (init.signal && typeof AbortSignal.any !== 'function') return init;
+    const timeout = AbortSignal.timeout(timeoutMs);
+    return { ...init, signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout };
+  } catch { return init; }
 }
 
 export async function studioFetch(path: string, init: RequestInit = {}, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS): Promise<Response> {

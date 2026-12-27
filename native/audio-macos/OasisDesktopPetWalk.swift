@@ -228,8 +228,13 @@ struct PetGaitClock {
             let period = Double(loop.count) / clip.fps
             let t = first ? elapsed : clipTime + dt
             if moving && t >= end {
-                // Keep looping smoothly through [start, end) without outro lockout or rewinding to frame 0.
-                clipTime = start + (t - end).truncatingRemainder(dividingBy: period)
+                // Once the outro has begun, finish it and restart at the
+                // matching neutral pose. Its frames are outside the stride.
+                if clipTime >= end {
+                    clipTime = t.truncatingRemainder(dividingBy: clip.duration)
+                } else {
+                    clipTime = start + (t - end).truncatingRemainder(dividingBy: period)
+                }
             } else if !moving && !repeatWhileGuided && character == "joi" && clipTime < start && t >= start {
                 // The long runway take has matching contacts at 46 and 79.
                 // A short drag can land on the latter and settle immediately.

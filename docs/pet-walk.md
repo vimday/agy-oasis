@@ -55,36 +55,40 @@ node scripts/import-pet-walk.mjs ./side.mov --mask ./side-matte.mov --in-place -
 
 ## Joi 本地视频
 
-配好透明头像和对应的待机、说话片段后，可在两种造型间切换。待机片段静音循环，轻点才播放一句话，连点不会从头重播。音量跟随宠物点击声音设置。
+macOS 桌面伴侣默认使用随包的透明静帧和两段视频，无需另行准备素材。待机片段静音循环，轻点才播放一句话，连点不会从头重播。音量跟随宠物点击声音设置。
 
 - **自动换装**　执行 `agy-oasis pet on joi --style auto`。「等待中」持续 2.5 秒后，全息人像出现并留到等待结束。连续待机满 45 秒后，人像出现约 12 秒，同一段待机只出现一次。普通状态变化会让正在播放的台词说完。Zen 模式、休眠、错误或开启「减少动态效果」时不会自动出现。
 - **固定全息投影**　执行 `agy-oasis pet on joi --style hologram`，无需等待。开启「减少动态效果」时显示静帧。仅有旧版单个 MP4 时可用此模式播放。
 
 ### macOS 桌面
 
-将以下三个文件放在 `$AGY_OASIS_HOME` 下（默认 `~/.gemini/oasis`）。拖动人像只移动窗口，保持全息造型。更换文件后重新选择该造型。
+随包的两个 MOV 均为 640 × 640。待机循环长 3 秒，点击片段长 5.8 秒，含 AAC 原声。若要自定义，请将以下文件放在 `$AGY_OASIS_HOME` 下（默认 `~/.gemini/oasis`）。拖动人像只移动窗口，保持全息造型。更换文件后重新选择该造型。
 
 | 本机文件 | 用途与规格 |
 | --- | --- |
-| `pet-art/joi/hologram.webp` | 与动画构图一致的透明静帧，建议 640 × 640。载入时和静态模式下显示。 |
-| `pet-local/joi-idle.mov` | 无声待机循环。640 × 640，带透明通道的 HEVC，0.5 至 12 秒。 |
+| `pet-art/joi/hologram.webp` | 与动画构图一致的透明静帧。载入时和静态模式下显示。 |
+| `pet-local/joi-idle.mov` | 静音待机循环。带透明通道的 HEVC，最高 1280 × 720，每段 0.5–16 秒。 |
 | `pet-local/joi-talk.mov` | 轻点后播放，视频规格同上，可带 AAC 原声。 |
 
-缺少配对 MOV 时，保留静帧并可沿用旧版 `pet-local/joi-projection.mp4`（1080 × 1080，最长 6 秒）。缺少静帧时使用默认风衣原画。右键「Joi 本地视频 → 选择视频…」可在独立窗口播放本机 MP4、MOV 或 M4V。此菜单只在 `pet-local/joi.path` 记录路径，不更换桌面动画。取消关联会保留原文件。
+播放器接受宽 320–1280 像素、高 320–720 像素、宽高比 0.8–2.0、帧率 1–120 fps 的透明视频，每个文件上限 64 MiB。
+
+本机的 MOV 优先配对使用。只要 `pet-local/` 下存在上述任一 MOV 或旧版 `joi-projection.mp4`，即使不完整或损坏，也会停用随包视频。手动模式仍可使用旧版 MP4（1080 × 1080，最长 6 秒）。要恢复默认视频，请移走这三个本地视频文件。
+
+右键「Joi 本地视频 → 选择视频…」可在独立窗口播放本机 MP4、MOV 或 M4V。此菜单只在 `pet-local/joi.path` 记录路径，不更换桌面动画。取消关联会保留原文件。
 
 ### Studio 预览
 
-在「全息投影」下点「选择本地视频」，同时选中 `idle.mp4` 和 `talk.mp4`。每个文件都是 1280 × 640 的 H.264 视频，左半边是人物彩色画面，右半边是同步灰度蒙版（白色不透明，黑色透明）。Studio 会把两半合成一幅透明人像。只选一个普通视频时，轻点即可播放单片。
+在「全息投影」下点「选择本地视频」，同时选中 `idle.mp4` 和 `talk.mp4`。配对视频须为 2:1 画幅，高 320–720 像素。下例使用 1280 × 640 的 H.264 视频，左半边是人物彩色画面，右半边是同步灰度蒙版（白色不透明，黑色透明）。Studio 会把两半合成一幅透明人像。只选一个普通视频时，轻点即可播放单片。
 
 Studio 已载入 `hologram.webp` 时，可切回「自动多态」并选择「等待中」或「待机」试播。两种造型之间切换会保留本次选片。更换到其他穿搭、角色或关闭页面时释放选片。
 
-请使用有权使用的本地素材。视频和路径留在本机，开源包和 `--full-motion` 离线预览均不附带私人影片或原声。
+`--full-motion` 离线预览包含全息静帧。桌面版的 MOV 和音轨由 macOS 插件单独提供。请使用有权使用的本地素材。自行选择的视频、音轨和路径只留在本机，不会被打包进插件或 `--full-motion` 离线预览。
 
 ### 从透明帧编码
 
 准备已经去背的 `idle.rgba`、`talk.rgba`（640 × 640，30 fps，逐帧排列的 8 位 RGBA，颜色未预乘透明度），以及与说话片段等长的 AAC 音轨 `talk.m4a`。两段使用相同构图，让待机首尾和说话起止时的脸部与手势尽量接近。以下命令在仓库根目录运行，将 `media` 换成本机素材目录。
 
-macOS 13 及以上可用 Xcode 命令行工具运行[透明视频编码器](../scripts/encode-pet-clip.swift)。音轨与画面时长相差不得超过一帧。脚本会检查成片的透明通道和时长，已有同名输出时会停止。
+macOS 13 及以上可用 Xcode 命令行工具运行[透明视频编码器](../scripts/encode-pet-clip.swift)。编码脚本默认使用 640 × 640，支持用 `--size 1280x720` 指定宽屏输入。每段接受 15–450 帧（30 fps 下为 0.5–15 秒），音轨与画面时长相差不得超过一帧。脚本会检查成片的透明通道和时长，已有同名输出时会停止。
 
 ```sh
 media="$HOME/Movies/joi"
@@ -105,11 +109,15 @@ ffmpeg -n -f rawvideo -pixel_format rgba -video_size 640x640 -framerate 30 -i "$
 
 ### Transparent Joi
 
-Choose `agy-oasis pet on joi --style auto` with a local transparent still and both clips. Hologram appears after 2.5 seconds of continuous Waiting and stays until the wait ends. After 45 seconds of continuous Idle, Hologram appears once for about 12 seconds. Tap to hear a reply. A routine status change lets the line finish. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
+On macOS, run `agy-oasis pet on joi --style auto` to use the bundled portrait and clips. Hologram appears after 2.5 seconds of continuous Waiting and stays until the wait ends. After 45 seconds of continuous Idle, Hologram appears once for about 12 seconds. Tap to hear a reply. A routine status change lets the line finish. Zen, Sleep, Error and Reduce Motion suppress automatic appearances.
 
-On macOS, place a matching transparent still at `pet-art/joi/hologram.webp` and two 640 × 640 HEVC clips with alpha at `pet-local/joi-idle.mov` and `pet-local/joi-talk.mov` under `$AGY_OASIS_HOME` (default `~/.gemini/oasis`). Each clip must be 0.5–12 seconds long. Run `agy-oasis pet on joi --style hologram`. Drag to reposition the portrait. Tap to play the voice clip once, then return to the silent idle loop. Reduce Motion keeps the portrait still. The legacy `pet-local/joi-projection.mp4` (1080 × 1080, up to 6 seconds) still works with the matching still when the MOV pair is absent.
+The macOS plugin includes a transparent still and two 640 × 640 clips, a 3-second silent loop and a 5.8-second response with AAC audio. Run `agy-oasis pet on joi --style hologram`. Drag to reposition the portrait. Tap to play the voice clip once, then return to the silent idle loop. Reduce Motion keeps the portrait still. The legacy `pet-local/joi-projection.mp4` (1080 × 1080, up to 6 seconds) still works with the matching still when the MOV pair is absent.
 
-In Studio, select Hologram and use **Choose local video** to select `idle.mp4` and `talk.mp4` together. Each H.264 frame is 1280 × 640 with straight RGB on the left and a white-on-black alpha matte on the right. The examples above encode both formats from 640 × 640 straight RGBA at 30 fps and a matching AAC voice track. With the local still loaded, switch back to Auto to try Waiting or Idle. Studio keeps the selection between Hologram and Auto and releases it when you choose another outfit, change companions or close the page. Private clips stay local.
+To customize the portrait, put a matching transparent still at `pet-art/joi/hologram.webp` and two HEVC clips with alpha at `pet-local/joi-idle.mov` and `pet-local/joi-talk.mov` under `$AGY_OASIS_HOME` (default `~/.gemini/oasis`). Each MOV must be 0.5–16 seconds long, 320–1280 pixels wide and 320–720 pixels high, with an aspect ratio of 0.8–2.0, a frame rate of 1–120 fps and a file size of at most 64 MiB. The presence of either local MOV or the legacy MP4 disables fallback to the bundled clips, even if a file is invalid. Move all three local video files aside to restore the defaults.
+
+The macOS encoder above accepts 15–450 frames at 30 fps (0.5–15 seconds). Its default frame size is 640 × 640. Use `--size 1280x720` for widescreen input.
+
+In Studio, select Hologram and use **Choose local video** to select `idle.mp4` and `talk.mp4` together. Use 2:1 frames, 320–720 pixels high, with straight RGB on the left and a white-on-black alpha matte on the right. The FFmpeg example above encodes 640 × 640 straight RGBA at 30 fps as 1280 × 640 H.264 frames with a matching AAC voice track for `talk.mp4`. With the still loaded, switch back to Auto to try Waiting or Idle. Studio keeps the selection between Hologram and Auto and releases it when you choose another outfit, change companions or close the page. The `--full-motion` preview includes the hologram still. The desktop MOV pair and audio ship with the macOS plugin. Your own clips stay local.
 
 ## Local overrides
 

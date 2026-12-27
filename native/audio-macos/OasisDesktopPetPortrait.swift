@@ -29,9 +29,8 @@ final class PetPortraitPlayback {
     private(set) var talkFrameCount: Int = 0
     private var idleIsPremul = true
     private var talkIsPremul = true
-    private var talkAwaitingFirstFrame = false
-    private var talkStartedAt: CFTimeInterval = 0
-    private var pendingSpeakAfterRewind = false
+    private var replyGeneration: UInt = 0
+    private var pendingSpeak = false
     private var rewinding = false
     private var sleepFading = false
     private var visible = false
@@ -64,8 +63,9 @@ final class PetPortraitPlayback {
     private var flourishProgress: Float = 0
 
     private(set) var available = true
-    private(set) var speaking = false
-    var holdingReply: Bool { speaking || rewinding || crossfadeT > 0.02 }
+    private var speaking = false
+    var replyRequested: Bool { pendingSpeak || speaking }
+    var holdingReply: Bool { replyRequested || rewinding || crossfadeT > 0.02 }
     var isReady: Bool { available && lastIdleBuffer != nil }
     var isDisplayed: Bool { available && lastIdleBuffer != nil && revealAlpha > 0.01 }
     var isSleepFading: Bool { sleepFading }
@@ -93,6 +93,8 @@ final class PetPortraitPlayback {
         self.files = files
         self.canvas = canvas
     }
+
+    deinit { close() }
 
     static func load(_ url: URL) async throws -> AVURLAsset {
         let asset = try PetLocalClipChoice.asset(url)
@@ -124,13 +126,10 @@ final class PetPortraitPlayback {
         let gain = Float(state.zenMode || state.mirrored ? 0 : state.clipVolume)
         if abs(volume - gain) > 0.001 {
             volume = gain
-            if speaking && !talkAwaitingFirstFrame && !rewinding {
+            if speaking {
                 rampTalkAudio(to: gain, durationMs: 35)
             } else if gain == 0 {
-                cancelAudioRamp()
-                appliedAudioVolume = 0
-                talkPlayer?.volume = 0
-                talkPlayer?.isMuted = true
+                muteAndRewind()
             }
         }
 
@@ -255,9 +254,7 @@ final class PetPortraitPlayback {
             }
         })
 
-        if visible && !sleepFading {
-            loop.play()
-        }
+        if visible && !sleepFading { loop.play() }
         canvas?.controller?.renderCurrentFrame()
         canvas?.controller?.reconcileTimers()
     }
@@ -265,6 +262,15 @@ final class PetPortraitPlayback {
     private func cancelAudioRamp() {
         audioRampTimer?.cancel()
         audioRampTimer = nil
+    }
+
+    private func muteAndRewind() {
+        let wasActive = speaking || audioRampTimer != nil
+        cancelAudioRamp()
+        appliedAudioVolume = 0
+        talkPlayer?.volume = 0
+        talkPlayer?.isMuted = true
+        if wasActive { rewindTalkItem(delay: 0) }
     }
 
     private func rampTalkAudio(to target: Float, durationMs: Int, onDone: (() -> Void)? = nil) {
@@ -302,92 +308,70 @@ final class PetPortraitPlayback {
         t.resume()
     }
 
-    private func startTalkPlayback() {
-        guard available, visible, let talkPlayer else { return }
-        talkAwaitingFirstFrame = true
-        talkStartedAt = CACurrentMediaTime()
+    private func startTalkPlayback(_ generation: UInt) {
+        guard generation == replyGeneration, pendingSpeak, !rewinding,
+              available, visible, !sleepFading, let talkPlayer else { return }
+        pendingSpeak = false
+        speaking = true
         focusSweep = 0.001
-        cancelAudioRamp()
-        appliedAudioVolume = 0
-        talkPlayer.isMuted = true
-        talkPlayer.volume = 0
-        let beginPlay = { [weak self, weak talkPlayer] in
-            guard let self, let talkPlayer, self.available, self.visible, self.speaking else { return }
-            self.talkStartedAt = CACurrentMediaTime()
-            talkPlayer.play()
-            self.canvas?.controller?.reconcileTimers()
-        }
-        let ct = talkPlayer.currentTime()
-        if ct.isValid && !ct.isIndefinite && ct.seconds > 0.04 {
-            lastTalkBuffer = nil
-            talkPlayer.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { _ in
-                DispatchQueue.main.async { beginPlay() }
-            }
-        } else {
-            beginPlay()
-        }
+        talkPlayer.play()
+        if volume > 0.001 { rampTalkAudio(to: volume, durationMs: 15) }
+        canvas?.controller?.reconcileTimers()
     }
 
     func speak() -> Bool {
         guard available, visible, !sleepFading else { return false }
-        if speaking { return true }
-        speaking = true
-        if rewinding {
-            pendingSpeakAfterRewind = true
-            return true
+        if replyRequested { return true }
+        // Freeze the media clock at zero until Metal has drawn the first
+        // composite. A replay during the audio fade must pause before seeking.
+        pendingSpeak = true
+        replyGeneration &+= 1
+        if audioRampTimer != nil { muteAndRewind() }
+        let generation = replyGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.replyGeneration == generation, self.pendingSpeak else { return }
+            // A missing drawable or failed decoder must never release stale audio.
+            self.pendingSpeak = false
+            self.canvas?.controller?.reconcileTimers()
         }
-        startTalkPlayback()
+        canvas?.controller?.reconcileTimers()
         return true
     }
 
     func returnToIdle(immediate: Bool = false) {
-        pendingSpeakAfterRewind = false
-        guard speaking else { return }
+        pendingSpeak = false
+        guard speaking || (immediate && audioRampTimer != nil) else { return }
+        if immediate { muteAndRewind() }
         speaking = false
-        talkAwaitingFirstFrame = false
         if available && visible && !sleepFading {
             idleParked = false
             idlePlayer?.play()
         }
         if immediate {
-            cancelAudioRamp()
-            appliedAudioVolume = 0
-            talkPlayer?.volume = 0
-            talkPlayer?.isMuted = true
-            talkPlayer?.pause()
             crossfadeT = 0
-            rewindTalkItem()
             return
         }
         focusSweep = 0.001
         rampTalkAudio(to: 0, durationMs: 35) { [weak self] in
             guard let self, self.available, !self.speaking else { return }
-            self.talkPlayer?.pause()
             self.rewindTalkItem()
         }
         canvas?.controller?.reconcileTimers()
     }
 
-    private func rewindTalkItem() {
-        guard !rewinding, talkPlayer != nil else { return }
+    private func rewindTalkItem(delay: Double? = nil) {
+        guard !rewinding, let talkPlayer else { return }
+        talkPlayer.pause()
         rewinding = true
-        let delay: Double = visible ? 0.24 : 0.01
+        let delay = delay ?? (visible ? 0.24 : 0.01)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.available, let player = self.talkPlayer else { return }
-            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
                 DispatchQueue.main.async {
                     guard let self, self.available else { return }
                     self.rewinding = false
-                    if !self.speaking && self.crossfadeT <= 0.02 {
-                        self.lastTalkBuffer = nil
-                    }
-                    if self.pendingSpeakAfterRewind && self.visible && !self.sleepFading {
-                        self.pendingSpeakAfterRewind = false
-                        self.speaking = true
-                        self.lastTalkBuffer = nil
-                        self.startTalkPlayback()
-                        return
-                    }
+                    self.lastTalkBuffer = nil
+                    guard finished else { self.failed(); return }
                     if let owner = self.canvas?.controller, owner.presentation.autoPortrait.showing {
                         owner.renderCurrentFrame()
                         owner.reconcileTimers()
@@ -422,32 +406,22 @@ final class PetPortraitPlayback {
                 }
             }
         }
-        if let out = talkOutput, let player = talkPlayer {
-            let t = out.itemTime(forHostTime: hostTime)
+        if replyRequested, !rewinding, let out = talkOutput, let player = talkPlayer {
+            let t = pendingSpeak ? CMTime.zero : out.itemTime(forHostTime: hostTime)
             var copied: CVPixelBuffer? = nil
             if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t) {
                 copied = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil)
             }
-            if copied == nil && (speaking || crossfadeT > 0.01) {
+            if copied == nil && speaking {
                 let ct = player.currentTime()
                 if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct) {
                     copied = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil)
                 }
             }
-            let gotTalkFrame = copied != nil
             if let pb = copied {
                 lastTalkBuffer = pb
                 talkIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
                 talkFrameCount &+= 1
-            }
-            if speaking && talkAwaitingFirstFrame && !rewinding {
-                let waited = hostTime - talkStartedAt
-                if gotTalkFrame || (lastTalkBuffer != nil && waited >= 0.035) || waited >= 0.09 {
-                    talkAwaitingFirstFrame = false
-                    if volume > 0.001 {
-                        rampTalkAudio(to: volume, durationMs: 15)
-                    }
-                }
             }
         }
     }
@@ -475,7 +449,7 @@ final class PetPortraitPlayback {
 
         // Crisp premultiplied GPU crossfade: fast 110ms entry locks first lip syllable to audio,
         // gentle 180ms return back into calm idle loop.
-        let talkReady = speaking && !rewinding && !talkAwaitingFirstFrame && lastTalkBuffer != nil
+        let talkReady = replyRequested && !rewinding && lastTalkBuffer != nil
         let targetCross: Float = talkReady ? 1.0 : 0.0
         let crossRate: Float = talkReady ? (1.0 / 0.11) : (1.0 / 0.18)
         if crossfadeT < targetCross {
@@ -483,9 +457,8 @@ final class PetPortraitPlayback {
         } else if crossfadeT > targetCross {
             crossfadeT = max(targetCross, crossfadeT - dt * crossRate)
         }
-        if crossfadeT <= 0.001 && !speaking && !rewinding && lastTalkBuffer != nil {
-            lastTalkBuffer = nil
-        }
+        // A cancelled first draw can be requested again without a seek. The
+        // paused output does not signal the same timestamp as a new frame.
         if crossfadeT >= 0.995 && speaking && !idleParked {
             idleParked = true
             idlePlayer?.pause()
@@ -546,9 +519,12 @@ final class PetPortraitPlayback {
             }
         }()
 
+        let generation = replyGeneration
+        let onTalk: (() -> Void)? = pendingSpeak && talkReady && isDisplayed
+            ? { [weak self] in self?.startTalkPlayback(generation) } : nil
         return PetHologramFrame(
             idleBuffer: idleBuf,
-            talkBuffer: lastTalkBuffer,
+            talkBuffer: crossfadeT > 0 ? lastTalkBuffer : nil,
             isPremulIdle: idleIsPremul,
             isPremulTalk: talkIsPremul,
             crossfadeT: crossfadeT,
@@ -572,7 +548,8 @@ final class PetPortraitPlayback {
             speechAmp: max(0, min(1, speechAmp)),
             timeSec: animTime,
             moodCode: moodCode,
-            isDark: isDark
+            isDark: isDark,
+            onTalkFrameRendered: onTalk
         )
     }
 
@@ -662,16 +639,16 @@ final class PetPortraitPlayback {
     }
 
     func close(animated: Bool = false) {
+        guard available else { return }
         _ = animated
         cancelAudioRamp()
         resetInteractiveTransform(animated: false)
         available = false
         visible = false
         speaking = false
-        pendingSpeakAfterRewind = false
+        pendingSpeak = false
         rewinding = false
         sleepFading = false
-        talkAwaitingFirstFrame = false
         loading?.cancel()
         loading = nil
         idleItemStatusObs = nil

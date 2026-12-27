@@ -1,25 +1,27 @@
 import { getReactFiber } from '../host-fiber.js';
 
 const SIDECAR_URL = 'sidecar://agy-oasis/oasis/';
+const AUX_TOGGLE = '[data-testid="toggle-aux-sidebar"]';
 const DEFAULT_WAIT_MS = 220;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function waitForMatch<T>(find: () => T | null, maxWaitMs: number): Promise<T | null> {
-  const first = find();
-  if (first) return first;
-  const step = Math.max(20, Math.min(60, Math.floor(maxWaitMs / 4)));
-  const deadline = Date.now() + Math.max(step, maxWaitMs);
-  while (Date.now() < deadline) {
-    await sleep(step);
-    const hit = find();
-    if (hit) return hit;
-  }
-  return find();
+// The host can retain both old and new tab strips during a split transition.
+function visible(el: HTMLElement): boolean {
+  if (el.isConnected === false || el.closest?.('[hidden],[aria-hidden="true"]') ||
+    el.checkVisibility?.({ visibilityProperty: true }) === false) return false;
+  const rect = el.getClientRects?.()[0];
+  return !el.getClientRects || Boolean(rect && rect.width !== 0 && rect.height !== 0);
+}
+
+function findVisible(doc: Document, selector: string): HTMLElement | null {
+  const first = doc.querySelector<HTMLElement>(selector);
+  if (!first || visible(first)) return first;
+  return Array.from(doc.querySelectorAll<HTMLElement>(selector)).find(visible) ?? null;
 }
 
 function findOasisTabButton(doc: Document): HTMLElement | null {
-  return (doc.querySelector('button[data-tab-id][title="Oasis"]')
-    ?? doc.querySelector('button[data-tab-id*="agy-oasis"]')) as HTMLElement | null;
+  return findVisible(doc, 'button[data-tab-id][title="Oasis"]')
+    ?? findVisible(doc, 'button[data-tab-id*="agy-oasis"]');
 }
 
 function findPluginsSubmenuOasis(doc: Document): HTMLElement | null {
@@ -27,7 +29,7 @@ function findPluginsSubmenuOasis(doc: Document): HTMLElement | null {
   for (let i = 0; i < items.length; i++) {
     const el = items[i] as HTMLElement;
     if (!el || el.closest?.('[data-oasis-root]')) continue;
-    if ((el.textContent || '').trim() === 'Oasis') return el;
+    if ((el.textContent || '').trim() === 'Oasis' && visible(el)) return el;
   }
   return null;
 }
@@ -40,7 +42,7 @@ function findNewTabOasisItem(doc: Document): HTMLElement | null {
     const el = items[i] as HTMLElement;
     if (!el || el.closest?.('[data-oasis-root]') || el.hasAttribute('data-tab-id')) continue;
     if (el.getAttribute('data-testid') === 'plugins-submenu-mcp-app-item') continue;
-    if ((el.textContent || '').trim() === 'Oasis') return el;
+    if ((el.textContent || '').trim() === 'Oasis' && visible(el)) return el;
   }
   return null;
 }
@@ -87,11 +89,14 @@ async function openAntigravitySidecarPaneImpl(
   doc: Document,
   waitMs: number,
 ): Promise<{ ok: boolean; method: string }> {
-  const toggleBtn = doc.querySelector('[data-testid="toggle-aux-sidebar"]') as HTMLElement | null;
-  const isExpanded = toggleBtn?.getAttribute('aria-expanded') === 'true';
+  const toggleBtn = findVisible(doc, AUX_TOGGLE);
+  const expanded = toggleBtn?.getAttribute('aria-expanded');
+  const existingTab = findOasisTabButton(doc);
+  // Some hosts omit aria-expanded. Blindly toggling an already visible pane closes it.
+  const pane = () => findVisible(doc, '[data-testid="side-panel-body"]') ?? findVisible(doc, '[data-testid="aux-pane"]');
+  const isExpanded = expanded === 'true' || (expanded == null && Boolean(existingTab || pane()));
 
   // 1. Existing Oasis tab while aux sidebar is already expanded
-  const existingTab = findOasisTabButton(doc);
   if (existingTab && isExpanded) {
     existingTab.click();
     return { ok: true, method: 'tab-focus' };
@@ -100,33 +105,39 @@ async function openAntigravitySidecarPaneImpl(
   // 2. Native aux-sidebar flow: toggle -> Oasis tab -> Plugins card submenu -> "+" new-tab menu
   if (toggleBtn) {
     if (!isExpanded) toggleBtn.click();
-    const revealedTab = await waitForMatch(() => findOasisTabButton(doc), waitMs * 3);
-    if (revealedTab) {
-      revealedTab.click();
-      return { ok: true, method: 'aux-toggle-tab' };
-    }
-    const pluginsCard = doc.querySelector('[data-testid="new-tab-card-extensions"]') as HTMLElement | null;
-    if (pluginsCard) {
-      pluginsCard.click();
-      const pluginItem = await waitForMatch(() => findPluginsSubmenuOasis(doc), waitMs * 3);
-      if (pluginItem) {
-        pluginItem.click();
-        return { ok: true, method: 'plugins-card-submenu' };
+    let seenOpen = isExpanded;
+    const step = Math.max(20, Math.min(60, Math.floor(waitMs * 3 / 4)));
+    for (const [method, selector, find] of [
+      ['aux-toggle-tab', '', findOasisTabButton],
+      ['plugins-card-submenu', '[data-testid="new-tab-card-extensions"]', findPluginsSubmenuOasis],
+      ['new-tab-menu', '[data-testid="side-panel-new-tab-button"]', findNewTabOasisItem],
+    ] as const) {
+      if (selector) {
+        const button = findVisible(doc, selector);
+        if (!button) continue;
+        button.click();
       }
-    }
-    const newTabBtn = doc.querySelector('[data-testid="side-panel-new-tab-button"]') as HTMLElement | null;
-    if (newTabBtn) {
-      newTabBtn.click();
-      const menuItem = await waitForMatch(() => findNewTabOasisItem(doc), waitMs * 3);
-      if (menuItem) {
-        menuItem.click();
-        return { ok: true, method: 'new-tab-menu' };
+      const deadline = Date.now() + Math.max(step, waitMs * 3);
+      for (;;) {
+        // Respect a native close while waiting. Without ARIA, tolerate transient
+        // zero-width frames until the current wait expires.
+        const state = doc.querySelector(AUX_TOGGLE)?.getAttribute('aria-expanded');
+        const expired = Date.now() >= deadline;
+        if (state === 'true' || (state == null && pane())) seenOpen = true;
+        else if (seenOpen && (state === 'false' || expired)) return { ok: false, method: 'cancelled' };
+        const item = state !== 'false' && find(doc);
+        if (item) {
+          item.click();
+          return { ok: true, method };
+        }
+        if (expired) break;
+        await sleep(step);
       }
     }
   }
 
   // 3. Fallback when toggle-aux-sidebar is absent: direct rendered chat pill or fiber link handler
-  const chatPill = doc.querySelector('button[title="Oasis"]:not([data-tab-id])') as HTMLElement | null;
+  const chatPill = findVisible(doc, 'button[title="Oasis"]:not([data-tab-id])');
   if (chatPill && !chatPill.closest?.('[data-oasis-root]')) {
     chatPill.click();
     return { ok: true, method: 'chat-pill' };

@@ -18,14 +18,27 @@ export function createFooterHudModule(): StageHostModule {
   const dock = createFooterHostDock();
   let popMount: ShadowMountHandle | null = null;
   let unregFloating: (() => void) | null = null;
-  let ctxBtnEl: HTMLButtonElement | null = null;
-  let cacheBtnEl: HTMLButtonElement | null = null;
-  let quotaBtnEl: HTMLButtonElement | null = null;
+  let ctxBtnEl: HTMLButtonElement | null = null, cacheBtnEl: HTMLButtonElement | null = null, quotaBtnEl: HTMLButtonElement | null = null;
   let lastCtx: StageRuntimeContext | null = null;
-  let breakdownOpen = false;
+  let breakdownOpen = false, focusBound = false;
   let minuteTimer: ReturnType<typeof setTimeout> | null = null;
-  let focusBound = false;
   const marketCtrl = createFooterMarketController();
+  let resizeFrame: number | null = null;
+  let layoutChanged: (() => boolean) | null = null;
+  const cancelResize = () => {
+    if (resizeFrame !== null) lastCtx?.win.cancelAnimationFrame?.(resizeFrame);
+    resizeFrame = null;
+  };
+  // Both observers position the HUD immediately. Re-render only on layout changes.
+  const flushResize = () => {
+    resizeFrame = null;
+    if (lastCtx && (!layoutChanged || dock.handle?.host.style.display === 'none' || layoutChanged() || breakdownOpen || marketCtrl.isOpen())) paint(lastCtx);
+  };
+  const scheduleResize = () => {
+    if (resizeFrame !== null || !lastCtx) return;
+    if (lastCtx.win.requestAnimationFrame) resizeFrame = lastCtx.win.requestAnimationFrame(flushResize);
+    else flushResize();
+  };
 
   const stopMinuteTicker = () => {
     if (minuteTimer !== null) { clearTimeout(minuteTimer); minuteTimer = null; }
@@ -53,7 +66,7 @@ export function createFooterHudModule(): StageHostModule {
     ctx.win.addEventListener('focus', onFocusVis); ctx.win.addEventListener('blur', stopMinuteTicker); ctx.doc.addEventListener('visibilitychange', onFocusVis);
   };
   const unbindFocus = (ctx: StageRuntimeContext | null) => {
-    stopMinuteTicker();
+    cancelResize(); stopMinuteTicker(); layoutChanged = null;
     if (!focusBound || !ctx) return;
     focusBound = false;
     ctx.win.removeEventListener('focus', onFocusVis); ctx.win.removeEventListener('blur', stopMinuteTicker); ctx.doc.removeEventListener('visibilitychange', onFocusVis);
@@ -104,8 +117,15 @@ export function createFooterHudModule(): StageHostModule {
   };
 
   const paint = (ctx: StageRuntimeContext) => {
+    cancelResize();
     const mountHandle = dock.handle;
     if (!mountHandle) return;
+    if (mountHandle.host.style.display === 'none') {
+      stopMinuteTicker(); layoutChanged = null;
+      if (breakdownOpen) ctx.floating.close('contextBreakdown');
+      if (marketCtrl.isOpen()) marketCtrl.close(ctx);
+      return;
+    }
     applyShadowScheme(mountHandle.host, ctx.isDark());
     const s = ctx.getState();
     const conv = s.activeConversation;
@@ -129,20 +149,20 @@ export function createFooterHudModule(): StageHostModule {
     const anySubWaiting = activeSubs.some((sa) => sa.status === 'waiting');
     const leadQuote = s.config.telemetry.marketTickerEnabled !== false && s.config.telemetry.hudShowMarketTicker !== false
       ? (s.market?.items?.[0] ?? null) : null;
-    const layout = resolveFooterHudLayout({
-      toolbarW: dock.toolbarW,
-      availW: dock.isOverlay && dock.availW !== undefined ? Math.max(0, dock.availW - 44) : undefined,
-      hasCtx: Boolean(s.config.telemetry.hudShowCtx),
+    const options = {
+      hasCtx: Boolean(s.config.telemetry.hudShowCtx), hasSpeed,
       hasCache: Boolean(s.config.telemetry.hudShowCache !== false && cachePct !== null && cacheTier),
       hasQuota5h: Boolean(s.config.telemetry.hudShowQuota && f5 !== null),
       hasQuota7d: Boolean(s.config.telemetry.hudShowQuota && f7 !== null),
-      hasSpeed,
       hasMarket: Boolean(leadQuote),
       hasMarketDelta: Boolean(leadQuote && leadQuote.changePct !== null && leadQuote.changePct !== undefined),
       hasCompact: Boolean(ctxWarn && s.config.telemetry.hudShowCompactButton),
-      hasExport: Boolean(s.config.telemetry.hudShowExportMd),
-      hasSubagent: activeSubs.length > 0,
-    });
+      hasExport: Boolean(s.config.telemetry.hudShowExportMd), hasSubagent: activeSubs.length > 0,
+    };
+    const currentLayout = () => resolveFooterHudLayout({ ...options, toolbarW: dock.toolbarW,
+      availW: dock.isOverlay && dock.availW !== undefined ? Math.max(0, dock.availW - 44) : undefined });
+    const layout = currentLayout(), keys = Object.keys(layout) as (keyof typeof layout)[];
+    layoutChanged = () => { const next = currentLayout(); return keys.some((k) => next[k] !== layout[k]); };
     const w5Full = formatCompactResetWindow(q?.primary5h?.resetTime, ctx.t('oasis.hud.q5Short'));
     const w7Full = formatCompactResetWindow(q?.primary7d?.resetTime, ctx.t('oasis.hud.q7Short'));
     const w5 = layout.shortWindows ? formatCompactResetWindow(q?.primary5h?.resetTime, ctx.t('oasis.hud.q5Short'), Date.now(), true) : w5Full;
@@ -298,8 +318,9 @@ export function createFooterHudModule(): StageHostModule {
       });
     }
     marketCtrl.ensureRegistered(ctx, () => dock.handle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
-    const status = dock.ensure(ctx, toolbar, HUD_CSS, remountOnly, () => { if (lastCtx) paint(lastCtx); }, (c) => render(null, c));
+    const status = dock.ensure(ctx, toolbar, HUD_CSS, remountOnly, scheduleResize, (c) => render(null, c));
     if (status === 'unchanged') return;
+    if (status === 'aligned') { scheduleResize(); return; }
     bindFocus(ctx); paint(ctx);
   };
 
@@ -312,7 +333,10 @@ export function createFooterHudModule(): StageHostModule {
     mount(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
     update(ctx) { lastCtx = ctx; ensureMounted(ctx, false); },
     onRemountCheck(ctx) { lastCtx = ctx; ensureMounted(ctx, true); },
-    onCardResize(_card, ctx) { if (dock.align(ctx)) paint(ctx); },
+    onCardResize(card, ctx) {
+      if (!dock.handle?.host.isConnected) { if (card) ensureMounted(ctx); return; }
+      if (dock.align(ctx, Boolean(card))) scheduleResize();
+    },
     dispose() {
       lastCtx?.setRingSpotlight(false); unregFloating?.(); unregFloating = null;
       marketCtrl.dispose(); unbindFocus(lastCtx); breakdownOpen = false;

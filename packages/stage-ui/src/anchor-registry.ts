@@ -45,7 +45,7 @@ export function isVisibleHostElement(el: Element | null | undefined, win: Window
 
 function isVisibleCardBox(el: Element | null | undefined, win: Window): el is HTMLElement {
   if (!isVisibleHostElement(el, win)) return false;
-  if (el.closest('aside, .bg-sidebar, [data-side-panel-body]')) return false;
+  if (el.closest('aside, .bg-sidebar, [data-side-panel-body], [data-testid="side-panel-body"], [data-testid="aux-pane"]')) return false;
   const rect = el.getBoundingClientRect();
   return rect.width >= 160 && rect.height >= 28;
 }
@@ -186,9 +186,13 @@ export class AnchorRegistry {
   }
 
   findSidebar(): HTMLElement | null {
-    const maxW = (this.win.innerWidth || 1280) * 0.5;
-    const isNarrow = (el: Element | null | undefined): el is HTMLElement =>
-      isVisibleHostElement(el, this.win) && el.getBoundingClientRect().width > 40 && el.getBoundingClientRect().width < maxW;
+    const vw = this.win.innerWidth || 1280;
+    const isNarrow = (el: Element | null | undefined): el is HTMLElement => {
+      if (!isVisibleHostElement(el, this.win) || el.closest('[data-testid="side-panel-body"],[data-testid="aux-pane"],[data-testid="conversation-view"]')) return false;
+      const rect = el.getBoundingClientRect();
+      const nav = el.getAttribute('aria-label') === 'Sidebar' || el.getAttribute('data-agy-original-aria-label') === 'Sidebar' || el.getAttribute('data-testid') === 'conversation-list-sidebar';
+      return rect.right > 0 && rect.left < vw / 2 && (nav ? rect.right < vw : rect.width > 40 && rect.right < vw / 2);
+    };
     for (const sel of [
       '[role="navigation"][aria-label="Sidebar"], [role="navigation"][data-agy-original-aria-label="Sidebar"], [role="navigation"]',
       '[data-testid="conversation-list-sidebar"], aside, .bg-sidebar',
@@ -197,8 +201,10 @@ export class AnchorRegistry {
       for (let i = 0; i < list.length; i++) if (isNarrow(list[i])) { this.reportSlotStatus('sidebar', true); return list[i] as HTMLElement; }
     }
     const split = this.doc.querySelector('[data-testid="sidebar-split"]');
-    if (split) {
-      for (let i = 0; i < split.children.length; i++) if (isNarrow(split.children[i])) { this.reportSlotStatus('sidebar', true); return split.children[i] as HTMLElement; }
+    // A wide right pane can squeeze the remaining chat below half the viewport.
+    const first = split && split.children.length > 1 ? split.children[0] : null;
+    if (isNarrow(first) && !first.querySelector?.('[data-testid="conversation-view"],[data-testid="aux-pane-split"]')) {
+      this.reportSlotStatus('sidebar', true); return first;
     }
     this.reportSlotStatus('sidebar', false);
     return null;

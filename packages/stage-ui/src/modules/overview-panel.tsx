@@ -5,6 +5,7 @@ import type { ShadowMountHandle } from '../anchor-registry.js';
 import { findHostOverviewProvider, resolveOverviewContentHost } from '../host-fiber.js';
 import { applyShadowScheme, hexToRgb255 } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
+import { wantsThoughtCursive } from './thought-cursive.js';
 import { OVERVIEW_CSS, OverviewPanelView, PIN_BTN_CSS, PinOverviewButton } from './overview-panel-views.js';
 
 export function createOverviewPanelModule(): StageHostModule {
@@ -31,6 +32,7 @@ export function createOverviewPanelModule(): StageHostModule {
 
   const unmountHandles = () => {
     orbEngine?.detach();
+    mountedPanel?.removeAttribute('data-oasis-pinned');
     mountedPanel = null;
     if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
     if (pinMount) { render(null, pinMount.container); pinMount.dispose(); pinMount = null; }
@@ -39,7 +41,8 @@ export function createOverviewPanelModule(): StageHostModule {
   const paint = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
     const panel = ctx.anchors.findOverviewPanel();
-    if (!panel) { unmountHandles(); return; }
+    if (panel !== mountedPanel) unmountHandles();
+    if (!panel) return;
     mountedPanel = panel;
 
     const { contentHost, customizeTrigger } = resolveOverviewContentHost(panel, ctx.win);
@@ -55,7 +58,8 @@ export function createOverviewPanelModule(): StageHostModule {
       }
       applyShadowScheme(pinMount.host, isDark);
       const pinned = Boolean(s.config.composer.pinOverviewPanel);
-      panel.setAttribute('data-oasis-pinned', pinned ? '1' : '0');
+      const pin = pinned ? '1' : '0';
+      if (panel.getAttribute('data-oasis-pinned') !== pin) panel.setAttribute('data-oasis-pinned', pin);
       render(
         <PinOverviewButton
           pinned={pinned}
@@ -70,6 +74,11 @@ export function createOverviewPanelModule(): StageHostModule {
         />,
         pinMount.container,
       );
+    } else if (pinMount) {
+      render(null, pinMount.container);
+      pinMount.dispose();
+      pinMount = null;
+      panel.removeAttribute('data-oasis-pinned');
     }
 
     const insertTarget =
@@ -99,7 +108,7 @@ export function createOverviewPanelModule(): StageHostModule {
     const orbCore = s.compiledTheme?.tokens?.beamOrb.orbCore ?? s.compiledTheme?.tokens?.accent.primary;
     render(
       <OverviewPanelView
-        overview={overview}
+        overview={overview} cursive={wantsThoughtCursive(s)}
         quota={s.quota ?? s.telemetry?.quota ?? null}
         showQuota={s.config.composer.showOverviewQuota !== false}
         workers={s.externalWorkers ?? []}

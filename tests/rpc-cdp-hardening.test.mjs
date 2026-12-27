@@ -10,6 +10,48 @@ const hostBridge = await loadWorkspaceModule('host-bridge');
 const daemon = await loadWorkspaceModule('daemon');
 
 describe('Suite 7: V6.0 RPC/CDP Hardening, openNativeOasisPage Bound Calls & DiagnosticsRing', () => {
+  it('isolates RPC replies across reinjection and cancels pending requests on detach', async () => {
+    const { disposeAttachedTarget } = await loadWorkspaceModule('host-bridge', 'cdp-reload');
+    const timers = new Set(), sent = [];
+    let nextTimer = 0;
+    const ctx = vm.createContext({
+      __agyOasisHost: (raw) => sent.push(JSON.parse(raw)),
+      setTimeout() { timers.add(nextTimer); return nextTimer++; },
+      clearTimeout(id) { timers.delete(id); },
+    });
+    const session = {
+      async send(_method, { expression }) { return { result: { value: vm.runInContext(expression, ctx) } }; },
+      close() {},
+    };
+    const src = daemon.buildStageInjectionSource(
+      'var AgyOasisStage = { mountOasisStage(_, b) { globalThis.bridge = b; } };', { config: {} },
+    );
+    vm.runInContext(src, ctx);
+    const old = ctx.bridge;
+    const pending = assert.rejects(old.rpc('external.ask'), /disposed/);
+    const firstId = sent[0].id;
+    ctx.__agyOasisReceiveChunk(firstId, 0, 2, '{"data":');
+    vm.runInContext(src, ctx);
+    await pending;
+    assert.equal(timers.size, 0);
+    await assert.rejects(old.rpc('runtime.ping'), /disposed/);
+    const fresh = ctx.bridge.rpc('runtime.ping');
+    assert.equal(sent.length, 2);
+    assert.notEqual(sent[1].id, firstId);
+    ctx.__agyOasisReceive(firstId, { data: 'stale' });
+    const late = await hostBridge.sendHostReply(session, 1, firstId, { data: 'late' }, { chunkChars: 5 });
+    assert.ok(late.aborted && late.chunks === 1);
+    await hostBridge.sendHostReply(session, 1, sent[1].id, { data: 'fresh' }, { chunkChars: 5 });
+    assert.equal(await fresh, 'fresh');
+    assert.equal(timers.size, 0);
+
+    const detached = assert.rejects(ctx.bridge.rpc('settings.get'), /disposed/);
+    await disposeAttachedTarget({ session, target: { id: 'hub' }, unsubscribe() {} });
+    await detached;
+    assert.equal(timers.size, 0);
+    assert.equal(ctx.__agyOasisReceiveChunk, undefined);
+  });
+
   it('RpcRegistry enforces timeoutMs with AbortSignal and reports metrics via onCall', async () => {
     const metrics = [];
     const registry = new hostBridge.RpcRegistry({

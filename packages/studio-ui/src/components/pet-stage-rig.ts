@@ -167,12 +167,8 @@ export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: 
       const x = col * PORTRAIT_SIZE / grid, y = row * PORTRAIT_SIZE / grid;
       vertices.set([x, y, ...weightAt(id, x, y, variant)], i * STRIDE);
       if (row === grid || col === grid) continue;
-      // The transparent strip between shoes has no surface.
-      if (id === 'whale' && !variant && y >= 488 && x >= 260 && x < 284) continue;
-      if (id === 'whale' && variant === 'chibi' && y >= 492 && x >= 288 && x < 304) continue;
-      if (id === 'joi' && variant === 'rain' && y >= 408 && x >= 340 && x < 352) continue;
-      if (id === 'joi' && variant === 'noir' && y >= 512 && x >= 312 && x < 328) continue;
-      if (id === 'joi' && variant === 'sync' && y >= 544 && x >= 336 && x < 344) continue;
+      // Retain every cell. The source alpha, including soft ankle edges,
+      // determines the gaps between limbs throughout the stride.
       const b = i + width;
       indices.set([i, i + 1, b, i + 1, b + 1, b], next);
       next += 6;

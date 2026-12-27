@@ -281,12 +281,8 @@ const COMMENT_ITALIC_SEL =
   ':is(.hljs-comment,.hljs-doctag,.cm-comment,.tok-comment,.mtki,.monaco-editor .mtki,.token.comment,.token.prolog,.token.doctype,.shiki span[style*="italic"],[data-language] [class*="comment"],pre [class*="comment"],code [class*="comment"],pre :is(em,i,.italic,[style*="italic"]),code :is(em,i,.italic,[style*="italic"]))';
 const KEYWORD_ITALIC_SEL =
   ':is(.hljs-keyword,.hljs-selector-tag,.cm-keyword,.tok-keyword,.token.keyword,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
-const PROSE_ITALIC_SEL =
-  `:is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="conversation-view"],[data-testid="step-plan"],[data-testid*="thought"],.markdown-body,.prose) :is(em,i${NO_ICO}:not([aria-hidden="true"]),blockquote,blockquote p,.italic,[style*="font-style: italic"],[style*="font-style:italic"])${NO_ICO}`;
-// Claude-Code-style selective calligraphic cursive: `Worked for 17s`, thought/tool disclosure headers,
-// expanded step/tool/subagent rows, live step checklist, and live focus status bar — leaves outer prose & UI chrome native.
-const THOUGHT_CURSIVE_SEL =
-  `:is([data-oasis-cursive="1"],[data-oasis-cursive="1"] *${NO_SVG}:not(pre):not(pre *),[data-testid="step-plan"],[data-testid="step-plan"] *${NO_SVG},[data-testid*="thought"],[data-testid*="thinking"],[data-testid*="reasoning"],[data-testid*="worked"],[data-testid*="working"],[data-testid*="tool-call"],[data-testid*="step-group"],[data-testid*="subagent-message"],[data-testid*="agent-message"])${NO_SVG}`;
+// Only the verified label, never a disclosure's contents or its neighbors.
+const THOUGHT_CURSIVE_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"]${NO_SVG}`;
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
@@ -316,15 +312,15 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(fontFaceCss ? [fontFaceCss] : []),
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,
     ...(effectiveUiFont ? [`${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featDecl}}`] : []),
-    // Low-specificity :where() lets italic comment/keyword/quote rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
+    // Low-specificity :where() lets italic comment/keyword rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;${featDecl}}`,
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
   if (opts.italicComments !== false) {
     rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl}}`);
-    rules.push(`${rootSel} [data-oasis-cursive="1"] pre{font-family:var(--oasis-mono)!important;font-style:normal!important}`);
+    // Host hydration can temporarily nest code under an old status label.
+    rules.push(`${rootSel} [data-oasis-cursive="1"] :is(pre,code,kbd,samp){font-family:var(--oasis-mono)!important;font-style:normal!important}`);
     rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);
-    rules.push(`${rootSel} ${PROSE_ITALIC_SEL}{${italicDecl}}`);
   }
   if (opts.italicKeywords && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
     rules.push(`${rootSel} ${KEYWORD_ITALIC_SEL}{${italicDecl}}`);

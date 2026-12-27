@@ -68,6 +68,7 @@ test('minified host and Studio translations agree with every source locale', asy
     const translated = compiled.createStudioI18n(locale);
     assert.deepEqual(compiled.all[locale].host, source.host, locale);
     assert.deepEqual(compiled.all[locale].oasis, source.oasis, locale);
+    assert.deepEqual(compiled.all[locale].patterns, source.patterns, locale);
     for (const [key, expected] of Object.entries(source.oasis)) {
       assert.equal(translated.tOasis(key), expected, locale + ' ' + key);
     }

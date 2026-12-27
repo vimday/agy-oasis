@@ -33,24 +33,31 @@ void main() {
   pixel = texture(portrait, clamp(uv, vec2(0.0), vec2(1.0)));
 }`;
 
+// Preact also runs cleanup before reusing a mounted canvas. Release the GPU
+// context only after the commit, when the canvas has actually left the DOM.
+export function releaseDetachedContext(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
+  queueMicrotask(() => {
+    if (canvas.isConnected === false && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+}
+
 // The original <img> remains available when GPU rendering is disabled, a
 // texture fails to load or a browser recycles the WebGL context.
-export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompanionId, typing = false, variant?: StageVariant) {
+export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompanionId, typing = false, variant?: StageVariant, size = PORTRAIT_SIZE) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl || gl.isContextLost()) return null;
-  const syncSize = () => {
-    const cssW = canvas.clientWidth || canvas.parentElement?.clientWidth || 0;
-    if (cssW <= 0 && canvas.width > 0) return;
+  // The composite has an explicit portrait size. Use that and the rig margin,
+  // never the transient width of a hidden or CSS-transitioning canvas.
+  const syncSize = (initial = false) => {
     const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
-    // Quantize to 128px buckets so Sidepanel width slides never reallocate WebGL2 IOSurfaces mid-transition.
-    const raw = cssW > 0 ? Math.ceil((cssW * dpr) / 128) * 128 : EDGE;
+    const raw = Math.ceil((size * EDGE / PORTRAIT_SIZE * dpr) / 128) * 128;
     const target = Math.min(EDGE, Math.max(384, raw));
-    if (canvas.width !== target || canvas.height !== target) {
-      canvas.width = canvas.height = target;
-    }
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    if (!initial && canvas.width === target && canvas.height === target) return;
+    if (canvas.width !== target) canvas.width = target;
+    if (canvas.height !== target) canvas.height = target;
+    gl.viewport(0, 0, target, target);
   };
-  syncSize();
+  syncSize(true);
   gl.disable(gl.DITHER);
   if (id === 'joi' || id === 'whale' || id === 'tars') {
     gl.enable(gl.BLEND);
@@ -67,6 +74,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
     gl.deleteBuffer(indices);
     gl.useProgram(null);
     gl.deleteProgram(program);
+    releaseDetachedContext(canvas, gl);
   };
   for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
     const shader = gl.createShader(kind);

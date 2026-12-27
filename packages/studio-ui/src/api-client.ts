@@ -40,10 +40,11 @@ export async function fetchStudioSnapshot(): Promise<StudioSnapshot> {
   return (await res.json()) as StudioSnapshot;
 }
 
-export async function fetchStudioSnapshotConditional(etag?: string): Promise<
+export async function fetchStudioSnapshotConditional(etag?: string, signal?: AbortSignal): Promise<
   { unchanged: true; etag: string } | { unchanged: false; etag: string; snapshot: StudioSnapshot }
 > {
-  const init: RequestInit = etag ? { headers: { 'If-None-Match': etag } } : {};
+  const init: RequestInit = { signal };
+  if (etag) init.headers = { 'If-None-Match': etag };
   const res = await studioFetch('/api/snapshot', init, 8_000);
   const nextEtag = typeof res.headers?.get === 'function' ? (res.headers.get('etag') ?? etag ?? '') : (etag ?? '');
   if (res.status === 304) return { unchanged: true, etag: nextEtag };

@@ -1,3 +1,4 @@
+import { useMemo } from 'preact/hooks';
 import { formatCompactTokens, type OverviewTaskState, type QuotaSnapshot } from '@agy-oasis/protocol';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 import type { StageRuntimeContext, StageState } from '../types.js';
@@ -5,9 +6,9 @@ import { formatQuotaCountdown, resolveCountdownUnits, type QuotaCountdownUnits }
 
 export const OVERVIEW_CSS = `
 ${SHADOW_POLARITY_CSS}
-:host{display:block;width:100%;font-family:var(--oasis-font)}
+:host{display:block;width:100%;min-width:0;contain:inline-size;font-family:var(--oasis-font)}
 .oasis-ov{display:flex;flex-direction:column;color:var(--foreground,var(--oasis-fg));font-size:12px}
-.oasis-ov-sec{border-bottom:1px solid var(--border,var(--oasis-border-soft));padding:10px 12px}
+.oasis-ov-sec{min-width:0;overflow-wrap:anywhere;border-bottom:1px solid var(--border,var(--oasis-border-soft));padding:10px 12px}
 .oasis-ov-sec:last-child{border-bottom:0}
 .oasis-ov-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,var(--oasis-muted));font:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .oasis-ov-tog:hover{color:var(--foreground,var(--oasis-fg))}
@@ -17,6 +18,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-orb-wrap{width:40px;height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:default}
 .oasis-ov-meta{min-width:0;flex:1}
 .oasis-ov-focus{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oasis-ov-mode i,.oasis-cur{font-family:var(--oasis-font-italic,inherit);font-style:italic;font-feature-settings:var(--oasis-code-features);font-variant-ligatures:var(--oasis-code-ligatures);letter-spacing:0}
 .oasis-ov-mode{font-size:10.5px;color:var(--muted-foreground,var(--oasis-muted));text-transform:capitalize}
 .oasis-unread{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;background:var(--oasis-unread-bg);color:var(--oasis-unread-fg)}
 .oasis-steps{display:flex;flex-direction:column;gap:4px}
@@ -38,8 +40,10 @@ ${SHADOW_POLARITY_CSS}
 .oasis-qfill{height:100%;border-radius:999px;background:var(--primary,var(--oasis-accent))}
 .oasis-qfill[data-low="1"]{background:var(--oasis-warn-fg)}
 .oasis-qpace{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--oasis-warn-fg)}
-.oasis-subs{display:flex;flex-direction:column;gap:4px}
-.oasis-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:7px;background:var(--secondary,var(--oasis-ctrl-bg));font-size:11px}
+.oasis-subs,.oasis-sub-group{display:flex;flex-direction:column;gap:4px}
+.oasis-sub-group{content-visibility:auto;contain-intrinsic-block-size:auto var(--estimate)}
+.oasis-sub>span:last-child{flex-shrink:0}
+.oasis-sub{line-height:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:7px;background:var(--secondary,var(--oasis-ctrl-bg));font-size:11px}
 .oasis-sub>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oasis-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
 .oasis-dot[data-st="running"]{background:var(--oasis-ok-fg)}
@@ -128,8 +132,25 @@ export function PinOverviewButton({ pinned, label, onToggle }: {
   );
 }
 
+// Keep every task accessible, but isolate layout and diffing in long histories.
+// Snapshots arrive as fresh objects even when only the token meter changed.
+type AgentRow = [id: string, name: string, model: string, status: string, detail: string];
+
+function AgentGroup({ rows, cursive }: { rows: AgentRow[]; cursive: boolean }) {
+  return useMemo(() => (
+    <div class="oasis-sub-group" style={{ '--estimate': `${rows.length * 30 - 4}px` }}>
+      {rows.map(([id, name, model, status, detail]) => (
+        <div key={id} class="oasis-sub">
+          <span><span class="oasis-dot" data-st={status} /><strong>{name}</strong>{model ? ` · ${model}` : ''}</span>
+          <span>{cursive && (status === 'running' || status === 'waiting') ? <i class="oasis-cur">{detail}</i> : detail}</span>
+        </div>
+      ))}
+    </div>
+  ), [cursive, JSON.stringify(rows)]);
+}
+
 export function OverviewPanelView({
-  overview,
+  overview, cursive,
   quota,
   showQuota,
   workers,
@@ -140,7 +161,7 @@ export function OverviewPanelView({
   onTilt,
   onLeave,
 }: {
-  overview: OverviewTaskState;
+  overview: OverviewTaskState; cursive: boolean;
   quota: QuotaSnapshot | null;
   showQuota: boolean;
   workers: NonNullable<StageState['externalWorkers']>;
@@ -157,6 +178,13 @@ export function OverviewPanelView({
   const seen = new Set(overview.subagents.map((agent) => agent.id));
   const extraWorkers = workers.filter((worker) => !seen.has(worker.id));
   const agentCount = overview.subagents.length + extraWorkers.length;
+  const groups = [];
+  if (!collapsed.agents && agentCount) {
+    const rows = overview.subagents.map<AgentRow>(sa => [sa.id, sa.name, sa.model ?? '', sa.status,
+      sa.tokens > 0 ? formatCompactTokens(sa.tokens) : localizeStatus(sa.status, t)]);
+    for (const w of extraWorkers) rows.push([w.id, w.label || w.backend, '', w.status, localizeStatus(w.status, t)]);
+    for (let i = 0; i < rows.length; i += 16) groups.push(<AgentGroup key={i} rows={rows.slice(i, i + 16)} cursive={cursive} />);
+  }
 
   return (
     <section class="oasis-ov" aria-label={t('oasis.overview.title')}>
@@ -179,7 +207,7 @@ export function OverviewPanelView({
               <div class="oasis-ov-meta">
                 <div class="oasis-ov-focus">{overview.focusText || t('oasis.status.standingBy')}</div>
                 <div class="oasis-ov-mode">
-                  {status}
+                  {cursive ? <i>{status}</i> : status}
                   {overview.retryCount > 0 ? ` · ${overview.retryCount} ${t('oasis.overview.retries')}` : ''}
                 </div>
               </div>
@@ -190,7 +218,7 @@ export function OverviewPanelView({
                 {overview.steps.map((step, i) => (
                   <div key={`${i}-${step.title}`} class="oasis-step" data-st={step.status}>
                     <span class="oasis-step-dot" aria-hidden="true" />
-                    <span>{step.title}</span>
+                    <span class={cursive && step.status === 'in_progress' ? 'oasis-cur' : undefined}>{step.title}</span>
                   </div>
                 ))}
               </div>
@@ -236,20 +264,7 @@ export function OverviewPanelView({
           </button>
           {!collapsed.agents && (
             <div class="oasis-ov-body">
-              <div class="oasis-subs">
-                {overview.subagents.map((sa) => (
-                  <div key={sa.id} class="oasis-sub">
-                    <span><span class="oasis-dot" data-st={sa.status} /><strong>{sa.name}</strong>{sa.model ? ` · ${sa.model}` : ''}</span>
-                    <span>{sa.tokens > 0 ? formatCompactTokens(sa.tokens) : localizeStatus(sa.status, t)}</span>
-                  </div>
-                ))}
-                {extraWorkers.map((w) => (
-                  <div key={w.id} class="oasis-sub">
-                    <span><span class="oasis-dot" data-st={w.status} /><strong>{w.label || w.backend}</strong></span>
-                    <span>{localizeStatus(w.status, t)}</span>
-                  </div>
-                ))}
-              </div>
+              <div class="oasis-subs">{groups}</div>
             </div>
           )}
         </div>

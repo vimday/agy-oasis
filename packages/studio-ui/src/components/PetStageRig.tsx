@@ -5,6 +5,7 @@ import { createStageRenderer } from './pet-stage-webgl.js';
 
 interface Props {
   id: VectorCompanionId;
+  size: number;
   input: StageMotionInput;
   blink: boolean;
   talk: boolean;
@@ -21,7 +22,7 @@ export function PetStageRig(props: Props) {
   const current = useRef(props);
   current.current = props;
   const wakeRef = useRef<(() => void) | null>(null);
-  const { id, input: { typing, walk }, active = true, variant } = props;
+  const { id, size, input: { typing, walk }, active = true, variant } = props;
 
   useLayoutEffect(() => {
     const canvas = ref.current;
@@ -88,7 +89,7 @@ export function PetStageRig(props: Props) {
       const running = isActive && visible && !document.hidden && !reduce?.matches && !sheetWalking
         && !!idle && idle.complete && idle.naturalWidth === 640 && idle.naturalHeight === 640;
       if (!running) { pause(false); return; }
-      renderer ??= createStageRenderer(canvas, id, typing, variant);
+      renderer ??= createStageRenderer(canvas, id, typing, variant, size);
       if (renderer && !raf) raf = requestAnimationFrame(animate);
     };
     const wake = () => update(true);
@@ -135,7 +136,7 @@ export function PetStageRig(props: Props) {
       document.removeEventListener('visibilitychange', wake);
       pause(true);
     };
-  }, [id, typing, walk, variant]);
+  }, [id, size, typing, walk, variant]);
 
   useEffect(() => {
     wakeRef.current?.();

@@ -184,6 +184,27 @@ enum PetWalkProbe {
         precondition(!pet.isActive(now: 23) && pet.walkFrame == nil && pet.gait.clip == nil)
     }
 
+    private static func resumeDuringOutro(hz: Int) {
+        var pet = PetPhysicsState()
+        _ = pet.beginDrag(pointer: .zero, origin: .zero, character: "joi", pose: "coat",
+                          wakeEnd: 0, reduceMotion: false, now: 0)
+        let clip = pet.gait.clip!
+        let end = Double(clip.dragLoop("joi").upperBound) / clip.fps
+        let dt = 1 / Double(hz)
+        // Pause long enough to pass the loop cut, then resume four frames
+        // before the original take ends. Preserve every settling frame.
+        for i in 0..<(hz * 4) {
+            let t = Double(i) * dt
+            if t < end - 0.5 || t >= clip.duration - 4 / clip.fps {
+                _ = pet.updateDrag(pointer: .zero, origin: CGPoint(x: 10 + 2 * i, y: 0), now: t)
+            }
+            _ = pet.tick(dt: dt, now: t, character: "joi", charSize: 160, pose: "coat")
+            let frame = clip.slice(progress: t.truncatingRemainder(dividingBy: clip.duration) / clip.duration, flip: false)
+            precondition(pet.isWalking && pet.walkFrame?.pixelCropRect == frame.pixelCropRect,
+                         "Resume skipped the neutral stance at \(hz) Hz, t=\(t)")
+        }
+    }
+
     private static func shortRunwayDrag() {
         var pet = PetPhysicsState()
         _ = pet.beginDrag(pointer: .zero, origin: .zero, character: "joi", pose: "coat",
@@ -251,6 +272,7 @@ enum PetWalkProbe {
                 drag(id, pose: DesktopPetState.defaultPose(for: id), hz: hz)
             }
             drag("whale", pose: "chibi", hz: hz)
+            resumeDuringOutro(hz: hz)
         }
         shortRunwayDrag()
         resumeAtContact("tars")

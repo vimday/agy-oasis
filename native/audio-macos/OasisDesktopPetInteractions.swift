@@ -488,23 +488,26 @@ extension OasisDesktopPetPanel {
         }
     }
 
-    func beginWalkGuide() {
-        guard canWalkCurrentLook else { return }
+    func beginWalkGuide() -> Bool {
+        guard canWalkCurrentLook, let panel, !physicsState.isDragging else { return false }
+        let frontal = PetGaitClock.facesViewer(state.character)
+        guard !frontal || (!physicsState.isStrolling && !physicsState.isRoaming) else { return false }
         cancelSingleClickWorkItem()
         cancelDoubleClickWorkItem()
         cancelLongPressWorkItem()
         cancelAutoRoamWorkItem(resetDeadline: true)
-        if PetGaitClock.facesViewer(state.character) && (physicsState.isStrolling || physicsState.isRoaming) { return }
         physicsState.cancelLocomotion()
         touch.cancelHighFive()
-        if PetGaitClock.facesViewer(state.character), let panel {
+        if frontal {
             physicsState.triggerRoamWalk(character: state.character, origin: panel.frame.origin, size: panel.frame.size,
                                          targetX: panel.frame.minX, duration: 1, now: CFAbsoluteTimeGetCurrent(), pose: bodyPoseForTouch)
+            guard physicsState.isRoaming else { return false }
         }
         isAutoSleeping = false
         idleAwakeSince = CFAbsoluteTimeGetCurrent()
         cancelSleepWorkItem()
         reconcileTimers()
+        return true
     }
 
     func guideWalk(to x: CGFloat) {

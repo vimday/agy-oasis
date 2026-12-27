@@ -13,6 +13,7 @@ export function createComposerWorkspaceModule(
   let mountHandle: ShadowMountHandle | null = null;
   let menuMount: ShadowMountHandle | null = null;
   let unregFloating: (() => void) | null = null;
+  let barCard: HTMLElement | null = null;
   let barBtnEl: HTMLButtonElement | null = null;
   let lastCtx: StageRuntimeContext | null = null;
   let menuOpen = false;
@@ -37,7 +38,7 @@ export function createComposerWorkspaceModule(
     menuOpen = false;
     loadingBranches = false;
     if (menuMount) { render(null, menuMount.container); menuMount.dispose(); menuMount = null; }
-    if (lastCtx) paint(lastCtx);
+    if (!disposed && lastCtx && mountHandle?.host.style.display !== 'none') paint(lastCtx);
   };
 
   const paintMenuPortal = (ctx: StageRuntimeContext) => {
@@ -117,9 +118,13 @@ export function createComposerWorkspaceModule(
     }
   };
 
-  const alignHostToCard = (host: HTMLElement, card: HTMLElement, win: Window) => {
-    const cr = card.getBoundingClientRect?.();
-    if (!cr || cr.width <= 0 || cr.height <= 0) { if (host.style.display !== 'none') host.style.display = 'none'; return; }
+  const alignHostToCard = (host: HTMLElement, card: HTMLElement | null, win: Window) => {
+    const cr = card?.getBoundingClientRect?.();
+    if (!cr || cr.width <= 0 || cr.height <= 0) {
+      if (host.style.display !== 'none') host.style.display = 'none';
+      if (menuOpen) lastCtx?.floating.close('gitBranchMenu');
+      return;
+    }
     const vh = win.innerHeight || 900;
     const top = `${Math.min(Math.round(cr.bottom + 4), Math.max(8, vh - 30))}px`;
     const left = `${Math.round(cr.left)}px`;
@@ -137,7 +142,12 @@ export function createComposerWorkspaceModule(
     const card = candidate && !candidate.isContentEditable && candidate.getAttribute('role') !== 'textbox' ? candidate : null;
     const branch = (s.git?.branch || '').trim();
     const cleanGhost = ghostText.trim();
-    const wantBar = Boolean(card && ctx.doc.body && ((s.config.telemetry.hudShowGitBar && branch) || cleanGhost));
+    const wantBar = (s.config.telemetry.hudShowGitBar && branch) || cleanGhost;
+    if (wantBar && !card && barCard?.isConnected && mountHandle?.host.isConnected) {
+      alignHostToCard(mountHandle.host, null, ctx.win);
+      return;
+    }
+    barCard = wantBar ? card : null;
     if (!wantBar || !card || !ctx.doc.body) {
       if (menuOpen) ctx.floating.close('gitBranchMenu');
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; barBtnEl = null; }
@@ -290,7 +300,13 @@ export function createComposerWorkspaceModule(
     update(ctx) { lastCtx = ctx; paint(ctx); },
     onCardResize(card, ctx) {
       lastCtx = ctx;
-      if (mountHandle?.host.isConnected) alignHostToCard(mountHandle.host, card, ctx.win);
+      if (mountHandle?.host.isConnected) {
+        const anchor = card?.matches?.('[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"]')
+          ? ctx.anchors.findOuterComposerCard() : card;
+        if (anchor && (anchor !== barCard || mountHandle.host.style.display === 'none')) { paint(ctx); return; }
+        alignHostToCard(mountHandle.host, anchor, ctx.win);
+        if (menuOpen) paintMenuPortal(ctx);
+      } else if (card && (ghostText || (ctx.getState().config.telemetry.hudShowGitBar && ctx.getState().git?.branch))) paint(ctx);
     },
     onRemountCheck(ctx) {
       lastCtx = ctx;
@@ -299,7 +315,7 @@ export function createComposerWorkspaceModule(
       const card = candidate && !candidate.isContentEditable && candidate.getAttribute('role') !== 'textbox' ? candidate : null;
       const wantBar = Boolean(card && ctx.doc.body && ((s.config.telemetry.hudShowGitBar && (s.git?.branch || '').trim()) || ghostText.trim()));
       if (!wantBar) { if (mountHandle) paint(ctx); return; }
-      if (mountHandle && mountHandle.host.isConnected && mountHandle.host.parentElement === ctx.doc.body && card) {
+      if (card === barCard && mountHandle?.host.isConnected && mountHandle.host.parentElement === ctx.doc.body && mountHandle.host.style.display !== 'none') {
         alignHostToCard(mountHandle.host, card, ctx.win);
         return;
       }
@@ -314,7 +330,7 @@ export function createComposerWorkspaceModule(
       ghostText = ''; menuOpen = false; switchingBranch = ''; loadingBranches = false;
       if (menuMount) { render(null, menuMount.container); menuMount.dispose(); menuMount = null; }
       if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
-      barBtnEl = null; lastCtx = null;
+      barBtnEl = null; barCard = null; lastCtx = null;
     },
   };
 }

@@ -1,160 +1,150 @@
-import { isOasisInternalNode } from '../anchor-registry.js';
 import type { StageState } from '../types.js';
 
-const CURSIVE_ATTR = 'data-oasis-cursive';
-const FORBIDDEN_ANCESTOR_SEL =
-  '[data-testid="planner-response-text"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],.surface-composer-card,[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],aside,.bg-sidebar';
-const TRIGGER_SEL =
-  'button,summary,[role="button"],[aria-expanded],[class*="cursor-pointer"],[data-testid*="step"],[data-testid*="tool"],[data-testid*="thought"],[data-testid*="thinking"],[data-testid*="working"],[data-testid*="command"],[data-testid*="subagent"],[data-testid*="status"],[data-testid*="activity"],[data-testid*="progress"],[data-testid*="message"]:not([data-testid="user-message-bubble"])';
-const THOUGHT_TRIGGER_RE =
-  /^(?:Worked for\b|Working\b|Thought\b|Thinking\b|Reasoning\b|Explored\b|Messages?\b|Sent message\b|Received message\b|Started\b|Ran\b|Run\b|Edited\b|Analyzed\b|Checked\b|Searched\b|Created\b|Deleted\b|Read\b|Listed\b|Viewed\b|Updated\b|Wrote\b|Called\b|Invoked\b|Waiting\b|Subagent\b|Background task\b|\d+\s+(?:subagents?|tasks?)\s+running\b|思考中|正在思考|已思考|工作中|正在工作|已工作|运行中|正在运行|已运行|已编辑|已分析|已检查|已启动|消息来自|来自.{1,40}的消息)/i;
-const EXPANDABLE_SUMMARY_RE =
-  /^(?:Worked for\b|Working\b|Thought\b|Thinking\b|Reasoning\b|Explored\b|Messages?\b|思考中|正在思考|已思考|工作中|正在工作|已工作|消息来自|来自.{1,40}的消息)/i;
-const WORK_DURATION_RE = /\b(?:\d+[hm]\s*\d*s?|\d+s)\s*(?:·\s*\d+\/\d+\s*steps?)?\s*$/i;
-const STEP_TAIL_RE = /\b(?:finished|completed|failed|exited with code \d+)\s*$/i;
-const ACTIVE_FOCUS_RE = /^[A-Z][a-z]{2,18}ing(?:\s+[^.!?。！？\n]{2,110}|(?:\.{2,3}|…))?$/;
-const PROSE_SEL = '.markdown-body,.prose';
-const STEP_CHROME_SEL = 'button,summary,[role="button"],[aria-expanded],svg,pre,[data-testid*="tool"],[data-testid*="step"],[data-testid*="command"],[data-testid*="thought"]';
+const ATTR = 'data-oasis-cursive';
+const MARKED = `[${ATTR}="1"]`;
+const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has(>span),div:has(>span>svg),.cursor-pointer,.text-muted-foreground,[aria-live="polite"],[role="button"],[role="status"],[aria-expanded],[data-testid="thinking"],[data-testid="working"],[data-testid="reasoning"],[aria-current="step"],[data-status="in_progress"]';
+const EXCLUDED = 'p,pre,code,kbd,samp,a,li,table,blockquote,h1,h2,h3,h4,h5,h6,aside,nav,[contenteditable],.markdown-body,.prose,.bg-sidebar,.surface-composer-card,[data-oasis-root],[data-testid="planner-response-text"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"]';
+const PLAN = '[data-testid="step-plan"]';
+const CURRENT = '[aria-current="step"],[data-status="in_progress"]';
+const CLOCK = /^(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
+const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}[hms] ?){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
+const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Auditing|Verifying|Building|Running|Testing|Debugging|Diagnosing|Checking|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试))(?:\.{2,3}|…)?$/i;
+const PROGRESS = /^(?:\d+\s*\/\s*\d+\s*(?:steps?|步)|\d+\s*(?:subagents?|tasks?) running|\d+\s*个(?:子代理|任务)运行中|Message from [^\n!?。！？]{2,86}[^\s.!?。！？]|Explored (?:(?:\d+ )?files?|\d+ search(?:es)?)(?:,\s*(?:ran commands?|edited files?|read files?|\d+ search(?:es)?)){0,3})$/i;
+const isStatus = (text: string) => DURATION.test(text) || PHASE.test(text) || PROGRESS.test(text);
+const ACTION = /^(?:Started|Ran|Read|Edited|Analyzed|Checked|Updated|Created|Deleted|Explored|Searched|Message from|已运行|已读取|已编辑|已搜索|已启动|已分析)$/i;
+const SUMMARY_BTN = /^(?:(?:Ran|Checked|Started|Explored|Analyzed) [^\n!?。！？]{3,88}|[^\n!?。！？]{4,88} (?:finished|completed|已完成))$/i;
+const FOCUS_TEXT = /^(?:[A-Z][a-z]{2,18}ing [^\n!?。！？]{2,80}|(?:正在|检查|核验|构建|修复|分析|调试)[^\n。！？]{2,44})$/;
+const INLINE_FOCUS = /^(?:[A-Z][a-z]{2,18}ing [^\n!?。！？]{2,76}|(?:正在|检查|核验|构建|修复|分析|调试)[^\n。！？]{2,40})\s+(?:\d{1,4}[hms]\s*){1,3}$/;
+const FILE_LIKE = /\.[a-z]{1,5}\b|[\\/]/i;
 
 export function wantsThoughtCursive(s: StageState): boolean {
   const th = s.config.theme;
-  if (!th.applyToHost && !th.applyTypographyToHost) return false;
-  return th.params.italicComments !== false;
+  return (th.applyToHost || Boolean(th.applyTypographyToHost)) && th.params.italicComments !== false;
 }
 
-function isSafePanel(el: Element | null, view?: Element | null): el is HTMLElement {
-  if (!el || el === view || typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return false;
-  if (isOasisInternalNode(el) || el.matches(FORBIDDEN_ANCESTOR_SEL)) return false;
-  return !el.querySelector(FORBIDDEN_ANCESTOR_SEL);
+const isIconWrap = (c: Element) => c.matches('svg')
+  || (c.matches('span,div') && c.childElementCount === 1 && c.children[0]!.matches('svg') && !(c.textContent || '').trim());
+
+// Keep each accent on the smallest label. A compound activity row can
+// contain ordinary filenames, a command, numeric progress or a disclosure icon.
+function reconcile(root: Element): void {
+  const keep = new Set<Element>();
+  const mark = (el: Element) => {
+    keep.add(el);
+    if (!el.hasAttribute(ATTR)) el.setAttribute(ATTR, '1');
+  };
+  const check = (el: Element) => {
+    if (el.childElementCount > 6 || el.closest(EXCLUDED)) return;
+    const text = el.textContent?.trim();
+    if (!text || text.length > 110) return;
+    const plan = el.closest(PLAN);
+    const current = plan && el.closest(CURRENT);
+    if (plan && (!current || !plan.contains(current))) return;
+    const children = Array.from(el.children);
+    const parts = children.filter(c => c.matches('span,div') && !isIconWrap(c));
+    const plain = parts.every(c => !c.childElementCount && !c.closest(EXCLUDED))
+      && children.every(c => isIconWrap(c) || c.matches('span,div'));
+    const norm = text.replace(/\s+/g, ' ');
+    // React splits a phrase, its elapsed time and the step count into separate
+    // nodes. Only mark leaves when the phrase is complete and has no code.
+    if (plain && (isStatus(norm) || (parts.length <= 1 && INLINE_FOCUS.test(norm)) ||
+      (parts.length > 1 && isStatus(parts.map(c => c.textContent?.trim()).join(' '))))) {
+      if (parts.length) parts.forEach(mark);
+      else mark(el);
+      return;
+    }
+    if (plain && !parts.length && el.matches('button,summary,.cursor-pointer,[role="button"]') && SUMMARY_BTN.test(norm)) {
+      mark(el);
+      return;
+    }
+    if (current && plain) {
+      if (parts.length === 2 && CLOCK.test(parts[1]?.textContent?.trim() || '')) { mark(parts[0]!); return; }
+      if (norm.length <= 80 && !/[!?。！？\n]/.test(norm)) {
+        if (parts.length) parts.forEach(mark);
+        else mark(el);
+        return;
+      }
+    }
+    if (!parts.length) return;
+    const first = parts[0]!;
+    const firstText = first.textContent?.trim() || '';
+    // An action may be followed by code. Even a filename like “Working”
+    // must never be mistaken for a second status label.
+    if (ACTION.test(firstText)) {
+      if (text !== firstText && !first.childElementCount && !first.closest(EXCLUDED)) {
+        mark(first);
+        if (plain && /^(?:Started|已启动)$/i.test(firstText)) {
+          for (const rest of parts.slice(1)) {
+            const rt = rest.textContent?.trim() || '';
+            if (rt && !FILE_LIKE.test(rt)) mark(rest);
+          }
+        }
+      }
+      return;
+    }
+    // A live focus caption must have a separate clock, never a prose prefix.
+    if (plain && parts.length === 2 && FOCUS_TEXT.test(firstText) && CLOCK.test(parts[1]?.textContent?.trim() || '')) {
+      mark(first);
+      return;
+    }
+    for (const part of parts) {
+      const label = part.textContent?.trim() || '';
+      if (isStatus(label)) check(part);
+      else if (!part.childElementCount && !part.closest(EXCLUDED) && /^(?:finished|completed|已完成)$/i.test(label)) mark(part);
+    }
+  };
+  if (root.matches(CONTROL)) check(root);
+  for (const el of root.querySelectorAll(CONTROL)) check(el);
+  if (root.hasAttribute(ATTR) && !keep.has(root)) root.removeAttribute(ATTR);
+  for (const el of root.querySelectorAll(MARKED)) if (!keep.has(el)) el.removeAttribute(ATTR);
 }
 
-function markEl(el: HTMLElement | null): void {
-  if (el && el.getAttribute(CURSIVE_ATTR) !== '1') el.setAttribute(CURSIVE_ATTR, '1');
-}
+const disabled = new WeakSet<Document>();
+const active = new WeakMap<Document, { view: Element; observer: MutationObserver | null }>();
 
-function cleanText(el: Element): string {
-  return (el.textContent || '').replace(/\s+/g, ' ').trim();
-}
-
-function matchesThoughtText(text: string, allowFocus = false): boolean {
-  if (!text || text.length > 260 || /^\d+\s+files?\s+changed\b/i.test(text)) return false;
-  if (THOUGHT_TRIGGER_RE.test(text) || WORK_DURATION_RE.test(text) || STEP_TAIL_RE.test(text)) return true;
-  return allowFocus && ACTIVE_FOCUS_RE.test(text);
-}
-
-function isOuterProseSibling(el: HTMLElement): boolean {
-  if (el.tagName === 'P' || el.tagName === 'ARTICLE') return true;
-  if (el.matches(FORBIDDEN_ANCESTOR_SEL) || el.querySelector?.(FORBIDDEN_ANCESTOR_SEL)) return true;
-  if (el.matches(PROSE_SEL)) return true;
-  const hasChrome = Boolean(el.querySelector?.(STEP_CHROME_SEL));
-  if (el.querySelector?.(PROSE_SEL)) {
-    const t = cleanText(el);
-    if (!hasChrome || (!THOUGHT_TRIGGER_RE.test(t) && !STEP_TAIL_RE.test(t) && !el.querySelector?.('[data-testid*="tool"],[data-testid*="step"],[data-testid*="command"],[data-testid*="thought"]'))) return true;
-  }
-  return !hasChrome && !matchesThoughtText(cleanText(el));
-}
-
-function isStepChecklistCard(el: Element | null, view: Element): el is HTMLElement {
-  if (!isSafePanel(el, view) || el.matches(PROSE_SEL) || el.querySelector?.(`p,${PROSE_SEL}`)) return false;
-  const kids = Array.from(el.children);
-  const rows = kids.length === 1 && kids[0] instanceof HTMLElement && kids[0].children.length >= 2 ? Array.from(kids[0].children) : kids;
-  if (rows.length < 2 || rows.length > 14) return false;
-  let iconRows = 0;
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    if (!r || !r.querySelector?.('svg')) return false;
-    const t = cleanText(r);
-    if (!t || t.length > 120) return false;
-    iconRows++;
-  }
-  return iconRows >= 2;
-}
-
-function markPrecedingChecklist(anchor: HTMLElement, view: Element): void {
-  let cur: HTMLElement | null = anchor;
-  for (let d = 0; d < 4 && cur && cur !== view; d++, cur = cur.parentElement) {
-    if (isStepChecklistCard(cur.previousElementSibling, view)) { markEl(cur.previousElementSibling); return; }
-  }
-}
-
-function markExpandedTree(trigger: HTMLElement, doc: Document, view: Element): void {
-  markEl(trigger);
-  if (trigger.getAttribute('aria-expanded') === 'false') return;
-  const ctrlId = (trigger.getAttribute('aria-controls') || '').trim();
-  if (ctrlId) {
-    const controlled = doc.getElementById(ctrlId);
-    if (isSafePanel(controlled, view)) { markEl(controlled); return; }
-  }
-  let anchor: HTMLElement = trigger;
-  for (let d = 0; d < 4 && anchor.parentElement && anchor.parentElement !== view; d++) {
-    const next = anchor.nextElementSibling;
-    if (next && isSafePanel(next, view)) break;
-    const p = anchor.parentElement;
-    if (!isSafePanel(p, view)) break;
-    anchor = p;
-  }
-  const firstSib = anchor.nextElementSibling;
-  if (!isSafePanel(firstSib, view) || isOuterProseSibling(firstSib)) return;
-  markEl(firstSib);
-  for (let sib = firstSib.nextElementSibling, steps = 0; sib && steps < 24; sib = sib.nextElementSibling, steps++) {
-    if (!isSafePanel(sib, view) || isOuterProseSibling(sib)) break;
-    if (EXPANDABLE_SUMMARY_RE.test(cleanText(sib))) break;
-    markEl(sib);
-  }
-}
-
-function visitCandidate(el: HTMLElement, doc: Document, view: Element, seen: Set<HTMLElement>, allowFocus: boolean): void {
-  if (seen.has(el) || isOasisInternalNode(el)) return;
-  seen.add(el);
-  if (el.closest(FORBIDDEN_ANCESTOR_SEL) || el.querySelector(FORBIDDEN_ANCESTOR_SEL)) return;
-  if (el.closest(`p,${PROSE_SEL}`) && !el.closest(`[${CURSIVE_ATTR}="1"]`)) return;
-  const text = cleanText(el);
-  if (!matchesThoughtText(text, allowFocus)) return;
-  const isFocusRow = WORK_DURATION_RE.test(text) || (allowFocus && ACTIVE_FOCUS_RE.test(text));
-  if (isFocusRow) markPrecedingChecklist(el, view);
-  const isExpandable =
-    el.getAttribute('aria-expanded') === 'true' || el.tagName === 'SUMMARY' ||
-    EXPANDABLE_SUMMARY_RE.test(text) || isFocusRow || STEP_TAIL_RE.test(text);
-  if (isExpandable) markExpandedTree(el, doc, view);
-  else markEl(el);
-}
-
-/**
- * Claude-Code-style selective calligraphic cursive tagger: marks `Worked for ...`, `Thinking...`,
- * `Working...`, `Message from ...`, expanded inner step/tool/subagent rows (`Explored ...`,
- * `Started ✓ ...`, `Ran ...`, `... finished`), live step checklist cards, and live focus bars
- * (`Probing ... 51s >`) while strictly keeping outer assistant prose, user bubbles, sidebar,
- * review bars, and composer in clean native sans-serif.
- */
 export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean): void {
-  if (!enabled) { clearThoughtCursiveMarkers(doc); return; }
+  if (!enabled) {
+    if (!disabled.has(doc)) clearThoughtCursiveMarkers(doc);
+    disabled.add(doc);
+    return;
+  }
+  disabled.delete(doc);
+  const previous = active.get(doc);
   const view = doc.querySelector('[data-testid="conversation-view"]');
-  if (!view || typeof view.querySelectorAll !== 'function') return;
-  const seen = new Set<HTMLElement>();
-  const triggers = view.querySelectorAll(TRIGGER_SEL);
-  for (let i = 0; i < triggers.length; i++) {
-    const el = triggers[i];
-    if (el instanceof HTMLElement) visitCandidate(el, doc, view, seen, true);
-  }
-  const svgs = view.querySelectorAll('svg');
-  for (let i = 0; i < svgs.length; i++) {
-    let p = svgs[i]?.parentElement ?? null;
-    for (let d = 0; d < 3 && p && p !== view; d++, p = p.parentElement) {
-      if (p instanceof HTMLElement) visitCandidate(p, doc, view, seen, true);
+  if (previous?.observer && previous.view === view) return;
+  if (previous && previous.view !== view) clearThoughtCursiveMarkers(doc);
+  if (!view?.querySelectorAll) return;
+  reconcile(view);
+  if (typeof MutationObserver === 'undefined') { active.set(doc, { view, observer: null }); return; }
+
+  // Telemetry and sidebar updates must not rescan the entire transcript. A reused
+  // control can change just its text node, without adding or removing any elements.
+  const observer = new MutationObserver(records => {
+    if (active.get(doc)?.observer !== observer) return;
+    const roots = new Set<Element>();
+    for (const r of records) {
+      const target = r.target.nodeType === 1 ? r.target as Element : r.target.parentElement;
+      if (!target || !view.contains(target)) continue;
+      if (r.attributeName === 'class' && !/cursor-pointer|text-muted-foreground|italic|markdown-body|prose|bg-sidebar|surface-composer-card/.test(
+        (r.oldValue || '') + ' ' + (target.getAttribute('class') || ''))) continue;
+      if (r.attributeName === 'style' && !/italic/i.test(
+        (r.oldValue || '') + ' ' + (target.getAttribute('style') || ''))) continue;
+      const parent = target.parentElement;
+      const control: Element | null = parent && parent !== view && parent.matches(CONTROL) ? parent : target.closest(CONTROL);
+      if (control && control !== view && view.contains(control)) roots.add(control);
+      else if (r.type === 'attributes' || target.hasAttribute(ATTR)) roots.add(target);
+      else for (const node of r.addedNodes) if (node.nodeType === 1) roots.add(node as Element);
     }
-  }
-  // Catch iconless/plain status labels (`Thinking...`, `Working...`, `Message from ...`, `3 subagents running`).
-  const leaves = view.querySelectorAll('div,span');
-  for (let i = 0; i < leaves.length; i++) {
-    const el = leaves[i];
-    if (el instanceof HTMLElement && el.childElementCount <= 3 && !seen.has(el)) {
-      visitCandidate(el, doc, view, seen, false);
-    }
-  }
+    for (const root of roots) if (view.contains(root)) reconcile(root);
+  });
+  observer.observe(view, { subtree: true, childList: true, characterData: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'aria-current', 'data-status', 'role', 'aria-live', 'aria-expanded', 'data-testid', 'contenteditable'] });
+  active.set(doc, { view, observer });
 }
 
 export function clearThoughtCursiveMarkers(doc: Document): void {
-  if (typeof doc.querySelectorAll !== 'function') return;
-  const marked = doc.querySelectorAll(`[${CURSIVE_ATTR}="1"]`);
-  for (let i = 0; i < marked.length; i++) marked[i]?.removeAttribute?.(CURSIVE_ATTR);
+  const previous = active.get(doc);
+  previous?.observer?.disconnect();
+  active.delete(doc);
+  const root = previous?.view ?? doc;
+  if (root.querySelectorAll) for (const el of root.querySelectorAll(MARKED)) el.removeAttribute(ATTR);
 }

@@ -84,6 +84,8 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
   const fxTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const [files, select] = useState<Clips>();
   const [error, setError] = useState<'files' | 'media'>();
+  const [gpuLost, setGpuLost] = useState(false);
+  const retry = useRef<() => void>();
   const [playing, setPlaying] = useState(false);
   const [pulsing, setPulsing] = useState(false);
   const [glitching, setGlitching] = useState(false);
@@ -93,7 +95,8 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
   active ||= automatic;
   const cutout = active && !!loop;
   const moving = walking && !cutout;
-  const blocked = (cutout && reduced) || error === 'media';
+  const suspended = (cutout && reduced) || error === 'media';
+  const blocked = suspended || (cutout && gpuLost);
   const visible = useRef(true);
   const stop = useCallback(() => {
     video.current?.pause();
@@ -107,18 +110,28 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
   }, [files]);
   useLayoutEffect(() => {
     if (!selected) { select(undefined); setError(undefined); }
+    else retry.current?.();
   }, [selected]);
   useLayoutEffect(() => {
     const el = video.current, rest = idle.current, target = canvas.current;
     stop();
-    if (!el || !active || moving || blocked) return;
-    const cleanup = target && rest && paintJoi(target, rest, el, fail);
-    if (rest && !cleanup) return;
+    if (!el || !active || moving || suspended) return;
+    let cleanup: ReturnType<typeof paintJoi>;
     let mounted = true;
     visible.current = typeof IntersectionObserver === 'undefined';
     const sync = () => {
-      if (document.hidden || !visible.current || blocked) { stop(); rest?.pause(); }
-      else if (rest && rest.paused && el.paused) void rest.play().catch(e => {
+      if (!mounted) return;
+      if (document.hidden || !visible.current) { stop(); rest?.pause(); return; }
+      if (target && rest && !cleanup) {
+        cleanup = paintJoi(target, rest, el, reason => {
+          cleanup = undefined;
+          if (reason === 'media') return fail();
+          setGpuLost(true); stop(); rest.pause();
+        });
+        if (!cleanup) return;
+        setGpuLost(false);
+      }
+      if (rest && rest.paused && el.paused) void rest.play().catch(e => {
         if (mounted && e.name !== 'AbortError' && e.name !== 'NotAllowedError') fail();
       });
     };
@@ -127,19 +140,26 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
       visible.current = !!entry?.isIntersecting;
       sync();
     });
+    // Keep the original canvas mounted for context restoration. A new renderer
+    // starts silently with the idle clip, never replays an interrupted line.
+    retry.current = () => { if (!cleanup) sync(); };
     view?.observe(target || el);
+    target?.addEventListener('webglcontextrestored', sync);
     document.addEventListener('visibilitychange', sync);
-    el.addEventListener('pause', sync);
+    const resumeIdle = () => { if (cleanup) sync(); };
+    el.addEventListener('pause', resumeIdle);
     sync();
     return () => {
       mounted = false;
+      retry.current = undefined;
       view?.disconnect();
+      target?.removeEventListener('webglcontextrestored', sync);
       document.removeEventListener('visibilitychange', sync);
-      el.removeEventListener('pause', sync);
+      el.removeEventListener('pause', resumeIdle);
       rest?.pause(); el.pause();
       cleanup?.();
     };
-  }, [active, moving, src, loop, blocked, fail, stop]);
+  }, [active, moving, src, loop, suspended, fail, stop]);
   useLayoutEffect(() => {
     if (video.current) {
       video.current.volume = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
@@ -192,7 +212,7 @@ export function useJoiProjection({ active, walking, volume, isZh, locale, select
     '--holo-rx': `${(-Math.max(-1, Math.min(1, pointer.y)) * 4.2).toFixed(2)}deg`,
     '--holo-scale': '1.024',
   } : undefined;
-  const film = active && src && !blocked && <>
+  const film = active && src && !suspended && <>
     {loop && <video class="oasis-pet-cutout-src" ref={idle} src={loop} playsInline muted loop preload="auto" aria-hidden="true" onError={fail} />}
     {loop && <canvas class="oasis-pet-cutout" ref={canvas} width={432} height={432} aria-hidden="true" style={holoStyle} data-playing={playing ? '1' : '0'} data-pulse={pulsing ? '1' : '0'} data-glitch={glitching ? '1' : '0'} />}
     <video class={loop ? 'oasis-pet-cutout-src' : 'oasis-pet-film'} ref={video} src={src} playsInline style={loop ? undefined : holoStyle}

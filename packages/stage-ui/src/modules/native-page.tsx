@@ -35,6 +35,8 @@ export interface NativePageController {
 
 export const normalizeFullOasisSection = normalizeStudioSection;
 
+const rightPanes = (doc: Document) => Array.from(doc.querySelectorAll?.('[data-testid="side-panel-body"],[data-testid="aux-pane"]') ?? []);
+
 export function computeNativePageInsets(
   doc: Document, win: Window, sidebarEl: HTMLElement | null,
 ): { left: number; right: number } {
@@ -42,19 +44,25 @@ export function computeNativePageInsets(
   let left = 0;
   if (sidebarEl) {
     const sr = sidebarEl.getBoundingClientRect();
-    if (sr.width > 40 && sr.right < vw * 0.5) left = Math.max(0, Math.round(sr.right));
+    if (sr.width > 0 && sr.right < vw) left = Math.max(0, Math.round(sr.right));
   }
-  let right = 0;
-  const sash = doc.querySelector('[data-testid="side-panel-sash"]') as HTMLElement | null;
-  if (sash) {
-    const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(sash) : null;
-    const visible = !cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0');
-    const r = sash.getBoundingClientRect();
-    if (visible && r.width > 0 && r.height > 0 && r.left > left + 220 && r.left < vw - 24) {
-      right = Math.max(0, Math.round(vw - r.left));
-    }
+  const sash = doc.querySelector('[data-testid="side-panel-sash"]');
+  const r = sash?.getBoundingClientRect();
+  const handle = r && r.width > 0 && r.height > 0 && r.left > left && r.left < vw - 24 ? r : null;
+  // The hover handle can fade or be replaced while the dock is still open.
+  const panes = rightPanes(doc);
+  for (const pane of panes) {
+    const p = pane.getBoundingClientRect();
+    if (p.width <= 0 || p.height <= 0 || p.left < left || p.left >= vw || p.right < vw - 40) continue;
+    const cs = win.getComputedStyle?.(pane);
+    if (cs?.display === 'none' || cs?.visibility === 'hidden' || cs?.opacity === '0' || pane.closest?.('[aria-hidden="true"]')) continue;
+    const edge = handle && Math.abs(p.left - handle.left) <= handle.width + 1 ? Math.min(p.left, handle.left) : p.left;
+    return { left, right: Math.round(vw - edge) };
   }
-  return { left, right };
+  if (panes.length) return { left, right: 0 };
+  const cs = sash && handle ? win.getComputedStyle?.(sash) : null;
+  const visible = cs?.display !== 'none' && cs?.visibility !== 'hidden' && cs?.opacity !== '0';
+  return { left, right: handle && visible ? Math.round(vw - handle.left) : 0 };
 }
 
 export function computeNativePageTopPx(doc: Document, win: Window, fallbackTop = 0): number {
@@ -102,7 +110,7 @@ export function createNativePageModule(
   let keyListener: ((e: KeyboardEvent) => void) | null = null;
   let resizeListener: (() => void) | null = null;
   let layoutRO: ResizeObserver | null = null;
-  let observedSidebarEl: HTMLElement | null = null;
+  let observedLayout: (Element | null)[] = [];
   let lastKnownTopPx = 0;
 
   const syncHostInsets = (ctx: StageRuntimeContext) => {
@@ -110,22 +118,25 @@ export function createNativePageModule(
     const { left, right } = computeNativePageInsets(ctx.doc, ctx.win, ctx.anchors.findSidebar());
     const top = computeNativePageTopPx(ctx.doc, ctx.win, lastKnownTopPx);
     if (top > 0) lastKnownTopPx = top;
-    mountHandle.host.style.setProperty('--oasis-page-top', `${top}px`);
-    mountHandle.host.style.setProperty('--oasis-page-left', `${left}px`);
-    mountHandle.host.style.setProperty('--oasis-page-right', `${right}px`);
+    const style = mountHandle.host.style;
+    for (const [edge, px] of Object.entries({ top, left, right })) {
+      const name = `--oasis-page-${edge}`, size = `${px}px`;
+      if (style.getPropertyValue(name) !== size) style.setProperty(name, size);
+    }
   };
 
   const bindLayoutObserver = (ctx: StageRuntimeContext) => {
-    layoutRO?.disconnect();
-    layoutRO = null;
-    observedSidebarEl = null;
     if (typeof ResizeObserver !== 'function') return;
-    layoutRO = new ResizeObserver(() => { if (open && lastCtx) syncHostInsets(lastCtx); });
-    if (ctx.doc.body) layoutRO.observe(ctx.doc.body);
-    const sb = ctx.anchors.findSidebar();
-    if (sb) { observedSidebarEl = sb; layoutRO.observe(sb); }
+    // The sash usually moves without changing its own width. Observe the panes
+    // it separates, including replacements mounted while /oasis is already open.
     const sash = ctx.doc.querySelector('[data-testid="side-panel-sash"]');
-    if (sash) layoutRO.observe(sash);
+    const targets = [ctx.doc.body, ctx.anchors.findSidebar() ?? ctx.doc.querySelector('[data-testid="sidebar-split"] > :first-child, [role="navigation"]'),
+      sash, sash?.previousElementSibling ?? null, sash?.nextElementSibling ?? null, ...rightPanes(ctx.doc)];
+    if (targets.length === observedLayout.length && targets.every((el, i) => observedLayout[i] === el)) return;
+    layoutRO?.disconnect();
+    observedLayout = targets;
+    layoutRO = new ResizeObserver(() => { if (open && lastCtx) syncHostInsets(lastCtx); });
+    for (const el of new Set(targets)) if (el && el !== mountHandle?.host) layoutRO.observe(el);
   };
 
   const hostActions: StudioHostActions = {
@@ -260,7 +271,7 @@ export function createNativePageModule(
     liveSnapshot = null;
     if (refreshTimer !== null) { clearTimeout(refreshTimer); refreshTimer = null; }
     layoutRO?.disconnect();
-    layoutRO = null;
+    layoutRO = null; observedLayout = [];
     if (keyListener && lastCtx) { lastCtx.doc.removeEventListener('keydown', keyListener); keyListener = null; }
     if (resizeListener && lastCtx) { lastCtx.win.removeEventListener('resize', resizeListener); resizeListener = null; }
     if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
@@ -300,12 +311,12 @@ export function createNativePageModule(
         scheduleRefresh();
       }
     },
+    onCardResize(_card, ctx) { if (open) syncHostInsets(ctx); },
     onRemountCheck(ctx) {
       lastCtx = ctx;
       if (ctx.win.location?.pathname === '/oasis' && !open) openPage('live', false);
       else if (open) {
-        const sb = ctx.anchors.findSidebar();
-        if (sb !== observedSidebarEl) bindLayoutObserver(ctx);
+        bindLayoutObserver(ctx);
         syncHostInsets(ctx);
       }
     },

@@ -7,6 +7,7 @@ import {
 import { AnchorRegistry, isOasisInternalNode } from './anchor-registry.js';
 import { hasComposerObstructionMutation } from './composer-obstruction.js';
 import { FloatingLayerManager } from './floating-layer.js';
+import { observeHostLayout } from './host-layout.js';
 import { insertCompactToComposer } from './lexical-ops.js';
 import type { NativePageController } from './modules/native-page.js';
 import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
@@ -30,8 +31,7 @@ export class StageRuntime {
   private readonly hostHandles: HostThemeLocaleHandles = { themeHandle: null, lastThemeHash: '', domTranslator: null };
   private readonly runtimeCtx: StageRuntimeContext; private state: StageState;
   private sharedMO: DebouncedHostObserverHandle | null = null;
-  private cardRO: ResizeObserver | null = null; private observedCard: HTMLElement | null = null;
-  private observedParent: HTMLElement | null = null; private resizeRaf: number | null = null;
+  private readonly layout: ReturnType<typeof observeHostLayout>;
   private readonly i18n: OasisI18n; private parsedOverlay: CustomI18nOverlay | null = null;
   private lastCascadeId = '';
   private popoverController: { toggle: (anchor?: HTMLElement | null) => void; isOpen: () => boolean } | null = null;
@@ -53,6 +53,7 @@ export class StageRuntime {
     this.floating = new FloatingLayerManager(doc, win);
     this.toastCtrl = new OasisToastController(this.anchors, doc);
     this.runtimeCtx = this.createBoundContext();
+    this.layout = observeHostLayout(doc, () => this.flushCardResize());
     this.doc.addEventListener('keydown', this.onGlobalKeydown, true);
     this.win.addEventListener('resize', this.onWindowResize);
     this.win.addEventListener('popstate', this.onNavigationChange);
@@ -113,7 +114,9 @@ export class StageRuntime {
   }
 
   async openSidecarPane(): Promise<boolean> {
-    if ((await openAntigravitySidecarPane(this.doc)).ok) return true;
+    const result = await openAntigravitySidecarPane(this.doc);
+    if (this.disposed || result.method === 'cancelled') return false;
+    if (result.ok) return true;
     if (!this.nativePageController?.isOpen()) this.openNativePage('overview');
     this.showToast(`${this.i18n.t('oasis.nav.sidekickDock')} · ${this.i18n.t('oasis.studio.unavailable')}`, 'warning');
     return false;
@@ -240,9 +243,7 @@ export class StageRuntime {
     this.win.removeEventListener('hashchange', this.onNavigationChange);
     this.unsubPolarity?.(); this.unsubPolarity = null;
     this.sharedMO?.disconnect(); this.sharedMO = null;
-    this.cardRO?.disconnect(); this.cardRO = null;
-    if (this.resizeRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.resizeRaf);
-    this.resizeRaf = null; this.observedCard = null; this.observedParent = null;
+    this.layout.dispose();
     for (const mod of this.modules) { if (this.mounted.has(mod.id)) { try { mod.dispose(); } catch {} } }
     this.mounted.clear(); this.floating.dispose(); this.toastCtrl.dispose();
     this.hostHandles.themeHandle?.dispose(); this.hostHandles.themeHandle = null; this.hostHandles.lastThemeHash = '';
@@ -268,12 +269,12 @@ export class StageRuntime {
         onFlush: () => { if (!this.disposed) this.runRemountPass(); },
       });
     }
-    this.ensureCardResizeObserver();
+    this.layout.bind(this.anchors.findComposerCard());
   }
 
   private runRemountPass(): void {
     this.emitCascadeIfChanged();
-    this.ensureCardResizeObserver();
+    this.layout.bind(this.anchors.findComposerCard());
     const obstructionChanged = this.sharedMO?.consumeObstructionFlag() ?? false;
     for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onRemountCheck?.(this.runtimeCtx, { obstructionChanged }); } catch {} }
   }
@@ -306,27 +307,11 @@ export class StageRuntime {
   private flushCardResize(): void {
     if (this.disposed) return;
     const live = this.anchors.findComposerCard();
-    if (live) for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }
+    this.layout.check(live);
+    for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }
   }
 
-  private scheduleResizeNotify(): void {
-    if (this.resizeRaf !== null || typeof requestAnimationFrame !== 'function') return;
-    this.resizeRaf = requestAnimationFrame(() => { this.resizeRaf = null; this.flushCardResize(); });
-  }
-
-  private ensureCardResizeObserver(): void {
-    const card = this.anchors.findComposerCard();
-    if (!card || typeof ResizeObserver !== 'function') { this.cardRO?.disconnect(); this.cardRO = null; this.observedCard = null; this.observedParent = null; return; }
-    const parent = card.parentElement;
-    if (this.cardRO && this.observedCard === card && this.observedParent === parent) return;
-    this.cardRO?.disconnect(); this.observedCard = card; this.observedParent = parent;
-    // ResizeObserver already runs once per frame post-layout and pre-paint: flush synchronously for 0-frame overlay lock.
-    this.cardRO = new ResizeObserver(() => this.flushCardResize());
-    this.cardRO.observe(card);
-    if (parent) this.cardRO.observe(parent);
-  }
-
-  private readonly onWindowResize = (): void => { this.scheduleResizeNotify(); };
+  private readonly onWindowResize = (): void => { this.layout.schedule(); };
   private readonly onNavigationChange = (): void => { if (this.disposed) return; this.floating.closeAll(false); this.runRemountPass(); };
   private readonly onGlobalKeydown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;

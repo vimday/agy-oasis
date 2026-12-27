@@ -348,10 +348,11 @@ final class PetCanvasView: NSView {
                 guidingWalk = false
                 return
             }
-            guidingWalk = event.modifierFlags.contains(.option) && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                && controller?.canWalkCurrentLook == true
-            if guidingWalk {
-                controller?.beginWalkGuide()
+            if event.modifierFlags.contains(.option), !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+               let controller, controller.canWalkCurrentLook {
+                // A rejected guide must not take ownership of a running stroll.
+                guidingWalk = controller.beginWalkGuide()
+                isDragging = guidingWalk
                 return
             }
             let id = liveHitGeometry.character

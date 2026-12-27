@@ -162,7 +162,7 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
             onKeyDown={(e) => { if (e.key === 'Enter') commitFonts(); }} />
         </label>
         <label class="oasis-col">
-          <span class="oasis-field-label">{L('Cursive Italic Stack (Comments / Quotes)', '手写连笔斜体栈（注释 / 引用）')}</span>
+          <span class="oasis-field-label">{L('Cursive font (status / comments)', '连笔字体（状态 / 注释）')}</span>
           <input type="text" class="oasis-input oasis-mono" list={listId} value={italicDraft}
             placeholder="Maple Mono NF CN"
             onInput={(e) => setItalicDraft(e.currentTarget.value)} onBlur={commitFonts}
@@ -175,13 +175,13 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
 
       <div class="oasis-typo-toggles">
         <label class="oasis-switch"><input type="checkbox" checked={ligatures} onChange={(e) => onChange({ ligatures: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Ligatures', '编程连笔')}</span></label>
-        <label class="oasis-switch" title={L('Optional: force the entire UI into monospace (default keeps outer prose native and applies calligraphic cursive to Worked-for / thought / tool blocks & code, like Claude Code)', '可选：将全部界面正文强制改为等宽字体（默认保持外部正文原生清晰，仅对 Worked for / 思考与工具步骤及代码注释应用连笔艺术字，与 Claude Code 默认一致）')}>
+        <label class="oasis-switch" title={L('Use the coding font throughout the interface. Off keeps the native text font.', '将等宽字体用于整个界面。关闭时保留正文原有字体。')}>
           <input type="checkbox" checked={applyMonoToUi} onChange={(e) => onChange({ applyMonoToUi: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} />
           <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Full UI Monospace', '全局等宽界面')}</span>
         </label>
-        <label class="oasis-switch" title={L('Apply calligraphic cursive font to Worked-for / thought / tool blocks, quotes, and code comments', '对 Worked for 思考与工具步骤、引用块与代码注释应用手写连笔艺术字')}>
+        <label class="oasis-switch" title={L('Accent agent activity labels, tool verbs, active step, Overview status and code comments. Prose, filenames and code stay upright.', '点缀 Agent 工作轨迹、思考状态、工具动作、当前步骤、概览状态与代码注释；正文、文件名与代码保持直立。')}>
           <input type="checkbox" checked={italicComments} onChange={(e) => onChange({ italicComments: e.currentTarget.checked })} />
-          <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Cursive Thoughts & Comments', '思考步骤与注释连笔')}</span>
+          <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Cursive Status & Comments', '状态与注释连笔')}</span>
         </label>
         <label class="oasis-switch"><input type="checkbox" checked={italicKeywords} onChange={(e) => onChange({ italicKeywords: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Italic Keywords', '斜体关键字')}</span></label>
         <label class="oasis-switch"><input type="checkbox" checked={fontThicken} onChange={(e) => onChange({ fontThicken: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Optical Thicken', 'Retina 光学加粗')}</span></label>

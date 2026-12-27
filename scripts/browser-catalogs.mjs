@@ -286,6 +286,40 @@ async function buildPackedLabelModules(locales) {
       }
     }
   }
+  const quipPath = path.join(ROOT_DIR, 'packages/studio-ui/src/components/pet-quips-data.ts');
+  if (fs.existsSync(quipPath)) {
+    const res = await build({
+      entryPoints: [quipPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    const extra = mod.STUDIO_PET_QUIPS_EXTRA;
+    if (extra && typeof extra === 'object') {
+      const chars = Object.keys(extra);
+      const keys = Object.keys(extra[chars[0]]);
+      const vals = [];
+      for (const ch of chars) for (const k of keys) vals.push(String(extra[ch][k][0]), String(extra[ch][k][1]));
+      if (!vals.some((v) => v.includes(SEP))) {
+        const packed = packLosslessString(vals.join(SEP), { maxEntries: 200, maxLen: 26 });
+        const valsExpr = packed.dict
+          ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f')`
+          : `${JSON.stringify(packed.data)}.split('\\x1f')`;
+        out.set(quipPath, [
+          "import { __u } from 'oasis:unpack';",
+          'export const STUDIO_PET_QUIPS_EXTRA = /* @__PURE__ */ (() => {',
+          `  const C = ${JSON.stringify(chars)}, K = ${JSON.stringify(keys)}, V = ${valsExpr};`,
+          '  const o = {}; const n = K.length * 2;',
+          '  for (let i = 0; i < C.length; i++) {',
+          '    const r = {}; const b = i * n;',
+          '    for (let j = 0; j < K.length; j++) r[K[j]] = [V[b + j * 2], V[b + j * 2 + 1]];',
+          '    o[C[i]] = r;',
+          '  }',
+          '  return Object.freeze(o);',
+          '})();',
+        ].join('\n'));
+      }
+    }
+  }
   return out;
 }
 
@@ -300,6 +334,18 @@ export async function browserCatalogs() {
   const extraModules = await buildPackedLabelModules(Object.keys(catalogs));
   const enOasisPacked = buildPackedEnOasisModule(catalogs.en.oasis);
   if (enOasisPacked) modules.set(path.join(dir, 'keys.ts'), enOasisPacked);
+  // The same host status patterns occur in every translation. Ship their
+  // sources once, with no extra parser or decompressor in the renderer.
+  const sources = [...new Set(Object.values(catalogs).flatMap(c => c.patterns.map(([source]) => source)))];
+  const patterns = Object.entries(catalogs).map(([locale, catalog]) => {
+    const rows = catalog.patterns.map(([source, ...rest]) =>
+      `[sources[${sources.indexOf(source)}],${rest.map(value => JSON.stringify(value)).join(',')}]`);
+    return `${JSON.stringify(locale)}:Object.freeze([${rows.join(',')}])`;
+  });
+  modules.set(path.join(dir, 'patterns.ts'), `
+    const sources = ${JSON.stringify(sources)};
+    export const LOCALE_PATTERNS = Object.freeze({${patterns.join(',')}});
+  `);
   const hostEntries = Object.entries(catalogs.en.host);
   if (hostEntries.every(([k, v]) => k === v)) {
     const hostKeys = hostEntries.map(([k]) => k);
@@ -391,7 +437,7 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light))\.ts$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|pet-quips-data)\.ts$/ }, ({ path: file }) => {
         if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
       });
     },

@@ -111,15 +111,17 @@ export function bindTargetSessionEvents(opts: BindTargetSessionOptions): () => v
     if (!reloader || !opts.isCurrentAttached()) return;
     if (evt.method === 'Page.frameNavigated') {
       const frame = evt.params?.frame as { id?: string; parentId?: string } | undefined;
-      if (!frame?.parentId) {
-        if (typeof frame?.id === 'string' && frame.id) opts.onMainFrameId?.(frame.id);
+      if (frame?.id && !frame.parentId) {
+        opts.onMainFrameId?.(frame.id);
         reloader.trigger();
       }
     } else if (evt.method === 'Runtime.executionContextCreated') {
       const ctx = evt.params?.context as { auxData?: { isDefault?: boolean; type?: string; frameId?: string } } | undefined;
       const mainId = opts.getMainFrameId?.() ?? null;
       const frameId = ctx?.auxData?.frameId;
-      if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default' && (!mainId || !frameId || frameId === mainId)) {
+      // Sidecar iframes also get default contexts. If getFrameTree timed out,
+      // wait for a top-level navigation to establish the main frame ID.
+      if (ctx?.auxData?.isDefault && ctx.auxData.type === 'default' && mainId && frameId === mainId) {
         reloader.trigger();
       }
     }
@@ -164,7 +166,7 @@ export async function disposeAttachedTarget(
     tasks.push(entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 1200).catch(() => {}));
   }
   const disposeArg = options.purge ? '{ purge: true }' : '';
-  const disposeExpr = `(() => { try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
+  const disposeExpr = `(() => { try { globalThis.__agyOasisDisposeRpc?.(); } catch {} try { globalThis.__OasisStage?.teardownAll?.(); } catch {} try { delete globalThis.__OasisStage; } catch {} try { globalThis.__agyOasisStage?.dispose?.(${disposeArg}); } catch {} try { globalThis.__agyOasisI18n?.dispose?.(); } catch {} try { globalThis.__agyOasisTheme?.dispose?.(); } catch {} })()`;
   tasks.push(entry.session.send('Runtime.evaluate', { expression: disposeExpr }, 1200).catch(() => {}));
   tasks.push(teardownScopeBridge(entry.session));
   try { await Promise.allSettled(tasks); } finally { entry.session.close(); }

@@ -183,8 +183,11 @@ function stepRecording(w: StageWalk, elapsed: number, guided: boolean) {
   if (loopActive && w.dragTake && fit) {
     const cut = fit.loopEnd / sheet.fps;
     const span = (fit.loopEnd - fit.loopStart) / sheet.fps;
-    if (w.elapsed >= cut - 1e-8 && span > 0) {
-      // Seamlessly loop inside [loopStart, loopEnd) even if movement resumed during outro.
+    if (prev >= cut - 1e-8) {
+      // Once the outro is on screen, finish at neutral and re-enter through
+      // frame zero. Wrapping mid-outro would jump into an unrelated pose.
+      if (w.elapsed >= duration - 1e-8) w.elapsed = Math.max(0, w.elapsed - duration);
+    } else if (w.elapsed >= cut - 1e-8 && span > 0) {
       w.elapsed = fit.loopStart / sheet.fps + (Math.max(0, w.elapsed - cut) % span);
     }
   }

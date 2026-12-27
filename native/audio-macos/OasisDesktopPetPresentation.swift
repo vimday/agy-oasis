@@ -352,7 +352,7 @@ extension OasisDesktopPetPanel {
             let occupied = isDraggingPanel || physicsState.isWalking || physicsState.gait.amount > 0
                 || physicsState.isFlinging || longPressActive || touch.isHighFive(now)
                 || canvas?.hasActivePointerCapture == true || hasPendingSingleClick
-                || trickState.isActive(now: now) || presentation.clock.visible == "error"
+                || trickState.isActive(now: now) || presentation.greetingActive(now) || presentation.clock.visible == "error"
             let ready = enabled && localClip.canOfferPortrait(self)
             presentation.autoPortrait.update(state.mood, at: now, enabled: enabled,
                 ready: ready, occupied: occupied, speaking: localClip.holdingReply)

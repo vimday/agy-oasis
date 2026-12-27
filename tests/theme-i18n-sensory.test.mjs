@@ -1306,6 +1306,41 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         };
         const fallbackAnchors = new stageUi.AnchorRegistry({ doc: docFallback, win });
         assert.equal(fallbackAnchors.findSidebar(), navSidebar);
+        const right = new FakeEl('aside', {}, { left: 980, right: 1400, width: 420, height: 828 });
+        const collapsed = new stageUi.AnchorRegistry({ doc: { querySelectorAll: () => [right], querySelector: () => null }, win });
+        assert.equal(collapsed.findSidebar(), null, 'a visible right pane cannot replace the collapsed left navigation');
+
+        // A large right panel can leave the main pane narrower than half the window.
+        // The collapsed navigation stays mounted at x=-256 until the animation ends.
+        Object.assign(mainPane._rect, { left: 0, right: 430, width: 430 });
+        Object.assign(navSidebar._rect, { left: -256, right: 0 });
+        assert.equal(anchors.findSidebar(), null, 'an offscreen nav and a squeezed main pane are not left anchors');
+        splitWrap.children = [mainPane];
+        assert.equal(fallbackAnchors.findSidebar(), null, 'the single surviving main pane is not navigation');
+        splitWrap.children = [navSidebar, mainPane];
+        Object.assign(navSidebar._rect, { left: 0, right: 256 });
+        Object.assign(sash._rect, { left: 430, right: 434 });
+        sashVisible = true;
+        assert.deepEqual(stageUi.computeNativePageInsets(doc, win, anchors.findSidebar()), { left: 256, right: 970 },
+          'a 174px center must not cover the right panel while toggling the left nav');
+        const rightPane = new FakeEl('section', { 'data-testid': 'side-panel-body' }, { left: 434, right: 1400, width: 966, height: 828 });
+        const paneDoc = { ...doc, querySelectorAll: sel => sel.includes('side-panel-body') ? [rightPane] : doc.querySelectorAll(sel) };
+        sash._style.opacity = '0';
+        assert.deepEqual(stageUi.computeNativePageInsets(paneDoc, win, navSidebar), { left: 256, right: 970 },
+          'an invisible hover handle still reserves its drag target next to an open panel');
+        sashVisible = false;
+        assert.deepEqual(stageUi.computeNativePageInsets(paneDoc, win, navSidebar), { left: 256, right: 966 },
+          'a replaced sash must not expose the panel to the overlay');
+        rightPane._style.visibility = 'hidden';
+        sashVisible = true;
+        sash._style.opacity = '1';
+        assert.deepEqual(stageUi.computeNativePageInsets(paneDoc, win, navSidebar), { left: 256, right: 0 });
+        win.innerWidth = 510;
+        assert.deepEqual(stageUi.computeNativePageInsets(doc, win, anchors.findSidebar()), { left: 256, right: 80 },
+          'the left nav must not disappear at 50% of a narrow viewport');
+        Object.assign(navSidebar._rect, { right: 28, width: 28 });
+        assert.deepEqual(stageUi.computeNativePageInsets(doc, win, anchors.findSidebar()), { left: 28, right: 80 },
+          'the final 40 pixels of a left nav collapse must remain continuous');
       } finally {
         if (origHtmlEl === undefined) delete globalThis.HTMLElement;
         else globalThis.HTMLElement = origHtmlEl;
@@ -2297,6 +2332,16 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
       assert.deepEqual(await stageUi.openAntigravitySidecarPane(tabDoc, 0), { ok: true, method: 'tab-focus' });
       assert.equal(clicked, 1);
 
+      const visibleTab = { getClientRects: () => [{}], click() { clicked += 1; } };
+      const noAria = {
+        querySelector(sel) {
+          if (sel === '[data-testid="toggle-aux-sidebar"]') return { getAttribute: () => null, click() { assert.fail('pane already visible'); } };
+          return sel.includes('[data-tab-id]') ? visibleTab : null;
+        },
+      };
+      await Promise.all([stageUi.openAntigravitySidecarPane(noAria), stageUi.openAntigravitySidecarPane(noAria)]);
+      assert.equal(clicked, 2, 'coalesced focus requests click the visible tab only once');
+
       // Collapsed aux sidebar -> click toggle -> click Plugins card -> click plugins-submenu-item ("Oasis"), NOT mcp-app-item
       const seqLog = [];
       let auxExpanded = false;
@@ -2645,6 +2690,8 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
 
       // 4. Mount createNativePageModule -> renders shared OasisApp in layoutMode="full" inside Shadow DOM with 0 idle listeners on close
       const origDoc = globalThis.document;
+      const originalRO = globalThis.ResizeObserver;
+      const observers = [];
       class FullEl {
         constructor(tag, isText = false, txt = '') {
           this.nodeType = isText ? 3 : 1;
@@ -2652,7 +2699,12 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
           this.childNodes = [];
           this.parentNode = null;
           this.attributes = new Map();
-          this.style = { setProperty() {}, removeProperty() {} };
+          const props = new Map();
+          this.style = {
+            setProperty(k, v) { props.set(k, v); },
+            getPropertyValue(k) { return props.get(k) || ''; },
+            removeProperty(k) { props.delete(k); },
+          };
           this.className = '';
           this.data = txt;
           this.nodeValue = txt;
@@ -2703,6 +2755,12 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         removeEventListener: () => { winListeners -= 1; },
       };
       globalThis.document = npDoc;
+      globalThis.ResizeObserver = class {
+        targets = new Set();
+        constructor(fire) { this.fire = fire; observers.push(this); }
+        observe(el) { this.targets.add(el); }
+        disconnect() { this.targets.clear(); }
+      };
       try {
         const npHost = new FullEl('div');
         const npContainer = new FullEl('div');
@@ -2769,7 +2827,38 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         npMod.update(npCtx);
         assert.equal(calls.length, callsBeforeRemount, 'onRemountCheck and unchanged update() must NOT re-fetch snapshots');
 
+        const pane = new FullEl('aside');
+        let x = 1040;
+        const sash = { nextElementSibling: pane, getBoundingClientRect: () => ({ left: x, width: 4, height: 900 }) };
+        npDoc.querySelector = s => s === '[data-testid="side-panel-sash"]' ? sash : null;
+        npMod.onRemountCheck(npCtx);
+        const observer = observers.find(o => o.targets.has(pane));
+        assert.ok(observer, 'track a pane inserted after opening /oasis');
+        assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), '400px');
+        x = 920;
+        observer.fire();
+        assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), '520px', 'sash moves at constant width');
+        npMod.onRemountCheck(npCtx);
+        assert.ok(observer.targets.has(pane), 'stable panes retain the same observer');
+        x = 815;
+        npMod.onCardResize(null, npCtx);
+        assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), '625px', 'a position-only transition tracks the divider without a composer');
+        const aux = { getBoundingClientRect: () => ({ left: x, right: 1440, width: 1440 - x, height: 900 }) };
+        npDoc.querySelector = () => null;
+        npDoc.querySelectorAll = s => s.includes('aux-pane') ? [aux] : [];
+        npMod.onRemountCheck(npCtx);
+        assert.equal(observer.targets.size, 0);
+        const auxObserver = observers.find(o => o.targets.has(aux));
+        assert.ok(auxObserver, 'track an aux pane with no sash');
+        x = 710;
+        auxObserver.fire();
+        assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), '730px');
+        npDoc.querySelectorAll = () => [];
+        npMod.onRemountCheck(npCtx);
+        assert.equal(auxObserver.targets.size, 0);
+        assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), '0px');
         npCtrl.close();
+        assert.ok(observers.every(o => !o.targets.has(npDoc.body)));
         assert.equal(npCtrl.isOpen(), false);
         assert.equal(disposedHost, true, 'Closing Full Oasis disposes Shadow host');
         assert.equal(docListeners, 0, '0 idle document listeners after close');
@@ -2777,6 +2866,8 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         npMod.dispose();
         assert.equal(npCtrl, null);
       } finally {
+        if (originalRO === undefined) delete globalThis.ResizeObserver;
+        else globalThis.ResizeObserver = originalRO;
         if (origDoc === undefined) delete globalThis.document;
         else globalThis.document = origDoc;
       }
