@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.13.0 Continuous Walk · Canon Project Hail Mary Rocky &amp; Interstellar TARS Pinwheel</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.13.1 Continuous Walk · Canon Project Hail Mary Rocky &amp; Interstellar TARS Pinwheel</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·

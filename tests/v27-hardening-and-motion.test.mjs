@@ -217,8 +217,9 @@ test('v2.7 Native 120fps Motion Engine, Hit-Mask & Studio WebUI Parity invariant
   assert.match(inter, /tarsWindmillStartedAt = now/);
 
   const panel = readText('native/audio-macos/OasisDesktopPet.swift');
+  const pointer = readText('native/audio-macos/OasisDesktopPetPointer.swift');
   assert.match(panel, /let tarsSlabRig = PetTarsSlabSpringState\(\)/);
-  assert.match(panel, /if !directHover && weight <= 0\.01 && !isHovered && !isProximityTracked \{ return \}/);
+  assert.match(pointer, /if !directHover && weight <= 0\.01 && !isHovered && !isProximityTracked \{ return \}/);
   assert.match(panel, /edgePeekSpring = Spring1D\.perceptual\(duration: 0\.40, bounce: 0\.12, initial: 1\.0\)/);
 
   const microPlay = readText('packages/studio-ui/src/components/pet-micro-play.ts');

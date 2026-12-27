@@ -33,6 +33,18 @@ struct PetLocalClipChoice {
         return (idle, talk)
     }
 
+    var portraitSignature: String? {
+        guard let files = portrait else { return nil }
+        func stamp(_ url: URL) -> String {
+            guard let attrs = try? filesManager.attributesOfItem(atPath: url.path),
+                  let mtime = attrs[.modificationDate] as? Date,
+                  let size = attrs[.size] as? NSNumber else { return "0:0" }
+            return "\(Int64((mtime.timeIntervalSince1970 * 1000).rounded())):\(size.uint64Value)"
+        }
+        return "\(stamp(files.idle))|\(stamp(files.talk))"
+    }
+    private var filesManager: FileManager { files }
+
     var menuVideo: URL? { selected ?? portrait?.talk ?? projection }
 
     var selected: URL? {
@@ -88,6 +100,8 @@ final class PetLocalClip {
 
     let choice = PetLocalClipChoice()
     private var checkedPortrait = false
+    private var portraitSignature: String?
+    private var lastPortraitStatAt: CFAbsoluteTime = 0
     private var checkedAutomatic = false
     private var automaticReady = false
     private var validation: Task<Void, Never>?
@@ -385,9 +399,25 @@ final class PetLocalClip {
             if request == .project { stop() }
             return
         }
-        // Resolve the pair once per appearance, never on the render clock.
+        // Resolve the pair once per appearance, and hot-reload seamlessly if local files change on disk.
+        let now = CFAbsoluteTimeGetCurrent()
+        if checkedPortrait, (now - lastPortraitStatAt) >= 2.5 {
+            lastPortraitStatAt = now
+            let sig = choice.portraitSignature
+            if sig != portraitSignature {
+                closingPortrait?.close(animated: false)
+                closingPortrait = nil
+                portrait?.close(animated: false)
+                portrait = nil
+                checkedPortrait = false
+                checkedAutomatic = false
+                automaticReady = false
+            }
+        }
         if !checkedPortrait {
             checkedPortrait = true
+            lastPortraitStatAt = now
+            portraitSignature = choice.portraitSignature
             closingPortrait?.close(animated: false)
             closingPortrait = nil
             if let files = choice.portrait { portrait = PetPortraitPlayback(files, on: canvas) }

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.13.0 持续循环步行 · 原著《挽救计划》Rocky 与《星际穿越》TARS 经典步态</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.13.1 持续循环步行 · 原著《挽救计划》Rocky 与《星际穿越》TARS 经典步态</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·

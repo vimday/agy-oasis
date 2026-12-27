@@ -39,6 +39,11 @@ enum PetLocalClipProbe {
         try! fm.removeItem(at: talk)
         try! payload.write(to: talk)
         precondition(choice.portrait?.idle == idle && choice.menuVideo == talk)
+        let sig1 = choice.portraitSignature
+        precondition(sig1 != nil)
+        try! Data([0, 1, 2, 3, 4]).write(to: talk)
+        let sig2 = choice.portraitSignature
+        precondition(sig2 != nil && sig2 != sig1, "portraitSignature must update when local clips change on disk")
     }
 
     private static func waitFor(line: UInt = #line, _ condition: () -> Bool) {

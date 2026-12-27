@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.13.1 (2026-12-27)
+
+## English
+
+### Native Pointer Architecture Modularization & Local Hologram Portrait Hot-Reload
+- **Controller Modularization (`OasisDesktopPet.swift`, `OasisDesktopPetPointer.swift`, `native/audio-macos/build.sh`):**
+  - Extracted mouse, pill, satellite, proximity-gaze, click-scheduling, and reverse `pet.action` emission handlers into a dedicated `OasisDesktopPetPointer.swift`, reducing `OasisDesktopPet.swift` from `1,199 LOC` down to `991 LOC` (`maxSwiftLoc = 1,097 / 1,200`) for long-term maintainability headroom.
+- **Zero-Idle Local Hologram Portrait Hot-Reload (`OasisDesktopPetLocalClip.swift`, `tests/PetLocalClipProbe.swift`):**
+  - Added `PetLocalClipChoice.portraitSignature` (`mtime` + byte size) throttled at `2.5s` inside active `sync` ticks (zero steady-state idle I/O) so updating local `~/.gemini/oasis/pet-local/joi-{idle,talk}.mov` files reloads cleanly in-place without restarting Sidecar, verified by new `PetLocalClipProbe` signature-invalidation coverage.
+
+## 简体中文
+
+### 原生指针交互模块解耦与本地全息人像无感热重载
+- **核心控制器架构瘦身（`OasisDesktopPet.swift`、`OasisDesktopPetPointer.swift`、`native/audio-macos/build.sh`）：**
+  - 将鼠标交互、胶囊/卫星点点击、近场视线追踪、单击/双击调度与反向 `pet.action` 上报拆分为独立模块 `OasisDesktopPetPointer.swift`，`OasisDesktopPet.swift` 从 `1,199 LOC` 精简至 `991 LOC`（全仓库最大 Swift 单文件降至 `1,097 / 1,200`），显著提升长期工程可维护性。
+- **本地全息人像零空闲热重载（`OasisDesktopPetLocalClip.swift`、`tests/PetLocalClipProbe.swift`）：**
+  - 为 `PetLocalClipChoice` 新增基于文件修改时间与字节大小的 `portraitSignature` 签名校验（仅在活跃渲染期按 `2.5s` 节流检测，静息状态严格零 I/O）：当本机 `~/.gemini/oasis/pet-local/joi-{idle,talk}.mov` 替换升级时自动原地重载，无需重启 Sidecar，并补齐 `PetLocalClipProbe` 回归测试。
+
+---
+
 ## 2.13.0 (2026-12-27)
 
 ## English
