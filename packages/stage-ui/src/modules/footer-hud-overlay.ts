@@ -117,6 +117,7 @@ export function createFooterHostDock(): FooterHostDock {
   let observedToolbar: HTMLElement | null = null;
   let isOverlay = false;
   let positionedHost: HTMLElement | null = null;
+  let lastHasTakeover = false;
   let ro: ResizeObserver | null = null;
   let roRaf: number | null = null;
   const cancelRoRaf = () => {
@@ -148,12 +149,29 @@ export function createFooterHostDock(): FooterHostDock {
     get isOverlay() { return isOverlay; },
     align,
     ensure(ctx, toolbar, css, remountOnly, onResize, unmount) {
-      const card = typeof ctx.anchors.findComposerCard === 'function' ? ctx.anchors.findComposerCard() : null;
-      const ovHost = card && typeof ctx.anchors.findUnclippedOverlayHost === 'function' ? ctx.anchors.findUnclippedOverlayHost(card) : null;
+      // Anchor strictly to the real composer card (never transient queued-messages/takeover cards above it!)
+      // so queueing messages never detaches or hides the composer bottom-toolbar HUD.
+      const card =
+        (typeof ctx.anchors.findOuterComposerCard === 'function' ? ctx.anchors.findOuterComposerCard() : null) ??
+        (typeof ctx.anchors.findRawComposerCard === 'function' ? ctx.anchors.findRawComposerCard() : null) ??
+        (typeof ctx.anchors.findComposerCard === 'function' ? ctx.anchors.findComposerCard() : null);
+      let ovHost = typeof ctx.anchors.findUnclippedOverlayHost === 'function'
+        ? ctx.anchors.findUnclippedOverlayHost(card ?? toolbar) : null;
+      if (ovHost && typeof ovHost.contains === 'function' && !ovHost.contains(toolbar)) {
+        ovHost = typeof ctx.anchors.findUnclippedOverlayHost === 'function'
+          ? ctx.anchors.findUnclippedOverlayHost(toolbar) : null;
+      }
+      const hasTakeover = Boolean(ctx.doc?.querySelector?.('[data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"]'));
       if (remountOnly && handle && handle.host.isConnected && observedToolbar === toolbar) {
         const expectedParent = isOverlay ? ovHost : toolbar;
-        if (expectedParent && handle.host.parentElement === expectedParent) return 'unchanged';
+        if (expectedParent && handle.host.parentElement === expectedParent) {
+          const takeoverMoved = hasTakeover || hasTakeover !== lastHasTakeover;
+          lastHasTakeover = hasTakeover;
+          if (!takeoverMoved) return 'unchanged';
+          return isOverlay && align(ctx) ? 'aligned' : 'unchanged';
+        }
       }
+      lastHasTakeover = hasTakeover;
       const keepOverlay = Boolean(handle && handle.host.isConnected && isOverlay && observedToolbar === toolbar && ovHost && handle.host.parentElement === ovHost);
       const useOv = keepOverlay || Boolean(ovHost && ovHost !== toolbar && !toolbar.contains?.(ovHost) && (toolbar.getBoundingClientRect?.().width ?? 0) > 0);
       const parent = useOv ? ovHost! : toolbar;
@@ -207,7 +225,7 @@ export function createFooterHostDock(): FooterHostDock {
     clear(unmount) {
       cancelRoRaf();
       ro?.disconnect(); ro = null;
-      observedToolbar = null; isOverlay = false; availW = undefined;
+      observedToolbar = null; isOverlay = false; availW = undefined; lastHasTakeover = false;
       releasePos();
       if (handle) { unmount(handle.container); handle.dispose(); handle = null; }
     },

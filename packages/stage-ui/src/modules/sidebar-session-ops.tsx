@@ -14,6 +14,7 @@ import {
   buildActionIconSvg, createSidebarRowTracker, extractSidebarConversationId, formatShortDate,
   resolveQuotaTone, resolveSidebarRowState,
 } from './sidebar-row-state.js';
+import { clearThoughtCursiveMarkers, syncThoughtCursiveMarkers, wantsThoughtCursive } from './thought-cursive.js';
 
 const DATE_PREFIX_ATTR = 'data-oasis-date-prefix';
 const TURN_BAR_ATTR = 'data-oasis-turn-bar';
@@ -48,12 +49,9 @@ export function createSidebarSessionOpsModule(): StageHostModule {
   };
 
   const shouldEnable = (s: StageState) =>
-    s.config.theme.sidebarBeamStyle !== 'off' ||
-    s.config.telemetry.sidebarShowCreationDate ||
-    s.config.composer.autoAllowGuard ||
-    s.config.composer.sessionForkButtons ||
-    s.config.composer.officePreviewModal ||
-    Boolean(s.officePreview);
+    s.config.theme.sidebarBeamStyle !== 'off' || s.config.telemetry.sidebarShowCreationDate ||
+    s.config.composer.autoAllowGuard || s.config.composer.sessionForkButtons ||
+    s.config.composer.officePreviewModal || Boolean(s.officePreview) || wantsThoughtCursive(s);
 
   const pruneDetached = () => {
     for (const el of decoratedPrefixEls) if (!el.isConnected) decoratedPrefixEls.delete(el);
@@ -299,6 +297,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     const s = ctx.getState();
     syncSidebarRows(ctx);
     syncTurnButtons(ctx);
+    syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s));
     syncOfficeClick(ctx);
     officeModal.sync(ctx);
     editModal.sync(ctx);
@@ -323,22 +322,15 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     shouldEnable,
     mount: syncAll,
     update: syncAll,
-    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); autoAllow?.scan(); },
+    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(ctx.getState())); autoAllow?.scan(); },
     dispose() {
       stopSidebarObserver();
       rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();
-      beamCtrl?.dispose(); beamCtrl = null;
-      autoAllow = null;
-      officeModal.dispose();
-      editModal.dispose();
+      beamCtrl?.dispose(); beamCtrl = null; autoAllow = null; officeModal.dispose(); editModal.dispose();
       for (const el of decoratedPrefixEls) el.remove();
-      decoratedPrefixEls.clear();
-      clearTurnButtons();
-      busyForkTurns.clear();
-      if (officeClickListener && lastCtx) {
-        lastCtx.doc.removeEventListener('click', officeClickListener, true);
-        officeClickListener = null;
-      }
+      decoratedPrefixEls.clear(); clearTurnButtons(); busyForkTurns.clear();
+      if (lastCtx) clearThoughtCursiveMarkers(lastCtx.doc);
+      if (officeClickListener && lastCtx) { lastCtx.doc.removeEventListener('click', officeClickListener, true); officeClickListener = null; }
       lastCtx = null;
     },
   };

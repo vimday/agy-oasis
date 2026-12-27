@@ -23,10 +23,12 @@ export {
   PERIMETER_RING_CSS,
   PERIMETER_TYPING_IDLE_MS,
   PerimeterRingController,
+  computePerimeterSpeedTier,
   computeTopEdgeGlintPct,
   pointOnRoundedRect,
   resolvePerimeterStops,
   type PerimeterRingRenderState,
   type PerimeterRingStops,
+  type PerimeterSpeedTier,
   type RoundedRectGeom,
 } from './perimeter-ring.js';

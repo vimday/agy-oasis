@@ -36,10 +36,11 @@ void main() {
 // The original <img> remains available when GPU rendering is disabled, a
 // texture fails to load or a browser recycles the WebGL context.
 export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompanionId, typing = false, variant?: StageVariant) {
-  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl || gl.isContextLost()) return null;
   const syncSize = () => {
     const cssW = canvas.clientWidth || canvas.parentElement?.clientWidth || 0;
+    if (cssW <= 0 && canvas.width > 0) return;
     const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
     const target = cssW > 0 ? Math.min(EDGE, Math.max(256, Math.round(cssW * dpr))) : EDGE;
     if (canvas.width !== target || canvas.height !== target) {

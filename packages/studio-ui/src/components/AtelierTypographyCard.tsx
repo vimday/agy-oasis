@@ -175,11 +175,14 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
 
       <div class="oasis-typo-toggles">
         <label class="oasis-switch"><input type="checkbox" checked={ligatures} onChange={(e) => onChange({ ligatures: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Ligatures', '编程连笔')}</span></label>
-        <label class="oasis-switch" title={L('Apply this ligature & cursive font stack to Antigravity chat prose, step checklists, and tool rows', '将当前连笔字体同步应用到 Antigravity 对话正文、步骤清单与工具行')}>
+        <label class="oasis-switch" title={L('Optional: force the entire UI into monospace (default keeps outer prose native and applies calligraphic cursive to Worked-for / thought / tool blocks & code, like Claude Code)', '可选：将全部界面正文强制改为等宽字体（默认保持外部正文原生清晰，仅对 Worked for / 思考与工具步骤及代码注释应用连笔艺术字，与 Claude Code 默认一致）')}>
           <input type="checkbox" checked={applyMonoToUi} onChange={(e) => onChange({ applyMonoToUi: e.currentTarget.checked, ...(e.currentTarget.checked ? { applyTypographyToHost: true } : {}) })} />
-          <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Chat & UI Pages', '会话与界面正文')}</span>
+          <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Full UI Monospace', '全局等宽界面')}</span>
         </label>
-        <label class="oasis-switch"><input type="checkbox" checked={italicComments} onChange={(e) => onChange({ italicComments: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Italic Comments', '斜体注释')}</span></label>
+        <label class="oasis-switch" title={L('Apply calligraphic cursive font to Worked-for / thought / tool blocks, quotes, and code comments', '对 Worked for 思考与工具步骤、引用块与代码注释应用手写连笔艺术字')}>
+          <input type="checkbox" checked={italicComments} onChange={(e) => onChange({ italicComments: e.currentTarget.checked })} />
+          <span class="oasis-switch-track" aria-hidden="true" /><span>{L('Cursive Thoughts & Comments', '思考步骤与注释连笔')}</span>
+        </label>
         <label class="oasis-switch"><input type="checkbox" checked={italicKeywords} onChange={(e) => onChange({ italicKeywords: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Italic Keywords', '斜体关键字')}</span></label>
         <label class="oasis-switch"><input type="checkbox" checked={fontThicken} onChange={(e) => onChange({ fontThicken: e.currentTarget.checked })} /><span class="oasis-switch-track" aria-hidden="true" /><span>{L('Optical Thicken', 'Retina 光学加粗')}</span></label>
       </div>

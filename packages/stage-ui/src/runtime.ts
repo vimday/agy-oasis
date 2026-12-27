@@ -293,12 +293,13 @@ export class StageRuntime {
   private readonly onPolarityChange = (): void => {
     if (this.disposed) return;
     if (this.state.config.theme.applyToHost && this.state.config.theme.params.mode === 'auto') syncHostThemeAndLocale(this.doc, this.state, this.parsedOverlay, this.hostHandles, this.win, this.i18n);
-    this.reportNativeAppearance();
-    const nextDark = resolveStageIsDark(this.state, this.doc, this.win);
+    const resolvedDark = resolveStageIsDark(this.state, this.doc, this.win);
     const nextLang = resolveStageEffectiveLocale(this.state.config.locale.locale, this.doc, this.win, Boolean(this.hostHandles.domTranslator));
-    if (nextDark === this.lastResolvedDark && nextLang === this.lastEffectiveLang) return;
+    if (resolvedDark === this.lastResolvedDark && nextLang === this.lastEffectiveLang && this.state.config.theme.applyToHost) return;
+    this.reportNativeAppearance();
+    if (resolvedDark === this.lastResolvedDark && nextLang === this.lastEffectiveLang) return;
     if (nextLang !== this.lastEffectiveLang) { this.lastEffectiveLang = nextLang; syncHostThemeAndLocale(this.doc, this.state, this.parsedOverlay, this.hostHandles, this.win, this.i18n); }
-    this.lastResolvedDark = nextDark; this.toastCtrl.setDark(nextDark);
+    this.lastResolvedDark = resolvedDark; this.toastCtrl.setDark(resolvedDark);
     for (const mod of this.modules) if (this.mounted.has(mod.id)) { try { mod.update(this.runtimeCtx); } catch {} }
   };
 

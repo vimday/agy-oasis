@@ -102,6 +102,8 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
   const V = (k: string) => `var(--${k})`;
   const os0 = V('oasis-s0'), os1 = V('oasis-s1'), os2 = V('oasis-s2'), os3 = V('oasis-s3'), os4 = V('oasis-s4');
   const ob1 = V('oasis-b1'), ob2 = V('oasis-b2'), fg = V('foreground'), sfg = V('sidebar-foreground');
+  const pfx = (prefix: string, entries: ReadonlyArray<readonly [string, string]>): Array<[string, string]> =>
+    entries.map(([k, v]) => [`${prefix}${k}`, v]);
   const imp: ReadonlyArray<readonly [string, string]> = [
     ['color-scheme', tokens.mode],
     ['--nux-radius-md', radii.md], ['--nux-radius-lg', radii.lg], ['--nux-radius-xl', radii.xl], ['--nux-radius-2xl', radii.xxl],
@@ -123,53 +125,51 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--secondary', accent.secondary], ['--muted', accent.muted],
     ['--destructive', status.error], ['--destructive-foreground', accent.primaryForeground],
     ['--error', status.error], ['--warning', status.warning], ['--success', status.success],
-    ['--color-background', os1], ['--color-foreground', fg], ['--color-sidebar', os0],
-    ['--color-sidebar-foreground', sfg], ['--color-sidebar-muted', V('oasis-hover')], ['--color-sidebar-secondary', os2],
-    ['--color-sidebar-accent', V('accent')], ['--color-sidebar-border', ob1], ['--color-sidebar-primary', V('primary')],
-    ['--color-card', os2], ['--color-card-foreground', fg], ['--color-card-border', ob2],
-    ['--color-popover', os4], ['--color-popover-foreground', fg], ['--color-border', ob1], ['--color-input', ob2],
-    ['--color-ring', V('ring')], ['--color-destructive', V('error')],
-    ['--color-muted', V('muted')], ['--color-muted-foreground', V('muted-foreground')],
-    ['--color-secondary', V('secondary')], ['--color-secondary-foreground', V('secondary-foreground')],
-    ['--color-accent', V('accent')], ['--color-accent-foreground', V('accent-foreground')],
-    ['--color-primary', V('primary')], ['--color-primary-foreground', V('primary-foreground')],
+    ...pfx('--color-', [
+      ['background', os1], ['foreground', fg], ['sidebar', os0], ['sidebar-foreground', sfg],
+      ['sidebar-muted', V('oasis-hover')], ['sidebar-secondary', os2], ['sidebar-accent', V('accent')],
+      ['sidebar-border', ob1], ['sidebar-primary', V('primary')], ['card', os2], ['card-foreground', fg],
+      ['card-border', ob2], ['popover', os4], ['popover-foreground', fg], ['border', ob1], ['input', ob2],
+      ['ring', V('ring')], ['destructive', V('error')], ['muted', V('muted')], ['muted-foreground', V('muted-foreground')],
+      ['secondary', V('secondary')], ['secondary-foreground', V('secondary-foreground')],
+      ['accent', V('accent')], ['accent-foreground', V('accent-foreground')], ['primary', V('primary')], ['primary-foreground', V('primary-foreground')],
+    ]),
     ['--glass', os4], ['--glass-border', ob2], ['--onyx-frame', os0], ['--onyx-well', os1],
     ['--onyx-raised', os2], ['--onyx-selected', os2], ['--onyx-hover', V('oasis-hover')], ['--onyx-key', os2],
     ['--shell-canvas', os0], ['--card-edge', ob2], ['--sash-line', ob1], ['--rt-color-dark', os4], ['--rt-color-white', fg],
     ['--shiki-foreground', fg], ['--shiki-background', V('oasis-code-bg')],
-    ['--sdk-color-surface', os2], ['--sdk-color-canvas', os0], ['--sdk-toolbar-bg', os0],
-    ['--sdk-sidebar-bg', os0], ['--sdk-primary', V('primary')], ['--sdk-border', ob1],
-    ['--vscode-foreground', fg], ['--vscode-focusBorder', V('primary')], ['--vscode-editor-background', os1], ['--vscode-editor-foreground', fg],
-    ['--vscode-editorGutter-background', os1], ['--vscode-sideBar-background', os0], ['--vscode-sideBar-foreground', sfg], ['--vscode-sideBar-border', ob1],
-    ['--vscode-sideBarSectionHeader-background', os0], ['--vscode-activityBar-background', os0], ['--vscode-activityBar-foreground', fg], ['--vscode-activityBar-border', ob1],
-    ['--vscode-editorGroupHeader-tabsBackground', os0], ['--vscode-editorGroupHeader-tabsBorder', ob1],
-    ['--vscode-tab-activeBackground', os1], ['--vscode-tab-inactiveBackground', os0], ['--vscode-tab-activeForeground', fg], ['--vscode-tab-inactiveForeground', V('muted-foreground')], ['--vscode-tab-border', ob1],
-    ['--vscode-statusBar-background', os0], ['--vscode-statusBar-foreground', V('secondary-foreground')], ['--vscode-statusBar-border', ob1],
-    ['--vscode-panel-background', os1], ['--vscode-panel-border', ob1], ['--vscode-panelTitle-activeBorder', V('primary')],
-    ['--vscode-terminal-background', os0], ['--vscode-terminal-foreground', fg],
-    ['--vscode-titleBar-activeBackground', os0], ['--vscode-titleBar-activeForeground', fg], ['--vscode-titleBar-border', ob1],
-    ['--vscode-list-hoverBackground', V('oasis-hover')], ['--vscode-list-activeSelectionBackground', os2], ['--vscode-list-activeSelectionForeground', fg],
-    ['--vscode-button-background', V('primary')], ['--vscode-button-foreground', V('primary-foreground')],
-    ['--vscode-editorWidget-background', os4], ['--vscode-editorWidget-foreground', fg], ['--vscode-editorWidget-border', ob2],
-    ['--vscode-editorHoverWidget-background', os4], ['--vscode-editorHoverWidget-foreground', fg], ['--vscode-editorHoverWidget-border', ob2],
-    ['--vscode-menu-background', os4], ['--vscode-menu-foreground', fg],
-    ['--vscode-menu-selectionBackground', V('oasis-menu-hover')], ['--vscode-menu-selectionForeground', V('accent-foreground')],
-    ['--vscode-menu-border', ob2], ['--vscode-quickInput-background', os4], ['--vscode-quickInput-foreground', fg],
-    ['--vscode-dropdown-background', os4], ['--vscode-dropdown-foreground', fg], ['--vscode-dropdown-border', ob2],
-    ['--vscode-input-background', os3], ['--vscode-input-foreground', fg], ['--vscode-input-placeholderForeground', V('placeholder')],
+    ...pfx('--sdk-', [['color-surface', os2], ['color-canvas', os0], ['toolbar-bg', os0], ['sidebar-bg', os0], ['primary', V('primary')], ['border', ob1]]),
+    ...pfx('--vscode-', [
+      ['foreground', fg], ['focusBorder', V('primary')], ['editor-background', os1], ['editor-foreground', fg],
+      ['editorGutter-background', os1], ['sideBar-background', os0], ['sideBar-foreground', sfg], ['sideBar-border', ob1],
+      ['sideBarSectionHeader-background', os0], ['activityBar-background', os0], ['activityBar-foreground', fg], ['activityBar-border', ob1],
+      ['editorGroupHeader-tabsBackground', os0], ['editorGroupHeader-tabsBorder', ob1],
+      ['tab-activeBackground', os1], ['tab-inactiveBackground', os0], ['tab-activeForeground', fg], ['tab-inactiveForeground', V('muted-foreground')], ['tab-border', ob1],
+      ['statusBar-background', os0], ['statusBar-foreground', V('secondary-foreground')], ['statusBar-border', ob1],
+      ['panel-background', os1], ['panel-border', ob1], ['panelTitle-activeBorder', V('primary')],
+      ['terminal-background', os0], ['terminal-foreground', fg], ['titleBar-activeBackground', os0], ['titleBar-activeForeground', fg], ['titleBar-border', ob1],
+      ['list-hoverBackground', V('oasis-hover')], ['list-activeSelectionBackground', os2], ['list-activeSelectionForeground', fg],
+      ['button-background', V('primary')], ['button-foreground', V('primary-foreground')],
+      ['editorWidget-background', os4], ['editorWidget-foreground', fg], ['editorWidget-border', ob2],
+      ['editorHoverWidget-background', os4], ['editorHoverWidget-foreground', fg], ['editorHoverWidget-border', ob2],
+      ['menu-background', os4], ['menu-foreground', fg], ['menu-selectionBackground', V('oasis-menu-hover')], ['menu-selectionForeground', V('accent-foreground')], ['menu-border', ob2],
+      ['quickInput-background', os4], ['quickInput-foreground', fg], ['dropdown-background', os4], ['dropdown-foreground', fg], ['dropdown-border', ob2],
+      ['input-background', os3], ['input-foreground', fg], ['input-placeholderForeground', V('placeholder')],
+    ]),
   ];
   return [...plain.map(([k, v]) => `${k}:${v};`), ...imp.map(([k, v]) => `${k}:${v}!important;`)];
 }
 
 const THEME_BASE_CSS = `
-__R__:not([data-has-browser-hole="true"]),__R__ .agy-shell:not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;--shell-canvas:var(--oasis-s0)!important}
-__R__ :is(.agy-sheet,.agy-inset-shell,[data-testid="side-panel-body"],[data-testid="aux-pane"],[data-testid="overview-panel"]):not([data-has-browser-hole="true"]){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
-__R__ :is(header,[data-testid="pane-titlebar-toolbar"],[data-testid="aux-pane-tab-bar"],[data-testid="side-panel-header"],[data-testid="aux-pane-header"],[data-testid="conversation-header"],.agy-titlebar):not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important}
+__R__:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor),__R__ .agy-shell:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is(.agy-sheet,.agy-inset-shell,[data-testid="overview-panel"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is([data-testid="side-panel-body"],[data-testid="aux-pane"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not(:has([data-has-browser-hole="true"],iframe,webview)){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is(header,[data-testid="pane-titlebar-toolbar"],[data-testid="aux-pane-tab-bar"],[data-testid="side-panel-header"],[data-testid="aux-pane-header"],[data-testid="conversation-header"],.agy-titlebar):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important}
 __R__ :is([data-testid="aux-pane-tab-bar"],.agy-tab-bar) [role="tab"][aria-selected="true"]{background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important}
 __R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important;border-color:var(--oasis-b1)!important}
 __R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>:is([role="separator"],[data-panel-resize-handle-id]){background-color:var(--oasis-b1)!important}
 __R__ [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}
-__R__ .bg-background{background-color:var(--oasis-s1)!important;color:var(--foreground)!important}
+__R__ .bg-background:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s1)!important;color:var(--foreground)!important}
 __R__ .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}
 __R__ .bg-popover{background-color:var(--oasis-s4)!important;color:var(--foreground)!important}
 __R__ .bg-muted{background-color:var(--muted)!important}
@@ -238,7 +238,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const R = rootSel;
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
-    `${R}>body:not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
+    `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
     THEME_BASE_CSS.replaceAll('__R__', R),
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
@@ -263,7 +263,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     sections.push(`/* User Custom CSS */\n${sanitizeCustomCssBlock(options.customCss)}`);
   }
 
-  sections.push(`${R} [data-has-browser-hole="true"],${R} .browser-hole-ancestor[data-has-browser-hole="true"]{background: transparent !important;background-color:transparent!important;background-image:none!important}`);
+  sections.push(`${R}[data-has-browser-hole="true"],${R}.browser-hole-ancestor,${R} [data-has-browser-hole="true"],${R} .browser-hole-ancestor,${R} .browser-hole-ancestor[data-has-browser-hole="true"]{background: transparent !important;background-color:transparent!important;background-image:none!important}`);
 
   return sections.filter(Boolean).join('\n') + '\n';
 }

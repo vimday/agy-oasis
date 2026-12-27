@@ -294,7 +294,7 @@ function createStaticCssMinifyPlugin() {
               let packedAny = false;
               const emitStatic = (chunk) => {
                 if (!chunk) return;
-                if (chunk.length >= 800) {
+                if (chunk.length >= 400) {
                   const packed = packLosslessString(chunk, { maxEntries: 220, maxLen: 26, minCount: 2, minGain: 6, splitSep: '' });
                   if (packed.dict && Buffer.byteLength(packed.data, 'utf8') + Buffer.byteLength(packed.dict, 'utf8') + 32 < Buffer.byteLength(chunk, 'utf8')) {
                     parts.push(`/* @__PURE__ */ __oasisCssU(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`);
@@ -320,7 +320,7 @@ function createStaticCssMinifyPlugin() {
           const { code } = await esbuild.transform(m[2], { loader: 'css', minify: true, target: ['chrome126'] });
           const minCss = code.trim();
           let expr = JSON.stringify(minCss);
-          if (minCss.length >= 800) {
+          if (minCss.length >= 400) {
             const packed = packLosslessString(minCss, { maxEntries: 220, maxLen: 26, minCount: 2, minGain: 6, splitSep: '' });
             if (packed.dict && Buffer.byteLength(packed.data, 'utf8') + Buffer.byteLength(packed.dict, 'utf8') + 32 < Buffer.byteLength(minCss, 'utf8')) {
               expr = `/* @__PURE__ */ __oasisCssU(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`;

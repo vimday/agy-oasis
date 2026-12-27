@@ -136,7 +136,7 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     assert.ok(css.includes('--vscode-editor-font-family:'));
     assert.ok(css.includes('.monaco-editor .view-lines'));
     assert.ok(css.includes("'OasisGhosttyMono', 'FiraCode Nerd Font Mono', 'Maple Mono NF CN'"));
-    assert.ok(css.includes('--oasis-font-italic:\'Maple Mono NF CN\''));
+    assert.ok(css.includes("--oasis-font-italic:'OasisGhosttyItalic', 'Maple Mono NF CN'"));
     assert.ok(css.includes(':where(:is(pre,code,'), 'Base code surfaces use :where() so italic rules always win cascade');
     assert.ok(css.includes('.hljs-comment'));
     assert.ok(css.includes('.hljs-keyword'));
@@ -295,8 +295,10 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       assert.ok(compiled.css.includes('[data-testid="pane-titlebar-toolbar"]'), 'Must style titlebar');
       assert.ok(compiled.css.includes('[data-testid="aux-pane-tab-bar"]'), 'Must style aux tab bar');
       assert.ok(compiled.css.includes('[data-testid="review-changes-bar"]'), 'Must style review changes bar');
-      // Outer shell & html/body unified on --oasis-s0 (matching sidebar) so Cmd+B never flashes s1 behind sidebar
-      assert.ok(compiled.css.includes('.agy-shell:not([data-has-browser-hole="true"]){background-color:var(--oasis-s0)!important'));
+      // Outer shell & html/body unified on --oasis-s0 (matching sidebar) with browser-hole ancestor guards so Cmd+B never flashes
+      assert.ok(compiled.css.includes('.agy-shell:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important'));
+      assert.ok(compiled.css.includes(':is([data-testid="side-panel-body"],[data-testid="aux-pane"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not(:has([data-has-browser-hole="true"],iframe,webview))'));
+      assert.ok(compiled.css.includes('html[data-oasis-theme="atelier"][data-has-browser-hole="true"],html[data-oasis-theme="atelier"].browser-hole-ancestor'));
       assert.ok(compiled.css.includes(':not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside)'));
       // No non-zero letter-spacing breaking HarfBuzz ligatures in conversation prose
       assert.ok(!compiled.css.includes('letter-spacing:.003em'));
@@ -321,20 +323,160 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     });
     const compiledUi = themeEngine.compileFromThemeConfig(uiLigCfg.theme, { systemMode: 'dark' });
     assert.ok(compiledUi.css.includes("--oasis-font:'OasisGhosttyMono'"), 'applyMonoToUi must route --oasis-font through OasisGhosttyMono');
+    assert.ok(compiledUi.css.includes("--oasis-font-italic:'OasisGhosttyItalic'"), 'italic stack must route through OasisGhosttyItalic');
     assert.ok(compiledUi.css.includes('--font-sans:'), 'applyMonoToUi must override --font-sans');
     assert.ok(compiledUi.css.includes('--vscode-font-family:'), 'applyMonoToUi must override --vscode-font-family');
     assert.ok(compiledUi.css.includes('[data-testid="conversation-view"]'), 'applyMonoToUi must cover main conversation view');
+    assert.ok(compiledUi.css.includes('[data-oasis-cursive="1"]'), 'Must style Claude-Code-style selective cursive thought/tool blocks');
     assert.ok(compiledUi.css.includes(':not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)'), 'Must exclude icons');
     assert.ok(compiledUi.css.includes("local('MapleMono-NF-CN-Italic')"), 'Must map exact macOS Maple Mono PS italic name');
 
-    // 3. When applyMonoToUi is false (default) and fontFamily is empty, UI prose is NOT forced to monospace
+    // 3. When applyMonoToUi is false (default), outer UI stays native while Worked-for/thought blocks & code get cursive/ligatures
     const codeOnly = themeEngine.compileStandaloneTypographyCss({
       monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
       italicFontFamily: 'Maple Mono NF CN',
       applyMonoToUi: false,
     });
-    assert.ok(!codeOnly.includes('--font-sans:'), 'Default code-only mode must preserve native UI sans font');
+    assert.ok(!codeOnly.includes('--font-sans:'), 'Default Claude-Code mode must preserve native outer UI sans font');
     assert.ok(codeOnly.includes('OasisGhosttyMono'));
+    assert.ok(codeOnly.includes('OasisGhosttyItalic'));
+    assert.ok(codeOnly.includes('[data-oasis-cursive="1"]'));
+  });
+
+  it('v2.20.0 token-reactive perimeter prism, queued-message footer HUD, and selective thought cursive tagger', async () => {
+    const sensory = await loadWorkspaceModule('sensory-engine', 'index');
+    const stageUi = await loadWorkspaceModule('stage-ui', 'index');
+
+    // 1. Token-speed-reactive perimeter prism keeps theme anchor (c1/c2) while enriching harmonic c3/c4 & speed tiers
+    assert.equal(sensory.computePerimeterSpeedTier(0, 'idle'), 0);
+    assert.equal(sensory.computePerimeterSpeedTier(25, 'working'), 1);
+    assert.equal(sensory.computePerimeterSpeedTier(95, 'working'), 2);
+    assert.equal(sensory.computePerimeterSpeedTier(240, 'working'), 3);
+    const inkCfg = protocol.OasisConfigSchema.parse({ theme: { applyToHost: true, preset: 'inkslate' } });
+    const { tokens } = themeEngine.compileFromThemeConfig(inkCfg.theme, { systemMode: 'dark' });
+    const idleStops = sensory.resolvePerimeterStops('inkslate', true, 40, tokens.accent.primary, 'idle', tokens.beamOrb.stops, 0);
+    const fastStops = sensory.resolvePerimeterStops('inkslate', true, 40, tokens.accent.primary, 'working', tokens.beamOrb.stops, 260);
+    assert.equal(idleStops.c1, tokens.beamOrb.stops[0]);
+    assert.equal(idleStops.c2, tokens.beamOrb.stops[1]);
+    assert.notEqual(idleStops.c3, idleStops.c1);
+    assert.notEqual(fastStops.c3, idleStops.c3, 'High token speed should subtly shift prismatic hue & sheen');
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('[data-speed-tier="3"]'));
+
+    // 2. Queued-messages card must NOT detach or hide Footer HUD from composer bottom toolbar
+    const prevHTMLElement = globalThis.HTMLElement;
+    class MockEl {
+      constructor(tag, attrs = {}, text = '') {
+        this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = new Map(Object.entries(attrs));
+        this.children = []; this.parentElement = null; this.isConnected = true; this.textContent = text;
+        this.style = { display: '', top: '', left: '', width: '', height: '', position: '' };
+        this.scrollTop = 0; this.scrollLeft = 0; this._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      }
+      get childElementCount() { return this.children.length; }
+      get nextElementSibling() {
+        if (!this.parentElement) return null;
+        const i = this.parentElement.children.indexOf(this);
+        return i >= 0 ? (this.parentElement.children[i + 1] ?? null) : null;
+      }
+      appendChild(c) { c.parentElement = this; this.children.push(c); return c; }
+      remove() {
+        if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((x) => x !== this);
+        this.parentElement = null; this.isConnected = false;
+      }
+      getAttribute(k) { return this.attrs.get(k) ?? null; }
+      setAttribute(k, v) { this.attrs.set(k, String(v)); }
+      hasAttribute(k) { return this.attrs.has(k); }
+      removeAttribute(k) { this.attrs.delete(k); }
+      getBoundingClientRect() { return this._rect; }
+      contains(other) { for (let c = other; c; c = c.parentElement) if (c === this) return true; return false; }
+      matches(sel) {
+        return sel.split(',').some((s) => {
+          const t = s.trim();
+          const m = /^\[([a-z0-9-]+)="([^"]+)"\]$/i.exec(t);
+          if (m) return this.getAttribute(m[1]) === m[2];
+          const am = /^\[([a-z0-9-]+)\]$/i.exec(t);
+          if (am) return this.hasAttribute(am[1]);
+          if (t.startsWith('.')) return (this.getAttribute('class') || '').split(/\s+/).includes(t.slice(1));
+          return this.tagName.toLowerCase() === t.toLowerCase();
+        });
+      }
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; }
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => { for (const c of n.children) { if (c.matches(sel)) out.push(c); walk(c); } };
+        walk(this); return out;
+      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+    }
+    globalThis.HTMLElement = MockEl;
+    try {
+      const rect = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h });
+      const body = new MockEl('body');
+      const view = body.appendChild(new MockEl('div', { 'data-testid': 'conversation-view' }));
+      const groupWrap = view.appendChild(new MockEl('div'));
+      const workedBtn = groupWrap.appendChild(new MockEl('button', { 'aria-expanded': 'true' }, 'Worked for 17s'));
+      const stepsPanel = groupWrap.appendChild(new MockEl('div'));
+      stepsPanel.appendChild(new MockEl('button', {}, 'Run Swift PetWalkProbe finished'));
+      stepsPanel.appendChild(new MockEl('button', {}, 'Ran build native, install v2.19.0'));
+      const outerProse = view.appendChild(new MockEl('div', { 'data-testid': 'planner-response-text' }, '外层中文正文保持原生无衬线字体。'));
+      const userStep = view.appendChild(new MockEl('div', { 'data-testid': 'user-input-step' }));
+      const userBubble = userStep.appendChild(new MockEl('div', { 'data-testid': 'user-message-bubble' }, '用户消息气泡'));
+
+      const stack = view.appendChild(new MockEl('div'));
+      const queued = stack.appendChild(new MockEl('div', { 'data-testid': 'queued-messages-card' }));
+      const box = stack.appendChild(new MockEl('div', { 'data-testid': 'agent-input-box', class: 'surface-composer-card' }));
+      const editor = box.appendChild(new MockEl('div', { role: 'textbox', contenteditable: 'true' }, 'Draft'));
+      const toolbar = box.appendChild(new MockEl('div', { 'data-testid': 'input-box-bottom-toolbar' }));
+      const leftBtn = toolbar.appendChild(new MockEl('button', {}, 'Gemini Neon'));
+      const rightBtn = toolbar.appendChild(new MockEl('button', { 'data-testid': 'permissions-selector-trigger' }, 'Turbo'));
+      stack._rect = rect(100, 500, 680, 220); queued._rect = rect(100, 500, 680, 90);
+      box._rect = rect(100, 600, 680, 120); editor._rect = rect(112, 612, 656, 56);
+      toolbar._rect = rect(100, 680, 680, 36); leftBtn._rect = rect(112, 684, 140, 28); rightBtn._rect = rect(640, 684, 128, 28);
+
+      const doc = {
+        body, documentElement: new MockEl('html'),
+        querySelector: (s) => body.querySelector(s),
+        querySelectorAll: (s) => body.querySelectorAll(s),
+        getElementById: () => null,
+      };
+      const win = { innerWidth: 1280, getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1', overflowX: 'visible', overflowY: 'visible', position: 'relative', borderTopWidth: '0px', borderLeftWidth: '0px', borderTopLeftRadius: '14px', backgroundColor: 'rgb(20, 24, 30)' }) };
+      const anchors = new stageUi.AnchorRegistry({ doc, win });
+      anchors.mountShadowHost = (id, parent) => {
+        const host = parent.appendChild(new MockEl('div', { 'data-oasis-root': id }));
+        const container = new MockEl('div');
+        return { id, host, shadow: host, container, styleEl: new MockEl('style'), setCss() {}, dispose: () => host.remove() };
+      };
+
+      assert.equal(anchors.findComposerCard(), queued);
+      assert.equal(anchors.findOuterComposerCard(), box);
+      assert.equal(anchors.findComposerBottomToolbar(), toolbar);
+
+      const { createFooterHostDock } = await loadWorkspaceModule('stage-ui', 'modules/footer-hud-overlay');
+      const dock = createFooterHostDock();
+      const fakeCtx = { anchors, doc, win };
+      assert.equal(dock.ensure(fakeCtx, toolbar, '', false, () => {}), 'mounted');
+      assert.equal(dock.isOverlay, true);
+      assert.equal(dock.handle.host.parentElement, stack, 'Footer HUD must stay mounted on composer stack containing toolbar');
+      assert.equal(dock.handle.host.style.display, '');
+      assert.equal(dock.handle.host.style.top, '180px');
+
+      // Shift toolbar further down when a 2nd queued message arrives; remountOnly must re-align top!
+      toolbar._rect = rect(100, 740, 680, 36); leftBtn._rect = rect(112, 744, 140, 28); rightBtn._rect = rect(640, 744, 128, 28);
+      dock.ensure(fakeCtx, toolbar, '', true, () => {});
+      assert.equal(dock.handle.host.style.top, '240px');
+      dock.clear(() => {});
+
+      // 3. Claude-Code selective cursive tagger marks Worked-for + expanded steps, NEVER outer prose or user bubble
+      stageUi.syncThoughtCursiveMarkers(doc, true);
+      assert.equal(workedBtn.getAttribute('data-oasis-cursive'), '1');
+      assert.equal(stepsPanel.getAttribute('data-oasis-cursive'), '1');
+      assert.equal(outerProse.getAttribute('data-oasis-cursive'), null);
+      assert.equal(userBubble.getAttribute('data-oasis-cursive'), null);
+      stageUi.syncThoughtCursiveMarkers(doc, false);
+      assert.equal(workedBtn.getAttribute('data-oasis-cursive'), null);
+      assert.equal(stepsPanel.getAttribute('data-oasis-cursive'), null);
+    } finally {
+      globalThis.HTMLElement = prevHTMLElement;
+    }
   });
 
   it('routes agy-oasis theme font CLI subcommands cleanly', async () => {

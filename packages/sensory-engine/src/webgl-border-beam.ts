@@ -273,7 +273,7 @@ export class WebGLBorderBeamEngine {
 
   private initGl(canvas: HTMLCanvasElement): BeamGlState | null {
     const opts: WebGLContextAttributes = {
-      alpha: true, antialias: false, premultipliedAlpha: true, depth: false, stencil: false, preserveDrawingBuffer: false,
+      alpha: true, antialias: false, premultipliedAlpha: true, depth: false, stencil: false, preserveDrawingBuffer: true,
     };
     const gl =
       (canvas.getContext('webgl', opts) as WebGLRenderingContext | null) ??

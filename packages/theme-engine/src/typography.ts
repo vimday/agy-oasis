@@ -85,6 +85,7 @@ const GENERIC_FAMILIES = new Set([
 const FEATURE_TOKEN_RE = /^([a-zA-Z0-9]{4})(?:\s*=\s*|\s+)?(0|1|on|off)?$/;
 const NEG_FEATURE_RE = /^-([a-zA-Z0-9]{4})$/;
 const GHOSTTY_COMPOSITE_FAMILY = 'OasisGhosttyMono';
+const GHOSTTY_ITALIC_FAMILY = 'OasisGhosttyItalic';
 
 function firstNamedFamily(raw: string | undefined): string {
   if (!raw) return '';
@@ -142,14 +143,18 @@ function italicWeightLocals(fam: string, weight: 300 | 400 | 500 | 600 | 700): s
  */
 export function buildGhosttyCompositeFontFace(opts: TypographyOptions): string {
   const mono = firstNamedFamily(opts.monoFontFamily);
-  const italic = firstNamedFamily(opts.italicFontFamily) || (opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '');
-  if (!mono || !italic || (opts.italicComments === false && !opts.italicKeywords)) return '';
+  const italic = firstNamedFamily(opts.italicFontFamily) || (opts.monoFontFamily?.split(',')[1] ? firstNamedFamily(opts.monoFontFamily.split(',')[1]) : '') || mono;
+  if (!italic || (opts.italicComments === false && !opts.italicKeywords)) return '';
   const faces: string[] = [];
-  for (const w of [400, 500, 600, 700] as const) {
-    faces.push(`@font-face{font-family:'${GHOSTTY_COMPOSITE_FAMILY}';font-style:normal;font-weight:${w};src:${localSrc(monoWeightLocals(mono, w))}}`);
+  if (mono) {
+    for (const w of [400, 500, 600, 700] as const) {
+      faces.push(`@font-face{font-family:'${GHOSTTY_COMPOSITE_FAMILY}';font-style:normal;font-weight:${w};src:${localSrc(monoWeightLocals(mono, w))}}`);
+    }
   }
   for (const w of [300, 400, 500, 600, 700] as const) {
-    faces.push(`@font-face{font-family:'${GHOSTTY_COMPOSITE_FAMILY}';font-style:italic;font-weight:${w};src:${localSrc(italicWeightLocals(italic, w))}}`);
+    const src = localSrc(italicWeightLocals(italic, w));
+    if (mono) faces.push(`@font-face{font-family:'${GHOSTTY_COMPOSITE_FAMILY}';font-style:italic;font-weight:${w};src:${src}}`);
+    faces.push(`@font-face{font-family:'${GHOSTTY_ITALIC_FAMILY}';font-style:italic;font-weight:${w};src:${src}}`);
   }
   return faces.join('\n');
 }
@@ -264,23 +269,31 @@ export function resolveTypographyVars(opts: TypographyOptions): Record<string, s
   return vars;
 }
 
+const NO_ICO = ':not(.codicon):not([class*="codicon-"])';
+const NO_SVG = `${NO_ICO}:not(svg):not(svg *)`;
 const CODE_SURFACES =
-  ':where(:is(pre,code,kbd,samp,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],[data-testid*="code"],[data-testid*="diff"],.shiki,.hljs,.prism-code,.cm-editor,.cm-content,.cm-line,.xterm,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .view-line,.monaco-diff-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"]))';
+  `:where(:is(pre,code,kbd,samp,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],[data-testid*="code"],[data-testid*="diff"],.shiki,.hljs,.prism-code,.cm-editor,.cm-content,.cm-line,.xterm,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .view-line,.monaco-diff-editor .view-lines,.monaco-editor .margin-view-overlays)${NO_ICO})`;
 const CODE_DESCENDANTS =
-  ':where(pre,code,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],.shiki,.hljs,.prism-code,.cm-content,.cm-line,.monaco-editor .view-lines,.monaco-editor .view-line) :where(:not(.codicon):not([class*="codicon-"]):not(svg):not(svg *))';
+  `:where(pre,code,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],.shiki,.hljs,.prism-code,.cm-content,.cm-line,.monaco-editor .view-lines,.monaco-editor .view-line) :where(${NO_SVG})`;
 const UI_LIGATURE_SURFACES =
-  ':where(:is(body,button,input,textarea,select,p,li,a,span,div,h1,h2,h3,h4,h5,h6,td,th,label,blockquote,[contenteditable="true"],[data-testid="conversation-view"],[data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="step-plan"]):not(.codicon):not([class*="codicon-"]):not(svg):not(svg *))';
+  `:where(:is(body,button,input,textarea,select,p,li,a,span,div,h1,h2,h3,h4,h5,h6,td,th,label,blockquote,[contenteditable="true"],[data-testid="conversation-view"],[data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="step-plan"])${NO_SVG})`;
 const COMMENT_ITALIC_SEL =
   ':is(.hljs-comment,.hljs-doctag,.cm-comment,.tok-comment,.mtki,.monaco-editor .mtki,.token.comment,.token.prolog,.token.doctype,.shiki span[style*="italic"],[data-language] [class*="comment"],pre [class*="comment"],code [class*="comment"],pre :is(em,i,.italic,[style*="italic"]),code :is(em,i,.italic,[style*="italic"]))';
 const KEYWORD_ITALIC_SEL =
   ':is(.hljs-keyword,.hljs-selector-tag,.cm-keyword,.tok-keyword,.token.keyword,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
 const PROSE_ITALIC_SEL =
-  ':is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="conversation-view"],[data-testid="step-plan"],[data-testid*="thought"],.markdown-body,.prose) :is(em,i:not(.codicon):not([class*="codicon-"]):not([aria-hidden="true"]),blockquote,blockquote p,.italic,[style*="font-style: italic"],[style*="font-style:italic"]):not(.codicon):not([class*="codicon-"])';
+  `:is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="conversation-view"],[data-testid="step-plan"],[data-testid*="thought"],.markdown-body,.prose) :is(em,i${NO_ICO}:not([aria-hidden="true"]),blockquote,blockquote p,.italic,[style*="font-style: italic"],[style*="font-style:italic"])${NO_ICO}`;
+// Claude-Code-style selective calligraphic cursive: `Worked for 17s`, thought/tool disclosure headers,
+// and their expanded inner step/reasoning rows only — leaves external conversation prose & UI chrome native.
+const THOUGHT_CURSIVE_SEL =
+  `:is([data-oasis-cursive="1"],[data-oasis-cursive="1"] :where(${NO_SVG}:not(pre):not(pre *)),[data-testid*="thought"],[data-testid*="thinking"],[data-testid*="reasoning"],[data-testid*="worked"],[data-testid*="tool-call"],[data-testid*="step-group"],[data-testid*="subagent-message"])${NO_SVG}`;
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
   const fontFaceCss = buildGhosttyCompositeFontFace(opts);
-  const effectiveMono = fontFaceCss ? `'${GHOSTTY_COMPOSITE_FAMILY}', ${vars['--oasis-mono']}` : vars['--oasis-mono'];
+  const hasMonoFace = Boolean(fontFaceCss && firstNamedFamily(opts.monoFontFamily));
+  const effectiveMono = hasMonoFace ? `'${GHOSTTY_COMPOSITE_FAMILY}', ${vars['--oasis-mono']}` : vars['--oasis-mono'];
+  const effectiveItalic = fontFaceCss ? `'${GHOSTTY_ITALIC_FAMILY}', ${vars['--oasis-font-italic']}` : vars['--oasis-font-italic'];
   const effectiveUiFont = opts.fontFamily?.trim()
     ? vars['--oasis-font']
     : (opts.applyMonoToUi && (opts.monoFontFamily?.trim() || opts.italicFontFamily?.trim()) ? effectiveMono : '');
@@ -290,7 +303,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     `--font-family-mono:${effectiveMono}!important;`, `--code-font-family:${effectiveMono}!important;`,
     `--editor-font-family:${effectiveMono}!important;`, `--monaco-monospace-font:${effectiveMono}!important;`,
     `--vscode-editor-font-family:${effectiveMono}!important;`, `--vscode-terminal-font-family:${effectiveMono}!important;`,
-    `--oasis-font-italic:${vars['--oasis-font-italic']};`,
+    `--oasis-font-italic:${effectiveItalic};`,
     `--oasis-code-features:${vars['--oasis-code-features']};`, `--oasis-code-ligatures:${vars['--oasis-code-ligatures']};`,
     ...(effectiveUiFont ? [`--oasis-font:${effectiveUiFont};`, `--font-sans:${effectiveUiFont}!important;`, `--font-body:${effectiveUiFont}!important;`, `--vscode-font-family:${effectiveUiFont}!important;`] : []),
     ...(vars['--oasis-code-size'] ? [`--oasis-code-size:${vars['--oasis-code-size']};`] : []),
@@ -310,6 +323,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   if (opts.italicComments !== false && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
     rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);
     rules.push(`${rootSel} ${PROSE_ITALIC_SEL}{${italicDecl}}`);
+    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl}}`);
   }
   if (opts.italicKeywords && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
     rules.push(`${rootSel} ${KEYWORD_ITALIC_SEL}{${italicDecl}}`);

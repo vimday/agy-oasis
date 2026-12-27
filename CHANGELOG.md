@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.20.0 (2026-12-27)
+
+## English
+
+### Subtly Prismatic Token-Speed Perimeter Ring, Movie-Faithful Stable Hologram Joi v8.4, Sidepanel `Toggle Sidebar (⌘B)` Flicker Elimination, Queued-Message Footer HUD Persistence & Claude-Code Selective Calligraphic Cursive
+- **Subtly Richer, Token-Speed-Reactive Composer Perimeter Ring (`perimeter-ring.ts`, `composer-stage.tsx`, `composer-stage-styles.ts`):**
+  - Anchors `c1`/`c2` strictly to the active OKLCH theme while weaving restrained jewel-prism harmonics (`c3`/`c4`) and 4 smooth decode-speed tiers (`data-speed-tier="0..3"` for `0`, `1–59`, `60–179`, `>= 180 t/s`) that gently elevate stroke luminescence, halo bloom, sheen opacity, and gradient orientation with live `tokensPerSec` — strictly `0 fps` pure SVG DOM, cohesive and never distracting.
+- **Rock-Solid Movie-Faithful Hologram Joi v8.4 (`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`):**
+  - Replaced `v8.3`'s discrete per-frame binary morphology (which introduced silhouette popping across 64 frames) with pure continuous Blade Runner 2049 cinema optics + face-aligned temporal median-5 & Gaussian mask stabilization + continuous Difference-of-Gaussians edge ring: `joi-idle.mov` achieves **0 pixel flips** across all 90 frames (`max_dArea=68`), and `joi-talk.mov` cuts matte spikes by **98.4%** (`64 -> 1`, `p95_flips 2113 -> 346`) with silky ghost-free film continuity.
+- **Zero-Flicker `Toggle Sidebar (⌘B)` With `agy-oasis` Sidepanel Open (`css-compiler.ts`, `styles.ts`, `styles-full.ts`, `pet-stage-webgl.ts`, `PetWalkStage.tsx`, `webgl-border-beam.ts`, `runtime.ts`):**
+  - Excluded `.browser-hole-ancestor` and `:has([data-has-browser-hole="true"],iframe,webview)` from `[data-testid="side-panel-body"]` / `[data-testid="aux-pane"]` / `.bg-background` / `html` / `body` / `.agy-shell` opaque background overrides and expanded the trailing mandatory browser-hole transparency guard to cover `html` and standalone `.browser-hole-ancestor` elements so Antigravity's native Electron `WebContentsView` Sidepanel never flashes during `⌘B` layout shifts.
+  - Added CSS layout/paint containment (`contain: layout paint style`) on `.oasis-shell`, replaced `100dvh` with `100%`, removed redundant narrow-Sidecar header `backdrop-filter` GPU readback, enabled `preserveDrawingBuffer: true` on the Studio pet WebGL2 & composer beam canvases, memoized `PetWalkStage` resize width, and short-circuited no-op `onPolarityChange` layout flushes.
+- **Persistent Composer Footer HUD While Messages Are Queued (`footer-hud-overlay.ts`, `anchor-registry.ts`):**
+  - Anchored `footer-hud-overlay` strictly to the real composer card (`findOuterComposerCard() ?? findRawComposerCard()`) instead of `findComposerCard()` (which switches to `[data-testid="queued-messages-card"]` when messages are queued), verified `ovHost.contains(toolbar)`, ignored queued-card buttons inside `findComposerBottomToolbar()`, and re-aligned `toolbar` vertically whenever a queued/takeover card appears, grows, or dismisses — while keeping strict zero-layout-read short-circuiting on normal streaming ticks.
+- **Claude-Code-Style Selective Calligraphic Cursive Typography (`typography.ts`, `thought-cursive.ts`, `sidebar-session-ops.tsx`, `AtelierTypographyCard.tsx`):**
+  - Preserves clean native proportional sans-serif on outer conversation prose, sidebar lists, user bubbles, and composer input (`applyMonoToUi` defaults to `false`), while applying genuine flowing calligraphic cursive (`OasisGhosttyItalic` -> `MapleMono-NF-CN-Italic` across weights `300–700` with `calt`/`liga`) specifically to `Worked for 17s` / `Thought for ...` / `Explored ...` / `Message from ...` disclosure headers, their expanded inner step/tool/reasoning rows (`Run`, `Ran`, `Edited`, `Analyzed`, `Checked`, thinking prose), blockquotes, `<em>`/`<i>`, and code comments — alongside crisp `OasisGhosttyMono` ligatures in code blocks and inline `code` pills.
+
+## 简体中文
+
+### 令牌速率联动微彩输入框轮廓、原片级稳态全息 Joi v8.4、Sidepanel 展开态 `Toggle Sidebar (⌘B)` 闪烁根治、排队消息保留底部 HUD 与 Claude Code 风格精准连笔艺术字
+- **输入框外围轮廓微彩升级并关联 Token 速率（`perimeter-ring.ts`、`composer-stage.tsx`、`composer-stage-styles.ts`）：**
+  - 在严格锚定当前 OKLCH 主题主色（`c1`/`c2`）的前提下，于 `c3`/`c4` 融入克制的宝石微彩谐波，并随实时解码速率 `tokensPerSec` 分 4 档（`0` / `1–59` / `60–179` / `>= 180 t/s`）轻柔调节线宽、柔光晕、高光光泽与渐变角度；保持严格 `0 fps` 纯 SVG DOM，丰富有质感而绝不喧宾夺主。
+- **全面回归原片级稳态的全息投影 Joi v8.4（`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`）：**
+  - 移除 `v8.3` 导致逐帧闪烁的离散二值形态学阈值操作，全面回归《银翼杀手 2049》原片连续光学合成 + 人脸对齐时域 5 帧中值与高斯遮罩稳态化 + 连续高斯差分边缘光：`joi-idle.mov` 全 90 帧 **0 像素跳变**，`joi-talk.mov` 遮罩突刺骤降 **98.4%**（`64 -> 1`），动作与轮廓丝滑稳如原片。
+- **根治打开 `agy-oasis` Sidepanel 时的 `Toggle Sidebar (⌘B)` 闪烁（`css-compiler.ts`、`styles.ts`、`styles-full.ts`、`pet-stage-webgl.ts`、`PetWalkStage.tsx`、`webgl-border-beam.ts`、`runtime.ts`）：**
+  - 在 `html`、`body`、`.agy-shell`、`.bg-background` 及 `[data-testid="side-panel-body"]` / `[data-testid="aux-pane"]` 背景覆盖规则中补齐 `.browser-hole-ancestor` 与 `:has([data-has-browser-hole="true"],iframe,webview)` 排除，并加强末尾强制透明防线，彻底避免 `⌘B` 缩放时主窗背景与 Electron 原生 Sidepanel 浏览器洞冲突闪烁。
+  - 在 Sidepanel 内部补充 `contain: layout paint style`、以 `100%` 替代 `100dvh`、移除窄侧栏顶栏无意义的 `backdrop-filter` 离屏模糊、为桌宠 WebGL2 与边框流光画布开启 `preserveDrawingBuffer: true`、记忆化 `PetWalkStage` 宽度并在 `onPolarityChange` 短路无效布局刷新。
+- **发送排队消息时完整保留输入框底部 HUD（`footer-hud-overlay.ts`、`anchor-registry.ts`）：**
+  - 修复 `footer-hud-overlay` 误锚定到 `findComposerCard()`（排队时会切换为 `queued-messages-card`）导致底部 HUD 整体消失的缺陷：改用真实输入框 `findOuterComposerCard() ?? findRawComposerCard()` 并校验 `ovHost.contains(toolbar)`，同时在排队卡片出现/增高/消失时自动同步对齐 `toolbar` 纵坐标（常规流式输出仍保持零布局读取短路）。
+- **Claude Code 风格精准连笔艺术字（`typography.ts`、`thought-cursive.ts`、`sidebar-session-ops.tsx`、`AtelierTypographyCard.tsx`）：**
+  - 外部对话正文、侧边栏列表、用户气泡与输入框保持干净自然的原生无衬线字体（默认关闭全局等宽）；仅对 `Worked for 17s` / `Thought for ...` / `Explored ...` / `Message from ...` 折叠标题及其展开后的内部思考与工具步骤（`Run` / `Ran` / `Edited` / `Analyzed` 等）、引用块、斜体与代码注释精准应用真正的 `Maple Mono NF CN Italic`（`OasisGhosttyItalic` 覆盖 `300–700` 全字重 + `calt`/`liga` 连笔），同时保留代码块与行内代码的高清编程连笔。
+
 ## 2.19.0 (2026-12-27)
 
 ## English

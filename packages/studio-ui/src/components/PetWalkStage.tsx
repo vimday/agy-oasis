@@ -115,7 +115,15 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       stopLoop: () => { if (walk.continuous) { stopContinuousWalk(walk); sync(); } },
       sync, reduced: () => !!media?.matches,
     };
-    const resize = () => { if (!disposed) { fitStageWalk(walk, el.clientWidth); sync(); } };
+    let lastWidth = -1;
+    const resize = () => {
+      if (disposed) return;
+      const w = el.clientWidth;
+      if (w <= 0 || w === lastWidth) return;
+      lastWidth = w;
+      fitStageWalk(walk, w);
+      sync();
+    };
     const dimensions = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     const viewport = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
       visible = !!entry?.isIntersecting;

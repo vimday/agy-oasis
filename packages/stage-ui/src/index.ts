@@ -34,3 +34,4 @@ export { AutoAllowGuard, isDestructiveOrPermanentCard, type AutoAllowAuditEvent,
 export { EditResendModalController, type EditResendOpenOptions } from './modules/edit-resend-modal.js';
 export { OfficePreviewModalController, normalizeOfficePreviewData } from './modules/office-preview-modal.js';
 export { createSidebarSessionOpsModule, extractCleanBubbleText } from './modules/sidebar-session-ops.js';
+export { syncThoughtCursiveMarkers, clearThoughtCursiveMarkers, wantsThoughtCursive } from './modules/thought-cursive.js';

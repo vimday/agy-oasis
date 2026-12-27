@@ -160,7 +160,7 @@ export class AnchorRegistry {
     let bestBottom = -1;
     for (let i = 0; i < directs.length; i++) {
       const d = directs[i];
-      if (!isVisibleCardBox(d, this.win) || !isBelowEditor(d)) continue;
+      if (!isVisibleCardBox(d, this.win) || d.closest?.('[data-testid="queued-messages-card"]') || !isBelowEditor(d)) continue;
       const b = d.getBoundingClientRect().bottom;
       if (b >= bestBottom) { bestBottom = b; best = d; }
     }

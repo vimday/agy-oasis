@@ -85,13 +85,14 @@ const STUDIO_BASE_STYLES = `
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
-  margin: 0; padding: 0; min-height: 100%;
+  margin: 0; padding: 0; height: 100%; min-height: 100%;
   background: var(--oasis-s0); color: var(--oasis-fg);
   font: 400 13px/1.45 var(--oasis-font);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
+#root { height: 100%; }
 
 .oasis-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .oasis-grid-2 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }

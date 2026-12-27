@@ -77,51 +77,71 @@ function hslToHex(hDeg: number, sIn: number, lIn: number): string {
   return `#${cl(seg[0])}${cl(seg[1])}${cl(seg[2])}`;
 }
 
-function iridescentFromBase(baseHex: string, isDark: boolean, mood: PerimeterRingMood): PerimeterRingStops | null {
+export type PerimeterSpeedTier = 0 | 1 | 2 | 3;
+
+export function computePerimeterSpeedTier(tokensPerSec?: number, mood: PerimeterRingMood = 'idle'): PerimeterSpeedTier {
+  const tps = Number.isFinite(tokensPerSec) && (tokensPerSec ?? 0) > 0 ? (tokensPerSec as number) : 0;
+  if (tps >= 180) return 3;
+  if (tps >= 60) return 2;
+  if (tps >= 1 || mood === 'working') return 1;
+  return 0;
+}
+
+function iridescentFromBase(
+  baseHex: string, isDark: boolean, mood: PerimeterRingMood, tier: PerimeterSpeedTier = 0,
+): PerimeterRingStops | null {
   const rgb = parseHexRgb(baseHex);
   if (!rgb) return null;
   const [r, g, b] = rgb, [h0, s0] = rgbToHsl(rgb);
-  const sat = Math.max(0.28, Math.min(0.84, s0 || 0.52));
-  const shift = mood === 'working' ? 42 : mood === 'waiting' ? -28 : mood === 'typing' ? 28 : 22;
-  const c2 = hslToHex(h0 + shift, Math.min(0.84, sat * 1.04), isDark ? 0.74 : 0.46);
-  const c3 = hslToHex(h0 + shift * 2.15, Math.min(0.80, sat * 0.94), isDark ? 0.72 : 0.48);
-  const c4 = hslToHex(h0 - 34, Math.min(0.78, sat * 0.92), isDark ? 0.70 : 0.44);
-  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(0.86, sat * 1.04), 0.28);
+  const sat = Math.max(0.36, Math.min(0.86, (s0 || 0.54) + 0.04 + tier * 0.032));
+  const spread = mood === 'waiting' ? -24 : (mood === 'working' ? 28 : mood === 'typing' ? 26 : 24) + tier * 4.5;
+  const hiL = isDark ? Math.min(0.78, 0.72 + tier * 0.015) : Math.max(0.41, 0.46 - tier * 0.012);
+  const midL = isDark ? Math.min(0.75, 0.68 + tier * 0.015) : Math.max(0.40, 0.45 - tier * 0.012);
+  const c2 = hslToHex(h0 + spread * 0.85, Math.min(0.86, sat * 1.03), hiL);
+  const c3 = hslToHex(h0 + spread * 1.65, Math.min(0.84, sat * 0.96), midL);
+  const c4 = hslToHex(h0 - (24 + tier * 4), Math.min(0.82, sat * 0.94), midL);
+  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(0.88, sat * 1.04), 0.28);
+  const glowA = isDark ? (0.26 + tier * 0.062) : (0.17 + tier * 0.042);
   return {
-    c1: baseHex, c2, c3, c4, sheen: isDark ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.72)', comet: c2, cometCore,
-    glow: `rgba(${r},${g},${b},${isDark ? (mood === 'working' ? 0.36 : 0.24) : 0.18})`,
+    c1: baseHex, c2, c3, c4,
+    sheen: isDark ? `rgba(255,255,255,${(0.46 + tier * 0.08).toFixed(2)})` : `rgba(255,255,255,${(0.70 + tier * 0.06).toFixed(2)})`,
+    comet: c2, cometCore, glow: `rgba(${r},${g},${b},${glowA.toFixed(3)})`,
     track: isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)', tick: `rgba(${r},${g},${b},0)`,
   };
 }
 
 /**
  * Resolves a refined 4-stop theme-harmonized iridescent spectrum for the outer composer contour.
- * When `beamStops` from the active OKLCH theme are supplied, preserves their exact perceptual harmony.
+ * Anchors `c1` strictly to the active OKLCH theme while weaving subtle jewel-prism harmonics that
+ * respond gently to live decode speed (`tokensPerSec`) without overpowering the workspace.
  */
 export function resolvePerimeterStops(
   themeSlug: string, isDark: boolean, _pct: number, accentHex?: string, mood: PerimeterRingMood = 'idle',
-  beamStops?: readonly [string, string, string, string],
+  beamStops?: readonly [string, string, string, string], tokensPerSec?: number,
 ): PerimeterRingStops {
+  const tier = computePerimeterSpeedTier(tokensPerSec, mood);
   if (beamStops && beamStops.length === 4) {
+    const derived = iridescentFromBase(beamStops[0], isDark, mood, tier);
     const rgb = parseHexRgb(beamStops[0]) ?? parseHexRgb(accentHex ?? '');
     const [r, g, b] = rgb ?? (isDark ? [100, 176, 205] : [15, 103, 129]);
     return {
-      c1: beamStops[0], c2: beamStops[1], c3: beamStops[2], c4: beamStops[3],
-      sheen: isDark ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.72)',
-      comet: beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
-      glow: `rgba(${r},${g},${b},${isDark ? (mood === 'working' ? 0.36 : 0.24) : 0.18})`,
+      c1: beamStops[0], c2: beamStops[1],
+      c3: derived?.c3 ?? beamStops[2], c4: derived?.c4 ?? beamStops[3],
+      sheen: derived?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.72)'),
+      comet: derived?.c3 ?? beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
+      glow: derived?.glow ?? `rgba(${r},${g},${b},${(isDark ? 0.26 + tier * 0.06 : 0.17 + tier * 0.04).toFixed(3)})`,
       track: isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)', tick: `rgba(${r},${g},${b},0)`,
     };
   }
-  if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood); if (d) return d; }
+  if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood, tier); if (d) return d; }
   const presets: Record<string, string> = {
     atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F', inkslate: isDark ? '#22D3EE' : '#0E7490',
     moss: '#3D8B66', alabaster: '#8A5E34', vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };
   const base = presets[themeSlug] ?? (isDark ? '#8AA4DE' : '#415B99');
-  return iridescentFromBase(base, isDark, mood) ?? {
-    c1: base, c2: '#8AB8ED', c3: '#5DB6B2', c4: '#B9B7EE', sheen: 'rgba(255,255,255,0.40)',
-    comet: '#8AB8ED', cometCore: isDark ? '#ffffff' : '#0F6781', glow: 'rgba(100,176,205,0.24)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',
+  return iridescentFromBase(base, isDark, mood, tier) ?? {
+    c1: base, c2: '#8AB8ED', c3: '#5DB6B2', c4: '#B9B7EE', sheen: 'rgba(255,255,255,0.46)',
+    comet: '#8AB8ED', cometCore: isDark ? '#ffffff' : '#0F6781', glow: 'rgba(100,176,205,0.26)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',
   };
 }
 
@@ -134,12 +154,17 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-wrap{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible;user-select:none}
 .oasis-pr-svg{display:block;width:100%;height:100%;overflow:visible}
 .oasis-pr-track{fill:none;stroke:var(--oasis-ring-track,rgba(136,136,136,.10));stroke-width:1.05;transition:stroke .28s ease}
-.oasis-pr-prog{fill:none;stroke-width:1.3;opacity:.62;stroke-linecap:round;filter:drop-shadow(0 0 2.5px var(--oasis-ring-glow,rgba(120,152,240,.22)));transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
-.oasis-pr-sheen{fill:none;stroke-width:1.15;opacity:.48;stroke-linecap:round;transition:opacity .26s ease}
-.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.48}
-.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.45;opacity:.78}
-.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.65;opacity:.88;filter:drop-shadow(0 0 4.5px var(--oasis-ring-glow,rgba(120,152,240,.34)))}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.45;opacity:.76}
+.oasis-pr-prog{fill:none;stroke-width:1.35;opacity:.68;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--oasis-ring-glow,rgba(120,152,240,.24)));transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
+.oasis-pr-sheen{fill:none;stroke-width:1.2;opacity:.52;stroke-linecap:round;transition:opacity .26s ease}
+.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.52}
+.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.48;opacity:.80}
+.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.65;opacity:.88;filter:drop-shadow(0 0 4.8px var(--oasis-ring-glow,rgba(120,152,240,.34)))}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.48;opacity:.78}
+.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.74;opacity:.93;filter:drop-shadow(0 0 5.8px var(--oasis-ring-glow,rgba(120,152,240,.40)))}
+.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-sheen{opacity:.64}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.90;opacity:.97;filter:drop-shadow(0 0 7.2px var(--oasis-ring-glow,rgba(120,152,240,.48)))}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-sheen{opacity:.74}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.38}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:2.1;opacity:1;filter:drop-shadow(0 0 6px var(--oasis-ring-glow,rgba(120,152,240,.46)))}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.78}
 .oasis-pr-comet-halo{fill:var(--oasis-comet,#8AB4F8);opacity:0;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}
@@ -156,7 +181,7 @@ export const PERIMETER_RING_CSS = `
 export interface PerimeterRingRenderState {
   pct: number; usedLabel?: string; limitLabel?: string; contextLabel?: string; themeSlug: string; isDark: boolean;
   accentHex?: string; beamStops?: readonly [string, string, string, string];
-  pianoActive?: boolean; spotlight?: boolean; mood?: PerimeterRingMood; phase?: number;
+  pianoActive?: boolean; spotlight?: boolean; mood?: PerimeterRingMood; phase?: number; tokensPerSec?: number;
 }
 
 /** Pure SVG DOM Iridescent Aurora Perimeter Ring (`0 fps` at rest, pure DOM nodes). */
@@ -272,9 +297,10 @@ export class PerimeterRingController {
   update(state: PerimeterRingRenderState): void {
     const pct = Math.max(0, Math.min(100, Number(state.pct) || 0));
     const mood: PerimeterRingMood = state.mood ?? 'idle';
+    const speedTier = computePerimeterSpeedTier(state.tokensPerSec, mood);
     this.baseMood = mood;
     if (mood !== 'idle' && this.typingResetTimer !== null) { clearTimeout(this.typingResetTimer); this.typingResetTimer = null; }
-    const stops = resolvePerimeterStops(state.themeSlug, state.isDark, pct, state.accentHex, mood, state.beamStops);
+    const stops = resolvePerimeterStops(state.themeSlug, state.isDark, pct, state.accentHex, mood, state.beamStops, state.tokensPerSec);
 
     this.stops[0].setAttribute('stop-color', stops.c1); this.stops[1].setAttribute('stop-color', stops.c2);
     this.stops[2].setAttribute('stop-color', stops.c3); this.stops[3].setAttribute('stop-color', stops.c4);
@@ -285,11 +311,12 @@ export class PerimeterRingController {
     this.element.style.setProperty('--oasis-ring-track', stops.track);
     this.element.setAttribute('data-warn', '0');
     this.element.setAttribute('data-mood', mood);
+    this.element.setAttribute('data-speed-tier', String(speedTier));
     this.element.setAttribute('data-piano', state.pianoActive ? '1' : '0');
     this.element.setAttribute('data-pct', String(Math.round(pct)));
     if (state.spotlight !== undefined) this.setSpotlight(state.spotlight);
     if (typeof state.phase === 'number' && Number.isFinite(state.phase)) this.phaseIdx = Math.abs(Math.floor(state.phase)) % GRAD_ANGLES.length;
-    this.applyAngle(mood === 'working' ? (this.phaseIdx + 2) % GRAD_ANGLES.length : this.phaseIdx);
+    this.applyAngle(speedTier > 0 ? (this.phaseIdx + speedTier) % GRAD_ANGLES.length : this.phaseIdx);
     this.progRect.setAttribute('stroke-dashoffset', '0');
     this.glintPos = computeTopEdgeGlintPct(this.geom, this.lastXRatio);
     this.syncComet(this.glintPos);

@@ -135,11 +135,11 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 
 .oasis-shell {
   --oasis-head-inset: 56px;
-  container: studio / inline-size;
+  container: studio / inline-size; contain: layout paint style;
   isolation: isolate; position: relative; display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  height: 100dvh; width: 100%; overflow: hidden;
+  height: 100%; width: 100%; overflow: hidden;
   background: var(--oasis-s0); color: var(--oasis-fg);
   font: 400 13px/1.48 var(--oasis-font); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
 }
@@ -275,7 +275,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-settings-tab, .oasis-settings-picker-bar { display: none; }
 .oasis-main {
   grid-area: 1 / 2 / -1 / 3; overflow-y: auto; overscroll-behavior: contain;
-  outline: none; scroll-padding-top: 66px; container: content / inline-size;
+  outline: none; scroll-padding-top: 66px; container: content / inline-size; contain: layout paint;
 }
 .oasis-page {
   display: flex; flex-direction: column; gap: 20px; margin-inline: auto; max-width: 1120px;
@@ -299,7 +299,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
     background: var(--oasis-s0); overflow-y: visible; border: none; border-bottom: 1px solid var(--oasis-b1);
   }
   .oasis-rail .oasis-brand, .oasis-nav-label, .oasis-nav-mode, .oasis-settings-list, .oasis-header h1 { display: none; }
-  .oasis-header { grid-area: 1 / 1 / 2 / -1; min-height: 50px; padding: 8px 10px; gap: 6px; border-bottom: 1px solid color-mix(in srgb, var(--oasis-b1) 55%, transparent); }
+  .oasis-header { grid-area: 1 / 1 / 2 / -1; min-height: 50px; padding: 8px 10px; gap: 6px; background: var(--oasis-s0); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid color-mix(in srgb, var(--oasis-b1) 55%, transparent); }
   .oasis-header .oasis-brand { display: flex; font-size: 15px; gap: 4px; }
   .oasis-main { --oasis-head-inset: 0px; grid-area: 3 / 1 / 4 / -1; scroll-padding-top: 12px; }
   .oasis-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
