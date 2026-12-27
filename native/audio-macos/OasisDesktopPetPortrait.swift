@@ -489,9 +489,10 @@ final class PetPortraitPlayback {
         if crossfadeT >= 0.995 && speaking && !idleParked {
             idleParked = true
             idlePlayer?.pause()
-            idlePlayer?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            // Avoid synchronous seek hitch during active talk playback; reset gently once talk ends.
         } else if crossfadeT < 0.995 && idleParked && visible && !sleepFading {
             idleParked = false
+            idlePlayer?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             idlePlayer?.play()
         }
 

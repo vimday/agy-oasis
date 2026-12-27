@@ -36,7 +36,11 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
   ], { cwd: src, timeout: 180_000 });
   fs.symlinkSync(path.join(ROOT, 'plugin/assets'), path.join(dir, 'assets'));
   const run = (mode) => execFileSync(bin, [mode], {
-    env: { ...process.env, AGY_OASIS_HOME: ['projection', 'transparent', 'invalid-portrait'].includes(mode) ? path.join(dir, 'projection') : dir },
+    env: {
+      ...process.env,
+      AGY_OASIS_HOME: ['projection', 'transparent', 'invalid-portrait'].includes(mode) ? path.join(dir, 'projection') : dir,
+      ...(mode === 'video' ? { AGY_OASIS_DISABLE_BUNDLED_CLIPS: '1' } : {}),
+    },
     encoding: 'utf8', timeout: 60_000,
   });
   assert.match(run('motion'), /Pet motion probe passed/);
@@ -58,10 +62,17 @@ test('desktop companion joints, contact geometry and AppKit pointer capture', {
       const pair = ['joi-idle.mov', 'joi-talk.mov'];
       for (const name of pair) fs.copyFileSync(path.join(home, 'pet-local/joi-projection.mp4'), path.join(home, 'pet-local', name));
       assert.match(run('invalid-portrait'), /Pet transparent portrait probe passed/);
-      const fixture = process.env.AGY_OASIS_PET_ALPHA_FIXTURE;
-      if (fixture) {
-        for (const name of pair) fs.copyFileSync(path.join(fixture, name), path.join(home, 'pet-local', name));
-        fs.copyFileSync(path.join(fixture, 'hologram.webp'), path.join(home, 'pet-art/joi/hologram.webp'));
+      const fixture = process.env.AGY_OASIS_PET_ALPHA_FIXTURE || path.join(ROOT, 'plugin/assets/pet/joi');
+      if (fs.existsSync(path.join(fixture, 'joi-idle.mov')) && fs.existsSync(path.join(fixture, 'joi-talk.mov'))) {
+        // Remove invalid overrides so bundled Hologram Joi fallback is also exercised directly.
+        for (const name of pair) fs.rmSync(path.join(home, 'pet-local', name), { force: true });
+        fs.rmSync(path.join(home, 'pet-local/joi-projection.mp4'), { force: true });
+        if (fixture !== path.join(ROOT, 'plugin/assets/pet/joi')) {
+          for (const name of pair) fs.copyFileSync(path.join(fixture, name), path.join(home, 'pet-local', name));
+          fs.copyFileSync(path.join(fixture, 'hologram.webp'), path.join(home, 'pet-art/joi/hologram.webp'));
+        } else {
+          fs.rmSync(path.join(home, 'pet-art/joi/hologram.webp'), { force: true });
+        }
         assert.match(run('transparent'), /Pet transparent portrait probe passed/);
       }
     });

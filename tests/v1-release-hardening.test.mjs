@@ -343,6 +343,9 @@ describe('v1.0.0 stable release hardening', () => {
     assert.equal(cdpTypesMod.classifyTarget({
       id: 'hub2', type: 'page', title: 'Oasis', url: 'http://127.0.0.1:42000/oasis', webSocketDebuggerUrl: 'ws://127.0.0.1/4',
     })?.kind, 'hub');
+    assert.equal(cdpTypesMod.classifyTarget({
+      id: 'wb1', type: 'page', title: 'build.mjs — agy-oasis', url: 'vscode-file://vscode-app/Applications/Antigravity.app/Contents/Resources/app/out/vs/code/electron-browser/workbench/workbench.html', webSocketDebuggerUrl: 'ws://127.0.0.1/5',
+    })?.kind, 'swarm');
   });
 
   it('fails closed on empty local-html roots, parses self-closing XLSX cells, and supports nested OasisDb SAVEPOINTs', async (t) => {

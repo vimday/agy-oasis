@@ -766,7 +766,9 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             whaleTailBoost: lastWhaleTailBoost,
             hasTalkSprite: hasTalkSprite,
             hasBlinkSprite: hasBlinkSprite,
-            edgeShyDir: edgeShyDir
+            edgeShyDir: edgeShyDir,
+            walkPhase: physicsState.walkStridePhase,
+            walkAmount: physicsState.gait.amount
         )
         var choreoTargets = choreographer.computeTargets(input: input)
         touch.step(dt: lastFrameDt, input: input, targets: &choreoTargets)

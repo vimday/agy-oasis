@@ -301,6 +301,7 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.stage.murmur': 'Revoada de Estorninhos',
   'oasis.theme.atelier': 'Atelier Mineral',
   'oasis.theme.folio': 'Folio Tinta',
+  'oasis.theme.inkslate': 'Ardósia Tinta',
   'oasis.theme.washi': 'Papel Washi',
   'oasis.theme.travertine': 'Travertino',
   'oasis.theme.bordeaux': 'Bordô',

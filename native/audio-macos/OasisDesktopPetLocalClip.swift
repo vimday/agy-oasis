@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 // The movie stays at the path selected by the user. Forget only this record.
 struct PetLocalClipChoice {
     private let directory: URL
+    private let allowBundled: Bool
     private var record: URL { directory.appendingPathComponent("joi.path") }
     private let files = FileManager.default
 
@@ -14,6 +15,7 @@ struct PetLocalClipChoice {
         let root = ProcessInfo.processInfo.environment["AGY_OASIS_HOME"]?.trimmingCharacters(in: .whitespacesAndNewlines)
         let path = root.flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.gemini/oasis"
         directory = (home ?? URL(fileURLWithPath: path)).appendingPathComponent("pet-local")
+        allowBundled = (home == nil) && ProcessInfo.processInfo.environment["AGY_OASIS_DISABLE_BUNDLED_CLIPS"] != "1"
     }
 
     private func type(_ url: URL) -> FileAttributeType? {
@@ -26,11 +28,39 @@ struct PetLocalClipChoice {
         return url
     }
 
+    private func hasLocalEntry(_ name: String) -> Bool {
+        type(directory.appendingPathComponent(name, isDirectory: false)) != nil
+    }
+
+    private var bundledPortrait: (idle: URL, talk: URL)? {
+        guard allowBundled else { return nil }
+        let binDir = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+        let roots = [
+            binDir.appendingPathComponent("../assets/pet/joi").standardizedFileURL,
+            binDir.appendingPathComponent("../../../plugin/assets/pet/joi").standardizedFileURL,
+        ]
+        for dir in roots {
+            let idle = dir.appendingPathComponent("joi-idle.mov", isDirectory: false)
+            let talk = dir.appendingPathComponent("joi-talk.mov", isDirectory: false)
+            if type(dir) == .typeDirectory, type(idle) == .typeRegular, type(talk) == .typeRegular,
+               Self.accepts(idle), Self.accepts(talk) {
+                return (idle, talk)
+            }
+        }
+        return nil
+    }
+
     var projection: URL? { file("joi-projection.mp4") }
 
     var portrait: (idle: URL, talk: URL)? {
-        guard let idle = file("joi-idle.mov"), let talk = file("joi-talk.mov") else { return nil }
-        return (idle, talk)
+        if let idle = file("joi-idle.mov"), let talk = file("joi-talk.mov") {
+            return (idle, talk)
+        }
+        // Respect explicit local overrides (even partial/invalid) or standalone local projection clips.
+        if hasLocalEntry("joi-idle.mov") || hasLocalEntry("joi-talk.mov") || hasLocalEntry("joi-projection.mp4") {
+            return nil
+        }
+        return bundledPortrait
     }
 
     var portraitSignature: String? {

@@ -74,6 +74,7 @@ export class PianoVisualizerEngine {
     this.lastStaticSig = '';
     if (this.unsub) this.clock.sleep(this.subId);
     for (const game of ['cyberrun', 'melodyhop', 'band', 'duel'] as const) this.physics[game].setAiWorking(false);
+    this.physics.band.setLiveTelemetry(0, 0, true);
     for (const id of EXTRA_STAGE_IDS) this.physics.extras[id].setAiWorking(false);
     this.physics.reset();
   }

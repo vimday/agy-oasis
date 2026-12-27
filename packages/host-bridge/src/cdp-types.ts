@@ -64,6 +64,10 @@ export function classifyTarget(target: DevToolsTarget): { kind: 'hub' | 'swarm';
   if ((title.includes('swarm') || parsed.pathname.includes('/swarm')) && isTrustedOrigin) {
     return { kind: 'swarm', origin: parsed.origin };
   }
+  // Antigravity code-editor / VS Code workbench windows: theme + Ghostty/Neovim typography & ligatures only.
+  if (parsed.protocol === 'vscode-file:' && parsed.pathname.includes('workbench')) {
+    return { kind: 'swarm', origin: parsed.origin };
+  }
   const isHubPath =
     title.includes('antigravity') || parsed.pathname === '/' || parsed.pathname.startsWith('/c/') ||
     parsed.pathname.includes('/conversation') || parsed.pathname === '/customizations' ||

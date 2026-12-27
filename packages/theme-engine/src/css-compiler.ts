@@ -168,6 +168,28 @@ __R__[data-oasis-cards="1"] :is([data-testid="conversation-row-sidebar"],.agy-si
 __R__[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"]){background-color:var(--oasis-s2)!important;border:1px solid var(--oasis-b2)!important;border-radius:var(--oasis-r-lg)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
 `;
 
+const INKSLATE_SYNTAX_DARK = `
+__R__ :is(.hljs-comment,.hljs-doctag,.token.comment,.cm-comment){color:#70849c!important}
+__R__ :is(.hljs-keyword,.hljs-selector-tag,.token.keyword,.cm-keyword){color:#c084fc!important}
+__R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:#6ee7b7!important}
+__R__ :is(.hljs-number,.hljs-literal,.hljs-built_in,.token.number,.token.boolean,.cm-number){color:#ffb454!important}
+__R__ :is(.hljs-title.function_,.hljs-function,.token.function,.cm-def){color:#22d3ee!important}
+__R__ :is(.hljs-type,.hljs-title.class_,.token.class-name,.cm-type){color:#7dd3fc!important}
+__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.property,.token.parameter,.cm-property){color:#ff6b9d!important}
+__R__ :is(.hljs-operator,.hljs-punctuation,.token.operator,.token.punctuation){color:#8796a8!important}
+`;
+
+const INKSLATE_SYNTAX_LIGHT = `
+__R__ :is(.hljs-comment,.hljs-doctag,.token.comment,.cm-comment){color:#64748b!important}
+__R__ :is(.hljs-keyword,.hljs-selector-tag,.token.keyword,.cm-keyword){color:#7c3aed!important}
+__R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:#059669!important}
+__R__ :is(.hljs-number,.hljs-literal,.hljs-built_in,.token.number,.token.boolean,.cm-number){color:#b45309!important}
+__R__ :is(.hljs-title.function_,.hljs-function,.token.function,.cm-def){color:#0e7490!important}
+__R__ :is(.hljs-type,.hljs-title.class_,.token.class-name,.cm-type){color:#0284c7!important}
+__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.property,.token.parameter,.cm-property){color:#be185d!important}
+__R__ :is(.hljs-operator,.hljs-punctuation,.token.operator,.token.punctuation){color:#475569!important}
+`;
+
 export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileThemeOptions = {}): string {
   const safeId = options.themeId ? sanitizeCssValue(options.themeId).replace(/"/g, '') : '';
   const rootSel = safeId ? `html[data-oasis-theme="${safeId}"]` : 'html[data-oasis-theme]';
@@ -202,6 +224,9 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
       fontThicken: options.fontThicken,
     }),
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
+    safeId === 'inkslate'
+      ? (tokens.mode === 'dark' ? INKSLATE_SYNTAX_DARK : INKSLATE_SYNTAX_LIGHT).replaceAll('__R__', R)
+      : '',
     options.compactLayout
       ? `${R}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row){padding-top:4px!important;padding-bottom:4px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"],.agy-user-bubble){padding:7px 12px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"]) :is(p,li){line-height:1.54}`
       : '',

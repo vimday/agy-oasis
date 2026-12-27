@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const dir = fileURLToPath(new URL('../packages/i18n/src/catalogs', import.meta.url));
+const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 const CACHE_PATH = fileURLToPath(new URL('../node_modules/.cache/oasis-pack-v2.json', import.meta.url));
 let diskCache = null;
 let diskCacheDirty = false;
@@ -191,6 +192,99 @@ function buildPackedEnOasisModule(oasisCatalog) {
   ].join('\n');
 }
 
+async function buildPackedLabelModules(locales) {
+  const specs = [
+    { rel: 'packages/studio-ui/src/components/power-labels.ts', fn: 'getPowerDiagLabels' },
+    { rel: 'packages/studio-ui/src/components/general-labels.ts', fn: 'getGeneralUiLabels' },
+    { rel: 'packages/studio-ui/src/components/update-labels.ts', fn: 'getUpdateUiLabels' },
+  ];
+  const out = new Map();
+  for (const spec of specs) {
+    const abs = path.join(ROOT_DIR, spec.rel);
+    if (!fs.existsSync(abs)) continue;
+    const res = await build({
+      entryPoints: [abs], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    const getter = mod[spec.fn];
+    if (typeof getter !== 'function') continue;
+    const enObj = getter('en');
+    const fields = Object.keys(enObj);
+    const locList = ['en', ...locales.filter((l) => l !== 'en')];
+    const rows = [];
+    for (const loc of locList) {
+      const obj = getter(loc);
+      for (const f of fields) {
+        const val = String(obj?.[f] ?? enObj[f] ?? '');
+        rows.push(loc !== 'en' && val === enObj[f] ? '' : val);
+      }
+    }
+    if (rows.some((r) => r.includes(SEP))) continue;
+    const packed = packLosslessString(rows.join(SEP), { maxEntries: 180, maxLen: 24 });
+    const rowsExpr = packed.dict
+      ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f')`
+      : `${JSON.stringify(packed.data)}.split('\\x1f')`;
+    out.set(abs, [
+      "import { __u } from 'oasis:unpack';",
+      `const F = ${JSON.stringify(fields)};`,
+      `const L = ${JSON.stringify(locList)};`,
+      'let cache = null;',
+      'function table() {',
+      '  if (cache) return cache;',
+      `  const r = ${rowsExpr};`,
+      '  const out = {}; const en = {}; const n = F.length;',
+      '  for (let i = 0; i < n; i++) en[F[i]] = r[i];',
+      '  out.en = Object.freeze(en);',
+      '  for (let li = 1; li < L.length; li++) {',
+      '    const o = {}; const base = li * n;',
+      '    for (let i = 0; i < n; i++) o[F[i]] = r[base + i] || en[F[i]];',
+      '    out[L[li]] = Object.freeze(o);',
+      '  }',
+      '  return (cache = out);',
+      '}',
+      `export function ${spec.fn}(locale) {`,
+      "  const t = table(); return t[locale] ?? t[locale.split('-')[0] ?? 'en'] ?? t.en;",
+      '}',
+    ].join('\n'));
+  }
+  const darkPath = path.join(ROOT_DIR, 'packages/sensory-engine/src/piano-palettes-dark.ts');
+  if (fs.existsSync(darkPath)) {
+    const res = await build({
+      entryPoints: [darkPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    const pal = mod.DARK_PIANO_PALETTES;
+    if (pal && typeof pal === 'object') {
+      const slugs = Object.keys(pal);
+      const fields = Object.keys(pal[slugs[0]]);
+      const vals = [];
+      for (const s of slugs) for (const f of fields) vals.push(String(pal[s][f]));
+      if (!vals.some((v) => v.includes(SEP))) {
+        const packed = packLosslessString(vals.join(SEP), { maxEntries: 200, maxLen: 26 });
+        const valsExpr = packed.dict
+          ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f')`
+          : `${JSON.stringify(packed.data)}.split('\\x1f')`;
+        out.set(darkPath, [
+          "import { __u } from 'oasis:unpack';",
+          'export const DARK_PIANO_PALETTES = /* @__PURE__ */ (() => {',
+          `  const S = ${JSON.stringify(slugs)}, F = ${JSON.stringify(fields)}, V = ${valsExpr};`,
+          '  const o = {}; const n = F.length;',
+          '  for (let i = 0; i < S.length; i++) {',
+          '    const p = {}; const b = i * n;',
+          '    for (let j = 0; j < n; j++) p[F[j]] = V[b + j];',
+          '    o[S[i]] = p;',
+          '  }',
+          '  return Object.freeze(o);',
+          '})();',
+        ].join('\n'));
+      }
+    }
+  }
+  return out;
+}
+
 export async function browserCatalogs() {
   const result = await build({
     entryPoints: [path.join(dir, 'index.ts')], bundle: true, write: false,
@@ -199,6 +293,7 @@ export async function browserCatalogs() {
   const url = 'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64');
   const { MESSAGE_CATALOGS: catalogs } = await import(url);
   const modules = new Map();
+  const extraModules = await buildPackedLabelModules(Object.keys(catalogs));
   const enOasisPacked = buildPackedEnOasisModule(catalogs.en.oasis);
   if (enOasisPacked) modules.set(path.join(dir, 'keys.ts'), enOasisPacked);
   const hostEntries = Object.entries(catalogs.en.host);
@@ -291,6 +386,9 @@ export async function browserCatalogs() {
       }));
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
+      });
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-dark)\.ts$/ }, ({ path: file }) => {
+        if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
       });
     },
   };

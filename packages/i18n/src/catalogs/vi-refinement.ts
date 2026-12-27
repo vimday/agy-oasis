@@ -301,6 +301,7 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.murmur': 'Đàn Sáo Hoàng Hôn',
   'oasis.theme.atelier': 'Atelier Khoáng',
   'oasis.theme.folio': 'Folio Mực Giấy',
+  'oasis.theme.inkslate': 'Đá Mực Xanh',
   'oasis.theme.washi': 'Giấy Washi',
   'oasis.theme.travertine': 'Đá Travertine',
   'oasis.theme.bordeaux': 'Nhung Bordeaux',

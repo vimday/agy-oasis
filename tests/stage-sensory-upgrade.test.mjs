@@ -547,7 +547,7 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
       getExtension: (name) => (name === 'WEBGL_lose_context' ? { loseContext: () => { lostContextCalls++; } } : null),
     };
     const canvas = {
-      width: 200, height: 100,
+      width: 200, height: 100, style: { display: '' },
       getContext: (k) => (k === 'webgl' ? fakeGl : null),
       addEventListener() {}, removeEventListener() {},
     };
@@ -565,6 +565,14 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
     reducedMotion = false;
     const keepGoingNormal = beam.step(0.016);
     assert.equal(keepGoingNormal, true, 'Normal motion continues animating while active');
+
+    // Stage -> Studio transition suspends non-destructively (no loseContext GPU flash)
+    beam.suspend();
+    assert.equal(lostContextCalls, 0, 'suspend() must NOT call loseContext() during Stage -> Studio switch');
+    assert.equal(canvas.style.display, 'none', 'suspend() hides beam canvas cleanly');
+    assert.equal(beam.getFade(), 0, 'suspend() zeroes fade cleanly');
+    beam.resume();
+    assert.equal(canvas.style.display, '', 'resume() restores beam canvas visibility without context rebuild');
 
     beam.detach();
     assert.equal(lostContextCalls, 1, 'detach() releases WebGL context via WEBGL_lose_context.loseContext()');

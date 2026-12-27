@@ -206,8 +206,9 @@ extension PetVectorRenderer {
                 drawUprightImage(in: ctx, image: sprite, rect: imgRect, alpha: smoothM)
             } else {
                 drawUprightImage(in: ctx, image: sprite, rect: imgRect, alpha: 1.0)
-                if lp.blinkBlend > 0.04 && activePose == "coat",
-                   let blinkSprite = PetArtCache.image(for: "joi", pose: "blink", allowFallback: false) {
+                let blinkPose = activePose == "coat" ? "blink" : "blink_\(activePose)"
+                if lp.blinkBlend > 0.04,
+                   let blinkSprite = PetArtCache.image(for: "joi", pose: blinkPose, allowFallback: false) {
                     drawUprightImage(in: ctx, image: blinkSprite, rect: imgRect, alpha: CGFloat(lp.blinkBlend))
                 }
             }

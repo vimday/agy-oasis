@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.18.0 (2026-12-27)
+
+## English
+
+### Zero-White-Screen Stage→Studio Transitions, Live DOM-Synced Vibe Band, Out-of-the-Box GitHub Hologram Joi v8.1, Upgraded Joi Outfits & Dual-Polarity `Inkslate` Theme + True Antigravity Ligatures
+- **Zero-White-Screen `Stage → Studio` Transition & Always-Live Vibe Band (`composer-workspace.tsx`, `composer-workspace-views.tsx`, `composer-dom-running.ts`, `composer-stage.tsx`, `composer-stage-input.ts`, `state-helpers.ts`, `webgl-border-beam.ts`, `piano-engine.ts`, `browser-catalogs.mjs`):**
+  - **External Fixed Shadow Host for `composer-workspace`**: Moved `composer-workspace` out of Antigravity's React-managed `card.parentElement` onto an external `position: fixed` body overlay tracked via `getBoundingClientRect()`, eliminating React reconciliation `NotFoundError` white-screen flashes and 28 px layout jumps when switching `Stage → Studio`.
+  - **Non-Destructive WebGL Border Beam Suspend/Resume**: Added `suspend()` / `resume()` to `WebGLBorderBeamEngine` so mode transitions hide and sleep the canvas cleanly at `0 fps` without calling `WEBGL_lose_context.loseContext()` mid-transition, and reset stale multi-worker telemetry inside `piano-engine.ts` when returning to idle.
+  - **Live Antigravity DOM Activity Sync (`composer-dom-running.ts`)**: Added read-only DOM running detection (visible enabled Stop/Cancel button + spinning sidebar indicator + daemon `overview.orbMode`) wired into `onRemountCheck`, keeping Vibe Band musicians actively playing even during long silent thinking/tool turns where hooks haven't fired recently.
+  - **Build-Time Label Packing (`browser-catalogs.mjs`)**: Losslessly packed static Studio/Stage label catalogs at build time, reclaiming `stage-ui.js` bundle headroom (`1267.9 / 1280 KB`) with zero runtime or Node source changes.
+- **Hologram Joi v8.1 Second-Half Smoothness & Out-of-the-Box GitHub Bundle (`OasisDesktopPetHologram.swift`, `OasisDesktopPetPortrait.swift`, `OasisDesktopPetLocalClip.swift`, `plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`, `encode-pet-clip.swift`):**
+  - **Silky Second-Half Motion & Zero IOSurface Starvation**: Added per-frame `CVMetalTextureCacheFlush` inside `PetHologramMetalPass.render()`, removed synchronous `idlePlayer?.seek(.zero)` stalls during active speech, and rebuilt Hologram Joi v8.1 (`640×640` HEVC-with-alpha) with temporally stabilized masks, continuous C² cosine body glide, face-tracked PCHIP syllable-locked mouth articulation, and zero double-exposure crossfades (Part 2 smoothness avg `0.389`, tail avg `0.216`).
+  - **Bundled for Every GitHub User**: Shipped `hologram.webp`, `joi-idle.mov`, and `joi-talk.mov` directly in `plugin/assets/pet/joi/` with automatic bundled fallback in `OasisDesktopPetLocalClip.swift` while preserving full override priority for `~/.gemini/oasis/pet-local/`.
+- **Non-Default Joi Outfits Walk & Interaction Parity (`walk_cyber.webp`, `walk_billboard.webp`, `greet_cyber.webp`, `greet_billboard.webp`, `OasisDesktopPetWalk.swift`, `OasisDesktopPetRigChoreography.swift`, `OasisDesktopPet.swift`, `OasisDesktopPetJoi.swift`, `pet-pose-map.ts`, `pet-stage-gait.ts`, `pet-stage-arms.ts`):**
+  - **Regenerated & Edge-Decontaminated `Cyber` & `Billboard` Walk/Greet Sheets**: Rebuilt `walk_cyber.webp` (`14..<55` 41-frame natural bent-elbow opposing arm swing) and `walk_billboard.webp` (`14..<58` 44-frame centered relaxed-arm walk) plus edge-decontaminated `greet_cyber.webp` and `greet_billboard.webp` via interior-color edge extend (eliminating white/cyan/green matte halos, dropped-frame hitches, and flared-arm/broken-seam artifacts).
+  - **Articulated Full-Body Walking & Interactions for `Rain`, `Noir`, & `Sync`**: Connected `PetSleeveRig` inverse-kinematics (`reachL`/`reachR`) into `PetRigChoreographer` for opposing arm swing during procedural `rain`/`sync` walks and graceful hand/arm gestures across `hoverGreet`, `poke`, `headPat`, `hemSwish`, `celebrate`, and `speech` on all Joi outfits; refined `PetWalkProfile` with below-hem knee-lead, poised hip weight-transfer, fluid hem inertia, and coherent clasped-hand cadence on `noir` (plus matching Studio WebGL gait & arms and CG fallback per-outfit blink).
+- **New Dual-Polarity Ghostty + Neovim Theme `Inkslate` (`幽蓝墨境`) & True Antigravity Ligatures (`config-values.ts`, `presets-meta.ts`, `typography.ts`, `css-compiler.ts`, `cdp-types.ts`, `piano-palettes*.ts`, `App.tsx`, `AtelierTab.tsx`, `AtelierTypographyCard.tsx`, 13 locales):**
+  - **Permanent Antigravity Ligature Fix**: Forced `letter-spacing: 0 !important;` on all code surfaces & descendants (eliminating the Chromium/HarfBuzz `calt`/`liga` shaping bug caused by inherited `0.003em` prose tracking), expanded selectors across `[class*="font-mono"]`, `[data-language]`, `.prism-code`, `.cm-editor`, `.monaco-editor .view-line`, `.xterm`, and CSS mono vars, attached `vscode-file:` `workbench` code editors as read-only `'swarm'` targets for theme + ligatures, and kept typography CSS vars active in Studio even when host color theming is off.
+  - **27th Preset `Inkslate` (`幽蓝墨境`, Adaptive Dual-Polarity)**: Faithfully captures the Ghostty + Neovim Cyberpunk slate palette (`Dark`: `#0B1118 → #191E25` slate with `#00BAC8` cyan accent, AAA `14.44:1`, plus matching Dark/Light Ghostty/Neovim syntax token colors; `Light`: `#E8EDF1` paper slate with `#006A74` deep cyan, AAA `16.12:1`), harmonized Grand Piano palettes, Studio cursive-italic ligature specimen, and adaptive theme visibility in both Light & Dark filters across all 13 locales.
+
+## 简体中文
+
+### `Stage → Studio` 零白屏切换、实时 DOM 同步编程乐队、GitHub 开箱即用全息 Joi v8.1、全造型 Joi 步行与互动升级、Ghostty/Neovim 双极主题「幽蓝墨境 · Inkslate」与真连笔根治
+- **`Stage → Studio` 零白屏根治与编程乐队防卡死（`composer-workspace.tsx`、`composer-workspace-views.tsx`、`composer-dom-running.ts`、`composer-stage.tsx`、`composer-stage-input.ts`、`state-helpers.ts`、`webgl-border-beam.ts`、`piano-engine.ts`、`browser-catalogs.mjs`）：**
+  - **外置固定 Shadow 宿主彻底隔离 `composer-workspace`**：将底部工作条移出 Antigravity React 管理的输入框父节点，改为独立 `position: fixed` 外置悬浮层并通过 `getBoundingClientRect()` 对齐，彻底杜绝从 `Stage` 切回 `Studio` 时的 React 协调白屏与 28 px 跳动。
+  - **WebGL 光束无损休眠与残余乐手清理**：为 `WebGLBorderBeamEngine` 增加 `suspend()` / `resume()`，切态时静默清屏归零而不误触发 `WEBGL_lose_context`，并在停止动画时清理残留并发乐手状态。
+  - **Antigravity 实时运行态只读 DOM 同步（`composer-dom-running.ts`）**：纯只读检测可见停止按钮、侧边栏运行旋转指示与后台 `orbMode`，即使长时间深度思考未触发新 Hook，编程乐队小人依然实时灵动演奏，任务结束即平滑归于静默。
+  - **构建期字典无损压缩（`browser-catalogs.mjs`）**：无损打包静态标签表，为 `stage-ui.js` 释放充足体积余量（`1267.9 / 1280 KB`）。
+- **全息 Joi v8.1 后半段丝滑重构与 GitHub 开源仓库开箱即用（`OasisDesktopPetHologram.swift`、`OasisDesktopPetPortrait.swift`、`OasisDesktopPetLocalClip.swift`、`plugin/assets/pet/joi/{hologram.webp,joi-idle.mov,joi-talk.mov}`、`encode-pet-clip.swift`）：**
+  - **彻底消除后半段卡顿与重影**：在 `PetHologramMetalPass.render()` 每帧执行 `CVMetalTextureCacheFlush` 防止 CoreVideo IOSurface 纹理池耗尽，移除说话期同步回卷阻塞，并重制全息 Joi v8.1（`640×640` 透明 HEVC）：时序稳定抠图、消除双曝光溶图重影、后半段连续 C² 余弦流畅运镜与人脸跟踪音节口型同步（后半段平均帧差 `0.389`、尾段 `0.216`）。
+  - **随 GitHub 仓库默认内置**：将 `hologram.webp`、`joi-idle.mov`、`joi-talk.mov` 直接打入 `plugin/assets/pet/joi/` 并在 `OasisDesktopPetLocalClip.swift` 自动兜底加载（同时保留 `~/.gemini/oasis/pet-local/` 本地自定义最高优先级），新用户克隆安装即可直接体验完整全息投影 Joi。
+- **Joi 全部非默认造型步行与互动质感对齐默认态（`walk_cyber.webp`、`walk_billboard.webp`、`greet_cyber.webp`、`greet_billboard.webp`、`OasisDesktopPetWalk.swift`、`OasisDesktopPetRigChoreography.swift`、`OasisDesktopPet.swift`、`OasisDesktopPetJoi.swift`、`pet-pose-map.ts`、`pet-stage-gait.ts`、`pet-stage-arms.ts`）：**
+  - **重制并去白边净化的 `Cyber` 与 `Billboard` 步行/问候图集**：重录 `walk_cyber.webp`（`14..<55` 41 帧自然屈肘反向摆臂循环）与 `walk_billboard.webp`（`14..<58` 44 帧居中松弛自然步态），并对 `greet_cyber.webp` / `greet_billboard.webp` 执行内部色外扩边缘去污，彻底清除白边/绿边光晕、24 帧跳帧卡顿、僵硬外撇手臂与断层循环接缝。
+  - **`Rain`、`Noir`、`Sync` 全身协调步行与全造型关节袖臂互动**：将 `PetSleeveRig` 逆运动学袖臂管线接入 `PetRigChoreographer`，让 `sync`/`rain` 步行时具备自然反向摆臂，且全部造型在悬停问候、轻点、摸头、拂衣摆、庆祝与说话时均有优雅手部回应；同步升级 `PetWalkProfile` 下摆以下膝部引导、髋部重心转移、飘逸衣摆惯性与 `noir` 交握双手步态（并同步升级 Studio WebGL 与 CG 兜底眨眼）。
+- **新增 Ghostty + Neovim 双极主题「幽蓝墨境 · Inkslate」与 Antigravity 编程连笔根治（`config-values.ts`、`presets-meta.ts`、`typography.ts`、`css-compiler.ts`、`cdp-types.ts`、`piano-palettes*.ts`、`App.tsx`、`AtelierTab.tsx`、`AtelierTypographyCard.tsx` 与全部 13 语言）：**
+  - **彻底修复 Antigravity 编程连笔不生效**：根除因正文继承 `letter-spacing: .003em` 导致 Chromium/HarfBuzz 关闭 `calt`/`liga` 的底层问题，为全部代码容器与子节点强制 `letter-spacing: 0 !important;`，扩展覆盖 `[class*="font-mono"]`、`[data-language]`、`.prism-code`、`.cm-editor`、`.monaco-editor .view-line`、`.xterm` 与等宽变量，将 `vscode-file:` 代码编辑器窗口以只读 `'swarm'` 目标挂载同步主题与连笔，并在未开启宿主配色时仍保留 Studio 字体预览变量。
+  - **第 27 套自适应双极主题「幽蓝墨境 · Inkslate」**：深度还原 Ghostty + Neovim 赛博墨蓝审美（深色 `#0B1118 → #191E25` 墨蓝层级 × `#00BAC8` 霓虹青强调，AAA 对比度 `14.44:1`，内置深浅双极 Ghostty/Neovim 代码语法高亮色；浅色 `#E8EDF1` 雾蓝宣纸 × `#006A74` 深青，AAA `16.12:1`），配套专属深浅钢琴配色、Studio 手写斜体+连笔语法预览标本，并支持自适应主题同时在明/暗筛选页签展示。
+
+---
+
 ## 2.17.0 (2026-12-27)
 
 ## English

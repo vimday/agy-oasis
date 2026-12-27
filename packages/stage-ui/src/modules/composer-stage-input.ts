@@ -27,7 +27,7 @@ export interface MelodyPreviewController {
 
 export interface ComposerStageInputController {
   readonly melody: MelodySequencer;
-  sync: (ctx: StageRuntimeContext, state: StageState, visSuppressed: boolean, audioMuted: boolean) => void;
+  sync: (ctx: StageRuntimeContext, state: StageState, visSuppressed: boolean, audioMuted: boolean, activeOverride?: boolean) => void;
   preview: (trackId?: PianoMelodyTrack) => void;
   stopPreview: () => void;
   isPreviewing: () => boolean;
@@ -233,7 +233,7 @@ export function createComposerStageInputController(opts: {
 
   return {
     melody,
-    sync(ctx, s, visSuppressed, audioMuted) {
+    sync(ctx, s, visSuppressed, audioMuted, activeOverride) {
       lastCtx = ctx;
       const curScene = s.config.scene;
       const curPianoMode = s.config.sensory.pianoMode;
@@ -253,7 +253,7 @@ export function createComposerStageInputController(opts: {
       if (wantKeys) bindInputListeners(ctx.doc);
       else unbindInputListeners();
 
-      const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off' && Boolean(s.activeConversation?.isActive);
+      const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off' && Boolean(activeOverride ?? s.activeConversation?.isActive);
       const view = wantStream ? (ctx.anchors.findConversationView?.() ?? null) : null;
       if (wantStream && view && typeof MutationObserver === 'function') {
         if (!streamMO || streamTarget !== view) {

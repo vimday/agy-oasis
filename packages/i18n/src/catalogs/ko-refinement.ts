@@ -302,6 +302,7 @@ export const KO_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.murmur': '찌르레기 군무',
   'oasis.theme.atelier': '아틀리에 청석',
   'oasis.theme.folio': '폴리오 서재',
+  'oasis.theme.inkslate': '잉크슬레이트',
   'oasis.theme.washi': '교토 와시',
   'oasis.theme.travertine': '트라버틴',
   'oasis.theme.bordeaux': '보르도 벨벳',

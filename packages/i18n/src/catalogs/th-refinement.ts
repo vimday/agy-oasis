@@ -302,6 +302,7 @@ export const TH_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.murmur': 'ฝูงนกกิ้งโครงสนธยา',
   'oasis.theme.atelier': 'อเทลิเยร์หินฟ้า',
   'oasis.theme.folio': 'โฟลิโอหมึกกระดาษ',
+  'oasis.theme.inkslate': 'ศิลาหมึกคราม',
   'oasis.theme.washi': 'กระดาษวาชิ',
   'oasis.theme.travertine': 'หินทราเวอร์ทีน',
   'oasis.theme.bordeaux': 'บอร์โดซ์',

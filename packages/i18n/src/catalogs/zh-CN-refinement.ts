@@ -302,6 +302,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.stage.murmur': '暮光椋鸟群舞',
   'oasis.theme.atelier': '静域青石',
   'oasis.theme.folio': '墨笺书房',
+  'oasis.theme.inkslate': '幽蓝墨境',
   'oasis.theme.washi': '朱印和纸',
   'oasis.theme.travertine': '暖灰洞石',
   'oasis.theme.bordeaux': '勃艮第绒',

@@ -206,9 +206,9 @@ export function resolveTypographyVars(opts: TypographyOptions): Record<string, s
 }
 
 const CODE_SURFACES =
-  ':is(pre,code,kbd,samp,.code-block,.font-mono,.shiki,.hljs,.cm-content,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"])';
+  ':is(pre,code,kbd,samp,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],[data-testid*="code"],[data-testid*="diff"],.shiki,.hljs,.prism-code,.cm-editor,.cm-content,.cm-line,.xterm,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .view-line,.monaco-diff-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"])';
 const CODE_DESCENDANTS =
-  ':is(pre,code,.code-block,.font-mono,.shiki,.hljs,.cm-content,.monaco-editor .view-lines) :not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)';
+  ':is(pre,code,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],.shiki,.hljs,.prism-code,.cm-content,.cm-line,.monaco-editor .view-lines,.monaco-editor .view-line) :not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)';
 const COMMENT_ITALIC_SEL =
   ':is(.hljs-comment,.hljs-doctag,.cm-comment,.mtki,.monaco-editor .mtki,.token.comment,.shiki span[style*="italic"],pre :is(em,i),code :is(em,i))';
 const KEYWORD_ITALIC_SEL = ':is(.hljs-keyword,.cm-keyword,.token.keyword)';
@@ -219,7 +219,12 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     `--oasis-mono:${vars['--oasis-mono']};`,
     `--font-mono:${vars['--oasis-mono']}!important;`,
     `--font-code:${vars['--oasis-mono']}!important;`,
+    `--font-family-mono:${vars['--oasis-mono']}!important;`,
+    `--code-font-family:${vars['--oasis-mono']}!important;`,
+    `--editor-font-family:${vars['--oasis-mono']}!important;`,
+    `--monaco-monospace-font:${vars['--oasis-mono']}!important;`,
     `--vscode-editor-font-family:${vars['--oasis-mono']}!important;`,
+    `--vscode-terminal-font-family:${vars['--oasis-mono']}!important;`,
     `--oasis-font-italic:${vars['--oasis-font-italic']};`,
     `--oasis-code-features:${vars['--oasis-code-features']};`,
     `--oasis-code-ligatures:${vars['--oasis-code-ligatures']};`,
@@ -227,15 +232,16 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(vars['--oasis-code-size'] ? [`--oasis-code-size:${vars['--oasis-code-size']};`] : []),
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
-  const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;font-weight:450;' : '';
+  const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;' : '';
   const rules: string[] = [
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,
-    `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;text-rendering:optimizeLegibility;${thickenDecl}}`,
+    // letter-spacing: 0 !important is required so Chromium/HarfBuzz never disables calt/liga inside inherited prose (p/li).
+    `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;text-rendering:optimizeLegibility;${thickenDecl}}`,
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
   if (opts.italicComments !== false && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
     rules.push(
-      `${rootSel} ${COMMENT_ITALIC_SEL}{font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important}`,
+      `${rootSel} ${COMMENT_ITALIC_SEL}{font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important}`,
     );
     rules.push(
       `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{font-style:italic}`,
@@ -243,7 +249,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   }
   if (opts.italicKeywords && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {
     rules.push(
-      `${rootSel} ${KEYWORD_ITALIC_SEL}{font-family:var(--oasis-font-italic)!important;font-style:italic!important}`,
+      `${rootSel} ${KEYWORD_ITALIC_SEL}{font-family:var(--oasis-font-italic)!important;font-style:italic!important;letter-spacing:0!important}`,
     );
   }
   return rules.join('\n');

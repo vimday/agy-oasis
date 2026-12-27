@@ -8,6 +8,7 @@ import type { ShadowMountHandle } from '../anchor-registry.js';
 import { applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
 import { awaitingSound, resolveStageBandTelemetry } from '../state-helpers.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
+import { resolveComposerLiveActivity } from './composer-dom-running.js';
 import { createComposerStageInputController, type MelodyPreviewController } from './composer-stage-input.js';
 import { STAGE_OVERLAY_CSS, isStageVisualSuppressed, needsAnyStageVisual } from './composer-stage-styles.js';
 import { resolveQuotaTone } from './sidebar-row-state.js';
@@ -22,8 +23,8 @@ export function createComposerStageModule(
   let observedCard: HTMLElement | null = null;
   let positionedHost: HTMLElement | null = null;
   let beamCanvas: HTMLCanvasElement | null = null;
-  let beamCanvasDirty = false;
   let beamAttached = false;
+  let lastDomRunning = false;
   let pianoCanvas: HTMLCanvasElement | null = null;
   let pianoEngine: PianoVisualizerEngine | null = null;
   let unbindPianoPointer: (() => void) | null = null;
@@ -140,13 +141,13 @@ export function createComposerStageModule(
     applyShadowScheme(mountHandle?.host, isDark);
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;
     const pct = s.activeConversation?.context.usagePct ?? 0;
-    const isWorking = Boolean(s.activeConversation?.isActive);
+    const { domRunning, isWorking, orbMode } = resolveComposerLiveActivity(ctx, s, observedCard);
+    lastDomRunning = domRunning;
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
     const pianoInteractive = !visSuppressed && s.config.sensory.pianoMode === 'piano';
     const runnerInteractive = !visSuppressed && (s.config.sensory.pianoMode === 'melodyhop' || s.config.sensory.pianoMode === 'band' || s.config.sensory.pianoMode === 'duel' || s.config.sensory.pianoMode === 'cyberrun' || isExtraStageMode(s.config.sensory.pianoMode));
     const borderless = !visSuppressed && s.config.sensory.pianoMode !== 'off' && s.config.sensory.pianoMode !== 'piano';
-    const orbMode = s.overview?.orbMode ?? s.activeConversation?.orbMode ?? (isWorking ? 'working' : 'idle');
     const effectiveThemeSlug = s.config.theme.applyToHost ? s.config.theme.preset : 'atelier';
     pianoCanvas?.setAttribute('data-interactive', pianoInteractive ? '1' : runnerInteractive ? 'runner' : '0');
     pianoCanvas?.setAttribute('data-borderless', borderless ? '1' : '0');
@@ -156,7 +157,7 @@ export function createComposerStageModule(
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 
-    const bandTel = resolveStageBandTelemetry(s);
+    const bandTel = resolveStageBandTelemetry(s, domRunning || isWorking);
     pianoEngine?.updateConfig({
       mode: visSuppressed ? 'off' : s.config.sensory.pianoMode, themeSlug: effectiveThemeSlug, isDark, accentHex,
       paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark, effectiveThemeSlug) : undefined,
@@ -168,11 +169,9 @@ export function createComposerStageModule(
     const beamThemeStops = tokens ? tokens.beamOrb.stops.map((hx) => [...hexToRgbUnit(hx), 1] as const) : undefined;
     if (wantBeam && shellEl && observedCard) {
       if (!beamEngine) {
-        if (beamCanvasDirty || !beamCanvas) {
-      const fresh = ctx.doc.createElement('canvas'); fresh.className = 'oasis-beam-canvas';
-      if (beamCanvas?.parentElement === shellEl) typeof beamCanvas.replaceWith === 'function' ? beamCanvas.replaceWith(fresh) : shellEl.replaceChild(fresh, beamCanvas);
-      else typeof shellEl.prepend === 'function' ? shellEl.prepend(fresh) : shellEl.appendChild(fresh);
-      beamCanvas = fresh; beamCanvasDirty = false;
+        if (!beamCanvas) {
+          beamCanvas = ctx.doc.createElement('canvas'); beamCanvas.className = 'oasis-beam-canvas';
+          typeof shellEl.prepend === 'function' ? shellEl.prepend(beamCanvas) : shellEl.appendChild(beamCanvas);
         }
         beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam', (fb) => {
           beamAttached = !fb;
@@ -180,14 +179,15 @@ export function createComposerStageModule(
         });
         beamAttached = beamEngine.attach(beamCanvas, observedCard);
         syncBeamCanvasGeometry();
+      } else {
+        beamEngine.resume();
       }
       beamEngine.update({
         active: isWorking, paletteKey: s.config.theme.borderBeamPalette, quotaTone: resolveQuotaTone(s.quota ?? s.telemetry?.quota),
         speedScale: s.config.theme.borderBeamSpeed, isDark, accentRgb: hexToRgbUnit(orbCoreHex), themeStops: beamThemeStops,
       });
     } else if (beamEngine) {
-      beamEngine.detach(); beamEngine = null; beamAttached = false; beamCanvasDirty = true;
-      beamCanvas?.remove?.(); beamCanvas = null;
+      beamEngine.suspend();
     }
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
@@ -218,7 +218,7 @@ export function createComposerStageModule(
       desktopPetPoses: s.desktopPetPoses ?? null, desktopPetStyle: s.config.desktopPet.style, subagents: [],
     });
 
-    inputCtrl.sync(ctx, s, visSuppressed, audioMuted);
+    inputCtrl.sync(ctx, s, visSuppressed, audioMuted, isWorking);
   };
 
   const mountDom = (ctx: StageRuntimeContext) => {
@@ -231,7 +231,6 @@ export function createComposerStageModule(
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => { const n = ctx.doc.createElement(tag); n.className = cls; return n; };
     shellEl = el('div', 'oasis-stage-shell');
     beamCanvas = null;
-    beamCanvasDirty = false;
     const pianoWrap = el('div', 'oasis-piano-wrap');
     pianoCanvas = el('canvas', 'oasis-piano-canvas');
     pianoCanvas.style.height = `${PIANO_CANVAS_HEIGHT}px`;
@@ -325,7 +324,8 @@ export function createComposerStageModule(
       lastCtx = ctx;
       const card = ctx.anchors.findComposerCard();
       if (card && card === observedCard && mountHandle?.host.isConnected) {
-        if (meta?.obstructionChanged) syncYieldState(card, ctx);
+        alignOverlayToCard(card, ctx, Boolean(meta?.obstructionChanged));
+        if (resolveComposerLiveActivity(ctx, ctx.getState(), card).domRunning !== lastDomRunning) syncEngines(ctx);
         return;
       }
       syncCardMount(card, ctx, false, Boolean(meta?.obstructionChanged));

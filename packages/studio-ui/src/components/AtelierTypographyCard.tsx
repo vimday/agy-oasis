@@ -197,13 +197,23 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
         fontFamily: previewVars['--oasis-mono'],
         fontFeatureSettings: previewVars['--oasis-code-features'],
         fontVariantLigatures: previewVars['--oasis-code-ligatures'],
-        ...(fontThicken ? { fontWeight: 450, WebkitFontSmoothing: 'subpixel-antialiased' } : {}),
+        letterSpacing: '0px',
+        ...(fontThicken ? { WebkitFontSmoothing: 'subpixel-antialiased' } : {}),
       }}>
         <span class="oasis-typo-cm" style={italicComments ? { fontFamily: previewVars['--oasis-font-italic'], fontStyle: 'italic' } : undefined}>
-          {'// Ghostty calt/liga + Neovim cursive italics — 静域青石 Atelier\n'}
+          {'// Ghostty calt/liga + Neovim cursive italics — >= === => !== -> &&\n'}
         </span>
         <span class="oasis-typo-kw" style={italicKeywords ? { fontFamily: previewVars['--oasis-font-italic'], fontStyle: 'italic' } : undefined}>const </span>
-        {'oasis = (tps >= 120 && mode !== \'zen\') => flow === 0x00 || \'✦\';'}
+        <span class="oasis-typo-fn">oasis</span>
+        {' = (major >= '}
+        <span class="oasis-typo-num">22</span>
+        {' && mode !== '}
+        <span class="oasis-typo-str">{"'zen'"}</span>
+        {') => flow === '}
+        <span class="oasis-typo-num">0x00</span>
+        {' -> '}
+        <span class="oasis-typo-str">{"'✦'"}</span>
+        {';'}
       </pre>
     </section>
   );

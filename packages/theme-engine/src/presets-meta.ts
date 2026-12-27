@@ -1,7 +1,7 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'atelier', 'folio', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+  'atelier', 'folio', 'inkslate', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
@@ -43,6 +43,13 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     'light', 'folio-bronze',
     { surfaceHue: 86, surfaceChroma: 0.0105, baseL: 0.962, stepDeltaL: 0.022, accentHue: 68, accentChroma: 0.088, warmth: 0.14, contrast: 1.03 },
     { surfaceHue: 70, surfaceChroma: 0.0070, baseL: 0.200, stepDeltaL: 0.028, accentHue: 68, accentChroma: 0.084, warmth: 0.10, contrast: 1.03 },
+  ),
+  makePreset(
+    'inkslate', 'Inkslate', '幽蓝墨境',
+    'Adaptive Ghostty & Neovim blue-graphite slate with glacier cyan accents, harmonized syntax tokens, and crisp glacial daylight polarity.',
+    'light', 'inkslate-cyan',
+    { surfaceHue: 238, surfaceChroma: 0.0065, baseL: 0.968, stepDeltaL: 0.021, accentHue: 206, accentChroma: 0.125, warmth: -0.06, contrast: 1.04 },
+    { surfaceHue: 254, surfaceChroma: 0.0170, baseL: 0.204, stepDeltaL: 0.030, accentHue: 204, accentChroma: 0.138, warmth: -0.04, contrast: 1.04 },
   ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',
     { surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026, accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0 }),

@@ -64,18 +64,19 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     [previewId, theme.preset, theme.radiusScale, theme.circadianWarmth, tokens, isDark, comparison],
   );
   const allPresets = useMemo(() => getPresetMeta(), []);
-  const lightCount = useMemo(() => allPresets.filter((p) => p.mode === 'light').length, [allPresets]);
+  const lightCount = useMemo(() => allPresets.filter((p) => p.mode === 'light' || p.adaptive).length, [allPresets]);
+  const darkCount = useMemo(() => allPresets.filter((p) => p.mode === 'dark' || p.adaptive).length, [allPresets]);
   const filters = [
     ['all', 'oasis.theme.filterAll', allPresets.length],
     ['light', 'oasis.theme.filterLight', lightCount],
-    ['dark', 'oasis.theme.filterDark', allPresets.length - lightCount],
+    ['dark', 'oasis.theme.filterDark', darkCount],
   ] as const;
   const selectFilter = (next: typeof filter) => {
     setHoveredPreset(null);
     setFilter(next);
   };
   const visiblePresets = useMemo(
-    () => (filter === 'all' ? allPresets : allPresets.filter((p) => p.mode === filter)),
+    () => (filter === 'all' ? allPresets : allPresets.filter((p) => p.mode === filter || p.adaptive)),
     [allPresets, filter],
   );
   useLayoutEffect(() => {

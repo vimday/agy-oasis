@@ -234,7 +234,7 @@ export function OasisEmbeddedApp({
           data-native={String(!resolvedTheme.applyToHost)}
           data-oasis-theme={resolvedTheme.applyToHost ? resolvedTheme.preset : undefined}
           data-oasis-scheme={effectiveDark ? 'dark' : 'light'}
-          style={resolvedTheme.applyToHost ? resolvedTheme.vars : undefined} lang={effectiveLang}>
+          style={Object.keys(resolvedTheme.vars).length ? resolvedTheme.vars : undefined} lang={effectiveLang}>
           <StudioNavigation mode={stageWrites.snapshot.scene} page={page} navigate={navigate} t={t}
             version={snapshot.health.version} updateAvailable={snapshot.health.updateAvailable}
             attention={page === 'live' || paused || !connected ? 0 : snapshot.sessions.filter(requiresAttention).length} />

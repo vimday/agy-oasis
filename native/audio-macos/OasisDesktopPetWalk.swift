@@ -12,8 +12,8 @@ extension PetWalkClip {
         case ("whale", 72): return clipKey.hasPrefix("walk_chibi/") ? 21..<46 : 19..<59
         case ("rocky", 72): return 18..<54
         case ("joi", 72):
-            if clipKey.hasPrefix("walk_cyber/") { return 31..<56 }
-            if clipKey.hasPrefix("walk_billboard/") { return 24..<58 }
+            if clipKey.hasPrefix("walk_cyber/") { return 14..<55 }
+            if clipKey.hasPrefix("walk_billboard/") { return 14..<58 }
             return 14..<54
         case ("joi", 117): return 46..<79
         default: return 0..<frameCount
@@ -450,21 +450,36 @@ enum PetWalkProfile: String {
             let r = smooth(split - 44, split + 44, x)
             let side = right ?? (x > split)
             let weight = r + ((side ? 1 : 0) - r) * smooth(splitStart, splitStart + 44, y)
-            let lift = load * (self == .joiRain ? 13.0 : self == .joiNoir ? 10.5 : 9.5)
+            let lift = load * (self == .joiRain ? 17.5 : self == .joiNoir ? 14.5 : 13.8)
             w.feetX = .init((1 - weight) * travel, 0, weight * travel, 0)
             w.feetY = .init(0, -(1 - weight) * lift, 0, -weight * lift)
-            // Subtle unified runway posture cadence (zero horizontal/vertical shear through dress or arms!)
+            // Subtle knee-lead depth cue confined below the hem (zero dress/fabric taffy!)
+            let kneeY: Float = self == .joiRain ? 462 : self == .joiNoir ? 524 : 548
+            let kneeBand = smooth(hemCut - 10, kneeY, y) * (1 - smooth(kneeY, 594, y))
+            let kneeLift: Float = (self == .joiRain ? -4.2 : -2.4) * kneeBand
+            let rKnee = smooth(split - 38, split + 38, x)
+            w.detailY.x = kneeLift * (1 - rKnee)
+            w.detailY.y = kneeLift * rKnee
+            // Poised runway hip weight-transfer, subtle vertical cadence & fluid hem inertia
             let headX: Float = self == .joiRain ? 350 : self == .joiSync ? 332 : 319
-            w.bodyX.x = 2.6 * (1 - travel)
-            w.bodyY = .init(0, -2.8 * (1 - load), 0, 0)
-            let hemTop: Float = self == .joiRain ? 320 : 388
-            let hem = smooth(hemTop, hemTop + 64, y) * (1 - smooth(hemCut - 16, hemCut + 18, y))
-            w.detailX.z -= (self == .joiSync ? 2.2 : 1.6) * hem
-            w.turn(headX, hemTop + 24, sway: -(self == .joiSync ? 0.012 : 0.009) * hem)
+            w.bodyX.x = 4.2 * (1 - travel)
+            w.bodyY = .init(0, -4.0 * (1 - load), 0, 0)
+            let hemTop: Float = self == .joiRain ? 310 : 374
+            let hem = smooth(hemTop, hemTop + 68, y) * (1 - smooth(hemCut - 14, hemCut + 20, y))
+            w.detailX.z -= (self == .joiSync ? 3.8 : 2.8) * hem
+            w.turn(headX, hemTop + 20, sway: -(self == .joiSync ? 0.020 : 0.015) * hem,
+                   trail: -(self == .joiSync ? 0.014 : 0.010) * hem)
+            if self == .joiNoir {
+                // Keep clasped waist hands coherent with subtle opposing counter-poise while stepping
+                let clasp = smooth(256, 286, x) * (1 - smooth(354, 384, x))
+                    * smooth(218, 248, y) * (1 - smooth(286, 314, y))
+                w.turn(319, 236, swing: 0.024 * clasp, trail: -0.016 * clasp)
+                w.bodyY.z -= 2.4 * clasp
+            }
             let upper = 1 - smooth(150, 290, y)
-            w.bodyX.x -= 1.4 * upper
-            w.detailX.w += 1.6 * upper
-            w.turn(headX, 140, sway: -0.008 * upper, trail: 0.007 * upper)
+            w.bodyX.x -= 2.2 * upper
+            w.detailX.w += 2.4 * upper
+            w.turn(headX, 140, sway: -0.012 * upper, trail: 0.010 * upper)
             return w
         }
         let small = self == .chibi

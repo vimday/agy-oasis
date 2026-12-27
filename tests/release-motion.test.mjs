@@ -343,4 +343,44 @@ test('Vibe Band dynamically scales 4->10 musicians for concurrent windows and sc
     speedHistory: [140],
   });
   assert.deepEqual(idleTel, { activeWorkers: 0, tokensPerSec: 0 });
+
+  // Live DOM running fallback bridges >5 min silent turns so Vibe Band never freezes on OASIS
+  const domFallbackTel = resolveStageBandTelemetry({
+    telemetry: { activeSubagentCount: 0, conversations: [] },
+    activeConversation: { conversationId: 'c1', isActive: false, avgDecodeTps: 42 },
+    speedHistory: [],
+  }, true);
+  assert.deepEqual(domFallbackTel, { activeWorkers: 1, tokensPerSec: 42 });
+
+  const { detectComposerDomRunning } = await loadWorkspaceModule('stage-ui', 'modules/composer-dom-running');
+  const prevHtmlEl = globalThis.HTMLElement;
+  class FakeEl {
+    constructor(attrs = {}, rect = { left: 680, top: 700, width: 28, height: 28 }, style = {}) {
+      this._attrs = attrs;
+      this._rect = rect;
+      this._style = style;
+      this._children = [];
+    }
+    hasAttribute(k) { return k in this._attrs; }
+    getAttribute(k) { return this._attrs[k] ?? null; }
+    closest() { return null; }
+    getBoundingClientRect() { return this._rect; }
+    querySelectorAll() { return this._children; }
+  }
+  globalThis.HTMLElement = FakeEl;
+  try {
+    const redStop = new FakeEl({}, { left: 720, top: 700, width: 24, height: 24 }, { backgroundColor: 'rgb(228, 72, 72)' });
+    const micBtn = new FakeEl({ 'aria-label': 'Voice input' }, { left: 690, top: 700, width: 24, height: 24 }, { backgroundColor: 'transparent' });
+    const toolbar = new FakeEl({}, { left: 100, top: 696, width: 660, height: 36 });
+    toolbar._children = [micBtn, redStop];
+    const fakeWin = { getComputedStyle: (el) => el._style ?? {} };
+    assert.equal(detectComposerDomRunning({}, toolbar, toolbar, null, 'c1', fakeWin), true, 'Red Stop square in bottom-right toolbar wakes Vibe Band');
+    toolbar._children = [micBtn];
+    assert.equal(detectComposerDomRunning({}, toolbar, toolbar, null, 'c1', fakeWin), false, 'Idle composer without Stop button keeps Band sleeping');
+    const ariaStop = new FakeEl({ 'aria-label': 'Stop generation' }, { left: 720, top: 700, width: 24, height: 24 }, {});
+    toolbar._children = [ariaStop];
+    assert.equal(detectComposerDomRunning({}, toolbar, toolbar, null, 'c1', fakeWin), true, 'ARIA Stop button wakes Vibe Band');
+  } finally {
+    globalThis.HTMLElement = prevHtmlEl;
+  }
 });

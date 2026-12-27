@@ -114,7 +114,7 @@ describe('Desktop Robot & Pet Companions (pup, rocky, joi)', () => {
       const defPose = id === 'joi' ? 'coat' : 'idle';
       assert.match(bundledUrls[id] ?? '', new RegExp(`^/pet-art/${id}/${defPose}\\.webp\\?v=[0-9a-f]{12}$`), `${id} versioned pose URL`);
     }
-    for (const [id, count] of Object.entries({ pup: 14, golden: 14, whale: 15, rocky: 10, joi: 19, tars: 10 })) {
+    for (const [id, count] of Object.entries({ pup: 14, golden: 14, whale: 15, rocky: 10, joi: 20, tars: 10 })) {
       const poses = bundledPoses[id];
       const portraits = Object.keys(poses).filter(k => k !== 'walk' && k !== 'wake' && k !== 'greet' && !k.startsWith('walk_') && !k.startsWith('greet_'));
       assert.equal(portraits.length, count, id + ' portraits');

@@ -121,9 +121,27 @@ export class WebGLBorderBeamEngine {
     this.fade = 0;
   }
 
+  /** Non-destructively pauses rendering and hides the beam canvas without forcing WEBGL_lose_context mid-transition. */
+  suspend(): void {
+    this.config = { ...this.config, active: false };
+    this.fade = 0;
+    if (this.unsub) this.clock.sleep(this.subId);
+    this.clearCanvas();
+    if (this.canvas?.style) this.canvas.style.display = 'none';
+  }
+
+  /** Restores visibility of a suspended beam canvas before normal update()/wake(). */
+  resume(): void {
+    if (this.canvas?.style && this.canvas.style.display === 'none') {
+      this.canvas.style.display = '';
+      this.uniformsDirty = true;
+    }
+  }
+
   update(patch: Partial<BorderBeamConfig>): void {
     this.config = { ...this.config, ...patch };
     this.uniformsDirty = true;
+    if (this.config.active) this.resume();
     if (!this.glFailed && (this.config.active || this.fade > 0.001) && this.config.width >= 20 && this.config.height >= 20) {
       this.clock.wake(this.subId);
     }

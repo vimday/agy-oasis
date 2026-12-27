@@ -23,6 +23,7 @@ export type LocalePreference = 'auto' | LocaleCode;
 export const THEME_PRESET_IDS = [
   'atelier',
   'folio',
+  'inkslate',
   'mist',
   'alabaster',
   'latte',

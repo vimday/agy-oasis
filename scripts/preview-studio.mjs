@@ -49,6 +49,7 @@ for (const id of ['pup', 'golden', 'whale', 'rocky', 'joi', 'tars']) {
     for (const file of (await readdir(dir)).sort()) {
       const m = /^([a-z][a-z0-9_]*)\.(webp|png)$/.exec(file);
       if (!m || m[1] === 'atlas' || m[1] === 'rig' || m[1].startsWith('rig_') || m[1] === 'body_main' || m[1] === 'tail_back') continue;
+      if (m[1] === 'hologram' && !fullMotion) continue;
       const extraWalk = m[1] === 'walk' && (id === 'golden' || id === 'whale');
       if (extraWalk || m[1] === 'greet' || m[1].startsWith('greet_') || m[1].startsWith('walk_')) {
         if (!fullMotion || m[2] !== 'webp' || ((m[1] === 'greet_chibi' || m[1] === 'walk_chibi') && id !== 'whale')) continue;

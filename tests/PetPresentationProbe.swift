@@ -170,7 +170,7 @@ enum PetPresentationProbe {
         for (id, pose, frames, loop) in [
             ("pup", "", 72, 14..<38), ("golden", "", 72, 22..<44), ("whale", "", 72, 19..<59),
             ("whale", "chibi", 72, 21..<46), ("rocky", "", 72, 18..<54),
-            ("joi", "coat", 72, 14..<54), ("joi", "cyber", 72, 31..<56), ("joi", "billboard", 72, 24..<58),
+            ("joi", "coat", 72, 14..<54), ("joi", "cyber", 72, 14..<55), ("joi", "billboard", 72, 14..<58),
         ] {
             let clip = PetWalkClip.load(id, pose: pose)!
             let frame = clip.slice(progress: 0, flip: false)

@@ -330,6 +330,9 @@ final class PetHologramMetalPass {
         viewBounds: CGRect,
         spriteRect: CGRect
     ) -> Bool {
+        // Reclaim completed CoreVideo IOSurface texture wrappers every frame so
+        // AVPlayerItemVideoOutput's buffer pool never stalls in the second half of playback.
+        flushCache()
         guard viewBounds.width >= 4, viewBounds.height >= 4,
               let idleBound = makeTexture(from: frame.idleBuffer) else { return false }
         let talkBound = frame.talkBuffer.flatMap { makeTexture(from: $0) }

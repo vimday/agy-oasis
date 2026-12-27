@@ -26,6 +26,18 @@ export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Objec
     hammerShank: 'rgba(182,158,124,0.76)', hammerRim: 'rgba(15,13,11,0.78)', hammerFelt: '#F2EDE4', hammerCore: '#C89B6A',
     noteInk: '214,176,128',
   },
+  inkslate: {
+    chassis: 'rgba(11,15,22,0.94)', cheekTop: 'rgba(22,30,42,0.97)', cheekBot: 'rgba(8,12,18,0.98)',
+    rail: 'rgba(34,211,238,0.22)', pinDot: 'rgba(192,132,252,0.78)',
+    felt: 'rgba(34,211,238,0.34)', stringLine: '125,211,252',
+    restTop: '#D4DCE6', restMid: '#E0E8F2', restBot: '#EAF1FA', restLip: '#8C9BB0',
+    pressTop: '#7EC4D6', pressMid: '#94D4E4', pressBot: '#AEE2EE', pressLip: '#5B9BAE',
+    sideShadow: '4,8,14',
+    blackRestTop: '#141D2A', blackRestMid: '#1D2838', blackRestBot: '#0D131C', blackCrown: '#2B3A50',
+    blackPressTop: '#155E75', blackPressMid: '#0E7490', blackPressBot: '#0D3B4C', blackPressCrown: '#22D3EE',
+    hammerShank: 'rgba(148,168,194,0.74)', hammerRim: 'rgba(11,15,22,0.82)', hammerFelt: '#E8F2FA', hammerCore: '#22D3EE',
+    noteInk: '34,211,238',
+  },
   moss: {
     chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',
     rail: 'rgba(255,255,255,0.08)', pinDot: 'rgba(198,188,136,0.70)',

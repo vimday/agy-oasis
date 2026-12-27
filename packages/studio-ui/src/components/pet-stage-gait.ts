@@ -15,10 +15,10 @@ export function animateGait(id: VectorCompanionId, m: StageMotion, j: Joints, ro
   const liftL = footLift(m.step) * m.pace, liftR = footLift(m.step + Math.PI) * m.pace;
   if (joiMesh) {
     const cx = variant === 'rain' ? 346 : variant === 'noir' ? 320 : 340;
-    const liftAmp = variant === 'rain' ? 12 : variant === 'noir' ? 9.5 : 8.5;
+    const liftAmp = variant === 'rain' ? 14.5 : variant === 'noir' ? 12.0 : 11.2;
     for (const side of [0, 1]) {
       const lift = side ? liftR : liftL, contact = side ? m.contactR : m.contactL, bend = side ? -lift : lift;
-      rotate(8 + side, cx + (side ? 14 : -14), 584, -0.45 * bend, 1.4 * bend, contact - liftAmp * lift);
+      rotate(8 + side, cx + (side ? 14 : -14), 584, -0.55 * bend, 1.65 * bend, contact - liftAmp * lift);
     }
     return;
   }

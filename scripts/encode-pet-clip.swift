@@ -66,7 +66,7 @@ private func requireRegularFile(_ url: URL, label: String) throws {
     }
 }
 
-private func encode(_ rgba: URL, width: Int, height: Int, to output: URL, voiceURL: URL?) async throws {
+private func encode(_ rgba: URL, width: Int, height: Int, bitRate: Int?, to output: URL, voiceURL: URL?) async throws {
     try requireRegularFile(rgba, label: "Input RGBA file")
     if let voiceURL { try requireRegularFile(voiceURL, label: "Voice audio file") }
     let frameBytes = width * height * 4
@@ -83,7 +83,7 @@ private func encode(_ rgba: URL, width: Int, height: Int, to output: URL, voiceU
     let settings: [String: Any] = [
         AVVideoCodecKey: AVVideoCodecType.hevcWithAlpha, AVVideoWidthKey: width, AVVideoHeightKey: height,
         AVVideoCompressionPropertiesKey: [
-            AVVideoAverageBitRateKey: width > 720 ? 6_500_000 : 5_500_000, AVVideoExpectedSourceFrameRateKey: fps,
+            AVVideoAverageBitRateKey: bitRate ?? (width > 720 ? 6_500_000 : 5_500_000), AVVideoExpectedSourceFrameRateKey: fps,
             AVVideoMaxKeyFrameIntervalKey: fps, AVVideoAllowFrameReorderingKey: false,
             kVTCompressionPropertyKey_TargetQualityForAlpha as String: 1.0,
             kVTCompressionPropertyKey_AlphaChannelMode as String: kVTAlphaChannelMode_StraightAlpha
@@ -161,6 +161,7 @@ private func encode(_ rgba: URL, width: Int, height: Int, to output: URL, voiceU
 
 do {
     var width = 640, height = 640
+    var bitRate: Int? = nil
     var pos: [String] = []
     var i = 1
     let argv = CommandLine.arguments
@@ -175,10 +176,16 @@ do {
             }
             width = parts[0]; height = parts[1]; i += 2; continue
         }
+        if argv[i] == "--bitrate" {
+            guard i + 1 < argv.count, let br = Int(argv[i + 1]), (600_000...16_000_000).contains(br) else {
+                throw Failure("--bitrate requires bps in 600000..16000000.")
+            }
+            bitRate = br; i += 2; continue
+        }
         pos.append(argv[i]); i += 1
     }
     guard (2...3).contains(pos.count), pos[1].lowercased().hasSuffix(".mov") else {
-        throw Failure("Usage: swift scripts/encode-pet-clip.swift [--size WxH] frames.rgba output.mov [voice.m4a]")
+        throw Failure("Usage: swift scripts/encode-pet-clip.swift [--size WxH] [--bitrate BPS] frames.rgba output.mov [voice.m4a]")
     }
     let destination = URL(fileURLWithPath: pos[1])
     guard (try? FileManager.default.attributesOfItem(atPath: destination.path)) == nil else {
@@ -186,7 +193,7 @@ do {
     }
     let temp = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).mov")
     defer { try? FileManager.default.removeItem(at: temp) }
-    try await encode(URL(fileURLWithPath: pos[0]), width: width, height: height, to: temp,
+    try await encode(URL(fileURLWithPath: pos[0]), width: width, height: height, bitRate: bitRate, to: temp,
                      voiceURL: pos.count == 3 ? URL(fileURLWithPath: pos[2]) : nil)
     try FileManager.default.moveItem(at: temp, to: destination)
     print("Verified \(destination.lastPathComponent) · \(width)×\(height) HEVC with alpha\(pos.count == 3 ? " + AAC" : "")")

@@ -74,6 +74,8 @@ struct PetChoreographyInput {
     let hasTalkSprite: Bool
     let hasBlinkSprite: Bool
     let edgeShyDir: Float
+    var walkPhase: Float = 0
+    var walkAmount: Float = 0
 }
 
 final class PetRigChoreographer {
@@ -307,6 +309,24 @@ final class PetRigChoreographer {
             out.bones[6].dy -= 0.012 * envelope
             out.bones[2].dy += 0.006 * envelope
             out.bones[7].dx += 0.012 * sweep
+            // Articulated sleeve kinematics across all Joi outfits (zero Gaussian torso distortion!)
+            let waveGuide = 0.34 * sweep
+            switch input.poseKey {
+            case "noir":
+                // Clasped hands move gently together in a poised greeting bow
+                out.bones[6] = out.bones[5]
+            case "rain":
+                out.reachL += SIMD2(0.42 * envelope, waveGuide * 0.85)
+                out.reachR += SIMD2(0.36 * envelope, -waveGuide * 0.65)
+            case "billboard":
+                out.reachL += SIMD2(0.32 * envelope, waveGuide * 0.65)
+                out.reachR += SIMD2(0.46 * envelope, -waveGuide * 0.70)
+            case "sync", "cyber":
+                out.reachL += SIMD2(0.34 * envelope, waveGuide * 0.72)
+                out.reachR += SIMD2(0.52 * envelope, -waveGuide * 0.80)
+            default:
+                out.reachR += SIMD2(0.50 * envelope, -waveGuide * 0.75)
+            }
         default:
             break
         }
@@ -384,6 +404,18 @@ final class PetRigChoreographer {
             out.bones[4].angle += sin(t * slowFreq - 1.1) * 0.036 * env * tempMul
             out.bones[7].dx += sin(t * 0.95) * 0.0052 * env * tempMul         // Cinema coat-hem breeze
             out.bones[7].angle += sin(t * 0.95 - 0.5) * 0.024 * env * tempMul
+            // Synchronized articulated opposing arm swing for procedural Joi walks (sync & rain)
+            if input.walkAmount > 0.01 && !input.isDragging {
+                let wAmt = min(1.0, input.walkAmount) * tempMul
+                let sw = cos(input.walkPhase - 0.25) * wAmt
+                if input.poseKey == "sync" {
+                    out.reachL += SIMD2(0.24 * wAmt + 0.28 * sw, 0.26 * sw)
+                    out.reachR += SIMD2(0.24 * wAmt - 0.28 * sw, -0.26 * sw)
+                } else if input.poseKey == "rain" {
+                    out.reachL += SIMD2(0.18 * wAmt + 0.22 * sw, 0.20 * sw)
+                    out.reachR += SIMD2(0.26 * wAmt - 0.30 * sw, -0.26 * sw)
+                }
+            }
         } else if isRocky {
             // Rigid carapace micro-poise + gentle inquiring outer claw + grounded left counter-poise
             out.bones[1].angle += sin(t * 1.05) * 0.022 * env * tempMul + input.gazeX * 0.032 * tempMul
@@ -600,6 +632,12 @@ final class PetRigChoreographer {
                 out.bones[3].angle += sa * 0.085 * tempMul
             } else if isRocky {
                 out.bones[6].angle += (0.06 + cad * 0.075) * sa * tempMul
+            } else if isJoi && input.walkAmount < 0.02 && input.poseKey != "noir" {
+                let gesture = 0.22 * sa * tempMul
+                out.reachR += SIMD2(gesture, cad * 0.14 * sa * tempMul)
+                if input.poseKey == "rain" || input.poseKey == "sync" || input.poseKey == "cyber" {
+                    out.reachL += SIMD2(gesture * 0.72, -cad * 0.12 * sa * tempMul)
+                }
             }
         }
 
@@ -686,6 +724,14 @@ final class PetRigChoreographer {
                 } else if isJoi {
                     out.bones[5].dy -= 0.012 * crisp * eTemp
                     out.bones[7].dx -= 0.010 * s * nod * eTemp
+                    if input.poseKey == "noir" {
+                        out.bones[6].dy -= 0.012 * crisp * eTemp
+                    } else {
+                        out.reachR += SIMD2(0.26 * crisp * eTemp, 0.16 * s * nod * eTemp)
+                        if input.poseKey == "rain" || input.poseKey == "sync" || input.poseKey == "cyber" {
+                            out.reachL += SIMD2(0.22 * crisp * eTemp, -0.14 * s * nod * eTemp)
+                        }
+                    }
                 }
 
             case .bellyTickle:
@@ -718,6 +764,10 @@ final class PetRigChoreographer {
                     out.bones[3].angle += 0.165 * antPeak * eTemp
                 } else if isRocky {
                     out.bones[6].angle += 0.165 * antPeak * eTemp
+                } else if isJoi {
+                    // Warm articulated greeting response on outfits without a recorded greet clip (rain/noir/sync)
+                    Self.greet(input, progress: prog, beats: 2.2, envelope: crisp * eTemp * 0.92, to: &out)
+                    out.bones[7].dx += 0.012 * s * crisp * eTemp
                 }
 
             case .noseBoop:
@@ -777,6 +827,12 @@ final class PetRigChoreographer {
                 out.bones[7].angle -= (0.058 * s + 0.032 * breeze) * crisp * eTemp
                 out.bones[3].angle += 0.058 * s * crisp * eTemp
                 out.bones[4].angle += 0.058 * s * crisp * eTemp
+                if isJoi && input.poseKey != "noir" {
+                    out.reachR += SIMD2(0.28 * crisp * eTemp, 0.22 * s * breeze * eTemp)
+                    if input.poseKey == "sync" || input.poseKey == "cyber" || input.poseKey == "rain" {
+                        out.reachL += SIMD2(0.24 * crisp * eTemp, -0.20 * s * breeze * eTemp)
+                    }
+                }
 
             case .longSqueeze:
                 out.bones[1].dy -= 0.010 * antPeak * eAmp
@@ -864,6 +920,9 @@ final class PetRigChoreographer {
                 } else if isWhale {
                     out.bones[3].angle += 0.15 * antPeak * eTemp
                     out.bones[7].angle += sway * 0.18 * eTemp
+                } else if isJoi {
+                    Self.greet(input, progress: prog, beats: 3.0, envelope: crisp * eTemp, to: &out)
+                    out.bones[7].dx += 0.014 * sway * eTemp
                 }
 
             case .landSettle:

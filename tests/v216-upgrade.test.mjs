@@ -94,6 +94,18 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       const rgb = themeEngine.parseHexColor(ft.accent.primary);
       assert.ok(rgb.r > 0 && rgb.g > 0 && rgb.b > 0, `folio:${label} primary ${ft.accent.primary} unclipped`);
     }
+
+    // Dual-polarity Inkslate (Ghostty + Neovim blue-graphite Dark + glacial drafting Light + syntax token CSS)
+    const inkslate = themeEngine.getThemePreset('inkslate');
+    assert.equal(inkslate.adaptive, true);
+    for (const [label, seed] of [['light', inkslate.seeds.light], ['dark', inkslate.seeds.dark]]) {
+      const itok = themeEngine.generateThemeTokens(seed);
+      assert.ok(itok.contrastReport.foregroundOnS1 >= 7.0, `inkslate:${label} AAA`);
+      assert.ok(itok.contrastReport.primaryOnS1 >= 4.5, `inkslate:${label} accent AA`);
+      assert.ok(itok.contrastReport.mutedOnS1 >= 4.5 && itok.contrastReport.mutedOnS1 <= 7.8, `inkslate:${label} muted calibrated`);
+      const compiled = themeEngine.compileSeedToCss(seed, { themeId: 'inkslate' });
+      assert.ok(compiled.css.includes('.hljs-keyword'), `inkslate:${label} emits Ghostty/Neovim syntax tokens`);
+    }
   });
 
   it('sanitizes OpenType features and emits Ghostty/Neovim cursive italic & ligature CSS safely', () => {
@@ -126,6 +138,9 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     assert.ok(css.includes('.hljs-comment'));
     assert.ok(css.includes('.hljs-keyword'));
     assert.ok(css.includes(':not(.codicon)'));
+    assert.ok(css.includes('letter-spacing:0!important'), 'Must reset letter-spacing to 0 so HarfBuzz calt/liga ligatures never break inside inherited prose');
+    assert.ok(css.includes('.monaco-editor .view-line'));
+    assert.ok(css.includes('--monaco-monospace-font:'));
     assert.ok(css.includes('subpixel-antialiased'));
   });
 

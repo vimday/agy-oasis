@@ -11,14 +11,15 @@ import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 import type { StageRuntimeContext } from '../types.js';
 
 export const WORKSPACE_CSS = `
+:host{all:initial;position:fixed;z-index:35;pointer-events:none;box-sizing:border-box}
 ${SHADOW_POLARITY_CSS}
 :host{display:block;font-family:var(--oasis-font)}
-.oasis-git-row{display:flex;align-items:center;gap:6px;margin-top:5px}
-.oasis-git-bar{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:var(--oasis-glass-card);color:var(--oasis-fg);border:1px solid var(--oasis-border-soft);cursor:pointer;user-select:none;box-shadow:var(--oasis-hi-edge);transition:background .14s,border-color .14s}
+.oasis-git-row{display:flex;align-items:center;gap:6px;pointer-events:none}
+.oasis-git-bar{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500;background:var(--oasis-glass-card);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);color:var(--oasis-fg);border:1px solid var(--oasis-border-soft);cursor:pointer;user-select:none;box-shadow:var(--oasis-hi-edge);transition:background .14s,border-color .14s}
 .oasis-git-bar:hover,.oasis-git-bar[data-open="1"]{background:var(--oasis-ctrl-hover);border-color:var(--oasis-border)}
 .oasis-git-bar:focus-visible,.oasis-ghost-btn:focus-visible{outline:2px solid var(--oasis-accent);outline-offset:1px}
 .oasis-git-dirty{color:var(--oasis-warn-fg);font-weight:600}
-.oasis-ghost{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding:3px 8px;border-radius:var(--oasis-r-sm,7px);font-size:11px;color:var(--oasis-muted);background:var(--oasis-ctrl-bg);border:1px dashed var(--oasis-border)}
+.oasis-ghost{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding:3px 8px;border-radius:var(--oasis-r-sm,7px);font-size:11px;color:var(--oasis-muted);background:var(--oasis-glass-card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px dashed var(--oasis-border)}
 .oasis-ghost-hint{font-size:10px;opacity:.85;white-space:nowrap;display:inline-flex;gap:4px}
 .oasis-ghost-btn{border:0;border-radius:5px;padding:2px 6px;background:transparent;color:var(--oasis-fg);font:inherit;cursor:pointer}
 .oasis-ghost-btn:hover{background:var(--oasis-ctrl-hover)}
