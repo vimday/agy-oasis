@@ -87,8 +87,8 @@ enum PetAnatomicalZones {
             return cv >= 0.52 ? .belly : .body
 
         case "rocky":
-            if cu >= 0.74 && cv >= 0.32 && cv <= 0.60 { return .claw }
-            if cv >= 0.24 && cv <= 0.54 && cu >= 0.26 && cu <= 0.74 { return .carapace }
+            if cu >= 0.65 && cu <= 0.85 && cv >= 0.48 && cv <= 0.72 { return .claw }
+            if cv >= 0.28 && cv <= 0.58 && cu >= 0.28 && cu <= 0.72 { return .carapace }
             return cv < 0.36 ? .head : .body
 
         case "joi":

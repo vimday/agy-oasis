@@ -115,16 +115,16 @@ const SPECS = {
     return [r, g, b, a];
   },
   rocky(u, v) {
-    // 3-point multi-depth ground pin (front-left v=.92, far-left v=.59, rear-right v=.48)
-    const pinFrontL = smoothstep(0.85, 0.95, v);
-    const pinFarL = ellipse(u, v, 0.115, 0.590, 0.112, 0.068, 1.3) * 0.96;
-    const pinRearR = ellipse(u, v, 0.775, 0.480, 0.072, 0.052, 1.3) * 0.96;
-    const a = clamp01(Math.max(pinFrontL, pinFarL, pinRearR));
-    const r = clamp01(0.46 + 0.38 * gauss(u, v, 0.495, 0.405, 0.20, 0.14) + 0.20 * gauss(u, v, 0.495, 0.525, 0.20, 0.14) * (1 - a));
-    // Strictly outer waving front-right claw tip (u >= 0.80, zero pull on planted rear-right leg!)
-    const claw = ellipse(u, v, 0.888, 0.455, 0.095, 0.118, 1.4) * smoothstep(0.790, 0.835, u) * (1 - a);
+    // 3-point multi-depth ground pin for Canon 5-legged Rocky (front-left v=.94, far-left (.11,.63), far-right (.89,.65))
+    const pinFrontL = smoothstep(0.86, 0.95, v);
+    const pinFarL = ellipse(u, v, 0.110, 0.634, 0.105, 0.075, 1.3) * 0.96;
+    const pinFarR = ellipse(u, v, 0.887, 0.649, 0.095, 0.075, 1.3) * 0.96;
+    const a = clamp01(Math.max(pinFrontL, pinFarL, pinFarR));
+    const r = clamp01(0.46 + 0.38 * gauss(u, v, 0.498, 0.455, 0.21, 0.15) + 0.20 * gauss(u, v, 0.498, 0.560, 0.20, 0.14) * (1 - a));
+    // Waving front-right 3-fingered claw at (.745, .600), strictly isolated from planted far-right foot at u >= .835!
+    const claw = ellipse(u, v, 0.745, 0.595, 0.088, 0.092, 1.4) * smoothstep(0.640, 0.680, u) * (1 - smoothstep(0.815, 0.848, u)) * (1 - a);
     const g = clamp01(claw * 0.94);
-    const b = clamp01(gauss(u, v, 0.495, 0.445, 0.19, 0.13) * (1 - a));
+    const b = clamp01(gauss(u, v, 0.498, 0.470, 0.19, 0.13) * (1 - a));
     return [r, g, b, a];
   },
   joi(u, v) {

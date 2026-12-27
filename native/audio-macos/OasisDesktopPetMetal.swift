@@ -316,7 +316,7 @@ vertex VSOut petSoftBodyVertex(uint vid [[vertex_id]],
             // ROCKY (4): zero rubber stretch + restrained rigid carapace poise + gentle waving front-right claw via rig.g
             float wShell = (1.0 - smoothstep(0.46, 0.62, charUV.y)) * pinKeep;
             float rockAng = sin(phase * 0.78) * 0.012 * bAmp + u.gazeTilt.x * 0.018;
-            float2 cPiv = float2(0.498, 0.408);
+            float2 cPiv = float2(0.498, 0.482);
             float2 cr = p - cPiv;
             float caR = cos(rockAng), saR = sin(rockAng);
             p = mix(p, cPiv + float2(cr.x * caR - cr.y * saR, cr.x * saR + cr.y * caR), wShell);
@@ -871,7 +871,7 @@ final class PetMetalRenderer {
             for var su in slabs {
                 enc.setVertexBytes(&su, length: MemoryLayout<PetTarsSlabUniforms>.stride, index: 0)
                 enc.setFragmentBytes(&su, length: MemoryLayout<PetTarsSlabUniforms>.stride, index: 0)
-                enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 30)
+                enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 36)
             }
             enc.endEncoding()
             cmd.present(drawable)

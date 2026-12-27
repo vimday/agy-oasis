@@ -409,7 +409,10 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
                 lastRenderedPoseKey = ""
                 morphFromChar = nil; morphFromPoseKey = nil; morphUntil = 0
             }
-            if isJoiPortrait { physicsState.cancelLocomotion() }
+            if isJoiPortrait || physicsState.isWalking { physicsState.cancelLocomotion() }
+        }
+        if (resolved.mood == "sleep" || resolved.zenMode) && physicsState.isWalking {
+            physicsState.cancelLocomotion()
         }
         if prev.character != resolved.character {
             touch = PetTouchState()
@@ -975,7 +978,11 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             forName: NSWindow.didChangeOcclusionStateNotification, object: p, queue: .main
         ) { [weak self] _ in
             guard let self, self.state.effectiveVisible, !self.screenAsleep, self.panel?.isVisible == true else { return }
-            self.localClip.occluded = self.panel?.occlusionState.contains(.visible) != true
+            let occluded = self.panel?.occlusionState.contains(.visible) != true
+            self.localClip.occluded = occluded
+            if occluded && self.physicsState.continuousWalk {
+                self.physicsState.cancelLocomotion()
+            }
             if self.state.character == "joi" { self.renderCurrentFrame() }
             self.reconcileTimers()
         }

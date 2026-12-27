@@ -49,7 +49,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, id: VectorCompani
   };
   syncSize();
   gl.disable(gl.DITHER);
-  if (id === 'joi' || id === 'whale') {
+  if (id === 'joi' || id === 'whale' || id === 'tars') {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   } else gl.disable(gl.BLEND);

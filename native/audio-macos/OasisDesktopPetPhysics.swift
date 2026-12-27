@@ -20,23 +20,17 @@ struct PetPhysicsStepResult {
 struct PetPhysicsState {
     private struct DragSample { let x: Double; let y: Double; let t: CFAbsoluteTime }
 
-    // Drag & pickup state
+    // Drag, pickup & shake-to-dizzy state
     private(set) var isDragging = false
     private var dragWalk: PetDragWalk?
     private(set) var isLifted = false
     private var dragSamples: [DragSample] = []
-    private var dragVx: Double = 0
-    private var dragAx: Double = 0
-    private var lastTrailAt: CFAbsoluteTime = 0
-    private var lastPickupQuipAt: CFAbsoluteTime = 0
-
-    // Shake-to-dizzy state
-    private var lastShakeX: Double = 0
-    private var lastShakeDir: Int = 0
+    private var dragVx: Double = 0, dragAx: Double = 0
+    private var lastTrailAt: CFAbsoluteTime = 0, lastPickupQuipAt: CFAbsoluteTime = 0
+    private var lastShakeX: Double = 0, lastShakeDir: Int = 0
     private var reversalTimes: [CFAbsoluteTime] = []
-    private var dizzyStartedAt: CFAbsoluteTime = 0
+    private var dizzyStartedAt: CFAbsoluteTime = 0, lastDizzyAt: CFAbsoluteTime = 0
     private(set) var dizzyUntil: CFAbsoluteTime = 0
-    private var lastDizzyAt: CFAbsoluteTime = 0
 
     // Closed-form analytical secondary springs (identical silky feel at 60Hz & 120Hz ProMotion)
     private var liftSpring = Spring1D(omega: 18.0, zeta: 0.72)
@@ -54,19 +48,12 @@ struct PetPhysicsState {
     mutating func holdWalkGuide(_ held: Bool) { gait.repeatWhileGuided = held }
     var walkFrame: PetAtlasFrameSlice? { isWalking ? gait.frame(facing: walkDirectionX) : nil }
 
-    // Smooth WWDC18 momentum glide state (zero violent wall-bounce pinball!)
+    // Smooth WWDC18 momentum glide & head-petting warmth state
     private(set) var isFlinging = false
-    private var panelX: Double = 0
-    private var panelY: Double = 0
-    private var panelSize = NSSize.zero
-    private var flingVx: Double = 0
-    private var flingVy: Double = 0
-
-    // Progressive continuous head-petting warmth state (0.0 -> 1.0)
+    private var panelX: Double = 0, panelY: Double = 0, panelSize = NSSize.zero
+    private var flingVx: Double = 0, flingVy: Double = 0
     private var hasRubAnchor = false
-    private var lastRubX: Double = 0
-    private var lastRubDir: Int = 0
-    private var rubReversals: Int = 0
+    private var lastRubX: Double = 0, lastRubDir: Int = 0, rubReversals: Int = 0
     private var lastRubAt: CFAbsoluteTime = 0
     private var lastRubBurstAt: CFAbsoluteTime = 0
     private var lastRubParticleAt: CFAbsoluteTime = 0
@@ -82,6 +69,7 @@ struct PetPhysicsState {
     private var danceDuration: CFAbsoluteTime = 0
     private var tickleUntil: CFAbsoluteTime = 0
     private(set) var isStrolling = false
+    private(set) var continuousWalk = false
     private var strollStartedAt: CFAbsoluteTime = 0
     private var strollUntil: CFAbsoluteTime = 0
     private var strollDir: Double = -1.0
@@ -120,7 +108,7 @@ struct PetPhysicsState {
         hasRubAnchor = false; rubReversals = 0; lastRubDir = 0; lastRubAt = 0
         spinDuration = 0; treatDuration = 0; treatCaught = false
         danceDuration = 0; tickleUntil = 0
-        isStrolling = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
         isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0; walkDirectionX = 1.0
         bongoUntil = 0
@@ -129,7 +117,7 @@ struct PetPhysicsState {
     mutating func cancelLocomotion() {
         if dragWalk != nil { dragWalk = nil; gait = PetGaitClock() }
         isFlinging = false; flingVx = 0; flingVy = 0
-        isStrolling = false; strollUntil = 0
+        isStrolling = false; continuousWalk = false; strollUntil = 0
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
         isRoaming = false; roamUntil = 0; lastMoveDeltaX = 0; gait.repeatWhileGuided = false
     }
@@ -308,28 +296,15 @@ struct PetPhysicsState {
         return (emitParticle, affectionBurst)
     }
 
-    mutating func triggerSpin(now: CFAbsoluteTime) {
-        spinStartedAt = now; spinDuration = 0.76; squashSpring.impulse(-2.4)
-    }
-
-    mutating func triggerDance(now: CFAbsoluteTime) {
-        danceStartedAt = now; danceDuration = 1.68; squashSpring.impulse(-2.6)
-    }
-
-    mutating func triggerTickle(now: CFAbsoluteTime) {
-        tickleUntil = max(tickleUntil, now + 0.52); squashSpring.impulse(-3.2)
-    }
-
+    mutating func triggerSpin(now: CFAbsoluteTime) { spinStartedAt = now; spinDuration = 0.76; squashSpring.impulse(-2.4) }
+    mutating func triggerDance(now: CFAbsoluteTime) { danceStartedAt = now; danceDuration = 1.68; squashSpring.impulse(-2.6) }
+    mutating func triggerTickle(now: CFAbsoluteTime) { tickleUntil = max(tickleUntil, now + 0.52); squashSpring.impulse(-3.2) }
+    mutating func triggerTossTreat(now: CFAbsoluteTime) { treatStartedAt = now; treatDuration = 0.78; treatCaught = false }
     mutating func triggerScrollImpulse(now: CFAbsoluteTime) {
         guard !isDragging && !isFlinging else { return }
         bongoDir = -bongoDir; bongoUntil = max(bongoUntil, now + 0.26)
         squashSpring.impulse(-2.1); pendSpring.impulse(Float(bongoDir) * 0.42)
     }
-
-    mutating func triggerTossTreat(now: CFAbsoluteTime) {
-        treatStartedAt = now; treatDuration = 0.78; treatCaught = false
-    }
-
     mutating func triggerPressImpulse() {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         squashSpring.impulse(-1.1)
@@ -365,7 +340,7 @@ struct PetPhysicsState {
         pendSpring.impulse(Float(bongoDir) * 0.34)
     }
 
-    mutating func triggerStroll(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime, pose: String = "") {
+    mutating func triggerStroll(character: String, origin: CGPoint, size: NSSize, now: CFAbsoluteTime, pose: String = "", continuous: Bool = false) {
         guard !isDragging, gait.start(character, pose: pose) else { return }
         dragWalk = nil
         isFlinging = false; flingVx = 0; flingVy = 0
@@ -376,8 +351,25 @@ struct PetPhysicsState {
         strollDir = (panelX + Double(size.width) * 0.5 > Double(vf.midX)) ? -1.0 : 1.0
         walkDirectionX = strollDir
         strollStartedAt = now
-        strollUntil = now + 4.8
+        continuousWalk = continuous
+        gait.repeatWhileGuided = continuous
+        strollUntil = continuous ? .infinity : now + 4.8
         isStrolling = true
+    }
+
+    mutating func stopContinuousWalk(now: CFAbsoluteTime) {
+        guard continuousWalk else { return }
+        continuousWalk = false
+        gait.repeatWhileGuided = false
+        if isStrolling && strollUntil.isInfinite {
+            if gait.direction != 0 {
+                strollStartedAt = min(strollStartedAt, now - 0.55)
+                strollUntil = now + 0.55
+            } else if !gait.hasDragTake && gait.amount == 0 {
+                isStrolling = false
+                strollUntil = 0
+            }
+        }
     }
 
     mutating func triggerRoamWalk(character: String, origin: CGPoint, size: NSSize, targetX: CGFloat, duration: Double, now: CFAbsoluteTime, pose: String = "") {
@@ -503,9 +495,15 @@ struct PetPhysicsState {
 
         if isStrolling && !approaching {
             let prevX = panelX
-            let dur = max(0.1, strollUntil - strollStartedAt)
-            let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
-            let ease = sin(p * Double.pi) // 0 -> 1 -> 0 smooth speed bell!
+            let ease: Double
+            if continuousWalk {
+                let rampIn = min(1.0, max(0.0, (now - strollStartedAt) / 0.35))
+                ease = rampIn * rampIn * (3.0 - 2.0 * rampIn)
+            } else {
+                let dur = max(0.1, strollUntil - strollStartedAt)
+                let p = max(0.0, min(1.0, (now - strollStartedAt) / dur))
+                ease = sin(p * Double.pi) // 0 -> 1 -> 0 smooth speed bell!
+            }
             let baseSpeed = gait.speedLimit(stride, fallback: stride * 1.75)
             panelX += strollDir * baseSpeed * ease * stepDt
             let vf = Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
@@ -515,8 +513,8 @@ struct PetPhysicsState {
             else if panelX >= maxX { panelX = maxX; strollDir = -1.0; squashSpring.impulse(-1.8) }
             walkDirectionX = strollDir
             lastMoveDeltaX = panelX - prevX
-            if now >= strollUntil {
-                isStrolling = false; strollUntil = 0
+            if !continuousWalk && now >= strollUntil {
+                isStrolling = false; continuousWalk = false; strollUntil = 0
                 let settled = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
                 result.settledOrigin = settled
             } else {

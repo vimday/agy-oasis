@@ -324,13 +324,28 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "spin_flourish":
-            physicsState.triggerSpin(now: now)
+            if state.character == "tars" {
+                tarsWindmillStartedAt = now
+                tarsSaluteStartedAt = 0
+            } else {
+                physicsState.triggerSpin(now: now)
+            }
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 28.0, count: 5, prism: true, now: now)
             showInteractiveQuip(customQuip ?? PetPhysicsQuips.spin(state.character, zh: state.isChinese), duration: durationSec ?? 2.2, mood: "happy")
             emitPetAction(["action": "poke", "combo": false, "streak": 2, "chimeOnly": true])
             renderCurrentFrame()
             reconcileTimers()
+        case "tars_pinwheel":
+            guard state.character == "tars" else { break }
+            tarsWindmillStartedAt = now
+            tarsSaluteStartedAt = 0
+            fxState.spawnImpactBurst(character: "tars", originX: 32.0, originY: 28.0, count: 6, prism: true, now: now)
+            showInteractiveQuip(customQuip ?? (state.isChinese ? "星形风车全速模式！米勒星救援就位 ✦" : "Pinwheel asterisk mode — Miller's Planet sprint! ✦"), duration: durationSec ?? 2.6, mood: "happy")
+            emitPetAction(["action": "poke", "combo": true, "streak": 5, "chimeOnly": true, "motif": "trick"])
+            renderCurrentFrame()
+            reconcileTimers()
         case "dance":
+            if state.character == "tars" { tarsWindmillStartedAt = now }
             physicsState.triggerDance(now: now)
             fxState.spawnImpactBurst(character: state.character, originX: 32.0, originY: 22.0, count: 6, prism: true, now: now)
             showInteractiveQuip(customQuip ?? PetTrickQuips.dance(state.character, zh: state.isChinese), duration: durationSec ?? 2.8, mood: "happy")
@@ -338,11 +353,17 @@ extension OasisDesktopPetPanel {
             renderCurrentFrame()
             reconcileTimers()
         case "stroll":
+            if physicsState.isStrolling && physicsState.continuousWalk {
+                physicsState.stopContinuousWalk(now: now)
+                renderCurrentFrame()
+                reconcileTimers()
+                return
+            }
             if PetGaitClock.facesViewer(state.character) && (physicsState.isStrolling || physicsState.isRoaming) { return }
             clearEdgeTuck()
             clearWindowPerch()
             if let origin = currentPanelOriginForPhysics(), let size = currentPanelSizeForPhysics() {
-                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now, pose: bodyPoseForTouch)
+                physicsState.triggerStroll(character: state.character, origin: origin, size: size, now: now, pose: bodyPoseForTouch, continuous: true)
                 if !PetGaitClock.facesViewer(state.character) || customQuip != nil {
                     showInteractiveQuip(customQuip ?? PetPhysicsQuips.stroll(state.character, zh: state.isChinese), duration: durationSec ?? 2.4)
                 }

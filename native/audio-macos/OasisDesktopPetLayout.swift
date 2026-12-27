@@ -26,6 +26,9 @@ extension OasisDesktopPetPanel {
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             guard let self, self.state.effectiveVisible else { return }
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                self.physicsState.cancelLocomotion()
+            }
             self.renderCurrentFrame()
             self.reconcileTimers()
         }

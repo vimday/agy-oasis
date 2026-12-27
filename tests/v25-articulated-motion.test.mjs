@@ -34,12 +34,12 @@ describe('v2.5.0 Articulated Living Skeleton Engine & Calibrated Rig Maps', () =
     assert.equal(sampleRigRegion(joi, 0.485, 0.530, 0.06, 0.14).maxG, 0, 'Joi center face must stay rigid (G=0)');
     assert.ok(sampleRigRegion(joi, 0.40, 0.60, 0.46, 0.58).maxG >= 160, 'Joi coat hem must carry breeze weights');
 
-    // 2. Rocky: isolated outer waving claw (u >= 0.84) + planted rear-right & far-left feet pinned in A
+    // 2. Canon Project Hail Mary Rocky: isolated waving front-right tridactyl claw (.745, .595) + 3 planted feet pinned in A
     const rocky = loadRig('rocky');
-    assert.ok(sampleRigRegion(rocky, 0.84, 0.95, 0.38, 0.52).maxG >= 180, 'Rocky outer front-right claw active');
-    assert.equal(sampleRigRegion(rocky, 0.72, 0.78, 0.46, 0.50).maxG, 0, 'Rocky planted rear-right leg must have G=0');
-    assert.ok(sampleRigRegion(rocky, 0.74, 0.80, 0.46, 0.50).maxA >= 180, 'Rocky rear-right foot pinned in A');
-    assert.ok(sampleRigRegion(rocky, 0.08, 0.14, 0.57, 0.61).maxA >= 180, 'Rocky far-left foot pinned in A');
+    assert.ok(sampleRigRegion(rocky, 0.70, 0.80, 0.54, 0.65).maxG >= 180, 'Rocky outer front-right claw active');
+    assert.equal(sampleRigRegion(rocky, 0.86, 0.92, 0.62, 0.68).maxG, 0, 'Rocky planted far-right leg must have G=0');
+    assert.ok(sampleRigRegion(rocky, 0.86, 0.92, 0.62, 0.68).maxA >= 180, 'Rocky far-right foot pinned in A');
+    assert.ok(sampleRigRegion(rocky, 0.08, 0.14, 0.61, 0.66).maxA >= 180, 'Rocky far-left foot pinned in A');
 
     // 3. Whale: raised waving hand/sleeve protected (G=0), ahoge & right hair curtain active
     const whale = loadRig('whale');

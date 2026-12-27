@@ -9,7 +9,7 @@ import type { StageWalk } from './pet-stage-walk.js';
 // provides inline data instead, so match a sample past the common WebP header.
 const PORTRAITS: Record<VectorCompanionId, [string, string]> = {
   pup: ['ca542bf08e98', 'Ucxcdury9RuNzW1d'], golden: ['f1dcfee97d3e', 'WnFqsfoKWmXU9qqq'],
-  whale: ['dd0390c64aa2', 'drZt27bt0/0sKjIj'], rocky: ['320bebd50d6c', 'ykJZTTfFmKBTKL8p'],
+  whale: ['dd0390c64aa2', 'drZt27bt0/0sKjIj'], rocky: ['50b046f60f50', '1yt2NxJCgjxISJEg'],
   joi: ['fe969ca0927c', 'd0XqaImhUf75++99'], tars: ['28d47813c024', '8q931ydTkwkF/7k6'],
 };
 
@@ -104,7 +104,7 @@ export interface StageMotionInput {
 
 export function initialStageMotion() {
   return {
-    time: 0, x: 0, y: 0, warmth: 0, press: 0, reachL: 0, reachR: 0, step: 0, pace: 0, dance: 0, speech: 0,
+    time: 0, x: 0, y: 0, warmth: 0, press: 0, reachL: 0, reachR: 0, step: 0, pace: 0, dance: 0, spin: 0, speech: 0,
     action: 'none' as StudioMicroReaction, age: 0, side: 1, seq: 0, facing: 0, landing: 0,
     load: 0, look: 0, contactL: 0, contactR: 0, handAge: 1, handSide: 0, handHigh: false,
   };
@@ -155,7 +155,13 @@ export function advanceStageMotion(s: StageMotion, input: StageMotionInput, elap
   s.y = damp(s.y, looking ? pointer.y : 0, 13);
   s.press = damp(s.press, down ? 1 : 0, down ? 30 : 11);
   s.warmth = damp(s.warmth, pointer.warmth, 7);
-  s.dance = damp(s.dance, dance ? 1 : 0, 13);
+  if (dance) s.spin += dt * 300 * Math.max(0.25, s.dance);
+  else if (s.spin > 0) {
+    const goal = Math.ceil(s.spin / 360) * 360;
+    s.spin = Math.min(goal, s.spin + dt * 420);
+    if (goal - s.spin < 0.5) s.spin = 0;
+  }
+  s.dance = damp(s.dance, (dance || s.spin > 0) ? 1 : 0, 13);
   s.speech = damp(s.speech, Math.max(0, Math.min(1, input.speechAmp ?? 0)), 18);
   if (walk?.moving) {
     s.pace = walk.weight;

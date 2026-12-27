@@ -397,7 +397,7 @@ extension OasisDesktopPetPanel {
     func computeDesiredDisplayState(_ now: CFAbsoluteTime) -> (active: Bool, highRate: Bool) {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible else { return (false, false) }
         let occluded = !panel.occlusionState.contains(.visible)
-        if occluded && !physicsState.isActive(now: now) && !isEdgePeekSliding() {
+        if occluded && (physicsState.continuousWalk || (!physicsState.isActive(now: now) && !isEdgePeekSliding())) {
             return (false, false)
         }
         // High-rate (60-120Hz ProMotion): direct interaction, physics, morphs, lip-sync, tricks, bursts, or edge-peek slide
@@ -409,11 +409,12 @@ extension OasisDesktopPetPanel {
             }
         }()
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let activePhysics = physicsState.isActive(now: now) && (!reduceMotion || physicsState.isDragging)
         if presentation.waking(now) || presentation.greetingActive(now) || (!reduceMotion && (now < burstUntil || now < morphUntil || now < headPatSquintUntil))
             || activeDirectReaction || hasActiveTarsReaction || longPressActive
             || (!reduceMotion && (touch.isSettling || touch.isHighFive(now)))
             || speechEngine.isActive(now: now)
-            || fxState.hasActiveEffects(now: now) || physicsState.isActive(now: now) || trickState.isActive(now: now)
+            || fxState.hasActiveEffects(now: now) || activePhysics || trickState.isActive(now: now)
             || isEdgePeekSliding() {
             return (true, true)
         }

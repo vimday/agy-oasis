@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.13.0 (2026-12-27)
+
+## English
+
+### Continuous Looping Walk, Distortion-Free Multi-Outfit Walks, Canon *Project Hail Mary* Rocky Overhaul & Authentic *Interstellar* TARS Locomotion
+- **Continuous Looping Walk on macOS & Studio (`OasisDesktopPetPhysics.swift`, `OasisDesktopPetWalk.swift`, `OasisDesktopPetInteractions.swift`, `OasisDesktopPetLife.swift`, `OasisDesktopPet.swift`, `OasisDesktopPetLayout.swift`, `pet-stage-walk.ts`, `PetWalkStage.tsx`, `DesktopPetCard.tsx`):**
+  - Walking now loops continuously while dragging (generous `0.38s` clip / `0.22s` rig trackpad grace window without dropping mid-loop) and during explicit Walk mode (`Quick Play → Start/Stop Walk` on macOS, `🐾 Walk / ⏹ Stop Walk`, `Space`, or ground click in Studio) until explicitly stopped, released, or interrupted by sleep, Zen mode, occlusion, outfit change, or macOS Reduce Motion (strict `0.0%` occluded/idle CPU & GPU preserved).
+  - Fixed front-facing non-clip walker (`tars` & `joi/{sync,rain,noir}`) continuous stop settling so stopping finishes cleanly on the next foot contact, added `onLoopChange` synchronization in `PetWalkStage` so keyboard/ground/drag toggles never invert Studio's Walk button state, preserved custom imported pet stroll triggers, and guarded negative-modulo frame clamping at drag-loop seams.
+- **Distortion-Free Non-Default Outfit Walks (`OasisDesktopPetWalk.swift`, `OasisDesktopPetWalkClip.swift`, `pet-greeting.ts`, `pet-stage-rig.ts`, `pet-stage-gait.ts`):**
+  - Routed all non-chibi Blue Whale outfits (`hoodie`, `r1`, `plush`, `working`, etc.) through the bundled 24 fps `whale/walk.webp` loop (while keeping `chibi` on `walk_chibi.webp`), eliminating torso/skirt mesh deformation.
+  - Confined `joi/{sync,rain,noir}` procedural walking strictly below each dress/coat hem (`hemCut = 430 / 498 / 522`) with zero thigh/hip/dress warp and verified zero folded triangles at 60/120 Hz.
+- **Canon *Project Hail Mary* Rocky Overhaul & Eridian Easter Eggs (`plugin/assets/pet/rocky/*`, `scripts/rebuild-pet-rigs.mjs`, `OasisDesktopPetSkeleton.swift`, `OasisDesktopPetZones.swift`, `OasisDesktopPetMetal.swift`, `OasisDesktopPetTricks.swift`, `pet-pose-map.ts`, `pet-stage-motion.ts`, `pet-stage-rig.ts`, `pet-quips-micro-studio.ts`, `pet-quips-studio.ts`, `pet-quip-spontaneous.ts`):**
+  - Rebuilt all 10 Rocky portraits (`idle`, `talk`, `happy`, `waiting`, `working`, `reading`, `error`, `sleep`, `xenonite`, `eva`), calibrated `rig.png`, 24 fps Jazz Hands `greet.webp` (`9×8`, 256 px), and 24 fps 5-leg pentapod `walk.webp` (`9×8`, 320 px, seamless loop `18..54`) to align strictly with *Project Hail Mary* canon: pentagonal matte-basalt carapace with five dorsal radiator vents, zero eyes/face/LEDs, five radial articulated legs with 3-fingered tridactyl claws, earthy woven sleeveless celebration tunic, translucent geodesic Xenonite crystal orb, and sealed pressurized EVA pod.
+  - Added canon bilingual (`en` / `zh-CN` / `zh-TW`) Easter Eggs (*Fist my bump!*, *Amaze!*, *Jazz hands!*, *Question?*, *You sleep, I watch.*, *25.984 µm IR Astrophage*, *Blip-A*, *Taumoeba*, Base-6 `ℓ I V λ + ∀`) and recalibrated claw/carapace touch zones & pivots across macOS Metal and Studio.
+- **Canon *Interstellar* TARS 2+2 Crutch-Stride & 360° Miller's Planet Pinwheel Roll (`OasisDesktopPetMetalRig.swift`, `OasisDesktopPetTricks.swift`, `pet-stage-rig.ts`, `pet-stage-gait.ts`, `pet-stage-motion.ts`, `pet-stage-webgl.ts`, `pet-tricks-studio.ts`, `pet-quips-studio.ts`, `pet-quip-spontaneous.ts`):**
+  - Replaced alternating-leg wobble with authentic *Interstellar* **2+2 Crutch-Stride** (Phase A: outer titanium crutches `{0, 3}` plant & rock while inner OLED core `{1, 2}` stays coplanar and vaults forward; Phase B: inner core plants while outer crutches lift & swing forward, C1-continuous across handoffs) on both macOS Metal 6-face 3D rigid slabs and Studio WebGL2 (with premultiplied alpha blending enabled for clean spoke overlap).
+  - Upgraded TARS Dance / Pinwheel to the iconic **360° 8-Spoke Miller's Planet Pinwheel Cartwheel Roll** with eased monotonic `0 → 4π` spin (zero backwards whip-rewind), smooth hub pivot blending (`styleParams.w`), and synced canon bilingual *Interstellar* Easter Eggs (*67 RPM — necessary*, *Honesty 90%*, *Knock, knock, Cooper*, *Morse STAY*, *Gargantua*, *CASE*).
+- **Regression Coverage (`tests/PetWalkProbe.swift`, `tests/PetTarsWalkProbe.swift`, `tests/PetWalkClipProbe.swift`, `tests/PetStrideProbe.swift`, `tests/PetPresentationProbe.swift`, `tests/studio-pet-motion.test.mjs`):**
+  - Added native macOS Swift & Studio regression probes covering continuous walk looping + prompt front-facing settle, C1-continuous TARS 2+2 Crutch-Stride & monotonic Pinwheel roll, Rocky 5-leg/claw alignment, zero-warp Joi hem confinement, and Whale non-chibi walk routing.
+
+## 简体中文
+
+### 持续循环步行、全穿搭零变形走步、《挽救计划》原著 Rocky 全面重塑与《星际穿越》TARS 经典步态
+- **macOS 与 Studio 持续循环步行（`OasisDesktopPetPhysics.swift`、`OasisDesktopPetWalk.swift`、`OasisDesktopPetInteractions.swift`、`OasisDesktopPetLife.swift`、`OasisDesktopPet.swift`、`OasisDesktopPetLayout.swift`、`pet-stage-walk.ts`、`PetWalkStage.tsx`、`DesktopPetCard.tsx`）：**
+  - 拖拽移动（宽容 `0.38s` 图集 / `0.22s` 骨架触控板缓冲，不中途断步）与显式步行模式（macOS 右键「开始/停止持续步行」、Studio「🐾 持续步行 / ⏹ 停止步行」、空格键或点击地面）均持续流畅循环迈步，直至手动停止、松手或进入休眠/Zen/窗口遮挡/切换穿搭/系统减弱动态效果（严格保持空闲与遮挡 `0.0%` CPU/GPU）。
+  - 修复正面非图集角色（`tars` 与 `joi/{sync,rain,noir}`）停止持续步行时的多步滑行问题，使其在下一个落脚点立即平稳收步；新增 `PetWalkStage` 的 `onLoopChange` 双向同步，避免空格/点地面/拖拽导致按钮状态反转；保留自定义导入伴侣漫步并修复循环接缝负取模防护。
+- **非默认穿搭零变形优雅走步（`OasisDesktopPetWalk.swift`、`OasisDesktopPetWalkClip.swift`、`pet-greeting.ts`、`pet-stage-rig.ts`、`pet-stage-gait.ts`）：**
+  - 蓝鲸娘非 Q 版全部造型（卫衣、R1、玩偶、工作等）统一路由至内置 24fps `whale/walk.webp` 循环（Q 版保持 `walk_chibi.webp`），彻底消除躯干与裙摆网格变形。
+  - 将 `joi/{sync,rain,noir}` 程序化走步严格约束在裙摆/雨衣下沿之下（`hemCut = 430 / 498 / 522`），上半身、胯部与裙摆零拉伸畸变，60/120 Hz 全帧零三角形翻折。
+- **《挽救计划》原著 Rocky 全面重塑与厄里迪亚彩蛋（`plugin/assets/pet/rocky/*`、`scripts/rebuild-pet-rigs.mjs`、`OasisDesktopPetSkeleton.swift`、`OasisDesktopPetZones.swift`、`OasisDesktopPetMetal.swift`、`OasisDesktopPetTricks.swift`、`pet-pose-map.ts`、`pet-stage-motion.ts`、`pet-stage-rig.ts`、`pet-quips-micro-studio.ts`、`pet-quips-studio.ts`、`pet-quip-spontaneous.ts`）：**
+  - 全部 10 套立绘（`idle`/`talk`/`happy`/`waiting`/`working`/`reading`/`error`/`sleep`/`xenonite`/`eva`）、标定 `rig.png`、24fps 爵士手 `greet.webp`（`9×8`，256 px）与 24fps 五足步行 `walk.webp`（`9×8`，320 px，无缝循环 `18..54`）彻底对齐《挽救计划》原著：五边形火山岩背甲 + 顶部五孔散热缝、零眼睛/零人脸/零 LED、五条辐射状关节足与三指石爪、素色织物无袖庆祝礼服、半透明测地线氙石水晶球与加压 EVA 舱。
+  - 补齐中英双语原著彩蛋台词（*碰个拳！*、*绝妙！*、*爵士手！*、*问题？*、*你睡，我来守着*、*25.984 微米嗜星体*、*光点 A 号*、*噬星虫*、六进制 `ℓ I V λ + ∀`）并同步校准前爪与背甲触碰热区。
+- **《星际穿越》TARS 2+2 拐杖支撑步态与 360° 米勒星风车翻滚（`OasisDesktopPetMetalRig.swift`、`OasisDesktopPetTricks.swift`、`pet-stage-rig.ts`、`pet-stage-gait.ts`、`pet-stage-motion.ts`、`pet-stage-webgl.ts`、`pet-tricks-studio.ts`、`pet-quips-studio.ts`、`pet-quip-spontaneous.ts`）：**
+  - 在 macOS Metal 六面 3D 刚体钛板与 Studio WebGL2（开启预乘 Alpha 混合防辐条镂空）双端实现原片 **2+2 拐杖支撑步态**（阶段 A 外侧双钛板支撑撑起、内侧 OLED 双板共面零撕裂向前跃进；阶段 B 内侧支撑、外侧抬起前摆，交接处 C1 连续零跳变）。
+  - 欢庆舞升级为《星际穿越》标志性 **360° 八角米勒星风车翻滚**，采用单调平滑 `0 → 4π` 旋转（零反向抽回）与平滑枢轴混合（`styleParams.w`），并同步全套中英原片彩蛋（*67 转/分——必须的*、*诚实度 90%*、*笃笃，库珀*、*摩斯 STAY*、*卡冈图雅*、*CASE*）。
+- **全链路回归验证（`tests/PetWalkProbe.swift`、`tests/PetTarsWalkProbe.swift`、`tests/PetWalkClipProbe.swift`、`tests/PetStrideProbe.swift`、`tests/PetPresentationProbe.swift`、`tests/studio-pet-motion.test.mjs`）：**
+  - 新增 macOS Swift 与 Studio 单测，完整覆盖持续循环步行与正面角色即时收步、TARS 2+2 步态 C1 连续性与单调风车翻滚、原著 Rocky 五足与爪部热区、Joi 非黑风衣裙摆零变形及蓝鲸娘非 Q 版步行路由。
+
+---
+
 ## 2.12.0 (2026-12-27)
 
 ## English

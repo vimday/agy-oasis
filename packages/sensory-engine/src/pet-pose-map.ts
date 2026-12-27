@@ -40,7 +40,7 @@ export function companionTake(id: string, width: number, height: number, pose?: 
   }
   if (id === 'joi' && width === 3640 && height === 2520) return { cols: 13, rows: 9, loopStart: 46, loopEnd: 79, scale: 1.065, dx: -1, dy: -3 };
   if (id === 'joi' && width === 3200 && height === 2560) return { cols: 10, rows: 8, loopStart: 0, loopEnd: 80, scale: 1.065, dx: -1, dy: -3 };
-  if (id === 'rocky' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 23, loopEnd: 46, scale: 1.125, dx: 0, dy: 0 };
+  if (id === 'rocky' && width === 2880 && height === 2560) return { cols: 9, rows: 8, loopStart: 18, loopEnd: 54, scale: 1.125, dx: 0, dy: 0 };
 }
 
 export function defaultPoseForCompanion(id: VectorCompanionId): string {

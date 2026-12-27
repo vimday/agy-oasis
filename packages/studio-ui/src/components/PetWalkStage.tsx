@@ -4,7 +4,7 @@ import { toZhTw } from '@agy-oasis/i18n/studio';
 import { ZOOM } from './pet-stage-approach.js';
 import { sheetPainter } from './pet-stage-sheet.js';
 import {
-  fitStageWalk, guideStageWalk, patrolStage, releaseStageWalk, stageHop, stepStageWalk, walkTo, type StageWalk,
+  fitStageWalk, guideStageWalk, releaseStageWalk, stageHop, startContinuousWalk, stepStageWalk, stopContinuousWalk, walkTo, type StageWalk,
 } from './pet-stage-walk.js';
 
 interface Props {
@@ -14,10 +14,11 @@ interface Props {
   hint: string;
   locale: string;
   onWalkDrag: () => boolean;
+  onLoopChange?: (looping: boolean) => void;
   children: ComponentChildren;
 }
 
-export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, children }: Props) {
+export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, onLoopChange, children }: Props) {
   const label = (zh: string, en: string) => locale === 'zh-TW' ? toZhTw(zh) : locale === 'zh-CN' ? zh : en;
   const { front, forward, sheet } = walk;
   const playable = enabled && walk.canWalk;
@@ -28,8 +29,10 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
   const frames = useRef<HTMLCanvasElement>(null);
   const press = useRef<{ id: number; x: number; offset: number; lastX: number; lastY: number } | null>(null);
   const windowRelease = useRef<(() => void) | null>(null);
+  const onLoopChangeRef = useRef(onLoopChange);
+  onLoopChangeRef.current = onLoopChange;
   const controls = useRef<{
-    go: (x: number) => void; patrol: () => void; sync: () => void; reduced: () => boolean;
+    go: (x: number) => void; startLoop: () => void; toggleLoop: () => void; stopLoop: () => void; sync: () => void; reduced: () => boolean;
   } | null>(null);
   const clearPress = () => {
     windowRelease.current?.();
@@ -43,8 +46,15 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     if (sheet && !drawSheet) return;
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let frame = 0, previous = 0;
-    let visible = true, disposed = false;
+    let visible = true, disposed = false, lastLoop = false;
+    const reportLoop = () => {
+      if (lastLoop !== walk.continuous) {
+        lastLoop = walk.continuous;
+        onLoopChangeRef.current?.(walk.continuous);
+      }
+    };
     const show = () => {
+      reportLoop();
       if (drawSheet && walk.moving) drawSheet(walk.elapsed);
       if (walk.id === 'pup' && !sheet?.fit) {
         const t = walk.moving ? Math.min(1, walk.elapsed) : 0;
@@ -91,7 +101,18 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
     };
     controls.current = {
       go: x => { walkTo(walk, x, media?.matches); sync(); },
-      patrol: () => { if (!media?.matches) { patrolStage(walk); sync(); } },
+      startLoop: () => {
+        if (media?.matches) { reportLoop(); return; }
+        if (!walk.continuous) startContinuousWalk(walk);
+        sync();
+      },
+      toggleLoop: () => {
+        if (media?.matches) { reportLoop(); return; }
+        if (walk.continuous) stopContinuousWalk(walk);
+        else startContinuousWalk(walk);
+        sync();
+      },
+      stopLoop: () => { if (walk.continuous) { stopContinuousWalk(walk); sync(); } },
       sync, reduced: () => !!media?.matches,
     };
     const resize = () => { if (!disposed) { fitStageWalk(walk, el.clientWidth); sync(); } };
@@ -117,21 +138,29 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
       document.removeEventListener('visibilitychange', sync);
       if (frame) cancelAnimationFrame(frame);
       walkTo(walk, 0, true);
+      if (lastLoop) onLoopChangeRef.current?.(false);
       walk.onMoving?.(false);
       for (const key of ['x', 'goal', 'scale', 'drop', 'lift']) el.style.removeProperty('--walk-' + key);
     };
   }, [playable, walk]);
 
   useLayoutEffect(() => {
-    if (patrol) controls.current?.patrol();
+    if (patrol) controls.current?.startLoop();
+    else controls.current?.stopLoop();
   }, [patrol]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (!playable || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (forward && event.key === ' ') {
+      event.preventDefault(); event.stopPropagation();
+      if (event.repeat) return;
+      clearPress(); releaseStageWalk(walk);
+      controls.current?.toggleLoop();
+      return;
+    }
     let goal = walk.goal;
     if (forward) {
-      if (event.key === ' ') goal = 1;
-      else if (event.key === 'Escape' || event.key === 'Home') goal = 0;
+      if (event.key === 'Escape' || event.key === 'Home') goal = 0;
       else return;
     } else switch (event.key) {
       case 'ArrowLeft': goal = Math.min(goal, walk.offset) - walk.cycle * 1.5; break;
@@ -149,7 +178,9 @@ export function PetWalkStage({ walk, enabled, patrol, hint, locale, onWalkDrag, 
   };
   const onClick = (event: MouseEvent) => {
     const bounds = ref.current?.getBoundingClientRect();
-    if (bounds) controls.current?.go(forward ? 1 : event.detail === 0 ? 0 : event.clientX - bounds.left - bounds.width / 2);
+    if (!bounds) return;
+    if (forward) controls.current?.toggleLoop();
+    else controls.current?.go(event.detail === 0 ? 0 : event.clientX - bounds.left - bounds.width / 2);
   };
   const onRelease = (event?: PointerEvent) => {
     if (!press.current || (event && event.pointerId !== press.current.id)) return;

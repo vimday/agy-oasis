@@ -254,7 +254,40 @@ enum PetWalkProbe {
         }
         shortRunwayDrag()
         resumeAtContact("tars")
-        resumeAtContact("whale", pose: "hoodie")
+        // Non-chibi whale moods/outfits must route to bundled 24fps whale/walk.webp (zero mesh warp).
+        precondition(PetWalkClip.load("whale", pose: "hoodie") != nil)
+        precondition(PetWalkClip.load("whale", pose: "r1") != nil)
+        // Continuous looping stroll keeps walking past a single clip cycle until explicitly stopped.
+        do {
+            var loopPet = PetPhysicsState()
+            loopPet.triggerStroll(character: "pup", origin: .zero, size: .zero, now: 0, continuous: true)
+            for i in 1...480 {
+                _ = loopPet.tick(dt: 1.0 / 60.0, now: Double(i) / 60.0, character: "pup", charSize: 160, pose: "idle")
+            }
+            precondition(loopPet.isWalking && loopPet.continuousWalk && loopPet.walkFrame != nil)
+            loopPet.stopContinuousWalk(now: 8.0)
+            precondition(!loopPet.continuousWalk)
+            for i in 1...180 {
+                _ = loopPet.tick(dt: 1.0 / 60.0, now: 8.0 + Double(i) / 60.0, character: "pup", charSize: 160, pose: "idle")
+            }
+            precondition(!loopPet.isWalking && loopPet.walkFrame == nil)
+
+            // Front-facing non-clip walkers (tars & joi/sync) must settle within 1 step after stopContinuousWalk (no 8s extra march).
+            for (ch, ps) in [("tars", "idle"), ("joi", "sync")] {
+                var fPet = PetPhysicsState()
+                fPet.triggerStroll(character: ch, origin: .zero, size: .zero, now: 0, pose: ps, continuous: true)
+                for i in 1...480 {
+                    _ = fPet.tick(dt: 1.0 / 60.0, now: Double(i) / 60.0, character: ch, charSize: 160, pose: ps)
+                }
+                precondition(fPet.isWalking && fPet.continuousWalk)
+                fPet.stopContinuousWalk(now: 8.0)
+                precondition(!fPet.continuousWalk)
+                for i in 1...75 {
+                    _ = fPet.tick(dt: 1.0 / 60.0, now: 8.0 + Double(i) / 60.0, character: ch, charSize: 160, pose: ps)
+                }
+                precondition(!fPet.isWalking && fPet.gait.amount == 0, "\(ch)/\(ps) failed to settle promptly after stopContinuousWalk")
+            }
+        }
         dragGuards()
         for id in ["golden", "rocky", "joi"] {
             precondition(PetWalkProfile(character: id, pose: "idle") == nil)

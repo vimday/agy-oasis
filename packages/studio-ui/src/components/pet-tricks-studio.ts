@@ -22,11 +22,11 @@ const TARS_HUMOR_STEPS = [0, 60, 75, 90, 100] as const;
 const BOND_LEVELS = [0, 12, 30, 60, 100] as const;
 
 const TARS_QUIPS: Readonly<Record<number, readonly [string, string]>> = {
-  0: ['Humor 0%: Absolute honesty.', '幽默度 0%：绝对诚实模式。'],
-  60: ['Humor 60%: Knock knock, Cooper.', '幽默度 60%：敲敲，库珀。'],
-  75: ['Humor 75%: Cue light ready ◈', '幽默度 75%：我有笑话提示灯 ◈'],
-  90: ['Humor 90%: Gravity is optional ◈', '幽默度 90%：引力只是建议 ◈'],
-  100: ['Humor 100%! Pinwheel engaged! ◈', '幽默度 100%！永恒号风车起飞！◈'],
+  0: ['Humor 0%: Honesty 90%. All telemetry.', '幽默度 0%：诚实度 90%，绝对冷静。'],
+  60: ['Humor 60%: Knock, knock, Cooper.', '幽默度 60%：笃笃，库珀。冷笑话待机。'],
+  75: ['Humor 75%: I have a cue light ◈', '幽默度 75%：我有笑话提示灯 ◈'],
+  90: ['Humor 90%: 67 RPM? Necessary ◈', '幽默度 90%：67 RPM 对接？必须的 ◈'],
+  100: ['Humor 100%! Miller’s Planet pinwheel! ◈', '幽默度 100%！米勒星风车滚翻全开！◈'],
 };
 
 export function tarsHumorQuip(pct: number, isZh: boolean, locale?: string): string {

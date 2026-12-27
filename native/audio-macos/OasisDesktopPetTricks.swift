@@ -42,11 +42,11 @@ enum PetTrickQuips {
 
     static func tarsHumor(_ pct: Int, zh: Bool) -> String {
         switch pct {
-        case 0:   return zh ? "幽默度 0%：绝对诚实模式。" : "Humor 0%: Absolute honesty."
-        case 60:  return zh ? "幽默度 60%：敲敲，库珀。" : "Humor 60%: Knock knock, Cooper."
-        case 75:  return zh ? "幽默度 75%：我有笑话提示灯 ◈" : "Humor 75%: Cue light ready ◈"
-        case 90:  return zh ? "幽默度 90%：引力只是建议 ◈" : "Humor 90%: Gravity is optional ◈"
-        default:  return zh ? "幽默度 100%！永恒号风车起飞！◈" : "Humor 100%! Pinwheel engaged! ◈"
+        case 0:   return zh ? "幽默度 0%：诚实度 90%，绝对冷静。" : "Humor 0%: Honesty 90%. All telemetry."
+        case 60:  return zh ? "幽默度 60%：笃笃，库珀。冷笑话待机。" : "Humor 60%: Knock, knock, Cooper."
+        case 75:  return zh ? "幽默度 75%：我有笑话提示灯 ◈" : "Humor 75%: I have a cue light ◈"
+        case 90:  return zh ? "幽默度 90%：67 RPM 对接？必须的 ◈" : "Humor 90%: 67 RPM? Necessary ◈"
+        default:  return zh ? "幽默度 100%！米勒星风车滚翻全开！◈" : "Humor 100%! Miller’s Planet pinwheel! ◈"
         }
     }
 
@@ -404,29 +404,39 @@ enum PetTrickRenderer {
             ctx.fillEllipse(in: CGRect(x: 51.0, y: 6.1, width: 4.0, height: 4.0))
 
         case .rockyFistBumpChallenge:
-            // Pulsing amber sonar target rings inviting user click (smooth envelope in & out)
+            // Canon Project Hail Mary hexagonal Xenonite acoustic sonar rings inviting Fist My Bump
             let challFade = CGFloat(min(1.0, p / 0.12) * min(1.0, (1.0 - p) / 0.18))
             for ring in 0..<2 {
                 let rp = (p * 3.0 + Double(ring) * 0.5).truncatingRemainder(dividingBy: 1.0)
                 let rad = CGFloat(11.0 + rp * 17.0)
-                let a = CGFloat(sin(rp * .pi) * (isDark ? 0.78 : 0.66)) * challFade
+                let a = CGFloat(sin(rp * .pi) * (isDark ? 0.80 : 0.68)) * challFade
                 ctx.setStrokeColor(rgba(251, 191, 36, a))
-                ctx.setLineWidth(1.5)
-                ctx.strokeEllipse(in: CGRect(x: 32 - rad, y: 32 - rad, width: rad * 2, height: rad * 2))
+                ctx.setLineWidth(1.45)
+                strokeHexagon(in: ctx, cx: 32, cy: 32, r: rad, rot: CGFloat(rp * 0.35))
             }
             PetVectorRenderer.drawVectorNote(in: ctx, x: 50, y: 12 - CGFloat(sin(p * .pi * 6.0) * 2.0), color: rgba(52, 211, 153, 0.88 * challFade))
 
         case .rockyFistBumpSuccess:
-            // Emerald + amber dual acoustic shockwave (both rings reach exact 0.0 alpha)
+            // Hexagonal Xenonite resonance wave + orbiting 25.984 um Astrophage IR specks
             for ring in 0..<2 {
                 let delay = Double(ring) * 0.14
                 let rp = max(0.0, min(1.0, (p - delay) / (1.0 - delay)))
                 guard rp > 0.01 && rp < 0.999 else { continue }
-                let rad = CGFloat(8.0 + rp * 24.0)
-                let a = CGFloat(sin(rp * .pi) * 0.90)
+                let rad = CGFloat(8.5 + rp * 23.0)
+                let a = CGFloat(sin(rp * .pi) * 0.92)
                 ctx.setStrokeColor(ring == 0 ? rgba(52, 211, 153, a) : rgba(251, 191, 36, a))
-                ctx.setLineWidth(2.0 * CGFloat(1.0 - rp * 0.4))
-                ctx.strokeEllipse(in: CGRect(x: 32 - rad, y: 30 - rad, width: rad * 2, height: rad * 2))
+                ctx.setLineWidth(1.9 * CGFloat(1.0 - rp * 0.4))
+                strokeHexagon(in: ctx, cx: 32, cy: 30, r: rad, rot: CGFloat(rp * 0.52))
+            }
+            let moteFade = CGFloat(sin(p * .pi))
+            for idx in 0..<3 {
+                let ang = CGFloat(p * .pi * 2.4 + Double(idx) * (.pi * 2.0 / 3.0))
+                let mx = 32.0 + cos(ang) * CGFloat(12.0 + p * 12.0)
+                let my = 30.0 + sin(ang) * CGFloat(10.0 + p * 8.0)
+                ctx.setFillColor(rgba(220, 38, 38, 0.72 * moteFade))
+                ctx.fillEllipse(in: CGRect(x: mx - 2.1, y: my - 2.1, width: 4.2, height: 4.2))
+                ctx.setFillColor(rgba(15, 15, 20, 0.95 * moteFade))
+                ctx.fillEllipse(in: CGRect(x: mx - 1.1, y: my - 1.1, width: 2.2, height: 2.2))
             }
 
         case .whaleBubbleFeast:
@@ -518,5 +528,16 @@ enum PetTrickRenderer {
             break
         }
         ctx.restoreGState()
+    }
+
+    private static func strokeHexagon(in ctx: CGContext, cx: CGFloat, cy: CGFloat, r: CGFloat, rot: CGFloat) {
+        ctx.beginPath()
+        for i in 0..<6 {
+            let a = rot + CGFloat(i) * (.pi / 3.0)
+            let pt = CGPoint(x: cx + cos(a) * r, y: cy + sin(a) * r)
+            if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+        }
+        ctx.closePath()
+        ctx.strokePath()
     }
 }

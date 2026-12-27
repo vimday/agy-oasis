@@ -183,7 +183,7 @@ enum PetSkeletonAnatomy {
         case ("joi", "billboard"):
             return (.init(0.422, 0.905), .init(0.558, 0.905), .init(0.062, 0.160))
         case ("rocky", "idle"), ("rocky", "waiting"):
-            return (.init(0.118, 0.579), .init(0.313, 0.862), .init(0.134, 0.167))
+            return (.init(0.110, 0.634), .init(0.254, 0.942), .init(0.125, 0.155))
         case ("rocky", "eva"):
             return (.init(0.277, 0.834), .init(0.717, 0.834), .init(0.145, 0.205))
         case ("rocky", "xenonite"):
@@ -382,27 +382,27 @@ enum PetSkeletonAnatomy {
             let twoClaws = poseKey == "happy"
             let hasClaw = isHero || twoClaws || poseKey == "waiting"
             let holdingTool = poseKey == "working" || poseKey == "reading"
-            let shellY: Float = twoClaws ? 0.661 : (holdingTool ? 0.561 : 0.405)
+            let shellY: Float = twoClaws ? 0.545 : (holdingTool ? 0.520 : 0.482)
             let claw: PetBoneRest
             if holdingTool {
                 // Move the held object together with both hands, away from rear legs.
-                claw = PetBoneRest(parent: 0, pivot: .init(0.635, 0.835), center: .init(0.687, 0.858),
-                                   radius: .init(0.220, 0.102), strength: 1.6, pinRelax: 1)
+                claw = PetBoneRest(parent: 0, pivot: .init(0.560, 0.720), center: .init(0.580, 0.760),
+                                   radius: .init(0.220, 0.110), strength: 1.5, pinRelax: 1)
             } else {
-                // The happy pose is crouched, with both claws about a quarter-frame lower.
-                claw = PetBoneRest(parent: 0, pivot: twoClaws ? .init(0.805, 0.779) : .init(0.814, 0.517),
-                                   center: twoClaws ? .init(0.888, 0.703) : .init(0.896, 0.468), radius: .init(0.116, 0.138),
-                                   strength: hasClaw ? 1.60 : 0, pinRelax: isDragging ? 1 : 0)
+                // Canon 5-legged Rocky: idle/waiting raised front-right tridactyl claw at (.745, .600), happy Jazz Hands high at (.74, .28).
+                claw = PetBoneRest(parent: 0, pivot: twoClaws ? .init(0.680, 0.360) : .init(0.665, 0.583),
+                                   center: twoClaws ? .init(0.750, 0.275) : .init(0.745, 0.600), radius: .init(0.088, 0.095),
+                                   strength: hasClaw ? 1.55 : 0, pinRelax: isDragging ? 1 : 0)
             }
             return [
-                PetBoneRest(parent: -1, pivot: .init(0.498, 0.560), center: .init(0.498, 0.520), radius: .init(0.22, 0.15), strength: 0.42, pinRelax: 0),
-                PetBoneRest(parent: 0,  pivot: .init(0.498, shellY), center: .init(0.495, shellY), radius: .init(0.20, 0.13), strength: 0.88, pinRelax: 0),
+                PetBoneRest(parent: -1, pivot: .init(0.498, 0.580), center: .init(0.498, 0.540), radius: .init(0.22, 0.15), strength: 0.42, pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.498, shellY), center: .init(0.498, shellY), radius: .init(0.20, 0.13), strength: 0.88, pinRelax: 0),
                 // Carapace uses spine(1); head(2) stays 0 so rocky stone stays rigid (never rubbery!)
-                PetBoneRest(parent: 1,  pivot: .init(0.498, 0.408), center: .init(0.495, 0.405), radius: .init(0.12, 0.10), strength: 0.0,  pinRelax: 0),
-                PetBoneRest(parent: 0,  pivot: .init(0.440, 0.270), center: .init(0.430, 0.240), radius: .init(0.075, 0.070), strength: isHero ? 0.55 : 0.35, pinRelax: 0),
-                PetBoneRest(parent: 0,  pivot: .init(0.320, 0.540), center: .init(0.140, 0.560), radius: .init(0.095, 0.075), strength: isDragging ? 0.85 : (isHero ? 0.50 : 0.32), pinRelax: isDragging ? 1.0 : 0.45),
-                PetBoneRest(parent: 0, pivot: twoClaws ? .init(0.342, 0.879) : .init(0.380, 0.580),
-                            center: twoClaws ? .init(0.291, 0.775) : .init(0.310, 0.820), radius: .init(0.11, 0.14),
+                PetBoneRest(parent: 1,  pivot: .init(0.498, 0.455), center: .init(0.498, 0.455), radius: .init(0.12, 0.10), strength: 0.0,  pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.405, 0.250), center: .init(0.385, 0.205), radius: .init(0.075, 0.070), strength: isHero ? 0.52 : 0.32, pinRelax: 0),
+                PetBoneRest(parent: 0,  pivot: .init(0.300, 0.560), center: .init(0.130, 0.610), radius: .init(0.095, 0.075), strength: isDragging ? 0.85 : (isHero ? 0.45 : 0.30), pinRelax: isDragging ? 1.0 : 0.45),
+                PetBoneRest(parent: 0, pivot: twoClaws ? .init(0.310, 0.360) : .init(0.340, 0.620),
+                            center: twoClaws ? .init(0.245, 0.275) : .init(0.254, 0.860), radius: .init(0.10, 0.12),
                             strength: twoClaws ? 1.36 : (isDragging ? 0.88 : 0), pinRelax: isDragging ? 1 : 0),
                 claw,
                 PetBoneRest(parent: 0,  pivot: .init(0.500, 0.660), center: .init(0.500, 0.800), radius: .init(0.26, 0.14), strength: isDragging ? 0.72 : 0.0, pinRelax: isDragging ? 1.0 : 0),

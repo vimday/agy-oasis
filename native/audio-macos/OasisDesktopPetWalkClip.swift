@@ -74,7 +74,7 @@ struct PetWalkClip {
         if character == "whale" && !pose.isEmpty && pose != "idle" {
             if pose == "chibi", PetArtCache.isBundled("whale", pose: "chibi"),
                let chibi = store.load("whale", now: now, action: "walk_chibi") { return chibi }
-            return nil
+            return store.load("whale", now: now)
         }
         if character == "joi" && !pose.isEmpty && pose != "coat" {
             if joiVariants.contains(pose), PetArtCache.isBundled("joi", pose: pose),

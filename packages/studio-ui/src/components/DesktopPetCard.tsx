@@ -101,7 +101,7 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
   const livingFx = usePetLivingFx({ character, mood: resting ? 'sleep' : previewMood, specimenRef: focusRef, onSpontaneousBeat: handleSpontaneousBeat, onRubBeat: handleRubBeat });
   const clearPokeTimers = useCallback(() => {
     setHopping(false); setPokeFlash(false);
-    for (const r of [hopTimerRef, flashTimerRef]) { if (r.current) { clearTimeout(r.current); r.current = null; } }
+    for (const r of [hopTimerRef, flashTimerRef]) if (r.current) { clearTimeout(r.current); r.current = null; }
   }, []);
   useEffect(() => { clearPokeTimers(); setHoverStyle(null); }, [rawChar, clearPokeTimers]);
   const nativeLive = Boolean(available && pet.enabled);
@@ -111,8 +111,12 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
     spawnBurst: livingFx.spawnBurst, triggerSpin: livingFx.triggerSpin, triggerTreat: livingFx.triggerTreat, clearPokeTimers,
   });
   const displayMood: VectorCompanionMood = resting ? previewMood : tricks.isRockyChallenge ? 'waiting' : pokeFlash ? 'complete' : previewMood;
+  const [walkingLoop, setWalkingLoop] = useState(false);
+  useEffect(() => { setWalkingLoop(false); }, [rawChar, resting, pet.style]);
   const runNavPlay = (kind: 'stroll' | 'chase') => {
-    clearPokeTimers(); livingFx.triggerStroll(); setQuipText(pickStudioQuip(character, kind, isZh, quipOpts));
+    clearPokeTimers();
+    if (kind === 'stroll' && !customEntry) { const next = !walkingLoop; setWalkingLoop(next); if (next) setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
+    else { livingFx.triggerStroll(); setQuipText(pickStudioQuip(character, kind, isZh, quipOpts)); }
     if (canChime) playPreviewChime(character, kind === 'chase', (snapshot.sensory?.volume ?? 0.45) * (kind === 'chase' ? 0.85 : 0.78));
     sendNativePetPlay(api, nativeLive, kind);
   };
@@ -257,10 +261,9 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
 
       <div class="oasis-pet-stage" style={{ '--pet-accent': VECTOR_COMPANION_META[character].accentHex, '--projection-size': walk.size + 'px' }}>
         <button type="button" class="oasis-pet-quip" data-combo={isCombo ? '1' : '0'} aria-live="polite" onClick={resting ? wakeFirst : handleChat}>{quip}</button>
-        <PetWalkStage walk={walk} enabled={stageEnabled} patrol={livingFx.strolling} hint={hint} locale={locale} onWalkDrag={() => {
+        <PetWalkStage walk={walk} enabled={stageEnabled} patrol={walkingLoop} hint={hint} locale={locale} onLoopChange={setWalkingLoop} onWalkDrag={() => {
           if (!microPlay.claimWalk()) return false;
-          projection.stop(); greet.stop(); livingFx.onPointerLeave();
-          return true;
+          setWalkingLoop(false); projection.stop(); greet.stop(); livingFx.onPointerLeave(); return true;
         }}>
           <button ref={focusRef} type="button" class="oasis-pet-specimen" data-hop={hopping && !resting ? character : '0'} data-resting={resting ? '1' : '0'}
             data-typing={typing && portrait.morph === 'none' ? '1' : undefined}
@@ -297,17 +300,13 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
         <PetMoodPicker preview={preview} locale={locale} t={t} reset={resetPreview} />
         {!customEntry && (
           <div class="oasis-pet-styles" role="group" aria-label={activeName} onMouseLeave={() => setHoverStyle(null)}>
-            {styleIds.map((st) => {
-              const selected = selectedStyle === st;
-              return (
-                <button key={st} type="button" disabled={!!wake} data-active={String(selected)} aria-pressed={selected}
-                  onMouseEnter={() => { if (!resting) setHoverStyle(st); }}
-                  onClick={() => { surprise.cancelMontage(); clearPokeTimers(); setTapCount(0); setHoverStyle(null); void onPetChange({ style: st }); }}>
-                  <span class="oasis-pet-style-dot" data-style={st} aria-hidden="true" />
-                  {resolvePetStyleLabel(st, locale)}
-                </button>
-              );
-            })}
+            {styleIds.map((st) => (
+              <button key={st} type="button" disabled={!!wake} data-active={String(selectedStyle === st)} aria-pressed={selectedStyle === st}
+                onMouseEnter={() => { if (!resting) setHoverStyle(st); }}
+                onClick={() => { surprise.cancelMontage(); clearPokeTimers(); setTapCount(0); setHoverStyle(null); void onPetChange({ style: st }); }}>
+                <span class="oasis-pet-style-dot" data-style={st} aria-hidden="true" />{resolvePetStyleLabel(st, locale)}
+              </button>
+            ))}
             <button type="button" disabled={!!wake} class="oasis-pet-surprise-btn" data-rolling={surprise.rolling ? '1' : '0'} onClick={resting ? wakeFirst : surprise.triggerSurprise}>
               {isZh ? zh('✦ 随机盲盒') : '✦ Surprise'}
             </button>
@@ -317,8 +316,8 @@ export function DesktopPetCard({ snapshot, isDark, onSensoryChange, onPetChange,
           <button type="button" class="oasis-pet-action-btn" onClick={resting ? wakeFirst : tricks.triggerSignatureTrick}>{customEntry ? (isZh ? zh('✦ 互动') : '✦ Play') : (isZh ? zh(PET_PLAY_LABELS[character][1]) : PET_PLAY_LABELS[character][0])}</button>
           <button type="button" class="oasis-pet-action-btn" onClick={resting ? wakeFirst : handleChat}>{isZh ? zh('💬 聊一句') : '💬 Chat'}</button>
           <button type="button" class="oasis-pet-action-btn" onClick={resting ? wakeFirst : tricks.triggerDance}>{isZh ? zh('♪ 欢庆舞') : '♪ Dance'}</button>
-          {canNavigate && <button type="button" class="oasis-pet-action-btn" onClick={() => runNavPlay('stroll')}>
-            {stageEnabled && walk.forward ? (isZh ? zh('🐾 走近') : '🐾 Step closer') : (isZh ? zh('🐾 巡逻') : '🐾 Stroll')}</button>}
+          {canNavigate && <button type="button" class="oasis-pet-action-btn" data-active={walkingLoop ? '1' : '0'} aria-pressed={walkingLoop} onClick={() => runNavPlay('stroll')}>
+            {walkingLoop ? (isZh ? zh('⏹ 停止步行') : '⏹ Stop Walk') : (isZh ? zh('🐾 持续步行') : '🐾 Walk')}</button>}
           {canNavigate && nativeLive && (customEntry || !walk.forward) && <button type="button" class="oasis-pet-action-btn" onClick={() => runNavPlay('chase')}>{isZh ? zh('🎯 追光标') : '🎯 Chase'}</button>}
         </div>
       </div>

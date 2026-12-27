@@ -10,7 +10,7 @@ extension PetWalkClip {
         case ("pup", 48): return 17..<37
         case ("golden", 72): return 22..<44
         case ("whale", 72): return clipKey.hasPrefix("walk_chibi/") ? 21..<46 : 19..<59
-        case ("rocky", 72): return 23..<46
+        case ("rocky", 72): return 18..<54
         case ("joi", 72):
             if clipKey.hasPrefix("walk_cyber/") { return 31..<56 }
             if clipKey.hasPrefix("walk_billboard/") { return 24..<58 }
@@ -66,7 +66,8 @@ struct PetDragWalk {
 
     mutating func tick(now: Double, held: Bool, gait: inout PetGaitClock, character: String, pose: String) -> Double {
         guard let start = startedAt else { return 0 }
-        let moving = held && now - movedAt < 0.14
+        let grace = gait.clip != nil ? 0.38 : 0.22
+        let moving = held && now - movedAt < grace
         let elapsed = max(0, now - start)
         let delta = pendingDistance * facing
         pendingDistance = 0
@@ -93,6 +94,7 @@ struct PetGaitClock {
     private var dragTime: Double?
     private var nextContact = 0.0
     var repeatWhileGuided = false
+    var hasDragTake: Bool { dragTime != nil }
 
     static func available(_ character: String) -> Bool {
         switch character {
@@ -130,11 +132,11 @@ struct PetGaitClock {
         repeatWhileGuided = false
         clip = PetWalkClip.load(character, pose: pose)
         dragTime = nil
+        direction = Self.facesViewer(character) ? 0 : 1
         if clip != nil {
             clipTime = 0
             cycles = 0
             ramp = 0
-            direction = Self.facesViewer(character) ? 0 : 1
         }
         return true
     }
@@ -225,13 +227,10 @@ struct PetGaitClock {
             let end = Double(loop.upperBound) / clip.fps
             let period = Double(loop.count) / clip.fps
             let t = first ? elapsed : clipTime + dt
-            if moving && clipTime < end && t >= end {
+            if moving && t >= end {
+                // Keep looping smoothly through [start, end) without outro lockout or rewinding to frame 0.
                 clipTime = start + (t - end).truncatingRemainder(dividingBy: period)
-            } else if moving && t >= clip.duration {
-                // The pointer resumed during the outro. Finish it before
-                // starting another take instead of cutting back mid-pose.
-                clipTime = t.truncatingRemainder(dividingBy: clip.duration)
-            } else if !moving && character == "joi" && clipTime < start && t >= start {
+            } else if !moving && !repeatWhileGuided && character == "joi" && clipTime < start && t >= start {
                 // The long runway take has matching contacts at 46 and 79.
                 // A short drag can land on the latter and settle immediately.
                 clipTime = t + period
@@ -442,38 +441,30 @@ enum PetWalkProfile: String {
         var w = PetWalkVertex()
         w.source = .init(uv.x, uv.y, Float(seamColumn), 0)
         if isJoi {
+            // Keep Joi's face, sleeves, hands, and full dress/raincoat silhouette 100% distortion-free!
+            // Confine alternating heel/boot stride strictly below the hem line so fabric & torso never warp like taffy.
             let split = seam(at: y)
-            let hip: Float = self == .joiRain ? 330 : 344
-            let travel = smooth(hip, 578, y)
-            let load = smooth(hip, 550, y)
-            let r = smooth(split - 58, split + 58, x)
+            let hemCut: Float = self == .joiRain ? 430 : self == .joiNoir ? 498 : 522
+            let travel = smooth(hemCut, 586, y)
+            let load = smooth(hemCut, 574, y)
+            let r = smooth(split - 44, split + 44, x)
             let side = right ?? (x > split)
-            let weight = r + ((side ? 1 : 0) - r) * smooth(splitStart, splitStart + 62, y)
-            let lift = load * (self == .joiRain ? 26 : 19)
+            let weight = r + ((side ? 1 : 0) - r) * smooth(splitStart, splitStart + 44, y)
+            let lift = load * (self == .joiRain ? 13.0 : self == .joiNoir ? 10.5 : 9.5)
             w.feetX = .init((1 - weight) * travel, 0, weight * travel, 0)
             w.feetY = .init(0, -(1 - weight) * lift, 0, -weight * lift)
-            w.bodyX.x = 5.5 * (1 - travel)
-            w.bodyY = .init(0, -4.5 * (1 - load), 0, 0)
-            let knee: Float = 472
-            let fold = smooth(knee - 84, knee, y) * (1 - smooth(knee, 560, y))
-            let bend = (self == .joiRain ? -5.0 : -3.6) * fold
-            w.detailY.x = bend * (1 - r)
-            w.detailY.y = bend * r
-            let hemTop: Float = self == .joiRain ? 290 : 356
-            let hem = smooth(hemTop, hemTop + 72, y) * (1 - smooth(splitStart - 22, splitStart + 22, y))
+            // Subtle unified runway posture cadence (zero horizontal/vertical shear through dress or arms!)
             let headX: Float = self == .joiRain ? 350 : self == .joiSync ? 332 : 319
-            w.detailX.z -= (self == .joiSync ? 5.5 : 4.0) * hem
-            w.turn(headX, hemTop + 20, sway: -(self == .joiSync ? 0.032 : 0.022) * hem)
+            w.bodyX.x = 2.6 * (1 - travel)
+            w.bodyY = .init(0, -2.8 * (1 - load), 0, 0)
+            let hemTop: Float = self == .joiRain ? 320 : 388
+            let hem = smooth(hemTop, hemTop + 64, y) * (1 - smooth(hemCut - 16, hemCut + 18, y))
+            w.detailX.z -= (self == .joiSync ? 2.2 : 1.6) * hem
+            w.turn(headX, hemTop + 24, sway: -(self == .joiSync ? 0.012 : 0.009) * hem)
             let upper = 1 - smooth(150, 290, y)
-            w.bodyX.x -= 3.2 * upper
-            w.detailX.w += 3.5 * upper
-            w.turn(headX, 140, sway: -0.014 * upper, trail: 0.012 * upper)
-            if self != .joiNoir {
-                let lArm = smooth(170, 235, x) * (1 - smooth(272, 312, x)) * smooth(145, 200, y) * (1 - smooth(310, 365, y))
-                let rArm = smooth(368, 405, x) * (1 - smooth(438, 480, x)) * smooth(145, 200, y) * (1 - smooth(310, 365, y))
-                w.turn(headX - 48, 150, swing: -0.052 * lArm, trail: -0.028 * lArm)
-                w.turn(headX + 52, 150, swing: 0.052 * rArm, trail: 0.028 * rArm)
-            }
+            w.bodyX.x -= 1.4 * upper
+            w.detailX.w += 1.6 * upper
+            w.turn(headX, 140, sway: -0.008 * upper, trail: 0.007 * upper)
             return w
         }
         let small = self == .chibi

@@ -577,20 +577,23 @@ extension OasisDesktopPetPanel {
             playSub.addItem(withTitle: hint, action: nil, keyEquivalent: "")
         }
         playSub.addItem(.separator())
+        let walkingNow = physicsState.isStrolling && physicsState.continuousWalk
         let plays: [(id: String, title: String)] = [
             ("chat", zh ? "💬 闲聊一句" : "💬 Chat / Random Quip"),
             ("signature_trick", PetTrickQuips.signatureMenuTitle(character: state.character, zh: zh)),
+            ("tars_pinwheel", zh ? "星形风车翻滚 ✦" : "Pinwheel Asterisk Roll ✦"),
             ("dance", zh ? "四拍欢庆舞 ♪" : "Celebration Dance ♪"),
             ("toss_treat", zh ? "投喂零食 / 白米饭 / 棱镜" : "Toss Treat / Rice / Prism"),
             ("spin_flourish", zh ? "元气轻跃 ✦" : "Playful Flourish ✦"),
-            ("stroll", PetGaitClock.facesViewer(state.character)
-                ? (zh ? "向我走近" : "Come Closer")
-                : (zh ? "桌面漫步巡逻 🐾" : "Desktop Stroll 🐾")),
+            ("stroll", walkingNow
+                ? (zh ? "停止步行 ⏹" : "Stop Walking ⏹")
+                : (zh ? "持续循环步行 🐾" : "Continuous Walk 🐾")),
             ("chase", zh ? "追逐鼠标光标 🎯" : "Playful Cursor Chase 🎯"),
             ("hologram_morph", zh ? "随机变装秀" : "Surprise Morph Show"),
             ("amaze_chord", zh ? "演奏专属和弦 ♪" : "Play Chime Chord ♪"),
         ]
         for pl in plays {
+            if pl.id == "tars_pinwheel" && state.character != "tars" { continue }
             if pl.id == "stroll" && !canWalk { continue }
             if pl.id == "chase" && (!canWalk || PetGaitClock.facesViewer(state.character)) { continue }
             let mi = NSMenuItem(title: pl.title, action: #selector(menuQuickPlay(_:)), keyEquivalent: "")

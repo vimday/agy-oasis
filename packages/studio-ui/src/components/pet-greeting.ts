@@ -8,7 +8,7 @@ export function greetingArt(id: string, pose: string, art?: Record<string, strin
 }
 
 export function poseWalkArt(id: string, pose: string, art?: Record<string, string>) {
-  if (id === 'whale' && pose !== 'idle') return pose === 'chibi' ? art?.walk_chibi : undefined;
+  if (id === 'whale' && pose !== 'idle') return pose === 'chibi' ? art?.walk_chibi : art?.walk;
   if (id === 'joi' && pose !== 'coat') return art?.['walk_' + pose];
   return art?.walk;
 }

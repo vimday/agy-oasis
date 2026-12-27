@@ -268,7 +268,7 @@ enum PetStrideProbe {
             }
         }
         gesture("whale", kind: .hoverGreet, hand: .init(7.0 / 24, 7.0 / 32), minimum: 0.020)
-        gesture("rocky", kind: .clawTap, hand: .init(22.0 / 24, 13.0 / 32), minimum: 0.030)
+        gesture("rocky", kind: .clawTap, hand: .init(18.0 / 24, 19.0 / 32), minimum: 0.025)
         gesture("joi", kind: .hoverGreet, hand: .init(10.0 / 24, 8.0 / 32), minimum: 0.008)
         gesture("joi", kind: .hoverGreet, hand: .init(15.0 / 24, 16.0 / 32), minimum: 0.010)
         strongRub("pup", landmarks: [.init(0.37, 0.348), .init(0.556, 0.356), .init(0.46, 0.407)])

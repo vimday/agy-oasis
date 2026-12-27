@@ -74,8 +74,8 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
   }
   if (id === 'rocky') {
     return [
-      right(115, 227) * left(385, 487) * top(322, 473),
-      0, 0, 0, right(493, 553) * below(164, 232) * top(321, 424) * cap(524, 304, 110),
+      right(150, 235) * left(410, 495) * top(355, 485),
+      0, 0, 0, right(415, 455) * left(520, 548) * below(305, 345) * top(425, 475) * cap(471, 399, 76),
     ];
   }
   if (id === 'joi') {
@@ -94,13 +94,13 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
     const hem = (clasped ? below(271, 361) : below(193, 298)) * (clasped || variant === 'sync' ? top(436, 554) : top(352, 448));
     let legL = 0, legR = 0, shoeL = 0, shoeR = 0;
     if (variant === 'sync' || variant === 'rain' || variant === 'noir') {
+      // Confine alternating heel/boot stride strictly below the dress/coat hem so fabric & hips never warp!
       const ch = rain ? 346 : clasped ? 320 : 340;
-      const hipY = rain ? 330 : 340, cutY = rain ? 406 : clasped ? 514 : 544;
-      const leg = below(hipY, cutY + 28) * right(ch - 95, ch - 30) * left(ch + 30, ch + 95);
-      const knee = below(446, 530);
-      const half = 18 - 10 * below(cutY - 12, cutY + 34);
-      const r = leg * split(ch - half, ch + half), l = leg - r;
-      legL = l * (1 - knee); legR = r * (1 - knee); shoeL = l * knee; shoeR = r * knee;
+      const hemCut = rain ? 430 : clasped ? 498 : 522;
+      const foot = below(hemCut, 578) * right(ch - 82, ch - 22) * left(ch + 22, ch + 82);
+      const half = 16 - 8 * below(hemCut, hemCut + 40);
+      const r = foot * split(ch - half, ch + half), l = foot - r;
+      shoeL = l; shoeR = r;
     }
     return armWeights([
       top(93, 169) * cap(headX, 104, 110) * (pointing ? left(333, 386) : 1),
@@ -109,11 +109,37 @@ function weights(id: VectorCompanionId, x: number, y: number, variant?: StageVar
       legL, legR, shoeL, shoeR, shoulder * left(headX - 32, headX + 14), shoulder * right(headX - 13, headX + 43),
     ], x, y, variant);
   }
-  // Vertical hinges are continuous with the center display. Each outer
-  // panel turns in depth under orthographic projection, without bending.
-  const core = below(172, 363);
-  return [1, 0, 0, x < 232 ? 1 : 0, x > 408 ? 1 : 0, 0,
-    x < 232 ? 1 : 0, x > 408 ? 1 : 0, x >= 232 && x < 320 ? core : 0, x >= 320 && x <= 408 ? core : 0];
+  // Four independent rigid titanium monolith slabs (exact seams 232 / 320 / 408).
+  // Zero vertical rubber stretch: each slab rotates & vaults as a true solid body.
+  const s0 = x < 232 ? 1 : 0, s1 = x >= 232 && x < 320 ? 1 : 0, s2 = x >= 320 && x <= 408 ? 1 : 0, s3 = x > 408 ? 1 : 0;
+  return [1, 0, 0, s0, s3, 0, s0, s3, s1, s2];
+}
+
+function buildTarsSlabMesh() {
+  // 4 cleanly separated rigid vertical slab strips so 2+2 crutch-stride & 360° pinwheel roll never bridge across seams!
+  const strips: readonly [number, number][] = [[144, 232], [232, 320], [320, 408], [408, 496]];
+  const cols = 8, rows = 40;
+  const vPerStrip = (cols + 1) * (rows + 1);
+  const vertices = new Float32Array(strips.length * vPerStrip * STRIDE);
+  const indices = new Uint16Array(strips.length * cols * rows * 6);
+  let vOff = 0, iOff = 0;
+  strips.forEach(([x0, x1], s) => {
+    const base = s * vPerStrip;
+    const w = [1, 0, 0, s === 0 ? 1 : 0, s === 3 ? 1 : 0, 0, s === 0 ? 1 : 0, s === 3 ? 1 : 0, s === 1 ? 1 : 0, s === 2 ? 1 : 0];
+    for (let r = 0; r <= rows; r++) {
+      const y = r * PORTRAIT_SIZE / rows;
+      for (let c = 0; c <= cols; c++) {
+        const x = x0 + (x1 - x0) * c / cols;
+        vertices.set([x, y, ...w], vOff * STRIDE);
+        vOff++;
+        if (r === rows || c === cols) continue;
+        const i = base + r * (cols + 1) + c, b = i + cols + 1;
+        indices.set([i, i + 1, b, i + 1, b + 1, b], iOff);
+        iOff += 6;
+      }
+    }
+  });
+  return { vertices, indices: indices.subarray(0, iOff) };
 }
 
 function typingWeights(id: VectorCompanionId, x: number, y: number) {
@@ -128,6 +154,7 @@ function typingWeights(id: VectorCompanionId, x: number, y: number) {
 }
 
 export function buildStageMesh(id: VectorCompanionId, typing = false, variant?: StageVariant) {
+  if (id === 'tars' && !typing) return buildTarsSlabMesh();
   const grid = typing ? 160 : 80;
   const weightAt = typing ? typingWeights : weights;
   const width = grid + 1;
@@ -203,8 +230,8 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     rotation(3, 191, 189, limit(j.raisedPaw * 0.32, 7));
     rotation(5, 342, 374, limit(j.tail * 0.41, 7));
   } else if (id === 'rocky') {
-    rotation(0, 301, 304, limit(j.tilt * 0.25, 2), 0, nod * 0.20);
-    rotation(4, 524, 304, limit(j.claw * 0.40, 6));
+    rotation(0, 319, 309, limit(j.tilt * 0.25, 2), 0, nod * 0.20);
+    rotation(4, 426, 373, limit(j.claw * 0.40, 6));
   } else if (id === 'joi') {
     const headX = variant === 'rain' ? 350 : variant === 'sync' ? 332 : variant === 'billboard' ? 310 : variant === 'noir' ? 319 : 323;
     const settle = motion.landing * 3.5;
@@ -213,8 +240,9 @@ export function stageTransforms(id: VectorCompanionId, motion: StageMotion, out 
     rotation(1, headX, 175, 1.3 * balance, -2.6 * balance, -2.5 * balance * balance + settle);
   } else {
     rotation(0, 320, 572, limit(j.tilt * 0.29 + (j.slabR + j.slabL) * 0.10, 2.6), 0, nod * 0.19);
+    const hingeScale = 1 - motion.dance;
     const hinge = (slot: number, x: number, angle: number) => {
-      const scale = Math.cos(limit(angle * 1.9, 24) * Math.PI / 180) - 1;
+      const scale = (Math.cos(limit(angle * 1.9, 24) * Math.PI / 180) - 1) * hingeScale;
       out[slot * 6] = scale;
       out[slot * 6 + 2] = -x * scale;
     };

@@ -246,8 +246,8 @@ test('v2.6 Aesthetics & Studio/Swift Silky Micro-Interactions parity guards', as
   assert.equal(classifyStudioPetZone('whale', 0.42, 0.08), 'ahoge');
   assert.equal(classifyStudioPetZone('whale', 0.45, 0.40), 'plushie');
   assert.equal(classifyStudioPetZone('whale', 0.68, 0.60), 'tail');
-  assert.equal(classifyStudioPetZone('rocky', 0.82, 0.45), 'claw');
-  assert.equal(classifyStudioPetZone('rocky', 0.50, 0.38), 'carapace');
+  assert.equal(classifyStudioPetZone('rocky', 0.74, 0.58), 'claw');
+  assert.equal(classifyStudioPetZone('rocky', 0.50, 0.44), 'carapace');
   assert.equal(classifyStudioPetZone('joi', 0.50, 0.12), 'head');
   assert.equal(classifyStudioPetZone('joi', 0.50, 0.62), 'hem');
   assert.equal(classifyStudioPetZone('tars', 0.50, 0.22), 'oled');

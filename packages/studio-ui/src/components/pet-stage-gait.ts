@@ -15,11 +15,10 @@ export function animateGait(id: VectorCompanionId, m: StageMotion, j: Joints, ro
   const liftL = footLift(m.step) * m.pace, liftR = footLift(m.step + Math.PI) * m.pace;
   if (joiMesh) {
     const cx = variant === 'rain' ? 346 : variant === 'noir' ? 320 : 340;
-    const liftAmp = variant === 'rain' ? 18 : 13;
+    const liftAmp = variant === 'rain' ? 12 : variant === 'noir' ? 9.5 : 8.5;
     for (const side of [0, 1]) {
       const lift = side ? liftR : liftL, contact = side ? m.contactR : m.contactL, bend = side ? -lift : lift;
-      rotate(6 + side, cx + (side ? 16 : -16), 348, -1.1 * bend, 0, -4 * lift + contact * 0.3);
-      rotate(8 + side, cx + (side ? 14 : -14), 584, -0.7 * bend, 2.6 * bend, contact - liftAmp * lift);
+      rotate(8 + side, cx + (side ? 14 : -14), 584, -0.45 * bend, 1.4 * bend, contact - liftAmp * lift);
     }
     return;
   }
@@ -38,10 +37,27 @@ export function animateGait(id: VectorCompanionId, m: StageMotion, j: Joints, ro
     }
     return;
   }
-  // TARS alternates diagonal pairs. Keep the OLED and its frame together.
-  const innerL = footLift(m.step + Math.PI - 0.32), innerR = footLift(m.step - 0.32);
-  rotate(6, 0, 0, 0, 0, m.contactL - 33 * liftL);
-  rotate(7, 0, 0, 0, 0, m.contactR - 33 * liftR);
-  rotate(8, 0, 0, 0, 0, m.contactR - 24 * innerL * m.pace);
-  rotate(9, 0, 0, 0, 0, m.contactL - 24 * innerR * m.pace);
+  // Authentic Interstellar TARS: 360° 8-Spoke Pinwheel Roll on dance + 2+2 Crutch-Stride on walk!
+  if (m.dance > 0.02) {
+    const env = m.dance;
+    const hubs: readonly [number, number][] = [[6, 188], [8, 276], [9, 364], [7, 452]];
+    const cycloid = 1 - Math.cos((((m.spin % 45) + 45) % 45 - 22.5) * Math.PI / 180);
+    hubs.forEach(([slot, cx], i) => {
+      rotate(slot, cx, 310, m.spin + i * 45 * env, (320 - cx) * env, (-26 * cycloid - 14) * env);
+    });
+    return;
+  }
+  // 2+2 Crutch-Stride: Phase A outer {6,7} crutches plant & vault inner core {8,9} forward; Phase B inner plants & outer swings forward.
+  const cycle = ((m.step / (2 * Math.PI)) % 1 + 1) % 1;
+  const p = cycle * 2, outerSwing = p >= 1, t = p - Math.floor(p);
+  const arc = Math.sin(Math.PI * t), raised = arc * arc * m.pace, sweep = -Math.cos(Math.PI * t) * m.pace;
+  const outerRoll = (outerSwing ? 1 : -1) * sweep * 2.2;
+  const outerLift = outerSwing ? 34 * raised : 0;
+  const innerLift = outerSwing ? 0 : 28 * raised;
+  const vault = (outerSwing ? 8 : 22) * raised;
+  const splay = (outerSwing ? 4.2 : 1.8) * raised;
+  rotate(6, 188, 315, -splay - outerRoll, -5 * raised, m.contactR - outerLift - vault * 0.4);
+  rotate(7, 452, 315, splay + outerRoll, 5 * raised, m.contactR - outerLift - vault * 0.4);
+  rotate(8, 320, 315, 0, 0, m.contactL - innerLift - vault);
+  rotate(9, 320, 315, 0, 0, m.contactL - innerLift - vault);
 }

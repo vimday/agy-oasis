@@ -9,7 +9,7 @@ import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
 const { initialStageMotion, advanceStageMotion, stageJoints, hasStageRig, canUseWalkingLook, keyboardPortrait, isStageMotionSettled } =
   await loadWorkspaceModule('studio-ui', 'components/pet-stage-motion');
 const { classifyStudioPetZone } = await loadWorkspaceModule('studio-ui', 'components/pet-quips-micro-studio');
-const { createStageWalk, fitStageWalk, walkTo, stepStageWalk, patrolStage, stageHop, guideStageWalk, releaseStageWalk } =
+const { createStageWalk, fitStageWalk, walkTo, stepStageWalk, patrolStage, startContinuousWalk, stopContinuousWalk, stageHop, guideStageWalk, releaseStageWalk } =
   await loadWorkspaceModule('studio-ui', 'components/pet-stage-walk');
 const { walkSheet, sheetPainter, validCells } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-sheet');
 const { footLift } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-gait');
@@ -451,7 +451,7 @@ test('drag loops the middle strides and releases through the last frame at 60 an
     if (id === 'pup') assert.deepEqual([loopStart, loopEnd], [14, 38]);
     if (id === 'golden') assert.deepEqual([loopStart, loopEnd], [22, 44]);
     if (id === 'whale') assert.deepEqual([loopStart, loopEnd], [19, 59]);
-    if (id === 'rocky') assert.deepEqual([loopStart, loopEnd], [23, 46]);
+    if (id === 'rocky') assert.deepEqual([loopStart, loopEnd], [18, 54]);
     for (const hz of [60, 120]) {
       const w = createStageWalk(id, id === 'joi' ? 'rain' : undefined, sheet);
       fitStageWalk(w, 420);
@@ -807,5 +807,91 @@ test('whale and TARS approach the camera in three steps, pause near the viewer a
       assert.ok(!walk.weight && !walk.phase && !walk.landing && !stageHop(walk));
     }
     assert.ok(samples[0].every((value, i) => Math.abs(value - samples[1][i]) < 1e-9));
+  }
+});
+
+test('v2.13.0 continuous walk loops indefinitely until stopped, routes non-chibi whale to walk.webp, and keeps TARS 4-slab crutch & pinwheel rigid', async () => {
+  const { poseWalkArt } = await loadWorkspaceModule('studio-ui', 'components/pet-greeting');
+  const { buildStageMesh, stageTransforms } = await loadWorkspaceModule('studio-ui', 'components/pet-stage-rig');
+  // 1. Whale non-chibi poses route to walk.webp (zero mesh warp)
+  const whaleArt = { walk: 'whale.walk', walk_chibi: 'whale.chibi.walk' };
+  for (const pose of ['idle', 'hoodie', 'r1', 'plush', 'working']) {
+    assert.equal(poseWalkArt('whale', pose, whaleArt), 'whale.walk');
+  }
+  assert.equal(poseWalkArt('whale', 'chibi', whaleArt), 'whale.chibi.walk');
+
+  // 2. Continuous loop walk runs across many cycles for sheet walkers, Rocky patrol, and TARS until explicitly stopped
+  const pupSheet = walkSheet('pup', { naturalWidth: 9 * 320, naturalHeight: 8 * 320 });
+  const loopPup = createStageWalk('pup', undefined, pupSheet);
+  startContinuousWalk(loopPup);
+  for (let i = 0; i < 60 * 10; i++) stepStageWalk(loopPup, 1 / 60);
+  assert.ok(loopPup.continuous && loopPup.moving, 'sheet continuous walk keeps looping past 10s');
+  stopContinuousWalk(loopPup);
+  assert.equal(loopPup.continuous, false);
+  for (let i = 0; i < 60 * 4; i++) stepStageWalk(loopPup, 1 / 60);
+  assert.equal(loopPup.moving, false, 'sheet continuous walk settles cleanly after stop');
+
+  const rockySheet = walkSheet('rocky', { naturalWidth: 9 * 320, naturalHeight: 8 * 320 });
+  const loopRocky = createStageWalk('rocky', undefined, rockySheet);
+  fitStageWalk(loopRocky, 460);
+  startContinuousWalk(loopRocky);
+  for (let i = 0; i < 60 * 10; i++) stepStageWalk(loopRocky, 1 / 60);
+  assert.ok(loopRocky.continuous && loopRocky.moving, 'Rocky continuous patrol bounces indefinitely');
+  stopContinuousWalk(loopRocky);
+  for (let i = 0; i < 60 * 4; i++) stepStageWalk(loopRocky, 1 / 60);
+  assert.equal(loopRocky.moving, false);
+
+  const loopTars = createStageWalk('tars');
+  startContinuousWalk(loopTars);
+  for (let i = 0; i < 60 * 8; i++) stepStageWalk(loopTars, 1 / 60);
+  assert.ok(loopTars.continuous && loopTars.moving && loopTars.phase > 14 * Math.PI);
+  stopContinuousWalk(loopTars);
+  for (let i = 0; i < 60 * 4; i++) stepStageWalk(loopTars, 1 / 60);
+  assert.equal(loopTars.moving, false);
+
+  // 3. TARS 4-slab rigid mesh: 4 disjoint strips, coplanar inner core {8,9} on 2+2 crutch-stride, 360 pinwheel roll on dance
+  const tarsMesh = buildStageMesh('tars', false);
+  assert.equal(tarsMesh.indices.length, 4 * 8 * 40 * 6);
+  const mWalk = { ...initialStageMotion(), pace: 1, step: Math.PI * 0.5, time: 1 };
+  const tWalk = stageTransforms('tars', mWalk);
+  // Inner core slots 8 & 9 share identical transform (zero OLED split!)
+  for (let k = 0; k < 6; k++) assert.ok(Math.abs(tWalk[8 * 6 + k] - tWalk[9 * 6 + k]) < 1e-6);
+  const mDance = { ...initialStageMotion(), pace: 1, dance: 1, spin: 90, time: 0.5 };
+  const tDance = stageTransforms('tars', mDance);
+  // Outer/inner spokes spread by 45 deg increments during pinwheel roll (distinct cosines/sines)
+  assert.ok(Math.abs(tDance[6 * 6 + 1] - tDance[8 * 6 + 1]) > 0.25);
+
+  // TARS Crutch-Stride C1 continuity right across p=1 handoff (step = pi - eps -> pi + eps)
+  const beforeHandoff = stageTransforms('tars', { ...initialStageMotion(), pace: 1, step: Math.PI - 0.005, contactL: 2, contactR: 4 });
+  const afterHandoff = stageTransforms('tars', { ...initialStageMotion(), pace: 1, step: Math.PI + 0.005, contactL: 2, contactR: 4 });
+  for (const slot of [6, 7, 8, 9]) {
+    for (let k = 0; k < 6; k++) {
+      assert.ok(Math.abs(beforeHandoff[slot * 6 + k] - afterHandoff[slot * 6 + k]) < 0.25,
+        `TARS crutch pop at p=1 slot ${slot} k=${k}`);
+    }
+  }
+
+  // TARS Pinwheel Roll finishes forward to 360 deg with zero backwards rewind and settles cleanly
+  const pinMotion = initialStageMotion();
+  tick(pinMotion, 0.4, { trick: 'dance' });
+  let lastSpin = pinMotion.spin;
+  assert.ok(lastSpin > 60);
+  for (let i = 0; i < 90; i++) {
+    advanceStageMotion(pinMotion, { typing: false, pointer: { x: 0, y: 0, warmth: 0, over: false }, side: 1, reaction: 'none', strolling: false, trick: 'none' }, 1 / 60);
+    if (pinMotion.spin > 0) assert.ok(pinMotion.spin >= lastSpin, 'pinwheel spin must not rewind backwards');
+    lastSpin = pinMotion.spin;
+  }
+  assert.equal(pinMotion.spin, 0);
+  tick(pinMotion, 2.2, { trick: 'none' });
+  assert.equal(isStageMotionSettled(pinMotion, { typing: false, pointer: { x: 0, y: 0, warmth: 0, over: false }, side: 1, reaction: 'none', strolling: false, trick: 'none' }), true);
+
+  // 4. Joi non-coat outfits keep torso/hips/dress strictly distortion-free (legL/legR = 0)
+  for (const variant of ['sync', 'rain', 'noir']) {
+    const mesh = buildStageMesh('joi', false, variant);
+    let maxThighWeight = 0;
+    for (let i = 0; i < mesh.vertices.length; i += 18) {
+      maxThighWeight = Math.max(maxThighWeight, mesh.vertices[i + 8], mesh.vertices[i + 9]);
+    }
+    assert.equal(maxThighWeight, 0, `Joi ${variant} must keep dress/thighs strictly warp-free`);
   }
 });
