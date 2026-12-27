@@ -117,6 +117,8 @@ final class PetLocalClip {
     var hologramNeedsHighRate: Bool { portrait?.needsHighRate == true }
     var portraitIdlePlayer: AVQueuePlayer? { portrait?.idlePlayer }
     var portraitTalkPlayer: AVPlayer? { portrait?.talkPlayer }
+    var portraitIdleFrameCount: Int { portrait?.idleFrameCount ?? 0 }
+    var portraitTalkFrameCount: Int { portrait?.talkFrameCount ?? 0 }
     var isPortraitInteractiveResting: Bool { portrait?.isInteractiveResting ?? true }
     var holdingReply: Bool { portrait?.holdingReply == true }
     private var picker: NSOpenPanel?

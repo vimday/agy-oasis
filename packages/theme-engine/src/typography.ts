@@ -28,7 +28,8 @@ export interface TypographyPreset {
 }
 
 export const DEFAULT_MONO_FALLBACKS: readonly string[] = Object.freeze([
-  'JetBrains Mono', 'SF Mono', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'ui-monospace', 'monospace',
+  'FiraCode Nerd Font Mono', 'Fira Code', 'Maple Mono NF CN', 'Maple Mono', 'JetBrainsMono Nerd Font', 'JetBrains Mono',
+  'SF Mono', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'ui-monospace', 'monospace',
 ]);
 
 export const DEFAULT_ITALIC_FALLBACKS: readonly string[] = Object.freeze([
@@ -205,9 +206,11 @@ export function resolveTypographyVars(opts: TypographyOptions): Record<string, s
 }
 
 const CODE_SURFACES =
-  ':is(pre,code,kbd,samp,.code-block,.font-mono,.shiki,.hljs,.cm-content,.monaco-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"])';
+  ':is(pre,code,kbd,samp,.code-block,.font-mono,.shiki,.hljs,.cm-content,.xterm-rows,.monaco-editor .view-lines,.monaco-editor .margin-view-overlays):not(.codicon):not([class*="codicon-"])';
+const CODE_DESCENDANTS =
+  ':is(pre,code,.code-block,.font-mono,.shiki,.hljs,.cm-content,.monaco-editor .view-lines) :not(.codicon):not([class*="codicon-"]):not(svg):not(svg *)';
 const COMMENT_ITALIC_SEL =
-  ':is(.hljs-comment,.hljs-doctag,.cm-comment,.mtki,.token.comment,.shiki span[style*="italic"],pre :is(em,i),code :is(em,i))';
+  ':is(.hljs-comment,.hljs-doctag,.cm-comment,.mtki,.monaco-editor .mtki,.token.comment,.shiki span[style*="italic"],pre :is(em,i),code :is(em,i))';
 const KEYWORD_ITALIC_SEL = ':is(.hljs-keyword,.cm-keyword,.token.keyword)';
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
@@ -215,6 +218,8 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   const varDecls = [
     `--oasis-mono:${vars['--oasis-mono']};`,
     `--font-mono:${vars['--oasis-mono']}!important;`,
+    `--font-code:${vars['--oasis-mono']}!important;`,
+    `--vscode-editor-font-family:${vars['--oasis-mono']}!important;`,
     `--oasis-font-italic:${vars['--oasis-font-italic']};`,
     `--oasis-code-features:${vars['--oasis-code-features']};`,
     `--oasis-code-ligatures:${vars['--oasis-code-ligatures']};`,
@@ -225,7 +230,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;font-weight:450;' : '';
   const rules: string[] = [
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,
-    `${rootSel} ${CODE_SURFACES}{font-family:var(--oasis-mono)!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;text-rendering:optimizeLegibility;${thickenDecl}}`,
+    `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;text-rendering:optimizeLegibility;${thickenDecl}}`,
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
   if (opts.italicComments !== false && (opts.italicFontFamily?.trim() || opts.monoFontFamily?.trim())) {

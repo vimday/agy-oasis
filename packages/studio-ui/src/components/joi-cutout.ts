@@ -92,7 +92,7 @@ export function paintJoi(canvas: HTMLCanvasElement, idle: HTMLVideoElement, talk
         from = last;
         if (movie === talk) { idle.pause(); idle.currentTime = 0; }
       }
-      const t = Math.max(0, Math.min(1, (now - start) / 220));
+      const t = Math.max(0, Math.min(1, (now - start) / (movie === talk ? 110 : 180)));
       if (t >= 1) from = undefined;
       try {
         if (gpu) {

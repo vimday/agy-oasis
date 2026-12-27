@@ -132,8 +132,8 @@ describe('Composer stability hardening & Atelier flagship dual-polarity theme', 
     const darkSeed = themeEngine.seedFromOklchParams(cfg.theme.params, { presetId: 'atelier', systemMode: 'dark' });
     assert.equal(lightSeed.mode, 'light');
     assert.equal(darkSeed.mode, 'dark');
-    assert.equal(lightSeed.surfaceHue, 82);
-    assert.equal(darkSeed.surfaceHue, 246);
+    assert.equal(lightSeed.surfaceHue, 80);
+    assert.equal(darkSeed.surfaceHue, 264);
 
     for (const [label, seed] of [['light', lightSeed], ['dark', darkSeed]]) {
       const tokens = themeEngine.generateThemeTokens(seed);

@@ -77,7 +77,7 @@ export function resolveStudioThemeState(
     '--oasis-fg3': inks.mutedForeground,
     '--oasis-accent': accent.primary,
     '--oasis-accent-fg': accent.primaryForeground,
-    '--oasis-accent-soft': `color-mix(in srgb, ${accent.primary} ${isDark ? 16 : 13}%, transparent)`,
+    '--oasis-accent-soft': `color-mix(in srgb, ${accent.primary} ${isDark ? 11 : 9}%, transparent)`,
     '--oasis-theme-week': weekColor,
     '--oasis-ok': status.success,
     '--oasis-warn': status.warning,

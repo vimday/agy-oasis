@@ -40,9 +40,9 @@ export const SCENE_PICKER_STYLES = `
   opacity: .55; border-color: var(--oasis-b2);
 }
 .oasis-scene-picker button[data-scene][aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--oasis-accent) 76%, transparent);
-  background: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s1));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oasis-accent) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 22%, transparent), 0 6px 18px -10px color-mix(in srgb, var(--oasis-accent) 32%, transparent);
+  border-color: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-b2));
+  background: color-mix(in srgb, var(--oasis-accent) 4.2%, var(--oasis-s2));
+  box-shadow: var(--oasis-hi-edge, inset 0 1px 0 rgba(255,255,255,0.06)), 0 10px 26px -14px rgba(0,0,0,0.48);
 }
 .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check {
   opacity: 1; background: var(--oasis-accent); color: var(--oasis-accent-fg); border-color: transparent;

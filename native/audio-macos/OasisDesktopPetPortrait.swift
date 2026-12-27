@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import CoreVideo
+import QuartzCore
 
 /// Zero-copy Metal frame feeder for Blade Runner 2049 transparent Hologram Joi clips.
 /// Replaces dual `AVPlayerLayer` stacking with `AVPlayerItemVideoOutput` -> `CVMetalTextureCache`:
@@ -24,17 +25,19 @@ final class PetPortraitPlayback {
 
     private var lastIdleBuffer: CVPixelBuffer?
     private var lastTalkBuffer: CVPixelBuffer?
+    private(set) var idleFrameCount: Int = 0
+    private(set) var talkFrameCount: Int = 0
     private var idleIsPremul = true
     private var talkIsPremul = true
     private var talkAwaitingFirstFrame = false
-    private var talkStartedAt: CFAbsoluteTime = 0
+    private var talkStartedAt: CFTimeInterval = 0
     private var pendingSpeakAfterRewind = false
     private var rewinding = false
     private var sleepFading = false
     private var visible = false
     private var volume: Float = 0
     private var appliedAudioVolume: Float = 0
-    private var lastRenderAt: CFAbsoluteTime = 0
+    private var lastRenderAt: CFTimeInterval = 0
     private var animTime: Float = 0
     private var idleParked = false
 
@@ -216,9 +219,14 @@ final class PetPortraitPlayback {
 
         observations.append(loop.observe(\.currentItem, options: [.initial, .new]) { [weak self] player, _ in
             let item = player.currentItem
-            DispatchQueue.main.async { [weak self] in
+            if Thread.isMainThread {
                 guard let self, self.available, self.idlePlayer === player else { return }
                 self.attachIdleOutput(to: item)
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.available, self.idlePlayer === player else { return }
+                    self.attachIdleOutput(to: item)
+                }
             }
         })
         observations.append(talkItem.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
@@ -297,14 +305,27 @@ final class PetPortraitPlayback {
     private func startTalkPlayback() {
         guard available, visible, let talkPlayer else { return }
         talkAwaitingFirstFrame = true
-        talkStartedAt = CFAbsoluteTimeGetCurrent()
+        talkStartedAt = CACurrentMediaTime()
         focusSweep = 0.001
         cancelAudioRamp()
         appliedAudioVolume = 0
         talkPlayer.isMuted = true
         talkPlayer.volume = 0
-        talkPlayer.play()
-        canvas?.controller?.reconcileTimers()
+        let beginPlay = { [weak self, weak talkPlayer] in
+            guard let self, let talkPlayer, self.available, self.visible, self.speaking else { return }
+            self.talkStartedAt = CACurrentMediaTime()
+            talkPlayer.play()
+            self.canvas?.controller?.reconcileTimers()
+        }
+        let ct = talkPlayer.currentTime()
+        if ct.isValid && !ct.isIndefinite && ct.seconds > 0.04 {
+            lastTalkBuffer = nil
+            talkPlayer.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { _ in
+                DispatchQueue.main.async { beginPlay() }
+            }
+        } else {
+            beginPlay()
+        }
     }
 
     func speak() -> Bool {
@@ -357,9 +378,13 @@ final class PetPortraitPlayback {
                 DispatchQueue.main.async {
                     guard let self, self.available else { return }
                     self.rewinding = false
+                    if !self.speaking && self.crossfadeT <= 0.02 {
+                        self.lastTalkBuffer = nil
+                    }
                     if self.pendingSpeakAfterRewind && self.visible && !self.sleepFading {
                         self.pendingSpeakAfterRewind = false
                         self.speaking = true
+                        self.lastTalkBuffer = nil
                         self.startTalkPlayback()
                         return
                     }
@@ -372,58 +397,69 @@ final class PetPortraitPlayback {
         }
     }
 
-    private func pollVideoBuffers(now: CFAbsoluteTime) {
-        if let out = idleOutput, let player = idlePlayer {
-            let t = out.itemTime(forHostTime: now)
-            if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t),
-               let pb = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) {
-                lastIdleBuffer = pb
-                idleIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
-            } else if lastIdleBuffer == nil {
-                let ct = player.currentTime()
-                if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct),
-                   let pb = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil) {
+    private func pollVideoBuffers(hostTime: CFTimeInterval) {
+        if let player = idlePlayer {
+            // Ensure current replica item always carries our video output synchronously across loop seams.
+            if let cur = player.currentItem, idleOutput == nil || !cur.outputs.contains(where: { $0 === idleOutput }) {
+                attachIdleOutput(to: cur)
+            }
+            if let out = idleOutput {
+                let t = out.itemTime(forHostTime: hostTime)
+                var copied: CVPixelBuffer? = nil
+                if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t) {
+                    copied = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil)
+                }
+                if copied == nil && (lastIdleBuffer == nil || player.rate > 0) {
+                    let ct = player.currentTime()
+                    if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct) {
+                        copied = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil)
+                    }
+                }
+                if let pb = copied {
                     lastIdleBuffer = pb
                     idleIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
+                    idleFrameCount &+= 1
                 }
             }
         }
         if let out = talkOutput, let player = talkPlayer {
-            let t = out.itemTime(forHostTime: now)
-            var gotTalkFrame = false
-            if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t),
-               let pb = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) {
-                lastTalkBuffer = pb
-                talkIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
-                gotTalkFrame = true
-            } else if lastTalkBuffer == nil && (speaking || crossfadeT > 0.01) {
+            let t = out.itemTime(forHostTime: hostTime)
+            var copied: CVPixelBuffer? = nil
+            if t.isValid && !t.isIndefinite && out.hasNewPixelBuffer(forItemTime: t) {
+                copied = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil)
+            }
+            if copied == nil && (speaking || crossfadeT > 0.01) {
                 let ct = player.currentTime()
-                if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct),
-                   let pb = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil) {
-                    lastTalkBuffer = pb
-                    talkIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
-                    gotTalkFrame = true
+                if ct.isValid && !ct.isIndefinite && out.hasNewPixelBuffer(forItemTime: ct) {
+                    copied = out.copyPixelBuffer(forItemTime: ct, itemTimeForDisplay: nil)
                 }
             }
+            let gotTalkFrame = copied != nil
+            if let pb = copied {
+                lastTalkBuffer = pb
+                talkIsPremul = PetHologramMetalPass.isPremultipliedAlpha(pb)
+                talkFrameCount &+= 1
+            }
             if speaking && talkAwaitingFirstFrame && !rewinding {
-                let waited = now - talkStartedAt
-                if gotTalkFrame || (lastTalkBuffer != nil && waited >= 0.04) || waited >= 0.14 {
+                let waited = hostTime - talkStartedAt
+                if gotTalkFrame || (lastTalkBuffer != nil && waited >= 0.035) || waited >= 0.09 {
                     talkAwaitingFirstFrame = false
                     if volume > 0.001 {
-                        rampTalkAudio(to: volume, durationMs: 35)
+                        rampTalkAudio(to: volume, durationMs: 15)
                     }
                 }
             }
         }
     }
 
-    func sampleFrame(at now: CFAbsoluteTime, isDark: Bool, mood: String, speechAmp: Float) -> PetHologramFrame? {
+    func sampleFrame(at _: CFAbsoluteTime, isDark: Bool, mood: String, speechAmp: Float) -> PetHologramFrame? {
         guard available else { return nil }
-        let dt: Float = lastRenderAt > 0 ? Float(max(0.001, min(0.05, now - lastRenderAt))) : 0.016
-        lastRenderAt = now
+        let hostNow = CACurrentMediaTime()
+        let dt: Float = lastRenderAt > 0 ? Float(max(0.001, min(0.05, hostNow - lastRenderAt))) : 0.016
+        lastRenderAt = hostNow
         animTime += dt
 
-        pollVideoBuffers(now: now)
+        pollVideoBuffers(hostTime: hostNow)
         guard let idleBuf = lastIdleBuffer else { return nil }
 
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -437,14 +473,18 @@ final class PetPortraitPlayback {
             revealAlpha = max(revealTarget, revealAlpha - dt * revealRate)
         }
 
-        // Smooth premultiplied GPU crossfade idle <-> talk (0.22s)
+        // Crisp premultiplied GPU crossfade: fast 110ms entry locks first lip syllable to audio,
+        // gentle 180ms return back into calm idle loop.
         let talkReady = speaking && !rewinding && !talkAwaitingFirstFrame && lastTalkBuffer != nil
         let targetCross: Float = talkReady ? 1.0 : 0.0
-        let crossRate: Float = 1.0 / 0.22
+        let crossRate: Float = talkReady ? (1.0 / 0.11) : (1.0 / 0.18)
         if crossfadeT < targetCross {
             crossfadeT = min(targetCross, crossfadeT + dt * crossRate)
         } else if crossfadeT > targetCross {
             crossfadeT = max(targetCross, crossfadeT - dt * crossRate)
+        }
+        if crossfadeT <= 0.001 && !speaking && !rewinding && lastTalkBuffer != nil {
+            lastTalkBuffer = nil
         }
         if crossfadeT >= 0.995 && speaking && !idleParked {
             idleParked = true

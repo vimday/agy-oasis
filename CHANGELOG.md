@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.17.0 (2026-12-27)
+
+## English
+
+### Silky Live Hologram Joi Video Clock & Lip-Sync Fix, Full-Depth Ghostty/Neovim Ligatures & Museum-Grade Coding/Research Themes (`Atelier` + `Folio`)
+- **Hologram Joi Live Video Playback & 0 ms Lip-Sync Fix (`OasisDesktopPetPortrait.swift`, `OasisDesktopPetLocalClip.swift`, `OasisDesktopPetLife.swift`, `joi-cutout.ts`, `tests/PetLocalClipProbe.swift`):**
+  - Fixed the root cause behind frozen Hologram Joi playback and desynced speech: `pollVideoBuffers()` now queries `AVPlayerItemVideoOutput.itemTime(forHostTime: CACurrentMediaTime())` (monotonic Mach media time) instead of `CFAbsoluteTimeGetCurrent()`, with synchronous replica-item output re-attachment across `AVPlayerLooper` boundaries and `player.currentTime()` seam fallback.
+  - Re-tuned `startTalkPlayback()` and `rewindTalkItem()` to clear stale final talk frames after rewind, snap-unmute in `15 ms` on first decoded talk frame, crossfade in `110 ms` (both macOS Metal and Studio WebUI `joi-cutout.ts`), and drive active Hologram playback at Nyquist `60–120 Hz` (zero 30 Hz/24 fps beat judder) while keeping strict `0.0%` CPU/GPU when occluded or sleeping.
+  - Upgraded `PetLocalClipProbe.swift` to hard-assert `portraitIdleFrameCount >= 4` and `portraitTalkFrameCount >= 4` against real HEVC-with-alpha hardware playback.
+- **Full-Depth Ghostty / Neovim Ligatures & Font Stack Inheritance (`typography.ts`, `styles.ts`):**
+  - Expanded `compileTypographyRules` to apply `--oasis-mono`, `--font-code`, `--vscode-editor-font-family`, `font-feature-settings`, and `font-variant-ligatures` across both code containers AND nested syntax-highlight token spans (`pre`, `code`, `.shiki`, `.hljs`, `.cm-content`, `.monaco-editor .view-lines`, `.xterm-rows`, `.font-mono`, strictly excluding `.codicon` icons), plus Studio `.oasis-mono` / `code` / `pre`.
+  - Prioritized ligature-capable coding fonts (`FiraCode Nerd Font Mono`, `Fira Code`, `Maple Mono NF CN`, `Maple Mono`, `JetBrainsMono Nerd Font`, `JetBrains Mono`) ahead of ligature-less `SF Mono`/`Menlo` in `DEFAULT_MONO_FALLBACKS`.
+- **Museum-Grade Dual-Polarity Coding & Research Themes — Elevated `Atelier` + Brand-New `Folio` (`presets-meta.ts`, `token-generator.ts`, `css-compiler.ts`, `studio-theme.ts`, `styles-full.ts`, `styles-scenes.ts`, `piano-palettes.ts`, `piano-palettes-dark.ts`, `perimeter-ring.ts`, 13 locales):**
+  - **Refined `Atelier` (`静域青石`, Default Adaptive Coding Flagship)**: Replaced murky teal-slate & bright baby-cyan with neutral **Architectural Obsidian Graphite** (`#15171A`, `H=264, C=0.0072`) + **Nordic Periwinkle** (`#8AA4DE`, `7.22:1` AAA) in Dark mode and **Gallery Alabaster** (`#F5F3F0`) + **Savile Prussian Indigo** (`#415B99`, `5.96:1`) in Light mode — zero halation, harmonized across Grand Piano & Perimeter Ring.
+  - **New `Folio` (`墨笺书房`, Adaptive Coding & Research Flagship — 26 presets total)**: Inspired by Flexoki Ink-on-Paper × Kanagawa Sumi × Leica satin brass — pairs **Archival Cotton Paper** (`#F6F2EB`) + **Antique Letterpress Bronze** (`#7E531F`) in Light mode with zero-blue-glare **Japanese Sumi-Carbon** (`#181613`) + **Satin Champagne-Bronze** (`#C89B6A`, `7.18:1`) & warm parchment ink (`#E8E6E3`) in Dark mode for fatigue-free long-form research, paper reading, and late-night coding.
+  - **Quiet-Luxury Studio Chrome**: Refined dark hairline borders (`0.068/0.125`), clean neutral specular top-edges, restrained `--oasis-accent-soft` (`11%`/`9%`), elevated satin graphite active navigation tabs (removing muddy tinted tab fills), and single-hairline selected Mode cards (removing heavy double-ring glow).
+
+## 简体中文
+
+### 全息 Joi 丝滑实时帧时钟与 0 ms 音画口型同步、全链路 Ghostty/Neovim 编程连笔、以及双极编程科研旗舰配色（`静域青石 · Atelier` 升级 + 全新 `墨笺书房 · Folio`）
+- **全息 Joi 实时播放与精准音画口型同步根治（`OasisDesktopPetPortrait.swift`、`OasisDesktopPetLocalClip.swift`、`OasisDesktopPetLife.swift`、`joi-cutout.ts`、`tests/PetLocalClipProbe.swift`）：**
+  - 根除全息 Joi 画面定格与口型脱节的底层原因：`pollVideoBuffers()` 改为使用单调媒体时钟 `CACurrentMediaTime()` 查询 `AVPlayerItemVideoOutput.itemTime(forHostTime:)`（修复此前误传 `CFAbsoluteTimeGetCurrent()` 导致视频停在第 0 帧的问题），并在 `AVPlayerLooper` 循环切片边界同步重挂输出与 `player.currentTime()` 兜底取帧。
+  - 重构 `startTalkPlayback()` 与 `rewindTalkItem()`：回卷后清理旧尾帧，首个真实解码口型帧到达即以 `15 ms` 无爆音启音并配合 `110 ms` 利落溶图（macOS 原生 Metal 与 Studio WebUI 同步升级），全息播放期按 `60–120 Hz` 奈奎斯特采样彻底消除 30 Hz/24 fps 拍频卡顿，遮挡与休眠仍严守 `0.0%` CPU/GPU。
+  - 升级 `PetLocalClipProbe.swift` 真机硬件探针，强断言 `idle` 与 `talk` 实际解码帧数均 `≥ 4`，彻底杜绝静态锁帧回归。
+- **Ghostty / Neovim 编程连笔全链路生效（`typography.ts`、`styles.ts`）：**
+  - 扩展 `compileTypographyRules`，将 `--oasis-mono`、`--font-code`、`--vscode-editor-font-family`、`font-feature-settings` 与 `font-variant-ligatures` 同时下钻至所有代码容器及其语法高亮子 `<span>`（覆盖 `pre`、`code`、`.shiki`、`.hljs`、`.cm-content`、`.monaco-editor .view-lines`、`.xterm-rows`、`.font-mono` 与 Studio `.oasis-mono`，严格排除 `.codicon` 图标字体）。
+  - 在 `DEFAULT_MONO_FALLBACKS` 中将支持编程连笔的字体（`FiraCode Nerd Font Mono`、`Fira Code`、`Maple Mono NF CN`、`JetBrains Mono`）置于无连笔的 `SF Mono`/`Menlo` 之前，开启主题或字体即可立见 `=>`、`!==`、`>=`、`===` 连笔。
+- **编程与科研级高定双极主题矩阵——全面重塑 `Atelier` + 新增 `Folio · 墨笺书房`（`presets-meta.ts`、`token-generator.ts`、`css-compiler.ts`、`studio-theme.ts`、`styles-full.ts`、`styles-scenes.ts`、`piano-palettes.ts`、`piano-palettes-dark.ts`、`perimeter-ring.ts` 与全部 13 语言）：**
+  - **重构默认双极旗舰「静域青石 · Atelier」**：彻底移除廉价暗青底色与高饱和天蓝边框，深色升级为 **建筑曜石黑灰（`#15171A`）× 北欧雾蓝（`#8AA4DE`，7.22:1 AAA）**，浅色为 **画廊雪花石纸（`#F5F3F0`）× 萨维尔普鲁士靛蓝（`#415B99`）**，长时编码零眩光、与 Ghostty/Neovim 及钢琴/光环浑然一体。
+  - **全新推出双极科研与编程主题「墨笺书房 · Folio」（共 26 套主题）**：汲取 Flexoki 墨纸哲学、Kanagawa 墨炭与 Leica 缎面黄铜灵感——浅色为 **典藏棉纸（`#F6F2EB`）× 活字古铜墨（`#7E531F`）**，深色为 **零蓝光和墨炭（`#181613`）× 缎面香槟古铜（`#C89B6A`，7.18:1）× 暖羊皮纸银字（`#E8E6E3`）**，专为长篇论文研读、深度写作与深夜编程打造，显著降低光晕与眼疲劳。
+  - **Studio 控件与卡片质感精修**：收细深色发丝级边框（`0.068/0.125`）与纯净中性顶高光、降低强调底色透明度（`11%/9%`）、将选中导航标签升级为缎面黑灰质感底块（仅图标微亮强调色），并将选中模式卡片改为利落单层发丝边框与沉静投影（去除厚重双层发光外框）。
+
+---
+
 ## 2.16.0 (2026-12-27)
 
 ## English

@@ -115,10 +115,10 @@ export function resolvePerimeterStops(
   }
   if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood); if (d) return d; }
   const presets: Record<string, string> = {
-    atelier: isDark ? '#64B0CD' : '#0F6781', moss: '#3D8B66', alabaster: '#8A5E34',
+    atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F', moss: '#3D8B66', alabaster: '#8A5E34',
     vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };
-  const base = presets[themeSlug] ?? (isDark ? '#64B0CD' : '#0F6781');
+  const base = presets[themeSlug] ?? (isDark ? '#8AA4DE' : '#415B99');
   return iridescentFromBase(base, isDark, mood) ?? {
     c1: base, c2: '#8AB8ED', c3: '#5DB6B2', c4: '#B9B7EE', sheen: 'rgba(255,255,255,0.40)',
     comet: '#8AB8ED', cometCore: isDark ? '#ffffff' : '#0F6781', glow: 'rgba(100,176,205,0.24)', track: 'rgba(232,238,255,0.09)', tick: 'rgba(0,0,0,0)',

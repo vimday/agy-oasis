@@ -300,6 +300,7 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.kintsugi': 'Vết Vàng Kintsugi',
   'oasis.stage.murmur': 'Đàn Sáo Hoàng Hôn',
   'oasis.theme.atelier': 'Atelier Khoáng',
+  'oasis.theme.folio': 'Folio Mực Giấy',
   'oasis.theme.washi': 'Giấy Washi',
   'oasis.theme.travertine': 'Đá Travertine',
   'oasis.theme.bordeaux': 'Nhung Bordeaux',

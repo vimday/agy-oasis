@@ -1,7 +1,7 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'atelier', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+  'atelier', 'folio', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
@@ -32,10 +32,17 @@ function makePreset(
 export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
   makePreset(
     'atelier', 'Atelier', '静域青石',
-    'Adaptive gallery limestone & atmospheric inkslate obsidian with unclipped mineral fjord accents.',
+    'Adaptive gallery alabaster & architectural obsidian graphite with tailored Savile indigo & Nordic periwinkle accents.',
     'light', 'atelier-fjord',
-    { surfaceHue: 82, surfaceChroma: 0.005, baseL: 0.958, stepDeltaL: 0.025, accentHue: 224, accentChroma: 0.086, warmth: 0.04, contrast: 1.02 },
-    { surfaceHue: 246, surfaceChroma: 0.0125, baseL: 0.190, stepDeltaL: 0.031, accentHue: 224, accentChroma: 0.098, warmth: -0.02, contrast: 1.02 },
+    { surfaceHue: 80, surfaceChroma: 0.0045, baseL: 0.964, stepDeltaL: 0.022, accentHue: 266, accentChroma: 0.105, warmth: 0.03, contrast: 1.03 },
+    { surfaceHue: 264, surfaceChroma: 0.0072, baseL: 0.204, stepDeltaL: 0.029, accentHue: 266, accentChroma: 0.090, warmth: -0.01, contrast: 1.03 },
+  ),
+  makePreset(
+    'folio', 'Folio', '墨笺书房',
+    'Adaptive archival cotton paper & Japanese sumi-carbon with burnished champagne-bronze ink crafted for deep coding and research.',
+    'light', 'folio-bronze',
+    { surfaceHue: 86, surfaceChroma: 0.0105, baseL: 0.962, stepDeltaL: 0.022, accentHue: 68, accentChroma: 0.088, warmth: 0.14, contrast: 1.03 },
+    { surfaceHue: 70, surfaceChroma: 0.0070, baseL: 0.200, stepDeltaL: 0.028, accentHue: 68, accentChroma: 0.084, warmth: 0.10, contrast: 1.03 },
   ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',
     { surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026, accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0 }),

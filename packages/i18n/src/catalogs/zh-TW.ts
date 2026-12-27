@@ -103,6 +103,7 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = /* @__PURE
     'oasis.stage.kintsugi': '金繕流金裂紋',
     'oasis.stage.murmur': '暮光椋鳥群舞',
     'oasis.theme.atelier': '靜域青石',
+    'oasis.theme.folio': '墨箋書房',
     'oasis.theme.washi': '朱印和紙',
     'oasis.theme.travertine': '暖灰洞石',
     'oasis.theme.bordeaux': '勃艮第絨',

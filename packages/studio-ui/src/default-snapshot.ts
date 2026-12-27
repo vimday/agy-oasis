@@ -50,8 +50,8 @@ export function createDefaultSnapshot(): StudioSnapshot {
     },
     theme: {
       applyToHost: false, applyTypographyToHost: false, enabled: false, mode: 'auto',
-      preset: 'atelier', hue: 224, chroma: 0.086, lightness: 0.958, contrast: 1.02,
-      surfaceHue: 82, surfaceChroma: 0.005, warmth: 0.04, radiusScale: 1.0,
+      preset: 'atelier', hue: 266, chroma: 0.105, lightness: 0.964, contrast: 1.03,
+      surfaceHue: 80, surfaceChroma: 0.0045, warmth: 0.03, radiusScale: 1.0,
       fontFamily: '', monoFontFamily: '', italicFontFamily: '', codeFontSizePx: 0,
       ligatures: true, fontFeatures: 'calt, liga', italicComments: true, italicKeywords: false, fontThicken: false,
       customCssTheme: 'default', customCssThemes: ['default'],

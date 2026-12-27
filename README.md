@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.16.0 Metal 3.0 Volumetric Hologram Joi · Token-Driven Vibe Band · Atelier Theme &amp; Ghostty/Neovim Typography</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.17.0 Live Metal 3.0 Hologram Joi · Atelier &amp; Folio Dual-Polarity Coding/Research Themes · Ghostty/Neovim Ligatures</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -30,7 +30,7 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ![Bespoke dual-polarity Braun & Teenage Engineering inspired Zen, Studio, and Stage instrument plates in Oasis](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **25 perceptual OKLCH themes** (led by adaptive dual-polarity **Atelier**), **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **26 perceptual OKLCH themes** (led by adaptive dual-polarity **Atelier** & **Folio**), **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -101,8 +101,8 @@ In Studio, select Hologram and use **Choose local video** to pick either a singl
 
 ![Studio companion settings, outfits, Quick Play, Composer Stage sync and macOS floating options](./docs/assets/oasis-desktop-pet.png)
 
-### 25 Perceptual OKLCH Themes, Dual-Polarity Flagship `Atelier` & Ghostty / Neovim Typography Engine
-Led by **Atelier** (`atelier`, adaptive dual-polarity Light gallery limestone `#F4F2EE` + mineral fjord `#0F6781` / Dark Atmospheric Inkslate Obsidian `#101620`-inspired + luminous glacier-fjord `#5BB8D9`), spanning ten light-listed palettes and fifteen dark palettes engineered in **OKLCH** color space with APCA-calibrated inks, harmonized Piano / Perimeter Ring / WebGL Border Beam / Sidebar Beam tokens, live side-by-side comparison, custom CSS themes, and `agy` terminal sync — paired with the **Ghostty / Neovim Typography & Ligature Engine** (`FiraCode Nerd Font Mono + Maple Mono NF CN` cursive italics, OpenType `calt`/`liga`/`zero`/`ss01` chips, Retina optical thicken, one-click `~/.config/ghostty` & Neovim auto-import via Studio or `agy-oasis theme font import-ghostty`, and independent opt-in application to Antigravity App). Both host colors and host typography remain **strictly opt-in** on fresh installs.
+### 26 Perceptual OKLCH Themes, Dual-Polarity Coding/Research Flagships (`Atelier` & `Folio`) & Ghostty / Neovim Ligatures
+Led by two adaptive dual-polarity flagships crafted for long-session programming and scientific research — **Atelier** (`atelier`, Gallery Alabaster `#F5F3F0` + Savile Indigo `#415B99` / Architectural Obsidian `#15171A` + Nordic Periwinkle `#8AA4DE`) and **Folio** (`folio`, Archival Cotton Paper `#F6F2EB` + Letterpress Bronze `#7E531F` / Japanese Sumi-Carbon `#181613` + Satin Champagne-Bronze `#C89B6A`) — spanning eleven light/adaptive palettes and fifteen dark palettes engineered in **OKLCH** with APCA-calibrated low-halation inks, harmonized Piano / Perimeter Ring / WebGL Border Beam / Sidebar Beam tokens, live side-by-side comparison, custom CSS themes, and `agy` terminal sync — paired with the **Ghostty / Neovim Typography & Ligature Engine** (`FiraCode Nerd Font Mono + Maple Mono NF CN` full-depth ligatures across code blocks, Monaco, terminals & Studio, cursive italic comments/keywords, OpenType `calt`/`liga`/`zero`/`ss01` chips, Retina optical thicken, one-click `~/.config/ghostty` & Neovim auto-import via Studio or `agy-oasis theme font import-ghostty`, and independent opt-in application to Antigravity App). Both host colors and host typography remain **strictly opt-in** on fresh installs.
 
 ![Oasis Appearance Studio showing architectural OKLCH swatches, Carbon preview, WCAG AAA badge, and live OKLCH sliders](./docs/assets/oasis-appearance.png)
 
@@ -170,7 +170,7 @@ Antigravity App / agy CLI
 
 ## Try Offline
 
-Preview the full interactive workspace, 25 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
+Preview the full interactive workspace, 26 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -229,13 +229,13 @@ Once installed, you no longer need to clone or rebuild manually for new releases
 | `Alt+Shift+E` (`⌥⇧E`) | Enhance current composer prompt |
 | `/` (inside Oasis) | Global instant search across settings, sessions, models, and themes |
 
-### Theme Presets (25 OKLCH Palettes)
+### Theme Presets (26 OKLCH Palettes)
 
-- **Adaptive Dual-Polarity Flagship (Default)**: `atelier` (pairs curated Light & Dark OKLCH masters automatically under `mode: 'auto'`)
-- **Light (10)**: `atelier` · `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
+- **Adaptive Dual-Polarity Coding & Research Flagships**: `atelier` (default · Alabaster/Obsidian + Indigo/Periwinkle) · `folio` (Archival Vellum/Sumi-Carbon + Champagne-Bronze) — automatically pair curated Light & Dark OKLCH masters under `mode: 'auto'`
+- **Light & Adaptive (11)**: `atelier` · `folio` · `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
 - **Dark (15)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-Export all 25 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
+Export all 26 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
 
 ---
 

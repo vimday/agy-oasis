@@ -115,9 +115,11 @@ enum PetLocalClipProbe {
         waitFor {
             controller.localClip.isPortraitDisplayed
                 && controller.localClip.portraitIdlePlayer?.rate == 1
+                && controller.localClip.portraitIdleFrameCount >= 4
         }
         // Zero-copy Metal hologram renders directly on metalLayer (zero AVPlayerLayer sublayers!).
         precondition(legacyLayers().isEmpty, "Transparent Hologram Joi must render in Metal without AVPlayerLayer sublayers")
+        precondition(controller.localClip.portraitIdleFrameCount >= 4, "Hologram idle video must advance live frames via CACurrentMediaTime")
         let idle = controller.localClip.portraitIdlePlayer!
         let talk = controller.localClip.portraitTalkPlayer!
         precondition(idle.isMuted && idle.volume == 0 && !idle.allowsExternalPlayback)
@@ -152,7 +154,8 @@ enum PetLocalClipProbe {
         click(point)
         waitFor { controller.isPlayingJoiClip && talk.rate == 1 }
         precondition(talk.isMuted && talk.volume == 0 && !talk.allowsExternalPlayback)
-        waitFor { talk.currentTime().seconds > 0.22 }
+        waitFor { talk.currentTime().seconds > 0.22 && controller.localClip.portraitTalkFrameCount >= 4 }
+        precondition(controller.localClip.portraitTalkFrameCount >= 4, "Hologram talk video must advance live lip-sync frames")
         let before = talk.currentTime().seconds
         click(point)
         precondition(controller.isPlayingJoiClip && talk.currentTime().seconds >= before - 0.03)

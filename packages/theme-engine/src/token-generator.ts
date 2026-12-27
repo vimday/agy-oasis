@@ -159,11 +159,11 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
     : { l: 0.24, c: Math.min(surfC * 1.1, 0.022), h: surfH };
   const alphaBoost = clamp(0.85 + (contrast - 1) * 0.45, 0.7, 1.3);
 
-  const b1 = oklchToRgba(borderInk, (isDark ? 0.09 : 0.1) * alphaBoost);
-  const b2 = oklchToRgba(borderInk, (isDark ? 0.15 : 0.16) * alphaBoost);
+  const b1 = oklchToRgba(borderInk, (isDark ? 0.068 : 0.095) * alphaBoost);
+  const b2 = oklchToRgba(borderInk, (isDark ? 0.125 : 0.155) * alphaBoost);
   const hi = isDark
-    ? `inset 0 1px 0 ${oklchToRgba({ l: 0.98, c: surfC * 0.4, h: surfH }, 0.065)}`
-    : 'inset 0 1px 0 rgba(255, 255, 255, 0.9)';
+    ? 'inset 0 1px 0 rgba(255, 255, 255, 0.058)'
+    : 'inset 0 1px 0 rgba(255, 255, 255, 0.88)';
 
   const bubbleBg = oklchToHex({ l: isDark ? lS3 + 0.008 : lS0 + 0.016, c: surfC * 1.05, h: surfH });
   const roundPx = (px: number): string => `${Math.max(2, Math.round(px * radiusScale))}px`;
@@ -219,7 +219,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
       accentForeground,
       secondary,
       muted,
-      ring: oklchToRgba(primaryOklch, 0.38)
+      ring: oklchToRgba(primaryOklch, 0.34)
     },
     status: { error, warning, success },
     radii: { sm: roundPx(6), md: roundPx(10), lg: roundPx(14), xl: roundPx(16), xxl: roundPx(20) },

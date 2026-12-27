@@ -80,7 +80,7 @@ const STUDIO_BASE_STYLES = `
   --oasis-r-xl: var(--oasis-theme-r-xl, 14px);
   --oasis-focus-ring: 0 0 0 1px var(--oasis-accent), 0 0 0 4px color-mix(in srgb, var(--oasis-accent) 18%, transparent);
   --oasis-font: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", system-ui, sans-serif);
-  --oasis-mono: var(--font-mono, "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace);
+  --oasis-mono: var(--font-mono, "FiraCode Nerd Font Mono", "Fira Code", "Maple Mono NF CN", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -123,7 +123,7 @@ html, body {
 .oasis-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .oasis-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .oasis-list { display: flex; flex-direction: column; min-width: 0; }
-.oasis-mono { font-family: var(--oasis-mono); font-variant-numeric: tabular-nums; }
+.oasis-mono, .oasis-shell code, .oasis-shell pre { font-family: var(--oasis-mono); font-variant-numeric: tabular-nums; font-feature-settings: var(--oasis-code-features, "calt" 1, "liga" 1); font-variant-ligatures: var(--oasis-code-ligatures, contextual common-ligatures); }
 .oasis-muted { color: var(--oasis-fg3); font-size: 12px; }
 .oasis-kv-val { font: 600 22px/1.15 var(--oasis-font); letter-spacing: -0.024em; font-variant-numeric: tabular-nums; }
 .oasis-kv-label { font-size: 11px; font-weight: 500; letter-spacing: 0.005em; color: var(--oasis-fg3); }

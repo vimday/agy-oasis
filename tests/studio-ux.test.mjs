@@ -167,7 +167,7 @@ test('all Studio destinations can be opened in sequence with no real host', asyn
   }
 });
 
-test('all 25 Studio previews match native RPC theme compilation in light and dark hosts', async () => {
+test('all 26 Studio previews match native RPC theme compilation in light and dark hosts', async () => {
   const [{ createStageRpcTransport }, { resolvePreviewTokens }, engine, protocol] = await Promise.all([
     loadWorkspaceModule('stage-ui', 'modules/stage-rpc-transport'),
     loadWorkspaceModule('studio-ui', 'host-theme-detect'),
@@ -176,7 +176,7 @@ test('all 25 Studio previews match native RPC theme compilation in light and dar
   ]);
   const transport = createStageRpcTransport({ bridge: { rpc: async (_, patch) => patch.theme } });
   const initial = protocol.createDefaultOasisConfig('zen').theme;
-  assert.equal(engine.THEME_PRESET_IDS.length, 25);
+  assert.equal(engine.THEME_PRESET_IDS.length, 26);
   for (const preset of engine.THEME_PRESET_IDS) {
     for (const systemMode of ['light', 'dark']) {
       for (const auto of [false, true]) {
@@ -477,7 +477,7 @@ test('search previews all 25 presets in place, writes only on confirmation and r
   }
   await preview('Tokyo Night', 'tokyonight');
   const ids = root.all((e) => e.getAttribute('data-preset')).map((el) => el.getAttribute('data-preset'));
-  assert.equal(ids.length, 25);
+  assert.equal(ids.length, 26);
   for (const id of ids) await preview(id, id);
   const dark = root.all((el) => el.getAttribute('role') === 'tab').find((el) => /dark/i.test(el.textContent));
   await dark.fire('click');

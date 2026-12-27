@@ -300,6 +300,7 @@ export const PT_BR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.stage.kintsugi': 'Fio Kintsugi',
   'oasis.stage.murmur': 'Revoada de Estorninhos',
   'oasis.theme.atelier': 'Atelier Mineral',
+  'oasis.theme.folio': 'Folio Tinta',
   'oasis.theme.washi': 'Papel Washi',
   'oasis.theme.travertine': 'Travertino',
   'oasis.theme.bordeaux': 'Bordô',

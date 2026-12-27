@@ -79,9 +79,21 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
     assert.ok(darkTokens.contrastReport.primaryOnS1 >= 4.5, `Atelier Dark accent AA: ${darkTokens.contrastReport.primaryOnS1}`);
     assert.ok(darkTokens.contrastReport.mutedOnS1 >= 4.5 && darkTokens.contrastReport.mutedOnS1 <= 7.8,
       `Atelier Dark muted calibrated: ${darkTokens.contrastReport.mutedOnS1}`);
-    // Cool-dark piano chassis stays inkslate rather than muddy brown
+    // Cool-dark piano chassis stays architectural obsidian rather than muddy brown
     const wood = themeEngine.hexToOklch(darkTokens.piano.woodFrame);
-    assert.ok(wood.h > 180 && wood.h < 290, `Dark Atelier woodFrame hue stays cool inkslate (got ${wood.h.toFixed(1)})`);
+    assert.ok(wood.h > 180 && wood.h < 290, `Dark Atelier woodFrame hue stays cool obsidian (got ${wood.h.toFixed(1)})`);
+
+    // Dual-polarity Folio (archival vellum Light + Japanese sumi-carbon & champagne-bronze Dark)
+    const folio = themeEngine.getThemePreset('folio');
+    assert.equal(folio.adaptive, true);
+    for (const [label, seed] of [['light', folio.seeds.light], ['dark', folio.seeds.dark]]) {
+      const ft = themeEngine.generateThemeTokens(seed);
+      assert.ok(ft.contrastReport.foregroundOnS1 >= 7.0, `folio:${label} AAA`);
+      assert.ok(ft.contrastReport.primaryOnS1 >= 4.5, `folio:${label} accent AA`);
+      assert.ok(ft.contrastReport.mutedOnS1 >= 4.5 && ft.contrastReport.mutedOnS1 <= 7.8, `folio:${label} muted calibrated`);
+      const rgb = themeEngine.parseHexColor(ft.accent.primary);
+      assert.ok(rgb.r > 0 && rgb.g > 0 && rgb.b > 0, `folio:${label} primary ${ft.accent.primary} unclipped`);
+    }
   });
 
   it('sanitizes OpenType features and emits Ghostty/Neovim cursive italic & ligature CSS safely', () => {
@@ -107,6 +119,8 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       fontThicken: true,
     });
     assert.ok(css.includes('html[data-oasis-typography="1"]'));
+    assert.ok(css.includes('--vscode-editor-font-family:'));
+    assert.ok(css.includes('.monaco-editor .view-lines'));
     assert.ok(css.includes("'FiraCode Nerd Font Mono', 'Maple Mono NF CN'"));
     assert.ok(css.includes('--oasis-font-italic:\'Maple Mono NF CN\''));
     assert.ok(css.includes('.hljs-comment'));

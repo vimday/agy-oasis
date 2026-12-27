@@ -297,6 +297,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.stage.kintsugi': 'Kintsugi Seam',
   'oasis.stage.murmur': 'Starling Murmuration',
   'oasis.theme.atelier': 'Atelier',
+  'oasis.theme.folio': 'Folio',
   'oasis.theme.washi': 'Washi',
   'oasis.theme.travertine': 'Travertine',
   'oasis.theme.bordeaux': 'Bordeaux',

@@ -300,6 +300,7 @@ export const TR_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.stage.kintsugi': 'Kintsugi Altın İzi',
   'oasis.stage.murmur': 'Sığırcık Sürüsü',
   'oasis.theme.atelier': 'Atelier Mineral',
+  'oasis.theme.folio': 'Folio Mürekkep',
   'oasis.theme.washi': 'Washi Kâğıdı',
   'oasis.theme.travertine': 'Traverten',
   'oasis.theme.bordeaux': 'Bordo',

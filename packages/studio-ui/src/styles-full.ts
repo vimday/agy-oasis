@@ -262,12 +262,16 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-rail-item svg { color: var(--oasis-fg3); transition: color 140ms var(--oasis-ease); }
 .oasis-rail-item:hover { background: color-mix(in srgb, var(--oasis-fg) 5%, transparent); color: var(--oasis-fg); }
 .oasis-rail-item[aria-current] {
-  background: color-mix(in srgb, var(--oasis-fg) 8.5%, transparent);
+  background: color-mix(in srgb, var(--oasis-fg) 7.5%, var(--oasis-s1));
   color: var(--oasis-fg); font-weight: 600;
-  box-shadow: var(--oasis-hi-edge), inset 0 0 0 1px var(--oasis-b1);
+  box-shadow: var(--oasis-hi-edge), inset 0 0 0 1px var(--oasis-b2);
 }
 .oasis-rail-item[aria-current] svg { color: var(--oasis-accent); }
-[data-native="false"] .oasis-rail-item[aria-current] { background: var(--oasis-accent-soft); color: var(--oasis-accent); }
+[data-native="false"] .oasis-rail-item[aria-current] {
+  background: color-mix(in srgb, var(--oasis-fg) 7%, var(--oasis-s1));
+  color: var(--oasis-fg);
+  box-shadow: var(--oasis-hi-edge), inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-b2));
+}
 .oasis-settings-tab, .oasis-settings-picker-bar { display: none; }
 .oasis-main {
   grid-area: 1 / 2 / -1 / 3; overflow-y: auto; overscroll-behavior: contain;
