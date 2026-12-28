@@ -239,8 +239,8 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
     ? { l: 0.94, c: Math.min(surfC * 0.9, 0.018), h: surfH }
     : { l: 0.24, c: Math.min(surfC * 1.1, 0.022), h: surfH };
   const alphaBoost = clamp(0.85 + (contrast - 1) * 0.45, 0.7, 1.3);
-  const b1 = oklchToRgba(borderInk, (isDark ? 0.068 : 0.095) * alphaBoost);
-  const b2 = oklchToRgba(borderInk, (isDark ? 0.125 : 0.155) * alphaBoost);
+  const b1 = oklchToRgba(borderInk, (isDark ? 0.044 : 0.064) * alphaBoost);
+  const b2 = oklchToRgba(borderInk, (isDark ? 0.078 : 0.108) * alphaBoost);
   const { hi, cardShadow, floatShadow } = buildChromaticShadows(seed.mode, surfH, surfC);
 
   const bubbleBg = oklchToHex({ l: isDark ? lS3 + 0.008 : lS0 + 0.016, c: surfC * 1.05, h: surfH });

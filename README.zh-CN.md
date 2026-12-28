@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.0 APCA-W3 感知引擎 v2 · 38 套策展主题（墨纸柔光 Flexoki · 浮世浪墨 Kanagawa · 博朗极境 Rams）· 外观工坊 2.0</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.1 丝绒暮金 Velvet 高定一体化主题（全系 39 套）· 全域零边框融合 · APCA-W3 感知引擎 v2</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -30,7 +30,7 @@
 
 ![Oasis 双极性 Braun / Teenage Engineering 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**38 套 APCA-W3 + OKLCH 感知主题**（10 大双极旗舰 **静域青石** / **墨笺书房** / **幽蓝墨境** / **星夜琉璃** / **极简冷岩 Monolith** / **枯山石庭 Kanso** / **深海平境 Ocean** / **墨纸柔光 Flexoki** / **浮世浪墨 Kanagawa** / **博朗极境 Rams**，38/38 专属语法和声、16 色 ANSI 终端与四档界面材质）、**出版级中英微排版与 Shiki/Monaco/Diff 全覆盖**、**外观工坊 2.0（含一行 `oasis1:` 分享码）**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**39 套 APCA-W3 + OKLCH 感知主题**（11 大双极旗舰 **静域青石** / **墨笺书房** / **幽蓝墨境** / **星夜琉璃** / **极简冷岩 Monolith** / **枯山石庭 Kanso** / **深海平境 Ocean** / **墨纸柔光 Flexoki** / **浮世浪墨 Kanagawa** / **博朗极境 Rams** / **丝绒暮金 Velvet**，39/39 专属语法和声、16 色 ANSI 终端与真·全界面零边框融合）、**出版级中英微排版与 Shiki/Monaco/Diff 全覆盖**、**外观工坊 2.0（含一行 `oasis1:` 分享码）**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |
@@ -101,12 +101,12 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
-### 38 套 APCA-W3 + OKLCH 感知主题、四档界面材质、全宿主语法/终端覆盖与外观工坊 2.0
-按 **双极高定旗舰 / 浅色书房 / 扁平与黑金暗色 / 经典暗色** 四大美学流派策展，由 **10 大双极自适应旗舰** 领衔——**静域青石**、**墨笺书房**、**幽蓝墨境**、**星夜琉璃**、**极简冷岩 Monolith**、**枯山石庭 Kanso**、**深海平境 Ocean** 以及新增的 **墨纸柔光 Flexoki**（温润模拟纸墨 `#FFFCF0` / `#100F0F`）、**浮世浪墨 Kanagawa**（松烟墨 × 暖富士宣纸字 `#EEEBDA` / 莲纸浅色）与 **博朗极境 Rams**（博朗哑光灰 × 手术刀式博朗橙），实现 **38/38 全套专属语法和声** 与 **浅色双向高程（彻底告别 `#FFFFFF` 塌缩）**。底层升级 **APCA-W3 + WCAG 双轨求解**、**测地线光学色相漂移**、**16 色对比度求解 ANSI 终端**、**Shiki 语义着色协调器**、**Monaco / CodeMirror / Diff / Dialog 覆盖**、**中英混排微排版**（`font-synthesis: none`、`text-wrap: balance/pretty`、`text-autospace`），并在外观工坊 2.0 开放 **四档界面材质（层次/发丝线/精框/扁平）**、**三档浮层玻璃（实色/微透/液态）**、**三档顶部微光**、**三档语法克制度（预设/静谧/极简）**、一行 **`oasis1:` 主题分享/导入码** 以及 `⌘K` 命令面板方向键零写入实时预览。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
+### 39 套 APCA-W3 + OKLCH 感知主题、真·全域零边框融合、全宿主语法/终端覆盖与外观工坊 2.0
+按 **双极高定旗舰 / 浅色书房 / 扁平与黑金暗色 / 经典暗色** 四大美学流派策展，由 **11 大双极自适应旗舰** 领衔——**静域青石**、**墨笺书房**、**幽蓝墨境**、**星夜琉璃**、**极简冷岩 Monolith**、**枯山石庭 Kanso**、**深海平境 Ocean**、**墨纸柔光 Flexoki**（无缝温润纸墨 `#FFFCF0` / `#100F0E`）、**浮世浪墨 Kanagawa**（无缝松烟丝绒黑 `#13141B` × 暖富士宣纸白 / 莲纸浅色）、**博朗极境 Rams**（博朗哑光灰 × 手术刀式博朗橙）以及全新 **丝绒暮金 Velvet**（无缝哑光丝绒炭黑 `#121317` × 拉丝玫瑰羊绒金 `#D4B49C` / 羊绒宣丝白 `#F8F6F3` × 烟熏红木古铜），实现 **39/39 全套专属语法和声**、**真·Material 级三栏零边框一体化平面**（消除侧栏/顶栏/对话区/Overview 子代理全部硬边框，同时保留浮层毛玻璃边界与 2px 左侧强调标尺线）与 **浅色双向高程（彻底告别 `#FFFFFF` 塌缩）**。底层升级 **APCA-W3 + WCAG 双轨求解**、**测地线光学色相漂移**、**16 色对比度求解 ANSI 终端**、**Shiki 语义着色协调器**、**Monaco / CodeMirror / Diff / Dialog 覆盖**、**中英混排微排版**（`font-synthesis: none`、`text-wrap: balance/pretty`、`text-autospace`），并在外观工坊 2.0 开放 **四档界面材质（层次/发丝线/精框/扁平）**、**三档浮层玻璃（实色/微透/液态）**、**三档顶部微光**、**三档语法克制度（预设/静谧/极简）**、一行 **`oasis1:` 主题分享/导入码** 以及 `⌘K` 命令面板方向键零写入实时预览。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
-![Oasis v2.27.0 六大旗舰主题宿主界面实景：墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith、枯山石庭 Kanso 与深海平境 Ocean，含出版级排版、Shiki 语法、语义红绿 Diff、16 色 ANSI 与浮层液态毛玻璃](./docs/assets/oasis-themes-showcase.png)
+![Oasis v2.27.1 六大旗舰主题宿主界面实景：丝绒暮金 Velvet、墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith 与深海平境 Ocean，含全域零边框一体化、出版级排版、Shiki 语法、语义红绿 Diff、16 色 ANSI 与浮层液态毛玻璃](./docs/assets/oasis-themes-showcase.png)
 
-![Oasis 外观工坊 2.0 中文实景：展示浮世浪墨实时 APCA Lc 与语法预览、展开的材质与氛围精调抽屉、四档界面材质/三档浮层玻璃/一行主题码及按四大流派分组的全部 38 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
+![Oasis 外观工坊 2.0 中文实景：展示丝绒暮金 Velvet 实时 APCA Lc 与语法预览、展开的材质与氛围精调抽屉、四档界面材质/三档浮层玻璃/一行主题码及按四大流派分组的全部 39 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
 
 ### 本地专注打卡卡片（`1600 × 840` PNG）
 点击 35 天热力图任意日期即可在本地生成「晨雾 / 夕照 / 星空」高清分享卡，仅保留日期、专注时长与对话轮次，零隐私泄露。
@@ -138,7 +138,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ## 审美设计理念
 
 1. **由外而内贴合 Antigravity 原生美学**：吸收 Braun / Teenage Engineering 工业仪器审美——Zen / Studio / Stage 三张双极性矢量仪器卡（浅色哑光陶瓷、深色阳极氧化石墨）、克制的单色侧栏状态图标、全浮层统一 Shadow DOM 材质与 5 标签自适应窄侧栏；默认严格跟随宿主语言与深浅色（`applyToHost: false`、`translateHostUi: false`、`locale: 'auto'`），不擅自篡改宿主配色、不突兀出声。
-2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），叠加轻微物理光学色相漂移与全部 35 套预设数学断言保障的正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度（深色墨阶经 APCA 零光晕校准），开启宿主换色时同步覆盖主窗口与 Swarm 窗口并在关闭时彻底清理。
+2. **OKLCH 五层感知高程体系**：每套主题按视觉感知均匀生成 5 级表面层级（`S0` 侧边框架 → `S1` 主阅读面 → `S2` 内嵌卡片 → `S3` 输入焦点 → `S4` 悬浮浮层），叠加轻微物理光学色相漂移与全部 39 套预设数学断言保障的正文 **WCAG AAA (≥ 7.0:1)** 与强调色 **AA (≥ 4.5:1)** 对比度（深色墨阶经 APCA 零光晕校准），开启宿主换色时同步覆盖主窗口与 Swarm 窗口并在关闭时彻底清理。
 3. **无边框悬浮舞台**：所有输入框上方视觉动效采用柔边遮罩直接融入界面，摒弃厚重外框与冗余装饰渐变。
 4. **单一职责与零重复入口**：高频操作收口于 `Alt+Shift+O` 快捷面板与 `Alt+Shift+K` 命令面板，精细设置各归其位，拒绝同类开关满屏重复堆砌。
 
@@ -165,13 +165,13 @@ Antigravity App / agy CLI
 - **严苛代码规范**：
   - 全仓 **496** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
   - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**、macOS Swift 源文件 **≤ 1200 LOC**（共 **32** 个 Swift 模块，最大 `1,094 / 1,200 LOC`），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js < 1280 KB`、`studio-ui.js < 960 KB`）并由构建期元文件纯净门禁永久守护。
-  - **620+ 项自动化测试**（含实机 AppKit 指针捕获探针、`PetLocalClipProbe` 全息人像互动校验与 Metal 3.0 全量着色器同步编译自检）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、跨机 WebDAV 恢复、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15-intel` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
+  - **690+ 项自动化测试**（含实机 AppKit 指针捕获探针、`PetLocalClipProbe` 全息人像互动校验与 Metal 3.0 全量着色器同步编译自检）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、跨机 WebDAV 恢复、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
 
 ## 离线试用
 
-无需安装插件，即可在浏览器中直接体验完整工作区、35 套主题、实时行情与快捷面板（需 Node.js ≥ 22.14.0）：
+无需安装插件，即可在浏览器中直接体验完整工作区、39 套主题、实时行情与快捷面板（需 Node.js ≥ 22.14.0）：
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -228,12 +228,12 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `Alt+Shift+E`（`⌥⇧E`） | 润色当前输入框提示词 |
 | `/`（在 Oasis 页面内） | 全站即时搜索设置、会话、模型与主题 |
 
-- **双极高定旗舰（7 套）**：`atelier`（静域青石）· `folio`（墨笺书房）· `inkslate`（幽蓝墨境）· `nocturne`（星夜琉璃）· `monolith`（极简冷岩 · Linear/Geist 建筑冷灰 `#0D0E0F`/`#F9FAFB`）· `kanso`（枯山石庭 · 暖石宣纸/炭烧杉木 `#F7F4EF`/`#171412` × 苔藓青玉）· `ocean`（深海平境 · 一体化扁平 `#0F111A`/`#FAFAFA` × `#80CBC4`）
+- **双极高定旗舰（11 套）**：`atelier`（静域青石）· `folio`（墨笺书房）· `inkslate`（幽蓝墨境）· `nocturne`（星夜琉璃）· `monolith`（极简冷岩 · Linear/Geist 建筑冷灰 `#0D0E0F`/`#F9FAFB`）· `kanso`（枯山石庭 · 暖石宣纸/炭烧杉木 `#F7F4EF`/`#171412` × 苔藓青玉）· `ocean`（深海平境 · 一体化扁平 `#0F111A`/`#FAFAFA` × `#80CBC4`）· `flexoki`（墨纸柔光 · 无缝模拟纸墨 `#FFFCF0`/`#100F0E`）· `kanagawa`（浮世浪墨 · 无缝松烟丝绒黑 `#13141B` × 富士宣纸白 / 莲纸浅色）· `rams`（博朗极境 · 哑光石材 × 博朗橙）· `velvet`（丝绒暮金 · 无缝哑光丝绒炭黑 `#121317` × 玫瑰羊绒金 `#D4B49C` / 羊绒宣丝白 `#F8F6F3` × 烟熏红木古铜）
 - **浅色书房（9 套）**：`mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
 - **扁平与黑金暗色（4 套）**：`onyx`（玄墨黑金）· `palenight`（薄暮紫岚 · `#292D3E` × `#C792EA`）· `oceanic`（沧澜青灰 · `#263238` × `#80CBC4`）· `darker`（哑光炭墨 · `#212121` × `#80CBC4`）
 - **经典暗色（15 套）**：`moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-运行 `agy-oasis theme cli-sync` 可将全部 35 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
+运行 `agy-oasis theme cli-sync` 可将全部 39 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
 
 ---
 
@@ -277,7 +277,7 @@ npm run typecheck               # 全仓 TypeScript strict 类型检查
 npm run build:native            # 编译原生 C Hook 与 macOS CoreAudio 伴侣
 npm run build                   # 以严格模式构建 dist/plugin/
 npm run check:hygiene           # 检查 <=350 LOC 上限、产物体积预算与 AGENTS.md 大小
-npm test                        # 运行全部 620+ 项自动化测试
+npm test                        # 运行全部 690+ 项自动化测试
 npm run validate:dist           # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio          # 生成离线交互预览 dist/studio-preview.html
 ```

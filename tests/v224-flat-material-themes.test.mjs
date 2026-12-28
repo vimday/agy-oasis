@@ -26,8 +26,8 @@ function rgbDist(a, b) {
 
 describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
   it('registers ocean (adaptive), palenight, oceanic, and darker with exact target surfaces, WCAG contrast, piano palettes, rings, and 13 locales', () => {
-    assert.equal(protocol.THEME_PRESET_IDS.length, 38);
-    assert.equal(themeEngine.THEME_PRESETS.length, 38);
+    assert.equal(protocol.THEME_PRESET_IDS.length, 39);
+    assert.equal(themeEngine.THEME_PRESETS.length, 39);
 
     const targets = {
       oceanDark: { hex: '#0F111A', pri: '#80CBC4', maxDist: 2, minFg: 14.5, minPri: 9.5, minMut: 5.0 },

@@ -51,9 +51,9 @@ Oasis includes Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.
 
-Use `agy-oasis theme <preset>` to choose one of 38 APCA-W3 + OKLCH palettes (organized into 4 aesthetic schools) without changing the host switch.
+Use `agy-oasis theme <preset>` to choose one of 39 APCA-W3 + OKLCH palettes (organized into 4 aesthetic schools) without changing the host switch.
 
-- Dual-Polarity Flagships (10) are `atelier`, `folio`, `inkslate`, `nocturne`, `monolith` (Linear/Geist cold monochrome `#0D0E0F`/`#F9FAFB`), `kanso` (Kinfolk dry-garden `#F7F4EF`/`#171412` + Kyoto moss-jade), `ocean` (monolithic flat `#0F111A`/`#FAFAFA` + Material teal), `flexoki` (warm inky analog paper `#FFFCF0`/`#100F0F`), `kanagawa` (Sumi ink `#1F1F28` with warm Fuji parchment ink / Lotus paper) and `rams` (Braun matte stone `#F1F1EE`/`#18191C` + Braun Orange).
+- Dual-Polarity Flagships (11) are `atelier`, `folio`, `inkslate`, `nocturne`, `monolith` (Linear/Geist cold monochrome `#0D0E0F`/`#F9FAFB`), `kanso` (Kinfolk dry-garden `#F7F4EF`/`#171412` + Kyoto moss-jade), `ocean` (monolithic flat `#0F111A`/`#FAFAFA` + Material teal), `flexoki` (seamless archival ink paper `#FFFCF0`/`#100F0E`), `kanagawa` (seamless velvet sumi-midnight `#13141B` with warm Fuji silk ink / Lotus paper), `rams` (Braun matte stone `#F1F1EE`/`#18191C` + Braun Orange) and `velvet` (seamless satin anthracite-velvet `#121317` with brushed rose-cashmere `#D4B49C` / gallery silk-linen `#F8F6F3` with smoked rosewood).
 - Light Editorial presets (9) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi` and `travertine`.
 - Flat & Luxury Dark presets (4) are `onyx`, `palenight`, `oceanic` and `darker`.
 - Classic Dark presets (15) are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon`, `verdigris`, `bordeaux` and `titanium`.

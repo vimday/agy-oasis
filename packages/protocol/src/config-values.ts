@@ -31,6 +31,7 @@ export const THEME_PRESET_IDS = [
   'flexoki',
   'kanagawa',
   'rams',
+  'velvet',
   'mist',
   'alabaster',
   'latte',

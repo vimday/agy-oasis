@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.27.1 (2026-12-29)
+
+## English
+
+### New Luxury Seamless Theme `Velvet` (`丝绒暮金`, 39 Presets), True Zero-Border Host Unity & Velvet Dark Recalibration
+- **Brand-New Adaptive Dual-Polarity Flagship `velvet` (`Velvet` / `丝绒暮金`, 39th Preset, 11th Dual-Polarity Flagship, Seamless `flat: true`):**
+  - **Dark (`#121317`)**: Satin anthracite-velvet matte canvas paired with brushed rose-cashmere focal accents (`#D4B49C`), warm silk ivory ink (`inkWarmth: 0.30`), curated couture mineral syntax (`preset-syntax.ts`), matching piano palette (`piano-palettes-dark.ts`), perimeter ring stops (`perimeter-ring.ts`), and full 13-locale translations (`themes-v27.ts`, `zh-TW.ts`).
+  - **Light (`#F8F6F3`)**: Gallery cashmere-linen silk paper paired with deep smoked rosewood-bronze (`#7E4D36`) and archival editorial ink.
+- **True Material-Style Zero-Border Host Unity (`preset-syntax.ts`, `token-generator.ts`, `overview-panel-views.tsx`, `perimeter-ring.ts`):**
+  - Upgraded `THEME_FLAT_CSS` to dissolve every structural wireframe border across the entire Antigravity workspace — setting `--border`, `--color-border`, `--border-default`, `--border-subtle`, `--sidebar-border`, `--card-border`, `--input`, and `--sash-line` to `transparent` while fusing Sidebar, Titlebar, `.agy-sheet`, `.agy-inset-shell`, `+ New Conversation`, and right `[data-testid="overview-panel"]` onto one unbroken `S1` matte plane (floating overlays `[role="menu"]` / `[role="listbox"]` / `[role="dialog"]` / `[role="tooltip"]` retain crisp Tahoe Liquid Glass borders, and the active sidebar row preserves its surgical `2px` left accent rail via low-specificity `:where(...)` border dissolution).
+  - Dissolved heavy stacked brick backgrounds on Overview Shadow-DOM tool pills (`.oasis-pill`) and subagent rows (`.oasis-sub`, `• research Done`) into whisper-soft `2.6%–4.5%` tonal washes.
+  - Softened global `b1` / `b2` border opacity in `token-generator.ts` (`0.044/0.064` & `0.078/0.108`) for calmer `layered` surfaces too, and calmed the resting idle composer perimeter ring (`stroke-width: 1.05`, `opacity: 0.40`, `filter: none`) so it stays whisper-quiet at rest and blooms smoothly during typing and streaming.
+- **Velvet Dark Recalibration & Seamless Defaults (`presets-meta.ts`, `preset-syntax.ts`):**
+  - Recalibrated flagship dark canvases (`kanagawa`, `flexoki`, `rams`, `atelier`, `folio`, `inkslate`, `nocturne`) to deeper, richer matte-velvet ink (e.g. `kanagawa` dark deepened from chalky `#1F1F28` to hushed sumi-midnight velvet `#13141B` with warm Fuji silk ivory `#ECE9DF` and restrained mineral sapphire), and promoted `kanagawa`, `flexoki`, and `velvet` to `flat: true` seamless defaults alongside `ocean`, `monolith`, `kanso`, `rams`, `onyx`, `palenight`, `oceanic`, and `darker`.
+
+## 简体中文
+
+### 新增高定一体化主题 `Velvet`（丝绒暮金，全系 39 套）、真·全界面零边框融合与暗色丝绒调色升级
+- **全新双极高定一体化旗舰 `velvet`（丝绒暮金，第 39 套预设 / 第 11 位双极旗舰，默认 `flat: true`）：**
+  - **暗色（`#121317`）**：哑光丝绒炭黑一体平面，搭配拉丝玫瑰羊绒金强调色（`#D4B49C`）、温润丝绒象牙白文字（`inkWarmth: 0.30`）、专属低疲劳矿物语法和声、配套毛毡钢琴色板、光环配色与完整 13 国语言译名。
+  - **浅色（`#F8F6F3`）**：画廊级羊绒宣丝白纸面，搭配烟熏红木古铜强调色（`#7E4D36`）与出版级深炭墨文字。
+- **真·Material 风格全域零边框融合（`preset-syntax.ts`、`token-generator.ts`、`overview-panel-views.tsx`、`perimeter-ring.ts`）：**
+  - 全面强化 `THEME_FLAT_CSS`：在扁平模式下将 `--border`、`--color-border`、`--border-default`、`--sidebar-border`、`--card-border`、`--input`、`--sash-line` 彻底归零透明，消除左侧栏、`+ New Conversation`、顶栏、`.agy-sheet` 主对话画布与右侧 Overview 面板之间的全部硬边框，将三栏融为一块连续丝滑的 `S1` 哑光平面；同时通过低权重 `:where(...)` 精确保留悬浮毛玻璃菜单/弹窗边界与当前激活会话行的 2px 左侧强调标尺线。
+  - 将右侧 Overview Shadow DOM 中的工具胶囊（`.oasis-pill`）与子代理堆叠行（`.oasis-sub`，如 `• research Done`）由厚重灰砖融化为极轻的 `2.6%–4.5%` 微阶色洗，彻底消除“满屏灰框块”割裂感。
+  - 全局柔化 `token-generator.ts` 中的 `b1`/`b2` 边框不透明度（`layered` 模式同样告别刺眼线框），并大幅克制空闲静息态的输入框外圈光环（`stroke-width: 1.05`、`opacity: 0.40`、静息零发光），在打字与 AI 输出时自然亮起。
+- **旗舰暗色丝绒深度重校准（`presets-meta.ts`、`preset-syntax.ts`）：**
+  - 全面下潜并提纯 `kanagawa`、`flexoki`、`rams`、`atelier`、`folio`、`inkslate`、`nocturne` 暗色基底（如 `kanagawa` 告别泛灰紫 `#1F1F28`，升级为沉静松烟丝绒黑 `#13141B` × 暖富士丝绒白 `#ECE9DF` × 克制雾蓝），并将 `kanagawa`、`flexoki` 与 `velvet` 升级为默认扁平无边框一体呈现。
+
 ## 2.27.0 (2026-12-29)
 
 ## English

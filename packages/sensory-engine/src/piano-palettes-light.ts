@@ -215,4 +215,16 @@ export const LIGHT_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Obje
     hammerShank: 'rgba(134,116,90,0.72)', hammerRim: 'rgba(50,48,44,0.48)', hammerFelt: '#F6F3EC', hammerCore: '#854F00',
     noteInk: '133,79,0',
   },
+  velvet: {
+    chassis: 'rgba(238,234,228,0.92)', cheekTop: 'rgba(247,244,239,0.96)', cheekBot: 'rgba(218,212,204,0.96)',
+    rail: 'rgba(126,77,54,0.16)', pinDot: 'rgba(156,118,68,0.80)',
+    felt: 'rgba(126,77,54,0.26)', stringLine: '94,70,58',
+    restTop: '#FDFBF8', restMid: '#F7F4EF', restBot: '#EDE8E0', restLip: '#CCC4B8',
+    pressTop: '#E4D4C8', pressMid: '#D8C4B6', pressBot: '#C9B2A2', pressLip: '#A28674',
+    sideShadow: '42,34,28',
+    blackRestTop: '#2E2824', blackRestMid: '#231E1B', blackRestBot: '#181412', blackCrown: '#3F3732',
+    blackPressTop: '#6A402C', blackPressMid: '#804E36', blackPressBot: '#4E2E20', blackPressCrown: '#B8846A',
+    hammerShank: 'rgba(132,102,84,0.72)', hammerRim: 'rgba(38,30,26,0.46)', hammerFelt: '#FAF7F2', hammerCore: '#7E4D36',
+    noteInk: '126,77,54',
+  },
 });

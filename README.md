@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.0 APCA-W3 Perceptual Engine v2 · 38 Curated Themes (Flexoki · Kanagawa · Rams) · Studio Workshop 2.0</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.1 Velvet Seamless Luxury Theme (39 Total) · Zero-Border Host Unity · APCA-W3 Perceptual Engine v2</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -30,7 +30,7 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ![Bespoke dual-polarity Braun & Teenage Engineering inspired Zen, Studio, and Stage instrument plates in Oasis](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **38 APCA-W3 + OKLCH perceptual themes** (led by 10 adaptive dual-polarity flagships — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki**, **Kanagawa** & **Rams** — with 38/38 curated syntax palettes, 16-color ANSI terminals, 4-way surface styles & 3-way overlay glass), **Editorial Markdown & CJK micro-typography**, **Shiki/Monaco/Diff host coverage**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **39 APCA-W3 + OKLCH perceptual themes** (led by 11 adaptive dual-polarity flagships — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki**, **Kanagawa**, **Rams** & **Velvet** — with 39/39 curated syntax palettes, 16-color ANSI terminals, true zero-border monolithic unity & 3-way overlay glass), **Editorial Markdown & CJK micro-typography**, **Shiki/Monaco/Diff host coverage**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -101,12 +101,12 @@ In Studio, select Hologram and use **Choose local video** to pick either a singl
 
 ![Studio companion settings, outfits, Quick Play, Composer Stage sync and macOS floating options](./docs/assets/oasis-desktop-pet.png)
 
-### 38 Perceptual APCA-W3 + OKLCH Themes, 4-Way Surface Architecture, Full Host Coverage & Studio Workshop 2.0
-Organized into **4 curated aesthetic schools** (*Dual-Polarity Flagships*, *Light Editorial*, *Flat & Luxury Dark*, *Classic Dark*) and led by **10 adaptive dual-polarity flagships** — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki** (warm analog ink paper), **Kanagawa** (Sumi ink with warm Fuji parchment foreground / Lotus light), and **Rams** (Braun matte stone + surgical Braun Orange) — with **38/38 curated syntax palettes** and **bidirectional light elevation** (zero `#FFFFFF` collapse). Every preset delivers **APCA-W3 + WCAG contrast verification**, **geodesic optical hue drift**, **16-color contrast-solved ANSI terminal palettes**, **Shiki semantic harmonization**, **Monaco/CodeMirror/Diff/Dialog coverage**, **CJK/Latin editorial micro-typography** (`font-synthesis: none`, `text-wrap: balance/pretty`, `text-autospace`), **4-way surface styles (`Layered` / `Hairline` / `Framed` / `Flat`)**, **3-way overlay glass (`Opaque` / `Subtle` / `Liquid`)**, **3-way ambient top wash**, **3-way syntax restraint (`Preset` / `Calm` / `Mono`)**, one-line **`oasis1:` theme share/import codes**, and zero-write arrow-key live theme preview in `⌘K` Command Palette. Both host colors and host typography remain **strictly opt-in** on fresh installs.
+### 39 Perceptual APCA-W3 + OKLCH Themes, True Zero-Border Monolithic Unity, Full Host Coverage & Studio Workshop 2.0
+Organized into **4 curated aesthetic schools** (*Dual-Polarity Flagships*, *Light Editorial*, *Flat & Luxury Dark*, *Classic Dark*) and led by **11 adaptive dual-polarity flagships** — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki** (seamless archival ink paper), **Kanagawa** (seamless velvet sumi-midnight `#13141B` with warm Fuji silk ivory / Lotus light), **Rams** (Braun matte stone + surgical Braun Orange), and **Velvet** (seamless satin anthracite-velvet `#121317` with brushed rose-cashmere `#D4B49C` / gallery silk-linen `#F8F6F3` with smoked rosewood) — with **39/39 curated syntax palettes**, **true zero-border host unity** (fusing Sidebar, Titlebar, Chat Sheet, and Overview subagents onto one unbroken matte plane while preserving Tahoe Liquid Glass overlays and surgical 2px accent rails), and **bidirectional light elevation** (zero `#FFFFFF` collapse). Every preset delivers **APCA-W3 + WCAG contrast verification**, **geodesic optical hue drift**, **16-color contrast-solved ANSI terminal palettes**, **Shiki semantic harmonization**, **Monaco/CodeMirror/Diff/Dialog coverage**, **CJK/Latin editorial micro-typography** (`font-synthesis: none`, `text-wrap: balance/pretty`, `text-autospace`), **4-way surface styles (`Layered` / `Hairline` / `Framed` / `Flat`)**, **3-way overlay glass (`Opaque` / `Subtle` / `Liquid`)**, **3-way ambient top wash**, **3-way syntax restraint (`Preset` / `Calm` / `Mono`)**, one-line **`oasis1:` theme share/import codes**, and zero-write arrow-key live theme preview in `⌘K` Command Palette. Both host colors and host typography remain **strictly opt-in** on fresh installs.
 
-![Oasis v2.27.0 6-Flagship Antigravity Host Theme Showcase: Flexoki Light, Kanagawa Dark, Rams Light, Monolith Dark, Kanso Light, and Ocean Dark with Editorial Markdown, Shiki syntax, semantic diff washes, 16-color ANSI, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
+![Oasis v2.27.1 6-Flagship Antigravity Host Theme Showcase: Velvet Dark, Flexoki Light, Kanagawa Velvet Dark, Rams Light, Monolith Dark, and Ocean Dark with Zero-Border Monolithic Unity, Editorial Markdown, Shiki syntax, semantic diff washes, 16-color ANSI, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
 
-![Oasis Appearance Workshop 2.0 showing Kanagawa Dark live APCA Lc + syntax preview, expanded Craft & Atmosphere drawer, 4-way Surface/Glass/Wash/Syntax controls, oasis1 share code, and all 38 OKLCH themes grouped into 4 curated schools](./docs/assets/oasis-appearance.png)
+![Oasis Appearance Workshop 2.0 showing Velvet Dark live APCA Lc + syntax preview, expanded Craft & Atmosphere drawer, 4-way Surface/Glass/Wash/Syntax controls, oasis1 share code, and all 39 OKLCH themes grouped into 4 curated schools](./docs/assets/oasis-appearance.png)
 
 ### Local Focus Cards (`1600 × 840` PNG)
 Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset / Night** postcard generated 100% locally with zero conversation titles, prompts, or costs leaked.
@@ -166,13 +166,13 @@ Antigravity App / agy CLI
   - **0 `any`** across all **496** TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** and every macOS Swift source file enforced **≤ 1200 LOC** (`32` Swift modules, max `1,094 / 1,200 LOC`) via automated `check:hygiene`.
   - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js < 1280 KB`, `studio-ui.js < 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **620+ automated tests** (including live AppKit pointer probes, `PetLocalClipProbe` hologram tests & synchronous Metal 3.0 shader compilation checks) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15-intel` universal native build) plus automated 3-platform GitHub Release packaging.
+  - **690+ automated tests** (including live AppKit pointer probes, `PetLocalClipProbe` hologram tests & synchronous Metal 3.0 shader compilation checks) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 
 ## Try Offline
 
-Preview the full interactive workspace, 35 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
+Preview the full interactive workspace, 39 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -231,14 +231,14 @@ Once installed, you no longer need to clone or rebuild manually for new releases
 | `Alt+Shift+E` (`⌥⇧E`) | Enhance current composer prompt |
 | `/` (inside Oasis) | Global instant search across settings, sessions, models, and themes |
 
-### Theme Presets (35 OKLCH Palettes · 4 Curated Schools)
+### Theme Presets (39 OKLCH Palettes · 4 Curated Schools)
 
-- **Dual-Polarity Flagships (7)**: `atelier` (default · Alabaster/Obsidian) · `folio` (Archival Vellum/Sumi-Carbon) · `inkslate` (Ghostty/Neovim Blue-Graphite) · `nocturne` (Midnight-Indigo Glass) · `monolith` (Linear/Geist Cold Monochrome `#0D0E0F`/`#F9FAFB`) · `kanso` (Kinfolk Dry-Garden `#F7F4EF`/`#171412` + Kyoto Jade) · `ocean` (Monolithic Flat `#0F111A`/`#FAFAFA` + Material Teal) — auto-pair curated Light & Dark masters under `mode: 'auto'`
+- **Dual-Polarity Flagships (11)**: `atelier` (default · Alabaster/Obsidian) · `folio` (Archival Vellum/Sumi-Carbon) · `inkslate` (Ghostty/Neovim Blue-Graphite) · `nocturne` (Midnight-Indigo Glass) · `monolith` (Linear/Geist Cold Monochrome `#0D0E0F`/`#F9FAFB`) · `kanso` (Kinfolk Dry-Garden `#F7F4EF`/`#171412` + Kyoto Jade) · `ocean` (Monolithic Flat `#0F111A`/`#FAFAFA` + Material Teal) · `flexoki` (Seamless Analog Ink Paper `#FFFCF0`/`#100F0E`) · `kanagawa` (Seamless Velvet Sumi `#13141B` + Fuji Ivory / Lotus Paper) · `rams` (Braun Matte Stone + Signal Orange) · `velvet` (Seamless Satin Anthracite `#121317` + Rose-Cashmere `#D4B49C` / Gallery Silk `#F8F6F3` + Rosewood) — auto-pair curated Light & Dark masters under `mode: 'auto'`
 - **Light Editorial (9)**: `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
 - **Flat & Luxury Dark (4)**: `onyx` (Steinway black lacquer + 18K champagne gold) · `palenight` (monolithic flat `#292D3E` + `#C792EA`) · `oceanic` (monolithic flat `#263238` + `#80CBC4`) · `darker` (monolithic flat `#212121` + `#80CBC4`)
 - **Classic Dark (15)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-Export all 35 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
+Export all 39 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
 
 ---
 
@@ -282,7 +282,7 @@ npm run typecheck          # Full monorepo TypeScript strict check
 npm run build:native       # Build native C hook & macOS Swift companion
 npm run build              # Bundle dist/plugin/ in strict mode
 npm run check:hygiene      # Verify <=350 LOC caps, bundle budgets & AGENTS.md size
-npm test                   # Run all 620+ automated tests
+npm test                   # Run all 690+ automated tests
 npm run validate:dist      # agy plugin validate ./dist/plugin --strict --json
 npm run preview:studio     # Generate offline dist/studio-preview.html demo
 ```

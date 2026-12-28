@@ -116,6 +116,7 @@ export const ZH_TW_OASIS: Readonly<Record<OasisMessageKey, string>> = /* @__PURE
     'oasis.theme.flexoki': '墨紙柔光',
     'oasis.theme.kanagawa': '浮世浪墨',
     'oasis.theme.rams': '博朗極境',
+    'oasis.theme.velvet': '絲絨暮金',
     'oasis.theme.surfaceStyle': '介面材質',
     'oasis.theme.surfaceHairline': '髮絲線',
     'oasis.theme.glassMaterial': '浮層玻璃',

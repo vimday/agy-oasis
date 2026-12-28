@@ -143,7 +143,7 @@ export function resolvePerimeterStops(
     atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F', inkslate: isDark ? '#22D3EE' : '#0E7490',
     nocturne: isDark ? '#C29DF7' : '#663EB8', monolith: isDark ? '#B6CDE8' : '#2E3F52', kanso: isDark ? '#87B89B' : '#376A4E',
     ocean: isDark ? '#80CBC4' : '#00796B', flexoki: isDark ? '#68C3BD' : '#007270', kanagawa: isDark ? '#8BB7F2' : '#395499',
-    rams: isDark ? '#FF9371' : '#C23B11', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
+    rams: isDark ? '#FF9371' : '#C23B11', velvet: isDark ? '#D4B49C' : '#7E4D36', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
     moss: '#3D8B66', alabaster: '#3055A9', vesper: '#FFC799', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };
   const base = presets[themeSlug] ?? (isDark ? '#8AA4DE' : '#415B99');
@@ -161,16 +161,16 @@ const GRAD_ANGLES: ReadonlyArray<readonly [string, string, string, string]> = [
 export const PERIMETER_RING_CSS = `
 .oasis-pr-wrap{position:relative;width:100%;height:100%;pointer-events:none;overflow:visible;user-select:none}
 .oasis-pr-svg{display:block;width:100%;height:100%;overflow:visible}
-.oasis-pr-track{fill:none;stroke:var(--oasis-ring-track,rgba(136,136,136,.10));stroke-width:1.05;transition:stroke .28s ease}
-.oasis-pr-prog{fill:none;stroke-width:1.35;opacity:.68;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--oasis-ring-glow,rgba(120,152,240,.24)));transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
-.oasis-pr-sheen{fill:none;stroke-width:1.2;opacity:.52;stroke-linecap:round;transition:opacity .26s ease}
-.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.52}
-.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.48;opacity:.80}
-.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.65;opacity:.88;filter:drop-shadow(0 0 4.8px var(--oasis-ring-glow,rgba(120,152,240,.34)))}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.48;opacity:.78}
-.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.74;opacity:.93;filter:drop-shadow(0 0 5.8px var(--oasis-ring-glow,rgba(120,152,240,.40)))}
-.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-sheen{opacity:.64}
-.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.90;opacity:.97;filter:drop-shadow(0 0 7.2px var(--oasis-ring-glow,rgba(120,152,240,.48)))}
+.oasis-pr-track{fill:none;stroke:var(--oasis-ring-track,rgba(136,136,136,.07));stroke-width:.95;transition:stroke .28s ease}
+.oasis-pr-prog{fill:none;stroke-width:1.05;opacity:.40;stroke-linecap:round;filter:none;transition:stroke-width .26s ease,opacity .26s ease,filter .28s ease}
+.oasis-pr-sheen{fill:none;stroke-width:1.0;opacity:.30;stroke-linecap:round;transition:opacity .26s ease}
+.oasis-pr-wrap[data-piano="1"] .oasis-pr-prog{opacity:.38}
+.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.30;opacity:.66}
+.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.45;opacity:.76;filter:drop-shadow(0 0 3.6px var(--oasis-ring-glow,rgba(120,152,240,.26)))}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.35;opacity:.68}
+.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.58;opacity:.84;filter:drop-shadow(0 0 4.6px var(--oasis-ring-glow,rgba(120,152,240,.32)))}
+.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-sheen{opacity:.54}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.72;opacity:.92;filter:drop-shadow(0 0 5.8px var(--oasis-ring-glow,rgba(120,152,240,.38)))}
 .oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-sheen{opacity:.74}
 .oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.38}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:2.1;opacity:1;filter:drop-shadow(0 0 6px var(--oasis-ring-glow,rgba(120,152,240,.46)))}

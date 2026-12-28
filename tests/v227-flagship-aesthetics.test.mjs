@@ -14,10 +14,10 @@ const [protocol, themeEngine, i18n, sensory, pianoDark, pianoLight, shikiMod, da
   loadWorkspaceModule('daemon', 'desktop-pet-helpers'),
 ]);
 
-describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & Studio Workshop 2.0', () => {
-  it('Phase A: enforces APCA-W3 perceptual contrast, bidirectional light elevation, geodesic hue drift, inkWarmth & status separation across all 48 variants', () => {
-    assert.equal(protocol.THEME_PRESET_IDS.length, 38);
-    assert.equal(themeEngine.THEME_PRESETS.length, 38);
+describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), Seamless Monolithic Flat & Studio Workshop 2.0', () => {
+  it('Phase A: enforces APCA-W3 perceptual contrast, bidirectional light elevation, geodesic hue drift, inkWarmth & status separation across all 50 variants', () => {
+    assert.equal(protocol.THEME_PRESET_IDS.length, 39);
+    assert.equal(themeEngine.THEME_PRESETS.length, 39);
 
     // APCA-W3 polarity sign & perceptual asymmetry
     const lightOnDark = themeEngine.apcaContrast('#f0f0f0', '#101216');
@@ -25,7 +25,7 @@ describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & 
     assert.ok(lightOnDark < -85, `expected negative Lc on dark bg, got ${lightOnDark}`);
     assert.ok(darkOnLight > 90, `expected positive Lc on light bg, got ${darkOnLight}`);
 
-    // All 48 variants (38 presets + 10 adaptive dark counterparts)
+    // All 50 variants (39 presets + 11 adaptive dark counterparts)
     for (const preset of themeEngine.THEME_PRESETS) {
       const modes = preset.adaptive ? ['light', 'dark'] : [preset.mode];
       for (const mode of modes) {
@@ -48,7 +48,7 @@ describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & 
         for (const k of ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan']) {
           assert.ok(themeEngine.contrastRatio(tokens.ansi[k], s0) >= 3.2, `${preset.id}:${mode} ansi.${k} readable on s0`);
         }
-        // 38/38 curated syntax palettes readable on s1
+        // 39/39 curated syntax palettes readable on s1
         const syn = themeEngine.resolvePresetSyntax(preset.id, mode === 'dark', tokens.syntax);
         for (const [k, hex] of Object.entries(syn)) {
           const minR = k === 'comment' ? 3.5 : 4.2;
@@ -75,16 +75,17 @@ describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & 
       }
     }
 
-    // Rams, Flexoki, Kanagawa dual-polarity flagships + piano palettes + 13 locales
-    for (const id of ['flexoki', 'kanagawa', 'rams']) {
+    // Flexoki, Kanagawa, Rams, Velvet dual-polarity seamless flat flagships + piano palettes + 13 locales
+    for (const id of ['flexoki', 'kanagawa', 'rams', 'velvet']) {
       const p = themeEngine.getThemePreset(id);
       assert.equal(p.adaptive, true);
+      assert.equal(p.flat, true, `${id} defaults to seamless flat monolithic`);
       assert.equal(p.school, 'flagship');
       assert.ok(pianoDark.DARK_PIANO_PALETTES[id], `${id} dark piano palette`);
       assert.ok(pianoLight.LIGHT_PIANO_PALETTES[id], `${id} light piano palette`);
     }
     const newKeys = [
-      'oasis.theme.flexoki', 'oasis.theme.kanagawa', 'oasis.theme.rams',
+      'oasis.theme.flexoki', 'oasis.theme.kanagawa', 'oasis.theme.rams', 'oasis.theme.velvet',
       'oasis.theme.surfaceStyle', 'oasis.theme.surfaceLayered', 'oasis.theme.surfaceHairline',
       'oasis.theme.surfaceFramed', 'oasis.theme.surfaceFlat',
       'oasis.theme.glassMaterial', 'oasis.theme.glassOpaque', 'oasis.theme.glassSubtle', 'oasis.theme.glassLiquid',
@@ -120,6 +121,15 @@ describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & 
     ]) {
       assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
     }
+    // Seamless flat mode dissolves --border / --color-border / Overview borders while preserving 2px left active sidebar rail
+    const cssVelvetFlat = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('velvet', 'dark'), {
+      themeId: 'velvet', surfaceStyle: 'flat', flatBorderless: true,
+    }).css;
+    assert.ok(cssVelvetFlat.includes('--border:transparent!important;--color-border:transparent!important'));
+    assert.ok(cssVelvetFlat.includes('[data-testid="overview-panel"]'));
+    assert.ok(cssVelvetFlat.includes(':not([data-selected="true"]):not([aria-selected="true"]):not([data-testid="user-message-bubble"])'));
+    assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
+
     // Hairline surface rules applied
     assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');
 
@@ -223,7 +233,7 @@ describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & 
     assert.equal(filteredCards[0].getAttribute('data-preset'), 'kanagawa');
     presetSearch.value = '';
     await presetSearch.fire('input');
-    assert.equal(root.all((el) => el.getAttribute('data-preset')).length, 38);
+    assert.equal(root.all((el) => el.getAttribute('data-preset')).length, 39);
 
     // Craft Drawer toggles open, switches surfaceStyle -> hairline & glassMaterial -> subtle
     const craftToggle = root.by('class', 'oasis-craft-toggle');
