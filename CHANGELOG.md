@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.23.0 (2026-12-28)
+
+## English
+
+### New Luxury Pitch-Black Dark Theme `Onyx` (Steinway Black Lacquer × Satin 18K Champagne-Gold)
+- **New 29th Curated OKLCH Theme — `Onyx` (`presets-meta.ts`, `config-values.ts`, `css-compiler.ts`, `piano-palettes-dark.ts`, `perimeter-ring.ts`, 13 i18n catalogs):**
+  - Crafted a couture pitch-black dark flagship inspired by Steinway black lacquer and black-PVD haute horlogerie: true zero-fog obsidian-lacquer elevation ladder (`H=74, C=0.0025, L=0.140` → `s0=#050404`, `s1=#0A0908`, `s2=#100F0E`, `s3=#141413`, `s4=#1B1A1A`) paired with satin brushed 18K champagne-gold focal accents (`#BFA066`, `7.99:1` AAA on canvas / `7.79:1` dark-ink button legibility) and warm low-halation gallery ivory text (`#E7E6E5`, `15.96:1` WCAG AAA).
+  - **Bespoke Curated Metallic Syntax (`ONYX_SYN_DARK`):** Satin champagne-gold keywords (`#D8B779`), frosted sterling-silver functions (`#B6CBE6`), imperial celadon-jade strings (`#8EC5AA`), burnished rose-copper numbers (`#DF9D78`), smoked amethyst-pearl types (`#C6B2DF`), gallery ivory identifiers (`#E5E1D8`), and calm pewter italic comments (`#6E717A`) — balanced within a restrained mineral-metallic chroma envelope for zero-fatigue coding.
+  - **Harmonized Craft Across All Surfaces:** Bespoke jet-black lacquer & satin champagne-gold 3D felt piano keybed (`DARK_PIANO_PALETTES.onyx`), champagne-gold composer perimeter ring (`#BFA066`), 13-locale display names (`Onyx` / `玄墨黑金` / `玄墨オニキス` / `오닉스 블랙골드` / `Onyx Or` / …), and full regression + visual QA verification.
+
+## 简体中文
+
+### 新增高定暗黑旗舰主题「玄墨黑金 · Onyx」（施坦威黑漆 × 缎面 18K 香槟金）
+- **新增第 29 套 OKLCH 感知主题「玄墨黑金 · Onyx」（`presets-meta.ts`、`config-values.ts`、`css-compiler.ts`、`piano-palettes-dark.ts`、`perimeter-ring.ts` 与 13 国语言包）：**
+  - 灵感源自施坦威钢琴黑漆与黑金高定腕表美学：纯净零灰雾的五阶深黑漆面高程（`H=74, C=0.0025, L=0.140` → `s0=#050404`、`s1=#0A0908`、`s2=#100F0E`、`s3=#141413`、`s4=#1B1A1A`），搭配低饱和克制高级的缎面拉丝 18K 香槟金主强调色（`#BFA066`，主画布对比度 `7.99:1` AAA，按钮深墨文字 `7.79:1`）与防眩晕画廊象牙白正文（`#E7E6E5`，`15.96:1` WCAG AAA）。
+  - **专属低饱和金属矿物语法色板（`ONYX_SYN_DARK`）：** 香槟金关键字（`#D8B779`）、冷调铂银函数（`#B6CBE6`）、青瓷玉字面量（`#8EC5AA`）、拉丝玫瑰铜数字（`#DF9D78`）、烟熏紫晶类型（`#C6B2DF`）、暖象牙属性（`#E5E1D8`）与冷灰锡斜体注释（`#6E717A`），兼顾暗黑奢感与长时编码零视觉疲劳。
+  - **全链路统一工艺：** 配套施坦威黑漆金毡 3D 钢琴键床（`DARK_PIANO_PALETTES.onyx`）、香槟金输入框光环（`#BFA066`）、13 国语言专属命名及全量自动化测试与视觉 QA 校验。
+
 ## 2.22.0 (2026-12-28)
 
 ## English

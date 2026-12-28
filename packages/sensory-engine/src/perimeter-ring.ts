@@ -136,7 +136,7 @@ export function resolvePerimeterStops(
   if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood, tier); if (d) return d; }
   const presets: Record<string, string> = {
     atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F',
-    inkslate: isDark ? '#22D3EE' : '#0E7490', nocturne: isDark ? '#C29DF7' : '#663EB8',
+    inkslate: isDark ? '#22D3EE' : '#0E7490', nocturne: isDark ? '#C29DF7' : '#663EB8', onyx: '#BFA066',
     moss: '#3D8B66', alabaster: '#8A5E34', vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };
   const base = presets[themeSlug] ?? (isDark ? '#8AA4DE' : '#415B99');

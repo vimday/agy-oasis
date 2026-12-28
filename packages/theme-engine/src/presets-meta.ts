@@ -2,7 +2,7 @@ import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
   'atelier', 'folio', 'inkslate', 'nocturne', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
-  'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
+  'onyx', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
 
@@ -76,6 +76,8 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 82, surfaceChroma: 0.005, baseL: 0.965, stepDeltaL: 0.025, accentHue: 26, accentChroma: 0.175, warmth: 0.04, contrast: 1.06 }),
   makePreset('travertine', 'Travertine', '暖灰洞石', 'Matte architectural limestone studio surfaces with Dieter Rams burnished ochre accents.', 'light', 'travertine-ochre',
     { surfaceHue: 90, surfaceChroma: 0.008, baseL: 0.936, stepDeltaL: 0.026, accentHue: 66, accentChroma: 0.155, warmth: 0.10, contrast: 1.06 }),
+  makePreset('onyx', 'Onyx', '玄墨黑金', 'Couture pitch-onyx lacquer surfaces with satin brushed 18K champagne-gold accents and museum-calibrated metallic syntax.', 'dark', 'onyx-champagne',
+    { surfaceHue: 74, surfaceChroma: 0.0025, baseL: 0.140, stepDeltaL: 0.030, accentHue: 82, accentChroma: 0.084, warmth: 0.04, contrast: 1.04 }),
   makePreset('moss', 'Moss', '松针暗绿', 'Deep pine-needle botanical dark surfaces with serene jade highlights.', 'dark', 'forest-jade',
     { surfaceHue: 158, surfaceChroma: 0.018, baseL: 0.196, stepDeltaL: 0.032, accentHue: 154, accentChroma: 0.125, warmth: 0.0, contrast: 1.0 }),
   makePreset('obsidian', 'Obsidian', '曜石暗夜', 'Warm volcanic stone charcoal with restrained iris illumination.', 'dark', 'obsidian-iris',

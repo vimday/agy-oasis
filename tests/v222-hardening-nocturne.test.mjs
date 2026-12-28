@@ -40,6 +40,24 @@ describe('v2.22.0 Nocturne Flagship Theme & Final Engineering Hardening', () => 
     assert.match(ringLight.c1, /^#[0-9a-f]{6}$/i);
   });
 
+  it('registers Onyx (玄墨黑金) as a pitch-black luxury dark preset with AAA contrast, champagne-gold syntax & Steinway piano palette', () => {
+    assert.ok(protocol.THEME_PRESET_IDS.includes('onyx'));
+    const preset = themeEngine.getThemePreset('onyx');
+    assert.equal(preset.id, 'onyx');
+    assert.equal(preset.mode, 'dark');
+    assert.equal(preset.zhName, '玄墨黑金');
+    const tokens = themeEngine.generateThemeTokens(preset.seed);
+    assert.ok(tokens.contrastReport.foregroundOnS1 >= 15.0, `onyx AAA fg (${tokens.contrastReport.foregroundOnS1})`);
+    assert.ok(tokens.contrastReport.primaryOnS1 >= 7.0, `onyx AAA primary (${tokens.contrastReport.primaryOnS1})`);
+    assert.ok(tokens.contrastReport.mutedOnS1 >= 5.0 && tokens.contrastReport.mutedOnS1 <= 7.5, `onyx muted (${tokens.contrastReport.mutedOnS1})`);
+    const compiled = themeEngine.compileSeedToCss(preset.seed, { themeId: 'onyx' });
+    assert.ok(compiled.css.includes('#d8b779'), 'onyx champagne-gold keyword token');
+    assert.ok(compiled.css.includes('#b6cbe6'), 'onyx sterling-silver fn token');
+    assert.ok(pianoPalettes.DARK_PIANO_PALETTES.onyx, 'onyx dark piano palette');
+    const ring = sensory.resolvePerimeterStops('onyx', true, 0);
+    assert.equal(ring.c1.toUpperCase(), '#BFA066');
+  });
+
   it('keeps disabled rules packs excluded when saving Studio rules', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oasis-v222-rules-'));
     try {

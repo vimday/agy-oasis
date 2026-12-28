@@ -132,12 +132,12 @@ test('built-in reset requires a second explicit action, and can be cancelled', a
   assert.equal(field('oasis.theme.customCss').value, '');
 });
 
-test('Appearance filters 28 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
+test('Appearance filters 29 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
   const writes = [];
   const { root } = mount(t, { updateTheme: async (patch) => writes.push(patch) });
   const cards = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card');
   const tabs = root.all((el) => el.getAttribute('role') === 'tab');
-  assert.equal(cards().length, 28);
+  assert.equal(cards().length, 29);
   assert.equal(tabs.length, 3);
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.atelier'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.folio'))));
@@ -155,15 +155,17 @@ test('Appearance filters 28 presets by All/Light/Dark and hover/focus previews w
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.verdigris'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.bordeaux'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.titanium'))));
+  assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.onyx'))));
   await tabs[1].fire('click');
   assert.equal(cards().length, 13);
   assert.ok(cards().every((el) => el.getAttribute('data-mode') === 'light'));
   await tabs[2].fire('click');
-  assert.equal(cards().length, 19);
+  assert.equal(cards().length, 20);
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'inkslate'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'nocturne'));
+  assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'onyx'));
   await tabs[0].fire('click');
-  assert.equal(cards().length, 28);
+  assert.equal(cards().length, 29);
   const solarized = cards().find((el) => el.textContent.includes(label('oasis.theme.solarized')));
   await solarized.fire('mouseenter');
   assert.ok(root.textContent.includes('solarized'));
@@ -183,12 +185,12 @@ test('filter keys move focus and switching pages does not discard the current fi
   tabs().forEach((tab, index) => { tab.focus = () => { focused = index; }; });
   await tabs()[0].fire('keydown', { key: 'ArrowLeft' });
   assert.equal(focused, 2);
-  assert.equal(cards().length, 19);
+  assert.equal(cards().length, 20);
   assert.equal(root.by('role', 'tabpanel').getAttribute('aria-labelledby'), tabs()[2].getAttribute('id'));
   await cards()[0].fire('mouseenter');
   await tabs()[2].fire('keydown', { key: 'Home' });
   assert.equal(focused, 0);
-  assert.equal(cards().length, 28);
+  assert.equal(cards().length, 29);
   assert.match(root.by('class', 'oasis-workbench').textContent, /agy-oasis theme atelier/);
   await tabs()[0].fire('keydown', { key: 'ArrowRight' });
   await root.by('data-page', 'general').fire('click');

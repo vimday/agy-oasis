@@ -63,8 +63,8 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.deepEqual(writes, [{ autoRelaunchHost: true }]);
   });
 
-  it('[P0 #2] all 28 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, specular bevel, crisp Studio radii, and harmonized --oasis-theme-week', () => {
-    assert.equal(themeEngine.THEME_PRESETS.length, 28);
+  it('[P0 #2] all 29 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, specular bevel, crisp Studio radii, and harmonized --oasis-theme-week', () => {
+    assert.equal(themeEngine.THEME_PRESETS.length, 29);
     for (const preset of themeEngine.THEME_PRESETS) {
       const tokens = themeEngine.generatePresetTokens(preset.id);
       const isDark = preset.mode === 'dark';

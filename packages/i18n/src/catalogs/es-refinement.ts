@@ -303,6 +303,7 @@ export const ES_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.theme.folio': 'Folio Tinta',
   'oasis.theme.inkslate': 'Pizarra Tinta',
   'oasis.theme.nocturne': 'Nocturno Cristal',
+  'oasis.theme.onyx': 'Ónix Oro',
   'oasis.theme.washi': 'Papel Washi',
   'oasis.theme.travertine': 'Travertino',
   'oasis.theme.bordeaux': 'Burdeos',

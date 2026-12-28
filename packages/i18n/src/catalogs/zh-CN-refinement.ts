@@ -304,6 +304,7 @@ export const ZH_CN_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>
   'oasis.theme.folio': '墨笺书房',
   'oasis.theme.inkslate': '幽蓝墨境',
   'oasis.theme.nocturne': '星夜琉璃',
+  'oasis.theme.onyx': '玄墨黑金',
   'oasis.theme.washi': '朱印和纸',
   'oasis.theme.travertine': '暖灰洞石',
   'oasis.theme.bordeaux': '勃艮第绒',

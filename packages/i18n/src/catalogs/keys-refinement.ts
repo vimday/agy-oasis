@@ -300,6 +300,7 @@ export const EN_REFINEMENT_MESSAGES = Object.freeze({
   'oasis.theme.folio': 'Folio',
   'oasis.theme.inkslate': 'Inkslate',
   'oasis.theme.nocturne': 'Nocturne',
+  'oasis.theme.onyx': 'Onyx',
   'oasis.theme.washi': 'Washi',
   'oasis.theme.travertine': 'Travertine',
   'oasis.theme.bordeaux': 'Bordeaux',

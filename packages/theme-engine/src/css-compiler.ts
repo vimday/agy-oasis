@@ -66,6 +66,10 @@ const NOCTURNE_SYN_LIGHT = {
   comment: '#596482', keyword: '#b52f58', string: '#177554', number: '#855209',
   fn: '#0c6b8a', type: '#663eb8', property: '#2e52ad', punct: '#52607d',
 } as const;
+const ONYX_SYN_DARK = {
+  comment: '#6e717a', keyword: '#d8b779', string: '#8ec5aa', number: '#df9d78',
+  fn: '#b6cbe6', type: '#c6b2df', property: '#e5e1d8', punct: '#888b94',
+} as const;
 
 function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileThemeOptions): string[] {
   const { surfaces: s, borders: b, interactions: i, inks, accent, status, radii, typography, piano, beamOrb } = tokens;
@@ -81,7 +85,9 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ? (isDark ? INKSLATE_SYN_DARK : INKSLATE_SYN_LIGHT)
     : options.themeId === 'nocturne'
       ? (isDark ? NOCTURNE_SYN_DARK : NOCTURNE_SYN_LIGHT)
-      : tokens.syntax;
+      : options.themeId === 'onyx' && isDark
+        ? ONYX_SYN_DARK
+        : tokens.syntax;
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,

@@ -303,6 +303,7 @@ export const VI_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.theme.folio': 'Folio Mực Giấy',
   'oasis.theme.inkslate': 'Đá Mực Xanh',
   'oasis.theme.nocturne': 'Dạ Khúc Lưu Ly',
+  'oasis.theme.onyx': 'Hắc Ngọc Kim',
   'oasis.theme.washi': 'Giấy Washi',
   'oasis.theme.travertine': 'Đá Travertine',
   'oasis.theme.bordeaux': 'Nhung Bordeaux',

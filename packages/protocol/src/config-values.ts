@@ -34,6 +34,7 @@ export const THEME_PRESET_IDS = [
   'matcha',
   'washi',
   'travertine',
+  'onyx',
   'moss',
   'obsidian',
   'vesper',

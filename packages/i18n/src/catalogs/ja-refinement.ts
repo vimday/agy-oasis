@@ -304,6 +304,7 @@ export const JA_REFINEMENT_OASIS: Readonly<Record<RefinementOasisKey, string>> =
   'oasis.theme.folio': '墨箋フォリオ',
   'oasis.theme.inkslate': '幽藍インクスレート',
   'oasis.theme.nocturne': '星夜ノクターン',
+  'oasis.theme.onyx': '玄墨オニキス',
   'oasis.theme.washi': '朱印和紙',
   'oasis.theme.travertine': 'トラバーチン',
   'oasis.theme.bordeaux': 'ボルドー',
