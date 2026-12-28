@@ -166,7 +166,7 @@ Antigravity App / agy CLI
   - **0 `any`** across all **496** TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** and every macOS Swift source file enforced **≤ 1200 LOC** (`32` Swift modules, max `1,094 / 1,200 LOC`) via automated `check:hygiene`.
   - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js < 1280 KB`, `studio-ui.js < 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
-  - **690+ automated tests** (including live AppKit pointer probes, `PetLocalClipProbe` hologram tests & synchronous Metal 3.0 shader compilation checks) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-15` universal native build) plus automated 3-platform GitHub Release packaging.
+  - **690+ automated tests** (including live AppKit pointer probes, `PetLocalClipProbe` hologram tests & synchronous Metal 3.0 shader compilation checks) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-26` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
 

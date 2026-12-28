@@ -165,7 +165,7 @@ Antigravity App / agy CLI
 - **严苛代码规范**：
   - 全仓 **496** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
   - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**、macOS Swift 源文件 **≤ 1200 LOC**（共 **32** 个 Swift 模块，最大 `1,094 / 1,200 LOC`），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js < 1280 KB`、`studio-ui.js < 960 KB`）并由构建期元文件纯净门禁永久守护。
-  - **690+ 项自动化测试**（含实机 AppKit 指针捕获探针、`PetLocalClipProbe` 全息人像互动校验与 Metal 3.0 全量着色器同步编译自检）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、跨机 WebDAV 恢复、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-15` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
+  - **690+ 项自动化测试**（含实机 AppKit 指针捕获探针、`PetLocalClipProbe` 全息人像互动校验与 Metal 3.0 全量着色器同步编译自检）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、跨机 WebDAV 恢复、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-26` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
 
