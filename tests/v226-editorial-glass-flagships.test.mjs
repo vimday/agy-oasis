@@ -244,6 +244,17 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
 
     const readPhase = view.appendChild(new El('div', { role: 'status' }, 'Reading…'));
 
+    // GitLab MR !2555 technical token + standalone Rebasing / Checking live focus footer rows
+    const rebaseHdr = view.appendChild(new El('button', { 'aria-expanded': 'true' }));
+    const rebaseCap = rebaseHdr.appendChild(new El('span', {}, 'Rebasing MR !2555 cleanly onto main and pushing'));
+    const rebaseClock = rebaseHdr.appendChild(new El('span', {}, '1m 57s'));
+    rebaseHdr.appendChild(new El('svg'));
+    const checkedBtn = view.appendChild(new El('button', {}, 'Checked task Rebase !2555 onto main and push'));
+    const finishedMrBtn = view.appendChild(new El('button', {}, 'Rebase !2555 onto main and push finished'));
+    const rebaseFooter = view.appendChild(new El('div', { class: 'text-muted-foreground' }, 'Rebasing MR !2555 cleanly onto main and pushing'));
+    const checkingFooter = view.appendChild(new El('div', { role: 'status' }, 'Checking CI pipeline status'));
+    const proseExclaim = view.appendChild(new El('div', { role: 'status' }, 'Checking this out!'));
+
     // Mixed direct text node + child clock
     const mixedBtn = view.appendChild(new El('button'));
     mixedBtn.appendText('Reading test_s029_pipeline ');
@@ -264,10 +275,10 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     };
     try {
       thoughtCursive.syncThoughtCursiveMarkers(doc, true, view);
-      for (const el of [focusCap, readVerb, editVerb, execVerb, exploreSpan, readPhase, mixedBtn]) {
+      for (const el of [focusCap, readVerb, editVerb, execVerb, exploreSpan, readPhase, mixedBtn, rebaseCap, checkedBtn, finishedMrBtn, rebaseFooter, checkingFooter]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), '1', `expected cursive on ${el.textContent}`);
       }
-      for (const el of [focusClock, readFile, readClock, editFile, execCode, mixedClock, proseChunk]) {
+      for (const el of [focusClock, readFile, readClock, editFile, execCode, mixedClock, proseChunk, rebaseClock, proseExclaim]) {
         assert.equal(el.getAttribute('data-oasis-cursive'), null, `expected upright on ${el.textContent}`);
       }
       // Clock tick on nested .text-muted-foreground leaf must climb to outer <button> and preserve focusCap mark!

@@ -48,9 +48,10 @@ test('choosing the talk file first keeps its soundtrack out of idle, with single
 });
 
 // Exercise the actual hooks with a deterministic video-frame clock. No private media in the fixture.
-async function fixture(t, style = 'hologram') {
+async function fixture(t, style = 'hologram', mockNow) {
   const restore = installDocument();
   const studio = await loadStudio();
+  if (typeof mockNow === 'number') t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: mockNow });
   const host = new TestElement('div');
   const data = 'data:video/mp4;base64,AA==';
   const flush = () => new Promise(setImmediate);
@@ -147,8 +148,7 @@ test('idle yields to one tap, ends silently on sleep or a hidden page and releas
 });
 
 test('Auto waits for a stable scene, keeps a user-started line intact and appears once per idle spell', async t => {
-  const { snapshot, videos, tap, render, mood, flush } = await fixture(t, 'auto');
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
+  const { snapshot, videos, tap, render, mood, flush } = await fixture(t, 'auto', 100000);
   const advance = async ms => { t.mock.timers.tick(ms); await flush(); };
   await mood('waiting');
   await advance(3000);
@@ -232,8 +232,7 @@ test('Auto waits for a stable scene, keeps a user-started line intact and appear
 });
 
 test('Hologram exits cleanly to Auto mid-speech, auto-leaves waiting after 24s, and keeps Walk available', async t => {
-  const { snapshot, host, videos, tap, render, mood, flush } = await fixture(t, 'hologram');
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 200000 });
+  const { snapshot, host, videos, tap, render, mood, flush } = await fixture(t, 'hologram', 200000);
   const advance = async ms => { t.mock.timers.tick(ms); await flush(); };
   snapshot.desktopPetPoses = { joi: { hologram: 'data:image/webp;base64,AA==' } };
   render();

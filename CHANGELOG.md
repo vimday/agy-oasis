@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.26.2 (2026-12-28)
+
+## English
+
+### Technical Token Support (`!2555`) & Standalone Live Focus Cursive (`Rebasing` / `Checking`), plus Deterministic CI Timer Hardening
+- **Technical `!` / `?` Tokens in Cursive Activity Recognition (`thought-cursive.ts`):**
+  - Replaced blanket `[^\n!?。！？]` rejection with a true prose-punctuation guard (`/[。！？]|[!?](?:\s|$)/`) so technical identifiers such as GitLab MR numbers (`!2555`), negated operators (`!=`, `!flag`), and query strings inside live focus headers (`Rebasing MR !2555 cleanly onto main and pushing 1m 57s`), summary buttons (`Checked task Rebase !2555 onto main and push`, `Rebase !2555 onto main and push finished`), and step titles all receive cursive ligatures while still rejecting conversational prose exclamations (`Checking this out!`).
+- **Standalone Live Focus Footer Cursive (`thought-cursive.ts`):**
+  - Added `LIVE_FOCUS_VERB` coverage (`Rebasing`, `Checking`, `Running`, `Reading`, `Editing`, `Executing`, `Verifying`, `Building`, `Testing`, `Pushing`, `Merging`, etc.) plus per-view focus caption echoing so bottom live focus footers without a trailing clock (e.g. `Rebasing MR !2555 cleanly onto main and pushing` or `Checking CI pipeline status`) match the top focus header seamlessly.
+- **CI Test Determinism (`tests/studio-joi-cutout.test.mjs`):**
+  - Enabled mocked timers prior to first Preact mount inside `fixture()` so Preact's real `100ms` `afterPaint` timer cannot leak into mocked-clock tests on loaded Intel macOS CI runners.
+
+## 简体中文
+
+### 技术符号（如 `!2555`）与独立实时焦点行连体字支持（`Rebasing` / `Checking`）及 CI 定时器稳定性加固
+- **允许技术标识符中的 `!` / `?` 进入连体斜体（`thought-cursive.ts`）：**
+  - 将原先一刀切拦截 `!` / `?` 的正则升级为精准正文标点守卫（仅拒绝句末或空白前的 `!` / `?` 及中文句末标点），使 GitLab MR 编号（如 `Rebasing MR !2555 cleanly onto main and pushing 1m 57s`、`Checked task Rebase !2555 ...`、`Rebase !2555 ... finished`）与 `!=` 等技术短语全部自然启用连体斜体，同时继续严格排除对话感叹句。
+- **底部独立实时焦点行连体字补全（`thought-cursive.ts`）：**
+  - 补全 `Rebasing`、`Checking`、`Pushing`、`Merging` 等全部工程进行时动词，并引入会话级实时焦点短语回显匹配，使展开区底行不带计时器的实时焦点状态与顶部折叠头风格完全统一。
+- **CI 单测时钟隔离加固（`tests/studio-joi-cutout.test.mjs`）：**
+  - 将 `t.mock.timers` 前置至首次 Preact 挂载前，彻底消除高负载 Intel macOS CI 环境下 Preact 100ms 真实定时器串入模拟时钟导致的偶发抖动。
+
 ## 2.26.1 (2026-12-28)
 
 ## English
