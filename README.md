@@ -47,13 +47,13 @@ Press `Alt+Shift+O` (`⌥⇧O` on macOS) anywhere to switch modes, inspect dual 
 ### Unified Overview, Dual-Ring Quota Burn-Rate ETA, Multi-Agent Mission Lanes & Live Market Pulse
 Track active and waiting sessions across App, CLI, ACP, Subagents, and External Workers (`Codex`/`Claude Code`) in a 3-lane **Mission Board**, monitor 5-hour & 7-day quota pace with **live burn-rate ETA**, catch context saturation & cache drops proactively with **Cache & Context Advisor + Top-3 Sessions**, and pin live **SSE / BTC / A-share (`600519.SH`) / HK (`0700.HK`) / US (`NVDA`)** tickers directly in your overview and composer footer.
 
-![Oasis Full Workspace Overview showing Quota rings, Market Pulse, Focus Terrarium, and Sessions](./docs/assets/oasis-overview.png)
+![Oasis Full Workspace Overview showing Quota Burn-Rate ETA rings, Multi-Agent Mission Lanes, Market Pulse, Focus Terrarium, and Sessions](./docs/assets/oasis-overview.png)
 
 ### Zero-Scroll Quick Controls (`Alt+Shift+O`)
 Switch between **Zen / Studio / Stage** in one click, swap visualizers or piano pieces inline, toggle **Host Theme**, cycle **Companion Temperament (`Quiet` / `Calm` / `Playful`)**, jump straight to **Proxy**, and inspect live quota reset countdowns with **inline burn-rate ETA** — all on a clean, zero-scroll layout.
 
 <p align="center">
-  <img src="./docs/assets/oasis-quick-controls.png" alt="Oasis Quick Controls Popover with 3 illustrated mode cards, Customized pill, live quota bars, and single-row footer" width="420" />
+  <img src="./docs/assets/oasis-quick-controls.png" alt="Oasis Quick Controls Popover with 3 illustrated mode cards, Host/Polarity/Surface/Temperament utility chips, live quota bars with Burn-Rate ETA, and single-row footer" width="420" />
 </p>
 
 ### 20 Borderless Interactive Composer Stages
@@ -104,7 +104,9 @@ In Studio, select Hologram and use **Choose local video** to pick either a singl
 ### 38 Perceptual APCA-W3 + OKLCH Themes, 4-Way Surface Architecture, Full Host Coverage & Studio Workshop 2.0
 Organized into **4 curated aesthetic schools** (*Dual-Polarity Flagships*, *Light Editorial*, *Flat & Luxury Dark*, *Classic Dark*) and led by **10 adaptive dual-polarity flagships** — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki** (warm analog ink paper), **Kanagawa** (Sumi ink with warm Fuji parchment foreground / Lotus light), and **Rams** (Braun matte stone + surgical Braun Orange) — with **38/38 curated syntax palettes** and **bidirectional light elevation** (zero `#FFFFFF` collapse). Every preset delivers **APCA-W3 + WCAG contrast verification**, **geodesic optical hue drift**, **16-color contrast-solved ANSI terminal palettes**, **Shiki semantic harmonization**, **Monaco/CodeMirror/Diff/Dialog coverage**, **CJK/Latin editorial micro-typography** (`font-synthesis: none`, `text-wrap: balance/pretty`, `text-autospace`), **4-way surface styles (`Layered` / `Hairline` / `Framed` / `Flat`)**, **3-way overlay glass (`Opaque` / `Subtle` / `Liquid`)**, **3-way ambient top wash**, **3-way syntax restraint (`Preset` / `Calm` / `Mono`)**, one-line **`oasis1:` theme share/import codes**, and zero-write arrow-key live theme preview in `⌘K` Command Palette. Both host colors and host typography remain **strictly opt-in** on fresh installs.
 
-![Oasis Appearance Studio showing architectural OKLCH swatches, Carbon preview, WCAG AAA badge, and live OKLCH sliders](./docs/assets/oasis-appearance.png)
+![Oasis v2.27.0 6-Flagship Antigravity Host Theme Showcase: Flexoki Light, Kanagawa Dark, Rams Light, Monolith Dark, Kanso Light, and Ocean Dark with Editorial Markdown, Shiki syntax, semantic diff washes, 16-color ANSI, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
+
+![Oasis Appearance Workshop 2.0 showing Kanagawa Dark live APCA Lc + syntax preview, expanded Craft & Atmosphere drawer, 4-way Surface/Glass/Wash/Syntax controls, oasis1 share code, and all 38 OKLCH themes grouped into 4 curated schools](./docs/assets/oasis-appearance.png)
 
 ### Local Focus Cards (`1600 × 840` PNG)
 Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset / Night** postcard generated 100% locally with zero conversation titles, prompts, or costs leaked.

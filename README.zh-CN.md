@@ -47,13 +47,13 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ### 统一概览、双环配额燃烧速率、多代理指挥泳道与实时行情
 一屏汇聚 App / CLI / ACP 会话、Subagent 与外部 Worker（Codex / Claude Code）三泳道状态，监控 5 小时 & 7 天额度匀速消耗与 **实时燃烧速率 ETA**，通过 **缓存与上下文诊断 + 今日 Top-3 会话归因** 提前避免额度浪费，并支持 **上证 / BTC / 贵州茅台（`600519.SH`）/ 港股 / 美股** 实时行情自由钉选。
 
-![Oasis 完整工作区概览，展示双环配额、实时行情、今日专注与多端会话列表](./docs/assets/oasis-overview.png)
+![Oasis 完整工作区中文实景：展示双环配额与实时燃烧速率 ETA、多代理指挥泳道、实时行情、今日专注与会话列表](./docs/assets/oasis-overview-zh-CN.png)
 
 ### 零滚动快捷面板（`Alt+Shift+O`）
 一键切换 **Zen / Studio / Stage**，按当前模式动态呈现高频控件，新增单行 **宿主主题开关 / 伴侣克制度循环 / 代理直达** 工具条，并在双周期额度下行内展示 **实时燃烧速率与耗尽 ETA**，全面板严格零滚动。
 
 <p align="center">
-  <img src="./docs/assets/oasis-quick-controls-zh-CN.png" alt="Oasis 快捷面板实景：三张模式插画卡、顶栏已微调徽章、实时双周期额度与严格单行底栏" width="420" />
+  <img src="./docs/assets/oasis-quick-controls-zh-CN.png" alt="Oasis 快捷面板中文实景：三张模式插画卡、宿主主题/明暗/材质/伴侣快捷芯片、带燃烧速率 ETA 的实时双周期额度与严格单行底栏" width="420" />
 </p>
 
 ### 20 款无边框实时交互舞台（Canvas 2D 零硬边框）
@@ -104,7 +104,9 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ### 38 套 APCA-W3 + OKLCH 感知主题、四档界面材质、全宿主语法/终端覆盖与外观工坊 2.0
 按 **双极高定旗舰 / 浅色书房 / 扁平与黑金暗色 / 经典暗色** 四大美学流派策展，由 **10 大双极自适应旗舰** 领衔——**静域青石**、**墨笺书房**、**幽蓝墨境**、**星夜琉璃**、**极简冷岩 Monolith**、**枯山石庭 Kanso**、**深海平境 Ocean** 以及新增的 **墨纸柔光 Flexoki**（温润模拟纸墨 `#FFFCF0` / `#100F0F`）、**浮世浪墨 Kanagawa**（松烟墨 × 暖富士宣纸字 `#EEEBDA` / 莲纸浅色）与 **博朗极境 Rams**（博朗哑光灰 × 手术刀式博朗橙），实现 **38/38 全套专属语法和声** 与 **浅色双向高程（彻底告别 `#FFFFFF` 塌缩）**。底层升级 **APCA-W3 + WCAG 双轨求解**、**测地线光学色相漂移**、**16 色对比度求解 ANSI 终端**、**Shiki 语义着色协调器**、**Monaco / CodeMirror / Diff / Dialog 覆盖**、**中英混排微排版**（`font-synthesis: none`、`text-wrap: balance/pretty`、`text-autospace`），并在外观工坊 2.0 开放 **四档界面材质（层次/发丝线/精框/扁平）**、**三档浮层玻璃（实色/微透/液态）**、**三档顶部微光**、**三档语法克制度（预设/静谧/极简）**、一行 **`oasis1:` 主题分享/导入码** 以及 `⌘K` 命令面板方向键零写入实时预览。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
-![Oasis 外观工坊实景：建筑层级 OKLCH 色卡、曜碳朱砂预览、WCAG AAA 对比度标识与 OKLCH 滑块](./docs/assets/oasis-appearance.png)
+![Oasis v2.27.0 六大旗舰主题宿主界面实景：墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith、枯山石庭 Kanso 与深海平境 Ocean，含出版级排版、Shiki 语法、语义红绿 Diff、16 色 ANSI 与浮层液态毛玻璃](./docs/assets/oasis-themes-showcase.png)
+
+![Oasis 外观工坊 2.0 中文实景：展示浮世浪墨实时 APCA Lc 与语法预览、展开的材质与氛围精调抽屉、四档界面材质/三档浮层玻璃/一行主题码及按四大流派分组的全部 38 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
 
 ### 本地专注打卡卡片（`1600 × 840` PNG）
 点击 35 天热力图任意日期即可在本地生成「晨雾 / 夕照 / 星空」高清分享卡，仅保留日期、专注时长与对话轮次，零隐私泄露。
