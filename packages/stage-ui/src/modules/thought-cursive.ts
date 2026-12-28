@@ -2,10 +2,10 @@ import type { StageState } from '../types.js';
 
 const ATTR = 'data-oasis-cursive';
 const MARKED = `[${ATTR}="1"]`;
-const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has(>span),div:has(>span>svg),.cursor-pointer,.text-muted-foreground,[aria-live="polite"],[role="button"],[role="status"],[aria-expanded],[data-testid="thinking"],[data-testid="working"],[data-testid="reasoning"],[aria-current="step"],[data-status="in_progress"]';
+const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has(>span),div:has(>span>svg),.cursor-pointer,.text-muted-foreground,[aria-live="polite"],[role="button"],[role="status"],[aria-expanded],[data-testid="thinking"],[data-testid="working"],[data-testid="reasoning"],[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
 const EXCLUDED = 'p,pre,code,kbd,samp,a,li,table,blockquote,h1,h2,h3,h4,h5,h6,aside,nav,[contenteditable],.markdown-body,.prose,.bg-sidebar,.surface-composer-card,[data-oasis-root],[data-testid="planner-response-text"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"]';
 const PLAN = '[data-testid="step-plan"]';
-const CURRENT = '[aria-current="step"],[data-status="in_progress"]';
+const CURRENT = '[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
 const CLOCK = /^(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
 const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}[hms] ?){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
 const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Auditing|Verifying|Building|Running|Testing|Debugging|Diagnosing|Checking|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试))(?:\.{2,3}|…)?$/i;
@@ -39,7 +39,7 @@ function reconcile(root: Element): void {
     if (!text || text.length > 110) return;
     const plan = el.closest(PLAN);
     const current = plan && el.closest(CURRENT);
-    if (plan && (!current || !plan.contains(current))) return;
+    if (plan && (!current || current === plan || !plan.contains(current))) return;
     const children = Array.from(el.children);
     const parts = children.filter(c => c.matches('span,div') && !isIconWrap(c));
     const plain = parts.every(c => !c.childElementCount && !c.closest(EXCLUDED))

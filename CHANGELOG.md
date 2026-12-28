@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.23.1 (2026-12-28)
+
+## English
+
+### Vibe Band Background-Task Continuity (>5m Turns & `1 task running`), MotionClock Viewport Recovery & Uniform Overview Checklist Cursive Typography
+- **Fix Vibe Band Freezing During Long Background Tasks & Silent >5-Minute Turns (`session-state.ts`, `composer-dom-running.ts`, `state-helpers.ts`, `composer-stage.tsx`, `motion-clock.ts`):**
+  - **Daemon `notFullyIdle` & 30-Minute Active Window (`session-state.ts`):** Extended authoritative Antigravity `conversation_summaries.db` active-turn & `notFullyIdle` background-task liveness from 5 minutes to 30 minutes (`SUMMARY_ACTIVE_WINDOW_MS`, matching `conversation-summaries.ts`), preventing `Stop(fullyIdle: false)` sessions with running background commands/subagents from prematurely dropping to `idle` at the 5-minute hook cutoff while still clearing instantly when `notFullyIdle` flips `false` or a task is canceled/killed.
+  - **Live `"N tasks running"` DOM Strip Detection (`composer-dom-running.ts`, `state-helpers.ts`):** Added strict read-only detection of Antigravity's live background-task status strip directly above the composer (`"1 task running"`, `"N tasks running"`, plus all 12 localized equivalents, while strictly excluding chat prose/code blocks), automatically keeping the Vibe Band rocking and scaling crew size to match live task count even when the sidebar is collapsed.
+  - **Self-Healing MotionClock Wake & Viewport Recovery (`motion-clock.ts`, `composer-stage.tsx`):** Restored `entry.inViewport = true` immediately in `reobserveIfStale()` whenever the element's bounding rect is confirmed visible in viewport, and added zero-timer self-healing wake in `composer-stage.tsx` `onRemountCheck`.
+- **Uniform Cursive Ligature Typography Across All Overview & Step-Plan Checklist Items (`overview-panel-views.tsx`, `thought-cursive.ts`):**
+  - Applied consistent italic cursive ligature typography (`oasis-cur` / `data-oasis-cursive="1"`) across **completed (`done`)**, **in-progress (`in_progress`)**, and **pending (`pending`)** checklist steps so the entire step list reads as one unified typographic cadence while preserving color/strikethrough state hierarchy.
+
+## 简体中文
+
+### 修复后台长任务（>5 分钟 / `1 task running`）下 Vibe Band 乐队小人停摆、视口唤醒恢复与 Overview 清单统一连体艺术字
+- **彻底修复 Vibe Band 乐队小人在长耗时任务与后台命令期间停摆（`session-state.ts`、`composer-dom-running.ts`、`state-helpers.ts`、`composer-stage.tsx`、`motion-clock.ts`）：**
+  - **守护进程 `notFullyIdle` 与 30 分钟长任务保活（`session-state.ts`）：** 将 `conversation_summaries.db` 中 `RUNNING` 轮次与 `notFullyIdle` 后台任务的活跃窗口由 5 分钟放宽至 30 分钟（与 `conversation-summaries.ts` 一致），彻底消除「运行超过 5 分钟后 Hook 过期导致小人停摆」的断层；一旦任务结束（`notFullyIdle` 归零）或手动取消仍第一时间平滑回落至 `0%` CPU 静止态。
+  - **实时识别输入框上方 `1 task running` / `N 项任务执行中` 状态条（`composer-dom-running.ts`、`state-helpers.ts`）：** 纯只读检测输入框正上方紧凑任务运行条（完整覆盖英文与 12 国本地化文案，严格排除聊天正文与代码块防误触），即使侧边栏收起也能实时保持乐队演奏并随并发任务数扩展人数。
+  - **时钟视口自愈唤醒（`motion-clock.ts`、`composer-stage.tsx`）：** 修复 `reobserveIfStale()` 在元素已回到视口内时未立即恢复 `inViewport = true` 导致的偶发停帧，并在 `onRemountCheck` 中加入零定时器自愈唤醒。
+- **Overview 与步骤清单全状态统一艺术连体字（`overview-panel-views.tsx`、`thought-cursive.ts`）：**
+  - 为清单中的**已完成（`done`）**、**进行中（`in_progress`）**与**待开始（`pending`）**全部步骤统一启用斜体艺术连体字（保留删除线、主题高亮与透明度层级区分），视觉更整齐统一。
+
 ## 2.23.0 (2026-12-28)
 
 ## English

@@ -272,6 +272,7 @@ export class OasisMotionClock {
   private reobserveIfStale(entry: SubscriberEntry): void {
     if (!entry.active || entry.inViewport || !entry.target || !this.io || this.doc?.hidden) return;
     if (!isElementVisibleInViewport(entry.target, true, this.doc, this.win)) return;
+    entry.inViewport = true;
     try { this.io.unobserve(entry.target); this.io.observe(entry.target); } catch {}
   }
 

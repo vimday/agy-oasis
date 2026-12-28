@@ -19,7 +19,7 @@ export function createComposerStageModule(
   registerPreviewer?: (ctrl: MelodyPreviewController | null) => void,
 ): StageHostModule {
   let mountHandle: ShadowMountHandle | null = null, shellEl: HTMLDivElement | null = null, observedCard: HTMLElement | null = null;
-  let positionedHost: HTMLElement | null = null, beamCanvas: HTMLCanvasElement | null = null, beamAttached = false, lastDomRunning = false;
+  let positionedHost: HTMLElement | null = null, beamCanvas: HTMLCanvasElement | null = null, beamAttached = false, lastDomRunning = false, lastDomTaskCount = 0;
   let pianoCanvas: HTMLCanvasElement | null = null, pianoEngine: PianoVisualizerEngine | null = null, unbindPianoPointer: (() => void) | null = null;
   let audioEngine: OasisAudioEngine | null = null, beamEngine: WebGLBorderBeamEngine | null = null;
   let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
@@ -137,8 +137,8 @@ export function createComposerStageModule(
     applyShadowScheme(mountHandle?.host, isDark);
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;
     const pct = s.activeConversation?.context.usagePct ?? 0;
-    const { domRunning, isWorking, orbMode } = resolveComposerLiveActivity(ctx, s, observedCard);
-    lastDomRunning = domRunning;
+    const { domRunning, domTaskCount, isWorking, orbMode } = resolveComposerLiveActivity(ctx, s, observedCard);
+    lastDomRunning = domRunning; lastDomTaskCount = domTaskCount;
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
     const pianoInteractive = !visSuppressed && s.config.sensory.pianoMode === 'piano';
@@ -153,7 +153,7 @@ export function createComposerStageModule(
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 
-    const bandTel = resolveStageBandTelemetry(s, domRunning || isWorking);
+    const bandTel = resolveStageBandTelemetry(s, domRunning || isWorking, domTaskCount);
     pianoEngine?.updateConfig({
       mode: visSuppressed ? 'off' : s.config.sensory.pianoMode, themeSlug: effectiveThemeSlug, isDark, accentHex,
       paletteOverride: tokens ? pianoPaletteFromThemeTokens(tokens.piano, isDark, effectiveThemeSlug) : undefined,
@@ -328,7 +328,9 @@ export function createComposerStageModule(
       const card = ctx.anchors.findComposerCard();
       if (card && card === observedCard && mountHandle?.host.isConnected && mountHandle.host.style.display !== 'none') {
         alignOverlayToCard(card, ctx, Boolean(meta?.obstructionChanged));
-        if (resolveComposerLiveActivity(ctx, ctx.getState(), card).domRunning !== lastDomRunning) syncEngines(ctx);
+        const st = ctx.getState(), pm = st.config.sensory.pianoMode, act = resolveComposerLiveActivity(ctx, st, card);
+        const wake = act.isWorking && !ctx.clock.hidden && !isStageVisualSuppressed(st) && (pm === 'band' || pm === 'melodyhop' || pm === 'duel' || pm === 'cyberrun' || isExtraStageMode(pm)) && pianoEngine && (!pianoEngine.isAnimating() || !ctx.clock.isRunning());
+        if (act.domRunning !== lastDomRunning || act.domTaskCount !== lastDomTaskCount || wake) syncEngines(ctx);
         return;
       }
       syncCardMount(card, ctx, false, Boolean(meta?.obstructionChanged));
@@ -338,9 +340,7 @@ export function createComposerStageModule(
       const s = ctx.getState();
       audioEngine?.triggerPulse(evt, s.config.sensory.pianoMode, (s.activeConversation?.context.usagePct ?? 10) / 100);
       pianoEngine?.pulse(evt);
-      if (evt.kind === 'key' || evt.kind === 'melodyStep' || evt.kind === 'send') {
-        ringCtrl?.pulse(typeof evt.xRatio === 'number' ? evt.xRatio : 0.5);
-      }
+      if (evt.kind === 'key' || evt.kind === 'melodyStep' || evt.kind === 'send') ringCtrl?.pulse(typeof evt.xRatio === 'number' ? evt.xRatio : 0.5);
     },
     onTypingColumn(xRatio) { livingStage?.setTypingGaze(xRatio); },
     onHookMood(mood, caption) { livingStage?.triggerHookMood(mood, caption); pianoEngine?.triggerHookEvent(mood, caption); },

@@ -4,6 +4,8 @@ import { detectSidebarRowDomState, extractSidebarConversationId } from './sideba
 
 const STOP_LABEL_RE = /\b(?:stop|cancel|abort|interrupt)\b|停止|取消|中断/i;
 const IGNORE_LABEL_RE = /stop[-_\s]?preview|preview|mute|audio|voice|sound/i;
+const RUNNING_TASKS_TEXT_RE = /^\s*(?:(\d+)\s+(?:tasks?\s+running|项任务执行中|項任務執行中|件のタスクが実行中|tâches?\s+en\s+cours|Aufgaben?\s+aktiv|tareas?\s+en\s+ejecución|tarefas?\s+em\s+execução|görev\s+çalışıyor|tác\s+vụ\s+đang\s+chạy)|(?:작업\s*(\d+)개\s*실행\s*중|Активно\s*(\d+)\s*задач[аи]?|กำลังทำงาน\s*(\d+)\s*งาน))(?:\s*[›>»])?\s*$/i;
+const TASK_STRIP_EXCLUDED = '.prose, .markdown-body, pre, code, textarea, [contenteditable="true"], [data-testid="planner-response-text"], [data-testid="user-input-step"], [data-testid="user-message-bubble"]';
 const RGB_RE = /rgba?\(\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*(\d+(?:\.\d+)?))?/i;
 
 export function isActiveOrbMode(mode: string | null | undefined): boolean {
@@ -15,10 +17,11 @@ export function resolveComposerLiveActivity(
   ctx: StageRuntimeContext,
   s: StageState,
   card: HTMLElement | null,
-): { domRunning: boolean; isWorking: boolean; orbMode: NonNullable<StageState['overview']>['orbMode'] } {
+): { domRunning: boolean; domTaskCount: number; isWorking: boolean; orbMode: NonNullable<StageState['overview']>['orbMode'] } {
   const activeCid = s.activeConversation?.conversationId || ctx.anchors.detectActiveCascadeId?.() || '';
-  const domRunning = detectComposerDomRunning(
-    ctx.doc, card, ctx.anchors.findComposerBottomToolbar?.() ?? null, ctx.anchors.findSidebar?.() ?? null, activeCid, ctx.win,
+  const domTaskCount = detectComposerRunningTaskCount(ctx.doc, card, ctx.win);
+  const domRunning = domTaskCount > 0 || detectComposerDomRunning(
+    ctx.doc, card, ctx.anchors.findComposerBottomToolbar?.() ?? null, ctx.anchors.findSidebar?.() ?? null, activeCid, ctx.win, true,
   );
   const orbFromDaemon = s.overview?.orbMode ?? s.activeConversation?.orbMode;
   const isWorking = Boolean(
@@ -28,7 +31,65 @@ export function resolveComposerLiveActivity(
     domRunning,
   );
   const orbMode = (isWorking && (!orbFromDaemon || !isActiveOrbMode(orbFromDaemon)) ? 'working' : (orbFromDaemon ?? 'idle')) as NonNullable<StageState['overview']>['orbMode'];
-  return { domRunning, isWorking, orbMode };
+  return { domRunning, domTaskCount, isWorking, orbMode };
+}
+
+function isShallowTaskStripNode(el: HTMLElement): boolean {
+  const children = el.children;
+  if (!children || children.length === 0) return true;
+  if (children.length > 4) return false;
+  for (let i = 0; i < children.length; i++) {
+    const c = children[i]!;
+    if (c.tagName === 'SVG' || c.tagName === 'svg') continue;
+    if (c.childElementCount > 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Pure read-only check for Antigravity's live background-task strip above the composer
+ * (e.g. `"1 task running"`, `"2 tasks running"`, `"1 项任务执行中"`, `"작업 2개 실행 중"`).
+ * Strictly ignores message prose/code/user bubbles and deep transcript wrappers.
+ */
+export function detectComposerRunningTaskCount(
+  doc: Document,
+  card: HTMLElement | null,
+  win: Window,
+): number {
+  if (!card || typeof card.getBoundingClientRect !== 'function') return 0;
+  const cardRect = card.getBoundingClientRect();
+  if (!cardRect || cardRect.width < 120) return 0;
+  let root: Element | null = typeof card.closest === 'function' ? card.closest('[data-testid="conversation-view"]') : null;
+  if (!root) {
+    root = card.parentElement;
+    for (let depth = 0; depth < 3 && root?.parentElement; depth++) {
+      const parent: Element = root.parentElement;
+      if (parent === doc.body || parent === doc.documentElement) break;
+      root = parent;
+    }
+  }
+  if (!root || typeof root.querySelectorAll !== 'function') return 0;
+  const minTop = Math.max(0, cardRect.top - 320);
+  const nodes = root.querySelectorAll('button, [role="button"], span, div, p');
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const el = nodes[i];
+    if (!el || el === card || isOasisInternalNode(el) || typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) continue;
+    if (typeof card.contains === 'function' && card.contains(el)) continue;
+    if (!isShallowTaskStripNode(el)) continue;
+    const raw = (el.textContent || '').trim();
+    if (!raw || raw.length > 48) continue;
+    const m = RUNNING_TASKS_TEXT_RE.exec(raw);
+    if (!m) continue;
+    if (typeof el.closest === 'function' && el.closest(TASK_STRIP_EXCLUDED)) continue;
+    if (!isVisibleHostElement(el, win)) continue;
+    const r = el.getBoundingClientRect();
+    if (!r || r.width < 20 || r.height < 8 || r.height > 44) continue;
+    if (r.bottom <= 0 || r.bottom > cardRect.top + 12 || r.top < minTop) continue;
+    if (r.right <= cardRect.left || r.left >= cardRect.right) continue;
+    const n = Number(m[1] || m[2] || m[3] || m[4]);
+    if (Number.isFinite(n) && n >= 1) return Math.min(10, Math.round(n));
+  }
+  return 0;
 }
 
 function isRedIndicatorColor(raw: string | null | undefined): boolean {
@@ -83,6 +144,7 @@ export function detectComposerDomRunning(
   sidebar: HTMLElement | null,
   activeCid: string,
   win: Window,
+  skipTaskStrip = false,
 ): boolean {
   const scope = toolbar ?? card;
   const toolbarRect = toolbar?.getBoundingClientRect?.() ?? card?.getBoundingClientRect?.() ?? null;
@@ -116,5 +178,6 @@ export function detectComposerDomRunning(
       if (isMatch && detectSidebarRowDomState(row) === 'running') return true;
     }
   }
+  if (!skipTaskStrip && detectComposerRunningTaskCount(doc, card, win) > 0) return true;
   return false;
 }

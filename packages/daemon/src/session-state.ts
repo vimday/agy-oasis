@@ -6,6 +6,7 @@ import type { ConversationSummaryRow, TelemetryAggregator } from '@agy-oasis/tel
 import type { LiveSessionTrack } from './hook-receiver.js';
 
 export const SESSION_ACTIVE_WINDOW_MS = 5 * 60_000;
+const SUMMARY_ACTIVE_WINDOW_MS = 30 * 60_000;
 const SUMMARY_TERMINAL_GRACE_MS = 4_000;
 
 const TERMINAL_SUMMARY_STATUSES = new Set([
@@ -53,9 +54,11 @@ export function sessionDataDirs(
   return dirs.filter(Boolean);
 }
 
-export function liveChildStates(liveSessions: readonly LiveSessionTrack[]) {
+export function liveChildStates(liveSessions: readonly LiveSessionTrack[], now = Date.now()) {
   const states = new Map<string, { updatedAt: number; status: OverviewSubagent['status'] }>();
   for (const { conversationId, orbMode, updatedAt } of liveSessions) {
+    // Expired 5m synthetic idle must not shadow conversation_summaries.db's 30m running window.
+    if (orbMode === 'idle' && now - updatedAt > SESSION_ACTIVE_WINDOW_MS) continue;
     const status = orbMode === 'breathing' ? 'waiting' : orbMode === 'error' ? 'error' :
       isSessionActive(orbMode) ? 'running' : 'done';
     states.set(conversationId, { updatedAt, status });
@@ -85,16 +88,23 @@ export function sessionState(
   const updatedAt = Math.max(live?.updatedAt ?? 0, metric?.updatedAt ?? 0, modified);
   let orbMode = live?.orbMode ?? (metric?.isWaitingUser ? 'breathing' : metric?.orbMode ?? 'idle');
   const stale = now - modified > SESSION_ACTIVE_WINDOW_MS;
+  const summaryFresh = modified > 0 && now - modified <= SUMMARY_ACTIVE_WINDOW_MS;
+  const liveExpired = Boolean(live && now - live.updatedAt > SESSION_ACTIVE_WINDOW_MS);
   if (summary) {
     const status = normalizeSummaryStatus(summary.status);
-    const isTerminal = summary.killed || TERMINAL_SUMMARY_STATUSES.has(status);
     const isError = ERROR_SUMMARY_STATUSES.has(status);
     const isExplicitCancel = summary.killed || CANCEL_SUMMARY_STATUSES.has(status);
+    const bgRunning = !isExplicitCancel && !isError && Boolean(summary.notFullyIdle) && summaryFresh;
+    const bgNonWaiting = bgRunning && status !== 'WAITING_FOR_USER' && status !== 'WAITING';
+    const isTerminal = isExplicitCancel || (TERMINAL_SUMMARY_STATUSES.has(status) && !bgRunning);
+    const summaryRunning = !isExplicitCancel && (status === 'RUNNING' || status === 'IN_PROGRESS') && summaryFresh;
     const applySummary =
       summary.killed ||
       !live ||
       modified > live.updatedAt ||
       (isExplicitCancel && live.updatedAt - modified <= 15_000) ||
+      ((bgRunning || summaryRunning) && liveExpired && orbMode === 'idle') ||
+      (bgNonWaiting && orbMode === 'breathing') ||
       (isTerminal && !summary.notFullyIdle && (
         live.lastEventName === 'Stop' ||
         live.orbMode === 'breathing' ||
@@ -105,10 +115,11 @@ export function sessionState(
     if (applySummary) {
       if (isTerminal) orbMode = 'idle';
       else if (isError) orbMode = 'error';
-      else if (status === 'WAITING_FOR_USER' || status === 'WAITING') orbMode = stale ? 'idle' : 'breathing';
-      else if (status === 'RUNNING' || status === 'IN_PROGRESS') {
-        if (stale) orbMode = 'idle';
-        else if (!isSessionActive(orbMode) || orbMode === 'breathing') orbMode = 'working';
+      else if (status === 'WAITING_FOR_USER' || status === 'WAITING') orbMode = stale && !bgRunning ? 'idle' : 'breathing';
+      else if (summaryRunning || bgRunning) {
+        if (!isSessionActive(orbMode) || ((summaryRunning || bgNonWaiting) && orbMode === 'breathing')) orbMode = 'working';
+      } else if (status === 'RUNNING' || status === 'IN_PROGRESS') {
+        orbMode = 'idle';
       }
     }
   }

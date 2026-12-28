@@ -23,7 +23,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-unread{padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;background:var(--oasis-unread-bg);color:var(--oasis-unread-fg)}
 .oasis-steps{display:flex;flex-direction:column;gap:4px}
 .oasis-step{display:flex;align-items:center;gap:6px;font-size:11.5px;opacity:.9}
-.oasis-step[data-st="done"]{opacity:.58;text-decoration:line-through}
+.oasis-step[data-st="done"],.oasis-step[data-st="skipped"]{opacity:.58;text-decoration:line-through}
 .oasis-step[data-st="in_progress"]{color:var(--primary,var(--oasis-accent));font-weight:600;opacity:1}
 .oasis-step[data-st="failed"]{color:var(--oasis-err-fg)}
 .oasis-pills{display:flex;flex-wrap:wrap;gap:4px}
@@ -218,7 +218,7 @@ export function OverviewPanelView({
                 {overview.steps.map((step, i) => (
                   <div key={`${i}-${step.title}`} class="oasis-step" data-st={step.status}>
                     <span class="oasis-step-dot" aria-hidden="true" />
-                    <span class={cursive && step.status === 'in_progress' ? 'oasis-cur' : undefined}>{step.title}</span>
+                    <span class={cursive ? 'oasis-cur' : undefined}>{step.title}</span>
                   </div>
                 ))}
               </div>

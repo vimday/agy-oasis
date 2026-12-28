@@ -257,7 +257,7 @@ export function resolveStageEffectiveLocale(configured: string | undefined, doc?
   return resolveEffectiveLocale(configured, detectNativeHostLang(doc, { ignoreDomText: translateHostActive }));
 }
 
-export function resolveStageBandTelemetry(s: StageState, domRunning = false): { activeWorkers: number; tokensPerSec: number } {
+export function resolveStageBandTelemetry(s: StageState, domRunning = false, domTaskCount = 0): { activeWorkers: number; tokensPerSec: number } {
   const ids = new Set<string>();
   const extraIds = new Set<string>();
   let totalTps = 0;
@@ -283,7 +283,8 @@ export function resolveStageBandTelemetry(s: StageState, domRunning = false): { 
   }
   const telSubs = Math.round(finPos(s.telemetry?.activeSubagentCount));
   const rawWorkers = ids.size + Math.max(telSubs, extraIds.size);
-  const activeWorkers = Math.min(10, rawWorkers > 0 ? rawWorkers : domRunning ? 1 : 0);
+  const domWorkers = Math.max(Math.round(finPos(domTaskCount)), domRunning ? 1 : 0);
+  const activeWorkers = Math.min(10, Math.max(rawWorkers, domWorkers));
   if (activeWorkers <= 0) return { activeWorkers: 0, tokensPerSec: 0 };
   const latestTps = s.speedHistory?.length ? finPos(s.speedHistory[s.speedHistory.length - 1]) : 0;
   const activeConvTps = (s.activeConversation?.isActive || domRunning) ? finPos(s.activeConversation?.avgDecodeTps) : 0;
