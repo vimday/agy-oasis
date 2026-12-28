@@ -16,6 +16,7 @@ export interface ThemeParams {
   surfaceChroma?: number;
   warmth?: number;
   radiusScale?: number;
+  flatBorderless?: boolean;
   fontFamily?: string;
   monoFontFamily?: string;
   italicFontFamily?: string;

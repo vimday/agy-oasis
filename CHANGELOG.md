@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.24.0 (2026-12-28)
+
+## English
+
+### Flat Borderless OKLCH Theme Suite (`Ocean`, `Palenight`, `Oceanic`, `Darker`), Soft-Pastel Syntax Harmony & Universal Flat Borderless Mode
+- **Four New Material-Inspired Flat Borderless OKLCH Presets (33 Total Presets across all 13 Locales):**
+  - **`ocean` (`Ocean` / `深海平境`, Adaptive Dual-Polarity):** Pairs deep abyssal navy (`#0F111A`, `15.08:1` WCAG AAA) with crisp gallery white (`#FAFAFA` / `#F9FAFB`, `16.98:1` AAA) and serene Material teal accents (`#63B5AE` / `#006D61`), complete with dedicated dark/light 3D felt piano keybeds and perimeter rings.
+  - **`palenight` (`Palenight` / `薄暮紫岚`):** Twilight violet-slate (`#292D3E`, `10.93:1` AAA) with luminous lilac accent (`#BF8CE1`).
+  - **`oceanic` (`Oceanic` / `沧澜青灰`):** Classic blue-slate (`#263238`, `10.59:1` AAA) with balanced cyan-teal accent (`#63B5AE`).
+  - **`darker` (`Darker` / `哑光炭墨`):** Zero-cast neutral matte charcoal (`#212121`, `12.90:1` AAA) with serene teal accent (`#63B5AE`).
+- **Curated Soft-Pastel Syntax Harmony & Italic HTML/JSX Attributes (`preset-syntax.ts`, `css-compiler.ts`, `typography.ts`, `agy-cli-themes.ts`):**
+  - Harmonized pastel syntax across both Host CSS and `agy` CLI theme exports (`#C792EA` lilac keywords, `#89DDFF` ice-cyan operators/punctuation, `#82AAFF` sky functions, `#C3E88D` sage strings, `#F78C6C` coral numbers, `#FFCB6B` warm gold types, `#F07178` coral-rose tags/JSX attributes, blue-slate italic comments, plus balanced light counterparts).
+  - Extended `KEYWORD_ITALIC_SEL` and `THEME_SYNTAX_CSS` with `.hljs-attr` and `.token.attr-name` so HTML/JSX attributes render in cursive italic when `italicKeywords` is enabled.
+- **Universal Flat Borderless Toggle (`flatBorderless` across Protocol, Theme Engine, Daemon, Stage-UI, Studio UI & CLI):**
+  - Eliminates structural panel/sidebar/header/card borders, splitter hairlines, card drop shadows, and specular bevel glare via a valid CSS zero-shadow token (`0 0 0 0 transparent` — preventing CSS IACVT so floating popover/modal drop shadows stay crisp) while keeping `--oasis-b1` intact for quota rings, sparklines, tables, and form controls.
+  - Frames active tabs with a razor-sharp 2px bottom accent underline, selected sidebar rows with a straight 2px left accent bar (synced with `--oasis-row-bg`), and focused composers with a straight 12px-inset bottom accent hairline.
+  - Toggle **Flat Borderless** ON/OFF for any of the 33 presets in **Appearance → OKLCH** (including High-Contrast bordered mode on `ocean`/`palenight`/`oceanic`/`darker`, or flat borderless mode on any classic preset), with full Compare, Reset, and Undo support.
+- **Engine Calibration & Hardening:**
+  - Widened dark `baseL` (`0.32`), `lS4` (`0.44`), `menuHover` (`0.48`), and light `baseL` (`0.986`) OKLCH clamps with zero bit-change to existing 29 presets.
+  - Fixed Compare `canApply` baseline diff normalization (`comparison.baseline[key]`) and added `Flat Borderless` / `扁平无边框` keywords to Studio instant `/` search.
+
+## 简体中文
+
+### 扁平无边框 OKLCH 主题矩阵（`深海平境`、`薄暮紫岚`、`沧澜青灰`、`哑光炭墨`）、柔和粉彩语法和声与全域无边框开关
+- **新增 4 套扁平无边框 OKLCH 主题预设（全系升级至 33 套，完整适配 13 国语言）：**
+  - **`ocean`（深海平境 · 双极自适应）：** 极深藏青近黑（`#0F111A`，`15.08:1` AAA）× 清透浅灰白（`#FAFAFA` / `#F9FAFB`，`16.98:1` AAA）搭配克制青绿强调色（`#63B5AE` / `#006D61`），配备专属深浅双态 3D 毛毡钢琴色板与光环。
+  - **`palenight`（薄暮紫岚）：** 紫灰深空薄暮基底（`#292D3E`，`10.93:1` AAA）搭配柔和淡紫强调色（`#BF8CE1`）。
+  - **`oceanic`（沧澜青灰）：** 经典蓝灰平衡基底（`#263238`，`10.59:1` AAA）搭配通透青绿强调色（`#63B5AE`）。
+  - **`darker`（哑光炭墨）：** 零色偏纯哑光深炭灰（`#212121`，`12.90:1` AAA）搭配柔和青绿强调色（`#63B5AE`）。
+- **柔和粉彩语法和声与 HTML/JSX 属性连笔斜体（`preset-syntax.ts`、`css-compiler.ts`、`typography.ts`、`agy-cli-themes.ts`）：**
+  - 宿主 CSS 与 `agy` CLI 终端主题同步导出低饱和高对比粉彩语法（`#C792EA` 淡紫关键字、`#89DDFF` 亮青运算符、`#82AAFF` 天蓝函数、`#C3E88D` 浅草绿字符串、`#F78C6C` 珊瑚橙数字、`#FFCB6B` 暖金类型、`#F07178` 珊瑚粉红标签/属性及对应浅色版）。
+  - 为 `italicKeywords` 与语法映射补齐 `.hljs-attr` / `.token.attr-name`，开启后 HTML/JSX 属性名自动呈现手写连笔斜体。
+- **全域「扁平无边框（Flat Borderless）」模式开关（贯通 Protocol、主题引擎、Daemon、Stage-UI、Studio UI 与 CLI）：**
+  - 一键移除侧栏、标题栏、分割线与卡片的割裂边框及顶边高光（采用合法 CSS 零阴影令牌 `0 0 0 0 transparent` 杜绝浮层投影失效，同时保留配额环、折线图、表格与表单控件轮廓）。
+  - 以 2px 底部强调色下划线标识当前标签页、2px 左侧直竖强调条标识选中会话行、12px 内缩底部强调细线提示聚焦输入框；任意 33 套预设均可在 **外观 → OKLCH** 自由切换无边框或高对比度有框模式，完整支持对比、重置与撤销。
+
 ## 2.23.1 (2026-12-28)
 
 ## English

@@ -113,13 +113,13 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   const accentH = normalizeHue(seed.accentHue);
   const accentC = clamp(seed.accentChroma, 0.04, 0.24);
   const step = clamp(seed.stepDeltaL, 0.014, 0.065) * (0.82 + contrast * 0.18);
-  const baseL = isDark ? clamp(seed.baseL, 0.13, 0.27) : clamp(seed.baseL, 0.88, 0.975);
+  const baseL = isDark ? clamp(seed.baseL, 0.13, 0.32) : clamp(seed.baseL, 0.88, 0.986);
 
-  const lS0 = isDark ? clamp(baseL - step * 0.95, 0.1, 0.24) : clamp(baseL - step * 1.15, 0.82, 0.95);
+  const lS0 = isDark ? clamp(baseL - step * 0.95, 0.1, 0.30) : clamp(baseL - step * 1.15, 0.82, 0.972);
   const lS1 = baseL;
-  const lS2 = isDark ? clamp(baseL + step * 1.0, 0.17, 0.34) : clamp(baseL + step * 0.8, 0.92, 0.99);
-  const lS3 = isDark ? clamp(baseL + step * 1.6, 0.19, 0.38) : clamp(baseL + step * 1.35, 0.95, 0.998);
-  const lS4 = isDark ? clamp(baseL + step * 2.35, 0.22, 0.42) : clamp(baseL + step * 1.55, 0.965, 1.0);
+  const lS2 = isDark ? clamp(baseL + step * 1.0, 0.17, 0.37) : clamp(baseL + step * 0.8, 0.92, 0.996);
+  const lS3 = isDark ? clamp(baseL + step * 1.6, 0.19, 0.40) : clamp(baseL + step * 1.35, 0.95, 0.999);
+  const lS4 = isDark ? clamp(baseL + step * 2.35, 0.22, 0.44) : clamp(baseL + step * 1.55, 0.965, 1.0);
 
   const s0 = oklchToHex({ l: lS0, c: surfC * 1.08, h: surfH });
   const s1 = oklchToHex({ l: lS1, c: surfC, h: surfH });
@@ -219,7 +219,7 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
         c: surfC * 1.05,
         h: surfH
       }),
-      menuHover: oklchToHex({ l: isDark ? Math.min(0.36, lS4 + 0.035) : lS0 + 0.01, c: surfC * 1.15, h: surfH }),
+      menuHover: oklchToHex({ l: isDark ? Math.min(0.48, lS4 + 0.035) : lS0 + 0.01, c: surfC * 1.15, h: surfH }),
       pillBg: oklchToRgba(borderInk, isDark ? 0.072 : 0.06),
       bubbleBg,
       bubbleBorder: 'color-mix(in srgb, var(--primary) 16%, var(--oasis-b2))',

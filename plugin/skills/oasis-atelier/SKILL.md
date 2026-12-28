@@ -51,11 +51,12 @@ Oasis includes Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.
 
-Use `agy-oasis theme <preset>` to choose one of 29 OKLCH palettes without changing the host switch.
+Use `agy-oasis theme <preset>` to choose one of 33 OKLCH palettes without changing the host switch.
 
-- Adaptive dual-polarity flagships (4) are `atelier`, `folio`, `inkslate` and `nocturne` (auto-pair curated Light & Dark masters under `mode: 'auto'`).
+- Adaptive dual-polarity flagships (5) are `atelier`, `folio`, `inkslate`, `nocturne` and `ocean` (flat borderless `#0F111A` / `#FAFAFA` + Material teal; auto-pair curated Light & Dark masters under `mode: 'auto'`).
 - Light presets (9) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi` and `travertine`.
-- Dark presets (16) are `onyx` (luxury pitch-black lacquer + satin champagne-gold), `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon`, `verdigris`, `bordeaux` and `titanium`.
+- Dark presets (19) are `onyx` (luxury pitch-black lacquer + satin champagne-gold), `palenight` (flat borderless `#292D3E` + lilac), `oceanic` (flat borderless `#263238` + teal), `darker` (flat borderless `#212121` matte charcoal + teal), `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon`, `verdigris`, `bordeaux` and `titanium`.
+- Toggle **Flat Borderless** in **Appearance** for any preset to remove structural panel/card borders and shadows while keeping accent active-tab underlines, sidebar bars, charts, and floating popover shadows intact.
 
 The switch in **Appearance** controls host colors. The equivalent CLI commands are `agy-oasis theme host-on` and `agy-oasis theme host-off`.
 

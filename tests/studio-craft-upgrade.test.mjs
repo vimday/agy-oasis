@@ -63,8 +63,8 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.deepEqual(writes, [{ autoRelaunchHost: true }]);
   });
 
-  it('[P0 #2] all 29 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, specular bevel, crisp Studio radii, and harmonized --oasis-theme-week', () => {
-    assert.equal(themeEngine.THEME_PRESETS.length, 29);
+  it('[P0 #2] all 33 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, bevel or flat chrome, crisp Studio radii, and harmonized --oasis-theme-week', () => {
+    assert.equal(themeEngine.THEME_PRESETS.length, 33);
     for (const preset of themeEngine.THEME_PRESETS) {
       const tokens = themeEngine.generatePresetTokens(preset.id);
       const isDark = preset.mode === 'dark';
@@ -93,9 +93,17 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
         assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s4);
       }
 
-      // Specular top bevel preserved
-      assert.ok(st.vars['--oasis-card-shadow'].includes('inset 0 1px 0'), `${preset.id}: card shadow must preserve specular bevel`);
-      assert.equal(st.vars['--oasis-card-shadow'], `${tokens.borders.hi}, ${tokens.interactions.cardShadow}`);
+      // Flat borderless presets clear card borders & specular bevel via valid CSS zero-shadow while keeping --oasis-b1 intact for charts/controls
+      if (preset.flat) {
+        assert.equal(st.flat, true, `${preset.id}: studio flat flag`);
+        assert.equal(st.vars['--oasis-card-shadow'], 'none', `${preset.id}: flat preset clears card shadow`);
+        assert.equal(st.vars['--oasis-card-border'], 'transparent', `${preset.id}: flat preset clears card border`);
+        assert.equal(st.vars['--oasis-hi-edge'], '0 0 0 0 transparent', `${preset.id}: valid CSS shadow token prevents IACVT`);
+        assert.equal(st.vars['--oasis-b1'], tokens.borders.b1, `${preset.id}: preserves --oasis-b1 for charts & controls`);
+      } else {
+        assert.ok(st.vars['--oasis-card-shadow'].includes('inset 0 1px 0'), `${preset.id}: card shadow must preserve specular bevel`);
+        assert.equal(st.vars['--oasis-card-shadow'], `${tokens.borders.hi}, ${tokens.interactions.cardShadow}`);
+      }
 
       // Antigravity-aligned Studio radii at radiusScale = 1.0 (7 / 9 / 12 / 14px)
       assert.equal(st.vars['--oasis-theme-r-sm'], '7px');

@@ -268,6 +268,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
         params: {
           mode, baseL: seed.baseL, stepDeltaL: seed.stepDeltaL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
           surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
+          flatBorderless: Boolean(meta.flat),
         },
       },
     });
@@ -275,6 +276,7 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     await notifySettingsChange(io, '/api/theme', {
       preset: presetId, mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
       surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
+      flatBorderless: Boolean(meta.flat),
     });
     const { preset, applyToHost } = next.theme;
     if (flags.has('--json')) io.stdout(JSON.stringify({ ok: true, preset, applyToHost }) + '\n');

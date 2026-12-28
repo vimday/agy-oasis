@@ -44,6 +44,7 @@ export const OklchThemeParamsSchema = z.object({
   fontWeightScale: z.number().min(0.85).max(1.25).default(1.0),
   circadianWarmth: z.boolean().default(false),
   compactLayout: z.boolean().default(false),
+  flatBorderless: z.boolean().default(false),
   userBubbleTint: z.boolean().default(true),
   fontFamily: z.string().max(160).default(''),
   monoFontFamily: z.string().max(180).default(''),

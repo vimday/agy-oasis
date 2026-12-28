@@ -5,6 +5,7 @@ import type { ThemeParams } from './types.js';
 export interface StudioThemeState {
   readonly isDark: boolean;
   readonly applyToHost: boolean;
+  readonly flat?: boolean;
   readonly preset: string;
   readonly vars: Record<string, string>;
 }
@@ -58,7 +59,9 @@ export function resolveStudioThemeState(
     4.65,
     isDark ? 'lighter' : 'darker',
   );
-  const cardShadow = `${b.hi}, ${i.cardShadow}`;
+  const flat = Boolean(theme.flatBorderless);
+  const cardShadow = flat ? 'none' : `${b.hi}, ${i.cardShadow}`;
+  const flatZeroShadow = '0 0 0 0 transparent';
   const vars: Record<string, string> = {
     'color-scheme': tokens.mode,
     /* Exact 5-tier OKLCH parity with Host Main Page (`css-compiler.ts`):
@@ -72,7 +75,8 @@ export function resolveStudioThemeState(
     '--oasis-s4': `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${s.s2})`,
     '--oasis-b1': b.b1,
     '--oasis-b2': b.b2,
-    '--oasis-hi': b.hi,
+    '--oasis-card-border': flat ? 'transparent' : b.b1,
+    '--oasis-hi': flat ? flatZeroShadow : b.hi,
     '--oasis-fg': inks.foreground,
     '--oasis-fg2': inks.secondaryForeground,
     '--oasis-fg3': inks.mutedForeground,
@@ -90,7 +94,7 @@ export function resolveStudioThemeState(
     '--oasis-theme-r-lg': studioRadius(12),
     '--oasis-theme-r-xl': studioRadius(14),
     '--oasis-seg-thumb-bg': isDark ? s.s3 : s.s4,
-    '--oasis-hi-edge': b.hi,
+    '--oasis-hi-edge': flat ? flatZeroShadow : b.hi,
     '--oasis-glass': `color-mix(in srgb, ${s.s4} 86%, transparent)`,
     /* Host/shadcn semantic aliases for shared subcomponents & scrollbars */
     '--sidebar': s.s0,
@@ -108,7 +112,7 @@ export function resolveStudioThemeState(
     '--error': status.error,
     ...typoVars,
   };
-  return { isDark, applyToHost: true, preset: theme.preset, vars };
+  return { isDark, applyToHost: true, flat, preset: theme.preset, vars };
 }
 
 export function syncStudioThemeVars(

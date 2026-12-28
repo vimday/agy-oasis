@@ -280,7 +280,7 @@ const UI_LIGATURE_SURFACES =
 const COMMENT_ITALIC_SEL =
   ':is(.hljs-comment,.hljs-doctag,.cm-comment,.tok-comment,.mtki,.monaco-editor .mtki,.token.comment,.token.prolog,.token.doctype,.shiki span[style*="italic"],[data-language] [class*="comment"],pre [class*="comment"],code [class*="comment"],pre :is(em,i,.italic,[style*="italic"]),code :is(em,i,.italic,[style*="italic"]))';
 const KEYWORD_ITALIC_SEL =
-  ':is(.hljs-keyword,.hljs-selector-tag,.cm-keyword,.tok-keyword,.token.keyword,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
+  ':is(.hljs-keyword,.hljs-selector-tag,.hljs-attr,.cm-keyword,.tok-keyword,.token.keyword,.token.attr-name,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
 // Only the verified label, never a disclosure's contents or its neighbors.
 const THOUGHT_CURSIVE_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"]${NO_SVG}`;
 

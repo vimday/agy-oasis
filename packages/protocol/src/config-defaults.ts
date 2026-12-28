@@ -21,6 +21,7 @@ export function createDefaultOklchThemeParams(): OklchThemeParams {
     fontWeightScale: 1.0,
     circadianWarmth: false,
     compactLayout: false,
+    flatBorderless: false,
     userBubbleTint: true,
     fontFamily: '',
     monoFontFamily: '',

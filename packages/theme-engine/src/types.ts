@@ -190,6 +190,7 @@ export interface ThemePreset {
   description: string;
   mode: ThemeMode;
   adaptive?: boolean;
+  flat?: boolean;
   beamPaletteId: string;
   seed: OklchThemeSeed;
   seeds?: Readonly<{ light: Readonly<OklchThemeSeed>; dark: Readonly<OklchThemeSeed> }>;
@@ -214,6 +215,7 @@ export interface ThemePresetMeta {
   readonly description: string;
   readonly mode: ThemeMode;
   readonly adaptive?: boolean;
+  readonly flat?: boolean;
   readonly beamPaletteId: string;
   readonly seed: Readonly<OklchThemeSeed>;
   readonly preview: ThemePresetPreviewSwatches;
@@ -228,6 +230,8 @@ export interface CompileThemeOptions {
   deepCards?: boolean;
   /** Enable compact spacing density overrides. */
   compactLayout?: boolean;
+  /** Seamless flat borderless UI mode (removes structural dividers, drop shadows and bevels). */
+  flatBorderless?: boolean;
   /** Optional user bubble tint: hex color or numeric blend strength in [0, 1]. */
   userBubbleTint?: string | number;
   /** Optional UI font stack override. */

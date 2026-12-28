@@ -1,8 +1,8 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'atelier', 'folio', 'inkslate', 'nocturne', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
-  'onyx', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
+  'atelier', 'folio', 'inkslate', 'nocturne', 'ocean', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+  'onyx', 'palenight', 'oceanic', 'darker', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
 
@@ -17,6 +17,7 @@ function makePreset(
   beamPaletteId: string,
   seed: PresetSeedInput,
   darkCounterpart?: PresetSeedInput,
+  flat?: boolean,
 ): ThemePreset {
   const lightOrPrimary = Object.freeze({ mode, ...seed, radiusScale: 1.0, fontWeightScale: 1.0 });
   const darkSeed = darkCounterpart
@@ -25,6 +26,7 @@ function makePreset(
   return Object.freeze({
     id, name, zhName, description, mode, beamPaletteId,
     ...(darkSeed ? { adaptive: true, seeds: Object.freeze({ light: lightOrPrimary, dark: darkSeed }) } : {}),
+    ...(flat ? { flat: true } : {}),
     seed: lightOrPrimary,
   });
 }
@@ -58,6 +60,14 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 278, surfaceChroma: 0.0105, baseL: 0.967, stepDeltaL: 0.021, accentHue: 294, accentChroma: 0.132, warmth: -0.02, contrast: 1.04 },
     { surfaceHue: 276, surfaceChroma: 0.0220, baseL: 0.194, stepDeltaL: 0.029, accentHue: 296, accentChroma: 0.128, warmth: -0.04, contrast: 1.04 },
   ),
+  makePreset(
+    'ocean', 'Ocean', '深海平境',
+    'Adaptive flat borderless abyssal navy (#0F111A) & crisp gallery white (#FAFAFA) with serene Material teal accents and soft-pastel syntax harmony.',
+    'light', 'ocean-teal',
+    { surfaceHue: 220, surfaceChroma: 0.0015, baseL: 0.985, stepDeltaL: 0.016, accentHue: 182, accentChroma: 0.105, warmth: 0.0, contrast: 1.04 },
+    { surfaceHue: 274, surfaceChroma: 0.0190, baseL: 0.180, stepDeltaL: 0.019, accentHue: 188, accentChroma: 0.082, warmth: 0.0, contrast: 1.04 },
+    true,
+  ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',
     { surfaceHue: 86, surfaceChroma: 0.011, baseL: 0.958, stepDeltaL: 0.026, accentHue: 186, accentChroma: 0.095, warmth: 0.14, contrast: 1.0 }),
   makePreset('alabaster', 'Alabaster', '暖白陶瓷', 'Warm ceramic studio paper with kiln-terracotta focal accents.', 'light', 'terracotta-warm',
@@ -78,6 +88,12 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     { surfaceHue: 90, surfaceChroma: 0.008, baseL: 0.936, stepDeltaL: 0.026, accentHue: 66, accentChroma: 0.155, warmth: 0.10, contrast: 1.06 }),
   makePreset('onyx', 'Onyx', '玄墨黑金', 'Couture pitch-onyx lacquer surfaces with satin brushed 18K champagne-gold accents and museum-calibrated metallic syntax.', 'dark', 'onyx-champagne',
     { surfaceHue: 74, surfaceChroma: 0.0025, baseL: 0.140, stepDeltaL: 0.030, accentHue: 82, accentChroma: 0.084, warmth: 0.04, contrast: 1.04 }),
+  makePreset('palenight', 'Palenight', '薄暮紫岚', 'Flat borderless twilight violet-slate (#292D3E) with luminous lilac accents and soft-pastel syntax harmony.', 'dark', 'palenight-lilac',
+    { surfaceHue: 274, surfaceChroma: 0.0310, baseL: 0.301, stepDeltaL: 0.019, accentHue: 311, accentChroma: 0.132, warmth: 0.0, contrast: 1.04 }, undefined, true),
+  makePreset('oceanic', 'Oceanic', '沧澜青灰', 'Flat borderless classic blue-slate (#263238) with balanced cyan-teal accents and soft-pastel syntax harmony.', 'dark', 'oceanic-teal',
+    { surfaceHue: 230, surfaceChroma: 0.0200, baseL: 0.309, stepDeltaL: 0.019, accentHue: 188, accentChroma: 0.082, warmth: 0.0, contrast: 1.04 }, undefined, true),
+  makePreset('darker', 'Darker', '哑光炭墨', 'Flat borderless neutral matte charcoal (#212121) with zero color cast, serene teal accents and soft-pastel syntax.', 'dark', 'darker-teal',
+    { surfaceHue: 220, surfaceChroma: 0.0005, baseL: 0.248, stepDeltaL: 0.019, accentHue: 188, accentChroma: 0.082, warmth: 0.0, contrast: 1.04 }, undefined, true),
   makePreset('moss', 'Moss', '松针暗绿', 'Deep pine-needle botanical dark surfaces with serene jade highlights.', 'dark', 'forest-jade',
     { surfaceHue: 158, surfaceChroma: 0.018, baseL: 0.196, stepDeltaL: 0.032, accentHue: 154, accentChroma: 0.125, warmth: 0.0, contrast: 1.0 }),
   makePreset('obsidian', 'Obsidian', '曜石暗夜', 'Warm volcanic stone charcoal with restrained iris illumination.', 'dark', 'obsidian-iris',

@@ -1,6 +1,7 @@
 import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-applier.js';
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
 import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, solveContrastOklch } from './oklch.js';
+import { isFlatMaterialPreset, resolvePresetSyntax, THEME_FLAT_CSS } from './preset-syntax.js';
 import { seedFromOklchParams } from './presets.js';
 import {
   buildSafeFontStack, compileTypographyRules, DEFAULT_MONO_FALLBACKS, typographyOptionsFromParams,
@@ -50,27 +51,6 @@ function resolveBubbleBackground(tokens: GeneratedThemeTokens, tint?: string | n
   return tokens.interactions.bubbleBg;
 }
 
-const INKSLATE_SYN_DARK = {
-  comment: '#70849c', keyword: '#c084fc', string: '#6ee7b7', number: '#ffb454',
-  fn: '#22d3ee', type: '#7dd3fc', property: '#ff6b9d', punct: '#8796a8',
-} as const;
-const INKSLATE_SYN_LIGHT = {
-  comment: '#64748b', keyword: '#7c3aed', string: '#059669', number: '#b45309',
-  fn: '#0e7490', type: '#0284c7', property: '#be185d', punct: '#475569',
-} as const;
-const NOCTURNE_SYN_DARK = {
-  comment: '#7b88a8', keyword: '#f284a2', string: '#7cd8b2', number: '#e5be7a',
-  fn: '#68d6ec', type: '#c29df7', property: '#92b4f8', punct: '#8e9fc0',
-} as const;
-const NOCTURNE_SYN_LIGHT = {
-  comment: '#596482', keyword: '#b52f58', string: '#177554', number: '#855209',
-  fn: '#0c6b8a', type: '#663eb8', property: '#2e52ad', punct: '#52607d',
-} as const;
-const ONYX_SYN_DARK = {
-  comment: '#6e717a', keyword: '#d8b779', string: '#8ec5aa', number: '#df9d78',
-  fn: '#b6cbe6', type: '#c6b2df', property: '#e5e1d8', punct: '#888b94',
-} as const;
-
 function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileThemeOptions): string[] {
   const { surfaces: s, borders: b, interactions: i, inks, accent, status, radii, typography, piano, beamOrb } = tokens;
   const bubbleBg = resolveBubbleBackground(tokens, options.userBubbleTint);
@@ -81,13 +61,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
   const isDark = tokens.mode === 'dark';
   const codeBg = isDark ? `color-mix(in srgb, ${s.s0} 72%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 58%, ${s.s2})`;
-  const syn = options.themeId === 'inkslate'
-    ? (isDark ? INKSLATE_SYN_DARK : INKSLATE_SYN_LIGHT)
-    : options.themeId === 'nocturne'
-      ? (isDark ? NOCTURNE_SYN_DARK : NOCTURNE_SYN_LIGHT)
-      : options.themeId === 'onyx' && isDark
-        ? ONYX_SYN_DARK
-        : tokens.syntax;
+  const syn = resolvePresetSyntax(options.themeId, isDark, tokens.syntax);
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,
@@ -232,7 +206,7 @@ __R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:var(--oasis-
 __R__ :is(.hljs-number,.hljs-literal,.hljs-built_in,.token.number,.token.boolean,.cm-number){color:var(--oasis-syn-number)!important}
 __R__ :is(.hljs-title.function_,.hljs-function,.token.function,.cm-def){color:var(--oasis-syn-fn)!important}
 __R__ :is(.hljs-type,.hljs-title.class_,.token.class-name,.cm-type){color:var(--oasis-syn-type)!important}
-__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.property,.token.parameter,.cm-property){color:var(--oasis-syn-property)!important}
+__R__ :is(.hljs-attr,.hljs-variable,.hljs-params,.hljs-property,.token.attr-name,.token.property,.token.parameter,.cm-property){color:var(--oasis-syn-property)!important}
 __R__ :is(.hljs-operator,.hljs-punctuation,.token.operator,.token.punctuation){color:var(--oasis-syn-punct)!important}
 `;
 
@@ -271,6 +245,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
       applyMonoToUi: options.applyMonoToUi,
     }),
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
+    (options.flatBorderless ?? isFlatMaterialPreset(options.themeId)) ? THEME_FLAT_CSS.replaceAll('__R__', R) : '',
     THEME_SYNTAX_CSS.replaceAll('__R__', R),
     options.compactLayout
       ? `${R}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row){padding-top:4px!important;padding-bottom:4px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"],.agy-user-bubble){padding:7px 12px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"]) :is(p,li){line-height:1.54}`
@@ -308,6 +283,7 @@ export function compileFromThemeConfig(
     themeId: config.preset,
     deepCards: options.deepCards ?? true,
     compactLayout: config.params.compactLayout,
+    flatBorderless: config.params.flatBorderless,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,
     ...typographyOptionsFromParams(config.params),
     customCss: options.customCss

@@ -14,8 +14,8 @@ interface Editor {
 
 // Palette edits must never restore host opt-in or CSS selections with the colors.
 export function paletteOf(theme: ThemeParams) {
-  const { preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, stepDeltaL } = theme;
-  return { preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, stepDeltaL };
+  const { preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, stepDeltaL, flatBorderless } = theme;
+  return { preset, mode, hue, chroma, lightness, contrast, surfaceHue, surfaceChroma, warmth, stepDeltaL, flatBorderless: Boolean(flatBorderless) };
 }
 export type Palette = ReturnType<typeof paletteOf>;
 interface Comparison {

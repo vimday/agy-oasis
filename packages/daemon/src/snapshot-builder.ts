@@ -95,7 +95,7 @@ export function buildStudioThemePatch(
       enabled: cfg.theme.enabled, mode: p.mode, preset: cfg.theme.preset,
       stepDeltaL: p.stepDeltaL, circadianWarmth: p.circadianWarmth, hue: p.accentHue, chroma: p.accentChroma,
       lightness: p.baseL, contrast: p.contrast, surfaceHue: p.surfaceHue, surfaceChroma: p.surfaceChroma,
-      warmth: p.warmth, radiusScale: p.radiusScale,
+      warmth: p.warmth, radiusScale: p.radiusScale, flatBorderless: Boolean(p.flatBorderless),
       fontFamily: p.fontFamily ?? '',
       monoFontFamily: p.monoFontFamily ?? '',
       italicFontFamily: p.italicFontFamily ?? '',

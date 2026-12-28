@@ -6,8 +6,8 @@ import { OasisMark } from './Icons.js';
 
 // Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
 // Adaptive presets render a refined diagonal Light/Dark split preview showing both crafted polarities at once.
-export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark, adaptive, selected, tokens }: {
-  colors: ThemePresetPreviewSwatches; darkColors?: ThemePresetPreviewSwatches; dark: boolean; adaptive?: boolean; selected?: boolean; tokens?: GeneratedThemeTokens;
+export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark, adaptive, flat, selected, tokens }: {
+  colors: ThemePresetPreviewSwatches; darkColors?: ThemePresetPreviewSwatches; dark: boolean; adaptive?: boolean; flat?: boolean; selected?: boolean; tokens?: GeneratedThemeTokens;
 }) {
   const live = tokens && (adaptive || (tokens.mode === 'dark') === dark) ? tokens : undefined;
   const c = !adaptive && live ? live.surfaces : colors;
@@ -15,7 +15,7 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   const ink = !adaptive && live ? live.inks.foreground : colors.foreground;
   const d = adaptive && darkColors ? darkColors : null;
   const clipId = `oasis-sw-dark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const borderOp = '.16';
+  const borderOp = flat ? '0' : '.16';
   const barLow = dark ? '.22' : '.30';
   const barMid = dark ? '.32' : '.40';
   const barHi = dark ? '.42' : '.50';
@@ -41,13 +41,13 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
       <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
       {d && <g clip-path={`url(#${clipId})`}>
         <rect x="0" y="0" width="120" height="50" fill={d.s1} />
-        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={d.s2} stroke={d.foreground} stroke-opacity=".16" stroke-width=".75" />
+        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={d.s2} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".75" />
         <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={d.primary} />
         <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
-        <circle cx="98" cy="14.7" r="2.2" fill={d.s4} stroke={d.foreground} stroke-opacity=".18" stroke-width=".5" />
+        <circle cx="98" cy="14.7" r="2.2" fill={d.s4} stroke={d.foreground} stroke-opacity={flat ? '0' : '.18'} stroke-width=".5" />
         <circle cx="105" cy="14.7" r="2.2" fill={d.primary} />
-        <rect x="35" y="33" width="37" height="11" rx="3" fill={d.s2} stroke={d.foreground} stroke-opacity=".16" stroke-width=".7" />
-        <rect x="76" y="33" width="37" height="11" rx="3" fill={d.s3} stroke={d.foreground} stroke-opacity=".16" stroke-width=".7" />
+        <rect x="35" y="33" width="37" height="11" rx="3" fill={d.s2} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
+        <rect x="76" y="33" width="37" height="11" rx="3" fill={d.s3} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
         <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
         <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={d.primary} opacity=".88" />
         <line x1="64" y1="0" x2="48" y2="50" stroke={d.foreground} stroke-opacity=".22" stroke-width=".9" />
@@ -60,8 +60,8 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, controls, compact }: {
-  name: string; title: string; command: string; tokens: GeneratedThemeTokens; controls?: ComponentChildren; compact?: boolean;
+export function ThemePreview({ name, title, command, tokens, controls, compact, flat }: {
+  name: string; title: string; command: string; tokens: GeneratedThemeTokens; controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport } = tokens;
   const ratio = contrastReport.foregroundOnS1;
@@ -76,6 +76,7 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
   if (compact) return (
     <figure class="oasis-compare-card" aria-label={title + ' · ' + name} style={{
       background: s.s1, color: inks.foreground, '--preview-muted': inks.secondaryForeground,
+      borderColor: flat ? 'transparent' : undefined, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined,
     }}>
       <figcaption>
         <span>{title}</span>
@@ -94,13 +95,13 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
   return (
     <figure class="oasis-workbench" aria-label={title + ' · ' + name} style={{
       '--oasis-accent': accent.primary, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
-      background: s.s1, color: inks.foreground, borderColor: borders.b2,
+      background: s.s1, color: inks.foreground, borderColor: flat ? 'transparent' : borders.b2,
     }}>
       <div class="oasis-preview-rail" style={{ background: s.s0, color: inks.sidebarForeground }}>
         <div class="oasis-preview-chrome" aria-hidden="true"><i /><i /><i /></div>
         <span><OasisMark size={16} /> Oasis</span>
         <div class="oasis-preview-nav" aria-hidden="true">
-          <div class="oasis-preview-active" style={{ background: s.s2 }}>
+          <div class="oasis-preview-active" style={{ background: s.s2, boxShadow: flat ? `inset 2px 0 0 ${accent.primary}` : undefined }}>
             <b style={{ background: accent.primary }} />
             <i style={{ background: inks.foreground }} />
           </div>
@@ -118,16 +119,16 @@ export function ThemePreview({ name, title, command, tokens, controls, compact }
           <span class="oasis-preview-badge" style={{ background: s.s2 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
         </div>
         <div class="oasis-preview-thread">
-          <span style={{ background: s.s2, borderColor: borders.b1 }}>{name}</span>
+          <span style={{ background: s.s2, borderColor: flat ? 'transparent' : borders.b1 }}>{name}</span>
           <div>
             <OasisMark size={20} />
-            <code style={{ background: s.s0, borderColor: borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
+            <code style={{ background: s.s0, borderColor: flat ? 'transparent' : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
               <span style={{ color: accent.link }}>$ </span>agy-oasis theme {command}
               <span style={{ color: inks.mutedForeground, fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' }}>{' // => ok'}</span>
             </code>
           </div>
         </div>
-        <div class="oasis-preview-composer" style={{ background: s.s0, borderColor: borders.b2 }}>
+        <div class="oasis-preview-composer" style={{ background: s.s0, borderColor: flat ? 'transparent' : borders.b2, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
           {elevations}
           <span class="oasis-mono" style={{ color: inks.secondaryForeground }}>{accent.primary}</span>
           <span style={{ background: accent.primary, color: accent.primaryForeground }} aria-hidden="true">↑</span>

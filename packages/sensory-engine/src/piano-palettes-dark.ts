@@ -1,6 +1,6 @@
 import type { PianoPalette } from './types.js';
 
-/** Dark theme architectural frosted keybed palettes (20 curated dark/adaptive themes). */
+/** Dark theme architectural frosted keybed palettes (24 curated dark/adaptive themes). */
 export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Object.freeze({
   atelier: {
     chassis: 'rgba(17,18,22,0.92)', cheekTop: 'rgba(25,27,34,0.96)', cheekBot: 'rgba(12,13,17,0.97)',
@@ -61,6 +61,54 @@ export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Objec
     blackPressTop: '#6A5630', blackPressMid: '#8A703E', blackPressBot: '#43351C', blackPressCrown: '#D8B779',
     hammerShank: 'rgba(191,160,102,0.78)', hammerRim: 'rgba(8,8,9,0.84)', hammerFelt: '#EFECE6', hammerCore: '#D8B779',
     noteInk: '216,183,121',
+  },
+  ocean: {
+    chassis: 'rgba(11,14,23,0.96)', cheekTop: 'rgba(19,21,30,0.98)', cheekBot: 'rgba(8,10,16,0.99)',
+    rail: 'rgba(128,203,196,0.22)', pinDot: 'rgba(137,221,255,0.84)',
+    felt: 'rgba(128,203,196,0.34)', stringLine: '130,170,255',
+    restTop: '#D8DFEB', restMid: '#E3E9F4', restBot: '#ECF1FA', restLip: '#8E99AE',
+    pressTop: '#88C2BE', pressMid: '#9AD0CC', pressBot: '#AFDDD9', pressLip: '#5E9894',
+    sideShadow: '4,6,12',
+    blackRestTop: '#131624', blackRestMid: '#1C2034', blackRestBot: '#0B0D16', blackCrown: '#2B314E',
+    blackPressTop: '#1F5C58', blackPressMid: '#2D7B76', blackPressBot: '#133A38', blackPressCrown: '#80CBC4',
+    hammerShank: 'rgba(130,170,255,0.72)', hammerRim: 'rgba(11,14,23,0.84)', hammerFelt: '#EAF0FA', hammerCore: '#80CBC4',
+    noteInk: '128,203,196',
+  },
+  palenight: {
+    chassis: 'rgba(35,39,54,0.94)', cheekTop: 'rgba(46,50,68,0.97)', cheekBot: 'rgba(28,31,44,0.98)',
+    rail: 'rgba(199,146,234,0.24)', pinDot: 'rgba(137,221,255,0.82)',
+    felt: 'rgba(199,146,234,0.36)', stringLine: '186,190,216',
+    restTop: '#DADDF0', restMid: '#E4E7F7', restBot: '#EEF0FB', restLip: '#959AB8',
+    pressTop: '#A88EC4', pressMid: '#BA9FD6', pressBot: '#CBB2E4', pressLip: '#7C6398',
+    sideShadow: '16,18,30',
+    blackRestTop: '#262A3C', blackRestMid: '#32374E', blackRestBot: '#1B1E2C', blackCrown: '#464D6B',
+    blackPressTop: '#5E3E7A', blackPressMid: '#78509C', blackPressBot: '#3A264D', blackPressCrown: '#C792EA',
+    hammerShank: 'rgba(186,190,216,0.72)', hammerRim: 'rgba(30,33,48,0.80)', hammerFelt: '#EFEFFA', hammerCore: '#C792EA',
+    noteInk: '199,146,234',
+  },
+  oceanic: {
+    chassis: 'rgba(34,46,53,0.94)', cheekTop: 'rgba(44,58,66,0.97)', cheekBot: 'rgba(26,36,41,0.98)',
+    rail: 'rgba(128,203,196,0.24)', pinDot: 'rgba(255,203,107,0.82)',
+    felt: 'rgba(128,203,196,0.36)', stringLine: '192,216,222',
+    restTop: '#D6E2E6', restMid: '#E1ECEF', restBot: '#EAF3F5', restLip: '#8FA4AA',
+    pressTop: '#8BBDB8', pressMid: '#9ECBC6', pressBot: '#B2D9D4', pressLip: '#62948F',
+    sideShadow: '12,18,22',
+    blackRestTop: '#222F36', blackRestMid: '#2D3E47', blackRestBot: '#182227', blackCrown: '#3E545F',
+    blackPressTop: '#265E59', blackPressMid: '#347C75', blackPressBot: '#173C39', blackPressCrown: '#80CBC4',
+    hammerShank: 'rgba(148,184,192,0.74)', hammerRim: 'rgba(24,33,38,0.80)', hammerFelt: '#ECF4F6', hammerCore: '#80CBC4',
+    noteInk: '128,203,196',
+  },
+  darker: {
+    chassis: 'rgba(29,29,30,0.95)', cheekTop: 'rgba(40,40,42,0.97)', cheekBot: 'rgba(22,22,23,0.98)',
+    rail: 'rgba(128,203,196,0.22)', pinDot: 'rgba(247,140,108,0.80)',
+    felt: 'rgba(128,203,196,0.34)', stringLine: '198,202,204',
+    restTop: '#D8D9DA', restMid: '#E3E4E5', restBot: '#ECECED', restLip: '#96989A',
+    pressTop: '#8FB9B5', pressMid: '#A1C7C3', pressBot: '#B5D5D2', pressLip: '#68918D',
+    sideShadow: '0,0,0',
+    blackRestTop: '#1E1E1F', blackRestMid: '#29292B', blackRestBot: '#151516', blackCrown: '#39393C',
+    blackPressTop: '#255B56', blackPressMid: '#337973', blackPressBot: '#163A37', blackPressCrown: '#80CBC4',
+    hammerShank: 'rgba(168,172,174,0.72)', hammerRim: 'rgba(20,20,21,0.82)', hammerFelt: '#EFEFF0', hammerCore: '#80CBC4',
+    noteInk: '128,203,196',
   },
   moss: {
     chassis: 'rgba(17,24,21,0.86)', cheekTop: 'rgba(26,38,32,0.92)', cheekBot: 'rgba(12,18,15,0.94)',

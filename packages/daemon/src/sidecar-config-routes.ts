@@ -207,6 +207,7 @@ export async function handleConfigAndThemeRoutes(
             const meta = getThemePreset(preset);
             Object.assign(p, PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS]);
             if (meta.adaptive) p.mode = 'auto';
+            p.flatBorderless = Boolean(meta.flat);
           }
           if (isFiniteNum(body.hue)) p.accentHue = body.hue;
           if (isFiniteNum(body.surfaceHue)) p.surfaceHue = body.surfaceHue;
@@ -228,6 +229,7 @@ export async function handleConfigAndThemeRoutes(
           if (typeof body.italicKeywords === 'boolean') p.italicKeywords = body.italicKeywords;
           if (typeof body.fontThicken === 'boolean') p.fontThicken = body.fontThicken;
           if (typeof body.applyMonoToUi === 'boolean') p.applyMonoToUi = body.applyMonoToUi;
+          if (typeof body.flatBorderless === 'boolean') p.flatBorderless = body.flatBorderless;
           return ctx.settings.updateConfig({
             theme: {
               ...(typeof body.applyToHost === 'boolean' ? { applyToHost: body.applyToHost } : {}),

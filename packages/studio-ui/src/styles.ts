@@ -102,7 +102,7 @@ html, body {
 
 .oasis-card {
   background: var(--oasis-s1);
-  border: 1px solid var(--oasis-b1);
+  border: 1px solid var(--oasis-card-border, var(--oasis-b1));
   border-radius: var(--oasis-r-xl);
   padding: 15px 16px;
   box-shadow: var(--oasis-card-shadow);
@@ -110,6 +110,10 @@ html, body {
   transition: border-color 160ms var(--oasis-ease), box-shadow 160ms var(--oasis-ease);
 }
 .oasis-card:hover { border-color: color-mix(in srgb, var(--oasis-b2) 72%, var(--oasis-b1)); }
+.oasis-shell[data-flat="1"] :is(.oasis-rail, .oasis-header, .oasis-tuning),
+.oasis-shell[data-flat="1"] .oasis-card:hover { border-color: transparent; }
+.oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { border-radius: 0 var(--oasis-r-sm) var(--oasis-r-sm) 0; box-shadow: inset 2px 0 0 var(--oasis-accent); }
+.oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { border-radius: var(--oasis-r-sm); box-shadow: inset 0 -2px 0 var(--oasis-accent); }
 .oasis-card.elevated { background: var(--oasis-s3); }
 .oasis-card-head {
   display: flex; align-items: center; justify-content: space-between;

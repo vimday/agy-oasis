@@ -232,6 +232,7 @@ export function OasisEmbeddedApp({
           search.current?.focus();
         }} data-layout={layoutMode} data-mode={stageWrites.snapshot.scene}
           data-native={String(!resolvedTheme.applyToHost)}
+          data-flat={resolvedTheme.flat ? '1' : undefined}
           data-oasis-theme={resolvedTheme.applyToHost ? resolvedTheme.preset : undefined}
           data-oasis-scheme={effectiveDark ? 'dark' : 'light'}
           style={Object.keys(resolvedTheme.vars).length ? resolvedTheme.vars : undefined} lang={effectiveLang}>

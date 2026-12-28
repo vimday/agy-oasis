@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateThemeTokens, hexToOklch, solveContrastOklch } from './oklch.js';
+import { isFlatMaterialPreset, resolvePresetSyntax } from './preset-syntax.js';
 import { THEME_PRESETS, getThemePreset, seedFromOklchParams } from './presets.js';
 import type { OklchThemeSeed, ThemeConfig, ThemeMode, ThemePresetId } from './types.js';
 
@@ -51,13 +52,24 @@ export interface SyncAgyCliThemesResult {
 export function buildAgyCliThemeJson(
   seed: OklchThemeSeed,
   name: string,
-  options: { paintScreen?: boolean } = {},
+  options: { paintScreen?: boolean; themeId?: string; flatBorderless?: boolean } = {},
 ): AgyCliThemeJson {
   const tokens = generateThemeTokens(seed);
   const bg = tokens.surfaces.s1;
   const inkPref: 'lighter' | 'darker' = seed.mode === 'dark' ? 'lighter' : 'darker';
   const fnColor = solveContrastOklch(bg, hexToOklch(tokens.beamOrb.stops[1]), 4.6, inkPref);
   const typeColor = solveContrastOklch(bg, hexToOklch(tokens.beamOrb.stops[2]), 4.6, inkPref);
+  const syn = resolvePresetSyntax(options.themeId, seed.mode === 'dark', {
+    comment: tokens.inks.mutedForeground,
+    keyword: tokens.accent.primary,
+    string: tokens.status.success,
+    number: tokens.status.warning,
+    fn: fnColor,
+    type: typeColor,
+    property: tokens.accent.link,
+    punct: tokens.inks.mutedForeground,
+  });
+  const flat = options.flatBorderless ?? isFlatMaterialPreset(options.themeId);
 
   return {
     name,
@@ -70,16 +82,16 @@ export function buildAgyCliThemeJson(
       accent: tokens.accent.primary,
       muted: tokens.inks.mutedForeground,
       dim: tokens.inks.placeholder,
-      border: tokens.surfaces.s4,
+      border: flat ? (seed.mode === 'dark' ? tokens.surfaces.s2 : tokens.surfaces.s0) : tokens.surfaces.s4,
       userFg: tokens.accent.link,
     },
     code: {
-      keyword: tokens.accent.primary,
-      string: tokens.status.success,
-      comment: tokens.inks.mutedForeground,
-      function: fnColor,
-      number: tokens.status.warning,
-      type: typeColor,
+      keyword: syn.keyword,
+      string: syn.string,
+      comment: syn.comment,
+      function: syn.fn,
+      number: syn.number,
+      type: syn.type,
     },
   };
 }
@@ -89,7 +101,11 @@ export function buildAgyCliPresetTheme(
   options: { paintScreen?: boolean } = {},
 ): AgyCliThemeJson {
   const preset = getThemePreset(presetId);
-  return buildAgyCliThemeJson(preset.seed, `Oasis ${preset.name}`, options);
+  return buildAgyCliThemeJson(preset.seed, `Oasis ${preset.name}`, {
+    ...options,
+    themeId: presetId,
+    flatBorderless: preset.flat,
+  });
 }
 
 interface ThemeSyncState {
@@ -173,7 +189,11 @@ export function syncAgyCliThemes(options: SyncAgyCliThemesOptions): SyncAgyCliTh
     const seed = seedFromOklchParams(options.currentTheme.params, {
       presetId: options.currentTheme.preset, systemMode: options.systemMode,
     });
-    const payload = buildAgyCliThemeJson(seed, 'Oasis Current', options);
+    const payload = buildAgyCliThemeJson(seed, 'Oasis Current', {
+      ...options,
+      themeId: options.currentTheme.preset,
+      flatBorderless: options.currentTheme.params.flatBorderless,
+    });
     if (save('oasis-current.json', payload)) result.currentName = payload.name;
   }
   const next = JSON.stringify(state);

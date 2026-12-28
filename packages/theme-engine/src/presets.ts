@@ -56,6 +56,7 @@ function buildPresetMetaCache(): readonly ThemePresetMeta[] {
         description: preset.description,
         mode: preset.mode,
         ...(preset.adaptive ? { adaptive: true } : {}),
+        ...(preset.flat ? { flat: true } : {}),
         beamPaletteId: preset.beamPaletteId,
         seed: preset.seed,
         preview,

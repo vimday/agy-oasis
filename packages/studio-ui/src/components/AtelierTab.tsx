@@ -27,7 +27,7 @@ export function presetPatch(preset: ThemePresetId): Palette {
   const seed = PRESET_SEEDS[preset] ?? meta.seed;
   return {
     preset, mode: meta.adaptive ? 'auto' : seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
-    contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
+    contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, flatBorderless: Boolean(meta.flat),
   };
 }
 
@@ -96,12 +96,12 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const sliders = [
     ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
     ['chroma', 'oasis.atelier.chroma', 0.04, 0.24, 0.001, 3, ''],
-    ['lightness', 'oasis.atelier.lightness', dark ? 0.13 : 0.88, dark ? 0.27 : 0.975, 0.001, 3, ''],
+    ['lightness', 'oasis.atelier.lightness', dark ? 0.13 : 0.88, dark ? 0.32 : 0.986, 0.001, 3, ''],
     ['contrast', 'oasis.theme.contrast', 0.8, 1.4, 0.01, 2, '×'],
   ] as const;
   const values = { ...theme, lightness: seed.baseL };
   const defaults = presetPatch(theme.preset);
-  const modified = sliders.some(([field]) => theme[field] !== defaults[field]);
+  const modified = sliders.some(([field]) => theme[field] !== defaults[field]) || Boolean(theme.flatBorderless) !== Boolean(defaults.flatBorderless);
   const publish = (patch: Partial<ThemeParams>) => {
     if (queue.disposed) return;
     const next = { ...queue.latest, ...patch };
@@ -161,7 +161,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     if (!applying) setComparison({ ...comparison, candidate: { ...comparison.candidate, ...patch } });
   };
   const canApply = comparison && !busy && (Object.keys(comparison.candidate) as (keyof Palette)[])
-    .some((key) => comparison.candidate[key] !== active[key]);
+    .some((key) => comparison.candidate[key] !== comparison.baseline[key]);
   const beginComparison = () => {
     if (busy || comparison) return;
     const baseline = paletteOf(active);
@@ -177,7 +177,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     setHoveredPreset(null);
     setComparison(null);
   };
-  const preview = { tokens: previewTokens, command: previewId, name: t(`oasis.theme.${previewId}`) };
+  const previewFlat = previewId === theme.preset ? Boolean(theme.flatBorderless) : previewId === comparison?.baseline.preset ? Boolean(comparison.baseline.flatBorderless) : Boolean(getThemePreset(previewId).flat);
+  const preview = { tokens: previewTokens, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat };
 
   return (
     <>
@@ -217,7 +218,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           <div class="oasis-theme-choices">
             {comparison ? (
               <div class="oasis-comparison" role="group" aria-label={t('oasis.theme.compare')} aria-busy={busy}>
-                <ThemePreview compact title={t('oasis.theme.baseline')} tokens={comparison.tokens}
+                <ThemePreview compact title={t('oasis.theme.baseline')} tokens={comparison.tokens} flat={Boolean(comparison.baseline.flatBorderless)}
                   command={comparison.baseline.preset} name={t(`oasis.theme.${comparison.baseline.preset}`)} />
                 <ThemePreview compact {...preview} title={t('oasis.recap.preview')} />
                 <div class="oasis-compare-actions">
@@ -267,7 +268,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 ))}
               </div>
               <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
-                {visiblePresets.map(({ id, mode, adaptive, preview, previewDark }, idx) => {
+                {visiblePresets.map(({ id, mode, adaptive, flat, preview, previewDark }, idx) => {
                   const name = t(`oasis.theme.${id}`);
                   const selected = theme.preset === id;
                   const showDivider = filter === 'all' && (idx === 0 || visiblePresets[idx - 1]?.mode !== mode);
@@ -289,7 +290,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                         setHoveredPreset(null);
                         if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
                       }}>
-                      <ThemeSwatch colors={preview} darkColors={previewDark} adaptive={adaptive} dark={mode === 'dark'} selected={selected} tokens={selected ? tokens : undefined} />
+                      <ThemeSwatch colors={preview} darkColors={previewDark} adaptive={adaptive} dark={mode === 'dark'} flat={selected ? Boolean(theme.flatBorderless) : flat} selected={selected} tokens={selected ? tokens : undefined} />
                       <span class="oasis-preset-label">{name}</span>
                     </button>
                   </>;
@@ -300,9 +301,10 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           <div class="oasis-tuning">
             <div class="oasis-card-head">
               <h3>{t('oasis.studio.customize')} · OKLCH</h3>
-              <button class="oasis-btn sm ghost" disabled={!modified || applying} type="button" onClick={() => updateColors(presetPatch(theme.preset), 'choose')}>
-                {t('oasis.theme.resetPreset')}
-              </button>
+              <div class="oasis-row">
+                <label class="oasis-switch"><input type="checkbox" disabled={applying} checked={Boolean(theme.flatBorderless)} aria-label={t('oasis.theme.flatBorderless')} onChange={(e) => updateColors({ flatBorderless: e.currentTarget.checked }, 'choose')} /><span class="oasis-switch-track" aria-hidden="true" /><span>{t('oasis.theme.flatBorderless')}</span></label>
+                <button class="oasis-btn sm ghost" disabled={!modified || applying} type="button" onClick={() => updateColors(presetPatch(theme.preset), 'choose')}>{t('oasis.theme.resetPreset')}</button>
+              </div>
             </div>
             <div class="oasis-grid-2x2 oasis-theme-sliders" style={{
               '--oasis-slider-accent': tokens.accent.primary,

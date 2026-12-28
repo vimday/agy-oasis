@@ -59,6 +59,7 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     surfaceChroma: p.surfaceChroma,
     warmth: p.warmth,
     radiusScale: p.radiusScale,
+    flatBorderless: Boolean(p.flatBorderless),
     fontFamily: p.fontFamily ?? '',
     monoFontFamily: p.monoFontFamily ?? '',
     italicFontFamily: p.italicFontFamily ?? '',

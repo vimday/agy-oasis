@@ -164,6 +164,7 @@ export function buildThemeConfigPatch(
   if (typeof patch.italicKeywords === 'boolean') params.italicKeywords = patch.italicKeywords;
   if (typeof patch.fontThicken === 'boolean') params.fontThicken = patch.fontThicken;
   if (typeof patch.applyMonoToUi === 'boolean') params.applyMonoToUi = patch.applyMonoToUi;
+  if (typeof patch.flatBorderless === 'boolean') params.flatBorderless = patch.flatBorderless;
   return {
     theme: {
       ...(typeof patch.applyToHost === 'boolean' ? { applyToHost: patch.applyToHost } : {}),
