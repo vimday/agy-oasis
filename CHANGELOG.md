@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.25.0 (2026-12-28)
+
+## English
+
+### Monolithic Flat Material Unification (`S1` Single-Canvas Architecture) & Luminous Material Accents (`#80CBC4` / `#C792EA` / `#01796B`)
+- **True Monolithic Single-Canvas Unification (`preset-syntax.ts`, `studio-theme.ts`, `styles.ts`, `ThemePreview.tsx`):**
+  - Unified Antigravity's entire structural shell (window frame, left sidebar, titlebar, tab bar, flattened edge-to-edge `.agy-sheet`, right Overview/Aux panels, bottom terminal, `--shell-canvas`, and all VS Code / Monaco chrome tokens) AND Oasis Studio's sidebar rail & header onto ONE uninterrupted `S1` plane (`#0F111A`, `#FAFAFA`, `#292D3E`, `#263238`, `#212121`) whenever `flatBorderless` is active—eliminating two-tone sidebar/header seams completely while reserving deepened `S0` chrome + crisp borders for High-Contrast mode (`flatBorderless: false`).
+  - Replaced heavy contrasting `S2` card rectangles in flat mode with whisper-light micro-tonal planes (`2.8–3.8%` matte washes), softly recessed `pre` code wells, an editorial 2px left accent rail on user message bubbles echoing the sidebar indicator, classic Material bottom-underline composer focus (`1px` resting → `2px` accent focus), Material underline segmented tabs in Studio, and authentic monolithic flat swatches in the Appearance picker.
+- **Iconic Luminous Material Accents via OKLCH `accentL` (`types.ts`, `token-generator.ts`, `presets.ts`, `presets-meta.ts`, `perimeter-ring.ts`, `piano-palettes-light.ts`):**
+  - Added optional `accentL` calibration on `OklchThemeSeed` (zero bit-change on existing 29 classic presets) to deliver exact luminous Material Theme accents: **`#80CBC4`** Material Teal 200 on `ocean` Dark (`10.09:1` AAA), `oceanic` (`7.05:1` AAA) & `darker` (`8.63:1` AAA); **`#C792EA`** Palenight Lavender (`5.67:1` AA+); and **`#01796B`** Material Teal 700 on `ocean` Light (`5.09:1` AA+).
+
+## 简体中文
+
+### 扁平一体化单画布重塑（全域统一 `S1` 底色）与通透经典 Material 强调色（`#80CBC4` / `#C792EA` / `#01796B`）
+- **真正的一体化单画布扁平架构（`preset-syntax.ts`、`studio-theme.ts`、`styles.ts`、`ThemePreview.tsx`）：**
+  - 开启「扁平无边框（`flatBorderless`）」后，将 Antigravity 整个窗口外壳、左侧栏、标题栏、标签栏、去圆角主对话区（`.agy-sheet`）、右侧 Overview/辅助栏、底部终端、`--shell-canvas` 与全部 VS Code / Monaco 界面变量，以及 Oasis Studio 侧栏与顶栏全部融合为**同一块连续 `S1` 画布**（`#0F111A` / `#FAFAFA` / `#292D3E` / `#263238` / `#212121`），彻底消除深浅拼接块；关闭开关时自动切回高对比度压深 `S0` 侧栏 + 细边框层次。
+  - 将厚重色块卡片全面收轻为 `2.8%–3.8%` 极轻哑光微色阶面、柔和下沉代码块、与侧栏相呼应的 2px 左侧强调条用户气泡、经典 Material 底部细线输入框（静息 `1px` → 聚焦 `2px` 强调色）、Studio 扁平底线分段标签及单画布色卡预览。
+- **OKLCH `accentL` 精校通透 Material 强调色（`types.ts`、`token-generator.ts`、`presets.ts`、`presets-meta.ts`、`perimeter-ring.ts`、`piano-palettes-light.ts`）：**
+  - 零影响既有 29 套经典主题的前提下，精准还原标志性通透强调色：`ocean` 深色 / `oceanic` / `darker` 均升级为 **`#80CBC4`**（`10.09:1` / `7.05:1` / `8.63:1` AAA），`palenight` 升级为 **`#C792EA`**（`5.67:1` AA+），`ocean` 浅色升级为 **`#01796B`**（`5.09:1` AA+），同步贯通光环与钢琴色板。
+
 ## 2.24.0 (2026-12-28)
 
 ## English

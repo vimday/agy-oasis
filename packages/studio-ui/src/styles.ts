@@ -112,8 +112,11 @@ html, body {
 .oasis-card:hover { border-color: color-mix(in srgb, var(--oasis-b2) 72%, var(--oasis-b1)); }
 .oasis-shell[data-flat="1"] :is(.oasis-rail, .oasis-header, .oasis-tuning),
 .oasis-shell[data-flat="1"] .oasis-card:hover { border-color: transparent; }
-.oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { border-radius: 0 var(--oasis-r-sm) var(--oasis-r-sm) 0; box-shadow: inset 2px 0 0 var(--oasis-accent); }
-.oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { border-radius: var(--oasis-r-sm); box-shadow: inset 0 -2px 0 var(--oasis-accent); }
+.oasis-shell[data-flat="1"] .oasis-card { border-radius: var(--oasis-r-md); }
+.oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { background: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0)); border-radius: 0 6px 6px 0; box-shadow: inset 2px 0 0 var(--oasis-accent); }
+.oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
+.oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border-color: transparent; padding: 0; }
+.oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
 .oasis-card.elevated { background: var(--oasis-s3); }
 .oasis-card-head {
   display: flex; align-items: center; justify-content: space-between;

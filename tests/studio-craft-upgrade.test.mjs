@@ -82,25 +82,26 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
       const theme = { ...createDefaultSnapshot().theme, ...presetPatch(preset.id), applyToHost: true, enabled: true, radiusScale: 1.0 };
       const st = resolveStudioThemeState(theme, isDark);
       assert.equal(st.isDark, isDark);
-      assert.equal(st.vars['--oasis-s1'], tokens.surfaces.s2);
-      if (isDark) {
-        assert.equal(st.vars['--oasis-s2'], tokens.surfaces.s3);
-        assert.match(st.vars['--oasis-s4'], /^color-mix\(in srgb, #[0-9A-F]{6} 11%, #[0-9A-F]{6}\)$/i);
-        assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s3);
-      } else {
-        assert.match(st.vars['--oasis-s2'], /^color-mix\(in srgb, #[0-9A-F]{6} 4\.5%, #[0-9A-F]{6}\)$/i);
-        assert.match(st.vars['--oasis-s4'], /^color-mix\(in srgb, #[0-9A-F]{6} 9%, #[0-9A-F]{6}\)$/i);
-        assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s4);
-      }
-
-      // Flat borderless presets clear card borders & specular bevel via valid CSS zero-shadow while keeping --oasis-b1 intact for charts/controls
       if (preset.flat) {
         assert.equal(st.flat, true, `${preset.id}: studio flat flag`);
+        assert.equal(st.vars['--oasis-rail-bg'], tokens.surfaces.s1, `${preset.id}: monolithic flat rail matches canvas s1`);
+        assert.equal(st.vars['--oasis-s0'], tokens.surfaces.s1, `${preset.id}: monolithic flat page matches canvas s1`);
+        assert.match(st.vars['--oasis-s1'], /^color-mix\(in srgb, #[0-9A-F]{6} 3\.[25]%, #[0-9A-F]{6}\)$/i, `${preset.id}: whisper-flat card surface`);
         assert.equal(st.vars['--oasis-card-shadow'], 'none', `${preset.id}: flat preset clears card shadow`);
         assert.equal(st.vars['--oasis-card-border'], 'transparent', `${preset.id}: flat preset clears card border`);
         assert.equal(st.vars['--oasis-hi-edge'], '0 0 0 0 transparent', `${preset.id}: valid CSS shadow token prevents IACVT`);
         assert.equal(st.vars['--oasis-b1'], tokens.borders.b1, `${preset.id}: preserves --oasis-b1 for charts & controls`);
       } else {
+        assert.equal(st.vars['--oasis-s1'], tokens.surfaces.s2);
+        if (isDark) {
+          assert.equal(st.vars['--oasis-s2'], tokens.surfaces.s3);
+          assert.match(st.vars['--oasis-s4'], /^color-mix\(in srgb, #[0-9A-F]{6} 11%, #[0-9A-F]{6}\)$/i);
+          assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s3);
+        } else {
+          assert.match(st.vars['--oasis-s2'], /^color-mix\(in srgb, #[0-9A-F]{6} 4\.5%, #[0-9A-F]{6}\)$/i);
+          assert.match(st.vars['--oasis-s4'], /^color-mix\(in srgb, #[0-9A-F]{6} 9%, #[0-9A-F]{6}\)$/i);
+          assert.equal(st.vars['--oasis-seg-thumb-bg'], tokens.surfaces.s4);
+        }
         assert.ok(st.vars['--oasis-card-shadow'].includes('inset 0 1px 0'), `${preset.id}: card shadow must preserve specular bevel`);
         assert.equal(st.vars['--oasis-card-shadow'], `${tokens.borders.hi}, ${tokens.interactions.cardShadow}`);
       }

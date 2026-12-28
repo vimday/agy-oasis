@@ -40,6 +40,8 @@ export interface OklchThemeSeed {
   stepDeltaL: number;
   accentHue: number;
   accentChroma: number;
+  /** Optional target lightness for primary accent (defaults to 0.72 dark / 0.48 light). */
+  accentL?: number;
   /** Warmth shift in [-1, 1] (negative = cooler, positive = warmer). */
   warmth: number;
   /** Contrast multiplier in [0.7, 1.4] (1.0 = balanced default). */

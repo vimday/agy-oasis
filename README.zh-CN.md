@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.24.0 全新扁平无边框 OKLCH 主题矩阵（深海平境 · 薄暮紫岚 · 沧澜青灰 · 哑光炭墨）与全域无边框开关</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.25.0 扁平一体化单画布升级（全域同底 S1 · #80CBC4 / #C792EA / #01796B 通透强调色）</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -102,7 +102,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
 ### 33 套 OKLCH 感知主题、扁平无边框美学套件（`Ocean` / `Palenight` / `Oceanic` / `Darker`）、双极旗舰与 Ghostty / Neovim 真连笔引擎
-面向长时编程与学术科研打造的 **五大双极自适应旗舰**——默认旗舰 **静域青石（`atelier`）**、**墨笺书房（`folio`）**、**幽蓝墨境（`inkslate`）**、**星夜琉璃（`nocturne`）** 与全新扁平无边框双极旗舰 **深海平境（`ocean`）**（深藏青近黑 `#0F111A` / 清透浅灰白 `#FAFAFA` × 柔和青绿强调色），搭配经典扁平无边框暗色三杰 **薄暮紫岚（`palenight`、`#292D3E` × 淡紫 `#BF8CE1`）**、**沧澜青灰（`oceanic`、`#263238` × 青绿）**、**哑光炭墨（`darker`、零偏色纯炭 `#212121` × 青绿）** 以及高定暗黑 **玄墨黑金（`onyx`、`#050404 → #141413` × 缎面 18K 香槟金 `#BFA066`，`15.96:1` WCAG AAA）**。外观工坊新增通用 **「扁平无边框（Flat Borderless）」** 开关——可为任意一套主题自由切换一体化无边框布局（消除结构分割线、卡片投影与顶边反光，改以 2px 强调色标签底线、2px 侧栏直竖条与聚焦输入框内嵌强调细线轻盈点缀，同时保留图表刻度、按钮边框与浮层投影）或切回高对比度有框层次；并自带柔和粉彩语法和声（`#C792EA` 淡紫关键字、`#89DDFF` 亮青运算符、`#82AAFF` 天蓝函数、`#C3E88D` 浅草绿字符串、`#F78C6C` 珊瑚橙数字、`#FFCB6B` 暖金类型、`#F07178` 珊瑚粉红标签/属性）与全链路 **Ghostty / Neovim 字体与编程连笔引擎**（覆盖代码、注释、关键字、HTML/JSX 属性与全部 Overview 步骤清单）。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
+面向长时编程与学术科研打造的 **五大双极自适应旗舰**——默认旗舰 **静域青石（`atelier`）**、**墨笺书房（`folio`）**、**幽蓝墨境（`inkslate`）**、**星夜琉璃（`nocturne`）** 与全新扁平一体化双极旗舰 **深海平境（`ocean`）**（深藏青近黑 `#0F111A` / 清透浅灰白 `#FAFAFA` × 通透 Material 青绿 `#80CBC4` / `#01796B`），搭配经典扁平暗色三杰 **薄暮紫岚（`palenight`、`#292D3E` × 淡紫 `#C792EA`）**、**沧澜青灰（`oceanic`、`#263238` × `#80CBC4`）**、**哑光炭墨（`darker`、零偏色纯炭 `#212121` × `#80CBC4`）** 以及高定暗黑 **玄墨黑金（`onyx`、`#050404 → #141413` × 缎面 18K 香槟金 `#BFA066`，`15.96:1` WCAG AAA）**。外观工坊内置全域 **「扁平无边框（Flat Borderless）」** 开关——开启后将侧栏、标题栏、标签栏、主对话区、右侧 Overview、底部终端、Monaco 编辑器与 Studio 侧栏整体融合为同一 `S1` 单色画布，以极轻微色阶哑光卡片与克制 2px 强调细线承载层级（关闭即切回高对比度深色侧栏 + 细边框），同时保留图表刻度、按钮边框与浮层投影；并自带柔和粉彩语法和声与全链路 **Ghostty / Neovim 字体与编程连笔引擎**（覆盖代码、注释、关键字、HTML/JSX 属性与全部 Overview 步骤清单）。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
 ![Oasis 外观工坊实景：建筑层级 OKLCH 色卡、曜碳朱砂预览、WCAG AAA 对比度标识与 OKLCH 滑块](./docs/assets/oasis-appearance.png)
 

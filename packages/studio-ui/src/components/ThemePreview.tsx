@@ -19,35 +19,43 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   const barLow = dark ? '.22' : '.30';
   const barMid = dark ? '.32' : '.40';
   const barHi = dark ? '.42' : '.50';
+  const railFill = flat ? c.s1 : c.s0;
+  const cardFill = flat ? ink : c.s2;
+  const cardOp = flat ? (dark ? '.045' : '.042') : '1';
+  const cardFill3 = flat ? ink : c.s3;
+  const cardOp3 = flat ? (dark ? '.07' : '.065') : '1';
   return (
     <svg class="oasis-palette-chip" viewBox="0 0 120 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
       style={{ background: c.s1 }}>
       {d && <defs><clipPath id={clipId}><polygon points="64,0 120,0 120,50 48,50" /></clipPath></defs>}
-      <rect x="0" y="0" width="28" height="50" fill={c.s0} />
+      <rect x="0" y="0" width="28" height="50" fill={railFill} />
       <line x1="28" y1="0" x2="28" y2="50" stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
+      {flat && <rect x="0" y="9" width="2.2" height="5.2" fill={primary} />}
       <rect x="6" y="10" width="16" height="3.2" rx="1.6" fill={primary} />
       <rect x="6" y="18" width="13" height="2.2" rx="1.1" fill={ink} opacity={barMid} />
       <rect x="6" y="24" width="10" height="2.2" rx="1.1" fill={ink} opacity={barLow} />
       <rect x="6" y="30" width="14" height="2.2" rx="1.1" fill={ink} opacity={barLow} />
-      <rect x="35" y="7" width="78" height="22" rx="3.5" fill={c.s2} stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
+      <rect x="35" y="7" width="78" height="22" rx="3.5" fill={cardFill} fill-opacity={cardOp} stroke={ink} stroke-opacity={borderOp} stroke-width=".75" />
+      {flat && <rect x="35" y="27.2" width="24" height="1.8" fill={primary} />}
       <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={primary} />
       <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={ink} opacity={barMid} />
       <circle cx="98" cy="14.7" r="2.2" fill={c.s4} stroke={ink} stroke-opacity={borderOp} stroke-width=".5" />
       <circle cx="105" cy="14.7" r="2.2" fill={primary} />
-      <rect x="35" y="33" width="37" height="11" rx="3" fill={c.s2} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
+      <rect x="35" y="33" width="37" height="11" rx="3" fill={cardFill} fill-opacity={cardOp} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
       <rect x="40" y="37.5" width="18" height="2.2" rx="1.1" fill={ink} opacity={barHi} />
-      <rect x="76" y="33" width="37" height="11" rx="3" fill={c.s3} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
+      <rect x="76" y="33" width="37" height="11" rx="3" fill={cardFill3} fill-opacity={cardOp3} stroke={ink} stroke-opacity={borderOp} stroke-width=".7" />
       <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={ink} opacity={barMid} />
       <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={primary} opacity=".75" />
       {d && <g clip-path={`url(#${clipId})`}>
         <rect x="0" y="0" width="120" height="50" fill={d.s1} />
-        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={d.s2} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".75" />
+        <rect x="35" y="7" width="78" height="22" rx="3.5" fill={flat ? d.foreground : d.s2} fill-opacity={flat ? '.05' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".75" />
+        {flat && <rect x="89" y="27.2" width="24" height="1.8" fill={d.primary} />}
         <rect x="41" y="13" width="28" height="3.4" rx="1.7" fill={d.primary} />
         <rect x="41" y="20" width="44" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
         <circle cx="98" cy="14.7" r="2.2" fill={d.s4} stroke={d.foreground} stroke-opacity={flat ? '0' : '.18'} stroke-width=".5" />
         <circle cx="105" cy="14.7" r="2.2" fill={d.primary} />
-        <rect x="35" y="33" width="37" height="11" rx="3" fill={d.s2} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
-        <rect x="76" y="33" width="37" height="11" rx="3" fill={d.s3} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
+        <rect x="35" y="33" width="37" height="11" rx="3" fill={flat ? d.foreground : d.s2} fill-opacity={flat ? '.05' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
+        <rect x="76" y="33" width="37" height="11" rx="3" fill={flat ? d.foreground : d.s3} fill-opacity={flat ? '.075' : '1'} stroke={d.foreground} stroke-opacity={borderOp} stroke-width=".7" />
         <rect x="81" y="37.5" width="14" height="2.2" rx="1.1" fill={d.foreground} opacity=".34" />
         <rect x="98" y="37.5" width="10" height="2.2" rx="1.1" fill={d.primary} opacity=".88" />
         <line x1="64" y1="0" x2="48" y2="50" stroke={d.foreground} stroke-opacity=".22" stroke-width=".9" />
@@ -97,11 +105,15 @@ export function ThemePreview({ name, title, command, tokens, controls, compact, 
       '--oasis-accent': accent.primary, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
       background: s.s1, color: inks.foreground, borderColor: flat ? 'transparent' : borders.b2,
     }}>
-      <div class="oasis-preview-rail" style={{ background: s.s0, color: inks.sidebarForeground }}>
+      <div class="oasis-preview-rail" style={{ background: flat ? s.s1 : s.s0, color: inks.sidebarForeground, borderRightColor: flat ? 'transparent' : undefined }}>
         <div class="oasis-preview-chrome" aria-hidden="true"><i /><i /><i /></div>
         <span><OasisMark size={16} /> Oasis</span>
         <div class="oasis-preview-nav" aria-hidden="true">
-          <div class="oasis-preview-active" style={{ background: s.s2, boxShadow: flat ? `inset 2px 0 0 ${accent.primary}` : undefined }}>
+          <div class="oasis-preview-active" style={{
+            background: flat ? `color-mix(in srgb, ${accent.primary} 10%, ${s.s1})` : s.s2,
+            borderRadius: flat ? '0 5px 5px 0' : undefined,
+            boxShadow: flat ? `inset 2px 0 0 ${accent.primary}` : undefined,
+          }}>
             <b style={{ background: accent.primary }} />
             <i style={{ background: inks.foreground }} />
           </div>
@@ -110,25 +122,30 @@ export function ThemePreview({ name, title, command, tokens, controls, compact, 
           <div class="oasis-preview-slot"><b style={{ background: borders.b2 }} /><i /></div>
         </div>
         <div class="oasis-preview-meter" aria-hidden="true">
-          <span style={{ background: s.s2 }}><i style={{ width: '72%', background: accent.primary }} /></span>
+          <span style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 6%, ${s.s1})` : s.s2 }}><i style={{ width: '72%', background: accent.primary }} /></span>
         </div>
       </div>
       <figcaption>
-        <div class="oasis-preview-head">
+        <div class="oasis-preview-head" style={flat ? { borderBottomColor: 'transparent' } : undefined}>
           {controls ?? <span>{title}</span>}
-          <span class="oasis-preview-badge" style={{ background: s.s2 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
+          <span class="oasis-preview-badge" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
         </div>
         <div class="oasis-preview-thread">
-          <span style={{ background: s.s2, borderColor: flat ? 'transparent' : borders.b1 }}>{name}</span>
+          <span style={{
+            background: flat ? `color-mix(in srgb, ${accent.primary} 7%, color-mix(in srgb, ${inks.foreground} 2.5%, ${s.s1}))` : s.s2,
+            borderColor: flat ? 'transparent' : borders.b1,
+            borderRadius: flat ? '0 6px 6px 0' : undefined,
+            boxShadow: flat ? `inset 2px 0 0 ${accent.primary}` : undefined,
+          }}>{name}</span>
           <div>
             <OasisMark size={20} />
-            <code style={{ background: s.s0, borderColor: flat ? 'transparent' : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
+            <code style={{ background: flat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
               <span style={{ color: accent.link }}>$ </span>agy-oasis theme {command}
               <span style={{ color: inks.mutedForeground, fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' }}>{' // => ok'}</span>
             </code>
           </div>
         </div>
-        <div class="oasis-preview-composer" style={{ background: s.s0, borderColor: flat ? 'transparent' : borders.b2, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
+        <div class="oasis-preview-composer" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b2, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
           {elevations}
           <span class="oasis-mono" style={{ color: inks.secondaryForeground }}>{accent.primary}</span>
           <span style={{ background: accent.primary, color: accent.primaryForeground }} aria-hidden="true">↑</span>

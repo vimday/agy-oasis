@@ -162,7 +162,10 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
     inkPref
   );
 
-  const primary = solveContrastOklch(s1, { l: isDark ? 0.72 : 0.48, c: accentC, h: accentH }, aaTarget, inkPref);
+  const primaryL = typeof seed.accentL === 'number' && Number.isFinite(seed.accentL)
+    ? clamp(seed.accentL, isDark ? 0.58 : 0.36, isDark ? 0.86 : 0.62)
+    : (isDark ? 0.72 : 0.48);
+  const primary = solveContrastOklch(s1, { l: primaryL, c: accentC, h: accentH }, aaTarget, inkPref);
   const primaryOklch = hexToOklch(primary);
   const primaryFgPref = contrastRatio('#FFFFFF', primary) >= contrastRatio('#111111', primary) ? 'lighter' : 'darker';
   const primaryForeground = solveContrastOklch(

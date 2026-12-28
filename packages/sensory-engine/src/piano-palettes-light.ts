@@ -61,8 +61,8 @@ export const LIGHT_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Obje
     pressTop: '#D4EAE7', pressMid: '#BFE0DC', pressBot: '#AAD5D0', pressLip: '#7CB3AC',
     sideShadow: '20,32,36',
     blackRestTop: '#263238', blackRestMid: '#1C262B', blackRestBot: '#131A1E', blackCrown: '#37474F',
-    blackPressTop: '#00695C', blackPressMid: '#007467', blackPressBot: '#004D40', blackPressCrown: '#26A69A',
-    hammerShank: 'rgba(90,114,122,0.70)', hammerRim: 'rgba(30,42,48,0.42)', hammerFelt: '#FAFAFA', hammerCore: '#007467',
+    blackPressTop: '#00695C', blackPressMid: '#01796B', blackPressBot: '#004D40', blackPressCrown: '#26A69A',
+    hammerShank: 'rgba(90,114,122,0.70)', hammerRim: 'rgba(30,42,48,0.42)', hammerFelt: '#FAFAFA', hammerCore: '#01796B',
     noteInk: '0,116,103',
   },
   mist: {

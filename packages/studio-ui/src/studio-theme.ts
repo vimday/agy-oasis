@@ -62,17 +62,19 @@ export function resolveStudioThemeState(
   const flat = Boolean(theme.flatBorderless);
   const cardShadow = flat ? 'none' : `${b.hi}, ${i.cardShadow}`;
   const flatZeroShadow = '0 0 0 0 transparent';
+  const flatCard = `color-mix(in srgb, ${inks.foreground} ${isDark ? 3.2 : 3.5}%, ${s.s1})`;
+  const flatCtrl = `color-mix(in srgb, ${inks.foreground} ${isDark ? 6.2 : 5.8}%, ${s.s1})`;
+  const flatHover = `color-mix(in srgb, ${inks.foreground} ${isDark ? 10 : 8.5}%, ${s.s1})`;
   const vars: Record<string, string> = {
     'color-scheme': tokens.mode,
-    /* Exact 5-tier OKLCH parity with Host Main Page (`css-compiler.ts`):
-       Host sidebar=s0 -> Dashboard rail; Host canvas=s1 -> Shell canvas;
-       Host cards=s2 -> Studio cards; Controls s2/s4 -> crisp non-inverted elevation; Popovers=s4 -> Floating */
-    '--oasis-rail-bg': s.s0,
+    /* Exact 5-tier OKLCH parity with Host Main Page (`css-compiler.ts`);
+       in flat mode, rail + page fuse onto one monolithic S1 canvas with whisper-tonal cards. */
+    '--oasis-rail-bg': flat ? s.s1 : s.s0,
     '--oasis-s0': s.s1,
-    '--oasis-s1': s.s2,
-    '--oasis-s2': isDark ? s.s3 : `color-mix(in srgb, ${inks.foreground} 4.5%, ${s.s2})`,
+    '--oasis-s1': flat ? flatCard : s.s2,
+    '--oasis-s2': flat ? flatCtrl : (isDark ? s.s3 : `color-mix(in srgb, ${inks.foreground} 4.5%, ${s.s2})`),
     '--oasis-s3': s.s4,
-    '--oasis-s4': `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${s.s2})`,
+    '--oasis-s4': flat ? flatHover : `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${s.s2})`,
     '--oasis-b1': b.b1,
     '--oasis-b2': b.b2,
     '--oasis-card-border': flat ? 'transparent' : b.b1,
@@ -93,13 +95,13 @@ export function resolveStudioThemeState(
     '--oasis-theme-r-md': studioRadius(9),
     '--oasis-theme-r-lg': studioRadius(12),
     '--oasis-theme-r-xl': studioRadius(14),
-    '--oasis-seg-thumb-bg': isDark ? s.s3 : s.s4,
+    '--oasis-seg-thumb-bg': flat ? `color-mix(in srgb, ${accent.primary} ${isDark ? 14 : 11}%, ${s.s1})` : (isDark ? s.s3 : s.s4),
     '--oasis-hi-edge': flat ? flatZeroShadow : b.hi,
     '--oasis-glass': `color-mix(in srgb, ${s.s4} 86%, transparent)`,
     /* Host/shadcn semantic aliases for shared subcomponents & scrollbars */
-    '--sidebar': s.s0,
+    '--sidebar': flat ? s.s1 : s.s0,
     '--background': s.s1,
-    '--card': s.s2,
+    '--card': flat ? flatCard : s.s2,
     '--popover': s.s4,
     '--foreground': inks.foreground,
     '--muted-foreground': inks.mutedForeground,

@@ -106,6 +106,7 @@ export function resolveSeedFromPreset(
     stepDeltaL: overrides.stepDeltaL ?? base.stepDeltaL,
     accentHue: overrides.accentHue ?? base.accentHue,
     accentChroma: overrides.accentChroma ?? base.accentChroma,
+    ...(overrides.accentL !== undefined || base.accentL !== undefined ? { accentL: overrides.accentL ?? base.accentL } : {}),
     warmth: overrides.warmth ?? base.warmth,
     contrast: overrides.contrast ?? base.contrast,
     radiusScale: overrides.radiusScale ?? base.radiusScale,
@@ -229,6 +230,7 @@ export function seedFromOklchParams(
       stepDeltaL: dstSeed.stepDeltaL,
       accentHue: (((dstSeed.accentHue + dAccentH) % 360) + 360) % 360,
       accentChroma: Number(clamp(dstSeed.accentChroma + dAccentC, 0.04, 0.24).toFixed(4)),
+      ...(dstSeed.accentL !== undefined ? { accentL: dstSeed.accentL } : {}),
       warmth: Number(clamp(dstSeed.warmth + dWarmth, -1, 1).toFixed(3)),
       contrast: Number(clamp(dstSeed.contrast + dContrast, 0.7, 1.4).toFixed(3)),
       radiusScale: params.radiusScale,
@@ -245,6 +247,7 @@ export function seedFromOklchParams(
     } else if (resolvedMode === 'light' && adaptedBaseL < 0.55) {
       adaptedBaseL = Number(clamp(0.955 + (0.2 - clamp(adaptedBaseL, 0.1, 0.3)) * 0.15, 0.92, 0.975).toFixed(4));
     }
+    const presetSeed = preset?.seeds?.[resolvedMode] ?? preset?.seed;
     baseSeed = {
       mode: resolvedMode,
       surfaceHue: params.surfaceHue,
@@ -253,6 +256,7 @@ export function seedFromOklchParams(
       stepDeltaL: adaptedStep,
       accentHue: params.accentHue,
       accentChroma: params.accentChroma,
+      ...(presetSeed?.accentL !== undefined ? { accentL: presetSeed.accentL } : {}),
       warmth: params.warmth,
       contrast: params.contrast,
       radiusScale: params.radiusScale,

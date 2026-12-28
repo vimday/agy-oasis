@@ -30,11 +30,11 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     assert.equal(themeEngine.THEME_PRESETS.length, 33);
 
     const targets = {
-      oceanDark: { hex: '#0F111A', maxDist: 2, minFg: 14.5, minPri: 7.5, minMut: 5.0 },
-      oceanLight: { hex: '#FAFAFA', maxDist: 4, minFg: 16.0, minPri: 5.5, minMut: 5.5 },
-      palenight: { hex: '#292D3E', maxDist: 2, minFg: 10.5, minPri: 5.0, minMut: 4.5 },
-      oceanic: { hex: '#263238', maxDist: 2, minFg: 10.0, minPri: 5.2, minMut: 4.5 },
-      darker: { hex: '#212121', maxDist: 2, minFg: 12.5, minPri: 6.5, minMut: 4.7 },
+      oceanDark: { hex: '#0F111A', pri: '#80CBC4', maxDist: 2, minFg: 14.5, minPri: 9.5, minMut: 5.0 },
+      oceanLight: { hex: '#FAFAFA', pri: '#01796B', maxDist: 4, minFg: 16.0, minPri: 5.0, minMut: 5.5 },
+      palenight: { hex: '#292D3E', pri: '#C792EA', maxDist: 2, minFg: 10.5, minPri: 5.5, minMut: 4.5 },
+      oceanic: { hex: '#263238', pri: '#80CBC4', maxDist: 2, minFg: 10.0, minPri: 7.0, minMut: 4.5 },
+      darker: { hex: '#212121', pri: '#80CBC4', maxDist: 2, minFg: 12.5, minPri: 8.5, minMut: 4.7 },
     };
 
     for (const id of FLAT_IDS) {
@@ -60,11 +60,13 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     const oceanDark = themeEngine.generateThemeTokens(oceanPreset.seeds.dark);
     const oceanLight = themeEngine.generateThemeTokens(oceanPreset.seeds.light);
     assert.ok(rgbDist(oceanDark.surfaces.s1, targets.oceanDark.hex) <= targets.oceanDark.maxDist, `ocean dark s1=${oceanDark.surfaces.s1}`);
+    assert.ok(rgbDist(oceanDark.accent.primary, targets.oceanDark.pri) <= 3, `ocean dark pri=${oceanDark.accent.primary}`);
     assert.ok(oceanDark.contrastReport.foregroundOnS1 >= targets.oceanDark.minFg);
     assert.ok(oceanDark.contrastReport.primaryOnS1 >= targets.oceanDark.minPri);
     assert.ok(oceanDark.contrastReport.mutedOnS1 >= targets.oceanDark.minMut);
 
     assert.ok(rgbDist(oceanLight.surfaces.s1, targets.oceanLight.hex) <= targets.oceanLight.maxDist, `ocean light s1=${oceanLight.surfaces.s1}`);
+    assert.ok(rgbDist(oceanLight.accent.primary, targets.oceanLight.pri) <= 3, `ocean light pri=${oceanLight.accent.primary}`);
     assert.ok(oceanLight.contrastReport.foregroundOnS1 >= targets.oceanLight.minFg);
     assert.ok(oceanLight.contrastReport.primaryOnS1 >= targets.oceanLight.minPri);
     assert.ok(oceanLight.contrastReport.mutedOnS1 >= targets.oceanLight.minMut);
@@ -73,6 +75,7 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
       const tokens = themeEngine.generatePresetTokens(id);
       const spec = targets[id];
       assert.ok(rgbDist(tokens.surfaces.s1, spec.hex) <= spec.maxDist, `${id} s1=${tokens.surfaces.s1} vs ${spec.hex}`);
+      assert.ok(rgbDist(tokens.accent.primary, spec.pri) <= 3, `${id} pri=${tokens.accent.primary} vs ${spec.pri}`);
       assert.ok(tokens.contrastReport.foregroundOnS1 >= spec.minFg, `${id} fg=${tokens.contrastReport.foregroundOnS1}`);
       assert.ok(tokens.contrastReport.primaryOnS1 >= spec.minPri, `${id} pri=${tokens.contrastReport.primaryOnS1}`);
       assert.ok(tokens.contrastReport.mutedOnS1 >= spec.minMut, `${id} mut=${tokens.contrastReport.mutedOnS1}`);
@@ -98,12 +101,14 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     // Italic HTML/JSX attributes under italicKeywords + Prism syntax color mapping
     assert.ok(flatCss.includes('.hljs-attr') && flatCss.includes('.token.attr-name'), 'italic JSX/HTML attribute selectors');
     // Flat borderless structural rules (valid zero-shadow prevents IACVT, straight left sidebar bar + matching --oasis-row-bg, straight inset composer underline)
+    assert.ok(flatCss.includes('--sidebar:var(--oasis-s1)!important'), 'monolithic flat sidebar matches canvas S1');
+    assert.ok(flatCss.includes('--vscode-sideBar-background:var(--oasis-s1)!important'), 'monolithic flat VS Code/Monaco sidebar matches canvas S1');
     assert.ok(flatCss.includes('--oasis-hi:0 0 0 0 transparent!important'), 'valid CSS shadow token (never none) preserves floating drop shadows');
     assert.ok(!flatCss.includes('--oasis-b1:transparent!important'), 'never zeroes --oasis-b1 globally (preserves tables/controls/charts)');
     assert.ok(flatCss.includes('box-shadow:inset 0 -2px 0 var(--primary)!important'), 'active tab 2px bottom accent underline');
-    assert.ok(flatCss.includes('border-radius:0 var(--oasis-r-sm) var(--oasis-r-sm) 0!important;box-shadow:inset 2px 0 0 var(--primary)!important'), 'straight 2px left sidebar accent bar');
-    assert.ok(flatCss.includes('--oasis-row-bg:color-mix(in srgb,var(--primary) 11%,var(--oasis-s0))!important'), 'selected sidebar row syncs --oasis-row-bg for action fade');
-    assert.ok(flatCss.includes('background-image:linear-gradient(90deg,transparent 12px,'), 'straight inset composer focus underline');
+    assert.ok(flatCss.includes('border-radius:0 6px 6px 0!important;box-shadow:inset 2px 0 0 var(--primary)!important'), 'straight 2px left sidebar accent bar');
+    assert.ok(flatCss.includes('--oasis-row-bg:color-mix(in srgb,var(--primary) 10%,var(--oasis-s1))!important'), 'selected sidebar row syncs --oasis-row-bg on monolithic S1');
+    assert.ok(flatCss.includes('background-image:linear-gradient(90deg,transparent 8px,var(--primary) 8px,var(--primary) calc(100% - 8px),transparent calc(100% - 8px))!important'), 'straight inset Material composer focus underline');
 
     // High-Contrast bordered override on flat preset cleanly omits THEME_FLAT_CSS
     const borderedCss = themeEngine.compileSeedToCss(palenight.seed, {
@@ -151,6 +156,7 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     const flatTheme = { ...createDefaultSnapshot().theme, ...presetPatch('palenight'), applyToHost: true, enabled: true };
     const flatStudio = studioTheme.resolveStudioThemeState(flatTheme, true);
     assert.equal(flatStudio.flat, true);
+    assert.equal(flatStudio.vars['--oasis-rail-bg'], flatStudio.vars['--oasis-s0']);
     assert.equal(flatStudio.vars['--oasis-card-border'], 'transparent');
     assert.equal(flatStudio.vars['--oasis-card-shadow'], 'none');
     assert.equal(flatStudio.vars['--oasis-hi-edge'], '0 0 0 0 transparent');
