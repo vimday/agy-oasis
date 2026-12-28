@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.26.1 (2026-12-28)
+
+## English
+
+### Complete Activity Cursive Coverage (`Running` / `Reading` / `Explored` / `Edited` / `Executed`), Aesthetic CSS Polish & Engineering Hardening
+- **Full Activity Verb & Nested Flex Header Cursive Engine (`thought-cursive.ts`, `sidebar-session-ops.tsx`):**
+  - Expanded cursive ligature recognition to cover all live present-participle and completed tool verbs (`Running`, `Reading`, `Explored`, `Exploring`, `Edited`, `Editing`, `Executed`, `Executing`, `Searching`, `Analyzing`, `Checking`, `Inspecting`, `Building`, `Testing`, `Verifying`, `Probing`, `Viewing`, `Writing`, `Fetching`, `Listing`, plus Chinese equivalents) across both standalone phases and compound tool rows while keeping filenames, inline code, diff counts (`+4 -3`), and numeric elapsed clocks (`23s`) crisp upright.
+  - Added shallow leaf-flattening (`depth <= 3`) and decorative icon/dot/chevron filtering so nested React/Tailwind flex disclosure headers (such as `Running search existing S029 tests for instruction_id 23s ⌄`) and mixed direct-text + clock buttons accent cleanly.
+  - Hardened `MutationObserver` to climb to the outermost enclosing control (preventing live `23s -> 24s` clock ticks from stripping parent-granted marks), short-circuit streaming mutations inside excluded prose/code containers (~95% less streaming overhead), deduplicate nested roots, and bind to the visible active conversation view via `findConversationView()`.
+- **Editorial Markdown, Tahoe Liquid Glass & Studio Flat Polish (`preset-syntax.ts`, `css-compiler.ts`, `styles.ts`, `styles-controls.ts`, `studio-theme.ts`, `ThemePreview.tsx`):**
+  - Scoped inline `code` chips strictly to prose/markdown/artifact/user-bubble containers with explicit fenced `<pre>` / `.shiki` / `.hljs` resets so code blocks and tool buttons never pick up stray pill borders.
+  - Eliminated Markdown table double header tint (`thead` + `th`), double bottom border on last row, nested `pre > div.border` double framing, first-child heading top gap, and stacked Dark Ambient Top Wash seams.
+  - Mode-calibrated Selective Tahoe Liquid Glass (`82%` dark / `88%` light with calibrated specular top rim) with strict browser-hole `backdrop-filter: none` and `[data-oasis-root]` exclusions.
+  - Polished Studio flat mode (`data-flat="1"`): removed `.oasis-seg` bevel/border artifacts and sidecar bottom borders, aligned `@container studio (max-width: 749px)` narrow rail indicators to bottom accent underlines, restored keyboard `:focus-visible` rings on active flat controls, aligned `studio-theme.ts` flat preset fallback (`isFlatMaterialPreset`), and squared flat preview composer corners.
+- **Engineering Hardening & Bundle Headroom (`composer-stage.tsx`, `dom-applier.ts`, `state-helpers.ts`, `browser-catalogs.mjs`, `build.mjs`):**
+  - Fixed stale closure in `WebGLBorderBeamEngine` context-loss/restore callback so `data-beam-active` always reflects live working state.
+  - Added automatic self-healing for detached `<style>` nodes and stripped `data-oasis-theme` / `data-oasis-typography` attributes during host DOM reconciles.
+  - Added lossless unified single-dictionary packing for `STUDIO_STYLES` and WebGL GLSL shaders, reclaiming ~10+ KB in `stage-ui.js` and `studio-ui.js`.
+
+## 简体中文
+
+### 对话过程连体斜体全动词覆盖（`Running` / `Reading` / `Explored` / `Edited` / `Executed`）、美学细节精雕与工程加固
+- **过程动词与嵌套 Flex 头部连体字引擎全面升级（`thought-cursive.ts`、`sidebar-session-ops.tsx`）：**
+  - 完整补齐 `Running`、`Reading`、`Explored`、`Edited`、`Executed` 等全部进行时与完成时工具/过程动词（含中英文），并保持文件名、行内代码、`+4 -3` 差异计数与 `23s` 耗时数字挺拔正体。
+  - 引入浅层叶子提取（深度 `<= 3`）与装饰性图标/圆点/箭头过滤，彻底修复嵌套 Flex 折叠头（如 `Running search existing S029 tests for instruction_id 23s ⌄`）与混合纯文本 + 计时器按钮漏标问题。
+  - 加固 `MutationObserver`：向上回溯至最外层控件防止秒表跳动（`23s -> 24s`）误清连体标记，在正文/代码流式输出时对排除区直接短路降耗，合并嵌套扫描根，并绑定当前可见会话视图。
+- **出版级排版、Tahoe 毛玻璃与 Studio 扁平模式精雕（`preset-syntax.ts`、`css-compiler.ts`、`styles.ts`、`styles-controls.ts`、`studio-theme.ts`、`ThemePreview.tsx`）：**
+  - 将行内 `code` 芯片规则严格限定在正文/Markdown/气泡容器内，并显式重置围栏代码块与工具按钮内部 `code`，杜绝双边框与误着色。
+  - 消除表格 `thead + th` 双重灰底、末行双底线、`pre > div.border` 双层框、首行标题顶距以及暗色顶光双层叠加接缝；校准明暗双极 Tahoe 毛玻璃透明度与高光细边（暗 `82%` / 浅 `88%`），并强化 `browser-hole` 的 `backdrop-filter: none` 隔离。
+  - 收口 Studio 扁平无边框细节：清除分段控件阴影/方框与 Sidecar 残留底边，窄栏横排导航切为底线强调，恢复扁平态键盘 `:focus-visible` 焦点环，统一 `studio-theme.ts` 扁平预设默认回退与预览输入框方角底线。
+- **工程加固与包体扩容（`composer-stage.tsx`、`dom-applier.ts`、`state-helpers.ts`、`browser-catalogs.mjs`、`build.mjs`）：**
+  - 修复 `WebGLBorderBeamEngine` 上下文丢失回调陈旧闭包；为 `<style>` 节点脱落与主题属性丢失增加自动自愈；对 `STUDIO_STYLES` 与 GLSL 着色器启用无损统一字典压缩，为 `stage-ui.js` / `studio-ui.js` 显著释放体积余量。
+
 ## 2.26.0 (2026-12-28)
 
 ## English

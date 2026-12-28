@@ -145,7 +145,7 @@ export function ThemePreview({ name, title, command, tokens, controls, compact, 
             </code>
           </div>
         </div>
-        <div class="oasis-preview-composer" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b2, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
+        <div class="oasis-preview-composer" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b2, borderRadius: flat ? '8px' : undefined, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
           {elevations}
           <span class="oasis-mono" style={{ color: inks.secondaryForeground }}>{accent.primary}</span>
           <span style={{ background: accent.primary, color: accent.primaryForeground }} aria-hidden="true">↑</span>

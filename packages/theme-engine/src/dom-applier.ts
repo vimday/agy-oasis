@@ -11,6 +11,7 @@ export interface ThemeMountOptions {
 
 export interface AppliedThemeHandle {
   update(css: string, opts?: ThemeMountOptions): void;
+  isAlive?(): boolean;
   dispose(): void;
 }
 
@@ -103,8 +104,13 @@ export function applyThemeToDocument(
   if (styleEl.textContent !== css) styleEl.textContent = css;
 
   return {
+    isAlive(): boolean {
+      return Boolean(styleEl && styleEl.isConnected !== false)
+        && (typeof html.hasAttribute !== 'function' || html.hasAttribute('data-oasis-theme'));
+    },
     update(nextCss: string, nextOpts: ThemeMountOptions = opts): void {
       if (!styleEl) return;
+      if (styleEl.isConnected === false) (doc.head ?? html).appendChild(styleEl);
       syncAttrs(nextOpts);
       if (styleEl.textContent !== nextCss) styleEl.textContent = nextCss;
     },
@@ -136,6 +142,7 @@ export function clearTypographyFromDocument(doc?: Document | null): void {
 
 export interface AppliedTypographyHandle {
   update(next: string): void;
+  isAlive?(): boolean;
   dispose(): void;
 }
 
@@ -153,8 +160,13 @@ export function applyTypographyToDocument(doc: Document, css: string): AppliedTy
   }
   if (styleEl.textContent !== css) styleEl.textContent = css;
   return {
+    isAlive(): boolean {
+      return Boolean(styleEl && styleEl.isConnected !== false)
+        && (typeof html.hasAttribute !== 'function' || html.hasAttribute('data-oasis-typography'));
+    },
     update(next: string): void {
       if (!styleEl) return;
+      if (styleEl.isConnected === false) (doc.head ?? html).appendChild(styleEl);
       if (typeof html.getAttribute !== 'function' || html.getAttribute('data-oasis-typography') !== '1') {
         html.setAttribute('data-oasis-typography', '1');
       }
@@ -180,7 +192,8 @@ export function syncStandaloneTypography(
     return { handle: null, hash: '' };
   }
   const h = hashCss(css);
-  if (prev.handle && prev.hash === h) return prev;
+  const alive = !prev.handle?.isAlive || prev.handle.isAlive();
+  if (prev.handle && prev.hash === h && alive) return prev;
   if (prev.handle) {
     prev.handle.update(css);
     return { handle: prev.handle, hash: h };

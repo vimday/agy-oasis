@@ -70,16 +70,23 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     assert.ok(monoDark.includes('padding:7px 13px!important;border-radius:0 7px 7px 0!important'), 'magazine blockquote');
     assert.ok(monoDark.includes('--vscode-diffEditor-insertedTextBackground'), 'harmonized diff tints');
 
-    // Selective Tahoe Liquid Glass on floating overlays ONLY + Dark Ambient Top Wash
-    assert.ok(monoDark.includes('background-color:color-mix(in srgb,var(--oasis-s4) 82%,transparent)!important;backdrop-filter:blur(20px) saturate(145%)!important'), 'Tahoe Liquid Glass overlays');
+    // Selective Tahoe Liquid Glass on floating overlays ONLY + Dark Ambient Top Wash + browser-hole isolation
+    assert.ok(monoDark.includes('--oasis-glass-bg:color-mix(in srgb,'), 'mode-calibrated glass background token');
+    assert.ok(monoDark.includes('background-color:var(--oasis-glass-bg)!important;backdrop-filter:blur(20px) saturate(145%)!important'), 'Tahoe Liquid Glass overlays');
+    assert.ok(monoDark.includes('backdrop-filter:none!important;-webkit-backdrop-filter:none!important'), 'browser-hole clears backdrop-filter');
+    assert.ok(monoDark.includes(':not(.agy-sheet *)):not([data-has-browser-hole="true"])'), 'non-stacked Dark Ambient Top Wash');
     assert.ok(monoDark.includes('radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 3.8%,transparent)'), 'Dark ambient top wash');
+    assert.ok(!monoDark.includes(':is(th,thead){background-color:'), 'no double-composited thead+th tint');
+    assert.ok(monoDark.includes('tbody tr:last-child td{border-bottom:0!important}'), 'no double bottom table border');
+    assert.ok(monoDark.includes(':is(pre,.shiki,.hljs,[data-language]) code{background:transparent!important'), 'fenced code blocks never receive inline code pill borders');
 
-    // Light mode omits dark ambient top wash
+    // Light mode uses brighter frosted glass opacity (88%) and omits dark ambient top wash
     const kansoLight = themeEngine.compileSeedToCss(themeEngine.getThemePreset('kanso').seeds.light, {
       themeId: 'kanso',
       flatBorderless: true,
     }).css;
     assert.ok(!kansoLight.includes('radial-gradient(ellipse 75% 180px'), 'light mode keeps pure matte without dark top wash');
+    assert.ok(kansoLight.includes('88%, transparent);'), 'light glass opacity tuned to 88%');
 
     // Curated low-fatigue syntax across flagship + classic themes
     for (const [id, isDark, expectedKw] of [
@@ -144,5 +151,168 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     // Hovering Palenight immediately updates the typography specimen syntax live
     await root.by('data-preset', 'palenight').fire('mouseenter');
     assert.equal(root.by('class', 'oasis-typo-specimen').style.getPropertyValue('--oasis-syn-keyword'), '#c792ea');
+  });
+
+  it('v2.26.1: accents nested Running/Reading/Explored/Edited/Executed rows, hardens Studio flat mode & style self-healing', async () => {
+    const thoughtCursive = await loadWorkspaceModule('stage-ui', 'modules/thought-cursive');
+    const studioStyles = await loadWorkspaceModule('studio-ui', 'styles');
+    const { createDefaultSnapshot } = await loadStudio();
+
+    // 1. Studio flat mode parity fallback + clean borders + focus rings
+    const flatFallback = studioTheme.resolveStudioThemeState(
+      { ...createDefaultSnapshot().theme, preset: 'ocean', flatBorderless: undefined, applyToHost: true, enabled: true },
+      true,
+    );
+    assert.equal(flatFallback.flat, true, 'flat preset defaults to flat studio mode when flatBorderless is omitted');
+    assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }'));
+    assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-rail-item[aria-current]:focus-visible'));
+    assert.ok(studioStyles.STUDIO_STYLES.includes('.oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"]:focus-visible'));
+
+    // 2. Cursive tagging across nested flex live focus headers & Reading/Running/Explored/Edited/Executed rows
+    class El {
+      constructor(tag, attrs = {}, text = '') {
+        this.tagName = tag.toUpperCase(); this.attrs = new Map(Object.entries(attrs));
+        this._text = text; this.children = []; this.childNodes = []; this.parentElement = null;
+        if (text) this.childNodes.push({ nodeType: 3, textContent: text });
+      }
+      get childElementCount() { return this.children.length; }
+      get textContent() { return this.childNodes.length ? this.childNodes.map((n) => n.textContent).join('') : this._text; }
+      set textContent(v) { this._text = v; this.children = []; this.childNodes = v ? [{ nodeType: 3, textContent: v }] : []; }
+      appendChild(c) { c.parentElement = this; this.children.push(c); this.childNodes.push(c); return c; }
+      appendText(t) { this.childNodes.push({ nodeType: 3, textContent: t }); }
+      getAttribute(k) { return this.attrs.get(k) ?? null; }
+      hasAttribute(k) { return this.attrs.has(k); }
+      setAttribute(k, v) { this.attrs.set(k, String(v)); }
+      removeAttribute(k) { this.attrs.delete(k); }
+      contains(o) { for (let c = o; c; c = c.parentElement) if (c === this) return true; return false; }
+      matches(sel) {
+        return sel.split(',').some((s) => {
+          const t = s.trim();
+          if (t === 'div:has(>svg):has(>span)') return this.tagName === 'DIV' && this.children.some(c => c.tagName === 'SVG') && this.children.some(c => c.tagName === 'SPAN');
+          if (t === 'div:has(>span>svg)') return this.tagName === 'DIV' && this.children.some(c => c.tagName === 'SPAN' && c.children.some(g => g.tagName === 'SVG'));
+          if (t === 'div:has(>div>svg)') return this.tagName === 'DIV' && this.children.some(c => c.tagName === 'DIV' && c.children.some(g => g.tagName === 'SVG'));
+          const m = /^\[([a-z0-9-]+)="([^"]+)"\]$/i.exec(t);
+          if (m) return this.getAttribute(m[1]) === m[2];
+          const am = /^\[([a-z0-9-]+)\]$/i.exec(t);
+          if (am) return this.hasAttribute(am[1]);
+          if (t.startsWith('.')) return (this.getAttribute('class') || '').split(/\s+/).includes(t.slice(1));
+          return this.tagName.toLowerCase() === t.toLowerCase();
+        });
+      }
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; }
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => { for (const c of n.children) { if (c.matches(sel)) out.push(c); walk(c); } };
+        walk(this); return out;
+      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+    }
+
+    const view = new El('div', { 'data-testid': 'conversation-view' });
+    // Exact nested flex header from live screenshot: Running search existing S029 tests for instruction_id 23s ⌄
+    const focusBtn = view.appendChild(new El('button', { 'aria-expanded': 'true' }));
+    const leftWrap = focusBtn.appendChild(new El('div'));
+    leftWrap.appendChild(new El('span')).appendChild(new El('svg')); // decorative icon wrap
+    const focusCap = leftWrap.appendChild(new El('span', { class: 'text-muted-foreground' }, 'Running search existing S029 tests for instruction_id'));
+    const rightWrap = focusBtn.appendChild(new El('div'));
+    const focusClock = rightWrap.appendChild(new El('span', { class: 'text-muted-foreground' }, '23s'));
+    rightWrap.appendChild(new El('svg'));
+
+    // 3-part live reading row with filename kept upright
+    const readRow = view.appendChild(new El('button'));
+    const readVerb = readRow.appendChild(new El('span', {}, 'Reading'));
+    const readFile = readRow.appendChild(new El('span', {}, 'test_s029_pipeline.py'));
+    const readClock = readRow.appendChild(new El('span', {}, '4s'));
+
+    // Nested flex Edited / Executed / Explored rows
+    const editRow = view.appendChild(new El('div', { class: 'cursor-pointer' }));
+    const editLeft = editRow.appendChild(new El('div'));
+    const editVerb = editLeft.appendChild(new El('span', {}, 'Edited'));
+    editLeft.appendChild(new El('svg'));
+    const editFile = editLeft.appendChild(new El('span', {}, 'ScenePicker.tsx'));
+    const editStats = editRow.appendChild(new El('div'));
+    editStats.appendChild(new El('span', {}, '+4'));
+    editStats.appendChild(new El('span', {}, '-3'));
+
+    const execRow = view.appendChild(new El('button'));
+    const execVerb = execRow.appendChild(new El('span', {}, 'Executed'));
+    const execCode = execRow.appendChild(new El('code', {}, 'pytest tests/s029'));
+
+    const exploreBtn = view.appendChild(new El('button'));
+    const exploreSpan = exploreBtn.appendChild(new El('span', {}, 'Explored 4 files, executed 2 commands, edited 1 file'));
+    exploreBtn.appendChild(new El('svg'));
+
+    const readPhase = view.appendChild(new El('div', { role: 'status' }, 'Reading…'));
+
+    // Mixed direct text node + child clock
+    const mixedBtn = view.appendChild(new El('button'));
+    mixedBtn.appendText('Reading test_s029_pipeline ');
+    const mixedClock = mixedBtn.appendChild(new El('span', {}, '9s'));
+    mixedBtn.appendChild(new El('svg'));
+
+    // Streaming prose block (EXCLUDED)
+    const prose = view.appendChild(new El('div', { 'data-testid': 'planner-response-text' }));
+    const proseChunk = prose.appendChild(new El('span', {}, 'Running tests now...'));
+
+    const doc = { querySelector: (s) => (s.includes('conversation-view') ? view : null), querySelectorAll: (s) => view.querySelectorAll(s) };
+    const origMO = globalThis.MutationObserver;
+    let notify;
+    globalThis.MutationObserver = class {
+      constructor(fn) { notify = fn; }
+      observe() {}
+      disconnect() {}
+    };
+    try {
+      thoughtCursive.syncThoughtCursiveMarkers(doc, true, view);
+      for (const el of [focusCap, readVerb, editVerb, execVerb, exploreSpan, readPhase, mixedBtn]) {
+        assert.equal(el.getAttribute('data-oasis-cursive'), '1', `expected cursive on ${el.textContent}`);
+      }
+      for (const el of [focusClock, readFile, readClock, editFile, execCode, mixedClock, proseChunk]) {
+        assert.equal(el.getAttribute('data-oasis-cursive'), null, `expected upright on ${el.textContent}`);
+      }
+      // Clock tick on nested .text-muted-foreground leaf must climb to outer <button> and preserve focusCap mark!
+      focusClock.textContent = '24s';
+      notify([{ type: 'characterData', target: { nodeType: 3, parentElement: focusClock }, addedNodes: [] }]);
+      assert.equal(focusCap.getAttribute('data-oasis-cursive'), '1', 'clock tick must preserve nested caption cursive');
+      assert.equal(focusClock.getAttribute('data-oasis-cursive'), null, 'clock stays upright after tick');
+
+      // Streaming mutation inside excluded prose block must short-circuit without rescanning
+      const origQ = view.querySelectorAll.bind(view);
+      view.querySelectorAll = () => assert.fail('excluded streaming mutation must short-circuit');
+      proseChunk.textContent = 'Running tests now... done.';
+      notify([{ type: 'characterData', target: { nodeType: 3, parentElement: proseChunk }, addedNodes: [] }]);
+      view.querySelectorAll = origQ;
+      thoughtCursive.clearThoughtCursiveMarkers(doc);
+    } finally {
+      if (origMO) globalThis.MutationObserver = origMO;
+      else delete globalThis.MutationObserver;
+    }
+
+    // 3. Detached <style> self-healing in applyThemeToDocument & syncStandaloneTypography
+    let appends = 0;
+    const styleEl = {
+      attrs: new Map(), textContent: '', isConnected: true, parentNode: { removeChild() { styleEl.isConnected = false; } },
+      setAttribute(k, v) { this.attrs.set(k, v); },
+    };
+    const htmlAttrs = new Map();
+    const fakeDoc = {
+      documentElement: {
+        getAttribute: (k) => htmlAttrs.get(k) ?? null,
+        hasAttribute: (k) => htmlAttrs.has(k),
+        setAttribute: (k, v) => htmlAttrs.set(k, v),
+        removeAttribute: (k) => htmlAttrs.delete(k),
+      },
+      head: { appendChild(el) { appends += 1; el.isConnected = true; } },
+      querySelector: () => (styleEl.isConnected ? styleEl : null),
+      querySelectorAll: () => (styleEl.isConnected ? [styleEl] : []),
+      createElement: () => styleEl,
+    };
+    const handle = themeEngine.applyThemeToDocument(fakeDoc, 'body{color:red}', { themeId: 'monolith', scheme: 'dark' });
+    assert.equal(appends, 0); // already connected
+    styleEl.isConnected = false;
+    htmlAttrs.delete('data-oasis-theme');
+    handle.update('body{color:red}', { themeId: 'monolith', scheme: 'dark' });
+    assert.equal(appends, 1, 'detached <style> automatically re-appended on update');
+    assert.equal(htmlAttrs.get('data-oasis-theme'), 'monolith', 'stripped data-oasis-theme restored');
   });
 });

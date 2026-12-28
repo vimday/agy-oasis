@@ -61,6 +61,8 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
   const isDark = tokens.mode === 'dark';
   const codeBg = isDark ? `color-mix(in srgb, ${s.s0} 72%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 58%, ${s.s2})`;
+  const glassBg = isDark ? `color-mix(in srgb, ${s.s4} 82%, transparent)` : `color-mix(in srgb, ${s.s4} 88%, transparent)`;
+  const glassHi = isDark ? 'inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent)' : 'inset 0 1px 0 rgba(255,255,255,0.84)';
   const syn = resolvePresetSyntax(options.themeId, isDark, tokens.syntax);
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
@@ -76,6 +78,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--oasis-hover', i.hover], ['--oasis-hover-solid', i.hoverSolid], ['--oasis-menu-hover', i.menuHover],
     ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
     ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
+    ['--oasis-glass-bg', glassBg], ['--oasis-glass-hi', glassHi],
     ['--oasis-code-bg', codeBg],
     ['--oasis-syn-comment', syn.comment], ['--oasis-syn-keyword', syn.keyword], ['--oasis-syn-string', syn.string],
     ['--oasis-syn-number', syn.number], ['--oasis-syn-fn', syn.fn], ['--oasis-syn-type', syn.type],
@@ -171,14 +174,16 @@ __R__ .bg-secondary{background-color:var(--secondary)!important}
 __R__ .bg-input{background-color:var(--oasis-s3)!important}
 __R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-b1)!important}
 __R__ :is([data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar){background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi)!important}
-__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:color-mix(in srgb,var(--oasis-s4) 82%,transparent)!important;backdrop-filter:blur(20px) saturate(145%)!important;-webkit-backdrop-filter:blur(20px) saturate(145%)!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 14%,transparent),var(--oasis-shadow-float)!important}
+__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:blur(20px) saturate(145%)!important;-webkit-backdrop-filter:blur(20px) saturate(145%)!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}
 __R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
 __R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
 __R__ :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
 __R__ .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}
 __R__ .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 36%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 1.5px color-mix(in srgb,var(--primary) 11%,transparent),var(--oasis-card-shadow)!important}
-__R__ :is(pre,pre>div:is(.border,.bg-muted),.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-code-bg,var(--oasis-s2))!important;box-shadow:var(--oasis-hi)!important}
+__R__ pre{border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-code-bg,var(--oasis-s2))!important;box-shadow:var(--oasis-hi)!important}
+__R__ pre>div:is(.border,.bg-muted){background-color:transparent!important;border:0!important;box-shadow:none!important}
+__R__ :is(.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi)!important}
 __R__ ::-webkit-scrollbar{width:6px;height:6px}
 __R__ ::-webkit-scrollbar-track{background:transparent}
 __R__ ::-webkit-scrollbar-thumb{background:var(--oasis-scroll);border-radius:999px}
@@ -195,6 +200,7 @@ __R__[data-oasis-cards="1"] :is([data-testid="step-plan"],[data-testid="artifact
 `;
 
 const THEME_SYNTAX_CSS = `
+__R__ :is(pre,.shiki,.hljs,[data-language]) code{background:transparent!important;background-color:transparent!important;border:0!important;border-radius:0!important;padding:0!important;font-size:inherit}
 __R__ :is(.hljs-comment,.hljs-doctag,.token.comment,.cm-comment){color:var(--oasis-syn-comment)!important}
 __R__ :is(.hljs-keyword,.hljs-selector-tag,.token.keyword,.cm-keyword){color:var(--oasis-syn-keyword)!important}
 __R__ :is(.hljs-string,.hljs-regexp,.token.string,.cm-string){color:var(--oasis-syn-string)!important}
@@ -229,7 +235,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     THEME_BASE_CSS.replaceAll('__R__', R),
     THEME_EDITORIAL_CSS.replaceAll('__R__', R),
     tokens.mode === 'dark'
-      ? `${R} :is(.agy-sheet,[data-testid="conversation-view"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 3.8%,transparent),transparent 72%)}\n${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
+      ? `${R} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 3.8%,transparent),transparent 72%)}\n${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
       : '',
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
@@ -255,7 +261,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     sections.push(`/* User Custom CSS */\n${sanitizeCustomCssBlock(options.customCss)}`);
   }
 
-  sections.push(`${R}[data-has-browser-hole="true"],${R}.browser-hole-ancestor,${R} [data-has-browser-hole="true"],${R} .browser-hole-ancestor,${R} .browser-hole-ancestor[data-has-browser-hole="true"]{background: transparent !important;background-color:transparent!important;background-image:none!important}`);
+  sections.push(`${R}[data-has-browser-hole="true"],${R}.browser-hole-ancestor,${R} [data-has-browser-hole="true"],${R} .browser-hole-ancestor,${R} .browser-hole-ancestor[data-has-browser-hole="true"]{background: transparent !important;background-color:transparent!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}`);
 
   return sections.filter(Boolean).join('\n') + '\n';
 }

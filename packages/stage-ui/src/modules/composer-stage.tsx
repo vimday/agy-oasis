@@ -19,7 +19,7 @@ export function createComposerStageModule(
   registerPreviewer?: (ctrl: MelodyPreviewController | null) => void,
 ): StageHostModule {
   let mountHandle: ShadowMountHandle | null = null, shellEl: HTMLDivElement | null = null, observedCard: HTMLElement | null = null;
-  let positionedHost: HTMLElement | null = null, beamCanvas: HTMLCanvasElement | null = null, beamAttached = false, lastDomRunning = false, lastDomTaskCount = 0;
+  let positionedHost: HTMLElement | null = null, beamCanvas: HTMLCanvasElement | null = null, beamAttached = false, lastWantBeam = false, lastIsWorking = false, lastDomRunning = false, lastDomTaskCount = 0;
   let pianoCanvas: HTMLCanvasElement | null = null, pianoEngine: PianoVisualizerEngine | null = null, unbindPianoPointer: (() => void) | null = null;
   let audioEngine: OasisAudioEngine | null = null, beamEngine: WebGLBorderBeamEngine | null = null;
   let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
@@ -138,7 +138,7 @@ export function createComposerStageModule(
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;
     const pct = s.activeConversation?.context.usagePct ?? 0;
     const { domRunning, domTaskCount, isWorking, orbMode } = resolveComposerLiveActivity(ctx, s, observedCard);
-    lastDomRunning = domRunning; lastDomTaskCount = domTaskCount;
+    lastDomRunning = domRunning; lastDomTaskCount = domTaskCount; lastIsWorking = isWorking;
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
     const pianoInteractive = !visSuppressed && s.config.sensory.pianoMode === 'piano';
@@ -161,7 +161,7 @@ export function createComposerStageModule(
       locale: ctx.getLocale?.() ?? s.config.locale.locale, activeWorkers: bandTel.activeWorkers, tokensPerSec: bandTel.tokensPerSec,
     });
 
-    const wantBeam = s.config.theme.borderBeamEnabled && !visSuppressed;
+    const wantBeam = (lastWantBeam = s.config.theme.borderBeamEnabled && !visSuppressed);
     const beamThemeStops = tokens ? tokens.beamOrb.stops.map((hx) => [...hexToRgbUnit(hx), 1] as const) : undefined;
     if (wantBeam && shellEl && observedCard) {
       if (!beamEngine) {
@@ -171,7 +171,7 @@ export function createComposerStageModule(
         }
         beamEngine = new WebGLBorderBeamEngine(ctx.clock, 'stage-border-beam', (fb) => {
           beamAttached = !fb;
-          shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
+          shellEl?.setAttribute('data-beam-active', lastWantBeam && lastIsWorking && beamAttached ? '1' : '0');
         });
         beamAttached = beamEngine.attach(beamCanvas, observedCard);
         syncBeamCanvasGeometry();

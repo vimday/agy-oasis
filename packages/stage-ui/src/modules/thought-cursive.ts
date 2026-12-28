@@ -2,28 +2,65 @@ import type { StageState } from '../types.js';
 
 const ATTR = 'data-oasis-cursive';
 const MARKED = `[${ATTR}="1"]`;
-const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has(>span),div:has(>span>svg),.cursor-pointer,.text-muted-foreground,[aria-live="polite"],[role="button"],[role="status"],[aria-expanded],[data-testid="thinking"],[data-testid="working"],[data-testid="reasoning"],[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
+const CONTROL = 'button,summary,em,i,.italic,[style*="italic"],div:has(>svg):has(>span),div:has(>span>svg),div:has(>div>svg),.cursor-pointer,.text-muted-foreground,[aria-live="polite"],[role="button"],[role="status"],[aria-expanded],[data-testid="thinking"],[data-testid="working"],[data-testid="reasoning"],[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
 const EXCLUDED = 'p,pre,code,kbd,samp,a,li,table,blockquote,h1,h2,h3,h4,h5,h6,aside,nav,[contenteditable],.markdown-body,.prose,.bg-sidebar,.surface-composer-card,[data-oasis-root],[data-testid="planner-response-text"],[data-testid="user-input-step"],[data-testid="user-message-bubble"],[data-testid="agent-input-box"],[data-testid="queued-messages-card"],[data-testid="review-changes-bar"],[data-testid="changes-summary-bar"]';
 const PLAN = '[data-testid="step-plan"]';
 const CURRENT = '[aria-current="step"],[data-status="in_progress"],[data-status="done"],[data-status="completed"],[data-status="pending"],[data-status="skipped"],[data-status="failed"]';
-const CLOCK = /^(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
-const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}[hms] ?){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
-const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Auditing|Verifying|Building|Running|Testing|Debugging|Diagnosing|Checking|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试))(?:\.{2,3}|…)?$/i;
-const PROGRESS = /^(?:\d+\s*\/\s*\d+\s*(?:steps?|步)|\d+\s*(?:subagents?|tasks?) running|\d+\s*个(?:子代理|任务)运行中|Message from [^\n!?。！？]{2,86}[^\s.!?。！？]|Explored (?:(?:\d+ )?files?|\d+ search(?:es)?)(?:,\s*(?:ran commands?|edited files?|read files?|\d+ search(?:es)?)){0,3})$/i;
+const CLOCK = /^(?:[·•]\s*)?(?:\d{1,4}\s*[hms]\s*){1,3}$/i;
+const DURATION = /^(?:(?:Worked|Thought) for (?:\d{1,4}\s*[hms]\s*){1,3}(?:·? ?\d+\/\d+ steps?)?|已(?:工作|思考)\s*(?:\d{1,4}\s*(?:小时|分钟?|秒)\s*){1,3})$/i;
+const PHASE = /^(?:Thinking|Working|Reasoning|Planning|Waiting|Reviewing|Searching|Compacting|Analyzing|Exploring|Auditing|Verifying|Building|Running|Reading|Editing|Executing|Writing|Testing|Debugging|Diagnosing|Checking|Inspecting|Updating|Creating|Deleting|Fetching|Loading|Listing|Probing|Viewing|(?:思考|工作|等待|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索)中|正在(?:思考|工作|规划|搜索|审查|分析|构建|验证|调试|读取|运行|执行|编辑|探索))(?:\.{2,3}|…)?$/i;
+const PROGRESS = /^(?:\d+\s*\/\s*\d+\s*(?:steps?|步)|\d+\s*(?:subagents?|tasks?) running|\d+\s*个(?:子代理|任务)运行中|Message from [^\n!?。！？]{2,86}[^\s.!?。！？]|Explored (?:(?:\d+ )?files?|\d+ search(?:es)?)(?:,\s*(?:(?:ran|executed) (?:\d+ )?commands?|(?:edited|read) (?:\d+ )?files?|\d+ search(?:es)?)){0,4})$/i;
 const isStatus = (text: string) => DURATION.test(text) || PHASE.test(text) || PROGRESS.test(text);
-const ACTION = /^(?:Started|Ran|Read|Edited|Analyzed|Checked|Updated|Created|Deleted|Explored|Searched|Message from|已运行|已读取|已编辑|已搜索|已启动|已分析)$/i;
-const SUMMARY_BTN = /^(?:(?:Ran|Checked|Started|Explored|Analyzed) [^\n!?。！？]{3,88}|[^\n!?。！？]{4,88} (?:finished|completed|已完成))$/i;
-const FOCUS_TEXT = /^(?:[A-Z][a-z]{2,18}ing [^\n!?。！？]{2,80}|(?:正在|检查|核验|构建|修复|分析|调试)[^\n。！？]{2,44})$/;
-const INLINE_FOCUS = /^(?:[A-Z][a-z]{2,18}ing [^\n!?。！？]{2,76}|(?:正在|检查|核验|构建|修复|分析|调试)[^\n。！？]{2,40})\s+(?:\d{1,4}[hms]\s*){1,3}$/;
+const ACTION = /^(?:Started|Ran|Running|Executed|Executing|Read|Reading|Edited|Editing|Analyzed|Analyzing|Checked|Checking|Updated|Updating|Created|Creating|Deleted|Deleting|Explored|Exploring|Searched|Searching|Viewed|Viewing|Wrote|Written|Writing|Reviewed|Reviewing|Inspected|Inspecting|Fetched|Fetching|Listed|Listing|Found|Verified|Verifying|Built|Building|Tested|Testing|Probed|Probing|Called|Calling|Invoked|Invoking|Loaded|Loading|Saved|Moved|Renamed|Copied|Removed|Fixed|Message from|已运行|已执行|已读取|已编辑|已搜索|已启动|已分析|已探索|已检查|已更新|已创建|已删除|已查看|已验证|正在运行|正在执行|正在读取|正在编辑|正在搜索|正在分析|正在探索)$/i;
+const SUMMARY_BTN = /^(?:(?:Ran|Running|Executed|Executing|Checked|Started|Explored|Exploring|Analyzed|Edited|Read|Reading|Searched) [^\n!?。！？]{3,96}|[^\n!?。！？]{4,96} (?:finished|completed|已完成))$/i;
+const FOCUS_TEXT = /^(?:[A-Z][a-z]{1,18}ing [^\n!?。！？]{2,108}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\n。！？]{2,52})$/;
+const INLINE_FOCUS = /^(?:[A-Z][a-z]{1,18}ing [^\n!?。！？]{2,104}|(?:正在|检查|核验|构建|修复|分析|调试|读取|运行|执行|编辑|探索|搜索|验证)[^\n。！？]{2,48})(?:\s*·?\s*(?:\d{1,4}\s*[hms]\s*){1,3})(?:\s*[⌄›>▾▼]+)?$/;
 const FILE_LIKE = /\.[a-z]{1,5}\b|[\\/]/i;
+const DECOR_TEXT = /^[·•›>⌄▾▼▴▲▸▹]+$/;
 
 export function wantsThoughtCursive(s: StageState): boolean {
   const th = s.config.theme;
   return (th.applyToHost || Boolean(th.applyTypographyToHost)) && th.params.italicComments !== false;
 }
 
-const isIconWrap = (c: Element) => c.matches('svg')
-  || (c.matches('span,div') && c.childElementCount === 1 && c.children[0]!.matches('svg') && !(c.textContent || '').trim());
+const isDecor = (c: Element): boolean => {
+  if (c.matches('svg')) return true;
+  if (!c.matches('span,div,i')) return false;
+  const txt = (c.textContent || '').trim();
+  if (!txt) return !c.closest(EXCLUDED);
+  return !c.childElementCount && DECOR_TEXT.test(txt);
+};
+
+const hasDirectText = (el: Element): boolean => {
+  const nodes = (el as { childNodes?: ArrayLike<{ nodeType: number; textContent: string | null }> }).childNodes;
+  if (!nodes) return false;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i]!;
+    if (n.nodeType === 3 && n.textContent && n.textContent.trim()) return true;
+  }
+  return false;
+};
+
+function collectLeaves(root: Element): { leaves: Element[]; clean: boolean } {
+  const leaves: Element[] = [];
+  let clean = true;
+  const walk = (node: Element, depth: number): void => {
+    if (depth > 3 || leaves.length > 8) { clean = false; return; }
+    for (const c of Array.from(node.children)) {
+      if (isDecor(c)) continue;
+      if (c.matches(EXCLUDED)) { clean = false; continue; }
+      if (!c.matches('span,div,time')) { clean = false; continue; }
+      if (!c.childElementCount) {
+        if ((c.textContent || '').trim()) leaves.push(c);
+        continue;
+      }
+      if (hasDirectText(c)) { clean = false; continue; }
+      walk(c, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return { leaves, clean: clean && leaves.length <= 8 };
+}
 
 // Keep each accent on the smallest label. A compound activity row can
 // contain ordinary filenames, a command, numeric progress or a disclosure icon.
@@ -34,38 +71,56 @@ function reconcile(root: Element): void {
     if (!el.hasAttribute(ATTR)) el.setAttribute(ATTR, '1');
   };
   const check = (el: Element) => {
-    if (el.childElementCount > 6 || el.closest(EXCLUDED)) return;
+    if (el.childElementCount > 8 || el.closest(EXCLUDED)) return;
     const text = el.textContent?.trim();
-    if (!text || text.length > 110) return;
+    if (!text || text.length > 140) return;
     const plan = el.closest(PLAN);
     const current = plan && el.closest(CURRENT);
     if (plan && (!current || current === plan || !plan.contains(current))) return;
-    const children = Array.from(el.children);
-    const parts = children.filter(c => c.matches('span,div') && !isIconWrap(c));
-    const plain = parts.every(c => !c.childElementCount && !c.closest(EXCLUDED))
-      && children.every(c => isIconWrap(c) || c.matches('span,div'));
-    const norm = text.replace(/\s+/g, ' ');
+    const directText = hasDirectText(el);
+    const { leaves: parts, clean: plain } = collectLeaves(el);
+    const norm = text.replace(/\s+/g, ' ').replace(/\s*[⌄›>▾▼]+$/, '').trim();
     // React splits a phrase, its elapsed time and the step count into separate
     // nodes. Only mark leaves when the phrase is complete and has no code.
     if (plain && (isStatus(norm) || (parts.length <= 1 && INLINE_FOCUS.test(norm)) ||
       (parts.length > 1 && isStatus(parts.map(c => c.textContent?.trim()).join(' '))))) {
-      if (parts.length) parts.forEach(mark);
+      if (parts.length && !directText) parts.forEach(mark);
       else mark(el);
       return;
     }
-    if (plain && !parts.length && el.matches('button,summary,.cursor-pointer,[role="button"]') && SUMMARY_BTN.test(norm)) {
-      mark(el);
+    if (plain && parts.length <= 1 && el.matches('button,summary,.cursor-pointer,[role="button"],[aria-expanded],div:has(>svg):has(>span),div:has(>span>svg)') && SUMMARY_BTN.test(norm)) {
+      if (parts.length && !directText) mark(parts[0]!);
+      else mark(el);
       return;
     }
     if (current && plain) {
       if (parts.length === 2 && CLOCK.test(parts[1]?.textContent?.trim() || '')) { mark(parts[0]!); return; }
       if (norm.length <= 80 && !/[!?。！？\n]/.test(norm)) {
-        if (parts.length) parts.forEach(mark);
+        if (parts.length && !directText) parts.forEach(mark);
         else mark(el);
         return;
       }
     }
     if (!parts.length) return;
+    const lastText = parts[parts.length - 1]?.textContent?.trim() || '';
+    // A live focus caption may be wrapped in flex containers or split as [verb, caption, clock].
+    if (plain && !directText && parts.length >= 2 && CLOCK.test(lastText)) {
+      const capParts = parts.slice(0, -1);
+      const capText = capParts.map(c => c.textContent?.trim() || '').join(' ').replace(/\s+/g, ' ').trim();
+      if (FOCUS_TEXT.test(capText)) {
+        if (capParts.length === 1) mark(capParts[0]!);
+        else if (ACTION.test(capParts[0]!.textContent?.trim() || '')) {
+          mark(capParts[0]!);
+          for (const rest of capParts.slice(1)) {
+            const rt = rest.textContent?.trim() || '';
+            if (rt && !FILE_LIKE.test(rt)) mark(rest);
+          }
+        } else {
+          capParts.forEach(mark);
+        }
+        return;
+      }
+    }
     const first = parts[0]!;
     const firstText = first.textContent?.trim() || '';
     // An action may be followed by code. Even a filename like “Working”
@@ -80,11 +135,6 @@ function reconcile(root: Element): void {
           }
         }
       }
-      return;
-    }
-    // A live focus caption must have a separate clock, never a prose prefix.
-    if (plain && parts.length === 2 && FOCUS_TEXT.test(firstText) && CLOCK.test(parts[1]?.textContent?.trim() || '')) {
-      mark(first);
       return;
     }
     for (const part of parts) {
@@ -102,7 +152,7 @@ function reconcile(root: Element): void {
 const disabled = new WeakSet<Document>();
 const active = new WeakMap<Document, { view: Element; observer: MutationObserver | null }>();
 
-export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean): void {
+export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean, targetView?: Element | null): void {
   if (!enabled) {
     if (!disabled.has(doc)) clearThoughtCursiveMarkers(doc);
     disabled.add(doc);
@@ -110,12 +160,21 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean): void
   }
   disabled.delete(doc);
   const previous = active.get(doc);
-  const view = doc.querySelector('[data-testid="conversation-view"]');
+  const view = targetView ?? doc.querySelector?.('[data-testid="conversation-view"]') ?? null;
   if (previous?.observer && previous.view === view) return;
   if (previous && previous.view !== view) clearThoughtCursiveMarkers(doc);
   if (!view?.querySelectorAll) return;
   reconcile(view);
   if (typeof MutationObserver === 'undefined') { active.set(doc, { view, observer: null }); return; }
+
+  const findOuterControl = (el: Element): Element | null => {
+    let best: Element | null = null;
+    for (let cur: Element | null = el; cur && cur !== view; cur = cur.parentElement) {
+      if (cur.matches(PLAN) || cur.childElementCount > 8) break;
+      if (cur.matches(CONTROL)) best = cur;
+    }
+    return best;
+  };
 
   // Telemetry and sidebar updates must not rescan the entire transcript. A reused
   // control can change just its text node, without adding or removing any elements.
@@ -129,13 +188,23 @@ export function syncThoughtCursiveMarkers(doc: Document, enabled: boolean): void
         (r.oldValue || '') + ' ' + (target.getAttribute('class') || ''))) continue;
       if (r.attributeName === 'style' && !/italic/i.test(
         (r.oldValue || '') + ' ' + (target.getAttribute('style') || ''))) continue;
-      const parent = target.parentElement;
-      const control: Element | null = parent && parent !== view && parent.matches(CONTROL) ? parent : target.closest(CONTROL);
+      const exclClassFlip = r.attributeName === 'class'
+        && /markdown-body|prose|bg-sidebar|surface-composer-card/.test((r.oldValue || '') + ' ' + (target.getAttribute('class') || ''));
+      if (!exclClassFlip && !target.hasAttribute(ATTR) && target.closest(EXCLUDED)) continue;
+      const control = findOuterControl(target);
       if (control && control !== view && view.contains(control)) roots.add(control);
       else if (r.type === 'attributes' || target.hasAttribute(ATTR)) roots.add(target);
-      else for (const node of r.addedNodes) if (node.nodeType === 1) roots.add(node as Element);
+      else for (const node of r.addedNodes) {
+        if (node.nodeType === 1 && !(node as Element).matches(EXCLUDED)) roots.add(node as Element);
+      }
     }
-    for (const root of roots) if (view.contains(root)) reconcile(root);
+    const deduped = roots.size > 1
+      ? Array.from(roots).filter(r => {
+          for (let p = r.parentElement; p && p !== view; p = p.parentElement) if (roots.has(p)) return false;
+          return true;
+        })
+      : roots;
+    for (const root of deduped) if (view.contains(root)) reconcile(root);
   });
   observer.observe(view, { subtree: true, childList: true, characterData: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'aria-current', 'data-status', 'role', 'aria-live', 'aria-expanded', 'data-testid', 'contenteditable'] });
   active.set(doc, { view, observer });

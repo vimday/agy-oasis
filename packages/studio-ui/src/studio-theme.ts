@@ -1,4 +1,4 @@
-import { clamp, hasCustomTypography, hexToOklch, normalizeHue, resolvePresetSyntax, resolveTypographyVars, solveContrastOklch } from '@agy-oasis/theme-engine';
+import { clamp, hasCustomTypography, hexToOklch, isFlatMaterialPreset, normalizeHue, resolvePresetSyntax, resolveTypographyVars, solveContrastOklch } from '@agy-oasis/theme-engine';
 import { resolvePreviewTokens } from './host-theme-detect.js';
 import type { ThemeParams } from './types.js';
 
@@ -59,7 +59,7 @@ export function resolveStudioThemeState(
     4.65,
     isDark ? 'lighter' : 'darker',
   );
-  const flat = Boolean(theme.flatBorderless);
+  const flat = theme.flatBorderless ?? isFlatMaterialPreset(theme.preset);
   const syn = resolvePresetSyntax(theme.preset, isDark, tokens.syntax);
   const cardShadow = flat ? 'none' : `${b.hi}, ${i.cardShadow}`;
   const flatZeroShadow = '0 0 0 0 transparent';

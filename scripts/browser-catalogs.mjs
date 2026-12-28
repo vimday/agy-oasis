@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 
 const dir = fileURLToPath(new URL('../packages/i18n/src/catalogs', import.meta.url));
 const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
@@ -400,6 +400,27 @@ async function buildPackedLabelModules(locales) {
       ].join('\n'));
     }
   }
+  const studioStylesPath = path.join(ROOT_DIR, 'packages/studio-ui/src/styles.ts');
+  if (fs.existsSync(studioStylesPath)) {
+    const res = await build({
+      entryPoints: [studioStylesPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    if (typeof mod.STUDIO_STYLES === 'string' && mod.STUDIO_STYLES.length > 0) {
+      const { code } = await transform(mod.STUDIO_STYLES, { loader: 'css', minify: true, target: ['chrome126'] });
+      const minCss = code.trim();
+      const packed = packLosslessString(minCss, { maxEntries: 380, maxLen: 28, minCount: 2, minGain: 6, splitSep: '' });
+      const expr = packed.dict
+        ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`
+        : JSON.stringify(minCss);
+      out.set(studioStylesPath, [
+        "import { __u } from 'oasis:unpack';",
+        `export const STUDIO_STYLES = /* @__PURE__ */ ${expr};`,
+        'export const STUDIO_CSS = STUDIO_STYLES;',
+      ].join('\n'));
+    }
+  }
   return out;
 }
 
@@ -545,7 +566,7 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[ab]|pet-quips-data|presets-meta)\.ts$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[ab]|pet-quips-data|presets-meta|styles)\.ts$/ }, ({ path: file }) => {
         if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
       });
     },

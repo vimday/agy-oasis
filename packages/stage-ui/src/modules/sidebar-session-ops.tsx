@@ -297,7 +297,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     const s = ctx.getState();
     syncSidebarRows(ctx);
     syncTurnButtons(ctx);
-    syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s));
+    syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s), ctx.anchors.findConversationView());
     syncOfficeClick(ctx);
     officeModal.sync(ctx);
     editModal.sync(ctx);
@@ -322,7 +322,7 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     shouldEnable,
     mount: syncAll,
     update: syncAll,
-    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(ctx.getState())); autoAllow?.scan(); },
+    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(ctx.getState()), ctx.anchors.findConversationView()); autoAllow?.scan(); },
     dispose() {
       stopSidebarObserver();
       rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();

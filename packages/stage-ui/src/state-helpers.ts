@@ -307,11 +307,12 @@ export function syncHostThemeAndLocale(
     // warmth enter compilation. Beam, ring and telemetry changes share the result.
     const minute = theme.params.circadianWarmth ? Math.floor(Date.now() / 60_000) : 0;
     const key = JSON.stringify([theme.preset, theme.params, systemMode, minute]);
-    if (handles.themeHandle && handles.compiled && handles.themeKey === key && handles.customCss === s.customCss) {
+    const alive = !handles.themeHandle?.isAlive || handles.themeHandle.isAlive();
+    if (alive && handles.themeHandle && handles.compiled && handles.themeKey === key && handles.customCss === s.customCss) {
       s.compiledTheme = handles.compiled;
     } else {
       const compiled = compileFromThemeConfig(theme, { systemMode, customCss: s.customCss ?? undefined });
-      if (compiled.hash !== handles.lastThemeHash || !handles.themeHandle) {
+      if (!alive || compiled.hash !== handles.lastThemeHash || !handles.themeHandle) {
         const opts = { themeId: theme.preset, scheme: compiled.tokens.mode, compactLayout: theme.params.compactLayout };
         if (handles.themeHandle) handles.themeHandle.update(compiled.css, opts);
         else handles.themeHandle = applyThemeToDocument(doc, compiled.css, opts);

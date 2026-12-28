@@ -108,10 +108,11 @@ export const STUDIO_CONTROL_STYLES = `
 
 export const STUDIO_FOCUS_STYLES = `
 .oasis-btn:focus-visible, .oasis-icon-btn:focus-visible, .oasis-seg button:focus-visible,
+.oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"]:focus-visible,
 .oasis-preset-card:focus-visible, .oasis-color-choices .oasis-preset-card:focus-visible,
 .oasis-color-choices .oasis-preset-card[aria-pressed="true"]:focus-visible,
 .oasis-item.interactive:focus-visible,
-.oasis-rail-item:focus-visible, .oasis-search-clear:focus-visible, .oasis-ver-pill:focus-visible,
+.oasis-rail-item:focus-visible, .oasis-shell[data-flat="1"] .oasis-rail-item[aria-current]:focus-visible, .oasis-search-clear:focus-visible, .oasis-ver-pill:focus-visible,
 .oasis-switch input:focus-visible + .oasis-switch-track,
 .oasis-switch-btn:focus-visible .oasis-switch-track,
 .oasis-input:focus-visible, .oasis-select:focus-visible, .oasis-textarea:focus-visible,

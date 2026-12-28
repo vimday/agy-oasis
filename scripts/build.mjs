@@ -332,7 +332,6 @@ function createStaticCssMinifyPlugin() {
           changed = true;
         }
         let nextSrc = changed ? out + src.slice(lastIndex) : src;
-        if (usedUnpack) nextSrc = `import { __u as __oasisCssU } from 'oasis:unpack';\n${nextSrc}`;
         if (STATIC_GLSL_TPL_RE.test(nextSrc)) {
           STATIC_GLSL_TPL_RE.lastIndex = 0;
           let gOut = '';
@@ -345,12 +344,21 @@ function createStaticCssMinifyPlugin() {
               .join('\n')
               .replace(/\s*([=,;{}()])\s*/g, '$1')
               .replace(/\n+/g, ' ');
-            gOut += nextSrc.slice(gLast, m.index) + m[1] + JSON.stringify(compacted);
+            let gExpr = JSON.stringify(compacted);
+            if (compacted.length >= 400) {
+              const packed = packLosslessString(compacted, { maxEntries: 220, maxLen: 26, minCount: 2, minGain: 6, splitSep: '' });
+              if (packed.dict && Buffer.byteLength(packed.data, 'utf8') + Buffer.byteLength(packed.dict, 'utf8') + 32 < Buffer.byteLength(compacted, 'utf8')) {
+                gExpr = `/* @__PURE__ */ __oasisCssU(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`;
+                usedUnpack = true;
+              }
+            }
+            gOut += nextSrc.slice(gLast, m.index) + m[1] + gExpr;
             gLast = m.index + m[0].length;
             changed = true;
           }
           nextSrc = gOut + nextSrc.slice(gLast);
         }
+        if (usedUnpack) nextSrc = `import { __u as __oasisCssU } from 'oasis:unpack';\n${nextSrc}`;
         if (!changed) return undefined;
         return { contents: nextSrc, loader: a.path.endsWith('.tsx') ? 'tsx' : 'ts', resolveDir: path.dirname(a.path) };
       });
