@@ -152,8 +152,17 @@ export function buildThemeConfigPatch(
   if (typeof patch.contrast === 'number') params.contrast = patch.contrast;
   if (typeof patch.surfaceChroma === 'number') params.surfaceChroma = patch.surfaceChroma;
   if (typeof patch.warmth === 'number') params.warmth = patch.warmth;
+  if (typeof patch.inkWarmth === 'number') params.inkWarmth = patch.inkWarmth;
   if (typeof patch.radiusScale === 'number') params.radiusScale = patch.radiusScale;
+  if (typeof patch.fontWeightScale === 'number') params.fontWeightScale = patch.fontWeightScale;
   if (typeof patch.mode === 'string') params.mode = patch.mode;
+  if (typeof patch.circadianWarmth === 'boolean') params.circadianWarmth = patch.circadianWarmth;
+  if (typeof patch.compactLayout === 'boolean') params.compactLayout = patch.compactLayout;
+  if (typeof patch.userBubbleTint === 'boolean') params.userBubbleTint = patch.userBubbleTint;
+  if (typeof patch.surfaceStyle === 'string') { params.surfaceStyle = patch.surfaceStyle; params.flatBorderless = patch.surfaceStyle === 'flat'; }
+  if (typeof patch.glassMaterial === 'string') params.glassMaterial = patch.glassMaterial;
+  if (typeof patch.ambientWash === 'string') params.ambientWash = patch.ambientWash;
+  if (typeof patch.syntaxStyle === 'string') params.syntaxStyle = patch.syntaxStyle;
   if (typeof patch.fontFamily === 'string') params.fontFamily = patch.fontFamily;
   if (typeof patch.monoFontFamily === 'string') params.monoFontFamily = patch.monoFontFamily;
   if (typeof patch.italicFontFamily === 'string') params.italicFontFamily = patch.italicFontFamily;
@@ -164,7 +173,7 @@ export function buildThemeConfigPatch(
   if (typeof patch.italicKeywords === 'boolean') params.italicKeywords = patch.italicKeywords;
   if (typeof patch.fontThicken === 'boolean') params.fontThicken = patch.fontThicken;
   if (typeof patch.applyMonoToUi === 'boolean') params.applyMonoToUi = patch.applyMonoToUi;
-  if (typeof patch.flatBorderless === 'boolean') params.flatBorderless = patch.flatBorderless;
+  if (typeof patch.flatBorderless === 'boolean') { params.flatBorderless = patch.flatBorderless; if (typeof patch.surfaceStyle !== 'string') params.surfaceStyle = patch.flatBorderless ? 'flat' : 'layered'; }
   return {
     theme: {
       ...(typeof patch.applyToHost === 'boolean' ? { applyToHost: patch.applyToHost } : {}),

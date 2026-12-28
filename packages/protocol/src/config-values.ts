@@ -28,6 +28,9 @@ export const THEME_PRESET_IDS = [
   'monolith',
   'kanso',
   'ocean',
+  'flexoki',
+  'kanagawa',
+  'rams',
   'mist',
   'alabaster',
   'latte',
@@ -58,6 +61,18 @@ export const THEME_PRESET_IDS = [
   'titanium',
 ] as const;
 export type ThemePresetId = (typeof THEME_PRESET_IDS)[number];
+
+export const SURFACE_STYLES = ['layered', 'hairline', 'framed', 'flat'] as const;
+export type SurfaceStyle = (typeof SURFACE_STYLES)[number];
+
+export const GLASS_MATERIALS = ['opaque', 'subtle', 'liquid'] as const;
+export type GlassMaterial = (typeof GLASS_MATERIALS)[number];
+
+export const AMBIENT_WASHES = ['off', 'subtle', 'luminous'] as const;
+export type AmbientWash = (typeof AMBIENT_WASHES)[number];
+
+export const SYNTAX_STYLES = ['preset', 'calm', 'mono'] as const;
+export type SyntaxStyle = (typeof SYNTAX_STYLES)[number];
 
 export const CURRENCY_CODES = [
   'USD',

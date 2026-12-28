@@ -13,7 +13,7 @@ const appearanceStyles = await loadWorkspaceModule('studio-ui', 'styles-appearan
 
 describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown & Selective Tahoe Liquid Glass', () => {
   it('registers Monolith & Kanso dual-polarity flat flagships with AAA contrast, optical hue shift, soft semantics, pianos, rings, and 13 locales', () => {
-    assert.equal(protocol.THEME_PRESET_IDS.length, 35);
+    assert.equal(protocol.THEME_PRESET_IDS.length, 38);
     for (const id of ['monolith', 'kanso']) {
       const p = themeEngine.getThemePreset(id);
       assert.equal(p.adaptive, true, `${id} adaptive`);
@@ -139,7 +139,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
 
     const dividers = root.all((el) => el.getAttribute('class') === 'oasis-preset-group-label');
     assert.equal(dividers.length, 4);
-    assert.match(dividers[0].textContent, /Dual-Polarity Flagships · 7/);
+    assert.match(dividers[0].textContent, /Dual-Polarity Flagships · 10/);
     assert.match(dividers[1].textContent, /Light Editorial · 9/);
     assert.match(dividers[2].textContent, /Flat & Luxury Dark · 4/);
     assert.match(dividers[3].textContent, /Classic Dark · 15/);

@@ -38,6 +38,7 @@ ${SHADOW_POLARITY_CSS}
 .oasis-step[data-st="failed"] .oasis-step-dot{background:var(--oasis-err-fg);border-color:transparent}
 .oasis-qtrack{position:relative;height:4px;border-radius:999px;background:color-mix(in srgb,var(--oasis-fg) 10%,transparent);box-shadow:inset 0 1px 1px rgba(0,0,0,.12);overflow:visible}
 .oasis-qfill{height:100%;border-radius:999px;background:var(--primary,var(--oasis-accent))}
+.oasis-qfill[data-week="1"]{background:var(--oasis-ring-7d)}
 .oasis-qfill[data-low="1"]{background:var(--oasis-warn-fg)}
 .oasis-qpace{position:absolute;top:-2px;bottom:-2px;width:2px;border-radius:1px;background:var(--oasis-warn-fg)}
 .oasis-subs,.oasis-sub-group{display:flex;flex-direction:column;gap:4px}
@@ -80,13 +81,14 @@ function localizeStatus(status: string, t: StageRuntimeContext['t']): string {
   return status;
 }
 
-function QuotaBar({ label, frac, resetTime, paceFrac, units, paceLabel }: {
+function QuotaBar({ label, frac, resetTime, paceFrac, units, paceLabel, isWeek }: {
   label: string;
   frac: number;
   resetTime?: string | null;
   paceFrac?: number | null;
   units?: QuotaCountdownUnits;
   paceLabel?: string;
+  isWeek?: boolean;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
   const cd = formatQuotaCountdown(resetTime, units);
@@ -97,7 +99,7 @@ function QuotaBar({ label, frac, resetTime, paceFrac, units, paceLabel }: {
         <span>{pct}%{cd ? ` · ${cd}` : ''}</span>
       </div>
       <div class="oasis-qtrack">
-        <div class="oasis-qfill" data-low={pct <= 20 ? '1' : '0'} style={{ width: `${pct}%` }} />
+        <div class="oasis-qfill" data-week={isWeek ? '1' : undefined} data-low={pct <= 20 ? '1' : '0'} style={{ width: `${pct}%` }} />
         {typeof paceFrac === 'number' && Number.isFinite(paceFrac) && (
           <span
             class="oasis-qpace"
@@ -249,6 +251,7 @@ export function OverviewPanelView({
                   paceFrac={quota.primary7d.paceExpectedFraction}
                   units={resolveCountdownUnits(t)}
                   paceLabel={t('oasis.telemetry.paceMarker')}
+                  isWeek
                 />
               )}
             </div>

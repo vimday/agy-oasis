@@ -1,5 +1,53 @@
 # Changelog
 
+## 2.27.0 (2026-12-29)
+
+## English
+
+### APCA-W3 Perceptual Engine v2, 38 Curated Themes (`Flexoki` · `Kanagawa` · `Rams`), Full Shiki/ANSI/Monaco Host Coverage & Studio Workshop 2.0
+- **Perceptual Color Science Engine v2 (`oklch.ts`, `ansi-palette.ts`, `token-generator.ts`):**
+  - Added **APCA-W3 (`apcaContrast`, `solveApcaOklch`, `solveDualContrastOklch`)** alongside WCAG 2.1 across all 48 theme variants (`contrastReport.*Lc`), eliminating mid-tone button contrast traps and guaranteeing readable dark/light polarity balance.
+  - Added **Bidirectional Light Elevation** (`baseL > 0.960` descends cards to quiet recessed `s2` while floating layers rise cleanly to `s4`), completely eliminating `#FFFFFF` surface collapse on bright architectural light themes (`Monolith`, `Ocean`, `Flexoki`, `Alabaster`).
+  - Added **Geodesic Optical Hue Drift** (`244°` shadow anchor / `74°` highlight anchor), 3-layer chromatic ambient-occlusion shadows, independent `--destructive-foreground`, calibrated `inkWarmth` (authentic Fuji parchment `#EEEBDA` on Kanagawa Dark), automatic status-vs-accent hue separation, monochrome-safe `beamOrb` (`Monolith` / `Titanium`), hue-repelled syntax, and contrast-solved **16-color ANSI terminal palettes**.
+- **3 New Adaptive Dual-Polarity Flagships (38 Total Presets, 38/38 Curated Syntax Palettes & 13 Locales):**
+  - **`flexoki` (`Flexoki` / `墨纸柔光`, Adaptive):** Stephan Ango's warm inky analog paper (`#FFFCF0` / `#100F0F`) paired with quiet ceramic teal.
+  - **`kanagawa` (`Kanagawa` / `浮世浪墨`, Adaptive):** Hokusai Sumi ink (`#1F1F28`) with warm Fuji parchment foreground (`#EEEBDA`) paired with Lotus paper (`#F2ECBC`).
+  - **`rams` (`Rams` / `博朗极境`, Adaptive Flat):** Dieter Rams / Braun architectural matte stone (`#F1F1EE` / `#18191C`) with surgical Braun Orange focal indicator.
+  - Recalibrated `vesper` (`#FFC799` peach-gold / `#99FFE4` mint), `alabaster` (true minimal highlight semantics), and promoted `onyx` to `flat: true` with calibrated muted ink.
+- **Full Host Coverage, 4-Way Surface Architecture & CJK Micro-Typography (`host-css-layers.ts`, `css-compiler.ts`, `preset-syntax.ts`, `typography.ts`, `shiki-harmonizer.ts`):**
+  - Added **4-way `surfaceStyle` (`layered` | `hairline` | `framed` | `flat`)**, **3-way `glassMaterial` (`opaque` | `subtle` | `liquid`)**, **3-way `ambientWash` (`off` | `subtle` | `luminous`)**, and **3-way `syntaxStyle` (`preset` | `calm` | `mono`)**.
+  - Expanded host CSS tokens with 16 `--vscode-terminal-ansi*`, 20+ Monaco/Diff/Gutter/Git tokens, `--shiki-token-*`, CodeMirror 6 `.tok-*`, `[role="dialog"]` glass, semantic diff row washes + gutter bars, `accent-color`, and `<kbd>` chips, plus a zero-idle `MutationObserver` **Shiki Semantic Harmonizer** (`shiki-harmonizer.ts`).
+  - Upgraded CJK/Latin editorial typography (`font-synthesis-weight/style: none`, clean non-Regular `monoWeightLocals`, `text-wrap: balance/pretty`, `text-autospace: normal`, `line-break: strict`, and heading tracking preservation).
+- **Cross-Surface Sensory & Native macOS Pet Cohesion (`perimeter-ring.ts`, `webgl-border-beam-shaders.ts`, `sidebar-beam.ts`, `desktop-pet-helpers.ts`, `OasisDesktopPet*.swift`):**
+  - Made Perimeter Ring & WebGL Border Beam monochrome-safe with linear-RGB blending, live speed-tier prism shifts, and 4-stop theme fidelity; unified `sidebar-beam` waiting amber and Overview 7d quota ring tokens.
+  - Fixed native macOS DesktopPet host polarity resolution (`applyToHost` aware), added CSS `oklch()`/`rgb()`/`hex` host color parsing, blended accent into light-mode rim-light, and harmonized floating status pill colors with the active theme.
+- **Studio Appearance Workshop 2.0, Command Palette Live Preview & Lossless LZ77 Bundle Packing (`AtelierTab.tsx`, `AtelierCraftDrawer.tsx`, `ThemePreview.tsx`, `AtelierTypographyCard.tsx`, `command-palette.tsx`, `scene-popover-quick.tsx`, `browser-catalogs.mjs`):**
+  - Added live syntax + diff + glass + APCA `Lc` workbench preview, instant preset search, collapsible **Craft & Atmosphere** drawer (exposing polarity, surface, glass, wash, syntax, warmth, surface tint, corner radius, circadian, bubble tint, compact + `oasis1:` 1-line Share/Import code), UI Sans Font & Code Size controls, true OKLCH hue slider, Quick Controls Polarity/Surface chips, and zero-write arrow-key live theme preview with `Esc` revert in Command Palette.
+  - Replaced legacy dictionary packer with a build-time roundtrip-verified base-90 LZ77 packer, cutting cold build time by ~10× (`~1.0s`) while reclaiming `stage-ui.js` / `studio-ui.js` bundle headroom.
+
+## 简体中文
+
+### APCA-W3 感知色彩引擎 v2、38 套策展主题（`墨纸柔光 Flexoki` · `浮世浪墨 Kanagawa` · `博朗极境 Rams`）、全栈宿主语法/终端覆盖与外观工坊 2.0
+- **感知色彩科学引擎 v2（`oklch.ts`、`ansi-palette.ts`、`token-generator.ts`）：**
+  - 引入 **APCA-W3 感知对比度算法（`apcaContrast`、`solveApcaOklch`、`solveDualContrastOklch`）** 与 WCAG 2.1 双轨求解并写入全部 48 套变体的 `contrastReport.*Lc`，彻底消除中明度按钮反白/反黑失真。
+  - 首创 **浅色双向高程曲线（Bidirectional Light Elevation）**（`baseL > 0.960` 时卡片轻沉至 `s2`、浮层升至 `s4`），根治极亮浅色主题（`极简冷岩`、`深海平境`、`墨纸柔光`、`雪花石膏`）的 `#FFFFFF` 表面塌缩问题。
+  - 升级 **测地线光学色相漂移**（`244°` 阴影 / `74°` 高光锚点）、三层带色度环境遮蔽阴影、独立 `--destructive-foreground`、`inkWarmth` 暖墨微调（浮世浪墨暗色富士宣纸墨 `#EEEBDA`）、状态色与主色自动色相分离、黑白系无彩偏光环（`极简冷岩`/`拉丝钛灰`）、色相排斥语法与 **16 色对比度求解 ANSI 终端色板**。
+- **新增 3 套双极高定旗舰（全系 38 套预设、38/38 专属语法和声、13 国语言全覆盖）：**
+  - **`flexoki`（墨纸柔光 · 双极）：** 致敬温润墨纸手稿美学（`#FFFCF0` 纸白 / `#100F0F` 浓墨 × 青瓷主色）。
+  - **`kanagawa`（浮世浪墨 · 双极）：** 致敬浮世绘松烟墨（`#1F1F28` × 暖宣纸字 `#EEEBDA`）与日间莲纸（`#F2ECBC`）。
+  - **`rams`（博朗极境 · 双极扁平）：** 致敬 Dieter Rams 博朗工业设计哑光冷灰（`#F1F1EE` / `#18191C`）与手术刀式博朗橙焦点。
+  - 同步精校 `vesper`（蜜桃金/薄荷青）、`alabaster`（极简语义高亮）并将 `onyx`（玄墨黑金）默认升级为扁平无边框与柔和次墨色。
+- **全宿主渲染覆盖、四档界面材质与中英出版级微排版（`host-css-layers.ts`、`css-compiler.ts`、`preset-syntax.ts`、`typography.ts`、`shiki-harmonizer.ts`）：**
+  - 开放 **四档界面材质（层次 / 发丝线 / 精框 / 扁平）**、**三档浮层玻璃（实色 / 微透 / 液态）**、**三档顶部微光（关闭 / 柔和 / 明晰）** 与 **三档语法克制度（预设 / 静谧 / 极简）**。
+  - 全量覆盖 16 色 `--vscode-terminal-ansi*`、20+ Monaco / Diff / Gutter / Git 变量、`--shiki-token-*`、CodeMirror 6 `.tok-*`、`[role="dialog"]` 毛玻璃、语义红绿 Diff 行洗与左轨、`accent-color`、`<kbd>` 按键芯片以及零空闲开销的 **Shiki 语义着色协调器（`shiki-harmonizer.ts`）**。
+  - 精修中英混排微排版：`font-synthesis-weight/style: none` 杜绝伪粗斜、修复多字重回落 Regular、启用 `text-wrap: balance/pretty`、`text-autospace: normal`、`line-break: strict` 并保护标题负字距。
+- **感官引擎与 macOS 桌面伴侣全域配色联动（`perimeter-ring.ts`、`webgl-border-beam-shaders.ts`、`sidebar-beam.ts`、`desktop-pet-helpers.ts`、`OasisDesktopPet*.swift`）：**
+  - 光环与 WebGL 流光升级线性 RGB 混合、无彩偏单色主题保护与 4 停点全色板消费；同步统一侧栏流光等待琥珀色与 7 天配额环主题变量。
+  - 修复桌面伴侣 `applyToHost` 极性判定、新增宿主 `oklch()`/`rgb()`/`hex` 颜色解析、为浅色壁纸边缘光融入主题强调色，并让原生状态胶囊底色与文字实时跟随当前主题。
+- **外观工坊 2.0、命令面板方向键实时预览与无损 LZ77 构建打包（`AtelierTab.tsx`、`AtelierCraftDrawer.tsx`、`ThemePreview.tsx`、`AtelierTypographyCard.tsx`、`command-palette.tsx`、`scene-popover-quick.tsx`、`browser-catalogs.mjs`）：**
+  - 预览工作台升级为实时语法 + Diff + 玻璃 + APCA `Lc` 读数；新增主题实时搜索、可折叠「材质与氛围精调」抽屉（全参数可视化 + 一行 `oasis1:` 主题分享/导入码）、界面正文字体栈与代码字号滑块、真实 OKLCH 色相滑轨、快捷面板明暗/材质切换芯片，以及 `⌘K` 命令面板无上限搜索与方向键零写入实时预览（`Esc` 秒撤回）。
+  - 构建期引入数学往返校验的无损 Base-90 LZ77 打包器，冷构建耗时骤降约 10 倍（`~1.0s`）并稳稳守住 `stage-ui.js` / `studio-ui.js` 体积门禁。
+
 ## 2.26.2 (2026-12-28)
 
 ## English

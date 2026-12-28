@@ -1,6 +1,22 @@
-import type { OklchThemeParams, ThemeConfig, ThemePresetId } from '@agy-oasis/protocol';
+import type {
+  AmbientWash,
+  GlassMaterial,
+  OklchThemeParams,
+  SurfaceStyle,
+  SyntaxStyle,
+  ThemeConfig,
+  ThemePresetId,
+} from '@agy-oasis/protocol';
 
-export type { OklchThemeParams, ThemeConfig, ThemePresetId };
+export type {
+  AmbientWash,
+  GlassMaterial,
+  OklchThemeParams,
+  SurfaceStyle,
+  SyntaxStyle,
+  ThemeConfig,
+  ThemePresetId,
+};
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -44,6 +60,8 @@ export interface OklchThemeSeed {
   accentL?: number;
   /** Warmth shift in [-1, 1] (negative = cooler, positive = warmer). */
   warmth: number;
+  /** Optional independent ink warmth in [-0.5, 1] (e.g. warm Fuji paper ink on dark navy). */
+  inkWarmth?: number;
   /** Contrast multiplier in [0.7, 1.4] (1.0 = balanced default). */
   contrast: number;
   /** Border radius multiplier in [0.5, 1.5] (1.0 = default). */
@@ -95,12 +113,34 @@ export interface InkTokens {
 export interface AccentTokens {
   primary: string;
   primaryForeground: string;
+  destructiveForeground: string;
   link: string;
   accent: string;
   accentForeground: string;
   secondary: string;
   muted: string;
   ring: string;
+}
+
+export interface AnsiPaletteTokens {
+  black: string;
+  red: string;
+  green: string;
+  yellow: string;
+  blue: string;
+  magenta: string;
+  cyan: string;
+  white: string;
+  brightBlack: string;
+  brightRed: string;
+  brightGreen: string;
+  brightYellow: string;
+  brightBlue: string;
+  brightMagenta: string;
+  brightCyan: string;
+  brightWhite: string;
+  cursor: string;
+  selectionBg: string;
 }
 
 export interface StatusTokens {
@@ -156,6 +196,10 @@ export interface ContrastReport {
   sidebarOnS0: number;
   primaryOnS1: number;
   primaryForegroundOnPrimary: number;
+  foregroundOnS1Lc: number;
+  mutedOnS1Lc: number;
+  primaryOnS1Lc: number;
+  primaryForegroundOnPrimaryLc: number;
 }
 
 export interface SyntaxTokens {
@@ -178,6 +222,7 @@ export interface GeneratedThemeTokens {
   accent: AccentTokens;
   status: StatusTokens;
   syntax: SyntaxTokens;
+  ansi: AnsiPaletteTokens;
   radii: RadiusTokens;
   typography: TypographyScaleTokens;
   piano: PianoChassisTokens;
@@ -238,6 +283,14 @@ export interface CompileThemeOptions {
   compactLayout?: boolean;
   /** Seamless flat borderless UI mode (removes structural dividers, drop shadows and bevels). */
   flatBorderless?: boolean;
+  /** Surface architecture style: layered | hairline | framed | flat. */
+  surfaceStyle?: SurfaceStyle;
+  /** Overlay glass material: opaque | subtle | liquid. */
+  glassMaterial?: GlassMaterial;
+  /** Top canvas ambient wash: off | subtle | luminous. */
+  ambientWash?: AmbientWash;
+  /** Syntax emphasis style: preset | calm | mono. */
+  syntaxStyle?: SyntaxStyle;
   /** Optional user bubble tint: hex color or numeric blend strength in [0, 1]. */
   userBubbleTint?: string | number;
   /** Optional UI font stack override. */

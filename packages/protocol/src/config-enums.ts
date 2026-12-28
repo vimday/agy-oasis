@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ACOUSTIC_ENGINES,
   AI_PROTOCOLS,
+  AMBIENT_WASHES,
   BORDER_BEAM_PALETTES,
   CURRENCY_CODES,
   DESKTOP_PET_ANCHORS,
@@ -12,6 +13,7 @@ import {
   isCustomDesktopPetCharacter,
   type CustomDesktopPetCharacter,
   ENTITY_MODES,
+  GLASS_MATERIALS,
   HARMONIC_SCALES,
   INSTRUMENT_ARCHETYPES,
   LOCALE_CODES,
@@ -24,6 +26,8 @@ import {
   SCENE_PRESETS,
   SIDEBAR_BEAM_STYLES,
   SPRITE_TIERS,
+  SURFACE_STYLES,
+  SYNTAX_STYLES,
   THEME_PRESET_IDS,
   UPDATE_CHANNELS,
 } from './config-values.js';
@@ -34,6 +38,10 @@ export const ScenePresetSchema = z.enum(SCENE_PRESETS);
 export const LocaleCodeSchema = z.enum(LOCALE_CODES);
 export const LocalePreferenceSchema = z.union([z.literal('auto'), LocaleCodeSchema]);
 export const ThemePresetIdSchema = z.enum(THEME_PRESET_IDS);
+export const SurfaceStyleSchema = z.enum(SURFACE_STYLES);
+export const GlassMaterialSchema = z.enum(GLASS_MATERIALS);
+export const AmbientWashSchema = z.enum(AMBIENT_WASHES);
+export const SyntaxStyleSchema = z.enum(SYNTAX_STYLES);
 export const CurrencyCodeSchema = z.enum(CURRENCY_CODES);
 export const SidebarBeamStyleSchema = z.enum(SIDEBAR_BEAM_STYLES);
 export const BorderBeamPaletteSchema = z.enum(BORDER_BEAM_PALETTES);

@@ -100,7 +100,9 @@ export function resolvePreviewSeed(theme: ThemeParams, isDark: boolean) {
     surfaceHue: theme.surfaceHue ?? seed.surfaceHue,
     surfaceChroma: theme.surfaceChroma ?? seed.surfaceChroma,
     warmth: theme.warmth ?? seed.warmth,
+    inkWarmth: theme.inkWarmth ?? seed.inkWarmth ?? 0,
     radiusScale: theme.radiusScale ?? seed.radiusScale,
+    fontWeightScale: theme.fontWeightScale ?? seed.fontWeightScale,
     circadianWarmth: Boolean(theme.circadianWarmth),
   }, { presetId: theme.preset, systemMode: isDark ? 'dark' : 'light' });
 }

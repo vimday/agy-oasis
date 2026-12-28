@@ -1,4 +1,4 @@
-import type { ThemePresetId } from '@agy-oasis/protocol/browser';
+import type { AmbientWash, GlassMaterial, SurfaceStyle, SyntaxStyle, ThemePresetId } from '@agy-oasis/protocol/browser';
 
 export interface ThemeParams {
   applyToHost?: boolean;
@@ -11,12 +11,20 @@ export interface ThemeParams {
   lightness: number;
   stepDeltaL?: number;
   circadianWarmth?: boolean;
+  compactLayout?: boolean;
   contrast: number;
   surfaceHue?: number;
   surfaceChroma?: number;
   warmth?: number;
+  inkWarmth?: number;
   radiusScale?: number;
+  fontWeightScale?: number;
   flatBorderless?: boolean;
+  surfaceStyle?: SurfaceStyle;
+  glassMaterial?: GlassMaterial;
+  ambientWash?: AmbientWash;
+  syntaxStyle?: SyntaxStyle;
+  userBubbleTint?: boolean;
   fontFamily?: string;
   monoFontFamily?: string;
   italicFontFamily?: string;

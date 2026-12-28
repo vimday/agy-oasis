@@ -1,10 +1,14 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { generateThemeTokens, getThemePreset, PRESET_SEEDS, getPresetMeta, resolvePresetSyntax, type ThemePresetId } from '@agy-oasis/theme-engine';
+import {
+  applySyntaxStyle, generateThemeTokens, getPresetMeta, getThemePreset, PRESET_SEEDS,
+  resolvePresetSyntax, resolveSurfaceStyle, type ThemePresetId,
+} from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import { resolvePreviewSeed } from '../host-theme-detect.js';
 import type { StudioTransport } from '../transport.js';
 import type { StudioSnapshot, ThemeParams } from '../types.js';
+import { AtelierCraftDrawer } from './AtelierCraftDrawer.js';
 import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
 import { AtelierTypographyCard } from './AtelierTypographyCard.js';
 import { ThemePreview, ThemeSwatch } from './ThemePreview.js';
@@ -27,7 +31,9 @@ export function presetPatch(preset: ThemePresetId): Palette {
   const seed = PRESET_SEEDS[preset] ?? meta.seed;
   return {
     preset, mode: meta.adaptive ? 'auto' : seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
-    contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, flatBorderless: Boolean(meta.flat),
+    contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
+    inkWarmth: seed.inkWarmth ?? 0, radiusScale: 1.0, circadianWarmth: false, compactLayout: false, userBubbleTint: true,
+    flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset',
   };
 }
 
@@ -37,6 +43,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const cards = useRef<Partial<Record<ThemePresetId, HTMLButtonElement | null>>>({});
   const [hoveredPreset, setHoveredPreset] = useState<ThemePresetId | null>(null);
+  const [presetQuery, setPresetQuery] = useState('');
   const { editor, setEditor, queue, undo, setUndo, draft, setDraft, filter, setFilter, comparison, setComparison } = useAppearanceSession();
   const compareButton = useRef<HTMLButtonElement>(null);
   const comparing = Boolean(comparison);
@@ -50,9 +57,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   const ranges = useRef<(HTMLInputElement | null)[]>([]);
   const pending = useRef<ThemePatch>({});
   const active = useMemo(() => ({ ...snapshot.theme, ...draft }), [snapshot.theme, draft]);
-  useLayoutEffect(() => {
-    onLiveTheme?.(busy ? active : null);
-  }, [active, busy, onLiveTheme]);
+  useLayoutEffect(() => { onLiveTheme?.(busy ? active : null); }, [active, busy, onLiveTheme]);
   useLayoutEffect(() => () => onLiveTheme?.(null), [onLiveTheme]);
   const theme = useMemo(() => comparison ? { ...active, ...comparison.candidate } : active, [active, comparison]);
   const seed = resolvePreviewSeed(theme, isDark);
@@ -71,27 +76,25 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     ['light', 'oasis.theme.filterLight', lightCount],
     ['dark', 'oasis.theme.filterDark', darkCount],
   ] as const;
-  const selectFilter = (next: typeof filter) => {
-    setHoveredPreset(null);
-    setFilter(next);
-  };
-  const visiblePresets = useMemo(
-    () => (filter === 'all' ? allPresets : allPresets.filter((p) => p.mode === filter || p.adaptive)),
-    [allPresets, filter],
-  );
+  const selectFilter = (next: typeof filter) => { setHoveredPreset(null); setFilter(next); };
+  const visiblePresets = useMemo(() => {
+    const base = filter === 'all' ? allPresets : allPresets.filter((p) => p.mode === filter || p.adaptive);
+    const q = presetQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((p) => `${p.id} ${p.name} ${p.zhName} ${t(`oasis.theme.${p.id}`)}`.toLowerCase().includes(q));
+  }, [allPresets, filter, presetQuery]);
   useLayoutEffect(() => {
     if (!revealPreset) return;
     const { id } = revealPreset;
     const target = cards.current[id];
-    if (!target && filter !== 'all') { setFilter('all'); return; }
+    if (!target && (filter !== 'all' || presetQuery)) { setFilter('all'); setPresetQuery(''); return; }
     if (target) {
       setHoveredPreset(id);
       target.focus?.({ preventScroll: true });
-      // The parent restores the page's scroll position during its layout effect.
       queueMicrotask(() => target.scrollIntoView?.({ block: 'center' }));
     }
     onRevealed?.();
-  }, [revealPreset, filter, onRevealed]);
+  }, [revealPreset, filter, presetQuery, onRevealed]);
   const dark = seed.mode === 'dark';
   const sliders = [
     ['hue', 'oasis.atelier.hue', 0, 360, 1, 0, '°'],
@@ -101,7 +104,11 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   ] as const;
   const values = { ...theme, lightness: seed.baseL };
   const defaults = presetPatch(theme.preset);
-  const modified = sliders.some(([field]) => theme[field] !== defaults[field]) || Boolean(theme.flatBorderless) !== Boolean(defaults.flatBorderless);
+  const modified = sliders.some(([field]) => theme[field] !== defaults[field]) ||
+    Boolean(theme.flatBorderless) !== Boolean(defaults.flatBorderless) ||
+    resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset) !== defaults.surfaceStyle ||
+    (theme.glassMaterial ?? 'liquid') !== 'liquid' || (theme.ambientWash ?? 'subtle') !== 'subtle' ||
+    (theme.syntaxStyle ?? 'preset') !== 'preset';
   const publish = (patch: Partial<ThemeParams>) => {
     if (queue.disposed) return;
     const next = { ...queue.latest, ...patch };
@@ -109,7 +116,6 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     onLocalPatch({ theme: next });
   };
 
-  // Undo follows successful writes, including unsent slider values superseded by a preset.
   const flush = (action?: 'tune' | 'choose' | 'undo', tuning?: ThemePatch) => {
     const patch = pending.current;
     if (!Object.keys(patch).length) return;
@@ -129,23 +135,17 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     }).catch((err) => {
       if (!queue.disposed) onStatus(err instanceof Error ? err.message : t('oasis.atelier.themeUpdateFailed'));
     }).finally(() => {
-      // Drop the completed edit, including on rejection, then replay later intent in order.
       queue.drafts.delete(patch);
       setDraft(Object.assign({}, ...queue.drafts));
     });
   };
   const flushRef = useRef(flush);
   flushRef.current = flush;
-  // Preact compat maps JSX onChange to input. Commit only on a native change,
-  // blur or navigation. Holding a slider still is not a save.
   useLayoutEffect(() => {
     const controls = ranges.current.slice();
     const commit = () => flushRef.current('tune');
     controls.forEach((el) => el?.addEventListener('change', commit));
-    return () => {
-      controls.forEach((el) => el?.removeEventListener('change', commit));
-      commit();
-    };
+    return () => { controls.forEach((el) => el?.removeEventListener('change', commit)); commit(); };
   }, []);
   const change = (patch: ThemePatch, action?: 'tune' | 'choose' | 'undo') => {
     const tuning = pending.current;
@@ -173,13 +173,16 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     compareButton.current?.focus?.({ preventScroll: true });
     compareButton.current?.scrollIntoView?.({ block: 'nearest' });
   });
-  const cancelComparison = () => {
-    setHoveredPreset(null);
-    setComparison(null);
-  };
+  const cancelComparison = () => { setHoveredPreset(null); setComparison(null); };
   const previewFlat = previewId === theme.preset ? Boolean(theme.flatBorderless) : previewId === comparison?.baseline.preset ? Boolean(comparison.baseline.flatBorderless) : Boolean(getThemePreset(previewId).flat);
-  const preview = { tokens: previewTokens, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat };
-  const previewSyntax = useMemo(() => resolvePresetSyntax(previewId, previewTokens.mode === 'dark', previewTokens.syntax), [previewId, previewTokens]);
+  const previewSyntax = useMemo(() => {
+    const raw = resolvePresetSyntax(previewId, previewTokens.mode === 'dark', previewTokens.syntax);
+    return applySyntaxStyle(raw, theme.syntaxStyle, previewTokens.surfaces.s1, previewTokens.inks.foreground, previewTokens.inks.mutedForeground, previewTokens.accent.primary, previewTokens.mode === 'dark');
+  }, [previewId, previewTokens, theme.syntaxStyle]);
+  const preview = {
+    tokens: previewTokens, syntax: previewSyntax, description: getThemePreset(previewId).description,
+    glassMaterial: theme.glassMaterial, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat,
+  };
   const schoolKeys = { flagship: 'oasis.theme.groupFlagship', light: 'oasis.theme.groupLight', flatDark: 'oasis.theme.groupFlatDark', classicDark: 'oasis.theme.groupClassicDark' } as const;
 
   return (
@@ -193,19 +196,13 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
         <div class="oasis-card-head">
           <div class="oasis-row">
             <h3 aria-busy={busy}>{t('oasis.theme')} · {t(`oasis.theme.${active.preset}`)}</h3>
-            {undo && !comparison && <button class="oasis-btn sm" type="button" onClick={() => {
-              selectFilter('all');
-              change(undo, 'undo');
-            }}>
+            {undo && !comparison && <button class="oasis-btn sm" type="button" onClick={() => { selectFilter('all'); change(undo, 'undo'); }}>
               {t('oasis.studio.undo')} · {t(`oasis.theme.${undo.preset}`)}
             </button>}
           </div>
           <label class="oasis-switch" title={t('oasis.theme.applyToHostHint')}>
             <input type="checkbox" disabled={comparing} checked={Boolean(active.applyToHost)} aria-label={t('oasis.theme.applyToHost')}
-              onChange={(e) => {
-                const enabled = e.currentTarget.checked;
-                change({ applyToHost: enabled, enabled });
-              }} />
+              onChange={(e) => { const enabled = e.currentTarget.checked; change({ applyToHost: enabled, enabled }); }} />
             <span class="oasis-switch-track" aria-hidden="true" />
             <span>{t(active.applyToHost && snapshot.theme.applyToHost ? 'oasis.theme.hostActive' : 'oasis.theme.applyToHost')}</span>
           </label>
@@ -224,9 +221,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                   command={comparison.baseline.preset} name={t(`oasis.theme.${comparison.baseline.preset}`)} />
                 <ThemePreview compact {...preview} title={t('oasis.recap.preview')} />
                 <div class="oasis-compare-actions">
-                  <button type="button" ref={compareButton} class="oasis-btn sm ghost" disabled={busy} onClick={cancelComparison}>
-                    {t('oasis.action.cancel')}
-                  </button>
+                  <button type="button" ref={compareButton} class="oasis-btn sm ghost" disabled={busy} onClick={cancelComparison}>{t('oasis.action.cancel')}</button>
                   <button type="button" class="oasis-btn sm primary" disabled={!canApply}
                     onClick={() => { if (canApply) change(comparison.candidate, 'choose'); }}>
                     {t('oasis.action.apply')} <span class="oasis-truncate">{t(`oasis.theme.${theme.preset}`)}</span>
@@ -236,11 +231,9 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
             ) : (
               <ThemePreview {...preview} title={t('oasis.theme.previewTitle')} controls={
                 <button type="button" ref={compareButton} class="oasis-compare-start" disabled={busy}
-                  title={t('oasis.theme.compareHint')} aria-description={t('oasis.theme.compareHint')}
-                  onClick={beginComparison}>
+                  title={t('oasis.theme.compareHint')} aria-description={t('oasis.theme.compareHint')} onClick={beginComparison}>
                   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
-                    <rect x="1.5" y="3" width="13" height="10" rx="2" />
-                    <path d="M8 1v14" stroke-linecap="round" />
+                    <rect x="1.5" y="3" width="13" height="10" rx="2" /><path d="M8 1v14" stroke-linecap="round" />
                     <path d="M3 4.5H6.5V11.5H3Z" fill="currentColor" stroke="none" opacity=".3" />
                   </svg>
                   {t('oasis.theme.compare')}
@@ -248,33 +241,37 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
               } />
             )}
             <div class="oasis-theme-browser">
-              <div class="oasis-seg" role="tablist" aria-label={t('oasis.theme')}>
-                {filters.map(([key, labelKey, count], index) => (
-                  <button key={key} type="button" role="tab" id={groupId + key} aria-controls={groupId}
-                    ref={(el) => { tabs.current[index] = el; }}
-                    aria-selected={filter === key} data-active={String(filter === key)} tabIndex={filter === key ? 0 : -1}
-                    onClick={() => selectFilter(key)}
-                    onKeyDown={(e) => {
-                      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.keyCode === 229) return;
-                      const n = filters.length;
-                      const moves: Record<string, number> = { ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n, Home: 0, End: n - 1 };
-                      if (!Object.hasOwn(moves, e.key)) return;
-                      e.preventDefault();
-                      const next = moves[e.key];
-                      selectFilter(filters[next][0]);
-                      tabs.current[next]?.focus?.();
-                    }}>
-                    <span>{t(labelKey)}</span>
-                    <span class="oasis-seg-count">{count}</span>
-                  </button>
-                ))}
+              <div class="oasis-theme-browser-bar">
+                <div class="oasis-seg" role="tablist" aria-label={t('oasis.theme')}>
+                  {filters.map(([key, labelKey, count], index) => (
+                    <button key={key} type="button" role="tab" id={groupId + key} aria-controls={groupId}
+                      ref={(el) => { tabs.current[index] = el; }}
+                      aria-selected={filter === key} data-active={String(filter === key)} tabIndex={filter === key ? 0 : -1}
+                      onClick={() => selectFilter(key)}
+                      onKeyDown={(e) => {
+                        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+                        const n = filters.length;
+                        const moves: Record<string, number> = { ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n, Home: 0, End: n - 1 };
+                        if (!Object.hasOwn(moves, e.key)) return;
+                        e.preventDefault();
+                        const next = moves[e.key];
+                        selectFilter(filters[next][0]);
+                        tabs.current[next]?.focus?.();
+                      }}>
+                      <span>{t(labelKey)}</span><span class="oasis-seg-count">{count}</span>
+                    </button>
+                  ))}
+                </div>
+                <input type="search" class="oasis-input oasis-preset-search" value={presetQuery}
+                  placeholder={t('oasis.theme.searchPresets')} aria-label={t('oasis.theme.searchPresets')}
+                  onInput={(e) => setPresetQuery(e.currentTarget.value)} />
               </div>
               <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
                 {visiblePresets.map(({ id, mode, adaptive, flat, school, preview, previewDark }, idx) => {
                   const name = t(`oasis.theme.${id}`);
                   const selected = theme.preset === id;
                   const grp = school ?? (mode === 'light' ? 'light' : 'classicDark');
-                  const showDivider = filter === 'all' && (idx === 0 || (visiblePresets[idx - 1]?.school ?? 'classicDark') !== grp);
+                  const showDivider = filter === 'all' && !presetQuery.trim() && (idx === 0 || (visiblePresets[idx - 1]?.school ?? 'classicDark') !== grp);
                   return <>
                     {showDivider && (
                       <div key={'grp-' + grp} class="oasis-preset-group-label" aria-hidden="true">
@@ -285,10 +282,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                       title={name + ' · ' + t(adaptive ? 'oasis.power.auto' : mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}
                       data-active={String(selected)} data-mode={mode} data-adaptive={adaptive ? '1' : undefined} data-preset={id}
                       ref={(el) => { cards.current[id] = el; }}
-                      onMouseEnter={() => setHoveredPreset(id)}
-                      onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
-                      onFocus={() => setHoveredPreset(id)}
-                      onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                      onMouseEnter={() => setHoveredPreset(id)} onMouseLeave={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
+                      onFocus={() => setHoveredPreset(id)} onBlur={() => setHoveredPreset((cur) => (cur === id ? null : cur))}
                       onClick={() => {
                         setHoveredPreset(null);
                         if (!selected) updateColors(id === comparison?.baseline.preset ? comparison.baseline : presetPatch(id), 'choose');
@@ -309,11 +304,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 <button class="oasis-btn sm ghost" disabled={!modified || applying} type="button" onClick={() => updateColors(presetPatch(theme.preset), 'choose')}>{t('oasis.theme.resetPreset')}</button>
               </div>
             </div>
-            <div class="oasis-grid-2x2 oasis-theme-sliders" style={{
-              '--oasis-slider-accent': tokens.accent.primary,
-              '--oasis-slider-s0': tokens.surfaces.s0,
-              '--oasis-slider-s4': tokens.surfaces.s4,
-            }}>
+            <div class="oasis-grid-2x2 oasis-theme-sliders" style={{ '--oasis-slider-accent': tokens.accent.primary, '--oasis-slider-s0': tokens.surfaces.s0, '--oasis-slider-s4': tokens.surfaces.s4 }}>
               {sliders.map(([field, label, min, max, step, digits, suffix], index) => (
                 <label class="oasis-slider" key={field}>
                   <span>{t(label)}</span>
@@ -326,6 +317,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 </label>
               ))}
             </div>
+            <AtelierCraftDrawer theme={theme} applying={applying} onUpdate={updateColors} onStatus={onStatus} t={t} />
           </div>
         </div>
       </section>

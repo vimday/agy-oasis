@@ -89,6 +89,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-slider input[type="range"].oasis-hue-range {
   height: 7px;
   background: linear-gradient(90deg, #e05252 0%, #d49635 17%, #4db86b 33%, #2fa6a6 50%, #4b7be5 67%, #9c5ce6 83%, #e05252 100%);
+  background: linear-gradient(in oklch longer hue to right, oklch(0.66 0.16 0), oklch(0.66 0.16 360));
   border: 1px solid rgba(128, 128, 128, 0.24);
 }
 .oasis-slider input[type="range"].oasis-chroma-range {
@@ -237,8 +238,8 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   padding: 6px; max-height: min(350px, 60vh); overflow: auto;
   background: color-mix(in srgb, var(--oasis-s2) 96%, var(--oasis-s0));
   backdrop-filter: blur(22px) saturate(165%); -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid var(--oasis-b2); border-radius: 14px;
-  box-shadow: var(--oasis-hi-edge), 0 6px 20px rgba(0,0,0,.12), 0 18px 42px -12px rgba(0,0,0,.28);
+  border: 1px solid var(--oasis-b2); border-radius: var(--oasis-r-xl);
+  box-shadow: var(--oasis-hi-edge), var(--oasis-shadow-float, 0 6px 20px rgba(0,0,0,.10), 0 18px 42px -12px rgba(0,0,0,.20));
 }
 .oasis-matches > div { padding: 8px; display: flex; align-items: center; gap: 8px; border-radius: var(--oasis-r-sm); }
 .oasis-match-label { display: flex; flex-direction: column; gap: 2px; }
@@ -271,7 +272,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
 .oasis-rail-item {
   position: relative; display: flex; align-items: center; gap: 9px; padding: 7.5px 10px;
   font: 500 13px/1.35 var(--oasis-font); text-align: left;
-  border: none; border-radius: 8px; background: transparent; color: var(--oasis-fg2);
+  border: none; border-radius: var(--oasis-r-sm); background: transparent; color: var(--oasis-fg2);
   cursor: pointer; transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
 }
 .oasis-rail-item svg { color: var(--oasis-fg3); transition: color 140ms var(--oasis-ease); }
@@ -300,7 +301,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   position: absolute; z-index: 3; bottom: 14px; right: 14px; max-width: min(440px, calc(100% - 28px));
   max-height: 40%; overflow: auto; padding-left: 14px; background: var(--oasis-glass, var(--oasis-s3));
   backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
-  box-shadow: var(--oasis-hi-edge), 0 8px 28px rgba(0,0,0,.18); font-size: 12px; border-radius: var(--oasis-r-lg);
+  box-shadow: var(--oasis-hi-edge), var(--oasis-shadow-float, 0 8px 28px rgba(0,0,0,.16)); font-size: 12px; border-radius: var(--oasis-r-lg);
 }
 @container content (min-width: 610px) {
   .oasis-card { padding: 20px 22px; gap: 15px; }

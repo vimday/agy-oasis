@@ -42,6 +42,8 @@ struct DesktopPetState: Equatable {
     var locale = "en"
     var isDark: Bool? = nil
     var accentHex: String? = nil
+    var surfaceHex: String? = nil
+    var fgHex: String? = nil
     var bondLevel = 1
     var humorPct: Int? = nil
     var conversationId: String? = nil
@@ -160,6 +162,16 @@ struct DesktopPetState: Equatable {
             s.accentHex = nil
         } else if let hex = obj["accentHex"] as? String, !hex.isEmpty {
             s.accentHex = String(hex.prefix(16))
+        }
+        if obj["surfaceHex"] is NSNull {
+            s.surfaceHex = nil
+        } else if let hex = obj["surfaceHex"] as? String, !hex.isEmpty {
+            s.surfaceHex = String(hex.prefix(16))
+        }
+        if obj["fgHex"] is NSNull {
+            s.fgHex = nil
+        } else if let hex = obj["fgHex"] as? String, !hex.isEmpty {
+            s.fgHex = String(hex.prefix(16))
         }
         if let bl = parseFiniteDouble(obj["bondLevel"]) {
             s.bondLevel = Int(max(1.0, min(5.0, bl)).rounded())

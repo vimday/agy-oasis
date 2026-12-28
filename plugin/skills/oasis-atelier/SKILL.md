@@ -51,13 +51,13 @@ Oasis includes Maltese (`pup`), Golden (`golden`), Blue Whale (`whale`), Rocky (
 
 Oasis follows the host language and color scheme initially. Host recoloring and translation are opt-in. Open **Appearance** and choose **Compare** to preview a palette. **Cancel** discards it. **Apply** saves it.
 
-Use `agy-oasis theme <preset>` to choose one of 35 OKLCH palettes (organized into 4 aesthetic schools) without changing the host switch.
+Use `agy-oasis theme <preset>` to choose one of 38 APCA-W3 + OKLCH palettes (organized into 4 aesthetic schools) without changing the host switch.
 
-- Dual-Polarity Flagships (7) are `atelier`, `folio`, `inkslate`, `nocturne`, `monolith` (Linear/Geist cold monochrome `#0D0E0F`/`#F9FAFB`), `kanso` (Kinfolk dry-garden `#F7F4EF`/`#171412` + Kyoto moss-jade) and `ocean` (monolithic flat `#0F111A`/`#FAFAFA` + Material teal).
+- Dual-Polarity Flagships (10) are `atelier`, `folio`, `inkslate`, `nocturne`, `monolith` (Linear/Geist cold monochrome `#0D0E0F`/`#F9FAFB`), `kanso` (Kinfolk dry-garden `#F7F4EF`/`#171412` + Kyoto moss-jade), `ocean` (monolithic flat `#0F111A`/`#FAFAFA` + Material teal), `flexoki` (warm inky analog paper `#FFFCF0`/`#100F0F`), `kanagawa` (Sumi ink `#1F1F28` with warm Fuji parchment ink / Lotus paper) and `rams` (Braun matte stone `#F1F1EE`/`#18191C` + Braun Orange).
 - Light Editorial presets (9) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi` and `travertine`.
 - Flat & Luxury Dark presets (4) are `onyx`, `palenight`, `oceanic` and `darker`.
 - Classic Dark presets (15) are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon`, `verdigris`, `bordeaux` and `titanium`.
-- Toggle **Flat Borderless** in **Appearance** for any preset to unify sidebar, titlebar, tab bar, canvas, overview panel, terminal, and Studio onto one monolithic `S1` plane while keeping Selective Tahoe Liquid Glass on floating overlays, editorial Markdown typography, charts, and controls crisp.
+- Open **Craft & Atmosphere** in **Appearance** to adjust 4-way **Surface** (`Layered` / `Hairline` / `Framed` / `Flat`), 3-way **Overlay Glass** (`Opaque` / `Subtle` / `Liquid`), 3-way **Ambient Wash** (`Off` / `Subtle` / `Luminous`), 3-way **Syntax Style** (`Preset` / `Calm` / `Mono`), **Polarity**, **Warmth**, **Surface Tint**, **Corner Radius**, and one-line `oasis1:` Share/Import codes, or live-preview themes with arrow keys in Command Palette (`Esc` reverts without writing).
 
 The switch in **Appearance** controls host colors. The equivalent CLI commands are `agy-oasis theme host-on` and `agy-oasis theme host-off`.
 

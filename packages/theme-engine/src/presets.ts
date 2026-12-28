@@ -109,6 +109,7 @@ export function resolveSeedFromPreset(
     accentChroma: overrides.accentChroma ?? base.accentChroma,
     ...(overrides.accentL !== undefined || base.accentL !== undefined ? { accentL: overrides.accentL ?? base.accentL } : {}),
     warmth: overrides.warmth ?? base.warmth,
+    ...(overrides.inkWarmth !== undefined || base.inkWarmth !== undefined ? { inkWarmth: overrides.inkWarmth ?? base.inkWarmth } : {}),
     contrast: overrides.contrast ?? base.contrast,
     radiusScale: overrides.radiusScale ?? base.radiusScale,
     fontWeightScale: overrides.fontWeightScale ?? base.fontWeightScale
@@ -233,6 +234,9 @@ export function seedFromOklchParams(
       accentChroma: Number(clamp(dstSeed.accentChroma + dAccentC, 0.04, 0.24).toFixed(4)),
       ...(dstSeed.accentL !== undefined ? { accentL: dstSeed.accentL } : {}),
       warmth: Number(clamp(dstSeed.warmth + dWarmth, -1, 1).toFixed(3)),
+      ...(dstSeed.inkWarmth !== undefined || (params.inkWarmth ?? 0) !== 0
+        ? { inkWarmth: Number(clamp((dstSeed.inkWarmth ?? 0) + ((params.inkWarmth ?? 0) - (srcSeed.inkWarmth ?? 0)), -0.5, 1).toFixed(3)) }
+        : {}),
       contrast: Number(clamp(dstSeed.contrast + dContrast, 0.7, 1.4).toFixed(3)),
       radiusScale: params.radiusScale,
       fontWeightScale: params.fontWeightScale,
@@ -259,6 +263,9 @@ export function seedFromOklchParams(
       accentChroma: params.accentChroma,
       ...(presetSeed?.accentL !== undefined ? { accentL: presetSeed.accentL } : {}),
       warmth: params.warmth,
+      ...(presetSeed?.inkWarmth !== undefined || (params.inkWarmth ?? 0) !== 0
+        ? { inkWarmth: (params.inkWarmth ?? 0) !== 0 ? params.inkWarmth : presetSeed?.inkWarmth }
+        : {}),
       contrast: params.contrast,
       radiusScale: params.radiusScale,
       fontWeightScale: params.fontWeightScale,

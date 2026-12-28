@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createStudioI18n, resolveEffectiveLocale, type OasisMessageKey } from '@agy-oasis/i18n/studio';
-import { oklchToRgb, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { oklchToRgb, parseHexColor, type ThemePresetId } from '@agy-oasis/theme-engine';
 import { createDefaultSnapshot } from './default-snapshot.js';
 import { defaultRequests, defaultSessions, requiresAttention, type RequestView, type SessionView } from './components/view-state.js';
 import { AppearanceSession } from './components/AppearanceSession.js';
@@ -187,9 +187,13 @@ export function OasisEmbeddedApp({
     }
   };
   const accentRgb = useMemo((): readonly [number, number, number] => {
+    const solved = resolvedTheme.vars['--oasis-accent'];
+    if (solved && solved.startsWith('#')) {
+      try { const p = parseHexColor(solved); return [p.r, p.g, p.b]; } catch {}
+    }
     const rgb = oklchToRgb({ l: effectiveDark ? 0.72 : 0.52, c: activeTheme.chroma, h: activeTheme.hue });
     return [rgb.r, rgb.g, rgb.b];
-  }, [effectiveDark, activeTheme.chroma, activeTheme.hue]);
+  }, [resolvedTheme.vars, effectiveDark, activeTheme.chroma, activeTheme.hue]);
 
   const revealPreset = (id: ThemePresetId) => {
     setPreset({ id });
@@ -233,6 +237,7 @@ export function OasisEmbeddedApp({
         }} data-layout={layoutMode} data-mode={stageWrites.snapshot.scene}
           data-native={String(!resolvedTheme.applyToHost)}
           data-flat={resolvedTheme.flat ? '1' : undefined}
+          data-surface={resolvedTheme.surfaceStyle}
           data-oasis-theme={resolvedTheme.applyToHost ? resolvedTheme.preset : undefined}
           data-oasis-scheme={effectiveDark ? 'dark' : 'light'}
           style={Object.keys(resolvedTheme.vars).length ? resolvedTheme.vars : undefined} lang={effectiveLang}>
@@ -248,7 +253,7 @@ export function OasisEmbeddedApp({
               <span class="oasis-led" /><span>{status}</span>
             </span>
             {snapshot.sensory?.screenMirrored && <span class="oasis-pill warn">{t('oasis.pill.autoZen')}</span>}
-            <PageSearch t={t} input={search} jump={jump} paused={paused}
+            <PageSearch t={t} input={search} jump={jump} paused={paused} isDark={effectiveDark}
               hasCalendar={!paused && snapshot.focusEnabled !== false && snapshot.heatmap.length > 0} revealPreset={revealPreset} page={page} navigate={navigate} sessions={paused ? [] : snapshot.sessions} reveal={reveal} />
             {!full && <button class="oasis-icon-btn" type="button" title={t('oasis.nav.commandCenter')}
               aria-label={t('oasis.nav.commandCenter')} onClick={() => void handleOpenFullOasis()}><IconExpand /></button>}

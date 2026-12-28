@@ -119,7 +119,6 @@ function monoWeightLocals(fam: string, weight: 400 | 500 | 600 | 700): string[] 
   const list: string[] = weight === 400 ? [fam, `${fam} Regular`] : [`${fam} ${tag}`];
   if (isFiraNfm) list.push(`Fira Code ${tag} Nerd Font Complete Mono`, `FiraCodeNerdFontCompleteM-${tag}`, `FiraCodeNFM-${nfShort}`);
   list.push(`${mapleDash}-${tag}`, `${compact}-${tag}`);
-  if (weight !== 400) list.push(fam);
   return list;
 }
 
@@ -276,11 +275,11 @@ const CODE_SURFACES =
 const CODE_DESCENDANTS =
   `:where(pre,code,.code-block,[class*="code-block"],[class*="font-mono"],[data-language],.shiki,.hljs,.prism-code,.cm-content,.cm-line,.monaco-editor .view-lines,.monaco-editor .view-line) :where(${NO_SVG})`;
 const UI_LIGATURE_SURFACES =
-  `:where(:is(body,button,input,textarea,select,p,li,a,span,div,h1,h2,h3,h4,h5,h6,td,th,label,blockquote,[contenteditable="true"],[data-testid="conversation-view"],[data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="step-plan"])${NO_SVG})`;
+  `:where(:is(body,button,input,textarea,select,p,li,a,span,div,td,th,label,blockquote,[contenteditable="true"],[data-testid="conversation-view"],[data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="step-plan"])${NO_SVG})`;
 const COMMENT_ITALIC_SEL =
-  ':is(.hljs-comment,.hljs-doctag,.cm-comment,.tok-comment,.mtki,.monaco-editor .mtki,.token.comment,.token.prolog,.token.doctype,.shiki span[style*="italic"],[data-language] [class*="comment"],pre [class*="comment"],code [class*="comment"],pre :is(em,i,.italic,[style*="italic"]),code :is(em,i,.italic,[style*="italic"]))';
+  ':is(.hljs-comment,.hljs-doctag,.cm-comment,.tok-comment,[data-oasis-syn="comment"],.mtki,.monaco-editor .mtki,.token.comment,.token.prolog,.token.doctype,.shiki span[style*="italic"],[data-language] [class*="comment"],pre [class*="comment"],code [class*="comment"],pre :is(em,i,.italic,[style*="italic"]),code :is(em,i,.italic,[style*="italic"]))';
 const KEYWORD_ITALIC_SEL =
-  ':is(.hljs-keyword,.hljs-selector-tag,.hljs-attr,.cm-keyword,.tok-keyword,.token.keyword,.token.attr-name,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
+  ':is(.hljs-keyword,.hljs-selector-tag,.hljs-attr,.cm-keyword,.tok-keyword,[data-oasis-syn="keyword"],.token.keyword,.token.attr-name,[data-language] [class*="keyword"],pre [class*="keyword"],code [class*="keyword"])';
 // Only the verified label, never a disclosure's contents or its neighbors.
 const THOUGHT_CURSIVE_SEL = `[data-testid="conversation-view"] [data-oasis-cursive="1"]${NO_SVG}`;
 
@@ -306,8 +305,8 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
   const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;' : '';
-  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;text-rendering:optimizeLegibility;${thickenDecl}`;
-  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important`;
+  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${thickenDecl}`;
+  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-style:none`;
   const rules: string[] = [
     ...(fontFaceCss ? [fontFaceCss] : []),
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,

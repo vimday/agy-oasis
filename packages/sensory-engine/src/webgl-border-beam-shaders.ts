@@ -140,7 +140,11 @@ vec4 samplePalette(float t) {
   float x = clamp(t, 0.0, 1.0) * float(u_count - 1);
   int i = int(floor(x));
   if (i > u_count - 2) i = u_count - 2;
-  return mix(getColor(i), getColor(i + 1), x - float(i));
+  vec4 a = getColor(i);
+  vec4 b = getColor(i + 1);
+  float f = x - float(i);
+  vec3 lin = mix(pow(max(a.rgb, vec3(0.0)), vec3(2.2)), pow(max(b.rgb, vec3(0.0)), vec3(2.2)), f);
+  return vec4(pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2)), mix(a.a, b.a, f));
 }
 vec2 boundaryPoint(float s, vec2 hs, float r) {
   vec2 ih = max(hs - r, vec2(0.0));
@@ -235,7 +239,9 @@ export function resolveBeamColors(
   }
   if (paletteKey === 'accent' || paletteKey === 'quota') {
     const [r, g, b] = accentRgb;
-    const hi: [number, number, number] = [Math.min(1, r * 1.18 + 0.12), Math.min(1, g * 1.18 + 0.12), Math.min(1, b * 1.18 + 0.12)];
+    const hi: [number, number, number] = isDark
+      ? [Math.min(1, r * 1.18 + 0.12), Math.min(1, g * 1.18 + 0.12), Math.min(1, b * 1.18 + 0.12)]
+      : [Math.max(0, r * 0.84), Math.max(0, g * 0.84), Math.max(0, b * 0.84)];
     return [[r, g, b, 0.32], [r, g, b, 1], [hi[0], hi[1], hi[2], 1], [r, g, b, 0.32]];
   }
   if (paletteKey === 'monochrome' && !isDark) return BEAM_MONOCHROME_LIGHT;

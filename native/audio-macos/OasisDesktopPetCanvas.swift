@@ -953,11 +953,12 @@ final class PetCanvasView: NSView {
         }()
         let rimRGB: SIMD3<Float> = {
             if let jr = joiMoodRim { return jr.rgb }
-            if !isDark { return SIMD3<Float>(1.00, 0.96, 0.89) }
             if let hex = snap.state.accentHex, let c = cgColor(hex: hex), let comps = c.components, comps.count >= 3 {
                 let r = Float(comps[0]), g = Float(comps[1]), b = Float(comps[2])
+                if !isDark { return SIMD3<Float>(r * 0.30 + 0.70, g * 0.30 + 0.672, b * 0.30 + 0.623) }
                 return SIMD3<Float>(r * 0.70 + 0.30, g * 0.70 + 0.30, b * 0.70 + 0.30)
             }
+            if !isDark { return SIMD3<Float>(1.00, 0.96, 0.89) }
             return tintRGB * 0.70 + SIMD3<Float>(0.30, 0.30, 0.30)
         }()
         let rimIntensity: Float = {

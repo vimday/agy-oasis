@@ -94,12 +94,13 @@ export function paletteResults(
   }
   const rest = [...byId.values()];
   let sessions = 0;
-  const hits = q ? rest
+  const scored = q ? rest
     .map((item) => ({ item, score: scorePaletteQuery(q, item) }))
     .filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 18)
-    .map((r) => r.item)
+    .sort((a, b) => b.score - a.score) : [];
+  const cap = scored.some((r) => r.item.id.startsWith('theme:')) ? 42 : 18;
+  const hits = q
+    ? scored.slice(0, cap).map((r) => r.item)
     : rest.filter((item) => !item.id.startsWith('conv:') || ++sessions <= 4);
   hits.forEach(add);
   return [...groups.values()].flat();

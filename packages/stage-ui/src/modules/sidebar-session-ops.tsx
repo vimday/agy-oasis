@@ -14,6 +14,7 @@ import {
   buildActionIconSvg, createSidebarRowTracker, extractSidebarConversationId, formatShortDate,
   resolveQuotaTone, resolveSidebarRowState,
 } from './sidebar-row-state.js';
+import { clearShikiHarmonizer, syncShikiHarmonizer } from './shiki-harmonizer.js';
 import { clearThoughtCursiveMarkers, syncThoughtCursiveMarkers, wantsThoughtCursive } from './thought-cursive.js';
 
 const DATE_PREFIX_ATTR = 'data-oasis-date-prefix';
@@ -51,7 +52,8 @@ export function createSidebarSessionOpsModule(): StageHostModule {
   const shouldEnable = (s: StageState) =>
     s.config.theme.sidebarBeamStyle !== 'off' || s.config.telemetry.sidebarShowCreationDate ||
     s.config.composer.autoAllowGuard || s.config.composer.sessionForkButtons ||
-    s.config.composer.officePreviewModal || Boolean(s.officePreview) || wantsThoughtCursive(s);
+    s.config.composer.officePreviewModal || Boolean(s.officePreview) || wantsThoughtCursive(s) ||
+    Boolean(s.config.theme.enabled && s.config.theme.applyToHost);
 
   const pruneDetached = () => {
     for (const el of decoratedPrefixEls) if (!el.isConnected) decoratedPrefixEls.delete(el);
@@ -297,7 +299,9 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     const s = ctx.getState();
     syncSidebarRows(ctx);
     syncTurnButtons(ctx);
-    syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s), ctx.anchors.findConversationView());
+    const convView = ctx.anchors.findConversationView();
+    syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s), convView);
+    syncShikiHarmonizer(ctx.doc, Boolean(s.config.theme.enabled && s.config.theme.applyToHost), convView);
     syncOfficeClick(ctx);
     officeModal.sync(ctx);
     editModal.sync(ctx);
@@ -322,14 +326,14 @@ export function createSidebarSessionOpsModule(): StageHostModule {
     shouldEnable,
     mount: syncAll,
     update: syncAll,
-    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(ctx.getState()), ctx.anchors.findConversationView()); autoAllow?.scan(); },
+    onRemountCheck: (ctx) => { lastCtx = ctx; pruneDetached(); syncSidebarRows(ctx); syncTurnButtons(ctx); const cv = ctx.anchors.findConversationView(); const s = ctx.getState(); syncThoughtCursiveMarkers(ctx.doc, wantsThoughtCursive(s), cv); syncShikiHarmonizer(ctx.doc, Boolean(s.config.theme.enabled && s.config.theme.applyToHost), cv); autoAllow?.scan(); },
     dispose() {
       stopSidebarObserver();
       rowTracker.domActiveCids.clear(); rowTracker.domStoppedAt.clear();
       beamCtrl?.dispose(); beamCtrl = null; autoAllow = null; officeModal.dispose(); editModal.dispose();
       for (const el of decoratedPrefixEls) el.remove();
       decoratedPrefixEls.clear(); clearTurnButtons(); busyForkTurns.clear();
-      if (lastCtx) clearThoughtCursiveMarkers(lastCtx.doc);
+      if (lastCtx) { clearThoughtCursiveMarkers(lastCtx.doc); clearShikiHarmonizer(lastCtx.doc); }
       if (officeClickListener && lastCtx) { lastCtx.doc.removeEventListener('click', officeClickListener, true); officeClickListener = null; }
       lastCtx = null;
     },

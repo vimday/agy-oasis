@@ -7,7 +7,7 @@ import {
   type DesktopPetConfig, type MarketQuote, type OasisConfig, type OasisPaths, type ProgressOrbMode,
 } from '@agy-oasis/protocol';
 import type { TelemetryAggregator } from '@agy-oasis/telemetry';
-import { compileFromThemeConfig, getPresetMeta } from '@agy-oasis/theme-engine';
+import { compileFromThemeConfig, getPresetMeta, oklchToHex } from '@agy-oasis/theme-engine';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 import type { LiveSessionTrack } from './hook-receiver.js';
 import { resolveHubTargetId } from './open-studio.js';
@@ -45,7 +45,26 @@ export function petWalkIssue(
 export const TERMINAL_STALE_MS = 15_000;
 export const MAX_TRACKED_CONVS = 256;
 export const CANCEL_STOP_RE = /cancel|abort|interrupt|stop/i;
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function parseAnyCssHex(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (HEX_COLOR_RE.test(s)) return s.length === 4 ? `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}` : s;
+  const rgb = /^rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)/i.exec(s);
+  if (rgb) {
+    const ch = (v: string) => Math.max(0, Math.min(255, Math.round(Number(v)))).toString(16).padStart(2, '0');
+    return `#${ch(rgb[1]!)}${ch(rgb[2]!)}${ch(rgb[3]!)}`;
+  }
+  const ok = /^oklch\(\s*([0-9.]+%?)\s+([0-9.]+%?)\s+([0-9.+-]+)/i.exec(s);
+  if (ok) {
+    const l = ok[1]!.endsWith('%') ? Number.parseFloat(ok[1]!) / 100 : Number.parseFloat(ok[1]!);
+    const c = ok[2]!.endsWith('%') ? (Number.parseFloat(ok[2]!) / 100) * 0.4 : Number.parseFloat(ok[2]!);
+    const h = Number.parseFloat(ok[3]!);
+    if (Number.isFinite(l) && Number.isFinite(c) && Number.isFinite(h)) return oklchToHex({ l, c, h });
+  }
+  return null;
+}
 
 export interface ExternalWorkerLike {
   readonly id?: string;
@@ -136,14 +155,23 @@ export function resolveDesktopPetMood(mode: ProgressOrbMode | null | undefined, 
   return 'idle';
 }
 
-export function resolveAccentHex(cfg: OasisConfig, host: HostAppearanceReport | null, isDark: boolean): string {
+export function resolvePetThemePalette(
+  cfg: OasisConfig, host: HostAppearanceReport | null, isDark: boolean,
+): { accentHex: string; surfaceHex: string; fgHex: string } {
   if (cfg.theme.applyToHost) {
-    return compileFromThemeConfig(cfg.theme, { systemMode: isDark ? 'dark' : 'light' }).tokens.accent.primary;
+    const t = compileFromThemeConfig(cfg.theme, { systemMode: isDark ? 'dark' : 'light' }).tokens;
+    return { accentHex: t.accent.primary, surfaceHex: t.surfaces.s4, fgHex: t.inks.foreground };
   }
-  const hostPrimary = host?.vars?.['--primary'] ?? host?.vars?.['--accent'];
-  if (typeof hostPrimary === 'string' && HEX_COLOR_RE.test(hostPrimary.trim())) return hostPrimary.trim();
   const meta = getPresetMeta(cfg.theme.preset);
-  return (isDark && meta.previewDark ? meta.previewDark.primary : meta.preview.primary);
+  const sw = isDark && meta.previewDark ? meta.previewDark : meta.preview;
+  const accentHex = parseAnyCssHex(host?.vars?.['--primary'] ?? host?.vars?.['--accent']) ?? sw.primary;
+  const surfaceHex = parseAnyCssHex(host?.vars?.['--popover'] ?? host?.vars?.['--card'] ?? host?.vars?.['--background']) ?? sw.s4;
+  const fgHex = parseAnyCssHex(host?.vars?.['--popover-foreground'] ?? host?.vars?.['--foreground']) ?? sw.foreground;
+  return { accentHex, surfaceHex, fgHex };
+}
+
+export function resolveAccentHex(cfg: OasisConfig, host: HostAppearanceReport | null, isDark: boolean): string {
+  return resolvePetThemePalette(cfg, host, isDark).accentHex;
 }
 
 export function pickLiveSession(sessions: readonly LiveSessionTrack[], aggregator?: TelemetryAggregator): LiveSessionTrack | null {

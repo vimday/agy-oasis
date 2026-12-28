@@ -212,3 +212,86 @@ export function solveContrastOklch(
   }
   return bestHex;
 }
+
+/**
+ * Computes APCA-W3 (0.0.98G-4g) perceptual lightness contrast `Lc` in `[-108, +106]`.
+ * Positive values indicate dark text on light background; negative values indicate light text on dark background.
+ */
+export function apcaContrast(textColor: string | RgbColor, bgColor: string | RgbColor): number {
+  const txt = typeof textColor === 'string' ? parseHexColor(textColor) : textColor;
+  const bg = typeof bgColor === 'string' ? parseHexColor(bgColor) : bgColor;
+  const lin = (c: number): number => Math.pow(clamp(c, 0, 255) / 255, 2.4);
+  let yTxt = 0.2126729 * lin(txt.r) + 0.7151522 * lin(txt.g) + 0.0721750 * lin(txt.b);
+  let yBg = 0.2126729 * lin(bg.r) + 0.7151522 * lin(bg.g) + 0.0721750 * lin(bg.b);
+  if (yTxt < 0.022) yTxt += Math.pow(0.022 - yTxt, 1.414);
+  if (yBg < 0.022) yBg += Math.pow(0.022 - yBg, 1.414);
+  if (Math.abs(yBg - yTxt) < 0.0005) return 0;
+  if (yBg > yTxt) {
+    const sapc = (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14;
+    return sapc < 0.1 ? 0 : (sapc - 0.027) * 100;
+  }
+  const sapc = (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14;
+  return sapc > -0.1 ? 0 : (sapc + 0.027) * 100;
+}
+
+/**
+ * Adjusts OKLCH lightness (preserving hue) until both WCAG contrast >= `minWcag`
+ * and APCA `|Lc|` >= `minAbsLc` against `bgHex`.
+ */
+export function solveDualContrastOklch(
+  bgHex: string,
+  candidate: OklchColor,
+  minWcag: number,
+  minAbsLc: number,
+  prefer?: 'lighter' | 'darker',
+): string {
+  const passes = (hex: string): boolean =>
+    (minWcag <= 0 || contrastRatio(hex, bgHex) >= minWcag) &&
+    (minAbsLc <= 0 || Math.abs(apcaContrast(hex, bgHex)) >= minAbsLc);
+
+  const initialHex = oklchToHex(candidate);
+  if (passes(initialHex)) return initialHex;
+
+  const whiteOk = passes('#FFFFFF');
+  const blackOk = passes('#000000');
+  if (!whiteOk && !blackOk && minWcag > 0 && minAbsLc > 0) {
+    return solveContrastOklch(bgHex, candidate, minWcag, prefer);
+  }
+  const whiteScore = Math.abs(apcaContrast('#FFFFFF', bgHex));
+  const blackScore = Math.abs(apcaContrast('#000000', bgHex));
+  let targetL: number;
+  if (prefer === 'lighter' && whiteOk) targetL = 1;
+  else if (prefer === 'darker' && blackOk) targetL = 0;
+  else if (whiteOk !== blackOk) targetL = whiteOk ? 1 : 0;
+  else targetL = whiteScore >= blackScore ? 1 : 0;
+
+  const makeAtL = (l: number): string => {
+    const edge = Math.max(0, (Math.abs(l - 0.5) - 0.34) / 0.16);
+    const chromaTaper = 1 - edge * edge * 0.65;
+    return oklchToHex({ l, c: candidate.c * clamp(chromaTaper, 0.15, 1), h: candidate.h });
+  };
+
+  let nearL = clamp(candidate.l, 0, 1);
+  let farL = targetL;
+  let bestHex = targetL === 1 ? '#FFFFFF' : '#000000';
+  for (let i = 0; i < 20; i++) {
+    const mid = (nearL + farL) * 0.5;
+    const probe = makeAtL(mid);
+    if (passes(probe)) {
+      bestHex = probe;
+      farL = mid;
+    } else {
+      nearL = mid;
+    }
+  }
+  return bestHex;
+}
+
+export function solveApcaOklch(
+  bgHex: string,
+  candidate: OklchColor,
+  minAbsLc: number,
+  prefer?: 'lighter' | 'darker',
+): string {
+  return solveDualContrastOklch(bgHex, candidate, 0, minAbsLc, prefer);
+}

@@ -93,53 +93,58 @@ function iridescentFromBase(
   const rgb = parseHexRgb(baseHex);
   if (!rgb) return null;
   const [r, g, b] = rgb, [h0, s0] = rgbToHsl(rgb);
-  const sat = Math.max(0.36, Math.min(0.86, (s0 || 0.54) + 0.04 + tier * 0.032));
-  const spread = mood === 'waiting' ? -24 : (mood === 'working' ? 28 : mood === 'typing' ? 26 : 24) + tier * 4.5;
-  const hiL = isDark ? Math.min(0.78, 0.72 + tier * 0.015) : Math.max(0.41, 0.46 - tier * 0.012);
-  const midL = isDark ? Math.min(0.75, 0.68 + tier * 0.015) : Math.max(0.40, 0.45 - tier * 0.012);
-  const c2 = hslToHex(h0 + spread * 0.85, Math.min(0.86, sat * 1.03), hiL);
-  const c3 = hslToHex(h0 + spread * 1.65, Math.min(0.84, sat * 0.96), midL);
-  const c4 = hslToHex(h0 - (24 + tier * 4), Math.min(0.82, sat * 0.94), midL);
-  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(0.88, sat * 1.04), 0.28);
+  const isMono = s0 < 0.22;
+  const sat = isMono
+    ? Math.max(0.05, Math.min(0.24, s0 + tier * 0.015))
+    : Math.max(0.36, Math.min(0.86, (s0 || 0.54) + 0.04 + tier * 0.032));
+  const spread = isMono
+    ? 8 + tier * 2
+    : (mood === 'waiting' ? -24 : (mood === 'working' ? 28 : mood === 'typing' ? 26 : 24)) + tier * 4.5;
+  const hiL = isDark ? Math.min(0.82, (isMono ? 0.78 : 0.72) + tier * 0.015) : Math.max(0.36, (isMono ? 0.42 : 0.46) - tier * 0.012);
+  const midL = isDark ? Math.min(0.75, (isMono ? 0.64 : 0.68) + tier * 0.015) : Math.max(0.38, (isMono ? 0.50 : 0.45) - tier * 0.012);
+  const c2 = hslToHex(h0 + spread * 0.85, Math.min(isMono ? 0.24 : 0.86, sat * 1.03), hiL);
+  const c3 = hslToHex(h0 + spread * 1.65, Math.min(isMono ? 0.22 : 0.84, sat * 0.96), midL);
+  const c4 = hslToHex(h0 - (isMono ? 6 : 24 + tier * 4), Math.min(isMono ? 0.20 : 0.82, sat * 0.94), midL);
+  const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(isMono ? 0.24 : 0.88, sat * 1.04), 0.28);
   const glowA = isDark ? (0.26 + tier * 0.062) : (0.17 + tier * 0.042);
   return {
     c1: baseHex, c2, c3, c4,
     sheen: isDark ? `rgba(255,255,255,${(0.46 + tier * 0.08).toFixed(2)})` : `rgba(255,255,255,${(0.70 + tier * 0.06).toFixed(2)})`,
     comet: c2, cometCore, glow: `rgba(${r},${g},${b},${glowA.toFixed(3)})`,
-    track: isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)', tick: `rgba(${r},${g},${b},0)`,
+    track: isDark ? `rgba(${Math.round(r * 0.35 + 150)},${Math.round(g * 0.35 + 150)},${Math.round(b * 0.35 + 150)},0.09)` : `rgba(${Math.round(r * 0.25 + 24)},${Math.round(g * 0.25 + 24)},${Math.round(b * 0.25 + 24)},0.09)`,
+    tick: `rgba(${r},${g},${b},0)`,
   };
 }
 
-/**
- * Resolves a refined 4-stop theme-harmonized iridescent spectrum for the outer composer contour.
- * Anchors `c1` strictly to the active OKLCH theme while weaving subtle jewel-prism harmonics that
- * respond gently to live decode speed (`tokensPerSec`) without overpowering the workspace.
- */
+function shiftStopForTier(hex: string, tier: PerimeterSpeedTier, hueSign: number, isDark: boolean): string {
+  const rgb = tier ? parseHexRgb(hex) : null;
+  if (!rgb) return hex;
+  const [h0, s0, l0] = rgbToHsl(rgb), mono = s0 < 0.22;
+  return hslToHex(mono ? h0 : h0 + hueSign * (4 + tier * 5), mono ? s0 : Math.min(0.88, s0 + tier * 0.025), isDark ? Math.min(0.84, l0 + tier * 0.02) : Math.max(0.30, l0 - tier * 0.018));
+}
+
 export function resolvePerimeterStops(
   themeSlug: string, isDark: boolean, _pct: number, accentHex?: string, mood: PerimeterRingMood = 'idle',
   beamStops?: readonly [string, string, string, string], tokensPerSec?: number,
 ): PerimeterRingStops {
   const tier = computePerimeterSpeedTier(tokensPerSec, mood);
   if (beamStops && beamStops.length === 4) {
-    const derived = iridescentFromBase(beamStops[0], isDark, mood, tier);
-    const rgb = parseHexRgb(beamStops[0]) ?? parseHexRgb(accentHex ?? '');
-    const [r, g, b] = rgb ?? (isDark ? [100, 176, 205] : [15, 103, 129]);
+    const d = iridescentFromBase(beamStops[0], isDark, mood, tier);
+    const [r, g, b] = parseHexRgb(beamStops[0]) ?? parseHexRgb(accentHex ?? '') ?? (isDark ? [100, 176, 205] : [15, 103, 129]);
     return {
-      c1: beamStops[0], c2: beamStops[1],
-      c3: derived?.c3 ?? beamStops[2], c4: derived?.c4 ?? beamStops[3],
-      sheen: derived?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.72)'),
-      comet: derived?.c3 ?? beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
-      glow: derived?.glow ?? `rgba(${r},${g},${b},${(isDark ? 0.26 + tier * 0.06 : 0.17 + tier * 0.04).toFixed(3)})`,
-      track: isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)', tick: `rgba(${r},${g},${b},0)`,
+      c1: beamStops[0], c2: beamStops[1], c3: shiftStopForTier(beamStops[2], tier, 1, isDark), c4: shiftStopForTier(beamStops[3], tier, -1, isDark),
+      sheen: d?.sheen ?? (isDark ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.72)'), comet: beamStops[1], cometCore: isDark ? '#ffffff' : beamStops[0],
+      glow: d?.glow ?? `rgba(${r},${g},${b},${(isDark ? 0.26 + tier * 0.06 : 0.17 + tier * 0.04).toFixed(3)})`,
+      track: d?.track ?? (isDark ? 'rgba(232,238,255,0.09)' : 'rgba(30,36,48,0.09)'), tick: `rgba(${r},${g},${b},0)`,
     };
   }
   if (accentHex) { const d = iridescentFromBase(accentHex, isDark, mood, tier); if (d) return d; }
   const presets: Record<string, string> = {
-    atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F',
-    inkslate: isDark ? '#22D3EE' : '#0E7490', nocturne: isDark ? '#C29DF7' : '#663EB8',
-    monolith: isDark ? '#B6CDE8' : '#2E3F52', kanso: isDark ? '#87B89B' : '#376A4E',
-    ocean: isDark ? '#80CBC4' : '#00796B', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
-    moss: '#3D8B66', alabaster: '#8A5E34', vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
+    atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F', inkslate: isDark ? '#22D3EE' : '#0E7490',
+    nocturne: isDark ? '#C29DF7' : '#663EB8', monolith: isDark ? '#B6CDE8' : '#2E3F52', kanso: isDark ? '#87B89B' : '#376A4E',
+    ocean: isDark ? '#80CBC4' : '#00796B', flexoki: isDark ? '#68C3BD' : '#007270', kanagawa: isDark ? '#8BB7F2' : '#395499',
+    rams: isDark ? '#FF9371' : '#C23B11', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
+    moss: '#3D8B66', alabaster: '#3055A9', vesper: '#FFC799', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };
   const base = presets[themeSlug] ?? (isDark ? '#8AA4DE' : '#415B99');
   return iridescentFromBase(base, isDark, mood, tier) ?? {

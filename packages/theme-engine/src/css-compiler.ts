@@ -1,7 +1,13 @@
 import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-applier.js';
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
+import {
+  buildAmbientWashCss, buildVscodeExtraEntries, resolveGlassMaterial, THEME_DIFF_AND_DIALOG_CSS,
+} from './host-css-layers.js';
 import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, solveContrastOklch } from './oklch.js';
-import { isFlatMaterialPreset, resolvePresetSyntax, THEME_EDITORIAL_CSS, THEME_FLAT_CSS } from './preset-syntax.js';
+import {
+  applySyntaxStyle, resolvePresetSyntax, resolveSurfaceStyle,
+  THEME_EDITORIAL_CSS, THEME_FLAT_CSS, THEME_FRAMED_CSS, THEME_HAIRLINE_CSS,
+} from './preset-syntax.js';
 import { seedFromOklchParams } from './presets.js';
 import {
   buildSafeFontStack, compileTypographyRules, DEFAULT_MONO_FALLBACKS, typographyOptionsFromParams,
@@ -61,9 +67,9 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
   const isDark = tokens.mode === 'dark';
   const codeBg = isDark ? `color-mix(in srgb, ${s.s0} 72%, ${s.s1})` : `color-mix(in srgb, ${s.s0} 58%, ${s.s2})`;
-  const glassBg = isDark ? `color-mix(in srgb, ${s.s4} 82%, transparent)` : `color-mix(in srgb, ${s.s4} 88%, transparent)`;
-  const glassHi = isDark ? 'inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent)' : 'inset 0 1px 0 rgba(255,255,255,0.84)';
-  const syn = resolvePresetSyntax(options.themeId, isDark, tokens.syntax);
+  const { glassBg, glassHi } = resolveGlassMaterial(s.s4, isDark, options.glassMaterial);
+  const rawSyn = resolvePresetSyntax(options.themeId, isDark, tokens.syntax);
+  const syn = applySyntaxStyle(rawSyn, options.syntaxStyle, s.s1, inks.foreground, inks.mutedForeground, accent.primary, isDark);
   const primaryOklch = hexToOklch(accent.primary);
   const weekColor = solveContrastOklch(
     isDark ? s.s2 : s.s1,
@@ -118,7 +124,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--primary', accent.primary], ['--primary-foreground', accent.primaryForeground], ['--link', accent.link],
     ['--ring', accent.ring], ['--accent', accent.accent], ['--accent-foreground', accent.accentForeground],
     ['--secondary', accent.secondary], ['--muted', accent.muted],
-    ['--destructive', status.error], ['--destructive-foreground', accent.primaryForeground],
+    ['--destructive', status.error], ['--destructive-foreground', accent.destructiveForeground],
     ['--error', status.error], ['--warning', status.warning], ['--success', status.success],
     ...pfx('--color-', [
       ['background', os1], ['foreground', fg], ['sidebar', os0], ['sidebar-foreground', sfg],
@@ -133,6 +139,10 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     ['--onyx-raised', os2], ['--onyx-selected', os2], ['--onyx-hover', V('oasis-hover')], ['--onyx-key', os2],
     ['--shell-canvas', os0], ['--card-edge', ob2], ['--sash-line', ob1], ['--rt-color-dark', os4], ['--rt-color-white', fg],
     ['--shiki-foreground', fg], ['--shiki-background', V('oasis-code-bg')],
+    ['--shiki-token-comment', syn.comment], ['--shiki-token-keyword', syn.keyword],
+    ['--shiki-token-string', syn.string], ['--shiki-token-string-expression', syn.string],
+    ['--shiki-token-constant', syn.number], ['--shiki-token-function', syn.fn],
+    ['--shiki-token-parameter', syn.property], ['--shiki-token-punctuation', syn.punct],
     ...pfx('--sdk-', [['color-surface', os2], ['color-canvas', os0], ['toolbar-bg', os0], ['sidebar-bg', os0], ['primary', V('primary')], ['border', ob1]]),
     ...pfx('--vscode-', [
       ['foreground', fg], ['focusBorder', V('primary')], ['editor-background', os1], ['editor-foreground', fg],
@@ -152,6 +162,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
       ['input-background', os3], ['input-foreground', fg], ['input-placeholderForeground', V('placeholder')],
       ['diffEditor-insertedTextBackground', 'color-mix(in srgb,var(--success) 11%,transparent)'],
       ['diffEditor-removedTextBackground', 'color-mix(in srgb,var(--error) 11%,transparent)'],
+      ...buildVscodeExtraEntries(tokens),
     ]),
   ];
   return [...plain.map(([k, v]) => `${k}:${v};`), ...imp.map(([k, v]) => `${k}:${v}!important;`)];
@@ -174,7 +185,7 @@ __R__ .bg-secondary{background-color:var(--secondary)!important}
 __R__ .bg-input{background-color:var(--oasis-s3)!important}
 __R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-b1)!important}
 __R__ :is([data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar){background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi)!important}
-__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:blur(20px) saturate(145%)!important;-webkit-backdrop-filter:blur(20px) saturate(145%)!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
+__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:__GLASS_FILTER__!important;-webkit-backdrop-filter:__GLASS_FILTER__!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}
 __R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
 __R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
@@ -229,14 +240,17 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   }
 
   const R = rootSel;
+  const { glassFilter } = resolveGlassMaterial(tokens.surfaces.s4, tokens.mode === 'dark', options.glassMaterial);
+  const surfaceStyle = resolveSurfaceStyle(options.surfaceStyle, options.flatBorderless, options.themeId);
+  const surfaceCss = surfaceStyle === 'flat' ? THEME_FLAT_CSS
+    : surfaceStyle === 'hairline' ? THEME_HAIRLINE_CSS
+      : surfaceStyle === 'framed' ? THEME_FRAMED_CSS : '';
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
     `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
-    THEME_BASE_CSS.replaceAll('__R__', R),
+    THEME_BASE_CSS.replaceAll('__R__', R).replaceAll('__GLASS_FILTER__', glassFilter),
     THEME_EDITORIAL_CSS.replaceAll('__R__', R),
-    tokens.mode === 'dark'
-      ? `${R} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 3.8%,transparent),transparent 72%)}\n${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
-      : '',
+    buildAmbientWashCss(R, tokens.mode === 'dark', options.ambientWash),
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
       monoFontFamily: options.monoFontFamily,
@@ -250,8 +264,9 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
       applyMonoToUi: options.applyMonoToUi,
     }),
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
-    (options.flatBorderless ?? isFlatMaterialPreset(options.themeId)) ? THEME_FLAT_CSS.replaceAll('__R__', R) : '',
+    surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',
     THEME_SYNTAX_CSS.replaceAll('__R__', R),
+    THEME_DIFF_AND_DIALOG_CSS.replaceAll('__R__', R).replaceAll('__GLASS_FILTER__', glassFilter),
     options.compactLayout
       ? `${R}[data-oasis-compact="1"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row){padding-top:4px!important;padding-bottom:4px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="user-message-bubble"],.agy-user-bubble){padding:7px 12px!important}\n${R}[data-oasis-compact="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"]) :is(p,li){line-height:1.54}`
       : '',
@@ -289,6 +304,10 @@ export function compileFromThemeConfig(
     deepCards: options.deepCards ?? true,
     compactLayout: config.params.compactLayout,
     flatBorderless: config.params.flatBorderless,
+    surfaceStyle: config.params.surfaceStyle,
+    glassMaterial: config.params.glassMaterial,
+    ambientWash: config.params.ambientWash,
+    syntaxStyle: config.params.syntaxStyle,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,
     ...typographyOptionsFromParams(config.params),
     customCss: options.customCss

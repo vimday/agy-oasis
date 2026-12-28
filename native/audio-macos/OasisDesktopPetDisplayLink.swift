@@ -537,15 +537,24 @@ final class PetPillLayer: CALayer {
     ) -> (image: CGImage, logicalSize: CGSize)? {
         let isSpeech = pill.kind == .speech
         let isMarket = pill.kind == .market
-        let fg = isDark
-            ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.93, alpha: 1.0)
-            : NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
-        let bg = isDark
-            ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: isMarket ? 0.87 : 0.94)
-            : NSColor(srgbRed: 0.985, green: 0.985, blue: 0.975, alpha: isMarket ? 0.91 : 0.97)
-        let border = isDark
-            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: isMarket ? 0.14 : 0.18)
-            : NSColor(srgbRed: 0.0, green: 0.0, blue: 0.0, alpha: isMarket ? 0.10 : 0.13)
+        let fg: NSColor = {
+            if let hex = snap.state.fgHex, let cg = cgColor(hex: hex), let ns = NSColor(cgColor: cg) {
+                return ns.withAlphaComponent(1.0)
+            }
+            return isDark
+                ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.93, alpha: 1.0)
+                : NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+        }()
+        let bgAlpha: CGFloat = isDark ? (isMarket ? 0.87 : 0.94) : (isMarket ? 0.91 : 0.97)
+        let bg: NSColor = {
+            if let hex = snap.state.surfaceHex, let cg = cgColor(hex: hex), let ns = NSColor(cgColor: cg) {
+                return ns.withAlphaComponent(bgAlpha)
+            }
+            return isDark
+                ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: bgAlpha)
+                : NSColor(srgbRed: 0.985, green: 0.985, blue: 0.975, alpha: bgAlpha)
+        }()
+        let border = fg.withAlphaComponent(isDark ? (isMarket ? 0.14 : 0.18) : (isMarket ? 0.10 : 0.13))
 
         let pStyle = NSMutableParagraphStyle()
         pStyle.lineBreakMode = isSpeech ? .byWordWrapping : .byTruncatingTail

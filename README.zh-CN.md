@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.26.0 出版级排版 · 浮层专属 Tahoe 液态毛玻璃 · 双极新旗舰「极简冷岩 Monolith」与「枯山石庭 Kanso」</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.0 APCA-W3 感知引擎 v2 · 38 套策展主题（墨纸柔光 Flexoki · 浮世浪墨 Kanagawa · 博朗极境 Rams）· 外观工坊 2.0</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -30,7 +30,7 @@
 
 ![Oasis 双极性 Braun / Teenage Engineering 精密仪器风 Zen、Studio 与 Stage 模式卡片](./docs/assets/oasis-modes-zh-CN.png)
 
-Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**35 套感知均匀 OKLCH 主题**（7 大双极旗舰 **静域青石** / **墨笺书房** / **幽蓝墨境** / **星夜琉璃** / **极简冷岩 Monolith** / **枯山石庭 Kanso** / **深海平境 Ocean** + 扁平黑金暗色 **玄墨黑金** / **薄暮紫岚** / **沧澜青灰** / **哑光炭墨**）、**出版级 Markdown 排版**、**浮层专属 Tahoe 液态毛玻璃**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
+Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）与 **SSH / WSL2** 远程会话汇聚进同一零侵入工作区——融合与 Antigravity 原生界面浑然一体的视觉语言，在严守 **空闲 `0%` CPU** 工程底线的前提下，提供双环配额洞察、四舱细线遥测台、实时行情、**38 套 APCA-W3 + OKLCH 感知主题**（10 大双极旗舰 **静域青石** / **墨笺书房** / **幽蓝墨境** / **星夜琉璃** / **极简冷岩 Monolith** / **枯山石庭 Kanso** / **深海平境 Ocean** / **墨纸柔光 Flexoki** / **浮世浪墨 Kanagawa** / **博朗极境 Rams**，38/38 专属语法和声、16 色 ANSI 终端与四档界面材质）、**出版级中英微排版与 Shiki/Monaco/Diff 全覆盖**、**外观工坊 2.0（含一行 `oasis1:` 分享码）**、**20 款无边框实时交互舞台**、**宿主升级后自动恢复**与 **Antigravity 内置一键热更新**。
 
 | 场景模式 | 适用场景 | 开箱默认体验 |
 | :--- | :--- | :--- |
@@ -101,8 +101,8 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ![Oasis Studio 桌面机器人与伴侣设置卡片中文实景：展示对称 3×2 六伴侣阵容、DeepSeek 蓝鲸娘白米饭庆祝态、造型切换、随机盲盒、巡逻与快速互动、输入框舞台同步与 macOS 悬浮参数](./docs/assets/oasis-desktop-pet-zh-CN.png)
 
-### 35 套 OKLCH 感知主题（四大流派策展）、出版级排版、浮层专属 Tahoe 液态毛玻璃与 Ghostty / Neovim 真连笔引擎
-按 **双极高定旗舰 / 浅色书房 / 扁平与黑金暗色 / 经典暗色** 四大美学流派策展，由 **7 大双极自适应旗舰** 领衔——**静域青石（`atelier`）**、**墨笺书房（`folio`）**、**幽蓝墨境（`inkslate`）**、**星夜琉璃（`nocturne`）**、Linear / Geist 建筑极简风 **极简冷岩（`monolith`、`#0D0E0F` × 冰川银 `#B6CDE8` / `#F9FAFB` × 墨岩 `#2E3F52`）**、Kinfolk 枯山水书房风 **枯山石庭（`kanso`、`#F7F4EF` 暖石宣纸 / `#171412` 炭烧杉木 × 京都苔藓青玉 `#376A4E` / `#87B89B`）** 与一体化扁平 **深海平境（`ocean`）**，搭配 **玄墨黑金**、**薄暮紫岚**、**沧澜青灰** 与 **哑光炭墨**。底层升级 **物理光学微色相高程漂移**、**低疲劳柔化语义色与 Diff 轻色洗**、**出版级 Markdown 排版**（收紧字距的带底线标题、强调色列表符、瑞士无竖框等宽数字表格、杂志感引用块、`0.9em` 微染行内代码芯片）、**浮层专属 Tahoe 液态毛玻璃**（仅 Slash 菜单、模型选择器、命令面板与快捷面板启用 `82%` 半透明 `blur(20px) saturate(145%)` 与双层光学边缘，主画布始终保持 100% 锐利哑光）、**暗色 3.8% 顶部环境微光**、主流主题低疲劳专属语法和声（同步实时联动 Studio 字体预览卡）及全域 **「扁平无边框」** 开关。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
+### 38 套 APCA-W3 + OKLCH 感知主题、四档界面材质、全宿主语法/终端覆盖与外观工坊 2.0
+按 **双极高定旗舰 / 浅色书房 / 扁平与黑金暗色 / 经典暗色** 四大美学流派策展，由 **10 大双极自适应旗舰** 领衔——**静域青石**、**墨笺书房**、**幽蓝墨境**、**星夜琉璃**、**极简冷岩 Monolith**、**枯山石庭 Kanso**、**深海平境 Ocean** 以及新增的 **墨纸柔光 Flexoki**（温润模拟纸墨 `#FFFCF0` / `#100F0F`）、**浮世浪墨 Kanagawa**（松烟墨 × 暖富士宣纸字 `#EEEBDA` / 莲纸浅色）与 **博朗极境 Rams**（博朗哑光灰 × 手术刀式博朗橙），实现 **38/38 全套专属语法和声** 与 **浅色双向高程（彻底告别 `#FFFFFF` 塌缩）**。底层升级 **APCA-W3 + WCAG 双轨求解**、**测地线光学色相漂移**、**16 色对比度求解 ANSI 终端**、**Shiki 语义着色协调器**、**Monaco / CodeMirror / Diff / Dialog 覆盖**、**中英混排微排版**（`font-synthesis: none`、`text-wrap: balance/pretty`、`text-autospace`），并在外观工坊 2.0 开放 **四档界面材质（层次/发丝线/精框/扁平）**、**三档浮层玻璃（实色/微透/液态）**、**三档顶部微光**、**三档语法克制度（预设/静谧/极简）**、一行 **`oasis1:` 主题分享/导入码** 以及 `⌘K` 命令面板方向键零写入实时预览。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
 ![Oasis 外观工坊实景：建筑层级 OKLCH 色卡、曜碳朱砂预览、WCAG AAA 对比度标识与 OKLCH 滑块](./docs/assets/oasis-appearance.png)
 

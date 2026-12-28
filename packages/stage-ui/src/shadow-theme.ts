@@ -15,7 +15,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#ffffff))) 90%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,var(--card,#ffffff)));
   --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 84%,transparent);
-  --oasis-scrim:rgba(15,23,42,.24);
+  --oasis-scrim:color-mix(in srgb,var(--oasis-s0,#0f172a) 22%,rgba(15,23,42,.20));
   --oasis-font:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);
   --oasis-mono:var(--font-mono,"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace);
   --oasis-fg:var(--foreground,#111827);
@@ -41,7 +41,7 @@ export const SHADOW_POLARITY_CSS = `
   --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#1d2028))) 88%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b))));
   --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 82%,transparent);
-  --oasis-scrim:rgba(0,0,0,.52);
+  --oasis-scrim:color-mix(in srgb,var(--oasis-s0,#000000) 58%,rgba(0,0,0,.44));
   --oasis-fg:var(--foreground,#e5e8f0);
   --oasis-muted:var(--muted-foreground,#8c95a6);
   --oasis-border:var(--border,rgba(255,255,255,.09));

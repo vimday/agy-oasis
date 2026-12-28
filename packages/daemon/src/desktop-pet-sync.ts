@@ -5,8 +5,8 @@ import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import {
   PetActionEventSchema, STATUS_LABELS, buildPetChimeNotes, buildPetFoleyNotes, buildPetSatellites,
   canPlayPetAudio, formatPetMindExtra, formatTopMarketDelta, isDoneStopEnvelope, mapActionToBondKind, mapPlayEventToBondKind,
-  parsePetConfigActionPatch, pickLiveSession, readRoundedMetrics, resolveAccentHex, resolveDesktopPetMood,
-  resolvePetLocaleAndVisibility, touchMap, touchSet, type DesktopPetMood, type ExternalWorkerLike, type PetFoleyKind,
+  parsePetConfigActionPatch, pickLiveSession, readRoundedMetrics, resolveDesktopPetMood,
+  resolvePetLocaleAndVisibility, resolvePetThemePalette, touchMap, touchSet, type DesktopPetMood, type ExternalWorkerLike, type PetFoleyKind,
 } from './desktop-pet-helpers.js';
 import type { HookIngestEvent, HookReceiver, LiveSessionTrack } from './hook-receiver.js';
 import { loadCustomPetQuips } from './pet-assets.js';
@@ -109,8 +109,9 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
   const buildPayload = (overrideSession?: LiveSessionTrack | null) => {
     const cfg = deps.settings.getConfig(), { pet, mirrored, visible, host, locale, isZh, localizeQuip } = resolveLocaleAndVisible(cfg);
     if (!visible) return { visible: false, payload: { visible: false, mirrored, autoHideOnMirror: pet.autoHideOnMirror } as Record<string, unknown> };
-    const isDark = cfg.theme.enabled && cfg.theme.params.mode !== 'auto'
+    const isDark = cfg.theme.applyToHost && cfg.theme.params.mode !== 'auto'
       ? cfg.theme.params.mode === 'dark' : host ? host.isDark : cfg.theme.params.baseL < 0.5;
+    const petTheme = resolvePetThemePalette(cfg, host, isDark);
     const liveSessions = cfg.telemetry.enabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
     const activeSession = overrideSession ?? pickLiveSession(liveSessions, deps.aggregator);
     const mood = resolveDesktopPetMood(activeSession?.orbMode, activeSession?.updatedAt);
@@ -132,7 +133,7 @@ export function createDesktopPetSync(deps: DesktopPetSyncDeps): DesktopPetSync {
         y: pet.y !== null && Number.isFinite(pet.y) ? Math.round(pet.y) : null,
         mood, statusLabel: localizeQuip(STATUS_LABELS[isZh ? 'zh' : 'en'][mood]),
         conversationId: activeSession?.conversationId ?? null,
-        toolName, tps, ctxPct, locale, isDark, accentHex: resolveAccentHex(cfg, host, isDark),
+        toolName, tps, ctxPct, locale, isDark, accentHex: petTheme.accentHex, surfaceHex: petTheme.surfaceHex, fgHex: petTheme.fgHex,
         bondLevel: bondEntry.level, humorPct: bond.getHumorPct(),
       } as Record<string, unknown>,
     };

@@ -1,7 +1,7 @@
 import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import type { GeneratedThemeTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
+import type { GeneratedThemeTokens, GlassMaterial, SyntaxTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
 
 // Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
@@ -68,12 +68,17 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, controls, compact, flat }: {
-  name: string; title: string; command: string; tokens: GeneratedThemeTokens; controls?: ComponentChildren; compact?: boolean; flat?: boolean;
+export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, controls, compact, flat }: {
+  name: string; title: string; command: string; tokens: GeneratedThemeTokens;
+  syntax?: SyntaxTokens; description?: string; glassMaterial?: GlassMaterial;
+  controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport } = tokens;
+  const syn = syntax ?? tokens.syntax;
   const ratio = contrastReport.foregroundOnS1;
+  const lc = Math.round(Math.abs(contrastReport.foregroundOnS1Lc ?? 90));
   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
+  const glassOp = glassMaterial === 'opaque' ? 100 : glassMaterial === 'subtle' ? 92 : 84;
   const elevations = (
     <span class="oasis-elevations" style={{ borderColor: borders.b2 }}>
       {[s.s0, s.s1, s.s2, s.s3, s.s4].map((color, i) => (
@@ -92,7 +97,7 @@ export function ThemePreview({ name, title, command, tokens, controls, compact, 
       </figcaption>
       <div class="oasis-compare-text">
         <span aria-hidden="true">Aa</span>
-        <span class="oasis-mono" title="WCAG">{grade} · {ratio.toFixed(1)}:1</span>
+        <span class="oasis-mono" title={`WCAG ${ratio.toFixed(1)}:1 · APCA Lc ${lc}`}>{grade} · Lc {lc}</span>
       </div>
       {elevations}
       <span class="oasis-compare-accent oasis-mono" style={{ background: accent.primary, color: accent.primaryForeground }}>
@@ -128,7 +133,10 @@ export function ThemePreview({ name, title, command, tokens, controls, compact, 
       <figcaption>
         <div class="oasis-preview-head" style={flat ? { borderBottomColor: 'transparent' } : undefined}>
           {controls ?? <span>{title}</span>}
-          <span class="oasis-preview-badge" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2 }}>WCAG {grade} · {ratio.toFixed(1)}:1</span>
+          <span class="oasis-preview-badge" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2 }}
+            title={`WCAG ${ratio.toFixed(1)}:1 · APCA Lc ${lc}`}>
+            WCAG {grade} · {ratio.toFixed(1)}:1 · Lc {lc}
+          </span>
         </div>
         <div class="oasis-preview-thread">
           <span style={{
@@ -140,10 +148,23 @@ export function ThemePreview({ name, title, command, tokens, controls, compact, 
           <div>
             <OasisMark size={20} />
             <code style={{ background: flat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
-              <span style={{ color: accent.link }}>$ </span>agy-oasis theme {command}
-              <span style={{ color: inks.mutedForeground, fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' }}>{' // => ok'}</span>
+              <span style={{ color: syn.keyword }}>const </span>
+              <span style={{ color: syn.fn }}>theme</span>
+              <span style={{ color: syn.punct }}> = </span>
+              <span style={{ color: syn.string }}>{`'agy-oasis theme ${command}'`}</span>
+              <span style={{ color: syn.comment, fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' }}>{' // => ok'}</span>
+              <div class="oasis-preview-diff" aria-hidden="true">
+                <span style={{ color: status.success, background: `color-mix(in srgb, ${status.success} 14%, transparent)` }}>+14</span>
+                <span style={{ color: status.error, background: `color-mix(in srgb, ${status.error} 14%, transparent)` }}>-3</span>
+                <span class="oasis-preview-glass" style={{
+                  marginLeft: 'auto',
+                  background: glassOp === 100 ? s.s4 : `color-mix(in srgb, ${s.s4} ${glassOp}%, transparent)`,
+                  color: inks.secondaryForeground,
+                }}>⌘K</span>
+              </div>
             </code>
           </div>
+          {description && <p class="oasis-preview-desc oasis-truncate" title={description}>{description}</p>}
         </div>
         <div class="oasis-preview-composer" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b2, borderRadius: flat ? '8px' : undefined, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
           {elevations}

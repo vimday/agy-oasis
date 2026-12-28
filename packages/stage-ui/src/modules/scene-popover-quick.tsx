@@ -1,4 +1,7 @@
-import { DESKTOP_PET_TEMPERAMENTS, type DesktopPetTemperament } from '@agy-oasis/protocol/browser';
+import {
+  DESKTOP_PET_TEMPERAMENTS, SURFACE_STYLES, type DesktopPetTemperament, type SurfaceStyle,
+} from '@agy-oasis/protocol/browser';
+import { resolveSurfaceStyle } from '@agy-oasis/theme-engine';
 import { MELODY_TRACK_IDS, MELODY_TRACKS } from '@agy-oasis/sensory-engine';
 import { PIANO_MODES } from '@agy-oasis/studio-ui/embedded';
 import type { StageRuntimeContext, StageState } from '../types.js';
@@ -34,6 +37,13 @@ function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: Stag
   const themeOn = Boolean(theme.enabled && theme.applyToHost);
   const proxyManual = proxy.mode !== 'direct' && proxy.mode !== 'system' && Boolean(proxy.host && proxy.port);
   const curTemp: DesktopPetTemperament = desktopPet.temperament ?? 'calm';
+  const curMode = theme.params.mode ?? 'auto';
+  const curSurface: SurfaceStyle = resolveSurfaceStyle(theme.params.surfaceStyle, theme.params.flatBorderless, theme.preset);
+  const modeOrder = ['auto', 'light', 'dark'] as const;
+  const surfaceKeys: Record<SurfaceStyle, string> = {
+    layered: 'oasis.theme.surfaceLayered', hairline: 'oasis.theme.surfaceHairline',
+    framed: 'oasis.theme.surfaceFramed', flat: 'oasis.theme.surfaceFlat',
+  };
   return (
     <div class="oasis-quick-chips" role="group" aria-label={t('oasis.quick.title')}>
       <button type="button" class="oasis-qchip" data-utility="hostTheme" aria-pressed={themeOn}
@@ -45,6 +55,29 @@ function UtilityStrip({ state, ctx, onOpenPage }: { state: StageState; ctx: Stag
         <i aria-hidden="true" />
         <span>{t('oasis.quick.hostTheme')}: {themeOn ? t(`oasis.theme.${theme.preset}`) : t('oasis.quick.nativeTheme')}</span>
       </button>
+      {themeOn && (
+        <button type="button" class="oasis-qchip" data-utility="themeMode" aria-pressed={curMode !== 'auto'}
+          onClick={() => {
+            const liveMode = ctx.getState().config.theme.params.mode ?? 'auto';
+            const nextMode = modeOrder[(modeOrder.indexOf(liveMode) + 1) % modeOrder.length]!;
+            ctx.patchConfig({ theme: { params: { mode: nextMode } } });
+          }}>
+          <i aria-hidden="true" />
+          <span>{t(curMode === 'auto' ? 'oasis.power.auto' : curMode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')}</span>
+        </button>
+      )}
+      {themeOn && (
+        <button type="button" class="oasis-qchip" data-utility="surfaceStyle" aria-pressed={curSurface !== 'layered'}
+          onClick={() => {
+            const liveT = ctx.getState().config.theme;
+            const liveS = resolveSurfaceStyle(liveT.params.surfaceStyle, liveT.params.flatBorderless, liveT.preset);
+            const nextS = SURFACE_STYLES[(SURFACE_STYLES.indexOf(liveS) + 1) % SURFACE_STYLES.length]!;
+            ctx.patchConfig({ theme: { params: { surfaceStyle: nextS, flatBorderless: nextS === 'flat' } } });
+          }}>
+          <i aria-hidden="true" />
+          <span>{t(surfaceKeys[curSurface])}</span>
+        </button>
+      )}
       {desktopPet.enabled && (
         <button type="button" class="oasis-qchip" data-utility="temperament" aria-pressed={curTemp !== 'quiet'}
           onClick={() => {

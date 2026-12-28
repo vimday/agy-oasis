@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { generateThemeTokens, hexToOklch, solveContrastOklch } from './oklch.js';
+import { generateThemeTokens } from './oklch.js';
 import { isFlatMaterialPreset, resolvePresetSyntax } from './preset-syntax.js';
 import { THEME_PRESETS, getThemePreset, seedFromOklchParams } from './presets.js';
 import type { OklchThemeSeed, ThemeConfig, ThemeMode, ThemePresetId } from './types.js';
@@ -56,19 +56,7 @@ export function buildAgyCliThemeJson(
 ): AgyCliThemeJson {
   const tokens = generateThemeTokens(seed);
   const bg = tokens.surfaces.s1;
-  const inkPref: 'lighter' | 'darker' = seed.mode === 'dark' ? 'lighter' : 'darker';
-  const fnColor = solveContrastOklch(bg, hexToOklch(tokens.beamOrb.stops[1]), 4.6, inkPref);
-  const typeColor = solveContrastOklch(bg, hexToOklch(tokens.beamOrb.stops[2]), 4.6, inkPref);
-  const syn = resolvePresetSyntax(options.themeId, seed.mode === 'dark', {
-    comment: tokens.inks.mutedForeground,
-    keyword: tokens.accent.primary,
-    string: tokens.status.success,
-    number: tokens.status.warning,
-    fn: fnColor,
-    type: typeColor,
-    property: tokens.accent.link,
-    punct: tokens.inks.mutedForeground,
-  });
+  const syn = resolvePresetSyntax(options.themeId, seed.mode === 'dark', tokens.syntax);
   const flat = options.flatBorderless ?? isFlatMaterialPreset(options.themeId);
 
   return {

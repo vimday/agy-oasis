@@ -1,5 +1,7 @@
 export type {
   AccentTokens,
+  AmbientWash,
+  AnsiPaletteTokens,
   BeamOrbPalette,
   BorderTokens,
   CircadianPhase,
@@ -8,6 +10,7 @@ export type {
   CustomCssThemeMeta,
   CustomCssThemeResult,
   GeneratedThemeTokens,
+  GlassMaterial,
   InkTokens,
   InteractionTokens,
   LinearRgbColor,
@@ -19,6 +22,8 @@ export type {
   RgbColor,
   StatusTokens,
   SurfaceElevationTokens,
+  SurfaceStyle,
+  SyntaxStyle,
   SyntaxTokens,
   ThemeConfig,
   ThemeMode,
@@ -31,6 +36,7 @@ export type {
 } from './types.js';
 
 export {
+  apcaContrast,
   clamp,
   contrastRatio,
   generateThemeTokens,
@@ -46,7 +52,9 @@ export {
   relativeLuminance,
   rgbToHex,
   rgbToOklch,
+  solveApcaOklch,
   solveContrastOklch,
+  solveDualContrastOklch,
   srgbChannelToLinear
 } from './oklch.js';
 
@@ -68,7 +76,7 @@ export {
 } from './presets.js';
 export type { CircadianCurveOptions, CircadianWarmthSample } from './presets.js';
 
-export { isFlatMaterialPreset, resolvePresetSyntax } from './preset-syntax.js';
+export { applySyntaxStyle, isFlatMaterialPreset, resolvePresetSyntax, resolveSurfaceStyle } from './preset-syntax.js';
 export {
   applyThemeToDocument,
   clearThemeFromDocument,

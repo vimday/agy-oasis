@@ -43,37 +43,134 @@ export function packValues(reference, translated, locale, kind = 'Oasis') {
 }
 
 const SEP = '\x1f';
+const LZ_ESC = '`';
+const LZ_ALPHA = Array.from({ length: 94 }, (_, i) => String.fromCharCode(0x21 + i))
+  .filter((c) => c !== '"' && c !== "'" && c !== '\\' && c !== LZ_ESC)
+  .join(''); // 90 safe 1-byte printable ASCII chars (no ", ', \, `)
+const LZ_BASE = LZ_ALPHA.length; // 90
+const LZ_MAX_DIST = LZ_BASE * LZ_BASE; // 8100 (4-byte token)
+const LZ_LONG_DIST = 131072; // 6-byte token (` ` + d0 d1 d2 l)
+const LZ_MIN_LEN = 2;
+const LZ_MAX_LEN = LZ_BASE - 1 + LZ_MIN_LEN; // 91
 
-function findUnusedPackTokens(str) {
-  const used = new Set();
-  for (let i = 0; i < str.length; i++) used.add(str.charCodeAt(i));
-  const toks = [];
-  for (let c = 0x21; c <= 0x7e; c++) {
-    if (c === 0x22 || c === 0x5c || c === 0x27) continue; // skip " \ '
-    if (!used.has(c)) toks.push(String.fromCharCode(c));
-  }
-  // Unused 2-byte UTF-8 Latin Extended-B + IPA + Greek + Cyrillic Supp/Armenian ranges for high-gain packing
-  for (const [lo, hi] of [[0x0180, 0x02af], [0x0370, 0x03ff], [0x0500, 0x058f]]) {
-    for (let c = lo; c <= hi; c++) {
-      if (!used.has(c)) toks.push(String.fromCharCode(c));
-    }
-  }
-  return toks;
+function jsonCharBytes(str, idx) {
+  const c = str.charCodeAt(idx);
+  if (c === 0x60) return 2; // escaped ``
+  if (c === 0x22 || c === 0x5c || c === 0x0a || c === 0x0d || c === 0x09 || c === 0x08 || c === 0x0c) return 2;
+  if (c < 0x20) return 6; // \u00xx
+  if (c < 0x80) return 1;
+  if (c < 0x800) return 2;
+  if (c >= 0xd800 && c <= 0xdbff) return 2; // half of 4-byte surrogate pair
+  if (c >= 0xdc00 && c <= 0xdfff) return 2;
+  return 3;
 }
 
-/** Lossless build-time dictionary packer using unused 1/2-byte UTF-8 tokens; asserts bit-exact roundtrip. */
+function lz77Unpack(raw) {
+  const idx = new Int8Array(128).fill(-1);
+  for (let i = 0; i < LZ_BASE; i++) idx[LZ_ALPHA.charCodeAt(i)] = i;
+  let o = '';
+  for (let i = 0; i < raw.length; ) {
+    if (raw[i] !== LZ_ESC) { o += raw[i++]; continue; }
+    const n1 = raw[i + 1];
+    if (n1 === LZ_ESC) { o += LZ_ESC; i += 2; continue; }
+    let d, l;
+    if (n1 === ' ') {
+      d = (idx[raw.charCodeAt(i + 2)] * LZ_BASE + idx[raw.charCodeAt(i + 3)]) * LZ_BASE + idx[raw.charCodeAt(i + 4)] + 1;
+      l = idx[raw.charCodeAt(i + 5)] + LZ_MIN_LEN;
+      i += 6;
+    } else {
+      d = idx[raw.charCodeAt(i + 1)] * LZ_BASE + idx[raw.charCodeAt(i + 2)] + 1;
+      l = idx[raw.charCodeAt(i + 3)] + LZ_MIN_LEN;
+      i += 4;
+    }
+    const p = o.length - d;
+    if (l <= d) o += o.slice(p, p + l);
+    else for (let k = 0; k < l; k++) o += o[p + k];
+  }
+  return o;
+}
+
+function lz77Pack(raw) {
+  const n = raw.length;
+  // Prefix-sum of JSON-encoded literal UTF-8 bytes so savings are exact
+  const pfx = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) pfx[i + 1] = pfx[i] + jsonCharBytes(raw, i);
+  const buckets = new Map();
+  const addPos = (pos) => {
+    if (pos + 1 >= n) return;
+    const k = (raw.charCodeAt(pos) << 16) ^ raw.charCodeAt(pos + 1);
+    let arr = buckets.get(k);
+    if (!arr) { arr = []; buckets.set(k, arr); }
+    arr.push(pos);
+    if (arr.length > 96) arr.shift();
+  };
+  const findBest = (pos) => {
+    if (pos + LZ_MIN_LEN > n) return null;
+    const k = (raw.charCodeAt(pos) << 16) ^ raw.charCodeAt(pos + 1);
+    const arr = buckets.get(k);
+    if (!arr) return null;
+    const maxL = Math.min(LZ_MAX_LEN, n - pos);
+    let bestLen = 0, bestDist = 0, bestSave = 0;
+    for (let j = arr.length - 1; j >= 0; j--) {
+      const cand = arr[j];
+      const dist = pos - cand;
+      if (dist > LZ_LONG_DIST) break;
+      if (dist <= 0) continue;
+      let len = 2;
+      while (len < maxL && raw.charCodeAt(cand + len) === raw.charCodeAt(pos + len)) len++;
+      const cost = dist <= LZ_MAX_DIST ? 4 : 6;
+      const save = (pfx[pos + len] - pfx[pos]) - cost;
+      if (save > bestSave) {
+        bestSave = save;
+        bestLen = len;
+        bestDist = dist;
+        if (len === maxL && dist <= LZ_MAX_DIST) break;
+      }
+    }
+    return bestSave > 0 ? { len: bestLen, dist: bestDist, save: bestSave } : null;
+  };
+  const out = [];
+  for (let i = 0; i < n; ) {
+    const m = findBest(i);
+    if (m) {
+      addPos(i);
+      const m2 = i + 1 < n ? findBest(i + 1) : null;
+      if (m2 && m2.save >= m.save + 2) {
+        const ch = raw[i];
+        out.push(ch === LZ_ESC ? LZ_ESC + LZ_ESC : ch);
+        i++;
+        continue;
+      }
+      const d0 = m.dist - 1;
+      if (m.dist <= LZ_MAX_DIST) {
+        out.push(LZ_ESC, LZ_ALPHA[(d0 / LZ_BASE) | 0], LZ_ALPHA[d0 % LZ_BASE], LZ_ALPHA[m.len - LZ_MIN_LEN]);
+      } else {
+        const dHi = (d0 / LZ_MAX_DIST) | 0;
+        const dRem = d0 % LZ_MAX_DIST;
+        out.push(LZ_ESC, ' ', LZ_ALPHA[dHi], LZ_ALPHA[(dRem / LZ_BASE) | 0], LZ_ALPHA[dRem % LZ_BASE], LZ_ALPHA[m.len - LZ_MIN_LEN]);
+      }
+      for (let k = 1; k < m.len; k++) addPos(i + k);
+      i += m.len;
+    } else {
+      addPos(i);
+      const ch = raw[i];
+      out.push(ch === LZ_ESC ? LZ_ESC + LZ_ESC : ch);
+      i++;
+    }
+  }
+  const encoded = out.join('');
+  if (lz77Unpack(encoded) !== raw) throw new Error('Lossless LZ77 packer roundtrip mismatch');
+  return encoded;
+}
+
+/** Lossless build-time LZ77 packer (base-90 safe printable ASCII); asserts bit-exact roundtrip. */
 export function packLosslessString(raw, opts = {}) {
-  const maxEntries = opts.maxEntries ?? 220;
-  const maxLen = opts.maxLen ?? 24;
-  const minCount = opts.minCount ?? 2;
   const minGain = opts.minGain ?? 3;
-  const splitSep = opts.splitSep ?? SEP;
-  if (typeof raw !== 'string' || raw.length < 400) return { data: raw, dict: '' };
-  if (raw.includes(SEP) && splitSep !== SEP) return { data: raw, dict: '' };
+  if (typeof raw !== 'string' || raw.length < 180) return { data: raw, dict: '' };
 
   const cache = loadPackCache();
   const hashKey = createHash('sha256')
-    .update(`${maxEntries}:${maxLen}:${minCount}:${minGain}:${splitSep}\0${raw}`)
+    .update(`lz90v2:${minGain}\0${raw}`)
     .digest('hex')
     .slice(0, 24);
   const cached = cache[hashKey];
@@ -81,52 +178,12 @@ export function packLosslessString(raw, opts = {}) {
     return cached;
   }
 
-  const tokens = findUnusedPackTokens(raw);
-  if (tokens.length === 0) return { data: raw, dict: '' };
-  let cur = raw;
-  const entries = [];
-  for (const tok of tokens) {
-    if (entries.length >= maxEntries) break;
-    const tokBytes = Buffer.byteLength(tok, 'utf8');
-    const freq = new Map();
-    const parts = splitSep ? cur.split(splitSep) : [cur];
-    const lens = splitSep
-      ? [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24]
-      : [4, 6, 8, 10, 12, 16, 20, 26];
-    for (const seg of parts) {
-      if (seg.length < 2) continue;
-      for (const len of lens) {
-        if (len > maxLen || len > seg.length) break;
-        for (let i = 0; i <= seg.length - len; i++) {
-          const sub = seg.slice(i, i + len);
-          if (sub.includes(SEP)) continue;
-          freq.set(sub, (freq.get(sub) ?? 0) + 1);
-        }
-      }
-    }
-    let bestSub = '';
-    let bestGain = minGain;
-    for (const [sub, count] of freq) {
-      if (count < minCount) continue;
-      const bLen = Buffer.byteLength(sub, 'utf8');
-      if (bLen <= tokBytes + 1) continue;
-      if ((bLen - tokBytes) * count - (bLen + tokBytes + 1) <= bestGain) continue;
-      const realCount = cur.split(sub).length - 1;
-      if (realCount < minCount) continue;
-      const gain = (bLen - tokBytes) * realCount - (bLen + tokBytes + 1);
-      if (gain > bestGain) { bestGain = gain; bestSub = sub; }
-    }
-    if (!bestSub) break;
-    cur = cur.split(bestSub).join(tok);
-    entries.push(tok + bestSub);
-  }
-  if (entries.length === 0) return { data: raw, dict: '' };
-  const dict = entries.join(SEP);
-  // Build-time mathematical roundtrip proof
-  let check = cur;
-  for (let i = entries.length - 1; i >= 0; i--) check = check.split(entries[i][0]).join(entries[i].slice(1));
-  if (check !== raw) throw new Error('Lossless catalog packer roundtrip mismatch');
-  const out = { data: cur, dict };
+  const encoded = lz77Pack(raw);
+  const rawBytes = Buffer.byteLength(JSON.stringify(raw), 'utf8');
+  const encBytes = Buffer.byteLength(JSON.stringify(encoded), 'utf8') + 10;
+  const out = rawBytes - encBytes > minGain
+    ? { data: encoded, dict: LZ_ESC }
+    : { data: raw, dict: '' };
   cache[hashKey] = out;
   diskCacheDirty = true;
   return out;
@@ -166,8 +223,8 @@ function buildPackedEnOasisModule(oasisCatalog) {
     return code ? code + k.slice(p.length) : '!' + k;
   }).join(SEP);
   const packedValsRaw = entries.map(([, v]) => v).join(SEP);
-  const packedKeysP = packLosslessString(packedKeys, { maxEntries: 120, maxLen: 20 });
-  const packedValsP = packLosslessString(packedValsRaw, { maxEntries: 180, maxLen: 24 });
+  const packedKeysP = packLosslessString(packedKeys, { maxEntries: 220, maxLen: 24 });
+  const packedValsP = packLosslessString(packedValsRaw, { maxEntries: 460, maxLen: 28 });
   const keysExpr = packedKeysP.dict
     ? `__u(${JSON.stringify(packedKeysP.data)},${JSON.stringify(packedKeysP.dict)}).split('\\x1f')`
     : `${JSON.stringify(packedKeysP.data)}.split('\\x1f')`;
@@ -324,6 +381,7 @@ async function buildPackedLabelModules(locales) {
   for (const [rel, sym] of [
     ['packages/sensory-engine/src/piano-repertoire-a.ts', 'REPERTOIRE_PART_A'],
     ['packages/sensory-engine/src/piano-repertoire-b.ts', 'REPERTOIRE_PART_B'],
+    ['packages/sensory-engine/src/piano-repertoire-c.ts', 'REPERTOIRE_PART_C'],
   ]) {
     const repPath = path.join(ROOT_DIR, rel);
     if (!fs.existsSync(repPath)) continue;
@@ -384,7 +442,7 @@ async function buildPackedLabelModules(locales) {
     const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
     if (Array.isArray(mod.THEME_PRESETS) && mod.THEME_PRESETS.length > 0) {
       const rawJson = JSON.stringify(mod.THEME_PRESETS);
-      const packed = packLosslessString(rawJson, { maxEntries: 220, maxLen: 26, splitSep: '' });
+      const packed = packLosslessString(rawJson, { maxEntries: 380, maxLen: 30, splitSep: '' });
       const expr = packed.dict
         ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`
         : JSON.stringify(rawJson);
@@ -410,7 +468,7 @@ async function buildPackedLabelModules(locales) {
     if (typeof mod.STUDIO_STYLES === 'string' && mod.STUDIO_STYLES.length > 0) {
       const { code } = await transform(mod.STUDIO_STYLES, { loader: 'css', minify: true, target: ['chrome126'] });
       const minCss = code.trim();
-      const packed = packLosslessString(minCss, { maxEntries: 380, maxLen: 28, minCount: 2, minGain: 6, splitSep: '' });
+      const packed = packLosslessString(minCss, { maxEntries: 620, maxLen: 30, minCount: 2, minGain: 6, splitSep: '' });
       const expr = packed.dict
         ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`
         : JSON.stringify(minCss);
@@ -419,6 +477,147 @@ async function buildPackedLabelModules(locales) {
         `export const STUDIO_STYLES = /* @__PURE__ */ ${expr};`,
         'export const STUDIO_CSS = STUDIO_STYLES;',
       ].join('\n'));
+    }
+  }
+  const packTsStaticTemplates = async (rel, constNames, minifyCss = false) => {
+    const abs = path.join(ROOT_DIR, rel);
+    if (!fs.existsSync(abs)) return;
+    let src = fs.readFileSync(abs, 'utf8');
+    let changed = false;
+    let usedUnpack = false;
+    for (const name of constNames) {
+      const re = new RegExp(`((?:export\\s+)?const\\s+${name}\\s*=\\s*)\`([\\s\\S]*?)\`;`);
+      const m = re.exec(src);
+      if (!m) continue;
+      const body = m[2];
+      // Preserve ${...} interpolations untouched; optionally CSS-minify balanced chunks & pack >= 450 chars
+      const parts = body.split(/(\$\{[^}]+\})/g);
+      const exprs = [];
+      let localChanged = false;
+      for (const rawPart of parts) {
+        if (!rawPart) continue;
+        if (rawPart.startsWith('${') && rawPart.endsWith('}')) {
+          exprs.push(`(${rawPart.slice(2, -1)})`);
+          continue;
+        }
+        let part = rawPart;
+        if (minifyCss && part.trim().length > 0) {
+          const opens = (part.match(/\{/g) || []).length;
+          const closes = (part.match(/\}/g) || []).length;
+          if (opens === closes && opens > 0) {
+            try {
+              const min = (await transform(part, { loader: 'css', minify: true, target: ['chrome126'] })).code.trim();
+              if (min.length < part.length) {
+                part = min;
+                localChanged = true;
+              }
+            } catch {}
+          }
+        }
+        if (part.length >= 450) {
+          const packed = packLosslessString(part, { maxEntries: 240, maxLen: 30, minCount: 2, minGain: 6, splitSep: '' });
+          if (packed.dict) {
+            exprs.push(`__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`);
+            localChanged = true;
+            usedUnpack = true;
+          } else {
+            exprs.push(JSON.stringify(part));
+          }
+        } else {
+          exprs.push(JSON.stringify(part));
+        }
+      }
+      if (localChanged) {
+        src = src.slice(0, m.index) + `${m[1]}/* @__PURE__ */ (${exprs.join(' + ')});` + src.slice(m.index + m[0].length);
+        changed = true;
+      }
+    }
+    if (changed) out.set(abs, usedUnpack ? `import { __u } from 'oasis:unpack';\n${src}` : src);
+  };
+  await packTsStaticTemplates('packages/stage-ui/src/shadow-theme.ts', ['SHADOW_POLARITY_CSS'], true);
+  await packTsStaticTemplates('packages/stage-ui/src/modules/scene-popover-styles.ts', ['POPOVER_CSS'], true);
+  await packTsStaticTemplates('packages/stage-ui/src/modules/footer-hud-styles.ts', ['HUD_CSS', 'CTX_POP_CSS'], true);
+  await packTsStaticTemplates('packages/stage-ui/src/modules/command-palette-view.tsx', ['COMMAND_PALETTE_CSS'], true);
+  await packTsStaticTemplates('packages/stage-ui/src/modules/overview-panel-views.tsx', ['OVERVIEW_CSS', 'PIN_BTN_CSS'], true);
+  await packTsStaticTemplates('packages/sensory-engine/src/perimeter-ring.ts', ['PERIMETER_RING_CSS'], true);
+  await packTsStaticTemplates('packages/sensory-engine/src/sidebar-beam.ts', ['SIDEBAR_BEAM_STATIC_CSS'], true);
+  await packTsStaticTemplates('packages/sensory-engine/src/webgl-border-beam-shaders.ts', ['BEAM_FRAG_SRC'], false);
+  await packTsStaticTemplates('packages/theme-engine/src/host-css-layers.ts', ['THEME_DIFF_AND_DIALOG_CSS'], false);
+  const cssCompPath = path.join(ROOT_DIR, 'packages/theme-engine/src/css-compiler.ts');
+  if (fs.existsSync(cssCompPath)) {
+    let src = fs.readFileSync(cssCompPath, 'utf8');
+    const names = ['THEME_BASE_CSS', 'THEME_CARDS_CSS', 'THEME_SYNTAX_CSS'];
+    const parts = [];
+    let okAll = true;
+    for (const name of names) {
+      const m = new RegExp(`const\\s+${name}\\s*=\\s*\`([\\s\\S]*?)\`;`).exec(src);
+      if (!m || m[1].includes('${') || m[1].includes(SEP)) { okAll = false; break; }
+      parts.push({ name, body: m[1], full: m[0] });
+    }
+    if (okAll) {
+      const packed = packLosslessString(parts.map((p) => p.body).join(SEP), { maxEntries: 360, maxLen: 30 });
+      if (packed.dict) {
+        src = src.replace(parts[0].full, () => `const __TCSS = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');\nconst THEME_BASE_CSS = __TCSS[0]!;`);
+        src = src.replace(parts[1].full, () => 'const THEME_CARDS_CSS = __TCSS[1]!;');
+        src = src.replace(parts[2].full, () => 'const THEME_SYNTAX_CSS = __TCSS[2]!;');
+        out.set(cssCompPath, `import { __u } from 'oasis:unpack';\n${src}`);
+      }
+    }
+  }
+  const vecCompPath = path.join(ROOT_DIR, 'packages/sensory-engine/src/vector-companions.ts');
+  if (fs.existsSync(vecCompPath)) {
+    const src = fs.readFileSync(vecCompPath, 'utf8');
+    const qm = /const QUIPS:[\s\S]*?= \{[\s\S]*?\n\};/.exec(src);
+    if (qm) {
+      const res = await build({
+        entryPoints: [vecCompPath], bundle: true, write: false,
+        format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+      });
+      const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+      const ids = mod.VECTOR_COMPANION_IDS;
+      const moods = 'idle working reading waiting complete error sleep poke'.split(' ');
+      if (Array.isArray(ids) && typeof mod.getVectorCompanionQuipPool === 'function') {
+        const rows = [];
+        for (const id of ids) {
+          rows.push(moods.map((m) => mod.getVectorCompanionQuipPool(id, m, 'en').join('|')).join(';'));
+          rows.push(moods.map((m) => mod.getVectorCompanionQuipPool(id, m, 'zh-CN').join('|')).join(';'));
+        }
+        if (!rows.some((r) => r.includes(SEP))) {
+          const packed = packLosslessString(rows.join(SEP), { maxEntries: 220, maxLen: 26 });
+          if (packed.dict) {
+            const replacement = `const QUIPS: Readonly<Record<VectorCompanionId, readonly [string, string]>> = /* @__PURE__ */ (() => {\n  const I = ${JSON.stringify(ids)}, R = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};\n  for (let i = 0; i < I.length; i++) o[I[i]!] = [R[i * 2]!, R[i * 2 + 1]!];\n  return o as Readonly<Record<VectorCompanionId, readonly [string, string]>>;\n})();`;
+            out.set(vecCompPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, qm.index)}${replacement}${src.slice(qm.index + qm[0].length)}`);
+          }
+        }
+      }
+    }
+  }
+  const presetSynPath = path.join(ROOT_DIR, 'packages/theme-engine/src/preset-syntax.ts');
+  if (fs.existsSync(presetSynPath)) {
+    const src = fs.readFileSync(presetSynPath, 'utf8');
+    const res = await build({
+      entryPoints: [presetSynPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    const cssKeys = ['THEME_EDITORIAL_CSS', 'THEME_FLAT_CSS', 'THEME_HAIRLINE_CSS', 'THEME_FRAMED_CSS'];
+    if (cssKeys.every((k) => typeof mod[k] === 'string')) {
+      const joined = cssKeys.map((k) => mod[k]).join(SEP);
+      const packed = packLosslessString(joined, { maxEntries: 360, maxLen: 30 });
+      if (packed.dict) {
+        const idx = src.indexOf('/**\n * Editorial Markdown');
+        if (idx > 0) {
+          out.set(presetSynPath, [
+            "import { __u } from 'oasis:unpack';",
+            src.slice(0, idx),
+            `const __CSS = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
+            'export const THEME_EDITORIAL_CSS = __CSS[0];',
+            'export const THEME_FLAT_CSS = __CSS[1];',
+            'export const THEME_HAIRLINE_CSS = __CSS[2];',
+            'export const THEME_FRAMED_CSS = __CSS[3];',
+          ].join('\n'));
+        }
+      }
     }
   }
   return out;
@@ -480,7 +679,7 @@ export async function browserCatalogs() {
     const hostKeys = hostEntries.map(([k]) => k);
     let hostExpr = JSON.stringify(hostKeys);
     if (hostKeys.every((k) => !k.includes(SEP))) {
-      const hp = packLosslessString(hostKeys.join(SEP), { maxEntries: 90, maxLen: 20 });
+      const hp = packLosslessString(hostKeys.join(SEP), { maxEntries: 180, maxLen: 24 });
       hostExpr = hp.dict
         ? `__u(${JSON.stringify(hp.data)},${JSON.stringify(hp.dict)}).split('\\x1f')`
         : `${JSON.stringify(hp.data)}.split('\\x1f')`;
@@ -495,12 +694,48 @@ export async function browserCatalogs() {
       '})();',
     ].join('\n'));
   }
+  const twPath = path.join(ROOT_DIR, 'packages/i18n/src/zh-tw.ts');
+  let twToZhTw = null;
+  if (fs.existsSync(twPath)) {
+    const res = await build({
+      entryPoints: [twPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    twToZhTw = mod.toZhTw;
+  }
   for (const [locale, { oasis, host }] of Object.entries(catalogs)) {
-    if (locale === 'en' || locale === 'zh-TW') continue;
+    if (locale === 'en') continue;
+    if (locale === 'zh-TW') {
+      if (typeof twToZhTw === 'function') {
+        const cnOasis = catalogs['zh-CN'].oasis;
+        const cnHost = catalogs['zh-CN'].host;
+        const packDelta = (src, dst) => {
+          const pairs = [];
+          for (const [k, v] of Object.entries(dst)) {
+            if (twToZhTw(src[k]) !== v) pairs.push(`${k}\x1e${v}`);
+          }
+          const raw = pairs.join(SEP);
+          const p = packLosslessString(raw, { maxEntries: 120, maxLen: 24 });
+          return p.dict ? `__u(${JSON.stringify(p.data)},${JSON.stringify(p.dict)})` : JSON.stringify(p.data);
+        };
+        const oExpr = packDelta(cnOasis, oasis);
+        const hExpr = packDelta(cnHost, host);
+        modules.set(path.join(dir, 'zh-TW.ts'), [
+          "import { __u } from 'oasis:unpack';",
+          "import { convertRecordToZhTw } from '../zh-tw.js';",
+          "import { ZH_CN_HOST, ZH_CN_OASIS } from './zh-CN.js';",
+          "const d = (s) => { const o = {}; if (!s) return o; for (const p of s.split('\\x1f')) { const i = p.indexOf('\\x1e'); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); } return o; };",
+          `export const ZH_TW_OASIS = /* @__PURE__ */ convertRecordToZhTw(ZH_CN_OASIS, d(${oExpr}));`,
+          `export const ZH_TW_HOST = /* @__PURE__ */ convertRecordToZhTw(ZH_CN_HOST, d(${hExpr}));`,
+        ].join('\n'));
+      }
+      continue;
+    }
     const oasisRaw = encodeCompact(catalogs.en.oasis, packValues(catalogs.en.oasis, oasis, locale, 'Oasis'));
     const hostRaw = encodeCompact(catalogs.en.host, packValues(catalogs.en.host, host, locale, 'Host'));
-    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw, { maxEntries: 380, maxLen: 24 }) : { data: oasisRaw, dict: '' };
-    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw, { maxEntries: 240, maxLen: 24 }) : { data: hostRaw, dict: '' };
+    const oasisPacked = typeof oasisRaw === 'string' ? packLosslessString(oasisRaw, { maxEntries: 660, maxLen: 26 }) : { data: oasisRaw, dict: '' };
+    const hostPacked = typeof hostRaw === 'string' ? packLosslessString(hostRaw, { maxEntries: 360, maxLen: 26 }) : { data: hostRaw, dict: '' };
     const name = locale.toUpperCase().replaceAll('-', '_');
     const oasisArgs = oasisPacked.dict ? `${JSON.stringify(oasisPacked.data)},${JSON.stringify(oasisPacked.dict)}` : JSON.stringify(oasisPacked.data);
     const hostArgs = hostPacked.dict ? `${JSON.stringify(hostPacked.data)},${JSON.stringify(hostPacked.dict)}` : JSON.stringify(hostPacked.data);
@@ -522,8 +757,33 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /^oasis:unpack$/, namespace: 'oasis' }, () => ({
         resolveDir: dir,
         contents: `
+          const __A = ${JSON.stringify(LZ_ALPHA)};
+          const __I = new Int8Array(128).fill(-1);
+          for (let i = 0; i < __A.length; i++) __I[__A.charCodeAt(i)] = i;
           export function __u(raw, dict) {
             if (!dict) return raw;
+            if (dict === ${JSON.stringify(LZ_ESC)}) {
+              let o = '';
+              for (let i = 0; i < raw.length; ) {
+                if (raw[i] !== ${JSON.stringify(LZ_ESC)}) { o += raw[i++]; continue; }
+                const n1 = raw[i + 1];
+                if (n1 === ${JSON.stringify(LZ_ESC)}) { o += ${JSON.stringify(LZ_ESC)}; i += 2; continue; }
+                let d, l;
+                if (n1 === ' ') {
+                  d = (__I[raw.charCodeAt(i + 2)] * ${LZ_BASE} + __I[raw.charCodeAt(i + 3)]) * ${LZ_BASE} + __I[raw.charCodeAt(i + 4)] + 1;
+                  l = __I[raw.charCodeAt(i + 5)] + ${LZ_MIN_LEN};
+                  i += 6;
+                } else {
+                  d = __I[raw.charCodeAt(i + 1)] * ${LZ_BASE} + __I[raw.charCodeAt(i + 2)] + 1;
+                  l = __I[raw.charCodeAt(i + 3)] + ${LZ_MIN_LEN};
+                  i += 4;
+                }
+                const p = o.length - d;
+                if (l <= d) o += o.slice(p, p + l);
+                else for (let k = 0; k < l; k++) o += o[p + k];
+              }
+              return o;
+            }
             const d = dict.split('\\x1f');
             let s = raw;
             for (let i = d.length - 1; i >= 0; i--) s = s.split(d[i][0]).join(d[i].slice(1));
@@ -566,8 +826,14 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[ab]|pet-quips-data|presets-meta|styles)\.ts$/ }, ({ path: file }) => {
-        if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[abc]|pet-quips-data|presets-meta|preset-syntax|css-compiler|host-css-layers|sidebar-beam|perimeter-ring|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|command-palette-view|overview-panel-views|styles)\.tsx?$/ }, ({ path: file }) => {
+        if (extraModules.has(file)) {
+          const loader = file.endsWith('.tsx')
+            ? 'tsx'
+            : /(?:preset-syntax|css-compiler|host-css-layers|sidebar-beam|perimeter-ring|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles)\.ts$/.test(file)
+              ? 'ts' : 'js';
+          return { contents: extraModules.get(file), resolveDir: path.dirname(file), loader };
+        }
       });
     },
   };

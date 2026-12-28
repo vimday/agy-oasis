@@ -109,7 +109,6 @@ html, body {
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
   transition: border-color 160ms var(--oasis-ease), box-shadow 160ms var(--oasis-ease);
 }
-.oasis-card:hover { border-color: color-mix(in srgb, var(--oasis-b2) 72%, var(--oasis-b1)); }
 .oasis-card.elevated { background: var(--oasis-s3); }
 .oasis-card-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -243,6 +242,8 @@ const STUDIO_FLAT_STYLES = `
 .oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
 .oasis-shell[data-flat="1"] .oasis-seg { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }
 .oasis-shell[data-flat="1"] .oasis-seg button[data-active="true"] { background: transparent; border-color: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
+.oasis-shell[data-surface="hairline"] .oasis-card { box-shadow: none; }
+.oasis-shell[data-surface="framed"] :is(.oasis-rail, .oasis-header) { border-color: var(--oasis-b2); }
 @container studio (max-width: 749px) {
   .oasis-shell[data-flat="1"] :is(.oasis-rail, .oasis-header, .oasis-settings-picker-bar) { border-color: transparent; }
   .oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }

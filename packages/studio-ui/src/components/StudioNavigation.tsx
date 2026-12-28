@@ -26,12 +26,13 @@ interface SearchProps extends Props {
   input: RefObject<HTMLInputElement>;
   jump: (feature: SearchFeature) => void;
   paused: boolean;
+  isDark?: boolean;
   hasCalendar: boolean;
   revealPreset: (id: ThemePresetId) => void;
   reveal: (id: string) => void;
 }
 
-export function PageSearch({ t, navigate, jump, paused, hasCalendar, sessions, reveal, input, revealPreset }: SearchProps) {
+export function PageSearch({ t, navigate, jump, paused, isDark, hasCalendar, sessions, reveal, input, revealPreset }: SearchProps) {
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<string | null>(null);
   const listId = useId();
@@ -53,8 +54,8 @@ export function PageSearch({ t, navigate, jump, paused, hasCalendar, sessions, r
       return { id, preview: undefined, Icon: icons[id], label: t(action?.key ?? labelKey),
         hint: t(action ? labelKey : GROUP_LABELS[group]), go: () => action ? jump(action) : navigate(id) };
     }),
-    ...themes.map(({ id, preview }) => ({ id: 'theme-' + id, Icon: IconPalette, label: t(`oasis.theme.${id}`),
-      hint: t('oasis.studio.appearance') + ' · ' + id, preview, go: () => revealPreset(id) })),
+    ...themes.map(({ id, preview, previewDark }) => ({ id: 'theme-' + id, Icon: IconPalette, label: t(`oasis.theme.${id}`),
+      hint: t('oasis.studio.appearance') + ' · ' + id, preview: isDark && previewDark ? previewDark : preview, go: () => revealPreset(id) })),
     ...results.map((s, index) => ({ id: 'session-' + index, identity: 'session:' + s.conversationId, preview: undefined, Icon: IconOrbit, label: s.title || s.conversationId,
       hint: s.source.toUpperCase() + ' · ' + s.model, go: () => reveal(s.conversationId) })),
   ];

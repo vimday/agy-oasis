@@ -42,7 +42,7 @@ export const SCENE_PICKER_STYLES = `
 .oasis-scene-picker button[data-scene][aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-b2));
   background: color-mix(in srgb, var(--oasis-accent) 4.2%, var(--oasis-s2));
-  box-shadow: var(--oasis-hi-edge, inset 0 1px 0 rgba(255,255,255,0.06)), 0 10px 26px -14px rgba(0,0,0,0.48);
+  box-shadow: var(--oasis-hi-edge, inset 0 1px 0 rgba(255,255,255,0.06)), var(--oasis-shadow-float, 0 10px 26px -14px rgba(0,0,0,0.22));
 }
 .oasis-scene-picker [aria-pressed="true"] .oasis-mode-check {
   opacity: 1; background: var(--oasis-accent); color: var(--oasis-accent-fg); border-color: transparent;

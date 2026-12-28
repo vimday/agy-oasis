@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
+import { loadWorkspaceModule } from './_helpers.mjs';
+
+const [protocol, themeEngine, i18n, sensory, pianoDark, pianoLight, shikiMod, daemonHelpers] = await Promise.all([
+  loadWorkspaceModule('protocol'),
+  loadWorkspaceModule('theme-engine'),
+  loadWorkspaceModule('i18n'),
+  loadWorkspaceModule('sensory-engine'),
+  loadWorkspaceModule('sensory-engine', 'piano-palettes-dark'),
+  loadWorkspaceModule('sensory-engine', 'piano-palettes-light'),
+  loadWorkspaceModule('stage-ui', 'modules/shiki-harmonizer'),
+  loadWorkspaceModule('daemon', 'desktop-pet-helpers'),
+]);
+
+describe('v2.27.0 APCA v2 Perceptual Engine, 38 Curated Themes, Host Coverage & Studio Workshop 2.0', () => {
+  it('Phase A: enforces APCA-W3 perceptual contrast, bidirectional light elevation, geodesic hue drift, inkWarmth & status separation across all 48 variants', () => {
+    assert.equal(protocol.THEME_PRESET_IDS.length, 38);
+    assert.equal(themeEngine.THEME_PRESETS.length, 38);
+
+    // APCA-W3 polarity sign & perceptual asymmetry
+    const lightOnDark = themeEngine.apcaContrast('#f0f0f0', '#101216');
+    const darkOnLight = themeEngine.apcaContrast('#101216', '#f0f0f0');
+    assert.ok(lightOnDark < -85, `expected negative Lc on dark bg, got ${lightOnDark}`);
+    assert.ok(darkOnLight > 90, `expected positive Lc on light bg, got ${darkOnLight}`);
+
+    // All 48 variants (38 presets + 10 adaptive dark counterparts)
+    for (const preset of themeEngine.THEME_PRESETS) {
+      const modes = preset.adaptive ? ['light', 'dark'] : [preset.mode];
+      for (const mode of modes) {
+        const seed = themeEngine.resolvePresetSeedForMode(preset.id, mode);
+        const tokens = themeEngine.generateThemeTokens(seed);
+        const { s0, s1, s2, s3, s4 } = tokens.surfaces;
+        // Zero #FFFFFF surface collapse on light presets
+        if (mode === 'light') {
+          assert.notEqual(s2, s4, `${preset.id}:light s2 and s4 must stay distinct`);
+          assert.notEqual(s1, s4, `${preset.id}:light s1 and s4 must stay distinct`);
+        }
+        // APCA + WCAG dual contrast reports
+        assert.ok(tokens.contrastReport.foregroundOnS1 >= 7.0, `${preset.id}:${mode} fg WCAG AAA`);
+        assert.ok(Math.abs(tokens.contrastReport.foregroundOnS1Lc) >= 75, `${preset.id}:${mode} fg APCA Lc >= 75`);
+        assert.ok(tokens.contrastReport.mutedOnS1 >= 4.5, `${preset.id}:${mode} muted WCAG >= 4.5`);
+        assert.ok(Math.abs(tokens.contrastReport.primaryForegroundOnPrimaryLc) >= 50, `${preset.id}:${mode} primary btn APCA`);
+        assert.ok(themeEngine.contrastRatio(tokens.accent.destructiveForeground, tokens.status.error) >= 4.5, `${preset.id}:${mode} destructiveForeground contrast`);
+        // 16-color contrast-solved ANSI palette + cursor + selectionBg
+        assert.ok(tokens.ansi && Object.keys(tokens.ansi).length === 18, `${preset.id}:${mode} 16 ANSI colors + cursor + selectionBg`);
+        for (const k of ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan']) {
+          assert.ok(themeEngine.contrastRatio(tokens.ansi[k], s0) >= 3.2, `${preset.id}:${mode} ansi.${k} readable on s0`);
+        }
+        // 38/38 curated syntax palettes readable on s1
+        const syn = themeEngine.resolvePresetSyntax(preset.id, mode === 'dark', tokens.syntax);
+        for (const [k, hex] of Object.entries(syn)) {
+          const minR = k === 'comment' ? 3.5 : 4.2;
+          assert.ok(themeEngine.contrastRatio(hex, s1) >= minR, `${preset.id}:${mode} syn.${k} >= ${minR}`);
+        }
+      }
+    }
+
+    // Kanagawa Dark warm Fuji parchment inkWarmth
+    const kanagawaDark = themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode('kanagawa', 'dark'));
+    const kInk = themeEngine.hexToOklch(kanagawaDark.inks.foreground);
+    assert.ok(kInk.c >= 0.01 && kInk.h >= 60 && kInk.h <= 120, `Kanagawa dark ink should carry warm parchment tint, got ${kanagawaDark.inks.foreground}`);
+
+    // Onyx defaults to flat borderless with muted in [5.0, 7.5]
+    assert.equal(themeEngine.getThemePreset('onyx').flat, true);
+    const onyx = themeEngine.generatePresetTokens('onyx');
+    assert.ok(onyx.contrastReport.mutedOnS1 >= 5.0 && onyx.contrastReport.mutedOnS1 <= 7.8, `onyx muted ${onyx.contrastReport.mutedOnS1}`);
+
+    // Monochrome beamOrb stays achromatic on Monolith & Titanium
+    for (const monoId of ['monolith', 'titanium']) {
+      const t = themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode(monoId, 'dark'));
+      for (const stop of t.beamOrb.stops) {
+        assert.ok(themeEngine.hexToOklch(stop).c <= 0.055, `${monoId} beamOrb stop ${stop} stays crisp metallic`);
+      }
+    }
+
+    // Rams, Flexoki, Kanagawa dual-polarity flagships + piano palettes + 13 locales
+    for (const id of ['flexoki', 'kanagawa', 'rams']) {
+      const p = themeEngine.getThemePreset(id);
+      assert.equal(p.adaptive, true);
+      assert.equal(p.school, 'flagship');
+      assert.ok(pianoDark.DARK_PIANO_PALETTES[id], `${id} dark piano palette`);
+      assert.ok(pianoLight.LIGHT_PIANO_PALETTES[id], `${id} light piano palette`);
+    }
+    const newKeys = [
+      'oasis.theme.flexoki', 'oasis.theme.kanagawa', 'oasis.theme.rams',
+      'oasis.theme.surfaceStyle', 'oasis.theme.surfaceLayered', 'oasis.theme.surfaceHairline',
+      'oasis.theme.surfaceFramed', 'oasis.theme.surfaceFlat',
+      'oasis.theme.glassMaterial', 'oasis.theme.glassOpaque', 'oasis.theme.glassSubtle', 'oasis.theme.glassLiquid',
+      'oasis.theme.ambientWash', 'oasis.theme.washOff', 'oasis.theme.washSubtle', 'oasis.theme.washLuminous',
+      'oasis.theme.syntaxStyle', 'oasis.theme.syntaxPreset', 'oasis.theme.syntaxCalm', 'oasis.theme.syntaxMono',
+      'oasis.theme.craftDrawer', 'oasis.theme.polarity', 'oasis.theme.surfaceChroma',
+      'oasis.theme.radiusScale', 'oasis.theme.userBubbleTint', 'oasis.theme.shareCode', 'oasis.theme.importCode',
+      'oasis.theme.copiedCode', 'oasis.theme.importedCode', 'oasis.theme.invalidCode',
+      'oasis.theme.searchPresets',
+    ];
+    for (const loc of i18n.SUPPORTED_LOCALES) {
+      const tr = i18n.createOasisI18n(loc);
+      for (const key of newKeys) {
+        assert.ok(tr.tOasis(key) && tr.tOasis(key) !== key, `${loc} missing ${key}`);
+      }
+    }
+  });
+
+  it('Phase B: compiles 4-way surface styles, glass/wash/syntax controls, 16 ANSI + Monaco/Diff + Shiki vars, CJK micro-typography & Shiki harmonizer', () => {
+    const baseSeed = themeEngine.resolvePresetSeedForMode('flexoki', 'dark');
+    const cssHairline = themeEngine.compileSeedToCss(baseSeed, {
+      themeId: 'flexoki', surfaceStyle: 'hairline', glassMaterial: 'subtle', ambientWash: 'luminous', syntaxStyle: 'calm',
+      monoFontFamily: 'FiraCode Nerd Font Mono', italicFontFamily: 'Maple Mono NF CN', italicComments: true,
+    }).css;
+
+    // 16 ANSI + Monaco/Diff/Gutter + Shiki vars + destructive-foreground + dialog glass + CodeMirror
+    for (const needle of [
+      '--vscode-terminal-ansiBlack:', '--vscode-terminal-ansiBrightCyan:', '--vscode-editorLineNumber-foreground:',
+      '--vscode-gitDecoration-modifiedResourceForeground:', '--shiki-token-keyword:', '--destructive-foreground:',
+      '[data-oasis-syn="keyword"]', '.tok-comment', '[role="dialog"]', 'accent-color:var(--primary)',
+      'font-synthesis-weight:none', 'text-wrap:balance', 'text-autospace:normal',
+      'backdrop-filter:blur(10px) saturate(120%)!important', '9.5%',
+    ]) {
+      assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
+    }
+    // Hairline surface rules applied
+    assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');
+
+    // Opaque glass disables backdrop-filter blur
+    const cssOpaque = themeEngine.compileSeedToCss(baseSeed, { themeId: 'flexoki', glassMaterial: 'opaque', ambientWash: 'off' }).css;
+    assert.ok(cssOpaque.includes('backdrop-filter:none!important'));
+    assert.ok(!cssOpaque.includes('radial-gradient(ellipse 75% 180px'));
+
+    // applySyntaxStyle calm & mono
+    const baseTokens = themeEngine.generateThemeTokens(baseSeed);
+    const monoSyn = themeEngine.applySyntaxStyle(baseTokens.syntax, 'mono', baseTokens.surfaces.s1, baseTokens.inks.foreground, baseTokens.inks.mutedForeground, baseTokens.accent.primary, true);
+    assert.equal(monoSyn.fn, baseTokens.inks.foreground);
+    assert.equal(monoSyn.type, baseTokens.inks.foreground);
+
+    // Shiki harmonizer classifies inline colored spans accurately
+    assert.equal(shikiMod.classifyShikiSpan('#6a737d', '// comment', true), 'comment');
+    assert.equal(shikiMod.classifyShikiSpan('#c792ea', 'const'), 'keyword');
+    assert.equal(shikiMod.classifyShikiSpan('#98c379', "'hello'"), 'string');
+    assert.equal(shikiMod.classifyShikiSpan('#d19a66', '42'), 'number');
+    assert.equal(shikiMod.classifyShikiSpan('#61afef', 'render'), 'fn');
+    assert.equal(shikiMod.classifyShikiSpan('#61afef', 'ThemeConfig'), 'type');
+    assert.equal(shikiMod.classifyShikiSpan('#abb2bf', '=>'), 'punct');
+
+    // Monochrome perimeter ring preserves silver/graphite on Monolith
+    const monoTokens = themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode('monolith', 'dark'));
+    const monoIdle = sensory.resolvePerimeterStops('monolith', true, 40, monoTokens.accent.primary, 'idle', monoTokens.beamOrb.stops, 0);
+    const monoFast = sensory.resolvePerimeterStops('monolith', true, 40, monoTokens.accent.primary, 'working', monoTokens.beamOrb.stops, 240);
+    assert.equal(monoIdle.c1, monoTokens.beamOrb.stops[0]);
+    assert.equal(monoIdle.c3, monoTokens.beamOrb.stops[2]);
+    assert.notEqual(monoFast.c3, monoIdle.c3);
+    assert.ok(themeEngine.hexToOklch(monoFast.c3).c <= 0.055, 'monolith fast prism stays silver/achromatic');
+
+    // DesktopPet CSS parser supports oklch(), rgb(), and hex host vars + returns surfaceHex & fgHex
+    const cfgOff = protocol.OasisConfigSchema.parse({ theme: { applyToHost: false, preset: 'ocean' } });
+    const petFromOklch = daemonHelpers.resolvePetThemePalette(cfgOff, {
+      isDark: true,
+      vars: { '--primary': 'oklch(72% 0.14 210)', '--background': 'rgb(15, 17, 26)', '--foreground': '#eeffff' },
+    }, true);
+    assert.match(petFromOklch.accentHex, /^#[0-9a-f]{6}$/i);
+    assert.equal(petFromOklch.surfaceHex, '#0f111a');
+    assert.equal(petFromOklch.fgHex, '#eeffff');
+
+    const cfgLightHost = protocol.OasisConfigSchema.parse({ theme: { applyToHost: true, preset: 'flexoki', params: { mode: 'light' } } });
+    const petFromOasis = daemonHelpers.resolvePetThemePalette(cfgLightHost, { isDark: true }, false);
+    assert.match(petFromOasis.surfaceHex, /^#[0-9a-f]{6}$/i);
+    assert.match(petFromOasis.fgHex, /^#[0-9a-f]{6}$/i);
+    assert.ok(themeEngine.hexToOklch(petFromOasis.surfaceHex).l > 0.85, 'light Flexoki pet pill surface is light');
+  });
+
+  it('Phase C: Studio Workshop 2.0 (Craft Drawer, Share/Import code, Preset Search, Live Syntax/APCA Preview, UI Font & Code Size)', async (t) => {
+    const { render, h, createDefaultSnapshot, createOasisI18n, OasisApp } = await loadStudio();
+    const { encodeThemeShareCode, decodeThemeShareCode } = await loadWorkspaceModule('studio-ui', 'components/AtelierCraftDrawer');
+    const en = createOasisI18n('en');
+
+    // Share code roundtrip + malformed rejection
+    const sample = {
+      ...createDefaultSnapshot().theme,
+      preset: 'kanagawa', mode: 'dark', hue: 224, chroma: 0.12, lightness: 0.21, contrast: 1.05,
+      warmth: 0.25, surfaceChroma: 0.012, radiusScale: 1.15, surfaceStyle: 'hairline',
+      glassMaterial: 'subtle', ambientWash: 'luminous', syntaxStyle: 'calm',
+    };
+    const code = encodeThemeShareCode(sample);
+    assert.ok(code.startsWith('oasis1:'));
+    const decoded = decodeThemeShareCode(code);
+    assert.equal(decoded?.preset, 'kanagawa');
+    assert.equal(decoded?.mode, 'dark');
+    assert.equal(decoded?.surfaceStyle, 'hairline');
+    assert.equal(decoded?.glassMaterial, 'subtle');
+    assert.equal(decoded?.ambientWash, 'luminous');
+    assert.equal(decoded?.syntaxStyle, 'calm');
+    assert.equal(decoded?.radiusScale, 1.15);
+    assert.equal(decodeThemeShareCode('bad:code'), null);
+    assert.equal(decodeThemeShareCode('oasis1:not-json'), null);
+
+    // Mount Appearance Workshop 2.0
+    const cleanup = installDocument();
+    const root = new TestElement('div');
+    const writes = [];
+    const snapshot = createDefaultSnapshot();
+    snapshot.language = 'en';
+    snapshot.hostAppearance = { isDark: true };
+    render(h(OasisApp, {
+      layoutMode: 'full',
+      initialSection: 'atelier',
+      transport: { updateTheme: async (patch) => { writes.push(patch); return { ok: true }; } },
+      externalSnapshot: snapshot,
+    }), root);
+    t.after(() => { render(null, root); cleanup(); });
+
+    // Live Preview badge shows APCA Lc
+    const badge = root.by('class', 'oasis-preview-badge');
+    assert.match(badge.textContent, /WCAG (AAA|AA) · \d+\.\d:1 · Lc \d+/);
+
+    // Preset search filters live down to matching theme (e.g. "Kanagawa")
+    const presetSearch = root.by('aria-label', en.tOasis('oasis.theme.searchPresets'));
+    assert.ok(presetSearch, 'preset search input present');
+    presetSearch.value = 'kanagawa';
+    await presetSearch.fire('input');
+    const filteredCards = root.all((el) => el.getAttribute('data-preset'));
+    assert.equal(filteredCards.length, 1);
+    assert.equal(filteredCards[0].getAttribute('data-preset'), 'kanagawa');
+    presetSearch.value = '';
+    await presetSearch.fire('input');
+    assert.equal(root.all((el) => el.getAttribute('data-preset')).length, 38);
+
+    // Craft Drawer toggles open, switches surfaceStyle -> hairline & glassMaterial -> subtle
+    const craftToggle = root.by('class', 'oasis-craft-toggle');
+    assert.equal(craftToggle.getAttribute('aria-expanded'), 'false');
+    await craftToggle.fire('click');
+    assert.equal(craftToggle.getAttribute('aria-expanded'), 'true');
+
+    const hairlineBtn = root.all((el) => el.tagName === 'button' && el.textContent === en.tOasis('oasis.theme.surfaceHairline'))[0];
+    assert.ok(hairlineBtn, 'Hairline surface button visible inside Craft Drawer');
+    await hairlineBtn.fire('click');
+    assert.equal(writes.at(-1)?.surfaceStyle, 'hairline');
+    assert.equal(writes.at(-1)?.flatBorderless, false);
+
+    const subtleGlassBtn = root.all((el) => el.tagName === 'button' && el.textContent === en.tOasis('oasis.theme.glassSubtle'))[0];
+    assert.ok(subtleGlassBtn, 'Subtle glass button visible inside Craft Drawer');
+    await subtleGlassBtn.fire('click');
+    assert.equal(writes.at(-1)?.glassMaterial, 'subtle');
+
+    // Typography card exposes UI Font and Code Font Size controls
+    assert.ok(root.textContent.includes('UI Sans Font Stack'), 'UI font control present');
+    assert.ok(root.textContent.includes('Code Size'), 'Code font size slider present');
+  });
+});

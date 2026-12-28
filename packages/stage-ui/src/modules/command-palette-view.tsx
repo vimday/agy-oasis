@@ -65,7 +65,8 @@ function PaletteIcon({ id, unmuteAction, scheme }: { id: string; unmuteAction: b
     return <img width="44" height="30" src={sceneArt(name, scheme)} alt="" draggable={false} />;
   }
   if (kind === 'theme' && name !== 'native') {
-    const preview = getPresetMeta(name).preview;
+    const meta = getPresetMeta(name);
+    const preview = scheme === 'dark' && meta.previewDark ? meta.previewDark : meta.preview;
     return <span class="oasis-cp-chip" style={{ background: preview.s1, color: preview.primary }} />;
   }
   const Icon = kind === 'tab' ? STUDIO_PAGE_ICONS[name as keyof typeof STUDIO_PAGE_ICONS]

@@ -208,6 +208,7 @@ export async function handleConfigAndThemeRoutes(
             Object.assign(p, PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS]);
             if (meta.adaptive) p.mode = 'auto';
             p.flatBorderless = Boolean(meta.flat);
+            p.surfaceStyle = meta.flat ? 'flat' : 'layered';
           }
           if (isFiniteNum(body.hue)) p.accentHue = body.hue;
           if (isFiniteNum(body.surfaceHue)) p.surfaceHue = body.surfaceHue;
@@ -217,8 +218,17 @@ export async function handleConfigAndThemeRoutes(
           if (isFiniteNum(body.contrast)) p.contrast = body.contrast;
           if (isFiniteNum(body.surfaceChroma)) p.surfaceChroma = body.surfaceChroma;
           if (isFiniteNum(body.warmth)) p.warmth = body.warmth;
+          if (isFiniteNum(body.inkWarmth)) p.inkWarmth = body.inkWarmth;
           if (isFiniteNum(body.radiusScale)) p.radiusScale = body.radiusScale;
+          if (isFiniteNum(body.fontWeightScale)) p.fontWeightScale = body.fontWeightScale;
           if (typeof body.mode === 'string') p.mode = body.mode;
+          if (typeof body.circadianWarmth === 'boolean') p.circadianWarmth = body.circadianWarmth;
+          if (typeof body.compactLayout === 'boolean') p.compactLayout = body.compactLayout;
+          if (typeof body.userBubbleTint === 'boolean') p.userBubbleTint = body.userBubbleTint;
+          if (typeof body.surfaceStyle === 'string') { p.surfaceStyle = body.surfaceStyle; p.flatBorderless = body.surfaceStyle === 'flat'; }
+          if (typeof body.glassMaterial === 'string') p.glassMaterial = body.glassMaterial;
+          if (typeof body.ambientWash === 'string') p.ambientWash = body.ambientWash;
+          if (typeof body.syntaxStyle === 'string') p.syntaxStyle = body.syntaxStyle;
           if (typeof body.fontFamily === 'string') p.fontFamily = body.fontFamily;
           if (typeof body.monoFontFamily === 'string') p.monoFontFamily = body.monoFontFamily;
           if (typeof body.italicFontFamily === 'string') p.italicFontFamily = body.italicFontFamily;
@@ -229,7 +239,7 @@ export async function handleConfigAndThemeRoutes(
           if (typeof body.italicKeywords === 'boolean') p.italicKeywords = body.italicKeywords;
           if (typeof body.fontThicken === 'boolean') p.fontThicken = body.fontThicken;
           if (typeof body.applyMonoToUi === 'boolean') p.applyMonoToUi = body.applyMonoToUi;
-          if (typeof body.flatBorderless === 'boolean') p.flatBorderless = body.flatBorderless;
+          if (typeof body.flatBorderless === 'boolean') { p.flatBorderless = body.flatBorderless; if (typeof body.surfaceStyle !== 'string') p.surfaceStyle = body.flatBorderless ? 'flat' : 'layered'; }
           return ctx.settings.updateConfig({
             theme: {
               ...(typeof body.applyToHost === 'boolean' ? { applyToHost: body.applyToHost } : {}),

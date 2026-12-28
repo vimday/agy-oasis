@@ -1,4 +1,7 @@
-import { clamp, hasCustomTypography, hexToOklch, isFlatMaterialPreset, normalizeHue, resolvePresetSyntax, resolveTypographyVars, solveContrastOklch } from '@agy-oasis/theme-engine';
+import {
+  applySyntaxStyle, clamp, hasCustomTypography, hexToOklch, normalizeHue, resolvePresetSyntax,
+  resolveSurfaceStyle, resolveTypographyVars, solveContrastOklch, type SurfaceStyle,
+} from '@agy-oasis/theme-engine';
 import { resolvePreviewTokens } from './host-theme-detect.js';
 import type { ThemeParams } from './types.js';
 
@@ -6,6 +9,7 @@ export interface StudioThemeState {
   readonly isDark: boolean;
   readonly applyToHost: boolean;
   readonly flat?: boolean;
+  readonly surfaceStyle?: SurfaceStyle;
   readonly preset: string;
   readonly vars: Record<string, string>;
 }
@@ -59,13 +63,18 @@ export function resolveStudioThemeState(
     4.65,
     isDark ? 'lighter' : 'darker',
   );
-  const flat = theme.flatBorderless ?? isFlatMaterialPreset(theme.preset);
-  const syn = resolvePresetSyntax(theme.preset, isDark, tokens.syntax);
-  const cardShadow = flat ? 'none' : `${b.hi}, ${i.cardShadow}`;
+  const surfaceStyle = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
+  const flat = surfaceStyle === 'flat';
+  const hairline = surfaceStyle === 'hairline';
+  const framed = surfaceStyle === 'framed';
+  const rawSyn = resolvePresetSyntax(theme.preset, isDark, tokens.syntax);
+  const syn = applySyntaxStyle(rawSyn, theme.syntaxStyle, s.s1, inks.foreground, inks.mutedForeground, accent.primary, isDark);
+  const cardShadow = (flat || hairline) ? 'none' : `${b.hi}, ${i.cardShadow}`;
   const flatZeroShadow = '0 0 0 0 transparent';
   const flatCard = `color-mix(in srgb, ${inks.foreground} ${isDark ? 3.2 : 3.5}%, ${s.s1})`;
   const flatCtrl = `color-mix(in srgb, ${inks.foreground} ${isDark ? 6.2 : 5.8}%, ${s.s1})`;
   const flatHover = `color-mix(in srgb, ${inks.foreground} ${isDark ? 10 : 8.5}%, ${s.s1})`;
+  const glassOp = theme.glassMaterial === 'opaque' ? 100 : theme.glassMaterial === 'subtle' ? (isDark ? 92 : 95) : (isDark ? 84 : 88);
   const vars: Record<string, string> = {
     'color-scheme': tokens.mode,
     /* Exact 5-tier OKLCH parity with Host Main Page (`css-compiler.ts`);
@@ -78,8 +87,8 @@ export function resolveStudioThemeState(
     '--oasis-s4': flat ? flatHover : `color-mix(in srgb, ${inks.foreground} ${isDark ? 11 : 9}%, ${s.s2})`,
     '--oasis-b1': b.b1,
     '--oasis-b2': b.b2,
-    '--oasis-card-border': flat ? 'transparent' : b.b1,
-    '--oasis-hi': flat ? flatZeroShadow : b.hi,
+    '--oasis-card-border': flat ? 'transparent' : framed ? b.b2 : b.b1,
+    '--oasis-hi': (flat || hairline) ? flatZeroShadow : b.hi,
     '--oasis-fg': inks.foreground,
     '--oasis-fg2': inks.secondaryForeground,
     '--oasis-fg3': inks.mutedForeground,
@@ -92,13 +101,14 @@ export function resolveStudioThemeState(
     '--oasis-err': status.error,
     '--oasis-card-shadow': cardShadow,
     '--oasis-theme-card-shadow': cardShadow,
+    '--oasis-shadow-float': i.floatShadow,
     '--oasis-theme-r-sm': studioRadius(7),
     '--oasis-theme-r-md': studioRadius(9),
     '--oasis-theme-r-lg': studioRadius(12),
     '--oasis-theme-r-xl': studioRadius(14),
     '--oasis-seg-thumb-bg': flat ? `color-mix(in srgb, ${accent.primary} ${isDark ? 14 : 11}%, ${s.s1})` : (isDark ? s.s3 : s.s4),
-    '--oasis-hi-edge': flat ? flatZeroShadow : b.hi,
-    '--oasis-glass': `color-mix(in srgb, ${s.s4} 86%, transparent)`,
+    '--oasis-hi-edge': (flat || hairline) ? flatZeroShadow : b.hi,
+    '--oasis-glass': glassOp === 100 ? s.s4 : `color-mix(in srgb, ${s.s4} ${glassOp}%, transparent)`,
     /* Host/shadcn semantic aliases for shared subcomponents & scrollbars */
     '--sidebar': flat ? s.s1 : s.s0,
     '--background': s.s1,
@@ -123,7 +133,7 @@ export function resolveStudioThemeState(
     '--oasis-syn-punct': syn.punct,
     ...typoVars,
   };
-  return { isDark, applyToHost: true, flat, preset: theme.preset, vars };
+  return { isDark, applyToHost: true, flat, surfaceStyle, preset: theme.preset, vars };
 }
 
 export function syncStudioThemeVars(

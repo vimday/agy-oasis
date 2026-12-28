@@ -13,8 +13,8 @@ export const APPEARANCE_STYLES = `
 .oasis-tuning { border-top: 1px solid var(--oasis-b1); padding-top: 12px; }
 .oasis-workbench {
   margin: 0; display: grid; grid-template-columns: 24% minmax(0,1fr);
-  border: 1px solid; border-radius: 14px; overflow: hidden;
-  align-content: stretch; box-shadow: 0 8px 24px -14px rgba(0,0,0,.32);
+  border: 1px solid; border-radius: var(--oasis-r-xl); overflow: hidden;
+  align-content: stretch; box-shadow: var(--oasis-card-shadow, 0 6px 20px -12px rgba(0,0,0,.16));
 }
 .oasis-preview-rail {
   border-right: 1px solid var(--preview-line); padding: 12px 11px 14px;
@@ -42,8 +42,15 @@ export const APPEARANCE_STYLES = `
 .oasis-preview-badge { padding: 2px 9px; border-radius: 999px; border: 0; font-family: var(--oasis-mono); font-size: 11px; }
 .oasis-preview-thread { width: 100%; margin: 18px auto; max-width: 500px; display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; overflow-wrap: break-word; }
 .oasis-preview-thread > span { justify-self: end; font-weight: 500; padding: 6px 14px; border-radius: 14px 14px 4px 14px; border: 1px solid; }
-.oasis-preview-thread > div { display: flex; align-items: center; gap: 8px; }
-.oasis-preview-thread code { padding: 9px 12px; border: 1px solid; border-radius: 10px; font: 400 12px/1.5 var(--oasis-mono); }
+.oasis-preview-thread > div { display: flex; align-items: flex-start; gap: 8px; }
+.oasis-preview-thread code { flex: 1; padding: 9px 12px; border: 1px solid; border-radius: var(--oasis-r-md); font: 400 11.5px/1.55 var(--oasis-mono); display: block; }
+.oasis-preview-diff { display: flex; gap: 8px; margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--preview-line); font-size: 10.5px; }
+.oasis-preview-diff span { padding: 0 5px; border-radius: 3px; }
+.oasis-preview-glass {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  font-size: 10.5px; border: 1px solid var(--preview-line); align-self: flex-start;
+}
+.oasis-preview-desc { font-size: 11px; color: var(--preview-muted); line-height: 1.4; margin: 2px 0 0; }
 .oasis-preview-composer { width: 100%; margin-inline: auto; max-width: 500px; display: flex; align-items: center; padding: 7px 8px 7px 12px; gap: 10px;
   font-size: 11px; border: 1px solid; border-radius: 999px; }
 .oasis-elevations { display: flex; width: 94px; height: 17px; border-radius: 5px; overflow: hidden; border: 1px solid; }
@@ -90,7 +97,22 @@ export const APPEARANCE_STYLES = `
   .oasis-compare-accent { padding: 3px; }
   .oasis-compare-actions { padding: 4px; }
 }
+.oasis-theme-browser-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .oasis-theme-browser .oasis-seg { justify-self: start; }
+.oasis-preset-search { flex: 1 1 130px; max-width: 210px; min-height: 30px; font-size: 12px; }
+.oasis-craft-drawer { border-top: 1px solid var(--oasis-b1); padding-top: 10px; }
+.oasis-craft-toggle {
+  width: 100%; border: 0; background: transparent; padding: 2px 0; font: inherit;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; font-weight: 500; color: var(--oasis-fg2); user-select: none; cursor: pointer;
+}
+.oasis-craft-toggle:hover { color: var(--oasis-fg); }
+.oasis-craft-drawer[data-open="true"] .oasis-craft-toggle { color: var(--oasis-fg); }
+.oasis-craft-body { display: grid; gap: 12px; padding-top: 12px; }
+.oasis-craft-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.oasis-craft-row > span { font-size: 12px; color: var(--oasis-fg2); }
+.oasis-craft-share { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.oasis-craft-share .oasis-input { flex: 1 1 140px; min-height: 28px; font-size: 11px; }
 .oasis-seg-count { font-size: 11px; opacity: .8; }
 .oasis-color-choices { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
 .oasis-preset-group-label {
@@ -131,8 +153,8 @@ export const APPEARANCE_STYLES = `
     grid-template-rows: minmax(min-content, 1fr) auto;
   }
   .oasis-theme-browser { grid-column: 2; grid-row: 1 / 3; }
-  .oasis-workbench { grid-template-columns: minmax(0,1fr); }
-  .oasis-preview-rail { display: none; }
+  .oasis-workbench { grid-template-columns: 22% minmax(0, 1fr); }
+  .oasis-preview-rail { display: flex; }
 }
 @container content (min-width: 1030px) {
   .oasis-workbench { grid-template-columns: 25% minmax(0, 1fr); }
