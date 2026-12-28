@@ -1,10 +1,12 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'atelier', 'folio', 'inkslate', 'nocturne', 'ocean', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
+  'atelier', 'folio', 'inkslate', 'nocturne', 'monolith', 'kanso', 'ocean', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'onyx', 'palenight', 'oceanic', 'darker', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
 ]);
+
+const FLAT_DARK_SCHOOL = new Set(['onyx', 'palenight', 'oceanic', 'darker']);
 
 type PresetSeedInput = Omit<OklchThemeSeed, 'mode' | 'radiusScale' | 'fontWeightScale'>;
 
@@ -23,8 +25,9 @@ function makePreset(
   const darkSeed = darkCounterpart
     ? Object.freeze({ mode: 'dark' as const, ...darkCounterpart, radiusScale: 1.0, fontWeightScale: 1.0 })
     : undefined;
+  const school = darkSeed ? 'flagship' : mode === 'light' ? 'light' : FLAT_DARK_SCHOOL.has(id) ? 'flatDark' : 'classicDark';
   return Object.freeze({
-    id, name, zhName, description, mode, beamPaletteId,
+    id, name, zhName, description, mode, school, beamPaletteId,
     ...(darkSeed ? { adaptive: true, seeds: Object.freeze({ light: lightOrPrimary, dark: darkSeed }) } : {}),
     ...(flat ? { flat: true } : {}),
     seed: lightOrPrimary,
@@ -59,6 +62,22 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     'light', 'nocturne-orchid',
     { surfaceHue: 278, surfaceChroma: 0.0105, baseL: 0.967, stepDeltaL: 0.021, accentHue: 294, accentChroma: 0.132, warmth: -0.02, contrast: 1.04 },
     { surfaceHue: 276, surfaceChroma: 0.0220, baseL: 0.194, stepDeltaL: 0.029, accentHue: 296, accentChroma: 0.128, warmth: -0.04, contrast: 1.04 },
+  ),
+  makePreset(
+    'monolith', 'Monolith', '极简冷岩',
+    'Adaptive architectural monochrome: zero-cast cool obsidian graphite (#0D0E0F) with glacial silver-ice focal & Swiss gallery plaster (#F9FAFB) with razor slate ink.',
+    'light', 'monolith-silver',
+    { surfaceHue: 250, surfaceChroma: 0.0022, baseL: 0.985, stepDeltaL: 0.017, accentHue: 252, accentChroma: 0.040, accentL: 0.36, warmth: 0.0, contrast: 1.04 },
+    { surfaceHue: 255, surfaceChroma: 0.0032, baseL: 0.162, stepDeltaL: 0.022, accentHue: 252, accentChroma: 0.045, accentL: 0.84, warmth: 0.0, contrast: 1.04 },
+    true,
+  ),
+  makePreset(
+    'kanso', 'Kanso', '枯山石庭',
+    'Adaptive Kinfolk dry-garden editorial: zero-yellowing limestone-washi paper (#F7F4EF) & charred cedar sumi-slate (#171412) with quiet Kyoto moss-jade accents.',
+    'light', 'kanso-jade',
+    { surfaceHue: 82, surfaceChroma: 0.0075, baseL: 0.968, stepDeltaL: 0.019, accentHue: 158, accentChroma: 0.072, accentL: 0.48, warmth: 0.06, contrast: 1.04 },
+    { surfaceHue: 70, surfaceChroma: 0.0062, baseL: 0.194, stepDeltaL: 0.022, accentHue: 158, accentChroma: 0.068, accentL: 0.74, warmth: 0.04, contrast: 1.04 },
+    true,
   ),
   makePreset(
     'ocean', 'Ocean', '深海平境',

@@ -10,11 +10,11 @@ import type { StageState } from './types.js';
 export const SHADOW_POLARITY_CSS = `
 :host{
   color-scheme:light;
-  --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,var(--card,#ffffff))) 92%,transparent);
-  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#f8f9fb))) 90%,transparent);
-  --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#ffffff))) 95%,transparent);
+  --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,var(--card,#ffffff))) 84%,transparent);
+  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#f8f9fb))) 86%,transparent);
+  --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#ffffff))) 90%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,var(--card,#ffffff)));
-  --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);
+  --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 84%,transparent);
   --oasis-scrim:rgba(15,23,42,.24);
   --oasis-font:var(--font-sans,"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);
   --oasis-mono:var(--font-mono,"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace);
@@ -36,11 +36,11 @@ export const SHADOW_POLARITY_CSS = `
 }
 :host([data-oasis-scheme="dark"]){
   color-scheme:dark;
-  --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b)))) 92%,transparent);
-  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#14161b))) 90%,transparent);
-  --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#1d2028))) 94%,transparent);
+  --oasis-glass-bg:color-mix(in srgb,var(--oasis-s4,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b)))) 82%,transparent);
+  --oasis-glass-card:color-mix(in srgb,var(--oasis-s2,var(--card,var(--background,#14161b))) 84%,transparent);
+  --oasis-glass-raised:color-mix(in srgb,var(--oasis-s3,var(--secondary,var(--popover,#1d2028))) 88%,transparent);
   --oasis-opaque-surface:var(--oasis-s3,var(--popover,color-mix(in srgb,var(--foreground,#e5e8f0) 8%,var(--background,#14161b))));
-  --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 93%,transparent);
+  --oasis-glass-surface:color-mix(in srgb,var(--oasis-opaque-surface) 82%,transparent);
   --oasis-scrim:rgba(0,0,0,.52);
   --oasis-fg:var(--foreground,#e5e8f0);
   --oasis-muted:var(--muted-foreground,#8c95a6);

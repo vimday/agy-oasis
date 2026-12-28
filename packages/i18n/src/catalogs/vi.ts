@@ -1,4 +1,5 @@
 import { VI_REFINEMENT_OASIS } from './vi-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { VI_HOST } from './host/vi.js';
 
@@ -340,4 +341,5 @@ export const VI_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': 'Vòng chu vi',
   'oasis.stage.desktopRelay': 'Chuyển tiếp máy tính',
   ...VI_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.vi,
 });

@@ -63,8 +63,8 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     assert.deepEqual(writes, [{ autoRelaunchHost: true }]);
   });
 
-  it('[P0 #2] all 33 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, bevel or flat chrome, crisp Studio radii, and harmonized --oasis-theme-week', () => {
-    assert.equal(themeEngine.THEME_PRESETS.length, 33);
+  it('[P0 #2] all 35 OKLCH presets preserve non-inverted hover/track elevation, light s2 tint, bevel or flat chrome, crisp Studio radii, and harmonized --oasis-theme-week', () => {
+    assert.equal(themeEngine.THEME_PRESETS.length, 35);
     for (const preset of themeEngine.THEME_PRESETS) {
       const tokens = themeEngine.generatePresetTokens(preset.id);
       const isDark = preset.mode === 'dark';
@@ -246,9 +246,9 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
     const hint = root.by('class', 'oasis-preview-hint');
     assert.ok(hint, 'renders inline preview-only hint when applyToHost is off');
 
-    // Light/Dark section dividers in All view + 25 cards with clean textContent
+    // Curated 4-school section dividers in All view + 35 cards with clean textContent
     const dividers = root.all((el) => el.getAttribute('class') === 'oasis-preset-group-label');
-    assert.equal(dividers.length, 2, 'All view shows Light and Dark group dividers');
+    assert.equal(dividers.length, 4, 'All view shows 4 curated aesthetic school dividers');
     const atelierCard = root.by('data-preset', 'atelier');
     assert.equal(atelierCard.textContent, tr('oasis.theme.atelier'));
     const firstCard = root.by('data-preset', 'mist');

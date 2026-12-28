@@ -1,4 +1,5 @@
 import { JA_REFINEMENT_OASIS } from './ja-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { JA_HOST } from './host/ja.js';
 
@@ -340,4 +341,5 @@ export const JA_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': 'ペリメーターリング',
   'oasis.stage.desktopRelay': 'デスクトップリレー',
   ...JA_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.ja,
 });

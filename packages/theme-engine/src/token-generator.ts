@@ -121,11 +121,14 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   const lS3 = isDark ? clamp(baseL + step * 1.6, 0.19, 0.40) : clamp(baseL + step * 1.35, 0.95, 0.999);
   const lS4 = isDark ? clamp(baseL + step * 2.35, 0.22, 0.44) : clamp(baseL + step * 1.55, 0.965, 1.0);
 
-  const s0 = oklchToHex({ l: lS0, c: surfC * 1.08, h: surfH });
+  // Subtle physical optical hue drift across elevation tiers (cooler recessed s0, warmer lifted s2..s4);
+  // s1 stays at exact 0 deg and zero-cast neutral themes (surfC < 0.003) remain strictly achromatic.
+  const drift = surfC >= 0.003 ? 1 : 0;
+  const s0 = oklchToHex({ l: lS0, c: surfC * 1.08, h: normalizeHue(surfH - 4 * drift) });
   const s1 = oklchToHex({ l: lS1, c: surfC, h: surfH });
-  const s2 = oklchToHex({ l: lS2, c: surfC * (isDark ? 0.94 : 0.86), h: surfH });
-  const s3 = oklchToHex({ l: lS3, c: surfC * (isDark ? 0.88 : 0.72), h: surfH });
-  const s4 = oklchToHex({ l: lS4, c: surfC * (isDark ? 0.82 : 0.6), h: surfH });
+  const s2 = oklchToHex({ l: lS2, c: surfC * (isDark ? 0.94 : 0.86), h: normalizeHue(surfH + 1.5 * drift) });
+  const s3 = oklchToHex({ l: lS3, c: surfC * (isDark ? 0.88 : 0.72), h: normalizeHue(surfH + 2.5 * drift) });
+  const s4 = oklchToHex({ l: lS4, c: surfC * (isDark ? 0.82 : 0.6), h: normalizeHue(surfH + 3.5 * drift) });
 
   const inkPref: 'lighter' | 'darker' = isDark ? 'lighter' : 'darker';
   const aaaTarget = clamp(7.2 * (0.94 + contrast * 0.06), 7.0, 10.5);
@@ -181,9 +184,9 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   const secondary = oklchToHex({ l: isDark ? lS2 + 0.02 : lS0 + 0.012, c: surfC * 1.05, h: surfH });
   const muted = oklchToHex({ l: isDark ? lS2 - 0.01 : lS0 + 0.018, c: surfC * 0.95, h: surfH });
 
-  const error = solveContrastOklch(s1, { l: isDark ? 0.67 : 0.5, c: 0.19, h: 25 }, aaTarget, inkPref);
-  const warning = solveContrastOklch(s1, { l: isDark ? 0.76 : 0.52, c: 0.15, h: 72 }, aaTarget, inkPref);
-  const success = solveContrastOklch(s1, { l: isDark ? 0.72 : 0.46, c: 0.145, h: 152 }, aaTarget, inkPref);
+  const error = solveContrastOklch(s1, { l: isDark ? 0.68 : 0.49, c: 0.148, h: 24 }, aaTarget, inkPref);
+  const warning = solveContrastOklch(s1, { l: isDark ? 0.76 : 0.51, c: 0.125, h: 74 }, aaTarget, inkPref);
+  const success = solveContrastOklch(s1, { l: isDark ? 0.73 : 0.46, c: 0.118, h: 154 }, aaTarget, inkPref);
 
   const borderInk: OklchColor = isDark
     ? { l: 0.94, c: Math.min(surfC * 0.9, 0.018), h: surfH }

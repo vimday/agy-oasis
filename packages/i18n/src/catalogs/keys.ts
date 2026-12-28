@@ -1,4 +1,5 @@
 import { EN_REFINEMENT_MESSAGES } from './keys-refinement.js';
+import { EN_THEMES_V26 } from './themes-v26.js';
 
 export { EN_HOST_MESSAGES } from './host-keys.js';
 export type { HostMessageKey } from './host-keys.js';
@@ -342,6 +343,7 @@ export const EN_OASIS_MESSAGES = Object.freeze({
   'oasis.stage.perimeterRing': 'Perimeter Ring',
   'oasis.stage.desktopRelay': 'Desktop Relay',
   ...EN_REFINEMENT_MESSAGES,
+  ...EN_THEMES_V26,
 } as const);
 
 export type OasisMessageKey = keyof typeof EN_OASIS_MESSAGES;

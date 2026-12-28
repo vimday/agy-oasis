@@ -1,4 +1,5 @@
 import { TR_REFINEMENT_OASIS } from './tr-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { TR_HOST } from './host/tr.js';
 
@@ -340,4 +341,5 @@ export const TR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': 'Çevre Halkası',
   'oasis.stage.desktopRelay': 'Masaüstü Aktarımı',
   ...TR_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.tr,
 });

@@ -1,4 +1,5 @@
 import { DE_REFINEMENT_OASIS } from './de-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { DE_HOST } from './host/de.js';
 
@@ -340,4 +341,5 @@ export const DE_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': 'Umfangsring',
   'oasis.stage.desktopRelay': 'Desktop-Relay',
   ...DE_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.de,
 });

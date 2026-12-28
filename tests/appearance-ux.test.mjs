@@ -132,17 +132,19 @@ test('built-in reset requires a second explicit action, and can be cancelled', a
   assert.equal(field('oasis.theme.customCss').value, '');
 });
 
-test('Appearance filters 33 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
+test('Appearance filters 35 presets by All/Light/Dark and hover/focus previews with zero writes', async (t) => {
   const writes = [];
   const { root } = mount(t, { updateTheme: async (patch) => writes.push(patch) });
   const cards = () => root.all((el) => el.getAttribute('class') === 'oasis-preset-card');
   const tabs = root.all((el) => el.getAttribute('role') === 'tab');
-  assert.equal(cards().length, 33);
+  assert.equal(cards().length, 35);
   assert.equal(tabs.length, 3);
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.atelier'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.folio'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.inkslate'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.nocturne'))));
+  assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.monolith'))));
+  assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.kanso'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.ocean'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.latte'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.solarized'))));
@@ -161,19 +163,21 @@ test('Appearance filters 33 presets by All/Light/Dark and hover/focus previews w
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.oceanic'))));
   assert.ok(cards().some((el) => el.textContent.includes(label('oasis.theme.darker'))));
   await tabs[1].fire('click');
-  assert.equal(cards().length, 14);
+  assert.equal(cards().length, 16);
   assert.ok(cards().every((el) => el.getAttribute('data-mode') === 'light'));
   await tabs[2].fire('click');
-  assert.equal(cards().length, 24);
+  assert.equal(cards().length, 26);
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'inkslate'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'nocturne'));
+  assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'monolith'));
+  assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'kanso'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'ocean'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'onyx'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'palenight'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'oceanic'));
   assert.ok(cards().some((el) => el.getAttribute('data-preset') === 'darker'));
   await tabs[0].fire('click');
-  assert.equal(cards().length, 33);
+  assert.equal(cards().length, 35);
   const solarized = cards().find((el) => el.textContent.includes(label('oasis.theme.solarized')));
   await solarized.fire('mouseenter');
   assert.ok(root.textContent.includes('solarized'));
@@ -193,18 +197,18 @@ test('filter keys move focus and switching pages does not discard the current fi
   tabs().forEach((tab, index) => { tab.focus = () => { focused = index; }; });
   await tabs()[0].fire('keydown', { key: 'ArrowLeft' });
   assert.equal(focused, 2);
-  assert.equal(cards().length, 24);
+  assert.equal(cards().length, 26);
   assert.equal(root.by('role', 'tabpanel').getAttribute('aria-labelledby'), tabs()[2].getAttribute('id'));
   await cards()[0].fire('mouseenter');
   await tabs()[2].fire('keydown', { key: 'Home' });
   assert.equal(focused, 0);
-  assert.equal(cards().length, 33);
+  assert.equal(cards().length, 35);
   assert.match(root.by('class', 'oasis-workbench').textContent, /agy-oasis theme atelier/);
   await tabs()[0].fire('keydown', { key: 'ArrowRight' });
   await root.by('data-page', 'general').fire('click');
   await root.by('data-page', 'atelier').fire('click');
   assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
-  assert.equal(cards().length, 14);
+  assert.equal(cards().length, 16);
   assert.deepEqual(writes, []);
 });
 

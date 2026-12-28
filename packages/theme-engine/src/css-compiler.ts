@@ -1,7 +1,7 @@
 import { applyThemeToDocument, clearThemeFromDocument, hashCss } from './dom-applier.js';
 import type { AppliedThemeHandle, ThemeMountOptions } from './dom-applier.js';
 import { clamp, generateThemeTokens, hexToOklch, normalizeHue, oklchToHex, parseHexColor, solveContrastOklch } from './oklch.js';
-import { isFlatMaterialPreset, resolvePresetSyntax, THEME_FLAT_CSS } from './preset-syntax.js';
+import { isFlatMaterialPreset, resolvePresetSyntax, THEME_EDITORIAL_CSS, THEME_FLAT_CSS } from './preset-syntax.js';
 import { seedFromOklchParams } from './presets.js';
 import {
   buildSafeFontStack, compileTypographyRules, DEFAULT_MONO_FALLBACKS, typographyOptionsFromParams,
@@ -147,6 +147,8 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
       ['menu-background', os4], ['menu-foreground', fg], ['menu-selectionBackground', V('oasis-menu-hover')], ['menu-selectionForeground', V('accent-foreground')], ['menu-border', ob2],
       ['quickInput-background', os4], ['quickInput-foreground', fg], ['dropdown-background', os4], ['dropdown-foreground', fg], ['dropdown-border', ob2],
       ['input-background', os3], ['input-foreground', fg], ['input-placeholderForeground', V('placeholder')],
+      ['diffEditor-insertedTextBackground', 'color-mix(in srgb,var(--success) 11%,transparent)'],
+      ['diffEditor-removedTextBackground', 'color-mix(in srgb,var(--error) 11%,transparent)'],
     ]),
   ];
   return [...plain.map(([k, v]) => `${k}:${v};`), ...imp.map(([k, v]) => `${k}:${v}!important;`)];
@@ -169,21 +171,14 @@ __R__ .bg-secondary{background-color:var(--secondary)!important}
 __R__ .bg-input{background-color:var(--oasis-s3)!important}
 __R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-b1)!important}
 __R__ :is([data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar){background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi)!important}
-__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:var(--oasis-s4)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-shadow-float)!important}
+__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *){background-color:color-mix(in srgb,var(--oasis-s4) 82%,transparent)!important;backdrop-filter:blur(20px) saturate(145%)!important;-webkit-backdrop-filter:blur(20px) saturate(145%)!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 14%,transparent),var(--oasis-shadow-float)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}
 __R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
 __R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
 __R__ :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
 __R__ .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}
 __R__ .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 36%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 1.5px color-mix(in srgb,var(--primary) 11%,transparent),var(--oasis-card-shadow)!important}
-__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li){line-height:1.72}
-__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) a{color:var(--link)!important;text-decoration-color:color-mix(in srgb,var(--link) 36%,transparent)}
-__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) blockquote{border-left:2px solid color-mix(in srgb,var(--primary) 42%,var(--oasis-b2))!important;color:var(--secondary-foreground)!important}
-__R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) hr{border-color:var(--oasis-b1)!important}
 __R__ :is(pre,pre>div:is(.border,.bg-muted),.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-code-bg,var(--oasis-s2))!important;box-shadow:var(--oasis-hi)!important}
-__R__ :is(.agy-md-table,.md-table-host) :is(th,thead){background-color:color-mix(in srgb,var(--foreground) 3%,var(--oasis-s2))!important;border-color:var(--oasis-b1)!important}
-__R__ :is(.agy-md-table,.md-table-host) td{border-color:var(--oasis-b1)!important;font-variant-numeric:tabular-nums}
-__R__ :not(pre)>code{background-color:var(--oasis-pill-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-b1)!important;border-radius:var(--oasis-r-sm)!important;padding:1px 5px!important}
 __R__ ::-webkit-scrollbar{width:6px;height:6px}
 __R__ ::-webkit-scrollbar-track{background:transparent}
 __R__ ::-webkit-scrollbar-thumb{background:var(--oasis-scroll);border-radius:999px}
@@ -232,6 +227,10 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
     `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
     THEME_BASE_CSS.replaceAll('__R__', R),
+    THEME_EDITORIAL_CSS.replaceAll('__R__', R),
+    tokens.mode === 'dark'
+      ? `${R} :is(.agy-sheet,[data-testid="conversation-view"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 3.8%,transparent),transparent 72%)}\n${R} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
+      : '',
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
       monoFontFamily: options.monoFontFamily,

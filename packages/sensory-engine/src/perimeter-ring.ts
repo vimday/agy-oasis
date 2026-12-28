@@ -137,6 +137,7 @@ export function resolvePerimeterStops(
   const presets: Record<string, string> = {
     atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F',
     inkslate: isDark ? '#22D3EE' : '#0E7490', nocturne: isDark ? '#C29DF7' : '#663EB8',
+    monolith: isDark ? '#B6CDE8' : '#2E3F52', kanso: isDark ? '#87B89B' : '#376A4E',
     ocean: isDark ? '#80CBC4' : '#00796B', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
     moss: '#3D8B66', alabaster: '#8A5E34', vesper: '#5282D4', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };

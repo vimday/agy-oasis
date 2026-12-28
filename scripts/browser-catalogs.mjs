@@ -375,6 +375,31 @@ async function buildPackedLabelModules(locales) {
       }
     }
   }
+  const metaPath = path.join(ROOT_DIR, 'packages/theme-engine/src/presets-meta.ts');
+  if (fs.existsSync(metaPath)) {
+    const res = await build({
+      entryPoints: [metaPath], bundle: true, write: false,
+      format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+    });
+    const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+    if (Array.isArray(mod.THEME_PRESETS) && mod.THEME_PRESETS.length > 0) {
+      const rawJson = JSON.stringify(mod.THEME_PRESETS);
+      const packed = packLosslessString(rawJson, { maxEntries: 220, maxLen: 26, splitSep: '' });
+      const expr = packed.dict
+        ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`
+        : JSON.stringify(rawJson);
+      out.set(metaPath, [
+        "import { __u } from 'oasis:unpack';",
+        `export const THEME_PRESETS = /* @__PURE__ */ Object.freeze(JSON.parse(${expr}));`,
+        'export const THEME_PRESET_IDS = /* @__PURE__ */ Object.freeze(THEME_PRESETS.map((p) => p.id));',
+        'export const THEME_PRESET_MAP = /* @__PURE__ */ Object.freeze(Object.fromEntries(THEME_PRESETS.map((p) => [p.id, p])));',
+        'export const PRESET_SEEDS = /* @__PURE__ */ Object.freeze(Object.fromEntries(THEME_PRESETS.map((p) => [p.id, p.seed])));',
+        "export const isThemePresetId = (id) => typeof id === 'string' && Object.hasOwn(THEME_PRESET_MAP, id);",
+        'export const getThemePreset = (id) => (isThemePresetId(id) ? THEME_PRESET_MAP[id] : THEME_PRESET_MAP.atelier);',
+        'export const listThemePresets = () => THEME_PRESETS;',
+      ].join('\n'));
+    }
+  }
   return out;
 }
 
@@ -520,7 +545,7 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[ab]|pet-quips-data)\.ts$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[ab]|pet-quips-data|presets-meta)\.ts$/ }, ({ path: file }) => {
         if (extraModules.has(file)) return { contents: extraModules.get(file), resolveDir: path.dirname(file) };
       });
     },

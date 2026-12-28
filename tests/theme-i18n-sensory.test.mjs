@@ -144,10 +144,10 @@ function createMockDom() {
 
 describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-engine & PrismPet Importer', () => {
   describe('OKLCH 5-Tier Elevation & WCAG Contrast Verification', () => {
-    it('generates deterministic 5-tier elevation scales with WCAG AAA/AA contrast across all 33 curated presets', () => {
-      assert.equal(themeEngine.THEME_PRESETS.length, 33);
+    it('generates deterministic 5-tier elevation scales with WCAG AAA/AA contrast across all 35 curated presets', () => {
+      assert.equal(themeEngine.THEME_PRESETS.length, 35);
       const ids = themeEngine.THEME_PRESETS.map((p) => p.id);
-      assert.deepEqual(ids, ['atelier', 'folio', 'inkslate', 'nocturne', 'ocean', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine', 'onyx', 'palenight', 'oceanic', 'darker', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium']);
+      assert.deepEqual(ids, ['atelier', 'folio', 'inkslate', 'nocturne', 'monolith', 'kanso', 'ocean', 'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine', 'onyx', 'palenight', 'oceanic', 'darker', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk', 'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium']);
       assert.deepEqual(themeEngine.THEME_PRESET_IDS, ids);
 
       for (const preset of themeEngine.THEME_PRESETS) {
@@ -394,13 +394,17 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         assert.equal(store.load('custom').css.trim(), ':root { --oasis-custom: 2; }');
         assert.throws(() => store.upsert('con', '/* reserved */'));
 
-        // Authentic 33 preset metadata check
+        // Authentic 35 preset metadata check
         const metas = themeEngine.getPresetMeta();
-        assert.equal(metas.length, 33);
+        assert.equal(metas.length, 35);
         assert.equal(themeEngine.getPresetMeta('atelier').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('folio').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('inkslate').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('nocturne').adaptive, true);
+        assert.equal(themeEngine.getPresetMeta('monolith').adaptive, true);
+        assert.equal(themeEngine.getPresetMeta('monolith').flat, true);
+        assert.equal(themeEngine.getPresetMeta('kanso').adaptive, true);
+        assert.equal(themeEngine.getPresetMeta('kanso').flat, true);
         assert.equal(themeEngine.getPresetMeta('ocean').adaptive, true);
         assert.equal(themeEngine.getPresetMeta('ocean').flat, true);
         assert.equal(themeEngine.getPresetMeta('onyx').mode, 'dark');

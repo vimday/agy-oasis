@@ -1,4 +1,5 @@
 import { PT_BR_REFINEMENT_OASIS } from './pt-BR-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { PT_BR_HOST } from './host/pt-BR.js';
 
@@ -340,4 +341,5 @@ export const PT_BR_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.stage.perimeterRing': 'Anel perimetral',
   'oasis.stage.desktopRelay': 'Relay de desktop',
   ...PT_BR_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE['pt-BR'],
 });

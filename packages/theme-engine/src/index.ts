@@ -19,12 +19,14 @@ export type {
   RgbColor,
   StatusTokens,
   SurfaceElevationTokens,
+  SyntaxTokens,
   ThemeConfig,
   ThemeMode,
   ThemePreset,
   ThemePresetId,
   ThemePresetMeta,
   ThemePresetPreviewSwatches,
+  ThemeSchool,
   TypographyScaleTokens
 } from './types.js';
 
@@ -66,6 +68,7 @@ export {
 } from './presets.js';
 export type { CircadianCurveOptions, CircadianWarmthSample } from './presets.js';
 
+export { isFlatMaterialPreset, resolvePresetSyntax } from './preset-syntax.js';
 export {
   applyThemeToDocument,
   clearThemeFromDocument,

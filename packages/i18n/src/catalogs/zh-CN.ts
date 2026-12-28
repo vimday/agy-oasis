@@ -1,4 +1,5 @@
 import { ZH_CN_REFINEMENT_OASIS } from './zh-CN-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { ZH_CN_HOST } from './host/zh-CN.js';
 
@@ -340,4 +341,5 @@ export const ZH_CN_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.fre
   'oasis.stage.perimeterRing': '周边光环',
   'oasis.stage.desktopRelay': '桌面中继',
   ...ZH_CN_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE['zh-CN'],
 });

@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.26.0 (2026-12-28)
+
+## English
+
+### Editorial Markdown Craft, Selective Tahoe Liquid Glass, Optical OKLCH Elevation & Dual-Polarity Flagships (`Monolith` · `Kanso`)
+- **Two New Dual-Polarity Architectural Flat Flagships (35 Total Presets across 4 Curated Schools & 13 Locales):**
+  - **`monolith` (`Monolith` / `极简冷岩`, Adaptive Flat):** Linear / Vercel Geist cold monochrome discipline — zero-cast obsidian graphite (`#0D0E0F`, `15.47:1` AAA) with glacial silver-ice focal (`#B6CDE8`, `11.86:1` AAA) paired with Swiss gallery plaster (`#F9FAFB`, `16.98:1` AAA) and razor slate ink (`#2E3F52`, `10.31:1` AAA), complete with mineral syntax, 3D pianos, and perimeter rings.
+  - **`kanso` (`Kanso` / `枯山石庭`, Adaptive Flat):** Kinfolk dry-garden 8-hour editorial calm — zero-yellowing warm limestone-washi paper (`#F7F4EF`, `16.17:1` AAA) and charred cedar *Shou Sugi Ban* sumi-slate (`#171412`, `14.72:1` AAA) with quiet Kyoto moss-jade accents (`#376A4E` / `#87B89B`), botanical-mineral syntax, 3D pianos, and perimeter rings.
+- **Editorial Markdown Typography & Agentic Cognitive Depth (`preset-syntax.ts`, `css-compiler.ts`):**
+  - Tight-tracked headings (`h1`–`h4`, `-0.02em`) with refined `h1`/`h2` hairlines, luminous dark `strong`, accent-tinted `li::marker`, magazine `blockquote` (`2px` primary rail + `3%` tint + right radii), Swiss vertical-borderless `tabular-nums` tables with subtle row hover, tinted `0.9em` inline `code` chips, and low-saturation Git diff tints.
+- **Selective Tahoe Liquid Glass + Dark Ambient Top Wash (`css-compiler.ts`, `shadow-theme.ts`):**
+  - Applied genuine frosted Liquid Glass (`color-mix(..., 82% transparent) + backdrop-filter: blur(20px) saturate(145%)` + dual optical rim) exclusively to floating overlays (Slash menu, model selector, Command Palette, Quick Controls, tooltips, toasts) while preserving 100% opaque matte sharpness on reading canvases.
+  - Added a subtle `3.8%` accent radial ceiling wash on dark conversation sheets (strictly browser-hole guarded) plus physical optical micro-hue elevation drift (`s0` cooler `-4°`, `s1` exact `0°`, `s2`–`s4` gently warmer) and desaturated architectural semantic colors (`error`/`warning`/`success`).
+- **Curated Syntax Parity, Live Typography Specimen & Curated School Grouping (`preset-syntax.ts`, `studio-theme.ts`, `AtelierTypographyCard.tsx`, `AtelierTab.tsx`, `browser-catalogs.mjs`):**
+  - Added curated low-fatigue syntax palettes across all flagship and mainstream dev presets (`atelier`, `folio`, `monolith`, `kanso`, `tokyonight`, `catppuccin`, `nord`, `rosepine`, `dracula`, `gruvbox`, `solarized`, `latte`) and synced them live to Studio's Typography & Ligatures specimen card (even while previewing with `applyToHost: false`).
+  - Grouped Appearance presets into 4 curated aesthetic schools (*Dual-Polarity Flagships*, *Light Editorial*, *Flat & Luxury Dark*, *Classic Dark*) and added lossless build-time packing for `presets-meta.ts` to reclaim bundle headroom in both `stage-ui.js` and `studio-ui.js`.
+
+## 简体中文
+
+### 出版级 Markdown 排版、浮层专属 Tahoe 液态毛玻璃、物理光学高程与双极新旗舰（`极简冷岩` · `枯山石庭`）
+- **新增 2 套双极建筑感扁平旗舰（全系 35 套预设，按四大美学流派策展并适配 13 国语言）：**
+  - **`monolith`（极简冷岩 · 双极扁平）：** 致敬 Linear / Vercel Geist 建筑极简风——零色偏冷石墨黑（`#0D0E0F`，`15.47:1` AAA）× 冰川冷银焦点（`#B6CDE8`，`11.86:1` AAA），日间配瑞士画廊石膏白（`#F9FAFB`，`16.98:1` AAA）× 锐利墨岩蓝灰（`#2E3F52`）。
+  - **`kanso`（枯山石庭 · 双极扁平）：** 致敬 Kinfolk 建筑画册与枯山水书房风——无泛黄暖石宣纸（`#F7F4EF`，`16.17:1` AAA）× 炭烧杉木黑（`#171412`，`14.72:1` AAA）搭配京都苔藓青玉（`#376A4E` / `#87B89B`），专为 8 小时深度调研与长文阅读打磨。
+- **对话区出版级 Markdown 排版与五层认知纵深（`preset-syntax.ts`、`css-compiler.ts`）：**
+  - 精雕标题微收字距（`-0.02em`）与轻底线、暗色清透 `strong`、强调色列表符 `li::marker`、带 `3%` 浅底与右圆角的杂志感引用块、去竖框瑞士排印等宽数字表格（含柔光行悬停）、`0.9em` 强调微染行内代码芯片以及融入主题低饱和包络的 Git Diff 红绿色洗。
+- **浮层专属 Tahoe 液态毛玻璃 + 暗色极微顶光 + 光学色相高程（`css-compiler.ts`、`shadow-theme.ts`、`token-generator.ts`）：**
+  - 仅在 Slash 菜单、模型选择器、命令面板、快捷面板与右键菜单等悬浮交互层启用 `82%` 半透明 `blur(20px) saturate(145%)` 与双层光学边界，阅读主画布始终保持 100% 不透明哑光锐度。
+  - 为暗色对话区叠加几乎无感的 `3.8%` 顶部环境微光（严格守护浏览器挖洞透明区），高程色阶引入物理微色相漂移（`S0` 沉冷、`S1` 零偏、`S2–S4` 微温），并全系柔化语义色饱和度杜绝塑料荧光徽章。
+- **全系主流语法和声、字体预览卡实时联动与四大流派策展（`preset-syntax.ts`、`studio-theme.ts`、`AtelierTypographyCard.tsx`、`AtelierTab.tsx`、`browser-catalogs.mjs`）：**
+  - 为旗舰与主流开发主题补齐低疲劳专属语法色，同步打通 Studio 字体预览卡实时着色（预览态同样生效）；外观工坊按四大流派分组呈现，并对 `presets-meta.ts` 引入无损字典压缩大幅回收 `stage-ui.js` / `studio-ui.js` 体积余量。
+
 ## 2.25.0 (2026-12-28)
 
 ## English

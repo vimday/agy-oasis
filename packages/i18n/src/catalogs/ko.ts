@@ -1,4 +1,5 @@
 import { KO_REFINEMENT_OASIS } from './ko-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { KO_HOST } from './host/ko.js';
 
@@ -340,4 +341,5 @@ export const KO_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': '주변 링',
   'oasis.stage.desktopRelay': '데스크톱 릴레이',
   ...KO_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.ko,
 });

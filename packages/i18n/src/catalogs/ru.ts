@@ -1,4 +1,5 @@
 import { RU_REFINEMENT_OASIS } from './ru-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { RU_HOST } from './host/ru.js';
 
@@ -340,4 +341,5 @@ export const RU_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': 'Периметральное кольцо',
   'oasis.stage.desktopRelay': 'Настольный ретранслятор',
   ...RU_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.ru,
 });

@@ -1,4 +1,4 @@
-import { clamp, hasCustomTypography, hexToOklch, normalizeHue, resolveTypographyVars, solveContrastOklch } from '@agy-oasis/theme-engine';
+import { clamp, hasCustomTypography, hexToOklch, normalizeHue, resolvePresetSyntax, resolveTypographyVars, solveContrastOklch } from '@agy-oasis/theme-engine';
 import { resolvePreviewTokens } from './host-theme-detect.js';
 import type { ThemeParams } from './types.js';
 
@@ -60,6 +60,7 @@ export function resolveStudioThemeState(
     isDark ? 'lighter' : 'darker',
   );
   const flat = Boolean(theme.flatBorderless);
+  const syn = resolvePresetSyntax(theme.preset, isDark, tokens.syntax);
   const cardShadow = flat ? 'none' : `${b.hi}, ${i.cardShadow}`;
   const flatZeroShadow = '0 0 0 0 transparent';
   const flatCard = `color-mix(in srgb, ${inks.foreground} ${isDark ? 3.2 : 3.5}%, ${s.s1})`;
@@ -112,6 +113,14 @@ export function resolveStudioThemeState(
     '--success': status.success,
     '--warning': status.warning,
     '--error': status.error,
+    '--oasis-syn-comment': syn.comment,
+    '--oasis-syn-keyword': syn.keyword,
+    '--oasis-syn-string': syn.string,
+    '--oasis-syn-number': syn.number,
+    '--oasis-syn-fn': syn.fn,
+    '--oasis-syn-type': syn.type,
+    '--oasis-syn-property': syn.property,
+    '--oasis-syn-punct': syn.punct,
     ...typoVars,
   };
   return { isDark, applyToHost: true, flat, preset: theme.preset, vars };

@@ -25,6 +25,8 @@ export const THEME_PRESET_IDS = [
   'folio',
   'inkslate',
   'nocturne',
+  'monolith',
+  'kanso',
   'ocean',
   'mist',
   'alabaster',

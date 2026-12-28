@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { generateThemeTokens, getThemePreset, PRESET_SEEDS, getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
+import { generateThemeTokens, getThemePreset, PRESET_SEEDS, getPresetMeta, resolvePresetSyntax, type ThemePresetId } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import { resolvePreviewSeed } from '../host-theme-detect.js';
@@ -179,6 +179,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
   };
   const previewFlat = previewId === theme.preset ? Boolean(theme.flatBorderless) : previewId === comparison?.baseline.preset ? Boolean(comparison.baseline.flatBorderless) : Boolean(getThemePreset(previewId).flat);
   const preview = { tokens: previewTokens, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat };
+  const previewSyntax = useMemo(() => resolvePresetSyntax(previewId, previewTokens.mode === 'dark', previewTokens.syntax), [previewId, previewTokens]);
+  const schoolKeys = { flagship: 'oasis.theme.groupFlagship', light: 'oasis.theme.groupLight', flatDark: 'oasis.theme.groupFlatDark', classicDark: 'oasis.theme.groupClassicDark' } as const;
 
   return (
     <>
@@ -268,14 +270,15 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 ))}
               </div>
               <div class="oasis-preset-grid oasis-color-choices" role="tabpanel" id={groupId} aria-labelledby={groupId + filter}>
-                {visiblePresets.map(({ id, mode, adaptive, flat, preview, previewDark }, idx) => {
+                {visiblePresets.map(({ id, mode, adaptive, flat, school, preview, previewDark }, idx) => {
                   const name = t(`oasis.theme.${id}`);
                   const selected = theme.preset === id;
-                  const showDivider = filter === 'all' && (idx === 0 || visiblePresets[idx - 1]?.mode !== mode);
+                  const grp = school ?? (mode === 'light' ? 'light' : 'classicDark');
+                  const showDivider = filter === 'all' && (idx === 0 || (visiblePresets[idx - 1]?.school ?? 'classicDark') !== grp);
                   return <>
                     {showDivider && (
-                      <div key={'grp-' + mode} class="oasis-preset-group-label" aria-hidden="true">
-                        {t(mode === 'light' ? 'oasis.theme.filterLight' : 'oasis.theme.filterDark')} · {mode === 'light' ? lightCount : allPresets.length - lightCount}
+                      <div key={'grp-' + grp} class="oasis-preset-group-label" aria-hidden="true">
+                        {t(schoolKeys[grp])} · {visiblePresets.filter((p) => (p.school ?? 'classicDark') === grp).length}
                       </div>
                     )}
                     <button type="button" key={id} class="oasis-preset-card" aria-pressed={selected} disabled={applying}
@@ -326,7 +329,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           </div>
         </div>
       </section>
-      <AtelierTypographyCard theme={active} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
+      <AtelierTypographyCard theme={active} syntax={previewSyntax} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
         onChange={(patch) => change(patch)} onStatus={onStatus} t={t} />
       <details class="oasis-card oasis-custom-css" open={editor.open} onToggle={(e) => {
         const open = e.currentTarget.open;

@@ -185,6 +185,8 @@ export interface GeneratedThemeTokens {
   contrastReport: ContrastReport;
 }
 
+export type ThemeSchool = 'flagship' | 'light' | 'flatDark' | 'classicDark';
+
 export interface ThemePreset {
   id: ThemePresetId;
   name: string;
@@ -193,6 +195,7 @@ export interface ThemePreset {
   mode: ThemeMode;
   adaptive?: boolean;
   flat?: boolean;
+  school?: ThemeSchool;
   beamPaletteId: string;
   seed: OklchThemeSeed;
   seeds?: Readonly<{ light: Readonly<OklchThemeSeed>; dark: Readonly<OklchThemeSeed> }>;
@@ -218,6 +221,7 @@ export interface ThemePresetMeta {
   readonly mode: ThemeMode;
   readonly adaptive?: boolean;
   readonly flat?: boolean;
+  readonly school?: ThemeSchool;
   readonly beamPaletteId: string;
   readonly seed: Readonly<OklchThemeSeed>;
   readonly preview: ThemePresetPreviewSwatches;

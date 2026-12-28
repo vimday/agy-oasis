@@ -1,4 +1,5 @@
 import { TH_REFINEMENT_OASIS } from './th-refinement.js';
+import { THEMES_V26_BY_LOCALE } from './themes-v26.js';
 import type { OasisMessageKey } from './keys.js';
 export { TH_HOST } from './host/th.js';
 
@@ -340,4 +341,5 @@ export const TH_OASIS: Readonly<Record<OasisMessageKey, string>> = Object.freeze
   'oasis.stage.perimeterRing': 'วงแหวนรอบนอก',
   'oasis.stage.desktopRelay': 'รีเลย์เดสก์ท็อป',
   ...TH_REFINEMENT_OASIS,
+  ...THEMES_V26_BY_LOCALE.th,
 });

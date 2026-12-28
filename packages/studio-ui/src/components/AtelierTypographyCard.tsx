@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'preact/hooks';
 import { resolveEffectiveLocale, toZhTw } from '@agy-oasis/i18n/studio';
 import {
-  parseOpenTypeFeatures, resolveTypographyVars, TYPOGRAPHY_PRESETS, type TypographyPreset,
+  parseOpenTypeFeatures, resolveTypographyVars, TYPOGRAPHY_PRESETS, type SyntaxTokens, type TypographyPreset,
 } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useStudioApi } from '../studio-context.js';
@@ -13,6 +13,7 @@ const FEATURE_CHIPS = ['calt', 'liga', 'zero', 'ss01', 'ss02', 'dlig'] as const;
 
 interface Props {
   theme: ThemeParams;
+  syntax?: SyntaxTokens;
   language?: string;
   hostLang?: string;
   onChange: (patch: ThemePatch) => void;
@@ -20,7 +21,7 @@ interface Props {
   t: TranslatorFn;
 }
 
-export function AtelierTypographyCard({ theme, language, hostLang, onChange, onStatus, t }: Props) {
+export function AtelierTypographyCard({ theme, syntax, language, hostLang, onChange, onStatus, t }: Props) {
   const api = useStudioApi();
   const listId = useId();
   const [discovery, setDiscovery] = useState<FontDiscoverySnapshot | null>(null);
@@ -208,6 +209,10 @@ export function AtelierTypographyCard({ theme, language, hostLang, onChange, onS
         fontVariantLigatures: previewVars['--oasis-code-ligatures'],
         letterSpacing: '0px',
         ...(fontThicken ? { WebkitFontSmoothing: 'subpixel-antialiased' } : {}),
+        ...(syntax ? {
+          '--oasis-syn-comment': syntax.comment, '--oasis-syn-keyword': syntax.keyword,
+          '--oasis-syn-fn': syntax.fn, '--oasis-syn-string': syntax.string, '--oasis-syn-number': syntax.number,
+        } : {}),
       }}>
         <span class="oasis-typo-cm" style={italicComments ? { fontFamily: previewVars['--oasis-font-italic'], fontStyle: 'italic' } : undefined}>
           {'// Ghostty calt/liga + Neovim cursive italics — >= === => !== -> &&\n'}

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.25.0 Monolithic Flat Material Unification (Unified S1 Canvas · #80CBC4 / #C792EA / #01796B Luminous Accents)</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.26.0 Editorial Markdown, Selective Tahoe Liquid Glass & Architectural Flagships (Monolith · Kanso)</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -30,7 +30,7 @@ Install https://github.com/vimday/agy-oasis for my Antigravity App and agy CLI: 
 
 ![Bespoke dual-polarity Braun & Teenage Engineering inspired Zen, Studio, and Stage instrument plates in Oasis](./docs/assets/oasis-modes.png)
 
-Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **33 perceptual OKLCH themes** (led by adaptive dual-polarity **Atelier**, **Folio**, **Inkslate**, **Nocturne** & flat-borderless **Ocean**, pitch-black luxury **Onyx**, and classic flat **Palenight**, **Oceanic** & **Darker**), **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
+Oasis unifies your **Antigravity Desktop**, **`agy` CLI**, ACP agents (T3 / Orca), and **SSH / WSL2** workflows inside one zero-invasion workspace — pairing Antigravity-native visual craft, real-time session & quota awareness, a unified 4-bay telemetry deck, live market pulse, **35 perceptual OKLCH themes** (led by 7 adaptive dual-polarity flagships — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, architectural cold monochrome **Monolith**, Kinfolk dry-garden **Kanso** & monolithic flat **Ocean** — plus pitch-black luxury **Onyx** and classic flat **Palenight**, **Oceanic** & **Darker**), **Editorial Markdown typography**, **Selective Tahoe Liquid Glass overlays**, **20 borderless interactive stages**, **opt-in post-upgrade recovery**, and **one-click in-Antigravity self-updates** with strict `0%` idle CPU discipline.
 
 | Mode | Purpose | Default Experience |
 | :--- | :--- | :--- |
@@ -101,8 +101,8 @@ In Studio, select Hologram and use **Choose local video** to pick either a singl
 
 ![Studio companion settings, outfits, Quick Play, Composer Stage sync and macOS floating options](./docs/assets/oasis-desktop-pet.png)
 
-### 33 Perceptual OKLCH Themes, Flat Borderless Editorial Suite (`Ocean`, `Palenight`, `Oceanic`, `Darker`), Dual-Polarity Flagships & True Ghostty / Neovim Ligatures
-Led by five adaptive dual-polarity flagships crafted for long-session programming and scientific research — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, and the monolithic flat-borderless **Ocean** (`ocean`, abyssal navy `#0F111A` / crisp gallery white `#FAFAFA` + luminous Material teal `#80CBC4` / `#01796B`) — alongside the flat-borderless dark classics **Palenight** (`#292D3E` twilight violet-slate + luminous lavender `#C792EA`), **Oceanic** (`#263238` classic blue-slate + `#80CBC4`), **Darker** (`#212121` zero-cast matte charcoal + `#80CBC4`), and the pitch-black luxury flagship **Onyx** (`#050404 → #141413` + satin 18K champagne-gold `#BFA066`, `15.96:1` WCAG AAA). Toggle **Flat Borderless** on or off for any of the 33 presets in Studio Appearance to fuse sidebar, titlebar, tab bar, main sheet, overview panel, terminal, Monaco chrome, and Studio rail onto one seamless monolithic `S1` plane with whisper-light micro-tonal cards and surgical Material accent hairlines (or toggle OFF for classic High-Contrast deepened sidebar + crisp borders) — paired with curated soft-pastel syntax harmony (`#C792EA` lilac keywords, `#89DDFF` ice-cyan operators, `#82AAFF` sky functions, `#C3E88D` sage strings, `#F78C6C` coral numbers, `#FFCB6B` honey types, `#F07178` coral-rose tags/JSX attributes) and the **Ghostty / Neovim Typography & Ligature Engine** (`FiraCode Nerd Font Mono + Maple Mono NF CN` with cursive italic comments, keywords, JSX/HTML attributes, and unified Overview checklist items). Both host colors and host typography remain **strictly opt-in** on fresh installs.
+### 35 Perceptual OKLCH Themes, Editorial Markdown, Selective Tahoe Liquid Glass & Curated Flagships (`Monolith`, `Kanso`, `Ocean`, `Onyx`)
+Organized into **4 curated aesthetic schools** (*Dual-Polarity Flagships*, *Light Editorial*, *Flat & Luxury Dark*, *Classic Dark*) and led by **7 adaptive dual-polarity flagships** — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, architectural cold monochrome **Monolith** (`#0D0E0F` + glacial silver `#B6CDE8` / `#F9FAFB` + razor slate `#2E3F52`), Kinfolk dry-garden **Kanso** (`#F7F4EF` limestone-washi / `#171412` charred cedar + Kyoto moss-jade `#376A4E` / `#87B89B`), and monolithic flat **Ocean** (`#0F111A` / `#FAFAFA` + Material teal `#80CBC4` / `#01796B`) — alongside **Onyx**, **Palenight**, **Oceanic**, and **Darker**. Every theme benefits from **physical optical micro-hue elevation drift**, **low-fatigue harmonized semantic colors & Git diff washes**, **Editorial Markdown typography** (tight-tracked headings with hairlines, accent list markers, Swiss vertical-borderless `tabular-nums` tables, magazine blockquotes, tinted `0.9em` inline code chips), **Selective Tahoe Liquid Glass** exclusively on floating overlays (`82%` translucent + `blur(20px) saturate(145%)` + dual optical rim while keeping reading canvases 100% opaque matte), subtle **3.8% dark ambient top wash**, curated low-fatigue syntax palettes synced live to the Studio typography card, and universal **Flat Borderless** toggleability. Both host colors and host typography remain **strictly opt-in** on fresh installs.
 
 ![Oasis Appearance Studio showing architectural OKLCH swatches, Carbon preview, WCAG AAA badge, and live OKLCH sliders](./docs/assets/oasis-appearance.png)
 
@@ -170,7 +170,7 @@ Antigravity App / agy CLI
 
 ## Try Offline
 
-Preview the full interactive workspace, 33 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
+Preview the full interactive workspace, 35 themes, Market Pulse, and Quick Controls directly in your browser without installing anything (requires Node.js ≥ 22.14.0):
 
 ```bash
 git clone https://github.com/vimday/agy-oasis.git
@@ -229,13 +229,14 @@ Once installed, you no longer need to clone or rebuild manually for new releases
 | `Alt+Shift+E` (`⌥⇧E`) | Enhance current composer prompt |
 | `/` (inside Oasis) | Global instant search across settings, sessions, models, and themes |
 
-### Theme Presets (33 OKLCH Palettes)
+### Theme Presets (35 OKLCH Palettes · 4 Curated Schools)
 
-- **Adaptive Dual-Polarity Coding & Research Flagships (5)**: `atelier` (default · Alabaster/Obsidian + Indigo/Periwinkle) · `folio` (Archival Vellum/Sumi-Carbon + Champagne-Bronze) · `inkslate` (Ghostty/Neovim Blue-Graphite + Glacier Cyan) · `nocturne` (Ghostty/Neovim Midnight-Indigo Glass + Royal Orchid & Coral-Rose) · `ocean` (Flat Borderless Abyssal Navy `#0F111A` / Gallery White `#FAFAFA` + Material Teal) — automatically pair curated Light & Dark OKLCH masters under `mode: 'auto'`
-- **Light & Adaptive (14)**: `atelier` · `folio` · `inkslate` · `nocturne` · `ocean` · `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
-- **Dark (19)**: `onyx` (pitch-black lacquer + satin 18K champagne-gold) · `palenight` (flat borderless `#292D3E` + lilac) · `oceanic` (flat borderless `#263238` + teal) · `darker` (flat borderless `#212121` matte charcoal + teal) · `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
+- **Dual-Polarity Flagships (7)**: `atelier` (default · Alabaster/Obsidian) · `folio` (Archival Vellum/Sumi-Carbon) · `inkslate` (Ghostty/Neovim Blue-Graphite) · `nocturne` (Midnight-Indigo Glass) · `monolith` (Linear/Geist Cold Monochrome `#0D0E0F`/`#F9FAFB`) · `kanso` (Kinfolk Dry-Garden `#F7F4EF`/`#171412` + Kyoto Jade) · `ocean` (Monolithic Flat `#0F111A`/`#FAFAFA` + Material Teal) — auto-pair curated Light & Dark masters under `mode: 'auto'`
+- **Light Editorial (9)**: `mist` · `alabaster` · `latte` · `solarized` · `sakura` · `porcelain` · `matcha` · `washi` · `travertine`
+- **Flat & Luxury Dark (4)**: `onyx` (Steinway black lacquer + 18K champagne gold) · `palenight` (monolithic flat `#292D3E` + `#C792EA`) · `oceanic` (monolithic flat `#263238` + `#80CBC4`) · `darker` (monolithic flat `#212121` + `#80CBC4`)
+- **Classic Dark (15)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-Export all 33 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
+Export all 35 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
 
 ---
 
