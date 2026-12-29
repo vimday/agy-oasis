@@ -75,8 +75,8 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     assert.ok(monoDark.includes('background-color:var(--oasis-glass-bg)!important;backdrop-filter:blur(20px) saturate(145%)!important'), 'Tahoe Liquid Glass overlays');
     assert.ok(monoDark.includes('backdrop-filter:none!important;-webkit-backdrop-filter:none!important'), 'browser-hole clears backdrop-filter');
     assert.ok(monoDark.includes(':not(.agy-sheet *)):not([data-has-browser-hole="true"])'), 'non-stacked Dark Ambient Top Wash');
-    assert.ok(monoDark.includes('radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) 4.8%,transparent)'), 'Dark dual-focal atmospheric mesh');
-    assert.ok(monoDark.includes('radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) 3.6%,transparent)'), 'Dark secondary atmospheric glow');
+    assert.ok(monoDark.includes('radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) 6.2%,transparent)'), 'Dark dual-focal atmospheric mesh');
+    assert.ok(monoDark.includes('radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) 4.4%,transparent)'), 'Dark secondary atmospheric glow');
     assert.ok(!monoDark.includes(':is(th,thead){background-color:'), 'no double-composited thead+th tint');
     assert.ok(monoDark.includes('tbody tr:last-child td{border-bottom:0!important}'), 'no double bottom table border');
     assert.ok(monoDark.includes(':is(pre,.shiki,.hljs,[data-language]) code{background:transparent!important'), 'fenced code blocks never receive inline code pill borders');

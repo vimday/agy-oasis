@@ -1,8 +1,11 @@
 const A_SHELL = 'data-oasis-flat-shell';
 const A_BG = 'data-oasis-flat-bg';
 const A_RIM = 'data-oasis-flat-rim';
+const A_FEATHER = 'data-oasis-scroll-feather';
 const ATTRS = [A_SHELL, A_BG, A_RIM] as const;
 const TAGGED = `[${A_SHELL}],[${A_BG}],[${A_RIM}]`;
+const MSG_SEL = '[data-testid="planner-response-text"],[data-testid="user-message-bubble"],[data-testid="agent-response"]';
+const BLOCK_FEATHER_SEL = '[data-testid="agent-input-box"],[data-testid="conversation-header"],[data-has-browser-hole="true"],.browser-hole-ancestor,iframe,webview,[data-oasis-root]';
 const tid = (names: readonly string[]) => names.map((n) => `[data-testid="${n}"]`).join(',');
 const PANE_SEL = `${tid(['conversation-view', 'side-panel-body', 'aux-pane', 'overview-panel'])},.agy-sheet,.agy-inset-shell,main`;
 const SKIP_SEL = [
@@ -60,8 +63,35 @@ function isDecorOverlay(el: Element, cs: CSSStyleDeclaration): boolean {
 
 export function clearFlatShellSeamMarkers(doc?: Document | null): void {
   if (!doc || typeof doc.querySelectorAll !== 'function') return;
-  const nodes = doc.querySelectorAll(TAGGED);
-  for (let i = 0; i < nodes.length; i++) for (const a of ATTRS) nodes[i]?.removeAttribute(a);
+  const nodes = doc.querySelectorAll(`${TAGGED},[${A_FEATHER}]`);
+  for (let i = 0; i < nodes.length; i++) {
+    for (const a of ATTRS) nodes[i]?.removeAttribute(a);
+    nodes[i]?.removeAttribute(A_FEATHER);
+  }
+}
+
+/**
+ * Tags the conversation message scroll viewport with `data-oasis-scroll-feather="1"`
+ * so native CSS `mask-image` softly fades scrolled top/bottom edges regardless of Flex layout.
+ */
+export function syncScrollFeatherMarker(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {
+  if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
+  const prev = Array.from(doc.querySelectorAll(`[${A_FEATHER}]`));
+  if (!enabled) { for (const el of prev) el.removeAttribute(A_FEATHER); return; }
+  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  const next = new Set<Element>();
+  const views = Array.from(doc.querySelectorAll('[data-testid="conversation-view"],.agy-sheet'));
+  for (const v of views) {
+    if (isSkipped(v, doc)) continue;
+    const sample = v.querySelector(MSG_SEL);
+    for (let cur = sample?.parentElement ?? null, h = 0; cur && h < 12 && cur !== v && cur !== doc.body; h++, cur = cur.parentElement) {
+      if (isSkipped(cur, doc) || cur.querySelector(BLOCK_FEATHER_SEL)) continue;
+      const ov = getCS?.(cur)?.overflowY || '';
+      if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') { next.add(cur); break; }
+    }
+  }
+  for (const el of prev) if (!next.has(el)) el.removeAttribute(A_FEATHER);
+  for (const el of next) if (el.getAttribute(A_FEATHER) !== '1') el.setAttribute(A_FEATHER, '1');
 }
 
 export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {

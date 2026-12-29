@@ -120,8 +120,8 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
       '--vscode-gitDecoration-modifiedResourceForeground:', '--shiki-token-keyword:', '--destructive-foreground:',
       '[data-oasis-syn="keyword"]', '.tok-comment', '[role="dialog"]', 'accent-color:var(--primary)',
       'font-synthesis-weight:none', 'text-wrap:balance', 'text-autospace:normal',
-      'backdrop-filter:blur(10px) saturate(120%)!important', '10%', '7.2%',
-      'backdrop-filter:blur(10px) saturate(125%)!important', 'backdrop-filter:blur(12px) saturate(130%)!important',
+      'backdrop-filter:blur(10px) saturate(120%)!important', '10.5%', '7.4%',
+      'mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 14px),transparent 100%)!important',
     ]) {
       assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
     }
@@ -137,8 +137,12 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     assert.ok(cssVelvetFlat.includes(')::before,') && cssVelvetFlat.includes(')::after{'), 'valid separate ::before and ::after pane rim dissolution');
     assert.ok(cssVelvetFlat.includes('[data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}'), 'suppresses bottom bar when iridescent perimeter ring or none mode is active');
     assert.ok(cssVelvetFlat.includes(':not([data-selected="true"]):not([aria-selected="true"]):not([data-testid="user-message-bubble"])'));
-    assert.ok(cssVelvetFlat.includes('backdrop-filter:blur(20px) saturate(165%)!important'), 'spatial frosted sticky header in liquid glass');
-    assert.ok(cssVelvetFlat.includes('backdrop-filter:blur(24px) saturate(170%)!important'), 'spatial floating liquid-glass composer dock');
+    assert.ok(cssVelvetFlat.includes('[data-oasis-scroll-feather="1"]'), 'native CSS mask-image scroll feathering enabled');
+    assert.ok(cssVelvetFlat.includes('.surface-composer-card{background-color:var(--oasis-s3)!important}'), 'Dark flat composer preserves solid matte S3 elevation (no fake transparency)');
+    assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 12%'), 'Dark mode emits zero colliding white top hairline on composer');
+    assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 7%'), 'Dark mode emits zero stray white top hairline on active sidebar row');
+    assert.ok(!cssVelvetFlat.includes('inset 0 1px 0 color-mix(in srgb,#fff 5%'), 'Dark flat inline code stays zero-border silk capsule');
+    assert.ok(cssVelvetFlat.includes('[data-oasis-sb-running="true"]{animation:none!important;box-shadow:none!important;border-color:transparent!important}'), 'Flat mode strips boxy 4-sided frame from Running sidebar rows while keeping left pulse rail');
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
     // Default auto mode enables multicolored prismatic bottom line whenever outer ring is absent (both flat & layered)
     assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');
@@ -174,22 +178,25 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     // Hairline surface rules applied
     assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');
 
-    // Opaque glass disables backdrop-filter blur & Spatial Liquid Glass rules
+    // Opaque glass disables backdrop-filter blur & native scroll feathering
     const cssOpaque = themeEngine.compileSeedToCss(baseSeed, { themeId: 'flexoki', glassMaterial: 'opaque', ambientWash: 'off' }).css;
     assert.ok(cssOpaque.includes('backdrop-filter:none!important'));
     assert.ok(!cssOpaque.includes('radial-gradient('));
-    assert.ok(!cssOpaque.includes('blur(20px) saturate(165%)'));
+    assert.ok(!cssOpaque.includes('data-oasis-scroll-feather'));
 
-    // v2.28.0 Spatial Liquid Glass + Dual-Focal Atmospheric Mesh (Light & Dark) + Porcelain Light Inline Code Chips + Light Vibe Band Ink Calibration
+    // v2.28.1 Native CSS mask-image Scroll Feathering + Dual-Focal Mesh + Light Porcelain Code Chips + Velvet Prism Dark + Light Vibe Band Ink
     const cssPrismLight = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'light'), {
       themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, glassMaterial: 'liquid', ambientWash: 'subtle',
     }).css;
     assert.ok(cssPrismLight.includes('radial-gradient(ellipse 68% 220px at 26% -30px'), 'Light mode subtle emits dual-focal atmospheric mesh');
     assert.ok(cssPrismLight.includes('radial-gradient(ellipse 58% 240px at 82% 96%'), 'Dual-focal lower-right counter-glow emitted');
-    assert.ok(cssPrismLight.includes('backdrop-filter:blur(20px) saturate(165%)!important'), 'Frosted sticky header glass');
-    assert.ok(cssPrismLight.includes('backdrop-filter:blur(24px) saturate(170%)!important'), 'Floating liquid-glass composer dock');
-    assert.ok(cssPrismLight.includes('0 12px 22px -10px color-mix(in srgb,var(--oasis-s1) 88%,transparent)!important'), 'Progressive top scroll feathering');
+    assert.ok(cssPrismLight.includes('mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 14px),transparent 100%)!important'), 'Native CSS mask-image top/bottom scroll feathering');
+    assert.ok(cssPrismLight.includes('color-mix(in srgb,#fff 82%,var(--oasis-s1))!important'), 'Light porcelain floating composer dock');
+    assert.ok(cssPrismLight.includes('inset 0 1px 0 rgba(255,255,255,.80)!important'), 'Light flat micro-porcelain highlight');
     assert.ok(cssPrismLight.includes('[data-oasis-scheme="light"]'), 'Light porcelain inline code chip styling emitted');
+    const prismDarkTokens = themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode('prism', 'dark'));
+    assert.ok(themeEngine.hexToOklch(prismDarkTokens.surfaces.s1).l >= 0.19, `Prism dark S1 must be velvety charcoal-slate, got ${prismDarkTokens.surfaces.s1}`);
+    assert.ok(themeEngine.hexToOklch(prismDarkTokens.accent.primary).c <= 0.09, `Prism dark primary must be restrained platinum-ice blue, got ${prismDarkTokens.accent.primary}`);
     const lightBandPal = sensory.resolveMelodyHopPalette(false, '#0F62FE');
     const [lr, lg, lb] = lightBandPal.accent.split(',').map(Number);
     const maxCh = Math.max(lr, lg, lb);
@@ -322,5 +329,65 @@ describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oa
     // Typography card exposes UI Font and Code Font Size controls
     assert.ok(root.textContent.includes('UI Sans Font Stack'), 'UI font control present');
     assert.ok(root.textContent.includes('Code Size'), 'Code font size slider present');
+  });
+
+  it('v2.28.1: syncScrollFeatherMarker tags only the message scroll container and clears cleanly when disabled', async () => {
+    const seamMod = await loadWorkspaceModule('stage-ui', 'modules/flat-shell-seam');
+    const makeEl = (tag, attrs = {}, parent = null) => {
+      const el = {
+        tagName: tag.toUpperCase(),
+        attrs: { ...attrs },
+        children: [],
+        parentElement: parent,
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        removeAttribute(k) { delete this.attrs[k]; },
+        closest(sel) {
+          for (let cur = this; cur; cur = cur.parentElement) {
+            if (sel.includes('[data-oasis-root]') && cur.getAttribute('data-oasis-root')) return cur;
+          }
+          return null;
+        },
+        querySelector(sel) {
+          const stack = [...this.children];
+          while (stack.length) {
+            const n = stack.shift();
+            if (sel.includes('planner-response-text') && n.getAttribute('data-testid') === 'planner-response-text') return n;
+            if (sel.includes('agent-input-box') && n.getAttribute('data-testid') === 'agent-input-box') return n;
+            if (sel.includes('conversation-header') && n.getAttribute('data-testid') === 'conversation-header') return n;
+            stack.push(...n.children);
+          }
+          return null;
+        },
+      };
+      if (parent) parent.children.push(el);
+      return el;
+    };
+    const body = makeEl('body');
+    const view = makeEl('div', { 'data-testid': 'conversation-view' }, body);
+    const hdr = makeEl('header', { 'data-testid': 'conversation-header' }, view);
+    const scroller = makeEl('div', {}, view);
+    makeEl('article', { 'data-testid': 'planner-response-text' }, scroller);
+    const comp = makeEl('div', { 'data-testid': 'agent-input-box' }, view);
+    const all = [view, hdr, scroller, comp];
+    const doc = {
+      documentElement: makeEl('html'),
+      body,
+      querySelectorAll(sel) {
+        if (sel.includes('data-oasis-scroll-feather')) return all.filter((e) => e.getAttribute('data-oasis-scroll-feather') !== null);
+        if (sel.includes('conversation-view')) return [view];
+        return [];
+      },
+    };
+    const win = { getComputedStyle: (el) => ({ overflowY: el === scroller ? 'auto' : 'visible' }) };
+
+    seamMod.syncScrollFeatherMarker(doc, win, true);
+    assert.equal(scroller.getAttribute('data-oasis-scroll-feather'), '1', 'scroll viewport tagged for native mask-image feather');
+    assert.equal(view.getAttribute('data-oasis-scroll-feather'), null, 'outer view containing header+composer is never masked');
+    assert.equal(hdr.getAttribute('data-oasis-scroll-feather'), null, 'header is never masked');
+    assert.equal(comp.getAttribute('data-oasis-scroll-feather'), null, 'composer is never masked');
+
+    seamMod.syncScrollFeatherMarker(doc, win, false);
+    assert.equal(scroller.getAttribute('data-oasis-scroll-feather'), null, 'scroll feather marker clears cleanly when disabled');
   });
 });

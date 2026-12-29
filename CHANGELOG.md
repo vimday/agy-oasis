@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.28.1 (2026-12-29)
+
+## English
+
+### Dark-Mode Tactile Craft Restoration, Native CSS `mask-image` Scroll Feathering, Borderless Running Rows & Velvet `Oasis Prism` Dark
+- **Eliminated Dark-Mode Fake Transparency & Pseudo-Glass White Top Hairlines (`host-css-layers.ts`, `preset-syntax.ts`, `ThemePreview.tsx`):**
+  - Restored solid matte elevation (`var(--oasis-s3)`, `+7..+10` RGB above canvas) on the Dark-mode flat composer dock and removed the colliding `12%` white top inset highlight (`inset 0 1px 0`) that clashed with the outer perimeter ring.
+  - Restored zero-border silk-smooth editorial inline `<code>` capsules in Dark flat mode (keeping crisp white-porcelain bordered tiles strictly scoped to `[data-oasis-scheme="light"]`).
+  - Removed the stray `7%` white top inset line from Dark active sidebar rows and embedded flat cards (keeping micro-porcelain highlight exclusively in Light mode where white top-edge light is physically coherent).
+- **Native CSS `mask-image` Scroll Feathering (`flat-shell-seam.ts`, `dom-applier.ts`, `runtime.ts`, `preset-syntax.ts`):**
+  - Replaced non-overlapping Flex header `backdrop-filter` + fake bottom shadow with native CSS `mask-image` top/bottom alpha feathering (`18px` top / `14px` bottom) automatically attached via `syncScrollFeatherMarker` to the exact conversation message scroll viewport — works cleanly across Flex-sibling layouts in both Light and Dark modes with zero dirty shadow band and zero clipping of headers, composers, popovers, or browser holes (cleanly suppressed when `glassMaterial: 'opaque'`).
+- **Borderless Sidebar `Running` Rows (`preset-syntax.ts`):**
+  - Stripped residual 4-sided gray borders/box-shadows and `oasis-sb-breath` / `.oasis-sb-orbit` outer frames on `Running` sidebar rows in Flat Borderless mode, keeping only the sleek pulsing 2px left rail (`.oasis-sb-rail`) and soft interior sheen.
+- **Recalibrated `Oasis Prism` Dark & Velvet Optical Depth (`presets-meta.ts`, `preset-syntax.ts`, `host-css-layers.ts`):**
+  - Lifted `prism` Dark from cold near-black `#0C0F16` + neon cyan to matte velvet charcoal-slate (`#121519`, `s3: #1A1C20`) paired with restrained platinum-ice blue (`#86C2E4`), warm silk ivory ink (`#E8E7E1`, `inkWarmth: 0.14`, `Lc -91.4`), harmonized low-glare mineral syntax, and gently elevated Dark dual-focal atmospheric mesh (`6.2% / 4.4%` subtle) for genuine velvety optical depth.
+
+## 简体中文
+
+### 暗色哑光质感精修、原生 CSS `mask-image` 滚动羽化、侧栏 `Running` 行去灰框与 `Oasis Prism` 暗色丝绒重调
+- **彻底移除暗色扁平下的“假透明”与伪玻璃白顶线（`host-css-layers.ts`、`preset-syntax.ts`、`ThemePreview.tsx`）：**
+  - 暗色扁平输入框恢复实色哑光抬升（`var(--oasis-s3)`，稳定高于画布 `+7..+10` RGB），移除此前 74% 稀释透明及撞在外围光环内侧的 12% 顶部白线，恢复沉稳建筑体量感。
+  - 暗色扁平行内 `<code>` 恢复零边框丝滑胶囊，消除满屏“亮边小方框”（白瓷微边与内沿高光仅精准作用于浅色模式 `[data-oasis-scheme="light"]`）。
+  - 移除暗色侧栏选中行与内置卡片顶部错位感白丝线，仅保留干净利落的 2px 左侧主题标尺（微瓷顶沿高光严格限定浅色模式）。
+- **原生 CSS `mask-image` 对话滚动羽化（`flat-shell-seam.ts`、`dom-applier.ts`、`runtime.ts`、`preset-syntax.ts`）：**
+  - 针对 Antigravity 顶栏与对话滚动区为上下 Flex 兄弟节点的真实布局，用原生 CSS `mask-image`（顶部 18px / 底部 14px 柔和渐隐）取代无效顶栏毛玻璃与底阴影，并通过 `syncScrollFeatherMarker` 精准定位对话滚动容器（绝不误伤顶栏、输入框、浮层或浏览器透明区），明暗双极零脏影；切至「实色」浮层玻璃时自动关闭。
+- **彻底消除扁平侧栏 `Running` 项残留的四边灰线框（`preset-syntax.ts`）：**
+  - 在扁平无边框模式下清除侧栏运行中对话行残留的四边灰框与外圈框线，仅保留纤细呼吸的 2px 左侧流光轨（`.oasis-sb-rail`）与柔和扫光，侧栏视觉完整统一。
+- **重调 `Oasis Prism`（绿洲棱镜）暗色丝绒炭蓝配方（`presets-meta.ts`、`preset-syntax.ts`、`host-css-layers.ts`）：**
+  - 将暗色底色从偏冷过暗的 `#0C0F16` 抬升至沉稳丝绒炭蓝 `#121519`（输入框 `#1A1C20`），将高饱和亮青收敛为克制冰铂蓝 `#86C2E4`，配合微暖丝绸白墨字（`#E8E7E1`，`inkWarmth: 0.14`，`Lc -91.4`）、低疲劳矿物语法色与暗色双焦点柔光（`6.2% / 4.4%`），呈现耐看的高定哑光层次。
+
 ## 2.28.0 (2026-12-29)
 
 ## English

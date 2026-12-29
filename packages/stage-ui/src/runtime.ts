@@ -10,7 +10,7 @@ import { hasComposerObstructionMutation } from './composer-obstruction.js';
 import { FloatingLayerManager } from './floating-layer.js';
 import { observeHostLayout } from './host-layout.js';
 import { insertCompactToComposer } from './lexical-ops.js';
-import { clearFlatShellSeamMarkers, syncFlatShellSeamMarkers } from './modules/flat-shell-seam.js';
+import { clearFlatShellSeamMarkers, syncFlatShellSeamMarkers, syncScrollFeatherMarker } from './modules/flat-shell-seam.js';
 import type { NativePageController } from './modules/native-page.js';
 import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
 import { copyToClipboard, resolveActiveConversationId, triggerExportMarkdown } from './native-session-ops.js';
@@ -197,6 +197,7 @@ export class StageRuntime {
     this.clock.setFpsCap(merged.config.sensory.fpsCap);
     syncHostThemeAndLocale(this.doc, merged, this.parsedOverlay, this.hostHandles, this.win, this.i18n);
     syncFlatShellSeamMarkers(this.doc, this.win, this.isFlatHostActive());
+    syncScrollFeatherMarker(this.doc, this.win, this.isScrollFeatherActive());
     const resolvedDark = resolveStageIsDark(this.state, this.doc, this.win);
     this.lastResolvedDark = resolvedDark;
     this.lastEffectiveLang = this.i18n.locale;
@@ -268,9 +269,14 @@ export class StageRuntime {
     return Boolean(t.applyToHost) && resolveSurfaceStyle(t.params.surfaceStyle, t.params.flatBorderless, t.preset) === 'flat';
   }
 
+  private isScrollFeatherActive(): boolean {
+    const t = this.state.config.theme;
+    return Boolean(t.applyToHost) && (t.params.glassMaterial ?? 'liquid') !== 'opaque';
+  }
+
   private syncSharedObservers(): void {
-    const needRemount = this.isFlatHostActive() || this.modules.some((m) => this.mounted.has(m.id) && typeof m.onRemountCheck === 'function');
-    if (!needRemount || !this.doc.body) { this.sharedMO?.disconnect(); this.sharedMO = null; }
+    const needRemount = this.isFlatHostActive() || this.isScrollFeatherActive() || this.modules.some((m) => this.mounted.has(m.id) && typeof m.onRemountCheck === 'function');
+    if (!needRemount || !this.doc.body || typeof MutationObserver !== 'function') { this.sharedMO?.disconnect(); this.sharedMO = null; }
     else if (!this.sharedMO) {
       this.sharedMO = createDebouncedHostObserver(this.doc.body, {
         isInternal: isOasisInternalNode,
@@ -284,6 +290,7 @@ export class StageRuntime {
   private runRemountPass(): void {
     this.emitCascadeIfChanged();
     syncFlatShellSeamMarkers(this.doc, this.win, this.isFlatHostActive());
+    syncScrollFeatherMarker(this.doc, this.win, this.isScrollFeatherActive());
     this.layout.bind(this.anchors.findComposerCard());
     const obstructionChanged = this.sharedMO?.consumeObstructionFlag() ?? false;
     for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onRemountCheck?.(this.runtimeCtx, { obstructionChanged }); } catch {} }
@@ -317,6 +324,7 @@ export class StageRuntime {
   private flushCardResize(): void {
     if (this.disposed) return;
     if (this.isFlatHostActive()) syncFlatShellSeamMarkers(this.doc, this.win, true);
+    if (this.isScrollFeatherActive()) syncScrollFeatherMarker(this.doc, this.win, true);
     const live = this.anchors.findComposerCard();
     this.layout.check(live);
     for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }

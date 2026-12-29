@@ -85,12 +85,12 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   const glassOp = glassMaterial === 'opaque' ? 100 : glassMaterial === 'subtle' ? 88 : 74;
   const glassBlur = glassMaterial === 'opaque' ? 'none' : glassMaterial === 'subtle' ? 'blur(10px) saturate(125%)' : 'blur(18px) saturate(165%)';
   const isDarkMode = tokens.mode === 'dark';
-  const washPct = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 10 : 7.6) : (isDarkMode ? 4.8 : 4.2);
-  const washPct2 = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 7.2 : 5.6) : (isDarkMode ? 3.6 : 3.2);
+  const washPct = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 10.5 : 7.6) : (isDarkMode ? 6.2 : 4.2);
+  const washPct2 = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 7.4 : 5.6) : (isDarkMode ? 4.4 : 3.2);
   const focusMode: ComposerFocusStyle = composerFocusStyle ?? 'auto';
   const showRing = focusMode === 'ring' || (focusMode === 'auto' && perimeterRing !== false);
   const showLine = focusMode === 'line' || (focusMode === 'auto' && !showRing);
-  const dockSheen = glassOp < 100 ? (isDarkMode ? 'inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px -8px rgba(0,0,0,.35)' : 'inset 0 1px 0 rgba(255,255,255,.92), 0 6px 16px -8px rgba(15,23,42,.10)') : '';
+  const dockSheen = !isDarkMode && glassOp < 100 ? 'inset 0 1px 0 rgba(255,255,255,.92), 0 6px 16px -8px rgba(15,23,42,.09)' : '';
   const prismLineBg = showLine ? `linear-gradient(90deg, transparent 6px, ${beamOrb.stops[0]} 12%, ${beamOrb.stops[1]} 38%, ${beamOrb.stops[2]} 66%, ${beamOrb.stops[3]} 88%, transparent calc(100% - 6px))` : undefined;
   const composerShadow = showRing
     ? `0 0 0 1.25px color-mix(in srgb, ${accent.primary} 72%, transparent), 0 0 10px -2px color-mix(in srgb, ${accent.primary} 38%, transparent)${dockSheen ? `, ${dockSheen}` : ''}`
@@ -193,11 +193,10 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           {description && <p class="oasis-preview-desc" title={description}>{description}</p>}
         </div>
         <div class="oasis-preview-composer" style={{
-          backgroundColor: glassOp < 100
-            ? (isDarkMode ? `color-mix(in srgb, ${s.s2} ${glassOp}%, transparent)` : `color-mix(in srgb, #fff 78%, color-mix(in srgb, ${s.s1} ${glassOp}%, transparent))`)
-            : (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0),
+          backgroundColor: isDarkMode
+            ? (isFlat ? s.s3 : s.s0)
+            : (glassOp < 100 ? `color-mix(in srgb, #fff 82%, ${s.s1})` : (isFlat ? s.s3 : s.s0)),
           ...(prismLineBg ? { backgroundImage: prismLineBg, backgroundSize: '100% 2px', backgroundPosition: 'bottom center', backgroundRepeat: 'no-repeat' } : {}),
-          backdropFilter: glassBlur, WebkitBackdropFilter: glassBlur,
           borderColor: isFlat || showRing ? 'transparent' : isHairline ? borders.b1 : borders.b2, borderRadius: isFlat ? '8px' : undefined, boxShadow: composerShadow,
         }}>
           {elevations}
