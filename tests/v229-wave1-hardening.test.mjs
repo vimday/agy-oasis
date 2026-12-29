@@ -142,7 +142,10 @@ describe('v2.29.0 Wave 1: Light visualizers, flat focus/perf, i18n, OS notify, W
         home: '/home/alice',
         wslUsersRoot: tmp,
       });
-      assert.equal(resolved, path.posix.join(tmp.split(path.sep).join('/'), 'Alice', 'AppData', 'Roaming', 'Antigravity'));
+      assert.equal(
+        resolved.replaceAll('\\', '/'),
+        path.posix.join(tmp.split(path.sep).join('/'), 'Alice', 'AppData', 'Roaming', 'Antigravity'),
+      );
     } finally {
       rmTempDir(tmp);
     }
