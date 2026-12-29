@@ -75,6 +75,16 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
     }
   };
 
+  const handleAutoAllowGuard = async (enabled: boolean) => {
+    const prev = snapshot.autoAllowGuard !== false;
+    onLocalPatch({ autoAllowGuard: enabled });
+    try { checkResult(await studioApi.updateSettings({ autoAllowGuard: enabled }), t('oasis.health.settingUpdateFailed', 'Setting update failed')); }
+    catch (err) {
+      onLocalPatch({ autoAllowGuard: prev });
+      onStatus(err instanceof Error ? err.message : t('oasis.health.settingUpdateFailed', 'Setting update failed'));
+    }
+  };
+
   const handleMarketToggle = async (field: 'marketTickerEnabled' | 'hudShowMarketTicker', enabled: boolean) => {
     const prev = snapshot[field] ?? true;
     onLocalPatch({ [field]: enabled });
@@ -205,6 +215,16 @@ export function GeneralSettings({ snapshot, onLocalPatch, onStatus, t }: Props) 
             </div>
             <span class="oasis-switch">
               <input type="checkbox" role="switch" checked={Boolean(snapshot.hudShowCompactButton)} onChange={(e) => void handleHudCompact((e.target as HTMLInputElement).checked)} />
+              <span class="oasis-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+          <label class="oasis-pref-row">
+            <div class="oasis-pref-meta">
+              <span class="oasis-pref-title">{g.autoAllowTitle}</span>
+              <span class="oasis-pref-desc">{g.autoAllowDesc}</span>
+            </div>
+            <span class="oasis-switch">
+              <input type="checkbox" role="switch" checked={snapshot.autoAllowGuard !== false} onChange={(e) => void handleAutoAllowGuard((e.target as HTMLInputElement).checked)} />
               <span class="oasis-switch-track" aria-hidden="true" />
             </span>
           </label>

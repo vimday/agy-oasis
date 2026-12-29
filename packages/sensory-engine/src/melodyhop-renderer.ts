@@ -67,7 +67,7 @@ function drawBlossom(ctx: CanvasRenderingContext2D, inset: number, trackW: numbe
     const a = (Math.PI * 2 * p) / b.petals + b.sway;
     ctx.beginPath(); ctx.arc(tipX + Math.cos(a) * pr * 0.78, tipY + Math.sin(a) * pr * 0.78, pr * 0.56, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = `rgba(${pal.core},${(g * 0.92).toFixed(3)})`;
+  ctx.fillStyle = `rgba(${pal.specular},${(g * 0.92).toFixed(3)})`;
   ctx.beginPath(); ctx.arc(tipX, tipY, pr * 0.42, 0, Math.PI * 2); ctx.fill();
 }
 
@@ -92,7 +92,7 @@ function drawStone(
   if (st.kind === 'phrase') {
     ctx.strokeStyle = `rgba(${pal.warm},${(fade * 0.85).toFixed(3)})`; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.arc(sx, sy, r * 1.45, Math.PI, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = `rgba(${pal.core},${(fade * 0.95).toFixed(3)})`;
+    ctx.fillStyle = `rgba(${pal.specular},${(fade * 0.95).toFixed(3)})`;
     drawFourPointStar(ctx, sx, sy, r * 1.18); ctx.fill();
   } else if (st.kind === 'chord') {
     ctx.fillStyle = `rgba(${pal.core},${(fade * 0.94).toFixed(3)})`;
@@ -105,7 +105,7 @@ function drawStone(
     ctx.fillStyle = `rgba(${pal.warm},${(fade * 0.92).toFixed(3)})`;
     ctx.strokeStyle = `rgba(${pal.accent},${(fade * 0.75).toFixed(3)})`; ctx.lineWidth = 0.9;
     ctx.beginPath(); ctx.ellipse(sx, sy, r * 0.85, r * 1.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = `rgba(${pal.core},${(fade * 0.88).toFixed(3)})`;
+    ctx.fillStyle = `rgba(${pal.specular},${(fade * 0.88).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(sx, sy - 0.3, r * 0.38, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = `rgba(${pal.blossom},${(fade * 0.82).toFixed(3)})`; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.moveTo(sx, sy + r * 1.05); ctx.lineTo(sx + Math.sin(wavePhase * 2) * 1.1, sy + r * 1.85); ctx.stroke();

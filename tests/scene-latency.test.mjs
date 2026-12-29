@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { loadWorkspaceModule } from './_helpers.mjs';
 import { installDocument, TestElement } from './_studio-dom.mjs';
 
-const [host, protocol, page] = await Promise.all([
-  loadWorkspaceModule('stage-ui'), loadWorkspaceModule('protocol'), loadWorkspaceModule('stage-ui', 'modules/native-page-state'),
+const [host, protocol, page, studioEmbedded] = await Promise.all([
+  loadWorkspaceModule('stage-ui'), loadWorkspaceModule('protocol'), loadWorkspaceModule('stage-ui', 'modules/native-page-state'), loadWorkspaceModule('studio-ui', 'embedded'),
 ]);
 
 function fixture(t, scene = 'studio') {
@@ -208,14 +208,20 @@ test('an echo of the first of two rapid scene changes cannot resurrect a rejecte
 
 function nativePage(t) {
   const restore = installDocument();
-  t.after(restore);
+  const prevStudio = globalThis.OasisStudio;
+  globalThis.OasisStudio = studioEmbedded;
+  t.after(() => {
+    if (prevStudio === undefined) delete globalThis.OasisStudio;
+    else globalThis.OasisStudio = prevStudio;
+    restore();
+  });
   document.createElementNS = (_, tag) => Object.assign(new TestElement(tag), { clientWidth: 224 });
   const model = fixture(t);
   const { runtime, ctx } = model;
   const container = new TestElement('div');
   ctx.doc.body = document.body;
   ctx.anchors.findSidebar = () => null;
-  ctx.anchors.mountShadowHost = () => ({ host: new TestElement('div'), container, dispose() {} });
+  ctx.anchors.mountShadowHost = () => ({ host: new TestElement('div'), container, setCss() {}, dispose() {} });
   runtime.register({ ...host.createNativePageModule((ctrl) => runtime.registerNativePageController(ctrl)), onRemountCheck: undefined });
   return { ...model, container };
 }

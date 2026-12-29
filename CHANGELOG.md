@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.29.0 (2026-12-29)
+
+## English
+
+### Architecture & Bundle Headroom, Light-Mode Visualizer Craft, Cross-Platform Parity, Native Joi GPU Throttle & Closed Workflow Loops
+- **Lazy-Loaded Native Studio SPA (~400 KB Reclaimed from `stage-ui.js`) & `zh-TW` Pure Tree-Shaking (`studio-ui/chrome`, `open-studio.ts`, `native-page.tsx`, `browser-catalogs.mjs`):**
+  - Split lightweight shared chrome & types into `@agy-oasis/studio-ui/chrome` and decoupled `OasisApp` + `STUDIO_CSS` out of `stage-ui.js` (`1278.4 KB → ~885 KB`, reclaiming nearly **400 KB** of immediate host injection payload!). Full-page `/oasis` now lazy-loads `studio-ui.js` on demand via mtime-cached CDP injection (`ensureHubStudioInjected` + `stage.emit` `loadNativeStudio`), mounting through `studio-ui`'s own Preact runtime (`renderEmbeddedStudio`) with zero cross-bundle hook collisions.
+  - Annotated generated `zh-TW` dictionary calls (`/* @__PURE__ */`) in `scripts/browser-catalogs.mjs` to eliminate dead-code retention in `studio-ui.js`.
+- **Light-Mode Visualizer Legibility, Dark Preview Parity & Flat Perf (`melodyhop-palette.ts`, 12 visualizers, `ThemePreview.tsx`, `css-compiler.ts`, `preset-syntax.ts`, `flat-shell-seam.ts`):**
+  - Added adaptive `pal.specular` (`'253,253,255'` on Dark vs high-contrast deep theme-tinted jewel ink `>= 7:1` on Light) and migrated 12 visualizers (`arcade`, `caustic`, `celestial`, `chladni`, `duel`, `ferro`, `kintsugi`, `murmur`, `origami`, `pendulum`, `melodyhop`, `cyberpunk`) away from white-on-white strokes/particles over daylight surfaces.
+  - Fixed `ThemePreview` dark composer surface inversion (`s0 → s3` / `s2`), added a keyboard `:focus-within` halo fallback when `composerFocusStyle: 'ring'` is active without the outer perimeter ring, paused hidden flat-mode `.oasis-sb-*` CSS animations, and throttled `flat-shell-seam.ts` probing (`>= 250ms` + geometry signature skip).
+- **`agy` CLI 57-Theme Dual-Polarity Sync, 13-Locale Typography & 42-Theme Chinese Descriptions, Cross-Platform OS Notifications & Zero-Config WSL2 CDP (`agy-cli-themes.ts`, `typography-i18n.ts`, `theme-descriptions.ts`, `os-notify.ts`, `cdp-session.ts`, `doctor.ts`):**
+  - `agy-oasis theme cli-sync` now exports all **14 adaptive Flagship Dark variants** (`oasis-prism-dark.json`, `oasis-ocean-dark.json`, `oasis-kanagawa-dark.json`, etc. — **57 files** total), applies `syntaxStyle` & `surfaceStyle`, auto-detects live OS dark/light polarity for `mode: 'auto'`, raises `.oasis-sync` cap to 64 KB, and retries Windows `EPERM`/`EBUSY` renames cleanly.
+  - Replaced the EN/ZH-only shim in `AtelierTypographyCard.tsx` with full **13-locale** type-checked i18n (`oasis.typo.*`) and localized all **42** theme preview descriptions into Simplified & Traditional Chinese.
+  - Added zero-dependency cross-platform OS notifications (`notify-send` on Linux, WinRT Toast via PowerShell on Windows/WSL2, `osascript` fallback on macOS) so reactive rules fire even when `OasisAudioCompanion` is unavailable; added cached zero-config WSL2 `/mnt/c/Users/*/AppData/Roaming/Antigravity` CDP auto-discovery; replaced the unsafe `setx PATH` doctor hint on Windows with safe PowerShell `[Environment]::SetEnvironmentVariable`.
+- **macOS Native Joi GPU Rate Throttle, Power/Thermal Observers, WebP Atlas Importer & Native C/Swift Structural Splits (`OasisDesktopPetLife.swift`, `OasisDesktopPetLayout.swift`, `OasisDesktopPetDisplayLink.swift`, `OasisDesktopPetCanvasInput.swift`, `hook-{common.h,json.c,transport.c}`, `pet-webp.ts`):**
+  - Wired `localClip.hologramNeedsHighRate` into `computeDesiredDisplayState` and removed the unconditional `state.character == "joi"` 120Hz lock so resting Hologram/steady Joi runs at calm 30Hz (1:1 with 30fps HEVC clips) and boosts to 60–120Hz instantaneously on hover, tap, glitch, crossfade, or gesture; added live `NSProcessInfoPowerStateDidChange` and `thermalStateDidChangeNotification` observers with `.serious`/`.critical` thermal throttling.
+  - Upgraded custom WebP atlas imports (`pet-webp.ts`) to decode cell-`(0,0)` `preview.png`, detect per-row active frames, and apply `#FF00FF` magenta chromakey cleanly via native `sips`/`dwebp`/`ffmpeg`; aligned PNG/WebP (`8 MiB`) and ZIP (`16 MiB`) upload caps across Studio UI and daemon HTTP routes.
+  - Split `native/hook-probe/agy-oasis-hook.c` (`1197 LOC`) into `hook-common.h` + `agy-oasis-hook.c` (168 LOC) + `hook-json.c` (573 LOC) + `hook-transport.c` (381 LOC) (still **zero heap symbols**, updated across `build.sh`, `install.ps1`, CI & Release workflows) and extracted `OasisDesktopPetCanvasInput.swift` (345 LOC) from `OasisDesktopPetCanvas.swift` (`1168 → 839 LOC`).
+- **Closed High-ROI Workflow Loops (`CacheAdvisorCard.tsx`, `StudioNavigation.tsx`, `commands-search.ts`, `mcp-tools.ts`, `PowerAiCard.tsx`, `GeneralSettings.tsx`):**
+  - Upgraded `CacheAdvisorCard` and `CacheAdvisorBanner` with 1-click **`/compact`**, **`Fork`**, and **`Focus`** action buttons.
+  - Wired local transcript/artifact/code/command search (`session.searchHistory`) end-to-end across Studio **PageSearch** (debounced live results), CLI **`agy-oasis search <query>`** (with shell completion), and MCP tool **`oasis_search_history`** (10 MCP tools total).
+  - Removed the 2 dead `Thinking`/`Title` translator switches from `PowerAiCard` (keeping live `Intent`, `Enhance`, and `Default Provider`) and exposed the **Turbo Auto-Allow Guard** toggle across all 13 locales in **General Settings**.
+
+## 简体中文
+
+### 架构减负与包体扩容、浅色舞台可读性精修、跨平台一致性、Joi 原生 GPU 节流与效率工作流闭环
+- **全页 Studio 懒加载（为 `stage-ui.js` 释放近 400 KB 余量）与 `zh-TW` 纯函数 Tree-Shaking（`studio-ui/chrome`、`open-studio.ts`、`native-page.tsx`、`browser-catalogs.mjs`）：**
+  - 拆分轻量共享模块 `@agy-oasis/studio-ui/chrome`，将 `OasisApp` 与 `STUDIO_CSS` 彻底移出 `stage-ui.js`（`1278.4 KB → ~885 KB`，立减近 **400 KB** 宿主注入载荷）。全页 `/oasis` 通过 mtime 缓存的 CDP 通道按需懒加载 `studio-ui.js`，并经由 `studio-ui` 独立 Preact 运行时渲染，零跨包钩子冲突。
+  - 为 `zh-TW` 词典生成函数补齐 `/* @__PURE__ */` 标注，消除无效保留代码。
+- **12 套浅色模式视觉舞台防“白底白字”、暗色预览校正与扁平性能优化（`melodyhop-palette.ts`、12 套视觉舞台、`ThemePreview.tsx`、`css-compiler.ts`、`preset-syntax.ts`、`flat-shell-seam.ts`）：**
+  - 新增自适应 `pal.specular`（暗色保持冷珍珠白，浅色自动切换至与主题色同源且对比度 `≥ 7:1` 的深墨高光），全面修复 12 套视觉舞台在浅色画布上白线/白粒子不可见的问题。
+  - 修复 `ThemePreview` 暗色输入框底色反陷（`s0 → s3`/`s2`），为扁平 + `ring` 模式在无外围光环时补齐 `:focus-within` 键盘焦点光晕兜底，暂停扁平模式下被隐藏的 `.oasis-sb-*` 动画，并为 `flat-shell-seam.ts` 增加 `250ms` + 几何签名节流。
+- **`agy` CLI 57 套双极主题同步、13 语言排版卡片 + 42 套主题中文描述、跨平台系统通知与 WSL2 零配置 CDP 自动发现（`agy-cli-themes.ts`、`typography-i18n.ts`、`theme-descriptions.ts`、`os-notify.ts`、`cdp-session.ts`、`doctor.ts`）：**
+  - `agy-oasis theme cli-sync` 现同步导出全部 **14 套双极旗舰暗色变体**（`oasis-prism-dark.json`、`oasis-ocean-dark.json`、`oasis-kanagawa-dark.json` 等，共 **57 份**主题），完整应用 `syntaxStyle` / `surfaceStyle` 并自动检测当前系统明暗极性，将 `.oasis-sync` 状态上限提升至 64 KB 且补齐 Windows `EPERM`/`EBUSY` 原子重命名重试。
+  - 移除 `AtelierTypographyCard.tsx` 的中英硬编码补丁，升级为全 **13 语言**类型安全国际化（`oasis.typo.*`），并将全部 **42 套**主题简介完整本地化为简/繁体中文。
+  - 新增零依赖跨平台 OS 通知兜底（Linux `notify-send`、Windows/WSL2 PowerShell WinRT Toast、macOS `osascript`），非 macOS 环境下触发规则提醒也能即时送达；新增 WSL2 `/mnt/c/Users/*/AppData/Roaming/Antigravity` 零配置 CDP 自动发现；将 Windows `doctor` 中不安全的 `setx PATH` 提示替换为安全的 PowerShell 用户环境变量命令。
+- **macOS 原生 Joi GPU 动态帧率节流、电源/热状态监听、WebP 自定义图集解码与 C/Swift 模块拆分（`OasisDesktopPetLife.swift`、`OasisDesktopPetLayout.swift`、`OasisDesktopPetDisplayLink.swift`、`OasisDesktopPetCanvasInput.swift`、`hook-{common.h,json.c,transport.c}`、`pet-webp.ts`）：**
+  - 将已就绪的 `localClip.hologramNeedsHighRate` 接入 `computeDesiredDisplayState` 并移除 `state.character == "joi"` 无条件 120Hz 锁帧：全息/静态 Joi 静息时降至与 30fps HEVC 精确对齐的 30Hz，悬停、轻点、溶图、相位闪烁或手势时瞬时拉升至 60–120Hz；新增实时低电量与系统热状态（`.serious`/`.critical`）监听降频。
+  - WebP 自定义图集导入支持通过系统原生 `sips`/`dwebp`/`ffmpeg` 解码生成首帧 `preview.png`、精准探测每行有效帧并支持 `#FF00FF` 品红抠图；前后端统一上传上限（单图 ≤ 8 MB，ZIP ≤ 16 MB）。
+  - 将逼近门禁的 `agy-oasis-hook.c`（1197 LOC）拆分为 `hook-common.h` + `agy-oasis-hook.c`（168 LOC）+ `hook-json.c`（573 LOC）+ `hook-transport.c`（381 LOC）（继续严守零堆分配，全平台构建脚本与 CI/Release 同步更新）；将 `OasisDesktopPetCanvas.swift`（1168 → 839 LOC）拆出 `OasisDesktopPetCanvasInput.swift`（345 LOC）。
+- **打通高价值 AI 效率闭环（`CacheAdvisorCard.tsx`、`StudioNavigation.tsx`、`commands-search.ts`、`mcp-tools.ts`、`PowerAiCard.tsx`、`GeneralSettings.tsx`）：**
+  - `CacheAdvisorCard` 与 `CacheAdvisorBanner` 新增一键 **`/compact`**、**`Fork` 分支**与 **`Focus` 定位**行动按钮，让配额与缓存建议直接可执行。
+  - 将本地历史检索（`session.searchHistory`）全面接入 Studio 顶部全局搜索 **`PageSearch`**（260ms 防抖异步结果）、CLI **`agy-oasis search <query>`**（含 zsh/bash/fish 自动补全）及 MCP 工具 **`oasis_search_history`**（共 10 项 MCP 工具）。
+  - 清理 `PowerAiCard` 中 2 项无后端消费者的失效翻译开关（保留生效的意图预测、提示增强与默认 BYOK 提供商），并在「通用设置」中全 13 语言暴露 **Turbo 自动放行守卫（`AutoAllowGuard`）** 独立开关。
+
 ## 2.28.1 (2026-12-29)
 
 ## English

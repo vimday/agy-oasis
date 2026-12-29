@@ -9,7 +9,7 @@ export * from './lexical-ops.js';
 export * from './shadow-theme.js';
 export * from './state-helpers.js';
 export * from './runtime.js';
-export { NATIVE_PAGE_CSS, createNativePageModule, computeNativePageInsets, computeNativePageTopPx, normalizeFullOasisSection, type NativePageController } from './modules/native-page.js';
+export { NATIVE_PAGE_CSS, buildNativePageCss, createNativePageModule, computeNativePageInsets, computeNativePageTopPx, normalizeFullOasisSection, type NativePageController, type EmbeddedStudioRuntime } from './modules/native-page.js';
 export { createStageRpcTransport, type StageRpcTransportOptions } from './modules/stage-rpc-transport.js';
 export { POPOVER_CSS } from './modules/scene-popover-styles.js';
 export { isWeeklyBucket } from './modules/scene-popover-telemetry.js';

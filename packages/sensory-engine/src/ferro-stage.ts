@@ -182,11 +182,11 @@ export class FerroStage implements InteractiveStageEngine {
 
     // Specular metallic ridge highlight along the ferrofluid crest
     const crestGrad = ctx.createLinearGradient(padX, 0, padX + waveW, 0);
-    crestGrad.addColorStop(0, rgba(pal.core, 0));
-    crestGrad.addColorStop(0.12, rgba(pal.core, isDark ? 0.85 : 0.72));
+    crestGrad.addColorStop(0, rgba(pal.specular, 0));
+    crestGrad.addColorStop(0.12, rgba(pal.specular, isDark ? 0.85 : 0.72));
     crestGrad.addColorStop(0.5, rgba(pal.accent, 0.96));
     crestGrad.addColorStop(0.88, rgba(pal.warm, isDark ? 0.82 : 0.68));
-    crestGrad.addColorStop(1, rgba(pal.core, 0));
+    crestGrad.addColorStop(1, rgba(pal.specular, 0));
     ctx.strokeStyle = crestGrad;
     ctx.lineWidth = 1.55;
     ctx.lineJoin = 'round';
@@ -205,7 +205,7 @@ export class FerroStage implements InteractiveStageEngine {
       ctx.strokeStyle = rgba(pal.warm, fade * 0.75);
       ctx.lineWidth = 0.9;
       ctx.beginPath(); ctx.moveTo(px, baseY - 2); ctx.lineTo(px, 12); ctx.stroke();
-      ctx.fillStyle = rgba(pal.core, fade * 0.9);
+      ctx.fillStyle = rgba(pal.specular, fade * 0.9);
       ctx.beginPath(); ctx.arc(px, 12, 1.8, 0, Math.PI * 2); ctx.fill();
     }
 

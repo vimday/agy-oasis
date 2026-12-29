@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
 import type { CdpEvalSender } from './rpc-registry.js';
@@ -10,6 +10,32 @@ export interface UserDataDirOptions {
   home?: string;
   wsl?: boolean;
   resolveWslAppData?: () => string | null;
+  wslUsersRoot?: string;
+}
+
+const WSL_SYSTEM_DIRS = new Set(['Public', 'Default', 'Default User', 'All Users', 'desktop.ini']);
+let cachedWslAppData: string | null | undefined;
+
+export function detectDefaultWslAppDataDir(usersRoot = '/mnt/c/Users'): string | null {
+  const useCache = usersRoot === '/mnt/c/Users';
+  if (useCache && cachedWslAppData !== undefined) return cachedWslAppData;
+  let fallback: string | null = null;
+  try {
+    if (existsSync(usersRoot)) {
+      for (const entry of readdirSync(usersRoot)) {
+        if (WSL_SYSTEM_DIRS.has(entry)) continue;
+        const roaming = posix.join(usersRoot, entry, 'AppData', 'Roaming');
+        const agyDir = posix.join(roaming, 'Antigravity');
+        if (existsSync(posix.join(agyDir, 'DevToolsActivePort'))) {
+          if (useCache) cachedWslAppData = roaming;
+          return roaming;
+        }
+        if (!fallback && existsSync(agyDir)) fallback = roaming;
+      }
+    }
+  } catch { /* ignore inaccessible Windows mount */ }
+  if (useCache) cachedWslAppData = fallback;
+  return fallback;
 }
 
 export function antigravityUserDataDir(opts: UserDataDirOptions = {}): string {
@@ -25,8 +51,10 @@ export function antigravityUserDataDir(opts: UserDataDirOptions = {}): string {
     return pathLib.join(home, 'Library', 'Application Support', 'Antigravity');
   }
   const inWsl = opts.wsl ?? Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP);
-  if (inWsl && opts.resolveWslAppData) {
-    const winAppData = opts.resolveWslAppData();
+  if (inWsl) {
+    const winAppData = opts.resolveWslAppData
+      ? opts.resolveWslAppData()
+      : detectDefaultWslAppDataDir(opts.wslUsersRoot);
     if (winAppData) return posix.join(winAppData, 'Antigravity');
   }
   return pathLib.join(env.XDG_CONFIG_HOME || pathLib.join(home, '.config'), 'Antigravity');

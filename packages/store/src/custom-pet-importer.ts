@@ -9,10 +9,8 @@ import {
   SECURE_DIR_MODE, SECURE_FILE_MODE, atomicWriteFile, atomicWriteJson,
   ensureSecureDir, readFileNoFollow, resolveConfinedPath,
 } from './atomic-fs.js';
-import {
-  applyMagentaChromakey, cropCellPng, decodePngRgba, detectImageHeader,
-  detectRowActiveFrames, encodePngRgba, extractSafeZipFiles,
-} from './pet-image-codec.js';
+import { detectImageHeader, extractSafeZipFiles } from './pet-image-codec.js';
+import { processAtlasPixels } from './pet-webp.js';
 
 export interface CustomPetImportOptions {
   readonly id?: string;
@@ -190,19 +188,13 @@ export function importCustomPetFromBuffers(
     throw new Error(`Sprite frame size out of bounds (${frameWidth}x${frameHeight}; expected 8..1024px)`);
   }
 
-  let outAtlasBuf = input.atlasBuffer;
-  let outExt: 'png' | 'webp' = hdr.format;
-  let previewBuf: Buffer | null = null;
-  let chromakeyApplied: 'none' | 'magenta' = 'none';
-  let rowFrames: number[] = Array.from({ length: grid.rows }, () => grid.cols);
-
-  if (hdr.format === 'png') {
-    const decoded = decodePngRgba(input.atlasBuffer);
-    chromakeyApplied = applyMagentaChromakey(decoded.width, decoded.height, decoded.rgba, grid.cols, grid.rows, opts.chromakey ?? 'auto');
-    rowFrames = detectRowActiveFrames(decoded, grid.cols, grid.rows);
-    if (chromakeyApplied === 'magenta') outAtlasBuf = encodePngRgba(decoded.width, decoded.height, decoded.rgba);
-    previewBuf = cropCellPng(decoded, 0, 0, frameWidth, frameHeight);
-  }
+  const processed = processAtlasPixels(
+    input.atlasBuffer,
+    hdr.format,
+    { cols: grid.cols, rows: grid.rows, frameWidth, frameHeight },
+    opts.chromakey ?? 'auto',
+  );
+  const { atlasBuf: outAtlasBuf, ext: outExt, previewBuf, chromakeyApplied, rowFrames } = processed;
 
   const fps = Math.max(1, Math.min(30, opts.fps ?? codexMeta?.fps ?? 10));
   const defaultStates = grid.sourceFormat === 'confirmo-8x7'

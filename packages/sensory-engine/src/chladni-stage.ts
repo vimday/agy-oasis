@@ -218,7 +218,7 @@ export class ChladniStage implements InteractiveStageEngine {
     const cA = (isDark ? 0.16 : 0.18) + boost * (isDark ? 0.42 : 0.36);
     const cGrad = ctx.createLinearGradient(padX, 0, padX + uw, 0);
     cGrad.addColorStop(0, rgba(col, 0)); cGrad.addColorStop(0.14, rgba(col, cA));
-    cGrad.addColorStop(0.5, rgba(this.mandalaGlow > 0.2 ? pal.core : pal.harmony, Math.min(0.85, cA * 1.15)));
+    cGrad.addColorStop(0.5, rgba(this.mandalaGlow > 0.2 ? pal.specular : pal.harmony, Math.min(0.85, cA * 1.15)));
     cGrad.addColorStop(0.86, rgba(col, cA)); cGrad.addColorStop(1, rgba(col, 0));
     ctx.strokeStyle = cGrad; ctx.lineWidth = 0.72 + boost * 0.55; ctx.lineCap = 'round';
     ctx.beginPath();
@@ -245,7 +245,7 @@ export class ChladniStage implements InteractiveStageEngine {
       ctx.strokeStyle = rgba(pal.warm, a * 0.65); ctx.lineWidth = 0.95; ctx.beginPath(); ctx.arc(hx, hy, 4 + t * 20, 0, PI * 2); ctx.stroke();
       ctx.strokeStyle = rgba(pal.harmony, a * 0.38); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.arc(hx, hy, 2 + t * 11, 0, PI * 2); ctx.stroke();
     }
-    const baseGrain = isDark ? pal.core : '68,78,94';
+    const baseGrain = isDark ? pal.specular : '68,78,94';
     for (let i = 0; i < N; i++) {
       const u = this.px[i]!, gx = padX + u * uw, gy = y0 + this.py[i]! * uh;
       const ht = Math.max(this.heat[i]!, this.goldFlash * 0.85, this.mandalaGlow * 0.55), edgeA = Math.min(1, Math.sin(u * PI) * 2.5);

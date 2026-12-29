@@ -163,6 +163,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     hudShowCache: cfg.telemetry.hudShowCache !== false,
     hudShowExportMd: Boolean(cfg.telemetry.hudShowExportMd),
     hudShowCompactButton: Boolean(cfg.telemetry.hudShowCompactButton),
+    autoAllowGuard: Boolean(cfg.composer.autoAllowGuard),
     marketTickerEnabled: cfg.telemetry.marketTickerEnabled !== false,
     hudShowMarketTicker: cfg.telemetry.hudShowMarketTicker !== false,
     marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],

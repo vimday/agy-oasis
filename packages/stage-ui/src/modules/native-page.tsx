@@ -1,31 +1,50 @@
 import {
-  OasisApp,
-  STUDIO_CSS,
   normalizeStudioSection,
+  type OasisAppProps,
   type StudioHostActions,
   type StudioSectionId,
   type StudioSnapshot,
   type StudioTransport,
-} from '@agy-oasis/studio-ui/embedded';
-import { render } from 'preact';
+} from '@agy-oasis/studio-ui/chrome';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { findHostRouter, navigateToConversation } from '../host-fiber.js';
 import { SHADOW_POLARITY_CSS, applyShadowScheme } from '../shadow-theme.js';
 import type { StageHostModule, StageRuntimeContext } from '../types.js';
 import { captureActiveFocus, restoreFocus } from './modal-a11y.js';
-import { buildFallbackSnapshot, canDismissNativePage, resolveNativeSnapshot } from './native-page-state.js';
+import {
+  buildFallbackSnapshot, canDismissNativePage, computeNativePageInsets, computeNativePageTopPx,
+  resolveNativeSnapshot, rightPanes,
+} from './native-page-state.js';
+export { computeNativePageInsets, computeNativePageTopPx };
 import { createStageRpcTransport } from './stage-rpc-transport.js';
 
-/** Unified Full Oasis (`/oasis`) stylesheet sharing `${STUDIO_CSS}` 1:1 with the Right Sidecar. */
-export const NATIVE_PAGE_CSS = `
+export interface EmbeddedStudioRuntime {
+  STUDIO_CSS: string;
+  renderEmbeddedStudio: (container: Element, props: OasisAppProps) => void;
+  unmountEmbeddedStudio: (container: Element) => void;
+}
+
+function getEmbeddedStudio(): EmbeddedStudioRuntime | null {
+  const s = (globalThis as Record<string, unknown>).OasisStudio as Partial<EmbeddedStudioRuntime> | undefined;
+  return s && typeof s.renderEmbeddedStudio === 'function' && typeof s.unmountEmbeddedStudio === 'function'
+    ? (s as EmbeddedStudioRuntime)
+    : null;
+}
+
+/** Builds unified Full Oasis (`/oasis`) stylesheet sharing `${STUDIO_CSS}` 1:1 with the Right Sidecar. */
+export function buildNativePageCss(studioCss = ''): string {
+  return `
 :host{all:initial;position:fixed;top:var(--oasis-page-top,0px);right:var(--oasis-page-right,0px);bottom:0;left:var(--oasis-page-left,240px);z-index:2147482600;display:flex;width:auto;height:auto;container-type:inline-size;font:12.5px/1.45 var(--oasis-font,ui-sans-serif,system-ui,-apple-system,sans-serif);-webkit-font-smoothing:antialiased;color:var(--oasis-fg);background:var(--oasis-s0,var(--background,var(--oasis-opaque-surface)))}
 ${SHADOW_POLARITY_CSS}
-${STUDIO_CSS}
+${studioCss}
 .oasis-shadow-root:focus{outline:none}
 .oasis-shadow-root{flex:1 1 auto;width:100%;height:100%;min-width:0;display:flex}
 .oasis-shadow-root>*{flex:1 1 auto;width:100%;height:100%;min-width:0}
 .oasis-shadow-root .oasis-shell[data-layout="full"]{min-height:0;height:100%;width:100%}
 `;
+}
+
+export const NATIVE_PAGE_CSS = buildNativePageCss();
 
 export interface NativePageController {
   open: (section?: string) => void;
@@ -34,57 +53,6 @@ export interface NativePageController {
 }
 
 export const normalizeFullOasisSection = normalizeStudioSection;
-
-const rightPanes = (doc: Document) => Array.from(doc.querySelectorAll?.('[data-testid="side-panel-body"],[data-testid="aux-pane"]') ?? []);
-
-export function computeNativePageInsets(
-  doc: Document, win: Window, sidebarEl: HTMLElement | null,
-): { left: number; right: number } {
-  const vw = win.innerWidth || 1280;
-  let left = 0;
-  if (sidebarEl) {
-    const sr = sidebarEl.getBoundingClientRect();
-    if (sr.width > 0 && sr.right < vw) left = Math.max(0, Math.round(sr.right));
-  }
-  const sash = doc.querySelector('[data-testid="side-panel-sash"]');
-  const r = sash?.getBoundingClientRect();
-  const handle = r && r.width > 0 && r.height > 0 && r.left > left && r.left < vw - 24 ? r : null;
-  // The hover handle can fade or be replaced while the dock is still open.
-  const panes = rightPanes(doc);
-  for (const pane of panes) {
-    const p = pane.getBoundingClientRect();
-    if (p.width <= 0 || p.height <= 0 || p.left < left || p.left >= vw || p.right < vw - 40) continue;
-    const cs = win.getComputedStyle?.(pane);
-    if (cs?.display === 'none' || cs?.visibility === 'hidden' || cs?.opacity === '0' || pane.closest?.('[aria-hidden="true"]')) continue;
-    const edge = handle && Math.abs(p.left - handle.left) <= handle.width + 1 ? Math.min(p.left, handle.left) : p.left;
-    return { left, right: Math.round(vw - edge) };
-  }
-  if (panes.length) return { left, right: 0 };
-  const cs = sash && handle ? win.getComputedStyle?.(sash) : null;
-  const visible = cs?.display !== 'none' && cs?.visibility !== 'hidden' && cs?.opacity !== '0';
-  return { left, right: handle && visible ? Math.round(vw - handle.left) : 0 };
-}
-
-export function computeNativePageTopPx(doc: Document, win: Window, fallbackTop = 0): number {
-  const isVis = (el: HTMLElement | null): boolean => {
-    if (!el) return false;
-    const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null;
-    return !cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0');
-  };
-  const nav = doc.querySelector('[data-testid="sidebar-navigation-items"]') as HTMLElement | null;
-  if (nav && isVis(nav)) {
-    const nr = nav.getBoundingClientRect();
-    if (nr.top >= 20 && nr.top <= 96) return Math.max(32, Math.min(64, Math.round(nr.top)));
-  }
-  const titlebar = doc.querySelector('[data-testid="pane-titlebar-toolbar"]') as HTMLElement | null;
-  const toggleBtn = doc.querySelector('[data-testid="toggle-overview-panel"]') as HTMLElement | null;
-  const bar = (titlebar ?? toggleBtn?.closest('header, [data-testid*="titlebar"]') ?? toggleBtn?.parentElement ?? doc.querySelector('header')) as HTMLElement | null;
-  if (bar && isVis(bar)) {
-    const r = bar.getBoundingClientRect();
-    if (r.height > 0 && r.top <= 24 && r.bottom >= 20) return Math.max(40, Math.min(64, Math.round(r.bottom)));
-  }
-  return fallbackTop >= 32 ? Math.max(40, Math.min(64, Math.round(fallbackTop))) : 0;
-}
 
 export function createNativePageModule(
   registerCtrl: (ctrl: NativePageController | null) => void,
@@ -112,6 +80,8 @@ export function createNativePageModule(
   let layoutRO: ResizeObserver | null = null;
   let observedLayout: (Element | null)[] = [];
   let lastKnownTopPx = 0;
+  let studioCssApplied = false;
+  let studioLoadTask: Promise<void> | null = null;
 
   const syncHostInsets = (ctx: StageRuntimeContext) => {
     if (!mountHandle) return;
@@ -177,14 +147,26 @@ export function createNativePageModule(
       mountHandle.host.style.removeProperty('--oasis-s0');
     }
     syncHostInsets(ctx);
+    const studio = getEmbeddedStudio();
+    if (!studio) return;
+    if (!studioCssApplied) {
+      studioCssApplied = true;
+      mountHandle.setCss(buildNativePageCss(studio.STUDIO_CSS || ''));
+    }
     const effectiveSnapshot = getEffectiveSnapshot(ctx, isDark);
-    render(
-      <OasisApp
-        layoutMode="full" initialSection={section} navigationKey={navigationKey} connected={connected}
-        transport={transport} externalSnapshot={effectiveSnapshot} hostActions={hostActions}
-      />,
-      mountHandle.container,
-    );
+    studio.renderEmbeddedStudio(mountHandle.container, {
+      layoutMode: 'full', initialSection: section, navigationKey, connected,
+      transport, externalSnapshot: effectiveSnapshot, hostActions,
+    });
+  };
+
+  const ensureStudioLoaded = (ctx: StageRuntimeContext) => {
+    if (getEmbeddedStudio() || studioLoadTask) return;
+    if (!ctx.bridge.rpc) return;
+    studioLoadTask = ctx.bridge.rpc('stage.emit', { event: 'loadNativeStudio' })
+      .then(() => { if (open && lastCtx) paint(lastCtx); })
+      .catch(() => {})
+      .finally(() => { studioLoadTask = null; });
   };
 
   // Coalesce telemetry bursts without resetting a pending timer or starving slow RPCs.
@@ -234,8 +216,12 @@ export function createNativePageModule(
     open = true;
     transport ??= createStageRpcTransport(lastCtx, { onMutated: () => scheduleRefresh() });
     if (!mountHandle || !mountHandle.host.isConnected) {
-      if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); }
-      mountHandle = lastCtx.anchors.mountShadowHost('native-page', lastCtx.doc.body, { css: NATIVE_PAGE_CSS });
+      if (mountHandle) { getEmbeddedStudio()?.unmountEmbeddedStudio(mountHandle.container); mountHandle.dispose(); }
+      const loaded = getEmbeddedStudio();
+      studioCssApplied = Boolean(loaded);
+      mountHandle = lastCtx.anchors.mountShadowHost('native-page', lastCtx.doc.body, {
+        css: buildNativePageCss(loaded?.STUDIO_CSS || ''),
+      });
     }
     if (!keyListener) {
       keyListener = (e) => {
@@ -255,6 +241,7 @@ export function createNativePageModule(
     memoBaseSnapshot = null;
     memoEffectiveSnapshot = null;
     paint(lastCtx);
+    ensureStudioLoaded(lastCtx);
     mountHandle.container.tabIndex = -1;
     mountHandle.container.focus?.({ preventScroll: true });
     if (refreshTimer !== null) { clearTimeout(refreshTimer); refreshTimer = null; }
@@ -275,7 +262,8 @@ export function createNativePageModule(
     layoutRO = null; observedLayout = [];
     if (keyListener && lastCtx) { lastCtx.doc.removeEventListener('keydown', keyListener); keyListener = null; }
     if (resizeListener && lastCtx) { lastCtx.win.removeEventListener('resize', resizeListener); resizeListener = null; }
-    if (mountHandle) { render(null, mountHandle.container); mountHandle.dispose(); mountHandle = null; }
+    if (mountHandle) { getEmbeddedStudio()?.unmountEmbeddedStudio(mountHandle.container); mountHandle.dispose(); mountHandle = null; }
+    studioCssApplied = false;
     if (syncUrl) restoreFocus(prevFocus);
     prevFocus = null;
     transport = null;

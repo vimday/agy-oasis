@@ -1,7 +1,8 @@
 import type { LocaleId } from '../types.js';
 import { EN_THEMES_V27, THEMES_V27_BY_LOCALE } from './themes-v27.js';
+import { EN_TYPOGRAPHY_I18N, TYPOGRAPHY_I18N_BY_LOCALE } from './typography-i18n.js';
 
-/** v2.26.0–v2.27.0 Architectural flagships & curated theme studio labels across all 13 locales. */
+/** v2.26.0–v2.29.0 Architectural flagships, curated theme studio & typography labels across all 13 locales. */
 export const EN_THEMES_V26 = {
   'oasis.theme.monolith': 'Monolith',
   'oasis.theme.kanso': 'Kanso',
@@ -10,6 +11,7 @@ export const EN_THEMES_V26 = {
   'oasis.theme.groupFlatDark': 'Flat & Luxury Dark',
   'oasis.theme.groupClassicDark': 'Classic Dark',
   ...EN_THEMES_V27,
+  ...EN_TYPOGRAPHY_I18N,
 } as const;
 
 type ThemeV26Record = Readonly<Record<keyof typeof EN_THEMES_V26, string>>;
@@ -109,7 +111,7 @@ export const THEMES_V26_BY_LOCALE: Readonly<Record<Exclude<LocaleId, 'en' | 'zh-
   Object.fromEntries(
     (Object.keys(V26_ONLY) as Array<Exclude<LocaleId, 'en' | 'zh-TW'>>).map((loc) => [
       loc,
-      Object.freeze({ ...V26_ONLY[loc], ...THEMES_V27_BY_LOCALE[loc] }) as ThemeV26Record,
+      Object.freeze({ ...V26_ONLY[loc], ...THEMES_V27_BY_LOCALE[loc], ...TYPOGRAPHY_I18N_BY_LOCALE[loc] }) as ThemeV26Record,
     ]),
   ) as Record<Exclude<LocaleId, 'en' | 'zh-TW'>, ThemeV26Record>,
 );

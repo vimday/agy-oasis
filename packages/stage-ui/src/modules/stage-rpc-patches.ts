@@ -1,5 +1,5 @@
 import { normalizeMarketSymbols } from '@agy-oasis/protocol';
-import type { SpreadsheetPreviewResult, StudioSensoryPatch, ThemeParams } from '@agy-oasis/studio-ui/embedded';
+import type { SpreadsheetPreviewResult, StudioSensoryPatch, ThemeParams } from '@agy-oasis/studio-ui/chrome';
 
 const VALID_PROXY_SCHEMES = new Set(['http', 'https', 'socks5', 'socks5h']);
 const SENSORY_PASS_KEYS = [
@@ -86,6 +86,9 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
       ...(typeof body.language === 'string' ? { locale: body.language } : {}),
       ...(typeof body.translateHostUi === 'boolean' ? { translateHostUi: body.translateHostUi } : {}),
     };
+  }
+  if (typeof body.autoAllowGuard === 'boolean') {
+    out.composer = { ...(out.composer as Record<string, unknown> | undefined), autoAllowGuard: body.autoAllowGuard };
   }
   if (body.translators && typeof body.translators === 'object') {
     const tr = body.translators as Record<string, unknown>;

@@ -10,7 +10,7 @@ import {
 } from './pet-assets.js';
 import { readJsonBody, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
-const MAX_IMPORT_JSON_BYTES = Math.ceil(12 * 1024 * 1024 * 1.4) + 512 * 1024;
+const MAX_IMPORT_JSON_BYTES = Math.ceil(16 * 1024 * 1024 * 1.4) + 512 * 1024;
 const BASE64_BODY_RE = /^[A-Za-z0-9+/=\s]+$/;
 
 function parseImportOptions(raw: unknown): CustomPetImportOptions {

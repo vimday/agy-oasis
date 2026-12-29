@@ -4,7 +4,7 @@ export function readOptionalFile(candidates: Array<string | undefined>): string 
   return readMtimeCachedFile(candidates).content;
 }
 
-export { openNativeOasisPage, resolveHubTargetId, type OpenStudioResult } from './open-studio.js';
+export { ensureHubStudioInjected, openNativeOasisPage, resolveHubTargetId, type OpenStudioResult } from './open-studio.js';
 export { readMtimeCachedFile, servePublicStudioAsset } from './studio-asset-server.js';
 export {
   broadcastSwarmTheme,

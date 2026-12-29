@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateThemeTokens } from './oklch.js';
-import { isFlatMaterialPreset, resolvePresetSyntax } from './preset-syntax.js';
+import { applySyntaxStyle, resolvePresetSyntax, resolveSurfaceStyle } from './preset-syntax.js';
 import { THEME_PRESETS, getThemePreset, seedFromOklchParams } from './presets.js';
 import type { OklchThemeSeed, ThemeConfig, ThemeMode, ThemePresetId } from './types.js';
 
@@ -52,12 +53,22 @@ export interface SyncAgyCliThemesResult {
 export function buildAgyCliThemeJson(
   seed: OklchThemeSeed,
   name: string,
-  options: { paintScreen?: boolean; themeId?: string; flatBorderless?: boolean } = {},
+  options: {
+    paintScreen?: boolean;
+    themeId?: string;
+    flatBorderless?: boolean;
+    surfaceStyle?: Parameters<typeof resolveSurfaceStyle>[0];
+    syntaxStyle?: Parameters<typeof applySyntaxStyle>[1];
+  } = {},
 ): AgyCliThemeJson {
   const tokens = generateThemeTokens(seed);
   const bg = tokens.surfaces.s1;
-  const syn = resolvePresetSyntax(options.themeId, seed.mode === 'dark', tokens.syntax);
-  const flat = options.flatBorderless ?? isFlatMaterialPreset(options.themeId);
+  const rawSyn = resolvePresetSyntax(options.themeId, seed.mode === 'dark', tokens.syntax);
+  const syn = applySyntaxStyle(
+    rawSyn, options.syntaxStyle, bg,
+    tokens.inks.foreground, tokens.inks.mutedForeground, tokens.accent.primary, seed.mode === 'dark',
+  );
+  const flat = resolveSurfaceStyle(options.surfaceStyle, options.flatBorderless, options.themeId) === 'flat';
 
   return {
     name,
@@ -86,14 +97,46 @@ export function buildAgyCliThemeJson(
 
 export function buildAgyCliPresetTheme(
   presetId: ThemePresetId,
-  options: { paintScreen?: boolean } = {},
+  options: { paintScreen?: boolean; mode?: ThemeMode } = {},
 ): AgyCliThemeJson {
   const preset = getThemePreset(presetId);
-  return buildAgyCliThemeJson(preset.seed, `Oasis ${preset.name}`, {
+  const targetMode = options.mode && preset.seeds?.[options.mode] ? options.mode : preset.seed.mode;
+  const seed = preset.seeds?.[targetMode] ?? preset.seed;
+  const suffix = preset.adaptive && targetMode !== preset.seed.mode
+    ? (targetMode === 'dark' ? ' Dark' : ' Light')
+    : '';
+  const baseLabel = preset.name.startsWith('Oasis ') ? preset.name : `Oasis ${preset.name}`;
+  return buildAgyCliThemeJson(seed, `${baseLabel}${suffix}`, {
     ...options,
     themeId: presetId,
     flatBorderless: preset.flat,
   });
+}
+
+let osModeCache: { mode: ThemeMode | undefined; at: number } | null = null;
+function detectOsThemeMode(): ThemeMode | undefined {
+  const envOverride = process.env.AGY_OASIS_SYSTEM_MODE;
+  if (envOverride === 'dark' || envOverride === 'light') return envOverride;
+  const now = Date.now();
+  if (osModeCache && now - osModeCache.at < 10_000) return osModeCache.mode;
+  let mode: ThemeMode | undefined;
+  try {
+    if (process.platform === 'darwin') {
+      const out = execFileSync('defaults', ['read', '-g', 'AppleInterfaceStyle'], {
+        encoding: 'utf8', timeout: 300, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      mode = /dark/i.test(out) ? 'dark' : 'light';
+    } else if (process.platform === 'win32') {
+      const out = execFileSync('reg', [
+        'query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'AppsUseLightTheme',
+      ], { encoding: 'utf8', timeout: 300, stdio: ['ignore', 'pipe', 'ignore'] });
+      mode = /0x0\b/.test(out) ? 'dark' : /0x1\b/.test(out) ? 'light' : undefined;
+    }
+  } catch {
+    if (process.platform === 'darwin') mode = 'light';
+  }
+  osModeCache = { mode, at: now };
+  return mode;
 }
 
 interface ThemeSyncState {
@@ -108,7 +151,7 @@ const fingerprint = (text: string) => createHash('sha256').update(text).digest('
 function readState(path: string): ThemeSyncState | undefined {
   const info = lstatSync(path, { throwIfNoEntry: false });
   if (!info) return;
-  if (info.isFile() && info.size < 8192) {
+  if (info.isFile() && info.size < 65536) {
     const state = JSON.parse(readFileSync(path, 'utf8'));
     if (state?.format === 'agy-oasis/1' && typeof state.enabled === 'boolean' && state.files && typeof state.files === 'object'
       && !Array.isArray(state.files) && Object.values(state.files).every((item) => typeof item === 'string')) return state;
@@ -121,7 +164,20 @@ function writeFile(path: string, text: string, exists: boolean) {
   const tmp = path + '.' + randomUUID() + '.tmp';
   try {
     writeFileSync(tmp, text, { mode: 0o600, flag: 'wx' });
-    renameSync(tmp, path);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        renameSync(tmp, path);
+        return;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if ((code === 'EPERM' || code === 'EBUSY') && attempt < 2) continue;
+        if (code === 'EPERM' || code === 'EBUSY') {
+          writeFileSync(path, text, { mode: 0o600 });
+          return;
+        }
+        throw err;
+      }
+    }
   } finally {
     rmSync(tmp, { force: true });
   }
@@ -171,16 +227,25 @@ export function syncAgyCliThemes(options: SyncAgyCliThemesOptions): SyncAgyCliTh
     return true;
   };
   if (action === 'export' && options.includePresets !== false) {
-    for (const { id } of THEME_PRESETS) save(`oasis-${id}.json`, buildAgyCliPresetTheme(id, options));
+    for (const preset of THEME_PRESETS) {
+      save(`oasis-${preset.id}.json`, buildAgyCliPresetTheme(preset.id, options));
+      if (preset.adaptive && preset.seeds?.dark && preset.seed.mode !== 'dark') {
+        save(`oasis-${preset.id}-dark.json`, buildAgyCliPresetTheme(preset.id, { ...options, mode: 'dark' }));
+      }
+    }
   }
   if (options.currentTheme) {
+    const resolvedSystemMode = options.systemMode
+      ?? (options.currentTheme.params.mode === 'auto' ? detectOsThemeMode() : undefined);
     const seed = seedFromOklchParams(options.currentTheme.params, {
-      presetId: options.currentTheme.preset, systemMode: options.systemMode,
+      presetId: options.currentTheme.preset, systemMode: resolvedSystemMode,
     });
     const payload = buildAgyCliThemeJson(seed, 'Oasis Current', {
       ...options,
       themeId: options.currentTheme.preset,
       flatBorderless: options.currentTheme.params.flatBorderless,
+      surfaceStyle: options.currentTheme.params.surfaceStyle,
+      syntaxStyle: options.currentTheme.params.syntaxStyle,
     });
     if (save('oasis-current.json', payload)) result.currentName = payload.name;
   }

@@ -466,7 +466,12 @@ describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades'
     const webpBuf = fs.readFileSync(path.join(process.cwd(), 'plugin/assets/pet/pup/idle.webp'));
     store.importCustomPetFromBuffers(root, { filename: 'switchy.webp', atlasBuffer: webpBuf }, { id: 'switchy', cols: 8, rows: 8 });
     const webpSum = petAssetsMod.loadCustomDesktopPetSummaries({ oasisHome: tmp }).find((p) => p.id === 'switchy');
-    assert.ok(webpSum && webpSum.previewUrl === webpSum.atlasUrl, 'WebP custom pet without preview.png uses atlasUrl for CSS crop');
+    assert.ok(webpSum, 'WebP custom pet summary loaded');
+    if (fs.existsSync(path.join(root, 'switchy', 'preview.png'))) {
+      assert.match(webpSum.previewUrl, /\/preview\.png\?v=/, 'decoded WebP custom pet serves cropped preview.png');
+    } else {
+      assert.equal(webpSum.previewUrl, webpSum.atlasUrl, 'WebP custom pet without decoder falls back to atlasUrl for CSS crop');
+    }
     petAssetsMod.clearDesktopPetArtCache();
     store.importCustomPetFromBuffers(root, { filename: 'switchy.png', atlasBuffer: png }, { id: 'switchy' });
     assert.equal(fs.existsSync(path.join(root, 'switchy', 'atlas.webp')), false, 'stale atlas.webp removed on PNG re-import');

@@ -113,6 +113,9 @@ export async function handleConfigAndThemeRoutes(
         ...(typeof body.translateHostUi === 'boolean' ? { translateHostUi: body.translateHostUi } : {}),
       };
     }
+    if (typeof body.autoAllowGuard === 'boolean') {
+      patch.composer = { ...(patch.composer as Record<string, unknown> | undefined), autoAllowGuard: body.autoAllowGuard };
+    }
     if (body.translators && typeof body.translators === 'object') {
       const tr = body.translators as Record<string, unknown>;
       patch.ai = {

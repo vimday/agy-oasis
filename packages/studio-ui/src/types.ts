@@ -256,6 +256,7 @@ export interface StudioSnapshot {
   hudShowCache?: boolean;
   hudShowExportMd?: boolean;
   hudShowCompactButton?: boolean;
+  autoAllowGuard?: boolean;
   marketTickerEnabled?: boolean;
   hudShowMarketTicker?: boolean;
   marketTickerSymbols?: string[];

@@ -99,6 +99,8 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
     var workspaceActivateObserver: NSObjectProtocol?
     var screenParamObserver: NSObjectProtocol?
     var appResignObserver: NSObjectProtocol?
+    var powerStateObserver: NSObjectProtocol?
+    var thermalStateObserver: NSObjectProtocol?
 
     // Shy Edge Peek-a-Boo 2.0, Window-Edge Perching, Smart Presence & Satellites
     var isEdgeTucked = false

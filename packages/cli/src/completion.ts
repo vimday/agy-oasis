@@ -5,6 +5,7 @@ export type CompletionShell = 'zsh' | 'bash' | 'fish';
 
 const values: Record<string, readonly string[]> = {
   '--source': DataSourceKindSchema.options, '--by': ['model', 'source'], '--days': ['1', '7', '30'], '--channel': ['stable', 'beta'],
+  '--scope': ['all', 'transcript', 'artifact', 'code', 'command'], '--limit': ['10', '20', '50'],
   '--style': DESKTOP_PET_STYLES, '--size': DESKTOP_PET_SIZES, '--temperament': DesktopPetTemperamentSchema.options, '--anchor': ['bottomRight', 'bottomLeft', 'topRight'],
 };
 const choices = (c: Command) => [...new Set([...c.flags, '--no-color', '--help'])];
@@ -66,7 +67,7 @@ export function generateCompletion(shell: CompletionShell, commands: Record<stri
     '      opt=""',
     '    elif [[ $word == -* ]]; then',
     '      used="$used${word%%=*} "',
-    '      case "$word" in --source|--days|--by|--channel|--style|--size|--temperament|--anchor|--id|--name|--physics|--blend) opt="$word" ;; esac',
+    '      case "$word" in --source|--days|--by|--scope|--limit|--channel|--style|--size|--temperament|--anchor|--id|--name|--physics|--blend) opt="$word" ;; esac',
     '    elif [[ -z $cmd ]]; then cmd="$word"',
     '    else arg="$word"; fi',
     '  done',
@@ -76,7 +77,7 @@ export function generateCompletion(shell: CompletionShell, commands: Record<stri
     '    return',
     '  fi',
     '  case "$cur" in',
-    '    --source=*|--days=*|--by=*|--channel=*|--style=*|--size=*|--temperament=*|--anchor=*|--id=*|--name=*|--physics=*|--blend=*) opt="${cur%%=*}"; prefix="$opt="; cur="${cur#*=}" ;;',
+    '    --source=*|--days=*|--by=*|--scope=*|--limit=*|--channel=*|--style=*|--size=*|--temperament=*|--anchor=*|--id=*|--name=*|--physics=*|--blend=*) opt="${cur%%=*}"; prefix="$opt="; cur="${cur#*=}" ;;',
     '  esac',
     '  if [ -n "$opt" ] && [ "$cur" = "=" ]; then cur=""; fi',
     '  if [[ -n $opt ]]; then',

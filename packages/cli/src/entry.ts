@@ -21,6 +21,7 @@ import {
   cmdValidate,
   type CliIo,
 } from './commands.js';
+import { cmdSearch } from './commands-search.js';
 import { commandHelp, getCommand, overviewHelp, renderCompletionScript } from './usage.js';
 
 export async function runCli(
@@ -40,7 +41,7 @@ export async function runCli(
     const token = argv[i]!;
     const option = token.split('=', 1)[0];
     if (
-      option === '--days' || option === '--source' || option === '--by' ||
+      option === '--days' || option === '--source' || option === '--by' || option === '--scope' || option === '--limit' ||
       option === '--channel' || option === '--size' || option === '--style' || option === '--temperament' || option === '--anchor' ||
       option === '--id' || option === '--name' || option === '--physics' || option === '--blend'
     ) {
@@ -89,7 +90,7 @@ export async function runCli(
     if (cmd === 'doctor' && (flag === '-v' || flag === '-V')) continue;
     if (!command.flags.includes(flag)) return invalid(`Unknown option for ${cmd}: ${flag}`);
   }
-  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' || rest[0] === 'chat' ? 32 : 2) : cmd === 'theme' && rest[0] === 'font' ? 3 : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
+  const maxArgs = cmd === 'pet' ? (rest[0] === 'say' || rest[0] === 'chat' ? 32 : 2) : cmd === 'search' ? 16 : cmd === 'theme' && rest[0] === 'font' ? 3 : cmd === 'packs' ? 2 : command.argument ? 1 : 0;
   if (rest.length > maxArgs) return invalid(`Unexpected argument: ${rest[maxArgs]}`);
   if (command.choices && rest.length && !command.choices.includes(rest[0]) && !(cmd === 'pet' && rest[0]!.startsWith('custom:'))) {
     return invalid(`Invalid ${cmd} option: ${rest[0]}`);
@@ -122,6 +123,13 @@ export async function runCli(
     if (key === '--anchor' && value !== 'bottomRight' && value !== 'bottomLeft' && value !== 'topRight') {
       return invalid('Choose --anchor bottomRight, bottomLeft, or topRight.');
     }
+    if (key === '--scope' && !['all', 'transcript', 'artifact', 'code', 'command'].includes(value)) {
+      return invalid('Choose --scope all, transcript, artifact, code, or command.');
+    }
+    if (key === '--limit') {
+      const n = Number(value);
+      if (!/^\d+$/.test(value) || n < 1 || n > 100) return invalid('Pass --limit between 1 and 100.');
+    }
     rest.push(key, value);
   }
 
@@ -146,6 +154,8 @@ export async function runCli(
       return cmdTheme(rest, flags, runIo);
     case 'recap':
       return cmdRecap(flags, runIo);
+    case 'search':
+      return cmdSearch(rest, flags, runIo);
     case 'usage':
       return cmdUsage(rest, flags, runIo);
     case 'journal':

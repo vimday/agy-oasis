@@ -7,9 +7,11 @@ import {
   type AnyPack,
   type FocusJournalStats,
   type HookSourceProduct,
+  type OasisPaths,
   type QuotaSnapshot,
   type RulesPack,
 } from '@agy-oasis/protocol';
+import { searchConversationHistory, type HistorySearchScope } from '@agy-oasis/power-services';
 import type { OasisDb, PackManager, RulesEngine, SettingsStore } from '@agy-oasis/store';
 import type { ExchangeRateCache } from '@agy-oasis/telemetry';
 import { buildMcpFocusRecapResult, formatLocalDateKey } from './mcp-focus-recap.js';
@@ -27,6 +29,7 @@ export interface OasisToolExecutorDeps {
   settings: SettingsStore;
   packs: PackManager;
   rulesEngine: RulesEngine;
+  paths?: OasisPaths;
   fxCache?: ExchangeRateCache;
   getLiveSessionCount?: () => number;
   getOwnerMode?: () => 'sidecar' | 'cli';
@@ -72,6 +75,8 @@ export class OasisToolExecutor {
           return this.handleUpdateRules(args);
         case 'oasis_focus_recap':
           return this.handleFocusRecap(args);
+        case 'oasis_search_history':
+          return this.handleSearchHistory(args);
         case 'external_list_workers':
           return await this.handleExternalList(args);
         case 'external_ask':
@@ -212,6 +217,23 @@ export class OasisToolExecutor {
       getQuotaSnapshot: this.deps.getQuotaSnapshot,
       getFocusStats: this.deps.getFocusStats,
     });
+  }
+
+  private handleSearchHistory(args: Record<string, unknown>): McpToolCallResult {
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (!query) return errResult('query is required.');
+    const rawScope = typeof args.scope === 'string' ? args.scope : 'all';
+    const scope: HistorySearchScope =
+      rawScope === 'transcript' || rawScope === 'artifact' || rawScope === 'code' || rawScope === 'command' ? rawScope : 'all';
+    const limit = typeof args.limit === 'number' && Number.isFinite(args.limit)
+      ? Math.max(1, Math.min(50, Math.round(args.limit)))
+      : 20;
+    const dirs = this.deps.paths ? [this.deps.paths.appDataDir, this.deps.paths.cliDataDir] : [];
+    const hits = dirs.length ? searchConversationHistory({ query, scope, limit, appDataDirs: dirs }) : [];
+    const summary = hits.length
+      ? `Found ${hits.length} match(es) for "${query}":\n` + hits.slice(0, 8).map((h) => `- [${h.kind}] ${h.conversationId}: ${h.snippet}`).join('\n')
+      : `No history matches found for "${query}".`;
+    return okResult(summary, { ok: true, query, scope, count: hits.length, hits });
   }
 
   private async handleExternalList(args: Record<string, unknown>): Promise<McpToolCallResult> {

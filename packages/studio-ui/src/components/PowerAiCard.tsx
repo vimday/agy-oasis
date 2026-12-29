@@ -29,7 +29,6 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
   const [expandedWorkerKey, setExpandedWorkerKey] = useState<string | null>(null);
 
   const aiCfg = snapshot.ai ?? { defaultProviderId: null, thinkingTranslatorMode: 'free' as const };
-  const isLlm = aiCfg.thinkingTranslatorMode === 'llm';
   const effectiveBackend = workerBackend.startsWith('api-') && !snapshot.aiProviders.some((p) => `api-${p.id}` === workerBackend)
     ? 'codex' : workerBackend;
 
@@ -126,8 +125,6 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
 
       <div class="oasis-switch-grid">
         {([
-          ['thinkingEnabled', t('oasis.power.thinking', 'Thinking')],
-          ['titleEnabled', t('oasis.power.title', 'Title')],
           ['intentPredictEnabled', t('oasis.power.intent', 'Intent')],
           ['promptEnhanceEnabled', t('oasis.power.enhance', 'Enhance')],
         ] as const).map(([key, label]) => (
@@ -145,20 +142,7 @@ export function PowerAiCard({ snapshot, onLocalPatch, onStatus, t }: PowerAiCard
         ))}
       </div>
 
-      <div class="oasis-subpanel oasis-grid-2">
-        <div class="oasis-settings-field">
-          <span>{t('oasis.power.thinkingMode', 'Thinking Mode')}</span>
-          <div class="oasis-seg" role="group" aria-label={t('oasis.power.thinkingMode', 'Thinking Mode')}>
-            <button type="button" data-active={String(!isLlm)} disabled={options.busy} aria-pressed={!isLlm}
-              onClick={() => void options.run(() => updateAiRouting({ thinkingTranslatorMode: 'free' }))}>
-              {t('oasis.power.thinkingModeFree', 'Free')}
-            </button>
-            <button type="button" data-active={String(isLlm)} disabled={options.busy} aria-pressed={isLlm}
-              onClick={() => void options.run(() => updateAiRouting({ thinkingTranslatorMode: 'llm' }))}>
-              {t('oasis.power.thinkingModeLlm', 'BYOK LLM')}
-            </button>
-          </div>
-        </div>
+      <div class="oasis-subpanel">
         <label class="oasis-settings-field">
           <span>{t('oasis.power.defaultProvider', 'Default Provider')}</span>
           <select

@@ -30,7 +30,7 @@ import { createProxyUpdateFetch, getProxyPasswordVersion, loadVaultProxyPassword
 import { evictPreviousSidecar, isCurrentServerOwner, removeServerInfo, writeServerInfo } from './server-info.js';
 import { createSidecarHttpServer, listenLoopbackServer, verifySidecarToken } from './sidecar-http.js';
 import {
-  createCdpTargetManager, dispatchStageSyncToHubs, openNativeOasisPage, readOptionalFile,
+  createCdpTargetManager, dispatchStageSyncToHubs, ensureHubStudioInjected, openNativeOasisPage, readOptionalFile,
   startDaemonBackgroundLoops,
 } from './sidecar-lifecycle.js';
 import { scheduleInitialTelemetryScan, startDaemonMaintenanceLoop } from './daemon-loops.js';
@@ -235,11 +235,12 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
       const prevDark = hostAppearance?.isDark; hostAppearanceKey = key; hostAppearance = next;
       scheduleBroadcastDiff(); desktopPetSync?.sync('appearance'); if (prevDark !== next.isDark) scheduleBroadcastStage();
     },
-    onStudioOpen: (targetId, route, section) => openNativeOasisPage(targetManager, targetId, route, hubActiveCascades, section, diagnostics),
+    onStudioOpen: (targetId, route, section) => openNativeOasisPage(targetManager, targetId, route, hubActiveCascades, section, diagnostics, baseDir, opts.studioBundlePath),
+    onLoadNativeStudio: (targetId) => ensureHubStudioInjected(targetManager, targetId, baseDir, opts.studioBundlePath, diagnostics),
   });
 
   const toolExecutor = new OasisToolExecutor({
-    db, settings, packs, rulesEngine, fxCache,
+    db, settings, packs, rulesEngine, paths, fxCache,
     getOwnerMode: () => 'sidecar',
     getLiveSessionCount: () => hookReceiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode) && !aggregator.isSubagent(s.conversationId)).length,
     getQuotaSnapshot: () => quotaService.getLatest(),
@@ -255,8 +256,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
 
   // Signals, HTTP shutdown and a successor can all request the same close.
   let closeTask: Promise<void> | undefined;
-  const close = (): Promise<void> => closeTask ??= teardown();
-  async function teardown(): Promise<void> {
+  const close = (): Promise<void> => closeTask ??= (async () => {
     closing = true;
     for (const t of [stageTimer, initScanTimer, bootstrapTimer, restartTimer]) if (t) clearTimeout(t);
     stageTimer = initScanTimer = bootstrapTimer = restartTimer = null;
@@ -272,7 +272,7 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     await stopped; desktopPetSync?.close(); audioBridge.close(); await power.dispose().catch(() => {});
     if (serverInfo) removeServerInfo(paths, process.pid, serverInfo);
     try { db.checkpoint('TRUNCATE'); } finally { db.close(); }
-  }
+  })();
 
   const server = createSidecarHttpServer({
     token, desiredPort, baseDir, studioBundlePath: opts.studioBundlePath, preloadJs, preloadJsPaths,

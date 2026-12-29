@@ -9,7 +9,8 @@ export interface PetCustomAtlasPanelProps {
   onImported: (characterId: DesktopPetCharacter) => void;
 }
 
-const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_ATLAS_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_BYTES = 16 * 1024 * 1024;
 
 function readFileAsBase64(file: File, errLabel: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -26,7 +27,7 @@ function readFileAsBase64(file: File, errLabel: string): Promise<string> {
 
 function localizeImportError(raw: string, isZh: boolean, fmtZh: (s: string) => string): string {
   if (!isZh) return raw;
-  if (/exceeds .*limit|too large/i.test(raw)) return fmtZh('文件体积超出上限（单图 ≤ 8 MB，ZIP ≤ 12 MB）');
+  if (/exceeds .*limit|too large/i.test(raw)) return fmtZh('文件体积超出上限（单图 ≤ 8 MB，ZIP ≤ 16 MB）');
   if (/Invalid or oversized sprite sheet/i.test(raw)) return fmtZh('图集格式无效或尺寸超过 4096px（仅支持 PNG / WebP）');
   if (/No PNG\/WebP sprite sheet/i.test(raw)) return fmtZh('ZIP 包内未找到 PNG 或 WebP 精灵图集');
   if (/limit reached/i.test(raw)) return fmtZh('自定义伴侣数量已达上限（50 个）');
@@ -47,8 +48,15 @@ export function PetCustomAtlasPanel({ isZh, locale = isZh ? 'zh-CN' : 'en', onIm
 
   const handleFile = async (file: File | null | undefined) => {
     if (!file || busy) return;
-    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
-      setMsg({ text: isZh ? zh('文件大小需在 12 MB 以内（PNG / WebP / ZIP）') : 'File must be under 12 MB (PNG / WebP / ZIP).', err: true });
+    const isZip = file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip';
+    const limit = isZip ? MAX_ZIP_BYTES : MAX_ATLAS_BYTES;
+    if (file.size <= 0 || file.size > limit) {
+      setMsg({
+        text: isZh
+          ? zh(isZip ? 'ZIP 压缩包需在 16 MB 以内' : 'PNG / WebP 单图需在 8 MB 以内')
+          : (isZip ? 'ZIP archive must be under 16 MB.' : 'PNG / WebP atlas must be under 8 MB.'),
+        err: true,
+      });
       return;
     }
     setBusy(true);

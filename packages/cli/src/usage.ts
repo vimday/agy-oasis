@@ -54,6 +54,13 @@ const commands: Record<string, Command> = {
     details: 'Include today and the previous N − 1 local days. Defaults to 7 days, up to 3650.',
   },
   recap: { group: 'Monitor', description: 'Print today’s focus recap as Markdown', flags: json },
+  search: {
+    group: 'Monitor',
+    description: 'Search local Antigravity transcripts, artifacts, code and commands',
+    argument: 'query',
+    flags: ['--scope', '--limit', '--json'],
+    details: 'Search local App + CLI session history without cloud calls.\n\n  agy-oasis search "CacheAdvisor" --scope code --limit 10',
+  },
   scene: {
     group: 'Customize', description: 'Focus, track work or play. Stage turns on sound.', argument: 'preset', flags: json,
     choices: ScenePresetSchema.options,

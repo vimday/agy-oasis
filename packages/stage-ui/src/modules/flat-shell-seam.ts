@@ -61,8 +61,11 @@ function isDecorOverlay(el: Element, cs: CSSStyleDeclaration): boolean {
   return cs.pointerEvents === 'none' || cs.position === 'absolute' || cs.position === 'fixed';
 }
 
+const seamGeoByDoc = new WeakMap<Document, { ts: number; sig: string }>();
+
 export function clearFlatShellSeamMarkers(doc?: Document | null): void {
   if (!doc || typeof doc.querySelectorAll !== 'function') return;
+  seamGeoByDoc.delete(doc);
   const nodes = doc.querySelectorAll(`${TAGGED},[${A_FEATHER}]`);
   for (let i = 0; i < nodes.length; i++) {
     for (const a of ATTRS) nodes[i]?.removeAttribute(a);
@@ -94,7 +97,7 @@ export function syncScrollFeatherMarker(doc: Document | null | undefined, win: W
   for (const el of next) if (el.getAttribute(A_FEATHER) !== '1') el.setAttribute(A_FEATHER, '1');
 }
 
-export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {
+export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean, force = false): void {
   if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
   if (!enabled) { clearFlatShellSeamMarkers(doc); return; }
 
@@ -113,6 +116,11 @@ export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: 
     const r = a.getBoundingClientRect?.();
     if (r && r.width >= 200 && r.height >= 160) rects.push(r);
   }
+  const now = Date.now();
+  const geoSig = `${rects.length}|${rects.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`).join(';')}`;
+  const prevGeo = seamGeoByDoc.get(doc);
+  if (!force && prevGeo && prevGeo.sig === geoSig && now - prevGeo.ts < 250) return;
+  seamGeoByDoc.set(doc, { ts: now, sig: geoSig });
   const fitsPane = (cr: DOMRect | undefined | null): boolean => Boolean(
     cr && rects.some((r) => cr.width >= Math.max(200, r.width - 28) && cr.height >= Math.max(160, r.height - 96)),
   );

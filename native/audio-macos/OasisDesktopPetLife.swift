@@ -390,18 +390,18 @@ extension OasisDesktopPetPanel {
         if mood == "working" || mood == "reading" || mood == "waiting" { return true }
         // Cap static error/happy calm breathing after 14s so a stalled daemon cannot spin forever
         if mood != "idle" { return (now - idleAwakeSince) < 14.0 }
-        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        let info = ProcessInfo.processInfo
+        let lowPower = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
         return isHovered || lifeState.hasActiveGesture(now: now) || (!lowPower && (now - idleAwakeSince) < 28.0)
     }
 
     func computeDesiredDisplayState(_ now: CFAbsoluteTime) -> (active: Bool, highRate: Bool) {
         guard state.effectiveVisible, !screenAsleep, let panel, panel.isVisible else { return (false, false) }
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        // Zero-copy Metal Hologram Joi: Nyquist 60-120Hz DisplayLink polling eliminates 30Hz/24fps beat-judder
-        // so both idle motion and lip-sync track every decoded HEVC frame smoothly; drops to strict 0.0% CPU/GPU
-        // whenever `localClip.occluded`, screen-asleep, or finished sleeping!
+        // Zero-copy Metal Hologram Joi: 60-120Hz during active hover/crossfade/glitch/tap/reveal,
+        // calm 30Hz (1:1 with 30fps HEVC clips) when resting, and strict 0.0% when occluded/asleep.
         if localClip.isPortraitLoadingOrActive && canvas?.isMetalHologramReady == true && !reduceMotion {
-            return (true, true)
+            return (true, localClip.hologramNeedsHighRate)
         }
         let occluded = !panel.occlusionState.contains(.visible)
         if occluded && (physicsState.continuousWalk || (!physicsState.isActive(now: now) && !isEdgePeekSliding())) {
@@ -430,8 +430,8 @@ extension OasisDesktopPetPanel {
         if wantCalmBreathNow(now) || lifeState.isSettling() || choreographer.isReactionActive(now: now)
             || skeletonRig.isSettling() || (tarsSlabRig.isSettling() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             || recentProx || awakeAtlas {
-            // Keep photorealistic Joi at smooth 60-120Hz while awake/settling (still drops to 0.0% idle once settled).
-            return (true, isHovered || state.character == "joi")
+            // Calm 30Hz for steady breathing/working across all companions; 60-120Hz immediately on hover or direct interaction.
+            return (true, isHovered)
         }
         // True 0.0% idle CPU & 0.0% GPU once every spring has smoothly settled
         return (false, false)

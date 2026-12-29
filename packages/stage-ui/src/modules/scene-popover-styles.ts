@@ -1,4 +1,4 @@
-import { SCENE_PICKER_STYLES } from '@agy-oasis/studio-ui/embedded';
+import { SCENE_PICKER_STYLES } from '@agy-oasis/studio-ui/chrome';
 import { FLOATING_Z_INDEX } from '../floating-layer.js';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
 

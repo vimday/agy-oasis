@@ -394,7 +394,7 @@ describe('Suite 8: Refinement Regressions (Security, Resilience, i18n & Visual T
     assert.ok(stageUi.POPOVER_CSS.includes('.oasis-mode-check') && stageUi.POPOVER_CSS.includes('var(--oasis-accent)'));
     assert.ok(stageUi.POPOVER_CSS.includes('prefers-reduced-motion'));
     assert.ok(stageUi.HUD_CSS.includes('prefers-reduced-motion'));
-    assert.ok(stageUi.NATIVE_PAGE_CSS.includes('var(--oasis-theme-card-shadow'));
+    assert.ok(stageUi.buildNativePageCss(studioUi.STUDIO_CSS).includes('var(--oasis-theme-card-shadow'));
 
     // Keep IS_WIN referenced so platform-specific helper stays stable on both CI OSes.
     assert.equal(typeof IS_WIN, 'boolean');

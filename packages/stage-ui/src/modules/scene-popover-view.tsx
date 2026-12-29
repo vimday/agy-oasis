@@ -1,4 +1,4 @@
-import { IconMute, IconPane, IconVolume, OasisMark, ScenePicker, modeAdjusted } from '@agy-oasis/studio-ui/embedded';
+import { IconMute, IconPane, IconVolume, OasisMark, ScenePicker, modeAdjusted } from '@agy-oasis/studio-ui/chrome';
 import type { ClampedPopoverRect } from '../floating-layer.js';
 import type { StageRuntimeContext, StageState } from '../types.js';
 import { isStageVisualSuppressed } from './composer-stage.js';

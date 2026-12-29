@@ -5,7 +5,7 @@ import type {
   StudioSnapshot,
   StudioTransport,
   StudioVersionInfo,
-} from '@agy-oasis/studio-ui/embedded';
+} from '@agy-oasis/studio-ui/chrome';
 import { SCENE_DEFAULTS, writeStageSettings } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
 import {
@@ -238,5 +238,6 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
       return { ok: Boolean(data?.ok ?? true), data };
     },
     compact: (conversationId) => rpc('session.compact', conversationId ? { conversationId } : {}),
+    searchHistory: (query, limit = 8) => rpc('session.searchHistory', { query, limit }),
   };
 }

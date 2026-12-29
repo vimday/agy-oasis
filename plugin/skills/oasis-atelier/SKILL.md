@@ -61,7 +61,7 @@ Use `agy-oasis theme <preset>` to choose one of 42 APCA-W3 + OKLCH palettes (org
 
 The switch in **Appearance** controls host colors. The equivalent CLI commands are `agy-oasis theme host-on` and `agy-oasis theme host-off`.
 
-For terminal themes, use `agy-oasis theme cli-sync` only when the user wants to export palettes. In `agy`, run `/theme` to choose **Oasis Current** or a fixed preset. Report any skipped files and preserve user edits. Run `agy-oasis theme cli-stop` to pause updates while keeping exports.
+For terminal themes, use `agy-oasis theme cli-sync` only when the user wants to export palettes (exports all 42 presets, 14 adaptive dark flagships, and live **Oasis Current** — 57 files total). In `agy`, run `/theme` to choose **Oasis Current** or a fixed preset. Report any skipped files and preserve user edits. Run `agy-oasis theme cli-stop` to pause updates while keeping exports.
 
 ## Packs and rules
 
@@ -70,9 +70,9 @@ For terminal themes, use `agy-oasis theme cli-sync` only when the user wants to 
 - Use `oasis_update_rules` with `rules`, `packId` and `name`. Choose the relevant hook from `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation` and `Stop`. Use cooldowns and quiet hours to limit repeated notifications.
 - Store packs in the Oasis data directory, normally `~/.gemini/oasis/packs/`. Never edit `~/.gemini/config/config.json` or patch `app.asar`.
 
-## Focus and usage
+## Focus, usage and history search
 
-Use `oasis_focus_recap` with an optional `days` value from 1 to 90 for focus, turns, token usage and estimated costs. For a shareable PNG, select a date in **Usage**, choose **Focus card**, pick **Dawn**, **Sunset** or **Night**, and save locally. The card includes only the date, focus time and turns.
+Use `oasis_focus_recap` with an optional `days` value from 1 to 90 for focus, turns, token usage and estimated costs. Use `oasis_search_history` (or `agy-oasis search <query>`) with optional `scope` (`all`, `transcript`, `artifact`, `code`, `command`) and `limit` to search local Antigravity App and CLI transcripts and artifacts without cloud calls. For a shareable PNG, select a date in **Usage**, choose **Focus card**, pick **Dawn**, **Sunset** or **Night**, and save locally. The card includes only the date, focus time and turns.
 
 ## External workers
 

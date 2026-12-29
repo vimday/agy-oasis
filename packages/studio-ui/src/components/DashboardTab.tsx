@@ -7,6 +7,7 @@ import {
   formatUsageCost,
 } from '@agy-oasis/protocol/browser';
 import type { TranslatorFn } from '../App.js';
+import type { StudioHostActions } from '../transport.js';
 import type { RequestLogItem, StudioSnapshot } from '../types.js';
 import { RequestTrends } from './AreaSparkline.js';
 import { CacheAdvisorCard } from './CacheAdvisorCard.js';
@@ -21,6 +22,8 @@ interface DashboardTabProps {
   view: RequestView;
   setView: (patch: Partial<RequestView>) => void;
   reveal: (id: string) => void;
+  onStatus?: (msg: string) => void;
+  hostActions?: StudioHostActions;
 }
 
 const ANOMALY_HINTS: Record<string, { key: OasisMessageKey; fallback: string }> = {
@@ -70,7 +73,7 @@ function ExportRequests({ rows, t }: { rows: RequestLogItem[]; t: TranslatorFn }
   </>;
 }
 
-export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTabProps) {
+export function DashboardTab({ snapshot, t, view, setView, reveal, onStatus, hostActions }: DashboardTabProps) {
   const { source, model, exact, anomalies, sortBy, session, page, expandedId } = view;
   const explorer = useRef<HTMLElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
@@ -137,7 +140,7 @@ export function DashboardTab({ snapshot, t, view, setView, reveal }: DashboardTa
       filter({ model: key, exact: !!key });
       explorer.current?.scrollIntoView?.({ block: 'start' });
     }} />
-    <CacheAdvisorCard snapshot={snapshot} onInspectSession={(cid) => {
+    <CacheAdvisorCard snapshot={snapshot} onStatus={onStatus} hostActions={hostActions} onInspectSession={(cid) => {
       filter({ session: cid });
       explorer.current?.scrollIntoView?.({ block: 'start' });
     }} />

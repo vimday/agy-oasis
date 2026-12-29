@@ -118,6 +118,16 @@ extension OasisDesktopPetPanel {
             self.canvas?.cancelActiveDrag()
             self.handleDragCancelled()
         }
+        let reconcilePowerThermal: (Notification) -> Void = { [weak self] _ in
+            guard let self, self.state.effectiveVisible, !self.screenAsleep else { return }
+            self.reconcileTimers()
+        }
+        powerStateObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main, using: reconcilePowerThermal
+        )
+        thermalStateObserver = NotificationCenter.default.addObserver(
+            forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main, using: reconcilePowerThermal
+        )
     }
 
     func removeDisplaySleepObservers() {
@@ -135,6 +145,8 @@ extension OasisDesktopPetPanel {
         workspaceActivateObserver = nil
         if let obs = screenParamObserver { NotificationCenter.default.removeObserver(obs); screenParamObserver = nil }
         if let obs = appResignObserver { NotificationCenter.default.removeObserver(obs); appResignObserver = nil }
+        if let obs = powerStateObserver { NotificationCenter.default.removeObserver(obs); powerStateObserver = nil }
+        if let obs = thermalStateObserver { NotificationCenter.default.removeObserver(obs); thermalStateObserver = nil }
     }
 
     func scheduleSpaceOcclusionRecheck() {

@@ -305,7 +305,7 @@ export function drawCyberpunkStage(
     pg.addColorStop(0.55, `rgba(${rgb},${(fade * 0.48).toFixed(3)})`);
     pg.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = pg; ctx.fillRect(bx - pW * 0.5, bottomY - pH, pW, pH);
-    ctx.fillStyle = `rgba(255,255,255,${(fade * 0.9).toFixed(3)})`;
+    ctx.fillStyle = isDark ? `rgba(255,255,255,${(fade * 0.9).toFixed(3)})` : `rgba(${rgb},${(fade * 0.92).toFixed(3)})`;
     ctx.fillRect(bx - 0.65, bottomY - pH * 0.88, 1.3, pH * 0.88);
   }
   if (state.scanAlpha > 0.01) {
@@ -313,7 +313,7 @@ export function drawCyberpunkStage(
     const tr = ctx.createLinearGradient(sx - 24, lensY, sx + 2, lensY);
     tr.addColorStop(0, `rgba(${main},0)`);
     tr.addColorStop(0.75, `rgba(${main},${(state.scanAlpha * 0.36).toFixed(3)})`);
-    tr.addColorStop(1, `rgba(255,255,255,${(state.scanAlpha * 0.88).toFixed(3)})`);
+    tr.addColorStop(1, isDark ? `rgba(255,255,255,${(state.scanAlpha * 0.88).toFixed(3)})` : `rgba(${main},${(state.scanAlpha * 0.92).toFixed(3)})`);
     ctx.fillStyle = tr; ctx.fillRect(Math.max(inset, sx - 24), lensY + 3, 26, lensH - 3);
   }
   if (state.glitchAmt > 0.03) {

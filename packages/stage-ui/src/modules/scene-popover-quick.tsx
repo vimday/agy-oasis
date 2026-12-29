@@ -3,7 +3,7 @@ import {
 } from '@agy-oasis/protocol/browser';
 import { resolveSurfaceStyle } from '@agy-oasis/theme-engine';
 import { MELODY_TRACK_IDS, MELODY_TRACKS } from '@agy-oasis/sensory-engine';
-import { PIANO_MODES } from '@agy-oasis/studio-ui/embedded';
+import { PIANO_MODES } from '@agy-oasis/studio-ui/chrome';
 import type { StageRuntimeContext, StageState } from '../types.js';
 
 function isZhLocale(state: StageState, ctx: StageRuntimeContext): { zh: boolean; tw: boolean } {

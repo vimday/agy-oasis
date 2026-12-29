@@ -117,6 +117,16 @@ export interface StudioPetEventPayload {
   humorPct?: number;
 }
 
+export interface StudioHistorySearchHit {
+  conversationId: string;
+  kind: string;
+  sourcePath?: string;
+  snippet: string;
+  matchCount: number;
+  mtimeMs: number;
+  stepIndex?: number;
+}
+
 export interface StudioTransport {
   /** True when routed over CDP-RPC inside Antigravity Host DOM (relative Sidecar HTTP paths unavailable). */
   readonly isRpcTransport?: boolean;
@@ -219,6 +229,7 @@ export interface StudioTransport {
   callRpc<T = unknown>(method: string, params?: Record<string, unknown>): Promise<{ ok: boolean; data?: T; error?: { message?: string } }>;
   openFullOasis(section?: string): Promise<{ ok: boolean; data?: { ok?: boolean; opened?: boolean; targetId?: string | null; reason?: string } }>;
   compact(conversationId?: string): Promise<unknown>;
+  searchHistory?(query: string, limit?: number): Promise<{ hits: StudioHistorySearchHit[] }>;
 }
 
 export function createStudioApiProxy(getTransport: () => StudioTransport): StudioTransport {

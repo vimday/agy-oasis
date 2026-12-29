@@ -166,13 +166,17 @@ final class DisplayTickDriver {
         CVDisplayLinkSetCurrentCGDisplay(dl, CGDirectDisplayID(num.uint32Value))
     }
 
+    private static var shouldThrottleFrameRate: Bool {
+        let info = ProcessInfo.processInfo
+        return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+    }
+
     func matches(highRate: Bool) -> Bool {
-        isHighRate == (highRate && !ProcessInfo.processInfo.isLowPowerModeEnabled)
+        isHighRate == (highRate && !Self.shouldThrottleFrameRate)
     }
 
     func setActive(_ active: Bool, highRate: Bool) {
-        let lowPow = ProcessInfo.processInfo.isLowPowerModeEnabled
-        let targetHigh = highRate && !lowPow
+        let targetHigh = highRate && !Self.shouldThrottleFrameRate
 
         if #available(macOS 14.0, *), let link = modernLink as? CADisplayLink {
             if active {

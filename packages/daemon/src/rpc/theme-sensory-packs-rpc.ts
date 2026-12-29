@@ -120,6 +120,10 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   registerTypedRpc(registry, 'stage.emit', async ({ event, payload }, ctx) => {
+    if (event === 'loadNativeStudio') {
+      const res = await deps.onLoadNativeStudio?.(ctx.targetId);
+      return res ?? { ok: false, loaded: false, targetId: null, reason: 'no_handler' };
+    }
     if (event === 'openStudio') {
       const route = typeof payload?.route === 'string' ? payload.route : '/oasis';
       const section = typeof payload?.section === 'string' && payload.section.trim() ? payload.section.trim() : undefined;

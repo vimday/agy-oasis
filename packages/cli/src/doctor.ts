@@ -73,7 +73,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
     const pathHint = inPath
       ? null
       : process.platform === 'win32'
-        ? `Add ${localBinDir} to PATH (setx PATH "%PATH%;${localBinDir}")`
+        ? `Add ${localBinDir} to PATH (PowerShell: [Environment]::SetEnvironmentVariable('PATH', [Environment]::GetEnvironmentVariable('PATH','User') + ';${localBinDir}', 'User'))`
         : `Add ${localBinDir} to PATH (export PATH="$HOME/.local/bin:$PATH")`;
     const hookName = process.platform === 'win32' ? 'agy-oasis-hook.exe' : 'agy-oasis-hook';
 

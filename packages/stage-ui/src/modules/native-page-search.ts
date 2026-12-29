@@ -1,4 +1,4 @@
-import { STUDIO_DESTINATIONS, type StudioSectionId } from '@agy-oasis/studio-ui/embedded';
+import { STUDIO_DESTINATIONS, type StudioSectionId } from '@agy-oasis/studio-ui/chrome';
 
 export type NativeSectionId = StudioSectionId | 'overview' | 'dashboard' | 'sensory' | 'power';
 

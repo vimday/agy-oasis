@@ -349,7 +349,7 @@ describe('Studio Craft Upgrade — 9 P0/P1 Proposals', () => {
       aiProviders: [{ id: 'p1', name: 'OpenAI', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4.1-mini', hasApiKey: true }],
       externalWorkers: [{ id: 'w1', target: 'codex', kind: 'cli', status: 'ready' }],
     });
-    assert.equal(aiRoot.all((el) => el.tagName === 'input' && el.getAttribute('role') === 'switch').length, 4);
+    assert.equal(aiRoot.all((el) => el.tagName === 'input' && el.getAttribute('role') === 'switch').length, 2);
     assert.equal(aiRoot.all((el) => el.getAttribute('class')?.includes('oasis-item box')).length, 0);
 
     const packsRoot = mountApp(t, 'packs', {

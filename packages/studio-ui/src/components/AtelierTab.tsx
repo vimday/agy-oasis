@@ -11,6 +11,7 @@ import type { StudioSnapshot, ThemeParams } from '../types.js';
 import { AtelierCraftDrawer } from './AtelierCraftDrawer.js';
 import { AtelierCustomCssCard } from './AtelierCustomCssCard.js';
 import { AtelierTypographyCard } from './AtelierTypographyCard.js';
+import { resolveLocalizedThemeDescription } from './theme-descriptions.js';
 import { ThemePreview, ThemeSwatch } from './ThemePreview.js';
 import { paletteOf, useAppearanceSession, type Palette } from './AppearanceSession.js';
 
@@ -180,7 +181,8 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     return applySyntaxStyle(raw, theme.syntaxStyle, previewTokens.surfaces.s1, previewTokens.inks.foreground, previewTokens.inks.mutedForeground, previewTokens.accent.primary, previewTokens.mode === 'dark');
   }, [previewId, previewTokens, theme.syntaxStyle]);
   const preview = {
-    tokens: previewTokens, syntax: previewSyntax, description: getThemePreset(previewId).description,
+    tokens: previewTokens, syntax: previewSyntax,
+    description: resolveLocalizedThemeDescription(previewId, snapshot.language, snapshot.hostAppearance?.lang),
     glassMaterial: theme.glassMaterial, surfaceStyle: previewSurface, composerFocusStyle: theme.composerFocusStyle,
     ambientWash: theme.ambientWash, userBubbleTint: theme.userBubbleTint, italicComments: theme.italicComments,
     perimeterRing: snapshot.sensory?.perimeterRing, command: previewId, name: t(`oasis.theme.${previewId}`), flat: previewFlat,

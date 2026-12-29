@@ -99,6 +99,21 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
     _meta: INLINE_CARD_META,
   },
   {
+    name: 'oasis_search_history',
+    title: 'Search Conversation History',
+    description: 'Search local Antigravity App and CLI transcripts, artifacts, code blocks, and command logs.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 1 },
+        scope: { type: 'string', enum: ['all', 'transcript', 'artifact', 'code', 'command'] },
+        limit: { type: 'number', minimum: 1, maximum: 50 },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'external_list_workers',
     title: 'List External Subagent Workers',
     description: 'Inspect configured external subagent backends (Codex, Claude Code, Custom API, Companion) and active/recent worker sessions.',

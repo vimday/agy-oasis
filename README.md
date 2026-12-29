@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.28.1 Borderless with Optical Depth · Native Scroll Feathering, Velvet Matte Dark &amp; 42 OKLCH Themes</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.29.0 Zero-Defect Foundation · Lazy Studio SPA, 57 CLI Themes, Local History Search &amp; Native GPU Throttle</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -165,7 +165,7 @@ Antigravity App / agy CLI
 - **Disciplined Code Hygiene**:
   - **0 `any`** across all **496** TypeScript/TSX modules (`tsc --noEmit` strict).
   - Every TS/TSX source file enforced **≤ 350 LOC** and every macOS Swift source file enforced **≤ 1200 LOC** (`32` Swift modules, max `1,094 / 1,200 LOC`) via automated `check:hygiene`.
-  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js < 1280 KB`, `studio-ui.js < 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
+  - Zero `eval`, `new Function`, or `innerHTML`; **Zero-Zod browser bundles** (`stage-ui.js ~885 KB < 1280 KB` via lazy-loaded Studio SPA, `studio-ui.js < 960 KB`) enforced by a build-time esbuild metafile Browser Purity Gate.
   - **690+ automated tests** (including live AppKit pointer probes, `PetLocalClipProbe` hologram tests & synchronous Metal 3.0 shader compilation checks) verified on every push across **4 CI matrices** (`ubuntu-latest` Node 22 & 22.14.0, `windows-latest`, and `macos-26` universal native build) plus automated 3-platform GitHub Release packaging.
 
 ---
@@ -238,7 +238,7 @@ Once installed, you no longer need to clone or rebuild manually for new releases
 - **Flat & Luxury Dark (4)**: `onyx` (Steinway black lacquer + 18K champagne gold) · `palenight` (monolithic flat `#292D3E` + `#C792EA`) · `oceanic` (monolithic flat `#263238` + `#80CBC4`) · `darker` (monolithic flat `#212121` + `#80CBC4`)
 - **Classic Dark (15)**: `moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-Export all 42 presets + dynamic **Oasis Current** to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
+Export all 42 presets + 14 adaptive dark flagships + dynamic **Oasis Current** (57 files total) to `agy` CLI anytime with `agy-oasis theme cli-sync` (pause with `agy-oasis theme cli-stop`), then run `/theme` in `agy`.
 
 ---
 
@@ -257,6 +257,7 @@ Run `agy-oasis --help` or `agy-oasis <command> --help` for full options (`--no-c
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | Analyze tokens, cache hit rate, estimated cost & period-over-period comparisons |
 | `agy-oasis journal [--days N] [--json]` | View local daily focus minutes, turns & streaks |
 | `agy-oasis recap [--json]` | Print today's Markdown or JSON focus recap |
+| `agy-oasis search <query> [--scope all\|transcript\|artifact\|code\|command] [--limit N] [--json]` | Search local App & CLI conversation transcripts, artifacts, code blocks, and command logs |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | View or set UI language |
 | `agy-oasis packs [import-prismpet [dir]] [--json]` | List, validate, or import packs (`import-prismpet`) |
 | `agy-oasis completion <zsh\|bash\|fish>` | Generate shell autocompletion script |

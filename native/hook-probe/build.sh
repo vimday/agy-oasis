@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRC="${SCRIPT_DIR}/agy-oasis-hook.c"
+SRCS=("${SCRIPT_DIR}/agy-oasis-hook.c" "${SCRIPT_DIR}/hook-json.c" "${SCRIPT_DIR}/hook-transport.c")
 DIST_DIR="${SCRIPT_DIR}/dist"
 BIN="${DIST_DIR}/agy-oasis-hook"
 
@@ -13,17 +13,17 @@ CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror"
 
 if [[ "${OS}" == "Darwin" ]]; then
   CFLAGS="${CFLAGS} -mmacosx-version-min=13.0"
-  if clang ${CFLAGS} -arch arm64 -arch x86_64 "${SRC}" -o "${BIN}" 2>/dev/null; then
+  if clang ${CFLAGS} -arch arm64 -arch x86_64 "${SRCS[@]}" -o "${BIN}" 2>/dev/null; then
     echo "[hook-probe] Built universal macOS binary (arm64 + x86_64): ${BIN}"
   else
-    clang ${CFLAGS} "${SRC}" -o "${BIN}"
+    clang ${CFLAGS} "${SRCS[@]}" -o "${BIN}"
     echo "[hook-probe] Built host macOS binary ($(uname -m)): ${BIN}"
   fi
   strip -x "${BIN}" 2>/dev/null || true
   codesign --force --sign - "${BIN}"
 else
   CC_BIN="${CC:-$(command -v cc || command -v clang || command -v gcc || echo cc)}"
-  "${CC_BIN}" ${CFLAGS} "${SRC}" -o "${BIN}"
+  "${CC_BIN}" ${CFLAGS} "${SRCS[@]}" -o "${BIN}"
   strip "${BIN}" 2>/dev/null || true
   echo "[hook-probe] Built ${OS} binary ($(uname -m)): ${BIN}"
 fi
@@ -42,7 +42,7 @@ fi
 echo "[hook-probe] Running --probe, depth-safety, SOCK_STREAM, SOCK_DGRAM, udp.port, spool, and latency tests..."
 
 PROBE_OUT="$("${BIN}" --probe)"
-if [[ "${PROBE_OUT}" != '{"ok":true,"version":"2.28.1"}' ]]; then
+if [[ "${PROBE_OUT}" != '{"ok":true,"version":"2.29.0"}' ]]; then
   echo "[hook-probe] FAIL: unexpected --probe output: ${PROBE_OUT}" >&2
   exit 1
 fi

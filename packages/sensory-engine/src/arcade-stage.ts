@@ -237,7 +237,7 @@ export class ArcadeStage implements InteractiveStageEngine {
       ctx.strokeStyle = rgba(b.warm ? pal.warm : pal.accent, 0.94);
       ctx.lineWidth = 1.7;
       ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - b.vx * 4, by + 6.5); ctx.stroke();
-      ctx.fillStyle = rgba(pal.core, 0.95);
+      ctx.fillStyle = rgba(pal.specular, 0.95);
       ctx.beginPath(); ctx.arc(bx, by, 1.15, 0, Math.PI * 2); ctx.fill();
     }
 
@@ -252,7 +252,7 @@ export class ArcadeStage implements InteractiveStageEngine {
       ctx.beginPath(); ctx.moveTo(-2.4, 1.2); ctx.lineTo(0, 4.5 + this.energy * 3); ctx.lineTo(2.4, 1.2); ctx.closePath(); ctx.fill();
     }
     ctx.fillStyle = rgba(pal.accent, isDark ? 0.24 : 0.2);
-    ctx.strokeStyle = rgba(pal.core, 0.92);
+    ctx.strokeStyle = rgba(pal.ink, 0.92);
     ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.moveTo(0, -8.5); ctx.lineTo(7.2, 1.4); ctx.lineTo(2.4, -0.4); ctx.lineTo(0, 1.2); ctx.lineTo(-2.4, -0.4); ctx.lineTo(-7.2, 1.4);

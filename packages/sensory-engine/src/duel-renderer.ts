@@ -63,14 +63,14 @@ function drawFighter(
   ctx.beginPath(); ln(sx, sy, sx - d * 2.8, sy + 2); ln(sx, sy, handX, handY); ctx.stroke();
 
   if (pose !== 'wave') {
-    for (const [col, lw] of ghost ? [[rgba(glow, alpha * 0.55), 1.2]] : [[rgba(glow, alpha * 0.55), 2.3], [rgba(pal.core, alpha * 0.94), 1.05]]) {
+    for (const [col, lw] of ghost ? [[rgba(glow, alpha * 0.55), 1.2]] : [[rgba(glow, alpha * 0.55), 2.3], [rgba(pal.specular, alpha * 0.94), 1.05]]) {
       ctx.strokeStyle = col as string; ctx.lineWidth = lw as number;
       ctx.beginPath(); ln(tailX, tailY, tipX, tipY);
       if (weapon === 'daggers') ln(sx - d * 2.8, sy + 2, sx - d * 6.4, sy + 0.5);
       ctx.stroke();
     }
   } else if (!ghost) {
-    ctx.fillStyle = rgba(pal.core, alpha * 0.9);
+    ctx.fillStyle = rgba(pal.specular, alpha * 0.9);
     ctx.beginPath(); ctx.arc(handX, handY, 2, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
@@ -108,7 +108,7 @@ export function drawDuelStage(
     const px = padX + a.x * uw, py = floorY - a.y, fade = Math.max(0, 1 - a.age), [main, glow] = toneOf(a.side, pal);
     if (a.kind === 'cross') {
       const len = a.r * (0.72 + a.age * 0.45);
-      for (const [lw, col] of [[2.6, rgba(main, fade * 0.45)], [1.15, rgba(pal.core, fade * 0.95)]] as const) {
+      for (const [lw, col] of [[2.6, rgba(main, fade * 0.45)], [1.15, rgba(pal.specular, fade * 0.95)]] as const) {
         ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
         ctx.moveTo(px - len * 0.72, py - len * 0.55); ctx.lineTo(px + len * 0.72, py + len * 0.55);
         ctx.moveTo(px - len * 0.72, py + len * 0.55); ctx.lineTo(px + len * 0.72, py - len * 0.55); ctx.stroke();
@@ -119,7 +119,7 @@ export function drawDuelStage(
       const rad = a.r * (0.85 + a.age * 0.3);
       ctx.strokeStyle = rgba(main, fade * 0.55); ctx.lineWidth = 2.8 * fade + 0.8;
       ctx.beginPath(); ctx.arc(px, py, rad, a.a0, a.a1); ctx.stroke();
-      ctx.strokeStyle = rgba(pal.core, fade * 0.92); ctx.lineWidth = 1.1;
+      ctx.strokeStyle = rgba(pal.specular, fade * 0.92); ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.arc(px, py, rad, a.a0, a.a1); ctx.stroke();
     }
   }
@@ -131,7 +131,7 @@ export function drawDuelStage(
     if (wv.deflected) ctx.rotate(-d * 0.9);
     ctx.strokeStyle = rgba(main, fade * 0.65); ctx.lineWidth = 2.8;
     ctx.beginPath(); ctx.arc(-d * 2.5, 0, 5.2, a0, a1); ctx.stroke();
-    ctx.strokeStyle = rgba(pal.core, fade * 0.95); ctx.lineWidth = 1.1;
+    ctx.strokeStyle = rgba(pal.specular, fade * 0.95); ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.arc(-d * 2.5, 0, 5.2, a0, a1); ctx.stroke();
     ctx.restore();
   }
@@ -144,7 +144,7 @@ export function drawDuelStage(
 
   for (const sp of s.sparks) {
     const fade = Math.max(0, 1 - sp.age), sx = padX + sp.x * uw, sy = floorY - sp.y, r = sp.size * (0.45 + 0.55 * fade), m = r * 0.35;
-    ctx.fillStyle = rgba(sp.warm ? pal.warm : pal.core, fade * 0.92);
+    ctx.fillStyle = rgba(sp.warm ? pal.warm : pal.specular, fade * 0.92);
     ctx.beginPath();
     ctx.moveTo(sx, sy - r); ctx.lineTo(sx + m, sy - m); ctx.lineTo(sx + r, sy); ctx.lineTo(sx + m, sy + m);
     ctx.lineTo(sx, sy + r); ctx.lineTo(sx - m, sy + m); ctx.lineTo(sx - r, sy); ctx.lineTo(sx - m, sy - m);

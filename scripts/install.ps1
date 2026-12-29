@@ -41,8 +41,12 @@ function Find-OasisNode {
 }
 
 function Build-NativeHookIfAvailable {
-  $hookSrc = Join-Path $RepoRoot 'native\hook-probe\agy-oasis-hook.c'
-  if (-not (Test-Path $hookSrc)) { return }
+  $hookSrcs = @(
+    (Join-Path $RepoRoot 'native\hook-probe\agy-oasis-hook.c'),
+    (Join-Path $RepoRoot 'native\hook-probe\hook-json.c'),
+    (Join-Path $RepoRoot 'native\hook-probe\hook-transport.c')
+  )
+  if ($hookSrcs | Where-Object { -not (Test-Path $_) }) { return }
   $hookDist = Join-Path $RepoRoot 'native\hook-probe\dist'
   $hookOut = Join-Path $hookDist 'agy-oasis-hook.exe'
 
@@ -55,15 +59,14 @@ function Build-NativeHookIfAvailable {
     New-Item -ItemType Directory -Force -Path $hookDist | Out-Null
     Write-Host '[agy-oasis] Building native C hook probe...'
     if ($clCmd) {
-      $objPath = Join-Path $hookDist 'agy-oasis-hook.obj'
-      & $clCmd.Source /nologo /std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS "/Fe:$hookOut" "/Fo:$objPath" $hookSrc | Out-Null
+      & $clCmd.Source /nologo /std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS "/Fe:$hookOut" "/Fo:$hookDist\" @hookSrcs | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "cl exited with code $LASTEXITCODE" }
-      if (Test-Path $objPath) { Remove-Item -Force $objPath -ErrorAction SilentlyContinue }
+      Get-ChildItem -Path $hookDist -Filter '*.obj' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     } elseif ($clangCmd) {
-      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS $hookSrc -o $hookOut | Out-Null
+      & $clangCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "clang exited with code $LASTEXITCODE" }
     } elseif ($gccCmd) {
-      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS $hookSrc -o $hookOut | Out-Null
+      & $gccCmd.Source -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS @hookSrcs -o $hookOut | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "gcc exited with code $LASTEXITCODE" }
     }
   } catch {

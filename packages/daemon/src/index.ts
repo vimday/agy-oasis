@@ -75,6 +75,11 @@ export {
   type ApplyUpdateResult, type DecodedReleaseBundle,
 } from './update-installer.js';
 export {
+  searchConversationHistory,
+  type HistorySearchHit,
+  type HistorySearchScope,
+} from '@agy-oasis/power-services';
+export {
   startSidecarDaemon,
   verifySidecarToken,
   type RunningSidecarDaemon,

@@ -93,7 +93,7 @@ export function CompanionTab({ snapshot, onLocalPatch, onStatus, isDark, accentR
         </section>
         {focusFirst && quota}
       </div>
-      <CacheAdvisorBanner snapshot={snapshot} onInspect={inspect} />
+      <CacheAdvisorBanner snapshot={snapshot} onInspect={inspect} onStatus={onStatus} />
       <MissionLanesCard snapshot={snapshot} onSelectSession={(cid) => setView({ filter: 'all', expandedId: cid, reveal: true })} />
       <MarketPulseCard snapshot={snapshot} onLocalPatch={onLocalPatch} onStatus={onStatus} t={t} />
       <section class="oasis-card oasis-sessions">

@@ -2129,17 +2129,19 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
     });
 
     it('V6.0 NATIVE_PAGE_CSS full-bleed .oasis-shadow-root, SHADOW_POLARITY_CSS native chaining & :host{all:initial} order, FooterHud zero mute icon / hudShowCompactButton:false, zero-width sash guard & cached StageRuntime context', async () => {
-      // 1. NATIVE_PAGE_CSS full-bleed flex root + responsive rail + compact navigation
+      const studioUi = await loadWorkspaceModule('studio-ui');
+      const fullNativeCss = stageUi.buildNativePageCss(studioUi.STUDIO_CSS);
+      // 1. NATIVE_PAGE_CSS full-bleed flex root + responsive rail + compact navigation (shared 1:1 with lazy STUDIO_CSS)
       assert.ok(
-        stageUi.NATIVE_PAGE_CSS.includes('.oasis-shadow-root{flex:1 1 auto;width:100%;height:100%;min-width:0;display:flex}'),
+        fullNativeCss.includes('.oasis-shadow-root{flex:1 1 auto;width:100%;height:100%;min-width:0;display:flex}'),
         'NATIVE_PAGE_CSS must size .oasis-shadow-root to fill :host flex box (no right-side empty void)',
       );
-      assert.match(stageUi.NATIVE_PAGE_CSS, /container:\s*studio\s*\/\s*inline-size/);
-      assert.match(stageUi.NATIVE_PAGE_CSS, /@container studio \(max-width:\s*749px\)/);
-      assert.match(stageUi.NATIVE_PAGE_CSS, /@container studio \(max-width:\s*749px\)[\s\S]*?\.oasis-settings-tab\s*\{\s*display:\s*flex/);
-      assert.match(stageUi.NATIVE_PAGE_CSS, /\.oasis-nav\s*\{[^}]*grid-template-columns:\s*repeat\(5,/);
-      assert.ok(stageUi.NATIVE_PAGE_CSS.includes('.oasis-shell[data-layout="full"]'), 'NATIVE_PAGE_CSS shares STUDIO_CSS full layout');
-      assert.ok(stageUi.NATIVE_PAGE_CSS.includes('.oasis-rail'), 'NATIVE_PAGE_CSS shares STUDIO_CSS left rail');
+      assert.match(fullNativeCss, /container:\s*studio\s*\/\s*inline-size/);
+      assert.match(fullNativeCss, /@container studio \(max-width:\s*749px\)/);
+      assert.match(fullNativeCss, /@container studio \(max-width:\s*749px\)[\s\S]*?\.oasis-settings-tab\s*\{\s*display:\s*flex/);
+      assert.match(fullNativeCss, /\.oasis-nav\s*\{[^}]*grid-template-columns:\s*repeat\(5,/);
+      assert.ok(fullNativeCss.includes('.oasis-shell[data-layout="full"]'), 'NATIVE_PAGE_CSS shares STUDIO_CSS full layout');
+      assert.ok(fullNativeCss.includes('.oasis-rail'), 'NATIVE_PAGE_CSS shares STUDIO_CSS left rail');
 
       // 2. SHADOW_POLARITY_CSS chains Antigravity native --popover / --card / --secondary / --foreground vars
       assert.ok(stageUi.SHADOW_POLARITY_CSS.includes('var(--oasis-s4,var(--popover,var(--card,#ffffff)))'));
@@ -2781,7 +2783,10 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         observe(el) { this.targets.add(el); }
         disconnect() { this.targets.clear(); }
       };
+      const prevOasisStudio = globalThis.OasisStudio;
       try {
+        const studioEntry = await loadWorkspaceModule('studio-ui', 'embedded');
+        globalThis.OasisStudio = studioEntry;
         const npHost = new FullEl('div');
         const npContainer = new FullEl('div');
         let disposedHost = false;
@@ -2793,7 +2798,7 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
           bridge: { rpc: mockRpc },
           anchors: {
             findSidebar: () => null,
-            mountShadowHost: () => ({ id: 'native-page', host: npHost, container: npContainer, dispose() { disposedHost = true; } }),
+            mountShadowHost: () => ({ id: 'native-page', host: npHost, container: npContainer, setCss() {}, dispose() { disposedHost = true; } }),
           },
           floating: { closeAll() {}, hasAnyOpen: () => false },
           getState: () => ({ config: cfg, customCss: '', git: null, activeConversation: null }),
@@ -2886,6 +2891,8 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         npMod.dispose();
         assert.equal(npCtrl, null);
       } finally {
+        if (prevOasisStudio === undefined) delete globalThis.OasisStudio;
+        else globalThis.OasisStudio = prevOasisStudio;
         if (originalRO === undefined) delete globalThis.ResizeObserver;
         else globalThis.ResizeObserver = originalRO;
         if (origDoc === undefined) delete globalThis.document;

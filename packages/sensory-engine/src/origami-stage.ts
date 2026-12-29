@@ -222,7 +222,7 @@ export class OrigamiStage implements InteractiveStageEngine {
     const ridgeCol = this.emberCrimp > 0.2 ? emberCol : this.goldSweep > 0.15 ? pal.warm : pal.accent;
     const rg = ctx.createLinearGradient(padX, 0, padX + uw, 0), rA = (isDark ? 0.26 : 0.24) + ridgeBoost * 0.56;
     rg.addColorStop(0, rgba(ridgeCol, 0)); rg.addColorStop(0.16, rgba(ridgeCol, rA));
-    rg.addColorStop(0.5, rgba(ridgeBoost > 0.3 ? pal.core : pal.harmony, Math.min(0.95, rA * 1.2)));
+    rg.addColorStop(0.5, rgba(ridgeBoost > 0.3 ? pal.specular : pal.harmony, Math.min(0.95, rA * 1.2)));
     rg.addColorStop(0.84, rgba(ridgeCol, rA)); rg.addColorStop(1, rgba(ridgeCol, 0));
     ctx.strokeStyle = rg; ctx.lineWidth = 0.85 + ridgeBoost * 0.65;
     ctx.beginPath();

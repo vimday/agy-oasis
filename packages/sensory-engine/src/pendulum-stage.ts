@@ -190,7 +190,7 @@ export class PendulumStage implements InteractiveStageEngine {
     const envGrad = ctx.createLinearGradient(padX, 0, padX + uw, 0);
     const envA = (isDark ? 0.20 : 0.22) + envBoost * (isDark ? 0.58 : 0.50);
     envGrad.addColorStop(0, rgba(envCol, envA * 0.12)); envGrad.addColorStop(0.15, rgba(envCol, envA * 0.85));
-    envGrad.addColorStop(0.5, rgba(this.goldFlash > 0.2 ? pal.core : envCol, Math.min(0.92, envA * 1.15)));
+    envGrad.addColorStop(0.5, rgba(this.goldFlash > 0.2 ? pal.specular : envCol, Math.min(0.92, envA * 1.15)));
     envGrad.addColorStop(0.85, rgba(pal.harmony, envA * 0.85)); envGrad.addColorStop(1, rgba(pal.harmony, envA * 0.12));
     ctx.strokeStyle = envGrad; ctx.lineWidth = 0.85 + envBoost * 0.85; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(this.bxBuf[0]!, this.byBuf[0]!);
@@ -210,7 +210,7 @@ export class PendulumStage implements InteractiveStageEngine {
       for (let d = -1; d <= 1; d += 2) {
         const u = this.solX[s]! + d * dist;
         if (u <= 0.02 || u >= 0.98) continue;
-        ctx.fillStyle = rgba(pal.core, a * 0.85);
+        ctx.fillStyle = rgba(pal.specular, a * 0.85);
         ctx.beginPath(); ctx.arc(padX + u * uw, (TOP_Y + 24 + 14 * Math.sin(Math.PI * u)) * scaleY, 1.8, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -233,11 +233,11 @@ export class PendulumStage implements InteractiveStageEngine {
       if (g > 0.08 || this.goldFlash > 0.1) {
         const ha = Math.max(g, this.goldFlash) * (isDark ? 0.46 : 0.34) * edgeA;
         const hg = ctx.createRadialGradient(bx, by, 0.4, bx, by, r * 3.1);
-        hg.addColorStop(0, rgba(pal.core, ha)); hg.addColorStop(0.45, rgba(tone, ha * 0.65)); hg.addColorStop(1, rgba(tone, 0));
+        hg.addColorStop(0, rgba(pal.specular, ha)); hg.addColorStop(0.45, rgba(tone, ha * 0.65)); hg.addColorStop(1, rgba(tone, 0));
         ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(bx, by, r * 3.1, 0, Math.PI * 2); ctx.fill();
       }
       const bg = ctx.createRadialGradient(bx - r * 0.34, by - r * 0.34, 0.2, bx, by, r);
-      bg.addColorStop(0, rgba(pal.core, (isDark ? 0.96 : 0.92) * edgeA));
+      bg.addColorStop(0, rgba(pal.specular, (isDark ? 0.96 : 0.92) * edgeA));
       bg.addColorStop(0.55, rgba(g > 0.12 ? tone : (isDark ? pal.accent : bobBase), (isDark ? 0.84 : 0.76) * edgeA));
       bg.addColorStop(1, rgba(isDark ? pal.eye : bobBase, (isDark ? 0.90 : 0.82) * edgeA));
       ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();

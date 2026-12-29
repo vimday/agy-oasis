@@ -80,6 +80,11 @@ export interface DaemonRpcDeps {
   ) =>
     | Promise<{ ok: boolean; opened: boolean; targetId: string | null; reason?: string }>
     | { ok: boolean; opened: boolean; targetId: string | null; reason?: string };
+  onLoadNativeStudio?: (
+    targetId?: string,
+  ) =>
+    | Promise<{ ok: boolean; loaded: boolean; targetId: string | null; reason?: string }>
+    | { ok: boolean; loaded: boolean; targetId: string | null; reason?: string };
 }
 
 export function registerTypedRpc<M extends RpcMethodName>(

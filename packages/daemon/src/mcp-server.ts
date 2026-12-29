@@ -119,6 +119,7 @@ export class ThinMcpBridge {
       settings,
       packs,
       rulesEngine,
+      paths,
       getOwnerMode: () => 'cli',
       getLiveSessionCount: () => receiver.getLiveSessions().filter((s) => isSessionActive(s.orbMode)).length,
       getFocusStats: () => chronometer.getJournalStats(),

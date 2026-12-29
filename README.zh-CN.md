@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.28.1 无框而有景深 · 原生滚动羽化、丝绒哑光暗色与 42 套 OKLCH 主题</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.29.0 零缺陷架构基座 · 全页懒加载、57 套 CLI 双极主题、本地历史检索与原生 GPU 节流</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -164,7 +164,7 @@ Antigravity App / agy CLI
 - **严格 `0%` 空闲 CPU**：全局单一按需唤醒 `OasisMotionClock` 统筹全部动画，联动 `IntersectionObserver`、`visibilitychange`、窗口失焦门控与 `prefers-reduced-motion`；WebGL 边框光束按需懒创建并在关闭/重开或 Auto-Zen 切换后自动重建健康画布；Web Audio 空闲 3 秒挂起，macOS CoreAudio 空闲 3.2 秒暂停。
 - **严苛代码规范**：
   - 全仓 **496** 个 TypeScript/TSX 模块 **0 个 `any`**（`tsc --noEmit` 严格检查）。
-  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**、macOS Swift 源文件 **≤ 1200 LOC**（共 **32** 个 Swift 模块，最大 `1,094 / 1,200 LOC`），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（`stage-ui.js < 1280 KB`、`studio-ui.js < 960 KB`）并由构建期元文件纯净门禁永久守护。
+  - 自动化 `check:hygiene` 强制每个 TS/TSX 文件 **≤ 350 LOC**、macOS Swift 与 C 源文件 **≤ 1200 LOC**（共 **34** 个 Swift 模块 + 4 个零堆分配 C11 模块），零 `eval` / `new Function` / `innerHTML`；浏览器产物实现 **零 Zod 引入**（通过懒加载全页 Studio，将 `stage-ui.js` 降至 `~885 KB < 1280 KB`，`studio-ui.js < 960 KB`）并由构建期元文件纯净门禁永久守护。
   - **690+ 项自动化测试**（含实机 AppKit 指针捕获探针、`PetLocalClipProbe` 全息人像互动校验与 Metal 3.0 全量着色器同步编译自检）覆盖安全沙箱、并发互斥、流式代理、零空闲停帧、跨机 WebDAV 恢复、混合序列帧图集与 Confirmo/Codex 导入、双语宿主语言同步、SQLite 亲密度持久化、自更新校验与 UI 交互，每次推送经 **4 平台 GitHub Actions CI**（`ubuntu-latest` Node 22 & 22.14.0、`windows-latest`、`macos-26` 通用架构构建）全绿验证，并支持三平台自动化 GitHub Release 发版。
 
 ---
@@ -233,7 +233,7 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 - **扁平与黑金暗色（4 套）**：`onyx`（玄墨黑金）· `palenight`（薄暮紫岚 · `#292D3E` × `#C792EA`）· `oceanic`（沧澜青灰 · `#263238` × `#80CBC4`）· `darker`（哑光炭墨 · `#212121` × `#80CBC4`）
 - **经典暗色（15 套）**：`moss` · `obsidian` · `vesper` · `spacewalk` · `cyberpunk` · `dracula` · `tokyonight` · `nord` · `catppuccin` · `gruvbox` · `rosepine` · `carbon` · `verdigris` · `bordeaux` · `titanium`
 
-运行 `agy-oasis theme cli-sync` 可将全部 42 套主题与动态 **Oasis Current** 导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
+运行 `agy-oasis theme cli-sync` 可将全部 42 套预设、14 套双极旗舰暗色变体与动态 **Oasis Current**（共 57 份主题）导出至 `agy` CLI，随后在 `agy` 中执行 `/theme` 选用（运行 `agy-oasis theme cli-stop` 可暂停同步）。
 
 ---
 
@@ -252,6 +252,7 @@ agy plugin validate ~/.gemini/config/plugins/agy-oasis --strict --json
 | `agy-oasis usage [--today \| --days N] [--source ID] [--by model\|source] [--compare] [--json]` | 查看 Token、缓存命中、估算费用及跨时段对比 |
 | `agy-oasis journal [--days N] [--json]` | 查看近 N 天本地专注时长、对话轮次与连续天数 |
 | `agy-oasis recap [--json]` | 输出今日 Markdown / JSON 专注总结 |
+| `agy-oasis search <query> [--scope all\|transcript\|artifact\|code\|command] [--limit N] [--json]` | 本地极速检索 App 与 CLI 对话记录、Artifact、代码块与命令日志 |
 | `agy-oasis locale [auto\|en\|zh-CN\|...]` | 查看或设置界面语言 |
 | `agy-oasis packs [import-prismpet [dir]] [--json]` | 列出、校验或导入扩展包（`import-prismpet`） |
 | `agy-oasis completion <zsh\|bash\|fish>` | 生成对应 Shell 自动补全脚本 |

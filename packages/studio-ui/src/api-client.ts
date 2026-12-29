@@ -162,6 +162,12 @@ export function createHttpStudioTransport(): StudioTransport {
       }
       return postApi('/api/compact', { conversationId });
     },
+    searchHistory: async (query: string, limit = 8) => {
+      const res = await postApi<{ ok: boolean; data?: { hits?: Array<{ conversationId: string; kind: string; sourcePath?: string; snippet: string; matchCount: number; mtimeMs: number; stepIndex?: number }> } }>(
+        '/api/rpc', { method: 'session.searchHistory', params: { query, limit } },
+      );
+      return { hits: res?.data?.hits ?? [] };
+    },
   };
 }
 

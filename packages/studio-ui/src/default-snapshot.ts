@@ -17,6 +17,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
     hudShowCache: true,
     hudShowExportMd: false,
     hudShowCompactButton: false,
+    autoAllowGuard: true,
     marketTickerEnabled: true,
     hudShowMarketTicker: true,
     marketTickerSymbols: ['SSE', 'BTC'],

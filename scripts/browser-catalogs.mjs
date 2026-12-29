@@ -881,7 +881,7 @@ export async function browserCatalogs() {
           }
           const raw = pairs.join(SEP);
           const p = packLosslessString(raw, { maxEntries: 120, maxLen: 24 });
-          return p.dict ? `__u(${JSON.stringify(p.data)},${JSON.stringify(p.dict)})` : JSON.stringify(p.data);
+          return p.dict ? `/* @__PURE__ */ __u(${JSON.stringify(p.data)},${JSON.stringify(p.dict)})` : JSON.stringify(p.data);
         };
         const oExpr = packDelta(cnOasis, oasis);
         const hExpr = packDelta(cnHost, host);
@@ -890,8 +890,8 @@ export async function browserCatalogs() {
           "import { convertRecordToZhTw } from '../zh-tw.js';",
           "import { ZH_CN_HOST, ZH_CN_OASIS } from './zh-CN.js';",
           "const d = (s) => { const o = {}; if (!s) return o; for (const p of s.split('\\x1f')) { const i = p.indexOf('\\x1e'); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); } return o; };",
-          `export const ZH_TW_OASIS = /* @__PURE__ */ convertRecordToZhTw(ZH_CN_OASIS, d(${oExpr}));`,
-          `export const ZH_TW_HOST = /* @__PURE__ */ convertRecordToZhTw(ZH_CN_HOST, d(${hExpr}));`,
+          `export const ZH_TW_OASIS = /* @__PURE__ */ convertRecordToZhTw(ZH_CN_OASIS, /* @__PURE__ */ d(${oExpr}));`,
+          `export const ZH_TW_HOST = /* @__PURE__ */ convertRecordToZhTw(ZH_CN_HOST, /* @__PURE__ */ d(${hExpr}));`,
         ].join('\n'));
       }
       continue;

@@ -44,9 +44,11 @@ export const V24_STYLES = `
   transition: background-color 140ms var(--oasis-ease);
 }
 .oasis-advisor-row:first-child, .oasis-top-row:first-child { border-top: 0; }
-.oasis-advisor-row { align-items: center; justify-content: space-between; gap: 10px; padding: 9px 8px; }
+.oasis-advisor-row { align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; cursor: default; }
 .oasis-advisor-row[data-severity="critical"] { box-shadow: inset 2px 0 0 var(--oasis-err); padding-left: 11px; }
 .oasis-advisor-row:hover, .oasis-top-row:hover { background: color-mix(in srgb, var(--oasis-fg) 4.5%, transparent); }
+.oasis-advisor-main { display: flex; flex: 1; min-width: 0; border: 0; padding: 2px 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.oasis-advisor-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .oasis-advisor-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .oasis-advisor-meta strong { font-size: 12.5px; font-weight: 500; }
 .oasis-advisor-meta small { font-size: 11px; color: var(--oasis-fg3); }

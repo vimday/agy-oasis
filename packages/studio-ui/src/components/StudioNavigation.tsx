@@ -1,19 +1,15 @@
 import type { RefObject } from 'preact';
 import { getPresetMeta, type ThemePresetId } from '@agy-oasis/theme-engine';
-import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ScenePreset, StudioSessionItem } from '../types.js';
 import type { TranslatorFn } from '../App.js';
 import { findPages, matchFeature, type SearchFeature, GROUP_LABELS, isSetting, STUDIO_DESTINATIONS, type StudioPage } from '../navigation.js';
-import {
-  IconChart, IconCpu, IconFile, IconGlobe, IconHeart, IconKey, IconOrbit, IconPalette,
-  IconSliders, IconSpark, IconSync, OasisMark, IconPack, IconRules,
-} from './Icons.js';
+import { useStudioApi } from '../studio-context.js';
+import type { StudioHistorySearchHit } from '../transport.js';
+import { IconOrbit, IconPalette, IconSliders, OasisMark } from './Icons.js';
+import { icons } from './nav-icons.js';
 
-export const icons = {
-  live: IconOrbit, stats: IconChart, atelier: IconPalette, stage: IconSpark,
-  general: IconSliders, accounts: IconKey, proxy: IconGlobe, sync: IconSync, ai: IconCpu,
-  preview: IconFile, health: IconHeart, packs: IconPack, rules: IconRules,
-};
+export { icons };
 
 interface Props {
   t: TranslatorFn;
@@ -33,17 +29,35 @@ interface SearchProps extends Props {
 }
 
 export function PageSearch({ t, navigate, jump, paused, isDark, hasCalendar, sessions, reveal, input, revealPreset }: SearchProps) {
+  const studioApi = useStudioApi();
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<string | null>(null);
+  const [historyHits, setHistoryHits] = useState<StudioHistorySearchHit[]>([]);
   const listId = useId();
   const open = Boolean(query.trim());
-  const words = query.toLowerCase().trim().split(/\s+/);
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (paused || trimmed.length < 3 || typeof studioApi.searchHistory !== 'function') {
+      setHistoryHits([]);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      void studioApi.searchHistory!(trimmed, 5)
+        .then((res) => { if (alive) setHistoryHits(Array.isArray(res?.hits) ? res.hits.slice(0, 5) : []); })
+        .catch(() => { if (alive) setHistoryHits([]); });
+    }, 260);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [trimmed, paused, studioApi]);
+  const words = trimmed.toLowerCase().split(/\s+/);
   const feature = open ? matchFeature(query, t) : undefined;
   const pages = open ? findPages(query, t) : [];
   const results = open ? sessions.filter((s) => {
     const text = [s.title, s.model, s.source, s.conversationId].join(' ').toLowerCase();
     return words.every((word) => text.includes(word));
   }).slice(0, 6) : [];
+  const liveIds = new Set(results.map((s) => s.conversationId));
+  const extraHistory = open ? historyHits.filter((h) => !liveIds.has(h.conversationId)).slice(0, 5) : [];
   const themes = open ? getPresetMeta().filter(({ id, name, zhName }) => {
     const text = [id, name, zhName, t(`oasis.theme.${id}`)].join(' ').toLowerCase();
     return words.every((word) => text.includes(word));
@@ -58,6 +72,8 @@ export function PageSearch({ t, navigate, jump, paused, isDark, hasCalendar, ses
       hint: t('oasis.studio.appearance') + ' · ' + id, preview: isDark && previewDark ? previewDark : preview, go: () => revealPreset(id) })),
     ...results.map((s, index) => ({ id: 'session-' + index, identity: 'session:' + s.conversationId, preview: undefined, Icon: IconOrbit, label: s.title || s.conversationId,
       hint: s.source.toUpperCase() + ' · ' + s.model, go: () => reveal(s.conversationId) })),
+    ...extraHistory.map((h, index) => ({ id: 'history-' + index, identity: 'history:' + h.conversationId + ':' + index, preview: undefined, Icon: IconOrbit, label: h.snippet.slice(0, 68),
+      hint: `${h.kind.toUpperCase()} · ${h.conversationId.slice(0, 10)} (${h.matchCount}×)`, go: () => reveal(h.conversationId) })),
   ];
   const queryKey = query.trim().toLowerCase();
   const rank = (item: typeof matches[number]) => item.id === 'theme-' + queryKey || item.label.toLowerCase() === queryKey ? 0 :

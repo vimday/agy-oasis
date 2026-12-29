@@ -73,7 +73,7 @@ describe('agy CLI compatibility (MCP protocol + 25 OKLCH themes)', () => {
 
       // Desktop App capabilities remain 100% preserved
       const tools = await bridge.handleMessage({ jsonrpc: '2.0', id: 7, method: 'tools/list' });
-      assert.equal(tools.result.tools.length, 9);
+      assert.equal(tools.result.tools.length, 10);
       const statusTool = tools.result.tools.find((t) => t.name === 'oasis_status');
       assert.equal(statusTool?._meta?.ui?.resourceUri, 'ui://oasis/card.html');
     } finally {
@@ -115,7 +115,8 @@ describe('agy CLI compatibility (MCP protocol + 25 OKLCH themes)', () => {
       // 1. Validate all 24 generated themes
       for (const preset of themeNode.THEME_PRESETS) {
         const doc = themeNode.buildAgyCliPresetTheme(preset.id);
-        assert.equal(doc.name, `Oasis ${preset.name}`);
+        const expectedName = preset.name.startsWith('Oasis ') ? preset.name : `Oasis ${preset.name}`;
+        assert.equal(doc.name, expectedName);
         assert.equal(doc.base, preset.mode);
         assert.equal(doc.polarity, preset.mode);
         assert.equal(doc.paintScreen, true);
@@ -124,22 +125,28 @@ describe('agy CLI compatibility (MCP protocol + 25 OKLCH themes)', () => {
         }
       }
 
-      // 2. `agy-oasis theme cli-sync --json` exports 42 presets + oasis-current.json
+      // 2. `agy-oasis theme cli-sync --json` exports 42 presets + 14 adaptive dark flagships + oasis-current.json
       const sync1 = await runCli('theme', 'cli-sync', '--json');
       assert.equal(sync1.code, 0, sync1.stderr);
       const r1 = JSON.parse(sync1.stdout);
       assert.equal(r1.ok, true);
-      assert.equal(r1.totalFiles, 43);
-      assert.equal(r1.written.length, 43);
+      assert.equal(r1.totalFiles, 57);
+      assert.equal(r1.written.length, 57);
       assert.equal(r1.currentName, 'Oasis Current');
       assert.equal(fs.readFileSync(userThemePath, 'utf8'), '{"name":"My Personal"}\n', 'Must never modify user theme files');
+      const prismDark = JSON.parse(fs.readFileSync(path.join(themesDir, 'oasis-prism-dark.json'), 'utf8'));
+      assert.equal(prismDark.name, 'Oasis Prism Dark');
+      assert.equal(prismDark.polarity, 'dark');
+      const oceanDark = JSON.parse(fs.readFileSync(path.join(themesDir, 'oasis-ocean-dark.json'), 'utf8'));
+      assert.equal(oceanDark.name, 'Oasis Ocean Dark');
+      assert.equal(oceanDark.polarity, 'dark');
 
       // 3. Re-running cli-sync is idempotent (0 unnecessary rewrites)
       const sync2 = await runCli('theme', 'cli-sync', '--json');
       assert.equal(sync2.code, 0, sync2.stderr);
       const r2 = JSON.parse(sync2.stdout);
       assert.equal(r2.written.length, 0);
-      assert.equal(r2.unchanged, 43);
+      assert.equal(r2.unchanged, 57);
 
       // 4. Selecting a preset updates oasis-current.json while preserving App's applyToHost=false
       const beforeCurrent = fs.readFileSync(path.join(themesDir, 'oasis-current.json'), 'utf8');

@@ -1,4 +1,4 @@
-import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui/embedded';
+import { createDefaultSnapshot, type StudioSnapshot } from '@agy-oasis/studio-ui/chrome';
 import { detectNativeHostLang } from '../shadow-theme.js';
 import { awaitingSound } from '../state-helpers.js';
 import type { StageRuntimeContext } from '../types.js';
@@ -168,4 +168,55 @@ export function resolveNativeSnapshot(
     theme: liveTheme,
     hostAppearance: { ...base.hostAppearance, isDark, vars: base.hostAppearance?.vars ?? {}, ...(hostLang ? { lang: hostLang } : {}) },
   };
+}
+
+export const rightPanes = (doc: Document) =>
+  Array.from(doc.querySelectorAll?.('[data-testid="side-panel-body"],[data-testid="aux-pane"]') ?? []);
+
+export function computeNativePageInsets(
+  doc: Document, win: Window, sidebarEl: HTMLElement | null,
+): { left: number; right: number } {
+  const vw = win.innerWidth || 1280;
+  let left = 0;
+  if (sidebarEl) {
+    const sr = sidebarEl.getBoundingClientRect();
+    if (sr.width > 0 && sr.right < vw) left = Math.max(0, Math.round(sr.right));
+  }
+  const sash = doc.querySelector('[data-testid="side-panel-sash"]');
+  const r = sash?.getBoundingClientRect();
+  const handle = r && r.width > 0 && r.height > 0 && r.left > left && r.left < vw - 24 ? r : null;
+  const panes = rightPanes(doc);
+  for (const pane of panes) {
+    const p = pane.getBoundingClientRect();
+    if (p.width <= 0 || p.height <= 0 || p.left < left || p.left >= vw || p.right < vw - 40) continue;
+    const cs = win.getComputedStyle?.(pane);
+    if (cs?.display === 'none' || cs?.visibility === 'hidden' || cs?.opacity === '0' || pane.closest?.('[aria-hidden="true"]')) continue;
+    const edge = handle && Math.abs(p.left - handle.left) <= handle.width + 1 ? Math.min(p.left, handle.left) : p.left;
+    return { left, right: Math.round(vw - edge) };
+  }
+  if (panes.length) return { left, right: 0 };
+  const cs = sash && handle ? win.getComputedStyle?.(sash) : null;
+  const visible = cs?.display !== 'none' && cs?.visibility !== 'hidden' && cs?.opacity !== '0';
+  return { left, right: handle && visible ? Math.round(vw - handle.left) : 0 };
+}
+
+export function computeNativePageTopPx(doc: Document, win: Window, fallbackTop = 0): number {
+  const isVis = (el: HTMLElement | null): boolean => {
+    if (!el) return false;
+    const cs = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null;
+    return !cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0');
+  };
+  const nav = doc.querySelector('[data-testid="sidebar-navigation-items"]') as HTMLElement | null;
+  if (nav && isVis(nav)) {
+    const nr = nav.getBoundingClientRect();
+    if (nr.top >= 20 && nr.top <= 96) return Math.max(32, Math.min(64, Math.round(nr.top)));
+  }
+  const titlebar = doc.querySelector('[data-testid="pane-titlebar-toolbar"]') as HTMLElement | null;
+  const toggleBtn = doc.querySelector('[data-testid="toggle-overview-panel"]') as HTMLElement | null;
+  const bar = (titlebar ?? toggleBtn?.closest('header, [data-testid*="titlebar"]') ?? toggleBtn?.parentElement ?? doc.querySelector('header')) as HTMLElement | null;
+  if (bar && isVis(bar)) {
+    const r = bar.getBoundingClientRect();
+    if (r.height > 0 && r.top <= 24 && r.bottom >= 20) return Math.max(40, Math.min(64, Math.round(r.bottom)));
+  }
+  return fallbackTop >= 32 ? Math.max(40, Math.min(64, Math.round(fallbackTop))) : 0;
 }

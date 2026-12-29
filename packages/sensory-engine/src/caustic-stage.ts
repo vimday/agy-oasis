@@ -179,7 +179,7 @@ export class CausticStage implements InteractiveStageEngine {
     // 1. Optical horizon hairline & rangefinder vernier ticks
     const hGrad = ctx.createLinearGradient(padX, 0, padX + uw, 0);
     hGrad.addColorStop(0, rgba(pal.accent, 0)); hGrad.addColorStop(0.14, rgba(pal.accent, isDark ? 0.24 : 0.26));
-    hGrad.addColorStop(0.5, rgba(pal.core, isDark ? 0.22 : 0.18)); hGrad.addColorStop(0.86, rgba(pal.harmony, isDark ? 0.24 : 0.26));
+    hGrad.addColorStop(0.5, rgba(pal.specular, isDark ? 0.22 : 0.18)); hGrad.addColorStop(0.86, rgba(pal.harmony, isDark ? 0.24 : 0.26));
     hGrad.addColorStop(1, rgba(pal.harmony, 0));
     ctx.strokeStyle = hGrad; ctx.lineWidth = 0.85;
     ctx.beginPath(); ctx.moveTo(padX, baseY); ctx.lineTo(padX + uw, baseY); ctx.stroke();
@@ -215,13 +215,13 @@ export class CausticStage implements InteractiveStageEngine {
       const sweepA = Math.max(this.tirSweep * 0.75, this.aiWorking ? 0.34 : 0);
       const p0 = this.prisms[0]!, p1 = this.prisms[1]!, p2 = this.prisms[2]!;
       const bg = ctx.createLinearGradient(gx(p0.x), 0, gx(p2.x), 0);
-      bg.addColorStop(0, rgba(pal.accent, sweepA)); bg.addColorStop(0.5, rgba(pal.core, Math.min(0.92, sweepA * 1.2))); bg.addColorStop(1, rgba(pal.warm, sweepA));
+      bg.addColorStop(0, rgba(pal.accent, sweepA)); bg.addColorStop(0.5, rgba(pal.specular, Math.min(0.92, sweepA * 1.2))); bg.addColorStop(1, rgba(pal.warm, sweepA));
       ctx.strokeStyle = bg; ctx.lineWidth = 1.0 + this.tirSweep * 0.9;
       ctx.beginPath(); ctx.moveTo(gx(p0.x), gy(p0.y)); ctx.lineTo(gx(p1.x), gy(p1.y)); ctx.lineTo(gx(p2.x), gy(p2.y)); ctx.stroke();
       if (this.aiWorking) {
         const scanX = 0.2 + 0.6 * (0.5 + 0.5 * Math.sin(this.phase * 0.95));
         const sp = this.prisms[this.nearestPrism(scanX)]!;
-        ctx.strokeStyle = rgba(pal.core, isDark ? 0.36 : 0.42); ctx.lineWidth = 0.9;
+        ctx.strokeStyle = rgba(pal.specular, isDark ? 0.36 : 0.42); ctx.lineWidth = 0.9;
         ctx.beginPath(); ctx.moveTo(gx(scanX), baseY); ctx.lineTo(gx(sp.x), gy(sp.y)); ctx.stroke();
       }
     }
@@ -231,7 +231,7 @@ export class CausticStage implements InteractiveStageEngine {
       const fade = Math.max(0, 1 - b.age / b.maxAge);
       const p = this.prisms[b.prismIdx]!;
       const px = gx(p.x), py = gy(p.y), collapsed = b.collapsed || this.collapse > 0.15;
-      ctx.strokeStyle = rgba(collapsed ? pal.core : pal.accent, fade * b.strength * (isDark ? 0.78 : 0.72));
+      ctx.strokeStyle = rgba(collapsed ? pal.specular : pal.accent, fade * b.strength * (isDark ? 0.78 : 0.72));
       ctx.lineWidth = collapsed ? 1.55 : 1.15;
       ctx.beginPath(); ctx.moveTo(gx(b.srcX), baseY); ctx.lineTo(px, py); ctx.stroke();
 
@@ -247,7 +247,7 @@ export class CausticStage implements InteractiveStageEngine {
             outX += (lx - outX) * pull; outY += (Math.min(baseY - 4, gy(ln.y) + 13) - outY) * pull;
           }
         }
-        const col = collapsed ? pal.core : k === 0 ? pal.accent : k === 1 ? pal.harmony : (b.warmTint ? pal.blossom : pal.warm);
+        const col = collapsed ? pal.specular : k === 0 ? pal.accent : k === 1 ? pal.harmony : (b.warmTint ? pal.blossom : pal.warm);
         ctx.strokeStyle = rgba(col, fade * b.strength * (isDark ? 0.72 : 0.68));
         ctx.lineWidth = collapsed ? 1.1 : 1.05 - k * 0.14;
         ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo((px + outX) * 0.5, py + (outY - py) * 0.25, outX, outY); ctx.stroke();
@@ -257,14 +257,14 @@ export class CausticStage implements InteractiveStageEngine {
     }
 
     // 5. Suspended diamond-cut glass prisms & pointer focus lenses
-    for (const p of this.prisms) this.drawPrism(ctx, gx(p.x), gy(p.y), p, isDark, pal.accent, pal.harmony, pal.core);
+    for (const p of this.prisms) this.drawPrism(ctx, gx(p.x), gy(p.y), p, isDark, pal.accent, pal.harmony, pal.specular);
     for (const ln of this.lenses) {
       const a = Math.min(1, (1 - ln.age / ln.maxAge) * 1.4), lx = gx(ln.x), ly = gy(ln.y), fy = Math.min(baseY - 4, ly + 13);
       ctx.strokeStyle = rgba(pal.warm, a * 0.78); ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(lx - 13, ly - 9); ctx.quadraticCurveTo(lx, ly + 4, lx + 13, ly - 9); ctx.stroke();
-      ctx.strokeStyle = rgba(pal.core, a * 0.55); ctx.lineWidth = 0.75;
+      ctx.strokeStyle = rgba(pal.specular, a * 0.55); ctx.lineWidth = 0.75;
       ctx.beginPath(); ctx.moveTo(lx - 10, ly - 5); ctx.lineTo(lx, fy); ctx.moveTo(lx + 10, ly - 5); ctx.lineTo(lx, fy); ctx.stroke();
-      drawGlow(ctx, lx, fy, 8.5, pal.core, a * 0.9, pal.warm, a * 0.42);
+      drawGlow(ctx, lx, fy, 8.5, pal.specular, a * 0.9, pal.warm, a * 0.42);
     }
 
     if (uw >= 190 && (this.aiTag || this.wavelengthNm > 0)) {

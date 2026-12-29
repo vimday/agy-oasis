@@ -1,4 +1,7 @@
+import { useState } from 'preact/hooks';
 import { formatCompactTokens, formatCurrency } from '@agy-oasis/protocol/browser';
+import { useStudioApi } from '../studio-context.js';
+import type { StudioHostActions } from '../transport.js';
 import type { StudioSnapshot } from '../types.js';
 import { getV24Copy } from './v24-labels.js';
 
@@ -144,19 +147,66 @@ export function analyzeWorkspaceEfficiency(snapshot: StudioSnapshot): WorkspaceE
   return { advisories: advisories.slice(0, 4), topSessions };
 }
 
-export function CacheAdvisorBanner({ snapshot, onInspect }: {
+function useAdvisorActions(
+  isZh: boolean,
+  tx: (zh: string, en: string) => string,
+  onStatus?: (msg: string) => void,
+) {
+  const api = useStudioApi();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const runCompact = async (cid: string) => {
+    const key = `compact:${cid}`;
+    if (busyKey) return;
+    setBusyKey(key);
+    try {
+      const res = (await api.compact(cid)) as { ok?: boolean } | null | undefined;
+      onStatus?.(res?.ok === false
+        ? tx('触发 /compact 失败，请确认 Antigravity 窗口已连接', 'Could not trigger /compact — ensure Antigravity window is attached')
+        : tx('已为会话发送 /compact 指令', 'Triggered /compact for session'));
+    } catch (err) {
+      onStatus?.(err instanceof Error ? err.message : (isZh ? tx('触发 /compact 失败', '') : 'Compact failed'));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+  const runFork = async (cid: string) => {
+    const key = `fork:${cid}`;
+    if (busyKey) return;
+    setBusyKey(key);
+    try {
+      const res = await api.callRpc<{ ok?: boolean; newConversationId?: string; error?: string }>('session.fork', { conversationId: cid });
+      const ok = Boolean(res.ok && res.data?.ok !== false);
+      onStatus?.(ok
+        ? tx('已从该会话创建分支会话', 'Forked clean branch session')
+        : (res.data?.error ?? res.error?.message ?? tx('分支会话失败，请确认宿主窗口已连接', 'Fork failed — ensure host window is attached')));
+    } catch (err) {
+      onStatus?.(err instanceof Error ? err.message : tx('分支会话失败', 'Fork failed'));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+  return { busyKey, runCompact, runFork };
+}
+
+export function CacheAdvisorBanner({ snapshot, onInspect, onStatus }: {
   snapshot: StudioSnapshot;
   onInspect: (conversationId: string) => void;
+  onStatus?: (msg: string) => void;
 }) {
   const { advisories } = analyzeWorkspaceEfficiency(snapshot);
-  if (!advisories.length) return null;
   const v24 = getV24Copy(snapshot.language, snapshot.hostAppearance?.lang);
+  const { busyKey, runCompact, runFork } = useAdvisorActions(v24.isZh, v24.tx, onStatus);
+  if (!advisories.length) return null;
   const lead = advisories[0]!;
+  const isFork = lead.actionHint === 'branch-session';
   return (
     <div class="oasis-advisor-banner" data-severity={lead.severity} role="status">
       <span class="oasis-advisor-dot" aria-hidden="true" />
       <span class="oasis-truncate">{v24.advisorBanner(advisories.length)}</span>
-      <code class="oasis-advisor-cmd">{lead.actionHint}</code>
+      <button type="button" class="oasis-btn sm primary" disabled={Boolean(busyKey)}
+        onClick={() => void (isFork ? runFork(lead.conversationId) : runCompact(lead.conversationId))}>
+        {isFork ? v24.tx('分支会话', 'Fork') : '/compact'}
+      </button>
       <button type="button" class="oasis-btn sm" onClick={() => onInspect(lead.conversationId)}>
         {v24.inspectSession}
       </button>
@@ -164,14 +214,18 @@ export function CacheAdvisorBanner({ snapshot, onInspect }: {
   );
 }
 
-export function CacheAdvisorCard({ snapshot, onInspectSession }: {
+export function CacheAdvisorCard({ snapshot, onInspectSession, onStatus, hostActions }: {
   snapshot: StudioSnapshot;
   onInspectSession: (conversationId: string) => void;
+  onStatus?: (msg: string) => void;
+  hostActions?: StudioHostActions;
 }) {
   const { advisories, topSessions } = analyzeWorkspaceEfficiency(snapshot);
-  if (!advisories.length && !topSessions.length) return null;
   const v24 = getV24Copy(snapshot.language, snapshot.hostAppearance?.lang);
+  const { busyKey, runCompact, runFork } = useAdvisorActions(v24.isZh, v24.tx, onStatus);
+  if (!advisories.length && !topSessions.length) return null;
   const maxTokens = Math.max(1, ...topSessions.map((s) => s.tokens));
+  const sessionSource = new Map(snapshot.sessions.map((s) => [s.conversationId, s.source]));
 
   return (
     <div class="oasis-efficiency-grid">
@@ -189,15 +243,32 @@ export function CacheAdvisorCard({ snapshot, onInspectSession }: {
               if (item.cacheDrops > 0) tags.push(v24.tx(`缓存骤降 ×${item.cacheDrops}`, `cache-drop ×${item.cacheDrops}`));
               if (item.compactions > 0) tags.push(v24.tx(`压缩 ×${item.compactions}`, `compact ×${item.compactions}`));
               if (item.modelSwitches > 0) tags.push(v24.tx(`切模型 ×${item.modelSwitches}`, `switch ×${item.modelSwitches}`));
+              const canFocus = Boolean(hostActions?.openConversation && sessionSource.get(item.conversationId) === 'app');
               return (
-                <button key={item.conversationId} type="button" class="oasis-advisor-row" data-severity={item.severity}
-                  onClick={() => onInspectSession(item.conversationId)}>
-                  <span class="oasis-advisor-meta">
-                    <strong class="oasis-truncate">{item.title}</strong>
-                    <small class="oasis-mono">{tags.join(' · ')}</small>
-                  </span>
-                  <code class="oasis-advisor-cmd">{item.actionHint}</code>
-                </button>
+                <div key={item.conversationId} class="oasis-advisor-row" data-severity={item.severity}>
+                  <button type="button" class="oasis-advisor-main" onClick={() => onInspectSession(item.conversationId)}>
+                    <span class="oasis-advisor-meta">
+                      <strong class="oasis-truncate">{item.title}</strong>
+                      <small class="oasis-mono">{tags.join(' · ')}</small>
+                    </span>
+                  </button>
+                  <div class="oasis-advisor-actions">
+                    <button type="button" class={`oasis-btn sm${item.actionHint === '/compact' ? ' primary' : ''}`}
+                      disabled={Boolean(busyKey)} onClick={() => void runCompact(item.conversationId)}>
+                      /compact
+                    </button>
+                    <button type="button" class={`oasis-btn sm${item.actionHint === 'branch-session' ? ' primary' : ''}`}
+                      disabled={Boolean(busyKey)} onClick={() => void runFork(item.conversationId)}>
+                      {v24.tx('分支', 'Fork')}
+                    </button>
+                    {canFocus && (
+                      <button type="button" class="oasis-btn sm ghost"
+                        onClick={() => void hostActions?.openConversation?.(item.conversationId)}>
+                        {v24.tx('定位', 'Focus')}
+                      </button>
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>

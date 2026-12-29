@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import type { TargetManager } from '@agy-oasis/host-bridge';
 import type { DiagnosticsRing } from './diagnostics-ring.js';
 
@@ -6,6 +8,64 @@ export interface OpenStudioResult {
   opened: boolean;
   targetId: string | null;
   reason?: string;
+}
+
+const studioCodeCache = new Map<string, { mtimeMs: number; content: string }>();
+
+function readStudioBundleSource(baseDir?: string, explicitPath?: string): string | null {
+  const candidates = [
+    ...(explicitPath ? [explicitPath] : []),
+    ...(baseDir ? [
+      join(baseDir, '../../dist/studio-ui.js'),
+      join(baseDir, '../dist/studio-ui.js'),
+      join(baseDir, '../../../dist/plugin/dist/studio-ui.js'),
+    ] : []),
+  ];
+  for (const p of candidates) {
+    if (!p || !existsSync(p)) continue;
+    try {
+      const mtimeMs = statSync(p).mtimeMs;
+      const hit = studioCodeCache.get(p);
+      if (hit && hit.mtimeMs === mtimeMs) return hit.content;
+      const content = readFileSync(p, 'utf8');
+      studioCodeCache.set(p, { mtimeMs, content });
+      return content;
+    } catch {}
+  }
+  return null;
+}
+
+/**
+ * Lazily injects `studio-ui.js` into an attached Hub window on first `/oasis` open
+ * (keeps `stage-ui.js` ~400 KB leaner; safe because `entry.tsx` skips auto-mount when `__OasisStage` exists).
+ */
+export async function ensureHubStudioInjected(
+  targetManager: TargetManager | null,
+  targetId: string | null | undefined,
+  baseDir?: string,
+  studioBundlePath?: string,
+  diagnostics?: DiagnosticsRing,
+): Promise<{ ok: boolean; loaded: boolean; targetId: string | null; reason?: string }> {
+  if (!targetManager) return { ok: true, loaded: false, targetId: null, reason: 'cdp_unavailable' };
+  const resolvedId = resolveHubTargetId(targetManager, targetId ?? undefined);
+  if (!resolvedId) return { ok: true, loaded: false, targetId: null, reason: 'no_attached_hubs' };
+  const already = await targetManager.evaluateTarget(
+    resolvedId,
+    `typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'`,
+    { timeoutMs: 2500 },
+  ).catch(() => false);
+  if (already === true) return { ok: true, loaded: true, targetId: resolvedId };
+  const code = readStudioBundleSource(baseDir, studioBundlePath);
+  if (!code) {
+    diagnostics?.record('warn', 'cdp', 'STUDIO_BUNDLE_MISSING', 'studio-ui.js not found for lazy Hub injection');
+    return { ok: false, loaded: false, targetId: resolvedId, reason: 'bundle_missing' };
+  }
+  const ok = await targetManager.evaluateTarget(
+    resolvedId,
+    `(() => { ${code}\nreturn typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'; })()`,
+    { timeoutMs: 8000 },
+  ).catch(() => false);
+  return { ok: ok === true, loaded: ok === true, targetId: resolvedId, ...(ok === true ? {} : { reason: 'eval_failed' }) };
 }
 
 export function resolveHubTargetId(
@@ -34,6 +94,8 @@ export async function openNativeOasisPage(
   hubActiveCascades?: ReadonlyMap<string, string | null>,
   section?: string,
   diagnostics?: DiagnosticsRing,
+  baseDir?: string,
+  studioBundlePath?: string,
 ): Promise<OpenStudioResult> {
   if (!targetManager) {
     diagnostics?.record('warn', 'cdp', 'OPEN_STUDIO_NO_CDP', 'Cannot open Full Oasis: CDP TargetManager unavailable');
@@ -61,6 +123,7 @@ export async function openNativeOasisPage(
   const preferredId = resolveHubTargetId(targetManager, targetId, undefined, hubActiveCascades);
   const candidates = [preferredId, ...attachedHubs.filter((id) => id !== preferredId)].filter(Boolean) as string[];
   for (const id of candidates) {
+    await ensureHubStudioInjected(targetManager, id, baseDir, studioBundlePath, diagnostics).catch(() => {});
     const res = await targetManager.evaluateTarget(id, expr, { timeoutMs: 4000 }).catch(() => null);
     if (res === true) {
       await targetManager.bringToFront(id).catch(() => false);

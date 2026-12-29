@@ -194,8 +194,8 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
         </div>
         <div class="oasis-preview-composer" style={{
           backgroundColor: isDarkMode
-            ? (isFlat ? s.s3 : s.s0)
-            : (glassOp < 100 ? `color-mix(in srgb, #fff 82%, ${s.s1})` : (isFlat ? s.s3 : s.s0)),
+            ? (isHairline ? s.s2 : s.s3)
+            : (glassOp < 100 ? `color-mix(in srgb, #fff 82%, ${s.s1})` : (isHairline ? s.s2 : s.s3)),
           ...(prismLineBg ? { backgroundImage: prismLineBg, backgroundSize: '100% 2px', backgroundPosition: 'bottom center', backgroundRepeat: 'no-repeat' } : {}),
           borderColor: isFlat || showRing ? 'transparent' : isHairline ? borders.b1 : borders.b2, borderRadius: isFlat ? '8px' : undefined, boxShadow: composerShadow,
         }}>

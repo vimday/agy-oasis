@@ -232,12 +232,12 @@ export class MurmurStage implements InteractiveStageEngine {
       ctx.beginPath(); ctx.arc(vx, vy, 4 + t * 18, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = rgba(pal.harmony, a * 0.42); ctx.lineWidth = 0.75;
       ctx.beginPath(); ctx.arc(vx, vy, 2 + t * 11, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = rgba(pal.core, a * 0.88);
+      ctx.fillStyle = rgba(pal.specular, a * 0.88);
       ctx.beginPath(); ctx.arc(vx, vy, 1.7, 0, Math.PI * 2); ctx.fill();
     }
 
     // 3. 28 calligraphy swifts (tapered silk wakes + graceful curved swept wings)
-    const ink = isDark ? pal.core : '86,98,120';
+    const ink = isDark ? pal.specular : '86,98,120';
     for (let i = 0; i < BIRDS; i++) {
       const depth = this.bDepth[i]!, bank = Math.max(this.bBank[i]!, this.goldFlare * 0.85), base = i * TRAIL;
       const x0 = gx(this.tx[base]!), y0 = gy(this.ty[base]!);
