@@ -47,7 +47,9 @@ export function ScenePopoverView({ state, ctx, pos, nowMs, refreshing, onRefresh
           <OasisMark size={18} />
           <strong>Oasis</strong>
           {adjusted && (
-            <button type="button" class="oasis-custom-mark" title={t('oasis.mode.reset')} onClick={() => open('stage')}>
+            <button type="button" class="oasis-custom-mark" disabled={suppressed}
+              title={t('oasis.mode.reset')} aria-label={`${t('oasis.mode.custom')} — ${t('oasis.mode.reset')}`}
+              onClick={() => { if (!isStageVisualSuppressed(ctx.getState())) ctx.setScene(scene); }}>
               {t('oasis.mode.custom')}
             </button>
           )}

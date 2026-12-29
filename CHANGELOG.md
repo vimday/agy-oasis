@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.31.1 (2026-12-29)
+
+## English
+
+### Quick Controls `• Customized` Fix & Multi-Window Studio Lazy-Load Hardening
+- **Quick Controls `• Customized` Button Semantics (`scene-popover-view.tsx`, `host-ux.test.mjs`):**
+  - Fixed the UX mismatch where clicking the `• Customized` pill (tooltip: *Restore mode defaults*) navigated to full-page Modes instead of restoring defaults — clicking it now resets the active mode's preset defaults cleanly in-place (respecting screen-mirror suppression), while the footer `Modes` button remains the dedicated full-page link.
+- **Full-Page `/oasis` Lazy-Load & Zero-Deadlock Guarantee (`open-studio.ts`, `native-studio-loader.ts`, `native-page.tsx`, `studio-lazy-load.test.mjs`):**
+  - Explicitly hoists esbuild's IIFE `var OasisStudio` onto `globalThis.OasisStudio` inside `ensureHubStudioInjected`, broadcasts lazy injection across all attached Hub windows when triggered via HTTP fallback (`studio-http`), and guarantees `native-page.tsx` always mounts an interactive loading/recovery UI with **Refresh**, **Close**, and `Escape` dismissal instead of an opaque blank overlay.
+
+## 简体中文
+
+### 快捷面板 `• 已微调` 按钮修复与全页 Studio 多窗口懒加载加固
+- **快捷面板 `• 已微调` 交互语义对齐（`scene-popover-view.tsx`、`host-ux.test.mjs`）：**
+  - 修复 `Alt+Shift+O` 左上角 `• 已微调`（悬停提示为「恢复当前模式的默认设置」）点击后误跳全页模式页的问题，现点击即可就地一键恢复当前模式默认参数（并遵守投屏免打扰），底栏「模式」按钮继续负责打开全页配置。
+- **全页 `/oasis` 懒注入防锁死加固（`open-studio.ts`、`native-studio-loader.ts`、`native-page.tsx`、`studio-lazy-load.test.mjs`）：**
+  - 在 `ensureHubStudioInjected` 中显式将 esbuild IIFE 内的 `var OasisStudio` 提升挂载至 `globalThis.OasisStudio`，当通过 HTTP 回退通道（`studio-http`）触发时覆盖全部已附着 Hub 窗口；`native-page.tsx` 在加载中或失败时始终展示带「刷新 / 关闭」与 `Esc` 退出的交互面板，彻底杜绝空白全屏遮罩锁死。
+
 ## 2.31.0 (2026-12-29)
 
 ## English

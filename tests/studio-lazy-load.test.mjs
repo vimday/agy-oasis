@@ -45,4 +45,18 @@ test('a cold Hub can render and unmount the bundled Studio, without starting Sid
   delete scope.OasisStudio;
   assert.equal((await inject()).loaded, false);
   assert.equal(mounts, 0);
+
+  // When loadNativeStudio arrives via HTTP fallback (`studio-http`), inject into ALL attached hubs
+  const scopes = {
+    'hub-a': vm.createContext({ __OasisStage: {}, console, TextEncoder, TextDecoder, setTimeout, clearTimeout, atob, btoa, URL, document: { getElementById() { mounts++; }, readyState: 'complete' } }),
+    'hub-b': vm.createContext({ __OasisStage: {}, console, TextEncoder, TextDecoder, setTimeout, clearTimeout, atob, btoa, URL, document: { getElementById() { mounts++; }, readyState: 'complete' } }),
+  };
+  const multiMgr = {
+    getAttachedHubIds: () => ['hub-a', 'hub-b'],
+    async evaluateTarget(id, code) { return vm.runInContext(code, scopes[id]); },
+  };
+  const multiRes = await ensureHubStudioInjected(multiMgr, 'studio-http', undefined, bundle);
+  assert.equal(multiRes.loaded, true);
+  assert.equal(typeof scopes['hub-a'].OasisStudio?.renderEmbeddedStudio, 'function');
+  assert.equal(typeof scopes['hub-b'].OasisStudio?.renderEmbeddedStudio, 'function');
 });

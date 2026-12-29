@@ -96,6 +96,9 @@ describe('Oasis host interactions', () => {
     state.config.sensory.muted = true;
     assert.equal(elements(draw()).some(({ props }) => props['aria-label'] === ctx.t('oasis.popover.refreshQuota')), false);
     assert.ok(textOf(draw()).includes(ctx.t('oasis.mode.custom')));
+    // Clicking • Customized restores current mode defaults in-place instead of opening Modes page
+    elements(draw()).find((n) => n.props.class === 'oasis-custom-mark').props.onClick();
+    assert.equal(calls.at(-1), state.config.scene);
     assert.ok(!textOf(draw()).includes(ctx.t('oasis.mode.stageHint')));
     state.config.sensory.autoMuteOnMirror = true;
     state.isScreenMirrored = true;

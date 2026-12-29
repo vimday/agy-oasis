@@ -47,32 +47,43 @@ export async function ensureHubStudioInjected(
   diagnostics?: DiagnosticsRing,
 ): Promise<{ ok: boolean; loaded: boolean; targetId: string | null; reason?: string }> {
   if (!targetManager) return { ok: true, loaded: false, targetId: null, reason: 'cdp_unavailable' };
-  const resolvedId = resolveHubTargetId(targetManager, targetId ?? undefined);
-  if (!resolvedId) return { ok: true, loaded: false, targetId: null, reason: 'no_attached_hubs' };
+  const attachedHubs = targetManager.getAttachedHubIds();
+  if (!attachedHubs.length) return { ok: true, loaded: false, targetId: null, reason: 'no_attached_hubs' };
+  const exactTarget = targetId && targetId !== 'studio-http' && attachedHubs.includes(targetId) ? targetId : null;
+  const targets = exactTarget ? [exactTarget] : attachedHubs;
+  const resolvedId = targets[0]!;
   const ready = `typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'
     && typeof globalThis.OasisStudio?.unmountEmbeddedStudio === 'function'
     && typeof globalThis.OasisStudio?.STUDIO_CSS === 'string'`;
-  const already = await targetManager.evaluateTarget(resolvedId, ready, { timeoutMs: 2500 }).catch(() => false);
-  if (already === true) return { ok: true, loaded: true, targetId: resolvedId };
-  const code = readStudioBundleSource(baseDir, studioBundlePath);
-  if (!code) {
-    diagnostics?.record('warn', 'cdp', 'STUDIO_BUNDLE_MISSING', 'studio-ui.js not found for lazy Hub injection');
-    return { ok: false, loaded: false, targetId: resolvedId, reason: 'bundle_missing' };
+  let code: string | null | undefined;
+  let loadedAny = false;
+  let loadedTarget: string | null = null;
+  let lastReason: string | undefined;
+  for (const id of targets) {
+    const already = await targetManager.evaluateTarget(id, ready, { timeoutMs: 2500 }).catch(() => false);
+    if (already === true) { loadedAny = true; loadedTarget ??= id; continue; }
+    if (code === undefined) code = readStudioBundleSource(baseDir, studioBundlePath);
+    if (!code) {
+      diagnostics?.record('warn', 'cdp', 'STUDIO_BUNDLE_MISSING', 'studio-ui.js not found for lazy Hub injection');
+      return { ok: false, loaded: false, targetId: id, reason: 'bundle_missing' };
+    }
+    // esbuild's "var OasisStudio" is local to the evaluation wrapper. Publish
+    // it explicitly and only on an attached stage, never on a host still booting.
+    const ok = await targetManager.evaluateTarget(
+      id,
+      `(() => {
+        if (!globalThis.__OasisStage) return false;
+        if (${ready}) return true;
+        ${code}
+        globalThis.OasisStudio = OasisStudio;
+        return ${ready};
+      })()`,
+      { timeoutMs: 8000 },
+    ).catch(() => false);
+    if (ok === true) { loadedAny = true; loadedTarget ??= id; }
+    else lastReason = 'eval_failed';
   }
-  // esbuild's "var OasisStudio" is local to the evaluation wrapper. Publish
-  // it explicitly and only on an attached stage, never on a host still booting.
-  const ok = await targetManager.evaluateTarget(
-    resolvedId,
-    `(() => {
-      if (!globalThis.__OasisStage) return false;
-      if (${ready}) return true;
-      ${code}
-      globalThis.OasisStudio = OasisStudio;
-      return ${ready};
-    })()`,
-    { timeoutMs: 8000 },
-  ).catch(() => false);
-  return { ok: ok === true, loaded: ok === true, targetId: resolvedId, ...(ok === true ? {} : { reason: 'eval_failed' }) };
+  return { ok: loadedAny, loaded: loadedAny, targetId: loadedTarget ?? resolvedId, ...(loadedAny ? {} : { reason: lastReason ?? 'eval_failed' }) };
 }
 
 export function resolveHubTargetId(
