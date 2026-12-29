@@ -80,7 +80,7 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
   const plain: ReadonlyArray<readonly [string, string | number]> = [
     ['--oasis-s0', s.s0], ['--oasis-s1', s.s1], ['--oasis-s2', s.s2], ['--oasis-s3', s.s3], ['--oasis-s4', s.s4],
-    ['--oasis-b1', b.b1], ['--oasis-b2', b.b2], ['--oasis-hi', b.hi], ['--oasis-theme-week', weekColor],
+    ['--oasis-b1', b.b1], ['--oasis-chrome-b1', 'var(--oasis-b1)'], ['--oasis-b2', b.b2], ['--oasis-hi', b.hi], ['--oasis-theme-week', weekColor],
     ['--oasis-hover', i.hover], ['--oasis-hover-solid', i.hoverSolid], ['--oasis-menu-hover', i.menuHover],
     ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
     ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
@@ -170,20 +170,20 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
 
 const THEME_BASE_CSS = `
 __R__:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor),__R__ .agy-shell:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;--shell-canvas:var(--oasis-s0)!important}
-__R__ :is(.agy-sheet,.agy-inset-shell,[data-testid="overview-panel"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
-__R__ :is([data-testid="side-panel-body"],[data-testid="aux-pane"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not(:has([data-has-browser-hole="true"],iframe,webview)){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important;--shell-canvas:var(--oasis-s0)!important}
-__R__ :is(header,[data-testid="pane-titlebar-toolbar"],[data-testid="aux-pane-tab-bar"],[data-testid="side-panel-header"],[data-testid="aux-pane-header"],[data-testid="conversation-header"],.agy-titlebar):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;border-color:var(--oasis-b1)!important}
+__R__ :is(.agy-sheet,.agy-inset-shell,[data-testid="overview-panel"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-chrome-b1)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is([data-testid="side-panel-body"],[data-testid="aux-pane"]):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not(:has([data-has-browser-hole="true"],iframe,webview)){background-color:var(--oasis-s1)!important;color:var(--foreground)!important;border-color:var(--oasis-chrome-b1)!important;--shell-canvas:var(--oasis-s0)!important}
+__R__ :is(header,[data-testid="pane-titlebar-toolbar"],[data-testid="aux-pane-tab-bar"],[data-testid="side-panel-header"],[data-testid="aux-pane-header"],[data-testid="conversation-header"],.agy-titlebar):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;border-color:var(--oasis-chrome-b1)!important}
 __R__ :is([data-testid="aux-pane-tab-bar"],.agy-tab-bar) [role="tab"][aria-selected="true"]{background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important}
-__R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important;border-color:var(--oasis-b1)!important}
-__R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>:is([role="separator"],[data-panel-resize-handle-id]){background-color:var(--oasis-b1)!important}
-__R__ [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-b1)!important}
+__R__ .agy-shell :is(aside,div).bg-sidebar{background-color:var(--oasis-s0)!important;color:var(--sidebar-foreground)!important;border-color:var(--oasis-chrome-b1)!important}
+__R__ :is([data-testid="sidebar-split"],[data-testid="aux-pane-split"])>:is([role="separator"],[data-panel-resize-handle-id]){background-color:var(--oasis-chrome-b1)!important}
+__R__ [data-testid="bottom-terminal-panel"]{background:var(--oasis-s0)!important;border-top:1px solid var(--oasis-chrome-b1)!important}
 __R__ .bg-background:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s1)!important;color:var(--foreground)!important}
 __R__ .bg-card{background-color:var(--oasis-s2)!important;color:var(--foreground)!important}
 __R__ .bg-popover{background-color:var(--oasis-s4)!important;color:var(--foreground)!important}
 __R__ .bg-muted{background-color:var(--muted)!important}
 __R__ .bg-secondary{background-color:var(--secondary)!important}
 __R__ .bg-input{background-color:var(--oasis-s3)!important}
-__R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-b1)!important}
+__R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-chrome-b1)!important}
 __R__ :is([data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar){background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi)!important}
 __R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:__GLASS_FILTER__!important;-webkit-backdrop-filter:__GLASS_FILTER__!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}

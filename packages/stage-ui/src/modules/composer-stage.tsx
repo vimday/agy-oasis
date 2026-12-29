@@ -1,9 +1,6 @@
 import { formatCompactTokens, isAudioSuppressed } from '@agy-oasis/protocol';
-import {
-  LivingStageEngine, OasisAudioEngine, PIANO_CANVAS_HEIGHT, PerimeterRingController,
-  PianoVisualizerEngine, WebGLBorderBeamEngine, isExtraStageMode, pianoPaletteFromThemeTokens,
-  resolveCompanionSpeciesId, type VisualizerPulseEvent,
-} from '@agy-oasis/sensory-engine';
+import { resolveSurfaceStyle } from '@agy-oasis/theme-engine';
+import { LivingStageEngine, OasisAudioEngine, PIANO_CANVAS_HEIGHT, PerimeterRingController, PianoVisualizerEngine, WebGLBorderBeamEngine, isExtraStageMode, pianoPaletteFromThemeTokens, resolveCompanionSpeciesId, type VisualizerPulseEvent } from '@agy-oasis/sensory-engine';
 import type { ShadowMountHandle } from '../anchor-registry.js';
 import { applyShadowScheme, hexToRgb255, hexToRgbUnit, resolveNativeAccentHex } from '../shadow-theme.js';
 import { awaitingSound, resolveStageBandTelemetry } from '../state-helpers.js';
@@ -194,7 +191,8 @@ export function createComposerStageModule(
         const max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
         const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
         const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
+        const flat = Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, flat, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
       }
     }
 

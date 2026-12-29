@@ -80,7 +80,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
   const glassOp = glassMaterial === 'opaque' ? 100 : glassMaterial === 'subtle' ? 92 : 84;
   const elevations = (
-    <span class="oasis-elevations" style={{ borderColor: borders.b2 }}>
+    <span class="oasis-elevations" style={{ borderColor: flat ? 'transparent' : borders.b2 }}>
       {[s.s0, s.s1, s.s2, s.s3, s.s4].map((color, i) => (
         <i key={i} style={{ background: color }} title={`S${i} · ${color}`} />
       ))}

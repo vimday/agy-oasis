@@ -121,14 +121,17 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     ]) {
       assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
     }
-    // Seamless flat mode dissolves --border / --color-border / Overview borders while preserving 2px left active sidebar rail
+    // Seamless flat mode dissolves --oasis-chrome-b1, --border, aux-pane/side-panel-body (even with iframe), Overview & idle PerimeterRing while preserving 2px left active sidebar rail
     const cssVelvetFlat = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('velvet', 'dark'), {
       themeId: 'velvet', surfaceStyle: 'flat', flatBorderless: true,
     }).css;
+    assert.ok(cssVelvetFlat.includes('--oasis-chrome-b1:transparent!important'));
     assert.ok(cssVelvetFlat.includes('--border:transparent!important;--color-border:transparent!important'));
     assert.ok(cssVelvetFlat.includes('[data-testid="overview-panel"]'));
+    assert.ok(cssVelvetFlat.includes('[data-testid="side-panel-body"]'));
     assert.ok(cssVelvetFlat.includes(':not([data-selected="true"]):not([aria-selected="true"]):not([data-testid="user-message-bubble"])'));
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-spotlight="1"])'));
 
     // Hairline surface rules applied
     assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');

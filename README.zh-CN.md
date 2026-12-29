@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.1 丝绒暮金 Velvet 高定一体化主题（全系 39 套）· 全域零边框融合 · APCA-W3 感知引擎 v2</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.2 丝绒暮金 Velvet 高定一体化主题（全系 39 套）· 全域真零边框融合</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -104,7 +104,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 ### 39 套 APCA-W3 + OKLCH 感知主题、真·全域零边框融合、全宿主语法/终端覆盖与外观工坊 2.0
 按 **双极高定旗舰 / 浅色书房 / 扁平与黑金暗色 / 经典暗色** 四大美学流派策展，由 **11 大双极自适应旗舰** 领衔——**静域青石**、**墨笺书房**、**幽蓝墨境**、**星夜琉璃**、**极简冷岩 Monolith**、**枯山石庭 Kanso**、**深海平境 Ocean**、**墨纸柔光 Flexoki**（无缝温润纸墨 `#FFFCF0` / `#100F0E`）、**浮世浪墨 Kanagawa**（无缝松烟丝绒黑 `#13141B` × 暖富士宣纸白 / 莲纸浅色）、**博朗极境 Rams**（博朗哑光灰 × 手术刀式博朗橙）以及全新 **丝绒暮金 Velvet**（无缝哑光丝绒炭黑 `#121317` × 拉丝玫瑰羊绒金 `#D4B49C` / 羊绒宣丝白 `#F8F6F3` × 烟熏红木古铜），实现 **39/39 全套专属语法和声**、**真·Material 级三栏零边框一体化平面**（消除侧栏/顶栏/对话区/Overview 子代理全部硬边框，同时保留浮层毛玻璃边界与 2px 左侧强调标尺线）与 **浅色双向高程（彻底告别 `#FFFFFF` 塌缩）**。底层升级 **APCA-W3 + WCAG 双轨求解**、**测地线光学色相漂移**、**16 色对比度求解 ANSI 终端**、**Shiki 语义着色协调器**、**Monaco / CodeMirror / Diff / Dialog 覆盖**、**中英混排微排版**（`font-synthesis: none`、`text-wrap: balance/pretty`、`text-autospace`），并在外观工坊 2.0 开放 **四档界面材质（层次/发丝线/精框/扁平）**、**三档浮层玻璃（实色/微透/液态）**、**三档顶部微光**、**三档语法克制度（预设/静谧/极简）**、一行 **`oasis1:` 主题分享/导入码** 以及 `⌘K` 命令面板方向键零写入实时预览。宿主配色与宿主字体均**默认关闭、完全零侵入**，按需一键开启。
 
-![Oasis v2.27.1 六大旗舰主题宿主界面实景：丝绒暮金 Velvet、墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith 与深海平境 Ocean，含全域零边框一体化、出版级排版、Shiki 语法、语义红绿 Diff、16 色 ANSI 与浮层液态毛玻璃](./docs/assets/oasis-themes-showcase.png)
+![Oasis v2.27.2 六大旗舰主题宿主界面实景：丝绒暮金 Velvet、墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith 与深海平境 Ocean，含全域零边框一体化、出版级排版、Shiki 语法、语义红绿 Diff、16 色 ANSI 与浮层液态毛玻璃](./docs/assets/oasis-themes-showcase.png)
 
 ![Oasis 外观工坊 2.0 中文实景：展示丝绒暮金 Velvet 实时 APCA Lc 与语法预览、展开的材质与氛围精调抽屉、四档界面材质/三档浮层玻璃/一行主题码及按四大流派分组的全部 39 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
 

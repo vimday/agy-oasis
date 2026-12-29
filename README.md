@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.1 Velvet Seamless Luxury Theme (39 Total) · Zero-Border Host Unity · APCA-W3 Perceptual Engine v2</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.2 Velvet Seamless Luxury Theme (39 Total) · True Zero-Border Host &amp; Sidecar Unity</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -104,7 +104,7 @@ In Studio, select Hologram and use **Choose local video** to pick either a singl
 ### 39 Perceptual APCA-W3 + OKLCH Themes, True Zero-Border Monolithic Unity, Full Host Coverage & Studio Workshop 2.0
 Organized into **4 curated aesthetic schools** (*Dual-Polarity Flagships*, *Light Editorial*, *Flat & Luxury Dark*, *Classic Dark*) and led by **11 adaptive dual-polarity flagships** — **Atelier**, **Folio**, **Inkslate**, **Nocturne**, **Monolith**, **Kanso**, **Ocean**, **Flexoki** (seamless archival ink paper), **Kanagawa** (seamless velvet sumi-midnight `#13141B` with warm Fuji silk ivory / Lotus light), **Rams** (Braun matte stone + surgical Braun Orange), and **Velvet** (seamless satin anthracite-velvet `#121317` with brushed rose-cashmere `#D4B49C` / gallery silk-linen `#F8F6F3` with smoked rosewood) — with **39/39 curated syntax palettes**, **true zero-border host unity** (fusing Sidebar, Titlebar, Chat Sheet, and Overview subagents onto one unbroken matte plane while preserving Tahoe Liquid Glass overlays and surgical 2px accent rails), and **bidirectional light elevation** (zero `#FFFFFF` collapse). Every preset delivers **APCA-W3 + WCAG contrast verification**, **geodesic optical hue drift**, **16-color contrast-solved ANSI terminal palettes**, **Shiki semantic harmonization**, **Monaco/CodeMirror/Diff/Dialog coverage**, **CJK/Latin editorial micro-typography** (`font-synthesis: none`, `text-wrap: balance/pretty`, `text-autospace`), **4-way surface styles (`Layered` / `Hairline` / `Framed` / `Flat`)**, **3-way overlay glass (`Opaque` / `Subtle` / `Liquid`)**, **3-way ambient top wash**, **3-way syntax restraint (`Preset` / `Calm` / `Mono`)**, one-line **`oasis1:` theme share/import codes**, and zero-write arrow-key live theme preview in `⌘K` Command Palette. Both host colors and host typography remain **strictly opt-in** on fresh installs.
 
-![Oasis v2.27.1 6-Flagship Antigravity Host Theme Showcase: Velvet Dark, Flexoki Light, Kanagawa Velvet Dark, Rams Light, Monolith Dark, and Ocean Dark with Zero-Border Monolithic Unity, Editorial Markdown, Shiki syntax, semantic diff washes, 16-color ANSI, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
+![Oasis v2.27.2 6-Flagship Antigravity Host Theme Showcase: Velvet Dark, Flexoki Light, Kanagawa Velvet Dark, Rams Light, Monolith Dark, and Ocean Dark with Zero-Border Monolithic Unity, Editorial Markdown, Shiki syntax, semantic diff washes, 16-color ANSI, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
 
 ![Oasis Appearance Workshop 2.0 showing Velvet Dark live APCA Lc + syntax preview, expanded Craft & Atmosphere drawer, 4-way Surface/Glass/Wash/Syntax controls, oasis1 share code, and all 39 OKLCH themes grouped into 4 curated schools](./docs/assets/oasis-appearance.png)
 

@@ -182,6 +182,8 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-comet-core{fill:var(--oasis-comet-core,#fff);opacity:.82;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}
 .oasis-pr-spotbadge{position:absolute;right:14px;bottom:40px;padding:3px 9.5px;border-radius:999px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--oasis-glass-surface,var(--oasis-glass-bg,var(--popover,#222)));backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);color:var(--oasis-fg,var(--foreground,#fff));border:1px solid var(--oasis-border,rgba(128,128,128,.24));box-shadow:var(--oasis-hi-edge,none),var(--oasis-shadow,0 4px 14px -3px rgba(0,0,0,.24));opacity:0;transform:translateY(3px);transition:opacity .18s ease,transform .18s ease}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-spotbadge{opacity:1;transform:translateY(0)}
+.oasis-pr-wrap[data-flat="1"] .oasis-pr-track{stroke:transparent}
+.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-spotlight="1"]) :is(.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-comet,.oasis-pr-comet-core){opacity:0}
 .oasis-pr-wrap[data-resizing="1"] .oasis-pr-prog,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-core{transition:none!important}
 @media (prefers-reduced-motion:reduce){.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core,.oasis-pr-spotbadge{transition:none!important}}
 `;
@@ -189,7 +191,7 @@ export const PERIMETER_RING_CSS = `
 export interface PerimeterRingRenderState {
   pct: number; usedLabel?: string; limitLabel?: string; contextLabel?: string; themeSlug: string; isDark: boolean;
   accentHex?: string; beamStops?: readonly [string, string, string, string];
-  pianoActive?: boolean; spotlight?: boolean; mood?: PerimeterRingMood; phase?: number; tokensPerSec?: number;
+  pianoActive?: boolean; spotlight?: boolean; flat?: boolean; mood?: PerimeterRingMood; phase?: number; tokensPerSec?: number;
 }
 
 /** Pure SVG DOM Iridescent Aurora Perimeter Ring (`0 fps` at rest, pure DOM nodes). */
@@ -321,6 +323,7 @@ export class PerimeterRingController {
     this.element.setAttribute('data-mood', mood);
     this.element.setAttribute('data-speed-tier', String(speedTier));
     this.element.setAttribute('data-piano', state.pianoActive ? '1' : '0');
+    this.element.setAttribute('data-flat', state.flat ? '1' : '0');
     this.element.setAttribute('data-pct', String(Math.round(pct)));
     if (state.spotlight !== undefined) this.setSpotlight(state.spotlight);
     if (typeof state.phase === 'number' && Number.isFinite(state.phase)) this.phaseIdx = Math.abs(Math.floor(state.phase)) % GRAD_ANGLES.length;

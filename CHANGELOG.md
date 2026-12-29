@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.27.2 (2026-12-29)
+
+## English
+
+### Complete Zero-Border Host, Sidecar & Idle Composer Unity in Flat Mode
+- **Solved High-Specificity Base Border Leak (`css-compiler.ts`, `preset-syntax.ts`):**
+  - Routed all chrome/pane/separator rules in `THEME_BASE_CSS` through a dedicated `--oasis-chrome-b1` token (`var(--oasis-b1)` in layered/hairline/framed modes, `transparent !important` in flat mode) so high-specificity selectors on `.agy-sheet`, `[data-testid="aux-pane"]`, `[data-testid="side-panel-body"]`, `header`, and resize handles never leak borders over `THEME_FLAT_CSS` while keeping `--oasis-b1` intact for tables, `<kbd>`, and charts.
+  - Added dedicated border/radius/shadow dissolution for all Antigravity layout panes — including `[data-testid="aux-pane"]` and `[data-testid="side-panel-body"]` when hosting the Oasis Sidecar `<iframe>`/`<webview>` — plus low-specificity `body :where(*)` neutralization of raw Tailwind opacity borders (`border-white/10`), `--tw-ring-color` rings, `1px` `.h-px`/`.w-px` dividers, `Review` buttons, and `button[data-tab-id]` tab pills while preserving floating Tahoe Liquid Glass overlays, `2px` active rails, diff gutters, checkboxes, and spinners.
+- **Borderless Idle Composer Ring (`perimeter-ring.ts`, `composer-stage.tsx`):**
+  - Passed flat surface mode (`data-flat="1"`) into `PerimeterRingController` so the 4-sided composer perimeter ring fades cleanly to `opacity: 0` at `idle` in flat mode (eliminating the resting 4-sided outline around the input card) while still blooming smoothly during `typing`, `working`, `waiting`, and context hover `spotlight`.
+- **Seamless Studio Sidecar Flat Polish (`styles.ts`, `ThemePreview.tsx`):**
+  - Dissolved remaining wireframe borders on Studio inputs, selects, buttons, pills, `Compare`, `⌘K` badge, unselected theme preset cards, group divider rules, and the narrow-sidecar sticky `.oasis-workbench` hairline shadow when `data-flat="1"` is active.
+
+## 简体中文
+
+### 彻底根除扁平模式下宿主三栏、侧栏 `iframe`、静息输入框与 Studio 残余边框
+- **根治 `THEME_BASE_CSS` 高权重边框覆盖与含 `iframe` 侧栏漏网（`css-compiler.ts`、`preset-syntax.ts`）：**
+  - 为基础层框架边框引入独立 `--oasis-chrome-b1` 变量（非扁平模式继承 `--oasis-b1`，扁平模式一键归零透明），彻底消除 `.agy-sheet`、`[data-testid="aux-pane"]`、`[data-testid="side-panel-body"]`、`header` 与分隔条因选择器权重更高导致的边框残留，同时保留 `--oasis-b1` 供表格、`<kbd>` 与图表使用。
+  - 为承载 Oasis Sidecar `<iframe>`/`<webview>` 的右侧栏解绑边框去白名单，并新增 `body` 级低权重 `:where(*)` 溶解规则，全量清除硬编码 `border-white/10`、`ring-1` 阴影、顶部 `.h-px` 分隔线、`Review` 按钮与 `Oasis` 标签胶囊框，同时精准保留浮层液态毛玻璃边界、`2px` 左侧/底侧激活标尺线、Diff 左轨、复选框与加载旋转圈。
+- **静息态输入框四边光环扁平隐身（`perimeter-ring.ts`、`composer-stage.tsx`）：**
+  - 向 `PerimeterRingController` 同步 `data-flat="1"` 状态：扁平模式空闲（`idle`）时自动将四边 SVG 轮廓隐形归零，告别输入框外圈硬框；一旦开始打字、AI 输出、等待确认或悬停上下文百分比，流光光环依然丝滑亮起。
+- **右侧 Studio 侧栏全面无框融合（`styles.ts`、`ThemePreview.tsx`）：**
+  - 扁平模式下同步溶解 Studio 顶部与主题搜索框、`Compare` 按钮、`⌘K` 标签、未选中主题卡、分组横线以及窄侧栏下 `.oasis-workbench` 粘性底线阴影，实现全屏幕真正的无框一体视觉。
+
 ## 2.27.1 (2026-12-29)
 
 ## English
