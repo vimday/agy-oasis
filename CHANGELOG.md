@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.28.0 (2026-12-29)
+
+## English
+
+### Borderless with Optical Depth: In-App Spatial Liquid Glass, 3 Original Signature Flagships (42 Themes), Default Prismatic Composer Bar & Light-Mode Ink Calibration
+- **In-App Spatial Liquid Glass (`host-css-layers.ts`, `preset-syntax.ts`, `css-compiler.ts`, `flat-shell-seam.ts`):**
+  - 100% pure CSS with zero Electron `app.asar` modification: frosted sticky headers (`blur(20px) saturate(165%)`, 74% opacity) paired with progressive ~20px downward scroll feathering so scrolled text and tables softly dissolve under the bar instead of clipping harshly.
+  - Floating Liquid Glass composer dock (`blur(24px) saturate(170%)`, top specular refraction highlight + soft ambient lift) and subtle flat micro-glass optical sheen (`inset 0 1px 0`) on active sidebar rows and embedded flat cards while preserving zero hard borders; cleanly suppressed when `glassMaterial: 'opaque'`.
+  - Upgraded **Dual-Focal Atmospheric Mesh** (`buildAmbientWashCss`) active in both Light and Dark modes (`subtle` and `luminous`, cleanly off under `ambientWash: 'off'`), with Blink-serialized radial-gradient preservation in `flat-shell-seam.ts`.
+- **3 Original OASIS Dual-Polarity Signature Flagships (39 → 42 Curated Themes, 14 Dual-Polarity Flagships, 56 Polarity Variants across 13 Locales):**
+  - **Oasis Prism (`prism` · 绿洲棱镜)**: Optical cool-porcelain daylight (`#F5F7FA`) + Swiss cobalt (`#2863E8`) / zero-purple deep-space velvet (`#0C0F16`) + star-ring ice blue (`#6ECAFF`) & stardust gold.
+  - **Celadon (`celadon` · 天青汝窑)**: Song Dynasty Ru-ware sky-after-rain porcelain (`#F0F5F5`) + agate celadon (`#1E6B7B`) / shadow-celadon ink glaze (`#10171A`) + ice-crackle cyan (`#86C7CE`) & restrained Kintsugi gold.
+  - **Aperture (`aperture` · 徕卡光圈)**: Leica anodized silver-magnesium (`#F4F4F2`) + surgical Leica crimson (`#BA2C2C`) / zero-cast matte magnesium darkroom black (`#111214`) + darkroom crimson (`#E34F47`) paired with an APCA-W3 perceptual red-button ink solver so crimson primary buttons render crisp white lettering (`Lc = -70.3`) instead of murky dark-on-red.
+- **Default Multicolored Prismatic Composer Bottom Bar When Outer Ring Is Absent (`css-compiler.ts`, `ThemePreview.tsx`):**
+  - Under default `composerFocusStyle: 'auto'` (and explicit `'line'`), whenever the outer perimeter ring is not active (e.g., perimeter ring disabled or Zen mode), Oasis now automatically enables a 4-stop theme-harmonized prismatic bottom bar (`--oasis-beam-0..3`) across all surface styles — whisper-fine `1.5px` at rest gliding smoothly to `2px` full vibrancy on `:focus-within` — while maintaining 100% strict mutual exclusion (`background-image: none`) whenever the outer ring is active (`[data-oasis-ring="1"]`), `'ring'`, or `'none'`.
+- **Light-Mode Editorial & Vibe Band Polish + Studio Appearance Grid Fix (`melodyhop-palette.ts`, `band-renderer.ts`, `preset-syntax.ts`, `styles-appearance.ts`, `ThemePreview.tsx`):**
+  - Deepened Light-mode Vibe Band ink (`rgb(26,33,46)` + `+0.14px` stroke weight and deep fountain-pen accent hues) for razor-crisp readability over pale daylight canvases.
+  - Separated Light-mode Swiss table headers (`2.2%` wash + `12%` 1px bottom hairline) from translucent white-porcelain inline `code` chips with inner specular rim and soft elevation.
+  - Fixed a CSS Grid row-stretch regression in Studio Appearance (`.oasis-theme-grid` `grid-template-rows: auto 1fr; align-items: start;`) where expanding to 42 themes stretched the live preview card and pushed the preview composer and Craft & Atmosphere drawer below the fold; synced `ThemePreview` with dual-focal mesh, frosted header, floating glass dock, 2-line description clamp, and live prismatic bottom bar; packed cross-module `oasis:stage-css` dictionary so `stage-ui.js` stays comfortably below `1280 KB`.
+
+## 简体中文
+
+### 无框而有景深：应用内空间液态毛玻璃、3 套原创双极旗舰主题（全系 42 套）、无外环默认多彩底线与浅色排版精雕
+- **应用内空间液态毛玻璃（100% 纯 CSS，零修改 Electron `app.asar`）：**
+  - **悬浮磨砂顶栏 + 顶部渐进羽化**：半透明磨砂顶栏（`blur(20px) saturate(165%)`，74% 透光）叠加 ~20px 向下渐进羽化阴影，向上滚动的正文、表格与代码块柔和虚化穿透，告别生硬截断。
+  - **悬浮液态玻璃输入底座 + 扁平微玻璃光泽**：底部输入框升级为 `blur(24px) saturate(170%)` 悬浮玻璃底座（顶部 1px 折光高光线 + 柔和漫射投影），同时为扁平选中侧栏行与内置卡片补齐零硬边框的微玻璃顶沿光泽；选择「实色」浮层玻璃时干净关闭。
+  - **明暗双极双焦点极光底景（Dual-Focal Atmospheric Mesh）**：浅色与深色模式均提供克制的主/辅双焦点极光底景（支持柔和 / 明晰 / 关闭），并在运行时边缝探测（`flat-shell-seam.ts`）中精准保留 Blink 序列化径向渐变。
+- **3 套 OASIS 原创双极旗舰主题（39 → 42 套精选主题，14 大双极旗舰，56 组明暗变体，覆盖 13 国语言）：**
+  - **绿洲棱镜（`prism` / Oasis Prism）**：通透光学冷瓷白（`#F5F7FA`）× 瑞士光学钴蓝 / 零紫偏深空绒黑（`#0C0F16`）× 星环冰蓝（`#6ECAFF`）与暖星尘金。
+  - **天青汝窑（`celadon` / Celadon）**：宋代雨过天青瓷白（`#F0F5F5`）× 玛瑙青瓷（`#1E6B7B`） / 影青墨釉（`#10171A`）× 冰裂天青（`#86C7CE`）与克制金缮暖金。
+  - **徕卡光圈（`aperture` / Aperture）**：阳极氧化冷银镁白（`#F4F4F2`）× 手术刀式徕卡绯红 / 零彩偏暗房哑光镁黑（`#111214`）× 暗夜绯红（`#E34F47`），并升级 APCA-W3 红系按钮感知求解器，确保暗夜徕卡红主按钮始终呈现纯净高对比白字（`Lc = -70.3`）。
+- **无外层光环时默认启用多彩底部横线（`css-compiler.ts`、`ThemePreview.tsx`）：**
+  - 在默认「自动（`auto`）」与「底横杠（`line`）」模式下，只要输入框当前没有外层光环（例如关闭了外围光环或处于 Zen 模式），所有界面材质默认自动启用与当前主题 4 色（`--oasis-beam-0..3`）和谐共鸣的流彩底线——静置 `1.5px` 轻盈微彩，聚焦平滑过渡至 `2px` 明晰流彩；一旦外层光环生效（`[data-oasis-ring="1"]`）或选为「炫彩外框 / 极简无」，底线严格隐藏，100% 互斥。
+- **浅色模式编程乐队墨度校准、白瓷代码胶囊与 Studio 外观排版修复：**
+  - 压深浅色模式编程乐队（Vibe Band）小人线条至深靛墨色（`rgb(26,33,46)`）并增加 `+0.14px` 线宽，配合深钢笔淡彩强调色，在浅色画布上清晰克制不轻飘。
+  - 拉开浅色扁平表格表头与行内代码胶囊层级：表头采用 2.2% 轻色阶 + 12% 细底线，行内 `code` 升级为带微亮内沿高光的半透白瓷胶囊。
+  - 修复主题扩充至 42 套后 Studio 外观页左栏实时预览卡片被右侧网格异常纵向拉伸（底部输入框与「材质与氛围精调」抽屉被顶出首屏）的 CSS Grid 布局缺陷，并让 `ThemePreview` 同步实时展示双焦点底景、磨砂顶栏、悬浮玻璃输入底座与多彩底线；新增 `oasis:stage-css` 跨模块共享字典压降体积，严守 `stage-ui.js <= 1280 KB` 红线。
+
 ## 2.27.5 (2026-12-29)
 
 ## English

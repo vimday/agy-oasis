@@ -50,7 +50,7 @@ export const APPEARANCE_STYLES = `
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
   font-size: 10.5px; border: 1px solid var(--preview-line); align-self: flex-start;
 }
-.oasis-preview-desc { font-size: 11px; color: var(--preview-muted); line-height: 1.4; margin: 2px 0 0; }
+.oasis-preview-desc { font-size: 11px; color: var(--preview-muted); line-height: 1.4; margin: 2px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .oasis-preview-composer { width: 100%; margin-inline: auto; max-width: 500px; display: flex; align-items: center; padding: 7px 8px 7px 12px; gap: 10px;
   font-size: 11px; border: 1px solid; border-radius: 999px; }
 .oasis-elevations { display: flex; width: 94px; height: 17px; border-radius: 5px; overflow: hidden; border: 1px solid; }
@@ -151,7 +151,7 @@ export const APPEARANCE_STYLES = `
 @container content (min-width: 780px) {
   .oasis-theme-grid {
     grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 16px 22px;
-    grid-template-rows: minmax(min-content, 1fr) auto;
+    grid-template-rows: auto 1fr; align-items: start;
   }
   .oasis-theme-browser { grid-column: 2; grid-row: 1 / 3; }
   .oasis-workbench { grid-template-columns: 22% minmax(0, 1fr); }

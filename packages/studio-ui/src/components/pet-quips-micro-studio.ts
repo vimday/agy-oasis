@@ -6,17 +6,62 @@ export type StudioMicroZone =
   | 'claw' | 'carapace' | 'oled' | 'slabL' | 'slabR' | 'hem'
   | 'head' | 'belly' | 'body' | 'paw';
 
-const STAGE_HINT: Record<VectorCompanionId, readonly [string, string]> = {
-  pup: ['Move to either side and tap a paw, or stroke my head', '移到两侧点爪击掌，来回摸摸头'],
-  golden: ['Tap a paw, stroke my head or flick my tail', '点爪击掌，摸摸头或拨拨尾巴'],
-  whale: ['Tap my waving hand or flick my tail', '戳戳挥动的手，或拨拨鲸尾'],
-  rocky: ['Tap my claw or rub my shell', '点爪碰拳，来回摸摸背甲'],
-  joi: ['Tap my hands or brush the hem', '轻碰双手，或拨动衣摆'],
-  tars: ['Tap either side or scroll to tune humor', '点两侧的钛板，用滚轮调整幽默度'],
+const MICRO_GESTURE_TEXT: Readonly<Record<string, readonly [string, string]>> = {
+  'hint:pup': ['Move to either side and tap a paw, or stroke my head', '移到两侧点爪击掌，来回摸摸头'],
+  'hint:golden': ['Tap a paw, stroke my head or flick my tail', '点爪击掌，摸摸头或拨拨尾巴'],
+  'hint:whale': ['Tap my waving hand or flick my tail', '戳戳挥动的手，或拨拨鲸尾'],
+  'hint:rocky': ['Tap my claw or rub my shell', '点爪碰拳，来回摸摸背甲'],
+  'hint:joi': ['Tap my hands or brush the hem', '轻碰双手，或拨动衣摆'],
+  'hint:tars': ['Tap either side or scroll to tune humor', '点两侧的钛板，用滚轮调整幽默度'],
+  'sq:pup': ['Squished into a cozy marshmallow loaf~ ♥', '长按揉成糯米团子啦～呼噜呼噜 ♥'],
+  'sq:golden': ['Cozy golden cuddle—eyes happily closed~ ★', '靠在你手心里眯眼打呼噜～★'],
+  'sq:whale': ['Big cozy whale hug—happy bubbles! 🫧', '抱紧小鲸鱼蹭蹭～冒一串开心泡泡 🫧'],
+  'sq:rocky': ['Sustained harmonic hum! Pores glowing! ♬', '持续声波共鸣！暖金气孔全亮！♬'],
+  'sq:joi': ['A quiet pause together—no rush ✦', '安静靠着停一会儿，世界慢下来了 ✦'],
+  'sq:tars': ['Outer slabs braced for tactical hug. ◈', '外板收束拥抱姿态。幽默度稳定。◈'],
+  'dz:pup': ['So dizzy… seeing tiny stars! ♥', '好晕～小白看到三颗小星星啦…♥'],
+  'dz:golden': ['Whoa, dizzy tail spin! ★', '哎呀晃晕啦～耳朵甩成螺旋桨…★'],
+  'dz:whale': ['Whirlpool dizzy… bubbles! 🫧', '漩涡里转晕啦～吐泡泡…🫧'],
+  'dz:rocky': ['Spin! Not amaze! ♪', '旋转！一点也不绝妙！♪'],
+  'dz:joi': ['Easy—the lights are swaying… ✦', '慢一点，灯影都在晃动了… ✦'],
+  'dz:tars': ['Centrifuge overload! Slow down, Cooper. ◈', '离心机超速！角加速度超限。◈'],
+  'dr:pup': ['Shake-shake! Ears back online! ♥', '甩甩耳朵！小白满血复活啦！♥'],
+  'dr:golden': ['Big golden shake-off! Steady again~ ★', '甩甩毛毛！又稳稳站好啦～★'],
+  'dr:whale': ['Pop! Dizzy bubble cleared~ 🫧', '啵！晕晕泡泡破掉啦～🫧'],
+  'dr:rocky': ['Balance restored! Amaze! ♬', '陀螺仪校准完毕！绝妙！♬'],
+  'dr:joi': ['A soft blink—everything is still again ✦', '轻轻眨眼，世界又安静下来了 ✦'],
+  'dr:tars': ['Gyroscope rebooted. Attitude nominal. ◈', '陀螺仪重启完成，姿态正常。◈'],
+  'wu:pup': ['Perky little hop! Ears up~ ♥', '小白蹦跶一下！耳朵飞起～♥'],
+  'wd:pup': ['Cute play-bow stretch~ ♥', '伸个小懒腰，爪爪前伸～♥'],
+  'wu:golden': ['Golden perked right up! ★', '小金毛精神一振！竖耳！★'],
+  'wd:golden': ['Cozy play-bow stretch & wag~ ★', '伸个懒腰摇摇尾巴～★'],
+  'wu:whale': ['Buoyant float up! Twin bubbles~ 🫧', '向上浮游！吐两颗亮泡泡～🫧'],
+  'wd:whale': ['Playful little dive & tail flick! 🫧', '轻轻下潜甩个尾巴！🫧'],
+  'wu:rocky': ['Ascending Eridian chord! ♪', '音阶上行！叮叮咚～♪'],
+  'wd:rocky': ['Warm bass resonance! ♬', '低音共鸣！沉稳有力～♬'],
+  'wu:joi': ['Evening breeze lifts her hair ✦', '晚风轻拂，发梢微微扬起 ✦'],
+  'wd:joi': ['Coat hem settles in the breeze ✦', '风衣衣摆轻轻垂落 ✦'],
+  'wu:tars': ['Telemetry sweep upward ◈', '向上扫描遥测 ◈'],
+  'wd:tars': ['Telemetry sweep downward ◈', '向下扫描遥测 ◈'],
+  'z:paw:joi': ['Your hand feels warm.|Right here.', '你的手好暖。|我在呢。'],
+  'z:paw': ['High five! Again? ✦|Got it! ♥', '击掌成功！再来一次 ✦|啪！接住啦 ♥'],
+  'z:nose:golden': ['Boop! Right on the golden snoot~ ★|Snoot tickles—boop again! ★', '啵！戳到小金毛鼻头啦～★|鼻尖痒痒的，再戳一下！★'],
+  'z:nose': ['Boop! Right on the tiny nose~ ♥|Soft nose boop detected! ♥', '啵！戳到小白鼻尖啦～♥|鼻头软软的，再点一下！♥'],
+  'z:ear:golden': ['Floppy ear flicked~ wiggle! ★|Hey, those ears tickle~ ★', '大耳朵被弹了一下～甩甩！★|别揪垂耳啦，痒痒的～★'],
+  'z:ear': ['Ear twitch! Caught you~ ♥|Hey, my ears are ticklish! ♥', '耳朵抖抖！捕捉到你啦～♥|别弹小白耳朵，会害羞的！♥'],
+  'z:tail:whale': ['Eep! Careful with the whale tail~ 🫧|Tail swish! Two shiny bubbles! 🫧', '呀！别捏鲸鱼尾巴啦～🫧|大尾巴甩出两颗亮晶晶泡泡！🫧'],
+  'z:tail': ['Tail wagging at warp speed! ★|Hey—hands off the fluffy tail~ ★', '尾巴摇出残影啦！★|哎呀别拽小尾巴～呼呼！★'],
+  'z:ahoge': ['Ahoge boing! Inspiration full bars! 🫧|Boing~ don’t flick my antenna! 🫧', '呆毛弹弹！灵感信号满格啦！🫧|啵嘤～别拨弄我的天线呆毛！🫧'],
+  'z:plushie': ['Squeak~ chubby whale plushie hug! 🫧|Soft plushie squeeze—bubble pop! 🫧', '啾咪～小肥鱼被捏出小泡泡！🫧|软乎乎的蓝鲸抱枕，给你捏一下～🫧'],
+  'z:claw': ['Claw high-five! Amaze, friend! ♪|Tap-tap! Five-claw ack! ♪', '击爪成功！太棒了，朋友！♪|笃笃！五爪工程确认！♪'],
+  'z:carapace': ['Carapace harmonic ping… ♪|Eridian shell chord glowing warm! ♬', '背甲共鸣中… 叮咚～♬|火山岩和弦响起，气孔微热！♪'],
+  'z:oled': ['Don’t smudge my OLED, Cooper. ({h}%) ◈|Cue light active—humor {h}%. ◈', '别戳我屏幕，会留指纹的。幽默度 {h}% ◈|OLED 遥测正常，幽默度 {h}% ◈'],
+  'z:slab': ['Outer titanium slab calibrated. ◈|Hydraulic gimbal deflection nominal. ◈', '侧翼钛板液压校准完成。◈|轻轻一推，外板偏转 4°。◈'],
+  'z:hem': ['Coat hem caught a soft breeze ✦|Quiet night air, calm rhythm ✦', '风衣下摆随风轻扬了一下 ✦|微风拂过，今晚的雨很安静 ✦'],
 };
 
 export function stageHint(character: VectorCompanionId, isZh: boolean, locale: string) {
-  const text = STAGE_HINT[character][isZh ? 1 : 0];
+  const text = MICRO_GESTURE_TEXT[`hint:${character}`]![isZh ? 1 : 0];
   return locale === 'zh-TW' ? toZhTw(text) : text;
 }
 
@@ -91,77 +136,30 @@ export function studioRubMaxNy(character: VectorCompanionId): number {
 export function pickStudioMicroZoneQuip(
   character: VectorCompanionId, zone: StudioMicroZone, isZh: boolean, locale?: string, humorPct = 75,
 ): string | null {
-  if (zone === 'paw' && character === 'joi') return pick(isZh ? ['你的手好暖。', '我在呢。'] : ['Your hand feels warm.', 'Right here.'], locale);
-  if (zone === 'paw') return pick(isZh ? ['击掌成功！再来一次 ✦', '啪！接住啦 ♥'] : ['High five! Again? ✦', 'Got it! ♥'], locale);
-  if (zone === 'noseBoop') {
-    return character === 'golden'
-      ? pick(isZh ? ['啵！戳到小金毛鼻头啦～★', '鼻尖痒痒的，再戳一下！★'] : ['Boop! Right on the golden snoot~ ★', 'Snoot tickles—boop again! ★'], locale)
-      : pick(isZh ? ['啵！戳到小白鼻尖啦～♥', '鼻头软软的，再点一下！♥'] : ['Boop! Right on the tiny nose~ ♥', 'Soft nose boop detected! ♥'], locale);
-  }
-  if (zone === 'earL' || zone === 'earR') {
-    return character === 'golden'
-      ? pick(isZh ? ['大耳朵被弹了一下～甩甩！★', '别揪垂耳啦，痒痒的～★'] : ['Floppy ear flicked~ wiggle! ★', 'Hey, those ears tickle~ ★'], locale)
-      : pick(isZh ? ['耳朵抖抖！捕捉到你啦～♥', '别弹小白耳朵，会害羞的！♥'] : ['Ear twitch! Caught you~ ♥', 'Hey, my ears are ticklish! ♥'], locale);
-  }
-  if (zone === 'tail') {
-    return character === 'whale'
-      ? pick(isZh ? ['呀！别捏鲸鱼尾巴啦～🫧', '大尾巴甩出两颗亮晶晶泡泡！🫧'] : ['Eep! Careful with the whale tail~ 🫧', 'Tail swish! Two shiny bubbles! 🫧'], locale)
-      : pick(isZh ? ['尾巴摇出残影啦！★', '哎呀别拽小尾巴～呼呼！★'] : ['Tail wagging at warp speed! ★', 'Hey—hands off the fluffy tail~ ★'], locale);
-  }
-  if (zone === 'ahoge') return pick(isZh ? ['呆毛弹弹！灵感信号满格啦！🫧', '啵嘤～别拨弄我的天线呆毛！🫧'] : ['Ahoge boing! Inspiration full bars! 🫧', 'Boing~ don’t flick my antenna! 🫧'], locale);
-  if (zone === 'plushie') return pick(isZh ? ['啾咪～小肥鱼被捏出小泡泡！🫧', '软乎乎的蓝鲸抱枕，给你捏一下～🫧'] : ['Squeak~ chubby whale plushie hug! 🫧', 'Soft plushie squeeze—bubble pop! 🫧'], locale);
-  if (zone === 'claw') return pick(isZh ? ['击爪成功！太棒了，朋友！♪', '笃笃！五爪工程确认！♪'] : ['Claw high-five! Amaze, friend! ♪', 'Tap-tap! Five-claw ack! ♪'], locale);
-  if (zone === 'carapace') return pick(isZh ? ['背甲共鸣中… 叮咚～♬', '火山岩和弦响起，气孔微热！♪'] : ['Carapace harmonic ping… ♪', 'Eridian shell chord glowing warm! ♬'], locale);
-  if (zone === 'oled') return pick(isZh ? [`别戳我屏幕，会留指纹的。幽默度 ${humorPct}% ◈`, `OLED 遥测正常，幽默度 ${humorPct}% ◈`] : [`Don’t smudge my OLED, Cooper. (${humorPct}%) ◈`, `Cue light active—humor ${humorPct}%. ◈`], locale);
-  if (zone === 'slabL' || zone === 'slabR') return pick(isZh ? ['侧翼钛板液压校准完成。◈', '轻轻一推，外板偏转 4°。◈'] : ['Outer titanium slab calibrated. ◈', 'Hydraulic gimbal deflection nominal. ◈'], locale);
-  if (zone === 'hem') return pick(isZh ? ['风衣下摆随风轻扬了一下 ✦', '微风拂过，今晚的雨很安静 ✦'] : ['Coat hem caught a soft breeze ✦', 'Quiet night air, calm rhythm ✦'], locale);
-  return null;
+  const key = zone === 'paw' ? (character === 'joi' ? 'z:paw:joi' : 'z:paw')
+    : zone === 'noseBoop' ? (character === 'golden' ? 'z:nose:golden' : 'z:nose')
+    : zone === 'earL' || zone === 'earR' ? (character === 'golden' ? 'z:ear:golden' : 'z:ear')
+    : zone === 'tail' ? (character === 'whale' ? 'z:tail:whale' : 'z:tail')
+    : zone === 'slabL' || zone === 'slabR' ? 'z:slab'
+    : `z:${zone}`;
+  const entry = MICRO_GESTURE_TEXT[key];
+  if (!entry) return null;
+  const pool = entry[isZh ? 1 : 0].replaceAll('{h}', String(humorPct)).split('|');
+  return pick(pool, locale);
 }
 
 export function pickStudioLongSqueezeQuip(character: VectorCompanionId, isZh: boolean, locale?: string): string {
-  const m: Record<VectorCompanionId, readonly [string, string]> = {
-    pup: ['Squished into a cozy marshmallow loaf~ ♥', '长按揉成糯米团子啦～呼噜呼噜 ♥'],
-    golden: ['Cozy golden cuddle—eyes happily closed~ ★', '靠在你手心里眯眼打呼噜～★'],
-    whale: ['Big cozy whale hug—happy bubbles! 🫧', '抱紧小鲸鱼蹭蹭～冒一串开心泡泡 🫧'],
-    rocky: ['Sustained harmonic hum! Pores glowing! ♬', '持续声波共鸣！暖金气孔全亮！♬'],
-    joi: ['A quiet pause together—no rush ✦', '安静靠着停一会儿，世界慢下来了 ✦'],
-    tars: ['Outer slabs braced for tactical hug. ◈', '外板收束拥抱姿态。幽默度稳定。◈'],
-  };
-  return pick([m[character][isZh ? 1 : 0]], locale);
+  return pick([MICRO_GESTURE_TEXT[`sq:${character}`]![isZh ? 1 : 0]], locale);
 }
 
 export function pickStudioDizzyQuip(character: VectorCompanionId, isZh: boolean, locale?: string): string {
-  const m: Record<VectorCompanionId, readonly [string, string]> = {
-    pup: ['So dizzy… seeing tiny stars! ♥', '好晕～小白看到三颗小星星啦…♥'],
-    golden: ['Whoa, dizzy tail spin! ★', '哎呀晃晕啦～耳朵甩成螺旋桨…★'],
-    whale: ['Whirlpool dizzy… bubbles! 🫧', '漩涡里转晕啦～吐泡泡…🫧'],
-    rocky: ['Spin! Not amaze! ♪', '旋转！一点也不绝妙！♪'],
-    joi: ['Easy—the lights are swaying… ✦', '慢一点，灯影都在晃动了… ✦'],
-    tars: ['Centrifuge overload! Slow down, Cooper. ◈', '离心机超速！角加速度超限。◈'],
-  };
-  return pick([m[character][isZh ? 1 : 0]], locale);
+  return pick([MICRO_GESTURE_TEXT[`dz:${character}`]![isZh ? 1 : 0]], locale);
 }
 
 export function pickStudioDizzyRecoverQuip(character: VectorCompanionId, isZh: boolean, locale?: string): string {
-  const m: Record<VectorCompanionId, readonly [string, string]> = {
-    pup: ['Shake-shake! Ears back online! ♥', '甩甩耳朵！小白满血复活啦！♥'],
-    golden: ['Big golden shake-off! Steady again~ ★', '甩甩毛毛！又稳稳站好啦～★'],
-    whale: ['Pop! Dizzy bubble cleared~ 🫧', '啵！晕晕泡泡破掉啦～🫧'],
-    rocky: ['Balance restored! Amaze! ♬', '陀螺仪校准完毕！绝妙！♬'],
-    joi: ['A soft blink—everything is still again ✦', '轻轻眨眼，世界又安静下来了 ✦'],
-    tars: ['Gyroscope rebooted. Attitude nominal. ◈', '陀螺仪重启完成，姿态正常。◈'],
-  };
-  return pick([m[character][isZh ? 1 : 0]], locale);
+  return pick([MICRO_GESTURE_TEXT[`dr:${character}`]![isZh ? 1 : 0]], locale);
 }
 
 export function pickStudioWheelQuip(character: VectorCompanionId, up: boolean, isZh: boolean, locale?: string): string {
-  const m: Record<VectorCompanionId, readonly [readonly [string, string], readonly [string, string]]> = {
-    pup: [['Perky little hop! Ears up~ ♥', '小白蹦跶一下！耳朵飞起～♥'], ['Cute play-bow stretch~ ♥', '伸个小懒腰，爪爪前伸～♥']],
-    golden: [['Golden perked right up! ★', '小金毛精神一振！竖耳！★'], ['Cozy play-bow stretch & wag~ ★', '伸个懒腰摇摇尾巴～★']],
-    whale: [['Buoyant float up! Twin bubbles~ 🫧', '向上浮游！吐两颗亮泡泡～🫧'], ['Playful little dive & tail flick! 🫧', '轻轻下潜甩个尾巴！🫧']],
-    rocky: [['Ascending Eridian chord! ♪', '音阶上行！叮叮咚～♪'], ['Warm bass resonance! ♬', '低音共鸣！沉稳有力～♬']],
-    joi: [['Evening breeze lifts her hair ✦', '晚风轻拂，发梢微微扬起 ✦'], ['Coat hem settles in the breeze ✦', '风衣衣摆轻轻垂落 ✦']],
-    tars: [['Telemetry sweep upward ◈', '向上扫描遥测 ◈'], ['Telemetry sweep downward ◈', '向下扫描遥测 ◈']],
-  };
-  return pick([m[character][up ? 0 : 1][isZh ? 1 : 0]], locale);
+  return pick([MICRO_GESTURE_TEXT[`${up ? 'wu' : 'wd'}:${character}`]![isZh ? 1 : 0]], locale);
 }

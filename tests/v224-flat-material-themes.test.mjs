@@ -26,8 +26,8 @@ function rgbDist(a, b) {
 
 describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
   it('registers ocean (adaptive), palenight, oceanic, and darker with exact target surfaces, WCAG contrast, piano palettes, rings, and 13 locales', () => {
-    assert.equal(protocol.THEME_PRESET_IDS.length, 39);
-    assert.equal(themeEngine.THEME_PRESETS.length, 39);
+    assert.equal(protocol.THEME_PRESET_IDS.length, 42);
+    assert.equal(themeEngine.THEME_PRESETS.length, 42);
 
     const targets = {
       oceanDark: { hex: '#0F111A', pri: '#80CBC4', maxDist: 2, minFg: 14.5, minPri: 9.5, minMut: 5.0 },
@@ -108,7 +108,7 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     assert.ok(flatCss.includes('box-shadow:inset 0 -2px 0 var(--primary)!important'), 'active tab 2px bottom accent underline');
     assert.ok(flatCss.includes('border-radius:0 6px 6px 0!important;box-shadow:inset 2px 0 0 var(--primary)!important'), 'straight 2px left sidebar accent bar');
     assert.ok(flatCss.includes('--oasis-row-bg:color-mix(in srgb,var(--primary) 10%,var(--oasis-s1))!important'), 'selected sidebar row syncs --oasis-row-bg on monolithic S1');
-    assert.ok(flatCss.includes('background-image:linear-gradient(90deg,transparent 8px,var(--primary) 8px,var(--primary) calc(100% - 8px),transparent calc(100% - 8px))!important'), 'straight inset Material composer focus underline');
+    assert.ok(flatCss.includes('background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'), 'prismatic inset composer focus underline when outer ring absent');
 
     // High-Contrast bordered override on flat preset cleanly omits THEME_FLAT_CSS
     const borderedCss = themeEngine.compileSeedToCss(palenight.seed, {

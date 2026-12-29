@@ -143,7 +143,8 @@ export function resolvePerimeterStops(
     atelier: isDark ? '#8AA4DE' : '#415B99', folio: isDark ? '#C89B6A' : '#7E531F', inkslate: isDark ? '#22D3EE' : '#0E7490',
     nocturne: isDark ? '#C29DF7' : '#663EB8', monolith: isDark ? '#B6CDE8' : '#2E3F52', kanso: isDark ? '#87B89B' : '#376A4E',
     ocean: isDark ? '#80CBC4' : '#00796B', flexoki: isDark ? '#68C3BD' : '#007270', kanagawa: isDark ? '#8BB7F2' : '#395499',
-    rams: isDark ? '#FF9371' : '#C23B11', velvet: isDark ? '#D4B49C' : '#7E4D36', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
+    rams: isDark ? '#FF9371' : '#C23B11', velvet: isDark ? '#D4B49C' : '#7E4D36', prism: isDark ? '#72C8FF' : '#0F62FE',
+    celadon: isDark ? '#86C7CE' : '#1E6B7B', aperture: isDark ? '#E04F44' : '#C8322B', onyx: '#BFA066', palenight: '#C792EA', oceanic: '#80CBC4', darker: '#80CBC4',
     moss: '#3D8B66', alabaster: '#3055A9', vesper: '#FFC799', spacewalk: '#00BAC9', cyberpunk: '#FF2A85',
   };
   const base = presets[themeSlug] ?? (isDark ? '#8AA4DE' : '#415B99');

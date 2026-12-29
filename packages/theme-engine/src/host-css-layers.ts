@@ -1,4 +1,5 @@
-import type { AmbientWash, GeneratedThemeTokens, GlassMaterial } from './types.js';
+import { THEME_SPATIAL_FLAT_CSS, THEME_SPATIAL_GLASS_CSS } from './preset-syntax.js';
+import type { AmbientWash, GeneratedThemeTokens, GlassMaterial, SurfaceStyle } from './types.js';
 
 export function resolveGlassMaterial(
   s4: string,
@@ -41,19 +42,53 @@ export function buildAmbientWashCss(
     ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
     : '';
   if (wash === 'off') return strongRule;
-  if (!isDark) {
-    if (wash === 'luminous') {
-      return `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 4.8%,transparent),transparent 72%)}`;
-    }
-    return '';
-  }
-  const pct = wash === 'luminous' ? '9.5%' : '3.8%';
-  const washRule = `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) ${pct},transparent),transparent 72%)}`;
-  return `${washRule}\n${strongRule}`;
+  const [p1, p2] = isDark
+    ? (wash === 'luminous' ? ['10%', '7.2%'] : ['4.8%', '3.6%'])
+    : (wash === 'luminous' ? ['7.6%', '5.6%'] : ['4.2%', '3.2%']);
+  const washRule = `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) ${p1},transparent),transparent 72%),radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) ${p2},transparent),transparent 74%)}`;
+  return strongRule ? `${washRule}\n${strongRule}` : washRule;
+}
+
+/**
+ * In-App Spatial Liquid Glass layer ("Borderless with Optical Depth"):
+ * frosted sticky headers with soft downward scroll feathering, floating liquid-glass
+ * composer dock with top specular refraction, and micro-glass sheen on flat cards/rows.
+ */
+export function buildSpatialGlassCss(
+  rootSel: string,
+  isDark: boolean,
+  material: GlassMaterial = 'liquid',
+  surfaceStyle: SurfaceStyle = 'layered',
+): string {
+  if (material === 'opaque') return '';
+  const isLiq = material === 'liquid';
+  const hdrBg = isLiq ? 'color-mix(in srgb,var(--oasis-s1) 74%,transparent)' : 'color-mix(in srgb,var(--oasis-s1) 86%,transparent)';
+  const hdrBlur = isLiq ? 'blur(20px) saturate(165%)' : 'blur(10px) saturate(125%)';
+  const dockBlur = isLiq ? 'blur(24px) saturate(170%)' : 'blur(12px) saturate(130%)';
+  const dockBg = isDark
+    ? (isLiq ? 'color-mix(in srgb,var(--oasis-s2) 74%,transparent)' : 'color-mix(in srgb,var(--oasis-s2) 86%,transparent)')
+    : (isLiq ? 'color-mix(in srgb,#fff 76%,color-mix(in srgb,var(--oasis-s1) 78%,transparent))' : 'color-mix(in srgb,#fff 86%,var(--oasis-s1))');
+  const topHi = isDark ? 'inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent)' : 'inset 0 1px 0 rgba(255,255,255,.92)';
+  const dockLift = isDark ? '0 10px 28px -14px rgba(0,0,0,.38)' : '0 8px 24px -14px rgba(15,23,42,.10)';
+  const base = THEME_SPATIAL_GLASS_CSS
+    .replaceAll('__R__', rootSel)
+    .replaceAll('__HDR_BG__', hdrBg)
+    .replaceAll('__HDR_BLUR__', hdrBlur)
+    .replaceAll('__DOCK_BG__', dockBg)
+    .replaceAll('__DOCK_BLUR__', dockBlur)
+    .replaceAll('__DOCK_SHADOW__', surfaceStyle === 'flat' ? `;box-shadow:${topHi},${dockLift}!important` : '');
+  if (surfaceStyle !== 'flat') return base;
+  const sheen = isDark ? 'inset 0 1px 0 color-mix(in srgb,#fff 7%,transparent)' : 'inset 0 1px 0 rgba(255,255,255,.78)';
+  const cardBg = isDark ? 'color-mix(in srgb,var(--foreground) 3.2%,var(--oasis-s1))' : 'color-mix(in srgb,#fff 64%,var(--oasis-s1))';
+  return base + THEME_SPATIAL_FLAT_CSS
+    .replaceAll('__R__', rootSel)
+    .replaceAll('__SHEEN__', sheen)
+    .replaceAll('__CARD_BG__', cardBg);
 }
 
 export function buildVscodeExtraEntries(tokens: GeneratedThemeTokens): ReadonlyArray<readonly [string, string]> {
   const a = tokens.ansi;
+  const ansiKeys = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'] as const;
   return [
     ['editor-lineHighlightBackground', 'var(--oasis-hover)'],
     ['editor-selectionBackground', a.selectionBg],
@@ -77,22 +112,8 @@ export function buildVscodeExtraEntries(tokens: GeneratedThemeTokens): ReadonlyA
     ['gitDecoration-deletedResourceForeground', 'var(--error)'],
     ['terminalCursor-foreground', a.cursor],
     ['terminal-selectionBackground', a.selectionBg],
-    ['terminal-ansiBlack', a.black],
-    ['terminal-ansiRed', a.red],
-    ['terminal-ansiGreen', a.green],
-    ['terminal-ansiYellow', a.yellow],
-    ['terminal-ansiBlue', a.blue],
-    ['terminal-ansiMagenta', a.magenta],
-    ['terminal-ansiCyan', a.cyan],
-    ['terminal-ansiWhite', a.white],
-    ['terminal-ansiBrightBlack', a.brightBlack],
-    ['terminal-ansiBrightRed', a.brightRed],
-    ['terminal-ansiBrightGreen', a.brightGreen],
-    ['terminal-ansiBrightYellow', a.brightYellow],
-    ['terminal-ansiBrightBlue', a.brightBlue],
-    ['terminal-ansiBrightMagenta', a.brightMagenta],
-    ['terminal-ansiBrightCyan', a.brightCyan],
-    ['terminal-ansiBrightWhite', a.brightWhite],
+    ...ansiKeys.map((k): readonly [string, string] => [`terminal-ansi${k}`, a[k.toLowerCase() as keyof typeof a]]),
+    ...ansiKeys.map((k): readonly [string, string] => [`terminal-ansiBright${k}`, a[`bright${k}` as keyof typeof a]]),
   ];
 }
 

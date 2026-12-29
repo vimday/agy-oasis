@@ -1,7 +1,7 @@
 import type { OklchThemeSeed, ThemePreset, ThemePresetId } from './types.js';
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = Object.freeze([
-  'atelier', 'folio', 'inkslate', 'nocturne', 'monolith', 'kanso', 'ocean', 'flexoki', 'kanagawa', 'rams', 'velvet',
+  'atelier', 'folio', 'inkslate', 'nocturne', 'monolith', 'kanso', 'ocean', 'flexoki', 'kanagawa', 'rams', 'velvet', 'prism', 'celadon', 'aperture',
   'mist', 'alabaster', 'latte', 'solarized', 'sakura', 'porcelain', 'matcha', 'washi', 'travertine',
   'onyx', 'palenight', 'oceanic', 'darker', 'moss', 'obsidian', 'vesper', 'spacewalk', 'cyberpunk',
   'dracula', 'tokyonight', 'nord', 'catppuccin', 'gruvbox', 'rosepine', 'carbon', 'verdigris', 'bordeaux', 'titanium',
@@ -118,6 +118,30 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
     'light', 'velvet-cashmere',
     { surfaceHue: 70, surfaceChroma: 0.0055, baseL: 0.974, stepDeltaL: 0.018, accentHue: 42, accentChroma: 0.088, accentL: 0.44, warmth: 0.04, contrast: 1.04, inkWarmth: 0.14 },
     { surfaceHue: 252, surfaceChroma: 0.0055, baseL: 0.184, stepDeltaL: 0.018, accentHue: 52, accentChroma: 0.058, accentL: 0.79, warmth: 0.02, contrast: 1.04, inkWarmth: 0.30 },
+    true,
+  ),
+  makePreset(
+    'prism', 'Oasis Prism', '绿洲棱镜',
+    'Signature OASIS spatial-glass flagship: optical cool-porcelain daylight (#F5F7FA) with Swiss cobalt (#0F62FE) & zero-purple deep-space velvet (#0C0F16) with star-ring ice blue (#72C8FF) and stardust gold.',
+    'light', 'prism-optical',
+    { surfaceHue: 258, surfaceChroma: 0.0045, baseL: 0.976, stepDeltaL: 0.017, accentHue: 263, accentChroma: 0.210, accentL: 0.545, warmth: -0.02, contrast: 1.04 },
+    { surfaceHue: 264, surfaceChroma: 0.0145, baseL: 0.169, stepDeltaL: 0.019, accentHue: 236, accentChroma: 0.122, accentL: 0.802, warmth: -0.02, contrast: 1.04 },
+    true,
+  ),
+  makePreset(
+    'celadon', 'Celadon', '天青汝窑',
+    'Song Dynasty Ru-ware sky-after-rain porcelain (#F0F5F5) & shadow-celadon ink glaze (#10171A) paired with agate celadon teal, ice-crackle cyan & restrained Kintsugi gold.',
+    'light', 'celadon-ruware',
+    { surfaceHue: 196, surfaceChroma: 0.0056, baseL: 0.967, stepDeltaL: 0.018, accentHue: 215, accentChroma: 0.076, accentL: 0.490, warmth: 0.0, contrast: 1.04 },
+    { surfaceHue: 218, surfaceChroma: 0.0115, baseL: 0.198, stepDeltaL: 0.019, accentHue: 204, accentChroma: 0.068, accentL: 0.790, warmth: 0.0, contrast: 1.04 },
+    true,
+  ),
+  makePreset(
+    'aperture', 'Aperture', '徕卡光圈',
+    'Leica anodized silver-magnesium (#F4F4F2) & zero-cast matte darkroom black (#111214) punctuated surgically by optical Leica crimson (#C8322B / #E04F44).',
+    'light', 'aperture-leica',
+    { surfaceHue: 106, surfaceChroma: 0.0024, baseL: 0.966, stepDeltaL: 0.018, accentHue: 26, accentChroma: 0.178, accentL: 0.520, warmth: 0.0, contrast: 1.05 },
+    { surfaceHue: 258, surfaceChroma: 0.0032, baseL: 0.181, stepDeltaL: 0.019, accentHue: 27, accentChroma: 0.185, accentL: 0.628, warmth: 0.0, contrast: 1.05 },
     true,
   ),
   makePreset('mist', 'Mist', '宣纸晨雾', 'Soft xuan-paper morning mist with quiet celadon ink accents.', 'light', 'celadon-mist',

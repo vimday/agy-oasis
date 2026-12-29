@@ -125,14 +125,14 @@ export function resolveMelodyHopPalette(isDark: boolean, accentHex?: string): Me
         core: '253,253,255', ink: '248,250,255', eye: '22,30,44', hud: hslToStr(h0 + 10, 0.34, 0.88),
       }
     : {
-        accent: hslToStr(h0, Math.min(0.82, sat * 1.06), 0.38),
-        harmony: hslToStr(h0 + 42, Math.min(0.76, sat * 0.95), 0.42),
-        warm: '204,124,26',
-        blossom: hslToStr(h0 - 40, Math.min(0.78, sat * 0.98), 0.50),
-        staff: hslToStr(h0 + 16, Math.min(0.36, sat * 0.58), 0.42),
-        hillFar: hslToStr(h0 + 26, Math.min(0.34, sat * 0.52), 0.48),
-        hillNear: hslToStr(h0 - 8, Math.min(0.38, sat * 0.58), 0.38),
-        core: '255,253,248', ink: '32,38,50', eye: '28,40,48', hud: hslToStr(h0 + 6, 0.34, 0.24),
+        accent: hslToStr(h0, Math.min(0.76, sat * 0.96), 0.30),
+        harmony: hslToStr(h0 + 42, Math.min(0.70, sat * 0.88), 0.32),
+        warm: '166,92,16',
+        blossom: hslToStr(h0 - 40, Math.min(0.68, sat * 0.88), 0.35),
+        staff: hslToStr(h0 + 16, Math.min(0.36, sat * 0.56), 0.36),
+        hillFar: hslToStr(h0 + 26, Math.min(0.32, sat * 0.50), 0.44),
+        hillNear: hslToStr(h0 - 8, Math.min(0.36, sat * 0.56), 0.34),
+        core: '255,253,248', ink: '26,33,46', eye: '24,34,46', hud: hslToStr(h0 + 6, 0.34, 0.20),
       };
 
   if (CACHE.size > 48) CACHE.clear();

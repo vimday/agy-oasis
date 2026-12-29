@@ -325,7 +325,7 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
   it('P0-2: fixes Light-theme Band & Koi contrast and parses oklch()/hsl() in resolveNativeAccentHex', () => {
     const lightPal = sensory.resolveMelodyHopPalette(false, '#2563EB');
     const darkPal = sensory.resolveMelodyHopPalette(true, '#2563EB');
-    assert.equal(lightPal.ink, '32,38,50', 'Light palette exposes dark-contrast ink');
+    assert.equal(lightPal.ink, '26,33,46', 'Light palette exposes dark-contrast ink');
     assert.notEqual(lightPal.ink, lightPal.core);
     assert.equal(darkPal.ink, '248,250,255');
 
@@ -337,7 +337,7 @@ describe('Stage & Sensory Upgrade Suite (Proposals 1-9)', () => {
     sensory.drawBandStage(recA.ctx, 480, sensory.BAND_HEIGHT, 18, band, false, '#D946EF');
     const recB = makeCanvas2dRecorder();
     sensory.drawBandStage(recB.ctx, 480, sensory.BAND_HEIGHT, 18, band, false, '#0D9488');
-    assert.ok(recA.strokes.some((s) => s.style.includes('32,38,50')), 'Band light mode draws foreground limbs/necks in dark ink');
+    assert.ok(recA.strokes.some((s) => s.style.includes('26,33,46')), 'Band light mode draws foreground limbs/necks in dark ink');
     assert.equal(recA.strokes.some((s) => s.style.includes('255,253,248')), false, 'Band light mode must not stroke invisible warm-white core');
     assert.notDeepEqual(recA.fills, recB.fills, 'Band stage colors derive from active theme accent');
 

@@ -69,7 +69,7 @@ export interface MiniOrbMount {
   attached: boolean;
 }
 
-export const LIVING_STAGE_CSS = `
+const LIVING_STAGE_BASE_CSS = `
 .oasis-ls-stage{position:relative;width:100%;height:0;overflow:visible;pointer-events:none;user-select:none}
 .oasis-ls-actors{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .oasis-ls-actor{position:absolute;top:4px;left:50%;transform:translate(-50%,-100%);width:max-content;pointer-events:auto;cursor:grab;display:flex;flex-direction:column;align-items:center;border-radius:8px;transition:left .76s cubic-bezier(.22,1,.36,1),top .48s cubic-bezier(.22,1,.36,1),opacity .18s ease}
@@ -104,7 +104,8 @@ export const LIVING_STAGE_CSS = `
 .oasis-anim-levitate{animation:oasisLevitate .66s cubic-bezier(.22,1,.36,1)}
 .oasis-anim-highfive{animation:oasisHighFive .68s cubic-bezier(.22,1,.36,1)}
 @media (prefers-reduced-motion:reduce){.oasis-ls-actor,.oasis-ls-sprite,.oasis-ls-bubble{transition:none!important}.oasis-anim-hop,.oasis-anim-shimmy,.oasis-anim-levitate,.oasis-anim-highfive{animation:none!important}}
-` + STAGE_PLAY_CSS;
+`;
+export const LIVING_STAGE_CSS = LIVING_STAGE_BASE_CSS + STAGE_PLAY_CSS;
 
 export function resolveStageSquad(s: LivingStageState): string[] {
   if (s.entityMode === 'off') return [];

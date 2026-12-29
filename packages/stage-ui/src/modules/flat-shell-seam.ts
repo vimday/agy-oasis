@@ -39,7 +39,7 @@ function hasBoxRim(cs: CSSStyleDeclaration): boolean {
 }
 
 const hasNonWashBg = (cs: CSSStyleDeclaration | null | undefined): boolean =>
-  Boolean(cs?.backgroundImage && cs.backgroundImage !== 'none' && !/^radial-gradient\((?:ellipse\s+)?75%\s+180px\s+at\s+50%\s+-40px/.test(cs.backgroundImage));
+  Boolean(cs?.backgroundImage && cs.backgroundImage !== 'none' && !/^radial-gradient\((?:ellipse\s+)?(?:75%\s+180px\s+at\s+50%\s+-40px|68%\s+220px\s+at\s+26%\s+-30px)/.test(cs.backgroundImage));
 
 function hasPseudoRim(el: Element, getCS: (e: Element, p?: string | null) => CSSStyleDeclaration): boolean {
   for (const p of ['::before', '::after']) {

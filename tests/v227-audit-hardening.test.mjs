@@ -228,7 +228,7 @@ describe('v2.27.4 Full-Stack Engineering, Aesthetic & Cross-Platform Hardening A
     const outerOpaque = mk('div', { class: 'surface-opaque' }, rect(425, 44, 1489, 1030), { borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: 'rgba(255,255,255,0.04)', borderTopLeftRadius: '10px', backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.04))' });
     const grandparent = mk('div', {}, rect(426, 45, 1487, 1028), { borderTopLeftRadius: '10px' });
     const parent = mk('div', {}, rect(426, 45, 1487, 1028), {});
-    const convView = mk('div', { 'data-testid': 'conversation-view' }, rect(426, 45, 1487, 1028), { backgroundImage: 'radial-gradient(75% 180px at 50% -40px, rgba(128,200,196,0.04), transparent 72%)' });
+    const convView = mk('div', { 'data-testid': 'conversation-view' }, rect(426, 45, 1487, 1028), { backgroundImage: 'radial-gradient(68% 220px at 26% -30px, rgba(15,98,254,0.042), transparent 72%), radial-gradient(58% 240px at 82% 96%, rgba(80,140,220,0.032), transparent 74%)' });
     const innerRimWrap = mk('div', {}, rect(426, 45, 1487, 1028), { borderLeftWidth: '1px', borderLeftStyle: 'solid', borderLeftColor: 'rgba(255,255,255,0.03)', borderTopLeftRadius: '10px' });
     const svgRimOverlay = mk('div', {}, rect(425, 44, 1489, 1030), { pointerEvents: 'none', position: 'absolute', borderTopLeftRadius: '10px', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.03)' });
     const floatingMenu = mk('div', { role: 'menu', class: 'surface-opaque' }, rect(500, 100, 260, 320), { borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: 'rgba(255,255,255,0.12)', borderTopLeftRadius: '10px' });

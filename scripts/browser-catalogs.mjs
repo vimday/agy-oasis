@@ -441,14 +441,29 @@ async function buildPackedLabelModules(locales) {
     });
     const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
     if (Array.isArray(mod.THEME_PRESETS) && mod.THEME_PRESETS.length > 0) {
-      const rawJson = JSON.stringify(mod.THEME_PRESETS);
-      const packed = packLosslessString(rawJson, { maxEntries: 380, maxLen: 30, splitSep: '' });
+      const encSeed = (s) => [s.surfaceHue, s.surfaceChroma, s.baseL, s.stepDeltaL, s.accentHue, s.accentChroma, s.warmth, s.contrast, s.accentL ?? '', s.inkWarmth ?? ''].join(',');
+      const rows = mod.THEME_PRESETS.map((p) => [
+        p.id, p.name, p.zhName, p.description, p.mode === 'dark' ? '1' : '0', p.school, p.beamPaletteId,
+        p.flat ? '1' : '', encSeed(p.seed), p.seeds?.dark ? encSeed(p.seeds.dark) : '',
+      ].join('\x1e'));
+      const rawRows = rows.join(SEP);
+      const packed = packLosslessString(rawRows, { maxEntries: 380, maxLen: 30 });
       const expr = packed.dict
-        ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`
-        : JSON.stringify(rawJson);
+        ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f')`
+        : `${JSON.stringify(rawRows)}.split('\\x1f')`;
       out.set(metaPath, [
         "import { __u } from 'oasis:unpack';",
-        `export const THEME_PRESETS = /* @__PURE__ */ Object.freeze(JSON.parse(${expr}));`,
+        'export const THEME_PRESETS = /* @__PURE__ */ Object.freeze((() => {',
+        "  const ds = (r, mode) => { const v = r.split(','), o = { mode, surfaceHue: +v[0], surfaceChroma: +v[1], baseL: +v[2], stepDeltaL: +v[3], accentHue: +v[4], accentChroma: +v[5], warmth: +v[6], contrast: +v[7], radiusScale: 1, fontWeightScale: 1 }; if (v[8]) o.accentL = +v[8]; if (v[9]) o.inkWarmth = +v[9]; return Object.freeze(o); };",
+        `  return (${expr}).map((row) => {`,
+        "    const [id, name, zhName, description, m, school, beamPaletteId, fl, s0, sd] = row.split('\\x1e');",
+        "    const mode = m === '1' ? 'dark' : 'light'; const seed = ds(s0, mode);",
+        '    const p = { id, name, zhName, description, mode, school, beamPaletteId, seed };',
+        "    if (sd) { p.adaptive = true; p.seeds = Object.freeze({ light: seed, dark: ds(sd, 'dark') }); }",
+        "    if (fl) p.flat = true;",
+        '    return Object.freeze(p);',
+        '  });',
+        '})());',
         'export const THEME_PRESET_IDS = /* @__PURE__ */ Object.freeze(THEME_PRESETS.map((p) => p.id));',
         'export const THEME_PRESET_MAP = /* @__PURE__ */ Object.freeze(Object.fromEntries(THEME_PRESETS.map((p) => [p.id, p])));',
         'export const PRESET_SEEDS = /* @__PURE__ */ Object.freeze(Object.fromEntries(THEME_PRESETS.map((p) => [p.id, p.seed])));',
@@ -537,12 +552,59 @@ async function buildPackedLabelModules(locales) {
     }
     if (changed) out.set(abs, usedUnpack ? `import { __u } from 'oasis:unpack';\n${src}` : src);
   };
-  await packTsStaticTemplates('packages/stage-ui/src/shadow-theme.ts', ['SHADOW_POLARITY_CSS'], true);
-  await packTsStaticTemplates('packages/stage-ui/src/modules/scene-popover-styles.ts', ['POPOVER_CSS'], true);
-  await packTsStaticTemplates('packages/stage-ui/src/modules/footer-hud-styles.ts', ['HUD_CSS', 'CTX_POP_CSS'], true);
-  await packTsStaticTemplates('packages/stage-ui/src/modules/command-palette-view.tsx', ['COMMAND_PALETTE_CSS'], true);
-  await packTsStaticTemplates('packages/stage-ui/src/modules/overview-panel-views.tsx', ['OVERVIEW_CSS', 'PIN_BTN_CSS'], true);
+  await packTsStaticTemplates('packages/studio-ui/src/styles-scenes.ts', ['SCENE_PICKER_STYLES'], true);
+  // Share one cross-module LZ77 dictionary across all stage-ui-only CSS templates.
+  const stageCssSpecs = [
+    ['packages/stage-ui/src/shadow-theme.ts', ['SHADOW_POLARITY_CSS']],
+    ['packages/stage-ui/src/modules/scene-popover-styles.ts', ['POPOVER_CSS']],
+    ['packages/stage-ui/src/modules/footer-hud-styles.ts', ['HUD_CSS', 'CTX_POP_CSS']],
+    ['packages/stage-ui/src/modules/command-palette-view.tsx', ['COMMAND_PALETTE_CSS']],
+    ['packages/stage-ui/src/modules/overview-panel-views.tsx', ['OVERVIEW_CSS', 'PIN_BTN_CSS']],
+  ];
+  const stageChunks = [];
+  const stageEdits = [];
+  for (const [rel, names] of stageCssSpecs) {
+    const abs = path.join(ROOT_DIR, rel);
+    if (!fs.existsSync(abs)) continue;
+    let src = fs.readFileSync(abs, 'utf8');
+    let used = false;
+    for (const name of names) {
+      const re = new RegExp(`((?:export\\s+)?const\\s+${name}\\s*=\\s*)\`([\\s\\S]*?)\`;`);
+      const m = re.exec(src);
+      if (!m) continue;
+      const parts = m[2].split(/(\$\{[^}]+\})/g);
+      const exprs = [];
+      for (const rawPart of parts) {
+        if (!rawPart) continue;
+        if (rawPart.startsWith('${') && rawPart.endsWith('}')) { exprs.push(`(${rawPart.slice(2, -1)})`); continue; }
+        let part = rawPart;
+        const opens = (part.match(/\{/g) || []).length, closes = (part.match(/\}/g) || []).length;
+        if (opens === closes && opens > 0) {
+          try { const min = (await transform(part, { loader: 'css', minify: true, target: ['chrome126'] })).code.trim(); if (min.length < part.length) part = min; } catch {}
+        }
+        if (part.length >= 160 && !part.includes(SEP)) {
+          const idx = stageChunks.length;
+          stageChunks.push(part);
+          exprs.push(`__SC[${idx}]!`);
+          used = true;
+        } else {
+          exprs.push(JSON.stringify(part));
+        }
+      }
+      if (used) src = src.slice(0, m.index) + `${m[1]}/* @__PURE__ */ (${exprs.join(' + ')});` + src.slice(m.index + m[0].length);
+    }
+    if (used) stageEdits.push([abs, `import { __SC } from 'oasis:stage-css';\n${src}`]);
+  }
+  if (stageChunks.length > 0) {
+    const sp = packLosslessString(stageChunks.join(SEP), { maxEntries: 420, maxLen: 30 });
+    if (sp.dict) {
+      out.set('oasis:stage-css', `import { __u } from 'oasis:unpack';\nexport const __SC = /* @__PURE__ */ __u(${JSON.stringify(sp.data)},${JSON.stringify(sp.dict)}).split('\\x1f');`);
+      for (const [abs, code] of stageEdits) out.set(abs, code);
+    }
+  }
   await packTsStaticTemplates('packages/sensory-engine/src/perimeter-ring.ts', ['PERIMETER_RING_CSS'], true);
+  await packTsStaticTemplates('packages/sensory-engine/src/living-stage-dom.ts', ['LIVING_STAGE_BASE_CSS'], true);
+  await packTsStaticTemplates('packages/sensory-engine/src/living-stage-play.ts', ['STAGE_PLAY_CSS'], true);
   await packTsStaticTemplates('packages/sensory-engine/src/sidebar-beam.ts', ['SIDEBAR_BEAM_STATIC_CSS'], true);
   await packTsStaticTemplates('packages/sensory-engine/src/webgl-border-beam-shaders.ts', ['BEAM_FRAG_SRC'], false);
   await packTsStaticTemplates('packages/theme-engine/src/host-css-layers.ts', ['THEME_DIFF_AND_DIALOG_CSS'], false);
@@ -597,28 +659,127 @@ async function buildPackedLabelModules(locales) {
   }
   const presetSynPath = path.join(ROOT_DIR, 'packages/theme-engine/src/preset-syntax.ts');
   if (fs.existsSync(presetSynPath)) {
-    const src = fs.readFileSync(presetSynPath, 'utf8');
+    let src = fs.readFileSync(presetSynPath, 'utf8');
     const res = await build({
       entryPoints: [presetSynPath], bundle: true, write: false,
       format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
     });
     const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
-    const cssKeys = ['THEME_EDITORIAL_CSS', 'THEME_FLAT_CSS', 'THEME_HAIRLINE_CSS', 'THEME_FRAMED_CSS'];
+    const cssKeys = ['THEME_EDITORIAL_CSS', 'THEME_FLAT_CSS', 'THEME_HAIRLINE_CSS', 'THEME_FRAMED_CSS', 'THEME_SPATIAL_GLASS_CSS', 'THEME_SPATIAL_FLAT_CSS'];
     if (cssKeys.every((k) => typeof mod[k] === 'string')) {
-      const joined = cssKeys.map((k) => mod[k]).join(SEP);
-      const packed = packLosslessString(joined, { maxEntries: 360, maxLen: 30 });
-      if (packed.dict) {
-        const idx = src.indexOf('/**\n * Editorial Markdown');
-        if (idx > 0) {
-          out.set(presetSynPath, [
-            "import { __u } from 'oasis:unpack';",
-            src.slice(0, idx),
-            `const __CSS = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
-            'export const THEME_EDITORIAL_CSS = __CSS[0];',
-            'export const THEME_FLAT_CSS = __CSS[1];',
-            'export const THEME_HAIRLINE_CSS = __CSS[2];',
-            'export const THEME_FRAMED_CSS = __CSS[3];',
-          ].join('\n'));
+      const idx = src.indexOf('/**\n * Editorial Markdown');
+      const dStart = src.indexOf('const CURATED_DARK:');
+      const dEnd = src.indexOf('\nconst MATERIAL_SYN_IDS');
+      let prefix = idx > 0 ? src.slice(0, idx) : src;
+      const blobs = cssKeys.map((k) => mod[k]);
+      let curatedPatch = false;
+      if (dStart > 0 && dEnd > dStart && dEnd < idx) {
+        const synFn = "const syn=(s)=>{const p=s.split(',');return p.join(',');};";
+        const rawBlock = src.slice(dStart, dEnd).replace(/:\s*Readonly<Record<string,\s*SyntaxTokens>>/g, '');
+        const cMod = await import('data:text/javascript;base64,' + Buffer.from(`${synFn}\n${rawBlock}\nexport { CURATED_DARK, CURATED_LIGHT };`).toString('base64'));
+        const encodeMap = (m) => Object.entries(m).map(([k, v]) => `${k}:${v}`).join(';');
+        blobs.push(encodeMap(cMod.CURATED_DARK), encodeMap(cMod.CURATED_LIGHT));
+        curatedPatch = true;
+      }
+      const joined = blobs.join(SEP);
+      const packed = packLosslessString(joined, { maxEntries: 380, maxLen: 30 });
+      if (packed.dict && idx > 0) {
+        if (curatedPatch) {
+          const unpackCurated = [
+            "const __synMap = (raw: string): Readonly<Record<string, SyntaxTokens>> => Object.fromEntries(raw.split(';').map((e) => { const i = e.indexOf(':'); return [e.slice(0, i), syn(e.slice(i + 1))]; }));",
+            'const CURATED_DARK: Readonly<Record<string, SyntaxTokens>> = /* @__PURE__ */ __synMap(__CSS[6]!);',
+            'const CURATED_LIGHT: Readonly<Record<string, SyntaxTokens>> = /* @__PURE__ */ __synMap(__CSS[7]!);',
+          ].join('\n');
+          prefix = prefix.slice(0, dStart) + unpackCurated + prefix.slice(dEnd);
+        }
+        out.set(presetSynPath, [
+          "import { __u } from 'oasis:unpack';",
+          `const __CSS = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
+          prefix,
+          'export const THEME_EDITORIAL_CSS = __CSS[0]!;',
+          'export const THEME_FLAT_CSS = __CSS[1]!;',
+          'export const THEME_HAIRLINE_CSS = __CSS[2]!;',
+          'export const THEME_FRAMED_CSS = __CSS[3]!;',
+          'export const THEME_SPATIAL_GLASS_CSS = __CSS[4]!;',
+          'export const THEME_SPATIAL_FLAT_CSS = __CSS[5]!;',
+        ].join('\n'));
+      }
+    }
+  }
+  const typoPath = path.join(ROOT_DIR, 'packages/theme-engine/src/typography.ts');
+  if (fs.existsSync(typoPath)) {
+    let src = fs.readFileSync(typoPath, 'utf8');
+    const sIdx = src.indexOf("const NO_ICO = '");
+    const eIdx = src.indexOf('\nexport function compileTypographyRules(');
+    if (sIdx > 0 && eIdx > sIdx) {
+      const res = await build({
+        entryPoints: [typoPath], bundle: true, write: false,
+        format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
+      });
+      const block = src.slice(sIdx, eIdx);
+      const names = ['CODE_SURFACES', 'CODE_DESCENDANTS', 'UI_LIGATURE_SURFACES', 'COMMENT_ITALIC_SEL', 'KEYWORD_ITALIC_SEL', 'THOUGHT_CURSIVE_SEL'];
+      const evalCode = `${block}\nexport { ${names.join(', ')} };`;
+      const mod = await import('data:text/javascript;base64,' + Buffer.from(evalCode).toString('base64'));
+      const vals = names.map((n) => mod[n]);
+      if (vals.every((v) => typeof v === 'string' && !v.includes(SEP))) {
+        const packed = packLosslessString(vals.join(SEP), { maxEntries: 160, maxLen: 26 });
+        if (packed.dict) {
+          const decls = [
+            `const __TY = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
+            ...names.map((n, i) => `const ${n} = __TY[${i}]!;`),
+          ].join('\n');
+          out.set(typoPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${decls}${src.slice(eIdx)}`);
+        }
+      }
+    }
+  }
+  const bandQuipsPath = path.join(ROOT_DIR, 'packages/sensory-engine/src/band-quips.ts');
+  if (fs.existsSync(bandQuipsPath)) {
+    const src = fs.readFileSync(bandQuipsPath, 'utf8');
+    const sIdx = src.indexOf('const BANTER_EN = (');
+    const eIdx = src.indexOf('\nexport const isBandZhLocale');
+    if (sIdx > 0 && eIdx > sIdx) {
+      const names = ['BANTER_EN', 'BANTER_ZH', 'BANTER_ZH_TW', 'QUIPS_EN', 'QUIPS_ZH', 'QUIPS_ZH_TW'];
+      const evalCode = `${src.slice(sIdx, eIdx)}\nexport { ${names.join(', ')} };`;
+      const mod = await import('data:text/javascript;base64,' + Buffer.from(evalCode).toString('base64'));
+      const vals = names.map((n) => (Array.isArray(mod[n]) ? mod[n].join(';') : null));
+      if (vals.every((v) => typeof v === 'string' && !v.includes(SEP))) {
+        const packed = packLosslessString(vals.join(SEP), { maxEntries: 180, maxLen: 26 });
+        if (packed.dict) {
+          const decls = [
+            `const __BQ = /* @__PURE__ */ __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f');`,
+            ...names.map((n, i) => `const ${n} = __BQ[${i}]!.split(';');`),
+          ].join('\n');
+          out.set(bandQuipsPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${decls}${src.slice(eIdx)}`);
+        }
+      }
+    }
+  }
+  const microPath = path.join(ROOT_DIR, 'packages/studio-ui/src/components/pet-quips-micro-studio.ts');
+  if (fs.existsSync(microPath)) {
+    const src = fs.readFileSync(microPath, 'utf8');
+    const sIdx = src.indexOf('const MICRO_GESTURE_TEXT:');
+    const eIdx = src.indexOf('\nexport function stageHint(');
+    if (sIdx > 0 && eIdx > sIdx) {
+      const rawBlock = src.slice(sIdx, eIdx).replace(/:\s*Readonly<Record<string,\s*readonly\s*\[string,\s*string\]>>/, '');
+      const mod = await import('data:text/javascript;base64,' + Buffer.from(`${rawBlock}\nexport { MICRO_GESTURE_TEXT };`).toString('base64'));
+      const rec = mod.MICRO_GESTURE_TEXT;
+      if (rec && typeof rec === 'object') {
+        const ks = Object.keys(rec);
+        const vals = [];
+        for (const k of ks) vals.push(k, rec[k][0], rec[k][1]);
+        if (!vals.some((v) => v.includes(SEP))) {
+          const packed = packLosslessString(vals.join(SEP), { maxEntries: 180, maxLen: 26 });
+          if (packed.dict) {
+            const repl = [
+              'const MICRO_GESTURE_TEXT: Readonly<Record<string, readonly [string, string]>> = /* @__PURE__ */ (() => {',
+              `  const V = __u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)}).split('\\x1f'), o: Record<string, readonly [string, string]> = {};`,
+              '  for (let i = 0; i < V.length; i += 3) o[V[i]!] = [V[i + 1]!, V[i + 2]!];',
+              '  return o;',
+              '})();',
+            ].join('\n');
+            out.set(microPath, `import { __u } from 'oasis:unpack';\n${src.slice(0, sIdx)}${repl}${src.slice(eIdx)}`);
+          }
         }
       }
     }
@@ -756,7 +917,11 @@ export async function browserCatalogs() {
   return {
     name: 'oasis-browser-catalogs',
     setup(builder) {
-      builder.onResolve({ filter: /^oasis:(?:(?:host-)?messages|unpack)$/ }, ({ path: p }) => ({ path: p, namespace: 'oasis' }));
+      builder.onResolve({ filter: /^oasis:(?:(?:host-)?messages|unpack|stage-css)$/ }, ({ path: p }) => ({ path: p, namespace: 'oasis' }));
+      builder.onLoad({ filter: /^oasis:stage-css$/, namespace: 'oasis' }, () => ({
+        resolveDir: dir,
+        contents: extraModules.get('oasis:stage-css') || 'export const __SC = [];',
+      }));
       builder.onLoad({ filter: /^oasis:unpack$/, namespace: 'oasis' }, () => ({
         resolveDir: dir,
         contents: `
@@ -829,11 +994,11 @@ export async function browserCatalogs() {
       builder.onLoad({ filter: /[\\/]catalogs[\\/](?:host[\\/])?[^\\/]+\.ts$/ }, ({ path: file }) => {
         if (modules.has(file)) return { contents: modules.get(file), resolveDir: dir };
       });
-      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[abc]|pet-quips-data|presets-meta|preset-syntax|css-compiler|host-css-layers|sidebar-beam|perimeter-ring|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|command-palette-view|overview-panel-views|styles)\.tsx?$/ }, ({ path: file }) => {
+      builder.onLoad({ filter: /[\\/](?:power-labels|general-labels|update-labels|piano-palettes-(?:dark|light)|piano-repertoire-[abc]|pet-quips-data|pet-quips-micro-studio|presets-meta|preset-syntax|css-compiler|host-css-layers|typography|sidebar-beam|perimeter-ring|living-stage-dom|living-stage-play|band-quips|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|command-palette-view|overview-panel-views|styles-scenes|styles)\.tsx?$/ }, ({ path: file }) => {
         if (extraModules.has(file)) {
           const loader = file.endsWith('.tsx')
             ? 'tsx'
-            : /(?:preset-syntax|css-compiler|host-css-layers|sidebar-beam|perimeter-ring|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles)\.ts$/.test(file)
+            : /(?:pet-quips-micro-studio|preset-syntax|css-compiler|host-css-layers|typography|sidebar-beam|perimeter-ring|living-stage-dom|living-stage-play|band-quips|webgl-border-beam-shaders|vector-companions|shadow-theme|scene-popover-styles|footer-hud-styles|styles-scenes)\.ts$/.test(file)
               ? 'ts' : 'js';
           return { contents: extraModules.get(file), resolveDir: path.dirname(file), loader };
         }

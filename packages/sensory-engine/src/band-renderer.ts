@@ -65,7 +65,8 @@ function drawMusician(
   const hf = m.pose === 'highfive', toss = m.pose === 'toss', caught = m.pose === 'catch', swapping = m.pose === 'swap', dir = m.facing;
 
   const ln = (x0: number, y0: number, x1: number, y1: number) => { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); };
-  const st = (col: string, lw: number, fn: () => void) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); fn(); ctx.stroke(); };
+  const lwBoost = isDark ? 0 : 0.14;
+  const st = (col: string, lw: number, fn: () => void) => { ctx.strokeStyle = col; ctx.lineWidth = lw + lwBoost; ctx.beginPath(); fn(); ctx.stroke(); };
 
   ctx.save();
   if (m.enter < 0.99) ctx.globalAlpha = m.enter;

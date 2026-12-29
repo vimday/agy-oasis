@@ -211,16 +211,18 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
     : (isDark ? 0.76 : 0.48);
   const primary = solveContrastOklch(s1, { l: primaryL, c: accentC, h: accentH }, aaTarget, inkPref);
   const primaryOklch = hexToOklch(primary);
-  const solveOnFill = (fillHex: string, h: number): string => {
+  const solveOnFill = (fillHex: string, h: number, allowApcaLight = false): string => {
     const wWhite = contrastRatio('#FFFFFF', fillHex);
     const wBlack = contrastRatio('#000000', fillHex);
+    const aWhite = Math.abs(apcaContrast('#FFFFFF', fillHex));
+    const aBlack = Math.abs(apcaContrast('#111111', fillHex));
     const pref: 'lighter' | 'darker' =
-      wWhite >= 4.6 && wBlack >= 4.6
-        ? (Math.abs(apcaContrast('#FFFFFF', fillHex)) >= Math.abs(apcaContrast('#111111', fillHex)) ? 'lighter' : 'darker')
+      (wWhite >= 4.6 && wBlack >= 4.6) || (allowApcaLight && aBlack < 52 && aWhite >= 62 && wWhite >= 3.5)
+        ? (aWhite >= aBlack ? 'lighter' : 'darker')
         : (wWhite >= wBlack ? 'lighter' : 'darker');
-    return solveDualContrastOklch(fillHex, { l: pref === 'lighter' ? 0.985 : 0.13, c: 0.005, h }, 4.6, 60, pref);
+    return solveDualContrastOklch(fillHex, { l: pref === 'lighter' ? 0.985 : 0.13, c: 0.005, h }, pref === 'lighter' && wWhite < 4.6 ? 3.5 : 4.6, 60, pref);
   };
-  const primaryForeground = solveOnFill(primary, accentH);
+  const primaryForeground = solveOnFill(primary, accentH, true);
   const link = solveContrastOklch(s1, { l: isDark ? 0.79 : 0.43, c: accentC * 1.05, h: accentH }, aaTarget, inkPref);
 
   const accent = oklchToHex({ l: isDark ? lS3 + 0.035 : lS0 - 0.015, c: surfC * 1.15, h: surfH });

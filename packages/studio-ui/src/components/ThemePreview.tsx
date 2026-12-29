@@ -75,22 +75,26 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   userBubbleTint?: boolean; italicComments?: boolean; perimeterRing?: boolean;
   controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
-  const { surfaces: s, inks, accent, borders, status, contrastReport } = tokens;
+  const { surfaces: s, inks, accent, borders, status, contrastReport, beamOrb } = tokens;
   const syn = syntax ?? tokens.syntax;
   const ratio = contrastReport.foregroundOnS1;
   const lc = Math.round(Math.abs(contrastReport.foregroundOnS1Lc ?? 90));
   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
   const effSurface: SurfaceStyle = surfaceStyle ?? (flat ? 'flat' : 'layered');
   const isFlat = effSurface === 'flat', isHairline = effSurface === 'hairline', isFramed = effSurface === 'framed';
-  const glassOp = glassMaterial === 'opaque' ? 100 : glassMaterial === 'subtle' ? 92 : 84;
-  const glassBlur = glassMaterial === 'opaque' ? 'none' : glassMaterial === 'subtle' ? 'blur(8px) saturate(120%)' : 'blur(14px) saturate(145%)';
-  const washPct = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? 10 : 4.5;
+  const glassOp = glassMaterial === 'opaque' ? 100 : glassMaterial === 'subtle' ? 88 : 74;
+  const glassBlur = glassMaterial === 'opaque' ? 'none' : glassMaterial === 'subtle' ? 'blur(10px) saturate(125%)' : 'blur(18px) saturate(165%)';
+  const isDarkMode = tokens.mode === 'dark';
+  const washPct = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 10 : 7.6) : (isDarkMode ? 4.8 : 4.2);
+  const washPct2 = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? (isDarkMode ? 7.2 : 5.6) : (isDarkMode ? 3.6 : 3.2);
   const focusMode: ComposerFocusStyle = composerFocusStyle ?? 'auto';
   const showRing = focusMode === 'ring' || (focusMode === 'auto' && perimeterRing !== false);
-  const showLine = focusMode === 'line' || (focusMode === 'auto' && !showRing && isFlat);
+  const showLine = focusMode === 'line' || (focusMode === 'auto' && !showRing);
+  const dockSheen = glassOp < 100 ? (isDarkMode ? 'inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px -8px rgba(0,0,0,.35)' : 'inset 0 1px 0 rgba(255,255,255,.92), 0 6px 16px -8px rgba(15,23,42,.10)') : '';
+  const prismLineBg = showLine ? `linear-gradient(90deg, transparent 6px, ${beamOrb.stops[0]} 12%, ${beamOrb.stops[1]} 38%, ${beamOrb.stops[2]} 66%, ${beamOrb.stops[3]} 88%, transparent calc(100% - 6px))` : undefined;
   const composerShadow = showRing
-    ? `0 0 0 1.25px color-mix(in srgb, ${accent.primary} 72%, transparent), 0 0 10px -2px color-mix(in srgb, ${accent.primary} 38%, transparent)`
-    : showLine ? `inset 0 -2px 0 ${accent.primary}` : undefined;
+    ? `0 0 0 1.25px color-mix(in srgb, ${accent.primary} 72%, transparent), 0 0 10px -2px color-mix(in srgb, ${accent.primary} 38%, transparent)${dockSheen ? `, ${dockSheen}` : ''}`
+    : (dockSheen || undefined);
   const elevations = (
     <span class="oasis-elevations" style={{ borderColor: isFlat ? 'transparent' : borders.b2 }}>
       {[s.s0, s.s1, s.s2, s.s3, s.s4].map((color, i) => (
@@ -121,7 +125,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
     <figure class="oasis-workbench" aria-label={title + ' · ' + name} style={{
       '--oasis-accent': accent.primary, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
       backgroundColor: s.s1,
-      backgroundImage: washPct > 0 ? `radial-gradient(ellipse 80% 70px at 50% 0%, color-mix(in srgb, ${accent.primary} ${washPct}%, transparent), transparent 72%)` : undefined,
+      backgroundImage: washPct > 0 ? `radial-gradient(ellipse 68% 82px at 26% 0%, color-mix(in srgb, ${accent.primary} ${washPct}%, transparent), transparent 72%), radial-gradient(ellipse 58% 86px at 82% 100%, color-mix(in srgb, ${syn.fn} ${washPct2}%, transparent), transparent 74%)` : undefined,
       color: inks.foreground, borderColor: isFlat ? 'transparent' : isHairline ? borders.b1 : borders.b2,
     }}>
       <div class="oasis-preview-rail" style={{ background: isFlat ? s.s1 : s.s0, color: inks.sidebarForeground, borderRightColor: isFlat ? 'transparent' : isFramed ? borders.b2 : undefined }}>
@@ -145,7 +149,11 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
         </div>
       </div>
       <figcaption>
-        <div class="oasis-preview-head" style={isFlat ? { borderBottomColor: 'transparent' } : undefined}>
+        <div class="oasis-preview-head" style={{
+          borderBottomColor: isFlat ? 'transparent' : undefined,
+          background: glassOp < 100 ? `color-mix(in srgb, ${s.s1} ${glassOp}%, transparent)` : undefined,
+          backdropFilter: glassBlur, WebkitBackdropFilter: glassBlur,
+        }}>
           {controls ?? <span>{title}</span>}
           <span class="oasis-preview-badge" style={{ background: isFlat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2 }}
             title={`WCAG ${ratio.toFixed(1)}:1 · APCA Lc ${lc}`}>
@@ -182,9 +190,16 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
               </div>
             </code>
           </div>
-          {description && <p class="oasis-preview-desc oasis-truncate" title={description}>{description}</p>}
+          {description && <p class="oasis-preview-desc" title={description}>{description}</p>}
         </div>
-        <div class="oasis-preview-composer" style={{ background: isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: isFlat || showRing ? 'transparent' : isHairline ? borders.b1 : borders.b2, borderRadius: isFlat ? '8px' : undefined, boxShadow: composerShadow }}>
+        <div class="oasis-preview-composer" style={{
+          backgroundColor: glassOp < 100
+            ? (isDarkMode ? `color-mix(in srgb, ${s.s2} ${glassOp}%, transparent)` : `color-mix(in srgb, #fff 78%, color-mix(in srgb, ${s.s1} ${glassOp}%, transparent))`)
+            : (isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0),
+          ...(prismLineBg ? { backgroundImage: prismLineBg, backgroundSize: '100% 2px', backgroundPosition: 'bottom center', backgroundRepeat: 'no-repeat' } : {}),
+          backdropFilter: glassBlur, WebkitBackdropFilter: glassBlur,
+          borderColor: isFlat || showRing ? 'transparent' : isHairline ? borders.b1 : borders.b2, borderRadius: isFlat ? '8px' : undefined, boxShadow: composerShadow,
+        }}>
           {elevations}
           <span class="oasis-mono" style={{ color: inks.secondaryForeground }}>{accent.primary}</span>
           <span style={{ background: accent.primary, color: accent.primaryForeground }} aria-hidden="true">↑</span>

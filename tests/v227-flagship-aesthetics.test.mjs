@@ -14,10 +14,10 @@ const [protocol, themeEngine, i18n, sensory, pianoDark, pianoLight, shikiMod, da
   loadWorkspaceModule('daemon', 'desktop-pet-helpers'),
 ]);
 
-describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), Seamless Monolithic Flat & Studio Workshop 2.0', () => {
-  it('Phase A: enforces APCA-W3 perceptual contrast, bidirectional light elevation, geodesic hue drift, inkWarmth & status separation across all 50 variants', () => {
-    assert.equal(protocol.THEME_PRESET_IDS.length, 39);
-    assert.equal(themeEngine.THEME_PRESETS.length, 39);
+describe('v2.27.x-v2.28.0 APCA v2 Perceptual Engine, 42 Curated Themes (incl. Oasis Prism, Celadon & Aperture), Spatial Liquid Glass & Studio Workshop 2.0', () => {
+  it('Phase A: enforces APCA-W3 perceptual contrast, bidirectional light elevation, geodesic hue drift, inkWarmth & status separation across all 56 variants', () => {
+    assert.equal(protocol.THEME_PRESET_IDS.length, 42);
+    assert.equal(themeEngine.THEME_PRESETS.length, 42);
 
     // APCA-W3 polarity sign & perceptual asymmetry
     const lightOnDark = themeEngine.apcaContrast('#f0f0f0', '#101216');
@@ -25,7 +25,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     assert.ok(lightOnDark < -85, `expected negative Lc on dark bg, got ${lightOnDark}`);
     assert.ok(darkOnLight > 90, `expected positive Lc on light bg, got ${darkOnLight}`);
 
-    // All 50 variants (39 presets + 11 adaptive dark counterparts)
+    // All 56 variants (42 presets + 14 adaptive dark counterparts)
     for (const preset of themeEngine.THEME_PRESETS) {
       const modes = preset.adaptive ? ['light', 'dark'] : [preset.mode];
       for (const mode of modes) {
@@ -48,7 +48,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
         for (const k of ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan']) {
           assert.ok(themeEngine.contrastRatio(tokens.ansi[k], s0) >= 3.2, `${preset.id}:${mode} ansi.${k} readable on s0`);
         }
-        // 39/39 curated syntax palettes readable on s1
+        // 42/42 curated syntax palettes readable on s1
         const syn = themeEngine.resolvePresetSyntax(preset.id, mode === 'dark', tokens.syntax);
         for (const [k, hex] of Object.entries(syn)) {
           const minR = k === 'comment' ? 3.5 : 4.2;
@@ -76,7 +76,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     }
 
     // Flexoki, Kanagawa, Rams, Velvet dual-polarity seamless flat flagships + piano palettes + 13 locales
-    for (const id of ['flexoki', 'kanagawa', 'rams', 'velvet']) {
+    for (const id of ['flexoki', 'kanagawa', 'rams', 'velvet', 'prism', 'celadon', 'aperture']) {
       const p = themeEngine.getThemePreset(id);
       assert.equal(p.adaptive, true);
       assert.equal(p.flat, true, `${id} defaults to seamless flat monolithic`);
@@ -86,6 +86,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     }
     const newKeys = [
       'oasis.theme.flexoki', 'oasis.theme.kanagawa', 'oasis.theme.rams', 'oasis.theme.velvet',
+      'oasis.theme.prism', 'oasis.theme.celadon', 'oasis.theme.aperture',
       'oasis.theme.surfaceStyle', 'oasis.theme.surfaceLayered', 'oasis.theme.surfaceHairline',
       'oasis.theme.surfaceFramed', 'oasis.theme.surfaceFlat',
       'oasis.theme.glassMaterial', 'oasis.theme.glassOpaque', 'oasis.theme.glassSubtle', 'oasis.theme.glassLiquid',
@@ -119,7 +120,8 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
       '--vscode-gitDecoration-modifiedResourceForeground:', '--shiki-token-keyword:', '--destructive-foreground:',
       '[data-oasis-syn="keyword"]', '.tok-comment', '[role="dialog"]', 'accent-color:var(--primary)',
       'font-synthesis-weight:none', 'text-wrap:balance', 'text-autospace:normal',
-      'backdrop-filter:blur(10px) saturate(120%)!important', '9.5%',
+      'backdrop-filter:blur(10px) saturate(120%)!important', '10%', '7.2%',
+      'backdrop-filter:blur(10px) saturate(125%)!important', 'backdrop-filter:blur(12px) saturate(130%)!important',
     ]) {
       assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
     }
@@ -135,7 +137,12 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     assert.ok(cssVelvetFlat.includes(')::before,') && cssVelvetFlat.includes(')::after{'), 'valid separate ::before and ::after pane rim dissolution');
     assert.ok(cssVelvetFlat.includes('[data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}'), 'suppresses bottom bar when iridescent perimeter ring or none mode is active');
     assert.ok(cssVelvetFlat.includes(':not([data-selected="true"]):not([aria-selected="true"]):not([data-testid="user-message-bubble"])'));
+    assert.ok(cssVelvetFlat.includes('backdrop-filter:blur(20px) saturate(165%)!important'), 'spatial frosted sticky header in liquid glass');
+    assert.ok(cssVelvetFlat.includes('backdrop-filter:blur(24px) saturate(170%)!important'), 'spatial floating liquid-glass composer dock');
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
+    // Default auto mode enables multicolored prismatic bottom line whenever outer ring is absent (both flat & layered)
+    assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'flat auto enables whisper multicolored bottom bar when outer ring absent');
+    assert.ok(cssVelvetFlat.includes(':not([data-oasis-ring]) .surface-composer-card:focus-within{border-color:transparent!important;background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'), 'flat auto enables full prismatic bottom bar on focus when outer ring absent');
     assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"])'));
     assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog'));
 
@@ -153,19 +160,40 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
       themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'none',
     }).css;
     assert.ok(cssLayeredNone.includes('.surface-composer-card:focus-within{background-image:none!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}'));
+    const cssLayeredAuto = themeEngine.compileSeedToCss(baseSeed, {
+      themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'auto',
+    }).css;
+    assert.ok(cssLayeredAuto.includes(':not([data-oasis-ring]) .surface-composer-card{background-image:linear-gradient(90deg,transparent 8px,color-mix(in srgb,var(--oasis-beam-0) 48%,transparent)'), 'layered auto also enables multicolored bottom bar when outer ring absent');
+    assert.ok(cssLayeredAuto.includes('[data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}'), 'strict mutual exclusion when outer ring active');
     const cssLayeredLine = themeEngine.compileSeedToCss(baseSeed, {
       themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'line',
     }).css;
-    assert.ok(cssLayeredLine.includes('background-image:linear-gradient(90deg,transparent 8px,var(--primary) 8px,var(--primary) calc(100% - 8px),transparent calc(100% - 8px))!important'));
+    assert.ok(cssLayeredLine.includes('background-image:linear-gradient(90deg,transparent 6px,var(--oasis-beam-0) 12%,var(--oasis-beam-1) 38%,var(--oasis-beam-2) 66%,var(--oasis-beam-3) 88%,transparent calc(100% - 6px))!important'));
     assert.ok(cssLayeredLine.includes('[data-oasis-ring="1"] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}'));
 
     // Hairline surface rules applied
     assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');
 
-    // Opaque glass disables backdrop-filter blur
+    // Opaque glass disables backdrop-filter blur & Spatial Liquid Glass rules
     const cssOpaque = themeEngine.compileSeedToCss(baseSeed, { themeId: 'flexoki', glassMaterial: 'opaque', ambientWash: 'off' }).css;
     assert.ok(cssOpaque.includes('backdrop-filter:none!important'));
-    assert.ok(!cssOpaque.includes('radial-gradient(ellipse 75% 180px'));
+    assert.ok(!cssOpaque.includes('radial-gradient('));
+    assert.ok(!cssOpaque.includes('blur(20px) saturate(165%)'));
+
+    // v2.28.0 Spatial Liquid Glass + Dual-Focal Atmospheric Mesh (Light & Dark) + Porcelain Light Inline Code Chips + Light Vibe Band Ink Calibration
+    const cssPrismLight = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'light'), {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, glassMaterial: 'liquid', ambientWash: 'subtle',
+    }).css;
+    assert.ok(cssPrismLight.includes('radial-gradient(ellipse 68% 220px at 26% -30px'), 'Light mode subtle emits dual-focal atmospheric mesh');
+    assert.ok(cssPrismLight.includes('radial-gradient(ellipse 58% 240px at 82% 96%'), 'Dual-focal lower-right counter-glow emitted');
+    assert.ok(cssPrismLight.includes('backdrop-filter:blur(20px) saturate(165%)!important'), 'Frosted sticky header glass');
+    assert.ok(cssPrismLight.includes('backdrop-filter:blur(24px) saturate(170%)!important'), 'Floating liquid-glass composer dock');
+    assert.ok(cssPrismLight.includes('0 12px 22px -10px color-mix(in srgb,var(--oasis-s1) 88%,transparent)!important'), 'Progressive top scroll feathering');
+    assert.ok(cssPrismLight.includes('[data-oasis-scheme="light"]'), 'Light porcelain inline code chip styling emitted');
+    const lightBandPal = sensory.resolveMelodyHopPalette(false, '#0F62FE');
+    const [lr, lg, lb] = lightBandPal.accent.split(',').map(Number);
+    const maxCh = Math.max(lr, lg, lb);
+    assert.ok(maxCh < 175, `Light-mode Vibe Band accent must be deep fountain-pen ink, got rgb(${lightBandPal.accent})`);
 
     // applySyntaxStyle calm & mono
     const baseTokens = themeEngine.generateThemeTokens(baseSeed);
@@ -263,7 +291,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     assert.equal(filteredCards[0].getAttribute('data-preset'), 'kanagawa');
     presetSearch.value = '';
     await presetSearch.fire('input');
-    assert.equal(root.all((el) => el.getAttribute('data-preset')).length, 39);
+    assert.equal(root.all((el) => el.getAttribute('data-preset')).length, 42);
 
     // Craft Drawer toggles open, switches surfaceStyle -> hairline & glassMaterial -> subtle
     const craftToggle = root.by('class', 'oasis-craft-toggle');

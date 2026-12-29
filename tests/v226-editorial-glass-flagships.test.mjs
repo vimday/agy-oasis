@@ -13,7 +13,7 @@ const appearanceStyles = await loadWorkspaceModule('studio-ui', 'styles-appearan
 
 describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown & Selective Tahoe Liquid Glass', () => {
   it('registers Monolith & Kanso dual-polarity flat flagships with AAA contrast, optical hue shift, soft semantics, pianos, rings, and 13 locales', () => {
-    assert.equal(protocol.THEME_PRESET_IDS.length, 39);
+    assert.equal(protocol.THEME_PRESET_IDS.length, 42);
     for (const id of ['monolith', 'kanso']) {
       const p = themeEngine.getThemePreset(id);
       assert.equal(p.adaptive, true, `${id} adaptive`);
@@ -75,18 +75,25 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
     assert.ok(monoDark.includes('background-color:var(--oasis-glass-bg)!important;backdrop-filter:blur(20px) saturate(145%)!important'), 'Tahoe Liquid Glass overlays');
     assert.ok(monoDark.includes('backdrop-filter:none!important;-webkit-backdrop-filter:none!important'), 'browser-hole clears backdrop-filter');
     assert.ok(monoDark.includes(':not(.agy-sheet *)):not([data-has-browser-hole="true"])'), 'non-stacked Dark Ambient Top Wash');
-    assert.ok(monoDark.includes('radial-gradient(ellipse 75% 180px at 50% -40px,color-mix(in srgb,var(--primary) 3.8%,transparent)'), 'Dark ambient top wash');
+    assert.ok(monoDark.includes('radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) 4.8%,transparent)'), 'Dark dual-focal atmospheric mesh');
+    assert.ok(monoDark.includes('radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) 3.6%,transparent)'), 'Dark secondary atmospheric glow');
     assert.ok(!monoDark.includes(':is(th,thead){background-color:'), 'no double-composited thead+th tint');
     assert.ok(monoDark.includes('tbody tr:last-child td{border-bottom:0!important}'), 'no double bottom table border');
     assert.ok(monoDark.includes(':is(pre,.shiki,.hljs,[data-language]) code{background:transparent!important'), 'fenced code blocks never receive inline code pill borders');
 
-    // Light mode uses brighter frosted glass opacity (88%) and omits dark ambient top wash
+    // Light mode uses brighter frosted glass opacity (88%) + gentle dual-focal atmospheric mesh (suppressible via ambientWash: 'off')
     const kansoLight = themeEngine.compileSeedToCss(themeEngine.getThemePreset('kanso').seeds.light, {
       themeId: 'kanso',
       flatBorderless: true,
     }).css;
-    assert.ok(!kansoLight.includes('radial-gradient(ellipse 75% 180px'), 'light mode keeps pure matte without dark top wash');
+    assert.ok(kansoLight.includes('radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) 4.2%,transparent)'), 'light mode emits gentle dual-focal atmospheric mesh for spatial glass depth');
     assert.ok(kansoLight.includes('88%, transparent);'), 'light glass opacity tuned to 88%');
+    const kansoLightOff = themeEngine.compileSeedToCss(themeEngine.getThemePreset('kanso').seeds.light, {
+      themeId: 'kanso',
+      flatBorderless: true,
+      ambientWash: 'off',
+    }).css;
+    assert.ok(!kansoLightOff.includes('radial-gradient(ellipse 68% 220px'), 'ambientWash=off keeps pure matte without atmospheric mesh');
 
     // Curated low-fatigue syntax across flagship + classic themes
     for (const [id, isDark, expectedKw] of [
@@ -139,7 +146,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
 
     const dividers = root.all((el) => el.getAttribute('class') === 'oasis-preset-group-label');
     assert.equal(dividers.length, 4);
-    assert.match(dividers[0].textContent, /Dual-Polarity Flagships · 11/);
+    assert.match(dividers[0].textContent, /Dual-Polarity Flagships · 14/);
     assert.match(dividers[1].textContent, /Light Editorial · 9/);
     assert.match(dividers[2].textContent, /Flat & Luxury Dark · 4/);
     assert.match(dividers[3].textContent, /Classic Dark · 15/);
