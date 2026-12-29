@@ -77,13 +77,8 @@ export function buildMissionLanes(snapshot: StudioSnapshot): MissionLanesData {
     }
   }
 
-  const shouldShow = attention.length > 0 || running.length > 0 || (snapshot.externalWorkers?.length ?? 0) > 0;
-  return {
-    attention: attention.slice(0, 6),
-    running: running.slice(0, 6),
-    recentDone: recentDone.slice(0, 4),
-    shouldShow,
-  };
+  const shouldShow = attention.length + running.length + recentDone.length > 0;
+  return { attention, running, recentDone, shouldShow };
 }
 
 export function MissionLanesCard({ snapshot, onSelectSession }: {
@@ -94,17 +89,17 @@ export function MissionLanesCard({ snapshot, onSelectSession }: {
   if (!lanes.shouldShow) return null;
   const v24 = getV24Copy(snapshot.language, snapshot.hostAppearance?.lang);
   const cols = [
-    { id: 'attention', title: v24.laneAttention, items: lanes.attention, tone: 'warn' },
-    { id: 'running', title: v24.laneRunning, items: lanes.running, tone: 'accent' },
-    { id: 'done', title: v24.laneRecent, items: lanes.recentDone, tone: 'ok' },
+    { id: 'attention', title: v24.laneAttention, items: lanes.attention, limit: 6, tone: 'warn' },
+    { id: 'running', title: v24.laneRunning, items: lanes.running, limit: 6, tone: 'accent' },
+    { id: 'done', title: v24.laneRecent, items: lanes.recentDone, limit: 4, tone: 'ok' },
   ] as const;
 
   return (
     <section class="oasis-card oasis-mission-lanes" aria-label={v24.lanesTitle}>
       <div class="oasis-card-head">
         <h3>{v24.lanesTitle}</h3>
-        <span class="oasis-muted oasis-mono">
-          {lanes.attention.length + lanes.running.length} {v24.tx('并行活跃', 'active')}
+        <span class="oasis-muted">
+          {lanes.attention.length + lanes.running.length} {v24.tx('个活跃代理', 'active')}
         </span>
       </div>
       <div class="oasis-lanes-grid">
@@ -113,19 +108,19 @@ export function MissionLanesCard({ snapshot, onSelectSession }: {
             <div class="oasis-lane-head">
               <span class="oasis-lane-dot" aria-hidden="true" />
               <span>{col.title}</span>
-              <strong class="oasis-mono">{col.items.length}</strong>
+              <strong class="oasis-mono">{col.items.length > col.limit ? `${col.limit}/${col.items.length}` : col.items.length}</strong>
             </div>
             {col.items.length === 0
               ? <div class="oasis-lane-empty">{v24.laneEmpty}</div>
               : <div class="oasis-lane-items">
-                  {col.items.map((item) => (
+                  {col.items.slice(0, col.limit).map((item) => (
                     item.conversationId
-                      ? <button key={item.id} type="button" class="oasis-lane-item"
+                      ? <button key={item.id} type="button" class="oasis-lane-item" title={item.label}
                           onClick={() => onSelectSession(item.conversationId!)}>
                           <span class="oasis-pill">{item.badge}</span>
                           <span class="oasis-truncate">{item.label}</span>
                         </button>
-                      : <div key={item.id} class="oasis-lane-item" data-static="true">
+                      : <div key={item.id} class="oasis-lane-item" title={item.label} data-static="true">
                           <span class="oasis-pill">{item.badge}</span>
                           <span class="oasis-truncate">{item.label}</span>
                         </div>

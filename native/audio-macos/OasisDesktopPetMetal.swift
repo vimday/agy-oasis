@@ -91,6 +91,7 @@ struct PetMetalDrawParams {
     let oledCuePulse: Float
     let shadowScale: Float
     let shadowAlpha: Float
+    var shadowRGB: SIMD3<Float> = SIMD3<Float>(0.02, 0.03, 0.06)
     let showShadow: Bool
     let isDark: Bool
     let atlasRect: SIMD4<Float>
@@ -859,7 +860,7 @@ final class PetMetalRenderer {
             let ryFrac: Float = params.character == "joi" ? 0.032 : 0.045
             let rx = (Float(spriteRect.width) * rxFrac * params.shadowScale * cameraScale) / w * 2.0
             let ry = (Float(spriteRect.height) * ryFrac * params.shadowScale) / h * 2.0
-            let shadowRGB: SIMD3<Float> = params.isDark ? SIMD3<Float>(0.02, 0.03, 0.06) : SIMD3<Float>(0.08, 0.10, 0.16)
+            let shadowRGB = params.shadowRGB
             var su = PetMetalShadowUniforms(
                 centerNDC: SIMD4<Float>(cx, baseY, rx, ry),
                 colorAlpha: SIMD4<Float>(shadowRGB.x, shadowRGB.y, shadowRGB.z, params.shadowAlpha)

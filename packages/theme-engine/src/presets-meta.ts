@@ -38,10 +38,10 @@ function makePreset(
 export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
   makePreset(
     'atelier', 'Atelier', '静域青石',
-    'Adaptive gallery alabaster & architectural obsidian graphite with tailored Savile indigo & Nordic periwinkle accents.',
+    'Default flagship: architectural matte graphite (#111318) & Swiss ceramic plaster (#F6F6F4) with Nordic periwinkle focus and Ghostty-calibrated syntax.',
     'light', 'atelier-fjord',
-    { surfaceHue: 80, surfaceChroma: 0.0045, baseL: 0.964, stepDeltaL: 0.022, accentHue: 266, accentChroma: 0.105, warmth: 0.03, contrast: 1.03 },
-    { surfaceHue: 264, surfaceChroma: 0.0065, baseL: 0.180, stepDeltaL: 0.022, accentHue: 266, accentChroma: 0.082, warmth: -0.01, contrast: 1.03 },
+    { surfaceHue: 96, surfaceChroma: 0.0032, baseL: 0.972, stepDeltaL: 0.020, accentHue: 266, accentChroma: 0.118, accentL: 0.47, warmth: 0.02, contrast: 1.04 },
+    { surfaceHue: 266, surfaceChroma: 0.0102, baseL: 0.186, stepDeltaL: 0.022, accentHue: 268, accentChroma: 0.106, accentL: 0.725, warmth: -0.01, contrast: 1.04 },
   ),
   makePreset(
     'folio', 'Folio', '墨笺书房',
@@ -59,10 +59,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
   ),
   makePreset(
     'nocturne', 'Nocturne', '星夜琉璃',
-    'Adaptive Ghostty & Neovim midnight-indigo obsidian glass with wisteria-orchid, coral-rose & frost-cyan syntax harmony, paired with porcelain-lavender daylight.',
+    'Midnight blue-violet obsidian glass with ice-cyan, coral-rose & wisteria syntax harmony, paired with porcelain-twilight daylight.',
     'light', 'nocturne-orchid',
-    { surfaceHue: 278, surfaceChroma: 0.0105, baseL: 0.967, stepDeltaL: 0.021, accentHue: 294, accentChroma: 0.132, warmth: -0.02, contrast: 1.04 },
-    { surfaceHue: 274, surfaceChroma: 0.0145, baseL: 0.172, stepDeltaL: 0.021, accentHue: 296, accentChroma: 0.104, warmth: -0.04, contrast: 1.04 },
+    { surfaceHue: 276, surfaceChroma: 0.0085, baseL: 0.970, stepDeltaL: 0.020, accentHue: 290, accentChroma: 0.132, accentL: 0.48, warmth: -0.02, contrast: 1.04 },
+    { surfaceHue: 276, surfaceChroma: 0.0160, baseL: 0.186, stepDeltaL: 0.020, accentHue: 288, accentChroma: 0.112, accentL: 0.745, warmth: -0.04, contrast: 1.04, inkWarmth: 0.08 },
   ),
   makePreset(
     'monolith', 'Monolith', '极简冷岩',
@@ -90,10 +90,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
   ),
   makePreset(
     'flexoki', 'Flexoki', '墨纸柔光',
-    'Adaptive seamless archival paper (#FFFCF0) & deep warm lampblack (#100F0E) calibrated to mineral pigments for 8-hour reading endurance.',
+    'Archival cotton paper (#FCF9F0) & warm sumi-espresso (#131210) calibrated to mineral pigments for 8-hour reading, research & deep coding.',
     'light', 'flexoki-cyan',
-    { surfaceHue: 96, surfaceChroma: 0.014, baseL: 0.982, stepDeltaL: 0.020, accentHue: 192, accentChroma: 0.095, accentL: 0.50, warmth: 0.12, contrast: 1.04 },
-    { surfaceHue: 70, surfaceChroma: 0.0038, baseL: 0.166, stepDeltaL: 0.020, accentHue: 186, accentChroma: 0.076, accentL: 0.75, warmth: 0.06, contrast: 1.04 },
+    { surfaceHue: 96, surfaceChroma: 0.014, baseL: 0.984, stepDeltaL: 0.019, accentHue: 192, accentChroma: 0.095, accentL: 0.48, warmth: 0.12, contrast: 1.04, inkWarmth: 0.16 },
+    { surfaceHue: 80, surfaceChroma: 0.0046, baseL: 0.180, stepDeltaL: 0.020, accentHue: 186, accentChroma: 0.082, accentL: 0.75, warmth: 0.08, contrast: 1.04, inkWarmth: 0.28 },
     true,
   ),
   makePreset(

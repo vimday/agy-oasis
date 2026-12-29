@@ -27,6 +27,7 @@ function hostScene(
     sensory: {
       ...base, nativeAudioAvailable: base?.nativeAudioAvailable ?? false,
       volume: sensory.volume, scale: sensory.harmonicScale, pianoMode: sensory.pianoMode,
+      ambientSoundscape: sensory.ambientSoundscape, ambientVolume: sensory.ambientVolume,
       pianoTypingMode: sensory.pianoTypingMode, pianoMelodyLoop: sensory.pianoMelodyLoop,
       pianoMelodyTrack: sensory.pianoMelodyTrack, entityMode: sensory.entityMode,
       instrumentArchetype: sensory.instrumentArchetype, origamiForm: sensory.origamiForm,
@@ -161,7 +162,8 @@ export function resolveNativeSnapshot(
     hudShowCache, hudShowExportMd, hudShowCompactButton,
     marketTickerEnabled, hudShowMarketTicker, marketTickerSymbols: [...marketTickerSymbols], market,
     ...(!telemetryEnabled && blank && {
-      sessions: [], requests: [], quota: blank.quota, todayUsage: undefined, activeOrbState: blank.activeOrbState,
+      sessions: [], requests: [], externalWorkers: [], quota: blank.quota, activeOrbState: blank.activeOrbState,
+      todayUsage: undefined, usageWindows: undefined,
     }),
     ...(blank && { chronometer: blank.chronometer, heatmap: [] }),
     ...live,

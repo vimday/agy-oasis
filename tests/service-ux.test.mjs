@@ -386,7 +386,10 @@ test('an open sidecar picks up sessions that the CLI indexed first without repar
     const stamp = telemetry.fileStamp(dbPath) + '|';
     const summary = { conversationId, source: 'app', title, context: {}, dbPath };
     cli.db.setScanWatermark({ sourceKey, stamp, lastScannedAtMs: Date.now(), extra: { summary } });
-    assert.equal(index.scanIncremental().databasesReparsed, 0);
+    const scan = index.scanIncremental();
+    assert.equal(scan.databasesReparsed, 0);
+    assert.equal(scan.summariesChanged, true);
+    assert.equal(index.scanIncremental().summariesChanged, false);
     assert.equal(index.listConversations()[0]?.title, title);
   }
 });

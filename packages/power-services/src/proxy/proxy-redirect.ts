@@ -1,4 +1,5 @@
 import type http from 'node:http';
+import net from 'node:net';
 import { createCodedError, createScopedSignal } from '../shared/security.js';
 import { DEFAULT_PROXY_BYPASS, normalizeProxyBypass, normalizeProxyUrl, shouldBypassProxy } from './proxy-url.js';
 
@@ -55,6 +56,35 @@ export function readLocationHeader(headers: http.IncomingHttpHeaders | Headers):
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
+function isPrivateIpv4Host(ip: string): boolean {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts as [number, number, number, number];
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127)
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+}
+
+export function isLocalOrPrivateHost(rawHost: string): boolean {
+  const host = rawHost.trim().replace(/^\[|\]$/g, '').split('%')[0]!.toLowerCase();
+  if (!host) return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true;
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  const fam = net.isIP(host);
+  if (fam === 4) return isPrivateIpv4Host(host);
+  if (fam === 6) {
+    if (host === '::' || host === '::1') return true;
+    const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host);
+    if (v4) return isPrivateIpv4Host(v4[1]!);
+    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+    if (hex) {
+      const hi = Number.parseInt(hex[1]!, 16), lo = Number.parseInt(hex[2]!, 16);
+      return isPrivateIpv4Host(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
+    }
+    return /^(?:fc|fd|fe[89ab]|ff)/i.test(host);
+  }
+  return false;
+}
+
 export function prepareRedirectRequest(params: {
   status: number; location: string; currentUrl: URL; method: string;
   headers: Record<string, string>; body?: string | Uint8Array | null;
@@ -65,6 +95,12 @@ export function prepareRedirectRequest(params: {
   }
   if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
     throw createCodedError('PROXY_REDIRECT_PROTOCOL', `Unsupported redirect protocol: ${nextUrl.protocol}`);
+  }
+  if (params.currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
+    throw createCodedError('PROXY_REDIRECT_DOWNGRADE', `Blocked HTTPS-to-HTTP redirect to ${nextUrl.origin}`);
+  }
+  if (!isLocalOrPrivateHost(params.currentUrl.hostname) && isLocalOrPrivateHost(nextUrl.hostname)) {
+    throw createCodedError('PROXY_REDIRECT_PRIVATE_TARGET', `Blocked redirect to local/private host: ${nextUrl.hostname}`);
   }
   const crossOrigin = nextUrl.origin !== params.currentUrl.origin;
   const upperMethod = params.method.toUpperCase();

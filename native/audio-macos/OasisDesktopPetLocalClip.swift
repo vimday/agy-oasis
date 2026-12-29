@@ -156,6 +156,7 @@ final class PetLocalClip {
     private var window: NSPanel?
     private weak var canvas: PetCanvasView?
     private var player: AVPlayer?
+    private var appliedClipVolume: Float?
     private var projection: AVPlayerLayer?
     private var ready: NSKeyValueObservation?
     private var status: NSKeyValueObservation?
@@ -261,6 +262,7 @@ final class PetLocalClip {
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
+        appliedClipVolume = nil
         if let layer = projection {
             canvas?.setProjection(layer, visible: false, animated: false)
             layer.player = nil
@@ -371,8 +373,7 @@ final class PetLocalClip {
         panel.setFrameOrigin(CGPoint(x: min(space.maxX - panel.frame.width, max(space.minX, x)),
                                      y: min(space.maxY - panel.frame.height, max(space.minY, pet.frame.minY))))
         let player = makePlayer(asset, owner: owner)
-        updateVolume(owner.state)
-        if muted { player.isMuted = true }
+        updateVolume(owner.state, muted: muted)
         let view = AVPlayerView(frame: frame)
         view.controlsStyle = .inline
         view.showsSharingServiceButton = false
@@ -431,17 +432,20 @@ final class PetLocalClip {
         CATransaction.commit()
     }
 
-    private func updateVolume(_ state: DesktopPetState) {
+    private func updateVolume(_ state: DesktopPetState, muted: Bool = false) {
         guard let player else { return }
-        let volume = Float(state.zenMode || state.mirrored ? 0 : state.clipVolume)
-        if player.volume != volume { player.volume = volume }
+        let volume = Float(muted || state.zenMode || state.mirrored ? 0 : state.clipVolume)
+        // Keep explicit silence enforced. Leave the player's own controls alone
+        // during normal playback until the companion volume actually changes.
+        guard volume == 0 || appliedClipVolume != volume else { return }
+        appliedClipVolume = volume
         if player.isMuted != (volume == 0) { player.isMuted = volume == 0 }
+        if player.volume != volume { player.volume = volume }
     }
 
     func sync(_ snap: PetRenderSnapshot, on canvas: PetCanvasView, rect: CGRect) {
         if case .window(let explicitMuted) = request {
-            updateVolume(snap.state)
-            if explicitMuted { player?.isMuted = true }
+            updateVolume(snap.state, muted: explicitMuted)
         }
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard snap.effectiveMood != "sleep" else {
@@ -513,6 +517,7 @@ final class PetLocalClip {
         let item = AVPlayerItem(asset: asset)
         let player = AVPlayer(playerItem: item)
         self.player = player
+        appliedClipVolume = nil
         player.allowsExternalPlayback = false
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) {

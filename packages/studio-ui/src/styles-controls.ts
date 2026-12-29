@@ -11,7 +11,7 @@ export const STUDIO_CONTROL_STYLES = `
   font: 500 12px/1.3 var(--oasis-font); min-height: 32px;
   text-decoration: none; box-shadow: var(--oasis-hi-edge);
   white-space: nowrap; overflow-wrap: normal;
-  transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), transform 90ms var(--oasis-ease);
+  transition: background-color var(--oasis-dur-press) var(--oasis-ease), color var(--oasis-dur-press) var(--oasis-ease), border-color var(--oasis-dur-press) var(--oasis-ease), box-shadow var(--oasis-dur-press) var(--oasis-ease), transform 95ms var(--oasis-ease);
 }
 .oasis-btn:hover:not(:disabled) { background: var(--oasis-s4); color: var(--oasis-fg); border-color: var(--oasis-b2); }
 .oasis-btn:active:not(:disabled) { transform: scale(0.98); }
@@ -52,7 +52,7 @@ export const STUDIO_CONTROL_STYLES = `
   padding: 4px 11px; border-radius: var(--oasis-r-sm); cursor: pointer;
   font: 500 12px/1.2 var(--oasis-font); min-height: 26px;
   white-space: nowrap; overflow-wrap: normal;
-  transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), transform 90ms var(--oasis-ease);
+  transition: background-color var(--oasis-dur-press) var(--oasis-ease), color var(--oasis-dur-press) var(--oasis-ease), border-color var(--oasis-dur-press) var(--oasis-ease), box-shadow var(--oasis-dur-press) var(--oasis-ease), transform 95ms var(--oasis-ease);
 }
 .oasis-seg button:hover:not(:disabled) { color: var(--oasis-fg); }
 .oasis-seg button:active:not(:disabled) { transform: scale(0.98); }
@@ -82,7 +82,7 @@ export const STUDIO_CONTROL_STYLES = `
   background-color: color-mix(in srgb, var(--oasis-fg) 3%, var(--oasis-s0)); color: var(--oasis-fg);
   border: 1px solid var(--oasis-b1); border-radius: var(--oasis-r-sm);
   padding: 5px 10px; font: 400 12px/1.4 var(--oasis-font); outline: none; min-width: 0;
-  transition: border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
+  transition: border-color var(--oasis-dur-press) var(--oasis-ease), box-shadow var(--oasis-dur-press) var(--oasis-ease), background-color var(--oasis-dur-press) var(--oasis-ease);
 }
 .oasis-select {
   -webkit-appearance: none !important; -moz-appearance: none !important; appearance: none !important;

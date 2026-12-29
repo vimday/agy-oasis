@@ -183,8 +183,8 @@ describe('Aesthetic & Engineering Gap Audit Hardening', () => {
     assert.match(bootHtml, /class="oasis-boot-brand"/);
 
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin/plugin.json'), 'utf8'));
-    assert.match(manifest.description, /24 themes/);
+    assert.match(manifest.description, /42 OKLCH themes/);
     const pluginReadme = fs.readFileSync(path.join(ROOT, 'plugin/README.md'), 'utf8');
-    assert.match(pluginReadme, /24 palettes/);
+    assert.match(pluginReadme, /42 OKLCH palettes/);
   });
 });

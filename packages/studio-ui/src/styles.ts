@@ -74,6 +74,9 @@ const STUDIO_BASE_STYLES = `
 /* Shared structural tokens: also apply inside Shadow DOM dark shells (where :root never matches). */
 :root, :host, .oasis-shell {
   --oasis-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --oasis-dur-press: 120ms;
+  --oasis-dur-panel: 210ms;
+  --oasis-dur-theme: 360ms;
   --oasis-r-sm: var(--oasis-theme-r-sm, 7px);
   --oasis-r-md: var(--oasis-theme-r-md, 9px);
   --oasis-r-lg: var(--oasis-theme-r-lg, 12px);
@@ -107,7 +110,7 @@ html, body {
   padding: 15px 16px;
   box-shadow: var(--oasis-card-shadow);
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
-  transition: border-color 160ms var(--oasis-ease), box-shadow 160ms var(--oasis-ease);
+  transition: border-color var(--oasis-dur-panel) var(--oasis-ease), box-shadow var(--oasis-dur-panel) var(--oasis-ease);
 }
 .oasis-card.elevated { background: var(--oasis-s3); }
 .oasis-card-head {
@@ -182,14 +185,14 @@ html, body {
 .oasis-item.interactive:hover { background: var(--oasis-s2); border-color: var(--oasis-b1); }
 
 .oasis-bar { height: 4px; width: 100%; border-radius: 999px; background: var(--oasis-b1); overflow: hidden; }
-.oasis-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--oasis-accent); transition: width 220ms var(--oasis-ease); }
+.oasis-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--oasis-accent); transition: width var(--oasis-dur-panel) var(--oasis-ease); }
 
 .oasis-preset-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 .oasis-preset-card {
   display: flex; flex-direction: column; gap: 5px; padding: 7px; text-align: left;
   border-radius: var(--oasis-r-md); border: 1px solid var(--oasis-b1);
   background: var(--oasis-s0); color: var(--oasis-fg); cursor: pointer;
-  transition: transform 140ms var(--oasis-ease), border-color 140ms var(--oasis-ease), box-shadow 140ms var(--oasis-ease), background-color 140ms var(--oasis-ease);
+  transition: transform var(--oasis-dur-press) var(--oasis-ease), border-color var(--oasis-dur-press) var(--oasis-ease), box-shadow var(--oasis-dur-press) var(--oasis-ease), background-color var(--oasis-dur-press) var(--oasis-ease);
 }
 .oasis-preset-card:hover { transform: translateY(-1px); border-color: var(--oasis-b2); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08); }
 .oasis-preset-card[data-active="true"] {

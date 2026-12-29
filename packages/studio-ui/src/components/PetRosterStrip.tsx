@@ -64,6 +64,7 @@ export function PetRosterStrip({
           rows: entry.rows,
           row: entry.states.idle?.row ?? 0,
           startCol: entry.states.idle?.startCol ?? 0,
+          flipX: entry.states.idle?.flipX,
           frames: 1,
           fps: 1,
           frameWidth: entry.frameWidth,

@@ -18,6 +18,7 @@ interface Props {
 }
 
 interface SearchProps extends Props {
+  compact?: boolean;
   sessions: StudioSessionItem[];
   input: RefObject<HTMLInputElement>;
   jump: (feature: SearchFeature) => void;
@@ -28,7 +29,7 @@ interface SearchProps extends Props {
   reveal: (id: string) => void;
 }
 
-export function PageSearch({ t, navigate, jump, paused, isDark, hasCalendar, sessions, reveal, input, revealPreset }: SearchProps) {
+export function PageSearch({ compact, t, navigate, jump, paused, isDark, hasCalendar, sessions, reveal, input, revealPreset }: SearchProps) {
   const studioApi = useStudioApi();
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<string | null>(null);
@@ -98,7 +99,7 @@ export function PageSearch({ t, navigate, jump, paused, isDark, hasCalendar, ses
         <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
       </svg>
       <input ref={input} class="oasis-input" role="combobox" aria-keyshortcuts="/" aria-autocomplete="list" autoComplete="off"
-        aria-label={t('oasis.studio.searchAll')} placeholder={t('oasis.studio.searchAll')} value={query}
+        aria-label={t('oasis.studio.searchAll')} placeholder={t(compact ? 'oasis.studio.search' : 'oasis.studio.searchAll')} value={query}
         aria-controls={open ? listId : undefined} aria-expanded={open}
         aria-activedescendant={current ? `${listId}-${current.id}` : undefined}
         onInput={(e) => { setQuery(e.currentTarget.value); setSelection(null); }}

@@ -60,11 +60,13 @@ export class OasisAudioEngine {
   constructor(initial?: Partial<OasisAudioConfig>) { if (initial) this.updateConfig(initial); }
 
   updateConfig(patch: Partial<OasisAudioConfig>): void {
+    const previousVolume = this.config.volume;
     this.config = { ...this.config, ...patch };
-    if (this.masterGain && this.audioCtx) {
+    if (this.masterGain && this.audioCtx && previousVolume !== this.config.volume) {
       this.masterGain.gain.setTargetAtTime(clampAudioVolume(this.config.volume) * 0.88, this.audioCtx.currentTime, 0.015);
     }
-    if (this.config.muted || this.config.timbre === 'off') this.sleepImmediate(false);
+    const native = this.config.nativeRelay && (this.config.timbre === 'native-grand' || this.config.timbre === 'grand');
+    if (this.pendingSuspendTimer === null && (this.config.muted || this.config.timbre === 'off' || native)) this.sleepImmediate(false);
     const ambMode = this.config.ambientMode ?? 'off';
     const ambMuted = this.config.ambientMuted ?? this.config.muted;
     if (ambMode !== 'off' || this.ambient) {
@@ -167,6 +169,7 @@ export class OasisAudioEngine {
   }
 
   sleepImmediate(closePermanently = false): void {
+    if (closePermanently) { this.ambient?.dispose(); this.ambient = null; }
     this.playGen++;
     if (this.idleSuspendTimer !== null) { clearTimeout(this.idleSuspendTimer); this.idleSuspendTimer = null; }
     if (this.pendingSuspendTimer !== null) { clearTimeout(this.pendingSuspendTimer); this.pendingSuspendTimer = null; }
@@ -175,7 +178,6 @@ export class OasisAudioEngine {
     const nowSec = ac.currentTime || 0;
     while (this.activeVoices.length > 0) this.activeVoices.shift()?.stop(nowSec);
     if (closePermanently) {
-      this.ambient?.dispose(); this.ambient = null;
       this.sympBus?.dispose(); this.sympBus = null;
       try { void ac.close?.().catch(() => {}); } catch {}
       this.audioCtx = null; this.masterGain = null; this.noiseBuffer = null;
@@ -266,6 +268,7 @@ export class OasisAudioEngine {
         this.masterGain.connect(this.audioCtx.destination);
         this.sympBus = createSympatheticBus(this.audioCtx, this.masterGain);
       } catch {
+        try { void this.audioCtx?.close?.().catch(() => {}); } catch {}
         this.audioCtx = null; this.masterGain = null;
         return null;
       }

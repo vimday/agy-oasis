@@ -315,6 +315,11 @@ export function registerAccountsProxySyncRpcs(registry: RpcRegistry, deps: Daemo
     const dir = source || deps.settings.getConfig().sync.usageSyncTarget;
     if (!dir) return { ok: false };
     const { peers, records } = runUsageFolderSync(deps, { source: dir, importOnly: true });
+    const { telemetry } = deps.settings.getConfig();
+    if (records && telemetry.enabled) {
+      if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
+      deps.onBroadcastStage();
+    }
     deps.onStateChanged();
     return { ok: true, peers, records };
   });

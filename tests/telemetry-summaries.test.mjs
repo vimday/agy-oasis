@@ -367,6 +367,8 @@ describe('V5.0 conversation_summaries.db, SYSTEM_SDK Filtering & Authoritative S
 
       const scan2 = agg.scanIncremental();
       assert.equal(scan2.databasesReparsed, 0, 'Individual conversation .db files must NOT be reparsed');
+      assert.equal(scan2.summariesChanged, true, 'a rename needs a push even without new requests');
+      assert.equal(agg.scanIncremental().summariesChanged, false, 'a stable summary must not keep publishing');
       const metrics2 = agg.toConversationMetricsList();
       assert.equal(metrics2[0].title, 'Oasis V5.0 Gold Master Launch', 'Title must refresh from conversation_summaries.db even on 0-reparse scan');
     } finally {

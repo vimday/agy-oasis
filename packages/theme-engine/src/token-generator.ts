@@ -230,19 +230,19 @@ export function generateThemeTokens(seed: OklchThemeSeed): GeneratedThemeTokens 
   const secondary = oklchToHex({ l: isDark ? lS2 + 0.02 : lS0 + 0.012, c: surfC * 1.05, h: surfH });
   const muted = oklchToHex({ l: isDark ? lS2 - 0.01 : lS0 + 0.018, c: surfC * 0.95, h: surfH });
 
-  const errH = hueDistance(accentH, 24) < 22 ? (accentH >= 24 ? 14 : 30) : 24;
-  const sucH = hueDistance(accentH, 154) < 22 ? (accentH >= 154 ? 138 : 168) : 154;
-  const error = solveDualContrastOklch(s1, { l: isDark ? 0.71 : 0.48, c: 0.148, h: errH }, aaTarget, isDark ? 54 : 60, inkPref);
-  const warning = solveDualContrastOklch(s1, { l: isDark ? 0.76 : 0.51, c: 0.125, h: 74 }, aaTarget, isDark ? 56 : 58, inkPref);
-  const success = solveDualContrastOklch(s1, { l: isDark ? 0.73 : 0.46, c: 0.118, h: sucH }, aaTarget, isDark ? 56 : 60, inkPref);
+  const errH = hueDistance(accentH, 22) < 22 ? (accentH >= 22 ? 12 : 28) : 22;
+  const sucH = hueDistance(accentH, 154) < 22 ? (accentH >= 154 ? 140 : 166) : 154;
+  const error = solveDualContrastOklch(s1, { l: isDark ? 0.72 : 0.47, c: isDark ? 0.132 : 0.136, h: errH }, aaTarget, isDark ? 54 : 60, inkPref);
+  const warning = solveDualContrastOklch(s1, { l: isDark ? 0.77 : 0.50, c: isDark ? 0.116 : 0.112, h: 74 }, aaTarget, isDark ? 56 : 58, inkPref);
+  const success = solveDualContrastOklch(s1, { l: isDark ? 0.74 : 0.47, c: isDark ? 0.108 : 0.098, h: sucH }, aaTarget, isDark ? 56 : 60, inkPref);
   const destructiveForeground = solveOnFill(error, errH);
 
   const borderInk: OklchColor = isDark
     ? { l: 0.94, c: Math.min(surfC * 0.9, 0.018), h: surfH }
     : { l: 0.24, c: Math.min(surfC * 1.1, 0.022), h: surfH };
   const alphaBoost = clamp(0.85 + (contrast - 1) * 0.45, 0.7, 1.3);
-  const b1 = oklchToRgba(borderInk, (isDark ? 0.044 : 0.064) * alphaBoost);
-  const b2 = oklchToRgba(borderInk, (isDark ? 0.078 : 0.108) * alphaBoost);
+  const b1 = oklchToRgba(borderInk, (isDark ? 0.044 : 0.058) * alphaBoost);
+  const b2 = oklchToRgba(borderInk, (isDark ? 0.076 : 0.098) * alphaBoost);
   const { hi, cardShadow, floatShadow } = buildChromaticShadows(seed.mode, surfH, surfC);
 
   const bubbleBg = oklchToHex({ l: isDark ? lS3 + 0.008 : lS0 + 0.016, c: surfC * 1.05, h: surfH });

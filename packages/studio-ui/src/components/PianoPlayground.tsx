@@ -129,7 +129,11 @@ export function PianoPlayground({
 
   useEffect(() => {
     sequence.setOnTrackAdvance((nextTrack) => onSensoryChangeRef.current({ pianoMelodyTrack: nextTrack }));
-    const cancelWhenHidden = () => { if (document.hidden) stopPreview(); };
+    const cancelWhenHidden = () => {
+      if (!document.hidden) return;
+      if (sequence.isPreviewing()) stopPreview();
+      else audioRef.current?.sleepImmediate();
+    };
     document.addEventListener('visibilitychange', cancelWhenHidden);
     return () => {
       document.removeEventListener('visibilitychange', cancelWhenHidden);

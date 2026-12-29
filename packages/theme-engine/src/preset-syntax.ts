@@ -11,13 +11,13 @@ export const MATERIAL_SYN_DARK = syn('7d95a3,c792ea,c3e88d,f78c6c,82aaff,ffcb6b,
 export const MATERIAL_SYN_LIGHT = syn('5b6e78,7c4dff,4d7c22,ba4219,2e5be0,9e5c00,c42b47,007c8a');
 
 const CURATED_DARK: Readonly<Record<string, SyntaxTokens>> = {
-  atelier: syn('8690a6,a6b7e8,8ec9ad,deb585,80c3dc,c5a8e6,d999ae,929cb0'),
+  atelier: syn('7e889b,a99df9,8ec9ad,deb585,67d5b5,82aaff,d6deed,8c96ab'),
   folio: syn('968d80,c89b6a,97bd96,d99a74,9eb8cc,c7a7c8,cfa18c,a0978c'),
   inkslate: syn('7e92ab,c084fc,6ee7b7,ffb454,22d3ee,7dd3fc,ff6b9d,90a0b3'),
   nocturne: syn('8794b5,f284a2,7cd8b2,e5be7a,68d6ec,c29df7,92b4f8,95a6c7'),
   monolith: syn('8891a0,a5b8e8,98c9b8,d8b894,d8e2f2,c4b5e6,bac4d8,949eae'),
   kanso: syn('949087,8ac4a8,c4ba84,d69974,9bb8ce,c2a6c8,d4a59a,a39e95'),
-  flexoki: syn('878580,879a39,3aa99f,8b7ec8,da702c,d0a215,4385be,9c9a92'),
+  flexoki: syn('8c8982,9ab046,45b5ab,9b8ed6,e07c38,d9ae26,5696cc,a19e95'),
   kanagawa: syn('9392a8,957fb8,98bb6c,d27e99,7e9cd8,7aa89f,e6c384,9cabca'),
   rams: syn('8d9096,f27c4e,8ec49c,e6b86a,9cb4d4,c9a8d8,d8d6cf,9fa3aa'),
   velvet: syn('7c818c,bfa8e2,8ec4ab,dda780,8bb5dc,dec28c,d994a4,95a6b4'),
@@ -42,7 +42,7 @@ const CURATED_DARK: Readonly<Record<string, SyntaxTokens>> = {
   titanium: syn('8a9099,b8c4d4,94c2b2,d4b68c,cbd6e6,bcb2d8,cfd6e0,9aa1ab'),
 };
 const CURATED_LIGHT: Readonly<Record<string, SyntaxTokens>> = {
-  atelier: syn('646e80,415b99,287052,9c5718,1d6a85,6b46a8,a8385c,586375'),
+  atelier: syn('646e80,5a48c7,1f6e54,9a561a,0e6b6b,2b52a8,3b465c,5b667a'),
   folio: syn('73695d,7e531f,346b48,9e4c1e,2b5e7a,6b4482,943c3c,645b50'),
   inkslate: syn('607085,7c3aed,047857,b45309,0e7490,0369a1,be185d,475569'),
   nocturne: syn('596482,b52f58,177554,855209,0c6b8a,663eb8,2e52ad,52607d'),
@@ -163,6 +163,8 @@ __R__ :is(.agy-md-table,.md-table-host) th{background-color:color-mix(in srgb,va
 __R__ :is(.agy-md-table,.md-table-host) tbody tr:hover td{background-color:color-mix(in srgb,var(--foreground) 2.5%,transparent)!important}
 __R__ :is(.agy-md-table,.md-table-host) tbody tr:last-child td{border-bottom:0!important}
 __R__ :is(.agy-md-table,.md-table-host) td{font-variant-numeric:tabular-nums}
+__R__ pre>div:first-child:not(:only-child){border-bottom:1px solid color-mix(in srgb,var(--foreground) 7%,transparent)!important;color:var(--secondary-foreground)}
+__R__ :is(.line-number,.hljs-ln-n,[data-line-number]){color:color-mix(in srgb,var(--muted-foreground) 72%,transparent)!important;font-variant-numeric:tabular-nums;user-select:none}
 __R__ :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code){background-color:color-mix(in srgb,var(--primary) 5%,var(--oasis-pill-bg))!important;color:var(--foreground)!important;border:1px solid var(--oasis-b1)!important;border-radius:5px!important;padding:1.5px 5.5px!important;font-size:.855em}
 __R__[data-oasis-scheme="light"] :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"],[data-testid="user-message-bubble"],.markdown-body,.prose) :not(pre):not(.shiki):not(.hljs):not([data-language])>code:not(pre code){background-color:color-mix(in srgb,#fff 80%,var(--oasis-s1))!important;border:1px solid color-mix(in srgb,var(--foreground) 9%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 1px 2px rgba(15,23,42,.04)!important}
 `;

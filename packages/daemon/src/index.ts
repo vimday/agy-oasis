@@ -71,7 +71,8 @@ export {
   type OasisUpdateServiceOptions, type UpdateCheckSnapshot, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase, type UpdateServiceState,
 } from './update-checker.js';
 export {
-  applyPluginUpdate, parseSha256Checksum, readInstalledPluginVersion, validateAndDecodeReleaseBundle,
+  applyPluginUpdate, isMarketplaceManagedInstall, parseSha256Checksum, readInstalledPluginVersion,
+  validateAndDecodeReleaseBundle, verifyDetachedEd25519Signature,
   type ApplyUpdateResult, type DecodedReleaseBundle,
 } from './update-installer.js';
 export {

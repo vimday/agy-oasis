@@ -273,20 +273,20 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   position: relative; display: flex; align-items: center; gap: 9px; padding: 7.5px 10px;
   font: 500 13px/1.35 var(--oasis-font); text-align: left;
   border: none; border-radius: var(--oasis-r-sm); background: transparent; color: var(--oasis-fg2);
-  cursor: pointer; transition: background-color 140ms var(--oasis-ease), color 140ms var(--oasis-ease);
+  cursor: pointer; transition: background-color var(--oasis-dur-press) var(--oasis-ease), color var(--oasis-dur-press) var(--oasis-ease);
 }
-.oasis-rail-item svg { color: var(--oasis-fg3); transition: color 140ms var(--oasis-ease); }
+.oasis-rail-item svg { color: var(--oasis-fg3); transition: color var(--oasis-dur-press) var(--oasis-ease); }
 .oasis-rail-item:hover { background: color-mix(in srgb, var(--oasis-fg) 5%, transparent); color: var(--oasis-fg); }
 .oasis-rail-item[aria-current] {
-  background: color-mix(in srgb, var(--oasis-fg) 7.5%, var(--oasis-s1));
+  background: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s0));
   color: var(--oasis-fg); font-weight: 600;
-  box-shadow: var(--oasis-hi-edge), inset 0 0 0 1px var(--oasis-b2);
+  box-shadow: inset 2px 0 var(--oasis-accent);
 }
 .oasis-rail-item[aria-current] svg { color: var(--oasis-accent); }
 [data-native="false"] .oasis-rail-item[aria-current] {
-  background: color-mix(in srgb, var(--oasis-fg) 7%, var(--oasis-s1));
+  background: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0));
   color: var(--oasis-fg);
-  box-shadow: var(--oasis-hi-edge), inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-b2));
+  box-shadow: inset 2px 0 var(--oasis-accent);
 }
 .oasis-settings-tab, .oasis-settings-picker-bar { display: none; }
 .oasis-main {
@@ -338,7 +338,7 @@ export const STUDIO_FULL_LAYOUT_STYLES = `
   .oasis-connection { margin-right: 2px; }
 }
 @container studio (max-width: 339px) {
-  .oasis-header .oasis-brand { font-size: 0; gap: 0; }
+  .oasis-shell[data-layout] .oasis-header .oasis-brand { font-size: 0; gap: 0; }
   .oasis-connection > span:last-child { display: none; }
   .oasis-connection { width: 20px; height: 20px; padding: 0; justify-content: center; flex-shrink: 0; }
   .oasis-topbar-search { max-width: none; }

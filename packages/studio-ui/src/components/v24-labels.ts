@@ -10,7 +10,6 @@ export interface V24LocaleCopy {
   readonly burnEta: (etaText: string) => string;
   readonly advisorTitle: string;
   readonly advisorSubtitle: string;
-  readonly advisorBanner: (count: number) => string;
   readonly topSessionsTitle: string;
   readonly lanesTitle: string;
   readonly laneAttention: string;
@@ -59,13 +58,12 @@ export function getV24Copy(language?: string, hostLang?: string): V24LocaleCopy 
     burnLasts: tx('可持续至重置', 'Lasts to reset'),
     burnEta: (etaText: string) => tx(`预计耗尽 ${etaText}`, `ETA ${etaText}`),
     advisorTitle: tx('缓存与上下文建议', 'Cache & Context Advisor'),
-    advisorSubtitle: tx('主动识别高占用上下文与缓存抖动，减少额度浪费', 'Spot context saturation and cache churn before quota spikes'),
-    advisorBanner: (count: number) => tx(`${count} 个会话建议整理上下文或检查缓存命中`, `${count} session(s) could save quota with /compact or branching`),
-    topSessionsTitle: tx('今日消耗 Top 3 会话', 'Top 3 Sessions Today'),
-    lanesTitle: tx('多代理指挥泳道', 'Multi-Agent Mission Lanes'),
+    advisorSubtitle: tx('优先检查上下文占用高或缓存命中率下降的会话。', 'Spot context saturation and cache churn before quota spikes'),
+    topSessionsTitle: tx('高消耗会话', 'Top sessions by cost'),
+    lanesTitle: tx('代理活动', 'Agent activity'),
     laneAttention: tx('待处理', 'Needs Attention'),
     laneRunning: tx('执行中', 'Running'),
-    laneRecent: tx('近期完成', 'Recent Done'),
+    laneRecent: tx('近期完成', 'Recently completed'),
     laneEmpty: tx('当前空闲', 'Clear'),
     inspectSession: tx('查看会话', 'Inspect'),
   };

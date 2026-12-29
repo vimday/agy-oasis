@@ -29,17 +29,12 @@ export const QUOTA_STYLES = `
   gap: 4px 8px; color: var(--oasis-fg2); font-size: 12px;
 }
 .oasis-pace {
-  padding: 9px 12px; margin-top: 2px; border-radius: 10px;
-  background: color-mix(in srgb, var(--oasis-fg) 3.4%, transparent); border: 1px solid var(--oasis-b1);
-}
-.oasis-pace span::before {
-  content: ""; display: inline-block; vertical-align: -1px; margin-inline-end: 6px;
-  width: 2px; height: 9px; background: currentColor; border-radius: 1px;
+  padding-top: 12px; margin-top: 2px; border-top: 1px solid var(--oasis-b1);
 }
 .oasis-pace b, .oasis-pace strong { font-weight: 600; color: var(--oasis-fg); }
 .oasis-pace strong {
   margin-inline-start: auto; padding: 2px 8px; border-radius: 999px;
-  font: 600 11px/1.35 var(--oasis-mono);
+  font: 500 11.5px/1.4 var(--oasis-font);
   background: color-mix(in srgb, var(--oasis-accent) 13%, transparent);
   color: var(--oasis-accent);
 }
@@ -50,9 +45,16 @@ export const QUOTA_STYLES = `
 .oasis-quota-extra { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 10px; border-top: 1px solid var(--oasis-b1); }
 @container quota (max-width: 285px) {
   .oasis-quota-row { font-size: 11px; }
-  .oasis-pace { font-size: 11px; padding: 6px 8px; column-gap: 4px; }
+  .oasis-pace { font-size: 11px; padding-top: 8px; column-gap: 4px; }
 }
-@container quota (max-width: 255px) {
+@container quota (max-width: 275px) {
+  .oasis-instrument { gap: 9px; }
+  .oasis-quota-top { gap: 4px; }
+  .oasis-quota-top strong { font-size: 18px; }
+  .oasis-quota-row time { font-size: 10.5px; padding-left: 8px; }
+  .oasis-pace strong { font-size: 11px; padding-inline: 6px; }
+}
+@container quota (max-width: 222px) {
   .oasis-instrument { flex-direction: column; align-items: stretch; gap: 10px; }
   .oasis-gauge { width: 88px; margin-inline: auto; }
   .oasis-quota-top strong { font-size: 18px; }

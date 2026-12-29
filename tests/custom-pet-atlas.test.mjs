@@ -105,6 +105,157 @@ function makeStoredZip(entries) {
 }
 
 describe('v2.2.0 Hybrid GPU Atlas, Confirmo/Codex Ecosystem & Workflow Upgrades', () => {
+  it('retains the legacy cell-zero preview alongside an authored idle preview', async () => {
+    const { processAtlasPixels } = await loadWorkspaceModule('store', 'pet-webp');
+    const grid = { cols: 2, rows: 2, frameWidth: 20, frameHeight: 20 };
+    const result = processAtlasPixels(makeGridPng(2, 2, 20, 20), 'png', grid, 'auto');
+    const idle = result.preview({ row: 1, startCol: 1 });
+    const red = (png) => store.decodePngRgba(png).rgba[(10 * 20 + 10) * 4];
+    assert.equal(red(idle), 105);
+    assert.equal(red(result.previewBuf), 80);
+    assert.equal(result.preview({ row: 0, startCol: 0 }), result.previewBuf);
+  });
+
+  it('preserves ZIP playback and extracts its mirrored idle cell unless the user overrides settings', (t) => {
+    const root = makeTempDir('oasis-atlas-options-');
+    t.after(() => rmTempDir(root));
+    const image = store.decodePngRgba(makeGridPng(8, 7, 24, 24));
+    image.rgba[((24 * 2 + 10) * image.width + 24 * 3 + 7) * 4] = 44;
+    const atlas = store.encodePngRgba(image.width, image.height, image.rgba);
+    const zip = makeStoredZip([
+      { name: 'oasis-pet.json', data: JSON.stringify({
+        id: 'tabby', name: 'Tabby', atlas: 'sheet.png', cols: 8, rows: 7,
+        physics: 'rigid', blendMode: 'crossfade', facing: 'left',
+        states: {
+          idle: { row: 2, startCol: 3, frames: 3, fps: 11, flipX: true },
+          happy: { row: 4, frames: 5, fps: 8, loop: false },
+        },
+      }) },
+      { name: 'sheet.png', data: atlas },
+    ]);
+    const auto = store.importCustomPetFromZipBuffer(root, 'tabby.zip', zip);
+    assert.equal(auto.manifest.physics, 'rigid');
+    assert.equal(auto.manifest.blendMode, 'crossfade');
+    assert.equal(auto.manifest.states.idle.fps, 11);
+    assert.equal(auto.manifest.states.happy.fps, 8);
+    assert.equal(auto.manifest.states.happy.mode, 'oneshot');
+    const preview = store.decodePngRgba(fs.readFileSync(path.join(auto.dir, auto.manifest.preview)));
+    assert.equal(preview.rgba[(10 * 24 + 16) * 4], 44, 'thumbnail uses row 2 col 3 and flipX');
+
+    const manual = store.importCustomPetFromZipBuffer(root, 'tabby.zip', zip, { physics: 'anime', blendMode: 'crisp', fps: 12 });
+    assert.equal(manual.manifest.physics, 'anime');
+    assert.equal(manual.manifest.blendMode, 'crisp');
+    assert.deepEqual(Object.values(manual.manifest.states).map((s) => s.fps), [12, 12]);
+    const high = store.importCustomPetFromBuffers(root, { filename: 'high.png', atlasBuffer: atlas }, { fps: 30 });
+    assert.ok(Object.values(high.manifest.states).every((s) => s.fps === 30), '30 FPS Confirmo stays inside the schema');
+  });
+
+  it('keeps a working WebP pet if its PNG replacement cannot be written', (t) => {
+    const root = makeTempDir('oasis-atlas-replace-');
+    t.after(() => rmTempDir(root));
+    const original = fs.readFileSync(path.join(process.cwd(), 'plugin/assets/pet/pup/idle.webp'));
+    const { dir } = store.importCustomPetFromBuffers(root, { filename: 'swap.webp', atlasBuffer: original },
+      { cols: 8, rows: 8, chromakey: 'none' });
+    fs.mkdirSync(path.join(dir, 'atlas.png'));
+    assert.throws(() => store.importCustomPetFromBuffers(root, { filename: 'swap.png', atlasBuffer: makeGridPng(8, 7, 20, 20) }));
+    assert.deepEqual(fs.readFileSync(path.join(dir, 'atlas.webp')), original);
+    assert.equal(store.listCustomPetManifests(root)[0]?.atlas, 'atlas.webp');
+  });
+
+  it('uses native direction, mirroring and reaction priorities in Studio', async () => {
+    const { resolveStudioSpriteSheet } = await loadWorkspaceModule('studio-ui', 'components/pet-card-helpers');
+    const states = { idle: { row: 0 }, walk: { row: 1 }, walkRight: { row: 2 }, excited: { row: 3 }, working: { row: 4 } };
+    const sheet = (mood, walking) => resolveStudioSpriteSheet({ facing: 'left', states }, mood, walking, true);
+    assert.equal(sheet('idle', true).row, 2);
+    assert.equal(sheet('idle', true).flipX, false);
+    delete states.walkRight;
+    assert.equal(sheet('idle', true).flipX, true);
+    states.walk.flipX = false;
+    assert.equal(sheet('idle', true).flipX, false);
+    assert.equal(sheet('complete', false).row, 3);
+    assert.equal(sheet('reading', false).row, 4);
+    assert.equal(sheet('error', false).row, 0);
+  });
+
+  it('sends Studio import overrides only on explicit selection', async (t) => {
+    const studio = await loadStudio(), restore = installDocument();
+    const host = new TestElement('div'), snapshot = studio.createDefaultSnapshot();
+    snapshot.desktopPetAvailable = true;
+    const requests = [];
+    const api = { importCustomPet: async (payload) => { requests.push(payload); return { ok: true, characterId: 'custom:tabby' }; } };
+    const savedReader = globalThis.FileReader;
+    globalThis.FileReader = class { readAsDataURL() { this.result = 'data:application/zip;base64,QUJD'; this.onload(); } };
+    t.after(() => {
+      studio.render(null, host); restore();
+      if (!savedReader) delete globalThis.FileReader; else globalThis.FileReader = savedReader;
+    });
+    studio.render(studio.h(studio.StudioTransportContext.Provider, { value: api }, studio.h(studio.DesktopPetCard, {
+      snapshot, isDark: true, onSensoryChange() {}, onPetChange() {}, t: (k) => k,
+    })), host);
+    const input = host.all((e) => e.getAttribute('accept')?.includes('.zip'))[0];
+    input.files = [{ name: 'tabby.zip', type: 'application/zip', size: 3 }];
+    await input.fire('change');
+    assert.deepEqual(requests[0], { fileName: 'tabby.zip', dataBase64: 'QUJD' });
+    for (const [label, value] of [['Physics', 'rigid'], ['Frame Blend', 'crossfade'], ['FPS', '12']]) {
+      const select = host.by('aria-label', label);
+      select.value = value;
+      await select.fire('change');
+    }
+    await input.fire('change');
+    assert.deepEqual(requests[1], { ...requests[0], physics: 'rigid', blendMode: 'crossfade', fps: 12 });
+  });
+
+  it('previews a 30 FPS non-square atlas with smooth blending and stops on the last frame', async (t) => {
+    const studio = await loadStudio(), restore = installDocument();
+    const host = new TestElement('div'), snapshot = studio.createDefaultSnapshot();
+    snapshot.desktopPetAvailable = true;
+    snapshot.desktopPet = { ...snapshot.desktopPet, enabled: true, character: 'custom:tabby' };
+    snapshot.desktopPetCustom = [{
+      id: 'tabby', characterId: 'custom:tabby', name: 'Tabby', sourceFormat: 'custom-grid',
+      cols: 8, rows: 7, frameWidth: 24, frameHeight: 48, blendMode: 'crossfade', physics: 'rigid',
+      atlasUrl: 'data:image/png;base64,iVBORw0KGgo=', previewUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      states: { idle: { row: 2, frames: 3, startCol: 3, fps: 30, flipX: true, mode: 'oneshot' } },
+    }];
+    let next = 0;
+    const visibility = new Set();
+    document.addEventListener = (k, fn) => { if (k === 'visibilitychange') visibility.add(fn); };
+    document.removeEventListener = (k, fn) => { if (k === 'visibilitychange') visibility.delete(fn); };
+    const hide = (hidden) => { document.hidden = hidden; for (const fn of visibility) fn(); };
+    const callbacks = new Map(), savedRaf = globalThis.requestAnimationFrame, savedCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (fn) => { callbacks.set(++next, fn); return next; };
+    globalThis.cancelAnimationFrame = (id) => callbacks.delete(id);
+    t.after(() => {
+      studio.render(null, host); restore();
+      if (savedRaf) globalThis.requestAnimationFrame = savedRaf; else delete globalThis.requestAnimationFrame;
+      if (savedCancel) globalThis.cancelAnimationFrame = savedCancel; else delete globalThis.cancelAnimationFrame;
+    });
+    const advance = (ms) => { for (const [id, fn] of [...callbacks]) { callbacks.delete(id); fn(ms); } };
+    studio.render(studio.h(studio.DesktopPetCard, {
+      snapshot, isDark: true, onSensoryChange() {}, onPetChange() {}, t: (k) => k,
+    }), host);
+    const sheet = host.by('data-atlas', '1').by('class', 'oasis-pet-sheet');
+    assert.equal(sheet.style.width, '50%');
+    assert.equal(sheet.style.transform, 'scaleX(-1)');
+    assert.equal(sheet.getAttribute('data-frame'), '3');
+    advance(0);
+    advance(1000 / 120);
+    const [a, b] = sheet.childNodes;
+    assert.ok(Math.abs(Number(b.style.opacity) - 0.15625) < 1e-6);
+    assert.equal(Number(a.style.opacity) + Number(b.style.opacity), 1);
+    advance(34);
+    assert.equal(sheet.getAttribute('data-frame'), '4');
+    hide(true);
+    advance(500);
+    hide(false);
+    advance(600);
+    assert.equal(sheet.getAttribute('data-frame'), '4', 'a hidden tab does not consume a one-shot');
+    advance(634);
+    assert.equal(sheet.getAttribute('data-frame'), '5');
+    assert.equal(Number(a.style.opacity), 1);
+    advance(900);
+    assert.equal(sheet.getAttribute('data-frame'), '5');
+  });
+
   it('imports Confirmo 8x7 PNG with exterior #FF00FF chromakey, de-spill & interior protection, and preserves pre-keyed alpha', (t) => {
     const tmp = makeTempDir('oasis-confirmo-');
     t.after(() => rmTempDir(tmp));

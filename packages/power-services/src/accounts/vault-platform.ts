@@ -163,13 +163,17 @@ export function buildMacKeychainWriteScript(service: string, account: string, da
   ].join('\n') + '\n';
 }
 
-export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete', target: string, secretBase64 = ''): string {
-  const safeTarget = target.replace(/'/g, "''");
-  const safeB64 = secretBase64.replace(/'/g, "''");
+/**
+ * Builds a static, zero-interpolation PowerShell DPAPI vault script.
+ * Target name and base64 payload are supplied strictly via `$env:OASIS_VAULT_TARGET`
+ * and `$env:OASIS_VAULT_SECRET_B64` to eliminate quote/Unicode parser injection.
+ */
+export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete'): string {
   return [
     '$ErrorActionPreference = "Stop"',
     'Add-Type -AssemblyName System.Security',
-    `$target = '${safeTarget}'`,
+    '$target = $env:OASIS_VAULT_TARGET',
+    'if ([string]::IsNullOrEmpty($target)) { exit 2 }',
     '$dir = Join-Path $env:LOCALAPPDATA "agy-oasis\\vault"',
     '$sha = [System.Security.Cryptography.SHA256]::Create()',
     '$name = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($target))).Replace("-","").ToLowerInvariant() + ".dpapi"',
@@ -177,7 +181,7 @@ export function buildWindowsCredmanScript(action: 'read' | 'write' | 'delete', t
     action === 'read'
       ? 'if (-not (Test-Path $file)) { exit 3 }; $enc = [IO.File]::ReadAllBytes($file); $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($raw))'
       : action === 'write'
-        ? `New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String('${safeB64}'); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [IO.File]::WriteAllBytes($file, $enc)`
+        ? 'New-Item -ItemType Directory -Force -Path $dir | Out-Null; $raw = [Convert]::FromBase64String($env:OASIS_VAULT_SECRET_B64); $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [IO.File]::WriteAllBytes($file, $enc)'
         : 'if (Test-Path $file) { Remove-Item -Force $file }',
   ].join('\n');
 }

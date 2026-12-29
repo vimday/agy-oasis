@@ -283,13 +283,17 @@ export function applyMagentaChromakey(
   return 'magenta';
 }
 
-export function cropCellPng(img: DecodedRgbaImage, x0: number, y0: number, w: number, h: number): Buffer {
+export function cropCellPng(img: DecodedRgbaImage, x0: number, y0: number, w: number, h: number, flipX = false): Buffer {
   const cw = Math.max(1, Math.min(w, img.width - x0));
   const ch = Math.max(1, Math.min(h, img.height - y0));
   const out = new Uint8Array(cw * ch * 4);
   for (let y = 0; y < ch; y++) {
     const srcStart = ((y0 + y) * img.width + x0) * 4;
     out.set(img.rgba.subarray(srcStart, srcStart + cw * 4), y * cw * 4);
+  }
+  if (flipX) {
+    const pixels = new Uint32Array(out.buffer);
+    for (let y = 0; y < ch; y++) pixels.subarray(y * cw, (y + 1) * cw).reverse();
   }
   return encodePngRgba(cw, ch, out);
 }

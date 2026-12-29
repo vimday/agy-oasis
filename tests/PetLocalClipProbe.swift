@@ -397,9 +397,10 @@ enum PetLocalClipProbe {
         let movie = root.appendingPathComponent("silent test.mp4")
         let asset = try! PetLocalClipChoice.asset(movie)
         precondition(asset.referenceRestrictions == .forbidAll)
-        func actor(_ name: String) {
+        func actor(_ name: String, volume: Double = 0.5) {
             var state = controller.state
             state.character = name
+            state.clipVolume = volume
             state.style = "auto"
             controller.applyOnMain(state)
         }
@@ -413,14 +414,20 @@ enum PetLocalClipProbe {
                 active = (window?.contentView as? AVPlayerView)?.player
                 return active?.currentItem?.status == .readyToPlay && active?.rate == 1
             }
-            precondition(controller.isPlayingJoiClip && active?.isMuted == muted && active?.allowsExternalPlayback == false)
+            let silent = muted || controller.state.clipVolume == 0
+            precondition(controller.isPlayingJoiClip && active?.isMuted == silent && active?.allowsExternalPlayback == false)
+            precondition(active?.volume == (silent ? 0 : Float(controller.state.clipVolume)))
             return (window!, active!)
         }
 
-        actor("joi")
+        actor("joi", volume: 0)
         controller.localClip.prepare(.remember(movie), owner: controller)
         waitFor { controller.hasJoiClip }
         precondition(!controller.isPlayingJoiClip && !NSApp.windows.contains { $0.contentView is AVPlayerView })
+        let (silentWindow, zeroVolume) = player(false)
+        silentWindow.close()
+        precondition(zeroVolume.currentItem == nil)
+        actor("joi")
         let (window, muted) = player(true)
         window.close()
         precondition(!controller.isPlayingJoiClip && muted.currentItem == nil)

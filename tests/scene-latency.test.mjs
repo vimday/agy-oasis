@@ -220,6 +220,8 @@ function nativePage(t) {
   const { runtime, ctx } = model;
   const container = new TestElement('div');
   ctx.doc.body = document.body;
+  ctx.doc.createElement = document.createElement;
+  ctx.doc.createTextNode = document.createTextNode;
   ctx.anchors.findSidebar = () => null;
   ctx.anchors.mountShadowHost = () => ({ host: new TestElement('div'), container, setCss() {}, dispose() {} });
   runtime.register({ ...host.createNativePageModule((ctrl) => runtime.registerNativePageController(ctrl)), onRemountCheck: undefined });
@@ -321,4 +323,55 @@ test('palette separates Stage from Modes and never previews songs during an unco
   calls[1].resolve({ ok: true });
   await mute;
   assert.equal(calls.length, 2);
+});
+
+test('cold page retries once, offers recovery, and ignores a previous mount resolving late', async t => {
+  const { runtime, container, calls } = nativePage(t);
+  delete globalThis.OasisStudio;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const loads = () => calls.filter(c => c.params?.event === 'loadNativeStudio');
+  const flush = () => new Promise(setImmediate);
+  runtime.sync({});
+  runtime.openNativePage('stage');
+  assert.equal(loads().length, 1);
+  assert.ok(container.by('role', 'status'));
+  runtime.closeNativePage(false);
+  assert.equal(container.childNodes.length, 0);
+  runtime.openNativePage('stage');
+  assert.equal(loads().length, 2);
+  loads()[0].resolve({ loaded: true });
+  loads()[1].reject(new Error('host is starting'));
+  await flush();
+  t.mock.timers.tick(600);
+  assert.equal(loads().length, 3);
+  loads()[2].resolve({ ok: false, loaded: false });
+  await flush();
+  t.mock.timers.tick(60000);
+  assert.equal(loads().length, 3);
+  const [retry, close] = container.all(n => n.tagName === 'button');
+  assert.ok(retry && close);
+  await retry.fire('click');
+  assert.equal(loads().length, 4);
+  globalThis.OasisStudio = studioEmbedded;
+  loads()[3].resolve({ ok: true, loaded: true });
+  await flush();
+  assert.ok(container.by('data-layout', 'full'));
+  assert.equal(container.by('data-page', 'stage').getAttribute('aria-current'), 'page');
+  runtime.closeNativePage(false);
+});
+
+test('a stalled Studio bridge never traps the user behind a blank page', async t => {
+  const { runtime, container, calls } = nativePage(t);
+  delete globalThis.OasisStudio;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  runtime.sync({});
+  runtime.openNativePage('live');
+  t.mock.timers.tick(15000);
+  const buttons = container.all(n => n.tagName === 'button');
+  assert.equal(buttons.length, 2);
+  await buttons[1].fire('click');
+  globalThis.OasisStudio = studioEmbedded;
+  calls.find(c => c.params?.event === 'loadNativeStudio').resolve({ loaded: true });
+  await new Promise(setImmediate);
+  assert.equal(container.childNodes.length, 0);
 });

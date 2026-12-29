@@ -9,7 +9,8 @@ import type { HostAppearanceReport } from './rpc/index.js';
 import { servePublicStudioAsset } from './sidecar-lifecycle.js';
 import { handleAuthenticatedRoute, sendJson, type SidecarRouteContext } from './sidecar-routes.js';
 
-const SIDECAR_HOST_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost|[a-z0-9][a-z0-9_-]{0,95}|[a-z0-9_-]+\.(?:sidecar|plugin|antigravity|antigravity\.local))(?::(\d{1,5}))?$/;
+const SIDECAR_LOOPBACK_RE = /^(?:\[::1\]|127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost)(?::(\d{1,5}))?$/;
+const SIDECAR_PLUGIN_HOST_RE = /^(?:agy-oasis|agy-oasis_oasis|oasis|[a-z0-9_-]+\.(?:sidecar|plugin|antigravity|antigravity\.local))(?::(\d{1,5}))?$/;
 
 function isPublicStudioPath(pathname: string): boolean {
   return pathname === '/' || pathname === '/index.html' || pathname === '/preload.js'
@@ -31,7 +32,7 @@ export function isAllowedSidecarHost(hostHeader: string | undefined): boolean {
   if (!hostHeader) return false;
   const raw = hostHeader.trim().toLowerCase();
   if (!raw || raw.length > 120) return false;
-  const match = SIDECAR_HOST_RE.exec(raw);
+  const match = SIDECAR_LOOPBACK_RE.exec(raw) ?? SIDECAR_PLUGIN_HOST_RE.exec(raw);
   if (!match) return false;
   if (match[1] !== undefined) {
     const p = Number(match[1]);
@@ -72,7 +73,6 @@ export interface SidecarHttpDeps {
 export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
   const server = createServer(async (req, res) => {
     try {
-      if (deps.htmlJail.handleRequest(req, res, () => true)) return;
       const port = (server.address() as { port?: number } | null)?.port ?? deps.desiredPort;
       const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
       let url: URL;
@@ -85,6 +85,7 @@ export function createSidecarHttpServer(deps: SidecarHttpDeps): Server {
           return sendJson(res, 403, { ok: false, error: 'forbidden host' });
         }
       }
+      if (deps.htmlJail.handleRequest(req, res, () => true)) return;
 
       if (isPublicStudioPath(url.pathname)) {
         const cfg = deps.settings.getConfig();

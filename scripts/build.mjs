@@ -20,6 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const PLUGIN_SRC_DIR = path.join(ROOT, 'plugin');
 const DIST_PLUGIN_DIR = path.join(ROOT, 'dist', 'plugin');
+const DIST_MARKETPLACE_THEMES_DIR = path.join(ROOT, 'dist', 'marketplace-themes');
 const DIST_CLI_DIR = path.join(ROOT, 'dist', 'cli');
 
 const args = new Set(process.argv.slice(2));
@@ -222,6 +223,60 @@ function stageNativeBinaries() {
     copied.push(name);
   }
   return copied;
+}
+
+async function stageNativeThemes(nodeAlias) {
+  const entry = path.join(PACKAGES_DIR, 'theme-engine', 'src', 'native-theme-plugin.ts');
+  if (!fs.existsSync(entry)) return { count: 0, marketplaceDir: null };
+  const built = await esbuild.build({
+    ...NODE_COMMON,
+    entryPoints: [entry],
+    write: false,
+    metafile: false,
+    plugins: [nodeAlias],
+  });
+  const code = built.outputFiles[0]?.text;
+  if (!code) throw new Error('Failed to bundle native-theme-plugin.ts');
+  const mod = await import(`data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`);
+  const pluginThemes = mod.writeNativeThemesDir(path.join(DIST_PLUGIN_DIR, 'themes'));
+
+  // Emit standalone, zero-CDP, Marketplace-ready Theme Plugin pack (<60 KB)
+  fs.rmSync(DIST_MARKETPLACE_THEMES_DIR, { recursive: true, force: true });
+  ensureDir(DIST_MARKETPLACE_THEMES_DIR);
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const logoSrc = path.join(PLUGIN_SRC_DIR, 'assets', 'logo.svg');
+  if (fs.existsSync(logoSrc)) {
+    ensureDir(path.join(DIST_MARKETPLACE_THEMES_DIR, 'assets'));
+    fs.copyFileSync(logoSrc, path.join(DIST_MARKETPLACE_THEMES_DIR, 'assets', 'logo.svg'));
+  }
+  const mktManifest = {
+    name: 'agy-oasis-themes',
+    displayName: 'Oasis Themes',
+    version: pkg.version,
+    description: '28 curated OKLCH dark & light UI themes for Antigravity — Atelier, Flexoki, Nocturne, Oasis Prism, Celadon, Kanagawa, Monolith & more.',
+    author: pkg.author,
+    homepage: pkg.homepage,
+    repository: pkg.repository,
+    logo: 'assets/logo.svg',
+  };
+  fs.writeFileSync(path.join(DIST_MARKETPLACE_THEMES_DIR, 'plugin.json'), JSON.stringify(mktManifest, null, 2) + '\n', 'utf8');
+  mod.writeNativeThemesDir(path.join(DIST_MARKETPLACE_THEMES_DIR, 'themes'));
+  fs.writeFileSync(
+    path.join(DIST_MARKETPLACE_THEMES_DIR, 'README.md'),
+    [
+      '# Oasis Themes for Antigravity',
+      '',
+      'Zero-code, pure native Antigravity UI Theme Plugin featuring **28 OKLCH-calibrated Dark & Light flagships** (14 adaptive pairs):',
+      '',
+      '- **Flagship Trio:** Oasis Atelier (matte graphite / ceramic), Oasis Flexoki (archival paper / sumi-ink), Oasis Nocturne (midnight obsidian / porcelain)',
+      '- **Curated Collection:** Oasis Prism, Celadon, Aperture, Velvet, Kanagawa, Monolith, Kanso, Rams, Ocean, Folio, Inkslate',
+      '',
+      'Open **Settings > Appearance > Preset** (or the **Themes** tab on this plugin card) and click **Apply** on any theme.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  return { count: pluginThemes.count, marketplaceDir: path.relative(ROOT, DIST_MARKETPLACE_THEMES_DIR) };
 }
 
 /** Minifies static (no `${`) CSS and GLSL shader template literals across browser UI modules. */
@@ -465,11 +520,13 @@ async function runBuild({ isWatch = false } = {}) {
   const hookFallback = await stageHookFallback(nodeAlias);
   const installScripts = stageInstallScripts();
   const nativeBins = stageNativeBinaries();
+  const nativeThemes = await stageNativeThemes(nodeAlias);
   const strictFailures = [];
   if (STRICT) {
     for (const file of installFiles) if (!installScripts.includes(file)) strictFailures.push('Missing scripts/' + file);
     if (missing.length > 0) strictFailures.push(`missing targets: ${missing.join(', ')}`);
     if (hookFallback.status === 'missing') strictFailures.push('hooks/hook-fallback.mjs missing');
+    if (nativeThemes.count < 28) strictFailures.push(`expected >=28 native themes, got ${nativeThemes.count}`);
   }
 
   console.log(JSON.stringify({
@@ -481,6 +538,7 @@ async function runBuild({ isWatch = false } = {}) {
     hookFallback,
     installScripts,
     nativeBins,
+    nativeThemes,
     pluginDist: path.relative(ROOT, DIST_PLUGIN_DIR),
   }, null, 2));
 

@@ -3,6 +3,7 @@ import {
   LIVING_STAGE_CSS, PAD_X, PERIMETER_RING_CSS, PIANO_KEYBED_TOP,
 } from '@agy-oasis/sensory-engine';
 import { SHADOW_POLARITY_CSS } from '../shadow-theme.js';
+import { wantsAmbient } from '../stage-audio.js';
 import type { StageState } from '../types.js';
 
 export const STAGE_OVERLAY_CSS = `
@@ -35,6 +36,6 @@ export function needsAnyStageVisual(s: StageState): boolean {
     s.config.theme.perimeterRingEnabled ||
     s.config.theme.params.composerFocusStyle === 'ring' ||
     s.config.sensory.entityMode !== 'off' ||
-    (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || !isAudioSuppressed(s.config.sensory)))
+    (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || !isAudioSuppressed(s.config.sensory) || wantsAmbient(s.config.sensory)))
   );
 }

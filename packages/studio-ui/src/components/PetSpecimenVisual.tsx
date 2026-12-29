@@ -5,7 +5,7 @@ import {
   type VectorCompanionId,
   type VectorCompanionMood,
 } from '@agy-oasis/sensory-engine';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { StudioPetSpriteSheet } from '../types.js';
 import type { PetFxParticle } from './pet-living-fx.js';
 import type { StudioPetTrickKind } from './pet-tricks-studio.js';
@@ -15,8 +15,8 @@ import { PetStageRig } from './PetStageRig.js';
 const TREAT_GLYPHS: Readonly<Record<VectorCompanionId, string>> = { pup: '🦴', golden: '🎾', whale: '🍚', rocky: '◆', joi: '✦', tars: '◈' };
 const TARS_GAUGE_STEPS = [0, 60, 75, 90, 100] as const;
 
-function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteSheet; frozen: boolean; onBroken?: () => void }) {
-  const [step, setStep] = useState(0);
+function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteSheet; frozen: boolean; onBroken: (url: string) => void }) {
+  const root = useRef<HTMLSpanElement>(null), front = useRef<HTMLSpanElement>(null), back = useRef<HTMLSpanElement>(null);
   const [reduced, setReduced] = useState(() =>
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   useEffect(() => {
@@ -27,68 +27,79 @@ function SpriteSheetLayer({ sheet, frozen, onBroken }: { sheet: StudioPetSpriteS
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
   useEffect(() => {
-    if (!onBroken || typeof Image === 'undefined' || !sheet.url) return;
+    if (typeof Image === 'undefined' || !sheet.url) return;
     let alive = true;
     const probe = new Image();
-    probe.onerror = () => { if (alive) onBroken(); };
+    probe.onerror = () => { if (alive) onBroken(sheet.url); };
     probe.src = sheet.url;
     return () => { alive = false; probe.onerror = null; };
   }, [sheet.url, onBroken]);
-  useEffect(() => {
-    setStep(0);
-    if (frozen || reduced || sheet.frames <= 1) return;
-    const ms = Math.max(45, Math.round(1000 / Math.max(1, sheet.fps)));
-    let iv: ReturnType<typeof setInterval> | null = null;
-    const stop = () => { if (iv !== null) { clearInterval(iv); iv = null; } };
-    const start = () => {
-      if (iv !== null || (typeof document !== 'undefined' && document.hidden)) return;
-      iv = setInterval(() => {
-        setStep((n) => {
-          if (sheet.loop === 'oneshot') {
-            const next = Math.min(sheet.frames - 1, n + 1);
-            if (next >= sheet.frames - 1) stop();
-            return next;
-          }
-          return n + 1;
-        });
-      }, ms);
+  const { cols, rows, row, frames, fps, loop } = sheet;
+  const start = sheet.startCol ?? 0;
+  const blend = sheet.blendMode === 'crossfade' && frames > 1 && !reduced && !frozen;
+  const position = (col: number) => `${cols > 1 ? col * 100 / (cols - 1) : 0}% ${rows > 1 ? row * 100 / (rows - 1) : 0}%`;
+  useLayoutEffect(() => {
+    const host = root.current!, a = front.current!, b = back.current;
+    // Match PetAtlasAnimator's playback cursor without rerendering the component on every display refresh.
+    const column = (step: number) => {
+      const last = frames - 1;
+      if (loop === 'oneshot') return start + Math.min(step, last);
+      if (loop === 'pingpong' && last > 0) return start + last - Math.abs(last - step % (2 * last));
+      return start + step % frames;
     };
-    const onVis = () => { if (document.hidden) stop(); else start(); };
-    start();
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
-    return () => { stop(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); };
-  }, [frozen, reduced, sheet.url, sheet.row, sheet.startCol, sheet.frames, sheet.fps, sheet.loop]);
-
-  const col = useMemo(() => {
-    const start = Math.max(0, Math.min(sheet.cols - 1, sheet.startCol ?? 0));
-    if (frozen || reduced || sheet.frames <= 1) return start;
-    let offset = 0;
-    if (sheet.loop === 'pingpong' && sheet.frames > 2) {
-      const span = sheet.frames - 1, cycle = step % (span * 2);
-      offset = cycle <= span ? cycle : span * 2 - cycle;
-    } else {
-      offset = sheet.loop === 'oneshot' ? Math.min(sheet.frames - 1, step) : step % sheet.frames;
+    let prevCol = -1;
+    function paint(cursor: number) {
+      const step = Math.floor(cursor), col = column(step);
+      if (prevCol !== col) {
+        host.setAttribute('data-frame', String(col));
+        a.style.backgroundPosition = position(col);
+        if (b) b.style.backgroundPosition = position(column(step + 1));
+        prevCol = col;
+      }
+      if (b) {
+        const f = cursor - step, weight = f * f * (3 - 2 * f);
+        a.style.opacity = String(1 - weight);
+        b.style.opacity = String(weight);
+      }
     }
-    return Math.min(sheet.cols - 1, start + offset);
-  }, [frozen, reduced, sheet.cols, sheet.startCol, sheet.frames, sheet.loop, step]);
+    a.style.opacity = '1';
+    paint(0);
+    if (frozen || reduced || frames <= 1 || typeof requestAnimationFrame === 'undefined') return;
+    let elapsed = 0, last: number | undefined, raf = 0, done = false;
+    const tick = (now: number) => {
+      elapsed += now - (last ?? now);
+      last = now;
+      const cursor = elapsed * fps / 1000;
+      done = loop === 'oneshot' && cursor >= frames - 1;
+      paint(done ? frames - 1 : cursor);
+      if (!done) raf = requestAnimationFrame(tick);
+    };
+    const sync = () => {
+      cancelAnimationFrame(raf);
+      last = undefined;
+      if (!document.hidden && !done) raf = requestAnimationFrame(tick);
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', sync); };
+  }, [frozen, reduced, sheet.url, cols, rows, row, start, frames, fps, loop, blend]);
 
-  const xPct = sheet.cols > 1 ? (col / (sheet.cols - 1)) * 100 : 0;
-  const yPct = sheet.rows > 1 ? (sheet.row / (sheet.rows - 1)) * 100 : 0;
-  const aspect = sheet.frameWidth && sheet.frameHeight && sheet.frameWidth !== sheet.frameHeight
-    ? `${sheet.frameWidth} / ${sheet.frameHeight}` : undefined;
+  const aspect = sheet.frameWidth && sheet.frameHeight ? sheet.frameWidth / sheet.frameHeight : 1;
+  const cell = {
+    position: 'absolute', inset: 0, backgroundRepeat: 'no-repeat',
+    backgroundImage: `url("${sheet.url.replaceAll('"', '%22')}")`,
+    backgroundSize: `${cols * 100}% ${rows * 100}%`,
+    backgroundPosition: position(start),
+  } as const;
   return (
-    <span
-      class="oasis-pet-sheet"
-      data-blend={sheet.blendMode}
-      data-frame={col}
-      aria-hidden="true"
+    <span ref={root} class="oasis-pet-sheet" data-blend={sheet.blendMode} data-frame={start} aria-hidden="true"
       style={{
-        ...(aspect ? { aspectRatio: aspect, margin: 'auto' } : {}),
-        backgroundImage: `url("${sheet.url.replaceAll('"', '%22')}")`,
-        backgroundSize: `${sheet.cols * 100}% ${sheet.rows * 100}%`,
-        backgroundPosition: `${xPct.toFixed(4)}% ${yPct.toFixed(4)}%`,
-      }}
-    />
+        isolation: 'isolate', margin: 'auto', transform: sheet.flipX ? 'scaleX(-1)' : undefined,
+        width: `${100 * Math.min(1, aspect)}%`, height: `${100 * Math.min(1, 1 / aspect)}%`,
+      }}>
+      <span ref={front} style={cell} />
+      {blend && <span ref={back} style={{ ...cell, mixBlendMode: 'plus-lighter', opacity: 0 }} />}
+    </span>
   );
 }
 
@@ -141,7 +152,7 @@ export function PetSpecimenVisual({
     return (
       <span class="oasis-pet-composite" data-char={id} data-mood={mood}
         style={{ width: `${size}px`, height: `${size}px` }}>
-        <SpriteSheetLayer sheet={liveSheet} frozen onBroken={() => setBrokenUrl(liveSheet.url)} />
+        <SpriteSheetLayer sheet={liveSheet} frozen onBroken={setBrokenUrl} />
       </span>
     );
   }
@@ -168,7 +179,7 @@ export function PetSpecimenVisual({
         {surpriseHalo && <span class="oasis-pet-prism-halo" aria-hidden="true" />}
         <img class="oasis-pet-layer back" src={layers.backUri} alt="" width={size} height={size} draggable={false} />
         {liveSheet ? (
-          <SpriteSheetLayer sheet={liveSheet} frozen={rosterClean} onBroken={() => setBrokenUrl(liveSheet.url)} />
+          <SpriteSheetLayer sheet={liveSheet} frozen={rosterClean} onBroken={setBrokenUrl} />
         ) : (
           <>
             {morph === 'fade' && prevArtUri && (

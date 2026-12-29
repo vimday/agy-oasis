@@ -105,19 +105,19 @@ export function LakeArt({ tone, stage, adaptiveColors }: { tone: LandscapeTone; 
       {level >= 2 && (
         <path d="M350 76a46 46 0 0 1 92 0" fill="none" stroke={c.glow} stroke-opacity={(0.07 + level * 0.02).toFixed(3)} stroke-width=".65" stroke-dasharray={level >= 4 ? undefined : '3 4'} />
       )}
-      <path d="M0 104C138 102 238 112 330 100S454 78 520 84V144H0Z" fill={c.far} />
-      <path d="M0 112C152 108 256 122 350 110S462 90 520 96V144H0Z" fill={c.mid} />
+      <path d="M0 104C165 90 224 104 281 94S324 79 356 92S384 104 419 92S477 61 520 77V144H0Z" fill={c.far} />
+      <path d="M0 112C136 117 232 81 292 102S386 118 426 106S480 86 520 96V144H0Z" fill={c.mid} />
       {level >= 1 && (
         <path d="M0 116C150 110 290 122 420 112S492 106 520 108V138H0Z" fill={gradient('mist')} />
       )}
-      <path d="M0 122C170 118 278 132 378 122S470 106 520 112V144H0Z" fill={c.ridge} />
-      <path d="M232 108C304 112 378 100 520 84M252 117C330 122 412 108 520 96M274 126C354 130 436 118 520 112" fill="none" stroke={c.snow} stroke-opacity={(0.14 + level * 0.025).toFixed(3)} stroke-width=".65" />
+      <path d="M0 122C136 118 251 99 319 119S394 125 445 118S486 101 520 108V144H0Z" fill={c.ridge} />
+      <path d="M419 92C454 80 477 61 520 77M426 106C466 94 480 86 520 96M445 118C496 111 486 101 520 108" fill="none" stroke={c.snow} stroke-opacity={(0.14 + level * 0.025).toFixed(3)} stroke-width=".65" />
       {level >= 3 && (
         <path d="M140 130C236 125 332 135 446 124S498 120 520 121V142H140Z" fill={gradient('mist')} />
       )}
       <path d="M0 142H520V224H0Z" fill={gradient('lake')} />
       <path d="M0 142H520" stroke={c.glow} stroke-opacity={(0.2 + level * 0.035).toFixed(3)} stroke-width=".75" />
-      <path d="M0 134C152 133 260 139 356 142H0ZM414 142C452 136 486 128 520 124V144H414Z" fill={c.bank} />
+      <path d="M410 142C448 140 484 126 520 124V144Z" fill={c.bank} />
       <g stroke={c.sun} stroke-linecap="round">
         <path d="M368 151h56" stroke-opacity={(0.26 + level * 0.04).toFixed(2)} stroke-width="1" />
         <path d="M378 159h36" stroke-opacity={(0.17 + level * 0.03).toFixed(2)} stroke-width=".85" />

@@ -260,6 +260,17 @@ describe('v2.4.0 P1: Quota Burn-Rate ETA, Cache Advisor & Multi-Agent Mission La
     assert.equal(lanes.attention.length, 2); // c-hot waiting + w-err error
     assert.equal(lanes.running.length, 3);   // c-churn + sub-1 + w-codex
     assert.equal(lanes.recentDone.length, 1); // sub-2
+
+    snap.sessions = Array.from({ length: 12 }, (_, i) => ({
+      ...snap.sessions[0], conversationId: 'busy-' + i, subagents: [],
+    }));
+    snap.requests = [];
+    snap.externalWorkers = [];
+    assert.equal(studio.buildMissionLanes(snap).attention.length, 12, 'count before limiting the displayed rows');
+    assert.equal(studio.analyzeWorkspaceEfficiency(snap).advisories.length, 12);
+    snap.sessions = [];
+    snap.externalWorkers = [{ id: 'w', kind: 'codex', status: 'idle', activeCount: 0 }];
+    assert.equal(studio.buildMissionLanes(snap).shouldShow, false);
   });
 });
 
@@ -300,8 +311,11 @@ describe('v2.4.0 P2: Studio Sidebar IA Convergence & Quick Controls Enrichment',
 
     const html = root.textContent;
     assert.ok(html.includes('-18.5%/h'), 'QuotaCard should display 5h burn rate');
-    assert.ok(html.includes('多代理指挥泳道'), 'CompanionTab should display Mission Lanes when active');
+    const lanes = root.all((el) => el.attributes.get('class') === 'oasis-lane-col');
+    assert.deepEqual(lanes.map((el) => el.attributes.get('data-tone')), ['warn', 'accent', 'ok']);
     assert.ok(html.includes('/compact'), 'CompanionTab should display CacheAdvisorBanner for high ctx');
+    assert.ok(root.by('data-action', '/compact'));
+    assert.ok(root.by('class', 'oasis-advisor-target oasis-truncate').textContent.includes(snap.sessions[0].title));
 
     const navGroups = root.all((el) => el.attributes.get('class') === 'oasis-nav-group');
     assert.equal(navGroups.length, 2, 'Tools and Connections should render as collapsible groups');

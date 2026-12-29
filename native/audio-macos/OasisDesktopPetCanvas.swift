@@ -23,6 +23,7 @@ final class PetCanvasView: NSView {
     private var frontCtx: CGContext?
     private var fallbackCtx: CGContext?
     private var cachedBackKey = ""
+    private var busyPresenceAlpha: Float = 1.0
     private var bitmapPxW = 0
     private var bitmapPxH = 0
     var metrics = PetLayoutMetrics.forSize("md")
@@ -143,6 +144,7 @@ final class PetCanvasView: NSView {
         liveSpriteRect = .zero
         backCtx = nil; frontCtx = nil; fallbackCtx = nil
         cachedBackKey = ""
+        busyPresenceAlpha = 1.0
         bitmapPxW = 0; bitmapPxH = 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -662,11 +664,55 @@ final class PetCanvasView: NSView {
             default:      return SIMD3<Float>(1.00, 0.86, 0.68)
             }
         }()
-        // Ambient Rim Light: Joi gets subtle cinema mood color temperature; others blend warm studio/theme accent
+        // Environment-harmonized presence: gently recede opacity during sustained busy work
+        // when the user is not engaging, then glide briskly back to 1.0 on hover/idle/waiting/interaction.
+        let isBusyMood = snap.effectiveMood == "working" || snap.effectiveMood == "reading"
+        let isEngaged = snap.isHovered || snap.proximityWeight > 0.12 || snap.physicsPose.isDragging
+            || snap.pokeProgress > 0.001 || snap.speech.active || snap.trick.kind != .none
+            || snap.activeQuip != nil || snap.isWalking || snap.effectiveMood == "waiting" || snap.effectiveMood == "error"
+        let targetPresenceAlpha: Float = {
+            guard isBusyMood && !isEngaged else { return 1.0 }
+            if snap.state.zenMode || snap.state.temperament == "quiet" { return 0.80 }
+            if snap.state.temperament == "playful" { return 0.93 }
+            return 0.88
+        }()
+        let dtClamped = max(0.0, min(0.12, snap.frameDt.isFinite ? snap.frameDt : (1.0 / 60.0)))
+        let presenceRate: Float = targetPresenceAlpha > busyPresenceAlpha ? 10.0 : 3.2
+        let blendStep = 1.0 - exp(-presenceRate * dtClamped)
+        busyPresenceAlpha = max(0.76, min(1.0, busyPresenceAlpha + (targetPresenceAlpha - busyPresenceAlpha) * blendStep))
+        if abs(targetPresenceAlpha - busyPresenceAlpha) < 0.004 { busyPresenceAlpha = targetPresenceAlpha }
+
+        let themeAccentRGB: SIMD3<Float>? = {
+            guard let hex = snap.state.accentHex, let c = cgColor(hex: hex), let comps = c.components, comps.count >= 3 else { return nil }
+            return SIMD3<Float>(Float(comps[0]), Float(comps[1]), Float(comps[2]))
+        }()
+        let themeSurfaceRGB: SIMD3<Float>? = {
+            guard let hex = snap.state.surfaceHex, let c = cgColor(hex: hex), let comps = c.components, comps.count >= 3 else { return nil }
+            return SIMD3<Float>(Float(comps[0]), Float(comps[1]), Float(comps[2]))
+        }()
+        // Chromatic ground contact shadow tinted subtly to active theme surface & accent
+        let shadowRGB: SIMD3<Float> = {
+            let base = isDark ? SIMD3<Float>(0.020, 0.026, 0.048) : SIMD3<Float>(0.078, 0.092, 0.135)
+            guard let surf = themeSurfaceRGB else { return base }
+            if isDark {
+                return SIMD3<Float>(
+                    max(0.012, min(0.095, base.x * 0.65 + surf.x * 0.24)),
+                    max(0.014, min(0.095, base.y * 0.65 + surf.y * 0.24)),
+                    max(0.020, min(0.120, base.z * 0.65 + surf.z * 0.26))
+                )
+            }
+            let acc = themeAccentRGB ?? SIMD3<Float>(0.24, 0.34, 0.56)
+            return SIMD3<Float>(
+                max(0.055, min(0.220, base.x * 0.58 + surf.x * 0.10 + acc.x * 0.06)),
+                max(0.060, min(0.220, base.y * 0.58 + surf.y * 0.10 + acc.y * 0.06)),
+                max(0.075, min(0.250, base.z * 0.58 + surf.z * 0.10 + acc.z * 0.06))
+            )
+        }()
+        // Ambient Rim Light: Joi gets subtle cinema mood color temperature harmonized with theme accent; others blend studio/theme accent
         let joiMoodRim: (rgb: SIMD3<Float>, darkInt: Float, lightInt: Float)? = {
             guard ch == "joi" else { return nil }
             switch snap.effectiveMood {
-            case "working", "reading": return (SIMD3<Float>(0.56, 0.84, 0.98), 0.106, 0.078)
+            case "working", "reading": return (SIMD3<Float>(0.56, 0.84, 0.98), 0.104, 0.076)
             case "happy":              return (SIMD3<Float>(1.00, 0.82, 0.54), 0.106, 0.078)
             case "waiting":            return (SIMD3<Float>(1.00, 0.88, 0.52), 0.100, 0.075)
             case "error":              return (SIMD3<Float>(0.98, 0.54, 0.58), 0.108, 0.080)
@@ -674,21 +720,24 @@ final class PetCanvasView: NSView {
             }
         }()
         let rimRGB: SIMD3<Float> = {
-            if let jr = joiMoodRim { return jr.rgb }
-            if let hex = snap.state.accentHex, let c = cgColor(hex: hex), let comps = c.components, comps.count >= 3 {
-                let r = Float(comps[0]), g = Float(comps[1]), b = Float(comps[2])
-                if !isDark { return SIMD3<Float>(r * 0.30 + 0.70, g * 0.30 + 0.672, b * 0.30 + 0.623) }
-                return SIMD3<Float>(r * 0.70 + 0.30, g * 0.70 + 0.30, b * 0.70 + 0.30)
+            if let jr = joiMoodRim {
+                if let acc = themeAccentRGB { return jr.rgb * 0.78 + acc * 0.22 }
+                return jr.rgb
+            }
+            if let acc = themeAccentRGB {
+                if !isDark { return SIMD3<Float>(acc.x * 0.30 + 0.70, acc.y * 0.30 + 0.672, acc.z * 0.30 + 0.623) }
+                return SIMD3<Float>(acc.x * 0.70 + 0.30, acc.y * 0.70 + 0.30, acc.z * 0.70 + 0.30)
             }
             if !isDark { return SIMD3<Float>(1.00, 0.96, 0.89) }
             return tintRGB * 0.70 + SIMD3<Float>(0.30, 0.30, 0.30)
         }()
+        let rimPresenceScale: Float = 0.78 + 0.22 * busyPresenceAlpha
         let rimIntensity: Float = {
-            if let jr = joiMoodRim { return isDark ? jr.darkInt : jr.lightInt }
-            if isDark {
-                return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.088 : 0.074
-            }
-            return (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.068 : 0.055
+            let base: Float
+            if let jr = joiMoodRim { base = isDark ? jr.darkInt : jr.lightInt }
+            else if isDark { base = (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.088 : 0.074 }
+            else { base = (ch == "joi" || ch == "rocky" || ch == "tars") ? 0.068 : 0.055 }
+            return base * rimPresenceScale
         }()
 
         let rockyWorking = (ch == "rocky") && (snap.effectiveMood == "working" || snap.effectiveMood == "reading" || snap.effectiveMood == "waiting")
@@ -772,7 +821,7 @@ final class PetCanvasView: NSView {
             gazeX: lp.gazeX.isFinite ? max(-1, min(1, lp.gazeX)) : 0,
             gazeY: lp.gazeY.isFinite ? max(-1, min(1, lp.gazeY)) : 0,
             tintRGB: tintRGB,
-            baseAlpha: 1.0,
+            baseAlpha: busyPresenceAlpha,
             ventPulse: ventPulse.isFinite ? ventPulse : 0,
             rimRGB: rimRGB,
             rimIntensity: rimIntensity,
@@ -783,7 +832,8 @@ final class PetCanvasView: NSView {
             oledHumorNorm: oledHumorNorm,
             oledCuePulse: oledCuePulse,
             shadowScale: safe(min(phys.shadowScale, lp.shadowScale), 0.55, 1.35, fallback: 1.0),
-            shadowAlpha: safe((isDark ? 0.34 : 0.16) * phys.shadowAlphaScale, 0.0, 0.55, fallback: 0.2),
+            shadowAlpha: safe((isDark ? 0.32 : 0.15) * phys.shadowAlphaScale * CGFloat(busyPresenceAlpha), 0.0, 0.55, fallback: 0.2),
+            shadowRGB: shadowRGB,
             showShadow: !portrait,
             isDark: isDark,
             atlasRect: slice?.frameRect ?? SIMD4<Float>(0, 0, 1, 1),

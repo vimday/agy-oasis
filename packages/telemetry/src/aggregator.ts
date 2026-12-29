@@ -1,5 +1,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { ConversationMetrics, OasisPathEnv } from '@agy-oasis/protocol';
 import type { OasisDb, StoredRequestEvent, StoredScanWatermark } from '@agy-oasis/store';
 import {
@@ -39,6 +40,7 @@ export interface AggregatorScanStats {
   databasesInspected: number;
   databasesReparsed: number;
   eventsPersisted: number;
+  summariesChanged: boolean;
   sources: DiscoveredUsageSource[];
   scannedAtMs: number;
 }
@@ -127,7 +129,10 @@ export class TelemetryAggregator {
   scanIncremental(options: { force?: boolean; accountEmail?: string; nowMs?: number; sources?: SourcePreferences } = {}): AggregatorScanStats {
     const nowMs = options.nowMs ?? Date.now();
     const sources = this.discoverSources(options.sources);
-    this.summaryRows = readConversationSummaries(sources.map((s) => s.dataDir));
+    // Renames and terminal status changes can arrive without a conversation DB write.
+    const summaries = readConversationSummaries(sources.map((s) => s.dataDir));
+    let summariesChanged = !isDeepStrictEqual(this.summaryRows, summaries);
+    this.summaryRows = summaries;
     const stageBudget: StageBudget = {
       remainingBytes: this.options.maxScanStageBytes ?? DEFAULT_MAX_SCAN_STAGE_BYTES,
     };
@@ -161,7 +166,9 @@ export class TelemetryAggregator {
         const mainStamp = walStamp === null ? '' : fileStamp(item.dbPath);
         const currentStamp = walStamp === null ? null : `${mainStamp}|${walStamp}`;
         const wmKey = `${src.canonPath}::${item.cid}`;
+        const localStamp = this.memoryWatermarks.get(wmKey);
         const prevStamp = this.getWatermark(wmKey);
+        if (prevStamp !== null && prevStamp !== localStamp) summariesChanged = true;
 
         if (!options.force && currentStamp !== null && prevStamp === currentStamp) {
           const idxKey = `${src.source}:${item.cid}`;
@@ -242,6 +249,7 @@ export class TelemetryAggregator {
       databasesInspected,
       databasesReparsed,
       eventsPersisted,
+      summariesChanged,
       sources,
       scannedAtMs: nowMs,
     };

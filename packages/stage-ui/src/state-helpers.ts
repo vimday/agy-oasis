@@ -6,7 +6,8 @@ import {
   type LocaleId,
   type OasisI18n,
 } from '@agy-oasis/i18n';
-import { isAudioSuppressed, SCENE_PRESET_PATCHES, type OasisConfig, type OasisConfigPatch, type ScenePreset, type ThemePresetId } from '@agy-oasis/protocol';
+import { awaitingChannel, recordSoundIntent, type SoundIntent } from './stage-audio.js';
+import { SCENE_PRESET_PATCHES, type OasisConfig, type OasisConfigPatch, type ScenePreset, type ThemePresetId } from '@agy-oasis/protocol';
 import {
   PRESET_SEEDS,
   type AppliedThemeHandle,
@@ -96,10 +97,7 @@ export function applyConfigPatch(prev: OasisConfig, patch: OasisConfigPatch): Oa
   };
 }
 
-interface PendingWrite {
-  patch: OasisConfigPatch;
-  enablesSound: boolean;
-}
+interface PendingWrite extends SoundIntent { patch: OasisConfigPatch; }
 
 interface SettingsWrites {
   confirmed: OasisConfig;
@@ -119,9 +117,7 @@ export function cancelStageWrites(ctx: StageRuntimeContext): void {
 function project(prev: OasisConfig, edit: PendingWrite): OasisConfig {
   const next = applyConfigPatch(prev, edit.patch);
   // An echo can arrive before the response. Only acknowledgement releases this gate.
-  if (!isAudioSuppressed(next.sensory) && (isAudioSuppressed(prev.sensory) || prev.sensory.acousticEngine !== next.sensory.acousticEngine)) {
-    edit.enablesSound = true;
-  }
+  recordSoundIntent(edit, prev.sensory, next.sensory);
   return next;
 }
 
@@ -175,9 +171,9 @@ export function receiveHostConfig(ctx: StageRuntimeContext, config: OasisConfig)
 
 // The switch moves immediately. The composer waits for acknowledgement before
 // starting a newly selected engine or turning sound on.
-export function awaitingSound(ctx: StageRuntimeContext): boolean {
+export function awaitingSound(ctx: StageRuntimeContext, channel: keyof SoundIntent = 'piano'): boolean {
   const queue = writes.get(ctx);
-  return Boolean(queue && !isAudioSuppressed(queue.visible.sensory) && queue.pending.some((item) => item.enablesSound));
+  return Boolean(queue && awaitingChannel(queue.visible.sensory, queue.pending, channel));
 }
 
 export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigPatch, send: () => Promise<unknown>) {
@@ -185,7 +181,7 @@ export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigP
   const queue: SettingsWrites = writes.get(ctx) ?? { confirmed: current, visible: current, pending: [] };
   if (queue.tail && patch.scene && queue.pending.at(-1)?.patch === patch) return queue.tail;
   writes.set(ctx, queue);
-  const edit = { patch, enablesSound: false };
+  const edit = { patch };
   queue.pending.push(edit);
   queue.visible = project(current, edit);
   ctx.syncPartial({ config: queue.visible });
@@ -201,7 +197,7 @@ export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigP
       saved = true;
       return reply;
     } finally {
-      const blocked = awaitingSound(ctx);
+      const piano = awaitingSound(ctx), ambient = awaitingSound(ctx, 'ambient');
       if (saved) {
         queue.confirmed = applyConfigPatch(queue.confirmed, patch);
         if (patch.scene) settledSceneGuard.set(ctx, { scene: patch.scene, expiresAt: Date.now() + 450 });
@@ -211,7 +207,7 @@ export function writeStageSettings(ctx: StageRuntimeContext, patch: OasisConfigP
       if (active && !queue.pending.length) writes.delete(ctx);
       if (active && ctx.getState().config === queue.visible) {
         if (!saved) ctx.syncPartial({ config: replay(queue) });
-        else if (blocked && !awaitingSound(ctx)) ctx.syncPartial({});
+        else if ((piano && !awaitingSound(ctx)) || (ambient && !awaitingSound(ctx, 'ambient'))) ctx.syncPartial({});
       }
     }
   };

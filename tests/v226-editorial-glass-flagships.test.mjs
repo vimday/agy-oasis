@@ -101,7 +101,7 @@ describe('v2.26.0 Architectural Flagships (Monolith & Kanso), Editorial Markdown
       ['monolith', false, '#354c8c'],
       ['kanso', true, '#8ac4a8'],
       ['kanso', false, '#2d6650'],
-      ['atelier', true, '#a6b7e8'],
+      ['atelier', true, '#a99df9'],
       ['folio', true, '#c89b6a'],
       ['tokyonight', true, '#bb9af7'],
       ['catppuccin', true, '#cba6f7'],

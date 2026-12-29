@@ -178,8 +178,9 @@ export class OasisDb {
     return countRequestEvents(this.db, filter);
   }
 
-  queryUsageGroups(startMs: number, endMs: number, sources?: Pick<RequestFilter, 'includeCli' | 'includeAcp'>): StoredUsageGroup[] {
-    return queryUsageGroups(this.db, startMs, endMs, sources);
+  queryUsageGroups(startMs: number, endMs: number, sources?: Pick<RequestFilter, 'includeCli' | 'includeAcp'>,
+    splitAt?: readonly [number, number]): StoredUsageGroup[] {
+    return queryUsageGroups(this.db, startMs, endMs, sources, splitAt);
   }
 
   upsertQuotaSample(s: StoredQuotaSample): void {

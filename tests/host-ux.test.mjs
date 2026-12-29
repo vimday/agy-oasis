@@ -382,12 +382,13 @@ describe('Quick Controls', () => {
     assert.ok(cardStops.length > 0 && cardStops.every((c) => !String(c).includes('var(--')), 'FocusPostcard uses standalone hex colors');
 
     // Heatmap contrast stops & mode selection contrast
-    assert.ok(
-      studio.STUDIO_CSS.includes('18%, var(--oasis-s1)')
-      && studio.STUDIO_CSS.includes('38%, var(--oasis-s1)')
-      && studio.STUDIO_CSS.includes('64%, var(--oasis-s1)')
-      && /\.oasis-heat-cell\[data-level="4"\][^}]*background:\s*var\(--oasis-accent\)/s.test(studio.STUDIO_CSS),
-    );
+    const intensity = [1, 2, 3].map(level => {
+      const cell = studio.STUDIO_CSS.split(`.oasis-heat-cell[data-level="${level}"] {`)[1].split('}')[0];
+      assert.doesNotMatch(cell, /color:\s*var\(--oasis-accent-fg\)/, 'soft tints keep normal text contrast');
+      return Number(cell.match(/var\(--oasis-accent\) (\d+)%, var\(--oasis-s1\)/)[1]);
+    });
+    assert.ok(intensity[0] > 0 && intensity[0] < intensity[1] && intensity[1] < intensity[2] && intensity[2] < 50);
+    assert.match(studio.STUDIO_CSS, /\.oasis-heat-cell\[data-level="4"\][^}]*background:\s*var\(--oasis-accent\)/s);
     assert.ok(studio.SCENE_PICKER_STYLES.includes('background: var(--oasis-accent)'));
     assert.ok(!studio.SCENE_PICKER_STYLES.includes('#10b981'));
 

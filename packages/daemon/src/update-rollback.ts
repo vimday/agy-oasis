@@ -84,16 +84,6 @@ export async function renameWithWinRetry(src: string, dst: string): Promise<void
   }
 }
 
-async function moveDirCrossVolume(src: string, dst: string): Promise<void> {
-  try {
-    await renameWithWinRetry(src, dst);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException | null)?.code !== 'EXDEV') throw err;
-    fs.cpSync(src, dst, { recursive: true });
-    fs.rmSync(src, { recursive: true, force: true });
-  }
-}
-
 export function readPluginManifestVersion(dir: string): string | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(path.join(dir, 'plugin.json'), 'utf8')) as { name?: string; version?: string };
@@ -134,52 +124,125 @@ export function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): v
   } catch {}
 }
 
+// A valid manifest alone is insufficient to launch the CLI after a swap.
+function restorableVersion(dir: string): string | null {
+  try {
+    if (!fs.lstatSync(dir).isDirectory() || !fs.lstatSync(path.join(dir, 'plugin.json')).isFile() ||
+        !fs.lstatSync(path.join(dir, 'dist')).isDirectory()) return null;
+    const cli = fs.lstatSync(path.join(dir, 'dist', 'agy-oasis.mjs'));
+    return cli.isFile() && cli.size > 0 ? readPluginManifestVersion(dir) : null;
+  } catch { return null; }
+}
+
 export async function saveRollbackSlot(
   oasisHome: string, backupDir: string, fromVersion: string | null, toVersion: string,
 ): Promise<boolean> {
-  const version = readPluginManifestVersion(backupDir) ?? fromVersion;
-  if (!version) return false;
-  const rollbackRoot = path.join(oasisHome, 'rollback');
-  fs.mkdirSync(rollbackRoot, { recursive: true, mode: 0o700 });
-  const slotDir = path.join(rollbackRoot, 'previous-plugin');
-  const nextSlot = path.join(rollbackRoot, `.previous-plugin.next.${process.pid}`);
-  const oldSlot = path.join(rollbackRoot, `.previous-plugin.old.${process.pid}`);
+  const version = restorableVersion(backupDir);
+  if (!version || (fromVersion && fromVersion !== version)) return false;
+  const root = path.join(oasisHome, 'rollback');
+  const slot = path.join(root, 'previous-plugin');
+  let tx: string;
   try {
-    fs.rmSync(nextSlot, { recursive: true, force: true });
-    fs.rmSync(oldSlot, { recursive: true, force: true });
-    await moveDirCrossVolume(backupDir, nextSlot);
-    if (fs.existsSync(slotDir)) await renameWithWinRetry(slotDir, oldSlot);
-    await renameWithWinRetry(nextSlot, slotDir);
-    fs.writeFileSync(
-      path.join(rollbackRoot, 'meta.json'),
-      JSON.stringify({ version, replacedBy: toVersion, savedAt: Date.now() }, null, 2),
-      { mode: 0o600 },
-    );
+    fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+    tx = fs.mkdtempSync(path.join(root, '.snapshot-'));
+  } catch { return false; }
+  const next = path.join(tx, 'next'), old = path.join(tx, 'old'), meta = path.join(tx, 'meta.json');
+  let published = false, committed = false;
+  try {
+    // The caller owns the recovery directory until both the slot and metadata are committed.
+    fs.cpSync(backupDir, next, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+    if (restorableVersion(next) !== version) return false;
+    fs.writeFileSync(meta, JSON.stringify({ version, replacedBy: toVersion, savedAt: Date.now() }), { mode: 0o600 });
+    if (fs.existsSync(slot)) await renameWithWinRetry(slot, old);
+    await renameWithWinRetry(next, slot);
+    published = true;
+    await renameWithWinRetry(meta, path.join(root, 'meta.json'));
+    committed = true;
     return true;
   } catch {
-    if (!fs.existsSync(slotDir) && fs.existsSync(oldSlot)) {
-      try { await renameWithWinRetry(oldSlot, slotDir); } catch {}
-    }
+    try {
+      if (published) await renameWithWinRetry(slot, next);
+      if (fs.existsSync(old)) await renameWithWinRetry(old, slot);
+    } catch {} // Keep the old copy if even the recovery rename failed.
     return false;
   } finally {
-    fs.rmSync(nextSlot, { recursive: true, force: true });
-    fs.rmSync(oldSlot, { recursive: true, force: true });
+    if (committed || !fs.existsSync(old)) {
+      try { fs.rmSync(tx, { recursive: true, force: true }); } catch {}
+    }
   }
 }
 
 export function getRollbackInfo(paths: OasisPaths): RollbackInfo {
   const rollbackRoot = path.join(paths.oasisHome, 'rollback');
   const rollbackDir = path.join(rollbackRoot, 'previous-plugin');
-  const diskVersion = readPluginManifestVersion(rollbackDir);
+  const diskVersion = restorableVersion(rollbackDir);
   if (!diskVersion) return { available: false, version: null, replacedBy: null, savedAt: null, rollbackDir };
   let replacedBy: string | null = null;
   let savedAt: number | null = null;
   try {
-    const meta = JSON.parse(fs.readFileSync(path.join(rollbackRoot, 'meta.json'), 'utf8')) as { replacedBy?: string; savedAt?: number };
-    if (typeof meta.replacedBy === 'string') replacedBy = meta.replacedBy;
-    if (typeof meta.savedAt === 'number') savedAt = meta.savedAt;
+    const meta = JSON.parse(fs.readFileSync(path.join(rollbackRoot, 'meta.json'), 'utf8')) as { version?: string; replacedBy?: string; savedAt?: number };
+    if (meta.version === diskVersion && typeof meta.replacedBy === 'string') replacedBy = meta.replacedBy;
+    if (meta.version === diskVersion && typeof meta.savedAt === 'number') savedAt = meta.savedAt;
   } catch {}
   return { available: true, version: diskVersion, replacedBy, savedAt, rollbackDir };
+}
+
+// Both update directions share one commit point. After the new directory is live,
+// a failed snapshot, status write or restart cannot make the swap un-happen.
+export async function swapStagedPlugin(opts: {
+  paths: OasisPaths; env: NodeJS.ProcessEnv; pluginDir: string; version: string;
+  status: 'completed' | 'rolled_back'; prepare: (dir: string) => void;
+  swapSleepMs?: number; scheduleRestart?: () => void;
+}) {
+  const { paths: { oasisHome }, env, pluginDir, version, status } = opts;
+  const rollback = status === 'rolled_back';
+  const parent = path.dirname(pluginDir);
+  const staging = path.join(oasisHome, 'staging');
+  fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(staging, { recursive: true, mode: 0o700 });
+  const sameVolume = fs.statSync(staging).dev === fs.statSync(parent).dev;
+  const tx = fs.mkdtempSync(path.join(sameVolume ? staging : path.dirname(parent), rollback ? '.agy-oasis-rb-' : '.agy-oasis-upd-'));
+  const staged = path.join(tx, rollback ? 'restore' : OASIS_PLUGIN_NAME);
+  const backup = path.join(tx, rollback ? 'displaced' : 'previous');
+  const pause = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
+  const fromVersion = readPluginManifestVersion(pluginDir);
+  let message = rollback ? `Rolled back Oasis to v${version}` : `Updated Oasis to v${version}`;
+  let saved = false;
+  try {
+    opts.prepare(staged);
+    if (restorableVersion(staged) !== version) throw new Error('Incomplete staged Oasis plugin');
+    assertSafePluginDir(pluginDir);
+    const existing = fs.existsSync(pluginDir);
+    const hasFiles = existing && fs.readdirSync(pluginDir).length > 0;
+    if (existing) await renameWithWinRetry(pluginDir, backup);
+    try {
+      if (existing && pause > 0) await delay(pause);
+      await renameWithWinRetry(staged, pluginDir);
+    } catch (err) {
+      if (existing && !fs.existsSync(pluginDir)) {
+        try { await renameWithWinRetry(backup, pluginDir); } catch {}
+      }
+      if (fs.existsSync(backup)) throw new Error(`Swap failed. Original plugin retained at ${backup}`, { cause: err });
+      throw err;
+    }
+    saved = !hasFiles || await saveRollbackSlot(oasisHome, backup, fromVersion, version);
+    if (!saved) message += `. Could not save rollback snapshot. Original plugin retained at ${backup}`;
+  } finally {
+    if (saved || !fs.existsSync(backup)) {
+      try { fs.rmSync(tx, { recursive: true, force: true }); } catch {}
+    }
+  }
+  refreshCliLauncher(pluginDir, env);
+  try {
+    fs.writeFileSync(path.join(oasisHome, 'update-state.json'),
+      JSON.stringify({ status, fromVersion, version, at: Date.now() }), { mode: 0o600 });
+  } catch { message += '. Could not record update status'; }
+  let restarting = false;
+  if (opts.scheduleRestart) {
+    try { opts.scheduleRestart(); restarting = true; }
+    catch { message += '. Automatic restart failed. Please restart manually'; }
+  }
+  return { fromVersion, message, restarting };
 }
 
 export async function rollbackPluginUpdate(opts: {
@@ -191,7 +254,6 @@ export async function rollbackPluginUpdate(opts: {
   const env = opts.env ?? process.env;
   const pluginDir = resolvePluginDir(env);
   const lockPath = path.join(opts.paths.oasisHome, 'update.lock');
-  const statePath = path.join(opts.paths.oasisHome, 'update-state.json');
   let releaseLock: (() => void) | null = null;
   try {
     releaseLock = acquireUpdateLock(lockPath);
@@ -199,55 +261,11 @@ export async function rollbackPluginUpdate(opts: {
     if (!info.available || !info.version) {
       return { ok: false, status: 'failed', error: 'No previous Oasis version is saved for rollback.' };
     }
-    assertSafePluginDir(pluginDir);
-    const currentVersion = readPluginManifestVersion(pluginDir);
-    const pluginsParent = path.dirname(pluginDir);
-    fs.mkdirSync(pluginsParent, { recursive: true, mode: 0o700 });
-    const stagingBase = path.join(opts.paths.oasisHome, 'staging');
-    fs.mkdirSync(stagingBase, { recursive: true, mode: 0o700 });
-    const sameVol = fs.statSync(stagingBase).dev === fs.statSync(pluginsParent).dev;
-    const txRoot = fs.mkdtempSync(path.join(sameVol ? stagingBase : path.dirname(pluginsParent), '.agy-oasis-rb-'));
-    const stagedRestore = path.join(txRoot, 'restore');
-    const displacedCurrent = path.join(txRoot, 'displaced');
-    const swapSleepMs = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
-    let committed = false;
-    try {
-      fs.cpSync(info.rollbackDir, stagedRestore, { recursive: true });
-      const hadExisting = fs.existsSync(pluginDir);
-      if (hadExisting) await renameWithWinRetry(pluginDir, displacedCurrent);
-      try {
-        if (hadExisting && swapSleepMs > 0) await delay(swapSleepMs);
-        await renameWithWinRetry(stagedRestore, pluginDir);
-        committed = true;
-      } catch (swapErr) {
-        if (hadExisting && fs.existsSync(displacedCurrent) && !fs.existsSync(pluginDir)) {
-          try { await renameWithWinRetry(displacedCurrent, pluginDir); } catch {}
-        }
-        throw swapErr;
-      }
-      if (hadExisting && fs.existsSync(displacedCurrent)) {
-        await saveRollbackSlot(opts.paths.oasisHome, displacedCurrent, currentVersion, info.version);
-      }
-      refreshCliLauncher(pluginDir, env);
-    } finally {
-      if (committed || !fs.existsSync(displacedCurrent)) {
-        try { fs.rmSync(txRoot, { recursive: true, force: true }); } catch {}
-      }
-    }
-    fs.writeFileSync(
-      statePath,
-      JSON.stringify({ status: 'rolled_back', fromVersion: currentVersion, version: info.version, at: Date.now() }),
-      { mode: 0o600 },
-    );
-    opts.scheduleRestart?.();
-    const status = opts.scheduleRestart ? 'restarting' : 'rolled_back';
-    return {
-      ok: true,
-      status,
-      fromVersion: currentVersion,
-      restoredVersion: info.version,
-      message: `Rolled back Oasis to v${info.version}`,
-    };
+    const { message, restarting, fromVersion } = await swapStagedPlugin({
+      ...opts, env, pluginDir, version: info.version, status: 'rolled_back',
+      prepare: (dir) => fs.cpSync(info.rollbackDir, dir, { recursive: true }),
+    });
+    return { ok: true, status: restarting ? 'restarting' : 'rolled_back', fromVersion, restoredVersion: info.version, message };
   } catch (err) {
     return { ok: false, status: 'failed', error: err instanceof Error ? err.message : String(err) };
   } finally {

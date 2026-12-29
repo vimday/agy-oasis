@@ -8,7 +8,7 @@ interface BoundaryState {
   copied: boolean;
 }
 
-class StudioErrorBoundary extends Component<{ children: ComponentChildren }, BoundaryState> {
+export class StudioErrorBoundary extends Component<{ children: ComponentChildren }, BoundaryState> {
   override state: BoundaryState = { error: null, copied: false };
 
   static override getDerivedStateFromError(error: Error): Partial<BoundaryState> {

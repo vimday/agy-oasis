@@ -49,20 +49,27 @@ export async function ensureHubStudioInjected(
   if (!targetManager) return { ok: true, loaded: false, targetId: null, reason: 'cdp_unavailable' };
   const resolvedId = resolveHubTargetId(targetManager, targetId ?? undefined);
   if (!resolvedId) return { ok: true, loaded: false, targetId: null, reason: 'no_attached_hubs' };
-  const already = await targetManager.evaluateTarget(
-    resolvedId,
-    `typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'`,
-    { timeoutMs: 2500 },
-  ).catch(() => false);
+  const ready = `typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'
+    && typeof globalThis.OasisStudio?.unmountEmbeddedStudio === 'function'
+    && typeof globalThis.OasisStudio?.STUDIO_CSS === 'string'`;
+  const already = await targetManager.evaluateTarget(resolvedId, ready, { timeoutMs: 2500 }).catch(() => false);
   if (already === true) return { ok: true, loaded: true, targetId: resolvedId };
   const code = readStudioBundleSource(baseDir, studioBundlePath);
   if (!code) {
     diagnostics?.record('warn', 'cdp', 'STUDIO_BUNDLE_MISSING', 'studio-ui.js not found for lazy Hub injection');
     return { ok: false, loaded: false, targetId: resolvedId, reason: 'bundle_missing' };
   }
+  // esbuild's "var OasisStudio" is local to the evaluation wrapper. Publish
+  // it explicitly and only on an attached stage, never on a host still booting.
   const ok = await targetManager.evaluateTarget(
     resolvedId,
-    `(() => { ${code}\nreturn typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'; })()`,
+    `(() => {
+      if (!globalThis.__OasisStage) return false;
+      if (${ready}) return true;
+      ${code}
+      globalThis.OasisStudio = OasisStudio;
+      return ${ready};
+    })()`,
     { timeoutMs: 8000 },
   ).catch(() => false);
   return { ok: ok === true, loaded: ok === true, targetId: resolvedId, ...(ok === true ? {} : { reason: 'eval_failed' }) };

@@ -1,5 +1,48 @@
 # Changelog
 
+## 2.31.0 (2026-12-29)
+
+## English
+
+### Security Hardening, 28 Native Antigravity Theme Plugins, Refined Flagship Design Language & Environment-Harmonized Desktop Companion
+- **Full-Stack Security & Reliability Hardening (`rule-webhook.ts`, `vault-platform.ts`, `credential-vault.ts`, `proxy-redirect.ts`, `sidecar-http.ts`, `sidecar-sdk-routes.ts`, `ssh-discovery.ts`, `update-installer.ts`):**
+  - Eliminated Webhook DNS-rebinding TOCTOU by pinning the validated IP from `dns.lookup` directly onto a `node:https` TLS socket (`servername: host`, `rejectUnauthorized: true`, blocking 3xx redirects).
+  - Replaced interpolated PowerShell strings in Windows Credential Manager with a static zero-interpolation script reading `$env:OASIS_VAULT_TARGET` and `$env:OASIS_VAULT_SECRET_B64`, eliminating Unicode smart-quote (`\u2018`/`\u2019`) injection surfaces.
+  - Added strict SSRF and downgrade guards on proxy redirects (`PROXY_REDIRECT_PRIVATE_TARGET` blocks public-to-private/loopback/metadata hops; `PROXY_REDIRECT_DOWNGRADE` blocks `https → http`).
+  - Tightened `isAllowedSidecarHost` to reject arbitrary single-label intranet hostnames while keeping Antigravity plugin & loopback port-forward hosts allowed, and enforced `Host` validation BEFORE static HTML jail delivery; added leading-dash flag guards (`isSafeCliToken`) on `agentapi` routes and strict base64 validation on SSH remote bootstrap.
+  - Added `isMarketplaceManagedInstall` (skipping out-of-band self-update when `.marketplace-managed` is present) and `verifyDetachedEd25519Signature` support in `update-installer.ts`.
+- **28 Official Native Antigravity Theme Plugins & Standalone Marketplace Pack (`native-theme-plugin.ts`, `scripts/build.mjs`, `plugin/plugin.json`, `plugin/README.md`):**
+  - Built an official Antigravity `themes/<id>.json` generator shipping all **14 dual-polarity Oasis flagships** (**28 native themes**, strictly within the 32-theme cap, strictly opaque `#RRGGBB` core seeds, zero reserved built-in label collisions, full Prism syntax maps, and WCAG AA `>= 4.5:1` / AAA `>= 7.0:1` guarantees) directly inside `dist/plugin/themes/` — selectable natively under **Settings > Appearance > Preset** with zero CDP required.
+  - Staged a zero-code, zero-CDP standalone Marketplace Theme Plugin pack at `dist/marketplace-themes/` (`agy-oasis-themes`, 124 KB, `agy plugin validate --strict` 0 findings), removed stale `plugin/.DS_Store`, and updated plugin manifests & README counts (`24 → 42`).
+- **Flagship Trio Precision & Global Design Language Across All 42 Themes (`presets-meta.ts`, `preset-syntax.ts`, `token-generator.ts`, `css-compiler.ts`, `host-css-layers.ts`, `styles.ts`, `styles-controls.ts`, `styles-full.ts`):**
+  - Precision-calibrated the flagship trio fusing **Ghostty typography × Neovim syntax × Linear restraint × Dieter Rams industrial craft**: **Atelier** (default · matte graphite `#111318` / Swiss ceramic `#F6F6F4` with Nordic periwinkle focus and calibrated lavender/mint-teal syntax), **Flexoki** (warm cotton paper `#FDFAEF` / anti-halation sumi-espresso `#13110F` for 8-hour comfort), and **Nocturne** (midnight blue-violet obsidian `#11121A` / porcelain twilight `#F3F5FB` with ice-cyan & coral-rose accents).
+  - Elevated **all 42 themes** with unified motion cadence tokens (`--oasis-dur-press: 120ms`, `--oasis-dur-panel: 210ms`, `--oasis-dur-theme: 360ms`), de-carded sidebar rows (tonal wash + 2px left accent rail instead of nested boxes), recessed Dieter Rams code wells with hairline headers & quiet tabular line numbers, low-fatigue harmonized semantic colors (eliminating zero-red RGB green clipping in light mode), and strict overlay-only Liquid Glass.
+- **Environment-Harmonized macOS Desktop Companion (`OasisDesktopPetCanvas.swift`, `OasisDesktopPetMetal.swift`):**
+  - Tinted Metal contact shadows (`shadowRGB`) and ambient rim lighting subtly to the active theme's surface and accent while preserving 100% original character artwork.
+  - Added smoothly damped **Calm Busy-State Presence** (`busyPresenceAlpha`: recedes gently to `0.80–0.93` during sustained `working`/`reading` when unengaged, gliding swiftly back to `1.0` on hover, interaction, `waiting`, `error`, or `idle`).
+- **Runtime, Audio, Usage & Rollback Reliability (`native-studio-loader.ts`, `stage-audio.ts`, `update-rollback.ts`, `oasis-db-usage.ts`, `daemon-loops.ts`, `PetSpecimenVisual.tsx`, `OasisDesktopPetLocalClip.swift`):**
+  - Hardened cold-Hub Studio lazy loading, ambient soundscape audio lifecycle teardown, atomic update rollback recovery, exact UTC-boundary usage window queries, custom pet WebP/specimen rendering, and Studio overview/quota card spacing (`747` automated tests passing).
+
+## 简体中文
+
+### 全栈安全深度加固、28 套原生 Antigravity 主题插件、旗舰设计语言升级与环境融合桌面伴侣
+- **全栈安全与可靠性加固（`rule-webhook.ts`、`vault-platform.ts`、`credential-vault.ts`、`proxy-redirect.ts`、`sidecar-http.ts`、`sidecar-sdk-routes.ts`、`ssh-discovery.ts`、`update-installer.ts`）：**
+  - Webhook 消除 DNS 重绑定 TOCTOU 窗口：将通过安全校验的解析 IP 直接固定至 `node:https` TLS 套接字（保留 SNI 主机名与证书校验，禁止 3xx 重定向）。
+  - Windows 凭据库 PowerShell 改为静态零插值脚本，改用环境变量 `OASIS_VAULT_TARGET` / `OASIS_VAULT_SECRET_B64` 传参，彻底根除 Unicode 弯引号注入面。
+  - 代理重定向新增公网跳私网/回环/元数据拦截（`PROXY_REDIRECT_PRIVATE_TARGET`）与 `https → http` 降级拦截（`PROXY_REDIRECT_DOWNGRADE`）。
+  - 收紧 Sidecar `Host` 白名单（拒绝任意单标签内网域名，并将校验前移至静态文件响应之前）；为 `agentapi` 路由补齐防 `-` 旗标注入校验，为 SSH 远端引导脚本补齐严格 Base64 校验；更新器新增 Marketplace 托管检测与 Ed25519 分离签名验签能力。
+- **28 套官方原生 Antigravity 主题插件与独立市场包（`native-theme-plugin.ts`、`scripts/build.mjs`、`plugin/plugin.json`、`plugin/README.md`）：**
+  - 新增官方 `themes/<id>.json` 生成器，将 **14 大双极旗舰（28 套深浅主题，严守 32 套上限、核心色严禁透明、零内置保留名冲突、全量 Prism 语法与 WCAG AA/AAA 对比度）** 直接随插件发布，无需开启 CDP 即可在 Antigravity **设置 → 外观 → 预设** 一键启用。
+  - 构建产物同步生成零代码、零 CDP 的纯主题市场包 `dist/marketplace-themes/`（`agy-oasis-themes`，124 KB，`agy plugin validate --strict` 零警告），清理冗余 `.DS_Store` 并同步清单与文档中的 42 主题描述。
+- **三旗舰精修与全部 42 套主题统一设计语言（`presets-meta.ts`、`preset-syntax.ts`、`token-generator.ts`、`css-compiler.ts`、`host-css-layers.ts`、`styles.ts`、`styles-controls.ts`、`styles-full.ts`）：**
+  - 融合 **Ghostty 排版 × Neovim 语法层次 × Linear 克制感 × Dieter Rams 工业设计** 精修三大旗舰：**静域青石 Atelier**（默认主题 · 哑光石墨 `#111318` / 陶瓷白 `#F6F6F3` + 淡紫/薄荷青语法）、**墨纸柔光 Flexoki**（温润宣纸 `#FDFAEF` / 抗光晕松烟墨 `#13110F`）与 **星夜琉璃 Nocturne**（午夜蓝紫 `#11121A` / 浅瓷暮光 `#F3F5FB` + 冰青/珊瑚色）。
+  - 面向 **全部 42 套主题** 统一升级动效节律令牌（按钮 `120ms` / 面板 `210ms` / 主题切换 `360ms`）、侧栏去卡片化（柔和面色 + 2px 左侧高亮轨取代嵌套边框）、Dieter Rams 内凹代码井（细线标题栏 + 静谧等宽行号）、全主题统一低疲劳语义色与仅限浮层的液态毛玻璃。
+- **桌宠环境融合与专注减噪（`OasisDesktopPetCanvas.swift`、`OasisDesktopPetMetal.swift`）：**
+  - 在完整保留角色原画的前提下，使 Metal 接地投影色（`shadowRGB`）与环境边缘光随当前主题表面与主色柔和融合。
+  - 新增平滑阻尼 **工作期安静退场（Calm Busy-State Presence）**：持续处于 `working`/`reading` 且未被触碰悬停时柔降存在感（透明度缓降至 `0.80–0.93`），悬停、互动、待确认或空闲时迅捷回升至 `1.0`。
+- **运行时、音景、统计与回滚可靠性加固（`native-studio-loader.ts`、`stage-audio.ts`、`update-rollback.ts`、`oasis-db-usage.ts`、`daemon-loops.ts`、`PetSpecimenVisual.tsx`、`OasisDesktopPetLocalClip.swift`）：**
+  - 加固冷启动 Hub 懒加载 Studio、专注音景生命周期释放、原子回滚恢复、跨 UTC 日边界统计查询、自定义宠物 WebP 与预览渲染及 Studio 卡片排版（全量 `747` 项自动化测试通过）。
+
 ## 2.30.0 (2026-12-29)
 
 ## English

@@ -4,6 +4,18 @@ export {
   buildAgyCliThemeJson,
   syncAgyCliThemes
 } from './agy-cli-themes.js';
+export {
+  buildAllNativeAntigravityThemes,
+  buildNativeAntigravityTheme,
+  NATIVE_THEME_PRESET_IDS,
+  nativeThemeLabel,
+  RESERVED_ANTIGRAVITY_THEME_LABELS,
+  writeNativeThemesDir,
+} from './native-theme-plugin.js';
+export type {
+  AntigravityNativeThemeJson,
+  WriteNativeThemesResult,
+} from './native-theme-plugin.js';
 export type {
   AgyCliThemeJson,
   SyncAgyCliThemesOptions,

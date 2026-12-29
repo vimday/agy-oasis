@@ -332,8 +332,10 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
   if (opts.enableBackgroundTimers) {
     bgTimer = startDaemonBackgroundLoops({
       settings, power, aggregator, focusChronometer, quotaService, fxCache, marketBridge, safetyMonitor, audioBridge, diagnostics,
-      isClosing: () => closing, onUsageSync: () => { runUsageFolderSync({ db, paths, power, settings }); },
-      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); desktopPetSync?.sync('telemetry'); desktopPetSync?.tickAmbient(); } },
+      isClosing: () => closing, checkStillOwner, onUsageSync: () => runUsageFolderSync({ db, paths, power, settings }).records > 0,
+      hasExpiredUsage: (range) => sseHub.size > 0 && db.countRequestEvents(range) > 0,
+      onPetTick: () => { desktopPetSync?.sync('telemetry'); desktopPetSync?.tickAmbient(); },
+      onTick: () => { if (checkStillOwner()) { scheduleBroadcastDiff(); scheduleBroadcastStage(); desktopPetSync?.sync('telemetry'); } },
       onStageOnly: () => { if (checkStillOwner()) scheduleBroadcastStage(); },
       onMirrorChange: () => { if (checkStillOwner()) desktopPetSync?.sync('mirror'); },
     });

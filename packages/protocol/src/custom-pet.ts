@@ -41,10 +41,10 @@ export const OasisPetStateAnimSchema = z.object({
   startCol: z.number().int().min(0).max(31).default(0),
   fps: z.number().min(1).max(30).default(8),
   loop: z.boolean().default(true),
-  mode: OasisPetLoopModeSchema.default('loop'),
+  mode: OasisPetLoopModeSchema.optional(),
   flipX: z.boolean().optional(),
   stridePx: z.number().min(4).max(256).optional(),
-});
+}).transform((s) => ({ ...s, mode: s.mode ?? (s.loop ? 'loop' : 'oneshot') }));
 export type OasisPetStateAnim = z.infer<typeof OasisPetStateAnimSchema>;
 
 const QuipListSchema = z.array(z.string().trim().min(1).max(120)).max(24);
@@ -111,6 +111,7 @@ export interface CustomDesktopPetSummary {
   readonly rows: number;
   readonly frameWidth: number;
   readonly frameHeight: number;
+  readonly facing?: 'left' | 'right';
   readonly blendMode: OasisPetBlendMode;
   readonly physics: OasisPetPhysics;
   readonly atlasUrl: string;

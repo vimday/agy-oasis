@@ -135,8 +135,9 @@ export class Win32CredmanVault implements CredentialVault {
   }
 
   async read(target: string): Promise<Buffer | null> {
-    const script = buildWindowsCredmanScript('read', target);
-    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000 });
+    const script = buildWindowsCredmanScript('read');
+    const env = { ...process.env, OASIS_VAULT_TARGET: target };
+    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000, env });
     if (res.status !== 0) return null;
     const b64 = res.stdout.toString('utf8').trim();
     return b64 ? Buffer.from(b64, 'base64') : null;
@@ -147,8 +148,9 @@ export class Win32CredmanVault implements CredentialVault {
     const hash = hashBuf(buf);
     const b64 = buf.toString('base64');
     zeroBuffer(buf);
-    const script = buildWindowsCredmanScript('write', target, b64);
-    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000 });
+    const script = buildWindowsCredmanScript('write');
+    const env = { ...process.env, OASIS_VAULT_TARGET: target, OASIS_VAULT_SECRET_B64: b64 };
+    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000, env });
     if (res.status !== 0) {
       return { ok: false, unavailable: Boolean(res.error), error: 'Failed to store DPAPI credential' };
     }
@@ -156,8 +158,9 @@ export class Win32CredmanVault implements CredentialVault {
   }
 
   async remove(target: string): Promise<boolean> {
-    const script = buildWindowsCredmanScript('delete', target);
-    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000 });
+    const script = buildWindowsCredmanScript('delete');
+    const env = { ...process.env, OASIS_VAULT_TARGET: target };
+    const res = await this.run(this.psExe, ['-NoProfile', '-NonInteractive', '-Command', '-'], { input: script, timeout: 8000, env });
     return res.status === 0;
   }
 

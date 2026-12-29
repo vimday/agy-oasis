@@ -42,6 +42,7 @@ export interface StudioPetSpriteSheet {
   readonly fps: number;
   readonly frameWidth?: number;
   readonly frameHeight?: number;
+  readonly flipX?: boolean;
   readonly loop: 'loop' | 'pingpong' | 'oneshot';
   readonly blendMode: OasisPetBlendMode;
 }

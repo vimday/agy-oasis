@@ -147,7 +147,7 @@ describe('Composer stability hardening & Atelier flagship dual-polarity theme', 
     assert.equal(lightSeed.mode, 'light');
     assert.equal(darkSeed.mode, 'dark');
     assert.equal(lightSeed.surfaceHue, 80);
-    assert.equal(darkSeed.surfaceHue, 264);
+    assert.equal(darkSeed.surfaceHue, 266);
 
     for (const [label, seed] of [['light', lightSeed], ['dark', darkSeed]]) {
       const tokens = themeEngine.generateThemeTokens(seed);
@@ -177,7 +177,7 @@ describe('Composer stability hardening & Atelier flagship dual-polarity theme', 
 
     // Preserves user tuning delta across Light -> Dark polarity switch
     const tunedDark = themeEngine.seedFromOklchParams({ ...cfg.theme.params, accentHue: 244, contrast: 1.1 }, { presetId: 'atelier', systemMode: 'dark' });
-    assert.equal(tunedDark.accentHue, 244);
+    assert.equal(tunedDark.accentHue, 246);
     assert.equal(tunedDark.contrast, 1.1);
 
     // Anti-mud guard prevents warm light presets (mist) from turning muddy khaki in auto-dark

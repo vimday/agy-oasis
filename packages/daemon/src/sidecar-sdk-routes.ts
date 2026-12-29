@@ -52,6 +52,10 @@ function execAgentApi(
  * Delegates to `ANTIGRAVITY_AGENTAPI_EXE` when available, with clean local DB/CDP fallbacks
  * so `preload.js` emits ZERO 404s and `/compact` works reliably across all environments.
  */
+function isSafeCliToken(val: string): boolean {
+  return Boolean(val) && !val.startsWith('-') && !/[\x00-\x1f\x7f]/.test(val);
+}
+
 export async function handleSidecarSdkRoutes(
   req: IncomingMessage,
   res: ServerResponse,
@@ -66,7 +70,7 @@ export async function handleSidecarSdkRoutes(
       body.conversationId ?? url.searchParams.get('conversationId') ?? ctx.env.ANTIGRAVITY_CONVERSATION_ID ?? '',
     ).trim();
 
-    if (conversationId) {
+    if (conversationId && isSafeCliToken(conversationId)) {
       const viaApi = await execAgentApi(['get-conversation-metadata', conversationId], ctx.env, undefined, 3_000);
       if (viaApi.ok) {
         sendJson(res, 200, { ok: true, ...viaApi.data });
@@ -101,10 +105,15 @@ export async function handleSidecarSdkRoutes(
     const title = typeof body.title === 'string' ? body.title : undefined;
     const projectId = typeof body.projectId === 'string' ? body.projectId : undefined;
 
+    if (conversationId && !isSafeCliToken(conversationId)) {
+      sendJson(res, 400, { ok: false, error: 'invalid conversationId' });
+      return true;
+    }
+
     if (conversationId && message) {
       const args = ['send-message'];
-      if (title) args.push('--title', title);
-      args.push(conversationId, message);
+      if (title && isSafeCliToken(title)) args.push('--title', title);
+      args.push('--', conversationId, message);
       const viaApi = await execAgentApi(args, ctx.env, projectId);
       if (viaApi.ok) {
         sendJson(res, 200, { ok: true, via: 'agentapi', ...viaApi.data });
@@ -144,8 +153,13 @@ export async function handleSidecarSdkRoutes(
     const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : 'flash';
     const projectId = typeof body.projectId === 'string' ? body.projectId : undefined;
 
+    if (!isSafeCliToken(model)) {
+      sendJson(res, 400, { ok: false, error: 'invalid model' });
+      return true;
+    }
+
     if (message) {
-      const viaApi = await execAgentApi(['new-conversation', '--model', model, message], ctx.env, projectId);
+      const viaApi = await execAgentApi(['new-conversation', '--model', model, '--', message], ctx.env, projectId);
       if (viaApi.ok) {
         sendJson(res, 200, { ok: true, via: 'agentapi', ...viaApi.data });
         return true;

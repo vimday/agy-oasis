@@ -50,7 +50,7 @@ function buildConfirmoStates(rowFrames: readonly number[], fps = 10): Record<str
     idle:    { row: 0, frames: f(0), startCol: 0, fps: Math.max(4, fps - 2), loop: true, mode: 'loop' },
     walk:    { row: 1, frames: f(1), startCol: 0, fps: Math.max(6, fps), loop: true, mode: 'loop' },
     happy:   { row: 1, frames: f(1), startCol: 0, fps: Math.max(6, fps), loop: true, mode: 'loop' },
-    excited: { row: 2, frames: f(2), startCol: 0, fps: Math.max(8, fps + 2), loop: true, mode: 'loop' },
+    excited: { row: 2, frames: f(2), startCol: 0, fps: Math.min(30, Math.max(8, fps + 2)), loop: true, mode: 'loop' },
     sleep:   { row: 3, frames: f(3), startCol: 0, fps: 4, loop: true, mode: 'loop' },
     working: { row: 4, frames: f(4), startCol: 0, fps: Math.max(6, fps), loop: true, mode: 'loop' },
     waiting: { row: 0, frames: f(0), startCol: 0, fps: Math.max(4, fps - 2), loop: true, mode: 'loop' },
@@ -194,9 +194,10 @@ export function importCustomPetFromBuffers(
     { cols: grid.cols, rows: grid.rows, frameWidth, frameHeight },
     opts.chromakey ?? 'auto',
   );
-  const { atlasBuf: outAtlasBuf, ext: outExt, previewBuf, chromakeyApplied, rowFrames } = processed;
+  const { atlasBuf: outAtlasBuf, ext: outExt, chromakeyApplied, rowFrames } = processed;
 
   const fps = Math.max(1, Math.min(30, opts.fps ?? codexMeta?.fps ?? 10));
+  if (!Number.isFinite(fps)) throw new Error('Invalid sprite frame rate');
   const defaultStates = grid.sourceFormat === 'confirmo-8x7'
     ? buildConfirmoStates(rowFrames, fps)
     : (grid.sourceFormat === 'codex-8x9' || grid.sourceFormat === 'codex-8x11')
@@ -219,7 +220,6 @@ export function importCustomPetFromBuffers(
     ...(codexMeta?.description ? { description: String(codexMeta.description).slice(0, 240) } : {}),
     sourceFormat: grid.sourceFormat,
     atlas: `atlas.${outExt}`,
-    ...(previewBuf ? { preview: 'preview.png' } : {}),
     cols: grid.cols,
     rows: grid.rows,
     frameWidth,
@@ -231,14 +231,20 @@ export function importCustomPetFromBuffers(
     createdAt: new Date().toISOString(),
   });
 
+  // Auto preserves authored timings. A user-selected FPS applies to every state.
+  if (opts.fps !== undefined) for (const state of Object.values(manifest.states)) state.fps = fps;
+  const previewBuf = processed.preview(manifest.states.idle!);
+  if (previewBuf) manifest.preview = 'preview.png';
+
   const targetDir = resolveConfinedPath(petArtRoot, slug, { mustExist: false, allowSymlink: false });
   ensureSecureDir(targetDir, SECURE_DIR_MODE);
-  const staleAtlas = join(targetDir, `atlas.${outExt === 'png' ? 'webp' : 'png'}`);
-  if (existsSync(staleAtlas)) rmSync(staleAtlas, { force: true });
-  if (!previewBuf && existsSync(join(targetDir, 'preview.png'))) rmSync(join(targetDir, 'preview.png'), { force: true });
   atomicWriteFile(join(targetDir, `atlas.${outExt}`), outAtlasBuf, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
   if (previewBuf) atomicWriteFile(join(targetDir, 'preview.png'), previewBuf, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
   atomicWriteJson(join(targetDir, 'oasis-pet.json'), manifest, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
+  // Keep the previous format readable until its replacement and manifest are both in place.
+  for (const stale of [outExt === 'png' ? 'atlas.webp' : 'atlas.png', ...(!previewBuf ? ['preview.png'] : [])]) {
+    try { rmSync(join(targetDir, stale), { force: true }); } catch { /* committed manifest no longer refers to it */ }
+  }
   return { ok: true, id: slug, characterId: `custom:${slug}`, manifest, dir: targetDir };
 }
 

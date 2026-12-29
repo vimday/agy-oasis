@@ -164,6 +164,10 @@ export function buildSshSpawnArgs(spec: SshConnectionSpec): string[] {
 }
 
 export function buildRemoteBootstrapShell(bundleBase64Gzip: string): string {
+  const cleanB64 = bundleBase64Gzip.trim();
+  if (!cleanB64 || !/^[A-Za-z0-9+/=]+$/.test(cleanB64)) {
+    throw createCodedError('INVALID_REMOTE_BUNDLE', 'Remote worker bundle must be strict base64');
+  }
   // Decodes the esbuild-bundled remote worker into a 0700 temp dir as ssh-remote-worker.mjs so argv[1] triggers stdio startup.
   return [
     'set -eu',
@@ -173,7 +177,7 @@ export function buildRemoteBootstrapShell(bundleBase64Gzip: string): string {
     'chmod 700 "$TMP_DIR"',
     'TMP_WORKER="$TMP_DIR/ssh-remote-worker.mjs"',
     'trap \'rm -rf "$TMP_DIR"\' EXIT INT TERM',
-    `printf '%s' '${bundleBase64Gzip}' | "$NODE_BIN" -e 'const fs=require("node:fs"),z=require("node:zlib");const raw=fs.readFileSync(0,"utf8");fs.writeFileSync(process.argv[1],z.gunzipSync(Buffer.from(raw,"base64")),{mode:0o600});' "$TMP_WORKER"`,
+    `printf '%s' '${cleanB64}' | "$NODE_BIN" -e 'const fs=require("node:fs"),z=require("node:zlib");const raw=fs.readFileSync(0,"utf8");fs.writeFileSync(process.argv[1],z.gunzipSync(Buffer.from(raw,"base64")),{mode:0o600});' "$TMP_WORKER"`,
     '"$NODE_BIN" "$TMP_WORKER"',
   ].join('\n') + '\n';
 }

@@ -1,14 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { gunzipSync } from 'node:zlib';
-import { isValidPluginVersion, normalizeVersionTag, OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
+import { isValidPluginVersion, normalizeVersionTag, OASIS_PLUGIN_NAME, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
 import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase } from './update-checker.js';
 import {
   acquireUpdateLock, assertSafePluginDir, quoteShellPath, readPluginManifestVersion,
-  refreshCliLauncher, renameWithWinRetry, resolvePluginDir, resolveSwapSleepMs, saveRollbackSlot,
+  resolvePluginDir, swapStagedPlugin,
 } from './update-rollback.js';
 
 const MAX_BUNDLE_DOWNLOAD_BYTES = 48 * 1024 * 1024;
@@ -135,16 +134,44 @@ function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): vo
   }
 }
 
+/** Verifies a detached Ed25519 signature (base64) against raw bundle bytes using a pinned PEM public key. */
+export function verifyDetachedEd25519Signature(
+  payload: Buffer,
+  signatureBase64: string,
+  publicKeyPem: string,
+): boolean {
+  try {
+    const clean = signatureBase64.trim();
+    if (!clean || !/^[A-Za-z0-9+/=]+$/.test(clean)) return false;
+    const sig = Buffer.from(clean, 'base64');
+    if (sig.byteLength !== 64) return false;
+    return cryptoVerify(null, payload, publicKeyPem, sig);
+  } catch {
+    return false;
+  }
+}
+
+/** Detects Marketplace-managed installations so out-of-band self-update never overwrites them. */
+export function isMarketplaceManagedInstall(pluginDir: string): boolean {
+  try {
+    if (fs.existsSync(path.join(pluginDir, '.marketplace-managed'))) return true;
+    const raw = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { managedBy?: unknown };
+    return raw.managedBy === 'marketplace';
+  } catch {
+    return false;
+  }
+}
+
 export async function applyPluginUpdate(opts: {
   paths: OasisPaths; env?: NodeJS.ProcessEnv; updateService: OasisUpdateService; fetchFn?: UpdateFetchFn;
   channel?: UpdateChannel; expectedVersion?: string; bundleUrl?: string; sha256?: string; sha256Url?: string;
+  signatureBase64?: string; publicKeyPem?: string;
   swapSleepMs?: number; scheduleRestart?: () => void;
 }): Promise<ApplyUpdateResult> {
   const env = opts.env ?? process.env;
   const fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
   const pluginDir = resolvePluginDir(env);
   const lockPath = path.join(opts.paths.oasisHome, 'update.lock');
-  const statePath = path.join(opts.paths.oasisHome, 'update-state.json');
 
   let releaseLock: (() => void) | null = null;
   const pinnedVersion = opts.expectedVersion ? (normalizeVersionTag(opts.expectedVersion) || opts.expectedVersion.trim()) : undefined;
@@ -152,6 +179,9 @@ export async function applyPluginUpdate(opts: {
   try {
     releaseLock = acquireUpdateLock(lockPath);
     assertSafePluginDir(pluginDir);
+    if (isMarketplaceManagedInstall(pluginDir)) {
+      throw new Error('Oasis is managed by Antigravity Marketplace; update it from the Plugins Manager.');
+    }
 
     let bundleUrl = opts.bundleUrl;
     let expectedSha = opts.sha256;
@@ -205,48 +235,23 @@ export async function applyPluginUpdate(opts: {
     const gzBytes = Buffer.from(await binRes.arrayBuffer());
 
     opts.updateService.setInstallPhase('verifying', targetVersion);
+    if (opts.publicKeyPem) {
+      if (!opts.signatureBase64 || !verifyDetachedEd25519Signature(gzBytes, opts.signatureBase64, opts.publicKeyPem)) {
+        throw new Error('Release archive Ed25519 signature verification failed');
+      }
+    }
     const decoded = validateAndDecodeReleaseBundle(gzBytes, expectedSha!, targetVersion);
     targetVersion = decoded.version;
 
     opts.updateService.setInstallPhase('installing', targetVersion);
-    const pluginsParent = path.dirname(pluginDir);
-    fs.mkdirSync(pluginsParent, { recursive: true, mode: 0o700 });
-    const stagingBase = path.join(opts.paths.oasisHome, 'staging');
-    fs.mkdirSync(stagingBase, { recursive: true, mode: 0o700 });
-    const sameVol = fs.statSync(stagingBase).dev === fs.statSync(pluginsParent).dev;
-    const txRoot = fs.mkdtempSync(path.join(sameVol ? stagingBase : path.dirname(pluginsParent), '.agy-oasis-upd-'));
-    const stageDir = path.join(txRoot, OASIS_PLUGIN_NAME);
-    const backupDir = path.join(txRoot, 'previous');
-    const swapSleepMs = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
-
-    let committed = false;
-    try {
-      prepareStagedPlugin(stageDir, decoded);
-      const hadExisting = fs.existsSync(pluginDir);
-      const priorVersion = hadExisting ? readPluginManifestVersion(pluginDir) : null;
-      if (hadExisting) await renameWithWinRetry(pluginDir, backupDir);
-      try {
-        if (hadExisting && swapSleepMs > 0) await delay(swapSleepMs);
-        await renameWithWinRetry(stageDir, pluginDir);
-        committed = true;
-      } catch (swapErr) {
-        if (hadExisting && fs.existsSync(backupDir) && !fs.existsSync(pluginDir)) {
-          try { await renameWithWinRetry(backupDir, pluginDir); } catch {}
-        }
-        throw swapErr;
-      }
-      if (hadExisting && fs.existsSync(backupDir)) {
-        await saveRollbackSlot(opts.paths.oasisHome, backupDir, priorVersion ?? OASIS_PROTOCOL_VERSION, targetVersion);
-      }
-      refreshCliLauncher(pluginDir, env);
-    } finally {
-      if (committed || !fs.existsSync(backupDir)) { try { fs.rmSync(txRoot, { recursive: true, force: true }); } catch {} }
-    }
-
-    fs.writeFileSync(statePath, JSON.stringify({ status: 'completed', fromVersion: OASIS_PROTOCOL_VERSION, version: targetVersion, at: Date.now() }), { mode: 0o600 });
-    opts.updateService.setInstallPhase(opts.scheduleRestart ? 'restarting' : 'completed', targetVersion);
-    opts.scheduleRestart?.();
-    return { ok: true, status: opts.scheduleRestart ? 'restarting' : 'completed', targetVersion, message: `Updated Oasis to v${targetVersion}` };
+    const result = await swapStagedPlugin({
+      ...opts, env, pluginDir, version: targetVersion, status: 'completed',
+      prepare: (dir) => prepareStagedPlugin(dir, decoded),
+    });
+    const status = result.restarting ? 'restarting' : 'completed';
+    try { opts.updateService.setInstallPhase(status, targetVersion); }
+    catch { result.message += '. Could not notify the update service'; }
+    return { ok: true, status, targetVersion, message: result.message };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     opts.updateService.setInstallPhase('failed', targetVersion, msg);

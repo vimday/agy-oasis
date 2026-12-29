@@ -16,6 +16,7 @@ import {
   resolveNativeSnapshot, rightPanes,
 } from './native-page-state.js';
 export { computeNativePageInsets, computeNativePageTopPx };
+import { loadNativeStudio, STUDIO_LOAD_CSS } from './native-studio-loader.js';
 import { createStageRpcTransport } from './stage-rpc-transport.js';
 
 export interface EmbeddedStudioRuntime {
@@ -26,7 +27,7 @@ export interface EmbeddedStudioRuntime {
 
 function getEmbeddedStudio(): EmbeddedStudioRuntime | null {
   const s = (globalThis as Record<string, unknown>).OasisStudio as Partial<EmbeddedStudioRuntime> | undefined;
-  return s && typeof s.renderEmbeddedStudio === 'function' && typeof s.unmountEmbeddedStudio === 'function'
+  return s && typeof s.STUDIO_CSS === 'string' && typeof s.renderEmbeddedStudio === 'function' && typeof s.unmountEmbeddedStudio === 'function'
     ? (s as EmbeddedStudioRuntime)
     : null;
 }
@@ -36,6 +37,7 @@ export function buildNativePageCss(studioCss = ''): string {
   return `
 :host{all:initial;position:fixed;top:var(--oasis-page-top,0px);right:var(--oasis-page-right,0px);bottom:0;left:var(--oasis-page-left,240px);z-index:2147482600;display:flex;width:auto;height:auto;container-type:inline-size;font:12.5px/1.45 var(--oasis-font,ui-sans-serif,system-ui,-apple-system,sans-serif);-webkit-font-smoothing:antialiased;color:var(--oasis-fg);background:var(--oasis-s0,var(--background,var(--oasis-opaque-surface)))}
 ${SHADOW_POLARITY_CSS}
+${STUDIO_LOAD_CSS}
 ${studioCss}
 .oasis-shadow-root:focus{outline:none}
 .oasis-shadow-root{flex:1 1 auto;width:100%;height:100%;min-width:0;display:flex}
@@ -81,7 +83,8 @@ export function createNativePageModule(
   let observedLayout: (Element | null)[] = [];
   let lastKnownTopPx = 0;
   let studioCssApplied = false;
-  let studioLoadTask: Promise<void> | null = null;
+  let cancelLoad: (() => void) | undefined;
+  const stopLoading = () => { cancelLoad?.(); cancelLoad = undefined; };
 
   const syncHostInsets = (ctx: StageRuntimeContext) => {
     if (!mountHandle) return;
@@ -149,6 +152,7 @@ export function createNativePageModule(
     syncHostInsets(ctx);
     const studio = getEmbeddedStudio();
     if (!studio) return;
+    stopLoading();
     if (!studioCssApplied) {
       studioCssApplied = true;
       mountHandle.setCss(buildNativePageCss(studio.STUDIO_CSS || ''));
@@ -158,15 +162,6 @@ export function createNativePageModule(
       layoutMode: 'full', initialSection: section, navigationKey, connected,
       transport, externalSnapshot: effectiveSnapshot, hostActions,
     });
-  };
-
-  const ensureStudioLoaded = (ctx: StageRuntimeContext) => {
-    if (getEmbeddedStudio() || studioLoadTask) return;
-    if (!ctx.bridge.rpc) return;
-    studioLoadTask = ctx.bridge.rpc('stage.emit', { event: 'loadNativeStudio' })
-      .then(() => { if (open && lastCtx) paint(lastCtx); })
-      .catch(() => {})
-      .finally(() => { studioLoadTask = null; });
   };
 
   // Coalesce telemetry bursts without resetting a pending timer or starving slow RPCs.
@@ -215,8 +210,8 @@ export function createNativePageModule(
     if (!open) prevFocus = captureActiveFocus(lastCtx.doc);
     open = true;
     transport ??= createStageRpcTransport(lastCtx, { onMutated: () => scheduleRefresh() });
-    if (!mountHandle || !mountHandle.host.isConnected) {
-      if (mountHandle) { getEmbeddedStudio()?.unmountEmbeddedStudio(mountHandle.container); mountHandle.dispose(); }
+    if (mountHandle?.host.isConnected === false) lastCtx.doc.body.appendChild(mountHandle.host);
+    if (!mountHandle) {
       const loaded = getEmbeddedStudio();
       studioCssApplied = Boolean(loaded);
       mountHandle = lastCtx.anchors.mountShadowHost('native-page', lastCtx.doc.body, {
@@ -241,7 +236,10 @@ export function createNativePageModule(
     memoBaseSnapshot = null;
     memoEffectiveSnapshot = null;
     paint(lastCtx);
-    ensureStudioLoaded(lastCtx);
+    if (!getEmbeddedStudio() && !cancelLoad) {
+      cancelLoad = loadNativeStudio(lastCtx, mountHandle.container, () => Boolean(getEmbeddedStudio()),
+        () => { if (open && lastCtx) paint(lastCtx); }, () => closePage(true));
+    }
     mountHandle.container.tabIndex = -1;
     mountHandle.container.focus?.({ preventScroll: true });
     if (refreshTimer !== null) { clearTimeout(refreshTimer); refreshTimer = null; }
@@ -252,6 +250,7 @@ export function createNativePageModule(
   const closePage = (syncUrl = true) => {
     if (!open) return;
     open = false;
+    stopLoading();
     refreshing = false;
     refreshQueued = false;
     retryDelay = 1000;
@@ -306,6 +305,9 @@ export function createNativePageModule(
       lastCtx = ctx;
       if (ctx.win.location?.pathname === '/oasis' && !open) openPage('live', false);
       else if (open) {
+        // The host can replace the body during a layout change. Reuse our
+        // ShadowRoot so local edits, scroll position and pending RPCs survive.
+        if (mountHandle?.host.isConnected === false) ctx.doc.body?.appendChild(mountHandle.host);
         bindLayoutObserver(ctx);
         syncHostInsets(ctx);
       }

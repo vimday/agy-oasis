@@ -1,4 +1,5 @@
 import dns from 'node:dns/promises';
+import https from 'node:https';
 import net from 'node:net';
 
 export interface WebhookEventPayload {
@@ -99,6 +100,47 @@ export function buildWebhookPayload(url: URL, ev: WebhookEventPayload): Record<s
   };
 }
 
+function postPinnedHttps(
+  url: URL,
+  pinnedIp: string,
+  bodyStr: string,
+  timeoutMs: number,
+): Promise<{ ok: boolean; status: number }> {
+  return new Promise((resolve, reject) => {
+    const bodyBuf = Buffer.from(bodyStr, 'utf8');
+    const port = url.port ? Number(url.port) : 443;
+    const req = https.request(
+      {
+        host: pinnedIp,
+        port,
+        path: `${url.pathname}${url.search}`,
+        method: 'POST',
+        servername: url.hostname.replace(/^\[|\]$/g, ''),
+        rejectUnauthorized: true,
+        timeout: timeoutMs,
+        headers: {
+          Host: url.host,
+          'Content-Type': 'application/json',
+          'Content-Length': String(bodyBuf.byteLength),
+          'User-Agent': 'agy-oasis-webhook/2.31',
+        },
+      },
+      (res) => {
+        res.resume();
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          reject(new Error(`Webhook redirect blocked (HTTP ${status})`));
+          return;
+        }
+        resolve({ ok: status >= 200 && status < 300, status });
+      },
+    );
+    req.once('timeout', () => { req.destroy(new Error('Webhook request timed out')); });
+    req.once('error', reject);
+    req.end(bodyBuf);
+  });
+}
+
 export async function dispatchRuleWebhook(
   action: { url: string; label?: string },
   ev: Omit<WebhookEventPayload, 'label'>,
@@ -107,26 +149,34 @@ export async function dispatchRuleWebhook(
   const checked = isSafeWebhookUrl(action.url);
   if (!checked.ok) return { ok: false, error: checked.error };
   const host = checked.url.hostname.replace(/^\[|\]$/g, '');
-  if (!opts.skipDnsLookup && net.isIP(host) === 0) {
+  let pinnedIp = net.isIP(host) !== 0 ? host : '';
+  if (!opts.skipDnsLookup && !pinnedIp) {
     try {
       const addrs = await dns.lookup(host, { all: true });
       if (!addrs.length || addrs.some((a) => isPrivateIpAddress(a.address))) {
         return { ok: false, error: `DNS resolved to blocked private address for ${host}` };
       }
+      pinnedIp = addrs[0]!.address;
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'DNS lookup failed' };
     }
   }
-  const fetchFn = opts.fetchFn ?? ((u, init) => fetch(u, init));
   const payload = buildWebhookPayload(checked.url, { ...ev, label: action.label });
+  const bodyStr = JSON.stringify(payload);
+  const timeoutMs = opts.timeoutMs ?? 4000;
   try {
-    const res = await fetchFn(checked.url.toString(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'agy-oasis-webhook/2.30' },
-      body: JSON.stringify(payload),
-      redirect: 'error',
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 4000),
-    });
+    if (opts.fetchFn) {
+      const res = await opts.fetchFn(checked.url.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'agy-oasis-webhook/2.31' },
+        body: bodyStr,
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return { ok: res.ok, status: res.status };
+    }
+    if (!pinnedIp) return { ok: false, error: `Unresolved webhook host: ${host}` };
+    const res = await postPinnedHttps(checked.url, pinnedIp, bodyStr, timeoutMs);
     return { ok: res.ok, status: res.status };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };

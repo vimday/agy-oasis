@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CUSTOM_PET_MAX_ATLAS_BYTES } from '@agy-oasis/protocol';
+import { CUSTOM_PET_MAX_ATLAS_BYTES, type OasisPetStateAnim } from '@agy-oasis/protocol';
 import {
   applyMagentaChromakey, cropCellPng, decodePngRgba, detectRowActiveFrames, encodePngRgba,
 } from './pet-image-codec.js';
@@ -51,6 +51,7 @@ export interface ProcessedAtlasOutput {
   readonly atlasBuf: Buffer;
   readonly ext: 'png' | 'webp';
   readonly previewBuf: Buffer | null;
+  readonly preview: (idle: Pick<OasisPetStateAnim, 'startCol' | 'row' | 'flipX'>) => Buffer | null;
   readonly chromakeyApplied: 'none' | 'magenta';
   readonly rowFrames: number[];
 }
@@ -67,7 +68,7 @@ export function processAtlasPixels(
     if (chromakey === 'magenta') {
       throw new Error('WebP magenta chromakey requires PNG input or dwebp/ffmpeg installed');
     }
-    return { atlasBuf: atlasBuffer, ext: format, previewBuf: null, chromakeyApplied: 'none', rowFrames: defaultFrames };
+    return { atlasBuf: atlasBuffer, ext: format, previewBuf: null, preview: () => null, chromakeyApplied: 'none', rowFrames: defaultFrames };
   }
   const decoded = decodePngRgba(pngBuf);
   const chromakeyApplied = applyMagentaChromakey(decoded.width, decoded.height, decoded.rgba, grid.cols, grid.rows, chromakey);
@@ -76,11 +77,17 @@ export function processAtlasPixels(
   let outExt: 'png' | 'webp' = format;
   if (chromakeyApplied === 'magenta') {
     const keyed = encodePngRgba(decoded.width, decoded.height, decoded.rgba);
-    if (format === 'png' || keyed.length <= CUSTOM_PET_MAX_ATLAS_BYTES) {
-      outBuf = keyed;
-      outExt = 'png';
-    }
+    if (keyed.length > CUSTOM_PET_MAX_ATLAS_BYTES) throw new Error('Keyed sprite atlas exceeds 8 MiB limit');
+    outBuf = keyed;
+    outExt = 'png';
   }
-  const previewBuf = cropCellPng(decoded, 0, 0, grid.frameWidth, grid.frameHeight);
-  return { atlasBuf: outBuf, ext: outExt, previewBuf, chromakeyApplied, rowFrames };
+  // Keep the cell-zero API lazy: importing a non-default idle cell should only encode that one preview.
+  let first: Buffer | undefined;
+  const firstCell = () => first ??= cropCellPng(decoded, 0, 0, grid.frameWidth, grid.frameHeight);
+  return {
+    atlasBuf: outBuf, ext: outExt, chromakeyApplied, rowFrames,
+    get previewBuf() { return firstCell(); },
+    preview: ({ startCol, row, flipX }) => !startCol && !row && !flipX ? firstCell()
+      : cropCellPng(decoded, startCol * grid.frameWidth, row * grid.frameHeight, grid.frameWidth, grid.frameHeight, flipX),
+  };
 }

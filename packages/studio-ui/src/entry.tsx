@@ -1,12 +1,12 @@
 import { render } from 'preact';
 import { OasisEmbeddedApp, type OasisAppProps } from './App.js';
-import { mountStudioUi } from './mount.js';
+import { mountStudioUi, StudioErrorBoundary } from './mount.js';
 import { STUDIO_CSS } from './styles.js';
 
 export { mountStudioUi, OasisEmbeddedApp as OasisApp, STUDIO_CSS };
 
 export function renderEmbeddedStudio(container: Element, props: OasisAppProps): void {
-  render(<OasisEmbeddedApp {...props} />, container);
+  render(<StudioErrorBoundary><OasisEmbeddedApp {...props} /></StudioErrorBoundary>, container);
 }
 
 export function unmountEmbeddedStudio(container: Element): void {

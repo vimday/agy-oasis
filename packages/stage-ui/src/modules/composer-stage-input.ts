@@ -14,6 +14,7 @@ import {
   type VisualizerPulseEvent,
 } from '@agy-oasis/sensory-engine';
 import type { StageRuntimeContext, StageState } from '../types.js';
+import { wantsAmbient } from '../stage-audio.js';
 
 const COMPOSER_TARGET_SELECTOR =
   '[data-testid="agent-input-box"], .surface-composer-card, [data-composer-card], [role="textbox"][contenteditable="true"]';
@@ -71,6 +72,7 @@ export function createComposerStageInputController(opts: {
   let boundDoc: Document | null = null;
   let boundWin: Window | null = null;
   let keyListener: ((e: KeyboardEvent) => void) | null = null;
+  let unlockOnly = false;
   let compStartListener: ((e: CompositionEvent) => void) | null = null;
   let compEndListener: ((e: CompositionEvent) => void) | null = null;
   let pointerListener: ((e: PointerEvent) => void) | null = null;
@@ -151,6 +153,7 @@ export function createComposerStageInputController(opts: {
       if (!ctx) return;
       const composer = findComposerTarget(e.target);
       if (!composer) return;
+      if (unlockOnly) return opts.onUnlockAudio();
 
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const s = ctx.getState();
@@ -204,7 +207,7 @@ export function createComposerStageInputController(opts: {
 
     compEndListener = (e: CompositionEvent) => {
       const ctx = lastCtx;
-      if (!ctx) return;
+      if (!ctx || unlockOnly) return;
       const composer = findComposerTarget(e.target);
       if (!composer) return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -281,7 +284,8 @@ export function createComposerStageInputController(opts: {
       const wantKeys =
         (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || ringOn)) ||
         (!audioMuted && s.config.sensory.acousticEngine !== 'off');
-      if (wantKeys) bindInputListeners(ctx.doc, ctx.win);
+      unlockOnly = !wantKeys && !visSuppressed && wantsAmbient(s.config.sensory);
+      if (wantKeys || unlockOnly) bindInputListeners(ctx.doc, ctx.win);
       else unbindInputListeners();
 
       const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off' && Boolean(activeOverride ?? s.activeConversation?.isActive);

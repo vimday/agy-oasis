@@ -11,6 +11,7 @@ import type { AcousticVoice, DesktopPetBondState, HostAppearanceState, StudioSna
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { pickLiveSession, resolveDesktopPetMood } from './desktop-pet-helpers.js';
 import type { HookReceiver } from './hook-receiver.js';
+import { formatLocalDateKey } from './mcp-focus-recap.js';
 import {
   loadBuiltinPetAtlases, loadCustomDesktopPetSummaries, loadDesktopPetArtUrls, loadDesktopPetPoseManifest,
 } from './pet-assets.js';
@@ -123,10 +124,10 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const liveSessions = telemetryEnabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
 
   const now = new Date();
-  const focusSince = new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10);
+  const focusSince = formatLocalDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 400));
   const focusRows = focusEnabled ? deps.db.listFocusDaily(focusSince) : [];
   const journal = focusEnabled ? deps.focusChronometer?.getJournalStats(undefined, now, focusRows) : undefined;
-  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayKey = formatLocalDateKey(now);
   const todayRow = focusRows.find((r) => r.dateKey === todayKey);
   const todayMinutes = journal ? Math.round(journal.activeMinutes) : Math.round((todayRow?.activeSeconds ?? 0) / 60);
   const tierIndexMap: Record<string, number> = { seed: 1, sprout: 2, grove: 3, canopy: 4, sanctuary: 5 };
@@ -137,9 +138,10 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const { start, end } = dateRange('today', +now);
   const r7 = dateRange('7d', +now);
   const r30 = dateRange('30d', +now);
-  const todayUsage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(start, end, cfg.telemetry) : []);
-  const days7Usage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(r7.start, r7.end, cfg.telemetry) : []);
-  const days30Usage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(r30.start, r30.end, cfg.telemetry) : []);
+  const groups = telemetryEnabled ? deps.db.queryUsageGroups(r30.start, end, cfg.telemetry, [r7.start, start]) : [];
+  const todayUsage = summarizeUsageGroups(groups.filter((g) => g.timestampMs >= start));
+  const days7Usage = summarizeUsageGroups(groups.filter((g) => g.timestampMs >= r7.start));
+  const days30Usage = summarizeUsageGroups(groups);
   const rawReqs = telemetryEnabled ? deps.db.queryRequestEvents({ limit: 150, order: 'desc', endMs: end, includeCli, includeAcp }) : [];
   const anomalyMap = classifyRequestAnomalies(rawReqs);
   const cdpHealth = deps.getTargetManager()?.getHealth();

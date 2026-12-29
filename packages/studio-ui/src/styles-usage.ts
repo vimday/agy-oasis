@@ -1,7 +1,7 @@
 export const USAGE_STYLES = `
 .oasis-day {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 14px; align-items: start;
+  gap: 14px; align-items: stretch;
 }
 .oasis-day-summary { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .oasis-day-summary > .oasis-models { flex: 1; }
@@ -26,7 +26,7 @@ export const USAGE_STYLES = `
 .oasis-weekdays { font-size: 11px; text-align: center; color: var(--oasis-fg3); margin-bottom: -3px; }
 .oasis-heat-cell {
   position: relative; height: clamp(27px, 8.2cqi, 33px);
-  border: 0; border-radius: 7px; padding: 0; cursor: pointer;
+  border: 0; border-radius: 5px; padding: 0; cursor: pointer;
   font: 500 11px/1 var(--oasis-font); color: var(--oasis-fg);
   background: color-mix(in srgb, var(--oasis-fg) 4.5%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-b1) 80%, transparent);
@@ -34,21 +34,20 @@ export const USAGE_STYLES = `
 }
 .oasis-heat-cell[data-level="0"] {
   color: var(--oasis-fg3);
-  background: color-mix(in srgb, var(--oasis-fg) 5%, var(--oasis-s2));
-  box-shadow: inset 0 0 0 1px var(--oasis-b1);
+  background: color-mix(in srgb, var(--oasis-fg) 4%, var(--oasis-s1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-b1) 55%, transparent);
 }
 .oasis-heat-cell[data-level="1"] {
-  background: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-b1));
+  background: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s1));
+  box-shadow: none;
 }
 .oasis-heat-cell[data-level="2"] {
-  background: color-mix(in srgb, var(--oasis-accent) 38%, var(--oasis-s1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 34%, var(--oasis-b1));
+  background: color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-s1));
+  box-shadow: none;
 }
 .oasis-heat-cell[data-level="3"] {
-  background: color-mix(in srgb, var(--oasis-accent) 64%, var(--oasis-s1));
-  color: var(--oasis-accent-fg); font-weight: 600;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oasis-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--oasis-accent) 44%, var(--oasis-s1));
+  box-shadow: none;
 }
 .oasis-heat-cell[data-level="4"] {
   background: var(--oasis-accent); color: var(--oasis-accent-fg); font-weight: 600;

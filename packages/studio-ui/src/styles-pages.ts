@@ -2,23 +2,23 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-overview { display: grid; grid-template-columns: minmax(0,.96fr) minmax(0,1.1fr); gap: 18px; }
 .oasis-card.oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-fg) 2.5%, var(--oasis-s1)); --ink: var(--oasis-fg); --meter: var(--oasis-accent);
-  --focus-sky-0: color-mix(in srgb, var(--oasis-fg) 3%, var(--oasis-s0));
-  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 7%, var(--oasis-s1));
-  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s1));
-  --focus-sky-3: color-mix(in srgb, var(--oasis-fg) 6%, var(--oasis-s1));
-  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 11%, var(--oasis-s1));
-  --focus-water-1: color-mix(in srgb, var(--oasis-fg) 7%, var(--oasis-s0));
-  --focus-water-2: color-mix(in srgb, var(--oasis-fg) 10%, var(--oasis-s0));
-  --focus-far: color-mix(in srgb, var(--oasis-fg) 8%, var(--oasis-s1));
-  --focus-mid: color-mix(in srgb, var(--oasis-fg) 13%, var(--oasis-s1));
-  --focus-ridge: color-mix(in srgb, var(--oasis-fg) 18%, var(--oasis-s1));
-  --focus-bank: color-mix(in srgb, var(--oasis-fg) 22%, var(--oasis-s0));
-  --focus-island: color-mix(in srgb, var(--oasis-fg) 26%, var(--oasis-s0));
-  --focus-crown: color-mix(in srgb, var(--oasis-fg) 32%, var(--oasis-s0));
+  --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s0));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 9%, var(--oasis-s1));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 4%, var(--oasis-s1));
+  --focus-sky-3: color-mix(in srgb, var(--oasis-accent) 14%, var(--oasis-s1));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 17%, var(--oasis-s1));
+  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 24%, var(--oasis-s0));
+  --focus-water-2: color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-accent) 27%, var(--oasis-s1));
+  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 37%, var(--oasis-s1));
+  --focus-bank: color-mix(in srgb, var(--oasis-fg) 49%, var(--oasis-accent));
+  --focus-island: color-mix(in srgb, var(--oasis-fg) 56%, var(--oasis-accent));
+  --focus-crown: color-mix(in srgb, var(--oasis-fg) 67%, var(--oasis-accent));
   --focus-snow: color-mix(in srgb, var(--oasis-s1) 80%, var(--oasis-fg) 20%);
   --focus-haze: color-mix(in srgb, var(--oasis-accent) 22%, var(--oasis-s1));
   --focus-glow: color-mix(in srgb, var(--oasis-accent) 24%, #ffffff);
-  --focus-sun: color-mix(in srgb, var(--oasis-accent) 16%, #ffffff);
+  --focus-sun: color-mix(in srgb, var(--oasis-warn) 55%, #ffffff);
   isolation: isolate; position: relative; overflow: hidden; justify-content: center;
   min-height: clamp(190px, 22cqi, 238px); background: var(--lake); color: var(--ink);
   padding: clamp(20px, 2.6cqi, 32px); container: focus / inline-size;
@@ -26,20 +26,20 @@ export const STUDIO_PAGE_STYLES = `
 [data-native="true"][data-oasis-scheme="dark"] .oasis-focus {
   --lake: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s1));
   --focus-sky-0: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s0));
-  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s1));
-  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s1));
+  --focus-sky-1: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s1));
+  --focus-sky-2: color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-s1));
   --focus-sky-3: color-mix(in srgb, var(--oasis-fg) 12%, var(--oasis-s2));
-  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 16%, var(--oasis-s2));
-  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 9%, var(--oasis-s1));
+  --focus-water-0: color-mix(in srgb, var(--oasis-accent) 36%, var(--oasis-s2));
+  --focus-water-1: color-mix(in srgb, var(--oasis-accent) 19%, var(--oasis-s1));
   --focus-water-2: color-mix(in srgb, var(--oasis-accent) 4%, var(--oasis-s0));
-  --focus-far: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s1));
-  --focus-mid: color-mix(in srgb, var(--oasis-accent) 9%, var(--oasis-s0));
-  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 6%, var(--oasis-s0));
+  --focus-far: color-mix(in srgb, var(--oasis-accent) 27%, var(--oasis-s1));
+  --focus-mid: color-mix(in srgb, var(--oasis-accent) 18%, var(--oasis-s0));
+  --focus-ridge: color-mix(in srgb, var(--oasis-accent) 12%, var(--oasis-s0));
   --focus-bank: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s0));
   --focus-island: color-mix(in srgb, var(--oasis-accent) 4%, var(--oasis-s0));
   --focus-crown: color-mix(in srgb, var(--oasis-accent) 5%, var(--oasis-s0));
   --focus-snow: color-mix(in srgb, var(--oasis-fg) 42%, var(--oasis-s1));
-  --focus-haze: color-mix(in srgb, var(--oasis-accent) 26%, var(--oasis-fg));
+  --focus-haze: color-mix(in srgb, var(--oasis-accent) 40%, var(--oasis-fg));
   --focus-glow: color-mix(in srgb, var(--oasis-fg) 76%, var(--oasis-accent));
   --focus-sun: color-mix(in srgb, var(--oasis-fg) 88%, var(--oasis-accent));
   --focus-aurora: color-mix(in srgb, var(--oasis-accent) 42%, var(--oasis-fg));
@@ -96,7 +96,7 @@ export const STUDIO_PAGE_STYLES = `
 .oasis-landscape, .oasis-focus::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
 .oasis-focus::after {
   content: ""; z-index: -1;
-  background: linear-gradient(90deg, var(--lake) 0%, color-mix(in srgb,var(--lake) 98%,transparent) 20%, color-mix(in srgb,var(--lake) 86%,transparent) 35%, color-mix(in srgb,var(--lake) 62%,transparent) 49%, color-mix(in srgb,var(--lake) 34%,transparent) 63%, color-mix(in srgb,var(--lake) 12%,transparent) 76%, color-mix(in srgb,var(--lake) 2%,transparent) 87%, transparent 95%);
+  background: linear-gradient(90deg, var(--lake) 0%, color-mix(in srgb,var(--lake) 98%,transparent) 20%, color-mix(in srgb,var(--lake) 82%,transparent) 35%, color-mix(in srgb,var(--lake) 53%,transparent) 49%, color-mix(in srgb,var(--lake) 14%,transparent) 63%, color-mix(in srgb,var(--lake) 3%,transparent) 76%, color-mix(in srgb,var(--lake) 2%,transparent) 87%, transparent 95%);
 }
 .oasis-focus-copy { display: flex; flex-direction: column; gap: clamp(11px, 3.2cqi, 18px); align-items: start; }
 .oasis-focus .oasis-focus-copy h3 { color: var(--oasis-fg2); font-size: 13px; font-weight: 500; letter-spacing: -.01em; }

@@ -333,7 +333,7 @@ export function loadCustomDesktopPetSummaries(paths?: Pick<OasisPaths, 'oasisHom
       id: m.id, characterId: `custom:${m.id}`, name: m.name,
       ...(m.zhName ? { zhName: m.zhName } : {}), ...(m.description ? { description: m.description } : {}),
       sourceFormat: m.sourceFormat, cols: m.cols, rows: m.rows, frameWidth: m.frameWidth, frameHeight: m.frameHeight,
-      blendMode: m.blendMode, physics: m.physics, atlasUrl, previewUrl, states: m.states,
+      facing: m.facing, blendMode: m.blendMode, physics: m.physics, atlasUrl, previewUrl, states: m.states,
       ...(m.quips ? { quips: m.quips } : {}),
     });
   }

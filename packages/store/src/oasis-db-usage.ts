@@ -95,11 +95,15 @@ export interface StoredUsageGroup {
  * Keep the live summary independent of the request explorer's page size. Pricing
  * can change by role and UTC date. Group unpriced requests separately so only
  * those tokens are estimated, preserving explicit costs (including zero).
+ * The weekly cutoff and local midnight may fall inside a UTC pricing day.
+ * Split those groups so their minimum timestamp identifies every window.
  */
 export function queryUsageGroups(db: SqliteDatabase, startMs: number, endMs: number,
   sources: Pick<RequestFilter, 'includeCli' | 'includeAcp'> = {},
+  splitAt?: readonly [number, number],
 ): StoredUsageGroup[] {
   const { where, params } = requestConditions({ startMs, endMs, includeCli: sources.includeCli, includeAcp: sources.includeAcp });
+  if (splitAt) params.push(...splitAt);
   return cachedStmt(db, `
     SELECT model, role, MIN(timestamp_ms) AS timestampMs, COUNT(*) AS requests,
            SUM(input_tokens) AS inputTokens, SUM(cache_read_tokens) AS cacheReadTokens,
@@ -107,6 +111,7 @@ export function queryUsageGroups(db: SqliteDatabase, startMs: number, endMs: num
     FROM request_events
     ${where}
     GROUP BY model, role, CAST(timestamp_ms / 86400000 AS INTEGER), cost_usd IS NULL
+      ${splitAt ? ', timestamp_ms >= ?, timestamp_ms >= ?' : ''}
     ORDER BY timestampMs
   `).all(...params).map((row) => ({
     model: String(row.model), role: String(row.role), timestampMs: Number(row.timestampMs),

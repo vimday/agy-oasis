@@ -123,7 +123,7 @@ export function createComposerStageModule(
 
   const syncEngines = (ctx: StageRuntimeContext) => {
     const s = ctx.getState();
-    const parked = mountHandle?.host.style.display === 'none';
+    const parked = ctx.doc.hidden || mountHandle?.host.style.display === 'none';
     const visSuppressed = parked || isStageVisualSuppressed(s);
     const audioMuted = parked || isAudioSuppressed(s.config.sensory, s.isScreenMirrored) || awaitingSound(ctx);
     const isDark = ctx.isDark();
@@ -145,7 +145,7 @@ export function createComposerStageModule(
     audioEngine?.updateConfig({
       timbre: s.config.sensory.acousticEngine, scale: s.config.sensory.harmonicScale, volume: s.config.sensory.volume, muted: audioMuted,
       ambientMode: s.config.sensory.ambientSoundscape ?? 'off', ambientVolume: s.config.sensory.ambientVolume ?? 0.28,
-      ambientMuted: parked || s.config.sensory.muted || (s.config.sensory.autoMuteOnMirror && s.isScreenMirrored) || awaitingSound(ctx),
+      ambientMuted: visSuppressed || s.config.sensory.muted || awaitingSound(ctx, 'ambient'),
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 
@@ -316,11 +316,11 @@ export function createComposerStageModule(
     alignOverlayToCard(card, ctx, checkYield);
     if (syncAll) syncEngines(ctx);
   };
-
+  const onVisibility = () => { if (lastCtx && mountHandle) syncEngines(lastCtx); };
   return {
     id: 'composerStage',
     shouldEnable: needsAnyStageVisual,
-    mount(ctx) { lastCtx = ctx; registerPreviewer?.(previewer); mountDom(ctx); },
+    mount(ctx) { lastCtx = ctx; registerPreviewer?.(previewer); mountDom(ctx); ctx.doc.addEventListener?.('visibilitychange', onVisibility); },
     update(ctx) { syncCardMount(ctx.anchors.findComposerCard(), ctx, true); },
     onCardResize(card, ctx) { syncCardMount(card, ctx, false, false); },
     onRemountCheck(ctx, meta) {
@@ -345,6 +345,6 @@ export function createComposerStageModule(
     onTypingColumn(xRatio) { livingStage?.setTypingGaze(xRatio); },
     onHookMood(mood, caption) { livingStage?.triggerHookMood(mood, caption); pianoEngine?.triggerHookEvent(mood, caption); },
     onRingSpotlight(active) { ringCtrl?.setSpotlight(active); },
-    dispose() { registerPreviewer?.(null); teardownStageDom(); lastCtx = null; },
+    dispose() { lastCtx?.doc.removeEventListener?.('visibilitychange', onVisibility); registerPreviewer?.(null); teardownStageDom(); lastCtx = null; },
   };
 }

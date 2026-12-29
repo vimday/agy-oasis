@@ -180,6 +180,7 @@ export const CoreRpcSchemaMap = {
     result: z.object({
       ok: z.boolean(),
       opened: z.boolean().optional(),
+      loaded: z.boolean().optional(),
       targetId: z.string().nullable().optional(),
       reason: z.string().optional(),
     }),

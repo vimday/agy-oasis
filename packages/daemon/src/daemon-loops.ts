@@ -1,7 +1,8 @@
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
-import { OASIS_PROTOCOL_VERSION } from '@agy-oasis/protocol';
+import { OASIS_PROTOCOL_VERSION, type TelemetryConfig } from '@agy-oasis/protocol';
 import type { OasisDb, SettingsStore } from '@agy-oasis/store';
 import type { PowerServices } from '@agy-oasis/power-services';
+import { dateRange } from '@agy-oasis/telemetry';
 import type {
   ExchangeRateCache, FocusChronometer, OfficialQuotaService, SafetyMonitor, TelemetryAggregator,
 } from '@agy-oasis/telemetry';
@@ -22,11 +23,18 @@ export interface BackgroundLoopDeps {
   safetyMonitor: SafetyMonitor;
   audioBridge: NativeAudioCompanionBridge;
   diagnostics?: DiagnosticsRing;
+  checkStillOwner?: () => boolean;
+  onPetTick?: () => void;
   onTick: () => void;
   onStageOnly: () => void;
   onMirrorChange?: (mirrored: boolean) => void;
-  onUsageSync?: () => void;
+  onUsageSync?: () => boolean | void;
+  hasExpiredUsage?: (range: { startMs: number; endMs: number; includeCli: boolean; includeAcp: boolean }) => boolean;
   isClosing?: () => boolean;
+}
+
+function usageScope(cfg?: TelemetryConfig): string {
+  return cfg?.enabled ? [cfg.includeCli, cfg.includeAcp, cfg.focusChronometer].join(':') : '';
 }
 
 function readPendingSwitchAccountId(repo: object): string | null {
@@ -48,6 +56,10 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   let lastMirrored = deps.audioBridge.isScreenMirrored();
   let lastAutoSwitchAtMs: number | undefined;
   let lastUsageSyncAtMs = 0;
+  let lastMidnight = new Date().setHours(0, 0, 0, 0);
+  let lastWeeklyStart = dateRange('7d').start;
+  let lastScope = usageScope(deps.settings.getConfig().telemetry);
+  let scanFailed = false;
   let lastCircadianTickAtMs = Date.now();
   let quotaInFlight = false;
   let marketInFlight = false;
@@ -77,18 +89,33 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   }
 
   const timer = setInterval(() => {
-    if (deps.isClosing?.()) return;
+    if (deps.isClosing?.() || deps.checkStillOwner?.() === false) return;
     const { telemetry, accounts, sync: syncCfg, sensory, desktopPet, theme } = deps.settings.getConfig();
-    let scanChanged = false;
+    const now = new Date();
+    const weeklyStart = dateRange('7d', +now).start;
+    const midnight = now.setHours(0, 0, 0, 0);
+    const scope = usageScope(telemetry);
+    let usageChanged = scope !== lastScope || (telemetry.enabled && (midnight !== lastMidnight || weeklyStart < lastWeeklyStart));
+    let expired = false;
     if (telemetry.enabled) {
       try {
         const stats = deps.aggregator.scanIncremental({ sources: telemetry });
-        scanChanged = !stats || stats.databasesReparsed > 0 || stats.eventsPersisted > 0;
-        if (telemetry.focusChronometer && scanChanged) deps.focusChronometer.seedFromDatabase(telemetry);
+        usageChanged ||= scanFailed || !stats || stats.databasesReparsed > 0 || stats.eventsPersisted > 0 || stats.summariesChanged === true;
+        // Unlike today and 30d, the weekly window rolls continuously. Check only
+        // the elapsed slice, excluding the new lower bound (still in the window).
+        if (!usageChanged && weeklyStart > lastWeeklyStart && deps.hasExpiredUsage) {
+          expired = deps.hasExpiredUsage({ startMs: lastWeeklyStart, endMs: weeklyStart - 1,
+            includeCli: telemetry.includeCli, includeAcp: telemetry.includeAcp });
+        }
+        scanFailed = false;
       } catch (err) {
+        scanFailed = true;
         deps.diagnostics?.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
       }
     }
+    lastMidnight = midnight;
+    lastWeeklyStart = weeklyStart;
+    lastScope = scope;
     if (theme?.enabled && theme.params?.circadianWarmth && Date.now() - lastCircadianTickAtMs >= 900_000) {
       lastCircadianTickAtMs = Date.now();
       deps.onStageOnly();
@@ -140,7 +167,10 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
       void deps.safetyMonitor.readStats({ includeCli: telemetry.includeCli }).catch(() => {});
     }
     if (telemetry.enabled && deps.fxCache?.isStale()) {
-      void deps.fxCache.refresh().catch(() => {});
+      const cache = deps.fxCache;
+      void cache.refresh().then(() => {
+        if (!deps.isClosing?.() && !cache.isStale()) deps.onTick();
+      }).catch(() => {});
     }
     const needMarket = (telemetry.enabled && telemetry.marketTickerEnabled) || Boolean(desktopPet?.showMarketTicker);
     if (needMarket && deps.marketBridge && !marketInFlight) {
@@ -156,7 +186,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
     }
     if (deps.onUsageSync && syncCfg.usageSyncEnabled && syncCfg.usageSyncTarget && Date.now() - lastUsageSyncAtMs >= 300_000) {
       try {
-        deps.onUsageSync();
+        if (deps.onUsageSync() && telemetry.enabled) usageChanged = true;
         lastUsageSyncAtMs = Date.now();
       } catch (err) {
         deps.diagnostics?.record('warn', 'daemon', 'USAGE_SYNC_ERROR', err instanceof Error ? err.message : String(err));
@@ -181,7 +211,16 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         })
         .finally(() => { mirrorInFlight = false; });
     }
-    if (scanChanged) deps.onTick();
+    if (usageChanged && telemetry.enabled && telemetry.focusChronometer) {
+      try { deps.focusChronometer.seedFromDatabase(telemetry); }
+      catch (err) { deps.diagnostics?.record('warn', 'daemon', 'FOCUS_SEED_ERROR', err instanceof Error ? err.message : String(err)); }
+    }
+    // Keep timed pet behavior independent of data arrival and Studio subscribers.
+    if (desktopPet?.enabled) {
+      try { deps.onPetTick?.(); }
+      catch (err) { deps.diagnostics?.record('warn', 'daemon', 'PET_TICK_ERROR', err instanceof Error ? err.message : String(err)); }
+    }
+    if (usageChanged || expired) deps.onTick();
   }, 15_000);
   timer.unref?.();
   return timer;

@@ -2838,6 +2838,16 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         findEl(rail, (n) => n.getAttribute('data-page') === 'proxy').click();
         await new Promise((resolve) => setImmediate(resolve));
         assert.equal(section(), 'proxy');
+        // When the host rebuilds its body, keep the existing subtree and its
+        // navigation state. An explicit deep link below must still work.
+        const callsBeforeDetach = calls.length;
+        npHost.isConnected = false;
+        npMod.onRemountCheck(npCtx);
+        assert.equal(npHost.parentNode, npDoc.body);
+        npHost.isConnected = true;
+        assert.equal(disposedHost, false);
+        assert.equal(section(), 'proxy');
+        assert.equal(calls.length, callsBeforeDetach);
         npCtrl.open('power');
         // Preact runs effects on the next paint, with a timer fallback in the test DOM.
         for (let i = 0; i < 50 && section() !== 'general'; i++) {
@@ -2878,6 +2888,24 @@ describe('Suite 4: @agy-oasis/theme-engine, @agy-oasis/i18n, @agy-oasis/sensory-
         x = 710;
         auxObserver.fire();
         assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), '730px');
+        let left = 256;
+        const nav = { getBoundingClientRect: () => ({ right: left, width: left, height: 900 }) };
+        npCtx.anchors.findSidebar = () => nav;
+        npMod.onRemountCheck(npCtx);
+        const both = observers.find(o => o.targets.has(aux) && o.targets.has(nav));
+        assert.ok(both);
+        const observerCount = observers.length;
+        const callsBeforeToggle = calls.length;
+        for (let i = 0; i < 120; i++) {
+          left = Math.round(128 + 128 * Math.cos(i / 5));
+          x = 1100 - i;
+          both.fire();
+          npMod.onRemountCheck(npCtx);
+          assert.equal(npHost.style.getPropertyValue('--oasis-page-left'), left + 'px');
+          assert.equal(npHost.style.getPropertyValue('--oasis-page-right'), (1440 - x) + 'px');
+        }
+        assert.equal(calls.length, callsBeforeToggle, 'resizing both panes never reloads Studio');
+        assert.equal(observers.length, observerCount, 'resizing does not allocate new observers');
         npDoc.querySelectorAll = () => [];
         npMod.onRemountCheck(npCtx);
         assert.equal(auxObserver.targets.size, 0);

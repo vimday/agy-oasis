@@ -14,15 +14,16 @@ export function TodayUsage({ snapshot, model, onModel, t }: {
   snapshot: StudioSnapshot; model: string; onModel: (model: string) => void; t: TranslatorFn;
 }) {
   const [date, setDate] = useState('');
-  const [win, setWin] = useState<'today' | 'days7' | 'days30'>(() => (
-    (snapshot.todayUsage?.totalRequests ?? 0) > 0 || !snapshot.usageWindows?.days7?.totalRequests ? 'today' : 'days7'
-  ));
+  const [selected, setWin] = useState<'today' | 'days7' | 'days30'>();
   const duration = (minutes: number) => formatDurationMinutes(minutes, {
     d: t('oasis.time.daysShort'), h: t('oasis.time.hoursShort'), m: t('oasis.time.countdownMinutes'),
   });
   const windows = snapshot.usageWindows;
-  const usage = windows ? windows[win] : snapshot.todayUsage;
-  const hasAnyUsage = Boolean((usage?.totalRequests ?? 0) > 0 || (windows && (windows.today.totalRequests > 0 || windows.days7.totalRequests > 0 || windows.days30.totalRequests > 0)));
+  // The first render can be a placeholder. Only a user's choice pins the window.
+  const win = selected ?? (windows?.today.totalRequests ? 'today' : windows?.days7.totalRequests ? 'days7'
+    : windows?.days30.totalRequests ? 'days30' : 'today');
+  const usage = windows?.[win] ?? snapshot.todayUsage;
+  const hasAnyUsage = Boolean(usage?.totalRequests || windows?.today.totalRequests || windows?.days7.totalRequests || windows?.days30.totalRequests);
   const total = usage ? usage.totalInputTokens + usage.totalOutputTokens + usage.totalCacheReadTokens : 0;
   const missing = usage?.unpricedRequests ?? 0;
   const models = [...(usage?.byModel ?? [])].sort((a, b) => tokens(b) - tokens(a));
@@ -36,7 +37,7 @@ export function TodayUsage({ snapshot, model, onModel, t }: {
     return Array.from({ length: 7 }, (_, i) => fmt.format(start + i * 86_400_000));
   }, [days[0]?.date, locale]);
   const current = days.find((d) => d.date === date) ?? days.at(-1);
-  if (snapshot.focusEnabled === false && !hasAnyUsage) return null;
+  if (snapshot.telemetryEnabled === false || (snapshot.focusEnabled === false && !hasAnyUsage)) return null;
   const winTitle = windows ? t('oasis.popover.usage') : t('oasis.studio.dayTotal');
   return (
     <div class="oasis-day">
@@ -46,7 +47,7 @@ export function TodayUsage({ snapshot, model, onModel, t }: {
             <div class="oasis-row" style={{ gap: '8px' }}>
               <h3>{winTitle}</h3>
               {windows && (
-                <div class="oasis-seg" role="group" aria-label={t('oasis.studio.dayTotal')}>
+                <div class="oasis-seg" role="group" aria-label={winTitle}>
                   {([['today', 'oasis.usage.today'], ['days7', 'oasis.usage.last7d'], ['days30', 'oasis.usage.last30d']] as const).map(([id, key]) => (
                     <button key={id} type="button" data-active={String(win === id)} aria-pressed={win === id} onClick={() => setWin(id)}>
                       {t(key)}

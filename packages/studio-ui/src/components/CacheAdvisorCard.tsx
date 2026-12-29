@@ -144,7 +144,7 @@ export function analyzeWorkspaceEfficiency(snapshot: StudioSnapshot): WorkspaceE
     .sort((a, b) => (b.costUsd - a.costUsd) || (b.tokens - a.tokens))
     .slice(0, 3);
 
-  return { advisories: advisories.slice(0, 4), topSessions };
+  return { advisories, topSessions };
 }
 
 function useAdvisorActions(
@@ -202,14 +202,21 @@ export function CacheAdvisorBanner({ snapshot, onInspect, onStatus }: {
   return (
     <div class="oasis-advisor-banner" data-severity={lead.severity} role="status">
       <span class="oasis-advisor-dot" aria-hidden="true" />
-      <span class="oasis-truncate">{v24.advisorBanner(advisories.length)}</span>
-      <button type="button" class="oasis-btn sm primary" disabled={Boolean(busyKey)}
-        onClick={() => void (isFork ? runFork(lead.conversationId) : runCompact(lead.conversationId))}>
-        {isFork ? v24.tx('分支会话', 'Fork') : '/compact'}
-      </button>
-      <button type="button" class="oasis-btn sm" onClick={() => onInspect(lead.conversationId)}>
-        {v24.inspectSession}
-      </button>
+      <span class="oasis-advisor-message">
+        <strong class="oasis-advisor-target oasis-truncate" title={lead.title}>{lead.title}</strong>
+        {lead.ctxPercent !== null && lead.ctxPercent >= 78
+          ? v24.tx(`上下文已用 ${lead.ctxPercent}%，建议整理`, `${lead.ctxPercent}% of context used. Consider shortening it.`)
+          : v24.tx('建议检查缓存命中率和模型切换记录', 'Review cache hits and model changes.')}
+      </span>
+      <div class="oasis-advisor-actions">
+        <button type="button" class="oasis-btn sm" data-action={lead.actionHint} disabled={Boolean(busyKey)}
+          onClick={() => void (isFork ? runFork(lead.conversationId) : runCompact(lead.conversationId))}>
+          {isFork ? v24.tx('分支会话', 'Fork') : '/compact'}
+        </button>
+        <button type="button" class="oasis-btn sm primary" onClick={() => onInspect(lead.conversationId)}>
+          {v24.inspectSession}
+        </button>
+      </div>
     </div>
   );
 }
@@ -237,7 +244,7 @@ export function CacheAdvisorCard({ snapshot, onInspectSession, onStatus, hostAct
           </div>
           <p class="oasis-muted">{v24.advisorSubtitle}</p>
           <div class="oasis-advisor-list">
-            {advisories.map((item) => {
+            {advisories.slice(0, 4).map((item) => {
               const tags: string[] = [];
               if (item.ctxPercent !== null && item.ctxPercent >= 78) tags.push(`CTX ${item.ctxPercent}%`);
               if (item.cacheDrops > 0) tags.push(v24.tx(`缓存骤降 ×${item.cacheDrops}`, `cache-drop ×${item.cacheDrops}`));

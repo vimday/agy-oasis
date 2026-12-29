@@ -253,7 +253,7 @@ export function OasisEmbeddedApp({
               <span class="oasis-led" /><span>{status}</span>
             </span>
             {snapshot.sensory?.screenMirrored && <span class="oasis-pill warn">{t('oasis.pill.autoZen')}</span>}
-            <PageSearch t={t} input={search} jump={jump} paused={paused} isDark={effectiveDark}
+            <PageSearch compact={!full} t={t} input={search} jump={jump} paused={paused} isDark={effectiveDark}
               hasCalendar={!paused && snapshot.focusEnabled !== false && snapshot.heatmap.length > 0} revealPreset={revealPreset} page={page} navigate={navigate} sessions={paused ? [] : snapshot.sessions} reveal={reveal} />
             {!full && <button class="oasis-icon-btn" type="button" title={t('oasis.nav.commandCenter')}
               aria-label={t('oasis.nav.commandCenter')} onClick={() => void handleOpenFullOasis()}><IconExpand /></button>}

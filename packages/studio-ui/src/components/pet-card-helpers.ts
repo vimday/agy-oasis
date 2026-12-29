@@ -245,7 +245,7 @@ function setBoundedAtlasCache(key: string, val: { urlKey: string; uri: string; p
 
 export interface ResolvedPetAtlas {
   readonly url: string; readonly previewUri?: string; readonly cols: number; readonly rows: number;
-  readonly frameWidth?: number; readonly frameHeight?: number;
+  readonly frameWidth?: number; readonly frameHeight?: number; readonly facing?: 'left' | 'right';
   readonly blendMode: OasisPetManifest['blendMode']; readonly states: OasisPetManifest['states'];
 }
 
@@ -259,10 +259,10 @@ export function useResolvedPetAtlas(
   const meta = useMemo(() => {
     if (character.startsWith('custom:')) {
       const c = customPets?.find((e) => e.characterId === character);
-      return c ? { rawUrl: c.atlasUrl, cols: c.cols, rows: c.rows, frameWidth: c.frameWidth, frameHeight: c.frameHeight, blendMode: c.blendMode, states: c.states } : null;
+      return c ? { rawUrl: c.atlasUrl, facing: c.facing, cols: c.cols, rows: c.rows, frameWidth: c.frameWidth, frameHeight: c.frameHeight, blendMode: c.blendMode, states: c.states } : null;
     }
     const b = builtinAtlases?.[character];
-    return b ? { rawUrl: b.atlasUrl, cols: b.manifest.cols, rows: b.manifest.rows, frameWidth: b.manifest.frameWidth, frameHeight: b.manifest.frameHeight, blendMode: b.manifest.blendMode, states: b.manifest.states } : null;
+    return b ? { rawUrl: b.atlasUrl, facing: b.manifest.facing, cols: b.manifest.cols, rows: b.manifest.rows, frameWidth: b.manifest.frameWidth, frameHeight: b.manifest.frameHeight, blendMode: b.manifest.blendMode, states: b.manifest.states } : null;
   }, [character, builtinAtlases, customPets]);
   const direct = Boolean(meta && (meta.rawUrl.startsWith('data:') || isDirectSidecarHttp(api)));
   const needsFetch = Boolean(meta && !direct);
@@ -290,7 +290,7 @@ export function useResolvedPetAtlas(
   if (!meta) return null;
   const url = direct ? meta.rawUrl : (bridged && bridged.key === meta.rawUrl ? bridged.uri : '');
   if (!url) return null;
-  return { url, previewUri: direct ? undefined : bridged?.preview, cols: meta.cols, rows: meta.rows, frameWidth: meta.frameWidth, frameHeight: meta.frameHeight, blendMode: meta.blendMode, states: meta.states };
+  return { url, facing: meta.facing, previewUri: direct ? undefined : bridged?.preview, cols: meta.cols, rows: meta.rows, frameWidth: meta.frameWidth, frameHeight: meta.frameHeight, blendMode: meta.blendMode, states: meta.states };
 }
 
 export function useResolvedCustomRosterArt(
@@ -332,14 +332,17 @@ export function resolveStudioSpriteSheet(
   dancing: boolean,
 ): StudioPetSpriteSheet | null {
   if (!atlas) return null;
-  const key = strolling ? 'walk' : dancing ? 'happy'
-    : mood === 'complete' ? 'happy' : mood === 'reading' ? 'working' : mood;
-  const st = atlas.states[key] ?? atlas.states.idle ?? Object.values(atlas.states)[0];
+  const states = Object.fromEntries(Object.entries(atlas.states).map(([k, v]) => [k.toLowerCase(), v]));
+  const active = mood === 'reading' ? 'working' : mood;
+  const happy = active === 'complete' || (dancing && !['working', 'error', 'waiting'].includes(active));
+  const st = (strolling ? states.walkright ?? states.walk ?? states.happy
+    : happy ? states.happy ?? states.excited : states[active]) ?? states.idle;
   if (!st) return null;
   return {
     url: atlas.url, cols: atlas.cols, rows: atlas.rows,
     row: st.row, startCol: st.startCol ?? 0, frames: st.frames, fps: st.fps,
     frameWidth: atlas.frameWidth, frameHeight: atlas.frameHeight,
+    flipX: st.flipX ?? (strolling && !states.walkright && st === states.walk && atlas.facing === 'left'),
     loop: st.mode, blendMode: atlas.blendMode,
   };
 }

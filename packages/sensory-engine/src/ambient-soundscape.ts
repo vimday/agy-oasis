@@ -135,6 +135,7 @@ export class OasisAmbientSoundscape {
   isRunning(): boolean { return this.activeMode !== 'off' && this.audioCtx?.state === 'running'; }
 
   updateConfig(patch: Partial<AmbientSoundscapeConfig>): void {
+    const oldVolume = this.config.volume;
     this.config = { ...this.config, ...patch };
     const vol = Math.max(0, Math.min(1, Number.isFinite(this.config.volume) ? this.config.volume : 0.28));
     this.config.volume = vol;
@@ -142,12 +143,14 @@ export class OasisAmbientSoundscape {
       this.stopPlayback(false);
       return;
     }
-    if (this.audioCtx) this.startOrUpdate(this.config.mode, vol);
+    if (this.audioCtx && (this.activeMode !== this.config.mode || oldVolume !== vol || this.stopTimer !== null)) {
+      this.startOrUpdate(this.config.mode, vol);
+    }
   }
 
   unlock(): void {
     if (this.config.muted || this.config.mode === 'off' || this.config.volume <= 0.001) return;
-    this.startOrUpdate(this.config.mode, this.config.volume);
+    if (!this.isRunning()) this.startOrUpdate(this.config.mode, this.config.volume);
   }
 
   dispose(): void {
@@ -166,7 +169,7 @@ export class OasisAmbientSoundscape {
         this.masterGain.gain.value = 0.0001;
         this.masterGain.connect(this.audioCtx.destination);
       } catch {
-        this.audioCtx = null; this.masterGain = null;
+        this.dispose();
         return null;
       }
     }
@@ -191,13 +194,17 @@ export class OasisAmbientSoundscape {
     const targetGain = vol * 0.24;
     if (this.activeMode !== mode) {
       this.teardownGraph();
-      this.buildSceneGraph(ac, this.masterGain, mode, now);
+      try { this.buildSceneGraph(ac, this.masterGain, mode, now); }
+      catch { this.dispose(); return; }
       this.activeMode = mode;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(0.0001, now);
       this.masterGain.gain.linearRampToValueAtTime(targetGain, now + 0.24);
     } else {
-      this.masterGain.gain.setTargetAtTime(targetGain, now, 0.04);
+      const gain = this.masterGain.gain;
+      if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+      else gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(targetGain, now, 0.04);
     }
   }
 
@@ -254,6 +261,7 @@ export class OasisAmbientSoundscape {
   }
 
   private stopPlayback(closePermanently: boolean): void {
+    if (!closePermanently && this.stopTimer !== null) return;
     if (this.stopTimer !== null) { clearTimeout(this.stopTimer); this.stopTimer = null; }
     const ac = this.audioCtx;
     if (!ac) { this.teardownGraph(); return; }
