@@ -37,6 +37,7 @@ export function buildAmbientWashCss(
   rootSel: string,
   isDark: boolean,
   wash: AmbientWash = 'subtle',
+  themeId?: string,
 ): string {
   const strongRule = isDark
     ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
@@ -45,7 +46,11 @@ export function buildAmbientWashCss(
   const [p1, p2] = isDark
     ? (wash === 'luminous' ? ['10.5%', '7.4%'] : ['6.2%', '4.4%'])
     : (wash === 'luminous' ? ['7.6%', '5.6%'] : ['4.2%', '3.2%']);
-  const washRule = `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) ${p1},transparent),transparent 72%),radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) ${p2},transparent),transparent 74%)}`;
+  const p3 = isDark ? (wash === 'luminous' ? '7.0%' : '4.4%') : (wash === 'luminous' ? '4.6%' : '2.8%');
+  const prismLobe = themeId === 'prism'
+    ? `,radial-gradient(ellipse 46% 180px at 78% -18px,color-mix(in srgb,var(--oasis-syn-keyword) ${p3},transparent),transparent 72%)`
+    : '';
+  const washRule = `${rootSel} :is(.agy-sheet,[data-testid="conversation-view"]:not(.agy-sheet *)):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-image:radial-gradient(ellipse 68% 220px at 26% -30px,color-mix(in srgb,var(--primary) ${p1},transparent),transparent 72%),radial-gradient(ellipse 58% 240px at 82% 96%,color-mix(in srgb,var(--oasis-theme-week) ${p2},transparent),transparent 74%)${prismLobe}}`;
   return strongRule ? `${washRule}\n${strongRule}` : washRule;
 }
 

@@ -41,8 +41,7 @@ test('a cold Hub can render and unmount the bundled Studio, without starting Sid
   scope.OasisStudio = { renderEmbeddedStudio() {} };
   assert.equal((await inject()).loaded, true);
   assert.equal(typeof scope.OasisStudio.unmountEmbeddedStudio, 'function');
-  delete scope.__OasisStage;
-  delete scope.OasisStudio;
+  vm.runInContext('delete globalThis.__OasisStage; delete globalThis.OasisStudio;', scope);
   assert.equal((await inject()).loaded, false);
   assert.equal(mounts, 0);
 

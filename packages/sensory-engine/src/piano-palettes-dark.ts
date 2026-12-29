@@ -308,10 +308,10 @@ export const DARK_PIANO_PALETTES: Readonly<Record<string, PianoPalette>> = Objec
     hammerShank: 'rgba(202,176,154,0.74)', hammerRim: 'rgba(14,15,19,0.80)', hammerFelt: '#EFECE6', hammerCore: '#D4B49C', noteInk: '212,180,156',
   },
   prism: {
-    chassis: 'rgba(12,15,22,0.94)', cheekTop: 'rgba(18,24,36,0.97)', cheekBot: 'rgba(7,10,16,0.98)', rail: 'rgba(114,200,255,0.22)', pinDot: 'rgba(226,185,127,0.84)', felt: 'rgba(114,200,255,0.34)', stringLine: '166,204,238',
-    restTop: '#DCE3EE', restMid: '#E5EBF5', restBot: '#EFF4FC', restLip: '#909EB2', pressTop: '#8BC9F2', pressMid: '#A0D6F8', pressBot: '#B8E2FC', pressLip: '#5B9BC8', sideShadow: '4,8,16',
-    blackRestTop: '#131926', blackRestMid: '#1C2436', blackRestBot: '#0B0F18', blackCrown: '#2A364E', blackPressTop: '#26547A', blackPressMid: '#3672A2', blackPressBot: '#183854', blackPressCrown: '#72C8FF',
-    hammerShank: 'rgba(166,204,238,0.74)', hammerRim: 'rgba(10,14,22,0.80)', hammerFelt: '#EFF4FC', hammerCore: '#72C8FF', noteInk: '114,200,255',
+    chassis: 'rgba(17,20,25,0.95)', cheekTop: 'rgba(24,29,38,0.97)', cheekBot: 'rgba(10,13,18,0.98)', rail: 'rgba(131,194,232,0.24)', pinDot: 'rgba(228,190,132,0.86)', felt: 'rgba(180,167,250,0.34)', stringLine: '176,208,236',
+    restTop: '#DFE5EE', restMid: '#E8EDF5', restBot: '#F0F3F9', restLip: '#919EB2', pressTop: '#8BC8EC', pressMid: '#A2D5F3', pressBot: '#B8E0F8', pressLip: '#5B98C2', sideShadow: '6,9,15',
+    blackRestTop: '#151923', blackRestMid: '#1E2432', blackRestBot: '#0D1017', blackCrown: '#2C3548', blackPressTop: '#2A557C', blackPressMid: '#3B72A3', blackPressBot: '#1B3854', blackPressCrown: '#83C2E8',
+    hammerShank: 'rgba(178,196,232,0.74)', hammerRim: 'rgba(12,15,21,0.80)', hammerFelt: '#F0F3F9', hammerCore: '#B4A7FA', noteInk: '131,194,232',
   },
   celadon: {
     chassis: 'rgba(16,23,26,0.94)', cheekTop: 'rgba(24,34,38,0.97)', cheekBot: 'rgba(10,15,18,0.98)', rail: 'rgba(134,199,206,0.22)', pinDot: 'rgba(212,175,122,0.84)', felt: 'rgba(134,199,206,0.34)', stringLine: '164,204,208',

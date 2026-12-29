@@ -177,6 +177,19 @@ describe('v2.31.0 Security Hardening, Native Antigravity Theme Plugins, Refined 
     const nocturneDark = themeEngine.generateThemeTokens(themeEngine.resolvePresetSeedForMode('nocturne', 'dark'));
     assert.ok(themeEngine.hexToOklch(nocturneDark.surfaces.s1).l >= 0.180, 'Nocturne Dark midnight obsidian depth');
 
+    // Oasis Prism crown-jewel flagship optical calibration (Dark & Light + 3-point caustic wash)
+    const prismDark = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'dark'), {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, glassMaterial: 'liquid', ambientWash: 'subtle',
+    });
+    const prismLight = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('prism', 'light'), {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, glassMaterial: 'liquid', ambientWash: 'subtle',
+    });
+    assert.equal(prismDark.tokens.surfaces.s1, '#111419', 'Oasis Prism Dark hits velvety optical sapphire-obsidian #111419');
+    assert.ok(prismDark.css.includes('#b4a7fa') && prismDark.css.includes('#7fd4bc') && prismDark.css.includes('#e4be84'), 'Oasis Prism Dark emits refracted optical spectral syntax triad');
+    assert.ok(prismDark.css.includes('radial-gradient(ellipse 46% 180px at 78% -18px'), 'Oasis Prism emits signature 3rd optical caustic refraction lobe');
+    assert.ok(prismLight.tokens.contrastReport.foregroundOnS1 >= 15.0, 'Oasis Prism Light optical porcelain high legibility');
+    assert.ok(themeEngine.hexToOklch(prismLight.tokens.accent.primary).c <= 0.16, 'Oasis Prism Light uses restrained Zeiss sapphire rather than harsh neon blue');
+
     // Unified motion cadence tokens & de-carded sidebar + recessed code well emitted across ALL 42 themes
     for (const preset of themeEngine.THEME_PRESETS) {
       const modes = preset.seeds ? ['light', 'dark'] : [preset.mode];

@@ -52,7 +52,8 @@ export async function ensureHubStudioInjected(
   const exactTarget = targetId && targetId !== 'studio-http' && attachedHubs.includes(targetId) ? targetId : null;
   const targets = exactTarget ? [exactTarget] : attachedHubs;
   const resolvedId = targets[0]!;
-  const ready = `typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'
+  const ready = `Boolean(globalThis.__OasisStage)
+    && typeof globalThis.OasisStudio?.renderEmbeddedStudio === 'function'
     && typeof globalThis.OasisStudio?.unmountEmbeddedStudio === 'function'
     && typeof globalThis.OasisStudio?.STUDIO_CSS === 'string'`;
   let code: string | null | undefined;

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.31.2 (2026-12-30)
+
+## English
+
+### Crown-Jewel `Oasis Prism` Deep Aesthetic Upgrade & Node 22 CI Fix
+- **Signature `Oasis Prism` Optical Redesign (`presets-meta.ts`, `preset-syntax.ts`, `host-css-layers.ts`, `css-compiler.ts`, `piano-palettes-{dark,light}.ts`, `perimeter-ring.ts`, `webgl-border-beam-shaders.ts`, `theme-descriptions.ts`):**
+  - Re-engineered `Oasis Prism` Dark onto a velvety optical sapphire-obsidian canvas (`#111419`), warm silk ivory ink (`#E8E7E0`, CR `14.88`, APCA `Lc -91.4`), and restrained platinum-sapphire primary (`#83C2E8`), paired with a **Refracted Optical Spectral Syntax Triad** (opal-violet `#b4a7fa` keywords, sea-glass aquamarine `#7fd4bc` strings, champagne-amber `#e4be84` constants, crystal sapphire `#7ac4f0` functions, glacial cyan `#8ad7e2` types, whisper rose-quartz `#e49cb2` attributes).
+  - Re-engineered `Oasis Prism` Light onto ultra-clean gallery porcelain (`#F5F8FA`), razor carbon ink (`#161719`, CR `16.82`, APCA `Lc 100.2`), and deep Zeiss architectural sapphire (`#1B5DAF`, eliminating overly saturated plastic blue) with matched mineral-prism light syntax.
+  - Added `Oasis Prism`'s signature **3-point optical caustic wash** (subtle sapphire × opal-violet × warm champagne-aqua refraction lobes), harmonized Grand Piano palettes, Perimeter Ring stops, WebGL Border Beam dispersion, and native `oasis-prism-{dark,light}.json` Antigravity themes.
+- **Node 22 VM Context Stage-Readiness Guard (`open-studio.ts`, `studio-lazy-load.test.mjs`):**
+  - Included `Boolean(globalThis.__OasisStage)` directly inside `ensureHubStudioInjected`'s readiness check so detached/booting windows never short-circuit as ready across Node 22/24/26 VM runtimes.
+
+## 简体中文
+
+### 原创旗舰 `Oasis Prism`（绿洲棱镜）深度审美升级与 Node 22 CI 修复
+- **原创旗舰 `Oasis Prism` 光学美学重构（`presets-meta.ts`、`preset-syntax.ts`、`host-css-layers.ts`、`css-compiler.ts`、`piano-palettes-{dark,light}.ts`、`perimeter-ring.ts`、`webgl-border-beam-shaders.ts`、`theme-descriptions.ts`）：**
+  - 深色模式重调至丝绒黑曜石蓝（`#111419`）× 暖丝绸白墨（`#E8E7E0`，对比度 `14.88` / `Lc -91.4`）× 克制冰铂蓝主色（`#83C2E8`），并全新定制**蔡司光学色散语法体系**（欧泊紫 `#b4a7fa` 关键字、海玻璃青 `#7fd4bc` 字符串、暖香槟 `#e4be84` 常量、晶透冰蓝 `#7ac4f0` 函数、极光青 `#8ad7e2` 类型、轻玫瑰石英 `#e49cb2` 属性）。
+  - 浅色模式升级为画廊光学冷瓷（`#F5F8FA`）× 碳墨正文（`#161719`，对比度 `16.82` / `Lc 100.2`）× 蔡司建筑蓝宝石（`#1B5DAF`，告别刺眼塑料蓝）与同色相低疲劳矿物语法。
+  - 为 `Oasis Prism` 专属注入**三焦点光学焦散氛围光**（蓝宝石 × 欧泊紫 × 暖香槟柔光折射），全链路对齐三角钢琴、炫彩外框、WebGL 光束与原生 `oasis-prism-{dark,light}.json` Antigravity 主题。
+- **Node 22 VM 舞台就绪校验修复（`open-studio.ts`、`studio-lazy-load.test.mjs`）：**
+  - 将 `Boolean(globalThis.__OasisStage)` 纳入 `ensureHubStudioInjected` 的前置就绪判定，修复 Node 22 Linux CI 上 `vm.createContext` 的判定差异。
+
 ## 2.31.1 (2026-12-29)
 
 ## English

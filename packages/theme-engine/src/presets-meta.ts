@@ -122,10 +122,10 @@ export const THEME_PRESETS: readonly ThemePreset[] = Object.freeze([
   ),
   makePreset(
     'prism', 'Oasis Prism', '绿洲棱镜',
-    'Signature OASIS flagship: optical cool-porcelain daylight (#F5F7FA) with Swiss cobalt (#2863E8) & matte velvet slate-blue (#121519) with restrained platinum-ice blue (#86C2E4) and warm silk ink.',
+    'Signature OASIS flagship: gallery optical porcelain (#F5F8FA) with Zeiss sapphire (#1B5DAF) & velvet obsidian slate (#111419) with refracted platinum-ice, opal-violet & champagne optics.',
     'light', 'prism-optical',
-    { surfaceHue: 258, surfaceChroma: 0.0045, baseL: 0.976, stepDeltaL: 0.017, accentHue: 263, accentChroma: 0.210, accentL: 0.545, warmth: -0.02, contrast: 1.04 },
-    { surfaceHue: 256, surfaceChroma: 0.009, baseL: 0.195, stepDeltaL: 0.019, accentHue: 234, accentChroma: 0.078, accentL: 0.785, warmth: 0.0, contrast: 1.04, inkWarmth: 0.14 },
+    { surfaceHue: 252, surfaceChroma: 0.0042, baseL: 0.977, stepDeltaL: 0.018, accentHue: 256, accentChroma: 0.145, accentL: 0.485, warmth: -0.02, contrast: 1.04, inkWarmth: -0.06 },
+    { surfaceHue: 258, surfaceChroma: 0.0115, baseL: 0.192, stepDeltaL: 0.020, accentHue: 236, accentChroma: 0.084, accentL: 0.785, warmth: 0.0, contrast: 1.04, inkWarmth: 0.14 },
     true,
   ),
   makePreset(

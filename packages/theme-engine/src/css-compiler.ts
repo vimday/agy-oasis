@@ -266,7 +266,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
     THEME_BASE_CSS.replaceAll('__R__', R).replaceAll('__GLASS_FILTER__', glassFilter),
     THEME_EDITORIAL_CSS.replaceAll('__R__', R),
-    buildAmbientWashCss(R, tokens.mode === 'dark', options.ambientWash),
+    buildAmbientWashCss(R, tokens.mode === 'dark', options.ambientWash, options.themeId),
     compileTypographyRules(R, {
       fontFamily: options.fontFamily,
       monoFontFamily: options.monoFontFamily,
