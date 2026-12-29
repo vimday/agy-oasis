@@ -78,33 +78,32 @@ function buildTokenDeclarations(tokens: GeneratedThemeTokens, options: CompileTh
     isDark ? 'lighter' : 'darker',
   );
 
-  const plain: ReadonlyArray<readonly [string, string | number]> = [
-    ['--oasis-s0', s.s0], ['--oasis-s1', s.s1], ['--oasis-s2', s.s2], ['--oasis-s3', s.s3], ['--oasis-s4', s.s4],
-    ['--oasis-b1', b.b1], ['--oasis-chrome-b1', 'var(--oasis-b1)'], ['--oasis-b2', b.b2], ['--oasis-hi', b.hi], ['--oasis-theme-week', weekColor],
-    ['--oasis-hover', i.hover], ['--oasis-hover-solid', i.hoverSolid], ['--oasis-menu-hover', i.menuHover],
-    ['--oasis-pill-bg', i.pillBg], ['--oasis-bubble-bg', bubbleBg], ['--oasis-bubble-border', i.bubbleBorder],
-    ['--oasis-card-shadow', i.cardShadow], ['--oasis-shadow-float', i.floatShadow],
-    ['--oasis-glass-bg', glassBg], ['--oasis-glass-hi', glassHi],
-    ['--oasis-code-bg', codeBg],
-    ['--oasis-syn-comment', syn.comment], ['--oasis-syn-keyword', syn.keyword], ['--oasis-syn-string', syn.string],
-    ['--oasis-syn-number', syn.number], ['--oasis-syn-fn', syn.fn], ['--oasis-syn-type', syn.type],
-    ['--oasis-syn-property', syn.property], ['--oasis-syn-punct', syn.punct],
-    ['--oasis-scroll', i.scroll], ['--oasis-scroll-hover', i.scrollHover],
-    ['--oasis-r-sm', radii.sm], ['--oasis-r-md', radii.md], ['--oasis-r-lg', radii.lg], ['--oasis-r-xl', radii.xl],
-    ['--oasis-theme-r-sm', radii.sm], ['--oasis-theme-r-md', radii.md], ['--oasis-theme-r-lg', radii.lg], ['--oasis-theme-r-xl', radii.xl],
-    ['--oasis-theme-card-shadow', i.cardShadow], ['--oasis-mono', monoFont],
-    ['--oasis-weight-base', baseWeight], ['--oasis-weight-medium', mediumWeight],
-    ['--oasis-piano-wood', piano.woodFrame], ['--oasis-piano-bevel', piano.woodBevel], ['--oasis-piano-felt', piano.feltCrimson],
-    ['--oasis-piano-white', piano.whiteKeyTop], ['--oasis-piano-black', piano.blackKeyTop], ['--oasis-piano-brass', piano.brassPin],
-    ['--oasis-piano-glow', piano.activeGlow], ['--oasis-beam-0', beamOrb.stops[0]], ['--oasis-beam-1', beamOrb.stops[1]],
-    ['--oasis-beam-2', beamOrb.stops[2]], ['--oasis-beam-3', beamOrb.stops[3]], ['--oasis-beam-glow', beamOrb.glow],
-    ['--oasis-orb-core', beamOrb.orbCore], ['--oasis-orb-halo', beamOrb.orbHalo], ['--oasis-waiting-amber', beamOrb.waitingAmber],
-  ];
+  const pfx = <T extends string | number>(prefix: string, entries: ReadonlyArray<readonly [string, T]>): Array<[string, T]> =>
+    entries.map(([k, v]) => [`${prefix}${k}`, v]);
+  const plain: ReadonlyArray<readonly [string, string | number]> = pfx<string | number>('--oasis-', [
+    ['s0', s.s0], ['s1', s.s1], ['s2', s.s2], ['s3', s.s3], ['s4', s.s4],
+    ['b1', b.b1], ['chrome-b1', 'var(--oasis-b1)'], ['b2', b.b2], ['hi', b.hi], ['theme-week', weekColor],
+    ['hover', i.hover], ['hover-solid', i.hoverSolid], ['menu-hover', i.menuHover],
+    ['pill-bg', i.pillBg], ['bubble-bg', bubbleBg], ['bubble-border', i.bubbleBorder],
+    ['card-shadow', i.cardShadow], ['shadow-float', i.floatShadow],
+    ['glass-bg', glassBg], ['glass-hi', glassHi], ['code-bg', codeBg],
+    ['syn-comment', syn.comment], ['syn-keyword', syn.keyword], ['syn-string', syn.string],
+    ['syn-number', syn.number], ['syn-fn', syn.fn], ['syn-type', syn.type],
+    ['syn-property', syn.property], ['syn-punct', syn.punct],
+    ['scroll', i.scroll], ['scroll-hover', i.scrollHover],
+    ['r-sm', radii.sm], ['r-md', radii.md], ['r-lg', radii.lg], ['r-xl', radii.xl],
+    ['theme-r-sm', radii.sm], ['theme-r-md', radii.md], ['theme-r-lg', radii.lg], ['theme-r-xl', radii.xl],
+    ['theme-card-shadow', i.cardShadow], ['mono', monoFont],
+    ['weight-base', baseWeight], ['weight-medium', mediumWeight],
+    ['piano-wood', piano.woodFrame], ['piano-bevel', piano.woodBevel], ['piano-felt', piano.feltCrimson],
+    ['piano-white', piano.whiteKeyTop], ['piano-black', piano.blackKeyTop], ['piano-brass', piano.brassPin],
+    ['piano-glow', piano.activeGlow], ['beam-0', beamOrb.stops[0]], ['beam-1', beamOrb.stops[1]],
+    ['beam-2', beamOrb.stops[2]], ['beam-3', beamOrb.stops[3]], ['beam-glow', beamOrb.glow],
+    ['orb-core', beamOrb.orbCore], ['orb-halo', beamOrb.orbHalo], ['waiting-amber', beamOrb.waitingAmber],
+  ]);
   const V = (k: string) => `var(--${k})`;
   const os0 = V('oasis-s0'), os1 = V('oasis-s1'), os2 = V('oasis-s2'), os3 = V('oasis-s3'), os4 = V('oasis-s4');
   const ob1 = V('oasis-b1'), ob2 = V('oasis-b2'), fg = V('foreground'), sfg = V('sidebar-foreground');
-  const pfx = (prefix: string, entries: ReadonlyArray<readonly [string, string]>): Array<[string, string]> =>
-    entries.map(([k, v]) => [`${prefix}${k}`, v]);
   const imp: ReadonlyArray<readonly [string, string]> = [
     ['color-scheme', tokens.mode],
     ['--nux-radius-md', radii.md], ['--nux-radius-lg', radii.lg], ['--nux-radius-xl', radii.xl], ['--nux-radius-2xl', radii.xxl],

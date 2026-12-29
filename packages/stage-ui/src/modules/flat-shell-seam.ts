@@ -1,0 +1,152 @@
+const A_SHELL = 'data-oasis-flat-shell';
+const A_BG = 'data-oasis-flat-bg';
+const A_RIM = 'data-oasis-flat-rim';
+const ATTRS = [A_SHELL, A_BG, A_RIM] as const;
+const TAGGED = `[${A_SHELL}],[${A_BG}],[${A_RIM}]`;
+const tid = (names: readonly string[]) => names.map((n) => `[data-testid="${n}"]`).join(',');
+const PANE_SEL = `${tid(['conversation-view', 'side-panel-body', 'aux-pane', 'overview-panel'])},.agy-sheet,.agy-inset-shell,main`;
+const SKIP_SEL = [
+  '[data-oasis-root]', 'dialog', '[data-radix-popper-content-wrapper]',
+  '.agy-toast', '.agy-overlay', '.agy-fastpick', '.surface-composer-card', '.agy-user-bubble',
+  ...['menu', 'listbox', 'dialog', 'alertdialog', 'tooltip'].map((r) => `[role="${r}"]`),
+  tid(['slash-command-menu', 'model-selector-menu', 'permissions-menu', 'context-menu-popup', 'side-question-panel', 'agent-input-box', 'user-message-bubble', 'step-plan', 'artifact-card', 'queued-messages-card', 'interaction-takeover-card']),
+].join(',');
+const CTRL_SEL = 'input,textarea,button,a,[contenteditable],iframe,webview,[data-has-browser-hole="true"]';
+const SEMANTIC_SKIP = new Set(['HEADER', 'ASIDE', 'NAV', 'MAIN', 'FOOTER', 'FORM']);
+const CORNERS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'] as const;
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+
+const isSkipped = (el: Element | null, doc: Document): boolean =>
+  !el || el === doc.documentElement || el === doc.body || (typeof el.closest === 'function' && Boolean(el.closest(SKIP_SEL)));
+
+function isTransparent(c: string | undefined): boolean {
+  if (!c) return true;
+  const s = c.trim().toLowerCase();
+  return s === 'transparent' || s === 'rgba(0, 0, 0, 0)' || /[,/]\s*0(?:\.0+)?%?\s*\)$/.test(s);
+}
+
+function hasBoxRim(cs: CSSStyleDeclaration): boolean {
+  const m = cs as unknown as Record<string, string | undefined>;
+  if (CORNERS.some((k) => (Number.parseFloat(m[`border${k}Radius`] || '') || 0) > 0)) return true;
+  for (const s of SIDES) {
+    const st = m[`border${s}Style`];
+    if ((Number.parseFloat(m[`border${s}Width`] || '') || 0) > 0 && st && st !== 'none' && st !== 'hidden' && !isTransparent(m[`border${s}Color`])) return true;
+  }
+  if (cs.borderImageSource && cs.borderImageSource !== 'none') return true;
+  if (cs.boxShadow && cs.boxShadow !== 'none') return true;
+  if (cs.outlineStyle && cs.outlineStyle !== 'none' && (Number.parseFloat(cs.outlineWidth) || 0) > 0 && !isTransparent(cs.outlineColor)) return true;
+  return Boolean(cs.filter && cs.filter.includes('drop-shadow'));
+}
+
+const hasNonWashBg = (cs: CSSStyleDeclaration | null | undefined): boolean =>
+  Boolean(cs?.backgroundImage && cs.backgroundImage !== 'none' && !/^radial-gradient\((?:ellipse\s+)?75%\s+180px\s+at\s+50%\s+-40px/.test(cs.backgroundImage));
+
+function hasPseudoRim(el: Element, getCS: (e: Element, p?: string | null) => CSSStyleDeclaration): boolean {
+  for (const p of ['::before', '::after']) {
+    let ps: CSSStyleDeclaration | null = null;
+    try { ps = getCS(el, p); } catch { ps = null; }
+    if (!ps || !ps.content || ps.content === 'none' || ps.content === 'normal') continue;
+    if (hasBoxRim(ps) || hasNonWashBg(ps) || !isTransparent(ps.backgroundColor)) return true;
+  }
+  return false;
+}
+
+function isDecorOverlay(el: Element, cs: CSSStyleDeclaration): boolean {
+  if (SEMANTIC_SKIP.has((el.tagName || '').toUpperCase())) return false;
+  if ((el.textContent || '').trim().length > 0) return false;
+  if (typeof el.querySelector === 'function' && el.querySelector(CTRL_SEL)) return false;
+  return cs.pointerEvents === 'none' || cs.position === 'absolute' || cs.position === 'fixed';
+}
+
+export function clearFlatShellSeamMarkers(doc?: Document | null): void {
+  if (!doc || typeof doc.querySelectorAll !== 'function') return;
+  const nodes = doc.querySelectorAll(TAGGED);
+  for (let i = 0; i < nodes.length; i++) for (const a of ATTRS) nodes[i]?.removeAttribute(a);
+}
+
+export function syncFlatShellSeamMarkers(doc: Document | null | undefined, win: Window | null | undefined, enabled: boolean): void {
+  if (!doc?.body || typeof doc.querySelectorAll !== 'function') return;
+  if (!enabled) { clearFlatShellSeamMarkers(doc); return; }
+
+  const getCS = typeof win?.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+  const anchors = new Set<Element>();
+  for (const a of Array.from(doc.querySelectorAll(PANE_SEL))) if (!isSkipped(a, doc)) anchors.add(a);
+  const comp = typeof doc.querySelector === 'function' ? doc.querySelector('[data-testid="agent-input-box"]') : null;
+  for (let cur = comp?.parentElement ?? null, h = 0; cur && h < 10 && cur !== doc.body; h++, cur = cur.parentElement) {
+    if (isSkipped(cur, doc)) continue;
+    const r = cur.getBoundingClientRect?.();
+    if (r && r.width >= 320 && r.height >= 260) { anchors.add(cur); break; }
+  }
+
+  const rects: DOMRect[] = [];
+  for (const a of anchors) {
+    const r = a.getBoundingClientRect?.();
+    if (r && r.width >= 200 && r.height >= 160) rects.push(r);
+  }
+  const fitsPane = (cr: DOMRect | undefined | null): boolean => Boolean(
+    cr && rects.some((r) => cr.width >= Math.max(200, r.width - 28) && cr.height >= Math.max(160, r.height - 96)),
+  );
+
+  const shells = new Set<Element>();
+  const bgs = new Set<Element>();
+  const rims = new Set<Element>();
+
+  for (const anchor of anchors) {
+    for (let cur: Element | null = anchor, h = 0; cur && h < 14 && cur !== doc.body; h++, cur = cur.parentElement) {
+      if (isSkipped(cur, doc)) continue;
+      shells.add(cur);
+      if (cur.getAttribute(A_BG) === '1' || (getCS && hasNonWashBg(getCS(cur)))) bgs.add(cur);
+    }
+  }
+
+  if (getCS && typeof doc.elementsFromPoint === 'function' && rects.length > 0) {
+    const maxW = Math.max(1, (win?.innerWidth || 1920) - 1);
+    const maxH = Math.max(1, (win?.innerHeight || 1080) - 1);
+    const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, Math.round(v)));
+    const seen = new Set<Element>();
+    for (const r of rects) {
+      const mx = r.left + r.width * 0.5;
+      const my = r.top + r.height * 0.5;
+      for (const [px, py] of [[r.left + 2, my], [r.left - 2, my], [r.right - 2, my], [r.right + 2, my], [mx, r.top + 2], [mx, r.top - 2], [mx, r.bottom - 2], [mx, r.bottom + 2], [r.left + 4, r.top + 4]] as const) {
+        let hits: Element[] = [];
+        try { hits = doc.elementsFromPoint(clamp(px, maxW), clamp(py, maxH)); } catch { continue; }
+        for (const c of hits) {
+          if (seen.has(c) || isSkipped(c, doc)) continue;
+          seen.add(c);
+          if (!fitsPane(c.getBoundingClientRect?.())) continue;
+          const cs = getCS(c);
+          const s0 = c.getAttribute(A_SHELL) === '1', r0 = c.getAttribute(A_RIM) === '1', bg = c.getAttribute(A_BG) === '1' || hasNonWashBg(cs);
+          if (!s0 && !r0 && !bg && !hasBoxRim(cs) && !hasPseudoRim(c, getCS)) continue;
+          if (r0 || (!s0 && isDecorOverlay(c, cs))) rims.add(c);
+          else { shells.add(c); if (bg) bgs.add(c); }
+        }
+      }
+    }
+  }
+
+  if (getCS && rects.length > 0) {
+    const scan = (ch: Element, depth: number): void => {
+      if (shells.has(ch) || rims.has(ch) || isSkipped(ch, doc)) return;
+      const cs = getCS(ch);
+      if (!isDecorOverlay(ch, cs) || !fitsPane(ch.getBoundingClientRect?.())) return;
+      const isSvg = (ch.tagName || '').toLowerCase() === 'svg' || Boolean(ch.querySelector?.('svg'));
+      if (ch.getAttribute(A_RIM) === '1' || isSvg || hasBoxRim(cs) || hasPseudoRim(ch, getCS) || hasNonWashBg(cs) || !isTransparent(cs.backgroundColor)) {
+        rims.add(ch);
+        return;
+      }
+      if (depth < 1 && ch.children && ch.children.length > 0 && ch.children.length <= 6) {
+        for (let j = 0; j < ch.children.length; j++) scan(ch.children[j]!, depth + 1);
+      }
+    };
+    for (const sh of shells) {
+      if (!sh.children || sh.children.length === 0 || sh.children.length > 24) continue;
+      for (let i = 0; i < sh.children.length; i++) scan(sh.children[i]!, 0);
+    }
+  }
+
+  const sets = [shells, bgs, rims] as const;
+  for (const el of Array.from(doc.querySelectorAll(TAGGED))) {
+    for (let i = 0; i < 3; i++) if (!sets[i]!.has(el) && el.getAttribute(ATTRS[i]!) !== null) el.removeAttribute(ATTRS[i]!);
+  }
+  for (let i = 0; i < 3; i++) for (const el of sets[i]!) if (el.getAttribute(ATTRS[i]!) !== '1') el.setAttribute(ATTRS[i]!, '1');
+}

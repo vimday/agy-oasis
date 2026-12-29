@@ -1,6 +1,6 @@
 {
   "name": "@agy-oasis/protocol",
-  "version": "2.27.4",
+  "version": "2.27.5",
   "private": true,
   "sideEffects": false,
   "type": "module",

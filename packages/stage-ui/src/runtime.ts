@@ -4,11 +4,13 @@ import {
   MELODY_TRACKS, MELODY_TRACK_IDS, OasisMotionClock, importPrismPetEntityPack,
   type MelodyProgress, type VisualizerPulseEvent,
 } from '@agy-oasis/sensory-engine';
+import { resolveSurfaceStyle } from '@agy-oasis/theme-engine';
 import { AnchorRegistry, isOasisInternalNode } from './anchor-registry.js';
 import { hasComposerObstructionMutation } from './composer-obstruction.js';
 import { FloatingLayerManager } from './floating-layer.js';
 import { observeHostLayout } from './host-layout.js';
 import { insertCompactToComposer } from './lexical-ops.js';
+import { clearFlatShellSeamMarkers, syncFlatShellSeamMarkers } from './modules/flat-shell-seam.js';
 import type { NativePageController } from './modules/native-page.js';
 import { openAntigravitySidecarPane } from './modules/sidecar-launcher.js';
 import { copyToClipboard, resolveActiveConversationId, triggerExportMarkdown } from './native-session-ops.js';
@@ -194,6 +196,7 @@ export class StageRuntime {
     this.state = merged;
     this.clock.setFpsCap(merged.config.sensory.fpsCap);
     syncHostThemeAndLocale(this.doc, merged, this.parsedOverlay, this.hostHandles, this.win, this.i18n);
+    syncFlatShellSeamMarkers(this.doc, this.win, this.isFlatHostActive());
     const resolvedDark = resolveStageIsDark(this.state, this.doc, this.win);
     this.lastResolvedDark = resolvedDark;
     this.lastEffectiveLang = this.i18n.locale;
@@ -247,6 +250,7 @@ export class StageRuntime {
     for (const mod of this.modules) { if (this.mounted.has(mod.id)) { try { mod.dispose(); } catch {} } }
     this.mounted.clear(); this.floating.dispose(); this.toastCtrl.dispose();
     this.hostHandles.themeHandle?.dispose(); this.hostHandles.themeHandle = null; this.hostHandles.lastThemeHash = '';
+    clearFlatShellSeamMarkers(this.doc);
     this.hostHandles.typographyHandle?.dispose(); this.hostHandles.typographyHandle = null; this.hostHandles.lastTypoHash = '';
     this.hostHandles.domTranslator?.dispose(); this.hostHandles.domTranslator = null;
     this.clock.dispose();
@@ -259,8 +263,13 @@ export class StageRuntime {
     if (cid !== this.lastCascadeId) { this.lastCascadeId = cid; this.bridge.emit?.({ event: 'activeCascade', type: 'activeCascade', cid }); }
   }
 
+  private isFlatHostActive(): boolean {
+    const t = this.state.config.theme;
+    return Boolean(t.applyToHost) && resolveSurfaceStyle(t.params.surfaceStyle, t.params.flatBorderless, t.preset) === 'flat';
+  }
+
   private syncSharedObservers(): void {
-    const needRemount = this.modules.some((m) => this.mounted.has(m.id) && typeof m.onRemountCheck === 'function');
+    const needRemount = this.isFlatHostActive() || this.modules.some((m) => this.mounted.has(m.id) && typeof m.onRemountCheck === 'function');
     if (!needRemount || !this.doc.body) { this.sharedMO?.disconnect(); this.sharedMO = null; }
     else if (!this.sharedMO) {
       this.sharedMO = createDebouncedHostObserver(this.doc.body, {
@@ -274,6 +283,7 @@ export class StageRuntime {
 
   private runRemountPass(): void {
     this.emitCascadeIfChanged();
+    syncFlatShellSeamMarkers(this.doc, this.win, this.isFlatHostActive());
     this.layout.bind(this.anchors.findComposerCard());
     const obstructionChanged = this.sharedMO?.consumeObstructionFlag() ?? false;
     for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onRemountCheck?.(this.runtimeCtx, { obstructionChanged }); } catch {} }
@@ -306,6 +316,7 @@ export class StageRuntime {
 
   private flushCardResize(): void {
     if (this.disposed) return;
+    if (this.isFlatHostActive()) syncFlatShellSeamMarkers(this.doc, this.win, true);
     const live = this.anchors.findComposerCard();
     this.layout.check(live);
     for (const m of this.modules) if (this.mounted.has(m.id)) { try { m.onCardResize?.(live, this.runtimeCtx); } catch {} }

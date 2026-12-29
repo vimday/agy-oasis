@@ -35,3 +35,4 @@ export { EditResendModalController, type EditResendOpenOptions } from './modules
 export { OfficePreviewModalController, normalizeOfficePreviewData } from './modules/office-preview-modal.js';
 export { createSidebarSessionOpsModule, extractCleanBubbleText } from './modules/sidebar-session-ops.js';
 export { syncThoughtCursiveMarkers, clearThoughtCursiveMarkers, wantsThoughtCursive } from './modules/thought-cursive.js';
+export { syncFlatShellSeamMarkers, clearFlatShellSeamMarkers } from './modules/flat-shell-seam.js';

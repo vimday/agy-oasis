@@ -7,7 +7,7 @@ import { installDocument, loadStudio, TestElement } from './_studio-dom.mjs';
 import { loadWorkspaceModule } from './_helpers.mjs';
 
 const ROOT = process.cwd();
-const [protocol, themeEngine, sensory, shikiMod, i18n, codexMod, storeMod, nativePageMod, rpcPatchMod] = await Promise.all([
+const [protocol, themeEngine, sensory, shikiMod, i18n, codexMod, storeMod, nativePageMod, rpcPatchMod, flatSeamMod] = await Promise.all([
   loadWorkspaceModule('protocol'),
   loadWorkspaceModule('theme-engine'),
   loadWorkspaceModule('sensory-engine'),
@@ -17,6 +17,7 @@ const [protocol, themeEngine, sensory, shikiMod, i18n, codexMod, storeMod, nativ
   loadWorkspaceModule('store'),
   loadWorkspaceModule('stage-ui', 'modules/native-page-state'),
   loadWorkspaceModule('stage-ui', 'modules/stage-rpc-patches'),
+  loadWorkspaceModule('stage-ui', 'modules/flat-shell-seam'),
 ]);
 
 describe('v2.27.4 Full-Stack Engineering, Aesthetic & Cross-Platform Hardening Audit', () => {
@@ -198,5 +199,124 @@ describe('v2.27.4 Full-Stack Engineering, Aesthetic & Cross-Platform Hardening A
     assert.match(layoutSw, /guard !st\.zenMode, !st\.mirrored else \{ return \}/);
     assert.match(lifeSw, /canvas\?\.isMetalHologramReady == true/);
     assert.match(physSw, /clampAndSnap\(origin:.*metrics: metrics/);
+  });
+
+  it('dissolves multi-level inset rims via full-depth flat CSS & runtime seam detector without touching floating popovers or ambientWash', () => {
+    // 1. Pure CSS uses full-depth descendant :has(...), scopes .surface-opaque/.surface-glass to non-pane popovers, and wires flat-shell/bg/rim hooks
+    const flatCss = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('kanagawa', 'dark'), {
+      themeId: 'kanagawa', surfaceStyle: 'flat', flatBorderless: true,
+    }).css;
+    assert.ok(flatCss.includes(':is(div,section,main):has([data-testid="conversation-view"],[data-testid="side-panel-body"],[data-testid="overview-panel"],[data-testid="aux-pane-split"],.agy-sheet,.agy-inset-shell)'));
+    assert.ok(flatCss.includes('[data-oasis-flat-shell="1"]'));
+    assert.ok(flatCss.includes('[data-oasis-flat-bg="1"]'));
+    assert.ok(flatCss.includes('[data-oasis-flat-rim="1"]'));
+    assert.ok(!flatCss.includes(':not(.surface-opaque):not(.surface-opaque *)'), 'must not blanket-exempt descendants of a .surface-opaque pane shell');
+    assert.ok(flatCss.includes(':not(:is(.surface-glass,.surface-opaque):not([data-oasis-flat-shell]):not(:has([data-testid="conversation-view"]'));
+
+    // 2. Runtime seam detector catches multi-level ancestors, elementsFromPoint inner shells, gradient wrappers, pointer-events:none / SVG overlays & stays stable on pass 2
+    const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+    const mk = (tag, attrs = {}, r = rect(0, 0, 0, 0), styles = {}) => {
+      const el = new TestElement(tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      el.getBoundingClientRect = () => r;
+      el._styles = styles;
+      Object.defineProperty(el, 'parentElement', { get: () => el.parentNode ?? null, configurable: true });
+      Object.defineProperty(el, 'children', { get: () => el.childNodes.filter((n) => n.nodeType === 1), configurable: true });
+      return el;
+    };
+    const body = mk('body', {}, rect(0, 0, 1920, 1080));
+    const outerOpaque = mk('div', { class: 'surface-opaque' }, rect(425, 44, 1489, 1030), { borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: 'rgba(255,255,255,0.04)', borderTopLeftRadius: '10px', backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.04))' });
+    const grandparent = mk('div', {}, rect(426, 45, 1487, 1028), { borderTopLeftRadius: '10px' });
+    const parent = mk('div', {}, rect(426, 45, 1487, 1028), {});
+    const convView = mk('div', { 'data-testid': 'conversation-view' }, rect(426, 45, 1487, 1028), { backgroundImage: 'radial-gradient(75% 180px at 50% -40px, rgba(128,200,196,0.04), transparent 72%)' });
+    const innerRimWrap = mk('div', {}, rect(426, 45, 1487, 1028), { borderLeftWidth: '1px', borderLeftStyle: 'solid', borderLeftColor: 'rgba(255,255,255,0.03)', borderTopLeftRadius: '10px' });
+    const svgRimOverlay = mk('div', {}, rect(425, 44, 1489, 1030), { pointerEvents: 'none', position: 'absolute', borderTopLeftRadius: '10px', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.03)' });
+    const floatingMenu = mk('div', { role: 'menu', class: 'surface-opaque' }, rect(500, 100, 260, 320), { borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: 'rgba(255,255,255,0.12)', borderTopLeftRadius: '10px' });
+    const composer = mk('div', { class: 'surface-composer-card', 'data-testid': 'agent-input-box' }, rect(500, 900, 800, 120), { borderTopLeftRadius: '12px' });
+
+    body.appendChild(outerOpaque);
+    outerOpaque.appendChild(grandparent);
+    grandparent.appendChild(parent);
+    grandparent.appendChild(svgRimOverlay);
+    parent.appendChild(convView);
+    convView.appendChild(innerRimWrap);
+    innerRimWrap.appendChild(composer);
+    body.appendChild(floatingMenu);
+
+    const allNodes = [outerOpaque, grandparent, parent, convView, innerRimWrap, svgRimOverlay, floatingMenu, composer];
+    const matchesSel = (el, sel) => sel.split(',').some((raw) => {
+      const s = raw.trim();
+      if (!s) return false;
+      if (s.startsWith('[') && s.endsWith(']')) {
+        const inner = s.slice(1, -1);
+        const eq = inner.indexOf('=');
+        if (eq < 0) return el.getAttribute(inner) !== null;
+        return el.getAttribute(inner.slice(0, eq)) === inner.slice(eq + 1).replace(/^"|"$/g, '');
+      }
+      if (s.startsWith('.')) return (el.getAttribute('class') || '').split(/\s+/).includes(s.slice(1));
+      return (el.tagName || '').toLowerCase() === s.toLowerCase();
+    });
+    for (const el of allNodes) {
+      el.closest = (sel) => {
+        for (let c = el; c; c = c.parentElement) if (matchesSel(c, sel)) return c;
+        return null;
+      };
+      el.querySelector = () => null;
+    }
+    const fakeDoc = {
+      documentElement: mk('html'),
+      body,
+      querySelectorAll: (sel) => allNodes.filter((el) => matchesSel(el, sel)),
+      querySelector: (sel) => allNodes.find((el) => matchesSel(el, sel)) ?? null,
+      elementsFromPoint: (x, y) => {
+        if (x >= 424 && x <= 430 && y >= 44 && y <= 1074) return [innerRimWrap, convView, parent, grandparent, outerOpaque, floatingMenu, composer, body];
+        return [body];
+      },
+    };
+    const fakeWin = {
+      innerWidth: 1920,
+      innerHeight: 1080,
+      getComputedStyle: (el, pseudo) => {
+        if (pseudo) return { content: 'none' };
+        return {
+          borderTopLeftRadius: '0px', borderTopRightRadius: '0px', borderBottomLeftRadius: '0px', borderBottomRightRadius: '0px',
+          borderTopWidth: '0px', borderTopStyle: 'none', borderTopColor: 'rgba(0, 0, 0, 0)',
+          borderRightWidth: '0px', borderRightStyle: 'none', borderRightColor: 'rgba(0, 0, 0, 0)',
+          borderBottomWidth: '0px', borderBottomStyle: 'none', borderBottomColor: 'rgba(0, 0, 0, 0)',
+          borderLeftWidth: '0px', borderLeftStyle: 'none', borderLeftColor: 'rgba(0, 0, 0, 0)',
+          borderImageSource: 'none', boxShadow: 'none', outlineStyle: 'none', outlineWidth: '0px', outlineColor: 'rgba(0, 0, 0, 0)',
+          backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)', pointerEvents: 'auto', position: 'static', filter: 'none',
+          ...(el._styles || {}),
+        };
+      },
+    };
+
+    flatSeamMod.syncFlatShellSeamMarkers(fakeDoc, fakeWin, true);
+    assert.equal(outerOpaque.getAttribute('data-oasis-flat-shell'), '1');
+    assert.equal(outerOpaque.getAttribute('data-oasis-flat-bg'), '1', 'gradient bezel wrapper tagged for bg-image reset');
+    assert.equal(grandparent.getAttribute('data-oasis-flat-shell'), '1');
+    assert.equal(convView.getAttribute('data-oasis-flat-shell'), '1');
+    assert.equal(convView.getAttribute('data-oasis-flat-bg'), null, 'Oasis ambientWash radial-gradient preserved');
+    assert.equal(innerRimWrap.getAttribute('data-oasis-flat-shell'), '1', 'inner pane wrapper detected via elementsFromPoint');
+    assert.equal(svgRimOverlay.getAttribute('data-oasis-flat-rim'), '1', 'pointer-events:none overlay detected via child scan');
+    assert.equal(floatingMenu.getAttribute('data-oasis-flat-shell'), null, 'floating menu untouched');
+    assert.equal(composer.getAttribute('data-oasis-flat-shell'), null, 'composer card untouched');
+
+    // Pass 2 after CSS zeroes borders/radius must keep existing shell/rim tags sticky (zero oscillation)
+    innerRimWrap._styles = {};
+    svgRimOverlay._styles = { pointerEvents: 'none', position: 'absolute' };
+    outerOpaque._styles = {};
+    flatSeamMod.syncFlatShellSeamMarkers(fakeDoc, fakeWin, true);
+    assert.equal(innerRimWrap.getAttribute('data-oasis-flat-shell'), '1');
+    assert.equal(svgRimOverlay.getAttribute('data-oasis-flat-rim'), '1');
+    assert.equal(outerOpaque.getAttribute('data-oasis-flat-bg'), '1');
+
+    // clearThemeFromDocument & disabled sync strip all flat markers cleanly
+    themeEngine.clearThemeFromDocument(fakeDoc);
+    for (const el of allNodes) {
+      assert.equal(el.getAttribute('data-oasis-flat-shell'), null);
+      assert.equal(el.getAttribute('data-oasis-flat-bg'), null);
+      assert.equal(el.getAttribute('data-oasis-flat-rim'), null);
+    }
   });
 });

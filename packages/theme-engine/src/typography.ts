@@ -294,13 +294,10 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     : (opts.applyMonoToUi && (opts.monoFontFamily?.trim() || opts.italicFontFamily?.trim()) ? effectiveMono : '');
   const varDecls = [
     `--oasis-mono:${effectiveMono};`,
-    `--font-mono:${effectiveMono}!important;`, `--font-code:${effectiveMono}!important;`,
-    `--font-family-mono:${effectiveMono}!important;`, `--code-font-family:${effectiveMono}!important;`,
-    `--editor-font-family:${effectiveMono}!important;`, `--monaco-monospace-font:${effectiveMono}!important;`,
-    `--vscode-editor-font-family:${effectiveMono}!important;`, `--vscode-terminal-font-family:${effectiveMono}!important;`,
+    ...['--font-mono', '--font-code', '--font-family-mono', '--code-font-family', '--editor-font-family', '--monaco-monospace-font', '--vscode-editor-font-family', '--vscode-terminal-font-family'].map((k) => `${k}:${effectiveMono}!important;`),
     `--oasis-font-italic:${effectiveItalic};`,
     `--oasis-code-features:${vars['--oasis-code-features']};`, `--oasis-code-ligatures:${vars['--oasis-code-ligatures']};`,
-    ...(effectiveUiFont ? [`--oasis-font:${effectiveUiFont};`, `--font-sans:${effectiveUiFont}!important;`, `--font-body:${effectiveUiFont}!important;`, `--vscode-font-family:${effectiveUiFont}!important;`] : []),
+    ...(effectiveUiFont ? [`--oasis-font:${effectiveUiFont};`, ...['--font-sans', '--font-body', '--vscode-font-family'].map((k) => `${k}:${effectiveUiFont}!important;`)] : []),
     ...(vars['--oasis-code-size'] ? [`--oasis-code-size:${vars['--oasis-code-size']};`] : []),
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';

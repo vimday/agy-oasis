@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.27.5 (2026-12-29)
+
+## English
+
+### Pixel-Zero Seamless Flat Inset Dissolution (`flat-shell-seam.ts`, `preset-syntax.ts`, `dom-applier.ts`, `runtime.ts`)
+- **Fixed Remaining ~2–4% (`+5..+10` RGB) 1px Rounded Main-Pane Rim in Flat Borderless Mode:**
+  - Replaced blanket `:not(.surface-opaque):not(.surface-opaque *)` and `:not(.surface-glass):not(.surface-glass *)` exclusions in `THEME_FLAT_CSS` (which skipped every descendant when a pane wrapper carried `.surface-opaque`) with scoped non-pane floating-popover exclusions, keeping real floating Tahoe Liquid Glass menus/dialogs intact while flattening structural shells and their descendants.
+  - Upgraded direct-parent-only `div:has(>[data-testid="conversation-view"])` selectors to full-depth descendant `:is(div,section,main):has([data-testid="conversation-view"],[data-testid="side-panel-body"],[data-testid="overview-panel"],[data-testid="aux-pane-split"],.agy-sheet,.agy-inset-shell)` on both elements and separate `::before`/`::after` pseudo-elements, also zeroing Tailwind v3/v4 ring and shadow variables (`--tw-ring-shadow`, `--tw-inset-ring-shadow`, `--tw-shadow`, `--tw-inset-shadow`).
+  - Added a zero-idle-cost runtime seam detector (`packages/stage-ui/src/modules/flat-shell-seam.ts`, wired into `StageRuntime` and cleaned up on disable / `clearThemeFromDocument`): walks multi-level pane ancestors, probes live rendered pane boundaries via `document.elementsFromPoint()` (catching inner/sibling wrappers and `padding: 1px` gradient bezels), and scans shell children for `pointer-events: none` / `<svg>` decorative overlays skipped by `elementsFromPoint`, tagging them with `data-oasis-flat-shell` / `data-oasis-flat-bg` / `data-oasis-flat-rim` while strictly preserving browser holes, floating menus, composer cards, and Oasis `ambientWash` (`radial-gradient(75% 180px at 50% -40px, ...)`).
+
+## 简体中文
+
+### 彻底清零扁平无边框模式下主画布外圈最后 1px 淡轮廓（`flat-shell-seam.ts`、`preset-syntax.ts`、`dom-applier.ts`、`runtime.ts`）
+- **修复主对话区外围残留的极淡（`+5..+10` RGB）1px 圆角细线：**
+  - 修复 `THEME_FLAT_CSS` 中 `:not(.surface-opaque *)` / `:not(.surface-glass *)` 宽泛排除导致带 `.surface-opaque` 的主画布外层祖先连带跳过全部子孙节点去边框的问题，收紧为仅保护真实浮层菜单与弹窗。
+  - 将仅限直接父级的 `div:has(>[data-testid="conversation-view"])` 升级为全层级祖先匹配 `:is(div,section,main):has(...)`，同步作用于元素本体及独立 `::before` / `::after` 伪元素，并清零 Tailwind v3/v4 环形与投影变量（`--tw-ring-shadow`、`--tw-inset-ring-shadow`、`--tw-shadow`、`--tw-inset-shadow`）。
+  - 新增零空转运行时边缝探测模块（`packages/stage-ui/src/modules/flat-shell-seam.ts`，接入 `StageRuntime` 并在切换非扁平或关闭主题时彻底清除）：向上遍历全层级画布祖先，对真实渲染边界执行 `document.elementsFromPoint()` 探测（精准捕获任意深度内层/外层圆角壳及 `padding: 1px` 渐变描边包裹层），并扫描被 `elementsFromPoint` 跳过的 `pointer-events: none` / `<svg>` 装饰性描边遮罩层，分别标记 `data-oasis-flat-shell` / `data-oasis-flat-bg` / `data-oasis-flat-rim` 以实现像素级零色差融合，同时严格保留嵌入式浏览器透明区、浮层菜单、输入框与 Oasis 顶部环境光（`ambientWash`）。
+
 ## 2.27.4 (2026-12-29)
 
 ## English

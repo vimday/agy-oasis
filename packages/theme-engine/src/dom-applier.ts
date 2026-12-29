@@ -50,6 +50,14 @@ export function clearThemeFromDocument(doc?: Document | null): void {
       const el = styles[i];
       if (el?.parentNode) el.parentNode.removeChild(el);
     }
+    const flatTagged = d.querySelectorAll('[data-oasis-flat-shell],[data-oasis-flat-bg],[data-oasis-flat-rim]');
+    for (let i = 0; i < flatTagged.length; i++) {
+      const el = flatTagged[i];
+      if (!el || typeof el.removeAttribute !== 'function') continue;
+      el.removeAttribute('data-oasis-flat-shell');
+      el.removeAttribute('data-oasis-flat-bg');
+      el.removeAttribute('data-oasis-flat-rim');
+    }
   } else if (typeof d.querySelector === 'function') {
     const el = d.querySelector(OASIS_STYLE_SELECTOR);
     if (el?.parentNode) el.parentNode.removeChild(el);
