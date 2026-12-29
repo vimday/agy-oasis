@@ -154,7 +154,7 @@ export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, l
         {TYPOGRAPHY_PRESETS.map((p) => (
           <button key={p.id} type="button" class="oasis-btn sm" data-active={String(activePresetId === p.id)}
             aria-pressed={activePresetId === p.id} title={p.description} onClick={() => applyPreset(p)}>
-            {isZh ? (locale === 'zh-TW' ? toZhTw(p.zhName) : p.zhName) : p.name}
+            {p.id === 'native' ? t('oasis.typo.presetNative') : isZh ? (locale === 'zh-TW' ? toZhTw(p.zhName) : p.zhName) : p.name}
           </button>
         ))}
       </div>

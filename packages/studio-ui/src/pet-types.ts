@@ -54,6 +54,7 @@ export interface StudioCustomPetImportPayload {
   readonly zhName?: string;
   readonly physics?: OasisPetPhysics;
   readonly blendMode?: OasisPetBlendMode;
+  readonly fps?: number;
 }
 
 export interface StudioCustomPetImportResult {

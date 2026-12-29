@@ -1,3 +1,4 @@
+import { connectWithStereoPan } from './ambient-soundscape.js';
 import { GRAND_WHITE_MIDI } from './piano-palettes.js';
 import type { AcousticTimbre, HarmonicScaleId, NativeMidiNoteTuple, VisualizerPulseEvent } from './types.js';
 
@@ -18,7 +19,7 @@ export interface ActiveVoice {
   stop: (nowSec: number) => void;
 }
 
-export type VoiceReleaseFn = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...gains: GainNode[]) => void;
+export type VoiceReleaseFn = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...nodes: AudioNode[]) => void;
 
 export type WebAudioTimbre = Exclude<AcousticTimbre, 'off' | 'grand' | 'native-grand'>;
 
@@ -126,7 +127,21 @@ export function synthFeltVoice(
   oscHarm.connect(harmGain);
   harmGain.connect(filter);
   filter.connect(voiceGain);
-  voiceGain.connect(dest);
+  const panner = connectWithStereoPan(ac, voiceGain, dest, midi);
+
+  let hammerOsc: OscillatorNode | null = null;
+  let hammerGain: GainNode | null = null;
+  if (vel > 0.24) {
+    hammerOsc = ac.createOscillator(); hammerGain = ac.createGain();
+    hammerOsc.type = 'sine';
+    hammerOsc.frequency.setValueAtTime(138, t0);
+    hammerOsc.frequency.exponentialRampToValueAtTime(62, t0 + 0.018);
+    hammerGain.gain.setValueAtTime(0.0001, t0);
+    hammerGain.gain.linearRampToValueAtTime(0.028 * vel, t0 + 0.002);
+    hammerGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.022);
+    hammerOsc.connect(hammerGain); hammerGain.connect(panner ?? dest);
+    hammerOsc.start(t0); hammerOsc.stop(t0 + 0.026);
+  }
 
   const voice: ActiveVoice = {
     stop: (nowSec) => {
@@ -134,10 +149,12 @@ export function synthFeltVoice(
         stopGainSmoothly(voiceGain, nowSec, 0.016);
         oscBody.stop(nowSec + 0.02);
         oscHarm.stop(nowSec + 0.02);
+        hammerOsc?.stop(nowSec + 0.01);
       } catch {}
     },
   };
-  onRelease(voice, oscBody, voiceGain);
+  const cleanupNodes: AudioNode[] = [voiceGain, ...(panner ? [panner] : []), ...(hammerGain ? [hammerGain] : [])];
+  onRelease(voice, oscBody, ...cleanupNodes);
   oscBody.start(t0);
   oscHarm.start(t0);
   oscBody.stop(t0 + dur + 0.016);
@@ -174,7 +191,7 @@ export function synthKalimbaVoice(
   oscFund.connect(voiceGain);
   oscTine.connect(tineGain);
   tineGain.connect(voiceGain);
-  voiceGain.connect(dest);
+  const panner = connectWithStereoPan(ac, voiceGain, dest, midi);
 
   const voice: ActiveVoice = {
     stop: (nowSec) => {
@@ -185,7 +202,7 @@ export function synthKalimbaVoice(
       } catch {}
     },
   };
-  onRelease(voice, oscFund, voiceGain);
+  onRelease(voice, oscFund, voiceGain, ...(panner ? [panner] : []));
   oscFund.start(t0);
   oscTine.start(t0);
   oscFund.stop(t0 + kDur + 0.015);
@@ -223,10 +240,10 @@ export function synthTactileVoice(
   clickGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.015);
 
   thock.connect(thockGain);
-  thockGain.connect(dest);
   clickSrc.connect(clickFilter);
   clickFilter.connect(clickGain);
-  clickGain.connect(dest);
+  const panner = connectWithStereoPan(ac, thockGain, dest, midi);
+  clickGain.connect(panner ?? dest);
 
   const voice: ActiveVoice = {
     stop: (nowSec) => {
@@ -238,7 +255,7 @@ export function synthTactileVoice(
       } catch {}
     },
   };
-  onRelease(voice, thock, thockGain, clickGain);
+  onRelease(voice, thock, thockGain, clickGain, ...(panner ? [panner] : []));
   thock.start(t0);
   clickSrc.start(t0);
   thock.stop(t0 + 0.042);
@@ -278,10 +295,10 @@ export function synthRainVoice(
   mistGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
 
   drop.connect(dropGain);
-  dropGain.connect(dest);
   mist.connect(mistFilter);
   mistFilter.connect(mistGain);
-  mistGain.connect(dest);
+  const panner = connectWithStereoPan(ac, dropGain, dest, midi);
+  mistGain.connect(panner ?? dest);
 
   const voice: ActiveVoice = {
     stop: (nowSec) => {
@@ -293,7 +310,7 @@ export function synthRainVoice(
       } catch {}
     },
   };
-  onRelease(voice, drop, dropGain, mistGain);
+  onRelease(voice, drop, dropGain, mistGain, ...(panner ? [panner] : []));
   drop.start(t0);
   mist.start(t0);
   drop.stop(t0 + 0.3);

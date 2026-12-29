@@ -1,5 +1,5 @@
 import { toZhTw } from '@agy-oasis/i18n/studio';
-import type { DesktopPetCharacter } from '@agy-oasis/protocol/browser';
+import type { DesktopPetCharacter, OasisPetBlendMode, OasisPetPhysics } from '@agy-oasis/protocol/browser';
 import { useRef, useState } from 'preact/hooks';
 import { useStudioApi } from '../studio-context.js';
 
@@ -41,6 +41,9 @@ export function PetCustomAtlasPanel({ isZh, locale = isZh ? 'zh-CN' : 'en', onIm
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [physics, setPhysics] = useState<OasisPetPhysics>('chibi');
+  const [blendMode, setBlendMode] = useState<OasisPetBlendMode>('crisp');
+  const [fps, setFps] = useState<number>(0);
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null);
   const zh = (s: string) => (locale === 'zh-TW' ? toZhTw(s) : s);
 
@@ -63,7 +66,9 @@ export function PetCustomAtlasPanel({ isZh, locale = isZh ? 'zh-CN' : 'en', onIm
     setMsg(null);
     try {
       const dataBase64 = await readFileAsBase64(file, isZh ? zh('文件读取失败') : 'Failed to read file');
-      const res = await api.importCustomPet!({ fileName: file.name, dataBase64 });
+      const res = await api.importCustomPet!({
+        fileName: file.name, dataBase64, physics, blendMode, ...(fps > 0 ? { fps } : {}),
+      });
       if (!res.ok || !res.characterId) {
         const fallback = isZh ? zh('导入失败，请确认图集格式') : 'Import failed — unsupported atlas format.';
         setMsg({ text: res.error ? localizeImportError(res.error, isZh, zh) : fallback, err: true });
@@ -96,6 +101,25 @@ export function PetCustomAtlasPanel({ isZh, locale = isZh ? 'zh-CN' : 'en', onIm
       <div class="oasis-pet-import-copy">
         <strong>{isZh ? zh('导入自定义图集（Confirmo / Codex）') : 'Custom Sprite Atlas (Confirmo / Codex)'}</strong>
         <span>{isZh ? zh('拖拽 8×7 PNG/WebP 或 ZIP 至此，自动去品红抠图') : 'Drop 8×7 PNG/WebP or ZIP here · auto #FF00FF chromakey'}</span>
+        <div class="oasis-row" style={{ gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
+          <select class="oasis-select" style={{ width: 'auto', minHeight: '24px', fontSize: '11px', padding: '2px 26px 2px 8px' }}
+            aria-label={isZh ? zh('物理弹性') : 'Physics'} value={physics}
+            onChange={(e) => setPhysics(e.currentTarget.value as OasisPetPhysics)}>
+            <option value="chibi">Chibi</option><option value="anime">Anime</option>
+            <option value="realistic">Realistic</option><option value="rigid">Rigid</option>
+          </select>
+          <select class="oasis-select" style={{ width: 'auto', minHeight: '24px', fontSize: '11px', padding: '2px 26px 2px 8px' }}
+            aria-label={isZh ? zh('帧混合') : 'Frame Blend'} value={blendMode}
+            onChange={(e) => setBlendMode(e.currentTarget.value as OasisPetBlendMode)}>
+            <option value="crisp">Crisp</option><option value="crossfade">Crossfade</option>
+          </select>
+          <select class="oasis-select" style={{ width: 'auto', minHeight: '24px', fontSize: '11px', padding: '2px 26px 2px 8px' }}
+            aria-label="FPS" value={String(fps)} onChange={(e) => setFps(Number(e.currentTarget.value) || 0)}>
+            <option value="0">{isZh ? zh('自动帧率') : 'Auto FPS'}</option>
+            <option value="6">6 FPS</option><option value="8">8 FPS</option>
+            <option value="10">10 FPS</option><option value="12">12 FPS</option>
+          </select>
+        </div>
       </div>
       <input
         ref={inputRef}

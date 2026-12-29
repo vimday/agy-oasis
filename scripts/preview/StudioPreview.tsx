@@ -66,6 +66,20 @@ function sample(state: string): StudioSnapshot {
     session.costUsd += row.costUsd;
   }
   s.todayUsage = localDayUsage(s, new Date(now).toLocaleDateString('sv-SE'));
+  const scaleUsage = (u: NonNullable<StudioSnapshot['todayUsage']>, mult: number) => ({
+    ...u,
+    totalRequests: Math.round(u.totalRequests * mult),
+    totalInputTokens: Math.round(u.totalInputTokens * mult),
+    totalCacheReadTokens: Math.round(u.totalCacheReadTokens * mult),
+    totalOutputTokens: Math.round(u.totalOutputTokens * mult),
+    totalCostUsd: Number((u.totalCostUsd * mult).toFixed(2)),
+    byModel: u.byModel.map((m) => ({
+      ...m, requests: Math.round(m.requests * mult), inputTokens: Math.round(m.inputTokens * mult),
+      cacheReadTokens: Math.round(m.cacheReadTokens * mult), outputTokens: Math.round(m.outputTokens * mult),
+      costUsd: Number((m.costUsd * mult).toFixed(2)),
+    })),
+  });
+  s.usageWindows = { today: s.todayUsage, days7: scaleUsage(s.todayUsage, 5.4), days30: scaleUsage(s.todayUsage, 19.2) };
   s.heatmap = Array.from({ length: 35 }, (_, i) => {
     const day = new Date(now);
     day.setDate(day.getDate() + i - 34);

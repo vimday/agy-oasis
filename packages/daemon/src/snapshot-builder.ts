@@ -61,6 +61,8 @@ export function buildStudioModePatch(
     desktopPetAvailable: Boolean(audioBridge?.isAvailable()),
     sensory: {
       volume: cfg.sensory.volume,
+      ambientSoundscape: cfg.sensory.ambientSoundscape ?? 'off',
+      ambientVolume: cfg.sensory.ambientVolume ?? 0.28,
       scale: cfg.sensory.harmonicScale,
       pianoMode: cfg.sensory.pianoMode,
       pianoTypingMode: cfg.sensory.pianoTypingMode,
@@ -120,8 +122,9 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
   const focusEnabled = telemetryEnabled && cfg.telemetry.focusChronometer;
   const liveSessions = telemetryEnabled ? deps.hookReceiver.getLiveSessions(cfg.telemetry) : [];
 
-  const focusRows = focusEnabled ? deps.db.listFocusDaily() : [];
   const now = new Date();
+  const focusSince = new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10);
+  const focusRows = focusEnabled ? deps.db.listFocusDaily(focusSince) : [];
   const journal = focusEnabled ? deps.focusChronometer?.getJournalStats(undefined, now, focusRows) : undefined;
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todayRow = focusRows.find((r) => r.dateKey === todayKey);
@@ -132,7 +135,11 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     : Math.min(5, Math.max(1, Math.floor(todayMinutes / 30) + 1));
 
   const { start, end } = dateRange('today', +now);
+  const r7 = dateRange('7d', +now);
+  const r30 = dateRange('30d', +now);
   const todayUsage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(start, end, cfg.telemetry) : []);
+  const days7Usage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(r7.start, r7.end, cfg.telemetry) : []);
+  const days30Usage = summarizeUsageGroups(telemetryEnabled ? deps.db.queryUsageGroups(r30.start, r30.end, cfg.telemetry) : []);
   const rawReqs = telemetryEnabled ? deps.db.queryRequestEvents({ limit: 150, order: 'desc', endMs: end, includeCli, includeAcp }) : [];
   const anomalyMap = classifyRequestAnomalies(rawReqs);
   const cdpHealth = deps.getTargetManager()?.getHealth();
@@ -152,6 +159,15 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
 
   const packs = buildSnapshotPacks(deps.packs);
   const petBond = deps.getPetBond?.(cfg);
+  const accountRows = deps.db.listAccountsMeta().map((a) => ({
+    id: a.id,
+    label: a.alias || a.email || a.id,
+    email: a.email,
+    scope: (a.scope.startsWith('ssh:') || a.scope === 'ssh' ? 'ssh' : 'local') as 'local' | 'ssh',
+    active: cfg.accounts.activeAccountId === a.id,
+  }));
+  const pendingSwitchId = deps.power?.getAccountRepository('local').getPendingSwitchAccountId() ?? null;
+  const pendingSwitchLabel = pendingSwitchId ? (accountRows.find((a) => a.id === pendingSwitchId)?.label ?? pendingSwitchId) : null;
 
   return {
     ...buildStudioModePatch(cfg, deps.audioBridge),
@@ -181,6 +197,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     sessions,
     quota: buildSnapshotQuota(cfg, telemetryEnabled, quotaSnap),
     todayUsage,
+    usageWindows: { today: todayUsage, days7: days7Usage, days30: days30Usage },
     requests: buildSnapshotRequests(rawReqs, anomalyMap),
     heatmap: focusRows.length ? buildFocusHeatmap(focusRows, now) : [],
     chronometer: {
@@ -195,17 +212,13 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     hostAppearance: deps.getHostAppearance?.() ?? null,
     packs,
     rules: listStudioRules(deps.packs, { skipReload: true }),
-    accounts: deps.db.listAccountsMeta().map((a) => ({
-      id: a.id,
-      label: a.alias || a.email || a.id,
-      email: a.email,
-      scope: a.scope.startsWith('ssh:') || a.scope === 'ssh' ? 'ssh' : 'local',
-      active: cfg.accounts.activeAccountId === a.id,
-    })),
+    accounts: accountRows,
     accountsAutoSwitch: {
       enabled: cfg.accounts.autoSwitchEnabled,
       thresholdPct: cfg.accounts.autoSwitchThresholdPct,
       cooldownMinutes: Math.max(1, Math.round(cfg.accounts.cooldownSec / 60)),
+      pendingSwitchAccountId: pendingSwitchId,
+      pendingSwitchLabel,
     },
     proxy: buildSnapshotProxy(cfg, deps.env ?? process.env, deps.getHasProxyPassword, deps.getProxyPendingRelaunch),
     sync: {

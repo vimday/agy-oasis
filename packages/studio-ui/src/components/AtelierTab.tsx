@@ -321,7 +321,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
                 </label>
               ))}
             </div>
-            <AtelierCraftDrawer theme={values} applying={applying} onUpdate={updateColors} onStatus={onStatus} t={t} />
+            <AtelierCraftDrawer theme={values} tokens={tokens} applying={applying} onUpdate={updateColors} onStatus={onStatus} t={t} />
           </div>
         </div>
       </section>

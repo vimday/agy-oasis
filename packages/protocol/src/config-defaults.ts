@@ -131,6 +131,8 @@ function createBaseOasisConfig(): OasisConfig {
       pianoMelodyTrack: 'clair-de-lune',
       pianoMelodyLoop: 'repeat',
       acousticEngine: 'felt',
+      ambientSoundscape: 'off',
+      ambientVolume: 0.28,
       harmonicScale: 'Dmaj9',
       volume: 0.45,
       muted: true,

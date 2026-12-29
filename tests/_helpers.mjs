@@ -11,16 +11,34 @@ const __dirname = path.dirname(__filename);
 export const ROOT = path.resolve(__dirname, '..');
 export const PACKAGES_DIR = path.join(ROOT, 'packages');
 
-const bundleCacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-oasis-test-bundles-'));
+const bundleCacheDir = path.join(ROOT, 'node_modules', '.cache', 'oasis-test-bundles');
+fs.mkdirSync(bundleCacheDir, { recursive: true });
 const loadedModules = new Map();
 
-process.on('exit', () => {
-  try {
-    fs.rmSync(bundleCacheDir, { recursive: true, force: true });
-  } catch {
-    // Ignore cleanup errors on exit
+function computeWorkspaceSourceStamp() {
+  const hash = crypto.createHash('sha1');
+  const walk = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (e.isFile()) {
+        const st = fs.statSync(full);
+        hash.update(`${full}:${st.size}:${Math.trunc(st.mtimeMs)}\n`);
+      }
+    }
+  };
+  if (fs.existsSync(PACKAGES_DIR)) {
+    for (const pkg of fs.readdirSync(PACKAGES_DIR).sort()) {
+      walk(path.join(PACKAGES_DIR, pkg, 'src'));
+    }
   }
-});
+  return hash.digest('hex').slice(0, 16);
+}
+
+const WORKSPACE_STAMP = computeWorkspaceSourceStamp();
 
 function createWorkspaceAliasPlugin() {
   const pkgMap = new Map();
@@ -103,22 +121,34 @@ export async function loadWorkspaceModule(pkgName, subPath = '') {
     throw new Error(`Workspace module not found: packages/${pkgName}/src/${subPath || 'index.*'}`);
   }
 
-  const hash = crypto.createHash('sha1').update(entryPath).digest('hex').slice(0, 12);
+  const hash = crypto.createHash('sha1').update(`${entryPath}::${WORKSPACE_STAMP}`).digest('hex').slice(0, 16);
   const outfile = path.join(bundleCacheDir, `${pkgName}-${hash}.mjs`);
 
-  await esbuild.build({
-    entryPoints: [entryPath],
-    outfile,
-    bundle: true,
-    platform: 'node',
-    target: 'node22',
-    format: 'esm',
-    jsx: 'automatic',
-    jsxImportSource: 'preact',
-    external: ['node:*'],
-    logLevel: 'silent',
-    plugins: [createWorkspaceAliasPlugin()],
-  });
+  if (!fs.existsSync(outfile)) {
+    const tmpOut = `${outfile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp.mjs`;
+    try {
+      await esbuild.build({
+        entryPoints: [entryPath],
+        outfile: tmpOut,
+        bundle: true,
+        platform: 'node',
+        target: 'node22',
+        format: 'esm',
+        jsx: 'automatic',
+        jsxImportSource: 'preact',
+        external: ['node:*'],
+        logLevel: 'silent',
+        plugins: [createWorkspaceAliasPlugin()],
+      });
+      try {
+        fs.renameSync(tmpOut, outfile);
+      } catch {
+        if (!fs.existsSync(outfile)) fs.copyFileSync(tmpOut, outfile);
+      }
+    } finally {
+      try { fs.rmSync(tmpOut, { force: true }); } catch {}
+    }
+  }
 
   const mod = await import(pathToFileURL(outfile).href);
   loadedModules.set(cacheKey, mod);

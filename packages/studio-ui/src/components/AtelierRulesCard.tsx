@@ -14,7 +14,16 @@ interface AtelierRulesCardProps {
 const HOOK_EVENTS: RuleEntry['event'][] = [
   'SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'PostInvocation', 'Stop',
 ];
-const RULE_ACTIONS: RuleEntry['action'][] = ['chime', 'notify', 'scene'];
+const RULE_ACTIONS: RuleEntry['action'][] = ['chime', 'notify', 'webhook', 'scene'];
+
+const RULE_RECIPES: ReadonlyArray<{
+  key: 'oasis.rules.recipeLongTask' | 'oasis.rules.recipeHighCtx' | 'oasis.rules.recipeError';
+  build: () => Omit<RuleEntry, 'id'>;
+}> = [
+  { key: 'oasis.rules.recipeLongTask', build: () => ({ event: 'Stop', minDurationMs: 120_000, action: 'notify', value: 'Long task finished (> 2m)', enabled: true }) },
+  { key: 'oasis.rules.recipeHighCtx', build: () => ({ event: 'PostInvocation', minCtxPct: 85, action: 'notify', value: 'Context ≥ 85% — consider /compact', enabled: true }) },
+  { key: 'oasis.rules.recipeError', build: () => ({ event: 'PostToolUse', hasError: true, action: 'notify', value: 'Tool error detected', enabled: true }) },
+];
 
 export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: AtelierRulesCardProps) {
   const studioApi = useStudioApi();
@@ -66,10 +75,24 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
     void persistRules(snapshot.rules.filter((r) => r.id !== id));
   };
 
+  const addRecipe = async (spec: Omit<RuleEntry, 'id'>) => {
+    const entry: RuleEntry = { id: `rule-${Date.now().toString(36)}`, ...spec };
+    await persistRules([...snapshot.rules, entry]);
+  };
+
   return (
     <section class="oasis-card">
       <div class="oasis-card-head">
         <h3>{t('oasis.atelier.rulesTitle', 'Reactive Rules & Scene Exchange')}</h3>
+      </div>
+
+      <div class="oasis-row" style={{ gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+        <span class="oasis-muted" style={{ fontSize: '11px' }}>{t('oasis.rules.recipes')}</span>
+        {RULE_RECIPES.map((rec) => (
+          <button key={rec.key} type="button" class="oasis-btn sm" disabled={saving} onClick={() => void addRecipe(rec.build())}>
+            + {t(rec.key)}
+          </button>
+        ))}
       </div>
 
       <div class="oasis-grid-2x2">
@@ -82,7 +105,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
         <label class="oasis-settings-field">
           <span>{t('oasis.atelier.ruleActionAria', 'Rule action')}</span>
           <select class="oasis-select" aria-label={t('oasis.atelier.ruleActionAria', 'Rule action')} value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value as RuleEntry['action'])}>
-            {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
+            {RULE_ACTIONS.map((a) => <option key={a} value={a}>{a === 'webhook' ? t('oasis.rules.webhook') : a}</option>)}
           </select>
         </label>
         {isToolEvent && (
@@ -107,7 +130,7 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
             aria-label={t('oasis.atelier.ruleValuePlaceholder')}
             class="oasis-input"
             style={{ flex: 1, minWidth: 0 }}
-            placeholder={t('oasis.atelier.ruleValuePlaceholder', 'Label / notification / scene...')}
+            placeholder={action === 'webhook' ? 'https://hooks.slack.com/... or https://open.feishu.cn/...' : t('oasis.atelier.ruleValuePlaceholder', 'Label / notification / scene...')}
             value={value}
             onInput={(e) => setValue((e.target as HTMLInputElement).value)}
           />}
@@ -123,13 +146,16 @@ export function AtelierRulesCard({ snapshot, onLocalPatch, onStatus, t }: Atelie
         <div class="oasis-list">
           {snapshot.rules.map((r) => (
             <div key={r.id} class="oasis-item">
-              <div class="oasis-between">
-                <div class="oasis-row">
+              <div class="oasis-between" style={{ flexWrap: 'nowrap', gap: '10px', alignItems: 'center' }}>
+                <div class="oasis-row" style={{ flex: 1, minWidth: 0 }}>
                   <span class="oasis-pill accent">{r.event}</span>
                   {r.matchTool && <span class="oasis-pill oasis-mono">{r.matchTool}</span>}
-                  <span class="oasis-mono">→ {r.action}: {r.value}</span>
+                  {r.minDurationMs != null && <span class="oasis-pill oasis-mono">≥{Math.round(r.minDurationMs / 1000)}s</span>}
+                  {r.minCtxPct != null && <span class="oasis-pill oasis-mono">ctx≥{r.minCtxPct}%</span>}
+                  {r.hasError && <span class="oasis-pill err">error</span>}
+                  <span class="oasis-mono" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>→ {r.action}: {r.value}</span>
                 </div>
-                <div class="oasis-row">
+                <div class="oasis-row" style={{ flexShrink: 0, flexWrap: 'nowrap' }}>
                   <label class="oasis-switch">
                     <input
                       type="checkbox"

@@ -311,6 +311,21 @@ export function OasisEmbeddedApp({
                     </div>
                   );
                 })()}
+                {connected && snapshot.accountsAutoSwitch?.pendingSwitchLabel && (
+                  <div class="oasis-recovery-banner" role="status">
+                    <div class="oasis-recovery-meta">
+                      <strong class="oasis-recovery-title">{t('oasis.power.switchQueued', 'Switch queued')}</strong>
+                      <span class="oasis-recovery-desc">{t('oasis.accounts.deferredBanner', undefined, { label: snapshot.accountsAutoSwitch.pendingSwitchLabel })}</span>
+                    </div>
+                    <div class="oasis-recovery-actions">
+                      <button type="button" class="oasis-btn sm primary" disabled={relaunching} onClick={() => {
+                        if (relaunching) return;
+                        setRelaunching(true);
+                        void studioApi.relaunch().then((r) => { if (mountedRef.current) flashNotice(r.scheduled ? t('oasis.power.relaunchScheduled', 'Relaunch scheduled') : r.reason ?? t('oasis.power.relaunchBlocked', 'Blocked')); }).catch((e) => { if (mountedRef.current) flashNotice(e instanceof Error ? e.message : t('oasis.power.relaunchFailed', 'Relaunch failed')); }).finally(() => { if (mountedRef.current) setRelaunching(false); });
+                      }}>{t('oasis.accounts.relaunchNow')}</button>
+                    </div>
+                  </div>
+                )}
                 {paused && (page === 'live' || page === 'stats') && <div class="oasis-card oasis-empty" role="status">{t('oasis.studio.telemetryOff')}</div>}
                 {!paused && page === 'live' && <CompanionTab {...props} snapshot={stageWrites.snapshot} view={sessions} setView={rememberSessions} inspect={inspect} isDark={effectiveDark} accentRgb={accentRgb} hostActions={hostActions} />}
                 {!paused && page === 'stats' && <DashboardTab snapshot={snapshot} t={t} view={requests} setView={rememberRequests} reveal={reveal} onStatus={flashNotice} hostActions={hostActions} />}

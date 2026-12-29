@@ -82,6 +82,8 @@ jobs:
       - name: Build macOS AudioCompanion
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          AGY_OASIS_SINGLE_ARCH: '1'
         run: bash native/audio-macos/build.sh
 
       - name: Build strict bundles

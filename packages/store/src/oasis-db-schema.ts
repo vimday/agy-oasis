@@ -201,4 +201,14 @@ export const OASIS_DB_MIGRATIONS: readonly OasisMigration[] = [
         ON request_events (timestamp_ms, source) WHERE focus_seeded = 0;
     `,
   },
+  {
+    version: 4,
+    name: 'perf_composite_indexes',
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_quota_samples_reset_last
+        ON quota_samples (reset_time_ms, last_at_ms DESC);
+      CREATE INDEX IF NOT EXISTS idx_external_workers_owner_created
+        ON external_workers (owner_conversation_id, created_at_ms DESC);
+    `,
+  },
 ];

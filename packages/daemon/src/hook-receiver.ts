@@ -35,6 +35,7 @@ export interface LiveSessionTrack {
   stepCount: number;
   lastToolName: string | null;
   lastError: string | null;
+  startedAt?: number;
   updatedAt: number;
 }
 
@@ -50,6 +51,9 @@ export interface HookReceiverOptions {
   settings: SettingsStore;
   rulesEngine: RulesEngine;
   audioBridge?: NativeAudioCompanionBridge;
+  getSessionContextPct?: (conversationId: string) => number | null;
+  osNotify?: (title: string, body: string) => boolean;
+  webhookDispatch?: (action: { url: string; label?: string }, ev: { ruleName: string; eventName: string; model: string; toolName?: string | null; error?: string | null }) => void;
   udpPort?: number;
   enableSocket?: boolean;
   enablePipe?: boolean;
@@ -215,18 +219,12 @@ export class HookReceiver {
     if (target) this.udpPortFilePath = target;
   }
 
-  drainSpool(): number {
-    return this.tailer.drain();
-  }
+  drainSpool(): number { return this.tailer.drain(); }
 
   ingestRawLine(line: string, silent = false, telemetry?: TelemetryConfig): HookIngestEvent | null {
     const trimmed = line.trim();
     if (!trimmed) return null;
-    try {
-      return this.ingestObject(JSON.parse(trimmed) as unknown, { silent, telemetry });
-    } catch {
-      return null;
-    }
+    try { return this.ingestObject(JSON.parse(trimmed) as unknown, { silent, telemetry }); } catch { return null; }
   }
 
   /**
@@ -288,29 +286,29 @@ export class HookReceiver {
     }
     if (track) this.ingestedCount++;
     const nextOrb = orbModeForHook(env);
-    const clearErr = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart' || (env.hookEventName === 'Stop' && nextOrb !== 'error');
+    const isTurnStart = env.hookEventName === 'PreInvocation' || env.hookEventName === 'SessionStart';
+    const clearErr = isTurnStart || (env.hookEventName === 'Stop' && nextOrb !== 'error');
+    const startedAt = isTurnStart ? env.tsMs : (prev?.startedAt ?? env.tsMs);
     const session: LiveSessionTrack = {
       conversationId: convId, source, model: env.modelName || prev?.model || 'antigravity',
       orbMode: nextOrb, lastEventName: env.hookEventName,
       stepCount: env.stepIdx ?? (prev ? prev.stepCount + (env.hookEventName === 'PreToolUse' ? 1 : 0) : 1),
       lastToolName: toolName ?? prev?.lastToolName ?? null,
       lastError: errText || (clearErr ? null : prev?.lastError ?? null),
-      updatedAt: env.tsMs,
+      startedAt, updatedAt: env.tsMs,
     };
     if (track) this.sessions.set(convId, session);
     else if (prev && env.hookEventName === 'Stop') this.sessions.set(convId, session);
     if (this.sessions.size > MAX_TRACKED_SESSIONS) {
-      const list = [...this.sessions.values()];
-      const idle = list.filter((s) => !isSessionActive(s.orbMode));
+      const list = [...this.sessions.values()], idle = list.filter((s) => !isSessionActive(s.orbMode));
       const oldest = (idle.length ? idle : list).sort((a, b) => a.updatedAt - b.updatedAt)[0];
       if (oldest) this.sessions.delete(oldest.conversationId);
     }
+    if (options.silent || !track) return { envelope: env, session, actions: [] };
 
-    if (options.silent || !track) {
-      return { envelope: env, session, actions: [] };
-    }
-
-    const actions = this.opts.rulesEngine.evaluate({ event: env, nowMs: env.tsMs });
+    const durationMs = prev?.startedAt != null ? Math.max(0, env.tsMs - prev.startedAt) : undefined;
+    const ctxPct = this.opts.getSessionContextPct?.(convId) ?? null;
+    const actions = this.opts.rulesEngine.evaluate({ event: env, durationMs, ctxPct, nowMs: env.tsMs });
     dispatchCompanionActions(this.opts, actions, session);
 
     const record: HookIngestEvent = { envelope: env, session, actions };

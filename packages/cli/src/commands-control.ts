@@ -1,4 +1,5 @@
 import {
+  AmbientSoundscapeSchema,
   isAudioSuppressed,
   LocalePreferenceSchema,
   PianoMelodyLoopModeSchema,
@@ -97,6 +98,7 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
         pianoMelodyTrack: s.pianoMelodyTrack,
         pianoMelodyLoop: s.pianoMelodyLoop,
         acousticEngine: s.acousticEngine,
+        ambientSoundscape: s.ambientSoundscape,
         muted: s.muted,
         soundEnabled: !isAudioSuppressed(s),
       };
@@ -113,6 +115,15 @@ export async function cmdPiano(args: string[], flags: Set<string>, io: CliIo): P
           ? JSON.stringify(out, null, 2) + '\n'
           : `mode=${out.pianoMode} typing=${out.pianoTypingMode} track=${out.pianoMelodyTrack} loop=${out.pianoMelodyLoop} voice=${out.acousticEngine} sound=${out.soundEnabled ? 'on' : 'off'}\n`,
       );
+      return 0;
+    }
+    if (target === 'ambient') {
+      const amb = AmbientSoundscapeSchema.safeParse(args[1] ?? '');
+      if (!amb.success) { io.stderr(`Invalid ambient mode. Use: ${AmbientSoundscapeSchema.options.join(' | ')}\n`); return 1; }
+      const next = ctx.settings.updateConfig({ sensory: { ambientSoundscape: amb.data } });
+      await notifySettingsChange(io, '/api/settings', { ambientSoundscape: amb.data });
+      io.stdout(flags.has('--json') ? JSON.stringify({ ok: true, ambientSoundscape: next.sensory.ambientSoundscape }) + '\n'
+        : `Oasis focus soundscape set to ${next.sensory.ambientSoundscape}\n`);
       return 0;
     }
     if (target === 'mute' || target === 'unmute') {

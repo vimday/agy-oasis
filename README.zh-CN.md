@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.29.0 零缺陷架构基座 · 全页懒加载、57 套 CLI 双极主题、本地历史检索与原生 GPU 节流</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.30.0 工程加固与高定感官升级 · 立体声与专注白噪音、主题跨生态导出、安全 Webhook 与原子回滚</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·
@@ -106,7 +106,7 @@ Oasis 将 **Antigravity 桌面端**、**`agy` CLI**、ACP 代理（T3 / Orca）�
 
 ![Oasis v2.27.2 六大旗舰主题宿主界面实景：丝绒暮金 Velvet、墨纸柔光 Flexoki、浮世浪墨 Kanagawa、博朗极境 Rams、极简冷岩 Monolith 与深海平境 Ocean，含全域零边框一体化、出版级排版、Shiki 语法、语义红绿 Diff、16 色 ANSI 与浮层液态毛玻璃](./docs/assets/oasis-themes-showcase.png)
 
-![Oasis 外观工坊 2.0 中文实景：展示丝绒暮金 Velvet 实时 APCA Lc 与语法预览、展开的材质与氛围精调抽屉、四档界面材质/三档浮层玻璃/一行主题码及按四大流派分组的全部 39 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
+![Oasis 外观工坊 2.0 中文实景：展示丝绒暮金 Velvet 实时 APCA Lc 与语法预览、展开的材质与氛围精调抽屉、四档界面材质/三档浮层玻璃/一行主题码及按四大流派分组的全部 42 套 OKLCH 主题](./docs/assets/oasis-appearance-zh-CN.png)
 
 ### 本地专注打卡卡片（`1600 × 840` PNG）
 点击 35 天热力图任意日期即可在本地生成「晨雾 / 夕照 / 星空」高清分享卡，仅保留日期、专注时长与对话轮次，零隐私泄露。

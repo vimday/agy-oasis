@@ -1,0 +1,134 @@
+import dns from 'node:dns/promises';
+import net from 'node:net';
+
+export interface WebhookEventPayload {
+  ruleName: string;
+  eventName: string;
+  model: string;
+  toolName?: string | null;
+  error?: string | null;
+  label?: string;
+}
+
+export type WebhookFetchFn = (url: string, init: RequestInit) => Promise<{ ok: boolean; status: number }>;
+
+function isPrivateIpv4(ip: string): boolean {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts as [number, number, number, number];
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a === 169 && b === 254) return true;           // Link-local / cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true;  // RFC1918
+  if (a === 192 && b === 168) return true;           // RFC1918
+  if (a >= 224) return true;                         // Multicast / reserved
+  return false;
+}
+
+export function isPrivateIpAddress(rawIp: string): boolean {
+  const ip = rawIp.trim().replace(/^\[|\]$/g, '').split('%')[0]!.toLowerCase();
+  const family = net.isIP(ip);
+  if (family === 4) return isPrivateIpv4(ip);
+  if (family === 6) {
+    if (ip === '::' || ip === '::1') return true;
+    const mappedV4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+    if (mappedV4) return isPrivateIpv4(mappedV4[1]!);
+    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
+    if (mappedHex) {
+      const hi = Number.parseInt(mappedHex[1]!, 16);
+      const lo = Number.parseInt(mappedHex[2]!, 16);
+      return isPrivateIpv4(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
+    }
+    if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe8') || ip.startsWith('fe9') || ip.startsWith('fea') || ip.startsWith('feb') || ip.startsWith('ff')) {
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Validates an outbound Reactive Rule webhook URL against strict SSRF & transport guards:
+ * HTTPS-only, no embedded credentials, no localhost / `.local` / `.internal`, and no private/link-local IPs.
+ */
+export function isSafeWebhookUrl(raw: string): { ok: true; url: URL } | { ok: false; error: string } {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed || trimmed.length > 512) return { ok: false, error: 'Webhook URL is empty or too long' };
+  let url: URL;
+  try { url = new URL(trimmed); } catch { return { ok: false, error: 'Invalid webhook URL' }; }
+  if (url.protocol !== 'https:') return { ok: false, error: 'Webhook URL must use https://' };
+  if (url.username || url.password) return { ok: false, error: 'Webhook URL must not contain embedded credentials' };
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host) return { ok: false, error: 'Webhook URL missing hostname' };
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    return { ok: false, error: `Blocked private webhook host: ${host}` };
+  }
+  // Reject integer/hex/octal IP obfuscations (e.g. 2130706433 or 0x7f000001) and raw private IPs.
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host) || net.isIP(host) !== 0) {
+    if (net.isIP(host) === 0 || isPrivateIpAddress(host)) {
+      return { ok: false, error: `Blocked private or numeric IP webhook host: ${host}` };
+    }
+  }
+  return { ok: true, url };
+}
+
+export function buildWebhookPayload(url: URL, ev: WebhookEventPayload): Record<string, unknown> {
+  const title = ev.label?.trim() || `Oasis · ${ev.ruleName}`;
+  const detail = [ev.eventName, ev.toolName, ev.error].filter(Boolean).join(' · ');
+  const summary = detail ? `${title}: ${detail} (${ev.model})` : `${title} (${ev.model})`;
+  const host = url.hostname.toLowerCase();
+  if (host.endsWith('discord.com') || host.endsWith('discordapp.com')) {
+    return { content: summary };
+  }
+  if (host.endsWith('feishu.cn') || host.endsWith('larksuite.com')) {
+    return { msg_type: 'text', content: { text: summary } };
+  }
+  if (host.endsWith('slack.com')) {
+    return { text: summary };
+  }
+  return {
+    source: 'agy-oasis',
+    title,
+    text: summary,
+    event: ev.eventName,
+    rule: ev.ruleName,
+    model: ev.model,
+    ...(ev.toolName ? { tool: ev.toolName } : {}),
+    ...(ev.error ? { error: ev.error } : {}),
+    timestamp: new Date().toISOString(),
+  };
+}
+
+export async function dispatchRuleWebhook(
+  action: { url: string; label?: string },
+  ev: Omit<WebhookEventPayload, 'label'>,
+  opts: { fetchFn?: WebhookFetchFn; skipDnsLookup?: boolean; timeoutMs?: number } = {},
+): Promise<{ ok: boolean; status?: number; error?: string }> {
+  const checked = isSafeWebhookUrl(action.url);
+  if (!checked.ok) return { ok: false, error: checked.error };
+  const host = checked.url.hostname.replace(/^\[|\]$/g, '');
+  if (!opts.skipDnsLookup && net.isIP(host) === 0) {
+    try {
+      const addrs = await dns.lookup(host, { all: true });
+      if (!addrs.length || addrs.some((a) => isPrivateIpAddress(a.address))) {
+        return { ok: false, error: `DNS resolved to blocked private address for ${host}` };
+      }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'DNS lookup failed' };
+    }
+  }
+  const fetchFn = opts.fetchFn ?? ((u, init) => fetch(u, init));
+  const payload = buildWebhookPayload(checked.url, { ...ev, label: action.label });
+  try {
+    const res = await fetchFn(checked.url.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'agy-oasis-webhook/2.30' },
+      body: JSON.stringify(payload),
+      redirect: 'error',
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 4000),
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}

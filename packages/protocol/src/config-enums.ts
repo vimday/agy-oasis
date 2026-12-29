@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ACOUSTIC_ENGINES,
   AI_PROTOCOLS,
+  AMBIENT_SOUNDSCAPES,
   AMBIENT_WASHES,
   BORDER_BEAM_PALETTES,
   COMPOSER_FOCUS_STYLES,
@@ -48,6 +49,7 @@ export const CurrencyCodeSchema = z.enum(CURRENCY_CODES);
 export const SidebarBeamStyleSchema = z.enum(SIDEBAR_BEAM_STYLES);
 export const BorderBeamPaletteSchema = z.enum(BORDER_BEAM_PALETTES);
 export const AcousticEngineSchema = z.enum(ACOUSTIC_ENGINES);
+export const AmbientSoundscapeSchema = z.enum(AMBIENT_SOUNDSCAPES);
 export const HarmonicScaleSchema = z.enum(HARMONIC_SCALES);
 export const EntityModeSchema = z.enum(ENTITY_MODES);
 export const InstrumentArchetypeSchema = z.enum(INSTRUMENT_ARCHETYPES);

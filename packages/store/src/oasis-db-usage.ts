@@ -1,6 +1,24 @@
 import { mapRequestEventRow } from './oasis-db-rows.js';
 import type { FocusRequest, StoredRequestEvent } from './oasis-db-types.js';
-import type { SqliteDatabase } from './sqlite-loader.js';
+import type { SqliteDatabase, SqliteStatement } from './sqlite-loader.js';
+
+const stmtCacheByDb = new WeakMap<SqliteDatabase, Map<string, SqliteStatement>>();
+const MAX_CACHED_USAGE_STMTS = 64;
+
+function cachedStmt(db: SqliteDatabase, sql: string): SqliteStatement {
+  let map = stmtCacheByDb.get(db);
+  if (!map) {
+    map = new Map();
+    stmtCacheByDb.set(db, map);
+  }
+  let stmt = map.get(sql);
+  if (!stmt) {
+    if (map.size >= MAX_CACHED_USAGE_STMTS) map.clear();
+    stmt = db.prepare(sql);
+    map.set(sql, stmt);
+  }
+  return stmt;
+}
 
 export interface RequestFilter {
   startMs?: number;
@@ -30,7 +48,7 @@ function requestConditions(filter: RequestFilter) {
 
 export function countRequestEvents(db: SqliteDatabase, filter: RequestFilter): number {
   const { where, params } = requestConditions(filter);
-  return Number(db.prepare(`SELECT COUNT(*) AS n FROM request_events ${where}`).get(...params)?.n ?? 0);
+  return Number(cachedStmt(db, `SELECT COUNT(*) AS n FROM request_events ${where}`).get(...params)?.n ?? 0);
 }
 
 export function queryRequestEvents(db: SqliteDatabase, filter: RequestFilter) {
@@ -42,7 +60,7 @@ export function queryRequestEvents(db: SqliteDatabase, filter: RequestFilter) {
     const safeOffset = typeof filter.offset === 'number' && Number.isFinite(filter.offset) ? filter.offset : 0;
     params.push(Math.floor(filter.limit), Math.max(0, Math.floor(safeOffset)));
   }
-  return db.prepare(`SELECT * FROM request_events ${where} ORDER BY timestamp_ms ${dir}, rowid ${dir}${pagination}`)
+  return cachedStmt(db, `SELECT * FROM request_events ${where} ORDER BY timestamp_ms ${dir}, rowid ${dir}${pagination}`)
     .all(...params).map(mapRequestEventRow);
 }
 
@@ -52,7 +70,7 @@ export function pendingFocusRequests(db: SqliteDatabase, nowMs: number,
 ): FocusRequest[] {
   const { where, params } = requestConditions({ startMs: 1, endMs: nowMs,
     includeCli: sources.includeCli, includeAcp: sources.includeAcp });
-  return db.prepare(`
+  return cachedStmt(db, `
     SELECT id, conversation_id, timestamp_ms, input_tokens, cache_read_tokens, output_tokens
     FROM request_events INDEXED BY idx_request_events_pending_focus
     ${where} AND focus_seeded = 0 AND id IS NOT NULL ORDER BY timestamp_ms LIMIT ?
@@ -82,7 +100,7 @@ export function queryUsageGroups(db: SqliteDatabase, startMs: number, endMs: num
   sources: Pick<RequestFilter, 'includeCli' | 'includeAcp'> = {},
 ): StoredUsageGroup[] {
   const { where, params } = requestConditions({ startMs, endMs, includeCli: sources.includeCli, includeAcp: sources.includeAcp });
-  return db.prepare(`
+  return cachedStmt(db, `
     SELECT model, role, MIN(timestamp_ms) AS timestampMs, COUNT(*) AS requests,
            SUM(input_tokens) AS inputTokens, SUM(cache_read_tokens) AS cacheReadTokens,
            SUM(output_tokens) AS outputTokens, SUM(cost_usd) AS costUsd
@@ -109,7 +127,7 @@ export function upsertRequestEvents(
   events: readonly StoredRequestEvent[],
 ): number {
   if (!events.length) return 0;
-  const stmt = db.prepare(`
+  const stmt = cachedStmt(db, `
     INSERT INTO request_events (
       id, conversation_id, source, source_id, source_label, account_email,
       project_name, project_path, model, response_model, response_model_full,

@@ -130,7 +130,7 @@ export async function cmdDoctor(flags: Set<string>, io: CliIo): Promise<number> 
           : 'off';
     const recoveryHint = cdpPort
       ? null
-      : 'Antigravity restarted without CDP (common after app updates). Run "agy-oasis relaunch" or click Relaunch in Oasis -> Diagnostics.';
+      : 'Antigravity restarted without CDP (common after app updates). Run "agy-oasis relaunch" or click Relaunch in Oasis -> Health / Diagnostics.';
     let spoolBytes = 0;
     try { spoolBytes = existsSync(paths.spoolPath) ? statSync(paths.spoolPath).size : 0; } catch {}
 

@@ -14,6 +14,7 @@ export type ScenePreset = 'zen' | 'studio' | 'stage';
 export type OrbState = 'idle' | 'solving' | 'searching' | 'working' | 'composing' | 'connecting' | 'waiting';
 export type StudioTabId = 'companion' | 'dashboard' | 'atelier' | 'stage' | 'power';
 export type AcousticVoice = 'off' | 'felt' | 'kalimba' | 'grand' | 'tactile' | 'rain';
+export type AmbientSoundscape = 'off' | 'brown-noise' | 'rain-window' | 'lofi-warmth';
 export type HarmonicScaleId = 'Dmaj9' | 'F#m9' | 'Cmaj9' | 'Am9' | 'pentatonic' | 'chromatic';
 export type PianoMode = 'off' | 'melodyhop' | 'band' | 'caustic' | 'kintsugi' | 'murmur' | 'pendulum' | 'chladni' | 'origami' | 'celestial' | 'koi' | 'arcade' | 'ferro' | 'duel' | 'cyberrun' | 'piano' | 'spectrum' | 'pulse' | 'spacewalk' | 'cyberpunk';
 export type PianoTypingMode = 'keymap' | 'melody';
@@ -97,6 +98,8 @@ export interface FocusChronometer { todayMinutes: number; dailyGoalMinutes: numb
 
 export interface SensoryState {
   volume: number;
+  ambientSoundscape?: AmbientSoundscape;
+  ambientVolume?: number;
   scale: HarmonicScaleId;
   pianoMode: PianoMode;
   pianoTypingMode?: PianoTypingMode;
@@ -128,7 +131,10 @@ export interface RuleEntry {
   id: string;
   event: 'SessionStart' | 'PreInvocation' | 'PreToolUse' | 'PostToolUse' | 'PostInvocation' | 'Stop';
   matchTool?: string;
-  action: 'chime' | 'notify' | 'scene' | 'compact-hint' | 'log';
+  minDurationMs?: number;
+  minCtxPct?: number;
+  hasError?: boolean;
+  action: 'chime' | 'notify' | 'scene' | 'webhook' | 'compact-hint' | 'log';
   value: string;
   enabled: boolean;
 }
@@ -146,6 +152,8 @@ export interface AccountsAutoSwitchState {
   enabled: boolean;
   thresholdPct: number;
   cooldownMinutes: number;
+  pendingSwitchAccountId?: string | null;
+  pendingSwitchLabel?: string | null;
 }
 
 export interface ProxyCandidateItem {
@@ -278,6 +286,11 @@ export interface StudioSnapshot {
   /** Local calendar day, independent of the bounded request explorer. */
   todayUsage?: Pick<UsageSummary, 'totalRequests' | 'totalInputTokens' | 'totalCacheReadTokens' |
     'totalOutputTokens' | 'totalCostUsd' | 'byModel'> & { unpricedRequests?: number };
+  usageWindows?: {
+    today: Pick<UsageSummary, 'totalRequests' | 'totalInputTokens' | 'totalCacheReadTokens' | 'totalOutputTokens' | 'totalCostUsd' | 'byModel'> & { unpricedRequests?: number };
+    days7: Pick<UsageSummary, 'totalRequests' | 'totalInputTokens' | 'totalCacheReadTokens' | 'totalOutputTokens' | 'totalCostUsd' | 'byModel'> & { unpricedRequests?: number };
+    days30: Pick<UsageSummary, 'totalRequests' | 'totalInputTokens' | 'totalCacheReadTokens' | 'totalOutputTokens' | 'totalCostUsd' | 'byModel'> & { unpricedRequests?: number };
+  };
   heatmap: HeatmapDay[];
   chronometer: FocusChronometer;
   theme: ThemeParams;

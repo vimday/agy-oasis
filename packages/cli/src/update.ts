@@ -12,6 +12,7 @@ import {
   createOfflineProxyUpdateFetch,
   OasisUpdateService,
   readLiveServerInfo,
+  rollbackPluginUpdate,
   type ApplyUpdateResult,
   type UpdateCheckSnapshot,
 } from '@agy-oasis/daemon';
@@ -114,8 +115,28 @@ export async function cmdUpdate(args: string[], flags: Set<string>, io: CliIo): 
   const settings = new SettingsStore({ db, configPath: paths.configPath });
   const jsonMode = flags.has('--json');
   const checkOnly = flags.has('--check');
+  const rollbackMode = flags.has('--rollback');
 
   try {
+    if (rollbackMode) {
+      const live = readLiveServerInfo(env);
+      let restartRequested = false;
+      const rolled = await rollbackPluginUpdate({
+        paths,
+        env,
+        scheduleRestart: live ? () => { restartRequested = true; } : undefined,
+      });
+      if (rolled.ok && restartRequested && live) await shutdownSidecar(live);
+      if (jsonMode) {
+        io.stdout(JSON.stringify({ mode: 'rollback', ...rolled }, null, 2) + '\n');
+      } else if (rolled.ok) {
+        const from = rolled.fromVersion ? `v${rolled.fromVersion} -> ` : '';
+        io.stdout(`Rolled back Oasis ${from}v${rolled.restoredVersion}${live ? ' (Sidecar restarting)' : ''}.\n`);
+      } else {
+        io.stderr(`Rollback failed: ${rolled.error ?? 'unknown error'}\n`);
+      }
+      return rolled.ok ? 0 : 1;
+    }
     const channelArg = readChannelArg(args);
     if (channelArg.error) {
       if (jsonMode) io.stdout(JSON.stringify({ ok: false, error: channelArg.error }, null, 2) + '\n');

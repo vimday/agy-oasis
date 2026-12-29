@@ -26,6 +26,7 @@ Use `agy-oasis scene` to inspect the current mode and `agy-oasis tui` for intera
 Run `agy-oasis piano <option>` to change one setting. New installations start with `melody`, Debussy’s *Clair de Lune* (`clair-de-lune`) and `repeat`. Selecting a track returns typing to `melody`.
 
 - Typing options are `melody` for advancing a piece and `keymap` for free play. Playback options are `repeat` and `queue`.
+- Focus soundscapes (`agy-oasis piano ambient <off|brown-noise|rain-window|lofi-warmth>`) synthesize zero-asset procedural ambient audio with pitch-mapped stereo piano and sympathetic reverb, automatically silencing on mute or screen mirror.
 - Track IDs are `clair-de-lune`, `nocturne`, `antigravity`, `gymnopedie`, `canon`, `fur-elise`, `moonlight`, `minuet`, `prelude-c` and `gnossienne`.
 - Visualizer IDs are `band`, `caustic` (Caustic Loom), `kintsugi` (Kintsugi Seam), `murmur` (Starling Murmuration), `pendulum` (Pendulum Wave), `chladni` (Chladni Sand), `origami` (Kinetic Origami), `celestial`, `koi`, `arcade`, `ferro`, `melodyhop`, `duel`, `cyberrun`, `piano`, `spacewalk`, `cyberpunk`, `spectrum`, `pulse` and `off`. Choosing `off` hides the visualizer.
 
@@ -57,7 +58,7 @@ Use `agy-oasis theme <preset>` to choose one of 42 APCA-W3 + OKLCH palettes (org
 - Light Editorial presets (9) are `mist`, `alabaster`, `latte`, `solarized`, `sakura`, `porcelain`, `matcha`, `washi` and `travertine`.
 - Flat & Luxury Dark presets (4) are `onyx`, `palenight`, `oceanic` and `darker`.
 - Classic Dark presets (15) are `moss`, `obsidian`, `vesper`, `spacewalk`, `cyberpunk`, `dracula`, `tokyonight`, `nord`, `catppuccin`, `gruvbox`, `rosepine`, `carbon`, `verdigris`, `bordeaux` and `titanium`.
-- Open **Craft & Atmosphere** in **Appearance** to adjust 4-way **Surface** (`Layered` / `Hairline` / `Framed` / `Flat`), 3-way **Overlay Glass** (`Opaque` / `Subtle` / `Liquid`), 3-way **Ambient Wash** (`Off` / `Subtle` / `Luminous`), 3-way **Syntax Style** (`Preset` / `Calm` / `Mono`), **Polarity**, **Warmth**, **Surface Tint**, **Corner Radius**, and one-line `oasis1:` Share/Import codes, or live-preview themes with arrow keys in Command Palette (`Esc` reverts without writing).
+- Open **Craft & Atmosphere** in **Appearance** to adjust 4-way **Surface** (`Layered` / `Hairline` / `Framed` / `Flat`), 3-way **Overlay Glass** (`Opaque` / `Subtle` / `Liquid`), 3-way **Ambient Wash** (`Off` / `Subtle` / `Luminous`), 3-way **Syntax Style** (`Preset` / `Calm` / `Mono`), **Polarity**, **Warmth**, **Surface Tint**, **Corner Radius**, one-line `oasis1:` Share/Import codes, and 1-click **Export Theme Config** (`Ghostty` / `VS Code` / `CSS Vars`), or live-preview themes with arrow keys in Command Palette (`Esc` reverts without writing).
 
 The switch in **Appearance** controls host colors. The equivalent CLI commands are `agy-oasis theme host-on` and `agy-oasis theme host-off`.
 
@@ -67,7 +68,8 @@ For terminal themes, use `agy-oasis theme cli-sync` only when the user wants to 
 
 - Call `oasis_create_pack` with a `pack` manifest of kind `entity`, `sound`, `theme`, `scene` or `rules`. Use relative asset paths without parent traversal or Windows reserved device names. Report the installed pack ID.
 - For custom themes, start with low surface chroma and check text contrast in the preview.
-- Use `oasis_update_rules` with `rules`, `packId` and `name`. Choose the relevant hook from `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation` and `Stop`. Use cooldowns and quiet hours to limit repeated notifications.
+- Use `oasis_update_rules` with `rules`, `packId` and `name`. Choose the relevant hook from `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation` and `Stop`. Supports `minDurationMs`, `minCtxPct`, `hasError`, cooldowns, quiet hours, and SSRF-safe HTTPS `webhook` actions (Slack / Feishu / Discord / generic JSON).
+- Run `agy-oasis update --rollback` to atomically restore the previous installed plugin version if needed.
 - Store packs in the Oasis data directory, normally `~/.gemini/oasis/packs/`. Never edit `~/.gemini/config/config.json` or patch `app.asar`.
 
 ## Focus, usage and history search

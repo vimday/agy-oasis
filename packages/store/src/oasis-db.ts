@@ -243,8 +243,13 @@ export class OasisDb {
   getTranslation(cacheKey: string, nowMs = Date.now()): StoredTranslationEntry | null {
     const r = this.stmt('SELECT * FROM translation_cache WHERE cache_key = ?').get(cacheKey);
     if (!r) return null;
-    try { this.stmt('UPDATE translation_cache SET last_used_at_ms = ? WHERE cache_key = ?').run(Math.floor(nowMs), cacheKey); } catch {}
-    return mapTranslationRow(r, Math.floor(nowMs));
+    const nowInt = Math.floor(nowMs);
+    const prevUsed = Number(r.last_used_at_ms ?? 0);
+    if (nowInt - prevUsed >= 3_600_000) {
+      try { this.stmt('UPDATE translation_cache SET last_used_at_ms = ? WHERE cache_key = ?').run(nowInt, cacheKey); } catch {}
+      return mapTranslationRow(r, nowInt);
+    }
+    return mapTranslationRow(r, prevUsed || nowInt);
   }
 
   putTranslation(e: StoredTranslationEntry): void {

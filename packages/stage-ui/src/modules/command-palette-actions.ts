@@ -1,4 +1,7 @@
-import { isAudioSuppressed, type ConversationMetrics, type PianoMode, type ScenePreset } from '@agy-oasis/protocol';
+import {
+  AMBIENT_SOUNDSCAPES, isAudioSuppressed,
+  type AmbientSoundscape, type ConversationMetrics, type PianoMode, type ScenePreset,
+} from '@agy-oasis/protocol';
 import { THEME_PRESETS } from '@agy-oasis/theme-engine';
 import { MELODY_TRACKS, MELODY_TRACK_IDS } from '@agy-oasis/sensory-engine';
 import { STUDIO_DESTINATIONS } from '@agy-oasis/studio-ui/chrome';
@@ -153,6 +156,14 @@ export function buildCommandPaletteItems(
       targetConversation: s.activeConversation?.conversationId,
       badge: '.md', keywords: 'export markdown chat conversation 导出', run: () => { void ctx.exportActiveMarkdown(); },
     },
+    {
+      id: 'action:autoAllowGuard', group: t('oasis.brand'),
+      label: t('oasis.composer.autoAllowGuard'),
+      badge: s.config.composer.autoAllowGuard ? t('oasis.state.on') : t('oasis.state.off'),
+      active: Boolean(s.config.composer.autoAllowGuard),
+      keywords: 'auto allow guard approval approve terminal permission 自动放行 审批 权限',
+      run: () => ctx.patchConfig({ composer: { autoAllowGuard: !ctx.getState().config.composer.autoAllowGuard } }),
+    },
   );
 
   for (const { id, labelKey, keywords, terms } of STUDIO_DESTINATIONS) {
@@ -221,6 +232,21 @@ export function buildCommandPaletteItems(
     });
   }
 
+  const ambientKeys: Record<AmbientSoundscape, string> = {
+    off: 'oasis.ambient.off',
+    'brown-noise': 'oasis.ambient.brownNoise',
+    'rain-window': 'oasis.ambient.rainWindow',
+    'lofi-warmth': 'oasis.ambient.lofiWarmth',
+  };
+  for (const amb of AMBIENT_SOUNDSCAPES) {
+    items.push({
+      id: `ambient:${amb}`, group: t('oasis.stage.acoustics'),
+      label: `${t('oasis.ambient.label')}: ${t(ambientKeys[amb])}`,
+      keywords: `ambient soundscape focus brown noise rain lofi 氛围 白噪音 雨声 专注`,
+      active: (s.config.sensory.ambientSoundscape ?? 'off') === amb,
+      run: () => ctx.patchConfig({ sensory: { ambientSoundscape: amb, ...(amb !== 'off' ? { muted: false } : {}) } }),
+    });
+  }
   const nextLoop = (s.config.sensory.pianoMelodyLoop ?? 'repeat') === 'queue' ? 'repeat' : 'queue';
   const nextTyping = (s.config.sensory.pianoTypingMode ?? 'melody') === 'melody' ? 'keymap' : 'melody';
   items.push(

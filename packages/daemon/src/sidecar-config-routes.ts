@@ -68,9 +68,10 @@ export async function handleConfigAndThemeRoutes(
     if (typeof body.muted === 'boolean') sensory.muted = body.muted;
     if (typeof body.voice === 'string') sensory.acousticEngine = body.voice === 'grand' ? 'native-grand' : body.voice;
     if (isFiniteNum(body.volume)) sensory.volume = Math.max(0, Math.min(1, body.volume));
+    if (isFiniteNum(body.ambientVolume)) sensory.ambientVolume = Math.max(0, Math.min(1, body.ambientVolume));
     if (typeof body.harmonicScale === 'string') sensory.harmonicScale = body.harmonicScale;
     // Keep enum validation atomic. A single invalid field fails the whole edit.
-    for (const field of ['pianoMode', 'pianoTypingMode', 'pianoMelodyTrack', 'pianoMelodyLoop', 'entityMode', 'instrumentArchetype']) {
+    for (const field of ['pianoMode', 'pianoTypingMode', 'pianoMelodyTrack', 'pianoMelodyLoop', 'ambientSoundscape', 'entityMode', 'instrumentArchetype']) {
       if (body[field] !== undefined) sensory[field] = body[field];
     }
     if (typeof body.origamiForm === 'string') sensory.origamiForm = body.origamiForm;

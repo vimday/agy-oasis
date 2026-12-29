@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   AcousticEngineSchema,
   AiProtocolSchema,
+  AmbientSoundscapeSchema,
   AmbientWashSchema,
   BorderBeamPaletteSchema,
   ComposerFocusStyleSchema,
@@ -97,6 +98,8 @@ export const SensoryConfigSchema = z.object({
   pianoMelodyTrack: PianoMelodyTrackSchema.default('clair-de-lune'),
   pianoMelodyLoop: PianoMelodyLoopModeSchema.default('repeat'),
   acousticEngine: AcousticEngineSchema.default('felt'),
+  ambientSoundscape: AmbientSoundscapeSchema.default('off'),
+  ambientVolume: z.number().min(0).max(1).default(0.28),
   harmonicScale: HarmonicScaleSchema.default('Dmaj9'),
   volume: z.number().min(0).max(1).default(0.45),
   muted: z.boolean().default(true),

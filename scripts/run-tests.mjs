@@ -15,7 +15,7 @@ const files = fs
 const extraArgs = process.argv.slice(2);
 const hasTimeout = extraArgs.some((arg) => arg === '--test-timeout' || arg.startsWith('--test-timeout='));
 const hasConcurrency = extraArgs.some((arg) => arg === '--test-concurrency' || arg.startsWith('--test-concurrency='));
-const ciDarwinArgs = !hasConcurrency && process.env.CI === 'true' && process.platform === 'darwin' ? ['--test-concurrency=2'] : [];
+const ciDarwinArgs = !hasConcurrency && process.env.CI === 'true' && process.platform === 'darwin' ? ['--test-concurrency=4'] : [];
 const defaultTimeout = process.platform === 'darwin' ? '--test-timeout=240000' : '--test-timeout=120000';
 const testArgs = ['--test', ...(hasTimeout ? [] : [defaultTimeout]), ...ciDarwinArgs, ...extraArgs, ...files];
 

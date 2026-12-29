@@ -18,7 +18,7 @@ import type { GeneratedThemeTokens } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import { useSearchTarget, useStudioApi } from '../studio-context.js';
 import type {
-  AcousticVoice, HarmonicScaleId, PianoMelodyLoopMode, PianoMelodyTrack, PianoMode, PianoTypingMode, StudioSnapshot,
+  AcousticVoice, AmbientSoundscape, HarmonicScaleId, PianoMelodyLoopMode, PianoMelodyTrack, PianoMode, PianoTypingMode, StudioSnapshot,
 } from '../types.js';
 import { CompactKeyboard } from './CompactKeyboard.js';
 import { PianoOptions } from './PianoOptions.js';
@@ -35,7 +35,7 @@ export interface PianoPlaygroundProps {
   tokens: GeneratedThemeTokens;
   onVoiceChange: (voice: AcousticVoice) => void;
   onSensoryChange: (patch: {
-    volume?: number; harmonicScale?: HarmonicScaleId; pianoMode?: PianoMode;
+    volume?: number; ambientSoundscape?: AmbientSoundscape; ambientVolume?: number; harmonicScale?: HarmonicScaleId; pianoMode?: PianoMode;
     pianoTypingMode?: PianoTypingMode; pianoMelodyTrack?: PianoMelodyTrack; pianoMelodyLoop?: PianoMelodyLoopMode;
   }) => void | Promise<void>;
   onError?: (message: string) => void;

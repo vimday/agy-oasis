@@ -75,10 +75,18 @@ export {
   type ApplyUpdateResult, type DecodedReleaseBundle,
 } from './update-installer.js';
 export {
+  getRollbackInfo, rollbackPluginUpdate, saveRollbackSlot,
+  type RollbackInfo, type RollbackUpdateResult,
+} from './update-rollback.js';
+export {
   searchConversationHistory,
   type HistorySearchHit,
   type HistorySearchScope,
 } from '@agy-oasis/power-services';
+export {
+  buildWebhookPayload, dispatchRuleWebhook, isPrivateIpAddress, isSafeWebhookUrl,
+  type WebhookEventPayload, type WebhookFetchFn,
+} from './rule-webhook.js';
 export {
   startSidecarDaemon,
   verifySidecarToken,

@@ -31,3 +31,10 @@ export {
   parseNvimConfigText,
 } from './font-discovery.js';
 export type { DiscoveredEditorTypography, FontDiscoveryResult } from './font-discovery.js';
+export {
+  parseAlacrittyConfigText,
+  parseKittyConfigText,
+  parseVscodeSettingsText,
+  parseWeztermConfigText,
+  parseWindowsTerminalSettingsText,
+} from './font-discovery-editors.js';

@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  collectExtraEditorCandidates, discoverExtraEditorTypography, type ExtraEditorSource,
+} from './font-discovery-editors.js';
 import { sanitizeFontName } from './typography.js';
 
 export interface DiscoveredEditorTypography {
-  readonly source: 'ghostty' | 'nvim' | 'ghostty+nvim';
+  readonly source: 'ghostty' | 'nvim' | 'ghostty+nvim' | ExtraEditorSource;
   readonly monoFontFamily: string;
   readonly italicFontFamily: string;
   readonly fontFeatures: string;
@@ -203,11 +206,18 @@ function discoverLocalTypographyImpl(opts: {
     path.join(home, '.config', 'ghostty', 'config'),
     ...(platform === 'darwin' ? [path.join(home, 'Library', 'Application Support', 'com.mitchellh.ghostty', 'config')] : []),
   ];
+  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
   const nvimCandidates = [
     path.join(home, '.config', 'nvim', 'lua', 'chadrc.lua'),
     path.join(home, '.config', 'nvim', 'lua', 'options.lua'),
     path.join(home, '.config', 'nvim', 'init.lua'),
+    ...(platform === 'win32' ? [
+      path.join(localAppData, 'nvim', 'lua', 'chadrc.lua'),
+      path.join(localAppData, 'nvim', 'lua', 'options.lua'),
+      path.join(localAppData, 'nvim', 'init.lua'),
+    ] : []),
   ];
+  const extraPaths = collectExtraEditorCandidates(home, platform).map((c) => c.path);
   const fontDirs = opts.extraFontDirs
     ? [...opts.extraFontDirs]
     : platform === 'darwin'
@@ -216,7 +226,7 @@ function discoverLocalTypographyImpl(opts: {
         ? [path.join(home, 'AppData', 'Local', 'Microsoft', 'Windows', 'Fonts'), path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts')]
         : [path.join(home, '.local', 'share', 'fonts'), '/usr/local/share/fonts', '/usr/share/fonts'];
 
-  const stamp = [...ghosttyCandidates, ...nvimCandidates, ...fontDirs].map(statStamp).join('|');
+  const stamp = [...ghosttyCandidates, ...nvimCandidates, ...extraPaths, ...fontDirs].map(statStamp).join('|');
   if (!opts.bypassCache && cachedResult && cachedResult.stamp === stamp) {
     return cachedResult.result;
   }
@@ -271,6 +281,22 @@ function discoverLocalTypographyImpl(opts: {
       ...(ghosttyParsed.fontSizePx ? { fontSizePx: ghosttyParsed.fontSizePx } : {}),
       configPaths: [...(ghosttyPath ? [ghosttyPath] : []), ...nvimPaths],
     };
+  } else {
+    const extra = discoverExtraEditorTypography(home, platform);
+    if (extra) {
+      recommended = {
+        source: extra.source,
+        monoFontFamily: extra.monoFontFamily,
+        italicFontFamily: extra.italicFontFamily,
+        fontFeatures: extra.fontFeatures,
+        ligatures: extra.ligatures,
+        italicComments: true,
+        italicKeywords: false,
+        fontThicken: false,
+        ...(extra.fontSizePx ? { fontSizePx: extra.fontSizePx } : {}),
+        configPaths: [extra.path],
+      };
+    }
   }
 
   const result: FontDiscoveryResult = {

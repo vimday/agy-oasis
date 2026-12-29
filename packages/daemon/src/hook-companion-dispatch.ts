@@ -2,10 +2,13 @@ import { isAudioSuppressed, type ProgressOrbMode } from '@agy-oasis/protocol';
 import type { SettingsStore, TriggeredRuleAction } from '@agy-oasis/store';
 import type { NativeAudioCompanionBridge } from './audio-bridge.js';
 import { sendCrossPlatformNotification } from './os-notify.js';
+import { dispatchRuleWebhook } from './rule-webhook.js';
 
 export interface CompanionSessionContext {
   orbMode: ProgressOrbMode;
   lastToolName: string | null;
+  lastEventName?: string;
+  lastError?: string | null;
   model: string;
 }
 
@@ -17,7 +20,12 @@ export function moodForOrbMode(mode: ProgressOrbMode): 'idle' | 'working' | 'awa
 }
 
 export function dispatchCompanionActions(
-  deps: { settings: SettingsStore; audioBridge?: NativeAudioCompanionBridge; osNotify?: (title: string, body: string) => boolean },
+  deps: {
+    settings: SettingsStore;
+    audioBridge?: NativeAudioCompanionBridge;
+    osNotify?: (title: string, body: string) => boolean;
+    webhookDispatch?: (action: { url: string; label?: string }, ev: { ruleName: string; eventName: string; model: string; toolName?: string | null; error?: string | null }) => void;
+  },
   actions: TriggeredRuleAction[],
   session: CompanionSessionContext,
 ): void {
@@ -25,6 +33,18 @@ export function dispatchCompanionActions(
   const scene = actions.findLast((item) => item.action.type === 'switchScene')?.action;
   if (scene?.type === 'switchScene' && scene.scene !== deps.settings.getConfig().scene) {
     deps.settings.applyScenePreset(scene.scene);
+  }
+  const sendWebhook = deps.webhookDispatch ?? ((a, ev) => { void dispatchRuleWebhook(a, ev).catch(() => {}); });
+  for (const item of actions) {
+    if (item.action.type === 'webhook') {
+      sendWebhook(item.action, {
+        ruleName: item.ruleName,
+        eventName: session.lastEventName ?? 'Hook',
+        model: session.model,
+        toolName: session.lastToolName,
+        error: session.lastError,
+      });
+    }
   }
   const bridgeReady = Boolean(bridge && bridge.isAvailable());
   if (!bridgeReady) {

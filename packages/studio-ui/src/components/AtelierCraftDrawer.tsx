@@ -3,13 +3,17 @@ import {
   AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, SURFACE_STYLES, SYNTAX_STYLES,
   type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type SurfaceStyle, type SyntaxStyle, type ThemePresetId,
 } from '@agy-oasis/protocol/browser';
-import { clamp, isThemePresetId, resolveSurfaceStyle } from '@agy-oasis/theme-engine';
+import {
+  clamp, exportThemeConfig, isThemePresetId, resolveSurfaceStyle,
+  type GeneratedThemeTokens, type ThemeExportFormat,
+} from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
 import type { ThemeParams } from '../types.js';
 import type { Palette } from './AppearanceSession.js';
 
 interface Props {
   theme: ThemeParams;
+  tokens?: GeneratedThemeTokens;
   applying: boolean;
   onUpdate: (patch: Partial<Palette>, action: 'tune' | 'choose') => void;
   onStatus: (msg: string) => void;
@@ -87,7 +91,7 @@ export function decodeThemeShareCode(raw: string): Partial<Palette> | null {
   }
 }
 
-export function AtelierCraftDrawer({ theme, applying, onUpdate, onStatus, t }: Props) {
+export function AtelierCraftDrawer({ theme, tokens, applying, onUpdate, onStatus, t }: Props) {
   const [open, setOpen] = useState(false);
   const [importDraft, setImportDraft] = useState('');
   const curSurface = resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset);
@@ -111,6 +115,15 @@ export function AtelierCraftDrawer({ theme, applying, onUpdate, onStatus, t }: P
     if (!parsed) { onStatus(t('oasis.theme.invalidCode')); return; }
     onUpdate(parsed, 'choose');
     onStatus(t('oasis.theme.importedCode'));
+  };
+  const copyExport = (fmt: ThemeExportFormat, label: string) => {
+    if (!tokens) return;
+    const text = exportThemeConfig(tokens, {
+      id: theme.preset, name: t(`oasis.theme.${theme.preset}`),
+      monoFontFamily: theme.monoFontFamily, ligatures: theme.ligatures,
+    }, fmt);
+    try { void navigator.clipboard?.writeText?.(text); } catch {}
+    onStatus(t('oasis.theme.exportCopied', undefined, { format: label }));
   };
 
   return (
@@ -233,6 +246,16 @@ export function AtelierCraftDrawer({ theme, applying, onUpdate, onStatus, t }: P
           <button type="button" class="oasis-btn sm" disabled={applying} onClick={copyCode}>{t('oasis.theme.shareCode')}</button>
           <button type="button" class="oasis-btn sm primary" disabled={applying || !importDraft.trim()} onClick={applyCode}>{t('oasis.theme.importCode')}</button>
         </div>
+        {tokens && (
+          <div class="oasis-craft-row">
+            <span>{t('oasis.theme.exportTitle')}</span>
+            <div class="oasis-row" style={{ gap: '6px' }}>
+              <button type="button" class="oasis-btn sm" onClick={() => copyExport('ghostty', 'Ghostty')}>Ghostty</button>
+              <button type="button" class="oasis-btn sm" onClick={() => copyExport('vscode', 'VS Code')}>VS Code</button>
+              <button type="button" class="oasis-btn sm" onClick={() => copyExport('css', 'CSS')}>CSS Vars</button>
+            </div>
+          </div>
+        )}
       </div>}
     </div>
   );

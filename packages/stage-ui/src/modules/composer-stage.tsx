@@ -144,6 +144,8 @@ export function createComposerStageModule(
 
     audioEngine?.updateConfig({
       timbre: s.config.sensory.acousticEngine, scale: s.config.sensory.harmonicScale, volume: s.config.sensory.volume, muted: audioMuted,
+      ambientMode: s.config.sensory.ambientSoundscape ?? 'off', ambientVolume: s.config.sensory.ambientVolume ?? 0.28,
+      ambientMuted: parked || s.config.sensory.muted || (s.config.sensory.autoMuteOnMirror && s.isScreenMirrored) || awaitingSound(ctx),
       nativeRelay: s.config.sensory.nativeAudioBridge ? ctx.bridge.nativeAudioRelay ?? null : null,
     });
 

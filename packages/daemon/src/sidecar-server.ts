@@ -182,13 +182,11 @@ export async function startSidecarDaemon(opts: SidecarServerOptions = {}): Promi
     scheduleBroadcastStage('settings'); desktopPetSync?.sync('settings');
   });
 
-  const dispatchMood = (mood: string, caption?: string): void => {
-    currentMood = mood;
-    if (targetManager) void targetManager.broadcastEvaluate(buildHookMoodExpression(mood, caption), 'hub');
-  };
+  const dispatchMood = (mood: string, caption?: string): void => { currentMood = mood; if (targetManager) void targetManager.broadcastEvaluate(buildHookMoodExpression(mood, caption), 'hub'); };
 
   const hookReceiver = new HookReceiver({
     paths, db, settings, rulesEngine, audioBridge,
+    getSessionContextPct: (cid) => aggregator.toConversationMetricsList().find((c) => c.conversationId === cid)?.context.usagePct ?? null,
     onDiagnostic: (lvl, code, msg) => diagnostics.record(lvl, 'hook', code, msg),
     onEvent: (rec) => {
       if (settings.getConfig().telemetry.focusChronometer) focusChronometer.recordHookActivity({ conversationId: rec.session.conversationId, toolExecuted: rec.envelope.hookEventName === 'PostToolUse', nowMs: rec.envelope.tsMs });

@@ -1,3 +1,5 @@
+import type { AmbientSoundscape } from '@agy-oasis/protocol';
+import { createSympatheticBus, OasisAmbientSoundscape, type SympatheticBus } from './ambient-soundscape.js';
 import {
   type ActiveVoice,
   type WebAudioTimbre,
@@ -24,12 +26,9 @@ export const AUDIO_SLEEP_SUSPEND_DELAY_MS = 24;
 const MAX_ACTIVE_VOICES = 16;
 
 export interface OasisAudioConfig {
-  timbre: AcousticTimbre;
-  scale: HarmonicScaleId;
-  volume: number;
-  muted: boolean;
-  minIntervalMs?: number;
-  nativeRelay?: NativeAudioRelay | null;
+  timbre: AcousticTimbre; scale: HarmonicScaleId; volume: number; muted: boolean;
+  ambientMode?: AmbientSoundscape; ambientVolume?: number; ambientMuted?: boolean;
+  minIntervalMs?: number; nativeRelay?: NativeAudioRelay | null;
 }
 
 /**
@@ -48,6 +47,8 @@ export class OasisAudioEngine {
 
   private audioCtx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private sympBus: SympatheticBus | null = null;
+  private ambient: OasisAmbientSoundscape | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingSuspendTimer: ReturnType<typeof setTimeout> | null = null;
@@ -64,6 +65,12 @@ export class OasisAudioEngine {
       this.masterGain.gain.setTargetAtTime(clampAudioVolume(this.config.volume) * 0.88, this.audioCtx.currentTime, 0.015);
     }
     if (this.config.muted || this.config.timbre === 'off') this.sleepImmediate(false);
+    const ambMode = this.config.ambientMode ?? 'off';
+    const ambMuted = this.config.ambientMuted ?? this.config.muted;
+    if (ambMode !== 'off' || this.ambient) {
+      this.ambient ??= new OasisAmbientSoundscape();
+      this.ambient.updateConfig({ mode: ambMode, volume: this.config.ambientVolume ?? 0.28, muted: ambMuted });
+    }
   }
 
   getState(): 'uninitialized' | AudioContextState {
@@ -71,6 +78,7 @@ export class OasisAudioEngine {
   }
 
   unlock(): void {
+    this.ambient?.unlock();
     if (this.config.muted || this.config.timbre === 'off') return;
     if ((this.config.timbre === 'grand' || this.config.timbre === 'native-grand') && this.config.nativeRelay) return;
     this.ensureContext();
@@ -167,6 +175,8 @@ export class OasisAudioEngine {
     const nowSec = ac.currentTime || 0;
     while (this.activeVoices.length > 0) this.activeVoices.shift()?.stop(nowSec);
     if (closePermanently) {
+      this.ambient?.dispose(); this.ambient = null;
+      this.sympBus?.dispose(); this.sympBus = null;
       try { void ac.close?.().catch(() => {}); } catch {}
       this.audioCtx = null; this.masterGain = null; this.noiseBuffer = null;
     } else if (ac.state === 'running') {
@@ -254,6 +264,7 @@ export class OasisAudioEngine {
         this.masterGain = this.audioCtx.createGain();
         this.masterGain.gain.value = clampAudioVolume(this.config.volume) * 0.88;
         this.masterGain.connect(this.audioCtx.destination);
+        this.sympBus = createSympatheticBus(this.audioCtx, this.masterGain);
       } catch {
         this.audioCtx = null; this.masterGain = null;
         return null;
@@ -280,16 +291,16 @@ export class OasisAudioEngine {
     }, AUDIO_IDLE_SLEEP_MS);
   }
 
-  private readonly registerVoice = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...gains: GainNode[]): void => {
+  private readonly registerVoice = (voice: ActiveVoice, osc: AudioScheduledSourceNode, ...nodes: AudioNode[]): void => {
     this.activeVoices.push(voice);
     osc.onended = () => {
       const idx = this.activeVoices.indexOf(voice);
       if (idx >= 0) this.activeVoices.splice(idx, 1);
-      for (const g of gains) { try { g.disconnect(); } catch {} }
+      for (const n of nodes) { try { n.disconnect(); } catch {} }
     };
   };
 
-  private synthVoiceNow(ac: AudioContext, dest: GainNode, timbre: WebAudioTimbre, t0: number, midi: number, vel: number, dur: number): void {
+  private synthVoiceNow(ac: AudioContext, dest: AudioNode, timbre: WebAudioTimbre, t0: number, midi: number, vel: number, dur: number): void {
     const baseNow = ac.currentTime || 0;
     if (this.activeVoices.length >= MAX_ACTIVE_VOICES) this.activeVoices.shift()?.stop(baseNow);
     if (timbre === 'tactile') {
@@ -325,11 +336,11 @@ export class OasisAudioEngine {
       const gen = this.playGen;
       void resuming.then(() => {
         if (gen !== this.playGen || this.audioCtx !== ac || !this.masterGain || this.config.muted || this.config.timbre === 'off') return;
-        this.synthVoiceNow(ac, this.masterGain, timbre, (ac.currentTime || 0) + 0.004 + safeDelay, midi, vel, dur);
+        this.synthVoiceNow(ac, this.sympBus?.input ?? this.masterGain, timbre, (ac.currentTime || 0) + 0.004 + safeDelay, midi, vel, dur);
       });
       return;
     }
     const coldLead = ac.state === 'suspended' ? 0.028 : 0.002;
-    this.synthVoiceNow(ac, this.masterGain, timbre, (ac.currentTime || 0) + coldLead + safeDelay, midi, vel, dur);
+    this.synthVoiceNow(ac, this.sympBus?.input ?? this.masterGain, timbre, (ac.currentTime || 0) + coldLead + safeDelay, midi, vel, dur);
   }
 }

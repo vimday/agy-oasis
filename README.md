@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.29.0 Zero-Defect Foundation · Lazy Studio SPA, 57 CLI Themes, Local History Search &amp; Native GPU Throttle</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.30.0 Deep Engineering &amp; Craft · Spatial WebAudio, Focus Soundscapes, Webhook Rules, Theme Export &amp; Safe Rollback</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·
@@ -106,7 +106,7 @@ Organized into **4 curated aesthetic schools** (*Dual-Polarity Flagships*, *Ligh
 
 ![Oasis v2.27.2 6-Flagship Antigravity Host Theme Showcase: Velvet Dark, Flexoki Light, Kanagawa Velvet Dark, Rams Light, Monolith Dark, and Ocean Dark with Zero-Border Monolithic Unity, Editorial Markdown, Shiki syntax, semantic diff washes, 16-color ANSI, and Tahoe Liquid Glass](./docs/assets/oasis-themes-showcase.png)
 
-![Oasis Appearance Workshop 2.0 showing Velvet Dark live APCA Lc + syntax preview, expanded Craft & Atmosphere drawer, 4-way Surface/Glass/Wash/Syntax controls, oasis1 share code, and all 39 OKLCH themes grouped into 4 curated schools](./docs/assets/oasis-appearance.png)
+![Oasis Appearance Workshop 2.0 showing Velvet Dark live APCA Lc + syntax preview, expanded Craft & Atmosphere drawer, 4-way Surface/Glass/Wash/Syntax controls, oasis1 share code, and all 42 OKLCH themes grouped into 4 curated schools](./docs/assets/oasis-appearance.png)
 
 ### Local Focus Cards (`1600 × 840` PNG)
 Turn any day on the 35-day focus heatmap into a clean, shareable **Dawn / Sunset / Night** postcard generated 100% locally with zero conversation titles, prompts, or costs leaked.

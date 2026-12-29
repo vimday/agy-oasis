@@ -1,12 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
-import { homedir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { gunzipSync } from 'node:zlib';
 import { isValidPluginVersion, normalizeVersionTag, OASIS_PLUGIN_NAME, OASIS_PROTOCOL_VERSION, type OasisPaths, type UpdateChannel } from '@agy-oasis/protocol';
 import { isAllowedGitHubDownloadUrl, type OasisUpdateService, type UpdateFetchFn, type UpdateFetchInit, type UpdateInstallPhase } from './update-checker.js';
+import {
+  acquireUpdateLock, assertSafePluginDir, quoteShellPath, readPluginManifestVersion,
+  refreshCliLauncher, renameWithWinRetry, resolvePluginDir, resolveSwapSleepMs, saveRollbackSlot,
+} from './update-rollback.js';
 
 const MAX_BUNDLE_DOWNLOAD_BYTES = 48 * 1024 * 1024;
 const MAX_UPDATER_RESPONSE_BYTES = 64 * 1024 * 1024;
@@ -101,33 +104,6 @@ export function validateAndDecodeReleaseBundle(
   return { format: 1, id: OASIS_PLUGIN_NAME, version: raw.version!, platform: String(raw.platform || 'universal'), files };
 }
 
-function acquireUpdateLock(lockPath: string): () => void {
-  fs.mkdirSync(path.dirname(lockPath), { recursive: true, mode: 0o700 });
-  const tryCreate = () => {
-    const fd = fs.openSync(lockPath, 'wx', 0o600);
-    try { fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, tsMs: Date.now() })); } finally { fs.closeSync(fd); }
-  };
-  try {
-    tryCreate();
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
-    let stale = false;
-    try {
-      const info = JSON.parse(fs.readFileSync(lockPath, 'utf8')) as { pid?: number; tsMs?: number };
-      if (!info.pid || Date.now() - (info.tsMs ?? 0) > 10 * 60_000) stale = true;
-      else { try { process.kill(info.pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException)?.code === 'ESRCH') stale = true; } }
-    } catch { stale = true; }
-    if (!stale) throw new Error('Another update is already in progress');
-    try { fs.unlinkSync(lockPath); } catch {}
-    tryCreate();
-  }
-  return () => { try { fs.unlinkSync(lockPath); } catch {} };
-}
-
-function quoteShellPath(p: string, win: boolean): string {
-  return win ? `"${p}"` : `'${p.replaceAll("'", "'\\''")}'`;
-}
-
 function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): void {
   const win = process.platform === 'win32';
   const runtime = path.isAbsolute(process.argv0) ? process.argv0 : process.execPath;
@@ -159,55 +135,6 @@ function prepareStagedPlugin(stageDir: string, bundle: DecodedReleaseBundle): vo
   }
 }
 
-function assertSafePluginDir(pluginDir: string): void {
-  const existing = fs.lstatSync(pluginDir, { throwIfNoEntry: false });
-  if (!existing) return;
-  if (!existing.isDirectory()) throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`);
-  if (fs.readdirSync(pluginDir).length === 0) return;
-  let name: unknown;
-  try { name = (JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { name?: unknown })?.name; }
-  catch { throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`); }
-  if (name !== OASIS_PLUGIN_NAME) throw new Error(`Refusing to overwrite non-Oasis directory: ${pluginDir}`);
-}
-
-function resolveSwapSleepMs(explicit: number | undefined, envVal: string | undefined): number {
-  if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit >= 0) return explicit;
-  const fallback = process.platform === 'win32' ? 1500 : 1200;
-  const trimmed = envVal?.trim();
-  if (!trimmed) return fallback;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-}
-
-function refreshCliLauncher(pluginDir: string, env: NodeJS.ProcessEnv): void {
-  const win = process.platform === 'win32';
-  const userHome = path.resolve(env.HOME || env.USERPROFILE || homedir());
-  const binDir = path.resolve(env.AGY_OASIS_BIN_DIR || path.join(userHome, '.local', 'bin'));
-  const wrapper = path.join(binDir, win ? 'agy-oasis.cmd' : 'agy-oasis');
-  const cliPath = path.join(pluginDir, 'dist', 'agy-oasis.mjs');
-  const runtime = path.isAbsolute(process.argv0) ? process.argv0 : process.execPath;
-  try {
-    const existing = fs.lstatSync(wrapper, { throwIfNoEntry: false });
-    if (existing) {
-      if (existing.isSymbolicLink()) {
-        const target = path.resolve(path.dirname(wrapper), fs.readlinkSync(wrapper)).replaceAll('\\', '/');
-        const normPlugin = path.resolve(pluginDir).replaceAll('\\', '/');
-        const okLink = target === cliPath.replaceAll('\\', '/') || target.startsWith(`${normPlugin}/`) ||
-          new RegExp(`/${OASIS_PLUGIN_NAME}/dist/agy-oasis\\.mjs$`).test(target);
-        if (!okLink) return;
-      } else if (existing.isFile()) {
-        if (!/[\\/]dist[\\/]agy-oasis\.mjs/.test(fs.readFileSync(wrapper, 'utf8'))) return;
-      } else { return; }
-    }
-    fs.mkdirSync(binDir, { recursive: true });
-    const cmd = `${quoteShellPath(runtime, win)} ${quoteShellPath(cliPath, win)}`;
-    const body = win ? `@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul 2>&1\r\n${cmd.replaceAll('%', '%%')} %*\r\n` : `#!/usr/bin/env sh\nexec ${cmd} "$@"\n`;
-    const tmp = `${wrapper}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, body, { mode: 0o755 });
-    fs.renameSync(tmp, wrapper);
-  } catch {}
-}
-
 export async function applyPluginUpdate(opts: {
   paths: OasisPaths; env?: NodeJS.ProcessEnv; updateService: OasisUpdateService; fetchFn?: UpdateFetchFn;
   channel?: UpdateChannel; expectedVersion?: string; bundleUrl?: string; sha256?: string; sha256Url?: string;
@@ -215,8 +142,7 @@ export async function applyPluginUpdate(opts: {
 }): Promise<ApplyUpdateResult> {
   const env = opts.env ?? process.env;
   const fetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
-  const userHome = path.resolve(env.HOME || env.USERPROFILE || homedir());
-  const pluginDir = path.resolve(env.AGY_OASIS_PLUGIN_DIR || path.join(userHome, '.gemini', 'config', 'plugins', OASIS_PLUGIN_NAME));
+  const pluginDir = resolvePluginDir(env);
   const lockPath = path.join(opts.paths.oasisHome, 'update.lock');
   const statePath = path.join(opts.paths.oasisHome, 'update-state.json');
 
@@ -293,30 +219,24 @@ export async function applyPluginUpdate(opts: {
     const backupDir = path.join(txRoot, 'previous');
     const swapSleepMs = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
 
-    const renameWin = async (src: string, dst: string) => {
-      for (let i = 0; ; i++) {
-        try { fs.renameSync(src, dst); return; }
-        catch (e) {
-          const code = (e as NodeJS.ErrnoException | null)?.code ?? '';
-          if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || i >= 8) throw e;
-          await delay(Math.min(250, 25 * (i + 1)));
-        }
-      }
-    };
     let committed = false;
     try {
       prepareStagedPlugin(stageDir, decoded);
       const hadExisting = fs.existsSync(pluginDir);
-      if (hadExisting) await renameWin(pluginDir, backupDir);
+      const priorVersion = hadExisting ? readPluginManifestVersion(pluginDir) : null;
+      if (hadExisting) await renameWithWinRetry(pluginDir, backupDir);
       try {
         if (hadExisting && swapSleepMs > 0) await delay(swapSleepMs);
-        await renameWin(stageDir, pluginDir);
+        await renameWithWinRetry(stageDir, pluginDir);
         committed = true;
       } catch (swapErr) {
         if (hadExisting && fs.existsSync(backupDir) && !fs.existsSync(pluginDir)) {
-          try { await renameWin(backupDir, pluginDir); } catch {}
+          try { await renameWithWinRetry(backupDir, pluginDir); } catch {}
         }
         throw swapErr;
+      }
+      if (hadExisting && fs.existsSync(backupDir)) {
+        await saveRollbackSlot(opts.paths.oasisHome, backupDir, priorVersion ?? OASIS_PROTOCOL_VERSION, targetVersion);
       }
       refreshCliLauncher(pluginDir, env);
     } finally {
@@ -338,12 +258,5 @@ export async function applyPluginUpdate(opts: {
 
 /** Reads the installed `plugin.json` version on disk to detect external upgrades. */
 export function readInstalledPluginVersion(env: NodeJS.ProcessEnv = process.env): string | null {
-  try {
-    const userHome = path.resolve(env.HOME || env.USERPROFILE || homedir());
-    const pluginDir = path.resolve(env.AGY_OASIS_PLUGIN_DIR || path.join(userHome, '.gemini', 'config', 'plugins', OASIS_PLUGIN_NAME));
-    const parsed = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')) as { name?: string; version?: string };
-    return parsed.name === OASIS_PLUGIN_NAME && typeof parsed.version === 'string' ? parsed.version : null;
-  } catch {
-    return null;
-  }
+  return readPluginManifestVersion(resolvePluginDir(env));
 }

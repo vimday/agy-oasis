@@ -34,7 +34,7 @@ export class LivingStageEngine {
   private blinkRestoreTimer: ReturnType<typeof setTimeout> | null = null; private bubbleTimer: ReturnType<typeof setTimeout> | null = null;
   private pawTimer: ReturnType<typeof setInterval> | null = null; private typingResetTimer: ReturnType<typeof setTimeout> | null = null;
   private suppressClickTimer: ReturnType<typeof setTimeout> | null = null; private dragCleanup: (() => void) | null = null;
-  private suppressNextClick = false; private sceneSeq = 0; private disposed = false;
+  private suppressNextClick = false; private sceneSeq = 0; private disposed = false; private lastActiveMs = Date.now();
   private hookMood: VectorCompanionMood | null = null; private pokeCount = 0; private vectorPhase = 0;
   private tempOverrides: Record<number, { xPct: number; flip: boolean }> = {};
   private poses: CompanionPose[] = [];
@@ -57,12 +57,13 @@ export class LivingStageEngine {
     this.state = next;
     this.element.setAttribute('data-pixelated', next.spriteTier === 'hd' ? '0' : '1');
     this.element.setAttribute('data-mode', next.entityMode);
+    if (next.status !== 'idle') this.lastActiveMs = Date.now();
     if (this.fsm.priority === 0) this.poses[0] = next.status === 'working' ? 'working' : next.status === 'reading' ? 'reading' : 'idle';
     this.syncActors(next); this.layoutActors(next); this.syncBackgroundTimers(next);
   }
   setTypingGaze(xRatio: number): void {
     if (!this.state || this.fsm.priority > 0) return;
-    this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
+    this.lastActiveMs = Date.now(); this.gazeX = Math.max(-1, Math.min(1, (xRatio - 0.5) * 2));
     this.vectorPhase = (this.vectorPhase + 1) % 24;
     this.matrix.onType();
     this.poses[0] = 'working';
@@ -80,7 +81,7 @@ export class LivingStageEngine {
   triggerHookMood(mood: 'working' | 'reading' | 'happy' | 'awaiting' | 'error' | 'idle', caption?: string): void {
     const s = this.state;
     if (!s || this.disposed) return;
-    this.matrix.step(1);
+    if (mood !== 'idle') this.lastActiveMs = Date.now(); this.matrix.step(1);
     if ((mood === 'happy' || mood === 'error') && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix') {
       this.matrix.burst(6, 280, () => { if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle'); });
     }
@@ -103,7 +104,7 @@ export class LivingStageEngine {
   runSquadHuddle(leaderIdx = 0): void {
     const s = this.state;
     if (!s) return;
-    const squad = resolveStageSquad(s);
+    this.lastActiveMs = Date.now(); const squad = resolveStageSquad(s);
     if (squad.length < 2) {
       const soloId = squad[0] ?? '';
       if (!isVectorCompanionId(soloId)) { this.handleActorClick(0); return; }
@@ -218,7 +219,7 @@ export class LivingStageEngine {
     if (this.suppressNextClick) { this.suppressNextClick = false; return; }
     const s = this.state;
     if (!s) return;
-    const id = resolveStageSquad(s)[idx] ?? 'oasis', actorEl = this.actorEls[idx], isVec = isVectorCompanionId(id);
+    this.lastActiveMs = Date.now(); const id = resolveStageSquad(s)[idx] ?? 'oasis', actorEl = this.actorEls[idx], isVec = isVectorCompanionId(id);
     const xPct = Number.parseFloat(actorEl?.getAttribute('data-xpct') || '50') || 50;
     this.fsm.enter(3, `user:click:${idx}`, () => {
       if (isVec) {
@@ -304,7 +305,7 @@ export class LivingStageEngine {
     this.matrix.syncActive(visible && s.entityMode === 'instrument' && s.instrumentArchetype === 'dot-matrix' && (s.status === 'working' || s.status === 'reading' || s.status === 'waiting'), () => {
       if (this.state && !this.doc.hidden) this.renderActorAt(0, this.state, this.poses[0] ?? 'idle');
     });
-    const wantBlink = visible && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
+    const wantBlink = visible && !this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && (s.status !== 'idle' || Date.now() - this.lastActiveMs < 60_000) && (hasVector || (s.entityMode === 'instrument' && (s.instrumentArchetype === 'kanso-origami' || (s.instrumentArchetype === 'dot-matrix' && s.status === 'idle'))));
     if (wantBlink && this.blinkTimer === null) {
       this.blinkTimer = setTimeout(() => {
         this.blinkTimer = null; if (!this.state || this.doc.hidden) return;

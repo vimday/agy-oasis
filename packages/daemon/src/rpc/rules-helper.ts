@@ -1,6 +1,7 @@
 import { HookEventNameSchema, RulesPackSchema, ScenePresetSchema, type RuleBinding, type RulesPack } from '@agy-oasis/protocol';
 import type { PackManager, RulesEngine } from '@agy-oasis/store';
 import type { RuleEntry } from '@agy-oasis/studio-ui';
+import { isSafeWebhookUrl } from '../rule-webhook.js';
 
 const STUDIO_RULES_ID = 'studio-rules';
 
@@ -13,6 +14,11 @@ function buildRuleAction(r: Record<string, unknown>) {
   const val = String(r.value ?? '');
   if (act === 'notify') return { type: 'notify' as const, title: 'Oasis', body: val || 'Event triggered' };
   if (act === 'scene') return { type: 'switchScene' as const, scene: ScenePresetSchema.parse(val) };
+  if (act === 'webhook') {
+    const checked = isSafeWebhookUrl(val);
+    if (!checked.ok) return invalidRule(checked.error);
+    return { type: 'webhook' as const, url: checked.url.toString() };
+  }
   if (act === 'pianoArpeggio') {
     const notes = Array.isArray(r.notes)
       ? r.notes.map(Number).filter((n) => Number.isInteger(n) && n >= 21 && n <= 108)
@@ -23,15 +29,24 @@ function buildRuleAction(r: Record<string, unknown>) {
   return { type: 'chime' as const, slot: val.slice(0, 32) || 'complete', gain: 0.5 };
 }
 
-/** Studio cannot represent wildcard triggers, extra conditions or compound actions. */
+const STUDIO_COND_KEYS = new Set(['event', 'toolNamePattern', 'minDurationMs', 'minCtxPct', 'hasError']);
+
+/** Studio cannot represent wildcard triggers, quietHours or compound actions. */
 function toStudioRule(rule: RuleBinding): RuleEntry | null {
   const { id, enabled, when, then } = rule;
   const action = then[0];
   if (when.event === '*' || then.length !== 1 || !action) return null;
-  if (Object.keys(when).some((key) => key !== 'event' && key !== 'toolNamePattern')) return null;
-  const base = { id, enabled, event: when.event, ...(when.toolNamePattern ? { matchTool: when.toolNamePattern } : {}) };
+  if (Object.keys(when).some((key) => !STUDIO_COND_KEYS.has(key))) return null;
+  const base = {
+    id, enabled, event: when.event,
+    ...(when.toolNamePattern ? { matchTool: when.toolNamePattern } : {}),
+    ...(when.minDurationMs != null ? { minDurationMs: when.minDurationMs } : {}),
+    ...(when.minCtxPct != null ? { minCtxPct: when.minCtxPct } : {}),
+    ...(when.hasError !== undefined ? { hasError: when.hasError } : {}),
+  };
   if (action.type === 'switchScene') return { ...base, action: 'scene', value: action.scene };
   if (action.type === 'notify') return { ...base, action: 'notify', value: action.body };
+  if (action.type === 'webhook') return { ...base, action: 'webhook', value: action.url };
   if (action.type === 'chime') return { ...base, action: 'chime', value: rule.name };
   return null;
 }
@@ -62,15 +77,25 @@ export function saveStudioRules(
     const enabled = r.enabled !== false;
     const event = HookEventNameSchema.parse(r.event ?? 'Stop');
     const matchTool = typeof r.matchTool === 'string' ? r.matchTool.trim() || undefined : undefined;
+    const minDurationMs = typeof r.minDurationMs === 'number' && Number.isFinite(r.minDurationMs) && r.minDurationMs >= 0 ? Math.round(r.minDurationMs) : undefined;
+    const minCtxPct = typeof r.minCtxPct === 'number' && Number.isFinite(r.minCtxPct) && r.minCtxPct >= 0 && r.minCtxPct <= 100 ? r.minCtxPct : undefined;
+    const hasError = typeof r.hasError === 'boolean' ? r.hasError : undefined;
     if (old && view && view.action === r.action && view.value === r.value &&
-        view.event === event && view.matchTool === matchTool) {
+        view.event === event && view.matchTool === matchTool &&
+        view.minDurationMs === minDurationMs && view.minCtxPct === minCtxPct && view.hasError === hasError) {
       // A toggle must retain the original action payload, cooldown, gain and notification title.
       return { ...old, enabled };
     }
     return {
       id, enabled,
       name: String(r.value || `Rule ${idx + 1}`).slice(0, 80),
-      when: { event, ...(matchTool ? { toolNamePattern: matchTool } : {}) },
+      when: {
+        event,
+        ...(matchTool ? { toolNamePattern: matchTool } : {}),
+        ...(minDurationMs != null ? { minDurationMs } : {}),
+        ...(minCtxPct != null ? { minCtxPct } : {}),
+        ...(hasError !== undefined ? { hasError } : {}),
+      },
       then: [buildRuleAction(r)],
     };
   });

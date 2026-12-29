@@ -238,6 +238,7 @@ const STUDIO_FLAT_STYLES = `
 .oasis-shell[data-flat="1"][data-layout="sidecar"] :is(.oasis-rail, .oasis-header, .oasis-settings-picker-bar),
 .oasis-shell[data-flat="1"] .oasis-card:hover { border-color: transparent; }
 .oasis-shell[data-flat="1"] :is(.oasis-input, .oasis-select, .oasis-textarea):not(:focus) { border-color: transparent; }
+.oasis-shell[data-flat="1"][data-oasis-scheme="light"] :is(.oasis-input, .oasis-select, .oasis-textarea):not(:focus) { background: color-mix(in srgb, #fff 84%, var(--oasis-s0)); border-color: color-mix(in srgb, var(--oasis-fg) 10%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.92); }
 .oasis-shell[data-flat="1"] :is(.oasis-btn:not(.primary):not([data-active="true"]):not(.danger):not(.ok), .oasis-compare-start, .oasis-pill:not(.ok):not(.warn):not(.err):not(.accent)) { border-color: transparent; box-shadow: none; }
 .oasis-shell[data-flat="1"] .oasis-color-choices .oasis-preset-card:not([aria-pressed="true"]):not([data-active="true"]),
 .oasis-shell[data-flat="1"] .oasis-color-choices .oasis-palette-chip { border-color: transparent; }

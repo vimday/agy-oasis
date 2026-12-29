@@ -48,6 +48,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
   let lastMirrored = deps.audioBridge.isScreenMirrored();
   let lastAutoSwitchAtMs: number | undefined;
   let lastUsageSyncAtMs = 0;
+  let lastCircadianTickAtMs = Date.now();
   let quotaInFlight = false;
   let marketInFlight = false;
   let mirrorInFlight = false;
@@ -77,14 +78,20 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
 
   const timer = setInterval(() => {
     if (deps.isClosing?.()) return;
-    const { telemetry, accounts, sync: syncCfg, sensory, desktopPet } = deps.settings.getConfig();
+    const { telemetry, accounts, sync: syncCfg, sensory, desktopPet, theme } = deps.settings.getConfig();
+    let scanChanged = false;
     if (telemetry.enabled) {
       try {
-        deps.aggregator.scanIncremental({ sources: telemetry });
-        if (telemetry.focusChronometer) deps.focusChronometer.seedFromDatabase(telemetry);
+        const stats = deps.aggregator.scanIncremental({ sources: telemetry });
+        scanChanged = !stats || stats.databasesReparsed > 0 || stats.eventsPersisted > 0;
+        if (telemetry.focusChronometer && scanChanged) deps.focusChronometer.seedFromDatabase(telemetry);
       } catch (err) {
         deps.diagnostics?.record('warn', 'daemon', 'TELEMETRY_SCAN_ERROR', err instanceof Error ? err.message : String(err));
       }
+    }
+    if (theme?.enabled && theme.params?.circadianWarmth && Date.now() - lastCircadianTickAtMs >= 900_000) {
+      lastCircadianTickAtMs = Date.now();
+      deps.onStageOnly();
     }
 
     const refreshQuota = telemetry.enabled || accounts.autoSwitchEnabled;
@@ -174,7 +181,7 @@ export function startDaemonBackgroundLoops(deps: BackgroundLoopDeps): ReturnType
         })
         .finally(() => { mirrorInFlight = false; });
     }
-    deps.onTick();
+    if (scanChanged) deps.onTick();
   }, 15_000);
   timer.unref?.();
   return timer;

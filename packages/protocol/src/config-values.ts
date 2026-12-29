@@ -129,6 +129,14 @@ export const ACOUSTIC_ENGINES = [
 ] as const;
 export type AcousticEngine = (typeof ACOUSTIC_ENGINES)[number];
 
+export const AMBIENT_SOUNDSCAPES = [
+  'off',
+  'brown-noise',
+  'rain-window',
+  'lofi-warmth',
+] as const;
+export type AmbientSoundscape = (typeof AMBIENT_SOUNDSCAPES)[number];
+
 export const HARMONIC_SCALES = [
   'chromatic',
   'Dmaj9',

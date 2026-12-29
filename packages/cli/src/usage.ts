@@ -1,7 +1,7 @@
 import { sceneHelp } from './scene-guide.js';
 import { generateCompletion, type CompletionShell } from './completion.js';
 import {
-  DataSourceKindSchema, DESKTOP_PET_CHARACTERS, DESKTOP_PET_SIZES, DESKTOP_PET_STYLES, LocaleCodeSchema, OASIS_PROTOCOL_VERSION,
+  AmbientSoundscapeSchema, DataSourceKindSchema, DESKTOP_PET_CHARACTERS, DESKTOP_PET_SIZES, DESKTOP_PET_STYLES, LocaleCodeSchema, OASIS_PROTOCOL_VERSION,
   PianoMelodyLoopModeSchema, PianoMelodyTrackSchema, PianoModeSchema, PianoTypingModeSchema, ScenePresetSchema,
   ThemePresetIdSchema,
 } from '@agy-oasis/protocol';
@@ -21,7 +21,7 @@ const json = ['--json'];
 const days = ['--days', '--json'];
 const pianoOptions = [
   ...PianoTypingModeSchema.options, ...PianoMelodyLoopModeSchema.options,
-  ...PianoModeSchema.options, ...PianoMelodyTrackSchema.options, 'mute', 'unmute',
+  ...PianoModeSchema.options, ...PianoMelodyTrackSchema.options, 'ambient', 'mute', 'unmute',
 ];
 const commands: Record<string, Command> = {
   status: { group: 'Monitor', description: 'Print a one-line status for your shell', flags: json },
@@ -72,6 +72,7 @@ const commands: Record<string, Command> = {
     choices: pianoOptions,
     details: [
       'Sound        mute, unmute',
+      'Ambient      ambient: ' + AmbientSoundscapeSchema.options.join(', '),
       'Typing       ' + PianoTypingModeSchema.options.join(', '),
       'Playback     ' + PianoMelodyLoopModeSchema.options.join(', '),
       'Visualizer   ' + PianoModeSchema.options.join(', '),
@@ -136,11 +137,12 @@ const commands: Record<string, Command> = {
     ].join('\n'),
   },
   update: {
-    group: 'Maintain', description: 'Check for or install updates from GitHub Releases',
-    flags: ['--check', '--channel', '--json'],
-    synopsis: '[--check] [--channel stable|beta] [--json]',
+    group: 'Maintain', description: 'Check for, install, or roll back updates from GitHub Releases',
+    flags: ['--check', '--rollback', '--channel', '--json'],
+    synopsis: '[--check] [--rollback] [--channel stable|beta] [--json]',
     details: [
       'Use --check to inspect available versions without installing.',
+      'Use --rollback to restore the previous installed plugin version.',
       'Pass --channel stable or --channel beta to switch release channels.',
     ].join('\n'),
   },

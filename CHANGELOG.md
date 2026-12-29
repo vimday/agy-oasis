@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.30.0 (2026-12-29)
+
+## English
+
+### Engineering Hardening, WebAudio Spatial Craft & Ambient Focus, Theme Portability, SSRF-Safe Webhooks & Multi-Day Analytics
+- **Daemon Zero-Idle Churn, SQLite WAL Acceleration & Cached Test Pipeline (`daemon-loops.ts`, `oasis-db-usage.ts`, `oasis-db.ts`, `oasis-db-schema.ts`, `git-context.ts`, `snapshot-builder.ts`, `tests/_helpers.mjs`, `run-tests.mjs`, `.github/workflows/ci.yml`):**
+  - Gated the 15s daemon telemetry tick and `focusChronometer.seedFromDatabase` behind actual ingestion changes (`databasesReparsed > 0 || eventsPersisted > 0`), added a 15-minute `circadianWarmth` solar tick, bounded `listFocusDaily` to trailing 400 days, and raised `DEFAULT_GIT_CACHE_TTL_MS` (`12s → 30s`).
+  - Added WeakMap-backed prepared statement caching (`oasis-db-usage.ts`), SQLite migration `v4` composite indexes (`idx_quota_samples_reset_last`, `idx_external_workers_owner_created`), and 1-hour `getTranslation` LRU write debouncing to eliminate WAL write amplification on reads.
+  - Added persistent source-stamped esbuild bundle caching in `tests/_helpers.mjs` and single-arch macOS CI builds (`AGY_OASIS_SINGLE_ARCH=1`, concurrency 4; Release keeps full universal `arm64 + x86_64`).
+- **GPU-Composited Animations, Idle Blink Guard & Atomic `update --rollback` (`sidebar-beam.ts`, `preset-syntax.ts`, `living-stage.ts`, `update-rollback.ts`, `update-installer.ts`, `cli/update.ts`, `cli/doctor.ts`):**
+  - Replaced non-composited `box-shadow` keyframes in `@keyframes oasis-sb-breath` with pure GPU-composited `opacity` on `[data-oasis-sb-running="true"]::before` (suppressed cleanly in Flat mode).
+  - Paused `LivingStageEngine` idle blink timers after 60s of inactivity or when `prefers-reduced-motion: reduce` is active.
+  - Implemented reversible atomic **`agy-oasis update --rollback`** (`update-rollback.ts`, reclaiming 87 LOC from `update-installer.ts`) saving the prior working plugin slot with cross-volume fallback, Windows retry semantics, and launcher refresh; aligned `doctor` guidance to `Oasis -> Health / Diagnostics`.
+- **WebAudio Stereo Panning, Sympathetic Reverb & Zero-Asset Focus Soundscapes (`ambient-soundscape.ts`, `audio-voices.ts`, `audio-engine.ts`, `PianoOptions.tsx`, `commands-control.ts`):**
+  - Added pitch-mapped `StereoPannerNode` imaging (`-0.42` bass left to `+0.42` treble right), felt-hammer strike warmth, and a featherweight dual-tap sympathetic resonance send bus (`0%` CPU on idle suspend).
+  - Shipped procedural zero-asset **Focus Soundscapes** (`off` / `brown-noise` / `rain-window` / `lofi-warmth`) with soft ambient volume control across Stage, Studio, `⌘K` Command Palette, and `agy-oasis piano ambient <mode>`, respecting mute and screen-mirror suppression.
+- **Light-Mode Flat Input Polish, 13-Locale Coverage, Cross-Editor Font Discovery & 1-Click Theme Export (`styles.ts`, `AtelierTypographyCard.tsx`, `v230-i18n.ts`, `font-discovery-editors.ts`, `theme-export.ts`, `AtelierCraftDrawer.tsx`):**
+  - Restored unmistakable crisp white-porcelain contrast on Light-mode flat inputs/selects (`[data-flat="1"][data-oasis-scheme="light"]`) and localized the `Host Native` typography preset pill across all 13 locales.
+  - Expanded font & ligature auto-discovery beyond Ghostty/POSIX Neovim to **VS Code**, **Windows Terminal**, **Kitty**, **Alacritty**, **WezTerm**, and **Windows Neovim**.
+  - Added 1-click **Export Theme Config** (`Ghostty`, `VS Code`, `CSS Vars`) inside Appearance → Craft & Atmosphere.
+- **SSRF-Safe HTTPS Webhooks, Live `ctxPct`/`durationMs` Rules, Multi-Day Analytics & UX Loops (`rule-webhook.ts`, `hook-receiver.ts`, `rules-helper.ts`, `AtelierRulesCard.tsx`, `TodayUsage.tsx`, `App.tsx`, `PetCustomAtlasPanel.tsx`, `command-palette-actions.ts`):**
+  - Added HTTPS-only **`webhook`** reactive rule actions with strict SSRF & DNS-rebinding guards (`localhost`/private IPv4/IPv6/CGNAT/metadata blocked, `redirect: 'error'`, 4s timeout) and automatic Slack / Feishu / Discord payload formatting, wired live `ctxPct` & `durationMs` into `HookReceiver` rule evaluation, and added 1-click **Quick Recipes** in Studio Rules.
+  - Added **`Today` / `7 Days` / `30 Days`** usage window switching in Studio Stats (`snapshot.usageWindows`), a top-level **Deferred Account Switch** relaunch banner in `App.tsx`, optional **Physics / Blend / FPS** controls in Custom Pet Atlas import, and **`Auto-Allow Guard`** + **Focus Soundscape** actions in the `⌘K` Command Palette.
+
+## 简体中文
+
+### 工程深度加固、WebAudio 立体声与专注白噪音、主题跨生态导出、SSRF 安全 Webhook 与多周期统计
+- **守护进程空闲零扰动、SQLite WAL 读写提速与测试编译缓存（`daemon-loops.ts`、`oasis-db-usage.ts`、`oasis-db.ts`、`oasis-db-schema.ts`、`git-context.ts`、`tests/_helpers.mjs`、`ci.yml`）：**
+  - 15 秒守护巡检与 `focusChronometer` 重建改为仅在有真实数据变动时广播，新增 15 分钟节律色温更新与 400 天热力图上界，并将 Git 状态缓存 TTL 提升至 `30s`。
+  - 新增 WeakMap 预编译 SQLite 语句缓存、数据库迁移 `v4` 联合索引（`idx_quota_samples_reset_last`、`idx_external_workers_owner_created`）与翻译缓存 1 小时 LRU 写防抖，消除纯读取引发的 WAL 写放大。
+  - 为 `tests/_helpers.mjs` 增加基于源码指纹的持久化 esbuild 缓存，并优化 macOS CI 单架构提速（Release 仍保持完整 `arm64 + x86_64` 通用包）。
+- **纯 GPU 合成动效、待机眨眼降频与原子级版本回滚 `update --rollback`（`sidebar-beam.ts`、`preset-syntax.ts`、`living-stage.ts`、`update-rollback.ts`、`update-installer.ts`、`cli/update.ts`）：**
+  - 将侧栏运行态呼吸光圈 `@keyframes oasis-sb-breath` 从重绘 `box-shadow` 迁移至 `[data-oasis-sb-running="true"]::before` 的纯 GPU 合成 `opacity`（扁平模式下自动静默）。
+  - `LivingStageEngine` 闲置超过 60 秒或开启「减弱动态效果」时自动暂停待机眨眼计时器，将空闲 DOM 扰动彻底归零。
+  - 上线可逆原子回滚命令 **`agy-oasis update --rollback`**（同时为 `update-installer.ts` 减负 87 行），支持跨卷兜底与 Windows 重试；将 `doctor` 提示路径对齐为 `Oasis -> Health / Diagnostics`。
+- **WebAudio 立体声声像、共鸣混响与零素材专注白噪音（`ambient-soundscape.ts`、`audio-voices.ts`、`audio-engine.ts`、`PianoOptions.tsx`、`commands-control.ts`）：**
+  - 为全部 4 种 WebAudio 声部加入按 MIDI 音高映射的立体声声像（`-0.42..+0.42`）、毡锤触键微暖瞬态与轻量双抽头共鸣混响总线（3 秒休眠后 `0%` CPU）。
+  - 上线零外部音频资源的程序化 **专注氛围音景**（关闭 / 柔和布朗噪音 / 窗边微雨 / 黑胶暖底噪），贯通 Stage、Studio、`⌘K` 命令面板与 `agy-oasis piano ambient <模式>`，并自动服从静音与投屏免打扰。
+- **浅色扁平输入框材质修复、13 语言全覆盖、全编辑器字体发现与一键主题导出（`styles.ts`、`AtelierTypographyCard.tsx`、`v230-i18n.ts`、`font-discovery-editors.ts`、`theme-export.ts`、`AtelierCraftDrawer.tsx`）：**
+  - 为浅色扁平模式下的输入框与下拉框补齐白瓷微阶底色与 10% 发丝边，彻底消除与卡片背景融为一体的问题；将 `Host Native` 字体芯片接入全 13 语言本地化。
+  - 字体与连笔自动发现扩展至 **VS Code**、**Windows Terminal**、**Kitty**、**Alacritty**、**WezTerm** 与 **Windows Neovim**。
+  - 在外观工坊「材质与氛围精调」抽屉内新增一键 **导出主题配置**（`Ghostty` / `VS Code` / `CSS Vars`）。
+- **SSRF 安全 HTTPS Webhook 规则、实时 `ctxPct`/`durationMs` 阈值、多周期用量与 UX 闭环（`rule-webhook.ts`、`hook-receiver.ts`、`rules-helper.ts`、`AtelierRulesCard.tsx`、`TodayUsage.tsx`、`App.tsx`、`PetCustomAtlasPanel.tsx`、`command-palette-actions.ts`）：**
+  - 规则动作新增仅限 HTTPS 的 **`webhook`**，内置严格 SSRF 与 DNS 重绑定防护（拦截回环/私网 IPv4/IPv6/元数据地址、禁止重定向、4s 超时）并自动适配 Slack / 飞书 / Discord 载荷；`HookReceiver` 实时注入会话耗时与上下文占比并在 Studio 提供 3 个一键场景模板。
+  - Studio 统计页新增 **`今日 / 近 7 天 / 近 30 天`** 切换器，顶栏增加 **账号切换排队** 提示与一键重启，自定义图集面板支持 **物理弹性 / 帧混合 / FPS** 选项，`⌘K` 命令面板新增 **自动放行安全审批** 与 **专注音景** 快捷切换。
+
 ## 2.29.0 (2026-12-29)
 
 ## English

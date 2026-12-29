@@ -111,6 +111,8 @@ export {
 export type { TypographyOptions, TypographyPreset } from './typography.js';
 
 export { detectNativeHostIsDark, parseColorIsDark } from './polarity.js';
+export { exportThemeConfig } from './theme-export.js';
+export type { ThemeExportFormat, ThemeExportMeta } from './theme-export.js';
 
 export {
   BUILTIN_CSS_THEME_IDS,

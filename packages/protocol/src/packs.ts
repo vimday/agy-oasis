@@ -221,6 +221,15 @@ export const RuleActionSchema = z.discriminatedUnion('type', [
       scene: ScenePresetSchema,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal('webhook'),
+      url: z.string().url().max(512).refine((u) => u.startsWith('https://'), {
+        message: 'Webhook URL must use https://',
+      }),
+      label: z.string().max(80).optional(),
+    })
+    .strict(),
 ]);
 export type RuleAction = z.infer<typeof RuleActionSchema>;
 

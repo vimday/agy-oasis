@@ -3,7 +3,7 @@ import * as fsp from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { GitWorkspaceState, GitWorktreeInfo } from '@agy-oasis/protocol';
 
-export const DEFAULT_GIT_CACHE_TTL_MS = 12_000;
+export const DEFAULT_GIT_CACHE_TTL_MS = 30_000;
 export const MAX_GIT_FILE_BYTES = 4096;
 export const MAX_PARENT_DEPTH = 12;
 const GIT_CMD_TIMEOUT_MS = 6000;

@@ -20,6 +20,7 @@ export * from './chladni-stage.js';
 export * from './origami-stage.js';
 export * from './stage-vibes-renderer.js';
 export * from './piano-engine.js';
+export * from './ambient-soundscape.js';
 export * from './audio-engine.js';
 export * from './progress-orb.js';
 export * from './beams.js';

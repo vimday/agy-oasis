@@ -1,6 +1,7 @@
 import type { DiagnosticCategory, DiagnosticsSnapshot } from '@agy-oasis/protocol/browser';
 import type {
   AcousticVoice,
+  AmbientSoundscape,
   EntityMode,
   FontDiscoverySnapshot,
   HarmonicScaleId,
@@ -56,6 +57,8 @@ export interface StudioHostActions {
 
 export interface StudioSensoryPatch {
   volume?: number;
+  ambientSoundscape?: AmbientSoundscape;
+  ambientVolume?: number;
   harmonicScale?: HarmonicScaleId;
   pianoMode?: PianoMode;
   pianoTypingMode?: PianoTypingMode;

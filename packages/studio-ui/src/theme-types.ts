@@ -59,7 +59,7 @@ export interface FontDiscoverySnapshot {
     italicKeywords: boolean;
   };
   recommended?: {
-    source: 'ghostty' | 'nvim' | 'ghostty+nvim';
+    source: 'ghostty' | 'nvim' | 'ghostty+nvim' | 'kitty' | 'wezterm' | 'alacritty' | 'windows-terminal' | 'vscode';
     monoFontFamily: string;
     italicFontFamily: string;
     fontFeatures: string;

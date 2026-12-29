@@ -3,7 +3,7 @@ import type { SpreadsheetPreviewResult, StudioSensoryPatch, ThemeParams } from '
 
 const VALID_PROXY_SCHEMES = new Set(['http', 'https', 'socks5', 'socks5h']);
 const SENSORY_PASS_KEYS = [
-  'harmonicScale', 'pianoMode', 'pianoTypingMode', 'pianoMelodyTrack', 'pianoMelodyLoop',
+  'harmonicScale', 'pianoMode', 'pianoTypingMode', 'pianoMelodyTrack', 'pianoMelodyLoop', 'ambientSoundscape',
   'entityMode', 'instrumentArchetype', 'origamiForm', 'activeEntityPackId',
   'desktopRelay', 'nativeAudioBridge',
 ] as const;
@@ -52,6 +52,7 @@ export function buildSensoryConfigPatch(patch: StudioSensoryPatch): Record<strin
   const sensory: Record<string, unknown> = {};
   const theme: Record<string, unknown> = {};
   if (typeof patch.volume === 'number') sensory.volume = Math.max(0, Math.min(1, patch.volume));
+  if (typeof patch.ambientVolume === 'number') sensory.ambientVolume = Math.max(0, Math.min(1, patch.ambientVolume));
   for (const k of SENSORY_PASS_KEYS) {
     if (patch[k] !== undefined) sensory[k] = patch[k];
   }
