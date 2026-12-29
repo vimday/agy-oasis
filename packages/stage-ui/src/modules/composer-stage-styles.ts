@@ -33,6 +33,7 @@ export function needsAnyStageVisual(s: StageState): boolean {
   return (
     s.config.theme.borderBeamEnabled ||
     s.config.theme.perimeterRingEnabled ||
+    s.config.theme.params.composerFocusStyle === 'ring' ||
     s.config.sensory.entityMode !== 'off' ||
     (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || !isAudioSuppressed(s.config.sensory)))
   );

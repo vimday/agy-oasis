@@ -229,6 +229,7 @@ export async function handleConfigAndThemeRoutes(
           if (typeof body.glassMaterial === 'string') p.glassMaterial = body.glassMaterial;
           if (typeof body.ambientWash === 'string') p.ambientWash = body.ambientWash;
           if (typeof body.syntaxStyle === 'string') p.syntaxStyle = body.syntaxStyle;
+          if (typeof body.composerFocusStyle === 'string') p.composerFocusStyle = body.composerFocusStyle;
           if (typeof body.fontFamily === 'string') p.fontFamily = body.fontFamily;
           if (typeof body.monoFontFamily === 'string') p.monoFontFamily = body.monoFontFamily;
           if (typeof body.italicFontFamily === 'string') p.italicFontFamily = body.italicFontFamily;

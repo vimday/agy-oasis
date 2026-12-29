@@ -1,21 +1,9 @@
 import type {
-  AmbientWash,
-  GlassMaterial,
-  OklchThemeParams,
-  SurfaceStyle,
-  SyntaxStyle,
-  ThemeConfig,
-  ThemePresetId,
+  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
 } from '@agy-oasis/protocol';
 
 export type {
-  AmbientWash,
-  GlassMaterial,
-  OklchThemeParams,
-  SurfaceStyle,
-  SyntaxStyle,
-  ThemeConfig,
-  ThemePresetId,
+  AmbientWash, ComposerFocusStyle, GlassMaterial, OklchThemeParams, SurfaceStyle, SyntaxStyle, ThemeConfig, ThemePresetId,
 };
 
 export type ThemeMode = 'light' | 'dark';
@@ -291,6 +279,8 @@ export interface CompileThemeOptions {
   ambientWash?: AmbientWash;
   /** Syntax emphasis style: preset | calm | mono. */
   syntaxStyle?: SyntaxStyle;
+  /** Composer focus indicator style: auto | ring | line | none. */
+  composerFocusStyle?: ComposerFocusStyle;
   /** Optional user bubble tint: hex color or numeric blend strength in [0, 1]. */
   userBubbleTint?: string | number;
   /** Optional UI font stack override. */

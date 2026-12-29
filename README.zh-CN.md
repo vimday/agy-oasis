@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.2 丝绒暮金 Velvet 高定一体化主题（全系 39 套）· 全域真零边框融合</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.3 丝绒暮金 Velvet 高定一体化主题（全系 39 套）· 全域真零边框融合与聚焦互斥光环</strong></a> ·
   <a href="./README.md">English</a> ·
   <a href="#一句话让-ai-自动安装">一句话安装</a> ·
   <a href="#核心亮点">核心亮点</a> ·

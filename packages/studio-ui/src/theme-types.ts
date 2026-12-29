@@ -1,4 +1,4 @@
-import type { AmbientWash, GlassMaterial, SurfaceStyle, SyntaxStyle, ThemePresetId } from '@agy-oasis/protocol/browser';
+import type { AmbientWash, ComposerFocusStyle, GlassMaterial, SurfaceStyle, SyntaxStyle, ThemePresetId } from '@agy-oasis/protocol/browser';
 
 export interface ThemeParams {
   applyToHost?: boolean;
@@ -24,6 +24,7 @@ export interface ThemeParams {
   glassMaterial?: GlassMaterial;
   ambientWash?: AmbientWash;
   syntaxStyle?: SyntaxStyle;
+  composerFocusStyle?: ComposerFocusStyle;
   userBubbleTint?: boolean;
   fontFamily?: string;
   monoFontFamily?: string;

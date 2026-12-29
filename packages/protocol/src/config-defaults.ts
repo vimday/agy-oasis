@@ -25,6 +25,7 @@ export function createDefaultOklchThemeParams(): OklchThemeParams {
     glassMaterial: 'liquid',
     ambientWash: 'subtle',
     syntaxStyle: 'preset',
+    composerFocusStyle: 'auto',
     inkWarmth: 0,
     userBubbleTint: true,
     fontFamily: '',

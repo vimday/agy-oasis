@@ -33,7 +33,7 @@ export function presetPatch(preset: ThemePresetId): Palette {
     preset, mode: meta.adaptive ? 'auto' : seed.mode, hue: seed.accentHue, chroma: seed.accentChroma, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL,
     contrast: seed.contrast, surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth,
     inkWarmth: seed.inkWarmth ?? 0, radiusScale: 1.0, circadianWarmth: false, compactLayout: false, userBubbleTint: true,
-    flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset',
+    flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered', glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto',
   };
 }
 
@@ -108,7 +108,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
     Boolean(theme.flatBorderless) !== Boolean(defaults.flatBorderless) ||
     resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset) !== defaults.surfaceStyle ||
     (theme.glassMaterial ?? 'liquid') !== 'liquid' || (theme.ambientWash ?? 'subtle') !== 'subtle' ||
-    (theme.syntaxStyle ?? 'preset') !== 'preset';
+    (theme.syntaxStyle ?? 'preset') !== 'preset' || (theme.composerFocusStyle ?? 'auto') !== 'auto';
   const publish = (patch: Partial<ThemeParams>) => {
     if (queue.disposed) return;
     const next = { ...queue.latest, ...patch };

@@ -185,7 +185,7 @@ __R__ .bg-secondary{background-color:var(--secondary)!important}
 __R__ .bg-input{background-color:var(--oasis-s3)!important}
 __R__ :is(.border-border,.border-input,.divide-border){border-color:var(--oasis-chrome-b1)!important}
 __R__ :is([data-testid="review-changes-bar"],[data-testid="changes-summary-bar"],[data-testid="diff-summary-bar"],.agy-changes-bar){background-color:var(--oasis-s2)!important;color:var(--foreground)!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi)!important}
-__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:__GLASS_FILTER__!important;-webkit-backdrop-filter:__GLASS_FILTER__!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
+__R__ :is(.agy-selection-pill,[data-testid*="selection-pill"],.surface-glass,.surface-opaque,.agy-overlay,.agy-fastpick,[data-testid="fastpick"],[data-testid="slash-command-menu"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]>*,[data-testid="permissions-menu"],[data-testid="context-menu-popup"],[data-testid="model-selector-menu"],[data-testid="side-question-panel"],[role="tooltip"],.agy-toast):not(:empty):not(.agy-shell):not(.agy-sheet):not(.agy-inset-shell):not(.bg-sidebar):not(aside):not(main):not([data-panel]):not([data-testid="conversation-view"]):not([data-testid="aux-pane"]):not([data-testid="side-panel"]):not([data-testid="side-panel-body"]):not([data-testid="overview-panel"]):not(:has([data-testid="conversation-view"],[data-testid="side-panel-body"],[data-testid="agent-input-box"])):not([data-testid="agent-input-box"]):not(.surface-composer-card):not([data-testid="agent-input-box"] *):not(.surface-composer-card *):not([data-has-browser-hole="true"]):not(.browser-hole-ancestor):not([data-oasis-root]):not([data-oasis-root] *){background-color:var(--oasis-glass-bg)!important;backdrop-filter:__GLASS_FILTER__!important;-webkit-backdrop-filter:__GLASS_FILTER__!important;color:var(--foreground)!important;border:1px solid color-mix(in srgb,var(--foreground) 11%,transparent)!important;box-shadow:var(--oasis-glass-hi),var(--oasis-shadow-float)!important}
 __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-question-option"]):is(:hover,[data-highlighted],[aria-selected="true"]){background-color:var(--oasis-menu-hover)!important;color:var(--accent-foreground)!important}
 __R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
 __R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
@@ -245,6 +245,14 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
   const surfaceCss = surfaceStyle === 'flat' ? THEME_FLAT_CSS
     : surfaceStyle === 'hairline' ? THEME_HAIRLINE_CSS
       : surfaceStyle === 'framed' ? THEME_FRAMED_CSS : '';
+  const focusStyle = options.composerFocusStyle ?? 'auto';
+  const focusCss = focusStyle === 'none'
+    ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important${surfaceStyle === 'flat' ? '' : ';border-color:var(--oasis-b2)!important'}}`
+    : focusStyle === 'ring' && surfaceStyle === 'flat'
+      ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important}`
+      : focusStyle === 'line' && surfaceStyle !== 'flat'
+        ? `${R}[data-oasis-theme] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:inset 0 -2px 0 var(--primary)!important}`
+        : '';
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,
     `${R}>body:not([data-has-browser-hole="true"]):not(.browser-hole-ancestor){background-color:var(--oasis-s0)!important;color:var(--foreground)!important;${fontRules.join('')}}`,
@@ -265,6 +273,7 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     }),
     options.deepCards === false ? '' : THEME_CARDS_CSS.replaceAll('__R__', R),
     surfaceCss ? surfaceCss.replaceAll('__R__', R) : '',
+    focusCss,
     THEME_SYNTAX_CSS.replaceAll('__R__', R),
     THEME_DIFF_AND_DIALOG_CSS.replaceAll('__R__', R).replaceAll('__GLASS_FILTER__', glassFilter),
     options.compactLayout
@@ -308,6 +317,7 @@ export function compileFromThemeConfig(
     glassMaterial: config.params.glassMaterial,
     ambientWash: config.params.ambientWash,
     syntaxStyle: config.params.syntaxStyle,
+    composerFocusStyle: config.params.composerFocusStyle,
     userBubbleTint: config.params.userBubbleTint ? 0.28 : 0,
     ...typographyOptionsFromParams(config.params),
     customCss: options.customCss

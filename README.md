@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.2 Velvet Seamless Luxury Theme (39 Total) · True Zero-Border Host &amp; Sidecar Unity</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.27.3 Velvet Seamless Luxury Theme (39 Total) · True Zero-Border Unity &amp; Focus-Reactive Composer Ring</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·

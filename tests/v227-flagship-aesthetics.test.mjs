@@ -95,6 +95,8 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
       'oasis.theme.radiusScale', 'oasis.theme.userBubbleTint', 'oasis.theme.shareCode', 'oasis.theme.importCode',
       'oasis.theme.copiedCode', 'oasis.theme.importedCode', 'oasis.theme.invalidCode',
       'oasis.theme.searchPresets',
+      'oasis.theme.composerFocus', 'oasis.theme.focusAuto', 'oasis.theme.focusRing',
+      'oasis.theme.focusLine', 'oasis.theme.focusNone',
     ];
     for (const loc of i18n.SUPPORTED_LOCALES) {
       const tr = i18n.createOasisI18n(loc);
@@ -121,7 +123,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     ]) {
       assert.ok(cssHairline.includes(needle), `compiled CSS missing ${needle}`);
     }
-    // Seamless flat mode dissolves --oasis-chrome-b1, --border, aux-pane/side-panel-body (even with iframe), Overview & idle PerimeterRing while preserving 2px left active sidebar rail
+    // Seamless flat mode dissolves --oasis-chrome-b1, --border, aux-pane/side-panel-body (even with iframe), valid ::before/::after rims & mutually exclusive composer ring vs bottom bar
     const cssVelvetFlat = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('velvet', 'dark'), {
       themeId: 'velvet', surfaceStyle: 'flat', flatBorderless: true,
     }).css;
@@ -129,9 +131,28 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     assert.ok(cssVelvetFlat.includes('--border:transparent!important;--color-border:transparent!important'));
     assert.ok(cssVelvetFlat.includes('[data-testid="overview-panel"]'));
     assert.ok(cssVelvetFlat.includes('[data-testid="side-panel-body"]'));
+    assert.ok(!cssVelvetFlat.includes(':is(::before,::after)'), 'must never emit invalid Selectors Level 4 :is(::before,::after)');
+    assert.ok(cssVelvetFlat.includes(')::before,') && cssVelvetFlat.includes(')::after{'), 'valid separate ::before and ::after pane rim dissolution');
+    assert.ok(cssVelvetFlat.includes('[data-oasis-ring] .surface-composer-card:focus-within{background-image:none!important}'), 'suppresses bottom bar when iridescent perimeter ring or none mode is active');
     assert.ok(cssVelvetFlat.includes(':not([data-selected="true"]):not([aria-selected="true"]):not([data-testid="user-message-bubble"])'));
     assert.ok(cssVelvetFlat.includes('box-shadow:inset 2px 0 0 var(--primary)!important'));
-    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-spotlight="1"])'));
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"])'));
+    assert.ok(sensory.PERIMETER_RING_CSS.includes('.oasis-pr-wrap[data-focused="1"] .oasis-pr-prog'));
+
+    // Configurable composerFocusStyle (default auto, plus ring / line / none)
+    assert.equal(protocol.OasisConfigSchema.parse({}).theme.params.composerFocusStyle, 'auto');
+    const cssFlatRing = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('velvet', 'dark'), {
+      themeId: 'velvet', surfaceStyle: 'flat', flatBorderless: true, composerFocusStyle: 'ring',
+    }).css;
+    assert.ok(cssFlatRing.includes('.surface-composer-card:focus-within{background-image:none!important}'));
+    const cssFlatNone = themeEngine.compileSeedToCss(themeEngine.resolvePresetSeedForMode('velvet', 'dark'), {
+      themeId: 'velvet', surfaceStyle: 'flat', flatBorderless: true, composerFocusStyle: 'none',
+    }).css;
+    assert.ok(cssFlatNone.includes('.surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important}'));
+    const cssLayeredLine = themeEngine.compileSeedToCss(baseSeed, {
+      themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'line',
+    }).css;
+    assert.ok(cssLayeredLine.includes('.surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:inset 0 -2px 0 var(--primary)!important}'));
 
     // Hairline surface rules applied
     assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');
@@ -192,7 +213,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
       ...createDefaultSnapshot().theme,
       preset: 'kanagawa', mode: 'dark', hue: 224, chroma: 0.12, lightness: 0.21, contrast: 1.05,
       warmth: 0.25, surfaceChroma: 0.012, radiusScale: 1.15, surfaceStyle: 'hairline',
-      glassMaterial: 'subtle', ambientWash: 'luminous', syntaxStyle: 'calm',
+      glassMaterial: 'subtle', ambientWash: 'luminous', syntaxStyle: 'calm', composerFocusStyle: 'ring',
     };
     const code = encodeThemeShareCode(sample);
     assert.ok(code.startsWith('oasis1:'));
@@ -203,6 +224,7 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     assert.equal(decoded?.glassMaterial, 'subtle');
     assert.equal(decoded?.ambientWash, 'luminous');
     assert.equal(decoded?.syntaxStyle, 'calm');
+    assert.equal(decoded?.composerFocusStyle, 'ring');
     assert.equal(decoded?.radiusScale, 1.15);
     assert.equal(decodeThemeShareCode('bad:code'), null);
     assert.equal(decodeThemeShareCode('oasis1:not-json'), null);
@@ -254,6 +276,15 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
     assert.ok(subtleGlassBtn, 'Subtle glass button visible inside Craft Drawer');
     await subtleGlassBtn.fire('click');
     assert.equal(writes.at(-1)?.glassMaterial, 'subtle');
+
+    const ringFocusBtn = root.all((el) => el.tagName === 'button' && el.textContent === en.tOasis('oasis.theme.focusRing'))[0];
+    assert.ok(ringFocusBtn, 'Prism Ring composer focus button visible inside Craft Drawer');
+    await ringFocusBtn.fire('click');
+    assert.equal(writes.at(-1)?.composerFocusStyle, 'ring');
+    const lineFocusBtn = root.all((el) => el.tagName === 'button' && el.textContent === en.tOasis('oasis.theme.focusLine'))[0];
+    assert.ok(lineFocusBtn, 'Bottom Bar composer focus button visible inside Craft Drawer');
+    await lineFocusBtn.fire('click');
+    assert.equal(writes.at(-1)?.composerFocusStyle, 'line');
 
     // Typography card exposes UI Font and Code Font Size controls
     assert.ok(root.textContent.includes('UI Sans Font Stack'), 'UI font control present');

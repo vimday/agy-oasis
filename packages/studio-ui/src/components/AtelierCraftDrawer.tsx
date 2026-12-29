@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import {
-  AMBIENT_WASHES, GLASS_MATERIALS, SURFACE_STYLES, SYNTAX_STYLES,
-  type AmbientWash, type GlassMaterial, type SurfaceStyle, type SyntaxStyle, type ThemePresetId,
+  AMBIENT_WASHES, COMPOSER_FOCUS_STYLES, GLASS_MATERIALS, SURFACE_STYLES, SYNTAX_STYLES,
+  type AmbientWash, type ComposerFocusStyle, type GlassMaterial, type SurfaceStyle, type SyntaxStyle, type ThemePresetId,
 } from '@agy-oasis/protocol/browser';
 import { clamp, isThemePresetId, resolveSurfaceStyle } from '@agy-oasis/theme-engine';
 import type { TranslatorFn } from '../App.js';
@@ -37,6 +37,12 @@ const SYN_KEYS: Record<SyntaxStyle, 'oasis.theme.syntaxPreset' | 'oasis.theme.sy
   calm: 'oasis.theme.syntaxCalm',
   mono: 'oasis.theme.syntaxMono',
 };
+const FOCUS_KEYS: Record<ComposerFocusStyle, 'oasis.theme.focusAuto' | 'oasis.theme.focusRing' | 'oasis.theme.focusLine' | 'oasis.theme.focusNone'> = {
+  auto: 'oasis.theme.focusAuto',
+  ring: 'oasis.theme.focusRing',
+  line: 'oasis.theme.focusLine',
+  none: 'oasis.theme.focusNone',
+};
 
 export function encodeThemeShareCode(theme: ThemeParams): string {
   const payload = {
@@ -44,6 +50,7 @@ export function encodeThemeShareCode(theme: ThemeParams): string {
     k: theme.contrast, w: theme.warmth ?? 0, sc: theme.surfaceChroma ?? 0.0045, r: theme.radiusScale ?? 1,
     s: resolveSurfaceStyle(theme.surfaceStyle, theme.flatBorderless, theme.preset),
     g: theme.glassMaterial ?? 'liquid', a: theme.ambientWash ?? 'subtle', y: theme.syntaxStyle ?? 'preset',
+    f: theme.composerFocusStyle ?? 'auto',
   };
   const b64 = typeof btoa === 'function' ? btoa(JSON.stringify(payload)) : Buffer.from(JSON.stringify(payload)).toString('base64');
   return 'oasis1:' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -73,6 +80,7 @@ export function decodeThemeShareCode(raw: string): Partial<Palette> | null {
     if (typeof d.g === 'string' && (GLASS_MATERIALS as readonly string[]).includes(d.g)) out.glassMaterial = d.g as GlassMaterial;
     if (typeof d.a === 'string' && (AMBIENT_WASHES as readonly string[]).includes(d.a)) out.ambientWash = d.a as AmbientWash;
     if (typeof d.y === 'string' && (SYNTAX_STYLES as readonly string[]).includes(d.y)) out.syntaxStyle = d.y as SyntaxStyle;
+    if (typeof d.f === 'string' && (COMPOSER_FOCUS_STYLES as readonly string[]).includes(d.f)) out.composerFocusStyle = d.f as ComposerFocusStyle;
     return out;
   } catch {
     return null;
@@ -87,6 +95,7 @@ export function AtelierCraftDrawer({ theme, applying, onUpdate, onStatus, t }: P
   const curGlass: GlassMaterial = theme.glassMaterial ?? 'liquid';
   const curWash: AmbientWash = theme.ambientWash ?? 'subtle';
   const curSyn: SyntaxStyle = theme.syntaxStyle ?? 'preset';
+  const curFocus: ComposerFocusStyle = theme.composerFocusStyle ?? 'auto';
   const warmth = theme.warmth ?? 0;
   const surfChroma = theme.surfaceChroma ?? 0.0045;
   const radius = theme.radiusScale ?? 1.0;
@@ -129,6 +138,17 @@ export function AtelierCraftDrawer({ theme, applying, onUpdate, onStatus, t }: P
               <button key={st} type="button" disabled={applying} data-active={String(curSurface === st)} aria-pressed={curSurface === st}
                 onClick={() => onUpdate({ surfaceStyle: st, flatBorderless: st === 'flat' }, 'choose')}>
                 {t(SURFACE_KEYS[st])}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div class="oasis-craft-row">
+          <span>{t('oasis.theme.composerFocus')}</span>
+          <div class="oasis-seg" role="group" aria-label={t('oasis.theme.composerFocus')}>
+            {COMPOSER_FOCUS_STYLES.map((f) => (
+              <button key={f} type="button" disabled={applying} data-active={String(curFocus === f)} aria-pressed={curFocus === f}
+                onClick={() => onUpdate({ composerFocusStyle: f }, 'choose')}>
+                {t(FOCUS_KEYS[f])}
               </button>
             ))}
           </div>

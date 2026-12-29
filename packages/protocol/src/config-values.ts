@@ -75,6 +75,9 @@ export type AmbientWash = (typeof AMBIENT_WASHES)[number];
 export const SYNTAX_STYLES = ['preset', 'calm', 'mono'] as const;
 export type SyntaxStyle = (typeof SYNTAX_STYLES)[number];
 
+export const COMPOSER_FOCUS_STYLES = ['auto', 'ring', 'line', 'none'] as const;
+export type ComposerFocusStyle = (typeof COMPOSER_FOCUS_STYLES)[number];
+
 export const CURRENCY_CODES = [
   'USD',
   'CNY',

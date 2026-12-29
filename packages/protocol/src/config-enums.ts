@@ -4,6 +4,7 @@ import {
   AI_PROTOCOLS,
   AMBIENT_WASHES,
   BORDER_BEAM_PALETTES,
+  COMPOSER_FOCUS_STYLES,
   CURRENCY_CODES,
   DESKTOP_PET_ANCHORS,
   DESKTOP_PET_CHARACTERS,
@@ -42,6 +43,7 @@ export const SurfaceStyleSchema = z.enum(SURFACE_STYLES);
 export const GlassMaterialSchema = z.enum(GLASS_MATERIALS);
 export const AmbientWashSchema = z.enum(AMBIENT_WASHES);
 export const SyntaxStyleSchema = z.enum(SYNTAX_STYLES);
+export const ComposerFocusStyleSchema = z.enum(COMPOSER_FOCUS_STYLES);
 export const CurrencyCodeSchema = z.enum(CURRENCY_CODES);
 export const SidebarBeamStyleSchema = z.enum(SIDEBAR_BEAM_STYLES);
 export const BorderBeamPaletteSchema = z.enum(BORDER_BEAM_PALETTES);

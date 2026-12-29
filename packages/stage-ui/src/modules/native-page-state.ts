@@ -66,6 +66,7 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     glassMaterial: p.glassMaterial,
     ambientWash: p.ambientWash,
     syntaxStyle: p.syntaxStyle,
+    composerFocusStyle: p.composerFocusStyle ?? 'auto',
     userBubbleTint: p.userBubbleTint !== false,
     compactLayout: Boolean(p.compactLayout),
     fontFamily: p.fontFamily ?? '',

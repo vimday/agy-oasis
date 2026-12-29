@@ -21,7 +21,7 @@ export function createComposerStageModule(
   let audioEngine: OasisAudioEngine | null = null, beamEngine: WebGLBorderBeamEngine | null = null;
   let ringCtrl: PerimeterRingController | null = null, livingStage: LivingStageEngine | null = null, lastCtx: StageRuntimeContext | null = null;
   let leftMarginPx = 0, rightMarginPx = 0, lastPosKey = '', lastSizeKey = '';
-  let lastCardW = 0, lastCardH = 0, lastCardR = 16, lastUserKeyAt = 0;
+  let lastCardW = 0, lastCardH = 0, lastCardR = 16, lastUserKeyAt = 0, composerFocused = false;
   let canvasResizeTimer: ReturnType<typeof setTimeout> | null = null;
   const clearCanvasResizeTimer = () => { if (canvasResizeTimer !== null) { clearTimeout(canvasResizeTimer); canvasResizeTimer = null; } };
 
@@ -33,13 +33,9 @@ export function createComposerStageModule(
 
   const inputCtrl = createComposerStageInputController({
     onUnlockAudio: () => audioEngine?.unlock(),
-    onYieldCheck: () => {
-      if (lastCtx) syncYieldState(observedCard ?? lastCtx.anchors.findComposerCard(), lastCtx);
-    },
-    onPreviewStateChange: () => {
-      if (lastCtx?.refreshModule) lastCtx.refreshModule('scenePopover');
-      else lastCtx?.syncPartial({});
-    },
+    onYieldCheck: () => { if (lastCtx) syncYieldState(observedCard ?? lastCtx.anchors.findComposerCard(), lastCtx); },
+    onPreviewStateChange: () => { if (lastCtx?.refreshModule) lastCtx.refreshModule('scenePopover'); else lastCtx?.syncPartial({}); },
+    onComposerFocusChange: (focused) => { composerFocused = focused; ringCtrl?.setFocused(focused); },
   });
 
   const releasePosHost = (el: HTMLElement | null) => {
@@ -57,7 +53,7 @@ export function createComposerStageModule(
     audioEngine?.dispose(); audioEngine = null;
     beamEngine?.detach(); beamEngine = null; beamAttached = false;
     livingStage?.dispose(); livingStage = null;
-    ringCtrl?.dispose(); ringCtrl = null;
+    ringCtrl?.dispose(); ringCtrl = null; lastCtx?.doc?.documentElement?.removeAttribute?.('data-oasis-ring'); composerFocused = false;
     releasePosHost(positionedHost); positionedHost = null;
     beamCanvas = null; pianoCanvas = null; shellEl = null; observedCard = null;
     lastPosKey = ''; lastSizeKey = ''; lastCardW = 0; lastCardH = 0;
@@ -184,15 +180,18 @@ export function createComposerStageModule(
     }
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
+    const cf = s.config.theme.params.composerFocusStyle ?? 'auto', showRing = Boolean(ringCtrl && !visSuppressed && mountHandle?.host.style.display !== 'none' && (cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled)));
+    if (showRing || cf === 'none') ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
     if (ringCtrl) {
-      ringCtrl.element.style.display = s.config.theme.perimeterRingEnabled && !visSuppressed ? '' : 'none';
-      if (s.config.theme.perimeterRingEnabled && !visSuppressed) {
+      ringCtrl.element.style.display = showRing ? '' : 'none';
+      if (showRing) {
         const used = s.activeConversation ? formatCompactTokens(s.activeConversation.context.totalTokens) : '0';
         const max = s.activeConversation ? formatCompactTokens(s.activeConversation.context.maxTokens) : '512K';
         const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
         const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
-        const flat = Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
-        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, flat, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
+        const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
+        if (observedCard && ctx.doc.activeElement && observedCard.contains?.(ctx.doc.activeElement)) composerFocused = true;
+        ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
       }
     }
 

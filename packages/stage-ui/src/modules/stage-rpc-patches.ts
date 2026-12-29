@@ -163,6 +163,7 @@ export function buildThemeConfigPatch(
   if (typeof patch.glassMaterial === 'string') params.glassMaterial = patch.glassMaterial;
   if (typeof patch.ambientWash === 'string') params.ambientWash = patch.ambientWash;
   if (typeof patch.syntaxStyle === 'string') params.syntaxStyle = patch.syntaxStyle;
+  if (typeof patch.composerFocusStyle === 'string') params.composerFocusStyle = patch.composerFocusStyle;
   if (typeof patch.fontFamily === 'string') params.fontFamily = patch.fontFamily;
   if (typeof patch.monoFontFamily === 'string') params.monoFontFamily = patch.monoFontFamily;
   if (typeof patch.italicFontFamily === 'string') params.italicFontFamily = patch.italicFontFamily;

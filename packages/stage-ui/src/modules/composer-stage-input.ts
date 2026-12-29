@@ -54,6 +54,7 @@ export function createComposerStageInputController(opts: {
   onUnlockAudio: () => void;
   onYieldCheck: () => void;
   onPreviewStateChange?: () => void;
+  onComposerFocusChange?: (focused: boolean) => void;
 }): ComposerStageInputController {
   const melody = new MelodySequencer('nocturne');
   const sendDetector = new VerifiedSendDetector(24);
@@ -217,7 +218,14 @@ export function createComposerStageInputController(opts: {
     };
 
     focusListener = (e: FocusEvent) => {
-      if (findComposerTarget(e.target)) scheduleYieldCheck();
+      if (e.type === 'focusin') {
+        const hit = Boolean(findComposerTarget(e.target));
+        opts.onComposerFocusChange?.(hit);
+        if (hit) scheduleYieldCheck();
+      } else if (findComposerTarget(e.target)) {
+        if (!findComposerTarget(e.relatedTarget)) opts.onComposerFocusChange?.(false);
+        scheduleYieldCheck();
+      }
     };
 
     doc.addEventListener('keydown', keyListener, { passive: true, capture: true });
@@ -247,8 +255,10 @@ export function createComposerStageInputController(opts: {
       lastPreviewPianoMode = curPianoMode;
       melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'nocturne');
       melody.setLoopMode(s.config.sensory.pianoMelodyLoop ?? 'repeat');
+      const cf = s.config.theme.params.composerFocusStyle ?? 'auto';
+      const ringOn = cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled);
       const wantKeys =
-        (!visSuppressed && s.config.sensory.pianoMode !== 'off') ||
+        (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || ringOn)) ||
         (!audioMuted && s.config.sensory.acousticEngine !== 'off');
       if (wantKeys) bindInputListeners(ctx.doc);
       else unbindInputListeners();

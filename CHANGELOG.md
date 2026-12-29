@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.27.3 (2026-12-29)
+
+## English
+
+### Complete `::before`/`.surface-opaque` Inset-Sheet Rim Dissolution & Mutually Exclusive Focus-Reactive Composer Ring
+- **Eliminated Final `1px` Rounded Main-Pane Inset Frame (`preset-syntax.ts`, `css-compiler.ts`):**
+  - Replaced invalid CSS Selectors Level 4 `:is(::before,::after)` (silently ignored by Chromium) with valid separate `::before` and `::after` rules across all layout sheets, split-pane wrappers, `main`, and parent wrappers (`div:has(>[data-testid="conversation-view"])`, `div:has(>.agy-sheet)`, `div:has(>.agy-inset-shell)`, `div:has(>[data-testid="side-panel-body"])`), also clearing `border-radius: 0` and `background-image: none` for specular gradient rims.
+  - Guarded `THEME_BASE_CSS`'s floating `.surface-opaque`/`.surface-glass` popover glass rule against layout panes and wrappers hosting `[data-testid="conversation-view"]`, `[data-testid="side-panel-body"]`, or `[data-testid="agent-input-box"]`, and included matching layout wrappers in `THEME_FLAT_CSS` border/radius/shadow dissolution while preserving real floating Tahoe Liquid Glass menus and dialogs.
+- **Mutually Exclusive & User-Configurable Composer Focus Indicator (`composerFocusStyle: auto | ring | line | none`):**
+  - **Default (`auto`)**: Syncs live `data-oasis-ring="1"` on `<html>` when the iridescent `PerimeterRing` is enabled (Studio / Stage default), suppressing the flat bottom horizontal underline (`background-image: none !important`) so outer ring and bottom bar never double-stack. Added 0ms composer focus tracking (`focusin` / `focusout` → `data-focused="1"|"0"`): in flat mode, the composer stays 100% calm and borderless while unfocused & idle, illuminates smoothly with the iridescent outer ring when focused, blooms with live token speed while typing/working, and returns cleanly to calm on blur; turning off the Composer Ring (or switching to Zen mode) hands focus feedback cleanly back to the `2px` Material bottom accent bar.
+  - **Configurable in Appearance → Craft & Atmosphere** (and `oasis1:` theme share codes, localized in all 13 locales): choose **`Auto`** (strict mutual exclusion + focus-reactive default), **`Prism Ring`** (iridescent outer ring only, zero bottom bar even at rest/Zen), **`Bottom Bar`** (`2px` bottom accent bar only, suppresses outer ring), or **`None`** (ultra-minimal zero focus chrome).
+
+## 简体中文
+
+### 彻底消除主画布最后 1px 圆角 `::before`/`.surface-opaque` 残框与输入框光圈/底横杠严格互斥
+- **根治主对话区外圈最后的 1px 圆角细框（`preset-syntax.ts`、`css-compiler.ts`）：**
+  - 修复 CSS Selectors Level 4 不合法的 `:is(::before,::after)` 写法（此前被 Chromium 静默丢弃），拆正为独立的 `::before` 与 `::after` 规则，全量覆盖主画布、侧栏、分栏包裹器及其父级（`div:has(>[data-testid="conversation-view"])` / `div:has(>.agy-inset-shell)` / `div:has(>[data-testid="side-panel-body"])`）并同步清除 `border-radius` 与高光渐变 `background-image`。
+  - 为基础层 `.surface-opaque` / `.surface-glass` 浮层毛玻璃规则增加布局画布排除守卫，避免承载主对话区或侧栏的容器误触发浮层 1px 边框与投影，同时完整保留真实浮层菜单/弹窗的 Tahoe 液态毛玻璃质感。
+- **输入框「炫彩外框 vs 扁平底横杠」默认严格互斥并支持 4 档自由配置（`composerFocusStyle: auto | ring | line | none`）：**
+  - **默认 `自动 (auto)`**：启用炫彩外圈光环时（Studio / Stage 默认）自动写入 `data-oasis-ring="1"` 并隐藏扁平底横杠，彻底杜绝双层叠加；新增 0ms 聚焦态感知（`focusin`/`focusout` → `data-focused="1"`），扁平模式下未聚焦静息极简无框，点击聚焦即平滑点亮炫彩外框，打字与 AI 输出时随 Token 速率流光律动，失焦静息自动回落；关闭外圈光环或切入 Zen 模式时自动切换为干净的 `2px` Material 底部焦点横杠。
+  - **开放用户自由配置（外观 → 材质与氛围精调，同步支持 `oasis1:` 主题分享码与 13 国语言）**：可在 **自动**（默认互斥随聚焦切换）、**炫彩外框**（仅保留流光外圈、永不出现底横杠）、**底横杠**（仅保留 `2px` 底部焦点横杠、关闭外圈）与 **极简无**（关闭全部焦点装饰）之间一键切换。
+
 ## 2.27.2 (2026-12-29)
 
 ## English
