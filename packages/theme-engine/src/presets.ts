@@ -198,11 +198,56 @@ export function applyCircadianShift(
   return { ...seed, warmth: Number(nextWarmth.toFixed(3)) };
 }
 
+type LegacySeedSnap = Readonly<{
+  surfaceHue: number; surfaceChroma: number; baseL: number; stepDeltaL: number;
+  accentHue: number; accentChroma: number; warmth: number; contrast: number; inkWarmth?: number;
+}>;
+
+/** Exact historical preset snapshots before v2.31.x upgrades so unmodified cached configs upgrade cleanly without false slider-delta drift. */
+const LEGACY_PRESET_SEEDS: Readonly<Record<string, readonly LegacySeedSnap[]>> = {
+  prism: [
+    { surfaceHue: 258, surfaceChroma: 0.0045, baseL: 0.976, stepDeltaL: 0.017, accentHue: 263, accentChroma: 0.21, warmth: -0.02, contrast: 1.04, inkWarmth: 0 },
+    { surfaceHue: 264, surfaceChroma: 0.0145, baseL: 0.169, stepDeltaL: 0.019, accentHue: 236, accentChroma: 0.122, warmth: -0.02, contrast: 1.04, inkWarmth: 0 },
+    { surfaceHue: 256, surfaceChroma: 0.009, baseL: 0.195, stepDeltaL: 0.019, accentHue: 234, accentChroma: 0.078, warmth: 0, contrast: 1.04, inkWarmth: 0.14 },
+  ],
+  flexoki: [
+    { surfaceHue: 96, surfaceChroma: 0.014, baseL: 0.982, stepDeltaL: 0.02, accentHue: 192, accentChroma: 0.095, warmth: 0.12, contrast: 1.04, inkWarmth: 0 },
+    { surfaceHue: 70, surfaceChroma: 0.0038, baseL: 0.166, stepDeltaL: 0.02, accentHue: 186, accentChroma: 0.076, warmth: 0.06, contrast: 1.04, inkWarmth: 0 },
+  ],
+  nocturne: [
+    { surfaceHue: 278, surfaceChroma: 0.0105, baseL: 0.967, stepDeltaL: 0.021, accentHue: 294, accentChroma: 0.132, warmth: -0.02, contrast: 1.04, inkWarmth: 0 },
+    { surfaceHue: 274, surfaceChroma: 0.0145, baseL: 0.172, stepDeltaL: 0.021, accentHue: 296, accentChroma: 0.104, warmth: -0.04, contrast: 1.04, inkWarmth: 0 },
+  ],
+};
+
+const LEGACY_FLIP_ONLY_SEEDS: Readonly<Record<string, readonly LegacySeedSnap[]>> = {
+  atelier: [
+    { surfaceHue: 80, surfaceChroma: 0.0045, baseL: 0.964, stepDeltaL: 0.022, accentHue: 266, accentChroma: 0.105, warmth: 0.03, contrast: 1.03, inkWarmth: 0 },
+  ],
+};
+
+function matchesLegacySeed(params: OklchThemeParams, snaps: readonly LegacySeedSnap[] | undefined): boolean {
+  if (!snaps?.length) return false;
+  const near = (a: number, b: number, eps = 0.0006) => Math.abs(a - b) <= eps;
+  const iw = params.inkWarmth ?? 0;
+  return snaps.some((s) =>
+    near(params.surfaceHue, s.surfaceHue, 0.05) &&
+    near(params.surfaceChroma, s.surfaceChroma) &&
+    near(params.baseL, s.baseL) &&
+    near(params.stepDeltaL, s.stepDeltaL) &&
+    near(params.accentHue, s.accentHue, 0.05) &&
+    near(params.accentChroma, s.accentChroma) &&
+    near(params.warmth, s.warmth, 0.002) &&
+    near(params.contrast, s.contrast, 0.002) &&
+    near(iw, s.inkWarmth ?? 0, 0.005)
+  );
+}
+
 /**
  * Converts `@agy-oasis/protocol` `OklchThemeParams` into a concrete `OklchThemeSeed`,
  * resolving `mode: 'auto'` (preferring live `systemMode`), honoring hand-tuned dual-polarity
- * seeds for adaptive presets while preserving user slider deltas, and guarding light-to-dark
- * inversions against muddy warm-olive dark surfaces.
+ * seeds for adaptive presets while preserving user slider deltas, transparently upgrading
+ * unmodified historical preset snapshots, and guarding light-to-dark inversions against muddy dark surfaces.
  */
 export function seedFromOklchParams(
   params: OklchThemeParams,
@@ -217,7 +262,12 @@ export function seedFromOklchParams(
   const polarityFlipped = (resolvedMode === 'dark') !== paramsLooksDark;
 
   let baseSeed: OklchThemeSeed;
-  if (preset?.seeds && polarityFlipped) {
+  const legacyDirect = Boolean(preset?.seeds && matchesLegacySeed(params, LEGACY_PRESET_SEEDS[preset.id]));
+  const legacyFlipOnly = Boolean(preset?.seeds && polarityFlipped && matchesLegacySeed(params, LEGACY_FLIP_ONLY_SEEDS[preset.id]));
+  if (preset?.seeds && (legacyDirect || legacyFlipOnly)) {
+    const dstSeed = preset.seeds[resolvedMode];
+    baseSeed = { ...dstSeed, radiusScale: params.radiusScale, fontWeightScale: params.fontWeightScale };
+  } else if (preset?.seeds && polarityFlipped) {
     const srcSeed = paramsLooksDark ? preset.seeds.dark : preset.seeds.light;
     const dstSeed = preset.seeds[resolvedMode];
     const dAccentH = ((params.accentHue - srcSeed.accentHue + 540) % 360) - 180;

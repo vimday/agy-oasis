@@ -106,10 +106,10 @@ function iridescentFromBase(
   const c3 = hslToHex(h0 + spread * 1.65, Math.min(isMono ? 0.22 : 0.84, sat * 0.96), midL);
   const c4 = hslToHex(h0 - (isMono ? 6 : 24 + tier * 4), Math.min(isMono ? 0.20 : 0.82, sat * 0.94), midL);
   const cometCore = isDark ? '#ffffff' : hslToHex(h0, Math.min(isMono ? 0.24 : 0.88, sat * 1.04), 0.28);
-  const glowA = isDark ? (0.26 + tier * 0.062) : (0.17 + tier * 0.042);
+  const glowA = isDark ? (0.20 + tier * 0.045) : (0.14 + tier * 0.035);
   return {
     c1: baseHex, c2, c3, c4,
-    sheen: isDark ? `rgba(255,255,255,${(0.46 + tier * 0.08).toFixed(2)})` : `rgba(255,255,255,${(0.70 + tier * 0.06).toFixed(2)})`,
+    sheen: isDark ? `rgba(255,255,255,${(0.38 + tier * 0.06).toFixed(2)})` : `rgba(255,255,255,${(0.64 + tier * 0.05).toFixed(2)})`,
     comet: c2, cometCore, glow: `rgba(${r},${g},${b},${glowA.toFixed(3)})`,
     track: isDark ? `rgba(${Math.round(r * 0.35 + 150)},${Math.round(g * 0.35 + 150)},${Math.round(b * 0.35 + 150)},0.09)` : `rgba(${Math.round(r * 0.25 + 24)},${Math.round(g * 0.25 + 24)},${Math.round(b * 0.25 + 24)},0.09)`,
     tick: `rgba(${r},${g},${b},0)`,
@@ -120,7 +120,7 @@ function shiftStopForTier(hex: string, tier: PerimeterSpeedTier, hueSign: number
   const rgb = tier ? parseHexRgb(hex) : null;
   if (!rgb) return hex;
   const [h0, s0, l0] = rgbToHsl(rgb), mono = s0 < 0.22;
-  return hslToHex(mono ? h0 : h0 + hueSign * (4 + tier * 5), mono ? s0 : Math.min(0.88, s0 + tier * 0.025), isDark ? Math.min(0.84, l0 + tier * 0.02) : Math.max(0.30, l0 - tier * 0.018));
+  return hslToHex(mono ? h0 : h0 + hueSign * (3 + tier * 3.5), mono ? s0 : Math.min(0.84, s0 + tier * 0.018), isDark ? Math.min(0.82, l0 + tier * 0.015) : Math.max(0.32, l0 - tier * 0.015));
 }
 
 export function resolvePerimeterStops(
@@ -169,16 +169,16 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-wrap[data-focused="1"] .oasis-pr-prog{stroke-width:1.25;opacity:.62;filter:drop-shadow(0 0 2.6px var(--oasis-ring-glow,rgba(120,152,240,.22)))}
 .oasis-pr-wrap[data-focused="1"] .oasis-pr-sheen{opacity:.36}
 .oasis-pr-wrap[data-focused="1"] .oasis-pr-comet{opacity:.56}
-.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.30;opacity:.66}
-.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.45;opacity:.76;filter:drop-shadow(0 0 3.6px var(--oasis-ring-glow,rgba(120,152,240,.26)))}
-.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.35;opacity:.68}
-.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.58;opacity:.84;filter:drop-shadow(0 0 4.6px var(--oasis-ring-glow,rgba(120,152,240,.32)))}
-.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-sheen{opacity:.54}
-.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.72;opacity:.92;filter:drop-shadow(0 0 5.8px var(--oasis-ring-glow,rgba(120,152,240,.38)))}
-.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-sheen{opacity:.74}
-.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.38}
-.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:2.1;opacity:1;filter:drop-shadow(0 0 6px var(--oasis-ring-glow,rgba(120,152,240,.46)))}
-.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.78}
+.oasis-pr-wrap[data-mood="typing"] .oasis-pr-prog{stroke-width:1.24;opacity:.58}
+.oasis-pr-wrap[data-mood="working"] .oasis-pr-prog{stroke-width:1.30;opacity:.62;filter:drop-shadow(0 0 2.6px var(--oasis-ring-glow,rgba(120,152,240,.22)))}
+.oasis-pr-wrap[data-mood="waiting"] .oasis-pr-prog{stroke-width:1.28;opacity:.62}
+.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-prog{stroke-width:1.36;opacity:.68;filter:drop-shadow(0 0 3.0px var(--oasis-ring-glow,rgba(120,152,240,.25)))}
+.oasis-pr-wrap[data-speed-tier="2"] .oasis-pr-sheen{opacity:.46}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-prog{stroke-width:1.42;opacity:.72;filter:drop-shadow(0 0 3.4px var(--oasis-ring-glow,rgba(120,152,240,.28)))}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-sheen{opacity:.54}
+.oasis-pr-wrap[data-speed-tier="3"] .oasis-pr-comet-halo{opacity:.30}
+.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-prog{stroke-width:1.85;opacity:.96;filter:drop-shadow(0 0 4.6px var(--oasis-ring-glow,rgba(120,152,240,.36)))}
+.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-sheen{opacity:.68}
 .oasis-pr-comet-halo{fill:var(--oasis-comet,#8AB4F8);opacity:0;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}
 .oasis-pr-wrap[data-mood="typing"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-mood="working"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-spotlight="1"] .oasis-pr-comet-halo{opacity:.28}
 .oasis-pr-comet{fill:var(--oasis-comet,#8AB4F8);opacity:.38;transition:cx .68s cubic-bezier(.22,1,.36,1),cy .68s cubic-bezier(.22,1,.36,1),opacity .26s ease}

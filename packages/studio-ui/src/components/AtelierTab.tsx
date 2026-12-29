@@ -325,7 +325,7 @@ export function AtelierTab({ snapshot, onLocalPatch, isDark, onStatus, revealPre
           </div>
         </div>
       </section>
-      <AtelierTypographyCard theme={active} syntax={previewSyntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
+      <AtelierTypographyCard theme={active} isDark={previewTokens.mode === 'dark'} syntax={previewSyntax} specimenBg={previewTokens.surfaces.s0} specimenFg={previewTokens.inks.foreground} language={snapshot.language} hostLang={snapshot.hostAppearance?.lang}
         onChange={(patch) => change(patch)} onStatus={onStatus} t={t} />
       <details class="oasis-card oasis-custom-css" open={editor.open} onToggle={(e) => {
         const open = e.currentTarget.open;

@@ -84,6 +84,7 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
       const patch = {
         applyTypographyToHost: false,
         applyMonoToUi: false,
+        fontFamily: '',
         monoFontFamily: native.monoFontFamily,
         italicFontFamily: native.italicFontFamily,
         fontFeatures: native.fontFeatures,
@@ -105,6 +106,7 @@ export async function cmdThemeFont(args: string[], flags: Set<string>, io: CliIo
     }
     const patch = {
       applyTypographyToHost: preset.id !== 'native',
+      fontFamily: preset.uiFontFamily ?? '',
       monoFontFamily: preset.monoFontFamily,
       italicFontFamily: preset.italicFontFamily,
       fontFeatures: preset.fontFeatures,

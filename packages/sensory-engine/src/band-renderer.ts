@@ -10,8 +10,8 @@ function drawMatrixRain(
   ctx: CanvasRenderingContext2D, w: number, h: number, padX: number, s: BandState, isDark: boolean, accent: string, blossom: string, ink: string,
 ): void {
   const uw = Math.max(40, w - padX * 2), stepY = 6.4, tick = Math.floor(s.phase * 3.0);
-  const boost = 0.36 + s.energy * 0.46 + s.encoreFlash * 0.16;
-  const pol = isDark ? 1 : 0.88;
+  const boost = 0.30 + s.energy * 0.38 + s.encoreFlash * 0.14;
+  const pol = isDark ? 1 : 0.86;
   ctx.save();
   ctx.font = '400 7.2px ui-monospace,SFMono-Regular,Menlo,monospace';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -21,12 +21,13 @@ function drawMatrixRain(
     for (let k = 0; k < d.len; k++) {
       const cy = headY - k * stepY;
       if (cy < 2 || cy > h - 5) continue;
+      const edgeFade = cy > h - 18 ? Math.max(0.18, (h - 4 - cy) / 14) : 1;
       const falloff = k === 0 ? 1.0 : k === 1 ? 0.72 : Math.pow(1 - k / d.len, 1.15) * 0.54;
-      const alpha = falloff * d.bright * boost * pol;
+      const alpha = falloff * d.bright * boost * pol * edgeFade;
       if (alpha < 0.035) continue;
       const chIdx = (d.seed + k * 7 + (k === 0 ? tick * 2 : tick)) % MATRIX_CHARS.length;
       const col = k === 0 ? ink : k === 1 ? accent : blossom;
-      ctx.fillStyle = rgba(col, Math.min(k === 0 ? 0.88 : 0.64, alpha));
+      ctx.fillStyle = rgba(col, Math.min(k === 0 ? 0.56 : 0.42, alpha));
       ctx.fillText(MATRIX_CHARS[chIdx]!, cx, cy);
     }
   }
@@ -278,8 +279,8 @@ export function drawBandStage(
   }
 
   const fg = ctx.createLinearGradient(padX, 0, padX + uw, 0);
-  fg.addColorStop(0, rgba(cyan, 0)); fg.addColorStop(0.14, rgba(cyan, isDark ? 0.28 : 0.22));
-  fg.addColorStop(0.86, rgba(azure, isDark ? 0.26 : 0.2)); fg.addColorStop(1, rgba(azure, 0));
+  fg.addColorStop(0, rgba(cyan, 0)); fg.addColorStop(0.14, rgba(cyan, isDark ? 0.20 : 0.16));
+  fg.addColorStop(0.86, rgba(azure, isDark ? 0.18 : 0.15)); fg.addColorStop(1, rgba(azure, 0));
   ctx.strokeStyle = fg; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(padX, floorY); ctx.lineTo(padX + uw, floorY); ctx.stroke();
 

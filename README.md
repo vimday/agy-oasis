@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.31.2 Crown-Jewel Oasis Prism Redesign, 28 Native Antigravity Themes, Security Hardening &amp; Zero-Lockup Studio</strong></a> ·
+  <a href="https://github.com/vimday/agy-oasis/releases/latest"><strong>v2.32.0 Typography Optics, Zero Retina Dark Halation, Local CJK Suites &amp; Zero-Drift Oasis Prism</strong></a> ·
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#quick-install-with-one-prompt">One-Prompt Install</a> ·
   <a href="#highlights">Highlights</a> ·

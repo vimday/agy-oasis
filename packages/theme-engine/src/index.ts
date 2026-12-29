@@ -97,7 +97,11 @@ export type { AppliedTypographyHandle } from './dom-applier.js';
 export {
   DEFAULT_ITALIC_FALLBACKS,
   DEFAULT_MONO_FALLBACKS,
+  DEFAULT_UI_FALLBACKS,
+  EDITORIAL_CJK_SANS_FAMILY,
+  EDITORIAL_CJK_SERIF_FAMILY,
   TYPOGRAPHY_PRESETS,
+  buildEditorialCjkFontFace,
   buildGhosttyCompositeFontFace,
   buildSafeFontStack,
   compileStandaloneTypographyCss,

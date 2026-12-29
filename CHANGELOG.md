@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.32.0 (2026-12-30)
+
+## English
+
+### Typography Optics, Legacy Preset Zero-Drift Upgrade & Fiber-Optic Polish
+- **Zero-Drift Legacy Preset Auto-Upgrade (`presets.ts`):**
+  - Added exact historical snapshot detection (`LEGACY_PRESET_SEEDS` & `LEGACY_FLIP_ONLY_SEEDS`) in `seedFromOklchParams` so unmodified cached configs from older releases (e.g. `v2.28` `Oasis Prism`, `v2.30` `Flexoki` / `Nocturne` / `Atelier`) automatically resolve to the latest canonical Light & Dark optical palettes without false slider-delta chroma inflation (eliminating the `+77%` `Oasis Prism` Dark neon-blue drift), while preserving 100% of genuine user slider tweaks and never modifying `~/.gemini/oasis/config.json`.
+- **Polarity & DPI-Aware Font Smoothing — Zero Retina Dark Halation (`typography.ts`, `AtelierTypographyCard.tsx`, `AtelierTab.tsx`):**
+  - Defaulted all code surfaces and Studio's Dark typography specimen to crisp grayscale `-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;`, gating `fontThicken`'s `subpixel-antialiased` strictly to Light mode (`[data-oasis-scheme="light"]`) and non-Retina 1x displays (`@media (max-resolution: 1.5dppx)`).
+- **Local Zero-FOUT CJK Optical Alignment & 3 Complete Typography Suites (`typography-presets.ts`, `typography.ts`, `preset-syntax.ts`, `host-css-layers.ts`, `commands-theme.ts`):**
+  - Emitted zero-network local `@font-face` metric-override wrappers (`OasisEditorialCJK` 400/500/600-700 at `size-adjust: 95%` & `OasisEditorialCJKSerif` at `size-adjust: 97%`), enabled CSS `text-spacing-trim: normal` and `font-kerning: normal`, added Dark prose anti-halation ink (`92% fg` + `.008em` tracking + `font-weight: 580` `<strong>` without `#fff 4%` glare), and refined inline `<code>` pills (`margin-inline: .16em`, `box-decoration-break: clone`, harmonized `88% fg + 12% primary` ink, calmer `4.4%` flat-dark fill).
+  - Added 3 curated local-first complete typography suites (**Swiss Workbench**, **Editorial Book** with Songti SC + Charter/New York serif harmony, and **Apple Native Studio**) across Studio Appearance and `agy-oasis theme font`.
+- **Fiber-Optic Perimeter Ring, Vibe Band Scrim & Sidebar Quietness (`perimeter-ring.ts`, `band-renderer.ts`, `css-compiler.ts`, `preset-syntax.ts`):**
+  - Refined active & high-TPS Perimeter Ring strokes to slender refractive fiber-optic cadence (`1.30px` working, `1.42px` max at tier 3), added a smooth bottom edge fade and softer matrix alpha on the Vibe Band stage above the composer, gently receded thought-cursive headers (`opacity: .78`), and calmed active sidebar row wash to `6.8%` with a razor `2px` accent rail.
+
+## 简体中文
+
+### 排版光学精雕、历史预设零漂移升级与光纤级界面克制化
+- **历史预设缓存零漂移自动升级（`presets.ts`）：**
+  - 在 `seedFromOklchParams` 中新增精确历史快照识别（`LEGACY_PRESET_SEEDS` / `LEGACY_FLIP_ONLY_SEEDS`），当用户本地 `config.json` 中保留了未手动调参的旧版预设参数（如 `v2.28` 的 `Oasis Prism` 或 `v2.30` 的 `Flexoki` / `Nocturne` / `Atelier`）时，自动无损解析到最新旗舰深浅光学调色（彻底消除 `Oasis Prism` 深色主色色度异常膨胀 `+77%` 变荧光蓝的问题），同时 100% 保留用户真实的滑块微调且不改动磁盘配置文件。
+- **明暗与 DPI 感知的字体平滑——消除 macOS Retina 暗色字晕（`typography.ts`、`AtelierTypographyCard.tsx`、`AtelierTab.tsx`）：**
+  - 代码表面与 Studio 暗色字体预览默认保持锐利灰度抗锯齿（`-webkit-font-smoothing: antialiased`），将 `fontThicken` 的 `subpixel-antialiased` 严格限定在浅色模式（`[data-oasis-scheme="light"]`）与 1x 非 Retina 显示器（`@media (max-resolution: 1.5dppx)`）生效。
+- **本地零 FOUT 中英光学对齐与 3 套完整排版方案（`typography-presets.ts`、`typography.ts`、`preset-syntax.ts`、`host-css-layers.ts`、`commands-theme.ts`）：**
+  - 注入零外网、零闪烁的本地 `@font-face` 度量覆盖层（`OasisEditorialCJK` 三字重 `size-adjust: 95%` 与 `OasisEditorialCJKSerif` `size-adjust: 97%`），启用 `text-spacing-trim: normal` 与 `font-kerning: normal`，引入暗色正文抗光晕层级（正文 `92%` 柔墨 + `.008em` 微字距、`<strong>` `580` 字重去除纯白刺眼提亮），并精修中英混排行内 `<code>` 胶囊（`margin-inline: .16em` 呼吸边距、`box-decoration-break: clone` 与柔和主色融合墨色）。
+  - 在外观字体区与 `agy-oasis theme font` 新增 **瑞士工程工作台（Swiss Workbench）**、**书房排印长文（Editorial Book，宋体 + 衬线中英和谐）** 与 **Apple 原生精工（Apple Native Studio）** 3 套本地完整排版方案。
+- **光纤级输入外环、Vibe Band 柔雾底缘与静谧侧栏（`perimeter-ring.ts`、`band-renderer.ts`、`css-compiler.ts`、`preset-syntax.ts`）：**
+  - 收细工作与高速输出时的炫彩外环线宽与光晕（最高 `1.42px` 折光光纤感），为输入框上方 Vibe Band 字符雨增加贴底平滑渐隐与柔和透明度，轻退过程斜体状态栏透明度至 `0.78`，并将侧栏激活底色压轻至 `6.8%` 配合 `2px` 建筑标尺线。
+
 ## 2.31.2 (2026-12-30)
 
 ## English

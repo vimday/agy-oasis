@@ -1,83 +1,33 @@
 import { clamp } from './oklch.js';
+import {
+  buildEditorialCjkFontFace,
+  DEFAULT_ITALIC_FALLBACKS,
+  DEFAULT_MONO_FALLBACKS,
+  DEFAULT_UI_FALLBACKS,
+  DEFAULT_UI_SERIF_FALLBACKS,
+  EDITORIAL_CJK_SANS_FAMILY,
+  EDITORIAL_CJK_SERIF_FAMILY,
+  TYPOGRAPHY_PRESETS,
+  type TypographyPreset,
+} from './typography-presets.js';
 import type { OklchThemeParams } from './types.js';
+
+export {
+  buildEditorialCjkFontFace,
+  DEFAULT_ITALIC_FALLBACKS,
+  DEFAULT_MONO_FALLBACKS,
+  DEFAULT_UI_FALLBACKS,
+  EDITORIAL_CJK_SANS_FAMILY,
+  EDITORIAL_CJK_SERIF_FAMILY,
+  TYPOGRAPHY_PRESETS,
+};
+export type { TypographyPreset };
 
 export interface TypographyOptions {
   fontFamily?: string; monoFontFamily?: string; italicFontFamily?: string; codeFontSizePx?: number;
   ligatures?: boolean; fontFeatures?: string; italicComments?: boolean; italicKeywords?: boolean;
   fontThicken?: boolean; applyMonoToUi?: boolean;
 }
-
-export interface TypographyPreset {
-  readonly id: 'native' | 'fira-maple' | 'maple-cn' | 'jetbrains-mono' | 'monaspace' | 'iosevka';
-  readonly name: string;
-  readonly zhName: string;
-  readonly description: string;
-  readonly monoFontFamily: string;
-  readonly italicFontFamily: string;
-  readonly fontFeatures: string;
-  readonly ligatures: boolean;
-  readonly italicComments: boolean;
-  readonly italicKeywords: boolean;
-  readonly fontThicken: boolean;
-}
-
-export const DEFAULT_MONO_FALLBACKS: readonly string[] = Object.freeze([
-  'FiraCode Nerd Font Mono', 'Fira Code', 'Maple Mono NF CN', 'Maple Mono', 'JetBrainsMono Nerd Font', 'JetBrains Mono',
-  'SF Mono', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'ui-monospace', 'monospace',
-]);
-
-export const DEFAULT_ITALIC_FALLBACKS: readonly string[] = Object.freeze([
-  'Maple Mono NF CN', 'Maple Mono', 'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', 'SF Mono', 'Menlo', 'Consolas', 'ui-monospace', 'monospace',
-]);
-
-export const TYPOGRAPHY_PRESETS: readonly TypographyPreset[] = Object.freeze([
-  {
-    id: 'native', name: 'Host Native', zhName: '原生默认',
-    description: 'Preserve Antigravity default fonts without overrides.',
-    monoFontFamily: '', italicFontFamily: '', fontFeatures: 'calt, liga',
-    ligatures: true, italicComments: false, italicKeywords: false, fontThicken: false,
-  },
-  {
-    id: 'fira-maple', name: 'FiraCode + Maple Cursive', zhName: 'FiraCode + Maple 连笔',
-    description: 'Ghostty / Neovim pairing: crisp FiraCode ligatures with Maple Mono NF CN cursive italics & CJK.',
-    monoFontFamily: 'FiraCode Nerd Font Mono, Maple Mono NF CN',
-    italicFontFamily: 'Maple Mono NF CN',
-    fontFeatures: 'calt, liga',
-    ligatures: true, italicComments: true, italicKeywords: true, fontThicken: true,
-  },
-  {
-    id: 'maple-cn', name: 'Maple Mono NF CN', zhName: 'Maple Mono 连笔中文',
-    description: 'Rounded cursive programming ligatures with aligned 2:1 CJK glyphs.',
-    monoFontFamily: 'Maple Mono NF CN, Maple Mono',
-    italicFontFamily: 'Maple Mono NF CN',
-    fontFeatures: 'calt, liga, ss01',
-    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: true,
-  },
-  {
-    id: 'jetbrains-mono', name: 'JetBrains Mono', zhName: 'JetBrains Mono 经典',
-    description: 'High x-height technical legibility with clean operator ligatures.',
-    monoFontFamily: 'JetBrains Mono, JetBrainsMono Nerd Font, Maple Mono NF CN',
-    italicFontFamily: 'JetBrains Mono, Maple Mono NF CN',
-    fontFeatures: 'calt, liga, zero',
-    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: false,
-  },
-  {
-    id: 'monaspace', name: 'Monaspace Neon + Radon', zhName: 'Monaspace 手写斜体',
-    description: 'GitHub Monaspace texture healing with handwritten Radon comment italics.',
-    monoFontFamily: 'Monaspace Neon, Monaspace Neon Var',
-    italicFontFamily: 'Monaspace Radon, Monaspace Radon Var',
-    fontFeatures: 'calt, liga, ss01, ss02, ss03',
-    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: false,
-  },
-  {
-    id: 'iosevka', name: 'Iosevka Precision', zhName: 'Iosevka 精密窄体',
-    description: 'Slender editorial monospace built for dense side-by-side diffs.',
-    monoFontFamily: 'Iosevka Nerd Font Mono, Iosevka',
-    italicFontFamily: 'Iosevka Nerd Font Mono, Iosevka',
-    fontFeatures: 'calt, liga',
-    ligatures: true, italicComments: true, italicKeywords: false, fontThicken: false,
-  },
-]);
 
 const GENERIC_FAMILIES = new Set([
   'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded',
@@ -258,7 +208,8 @@ export function resolveTypographyVars(opts: TypographyOptions): Record<string, s
     '--oasis-code-ligatures': variantLigatures,
   };
   if (opts.fontFamily?.trim()) {
-    vars['--oasis-font'] = buildSafeFontStack(opts.fontFamily, ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'PingFang SC', 'sans-serif']);
+    const wantsSerif = /(?:^|,)\s*(?:ui-serif|serif)\s*(?:,|$)/i.test(opts.fontFamily);
+    vars['--oasis-font'] = buildSafeFontStack(opts.fontFamily, wantsSerif ? DEFAULT_UI_SERIF_FALLBACKS : DEFAULT_UI_FALLBACKS);
   } else if (opts.applyMonoToUi && (opts.monoFontFamily?.trim() || opts.italicFontFamily?.trim())) {
     vars['--oasis-font'] = monoStack;
   }
@@ -285,6 +236,7 @@ const THOUGHT_CURSIVE_SEL = `[data-testid="conversation-view"] [data-oasis-cursi
 
 export function compileTypographyRules(rootSel: string, opts: TypographyOptions): string {
   const vars = resolveTypographyVars(opts);
+  const cjkFaceCss = buildEditorialCjkFontFace();
   const fontFaceCss = buildGhosttyCompositeFontFace(opts);
   const hasMonoFace = Boolean(fontFaceCss && firstNamedFamily(opts.monoFontFamily));
   const effectiveMono = hasMonoFace ? `'${GHOSTTY_COMPOSITE_FAMILY}', ${vars['--oasis-mono']}` : vars['--oasis-mono'];
@@ -301,25 +253,34 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     ...(vars['--oasis-code-size'] ? [`--oasis-code-size:${vars['--oasis-code-size']};`] : []),
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
-  const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;' : '';
   const italicSynthDecl = opts.italicFontFamily?.trim() ? ';font-synthesis-style:none' : '';
-  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${thickenDecl}`;
-  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important${italicSynthDecl}`;
+  // Retina dark mode always stays grayscale-antialiased to prevent light-on-dark stroke halation;
+  // fontThicken activates subpixel-antialiased strictly in Light mode or non-Retina 1x displays.
+  const smoothBase = '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;';
+  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${smoothBase}`;
+  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothBase.slice(0, -1)}${italicSynthDecl}`;
   const uiFontRule = effectiveUiFont
     ? (opts.applyMonoToUi
       ? `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featDecl}}`
       : `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important}`)
     : '';
   const rules: string[] = [
+    cjkFaceCss,
     ...(fontFaceCss ? [fontFaceCss] : []),
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,
     ...(uiFontRule ? [uiFontRule] : []),
     // Low-specificity :where() lets italic comment/keyword rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;${featDecl}}`,
+    ...(opts.fontThicken
+      ? [
+        `${rootSel}[data-oasis-scheme="light"] ${CODE_SURFACES},${rootSel}[data-oasis-scheme="light"] ${CODE_DESCENDANTS}{-webkit-font-smoothing:subpixel-antialiased}`,
+        `@media (max-resolution:1.5dppx){${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{-webkit-font-smoothing:subpixel-antialiased}}`,
+      ]
+      : []),
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];
   if (opts.italicComments !== false) {
-    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl}}`);
+    rules.push(`${rootSel} ${THOUGHT_CURSIVE_SEL}{${italicDecl};opacity:.78}`);
     // Host hydration can temporarily nest code under an old status label.
     rules.push(`${rootSel} [data-oasis-cursive="1"] :is(pre,code,kbd,samp){font-family:var(--oasis-mono)!important;font-style:normal!important}`);
     rules.push(`${rootSel} ${COMMENT_ITALIC_SEL}{${italicDecl}}`);

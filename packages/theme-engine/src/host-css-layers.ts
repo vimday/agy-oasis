@@ -40,13 +40,13 @@ export function buildAmbientWashCss(
   themeId?: string,
 ): string {
   const strongRule = isDark
-    ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:color-mix(in srgb,var(--foreground) 96%,#fff 4%)}`
+    ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:var(--foreground);font-weight:580;letter-spacing:.006em}`
     : '';
   if (wash === 'off') return strongRule;
   const [p1, p2] = isDark
     ? (wash === 'luminous' ? ['10.5%', '7.4%'] : ['6.2%', '4.4%'])
     : (wash === 'luminous' ? ['7.6%', '5.6%'] : ['4.2%', '3.2%']);
-  const p3 = isDark ? (wash === 'luminous' ? '7.0%' : '4.4%') : (wash === 'luminous' ? '4.6%' : '2.8%');
+  const p3 = isDark ? (wash === 'luminous' ? '7.2%' : '4.8%') : (wash === 'luminous' ? '4.8%' : '3.2%');
   const prismLobe = themeId === 'prism'
     ? `,radial-gradient(ellipse 46% 180px at 78% -18px,color-mix(in srgb,var(--oasis-syn-keyword) ${p3},transparent),transparent 72%)`
     : '';

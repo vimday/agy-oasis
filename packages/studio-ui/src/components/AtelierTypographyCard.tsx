@@ -13,6 +13,7 @@ const FEATURE_CHIPS = ['calt', 'liga', 'zero', 'ss01', 'ss02', 'dlig'] as const;
 
 interface Props {
   theme: ThemeParams;
+  isDark?: boolean;
   syntax?: SyntaxTokens;
   specimenBg?: string;
   specimenFg?: string;
@@ -23,7 +24,7 @@ interface Props {
   t: TranslatorFn;
 }
 
-export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, language, hostLang, onChange, onStatus, t }: Props) {
+export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, specimenFg, language, hostLang, onChange, onStatus, t }: Props) {
   const api = useStudioApi();
   const listId = useId();
   const [discovery, setDiscovery] = useState<FontDiscoverySnapshot | null>(null);
@@ -70,10 +71,13 @@ export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, l
   const installed = discovery?.installedCodingFonts ?? [];
 
   const applyPreset = (p: TypographyPreset) => {
+    const nextUi = p.uiFontFamily ?? '';
+    setUiFontDraft(nextUi);
     setMonoDraft(p.monoFontFamily);
     setItalicDraft(p.italicFontFamily);
-    if (p.id === 'native') { setUiFontDraft(''); setCodeSizeDraft(0); }
+    if (p.id === 'native') setCodeSizeDraft(0);
     onChange({
+      fontFamily: nextUi,
       monoFontFamily: p.monoFontFamily,
       italicFontFamily: p.italicFontFamily,
       fontFeatures: p.fontFeatures,
@@ -83,7 +87,7 @@ export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, l
       fontThicken: p.fontThicken,
       ...(p.id !== 'native'
         ? { applyTypographyToHost: true }
-        : { fontFamily: '', codeFontSizePx: 0, applyMonoToUi: false, applyTypographyToHost: false }),
+        : { codeFontSizePx: 0, applyMonoToUi: false, applyTypographyToHost: false }),
     });
   };
 
@@ -120,7 +124,9 @@ export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, l
   };
 
   const activePresetId = TYPOGRAPHY_PRESETS.find(
-    (p) => p.monoFontFamily === (theme.monoFontFamily ?? '') && p.italicFontFamily === (theme.italicFontFamily ?? ''),
+    (p) => (p.uiFontFamily ?? '') === (theme.fontFamily ?? '') &&
+      p.monoFontFamily === (theme.monoFontFamily ?? '') &&
+      p.italicFontFamily === (theme.italicFontFamily ?? ''),
   )?.id;
 
   return (
@@ -230,7 +236,7 @@ export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, l
         ...(codeSizeDraft >= 10 ? { fontSize: `${codeSizeDraft}px` } : {}),
         ...(specimenBg ? { background: specimenBg } : {}),
         ...(specimenFg ? { color: specimenFg } : {}),
-        ...(fontThicken ? { WebkitFontSmoothing: 'subpixel-antialiased' } : {}),
+        WebkitFontSmoothing: fontThicken && !isDark ? 'subpixel-antialiased' : 'antialiased',
         ...(syntax ? {
           '--oasis-syn-comment': syntax.comment, '--oasis-syn-keyword': syntax.keyword,
           '--oasis-syn-fn': syntax.fn, '--oasis-syn-string': syntax.string, '--oasis-syn-number': syntax.number,
