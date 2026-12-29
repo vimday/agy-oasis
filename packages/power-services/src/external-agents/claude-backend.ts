@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { resolveWinCmdLaunch } from './codex-backend.js';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
   BoundedLineReader,
@@ -108,11 +109,9 @@ export class ClaudeCliBackend implements WorkerBackend {
 
   async probe(): Promise<WorkerProbeResult> {
     try {
-      const res = await this.execFn(this.binPath, ['--version'], {
-        timeout: 4000,
-        encoding: 'utf8',
-        env: buildSanitizedWorkerEnv(this.env),
-      });
+      const env = buildSanitizedWorkerEnv(this.env);
+      const launch = resolveWinCmdLaunch(this.binPath, ['--version'], process.platform, env);
+      const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env });
       const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
       if (version) this.cliVersion = version;
       return { available: Boolean(version), version, defaultModel: this.defaultModel, models: this.defaultModel ? [this.defaultModel] : [] };
@@ -133,9 +132,11 @@ export class ClaudeCliBackend implements WorkerBackend {
     try {
       return await new Promise<WorkerRunResult>((resolve, reject) => {
         if (scoped.signal.aborted) return reject(createAbortError(scoped.signal.reason));
-        const child = this.spawnFn(this.binPath, args, {
+        const env = buildSanitizedWorkerEnv(this.env);
+        const launch = resolveWinCmdLaunch(this.binPath, args, process.platform, env);
+        const child = this.spawnFn(launch.file, launch.args, {
           cwd: request.cwd,
-          env: buildSanitizedWorkerEnv(this.env),
+          env,
           windowsHide: true,
           stdio: ['pipe', 'pipe', 'pipe'],
         });

@@ -149,10 +149,15 @@ describe('v2.27.x APCA v2 Perceptual Engine, 39 Curated Themes (incl. Velvet), S
       themeId: 'velvet', surfaceStyle: 'flat', flatBorderless: true, composerFocusStyle: 'none',
     }).css;
     assert.ok(cssFlatNone.includes('.surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important}'));
+    const cssLayeredNone = themeEngine.compileSeedToCss(baseSeed, {
+      themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'none',
+    }).css;
+    assert.ok(cssLayeredNone.includes('.surface-composer-card:focus-within{background-image:none!important;border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}'));
     const cssLayeredLine = themeEngine.compileSeedToCss(baseSeed, {
       themeId: 'flexoki', surfaceStyle: 'layered', composerFocusStyle: 'line',
     }).css;
-    assert.ok(cssLayeredLine.includes('.surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:inset 0 -2px 0 var(--primary)!important}'));
+    assert.ok(cssLayeredLine.includes('background-image:linear-gradient(90deg,transparent 8px,var(--primary) 8px,var(--primary) calc(100% - 8px),transparent calc(100% - 8px))!important'));
+    assert.ok(cssLayeredLine.includes('[data-oasis-ring="1"] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}'));
 
     // Hairline surface rules applied
     assert.ok(cssHairline.includes('box-shadow:none!important'), 'hairline strips heavy shadows');

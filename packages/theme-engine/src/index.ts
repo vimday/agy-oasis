@@ -6,6 +6,7 @@ export type {
   BorderTokens,
   CircadianPhase,
   CompileThemeOptions,
+  ComposerFocusStyle,
   ContrastReport,
   CustomCssThemeMeta,
   CustomCssThemeResult,

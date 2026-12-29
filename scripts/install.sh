@@ -45,7 +45,10 @@ echo "[agy-oasis] Using Node runtime: ${NODE_BIN} ($("${NODE_BIN}" -v))"
 
 if [[ "${AGY_OASIS_SKIP_BUILD:-0}" != "1" ]]; then
   if [[ ! -d "${REPO_ROOT}/node_modules/esbuild" || ! -f "${REPO_ROOT}/node_modules/typescript/bin/tsc" ]]; then
-    if [[ -f "${REPO_ROOT}/dist/plugin/plugin.json" && -f "${REPO_ROOT}/dist/plugin/dist/stage-ui.js" && -f "${REPO_ROOT}/dist/plugin/dist/studio-ui.js" && -f "${REPO_ROOT}/dist/plugin/dist/agy-oasis.mjs" && -f "${REPO_ROOT}/dist/plugin/sidecars/oasis/main.mjs" ]]; then
+    if [[ -f "${REPO_ROOT}/plugin.json" && -f "${REPO_ROOT}/dist/stage-ui.js" && -f "${REPO_ROOT}/dist/studio-ui.js" && -f "${REPO_ROOT}/dist/agy-oasis.mjs" && -f "${REPO_ROOT}/sidecars/oasis/main.mjs" ]]; then
+      echo "[agy-oasis] Using standalone prebuilt plugin bundle (no node_modules required)."
+      AGY_OASIS_SKIP_BUILD=1
+    elif [[ -f "${REPO_ROOT}/dist/plugin/plugin.json" && -f "${REPO_ROOT}/dist/plugin/dist/stage-ui.js" && -f "${REPO_ROOT}/dist/plugin/dist/studio-ui.js" && -f "${REPO_ROOT}/dist/plugin/dist/agy-oasis.mjs" && -f "${REPO_ROOT}/dist/plugin/sidecars/oasis/main.mjs" ]]; then
       echo "[agy-oasis] Using prebuilt dist/plugin bundle (no node_modules required)."
       AGY_OASIS_SKIP_BUILD=1
     else

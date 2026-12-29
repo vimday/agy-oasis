@@ -262,21 +262,23 @@ export async function cmdTheme(args: string[], flags: Set<string>, io: CliIo): P
     const meta = getThemePreset(presetId);
     const seed = PRESET_SEEDS[presetId];
     const mode = meta.adaptive ? 'auto' : seed.mode;
+    const surfaceStyle = meta.flat ? 'flat' : 'layered';
+    const inkWarmth = seed.inkWarmth ?? 0;
     const next = ctx.settings.updateConfig({
       theme: {
         preset: presetId,
         params: {
           mode, baseL: seed.baseL, stepDeltaL: seed.stepDeltaL, accentHue: seed.accentHue, accentChroma: seed.accentChroma,
-          surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
-          flatBorderless: Boolean(meta.flat),
+          surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, inkWarmth, contrast: seed.contrast,
+          flatBorderless: Boolean(meta.flat), surfaceStyle,
         },
       },
     });
     refreshCliTheme(io, ctx.paths.cliDataDir, next.theme);
     await notifySettingsChange(io, '/api/theme', {
       preset: presetId, mode, lightness: seed.baseL, stepDeltaL: seed.stepDeltaL, hue: seed.accentHue, chroma: seed.accentChroma,
-      surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, contrast: seed.contrast,
-      flatBorderless: Boolean(meta.flat),
+      surfaceHue: seed.surfaceHue, surfaceChroma: seed.surfaceChroma, warmth: seed.warmth, inkWarmth, contrast: seed.contrast,
+      flatBorderless: Boolean(meta.flat), surfaceStyle,
     });
     const { preset, applyToHost } = next.theme;
     if (flags.has('--json')) io.stdout(JSON.stringify({ ok: true, preset, applyToHost }) + '\n');

@@ -143,26 +143,7 @@ export function createFooterMarketController(): FooterMarketController {
   const updateSymbols = async (ctx: StageRuntimeContext, nextSymbols: string[], fallbackHost: HTMLElement | null) => {
     const clean = normalizeMarketSymbols(nextSymbols);
     const finalList = clean.length ? clean : [...DEFAULT_MARKET_SYMBOLS];
-    if (ctx.bridge.rpc) {
-      const cur = ctx.getState().config;
-      const prevSymbols = [...cur.telemetry.marketTickerSymbols];
-      ctx.syncPartial({ config: { ...cur, telemetry: { ...cur.telemetry, marketTickerSymbols: finalList } } });
-      try {
-        const reply = await ctx.bridge.rpc<{ ok?: boolean; error?: string }>('settings.patch', { telemetry: { marketTickerSymbols: finalList } });
-        if (reply && typeof reply === 'object' && 'ok' in reply && reply.ok === false) {
-          throw new Error(reply.error || 'settings.patch rejected');
-        }
-      } catch {
-        if (!disposed) {
-          const latest = ctx.getState().config;
-          ctx.syncPartial({ config: { ...latest, telemetry: { ...latest.telemetry, marketTickerSymbols: prevSymbols } } });
-          ctx.toast(ctx.t('oasis.health.settingUpdateFailed'), 'error');
-        }
-        return;
-      }
-    } else {
-      ctx.patchConfig({ telemetry: { marketTickerSymbols: finalList } });
-    }
+    ctx.patchConfig({ telemetry: { marketTickerSymbols: finalList } });
     if (!disposed) void refreshQuotes(ctx, fallbackHost);
   };
 

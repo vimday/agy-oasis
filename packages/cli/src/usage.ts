@@ -95,7 +95,7 @@ const commands: Record<string, Command> = {
   },
   theme: {
     group: 'Customize', description: 'List presets, change host theme/fonts, or sync agy CLI themes', argument: 'option [value]', flags: json,
-    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'font', ...ThemePresetIdSchema.options],
+    choices: ['list', 'host-on', 'host-off', 'cli-sync', 'cli-stop', 'font', 'fonts', ...ThemePresetIdSchema.options],
     details: [
       'Run theme list to see presets. Selecting one preserves your host setting.',
       'host-on applies the theme to Antigravity. host-off restores native styling.',

@@ -84,6 +84,7 @@ final class PetCanvasView: NSView {
     var hasActivePointerCapture: Bool {
         isDragging || mouseDownOnPill || mouseDownSatellite != nil
     }
+    var isMetalHologramReady: Bool { metalRenderer?.isHologramReady == true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)

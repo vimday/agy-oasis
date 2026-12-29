@@ -61,139 +61,45 @@ export function resolveEffectiveLocale(
   return 'en';
 }
 
+const DUR_UNITS: readonly RegExp[] = [
+  /(\d+)\s*(?:days?|d\b)/gi,
+  /(\d+)\s*(?:hours?|h\b)/gi,
+  /(\d+)\s*(?:minutes?|m\b)/gi,
+  /(\d+)\s*(?:seconds?|s\b)/gi,
+];
+
+type DurSpec = { c: readonly string[]; f?: readonly string[]; p?: readonly (readonly string[])[]; ru?: boolean; tight?: boolean };
+const DUR_TABLE: Partial<Record<LocaleId, DurSpec>> = {
+  'zh-CN': { c: [' 天', ' 小时', ' 分钟', ' 秒'], tight: true },
+  'zh-TW': { c: [' 天', ' 小時', ' 分鐘', ' 秒'], tight: true },
+  ja: { c: ['日', '時間', '分', '秒'], tight: true },
+  ko: { c: ['일', '시간', '분', '초'] },
+  ru: { c: ['д', 'ч', 'м', 'с'], ru: true, p: [['день', 'дня', 'дней'], ['час', 'часа', 'часов'], ['минута', 'минуты', 'минут'], ['секунда', 'секунды', 'секунд']] },
+  de: { c: [' T', ' Std.', ' Min.', ' Sek.'], p: [['Tag', 'Tage'], ['Stunde', 'Stunden'], ['Minute', 'Minuten'], ['Sekunde', 'Sekunden']] },
+  fr: { c: ['j', 'h', 'm', 's'], p: [['jour', 'jours'], ['heure', 'heures'], ['minute', 'minutes'], ['seconde', 'secondes']] },
+  es: { c: ['d', 'h', 'm', 's'], p: [['día', 'días'], ['hora', 'horas'], ['minuto', 'minutos'], ['segundo', 'segundos']] },
+  'pt-BR': { c: ['d', 'h', 'm', 's'], p: [['dia', 'dias'], ['hora', 'horas'], ['minuto', 'minutos'], ['segundo', 'segundos']] },
+  vi: { c: ['ng', 'g', 'p', 's'], f: [' ngày', ' giờ', ' phút', ' giây'] },
+  tr: { c: ['g', 'sa', 'dk', 'sn'], f: [' gün', ' saat', ' dakika', ' saniye'] },
+  th: { c: [' วัน', ' ชม.', ' น.', ' วิ'], f: [' วัน', ' ชั่วโมง', ' นาที', ' วินาที'] },
+};
+
 export function formatDuration(raw: string, locale: LocaleId, compact = false): string {
   let out = String(raw || '').trim();
-  if (!out) return '';
-
-  if (locale === 'zh-CN' || locale === 'zh-TW') {
-    const unitDay = '天';
-    const unitHour = locale === 'zh-TW' ? '小時' : '小时';
-    const unitMin = locale === 'zh-TW' ? '分鐘' : '分钟';
-    const unitSec = '秒';
-    out = out
-      .replace(/(\d+)\s*(?:days?|d\b)/gi, `$1 ${unitDay}`)
-      .replace(/(\d+)\s*(?:hours?|h\b)/gi, `$1 ${unitHour}`)
-      .replace(/(\d+)\s*(?:minutes?|m\b)/gi, `$1 ${unitMin}`)
-      .replace(/(\d+)\s*(?:seconds?|s\b)/gi, `$1 ${unitSec}`);
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, compact ? '' : ' ').trim();
+  const spec = out ? DUR_TABLE[locale] : undefined;
+  if (!spec) return out;
+  for (let i = 0; i < 4; i++) {
+    const re = DUR_UNITS[i]!;
+    if (compact || (!spec.f && !spec.p)) {
+      out = out.replace(re, `$1${spec.c[i]!}`);
+    } else if (spec.f) {
+      out = out.replace(re, `$1${spec.f[i]!}`);
+    } else {
+      const forms = spec.p![i]!;
+      out = out.replace(re, (_, n: string) => `${n} ${spec.ru ? ruPlural(n, forms[0]!, forms[1]!, forms[2]!) : (n === '1' ? forms[0]! : forms[1]!)}`);
+    }
   }
-  if (locale === 'ja') {
-    out = out
-      .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1日')
-      .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1時間')
-      .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1分')
-      .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1秒');
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, compact ? '' : ' ').trim();
-  }
-  if (locale === 'ko') {
-    out = out
-      .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1일')
-      .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1시간')
-      .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1분')
-      .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1초');
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'ru') {
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1д')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1ч')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1м')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1с')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, (_, n: string) => `${n} ${ruPlural(n, 'день', 'дня', 'дней')}`)
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, (_, n: string) => `${n} ${ruPlural(n, 'час', 'часа', 'часов')}`)
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, (_, n: string) => `${n} ${ruPlural(n, 'минута', 'минуты', 'минут')}`)
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, (_, n: string) => `${n} ${ruPlural(n, 'секунда', 'секунды', 'секунд')}`);
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'de') {
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1 T')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1 Std.')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1 Min.')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1 Sek.')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'Tag' : 'Tage'}`)
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'Stunde' : 'Stunden'}`)
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'Minute' : 'Minuten'}`)
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'Sekunde' : 'Sekunden'}`);
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'fr') {
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1j')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1h')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1m')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1s')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'jour' : 'jours'}`)
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'heure' : 'heures'}`)
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'minute' : 'minutes'}`)
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'seconde' : 'secondes'}`);
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'es' || locale === 'pt-BR') {
-    const daySing = locale === 'pt-BR' ? 'dia' : 'día';
-    const dayPlur = locale === 'pt-BR' ? 'dias' : 'días';
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1d')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1h')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1m')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1s')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, (_, n: string) => `${n} ${n === '1' ? daySing : dayPlur}`)
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'hora' : 'horas'}`)
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'minuto' : 'minutos'}`)
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, (_, n: string) => `${n} ${n === '1' ? 'segundo' : 'segundos'}`);
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'vi') {
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1ng')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1g')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1p')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1s')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1 ngày')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1 giờ')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1 phút')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1 giây');
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'tr') {
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1g')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1sa')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1dk')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1sn')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1 gün')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1 saat')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1 dakika')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1 saniye');
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  if (locale === 'th') {
-    out = compact
-      ? out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1 วัน')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1 ชม.')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1 น.')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1 วิ')
-      : out
-          .replace(/(\d+)\s*(?:days?|d\b)/gi, '$1 วัน')
-          .replace(/(\d+)\s*(?:hours?|h\b)/gi, '$1 ชั่วโมง')
-          .replace(/(\d+)\s*(?:minutes?|m\b)/gi, '$1 นาที')
-          .replace(/(\d+)\s*(?:seconds?|s\b)/gi, '$1 วินาที');
-    return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  }
-  return out;
+  return out.replace(/,\s*|\band\b/gi, ' ').replace(/\s+/g, compact && spec.tight ? '' : ' ').trim();
 }
 
 function evalPatternNode(template: PatternTemplate, match: RegExpMatchArray, locale: LocaleId): string | boolean {

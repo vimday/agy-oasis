@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.27.4 (2026-12-29)
+
+## English
+
+### Full-Stack 4-Way Engineering, Aesthetic, Native Companion & Cross-Platform Hardening Audit
+- **Native macOS Swift Companion & C Hook Probe (`OasisDesktopPet*.swift`, `agy-oasis-hook.c`):**
+  - Fixed a 120Hz ProMotion + `AVQueuePlayer` sleep spinlock when Hologram Joi transitioned from automatic portrait mode into sleep (and eliminated explicit-hologram sleep fade-to-zero pop-back), ensuring strict `0.0%` CPU/GPU on sleep and gating portrait playback on `isMetalHologramReady`.
+  - Fixed a `SIGTRAP` crash on out-of-range numeric fields in custom `oasis-pet.json` manifests (`Int(exactly: d.rounded())`), enforced mute/Zen/screen-mirror compliance on both Joi's local video window and Force Touch `PetHaptics`, preserved visual insets on `stroll`/`chase`/`fling` settle (eliminating ~40–58pt edge jumps), fixed Reduce Motion `burstMoodOverride` expiry wakeups, and refreshed `CVDisplayLink` display bindings on monitor reconfiguration.
+  - Hardened `agy-oasis-hook.c` against `int64_t` signed overflow UB in `parse_json_int64`, incomplete trailing multi-byte UTF-8 truncation in `decode_json_string`, and missing POSIX `EINTR` retry loops across `poll`/`connect`/`sendto`/`open`/`read`/`write`.
+- **Theme Engine, Composer Focus Ring, Typography & Studio Aesthetics (`presets.ts`, `css-compiler.ts`, `preset-syntax.ts`, `typography.ts`, `perimeter-ring.ts`, `shiki-harmonizer.ts`, `AtelierTab.tsx`, `ThemePreview.tsx`, `AtelierTypographyCard.tsx`, `styles-appearance.ts`):**
+  - Fixed Dark-mode dual-polarity flagship Lightness slider rebasing (no longer collapses Kanagawa/Flexoki/Ocean/Velvet Dark into light-seed mud) and wired `surfaceChroma` delta propagation in Dark mode.
+  - Preserved user Craft Drawer preferences (`composerFocusStyle`, `glassMaterial`, `ambientWash`, `syntaxStyle`, `radiusScale`) when clicking theme presets (moving full craft reset strictly to **Reset Preset**), synced the top **Flat Borderless** toggle with `surfaceStyle`, and wired `inkWarmth` across Command Palette, HTTP, CLI, and WebDAV theme switches.
+  - Extended `[data-oasis-ring="1"]` mutual exclusion to non-flat (`layered`/`hairline`/`framed`) composers so outer ring and CSS focus border never double-stack, preserved resting card shadows in `none`/`line` modes, added smooth `background-size` focus transition, kept active `PerimeterRing` typing pulses alive across telemetry ticks, and reconciled `composerFocused` on window blur/focus and composer unmount.
+  - Exempted `<dialog>`, Monaco floating widgets (`.monaco-hover`, `.suggest-widget`, `.find-widget`, `.quick-input-widget`), Radix form controls, and diff stripes from `THEME_FLAT_CSS` overrides; protected CJK synthetic italics when setting a custom UI Sans Font; fixed Shiki yellow function classification and streaming re-tagging; upgraded `ThemePreview` to mirror `surfaceStyle`, `composerFocusStyle`, `ambientWash`, `userBubbleTint`, and `italicComments`; fixed cross-polarity contrast in the typography specimen, narrow sidecar (320–420px) responsive grids, and wide desktop `.oasis-preview-rail` flex layout.
+- **Stage Runtime, Full Oasis `/oasis`, Daemon, CLI & Cross-Platform Installers:**
+  - Reclaimed ~10 KB from `stage-ui.js` (fixing `jsonCharBytes` `\x1f` over-accounting in `browser-catalogs.mjs`, deduplicating `SCENE_PICKER_STYLES`, and compacting `formatDuration` in `plurals.ts`), bringing `stage-ui.js` down to `~1274 / 1280 KB`.
+  - Wired missing `applyMonoToUi` and independent Desktop Pet `market` preservation in Full Oasis (`/oasis`), improved Vibe Band active-AI DOM/sidebar detection and clock wakeups, refreshed left sidebar highlight on `/oasis` open/close, serialized `footer-market` symbol writes, and cleared Command Palette live theme previews on query change or non-theme hover.
+  - Fixed standalone prebuilt release archive detection in `install.sh` / `install.ps1`, synchronized bundled `agy-node` paths & PowerShell 5.1 error guards in `uninstall.sh` / `uninstall.ps1`, auto-detected `cc`/`clang`/`gcc` in `native/hook-probe/build.sh`, added Windows `EPERM`/`EBUSY` rename retries and `.cmd` shim resolution for Codex/Claude workers, validated Codex `reasoningEffort` against TOML injection, auto-enabled `externalAgents.customApiEnabled` when saving a BYOK provider, and aligned `packs.importPrismpet`, `packs.create` (`overwrite: false`), `pet.importCustom`, `theme.saveCustomCss`, `agy-oasis theme`, and Windows system font discovery.
+
+## 简体中文
+
+### 全栈四路深度审查与工程、审美、桌面伴侣及跨平台全面加固
+- **原生 macOS Swift 桌面伴侣与 C Hook 探针（`OasisDesktopPet*.swift`、`agy-oasis-hook.c`）：**
+  - 修复全息 Joi 自动展示切入休眠时触发 120Hz `DisplayLink` 与 `AVQueuePlayer` 空转死循环（以及显式全息休眠淡隐后闪回静图）的缺陷，确保休眠期严格归零至 `0.0%` CPU/GPU。
+  - 修复自定义 `oasis-pet.json` 越界数值触发 `SIGTRAP` 崩溃；为 Joi 本地视频窗口与 Force Touch 触控板震动补齐静音 / Zen / 投屏静音合规守卫；修复散步/追逐/抛投结束时丢失视觉内边距导致跳位 40–58pt；修复减弱动态效果下临时情绪定时过期未刷新及外接屏热插拔 `CVDisplayLink` 同步。
+  - 加固 `agy-oasis-hook.c`：消除 `parse_json_int64` 有符号整数溢出 UB、修复长中文路径截断产生的残缺 UTF-8 字节，并补全 POSIX `poll`/`connect`/`sendto`/`open`/`read`/`write` 的 `EINTR` 重试。
+- **主题引擎、输入框光圈、排版与 Studio 审美精雕：**
+  - 修复暗色双极旗舰主题拖动亮度滑块时崩色与暗色下底色微染滑块无效问题；切换主题预设时保留用户在「材质与氛围精调」中的个性化偏好（重置按钮仍一键还原默认），同步顶部扁平开关与 `surfaceStyle`，并补齐命令面板 / HTTP / CLI / WebDAV 切主题时的 `inkWarmth` 同步。
+  - 将 `[data-oasis-ring="1"]` 焦点互斥扩展至层次/发丝线/精框模式（彻底告别非扁平下外圈与焦点边框双叠加），保留 `none`/`line` 模式静息投影并补齐底横杠过渡动画；修复打字脉冲被定时刷掉、窗口失焦/切换对话时焦点态卡死的问题。
+  - 在 `THEME_FLAT_CSS` 中放行 `<dialog>`、Monaco 悬浮提示/补全/查找窗、Radix 表单控件与代码 Diff 色轨；设置自定义界面字体时不再扼杀中文斜体；修复 Shiki 黄色函数名误标与流式复用错色；让主题预览卡实时呈现界面材质、输入框焦点、顶部微光、气泡微染与斜体注释，并修复跨明暗悬停字样对比度、320–420px 窄侧栏排版与宽屏预览侧栏布局。
+- **运行时、Full Oasis、Daemon、CLI 与跨平台安装包：**
+  - 回收 `stage-ui.js` 约 10 KB 体积（修复 `browser-catalogs.mjs` 中 `\x1f` 字节估重、`SCENE_PICKER_STYLES` 去重与 `plurals.ts` 查表重构），将包体降至 `~1274 / 1280 KB`。
+  - 补齐 Full Oasis（`/oasis`）丢失的 `applyMonoToUi` 与伴侣独立行情保留；增强 Vibe Band 运行态 DOM/侧栏识别与时钟唤醒；修复独立预构建发行包无 `node_modules` 安装失败、卸载脚本 `agy-node` 路径与 PowerShell 5.1 容错、Windows `.cmd` 代理拉起与热更新重命名重试、Codex `reasoningEffort` 注入防护及保存 BYOK 模型后自动启用外部自定义 API 代理。
+
 ## 2.27.3 (2026-12-29)
 
 ## English

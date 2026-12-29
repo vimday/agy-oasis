@@ -74,7 +74,7 @@
 #  endif
 #endif
 
-#define OASIS_HOOK_VERSION "2.27.3"
+#define OASIS_HOOK_VERSION "2.27.4"
 #define OASIS_ENVELOPE_VERSION 2
 
 /* 256 KiB static BSS buffer: zero binary bloat, demand-paged only for read bytes. */
@@ -147,12 +147,15 @@ static void set_fd_nonblock(int fd) {
 }
 
 static bool wait_pollout_ms(int fd, int64_t deadline_ms) {
-    int64_t rem = deadline_ms - now_monotonic_ms();
-    if (rem <= 0) return false;
-    struct pollfd pfd = {fd, POLLOUT, 0};
-    return poll(&pfd, 1, (int)(rem > 5 ? 5 : rem)) > 0
-        && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) == 0
-        && (pfd.revents & POLLOUT) != 0;
+    for (int r = 0; r < 8; r++) {
+        int64_t rem = deadline_ms - now_monotonic_ms();
+        if (rem <= 0) return false;
+        struct pollfd pfd = {fd, POLLOUT, 0};
+        int rc = poll(&pfd, 1, (int)(rem > 5 ? 5 : rem));
+        if (rc < 0 && errno == EINTR) continue;
+        return rc > 0 && !(pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) && (pfd.revents & POLLOUT);
+    }
+    return false;
 }
 #endif
 
@@ -319,7 +322,8 @@ static bool decode_json_string(const char *val, char *out, size_t out_sz) {
                             out[i++] = (char)cp;
                         } else if (cp == 0x09 || cp == 0x0A || cp == 0x0D) {
                             out[i++] = ' ';
-                        } else if (cp >= 0x80 && cp <= 0x7FF && i + 2 < out_sz) {
+                        } else if (cp >= 0x80 && cp <= 0x7FF) {
+                            if (i + 2 >= out_sz) goto done_decode;
                             out[i++] = (char)(0xC0 | (cp >> 6));
                             out[i++] = (char)(0x80 | (cp & 0x3F));
                         } else if (cp >= 0xD800 && cp <= 0xDBFF && p[0] == '\\' && p[1] == 'u') {
@@ -332,16 +336,16 @@ static bool decode_json_string(const char *val, char *out, size_t out_sz) {
                                 uint32_t lo = (uint32_t)((l0 << 12) | (l1 << 8) | (l2 << 4) | l3);
                                 if (lo >= 0xDC00 && lo <= 0xDFFF) {
                                     p += 6;
-                                    if (i + 4 < out_sz) {
-                                        uint32_t full = 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
-                                        out[i++] = (char)(0xF0 | (full >> 18));
-                                        out[i++] = (char)(0x80 | ((full >> 12) & 0x3F));
-                                        out[i++] = (char)(0x80 | ((full >> 6) & 0x3F));
-                                        out[i++] = (char)(0x80 | (full & 0x3F));
-                                    }
+                                    if (i + 4 >= out_sz) goto done_decode;
+                                    uint32_t full = 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
+                                    out[i++] = (char)(0xF0 | (full >> 18));
+                                    out[i++] = (char)(0x80 | ((full >> 12) & 0x3F));
+                                    out[i++] = (char)(0x80 | ((full >> 6) & 0x3F));
+                                    out[i++] = (char)(0x80 | (full & 0x3F));
                                 }
                             }
-                        } else if (cp >= 0x800 && !(cp >= 0xD800 && cp <= 0xDFFF) && i + 3 < out_sz) {
+                        } else if (cp >= 0x800 && !(cp >= 0xD800 && cp <= 0xDFFF)) {
+                            if (i + 3 >= out_sz) goto done_decode;
                             out[i++] = (char)(0xE0 | (cp >> 12));
                             out[i++] = (char)(0x80 | ((cp >> 6) & 0x3F));
                             out[i++] = (char)(0x80 | (cp & 0x3F));
@@ -364,6 +368,14 @@ static bool decode_json_string(const char *val, char *out, size_t out_sz) {
             out[i++] = ' ';
         }
     }
+done_decode:
+    if (i > 0 && ((unsigned char)out[i - 1] & 0x80u) != 0) {
+        size_t s = i - 1;
+        while (s > 0 && ((unsigned char)out[s] & 0xC0u) == 0x80u) s--;
+        unsigned char b = (unsigned char)out[s];
+        size_t need = (b & 0xE0u) == 0xC0u ? 2 : (b & 0xF0u) == 0xE0u ? 3 : (b & 0xF8u) == 0xF0u ? 4 : 0;
+        if (need == 0 || (i - s) < need) i = s;
+    }
     out[i] = '\0';
     return i > 0;
 }
@@ -371,26 +383,18 @@ static bool decode_json_string(const char *val, char *out, size_t out_sz) {
 static bool parse_json_int64(const char *val, int64_t *out) {
     if (!val || !out) return false;
     const char *p = val;
-    bool neg = false;
-    if (*p == '-') {
-        neg = true;
-        p++;
-    }
+    bool neg = (*p == '-');
+    if (neg) p++;
     if (*p < '0' || *p > '9') return false;
-    uint64_t acc = 0;
+    uint64_t limit = neg ? ((uint64_t)INT64_MAX + 1ULL) : (uint64_t)INT64_MAX, acc = 0;
     while (*p >= '0' && *p <= '9') {
-        uint64_t digit = (uint64_t)(*p - '0');
-        if (acc > (uint64_t)(INT64_MAX / 10)) return false;
-        acc = acc * 10 + digit;
-        p++;
+        uint64_t d = (uint64_t)(*p++ - '0');
+        if (acc > (limit - d) / 10ULL) return false;
+        acc = acc * 10ULL + d;
     }
-    /* Accept integer or integer-part of float (e.g. 3.0) if followed by valid delimiter. */
-    if (*p == '.') {
-        p++;
-        while (*p >= '0' && *p <= '9') p++;
-    }
+    if (*p == '.') { p++; while (*p >= '0' && *p <= '9') p++; }
     if (!is_json_delim(*p)) return false;
-    *out = neg ? -(int64_t)acc : (int64_t)acc;
+    *out = neg ? (acc == (uint64_t)INT64_MAX + 1ULL ? INT64_MIN : -(int64_t)acc) : (int64_t)acc;
     return true;
 }
 
@@ -965,7 +969,7 @@ static bool send_unix_stream(
     if (connect(fd, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr)) < 0) {
         int err = errno;
         if (err == EPROTOTYPE) { *out_was_eprototype = true; close(fd); return false; }
-        if ((err != EINPROGRESS && err != EAGAIN) || !wait_pollout_ms(fd, deadline_ms)) {
+        if ((err != EINPROGRESS && err != EAGAIN && err != EINTR) || !wait_pollout_ms(fd, deadline_ms)) {
             close(fd);
             return false;
         }
@@ -1009,7 +1013,8 @@ static bool send_unix_dgram(const char *oasis_home, const char *json, size_t jso
     int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (fd < 0) return false;
     set_fd_nonblock(fd);
-    ssize_t sent = sendto(fd, json, json_len, MSG_DONTWAIT, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr));
+    ssize_t sent = -1;
+    for (int r = 0; r < 4 && (sent = sendto(fd, json, json_len, MSG_DONTWAIT, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr))) < 0 && errno == EINTR; r++) {}
     close(fd);
     return sent == (ssize_t)json_len;
 }
@@ -1051,11 +1056,13 @@ static bool resolve_udp_port(const char *oasis_home, bool has_home, uint16_t *ou
 #ifdef O_CLOEXEC
     flags |= O_CLOEXEC;
 #endif
-    int fd = open(port_path, flags);
+    int fd = -1;
+    for (int r = 0; r < 4 && (fd = open(port_path, flags)) < 0 && errno == EINTR; r++) {}
     if (fd < 0) return false;
 
     char buf[64];
-    ssize_t rd = read(fd, buf, sizeof(buf) - 1);
+    ssize_t rd = -1;
+    for (int r = 0; r < 4 && (rd = read(fd, buf, sizeof(buf) - 1)) < 0 && errno == EINTR; r++) {}
     close(fd);
     if (rd <= 0) return false;
     buf[rd] = '\0';
@@ -1098,7 +1105,8 @@ static bool send_loopback_udp(const char *oasis_home, bool has_home, const char 
     addr.sin_port = htons(port);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    ssize_t sent = sendto(fd, json, json_len, MSG_DONTWAIT, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr));
+    ssize_t sent = -1;
+    for (int r = 0; r < 4 && (sent = sendto(fd, json, json_len, MSG_DONTWAIT, (const struct sockaddr *)&addr, (socklen_t)sizeof(addr))) < 0 && errno == EINTR; r++) {}
     close(fd);
     return sent == (ssize_t)json_len;
 }
@@ -1116,18 +1124,18 @@ static void append_spool_posix(const char *oasis_home, char *payload, size_t jso
     flags |= O_CLOEXEC;
 #endif
 
-    int fd = open(spool_path, flags, 0600);
-    if (fd < 0 && errno == ENOENT) {
-        mkdir_p_posix(oasis_home);
-        fd = open(spool_path, flags, 0600);
-    }
+    int fd = -1;
+    for (int r = 0; r < 4 && (fd = open(spool_path, flags, 0600)) < 0 && errno == EINTR; r++) {}
+    if (fd < 0 && errno == ENOENT) { mkdir_p_posix(oasis_home); for (int r = 0; r < 4 && (fd = open(spool_path, flags, 0600)) < 0 && errno == EINTR; r++) {} }
     if (fd < 0) return;
-
     (void)fchmod(fd, 0600);
     payload[json_len] = '\n';
-    size_t line_len = json_len + 1;
-    ssize_t wr = write(fd, payload, line_len);
-    (void)wr;
+    for (size_t line_len = json_len + 1, off = 0, r = 0; off < line_len && r < 8; r++) {
+        ssize_t wr = write(fd, payload + off, line_len - off);
+        if (wr < 0) { if (errno == EINTR) continue; break; }
+        if (wr == 0) break;
+        off += (size_t)wr;
+    }
     close(fd);
 }
 

@@ -186,7 +186,7 @@ export const PERIMETER_RING_CSS = `
 .oasis-pr-spotbadge{position:absolute;right:14px;bottom:40px;padding:3px 9.5px;border-radius:999px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--oasis-glass-surface,var(--oasis-glass-bg,var(--popover,#222)));backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);color:var(--oasis-fg,var(--foreground,#fff));border:1px solid var(--oasis-border,rgba(128,128,128,.24));box-shadow:var(--oasis-hi-edge,none),var(--oasis-shadow,0 4px 14px -3px rgba(0,0,0,.24));opacity:0;transform:translateY(3px);transition:opacity .18s ease,transform .18s ease}
 .oasis-pr-wrap[data-spotlight="1"] .oasis-pr-spotbadge{opacity:1;transform:translateY(0)}
 .oasis-pr-wrap[data-flat="1"] .oasis-pr-track{stroke:transparent}
-.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"]) :is(.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-comet,.oasis-pr-comet-core){opacity:0}
+.oasis-pr-wrap[data-flat="1"][data-mood="idle"]:not([data-focused="1"]):not([data-spotlight="1"]):not([data-speed-tier="2"]):not([data-speed-tier="3"]) :is(.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-comet,.oasis-pr-comet-core){opacity:0}
 .oasis-pr-wrap[data-resizing="1"] .oasis-pr-prog,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-halo,.oasis-pr-wrap[data-resizing="1"] .oasis-pr-comet-core{transition:none!important}
 @media (prefers-reduced-motion:reduce){.oasis-pr-track,.oasis-pr-prog,.oasis-pr-sheen,.oasis-pr-comet,.oasis-pr-comet-halo,.oasis-pr-comet-core,.oasis-pr-spotbadge{transition:none!important}}
 `;
@@ -318,7 +318,7 @@ export class PerimeterRingController {
     this.element.style.setProperty('--oasis-comet-core', stops.cometCore);
     this.element.style.setProperty('--oasis-ring-track', stops.track);
     this.element.setAttribute('data-warn', '0');
-    this.element.setAttribute('data-mood', mood);
+    this.element.setAttribute('data-mood', mood === 'idle' && this.typingResetTimer !== null ? 'typing' : mood);
     this.element.setAttribute('data-speed-tier', String(speedTier));
     this.element.setAttribute('data-piano', state.pianoActive ? '1' : '0'); this.element.setAttribute('data-flat', state.flat ? '1' : '0');
     if (state.focused !== undefined) this.setFocused(state.focused);

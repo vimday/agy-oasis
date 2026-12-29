@@ -192,7 +192,7 @@ describe('v2.24.0 Flat Borderless Material-inspired Theme Suite', () => {
     // Toggling off Flat Borderless switches to bordered High-Contrast and enables Reset
     flatSwitch.checked = false;
     await flatSwitch.fire('change');
-    assert.deepEqual(writes.at(-1), { flatBorderless: false });
+    assert.deepEqual(writes.at(-1), { flatBorderless: false, surfaceStyle: 'layered' });
 
     const resetBtn = root.all((n) => n.tagName === 'button' && n.textContent.trim() === en.tOasis('oasis.theme.resetPreset'))[0];
     assert.equal(resetBtn.getAttribute('disabled'), null, 'Reset enabled after toggling flatBorderless');

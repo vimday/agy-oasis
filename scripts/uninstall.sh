@@ -10,6 +10,10 @@ find_node() {
   candidates+=(
     "/Applications/Antigravity.app/Contents/Resources/bin/agy-node"
     "/Applications/Antigravity.app/Contents/Resources/app/bin/agy-node"
+    "/usr/share/antigravity/resources/bin/agy-node"
+    "/usr/share/antigravity/resources/app/bin/agy-node"
+    "/opt/Antigravity/resources/bin/agy-node"
+    "/opt/Antigravity/resources/app/bin/agy-node"
     "${HOME}/.gemini/antigravity/bin/agy-node"
     "/usr/local/bin/agy-node"
   )

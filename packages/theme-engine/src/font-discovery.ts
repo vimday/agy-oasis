@@ -213,7 +213,7 @@ function discoverLocalTypographyImpl(opts: {
     : platform === 'darwin'
       ? [path.join(home, 'Library', 'Fonts'), '/Library/Fonts']
       : platform === 'win32'
-        ? [path.join(home, 'AppData', 'Local', 'Microsoft', 'Windows', 'Fonts')]
+        ? [path.join(home, 'AppData', 'Local', 'Microsoft', 'Windows', 'Fonts'), path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts')]
         : [path.join(home, '.local', 'share', 'fonts'), '/usr/local/share/fonts', '/usr/share/fonts'];
 
   const stamp = [...ghosttyCandidates, ...nvimCandidates, ...fontDirs].map(statStamp).join('|');

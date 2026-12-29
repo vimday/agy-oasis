@@ -289,7 +289,7 @@ export interface StudioSnapshot {
   sync: SyncConfigState;
   ai?: {
     defaultProviderId: string | null;
-    thinkingTranslatorMode: 'free' | 'llm';
+    thinkingTranslatorMode: 'free' | 'free-edge' | 'llm';
   };
   aiProviders: AiProviderState[];
   externalWorkers: ExternalWorkerState[];

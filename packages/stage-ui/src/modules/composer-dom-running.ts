@@ -168,14 +168,15 @@ export function detectComposerDomRunning(
     }
   }
   if (sidebar && typeof sidebar.querySelectorAll === 'function') {
-    const rows = sidebar.querySelectorAll('[data-cascade-id], [data-conversation-id], a[href^="/c/"], [aria-current="page"], [aria-selected="true"], [data-active="true"]');
+    const rows = sidebar.querySelectorAll('[data-testid="conversation-row-sidebar"], .agy-sidebar-row, [data-cascade-id], [data-conversation-id], a[href^="/c/"], [aria-current="page"], [aria-selected="true"], [data-selected="true"], [data-active="true"]');
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]!;
       if (isOasisInternalNode(row)) continue;
       const isMatch = activeCid
         ? extractSidebarConversationId(row) === activeCid
-        : row.getAttribute('aria-current') === 'page' || row.getAttribute('aria-selected') === 'true' || row.getAttribute('data-active') === 'true';
-      if (isMatch && detectSidebarRowDomState(row) === 'running') return true;
+        : row.getAttribute('aria-current') === 'page' || row.getAttribute('aria-selected') === 'true' || row.getAttribute('data-selected') === 'true' || row.getAttribute('data-active') === 'true';
+      const scopeRow = row.closest?.('[data-testid="conversation-row-sidebar"], .agy-sidebar-row') ?? row;
+      if (isMatch && detectSidebarRowDomState(scopeRow) === 'running') return true;
     }
   }
   if (!skipTaskStrip && detectComposerRunningTaskCount(doc, card, win) > 0) return true;

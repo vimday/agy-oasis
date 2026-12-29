@@ -190,8 +190,9 @@ __R__ :is([role="menuitem"],[role="option"],.agy-overlay-item,[data-testid="ask-
 __R__ [data-testid="user-input-step"]{--card:var(--oasis-bubble-bg)!important;--color-card:var(--oasis-bubble-bg)!important;--card-border:transparent!important;--color-card-border:transparent!important}
 __R__ .agy-user-bubble-frame{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:var(--oasis-r-lg)!important}
 __R__ :is([data-testid="user-message-bubble"],.agy-user-bubble){border-radius:var(--oasis-r-lg)!important;padding:10px 15px!important;background-color:var(--oasis-bubble-bg)!important;color:var(--foreground)!important;border:1px solid var(--oasis-bubble-border)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
-__R__ .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease}
+__R__ .surface-composer-card{border-radius:var(--oasis-r-xl)!important;border:1px solid var(--oasis-b2)!important;background-color:var(--oasis-s3)!important;color:var(--foreground)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important;transition:border-color 160ms ease,box-shadow 160ms ease,background-size 160ms ease}
 __R__ .surface-composer-card:focus-within{border-color:color-mix(in srgb,var(--primary) 36%,var(--oasis-b2))!important;box-shadow:var(--oasis-hi),0 0 0 1.5px color-mix(in srgb,var(--primary) 11%,transparent),var(--oasis-card-shadow)!important}
+__R__[data-oasis-theme][data-oasis-ring="1"] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:var(--oasis-hi),var(--oasis-card-shadow)!important}
 __R__ pre{border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-code-bg,var(--oasis-s2))!important;box-shadow:var(--oasis-hi)!important}
 __R__ pre>div:is(.border,.bg-muted){background-color:transparent!important;border:0!important;box-shadow:none!important}
 __R__ :is(.agy-md-table.md-table-frame,.md-table-host>.md-table-scroll){border-radius:var(--oasis-r-md)!important;border:1px solid var(--oasis-b1)!important;background-color:var(--oasis-s2)!important;box-shadow:var(--oasis-hi)!important}
@@ -246,12 +247,15 @@ export function compileThemeCss(tokens: GeneratedThemeTokens, options: CompileTh
     : surfaceStyle === 'hairline' ? THEME_HAIRLINE_CSS
       : surfaceStyle === 'framed' ? THEME_FRAMED_CSS : '';
   const focusStyle = options.composerFocusStyle ?? 'auto';
+  const restShadow = surfaceStyle === 'flat' || surfaceStyle === 'hairline' ? 'none' : 'var(--oasis-hi),var(--oasis-card-shadow)';
   const focusCss = focusStyle === 'none'
-    ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important${surfaceStyle === 'flat' ? '' : ';border-color:var(--oasis-b2)!important'}}`
+    ? surfaceStyle === 'flat'
+      ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;box-shadow:none!important}`
+      : `${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important;border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important}`
     : focusStyle === 'ring' && surfaceStyle === 'flat'
       ? `${R}[data-oasis-theme] .surface-composer-card,${R}[data-oasis-theme] .surface-composer-card:focus-within{background-image:none!important}`
       : focusStyle === 'line' && surfaceStyle !== 'flat'
-        ? `${R}[data-oasis-theme] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:inset 0 -2px 0 var(--primary)!important}`
+        ? `${R}[data-oasis-theme] .surface-composer-card:focus-within{border-color:var(--oasis-b2)!important;box-shadow:${restShadow}!important;background-image:linear-gradient(90deg,transparent 8px,var(--primary) 8px,var(--primary) calc(100% - 8px),transparent calc(100% - 8px))!important;background-size:100% 2px!important;background-position:bottom center!important;background-repeat:no-repeat!important}`
         : '';
   const sections: string[] = [
     `${R},${R}>body,${R} .monaco-workbench{\n${tokenLines}\n}`,

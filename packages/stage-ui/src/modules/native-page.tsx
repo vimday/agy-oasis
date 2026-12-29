@@ -258,6 +258,7 @@ export function createNativePageModule(
     mountHandle.container.tabIndex = -1;
     mountHandle.container.focus?.({ preventScroll: true });
     if (refreshTimer !== null) { clearTimeout(refreshTimer); refreshTimer = null; }
+    lastCtx.refreshModule?.('sidebarNav');
     void refreshSnapshot();
   };
 
@@ -289,6 +290,7 @@ export function createNativePageModule(
         else void findHostRouter(lastCtx.doc)?.navigate({ to: '/' });
       } catch {}
     }
+    lastCtx?.refreshModule?.('sidebarNav');
   };
 
   return {

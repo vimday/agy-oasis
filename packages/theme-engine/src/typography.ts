@@ -305,12 +305,18 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
   const thickenDecl = opts.fontThicken ? '-webkit-font-smoothing:subpixel-antialiased;' : '';
+  const italicSynthDecl = opts.italicFontFamily?.trim() ? ';font-synthesis-style:none' : '';
   const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${thickenDecl}`;
-  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-style:none`;
+  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important${italicSynthDecl}`;
+  const uiFontRule = effectiveUiFont
+    ? (opts.applyMonoToUi
+      ? `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featDecl}}`
+      : `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important}`)
+    : '';
   const rules: string[] = [
     ...(fontFaceCss ? [fontFaceCss] : []),
     `${rootSel},${rootSel}>body,${rootSel} .monaco-workbench{${varDecls}}`,
-    ...(effectiveUiFont ? [`${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featDecl}}`] : []),
+    ...(uiFontRule ? [uiFontRule] : []),
     // Low-specificity :where() lets italic comment/keyword rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;${featDecl}}`,
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),

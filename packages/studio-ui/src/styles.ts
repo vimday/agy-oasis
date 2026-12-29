@@ -243,6 +243,11 @@ const STUDIO_FLAT_STYLES = `
 .oasis-shell[data-flat="1"] .oasis-color-choices .oasis-palette-chip { border-color: transparent; }
 .oasis-shell[data-flat="1"] .oasis-preset-group-label::after { opacity: 0; }
 .oasis-shell[data-flat="1"] .oasis-workbench { border-color: transparent; box-shadow: none; }
+@media (min-height: 640px) {
+  @container content (max-width: 620px) {
+    .oasis-shell[data-flat="1"] .oasis-workbench { box-shadow: 0 -18px 0 0 var(--oasis-s1); }
+  }
+}
 .oasis-shell[data-flat="1"] .oasis-card { border-radius: var(--oasis-r-md); }
 .oasis-shell[data-flat="1"] .oasis-rail-item[aria-current] { background: color-mix(in srgb, var(--oasis-accent) 10%, var(--oasis-s0)); border-radius: 0 6px 6px 0; box-shadow: inset 2px 0 0 var(--oasis-accent); }
 .oasis-shell[data-flat="1"][data-layout="sidecar"] .oasis-rail-item[aria-current] { background: transparent; border-radius: 0; box-shadow: inset 0 -2px 0 var(--oasis-accent); }
@@ -256,6 +261,7 @@ const STUDIO_FLAT_STYLES = `
 }
 `;
 
-export const STUDIO_STYLES = STUDIO_BASE_STYLES + STUDIO_CONTROL_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + QUOTA_STYLES + STAGE_STYLES
-  + PET_STAGE_STYLES + PET_DYNAMIC_STYLES + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES + SCENE_PICKER_STYLES + STUDIO_FLAT_STYLES + STUDIO_FOCUS_STYLES + V24_STYLES;
+export const STUDIO_CORE_STYLES = STUDIO_BASE_STYLES + STUDIO_CONTROL_STYLES + STUDIO_FULL_LAYOUT_STYLES + STUDIO_PAGE_STYLES + QUOTA_STYLES + STAGE_STYLES
+  + PET_STAGE_STYLES + PET_DYNAMIC_STYLES + APPEARANCE_STYLES + SETTINGS_STYLES + USAGE_STYLES + STUDIO_FLAT_STYLES + STUDIO_FOCUS_STYLES + V24_STYLES;
+export const STUDIO_STYLES = STUDIO_CORE_STYLES + SCENE_PICKER_STYLES;
 export const STUDIO_CSS = STUDIO_STYLES;

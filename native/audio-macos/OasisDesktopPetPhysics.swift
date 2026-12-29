@@ -416,7 +416,7 @@ struct PetPhysicsState {
         isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
     }
 
-    mutating func tick(dt: Double, now: CFAbsoluteTime, character: String, charSize: CGFloat, pose: String = "idle") -> PetPhysicsStepResult {
+    mutating func tick(dt: Double, now: CFAbsoluteTime, character: String, charSize: CGFloat, pose: String = "idle", metrics: PetLayoutMetrics? = nil) -> PetPhysicsStepResult {
         var result = PetPhysicsStepResult()
         let stepDt = min(0.05, max(0.002, dt))
         let fdt = Float(stepDt)
@@ -463,8 +463,9 @@ struct PetPhysicsState {
 
             let center = CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5)
             let vf = Self.visibleFrameContaining(center)
-            let minX = Double(vf.minX), maxX = max(Double(vf.minX), Double(vf.maxX - panelSize.width))
-            let minY = Double(vf.minY), maxY = max(Double(vf.minY), Double(vf.maxY - panelSize.height))
+            let ix = Double(metrics?.visualInsetX ?? 0), ib = Double(metrics?.visualInsetBottom ?? 0)
+            let minX = Double(vf.minX) - ix, maxX = max(minX, Double(vf.maxX - panelSize.width) + ix)
+            let minY = Double(vf.minY) - ib, maxY = max(minY, Double(vf.maxY - panelSize.height))
 
             if panelX < minX { panelX = minX; flingVx = abs(flingVx) * 0.18; squashSpring.impulse(-2.2); result.impactSide = -1 }
             else if panelX > maxX { panelX = maxX; flingVx = -abs(flingVx) * 0.18; squashSpring.impulse(-2.2); result.impactSide = 1 }
@@ -478,7 +479,7 @@ struct PetPhysicsState {
                 squashSpring.impulse(-2.2 * massMul)
                 result.landingImpact = 0.72
                 result.landingDirX = lastDirX
-                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: true)
+                let snapped = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, metrics: metrics, pointer: nil, snapEdges: true)
                 result.settledOrigin = snapped
             } else {
                 result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
@@ -517,7 +518,7 @@ struct PetPhysicsState {
             lastMoveDeltaX = panelX - prevX
             if !continuousWalk && now >= strollUntil {
                 isStrolling = false; continuousWalk = false; strollUntil = 0
-                let settled = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
+                let settled = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, metrics: metrics, pointer: nil, snapEdges: false)
                 result.settledOrigin = settled
             } else {
                 result.movedOrigin = CGPoint(x: round(panelX * 2.0) * 0.5, y: round(panelY * 2.0) * 0.5)
@@ -558,8 +559,9 @@ struct PetPhysicsState {
             let vf = chaseScreenFrame.width > 0
                 ? chaseScreenFrame
                 : Self.visibleFrameContaining(CGPoint(x: panelX + Double(panelSize.width) * 0.5, y: panelY + Double(panelSize.height) * 0.5))
-            let minX = Double(vf.minX), maxX = max(minX, Double(vf.maxX - panelSize.width))
-            let minY = Double(vf.minY), maxY = max(minY, Double(vf.maxY - panelSize.height))
+            let ix = Double(metrics?.visualInsetX ?? 0), ib = Double(metrics?.visualInsetBottom ?? 0)
+            let minX = Double(vf.minX) - ix, maxX = max(minX, Double(vf.maxX - panelSize.width) + ix)
+            let minY = Double(vf.minY) - ib, maxY = max(minY, Double(vf.maxY - panelSize.height))
             let targetX = max(minX, min(maxX, Double(mouse.x) - Double(panelSize.width) * 0.5))
             let targetY = max(minY, min(maxY, Double(mouse.y) - Double(panelSize.height) * 0.35))
             let dxM = targetX - panelX
@@ -570,11 +572,11 @@ struct PetPhysicsState {
                 squashSpring.impulse(-3.2)
                 result.caughtCursor = true
                 result.chaseEnded = true
-                result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
+                result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, metrics: metrics, pointer: nil, snapEdges: false)
             } else if now >= chaseUntil {
                 isChasing = false; chaseUntil = 0; chaseVx = 0; chaseVy = 0; chaseScreenFrame = .zero
                 result.chaseEnded = true
-                result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, pointer: nil, snapEdges: false)
+                result.settledOrigin = OasisDesktopPetPanel.clampAndSnap(origin: CGPoint(x: panelX, y: panelY), size: panelSize, metrics: metrics, pointer: nil, snapEdges: false)
             } else {
                 let desiredSpeed = min(gait.speedLimit(stride, fallback: 340), max(70.0, dist * 1.45))
                 let tx = (dxM / dist) * desiredSpeed

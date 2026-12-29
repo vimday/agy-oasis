@@ -83,13 +83,18 @@ if (-not $SkipBuild) {
   $esbuildDir = Join-Path $RepoRoot 'node_modules\esbuild'
   $tscBin = Join-Path $RepoRoot 'node_modules\typescript\bin\tsc'
   if (-not (Test-Path $esbuildDir) -or -not (Test-Path $tscBin)) {
+    $standaloneOk = (Test-Path (Join-Path $RepoRoot 'plugin.json')) -and
+      (Test-Path (Join-Path $RepoRoot 'dist\stage-ui.js')) -and
+      (Test-Path (Join-Path $RepoRoot 'dist\studio-ui.js')) -and
+      (Test-Path (Join-Path $RepoRoot 'dist\agy-oasis.mjs')) -and
+      (Test-Path (Join-Path $RepoRoot 'sidecars\oasis\main.mjs'))
     $prebuiltOk = (Test-Path (Join-Path $RepoRoot 'dist\plugin\plugin.json')) -and
       (Test-Path (Join-Path $RepoRoot 'dist\plugin\dist\stage-ui.js')) -and
       (Test-Path (Join-Path $RepoRoot 'dist\plugin\dist\studio-ui.js')) -and
       (Test-Path (Join-Path $RepoRoot 'dist\plugin\dist\agy-oasis.mjs')) -and
       (Test-Path (Join-Path $RepoRoot 'dist\plugin\sidecars\oasis\main.mjs'))
-    if ($prebuiltOk) {
-      Write-Host '[agy-oasis] Using prebuilt dist\plugin bundle (no node_modules required).'
+    if ($standaloneOk -or $prebuiltOk) {
+      Write-Host '[agy-oasis] Using prebuilt plugin bundle (no node_modules required).'
       $SkipBuild = $true
     } else {
       throw "[agy-oasis] Workspace dependencies missing in $RepoRoot\node_modules. Run 'npm install' first (or use a prebuilt release bundle)."

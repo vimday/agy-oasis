@@ -57,7 +57,7 @@ function jsonCharBytes(str, idx) {
   const c = str.charCodeAt(idx);
   if (c === 0x60) return 2; // escaped ``
   if (c === 0x22 || c === 0x5c || c === 0x0a || c === 0x0d || c === 0x09 || c === 0x08 || c === 0x0c) return 2;
-  if (c < 0x20) return 6; // \u00xx
+  if (c < 0x20) return 1; // raw 1-byte control char under esbuild charset:'utf8' (e.g. \x1f SEP)
   if (c < 0x80) return 1;
   if (c < 0x800) return 2;
   if (c >= 0xd800 && c <= 0xdbff) return 2; // half of 4-byte surrogate pair
@@ -170,7 +170,7 @@ export function packLosslessString(raw, opts = {}) {
 
   const cache = loadPackCache();
   const hashKey = createHash('sha256')
-    .update(`lz90v2:${minGain}\0${raw}`)
+    .update(`lz90v3:${minGain}\0${raw}`)
     .digest('hex')
     .slice(0, 24);
   const cached = cache[hashKey];
@@ -465,16 +465,19 @@ async function buildPackedLabelModules(locales) {
       format: 'esm', platform: 'node', target: 'node22', charset: 'utf8',
     });
     const mod = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
-    if (typeof mod.STUDIO_STYLES === 'string' && mod.STUDIO_STYLES.length > 0) {
-      const { code } = await transform(mod.STUDIO_STYLES, { loader: 'css', minify: true, target: ['chrome126'] });
+    const coreCss = typeof mod.STUDIO_CORE_STYLES === 'string' ? mod.STUDIO_CORE_STYLES : mod.STUDIO_STYLES;
+    if (typeof coreCss === 'string' && coreCss.length > 0) {
+      const { code } = await transform(coreCss, { loader: 'css', minify: true, target: ['chrome126'] });
       const minCss = code.trim();
       const packed = packLosslessString(minCss, { maxEntries: 620, maxLen: 30, minCount: 2, minGain: 6, splitSep: '' });
       const expr = packed.dict
         ? `__u(${JSON.stringify(packed.data)},${JSON.stringify(packed.dict)})`
         : JSON.stringify(minCss);
+      const hasSplit = typeof mod.STUDIO_CORE_STYLES === 'string';
       out.set(studioStylesPath, [
         "import { __u } from 'oasis:unpack';",
-        `export const STUDIO_STYLES = /* @__PURE__ */ ${expr};`,
+        ...(hasSplit ? ["import { SCENE_PICKER_STYLES } from './styles-scenes.js';"] : []),
+        `export const STUDIO_STYLES = /* @__PURE__ */ (${expr}${hasSplit ? ' + SCENE_PICKER_STYLES' : ''});`,
         'export const STUDIO_CSS = STUDIO_STYLES;',
       ].join('\n'));
     }

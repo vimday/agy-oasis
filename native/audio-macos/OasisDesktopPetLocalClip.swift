@@ -371,7 +371,8 @@ final class PetLocalClip {
         panel.setFrameOrigin(CGPoint(x: min(space.maxX - panel.frame.width, max(space.minX, x)),
                                      y: min(space.maxY - panel.frame.height, max(space.minY, pet.frame.minY))))
         let player = makePlayer(asset, owner: owner)
-        player.isMuted = muted
+        updateVolume(owner.state)
+        if muted { player.isMuted = true }
         let view = AVPlayerView(frame: frame)
         view.controlsStyle = .inline
         view.showsSharingServiceButton = false
@@ -438,13 +439,21 @@ final class PetLocalClip {
     }
 
     func sync(_ snap: PetRenderSnapshot, on canvas: PetCanvasView, rect: CGRect) {
+        if case .window(let explicitMuted) = request {
+            updateVolume(snap.state)
+            if explicitMuted { player?.isMuted = true }
+        }
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard snap.effectiveMood != "sleep" else {
-            if let portrait, portrait.isDisplayed && !reduce && !occluded {
-                if !portrait.isSleepFading { portrait.beginSleepFade() }
-                if portrait.isSleepFadeDone { shutdown() }
-            } else if checkedPortrait || playing {
-                shutdown()
+            if checkedPortrait || portrait != nil || request == .project {
+                if checkedPortrait || portrait != nil {
+                    portrait?.close(animated: false)
+                    portrait = nil
+                    checkedPortrait = false
+                    pendingPortraitSig = nil
+                    pendingPortraitSince = 0
+                }
+                if request == .project { stop() }
             }
             return
         }

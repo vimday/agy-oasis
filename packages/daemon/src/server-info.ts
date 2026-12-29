@@ -21,11 +21,29 @@ export function isPidAlive(pid: number): boolean {
   }
 }
 
+const WIN_RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
+function renameSyncRetry(src: string, dst: string): void {
+  for (let i = 0; ; i++) {
+    try { renameSync(src, dst); return; }
+    catch (err) {
+      const code = (err as NodeJS.ErrnoException | null)?.code ?? '';
+      if (process.platform !== 'win32' || !WIN_RETRY_CODES.has(code) || i >= 8) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(200, 20 * (i + 1)));
+    }
+  }
+}
+
 function writeAtomicMode600(filePath: string, payload: string): void {
   mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 });
   const tmp = `${filePath}.${randomUUID()}.tmp`;
-  writeFileSync(tmp, payload, { mode: 0o600, encoding: 'utf8' });
-  renameSync(tmp, filePath);
+  let renamed = false;
+  try {
+    writeFileSync(tmp, payload, { mode: 0o600, encoding: 'utf8' });
+    renameSyncRetry(tmp, filePath);
+    renamed = true;
+  } finally {
+    if (!renamed) { try { unlinkSync(tmp); } catch {} }
+  }
   if (process.platform !== 'win32') {
     try {
       chmodSync(filePath, 0o600);

@@ -32,7 +32,8 @@ const OASIS_STYLE_SELECTOR = `style[${OASIS_STYLE_ATTR}="1"]`;
 const OASIS_ALWAYS_CLEAR_ATTRS = [
   'data-oasis-theme',
   'data-oasis-cards',
-  'data-oasis-compact'
+  'data-oasis-compact',
+  'data-oasis-ring',
 ] as const;
 
 /**

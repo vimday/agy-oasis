@@ -400,7 +400,7 @@ extension OasisDesktopPetPanel {
         // Zero-copy Metal Hologram Joi: Nyquist 60-120Hz DisplayLink polling eliminates 30Hz/24fps beat-judder
         // so both idle motion and lip-sync track every decoded HEVC frame smoothly; drops to strict 0.0% CPU/GPU
         // whenever `localClip.occluded`, screen-asleep, or finished sleeping!
-        if localClip.isPortraitLoadingOrActive && !reduceMotion {
+        if localClip.isPortraitLoadingOrActive && canvas?.isMetalHologramReady == true && !reduceMotion {
             return (true, true)
         }
         let occluded = !panel.occlusionState.contains(.visible)

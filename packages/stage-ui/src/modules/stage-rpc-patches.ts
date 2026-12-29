@@ -109,7 +109,9 @@ export function buildSettingsConfigPatch(body: Record<string, unknown>): Record<
   }
   if (body.sync && typeof body.sync === 'object') out.sync = body.sync;
   if (body.desktopPet && typeof body.desktopPet === 'object' && !Array.isArray(body.desktopPet)) {
-    out.desktopPet = body.desktopPet;
+    const dp = { ...(body.desktopPet as Record<string, unknown>) };
+    if (typeof dp.anchor === 'string' && dp.anchor !== 'custom') { dp.x = null; dp.y = null; }
+    out.desktopPet = dp;
   }
   if (
     body.updateChannel === 'stable' ||
@@ -174,7 +176,7 @@ export function buildThemeConfigPatch(
   if (typeof patch.italicKeywords === 'boolean') params.italicKeywords = patch.italicKeywords;
   if (typeof patch.fontThicken === 'boolean') params.fontThicken = patch.fontThicken;
   if (typeof patch.applyMonoToUi === 'boolean') params.applyMonoToUi = patch.applyMonoToUi;
-  if (typeof patch.flatBorderless === 'boolean') { params.flatBorderless = patch.flatBorderless; if (typeof patch.surfaceStyle !== 'string') params.surfaceStyle = patch.flatBorderless ? 'flat' : 'layered'; }
+  if (typeof patch.flatBorderless === 'boolean' && typeof patch.surfaceStyle !== 'string') { params.flatBorderless = patch.flatBorderless; params.surfaceStyle = patch.flatBorderless ? 'flat' : 'layered'; }
   return {
     theme: {
       ...(typeof patch.applyToHost === 'boolean' ? { applyToHost: patch.applyToHost } : {}),
@@ -182,7 +184,6 @@ export function buildThemeConfigPatch(
       ...(typeof patch.enabled === 'boolean' ? { enabled: patch.enabled } : {}),
       ...(typeof patch.borderBeamEnabled === 'boolean' ? { borderBeamEnabled: patch.borderBeamEnabled } : {}),
       ...(typeof patch.perimeterRingEnabled === 'boolean' ? { perimeterRingEnabled: patch.perimeterRingEnabled } : {}),
-      ...(typeof patch.circadianWarmth === 'boolean' ? { circadianWarmth: patch.circadianWarmth } : {}),
       ...(typeof patch.preset === 'string' ? { preset: patch.preset } : {}),
       ...(typeof patch.customCssTheme === 'string' ? { customCssThemeId: patch.customCssTheme } : {}),
       ...(Object.keys(params).length ? { params } : {}),

@@ -1,7 +1,9 @@
 import { estimateCost } from '@agy-oasis/telemetry';
 import { CurrencyCodeSchema, LocalePreferenceSchema, ThemePresetIdSchema } from '@agy-oasis/protocol';
+import { getThemePreset, PRESET_SEEDS } from '@agy-oasis/theme-engine';
 import { toProtocolAccountSummary } from '@agy-oasis/power-services';
 import type { RpcRegistry } from '@agy-oasis/host-bridge';
+import { refreshExportedTheme } from '../cli-theme.js';
 import { getCachedProxyPassword, runProxyProbe, saveVaultProxyPassword, syncPowerProxyWithPassword } from './proxy-helper.js';
 import { registerTypedRpc, type DaemonRpcDeps } from './types.js';
 
@@ -75,11 +77,15 @@ function makeWebdavAdapter(deps: DaemonRpcDeps) {
       const cur = typeof s?.currency === 'string' ? CurrencyCodeSchema.safeParse(s.currency) : null;
       const pre = typeof s?.preset === 'string' ? ThemePresetIdSchema.safeParse(s.preset) : null;
       if (loc?.success || cur?.success || pre?.success) {
-        deps.settings.updateConfig({
-          ...(loc?.success ? { locale: { locale: loc.data } } : {}),
-          ...(cur?.success ? { telemetry: { currency: cur.data } } : {}),
-          ...(pre?.success ? { theme: { preset: pre.data } } : {}),
-        });
+        const curPreset = deps.settings.getConfig().theme.preset;
+        const themePatch = pre?.success && pre.data !== curPreset && pre.data in PRESET_SEEDS
+          ? (() => {
+              const meta = getThemePreset(pre.data), sd = PRESET_SEEDS[pre.data];
+              return { preset: pre.data, params: { mode: meta.adaptive ? ('auto' as const) : sd.mode, baseL: sd.baseL, stepDeltaL: sd.stepDeltaL, accentHue: sd.accentHue, accentChroma: sd.accentChroma, surfaceHue: sd.surfaceHue, surfaceChroma: sd.surfaceChroma, warmth: sd.warmth, inkWarmth: sd.inkWarmth ?? 0, contrast: sd.contrast, flatBorderless: Boolean(meta.flat), surfaceStyle: (meta.flat ? 'flat' : 'layered') as 'flat' | 'layered' } };
+            })()
+          : pre?.success ? { preset: pre.data } : undefined;
+        const updated = deps.settings.updateConfig({ ...(loc?.success ? { locale: { locale: loc.data } } : {}), ...(cur?.success ? { telemetry: { currency: cur.data } } : {}), ...(themePatch ? { theme: themePatch } : {}) });
+        if (themePatch) refreshExportedTheme(deps.paths.cliDataDir, updated.theme);
       }
       deps.onStateChanged();
       deps.onBroadcastStage();

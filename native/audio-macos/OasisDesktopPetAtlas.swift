@@ -120,7 +120,7 @@ struct PetAtlasManifest {
 
     private static func intField(_ raw: Any?) -> Int? {
         guard let d = DesktopPetState.parseFiniteDouble(raw) else { return nil }
-        return Int(d.rounded())
+        return Int(exactly: d.rounded())
     }
 
     private static func doubleField(_ raw: Any?) -> Double? {

@@ -334,7 +334,7 @@ export function createDebouncedHostObserver(
     if (timer !== null) return;
     timer = setTimeout(() => { timer = null; opts.onFlush(); }, opts.delayMs ?? 48);
   });
-  mo.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-state', 'aria-hidden'] });
+  mo.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-state', 'aria-hidden', 'aria-label', 'disabled', 'aria-disabled'] });
   return {
     consumeObstructionFlag: () => { const f = pendingObstruction; pendingObstruction = false; return f; },
     disconnect: () => {

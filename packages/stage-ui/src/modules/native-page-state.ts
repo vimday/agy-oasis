@@ -78,6 +78,7 @@ function hostTheme(ctx: StageRuntimeContext, base?: StudioSnapshot['theme']): St
     italicComments: p.italicComments !== false,
     italicKeywords: Boolean(p.italicKeywords),
     fontThicken: Boolean(p.fontThicken),
+    applyMonoToUi: Boolean(p.applyMonoToUi),
   };
 }
 
@@ -85,6 +86,7 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
   const base = createDefaultSnapshot();
   const { config: cfg, market } = ctx.getState();
   const marketEnabled = cfg.telemetry.marketTickerEnabled !== false;
+  const keepMarket = (cfg.telemetry.enabled && marketEnabled) || Boolean(cfg.desktopPet.showMarketTicker);
   return {
     ...base,
     ...hostScene(ctx, base.sensory, base.desktopPetAvailable),
@@ -99,7 +101,7 @@ export function buildFallbackSnapshot(ctx: StageRuntimeContext): StudioSnapshot 
     marketTickerEnabled: marketEnabled,
     hudShowMarketTicker: cfg.telemetry.hudShowMarketTicker !== false,
     marketTickerSymbols: [...cfg.telemetry.marketTickerSymbols],
-    market: cfg.telemetry.enabled && marketEnabled ? (market ?? base.market) : { updatedAt: 0, items: [] },
+    market: keepMarket ? (market ?? base.market) : { updatedAt: 0, items: [] },
     theme: hostTheme(ctx, base.theme),
     hostAppearance: { isDark: ctx.isDark(), vars: {}, lang: detectNativeHostLang(ctx.doc) },
   };
@@ -121,7 +123,7 @@ export function resolveNativeSnapshot(
   const marketTickerEnabled = telemetry.marketTickerEnabled !== false;
   const hudShowMarketTicker = telemetry.hudShowMarketTicker !== false;
   const marketTickerSymbols = telemetry.marketTickerSymbols;
-  const market = telemetryEnabled && marketTickerEnabled
+  const market = (telemetryEnabled && marketTickerEnabled) || Boolean(ctx.getState().config.desktopPet.showMarketTicker)
     ? (liveMarket && liveMarket.updatedAt >= (base.market?.updatedAt ?? 0) ? liveMarket : (base.market ?? { updatedAt: 0, items: [] }))
     : { updatedAt: 0, items: [] };
   const hostLang = base.hostAppearance?.lang ?? detectNativeHostLang(ctx.doc);

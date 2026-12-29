@@ -120,7 +120,7 @@ export const OASIS_MCP_TOOLS: readonly McpToolDefinition[] = [
         target: { type: 'string' },
         prompt: { type: 'string' },
         systemPrompt: { type: 'string' },
-        reasoningEffort: { type: 'string' },
+        reasoningEffort: { type: 'string', enum: ['minimal', 'none', 'low', 'medium', 'high', 'xhigh'] },
         cwd: { type: 'string' },
       },
       required: ['prompt'],

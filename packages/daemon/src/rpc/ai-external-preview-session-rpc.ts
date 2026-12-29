@@ -55,6 +55,7 @@ export function registerAiExternalPreviewSessionRpcs(registry: RpcRegistry, deps
     const providers = [...others, nextProfile];
     deps.settings.updateConfig({
       ai: { providers, defaultProviderId: cfg.defaultProviderId ?? nextProfile.id },
+      externalAgents: { customApiEnabled: true },
     });
     deps.power.externalAgents.orchestrator.syncApiProviders(providers);
     deps.onStateChanged();

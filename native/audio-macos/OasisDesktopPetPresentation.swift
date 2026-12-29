@@ -356,6 +356,9 @@ extension OasisDesktopPetPanel {
             }
         }
         var due = presentation.waking(now) ? presentation.wakeEnd : presentation.clock.deadline
+        if burstUntil > now, burstMoodOverride != nil {
+            due = min(due ?? burstUntil, burstUntil)
+        }
         if state.character == "joi" {
             let performing = physicsState.isWalking || physicsState.gait.amount > 0 || isDraggingPanel
                 || physicsState.isDancingNow(now: now) || physicsState.isCatchingTreat(now: now)

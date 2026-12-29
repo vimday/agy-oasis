@@ -14,6 +14,8 @@ const FEATURE_CHIPS = ['calt', 'liga', 'zero', 'ss01', 'ss02', 'dlig'] as const;
 interface Props {
   theme: ThemeParams;
   syntax?: SyntaxTokens;
+  specimenBg?: string;
+  specimenFg?: string;
   language?: string;
   hostLang?: string;
   onChange: (patch: ThemePatch) => void;
@@ -21,13 +23,14 @@ interface Props {
   t: TranslatorFn;
 }
 
-export function AtelierTypographyCard({ theme, syntax, language, hostLang, onChange, onStatus, t }: Props) {
+export function AtelierTypographyCard({ theme, syntax, specimenBg, specimenFg, language, hostLang, onChange, onStatus, t }: Props) {
   const api = useStudioApi();
   const listId = useId();
   const [discovery, setDiscovery] = useState<FontDiscoverySnapshot | null>(null);
   const [uiFontDraft, setUiFontDraft] = useState(theme.fontFamily ?? '');
   const [monoDraft, setMonoDraft] = useState(theme.monoFontFamily ?? '');
   const [italicDraft, setItalicDraft] = useState(theme.italicFontFamily ?? '');
+  const [codeSizeDraft, setCodeSizeDraft] = useState(theme.codeFontSizePx ?? 0);
   const locale = resolveEffectiveLocale(language, hostLang);
   const isZh = locale === 'zh-CN' || locale === 'zh-TW';
   const L = (en: string, zh: string) => (isZh ? (locale === 'zh-TW' ? toZhTw(zh) : zh) : en);
@@ -35,6 +38,7 @@ export function AtelierTypographyCard({ theme, syntax, language, hostLang, onCha
   useEffect(() => { setUiFontDraft(theme.fontFamily ?? ''); }, [theme.fontFamily]);
   useEffect(() => { setMonoDraft(theme.monoFontFamily ?? ''); }, [theme.monoFontFamily]);
   useEffect(() => { setItalicDraft(theme.italicFontFamily ?? ''); }, [theme.italicFontFamily]);
+  useEffect(() => { setCodeSizeDraft(theme.codeFontSizePx ?? 0); }, [theme.codeFontSizePx]);
   useEffect(() => {
     let alive = true;
     if (typeof api.discoverFonts === 'function') {
@@ -69,6 +73,7 @@ export function AtelierTypographyCard({ theme, syntax, language, hostLang, onCha
   const applyPreset = (p: TypographyPreset) => {
     setMonoDraft(p.monoFontFamily);
     setItalicDraft(p.italicFontFamily);
+    if (p.id === 'native') { setUiFontDraft(''); setCodeSizeDraft(0); }
     onChange({
       monoFontFamily: p.monoFontFamily,
       italicFontFamily: p.italicFontFamily,
@@ -77,7 +82,9 @@ export function AtelierTypographyCard({ theme, syntax, language, hostLang, onCha
       italicComments: p.italicComments,
       italicKeywords: p.italicKeywords,
       fontThicken: p.fontThicken,
-      ...(p.id !== 'native' ? { applyTypographyToHost: true } : { applyTypographyToHost: false }),
+      ...(p.id !== 'native'
+        ? { applyTypographyToHost: true }
+        : { fontFamily: '', codeFontSizePx: 0, applyMonoToUi: false, applyTypographyToHost: false }),
     });
   };
 
@@ -180,12 +187,10 @@ export function AtelierTypographyCard({ theme, syntax, language, hostLang, onCha
         </label>
         <label class="oasis-slider" style={{ alignSelf: 'end', minHeight: '32px' }}>
           <span class="oasis-field-label" style={{ margin: 0 }}>{L('Code Size', '代码字号')}</span>
-          <input type="range" min={0} max={20} step={1} value={theme.codeFontSizePx ?? 0}
-            onChange={(e) => {
-              const v = Number(e.currentTarget.value);
-              onChange({ codeFontSizePx: v > 0 && v < 10 ? 10 : v });
-            }} />
-          <span class="oasis-mono">{(theme.codeFontSizePx ?? 0) >= 10 ? `${theme.codeFontSizePx}px` : L('Auto', '自动')}</span>
+          <input type="range" min={9} max={24} step={1} value={codeSizeDraft >= 10 ? codeSizeDraft : 9}
+            onInput={(e) => { const v = Number(e.currentTarget.value); setCodeSizeDraft(v <= 9 ? 0 : v); }}
+            onChange={(e) => { const v = Number(e.currentTarget.value); const px = v <= 9 ? 0 : v; setCodeSizeDraft(px); onChange({ codeFontSizePx: px }); }} />
+          <span class="oasis-mono">{codeSizeDraft >= 10 ? `${codeSizeDraft}px` : L('Auto', '自动')}</span>
         </label>
         <datalist id={listId}>
           {installed.map((f) => <option key={f} value={f} />)}
@@ -226,6 +231,9 @@ export function AtelierTypographyCard({ theme, syntax, language, hostLang, onCha
         fontFeatureSettings: previewVars['--oasis-code-features'],
         fontVariantLigatures: previewVars['--oasis-code-ligatures'],
         letterSpacing: '0px',
+        ...(codeSizeDraft >= 10 ? { fontSize: `${codeSizeDraft}px` } : {}),
+        ...(specimenBg ? { background: specimenBg } : {}),
+        ...(specimenFg ? { color: specimenFg } : {}),
         ...(fontThicken ? { WebkitFontSmoothing: 'subpixel-antialiased' } : {}),
         ...(syntax ? {
           '--oasis-syn-comment': syntax.comment, '--oasis-syn-keyword': syntax.keyword,

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { resolveEffectiveLocale } from '@agy-oasis/i18n';
 import { isAudioSuppressed, OASIS_PROTOCOL_VERSION, parseCustomPetSlug, type RulesPack } from '@agy-oasis/protocol';
-import { importCustomPetFromBuffers, importCustomPetFromZipBuffer, removeCustomPet } from '@agy-oasis/store';
+import { detectDefaultPrismPetAssetsDir, importCustomPetFromBuffers, importCustomPetFromZipBuffer, removeCustomPet } from '@agy-oasis/store';
 import {
   compileFromThemeConfig,
   discoverLocalTypography,
@@ -165,8 +165,8 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     return { count: list.length };
   });
 
-  registerTypedRpc(registry, 'packs.create', ({ pack }) => {
-    const saved = deps.packs.savePack(pack);
+  registerTypedRpc(registry, 'packs.create', ({ pack, overwrite }) => {
+    const saved = deps.packs.savePack(pack, { overwrite });
     if (saved.pack.kind === 'rules') syncEnabledRulesPacks();
     deps.onStateChanged();
     deps.onBroadcastStage();
@@ -200,7 +200,8 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
   });
 
   registerTypedRpc(registry, 'packs.importPrismpet', ({ sourceDir, packId }) => {
-    const imported = deps.packs.importPrismPetSprites({ sourceDir, packId });
+    const resolvedDir = sourceDir?.trim() || detectDefaultPrismPetAssetsDir() || undefined;
+    const imported = deps.packs.importPrismPetSprites({ ...(resolvedDir ? { sourceDir: resolvedDir } : {}), packId });
     deps.onStateChanged();
     deps.onBroadcastStage();
     return {
@@ -211,6 +212,9 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
       sourcePath: imported.manifestPath,
       mtimeMs: Date.now(),
       valid: true,
+      speciesCount: imported.speciesIds?.length ?? 1,
+      propsImported: Array.isArray(imported.propsImported) ? imported.propsImported.length : (imported.propsImported ?? 0),
+      totalSpritesCopied: imported.totalSpritesCopied ?? imported.importedStates.length,
     };
   });
 
@@ -231,7 +235,7 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
     }
     return { ok: true, uris: loadDesktopPetArtUris(deps.baseDir, deps.paths) };
   });
-  registerTypedRpc(registry, 'pet.importCustom', ({ fileName, dataBase64, id, name, zhName, physics, blendMode }) => {
+  registerTypedRpc(registry, 'pet.importCustom', ({ fileName, dataBase64, id, name, zhName, format, chromakey, cols, rows, fps, physics, blendMode }) => {
     try {
       const cleanB64 = dataBase64.replace(/^data:[^,]*;base64,/i, '').trim();
       if (!cleanB64 || !/^[A-Za-z0-9+/=\s]+$/.test(cleanB64)) return { ok: false, error: 'Invalid base64 image payload' };
@@ -239,6 +243,8 @@ export function registerThemeSensoryPacksRpcs(registry: RpcRegistry, deps: Daemo
       const root = join(deps.paths.oasisHome, 'pet-art');
       const opts = {
         ...(id ? { id } : {}), ...(name ? { name } : {}), ...(zhName ? { zhName } : {}),
+        ...(format ? { format } : {}), ...(chromakey ? { chromakey } : {}),
+        ...(cols !== undefined ? { cols } : {}), ...(rows !== undefined ? { rows } : {}), ...(fps !== undefined ? { fps } : {}),
         ...(physics ? { physics } : {}), ...(blendMode ? { blendMode } : {}),
       };
       const isZip = fileName.toLowerCase().endsWith('.zip') || (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04);

@@ -283,12 +283,15 @@ export class PackManager {
     return out;
   }
 
-  savePack(rawPack: AnyPack): { manifestPath: string; pack: AnyPack } {
+  savePack(rawPack: AnyPack, opts?: { overwrite?: boolean }): { manifestPath: string; pack: AnyPack } {
     const pack = AnyPackSchema.parse(rawPack);
     this.ensurePackDirs();
     const packDir = resolveConfinedPath(this.kindDir(pack.kind), pack.meta.id, { mustExist: false, allowSymlink: false });
-    ensureSecureDir(packDir, SECURE_DIR_MODE);
     const manifestPath = join(packDir, PACK_DIR_AND_FILENAME[pack.kind].manifestName);
+    if (opts?.overwrite === false && existsSync(manifestPath)) {
+      throw Object.assign(new Error(`Pack "${pack.meta.id}" already exists`), { code: 'PACK_EXISTS' });
+    }
+    ensureSecureDir(packDir, SECURE_DIR_MODE);
     assertPackJsonByteLimit(JSON.stringify(pack, null, 2));
     atomicWriteJson(manifestPath, pack, { mode: SECURE_FILE_MODE, dirMode: SECURE_DIR_MODE });
     this.invalidateCache([pack.kind]);

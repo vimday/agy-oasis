@@ -130,7 +130,8 @@ export function createComposerStageModule(
     applyShadowScheme(mountHandle?.host, isDark);
     const tokens = s.config.theme.applyToHost ? (s.compiledTheme?.tokens ?? null) : null;
     const pct = s.activeConversation?.context.usagePct ?? 0;
-    const { domRunning, domTaskCount, isWorking, orbMode } = resolveComposerLiveActivity(ctx, s, observedCard);
+    const focusCard = ctx.anchors.findOuterComposerCard?.() ?? observedCard;
+    const { domRunning, domTaskCount, isWorking, orbMode } = resolveComposerLiveActivity(ctx, s, focusCard);
     lastDomRunning = domRunning; lastDomTaskCount = domTaskCount; lastIsWorking = isWorking;
     const accentHex = tokens?.accent.primary ?? resolveNativeAccentHex(ctx.doc, ctx.win, isDark);
     const orbCoreHex = tokens?.beamOrb.orbCore ?? accentHex;
@@ -181,7 +182,7 @@ export function createComposerStageModule(
     shellEl?.setAttribute('data-beam-active', wantBeam && isWorking && beamAttached ? '1' : '0');
 
     const cf = s.config.theme.params.composerFocusStyle ?? 'auto', showRing = Boolean(ringCtrl && !visSuppressed && mountHandle?.host.style.display !== 'none' && (cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled)));
-    if (showRing || cf === 'none') ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
+    if (s.config.theme.applyToHost && (showRing || cf === 'none')) ctx.doc.documentElement?.setAttribute?.('data-oasis-ring', showRing ? '1' : 'none'); else ctx.doc.documentElement?.removeAttribute?.('data-oasis-ring');
     if (ringCtrl) {
       ringCtrl.element.style.display = showRing ? '' : 'none';
       if (showRing) {
@@ -190,7 +191,7 @@ export function createComposerStageModule(
         const ringMood = s.activeConversation?.isWaitingUser ? 'waiting' : isWorking ? 'working' : 'idle';
         const contextLabel = typeof ctx.t === 'function' ? ctx.t('oasis.telemetry.context') : 'Context';
         const flat = cf !== 'ring' && Boolean(s.config.theme.applyToHost && resolveSurfaceStyle(s.config.theme.params.surfaceStyle, s.config.theme.params.flatBorderless, s.config.theme.preset) === 'flat');
-        if (observedCard && ctx.doc.activeElement && observedCard.contains?.(ctx.doc.activeElement)) composerFocused = true;
+        composerFocused = Boolean(focusCard && ctx.doc.activeElement && focusCard.contains?.(ctx.doc.activeElement) && (typeof ctx.doc.hasFocus !== 'function' || ctx.doc.hasFocus()));
         ringCtrl.update({ pct, usedLabel: used, limitLabel: max, contextLabel, themeSlug: effectiveThemeSlug, isDark, accentHex, beamStops: tokens?.beamOrb.stops, pianoActive: pianoInteractive, flat, focused: composerFocused, mood: ringMood, tokensPerSec: bandTel.tokensPerSec });
       }
     }
@@ -325,8 +326,8 @@ export function createComposerStageModule(
       const card = ctx.anchors.findComposerCard();
       if (card && card === observedCard && mountHandle?.host.isConnected && mountHandle.host.style.display !== 'none') {
         alignOverlayToCard(card, ctx, Boolean(meta?.obstructionChanged));
-        const st = ctx.getState(), pm = st.config.sensory.pianoMode, act = resolveComposerLiveActivity(ctx, st, card);
-        const wake = act.isWorking && !ctx.clock.hidden && !isStageVisualSuppressed(st) && (pm === 'band' || pm === 'melodyhop' || pm === 'duel' || pm === 'cyberrun' || isExtraStageMode(pm)) && pianoEngine && (!pianoEngine.isAnimating() || !ctx.clock.isRunning());
+        const st = ctx.getState(), pm = st.config.sensory.pianoMode, act = resolveComposerLiveActivity(ctx, st, ctx.anchors.findOuterComposerCard?.() ?? card);
+        const wake = act.isWorking && !ctx.clock.hidden && !isStageVisualSuppressed(st) && (!ctx.clock.isRunning() || ((pm === 'band' || pm === 'melodyhop' || pm === 'duel' || pm === 'cyberrun' || isExtraStageMode(pm)) && pianoEngine && !pianoEngine.isAnimating()));
         if (act.domRunning !== lastDomRunning || act.domTaskCount !== lastDomTaskCount || wake) syncEngines(ctx);
         return;
       }

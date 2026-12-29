@@ -706,7 +706,7 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
             && !trickState.isActive(now: now)
         fxState.tick(dt: dt, now: now, character: state.character, mood: curMood, allowCuriosity: allowCuriosity)
         let metrics = PetLayoutMetrics.forSize(state.size, character: state.character)
-        let physStep = physicsState.tick(dt: dt, now: now, character: state.character, charSize: metrics.charSize, pose: lastRenderedPoseKey)
+        let physStep = physicsState.tick(dt: dt, now: now, character: state.character, charSize: metrics.charSize, pose: lastRenderedPoseKey, metrics: metrics)
         applyPhysicsStep(physStep, now: now)
         applyEdgePeekStep(dt: dt)
         _ = trickState.tick(now: now)
@@ -887,6 +887,9 @@ final class OasisDesktopPetPanel: NSObject, NSMenuDelegate {
         // accessibility changes must still return the panel to hit testing.
         if forceIgnoreMouseEvents && !physicsState.isChasing { setPanelIgnoresMouseEvents(false) }
         let now = CFAbsoluteTimeGetCurrent()
+        if burstUntil > 0 && now >= burstUntil {
+            burstUntil = 0; pokeDuration = 0; comboActive = false; burstMoodOverride = nil
+        }
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let mood = displayMood(now, reduced: reduced)
         let animating = displayDriver.isRunning && !reduced

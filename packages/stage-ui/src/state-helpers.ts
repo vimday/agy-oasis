@@ -39,7 +39,7 @@ export function buildPresetThemePatch(preset: ThemePresetId): OasisConfigPatch {
         accentChroma: seed.accentChroma,
         surfaceHue: seed.surfaceHue,
         surfaceChroma: seed.surfaceChroma,
-        warmth: seed.warmth, contrast: seed.contrast, flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered',
+        warmth: seed.warmth, inkWarmth: seed.inkWarmth ?? 0, contrast: seed.contrast, flatBorderless: Boolean(meta.flat), surfaceStyle: meta.flat ? 'flat' : 'layered',
       },
     },
   };

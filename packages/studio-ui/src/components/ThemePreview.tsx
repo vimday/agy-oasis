@@ -1,7 +1,7 @@
 import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import type { GeneratedThemeTokens, GlassMaterial, SyntaxTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
+import type { AmbientWash, ComposerFocusStyle, GeneratedThemeTokens, GlassMaterial, SurfaceStyle, SyntaxTokens, ThemePresetPreviewSwatches } from '@agy-oasis/theme-engine';
 import { OasisMark } from './Icons.js';
 
 // Architectural surface-hierarchy swatch: displays real s0/s1/s2/s3/s4 elevation contrast, accent, and ink clarity.
@@ -68,9 +68,11 @@ export const ThemeSwatch = memo(function ThemeSwatch({ colors, darkColors, dark,
   );
 });
 
-export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, controls, compact, flat }: {
+export function ThemePreview({ name, title, command, tokens, syntax, description, glassMaterial, surfaceStyle, composerFocusStyle, ambientWash, userBubbleTint, italicComments, perimeterRing, controls, compact, flat }: {
   name: string; title: string; command: string; tokens: GeneratedThemeTokens;
   syntax?: SyntaxTokens; description?: string; glassMaterial?: GlassMaterial;
+  surfaceStyle?: SurfaceStyle; composerFocusStyle?: ComposerFocusStyle; ambientWash?: AmbientWash;
+  userBubbleTint?: boolean; italicComments?: boolean; perimeterRing?: boolean;
   controls?: ComponentChildren; compact?: boolean; flat?: boolean;
 }) {
   const { surfaces: s, inks, accent, borders, status, contrastReport } = tokens;
@@ -78,9 +80,19 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   const ratio = contrastReport.foregroundOnS1;
   const lc = Math.round(Math.abs(contrastReport.foregroundOnS1Lc ?? 90));
   const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'LOW';
+  const effSurface: SurfaceStyle = surfaceStyle ?? (flat ? 'flat' : 'layered');
+  const isFlat = effSurface === 'flat', isHairline = effSurface === 'hairline', isFramed = effSurface === 'framed';
   const glassOp = glassMaterial === 'opaque' ? 100 : glassMaterial === 'subtle' ? 92 : 84;
+  const glassBlur = glassMaterial === 'opaque' ? 'none' : glassMaterial === 'subtle' ? 'blur(8px) saturate(120%)' : 'blur(14px) saturate(145%)';
+  const washPct = ambientWash === 'off' ? 0 : ambientWash === 'luminous' ? 10 : 4.5;
+  const focusMode: ComposerFocusStyle = composerFocusStyle ?? 'auto';
+  const showRing = focusMode === 'ring' || (focusMode === 'auto' && perimeterRing !== false);
+  const showLine = focusMode === 'line' || (focusMode === 'auto' && !showRing && isFlat);
+  const composerShadow = showRing
+    ? `0 0 0 1.25px color-mix(in srgb, ${accent.primary} 72%, transparent), 0 0 10px -2px color-mix(in srgb, ${accent.primary} 38%, transparent)`
+    : showLine ? `inset 0 -2px 0 ${accent.primary}` : undefined;
   const elevations = (
-    <span class="oasis-elevations" style={{ borderColor: flat ? 'transparent' : borders.b2 }}>
+    <span class="oasis-elevations" style={{ borderColor: isFlat ? 'transparent' : borders.b2 }}>
       {[s.s0, s.s1, s.s2, s.s3, s.s4].map((color, i) => (
         <i key={i} style={{ background: color }} title={`S${i} · ${color}`} />
       ))}
@@ -89,7 +101,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   if (compact) return (
     <figure class="oasis-compare-card" aria-label={title + ' · ' + name} style={{
       background: s.s1, color: inks.foreground, '--preview-muted': inks.secondaryForeground,
-      borderColor: flat ? 'transparent' : undefined, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined,
+      borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : undefined, boxShadow: isFlat ? `inset 0 -2px 0 ${accent.primary}` : undefined,
     }}>
       <figcaption>
         <span>{title}</span>
@@ -108,16 +120,18 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
   return (
     <figure class="oasis-workbench" aria-label={title + ' · ' + name} style={{
       '--oasis-accent': accent.primary, '--preview-line': borders.b1, '--preview-muted': inks.secondaryForeground,
-      background: s.s1, color: inks.foreground, borderColor: flat ? 'transparent' : borders.b2,
+      backgroundColor: s.s1,
+      backgroundImage: washPct > 0 ? `radial-gradient(ellipse 80% 70px at 50% 0%, color-mix(in srgb, ${accent.primary} ${washPct}%, transparent), transparent 72%)` : undefined,
+      color: inks.foreground, borderColor: isFlat ? 'transparent' : isHairline ? borders.b1 : borders.b2,
     }}>
-      <div class="oasis-preview-rail" style={{ background: flat ? s.s1 : s.s0, color: inks.sidebarForeground, borderRightColor: flat ? 'transparent' : undefined }}>
+      <div class="oasis-preview-rail" style={{ background: isFlat ? s.s1 : s.s0, color: inks.sidebarForeground, borderRightColor: isFlat ? 'transparent' : isFramed ? borders.b2 : undefined }}>
         <div class="oasis-preview-chrome" aria-hidden="true"><i /><i /><i /></div>
         <span><OasisMark size={16} /> Oasis</span>
         <div class="oasis-preview-nav" aria-hidden="true">
           <div class="oasis-preview-active" style={{
-            background: flat ? `color-mix(in srgb, ${accent.primary} 10%, ${s.s1})` : s.s2,
-            borderRadius: flat ? '0 5px 5px 0' : undefined,
-            boxShadow: flat ? `inset 2px 0 0 ${accent.primary}` : undefined,
+            background: isFlat ? `color-mix(in srgb, ${accent.primary} 10%, ${s.s1})` : s.s2,
+            borderRadius: isFlat ? '0 5px 5px 0' : undefined,
+            boxShadow: isFlat ? `inset 2px 0 0 ${accent.primary}` : undefined,
           }}>
             <b style={{ background: accent.primary }} />
             <i style={{ background: inks.foreground }} />
@@ -127,38 +141,42 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           <div class="oasis-preview-slot"><b style={{ background: borders.b2 }} /><i /></div>
         </div>
         <div class="oasis-preview-meter" aria-hidden="true">
-          <span style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 6%, ${s.s1})` : s.s2 }}><i style={{ width: '72%', background: accent.primary }} /></span>
+          <span style={{ background: isFlat ? `color-mix(in srgb, ${inks.foreground} 6%, ${s.s1})` : s.s2 }}><i style={{ width: '72%', background: accent.primary }} /></span>
         </div>
       </div>
       <figcaption>
-        <div class="oasis-preview-head" style={flat ? { borderBottomColor: 'transparent' } : undefined}>
+        <div class="oasis-preview-head" style={isFlat ? { borderBottomColor: 'transparent' } : undefined}>
           {controls ?? <span>{title}</span>}
-          <span class="oasis-preview-badge" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2 }}
+          <span class="oasis-preview-badge" style={{ background: isFlat ? `color-mix(in srgb, ${inks.foreground} 5%, ${s.s1})` : s.s2 }}
             title={`WCAG ${ratio.toFixed(1)}:1 · APCA Lc ${lc}`}>
             WCAG {grade} · {ratio.toFixed(1)}:1 · Lc {lc}
           </span>
         </div>
         <div class="oasis-preview-thread">
           <span style={{
-            background: flat ? `color-mix(in srgb, ${accent.primary} 7%, color-mix(in srgb, ${inks.foreground} 2.5%, ${s.s1}))` : s.s2,
-            borderColor: flat ? 'transparent' : borders.b1,
-            borderRadius: flat ? '0 6px 6px 0' : undefined,
-            boxShadow: flat ? `inset 2px 0 0 ${accent.primary}` : undefined,
+            background: userBubbleTint === false
+              ? (isFlat ? `color-mix(in srgb, ${inks.foreground} 3%, ${s.s1})` : s.s2)
+              : (isFlat ? `color-mix(in srgb, ${accent.primary} 7%, color-mix(in srgb, ${inks.foreground} 2.5%, ${s.s1}))` : `color-mix(in srgb, ${accent.primary} 6%, ${s.s2})`),
+            borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1,
+            borderRadius: isFlat ? '0 6px 6px 0' : undefined,
+            boxShadow: isFlat ? `inset 2px 0 0 ${accent.primary}` : undefined,
           }}>{name}</span>
           <div>
             <OasisMark size={20} />
-            <code style={{ background: flat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
+            <code style={{ background: isFlat ? `color-mix(in srgb, ${s.s0} 64%, ${s.s1})` : s.s0, borderColor: isFlat ? 'transparent' : isFramed ? borders.b2 : borders.b1, fontFeatureSettings: 'var(--oasis-code-features, "calt" 1, "liga" 1)', fontVariantLigatures: 'var(--oasis-code-ligatures, contextual common-ligatures)' }}>
               <span style={{ color: syn.keyword }}>const </span>
               <span style={{ color: syn.fn }}>theme</span>
               <span style={{ color: syn.punct }}> = </span>
               <span style={{ color: syn.string }}>{`'agy-oasis theme ${command}'`}</span>
-              <span style={{ color: syn.comment, fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' }}>{' // => ok'}</span>
+              <span style={{ color: syn.comment, ...(italicComments !== false ? { fontFamily: 'var(--oasis-font-italic, var(--oasis-mono))', fontStyle: 'italic' } : {}) }}>{' // => ok'}</span>
               <div class="oasis-preview-diff" aria-hidden="true">
                 <span style={{ color: status.success, background: `color-mix(in srgb, ${status.success} 14%, transparent)` }}>+14</span>
                 <span style={{ color: status.error, background: `color-mix(in srgb, ${status.error} 14%, transparent)` }}>-3</span>
                 <span class="oasis-preview-glass" style={{
                   marginLeft: 'auto',
                   background: glassOp === 100 ? s.s4 : `color-mix(in srgb, ${s.s4} ${glassOp}%, transparent)`,
+                  backdropFilter: glassBlur, WebkitBackdropFilter: glassBlur,
+                  borderColor: glassOp === 100 ? borders.b2 : `color-mix(in srgb, ${inks.foreground} 14%, transparent)`,
                   color: inks.secondaryForeground,
                 }}>⌘K</span>
               </div>
@@ -166,7 +184,7 @@ export function ThemePreview({ name, title, command, tokens, syntax, description
           </div>
           {description && <p class="oasis-preview-desc oasis-truncate" title={description}>{description}</p>}
         </div>
-        <div class="oasis-preview-composer" style={{ background: flat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: flat ? 'transparent' : borders.b2, borderRadius: flat ? '8px' : undefined, boxShadow: flat ? `inset 0 -2px 0 ${accent.primary}` : undefined }}>
+        <div class="oasis-preview-composer" style={{ background: isFlat ? `color-mix(in srgb, ${inks.foreground} 4%, ${s.s1})` : s.s0, borderColor: isFlat || showRing ? 'transparent' : isHairline ? borders.b1 : borders.b2, borderRadius: isFlat ? '8px' : undefined, boxShadow: composerShadow }}>
           {elevations}
           <span class="oasis-mono" style={{ color: inks.secondaryForeground }}>{accent.primary}</span>
           <span style={{ background: accent.primary, color: accent.primaryForeground }} aria-hidden="true">↑</span>

@@ -222,12 +222,13 @@ export function seedFromOklchParams(
     const dstSeed = preset.seeds[resolvedMode];
     const dAccentH = ((params.accentHue - srcSeed.accentHue + 540) % 360) - 180;
     const dAccentC = params.accentChroma - srcSeed.accentChroma;
+    const dSurfC = params.surfaceChroma - srcSeed.surfaceChroma;
     const dContrast = params.contrast - srcSeed.contrast;
     const dWarmth = params.warmth - srcSeed.warmth;
     baseSeed = {
       mode: resolvedMode,
       surfaceHue: dstSeed.surfaceHue,
-      surfaceChroma: dstSeed.surfaceChroma,
+      surfaceChroma: Number(clamp(dstSeed.surfaceChroma + dSurfC, 0, 0.06).toFixed(4)),
       baseL: dstSeed.baseL,
       stepDeltaL: dstSeed.stepDeltaL,
       accentHue: (((dstSeed.accentHue + dAccentH) % 360) + 360) % 360,

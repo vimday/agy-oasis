@@ -190,23 +190,32 @@ async function install(agy) {
     const onSwapSignal = () => swapCancel.abort(new Error('Install interrupted during plugin swap'));
     const swapSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     for (const signal of swapSignals) process.on(signal, onSwapSignal);
+    const renameRetry = async (src, dst) => {
+      for (let i = 0; ; i++) {
+        try { fs.renameSync(src, dst); return; }
+        catch (e) {
+          if (process.platform !== 'win32' || (e?.code !== 'EPERM' && e?.code !== 'EBUSY' && e?.code !== 'EACCES') || i >= 8) throw e;
+          await delay(Math.min(250, 25 * (i + 1)));
+        }
+      }
+    };
     let backedUp = false;
     let published = false;
     try {
       if (upgrade) {
-        fs.renameSync(plugin, backup);
+        await renameRetry(plugin, backup);
         backedUp = true;
       }
       if (swapCancel.signal.aborted) throw swapCancel.signal.reason;
       if (upgrade && pause) await delay(pause, null, { signal: swapCancel.signal });
       if (swapCancel.signal.aborted) throw swapCancel.signal.reason;
-      fs.renameSync(stage, plugin);
+      await renameRetry(stage, plugin);
       published = true;
-      fs.renameSync(shim, wrapper);
+      await renameRetry(shim, wrapper);
       committed = true;
     } catch (error) {
-      if (published) fs.renameSync(plugin, stage);
-      if (backedUp) fs.renameSync(backup, plugin);
+      if (published) await renameRetry(plugin, stage);
+      if (backedUp) await renameRetry(backup, plugin);
       throw error;
     } finally {
       for (const signal of swapSignals) process.off(signal, onSwapSignal);

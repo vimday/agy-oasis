@@ -204,9 +204,10 @@ export async function handleConfigAndThemeRoutes(
           const p: Record<string, unknown> = {};
           const curPreset = ctx.settings.getConfig().theme.preset;
           if (preset && preset !== curPreset && preset in PRESET_SEEDS) {
-            const meta = getThemePreset(preset);
-            Object.assign(p, PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS]);
+            const meta = getThemePreset(preset), seed = PRESET_SEEDS[preset as keyof typeof PRESET_SEEDS];
+            Object.assign(p, seed);
             if (meta.adaptive) p.mode = 'auto';
+            p.inkWarmth = (seed as { inkWarmth?: number }).inkWarmth ?? 0;
             p.flatBorderless = Boolean(meta.flat);
             p.surfaceStyle = meta.flat ? 'flat' : 'layered';
           }
@@ -240,7 +241,7 @@ export async function handleConfigAndThemeRoutes(
           if (typeof body.italicKeywords === 'boolean') p.italicKeywords = body.italicKeywords;
           if (typeof body.fontThicken === 'boolean') p.fontThicken = body.fontThicken;
           if (typeof body.applyMonoToUi === 'boolean') p.applyMonoToUi = body.applyMonoToUi;
-          if (typeof body.flatBorderless === 'boolean') { p.flatBorderless = body.flatBorderless; if (typeof body.surfaceStyle !== 'string') p.surfaceStyle = body.flatBorderless ? 'flat' : 'layered'; }
+          if (typeof body.flatBorderless === 'boolean' && typeof body.surfaceStyle !== 'string') { p.flatBorderless = body.flatBorderless; p.surfaceStyle = body.flatBorderless ? 'flat' : 'layered'; }
           return ctx.settings.updateConfig({
             theme: {
               ...(typeof body.applyToHost === 'boolean' ? { applyToHost: body.applyToHost } : {}),

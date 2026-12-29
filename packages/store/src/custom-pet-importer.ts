@@ -216,8 +216,10 @@ export function importCustomPetFromBuffers(
         };
 
   const displayName = (opts.name ?? String(explicitManifest?.name ?? codexMeta?.displayName ?? codexMeta?.name ?? stem)).trim().slice(0, 64) || slug;
+  const { preview: _dropPreview, ...baseManifest } = (explicitManifest ?? {}) as Record<string, unknown>;
+  void _dropPreview;
   const manifest = OasisPetManifestSchema.parse({
-    ...(explicitManifest ?? {}),
+    ...baseManifest,
     schemaVersion: 1,
     id: slug,
     name: displayName,

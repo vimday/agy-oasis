@@ -11,6 +11,8 @@ enum PetHaptics {
 
     static func perform(_ pattern: NSHapticFeedbackManager.FeedbackPattern, minInterval: CFAbsoluteTime = 0.035) {
         guard Thread.isMainThread else { return }
+        let st = OasisDesktopPetPanel.shared.state
+        guard !st.zenMode, !st.mirrored else { return }
         let now = CFAbsoluteTimeGetCurrent()
         guard (now - lastFiredAt) >= minInterval else { return }
         lastFiredAt = now
@@ -102,7 +104,9 @@ extension OasisDesktopPetPanel {
                     }
                 }
                 self.state = next
+                self.displayDriver.updateDisplay(for: panel.screen)
                 self.renderCurrentFrame()
+                self.reconcileTimers()
             } else if next.effectiveVisible && !self.screenAsleep {
                 self.applyOnMain(next)
             }

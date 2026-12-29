@@ -54,7 +54,7 @@ export function createDefaultSnapshot(): StudioSnapshot {
       surfaceHue: 80, surfaceChroma: 0.0045, warmth: 0.03, inkWarmth: 0, radiusScale: 1.0, flatBorderless: false,
       glassMaterial: 'liquid', ambientWash: 'subtle', syntaxStyle: 'preset', composerFocusStyle: 'auto', userBubbleTint: true, compactLayout: false,
       fontFamily: '', monoFontFamily: '', italicFontFamily: '', codeFontSizePx: 0,
-      ligatures: true, fontFeatures: 'calt, liga', italicComments: true, italicKeywords: false, fontThicken: false,
+      ligatures: true, fontFeatures: 'calt, liga', italicComments: true, italicKeywords: false, fontThicken: false, applyMonoToUi: false,
       customCssTheme: 'default', customCssThemes: ['default'],
     },
     hostAppearance: null,

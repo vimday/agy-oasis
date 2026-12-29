@@ -219,7 +219,7 @@ export function buildStudioSnapshot(deps: SnapshotBuilderDeps): StudioSnapshot {
     },
     ai: {
       defaultProviderId: cfg.ai.defaultProviderId,
-      thinkingTranslatorMode: cfg.ai.thinkingTranslatorMode === 'llm' ? 'llm' : 'free',
+      thinkingTranslatorMode: cfg.ai.thinkingTranslatorMode === 'llm' ? 'llm' : cfg.ai.thinkingTranslatorMode === 'free-edge' ? 'free-edge' : 'free',
     },
     aiProviders: cfg.ai.providers.map((p) => ({
       id: p.id, name: p.name, protocol: p.protocol, baseUrl: p.baseUrl,

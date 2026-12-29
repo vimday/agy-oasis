@@ -293,18 +293,28 @@ export async function applyPluginUpdate(opts: {
     const backupDir = path.join(txRoot, 'previous');
     const swapSleepMs = resolveSwapSleepMs(opts.swapSleepMs, env.AGY_OASIS_SWAP_SLEEP_MS);
 
+    const renameWin = async (src: string, dst: string) => {
+      for (let i = 0; ; i++) {
+        try { fs.renameSync(src, dst); return; }
+        catch (e) {
+          const code = (e as NodeJS.ErrnoException | null)?.code ?? '';
+          if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || i >= 8) throw e;
+          await delay(Math.min(250, 25 * (i + 1)));
+        }
+      }
+    };
     let committed = false;
     try {
       prepareStagedPlugin(stageDir, decoded);
       const hadExisting = fs.existsSync(pluginDir);
-      if (hadExisting) fs.renameSync(pluginDir, backupDir);
+      if (hadExisting) await renameWin(pluginDir, backupDir);
       try {
         if (hadExisting && swapSleepMs > 0) await delay(swapSleepMs);
-        fs.renameSync(stageDir, pluginDir);
+        await renameWin(stageDir, pluginDir);
         committed = true;
       } catch (swapErr) {
         if (hadExisting && fs.existsSync(backupDir) && !fs.existsSync(pluginDir)) {
-          try { fs.renameSync(backupDir, pluginDir); } catch {}
+          try { await renameWin(backupDir, pluginDir); } catch {}
         }
         throw swapErr;
       }

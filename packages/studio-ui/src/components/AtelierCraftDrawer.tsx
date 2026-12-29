@@ -190,18 +190,21 @@ export function AtelierCraftDrawer({ theme, applying, onUpdate, onStatus, t }: P
           <label class="oasis-slider">
             <span>{t('oasis.theme.warmth')}</span>
             <input type="range" min={-1} max={1} step={0.05} value={warmth} disabled={applying}
+              onInput={(e) => onUpdate({ warmth: Number(e.currentTarget.value) }, 'tune')}
               onChange={(e) => onUpdate({ warmth: Number(e.currentTarget.value) }, 'choose')} />
             <span class="oasis-mono">{warmth >= 0 ? `+${warmth.toFixed(2)}` : warmth.toFixed(2)}</span>
           </label>
           <label class="oasis-slider">
             <span>{t('oasis.theme.surfaceChroma')}</span>
-            <input type="range" min={0} max={0.05} step={0.001} value={surfChroma} disabled={applying}
+            <input type="range" min={0} max={0.06} step={0.001} value={surfChroma} disabled={applying}
+              onInput={(e) => onUpdate({ surfaceChroma: Number(e.currentTarget.value) }, 'tune')}
               onChange={(e) => onUpdate({ surfaceChroma: Number(e.currentTarget.value) }, 'choose')} />
             <span class="oasis-mono">{surfChroma.toFixed(3)}</span>
           </label>
           <label class="oasis-slider">
             <span>{t('oasis.theme.radiusScale')}</span>
             <input type="range" min={0.5} max={1.5} step={0.05} value={radius} disabled={applying}
+              onInput={(e) => onUpdate({ radiusScale: Number(e.currentTarget.value) }, 'tune')}
               onChange={(e) => onUpdate({ radiusScale: Number(e.currentTarget.value) }, 'choose')} />
             <span class="oasis-mono">{radius.toFixed(2)}×</span>
           </label>

@@ -133,7 +133,7 @@ export const CoreRpcSchemaMap = {
     }),
   },
   'theme.saveCustomCss': {
-    params: z.object({ id: PackIdSchema, css: CustomCssContentSchema, reset: z.boolean().optional() }),
+    params: z.object({ id: PackIdSchema, css: CustomCssContentSchema, name: z.string().max(80).optional(), reset: z.boolean().optional() }),
     result: OkResultSchema.extend({ css: z.string().optional() }),
   },
   'theme.deleteCustomCss': { params: z.object({ id: PackIdSchema }), result: OkResultSchema },
@@ -211,8 +211,12 @@ export const CoreRpcSchemaMap = {
     result: OkResultSchema,
   },
   'packs.importPrismpet': {
-    params: z.object({ sourceDir: z.string().min(1), packId: PackIdSchema.optional() }),
-    result: LoadedPackSummarySchema,
+    params: z.object({ sourceDir: z.string().optional(), packId: PackIdSchema.optional() }).default({}),
+    result: LoadedPackSummarySchema.extend({
+      speciesCount: z.number().int().nonnegative().optional(),
+      propsImported: z.number().int().nonnegative().optional(),
+      totalSpritesCopied: z.number().int().nonnegative().optional(),
+    }),
   },
 
   // 5b. Studio Snapshot, Rules & System Parity (V7.0)
@@ -234,10 +238,15 @@ export const CoreRpcSchemaMap = {
   'pet.importCustom': {
     params: z.object({
       fileName: z.string().min(1).max(200),
-      dataBase64: z.string().min(8).max(16_500_000),
+      dataBase64: z.string().min(8).max(16_777_344),
       id: z.string().max(48).optional(),
       name: z.string().max(64).optional(),
       zhName: z.string().max(64).optional(),
+      format: z.enum(['auto', 'confirmo', 'codex8x9', 'codex8x11', 'custom']).optional(),
+      chromakey: z.enum(['auto', 'magenta', 'none']).optional(),
+      cols: z.number().int().min(1).max(32).optional(),
+      rows: z.number().int().min(1).max(32).optional(),
+      fps: z.number().min(1).max(30).optional(),
       physics: z.enum(['chibi', 'anime', 'realistic', 'rigid']).optional(),
       blendMode: z.enum(['crisp', 'crossfade']).optional(),
     }),

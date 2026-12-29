@@ -71,14 +71,14 @@ export function createFooterHudModule(): StageHostModule {
     focusBound = false;
     ctx.win.removeEventListener('focus', onFocusVis); ctx.win.removeEventListener('blur', stopMinuteTicker); ctx.doc.removeEventListener('visibilitychange', onFocusVis);
   };
-  let activeBreakdownAnchor: HTMLButtonElement | null = null;
+  let activeBreakdownAnchor: HTMLButtonElement | null = null, inPaint = false;
   const closeBreakdownPortal = () => {
     breakdownOpen = false;
     const focusBack = activeBreakdownAnchor?.isConnected ? activeBreakdownAnchor : (ctxBtnEl ?? cacheBtnEl);
     activeBreakdownAnchor = null;
     if (popMount && lastCtx?.doc.activeElement === popMount.host) focusBack?.focus({ preventScroll: true });
     if (popMount) { render(null, popMount.container); popMount.dispose(); popMount = null; }
-    if (lastCtx) paint(lastCtx);
+    if (lastCtx && !inPaint) paint(lastCtx);
   };
 
   const paintBreakdownPortal = (ctx: StageRuntimeContext) => {
@@ -293,8 +293,8 @@ export function createFooterHudModule(): StageHostModule {
       mountHandle.container,
     );
     const canShowBreakdown = s.config.telemetry.hudShowCtx || (layout.showCache && s.config.telemetry.hudShowCache !== false && cachePct !== null);
-    if (breakdownOpen && !canShowBreakdown) ctx.floating.close('contextBreakdown');
-    if (marketCtrl.isOpen() && (!layout.showMarket || !leadQuote)) marketCtrl.close(ctx);
+    inPaint = true;
+    try { if (breakdownOpen && !canShowBreakdown) ctx.floating.close('contextBreakdown'); if (marketCtrl.isOpen() && (!layout.showMarket || !leadQuote)) marketCtrl.close(ctx); } finally { inPaint = false; }
     paintBreakdownPortal(ctx);
     marketCtrl.paintPortal(ctx, mountHandle?.host ?? null);
     syncMinuteTicker(ctx);
@@ -317,7 +317,7 @@ export function createFooterHudModule(): StageHostModule {
         onClose: closeBreakdownPortal,
       });
     }
-    marketCtrl.ensureRegistered(ctx, () => dock.handle?.host ?? null, () => { if (lastCtx) paint(lastCtx); });
+    marketCtrl.ensureRegistered(ctx, () => dock.handle?.host ?? null, () => { if (lastCtx && !inPaint) paint(lastCtx); });
     const status = dock.ensure(ctx, toolbar, HUD_CSS, remountOnly, scheduleResize, (c) => render(null, c));
     if (status === 'unchanged') return;
     if (status === 'aligned') { scheduleResize(); return; }

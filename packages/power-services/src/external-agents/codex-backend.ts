@@ -1,4 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import { createAbortError, createCodedError, createScopedSignal } from '../shared/security.js';
 import {
@@ -40,6 +42,32 @@ function mapPermissionToSandbox(permission: WorkerPermission): string {
   return 'read-only';
 }
 
+const VALID_EFFORT_RE = /^(?:minimal|none|low|medium|high|xhigh)$/;
+
+export function resolveWinCmdLaunch(
+  binPath: string,
+  args: string[],
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): { file: string; args: string[] } {
+  if (platform !== 'win32') return { file: binPath, args };
+  let resolved = binPath;
+  if (!/[\\/]/.test(binPath) && !/\.(?:exe|cmd|bat|com)$/i.test(binPath)) {
+    const dirs = (env.PATH || env.Path || '').split(delimiter).filter(Boolean);
+    for (const dir of dirs) {
+      for (const ext of ['.exe', '.cmd', '.bat']) {
+        const cand = join(dir, `${binPath}${ext}`);
+        if (existsSync(cand)) { resolved = cand; break; }
+      }
+      if (resolved !== binPath) break;
+    }
+  }
+  if (/\.(?:cmd|bat)$/i.test(resolved)) {
+    return { file: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', resolved, ...args] };
+  }
+  return { file: resolved, args };
+}
+
 export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.Platform = process.platform): string[] {
   const permission = clampWorkerPermission(request.permission, request.permissionCeiling ?? request.permission ?? 'read-only');
   const sandbox = mapPermissionToSandbox(permission);
@@ -49,7 +77,8 @@ export function buildCodexExecArgs(request: WorkerRunRequest, platform: NodeJS.P
   if (model && !isValidWorkerModel(model)) throw createCodedError('INVALID_MODEL', `Invalid Codex model: ${model}`);
   const sessionId = request.sessionId?.trim() ?? '';
   if (sessionId && !isValidWorkerSessionId(sessionId)) throw createCodedError('INVALID_SESSION_ID', 'Invalid Codex session ID');
-  const effort = request.reasoningEffort?.trim() ?? '';
+  const effort = request.reasoningEffort?.trim().toLowerCase() ?? '';
+  if (effort && !VALID_EFFORT_RE.test(effort)) throw createCodedError('INVALID_REASONING_EFFORT', `Invalid Codex reasoning effort: ${effort}`);
 
   if (sessionId) {
     return [
@@ -101,11 +130,9 @@ export class CodexCliBackend implements WorkerBackend {
 
   async probe(): Promise<WorkerProbeResult> {
     try {
-      const res = await this.execFn(this.binPath, ['--version'], {
-        timeout: 4000,
-        encoding: 'utf8',
-        env: buildSanitizedWorkerEnv(this.env),
-      });
+      const env = buildSanitizedWorkerEnv(this.env);
+      const launch = resolveWinCmdLaunch(this.binPath, ['--version'], this.platform, env);
+      const res = await this.execFn(launch.file, launch.args, { timeout: 4000, encoding: 'utf8', env });
       const version = res.stdout.trim().split(/\r?\n/)[0] ?? '';
       return { available: Boolean(version), version, defaultModel: this.defaultModel, models: this.defaultModel ? [this.defaultModel] : [] };
     } catch (err) {
@@ -122,9 +149,11 @@ export class CodexCliBackend implements WorkerBackend {
     try {
       return await new Promise<WorkerRunResult>((resolve, reject) => {
         if (scoped.signal.aborted) return reject(createAbortError(scoped.signal.reason));
-        const child = this.spawnFn(this.binPath, args, {
+        const env = buildSanitizedWorkerEnv(this.env);
+        const launch = resolveWinCmdLaunch(this.binPath, args, this.platform, env);
+        const child = this.spawnFn(launch.file, launch.args, {
           cwd: request.cwd,
-          env: buildSanitizedWorkerEnv(this.env),
+          env,
           windowsHide: true,
           stdio: ['pipe', 'pipe', 'pipe'],
         });

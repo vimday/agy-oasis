@@ -286,7 +286,8 @@ test('v2.14: zh-TW dictionary, Vibe Band zh-TW, Studio i18n dotted placeholders,
   const i18n = createStudioI18n('en');
   assert.equal(i18n.tOasis('Hello {user.name-1}!', { 'user.name-1': 'K' }), 'Hello K!');
   const patch = buildThemeConfigPatch({ circadianWarmth: true, hue: 210 });
-  assert.equal(patch.theme.circadianWarmth, true);
+  assert.equal(patch.theme.params.circadianWarmth, true);
+  assert.equal(patch.theme.circadianWarmth, undefined);
 });
 
 test('v2.14: Hologram Joi interactive upgrades and frontend guards are wired cleanly', () => {

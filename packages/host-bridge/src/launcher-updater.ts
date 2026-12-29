@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 
@@ -258,8 +258,9 @@ export class ColdStartCircuitBreaker {
   private writeState(state: BreakerState): void {
     mkdirSync(dirname(this.statePath), { recursive: true });
     const tmp = `${this.statePath}.${randomUUID()}.tmp`;
-    writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 });
-    renameSync(tmp, this.statePath);
+    let moved = false;
+    try { writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 }); renameSync(tmp, this.statePath); moved = true; }
+    finally { if (!moved) { try { unlinkSync(tmp); } catch {} } }
     if (process.platform !== 'win32') { try { chmodSync(this.statePath, 0o600); } catch {} }
   }
 
@@ -321,7 +322,10 @@ export function scheduleRelaunch(opts: ScheduleRelaunchOptions): { scheduled: bo
     return { scheduled: true, reason: 'launched-macos', command };
   }
   if (platform === 'win32') {
-    const exe = opts.appPath ?? join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
+    const srcEnv = opts.env ?? process.env;
+    const localExe = join(srcEnv.LOCALAPPDATA ?? '', 'Programs', 'Antigravity', 'Antigravity.exe');
+    const progExe = join(srcEnv.ProgramFiles ?? '', 'Antigravity', 'Antigravity.exe');
+    const exe = opts.appPath ?? (existsSync(localExe) || !srcEnv.ProgramFiles || !existsSync(progExe) ? localExe : progExe);
     if (opts.restartExisting) {
       const psEnv = { ...childEnv, AGY_OASIS_RELAUNCH_EXE: exe, AGY_OASIS_RELAUNCH_ARGS_JSON: JSON.stringify(args) };
       const child = spawnFn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', WIN32_RESTART_PS], {

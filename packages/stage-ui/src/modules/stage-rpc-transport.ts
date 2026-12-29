@@ -100,7 +100,8 @@ export function createStageRpcTransport(ctx: StageRuntimeContext, opts?: StageRp
 
     togglePack: (id, enabled) => mutate('packs.toggle', { id, enabled }),
     async importPrismPet(sourcePath?: string) {
-      const res = await mutate<{ id?: string; speciesCount?: number; propsImported?: number; totalSpritesCopied?: number }>('packs.importPrismpet', { sourceDir: sourcePath?.trim() || lastPrismpetDir || '.' });
+      const src = sourcePath?.trim() || lastPrismpetDir || undefined;
+      const res = await mutate<{ id?: string; speciesCount?: number; propsImported?: number; totalSpritesCopied?: number }>('packs.importPrismpet', src ? { sourceDir: src } : {});
       return {
         ok: true,
         packId: res?.id ?? 'prismpet',

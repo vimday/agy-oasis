@@ -56,7 +56,7 @@ export function createComposerStageInputController(opts: {
   onPreviewStateChange?: () => void;
   onComposerFocusChange?: (focused: boolean) => void;
 }): ComposerStageInputController {
-  const melody = new MelodySequencer('nocturne');
+  const melody = new MelodySequencer('clair-de-lune');
   const sendDetector = new VerifiedSendDetector(24);
   const streamSensor = new StreamVelocitySensor();
 
@@ -69,11 +69,14 @@ export function createComposerStageInputController(opts: {
     ctx.toast(`${ctx.t('oasis.piano.nowPlaying')}: ${title}`, 'info', 2800);
   });
   let boundDoc: Document | null = null;
+  let boundWin: Window | null = null;
   let keyListener: ((e: KeyboardEvent) => void) | null = null;
   let compStartListener: ((e: CompositionEvent) => void) | null = null;
   let compEndListener: ((e: CompositionEvent) => void) | null = null;
   let pointerListener: ((e: PointerEvent) => void) | null = null;
   let focusListener: ((e: FocusEvent) => void) | null = null;
+  let winBlurListener: (() => void) | null = null;
+  let winFocusListener: (() => void) | null = null;
   let streamMO: MutationObserver | null = null;
   let streamTarget: Element | null = null;
   let yieldRaf: number | null = null;
@@ -122,18 +125,26 @@ export function createComposerStageInputController(opts: {
         boundDoc.removeEventListener('focusout', focusListener, { capture: true });
       }
     }
+    if (boundWin && typeof boundWin.removeEventListener === 'function') {
+      if (winBlurListener) boundWin.removeEventListener('blur', winBlurListener);
+      if (winFocusListener) boundWin.removeEventListener('focus', winFocusListener);
+    }
     keyListener = null;
     compStartListener = null;
     compEndListener = null;
     pointerListener = null;
     focusListener = null;
+    winBlurListener = null;
+    winFocusListener = null;
     boundDoc = null;
+    boundWin = null;
   };
 
-  const bindInputListeners = (doc: Document) => {
+  const bindInputListeners = (doc: Document, win?: Window | null) => {
     if (keyListener && boundDoc === doc) return;
     unbindInputListeners();
     boundDoc = doc;
+    boundWin = win ?? doc.defaultView ?? null;
 
     keyListener = (e: KeyboardEvent) => {
       const ctx = lastCtx;
@@ -144,7 +155,7 @@ export function createComposerStageInputController(opts: {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const s = ctx.getState();
       const typingMode = s.config.sensory.pianoTypingMode ?? 'melody';
-      melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'nocturne');
+      melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'clair-de-lune');
       melody.setLoopMode(s.config.sensory.pianoMelodyLoop ?? 'repeat');
 
       const composing = isComposingEvent(e);
@@ -202,7 +213,7 @@ export function createComposerStageInputController(opts: {
 
       const s = ctx.getState();
       const typingMode = s.config.sensory.pianoTypingMode ?? 'melody';
-      melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'nocturne');
+      melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'clair-de-lune');
       melody.setLoopMode(s.config.sensory.pianoMelodyLoop ?? 'repeat');
       stopPreview();
       const pulse: VisualizerPulseEvent =
@@ -234,6 +245,16 @@ export function createComposerStageInputController(opts: {
     doc.addEventListener('pointerdown', pointerListener, { passive: true, capture: true });
     doc.addEventListener('focusin', focusListener, { passive: true, capture: true });
     doc.addEventListener('focusout', focusListener, { passive: true, capture: true });
+    if (boundWin && typeof boundWin.addEventListener === 'function') {
+      winBlurListener = () => { opts.onComposerFocusChange?.(false); };
+      winFocusListener = () => {
+        const outer = lastCtx?.anchors.findOuterComposerCard?.() ?? lastCtx?.anchors.findComposerCard?.();
+        const hit = Boolean(doc.activeElement && (findComposerTarget(doc.activeElement) || outer?.contains?.(doc.activeElement)));
+        opts.onComposerFocusChange?.(hit);
+      };
+      boundWin.addEventListener('blur', winBlurListener);
+      boundWin.addEventListener('focus', winFocusListener);
+    }
   };
 
   let lastPreviewScene = '';
@@ -253,14 +274,14 @@ export function createComposerStageInputController(opts: {
       }
       lastPreviewScene = curScene;
       lastPreviewPianoMode = curPianoMode;
-      melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'nocturne');
+      melody.setTrack(s.config.sensory.pianoMelodyTrack ?? 'clair-de-lune');
       melody.setLoopMode(s.config.sensory.pianoMelodyLoop ?? 'repeat');
       const cf = s.config.theme.params.composerFocusStyle ?? 'auto';
       const ringOn = cf === 'ring' || (cf === 'auto' && s.config.theme.perimeterRingEnabled);
       const wantKeys =
         (!visSuppressed && (s.config.sensory.pianoMode !== 'off' || ringOn)) ||
         (!audioMuted && s.config.sensory.acousticEngine !== 'off');
-      if (wantKeys) bindInputListeners(ctx.doc);
+      if (wantKeys) bindInputListeners(ctx.doc, ctx.win);
       else unbindInputListeners();
 
       const wantStream = !visSuppressed && s.config.sensory.pianoMode !== 'off' && Boolean(activeOverride ?? s.activeConversation?.isActive);
@@ -289,7 +310,7 @@ export function createComposerStageInputController(opts: {
     preview(trackId) {
       const ctx = lastCtx;
       if (!ctx) return;
-      const targetTrack = trackId ?? ctx.getState().config.sensory.pianoMelodyTrack ?? 'nocturne';
+      const targetTrack = trackId ?? ctx.getState().config.sensory.pianoMelodyTrack ?? 'clair-de-lune';
       melody.setTrack(targetTrack);
       opts.onUnlockAudio();
       melody.previewTrack(

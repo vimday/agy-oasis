@@ -22,7 +22,7 @@ if [[ "${OS}" == "Darwin" ]]; then
   strip -x "${BIN}" 2>/dev/null || true
   codesign --force --sign - "${BIN}"
 else
-  CC_BIN="${CC:-cc}"
+  CC_BIN="${CC:-$(command -v cc || command -v clang || command -v gcc || echo cc)}"
   "${CC_BIN}" ${CFLAGS} "${SRC}" -o "${BIN}"
   strip "${BIN}" 2>/dev/null || true
   echo "[hook-probe] Built ${OS} binary ($(uname -m)): ${BIN}"
@@ -42,7 +42,7 @@ fi
 echo "[hook-probe] Running --probe, depth-safety, SOCK_STREAM, SOCK_DGRAM, udp.port, spool, and latency tests..."
 
 PROBE_OUT="$("${BIN}" --probe)"
-if [[ "${PROBE_OUT}" != '{"ok":true,"version":"2.27.3"}' ]]; then
+if [[ "${PROBE_OUT}" != '{"ok":true,"version":"2.27.4"}' ]]; then
   echo "[hook-probe] FAIL: unexpected --probe output: ${PROBE_OUT}" >&2
   exit 1
 fi
