@@ -667,9 +667,12 @@ describe('v2.16.0 Dual-Polarity Atelier Theme & Ghostty/Neovim Typography Engine
       const bareCss = themeEngine.compileStandaloneTypographyCss({});
       assert.ok(bareCss.includes("'Cascadia Code'") && bareCss.includes("'SF Mono'") && bareCss.includes("'Consolas'"));
       assert.ok(bareCss.includes('[data-oasis-cursive="1"]'), 'Fresh machines without custom fonts still render clean italic activity rows');
-      const freshDisc = themeNode.discoverLocalTypography({ homeDir: '/nonexistent-fresh-oasis-home', bypassCache: true });
+      const freshDisc = themeNode.discoverLocalTypography({ homeDir: '/nonexistent-fresh-oasis-home', extraFontDirs: [], bypassCache: true });
       assert.equal(freshDisc.recommended, null);
       assert.deepEqual(freshDisc.installedCodingFonts, []);
+      const hostDisc = themeNode.discoverLocalTypography({ homeDir: '/nonexistent-fresh-oasis-home', bypassCache: true });
+      assert.equal(hostDisc.recommended, null);
+      assert.ok(Array.isArray(hostDisc.installedCodingFonts));
 
       // 5. Sidepanel flicker elimination: zero backdrop-filter in sidecar & pet stage, stable sidecar top-nav layout
       const studioUi = await loadWorkspaceModule('studio-ui', 'index');
