@@ -1,36 +1,34 @@
 # Oasis for Antigravity
 
-Open **Oasis** in the Antigravity sidebar to see which Desktop and `agy` conversations need a reply, check quota resets and inspect model usage.
+Open **Oasis** in the Antigravity sidebar to track Desktop, `agy` CLI, ACP, and worker conversations, monitor dual-window quota burn-rate ETA, customize perceptual themes & typography, and summon living desktop companions.
 
 ## Choose a mode
 
-Press `Alt+Shift+O` to open **Quick Controls**. Click a mode or use the arrow keys and `Enter`. The panel also shows sound, available quota and shortcuts to workspace pages.
+Press `Alt+Shift+O` (`⌥⇧O`) to open **Quick Controls**. Click a mode or use the arrow keys and `Enter`.
 
 | Mode | Preset | Quick adjustment |
 | :--- | :--- | :--- |
-| **Zen** | Hide progress effects and companions. Mute sound. | Toggle automatic muting during screen mirroring or, with telemetry enabled, focus tracking. |
-| **Studio** · default | Follow progress, speed and cache activity with Vibe Band (`band`). Sound starts muted. | Choose a visualizer. |
-| **Stage** | Show the keys and companion. **Felt piano sound turns on.** | Pick a piece or choose **Key-Mapped** to play freely. |
+| **Zen** | Keep context & quota visible; hide ambient stages and companions; keep sound muted. | Toggle screen-mirroring auto-mute or local focus tracking. |
+| **Studio** *(default)* | Track progress, speed & cache activity with **Vibe Band** (`band`). Sound starts muted. | Switch between 20 borderless visualizers. |
+| **Stage** | Raise the 3D felt piano & companion. **Felt piano sound turns on.** | Pick from 10 built-in pieces or play freely in Key-Mapped mode. |
 
-The first piece is Debussy’s *Clair de Lune*. Use `Alt+Shift+M` to toggle sound. In **Modes**, choose **Restore mode defaults** to reset a customized mode. Switching modes or restoring defaults keeps your piece and volume and applies the preset’s sound setting.
+The opening piece is Debussy’s *Clair de Lune*. Press `Alt+Shift+M` to toggle sound. In **Modes**, choose **Restore mode defaults** to reset a customized preset while keeping your selected piece and volume.
 
 ## Explore the workspace
 
-- **Overview** groups active sessions and shows quota resets in local time when available. Choose **Needs attention** to find waiting sessions and subagents that need help.
-- **Usage** shows recent requests and model totals. Select a date and save a **Focus card** with just the date, focus time and turn count. Request exports contain more detail, so review them before sharing.
-- **Appearance** lets you compare 42 OKLCH palettes (plus 28 built-in native Antigravity themes under **Settings > Appearance > Preset**). Turn on the host theme switch here for full typography, surface & syntax styling. Host theming and translation are off by default.
-- **Modes** holds the full controls for sound, effects and companions.
+- **Overview** groups active and waiting sessions across Desktop, CLI, Subagents, and External Workers into Mission Lanes, tracks 5h/7d quota burn-rate ETA, and pins optional live market tickers.
+- **Usage** summarizes recent requests, model totals, cache/context advisories, and exports 100% local `1600×840` **Focus Cards** (date, focus time, and turn count only).
+- **Appearance** compares **42 OKLCH palettes** (plus 28 built-in native Antigravity themes under **Settings → Appearance → Preset**) alongside Editorial Dual-Tone Prose Optics, optional 0-FPS matte grain, display headings, and 12 local font suites. Host theming and UI translation stay off by default.
+- **Modes** configures sound, 20 borderless composer stages, and **10 built-in desktop companions** (6 Classics + 4 AI Personas: `Claude`, `Gemini`, `ChatGPT`, `Grok`) plus drag-and-drop Confirmo / Codex pack import.
 
 ## Use the terminal
 
-Run `agy-oasis scene` to see your current mode or `agy-oasis tui` to monitor activity. Press `1`, `2` or `3` for Zen, Studio or Stage. Press `m` for sound and `q` to quit.
+Run `agy-oasis scene` to check your mode or `agy-oasis tui` for the live terminal cockpit (`1`/`2`/`3` modes, `m` sound, `q` quit).
 
-To export terminal palettes, run `agy-oasis theme cli-sync` once. Then run `/theme` in `agy` and choose **Oasis Current** to follow changes or a fixed preset. Run `agy-oasis theme cli-stop` to pause updates and keep the files.
+Export terminal palettes anytime with `agy-oasis theme cli-sync`, then run `/theme` in `agy` to pick **Oasis Current** or any fixed preset (`agy-oasis theme cli-stop` pauses updates).
 
-## Install or upgrade
+## Install, update & privacy
 
-Follow the [source and installation instructions](https://github.com/vimday/agy-oasis#installation) or [中文说明](https://github.com/vimday/agy-oasis/blob/main/README.zh-CN.md). To upgrade, update your checkout, run `npm ci` and repeat the installer. Settings, history and packs are kept in `~/.gemini/oasis/` by default. Set `AGY_OASIS_HOME` to use another data directory.
+Follow the [installation guide](https://github.com/vimday/agy-oasis#quick-install) or [中文说明](https://github.com/vimday/agy-oasis/blob/main/README.zh-CN.md). Check for SHA-256 verified updates inside **System Health → Version & Updates** or via `agy-oasis update`. Run `agy-oasis doctor` to verify installation health.
 
-Oasis does not restart Antigravity automatically by default. If desktop controls are missing, save your work and check the relaunch options in **Diagnostics**. Run `agy-oasis doctor` to check your installation.
-
-Local telemetry and focus tracking start enabled. WebDAV and usage sync start disabled. The `/oasis-atelier` skill handles packs, rules and focus recaps. Use `/branch-session` to branch from an earlier turn.
+All telemetry stays local in `~/.gemini/oasis/` (`AGY_OASIS_HOME` overrides). WebDAV sync, AI Assist, remote workers, host theming, and automatic relaunch start disabled by default. Use `/oasis-atelier` for packs, rules, and focus recaps, and `/branch-session` to branch from an earlier turn.
