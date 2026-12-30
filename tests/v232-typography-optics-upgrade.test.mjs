@@ -65,7 +65,7 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     );
   });
 
-  it('gates fontThicken subpixel-antialiased strictly to Light or 1x displays and emits local zero-FOUT CJK metric overrides', () => {
+  it('honors fontThicken unconditionally across Dark & Light displays, preserves crisp Dark CJK bone structure, and emits local zero-FOUT CJK metric overrides', () => {
     const prismDarkSeed = themeEngine.resolvePresetSeedForMode('prism', 'dark');
     const css = themeEngine.compileSeedToCss(prismDarkSeed, {
       themeId: 'prism',
@@ -78,11 +78,13 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
       fontThicken: true,
     }).css;
 
-    // Retina Dark code surfaces stay grayscale-antialiased (zero halation); subpixel-antialiased strictly gated
-    assert.ok(css.includes('-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;'), 'base code surfaces default to crisp grayscale antialiasing');
-    assert.ok(css.includes('[data-oasis-scheme="light"] :where(:is(pre,code,kbd,samp'), 'subpixel-antialiased gated to Light scheme');
-    assert.ok(css.includes('@media (max-resolution:1.5dppx){html[data-oasis-theme="prism"] :where(:is(pre,code,kbd,samp'), 'subpixel-antialiased gated to <=1.5dppx non-Retina displays');
-    assert.ok(!css.includes('text-rendering:optimizeLegibility;-webkit-font-smoothing:subpixel-antialiased;'), 'never emit unconditional subpixel-antialiased on Dark Retina');
+    // fontThicken: true faithfully activates subpixel-antialiased on Dark Retina too (never silently disabled)
+    assert.ok(css.includes('text-rendering:optimizeLegibility;-webkit-font-smoothing:subpixel-antialiased;'), 'fontThicken:true activates subpixel-antialiased on code surfaces');
+    assert.ok(css.includes('data-testid="agent-response"],[data-testid="artifact-view"]){-webkit-font-smoothing:subpixel-antialiased}'), 'fontThicken:true preserves crisp CJK prose strokes');
+    const cssThin = themeEngine.compileSeedToCss(prismDarkSeed, {
+      themeId: 'prism', surfaceStyle: 'flat', flatBorderless: true, fontThicken: false,
+    }).css;
+    assert.ok(cssThin.includes('-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;'), 'fontThicken:false switches cleanly to grayscale antialiasing');
 
     // Local zero-FOUT CJK optical alignment @font-face (Regular 400, Medium 500, Semibold 600-700 + Serif)
     assert.ok(css.includes("font-family:'OasisEditorialCJK'"), 'emits local OasisEditorialCJK sans face');
@@ -90,19 +92,19 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     assert.ok(css.includes('size-adjust:95%;ascent-override:88%;descent-override:12%;line-gap-override:0%'), 'emits CJK optical metric overrides');
     assert.ok(!css.includes('http://') && !css.includes('https://'), 'zero external font CDN URLs');
 
-    // Editorial CJK punctuation squeeze, Dark prose anti-halation & calm 500 Medium strong weight
+    // Editorial CJK punctuation squeeze, pure full-luminance Dark prose & 600 luminous strong hierarchy
     assert.ok(css.includes('text-spacing-trim:normal'), 'enables CSS text-spacing-trim for CJK punctuation');
     assert.ok(css.includes('font-kerning:normal'), 'enables OpenType kerning');
-    assert.ok(css.includes('color:color-mix(in srgb,var(--foreground) 92%,var(--oasis-s1));letter-spacing:.008em;-webkit-font-smoothing:antialiased'), 'Dark prose anti-halation ink & micro-tracking');
-    assert.ok(css.includes(':is(strong,b){color:var(--foreground);font-weight:500;letter-spacing:.008em}'), 'Dark strong maps directly to 500 Medium for balanced CJK emphasis');
-    assert.ok(!css.includes('#fff 4%)'), 'removes harsh #fff 4% Dark bold glare');
+    assert.ok(!css.includes('var(--foreground) 92%,var(--oasis-s1)'), 'Dark prose keeps full 100% foreground luminance without washed-out dimming');
+    assert.ok(css.includes(':is(strong,b){font-weight:600;color:color-mix(in srgb,var(--foreground) 94%,#fff 6%)}'), 'Dark strong restores crisp 600 weight + subtle luminous lift');
 
-    // Inline <code> tight margin (zero double gap inside full-width CJK parens), clone wrapping & harmonized low-contrast flat-dark pill
+    // Inline <code> tight margin (zero double gap inside full-width CJK parens), clone wrapping & crisp 96% fg luminance
     assert.ok(css.includes('margin-inline:.08em!important'), 'tight inline code horizontal margin inside CJK parens');
     assert.ok(css.includes('padding:.08em .32em!important'), 'tight refined inline code padding');
+    assert.ok(css.includes('font-size:.855em'), 'crisp .855em inline code size');
     assert.ok(css.includes('box-decoration-break:clone'), 'clean multi-line inline code wrapping');
-    assert.ok(css.includes('color:color-mix(in srgb,var(--foreground) 88%,var(--primary) 12%)!important'), 'harmonized inline code ink');
-    assert.ok(css.includes('color-mix(in srgb,var(--foreground) 4.4%,var(--oasis-s1))'), 'calmer flat-dark inline code fill');
+    assert.ok(css.includes('color:color-mix(in srgb,var(--foreground) 96%,var(--primary) 4%)!important'), 'crisp high-luminance inline code ink');
+    assert.ok(css.includes('color-mix(in srgb,var(--foreground) 5.2%,var(--oasis-s1))'), 'balanced flat-dark inline code fill');
     assert.ok(css.includes("font-family:'OasisPlexCJK'"), 'emits calibrated IBM Plex Sans SC CJK face');
     assert.ok(css.includes("font-family:'OasisWenKaiCJK'"), 'emits calibrated LXGW WenKai CJK face');
     assert.ok(css.includes("font-family:'OasisHiraginoCJK'"), 'emits calibrated Hiragino Sans GB W3/W6 CJK face');
@@ -160,7 +162,7 @@ describe('v2.32.0 Typography & Optical Theme Craft Upgrade', () => {
     t.after(() => { render(null, root); cleanup(); });
 
     const specimen = root.by('class', 'oasis-typo-specimen');
-    assert.equal(specimen.style.WebkitFontSmoothing, 'antialiased', 'Dark mode Studio specimen stays antialiased even when fontThicken is enabled');
+    assert.equal(specimen.style.WebkitFontSmoothing, 'subpixel-antialiased', 'Dark mode Studio specimen honors user fontThicken=true faithfully');
 
     const swissBtn = root.all((el) => el.tagName === 'button' && el.textContent === 'Swiss Workbench')[0];
     assert.ok(swissBtn, 'Swiss Workbench suite button rendered in Studio');

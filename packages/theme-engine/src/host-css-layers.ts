@@ -40,7 +40,7 @@ export function buildAmbientWashCss(
   themeId?: string,
 ): string {
   const strongRule = isDark
-    ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){color:var(--foreground);font-weight:500;letter-spacing:.008em}`
+    ? `${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(strong,b){font-weight:600;color:color-mix(in srgb,var(--foreground) 94%,#fff 6%)}`
     : '';
   if (wash === 'off') return strongRule;
   const [p1, p2] = isDark

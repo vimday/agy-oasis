@@ -261,11 +261,13 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
   ].join('');
   const sizeDecl = vars['--oasis-code-size'] ? `font-size:var(--oasis-code-size)!important;` : '';
   const italicSynthDecl = opts.italicFontFamily?.trim() ? ';font-synthesis-style:none' : '';
-  // Retina dark mode always stays grayscale-antialiased to prevent light-on-dark stroke halation;
-  // fontThicken activates subpixel-antialiased strictly in Light mode or non-Retina 1x displays.
-  const smoothBase = '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;';
-  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${smoothBase}`;
-  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothBase.slice(0, -1)}${italicSynthDecl}`;
+  // Respect the user's explicit fontThicken toggle faithfully across all displays & polarities
+  // (critical for crisp macOS Retina CJK & code bone structure when enabled).
+  const smoothDecl = opts.fontThicken
+    ? '-webkit-font-smoothing:subpixel-antialiased;'
+    : '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;';
+  const featDecl = `font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;font-synthesis-weight:none;font-synthesis-style:none;text-rendering:optimizeLegibility;${smoothDecl}`;
+  const italicDecl = `font-family:var(--oasis-font-italic)!important;font-style:italic!important;font-feature-settings:var(--oasis-code-features)!important;font-variant-ligatures:var(--oasis-code-ligatures)!important;letter-spacing:0!important;${smoothDecl.slice(0, -1)}${italicSynthDecl}`;
   const uiFontRule = effectiveUiFont
     ? (opts.applyMonoToUi
       ? `${rootSel} ${UI_LIGATURE_SURFACES}{font-family:var(--oasis-font)!important;${featDecl}}`
@@ -279,10 +281,7 @@ export function compileTypographyRules(rootSel: string, opts: TypographyOptions)
     // Low-specificity :where() lets italic comment/keyword rules win cleanly; letter-spacing:0 keeps HarfBuzz calt/liga active.
     `${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{font-family:var(--oasis-mono)!important;${featDecl}}`,
     ...(opts.fontThicken
-      ? [
-        `${rootSel}[data-oasis-scheme="light"] ${CODE_SURFACES},${rootSel}[data-oasis-scheme="light"] ${CODE_DESCENDANTS}{-webkit-font-smoothing:subpixel-antialiased}`,
-        `@media (max-resolution:1.5dppx){${rootSel} ${CODE_SURFACES},${rootSel} ${CODE_DESCENDANTS}{-webkit-font-smoothing:subpixel-antialiased}}`,
-      ]
+      ? [`${rootSel} :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]){-webkit-font-smoothing:subpixel-antialiased}`]
       : []),
     ...(sizeDecl ? [`${rootSel} :is(pre,pre code,.shiki,.hljs,.cm-content,.monaco-editor .view-lines){${sizeDecl}}`] : []),
   ];

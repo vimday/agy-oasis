@@ -233,11 +233,11 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
         ...(previewVars['--oasis-font'] ? { fontFamily: previewVars['--oasis-font'] } : {}),
         ...(specimenBg ? { background: specimenBg } : {}),
         ...(specimenFg ? { color: specimenFg } : {}),
-        WebkitFontSmoothing: 'antialiased',
+        WebkitFontSmoothing: fontThicken ? 'subpixel-antialiased' : 'antialiased',
       }}>
-        <strong style={{ fontWeight: isDark ? 500 : 600 }}>{isZh ? '中英混排预览：' : 'Editorial Prose:'}</strong>
+        <strong style={{ fontWeight: 600 }}>{isZh ? '中英混排预览：' : 'Editorial Prose:'}</strong>
         {isZh ? '静谧黑曜石与 ' : 'Quiet obsidian craft paired with '}
-        <code style={{ fontFamily: previewVars['--oasis-mono'] }}>v2.32.1</code>
+        <code style={{ fontFamily: previewVars['--oasis-mono'] }}>v2.32.2</code>
         {isZh ? '（中文标点与等宽数字 1280px 平衡对齐）。' : ' (中文标点 & 1280px optical alignment).'}
       </div>
 
@@ -249,7 +249,7 @@ export function AtelierTypographyCard({ theme, isDark, syntax, specimenBg, speci
         ...(codeSizeDraft >= 10 ? { fontSize: `${codeSizeDraft}px` } : {}),
         ...(specimenBg ? { background: specimenBg } : {}),
         ...(specimenFg ? { color: specimenFg } : {}),
-        WebkitFontSmoothing: fontThicken && !isDark ? 'subpixel-antialiased' : 'antialiased',
+        WebkitFontSmoothing: fontThicken ? 'subpixel-antialiased' : 'antialiased',
         ...(syntax ? {
           '--oasis-syn-comment': syntax.comment, '--oasis-syn-keyword': syntax.keyword,
           '--oasis-syn-fn': syntax.fn, '--oasis-syn-string': syntax.string, '--oasis-syn-number': syntax.number,

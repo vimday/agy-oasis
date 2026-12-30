@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.32.2 (2026-12-30)
+
+## English
+
+### Crisp Dark CJK Luminosity, 3-Tier Bold Hierarchy & Faithful `fontThicken`
+- **Restored Dark Prose Purity & Stroke Bone Structure (`preset-syntax.ts`):**
+  - Removed the over-dimmed `92%` dark prose mix and forced prose `antialiased` thinning so Dark-mode CJK & Latin prose renders at full pure `var(--foreground)` luminance without grey washout.
+- **Restored Dark `strong, b` 3-Tier Hierarchy (`host-css-layers.ts`, `AtelierTypographyCard.tsx`):**
+  - Restored Dark `strong, b` to `font-weight: 600` with a subtle luminous lift (`color-mix(in srgb, var(--foreground) 94%, #fff 6%)`), re-establishing clear 3-tier hierarchy (`<strong>` > full-luminance prose > muted metadata) while keeping `OasisWenKaiCJK` (`500 700 → LXGWWenKai-Medium`) free of faux-bold smearing.
+- **Faithful `fontThicken` Across All Displays (`typography.ts`, `AtelierTypographyCard.tsx`):**
+  - Honored the user's explicit `fontThicken: true` toggle unconditionally across macOS Retina Dark, Light, and 1x displays (`subpixel-antialiased` when ON, crisp `antialiased` grayscale when OFF), both in host prose/code and in Studio's live typography specimen.
+- **Crisp Dark Inline `<code>` Luminance & Size (`preset-syntax.ts`):**
+  - Restored Dark inline `<code>` ink to crisp `96% var(--foreground) + 4% var(--primary)` at `.855em` while keeping tight `.08em` CJK-parenthesis margins and `box-decoration-break: clone`.
+
+## 简体中文
+
+### 恢复暗色中文纯净亮度、三级加粗骨感层次与忠实 `fontThicken` 光学增粗
+- **恢复暗色正文纯净亮度与笔画骨感（`preset-syntax.ts`）：**
+  - 移除暗色正文 `92%` 压暗混色与强制 `antialiased` 削细规则，让 macOS 苹方及各类中文字体在暗色背景下恢复 100% 纯净 `var(--foreground)` 亮度，告别发灰蒙雾感。
+- **恢复暗色 `strong, b` 三级排版张力（`host-css-layers.ts`、`AtelierTypographyCard.tsx`）：**
+  - 将暗色 `strong, b` 回调至 `font-weight: 600` 与轻微柔白提亮（`94% fg + 6% #fff`），让标题、加粗重点、正文与注释重新拉开鲜明的三级层次（同时霞鹜文楷通过 `OasisWenKaiCJK` 锁定真实 `Medium`，零伪粗体发糊）。
+- **全显示器忠实尊重 `fontThicken` 开关（`typography.ts`、`AtelierTypographyCard.tsx`）：**
+  - 取消在 macOS Retina 暗色屏静默屏蔽 `fontThicken` 的限制——开启即忠实启用 `subpixel-antialiased` 保持骨感，关闭即切换 `antialiased` 灰度平滑，宿主与 Studio 预览完全所见即所得。
+- **恢复暗色行内 `<code>` 通透亮度与 `.855em` 字号（`preset-syntax.ts`）：**
+  - 行内代码文字亮度回调至 `96% fg + 4% primary` 与 `.855em` 字号，同时保留紧凑的 `.08em` 中文全角括号边距与跨行克隆折行。
+
 ## 2.32.1 (2026-12-30)
 
 ## English
